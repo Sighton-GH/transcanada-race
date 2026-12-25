@@ -12,9 +12,10 @@ import type { Vec3 } from './geodesy';
 import type { WorldRoute } from './route';
 import type { SurfaceSampler } from './surface-sampler';
 import { carriagewayEdge, frameAt } from './interchanges';
-import { artKey, type PlacedSign, type SignArt } from './road-signs';
+import { ROAD_SURFACE_RISE_M } from './road-surface';
+import { artKey, signSize, type PlacedSign, type SignArt } from './road-signs';
 
-/** One face in the faces mesh: its art and the vertices whose 0..1 uvs the renderer maps onto the art's texture slot. */
+/** One face in the faces mesh: its art (and the size it is drawn at) and the vertices whose 0..1 uvs the renderer maps onto the art's texture slot. */
 export interface SignPanel { readonly id: string; readonly art: SignArt; readonly key: string; readonly firstVertex: number; readonly vertexCount: number; readonly widthM: number; readonly heightM: number }
 export interface SignFacesMesh { positions: Float32Array; indices: Uint32Array; uvs: number[]; panels: SignPanel[] }
 export interface SignMetalMesh { positions: Float32Array; indices: Uint32Array; uvs: number[] }
@@ -54,57 +55,73 @@ function panelCorners(c: V, n: V, w: number, bottom: number, h: number): V[] {
   return [at(-w / 2, bottom), at(w / 2, bottom), at(w / 2, bottom + h), at(-w / 2, bottom + h)];
 }
 
-export interface SignMeshOptions { route: WorldRoute; signs: readonly PlacedSign[]; sampler: SurfaceSampler; anchor: Readonly<Vec3> }
+export interface SignMeshOptions { route: WorldRoute; signs: readonly PlacedSign[]; sampler: Pick<SurfaceSampler, 'sample'>; anchor: Readonly<Vec3> }
+/** A sign on a bank keeps its foot this far off the ground that rises under its far side. */
+const BANK_CLEARANCE_M = .4;
 
 /** Faces and metal of the given signs on a tile, standing on its final graded terrain. */
 export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOptions): SignTileMeshes {
   const faces = new Builder(anchor), metal = new Builder(anchor), panels: SignPanel[] = [];
   let placed = 0, dropped = 0;
-  const ground = (x: number, z: number) => sampler.sample(x - anchor.x, z - anchor.z)?.height;
-  for (const sign of signs) {
-    const f = frameAt(route, sign.chainage), t: V = [f.tx, 0, f.tz], n: V = [f.nx, 0, f.nz], back: V = t;
-    const at = (d: number): V => [f.x + f.nx * d, 0, f.z + f.nz * d];
-    const centre = at(sign.lateral), roadY = carriagewayEdge(route, sign.chainage, 'with', f).height;
-    const g = ground(centre[0], centre[2]);
-    const groundY = g === undefined ? undefined : g + anchor.y;
-    if (groundY === undefined && sign.mount === 'ground' && !sign.onPavement) { dropped++; continue; }
-    const baseY = sign.onPavement || sign.mount === 'overhead' ? roadY : Math.max(groundY!, roadY);
-    const bottom = baseY + sign.clearanceM, w = sign.widthM, h = sign.heightM, front: V = [-t[0], 0, -t[2]];
-    // Face, square for a diamond (the art is cut out of it).
-    const first = faces.positions.length / 3;
-    faces.polygon(panelCorners(centre, n, w, bottom, h), front, [[0, 0], [1, 0], [1, 1], [0, 1]]);
-    panels.push({ id: sign.id, art: sign.art, key: artKey(sign.art), firstVertex: first, vertexCount: 4, widthM: w, heightM: h });
-    // Back panel, 3 cm behind: the diamond's own shape, or the rectangle.
-    const behind = (p: V, k: number): V => [p[0] + back[0] * k, p[1], p[2] + back[2] * k];
-    const backCentre = behind(centre, .03);
-    if (sign.diamond) {
-      const mid = bottom + h / 2, dx = w / 2;
-      metal.polygon([[backCentre[0] - n[0] * dx, mid, backCentre[2] - n[2] * dx], [backCentre[0], bottom, backCentre[2]], [backCentre[0] + n[0] * dx, mid, backCentre[2] + n[2] * dx], [backCentre[0], bottom + h, backCentre[2]]], t);
-    } else metal.polygon(panelCorners(backCentre, n, w, bottom, h), t);
-    const up: V = [0, 1, 0];
-    if (sign.mount === 'overhead' && sign.poleLateral !== undefined) {
-      const pole = behind(at(sign.poleLateral), .25), pg = ground(pole[0], pole[2]), poleFoot = (pg === undefined ? roadY : pg + anchor.y) - .6;
-      const top = bottom + h + .3;
-      metal.prism([pole[0], poleFoot, pole[2]], [pole[0], top, pole[2]], n, t, .2, .2);
-      // Two arms from the pole to the far edge of the panel, just behind it.
-      const farD = sign.lateral - w / 2 + .3;
-      for (const y of [bottom + h * .25, bottom + h * .75]) {
-        const a = behind(at(sign.poleLateral), .2), b = behind(at(farD), .2);
-        metal.prism([a[0], y, a[2]], [b[0], y, b[2]], up, t, .09, .09);
-      }
-    } else {
-      const posts = sign.diamond || w <= 1.4 ? [0] : [-w * .3, w * .3], size = w > 4 ? .09 : .055;
-      for (const d of posts) {
-        const p = behind(at(sign.lateral + d), .09), pg = ground(p[0], p[2]);
-        const foot = (sign.onPavement || pg === undefined ? roadY : Math.min(pg + anchor.y, roadY + 2)) - .6;
-        metal.prism([p[0], foot, p[2]], [p[0], bottom + h - .1, p[2]], n, t, size, size);
-      }
+  const groundAt = (p: V) => { const h = sampler.sample(p[0] - anchor.x, p[2] - anchor.z)?.height; return h === undefined ? undefined : h + anchor.y; };
+  // Panels that share a frame stand at one height, worked out for the whole row of them.
+  const groups = new Map<string, PlacedSign[]>();
+  for (const sign of signs) { const id = sign.shared ?? sign.id, group = groups.get(id); if (group) group.push(sign); else groups.set(id, [sign]); }
+  for (const group of groups.values()) {
+    const head = group.find(sign => !sign.shared) ?? group[0]!, overhead = head.mount === 'overhead';
+    const f = frameAt(route, head.chainage), k = head.against ? -1 : 1, n: V = [f.nx * k, 0, f.nz * k], back: V = [f.tx * k, 0, f.tz * k], front: V = [-back[0], 0, -back[2]];
+    const at = (d: number): V => [f.x + f.nx * d, 0, f.z + f.nz * d], behind = (p: V, m: number): V => [p[0] + back[0] * m, p[1], p[2] + back[2] * m];
+    const roadY = roadHeight(route, head.chainage, !!head.against, f), onBridge = route.sample(head.chainage).structure === 'bridge';
+    const edges = group.flatMap(sign => [sign.lateral - sign.widthM / 2, sign.lateral + sign.widthM / 2]), from = Math.min(...edges), to = Math.max(...edges);
+    let base = roadY;
+    if (!overhead && !head.onPavement) {
+      // The ground right across the row: its near side sets the height, a bank under the far side lifts it clear.
+      const heights: number[] = []; for (let i = 0; i <= 4; i++) { const g = groundAt(at(from + (to - from) * i / 4)); if (g !== undefined) heights.push(g); }
+      if (!heights.length) { dropped += group.length; continue; }
+      const near = groundAt(at(Math.abs(from) < Math.abs(to) ? from : to)) ?? heights[0]!, lowest = Math.min(...group.map(sign => sign.clearanceM));
+      base = Math.max(near, roadY, Math.max(...heights) + BANK_CLEARANCE_M - lowest);
     }
-    placed++;
+    /** Foot of a post or pole, a little into what it stands on. */
+    const foot = (p: V) => { if (head.onPavement || onBridge) return roadY - .6; const g = groundAt(p); return (g === undefined ? roadY : overhead ? Math.min(g, roadY + 2) : Math.min(g, base)) - .6; };
+    let top = -Infinity, low = Infinity;
+    for (const sign of group) {
+      const centre = at(sign.lateral), bottom = base + sign.clearanceM, w = sign.widthM, h = sign.heightM, first = faces.positions.length / 3;
+      top = Math.max(top, bottom + h); if (!isPlate(sign)) low = Math.min(low, bottom);
+      // Face, square for a diamond (the art is cut out of it).
+      faces.polygon(panelCorners(centre, n, w, bottom, h), front, [[0, 0], [1, 0], [1, 1], [0, 1]]);
+      // The art is drawn at its own size whatever this panel's (a two-lane highway's is smaller), so signs that look the same share a slot.
+      const drawn = signSize(sign.art);
+      panels.push({ id: sign.id, art: sign.art, key: artKey(sign.art), firstVertex: first, vertexCount: 4, widthM: drawn.width, heightM: drawn.height });
+      // Back panel, 3 cm behind: the diamond's own shape, or the rectangle.
+      const c = behind(centre, .03);
+      if (sign.diamond) {
+        const mid = bottom + h / 2, dx = w / 2;
+        metal.polygon([[c[0] - n[0] * dx, mid, c[2] - n[2] * dx], [c[0], bottom, c[2]], [c[0] + n[0] * dx, mid, c[2] + n[2] * dx], [c[0], bottom + h, c[2]]], back);
+      } else metal.polygon(panelCorners(c, n, w, bottom, h), back);
+      placed++;
+    }
+    const up: V = [0, 1, 0];
+    if (overhead) {
+      const poles = head.poles ?? [], one = poles.length < 2, half = one ? .2 : .24, height = top - low;
+      for (const d of poles) { const pole = behind(at(d), .3); metal.prism([pole[0], foot(pole), pole[2]], [pole[0], top + .3, pole[2]], n, back, half, half); }
+      // Two arms behind the panels, from the pole to their far edge, or a beam from pole to pole.
+      const a = poles[0] ?? to, b = one ? (Math.abs(a - from) > Math.abs(a - to) ? from + .3 : to - .3) : poles[1]!;
+      for (const y of [low + height * .25, low + height * .75]) { const p = behind(at(a), .22), q = behind(at(b), .22); metal.prism([p[0], y, p[2]], [q[0], y, q[2]], up, back, .09, .09); }
+      if (!one) { const p = behind(at(a), .55), q = behind(at(b), .55), y = low + height * .5; metal.prism([p[0], y, p[2]], [q[0], y, q[2]], up, back, .09, .09); }
+    } else {
+      const wide = to - from, posts = head.diamond || wide <= 1.4 ? [0] : wide > 7 ? [-wide * .38, 0, wide * .38] : [-wide * .3, wide * .3], size = wide > 4 ? .09 : .055;
+      for (const d of posts) { const p = behind(at((from + to) / 2 + d), size + .05); metal.prism([p[0], foot(p), p[2]], [p[0], top - .1, p[2]], n, back, size, size); }
+    }
   }
   return {
     faces: { positions: Float32Array.from(faces.positions), indices: Uint32Array.from(faces.indices), uvs: faces.uvs, panels },
     metal: { positions: Float32Array.from(metal.positions), indices: Uint32Array.from(metal.indices), uvs: metal.uvs },
     placed, dropped,
   };
+}
+
+const isPlate = (sign: PlacedSign) => sign.art.kind === 'plate';
+/** Pavement at the edge a sign stands beside. */
+function roadHeight(route: WorldRoute, s: number, against: boolean, f: ReturnType<typeof frameAt>): number {
+  return !route.undividedAt(s) && (!against || route.hasOppositeCarriageway(s)) ? carriagewayEdge(route, s, against ? 'against' : 'with', f).height : f.y + ROAD_SURFACE_RISE_M;
 }

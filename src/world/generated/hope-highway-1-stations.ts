@@ -6,7 +6,7 @@ export const HOPE_HIGHWAY_1_STATIONS: FuelStationSpec = {
   "routeId": "nrn-bc-hope-offline-v1",
   "checked": "2026-12",
   "maxGapM": 45000,
-  "note": "Real fuel stations sit down the exit ramps, off the freeway. The game does not model the ramps or side streets yet, so each station is drawn as a modelled fuel stop beside the eastbound shoulder at the exit that serves it. The chainage is the game's placement at that exit (Highway 1 exit numbers count kilometres from Horseshoe Bay), not a surveyed position. No brand is drawn.",
+  "note": "Real fuel stations sit down the exit ramps, off the freeway. The game does not model the ramps or side streets yet, so each station is drawn as a modelled fuel stop beside the eastbound shoulder at the exit that serves it. The chainage is the game's placement at that exit (Highway 1 exit numbers count kilometres from Horseshoe Bay), not a surveyed position. No brand is drawn. Stops stand clear of the mapped ramps (scripts/road-links.mjs), up to 1 km from the place named.",
   "licences": [
     "Exit numbers and names: BC Ministry of Transportation and Infrastructure highway exits list (gov.bc.ca), read 2026-12",
     "Station addresses: public business listings read 2026-12; used only to confirm a station exists at the exit"
@@ -14,7 +14,7 @@ export const HOPE_HIGHWAY_1_STATIONS: FuelStationSpec = {
   "stations": [
     {
       "id": "north-vancouver-exit-17",
-      "chainageM": 17600,
+      "chainageM": 18650,
       "exit": "17/18",
       "place": "North Vancouver, Westview Drive and Lonsdale Avenue",
       "services": [
@@ -26,7 +26,7 @@ export const HOPE_HIGHWAY_1_STATIONS: FuelStationSpec = {
     },
     {
       "id": "langley-exit-58",
-      "chainageM": 58000,
+      "chainageM": 58500,
       "exit": "58",
       "place": "Langley, 200 Street (Walnut Grove)",
       "services": [
@@ -38,7 +38,7 @@ export const HOPE_HIGHWAY_1_STATIONS: FuelStationSpec = {
     },
     {
       "id": "abbotsford-exit-92",
-      "chainageM": 92000,
+      "chainageM": 92400,
       "exit": "92",
       "place": "Abbotsford, Sumas Way (Highway 11)",
       "services": [
@@ -50,7 +50,7 @@ export const HOPE_HIGHWAY_1_STATIONS: FuelStationSpec = {
     },
     {
       "id": "chilliwack-exit-116",
-      "chainageM": 115700,
+      "chainageM": 115100,
       "exit": "116",
       "place": "Chilliwack, Lickman Road",
       "services": [
@@ -62,7 +62,7 @@ export const HOPE_HIGHWAY_1_STATIONS: FuelStationSpec = {
     },
     {
       "id": "bridal-falls-exit-135",
-      "chainageM": 135000,
+      "chainageM": 134200,
       "exit": "135",
       "place": "Bridal Falls, Highway 9 (Agassiz and Harrison)",
       "services": [
@@ -74,7 +74,7 @@ export const HOPE_HIGHWAY_1_STATIONS: FuelStationSpec = {
     },
     {
       "id": "hope-exit-170",
-      "chainageM": 169800,
+      "chainageM": 169650,
       "exit": "170",
       "place": "Hope, Old Hope Princeton Way",
       "services": [

@@ -13,6 +13,8 @@ export class BrowserSaveStore<TVehicle = unknown> {
   private opening: Promise<IDBDatabase> | null = null;
   private connectionGeneration = 0;
   private queue: Promise<unknown> = Promise.resolve();
+  /** The stored save as this tab last read or wrote it, null for none; undefined before either. */
+  private known: string | null | undefined;
   constructor(private readonly databaseName = 'transcanada-race-saves') {}
   async open(): Promise<void> {
     if (this.db) return;
@@ -58,6 +60,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
   }
   async load(compatibility: SaveCompatibility = {}): Promise<{ snapshot: GameSnapshot<TVehicle>; usedBackup: boolean } | null> {
     const pair = await this.pair();
+    this.known = pair.current;
     if (pair.current === null && pair.backup === null) return null;
     let primaryError: unknown;
     if (pair.current !== null) {
@@ -70,7 +73,14 @@ export class BrowserSaveStore<TVehicle = unknown> {
     }
     throw storageError(primaryError ?? new SaveError('invalid', 'No usable save or backup was found'));
   }
-  save(snapshot: GameSnapshot<TVehicle>): Promise<void> {
+  /** Another tab has saved since this one last read or wrote the save. */
+  async changedElsewhere(): Promise<boolean> {
+    if (this.known === undefined) return false;
+    const { current } = await this.pair();
+    return this.known !== undefined && current !== this.known;
+  }
+  /** `keepOthers` refuses (SaveError 'conflict') to write over a save that another tab made since this one last read or wrote it. */
+  save(snapshot: GameSnapshot<TVehicle>, { keepOthers = false }: { keepOthers?: boolean } = {}): Promise<void> {
     // Detach synchronously, before another physics step or queued write can alter it.
     const detached = structuredClone(snapshot);
     const work = this.queue.then(async () => {
@@ -78,6 +88,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
       await this.open();
       for (let attempt = 0; attempt < 4; attempt++) {
         const pair = await this.pair();
+        if (keepOthers && this.known !== undefined && pair.current !== this.known) throw new SaveError('conflict', 'Another tab has saved a drive since. Pause to choose which one to keep.');
         let validPrevious: string | null = null, unreadable: string | null = null;
         if (pair.current !== null) { try { await decodeSave(pair.current); validPrevious = pair.current; } catch { unreadable = pair.current; /* Keep an older valid backup. */ } }
         if (!validPrevious && pair.backup !== null) { try { await decodeSave(pair.backup); validPrevious = pair.backup; } catch { /* No valid previous snapshot. */ } }
@@ -98,7 +109,7 @@ export class BrowserSaveStore<TVehicle = unknown> {
           tx.onabort = () => conflict ? resolve(false) : reject(storageError(tx.error));
           tx.onerror = () => reject(storageError(tx.error));
         });
-        if (written) return;
+        if (written) { this.known = encoded; return; }
       }
       throw new SaveError('conflict', 'Another tab is repeatedly saving. Keep one game tab open and retry.');
     });

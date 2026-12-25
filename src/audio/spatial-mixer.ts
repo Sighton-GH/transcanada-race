@@ -81,7 +81,8 @@ export class SpatialAudioMixer {
       const speed=Math.hypot(source.velocity.x,source.velocity.z),slip=Math.min(1,Math.abs(source.tyreSlip));
       this.parameter(slot.rolling.gain.gain,attenuation*(Math.min(1,speed/35)*.022+slip*(options.reducedEffects?.04:.10)),smooth);this.parameter(slot.rolling.source.playbackRate,mix.doppler,.08);this.parameter(slot.rotorDepth.gain,0,smooth);
       const identityPhase=[...source.id].reduce((sum,char)=>sum+char.charCodeAt(0),0)*.13;
-      this.parameter(slot.siren.source.frequency,(620+Math.sin(timeS*2.3+identityPhase)*170)*mix.doppler,.055);
+      // A motorcycle's siren is higher and quicker than a car's, so the two can be told apart by ear.
+      this.parameter(slot.siren.source.frequency,(source.cylinders===2?790+Math.sin(timeS*3.4+identityPhase)*150:620+Math.sin(timeS*2.3+identityPhase)*170)*mix.doppler,.055);
       this.parameter(slot.siren.gain.gain,source.siren?.13*attenuation*(options.reducedEffects?.45:1):0,options.reducedEffects?.2:.08);
     }
   }

@@ -2,6 +2,377 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Review of the finished game, 25 December 2026
+
+The owner asked for a last review before the game goes live, and for grass that looks three-dimensional. Each fix has a test that fails without it, except the red of the tail lamps and the size of the letters.
+
+- **Grass** (`src/render/look/verge.ts`, `forest-shaders.ts`). Around the camera the grass by the road is blades with a shape of their own, in clumps that lean, sway and lie under snow. The flat pictures of plain grass give way to them; weeds, shrubs and flowers stay pictures. From Medium up; Minimum and Low draw none. Further off fewer and simpler blades are drawn, so that no more goes to the graphics card than can be seen.
+- **No plants on pavement.** Grass and weeds keep off mapped streets, parking lots, rails and water (km 501.3).
+- **Cassiar Tunnel.** A drive opened between km 25.15 and 25.7 stood on the roof: the rule that keeps a car above the land knew the lined two-way tunnels only.
+- **The dark sheet in the sky, and lost pictures in WebGPU.** A car that had just come into view was drawn once before its wheels had a place. WebGL drew a huge triangle for one picture; WebGPU refused the whole frame. Seen drawn by emulation, not on a graphics card.
+- **Far view.** Hills and sky keep their sharpness when the window grows or a phone is turned.
+- **Barriers.** Their joints were frayed black lines far from the start, because their length was counted from Horseshoe Bay.
+- **Night.** The moon's shadows let half of its light through, and tail lamps light the road less red.
+- **The car's own screen.** Revs, fuel and nitro in larger letters.
+- **Automatic.** The speed pass's version stays, with one thing added: below sixty frames a second it also goes by the average frame and by measured work. A screen shows a picture only on its next refresh, so a step that saved work often left the frame time as it was, was taken back, and a weak graphics card stayed near thirty.
+- **Police.** The stop dead at km 16 and the crashes into traffic were bugs that the review of part 1 had fixed already: with those fixes four chases from km 8 to 22 had none, without them two of four did.
+
+Left out from the earlier reviews, since the speed pass solves the same: the player's car jumping when Automatic changes level, and white lakes at night.
+
+## Speed pass for weak computers, 24 December 2026
+G22/G24, D35. The owner asked for a game that is as light as it can be, and for weak computers to give up realism of the picture instead of lagging.
+
+What each frame does less of, with the same result (`tests/speed-pass.test.ts` and `tests/sun-shadows.test.ts` compare with the long way round):
+- a place on the road is found from an index instead of a search of the whole route (`src/world/station-store.ts`);
+- the cars make the same 120 steps a second without work whose result nobody read (`src/physics/physics-world.ts`, `src/ai/world-actors.ts`);
+- a replay frame is copied as it is, not written to text and read back (`src/race/replay.ts`);
+- cars, trees and lamps ask the engine fewer questions a frame (`src/render/draw-candidates.ts`, `actor-visual.ts`, `ready-check.ts`);
+- the paint of a new stretch of road is laid in the worker, or in slices where there is none (`src/render/pavement-paint.ts`, `src/app/tile-workshop.ts`). It used to hold up one frame. Its lines are the same to the centimetre at km 8, 45.2 and 723.6;
+- the corner map and the dashboard's screen are redrawn 8 to 30 times a second, as the frame rate allows, not every frame;
+- the far view no longer draws the mountains behind the camera, nor the sun's shadows a car or barrier in a slice its shadow cannot reach (`src/render/pass-lists.ts`). Babylon tests neither list against the view by itself. Drawing calls at km 45.2 with traffic: Medium 273 before and 230 after, Extreme 616 and about 520; without traffic High 1.76 and 1.30 million triangles at km 8.
+
+Pictures before and after are the same dot for dot at High (km 8, 45.2, 723.6) and Extreme (km 45.2, 723.6), and at Medium at km 723.6; at km 8 ten dots of 518,400 differ visibly. At Medium at km 45.2 the car had rolled a little further, so that pair does not compare.
+
+Automatic now also watches the processor. When a frame's script alone does not fit, it steps down within seconds. It starts at Low on computers with four cores or 4 GB. Changing its level in the middle of a drive no longer pauses the race: the cars keep their shapes and leave out small parts nearer by. On a fast screen it still gives features up for the chosen frame rate where the graphics card holds it back. Where the processor is too slow for 100 or 144 frames, it takes the next even rate, not under 60, and keeps the picture. It used to try another level or resolution about every 20 seconds there and take it back (34 changes in ten minutes in a model of a 144 Hz screen, now none).
+
+**Frame times**, Minimum, four cores slowed to a quarter of this machine's speed, real time from one frame's start to the next, 20 seconds after 8 to settle, with traffic. Live is main at 63598d2, before is 858d750, all three from the same starting place, one after another. Middle value / 95th / 99th percentile / longest, in ms, and frames a second:
+
+| Place (km) | | Live | Before | After |
+|---|---|---|---|---|
+| 8 | standing | 17 / 22 / 37 / 52 (55) | 45 / 82 / 99 / 300 (21) | 19 / 39 / 59 / 135 (44) |
+| 45.2 | standing | 17 / 34 / 41 / 113 (50) | 38 / 70 / 106 / 577 (23) | 18 / 39 / 70 / 198 (44) |
+| 196.5 | standing | 17 / 21 / 25 / 54 (58) | 33 / 50 / 80 / 178 (30) | 17 / 23 / 36 / 84 (55) |
+| 443.4 | standing | 17 / 37 / 55 / 141 (49) | 33 / 45 / 58 / 88 (32) | 17 / 33 / 37 / 50 (55) |
+| 723.6 | standing | 27 / 40 / 58 / 143 (36) | 17 / 33 / 38 / 55 (53) | 17 / 20 / 23 / 50 (58) |
+| 8 | autodrive | 34 / 72 / 163 / 598 (25) | 17 / 97 / 138 / 439 (25) | 22 / 79 / 114 / 147 (30) |
+| 45.2 | autodrive | 33 / 78 / 263 / 310 (25) | 17 / 102 / 126 / 590 (26) | 17 / 65 / 87 / 173 (35) |
+| 196.5 | autodrive | 33 / 85 / 120 / 189 (27) | 36 / 84 / 102 / 217 (25) | 17 / 37 / 67 / 104 (47) |
+| 443.4 | autodrive | 33 / 58 / 102 / 219 (30) | 36 / 76 / 89 / 231 (26) | 20 / 50 / 67 / 131 (39) |
+| 723.6 | autodrive | 34 / 68 / 107 / 159 (27) | 23 / 53 / 74 / 136 (35) | 17 / 35 / 45 / 211 (50) |
+
+The live game has 0 to 3 cars near the player where this one has 2 to 31, so town (km 8 and 45.2) compares more traffic with less. Before, the race itself ran slow there in autodrive, at 0.69 to 0.77 of real time; it now keeps real time everywhere.
+
+Traffic is most of what is left. On 6d20971 with this work, in autodrive at km 8, half the usual traffic gave no more frames than one run differs from the next (30 a second), a fifth of it gave 51. No cars were taken out. The new look and the ramps cost some of the gain at Minimum: 71 drawing calls at km 8 where 6d20971 had 54, mostly ground in two materials.
+
+Automatic on the same machine with eight cores and an ordinary graphics card's name, in autodrive from km 45.2: down to Minimum about 8 seconds after the start, without a pause.
+
+These figures come from the real game in Node with the graphics card's part left out. No weak computer, phone, graphics card or real browser was measured, and `npm run test:browser` could not run here.
+
+## Light, land, trees, night and weather on 23 December 2026
+
+G12/G13/G15/G17/G24/G29. The owner asked for a picture that is ultra realistic and true to life on a strong computer and still quick on a weak one; lights in the tunnels, headlights, lit road lamps; more kinds of trees, by place; bare trees and mountain snow in winter, colour in autumn, flowers in spring. Everything is in `src/render/look/`, drawn from the level's `detail` (0 Minimum to 5 Extreme).
+
+- **One light for all materials** (`scene-light.ts`). One sun, one sky and one haze reach plain and physical materials alike, in one linear colour. Before, plain materials went through another colour step, which made fuel yards glow white by day and flat roofs glow at night. The picture's exposure follows the light as an eye does (`exposure.ts`): slowly into the dark, quicker into the light.
+- **Sky** (`sky-dome.ts`). Clouds with depth, lit by the sun and shading it, from Low upwards; stars, and a moon that lights the land from where it stands, neither of them in rain; a horizon that keeps its glow for the blue hour. Hills towards a low sun shade the valley while the slopes above still glow (`valley-shade.ts`).
+- **Road, land, gravel, concrete, barriers, water** (`surface-look.ts`). Lanes paved in different years, sealed cracks, patches, tyre marks and a wet film with low spots; one ground that blends straw, grass, soil, moss, leaves and rock by slope, height and region in place of a material per triangle; barrier pieces with joints; waves on water.
+- **Trees** (`forest.ts`, `forest-fill.ts`, `src/world/forest-mix.ts`). 15 grown kinds in several shapes, mixed after British Columbia's forest zones, by height, side of the valley and wet or dry ground (`ROADSIDE-VEGETATION.md`). Closed forest stands behind the planted trees where the map has forest. The seasons bare, colour, blossom and whiten them; above the snow line every crown carries snow and the grass is buried.
+- **Bare crowns** are grown with a few forked limbs and fine twigs, and from afar they thin to a haze with the sky behind, in greyer bark; before, they closed to a shape that read as brown leaves (km 100.6).
+- **Conifers near the road.** Boughs are grown as fingers with air between them, so the outline is ragged and the sky shows through. A near bough is dark between its fingers and toward the stem, and carries snow in clumps on top. A tree is drawn as a full model by how much of the picture it fills, not by distance alone: a 25 m tree from 1.8 times as far as a 14 m one, a sapling only close by. High draws up to 150 of them (55 before), within 60 m for a middling tree, and uses the full-size tree pictures. Each tree changes from model to picture at a distance of its own and quickly, so few are ever between the two.
+- **Verge** (`verge.ts`). Grass, weeds, shrubs and the flowers of the place and month up to the gravel, from Medium upwards.
+- **Night** (`night-lights.ts`). Every car near lights the road, signs and trees with its headlights, and glows behind; street lamps and fuel canopies are lit and light the road. They come on at dusk, in bad weather and in tunnels.
+- **Tunnels** (`tunnels.ts`). No sun, rain or snow inside; lamps, linings and exit signs. The Cassiar has light tiles, the canyon tunnels stained concrete, the Rogers Pass sheds paler lamps.
+- **Weather** (`weather.ts`, `windscreen-rain.ts`, `snow-cover.ts`). Rain, bursts on the road, spray behind cars, drops and wipers on the windscreen; fog of about 300 m; flakes, and snow that builds up on verge, trees and then the road, with wheel tracks clear and streaks drawn out along the lanes. In winter snow lies down to the season's snow line (`src/world/snow-line.ts`).
+- **Minimum and Low** draw land, road, concrete, water and buildings with the plain materials, in the same light and colours; Low adds shadows, clouds, far land and more trees.
+- **Mirrors in WebGPU.** The new shadows left the mirrors black there, because their pass asked for 17 values a pixel where a card gives 16, and because the tunnel lining read a picture inside a branch, which WebGPU refuses. The mirrors are drawn without shadows, and `tests/webgpu-shaders.test.ts` looks for such reads in every new shader.
+- **Clouds without dots.** Each step through a cloud is worked out as a whole (`skyBetween`) and nothing finer than a step is drawn, so the steps need no dot pattern to hide them; that pattern stayed on the screen while the sky moved.
+- **Shade on grass, earth and leaves.** They are lit by the sunlit land around them, so what stands in a tree's shadow is no longer near black (km 503). Snow is left out: the sky fills its shadows.
+- **Memory** (`memory-watch.ts`). With WebGPU, decoded pictures are let go two seconds after they are on the graphics card. Auto goes one step lighter, for the rest of the visit, when the page's scripts stay above 20% of the computer's memory or 70% of what the browser allows, or when the graphics card runs out. A page can't see how much memory is free, and only Chrome and Edge tell how much its scripts hold.
+- **Mirrors at night.** The lamps of cars behind lit the glass itself and turned it white; they now show only in the mirror's picture, a tunnel no longer dims that picture twice, and the glass dims as the eye opens to the dark (`mirrorDimming`), as a car's own does.
+- **One shade for all land.** Its parts carry different scans, and the shade in those scans (.48 to .89) drew whole triangles lighter or darker, as at km 503. Rock now comes through grass stone by stone where a slope lies between the two.
+- **A bug on the way:** ground whose picture coordinates lay beyond -1000 was drawn as bright steel cable, so the gravel shone on many stretches (`mesh-geometry.ts`).
+- **Time of day.** With headlights in, `NEW_DRIVE_TIME` in `src/ui/interface.ts` can be `'cycle'`.
+
+| Level | Forest behind the road | Trees with real boughs near | Tree shadows | Verge | Lamps that light | Drops or flakes |
+|---|---|---|---|---|---|---|
+| Minimum | none | 0 | 0 | none | 2 | 80 |
+| Low | 10% | 0 | 80 | none | 4 | 400 |
+| Medium | 28% | 14 | 250 | 32 m | 12 | 1,320 |
+| High | 50% | 80 | 700 | 52 m | 24 | 3,150 |
+| Ultra | 78% | 180 | 1,600 | 78 m | 42 | 5,900 |
+| Extreme | 100% | 380 | 3,000 | 115 m | 64 | 9,900 |
+
+Measured before (base ade7228) and after, driving, in Node, script time without drawing (draw calls / thousand triangles / ms a frame):
+
+| | km 8 before | after | km 45.2 before | after | km 723.6 before | after |
+|---|---|---|---|---|---|---|
+| Minimum | 54 / 149 / 4.4 | 46 / 137 / 4.0 | 47 / 121 / 4.0 | 45 / 111 / 3.8 | 55 / 110 / 3.8 | 52 / 98 / 3.8 |
+| Low | 112 / 365 / 5.9 | 107 / 395 / 5.8 | 110 / 337 / 6.0 | 105 / 368 / 5.8 | 122 / 311 / 5.4 | 124 / 351 / 5.8 |
+| Medium | 139 / 573 / 6.0 | 156 / 622 / 6.5 | 143 / 593 / 5.8 | 149 / 610 / 6.3 | 134 / 455 / 6.2 | 151 / 543 / 6.1 |
+| High | 158 / 1297 / 8.8 | 213 / 1610 / 10.7 | 164 / 1285 / 8.5 | 192 / 1367 / 10.2 | 185 / 1133 / 8.6 | 219 / 1576 / 10.9 |
+| Extreme | 256 / 1651 / 10.9 | 402 / 3018 / 14.8 | 254 / 1575 / 11.2 | 386 / 1722 / 14.2 | 219 / 1188 / 10.6 | 304 / 3092 / 12.2 |
+
+With the rivals, the traffic, the new cars and fuel joined (base 48d1a94), at km 45.2 in traffic by day, Minimum takes 9.7 ms of script a frame before and after on this machine, 53 draws and 98 thousand triangles after against 55 and 108 before; Extreme 263 draws and 14.2 ms before, 396 and 17.6 after. Headlights and tail lights shine from where each car's lamps sit (`lampPlaces`), and one number, `brightness.headlights`, lights the lamps and the road alike.
+
+The pixels, drawn by the processor instead of a graphics card, 1280x578 (ms a picture): Minimum 131 before and 130 to 135 after at km 8, 62 to 70 before and 81 after on the open land at km 560, where nearly every pixel is ground; Low 470 before and 411 after at km 45.2, 344 before and 327 to 367 after at km 560. Memory at km 8 with traffic at 1920x868, counted by where it lives: Minimum keeps about 510 MB in ordinary memory (scripts and their arrays) and 150 MB on the graphics card, High 640 and 580, Extreme 680 and 890. The new look adds about 20 MB of ordinary memory at Extreme and 300 MB on the card. The browser's own share comes on top and was not measured. (With the drawing done in software the whole process takes up to 3.2 GB, because it also holds what a card would.)
+
+With the new boughs, at km 640 in winter with traffic (draws / thousand triangles / ms of script, before and after): Minimum 57 / 76 / 5.9 and 57 / 76 / 6.1, Medium 161 / 535 / 10.2 and 161 / 534 / 10.4, High 232 / 1,423 / 14.0 and 232 / 1,611 / 14.2, Extreme 370 / 2,574 / 18.1 and 371 / 2,581 / 18.6.
+
+Drawn from the real game without a browser, in software: WebGL 2 at the places and times of the visual audit, and WebGPU in fewer. Not checked: a real browser, graphics card, phone or controller.
+
+## Drivers brake for the car in the lane they steer into, 24 December 2026
+- G06/G09. Police, traffic and rivals without a racing line looked for cars only in line with where they were, not where they were steering. A police car closing at 115 km/h began to brake 36 m behind a slow car in the lane it was moving into, and hit it (km 439). Now it brakes as soon as gentle brakes would no longer be enough. Test: `tests/autopilot.test.ts`.
+
+## Crashes no longer stop the game at the lowest levels, 24 December 2026
+- G15/G22. At Minimum and Low the other cars have no number plate, and the cracks in a screen took their colour from it. The first rival whose windscreen or rear window cracked ended the drive with "The road is temporarily unavailable". Cracks and the dark behind a torn bumper now have their colours at every level. `tests/actor-visual.test.ts` crashes every car at four levels.
+
+## Review of the joined work, 24 December 2026
+Each has a test that failed before. Found by driving the whole game in Node, not in a browser.
+- G05/G06/G09. A car that scraped or bounced on flat ground could stop dead against the edge between two triangles of the road (Rapier's "ghost collisions"): police, rivals and the player at full speed. Ground meshes now fix their inner edges (`src/app/physics-world.ts`); walls, rails and buildings stay solid from both sides. Pieces hold 3,500 triangles instead of 5,000, because building one takes half as long again.
+- G09. A car joined the road out of sight right in front of a rival that was overtaking there. It now waits until whoever comes its way in that lane has five seconds (`runsInto` in `src/ai/world-actors.ts`).
+- G09. A rival no longer pulls out to pass in front of a faster one that is already passing (`src/ai/rival-lanes.ts`).
+- G09/G17. When the player stopped just before roadworks or a crash scene, every rival and police car behind stopped too and stayed there. They now pass a car that stands clear of the open lane (`leavesRoom` in `src/ai/lane-closures.ts`).
+- G11/G12. Police that came into range at full speed ran into the car ahead; they now brake for it first. A unit in front of the player no longer slows down past roadworks and crash scenes, where there is often one lane and no way round it.
+- G08. The Repair key stops a repair that the autopilot ordered.
+- G15/G28. A repaired car has whole windows again. The player's car no longer appears at the map's origin for a moment when Automatic graphics changes level.
+
+## Review of the whole game with the ramps and the new look, 24 December 2026
+Each has a test that failed before. Found by drawing the game with WebGPU in Node (Dawn over a software driver) and driving it there, not in a browser.
+- G12/G15. With WebGPU, which Chrome and Edge on a computer use, the whole screen was one blue. The far land's shader wrote to a fixed value, which WGSL refuses, and the ground asked for 17 values between vertex and pixel where a card gives 16: it works its ambient light out per pixel there now (`land-shader.ts`, `land-ground.ts`). `tests/webgpu-shaders.test.ts` looks for both in every shader of the land.
+- G15. At Low and Minimum tail lamps were white at night: those materials get their display colours by themselves, so the lamp's strength was applied twice (`tailShare`).
+- G12/G24. Far lakes shone white all night: they mirror the scene's fog colour, which nothing had set since the new light came in. The renderer sets it to the haze of the hour.
+- G15. Cliffs sparkled at Low and Minimum on most screens; the rock picture is read by the size of a pixel now, not by distance.
+- G13. The Cassiar Tunnel had no lamps, daylight on its walls and rain inside: on the joined race road it is listed with the covered stretches, not with the lined tunnels, and the light asked only for those (`tunnels.ts`).
+- G05/G13. Ramps go over a brow by degrees where they lie by themselves (`roundCrests` in `src/world/road-links.ts`): 39 of the 90 links with an edge of 8 % or more. The others lie beside another road, which would have to move with them; they are still there.
+- G13. The truss of the Second Narrows bridge hung across Railway Street at bumper height, and lacked a panel at every tile (`highway-structures.ts`).
+- G15/G24. A mapped lake no longer climbs the hillside at km 860: open water gives way to the hill where the ground is steep (`land-ground.ts`). Trees of the far land's finest squares show with their own square, not over the coarser land before it (`mountains.ts`, `hill-forest.ts`).
+- G17. Signs of roadworks and crash scenes stand beyond a ramp's lane where one lies on the shoulder, not in it (`pavementBeside`, worked out by `scripts/road-places.mjs`).
+
+## Cheaper bridges for traffic on 24 December 2026
+- Stay cables are no longer solid (`solidPart` in `src/app/surface-pieces.ts`). Their long slanted triangles made every car on the Port Mann Bridge check some 400 of them each step: 1.5 ms a physics step at km 45.2 with five cars awake, now 0.34, as elsewhere. Pylons, deck, barriers and railings stay solid. Test: `tests/tile-workshop.test.ts`.
+
+## The land beside the highway on 23 December 2026
+
+D37, G13/G15/G16/G24/G29. The owner asked for surroundings that are accurate and realistic from Horseshoe Bay to Banff: farms, towns, water under the bridges, moving trains, wildlife, power lines, regional weather and seasons. [SURROUNDINGS.md](SURROUNDINGS.md) says what is mapped and what is modelled.
+
+| Beside the road | Before | After |
+|---|---|---|
+| Land | one bare green or tan surface past the first trees | mapped fields with crops, woods, lawns, lots, streets, ballast, rock and beaches |
+| Water | under some bridges only, following the road, over the town at Golden | 133 of the 157 bridges cross the mapped river, track or street; lakes, rivers and creeks lie below their banks |
+| Buildings | the first row | about 63,000 more, up to 1 km off, lit at night; on slopes the ground is levelled for them |
+| Lines | none | pylons, wooden poles and wires, street lamps, noise walls, fences, the game fence of Banff |
+| Life | none | trains on the main lines, twelve kinds of animals, parked cars, hay bales |
+| Dry country | dark green up to Kamloops | tan grass and sagebrush from Lytton to Chase |
+| Seasons | a tint | crops, flowers, bare trees, and snow above one snow line |
+| Weather | the same everywhere | by region; drives from before keep theirs |
+
+**Speed**, measured in Node with the software renderer, before (the speed and menu work alone) and after, script time a frame in the middle and draws, traffic on:
+
+| Place (km) | Minimum | Low | Medium | Extreme |
+|---|---|---|---|---|
+| 8 | 54 → 54 draws, 5.5 → 6.0 ms | 112 → 112 draws, 7.9 → 8.0 ms | 139 → 160 draws, 7.6 → 8.7 ms | 254 → 314 draws, 14.6 → 15.8 ms |
+| 45.2 | 47 → 52 draws, 5.1 → 5.2 ms | 110 → 110 draws, 7.1 → 7.4 ms | 143 → 165 draws, 7.3 → 8.9 ms | 253 → 315 draws, 12.9 → 15.6 ms |
+| 196.5 | 55 → 50 draws, 3.9 → 3.8 ms | 86 → 81 draws, 5.6 → 5.4 ms | 86 → 102 draws, 5.3 → 5.6 ms | 90 → 106 draws, 8.1 → 8.8 ms |
+| 443.4 | 51 → 51 draws, 4.5 → 4.3 ms | 98 → 98 draws, 6.5 → 6.4 ms | 112 → 128 draws, 6.5 → 6.8 ms | 258 → 313 draws, 12.9 → 15.6 ms |
+| 723.6 | 55 → 55 draws, 4.1 → 4.3 ms | 122 → 122 draws, 6.4 → 6.8 ms | 134 → 144 draws, 6.6 → 6.9 ms | 220 → 242 draws, 11.8 → 12.8 ms |
+
+The work of a graphics card can't be measured here. A whole frame drawn by the processor instead (1280 by 578, Minimum, km 30, 100, 443 and 724; the quicker frames of two runs taken in turn) takes 107, 65, 72 and 74 ms with the land and 99, 65, 73 and 71 without it, which is within what this machine can tell apart. At that level the land is worked out once for each corner of the ground on the page (`src/render/land-corners.ts`, under a millisecond a frame while new ground waits) and stored in the mesh, so a pixel reads no more pictures than before. Colours are softer there than at Low, and small streets are only a tint.
+
+Memory at Minimum, each place in a fresh process (whole process, drawing done on the processor; two or three runs differ by up to 0.2 GB): 1.8 to 2.1 GB at km 8, 45, 332 and 443, against 1.6 to 1.9 without this work. The game's own objects take about 25 MB more; the rest is pictures and the worker that paints the land.
+
+Lots of shops, parking and industry are paved to their mapped outline and end 38 m from the middle of the highway, so its banks stay grass. Two kinds of hillside ground used to meet in a hard toothed edge, because their scanned pictures hold different shade and the gravel's surface leans to one side. Where the land is painted they now take the same shade, and forest floors and meadows have closer tints. Rock steeper than about 40 degrees keeps its own face, and no street is painted on a bank steeper than about 25.
+
+Minimum and Low draw only the painted ground, in a light version (no texture read of its own at Minimum, two a pixel at Low). Everything that stands on it starts at Medium.
+
+**Tests.** `tests/land-ground.test.ts`, `tests/land-things.test.ts`, `tests/land-rivers.test.ts`, `tests/land-shaders.test.ts`, `tests/land-corners.test.ts`, `tests/regional-weather.test.ts`. They check that the land is the same every time, that nothing grows in water or on a street (at six river crossings and the Second Narrows in the finished tiles), that woods stay below the deck of a high bridge, that trains follow from the clock and never jump, that no two faces lie in one plane, that the two lowest levels get nothing new but the painted ground, that no shader uses a word WebGPU keeps for itself, and that old drives keep their weather.
+
+Seen in the real game drawn without a browser (WebGL 2, software; three places in WebGPU) at some eighty places by day, and at a few at night, in rain, in each season and at Christmas. Not checked: a real browser, phone, graphics card or controller. The frame rate on a graphics card is an estimate.
+
+## Roadworks and crash scenes on 23 December 2026
+
+D37/D42, G09/G12/G13/G15/G17/G25/G29. The owner asked to "add construction in some parts and add accident scenes".
+
+- **Where** (`src/world/road-scenes.ts`). About 50 scenes on the way to Banff, roughly half roadworks and half crashes or breakdowns, 12 to 24 km apart. Four stand where the Province has Highway 1 projects under construction in 2026: 264 Street to Mt. Lehman Road, Clearbrook to McCallum Road, the R.W. Bruhn Bridge at Sicamous and Selkirk west of Golden (sources in DATA-PROVENANCE.md; the layout of each zone is modelled). The others follow from the drive's seed, so every drive differs, and a save, a restart and a replay show the same ones. None stands at an exit, ramp, bridge, tunnel, fuel stop, sharp bend, steep grade or change of lanes.
+- **What** (`src/world/road-scene-layout.ts`, `src/render/scene-models.ts`, `src/render/scene-cars.ts`). Roadworks have advance signs, a lower limit, a message board, drums or concrete barrier, an arrow board and a crash truck, then pavers, rollers, excavators, loaders and dump trucks with new asphalt, earth and pipes. Crashes have flares and cones, a police unit and a fire engine across the lane, crumpled cars or a truck, broken glass, fluid and skid marks, an ambulance and a tow truck. Everything is fictional and unmarked; the patrol car is the game's own Waypoint patrol, and nobody is shown outside a vehicle.
+- **There is always a whole lane open.** On a divided road one lane, or two of four, is shut. On a two-lane road the open lane is the oncoming one, with a portable signal at each end, and the two directions take turns.
+- **Everyone drives past** (`src/ai/lane-closures.ts`, one place that all drivers read through `RouteMetadata.laneClosures`). Traffic slows to the signed limit and merges when there is a gap. Rivals pass at up to 150 km/h on a divided road and 108 on a two-lane one, police on a call at 148 and 104, and the autopilot at 194 and 122. Oncoming traffic is held while a racer or a siren is near. The player is held back by nothing but what is solid: vehicles, machines, barriers and trailers are; cones, drums, signs and flares are not, and cones and drums fly.
+- **Flashing lamps** stay under three flashes a second and burn steadily with reduced motion (G29). `RoadScenesVisual.lamps()` lists every lit lamp near the player for the lighting work. At night, from Medium up, the nearest two or three groups of lamps are real lights on the scene's own vehicles, machines, barriers and cones; the road gets a coloured patch under each big lamp. Minimum and Low have neither.
+- **Saves and replays.** One optional field in each, `roadScenes` (a seed and a start). A drive saved before this gets scenes from 2.5 km ahead of where it stands. An older replay shows none.
+- **Cost.** Drawn by a software renderer's command stream at 1920 x 868, beside a scene at km 77 and km 209, without and with it: Minimum 45 to 51 and 52 to 58 draws, 94k to 121k and 69k to 86k triangles; Medium 112 to 139 and 121 to 136 draws, 497k to 604k and 464k to 595k triangles; Extreme 215 to 242 and 227 to 243 draws, 1.43M to 1.60M and 1.30M to 1.52M triangles. Processor time per frame changed by less than the spread between repeats: under half a millisecond at Minimum and Medium, up to 2 ms at Extreme. At night the scene's lights add about 1 to 2 ms from Medium up. Graphics card time is not measured. Away from a scene nothing is drawn.
+- **Among the cones by mistake.** A driver who ends up in the closed part (autodrive switched on there, a rival that comes into view there) leaves slowly for the open lane when it is free, also when it has been spun round there. Out of sight, rivals go round a scene too. At a shared lane nobody starts until the last oncoming car has also passed the stretch where our side moves across; the autopilot, caught while passing somebody in the oncoming lane, goes back to its own lane to wait. Autodrive that comes to a stop astride the line, with a queue beside it, is let out by the car that has stopped behind it. The autopilot, a rival, near or far off, and a police unit on a call slow in time for a car that they would only reach where the lanes have narrowed.
+- **Far traffic** (`far-traffic.ts`) reads the same closures: it brakes for the signal at 1.8 m/s2, moves over in time, and wakes to its full physics when it has to change lane. A test follows it past a scene of each kind: nobody in the closed part, nobody jumping sideways.
+- **No flicker.** `tests/road-scenes-flicker.test.ts` finds no two faces that lie in each other on any machine, vehicle or sign, at any level.
+
+Checked in Node on the joined version, one drive past every scene of a seed with 8 rivals and full traffic: a police call at every scene of seed 85860390 (54 drives), and a slow player at 90 km/h and the autopilot at every scene of seed 4711 (55 drives each). Nobody ended up in the closed part, nobody had to be put back on the road, nobody got stuck and nothing was hit in or right before a scene. Away from one, two cars on the far carriageway hit something at km 21.854 (with the scenes off too), two rivals brushed each other at km 434.8 and a police car on a call touched the car in front at km 509.8. The longest wait at a shared lane was 47 s. On a road with a car every 100 to 120 m in every lane no car stood still. New tests: `tests/road-scenes.test.ts`, `tests/road-scenes-render.test.ts`, `tests/road-scenes-game.test.ts`, `tests/road-scenes-flicker.test.ts`. Seen drawn without a browser at Minimum, High and Extreme (WebGL 2, and WebGPU at High, both software) by day, at night, in rain, in winter and at Christmas. Not checked: a real browser, phone or graphics card.
+
+## Real ramps, roads under the highway, signs, HOV lanes and far land, 24 December 2026
+
+G05/G10/G19, GEO-08, VIS-21. The owner's words: "there are missing highway onramps and off ramps", "what you see in the distance should be realstic to what is actually there in real life", "there is no hov lanes", "there is a lot of missing signage", merge lines "should be dashed all the way", and "the underpasses … dont actually have roads or rivers underneath".
+
+- **Ramps and crossroads** come from the map at every interchange between Horseshoe Bay and Banff, with their real curves, bridges and walls (MAPPED-ROADS-AND-LAND.md). Before, 23 interchanges were drawn, from a template. A road that crosses under the highway is there, with a highway bridge over it where the data had none.
+- **Merge and exit lines** are dotted from the taper to the nose, on two-way road too.
+- **Signs:** about 1,525 between Horseshoe Bay and Banff, from the Province's inventory in British Columbia and modelled from the exit list in Alberta. `tests/road-signs.test.ts` holds each one clear of ground, pavement, bridges and buildings.
+- **HOV lanes** from Vancouver to 264 Street, with the wide line and the diamonds. No driver is held to them.
+- **Far land** has real heights every 97 m, with lakes, rivers, glaciers, towns, farmland and forest from open maps, and rock, scree, grass and trees worked out for each pixel. One snow line by region, season and height serves the slopes, the verges and the roadside trees. Water mirrors the sky overhead, as dark as the hour.
+- **Joins:** where a two-way road opens into a divided one, the two directions part on one pavement and the barrier starts after that (it stood across the opening). At Hope and Cache Creek the widths of the two sections meet; they stepped by 2.5 m a side.
+- **The end of the road:** the highway runs on for 480 m past the finish at Banff.
+
+New tests drive every ramp, hold each ramp and crossroad clear (`road-link-clearance`), hold the highway's own lanes clear (`highway-clearance`; `TCR_HIGHWAY=from-to` in km scans any stretch), and compare the baked sign places with the code (`npm run road-links:check`).
+
+- **Fuel stops** stand upright on level ground: they leaned with the road and lay half in the bank. No sign or guardrail stands in a yard (`tests/station-ground.test.ts`).
+- **Heights of ramps** (`tests/road-link-heights.test.ts`): a lane beside the highway keeps the highway's height, a road on the ground under a long bridge stays there, and no ramp has a step where it joins another. Before, a merge lane west of the Port Mann Bridge dipped 6.7 m below the highway, and a service road climbed up beside the bridge.
+- **Memory:** the road's line was held as 580,000 objects, 171 MB in the page and again in its tile worker. It is packed now (`station-store.ts`), 34 MB with the race world round it, and gives the same places to the last digit. `route.points` still gives the list, made when asked for; loops use `stationCount` and `stationAt`. Making a tile leaves half as much garbage.
+- **Triangles:** points that say nothing about the ground's shape are taken out of every tile (`ground-thinning.ts`): 4 cm at most beside pavement, half a metre on the hillside. That is 25 to 33% fewer, drawn and driven on, at every level.
+- **Cost at Minimum** on the test machine (four processor cores, drawing in software; before and after this work on the joined version ab73036, both with traffic, and the live version 63598d2): draws / thousand triangles at km 8 62 / 138, 81 / 150 and 79 / 124; at km 45.2 56 / 110, 69 / 150 and 102 / 101 (the ramps and local lanes of the Port Mann Bridge are new there). Script time a frame at km 8 7.3, 7.9 and 5.0 ms, at km 45.2 8.8, 9.3 to 10.2 and 5.4 ms, measured before the last cut in road lookups. Memory at km 45.2 2.11 GB before and 1.90 after, at its highest while loading 2.46 and 2.17.
+
+Seen in software rendering (WebGL 2) only. Not checked: a real browser, a graphics card, WebGPU, a phone, frame rate.
+
+## Traffic giving up and taking back its body every step, fixed on 24 December 2026
+
+G09/G20. With the road full, a car left far behind gave its body up to make room, which left room for one, so it got it back in the same step, 120 times a second. Every wheel of every car was then tested against every surface, and a frame took two to three times as long for seconds at a time (km 45.2, standing still, after half a minute: 25 ms of script on the test machine, 9 now). A car that would have to give its body up at once is no longer given one. Test in `tests/physical-agents.test.ts`.
+
+## Every car redrawn on 23 December 2026
+
+G05/G09/G10/G11/G15/G23. The owner wants the game to look like real life, and headlights on the cars. Only the picture changes: driving, collision sizes, saves and replays are as they were.
+
+- **The ten player cars** each have a body of their own: nose, lamps, side, tail, wing, wheels, colours. All are invented; no maker's design, badge or lettering. Dark glass you can see through, a driver in a helmet, filled wheel arches, a plate with the car's name. The Kestrel stays an open car. Shapes come from `car-design.ts`, `car-body.ts`, `car-canopy.ts` and `car-dress.ts`.
+- **Driver's seat:** a closed dark cabin with roof lining, pillars, door cards, a dash up to the windscreen, a lit display and a mirror on a stalk. The working mirrors are unchanged.
+- **Traffic has 16 kinds** in place of four: sedan, hatchback, coupe, estate, SUV, crossover, panel van, pickup, minivan, camper, and as heavy vehicles a box truck, semis with a box, tank or lumber trailer, a coach and a motorhome (`road-models.ts`). Which one a vehicle is follows from its name in the race, so it is the same after a load and in a replay. Drivers signal when they change lane; a recording does not hold that.
+- **Police:** white doors, a teal stripe, WAYPOINT PATROL and a number, lit light bar, lamps in the grille and beside the rear plate, push bar. The motorcycle and its rider have proper shapes. The helicopter has a real outline, blurred blades at speed, and in the dark a search light whose beam shows in the air and lights the road round the car it follows. It is one mesh now, where it was seven draws.
+- **Lamps:** head, tail, brake and signal lamps on every vehicle, on from dusk to dawn, in tunnels, and in thick rain, snow or fog (`vehicle-lights.ts`). `lampPlaces(def)` says where they sit, for light thrown on the road, which this change does not make.
+- **Damage:** the bonnet folds, a torn bumper hangs bent and scraped, paint goes dull, lamps go dim and then out, screens crack. Smoke is soft, thins out and drifts back.
+- **Garage and New drive** outlines are traced again from the new shapes.
+- **Surfaces that fight:** `tests/road-models.test.ts` looks through every vehicle for faces that lie in one plane, which flicker. About 40 were found and moved apart.
+- **Cost** with twenty vehicles and the helicopter in view at km 40, draw calls / thousand triangles a frame, before and after (both with the finished speed and rivals work): Minimum 90 / 260 and 82 / 204; Medium 196 / 764 and 179 / 873; Extreme 322 / 1,710 and 315 / 1,901. With no other vehicle: 54 / 164 and 54 / 135; 133 / 577 and 133 / 584; 258 / 1,522 and 258 / 1,529. Script time a frame is the same within the spread of the measurement. Beyond 110 m (55 m at Medium) a vehicle is drawn from simple shapes. Low and Minimum have simple shapes and solid dark glass everywhere, Medium solid glass in traffic.
+
+Every kind of vehicle was looked at in the drawn game (WebGL 2, software) by day and at night, and some in rain, snow and Christmas. Not checked: a real browser, WebGPU, a graphics card, frame rate.
+
+## Paid fuel, wear and paid parts on 23 December 2026
+
+G06/G07/G14/G17/G29/G31, D16. The owner asked: "fuel should cost money and the car should degrade over time so u need to repair it overtime".
+
+- **Fuel and charge cost money**, paid as they flow: $20 a litre or $5 a kWh at a fuel stop, half as much again from the truck. The overlay shows what a full tank costs before the fill and the bill during it. Without money the tank still fills to 15%, so nobody is stranded.
+- **The car wears.** Engine, tyres, brakes and suspension wear with every metre and faster with hard use (`src/vehicles/wear.ts`). Past 30% a part fades step by step; a part that is worn right through leaves a slower car that still drives, steers and stops. Wear is kept apart from crash damage and never totals a car. The overlay names the most worn part, and a message comes at half worn and at nearly worn out.
+- **The Repair key** now also replaces worn parts, a little at a time, for up to $16,000 at a fuel stop and $24,000 on the road. Crash damage is still repaired for free at a fuel stop.
+- **Autopilot** pays the same prices, keeps the price of a tank, has worn parts replaced, and stops at the cheaper station when it cannot pay the truck. Rivals wear by the same rules; their crew replaces worn parts during their fuel stops, and they have no money to pay with.
+- Earnings are unchanged. A whole drive earns $173,750 and spends 12% of it at a steady 100 km/h, 55% on autopilot (it now drives faster) and 52% flat out (DAMAGE.md has the table).
+- `VehicleState.wear` is optional: a car from an older save starts with new parts, and older builds ignore the field. Replays are unchanged.
+
+Checked: the new tests (`tests/car-upkeep.test.ts`, two in `tests/runtime-ui.test.ts`), three whole drives in actual Rapier without graphics, all ten cars over three stretches, and a petrol and an electric car started with nothing. The expected text of one test (`tests/race-legs.test.ts`) changed with the message, which now names the price. Nothing new is drawn but one gauge. A physics step of one car took 4.2 to 4.4 µs before and 4.2 to 4.8 µs after, so 40 cars need at most a quarter of a percent more of one core. Not checked: a browser, a real device, how the loss of grip and power feels, and whether a player finds the prices fair.
+## Rivals, police, traffic and autodrive on 23 December 2026
+
+G05/G06/G08/G09/G11/G15/G17/G22/G28, D39. The owner asked for more competitive rivals, a better police response with motorcycles and helicopters, more traffic, autodrive past 400 km/h on straights, and refuelling at about a quarter tank with police near by taken into account. "Before" is 92bd351, measured the same way.
+
+| | Before | After |
+|---|---|---|
+| Rivals' time over the whole route, out of sight, all 15 | 4.81 to 5.10 h | 3.70 to 4.14 h |
+| Rivals' average over the whole route | 185 to 196 km/h | 228 to 255 km/h |
+| Rivals' top speed near the player | 197 to 220 km/h | 259 km/h on the busy start, up to 405 on open freeway |
+| Contacts of the 15 rivals, eight races of 60 to 70 s in the busy traffic | not measured | 7 in all: four light (up to 0.13 damage), one 0.47, one wreck |
+| Autodrive (atlas-v16) alone, average and share at 400 km/h or more | 353 to 370, 0 to 1% | 392 to 401, 68 to 82% |
+| Autodrive with police and traffic, 11 runs of 45 s on busy roads | not measured | 343 to 370 on average, peak 410 to 445, 0 contacts, 0 resets |
+| Autodrive's wheels on an edge line, whole route | 33.4% | 4.2% |
+| Chase of a fast car: called, and time with a unit within 150 m | 24.5 s, 40 of 213 s (19%) | 7.5 s, 33 of 93 s (35%) |
+| Chase at 250 km/h | 66 of 159 s (41%), 2 escapes | 34 of 68 s (50%), no escapes |
+| Cars in view near Vancouver at midday | 1 to 1.5 | 17 to 19 with 8 processor cores, 26 to 30 with 12 or more, on both sides of the road |
+| Script time a frame at km 45.2, Minimum, 4 and 8 cores (26 cars, all with full physics, the first version of this work: 8.5 to 11.4) | 6 to 7 ms on main | 5.2 to 6.8 and 4.4 to 8.8 ms, 22 to 32 cars |
+| The same at Medium and Extreme, 8 cores (full physics: 10.8 and 7.6) | | 9.5 and 5.2 ms, 46 cars |
+| Game step (120 a second) in a drive at km 37, Minimum and Extreme, joined version ade7228 with 3 cars, this work with 38 to 41 | 1.1 and 1.5 ms | 1.5 and 1.9 ms |
+| The same at km 500, 1 to 2 cars, then 11 and 24 | 1.1 and 0.9 ms | 1.4 and 1.7 ms |
+| Draw calls and triangles at km 500, Minimum | 68, 117k | 72, 124k |
+| Draw calls and triangles at km 500, Extreme | 238, 1.19M | 245, 1.21M |
+
+- **Rivals** (`rival-lanes.ts`, `rival-pace.ts`, `flat-out-steering.ts`) choose the lane that lets them go fastest for the next seconds, take a racing line with nobody near and use the oncoming lane only to pass with room. They have their car's own power, grip and fuel, as the player has. Nothing speeds them up when they are behind (D39).
+- **Autodrive** (`flat-out.ts`, `flat-out-line.ts`) plans round traffic with the grip its wings give it. Planning with tyre grip alone put it into a car in a fast bend. It keeps to its own side of a two-way road and to the lane's middle on a divided one. Its extra grip, downforce and springs (never power) stay autodrive's alone.
+- **Refuelling** (`autopilot-pit.ts`): autodrive calls the refuelling truck at about a quarter tank. In a chase it waits for a gap, a smaller one the emptier the tank, down to 8% or 6 km's worth, and breaks off with half a tank if the police come close. With the road quiet it takes the chance earlier: below 40% just after getting away, and below 50% to pass a patrol at a legal speed. In the runs measured it began between 12 and 23% and never went below 12%.
+- **Police** (`police-driving.ts`, `world-actors.ts`): units answer in turn with a driver's delay, those ahead come out in front and those behind follow. A fast interceptor and a motorcycle join the two cars. The rider follows and watches and never puts the machine in front of a car. "You lost the police" no longer shows while a chase goes on.
+- **Helicopter** (`helicopter.ts`) joins with the third unit, flies at up to 331 km/h, and while it sees the car the ground units know where it is. Its lamp is lit in the dark only.
+- **Two-way roads bunch the field.** A pack that starts together behind a slow truck passes it one by one: 15 rivals covered 2.6 to 2.7 km in 70 s there, against 4.3 km on the freeway.
+- **Traffic** (`traffic-density.ts`): 32 cars a kilometre each way across the Lower Mainland, 18 in the valley, 2.5 in the open and up to 10 near towns, with rush hours and quiet nights, as far as there are places: 31 vehicles near the player, or 52 with twelve processor cores or more. Phones get 40% of that and processors with few cores 50 or 80%; Minimum halves it again and Low takes 70%. Nearly all of the places go to cars ahead: one more than 300 m behind gives its own up. A drive begins with traffic already on the road, both ways (`fillRoad`): before, your own side stayed empty for a minute, and for good at the speed of the traffic. No more cars come in than there are bodies for.
+- **Far traffic is light** (`far-traffic.ts`). Ordinary cars beyond 200 m ahead and 120 m behind (80 and 60 m across a median), and nobody else near, move along their lane without a body, wheels or springs: about four in five. A car gets its body back when the player, a racer or a police car is near or will be within two seconds. At the change it is less than 1 cm and 0.1 degrees off, 60 m away or more, and on its way it goes round the corners of the surveyed road smoothly (13 drives of 75 s with different traffic). Until 24 December it took each surveyed point in one step, up to 27 cm across and 1.4 degrees round. Rivals and police always have full physics.
+- **Autodrive hit a car it could not stop for.** On the busier road a gap closed while it was going for it, and it braked into the cars. It now keeps 30 cm on each side instead of 15, and when it is too late to stop it slips through what is left.
+- **The police call was late for the fastest.** Speeding counted once and then not for 45 s, so a car still gathering speed was called at 24.5 s. Going on to twice or three times the limit now counts at once.
+- **Oncoming cars drove on our side of divided stretches.** The road beyond Hope is two-way but divided over 129 km (km 436 to 489 by Kamloops, 802 to 829 by Golden and ten shorter ones), and traffic the other way kept to our left lane there. It now has its own carriageway beyond the median, and goes over to it where the road opens. The road drawn there has no way across yet, so within those 100 m a car passes over the end of the median, moved along its path without a body. The race frame leans by up to 2.6 degrees, so the other carriageway is up to 1.1 m higher or lower than ours. Cars were put down at our height, some of them inside their own road, and crashed or stopped there. They are now put down on it (`levelAcross` in `race-vertical.ts`).
+- **Motorcycles tipped over** in hard turns; a lower centre of mass and firmer springs keep them up in any turn the tyres hold.
+- **Replays** record traffic and police more briefly (pose, paint, lamps, speed and damage), so that a busy road does not shorten them. Fifteen drives of 75 s in traffic each kept 74 s, or 3.6 to 4.0 km. Old replays and saves load as before.
+
+Checked with the game's own physics and streamed road in Node, and in the real game drawn without a browser (WebGL 2, software) by day, night, rain, winter and Christmas. Times are from a slow machine without a graphics card, so only the difference counts. What needs a real device is DRIVERS-1223 in KNOWN-ISSUES.md.
+
+## Picture, speed and bugs on 23 December 2026
+
+G07/G11/G13/G15/G16/G17/G22/G23/G25/G28. The owner asked for a look at the whole route, more speed on every computer, graphics levels that really differ, a map that never stops to load, and a bug hunt. Numbers below are from Node with software WebGL 2 (SwiftShader); **no real graphics card, phone, sound card, controller or browser was used**, so times say how two versions compare, not what a player gets.
+
+**Picture**
+- Layers no longer fight. The depth buffer is reversed, which keeps far surfaces in order where the engine allows it (`src/render/depth.ts`), and the cockpit and outside views have their own near plane. Points that show the wrong surface now and then while the camera creeps 2 mm a frame, at eight places, outside and from the seat: 4,223 before, 5 now.
+- Garage doors, shop fronts and flat roof edges of nearly every building, the posts of big road signs, and every car's wheel rims lay in exactly the same plane as the face behind them, which flickers whatever the depth buffer. They stand 2 mm to 4 cm apart now; `tests/support/fighting-faces.ts` finds such faces, and is run over every kind of building and every car.
+- Clouds and sky are fixed to the route, so they no longer jump back when the world is recentred (about every 2 km).
+- The rear-view and side mirrors work, on WebGL and WebGPU, at a size that follows the graphics level.
+- Far mountains: no more cracks of sky at km 194 to 196 and wherever the ground is far from the route's own plane, and smooth ridges against the sky.
+- Bridge cables fade to a soft steady line with distance (`src/render/thin-lines.ts`). Fuel stop concrete takes the light like the rest of the scene.
+- Minimum has the colours of the other levels: grass was straw yellow, shaded walls black, and rivers brown (`src/render/plain-light.ts`).
+- The refuelling truck stands on the road with all six wheels (up to 42 cm off before on a 12% grade, within 2 mm now), and its arm puts the nozzle in the filler of every car, on either side, and takes it out before the truck leaves. Fuel flows only while it is in.
+
+**Graphics levels and render distance**
+- Six levels, each a row of one table (`src/render/quality.ts`), from Minimum (150 trees, 1.5 km, no shadows) to Extreme (up to 9,000 trees, 10 km, 4096 shadows, multisampling). Before, only one or two stretches of road were ever loaded, so Extreme showed about what Medium did. Costly extras hang on `profile.detail`, 0 to 5.
+- **Render distance** is a setting of its own, 1 to 10 km, automatic by default.
+- **Automatic** starts from a guess by graphics card, goes by the measured work of a frame, moves over the whole ladder up to Extreme, steps down within seconds and remembers the level for that card.
+- What is too small to make out at its distance is left out, by kind and level (`src/render/draw-range.ts`), small neighbouring parts of the road are drawn as one, and solid things are drawn from near to far (`src/render/draw-order.ts`).
+
+**Loading**
+- The road ahead is fetched by distance of view, nearest first, and put in one stretch at a time. A drive from km 6 went from one "Loading the road" stop of 0.6 s to none; the same at km 30 on a slow line (4 Mbit/s, 250 ms): one stop to none.
+- The worker that prepares road died at 19 of the 78 stretches before Hope, and the page then did that work itself. Fixed.
+- Memory stays level over 60 km (JavaScript heap about 530 MB on Medium and 610 MB on Extreme, in Node).
+
+**Cost of a frame**, main `63598d2` against this work (draw calls / thousand triangles / script ms, middle value):
+
+| Place | Minimum before | Minimum now | Medium before | Medium now | Extreme before | Extreme now |
+|---|---|---|---|---|---|---|
+| km 8 | 79 / 124 / 5.4 | 54 / 149 / 5.0 | 128 / 409 / 6.7 | 139 / 573 / 7.6 | 163 / 1074 / 10.5 | 253 / 1644 / 12.6 |
+| km 45 | 102 / 101 / 5.8 | 47 / 121 / 4.9 | 153 / 374 / 7.2 | 143 / 593 / 7.2 | 187 / 1018 / 11.2 | 253 / 1574 / 12.7 |
+| km 196 | 82 / 97 / 5.2 | 55 / 115 / 4.4 | 124 / 346 / 6.2 | 86 / 413 / 5.7 | 128 / 927 / 9.0 | 90 / 1110 / 8.3 |
+| km 443 | 121 / 135 / 6.0 | 51 / 126 / 5.5 | 168 / 402 / 7.9 | 112 / 467 / 7.8 | 171 / 998 / 11.2 | 258 / 1249 / 13.3 |
+| km 724 | 149 / 111 / 6.5 | 55 / 110 / 5.1 | 245 / 387 / 9.0 | 133 / 455 / 6.9 | 253 / 1021 / 13.2 | 220 / 1188 / 11.5 |
+
+Minimum and Medium draw two and three stretches of road where one or two were drawn before, Extreme six, so the road and its trees go on to the haze. Drawn whole in software at 1920 x 868, Minimum takes as long as before within what this machine can tell (about 5%). Christmas snow costs 7 to 17% more drawing than plain winter.
+
+The 16-car start takes 208 draws instead of 598: rivals and traffic are one mesh each with shared finishes, the player's car two.
+
+**Playing**
+- Watch mode goes on while another window has the focus; a hidden page still pauses.
+- The car cannot leave the ground beside the road (290 m, narrower at km 394 and 721, wider at interchanges).
+- Two tabs no longer overwrite each other's drive: the second one asks. Main menu saves the drive.
+- Fixed: a car frozen after a change of view while sound was starting, traffic that never changed lanes after a long drive, cars stopping dead past Hope, crashed cars lit from the wrong side.
+
+Older saves and replays load. Each bug fix has a test. `npm run test:browser` and `scripts/visual-audit.mjs` were not run: this computer may not start a browser. The pictures were drawn by the game itself in Node instead.
+
+## Scenery and time of day during a drive on 23 December 2026
+
+D13/D37, G12/G13/G15/G17/G29. The owner asked to change the scenery during the game, and for a day and night cycle, always day and always night. Both are in Pause, and New drive asks for them too. The change shows at once behind the menu.
+
+- **Only the picture changes** (`src/race/drive-look.ts`). The season, weather, grip, race clock, traffic, fuel and position go on as they were: a drive switched back and forth for 315 seconds, in rain and in snow, ends exactly like one that was not (`tests/drive-look.test.ts`).
+- **Scenery.** Christmas can lie over any season, and turning it off gives that season's look back. A drive begun as a Christmas drive is a winter drive, so it goes back to winter. Rain is drawn, heard and named as snow while Christmas is on. Its grip stays that of rain.
+- **Time of day.** A drive's own clock runs in real time, so a drive that begins at eleven never sees the night: three hours later it is still full daylight. The new cycle takes 40 minutes for a day and a night (in July about 26 minutes light and 14 dark) and carries on from where the sun stands. Always day holds the sun at 11 and always night at half past midnight, by the sun, on the drive's own date. The overlay shows the drawn time, or DAY or NIGHT.
+- **New drives begin with Day and night** (`NEW_DRIVE_TIME` in `src/ui/interface.ts`), now that headlamps, street lamps and the lamps of roadworks light the road. Always day and Always night stay in the menus.
+- **Saves and replays.** Two optional fields in the save (`sceneryNow`, `timeOfDay`) and one in replay frames (`skyUtcMs`). Without them a drive looks as it did before. A change is written to the checkpoint and the saved drive at once, without moving either on the road. A replay changes where the drive did.
+- **For drawing code:** `skyUtcMs(campaign)` is the time to light the scene by, `sceneryLook(campaign)` the dressing and `drawnWeather(campaign)` the weather.
+- **No hitch.** The faster sun renews the reflections every 7 seconds. That made one frame of 55 ms among frames of 12 in the software renderer. They are now worked out in slices and written into the same texture, and that frame takes 13 ms.
+
+Checked in the real game drawn without a browser at km 62.5 (WebGL 2, software): summer to Christmas, to night and back, in clear weather and rain, and the cycle at 15, 16.5, 17.5 and 30 minutes. Not checked: a real browser, WebGPU or graphics card.
+
+## Menus and driving overlay on 23 December 2026
+
+G08/G12/G24. The owner asked for a better looking overlay and menus where things are easy to find, and for the objective and sound boxes to stop covering each other and the road.
+
+| To do this | Before | After |
+|---|---|---|
+| Watch the autopilot drive | begin a drive, then know the O key | one button in New drive, or one in Pause |
+| Export or import a save | begin a drive, pause, scroll to the bottom | **Saved drive** in the main menu, or Pause |
+| Full screen | the main menu's footer only | main menu or Pause |
+| Change car from New drive | every other choice was lost | the choices are kept |
+| Find a setting | about 30 rows on one page | six tabs, at most 10 settings in each; keys have a tab of their own |
+
+- **Overlay.** Place, messages and sound captions share one column at the left, so they cannot cover each other. Race position, chase and warnings are at the right, the map and the dials in the bottom corners. The middle of the road stays clear. Key hints fade a few seconds after the drive starts and come back when the mouse moves. The autopilot's box is one line. In the driver's seat the corner panel leaves out the speed and gear the dashboard already shows.
+- **Speed panel**, after the owner called it squished: at 1920x868 it is 380 pixels wide, was 320. Fuel, nitro and car have a row each with the figure beside the bar, in place of three narrow columns; gear, speed, car name and money are larger and further apart. It grows upward, so more rows fit. The red end of the engine speed bar now stays in place. Map lettering grows with the map.
+- **Over snow**: place and clock, and race position and time, now sit on panels like the others, and all panels are a little darker (80% instead of 72%). The shade over the top corners of the picture is gone, so the view is clearer. Lowest contrast in five snow and day pictures: clock line 3.4 to 8.7, race time 4.0 to 11.4, small text on the speed panel 6.4 to 8.2 (4.5 is the usual minimum). On a touch screen a town's sign takes the place panel's spot while it shows.
+- **Touch controls**: gas, brake, nitro, handbrake, steering, map and the four buttons are all on the screen and clear of each other at 360x640, 390x844, 667x375, 844x390, 768x1024 and 1024x768, and with a notch. Worked out from the style sheet by `tests/touch-layout.test.ts`, which guards it from now on.
+- **Garage** shows each car in its own shape, all to one scale (`src/ui/car-outlines.ts`), traced from the 3D cars. Trace them again when the cars change shape.
+- **Menus** open at the left with the car and the road beside them. New drive shows every choice at once. Pause says where the drive stands and groups what can be done. Continue comes first when there is a saved drive, with its place, distance and car.
+- **Look.** Asphalt greys, a white edge line, the yellow of the centre line, and highway-sign green for towns. The lettering is Barlow Semi Condensed (OFL 1.1), served with the game. No picture or design is taken from another game.
+- **Work per frame** in Node with a test page, map drawing left out: 10 to 12.5 microseconds, from 23 to 42 before. Page changes: 38 a second, from 311 (some of those old ones changed nothing). No panel blurs the picture behind it any more; six did.
+- **First page while it loads** names the race to Banff; it said Hope, and that the road there was under construction. **No 3D graphics** in the browser now has its own message with three things to try; it blamed the connection.
+- Every action, setting, key, controller and touch control is still there. Saves, settings and replays are read and written as before. New tests: `tests/ui-menus.test.ts` and three in `tests/runtime-ui.test.ts`.
+
+Every menu page and overlay state was looked at one by one at 1920x868, by day, at night, on Christmas snow, from the driver's seat and in the autopilot's own view. Checked by laying out the game's own page and style sheet, without a browser, at 1920x868, 1870x850, 1366x700, 1280x720, 3440x1440, 1024x768, 667x375 and 390x844, and with text at 140% at 1366x700 and 667x375. Not checked: a real browser, phone, tablet, controller or graphics card, and the browser tests.
+
 ## Frame rate limit on 23 December 2026
 
 G15/G16. The owner's computer (75 Hz screen, WebGPU, 1920 x 868) drew 37 frames a second with the default limit of 60 and 75 with no limit. The old rule waited until 14.0 ms had passed, just over that screen's 13.3 ms, so it skipped every second refresh. Screens of 72, 75, 90, 100 and 144 Hz all fell short of the limit.

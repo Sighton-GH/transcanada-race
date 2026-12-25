@@ -1,7 +1,7 @@
 import {describe,it,expect} from 'vitest';
 import {FixedClock,HITCH_KEPT_MS,MAX_HITCH_MS} from '../src/app/timing';
 import {defaultSettings,validateSettings} from '../src/app/settings';
-import {ADAPTIVE_MIN_SCALE,AUTO_TIERS,AdaptiveQuality,QUALITY,adaptiveFloor,autoProfile,hardwareScaling} from '../src/render/quality';
+import {ADAPTIVE_MIN_SCALE,AUTO_MEDIUM,AUTO_TIERS,AdaptiveQuality,QUALITY,adaptiveFloor,autoProfile,hardwareScaling} from '../src/render/quality';
 describe('real-time fixed simulation',()=>{
   it('advances identical simulation at 30, 60, 120 and 144 rendered frames',()=>{
     for(const fps of [30,60,120,144]){let elapsed=0;const c=new FixedClock(dt=>{elapsed+=dt;});c.resume();for(let i=0;i<=fps*10;i++)c.advance(i*1000/fps);expect(c.totalSteps).toBe(1200);expect(elapsed).toBeCloseTo(10,8);}
@@ -61,7 +61,7 @@ describe('independent settings',()=>{
   it('clamps bounded settings and preserves real options',()=>{const s=validateSettings({...defaultSettings(),master:20,fov:30,musicEnabled:false});expect(s.master).toBe(1);expect(s.fov).toBe(45);expect(s.musicEnabled).toBe(false);});
 });
 describe('graphics never modifies physics',()=>{
-  it('all six profiles only contain cosmetic fields',()=>{expect(Object.keys(QUALITY)).toHaveLength(6);for(const p of Object.values(QUALITY))expect(Object.keys(p).sort()).toEqual(['clouds','farTerrainStep','farView','particles','post','reflectionSize','scale','shadows','trees','viewDistance']);});
+  it('all six profiles only contain cosmetic fields',()=>{expect(Object.keys(QUALITY)).toHaveLength(6);for(const p of Object.values(QUALITY))expect(Object.keys(p).sort()).toEqual(['anisotropy','clouds','detail','farTerrainStep','farView','mirrorSize','particles','post','reflectionSize','samples','scale','shadows','trees','viewDistance']);});
   it('Auto starts at full resolution and gives it up only down to a hard lower bound, when that makes frames faster',()=>{
     const q=new AdaptiveQuality();expect(q.scale).toBe(1);
     // A graphics-limited computer: frame time follows the pixels drawn.
@@ -80,18 +80,18 @@ describe('graphics never modifies physics',()=>{
   });
   it('Auto steps features down below its lowest resolution, only while that buys frame time, and back up when there is room',()=>{
     // Frame time follows the pixels drawn and the feature step: each step saves a quarter.
-    const q=new AdaptiveQuality();let t=0;const cost=()=>60*q.scale**2*.75**q.tier;
+    const q=new AdaptiveQuality();let t=0;const cost=()=>60*q.scale**2*.75**(q.tier-AUTO_MEDIUM);
     for(let i=0;i<20000&&q.tier<AUTO_TIERS.length-1;i++){const ms=cost();t+=ms/1000;q.sample(ms,t);}
-    expect(q.scale).toBe(ADAPTIVE_MIN_SCALE);expect(q.tier).toBeGreaterThan(0);
+    expect(q.scale).toBe(ADAPTIVE_MIN_SCALE);expect(q.tier).toBeGreaterThan(AUTO_MEDIUM);
     expect(autoProfile(q.tier).shadows).toBeLessThanOrEqual(QUALITY.Medium.shadows);
     // A much faster computer from then on: Auto climbs back to full resolution and Medium.
     for(let i=0;i<60*1200;i++){t+=1/60;q.sample(8,t);}
-    expect(q.scale).toBe(1);expect(q.tier).toBe(0);
+    expect(q.scale).toBe(1);expect(q.tier).toBe(AUTO_MEDIUM);
   });
   it('Auto keeps its features when a lower step is no faster',()=>{
-    const q=new AdaptiveQuality();let t=0;let changes=0,last=0;
+    const q=new AdaptiveQuality();let t=0;let changes=0,last=AUTO_MEDIUM;
     for(let i=0;i<20000;i++){t+=.04;q.sample(40,t);if(q.tier!==last){changes++;last=q.tier;}}
-    expect(q.tier).toBe(0);expect(changes).toBeLessThan(40);
+    expect(q.tier).toBe(AUTO_MEDIUM);expect(changes).toBeLessThan(40);
   });
   it('Auto may draw a high-density screen down to one device pixel per CSS pixel',()=>{
     expect(adaptiveFloor(1)).toBe(ADAPTIVE_MIN_SCALE);expect(adaptiveFloor(undefined)).toBe(ADAPTIVE_MIN_SCALE);expect(adaptiveFloor(2)).toBe(.5);expect(adaptiveFloor(3)).toBe(.5);expect(adaptiveFloor(1.5)).toBeCloseTo(.67,2);

@@ -4,10 +4,13 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 export function atmosphereStub() {
   return {
-    atmosphere: { update: vi.fn(), setQuality: vi.fn(), environment: vi.fn(() => null), dispose: vi.fn(), farEnabled: false, hazeDensity: 1 / 70000,
-      haze: [0.5, 0.55, 0.6], sunColour: [1, 0.95, 0.85], sunIntensity: 2.5, zenith: [0.1, 0.2, 0.4] },
+    atmosphere: { update: vi.fn(), setQuality: vi.fn(), environment: vi.fn(() => null), landHeight: () => null, leapEnvironment: vi.fn(), dispose: vi.fn(), farEnabled: false, hazeDensity: 1 / 70000,
+      haze: [0.5, 0.55, 0.6], sunColour: [1, 0.95, 0.85], sunLight: [2.6, 2.5, 2.3], skyLight: [0.5, 0.6, 0.8], groundLight: [0.2, 0.2, 0.18], glare: [0.4, 0.38, 0.3], air: { hazePerM: 1 / 26000, fogPerM: 0 } },
+    light: { sunward: { x: 0, y: 1, z: 0 }, upload: vi.fn(), setLamps: vi.fn(), setTunnels: vi.fn() },
+    eye: { step: vi.fn((wanted: number) => wanted) }, lastExposureS: 0,
+    tunnels: { near: () => [] }, nightLights: { update: vi.fn(() => []) }, bores: [], brightness: { headlights: 0, street: 0 }, shelter: 1, whiteness: 0, playerForward: [0, 0, 1], sprayers: [],
     post: { setLevel: vi.fn(), dispose: vi.fn(), enabled: false },
-    lightSun: { x: 0.4, y: 0.6, z: 0.2 },
+    lightSun: { x: 0.4, y: 0.6, z: 0.2 }, lightHeight: 0.6, daylight: 3, hill: null, valley: [0, 0, 0, 1],
     sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0, diffuse: new Color3(1, 1, 1), specular: new Color3(1, 1, 1) },
     hemi: { intensity: 0, diffuse: new Color3(1, 1, 1), groundColor: new Color3(0, 0, 0) },
   };

@@ -33,14 +33,17 @@ export const DRIVE = {
   planMaxM: 1400,
   /** Rejoining the line after a dodge or a hand-back takes about this long. */
   rejoinS: 1.1,
-  /** Metres wide of its path in a hard bend before it eases off, and by how much (m/s per metre). */
-  wideM: .2, wideEase: 14,
+  /**
+   * Metres wide of its path in a hard bend before it eases off, and by how much (m/s per metre): first only off the throttle, as
+   * braking takes from the grip the front tyres need to come back. Further out than wideBrakeM it brakes too.
+   */
+  wideM: .2, wideEase: 14, wideEaseMaxMps: .5, wideBrakeM: .5,
   /** Speed cap while off the pavement. */
   offRoadMps: 28,
   /** Path search round other cars: how far ahead in time, across-road step, fastest sideways move planned. */
   lookS: 7, cellM: .4, sidewaysMps: 5.5,
   /** Gap beside another car: never less than, taken only for want of a wider way, and wished for where there is room. */
-  sideClearM: .15, sideTightM: .35, sideWishM: .9,
+  sideClearM: .3, sideTightM: .5, sideWishM: .9,
   /** Seconds before reaching a car after which it changes the side it passes on only if that side closes. */
   settleS: 2.5,
   /** Sideways acceleration counted on to get across, off a straight path, as a share of the tyres' grip. */
@@ -53,6 +56,8 @@ export const DRIVE = {
   standOffM: 17,
   /** The next stretch of its path is fixed, so from rest it drives about this far before it steers off it. */
   slowToTurnM: 8,
+  /** This much too fast to stop behind a car (m/s), it goes through a narrower gap instead, if there is one. */
+  lateMps: 4,
   /** Slower speeds tried (as shares of the current one) to let a gap open before braking behind a car. */
   waitShares: [.88, .75, .6] as readonly number[],
 } as const;
@@ -114,7 +119,7 @@ export class FlatOutDriver {
     if (Math.abs(off) > 1.2) target = Math.min(target, Math.max(12, speed - (Math.abs(off) - 1.2) * 2));
     // Running wide in a hard bend: the tyres are past what was planned, so ease off until they pull it back.
     const bending = read(plan.curvature, at), wide = -off * Math.sign(bending) - DRIVE.wideM;
-    if (wide > 0 && speed * speed * Math.abs(bending) > .5 * car.mu * GRAVITY) target = Math.min(target, speed - wide * DRIVE.wideEase);
+    if (wide > 0 && speed * speed * Math.abs(bending) > .5 * car.mu * GRAVITY) target = Math.min(target, speed - Math.min(wide * DRIVE.wideEase, DRIVE.wideEaseMaxMps + Math.max(0, wide - DRIVE.wideBrakeM) * DRIVE.wideEase));
     if (Math.abs(turned) > 1.25) target = Math.min(target, 3);
     if (state.destroyed) target = 0;
 
@@ -190,10 +195,12 @@ export class FlatOutDriver {
         const s = (first + i) * GRID_M - context.progressM;
         if (i > 0 && s > 0) { v = Math.max(4, Math.sqrt(Math.max(0, v * v - 2 * slow * GRID_M)), Math.min(pace[i]!, most, Math.sqrt(v * v + 2 * push * GRID_M))); times[i] = times[i - 1]! + Math.min(GRID_M, s) / v; }
       }
-      let found = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, car.mu, old);
+      // Sideways acceleration its tyres can give, pressed down by its wings at that speed.
+      const across = (v: number) => car.mu * (GRAVITY + .5 * 1.225 * def.downforceAreaM2 * car.aero / def.massKg * v * v);
+      let found = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, across(speed), old);
       if (found.blocked) {
         for (const share of DRIVE.waitShares) {
-          const slower = times.map(time => time / share), other = this.search(movers, context, def, first, n, slower, low, high, wish, bend, offset, speed * share, car.mu, old);
+          const slower = times.map(time => time / share), other = this.search(movers, context, def, first, n, slower, low, high, wish, bend, offset, speed * share, across(speed * share), old);
           if (!other.blocked) { found = other; this.capMps = Math.max(8, speed * share); break; }
         }
       }
@@ -203,6 +210,11 @@ export class FlatOutDriver {
           const gap = other.progressM - context.progressM - (def.lengthM + other.lengthM) / 2; if (gap < 0) continue;
           this.capMps = Math.min(this.capMps, Math.max(0, other.speedMps * other.direction + Math.min(0, gainMps2)) + this.behind(gap - 1, car, standing(other) ? DRIVE.standOffM : 3));
         }
+      }
+      if (found.blocked && speed > this.capMps + DRIVE.lateMps) {
+        // Too late to stop behind them (someone closed the gap it was going for): slip through what is left of it, sooner than brake into them.
+        const squeezed = this.search(movers, context, def, first, n, times, low, high, wish, bend, offset, speed, across(speed), old, true);
+        if (!squeezed.blocked) { found = squeezed; this.capMps = Infinity; }
       }
       // A car it is not beside or about to meet keeps the side chosen before, until it is out of reach.
       for (const [id, side] of found.sides) this.sides.set(id, side);
@@ -306,20 +318,24 @@ export class FlatOutDriver {
 
   /**
    * A way through the traffic: the cheapest walk along the road over a grid of offsets, where a cell is closed if some
-   * car is there when this car arrives. Returns the open range round that walk at each point, or the cars in the way.
+   * car is there when this car arrives (`squeeze`: with next to no room to spare). Returns the open range round that walk at each point, or the cars in the way.
    */
-  private search(movers: readonly Mover[], context: FlatOutContext, def: VehicleDefinition, first: number, n: number, times: Float64Array, low: Float64Array, high: Float64Array, wish: Float64Array, bend: Float64Array, start: Float64Array, speed: number, mu: number, old: Plan | null): { low: Float64Array; high: Float64Array; blocked: Mover[] | null; dodging: boolean; sides: Map<string, -1 | 1> } {
-    const D = DRIVE, outLow = low.slice(), outHigh = high.slice();
+  private search(movers: readonly Mover[], context: FlatOutContext, def: VehicleDefinition, first: number, n: number, times: Float64Array, low: Float64Array, high: Float64Array, wish: Float64Array, bend: Float64Array, start: Float64Array, speed: number, across: number, old: Plan | null, squeeze = false): { low: Float64Array; high: Float64Array; blocked: Mover[] | null; dodging: boolean; sides: Map<string, -1 | 1> } {
+    const D = DRIVE, cellM = squeeze ? D.cellM / 3 : D.cellM, outLow = low.slice(), outHigh = high.slice();
     let last = n - 1; while (last > 4 && times[last]! > D.lookS) last--;
     // Closed ranges at each point.
     const closed: Array<Array<{ from: number; to: number; mover: Mover; side: -1 | 1 | 0; soon: boolean }>> = Array.from({ length: last + 1 }, () => []);
     let any = false;
     for (const mover of movers) {
-      const { other, sidewaysMps } = mover, half = (def.lengthM + other.lengthM) / 2 + D.endClearM + D.endClearS * Math.abs(speed - other.speedMps * other.direction), wide = (def.widthM + other.widthM) / 2 + D.sideClearM;
-      let nearest = -1, nearestM = Infinity;
+      const { other, sidewaysMps } = mover, half = (def.lengthM + other.lengthM) / 2 + (squeeze ? 1 : D.endClearM) + (squeeze ? D.endClearS / 3 : D.endClearS) * Math.abs(speed - other.speedMps * other.direction), wide = (def.widthM + other.widthM) / 2 + (squeeze ? .05 : D.sideClearM);
+      let nearest = -1, nearestM = Infinity, side: -1 | 1 | 0 = this.sides.get(other.id) ?? 0;
+      const own: Array<{ side: -1 | 1 | 0 }> = [];
       const close = (i: number, t: number) => {
-        const drift = clamp(sidewaysMps * Math.min(t, 1.2), -2.5, 2.5), at = other.laneOffsetM + drift, from = Math.min(at, other.laneOffsetM + drift * .5) - wide, to = Math.max(at, other.laneOffsetM + drift * .5) + wide;
-        closed[i]!.push({ from, to, mover, side: this.sides.get(other.id) ?? 0, soon: t < D.settleS }); if (wish[i]! > from && wish[i]! < to) any = true;
+        const drift = squeeze ? 0 : clamp(sidewaysMps * Math.min(t, 1.2), -2.5, 2.5), at = other.laneOffsetM + drift, from = Math.min(at, other.laneOffsetM + drift * .5) - wide, to = Math.max(at, other.laneOffsetM + drift * .5) + wide;
+        const range = { from, to, mover, side, soon: t < D.settleS }; closed[i]!.push(range); own.push(range);
+        // It has moved over since: no room left on the side chosen before.
+        if (side && (side > 0 ? to > high[i]! + .2 : from < low[i]! - .2)) { side = 0; for (const each of own) each.side = 0; }
+        if (wish[i]! > from && wish[i]! < to) any = true;
       };
       for (let i = 0; i <= last; i++) {
         const t = times[i]!, apart = Math.abs((first + i) * GRID_M - other.progressM - travel(mover, t) * other.direction);
@@ -334,15 +350,15 @@ export class FlatOutDriver {
     }
     let least = Infinity, most = -Infinity; for (let i = 0; i <= last; i++) { least = Math.min(least, low[i]!); most = Math.max(most, high[i]!); }
     least = Math.min(least, start[3] ?? 0); most = Math.max(most, start[3] ?? 0);
-    const cells = Math.max(2, Math.ceil((most - least) / D.cellM) + 1), at = (c: number) => least + c * D.cellM, cost = new Float64Array(cells), next = new Float64Array(cells), from = new Int16Array(cells * (last + 1));
-    const from0 = Math.min(3, last), startCell = Math.round((start[from0]! - least) / D.cellM);
+    const cells = Math.max(2, Math.ceil((most - least) / cellM) + 1), at = (c: number) => least + c * cellM, cost = new Float64Array(cells), next = new Float64Array(cells), from = new Int16Array(cells * (last + 1));
+    const from0 = Math.min(3, last), startCell = Math.round((start[from0]! - least) / cellM);
     // Where it can be by then: either side of the straight path it is on, by as much as the tyres can bend it.
-    const push = D.acrossShare * mu * GRAVITY; let middle = start[from0]!, before = start[Math.max(0, from0 - 1)]!;
+    const push = D.acrossShare * across; let middle = start[from0]!, before = start[Math.max(0, from0 - 1)]!;
     cost.fill(Infinity); cost[clamp(startCell, 0, cells - 1)] = 0;
-    const reach = Math.max(1, Math.ceil(D.sidewaysMps * GRID_M / Math.max(6, speed) / D.cellM));
+    const reach = Math.max(1, Math.ceil(D.sidewaysMps * GRID_M / Math.max(6, speed) / cellM));
     for (let i = from0 + 1; i <= last; i++) {
       const ranges = closed[i]!, lo = low[i]!, hi = high[i]!, was = old && first + i < old.first + old.n && first + i >= old.first ? old.offset[first + i - old.first]! : wish[i]!;
-      const later = times[i]! - times[from0]!, spread = push * later * later / 2 + D.cellM, onward = 2 * middle - before - bend[i - 1]!; before = middle; middle = onward;
+      const later = times[i]! - times[from0]!, spread = push * later * later / 2 + cellM, onward = 2 * middle - before - bend[i - 1]!; before = middle; middle = onward;
       for (let c = 0; c < cells; c++) {
         const o = at(c); let here = .012 * (o - wish[i]!) ** 2 + .01 * (o - was) ** 2;
         if (Math.abs(o - middle) > spread) here += 200 + 60 * (Math.abs(o - middle) - spread);
@@ -352,7 +368,7 @@ export class FlatOutDriver {
           else { if (r.side && (o <= r.from ? -1 : 1) !== r.side) here += r.soon ? 120 : 2; const gap = o <= r.from ? r.from - o : o - r.to, short = D.sideWishM - D.sideClearM - gap; if (short > 0) here += 1.5 * short * short; if (gap < D.sideTightM - D.sideClearM) here += 3; }
         }
         let best = Infinity, bestFrom = c;
-        for (let p = Math.max(0, c - reach); p <= Math.min(cells - 1, c + reach); p++) { const moved = (p - c) * D.cellM, total = cost[p]! + .5 * moved * moved; if (total < best) { best = total; bestFrom = p; } }
+        for (let p = Math.max(0, c - reach); p <= Math.min(cells - 1, c + reach); p++) { const moved = (p - c) * cellM, total = cost[p]! + .5 * moved * moved; if (total < best) { best = total; bestFrom = p; } }
         next[c] = best + here; from[i * cells + c] = bestFrom;
       }
       cost.set(next);
@@ -388,7 +404,7 @@ export function standing(other: RouteFollowerObstacle): boolean { return Math.ab
 interface CarLimits { mu: number; brakes: number; aero: number; topSpeed: number; powerPerKg: number }
 /** What the car can do now: grip with the weather, tyres, wear and damage, brakes, downforce and top speed. */
 function carLimits(state: VehicleState, def: VehicleDefinition, roadGrip: number): CarLimits {
-  const limp = limpFactors(state.damage, state.temperatureC), wear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
+  const limp = limpFactors(state.damage, state.temperatureC, state.wear), wear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
   const compound = state.tuning.tyreCompound === 'sport' ? (roadGrip < .8 ? .94 : 1) : state.tuning.tyreCompound === 'all-weather' ? (roadGrip < .8 ? 1.12 : .91) : .94;
   // Weight moving onto the outer wheels costs a few percent of an axle's grip (axleLoadSensitiveGrip).
   return { mu: def.tyreGrip * clamp(roadGrip, .08, 1.4) * compound * (1 - wear * .3) * limp.grip * .97, brakes: limp.brakes, aero: state.tuning.aero * (1 - .65 * state.damage.aero), topSpeed: limp.topSpeed, powerPerKg: def.peakPowerW * state.tuning.power * limp.power / def.massKg };

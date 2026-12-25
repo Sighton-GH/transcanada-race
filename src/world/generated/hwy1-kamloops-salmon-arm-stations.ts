@@ -6,14 +6,14 @@ export const HWY1_KAMLOOPS_SALMON_ARM_STATIONS: FuelStationSpec = {
   "routeId": "hwy1-kamloops-salmon-arm-dev-v1",
   "checked": "2026-12",
   "maxGapM": 70000,
-  "note": "Fuel stops of the Kamloops to Salmon Arm section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn.",
+  "note": "Fuel stops of the Kamloops to Salmon Arm section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn. Stops stand clear of the mapped ramps (scripts/road-links.mjs), up to 1 km from the place named.",
   "licences": [
     "Fuel communities: corridor survey tools/corridor/hope-calgary-highway-1.json (fuel list; Revelstoke, Golden and Field checked, others not checked individually), read 2026-12"
   ],
   "stations": [
     {
       "id": "monte-creek",
-      "chainageM": 25272,
+      "chainageM": 25372,
       "exit": "",
       "place": "Monte Creek",
       "services": [
@@ -35,7 +35,7 @@ export const HWY1_KAMLOOPS_SALMON_ARM_STATIONS: FuelStationSpec = {
     },
     {
       "id": "salmon-arm",
-      "chainageM": 107969,
+      "chainageM": 107769,
       "exit": "",
       "place": "Salmon Arm",
       "services": [

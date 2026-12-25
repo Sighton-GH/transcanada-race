@@ -7,6 +7,8 @@
  * The page can always do the work itself: every answer may be null (no worker, not ready yet, or it broke), which
  * means "do it here".
  */
+import type { PreparedRoadMarkings } from '../render/pavement-paint';
+import type { MarkingLine } from '../render/road-markings';
 import type { SurfaceMesh } from '../render/world';
 import type { Vec3 } from '../world/geodesy';
 import type { NationalTileData } from '../world/national-data';
@@ -14,11 +16,14 @@ import type { SolidTrunk } from './tree-colliders';
 
 /** One surface of a prepared tile, as the installer would have given it to the physics world and the renderer. */
 export interface WorkshopSurface { kind: string; mesh: SurfaceMesh; uvs: readonly number[]; anchor: Vec3; solid: boolean }
-export interface WorkshopTile { surfaces: WorkshopSurface[]; trunks: SolidTrunk[] }
+export interface WorkshopTile { surfaces: WorkshopSurface[]; trunks: SolidTrunk[]; /** The road's paint, when the request planned it. */ roadMarkings?: PreparedRoadMarkings }
+
+/** The main line's lines over a tile, planned by the page in route coordinates and laid on the tile's pavement by the worker (render/pavement-paint.ts). */
+export interface PlannedPaint { interval: readonly [number, number]; lines: readonly MarkingLine[] }
 
 export type WorkshopRequest =
   | { type: 'open'; lengthM: number }
-  | { type: 'read' | 'prepare'; id: number; tileId: string }
+  | { type: 'read' | 'prepare'; id: number; tileId: string; paint?: PlannedPaint }
   /** A tile the page prepared itself: the worker makes it too, for the ground of the tiles beside it. No answer. */
   | { type: 'stand'; id: number; tileId: string }
   /** Stop caring about a request: a tile it prepared, or is preparing, is let go. */
@@ -76,8 +81,8 @@ export class TileWorkshop {
     return reply.tile as NationalTileData;
   }
   /** The tile's finished surfaces, or null to prepare it on the page. Call `release` once when the tile goes. */
-  async prepare(tileId: string, signal: AbortSignal): Promise<(WorkshopTile & { release(): void }) | null> {
-    const reply = await this.ask('prepare', tileId, signal).catch((error: unknown) => {
+  async prepare(tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<(WorkshopTile & { release(): void }) | null> {
+    const reply = await this.ask('prepare', tileId, signal, paint).catch((error: unknown) => {
       if (signal.aborted) throw error;
       console.warn(`Tile ${tileId} could not be prepared in the worker; the page prepares it`, error);
       return null;
@@ -101,7 +106,7 @@ export class TileWorkshop {
     this.standing.delete(tileId);
     if (this.state !== 'broken') this.port.postMessage({ type: 'release', id });
   }
-  private ask(type: 'read' | 'prepare', tileId: string, signal: AbortSignal): Promise<WorkshopReply | null> {
+  private ask(type: 'read' | 'prepare', tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<WorkshopReply | null> {
     if (signal.aborted) return Promise.reject(new DOMException('Tile preparation cancelled', 'AbortError'));
     if (this.state !== 'ready') return Promise.resolve(null);
     const id = this.nextId++;
@@ -121,7 +126,7 @@ export class TileWorkshop {
           reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
         } else resolve(reply);
       } });
-      this.port.postMessage({ type, id, tileId });
+      this.port.postMessage({ type, id, tileId, ...(paint ? { paint } : {}) });
     });
   }
   private fail(message: string): void {

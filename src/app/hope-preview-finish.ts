@@ -131,7 +131,7 @@ export class HopePreviewFinish {
     let envelope = Math.sqrt(a * a + 2 * a * Math.max(0, this.target - p.chainage)) - a;
     if (this.f.runOut) {
       // The race is timed at the line, so the car keeps its speed until real braking has to start to stop inside the run-out.
-      const def = getVehicleDefinition(vehicle.definitionId), braking = Math.min(RUN_OUT_BRAKING_MPS2 * Math.min(1, grip), .6 * def.maxBrakeForceN * limpFactors(vehicle.damage).brakes / def.massKg);
+      const def = getVehicleDefinition(vehicle.definitionId), braking = Math.min(RUN_OUT_BRAKING_MPS2 * Math.min(1, grip), .6 * def.maxBrakeForceN * limpFactors(vehicle.damage, vehicle.temperatureC, vehicle.wear).brakes / def.massKg);
       envelope = Math.sqrt(2 * braking * Math.max(0, this.f.line + this.f.restToM - TARGET_PAST_M / 4 - p.chainage));
     }
     if (state.status !== 'finale') {

@@ -4,7 +4,7 @@
 
 This increment connects ordinary civilian cars, vans and trucks and original fictional police sedans to the same Rapier world, suspension, tyres, drivetrain, damage and resource integrator used by the player. It adds persistent aircraft motion and complete ground/aircraft replay poses. The source route, lane inventory, ordinary vehicle art, audio and browser performance retain their separate mandatory release gates. No G09/G10/G11/G16/G26/G30/G31/G32 completion is claimed by these unit results.
 
-The six NPC definitions are separate from the ten-car player garage: `traffic-sedan`, `traffic-estate`, `traffic-van`, `traffic-truck`, `police-sedan` and `police-electric`. Their dimensions and engineering parameters are explicitly original estimates, not manufacturer or real-agency specifications. They are not hypercars disguised as ordinary traffic.
+The eight NPC definitions are separate from the ten-car player garage: `traffic-sedan`, `traffic-estate`, `traffic-van`, `traffic-truck`, `police-sedan`, `police-electric`, `police-interceptor` and `police-motorcycle`. Their dimensions and engineering parameters are explicitly original estimates, not manufacturer or real-agency specifications. They are not hypercars disguised as ordinary traffic.
 
 ## Runtime contract
 
@@ -34,11 +34,27 @@ Police IDs and aircraft IDs never recycle within a run. Ambient fictional patrol
 
 The save validator checks finite values, known model/role pairs, supported vehicle definitions, unique actor IDs, lane/direction, histories, motion/resource bounds and aircraft state. A world actor cannot reuse a racer/player identity. The renderer map and Rapier handles are never serialized. Snapshot synchronization does not advance actor time or stopped-time counters. Reset releases every registered body before the campaign is replaced and also works after an interrupted tick.
 
+## How busy the road is
+
+`src/ai/traffic-density.ts` gives vehicles per kilometre each way by place (32 to km 70, 18 on the rest of the Fraser Valley freeway, 2.5 in the canyon and the mountains, up to 10 within 9 km of the larger towns), times the share for the hour (1.15 and 1.25 in the two rush hours, .22 to .3 at night), times a share for the device (1 with twelve processor cores or more, .8 with fewer, .5 with four or fewer, .4 on a phone), times a share for the graphics level (.5 at Minimum, .7 at Low). Engineering estimates, not counts. `stepTraffic` brings in as many vehicles a second as the player's speed and that density ask for, so the road is as full at 400 km/h as at 100. Nobody appears within the view, right in front of a racer or beside one. Ordinary traffic leaves up to six physics bodies free for racers and police that are on their way.
+
+A new drive finds the road as full as that, within view too and on both sides (`fillRoad`), clear of the grid and the player by 60 m. After that nobody appears within view.
+
+No more vehicles come in than would find a body among the 31 (52 with twelve processor cores or more, `deviceBodies`), after the racers and police round the player. When fewer than 8 are left, those driving away from the player give theirs up as soon as they are out of sight (700 m), or 300 m behind a moving player; one that has none by then leaves unseen. Oncoming cars on a divided road stand on the other carriageway's own surface, which the leaning race frame puts up to 1.1 m above or below ours (`levelAcross`).
+
+## Far traffic without bodies
+
+`src/ai/far-traffic.ts`. A civilian vehicle that `needsPhysics` says nobody can touch or look at closely has its Rapier body switched off (`PhysicsWorld.coastAgent`) and a `Coaster` moves its state along the road: the same lane, headway, bend and stop rules (`routeFollowingControl`, asked five times a second), speed and place across the road worked out 120 times a second, and the height and tilt it had on its wheels kept to the millimetre. The road's direction and slope change in one step at each surveyed point, so the `Coaster` eases them over 8 m on either side, and drives its own lane's length in a bend rather than the middle's. `wakeAgent` puts the body back there at its speed. Fuel, distance and wheel turn go on. Unseen civilians without a place move the same way. Rivals, police, wrecks and cars off their lane always have bodies, with one exception: an oncoming vehicle going over to or from its own carriageway where a two-way road opens into a divided one (`crossesOver`).
+
+## Closed lanes
+
+`chooseRacingLane` (`src/ai/rival-lanes.ts`) takes `closed`: stretches that are shut, from and to along the road and the strip across it. A rival leaves such a lane as soon as there is room, never moves into one, never borrows an oncoming lane that is shut, and otherwise waits 12 m before it.
+
 ## Wanted level
 
 Breaking enough fictional traffic laws starts a chase on its own, without a patrol having to see the player first (`src/ai/pursuit.ts`, tests in `tests/wanted-level.test.ts` and `tests/police-chase.test.ts`). Offences counted:
 
-- Speeding: over the preset's multiple of the posted limit (`speedingFactor`, 1.5 on Balanced, so 150 km/h on a 100 km/h road) for 3 s; again every `repeatS` (45 s on Balanced) while it goes on.
+- Speeding: over the preset's multiple of the posted limit (`speedingFactor`, 1.5 on Balanced, so 150 km/h on a 100 km/h road) for 3 s; again every `repeatS` (45 s on Balanced) while it goes on. At twice the limit it counts as two offences, at three times as three (`speedingOffences`).
 - Driving the wrong way: moving against the road at over 8 m/s for 3 s, on the road; again every 20 s.
 - Dangerous driving: a hit on another car of at least 2 m/s change in speed; one per crash (3 s apart). Ramming a police car counts two. Walls, trees and barriers count none.
 - Failing to stop: 8 s driving on with a responding unit close behind or beside; again every `repeatS`.
@@ -49,9 +65,27 @@ Breaking enough fictional traffic laws starts a chase on its own, without a patr
 | Balanced | 3 | 2 | 4 | 1.5x limit | 35 s clean | 25 s out of sight |
 | Relentless | 2 | 2 | 6 | 1.4x limit | 50 s clean | 35 s out of sight |
 
-At the threshold one unit responds; each further `offencesPerUnit` offences adds one, up to the cap. The record holds the heat at 25 for one unit and 15 more per unit (so four units on Balanced, heat 70, also bring the helicopter). The existing heat (crashes, being seen racing by a patrol, failing to stop) still works as before; the units requested are the larger of the two.
+At the threshold one unit responds; each further `offencesPerUnit` offences adds one, up to the cap. The record holds the heat at 25 for one unit and 15 more per unit (the helicopter joins at heat 55: three units' worth). The existing heat (crashes, being seen racing by a patrol, failing to stop) still works as before; the units requested are the larger of the two.
 
-Cooling down: outside a chase, clean driving that no unit can see forgives one offence per fade time; speeding or driving the wrong way holds the record. During a chase the way out is to lose the police: once a responding unit (or the helicopter's searchlight) has seen the player, 25 s out of sight on Balanced ends it, cuts the record to one offence and the heat to 20. A chase whose units never find the player ends after 120 s. Capture is unchanged: stopped beside a unit for the preset's capture time. The HUD shows `PURSUIT · CALM · 2/3 OFFENCES` or `PURSUIT · ACTIVE · 2 UNITS`, and a toast names each offence and each escape. Saves without the record still load and start one at zero.
+Cooling down: outside a chase, clean driving that no unit can see forgives one offence per fade time; speeding or driving the wrong way holds the record. During a chase the way out is to lose the police: once a responding unit (or the helicopter's searchlight) has seen the player, 25 s out of sight on Balanced ends it, cuts the record to one offence and the heat to 20. For 12 s after that a passing patrol cannot start a new chase on sight, and a chase that starts without a new offence says so (`'chase'`) in place of the message about the escape. A chase whose units never find the player ends after 120 s. Capture is unchanged: stopped beside a unit for the preset's capture time. The HUD shows `PURSUIT · CALM · 2/3 OFFENCES` or `PURSUIT · ACTIVE · 2 UNITS`, and a toast names each offence and each escape. Saves without the record still load and start one at zero.
+
+## Who answers, how soon and what each unit does
+
+`src/ai/police-driving.ts`. Every unit has its own engine, tyres and brakes; none is ever faster than its own car.
+
+| | Relaxed | Balanced | Relentless |
+| --- | --- | --- | --- |
+| First extra unit after the call | 10 s | 6 s | 3.5 s |
+| Between later ones | 12 s | 7 s | 5 s |
+
+With the helicopter guiding them the units join in .6 of that time.
+
+- **Which car.** Patrol cars (230 to 245 km/h) for an ordinary chase; the interceptor (345 km/h, as fast as the slowest player car) once the player passes 187 km/h or the heat passes 50. A motorcycle (290 km/h) for one unit in three at most, and only with road grip of .65 or more.
+- **In front.** One unit slows in front once another is on the tail, two in different lanes and 32 m apart with the helicopter up or at heat 75, so there is always a way past. A unit moves into the player's lane only with four seconds in hand, more the faster the player comes. A fast car that is nearly there finds every unit, and every driver giving way to a siren, holding its place (`holdsLane`, `PASSING_S`).
+- **Riders** follow and watch, may use the gaps between lanes, and never put themselves in front of a car.
+- **Lost.** A unit more than 900 m behind a car it cannot match drops out, and one further along takes over.
+
+Measured with the real route, roads and physics (Balanced, 90 to 140 s each): see STATUS.md, 23 December.
 
 ## Fictional pursuit causality
 
@@ -61,13 +95,23 @@ Actual nearby patrols may observe sustained fictional race pressure. This is a g
 
 ## Aircraft controller
 
-The original fictional aircraft uses bounded continuous acceleration, horizontal speed, climb rate, rotor phase and finite fuel. It follows a target using motion, never a transform jump or a player catch-up multiplier. It previews verified terrain, brakes at unknown coverage and resolves an actual terrain contact along the current motion segment. Missing terrain does not fabricate a ground height or cause indefinite climbing. Departure returns the existing aircraft toward its origin; it is removed only outside visibility. A Rapier line-of-sight query determines tracking/searchlight eligibility. It has no ground-capture authority.
+The original fictional aircraft uses bounded continuous acceleration, horizontal speed, climb rate, rotor phase and finite fuel. It follows a target using motion, never a transform jump or a player catch-up multiplier. It previews verified terrain, brakes at unknown coverage and resolves an actual terrain contact along the current motion segment. Missing terrain does not fabricate a ground height or cause indefinite climbing. Departure returns the existing aircraft toward its origin; it is removed only outside visibility. A Rapier line-of-sight query determines tracking/searchlight eligibility. It has no ground-capture authority. Limits: 92 m/s, 6 m/s2, 11 m/s of climb, a view of 900 m. It arrives already flying, keeps a car at 250 km/h in view and loses one at 430. Its ground comes from the mapped terrain, then a ray at the loaded ground, then the valley's shape, because the terrain grid covers only the start. A tunnel hides the player from it. The next one comes 45 s after one is lost.
+
+### Lamps
+
+For anything that lights the road from them, in metres from the ground under the middle of the vehicle (x right, y up, z forward):
+
+- police car: light bar at (-.16 w, h + .13, -.1) blue and (.16 w, h + .13, -.1) red, for its width w and height h;
+- motorcycle, before its lean: headlamp (0, .86, .92), blue and red at (-.2 and .2, .98, .72) and (-.07 and .07, 1.24, -1.0), tail lamp (0, .82, -1.1);
+- helicopter: searchlight from .8 m under its centre. Its beam in the air is drawn only when it is dark.
+
+Tail lamps and flashing lamps are drawn at any distance; other small parts are left out from 35 m.
 
 This is a cinematic aircraft motion controller, not a validated full helicopter aerodynamic simulation. Actual model proportions, animation, lighting and rotor/siren audio need in-browser audiovisual inspection before their gates can close.
 
 ## Replay
 
-Recorded ground actors include model/role, full transform, paint, lights, steering and wheel state. Optional aircraft frames include position/velocity, heading/bank, rotor rate/angle, mission phase and searchlight/visibility. Interpolation preserves continuous rotor revolutions instead of choosing a misleading shortest-angle direction. Imported aircraft and model data are validated. Recorded frames are detached from the authoritative campaign.
+Recorded ground actors include model/role, full transform, paint, lights, steering and wheel state. Ordinary traffic and police with nothing broken are recorded without damage and service state (`braking` keeps the brake lamps), and numbers are kept to a tenth of a millimetre, so a busy road leaves about twice the seconds in the 8 MB a replay may take. Optional aircraft frames include position/velocity, heading/bank, rotor rate/angle, mission phase and searchlight/visibility. Interpolation preserves continuous rotor revolutions instead of choosing a misleading shortest-angle direction. Imported aircraft and model data are validated. Recorded frames are detached from the authoritative campaign.
 
 The runtime recorder now collects only genuinely promoted rival/world bodies, preventing hidden logical actors from appearing as replay ghosts. Complete scene quality and photo output still require actual browser evidence.
 

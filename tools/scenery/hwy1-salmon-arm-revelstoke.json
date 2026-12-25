@@ -88,17 +88,17 @@
       "label": "Interior Douglas-fir and mixed forest with fields",
       "base": "open-forest",
       "rock": "interior-rock",
-      "rockSlopeDeg": 40,
+      "rockSlopeDeg": 43,
       "talus": "talus",
-      "talusSlopeDeg": 34
+      "talusSlopeDeg": 38
     },
     "wet-belt": {
       "label": "Interior cedar-hemlock forest on steep Monashee and Selkirk slopes",
       "base": "wet-forest",
       "rock": "selkirk-rock",
-      "rockSlopeDeg": 42,
+      "rockSlopeDeg": 48,
       "talus": "talus",
-      "talusSlopeDeg": 36,
+      "talusSlopeDeg": 43,
       "alpine": "alpine-meadow",
       "alpineAboveM": 2000,
       "snow": "snow",

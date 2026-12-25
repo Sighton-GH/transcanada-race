@@ -1,0 +1,73 @@
+# The land beside the highway
+
+D37, G13, G15, G16, G24, G29. Everything that can be seen from the road between the verge and the far hills, from Horseshoe Bay to Banff: farms, woods, towns, water, railways, power lines, trains, animals, and the weather and seasons over them.
+
+What is **mapped** comes from OpenStreetMap (© OpenStreetMap contributors, ODbL 1.0). What is **modelled** is a rule of the game's own, listed below. Google Street View was looked at to learn what is missing and what things look like. Nothing was traced, measured or saved from it.
+
+## How it is made
+
+| Step | File |
+| --- | --- |
+| Take what lies near the route out of Geofabrik's British Columbia and Alberta extracts | `tools/surroundings/surround.py`, `tools/surroundings/roadside.py` (run by the owner in Colab) |
+| Compile land cells of 4096 m, one JSON file each, 12 MB in all; a car needs at most nine at a time | `scripts/surroundings/build-surroundings.mjs` (`npm run surroundings:build -- --extract … --roadside …`) |
+| Index of the cells with their SHA-256 sums, lamp and pole stretches, railway lines | `src/world/generated/land-cells.ts` |
+| Paint the ground: fields, woods, lawns, lots, streets, ballast, water | `src/world/land-map.ts`, `land-seasons.ts`, painted in a worker, drawn by `src/render/land-ground.ts` |
+| Place trees, crops, brush, farther buildings, lamps, poles, wires, fences, tracks and animals on a tile | `src/app/tile-land.ts`, `src/world/land-*.ts`, in the tile worker |
+| Draw them | `src/render/land-cards.ts`, `land-things.ts`, `land-trains.ts`, `land-animals.ts` |
+
+The extracts are not in the repository. SHA-256 of the two used: `4c3a481fd1a76bef8a456f68b7e19c4d849a01da32c1899a747bbf0b392cd40f` (land, 23 December 2026) and `fa8998c2fd533365b5900fd67e7417d31a3092fc131628d14cc5b543a876f7bf` (poles, lamps, fences).
+
+The painted ground adds no mesh and no draw call: a material plugin mixes it into the ground that is already there. So there is no second surface that could flicker against the first.
+
+## What shows at each graphics level
+
+| Level | Ground map | Woods, buildings, power lines | Crops and brush | Lamps, poles, cars, fences | Trains | Animals |
+| --- | --- | --- | --- | --- | --- | --- |
+| Minimum, Low | yes | no | no | no | no | no |
+| Medium | yes | 2.6 km | 160 m | 420 m | 1.3 km | 300 m |
+| High | yes | 5 km | 230 m | 650 m | 1.8 km | 420 m |
+| Ultra | yes | 7.5 km | 300 m | 850 m | 2.2 km | 480 m |
+| Extreme | yes | 10 km | 340 m | 1 km | 2.4 km | 520 m |
+
+`src/render/land-reach.ts` holds these. They follow a render distance set by hand.
+
+## Mapped
+
+- **Land use and water.** About 29,000 areas within 1.5 km. Rivers and lakes lie 2 m below their banks and go through under bridges. The sea is not in the map: at the Second Narrows the game's own sheet of water stays. Of the 157 bridges of the highway, 133 cross something that the map shows: water, a railway, a street or a track. The other 24 are interchange decks and the wildlife crossings of Banff.
+- **Streets** within 1.3 km (minor ones 1 km), **railways** 1.8 km, **buildings** beyond the first row 1 km (about 63,000), **power lines** 1.5 km.
+- **Poles, lamps and fences** where the map has them: 12,347 poles and towers, 3,369 lamps, 865 fences and walls. West of Abbotsford the map has many. East of Hope it has few.
+
+## Modelled, not mapped
+
+- **Which crop grows on a field** the map does not name: by region (`REGION_CROPS`), after the farming regions of the Province: blueberries, corn, hay, raspberries and vegetables in the Fraser Valley; alfalfa and hay on irrigated benches from Lytton to Chase; hay, corn and orchards in the Shuswap. Large mapped blocks are divided into fields of about 200 by 400 m.
+- **Wooden poles.** Along streets with houses or farms, one every 42 m. Along the two-lane highway, where four or more buildings stand near each other, one every 48 m on their side (`HIGHWAY_POLES`). The side is a guess, apart from km 190.4 to 192.2 (left), 234.6 to 236.9, 309 to 311 and 313.4 to 316.9 (right), which were seen in Street View.
+- **Street lamps** at interchanges, on city highways and in towns, every 56 m, unless the map has lamps there (`HIGHWAY_LAMPS`).
+- **Houses, sheds, bales and parked cars** where the map shows a built-up area without its buildings.
+- **Trees on the banks** of the highway in the towns, and forest where the map leaves mountain land blank. They are drawn from Medium up, stand ten metres and more beyond the verge, and are never solid. Thin woods and steep slopes are drawn tree by tree, closed forest far off as pictures of several trees. None stands in water (`tests/land-rivers.test.ts`, six crossings).
+- **Fences.** The 2.4 m game fence of Banff National Park, from the Alberta boundary (km 875) to the end, both sides. Four strands of wire along farms and chain link along towns, 5 m beyond the verge.
+- **Trains.** They run on the mapped main lines, about 21 km apart on each, at 54 to 79 km/h. Their colours and timetable are the game's own and no railway's name or livery is used. Where a train is follows from the clock of the drive, so nothing is saved.
+- **Animals.** Which live where: deer and coyotes everywhere, bighorn sheep in the Thompson canyon and Banff, elk from Golden east, bears and goats in the Selkirks and Rockies, cattle and horses on pasture, geese on the valley's fields. In wooded country they stand at the edge of the trees, where the road sees them, and in Banff behind the game fence. Mountain goats keep to steep ground. They run from a car that comes near. They are never on the road, and cannot be hit.
+
+## Seasons
+
+The ground map is painted for the season (`src/world/land-seasons.ts`). A change of scenery during a drive repaints it square by square.
+
+- **Spring:** green pasture and bunchgrass, bare soil where corn is sown in May, blossom in orchards, flowers in the grass (balsamroot in the dry country, dandelions, daisies and lupins elsewhere).
+- **Autumn:** crimson blueberry fields, corn stubble with some corn still standing, gold woods and vineyards, red cranberry bogs.
+- **Winter:** bare broadleaf trees, brown grass inland, green on the coast. Snow lies above the shared snow line (`src/world/snow-line.ts`): about 850 m on the coast, 620 m around Kamloops, 330 m from the Shuswap to Rogers Pass and 500 m in the Rockies. The road itself is ploughed.
+
+## Weather by region
+
+New drives use `src/race/regional-weather.ts`. Rain, snow, fog and temperature follow from the region: the coast has rain about half of the time in autumn and winter, the country from Lytton to Kamloops about a fifth of that amount, and it snows in Rogers Pass and Banff in winter. The numbers are rounded from Environment and Climate Change Canada's published climate normals as generally known, not read from its files. Drives and saves from before have no `weatherModel` and keep the old weather exactly.
+
+## Other parts of the game that meet it
+
+- `TREES_BY_LOOK_M` (`src/world/land-scatter.ts`) is how far out another planter fills the woods with its own trees. 0 now. With the forest of the ultra realistic look joined it is that forest's outer edge.
+- `standsOnLand` and `woodedAt` (`src/app/tile-land.ts`) say where a tree may stand and where woods belong, for any planter.
+
+## Limits
+
+- The map is thinner in the mountains: a farm or shed that nobody has drawn is missing.
+- Trees near the camera keep their leaves in winter until the new tree models are joined.
+- Roads that cross the highway, ramps and signs belong to `src/world/interchanges.ts` and `highway-structures.ts`.
+- Animals and trains do not collide with cars.

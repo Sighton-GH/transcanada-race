@@ -23,6 +23,9 @@ import { SurfaceSampler } from './surface-sampler';
 import type { InterchangeDefaults, InterchangeSpec, RampCarriageway, RampSpec } from './corridor-spec';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { roadLinkData } from './road-link-data';
+import { linkPavementAt } from './road-links';
+import { flatM } from './flat';
 
 export const RAMP_LANE_M = 3.6;
 /** Paved shoulder on the inside (left of travel) and outside of a ramp lane. */
@@ -58,6 +61,8 @@ const LINE_HALF_WIDTH_M = .05;
 export const LANE_DROP_DASH_M = 3, LANE_DROP_PERIOD_M = 6, LANE_DROP_HALF_WIDTH_M = .1;
 /** Width kept clear of scenery beside ramps and crossroads: the earthwork slopes. */
 const EARTHWORK_M = 20;
+/** The same beside a real ramp or road: its verge and the first of its slope. */
+const LINK_EARTHWORK_M = 6;
 /** The embankment behind a bridge's abutment stops this far behind its face; walls hold it at both sides. */
 export const ABUTMENT_FILL_M = 3.5;
 /** Length of the walls that run back from an abutment along both edges of the approach. */
@@ -69,9 +74,10 @@ export interface TileSurface { positions: Float32Array; indices: Uint32Array; uv
 
 interface Frame { x: number; y: number; z: number; tx: number; tz: number; nx: number; nz: number; width: number }
 /** Route frame with a heading smoothed over 16 m, so offsets of 50 m stay smooth on chorded curves. */
+const HERE = { x: 0, y: 0, z: 0, width: 0 }, BEHIND = { ...HERE }, AHEAD = { ...HERE };
 export function frameAt(route: WorldRoute, s: number): Frame {
-  const p = route.sample(s), a = route.sample(s - 8), b = route.sample(s + 8);
-  const dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1, tx = dx / l, tz = dz / l;
+  const p = HERE, a = BEHIND, b = AHEAD; route.placeAt(s, p); route.placeAt(s - 8, a); route.placeAt(s + 8, b);
+  const dx = b.x - a.x, dz = b.z - a.z, l = flatM(dx, dz) || 1, tx = dx / l, tz = dz / l;
   return { x: p.x, y: p.y, z: p.z, tx, tz, nx: tz, nz: -tx, width: p.width };
 }
 
@@ -145,7 +151,7 @@ function laneOutside(plan: RampPlan, q: number): number {
   return laneInside(plan, q) + RAMP_LANE_M;
 }
 
-/** Interchange plans for a route (cached). Only the Hope Highway 1 corridor carries interchanges so far. */
+/** Modelled diamond interchanges of a route (cached): only of the Hope corridor, and only where its real ramps (road-links.ts) are not there. */
 const planCache = new WeakMap<WorldRoute, InterchangePlan[]>();
 export function interchangePlans(route: WorldRoute, specs?: readonly InterchangeSpec[], defaults?: InterchangeDefaults): InterchangePlan[] {
   if (!specs) {
@@ -153,7 +159,7 @@ export function interchangePlans(route: WorldRoute, specs?: readonly Interchange
     if (cached) return cached;
   }
   const corridor = HOPE_HIGHWAY_1_CORRIDOR;
-  const list = specs ?? (route.id === corridor.routeId ? corridor.interchanges ?? [] : []);
+  const list = specs ?? (route.id === corridor.routeId && !roadLinkData(route.id) ? corridor.interchanges ?? [] : []);
   const d = defaults ?? corridor.interchangeDefaults;
   const plans = d ? list.filter(spec => spec.chainageM > 0 && spec.chainageM < route.length).map(spec => planInterchange(route, spec, d)) : [];
   if (!specs) planCache.set(route, plans);
@@ -266,11 +272,12 @@ export class MeshBuilder {
     if (flip) this.indices.push(i0, i2, i1, i0, i3, i2); else this.indices.push(i0, i1, i2, i0, i2, i3);
   }
   /** Box from 8 corners: bottom 4 then top 4, each in order around. Skips faces listed. */
-  box(c: Vec[], skip: { top?: boolean; bottom?: boolean } = {}): void {
+  /** `near` and `far` are the end faces at corners 0, 3, 4, 7 and 1, 2, 5, 6. */
+  box(c: Vec[], skip: { top?: boolean; bottom?: boolean; near?: boolean; far?: boolean } = {}): void {
     const centre = c.reduce<Vec>((m, p) => [m[0] + p[0] / 8, m[1] + p[1] / 8, m[2] + p[2] / 8], [0, 0, 0]);
     if (!skip.bottom) this.face([c[0]!, c[1]!, c[2]!, c[3]!], centre);
     if (!skip.top) this.face([c[4]!, c[5]!, c[6]!, c[7]!], centre);
-    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; this.face([c[i]!, c[j]!, c[j + 4]!, c[i + 4]!], centre); }
+    for (let i = 0; i < 4; i++) { if (i === 1 && skip.far || i === 3 && skip.near) continue; const j = (i + 1) % 4; this.face([c[i]!, c[j]!, c[j + 4]!, c[i + 4]!], centre); }
   }
   surface(): TileSurface { return { positions: Float32Array.from(this.positions), indices: Uint32Array.from(this.indices), uvs: this.uvs }; }
 }
@@ -289,8 +296,8 @@ class Pen {
     let v = 0;
     for (let i = 0; i < points.length; i++) {
       const a = points[Math.max(0, i - 1)]!, b = points[Math.min(points.length - 1, i + 1)]!, p = points[i]!;
-      const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1, nx = dz / l * halfWidth, nz = -dx / l * halfWidth;
-      if (i > 0) v += Math.hypot(p[0] - points[i - 1]![0], p[2] - points[i - 1]![2]);
+      const dx = b[0] - a[0], dz = b[2] - a[2], l = flatM(dx, dz) || 1, nx = dz / l * halfWidth, nz = -dx / l * halfWidth;
+      if (i > 0) v += flatM(p[0] - points[i - 1]![0], p[2] - points[i - 1]![2]);
       const local = (x: number, z: number): Vec => [x - this.anchor.x, p[1] - this.anchor.y, z - this.anchor.z];
       rows.push({ left: local(p[0] - nx, p[2] - nz), right: local(p[0] + nx, p[2] + nz), v });
     }
@@ -320,6 +327,8 @@ export interface InterchangeTileInput {
   interval: readonly [number, number];
   /** The tile's ground (tile-anchored, corridor-ground.ts), used for verges and abutment footings. */
   terrain?: { positions: ArrayLike<number>; indices: ArrayLike<number> };
+  /** Leading coordinates of `terrain.positions` that are the ground itself, not the verges and slopes joined to it. */
+  groundCoordinates?: number;
   plans?: readonly InterchangePlan[];
 }
 
@@ -339,7 +348,7 @@ export function buildInterchangeTile(input: InterchangeTileInput): InterchangeTi
     if (!a || !b) return;
     for (let k = 1; k < a.length; k++) { skirts.up(a[k - 1]!, b[k - 1]!, a[k]!); skirts.up(a[k]!, b[k - 1]!, b[k]!); }
   };
-  const flat = (a: Vec, b: Vec): [number, number] => { const dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
+  const flat = (a: Vec, b: Vec): [number, number] => { const dx = b[0] - a[0], dz = b[2] - a[2], l = flatM(dx, dz) || 1; return [dx / l, dz / l]; };
 
   for (const plan of plans) {
     for (const ramp of plan.ramps) {
@@ -385,21 +394,24 @@ function paintRamp(route: WorldRoute, ramp: RampPlan, start: number, end: number
   };
   // Outside edge line of the auxiliary lane and ramp, from the start of the taper to the crossroad.
   line(ramp.qStart, ramp.qEnd, row => row.laneOut, white, true);
-  // Inside lane line: white across the gore, then the ramp's yellow left edge line.
-  line(0, ramp.qNose, row => row.laneIn, white, true);
+  // Inside lane line: white across an exit's gore, then the ramp's yellow left edge line. Beside a
+  // merge there is nothing solid from the nose on: only the dashed line between the two lanes.
+  const entry = ramp.spec.kind === 'on';
+  if (!entry) line(0, ramp.qNose, row => row.laneIn, white, true);
   line(ramp.qNose, ramp.qEnd, row => row.laneIn, yellow);
-  // Lane drop: along the full-width auxiliary lane the through lanes' solid edge line gives
-  // way (edgeLineBreaks) to a wide continuity line, 3 m of paint every 6 m, phased from the gore
+  // Along the auxiliary lane and its taper the through lanes' solid edge line gives way
+  // (edgeLineBreaks) to a wide continuity line, 3 m of paint every 6 m, phased from the gore
   // (where the auxiliary lanes are is modelled; see docs/DATA-PROVENANCE.md).
   {
     const qa = ramp.toward * (start - ramp.spec.goreM), qb = ramp.toward * (end - ramp.spec.goreM), lo = Math.min(qa, qb), hi = Math.max(qa, qb);
-    for (let q = -LANE_DROP_PERIOD_M; q - LANE_DROP_DASH_M >= ramp.qParallel - 1e-6; q -= LANE_DROP_PERIOD_M) {
+    for (let q = entry ? Math.floor(ramp.qNose / LANE_DROP_PERIOD_M) * LANE_DROP_PERIOD_M : -LANE_DROP_PERIOD_M; q - LANE_DROP_DASH_M >= ramp.qStart - 1e-6; q -= LANE_DROP_PERIOD_M) {
       const mid = q - LANE_DROP_DASH_M / 2;
       if (mid < lo || mid >= hi) continue;
       paintLine(white, [q - LANE_DROP_DASH_M, mid, q].map(qq => rampPoint(rampRow(route, ramp, qq, true), 0, MARKING_LIFT_M)), LANE_DROP_HALF_WIDTH_M);
     }
   }
-  // Gore: diagonal white stripes between the through lanes' edge line and the ramp lane, every 9 m.
+  if (entry) return;
+  // An exit's gore: diagonal white stripes between the through lanes' edge line and the ramp lane, every 9 m.
   const qa = ramp.toward * (start - ramp.spec.goreM), qb = ramp.toward * (end - ramp.spec.goreM), lo = Math.min(qa, qb), hi = Math.max(qa, qb);
   for (let q = 9; q < ramp.qNose - 4; q += 9) {
     if (q < lo || q >= hi) continue;
@@ -495,18 +507,23 @@ function buildCrossroad(plan: InterchangePlan, road: MeshBuilder, skirts: MeshBu
 
 /**
  * Chainage spans where a carriageway's own solid edge line gives way to the dotted lane-drop
- * line beside a full-width auxiliary lane (from the end of the taper to the gore).
+ * line beside an auxiliary lane: an exit's from the start of its taper to the gore, a merge's
+ * from the nose, where the two pavements meet, to the end of its taper.
  * `mirrored` names the modelled other carriageway's edge line.
  */
 export function edgeLineBreaks(route: WorldRoute, plans: readonly InterchangePlan[] = interchangePlans(route)): Array<{ mirrored: boolean; fromM: number; toM: number }> {
   return plans.flatMap(p => p.ramps.map(r => {
-    const a = r.spec.goreM + r.toward * r.qParallel, b = r.spec.goreM;
+    const a = r.spec.goreM + r.toward * r.qStart, b = r.spec.goreM + (r.spec.kind === 'on' ? r.toward * r.qNose : 0);
     return { mirrored: r.spec.carriageway === 'against', fromM: Math.min(a, b), toM: Math.max(a, b) };
   }));
 }
 
 /** Where an interchange occupies the ground beside the highway (for keeping trees off ramps and fills). */
 export function insideInterchangeArea(route: WorldRoute, chainage: number, lateral: number, margin = 12): boolean {
+  if (roadLinkData(route.id)) {
+    const f = frameAt(route, chainage);
+    return linkPavementAt(route, f.x + f.nx * lateral, f.z + f.nz * lateral, chainage, LINK_EARTHWORK_M + margin).length > 0;
+  }
   for (const plan of interchangePlans(route)) {
     if (chainage < plan.fromM - margin || chainage > plan.toM + margin) continue;
     const x = plan.crossroad;
@@ -523,6 +540,10 @@ export function insideInterchangeArea(route: WorldRoute, chainage: number, later
 
 /** True on ramp or crossroad pavement (route coordinates), for on-road checks. */
 export function onInterchangePavement(route: WorldRoute, chainage: number, lateral: number): boolean {
+  if (roadLinkData(route.id)) {
+    const f = frameAt(route, chainage);
+    return linkPavementAt(route, f.x + f.nx * lateral, f.z + f.nz * lateral, chainage).length > 0;
+  }
   for (const plan of interchangePlans(route)) {
     if (chainage < plan.fromM - 2 || chainage > plan.toM + 2) continue;
     const x = plan.crossroad;

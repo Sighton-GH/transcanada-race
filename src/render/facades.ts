@@ -5,6 +5,7 @@
  * bleed into another. A material plugin does the mixing for both the full PBR material and the
  * Minimum preset's plain lit one, in WebGL 2 and WebGPU.
  */
+import { lightPlainly } from './plain-light';
 import { Constants } from '@babylonjs/core/Engines/constants';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -41,6 +42,8 @@ float cover=min(1.,part.a*1.99),glass=clamp(part.a*2.-1.,0.,1.);
 float darkFrames=codes.y<7.&&codes.z>178.?.34:1.;part.rgb*=mix(darkFrames,1.,glass);
 vec3 wall=clad.rgb*mix(vec3(.9),vFacadeTint.rgb,clad.a)*(1.+grime*.34);
 facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*vFacadeTint.a;
+// Weathered walls and gravel roofs send back half the light, not nearly all of it.
+facadeAlbedo*=1.-.36*smoothstep(.28,.75,dot(facadeAlbedo,vec3(.33)));
 float snow=facadeState.z*smoothstep(.35,.7,vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3(.9,.92,.95),snow*.92);
 facadeGlass=glass*(1.-snow);
 float on=facadeHash(cell+7.),lit=litClass<.5?step(on,facadeState.y):litClass<1.5?step(on,.82):0.;
@@ -63,6 +66,7 @@ let cover=min(1.,part.a*1.99);let glass=clamp(part.a*2.-1.,0.,1.);
 let darkFrames=select(1.,.34,codes.y<7.&&codes.z>178.);part=vec4f(part.rgb*mix(darkFrames,1.,glass),part.a);
 let wall=clad.rgb*mix(vec3f(.9),wallTint.rgb,clad.a)*(1.+grime*.34);
 facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*wallTint.a;
+facadeAlbedo=facadeAlbedo*(1.-.36*smoothstep(.28,.75,dot(facadeAlbedo,vec3f(.33))));
 let snow=uniforms.facadeState.z*smoothstep(.35,.7,fragmentInputs.vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3f(.9,.92,.95),snow*.92);
 facadeGlass=glass*(1.-snow);
 let on=facadeHash(cell+7.);let lit=select(select(0.,step(on,.82),litClass<1.5),step(on,uniforms.facadeState.y),litClass<.5);
@@ -100,13 +104,15 @@ class FacadePlugin extends MaterialPluginBase {
       CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\nfinalColor=vec4f(finalColor.rgb+facadeGlow,finalColor.a);\n' : '\nfinalColor.rgb+=facadeGlow;\n' };
     return { ...common,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(facadeAlbedo,baseColor.a);\n' : '\nbaseColor.rgb=facadeAlbedo;\n',
-      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\ncolor=vec4f(color.rgb+pow(facadeGlow,vec3f(.4545)),color.a);\n' : '\ncolor.rgb+=pow(facadeGlow,vec3(.4545));\n' };
+      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\ncolor=vec4f(color.rgb+facadeGlow,color.a);\n' : '\ncolor.rgb+=facadeGlow;\n' };
   }
 }
 
 export interface FacadeSurface extends ScannedSurface {
   /** Sun height (sine of its elevation) and season: rooms light up at dusk, roofs whiten in winter and at Christmas. */
   setAmbience(sunY: number, season: string): void;
+  /** How much of the ground here is under snow in winter, 0..1 (src/world/snow-line.ts). */
+  setSnow(share: number): void;
 }
 
 export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSurface {
@@ -115,21 +121,25 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
     t.name = name; t.wrapU = t.wrapV = mode; t.anisotropicFilteringLevel = 8; return t;
   };
   const cladding = array('building-cladding', paintCladding(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE), openings = array('building-openings', paintOpenings(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE);
+  let here = 1;
   const state: FacadeState = { glow: 0, rooms: 0, snow: 0 }, material = new PBRMaterial('building-facades', scene), minimumMaterial = new StandardMaterial('building-facades-minimum-lit-diffuse', scene);
   material.albedoColor = Color3.White(); material.metallic = 0; material.roughness = .9; material.enableSpecularAntiAliasing = false;
-  minimumMaterial.diffuseColor = Color3.White(); minimumMaterial.specularColor = Color3.Black();
+  minimumMaterial.diffuseColor = Color3.White(); minimumMaterial.specularColor = Color3.Black(); lightPlainly(minimumMaterial);
   for (const m of [material, minimumMaterial]) new FacadePlugin(m, cladding, openings, state);
   let disposed = false;
   return {
     material, minimumMaterial, textures: [cladding, openings],
     setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
-    setAmbience: (sunY, season) => { state.glow = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = .1 + .42 * state.glow; state.snow = season === 'winter' || season === 'christmas' ? 1 : 0; },
+    setAmbience: (sunY, season) => { const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = .1 + .42 * night;
+      // The eye opens nearly tenfold after dark (look/exposure.ts): a lit room stays yellow, not white.
+      state.glow = night * (.5 - .37 * night); state.snow = season === 'christmas' ? 1 : season === 'winter' ? here : 0; },
+    setSnow: share => { here = share; },
     dispose: () => { if (disposed) return; disposed = true; material.dispose(); minimumMaterial.dispose(); cladding.dispose(); openings.dispose(); },
   };
 }
 
 /** Distance from the camera to a cell's centre beyond which its small parts are not drawn. */
-export const FACADE_DETAIL_RANGE_M = 700, FACADE_DETAIL_RANGE_LOW_M = 420;
+export const FACADE_DETAIL_RANGES_M: readonly number[] = [0, 420, 700, 1000, 1400, 2000];
 
 /** Uploads one cell's buffers as they are. */
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {

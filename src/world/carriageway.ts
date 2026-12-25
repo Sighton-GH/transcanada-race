@@ -105,7 +105,14 @@ function laneCount(widthM: number, most: number): { count: number; from: { lanes
  * gradually, and so do the edge lines and lane lines: the through lanes keep their lines and the
  * outside lane opens beside them (its own dashed line starts when it is nearly full width).
  */
-export function carriagewayLayout(widthM: number): CarriagewayLayout {
+export function carriagewayLayout(widthM: number): Readonly<CarriagewayLayout> {
+  // Every driver asks several times a step, nearly always for the same few widths.
+  let known = layouts.get(widthM);
+  if (!known) { if (layouts.size >= 1024) layouts.clear(); layouts.set(widthM, known = layOut(widthM)); }
+  return known;
+}
+const layouts = new Map<number, Readonly<CarriagewayLayout>>();
+function layOut(widthM: number): Readonly<CarriagewayLayout> {
   const { count: lanes, from, to, t } = laneCount(widthM, MAX_DIVIDED_LANES);
   // The outside shoulder is wider than the median shoulder.
   const end = (n: number, width: number) => { const lane = Math.min(3.7, (width - .6) / n), left = -width / 2 + Math.max(0, width - n * lane) * .35; return { lane, left, right: left + n * lane }; };
@@ -113,7 +120,8 @@ export function carriagewayLayout(widthM: number): CarriagewayLayout {
   const leftEdgeM = mix(a.left, b.left), rightEdgeM = mix(a.right, b.right), laneWidthM = (rightEdgeM - leftEdgeM) / lanes, line = mix(a.lane, b.lane);
   const laneCentresM = Array.from({ length: lanes }, (_, i) => rightEdgeM - laneWidthM * (i + .5)), dividersM: number[] = [];
   for (let k = 1; rightEdgeM - (leftEdgeM + line * k) > NEW_LANE_LINE_M; k++) dividersM.unshift(leftEdgeM + line * k);
-  return { lanes, laneWidthM, leftEdgeM, rightEdgeM, laneCentresM, dividersM };
+  Object.freeze(laneCentresM); Object.freeze(dividersM);
+  return Object.freeze({ lanes, laneWidthM, leftEdgeM, rightEdgeM, laneCentresM, dividersM });
 }
 
 /** Cross-section where a two-way road opens into a divided one: `share` 0 is the two-way road, 1 the divided carriageway. */

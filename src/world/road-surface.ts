@@ -9,7 +9,8 @@ export interface RoadGeometry {
   uvs: number[];
 }
 
-const rowCache = new WeakMap<WorldRoute, { frame: WorldRoute['frame']; rows: readonly RoadMeshSample[] }>();
+/** The rows of the last few routes asked for: a section as published and as drawn, and the one it joins. A drive passes every section, and all their rows together would take 100 MB. */
+const ROW_ROUTES = 4, rowCache = new Map<WorldRoute, { frame: WorldRoute['frame']; rows: readonly RoadMeshSample[] }>();
 /**
  * The cross-section rows of a whole route, the one source of every road edge: streamed pavement
  * and gravel shoulders (corridorStrips), paint (render/road-markings.ts) and, through the
@@ -18,7 +19,9 @@ const rowCache = new WeakMap<WorldRoute, { frame: WorldRoute['frame']; rows: rea
  */
 export function roadRows(route: WorldRoute): readonly RoadMeshSample[] {
   let entry = rowCache.get(route);
-  if (!entry || entry.frame !== route.frame) rowCache.set(route, entry = { frame: route.frame, rows: roadMeshSamples(route) });
+  if (!entry || entry.frame !== route.frame) entry = { frame: route.frame, rows: roadMeshSamples(route) };
+  rowCache.delete(route); rowCache.set(route, entry);
+  if (rowCache.size > ROW_ROUTES) rowCache.delete(rowCache.keys().next().value!);
   return entry.rows;
 }
 /** The point of a row at a lateral offset (positive right of travel): the road edge function. */
@@ -45,13 +48,13 @@ function roadMeshSamples(route: WorldRoute): RoadMeshSample[] {
   }
   // Canonical chainage still starts at zero. Source approach is only starting-grid support.
   const from = route.data.meshVertexJoinsFromM;
-  for (let s = from === undefined ? 0 : route.points[0]!.chainage; s < (from ?? route.length); s += 8) {
+  for (let s = from === undefined ? 0 : route.stationAt(0); s < (from ?? route.length); s += 8) {
     samples.push(route.sample(s));
   }
   const firstJoined = samples.length;
   if (from !== undefined) {
-    for (let i = route.points.findIndex(point => point.chainage === from); i < route.points.length - 1; i++) {
-      const start = route.points[i]!.chainage, end = route.points[i + 1]!.chainage;
+    for (let i = route.stationFrom(from); i < route.stationCount - 1; i++) {
+      const start = route.stationAt(i), end = route.stationAt(i + 1);
       const legs = Math.ceil((end - start) / (route.data.meshStationSpacingM ?? 8));
       for (let j = 0; j < legs; j++) samples.push(route.sample(start + (end - start) * j / legs));
     }

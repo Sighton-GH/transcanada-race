@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { LocalFrame } from '../src/world/geodesy';
 import { RACE_FRAME_ORIGIN } from '../src/race/legs';
-import { frameLeanDeg, localVerticalAt } from '../src/world/race-vertical';
+import { frameLeanDeg, levelAcross, localVerticalAt } from '../src/world/race-vertical';
+import { loadRaceWorld } from '../src/world/race-world';
+import { oppositeAt } from '../src/world/medians';
+import { raceMetadata } from '../src/app/race-route';
+import { PhysicsWorld } from '../src/app/physics-world';
+import { PhysicalAgentCoordinator } from '../src/ai/physical-agents';
+import { WorldActorManager } from '../src/ai/world-actors';
+import { raceWorldFetch } from './support/race-world-fetch';
+import type { RouteMetadata } from '../src/race/campaign';
+import { createCampaign } from '../src/race/campaign';
+import { trySpawnTraffic } from '../src/ai/traffic';
+import { createVehicleState, getVehicleDefinition, VEHICLES } from '../src/vehicles';
 import { JOIN_BLEND_M, joinBlendWeight } from '../src/world/route-sections';
 
 describe('G02/G19 one frame over the whole race route', () => {
@@ -27,4 +38,25 @@ describe('G02/G19 one frame over the whole race route', () => {
     expect(joinBlendWeight(JOIN_BLEND_M)).toBe(0); expect(joinBlendWeight(JOIN_BLEND_M * 3)).toBe(0);
     for (let m = 1; m <= JOIN_BLEND_M; m++) expect(joinBlendWeight(m)).toBeLessThan(joinBlendWeight(m - 1));
   });
+  it('knows how far level ground beside the road is above or below it, whichever way the road runs', () => {
+    const at = frame.toLocal({ lat: 49.375, lon: -123.272, height: 0 }), { up } = localVerticalAt(frame, at);
+    for (let i = 0; i < 8; i++) {
+      const heading = i * Math.PI / 4, route = { frame: new LocalFrame(RACE_FRAME_ORIGIN), length: 1000, sample: () => ({ ...at, heading }) }, rise = levelAcross(route, 500);
+      expect(Math.cos(heading) * up.x + rise * up.y - Math.sin(heading) * up.z).toBeCloseTo(0, 9); expect(Math.abs(rise)).toBeLessThan(.05);
+    }
+  });
+  it('G09 sets oncoming traffic down on its own carriageway, not in it or above it', async () => {
+    const { route } = await loadRaceWorld(raceWorldFetch()), metadata: RouteMetadata = { id: route.id, hash: '', lengthM: route.length, availableLengthM: route.length, complete: false };
+    for (const [playerM, spawnM] of [[30_000, 30_950], [45_000, 45_930], [61_000, 61_940]] as const) {
+      const here = route.sample(playerM), car = createVehicleState('atlas-v16', { x: here.x, y: here.y + .6, z: here.z }), physics = await PhysicsWorld.create(null, null, car);
+      const campaign = createCampaign({ carId: car.definitionId, vehicleIds: VEHICLES.map(v => v.id), seed: 3 }); campaign.progressM = playerM; campaign.traffic.density = 0; campaign.rivals.length = 0;
+      const lanes = raceMetadata(metadata, playerM), agent = trySpawnTraffic(campaign.traffic, lanes.trafficLanes!.find(l => l.direction === -1)!, spawnM, { playerProgressM: playerM, routeLengthM: route.length, availableLengthM: route.length, lanes: lanes.trafficLanes })!;
+      const coordinator = new PhysicalAgentCoordinator(physics, route), manager = new WorldActorManager(coordinator, route, { terrainHeightAt: () => 0 }); manager.beforePhysics(campaign, { playerProgressM: playerM, elapsedS: 0, routeMetadata: lanes });
+      const actor = campaign.worldActors!.ground.find(a => a.id === agent.id)!, def = getVehicleDefinition(actor.vehicle.definitionId), road = route.sample(actor.progressM), { up } = localVerticalAt(route.frame, road);
+      const d = { x: actor.vehicle.position.x - road.x, y: actor.vehicle.position.y - road.y, z: actor.vehicle.position.z - road.z }, above = d.x * up.x + d.y * up.y + d.z * up.z - .12 - def.cogHeightM;
+      // Level with our own surface, less the crossfall that drains it outwards.
+      expect(Math.hypot(d.x, d.z)).toBeGreaterThan(Math.abs(oppositeAt(route, actor.progressM, road.width).pavedInnerM)); expect(above).toBeLessThan(.02); expect(above).toBeGreaterThan(-.45);
+      physics.dispose();
+    }
+  }, 60_000);
 });

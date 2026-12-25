@@ -81,7 +81,7 @@ export interface VehicleDefinition {
   maxBrakeForceN: number;
   maxSteerRad: number;
   baseColor: string;
-  bodyStyle?: 'hypercar' | 'sedan' | 'estate' | 'van' | 'truck';
+  bodyStyle?: 'hypercar' | 'sedan' | 'estate' | 'van' | 'truck' | 'motorcycle';
   emergencyRole?: 'police';
   silhouette: 'longtail' | 'wedge' | 'sculpted' | 'canopy' | 'tourer' | 'spider';
   reference: ReferenceEvidence;
@@ -135,6 +135,8 @@ export interface DamageState {
   suspension: number;
   wheels: Record<WheelId, number>;
 }
+/** Wear from driving, 0 as new to 1 worn right through (wear.ts). The tyres' is WheelState.wear. */
+export interface VehicleWear { engine: number; brakes: number; suspension: number }
 export interface WheelState {
   angularSpeedRad: number;
   angleRad: number;
@@ -167,13 +169,18 @@ export interface SupportTruckState {
   /** Along the route from the car's chainage (negative: behind it). */
   gapM: number;
   speedMps: number;
-  /** -1 on the car's left (its filler side), 1 on its right. */
+  /** -1 on the car's left, 1 on its right. */
   side: -1 | 1;
   /** Lateral offset of its centre from the route centre line, positive right. */
   lateralM: number;
   x: number; y: number; z: number; heading: number;
-  /** Hose boom reach out of its side, 0 stowed to 1 at the car. */
+  /** The hose arm's travel: 0 folded away, 1 with its nozzle in the car's filler. */
   boom: number;
+  /** Drawing only, and absent in saves and replays from before 23 December 2026: how it stands on the road
+   * (pitch and roll included), how far each wheel sits up (+) or down from that, axle by axle, left then
+   * right, its turn into a sideways move, and how far its wheels have rolled. */
+  rotation?: { x: number; y: number; z: number; w: number };
+  wheels?: number[]; yawRad?: number; rolledM?: number;
 }
 export interface VehicleState {
   definitionId: string;
@@ -204,6 +211,8 @@ export interface VehicleState {
   temperatureC: number;
   brakeTemperatureC: number;
   damage: DamageState;
+  /** Absent in older saves: as new. */
+  wear?: VehicleWear;
   destroyed: boolean;
   cruiseActive: boolean;
   cruiseTargetMps: number;
@@ -236,6 +245,8 @@ export interface VehicleEnvironment {
   ambientTemperatureC?: number;
   windForwardMps?: number;
   grounded?: boolean;
+  /** Off the road: tyres and suspension wear faster (wear.ts). */
+  rough?: boolean;
   wheelContacts?: Partial<Record<WheelId, WheelContact>>;
   /** Rapier supplies this before forces are evaluated. No transform teleportation. */
   externalMotion?: {
@@ -253,6 +264,11 @@ export interface VehicleEnvironment {
     relativeSpeedMps: number;
     distanceM: number;
     atStation: boolean;
+    /**
+     * Litres or kWh the player can pay for now (src/app/service-bill.ts). Rivals have none: no limit, and their crew also
+     * replaces the worn parts at a station, which the player pays for separately (src/app/repair.ts).
+     */
+    maxAmount?: number;
   };
 }
 export interface WheelForce {

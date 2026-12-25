@@ -1,4 +1,5 @@
 import { getVehicleDefinition } from './definitions';
+import { restoreWear } from './wear';
 import type { ServiceState, SupportTruckState, VehicleEnvironment, VehicleState } from './types';
 
 /**
@@ -21,8 +22,14 @@ export const SUPPORT_TRUCK = {
   /** Centre to centre beside the car. */
   besideM: 3.4,
   lengthM: 8.4, widthM: 2.5,
-  /** Seconds for the hose boom to reach the car (the connecting phase lasts 2 s). */
-  boomS: 1.8,
+  /** Seconds for the hose arm to swing out and put its nozzle in the filler; the transfer starts when it is in. */
+  boomS: 2.6,
+  /** The arm reaches a filler this far ahead of or behind its own place on the truck; it folds away beyond boomReleaseM. */
+  boomReachM: 3.2, boomReleaseM: 4,
+  /** From this share of its travel on, the nozzle is lined up with the filler; below it the arm is clear of the car. */
+  boomAlignedAt: .7,
+  /** Wheels: radius, distance from the middle to each side's contact, and where the axles are ahead of the truck's centre. */
+  wheelRadiusM: .51, halfTrackM: 1.03, axlesM: [2.85, -1.85, -3.05],
   /** It backs up to a car that has stopped behind it, at most this fast, once it is more than reverseFromM past it. */
   reverseMps: 2.5, reverseFromM: 1,
   /** Following distance it keeps behind another road user in its path. */
@@ -40,9 +47,11 @@ export interface SupportTruckRoad {
 
 /** The reason of a service the driver ended with the Support key: it does not start again by itself. */
 export const DRIVER_CANCELLED = 'Cancelled by driver';
+/** The reason of a fill that ended because the driver could not pay for more. */
+export const OUT_OF_MONEY = 'Out of money';
 const TRUCK_ON_ROAD = ['approaching', 'connecting', 'transferring'];
 
-/** Which side it pulls up on: the car's left (where the filler is) when there is room, else the right. */
+/** Which side it pulls up on: the car's left when there is room, else the right. Cars have a filler on both. */
 export function supportTruckSide(road: SupportTruckRoad, carWidthM: number): -1 | 1 {
   const need = carWidthM / 2 + SUPPORT_TRUCK.widthM + .4;
   const left = road.carLateralM - road.leftLimitM, right = road.rightLimitM - road.carLateralM;
@@ -75,8 +84,11 @@ export function stepSupportTruck(state: VehicleState, road: SupportTruckRoad, dt
   }
   const truck = service.truck;
   const linked = onRoad && (service.phase === 'connecting' || service.phase === 'transferring');
+  // The nozzle comes out before the truck leaves, unless the car has driven away from it.
+  const reachable = Math.abs(truck.gapM) <= (truck.boom > 0 ? SUPPORT_TRUCK.boomReleaseM : SUPPORT_TRUCK.boomReachM);
+  const unplugging = !onRoad && reachable && truck.boom > SUPPORT_TRUCK.boomAlignedAt / 2;
   // Beside the car while on its way or linked; otherwise it eases off and drops back out of sight.
-  let want = onRoad ? carSpeed + Math.max(-SUPPORT_TRUCK.closingMps, Math.min(SUPPORT_TRUCK.closingMps, -truck.gapM * SUPPORT_TRUCK.closingGain)) : Math.max(0, carSpeed - 8);
+  let want = onRoad || unplugging ? carSpeed + Math.max(-SUPPORT_TRUCK.closingMps, Math.min(SUPPORT_TRUCK.closingMps, -truck.gapM * SUPPORT_TRUCK.closingGain)) : Math.max(0, carSpeed - 8);
   const laneHalf = SUPPORT_TRUCK.widthM / 2;
   for (const other of road.others ?? []) {
     if (Math.abs(other.lateralM - truck.lateralM) > laneHalf + other.widthM / 2 + .3) continue;
@@ -90,12 +102,19 @@ export function stepSupportTruck(state: VehicleState, road: SupportTruckRoad, dt
     const room = truck.gapM - other.gapM - (SUPPORT_TRUCK.lengthM + other.lengthM) / 2;
     return room > -2 && room < 2 && Math.abs(other.lateralM - truck.lateralM) <= laneHalf + other.widthM / 2 + .3;
   })) want = -Math.min(SUPPORT_TRUCK.reverseMps, truck.gapM * SUPPORT_TRUCK.closingGain);
+  const wasAcross = truck.lateralM;
   truck.speedMps += Math.max(-SUPPORT_TRUCK.brakeMps2 * dt, Math.min(SUPPORT_TRUCK.accelerationMps2 * dt, want - truck.speedMps));
   truck.gapM += (truck.speedMps - carSpeed) * dt;
   if (onRoad && truck.gapM < -SUPPORT_TRUCK.joinBehindM) { truck.gapM = -SUPPORT_TRUCK.joinBehindM; truck.speedMps = Math.min(SUPPORT_TRUCK.topSpeedMps, carSpeed); }
-  const lateral = truckLateralTarget(truck, road, car.widthM), shift = 2.2 * dt;
+  // Behind a car it has finished with, it stays in its own lane instead of copying where the car goes.
+  const past = !onRoad && truck.gapM < -SUPPORT_TRUCK.lengthM, shift = 2.2 * dt;
+  const lateral = past ? Math.min(road.rightLimitM - laneHalf, Math.max(road.leftLimitM + laneHalf, truck.lateralM)) : truckLateralTarget(truck, road, car.widthM);
   truck.lateralM += Math.max(-shift, Math.min(shift, lateral - truck.lateralM));
-  truck.boom = Math.max(0, Math.min(1, truck.boom + (linked ? 1 : -1) * dt / SUPPORT_TRUCK.boomS));
+  truck.boom = Math.max(0, Math.min(1, truck.boom + (linked && reachable ? 1 : -1) * dt / SUPPORT_TRUCK.boomS));
+  // It steers into a sideways move and out again, and its wheels turn with the road.
+  const drift = Math.max(-.09, Math.min(.09, Math.atan2((truck.lateralM - wasAcross) / dt, Math.max(8, truck.speedMps))));
+  truck.yawRad = (truck.yawRad ?? 0) + (drift - (truck.yawRad ?? 0)) * Math.min(1, dt / .35);
+  truck.rolledM = ((truck.rolledM ?? 0) + truck.speedMps * dt) % (2 * Math.PI * SUPPORT_TRUCK.wheelRadiusM);
   if (!onRoad) {
     if (truck.gapM < -SUPPORT_TRUCK.joinBehindM || Math.abs(truck.gapM) > 400) delete service.truck;
     return undefined;
@@ -116,6 +135,15 @@ export function validSupportTruck(truck: unknown): truck is SupportTruckState {
   const t = truck as Record<string, unknown>;
   if (t.side !== -1 && t.side !== 1) return false;
   if (!['gapM', 'speedMps', 'lateralM', 'x', 'y', 'z', 'heading', 'boom'].every(key => typeof t[key] === 'number' && Number.isFinite(t[key]))) return false;
+  // Written since 23 December 2026; a truck saved before that has none of them.
+  const optional = (value: unknown, limit: number) => value === undefined || typeof value === 'number' && Number.isFinite(value) && Math.abs(value) <= limit;
+  if (!optional(t.yawRad, 1) || !optional(t.rolledM, 100)) return false;
+  if (t.wheels !== undefined && !(Array.isArray(t.wheels) && t.wheels.length === SUPPORT_TRUCK.axlesM.length * 2 && t.wheels.every(value => value !== undefined && optional(value, 1)))) return false;
+  if (t.rotation !== undefined) {
+    const q = t.rotation as Record<string, unknown> | null;
+    if (!q || typeof q !== 'object' || !['x', 'y', 'z', 'w'].every(key => typeof q[key] === 'number' && Number.isFinite(q[key]))) return false;
+    if (Math.abs(Math.hypot(q.x as number, q.y as number, q.z as number, q.w as number) - 1) > .01) return false;
+  }
   return Math.abs(t.gapM as number) <= 1000 && (t.speedMps as number) >= -SUPPORT_TRUCK.reverseMps && (t.speedMps as number) <= 200 && Math.abs(t.lateralM as number) <= 200 && (t.boom as number) >= 0 && (t.boom as number) <= 1;
 }
 
@@ -159,7 +187,7 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
     if (!partner?.partnerPresent) return;
     if (partner.resource !== service.resource) { cancelService(state, 'Incompatible energy service'); return; }
     if (service.mode === 'stationary' && (!partner.atStation || Math.abs(state.speedMps) > 0.5)) return;
-    if (partner.distanceM > 8 || Math.abs(partner.relativeSpeedMps) > 2) return;
+    if (partner.distanceM > 8 || Math.abs(partner.relativeSpeedMps) > 2 || service.truck && Math.abs(service.truck.gapM) > SUPPORT_TRUCK.boomReachM) return;
     service.phase = 'connecting'; service.phaseTimeS = 0;
   }
   if (service.phase === 'connecting' || service.phase === 'transferring') {
@@ -170,23 +198,29 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
           : service.mode === 'mobile' ? 'The service truck lost the link. Call it again when ready.' : 'Station service interrupted. Stop beside the pumps.');
       return;
     }
-    if (service.phase === 'connecting' && service.phaseTimeS >= 2) { service.phase = 'transferring'; service.phaseTimeS = 0; }
-    if (service.phase !== 'transferring') return;
-    const def = getVehicleDefinition(state.definitionId);
+    // Nothing flows until the truck's nozzle is in the filler, nor while it is out again because the two drifted apart.
+    const plugged = service.mode !== 'mobile' || !service.truck || service.truck.boom >= 1;
+    if (service.phase === 'connecting' && service.phaseTimeS >= 2 && plugged) { service.phase = 'transferring'; service.phaseTimeS = 0; }
+    if (service.phase !== 'transferring' || !plugged) return;
+    const def = getVehicleDefinition(state.definitionId), payable = Math.max(0, partner.maxAmount ?? Infinity);
     if (service.resource === 'fuel') {
-      const amount = Math.min(def.fuelCapacityL - state.fuelL, dt * (service.mode === 'mobile' ? 2.4 : 3.2));
+      const flow = dt * (service.mode === 'mobile' ? 2.4 : 3.2), amount = Math.min(def.fuelCapacityL - state.fuelL, flow, payable);
       state.fuelL += amount; service.deliveredL += amount;
       // A hybrid's small battery is filled along with its tank.
       if (def.batteryCapacityKwh > 0) state.batteryKwh = Math.min(def.batteryCapacityKwh, state.batteryKwh + def.batteryCapacityKwh * Math.max(amount / def.fuelCapacityL, dt / HYBRID_FILL_S));
       if (state.fuelL >= def.fuelCapacityL - 0.001 && state.batteryKwh >= def.batteryCapacityKwh - 0.001) finish(state);
+      // The last of the money: ended here, or the idling engine would burn it and be topped up for ever.
+      else if (payable < flow && state.fuelL < def.fuelCapacityL - 0.001) finish(state, OUT_OF_MONEY);
     } else {
-      const amount = Math.min(def.batteryCapacityKwh - state.batteryKwh, dt * (service.mode === 'mobile' ? 1.6 : 2.4));
+      const flow = dt * (service.mode === 'mobile' ? 1.6 : 2.4), amount = Math.min(def.batteryCapacityKwh - state.batteryKwh, flow, payable);
       state.batteryKwh += amount; service.deliveredKwh += amount;
       if (state.batteryKwh >= def.batteryCapacityKwh - 0.001) finish(state);
+      else if (payable < flow) finish(state, OUT_OF_MONEY);
     }
+    if (partner.maxAmount === undefined && service.mode === 'stationary' && (service.phase as string) === 'complete') restoreWear(state);
   }
 }
-function finish(state: VehicleState): void {
+function finish(state: VehicleState, reason = 'Energy replenished'): void {
   state.service.phase = 'complete'; state.service.phaseTimeS = 0;
-  state.service.cooldownS = 20; state.service.reason = 'Energy replenished';
+  state.service.cooldownS = 20; state.service.reason = reason;
 }

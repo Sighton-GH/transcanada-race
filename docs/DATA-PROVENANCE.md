@@ -687,6 +687,23 @@ against each leg's world and places its checkpoints (see RACE-ROUTE.md).
 - The start grid 15 m into the leg (`gridM`), the 90 km/h road speed used by the
   AI and the two-way traffic lanes are modelled.
 
+## Land, water, streets, railways, poles and farther buildings (Horseshoe Bay to Banff)
+
+[SURROUNDINGS.md](SURROUNDINGS.md) describes the pipeline and lists every rule that is modelled.
+
+- **OpenStreetMap (sourced, 23 December 2026).** Geofabrik's British Columbia and Alberta extracts, cut to
+  1.5 km each side of the route by `tools/surroundings/surround.py` and `roadside.py`, which the owner ran in
+  Google Colab. SHA-256 of the two results: `4c3a481fd1a76bef8a456f68b7e19c4d849a01da32c1899a747bbf0b392cd40f` and
+  `fa8998c2fd533365b5900fd67e7417d31a3092fc131628d14cc5b543a876f7bf`. They are not in the repository. The land
+  cells compiled from them (`assets/geodata/*/world/land`) are a derived database, © OpenStreetMap contributors,
+  ODbL 1.0, credited in the game. No contributor names or ids are in them.
+- **Modelled:** the crop of a field that the map does not name, pole and lamp spacing, filled-in houses, parked
+  cars, trains, animals, fences along the highway, season colours and regional weather.
+- **Google Street View (looked at only).** Used on 23 December 2026 to see what stands beside the road at about
+  thirty places. Four stretches of pole line got their side from it (`SEEN_POLES`). No image, position or outline
+  was saved or traced.
+- **Railways, makers and brands:** none is named or copied. Rolling stock has invented shapes and colours.
+
 ## Route time zones
 
 `src/world/time-zones.ts` chooses the HUD clock's zone from the player's
@@ -710,3 +727,44 @@ longitude (D12, G13; 08-GRAPHICS asks for time-zone labels).
   voted for permanent time; the report is inconsistent about which zone,
   so it is not applied. Check all modelled rows against a sourced
   boundary file before the route is extended past Hope.
+
+## Roadworks and junctions for the scenes (23 December 2026)
+
+- **Real projects.** Four stretches in `src/world/road-scenes.ts` (`REAL_WORKS`) follow public notices of the Province of British Columbia, read on 23 December 2026: the Fraser Valley Highway 1 Corridor Improvement Program, spring 2026 update (264 Street to Mt. Lehman Road; west of Clearbrook Road to east of McCallum Road), and the Highway 1 Kamloops to Alberta travel delays page, updated 16 November 2026 (R.W. Bruhn Bridge and approaches; Selkirk). Only the place and the kind of work are used, to about 1 km. No text, drawing or picture is copied, and the layouts are modelled.
+- **Junctions.** `src/world/junction-spans.ts` lists where exits, ramps and side roads are, worked out once from data already in this repository: OpenStreetMap `highway=motorway_junction` nodes (ODbL 1.0, as attributed above), the exit list of `src/world/road-signs.ts` and the corridor surveys in `tools/corridor`.
+- **Everything else** (crashes, machines, vehicles, signs) is invented and drawn by the game's own code. No real company, police force or ambulance service is shown.
+
+## Highway 1 road signs
+
+`tools/signs/highway-1-signs.json` holds facts about the eastbound road signs of
+Highway 1 in British Columbia: kilometre, side, and what each tells drivers.
+
+- **Source.** BC Ministry of Transportation and Transit, *Landmark Kilometre
+  Inventory*, edition 202607 (`lki_bc_202607.pdf`, www2.gov.bc.ca). The owner
+  supplied its text on 23 December 2026; the SHA-256 of that text is in the file.
+  The document itself is not in the repository.
+- **Licence: open question for the owner.** No licence statement was found in the
+  document. The Province publishes much of its data under the Open Government
+  Licence – British Columbia, but that was not confirmed for this one. Only facts were
+  taken, rewritten in the game's own terms.
+- **Place on the road — derived.** Kilometres are shared out between bridges and
+  junctions both the inventory and the game have (`highway-1-anchors.json`).
+- **Alberta — modelled.** See `docs/ROAD-SIGNS.md`.
+
+## Ramps, crossroads and the land away from the road
+
+- **Roads near Highway 1 — sourced.** OpenStreetMap through the Overpass API, fetched 23 December 2026
+  by the owner: ways and nodes within 800 m of the route, kept in
+  `tools/road-links/highway-1-roads.json.gz` and compiled to `src/world/generated/road-links/`.
+  © OpenStreetMap contributors, ODbL 1.0. The road past the finish (`src/world/road-beyond.ts`) is
+  from the same file.
+- **Heights along those roads and of the mountains — sourced.** Terrain Tiles on AWS Open Data
+  (terrarium; in Canada from the Canadian Digital Elevation Model, Open Government Licence – Canada),
+  zoom 10 for the mountains. Heights of ramps between the points where they meet or cross another road
+  are solved from grades and clearances, not surveyed.
+- **Cover of the far land — sourced.** Land use, water, glaciers and built-up areas from OpenStreetMap
+  (ODbL 1.0). Where the map says nothing inside Metro Vancouver below 150 m it is taken as town.
+- **Tree lines, snow lines, climate borders and forest rules — modelled** from general descriptions of
+  the regions; no survey was used.
+- Google Maps, Street View and satellite pictures were looked at only to see what is missing. Nothing
+  was traced, measured or saved from them.

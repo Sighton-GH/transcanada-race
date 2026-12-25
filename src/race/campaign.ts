@@ -1,10 +1,12 @@
-import { createTraffic, stepTraffic } from '../ai/traffic';
+import { createTraffic, fillRoad, stepTraffic, type TrafficEnvironment } from '../ai/traffic';
 import { createRivals, stepRivals } from '../ai/rivals';
 import { createPursuit, createWanted, stepPursuit } from '../ai/pursuit';
 import { createDirector, stepDirector } from './director';
 import { assertFinite, assertStep, clamp } from './random';
 import { createStory, enterChapter, chapterById, stepStory, dismissStory } from './story';
+import { setTimeOfDay } from './drive-look';
 import { createWeather, stepWeather, weatherGrip } from './weather';
+import { stepRegionalWeather } from './regional-weather';
 import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
 import { awardCheckpoint, awardFinish, createWallet, stepWallet, type WalletState } from './wallet';
 import { advanceRaceStart, raceStarted } from './race-start';
@@ -34,7 +36,7 @@ export function createCampaign(options: CampaignOptions): CampaignState {
   // Rain would fall on lying snow: at Christmas it falls as snow.
   const initialWeather = options.scenery === 'christmas' && options.initialWeather === 'rain' ? 'snow' : options.initialWeather;
   const mode = options.mode ?? 'campaign';
-  return {
+  const drive: CampaignState = {
     schemaVersion: 1, runId: `run-${seed.toString(16)}-${startUtcMs}-${options.carId}`,
     carId: options.carId, mode, seed, season, startUtcMs, elapsedS: 0, worldUtcMs: startUtcMs,
     paused: false, status: 'racing', progressM: 0, validatedProgressM: 0,
@@ -46,7 +48,10 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     finishRank: null, finishTimeS: null, cinematicS: 0, datasetId: null, routeHash: null,
     wallet: createWallet(options.startingCredits ?? 0),
     ...(options.scenery ? { scenery: options.scenery } : {}),
+    ...(options.weatherModel ? { weatherModel: options.weatherModel } : {}),
   };
+  if (options.timeOfDay) setTimeOfDay(drive, options.timeOfDay);
+  return drive;
 }
 function validateRoute(route: RouteMetadata): void {
   for (const [name, value] of Object.entries({ lengthM: route.lengthM, availableLengthM: route.availableLengthM })) assertFinite(value, name);
@@ -120,9 +125,9 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   state.stats.energyUsed += Math.max(0, player.energyUsed ?? 0);
   if ((player.collisionSeverity ?? 0) > 0) state.stats.collisions++;
   stepWallet(campaignWallet(state), state.validatedProgressM - previousValidated, (player.collisionSeverity ?? 0) > 0);
-  stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
+  if (state.weatherModel === 'regional') stepRegionalWeather(state.weather, dt, state.elapsedS, state.season, state.progressM); else stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
-  stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
+  stepTraffic(state.traffic, dt, { ...trafficEnvironment(state, route, player.speedMps), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign', route.roadSpeedMps);
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
   // other damage is limp-on. Being caught by the fictional race response is a separate rule.
@@ -184,6 +189,16 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   state.finishTimeS = state.elapsedS; state.finishRank = getStandings(state).findIndex(row => row.id === 'player') + 1;
   awardFinish(campaignWallet(state), state.finishRank, state.rivals.length + 1);
 }
+/** Everyone who comes along too fast for a car to turn up just in front of them. */
+function fastCars(state: CampaignState): { progressM: number; speedMps: number }[] {
+  return [...state.rivals.filter(r => r.status === 'racing').map(r => ({ progressM: r.progressM, speedMps: Math.max(0, r.speedMps) })),
+    ...(state.worldActors?.ground ?? []).filter(a => a.kind === 'police' && a.direction > 0).map(a => ({ progressM: a.progressM, speedMps: Math.max(0, a.vehicle.speedMps) }))];
+}
+function trafficEnvironment(state: CampaignState, route: RouteMetadata, speedMps: number): TrafficEnvironment {
+  return { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, playerSpeedMps: speedMps, bodies: route.trafficBodies, share: route.trafficShare, keepClearOf: () => fastCars(state), ...(route.trafficPerKm !== undefined || route.trafficScale !== undefined || route.trafficShare !== undefined ? { perKm: (route.trafficPerKm ?? 2) * (route.trafficScale ?? 1) * (route.trafficShare ?? 1) } : {}) };
+}
+/** Puts the traffic on the road that a new drive finds there (fillRoad). */
+export function openRoad(state: CampaignState, route: RouteMetadata): void { fillRoad(state.traffic, trafficEnvironment(state, route, 0)); }
 /** Local hour of the day for the traffic level; the province's Pacific time where the road's longitude is not given. */
 function localHour(utcMs: number, longitudeDeg = -121): number {
   const zone = timeZoneAt(longitudeDeg), slot = Math.floor(utcMs / 900_000);

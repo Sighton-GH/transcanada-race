@@ -28,6 +28,8 @@ test('paused rendering completion diagnostic restores the actual scene and autho
  await page.screenshot({path:info.outputPath('06-restored-render.jpg'),type:'jpeg',quality:85});
 });
 test('production bootstrap, ten cars, quality controls and source attribution',async({page,baseURL},info)=>{
+ // GitHub has no graphics card: the processor compiles and draws High here, and the page answers only between two pictures.
+ test.setTimeout(480_000);
  const errors:string[]=[],external:string[]=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const url=r.url();if((url.startsWith('blob:')||url.startsWith('data:'))===false&&new URL(url).origin!==new URL(baseURL!).origin)external.push(url);});
  await ready(page);await page.screenshot({path:info.outputPath('01-menu.jpg'),type:'jpeg',quality:85});
  await expect(page).toHaveTitle(/^TransCanada Race: /);
@@ -55,7 +57,7 @@ test('production bootstrap, ten cars, quality controls and source attribution',a
  await page.locator('[data-setting="quality"]').selectOption('Minimum');
  const minimum=await page.evaluate(()=>window.__tcr.diagnostics().render.trees);
  await page.locator('[data-setting="quality"]').selectOption('High');
- await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().render.trees)).toBeGreaterThan(minimum);
+ await expect.poll(()=>page.evaluate(()=>window.__tcr.diagnostics().render.trees),{timeout:240_000}).toBeGreaterThan(minimum);
  await page.locator('[data-setting="quality"]').selectOption('Low');await page.getByRole('button',{name:/Done/}).click();
  await page.getByRole('button',{name:/Credits/}).click();await expect(page.getByRole('dialog')).toContainText('National Road Network');
  expect(errors).toEqual([]);expect(external).toEqual([]);

@@ -35,8 +35,18 @@ export type Point = [number, number, number];
 export interface RibbonRow { left: Point; right: Point; v: number }
 /** One painted line: the median-side yellow line, the outside white edge line, or one
  * dash of a white lane line (`lane` is the divider number, counted from the median side).
+ * `hov` is the wide line beside an HOV lane and the diamonds in it.
  * `mirrored` lines belong to the modelled opposite carriageway. */
-export interface MarkingLine { kind: 'median' | 'edge' | 'dash'; mirrored: boolean; lane?: number; rows: RibbonRow[] }
+export interface MarkingLine { kind: 'median' | 'edge' | 'dash' | 'hov'; mirrored: boolean; lane?: number; rows: RibbonRow[]; /** The far edge line of a two-way road, which is the other direction's. */ far?: boolean; /** Drawn `later`: to be cut to the tile's own pavement once laid. */ clip?: boolean }
+
+/** The pavement to lay paint on, or `later`: the lines come out as planned, for `layLine` to lay (in the tile worker, or a few at a time). */
+export type Lay = MarkingDrape | 'later';
+
+/** Lays one line planned for `later` on the pavement. */
+export function layLine(line: MarkingLine, drape: MarkingDrape): MarkingLine[] {
+  const { clip, ...rest } = line, laid = { ...rest, rows: drapeRibbon(line.rows, drape) };
+  return clip ? clipToPavement(laid, drape) : [laid];
+}
 
 function edgePoint(row: RoadMeshSample, lateral: number): Point {
   const nx = Math.cos(row.heading), nz = -Math.sin(row.heading), scale = row.miterScale ?? 1;
@@ -79,15 +89,15 @@ export function drapeRibbon(rows: readonly RibbonRow[], drape: MarkingDrape): Ri
     // Look for the pavement towards the neighbouring row if the vertex itself misses it.
     const toward = out[i === 0 ? 1 : i - 1] ?? row;
     for (const [point, other] of [[row.left, toward.left], [row.right, toward.right]] as const) {
-      const y = drape.height(point[0], point[2], other[0], other[2]);
+      const y = drape.height(point[0], point[2], other[0], other[2], point[1]);
       if (y !== undefined) point[1] = y + MARKING_LIFT_M;
     }
   });
   return out;
 }
 
-function laidRows(rows: readonly RibbonRow[], drape?: MarkingDrape): RibbonRow[] {
-  return drape ? drapeRibbon(rows, drape) : rows.map(row => ({ left: [...row.left], right: [...row.right], v: row.v }));
+function laidRows(rows: readonly RibbonRow[], drape?: Lay): RibbonRow[] {
+  return drape && drape !== 'later' ? drapeRibbon(rows, drape) : rows.map(row => ({ left: [...row.left], right: [...row.right], v: row.v }));
 }
 
 export function appendRibbon(strip: Strip, rows: readonly RibbonRow[]): void {
@@ -131,7 +141,7 @@ function rowsOver(samples: readonly RoadMeshSample[], from: number, to: number):
 
 /** One strip for each dash, following every mesh row inside it. Dashes stand at fixed chainages, so
  * they keep their phase round bends and across tiles, and a dash cut by a tile join meets exactly. */
-function dashLines(samples: readonly RoadMeshSample[], offsets: readonly DividerOffset[], mirrored: boolean, drape?: MarkingDrape, kind: 'dash' | 'median' = 'dash'): MarkingLine[] {
+function dashLines(samples: readonly RoadMeshSample[], offsets: readonly DividerOffset[], mirrored: boolean, drape?: Lay, kind: 'dash' | 'median' = 'dash'): MarkingLine[] {
   const lines: MarkingLine[] = [];
   if (!offsets.length || samples.length < 2) return lines;
   let first = 1;
@@ -152,6 +162,39 @@ function dashLines(samples: readonly RoadMeshSample[], offsets: readonly Divider
   return lines;
 }
 
+/** Where the left-most lane is an HOV lane, and whether the line beside it may be crossed (src/world/hov-lanes.ts). */
+export type HovLines = (chainage: number) => 'solid' | 'broken' | undefined;
+/** The line beside an HOV lane is as wide as a freeway edge line; its diamonds stand 300 m apart (modelled). */
+export const HOV_LINE_WIDTH_M = .2, HOV_DIAMOND_EVERY_M = 300;
+const HOV_DIAMOND_LENGTH_M = 3.6, HOV_DIAMOND_WIDTH_M = 1.1, HOV_DIAMOND_STROKE_M = .2;
+
+/** The line beside the HOV lane at `line` and the diamonds in the lane's middle at `middle`, over `samples`. */
+function hovLines(samples: readonly RoadMeshSample[], hov: HovLines, line: DividerOffset, middle: MarkingOffset, mirrored: boolean, drape?: Lay): MarkingLine[] {
+  const out: MarkingLine[] = [];
+  if (samples.length < 2) return out;
+  const start = samples[0]!.chainage, end = samples.at(-1)!.chainage;
+  const ribbon = (from: number, to: number, offset: DividerOffset, width: number) => {
+    const rows = rowsOver(samples, Math.max(from, start), Math.min(to, end)), at = rows.map(offset);
+    if (rows.length > 1 && at.every(d => d !== undefined)) out.push({ kind: 'hov', mirrored, rows: laidRows(rows.map((row, i) => ribbonRow(row, at[i]!, width)), drape) });
+  };
+  // One dash period at a time, so solid and broken stretches change over where a dash starts.
+  for (let k = Math.floor(start / LANE_DASH_PERIOD_M); k * LANE_DASH_PERIOD_M < end;) {
+    const from = k * LANE_DASH_PERIOD_M, kind = hov(from);
+    let n = k + 1;
+    if (kind === 'solid') while (n * LANE_DASH_PERIOD_M < end && hov(n * LANE_DASH_PERIOD_M) === 'solid') n++;
+    if (kind) ribbon(from, kind === 'solid' ? n * LANE_DASH_PERIOD_M : from + LANE_DASH_M, line, HOV_LINE_WIDTH_M);
+    k = n;
+  }
+  const half = HOV_DIAMOND_LENGTH_M / 2, side = (HOV_DIAMOND_WIDTH_M - HOV_DIAMOND_STROKE_M) / 2;
+  for (let k = Math.floor((start - half) / HOV_DIAMOND_EVERY_M); k * HOV_DIAMOND_EVERY_M - half < end; k++) {
+    const c = k * HOV_DIAMOND_EVERY_M;
+    if (!hov(c)) continue;
+    // Four strokes: out from each tip to the sides.
+    for (const s of [-1, 1]) for (const [from, to] of [[c - half, c], [c, c + half]] as const) if (to > start && from < end) ribbon(from, to, row => middle(row) + s * side * Math.max(0, 1 - Math.abs(row.chainage - c) / half), HOV_DIAMOND_STROKE_M);
+  }
+  return out;
+}
+
 /**
  * The painted lines of one carriageway over `samples`. `mirror`, when given, paints the
  * other direction's carriageway: every line is reflected across the lateral offset it
@@ -162,8 +205,10 @@ function dashLines(samples: readonly RoadMeshSample[], offsets: readonly Divider
  * `share` is how far a two-way road has opened into this carriageway (WorldRoute.dividedShare):
  * the yellow line leaves the centre line there and eases out to the median side.
  */
-export function markingLines(samples: readonly RoadMeshSample[], mirror?: (row: RoadMeshSample) => number, drape?: MarkingDrape, share?: (chainage: number) => number): MarkingLine[] {
-  const at = (offset: MarkingOffset): MarkingOffset => mirror ? row => 2 * mirror(row) - offset(row) : offset;
+export function markingLines(samples: readonly RoadMeshSample[], mirror?: (row: RoadMeshSample) => number, drape?: Lay, share?: (chainage: number) => number, hov?: HovLines): MarkingLine[] {
+  // The other direction's lines run on from the two-way road's own left half where it opens.
+  const across = (row: RoadMeshSample, lateral: number, twoWay: number) => { const there = 2 * mirror!(row) - lateral, opened = share ? share(row.chainage) : 1; return opened >= 1 ? there : twoWay + (there - twoWay) * opened; };
+  const at = (offset: MarkingOffset, side: 'left' | 'right' = 'left'): MarkingOffset => mirror ? row => { const two = twoWayLayout(row.width); return across(row, offset(row), side === 'left' ? two.centreLineM - DOUBLE_YELLOW_GAP_M / 2 - LINE_WIDTH_M / 2 : two.leftEdgeM); } : offset;
   const solid = (kind: 'median' | 'edge', offset: MarkingOffset): MarkingLine =>
     ({ kind, mirrored: !!mirror, rows: laidRows(samples.map(row => ribbonRow(row, offset(row), FREEWAY_EDGE_WIDTH_M)), drape) });
   const widest = samples.reduce((n, row) => Math.max(n, carriagewayLayout(row.width).dividersM.length), 0);
@@ -176,13 +221,16 @@ export function markingLines(samples: readonly RoadMeshSample[], mirror?: (row: 
   // Lane lines count from the median side: a new lane opens on the outside, so the through
   // lanes' lines run on and the new lane's starts where it is nearly full width.
   const dividers: DividerOffset[] = Array.from({ length: widest }, (_, i) => row => {
-    const lateral = layout(row).dividers.at(-1 - i);
-    return lateral === undefined ? undefined : mirror ? 2 * mirror(row) - lateral : lateral;
+    const lateral = i === 0 && hov?.(Math.floor(row.chainage / LANE_DASH_PERIOD_M + 1e-6) * LANE_DASH_PERIOD_M) ? undefined : layout(row).dividers.at(-1 - i);
+    if (lateral === undefined || !mirror) return lateral;
+    const there = 2 * mirror(row) - lateral, edge = across(row, layout(row).right, twoWayLayout(row.width).leftEdgeM); return (share?.(row.chainage) ?? 1) >= 1 ? there : edge + 2.9 < across(row, layout(row).left, 0) - 2.9 ? edge + (there - (2 * mirror(row) - layout(row).right)) : undefined;
   });
   return [
     solid('median', at(row => layout(row).left)),
-    solid('edge', at(row => layout(row).right)),
+    solid('edge', at(row => layout(row).right, 'right')),
     ...dashLines(samples, dividers, !!mirror, drape),
+    ...(hov ? hovLines(samples, hov, row => { const l = layout(row).dividers.at(-1); return l === undefined ? undefined : mirror ? 2 * mirror(row) - l : l; },
+      at(row => { const l = layout(row); return (l.left + (l.dividers.at(-1) ?? l.right)) / 2; }), !!mirror, drape) : []),
   ];
 }
 
@@ -191,11 +239,11 @@ export function markingStrips(lines: readonly MarkingLine[]): RoadMarkings {
   const center: Strip = { positions: [], indices: [], uvs: [] }, edges: Strip = { positions: [], indices: [], uvs: [] };
   for (const line of lines) if (line.kind === 'median') appendRibbon(center, line.rows);
   for (const line of lines) if (line.kind === 'edge') appendRibbon(edges, line.rows);
-  for (const line of lines) if (line.kind === 'dash') appendRibbon(edges, line.rows);
+  for (const line of lines) if (line.kind === 'dash' || line.kind === 'hov') appendRibbon(edges, line.rows);
   return { center, edges };
 }
 
-export function buildRoadMarkings(samples: readonly RoadMeshSample[], mirror?: (row: RoadMeshSample) => number, drape?: MarkingDrape): RoadMarkings {
+export function buildRoadMarkings(samples: readonly RoadMeshSample[], mirror?: (row: RoadMeshSample) => number, drape?: Lay): RoadMarkings {
   return markingStrips(markingLines(samples, mirror, drape));
 }
 
@@ -215,7 +263,8 @@ export function oppositeRuns(rows: readonly RoadMeshSample[], hasOpposite: (chai
 /** The pieces of a draped line that lie on the drape's own pavement. The drape has cut the
  * line at every pavement triangle edge, the pavement's end included, so each segment lies
  * wholly on or off the pavement: test its middle. */
-export function clipToPavement(line: MarkingLine, drape: MarkingDrape): MarkingLine[] {
+export function clipToPavement(line: MarkingLine, drape: Lay): MarkingLine[] {
+  if (drape === 'later') return [{ ...line, clip: true }];
   const pieces: MarkingLine[] = [];
   let rows: RibbonRow[] = [];
   const flush = () => { if (rows.length > 1) pieces.push({ ...line, rows }); rows = []; };
@@ -240,14 +289,14 @@ export function clipToPavement(line: MarkingLine, drape: MarkingDrape): MarkingL
  * at the pavement join (rather than one tile's paint hanging past its pavement at route
  * height, up to 0.47 m in the air).
  */
-export function carriagewayMarkingLines(rows: readonly RoadMeshSample[], hasOpposite: (chainage: number) => boolean, drape?: MarkingDrape,
-  around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number): MarkingLine[] {
+export function carriagewayMarkingLines(rows: readonly RoadMeshSample[], hasOpposite: (chainage: number) => boolean, drape?: Lay,
+  around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number, hov?: HovLines): MarkingLine[] {
   // The median between the inside paved edges: the concrete barrier's, or a wider grass median (src/world/medians.ts).
   const mirror = (row: RoadMeshSample) => oppositeCarriageway(row.width, medianGapM?.(row.chainage)).centreM / 2;
   const opposite = drape && around
-    ? oppositeRuns(around, hasOpposite, 1).flatMap(run => markingLines(run, mirror, drape)).flatMap(line => clipToPavement(line, drape))
-    : oppositeRuns(rows, hasOpposite).flatMap(run => markingLines(run, mirror, drape));
-  return [...markingLines(rows, undefined, drape, share), ...opposite];
+    ? oppositeRuns(around, hasOpposite, 1).flatMap(run => markingLines(run, mirror, drape, share, hov)).flatMap(line => clipToPavement(line, drape))
+    : oppositeRuns(rows, hasOpposite).flatMap(run => markingLines(run, mirror, drape, share, hov));
+  return [...markingLines(rows, undefined, drape, share, hov), ...opposite];
 }
 
 /** Gap between the two lines of a double solid yellow centre line (BC no-passing paint). */
@@ -259,7 +308,7 @@ export const DOUBLE_YELLOW_GAP_M = .1;
  * src/world/passing-zones.ts) that direction's side of the centre line is broken, and it is one
  * broken line where both may pass. Without `zones` the whole stretch is no-passing.
  */
-export function twoWayMarkingLines(rows: readonly RoadMeshSample[], drape?: MarkingDrape, zones?: PassingZones): MarkingLine[] {
+export function twoWayMarkingLines(rows: readonly RoadMeshSample[], drape?: Lay, zones?: PassingZones): MarkingLine[] {
   const solid = (kind: 'median' | 'edge', offset: MarkingOffset): MarkingLine =>
     ({ kind, mirrored: false, rows: laidRows(rows.map(row => ribbonRow(row, offset(row))), drape) });
   const widest = rows.reduce((n, row) => Math.max(n, twoWayLayout(row.width).dividersM.length), 0);
@@ -267,14 +316,14 @@ export function twoWayMarkingLines(rows: readonly RoadMeshSample[], drape?: Mark
   const half = DOUBLE_YELLOW_GAP_M / 2 + LINE_WIDTH_M / 2, centre = (row: RoadMeshSample) => twoWayLayout(row.width).centreLineM;
   return [
     ...(zones ? centreLines(rows, zones, centre, half, drape) : [solid('median', row => centre(row) - half), solid('median', row => centre(row) + half)]),
-    solid('edge', row => twoWayLayout(row.width).leftEdgeM),
+    { ...solid('edge', row => twoWayLayout(row.width).leftEdgeM), far: true },
     solid('edge', row => twoWayLayout(row.width).rightEdgeM),
     ...dashLines(rows, dividers, false, drape),
   ];
 }
 
 /** The yellow centre line in stretches: double solid, solid beside broken, or one broken line. */
-function centreLines(rows: readonly RoadMeshSample[], zones: PassingZones, centre: MarkingOffset, half: number, drape?: MarkingDrape): MarkingLine[] {
+function centreLines(rows: readonly RoadMeshSample[], zones: PassingZones, centre: MarkingOffset, half: number, drape?: Lay): MarkingLine[] {
   const lines: MarkingLine[] = [];
   if (rows.length < 2) return lines;
   const end = rows.at(-1)!.chainage, cell = (c: number) => (Math.floor(c / PASSING_CELL_M + 1e-6) + 1) * PASSING_CELL_M;
@@ -293,11 +342,18 @@ function centreLines(rows: readonly RoadMeshSample[], zones: PassingZones, centr
   return lines;
 }
 
+/** Index of the row exactly at a chainage (rows run in order of chainage), or -1. */
+function stationAt(samples: readonly RoadMeshSample[], chainage: number): number {
+  let low = 0, high = samples.length - 1;
+  while (low < high) { const mid = (low + high) >> 1; if (samples[mid]!.chainage < chainage) low = mid + 1; else high = mid; }
+  return samples[low]?.chainage === chainage ? low : -1;
+}
+
 /** `tileMarkingSamples` plus up to `margin` rows on each side, for the opposite
  * carriageway's lines (see carriagewayMarkingLines). */
 export function tileMarkingSurround(samples: readonly RoadMeshSample[], [start, end]: readonly [number, number],
   anchor: Readonly<{ x: number; y: number; z: number }>, margin = 2): RoadMeshSample[] {
-  const first = samples.findIndex(s => s.chainage === start), last = samples.findIndex(s => s.chainage === end);
+  const first = stationAt(samples, start), last = stationAt(samples, end);
   if (first < 0 || last <= first) throw new Error('Streamed markings require exact pavement stations');
   return samples.slice(Math.max(0, first - margin), Math.min(samples.length, last + margin + 1)).map(p => ({
     ...p, x: p.x - anchor.x, y: p.y - anchor.y, z: p.z - anchor.z,
@@ -308,8 +364,7 @@ export function tileMarkingSurround(samples: readonly RoadMeshSample[], [start, 
  * Subtract the same tile anchor as the streamed road before Float32 upload. */
 export function tileMarkingSamples(samples: readonly RoadMeshSample[], [start, end]: readonly [number, number],
   anchor: Readonly<{ x: number; y: number; z: number }>): RoadMeshSample[] {
-  const first = samples.findIndex(s => s.chainage === start);
-  const last = samples.findIndex(s => s.chainage === end);
+  const first = stationAt(samples, start), last = stationAt(samples, end);
   if (first < 0 || last <= first) throw new Error('Streamed markings require exact pavement stations');
   return samples.slice(start === 0 ? 0 : first, last + 1).map(p => ({
     ...p, x: p.x - anchor.x, y: p.y - anchor.y, z: p.z - anchor.z,
@@ -327,14 +382,25 @@ export function runsBy(rows: readonly RoadMeshSample[], test: (row: RoadMeshSamp
   return runs.filter(run => run.rows.length > 1);
 }
 
+/** The other direction's lines are laid a row past either end of their run; on the two-way road there they would lie beside its own. */
+function within(line: MarkingLine, from: number, to: number): MarkingLine[] {
+  return runsOf(line.rows, (a, b) => (a.v + b.v) / 2 > from && (a.v + b.v) / 2 < to).map(rows => ({ ...line, rows }));
+}
+function runsOf(rows: readonly RibbonRow[], keep: (a: RibbonRow, b: RibbonRow) => boolean): RibbonRow[][] {
+  const out: RibbonRow[][] = [];
+  for (let i = 1, open = false; i < rows.length; i++) { const on = keep(rows[i - 1]!, rows[i]!); if (on) { if (!open) out.push([rows[i - 1]!]); out.at(-1)!.push(rows[i]!); } open = on; }
+  return out;
+}
+
 /**
  * Paint of a Highway 1 leg that is undivided except in its divided spans
  * (RoutePackage.dividedSpans): two-way paint where both directions share the roadway,
  * and this carriageway's lines plus the mirrored other direction's where it is divided.
  */
 export function mixedMarkingLines(rows: readonly RoadMeshSample[], undividedAt: (chainage: number) => boolean, hasOpposite: (chainage: number) => boolean,
-  drape?: MarkingDrape, around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number, zones?: PassingZones): MarkingLine[] {
-  return runsBy(rows, row => undividedAt(row.chainage)).flatMap(run => run.value ? twoWayMarkingLines(run.rows, drape, zones) : carriagewayMarkingLines(run.rows, hasOpposite, drape, around, medianGapM, share));
+  drape?: Lay, around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number, zones?: PassingZones, hov?: HovLines): MarkingLine[] {
+  return runsBy(rows, row => undividedAt(row.chainage)).flatMap((run, k, all) => run.value ? twoWayMarkingLines(run.rows, drape, zones)
+    : carriagewayMarkingLines(run.rows, hasOpposite, drape, around, medianGapM, share, hov).flatMap(line => line.mirrored ? within(line, k > 0 ? run.rows[0]!.chainage : -Infinity, k < all.length - 1 ? run.rows.at(-1)!.chainage : Infinity) : [line]));
 }
 
 /** Lines are drawn on a ribbon this many times their width, faded out by the paint texture

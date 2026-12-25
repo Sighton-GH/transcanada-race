@@ -1,0 +1,77 @@
+/**
+ * Draws the animals of the loaded tiles (src/world/wildlife.ts). Each kind has a few poses; an animal
+ * grazes, looks up, wanders and, when a car comes close and fast, runs a little way from the road and
+ * comes back once it is quiet. All copies of one pose are one draw. Nothing about them is saved.
+ */
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import type { Mesh } from '@babylonjs/core/Meshes/mesh';
+import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import type { Vec3 } from '../world/geodesy';
+import { ANIMALS, ANIMAL_STRIDE, buildAnimal, FLIGHT_POINTS, POSES, type Animal } from '../world/wildlife';
+import type { LandThingsMaterial } from './land-things';
+
+interface Resident { readonly kind: number; readonly seed: number; readonly way: Float64Array; /** Metres run along its way. */ ran: number; /** Still running until this moment. */ until: number }
+const MOST = 96, RUN_MPS: Partial<Record<Animal, number>> = { 'cow-black': 3.2, 'cow-red': 3.2, goose: 2.2, 'black-bear': 7, grizzly: 7.5 }, FLIGHT_M = (FLIGHT_POINTS - 1) * 13;
+/** Bears sleep through the winter, and the geese have gone. */
+const AWAY_IN_WINTER: ReadonlySet<Animal> = new Set(['black-bear', 'grizzly', 'goose']);
+
+export class LandAnimals {
+  private readonly tiles = new Set<readonly Resident[]>();
+  private readonly meshes: (Mesh | null)[] = ANIMALS.flatMap(() => POSES.map(() => null));
+  private readonly matrices: (Float32Array | null)[] = this.meshes.map(() => null);
+  private readonly counts = new Uint16Array(ANIMALS.length * POSES.length);
+  private last: { x: number; z: number; at: number } | null = null;
+  private reachM = 420;
+  winter = false;
+  drawn = 0;
+  constructor(private readonly material: LandThingsMaterial, private readonly root: TransformNode) {}
+  setDistance(reachM: number): void { this.reachM = reachM; }
+  add(spots: Float32Array, anchor: Readonly<Vec3>): () => void {
+    const herd: Resident[] = [];
+    for (let i = 0; i + ANIMAL_STRIDE <= spots.length; i += ANIMAL_STRIDE) herd.push({ kind: spots[i]!, seed: spots[i + 1]!, ran: 0, until: 0, way: Float64Array.from(spots.subarray(i + 2, i + ANIMAL_STRIDE), (v, k) => v + (k % 3 === 0 ? anchor.x : k % 3 === 1 ? anchor.y : anchor.z)) });
+    if (!herd.length) return () => undefined;
+    this.tiles.add(herd); return () => { this.tiles.delete(herd); };
+  }
+  update(timeS: number, eye: { readonly x: number; readonly z: number }): void {
+    if (!this.reachM) { if (this.drawn) { this.drawn = 0; for (const mesh of this.meshes) mesh?.setEnabled(false); } return; }
+    const last = this.last, step = last ? Math.min(.1, Math.max(0, timeS - last.at)) : 0, speed = last && step > 0 ? Math.hypot(eye.x - last.x, eye.z - last.z) / step : 0; if (!last || step > 0 || timeS < last.at) this.last = { x: eye.x, z: eye.z, at: timeS };
+    this.counts.fill(0); this.drawn = 0; const ox = Math.round(eye.x / 256) * 256, oz = Math.round(eye.z / 256) * 256, reach2 = this.reachM ** 2;
+    for (const herd of this.tiles) {
+      for (const animal of herd) {
+        const dx = animal.way[0]! - eye.x, dz = animal.way[2]! - eye.z, d2 = dx * dx + dz * dz; if (d2 > reach2) continue;
+        const name = ANIMALS[animal.kind]!; if (this.winter && AWAY_IN_WINTER.has(name)) continue;
+        // The nearer and faster the car, the sooner they run; some are bolder than others.
+        const wary = (name.startsWith('cow') || name === 'horse' ? 22 : 55) * (.6 + .8 * animal.seed); if (speed > 8 && d2 < wary * wary) animal.until = timeS + 4 + 5 * animal.seed;
+        const run = RUN_MPS[name] ?? 10; let moving = 0;
+        if (timeS < animal.until && animal.ran < FLIGHT_M) { animal.ran = Math.min(FLIGHT_M, animal.ran + run * step); moving = 1; } else if (timeS > animal.until + 14 && animal.ran > 0) { animal.ran = Math.max(0, animal.ran - .9 * step); moving = -1; }
+        else if (timeS < animal.until - 60) animal.until = 0;
+        const beat = timeS * (moving > 0 ? 3.4 : .9) + animal.seed * 9;
+        // A slow round of a few steps while they graze.
+        const slow = timeS * .012 + animal.seed * 41, roam = animal.ran > 0 || moving ? 0 : 2.6, wx = Math.sin(slow * 1.7) * roam, wz = Math.cos(slow) * roam, grazing = Math.sin(timeS * .05 + animal.seed * 50) < .35;
+        const pose = moving ? (beat % 1 < .5 ? 2 : 3) : grazing && name !== 'coyote' ? 0 : 1;
+        const at = this.along(animal, animal.ran), x = at.x + wx, z = at.z + wz;
+        let fx: number, fz: number; if (moving) { fx = at.dx * moving; fz = at.dz * moving; } else { const a = animal.seed * 40 + Math.floor(timeS / 23 + animal.seed * 7) * 1.3; fx = Math.cos(a); fz = Math.sin(a); }
+        this.put(animal.kind * POSES.length + pose, x - ox, at.y - .03 + (moving > 0 ? Math.abs(Math.sin(beat * 6.28)) * .09 : 0), z - oz, fx, fz, .9 + .2 * ((animal.seed * 13) % 1));
+      }
+    }
+    for (let k = 0; k < this.meshes.length; k++) {
+      const mesh = this.meshes[k], count = this.counts[k]!; if (!mesh) continue; if (!count) { if (mesh.isEnabled(false)) mesh.setEnabled(false); continue; }
+      mesh.position.set(ox, 0, oz); mesh.setEnabled(true); mesh.thinInstanceCount = count; mesh.thinInstanceBufferUpdated('matrix');
+    }
+  }
+  private along(animal: Resident, ran: number) {
+    const f = Math.min(FLIGHT_POINTS - 1.001, ran / 13), k = Math.floor(f), t = f - k, p = k * 3, q = p + 3, { way } = animal, dx = way[q]! - way[p]!, dz = way[q + 2]! - way[p + 2]!, n = Math.hypot(dx, dz) || 1;
+    return { x: way[p]! + dx * t, y: way[p + 1]! + (way[q + 1]! - way[p + 1]!) * t, z: way[p + 2]! + dz * t, dx: dx / n, dz: dz / n };
+  }
+  private put(index: number, x: number, y: number, z: number, fx: number, fz: number, size: number): void {
+    const i = this.counts[index]!; if (i >= MOST) return;
+    if (!this.meshes[index]) {
+      const kind = ANIMALS[Math.floor(index / POSES.length)]!, pose = POSES[index % POSES.length]!, mesh = this.material.mesh(`animal-${kind}-${pose}`, buildAnimal(kind, pose));
+      mesh.parent = this.root; mesh.alwaysSelectAsActiveMesh = true; this.matrices[index] = new Float32Array(MOST * 16); mesh.thinInstanceSetBuffer('matrix', this.matrices[index], 16, false); mesh.thinInstanceCount = 0; this.meshes[index] = mesh;
+    }
+    this.counts[index] = i + 1; this.drawn++;
+    const m = this.matrices[index]!, o = i * 16; m.fill(0, o, o + 16);
+    m[o] = fx * size; m[o + 2] = fz * size; m[o + 5] = size; m[o + 8] = -fz * size; m[o + 10] = fx * size; m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
+  }
+  dispose(): void { for (const mesh of this.meshes) mesh?.dispose(false, false); this.tiles.clear(); }
+}

@@ -6,14 +6,14 @@ export const HWY1_REVELSTOKE_GOLDEN_STATIONS: FuelStationSpec = {
   "routeId": "hwy1-revelstoke-golden-dev-v1",
   "checked": "2026-12",
   "maxGapM": 150000,
-  "note": "Fuel stops of the Revelstoke to Golden section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn. Rogers Pass has no fuel: the 148 km from Revelstoke to Golden is the longest gap on the route, as on the real highway (corridor survey fuelGaps).",
+  "note": "Fuel stops of the Revelstoke to Golden section at the corridor survey's fuel communities (tools/corridor/hope-calgary-highway-1.json, fuel). Each is drawn as a modelled stop beside the eastbound shoulder in the community; the position along the road is the survey's community chainage projected onto the section, not a surveyed station. No brand is drawn. Rogers Pass has no fuel: the 148 km from Revelstoke to Golden is the longest gap on the route, as on the real highway (corridor survey fuelGaps). Stops stand clear of the mapped ramps (scripts/road-links.mjs), up to 1 km from the place named.",
   "licences": [
     "Fuel communities: corridor survey tools/corridor/hope-calgary-highway-1.json (fuel list; Revelstoke, Golden and Field checked, others not checked individually), read 2026-12"
   ],
   "stations": [
     {
       "id": "golden",
-      "chainageM": 147635,
+      "chainageM": 147485,
       "exit": "",
       "place": "Golden",
       "services": [

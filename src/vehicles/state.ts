@@ -1,6 +1,7 @@
 import { getVehicleDefinition } from './definitions';
 import { createDamageState } from './damage';
 import { createServiceState, validSupportTruck } from './service';
+import { createWear } from './wear';
 import { STOCK_TUNING, sanitizeTuning } from './tuning';
 import { WHEEL_IDS, type Vec3, type VehicleDefinition, type VehicleState, type WheelState } from './types';
 export const DEFAULT_ASSISTS = Object.freeze({ abs: true, traction: true, stability: true, automaticGearbox: true, steering: true });
@@ -17,7 +18,7 @@ export function createVehicleState(definition: VehicleDefinition | string, posit
     fuelL: def.fuelCapacityL, batteryKwh: def.batteryCapacityKwh,
     fuelUsedL: 0, energyUsedKwh: 0, energyRegeneratedKwh: 0,
     nitro: 100, nitroActive: false, nitroCooldownS: 0,
-    temperatureC: 35, brakeTemperatureC: 25, damage: createDamageState(), destroyed: false,
+    temperatureC: 35, brakeTemperatureC: 25, damage: createDamageState(), wear: createWear(), destroyed: false,
     cruiseActive: false, cruiseTargetMps: 100 / 3.6, cruiseIntegral: 0,
     limiterEnabled: false, limiterTargetMps: 120 / 3.6,
     assists: { ...DEFAULT_ASSISTS }, tuning: { ...STOCK_TUNING },
@@ -44,6 +45,7 @@ export function validateVehicleState(value: unknown): value is VehicleState {
   for (const value of [s.damage.structure, s.damage.body, s.damage.powertrain, s.damage.cooling, s.damage.brakes, s.damage.aero, s.damage.suspension, ...Object.values(s.damage.wheels)]) {
     if (!Number.isFinite(value) || value < 0 || value > 1) return false;
   }
+  if (s.wear !== undefined && (!s.wear || ![s.wear.engine, s.wear.brakes, s.wear.suspension].every(n => Number.isFinite(n) && n >= 0 && n <= 1))) return false;
   for (const id of WHEEL_IDS) {
     const w = s.wheels[id];
     if (!Number.isFinite(s.damage.wheels[id]) || s.damage.wheels[id] < 0 || s.damage.wheels[id] > 1) return false;

@@ -135,13 +135,12 @@ describe('source-preserving surface materials',()=>{
   for(const material of [asphaltMinimum,terrainMinimum,shoulderMinimum])expect([material.specularColor.r,material.specularColor.g,material.specularColor.b]).toEqual([0,0,0]);
   world.update(.05,.8,'winter');
   expect(asphaltMinimum.specularColor.r).toBeCloseTo(.096);expect(asphaltMinimum.specularColor.g).toBeCloseTo(.096);expect(asphaltMinimum.specularPower).toBe(48);
-  expect(asphaltMinimum.diffuseColor.r).toBeCloseTo(.76);expect(terrainMinimum.specularColor.r).toBe(0);expect(shoulderMinimum.specularColor.r).toBe(0);
-  expect(terrainMinimum.diffuseColor.r).toBeCloseTo(.85);expect(terrainMinimum.diffuseColor.g).toBeCloseTo(.88);expect(terrainMinimum.diffuseColor.b).toBeCloseTo(.9);
+  expect(terrainMinimum.specularColor.r).toBe(0);expect(shoulderMinimum.specularColor.r).toBe(0);
+  // Darker when wet, and the season's colour: both are worked out on the surface itself (src/render/look/surface-look.ts).
+  for(const material of [asphaltMinimum,terrainMinimum,shoulderMinimum])expect(material.pluginManager?.getPlugin(material===asphaltMinimum?'Surface-road':'Surface-land')??material.pluginManager?.getPlugin('Surface-stone')).toBeTruthy();
   const asphaltColor=asphaltMinimum.diffuseColor,terrainColor=terrainMinimum.diffuseColor;
   world.update(.1,0,'autumn');
   expect(asphaltMinimum.specularColor.r).toBe(0);expect(asphaltMinimum.diffuseColor).toBe(asphaltColor);expect(terrainMinimum.diffuseColor).toBe(terrainColor);
-  // Autumn warms the coastal ground tint (src/render/ground-grade.ts).
-  expect(terrainMinimum.diffuseColor.r).toBeCloseTo(.5);expect(terrainMinimum.diffuseColor.g).toBeCloseTo(.5775);expect(terrainMinimum.diffuseColor.b).toBeCloseTo(.288);
   const meshOrder=[...scene.meshes],metrics={
    roadPositions:world.road.positions.length,roadIndices:world.road.indices.length,terrainPositions:world.terrain.positions.length,terrainIndices:world.terrain.indices.length,
    roadHash:typedHash(world.road.positions),terrainHash:typedHash(world.terrain.positions),roadIndexHash:typedHash(world.road.indices),terrainIndexHash:typedHash(world.terrain.indices),

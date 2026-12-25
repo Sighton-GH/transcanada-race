@@ -176,11 +176,12 @@ export class ChristmasLights {
   ring.forEach((p,i)=>hang(out,p,ring[(i+1)%4]!,EAVE_STRING_M));
   const mesh=this.mesh(`christmas-canopy-lights-${box.name}`,out);mesh.parent=box;mesh.setEnabled(this.on);this.canopies.push(mesh);return mesh;
  }
- /** Lights the chosen trees near the camera. Call it when the drawn trees change. */
- selectTrees(trees:readonly TreeInstance[],focus:Readonly<{x:number;z:number}>):void{
-  if(!this.on)return;
+ /** Lights the chosen trees near the camera. Call it when the drawn trees change. Returns the garlands' matrices, for the light they give (look/night-lights.ts). */
+ selectTrees(trees:readonly TreeInstance[],focus:Readonly<{x:number;z:number}>):Float32Array{
+  if(!this.on)return new Float32Array(0);
   const chosen=litTrees(trees,focus),{garlands,stars}=litTreeMatrices(chosen);
   for(const [mesh,matrices] of [[this.garlands,garlands],[this.stars,stars]] as const){mesh.setEnabled(chosen.length>0);mesh.thinInstanceSetBuffer('matrix',matrices,16);}
+  return garlands;
  }
  dispose():void{
   for(const tile of this.tiles.values())tile.mesh?.dispose();this.tiles.clear();

@@ -61,6 +61,8 @@ export const STATION_APRON_DEPTH_M = 14;
 /** Forecourt depth beyond the outside verge (pumps, canopy and shop), and its half length along the road. */
 export const STATION_FORECOURT_DEPTH_M = STATION_APRON_DEPTH_M + 12;
 export const STATION_FORECOURT_HALF_LENGTH_M = STATION_HALF_LENGTH_M + 12;
+/** Share of the yard's full depth at a distance along the road from its middle: at both ends it narrows to a lane that runs into the shoulder. */
+export const forecourtShare = (alongM: number) => .12 + .88 * Math.min(1, Math.max(0, (STATION_FORECOURT_HALF_LENGTH_M - Math.abs(alongM)) / (STATION_FORECOURT_HALF_LENGTH_M - STATION_HALF_LENGTH_M)));
 /** The blue services sign stands this far before the stop, on the outside verge. */
 export const STATION_SIGN_BEFORE_M = 120;
 
@@ -79,6 +81,9 @@ export function onStationGround(route: { id: string; undivided?: boolean; sample
   }
   return false;
 }
+
+/** Where the yard of a stop opens on the highway, `marginM` past both its ends included: no guardrail stands there. */
+export const atYard = (routeId: string, chainageM: number, marginM = 0): boolean => stationsForRoute(routeId).some(s => Math.abs(s.chainageM - chainageM) <= STATION_FORECOURT_HALF_LENGTH_M + marginM);
 
 /** True when a lateral offset (positive right of travel) is on the shoulder or apron beside a stop. */
 export function besideStation(sample: Pick<RouteSample, 'width'>, lateralM: number, section: SectionOf = crossSection): boolean {

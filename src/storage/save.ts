@@ -4,6 +4,7 @@ import { CHAPTERS } from '../race/story';
 import { validateWorldActors } from '../ai/world-actors';
 import { validateWallet } from '../race/wallet';
 import { raceStarted, validRaceStart } from '../race/race-start';
+import { validScenePlan } from '../world/road-scenes';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
@@ -86,6 +87,16 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   if (!['spring', 'summer', 'autumn', 'winter'].includes(value.season as string)) throw new SaveError('invalid', 'Invalid season');
   // Christmas scenery; optional so saves from before it load (they look like their season).
   if (value.scenery !== undefined && (value.scenery !== 'christmas' || value.season !== 'winter')) throw new SaveError('invalid', 'Invalid scenery');
+  // The look picked during a drive; optional for the same reason, and never tied to the season.
+  // Weather by region; optional so drives from before it load and keep their own.
+  if (value.weatherModel !== undefined && value.weatherModel !== 'regional') throw new SaveError('invalid', 'Invalid weather model');
+  if (value.sceneryNow !== undefined && !['season', 'christmas'].includes(value.sceneryNow as string)) throw new SaveError('invalid', 'Invalid scenery');
+  if (value.timeOfDay !== undefined) {
+    if (!isRecord(value.timeOfDay) || !['cycle', 'day', 'night'].includes(value.timeOfDay.mode as string)) throw new SaveError('invalid', 'Invalid time of day');
+    requireNumber(value.timeOfDay.utcMs, 'time of day', -8.64e15, 8.64e15); requireNumber(value.timeOfDay.atS, 'time of day', 0);
+  }
+  // Roadworks and crash scenes; optional so saves from before them load.
+  if (value.roadScenes !== undefined && !validScenePlan(value.roadScenes)) throw new SaveError('invalid', 'Invalid road scenes');
   if (!['racing', 'coverage-end', 'restart-required', 'finale', 'cinematic', 'finished'].includes(value.status as string)) throw new SaveError('invalid', 'Invalid campaign status');
   requireNullableNumber(value.finishTimeS, 'finish time'); requireNullableNumber(value.finishRank, 'finish rank', 1);
   if (value.finishRank !== null && (!Number.isInteger(value.finishRank) || (value.finishRank as number) > 16)) throw new SaveError('invalid', 'Invalid finish rank');
@@ -153,9 +164,11 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
     if (!isRecord(wanted)) throw new SaveError('invalid', 'Invalid wanted level');
     for (const key of ['offences', 'total', 'serial', 'collisionCooldownS', 'fadeS', 'unseenS']) requireNumber(wanted[key], `wanted ${key}`, 0);
     // Ongoing-offence timers run negative while they wait for a repeat (at most a minute).
+    if (wanted.speedingCount !== undefined) requireNumber(wanted.speedingCount, 'wanted speedingCount', 0, 3);
     for (const key of ['speedingS', 'wrongWayS', 'evadingS']) requireNumber(wanted[key], `wanted ${key}`, -60, 60);
+    if (wanted.graceS !== undefined) requireNumber(wanted.graceS, 'wanted grace', 0, 60);
     if ((wanted.offences as number) > (wanted.total as number) || !Number.isInteger(wanted.offences) || !Number.isInteger(wanted.total) || !Number.isInteger(wanted.serial)) throw new SaveError('invalid', 'Invalid wanted level');
-    if (typeof wanted.spotted !== 'boolean' || !(wanted.lastEvent === null || ['speeding', 'wrong-way', 'collision', 'ramming-police', 'evading', 'escaped', 'cleared'].includes(wanted.lastEvent as string))) throw new SaveError('invalid', 'Invalid wanted level');
+    if (typeof wanted.spotted !== 'boolean' || !(wanted.lastEvent === null || ['speeding', 'wrong-way', 'collision', 'ramming-police', 'evading', 'chase', 'escaped', 'cleared'].includes(wanted.lastEvent as string))) throw new SaveError('invalid', 'Invalid wanted level');
   }
   if (!isRecord(value.weather) || !isRecord(value.director) || !isRecord(value.story) || !isRecord(value.stats)) throw new SaveError('invalid', 'Campaign subsystem state is missing');
   for (const key of ['kind', 'target']) if (!['clear', 'rain', 'fog', 'snow'].includes(value.weather[key] as string)) throw new SaveError('invalid', 'Invalid weather state');

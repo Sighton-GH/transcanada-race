@@ -1,0 +1,165 @@
+{
+ "schema": "tcr-scenery/1",
+ "routeId": "hwy1-cache-creek-kamloops-dev-v1",
+ "routeFile": "assets/geodata/hwy1-cache-creek-kamloops/world/route-bf8d11f3dee88f0b.json",
+ "world": "assets/geodata/hwy1-cache-creek-kamloops/world",
+ "status": "modelled",
+ "checked": "2026-12",
+ "licences": [
+  "Centreline and chainage: National Road Network, Statistics Canada / Government of British Columbia / Government of Alberta, Open Government Licence - Canada",
+  "River levels: derived from the stage's streamed CanElevation MRDEM 30 m terrain (Natural Resources Canada, Open Government Licence - Canada)"
+ ],
+ "note": "Ground cover is modelled from the broad zones of the corridor survey and from slope and aspect of the 30 m terrain: sagebrush and bunchgrass benches along the Thompson, open ponderosa pine and grass on the uplands, grass hills at Kamloops, bare rock and scree on the steepest faces. No land-cover polygons or imagery were traced or copied. Water sides come from the deepest ground of the stage terrain, where Kamloops Lake lies flat at one height; levels are derived from it and river widths are estimates.",
+ "blendM": 3000,
+ "materials": {
+  "open-forest": {
+   "label": "Needle litter and grass under open Douglas-fir",
+   "texture": "forrest_ground_01",
+   "repeatM": 2,
+   "tint": [
+    0.82,
+    0.86,
+    0.62
+   ]
+  },
+  "dry-grass": {
+   "label": "Bunchgrass, cured straw-brown in summer",
+   "texture": "forrest_ground_01",
+   "repeatM": 2.5,
+   "tint": [
+    1.32,
+    1.2,
+    1.12
+   ]
+  },
+  "sagebrush-steppe": {
+   "label": "Sagebrush and bunchgrass on silt benches",
+   "texture": "gravel_ground_01",
+   "repeatM": 4,
+   "tint": [
+    1.02,
+    1.12,
+    1.0
+   ]
+  },
+  "interior-rock": {
+   "label": "Weathered brown-grey volcanic and sedimentary rock",
+   "texture": "gravel_ground_01",
+   "repeatM": 14,
+   "tint": [
+    0.86,
+    0.82,
+    0.8
+   ]
+  },
+  "talus": {
+   "label": "Talus and scree below the rock faces",
+   "texture": "gravel_ground_01",
+   "repeatM": 7,
+   "tint": [
+    0.92,
+    0.9,
+    0.88
+   ]
+  }
+ },
+ "zones": {
+  "sagebrush": {
+   "label": "Sagebrush benches and bare eroded slopes",
+   "base": "sagebrush-steppe",
+   "northFacing": "dry-grass",
+   "northFacingMinSlopeDeg": 14,
+   "rock": "interior-rock",
+   "rockSlopeDeg": 34,
+   "talus": "talus",
+   "talusSlopeDeg": 29
+  },
+  "pine-grass": {
+   "label": "Ponderosa pine and bunchgrass, rock bluffs and talus",
+   "base": "dry-grass",
+   "northFacing": "open-forest",
+   "northFacingMinSlopeDeg": 14,
+   "rock": "interior-rock",
+   "rockSlopeDeg": 35,
+   "talus": "talus",
+   "talusSlopeDeg": 30
+  },
+  "thompson-grass": {
+   "label": "Kamloops grass hills, pine on the cooler slopes",
+   "base": "dry-grass",
+   "rock": "interior-rock",
+   "rockSlopeDeg": 46,
+   "cutSlopeDeg": 46,
+   "talus": "talus",
+   "talusSlopeDeg": 42,
+   "northFacing": "open-forest",
+   "northFacingMinSlopeDeg": 12
+  }
+ },
+ "stretches": [
+  {
+   "fromM": 0,
+   "toM": 43500,
+   "zone": "sagebrush",
+   "place": "Cache Creek, Walhachin and Savona on Kamloops Lake (Bunchgrass zone)",
+   "evidence": "Corridor survey scenery zones (BC biogeoclimatic zones as generally mapped), placed by km as the planting is; modelled"
+  },
+  {
+   "fromM": 43500,
+   "toM": 69000,
+   "zone": "pine-grass",
+   "place": "Uplands east of Savona and Cherry Creek (Ponderosa Pine zone)",
+   "evidence": "Corridor survey scenery zones (BC biogeoclimatic zones as generally mapped), placed by km as the planting is; modelled"
+  },
+  {
+   "fromM": 69000,
+   "toM": 84251,
+   "zone": "thompson-grass",
+   "place": "Kamloops grasslands to the Yellowhead junction",
+   "evidence": "Corridor survey scenery zones (BC biogeoclimatic zones as generally mapped), placed by km as the planting is; modelled"
+  }
+ ],
+ "roadCuts": {
+  "reachM": 45,
+  "minHeightAboveRoadM": 2,
+  "minSlopeDeg": 30
+ },
+ "rivers": [
+  {
+   "name": "Thompson River (Walhachin)",
+   "tone": "clear",
+   "fromM": 16000,
+   "toM": 26000,
+   "side": 1,
+   "halfWidthM": 55,
+   "evidence": "Deepest ground of the stage terrain lies right (south) of the road past Walhachin; width estimated"
+  },
+  {
+   "name": "Thompson River at Savona",
+   "tone": "clear",
+   "fromM": 34800,
+   "toM": 36000,
+   "side": 0,
+   "halfWidthM": 70,
+   "evidence": "The Savona bridge crosses the Thompson where it leaves Kamloops Lake; width estimated"
+  },
+  {
+   "name": "Kamloops Lake (Savona)",
+   "tone": "clear",
+   "fromM": 36200,
+   "toM": 43600,
+   "side": -1,
+   "halfWidthM": 260,
+   "evidence": "Flat ground at one height left (north) of the road in the stage terrain; the far shore lies beyond it"
+  },
+  {
+   "name": "Kamloops Lake (below the uplands)",
+   "tone": "clear",
+   "fromM": 52000,
+   "toM": 55600,
+   "side": -1,
+   "halfWidthM": 150,
+   "evidence": "The same flat ground at 320 m, 700 m left of the road"
+  }
+ ]
+}

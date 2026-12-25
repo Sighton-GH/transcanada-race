@@ -155,7 +155,14 @@ describe('G03/G06/G15/G22 bridges of the streamed Hope route draw solid and stop
   it('stops a car driven at a pier column under the deck, where before it drove straight through', async () => {
     await cover(14300);
     const tile = pilot.tileIdAt(14300), structures = surfaces('structure', tile), terrain = surfaces('terrain', tile);
-    const ground = new SurfaceSampler(terrain.map(t => ({ positions: Float32Array.from(t.mesh.positions, (v, i) => v + [t.anchor.x, t.anchor.y, t.anchor.z][i % 3]!), indices: t.mesh.indices })));
+    // The land and the real road that runs through under the bridge.
+    const placed = (t: typeof terrain[number]) => Float32Array.from(t.mesh.positions, (v, i) => v + [t.anchor.x, t.anchor.y, t.anchor.z][i % 3]!);
+    const below = surfaces('road', tile).map(t => {
+      const positions = placed(t), low = Array.from({ length: positions.length / 3 }, (_, i) => positions[i * 3 + 1]! < route.project(positions[i * 3]!, positions[i * 3 + 2]!, 14300, 3000).sample.y - 3), indices: number[] = [];
+      for (let i = 0; i + 2 < t.mesh.indices.length; i += 3) { const face = [0, 1, 2].map(k => t.mesh.indices[i + k]!); if (face.every(v => low[v])) indices.push(...face); }
+      return { positions, indices };
+    }).filter(t => t.indices.length);
+    const ground = new SurfaceSampler([...terrain.map(t => ({ positions: placed(t), indices: t.mesh.indices })), ...below]);
     // Pier columns: structure far below the deck, clear of the bridge's ends (abutments).
     const clusters: Array<{ points: Array<readonly [number, number, number]>; chainage: number }> = [];
     for (const s of structures) for (let i = 0; i < s.mesh.positions.length; i += 3) {
@@ -172,9 +179,14 @@ describe('G03/G06/G15/G22 bridges of the streamed Hope route draw solid and stop
       const heading = route.sample(c.chainage).heading;
       for (const dir of [1, -1]) {
         const tx = dir * Math.sin(heading), tz = dir * Math.cos(heading), half = Math.max(...c.points.map(q => Math.abs((q[0] - x) * tx + (q[2] - z) * tz)));
+        // Walls and parapets of the roads below are thinner than a column.
+        if (half <= .4) continue;
         const profile: number[] = [];
         for (let d = half + .5; d <= half + 14; d++) profile.push(ground.sampleHeight(x - tx * d, z - tz * d) ?? NaN);
         if (!profile.every(Number.isFinite)) continue;
+        // Nothing else to run into on the way: the walls of the road below, another column.
+        const blocked = structures.some(s => { for (let i = 0; i < s.mesh.positions.length; i += 3) { const q = world(s, i), along = (x - q[0]) * tx + (z - q[2]) * tz, beside = Math.abs((q[0] - x) * tz - (q[2] - z) * tx); if (along > half + 1 && along < half + 16 && beside < 2.2 && q[1] < profile[0]! + 4) return true; } return false; });
+        if (blocked) continue;
         const rise = Math.max(...profile) - Math.min(...profile);
         if (!best || rise < best.rise) best = { x, z, tx, tz, half, rise };
       }

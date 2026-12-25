@@ -1,3 +1,5 @@
+import { fillTileForest } from '../render/look/forest-fill';
+import { vergeStrips } from '../render/look/verge-strips';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
 import type { NationalDemand, NationalInstallationContext, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { CHAPTER_SOURCE_BUDGET, HANDOFF_RETENTION_METRES, parseNationalManifest, type NationalManifest } from '../world/national-data';
@@ -9,11 +11,14 @@ import type { WorldRoute } from '../world/route';
 import { corridorGradingSteps, corridorStrips, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
 import { corridorGroundSteps, groundAcross, roadAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
+import { buildLinkTile } from '../world/road-link-meshes';
+import { linkEdgeBreaks, linkOpenings, linkPavementAt, linkPlans, lowerRoadBeside } from '../world/road-links';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
 import type { WaterCrossing } from '../world/corridor-spec';
 import type { PreparedRoadMarkings, SurfaceMesh } from '../render/world';
+import { layPaint } from '../render/pavement-paint';
 import { partitionStreamedSurface, SURFACE_PARTITION_METRES, type RenderPartition } from '../render/mesh-geometry';
 import type { GameRenderer } from '../render/renderer';
 import type { PhysicsWorld } from './physics-world';
@@ -26,17 +31,23 @@ import { OSM_ROADSIDE_BY_ROUTE } from '../world/osm-roadside-routes';
 import { buildingMeshes, tileBuildingSteps, type PlacedBuilding } from '../world/roadside-buildings';
 import { facadeSteps } from '../world/building-shapes';
 import { facadeBytes } from '../world/facade-mesh';
-import { roadSignsIn } from '../world/road-signs';
+import { roadSignsIn, signScreen } from '../world/road-signs';
 import { signTileMeshes } from '../world/road-sign-meshes';
 import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
 import { JOIN_BLEND_M, joinOffset } from '../world/route-sections';
 import { sectionJoinBend } from '../world/race-world';
 import { groundCoverGroups } from '../world/ground-cover';
+import { thinTileGround } from '../world/ground-thinning';
+import { landPlace } from '../world/land-place';
+import { LandCells } from '../world/land-cells';
+import { LandUseMap, type LandUse } from '../world/land-use';
+import { levelStationGround } from '../world/station-ground';
+import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
-import { surfacePieces } from './surface-pieces';
+import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
 
-type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'prepareStreamedRoadMarkings' | 'stageStreamedSurface'>>;
+type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'planStreamedRoadMarkings' | 'prepareStreamedRoadMarkings' | 'stageStreamedSurface'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
 const PREPARATION_SLICE_MS = 20;
@@ -196,6 +207,8 @@ function surfaceAccounting(positionsLength: number, indicesLength: number, uvLen
   if (!Number.isSafeInteger(totalBytes)) throw new Error('Streaming pilot surface accounting overflow');
   return { sharedMeshBytes, collisionBytes, renderConversionBytes, renderResidentBytes, renderIntermediateBytes, objectOverheadBytes: ACCOUNTING_OBJECT_BYTES_PER_SURFACE, totalBytes };
 }
+/** A painted row in memory: an object with two short number arrays. */
+const ACCOUNTING_PAINT_ROW_BYTES = 240;
 /** A building surface is solid as given and drawn from its facades' own buffers (kept in memory and on the GPU). */
 function buildingAccounting(surface: Pick<SurfaceMesh, 'positions' | 'indices'>, facades: Parameters<typeof facadeBytes>[0]): number {
   const { sharedMeshBytes, collisionBytes, objectOverheadBytes } = surfaceAccounting(surface.positions.length, surface.indices.length, 0);
@@ -216,15 +229,10 @@ function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): 
         geodesicDistance(expected, {lon, lat}) > .02) throw new Error('Hope tile departs from the loaded route');
   }
   // Lower bound for the first route knot, then one pass over this tile only.
-  let first = 0, last = route.points.length;
-  while (first < last) {
-    const mid = (first + last) >>> 1;
-    if (route.points[mid]!.chainage < tile.startChainage) first = mid + 1;
-    else last = mid;
-  }
+  let first = route.stationFrom(tile.startChainage);
   for (const section of tile.sourceSections) {
-    while (first < route.points.length && route.points[first]!.chainage < section.endChainage) {
-      if (route.points[first++]!.sourceId !== section.sourceId) throw new Error('Hope tile skips a route source transition');
+    while (first < route.stationCount && route.stationAt(first) < section.endChainage) {
+      if (route.stationSource(first++) !== section.sourceId) throw new Error('Hope tile skips a route source transition');
     }
     if (route.sample(section.startChainage).sourceId !== section.sourceId) {
       throw new Error('Hope tile source does not match the loaded route');
@@ -306,8 +314,9 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   terrain.groundNeighbour = { route, interval: groundInterval, heights: made.heights, border: made.border };
   mark?.('ground:end');
   yield;
-  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite,
-    openings: plans.length ? rampOpeningAt(route, plans) : undefined,
+  const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite, runsOn: !!beside.joins?.after,
+    openings: roadsideOpenings(route, plans, interval), walled: (chainage, side) => lowerRoadBeside(route, chainage, side ? 1 : -1) !== undefined,
+    roadBelow: (x, z, chainage) => linkPavementAt(route, x + anchor.x, z + anchor.z, chainage, .8).some(h => h.y < route.sample(chainage).y - 3),
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
     shoulder: { positions: shoulder.mesh.positions, indices: shoulder.mesh.indices, uvs: [...shoulder.uvs] } });
   mark?.('grade:end');
@@ -331,7 +340,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
     road.accountedBytes = surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes;
   }
   yield;
-  const interchangeStructure = plans.length ? addInterchanges(route, anchor, interval, plans, road, terrain) : null;
+  const interchangeStructure = plans.length || linkPlans(route, interval[0], interval[1]).length ? addInterchanges(route, anchor, interval, plans, road, terrain) : null;
   mark?.('structure:end');
   yield;
   // Overpasses and the covered tunnel (highway-structures.ts): deck pavement joins the road,
@@ -375,13 +384,20 @@ function joinSurfaces(a: { positions: Float32Array; indices: Uint32Array; uvs: r
   return { positions, indices, uvs: [...a.uvs, ...b.uvs] };
 }
 
+/** Where the highway's own verge and guardrail give way to a ramp or side road near a tile. */
+function roadsideOpenings(route: WorldRoute, plans: ReturnType<typeof interchangePlans>, interval: readonly [number, number]): ((chainage: number, side: 0 | 1) => boolean) | undefined {
+  const modelled = plans.length ? rampOpeningAt(route, plans) : undefined, spans = linkOpenings(route, interval[0] - 300, interval[1] + 300);
+  return spans.length ? (chainage, side) => (modelled?.(chainage, side) ?? false) || spans.some(s => s.side === side && chainage >= s.fromM && chainage <= s.toM) : modelled;
+}
+
 /**
  * Ramps and crossroad pavement join the road surface, their earthworks the terrain, and the ramp
  * paint rides along as road overlays. Returns the bridge concrete, which joins the tile's
  * structure surface (drawn and collided with it).
  */
 function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
-  const pieces = buildInterchangeTile({ route, anchor, interval, plans, terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
+  // Real ramps and roads where they are mapped (road-links.ts), the modelled diamonds elsewhere.
+  const pieces = (plans?.length ? buildInterchangeTile : buildLinkTile)({ route, anchor, interval, plans, ...(terrain.groundCoordinates ? { groundCoordinates: terrain.groundCoordinates } : {}), terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
   const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
   if (![pieces.road, pieces.skirts, pieces.structure].every(piece => finite(piece.positions)) || !pieces.paint.every(line => line.rows.every(r => [...r.left, ...r.right].every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)))) throw new Error('Interchange geometry exceeds the installed coordinate bounds');
   const append = (lease: PilotSurfaceLease, extra: { positions: Float32Array; indices: Uint32Array }, uvs: readonly number[]) => {
@@ -393,15 +409,19 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
     lease.mesh = { ...lease.mesh, positions, indices };
     lease.uvs = [...lease.uvs, ...uvs];
   };
-  const paint = road.mesh;
+  // Slopes that hung over a ramp were collapsed.
+  if (terrain.mesh.indices.some((v, i, all) => i % 3 === 0 && v === all[i + 1])) { const kept: number[] = [], own = terrain.mesh.indices; for (let i = 0; i + 2 < own.length; i += 3) if (own[i] !== own[i + 1]) kept.push(own[i]!, own[i + 1]!, own[i + 2]!); terrain.mesh = { ...terrain.mesh, indices: Uint32Array.from(kept) }; }
+  // Its own object: with no ramp pavement to append, `road.mesh` stays the same one and would end up holding itself.
+  const paint = { ...road.mesh };
   append(road, pieces.road, pieces.road.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
   append(terrain, pieces.skirts, skirtUvs);
-  road.mesh.overlays = { paintSurface: paint, paint: pieces.paint, edgeBreaks: edgeLineBreaks(route, plans ?? []) };
-  // Draped paint: about four vertices a source row once cut at the pavement's triangle edges.
-  const paintRows = pieces.paint.reduce((sum, line) => sum + line.rows.length, 0);
-  const overlayBytes = surfaceAccounting(paintRows * 8 * 3, paintRows * 4 * 6, paintRows * 8 * 2).totalBytes;
+  road.mesh.overlays = { ...(paint !== road.mesh ? { paintSurface: paint } : {}), paint: pieces.paint, edgeBreaks: plans?.length ? edgeLineBreaks(route, plans) : linkEdgeBreaks(route, interval[0], interval[1]) };
+  // Draped paint, at most three vertices a source row (interchange-markings.ts; measured 1.8 to 2.1): its rows as
+  // objects, the strips built from them and the buffers drawn. Paint is not solid, so it has no collision copy.
+  const paintRows = pieces.paint.reduce((sum, line) => sum + line.rows.length, 0), strips = surfaceAccounting(paintRows * 3 * 3, paintRows * 6, paintRows * 3 * 2);
+  const overlayBytes = paintRows * ACCOUNTING_PAINT_ROW_BYTES + strips.renderConversionBytes + strips.renderResidentBytes + strips.renderIntermediateBytes;
   road.accountedBytes = surfaceAccounting(road.mesh.positions.length, road.mesh.indices.length, road.uvs.length).totalBytes + overlayBytes;
   terrain.accountedBytes = surfaceAccounting(terrain.mesh.positions.length, terrain.mesh.indices.length, terrain.uvs.length).totalBytes;
   return pieces.structure.indices.length ? pieces.structure : null;
@@ -508,15 +528,22 @@ function placeTerrainSigns(route: WorldRoute, leases: PilotSurfaceLease[]): numb
  * water and away from the tile's buildings. The renderer draws `mesh.trees`; the solid ones
  * become trunk colliders near the player.
  */
-function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading, osm?: OsmRoadside | null, buildings?: readonly PlacedBuilding[], joined = false): SolidTrunk[] {
+function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease[], grading?: PilotGrading, osm?: OsmRoadside | null, buildings?: readonly PlacedBuilding[], joined = false, use: LandUse | null = null): SolidTrunk[] {
   const spec = vegetationForRoute(route), terrain = leases.find(lease => lease.kind === 'terrain');
   // A joined race route draws exactly the installer's trees, so a section without planting has none.
-  if (!spec && joined && terrain) terrain.mesh = { ...terrain.mesh, trees: [] };
+  if (!spec && joined && terrain) terrain.mesh = { ...terrain.mesh, trees: [], forest: new Float32Array(0), verge: new Float32Array(0) };
   if (!spec || !terrain?.mesh.interval) return [];
   const interval = terrain.mesh.interval;
-  const trees = placeTileTrees({ route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
-    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) });
-  terrain.mesh = { ...terrain.mesh, trees };
+  // No tree stands between a driver and a road sign.
+  const hidesSign = signScreen(route, interval[0], interval[1]);
+  const ground = { route, spec, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval, osm, buildings,
+    inLocalWater: localTreeWater(route, grading?.waterLevelLocal, interval) };
+  const trees = placeTileTrees(ground).filter(tree => {
+    if (!standsOnLand(use, tree)) return false;
+    const at = route.sample(tree.station);
+    return !hidesSign(tree.station, (tree.x - at.x) * Math.cos(at.heading) - (tree.z - at.z) * Math.sin(at.heading), Math.min(4, tree.heightM * .2));
+  });
+  terrain.mesh = { ...terrain.mesh, trees, forest: fillTileForest({ ...ground, standsHere: tree => standsOnLand(use, tree) }), verge: vergeStrips(ground, bareGround(use)) };
   return trees.flatMap(tree => trunkFor(tree) ?? []);
 }
 
@@ -525,16 +552,39 @@ interface InstallationCounts {
   peakCoverage?: { ids: string[]; installedTileId: string; atMs: number; pins: NationalStreamingCoordinator['coveragePins'] };
 }
 
+/** Tiles held at most where there is plenty of memory: the 10 km view of the highest quality, and the road behind the car. */
+const ROOMY_TILES = 8;
 /**
- * How much road stays in memory: six tiles (about 13 km), or four on a phone or tablet and on devices that report
- * little memory. Safari and Firefox report none, so a touch screen without a mouse counts as a phone.
+ * How much road may be in memory: eight tiles (about 17 km) on a computer that reports 8 GB or more, six where it
+ * reports less or nothing, or four on a phone or tablet and on devices that report little memory. Safari and Firefox
+ * report none, so a touch screen without a mouse counts as a phone. How much of it is used follows the render distance.
  */
 export function roadMemory(device: { deviceMemory?: number; maxTouchPoints?: number } | undefined = typeof navigator === 'undefined' ? undefined : navigator,
   coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches): { tiles: number; installedBytes: number } {
   const small = (device?.deviceMemory !== undefined && device.deviceMemory <= 4) || (coarse && (device?.maxTouchPoints ?? 0) > 0);
-  return small ? { tiles: 4, installedBytes: 160 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
+  if (small) return { tiles: 4, installedBytes: 160 * 1024 ** 2 };
+  return (device?.deviceMemory ?? 0) >= 8 ? { tiles: ROOMY_TILES, installedBytes: 320 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
 }
 type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
+/** Call between small pieces of work: it lets the screen draw once `sliceMs` have gone into them. */
+function paced(sliceMs: number, ...signals: AbortSignal[]): () => Promise<void> {
+  let sliceStart = performance.now();
+  return async () => {
+    if (performance.now() - sliceStart < sliceMs) return;
+    await yieldForPresentation(signals[0]!, 1);
+    signals.forEach(assertActive);
+    sliceStart = performance.now();
+  };
+}
+const ROUTE_ORIGIN: Readonly<Vec3> = { x: 0, y: 0, z: 0 };
+/** Lays a road tile's paint on the page, with a pause for the screen wherever `pace` wants one. */
+async function paintHere(target: PilotRenderer, { mesh, anchor }: PilotSurfaceLease, pace: () => Promise<void>): Promise<PreparedRoadMarkings | undefined> {
+  if (!target.planStreamedRoadMarkings || !mesh.interval) return target.prepareStreamedRoadMarkings?.(mesh, anchor);
+  const lines = target.planStreamedRoadMarkings(mesh.interval, anchor);
+  if (!lines) return undefined;
+  const steps = layPaint(lines, mesh);
+  for (;;) { const step = steps.next(); if (step.done) return step.value; await pace(); }
+}
 /** What the tile worker needs of the installer (tile-workshop-host.ts). */
 export interface WorkshopParts {
   installer: NationalInstaller;
@@ -616,6 +666,7 @@ export class WorldStreamingPilot {
       const roadside = roadsideFor(route, worldFetch);
       // A joined race route reads each section's roadside file from that section's folder.
       const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
+      const sectionLand = new Map((sections ?? []).map(section => [section, new LandUseMap(new LandCells(section.route.id, section.fetch))] as const));
       let workshop: TileWorkshop | null = null;
       /** The last step of an installation: everything a prepared tile puts into the world, held back until its commit. */
       const stageTile = async (tile: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, leases: PilotSurfaceLease[], trunks: SolidTrunk[], residentBytes: number, context: NationalInstallationContext,
@@ -648,19 +699,14 @@ export class WorldStreamingPilot {
         // buffers of a large tile together take longer than several frames. The commit then only switches them on.
         const ahead = new Map<PilotSurfaceLease, { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void }>();
         if (typeof window !== 'undefined' && typeof (physics as Partial<PhysicsWorld>).stageSurface === 'function') {
-          let sliceStart = performance.now();
-          const pace = async () => {
-            if (performance.now() - sliceStart < STAGING_SLICE_MS) return;
-            await yieldForPresentation(context.signal, 1);
-            assertActive(signal);
-            sliceStart = performance.now();
-          };
+          const pace = paced(STAGING_SLICE_MS, context.signal, signal);
           try {
             // The ground goes last: its trees show at once.
             for (const lease of [...leases].sort((a, b) => Number(a.kind === 'terrain') - Number(b.kind === 'terrain'))) {
               const target = rendererRef.current, colliders: PhysicsSurface[] = [], entry: { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void } = { colliders, target };
               ahead.set(lease, entry);
-              if (!lease.visualOnly) for (const part of surfacePieces(lease.mesh)) {
+              const solid = lease.visualOnly ? null : solidPart(lease.mesh, lease.uvs);
+              if (solid) for (const part of surfacePieces(solid)) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
                 colliders.push(collider); cleanups.push(() => physics.removeSurface(collider));
@@ -668,7 +714,7 @@ export class WorldStreamingPilot {
                 await pace();
               }
               if (!target?.stageStreamedSurface) continue;
-              if (lease.kind === 'road' && !roadMarkings) roadMarkings = target.prepareStreamedRoadMarkings?.(lease.mesh, lease.anchor);
+              if (lease.kind === 'road') roadMarkings ??= await paintHere(target, lease, pace);
               await pace();
               startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
               const visual = target.stageStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor, lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined);
@@ -700,7 +746,7 @@ export class WorldStreamingPilot {
                 continue;
               }
               startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
-              lease.collision = lease.visualOnly ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain');
+              lease.collision = lease.visualOnly || !solidPart(lease.mesh, lease.uvs) ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain', lease.uvs);
               cleanups.push(() => {
                 if (!lease.collision) return;
                 physics.removeSurface(lease.collision);
@@ -750,12 +796,14 @@ export class WorldStreamingPilot {
           assertActive(context.signal);
           const descriptor = descriptors.get(tile.id);
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
-          const made = await workshop?.prepare(tile.id, context.signal);
+          // The page knows the whole route's rows, the worker has the pavement: the lines are planned here and laid there.
+          const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;
+          const made = await workshop?.prepare(tile.id, context.signal, lines && { interval, lines });
           if (made) {
             const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
               accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
             try { assertActive(signal); assertActive(context.signal); } catch (error) { made.release(); throw error; }
-            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0), context, undefined, undefined, made.release);
+            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0), context, undefined, made.roadMarkings, made.release);
           }
           // Read by the worker, which then could not prepare it: read again here, with its raw surfaces.
           if (readHere && !localTiles.has(tile)) tile = await readHere(descriptor, manifest, '', { signal: context.signal });
@@ -822,10 +870,23 @@ export class WorldStreamingPilot {
               leases = cutPast(leases, ownRoute, section.endM - section.offsetM + JOIN_OVERLAP_M, local.endChainage);
             const ground = leases.find(l => l.kind === 'terrain');
             const scenery = sceneryFor(ownRoute.id);
-            if (scenery && ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
+            if (ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
             const osm = await (sectionRoadside.get(section) ?? Promise.resolve(null));
             assertActive(signal);
             assertActive(context.signal);
+            // The mapped land: keeps the trees off fields, streets and water, and grows what stands beyond them.
+            const bounds = ground && boundsAlong(ownRoute, [local.startChainage, local.endChainage], LAND_REACH_M), use = bounds ? await sectionLand.get(section)!.read(bounds.x0, bounds.z0, bounds.x1, bounds.z1) : null;
+            assertActive(signal);
+            assertActive(context.signal);
+            if (ground && use) {
+              // Rivers lie in the mapped ground; the level ribbons that follow the road (canyon-scenery.ts) would flood the towns beside it.
+              // The level sheets under the coast's bridges cover the shores too, so only the sea keeps its own: the map draws no sea.
+              if (use.cells.length) leases = leases.filter(lease => !lease.kind.startsWith('water-') || lease.kind === 'water-sea');
+              lowerWater(ownRoute, ground, use, [local.startChainage, local.endChainage]);
+              if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'));
+            }
+            if (ground) levelStationGround(ownRoute, ground, [local.startChainage, local.endChainage]);
+            if (ground) thinTileGround(ground);
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');
@@ -833,12 +894,18 @@ export class WorldStreamingPilot {
               assertActive(signal);
             }
             placeTerrainSigns(ownRoute, leases);
-            trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true);
+            trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true, use);
+            if (ground && use) {
+              const woods = growWoods(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM);
+              ground.mesh = { ...ground.mesh, trees: [...(ground.mesh.trees ?? []), ...woods] };
+              growLand(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM);
+            }
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).
             const joinBend = before ? sectionJoinBend(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
             if (joinBend && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinBend);
             trunks = moveIntoFrame(leases, trunks, ownFrame.transformTo(context.frame));
+            if (ground) ground.mesh.land = landPlace(sections!.indexOf(section) + 1, context.frame.transformTo(ownFrame));
             if (ground && madeGround) madeGround.placed = { positions: ground.mesh.positions, indices: ground.mesh.indices, anchor: ground.anchor };
             if (before && road && local.startChainage <= section.startM - section.offsetM + 1e-6) {
               // The first tile of a section carries an apron under the join with the section before it.
@@ -880,13 +947,13 @@ export class WorldStreamingPilot {
             assertActive(signal);
             const visualTarget = rendererRef.current;
             const road = leases.find(lease => lease.kind === 'road');
-            if (road && visualTarget?.prepareStreamedRoadMarkings) {
+            if (road && visualTarget) {
               startupMark?.(`tile:${tile.id}:road:markings:begin`);
-              roadMarkings = visualTarget.prepareStreamedRoadMarkings(road.mesh, road.anchor);
+              roadMarkings = await paintHere(visualTarget, road, paced(PREPARATION_SLICE_MS, context.signal, signal));
               startupMark?.(`tile:${tile.id}:road:markings:end`);
               if (roadMarkings) {
                 // Account for the staged numeric arrays and their installed vertex buffers.
-                for (const part of [...roadMarkings.center, ...roadMarkings.edges]) {
+                for (const part of [...roadMarkings.center, ...roadMarkings.edges, ...(roadMarkings.interchange?.white ?? []), ...(roadMarkings.interchange?.yellow ?? [])]) {
                   residentBytes += (part.positions.length + part.normals.length + part.indices.length + part.uvs.length + part.colors.length) * 12
                     + ACCOUNTING_OBJECT_BYTES_PER_SURFACE;
                 }
@@ -908,7 +975,7 @@ export class WorldStreamingPilot {
           if (madeGround) {
             groundOfTiles.delete(tile.id); groundOfTiles.set(tile.id, madeGround);
             // Never more than the tiles that can be resident, whoever releases them.
-            for (const id of groundOfTiles.keys()) { if (groundOfTiles.size <= 8) break; groundOfTiles.delete(id); }
+            for (const id of groundOfTiles.keys()) { if (groundOfTiles.size <= ROOMY_TILES) break; groundOfTiles.delete(id); }
           }
           workshop?.stand(tile.id);
           return stageTile(tile, descriptor, leases, trunks, residentBytes, context, railPartitions, roadMarkings,
@@ -936,7 +1003,8 @@ export class WorldStreamingPilot {
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
         installedBudgetBytes: roadMemory().installedBytes,
         // Room for four installed tiles while a fifth is staged under its per-tile bound.
-        maximumInstalledBytesPerTile: 48 * 1024 ** 2,
+        // The densest stretch (the ramps at the Cassiar tunnel) takes 49.9 MB.
+        maximumInstalledBytesPerTile: 52 * 1024 ** 2,
         // A dropped connection repairs itself while the car still has road ahead.
         retryDelaysMs: [250, 1000, 3000],
         readTimeoutMs: 12_000,
@@ -966,6 +1034,7 @@ export class WorldStreamingPilot {
 
   prepareCoverage(demand: NationalDemand, retainIfInstalled?: NationalDemand): Promise<NationalReadiness> { return this.coordinator.prepareCoverage(demand, retainIfInstalled, true); }
   fitsOccupied(demand: NationalDemand): boolean { return this.coordinator.fitsOccupied(demand); }
+  installedBeyond(demand: NationalDemand, untilM: number): boolean { return this.coordinator.installedBeyond(demand, untilM); }
   resetCoverage(): void { this.coordinator.clear(); }
   readiness(demand: NationalDemand): NationalReadiness { return this.coordinator.readiness(demand); }
   hasInstalledCollision(span: NationalOccupiedSpan): boolean { return this.coordinator.hasInstalledCollision(span); }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FramePace, refreshesPerFrame } from '../src/app/frame-pace';
-import { AdaptiveQuality } from '../src/render/quality';
+import { AUTO_MEDIUM, AdaptiveQuality } from '../src/render/quality';
 
 /** Plays animation callbacks of a screen for some seconds and returns the gaps between drawn frames once the pace has settled. */
 function play(refreshHz: number, limitFps: number, options: { seconds?: number; stamp?: (ms: number) => number; pace?: FramePace; missed?: (i: number) => boolean } = {}) {
@@ -65,7 +65,7 @@ describe('G16 Auto quality under a frame rate limit', () => {
     return { scale: auto.scale, tier: auto.tier };
   };
   it('keeps the full picture on a computer that draws every frame the limit and the screen allow', () => {
-    for (const hz of [50, 60, 72, 75, 90, 100, 120, 144, 165, 240]) for (const limit of [30, 60, 120, 144, 0]) expect(settle(hz, limit), `${hz} Hz, limit ${limit}`).toEqual({ scale: 1, tier: 0 });
+    for (const hz of [50, 60, 72, 75, 90, 100, 120, 144, 165, 240]) for (const limit of [30, 60, 120, 144, 0]) expect(settle(hz, limit), `${hz} Hz, limit ${limit}`).toEqual({ scale: 1, tier: AUTO_MEDIUM });
   });
   it('still gives resolution up when the computer is slow', () => {
     const { pace } = play(75, 60), auto = new AdaptiveQuality();

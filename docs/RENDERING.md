@@ -35,3 +35,13 @@ This is a bounded cost investigation, not a quality preset. Removing a layer cha
 The old engine draw counter accumulated across frames. It is now reset at each real submission and labelled `last-submitted-frame`. Warmup time is excluded from driving frame-interval statistics, and no invented initial interval is recorded. `FixedClock.lastStall` separately records the exact previous/current timestamps and elapsed milliseconds which triggered its unchanged 250 ms safety rule. Auto retains slow rendered-frame samples above 250 ms rather than excluding the devices most in need of cosmetic adaptation; the simulation safety rule remains independent.
 
 Independent review reproduced and repaired two diagnostic-lock defects: a pending key remap could reapply quality during an await, and the photo transition could admit profiling while waiting for sound to pause. The controller and helper regression evidence records these failures and their fixes. No acceptance thresholds, geography, physics, race time or owner decisions were relaxed.
+
+## 23 December 2026: how a surface gets its colour
+
+1. `SceneLight` (`src/render/look/scene-light.ts`) attaches itself to every lit material made in the scene. It lights the pixel with the sun, the sky, the lamps in reach and the tunnel it is in, and lays the haze over it. Lamps, their beams and the tunnels are rows of one small float texture, so adding a lamp adds no light to Babylon and compiles nothing.
+2. `lookLike(scene, kind, …materials)` (`surface-look.ts`) gives a material the look of a road, land, gravel, concrete, barrier or water. The looks in `LITE_LOOKS` are for `detail` 0 and 1.
+3. `SnowCover` (`src/render/snow-cover.ts`) lays snow over it by height and slope.
+
+Shader parts are written once, in the common language of `shader-dialect.ts`, and turned into GLSL and WGSL. `tests/scene-look.test.ts` checks that every part keeps to it. WebGPU allows 16 values from the vertex to the pixel stage and cascaded shadows take nine, so a part works its place out from the position and never adds a varying.
+
+Setting `imageProcessingConfiguration.exposure` marks every material as changed. `setExposure` (`exposure.ts`) writes the value alone, which saves about 9 ms of script a frame.

@@ -1,4 +1,4 @@
-# Damage, totalled cars, money and repairs
+# Damage, wear, totalled cars, money and repairs
 
 Status: implemented and tested headless (NullEngine, Rapier). Not yet checked by a person in a
 browser. All numbers below are game balance (modelled), not measurements of real cars or prices.
@@ -71,8 +71,66 @@ The HUD shows the money beside fuel and the car's condition.
   the remaining price. A partial balance buys partial work. Work stops at
   full durability or when you run out of money. Reloading keeps completed
   work and requires a new button press to continue spending.
-- **Fuel stop**: stopped at the pumps the same key repairs for free.
+- **Fuel stop**: stopped at the pumps the same key repairs crash damage for free. Worn parts are paid for (Wear, Prices).
 - A totalled car cannot be repaired; only the checkpoint reset brings it back.
+
+## Wear
+
+`src/vehicles/wear.ts`. Four parts wear with every kilometre: engine, tyres, brakes and suspension. Wear is kept apart
+from crash damage: it takes no durability and never totals a car. It is saved with the car (`vehicle.wear` and
+`wheels.*.wear`); a car from an older save starts as new.
+
+| Part | Wears faster with | From 30% worn it slowly loses | Worn right through |
+| --- | --- | --- | --- |
+| Engine | load, high revs, nitro | power, top speed; burns more | 30% less power, 10% less top speed, 12% more fuel |
+| Tyres | speed, hard cornering and acceleration, driving off the road | grip (from the first kilometre) | 30% less grip |
+| Brakes | the energy they take out of the car | brake force | 35% less |
+| Suspension | bumps, driving off the road | cornering response | 20% less cornering stiffness, 15% slower steering, a slight shimmy |
+
+The HUD names the most worn part and what is left of it (`TYRES 62%`), and a message says when a part is half worn and
+when it is nearly through, with the price. Every car worn right through still passes 25 m/s in 30 s
+(`tests/car-upkeep.test.ts`).
+
+## Prices
+
+`src/app/service-bill.ts`. Game prices, chosen from the drives below.
+
+| | At a fuel stop | On the road |
+| --- | --- | --- |
+| Fuel | $20 a litre | $30 from the truck |
+| Charge | $5 a kWh | $7.50 from the truck |
+| Worn parts, all worn right through | $16,000 | $24,000 |
+| Crash damage, from wrecked | free | $2,400 |
+
+- Fuel and charge are paid as they flow, so a fill can be ended at any amount. The price of a full tank is shown before
+  (`FUEL 12 KM · EXIT 58 · $1,240 TO FILL`) and the bill during the fill. A hybrid's small battery is filled with its
+  tank at no extra charge.
+- **G** repairs crash damage first and then the worn parts, a little at a time; press it again to stop. At a fuel stop
+  crash damage is still free, and a second press starts on the worn parts.
+- **Nobody is stranded.** Without money a station or the truck still fills to 15% of the tank or battery for free. That
+  is about 15 to 100 km of driving, which earns $100 to $150 a kilometre. Money never goes below zero.
+- **Autopilot** pays the same prices. It keeps the price of a full tank from the truck, has the car repaired once a part
+  is half worn (or a fifth worn while the truck is alongside) or 15% of its durability is gone, and stops at a station
+  instead of calling the truck when it can pay for less than half of what the truck would deliver.
+- **Rivals** wear by the same rules. They have no money: their crew replaces the worn parts during a fuel stop.
+
+Measured with `tests/economy-live.test.ts`: the Atlas V16 over the whole 943 km in the real physics, in clear weather
+with no other cars, starting with a full tank and no money. Distance and checkpoints earn $173,750.
+
+| Driver | Average | Fuel used | Paid for fuel | Paid for parts | Left at Banff | Share spent |
+| --- | --- | --- | --- | --- | --- | --- |
+| Steady 100 km/h | 99 km/h | 152 L | $4,510 | $16,330 | $152,960 | 12% |
+| Flat out in the player's car | 271 km/h | 829 L | $23,230 | $66,960 | $83,560 | 52% |
+| Autopilot | 394 km/h | 819 L | $22,580 | $72,170 | $79,010 | 55% |
+
+All of them bought everything on the road, at the higher price. The first new parts were due after 370 km at a steady
+100 km/h and after 90 to 115 km flat out. No part passed half worn, the money never ran out, and no tank fell under 21%.
+Flat out over three 15 km stretches, the ten cars burn 54 to 95 L or 334 to 343 kWh in 100 km and wear their tyres by
+40 to 53% and their engine by 32 to 45%. A petrol car and an electric one that start with an empty tank or battery and
+no money both get going again and pay their way within a few kilometres. With every dollar taken away as it comes in, the
+autopilot still drives on for 150 km, with and without the truck, on the free 15% alone. A car with every part worn right through still
+climbs an 8% grade at 43 km/h or more in the heaviest snow, and stops from 100 km/h on the same grade downhill in 270 to 405 m
+(164 to 234 m with new parts).
 
 ## What a crash looks like
 
@@ -82,7 +140,8 @@ The HUD shows the money beside fuel and the car's condition.
   damaged, cooling over 45%, the engine over 118 °C, or the car is totalled.
 - Body deformation from the saved damage (`src/render/damage-shape.ts`): the end or side that
   took the blows crumples (up to 0.38 m nose/tail, 0.12 m doors), the bonnet buckles, a torn
-  bumper hangs once an end is badly hit, and a corner hit over 55% leaves that wheel leaning
+  bumper hangs, bent and scraped, once an end is badly hit (`src/render/loose-bumper.ts`; its
+  number plate goes with it), the wings stop at the tyres, and a corner hit over 55% leaves that wheel leaning
   and toed. The grille, lamps and trim move with the body. Stylised, not a crash simulation.
 
 Pictures (software rasteriser, not GPU output):

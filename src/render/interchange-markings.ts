@@ -19,7 +19,7 @@ const rowAt = (a: RibbonRow, b: RibbonRow, v: number): RibbonRow => {
 export function breakEdgeLines(lines: readonly MarkingLine[], breaks: readonly EdgeBreak[]): MarkingLine[] {
   if (!breaks.length) return [...lines];
   return lines.flatMap(line => {
-    const spans = line.kind === 'edge' ? breaks.filter(b => b.mirrored === line.mirrored) : [];
+    const spans = line.kind === 'edge' ? breaks.filter(b => b.mirrored === (line.mirrored || !!line.far)) : [];
     if (!spans.length || line.rows.length < 2) return [line];
     const inside = (v: number) => spans.some(s => v > s.fromM && v < s.toM);
     const pieces: MarkingLine[] = [];
@@ -42,12 +42,27 @@ export function breakEdgeLines(lines: readonly MarkingLine[], breaks: readonly E
   });
 }
 
+/** Draping cuts a line at every triangle edge under it; on a flat plane those cuts say nothing. Leaves out the rows within 2 mm of straight. */
+export function straightened(rows: RibbonRow[]): RibbonRow[] {
+  const out: RibbonRow[] = [];
+  let from = 0;
+  for (let i = 1; i < rows.length; i++) {
+    const next = rows[i + 1], a = rows[from]!;
+    const flat = next && next.v > a.v && i - from < 12 && rows.slice(from + 1, i + 1).every(r => {
+      const t = (r.v - a.v) / (next.v - a.v);
+      return (['left', 'right'] as const).every(side => r[side].every((n, k) => Math.abs(n - a[side][k]! - (next[side][k]! - a[side][k]!) * t) < .002));
+    });
+    if (!flat) { if (i === 1 || !out.length) out.push(rows[0]!); out.push(rows[i]!); from = i; } else if (!out.length) out.push(rows[0]!);
+  }
+  return rows.length > 1 ? out : rows;
+}
+
 /** Interchange paint draped on the tile's whole pavement (highway, ramps and crossroads), as one strip per colour. */
-export function interchangeStrips(paint: readonly InterchangePaint[], drape: MarkingDrape): { white: Strip; yellow: Strip } {
-  const white: Strip = { positions: [], indices: [], uvs: [] }, yellow: Strip = { positions: [], indices: [], uvs: [] };
+export function interchangeStrips(paint: readonly InterchangePaint[], drape: MarkingDrape,
+  { white, yellow }: { white: Strip; yellow: Strip } = { white: { positions: [], indices: [], uvs: [] }, yellow: { positions: [], indices: [], uvs: [] } }): { white: Strip; yellow: Strip } {
   for (const line of paint) {
     const rows = drapeRibbon(line.rows.map(r => ({ left: [...r.left] as [number, number, number], right: [...r.right] as [number, number, number], v: r.v })), drape);
-    appendRibbon(line.colour === 'white' ? white : yellow, rows);
+    appendRibbon(line.colour === 'white' ? white : yellow, straightened(rows));
   }
   return { white, yellow };
 }

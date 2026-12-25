@@ -1,0 +1,52 @@
+import { expect, it } from 'vitest';
+import { compileLinks, type MappedNode, type MappedWay } from '../scripts/road-links/compile';
+import { linkPlans } from '../src/world/road-links';
+import { registerRoadLinks } from '../src/world/road-link-data';
+import { hopeDrive } from './support/hope-route';
+
+/** G03/G19: mapped ways become ramps that leave and join the right carriageway, one crossroad and a bridge over the highway. */
+it('G03/G19 compiles a mapped interchange into links the game can draw', () => {
+  const route = hopeDrive(), ids = new Map<string, number>(), ways: MappedWay[] = [], nodes: MappedNode[] = [];
+  const point = ([s, d]: readonly [number, number]): [number, number, number] => { const p = route.sample(s), g = route.frame.toGlobal({ x: p.x + Math.cos(p.heading) * d, y: 0, z: p.z - Math.sin(p.heading) * d }); return [g.lat, g.lon, p.y]; };
+  const node = (at: readonly [number, number]) => { const key = at.join(); let id = ids.get(key); if (!id) ids.set(key, id = ids.size + 1); return id; };
+  const way = (at: Array<readonly [number, number]>, tags: Record<string, string>) => ways.push({ id: ways.length + 1, tags, nodes: at.map(node), points: at.map(point) });
+  const E = 8, W = -14, X = 65430, along = (from: number, to: number, d: number, step = 100) => Array.from({ length: Math.round(Math.abs(to - from) / step) + 1 }, (_, i) => [from + Math.sign(to - from) * i * step, d] as const);
+  const motorway = { highway: 'motorway', ref: '1', oneway: 'yes', lanes: '2' }, ramp = { highway: 'motorway_link', oneway: 'yes' };
+  way(along(64400, 65400, E), motorway); way(along(65400, 66600, E), motorway);
+  way(along(66600, 65500, W), motorway); way(along(65500, 64400, W), motorway);
+  // The crossroad, in five ways: its bridge, and the pieces the ramps meet.
+  way([[X, -600], [X, -90]], { highway: 'secondary', name: 'Mount Lehman Road', lanes: '2' });
+  way([[X, -90], [X, -30]], { highway: 'secondary', name: 'Mount Lehman Road', lanes: '3' });
+  way([[X, -30], [X, 25]], { highway: 'secondary', name: 'Mount Lehman Road', lanes: '2', bridge: 'yes', layer: '1' });
+  way([[X, 25], [X, 80]], { highway: 'secondary', name: 'Mount Lehman Road', lanes: '2' });
+  way([[X, 80], [X, 500]], { highway: 'secondary', name: 'Mount Lehman Road', lanes: '2' });
+  // Eastbound exit in two ways, eastbound entry; westbound exit, westbound entry; a fork off the eastbound exit.
+  way([[64900, E], [65000, 14], [65150, 28], [65300, 55]], ramp); way([[65300, 55], [65380, 72], [X, 80]], ramp);
+  way([[65300, 55], [65340, 95], [65360, 140]], ramp);
+  way([[X, 80], [65480, 72], [65600, 40], [65750, 16], [65900, E]], ramp);
+  way([[65900, W], [65750, -24], [65600, -50], [X, -90]], ramp);
+  way([[X, -90], [65300, -60], [65150, -30], [65000, W]], ramp);
+  // Not for the game: a ramp out of the median, a footpath that stays on one side, a road far away.
+  way([[66000, E], [66100, 2], [66200, -2], [66300, -3]], { ...ramp, hov: 'designated' });
+  way([[65100, 60], [65200, 65]], { highway: 'footway' }); way([[65000, 700], [65200, 900]], { highway: 'residential' });
+  // A farm road that passes over a kilometre on.
+  way([[66450, -200], [66450, 200]], { highway: 'unclassified', name: 'Farm Road', bridge: 'yes', layer: '1' });
+  nodes.push({ id: node([64900, E]), tags: { highway: 'motorway_junction', ref: '83' } });
+
+  const { groups, report } = compileLinks(route, { ways, nodes });
+  const main = groups.find(g => g.exit === '83')!, by = (test: (l: typeof main.links[number]) => boolean) => main.links.filter(test);
+  expect(groups).toHaveLength(2); expect(main.name).toBe('Mount Lehman Road');
+  const roads = by(l => l.kind === 'road'); expect(roads).toHaveLength(1);
+  const road = roads[0]!; expect(road).toMatchObject({ oneway: false, lanes: 2, level: 1 }); expect(road.bridges).toHaveLength(1);
+  expect(by(l => l.leaves === 'with')).toHaveLength(1); expect(by(l => l.joins === 'with')).toHaveLength(1);
+  expect(by(l => l.leaves === 'against')).toHaveLength(1); expect(by(l => l.joins === 'against')).toHaveLength(1);
+  expect(by(l => l.leaves === 'with')[0]!.endsOn).toBe(road.id); expect(by(l => l.joins === 'with')[0]!.startsOn).toBe(road.id);
+  // The fork starts on the exit it leaves, and nothing else is a ramp.
+  const fork = by(l => l.kind === 'ramp' && !l.leaves && !l.joins); expect(fork).toHaveLength(1); expect(fork[0]!.startsOn).toBe(by(l => l.leaves === 'with')[0]!.id);
+  expect(report.notes.join()).toMatch(/left-hand ramp/);
+  const edges = main.edges[Math.floor(main.edges.length / 2)]!; expect(edges[2]).toBeCloseTo(E + 3.6, 0); expect(edges[1]).toBeCloseTo(W - 3.6, 0);
+
+  registerRoadLinks({ routeId: route.id, licence: 'made up for tests', source: 'made up for tests', groups });
+  const plan = linkPlans(route, 65000, 65600)[0]!; expect(plan.links).toHaveLength(main.links.length);
+  for (const link of plan.links) { expect(link.grade).toBeLessThan(.12); for (const row of link.rows) expect(Number.isFinite(row.y + row.x + row.z + row.left + row.right)).toBe(true); }
+});

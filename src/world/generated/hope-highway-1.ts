@@ -33,6 +33,27 @@ export const HOPE_HIGHWAY_1_CORRIDOR: CorridorSpec = {
       "osmWays": [
         475249195
       ]
+    },
+    {
+      "fromM": 63450,
+      "toM": 71850,
+      "lanes": 3,
+      "place": "Langley, 216 Street to 264 Street",
+      "evidence": "BC government release 2026MOTI0111-001169 (7 December 2026): new HOV lanes open for daytime traffic between 216 and 264 Street, added to the two through lanes each way. The end short of the 264 Street exit lane is modelled"
+    }
+  ],
+  "hovSections": [
+    {
+      "fromM": 28900,
+      "toM": 71700,
+      "occupants": 2,
+      "place": "Vancouver (Boundary Road) to Langley (264 Street), both directions",
+      "evidence": "HOV lane on the left in OSM ways 1276122679 (Burnaby) and 475249195 (Langley); 216 to 264 Street opened for daytime traffic on 7 December 2026, two or more people per vehicle. West end at the start of the fourth lane, the short end before 264 Street, the diamonds every 300 m and where the line is solid are modelled",
+      "sources": [
+        "New Highway 1 HOV lanes open for daytime travel in Langley, 2026MOTI0111-001169 (news.gov.bc.ca, 7 December 2026)",
+        "HOV lanes page, BC Ministry of Transportation and Transit (gov.bc.ca, read 2026-12): the freeway HOV lane is the left-most lane, entered or left only where the line is broken"
+      ],
+      "status": "modelled"
     }
   ],
   "median": {

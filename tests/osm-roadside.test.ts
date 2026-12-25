@@ -15,6 +15,7 @@ import { OsmRoadside, validateOsmRoadside, type OsmRoadsideData } from '../src/w
 import { overrideAt, planRoadsideTrees, profileKeyAt, stretchAt } from '../src/world/roadside-vegetation';
 import { buildingMeshes, nearBuilding, placeTileBuildings, triangulateFootprint, type PlacedBuilding } from '../src/world/roadside-buildings';
 import { HOPE_PLANTING, plantTileTrees } from '../src/render/roadside-trees';
+import { registerRoadLinks } from '../src/world/road-link-data';
 import { WorldRoute, type RoutePackage } from '../src/world/route';
 import type { SurfaceSampler } from '../src/world/surface-sampler';
 import type { VegetationSpec } from '../src/world/vegetation-spec';
@@ -240,7 +241,15 @@ describe('building geometry', () => {
     }
     expect(area).toBeCloseTo(64, 9);
   });
+  it('keeps buildings off the mapped ramps and crossroads', () => {
+    const drops: Record<string, number> = {}, placed = placeTileBuildings({ route, osm, sampler: flat(), anchor: { x: 0, y: 0, z: 0 }, interval: [3000, 4500], drops });
+    // One of the made-up houses stands on the real ramp of exit 4.
+    expect(placed.map(b => b.id)).toEqual(['w11']);
+    expect(drops.interchange).toBe(1);
+  });
   it('stands buildings on the ground beside the road, clear of the verge, with walls and a roof', () => {
+    // The made-up houses, without the real roads there.
+    registerRoadLinks({ routeId: route.id, groups: null });
     const drops: Record<string, number> = {};
     const placed = placeTileBuildings({ route, osm, sampler: flat(), anchor: { x: 0, y: 0, z: 0 }, interval: [3000, 4500], drops });
     expect(placed.map(b => b.id).sort()).toEqual(['w10', 'w11']);

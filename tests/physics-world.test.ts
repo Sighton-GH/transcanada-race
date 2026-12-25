@@ -176,6 +176,26 @@ describe('actual Rapier chassis and CCD (G06/G08; synthetic fixtures)', () => {
     expect(() => w.addSurface({ positions: new Float32Array([NaN, 0, 0]), indices: new Uint32Array([0, 1, 2]) })).toThrow();
     w.dispose(); w.dispose(); expect(() => w.step(IDLE_INPUT)).toThrow();
   });
+  it.each(['atlas-v16', 'police-interceptor', 'traffic-sedan'])('lets %s slide on with its floor on the pavement, not stop dead at the seam of two triangles', async id => {
+    // A road that ends at 5.5 m, in lengths of 12 m with a slight rise and fall, and the car half over its edge: its floor lies on the pavement.
+    const positions: number[] = [], indices: number[] = [];
+    for (let i = 0; i <= 60; i++) { const y = .02 * Math.sin(i * 1.7); positions.push(-5.5, y, i * 12, 5.5, y + .08, i * 12); if (i < 60) indices.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3); }
+    const road = { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) };
+    for (const speed of [30, 60]) for (const x of [4.6, 5.2, 5.4]) for (const y of [.55, .8]) {
+      const state = createVehicleState(id, { x, y, z: 23 }); state.speedMps = speed;
+      const w = await PhysicsWorld.create(road, null, state); let before = speed, worst = 0;
+      for (let n = 0; n < 300; n++) { w.step(IDLE_INPUT); const v = w.body.linvel(), now = Math.hypot(v.x, v.z); worst = Math.max(worst, before - now); before = now; }
+      expect(worst, `${speed} m/s, ${x} m from the middle, dropped from ${y} m`).toBeLessThan(5); w.dispose();
+    }
+  });
+  it('still stops a car at a wall, from either side', async () => {
+    for (const [z, heading] of [[0, 0], [80, Math.PI]] as const) {
+      const state = createVehicleState('atlas-v16', { x: 0, y: .7, z }); state.heading = heading; state.speedMps = 30;
+      const w = await PhysicsWorld.create(flat, null, state); owned.push(w);
+      w.addSurface({ positions: new Float32Array([-20, 0, 40, 20, 0, 40, -20, 3, 40, 20, 3, 40]), indices: new Uint32Array([0, 1, 2, 2, 1, 3]) });
+      run(w, 3); expect(Math.abs(w.body.translation().z - z)).toBeLessThan(40);
+    }
+  });
 });
 
 it('G03 keeps the chassis above terrain across a narrow split and respects tunnel cover',async()=>{

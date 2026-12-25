@@ -95,6 +95,20 @@ export function validateCorridor(spec, route) {
     if (typeof section.evidence !== 'string' || !section.evidence.trim()) fail(`${label}.evidence is required`);
     if (section.osmWays !== undefined && (!Array.isArray(section.osmWays) || section.osmWays.some(id => !Number.isInteger(id) || id <= 0))) fail(`${label}.osmWays must be positive way ids`);
   }
+  previous = -Infinity;
+  for (const [i, section] of (Array.isArray(spec.hovSections ?? []) ? spec.hovSections ?? [] : (fail('hovSections must be a list'), [])).entries()) {
+    const label = `hovSections[${i}]`;
+    if (!isObject(section)) { fail(`${label} is not an object`); continue; }
+    span(section, label);
+    if (section.fromM < previous) fail(`${label} overlaps or is out of order`);
+    previous = section.toM;
+    // The HOV lane is one of the lanes of a lane section, beside at least two others.
+    const under = (spec.laneSections ?? []).filter(l => l.toM > section.fromM && l.fromM < section.toM);
+    if (!under.length || under[0].fromM > section.fromM || under.at(-1).toM < section.toM || under.some((l, k) => l.lanes < 3 || (k > 0 && l.fromM !== under[k - 1].toM))) fail(`${label} must lie on lane sections of three lanes or more`);
+    if (!Number.isInteger(section.occupants) || section.occupants < 2 || section.occupants > 3) fail(`${label}.occupants must be 2 or 3`);
+    for (const key of ['place', 'evidence']) if (typeof section[key] !== 'string' || !section[key].trim()) fail(`${label}.${key} is required`);
+    if (!['modelled', 'checked'].includes(section.status)) fail(`${label}.status must be modelled or checked`);
+  }
   if (!isObject(spec.median) || !MEDIAN_KINDS.includes(spec.median.kind)) fail(`median.kind must be one of ${MEDIAN_KINDS.join(', ')} (others need renderer support first)`);
   for (const part of ['median', 'opposite']) {
     if (!isObject(spec[part]) || !['modelled', 'checked'].includes(spec[part].status)) fail(`${part}.status must be modelled or checked`);
@@ -383,6 +397,7 @@ export function renderModule(spec, specPath, route = null) {
     minLanesEachWay: spec.minLanesEachWay,
     laneTaperM: spec.laneTaperM,
     laneSections: spec.laneSections.map(section),
+    ...(spec.hovSections ? { hovSections: spec.hovSections.map(h => ({ fromM: h.fromM, toM: h.toM, occupants: h.occupants, place: h.place, evidence: h.evidence, ...(h.sources ? { sources: h.sources } : {}), status: h.status })) } : {}),
     median: { kind: spec.median.kind, status: spec.median.status, note: spec.median.note },
     ...(spec.medianSections ? {
       medianTaperM: spec.medianTaperM,

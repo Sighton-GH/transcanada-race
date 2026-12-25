@@ -24,12 +24,15 @@ const CORNER_REACH=3;
 export class DrawCandidates {
  private readonly candidates=new SmartArray<AbstractMesh>(1024);
  private readonly beyond=new Set<AbstractMesh>();
+ /** The scene's meshes without those of the places out of reach: made again when either changes, so that a frame does not pass them all. */
+ private around:AbstractMesh[]|null=null;private readonly changed=()=>{this.around=null;};
  private readonly hidden:boolean[];
  private readonly original:Scene['getActiveMeshCandidates'];
  /** `root` holds the route frame: its position is minus the floating origin. The draw list goes back to Babylon's own when it is disposed. */
  constructor(private readonly scene:Scene,private readonly root:TransformNode,private readonly places:readonly DrawPlace[]){
   this.hidden=places.map(()=>false);this.original=scene.getActiveMeshCandidates;
   scene.getActiveMeshCandidates=()=>this.collect();
+  scene.onNewMeshAddedObservable.add(this.changed);scene.onMeshRemovedObservable.add(this.changed);
   root.onDisposeObservable.addOnce(()=>this.dispose());
  }
  private collect():ISmartArrayLike<AbstractMesh>{
@@ -37,16 +40,17 @@ export class DrawCandidates {
   if(!camera)return this.original.call(scene);
   this.refreshPlaces(camera.globalPosition,camera.maxZ);
   const mask=camera.layerMask;candidates.reset();
-  for(const mesh of scene.meshes)if(mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>0&&(mesh.layerMask&mask)!==0&&!beyond.has(mesh))candidates.push(mesh);
+  const around=this.around??=scene.meshes.filter(mesh=>!beyond.has(mesh));
+  for(let i=0;i<around.length;i++){const mesh=around[i]!;if(mesh.isVisible&&mesh.visibility>0&&(mesh.layerMask&mask)!==0&&mesh.isEnabled())candidates.push(mesh);}
   return candidates;
  }
  private refreshPlaces(eye:{x:number;z:number},reachM:number):void{
   const x=eye.x-this.root.position.x,z=eye.z-this.root.position.z;
   this.places.forEach((place,i)=>{
    const hide=reachM>0&&Math.hypot(place.x-x,place.z-z)-place.radiusM>reachM*CORNER_REACH;
-   if(hide===this.hidden[i])return;this.hidden[i]=hide;
+   if(hide===this.hidden[i])return;this.hidden[i]=hide;this.around=null;
    for(const mesh of place.meshes)if(hide)this.beyond.add(mesh);else this.beyond.delete(mesh);
   });
  }
- dispose():void{this.scene.getActiveMeshCandidates=this.original;this.beyond.clear();this.candidates.dispose();}
+ dispose():void{this.scene.onNewMeshAddedObservable.removeCallback(this.changed);this.scene.onMeshRemovedObservable.removeCallback(this.changed);this.around=null;this.scene.getActiveMeshCandidates=this.original;this.beyond.clear();this.candidates.dispose();}
 }

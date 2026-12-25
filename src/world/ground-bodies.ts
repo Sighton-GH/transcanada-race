@@ -43,10 +43,17 @@ export function fillFall(d: number): number {
   return d < 25 ? 2 + (d - 7) / 2 : 11 + (d - 25) / 1.5;
 }
 
+/** Beside a lower road the ground stays down even under a higher road next to it, whose edge a wall holds. */
+const wallRise = (d: number) => .3 + Math.max(0, d - 3) * 1.2;
+
 export interface GroundRule {
   cap: number; support: number; foot: number;
+  /** Cap under pavement from every other road that lies lower beside it. */
+  low: number;
   /** Cap from decks and portal boxes, which holds under pavement too. */
   hardCap: number;
+  /** Top of the earth right over a tunnel: no cut beside it reaches in there. */
+  cover: number;
   /** Distance to the nearest edge of a road that rests on the ground (Infinity beyond GRADING_REACH_M). */
   edge: number;
   /** Distance to the nearest portal box. */
@@ -57,7 +64,7 @@ export class GroundBodies {
   private readonly v: number[] = [];
   private readonly planes: number[] = [];
   private readonly hash = new Map<number, number[]>();
-  private readonly rule: GroundRule = { cap: Infinity, support: -Infinity, foot: Infinity, hardCap: Infinity, edge: Infinity, box: Infinity };
+  private readonly rule: GroundRule = { cap: Infinity, support: -Infinity, foot: Infinity, low: Infinity, cover: -Infinity, hardCap: Infinity, edge: Infinity, box: Infinity };
   /** One chain of cross-sections. `drop` is extra depth below the surface (swale, deck depth). */
   chain(rows: readonly EdgePair[], flags: number, drop = 0): void {
     if (rows.length < 2) return;
@@ -96,7 +103,7 @@ export class GroundBodies {
   /** The rule at a point; the returned object is reused by the next call. */
   at(x: number, z: number): GroundRule {
     const r = this.rule, v = this.v;
-    r.cap = r.foot = r.hardCap = r.edge = r.box = Infinity; r.support = -Infinity;
+    r.cap = r.foot = r.low = r.hardCap = r.edge = r.box = Infinity; r.support = r.cover = -Infinity;
     const list = this.hash.get((Math.floor(x / HASH_M) + 65536) * 131072 + Math.floor(z / HASH_M) + 65536);
     if (!list) return r;
     for (const s of list) {
@@ -104,16 +111,17 @@ export class GroundBodies {
       if (this.beyond(v[s + 15]!, x, z) || this.beyond(v[s + 16]!, x, z)) continue;
       const t = along <= 0 ? 0 : along >= length ? 1 : along / length, over = along < 0 ? -along : along > length ? along - length : 0;
       const lateral = px * v[s + 4]! + pz * v[s + 5]!, half = v[s + 7]! + (v[s + 8]! - v[s + 7]!) * t, beside = Math.abs(lateral) - half;
-      const d = over > 0 ? Math.hypot(over, Math.max(0, beside)) : beside;
+      if (over > GRADING_REACH_M || beside > GRADING_REACH_M) continue;
+      const d = over > 0 ? beside > 0 ? Math.sqrt(over * over + beside * beside) : over : beside;
       if (d > GRADING_REACH_M) continue;
       const u = half > 0 ? Math.max(0, Math.min(1, (lateral / half + 1) / 2)) : .5;
       const left = v[s + 9]! + (v[s + 11]! - v[s + 9]!) * t, right = v[s + 10]! + (v[s + 12]! - v[s + 10]!) * t;
       const y = left + (right - left) * u - v[s + 14]!;
       if (flags & BOX) { r.box = Math.min(r.box, Math.max(0, d)); const c = y + Math.max(0, d - 2.5); r.hardCap = Math.min(r.hardCap, c); r.cap = Math.min(r.cap, c); continue; }
       if (flags & DECK) { const c = y + Math.max(0, d - 2); r.cap = Math.min(r.cap, c); if (d <= 1) r.hardCap = Math.min(r.hardCap, c); continue; }
-      if (flags & COVER) { r.support = Math.max(r.support, y - Math.max(0, d - .5) / 1.5); continue; }
+      if (flags & COVER) { if (over <= 0 && d <= 3) r.cover = Math.max(r.cover, y); r.support = Math.max(r.support, y - Math.max(0, d - .5) / 1.5); continue; }
       const formation = y - FORMATION_M;
-      if (flags & CAP) r.cap = Math.min(r.cap, formation + cutRise(d));
+      if (flags & CAP) { r.cap = Math.min(r.cap, formation + cutRise(d)); r.low = Math.min(r.low, formation + wallRise(d)); }
       if (flags & SUPPORT) {
         // The end of an embankment (at a bridge) falls at 1:1.5 toward the span.
         r.support = Math.max(r.support, formation - (over > 0 && beside <= 0 ? Math.max(0, d - .5) / 1.5 : fillFall(d)));

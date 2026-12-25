@@ -11,6 +11,12 @@ import { RAMP_LANE_M, frameAt, interchangePlans, rampPoint, rampRow, type Interc
 import { loadWorld } from '../src/world/load-world';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import type { WorldRoute } from '../src/world/route';
+import { HOPE_ROUTE_ID } from '../src/world/highway-lanes';
+import { registerRoadLinks } from '../src/world/road-link-data';
+
+// The game draws the mapped ramps and crossroads here (tests/road-links*.test.ts, tests/mapped-ramp-drive.test.ts);
+// this file holds the modelled ones to their rules, which a route without mapped roads still gets.
+registerRoadLinks({ routeId: HOPE_ROUTE_ID, groups: null });
 
 /**
  * G03/G19/G22: a car on the real streamed tiles (road, terrain, barriers and bridge collision of

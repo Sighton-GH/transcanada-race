@@ -1,9 +1,12 @@
+import { HELICOPTER_LIMITS } from '../ai/helicopter';
 import type { Vec3, WheelId, VehicleCosmetics, DamageState, ServiceState } from '../vehicles/types';
 import { getVehicleDefinition } from '../vehicles/definitions';
+import { SUPPORT_TRUCK, validSupportTruck } from '../vehicles/service';
 import type { WorldActorModel } from '../ai/world-actors';
 import type { WeatherState } from './types';
 import { assertJsonValue } from '../storage/save';
 import { clamp } from './random';
+import { validScenePlan, type RoadScenePlan } from '../world/road-scenes';
 export interface ReplayVehicleSound {
   rpm: number; load: number; gear: number; slip: number; turbo: number; nitro: boolean;
 }
@@ -19,6 +22,8 @@ export interface ReplayVehicle {
   rotation?: { x: number; y: number; z: number; w: number };
   paint?: string;
   presentation?: ReplayVehiclePresentation;
+  /** For traffic and police, recorded without a presentation: brake lights on, and what is broken when anything is. */
+  braking?: boolean; hurt?: DamageState;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
   wheels?: Partial<Record<WheelId, { angleRad: number; compressionM: number; angularSpeedRad: number }>>;
@@ -32,6 +37,10 @@ export interface ReplayFrame {
   season?: 'spring' | 'summer' | 'autumn' | 'winter';
   /** Christmas scenery; absent in replays from before it and in every other drive. */
   scenery?: 'christmas';
+  /** Time of day that was drawn, where it is not `worldUtcMs` (src/race/drive-look.ts). */
+  skyUtcMs?: number;
+  /** Roadworks and crash scenes of the drive; absent in replays from before them. */
+  roadScenes?: RoadScenePlan;
   vehicles: ReplayVehicle[]; aircraft?: ReplayAircraft[]; weather: WeatherState; events: string[];
 }
 export interface ReplayData {
@@ -58,6 +67,37 @@ function sceneIdentities(frame: ReplayFrame): [string, string][] {
   return [...frame.vehicles.map(vehicle => [vehicle.id, `vehicle:${vehicle.carId}`] as [string, string]),
     ...(frame.aircraft ?? []).map(aircraft => [aircraft.id, 'aircraft:helicopter'] as [string, string])];
 }
+/** Clocks and progress keep every digit: frames are put in order by them. */
+const WHOLE_KEYS: ReadonlySet<string> = new Set(['timeS', 'worldUtcMs', 'skyUtcMs', 'progressM']);
+/** Characters of a number rounded to a tenth of a millimetre, as JSON writes it. */
+function digits(value: number): number {
+  let whole = Math.abs(value), n = value < 0 ? 1 : 0, parts = Math.round(whole % 1 * 1e4);
+  whole = Math.floor(whole); do { n++; whole = Math.floor(whole / 10); } while (whole > 0);
+  if (parts) { n += 5; while (parts % 10 === 0) { parts /= 10; n--; } }
+  return n;
+}
+/**
+ * A copy of a frame that shares nothing with the drive, its numbers rounded, and how many bytes of JSON it takes. Writing the
+ * text and reading it back did the same, ten times a second, for several times the work.
+ */
+export function shortened(value: unknown, key: string, size: { bytes: number }): unknown {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) { size.bytes += 4; return null; }
+    if (WHOLE_KEYS.has(key)) { size.bytes += String(value).length; return value || 0; }
+    const short = Math.round(value * 1e4) / 1e4 || 0; size.bytes += digits(short); return short;
+  }
+  if (typeof value === 'string') { size.bytes += /^[ !#-[\]-~]*$/.test(value) ? value.length + 2 : new TextEncoder().encode(JSON.stringify(value)).byteLength; return value; }
+  if (typeof value === 'boolean') { size.bytes += value ? 4 : 5; return value; }
+  if (value === null || value === undefined) { size.bytes += 4; return null; }
+  if (Array.isArray(value)) { size.bytes += Math.max(2, value.length + 1); return value.map(item => shortened(item, '', size)); }
+  const copy: Record<string, unknown> = {}; let fields = 0;
+  for (const name in value) {
+    const field = (value as Record<string, unknown>)[name]; if (field === undefined) continue;
+    size.bytes += name.length + 3; fields++; copy[name] = shortened(field, name, size);
+  }
+  size.bytes += Math.max(2, fields + 1);
+  return copy;
+}
 /** Bounded rolling scene snapshots; independent of all authoritative campaign objects. */
 export class ReplayRecorder {
   private data: ReplayData;
@@ -78,8 +118,8 @@ export class ReplayRecorder {
     if (last && frame.timeS === last.timeS) return false;
     const identities = sceneIdentities(frame);
     for (const [id, model] of identities) if (this.identities.has(id) && this.identities.get(id)!.model !== model) throw new Error(`Replay identity "${id}" changes model`);
-    const detached = structuredClone(frame);
-    const bytes = new TextEncoder().encode(JSON.stringify(detached)).byteLength + 1;
+    // A tenth of a millimetre is plenty for a picture, and the shorter numbers leave room for a longer replay.
+    const size = { bytes: 1 }, detached = shortened(frame, '', size) as ReplayFrame, bytes = size.bytes;
     if (bytes > MAX_REPLAY_BYTES - 2048) throw new Error('One replay frame exceeds the supported scene budget');
     this.data.frames.push(detached); this.frameBytes.push(bytes); this.bytes += bytes;
     for (const [id, model] of identities) this.identities.set(id, { model, frames: (this.identities.get(id)?.frames ?? 0) + 1 });
@@ -110,7 +150,9 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (!within(frame.progressM, 0, REPLAY_NUMERIC_LIMITS.positionM)) throw new Error('Invalid replay route progress');
   if (frame.pursuitHeat !== undefined && (!Number.isFinite(frame.pursuitHeat) || frame.pursuitHeat < 0 || frame.pursuitHeat > 100)) throw new Error('Invalid replay pursuit intensity');
   if (frame.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.season)) throw new Error('Invalid replay season');
+  if (frame.skyUtcMs !== undefined && !within(frame.skyUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay time of day');
   if (frame.scenery !== undefined && frame.scenery !== 'christmas') throw new Error('Invalid replay scenery');
+  if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
   if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !recordObject(frame.weather)) throw new Error('Invalid replay scene');
   for (const event of frame.events) if (typeof event !== 'string' || event.length > 1000) throw new Error('Invalid replay event');
   for (const kind of [frame.weather.kind, frame.weather.target]) if (!['clear', 'rain', 'fog', 'snow'].includes(kind)) throw new Error('Invalid replay weather');
@@ -139,8 +181,10 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     }
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
+    if (vehicle.braking !== undefined && typeof vehicle.braking !== 'boolean') throw new Error('Invalid replay brake lights');
+    if (vehicle.hurt !== undefined) validateDamage(vehicle.hurt, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
-    if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
+    if (vehicle.model !== undefined && !['sedan','estate','van','truck','police-sedan','police-electric','police-interceptor','police-motorcycle'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
     if (vehicle.wheels !== undefined) {
       if (!recordObject(vehicle.wheels)) throw new Error('Invalid replay wheels');
@@ -157,22 +201,26 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
       if (!recordObject(aircraft) || !identifier(aircraft.id) || ids.has(aircraft.id)) throw new Error('Invalid replay aircraft identity');
       ids.add(aircraft.id);
       if (!recordObject(aircraft.position) || !recordObject(aircraft.velocity) || ![aircraft.position.x,aircraft.position.y,aircraft.position.z,aircraft.velocity.x,aircraft.velocity.y,aircraft.velocity.z,aircraft.heading,aircraft.bankRad,aircraft.rotorAngleRad,aircraft.rotorSpeedRadS].every(Number.isFinite)) throw new Error('Invalid replay aircraft pose');
-      if ([aircraft.position.x,aircraft.position.y,aircraft.position.z].some(value=>Math.abs(value)>REPLAY_NUMERIC_LIMITS.positionM) || Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>60 || Math.abs(aircraft.velocity.y)>10 || Math.abs(aircraft.bankRad)>1 || aircraft.rotorSpeedRadS<0 || aircraft.rotorSpeedRadS>50) throw new Error('Invalid replay aircraft bounds');
+      if ([aircraft.position.x,aircraft.position.y,aircraft.position.z].some(value=>Math.abs(value)>REPLAY_NUMERIC_LIMITS.positionM) || Math.hypot(aircraft.velocity.x,aircraft.velocity.z)>HELICOPTER_LIMITS.speedMps+5 || Math.abs(aircraft.velocity.y)>HELICOPTER_LIMITS.climbMps+1 || Math.abs(aircraft.bankRad)>1 || aircraft.rotorSpeedRadS<0 || aircraft.rotorSpeedRadS>50) throw new Error('Invalid replay aircraft bounds');
       if (Math.abs(aircraft.heading) > REPLAY_NUMERIC_LIMITS.angleRad) throw new Error('Invalid replay aircraft heading');
       if (Math.abs(aircraft.rotorAngleRad) > REPLAY_NUMERIC_LIMITS.angleRad) throw new Error('Invalid replay aircraft rotor angle');
       if (!['arriving','tracking','departing','disabled'].includes(aircraft.phase) || typeof aircraft.searchlight!=='boolean' || typeof aircraft.lineOfSight!=='boolean') throw new Error('Invalid replay aircraft state');
     }
   }
 }
+function validateDamage(d: DamageState, vehicle: ReplayVehicle): void {
+  if (!recordObject(d) || !recordObject(d.wheels)) throw new Error('Invalid replay component damage');
+  for (const value of [d.body, d.structure, d.powertrain, d.cooling, d.brakes, d.aero, d.suspension, ...(['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const).map(key => d.wheels[key])]) {
+    if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid replay component damage');
+  }
+  if (vehicle.damage !== d.body) throw new Error('Conflicting replay body damage');
+}
 function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehicle): void {
   if (!recordObject(p) || !recordObject(p.cosmetics) || !recordObject(p.damage) || !recordObject(p.damage.wheels) || !recordObject(p.service)) throw new Error('Invalid replay vehicle presentation');
   const color = (value: unknown) => typeof value === 'string' && /^#[a-fA-F0-9]{6}$/.test(value);
   if (!color(p.cosmetics.paint) || !color(p.cosmetics.wheelColor) || !Number.isFinite(p.cosmetics.metallic) || p.cosmetics.metallic < 0 || p.cosmetics.metallic > 1 || typeof p.cosmetics.stripe !== 'boolean') throw new Error('Invalid replay cosmetics');
   if (vehicle.paint !== undefined && vehicle.paint !== p.cosmetics.paint) throw new Error('Conflicting replay paint');
-  for (const value of [p.damage.body, p.damage.structure, p.damage.powertrain, p.damage.cooling, p.damage.brakes, p.damage.aero, p.damage.suspension, ...(['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const).map(key => p.damage.wheels[key])]) {
-    if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid replay component damage');
-  }
-  if (vehicle.damage !== p.damage.body) throw new Error('Conflicting replay body damage');
+  validateDamage(p.damage, vehicle);
   if (!Number.isFinite(p.accelerationMps2) || Math.abs(p.accelerationMps2) > 1000 || [p.fuelL, p.batteryKwh].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.resourceAmount)) || !Number.isFinite(p.nitro) || p.nitro < 0 || p.nitro > 100 || [p.temperatureC, p.brakeTemperatureC].some(value => !Number.isFinite(value) || value < -273.15 || value > 3000)) throw new Error('Invalid replay resources or temperatures');
   const service = p.service;
   if (!['idle', 'requested', 'approaching', 'connecting', 'transferring', 'complete', 'cancelled'].includes(service.phase) || !['mobile', 'stationary'].includes(service.mode) || !['fuel', 'electric'].includes(service.resource) || typeof service.reason !== 'string' || service.reason.length > 500) throw new Error('Invalid replay service presentation');
@@ -209,6 +257,26 @@ function lerpAngle(a: number, b: number, t: number): number {
   const from = Math.atan2(Math.sin(a), Math.cos(a)), to = Math.atan2(Math.sin(b), Math.cos(b));
   const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from)); return a + delta * t;
 }
+/** The refuelling truck keeps pace with its car between recorded frames too, or its arm would jump in and out of the filler. */
+function sampleTruck(service: ServiceState, next: ServiceState, t: number, seconds: number): void {
+  const a = service.truck, b = next.truck, speed = a?.speedMps ?? 0;
+  if (!validSupportTruck(a)) { delete service.truck; return; }
+  if (!validSupportTruck(b) || a.side !== b.side || Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) > 20) return;
+  for (const key of ['gapM', 'speedMps', 'lateralM', 'x', 'y', 'z', 'boom'] as const) a[key] = lerp(a[key], b[key], t);
+  a.heading = lerpAngle(a.heading, b.heading, t);
+  if (a.rolledM !== undefined && b.rolledM !== undefined) {
+    const around = 2 * Math.PI * SUPPORT_TRUCK.wheelRadiusM, raw = b.rolledM - a.rolledM, turns = Math.round(((speed + b.speedMps) / 2 * seconds - raw) / around);
+    a.rolledM = (a.rolledM + (raw + turns * around) * t) % around;
+  }
+  if (a.wheels && b.wheels) a.wheels = a.wheels.map((value, i) => lerp(value, b.wheels![i]!, t));
+  if (a.rotation && b.rotation) a.rotation = lerpRotation(a.rotation, b.rotation, t);
+}
+type Rotation = NonNullable<ReplayVehicle['rotation']>;
+function lerpRotation(a: Rotation, b: Rotation, t: number): Rotation {
+  const sign = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w < 0 ? -1 : 1;
+  const x = lerp(a.x, b.x * sign, t), y = lerp(a.y, b.y * sign, t), z = lerp(a.z, b.z * sign, t), w = lerp(a.w, b.w * sign, t), norm = Math.hypot(x, y, z, w);
+  return { x: x / norm, y: y / norm, z: z / norm, w: w / norm };
+}
 /** Playback consumes recorder/import-validated data, produces detached render
  * data, and never accepts a live CampaignState. */
 export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | null {
@@ -221,24 +289,26 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
   while (high - low > 1) { const mid = (low + high) >> 1; if (frames[mid]!.timeS <= timeS) low = mid; else high = mid; }
   const a = frames[low]!; const b = frames[high]!; const t = (timeS - a.timeS) / (b.timeS - a.timeS);
   const frame = structuredClone(a); frame.timeS = timeS; frame.worldUtcMs = lerp(a.worldUtcMs, b.worldUtcMs, t); frame.progressM = lerp(a.progressM, b.progressM, t);
+  // A sun that moves on is drawn between frames; one that was set to another time in the pause menu jumps, as it did then.
+  if (a.skyUtcMs !== undefined && b.skyUtcMs !== undefined && Math.abs(b.skyUtcMs - a.skyUtcMs) < 600000) frame.skyUtcMs = lerp(a.skyUtcMs, b.skyUtcMs, t);
   if (a.pursuitHeat !== undefined && b.pursuitHeat !== undefined) frame.pursuitHeat=lerp(a.pursuitHeat,b.pursuitHeat,t);
   const lookup = new Map(b.vehicles.map(v => [v.id, v]));
   for (const vehicle of frame.vehicles) {
     const target = lookup.get(vehicle.id); if (!target) continue;
     vehicle.x = lerp(vehicle.x, target.x, t); vehicle.y = lerp(vehicle.y, target.y, t); vehicle.z = lerp(vehicle.z, target.z, t);
     vehicle.heading = lerpAngle(vehicle.heading, target.heading, t); vehicle.speedMps = lerp(vehicle.speedMps, target.speedMps, t);
-    vehicle.steer = lerp(vehicle.steer, target.steer, t); vehicle.wheelAngle = lerpAngle(vehicle.wheelAngle, target.wheelAngle, t);
+    vehicle.steer = lerp(vehicle.steer, target.steer, t);
+    // A car recorded without its wheels: they roll as far as its speed says, which is more than half a turn between two frames.
+    const spun = target.wheelAngle - vehicle.wheelAngle, rolled = vehicle.speedMps * (b.timeS - a.timeS) / getVehicleDefinition(vehicle.carId).wheelRadiusM;
+    vehicle.wheelAngle = vehicle.wheels ? lerpAngle(vehicle.wheelAngle, target.wheelAngle, t) : vehicle.wheelAngle + (spun + Math.round((rolled - spun) / (2 * Math.PI)) * 2 * Math.PI) * t;
     if (vehicle.velocity && target.velocity) for (const key of ['x','y','z'] as const) vehicle.velocity[key]=lerp(vehicle.velocity[key],target.velocity[key],t);
     if (vehicle.sound && target.sound) for (const key of ['rpm','load','slip','turbo'] as const) vehicle.sound[key]=lerp(vehicle.sound[key],target.sound[key],t);
     if (vehicle.presentation && target.presentation) {
       for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle.presentation[key] = lerp(vehicle.presentation[key], target.presentation[key], t);
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);
+      sampleTruck(vehicle.presentation.service, target.presentation.service, t, b.timeS - a.timeS);
     }
-    if (vehicle.rotation && target.rotation) {
-      const qa=vehicle.rotation,qb=target.rotation,sign=qa.x*qb.x+qa.y*qb.y+qa.z*qb.z+qa.w*qb.w<0?-1:1;
-      const rotation={x:lerp(qa.x,qb.x*sign,t),y:lerp(qa.y,qb.y*sign,t),z:lerp(qa.z,qb.z*sign,t),w:lerp(qa.w,qb.w*sign,t)},norm=Math.hypot(rotation.x,rotation.y,rotation.z,rotation.w);
-      vehicle.rotation={x:rotation.x/norm,y:rotation.y/norm,z:rotation.z/norm,w:rotation.w/norm};
-    }
+    if (vehicle.rotation && target.rotation) vehicle.rotation = lerpRotation(vehicle.rotation, target.rotation, t);
     if (vehicle.wheels && target.wheels) for (const key of Object.keys(vehicle.wheels) as WheelId[]) {
       const wa=vehicle.wheels[key],wb=target.wheels[key];if(!wa||!wb)continue;
       const rawDelta=wb.angleRad-wa.angleRad,expectedDelta=(wa.angularSpeedRad*.5+wb.angularSpeedRad*.5)*(b.timeS-a.timeS),turns=Math.round((expectedDelta-rawDelta)/(Math.PI*2));

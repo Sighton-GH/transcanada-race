@@ -14,7 +14,8 @@ it('draws a far rival as one mesh and its lamps, in the same place, and puts eve
  detail.update(WHOLE_CAR_M,WHOLE_CAR_M,null);
  const near=drawn(),box=bounds();expect(near.length).toBeGreaterThan(8);
  detail.update(WHOLE_CAR_M*1.2,WHOLE_CAR_M*1.2,null);
- expect(drawn().length).toBeLessThanOrEqual(3);
+ // The car, and its tail, running, head and signal lamps, each lit by itself. (In a race all lamps share the car's own mesh: actor-visual.test.ts.)
+ expect(drawn().map(mesh=>mesh.material!.name.replace(/-\d+$/,'')).sort()).toEqual(['brake-light','distant-car','headlight','led','signal']);
  // Every face looks the way it is lit, the mirrored wheels' too: otherwise they would be drawn inside out.
  const far=drawn().find(mesh=>mesh.name==='distant-car')!,p=far.getVerticesData('position')!,n=far.getVerticesData('normal')!,order=far.getIndices()!;let agree=0,faces=0;
  for(let i=0;i<order.length;i+=3){
@@ -31,6 +32,6 @@ it('draws a far rival as one mesh and its lamps, in the same place, and puts eve
  // A crash changes the far shape too; the old mesh does not stay behind.
  const count=scene.meshes.length,state=createVehicleState(definition.id,{x:0,y:0,z:0});state.damage.body=.9;visual.update(state);
  detail.update(300,300,null);detail.update(10,10,null);detail.update(300,300,null);
- expect(scene.meshes.length).toBe(count);expect(drawn().length).toBeLessThanOrEqual(3);
+ expect(scene.meshes.length).toBe(count);expect(drawn().length).toBe(5);
  visual.dispose();expect(scene.meshes.length).toBe(0);scene.dispose();
 });

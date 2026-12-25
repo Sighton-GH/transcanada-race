@@ -1,43 +1,169 @@
-import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
+/**
+ * Falling rain and snow, drops bursting on the road, and the spray that cars throw up. One mesh of small cards whose
+ * places are worked out on the graphics card: every drop hangs at a place of the world, so driving through a shower
+ * drives through it. A frozen clock freezes every drop. Looks only: the weather itself, and the grip, are the race's.
+ */
+import {Mesh} from '@babylonjs/core/Meshes/mesh';
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
+import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
+import {BoundingInfo} from '@babylonjs/core/Culling/boundingInfo';
+import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
+import {Material} from '@babylonjs/core/Materials/material';
+import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
+import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import type {Scene} from '@babylonjs/core/scene';
 import type {WeatherState} from '../race/types';
 import type {QualityProfile} from './quality';
+import {toGlsl,toWgsl} from './look/shader-dialect';
 
 /** Share of the flakes that drift down at Christmas when the weather itself brings no snow. For looks only: the weather, and so the grip, stays as it is. */
 export const CHRISTMAS_FLURRIES=.5;
-/** Weather fills a box this wide and high round the camera; light flurries keep to a smaller one, so a few flakes are near enough to see. */
-const FIELD_M=[44,24] as const,FLURRY_FIELD_M=[18,11] as const;
-
-/** A bounded, deterministic field follows the camera. Frozen world time freezes every drop. */
-export class WeatherVisual {
- private readonly lines=Array.from({length:850},()=>[Vector3.Zero(),Vector3.Zero()]);
- private readonly mesh;
- private budget=250;
- private active=0;
- constructor(scene:Scene){
-  this.mesh=MeshBuilder.CreateLineSystem('local-weather',{lines:this.lines,updatable:true},scene);
-  this.mesh.isPickable=false;this.mesh.alwaysSelectAsActiveMesh=true;this.mesh.setEnabled(false);
+/** Everything repeats within this many metres, so a shift of the floating origin moves nothing. Every box below divides it. */
+const REPEAT_M=1024;
+/** Cards a level of detail draws at full rain or snow: near drops, the curtain behind them, bursts on the ground, puffs of spray a car. */
+export const WEATHER_LEVELS:readonly {readonly near:number;readonly far:number;readonly burst:number;readonly puffs:number;readonly cars:number}[]=[
+ {near:80,far:0,burst:0,puffs:0,cars:0},{near:260,far:140,burst:0,puffs:6,cars:1},{near:700,far:500,burst:120,puffs:10,cars:3},{near:1500,far:1300,burst:350,puffs:16,cars:5},{near:2600,far:2600,burst:700,puffs:22,cars:8},{near:4200,far:4500,burst:1200,puffs:28,cars:12},
+];
+const MOST=WEATHER_LEVELS.at(-1)!,CARDS=MOST.near+MOST.far+MOST.burst+MOST.puffs*MOST.cars;
+/** What stirs the weather besides the wind: how fast the camera moves, the ground under the player and the light in the air. */
+export interface WeatherScene {
+ readonly origin:Readonly<{x:number;y:number;z:number}>;readonly velocity:Readonly<{x:number;y:number;z:number}>;
+ /** Where the road is under the car, and the way it rises. */
+ readonly ground:Readonly<{x:number;y:number;z:number}>;readonly groundUp:Readonly<{x:number;y:number;z:number}>;
+ readonly light:readonly [number,number,number];readonly wetness:number;
+ /** Cars throwing spray: the middle of the rear axle at the road, the way it drives and its speed (m/s). */
+ readonly spray:readonly {readonly x:number;readonly y:number;readonly z:number;readonly fx:number;readonly fy:number;readonly fz:number;readonly speed:number}[]}
+const UNIFORMS=['fallEye','fallWind','fallHow','fallLight','fallGround','fallRise'] as const;
+interface State {[name:string]:[number,number,number,number]}
+/**
+ * `dropSeed`: a place in its box (0..1) and the card's kind (0 near, 1 far, 2 burst, 3 spray) plus its corner/8.
+ * `dropPuff`: for spray, its place in the scene and its size; `fallHow`: snow 0/1, strength of near, far, burst.
+ */
+const VERTEX=`
+{
+ float dropKind=floor(dropSeed.w);float dropCorner=floor(fract(dropSeed.w)*8.+.01);
+ float dropX=-1.;if(dropCorner>.5&&dropCorner<2.5){dropX=1.;}
+ float dropY=-1.;if(dropCorner>1.5){dropY=1.;}
+ float dropSnow=fallHow.x;vec3 dropEye=eyeToken.xyz;vec3 dropAt=vec3(0.);float dropShow=0.;float dropWide=.004;float dropLong=.01;vec3 dropAxis=vec3(0.,1.,0.);float dropSoft=0.;
+ if(dropKind<1.5){
+  float box=16.;if(dropKind>.5){box=64.;}
+  float tall=box*.5;float own=fract(dropSeed.x*7.31+dropSeed.y*3.17);float time=fallWind.w;
+  // Rain falls at 7 to 9 m/s and leans with the wind; flakes at about 1.2 and wander.
+  float falls=mix(7.+2.2*own,.9+.7*own,dropSnow);vec3 drift=vec3(fallWind.x*(.55+.45*dropSnow),-falls,fallWind.z*(.55+.45*dropSnow));
+  vec3 spot=vec3(dropSeed.x*box,dropSeed.y*tall,dropSeed.z*box)+vec3(drift.x*time,drift.y*time,drift.z*time);
+  if(dropSnow>.5){spot=spot+vec3(sin(time*1.9+own*43.)*.22,sin(time*1.1+own*17.)*.08,cos(time*1.6+own*71.)*.22);}
+  vec3 span=vec3(box,tall,box);vec3 away=spot-fallEye.xyz;away=away-floor(away/span+.5)*span;dropAt=dropEye+away;
+  // The streak is what the drop crosses while the eye takes the picture in, seen from the moving car.
+  vec3 crossed=drift-fallRise.xyz;float speed=length(crossed);dropAxis=crossed/max(.01,speed);float far=length(away);
+  float blur=mix(.011,.012,dropSnow);dropLong=max(speed*blur*.5,mix(.012,.011,dropSnow));dropWide=mix(.0014,.011+.011*own,dropSnow);
+  if(dropKind>.5){dropLong=max(speed*.02*.5,.05);dropWide=mix(.006,.024+.02*own,dropSnow);}
+  dropWide=max(dropWide,far*mix(.00055,.0012,dropSnow));dropLong=max(dropLong,dropWide);
+  float strength=fallHow.y;if(dropKind>.5){strength=fallHow.z;}
+  dropShow=strength*smoothstep(box*.5,box*.36,max(max(abs(away.x),abs(away.z)),abs(away.y)*2.))*smoothstep(.35,.9,far);dropSoft=mix(0.,1.,dropSnow);
+ }else if(dropKind<2.5){
+  // A drop bursting on the ground: a ring of water that jumps up and is gone.
+  float beat=fallWind.w*3.1+dropSeed.y*7.;float life=fract(beat);float turn=floor(beat);vec2 spot=fract(vec2(dropSeed.x,dropSeed.z)+vec2(turn*.618,turn*.377))*32.;
+  vec2 away=spot-fallEye.xz;away=away-floor(away/32.+.5)*32.;vec3 flat3=vec3(dropEye.x+away.x,0.,dropEye.z+away.y);
+  float rise=(dot(vec2(fallGround.x-flat3.x,fallGround.z-flat3.z),fallHowGround.xz))/max(.2,fallHowGround.y);
+  dropAt=vec3(flat3.x,fallGround.y+rise+.012+life*.03,flat3.z);dropWide=.012+.035*life;dropLong=.008+.02*life*(1.-life)*4.;dropShow=fallHow.w*(1.-life)*(1.-smoothstep(9.,15.,length(away)));dropSoft=.6;
+ }else{
+  dropAt=dropPuff.xyz;dropWide=abs(dropPuff.w);dropLong=dropWide*.8;dropShow=dropSeed.x;dropSoft=1.;
  }
- setQuality(profile:QualityProfile){this.budget=Math.min(850,profile.particles);}
- update(weather:WeatherState,time:number,eye:Vector3,christmas=false){
-  const flurries=christmas&&weather.kind!=='rain',snow=weather.kind==='snow'||flurries,intensity=flurries?Math.max(weather.kind==='snow'?weather.intensity:0,CHRISTMAS_FLURRIES):weather.intensity,visible=(snow||weather.kind==='rain')&&intensity>.01;
-  this.active=visible?Math.floor(this.budget*intensity):0;this.mesh.setEnabled(visible);if(!visible)return;
-  this.mesh.color=snow?new Color3(.92,.95,1):new Color3(.68,.77,.83);this.mesh.alpha=snow?.75:.34;
-  const mod=(n:number,d:number)=>((n%d)+d)%d,[wide,high]=flurries&&weather.kind!=='snow'?FLURRY_FIELD_M:FIELD_M,below=high*7/24;
-  for(let i=0;i<this.lines.length;i++){
-   const a=this.lines[i]![0]!,b=this.lines[i]![1]!;
-   if(i>=this.active){a.copyFrom(eye);b.copyFrom(eye);continue;}
-   const phase=i*2.39996323,fall=snow?1.5:24;
-   const x=mod(Math.sin(phase*1.3)*1831+time*weather.windMps*.3,wide)-wide/2;
-   const z=mod(Math.cos(phase*.79)*7331+time*weather.windMps*.08,wide)-wide/2;
-   const y=mod(i*1.61803-time*fall,high)-below;
-   a.set(eye.x+x+(snow?Math.sin(time+phase)*.5:0),eye.y+y,eye.z+z);
-   b.copyFrom(a);b.y+=snow?.045:.65;b.x+=snow?.045:-weather.windMps*.006;
+ vec3 dropView=normalize(dropEye-dropAt);
+ vec3 dropRight=cross(dropAxis,dropView);float dropTurn=length(dropRight);
+ // Seen end on, a streak is a dot.
+ dropRight=dropRight/max(.05,dropTurn);if(dropTurn<.05){dropRight=normalize(cross(vec3(0.,1.,.01),dropView));}
+ vec3 dropUp=dropAxis;if(dropSoft>.55){dropUp=normalize(cross(dropView,dropRight));}
+ worldPos=vec4(dropAt+dropRight*(dropX*dropWide)+dropUp*(dropY*dropLong),1.);
+ if(dropShow<.004){worldPos=vec4(dropEye-dropView*0.+vec3(0.,-9000.,0.),1.);}
+ outFlake=vec4(dropX,dropY,dropShow,dropKind);
+}
+`;
+const FRAGMENT=`
+{
+ vec2 at=vec2(flake.x,flake.y);float r=length(at);float body=0.;float snow=fallHow.x;
+ if(flake.w>2.5){body=pow(max(0.,1.-r),1.6)*.5;}else if(flake.w>1.5){body=(1.-smoothstep(.55,1.,r))*.55;}else{
+  float streak=(1.-abs(at.x))*(1.-abs(at.y)*abs(at.y));body=mix(streak,1.-smoothstep(.3,1.,r),snow);}
+ float tone=mix(1.25,1.,snow);if(flake.w>1.5){tone=1.05;}
+ // At the rim of a card, a sample can lie just outside it.
+ rainAlpha=clamp(body,0.,1.)*flake.z;rainColour=fallLight.xyz*tone;
+}
+`;
+/** The shader's parts, for the tests. */
+export const WEATHER_PARTS={VERTEX,FRAGMENT} as const;
+class WeatherPlugin extends MaterialPluginBase {
+ constructor(material:Material,private readonly state:State){super(material,'FallingWeather',95,undefined,true,true);}
+ override getClassName():string{return 'FallingWeather';}
+ override isCompatible(language:number):boolean{return language===0||language===1;}
+ override getAttributes(attributes:string[]):void{attributes.push('dropSeed','dropPuff');}
+ override getUniforms(){const names=[...UNIFORMS,'fallHowGround'],text=names.map(n=>`uniform vec4 ${n};`).join('\n')+'\n';return {ubo:names.map(name=>({name,size:4,type:'vec4'})),vertex:text,fragment:text};}
+ override bindForSubMesh(u:UniformBuffer):void{for(const [name,v] of Object.entries(this.state))u.updateFloat4(name,...v);}
+ override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
+  const wgsl=language===1,names=[...UNIFORMS,'fallHowGround'],carry=wgsl?'\nvarying flake: vec4f;\n':'\nvarying vec4 flake;\n';
+  if(shaderType==='vertex'){
+   const source=VERTEX.replaceAll('eyeToken',wgsl?'scene.vEyePosition':'vEyePosition');
+   return {CUSTOM_VERTEX_DEFINITIONS:carry+(wgsl?'attribute dropSeed: vec4f;\nattribute dropPuff: vec4f;\n':'attribute vec4 dropSeed;\nattribute vec4 dropPuff;\n'),
+    CUSTOM_VERTEX_UPDATE_WORLDPOS:(wgsl?toWgsl(source,{uniforms:names,attributes:['dropSeed','dropPuff']}):toGlsl(source)).replaceAll('outFlake',wgsl?'vertexOutputs.flake':'flake')};
   }
-  MeshBuilder.CreateLineSystem('local-weather',{lines:this.lines,instance:this.mesh},this.mesh.getScene());
+  if(shaderType!=='fragment')return null;
+  const text=wgsl?toWgsl(FRAGMENT,{uniforms:names,varyings:['flake']}):toGlsl(FRAGMENT);
+  return {CUSTOM_FRAGMENT_DEFINITIONS:carry+(wgsl?'var<private> rainAlpha: f32;var<private> rainColour: vec3f;\n':'float rainAlpha;vec3 rainColour;\n'),
+   CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:`${text}\ncolor=${wgsl?'vec4f':'vec4'}(pow(rainColour,${wgsl?'vec3f':'vec3'}(.4545)),rainAlpha);\n`};
+ }
+}
+export class WeatherVisual {
+ private readonly mesh:Mesh;private readonly material:StandardMaterial;private readonly state:State={fallEye:[0,0,0,0],fallWind:[0,0,0,0],fallHow:[0,0,0,0],fallLight:[.6,.65,.7,0],fallGround:[0,0,0,0],fallRise:[0,0,0,0],fallHowGround:[0,1,0,0]};
+ private readonly seeds:Float32Array;private readonly puffs=new Float32Array(MOST.puffs*MOST.cars*16);private readonly puffSeeds:Float32Array;private active=0;private level=WEATHER_LEVELS[2]!;private readonly from={near:0,far:MOST.near,burst:MOST.near+MOST.far,puff:MOST.near+MOST.far+MOST.burst};
+ constructor(scene:Scene){
+  const seeds=this.seeds=new Float32Array(CARDS*16),spread=(i:number,k:number)=>{const v=Math.sin(i*12.9898+k*78.233)*43758.5453;return v-Math.floor(v);},index=new Uint32Array(CARDS*6);
+  for(let i=0;i<CARDS;i++){
+   const kind=i<this.from.far?0:i<this.from.burst?1:i<this.from.puff?2:3;
+   for(let c=0;c<4;c++)seeds.set([kind===3?0:spread(i,1),spread(i,2),spread(i,3),kind+c/8],(i*4+c)*4);index.set([0,1,2,0,2,3].map(v=>v+i*4),i*6);
+  }
+  this.puffSeeds=seeds.slice(this.from.puff*16);const m=this.mesh=new Mesh('local-weather',scene),data=new VertexData();data.positions=new Float32Array(CARDS*12);data.indices=index;data.applyToMesh(m);
+  const engine=scene.getEngine(),puffs=new Float32Array(CARDS*16);
+  m.setVerticesBuffer(new VertexBuffer(engine,seeds,'dropSeed',true,false,4,false,0,4));m.setVerticesBuffer(new VertexBuffer(engine,puffs,'dropPuff',true,false,4,false,0,4));
+  const material=this.material=new StandardMaterial('weather-falling',scene);material.disableLighting=true;material.emissiveColor=Color3.White();material.diffuseColor=Color3.Black();material.specularColor=Color3.Black();material.backFaceCulling=false;material.fogEnabled=false;material.transparencyMode=Material.MATERIAL_ALPHABLEND;material.alpha=.999;material.disableDepthWrite=true;
+  new WeatherPlugin(material,this.state);
+  m.material=material;m.isPickable=false;m.alwaysSelectAsActiveMesh=true;m.doNotSyncBoundingInfo=true;m.setBoundingInfo(new BoundingInfo(new Vector3(-1,-1,-1),new Vector3(1,1,1)));m.alphaIndex=4000;m.setEnabled(false);
+ }
+ setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
+ update(weather:WeatherState,time:number,eye:Vector3,christmas=false,scene?:WeatherScene){
+  const flurries=christmas&&weather.kind!=='rain',snow=weather.kind==='snow'||flurries,intensity=flurries?Math.max(weather.kind==='snow'?weather.intensity:0,CHRISTMAS_FLURRIES*.45):weather.intensity,falling=(snow||weather.kind==='rain')&&intensity>.01;
+  const spray=!snow&&scene&&scene.wetness>.25?scene.spray.filter(c=>c.speed>9).slice(0,this.level.cars):[],visible=falling||spray.length>0;
+  this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
+  const {near,far,burst}=this.level,share=falling?Math.min(1,.18+.82*intensity):0,wrap=(v:number)=>((v%REPEAT_M)+REPEAT_M)%REPEAT_M,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
+  s.fallEye=[wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0];
+  // The pattern of the falling drops comes round every 1,024 s, before the numbers get too large to place a drop finely.
+  s.fallWind=[weather.windMps*.45,0,weather.windMps*.2,((time%1024)+1024)%1024];
+  s.fallHow=[snow?1:0,(snow?.95:.5)*(falling?1:0),(snow?.8:.26)*(falling?1:0),snow?0:.5*share];s.fallLight=[l[0],l[1],l[2],0];
+  const g=scene?.ground??{x:0,y:-1e4,z:0},up=scene?.groundUp??{x:0,y:1,z:0},v=scene?.velocity??{x:0,y:0,z:0};s.fallGround=[g.x,g.y,g.z,0];s.fallHowGround=[up.x,up.y,up.z,0];s.fallRise=[v.x,v.y,v.z,0];
+  // The first cards of each kind are drawn; the rest of the kind is skipped by its own piece of the index list.
+  const parts:[number,number][]=[[this.from.near,Math.round(near*share)],[this.from.far,Math.round(far*share)],[this.from.burst,snow?0:Math.round(burst*share)],[this.from.puff,this.throwSpray(spray,time,scene)]];
+  this.active=parts.reduce((n,p)=>n+p[1],0);this.pick(parts);
+ }
+ private drawn='';
+ private pick(parts:readonly [number,number][]):void{
+  const key=parts.map(p=>p[1]).join();if(key===this.drawn)return;this.drawn=key;const index=new Uint32Array(parts.reduce((n,p)=>n+p[1],0)*6);let at=0;
+  for(const [from,count] of parts)for(let i=0;i<count;i++){const b=(from+i)*4;index[at++]=b;index[at++]=b+1;index[at++]=b+2;index[at++]=b;index[at++]=b+2;index[at++]=b+3;}
+  this.mesh.setIndices(index,CARDS*4,true);
+ }
+ /** Fine water hanging behind the wheels: puffs that grow, slow down and thin out. */
+ private throwSpray(cars:WeatherScene['spray'],time:number,scene:WeatherScene|undefined):number{
+  const {puffs}=this.level;let n=0;if(!cars.length||!scene)return 0;
+  for(const c of cars){
+   const flat=Math.min(1,(c.speed-9)/35)*Math.min(1,(scene.wetness-.2)*1.6);
+   for(let i=0;i<puffs;i++){
+    const life=(time*1.9+i/puffs)%1,side=i%2?1:-1,turn=Math.floor(time*1.9+i/puffs),wild=Math.sin((turn*7.3+i*3.7)*12.9)*.5,back=.4+life*Math.min(17,c.speed*.42),size=.28+life*1.75+wild*.3;
+    const across=side*(.72+.35*life)+wild*.5,x=c.x-c.fx*back+c.fz*across,y=c.y-c.fy*back+.22+life*(.95+wild*.5),z=c.z-c.fz*back-c.fx*across;
+    for(let k=0;k<4;k++){const o=(n*4+k)*4;this.puffs[o]=x;this.puffs[o+1]=y;this.puffs[o+2]=z;this.puffs[o+3]=size;this.puffSeeds[o]=flat*(1-life)**1.4*Math.min(1,life*9)*.5;}
+    n++;
+   }
+  }
+  const at=this.from.puff*16*4;this.mesh.getVertexBuffer('dropPuff')!.updateDirectly(this.puffs.subarray(0,n*16),at,true);this.mesh.getVertexBuffer('dropSeed')!.updateDirectly(this.puffSeeds.subarray(0,n*16),at,true);return n;
  }
  get count(){return this.active;}
- dispose(){this.mesh.dispose();}
+ dispose(){this.mesh.dispose();this.material.dispose();}
 }

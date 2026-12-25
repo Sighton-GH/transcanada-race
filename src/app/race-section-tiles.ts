@@ -8,11 +8,13 @@
  * Where a package runs on past the start of the next section (the Horseshoe Bay to Hope run-out
  * on Water Avenue), the overlapping pavement and ground are cut away at the join.
  */
+import { ANIMAL_STRIDE } from '../world/wildlife';
 import type { SurfaceMesh } from '../render/world';
 import type { RigidFrameTransform, Vec3 } from '../world/geodesy';
 import { parseNationalManifest, readNationalPackage, type NationalManifest, type NationalTileData, type NationalTileDescriptor } from '../world/national-data';
 import type { WorldRoute } from '../world/route';
 import type { SolidTrunk } from './tree-colliders';
+import { FILL_STRIDE } from '../render/look/forest-fill';
 import { SurfaceSampler } from '../world/surface-sampler';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { JOIN_BLEND_M, joinOffset, type JoinBend } from '../world/route-sections';
@@ -112,6 +114,13 @@ export function cutPast<T extends Lease>(leases: T[], route: WorldRoute, endM: n
   });
 }
 
+/** The drawn-only forest of a tile (forest-fill.ts) or its grass points (verge-strips.ts), each place put through `to`. */
+function movePlaces(list: Float32Array, stride: number, to: (x: number, y: number, z: number) => Vec3): Float32Array {
+  const out = list.slice();
+  for (let i = 0; i < out.length; i += stride) { if (Number.isNaN(out[i]!)) continue; const p = to(out[i]!, out[i + 1]!, out[i + 2]!); out[i] = p.x; out[i + 1] = p.y; out[i + 2] = p.z; }
+  return out;
+}
+
 const SNAP_M = 256;
 /** Moves prepared surfaces, their trees and trunk colliders rigidly from a package frame into the joined frame. */
 export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: SolidTrunk[], transform: RigidFrameTransform, snap: (value: number) => number = v => Math.round(v / SNAP_M) * SNAP_M): SolidTrunk[] {
@@ -135,6 +144,8 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
       positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + d.z;
     }
   };
+  const moveLamps = (lamps: Float32Array, d: Vec3) => { for (let i = 0; i < lamps.length; i += 4) { const x = lamps[i]!, y = lamps[i + 1]!, z = lamps[i + 2]!; lamps[i] = m[0] * x + m[1] * y + m[2] * z + d.x; lamps[i + 1] = m[3] * x + m[4] * y + m[5] * z + d.y; lamps[i + 2] = m[6] * x + m[7] * y + m[8] * z + d.z; } };
+  const moveAnimals = (animals: Float32Array, d: Vec3) => { for (let i = 0; i < animals.length; i += ANIMAL_STRIDE) movePositions(animals.subarray(i + 2, i + ANIMAL_STRIDE), d); };
   const turnNormals = (normals: Int8Array) => {
     for (let i = 0; i < normals.length; i += 4) {
       const x = normals[i]!, y = normals[i + 1]!, z = normals[i + 2]!;
@@ -145,6 +156,10 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
   for (const lease of leases) {
     const { anchor, d } = place(lease.anchor);
     movePositions(lease.mesh.positions, d);
+    for (const part of lease.mesh.cards ?? []) movePositions(part.positions, d);
+    for (const part of lease.mesh.things?.parts ?? []) { movePositions(part.positions, d); turnNormals(part.normals); }
+    for (const line of lease.mesh.things?.rails ?? []) movePositions(line.points, d);
+    if (lease.mesh.things) { moveLamps(lease.mesh.things.lamps, d); moveAnimals(lease.mesh.things.animals, d); }
     for (const part of lease.mesh.facades ?? []) if (!moved.has(part.positions)) { movePositions(part.positions, d); turnNormals(part.normals); }
     const overlays = lease.mesh.overlays;
     if (overlays?.paintSurface) movePositions(overlays.paintSurface.positions, d);
@@ -157,6 +172,8 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
       if (!trees) { trees = lease.mesh.trees.map(tree => ({ ...tree, ...transform.point(tree) })); movedTrees.set(lease.mesh.trees, trees); }
       lease.mesh = { ...lease.mesh, trees };
     }
+    { const to = (x: number, y: number, z: number) => transform.point({ x, y, z }), { forest, verge } = lease.mesh;
+      if (forest) lease.mesh = { ...lease.mesh, forest: movePlaces(forest, FILL_STRIDE, to) }; if (verge) lease.mesh = { ...lease.mesh, verge: movePlaces(verge, 3, to) }; }
     lease.anchor = anchor;
   }
   return trunks.map(trunk => ({ ...trunk, ...transform.point(trunk) }));
@@ -234,6 +251,8 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
       }
       lease.mesh = { ...lease.mesh, trees };
     }
+    { const to = (x: number, y: number, z: number) => { const d = offsetAt(x, z); return d ? { x: x + d.x, y: y + d.y, z: z + d.z } : { x, y, z }; }, { forest, verge } = lease.mesh;
+      if (forest) lease.mesh = { ...lease.mesh, forest: movePlaces(forest, FILL_STRIDE, to) }; if (verge) lease.mesh = { ...lease.mesh, verge: movePlaces(verge, 3, to) }; }
   }
   return trunks.map(trunk => { const d = offsetAt(trunk.x, trunk.z); return d ? { ...trunk, x: trunk.x + d.x, y: trunk.y + d.y, z: trunk.z + d.z } : trunk; });
 }

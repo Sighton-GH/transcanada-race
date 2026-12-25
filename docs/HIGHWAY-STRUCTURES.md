@@ -86,3 +86,9 @@ outside the repository) and the road overpasses of the BC MoTI inventory above:
 14 interchanges were added to the 9 modelled ones (exits 7, 18, 29A, 32, 33, 37, 40A, 50, 53, 57,
 58, 87, 118, 119A). All are `modelled`: the ramps are drawn as the game's diamond ramps beside the
 highway, with a perpendicular crossroad bridge in place of the inventory deck there.
+- **Wildlife overpasses** (Banff National Park, km 882, 892, 920 and 929 of the race road): the same twin box over
+  both directions, found from the route's covered stretches of divided road, with earth and young trees on top.
+- **Mapped crossroads and ramps** bring their own bridges (MAPPED-ROADS-AND-LAND.md); an inventory deck within 70 m
+  of a mapped crossing is left to it.
+- **Bridge decks** are paved to their parapets, and a barrier that begins or ends in the open slopes to the ground
+  over 4 m and turns away from the road.

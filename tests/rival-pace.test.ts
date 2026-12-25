@@ -1,7 +1,7 @@
 // Rivals at race pace when out of sight (realism audit item 2, 17 Dec 2026). 06-RACER-AI, D39.
 import { describe, expect, it } from 'vitest';
 import { createRivals, stepRivals } from '../src/ai/rivals';
-import { rivalCornerLimitMps, rivalCruiseSpeedMps, rivalTrafficFactor, routeCurvatureSampler } from '../src/ai/rival-pace';
+import { moveSpare, rivalCruiseSpeedMps, rivalFuelPace, rivalRoadLimitMps, rivalStyle, rivalTrafficFactor, routeCurvatureSampler, type RoadShape } from '../src/ai/rival-pace';
 import { getVehicleDefinition, VEHICLES } from '../src/vehicles';
 import type { RouteMetadata } from '../src/race/types';
 
@@ -9,28 +9,52 @@ const kmh = (mps: number) => mps * 3.6;
 const ROAD = 100 / 3.6;
 
 describe('open-road rival pace', () => {
-  it('runs at about twice a 100 km/h limit, spread by driver pace, within the car', () => {
+  it('holds 80 to 97% of the car\'s own top speed on a straight, whatever the limit, spread by driver pace', () => {
     const def = getVehicleDefinition('atlas-v16');
-    const slow = rivalCruiseSpeedMps(def, { pace: .79 }, ROAD, 1, 0), fast = rivalCruiseSpeedMps(def, { pace: .95 }, ROAD, 1, 0);
-    expect(kmh(slow)).toBeGreaterThan(200); expect(kmh(fast)).toBeLessThan(240); expect(fast).toBeGreaterThan(slow);
-    for (const car of VEHICLES) expect(rivalCruiseSpeedMps(car, { pace: 1 }, 60, 1, 0)).toBeLessThanOrEqual(car.stockTopSpeedMps * .85 + 1e-9);
+    const slow = rivalCruiseSpeedMps(def, { pace: .79 }, 1, 0), fast = rivalCruiseSpeedMps(def, { pace: .95 }, 1, 0);
+    expect(slow).toBeCloseTo(def.stockTopSpeedMps * .8, 6); expect(fast).toBeCloseTo(def.stockTopSpeedMps * .97, 6);
+    // Never more than the car can do by itself: no hidden catch-up (D39).
+    for (const car of VEHICLES) expect(rivalCruiseSpeedMps(car, { pace: 1 }, 1, 0)).toBeLessThan(car.stockTopSpeedMps);
   });
   it('slows on a wet road and with engine damage', () => {
-    const def = getVehicleDefinition('atlas-v16'), dry = rivalCruiseSpeedMps(def, { pace: .9 }, ROAD, 1, 0);
-    expect(rivalCruiseSpeedMps(def, { pace: .9 }, ROAD, .65, 0)).toBeLessThan(dry);
-    expect(rivalCruiseSpeedMps(def, { pace: .9 }, ROAD, 1, .5)).toBeLessThan(dry);
+    const def = getVehicleDefinition('atlas-v16'), dry = rivalCruiseSpeedMps(def, { pace: .9 }, 1, 0);
+    expect(rivalCruiseSpeedMps(def, { pace: .9 }, .65, 0)).toBeLessThan(dry);
+    expect(rivalCruiseSpeedMps(def, { pace: .9 }, 1, .5)).toBeLessThan(dry);
+  });
+  it('each driver keeps inside what tyres and brakes hold, the bold ones closer to it', () => {
+    const careful = rivalStyle({ pace: .79, caution: .98, consistency: .99 }), bold = rivalStyle({ pace: .95, caution: .73, consistency: .82 });
+    for (const key of ['slowCornerG', 'fastCornerG', 'brakeG', 'cruiseShare', 'throttle'] as const) expect(bold[key], key).toBeGreaterThan(careful[key]);
+    expect(bold.slowCornerG).toBeLessThan(1); expect(bold.fastCornerG).toBeLessThan(bold.slowCornerG); expect(bold.headwayS).toBeLessThan(careful.headwayS);
+  });
+  it('eases off to make the next station rather than run dry, and only then', () => {
+    expect(rivalFuelPace(1, .00001, 40_000)).toBe(1);
+    const tight = rivalFuelPace(.4, .00001, 60_000); expect(tight).toBeLessThan(1); expect(tight).toBeGreaterThanOrEqual(.5);
   });
 });
 
 describe('bends and traffic', () => {
-  const def = getVehicleDefinition('atlas-v16');
+  const def = getVehicleDefinition('atlas-v16'), [rival] = createRivals(['atlas-v16']);
   // 5 km straight, a 250 m radius bend from 5 km to 5.4 km, then straight again.
-  const bendAt = (s: number) => s >= 5000 && s <= 5400 ? 1 / 250 : 0;
-  it('brakes for a bend ahead and takes it near its corner speed', () => {
-    const corner = Math.sqrt(9.80665 * .55 / (1 / 250));
-    expect(rivalCornerLimitMps(bendAt, 5100, 20000, 40, def, 1)).toBeCloseTo(corner, 0);
-    expect(rivalCornerLimitMps(bendAt, 4800, 20000, 60, def, 1)).toBeLessThan(60);
-    expect(rivalCornerLimitMps(bendAt, 1000, 20000, 60, def, 1)).toBe(Infinity);
+  const bendAt: RoadShape = Object.assign((s: number) => s >= 5000 && s <= 5400 ? 1 / 250 : 0, {});
+  const limit = (s: number, shape: RoadShape = bendAt, inLane = false) => rivalRoadLimitMps(rival!, def, shape, s, 20_000, 1, inLane);
+  it('brakes for a bend ahead, from far enough back, and takes it near its corner speed', () => {
+    const style = rivalStyle(rival!.traits), corner = limit(5200), g = corner * corner / 250 / 9.80665;
+    expect(g).toBeGreaterThan(style.fastCornerG - .01); expect(g).toBeLessThan(style.slowCornerG + .01);
+    // From any point before it, the planned braking still gets down to the corner speed in time.
+    for (const back of [50, 150, 300]) expect(limit(5000 - back)).toBeLessThanOrEqual(Math.sqrt(corner ** 2 + 2 * 9.80665 * style.brakeG * (back + 20)));
+    expect(limit(2000)).toBeGreaterThan(90);
+  });
+  it('is slower for a bend over a crest, where the tyres carry less, and on a wet road', () => {
+    const crested: RoadShape = Object.assign((s: number) => bendAt(s), { verticalAt: (s: number) => s >= 5000 && s <= 5400 ? -.0012 : 0 });
+    expect(limit(5200, crested)).toBeLessThan(limit(5200) - 1);
+    expect(rivalRoadLimitMps(rival!, def, bendAt, 5200, 20_000, .6)).toBeLessThan(limit(5200) * .85);
+  });
+  it('takes the racing line faster than the lane, and loses it when held to the lane', () => {
+    const lined: RoadShape = Object.assign((s: number) => bendAt(s), { lineCurvatureAt: (s: number) => bendAt(s) * .8, lineOffsetAt: () => 0 });
+    expect(limit(5200, lined)).toBeGreaterThan(limit(5200, lined, true) * 1.05);
+  });
+  it('moves across the road more slowly the harder the bend already works the tyres', () => {
+    expect(moveSpare(60, 0)).toBe(1); expect(moveSpare(60, 1 / 600)).toBeLessThan(.5); expect(moveSpare(80, 1 / 300)).toBe(.25);
   });
   it('traffic ahead costs pace but never stops a rival', () => {
     expect(rivalTrafficFactor(undefined, 0)).toBe(1);
@@ -56,7 +80,7 @@ describe('bends and traffic', () => {
       if (rival!.progressM > 2500 && rival!.progressM < 3500) onStraight = Math.max(onStraight, rival!.speedMps);
       if (rival!.progressM > 5050 && rival!.progressM < 5350) inBend = Math.min(inBend, rival!.speedMps);
     }
-    expect(kmh(onStraight)).toBeGreaterThan(180);
-    expect(inBend).toBeLessThan(Math.sqrt(9.80665 * .55 * 250) + 3);
+    expect(kmh(onStraight)).toBeGreaterThan(300);
+    expect(inBend).toBeLessThan(Math.sqrt(9.80665 * rivalStyle(rival!.traits).slowCornerG * 250) + 2);
   });
 });

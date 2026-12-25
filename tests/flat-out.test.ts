@@ -39,18 +39,20 @@ function pavement(route: WorldRoute) {
 }
 const worlds: PhysicsWorld[] = [];
 afterEach(() => worlds.splice(0).forEach(world => world.dispose()));
-type Car = { id: string; fromM: number; lateralM: number; speedMps: number; direction?: 1 | -1; widthM?: number; lengthM?: number };
-async function drive(route: WorldRoute, id: string, options: { startMps?: number; seconds?: number; cars?: Car[]; fromM?: number } = {}) {
+type Car = { id: string; fromM: number; lateralM: number; speedMps: number; direction?: 1 | -1; widthM?: number; lengthM?: number; /** Moves over by this much, at 1.2 m/s, once the driver is `atS` from it. */ closes?: { byM: number; atS: number } };
+async function drive(route: WorldRoute, id: string, options: { startMps?: number; seconds?: number; cars?: Car[]; fromM?: number; help?: number } = {}) {
   const def = getVehicleDefinition(id), fromM = options.fromM ?? 40, start = route.sample(fromM);
   const state = createVehicleState(def, { x: start.x, y: start.y + ROAD_SURFACE_RISE_M + def.cogHeightM, z: start.z }); state.assists.steering = false; state.heading = start.heading; state.speedMps = options.startMps ?? 0; state.gear = options.startMps ? def.gearRatios.length : 1;
   const world = await PhysicsWorld.create(pavement(route), null, state); worlds.push(world);
   const pilot = new Autopilot(), cars = options.cars ?? [];
+  const movedM = new Map<string, number>();
   let progressM = fromM, worstOffM = 0, closestM = Infinity, slowestMps = Infinity, recovers = 0, widestM = 0, t = 0, airborneS = 0;
   for (; t < (options.seconds ?? 90) && progressM < route.length - 700; t += dt) {
-    const obstacles: RouteFollowerObstacle[] = cars.map(car => ({ id: car.id, progressM: car.fromM + car.speedMps * (car.direction ?? 1) * t, laneOffsetM: car.lateralM, direction: car.direction ?? 1, speedMps: car.speedMps, lengthM: car.lengthM ?? 4.6, widthM: car.widthM ?? 1.85 }));
-    const step = pilot.step(state, route, { progressM, endM: route.length, elapsedS: t, grip: 1, obstacles, divided: true });
+    for (const { id: car, fromM: at, speedMps, closes } of cars) if (closes && (movedM.has(car) || at + speedMps * t - progressM < (state.speedMps - speedMps) * closes.atS)) movedM.set(car, Math.sign(closes.byM) * Math.min(Math.abs(closes.byM), Math.abs(movedM.get(car) ?? 0) + 1.2 * dt));
+    const obstacles: RouteFollowerObstacle[] = cars.map(car => ({ id: car.id, progressM: car.fromM + car.speedMps * (car.direction ?? 1) * t, laneOffsetM: car.lateralM + (movedM.get(car.id) ?? 0), direction: car.direction ?? 1, speedMps: car.speedMps, lengthM: car.lengthM ?? 4.6, widthM: car.widthM ?? 1.85 }));
+    const step = pilot.step(state, route, { progressM, endM: route.length, elapsedS: t, grip: 1, obstacles, divided: true, autodriveHelp: options.help });
     if (step.recover) recovers++;
-    world.step(step.input, { grip: 1 });
+    world.step(step.input, { grip: 1, autodriveHelp: options.help });
     const p = route.project(state.position.x, state.position.z, progressM, 60); progressM = p.chainage;
     if (t > 3) { worstOffM = Math.max(worstOffM, Math.abs(p.lateral - step.laneOffsetM)); slowestMps = Math.min(slowestMps, state.speedMps); }
     widestM = Math.max(widestM, Math.abs(p.lateral) + def.widthM / 2);
@@ -148,6 +150,23 @@ describe('flat-out driving in actual Rapier', () => {
       { id: 'd', fromM: 1420, lateralM: lanes[0], speedMps: 25 }, { id: 'e', fromM: 1700, lateralM: lanes[0], speedMps: 25, widthM: 2.55, lengthM: 12 }, { id: 'f', fromM: 1790, lateralM: lanes[1], speedMps: 30 }];
     const r = await drive(road(), 'atlas-v16', { startMps: 80, cars });
     expect(r).toMatchObject({ impacts: 0, recovers: 0 }); expect(r.closestM).toBeGreaterThan(.2); expect(r.slowestMps * 3.6).toBeGreaterThan(250); expect(r.widestM).toBeLessThan(crossSection(9.2).pavedRightM);
+  });
+  it('slips through a gap that closes when it is too late to stop, instead of braking into the cars', async () => {
+    // The left car moves over when the driver is a second or so away, which leaves 15 cm on either side. Lanes only, so there is no other way.
+    const half = (getVehicleDefinition('atlas-v16').widthM + 1.9) / 2;
+    for (const [byM, atS] of [[.5, 1], [.7, 1], [.7, 1.6]] as const) {
+      const cars: Car[] = [{ id: 'left', fromM: 1400, lateralM: .6 - half - .15 - byM, speedMps: 25, widthM: 1.9, closes: { byM, atS } }, { id: 'right', fromM: 1401, lateralM: .6 + half + .15, speedMps: 25, widthM: 1.9 }];
+      const r = await drive(road({ bare: true }), 'atlas-v16', { startMps: 100, seconds: 30, cars });
+      expect(r.closestM, `${byM} m, ${atS} s`).toBeGreaterThan(0); expect(r.slowestMps).toBeGreaterThan(100);
+    }
+  });
+  it('goes round a car in a fast bend that only its wings hold it in, on the side that is open', async () => {
+    // Radius 340 m at over 300 km/h is well past what the tyres hold without downforce, and watch mode takes it with its help. The cars in it stand a lane to the right and left in turn.
+    const lanes = crossSection(9.2).laneCentresM as [number, number], cars: Car[] = [0, 1, 2, 3, 4, 5].map(i => ({ id: `c${i}`, fromM: 1050 + i * 260, lateralM: lanes[i % 2]! + (i % 2 ? .3 : -.3), speedMps: 24 }));
+    for (const side of [1, -1]) {
+      const r = await drive(road({ turn: s => s > 1000 && s < 3600 ? side / 340 : 0 }), 'atlas-v16', { startMps: 105, cars, help: 1 });
+      expect(r, `bend ${side}`).toMatchObject({ impacts: 0, recovers: 0 }); expect(r.closestM).toBeGreaterThan(.1); expect(r.widestM).toBeLessThan(crossSection(9.2).pavedRightM);
+    }
   });
   it('passes a slow car between oncoming ones on a two-way road, and waits behind it when it cannot', async () => {
     const route = road({ undivided: true, width: 9 }), slow: Car = { id: 'slow', fromM: 800, lateralM: 1.85, speedMps: 22, widthM: 2.55, lengthM: 12 };

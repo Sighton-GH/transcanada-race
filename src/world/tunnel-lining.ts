@@ -20,10 +20,11 @@ export const PORTAL_BOX_M = 6;
 export const PORTAL_TOP_M = TUNNEL_CROWN_M + PORTAL_MARGIN_M + .4;
 const ARCH_SEGMENTS = 8;
 
-/** Lined stretches of a route: from its first to its last station marked tunnel (the
- * builder closes the terrain over exactly those stations). */
+/** Lined two-way stretches of a route: from the first to the last station marked tunnel (the
+ * builder closes the terrain over exactly those stations). Covered stretches of divided highway
+ * have a bore for each direction instead (highway-structures.ts). */
 const spansByRoute = new WeakMap<object, Array<[number, number]>>();
-export function tunnelSpans(route: { points: ReadonlyArray<{ chainage: number; structure?: string }> }): ReadonlyArray<readonly [number, number]> {
+export function tunnelSpans(route: { points: ReadonlyArray<{ chainage: number; structure?: string }>; undividedAt?: (chainage: number) => boolean; undivided?: boolean }): ReadonlyArray<readonly [number, number]> {
   let spans = spansByRoute.get(route);
   if (!spans) {
     spans = [];
@@ -31,6 +32,7 @@ export function tunnelSpans(route: { points: ReadonlyArray<{ chainage: number; s
     for (const p of route.points) {
       if (p.structure === 'tunnel') { if (open) open[1] = p.chainage; else spans.push(open = [p.chainage, p.chainage]); } else open = undefined;
     }
+    if (route.undivided) spans = spans.filter(([a, b]) => route.undividedAt!((a + b) / 2));
     spansByRoute.set(route, spans);
   }
   return spans;

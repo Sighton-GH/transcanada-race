@@ -24,7 +24,7 @@ export function nextFocus(from: FocusBox, boxes: readonly FocusBox[], direction:
   return best;
 }
 
-export const FOCUSABLE = 'button:not([disabled]),input:not([disabled]),select:not([disabled]),a[href]';
+export const FOCUSABLE = 'button:not([disabled]),input:not([disabled]),select:not([disabled],[tabindex="-1"]),a[href]';
 const visible = (element: HTMLElement) => element.getClientRects().length > 0;
 
 /** Moves the focus inside `root`; the first control when nothing there has it. */

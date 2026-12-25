@@ -2,16 +2,155 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## REVIEW-1225 — Last review awaiting a real device
+
+To check by hand: the grass from Medium up while driving past it (frame rate, and that blades neither pop up nor flicker); a chase with police cars coming into view, for a dark sheet across the sky.
+
+Seen in software pictures and still open:
+
+- bridges at km 399.6 and 655.6, High and Medium: the water by the bridge is greener than the lake, with a jagged edge between them, clear from above and faint from the car;
+- km 804.5 left at High and km 900 right at Minimum: two kinds of ground meet in a zigzag of triangles;
+- km 943.87, past the finish, right: heaps of earth stand against the overpass wall;
+- snowy trees look speckled near km 640, 690 and 723, and far mountains are rounder than real ones.
+
+## WEAK-1224 — Speed pass awaiting a real weak computer
+
+Measured in Node on a slowed processor, without the graphics card's part (STATUS.md, 24 December). To check by hand:
+
+- an old laptop and a phone: frame rate at Minimum and Low, and whether Automatic settles within a few seconds;
+- a change of Automatic's level in the middle of a drive: no pause, and cars that look right a few seconds later;
+- a long drive in a real browser with a new stretch of road loading ahead: no hitch, and lane paint there in time.
+
+Known limits:
+
+- on a processor about four times slower than a present-day one, autodrive through the towns of the Lower Mainland
+  runs at 30 to 35 frames a second at Minimum. The traffic is what costs it most. Fewer cars would raise it and were not
+  taken out: a fifth of the traffic gives about 50;
+- after Automatic has stepped down in a drive, the player's own car keeps its full shape until the next drive;
+- on a 144 Hz screen Automatic gives a lighter picture for the chosen frame rate only where the graphics card holds it
+  back, or where the processor misses it by less than a quarter; a level set by hand is never changed;
+- `npm run test:browser` could not be run for this pass.
+
+## LOOK-1223 — New light, land, trees, night and weather awaiting a real graphics card
+
+Drawn only in software (STATUS.md, 23 December). To check by hand:
+
+- a real graphics card, in WebGPU and WebGL 2: frame rate at Extreme by day, at night in the rain and in the canyon, and that nothing flickers;
+- a weak computer or phone at Minimum and Low;
+- how much memory the game takes in a real browser at High and Extreme with little free (a page can't see free memory, and only Chrome and Edge tell what its scripts hold): that Automatic then steps down once and stays there;
+- the near trees while driving past them on High and up: that the change from picture to model at 60 to 200 m can't be seen;
+- dusk and dawn on a real screen: whether the road is light enough between lamps.
+
+Known limits:
+
+- the forest behind the planted trees is drawn only. A car that leaves the road by more than about 10 m from the grass edge drives through it. The planted trees still stop a car;
+- the kinds of trees follow forest zones, height and slope, not a survey of each stand;
+- lamps light surfaces but throw no shadows; only the sun and moon do;
+- the fittings inside the tunnels are modelled after their kind, not measured;
+- on Minimum, open land costs the graphics card about a quarter more a pixel than before (software drawing; the same in towns and woods);
+- lakes do not freeze and cars carry no snow.
+
+## LAND-1223 — Mapped land beside the highway awaiting a real device
+
+Drawn in software only (STATUS.md, 23 December). To check by hand: frame rate at each graphics level, a long drive on Ultra (memory), WebGPU, and wires and fences in motion. Known limits:
+
+- which side of the two-lane road the wooden poles follow is a guess, apart from four stretches (SURROUNDINGS.md);
+- the map is thinner in the mountains, so some farms and sheds are missing there;
+- the crop of a field is a guess by region unless the map names it;
+- trains and animals are pictures: a car passes through them, and trains do not stop at level crossings;
+- at the lowest graphics level the painted ground costs about a tenth more drawing (STATUS.md); a weak card may show whether that matters;
+- woods that the map shows are filled with trees that are drawn but not solid, ten metres and more beyond the verge;
+- after a change of scenery the ground turns to the new season square by square, over a few seconds.
+
+## SCENES-1223 — Roadworks and crash scenes awaiting a real device
+
+Tested and drawn without a browser (STATUS.md, 23 December). To check by hand: frame rate beside a large work zone on a phone and a mid-range card, the flashing lights at night (the skid marks and lit vehicles were only seen in a software renderer), and a pass at full speed through a zone with the player's own steering. Known limits:
+
+- the scenes never move or clear up during a drive, and nobody is shown outside a vehicle;
+- the lamps light the scene's own vehicles, machines and cones and colour the road, from Medium up, but not passing traffic or the player's car;
+- the player may drive into the closed lane: only heavy things stop the car, and nobody is fined for it.
+
+## CARS-1223 — Redrawn cars awaiting a real browser and graphics card
+
+Seen only in software rendering (STATUS.md, 23 December). To check by hand: frame rate in thick traffic, WebGPU, the dark glass
+and the rotor disc against a bright sky, and the driver's seat of all ten cars. Known and left as it is:
+
+- collision sizes are the old ones: SUVs, pickups, minivans and campers are drawn up to a few tens of centimetres higher or lower
+  than the box that is hit, and semis are 12 m long with a short trailer, because the truck they drive as is 12 m;
+- there are no civilian motorcycles: a vehicle that narrow would need its own place in traffic and its own collision size;
+- a recording does not hold turn signals, so they stay dark in a replay;
+- headlamps throw no light on the road here.
+
+## UPKEEP-1223 — Paid fuel, wear and paid parts awaiting a player
+
+Prices and wear rates are game balance from simulated drives (DAMAGE.md); nobody has played them yet. To check by hand:
+the four gauges on the driving overlay on a desktop, phone and tablet, and whether the loss of grip and power is felt
+early enough. Known limits:
+
+- the paid repair works while driving, as it did for crash damage: no crew is drawn;
+- rivals have no money and pay nothing for fuel or parts;
+- worn tyres and brakes look like new ones.
+
+## DRIVERS-1223 — Rivals, police, traffic and autodrive awaiting a real device
+
+Everything was measured in Node or drawn by a software renderer. Still open:
+
+- **Frame rate** with 17 to 30 cars in view on a real graphics card and on a phone, in WebGL and WebGPU. The number of cars follows the core count and the graphics level (Automatic's own steps included).
+- **Sound** of the motorcycle, the helicopter and three sirens at once, by ear.
+- **Feel** of the chase with a wheel, a controller or touch.
+- **aurora-e, vector-h and kestrel-918 stay under 400 km/h** in autodrive. They lack the power for it, and autodrive adds none.
+- **Autodrive outruns every rival**, because it alone has the extra grip.
+- **A police motorcycle does not lean in the physics.** It stands on four contact points close together and the lean is drawn.
+- **Traffic queues** do not form by themselves at rush hour: the level is scaled down to what the physics carries (31 vehicles besides the player's, 52 on processors with twelve cores or more).
+- **Where a two-way road opens into a divided one**, oncoming vehicles pass over the end of the median, since no pavement is drawn for the way across (12 places beyond Hope).
+- **Rivals crash now and then in the busy traffic**: 7 contacts in eight races of about a minute near the player, one of them a wreck, when one ran into another that was braking for a slow car.
+
+## SPEED-1223 — Picture, speed and bug pass awaiting a real device
+
+The work of 23 December (STATUS.md, "Picture, speed and bugs") was drawn in software only (WebGL 2 and
+WebGPU without a graphics card). To check by hand, on WebGL 2 and on WebGPU:
+
+- frame rate on each graphics level, and where Automatic settles on a phone, a laptop and a strong card;
+- a long drive on Ultra and Extreme: memory, and no hitch when a new stretch of road loads;
+- the rear-view and side mirrors in motion, by day and at night;
+- the cars: turning wheels, brake and police lamps, rivals' shadows, wet paint, crash damage, and the
+  refuelling truck connecting while moving.
+
+Known limits:
+
+- Ultra and Extreme keep up to eight stretches of road (up to 320 MB). Computers that report less than 8 GB keep
+  six, and phones four, so a long render distance set by hand may not be reached there.
+- A browser does not tell a page how much graphics memory is free. Automatic goes by the time frames take.
+- Minimum draws no far land, so mountains beyond 1.5 km fade into haze.
+- The map edge is not drawn. The car is held 290 m from the road, 215 m near km 394 and 175 m near km 721, where
+  the loaded ground is narrower. A shortcut across to another bend of the road can still leave the loaded ground;
+  the car is then put back on the road.
+- The browser may count a window that is fully covered by another as hidden, and then watch mode pauses.
+- The refuelling truck has no collision body.
+- Rain and snow streaks look a little bolder from High on, where the picture is smoothed by multisampling.
+- Two faces of the same look may still share a plane; only faces that differ are searched for (`tests/support/fighting-faces.ts`).
+
+## MENUS-1223 — New menus and driving overlay awaiting a real browser
+
+Laid out and tested without a browser (STATUS.md, 23 December). To check by hand:
+
+- a real browser: every menu, the tabs, the choice buttons in New drive, and the overlay with a siren, a message and a chase at once;
+- a phone and a tablet, both ways up, with the notch: nothing under a thumb or off the edge;
+- a controller through every menu, the tabs and the choice buttons included;
+- text size at 140%: on a screen 700 pixels high the main menu then scrolls;
+- a screen reader, reduced motion, and the browser tests, whose selectors were kept but which were not run.
+
+
+
+At the two lowest levels street lamps are neither drawn nor lit; headlamps light the road at every level.
+Render distance is in Settings, Graphics, and says what Automatic draws now. Not checked on a real graphics card: what Automatic comes to there.
+
 ## CHRISTMAS-1223 — Christmas scenery awaiting a real device
 
 Seen only in software rendering (STATUS.md, 23 December). To check by hand: frame rate on a phone and a mid-range card with
 snow on (each snowy pixel works out two to four small noise lookups), WebGPU, glare at noon, and the lights at dusk. Known limits:
 
-- drifts lie on the road inside tunnels and snowsheds too, since the road's material does not know it is under a roof;
-- flurries travel with the car, as rain and snow already do;
-- broadleaf trees are frosted rather than bare (they have no winter crown yet);
-- cars carry no snow, and lakes do not freeze;
-- plain winter keeps its old look: white roofs and high ground only, over green valley ground.
+- cars carry no snow, and lakes do not freeze.
 
 ## MERGE-1223 — Merged work awaiting a real device
 
@@ -22,7 +161,7 @@ The work of 23 December (STATUS.md) was tested without graphics. To check by han
 - the look of trees, building fronts, night windows, tunnel mouths and the wider ground;
 - a controller in the menus and while driving, and a wheel plugged in beside it.
 
-Still open: two tabs of the game share one save, and the last to save wins. The run-out after the Banff line is 280 m,
+Still open: the run-out after the Banff line is 280 m,
 so a car faster than about 210 km/h is slowed just before it (1.7 s lost at 400 km/h; rivals are not slowed).
 
 ## TERRAIN-1222 — Ground apron, frame pacing and Auto steps (awaiting hardware check)
@@ -75,6 +214,28 @@ readable, the tones are audible, and the field leaves the grid cleanly.
   back. There is no qualifying, and a stage does not start in the order the
   previous one finished.
 
+## Mapped ramps, crossroads and far land (23 December 2026, see MAPPED-ROADS-AND-LAND.md)
+
+- Not drawn, because the map or the drawn highway leaves no room: median-side (HOV) ramps, turn lanes at level
+  crossings, the ramps and roads the build log lists as left out (about 20 of 600), rest areas and pull-outs.
+- Where two ramps leave a sloping road side by side their pavements can differ by up to 0.45 m at the seam.
+- 51 mapped links still tip over by 8 % of grade or more in one edge, close beside another road (the sharpest: c125 at km 533.33,
+  c185 at km 550.76, r48 at km 24.95, r100 at km 91.59): a car at 50 km/h leaves the ground there for a moment. Steps of 0.5 m or more:
+  r42 at km 11.11, McCallum Road at km 89.67, c206 at km 461.27. Lillooet Road (km 21.89) starts 2 m under the street it leaves.
+- The highway is one drawn line with a mirrored second carriageway; where the real ones are far apart, ramps on the
+  other side are shorter than mapped.
+- Mapped roads end a few hundred metres from the highway. Nobody drives on them yet, and there are no signals.
+- The snow line, tree lines and forest rules are modelled by region; a single logged slope or burn is not there.
+  Town and farmland away from the road are colours and trees, not buildings.
+- Far trees are flat cards that turn to the camera. From a helicopter's height they would show it.
+- Alberta's signs are modelled from the exit list; British Columbia's come from the Province's inventory. Its
+  landmark list carries no licence statement (DATA-PROVENANCE.md): only facts were taken, for the owner to decide.
+- Where the highway lies on the ground in the data but passes over a road in real life, that road dips under it more
+  steeply than it does in real life (Salmon River Road at km 550.7, up to 28%). Nobody drives there.
+- The grass bank beside a high ramp can have a toothed edge (km 21.35 on the far side, km 134.7 on the right).
+- Mountains far away are smooth between their real heights, which are 97 m apart: cliffs and gullies are painted.
+- The land shader's WebGPU version compiles from the same source as the WebGL one but was not seen on a real card.
+
 ## Highway structures (21 December, see HIGHWAY-STRUCTURES.md)
 
 The Cassiar Tunnel, 96 overpasses from the BC MoTI structure inventory, the
@@ -92,7 +253,7 @@ GPU browser. Still open:
   carriageway is mirrored to the left, while the real eastbound lanes lie
   17 to 25 m to the right. Decks are long enough for the game's two
   carriageways, not the real spacing.
-- Retaining walls (225 in the inventory near the route) are not drawn yet.
+- Of the retaining walls (225 in the inventory near the route) only those beside mapped ramps and roads are drawn, where the heights need one.
 - The Port Mann towers stand in a 1.1 m median, as the game's median is; the
   real towers stand in a wider gap between the two decks.
 
@@ -110,7 +271,7 @@ hardware, and drive into a pier and an abutment. Still open:
 - Sign posts and pedestals are rigid. Nothing breaks away.
 - Fuel-station forecourts and pump islands are not solid. You drive over
   them on the terrain.
-- Light poles, sign gantries and snow sheds are not modelled. Roadside
+- Light poles and open-sided snow sheds are not modelled. Roadside
   buildings stand from Horseshoe Bay into the Fraser Canyon only (docs/OSM-ROADSIDE.md).
 - The 7.9 km dev excerpt (legacy surfaces) has no bridge structure at all.
   The production build does not use it.
@@ -161,8 +322,7 @@ Fixed with tests in `tests/drive-fixes*.test.ts`, `tests/runtime-ui.test.ts` and
 - Traffic used the UTC hour, so it thinned out at 15:00 local time.
 
 Open: a wrecked rival was once seen to have fallen through the road near km 7
-(cause not found). Main menu, then Continue, goes back to the last save
-without asking. A new race in a second tab replaces the first tab's save.
+(cause not found; 90 wrecks made there on purpose on 23 December all stayed on the road).
 
 ## WATCH-1220 — Autopilot watch mode (headless checks only)
 
@@ -285,7 +445,8 @@ visual result. This development retest is not a release-candidate closure.
   fade (instances share one material), so up close they can read as grey balls. The software
   pictures draw them opaque.
 - Crumple and dents are a stylised vertex warp of the authored body; interior parts near the
-  ends warp with it, and glass, mirrors and the wheels do not. A torn bumper is a plain bar.
+  ends warp with it, and glass, mirrors and the wheels do not. Only the racing cars
+  tear a bumper; traffic and police cars crumple without one.
 - Money rates and repair prices are first-guess game balance; no playtest has tuned them.
 - Abstract (non-physical) traffic still stops at damage 1. AI cars left upside down are still
   not righted; they now limp only if they land on their wheels.
@@ -339,7 +500,7 @@ G02/G08/G19 · The race is one stage over seven joined packages (RACE-ROUTE.md).
 
 G19 · Four sections (495.6 km) extend the mapped road from Valleyview to Banff Avenue.
 Since 22 December 2026 they are part of the one race stage (RACE-ROUTE.md), with
-checkpoints and fuel stops; still no story chapter and no interchange ramps. Buildings and mapped land use
+checkpoints and fuel stops; still no story chapter. Ramps and crossroads are the mapped ones (MAPPED-ROADS-AND-LAND.md). Buildings and mapped land use
 come from OpenStreetMap (docs/OSM-ROADSIDE.md); coverage is thin past Salmon Arm (811 buildings to Banff), and about half of the OpenStreetMap buildings use a default height. The NRN edition predates recent
 four-laning (Chase, around Revelstoke, the Kicking Horse Canyon Phase 4 realignment), so
 those stretches follow the older single line with a mirrored opposite carriageway.
@@ -358,8 +519,8 @@ Hope drive). On a few tight curves (inside of the Savona bridge curve at 35.3 km
 right side near Columbia Street at 79.3 km) the shortened terrain leaves a gap
 where sky shows below the horizon. The divided section's median (barrier plus a
 mirrored opposite carriageway about 12.6 m from the centreline) is modelled; the
-real carriageways are 10 to 28 m apart and the interchanges have no ramps or
-overpasses. The ground is still the shared green material, not dry-belt grass.
+real carriageways are 10 to 28 m apart. The near ground is still the shared green
+material, not dry-belt grass.
 Speed limits, lane widths and the no-passing paint are modelled as on stage 1.
 
 G03 · Round 5 merge: the median work had dropped the left-hand bridge parapets and
@@ -453,15 +614,7 @@ frame times across the full trip on target hardware before acceptance.
   Cable posts shimmer as a dotted line far ahead in software renders. Lane
   counts outside Burnaby, the Port Mann Bridge and Surrey to Langley
   keep the NRN width; the Abbotsford widening has not been checked.
-  Only nine interchanges are drawn (exits 66 to 138, Langley to Popkum),
-  all as simplified diamonds with the crossroad bridged over the highway;
-  real layouts (partial cloverleafs, loops, crossroads under the
-  highway, skew) are not modelled, nor are interchanges west of Langley.
-  Ramps end in a plain T on a short dead-end crossroad, there are no
-  signs, signals or exit-number boards, and the deck has no railing
-  detail or bearings. Software renders show a few grazing one-pixel
-  slivers at the top of crossroad fills where the pavement underside
-  shows. Sound walls are not drawn, and the Burnaby section is shown as
+  Sound walls are not drawn, and the Burnaby section is shown as
   forest. Oncoming civilian traffic drives the modelled other carriageway
   (not in tunnels, where it is not drawn).
   Water is drawn under five bridges (Capilano, Second Narrows, Brunette,
@@ -1562,15 +1715,3 @@ clean runs paused before the crossing after presentation gaps of 250.9,
 continuous browser drive.
 [Measured checkpoint fixture](../evidence/recovery-20261207/hope-measured-anchor-rapier.json).
 
-## Interchanges from NRN (22 December 2026)
-
-- Loops, collector-distributor lanes and flyover ramps are not drawn; every interchange is a diamond or
-  half-diamond with a perpendicular crossroad, so skewed crossroads (Willingdon, Gaglardi) lose their angle.
-- Not drawn yet: crossroads under the highway; exits 2 (Eagleridge) and 22 (Keith Road) where the highway
-  curves tighter than 900 m; Hastings/Wall Street (crossroad on a highway bridge); Grandview (lane section
-  change inside it); exits 83 (Mt Lehman/Fraser Highway) and 168 (Silverhope), whose ramps cross a
-  median-section taper.
-- Opt-in drive of every ramp (`TCR_RAMP_EXITS=all npx vitest run tests/interchange-ramp-drive.test.ts`):
-  all exits and most entries pass; four entry ramps fail the test driver's limits (Gaglardi westbound entry
-  2 wheels down; Clearbrook westbound and Whatcom both entries 2.5 m off the lane). The two Whatcom ones also
-  fail on the code before this change, so they come from the existing entry-ramp geometry or the test driver.

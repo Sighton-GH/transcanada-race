@@ -153,11 +153,7 @@ export function matchJoinWidths(sections: ReadonlyArray<{ route: WorldRoute } & 
   for (let i = 1; i < sections.length; i++) {
     const before = sections[i - 1]!, after = sections[i]!, endM = before.endM - before.offsetM, startM = after.startM - after.offsetM;
     const width = before.route.sample(endM).width;
-    for (const p of after.route.data.points) {
-      const t = (p.chainage - startM) / JOIN_WIDTH_TAPER_M;
-      if (t >= 1) break;
-      p.width = width + (p.width - width) * (t <= 0 ? 0 : t * t * (3 - 2 * t));
-    }
+    after.route.widen(0, (chainage, own) => { const t = (chainage - startM) / JOIN_WIDTH_TAPER_M; return t >= 1 ? undefined : width + (own - width) * (t <= 0 ? 0 : t * t * (3 - 2 * t)); });
     if (before.route.dividedShare(endM) === 1 && after.route.dividedShare(startM) === 0) before.route.data.undividedFromM = endM;
   }
 }

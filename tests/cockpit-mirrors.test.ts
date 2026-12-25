@@ -1,4 +1,6 @@
 import { SupportTruckVisual } from '../src/render/support-truck';
+import { RoadScenesVisual } from '../src/render/road-scenes';
+import type { WorldRoute } from '../src/world/route';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -13,8 +15,8 @@ import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
-import { CockpitMirrors } from '../src/render/cockpit-mirrors';
-import type { CarMirrorSurface } from '../src/render/car';
+import { CockpitMirrors, mirrorDimming } from '../src/render/cockpit-mirrors';
+import { createCarVisual, type CarMirrorSurface } from '../src/render/car';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { GameRenderer } from '../src/render/renderer';
 import { defaultSettings } from '../src/app/settings';
@@ -99,7 +101,7 @@ function rendererFixture() {
     world: { root: new TransformNode('world', scene), water: MeshBuilder.CreateBox('water-fixture', { size: .1 }, scene), trees: [], update: worldUpdate, setAmbience: vi.fn(), dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn(), count: 0 }, sky,
     ...atmosphereStub(), aircraftLight: { intensity: 0 },
-    supportTruck: new SupportTruckVisual(scene),
+    supportTruck: new SupportTruckVisual(scene), roadScenes: new RoadScenesVisual(scene, null as unknown as WorldRoute),
     npc: new Map(), aircraft: new Map(), visualStates: new Map(), physicalStates: new Map(), worldActors: { ground: new Map(), helicopter: null },
     preparedActorRunId: null, preparedActorIds: new Set<string>(), preparedActorBudget: null,
     frameQueue, preparationAbort: new AbortController(), warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
@@ -117,6 +119,21 @@ function rendererFixture() {
 }
 
 describe('cockpit planar mirrors', () => {
+  it('points every mirror of every car from the driver to the road behind', () => {
+    const scene = fixture();
+    for (const def of VEHICLES) {
+      const car = createCarVisual(scene, def, true); worldMatrix(car.root);
+      expect(car.mirrorSurfaces!.length, def.id).toBeGreaterThanOrEqual(2);
+      for (const { mesh, normal } of car.mirrorSurfaces!) {
+        const at = Vector3.TransformCoordinates(Vector3.Zero(), worldMatrix(mesh)), look = at.subtract(car.cockpitEye).normalize(), seen = look.subtract(normal.scale(2 * Vector3.Dot(look, normal)));
+        // Level behind, or a few degrees down, and never more than 8 degrees to a side.
+        expect(seen.z, def.id + mesh.name).toBeLessThan(-.98); expect(seen.y).toBeLessThan(.01); expect(seen.y).toBeGreaterThan(-.06);
+        const facing = Vector3.TransformNormal(new Vector3(0, 0, -1), worldMatrix(mesh)).normalize(); expectVectorClose(facing, normal, .001);
+      }
+      car.dispose();
+    }
+  });
+
   it('restores original reflection ownership and releases resources after normal and partial construction', () => {
     const scene = fixture();
     const root = new TransformNode('player-rig', scene);
@@ -187,7 +204,7 @@ describe('cockpit planar mirrors', () => {
     const normal = Vector3.TransformNormal(localNormal, worldMatrix(root)).normalize();
     const eye = center.add(normal.scale(2));
     mirrors.update(eye, 4096);
-    expect(texture.getRenderWidth()).toBe(512);
+    expect(texture.getRenderWidth()).toBe(1024);
     mirrors.update(eye, -3);
     expect(texture.getRenderWidth()).toBe(16);
     mirrors.dispose();
@@ -244,15 +261,21 @@ describe('cockpit planar mirrors', () => {
     let rearDistance = 0;
     let eyeDistance = 0;
     let forwardDistance = 0;
+    let shadowsInside: boolean | null = null;
     texture.onBeforeRenderObservable.add(() => {
+      shadowsInside = scene.shadowsEnabled;
       mirroredEye = scene._mirroredCameraPosition?.clone() ?? null;
       reflectedView = scene.getViewMatrix().clone();
       rearDistance = texture.mirrorPlane.signedDistanceTo(target.position);
       eyeDistance = texture.mirrorPlane.signedDistanceTo(eye);
       forwardDistance = texture.mirrorPlane.signedDistanceTo(forwardMarker.position);
     });
+    expect(scene.shadowsEnabled).toBe(true);
     texture.render();
 
+    // With shadows and its cutting plane the mirror's picture would ask for more than a WebGPU card passes on, and stay black.
+    expect(shadowsInside).toBe(false);
+    expect(scene.shadowsEnabled).toBe(true);
     expect(inActualPass).toContain(target);
     expect(inActualPass).toContain(crossesPlane);
     expect(inActualPass).toContain(sky);
@@ -279,6 +302,33 @@ describe('cockpit planar mirrors', () => {
     const eyeInReflectedView = Vector3.TransformCoordinates(mirroredEye!, reflectedView!);
     expect(eyeInReflectedView.length()).toBeLessThan(.0001);
     mirrors.dispose();
+  });
+
+  it('spends its whole picture on the part of the screen the mirror covers, and finds every point of the glass in it', () => {
+    const scene = fixture(), root = new TransformNode('player-rig', scene), mirror = makeMirror(scene, root, 'rear-view-mirror');
+    mirror.mesh.position.set(.05, 1.08, .6);
+    const camera = new FreeCamera('driving-camera', new Vector3(0, 1, 0), scene); camera.setTarget(new Vector3(0, 1, 5)); scene.activeCamera = camera;
+    scene.setTransformMatrix(camera.getViewMatrix(true), camera.getProjectionMatrix(true));
+    const mirrors = new CockpitMirrors(scene, [mirror.surface], root), texture = mirror.material.reflectionTexture as MirrorTexture;
+    mirrors.update(camera.position, 512); texture.render();
+    mirrors.update(camera.position, 512);
+    // The mirror is 20 x 7 cm 60 cm away: two fifths of the view across, so far fewer pixels than the screen, and as wide as it is.
+    expect(texture.getRenderWidth()).toBeLessThanOrEqual(64);
+    const lookup = texture.getReflectionTextureMatrix(), view = camera.getViewMatrix(), at = (x: number, y: number) => {
+      const p = Vector3.TransformCoordinates(Vector3.TransformCoordinates(new Vector3(x, y, 0), worldMatrix(mirror.mesh)), view), m = lookup.m;
+      const q = [0, 1, 2].map(k => p.x * m[k]! + p.y * m[4 + k]! + p.z * m[8 + k]! + m[12 + k]!); return [q[0]! / q[2]!, q[1]! / q[2]!] as const;
+    };
+    const [u0, v0] = at(-.1, -.035), [u1, v1] = at(.1, .035);
+    for (const value of [u0, v0, u1, v1]) { expect(value).toBeGreaterThanOrEqual(0); expect(value).toBeLessThanOrEqual(1); }
+    expect(Math.abs(u1 - u0)).toBeGreaterThan(.9); expect(Math.abs(v1 - v0)).toBeGreaterThan(.9);
+    mirrors.dispose();
+  });
+
+  it('dims at night, so that the lamps of a car behind do not fill the glass, and not by day', () => {
+    expect(mirrorDimming(1.02)).toBe(1); expect(mirrorDimming(2)).toBe(1);
+    expect(mirrorDimming(9.5)).toBeLessThan(.4); expect(mirrorDimming(9.5)).toBeGreaterThan(.25);
+    for (let e = 1; e < 9.5; e += .5) expect(mirrorDimming(e + .5)).toBeLessThanOrEqual(mirrorDimming(e));
+    expect(mirrorDimming(NaN)).toBe(1);
   });
 
   it('creates the real texture only when a cockpit frame is admitted, at the renderer resolution floor', () => {

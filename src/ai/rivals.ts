@@ -3,7 +3,7 @@ import { clamp } from '../race/random';
 import { INTERVAL_CHECKPOINT_M } from '../race/checkpoints';
 import { createVehicleState, getVehicleDefinition, requestService, stepVehicle, VEHICLE_FIXED_DT } from '../vehicles';
 import type { TrafficAgent } from './traffic';
-import { rivalCornerLimitMps, rivalCruiseSpeedMps, rivalTrafficFactor } from './rival-pace';
+import { rivalCruiseSpeedMps, rivalForm, rivalFuelPace, rivalRoadLimitMps, rivalTrafficFactor, styleOf } from './rival-pace';
 
 const CAST: ReadonlyArray<readonly [string, string, string, string, RivalTraits]> = [
   ['mara-vale', 'Mara Vale', 'An independent chassis engineer who trusts a patient line more than bravado.', '#d9e5e8', { pace: .84, caution: .92, efficiency: .94, consistency: .97 }],
@@ -60,11 +60,29 @@ export function plannedStop(rival: Readonly<RivalState>, stations: readonly numb
   // Decide only on the way in, on what this race has really cost.
   return next - rival.progressM < 3000 && rival.energy - (target - rival.progressM) * perM * FUEL_MARGIN < FUEL_RESERVE ? next : null;
 }
+/** Speed a rival wants on the open road here: its own cruise, its form, and what its fuel allows. Shared by near and far driving. */
+export function rivalOpenRoadMps(rival: Readonly<RivalState>, route: Pick<RouteMetadata, 'servicePointsM'>, endM: number, grip: number): number {
+  const def = getVehicleDefinition(rival.carId), driven = rival.vehicle.distanceM;
+  const next = rival.nextServiceM ?? route.servicePointsM?.find(m => m > rival.progressM + 3000 && m < endM) ?? endM;
+  const fuel = driven > 3000 ? rivalFuelPace(rival.energy, rival.energyUsed / driven, Math.max(0, next - rival.progressM)) : 1;
+  return rivalCruiseSpeedMps(def, rival.traits, grip, rival.vehicle.damage.powertrain) * rivalForm(rival.id, styleOf(rival), rival.progressM) * fuel;
+}
+/** Whether a rival uses its nitro now, by the rule a player's nitro obeys: some room to speed up, a cool engine, and not run dry. */
+export function rivalNitro(rival: Readonly<RivalState>, targetMps: number, throttle: number): boolean {
+  const v = rival.vehicle, room = targetMps - v.speedMps;
+  return throttle > .8 && v.temperatureC < 100 && v.speedMps > 15 && (v.nitroActive ? room > 1 && v.nitro > 1 : room > styleOf(rival).nitroRoomMps && v.nitro >= 40);
+}
 /** Same wheel/powertrain/resource integrator as the player, advanced at 120 Hz.
  * Navigation here is a one-dimensional route planner until near collision AI is attached: race
  * pace on the open road, slowing for bends (route.curvatureAt) and through civilian traffic.
  * It never reads the player's position: distance cannot cause hidden catch-up boosts.
  */
+/** Out of sight, a rival takes the racing line only with no other rival this near (m); beside one it holds its lane, and the lane's pace. */
+const FAR_ROOM_M = 60;
+export function rivalHasRoom(rival: Pick<RivalState, 'id' | 'progressM'>, rivals: readonly RivalState[]): boolean {
+  for (const other of rivals) if (other.id !== rival.id && Math.abs(other.progressM - rival.progressM) < FAR_ROOM_M) return false;
+  return true;
+}
 export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, route: RouteMetadata, grip: number, physicalRivalIds?: ReadonlySet<string>, traffic?: readonly TrafficAgent[]): void {
   const end = Math.min(route.lengthM, route.availableLengthM);
   for (const rival of rivals) {
@@ -83,8 +101,13 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
     const chunks = physicalRivalIds?.has(rival.id) ? 0 : Math.max(1, Math.ceil(dt / VEHICLE_FIXED_DT - 1e-9));
     const step = chunks ? dt / chunks : 0;
     // Pace is planned once per frame: open-road speed, the next bends and the traffic ahead.
-    let pace = chunks ? rivalCruiseSpeedMps(def, rival.traits, route.roadSpeedMps ?? 33.333333, grip, vehicle.damage.powertrain) * rivalTrafficFactor(traffic, rival.progressM) : 0;
-    if (chunks && route.curvatureAt) pace = Math.min(pace, rivalCornerLimitMps(route.curvatureAt, rival.progressM, end, Math.max(0, vehicle.speedMps), def, grip));
+    let pace = chunks ? rivalOpenRoadMps(rival, route, end, grip) * rivalTrafficFactor(traffic, rival.progressM) : 0;
+    if (chunks && route.curvatureAt) pace = Math.min(pace, rivalRoadLimitMps(rival, def, route.curvatureAt, rival.progressM, end, grip, !rivalHasRoom(rival, rivals)));
+    if (chunks && route.laneClosures) {
+      const closures = route.laneClosures, queue = (others: Parameters<typeof closures.queueMps>[3]): number => closures.queueMps(rival.progressM, rival.vehicle.speedMps, rival.id, others, 'rival');
+      pace = Math.min(pace, closures.limitMps(rival.progressM, 1, 'rival'), queue(rivals.filter(r => r.status === 'racing').map(r => ({ id: r.id, progressM: r.progressM, speedMps: r.vehicle.speedMps, direction: 1 as const }))), traffic ? queue(traffic) : Infinity);
+    }
+    const style = styleOf(rival);
     for (let tick = 0; tick < chunks; tick++) {
       let target = pace;
       if (rival.nextServiceM !== null) target = Math.min(target, Math.sqrt(Math.max(0, 2 * 3 * (rival.nextServiceM - rival.progressM - .2))));
@@ -96,11 +119,11 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       }
       if (rival.status === 'servicing') target = 0;
       const error = target - vehicle.speedMps;
-      const throttle = clamp(error * .35, 0, .65 + rival.traits.pace * .35);
+      const throttle = clamp(error * .35, 0, style.throttle);
       const brake = clamp(-error * .35, 0, 1);
       const beforeDistance = vehicle.distanceM;
       const resource = def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const;
-      stepVehicle(vehicle, { throttle, brake, steer: 0, performanceMode: true }, {
+      stepVehicle(vehicle, { throttle, brake, steer: 0, performanceMode: true, nitro: rivalNitro(rival, target, throttle) }, {
         grip,
         service: rival.status === 'servicing' ? { partnerPresent: true, resource, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined,
       }, step);

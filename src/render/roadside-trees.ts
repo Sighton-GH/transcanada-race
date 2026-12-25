@@ -15,9 +15,10 @@ import type {WorldRoute} from '../world/route';
 import type {Vec3} from '../world/geodesy';
 import {oppositeAt} from '../world/medians';
 import {insideInterchangeArea} from '../world/interchanges';
-import {nearHighwayStructure} from '../world/highway-structures';
+import {nearHighwayStructure,wildlifeOverpasses} from '../world/highway-structures';
 import {onStationGround} from '../world/fuel-stations';
 import type {SurfaceSampler} from '../world/surface-sampler';
+import type {ForestTree} from './look/forest';
 import type {TreeSpecies,VegetationSpec} from '../world/vegetation-spec';
 import {planRoadsideTrees,waterSpanAt,type PlannedTree} from '../world/roadside-vegetation';
 import {HOPE_HIGHWAY_1_VEGETATION} from '../world/generated/hope-highway-1-vegetation';
@@ -31,9 +32,11 @@ import {nearBuilding,type PlacedBuilding} from '../world/roadside-buildings';
 
 export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[];
  /** Planted trees: distance beyond the verge and height, metres. */
- readonly roadsideM?:number;readonly heightM?:number}
+ readonly roadsideM?:number;readonly heightM?:number;/** Left out at the two lowest graphics levels. */readonly grown?:true;
+ /** How it is drawn (look/forest.ts): often another kind of the same build that grows at this very place. */
+ readonly drawn?:ForestTree}
 /** A planned tree that passed every ground check: x, z and its ground height y, in the route frame. */
-export type PlacedTree=PlannedTree&{readonly x:number;readonly y:number;readonly z:number};
+export type PlacedTree=PlannedTree&{readonly x:number;readonly y:number;readonly z:number;/** Fills a mapped wood (src/app/tile-land.ts): drawn from Medium up, and never solid. */readonly grown?:true};
 export type TreeDrop='no-ground'|'slope'|'water'|'pavement'|'deck'|'interchange'|'building'|'structure'|'station';
 /** Trees keep this far from the walls of a mapped building, metres. */
 export const TREE_BUILDING_MARGIN_M=2.5;
@@ -104,12 +107,26 @@ export function placeTileTrees(options:Omit<TilePlanting,'cardsPerTree'>):Placed
   if(typeof placed==='string'){drop(placed);continue;}
   out.push({...tree,...placed});
  }
+ out.push(...wildlifeOverpassTrees(route,sampler,anchor,interval));
+ return out;
+}
+
+/** Young trees on the earth over the wildlife overpasses near Banff, planted so that animals cross in cover. */
+export function wildlifeOverpassTrees(route:WorldRoute,sampler:SurfaceSampler,anchor:Readonly<Vec3>,interval:readonly [number,number]):PlacedTree[]{
+ const out:PlacedTree[]=[],STEP_M=4.5,KINDS:readonly TreeSpecies[]=['engelmann-spruce','lodgepole-pine','engelmann-spruce','trembling-aspen'];
+ for(const [from,to] of wildlifeOverpasses(route))for(let s=Math.max(from+4,Math.ceil(interval[0]/STEP_M)*STEP_M);s<Math.min(to-4,interval[1]);s+=STEP_M)for(let d=-24;d<=24;d+=STEP_M){
+  const n=Math.sin(s*12.9898+d*78.233)*43758.5453,u=n-Math.floor(n),m=Math.sin(s*39.346+d*11.135)*24634.6345,v=m-Math.floor(m);if(u>.62)continue;
+  const p=route.sample(s+(v-.5)*3),lateral=d+(u-.3)*4-9,x=p.x+Math.cos(p.heading)*lateral,z=p.z-Math.sin(p.heading)*lateral,hit=sampler.sample(x-anchor.x,z-anchor.z);
+  if(!hit||hit.height+anchor.y<p.y+5)continue;
+  const species=KINDS[Math.floor(v*KINDS.length)]!;
+  out.push({station:s,side:lateral<0?-1:1,offsetM:Math.max(0,Math.abs(lateral)-10),species,speciesIndex:FOLIAGE_SPECIES.findIndex(f=>f.key===species),heightM:2.5+6.5*v*(1-u*.6),widthScale:.9+.2*u,yaw:u*6.28,x,y:hit.height+anchor.y,z});
+ }
  return out;
 }
 
 /** Card and trunk instances of placed trees. */
 export function treeInstances(trees:readonly PlacedTree[],cardsPerTree:number):TreeInstance[]{
- return trees.map(tree=>instanceFor(tree,{x:tree.x,y:tree.y-.3,z:tree.z},cardsPerTree));
+ return trees.map(tree=>{const instance=instanceFor(tree,{x:tree.x,y:tree.y-.3,z:tree.z},cardsPerTree);return tree.grown?{...instance,grown:true}:instance;});
 }
 
 /**
@@ -144,7 +161,7 @@ export function plantTileTrees(options:TilePlanting):TreeInstance[]{
  return treeInstances(placeTileTrees(options),options.cardsPerTree);
 }
 
-function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,anchor:Readonly<Vec3>,tree:PlannedTree,inLocalWater?:TilePlanting['inLocalWater'],osm?:OsmRoadside|null,buildings?:readonly PlacedBuilding[]):TreeDrop|{x:number;y:number;z:number}{
+export function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,anchor:Readonly<Vec3>,tree:PlannedTree,inLocalWater?:TilePlanting['inLocalWater'],osm?:OsmRoadside|null,buildings?:readonly PlacedBuilding[]):TreeDrop|{x:number;y:number;z:number}{
  const p=route.sample(tree.station),lateral=tree.side*(vergeEdgeM(route,tree.station,p.width,tree.side)+tree.offsetM);
  const x=p.x+Math.cos(p.heading)*lateral,z=p.z-Math.sin(p.heading)*lateral;
  const hit=sampler.sample(x-anchor.x,z-anchor.z);

@@ -114,7 +114,7 @@ export function buildingKind(b: BuildingHints, shape: FootprintShape): BuildingK
 /** Lowest and highest believable roof top of each kind above its lowest ground, metres. */
 const HEIGHTS: Readonly<Record<BuildingKind, readonly [number, number]>> = {
   house: [4.6, 10.2], townhouse: [6.8, 11.5], mobile: [3.5, 4.2], garage: [3.2, 5], shed: [2.5, 3.8], apartment: [7, 21], tower: [18, 60], retail: [4.8, 9], bigbox: [7, 12],
-  warehouse: [4.8, 14], office: [6.5, 24], motel: [4, 8], hotel: [7, 24], civic: [4.8, 13], church: [6, 14], barn: [5.5, 11.5], farmshed: [4, 8.5], greenhouse: [3.5, 6], canopy: [3.6, 7], tank: [4, 18],
+  warehouse: [4.8, 14], office: [6.5, 24], motel: [4, 8], hotel: [7, 24], civic: [4.8, 13], church: [6, 14], barn: [5.5, 11.5], farmshed: [4, 8.5], greenhouse: [3.5, 6], canopy: [3.2, 5.4], tank: [4, 18],
 };
 
 /** Roof height above the lowest ground a building of this kind is drawn at. */

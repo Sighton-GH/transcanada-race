@@ -199,6 +199,17 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     expect(f.coordinator.states.size).toBe(0); expect(overlap.vehicle).toEqual(preserved);
     expect(f.coordinator.counts.rejectedSpawns).toBeGreaterThan(0);
   });
+  it('G09 a car that gives its body up to make room does not get it straight back, step after step', async () => {
+    const f = await setup(false, { maxActors: 10, visibleRadiusM: 150, promotionRadiusM: 400, demotionRadiusM: 700 }); f.rivals = [];
+    const cars = [60, 90, 120].map((progressM, i): PhysicalRouteActor => {
+      const at = f.route.sample(progressM), vehicle = createVehicleState('longbow-gt', { x: at.x + 1.8, y: getVehicleDefinition('longbow-gt').cogHeightM, z: at.z }); vehicle.heading = at.heading; vehicle.speedMps = 25;
+      return { id: `traffic-${i}`, kind: 'civilian', vehicle, progressM, laneOffsetM: 1.8, direction: 1, targetSpeedMps: 25, active: true };
+    });
+    for (const car of cars) f.coordinator.registerActor(car);
+    for (let i = 0; i < 120 * 9; i++) tick(f);
+    expect(Math.max(...cars.map(car => car.progressM))).toBeGreaterThan(190); expect(f.coordinator.counts.demotions).toBeGreaterThan(0);
+    expect(f.coordinator.counts.promotions).toBeLessThan(6);
+  });
   it('maintains detached far poses on the route and preserves unchanged saved 3D pose exactly', async () => {
     const f = await setup(true, { visibleRadiusM: 50, promotionRadiusM: 100, demotionRadiusM: 200 });
     const rival = f.rivals[0]!; place(rival, f.route, 1600); rival.vehicle.speedMps = 24;
@@ -241,6 +252,17 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     expect(rival.progressM).toBe(before); expect(rival.vehicle.position).toEqual(pose);
     expect(f.coordinator.counts.rejectedProjections).toBe(1);
     expect(f.coordinator.events.at(-1)?.kind).toBe('projection-rejected');
+  });
+  it('has a police car that comes into range right behind a slower car brake for it first', async () => {
+    const f = await setup(); f.rivals = [];
+    const unit = (id: string, kind: 'police' | 'civilian', model: string, z: number, speedMps: number): PhysicalRouteActor => {
+      const vehicle = createVehicleState(model, { x: 1.8, y: getVehicleDefinition(model).cogHeightM, z }); vehicle.speedMps = speedMps;
+      return { id, kind, vehicle, progressM: z, laneOffsetM: 1.8, direction: 1, targetSpeedMps: speedMps, active: true };
+    };
+    const police = unit('police-1', 'police', 'police-interceptor', 180, 73), car = unit('traffic-1', 'civilian', 'traffic-sedan', 200, 24);
+    f.coordinator.registerActor(police); f.coordinator.registerActor(car);
+    for (let i = 0; i < 600; i++) tick(f);
+    expect(car.vehicle.damage.structure).toBe(0); expect(police.vehicle.damage.structure).toBe(0); expect(police.progressM).toBeGreaterThan(250);
   });
   it('supports a generic oncoming dynamic actor and preserves its state on explicit removal', async () => {
     const f = await setup(); f.rivals = [];

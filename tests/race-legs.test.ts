@@ -177,7 +177,7 @@ describe('G08/G14/G19 the race as one stage along Highway 1', () => {
     const fuel = new FuelStop(stations, m => m > 0), position = { chainage: stations[0]!.chainageM, lateral: stop, sample };
     let message: string | null = null;
     for (let i = 0; i < 240 && !message; i++) message = fuel.update(car, position, 1 / 120);
-    expect(message).toBe('Filling up at Boston Bar. Stay stopped until it is full.');
+    expect(message).toBe('Filling up at Boston Bar: $20 a litre, about $1,900 to fill. Stay stopped until it is full.');
   });
 
   it('keeps each direction on its own side of the centre line, passing lanes included', () => {

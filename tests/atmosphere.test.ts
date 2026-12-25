@@ -7,7 +7,7 @@ import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { airMass, daylight, horizonHaze, skyRadiance, sunLight, toDisplay } from '../src/render/sky-model';
-import { FarTerrain, farClimate, farGroundColour, farHeightAt, heightOffset, nearRoadIndex, occluderClearM, sampleLine, tilesNear, type FarGrid } from '../src/render/far-terrain';
+import { FarTerrain, farClimate, farHeightAt, heightOffset, nearRoadIndex, occluderClearM, sampleLine, tilesNear, type FarGrid } from '../src/render/far-terrain';
 import { FAR_TERRAIN_TILES } from '../src/render/generated/far-terrain';
 import { Atmosphere, FAR_LAYER, NEAR_LAYERS } from '../src/render/atmosphere';
 import { QUALITY } from '../src/render/quality';
@@ -91,18 +91,10 @@ describe('far terrain', () => {
     const route = { length: 5000, frame, sample: (c: number) => frame.toLocal({ lat: 49.4 + c / 1e6, lon: -123.2, height: 100 - 17 }) } as unknown as WorldRoute;
     expect(heightOffset(grid, route)).toBeCloseTo(-17, 0);
   });
-  it('colours sea, valley fields, forest, rock and snow from height and slope', () => {
-    const sum = (c: number[]) => c[0]! + c[1]! + c[2]!;
-    const sea = farGroundColour(0, 0, 0.5), field = farGroundColour(20, 0.01, 0.5), forest = farGroundColour(700, 0.2, 0.3), rock = farGroundColour(1800, 0.3, 0.5), snow = farGroundColour(2800, 0.1, 0.5), winterHill = farGroundColour(900, 0.1, 0.5, 'winter');
-    expect(sea[2]).toBeGreaterThan(sea[0]); expect(forest[1]).toBeGreaterThan(forest[0]); expect(sum(rock)).toBeGreaterThan(sum(forest));
-    expect(sum(snow)).toBeGreaterThan(2); expect(sum(winterHill)).toBeGreaterThan(2); expect(sum(field)).toBeGreaterThan(sum(forest));
-    // Cliffs too steep to hold snow stay rock.
-    expect(sum(farGroundColour(2800, 0.9, 0.5))).toBeLessThan(1);
-    // The dry interior near Kamloops is tan grassland, not rainforest; snow sits higher in the Rockies.
-    const kamloops = farGroundColour(500, 0.03, 0.5, 'summer', -120.3), coastLow = farGroundColour(500, 0.03, 0.5, 'summer', -123);
-    expect(kamloops[0]).toBeGreaterThan(kamloops[1]! * 1.05); expect(coastLow[1]).toBeGreaterThan(coastLow[0]);
-    expect(sum(farGroundColour(2200, 0.1, 0.5, 'summer', -116.2))).toBeLessThan(1.5);
+  it('tells the climates of the route apart, and how wide its corridor draws', () => {
     expect(farClimate(-120.3).dry).toBeGreaterThan(0.9); expect(farClimate(-116.2).rockies).toBeGreaterThan(0.9); expect(farClimate(-123).coast).toBeGreaterThan(0.9); expect(farClimate(-118.5).wet).toBeGreaterThan(0.9);
+    // The canyon runs due north: wooded at Yale and Boston Bar, dry from Lytton on, all at one longitude.
+    expect(farClimate(-121.42, 49.56).coast).toBeGreaterThan(0.99); expect(farClimate(-121.45, 49.86).coast).toBeGreaterThan(0.9); expect(farClimate(-121.3, 50.42).dry).toBeGreaterThan(0.9);
     expect(occluderClearM('hwy1-golden-banff-dev-v1')).toBeGreaterThan(5000); expect(occluderClearM('horseshoe-hope')).toBe(600);
   });
 });
@@ -116,12 +108,17 @@ describe('far land around the road', () => {
     const grid: FarGrid = { west: -123, south: 50, dLon, dLat, columns, rows, heights };
     return { frame, route, grid, info, at };
   }
-  function build(step: number, id = 'valley') {
+  /** Rough ground far along the route from the frame's origin, where up is no longer the frame's y axis. */
+  function farAway() {
+    const v = valley('far-away'), frame = new LocalFrame({ lat: 47, lon: -127, height: 0 }), road = frame.toLocal({ lat: 50.25, lon: -122.625, height: 100 });
+    return { ...v, frame, grid: { ...v.grid, heights: v.grid.heights.map((_, i) => 200 + (i * 7919) % 1500) }, route: { ...v.route, frame, sample: (c: number) => ({ ...road, z: road.z + c - 3000, heading: 0 }) } as unknown as WorldRoute };
+  }
+  function build(step: number, id = 'valley', v = valley(id)) {
     const engine = new NullEngine(), context = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} };
     engine.createCanvas = (width, height) => ({ width, height, getContext: () => context, remove() {} }) as unknown as ReturnType<NullEngine['createCanvas']>;
-    const scene = new Scene(engine), v = valley(id), far = new FarTerrain(scene, new TransformNode('world', scene), v.route, FAR_LAYER, NEAR_LAYERS);
-    const inner = far as unknown as { builtFrame: unknown; offset: number; buildTile(i: unknown, g: FarGrid, s: number, season: string): Generator };
-    inner.builtFrame = v.frame; inner.offset = 0; const job = inner.buildTile(v.info, v.grid, step, 'summer'); while (!job.next().done);
+    const scene = new Scene(engine), far = new FarTerrain(scene, new TransformNode('world', scene), v.route, FAR_LAYER, NEAR_LAYERS);
+    const inner = far as unknown as { builtFrame: unknown; offset: number; buildTile(i: unknown, g: FarGrid, s: number): Generator };
+    inner.builtFrame = v.frame; inner.offset = 0; const job = inner.buildTile(v.info, v.grid, step); while (!job.next().done);
     const mesh = far.meshes[0]!, positions = mesh.getVerticesData('position')!, indices = mesh.getIndices()!;
     return { ...v, engine, far, positions, indices };
   }
@@ -145,6 +142,22 @@ describe('far land around the road', () => {
     expect(surface(b, b.at.x + 3000, 0)!).toBeGreaterThan(850);
     b.far.dispose(); b.engine.dispose();
   });
+  for (const step of [2, 3]) it(`leaves no crack where the full grid by the road meets the coarse one, far from the frame's origin, at step ${step}`, () => {
+    const b = build(step, '', farAway()), uses = new Map<string, [number, number]>(), p = b.positions, once = new Set<string>();
+    for (let i = 0; i < b.indices.length; i += 3) for (const [s, t] of [[0, 1], [1, 2], [2, 0]] as const) {
+      const u = b.indices[i + s]!, w = b.indices[i + t]!, key = `${Math.min(u, w)},${Math.max(u, w)}`;
+      if (uses.has(key)) once.delete(key); else { uses.set(key, [u, w]); once.add(key); }
+    }
+    const at = (i: number) => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!] as const, edges = [...once].map(key => uses.get(key)!), ends = [...new Set(edges.flat())];
+    let checked = 0, worst = 0;
+    for (const [u, w] of edges) {
+      const [ax, ay, az] = at(u), [bx, by, bz] = at(w), dx = bx - ax, dz = bz - az, flat = dx * dx + dz * dz;
+      if (flat < 600 ** 2) continue; // A coarse edge: every fine vertex along it has to lie on it.
+      for (const i of ends) { const [x, y, z] = at(i), t = ((x - ax) * dx + (z - az) * dz) / flat; if (t < .1 || t > .9 || Math.hypot(x - ax - dx * t, z - az - dz * t) > 150) continue; checked++; worst = Math.max(worst, Math.hypot(x - ax - dx * t, y - ay - (by - ay) * t, z - az - dz * t)); }
+    }
+    expect(checked).toBeGreaterThan(8); expect(worst).toBeLessThan(.5); // It was up to tens of metres of sky.
+    b.far.dispose(); b.engine.dispose();
+  });
   it('keeps the depth-only copy clear of the corridor each section of a joined race draws', () => {
     registerJoinedRoute('far-test-joined', [{ routeId: 'hwy1-hope-cache-creek-dev-v1', startM: 0, endM: 3000, offsetM: 0 }, { routeId: 'hwy1-golden-banff-dev-v1', startM: 3000, endM: 40000, offsetM: 3000 }]);
     const near = nearRoadIndex({ id: 'far-test-joined', length: 40000, sample: (c: number) => ({ x: 0, y: 0, z: c }) } as unknown as WorldRoute);
@@ -158,7 +171,7 @@ describe('atmosphere on the renderer scene', () => {
   afterEach(() => { for (const f of fixtures.splice(0)) { f.atmosphere.dispose(); f.scene.dispose(); f.engine.dispose(); } });
   function fixture() {
     const engine = new NullEngine();
-    const context = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) };
+    const context = { createImageData: (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, getImageData: (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }), drawImage() {}, canvas: {} };
     engine.createCanvas = (width, height) => ({ width, height, getContext: () => context, remove() {} }) as unknown as ReturnType<NullEngine['createCanvas']>;
     const scene = new Scene(engine), frame = new LocalFrame({ lat: 49.37, lon: -123.27, height: 0 });
     const route = { id: 'fixture', length: 1000, frame, sample: (c: number) => ({ x: 0, y: 0, z: c, lat: 49.37, lon: -123.27 }) } as unknown as WorldRoute;
@@ -166,25 +179,62 @@ describe('atmosphere on the renderer scene', () => {
     fixtures.push({ scene, engine, atmosphere });
     return { scene, atmosphere };
   }
-  it('draws sky, clouds and sun in the far view only when the quality level has one', () => {
+  it('sizes the far view again when the window grows or a phone is turned', () => {
+    const { scene, atmosphere } = fixture(); atmosphere.setQuality(QUALITY.High); new FreeCamera('eye', Vector3.Zero(), scene);
+    const engine = scene.getEngine() as NullEngine, drawn = () => { const far = scene.customRenderTargets[0]!; return [far.getRenderWidth(), far.getRenderHeight()]; }; let screen = [800, 400];
+    engine.getRenderWidth = () => screen[0]!; engine.getRenderHeight = () => screen[1]!;
+    // Babylon takes the next power of two below the screen.
+    for (const [size, far] of [[[1920, 1080], [1024, 1024]], [[800, 400], [512, 256]], [[400, 800], [256, 512]]]) { screen = size!; scene.onBeforeRenderObservable.notifyObservers(scene); expect(drawn()).toEqual(far); }
+    atmosphere.setScale(.25); scene.onBeforeRenderObservable.notifyObservers(scene); expect(drawn()[1]).toBeLessThan(512);
+  });
+  it('draws the sky (clouds and sun with it) in the far view only when the quality level has one', () => {
     const { scene, atmosphere } = fixture();
     atmosphere.setQuality(QUALITY.High);
     expect(atmosphere.farEnabled).toBe(true);
+    // Drawn smaller than the screen, so its ridges are smoothed where the graphics card can.
+    atmosphere.setQuality(QUALITY.Low); expect(scene.customRenderTargets.at(-1)!.samples).toBe(1);
+    scene.getEngine().getCaps().maxMSAASamples = 8; atmosphere.setQuality(QUALITY.Low); expect(scene.customRenderTargets.at(-1)!.samples).toBe(4);
+    scene.getEngine().getCaps().maxMSAASamples = 1; atmosphere.setQuality(QUALITY.High);
     expect(scene.customRenderTargets).toHaveLength(1);
-    for (const m of [atmosphere.sky, atmosphere.clouds, atmosphere.sun]) expect(m.layerMask).toBe(FAR_LAYER);
+    expect(atmosphere.sky.layerMask).toBe(FAR_LAYER);
     // A predicate would refill the list, and re-check every shader in the scene, on every frame.
     expect(scene.customRenderTargets[0]!.renderListPredicate).toBeFalsy();
     const listed = scene.customRenderTargets[0]!.renderList!.map(m => m.name); // names: a failed toEqual on meshes prints the whole scene
-    for (const m of [atmosphere.sky, atmosphere.clouds, atmosphere.sun]) expect(listed).toContain(m.name);
+    // Last, so the clouds are only worked out where no land hides them.
+    expect(listed.at(-1)).toBe(atmosphere.sky.name);
     expect(listed).toHaveLength(new Set(scene.customRenderTargets[0]!.renderList).size);
     atmosphere.setQuality(QUALITY.Minimum);
     expect(atmosphere.farEnabled).toBe(false);
     expect(atmosphere.sky.layerMask).toBe(NEAR_LAYERS);
-    expect(atmosphere.clouds.isEnabled()).toBe(false);
+  });
+  it('leaves the clouds where they are when the floating origin moves, and drifts them evenly past it', () => {
+    const { scene, atmosphere } = fixture(), world = scene.getTransformNodeByName('world')!, camera = new FreeCamera('near', Vector3.Zero(), scene);
+    scene.activeCamera = camera; atmosphere.setQuality(QUALITY.High);
+    const drawn: number[][] = [], stand = { updateFloat4: (name: string, x: number, z: number) => { if (name === 'skyPlace') drawn.push([x, z]); }, updateFloat3: () => {}, updateFloat2: () => {}, updateFloat: () => {}, setTexture: () => {} };
+    // 6 km east at 100 m a step; every 2 km the origin moves by a whole number of 256 m, as TransCanadaGame.step does.
+    let origin = 0;
+    for (let x = 0; x <= 6000; x += 100) {
+      if (x - origin > 2048) { origin += Math.round((x - origin) / 256) * 256; world.position.x = -origin; }
+      camera.position.x = x - origin; camera.computeWorldMatrix();
+      atmosphere.update({ sun: sunAt(50), overcast: 0, fog: 0, rain: 0, timeS: 10, season: 'summer', focus: { x, z: 0 } });
+      scene.onBeforeRenderObservable.notifyObservers(scene); (Reflect.get(atmosphere, 'dome') as { bind(to: unknown): void }).bind(stand);
+    }
+    expect(origin).toBeGreaterThan(4000); expect(drawn).toHaveLength(61);
+    for (let i = 1; i < drawn.length; i++) { expect(drawn[i]![0]! - drawn[i - 1]![0]!, `step ${i}`).toBeCloseTo(100, 6); expect(drawn[i]![1]).toBeCloseTo(drawn[0]![1]!, 6); }
+  });
+  it('moves the reflections with the sun in the texture already in use, a slice a frame', () => {
+    // NullEngine has no raw cube textures: this one stands in for the texture made when the quality level was set.
+    const { atmosphere } = fixture(), sky = { overcast: 0, fog: 0, rain: 0, timeS: 0, season: 'summer' as const }; let faces: Uint16Array[][] = [];
+    Reflect.set(atmosphere, 'environmentTexture', { getInternalTexture: () => ({}), getSize: () => ({ width: 32, height: 32 }), update: (data: Uint16Array[]) => { faces = [...faces, data]; } });
+    const moveTo = (x: number, y: number) => { atmosphere.update({ sun: { x, y, z: .3 }, ...sky }); const had = faces.length; let frames = 0; while (faces.length === had && frames < 100) { expect(atmosphere.environment(32)).toBeNull(); frames++; } return frames; };
+    expect(moveTo(.3, .9)).toBeGreaterThan(6); expect(moveTo(.95, -.1)).toBeGreaterThan(6); expect(faces).toHaveLength(2);
+    const light = (data: Uint16Array[]) => data[2]!.reduce((sum, value) => sum + value, 0); expect(light(faces[0]!)).toBeGreaterThan(light(faces[1]!));
+    // The sun stands still: nothing more to do.
+    for (let i = 0; i < 40; i++) expect(atmosphere.environment(32)).toBeNull(); expect(faces).toHaveLength(2);
   });
   it('keeps the sky dome behind the world at Minimum, where it is drawn in the near view', () => {
     const { scene, atmosphere } = fixture(), camera = new FreeCamera('near', new Vector3(5, 2, 1), scene);
-    camera.maxZ = QUALITY.Minimum.viewDistance * 1.25; scene.activeCamera = camera;
+    camera.maxZ = QUALITY.Minimum.viewDistance * 1.1; scene.activeCamera = camera;
     atmosphere.setQuality(QUALITY.Minimum); scene.onBeforeRenderObservable.notifyObservers(scene);
     expect(atmosphere.sky.scaling.x).toBeGreaterThan(QUALITY.Minimum.viewDistance); expect(atmosphere.sky.scaling.x).toBeLessThan(camera.maxZ);
   });
@@ -196,7 +246,8 @@ describe('atmosphere on the renderer scene', () => {
     atmosphere.update({ sun: sunAt(50), overcast: 1, fog: 0.6, rain: 0.8, timeS: 20, season: 'summer' });
     expect(atmosphere.hazeDensity).toBeGreaterThan(clear.density * 5);
     expect(atmosphere.sunIntensity).toBeLessThan(clear.sun);
-    expect(atmosphere.sun.isEnabled()).toBe(false);
+    // Under a closed sky no sun is left to throw a shadow.
+    expect(Math.max(...atmosphere.sunLight)).toBeLessThan(0.02);
     atmosphere.update({ sun: sunAt(3), overcast: 0, fog: 0, rain: 0, timeS: 30, season: 'summer' });
     expect(atmosphere.sunColour[2]).toBeLessThan(0.3);
   });

@@ -102,6 +102,15 @@ Copy the JSON, set `routeId` and `routeFile`, list stretches end to end from 0 t
 route end, name every profile used, and give evidence for each stretch in words. Run
 `npm run vegetation:build`, then the tests.
 
+## Which kinds grow where, and the forest behind (23 December 2026)
+
+- **Mix by place** (`src/world/forest-mix.ts`). `forestMix({lon, lat, heightM, wet})` gives the share of each kind at a place, after British Columbia's biogeoclimatic zones: Coastal Western Hemlock to Hope, Mountain Hemlock above it, the drier canyon, Bunchgrass and Ponderosa Pine from Lytton to Kamloops, Interior Douglas-fir on the slopes above, Interior Cedar-Hemlock from the Shuswap to Revelstoke and Golden, Engelmann Spruce-Subalpine Fir in Rogers Pass and Kicking Horse Pass, Montane Spruce and the montane forest of the Bow Valley. Wet banks get cedar, cottonwood and willow. Shares are our own estimates from the zone descriptions, not a forest inventory.
+- **Sources read:** the province's zone descriptions as summarised on Wikipedia ("Biogeoclimatic ecosystem classification"), the province's pages on western larch and alpine larch, and WWF's page on the Alberta mountain forests (NA0518).
+- **Eight more kinds** besides the planted sixteen: western larch, grand fir, white spruce, western white pine, vine maple, willow, Rocky Mountain juniper and standing dead trees.
+- **Planted trees stay where they were**, with the same height and the same solid trunk. About half are now drawn as another kind of the same build that grows at that very place.
+- **The forest behind them** (`src/render/look/forest-fill.ts`) is drawn only: up to 5,400 trees a kilometre and side, from 10 m beyond the grass edge to 190 m out, closest in the first 50 m. It uses the same checks as the planted trees (water, buildings, ramps, stations, bridges, cliffs). A car that leaves the road by more than about 10 m drives through these trees.
+- **Seasons:** broadleaved trees are bare in winter and coloured in fall, each kind its own; larches turn gold; evergreens stay green. Snow lies on trees above the season's snow line (`src/world/snow-line.ts`).
+
 ## Known limits
 
 - Stretch kinds and water spans are modelled from imagery viewed as reference, not from a

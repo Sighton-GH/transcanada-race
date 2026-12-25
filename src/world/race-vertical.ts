@@ -26,3 +26,17 @@ export function localVerticalAt(frame: LocalFrame, p: Vec3): LocalVertical {
 export function frameLeanDeg(frame: LocalFrame, p: Vec3): number {
   return Math.acos(Math.min(1, localVerticalAt(frame, p).up.y)) * 180 / Math.PI;
 }
+
+const LEAN_STEP_M = 1000;
+const leans = new WeakMap<object, Map<number, Vec3>>();
+/**
+ * Rise of level ground per metre to the right of the road at `chainage`, in frame coordinates: the other carriageway, 25 m
+ * across the median, lies up to 1.1 m higher or lower in the frame than ours. The vertical turns by 1/100 degree a kilometre,
+ * so it is worked out once per kilometre.
+ */
+export function levelAcross(route: { readonly frame: LocalFrame; readonly length: number; sample(chainage: number): { x: number; y: number; z: number; heading: number } }, chainage: number, heading = route.sample(chainage).heading): number {
+  let known = leans.get(route.frame); if (!known) leans.set(route.frame, known = new Map());
+  const key = Math.round(chainage / LEAN_STEP_M); let up = known.get(key);
+  if (!up) { const at = route.sample(Math.max(0, Math.min(route.length, key * LEAN_STEP_M))); known.set(key, up = localVerticalAt(route.frame, { x: at.x, y: at.y, z: at.z }).up); }
+  return -(up.x * Math.cos(heading) - up.z * Math.sin(heading)) / up.y;
+}

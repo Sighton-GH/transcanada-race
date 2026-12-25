@@ -4,6 +4,7 @@
  * Hope drive carry over to it.
  */
 import { DIVIDED_FREEWAY_LANES, type TrafficLane } from '../ai/traffic';
+import { trafficPerKm } from '../ai/traffic-density';
 import type { CampaignState, RouteMetadata } from '../race';
 import { raceSectionAt, racePlaces, RACE_SECTIONS, type RaceLeg, type RaceSection } from '../race/legs';
 import type { GameSnapshot } from '../storage';
@@ -31,7 +32,7 @@ export function raceMetadata(base: RouteMetadata, progressM: number, sections: r
   const section = raceSectionAt(progressM, sections), leg = section.leg;
   const chapters = sections.filter(s => s.leg.chapter).map(s => ({ id: s.leg.chapter!, startM: Math.max(1, s.startM + 1) }));
   return {
-    ...base, region: leg.region, roadSpeedMps: leg.roadSpeedKmh / 3.6,
+    ...base, trafficPerKm: trafficPerKm(progressM, sections), region: leg.region, roadSpeedMps: leg.roadSpeedKmh / 3.6,
     placeCheckpoints: racePlaces(sections).map(place => ({ id: place.id, name: place.name, startM: place.startM })),
     ...(chapters.length ? { chapters } : {}),
     trafficLanes: leg.road === 'two-way' ? twoWayLanes(leg) : DIVIDED_FREEWAY_LANES,

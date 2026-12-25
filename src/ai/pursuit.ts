@@ -25,6 +25,12 @@ const FAST_REPEAT_S = 20;
 const UNFOUND_ESCAPE_S = 120;
 /** Pressure per second while a unit watches the player race past: about two and a half seconds in view starts a chase on Balanced. */
 const PATROL_NOTICE_HEAT = 10;
+/** After getting away the player has this long before a passing patrol can start a new chase on sight. */
+const ESCAPE_GRACE_S = 12;
+/** Heat at which the helicopter joins: three units' worth. */
+const HELICOPTER_HEAT = 55;
+/** Speeding at twice the posted limit counts as two offences, at three times as three: a car at 350 km/h is not one that nudged past the limit. */
+export function speedingOffences(speedMps: number, limitMps: number): number { return clamp(Math.floor(Math.abs(speedMps) / Math.max(1, limitMps)), 1, 3); }
 /** Smallest hit (as a share of 25 m/s change in speed) that counts as a collision offence. */
 const COLLISION_MIN_SEVERITY = .08;
 export const OFFENCE_LABELS: Record<OffenceKind, string> = {
@@ -48,6 +54,7 @@ export function wantedHeat(units: number): number { return units > 0 ? Math.min(
 export function wantedMessage(state: PursuitState): string | null {
   const wanted = state.wanted; if (!wanted?.lastEvent) return null;
   if (wanted.lastEvent === 'escaped') return 'You lost the police. Your record is mostly cleared.';
+  if (wanted.lastEvent === 'chase') return state.requestedGroundUnits > 1 ? `The police are after you: ${state.requestedGroundUnits} units.` : 'The police are after you.';
   if (wanted.lastEvent === 'cleared') return 'Offence record cleared.';
   const threshold = PURSUIT_PRESETS[state.difficulty].offenceThreshold, units = wantedUnits(state.difficulty, wanted.offences);
   const label = OFFENCE_LABELS[wanted.lastEvent];
@@ -83,7 +90,11 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
   const speeding = speedLimitMps !== undefined && speedLimitMps > 0 && speed > speedLimitMps * tuning.speedingFactor;
   const wrongWay = player.wrongWay === true && speed > 8, witnessed = player.witness !== 'none';
   let counted: boolean;
-  [wanted.speedingS, counted] = ongoing(wanted.speedingS, speeding, dt, SPEEDING_GRACE_S, tuning.repeatS, witnessed); if (counted) offence(wanted, 'speeding');
+  [wanted.speedingS, counted] = ongoing(wanted.speedingS, speeding, dt, SPEEDING_GRACE_S, tuning.repeatS, witnessed);
+  const grade = speedingOffences(speed, speedLimitMps ?? speed);
+  if (counted) { offence(wanted, 'speeding', grade); wanted.speedingCount = grade; } else if (!speeding) delete wanted.speedingCount;
+  // Going on to twice or three times the limit does not have to wait for the next count.
+  else if (witnessed && wanted.speedingCount && grade > wanted.speedingCount) { offence(wanted, 'speeding', grade - wanted.speedingCount); wanted.speedingCount = grade; }
   [wanted.wrongWayS, counted] = ongoing(wanted.wrongWayS, wrongWay, dt, WRONG_WAY_GRACE_S, FAST_REPEAT_S, witnessed); if (counted) offence(wanted, 'wrong-way');
   [wanted.evadingS, counted] = ongoing(wanted.evadingS, player.failingToStop === true, dt, EVADING_GRACE_S, tuning.repeatS); if (counted) offence(wanted, 'evading');
   wanted.collisionCooldownS = Math.max(0, wanted.collisionCooldownS - dt);
@@ -103,6 +114,8 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
       wanted.offences = Math.min(wanted.offences, Math.max(0, tuning.offenceThreshold - 2));
       state.heat = Math.min(state.heat, 20); state.quietS = Math.max(state.quietS, 15);
       wanted.spotted = false; wanted.unseenS = 0; wanted.fadeS = 0; wanted.serial++; wanted.lastEvent = 'escaped';
+      // A clean break: the speeding still going on counts again only after a full repeat, and a patrol needs a moment too.
+      wanted.graceS = ESCAPE_GRACE_S; wanted.speedingS = Math.min(wanted.speedingS, SPEEDING_GRACE_S - tuning.repeatS); wanted.evadingS = 0;
     }
   } else wanted.unseenS = 0;
   if (!chased) { wanted.spotted = false; wanted.unseenS = 0; }
@@ -125,7 +138,7 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
   if (severity > 0) {
     state.heat = clamp(state.heat + (8 + 45 * severity) * tuning.incidentGain, 0, 100);
     state.incidents++; state.lastIncidentS = elapsedS; state.quietS = 0;
-  } else if (player.raceIncident) {
+  } else if (player.raceIncident && !((wanted.graceS ?? 0) > 0)) {
     // Seen racing by a patrol: passing one at speed is enough to start a fictional response.
     state.heat = clamp(state.heat + dt * PATROL_NOTICE_HEAT * tuning.incidentGain, 0, 100);
     state.lastIncidentS = elapsedS; state.quietS = 0;
@@ -137,6 +150,8 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
     state.quietS += dt;
     if (state.quietS > 15) state.heat = Math.max(0, state.heat - tuning.cooling * dt);
   }
+  if (wanted.graceS) wanted.graceS = Math.max(0, wanted.graceS - dt);
+  const oldUnits = state.requestedGroundUnits, oldSerial = wanted.serial;
   stepWanted(state, wanted, dt, player, speedLimitMps);
   // The offences on record hold the pressure up: enough of them and a chase starts, more bring more units.
   const lawUnits = wantedUnits(state.difficulty, wanted.offences);
@@ -149,7 +164,9 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
   else state.stage = 'calm';
   const heatUnits = state.heat >= 25 ? Math.min(tuning.maximumUnits, Math.max(1, Math.floor(state.heat / 20))) : 0;
   state.requestedGroundUnits = Math.max(heatUnits, lawUnits);
-  state.helicopterRequested = state.heat >= 65;
+  // A chase that starts without a new offence (a patrol saw the player) says so, in place of an older message such as an escape.
+  if (oldUnits === 0 && state.requestedGroundUnits > 0 && wanted.serial === oldSerial) { wanted.serial++; wanted.lastEvent = 'chase'; }
+  state.helicopterRequested = state.heat >= HELICOPTER_HEAT;
   // Stopped beside a unit, or crawling while boxed in by two, for the preset's capture time.
   const nearby = player.nearbyPursuers ?? 0, speed = Math.abs(player.speedMps);
   if (state.heat >= 25 && nearby > 0 && (speed < 2 || (nearby >= 2 && speed < 6))) state.captureS += dt;

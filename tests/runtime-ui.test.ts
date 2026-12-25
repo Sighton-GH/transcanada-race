@@ -11,10 +11,11 @@ import { ReplayRecorder, type ReplayData } from '../src/race/replay';
 import { decodeReplayFile, MAX_REPLAY_FILE_BYTES } from '../src/race/replay-file';
 import { Blob as NodeBlob } from 'node:buffer';
 import { VEHICLES, createVehicleState } from '../src/vehicles';
-import { encodeSave, decodeSave } from '../src/storage/save';
+import { encodeSave, decodeSave, SaveError } from '../src/storage/save';
 import type { GameSnapshot } from '../src/storage/save';
 import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
+import {repairPriceText} from '../src/app/service-bill';
 import type { FixedClock } from '../src/app/timing';
 import type { RouteMetadata } from '../src/race/types';
 import { RACE_SECTIONS } from '../src/race/legs';
@@ -30,9 +31,9 @@ function routeFixture(){
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
 function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),setPresenter:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
- const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
+ const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),changedElsewhere:vi.fn(async()=>false),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
- Object.assign(game,{audioScenes:{reset:vi.fn(),live:vi.fn(()=>({timeS:game.campaign.elapsedS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]})),replay:vi.fn(()=>({timeS:0,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]}))},route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),counts:{},events:[],promoteGrid:vi.fn(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),setGravityUp:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
+ Object.assign(game,{audioScenes:{reset:vi.fn(),live:vi.fn(()=>({timeS:game.campaign.elapsedS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]})),replay:vi.fn(()=>({timeS:0,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]}))},route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{openRoad:vi.fn(),scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),counts:{},events:[],promoteGrid:vi.fn(),promoteTraffic:vi.fn(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),setGravityUp:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
  game.campaign=createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44});game.campaign.paused=true;
  game.ui.ready(route,manifestFor(route),'DOM unit fixture');game.ui.setMode('paused');
  const get=(key:string)=>Reflect.get(game,key) as unknown;
@@ -276,7 +277,7 @@ describe('lifecycle and reachable interactions',()=>{
   const installed=new Set(['current']);
   let installAhead!:()=>void;
   const pending=new Promise<void>(resolve=>{installAhead=resolve;});
-  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),
+  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,installedBeyond:()=>false,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),
    readiness:({latencySeconds}:{latencySeconds:number})=>{
     const requiredTileIds=latencySeconds===0?safeIds:optionalIds;
     return {ready:requiredTileIds.every(id=>installed.has(id)),requiredTileIds};
@@ -840,6 +841,78 @@ it('G07/G17 shows remaining durability and allows paid repair to be stopped',asy
  h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1200);
  expect(document.querySelector('#condition-value')?.textContent).toBe('0%');
 });
+describe('leaving a drive for the menu',()=>{
+ it('keeps the drive as it stands, so Continue carries on from there',async()=>{
+  const h=runtime();h.set('canSave',()=>true);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
+  await h.call('action','home');expect(h.get('mode')).toBe('menu');expect(h.store.save).toHaveBeenCalledOnce();expect(h.store.save.mock.calls[0]![0].campaign.elapsedS).toBe(90);
+  await h.call('action','home');expect(h.store.save).toHaveBeenCalledOnce();
+ });
+ it('says so when the car cannot be saved where it stands',async()=>{
+  const h=runtime();h.set('canSave',()=>true);await h.call('action','save');h.set('canSave',()=>false);h.game.campaign.elapsedS=90;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+90_000;h.game.pause();
+  await h.call('action','home');expect(h.store.save).toHaveBeenCalledOnce();expect(document.querySelector('#toast')!.textContent).toContain('last save');
+ });
+});
+describe('two tabs and one saved drive',()=>{
+ const drive=(h:ReturnType<typeof runtime>,seconds:number)=>{h.game.campaign.elapsedS=seconds;h.game.campaign.worldUtcMs=h.game.campaign.startUtcMs+seconds*1000;};
+ /** What two BrowserSaveStores over one database do, one seen from this tab. */
+ function shared(h:ReturnType<typeof runtime>){
+  const box:{current:GameSnapshot<VehicleState>|null;known:GameSnapshot<VehicleState>|null}={current:null,known:null};
+  h.set('store',{close:vi.fn(),changedElsewhere:async()=>box.current!==box.known,load:async()=>{box.known=box.current;return box.current&&{snapshot:structuredClone(box.current),usedBackup:false};},
+   save:async(s:GameSnapshot<VehicleState>,{keepOthers=false}={})=>{if(keepOthers&&box.current!==box.known)throw new SaveError('conflict','Another tab has saved a drive since. Pause to choose which one to keep.');box.current=box.known=structuredClone(s);}});
+  h.set('canSave',()=>true);h.set('checkpoint',h.call('snapshot'));return box;
+ }
+ it('keeps the other tab\'s newer drive, says so, and saves over it only when the player says so',async()=>{
+  const h=runtime(),box=shared(h);await h.call('action','save');expect(box.current).not.toBeNull();
+  const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
+  drive(h,60);h.game.pause();expect(document.querySelector('[data-action="save-here"]')).toBeNull();
+  await h.call('action','save');
+  expect(box.current).toBe(other);expect(document.querySelector('.dialog-pause')!.textContent).toContain('Another tab');
+  expect(document.querySelector('[data-action="save-here"]')).not.toBeNull();expect(document.querySelector('[data-action="save-other"]')).not.toBeNull();
+  await h.call('action','save-here');expect(box.current!.campaign.elapsedS).toBe(60);expect(document.querySelector('[data-action="save-here"]')).toBeNull();
+  drive(h,70);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(70);
+ });
+ it('opens the other tab\'s drive instead when the player chooses that',async()=>{
+  const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');
+  const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
+  h.game.pause();await h.call('action','save');await h.call('action','save-other');
+  expect(h.get('mode')).toBe('driving');expect(h.game.campaign.elapsedS).toBe(500);
+  h.game.pause();expect(document.querySelector('[data-action="save-other"]')).toBeNull();drive(h,510);await h.call('action','save');expect(box.current!.campaign.elapsedS).toBe(510);
+ });
+ it('says in New drive when another tab is driving, without holding the dialog up',async()=>{
+  const h=runtime();shared(h);let answer:(yes:boolean)=>void=()=>undefined;h.set('mode','menu');h.set('driveTab',{set:vi.fn(),another:()=>new Promise<boolean>(resolve=>{answer=resolve;})});
+  const opened=h.call('action','new');expect(h.game.ui.modal).toBe('start');const notice=document.querySelector<HTMLElement>('#other-tab')!;expect(notice.hidden).toBe(true);
+  await vi.waitFor(()=>{answer(true);expect(notice.hidden).toBe(false);});await opened;
+  // Closed before the browser answered: it stays closed.
+  h.game.ui.closeModal();const again=h.call('action','new');await h.call('action','close');await Promise.resolve();answer(true);await vi.waitFor(()=>answer(true));await again;expect(h.game.ui.modal).toBe('');
+ });
+ it('asks before it leaves a drive for the menu that another tab has saved over',async()=>{
+  const h=runtime(),box=shared(h);await h.call('action','save');const other=structuredClone(box.current!);box.current=other;
+  drive(h,60);h.game.pause();await h.call('action','home');
+  expect(h.get('mode')).toBe('paused');expect(document.querySelector('[data-action="save-here"]')).not.toBeNull();expect(box.current).toBe(other);
+  await h.call('action','home');expect(h.get('mode')).toBe('menu');expect(box.current).toBe(other);
+ });
+ it('continues from the menu with what another tab has saved since',async()=>{
+  const h=runtime(),box=shared(h);h.set('running',true);simulationTimerControl();await h.call('action','save');h.set('mode','menu');
+  const other=structuredClone(box.current!);other.campaign.elapsedS=500;other.campaign.worldUtcMs=other.campaign.startUtcMs+500_000;box.current=other;
+  await h.call('action','continue');expect(h.game.campaign.elapsedS).toBe(500);
+ });
+});
+it('G07/G17 charges the player for fuel as it flows and shows the price, the most worn part and what a repair costs',async()=>{
+ const h=runtime();simulationTimerControl();
+ await h.call('action','resume');
+ const v=h.game.vehicle,wallet=h.game.campaign.wallet!,text=(id:string)=>document.querySelector(id)!.textContent,hud=(at:number)=>h.game.ui.hudUpdate(v,h.game.campaign,false,at);
+ wallet.credits=5000;v.fuelL=30;v.speedMps=0;h.game.ui.stationHint='FUEL 12 KM · EXIT 58';hud(1000);
+ expect(text('#wear-label')).toBe('PARTS');expect(text('#wear-value')).toBe('100%');expect(text('#service-status')).toMatch(/^FUEL 12 KM · EXIT 58 · \$[\d,]+ TO FILL$/);
+ Object.assign(h.get('physics') as object,{roadHeightAt:()=>undefined});Object.assign(v.service,{phase:'transferring',mode:'mobile',resource:'fuel'});h.call<void>('step',1/120);
+ const physicsStep=(h.get('physics') as {step:ReturnType<typeof vi.fn>}).step,budget=(physicsStep.mock.calls.at(-1)![1] as {rough:boolean}).rough;expect(typeof budget).toBe('boolean');
+ physicsStep.mockImplementationOnce(()=>{v.service.deliveredL+=10;v.fuelL+=10;return undefined;});h.call<void>('step',1/120);
+ expect(wallet.credits).toBeCloseTo(4700,6);v.service.truck!.boom=1;hud(2000);expect(text('#service-status')).toMatch(/^TRUCK · FUEL \d+% · \$300$/);
+ v.service.phase='complete';v.wear={engine:.2,brakes:.62,suspension:.1};hud(3000);
+ expect(text('#wear-label')).toBe('BRAKES');expect(text('#wear-value')).toBe('38%');expect(text('#repair-text')).toBe(`Repair ${repairPriceText(v,h.game.ui.atStation)}`);expect(document.querySelector('#repair-button')!.classList.contains('repair-due')).toBe(true);
+ v.damage.loss=.2;h.game.ui.atStation=true;hud(4000);expect(text('#repair-text')).toBe('Repair free');v.damage.loss=0;hud(5000);const atStation=text('#repair-text');h.game.ui.atStation=false;hud(6000);expect(text('#repair-text')).not.toBe(atStation);
+ // An old save's car has no wear yet.
+ delete v.wear;hud(7000);expect(text('#wear-label')).toBe('PARTS');
+});
 describe('controls and modes that belong together while driving',()=>{
  const press=(code:string,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
  const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
@@ -852,6 +925,40 @@ describe('controls and modes that belong together while driving',()=>{
   // Let go while the view was changing: it must not stick.
   press('KeyV');press('KeyV');press('KeyW','keyup');await settle();expect(throttle(h)).toBe(0);
   press('KeyW');h.game.pause();await h.call('action','resume');expect(throttle(h)).toBe(0);
+ });
+ it('drives on under the autopilot while another window has the focus, and pauses once the page is hidden',async()=>{
+  const h=await driving(),clock=h.get('clock') as FixedClock;press('KeyW');press('KeyO');await settle();expect(h.get('autopilotOn')).toBe(true);
+  window.dispatchEvent(new Event('blur'));
+  expect(h.get('mode')).toBe('driving');expect(clock.paused).toBe(false);expect(h.game.campaign.paused).toBe(false);
+  // The key that was down when the player left does not come back with them.
+  window.dispatchEvent(new Event('focus'));press('KeyO');await settle();
+  expect(h.get('mode')).toBe('driving');expect(h.get('autopilotOn')).toBe(false);expect(throttle(h)).toBe(0);
+  press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
+  const hidden=vi.spyOn(document,'hidden','get').mockReturnValue(true);document.dispatchEvent(new Event('visibilitychange'));
+  expect(h.get('mode')).toBe('paused');hidden.mockRestore();
+  await h.call('action','resume');expect(h.get('mode')).toBe('driving');window.dispatchEvent(new Event('pagehide'));expect(h.get('mode')).toBe('paused');
+ });
+ it('still pauses a car driven by hand when the window loses the focus, also when it was left while loading',async()=>{
+  const h=await driving();window.dispatchEvent(new Event('blur'));expect(h.get('mode')).toBe('paused');
+  window.dispatchEvent(new Event('focus'));
+  let loaded:()=>void=()=>undefined;
+  h.set('rendererNeedsRecovery',true);h.set('rebuildRenderer',()=>new Promise<void>(resolve=>{loaded=()=>{h.set('rendererNeedsRecovery',false);resolve();};}));
+  const resumed=h.call('action','resume');window.dispatchEvent(new Event('blur'));loaded();await resumed;
+  expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);
+  window.dispatchEvent(new Event('focus'));await h.call('action','resume');expect(h.get('mode')).toBe('driving');
+ });
+ it('does not leave the car without a driver when the autopilot ends while another window has the focus',async()=>{
+  const h=await driving();press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
+  await h.call('setAutopilot',false);expect(h.get('mode')).toBe('paused');
+  // "Take control" is a click, which brings the player back with it.
+  await h.call('action','resume');window.dispatchEvent(new Event('focus'));await h.call('action','resume');press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
+  const button=document.querySelector<HTMLElement>('#watch-banner [data-action="autopilot"],#hud [data-action="autopilot"]')!;button.click();await settle();
+  expect(h.get('autopilotOn')).toBe(false);expect(h.get('mode')).toBe('driving');
+ });
+ it('leaves the controller to the other window while the autopilot is watched from there',async()=>{
+  const h=await driving(),start=(h.game.ui as unknown as {gamepad:{host:{start():void}}}).gamepad.host;
+  press('KeyO');await settle();window.dispatchEvent(new Event('blur'));start.start();await settle();expect(h.get('mode')).toBe('driving');
+  window.dispatchEvent(new Event('focus'));start.start();await settle();expect(h.get('mode')).toBe('paused');
  });
  it('does not restart the countdown when the view changes',async()=>{
   const h=await driving();h.game.campaign.start={heldS:4.3};press('KeyV');await settle();expect(h.game.campaign.start.heldS).toBe(4.3);
@@ -867,6 +974,14 @@ describe('controls and modes that belong together while driving',()=>{
   expect(h.call<GameSnapshot<VehicleState>>('snapshot').vehicle.limiterEnabled).toBe(true);
   h.game.pause();await h.call('action','restart');await settle();expect(h.get('autopilotOn')).toBe(true);expect(h.game.vehicle.limiterEnabled).toBe(false);
   press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(true);
+ });
+ it('pays for worn parts while the autopilot drives, and stops spending when the player takes over',async()=>{
+  const h=await driving(),v=h.game.vehicle,wallet=h.game.campaign.wallet!;wallet.credits=50_000;v.wear={engine:.6,brakes:.2,suspension:.2};
+  Object.assign(h.get('physicalAgents') as object,{obstacles:[]});Object.assign(h.get('worldActors') as object,{policeView:()=>({pursued:false,airborne:false,recent:false,units:[],patrols:[]})});v.limiterEnabled=true;press('KeyO');await settle();
+  for(let i=0;i<30;i++)h.call<void>('step',1/120);
+  expect(wallet.spent).toBeGreaterThan(100);expect(v.wear.engine).toBeLessThan(.6);
+  press('KeyO');await settle();const spent=wallet.spent;for(let i=0;i<10;i++)h.call<void>('step',1/120);
+  expect(wallet.spent).toBe(spent);expect(v.limiterEnabled).toBe(true);
  });
  it('uses a limit typed in the pause menu during watch mode once the player drives again',async()=>{
   const h=await driving();press('KeyO');await settle();h.game.pause();
@@ -887,5 +1002,69 @@ describe('controls and modes that belong together while driving',()=>{
  it('plays the engine at the throttle that drives the car, whoever presses it',async()=>{
   const h=await driving();h.set('drivenThrottle',.8);h.call<void>('tick',1016);
   expect((h.get('audio') as {update:{mock:{calls:{throttle:number}[][]}}}).update.mock.calls.at(-1)![0]!.throttle).toBeCloseTo(.8,6);
+ });
+});
+
+describe('ways into watch mode and the saved drive from the menus (G08/G24)',()=>{
+ it('starts a drive with the autopilot at the wheel, and hands over and back from the pause menu',async()=>{
+  const h=runtime();h.set('mode','menu');h.set('metadataBase',h.get('routeMetadata'));h.game.ui.startOptions(h.game.vehicle);
+  await h.call('action','begin-autopilot');expect(h.get('mode')).toBe('driving');expect(h.get('autopilotOn')).toBe(true);expect(document.querySelector<HTMLElement>('#watch-banner')!.hidden).toBe(false);
+  h.game.pause();expect(document.querySelector('[data-action="resume-autopilot"]')!.textContent).toBe('Take back control');
+  await h.call('action','resume-autopilot');expect(h.get('mode')).toBe('driving');expect(h.get('autopilotOn')).toBe(false);
+  h.game.pause();expect(document.querySelector('[data-action="resume-autopilot"]')!.textContent).toBe('Let the autopilot drive');
+  await h.call('action','resume-autopilot');expect(h.get('autopilotOn')).toBe(true);
+  // Only from a pause: a stray press while driving changes nothing.
+  await h.call('action','resume-autopilot');expect(h.get('autopilotOn')).toBe(true);
+ });
+ it('exports the saved drive from the main menu, not the car waiting behind it',async()=>{
+  const h=runtime(),saved=withRecovery(h.call<GameSnapshot<VehicleState>>('snapshot'),null);saved.campaign.runId='the-saved-run';h.set('saved',saved);h.set('mode','menu');
+  const files:Blob[]=[];vi.spyOn(URL,'createObjectURL').mockImplementation(blob=>{files.push(blob as Blob);return 'blob:fixture';});
+  await h.call('action','export');expect((await decodeSave<VehicleState>(await files[0]!.text())).campaign.runId).toBe('the-saved-run');
+  h.set('mode','paused');await h.call('action','export');expect((await decodeSave<VehicleState>(await files[1]!.text())).campaign.runId).toBe(h.game.campaign.runId);
+ });
+ it('names the key being changed in words and marks its button until the new key is pressed',async()=>{
+  const h=runtime();h.game.ui.controls(h.game.settings);await h.call('action','remap','camera');
+  expect(document.querySelector('.binding.waiting')!.getAttribute('data-value')).toBe('camera');expect(document.querySelector('#toast')!.textContent).toContain('Change camera');
+ });
+});
+
+it('says in Settings how far Automatic draws on this computer, and takes a distance by hand (G15/G24)',async()=>{
+ const h=runtime();Object.assign(h.renderer,{viewDistanceM:3500});await h.call('action','settings');
+ const row=document.querySelector<HTMLSelectElement>('[data-setting="renderDistanceM"]')!;expect(row.value).toBe('0');expect(row.closest('[data-panel]')!.getAttribute('data-panel')).toBe('graphics');
+ expect(document.querySelector('#view-distance-now')!.textContent).toBe('Automatic has picked 3.5 km for this computer');
+ row.value='8000';row.dispatchEvent(new Event('change',{bubbles:true}));await new Promise(resolve=>setTimeout(resolve,5));
+ expect(h.game.settings.renderDistanceM).toBe(8000);expect(document.querySelector('#view-distance-now')!.textContent).toContain('faster computer');
+});
+
+describe('scenery and time of day from the pause menu (G12/G17/G24)',()=>{
+ const settle=async()=>{for(let i=0;i<40;i++)await Promise.resolve();};
+ async function driving(){const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');return h;}
+ const press=async(id:string,value:string)=>{document.querySelector<HTMLElement>(`[data-for="${id}"][data-choose="${value}"]`)!.click();await settle();};
+ it('changes the drive as it stands, its checkpoint and its saved copy, and moves neither of them',async()=>{
+  const h=await driving(),c=h.game.campaign;c.weather.kind='rain';h.set('checkpoint',h.call('snapshot'));await h.call('persist');c.elapsedS+=50;c.worldUtcMs+=50000;c.progressM+=700;
+  h.game.pause();const before=structuredClone(c),kept=h.get('saved') as GameSnapshot<VehicleState>,savedAt=kept.campaign.elapsedS;h.store.save.mockClear();
+  expect([...document.querySelectorAll('[data-for="pause-time"]')].map(b=>b.textContent)).toEqual(['Real time','Day and night','Always day','Always night']);
+  await press('pause-scenery','christmas');await press('pause-time','night');
+  expect(document.querySelector('[data-for="pause-scenery"][aria-pressed="true"]')!.textContent).toContain('Christmas');expect(document.querySelector('[data-for="pause-time"][aria-pressed="true"]')!.textContent).toBe('Always night');
+  const {sceneryNow,timeOfDay,...rest}=c;expect(sceneryNow).toBe('christmas');expect(timeOfDay!.mode).toBe('night');expect(rest).toEqual(before);
+  expect(h.store.save).toHaveBeenCalledTimes(2);const saved=await decodeSave<VehicleState>(await encodeSave(h.store.save.mock.calls.at(-1)![0]));
+  for(const copy of [saved.campaign,saved.recovery!.campaign,(h.get('checkpoint') as GameSnapshot).campaign])expect(copy).toMatchObject({sceneryNow:'christmas',timeOfDay:{mode:'night'},elapsedS:savedAt});
+  // Shown again as chosen, and given back.
+  await h.call('action','resume');h.call<void>('tick',1016);expect(document.querySelector('#hud-clock')!.textContent).toBe('NIGHT');expect(document.querySelector('#hud-weather')!.textContent).toBe('SNOW');
+  h.game.pause();expect(document.querySelectorAll('[data-for="pause-time"]')).toHaveLength(3);await press('pause-scenery','season');await press('pause-time','cycle');
+  expect(c.sceneryNow).toBeUndefined();await h.call('action','resume');h.call<void>('tick',2032);expect(document.querySelector('#hud-weather')!.textContent).toBe('RAIN');expect(document.querySelector('#hud-clock')!.textContent).toMatch(/^\d\d:\d\d PT$/);
+  await h.call('action','restart');await settle();expect(h.game.campaign.timeOfDay!.mode).toBe('cycle');
+ });
+ it('leaves another drive\'s save alone, and keeps the change when the browser cannot save',async()=>{
+  const h=await driving(),other=withRecovery(h.call<GameSnapshot<VehicleState>>('snapshot'),null);other.campaign.runId='another-drive';h.set('saved',other);h.set('checkpoint',null);h.game.pause();h.store.save.mockClear();
+  await press('pause-scenery','christmas');expect(h.store.save).not.toHaveBeenCalled();expect(other.campaign.sceneryNow).toBeUndefined();
+  h.set('saved',h.call('snapshot'));h.store.save.mockRejectedValueOnce(new Error('Storage is full'));await press('pause-time','day');
+  expect(h.game.campaign.timeOfDay!.mode).toBe('day');expect(document.querySelector('#toast')!.textContent).toContain('Storage is full');
+ });
+ it('records what was drawn, so a replay shows the change too',async()=>{
+  const h=await driving();h.game.campaign.elapsedS=1;h.call<void>('recordReplayFrame',{throttle:0});h.game.pause();await press('pause-scenery','christmas');await press('pause-time','night');
+  h.game.campaign.elapsedS=2;h.game.campaign.worldUtcMs+=1000;h.call<void>('recordReplayFrame',{throttle:0});
+  const [first,second]=(h.get('recorder') as {snapshot():{frames:{scenery?:string;skyUtcMs?:number}[]}}).snapshot().frames.slice(-2);
+  expect(first!.scenery).toBeUndefined();expect(first!.skyUtcMs).toBeUndefined();expect(second!.scenery).toBe('christmas');expect(second!.skyUtcMs).toBe(h.game.campaign.timeOfDay!.utcMs);
  });
 });

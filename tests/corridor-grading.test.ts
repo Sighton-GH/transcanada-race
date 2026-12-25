@@ -1,4 +1,5 @@
 import { nearHighwayStructure } from '../src/world/highway-structures';
+import { linkPavementAt, lowerRoadBeside } from '../src/world/road-links';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -121,7 +122,8 @@ it('keeps streamed Hope terrain below the road and closes the gap beside it', as
       for (const offset of [-s.width / 2, 0, s.width / 2]) {
         for (const y of sample(offset)) { expect(y).toBeLessThan(s.y - FORMATION_M + .05); checked++; }
       }
-      // Just past the shoulder there is ground to drive back up on, both sides.
+      // Just past the shoulder there is ground to drive back up on, both sides (not where a real road runs through under a bridge).
+      if (s.structure === 'bridge' && linkPavementAt(route, s.x, s.z, chainage, 24).length) continue;
       for (const side of [-1, 1]) {
         const ys = sample(side * (s.width / 2 + 4));
         if (ys.length) { beside++; expect(Math.abs(Math.max(...ys) - s.y)).toBeLessThan(6); }
@@ -158,11 +160,15 @@ it('builds the other direction\'s carriageway beyond the median barrier, with gr
     for (let chainage = 40; chainage < 2400; chainage += 53) {
       if (!route.hasOppositeCarriageway(chainage)) continue;
       const s = route.sample(chainage), o = oppositeAt(route, chainage, s.width), nx = Math.cos(s.heading), nz = -Math.sin(s.heading);
-      checked++;
       // Mid-lane of the oncoming carriageway: paved, at about our road's height.
       const lane = o.centreM, x = s.x + nx * lane, z = s.z + nz * lane;
       const ys = roads.map(r => heightAt(r, x, z)).filter((y): y is number => y !== null);
-      if (ys.length) { paved++; expect(Math.abs(Math.max(...ys) - s.y)).toBeLessThan(1.5); }
+      // (Real ramps and roads pass well over or under it.)
+      const level = ys.filter(y => Math.abs(y - s.y) < 4.5);
+      // From above, a road that crosses over hides the pavement under it.
+      if (ys.length && !level.length) continue;
+      checked++;
+      if (level.length) { paved++; expect(Math.abs(Math.max(...level) - s.y)).toBeLessThan(1.5); }
       for (const t of terrain) { const y = heightAt(t, x, z); if (y !== null) expect(y).toBeLessThan(s.y - FORMATION_M + .05); }
       expect(o.centreM).toBeLessThan(crossSection(s.width).vergeLeftM);
       expect(o.vergeOuterM).toBeLessThan(o.pavedOuterM);
@@ -223,6 +229,10 @@ it('hangs a deck, pier caps, columns and abutments under bridges, below the pave
       // Overpasses, the covered tunnel and the Port Mann towers share the surface (tests/highway-structures.test.ts covers them).
       if (nearHighwayStructure(route, x, z, 2)) continue;
       const p = route.project(x, z);
+      // So do the bridges and walls of the mapped ramps and crossroads (tests/road-links.test.ts).
+      if (linkPavementAt(route, x, z, p.chainage, 4).length) continue;
+      // A wall down to a ramp right beside the highway has a parapet on it.
+      if ([-10, -5, 0, 5, 10].some(d => lowerRoadBeside(route, Math.max(0, Math.round(p.chainage / 5) * 5 + d), p.lateral > 0 ? 1 : -1) !== undefined)) continue;
       total++; if (y < p.sample.y - .25) below++; highest = Math.max(highest, y - p.sample.y);
       expect(p.sample.structure === 'bridge' || p.distance > 1, 'structure only under bridges').toBe(true);
     }
@@ -284,3 +294,14 @@ it('G06/G08 brakes on the actual Hope opening without swinging the rear around',
     expect(Math.hypot(car.speedMps,car.lateralSpeedMps)).toBeLessThan(.3);
   }finally{pilot.dispose();physics.dispose();}
 },60000);
+
+it('counts the length of a barrier from near by, so that its joints stay sharp far along the race', () => {
+  const origin = { lon: -123.27, lat: 49.37, height: 20 }, frame = new LocalFrame(origin);
+  const route = new WorldRoute({ schemaVersion: 1, id: 'synthetic-far-barrier', title: 'Synthetic far barrier', origin, sourceIds: ['synthetic'], fullRouteComplete: false, elevationStatus: 'Synthetic',
+    points: Array.from({ length: 101 }, (_, i) => i * 50).map(chainage => ({ ...frame.toGlobal({ x: chainage, y: 0, z: 0 }), chainage, width: 19.8, sourceId: 'synthetic' })) });
+  const plane = (x0: number, x1: number, z: number, y: number) => ({ positions: Float32Array.from([x0, y, -z, x0, y, z, x1, y, -z, x1, y, z]), indices: Uint32Array.of(0, 1, 2, 1, 3, 2), uvs: [0, 0, 1, 0, 0, 1, 1, 1] });
+  const { barrier } = gradeCorridor({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [4000, 4100], terrain: plane(3900, 4200, 400, -1), shoulder: plane(4000, 4100, 12, 0), opposite: () => true });
+  const along = barrier.uvs.filter((_, i) => i % 2); expect(along.length).toBeGreaterThan(8);
+  // Pieces are 2.5 m long and are counted as before, only from 900 m marks: 3,600 m here.
+  expect(Math.min(...along)).toBeCloseTo(400, 1); expect(Math.max(...along)).toBeCloseTo(500, 1);
+});

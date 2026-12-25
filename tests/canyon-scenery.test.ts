@@ -4,7 +4,7 @@ import { GROUND_TEXTURES as SCRIPT_TEXTURES, loadJson, sceneryIsCurrent, validat
 import { FOLIAGE_SPECIES } from '../src/render/coastal-foliage';
 import { RIVER_OUTER_M, inRiverWater, riverLevelAt, riverSurfacesForTile, sceneryFor, zoneAt } from '../src/world/canyon-scenery';
 import { HWY1_HOPE_CACHE_CREEK_SCENERY as SPEC } from '../src/world/generated/hwy1-hope-cache-creek-scenery';
-import { groundCoverGroups, groundMaterialAt } from '../src/world/ground-cover';
+import { groundCoverGroups, groundMaterialAt, HILL, HILL_WIDE } from '../src/world/ground-cover';
 import { WorldRoute, type RoutePackage } from '../src/world/route';
 import { GROUND_TEXTURES } from '../src/world/scenery-spec';
 import { TREE_SPECIES } from '../src/world/vegetation-spec';
@@ -63,9 +63,30 @@ describe('G19/G24 canyon scenery of the Hope to Cache Creek leg', () => {
     }
     for (let i = 0; i < 8; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j; indices.push(a, a + 1, a + 5, a + 1, a + 6, a + 5); }
     const groups = groundCoverGroups(SPEC, route, positions, indices, { x: 0, y: 0, z: 0 }, [119000, 121000]);
-    expect(Object.values(groups).reduce((n, g) => n + g.length, 0)).toBe(indices.length);
-    expect(Object.keys(groups).every(key => key in SPEC.materials)).toBe(true);
+    // Every face is drawn: near the road with one ground material, far from it as hillside, and where they meet as both.
+    const faces = (keep: (key: string) => boolean) => Object.entries(groups).filter(([key]) => keep(key)).flatMap(([, g]) => Array.from({ length: g.length / 3 }, (_, i) => g.slice(i * 3, i * 3 + 3).join())), hill = faces(key => key === HILL || key === HILL_WIDE), near = faces(key => key !== HILL && key !== HILL_WIDE);
+    expect(new Set(near).size).toBe(near.length); expect(new Set(hill).size).toBe(hill.length); expect(new Set([...near, ...hill]).size).toBe(indices.length / 3);
+    expect(Object.keys(groups).every(key => key in SPEC.materials || key === HILL || key === HILL_WIDE)).toBe(true);
+    // The part of the grid far from the road is hillside, the part beside it is not.
+    expect(Object.keys(groups).some(key => key in SPEC.materials)).toBe(true);
     expect(Object.keys(groups).length).toBeGreaterThan(1);
+  });
+
+  it('cuts blasted rock beside the road in the canyon, and grassed earth where a zone says its cuts are earth', () => {
+    const cut = at(120000, { lateralM: 20, aboveRoadM: 6 }), earth = { ...SPEC, zones: Object.fromEntries(Object.entries(SPEC.zones).map(([key, zone]) => [key, { ...zone, rockSlopeDeg: 50, talusSlopeDeg: 48, cutSlopeDeg: 46 }])) };
+    expect(groundMaterialAt(SPEC, cut, face(40, false))).toBe('interior-rock');
+    expect(groundMaterialAt(earth, cut, face(40, false))).toBe('dry-grass');
+    expect(groundMaterialAt(earth, cut, face(47, false))).toBe('interior-rock');
+  });
+
+  it('leaves no loose faces of another ground on a bank', () => {
+    const s = route.sample(120000), nx = Math.cos(s.heading), nz = -Math.sin(s.heading), positions: number[] = [], indices: number[] = [];
+    // Level grass in squares of 10 m, 60 to 140 m from the road, with one point raised: six steep faces, then a whole ridge of them.
+    const build = (raised: (i: number, j: number) => boolean) => { positions.length = indices.length = 0; for (let i = 0; i < 30; i++) for (let j = 0; j < 9; j++) { const t = route.sample(120000 + (i - 15) * 10), lateral = 60 + j * 10; positions.push(t.x + nx * lateral, s.y + (raised(i, j) ? 30 : 0), t.z + nz * lateral); } for (let i = 0; i < 29; i++) for (let j = 0; j < 8; j++) { const a = i * 9 + j; indices.push(a, a + 1, a + 9, a + 1, a + 10, a + 9); } return groundCoverGroups(SPEC, route, positions, indices, { x: 0, y: 0, z: 0 }, [119800, 120200]); };
+    expect(build((i, j) => i === 15 && j === 4)['interior-rock']).toBeUndefined();
+    expect(build((_, j) => j === 4)['interior-rock']!.length / 3).toBeGreaterThan(50);
+    // A north slope is in the shade high on the hillside, not on the bank beside the road.
+    expect(groundMaterialAt(SPEC, at(120000, { lateralM: 40, aboveRoadM: 8 }), face(20, true))).toBe('dry-grass');
   });
 
   it('derives river levels that never rise downstream and stay below the road', () => {

@@ -1380,9 +1380,10 @@ export const HWY1_KAMLOOPS_SALMON_ARM_SCENERY: ScenerySpec = { ...{
       "label": "South Thompson grass hills, pine on the cooler slopes",
       "base": "dry-grass",
       "rock": "interior-rock",
-      "rockSlopeDeg": 36,
+      "rockSlopeDeg": 46,
+      "cutSlopeDeg": 46,
       "talus": "talus",
-      "talusSlopeDeg": 31,
+      "talusSlopeDeg": 42,
       "northFacing": "open-forest",
       "northFacingMinSlopeDeg": 12
     },
@@ -1390,9 +1391,9 @@ export const HWY1_KAMLOOPS_SALMON_ARM_SCENERY: ScenerySpec = { ...{
       "label": "Interior Douglas-fir and mixed forest with fields",
       "base": "open-forest",
       "rock": "interior-rock",
-      "rockSlopeDeg": 40,
+      "rockSlopeDeg": 43,
       "talus": "talus",
-      "talusSlopeDeg": 34
+      "talusSlopeDeg": 38
     }
   },
   "stretches": [

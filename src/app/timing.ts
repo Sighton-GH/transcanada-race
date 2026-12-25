@@ -48,6 +48,16 @@ export class SimulationRate {
   }
   diagnostics() { return { recent: this.recent, lowest: this.lowest, drive: this.realMs ? this.simulatedMs / this.realMs : 1, realS: this.realMs / 1000, simulatedS: this.simulatedMs / 1000 }; }
 }
+/** The share of the time that the page's own work took since it was last asked: near 1, the processor is what the frames wait for. */
+export class ProcessorBusy {
+  private workMs = 0;
+  private sinceMs: number | null = null;
+  add(ms: number): void { this.workMs += ms; }
+  take(nowMs: number): number {
+    const share = this.sinceMs === null || nowMs <= this.sinceMs ? 0 : Math.min(1, this.workMs / (nowMs - this.sinceMs));
+    this.workMs = 0; this.sinceMs = nowMs; return share;
+  }
+}
 export class FixedClock {
   readonly stepSeconds = 1 / 120;
   private lastMs: number | null = null;

@@ -89,6 +89,13 @@ function tileSurface(offsetX:number):{surface:SurfaceMesh;uvs:number[]}{
  const indices=new Uint32Array([0,1,2,1,3,2]);
  return {surface:{positions,indices},uvs:[offsetX,0,offsetX+12.5,0,offsetX,14,offsetX+12.5,14]};
 }
+/** A tile big enough in triangles for the parts on both sides of a 600 m cell line to stay apart. */
+function denseTileSurface(offsetX:number):{surface:SurfaceMesh;uvs:number[]}{
+ const n=48,positions:number[]=[],indices:number[]=[],uvs:number[]=[];
+ for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){const x=offsetX+c*.25,z=r*.25;positions.push(x,.25+.1*r+.02*c,z);uvs.push(x,z);}
+ for(let r=0;r<n;r++)for(let c=0;c<n;c++){const a=r*(n+1)+c,b=a+n+1;indices.push(a,a+1,b,a+1,b+1,b);}
+ return {surface:{positions:new Float32Array(positions),indices:new Uint32Array(indices)},uvs};
+}
 function pointKey(positions:ArrayLike<number>,vertex:number):string{
  return `${positions[vertex*3]},${positions[vertex*3+1]},${positions[vertex*3+2]}`;
 }
@@ -119,7 +126,7 @@ function installed(scene:Scene,id:string,kind:'road'|'terrain'|'shoulder'|'rail'
 
 describe('G03/G15/G22 streamed surface render installer',()=>{
  it('installs and reclaims precomputed rail partitions with the same geometry as direct install',()=>{
-  const {scene,world}=worldFixture(QUALITY.High,'streamed'),{surface,uvs}=tileSurface(594);
+  const {scene,world}=worldFixture(QUALITY.High,'streamed'),{surface,uvs}=denseTileSurface(594);
   const parts=partitionStreamedSurface('rail',surface.positions,surface.indices,uvs);
   const disposeStaged=world.installStreamedSurface('staged-rail','rail',surface,uvs,undefined,parts);
   const disposeDirect=world.installStreamedSurface('direct-rail','rail',surface,uvs);
@@ -135,6 +142,16 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   disposeDirect();
   expect(installed(scene,'staged-rail','rail')).toHaveLength(0);
   expect(installed(scene,'direct-rail','rail')).toHaveLength(0);
+ });
+
+ it('G12 draws small neighbouring parts together, and keeps every triangle and big parts apart',()=>{
+  // Ground cover in scraps: one small quad in each of 16 cells, 600 m apart.
+  const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
+  for(let r=0;r<4;r++)for(let c=0;c<4;c++){const n=positions.length/3,x=c*600+50,z=r*600+50;positions.push(x,0,z,x+9,0,z,x,1,z+9,x+9,1,z+9);uvs.push(x,z,x+9,z,x,z+9,x+9,z+9);indices.push(n,n+1,n+2,n+1,n+3,n+2);}
+  const scraps=partitionStreamedSurface('terrain',positions,indices,uvs);
+  expect(scraps).toHaveLength(1);expect(scraps.flatMap(part=>triangleKeys(part.positions,part.indices)).sort()).toEqual(triangleKeys(positions,indices));
+  expect(scraps[0]!.normals).toHaveLength(scraps[0]!.positions.length);for(let v=0;v*3<scraps[0]!.positions.length;v++)expect([scraps[0]!.uvs[v*2],scraps[0]!.uvs[v*2+1]]).toEqual([scraps[0]!.positions[v*3],scraps[0]!.positions[v*3+2]]);
+  const dense=denseTileSurface(594);expect(partitionStreamedSurface('terrain',dense.surface.positions,dense.surface.indices,dense.uvs)).toHaveLength(2);
  });
 
  it('G03/G06 draws bridge concrete with its authored faces: a deck underside faces down, a fascia faces out',()=>{
@@ -316,7 +333,7 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
  it('installs exact typed triangles and UVs under a nonzero root, then removes only the owning tile',()=>{
   const {scene,world}=worldFixture();
   world.useStreamedSurfaces();world.root.position.set(120,15,-30);
-  const first=tileSurface(595),second=tileSurface(500);
+  const first=denseTileSurface(595),second=tileSurface(500);
   const firstPositions=Array.from(first.surface.positions),firstIndices=Array.from(first.surface.indices),firstUvs=Array.from(first.uvs);
   const disposeFirst=world.installStreamedSurface('tile-a','road',first.surface,first.uvs);
   world.installStreamedSurface('tile-b','road',second.surface,second.uvs);
@@ -391,29 +408,25 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
 it('G29 anchors Hope trees to resident terrain and retires them with their tile',()=>{
  const route=Object.assign(syntheticRoute(),{id:'nrn-bc-hope-offline-v1',endsAtHope:true});
  const {world}=worldFixture(QUALITY.Minimum,'streamed',route);
- const trunk=world.trees.find(tree=>tree.name==='forest-trunks')!;
  const install=(from:number,to:number,y:number)=>{
   const positions=new Float32Array([0,3,-150,to-from,3,-150,0,3,150,to-from,3,150]);
   return world.installStreamedSurface('test-'+from,'terrain',{positions,indices:new Uint32Array([0,2,1,1,2,3]),interval:[from,to]},[0,0,1,0,0,1,1,1],{x:from,y,z:0});
  };
- const roots=()=>trunk.thinInstanceGetWorldMatrices().map(matrix=>{
-  const m=matrix.asArray();
-  return {x:m[12]!,y:m[13]!-10*m[5]!,z:m[14]!};
- });
- expect(trunk.isEnabled()).toBe(false);
+ const roots=()=>world.forest.standing.map(({x,y,z})=>({x,y,z}));
+ expect(roots()).toEqual([]);
  const releaseWest=install(0,100,20),west=roots();
  expect(west.length).toBeGreaterThan(20);
  expect(world.treeCount).toBe(west.length);
- expect(west.every(p=>p.x>=0&&p.x<100&&Math.abs(p.z)>14&&Math.abs(p.y-22.7)<.001)).toBe(true);
+ expect(west.every(p=>p.x>=0&&p.x<100&&Math.abs(p.z)>14&&Math.abs(p.y-23)<.001)).toBe(true);
  const releaseEast=install(100,200,45);
  expect(roots().length).toBeGreaterThan(west.length);
  releaseWest();
  const east=roots();
  expect(east.length).toBeGreaterThan(20);
- expect(east.every(p=>p.x>=100&&Math.abs(p.y-47.7)<.001)).toBe(true);
+ expect(east.every(p=>p.x>=100&&Math.abs(p.y-48)<.001)).toBe(true);
  releaseEast();
  expect(world.treeCount).toBe(0);
- expect(trunk.isEnabled()).toBe(false);
+ expect(roots()).toEqual([]);
  const release=install(0,100,20);
  expect(roots()).toEqual(west);
  release();world.dispose();
@@ -435,7 +448,6 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
  const tiles=JSON.parse(readFileSync(join(hopeWorld!,'stream-pilot/manifest.json'),'utf8')).tiles;
  expect(tiles).toHaveLength(78);
  const {world}=worldFixture(QUALITY.Minimum,'streamed',route,bootstrap);
- const trunk=world.trees.find(tree=>tree.name==='forest-trunks')!;
  const terrain=new Map<string,{sampler:InstanceType<typeof SurfaceSampler>;x:number;y:number;z:number}>();
  const noCollision={addSurface:()=>({}),removeSurface:()=>{}} as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
  vi.stubGlobal('fetch',fetcher);
@@ -457,15 +469,15 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
    expect(terrain.has(tile.id)).toBe(true);
    expect(terrain.size).toBeLessThanOrEqual(2);
    world.update(0,0,'summer',route.sample(chainage));
-   const roots=trunk.thinInstanceGetWorldMatrices();
+   const roots=world.forest.standing;
    expect(roots.length).toBe(world.treeCount);
    expect(roots.length).toBeGreaterThan(0);
    expect(roots.length).toBeLessThanOrEqual(QUALITY.Minimum.trees);
-   for(const matrix of roots){
-    const m=matrix.asArray(),height=m[13]!-10*m[5]!+.3;
+   for(const tree of roots){
+    const height=tree.y;
     let error=Infinity;
     for(const t of terrain.values()){
-     const ground=t.sampler.sampleHeight(m[12]!-t.x,m[14]!-t.z);
+     const ground=t.sampler.sampleHeight(tree.x-t.x,tree.z-t.z);
      if(ground!==undefined)error=Math.min(error,Math.abs(height-ground-t.y));
     }
     worst=Math.max(worst,error);checked++;

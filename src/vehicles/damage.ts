@@ -1,6 +1,7 @@
 import { WHEEL_IDS, type DamageState, type VehicleState } from './types';
 import { cancelService } from './service';
 import { damageScore } from './limp';
+import { restoreWear } from './wear';
 import { updateTotalled, type TotalledCause } from './totalled';
 
 export function createDamageState(): DamageState {
@@ -46,20 +47,25 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): Tota
   }
   return updateTotalled(state, event);
 }
-/** Free station repair: requires an actual station and a stopped vehicle; never repairs on collision. */
+/** Free station repair of crash damage: requires an actual station and a stopped vehicle. Worn parts stay worn (wear.ts). */
 export function repairVehicle(state: VehicleState, atStation: boolean): boolean {
   if (!atStation || state.destroyed || Math.abs(state.speedMps) > 0.5 || Math.abs(state.lateralSpeedMps) > 0.5) return false;
-  restoreCondition(state);
-  return true;
+  return restoreDamage(state);
 }
 /**
- * Puts a car that is not totalled back to as-new condition (a completed paid repair and the
- * station repair both end here). A totalled car is only recovered by restoring a checkpoint.
+ * Takes all crash damage off a car that is not totalled (a completed paid repair and the station
+ * repair both end here). A totalled car is only recovered by restoring a checkpoint.
  */
-export function restoreCondition(state: VehicleState): boolean {
+export function restoreDamage(state: VehicleState): boolean {
   if (state.destroyed) return false;
   state.damage = createDamageState();
-  for (const id of WHEEL_IDS) { state.wheels[id].wear = 0; state.wheels[id].temperatureC = 25; }
+  for (const id of WHEEL_IDS) state.wheels[id].temperatureC = 25;
   state.temperatureC = Math.min(state.temperatureC, 90);
+  return true;
+}
+/** As new: no crash damage and no wear. */
+export function restoreCondition(state: VehicleState): boolean {
+  if (!restoreDamage(state)) return false;
+  restoreWear(state);
   return true;
 }

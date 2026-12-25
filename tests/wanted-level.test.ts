@@ -16,6 +16,12 @@ function run(state: PursuitState, seconds: number, player: PlayerTelemetry, cloc
 const offences = (state: PursuitState) => state.wanted!.offences;
 
 describe('wanted level: offences start a chase past a threshold', () => {
+  it('counts the rest at once when speeding that has counted goes on to twice or three times the limit', () => {
+    const state = createPursuit('balanced'); run(state, SPEEDING_GRACE_S + .1, cruise(LIMIT * 1.6)); expect(offences(state)).toBe(1);
+    run(state, .1, cruise(LIMIT * 2.1)); expect(offences(state)).toBe(2); run(state, .1, cruise(LIMIT * 3.1)); expect(offences(state)).toBe(3);
+    // Slower and faster again within the same stretch adds nothing.
+    run(state, 2, cruise(LIMIT * 1.7)); run(state, 2, cruise(LIMIT * 3.2)); expect(offences(state)).toBe(3);
+  });
   it('speeding counts once past the grace time, then again after each repeat, and only well over the limit', () => {
     const legal = createPursuit('balanced'), speeding = createPursuit('balanced');
     run(legal, 120, cruise(LIMIT * 1.45));

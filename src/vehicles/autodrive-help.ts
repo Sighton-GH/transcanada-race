@@ -8,8 +8,12 @@ import type { VehicleDefinition } from './types';
 export const AUTODRIVE_HELP = {
   /** Tyre grip and cornering stiffness, times the car's own. */
   grip: 1.5, stiffness: 4,
-  /** Downforce area added, m2, and springs and dampers times the car's own, to carry it. */
-  downforceAreaM2: 12, springs: 4, dampers: 2.5,
+  /**
+   * Downforce area added, m2, and springs and dampers times the car's own, to carry it. With springs only 4 times as stiff
+   * the downforce pressed the car's floor towards the road, and the driver held about 380 km/h on every straight, with power
+   * to spare, to keep the floor clear of the bumps. At 8 the floor stays 13 cm up at 430 km/h and the engine sets the speed.
+   */
+  downforceAreaM2: 12, springs: 8, dampers: 3.5,
   /** Most a wheel carries then, times the car's weight: the downforce alone is several times that weight at speed. */
   wheelLoadLimit: 4,
   /** Seconds over which it comes in, and fades after the player takes the wheel, so that the car never changes in a step:

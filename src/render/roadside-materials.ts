@@ -1,3 +1,5 @@
+import {lightPlainly} from './plain-light';
+import {drawThinLines} from './thin-lines';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
@@ -15,7 +17,7 @@ export function flatSurface(scene:Scene,name:string,albedo:Readonly<{r:number;g:
  const material=new PBRMaterial(name,scene);
  material.albedoColor=new Color3(albedo.r,albedo.g,albedo.b);material.metallic=0;material.roughness=roughness;material.enableSpecularAntiAliasing=true;
  const minimumMaterial=new StandardMaterial(`${name}-minimum-lit-diffuse`,scene);
- minimumMaterial.diffuseColor=material.albedoColor;minimumMaterial.specularColor=Color3.Black();
+ minimumMaterial.diffuseColor=material.albedoColor;minimumMaterial.specularColor=Color3.Black();lightPlainly(minimumMaterial,roughness<.3);
  let disposed=false;
  return {material,minimumMaterial,textures:[],setDetail:()=>{},dispose:()=>{if(disposed)return;disposed=true;material.dispose();minimumMaterial.dispose();}};
 }
@@ -29,6 +31,12 @@ export function concreteBarrierSurface(scene:Scene):ScannedSurface {
 export const GALVANISED_ALBEDO = Object.freeze({r: .5, g: .51, b: .52});
 export function steelRailSurface(scene:Scene):ScannedSurface {
  return flatSurface(scene,'galvanised-steel-rail',GALVANISED_ALBEDO,.55);
+}
+
+/** The same steel for bridge cables, which keep a steady line from far off (thin-lines.ts). */
+export function thinSteelSurface(scene:Scene):ScannedSurface {
+ const surface=flatSurface(scene,'galvanised-steel-cable',GALVANISED_ALBEDO,.55);
+ drawThinLines(surface.material);drawThinLines(surface.minimumMaterial);return surface;
 }
 
 /** Road sign backs, posts and cantilever poles: the same galvanised steel, drawn from

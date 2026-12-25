@@ -1,10 +1,20 @@
 import { createVehicleState } from '../vehicles/state';
+import { validSupportTruck } from '../vehicles/service';
 import type { VehicleState, WheelId } from '../vehicles/types';
 import type { ReplayVehicle, ReplayVehiclePresentation } from '../race/replay';
 
 export function captureVehiclePresentation(vehicle: VehicleState): ReplayVehiclePresentation {
   return structuredClone({ cosmetics: vehicle.cosmetics, damage: vehicle.damage, service: vehicle.service, accelerationMps2: vehicle.accelerationMps2,
     fuelL: vehicle.fuelL, batteryKwh: vehicle.batteryKwh, nitro: vehicle.nitro, temperatureC: vehicle.temperatureC, brakeTemperatureC: vehicle.brakeTemperatureC });
+}
+
+/**
+ * What a replay needs of traffic and police: pose, paint, lamps, speed and what is broken. Their wheels, springs and engine
+ * note follow from those, so a busy road does not shorten the replay.
+ */
+export function briefRecord(recorded: ReplayVehicle, vehicle: VehicleState): ReplayVehicle {
+  const { wheels, ...parts } = vehicle.damage, whole = Object.values(parts).every(share => !share) && Object.values(wheels).every(share => !share);
+  const brief: ReplayVehicle = { ...recorded, braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; return brief;
 }
 
 /** Recorded state or deterministic legacy defaults; never the live paused car. */
@@ -15,7 +25,11 @@ export function replayVehicleState(record: ReplayVehicle): VehicleState {
   if (record.presentation) {
     const p = record.presentation;
     vehicle.cosmetics = structuredClone(p.cosmetics); vehicle.damage = structuredClone(p.damage); vehicle.service = structuredClone(p.service);
+    if (!validSupportTruck(vehicle.service.truck)) delete vehicle.service.truck;
     for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle[key] = p[key];
+  } else {
+    if (record.braking) vehicle.accelerationMps2 = -2;
+    if (record.hurt) vehicle.damage = structuredClone(record.hurt);
   }
   if (record.rotation) vehicle.rotation = { ...record.rotation }; else delete vehicle.rotation;
   if (record.sound) { vehicle.engineRpm = record.sound.rpm; vehicle.gear = record.sound.gear; vehicle.turboSpool = record.sound.turbo; vehicle.nitroActive = record.sound.nitro; }

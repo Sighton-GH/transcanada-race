@@ -1,11 +1,16 @@
 import type { WalletState } from './wallet';
 import type { TrafficState, TrafficLane } from '../ai/traffic';
 import type { WorldActorsState } from '../ai/world-actors';
+import type { RoadShape } from '../ai/rival-pace';
+import type { LaneClosures } from '../ai/lane-closures';
+import type { RoadScenePlan } from '../world/road-scenes';
 import type { VehicleState } from '../vehicles/types';
 import type { CalgaryArrival, CalgaryBoardingBay } from './calgary-boarding';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 /** A dressing of the scenery that is not a season. Christmas is always a winter; it changes what is drawn, never grip or collision. */
 export type SceneryMode = 'christmas';
+/** The sun and sky that are drawn: a day and night that pass quickly, or one of them held. */
+export type TimeOfDayMode = 'cycle' | 'day' | 'night';
 export type WeatherKind = 'clear' | 'rain' | 'fog' | 'snow';
 export type PursuitDifficulty = 'relaxed' | 'balanced' | 'relentless';
 export type CampaignStatus = 'racing' | 'coverage-end' | 'restart-required' | 'finale' | 'cinematic' | 'finished';
@@ -37,15 +42,19 @@ export interface WantedState {
   total: number;
   /** Bumped on each offence or escape, so the HUD can announce it once. */
   serial: number;
-  lastEvent: OffenceKind | 'escaped' | 'cleared' | null;
+  lastEvent: OffenceKind | 'chase' | 'escaped' | 'cleared' | null;
   /** Seconds the player has been in each ongoing offence (negative while waiting for a repeat). */
   speedingS: number; wrongWayS: number; evadingS: number;
+  /** Offences the speeding going on now has counted for (more the faster), so that going faster still adds the rest at once. */
+  speedingCount?: number;
   /** Seconds before another collision can count, so one crash is one offence. */
   collisionCooldownS: number;
   /** Clean driving towards forgiving one offence, and time out of police sight during a chase. */
   fadeS: number; unseenS: number;
   /** Police have seen the player since this chase began, so losing them can end it. */
   spotted: boolean;
+  /** Seconds left after an escape in which a passing patrol does not start a new chase on sight. */
+  graceS?: number;
 }
 export interface WeatherState {
   kind: WeatherKind; target: WeatherKind; intensity: number; wetness: number; fog: number;
@@ -92,8 +101,16 @@ export interface CampaignState {
   wallet?: WalletState;
   /** Optional v1 extension: the standing start (src/race/race-start.ts). Absent means the race has started. */
   start?: RaceStartState;
-  /** Optional v1 extension: special scenery. Absent means the scenery of the season. */
+  /** Optional v1 extension: special scenery the drive began with. Absent means the scenery of the season. */
   scenery?: SceneryMode;
+  /** Optional v1 extension: scenery picked during the drive (src/race/drive-look.ts), over the one it began with. */
+  sceneryNow?: 'season' | SceneryMode;
+  /** Optional v1 extension: the weather follows the region the car is in (src/race/regional-weather.ts). Absent in drives from before it, whose weather goes on as it did. */
+  weatherModel?: 'regional';
+  /** Optional v1 extension: the time drawn at `atS` of the drive, and how it goes on. Absent means the drive's own clock. */
+  timeOfDay?: { mode: TimeOfDayMode; utcMs: number; atS: number };
+  /** Optional v1 extension: where the roadworks and crash scenes of this drive are (src/world/road-scenes.ts). Absent means none. */
+  roadScenes?: RoadScenePlan;
 }
 /** Time the field has spent on the start grid; GO is given at `START_HOLD_S`. */
 export interface RaceStartState { heldS: number }
@@ -105,13 +122,18 @@ export interface RouteMetadata {
   placeCheckpoints?: ReadonlyArray<{ id: string; name: string; startM: number }>;
   /** Longitude of the section, for its local time of day. */
   longitudeDeg?: number;
-  region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number; servicePointsM?: readonly number[];
+  region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number;
+  /** Vehicles per km each way at midday here, and the share of them this device is given (src/ai/traffic-density.ts). */
+  trafficPerKm?: number; trafficScale?: number; /** Vehicles the physics has room for besides the player's. */ trafficBodies?: number; /** Share of the traffic at this graphics level. */ trafficShare?: number;
+  servicePointsM?: readonly number[];
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
   /** True only when ALL intervening route packages and collision surfaces are validated. */
   progressIsContinuous?: boolean;
   /** Centreline curvature (1/m) at a local chainage, so far-off rivals slow for bends (src/ai/rival-pace.ts). */
-  curvatureAt?: (progressM: number) => number;
+  curvatureAt?: RoadShape;
+  /** Roadworks and crash scenes of this drive, as every driver takes them into account (src/ai/lane-closures.ts). */
+  laneClosures?: LaneClosures;
   /** Near rivals already advanced by Rapier this tick; never integrate them twice. */
   physicalRivalIds?: ReadonlySet<string>;
   /** Actors advanced once by the world manager/shared physics, excluded from coarse traffic integration. */
@@ -151,6 +173,10 @@ export interface CampaignOptions {
   initialWeather?: WeatherKind;
   /** Special scenery; Christmas sets the season to winter. */
   scenery?: SceneryMode;
+  /** Weather that follows the region the car is in. */
+  weatherModel?: 'regional';
+  /** Absent: the sun follows the drive's own clock. */
+  timeOfDay?: TimeOfDayMode;
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
   /** Money carried over from the previous stage. */

@@ -2,7 +2,7 @@ import type { VehicleState } from '../vehicles';
 
 type PosedState = Pick<VehicleState, 'position' | 'heading' | 'rotation'>;
 /** Anything drawn while driving that moves with the fixed step (the helicopter, the support truck). */
-export interface MovingPose { x: number; y: number; z: number; heading: number }
+export interface MovingPose { x: number; y: number; z: number; heading: number; rotation?: VehicleState['rotation'] }
 
 /** What the renderer asks for the bodies of the current frame. */
 export type BodyPresenter = Pick<DrivePresentation, 'present' | 'presentPose'>;
@@ -108,7 +108,7 @@ export class DrivePresentation {
     if (this.stamp % 120 === 0) for (const [id, track] of this.tracks) if (this.stamp - track.seen > KEPT) this.tracks.delete(id);
   }
   /** After record(), for something that moves with the step but is not a physical car. */
-  recordPose(id: string, pose: Readonly<MovingPose>) { this.push(id, pose.x, pose.y, pose.z, pose.heading, undefined); }
+  recordPose(id: string, pose: Readonly<MovingPose>) { this.push(id, pose.x, pose.y, pose.z, pose.heading, pose.rotation); }
   private push(id: string, x: number, y: number, z: number, heading: number, rotation: VehicleState['rotation']) {
     const track = this.track(id);
     // It was away for a while (demoted and promoted again): do not blend across the gap.
@@ -156,6 +156,6 @@ export class DrivePresentation {
   /** The helicopter's or support truck's pose in the current frame. */
   presentPose(id: string): MovingPose | null {
     const pose = this.shown === null ? null : this.tracks.get(id)?.sample(this.shown);
-    return pose ? { ...pose.position, heading: pose.heading } : null;
+    return pose ? { ...pose.position, heading: pose.heading, ...(pose.rotation ? { rotation: pose.rotation } : {}) } : null;
   }
 }

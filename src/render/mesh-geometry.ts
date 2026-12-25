@@ -1,5 +1,6 @@
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+import {THIN_LINE_U} from '../world/thin-members';
 
 /** Source/collision surfaces use mathematical upward winding. Babylon's default
  * left-handed renderer requires the opposite order. Never mutate collision data. */
@@ -8,9 +9,13 @@ export function visualIndices(source: ArrayLike<number>): number[] {
  for(let i=0;i<source.length;i+=3)result.push(source[i]!,source[i+2]!,source[i+1]!);
  return result;
 }
-export interface RenderPartition {key:string;positions:number[]|Float32Array;indices:number[]|Uint16Array|Uint32Array;normals:number[]|Float32Array;uvs:number[]|Float32Array;colors:number[]|Float32Array;}
+export interface RenderPartition {key:string;positions:number[]|Float32Array;indices:number[]|Uint16Array|Uint32Array;normals:number[]|Float32Array;uvs:number[]|Float32Array;colors:number[]|Float32Array;
+ /** Ground only: where each vertex lies on the ground map (src/world/land-place.ts). */
+ land?:Float32Array;}
 export interface PartitionLists {key:string;positions:number[];indices:number[];normals:number[];uvs:number[];colors:number[];}
 export const SURFACE_PARTITION_METRES=600;
+/** Render partitions with this in front of their key hold thin members only. */
+export const THIN_PARTITION='thin:';
 /** Native raster rows and route rows can run in opposite directions. Heightfield
  * faces must be oriented from their coordinates, not from an assumed row order. */
 export function upwardVisualIndices(positions:ArrayLike<number>,source:ArrayLike<number>):number[] {
@@ -38,6 +43,11 @@ export function smoothSurfaceNormals(positions:ArrayLike<number>,indices:readonl
  }
  return normals;
 }
+/** The same buffers as typed arrays: handed over without a copy, and uploaded without a conversion. */
+export function packPartition(part:RenderPartition):RenderPartition {
+ return {key:part.key,positions:Float32Array.from(part.positions),normals:Float32Array.from(part.normals),uvs:Float32Array.from(part.uvs),
+  colors:Float32Array.from(part.colors),indices:part.positions.length/3<=65_535?Uint16Array.from(part.indices):Uint32Array.from(part.indices)};
+}
 /** For every vertex, the first one at the same place (to 0.01 mm). An open-addressed table of whole numbers: text keys took most of a tile's drawing preparation. */
 function coincidentVertices(positions:ArrayLike<number>):Int32Array {
  const count=Math.floor(positions.length/3),size=1<<Math.max(4,Math.ceil(Math.log2(count*2+1))),table=new Int32Array(size).fill(-1),grid=new Float64Array(count*3),first=new Int32Array(count);
@@ -56,11 +66,13 @@ function coincidentVertices(positions:ArrayLike<number>):Int32Array {
 }
 /** Preserve every source triangle and its globally computed smooth normals while
  * giving the renderer small spatial bounds that it can actually cull. */
-export function partitionSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):PartitionLists[] {
+export function partitionSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES,normals?:readonly number[]):PartitionLists[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
  const indices=upwardVisualIndices(positions,sourceIndices);
- return groupPartitions(positions,indices,smoothSurfaceNormals(positions,indices),uvs,colors,sizeM);
+ return groupPartitions(positions,indices,normals??smoothSurfaceNormals(positions,indices),uvs,colors,sizeM,false);
 }
+/** Normals of a whole ground surface, for drawing it in parts by ground cover: with normals of its own each part met the next along a crease. */
+export function groundNormals(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>):number[] {return smoothSurfaceNormals(positions,upwardVisualIndices(positions,sourceIndices));}
 /** Per-vertex normals summed over the triangles that use each vertex index only (no welding by
  * position), for the renderer's facing: a face with its own vertices stays flat, and the two
  * windings of a double-sided face keep opposite normals instead of cancelling. */
@@ -81,23 +93,24 @@ export function flatSurfaceNormals(positions:ArrayLike<number>,indices:readonly 
  * authored with outward faces, most with both windings. A heightfield partition would turn
  * every face up, so a deck's underside (and a tunnel's crown) could not be seen from below.
  * Keep the authored facing instead (reversed for Babylon, as visualIndices) with flat normals. */
-export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES):PartitionLists[] {
+export function partitionSolidSurface(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[],sizeM=SURFACE_PARTITION_METRES,thin=false):PartitionLists[] {
  if(!Number.isFinite(sizeM)||sizeM<=0)throw new Error('Invalid render partition size');
  const indices=visualIndices(sourceIndices);
- return groupPartitions(positions,indices,flatSurfaceNormals(positions,indices),uvs,colors,sizeM);
+ return groupPartitions(positions,indices,flatSurfaceNormals(positions,indices),uvs,colors,sizeM,thin);
 }
 /** Streamed surface kinds (src/render/world.ts) that are solid structures rather than ground. */
 export const SOLID_SURFACE_KINDS:ReadonlySet<string>=new Set(['barrier','rail','structure','sign','sign-metal']);
-/** Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
-export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[]):PartitionLists[] {
- return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors):partitionSurface(positions,sourceIndices,uvs,colors);
+/** Only steel has thin members: gravel counts its texture in ground metres, which are just as far below nought in the west of a section.
+ * Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
+export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[],normals?:readonly number[]):PartitionLists[] {
+ return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors,undefined,kind==='rail'):partitionSurface(positions,sourceIndices,uvs,colors,undefined,normals);
 }
-function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number):PartitionLists[] {
+function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number,thin=false):PartitionLists[] {
  const groups=new Map<string,{mesh:PartitionLists;vertices:Map<number,number>}>();
  for(let i=0;i<indices.length;i+=3){
   const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
   const x=(positions[a*3]!+positions[b*3]!+positions[c*3]!)/3,z=(positions[a*3+2]!+positions[b*3+2]!+positions[c*3+2]!)/3;
-  const key=`${Math.floor(x/sizeM)},${Math.floor(z/sizeM)}`;
+  const key=`${thin&&uvs[a*2]!<THIN_LINE_U?THIN_PARTITION:''}${Math.floor(x/sizeM)},${Math.floor(z/sizeM)}`;
   let group=groups.get(key);if(!group){group={mesh:{key,positions:[],indices:[],normals:[],uvs:[],colors:[]},vertices:new Map()};groups.set(key,group);}
   for(const vertex of [a,b,c]){
    let local=group.vertices.get(vertex);
@@ -109,7 +122,31 @@ function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],n
    group.mesh.indices.push(local);
   }
  }
- return [...groups.values()].map(group=>group.mesh);
+ return joinSmallPartitions([...groups.values()].map(group=>group.mesh));
+}
+/** A part of fewer triangles than this costs more to send as a draw of its own than it saves by being left out when out of sight. */
+export const SMALL_PARTITION_TRIANGLES=700;
+/**
+ * Joins the small parts of a surface with the small ones beside them: a square of four cells becomes one part, then
+ * four of those. A tile's ground is split by cell and by cover, and most of the 300 pieces of three mountain tiles
+ * held a few dozen triangles: 200 draws a frame for less than one percent of the picture. Parts big enough to be
+ * worth leaving out when they are behind the camera stay as they are.
+ */
+function joinSmallPartitions(parts:PartitionLists[]):PartitionLists[] {
+ const place=({key}:PartitionLists,step:number)=>{const thin=key.startsWith(THIN_PARTITION)?THIN_PARTITION:'';return thin+key.slice(thin.length).split(',').map(at=>Math.floor(Number(at)/step)).join(',');};
+ for(const step of [2,4]){
+  const kept:PartitionLists[]=[],small=new Map<string,PartitionLists>();
+  for(const part of parts){
+   if(part.indices.length/3>=SMALL_PARTITION_TRIANGLES){kept.push(part);continue;}
+   const at=place(part,step),into=small.get(at);if(!into){small.set(at,part);kept.push(part);continue;}
+   const first=into.positions.length/3;
+   for(const list of ['positions','normals','uvs','colors'] as const)for(const value of part[list])into[list].push(value);
+   for(const index of part.indices)into.indices.push(index+first);
+   if(into.indices.length/3>=SMALL_PARTITION_TRIANGLES)small.delete(at);
+  }
+  parts=kept;
+ }
+ return parts;
 }
 
 /** Batch material-compatible geometry inside a rig node. Wheels keep their own
