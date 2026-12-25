@@ -74,12 +74,12 @@ function truckLateralTarget(truck: Pick<SupportTruckState, 'side'>, road: Suppor
  * the drawn pose). Returns the partner the service state machine checks the link against.
  */
 export function stepSupportTruck(state: VehicleState, road: SupportTruckRoad, dt: number): NonNullable<VehicleEnvironment['service']> | undefined {
-  const service = state.service, car = getVehicleDefinition(state.definitionId), carSpeed = Math.max(0, state.speedMps);
+  const service = state.service, car = getVehicleDefinition(state.definitionId), carSpeed = state.speedMps;
   const onRoad = service.mode === 'mobile' && TRUCK_ON_ROAD.includes(service.phase);
   if (!service.truck) {
     if (!onRoad) return undefined;
     const side = supportTruckSide(road, car.widthM);
-    service.truck = { gapM: -SUPPORT_TRUCK.joinBehindM, speedMps: Math.min(SUPPORT_TRUCK.topSpeedMps, carSpeed), side, lateralM: 0, x: 0, y: 0, z: 0, heading: 0, boom: 0 };
+    service.truck = { gapM: -SUPPORT_TRUCK.joinBehindM, speedMps: Math.max(0, Math.min(SUPPORT_TRUCK.topSpeedMps, carSpeed)), side, lateralM: 0, x: 0, y: 0, z: 0, heading: 0, boom: 0 };
     service.truck.lateralM = truckLateralTarget(service.truck, road, car.widthM);
   }
   const truck = service.truck;
@@ -96,16 +96,17 @@ export function stepSupportTruck(state: VehicleState, road: SupportTruckRoad, dt
     if (room < -2 || room > 80) continue;
     want = Math.min(want, Math.max(0, other.speedMps + .4 * (room - SUPPORT_TRUCK.followGapM)));
   }
+  const ahead = want;
   want = Math.min(SUPPORT_TRUCK.topSpeedMps, Math.max(0, want));
-  // Rolled past a car that braked to a stop: it backs up beside it, unless somebody stands behind it.
+  // Rolled past a car that braked to a stop or backs away: it backs up beside it, no faster than it can, unless somebody stands behind it.
   if (onRoad && carSpeed < 1 && truck.gapM > SUPPORT_TRUCK.reverseFromM && !(road.others ?? []).some(other => {
     const room = truck.gapM - other.gapM - (SUPPORT_TRUCK.lengthM + other.lengthM) / 2;
     return room > -2 && room < 2 && Math.abs(other.lateralM - truck.lateralM) <= laneHalf + other.widthM / 2 + .3;
-  })) want = -Math.min(SUPPORT_TRUCK.reverseMps, truck.gapM * SUPPORT_TRUCK.closingGain);
+  })) want = Math.max(-SUPPORT_TRUCK.reverseMps, Math.min(ahead, -truck.gapM * SUPPORT_TRUCK.closingGain));
   const wasAcross = truck.lateralM;
   truck.speedMps += Math.max(-SUPPORT_TRUCK.brakeMps2 * dt, Math.min(SUPPORT_TRUCK.accelerationMps2 * dt, want - truck.speedMps));
   truck.gapM += (truck.speedMps - carSpeed) * dt;
-  if (onRoad && truck.gapM < -SUPPORT_TRUCK.joinBehindM) { truck.gapM = -SUPPORT_TRUCK.joinBehindM; truck.speedMps = Math.min(SUPPORT_TRUCK.topSpeedMps, carSpeed); }
+  if (onRoad && truck.gapM < -SUPPORT_TRUCK.joinBehindM) { truck.gapM = -SUPPORT_TRUCK.joinBehindM; truck.speedMps = Math.max(0, Math.min(SUPPORT_TRUCK.topSpeedMps, carSpeed)); }
   // Behind a car it has finished with, it stays in its own lane instead of copying where the car goes.
   const past = !onRoad && truck.gapM < -SUPPORT_TRUCK.lengthM, shift = 2.2 * dt;
   const lateral = past ? Math.min(road.rightLimitM - laneHalf, Math.max(road.leftLimitM + laneHalf, truck.lateralM)) : truckLateralTarget(truck, road, car.widthM);
@@ -194,6 +195,7 @@ export function stepService(state: VehicleState, environment: VehicleEnvironment
     if (!partner?.partnerPresent || partner.resource !== service.resource || partner.distanceM > 10 || Math.abs(partner.relativeSpeedMps) > 3 || (service.mode === 'stationary' && (!partner.atStation || Math.abs(state.speedMps) > 0.5))) {
       const truck = service.mode === 'mobile' && partner?.partnerPresent;
       cancelService(state, truck && partner.relativeSpeedMps < -3 ? `The ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck could not keep up. Stay under ${Math.round(SUPPORT_TRUCK.topSpeedMps * 3.6)} km/h until it is done.`
+        : truck && state.speedMps < -.5 ? `You backed away from the ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck. Call it again when ready.`
         : truck && partner.relativeSpeedMps > 3 ? `You slowed too sharply for the ${service.resource === 'electric' ? 'charging' : 'refuelling'} truck. Call it again when ready.`
           : service.mode === 'mobile' ? 'The service truck lost the link. Call it again when ready.' : 'Station service interrupted. Stop beside the pumps.');
       return;

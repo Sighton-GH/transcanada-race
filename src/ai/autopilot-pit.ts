@@ -113,6 +113,8 @@ export class PitPlanner {
   /** The station it is pulling in at, and where it is in the stop. */
   station: FuelStation | null = null;
   phase: PitPhase | null = null;
+  /** The car its fuel use was measured on. */
+  private carId: string | null = null;
   private perM: number | null = null;
   private measuredM = 0;
   private slice: { startM: number; used: number } | null = null;
@@ -199,8 +201,15 @@ export class PitPlanner {
     return !this.waiting;
   }
 
+  /** Another car drinks differently (and an electric one in kWh): what was learnt on the last one does not count for it. */
+  private learnsFrom(state: Readonly<VehicleState>): void {
+    if (this.carId === state.definitionId) return;
+    this.carId = state.definitionId; this.perM = null; this.measuredM = 0; this.slice = null;
+  }
+
   /** Use per metre it plans with: measured, or the seed until it has measured enough. */
   usePerM(state: Readonly<VehicleState>): number {
+    this.learnsFrom(state);
     const seed = energyService(state) === 'electric' ? PIT_PLAN.seedKwhPerM : PIT_PLAN.seedFuelLPerM;
     if (this.perM === null) return seed;
     return this.measuredM >= PIT_PLAN.seedUntilM ? this.perM : Math.max(seed, this.perM);
@@ -208,6 +217,7 @@ export class PitPlanner {
 
   /** Measure the car's use over the distance it has driven. */
   observe(state: Readonly<VehicleState>, progressM: number): void {
+    this.learnsFrom(state);
     const used = energyUsed(state);
     if (!this.slice || progressM < this.slice.startM || progressM - this.slice.startM > 4 * PIT_PLAN.sliceM) { this.slice = { startM: progressM, used }; return; }
     const distance = progressM - this.slice.startM;

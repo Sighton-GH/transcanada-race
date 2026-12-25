@@ -4,7 +4,7 @@ import { redlineTorqueFactor, torqueRatioAtRpm } from './powertrain';
 import { stepService } from './service';
 import { stabilityYawTorque } from './stability';
 import { limpFactors, OVERHEAT_DAMAGE_CAP } from './limp';
-import { sanitizeTuning } from './tuning';
+import { compoundGrip, sanitizeTuning } from './tuning';
 import { stepWear, wearFade, WORN_ENGINE_FUEL } from './wear';
 import { WHEEL_IDS, type VehicleEnvironment, type VehicleInput, type VehicleState, type VehicleTelemetry, type WheelForce } from './types';
 
@@ -113,7 +113,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   rpm = Math.max(def.idleRpm, coupledRpm(), clutchLaunchRpm);
   state.engineRpm = rpm;
   state.turboSpool += (throttle - state.turboSpool) * (1 - Math.exp(-dt / (throttle > state.turboSpool ? 0.3 : 0.16)));
-  const nitroPermitted = Boolean(input.nitro && !reverse && throttle > 0.1 && brake < 0.05 && (state.nitroActive ? state.nitro > 0 : state.nitro >= 10) && state.nitroCooldownS === 0 && !state.destroyed && state.temperatureC < 135);
+  // At the rev cut, or at the boosted top speed, the motor passes on no torque: a boost would burn nitro for nothing.
+  const cutOff = redlineTorqueFactor(def, rpm) <= 0 || speed >= def.boostedEnvelopeMps * limp.topSpeed;
+  const nitroPermitted = Boolean(input.nitro && !cutOff && !reverse && throttle > 0.1 && brake < 0.05 && (state.nitroActive ? state.nitro > 0 : state.nitro >= 10) && state.nitroCooldownS === 0 && !state.destroyed && state.temperatureC < 135);
   state.nitroActive = nitroPermitted;
   if (nitroPermitted) {
     state.nitro = Math.max(0, state.nitro - dt * 8);
@@ -135,7 +137,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   let availableDriveForce = Math.min(engineTorque * gearRatio() * driveEfficiency / def.wheelRadiusM, powerBudget * driveEfficiency / Math.max(1, absSpeed));
   if (directDriveHybrid && state.batteryKwh > 0) {
     // Direct-drive electric launch fills the low-speed engine torque gap; power still bounded.
-    availableDriveForce = Math.min(Math.max(availableDriveForce, 16000 * clamp(1 - absSpeed / 50, 0, 1)), powerBudget * driveEfficiency / Math.max(1, absSpeed));
+    availableDriveForce = Math.min(Math.max(availableDriveForce, 16000 * tuning.power * clamp(1 - absSpeed / 50, 0, 1)), powerBudget * driveEfficiency / Math.max(1, absSpeed));
   }
   availableDriveForce *= redlineTorqueFactor(def, rpm);
   if (state.shiftCooldownS > 0) availableDriveForce *= 0.2;
@@ -192,8 +194,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const rearLoad = (normalLoads[2] ?? 0) + (normalLoads[3] ?? 0);
   const totalLoad = frontLoad + rearLoad;
   const tyreWear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
-  const compoundGrip = tuning.tyreCompound === 'sport' ? (roadGrip < 0.8 ? 0.94 : 1) : tuning.tyreCompound === 'all-weather' ? (roadGrip < 0.8 ? 1.12 : 0.91) : 0.94;
-  const tyreGrip = def.tyreGrip * roadGrip * compoundGrip * (1 - tyreWear * 0.3) * limp.grip;
+  const tyreGrip = def.tyreGrip * roadGrip * compoundGrip(tuning.tyreCompound, roadGrip) * (1 - tyreWear * 0.3) * limp.grip;
   const a = def.wheelbaseM * (1 - def.frontWeightFraction);
   const b = def.wheelbaseM * def.frontWeightFraction;
   const direction = speed < 0 ? -1 : 1;
@@ -229,7 +230,10 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   } else if (wheelSpin) requestedDrive = Math.min(requestedDrive, driveGrip * 0.78);
   if (reverse) requestedDrive = -requestedDrive;
   const brakeFade = clamp(1 - Math.max(0, state.brakeTemperatureC - 700) / 900, 0.4, 1);
-  const demandedBrake = brake * def.maxBrakeForceN * brakeFade * limp.brakes + (input.handbrake ? def.maxBrakeForceN * 0.3 : 0);
+  const footBrake = brake * def.maxBrakeForceN * brakeFade * limp.brakes, handBrake = input.handbrake ? def.maxBrakeForceN * 0.3 : 0;
+  const demandedBrake = footBrake + handBrake;
+  // The balance divides the foot brake; the handbrake works the rear wheels only.
+  const frontBrakeShare = demandedBrake > 0 ? footBrake * tuning.brakeBias / demandedBrake : tuning.brakeBias;
   const brakeLock = demandedBrake > tyreGrip * totalLoad && !state.assists.abs;
   const brakingForce = Math.min(demandedBrake, tyreGrip * totalLoad * (brakeLock ? 0.72 : 1));
   const rolling = 0.012 * totalLoad * Math.tanh(speed / 0.4) * (1 + state.damage.suspension);
@@ -244,8 +248,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   // passive rolling resistance after this limit creates extra grip in braking
   // and reverse-motion cases, and leaves the lateral budget inconsistent.
   const requestedAxleFx = {
-    front: frontDrive - brakeSigned * tuning.brakeBias - rolling * frontShare,
-    rear: rearDrive - brakeSigned * (1 - tuning.brakeBias) - engineBraking - rolling * rearShare,
+    front: frontDrive - brakeSigned * frontBrakeShare - rolling * frontShare,
+    rear: rearDrive - brakeSigned * (1 - frontBrakeShare) - engineBraking - rolling * rearShare,
   };
   // With ABS, leave grip for lateral control as the rear unloads under braking.
   // The handbrake still allows intentional rear slip.
@@ -261,7 +265,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const frontDelivery = requestedAxleFx.front !== 0 ? axleFx.front / requestedAxleFx.front : 1;
   const rearDelivery = requestedAxleFx.rear !== 0 ? axleFx.rear / requestedAxleFx.rear : 1;
   const deliveredDrive = frontDrive * frontDelivery + rearDrive * rearDelivery;
-  const deliveredBrakeSigned = brakeSigned * (tuning.brakeBias * frontDelivery + (1 - tuning.brakeBias) * rearDelivery);
+  const deliveredBrakeSigned = brakeSigned * (frontBrakeShare * frontDelivery + (1 - frontBrakeShare) * rearDelivery);
   const deliveredRolling = rolling * (frontShare * frontDelivery + rearShare * rearDelivery);
   const frontLateralBudget = Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2));
   const rearLateralBudget = Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2));

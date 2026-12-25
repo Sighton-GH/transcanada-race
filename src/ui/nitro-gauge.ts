@@ -1,4 +1,5 @@
-import type { VehicleState } from '../vehicles';
+import { getVehicleDefinition, type VehicleState } from '../vehicles';
+import { redlineTorqueFactor } from '../vehicles/powertrain';
 
 /** What the driver is doing with the nitro and throttle keys, and what the tyres report. */
 export interface NitroDriverInput {
@@ -27,7 +28,7 @@ const RESTART_RESERVE = 10;
 /**
  * HUD nitro gauge state. Nitro is a deliberately fictional extra power source: it adds
  * power and torque, never grip. When the player holds the nitro key and nothing happens,
- * the label says why (no throttle, brake on, reserve, heat, limiter, reverse, or the tyres are the limit).
+ * the label says why (no throttle, brake on, reserve, heat, limiter, reverse, the rev limit, or the tyres are the limit).
  */
 export function nitroGauge(vehicle: VehicleState, driver: NitroDriverInput = {}): NitroGauge {
   if (vehicle.nitroActive) {
@@ -43,5 +44,6 @@ export function nitroGauge(vehicle: VehicleState, driver: NitroDriverInput = {})
   if (!driver.throttleHeld) return { state: 'blocked', label: `NITRO · + ${driver.throttleKey || 'W'}` };
   if (driver.cornerAssist) return { state: 'blocked', label: 'NITRO · CORNER' };
   if (vehicle.limiterEnabled && vehicle.speedMps >= vehicle.limiterTargetMps - 0.5) return { state: 'blocked', label: 'NITRO · LIMITER' };
+  if (redlineTorqueFactor(getVehicleDefinition(vehicle.definitionId), vehicle.engineRpm) <= 0) return { state: 'blocked', label: 'NITRO · REV LIMIT' };
   return { state: 'ready', label: 'NITRO' };
 }

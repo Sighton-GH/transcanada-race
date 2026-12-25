@@ -15,7 +15,7 @@
 import type { RouteFollowerControl, RouteFollowerObstacle } from './physical-agents';
 import { FlatOutLine, GRID_M, LOAD_SPEEDS, ROAD_USE, smoothOffsets } from './flat-out-line';
 import { PreviewSteering } from './flat-out-steering';
-import { GRAVITY, getVehicleDefinition, helpedDefinition, steeringAssistFactor } from '../vehicles';
+import { GRAVITY, compoundGrip, getVehicleDefinition, helpedDefinition, steeringAssistFactor } from '../vehicles';
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import { limpFactors } from '../vehicles/limp';
 import type { VehicleDefinition, VehicleState } from '../vehicles';
@@ -405,7 +405,7 @@ interface CarLimits { mu: number; brakes: number; aero: number; topSpeed: number
 /** What the car can do now: grip with the weather, tyres, wear and damage, brakes, downforce and top speed. */
 function carLimits(state: VehicleState, def: VehicleDefinition, roadGrip: number): CarLimits {
   const limp = limpFactors(state.damage, state.temperatureC, state.wear), wear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
-  const compound = state.tuning.tyreCompound === 'sport' ? (roadGrip < .8 ? .94 : 1) : state.tuning.tyreCompound === 'all-weather' ? (roadGrip < .8 ? 1.12 : .91) : .94;
+  const compound = compoundGrip(state.tuning.tyreCompound, roadGrip);
   // Weight moving onto the outer wheels costs a few percent of an axle's grip (axleLoadSensitiveGrip).
   return { mu: def.tyreGrip * clamp(roadGrip, .08, 1.4) * compound * (1 - wear * .3) * limp.grip * .97, brakes: limp.brakes, aero: state.tuning.aero * (1 - .65 * state.damage.aero), topSpeed: limp.topSpeed, powerPerKg: def.peakPowerW * state.tuning.power * limp.power / def.massKg };
 }

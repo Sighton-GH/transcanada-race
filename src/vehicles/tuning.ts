@@ -20,6 +20,16 @@ export function sanitizeTuning(input: Partial<VehicleTuning>): VehicleTuning {
   }
   return result;
 }
+/** Road grip at and below which a tyre works fully as a wet tyre. */
+const WET_ROAD_GRIP = 0.8;
+/**
+ * A compound's share of the car's grip on this road. It moves from its dry to its wet value as the road loses grip:
+ * a step at one value made the all-weather tyre worse than stock in light rain and then 23% better within one tick.
+ */
+export function compoundGrip(compound: VehicleTuning['tyreCompound'], roadGrip: number): number {
+  const wet = Math.max(0, Math.min(1, (1 - roadGrip) / (1 - WET_ROAD_GRIP)));
+  return compound === 'sport' ? 1 - 0.06 * wet : compound === 'all-weather' ? 0.91 + 0.21 * wet : 0.94;
+}
 export function isStockTuning(tuning: VehicleTuning): boolean {
   return (Object.keys(STOCK_TUNING) as (keyof VehicleTuning)[]).every(key => tuning[key] === STOCK_TUNING[key]);
 }

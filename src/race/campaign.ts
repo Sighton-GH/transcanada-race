@@ -140,8 +140,10 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   const due: Array<{ progressM: number; kind: CheckpointEvent['kind']; id: string }> = [];
   // A run saved when checkpoints came every 25 km waits for the next 10 km mark instead.
   const intervalOffsetM = route.canonicalChainageOffsetM ?? 0;
-  const nextMarkM = (Math.floor((state.validatedProgressM + intervalOffsetM) / INTERVAL_CHECKPOINT_M) + 1) * INTERVAL_CHECKPOINT_M - intervalOffsetM;
-  if (state.nextCheckpointM > nextMarkM + 1e-6) state.nextCheckpointM = nextMarkM;
+  // Counted from where this step began, so a mark crossed within the step is still reached, and never the old 25 km mark itself.
+  const nextMarkM = (Math.floor((previousValidated + intervalOffsetM) / INTERVAL_CHECKPOINT_M) + 1) * INTERVAL_CHECKPOINT_M - intervalOffsetM;
+  const canonicalNext = (state.nextCheckpointM + intervalOffsetM) / INTERVAL_CHECKPOINT_M;
+  if (state.nextCheckpointM > nextMarkM + 1e-6 || Math.abs(canonicalNext - Math.round(canonicalNext)) > 1e-6) state.nextCheckpointM = nextMarkM;
   while (state.validatedProgressM >= state.nextCheckpointM) {
     const canonicalM = Math.round(state.nextCheckpointM + (route.canonicalChainageOffsetM ?? 0));
     due.push({ progressM: state.nextCheckpointM, kind: 'interval', id: `km-${canonicalM / 1000}` });
@@ -155,6 +157,8 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   for (const marker of route.chapters ?? []) {
     if (state.validatedProgressM >= marker.startM && enterChapter(state.story, marker.id)) addCheckpoint(state, marker.startM, 'chapter', `chapter-${marker.id}`);
   }
+  // The story belongs to the race: a free drive passes its places without the voices (and an older save of one falls silent).
+  if (state.mode !== 'campaign' && state.story.visible) dismissStory(state.story);
   if (state.mode === 'campaign') {
     stepStory(state.story, dt, state.rivals);
     if (stepDirector(state.director, dt, state.elapsedS, { ...player, progressM: state.validatedProgressM }, state.stats.collisions, state.rivals, state.weather, {
@@ -236,9 +240,10 @@ function standingGroup(row: Standing): number {
   if (row.status === 'queued') return 2;
   return 1;
 }
+/** Everyone by where they are now: a player who has driven back is placed there, not at their farthest point, as the rivals are. */
 export function getStandings(state: CampaignState): Standing[] {
   const rows: Standing[] = [
-    { id: 'player', name: 'You', carId: state.carId, progressM: state.validatedProgressM, status: state.status, finishTimeS: state.finishTimeS },
+    { id: 'player', name: 'You', carId: state.carId, progressM: Math.min(state.progressM, state.validatedProgressM), status: state.status, finishTimeS: state.finishTimeS },
     ...state.rivals.map(r => ({ id: r.id, name: r.name, carId: r.carId, progressM: r.progressM, status: r.status, finishTimeS: r.finishTimeS })),
   ];
   const releaseS = new Map(state.rivals.map(r => [r.id, r.releaseS]));

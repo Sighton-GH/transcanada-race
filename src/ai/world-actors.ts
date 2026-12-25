@@ -774,7 +774,7 @@ export function validateWorldActors(value: unknown): asserts value is WorldActor
     if((actor.kind==='police')!==String(actor.model).startsWith('police-')||![1,-1].includes(Number(actor.direction))||!Number.isInteger(actor.lane))throw new Error('Invalid world actor role or lane');
     if(!['cruising','patrolling','responding','withdrawing','disabled'].includes(String(actor.status))||typeof actor.active!=='boolean'||typeof actor.emergencyLights!=='boolean'||actor.transportFarPose!==false||!history(actor.history,8))throw new Error('Invalid persistent ground actor state');
     for(const key of ['progressM','bornS','targetSpeedMps','initialTargetSpeedMps','lastImpactS'])if(!number(actor[key]))throw new Error(`Invalid ground actor ${key}`);
-    if(!number(actor.laneOffsetM,-30,30)||!number(actor.lightPhaseS,0,1)||!number(actor.damageRecorded,0,1))throw new Error('Invalid world actor presentation state');
+    if(!number(actor.laneOffsetM,-40,40)||!number(actor.lightPhaseS,0,1)||!number(actor.damageRecorded,0,1))throw new Error('Invalid world actor presentation state');
     if(actor.headwayS!==undefined&&!number(actor.headwayS,.2,10))throw new Error('Invalid actor headway');
     if(actor.maxAccelerationMps2!==undefined&&!number(actor.maxAccelerationMps2,0,10))throw new Error('Invalid actor acceleration request');
     if(actor.stopM!==undefined&&!number(actor.stopM))throw new Error('Invalid actor stop marker');
