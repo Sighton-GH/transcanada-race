@@ -186,7 +186,7 @@ export const BLADE_FRAGMENT=`
 {
 ${CULL('blade')}
  float trUp=trUv.y;float trLeafy=1.;vec3 trShape=vec3(0.,trUp,1.);
- vec3 trPaint=trLook.xyz*mix(.3+.25*trSide.w,1.12,smoothstep(0.,.75,trUp))*(.72+.34*trPart.z);
+ vec3 trPaint=trLook.xyz*mix(.42+.2*trSide.w,1.12,smoothstep(0.,.7,trUp))*(.72+.34*trPart.z);
  trPaint=mix(trPaint,dot(trPaint,vec3(.3,.6,.1))*vec3(1.24,1.08,.72),clamp(trLook.w*(.3+trUp)+step(.93,trPart.z)*.5,0.,.95));
  trPaint=trPaint*(1.-.16*(1.-smoothstep(0.,.35,abs(trUv.x))));
  float trWarm=(trTone.y-.5)*.34;trPaint=trPaint*vec3(1.+trWarm,1.,1.-trWarm)*(trTone.x*2.);

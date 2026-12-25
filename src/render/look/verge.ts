@@ -32,7 +32,7 @@ const BLADE_ROWS=2,CLUMP_BLADES=15,CLUMP_M=.27;
 /** From here on a blade is one triangle instead of three: no bend can be seen in it. */
 const BLADE_PLAIN_M=11;
 /** Share of the clumps in each lane outward, and how high the grass stands there, metres. */
-const BLADE_SPREAD=[1.1,1.1,.85,.48,.3] as const,BLADE_TALL=[.17,.34,.5,.6,.66] as const;
+const BLADE_SPREAD=[1.1,1.1,.85,.48,.3] as const,BLADE_TALL=[.24,.36,.5,.6,.66] as const;
 /** Share of the full number of tufts in each lane between two points across, from the gravel outward; the outer ones are larger. */
 const SPREAD=[1.5,1.15,.7,.42,.26] as const,TALL=[.32,.5,.7,.82,.9] as const;
 const TILE={green:0,mixed:1,straw:2,weeds:3,daisies:4,lupins:5,clover:6,stalks:7} as const;

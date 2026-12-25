@@ -64,6 +64,9 @@ describe('blades of grass by the road',()=>{
   const use={at:(x:number,z:number)=>x>0&&z>100?LAND.parking:LAND.none} as never,options={route,sampler:new SurfaceSampler([mesh] as never,48),anchor:{x:0,y:0,z:0},interval:[0,200]} as never;
   const count=(p:Float32Array,lot:boolean)=>{let n=0;for(let i=0;i<p.length;i+=3)if(!Number.isNaN(p[i]!)&&(p[i]!>0&&p[i+2]!>100)===lot)n++;return n;};
   const free=vergeStrips(options),kept=vergeStrips(options,bareGround(use));
+  // A street along the highway: the grass goes up to its edge, not only to the last row before it.
+  const edge=(p:Float32Array)=>{let far=0;for(let i=0;i<p.length;i+=3)if(p[i]!>far)far=p[i]!;return far;},own=edge(vergeStrips(options)),street=own-9;
+  const beside=edge(vergeStrips(options,x=>x>street));expect(beside).toBeLessThanOrEqual(street);expect(beside).toBeGreaterThan(street-1.4);
   expect(count(free,true)).toBeGreaterThan(50);expect(count(kept,true)).toBe(0);expect(count(kept,false)).toBe(count(free,false));
  });
 });

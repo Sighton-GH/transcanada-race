@@ -22,15 +22,19 @@ export function vergeStrips(options:Omit<TilePlanting,'cardsPerTree'|'drops'>,ba
   const station=Math.min(interval[0]+r*VERGE_ROW_M,Math.min(interval[1],route.length)),p=route.sample(station),cos=Math.cos(p.heading),sin=Math.sin(p.heading),two=route.hasOppositeCarriageway(station);
   if(p.structure==='bridge'||p.structure==='tunnel')continue;
   const own=two||!route.undivided?crossSection(p.width):undividedSection(p.width),far=two?oppositeAt(route,station,p.width):null;
-  const put=(strip:number,column:number,lateral:number)=>{
-   const x=p.x+cos*lateral,z=p.z-sin*lateral,hit=sampler.sample(x-anchor.x,z-anchor.z);if(!hit||Math.abs(hit.normal.y)<.66)return;
-   const y=hit.height+anchor.y;if(options.inLocalWater?.(x,z,y)||bare?.(x,z))return;
+  const put=(strip:number,column:number,lateral:number):boolean=>{
+   const x=p.x+cos*lateral,z=p.z-sin*lateral,hit=sampler.sample(x-anchor.x,z-anchor.z);if(!hit||Math.abs(hit.normal.y)<.66)return false;
+   const y=hit.height+anchor.y;if(options.inLocalWater?.(x,z,y)||bare?.(x,z))return false;
    // On the inside of a bend the outer points can come round to the road again.
-   if(column>2){const at=route.project(x,z,station,200);if(at.distance<Math.abs(lateral)*.72)return;}
-   if(insideInterchangeArea(route,station,lateral,1)||onStationGround(route,station,lateral,1)||nearHighwayStructure(route,x,z,1)||(options.buildings?.length&&nearBuilding(options.buildings,x,z,.4))||options.osm?.waterAt(station,lateral))return;
-   out.set([x,y,z],((strip*rows+r)*VERGE_COLUMNS+column)*3);
+   if(column>2){const at=route.project(x,z,station,200);if(at.distance<Math.abs(lateral)*.72)return false;}
+   if(insideInterchangeArea(route,station,lateral,1)||onStationGround(route,station,lateral,1)||nearHighwayStructure(route,x,z,1)||(options.buildings?.length&&nearBuilding(options.buildings,x,z,.4))||options.osm?.waterAt(station,lateral))return false;
+   out.set([x,y,z],((strip*rows+r)*VERGE_COLUMNS+column)*3);return true;
   };
-  VERGE_OFFSETS_M.forEach((d,c)=>{put(1,c,own.vergeRightM+d);put(0,c,(far?far.vergeOuterM:own.vergeLeftM)-d);});
+  for(const strip of [0,1]){
+   const at=(d:number)=>strip?own.vergeRightM+d:(far?far.vergeOuterM:own.vergeLeftM)-d,grown=VERGE_OFFSETS_M.map((d,c)=>put(strip,c,at(d)));
+   // Where the grass ends at a street or the like, the last point moves in to its edge, unless grass goes on beyond it.
+   for(let c=1;c<VERGE_COLUMNS;c++)if(!grown[c]&&grown[c-1]&&!grown[c+1]){const from=VERGE_OFFSETS_M[c-1]!,step=(VERGE_OFFSETS_M[c]!-from)/5;for(let k=4;k&&!put(strip,c,at(from+step*k));k--);}
+  }
   if(far){const gap=medianAt(route.id,station).gapM;if(gap>4){const from=own.vergeLeftM-.4,to=far.pavedInnerM+.7;for(let c=0;c<VERGE_COLUMNS;c++)put(2,c,from+(to-from)*c/(VERGE_COLUMNS-1));}}
  }
  return out;
