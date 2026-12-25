@@ -1,11 +1,12 @@
 /**
- * What a drive looks like, apart from what it is: the scenery and the time of day that are drawn, both of which can be
- * changed in the middle of a drive. Nothing here reaches the physics, traffic, weather, race clock or fuel: the season,
+ * What a drive looks like, apart from what it is: the scenery, the season and the time of day that are drawn, all of which
+ * can be changed in the middle of a drive. Nothing here reaches the physics, traffic, weather, race clock or fuel: the season,
  * the weather with its grip and `worldUtcMs` go on underneath as they were.
  *
- * For whatever draws the drive: `isChristmas`, `drawnWeather` and `skyUtcMs` (the one time of day to light the scene by).
+ * For whatever draws the drive: `isChristmas`, `drawnSeason`, `drawnWeather` and `skyUtcMs` (the one time of day to light the scene by).
  */
-import type { CampaignState, TimeOfDayMode, WeatherState } from './types';
+import { climateAt, SNOW_BELOW_C } from './regional-weather';
+import type { CampaignState, Season, TimeOfDayMode, WeatherState } from './types';
 
 /** Scenery chosen for the drive as it stands: what was picked in the pause menu, else what it began with. */
 export function isChristmas(drive: Pick<CampaignState, 'scenery' | 'sceneryNow'>): boolean {
@@ -15,9 +16,29 @@ export function isChristmas(drive: Pick<CampaignState, 'scenery' | 'sceneryNow'>
 export function setScenery(drive: CampaignState, scenery: 'season' | 'christmas'): void {
   if ((drive.scenery ?? 'season') === scenery) delete drive.sceneryNow; else drive.sceneryNow = scenery;
 }
-/** The weather as it is drawn, heard and named: over lying snow, rain falls as snow. Its grip stays that of the rain. */
-export function drawnWeather(drive: Pick<CampaignState, 'scenery' | 'sceneryNow' | 'weather'>): Readonly<WeatherState> {
-  return drive.weather.kind === 'rain' && isChristmas(drive) ? { ...drive.weather, kind: 'snow' } : drive.weather;
+type Look = Pick<CampaignState, 'season' | 'scenery' | 'sceneryNow' | 'seasonNow'>;
+/** The season that is drawn: Christmas is always a winter, else the one picked in the pause menu, else the drive's own. */
+export function drawnSeason(drive: Look): Season { return isChristmas(drive) ? 'winter' : drive.seasonNow ?? drive.season; }
+/** Another season from here. Picking the one the drive began in takes the choice back. */
+export function setSeason(drive: CampaignState, season: Season): void {
+  if (drive.season === season) delete drive.seasonNow; else drive.seasonNow = season;
+}
+/** What comes down here in a season, by the place's usual temperature. Worked out once a kilometre: it is asked for several times a frame. */
+const falls = new Map<string, 'rain' | 'snow'>();
+function fallAt(season: Season, progressM: number): 'rain' | 'snow' {
+  const km = Math.floor(progressM / 1000), key = `${season}:${km}`; let kind = falls.get(key);
+  if (!kind) falls.set(key, kind = climateAt(km * 1000, season).temperatureC < SNOW_BELOW_C ? 'snow' : 'rain');
+  return kind;
+}
+/**
+ * The weather as it is drawn, heard and named: over lying snow, rain falls as snow, and in a season picked during the drive
+ * what comes down is what that season brings here. Its grip stays that of the weather underneath.
+ */
+export function drawnWeather(drive: Look & Pick<CampaignState, 'weather' | 'progressM'>): Readonly<WeatherState> {
+  const weather = drive.weather; if (weather.kind !== 'rain' && weather.kind !== 'snow') return weather;
+  const kind = isChristmas(drive) ? 'snow' : drive.seasonNow ? fallAt(drive.seasonNow, drive.progressM) : weather.kind;
+  // Snow leaves the road dry underneath; drawn as rain, it is as wet as that rain would have made it.
+  return kind === weather.kind ? weather : { ...weather, kind, ...(kind === 'rain' ? { wetness: Math.max(weather.wetness, weather.intensity) } : {}) };
 }
 
 /** A whole day and night in the day and night cycle. */

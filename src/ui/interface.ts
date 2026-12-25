@@ -1,6 +1,6 @@
 import {CAR_OUTLINES} from './car-outlines';
 import {drawnWeather,isChristmas,skyUtcMs} from '../race/drive-look';
-import type {TimeOfDayMode} from '../race/types';
+import type {Season,TimeOfDayMode} from '../race/types';
 import {keyLabel,QUALITY_NAMES} from '../app/settings';
 import type {Action,Settings} from '../app/settings';
 import {VEHICLES,getVehicleDefinition,TUNING_LIMITS,TUNING_PRESETS,damageScore,durabilityPercent,inHeatLimp,WEAR_WARN,worstWear} from '../vehicles';
@@ -37,6 +37,7 @@ const MENU_PLACES=['Hope','Kamloops','Revelstoke','Golden','Lake Louise'];
 export const ACTION_LABELS:Readonly<Record<Action,string>>={throttle:'Accelerate',brake:'Brake and reverse',left:'Steer left',right:'Steer right',handbrake:'Handbrake',brakeOnly:'Brake without reversing',nitro:'Nitro',reset:'Back on the road',gearUp:'Shift up',gearDown:'Shift down',performance:'Performance mode',cruise:'Cruise control',limiter:'Speed limiter',targetUp:'Raise target speed',targetDown:'Lower target speed',service:'Call the support truck',repair:'Repair the car (start or stop)',camera:'Change camera',autopilot:'Autopilot',photo:'Photo mode',pause:'Pause or resume'};
 const BINDING_GROUPS:readonly (readonly [string,readonly Action[]])[]=[['Driving',['throttle','brake','left','right','handbrake','brakeOnly','nitro','reset','gearUp','gearDown']],['Speed and support',['performance','cruise','limiter','targetUp','targetDown','service','repair']],['View and menus',['camera','autopilot','photo','pause']]];
 const SCENERY_CHOICES=[['season','As the season'],['christmas','Christmas · snow and lights']] as const;
+const SEASON_CHOICES=[['spring','Spring'],['summer','Summer'],['autumn','Autumn'],['winter','Winter']] as const;
 const TIME_CHOICES=[['cycle','Day and night'],['day','Always day'],['night','Always night']] as const;
 /** A new drive starts in the morning and goes through the day and the night. */
 const NEW_DRIVE_TIME:TimeOfDayMode='cycle';
@@ -97,7 +98,7 @@ export class GameUI {
   // The arrow keys move between buttons and links; fields keep them for their own values.
   this.app.addEventListener('keydown',e=>{const direction=/^Arrow(Up|Down|Left|Right)$/.exec(e.key)?.[1]?.toLowerCase() as FocusDirection|undefined,root=this.menuRoot();if(!direction||!root||!(e.target instanceof HTMLButtonElement||e.target instanceof HTMLAnchorElement))return;if(moveFocus(root,direction))e.preventDefault();},{signal:this.abort.signal});
   this.gamepad=new GamepadMenu({root:()=>this.menuRoot(),back:()=>{if(this.modal&&this.overlay.querySelector('[data-action="close"]'))this.action('close');else if(!this.menu.hidden)return;else this.action('pause');},start:()=>{if(!this.unattended()&&this.menu.hidden&&(!this.modal||this.modal==='pause'))this.action('pause');}});
-  this.app.addEventListener('change',e=>{const id=(e.target as Element).id;if(id==='start-mode')this.syncStartMode();else if(id==='start-scenery')this.syncStartScenery();if(id.startsWith('start-')||id.startsWith('pause-'))syncChoices(this.overlay);},{signal:this.abort.signal});
+  this.app.addEventListener('change',e=>{const id=(e.target as Element).id;if(id==='start-mode')this.syncStartMode();else if(id==='start-scenery'||id==='pause-scenery')this.syncScenery(id==='start-scenery'?'start':'pause');if(id.startsWith('start-')||id.startsWith('pause-'))syncChoices(this.overlay);},{signal:this.abort.signal});
   // Another quality or distance can change what Automatic draws: say the new figure once it is applied.
   this.overlay.addEventListener('change',e=>{if(!['quality','renderDistanceM'].includes((e.target as HTMLElement).dataset.setting??''))return;window.setTimeout(()=>{const line=this.overlay.querySelector('#view-distance-now'),field=this.overlay.querySelector<HTMLSelectElement>('[data-setting="renderDistanceM"]');if(line&&field)line.textContent=this.viewDistanceText(Number(field.value));},0);},{signal:this.abort.signal});
   const fullscreen=this.app.querySelector<HTMLElement>('#fullscreen-button')!;document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'Leave full screen':'Full screen';},{signal:this.abort.signal});
@@ -278,7 +279,7 @@ export class GameUI {
   const value=vehicle?.limiterEnabled?Math.round(vehicle.limiterTargetMps*3.6):'';
   return `<label class="field speed-limit"><span>Maximum speed</span><input id="${id}" type="number" min="1" max="${max}" step="1" inputmode="numeric" placeholder="No limit" value="${value}"><small>km/h, up to ${max}</small></label>`;
  }
- pause(reason='Your journey is paused.',options:{canResume:boolean;canRestore:boolean;canSave:boolean;vehicle?:VehicleState;arrived?:boolean;arrivedAt?:string;next?:string;otherTab?:boolean;look?:{scenery:'season'|'christmas';time:'clock'|TimeOfDayMode}}={canResume:true,canRestore:true,canSave:true}){
+ pause(reason='Your journey is paused.',options:{canResume:boolean;canRestore:boolean;canSave:boolean;vehicle?:VehicleState;arrived?:boolean;arrivedAt?:string;next?:string;otherTab?:boolean;look?:{scenery:'season'|'christmas';season?:Season;time:'clock'|TimeOfDayMode}}={canResume:true,canRestore:true,canSave:true}){
   const {canResume,canRestore,canSave,arrived}=options,[headline,...facts]=arrived?reason.split(' • '):[reason],off=(enabled:boolean)=>enabled?'':'disabled';
   const stats=facts.map(fact=>/^(.*?) (\d.*?)\.?$/.exec(fact)).filter(match=>match!==null).map(match=>`<div><dt>${esc(match[1])}</dt><dd>${esc(match[2])}</dd></div>`).join('');
   const tile=(action:string,name:string,shape:IconName,enabled=true)=>`<button class="tile" data-action="${action}" ${off(enabled)}>${icon(shape)}${name}</button>`;
@@ -290,10 +291,11 @@ export class GameUI {
   this.showModal('pause',arrived?`Welcome to ${options.arrivedAt??'Hope'}.`:canResume?'Paused':'Drive stopped',`<p class="pause-reason ${reason==='Your journey is paused.'?'sr-only':''}">${esc(headline)}${facts.length&&!/[.!]$/.test(headline!)?'.':''}</p>${stats?`<dl class="results">${stats}</dl>`:now?`<dl class="results now">${now}</dl>`:''}${this.race&&this.progressM!==null?this.strip(this.progressM):''}
   ${options.otherTab?`<div class="notice"><p>Another tab of the game has saved a drive since. This drive is not saved until you choose which one to keep.</p><div class="tiles"><button class="tile" data-action="save-here">Keep this drive</button><button class="tile" data-action="save-other">Open the other tab's drive</button></div></div>`:''}<div class="pause-actions">${options.next?`<button class="primary" data-action="next-leg">${esc(options.next)} ${iconArrow}</button>`:''}${canResume?resume:''}${recover?restore:''}${home?menu:''}
   <h3>This drive</h3><div class="tiles">${canResume?tile('resume-autopilot',this.hud.classList.contains('watching')?'Take back control':'Let the autopilot drive','wheel'):''}${tile('save','Save drive','save',canSave)}${recover?'':restore}${tile('station-service','Fill up at this station','pump',canResume)}${tile('photo','Photo mode','photo')}${tile('replay','Replay your drive','replay')}</div>
-  ${options.look&&canResume?`<div class="start-grid look">${choiceField('pause-scenery','Scenery',SCENERY_CHOICES,options.look.scenery)}${choiceField('pause-time','Time of day',options.look.time==='clock'?[['clock','Real time'],...TIME_CHOICES]:TIME_CHOICES,options.look.time)}</div>`:''}
+  ${options.look&&canResume?`<div class="start-grid look">${choiceField('pause-scenery','Scenery',SCENERY_CHOICES,options.look.scenery)}${options.look.season?choiceField('pause-season','Season',SEASON_CHOICES,options.look.season):''}${choiceField('pause-time','Time of day',options.look.time==='clock'?[['clock','Real time'],...TIME_CHOICES]:TIME_CHOICES,options.look.time)}</div>`:''}
   <h3>Game</h3><div class="tiles">${tile('settings','Settings','settings')}${tile('controls','Controls','keys')}${tile('fullscreen',document.fullscreenElement?'Leave full screen':'Full screen','screen')}${home?'':menu}</div>${canResume?'':resume}</div>
   ${canSave||arrived?'':`<p class="fine-print">Save drive needs the car on the road with its wheels on the ground.</p>`}${canRestore||arrived?'':'<p class="fine-print">This drive has no checkpoint to go back to yet.</p>'}${canResume?this.speedLimitField('pause-speed',options.vehicle):''}
   <h3>Files</h3><div class="tiles file-actions"><button class="tile" data-action="export">${icon('save')}Export save</button><label class="tile file-control">${icon('open')}Import save<input type="file" id="import-save" accept="application/json,.json"/></label><label class="tile file-control">${icon('open')}Import replay<input type="file" id="import-replay" accept=".tcrreplay,.json,application/json,application/octet-stream"/></label></div><p class="fine-print">Saves stay in this browser. Export a copy before you clear browser data.</p>`,'',canResume);
+  if(options.look?.scenery==='christmas'){this.syncScenery('pause');syncChoices(this.overlay);}
  }
  garage(vehicle:VehicleState){const def=getVehicleDefinition(vehicle.definitionId),tun=vehicle.tuning,tab=this.tabs.garage!,panel=(id:string)=>`data-panel="${id}" ${id===tab?'':'hidden'}`;
   const cards=VEHICLES.map(v=>`<button class="car-card ${v.id===def.id?'selected':''}" data-action="select-car" data-value="${esc(v.id)}" aria-pressed="${v.id===def.id}" ${v.id===def.id&&tab==='cars'?'data-first':''}><span class="car-swatch" style="--paint:${esc(v.id===def.id?vehicle.cosmetics.paint:v.baseColor)}">${carShape(v.id)}</span><strong>${esc(v.name)}</strong><small>${v.propulsion[0]!.toUpperCase()+v.propulsion.slice(1)} · ${Math.round(v.peakPowerW/1000)} kW</small></button>`).join('');
@@ -310,22 +312,22 @@ export class GameUI {
  private giveAnswersBack(){
   const answers=this.startAnswers;this.startAnswers=null;if(!answers)return;
   for(const [id,value] of Object.entries(answers)){const field=this.overlay.querySelector<HTMLSelectElement|HTMLInputElement>('#'+id);if(field)field.value=value;}
-  this.syncStartMode();this.syncStartScenery();syncChoices(this.overlay);
+  this.syncStartMode();this.syncScenery('start');syncChoices(this.overlay);
  }
  startOptions(vehicle?:VehicleState){const finish=this.race?raceFinish(this.race.sections):null;this.showModal('start','New drive',`<p class="muted">${finish?`Highway 1 to ${esc(finish.name)}, ${(finish.chainageM/1000).toFixed(0)} km. A checkpoint every 10 km.`:this.hopeDrive?'Reach Douglas Street in Hope. The car will brake after the finish.':'Drive the Horseshoe Bay section.'}</p>
   ${vehicle?`<div class="start-car"><span class="car-swatch" style="--paint:${esc(vehicle.cosmetics.paint)}">${carShape(vehicle.definitionId)}</span><strong>${esc(getVehicleDefinition(vehicle.definitionId).name)}</strong><button class="secondary" data-action="garage">Change car</button></div>`:''}
-  <div class="start-grid">${choiceField('start-mode','Mode',[['campaign','Race · 15 rivals'],['free-drive','Free drive']]).replace('data-choose','data-first data-choose')}${choiceField('start-scenery','Scenery',[['season','As the season'],['christmas','Christmas · snow and lights']])}${choiceField('start-season','Season',[['summer','Summer'],['autumn','Autumn'],['winter','Winter'],['spring','Spring']])}${choiceField('start-weather','Weather',[['clear','Clear'],['rain','Rain'],['fog','Fog'],['snow','Snow']])}${choiceField('start-time','Time of day',TIME_CHOICES,NEW_DRIVE_TIME)}${choiceField('start-difficulty','Police (fictional)',[['relaxed','Relaxed'],['balanced','Balanced'],['relentless','Relentless']],'balanced')}${this.speedLimitField('start-speed',vehicle)}</div>
+  <div class="start-grid">${choiceField('start-mode','Mode',[['campaign','Race · 15 rivals'],['free-drive','Free drive']]).replace('data-choose','data-first data-choose')}${choiceField('start-scenery','Scenery',SCENERY_CHOICES)}${choiceField('start-season','Season',SEASON_CHOICES,'summer')}${choiceField('start-weather','Weather',[['clear','Clear'],['rain','Rain'],['fog','Fog'],['snow','Snow']])}${choiceField('start-time','Time of day',TIME_CHOICES,NEW_DRIVE_TIME)}${choiceField('start-difficulty','Police (fictional)',[['relaxed','Relaxed'],['balanced','Balanced'],['relentless','Relentless']],'balanced')}${this.speedLimitField('start-speed',vehicle)}</div>
   ${`<p class="notice" id="replaces-save" ${this.savedDrive?'':'hidden'}>Your saved drive is replaced when you begin. To keep it, close this and choose Continue journey, or export it from Saved drive.</p>`}<p class="notice" id="other-tab" hidden>Another tab has a drive under way. Both share one saved drive: beginning here replaces it, and the other tab asks before it saves over yours.</p>`,`<button class="secondary" data-action="begin-autopilot">Watch the autopilot ${icon('wheel')}</button><button class="primary" data-action="begin">Begin the drive ${iconArrow}</button>`);this.giveAnswersBack();}
  /** In the New drive dialog, if it is still open: another tab has a drive under way, which shares the one saved drive. */
  otherTabNotice(){const notice=this.overlay.querySelector<HTMLElement>('#other-tab');if(notice)notice.hidden=false;}
  /** Free drive has no police, so that choice is off with it. */
  private syncStartMode(){const mode=this.overlay.querySelector<HTMLSelectElement>('#start-mode'),police=this.overlay.querySelector<HTMLSelectElement>('#start-difficulty');if(mode&&police)police.disabled=mode.value==='free-drive';}
- /** Christmas is always winter, and never rains: both choices are held while it is chosen, and given back after. */
- private syncStartScenery(){
-  const scenery=this.overlay.querySelector<HTMLSelectElement>('#start-scenery'),season=this.overlay.querySelector<HTMLSelectElement>('#start-season'),weather=this.overlay.querySelector<HTMLSelectElement>('#start-weather');if(!scenery||!season||!weather)return;
-  const christmas=scenery.value==='christmas',rain=weather.querySelector<HTMLOptionElement>('option[value="rain"]');
+ /** Christmas is always winter, and never rains: both choices are held while it is chosen, and given back after. The pause menu has no weather to choose. */
+ private syncScenery(menu:'start'|'pause'){
+  const scenery=this.overlay.querySelector<HTMLSelectElement>(`#${menu}-scenery`),season=this.overlay.querySelector<HTMLSelectElement>(`#${menu}-season`),weather=this.overlay.querySelector<HTMLSelectElement>(`#${menu}-weather`);if(!scenery||!season)return;
+  const christmas=scenery.value==='christmas',rain=weather?.querySelector<HTMLOptionElement>('option[value="rain"]');
   if(christmas&&!season.disabled){season.dataset.chosen=season.value;season.value='winter';}else if(!christmas&&season.disabled)season.value=season.dataset.chosen??'summer';
-  season.disabled=christmas;if(rain)rain.disabled=christmas;if(christmas&&weather.value==='rain')weather.value='snow';
+  season.disabled=christmas;if(rain)rain.disabled=christmas;if(christmas&&weather?.value==='rain')weather.value='snow';
  }
  /** Render distance, once the drawing code has the setting: Automatic says what it has picked. */
  private viewDistanceRow(settings:Settings):string{

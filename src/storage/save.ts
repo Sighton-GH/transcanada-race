@@ -91,6 +91,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   // Weather by region; optional so drives from before it load and keep their own.
   if (value.weatherModel !== undefined && value.weatherModel !== 'regional') throw new SaveError('invalid', 'Invalid weather model');
   if (value.sceneryNow !== undefined && !['season', 'christmas'].includes(value.sceneryNow as string)) throw new SaveError('invalid', 'Invalid scenery');
+  if (value.seasonNow !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(value.seasonNow as string)) throw new SaveError('invalid', 'Invalid season');
   if (value.timeOfDay !== undefined) {
     if (!isRecord(value.timeOfDay) || !['cycle', 'day', 'night'].includes(value.timeOfDay.mode as string)) throw new SaveError('invalid', 'Invalid time of day');
     requireNumber(value.timeOfDay.utcMs, 'time of day', -8.64e15, 8.64e15); requireNumber(value.timeOfDay.atS, 'time of day', 0);

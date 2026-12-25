@@ -105,6 +105,8 @@ export interface CampaignState {
   scenery?: SceneryMode;
   /** Optional v1 extension: scenery picked during the drive (src/race/drive-look.ts), over the one it began with. */
   sceneryNow?: 'season' | SceneryMode;
+  /** Optional v1 extension: season drawn since it was picked during the drive (src/race/drive-look.ts). `season` stays the one it began in. */
+  seasonNow?: Season;
   /** Optional v1 extension: the weather follows the region the car is in (src/race/regional-weather.ts). Absent in drives from before it, whose weather goes on as it did. */
   weatherModel?: 'regional';
   /** Optional v1 extension: the time drawn at `atS` of the drive, and how it goes on. Absent means the drive's own clock. */
