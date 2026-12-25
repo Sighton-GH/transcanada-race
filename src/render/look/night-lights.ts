@@ -92,7 +92,7 @@ export class NightLights {
     const tilt=c.player?.004:-.012,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
     if(heads<most&&(c.player||d<260)){
      for(const side of two?[-1,1]:[0]){lamps.push({...at(c,c.halfLengthM+.05,side*headX,headY),kind:'head',range:c.player?240:130,colour:scale(HEAD,HEAD_POWER*(1-.7*Math.min(1,(s.daylight??0)/.3))*lit(on)*(two?.62:1)),dx:dir[0],dy:dir[1],dz:dir[2],inner:.12,outer:1.12});heads++;}
-     if(heads<most&&s.detail>=2&&d<70){lamps.push({...at(c,-c.halfLengthM-.25,0,.7),kind:'point',range:9,colour:scale(TAIL,(c.braking?1.1:.16)*on)});heads++;}
+     if(heads<most&&s.detail>=2&&d<70){lamps.push({...at(c,-c.halfLengthM-.25,0,.7),kind:'point',range:9,colour:scale(TAIL,(c.braking?.6:.1)*on)});heads++;}
     }
     if(d<level.glowM)for(const side of [-1,1]){
      const seen=(c.forward[0]*(eye.x-c.x)+c.forward[1]*(eye.y-c.y)+c.forward[2]*(eye.z-c.z))/Math.max(1,d);

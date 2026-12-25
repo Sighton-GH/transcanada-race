@@ -20,6 +20,8 @@ export const SHADOW_LEVELS:readonly ({readonly slices:number;readonly texels:num
  {slices:4,texels:2048,reachM:480,quality:ShadowGenerator.QUALITY_MEDIUM},
  {slices:4,texels:3072,reachM:800,quality:ShadowGenerator.QUALITY_HIGH},
 ];
+/** Share of the light that a shadow lets through. The sun leaves none; the moon is so weak that a tree's shadow would be a black hole in the road. */
+export const shadeOpen=(daylight:number):number=>.55*(1-Math.min(1,Math.max(0,daylight)));
 export function createSunShadows(light:DirectionalLight,look:number,texels:number):CascadedShadowGenerator|null{
  const level=SHADOW_LEVELS[Math.max(0,Math.min(SHADOW_LEVELS.length-1,Math.round(look)))];if(!level||texels<=0)return null;
  const g=new CascadedShadowGenerator(Math.min(level.texels,Math.max(1024,texels)),light);

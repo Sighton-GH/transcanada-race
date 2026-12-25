@@ -17,6 +17,7 @@ import { hillTowards, reachAt, reachFrom, sunReach, towardsReach } from '../src/
 import { WINDSCREEN_PARTS } from '../src/render/look/windscreen-rain';
 import { WEATHER_LEVELS, WEATHER_PARTS, WeatherVisual } from '../src/render/weather';
 import { FOREST_LEVELS, treeDress } from '../src/render/look/forest';
+import { shadeOpen } from '../src/render/look/sun-shadows';
 import { VERGE_LEVELS, vergeMix } from '../src/render/look/verge';
 import { SnowCover } from '../src/render/snow-cover';
 import { snowLineM } from '../src/world/snow-line';
@@ -144,6 +145,9 @@ describe('seasons and snow', () => {
 });
 
 describe('levels of detail', () => {
+  it('lets some light into a shadow of the moon and none into one of the sun', () => {
+    expect(shadeOpen(1)).toBe(0); expect(shadeOpen(0)).toBeGreaterThan(.4); expect(shadeOpen(0)).toBeLessThan(.7); expect(shadeOpen(.5)).toBeCloseTo(shadeOpen(0) / 2);
+  });
   it('adds nothing at the lowest levels and more at every step', () => {
     expect(FOREST_LEVELS[0]!.fill).toBe(0); expect(VERGE_LEVELS[0]!.perM2 + VERGE_LEVELS[1]!.perM2).toBe(0);
     const up = (list: readonly number[]) => { for (let i = 1; i < list.length; i++) expect(list[i]!).toBeGreaterThanOrEqual(list[i - 1]!); expect(list.at(-1)!).toBeGreaterThan(list[2]!); };

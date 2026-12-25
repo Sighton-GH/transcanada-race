@@ -10,7 +10,7 @@ import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight';
 import {SpotLight} from '@babylonjs/core/Lights/spotLight';
 import type {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import {createSunShadows,SHADOW_LEVELS} from './look/sun-shadows';
+import {createSunShadows,shadeOpen,SHADOW_LEVELS} from './look/sun-shadows';
 import {LAMP_LEVELS,NightLights,headlightNeed,streetNeed,type LitCar} from './look/night-lights';
 import {WindscreenRain} from './look/windscreen-rain';
 import {Tunnels,tunnelLightAt} from './look/tunnels';
@@ -397,6 +397,7 @@ export class GameRenderer {
    for(const [id,v] of this.physicalStates){if(this.worldActors.ground.has(id))continue;const visual=this.npc.get(id);if(visual?.root.isEnabled())add(visual.root,v,false);}
   }else for(const [id,v] of this.visualStates){const visual=this.npc.get(id);if(visual?.root.isEnabled())add(visual.root,v,false);}
   const a=this.aircraftLight,beam=a.intensity>0?{x:a.position.x,y:a.position.y,z:a.position.z,dx:a.direction.x,dy:a.direction.y,dz:a.direction.z,angle:a.angle/2,power:325*a.intensity}:null;
+  if(this.shadow)this.shadow.darkness=shadeOpen(this.daylight);
   this.light.setLamps(this.nightLights.update({eye,origin:this.origin,headlights:this.brightness.headlights,tail:this.tailShare(),street:this.brightness.street,daylight:this.daylight*this.shelter,cars,beam,works:this.roadScenes.lamps(),detail,fromInside:this.mode==='cockpit'}));this.light.upload();
  }
  private dropNpc(id:string,visual:ActorVisual){this.npcDetail.get(id)?.stopCasting(this.shadow);this.npcDetail.delete(id);visual.dispose();this.npc.delete(id);}
