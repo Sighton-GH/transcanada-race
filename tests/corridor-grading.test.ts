@@ -294,3 +294,14 @@ it('G06/G08 brakes on the actual Hope opening without swinging the rear around',
     expect(Math.hypot(car.speedMps,car.lateralSpeedMps)).toBeLessThan(.3);
   }finally{pilot.dispose();physics.dispose();}
 },60000);
+
+it('counts the length of a barrier from near by, so that its joints stay sharp far along the race', () => {
+  const origin = { lon: -123.27, lat: 49.37, height: 20 }, frame = new LocalFrame(origin);
+  const route = new WorldRoute({ schemaVersion: 1, id: 'synthetic-far-barrier', title: 'Synthetic far barrier', origin, sourceIds: ['synthetic'], fullRouteComplete: false, elevationStatus: 'Synthetic',
+    points: Array.from({ length: 101 }, (_, i) => i * 50).map(chainage => ({ ...frame.toGlobal({ x: chainage, y: 0, z: 0 }), chainage, width: 19.8, sourceId: 'synthetic' })) });
+  const plane = (x0: number, x1: number, z: number, y: number) => ({ positions: Float32Array.from([x0, y, -z, x0, y, z, x1, y, -z, x1, y, z]), indices: Uint32Array.of(0, 1, 2, 1, 3, 2), uvs: [0, 0, 1, 0, 0, 1, 1, 1] });
+  const { barrier } = gradeCorridor({ route, anchor: { x: 0, y: 0, z: 0 }, interval: [4000, 4100], terrain: plane(3900, 4200, 400, -1), shoulder: plane(4000, 4100, 12, 0), opposite: () => true });
+  const along = barrier.uvs.filter((_, i) => i % 2); expect(along.length).toBeGreaterThan(8);
+  // Pieces are 2.5 m long and are counted as before, only from 900 m marks: 3,600 m here.
+  expect(Math.min(...along)).toBeCloseTo(400, 1); expect(Math.max(...along)).toBeCloseTo(500, 1);
+});

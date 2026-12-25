@@ -8,6 +8,8 @@ import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from '.
 
 /** A surface in tile-anchored coordinates: local position = vertex + anchor. */
 export interface GradedSurface { positions: Float32Array; indices: Uint32Array; uvs: number[] }
+/** Barriers and rails count their own length again after so much road, metres. */
+const WALL_UV_M = 900;
 export interface CorridorGradingInput {
   route: WorldRoute;
   anchor: Readonly<{ x: number; y: number; z: number }>;
@@ -700,6 +702,10 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     }
   }
   const structure: GradedSurface = { positions: Float32Array.from(sp5), indices: Uint32Array.from(si5), uvs: su5 };
+  // Counted from a round 900 m, a whole number of barrier pieces and of the joints of a tunnel's lining: far along the race the
+  // graphics card can tell places only centimetres apart, and every joint was drawn frayed.
+  const roundM = Math.floor(input.interval[0] / WALL_UV_M) * WALL_UV_M;
+  for (const uvs of [wu, ru]) for (let i = 1; i < uvs.length; i += 2) uvs[i] = uvs[i]! - roundM;
   const barrier: GradedSurface = { positions: Float32Array.from(wp), indices: Uint32Array.from(wi), uvs: wu };
   const rail: GradedSurface = { positions: Float32Array.from(rp), indices: Uint32Array.from(ri), uvs: ru };
   return { shoulder: shoulderOut, terrain: terrainOut, opposite, barrier, structure, rail, stats };
