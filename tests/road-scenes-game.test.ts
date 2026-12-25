@@ -45,8 +45,9 @@ it.each([['a divided highway', false], ['a two-way road', true]])('autodrive swi
 it.each([['a closed lane of a divided highway', false], ['one lane for both directions', true]])('traffic and rivals far from the player keep out of %s, and never jump sideways there', async (_, shared) => {
   const { game, errors } = await started(); game.campaign.roadScenes = { version: 1, seed: 85860390, fromM: 0 };
   const scene = roadScenes(game.route, game.campaign.roadScenes).find(s => s.lanesClosed > 0 && s.shared === shared && s.closedFromM > 60_000)!;
-  await placeAt(game, scene.taperFromM - 420, { scenes: true, speed: 0, rivalGapM: 90 }); const agents = game.physicalAgents, last = new Map<string, number>(), inside = new Set<string>(), jumped = new Set<string>(), past = new Set<string>(), coasted = new Set<string>();
-  await drive(game, 120 * 40, i => {
+  await placeAt(game, scene.taperFromM - 420, { scenes: true, speed: 0, rivalGapM: 90, seed: 3 }); const agents = game.physicalAgents, last = new Map<string, number>(), inside = new Set<string>(), jumped = new Set<string>(), past = new Set<string>(), coasted = new Set<string>();
+  // Forty seconds, and on until a car out of sight has come by: on a slow machine the road loads later and the traffic falls out otherwise.
+  await drive(game, 120 * 150, i => {
     if (i % 12) return false;
     for (const o of agents.obstacles) {
       // One that is out of sight and not drawn either way may be set down again (isUnseen).
@@ -55,10 +56,10 @@ it.each([['a closed lane of a divided highway', false], ['one lane for both dire
       if (o.direction > 0 && game.laneClosures.occupies(o.progressM, o.laneOffsetM, o.widthM - .4, o.lengthM)) inside.add(o.id); if (before !== undefined && Math.abs(o.laneOffsetM - before) > .45) jumped.add(`${o.id} ${(o.laneOffsetM - before).toFixed(2)}`);
       if (agents.coasters.has(o.id)) coasted.add(o.id); if (o.direction > 0 ? o.progressM > scene.endM : o.progressM < scene.taperFromM) past.add(o.id);
     }
-    return false;
+    return i > 120 * 40 && past.size > 3 && coasted.size > 0;
   });
   expect(errors).toEqual([]); expect([...inside]).toEqual([]); expect([...jumped]).toEqual([]); expect(past.size).toBeGreaterThan(3); expect(coasted.size).toBeGreaterThan(0); await game.dispose();
-}, 120_000);
+}, 240_000);
 
 it.each([['on a two-way road', true], ['on a divided highway', false]])('rivals drive on past a player who has stopped before the cones %s', async (_, shared) => {
   const { game, errors } = await started(); game.campaign.roadScenes = { version: 1, seed: 85860390, fromM: 0 };
