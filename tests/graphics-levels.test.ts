@@ -67,6 +67,19 @@ describe('G16 Auto quality finds what the computer can draw', () => {
     const q = new AdaptiveQuality(); q.resume({ tier: 2, scale: 1, tooHeavy: 1 }); const run = computer(q, 3.4);
     expect(run(240)).toEqual([2]); expect(run(300)).toEqual([2, 1]);
   });
+  it('steps down on a weak computer until it is smooth, though its screen shows a frame only on a refresh', () => {
+    // 30 ms of work and 20 both take two refreshes, so a step down often changes nothing that the frame time shows.
+    const settle = (mediumMs: number, hz: number, measured: boolean) => {
+      const q = new AdaptiveQuality(), heavier = [3.9, 2.7, 1.7, 1, .8, .55, .33], refresh = 1000 / hz; let ready = 0, shown = 0, frames = 0;
+      while (shown < 240e3) {
+        const work = mediumMs * heavier[q.tier]! * (.25 + .75 * q.scale ** 2); ready = Math.max(ready, shown - refresh) + work;
+        const next = Math.max(shown + refresh, Math.ceil(ready / refresh) * refresh), frame = next - shown; shown = next;
+        q.sample(frame, shown / 1000, hz, measured ? work : null); if (shown > 120e3) frames++;
+      }
+      return frames / 120;
+    };
+    for (const hz of [60, 75]) for (const mediumMs of [24, 32, 40]) for (const measured of [true, false]) expect(settle(mediumMs, hz, measured), `${mediumMs} ms at ${hz} Hz${measured ? ', measured' : ''}`).toBeGreaterThan(54);
+  });
   it('guesses the first level from the graphics card', () => {
     const guess = (graphics: string, more = {}) => guessTier({ graphics, ...more });
     expect(guess('ANGLE (NVIDIA, NVIDIA GeForce RTX 5060 (0x00002D05) Direct3D11 vs_5_0 ps_5_0, D3D11)')).toBe(1); expect(guess('WebGPU nvidia blackwell')).toBe(1);

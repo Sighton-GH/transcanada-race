@@ -130,6 +130,16 @@ function reachable(wishMs:number,ownMs:number):number{return ownMs<=wishMs*1.25?
 export const LAST_STEP_SCALE=.5;
 /** Share of a frame's time a step up may be expected to fill. */
 const ROOM=.72;
+const SIXTY_MS=1000/60;
+/** The frames of a second or two: the typical one, the average without the worst, and the work a frame takes where it is measured (ms). */
+interface Pace {typical:number;even:number;work:number|null}
+/**
+ * Whether a step down made frames cheaper. The frame time alone cannot tell: a screen shows a picture on its next
+ * refresh, so a frame of 30 ms and one of 20 both take two refreshes at 60 Hz, and a step that saved a tenth of the
+ * work looked useless. It was taken back, and a weak computer stayed at 20 to 30 frames a second near Medium for good.
+ * Above sixty a second only a frame rate that can be seen to rise is worth a plainer picture.
+ */
+const quicker=(now:Pace,before:Pace):boolean=>now.typical<before.typical*.94||before.even>SIXTY_MS*1.1&&(now.even<before.even*.94||now.work!==null&&before.work!==null&&now.work<before.work*.94);
 /**
  * Auto's resolution and features. It gives resolution up only while that buys frame time: when the processor is
  * what limits the frame rate, a blurrier picture is no faster, so the step is taken back. A step down is tried
@@ -164,9 +174,9 @@ export class AdaptiveQuality {
   settledS(nowS:number):number{return nowS-this.lastChange;}
   /** Lowest resolution scale (adaptiveFloor). */
   floor=ADAPTIVE_MIN_SCALE;
-  /** Typical frame time before the last step down, while it is being judged. */
-  private before:number|null=null;private scaleBefore=1;private holdUntil=0;private retryAfter=20;private raised=false;
-  private tierBefore:number|null=null;private tierStep=1;private tierHoldUntil=0;
+  /** The frames before the last step down, while it is being judged. */
+  private before:Pace|null=null;private scaleBefore=1;private holdUntil=0;private retryAfter=20;private raised=false;
+  private tierBefore:Pace|null=null;private tierStep=1;private tierHoldUntil=0;
   /** How long a try that did not help is not repeated, seconds, and the frame time it was given up at. */
   private holdS=60;private tierHoldS=90;private gaveUpAt=Infinity;private tierRetryAfter=45;private tierRaised=false;private lastTierChange=-Infinity;
   /** Lowest resolution at the present step. */
@@ -192,6 +202,8 @@ export class AdaptiveQuality {
     const work=this.work.length>=4?middle(this.work,.3):null;
     const wish=1000/Math.max(30,targetFps||60),floor=this.lowest(),last=AUTO_TIERS.length-1,share=this.busy.length>=20?middle(this.busy,.5):0;
     const budget=reachable(wish,share*typical);
+    // Without the few worst frames, which are hitches.
+    const kept=[...this.samples].sort((a,b)=>a-b).slice(0,Math.ceil(this.samples.length*.95)),even=kept.reduce((sum,ms)=>sum+ms,0)/kept.length,now:Pace={typical,even,work};
     // Frames a good deal slower than when a try was given up are another case.
     if(typical>this.gaveUpAt*1.3)this.tryAgain();
     if(processor){
@@ -204,30 +216,30 @@ export class AdaptiveQuality {
         this.tierBefore=null;this.before=null;this.tierRaised=false;this.tooHeavy=next-1;return this.changeTier(next,nowS);
       }
       // A graphics card that is far behind gets the lowest resolution at once rather than a tenth less at a time.
-      if(!full&&typical>budget*2&&nowS-this.lastTierChange>=6&&this.tier>=AUTO_MEDIUM&&this.before===null&&this.tierBefore===null&&this.scale>floor+1e-6&&nowS>=this.holdUntil){this.before=typical;this.scaleBefore=this.scale;return this.change(floor,nowS);}
+      if(!full&&typical>budget*2&&nowS-this.lastTierChange>=6&&this.tier>=AUTO_MEDIUM&&this.before===null&&this.tierBefore===null&&this.scale>floor+1e-6&&nowS>=this.holdUntil){this.before=now;this.scaleBefore=this.scale;return this.change(floor,nowS);}
       if(this.samples.length<60&&typical<=budget*2)return this.scale;
     }
     if(this.tierBefore!==null){
-      const helped=typical<this.tierBefore*0.94;this.tierBefore=null;
+      const helped=quicker(now,this.tierBefore);this.tierBefore=null;
       if(helped){this.tryAgain();if(this.tier<=AUTO_MEDIUM)this.tooHeavy=Math.max(this.tooHeavy,this.tier-1);}
       else{this.tierHoldUntil=nowS+this.tierHoldS;this.tierHoldS=Math.min(1200,this.tierHoldS*2);this.gaveUpAt=Math.min(this.gaveUpAt,typical);return this.changeTier(this.tier-this.tierStep,nowS);}
     }
     if(this.before!==null){
-      const helped=typical<this.before*0.94;this.before=null;
+      const helped=quicker(now,this.before);this.before=null;
       if(helped)this.tryAgain();
       else{this.holdUntil=nowS+this.holdS;this.holdS=Math.min(1200,this.holdS*2);this.gaveUpAt=Math.min(this.gaveUpAt,typical);return this.change(this.scaleBefore,nowS);}
     }
-    if(typical>budget*1.25){
+    if(typical>budget*1.25||share<PROCESSOR_FULL&&even>Math.max(budget,SIXTY_MS)*1.12){
       // A feature step taken back up that made frames slow again goes straight back down.
       if(this.tierRaised){this.tierRaised=false;this.tooHeavy=this.tier;this.tierRetryAfter=Math.min(600,this.tierRetryAfter*2);return this.changeTier(this.tier+1,nowS);}
       if(this.tier<AUTO_MEDIUM&&nowS>=this.tierHoldUntil){
-        this.tierBefore=typical;this.tierStep=typical>budget*2.2&&this.tier+2<=AUTO_MEDIUM?2:1;return this.changeTier(this.tier+this.tierStep,nowS);
+        this.tierBefore=now;this.tierStep=typical>budget*2.2&&this.tier+2<=AUTO_MEDIUM?2:1;return this.changeTier(this.tier+this.tierStep,nowS);
       }
       if(this.scale>floor+1e-6&&nowS>=this.holdUntil){
         if(this.raised){this.retryAfter=Math.min(300,this.retryAfter*2);this.raised=false;}
-        this.before=typical;this.scaleBefore=this.scale;return this.change(Math.max(floor,this.scale-0.1),nowS);
+        this.before=now;this.scaleBefore=this.scale;return this.change(Math.max(floor,this.scale-0.1),nowS);
       }
-      if(this.tier>=AUTO_MEDIUM&&this.tier<AUTO_TIERS.length-1&&nowS>=this.tierHoldUntil&&(nowS-this.lastTierChange>=10||early&&typical>budget*2)){this.tierBefore=typical;this.tierStep=1;return this.changeTier(this.tier+1,nowS);}
+      if(this.tier>=AUTO_MEDIUM&&this.tier<AUTO_TIERS.length-1&&nowS>=this.tierHoldUntil&&(nowS-this.lastTierChange>=10||early&&typical>budget*2)){this.tierBefore=now;this.tierStep=1;return this.changeTier(this.tier+1,nowS);}
     }
     if(typical<budget*1.1){
       // A step up that has held for a while is not too heavy after all.
