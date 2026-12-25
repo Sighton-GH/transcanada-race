@@ -1,0 +1,44 @@
+import { expect, test, type Page } from '@playwright/test';
+import { attachStartupOnFailure, ready } from './drive-fixture';
+
+// G24/D19: nothing on the driving screen lies over anything else, at the sizes and text sizes people play at, with
+// every message up at once. Read from the page as the browser lays it out.
+test.afterEach(async ({ page }, info) => { await attachStartupOnFailure(page, info); });
+const PANELS = ['.place-card', '.race-position', '#pursuit-status', '#heat-status', '#service-status', '#toast', '#sound-caption', '#story', '.map-card', '.telemetry', '.hud-help',
+  '.touch-steer', '.touch-pedals', '.touch-top'];
+
+/** Fills the overlay as a chase with a story, a message, a sound caption and a hot engine does, then lists what overlaps or leaves the screen. */
+const crowded = (page: Page) => page.evaluate(panels => {
+  const show = (selector: string, text?: string) => { const el = document.querySelector<HTMLElement>(selector)!; el.hidden = false; if (text) (el.querySelector('p,span:last-child') ?? el).textContent = text; return el; };
+  show('#story'); show('#sound-caption', 'Siren to the left'); show('#pursuit-status').textContent = 'WANTED ★★★ · 3 UNITS'; show('#heat-status').textContent = 'ENGINE HOT · 128°C';
+  show('#toast').textContent = 'Refuelling truck called. Hold a steady speed: it pulls up beside you.';
+  const rects = panels.flatMap(selector => { const el = document.querySelector<HTMLElement>(selector); if (!el || !el.checkVisibility()) return []; const r = el.getBoundingClientRect(); return r.width && r.height ? [{ selector, l: r.left, t: r.top, r: r.right, b: r.bottom }] : []; });
+  const problems: string[] = [];
+  for (const [i, a] of rects.entries()) {
+    if (a.l < -1 || a.t < -1 || a.r > innerWidth + 1 || a.b > innerHeight + 1) problems.push(`${a.selector} leaves the screen (${Math.round(a.l)},${Math.round(a.t)} to ${Math.round(a.r)},${Math.round(a.b)})`);
+    for (const b of rects.slice(i + 1)) if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1) problems.push(`${a.selector} lies over ${b.selector}`);
+  }
+  const cut = [...document.querySelectorAll<HTMLElement>('.telemetry .resources span:not(i span), .place-card h2, .touch-pedals > div')].filter(el => el.checkVisibility() && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline').map(el => `“${el.textContent}” is cut off`);
+  return { shown: rects.map(r => r.selector), problems: [...problems, ...cut] };
+}, PANELS);
+
+// One drive for the touch screen and one for the keyboard, each looked at in every size: starting a drive is what takes the time.
+for (const { name, touch, sizes } of [
+  { name: 'a phone held upright', touch: true, sizes: [[360, 640, 1], [360, 780, 1.4], [320, 700, 1.4], [844, 390, 1]] },
+  { name: 'a window with a keyboard', touch: false, sizes: [[360, 780, 1], [500, 900, 1.4], [1440, 900, 1]] },
+] as const) test.describe(name, () => {
+  test.use({ viewport: { width: sizes[0][0], height: sizes[0][1] }, hasTouch: touch, isMobile: touch });
+  test(`G24 keeps the driving screen's panels apart on ${name}`, async ({ page, browserName }, info) => {
+    test.skip(browserName !== 'chromium', 'The layout check uses Chromium.');
+    await ready(page, 'Minimum');
+    await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="new"]')!.click()); await page.evaluate(() => document.querySelector<HTMLElement>('[data-action="begin"]')!.click());
+    await expect.poll(() => page.evaluate(() => { const t = window.__tcr.driveTelemetry(); return t.mode === 'driving' && !t.paused; }), { timeout: 60_000 }).toBe(true);
+    for (const [width, height, text] of sizes) {
+      await page.setViewportSize({ width, height }); await page.evaluate(scale => document.documentElement.style.setProperty('--text-scale', String(scale)), text);
+      const { shown, problems } = await crowded(page), size = `${width} by ${height} at ${text * 100}%`;
+      await info.attach(size, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
+      expect.soft(shown, size).toEqual(expect.arrayContaining(['.place-card', '#toast', '#story', '#sound-caption', '.map-card', '.telemetry']));
+      expect.soft(problems, size).toEqual([]);
+    }
+  });
+});
