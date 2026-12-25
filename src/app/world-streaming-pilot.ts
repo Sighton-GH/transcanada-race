@@ -42,7 +42,7 @@ import { landPlace } from '../world/land-place';
 import { LandCells } from '../world/land-cells';
 import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
-import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand } from './tile-land';
+import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
@@ -543,7 +543,7 @@ function plantTerrainTrees(route: WorldRoute, leases: readonly PilotSurfaceLease
     const at = route.sample(tree.station);
     return !hidesSign(tree.station, (tree.x - at.x) * Math.cos(at.heading) - (tree.z - at.z) * Math.sin(at.heading), Math.min(4, tree.heightM * .2));
   });
-  terrain.mesh = { ...terrain.mesh, trees, forest: fillTileForest({ ...ground, standsHere: tree => standsOnLand(use, tree) }), verge: vergeStrips(ground) };
+  terrain.mesh = { ...terrain.mesh, trees, forest: fillTileForest({ ...ground, standsHere: tree => standsOnLand(use, tree) }), verge: vergeStrips(ground, bareGround(use)) };
   return trees.flatMap(tree => trunkFor(tree) ?? []);
 }
 

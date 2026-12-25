@@ -113,7 +113,7 @@ interface FillTile {readonly list:Float32Array;readonly ground:ForestGround;read
 export const FILL_PARTS=10;
 interface NearModel {readonly mesh:Mesh}
 export class Forest {
- readonly state:ForestState={farColour:null,farShape:null,nearColour:null,nearShape:null,vergeColour:null,vergeShape:null,vergeReachM:0,nearReachM:0,timeS:0,windy:.35,snowLineM:9e3,snowAll:0,lean:{x:0,z:0},car:{x:0,y:0,z:0},clear:0,smooth:false};
+ readonly state:ForestState={farColour:null,farShape:null,nearColour:null,nearShape:null,vergeColour:null,vergeShape:null,vergeReachM:0,bladeReachM:0,nearReachM:0,timeS:0,windy:.35,snowLineM:9e3,snowAll:0,lean:{x:0,z:0},car:{x:0,y:0,z:0},clear:0,smooth:false};
  readonly farMaterial:StandardMaterial;readonly nearMaterial:StandardMaterial;private readonly shadowMaterial:StandardMaterial;
  /** Silhouettes for the sun's shadow maps; nothing in the view itself. */
  readonly shadowMesh:Mesh;

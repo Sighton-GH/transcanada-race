@@ -34,7 +34,7 @@ describe('pixel shaders in WebGPU',()=>{
   engine=new NullEngine();scene=new Scene(engine);SceneLight.of(scene);const bad:string[]=[];
   for(const kind of Object.keys(LITE_LOOKS) as SurfaceKind[])for(const material of [new PBRMaterial(`full-${kind}`,scene),new StandardMaterial(`plain-${kind}-minimum`,scene)]){
    lookLike(scene,kind,material);if(kind==='road'||kind==='land')new SnowCover().on(kind==='road'?'road':'ground',material);bad.push(...unevenSamples(wgsl(material)).map(b=>`${material.name}: ${b}`));}
-  for(const form of ['near','far','verge'] as const){const m=new StandardMaterial(`tree-${form}`,scene);new ForestPlugin(m,form,Object.fromEntries(FOREST_UNIFORMS.map(u=>[u,0])) as never);bad.push(...unevenSamples(wgsl(m)).map(b=>`${form}: ${b}`));}
+  for(const form of ['near','far','verge','blade'] as const){const m=new StandardMaterial(`tree-${form}`,scene);new ForestPlugin(m,form,Object.fromEntries(FOREST_UNIFORMS.map(u=>[u,0])) as never);bad.push(...unevenSamples(wgsl(m)).map(b=>`${form}: ${b}`));}
   for(const kind of ['object','conifer','broadleaf'] as SnowKind[]){const m=new StandardMaterial(`snow-${kind}`,scene);new SnowCover().on(kind,m);bad.push(...unevenSamples(wgsl(m)).map(b=>`${kind}: ${b}`));}
   expect(bad).toEqual([]);
  });
@@ -45,7 +45,7 @@ describe('pixel shaders in WebGPU',()=>{
   const materials:Material[]=[createLandMaterial(scene,'land',new LandState(),createLandNoise(scene)),new SkyDome(scene).material],ground=[new PBRMaterial('ground',scene),new StandardMaterial('ground-minimum',scene)],hill=new StandardMaterial('hill',scene);
   const land=new LandGround(scene,'full');land.on(...ground);land.onHill(hill);materials.push(...ground,hill);
   for(const kind of Object.keys(LITE_LOOKS) as SurfaceKind[])for(const material of [new PBRMaterial(`full-${kind}`,scene),new StandardMaterial(`plain-${kind}-minimum`,scene)]){lookLike(scene,kind,material);new SnowCover().on(kind==='road'?'road':'ground',material);materials.push(material);}
-  for(const form of ['near','far','verge'] as const){const m=new StandardMaterial(`tree-${form}`,scene);new ForestPlugin(m,form,Object.fromEntries(FOREST_UNIFORMS.map(u=>[u,0])) as never);materials.push(m);}
+  for(const form of ['near','far','verge','blade'] as const){const m=new StandardMaterial(`tree-${form}`,scene);new ForestPlugin(m,form,Object.fromEntries(FOREST_UNIFORMS.map(u=>[u,0])) as never);materials.push(m);}
   expect(materials.flatMap(m=>writesToFixed(wgsl(m)).map(name=>`${m.name}: ${name}`))).toEqual([]);
  });
  it('leave room for the ground map among the 16 values that go from corners to pixels',()=>{

@@ -1,0 +1,69 @@
+import {afterEach,describe,expect,it} from 'vitest';
+import {NullEngine} from '@babylonjs/core/Engines/nullEngine';
+import {Scene} from '@babylonjs/core/scene';
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
+import type {Mesh} from '@babylonjs/core/Meshes/mesh';
+import {BLADE_LEVELS,bladeColour,clumpShape,Verge} from '../src/render/look/verge';
+import {bladesAt,FOREST_UNIFORMS,type ForestState} from '../src/render/look/forest-shaders';
+import {VERGE_COLUMNS,VERGE_OFFSETS_M,VERGE_ROW_M,VERGE_STRIPS,vergeStrips} from '../src/render/look/verge-strips';
+import {bareGround} from '../src/app/tile-land';
+import {LAND} from '../src/world/land-classes';
+import {SurfaceSampler} from '../src/world/surface-sampler';
+
+let engine:NullEngine|null=null,scene:Scene|null=null;
+afterEach(()=>{scene?.dispose();engine?.dispose();scene=engine=null;});
+const matrices=(mesh:Mesh)=>(mesh as unknown as {_thinInstanceDataStorage:{matrixData:Float32Array}})._thinInstanceDataStorage.matrixData;
+const ROWS=35;
+/** A straight road along z with flat ground beside it; `gone` says which points are no place for grass. */
+const points=(gone:(strip:number,row:number,column:number)=>boolean=()=>false)=>{
+ const p=new Float32Array(VERGE_STRIPS*ROWS*VERGE_COLUMNS*3).fill(NaN);
+ for(const strip of [0,1])for(let r=0;r<ROWS;r++)VERGE_OFFSETS_M.forEach((d,c)=>{if(!gone(strip,r,c))p.set([(strip?1:-1)*(8+d),0,r*VERGE_ROW_M],((strip*ROWS+r)*VERGE_COLUMNS+c)*3);});
+ return p;
+};
+const field=(detail:number,p=points())=>{
+ engine=new NullEngine();scene=new Scene(engine);const state=Object.fromEntries(FOREST_UNIFORMS.map(u=>[u,0])) as unknown as ForestState,verge=new Verge(scene,new TransformNode('root',scene),state);
+ verge.setDetail(detail);verge.addTile('a',p,{lon:-123,lat:49.3,seaOffsetM:0} as never,30);for(let i=0;i<80;i++)verge.update(0,60+i*.001);
+ return {verge,state,stands:()=>scene!.meshes.filter(m=>m.name==='verge-blades') as Mesh[]};
+};
+
+describe('blades of grass by the road',()=>{
+ it('stand near the car from Medium up, more of them at every level, and cost Minimum and Low nothing',()=>{
+  const drawn=BLADE_LEVELS.map((_,detail)=>{const {verge}=field(detail),n=verge.bladeTriangles;scene!.dispose();engine!.dispose();return n;});
+  expect(drawn.slice(0,2)).toEqual([0,0]);for(let i=2;i<drawn.length;i++)expect(drawn[i]!).toBeGreaterThan(drawn[i-1]!);
+  // With grass on both sides and all round, of which a picture shows less than half.
+  expect(drawn[2]!).toBeLessThan(250_000);expect(drawn[4]!).toBeLessThan(700_000);
+ });
+ it('have height and stand in the ground, each in its own direction',()=>{
+  const {position,blade,indices}=clumpShape();let top=0;for(let i=1;i<position.length;i+=3){expect(position[i]!).toBeGreaterThanOrEqual(0);top=Math.max(top,position[i]!);}
+  expect(top).toBeGreaterThan(.9);expect(Math.max(...indices)).toBe(position.length/3-1);
+  expect(new Set(Array.from({length:blade.length/20},(_,i)=>blade[i*20+3]!.toFixed(2))).size).toBeGreaterThan(8);
+ });
+ it('grow nowhere that a point is missing',()=>{
+  // No grass from row 8 to 14 on the right: a driveway there.
+  const {stands}=field(4,points((s,r)=>s===1&&r>=8&&r<=14));let right=0;
+  for(const mesh of stands()){const m=matrices(mesh);for(let i=0;i<m.length;i+=16){const x=m[i+12]!+mesh.position.x,z=m[i+14]!+mesh.position.z;expect(Number.isFinite(x+z)).toBe(true);if(x>0){right++;expect(z<=7*VERGE_ROW_M+.01||z>=15*VERGE_ROW_M-.01).toBe(true);}}}
+  expect(right).toBeGreaterThan(100);
+ });
+ it('go in the order of the list with distance, so that cutting it short takes none that is seen',()=>{
+  expect(bladesAt(0)).toBe(1);expect(bladesAt(.6)).toBeLessThan(.75);expect(bladesAt(1)).toBe(0);
+  const {verge,stands}=field(4);for(const mesh of stands()){const own=mesh.getVertexBuffer('treeSpot')!.getData() as Float32Array;for(let i=4;i<own.length;i+=4)expect(own[i]!).toBeGreaterThanOrEqual(own[i-4]!);}
+  expect(verge.bladeTriangles).toBeLessThan(verge.clumps*45*.6);
+  verge.update(0,900);expect(stands()).toHaveLength(0);expect(verge.clumps).toBe(0);
+ });
+ it('go when the level goes down and when the tile goes, and turn with the season',()=>{
+  const {verge,state,stands}=field(5);expect(state.bladeReachM).toBe(BLADE_LEVELS[5]!.reachM);expect(stands().length).toBeGreaterThan(4);
+  verge.setDetail(1);verge.update(0,60);expect(state.bladeReachM).toBe(0);expect(stands()).toHaveLength(0);
+  verge.setDetail(3);verge.update(0,60);expect(stands().length).toBeGreaterThan(0);verge.removeTile('a');expect(stands()).toHaveLength(0);
+  expect(bladeColour(0,'spring')[1]).toBeGreaterThan(bladeColour(0,'winter')[1]);expect(bladeColour(0,'winter')[3]).toBeGreaterThan(bladeColour(0,'summer')[3]);
+ });
+ it('grow on no mapped pavement, rail or water',()=>{
+  // A flat square of ground with a straight highway up the middle; everything past z = 100 on the right is a parking lot.
+  const mesh={positions:new Float32Array([-80,0,0,80,0,0,-80,0,200,80,0,200]),indices:new Uint32Array([0,2,1,1,2,3]),uvs:[]};
+  const route={id:'fixture',length:200,undivided:false,sample:(c:number)=>({x:0,y:0,z:c,heading:0,width:7.4,structure:null}),project:(x:number,z:number)=>({distance:Math.abs(x),chainage:z}),hasOppositeCarriageway:()=>false} as never;
+  const use={at:(x:number,z:number)=>x>0&&z>100?LAND.parking:LAND.none} as never,options={route,sampler:new SurfaceSampler([mesh] as never,48),anchor:{x:0,y:0,z:0},interval:[0,200]} as never;
+  const count=(p:Float32Array,lot:boolean)=>{let n=0;for(let i=0;i<p.length;i+=3)if(!Number.isNaN(p[i]!)&&(p[i]!>0&&p[i+2]!>100)===lot)n++;return n;};
+  const free=vergeStrips(options),kept=vergeStrips(options,bareGround(use));
+  expect(count(free,true)).toBeGreaterThan(50);expect(count(kept,true)).toBe(0);expect(count(kept,false)).toBe(count(free,false));
+ });
+});

@@ -39,6 +39,10 @@ export function standsOnLand(use: LandUse | null, tree: Pick<PlacedTree, 'x' | '
   return !(use.waterWithin(tree.x, tree.z, SHORE_M) || kind === LAND.street || kind === LAND.rail || (tree.offsetM > ROADSIDE_ROW_M && OPEN.has(kind)));
 }
 
+const BARE: ReadonlySet<number> = new Set([LAND.water, LAND.street, LAND.rail, LAND.greenhouses, LAND.parking, LAND.railyard, LAND.airfield, LAND.glacier]);
+/** Whether the mapped ground is paved, ballast or water: grass grows on none of them. */
+export function bareGround(use: LandUse | null): ((x: number, z: number) => boolean) | undefined { return use ? (x, z) => BARE.has(use.at(x, z)) : undefined; }
+
 /** The plan rectangle within `reachM` of a stretch of road. */
 export function boundsAlong(route: WorldRoute, [fromM, toM]: readonly [number, number], reachM: number): { x0: number; z0: number; x1: number; z1: number } {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
