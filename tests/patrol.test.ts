@@ -49,3 +49,29 @@ it('only brakes a speeding driver to rest once clear of the lane',()=>{
   expect(pullOver({...car,laneOffsetM:-2},5,3.6,[car])).toBeUndefined();
   expect(pullOver(car,5,3.6,[car,{...car,id:'blocked',laneOffsetM:5,progressM:330}])).toBeUndefined();
 });
+
+it('ignores a legal overtake, a brief close gap and a follower moving into the player’s lane',()=>{
+  const p={id:'player',progressM:0,speedMps:30,laneOffsetM:0,widthM:2,lengthM:5,direction:1 as const};
+  const a={...p,id:'other',progressM:10};
+  const events=new DrivingEvents();
+  expect(events.sample(0,[p,a],false,false)).toBeUndefined();
+  expect(events.sample(2.8,[p,a],false,false)).toBeUndefined();
+  expect(events.sample(3.1,[{...p,progressM:12},{...a,laneOffsetM:3,speedMps:21}],false,false)).toBeUndefined();
+  expect(events.sample(3.4,[{...p,progressM:21},{...a,progressM:15,laneOffsetM:1,speedMps:19}],false,false)).toBeUndefined();
+  expect(events.sample(4,[{...p,speedMps:0}],true,false)).toBeUndefined();
+});
+
+it('does not issue unwitnessed driving or collision reports, or penalise being rammed by police',()=>{
+  for(const drivingEvent of ['cut-off','closed-lane','dangerous-pass','tailgating'] as const){
+    const state=createPursuit('balanced');
+    stepPursuit(state,.01,1,{progressM:10,speedMps:30,witness:'none',drivingEvent},true);
+    expect(state.wanted?.offences).toBe(0);
+    stepPursuit(state,.01,2,{progressM:20,speedMps:30,witness:'police',drivingEvent},true);
+    expect(state.wanted?.lastEvent).toBe(drivingEvent);
+  }
+  for(const impactAtFault of [false,true]){
+    const state=createPursuit('balanced');
+    stepPursuit(state,.01,1,{progressM:10,speedMps:30,witness:'police',impactAtFault,collisionWith:'police',collisionSeverity:.8},true);
+    expect(state.wanted!.offences>0).toBe(impactAtFault);
+  }
+});

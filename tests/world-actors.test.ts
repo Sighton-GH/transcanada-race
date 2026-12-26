@@ -380,3 +380,20 @@ it('returns the observer to the car before the check pulls away',async()=>{
  for(let i=0;i<190;i++)tick(f);
  expect(unit.boardingS).toBeUndefined();expect(unit.vehicle.speedMps).toBeGreaterThan(1);
 });
+
+it.each([true,false])('a masked 430 km/h night crossing needs a recent clear approach (%s)',async visible=>{
+ const f=await setup(true),state=createWorldActors(77);
+ f.campaign.worldActors=state;state.nextDispatchS=1000;
+ f.campaign.worldUtcMs=Date.UTC(2026,0,15,8);f.campaign.weather.fog=.8;
+ const unit=actorFixture(f.route,'police-9','police-sedan',2001.4);
+ unit.status='patrolling';unit.emergencyLights=false;unit.parked=true;
+ unit.vehicle.position.x=unit.laneOffsetM=speedCheckOffset(f.route,unit.progressM,getVehicleDefinition(unit.model).widthM)!;
+ state.ground.push(unit);
+ f.physics.state.speedMps=430/3.6;f.physics.setVehicle(f.physics.state);
+ // Control only the visibility ray. Motion, promotion and crossing are physical.
+ const sight=vi.spyOn(f.manager as unknown as {hasLineOfSight():boolean},'hasLineOfSight').mockReturnValue(visible);
+ tick(f);expect(unit.parked).toBe(true);
+ sight.mockReturnValue(false);tick(f);sight.mockRestore();
+ expect(f.campaign.progressM).toBeGreaterThan(unit.progressM);
+ expect(unit.emergencyLights).toBe(visible);
+});
