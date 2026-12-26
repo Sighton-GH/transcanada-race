@@ -46,11 +46,15 @@ describe('heights of every mapped link', () => {
   }, 120_000);
 
   it('leaves a road on the ground under the Port Mann Bridge down there', async () => {
-    let seen = 0; const up: string[] = [];
+    let seen = 0; const up: string[] = [], original: number[] = [];
     await everyLink((route, link, offsetM) => {
+      // c254 became c268. Its last row still lands at the same chainage.
+      if (link.spec.kind === 'road' && Math.abs(link.rows.at(-1)!.s + offsetM - 46_261.49) < 1)
+        original.push(Math.max(...link.rows.map(row => row.y - highwaySide(route, row.s, 1).height)));
       if (link.spec.kind !== 'road' || link.spec.bridges || !link.rows.every(row => row.s + offsetM > 45_900 && row.s + offsetM < 46_400)) return; seen++;
       if (!link.rows.every(row => row.y - highwaySide(route, row.s, 1).height < -25)) up.push(link.spec.id);
     });
+    expect(original).toHaveLength(1); expect(original[0]).toBeLessThan(-30);
     expect(seen).toBeGreaterThan(5); expect(up).toEqual([]);
   }, 120_000);
   describe('brows', () => {
