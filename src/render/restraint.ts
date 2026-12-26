@@ -1,4 +1,4 @@
-import type {Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type {CarKit} from './car-kit';
 
@@ -25,7 +25,24 @@ export function restraint(kit:CarKit,x:number,y:number,z:number,pad:PBRMaterial,
  const path=[[-.115,-.24,.038],[-.114,-.187,-.052],[-.105,-.15,-.125],[0,-.135,-.152],
   [.105,-.15,-.125],[.114,-.187,-.052],[.115,-.24,.038]] as const;
  kit.tube(name+'-restraint',path.map(([dx,dy,dz])=>kit.local(x+dx,y+dy,z+dz)),.029,pad,kit.root,6);
- kit.cylinder(name+'-collar',.166,.091,[x,y-.16,z-.04],pad,{sides:10});
+ // Balaclava tucked into the neckline. The nape is higher and farther
+ // back than the throat, continuing into the raised shoulders of the suit.
+ const rings=[
+  [-.241,0,0,-.069],[-.225,.105,.101,-.069],[-.182,.111,.101,-.058],[-.154,.093,.087,-.051],
+  [-.143,.087,.081,-.047],[-.128,.078,.077,-.040],
+  [-.112,.076,.079,-.034],[-.081,.083,.084,-.022],[-.052,.075,.069,-.018],[-.041,0,0,-.018]
+ ] as const;
+ const n=kit.grade===2?20:10;
+ const at=(u:number,i:number)=>{
+  const [h,w,d,back]=rings[i]!,a=u*Math.PI*2,c=Math.cos(a);
+  return kit.local(x+w*Math.sin(a),y+h-.016*c,z+back+d*c);
+ };
+ const normal=(u:number,v:number)=>new Vector3(Math.sin(u*2*Math.PI),v<.12?-1:v>.88?1:.23,Math.cos(u*2*Math.PI));
+ kit.grid(name+'-hood',pad,rings.length-1,n,(u,v)=>at(u,Math.round(v*(rings.length-1))),normal);
+ if(!road&&kit.grade===2){
+  const edge=Array.from({length:n+1},(_,i)=>at(i/n,4));
+  kit.tube('collar-seam',edge,.0022,belt,kit.root,5);
+ }
  const front=road?.02:0;
  for(const s of [-1,1]){
   const strap=[[.047,-.565,.091+front],[.11,-.29,.05+front],[.112,-.209,.041],
