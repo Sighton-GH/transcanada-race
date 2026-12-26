@@ -1,4 +1,4 @@
-import {onSignHit} from '../world/roadside-damage';
+import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -18,7 +18,7 @@ import {buildRoadGeometry} from '../world/road-surface';
 import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
-import {groundNormals,THIN_PARTITION,partitionSolidSurface,partitionStreamedSurface,partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
+import {flatSurfaceNormals,groundNormals,THIN_PARTITION,partitionSolidSurface,partitionStreamedSurface,partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
 import {carriagewayMarkingLines,featherStrip,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines,type Lay,type MarkingLine} from './road-markings';
 import {laidPaint,type PreparedRoadMarkings} from './pavement-paint';
 import {paintTexture} from './paint-texture';
@@ -48,7 +48,7 @@ import {sceneryFor} from '../world/canyon-scenery';
 import {COAST_GROUND,groundCoverGroups,HILL,HILL_WIDE} from '../world/ground-cover';
 import {HillsideLand} from './hillside';
 import {hillForestShare} from './hill-forest';
-import type {SignPanel} from '../world/road-sign-meshes';
+import type {SignFrame,SignPanel} from '../world/road-sign-meshes';
 import {carriesRoadSigns} from '../world/road-signs';
 import {sectionRouteIds} from '../world/route-sections';
 import {hovLineAt} from '../world/hov-lanes';
@@ -83,6 +83,7 @@ export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interva
  verge?:Float32Array;
  /** Road sign faces (kind 'sign'): the panel each run of vertices shows, with 0..1 uvs mapped onto its texture slot at install. */
  signPanels?:readonly SignPanel[];
+ signFrames?:readonly SignFrame[];gantries?:Uint32Array;
  /** Terrain tiles of a joined race route: ground cover by material, grouped by the installer in the section's own frame. */
  groundCover?:Readonly<Record<string,readonly number[]>>;
  /** Roadside buildings (kind 'building'): what is drawn for these solid walls (src/world/building-shapes.ts), relative to the same anchor. */
@@ -167,6 +168,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // Every original triangle and metre-scaled UV survives. Smaller bounds let
  // the camera cull distant bends instead of submitting the entire highway.
  const unbindScannedMesh=(mesh:Mesh)=>{for(let i=scannedMeshBindings.length-1;i>=0;i--)if(scannedMeshBindings[i]!.mesh===mesh)scannedMeshBindings.splice(i,1);};
+ // Retain the source vertex of each corner across atlas pages and spatial splits.
+ const signSources=new WeakMap<Mesh,number[]>();
  function installPartitions(name:string,partitions:readonly RenderPartition[],material:PBRMaterial|StandardMaterial,surface?:ScannedSurface,reclaim?:Array<()=>void>){
   return partitions.map(chunk=>{
    const mesh=new Mesh(name+'-'+chunk.key,scene),data=new VertexData();
@@ -174,6 +177,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
     data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
+    if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
     data.applyToMesh(mesh);if(chunk.land)mesh.setVerticesData(LAND_ATTRIBUTE,chunk.land,false,3);mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land)waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land);mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
    }catch(error){
     if(!reclaim){unbindScannedMesh(mesh);mesh.dispose(false,false);}
@@ -359,7 +363,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // Coalesce tiles sharing a page until the next admitted picture.
   for(let i=0;i<surface.indices.length;i+=3){const page=vertexPage[surface.indices[i]!]!;if(page<0)continue;let list=byPage.get(page);if(!list)byPage.set(page,list=[]);list.push(surface.indices[i]!,surface.indices[i+1]!,surface.indices[i+2]!);}
   return [...byPage].flatMap(([page,indices])=>{
-   const meshes=installPartitions(`streamed-sign-${id}-p${page}`,partitionSolidSurface(surface.positions,indices,mapped,[]),signAtlas.material(page),undefined,reclaim);
+   const meshes=installPartitions(`streamed-sign-${id}-p${page}`,partitionSolidSurface(surface.positions,indices,mapped,[],undefined,false,true),signAtlas.material(page),undefined,reclaim);
    signAtlas.showAfterUpload(page,meshes);return meshes;
   });
  };
@@ -426,18 +430,31 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     const drawn=(laid??laidPaint([],surface)).interchange,extra=drawn?[...installPartitions('interchange-marking-white',drawn.white,white,undefined,reclaim),...installPartitions('interchange-marking-yellow',drawn.yellow,yellow,undefined,reclaim)]:[];
     for(const mesh of extra){if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);ranges.add(mesh,'marking');reclaim.push(()=>ranges.delete(mesh));}
    }
-   if(anchor&&(kind==='sign'||kind==='sign-metal'))reclaim.push(onSignHit(anchor,(x,y,z,dx,dz)=>{
-    for(const mesh of installed){
-     const a=mesh.getVerticesData('position',true,true);if(!a)continue;
-     let moved=false;
-     for(let j=0;j<a.length;j+=3){
-      const h=a[j+1]!-y;
-      if(h<=0||h>5||Math.hypot(a[j]!-x,a[j+2]!-z)>4)continue;
-      a[j]=a[j]!+h*dx;a[j+2]=a[j+2]!+h*dz;a[j+1]=a[j+1]!-h*.22;moved=true;
+   if(kind==='sign'||kind==='sign-metal')for(const mesh of installed){
+    const source=signSources.get(mesh);
+    if(!source)continue;
+    const points=Float32Array.from(mesh.getVerticesData('position')!), indices=Array.from(mesh.getIndices()!);
+    let dynamic=false;
+    reclaim.push(watchSign(surface.positions,(start,end)=>{
+     let changed=false;
+     for(let v=0;v<source.length;v++){
+      const i=source[v]!*3;
+      if(i<start||i>=end)continue;
+      for(let k=0;k<3;k++)points[v*3+k]=surface.positions[i+k]!;
+      changed=true;
      }
-     if(moved)mesh.setVerticesData('position',a,true,3);
-    }
-   }));
+     if(!changed)return;
+     const normals=flatSurfaceNormals(points,indices);
+     if(!dynamic){
+      mesh.setVerticesData('position',points,true,3);
+      mesh.setVerticesData('normal',normals,true,3);
+      dynamic=true;
+     }else{
+      mesh.updateVerticesData('position',points,true);
+      mesh.updateVerticesData('normal',normals);
+     }
+    }));
+   }
    if(kind==='building'&&surface.facades?.length)reclaim.push(lights.addBuildings(id,surface.facades,anchor??{x:0,y:0,z:0}));
    if(CASTING_KINDS.has(kind))for(const mesh of installed)if(!facadeDetails.has(mesh)){casters.add(mesh,kind==='barrier'||kind==='structure'?2:3);reclaim.push(()=>casters.remove(mesh));}
    for(const mesh of installed){

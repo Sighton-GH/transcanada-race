@@ -18,7 +18,12 @@ import { artKey, signSize, type PlacedSign, type SignArt } from './road-signs';
 /** One face in the faces mesh: its art (and the size it is drawn at) and the vertices whose 0..1 uvs the renderer maps onto the art's texture slot. */
 export interface SignPanel { readonly id: string; readonly art: SignArt; readonly key: string; readonly firstVertex: number; readonly vertexCount: number; readonly widthM: number; readonly heightM: number }
 export interface SignFacesMesh { positions: Float32Array; indices: Uint32Array; uvs: number[]; panels: SignPanel[] }
-export interface SignMetalMesh { positions: Float32Array; indices: Uint32Array; uvs: number[] }
+/** Float offsets, kept through worker transfer and section rotations. */
+export interface SignFrame {
+  faceStart:number; faceEnd:number; metalStart:number; metalEnd:number;
+  feet:number[]; radius:number;
+}
+export interface SignMetalMesh { frames:SignFrame[]; gantries:Uint32Array; positions: Float32Array; indices: Uint32Array; uvs: number[] }
 export interface SignTileMeshes { faces: SignFacesMesh; metal: SignMetalMesh; placed: number; dropped: number }
 
 type V = [number, number, number];
@@ -61,6 +66,7 @@ const BANK_CLEARANCE_M = .4;
 
 /** Faces and metal of the given signs on a tile, standing on its final graded terrain. */
 export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOptions): SignTileMeshes {
+  const frames:SignFrame[]=[], gantries:number[]=[];
   const faces = new Builder(anchor), metal = new Builder(anchor), panels: SignPanel[] = [];
   let placed = 0, dropped = 0;
   const groundAt = (p: V) => { const h = sampler.sample(p[0] - anchor.x, p[2] - anchor.z)?.height; return h === undefined ? undefined : h + anchor.y; };
@@ -83,6 +89,7 @@ export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOption
     }
     /** Foot of a post or pole, a little into what it stands on. */
     const foot = (p: V) => { if (head.onPavement || onBridge) return roadY - .6; const g = groundAt(p); return (g === undefined ? roadY : overhead ? Math.min(g, roadY + 2) : Math.min(g, base)) - .6; };
+    const faceStart=faces.positions.length, metalStart=metal.positions.length, firstIndex=metal.indices.length;
     let top = -Infinity, low = Infinity;
     for (const sign of group) {
       const centre = at(sign.lateral), bottom = base + sign.clearanceM, w = sign.widthM, h = sign.heightM, first = faces.positions.length / 3;
@@ -108,14 +115,17 @@ export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOption
       const a = poles[0] ?? to, b = one ? (Math.abs(a - from) > Math.abs(a - to) ? from + .3 : to - .3) : poles[1]!;
       for (const y of [low + height * .25, low + height * .75]) { const p = behind(at(a), .22), q = behind(at(b), .22); metal.prism([p[0], y, p[2]], [q[0], y, q[2]], up, back, .09, .09); }
       if (!one) { const p = behind(at(a), .55), q = behind(at(b), .55), y = low + height * .5; metal.prism([p[0], y, p[2]], [q[0], y, q[2]], up, back, .09, .09); }
+      gantries.push(...metal.indices.slice(firstIndex));
     } else {
       const wide = to - from, posts = head.diamond || wide <= 1.4 ? [0] : wide > 7 ? [-wide * .38, 0, wide * .38] : [-wide * .3, wide * .3], size = wide > 4 ? .09 : .055;
-      for (const d of posts) { const p = behind(at((from + to) / 2 + d), size + .05); metal.prism([p[0], foot(p), p[2]], [p[0], top - .1, p[2]], n, back, size, size); }
+      const feet:number[]=[];
+      for (const d of posts) { feet.push(metal.positions.length); const p = behind(at((from + to) / 2 + d), size + .05); metal.prism([p[0], foot(p), p[2]], [p[0], top - .1, p[2]], n, back, size, size); }
+      frames.push({faceStart,faceEnd:faces.positions.length,metalStart,metalEnd:metal.positions.length,feet,radius:size});
     }
   }
   return {
     faces: { positions: Float32Array.from(faces.positions), indices: Uint32Array.from(faces.indices), uvs: faces.uvs, panels },
-    metal: { positions: Float32Array.from(metal.positions), indices: Uint32Array.from(metal.indices), uvs: metal.uvs },
+    metal: { frames,gantries:Uint32Array.from(gantries),positions: Float32Array.from(metal.positions), indices: Uint32Array.from(metal.indices), uvs: metal.uvs },
     placed, dropped,
   };
 }

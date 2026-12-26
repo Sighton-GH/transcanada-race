@@ -27,6 +27,9 @@ export function* surfacePieces(surface: SurfaceMesh, triangles = SURFACE_PIECE_T
  * Null when there is nothing but cables.
  */
 export function solidPart(surface: SurfaceMesh, uvs: ArrayLike<number>): SurfaceMesh | null {
+  // Removable post cylinders own every ground sign. Only overhead structures
+  // may also enter the fixed trimesh, including in the staged worker path.
+  if(surface.gantries)return surface.gantries.length?{positions:surface.positions,indices:surface.gantries}:null;
   const { indices } = surface, line = (t: number) => uvs[indices[t]! * 2]! < THIN_LINE_U;
   let lines = 0; for (let t = 0; t < indices.length; t += 3) if (line(t)) lines++;
   if (!lines) return surface;

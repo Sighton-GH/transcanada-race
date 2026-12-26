@@ -1,5 +1,5 @@
 import {settleVerges} from '../world/verge-clearance';
-import {roadsidePosts,signTiles} from '../world/roadside-damage';
+import {roadsidePosts,signPosts} from '../world/roadside-damage';
 import { fillTileForest } from '../render/look/forest-fill';
 import { vergeStrips } from '../render/look/verge-strips';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
@@ -528,7 +528,7 @@ function placeTerrainSigns(route: WorldRoute, leases: PilotSurfaceLease[]): numb
   for (const [kind, surface] of [['sign', faces], ['sign-metal', metal]] as const) {
     if (!surface.indices.length) continue;
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error(`Road ${kind} exceeds the installed coordinate bounds`);
-    leases.push({ tileId: terrain.tileId, kind, visualOnly: kind === 'sign', mesh: { positions: surface.positions, indices: surface.indices, ...(kind === 'sign' ? { signPanels: faces.panels } : {}) },
+    leases.push({ tileId: terrain.tileId, kind, visualOnly: kind === 'sign', mesh: { positions: surface.positions, indices: surface.indices, ...(kind === 'sign' ? { signPanels: faces.panels } : {signFrames:metal.frames,gantries:metal.gantries}) },
       anchor: terrain.anchor, uvs: surface.uvs, collision: null, visualDispose: null,
       accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }
@@ -721,7 +721,6 @@ export class WorldStreamingPilot {
               if (solid) for (const part of surfacePieces(solid)) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
-                if(lease.kind==='sign-metal')signTiles.set(collider,lease.anchor);
                 colliders.push(collider); cleanups.push(() => physics.removeSurface(collider));
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 await pace();
@@ -760,7 +759,6 @@ export class WorldStreamingPilot {
               }
               startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
               lease.collision = lease.visualOnly || !solidPart(lease.mesh, lease.uvs) ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain', lease.uvs);
-              if(lease.kind==='sign-metal'&&lease.collision)signTiles.set(lease.collision,lease.anchor);
               cleanups.push(() => {
                 if (!lease.collision) return;
                 physics.removeSurface(lease.collision);
@@ -783,7 +781,9 @@ export class WorldStreamingPilot {
             roadMarkings = undefined;
             // Fakes in tests may stand in for the physics world without trees.
             const treeField = (physics as Partial<PhysicsWorld>).trees;
-            const posts=leases.flatMap(l=>l.mesh.things?roadsidePosts(l.mesh.things,l.anchor):[]);
+            const posts:SolidTrunk[]=leases.flatMap(l=>l.mesh.things?roadsidePosts(l.mesh.things,l.anchor):[]);
+            const faces=leases.find(l=>l.kind==='sign'), metal=leases.find(l=>l.kind==='sign-metal');
+            if(faces && metal?.mesh.signFrames)posts.push(...signPosts(faces.mesh.positions,metal.mesh.positions,metal.mesh.signFrames,metal.anchor));
             if (treeField && (trunks.length||posts.length)) {
               treeField.addTile(tile.id, [...trunks,...posts]);
               cleanups.push(() => treeField.removeTile(tile.id));
