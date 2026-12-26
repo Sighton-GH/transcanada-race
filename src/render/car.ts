@@ -87,7 +87,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   const r=wheelArchRadius(def,i===0),deep=r+.075,inner=i===0?.50:.60,y0=def.wheelRadiusM,rows=[2,3,5][grade]!,columns=[8,12,24][grade]!;
   const drum=(u:number,x:number,radius:number)=>{const a=(-.22+1.44*u)*Math.PI,z=axle+Math.cos(a)*radius,y=Math.max(shape.sill(z)+.012,y0+Math.sin(a)*radius);return local(side*x,Math.min(y,shape.topAt(x,z)-.012),z);};
   kit.grid('wheel-well',dark,rows,columns,(u,v)=>{const k=(-.22+1.44*u)*Math.PI,outer=shape.sideX(def.wheelRadiusM+Math.sin(k)*r,axle+Math.cos(k)*r)-.018;return v<=1/rows+1e-9?drum(u,v===0?outer:outer-.004,r+(deep-r)*v*rows):drum(u,outer-.004+(inner-outer+.004)*(v-1/rows)/(1-1/rows),deep);},u=>{const a=(-.22+1.44*u)*Math.PI;return new Vector3(side*.2,-Math.sin(a),-Math.cos(a));});
-  kit.grid('wheel-well-wall',dark,2,columns,(u,v)=>{const p=drum(u,inner,deep*(1-v)),centre=local(side*inner,y0,axle);return v===1?centre:p;},()=>new Vector3(side,0,0));
+  kit.grid('wheel-well-wall',dark,2,columns,(u,v)=>{const rim=drum(u,inner,deep);return Vector3.Lerp(rim,local(side*inner,Math.max(shape.sill(axle),y0-deep),axle),v);},()=>new Vector3(side,0,0));
  }
  const {glass:glazing}=buildCanopy(kit,shape,{glass,paint,gloss,carbon,lining:cabin});keepGlassDepthPass(glazing);protectedMeshes.add(glazing);
  buildTub(kit,shape,inside);buildSeats(kit,design.driverX,inside);
