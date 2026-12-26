@@ -13,6 +13,8 @@ interface Ground {readonly mesh:Mesh;readonly coords:ArrayLike<number>;readonly 
 const INSIDE_M=6;
 /** Points kept for a piece of ground, and how far off water still counts, metres. */
 const KEPT=48,REACH_M=1700;
+// Bound the work of a single view update, even on a very large terrain partition.
+const CORNERS_PER_FRAME=1024;
 /** Looked for this often, seconds. */
 const EVERY_S=.4;
 
@@ -22,13 +24,21 @@ export class WaterLevels {
  constructor(private readonly shores:ShoreLookup){}
  /** A piece of ground that carries land coordinates (three numbers a corner). */
  add(mesh:Mesh,coords:ArrayLike<number>,positions:ArrayLike<number>):void{this.grounds.set(mesh,{mesh,coords,positions,points:new Float32Array(0),seen:-1});mesh.onDisposeObservable.addOnce(()=>{this.grounds.delete(mesh);});}
+ private pending:{ground:Ground;revision:number;cursor:number;found:number[]}|null=null;
  private read(g:Ground):void{
-  g.seen=this.shores.revision;const {coords,positions}=g,o=g.mesh.position,n=coords.length/3,found:number[]=[],sea=this.sea;
-  for(let k=0;k<n;k++){
+  const job=this.pending??={ground:g,revision:this.shores.revision,cursor:0,found:[]};
+  const {coords,positions}=g,o=g.mesh.position,n=coords.length/3,{found}=job,sea=this.sea;
+  const end=Math.min(n,job.cursor+CORNERS_PER_FRAME);
+  for(let k=job.cursor;k<end;k++){
    const x=positions[k*3]!+o.x,y=positions[k*3+1]!+o.y,z=positions[k*3+2]!+o.z;
    if(sea){const level=sea.at.y-(sea.up.x*(x-sea.at.x)+sea.up.z*(z-sea.at.z))/sea.up.y;if(y<level-.4&&y>level-60&&Math.abs(x-sea.at.x)<12000&&Math.abs(z-sea.at.z)<12000){found.push(x,level,z);continue;}}
    const shore=this.shores.shoreAt(coords[k*3]!,coords[k*3+1]!,coords[k*3+2]!);if(shore!==null&&shore>INSIDE_M)found.push(x,y,z);
   }
+  job.cursor=end;
+  if(end<n)return;
+  // Keep the last complete sample set visible while its replacement is read.
+  this.pending=null;g.seen=job.revision;
+  this.grounds.delete(g.mesh);this.grounds.set(g.mesh,g);
   const step=Math.max(1,Math.ceil(found.length/3/KEPT)),out:number[]=[];for(let i=0;i<found.length;i+=step*3)out.push(found[i]!,found[i+1]!,found[i+2]!);g.points=Float32Array.from(out);
  }
  private readonly heights:number[]=[];private readonly weights:number[]=[];
@@ -37,8 +47,11 @@ export class WaterLevels {
   * counts most, and the middle of what is found is taken, so that one corner on a rapid or a weir does not move the whole picture.
   */
  look(eye:Vec3Like,ahead:Vec3Like,up:Vec3Like,timeS:number):number|null{
-  // One piece of ground a call: a few thousand corners at most.
-  for(const g of this.grounds.values())if(g.seen!==this.shores.revision){this.read(g);break;}
+  // Finish the current mesh first. Rotate it behind the others so frequent
+  // map changes do not keep the newest visible shore waiting forever.
+  if(this.pending&&this.grounds.get(this.pending.ground.mesh)!==this.pending.ground)this.pending=null;
+  if(this.pending)this.read(this.pending.ground);
+  else for(const g of this.grounds.values())if(g.seen!==this.shores.revision){this.read(g);break;}
   if(this.lastS>=0&&timeS>=this.lastS&&timeS-this.lastS<EVERY_S)return this.level;this.lastS=timeS;
   const {heights,weights}=this,top=eye.x*up.x+eye.y*up.y+eye.z*up.z;heights.length=weights.length=0;let total=0;
   for(const g of this.grounds.values()){if(!g.mesh.isEnabled())continue;const p=g.points;for(let i=0;i<p.length;i+=3){

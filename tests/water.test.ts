@@ -116,6 +116,19 @@ describe('how high the water stands', () => {
     // Behind the camera, or above it, nothing is mirrored.
     expect(settle(levels, { x: 0, y: 20, z: 2600 })).toBeNull(); expect(settle(levels, { x: 0, y: 1, z: 0 })).toBeCloseTo(-30, 3);
   });
+  it('bounds shore work, discards unloaded scans and rotates through changing map revisions', () => {
+    fresh(); let calls=0;
+    const map={revision:1,shoreAt:()=>{calls++;return 8;}}, levels=new WaterLevels(map);
+    const large=place(levels,Array.from({length:40},()=>tile(2,400)).flat());
+    const eye={x:0,y:20,z:0};
+    expect(levels.look(eye,ahead,up,0)).toBeNull();
+    expect(calls).toBeGreaterThan(0);expect(calls).toBeLessThanOrEqual(1024);
+    large.dispose();place(levels,tile(4,300));
+    expect(levels.look(eye,ahead,up,1)).toBeCloseTo(4);
+    place(levels,Array.from({length:15},()=>tile(10,300)).flat());
+    for(let i=2;i<10;i++){map.revision++;calls=0;levels.look(eye,ahead,up,i);expect(calls).toBeLessThanOrEqual(1024);}
+    expect(levels.look(eye,ahead,up,10)).toBeCloseTo(10);
+  });
   it('is the sea where the ground lies under it, though the map draws no sea', () => {
     fresh(); const levels = new WaterLevels({ revision: 1, shoreAt: () => null }); levels.sea = { at: { x: 0, y: 5, z: 0 }, up }; place(levels, tile(-3, 500)); expect(settle(levels)).toBeCloseTo(5, 3);
   });
