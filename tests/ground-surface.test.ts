@@ -7,6 +7,7 @@ import { drawnTiles } from './support/ground-tiles';
 /** Places that had holes, loose sheets or ground on the road, as the game's own installer builds them. */
 const PLACES: ReadonlyArray<readonly [string, number, number]> = [
   ['exit 7: ramps, crossroad and a tile seam', 6600, 6700],
+  ['ramp and adjacent embankment', 22_550, 22_650],
   ['Cassiar Tunnel portal', 25_050, 25_150],
   ['Kensington and Burnaby overpasses and ramps', 32_000, 32_100],
   ['a section join on a bend at Cache Creek', 364_100, 364_160],

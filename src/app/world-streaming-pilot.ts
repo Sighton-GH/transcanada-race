@@ -1,3 +1,4 @@
+import {settleVerges} from '../world/verge-clearance';
 import {roadsidePosts,signTiles} from '../world/roadside-damage';
 import { fillTileForest } from '../render/look/forest-fill';
 import { vergeStrips } from '../render/look/verge-strips';
@@ -354,6 +355,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   // Overpasses and the covered tunnel (highway-structures.ts): deck pavement joins the road,
   // earth cover and approach fills the terrain, concrete the structure and steel the rails.
   const extra = addHighwayStructures(route, anchor, interval, road, terrain, made.approaches);
+  if(terrain.groundCoordinates&&terrain.mesh.positions instanceof Float32Array&&(extra||plans.length||linkPlans(route,interval[0],interval[1]).length))settleVerges({positions:terrain.mesh.positions,indices:terrain.mesh.indices},terrain.groundCoordinates,[road.mesh,shoulder.mesh]);
   mark?.('highway-structures:end');
   yield;
   // Bridge concrete (main-line decks, piers and abutments; interchange decks, piers and
