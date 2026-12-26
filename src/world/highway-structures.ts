@@ -22,6 +22,7 @@ import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
 import { hasRoadLinks, linkPavementAt, linkCrossingsOver } from './road-links';
 import { overpassesOnMappedRoads } from './road-places';
+import { eastDecks } from './generated/east-structures';
 import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
 
 export type OverpassKind = 'road' | 'pedestrian' | 'rail' | 'transit';
@@ -80,7 +81,7 @@ const planCache = new WeakMap<WorldRoute, OverpassPlan[]>();
 export function overpassPlans(route: WorldRoute): OverpassPlan[] {
   const cached = planCache.get(route);
   if (cached) return cached;
-  const known = hasRoadLinks(route) ? overpassesOnMappedRoads(route.id) : undefined, plans = overpassCandidates(route).filter(p => known ? !known.includes(Math.round(p.spec.chainageM)) : !onMappedRoads(route, p));
+  const known = !eastDecks[route.id] && hasRoadLinks(route) ? overpassesOnMappedRoads(route.id) : undefined, plans = overpassCandidates(route).filter(p => known ? !known.includes(Math.round(p.spec.chainageM)) : !onMappedRoads(route, p));
   planCache.set(route, plans);
   return plans;
 }
@@ -88,7 +89,7 @@ export function overpassPlans(route: WorldRoute): OverpassPlan[] {
 /** The overpasses of the route's own data, but for those that a crossroads or a mapped road, ramp, path or railway with its own bridge replaces. */
 function overpassCandidates(route: WorldRoute): OverpassPlan[] {
   const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s), mapped = linkCrossingsOver(route);
-  return (data?.overpasses ?? []).filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
+  return (data?.overpasses ?? eastDecks[route.id] ?? []).filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
     && !crossroads.some(s => Math.abs(s - o.chainageM) < INTERCHANGE_CLEAR_M)
     && !mapped.some(s => Math.abs(s - o.chainageM) < LINK_CLEAR_M)).map(o => planOverpass(route, o));
 }
@@ -281,7 +282,7 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
   rows.push(wall0, wall1);
   const sorted = [...new Set(rows.map(r => Math.round(r * 100) / 100))].sort((a, b) => a - b);
   // The deck and approach tops are concrete, not part of the road surface: the highway's paint is draped on that.
-  const deckTop = structure;
+  const deckTop = /wildlife/i.test(plan.spec.name) ? ground : structure;
   const verge = (edge: Vec, out: [number, number]) => vergeProfile(edge, out, groundAt, VERGE_M).points.map(p => ground.vertex(p, p[0] / 600, p[2] / 600));
   const join = (a: number[] | null, b: number[] | null) => { if (a && b) for (let k = 1; k < a.length; k++) { ground.up(a[k - 1]!, b[k - 1]!, a[k]!); ground.up(a[k]!, b[k - 1]!, b[k]!); } };
   let prev: [number, number] | null = null, prevVerges: [number[] | null, number[] | null] = [null, null];
