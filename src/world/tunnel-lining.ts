@@ -1,3 +1,4 @@
+import type { WorldRouteSection } from './route';
 import { fraserRoute, portals } from './generated/canyon-tunnels';
 /**
  * Tunnel linings for undivided Highway 1 legs (RoutePackage.undivided), such as the seven
@@ -26,9 +27,30 @@ const ARCH_SEGMENTS = 8;
  * builder closes the terrain over exactly those stations). Covered stretches of divided highway
  * have a bore for each direction instead (highway-structures.ts). */
 const spansByRoute = new WeakMap<object, Array<[number, number]>>();
-export function tunnelSpans(route: { id?: string; points: ReadonlyArray<{ chainage: number; structure?: string }>; undividedAt?: (chainage: number) => boolean; undivided?: boolean }): ReadonlyArray<readonly [number, number]> {
+export function tunnelSpans(route: { sections?: readonly WorldRouteSection[]; id?: string; points: ReadonlyArray<{ chainage: number; structure?: string }>; undividedAt?: (chainage: number) => boolean; undivided?: boolean }): ReadonlyArray<readonly [number, number]> {
   let spans = spansByRoute.get(route);
   if (!spans) {
+    // Lighting and physics use the joined route, while geometry is streamed
+    // per leg. Share exactly the same single-bore intervals between them.
+    if (route.sections?.length) {
+      spans = [];
+      for (const section of route.sections) {
+        if (!section.route.undivided) continue;
+        // The joined light and camera queries still need the shadow under
+        // the shed roof. Only the streamed leg omits the closed lining.
+        if (section.route.id === passRoute) {
+          for (const d of sheds) spans.push([d.from + section.offsetM,d.to + section.offsetM]);
+          continue;
+        }
+        for (const [a,b] of tunnelSpans(section.route)) {
+          const from = Math.max(section.startM, a + section.offsetM);
+          const to = Math.min(section.endM, b + section.offsetM);
+          if (from < to) spans.push([from,to]);
+        }
+      }
+      spansByRoute.set(route, spans);
+      return spans;
+    }
     spans = [];
     let open: [number, number] | undefined;
     for (const p of route.points) {
