@@ -531,7 +531,14 @@ function besideHighway(route: WorldRoute, rows: LinkRow[], centre: readonly Path
   // Past the nose the cross-sections turn from square to the highway to square to the ramp.
   if (nose > 0) for (let i = nose; i < Math.min(n, nose + 8); i++) {
     const row = rows[order[i]!]!, f = frameAt(route, row.s), t = smooth((i - nose + 1) / 9), nx = f.nx * side * (1 - t) + row.nx * t, nz = f.nz * side * (1 - t) + row.nz * t, l = flatM(nx, nz) || 1;
-    row.nx = nx / l; row.nz = nz / l;
+    // A tight loop can still be nearly perpendicular to the highway.
+    // Keep the cross-section across its lane instead of folding the
+    // outside edge back over the inside and leaving a gap for a verge.
+    if ((row.nx * nx + row.nz * nz) / l < .8) {
+      const sin = row.nx * nz < row.nz * nx ? -.6 : .6;
+      const x = .8 * row.nx - sin * row.nz;
+      row.nz = sin * row.nx + .8 * row.nz; row.nx = x;
+    } else { row.nx = nx / l; row.nz = nz / l; }
   }
 }
 

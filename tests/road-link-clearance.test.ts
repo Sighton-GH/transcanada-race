@@ -6,6 +6,7 @@ import { linkClearance } from './support/link-clearance';
 const RANGES: ReadonlyArray<readonly [string, number, number, number]> = [
   ['Horseshoe Bay and Eagleridge', 0, 3000, 12], ['Lonsdale to Lynn Valley', 16000, 21000, 25], ['Cassiar and Hastings', 24000, 26500, 18],
   ['Kensington', 28000, 29500, 5], ['Cape Horn to the Port Mann Bridge', 43000, 47500, 12], ['Mount Lehman to Clearbrook', 82000, 87000, 5], ['Kamloops', 440000, 447000, 15], ['Banff', 938000, 943900, 8],
+  ['Hope ramp loop', 173400, 174000, 1], ['Savona fuel stop junction', 399700, 400400, 1],
 ];
 
 describe('mapped ramps and crossroads', () => {
