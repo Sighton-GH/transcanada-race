@@ -2,6 +2,14 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Land follow-up (G06, G08, G09, G16, G17, G24, G29, GEO-08, VIS-21)
+
+At fdfa3e9, the camera keeps the selected near trees and submits only the visible subset for single-view chase and watch. Startup awaits the detailed model and rehearses the instanced material even on open ground. Mirrors retain the full set. A verified shoulder pass uses a continuous 300 m approach and departure, sampled every metre. The two streamed shoulder passes entered at 355 km/h with no contact. Shared lanes require an admission before the open-lane plan can supersede the closure speed.
+
+The route sweep at f4be6d9 passed across 526 tile checks, 7,533,812 trees, 578,131 wall triangles and 89,101 fixed items. It found no reachable uncovered samples or pavement conflicts. The lookup searches adjacent cells using the unchanged 30 cm wall tolerance. Mapped board fences use their breakable centres. Lamps and wire posts have their own impact tests. Multiple bent posts in a mesh share one upload per frame.
+
+The overpass survey covered 653 wing-wall runs and 392 ends. Of 22 suspected hanging walls, direct measurements at the mesh found two exposed bottoms at km 511.904 after water grading. With fdfa3e9 the shallowest burial there is 1.15 m. The change extends only the foundations below the maximum bed cut. The road alignments and generated data are unchanged. See ground-surface, land-things, land-shaders, plants-approach and road-scenes for the added regression checks.
+
 ## Joined world and pursuits
 
 The land branch combines the woods at d91f0c9 with the water and lighting changes based on 6cb2b9b. Instanced woodland and roadside trunks share the impact rules. Their pictures rotate with the trunk and the settled shadow follows the log. Moving props reuse the joined vertex buffers. Breakable lamps are handled by the post system. The solid route scan counts the fixed set separately.

@@ -5,8 +5,11 @@
 ## Land branch device and driving checks
 
 - Measure frame times, stalls, shader compilation and VRAM on the target RTX 5060 at 2560 × 1440. Software rendering cannot certify the 144 Hz target.
-- A driver may lose speed at a closure. A shoulder or verge requires usable width, grip and clearance throughout. Shared lanes, missing terrain and unsafe geometry retain the traffic and braking plan.
-- The solid route scan checks fixed geometry. Lamp posts require separate impact tests. Transient deformation and fallen scenery are local to the loaded area and are not a persistent record of collision damage in replays.
+- A driver may lose speed at a closure. A shoulder or verge requires usable width, grip and clearance throughout. Red signals, queues in the chosen path, missing terrain and unsafe geometry retain the traffic and braking plan.
+- The solid route scan checks trees, fixed geometry and breakable board faces. Lamps and wire posts require separate impact tests. Transient deformation and fallen scenery are local to the loaded area and are not a persistent record of collision damage in replays.
+
+- A fresh overpass scan flagged 23 sharp height changes near abutments. These can include legitimate stepped banks or a different surface under a deck. Review at driving height before signing off every angle. The two confirmed exposed wall bottoms have a separate regression test.
+- On a busy software renderer some streamed approaches pause at the 15-second road loading guard. Recheck under representative hardware load. No timeout was extended.
 
 ## Release of 26 December: to check on a real computer
 
