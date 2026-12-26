@@ -1,3 +1,4 @@
+import {recessBlade} from './side-duct';
 import {bindDriver,driverNodes} from './driver-motion';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
@@ -81,7 +82,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  ambient.emissiveColor=Color3.FromHexString(design.accent).scale(.35);
  dressCarGlass(glass);lamps.emissiveColor.set(...RUNNING_GLOW);white.emissiveColor.set(...DAY_GLOW);beam.emissiveColor.set(...BEAM_GLOW[0]);signal.emissiveColor.set(...SIGNAL_GLOW[0]);
  const finishes={paint,gloss,carbon,dark,trim,steel,lens,led:white,beam,tail:lamps,signal,plate,ink:dark},fittings=mat('cabin-metal','#565c60',.35,.46),inside={cabin,leather,accent:caliper,trim:fittings,carbon,suit,piping,helmet,visor,ambient};
- const bodyData=shape.build([BODY_PLAIN,BODY_NEAR,BODY_FINE][grade]!),body=kit.surface('sculpted-body',bodyData,paint,root,true);protectedMeshes.add(body);body.metadata={design:design.name,source:'original-authoring',units:'metres',wheelArchRadiusM:wheelArchRadius(def)};
+ const bodyData=shape.build([BODY_PLAIN,BODY_NEAR,BODY_FINE][grade]!),body=kit.surface('sculpted-body',design.side==='blade'?recessBlade(bodyData,shape.axles[1]+wheelArchRadius(def,false),cog):bodyData,paint,root,true);protectedMeshes.add(body);body.metadata={design:design.name,source:'original-authoring',units:'metres',wheelArchRadiusM:wheelArchRadius(def)};
  kit.onSkin(bodyData);
  // Wheel wells: a dark drum behind each opening with room for the wheel to rise and steer, up against the skin where that is lower.
  for(const [i,axle] of shape.axles.entries())for(const side of [-1,1]){

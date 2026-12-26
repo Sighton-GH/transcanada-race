@@ -1,3 +1,4 @@
+import {bladeOpening,DUCT_DEPTH} from './side-duct';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -119,16 +120,19 @@ export function dressSides(kit:CarKit,shape:CarShape,m:DressMaterials):void{
    case 'blade':{
     // The throat follows the actual flank. Roll a raised lip back into
     // the paint along all four edges, with no detached blade.
-    const throat:Quad=[[ahead+.072,.36],[ahead+.206,.345],[ahead+.288,.68],[ahead+.119,.714]];
+    const throat:Quad=bladeOpening(ahead);
     const mouth:Quad=[[ahead+.048,.34],[ahead+.222,.32],[ahead+.313,.701],[ahead+.094,.742]];
-    kit.panel('side-intake',m.dark,view,throat,.009,6,10);
+    const insert=kit.panel('side-intake',m.dark,view,throat,.006,6,10)!;
+    insert.position.x-=side*DUCT_DEPTH;
     for(let i=0;i<4;i++){
      const j=(i+1)%4,n=i%2?10:6;
      const edge=(q:Quad,k:number,u:number)=>q[i]![k]!*(1-u)+q[j]![k]!*u;
      const lip=(u:number,v:number)=>{
-      const t=v===.5?.65:v,lift=v===0?.009:v===1?.001:.028;
+      const t=v===.5?.65:v,lift=v===0?.006:v===1?.001:.014;
       const at=(k:number)=>edge(throat,k,u)*(1-t)+edge(mouth,k,u)*t;
-      return kit.on(view,at(0),at(1),lift)!;
+      const point=kit.on(view,at(0),at(1),lift)!;
+      if(v===0)point.x-=side*DUCT_DEPTH;
+      return point;
      };
      kit.grid('intake-surround',i===1?m.trim:m.carbon,2,n,lip,()=>new Vector3(side,0,0));
     }
