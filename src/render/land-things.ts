@@ -1,3 +1,4 @@
+import {redrawPosts} from '../world/roadside-damage';
 /**
  * Draws what is built on the land beyond the first row (src/world/land-things.ts): every house, shed,
  * pylon, wire, lamp, car and rail of a tile part is one mesh, all with one material. The faces carry
@@ -106,7 +107,12 @@ export class LandThingsMaterial {
   private range(mesh: Mesh): void { const reach = this.meshes.get(mesh) ? this.smallM : this.farM; mesh.isVisible = reach > 0; mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach), null); }
   mesh(name: string, part: LandThingPart): Mesh {
     const mesh = new Mesh(name, this.scene), engine = this.scene.getEngine();
-    mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: !!part.posts, size: 3 }));
+    if(part.posts){
+      const draw=()=>mesh.updateVerticesData(VertexBuffer.PositionKind,part.positions,true);
+      redrawPosts.set(part,draw);
+      mesh.onDisposeObservable.addOnce(()=>{if(redrawPosts.get(part)===draw)redrawPosts.delete(part);});
+    }
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.colours, 'thingColour', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'thingCoords', { updatable: false, size: 4 }));

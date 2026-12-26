@@ -1,3 +1,4 @@
+import {onSignHit} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
@@ -417,6 +418,18 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     const drawn=(laid??laidPaint([],surface)).interchange,extra=drawn?[...installPartitions('interchange-marking-white',drawn.white,white,undefined,reclaim),...installPartitions('interchange-marking-yellow',drawn.yellow,yellow,undefined,reclaim)]:[];
     for(const mesh of extra){if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);ranges.add(mesh,'marking');reclaim.push(()=>ranges.delete(mesh));}
    }
+   if(anchor&&(kind==='sign'||kind==='sign-metal'))reclaim.push(onSignHit(anchor,(x,y,z,dx,dz)=>{
+    for(const mesh of installed){
+     const a=mesh.getVerticesData('position',true,true);if(!a)continue;
+     let moved=false;
+     for(let j=0;j<a.length;j+=3){
+      const h=a[j+1]!-y;
+      if(h<=0||h>5||Math.hypot(a[j]!-x,a[j+2]!-z)>4)continue;
+      a[j]=a[j]!+h*dx;a[j+2]=a[j+2]!+h*dz;a[j+1]=a[j+1]!-h*.22;moved=true;
+     }
+     if(moved)mesh.setVerticesData('position',a,true,3);
+    }
+   }));
    if(kind==='building'&&surface.facades?.length)reclaim.push(lights.addBuildings(id,surface.facades,anchor??{x:0,y:0,z:0}));
    if(CASTING_KINDS.has(kind))for(const mesh of installed)if(!facadeDetails.has(mesh)){casters.add(mesh,kind==='barrier'||kind==='structure'?2:3);reclaim.push(()=>casters.remove(mesh));}
    for(const mesh of installed){

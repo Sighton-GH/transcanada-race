@@ -1,3 +1,4 @@
+import {bendSign} from '../world/roadside-damage';
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import { solidPart } from './surface-pieces';
 import type { SurfaceMesh } from '../render/world';
@@ -643,6 +644,7 @@ export class PhysicsWorld {
         const ground = this.surfaces.has(this.world.getCollider(other));
         const worldForce = scale(event.totalForce(), sign), magnitude = Math.max(1e-6, length(worldForce));
         if (ground && worldForce.y / magnitude > .55 && deltaV < 12) continue;
+        if(ground&&before)bendSign(this.world.getCollider(other),actor.state.position,before);
         const totalled = applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {

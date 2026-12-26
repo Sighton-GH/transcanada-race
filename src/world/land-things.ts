@@ -1,3 +1,4 @@
+import type {PostRange} from './roadside-damage';
 /**
  * What is built on the land beyond the first row: the farther buildings of towns and farms, silos and
  * tanks, power lines, street lamps, parked cars, bales and railway track. Built in the tile worker as
@@ -20,6 +21,7 @@ export const FACE = { plain: 0, /** Windows of a house. */ house: 1, /** A shop 
 
 /** One part of a tile, ready for the graphics card. */
 export interface LandThingPart {
+  readonly posts?:PostRange[];
   readonly key: string;
   /** Large things show to the end of the ground, small ones (cars, bales, lamps) only nearer. */
   readonly small: boolean;
@@ -45,7 +47,7 @@ export interface LandThings {
 }
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
-interface Growing { positions: number[]; normals: number[]; colours: number[]; coords: number[]; indices: number[] }
+interface Growing { posts?:PostRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; indices: number[] }
 
 type Corner3 = readonly [number, number, number];
 export class ThingBuilder {
@@ -116,8 +118,12 @@ export class ThingBuilder {
     let last = -1;
     rows.forEach(([l, r], k) => { const n = this.vertex(l[0], l[1], l[2], 0, 1, 0, rgb, kind, us[0], along[k]!); this.vertex(r[0], r[1], r[2], 0, 1, 0, rgb, kind, us[1], along[k]!); if (last >= 0) this.at.indices.push(last, n, last + 1, last + 1, n, n + 1); last = n; });
   }
+  post(lamp?:number){
+    const part=lamp===undefined?this.fine:this.at,start=part.positions.length;
+    return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp});};
+  }
   finish(): LandThingPart[] {
-    return [...this.parts].filter(([, p]) => p.indices.length).map(([key, p]) => ({ key, small: key.startsWith('s'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from(p.indices) : Uint32Array.from(p.indices) }));
+    return [...this.parts].filter(([, p]) => p.indices.length).map(([key, p]) => ({ key, posts:p.posts, small: key.startsWith('s'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from(p.indices) : Uint32Array.from(p.indices) }));
   }
 }
 
@@ -153,9 +159,10 @@ export function buildThings(input: ThingsInput): LandThings {
   const ground = (x: number, z: number) => sampler.sampleHeight(x - anchor.x, z - anchor.z);
   const lamp = (x: number, y: number, z: number, high: number, tx: number, tz: number, reach: number, highway: boolean) => {
     const X = x - anchor.x, Z = z - anchor.z, top = y + high, hx = X + tx * reach, hz = Z + tz * reach; out.begin(X, Z, true);
+    const finish=out.post(lamps.length);
     out.line({ x: X, y: y - .3, z: Z }, { x: X, y: top - .5, z: Z }, highway ? .11 : .08, POLE); out.line({ x: X, y: top - .5, z: Z }, { x: hx, y: top, z: hz }, .05, POLE);
     out.box(hx, top - .12, hz, .75, .32, .14, Math.atan2(tz, tx), [96, 98, 100], [96, 98, 100], FACE.plain, 0, 0, 0); out.box(hx, top - .2, hz, .5, .24, .08, Math.atan2(tz, tx), [255, 236, 200], [255, 236, 200], FACE.lamp, 0, 0, 0);
-    lamps.push(hx, top - .2, hz, highway ? 1 : 0);
+    finish();lamps.push(hx, top - .2, hz, highway ? 1 : 0);
   };
 
   for (const cell of cells) {
