@@ -18,6 +18,7 @@ import type { DrawnTile } from './ground-tiles';
 const TREE_M = 3, WALL_HIGH_M = 1.1, WALL_M2 = 1.2;
 /** Free ground between a post and the road, metres. */
 const POST_ROOM_M = .4;
+const WALL_ROOM_M = .3;
 /** The game's hedges give way: their leaf colour and that of their tops. */
 const HEDGES = new Set(['62,84,44', '84,108,58']);
 export interface Fault { readonly what: string; readonly km: number; readonly lateralM: number }
@@ -56,7 +57,9 @@ export function checkTile(route: WorldRoute, tile: DrawnTile, beside: readonly D
     if(post.board)boxes.push(Float32Array.of(post.x,post.y,post.z,0,post.radiusM,post.heightM,.25,0));
   }
   const cells = new Map<string, Float32Array[]>(), key = (x: number, z: number) => `${Math.floor(x / 32)},${Math.floor(z / 32)}`;
-  for (const b of boxes) { const r = Math.hypot(b[3]!, b[4]!); for (let x = Math.floor((b[0]! - r) / 32); x <= Math.floor((b[0]! + r) / 32); x++) for (let z = Math.floor((b[2]! - r) / 32); z <= Math.floor((b[2]! + r) / 32); z++) { const k = `${x},${z}`, cell = cells.get(k); if (cell) cell.push(b); else cells.set(k, [b]); } }
+  // The broad phase must include the narrow phase's full search radius.
+  // A board centre and its face sample may be across a 32 m grid boundary.
+  for (const b of boxes) { const r = Math.hypot(b[3]!, b[4]!) + WALL_ROOM_M; for (let x = Math.floor((b[0]! - r) / 32); x <= Math.floor((b[0]! + r) / 32); x++) for (let z = Math.floor((b[2]! - r) / 32); z <= Math.floor((b[2]! + r) / 32); z++) { const k = `${x},${z}`, cell = cells.get(k); if (cell) cell.push(b); else cells.set(k, [b]); } }
   const up = solid?.up ?? { x: 0, y: 1, z: 0 };
   const stops = (x: number, z: number, y: number, room: number) => (cells.get(key(x, z)) ?? []).some(b => {
     const dx = x - b[0]!, dy = y - b[1]!, dz = z - b[2]!, high = dx * up.x + dy * up.y + dz * up.z; if (high > b[5]! + room || high < -b[6]! - room) return false;
@@ -73,7 +76,7 @@ export function checkTile(route: WorldRoute, tile: DrawnTile, beside: readonly D
     const middleY = (ys[0]! + ys[1]! + ys[2]!) / 3, wallX = (p[0][0] + p[1][0] + p[2][0]) / 3 - part.normals[first * 4]! / 127 * .06, wallZ = (p[0][2] + p[1][2] + p[2][2]) / 3 - part.normals[first * 4 + 2]! / 127 * .06, under = terrain.sampleHeight(wallX, wallZ) ?? middleY, x = wallX + (under - middleY) * up.x / up.y, z = wallZ + (under - middleY) * up.z / up.y, floor = terrain.sampleHeight(x, z);
     // Gables, arms and lamp heads are over a car's roof.
     if (floor === undefined || Math.min(...ys) > floor + 2 || Math.max(...ys) < floor + .6) continue; out.walls++;
-    if (!stops(x + anchor.x, z + anchor.z, floor + anchor.y + .6, .3)) fault(out.passable, 'wall', x + anchor.x, z + anchor.z);
+    if (!stops(x + anchor.x, z + anchor.z, floor + anchor.y + .6, WALL_ROOM_M)) fault(out.passable, 'wall', x + anchor.x, z + anchor.z);
   }
   // ---- What is solid stands off the pavement of this tile and of those beside it. A post may stand on the gravel beside it.
   const paved = (what: string, x: number, y: number, z: number, up: number) => { for (const { kind, at, sampler } of pavement) if ((kind === 'road' || what !== 'post') && sampler.sample(x - at.x, z - at.z, y - 1 - at.y, y + up - at.y)) { fault(out.onPavement, `${what} on ${kind}`, x, z); return; } };
