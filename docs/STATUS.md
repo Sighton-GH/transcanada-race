@@ -8,6 +8,8 @@ The land branch combines the woods at d91f0c9 with the water and lighting change
 
 Terrain awaiting water samples rotates through a budget of 1,024 corners per update. Reflection passes rehearse during load. The optional tests in streamed-chases, streamed-scenes, solid-route and impact-cost collect longer measurements outside ordinary verification. See WORLD-ACTORS for speed checks, driving presets and withdrawals.
 
+At 442955f the streamed checks cover all 52 and 54 scene approaches across the two seeds. Seven paused on the first pass under load and completed on reruns. All 15 shoulder-only sites were driven again after the final change to the speed plan. No player contact, incursion or reset was recorded on the completed attempts. Those sites averaged 278 km/h 300 m before the taper and 349 km/h on entry. Two approaches used the paved shoulder and none depended on unpaved ground. A shared lane or live queue can still demand substantial braking. The controlled pursuit trials activated 24 of 24 patrols. No trial ended in capture. These are scenario tests, not general rates.
+
 ## Prop collisions and streamed Freeplay scenes (G06, G08, G09, G17)
 
 At 5a1b195, the headless game cleared 52 approaches with seed 1 and 54 with seed 85860390 on streamed terrain with civilian traffic, no registered player impacts, closure entries or road resets. Two passes used the paved shoulder. Each trial restores a fresh approach 550 m before the taper. Run `SCENE_SEED=1 SCENE_IDS=all node_modules/.bin/vitest run tests/streamed-scenes.test.ts` and repeat for 85860390. Set SCENE_RESULTS to a fresh JSONL path for the measurements. The default suite runs one approach. Scene-body tests cover parked overlaps and impulse transfer through three barriers at 430 km/h.
