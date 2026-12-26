@@ -75,6 +75,14 @@ class EyeMirrorTexture extends MirrorTexture {
       const planes = scene.frustumPlanes;
       const camera = scene._isInIntermediateRendering() ? this.cameraForLOD ?? scene.activeCamera : null;
       const frame = scene.getFrameId();
+      // Bound a sphere's diameter in mirror texels. For a visible point, |x/w|
+      // and |y/w| are at most one. Across the sphere the numerator can change
+      // by 2r times the projection scale plus the off-axis crop, and w by 2r.
+      const p = this.projection.m, view = this.reflectedViewMatrix.m;
+      const scale = Math.max(
+        this.getRenderWidth() * (Math.abs(p[0]!) + Math.abs(p[8]!) + 1),
+        this.getRenderHeight() * (Math.abs(p[5]!) + Math.abs(p[9]!) + 1),
+      );
       for (let index = 0; index < length; index++) {
         const mesh = candidates![index];
         // The far land's depth-only copy stands in for the far view, which a mirror draws itself.
@@ -88,8 +96,16 @@ class EyeMirrorTexture extends MirrorTexture {
           if (lod && lod[1] === frame) {
             if (!lod[0]) continue;
           } else mesh.computeWorldMatrix();
-          if ((planes && !mesh.isInFrustum(planes)) ||
-            mesh.getBoundingInfo().boundingBox.vectorsWorld.every(corner => this.mirrorPlane.signedDistanceTo(corner) > 1e-6)) continue;
+          if (planes && !mesh.isInFrustum(planes)) continue;
+          const bounds = mesh.getBoundingInfo();
+          // Distant roadside parts such as bollards can be kilometres behind us.
+          // Keep all nearby traffic, instance batches and anything even a quarter texel wide.
+          if (!mesh.hasThinInstances && !mesh.hasInstances) {
+            const { centerWorld: c, radiusWorld: r } = bounds.boundingSphere;
+            const depth = c.x * view[2]! + c.y * view[6]! + c.z * view[10]! + view[14]!;
+            if (depth - r > 1000 && depth - r > 4 * r * scale) continue;
+          }
+          if (bounds.boundingBox.vectorsWorld.every(corner => this.mirrorPlane.signedDistanceTo(corner) > 1e-6)) continue;
         }
         visible.push(mesh);
       }

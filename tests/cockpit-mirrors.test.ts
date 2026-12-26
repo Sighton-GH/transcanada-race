@@ -407,6 +407,35 @@ describe('cockpit planar mirrors', () => {
     mirrors.dispose();
   });
 
+  it('keeps nearby lights and distant silhouettes while rejecting subpixel roadside detail', () => {
+    const scene = fixture(), root = new TransformNode('player', scene);
+    const camera = new FreeCamera('driver', Vector3.Zero(), scene);
+    camera.maxZ = 20000;
+    scene.activeCamera = camera;
+    const pane = makeMirror(scene, root, 'rear');
+    pane.mesh.position.z = 1;
+    const distant = MeshBuilder.CreateBox('bollard', { size: .1 }, scene);
+    const building = MeshBuilder.CreateBox('building', { size: 50 }, scene);
+    const lamp = MeshBuilder.CreateBox('police lamp', { size: .01 }, scene);
+    distant.position.z = building.position.z = -5000;
+    lamp.position.z = -400;
+    const mirrors = new CockpitMirrors(scene, [pane.surface], root);
+    const texture = pane.material.reflectionTexture as MirrorTexture;
+    const select = texture.getCustomRenderList!;
+    let selected: AbstractMesh[] = [];
+    texture.getCustomRenderList = (...args) => selected = select(...args)!;
+    mirrors.update(camera.position, 128);
+    scene.render();
+    expect(selected).toContain(building);
+    expect(selected).toContain(lamp);
+    expect(selected).not.toContain(distant);
+    distant.alwaysSelectAsActiveMesh = true;
+    mirrors.update(camera.position, 128);
+    scene.render();
+    expect(selected).toContain(distant);
+    mirrors.dispose();
+  });
+
   it('dims at night, so that the lamps of a car behind do not fill the glass, and not by day', () => {
     expect(mirrorDimming(1.02)).toBe(1); expect(mirrorDimming(2)).toBe(1);
     expect(mirrorDimming(9.5)).toBeLessThan(.4); expect(mirrorDimming(9.5)).toBeGreaterThan(.25);
