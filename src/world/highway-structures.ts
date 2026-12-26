@@ -11,8 +11,8 @@
  * built row by row by the tiles it passes through.
  */
 import { buildCanyon } from './canyon';
-import { rivers } from './generated/river-structures';
-import { roadside, strip } from './canyon';
+import { buildRiverSpans, member } from './river-spans';
+import { roadside } from './canyon';
 import { buildSheds } from './snow-sheds';
 import { walls } from './generated/highway-walls';
 import { buildWalls } from './highway-walls';
@@ -595,19 +595,6 @@ export function signatureBridgesFor(route: Pick<WorldRoute, 'id'>): readonly Sig
   return route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId ? HOPE_SIGNATURE_BRIDGES : [];
 }
 
-/** A straight member between two points, square in section (steel or concrete). */
-function member(mesh: MeshBuilder, a: Vec, b: Vec, size: number): void {
-  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;
-  // Two directions across the member.
-  let px = -dz, pz = dx; const py = 0, pl = Math.hypot(px, pz);
-  if (pl < 1e-6) { px = 1; pz = 0; } else { px /= pl; pz /= pl; }
-  const qx = (dy * pz - dz * py) / l, qy = (dz * px - dx * pz) / l, qz = (dx * py - dy * px) / l;
-  const h = size / 2, c: Vec[] = [];
-  for (const p of [a, b]) for (const [u, v] of [[-h, -h], [h, -h], [h, h], [-h, h]] as const) c.push([p[0] + px * u + qx * v, p[1] + py * u + qy * v, p[2] + pz * u + qz * v]);
-  // box() wants bottom four then top four: here the two ends.
-  mesh.box(c, { top: true, bottom: true });
-}
-
 /** A straight cable. Its faces share their corners, so that the drawing can keep it whole from far off (render/thin-lines.ts). */
 function cable(mesh: MeshBuilder, a: Vec, b: Vec, size: number): void {
   const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1, pl = Math.hypot(dx, dz) || 1, px = -dz / pl, pz = dx / pl;
@@ -678,37 +665,6 @@ function buildDeckTruss(route: WorldRoute, bridge: DeckTrussSpec, start: number,
       member(steel, t, tn, .8); member(steel, b, bn, .9);
       // Warren diagonals, alternating.
       if (k % 2 === 0) member(steel, t, bn, .5); else member(steel, b, tn, .5);
-    }
-  }
-}
-
-/** Fascia girders and trusses follow the same frames as the deck. Keep
- * through-truss bracing above truck clearance, outside the parapets. */
-function buildRiverSpans(route:WorldRoute,start:number,end:number,concrete:MeshBuilder,steel:MeshBuilder) {
-  for(const d of rivers[route.id]??[]){
-    if(d.from>=end || d.to<=start) continue;
-    const count=Math.ceil((d.to-d.from)/10), pitch=(d.to-d.from)/count;
-    for(let i=0;i<count;i++){
-      const s=d.from+i*pitch;
-      if(s<start || s>=end) continue;
-      const t=s+pitch;
-      const through=d.kind==='through', top=through?8:-1.6, base=through?-.8:-9;
-      for(const side of [-1,1]){
-        const a=roadside(route,s,side), b=roadside(route,t,side);
-        if(d.kind==='girder'){
-          const depth=d.name==='Park'?4.8:3;
-          strip(d.name==='DONALD'?concrete:steel,a,b,-1.2,-.7,-depth,-1.65);
-          strip(steel,a,b,-1.45,-.45,-depth,-depth+.16);
-        }else{
-          const x=through?.85:-.6;
-          member(steel,a(x,base),b(x,base),.47);
-          member(steel,a(x,top),b(x,top),.48);
-          member(steel,a(x,base),a(x,top),.38);
-          member(steel,a(x,i%2?top:base),b(x,i%2?base:top),.34);
-          if(i===count-1) member(steel,b(x,base),b(x,top),.38);
-        }
-      }
-      if(through) member(steel,roadside(route,s,-1)(.85,top),roadside(route,s,1)(.85,top),.45);
     }
   }
 }
