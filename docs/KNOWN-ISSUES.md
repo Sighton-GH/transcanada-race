@@ -2,6 +2,12 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Land branch device and driving checks
+
+- Measure frame times, stalls, shader compilation and VRAM on the target RTX 5060 at 2560 × 1440. Software rendering cannot certify the 144 Hz target.
+- A driver may lose speed at a closure. A shoulder or verge requires usable width, grip and clearance throughout. Shared lanes, missing terrain and unsafe geometry retain the traffic and braking plan.
+- The solid route scan checks fixed geometry. Lamp posts require separate impact tests. Transient deformation and fallen scenery are local to the loaded area and are not a persistent record of collision damage in replays.
+
 ## Release of 26 December: to check on a real computer
 
 - The driver's seat still takes about twice the drawing work of the outside view, so Extreme at 2560 x 1440 may stay under 75 frames a second there.

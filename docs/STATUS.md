@@ -2,6 +2,12 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Joined world and pursuits
+
+The land branch combines the woods at d91f0c9 with the water and lighting changes based on 6cb2b9b. Instanced woodland and roadside trunks share the impact rules. Their pictures rotate with the trunk and the settled shadow follows the log. Moving props reuse the joined vertex buffers. Breakable lamps are handled by the post system. The solid route scan counts the fixed set separately.
+
+Terrain awaiting water samples rotates through a budget of 1,024 corners per update. Reflection passes rehearse during load. The optional tests in streamed-chases, streamed-scenes, solid-route and impact-cost collect longer measurements outside ordinary verification. See WORLD-ACTORS for speed checks, driving presets and withdrawals.
+
 ## Prop collisions and streamed Freeplay scenes (G06, G08, G09, G17)
 
 At 5a1b195, the headless game cleared 52 approaches with seed 1 and 54 with seed 85860390 on streamed terrain with civilian traffic, no registered player impacts, closure entries or road resets. Two passes used the paved shoulder. Each trial restores a fresh approach 550 m before the taper. Run `SCENE_SEED=1 SCENE_IDS=all node_modules/.bin/vitest run tests/streamed-scenes.test.ts` and repeat for 85860390. Set SCENE_RESULTS to a fresh JSONL path for the measurements. The default suite runs one approach. Scene-body tests cover parked overlaps and impulse transfer through three barriers at 430 km/h.
