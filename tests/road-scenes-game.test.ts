@@ -29,7 +29,8 @@ it.each([['a closed lane of a divided highway', false], ['one lane for both dire
     const behind = game.campaign.rivals.filter((r: any) => r.progressM < scene.endM + 20).length; return at > scene.endM + 60 && behind < 11;
   });
   expect(errors).toEqual([]); expect(game.mode).toBe('driving'); expect([...inside]).toEqual([]); expect(solids).toBeGreaterThan(3);
-  expect(game.campaign.progressM).toBeGreaterThan(scene.endM + 60); expect(game.vehicle.damage.body).toBeLessThan(.02); expect(slowest).toBeLessThan(56); // It slows down for it.
+  expect(game.campaign.progressM).toBeGreaterThan(scene.endM + 60); expect(game.vehicle.damage.body).toBeLessThan(.02); // A clear path must not inherit the old blanket closure cap.
+  expect(Number.isFinite(slowest)).toBe(true); expect(slowest).toBeGreaterThan(90);
   expect(game.campaign.rivals.filter((r: any) => r.progressM > scene.endM && r.status === 'racing').length).toBeGreaterThan(3); for (const r of game.campaign.rivals) expect(r.vehicle.damage.structure).toBeLessThan(.05);
   await game.dispose();
 }, 120_000);
