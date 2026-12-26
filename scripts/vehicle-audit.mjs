@@ -21,10 +21,23 @@ export async function inspectVehicle(out,id,width,height,level,views,model=0,com
  const def=getVehicleDefinition(id),rig=VEHICLES.some(v=>v.id===id)?createCarVisual(scene,def,true,level):createRoadVehicleVisual(scene,def,model,level);
  rig.root.position.y=def.cogHeightM;
  if(id==='atlas-v16')rig.paint.albedoColor=Color3.FromHexString('#1266da');
+ const visible=rig.meshes.map(m=>m.isVisible);
  window.shot=(view)=>{
+ const portrait=['helmet','profile','front','suit','hands','neck','seated','pedals'].includes(view);
+ rig.meshes.forEach((m,i)=>m.isVisible=visible[i]&&(!portrait||(['seated','hands','pedals'].includes(view)&&(m.parent?.name==='steering-wheel-input'||m.name==='pedal'))||/^(helmet|visor|suit|piping)(-|$)/.test(m.material.name)));
  const a=Number(view)*Math.PI/6,r=def.lengthM*1.32;
  let target=new Vector3(0,.65,0),pos=new Vector3(-r*Math.cos(a),1.18,r*Math.sin(a));
  if(view==='driver'){target=new Vector3(-.34,1,-.08);pos=new Vector3(-1.85,1.12,.35);}
+ if(portrait){
+  const neck=rig.root.getChildTransformNodes().find(n=>n.name==='head-restraint');
+  target=neck.getAbsolutePosition().add(new Vector3(0,.125,0));
+  if(view==='neck')target.y-=.112;
+  if(view==='seated')target.y-=.206;
+  if(view==='pedals')target.addInPlace(new Vector3(0,-.61,.36));
+  if(view==='suit'||view==='hands')target.addInPlace(new Vector3(0,-.36,.18));
+  const offsets={neck:[-.83,.026,.30],seated:[-1.32,.21,.91],pedals:[-1.92,.18,.85],helmet:[-.49,.09,.48],front:[0,.035,.7],profile:[-.72,.01,0],suit:[-1.3,.2,1.51],hands:[-.8,.24,.42]};
+  pos=target.add(new Vector3(...offsets[view]));
+ }
  if(view==='wheel'){target=new Vector3(-def.widthM*.45,def.wheelRadiusM,def.wheelbaseM*(1-def.frontWeightFraction));pos=target.add(new Vector3(-2.1,0,.28));}
  if(view==='door'){target=new Vector3(-.75,.63,-.35);pos=target.add(new Vector3(-3,.15,0));}
  if(view==='low')pos=new Vector3(-r,.22,-1);
