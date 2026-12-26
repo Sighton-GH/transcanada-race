@@ -71,10 +71,10 @@ describe('wanted level: offences start a chase past a threshold', () => {
 });
 
 describe('wanted level: more offences, more police', () => {
-  it('adds a unit every offencesPerUnit offences past the threshold, up to the difficulty cap', () => {
-    expect([0, 2, 3, 4, 5, 6, 7, 9, 20].map(n => wantedUnits('balanced', n))).toEqual([0, 0, 1, 1, 2, 2, 3, 4, 4]);
-    expect([1, 2, 4, 6, 8, 10, 12, 30].map(n => wantedUnits('relentless', n))).toEqual([0, 1, 2, 3, 4, 5, 6, 6]);
-    expect([3, 4, 7, 30].map(n => wantedUnits('relaxed', n))).toEqual([0, 1, 2, 2]);
+  it('adds a unit every offencesPerUnit offences past the threshold, without a difficulty cap', () => {
+    expect([0, 2, 3, 4, 5, 6, 7, 9, 20].map(n => wantedUnits('balanced', n))).toEqual([0, 0, 1, 1, 2, 2, 3, 4, 9]);
+    expect([1, 2, 4, 6, 8, 10, 12, 30].map(n => wantedUnits('relentless', n))).toEqual([0, 1, 2, 3, 4, 5, 6, 15]);
+    expect([3, 4, 7, 30].map(n => wantedUnits('relaxed', n))).toEqual([0, 1, 2, 9]);
     expect([1, 2, 3, 4, 6].map(wantedHeat)).toEqual([25, 40, 55, 70, 100]);
   });
 
@@ -86,8 +86,8 @@ describe('wanted level: more offences, more police', () => {
       run(state, .1, cruise(20, { seenByPolice: true }), clock);
       counts.push(state.requestedGroundUnits);
     }
-    expect(counts).toEqual([1, 2, 3, 4, 4]);
-    expect(state.helicopterRequested).toBe(true); expect(state.stage).toBe('escalated');
+    expect(counts).toEqual([1, 2, 3, 4, 5]);
+    expect(state.helicopterRequested).toBe(true); expect(state.stage).toBe('intense');
   });
 
   it('one crash into a car is one offence, ramming a police car is two, a wall is none', () => {

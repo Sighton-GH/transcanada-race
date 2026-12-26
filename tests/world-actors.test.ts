@@ -1,3 +1,5 @@
+import { crossSection } from '../src/world/carriageway';
+import { measuredSpeed, policeMarker, speedCheckOffset } from '../src/ai/speed-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -190,4 +192,101 @@ describe('continuous aircraft and complete actor replay state',()=>{
   sample.vehicles[0]!.x=1_000_000;expect(f.campaign.worldActors.ground[0]!.vehicle.position.x).toBe(before.worldActors!.ground[0]!.vehicle.position.x);
   const malformed=JSON.parse(recorder.export());malformed.frames[0].aircraft[0].velocity.x=900;expect(()=>importReplay(JSON.stringify(malformed),f.route.id,'fixture')).toThrow(/aircraft bounds/);
  });
+});
+
+it.each([150,250,350,430])('a patrol remembers seeing a %i km/h pass through its reaction delay',async kmh=>{
+ const f=await setup(true);
+ f.campaign.worldActors=createWorldActors(77);
+ const unit=actorFixture(f.route,'police-101','police-sedan',2050,-1);
+ unit.status='patrolling';f.campaign.worldActors.ground.push(unit);
+ f.physics.state.speedMps=kmh/3.6;f.physics.setVehicle(f.physics.state);
+ for(let i=0;i<240&&!unit.chase;i++)tick(f);
+ expect(unit.chase?.reason).toBe('speeding');
+ expect(unit.emergencyLights).toBe(true);
+ validateWorldActors(structuredClone(f.campaign.worldActors));
+});
+
+it.each([5,10,20])('keeps %i responding units through promotion and a serialized round trip',async count=>{
+ const f=await setup(true),state=createWorldActors(77);
+ f.campaign.worldActors=state;state.nextDispatchS=1000;
+ f.campaign.pursuit.heat=55;f.campaign.pursuit.requestedGroundUnits=count;
+ for(let i=0;i<count;i++)state.ground.push(actorFixture(f.route,'police-'+(i+1),'police-sedan',1960-20*i));
+ state.serial=count;
+ for(let i=0;i<30;i++)tick(f);
+ const start=performance.now();
+ for(let i=0;i<120;i++)tick(f);
+ if(process.env.PATROL_REPORT)writeFileSync(process.env.PATROL_REPORT+'-'+count,String((performance.now()-start)/120));
+ const loaded=JSON.parse(JSON.stringify(state));validateWorldActors(loaded);
+ expect(loaded.ground.filter(a=>a.status==='responding')).toHaveLength(count);
+ expect(f.physics.agentCount).toBe(count);
+ expect(f.physics.impactCount).toBe(0);
+});
+
+describe('roadside speed checks',()=>{
+ it.each([89,90,91,150,250,350,430])('checks a %i km/h pass in the crossing step only',async kmh=>{
+  const f=await setup(true),state=createWorldActors(77);
+  f.campaign.worldActors=state;state.nextDispatchS=1000;
+  const unit=actorFixture(f.route,'police-9','police-sedan',2000+kmh/3.6*VEHICLE_FIXED_DT*1.42);
+  unit.status='patrolling';unit.emergencyLights=false;unit.parked=true;
+  unit.vehicle.position.x=unit.laneOffsetM=speedCheckOffset(f.route,unit.progressM,getVehicleDefinition(unit.model).widthM)!;
+  expect(unit.laneOffsetM).toBeGreaterThan(4);
+  state.ground.push(unit);
+  f.physics.state.speedMps=kmh/3.6;f.physics.setVehicle(f.physics.state);
+  tick(f);
+  expect(f.manager.scene.ground.has(unit.id)).toBe(true);
+  expect(f.manager.policeView(f.campaign).patrols).toEqual([]);
+  expect(policeMarker(unit)).toBe(false);
+  expect(unit.noticed).toBeUndefined();
+  expect(f.manager.speedNotice).toBeNull();
+  tick(f);
+  expect(f.campaign.progressM).toBeGreaterThan(unit.progressM);
+  expect(unit.emergencyLights).toBe(kmh>90);
+  expect(policeMarker(unit)).toBe(kmh>90);
+  if(kmh>90){
+   expect(unit.chase?.reason).toBe('speeding');
+   expect(f.manager.speedNotice).toMatch(/Speeding · \d+ km\/h · Limit 90 km\/h/);
+   expect(f.manager.policeView(f.campaign).units).toHaveLength(1);
+  }else{
+   expect(f.manager.speedNotice).toBeNull();
+   expect(unit.parked).toBe(true);
+  }
+  const start=unit.progressM;
+  for(let i=0;i<120;i++)tick(f);
+  expect(f.manager.speedNotice).toBeNull();
+  if(kmh>90)expect(unit.progressM).toBeGreaterThan(start+.1);
+  else expect(unit.status).toBe('patrolling');
+ });
+ it('interpolates speed across the line, including an exact step boundary once',()=>{
+  expect(measuredSpeed(-1,3,30,10,25)).toBeUndefined();
+  expect(measuredSpeed(-1,3,32,12,25)).toBe(27);
+  expect(measuredSpeed(-1,0,28,29,25)).toBe(29);
+  expect(measuredSpeed(0,1,28,29,25)).toBeUndefined();
+  expect(measuredSpeed(1,-1,100,100,25)).toBeUndefined();
+ });
+});
+
+it('varies the next check by seed and parks outside the lane only where pavement is wide enough',async()=>{
+ const f=await setup(true);
+ const spawn=(seed:number)=>{
+  f.manager.reset();f.coordinator.clear(f.campaign.rivals);
+  const state=f.campaign.worldActors=createWorldActors(seed);
+  state.nextDispatchS=0;state.patrolDueM=0;
+  tick(f);
+  const actor=state.ground[0]!;
+  if(actor.parked){
+   const road=crossSection(f.route.sample(actor.progressM).width),half=getVehicleDefinition(actor.vehicle.definitionId).widthM/2;
+   expect(actor.laneOffsetM-half).toBeGreaterThan(road.rightEdgeM);
+   expect(actor.laneOffsetM+half).toBeLessThan(road.pavedRightM);
+   expect(actor.progressM-f.campaign.progressM).toBeGreaterThan(700);
+   expect(actor.vehicle.speedMps).toBe(0);
+  }
+  return [!!actor.parked,Math.round(state.patrolDueM)];
+ };
+ const locations=Array.from({length:24},(_,i)=>spawn(i*137));
+ expect(locations).toEqual(Array.from({length:24},(_,i)=>spawn(i*137)));
+ expect(new Set(locations.filter(([park])=>park).map(([,m])=>m)).size).toBeGreaterThan(1);
+ expect(locations.some(([park])=>!park)).toBe(true);
+ expect(speedCheckOffset(f.route,3000,3)).toBeUndefined();
+ vi.spyOn(f.route,'dividedShare').mockReturnValue(0);
+ expect(speedCheckOffset(f.route,3000,1.8)).toBeUndefined();
 });

@@ -30,7 +30,7 @@ Ground controls use route curvature, grade, grip, bounded acceleration requests,
 
 Civilian actors retain their existing traffic IDs. Their full `VehicleState` is authoritative and the old scalar traffic fields are mirrors. `managedTrafficIds` prevents the coarse traffic system from consuming energy or advancing distance a second time.
 
-Police IDs and aircraft IDs never recycle within a run. Ambient fictional patrols and requested responses enter only when an unobstructed source-road position exists beyond visibility. There are no hidden player-distance acceleration multipliers. Response counts remain bounded by the selected fictional difficulty, while the shared physics body cap applies to everyone. A deferred actor is not treated as physically present. Disabled visible vehicles remain where physics left them. Withdrawal and retirement happen through continuous motion and outside the local visible region, with history records.
+Police IDs and aircraft IDs never recycle within a run. Ambient fictional patrols and requested responses enter only when an unobstructed source-road position exists beyond visibility. There are no hidden player-distance acceleration multipliers. Response demand has no difficulty cap. The shared physics body budget applies to everyone. A deferred actor is not treated as physically present. Disabled visible vehicles remain where physics left them. Withdrawal and retirement happen through continuous motion and outside the local visible region, with history records.
 
 The save validator checks finite values, known model/role pairs, supported vehicle definitions, unique actor IDs, lane/direction, histories, motion/resource bounds and aircraft state. A world actor cannot reuse a racer/player identity. The renderer map and Rapier handles are never serialized. Snapshot synchronization does not advance actor time or stopped-time counters. Reset releases every registered body before the campaign is replaced and also works after an interrupted tick.
 
@@ -52,22 +52,9 @@ No more vehicles come in than would find a body among the 31 (52 with twelve pro
 
 ## Wanted level
 
-Breaking enough fictional traffic laws starts a chase on its own, without a patrol having to see the player first (`src/ai/pursuit.ts`, tests in `tests/wanted-level.test.ts` and `tests/police-chase.test.ts`). Offences counted:
+Moving patrols remember a pass over the limit by more than 5 m/s, even if sight is lost during reaction. Reports from other drivers build a record more slowly. The first dispatch needs 4, 3 or 2 offences respectively. Each additional 3, 2 or 2 requests another unit without a difficulty cap. The physical and save budgets remain in force. The last responding unit leaving ends the active chase. The HUD counts responding units separately from requests.
 
-- Speeding: over the preset's multiple of the posted limit (`speedingFactor`, 1.5 on Balanced, so 150 km/h on a 100 km/h road) for 3 s; again every `repeatS` (45 s on Balanced) while it goes on. At twice the limit it counts as two offences, at three times as three (`speedingOffences`).
-- Driving the wrong way: moving against the road at over 8 m/s for 3 s, on the road; again every 20 s.
-- Dangerous driving: a hit on another car of at least 2 m/s change in speed; one per crash (3 s apart). Ramming a police car counts two. Walls, trees and barriers count none.
-- Failing to stop: 8 s driving on with a responding unit close behind or beside; again every `repeatS`.
-
-| Difficulty | Offences before police respond | Offences per extra unit | Unit cap | Speeding at | Forgive one offence after | Lose them after |
-| --- | --- | --- | --- | --- | --- | --- |
-| Relaxed | 4 | 3 | 2 | 1.6x limit | 25 s clean | 20 s out of sight |
-| Balanced | 3 | 2 | 4 | 1.5x limit | 35 s clean | 25 s out of sight |
-| Relentless | 2 | 2 | 6 | 1.4x limit | 50 s clean | 35 s out of sight |
-
-At the threshold one unit responds; each further `offencesPerUnit` offences adds one, up to the cap. The record holds the heat at 25 for one unit and 15 more per unit (the helicopter joins at heat 55: three units' worth). The existing heat (crashes, being seen racing by a patrol, failing to stop) still works as before; the units requested are the larger of the two.
-
-Cooling down: outside a chase, clean driving that no unit can see forgives one offence per fade time; speeding or driving the wrong way holds the record. During a chase the way out is to lose the police: once a responding unit (or the helicopter's searchlight) has seen the player, 25 s out of sight on Balanced ends it, cuts the record to one offence and the heat to 20. For 12 s after that a passing patrol cannot start a new chase on sight, and a chase that starts without a new offence says so (`'chase'`) in place of the message about the escape. A chase whose units never find the player ends after 120 s. Capture is unchanged: stopped beside a unit for the preset's capture time. The HUD shows `PURSUIT · CALM · 2/3 OFFENCES` or `PURSUIT · ACTIVE · 2 UNITS`, and a toast names each offence and each escape. Saves without the record still load and start one at zero.
+A witnessed front impact counts from 2 m/s change in speed, with three seconds between counts. At 13.75 m/s it counts as ramming. Leaving by over 100 m without stopping can add hit and run. Other reports cover wrong-way driving, evasion, a close merge that forces braking or a swerve, passing outside the road or in opposing lanes, entering a closure and sustained close following. The contact side is an approximation of responsibility.
 
 ## Who answers, how soon and what each unit does
 
@@ -78,7 +65,7 @@ Cooling down: outside a chase, clean driving that no unit can see forgives one o
 | First extra unit after the call | 10 s | 6 s | 3.5 s |
 | Between later ones | 12 s | 7 s | 5 s |
 
-With the helicopter guiding them the units join in .6 of that time.
+Later intervals scale up on open roads and down to 60% under helicopter guidance. Ambient patrol spacing averages 3 km in the city and town centres, 8 km in the valley and 32 km on open road before placement checks. Each unit has a seeded deadline within 10% of 60, 120 or 200 seconds. After first sight the search lasts up to 18, 28 or 45 seconds. Withdrawing units wait 20–35 seconds before responding again. Relaxed uses ordinary cars and earlier braking. Relentless asks for fast cars from the first call.
 
 - **Which car.** Patrol cars (230 to 245 km/h) for an ordinary chase; the interceptor (345 km/h, as fast as the slowest player car) once the player passes 187 km/h or the heat passes 50. A motorcycle (290 km/h) for one unit in three at most, and only with road grip of .65 or more.
 - **In front.** One unit slows in front once another is on the tail, two in different lanes and 32 m apart with the helicopter up or at heat 75, so there is always a way past. A unit moves into the player's lane only with four seconds in hand, more the faster the player comes. A fast car that is nearly there finds every unit, and every driver giving way to a siren, holding its place (`holdsLane`, `PASSING_S`).
@@ -165,3 +152,9 @@ Scoped ESLint also passed. Typecheck passed with the renderer's `setWorldActors`
 - The previous audio module emitted siren/rotor cues from heat rather than physical actor presence. The next audio increment must replace those cues with bounded positional actors, preserve independent controls and supply real audio capture/audition evidence.
 - Browser software-rendering stalls are an independent observed failure. The 250 ms safety pause must not be weakened to disguise them, and this CPU-only fixture does not resolve that failure.
 - Full-route streaming, traffic merge interactions, all-season behavior, extended memory/lifecycle runs and exact-candidate browser persistence remain mandatory unclosed checks.
+
+### Roadside speed checks
+
+Half the seeded ambient draws try to park ahead. Only a full outside shoulder with room for the car and clearance from the lane qualifies. The patrol avoids ramps, decks, closures, steep grades and median transitions. Otherwise the car drives on patrol. The map and autopilot omit parked units, though the car is visible in the world.
+
+A parked unit with a clear view checks the forward crossing of its position between two physics samples, interpolating the speed at the line. Any speed above the leg limit activates that same car and its lights on the crossing step. The driver sees both speeds in km/h. A legal pass leaves the patrol parked. A separate incident or radio call can still draw a response.
