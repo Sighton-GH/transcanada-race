@@ -196,6 +196,11 @@ it('uses a paved shoulder opposite a closure only on an uninterrupted divided st
     const line=shoulderLine(route,[scene],m,2);
     if(!line)continue;
     usable++;
+    for(const blocked of [m-326,line.endM+326]){
+      const interrupted=Object.create(route) as typeof route;
+      interrupted.undividedAt=at=>Math.abs(at-blocked)<5||route.undividedAt(at);
+      expect(shoulderLine(interrupted,[{...scene}],m,2)).toBeUndefined();
+    }
     expect(scene.side).toBe('left');expect(scene.shared).toBe(false);
     expect(shoulderWeight(line,m-330)).toBe(0);
     expect(shoulderWeight(line,m)).toBe(1);

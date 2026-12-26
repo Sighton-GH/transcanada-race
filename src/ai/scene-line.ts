@@ -3,6 +3,7 @@ import { linkPavementAt } from '../world/road-links';
 import type { RoadScene } from '../world/road-scenes';
 import type { WorldRoute } from '../world/route';
 
+const TRANSITION_M=330;
 const clearance = new WeakMap<RoadScene,number>();
 /** The outside paved shoulder is a candidate only opposite a left closure.
  * A missing or narrow shoulder, a deck, a junction or a shared road keeps
@@ -13,7 +14,10 @@ export function shoulderLine(route:WorldRoute,scenes:readonly RoadScene[],at:num
   let room=clearance.get(scene);
   if(room===undefined){
     room=Infinity;
-    for(let m=scene.taperFromM-300;m<scene.endM+300;m+=8){
+    const start=scene.taperFromM-TRANSITION_M,end=scene.endM+TRANSITION_M;
+    const steps=Math.ceil((end-start)/8);
+    for(let i=0;i<=steps;i++){
+      const m=start+i*(end-start)/steps;
       if(m<0||m>route.length||route.undividedAt(m)){room=0;break;}
       const p=route.sample(m),c=crossSection(p.width);
       if(p.structure==='bridge'||p.structure==='tunnel'||Math.abs(p.grade)>.06){room=0;break;}
@@ -29,7 +33,7 @@ export function shoulderLine(route:WorldRoute,scenes:readonly RoadScene[],at:num
 /** Smoothly blend to the usable pavement edge over the approach and back
  * after the scene. The line planner computes curvature and braking anew. */
 export function shoulderWeight(scene:RoadScene,m:number){
-  const t=Math.min(1,Math.max(0,Math.min(m-scene.taperFromM+330,scene.endM+330-m)/300));
+  const t=Math.min(1,Math.max(0,Math.min(m-scene.taperFromM+TRANSITION_M,scene.endM+TRANSITION_M-m)/300));
   return t*t*(3-2*t);
 }
 
@@ -61,6 +65,6 @@ export function besideQueue(route:WorldRoute,scene:RoadScene & {laneTargetM?:num
 }[]){
   if(scene.shared||scene.laneTargetM!==undefined||at>=scene.endM)return false;
   const edge=crossSection(route.sample(scene.taperFromM).width).rightEdgeM;
-  return !others.some(o=>o.standOffM===undefined&&o.progressM>=at-20&&o.progressM<scene.endM+330&&
+  return !others.some(o=>o.standOffM===undefined&&o.progressM>=at-20&&o.progressM<scene.endM+TRANSITION_M&&
     Math.max(o.laneOffsetM,o.movingToM??o.laneOffsetM)+o.widthM/2+.35>edge);
 }
