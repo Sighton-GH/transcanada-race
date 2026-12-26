@@ -39,11 +39,16 @@ export function bindDriver(nodes:readonly TransformNode[]){
  const forearms=nodes.filter(n=>n.name==='forearm');
  const arms=nodes.filter(n=>n.name==='grip').map((glove,i)=>({glove,forearm:forearms[i]!,side:i===0?-1:1}));
  const {x,y,z}=wheel?.position??new Vector3(neck.position.x,neck.position.y-.244,neck.position.z+.475);
+ const posed={turn:Infinity,nod:Infinity};
  const pose=(angle:number,braking:number,still:boolean)=>{
-  const turn=still?0:angle;
+  const turn=still?0:angle,nod=still?0:Math.min(1,Math.max(0,(braking-4)/6))*.055;
+  // Moving a node makes the engine place it again, for every car on the road.
+  // A change that shifts the hands by less than a millimetre waits.
+  if(Math.abs(turn-posed.turn)<.004&&Math.abs(nod-posed.nod)<.002&&(nod===0)===(posed.nod===0))return;
+  posed.turn=turn;posed.nod=nod;
   if(wheel)wheel.rotation.set(tilt,0,turn);
   neck.rotation.z=.045*Math.tanh(turn);
-  neck.rotation.x=still?0:Math.min(1,Math.max(0,(braking-4)/6))*.055;
+  neck.rotation.x=nod;
   // Once the elbows reach their limit, slide along the rotating rim.
   // Compute contact in wheel space, including the flattened bottom.
   const grip=Math.max(-1,Math.min(1,turn)),offset=grip-turn;

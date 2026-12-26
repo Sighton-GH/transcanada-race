@@ -62,3 +62,13 @@ it.each(VEHICLES.map(d=>d.id))('%s helmet stays under the local roof at rest, br
  if(!design.openRoof)expect(clearance,id).toBeGreaterThan(.005);
  engine.dispose();
 });
+
+it('leaves a driver who holds the wheel still alone, and never falls behind a slow turn',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine),named=(name:string)=>{const node=new TransformNode(name,scene);node.position.set(.1,.2,.4);return node;};
+ const neck=named('head-restraint'),rim=named('rival-rim'),pose=bindDriver([neck,rim,named('forearm'),named('forearm'),named('grip'),named('grip')])!;
+ pose(.5,0,false);const before=rim.rotation.z;pose(.501,0,false);expect(rim.rotation.z).toBe(before);
+ for(let turn=.5;turn<.8;turn+=.0007){pose(turn,0,false);expect(Math.abs(rim.rotation.z-turn)).toBeLessThan(.0041);}
+ pose(.8,8,false);expect(neck.rotation.x).toBeGreaterThan(.03);pose(.8,0,false);expect(neck.rotation.x).toBe(0);
+ pose(.8,8,true);expect([rim.rotation.z,neck.rotation.x]).toEqual([0,0]);
+ engine.dispose();
+});
