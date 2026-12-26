@@ -781,6 +781,40 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       }
     }
   }
+  // If raising either approach would meet another surface, cut the
+  // crest itself where the crossing rules leave room. Each move brings
+  // both adjacent grades towards their weighted average. Keep the ends,
+  // common pavement and bridge clearances fixed.
+  for (const plan of links) {
+    if (plan.spec.kind !== 'road' && plan.spec.kind !== 'ramp') continue;
+    const { rows } = plan, low = new Map<LinkRow, number>();
+    for (let pass = 0; pass < 8; pass++) {
+      let moved = false;
+      for (let i = 1; i + 1 < rows.length; i++) {
+        const a = rows[i - 1]!, b = rows[i]!, c = rows[i + 1]!;
+        const before = b.u - a.u, after = c.u - b.u;
+        if (b.beside || b.hideAll || before < 1 || after < 1) continue;
+        const change = (b.y - a.y) / before - (c.y - b.y) / after;
+        if (change < .07) continue;
+        if (!low.has(b)) {
+          let floor = b.y - .24;
+          // At a level junction only lower pavement standing proud of the
+          // other road. Keep the full underside of elevated crossings.
+          if (b.bridge || onHighway(route, b, -1)) floor = b.y;
+          for (const o of [b.left, (b.left + b.right) / 2, b.right]) {
+            for (const h of index.at(b.x + b.nx * o, b.z + b.nz * o, .3, plan)) {
+              const gap = b.y + o * b.tilt - h.y;
+              if (gap > -1.5 && gap < 6.5) floor = Math.max(floor, b.y - (gap > 1.5 ? 0 : gap + .025));
+            }
+          }
+          low.set(b, floor);
+        }
+        const drop = Math.min(b.y - low.get(b)!, (change - CREST) / (1 / before + 1 / after));
+        if (drop > .001) { b.y -= drop; moved = true; }
+      }
+      if (!moved) break;
+    }
+  }
   // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below.
   for (const plan of links) {
     const { rows } = plan, under = (row: LinkRow) => [row.left - .4, (row.left + row.right) / 2, row.right + .4].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .3, plan).some(h => h.y < row.y - 2.6 && !(h.row.beside && tunnelTopAt(route, row.s) !== undefined)));
