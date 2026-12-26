@@ -71,7 +71,8 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   const ways: Way[] = [];
   let hint = 0;
   for (const w of input.ways) {
-    const main = isMain(w.tags), kind = main ? 'road' : kindOf(w.tags);
+    // Signed Highway 1 connectors through the BC 5 merge carry the main line.
+    const main = isMain(w.tags) || w.id === 402743065 || w.id === 379462010, kind = main ? 'road' : kindOf(w.tags);
     if (!kind || w.points.length < 2) continue;
     const raw = w.points.map(([lat, lon, h], i) => ({ lat, lon, h, node: w.nodes[i] ?? -1, ...flat(route, lat, lon) }));
     const first = coarse(route, raw[0]!); if (first === null) continue; hint = first;
