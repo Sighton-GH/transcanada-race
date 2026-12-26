@@ -27,6 +27,8 @@ it('goes on from a place on the map: on its wheels, on the road, saved there, an
   await jump(400_000); expect(game.mode, game.pauseReason).toBe('driving');
   const at = game.campaign.progressM; expect(at).toBeGreaterThan(399_000); expect(at).toBeLessThan(402_000); expect(game.vehicle.speedMps).toBeLessThan(1);
   expect(game.checkpoint.campaign.progressM).toBeCloseTo(at, 0); expect(game.campaign.jumps).toBe(1); expect(game.campaign.rivals).toHaveLength(0);
+  // The road there is not empty: cars are already on it, both ways, near the place and none of them on the player's own.
+  const cars = game.campaign.traffic.agents, away = cars.map((a: any) => Math.abs(a.progressM - at)); expect(cars.length).toBeGreaterThan(5); expect(new Set(cars.map((a: any) => a.direction)).size).toBe(2); expect(Math.max(...away)).toBeLessThan(5000); expect(Math.min(...away)).toBeGreaterThan(8);
   driver(game, 20, () => 1.8); await drive(game, 120 * 15); expect(game.mode).toBe('driving'); expect(game.campaign.progressM).toBeGreaterThan(at + 100); expect(game.vehicle.damage?.total ?? 0).toBeLessThan(.05);
   game.pause(); await game.action('home'); await game.action('continue'); expect(game.mode).toBe('driving'); expect(game.campaign.progressM).toBeGreaterThan(at + 100);
 }, 120_000);
