@@ -1,3 +1,5 @@
+import { canyon } from './generated/canyon';
+import { carriagewayWidthForLanes } from './carriageway';
 import { addedBridges } from './road-link-data';
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
@@ -494,6 +496,18 @@ export function prepareHopeCorridor(data: RoutePackage): SmoothingReport {
  * (src/world/centreline-easing.ts). Ends and the scoring knot keep their exact positions.
  */
 export function easeCorridor(data: RoutePackage): EasingReport {
+  // Keep the original stations for baked tile rows and saved chainages.
+  if (data.id === 'hwy1-golden-banff-dev-v1' && !data.eased) {
+    for (let i = 1; i < canyon.length - 1; i++) {
+      const [lat, lon, height, way, lanes, bridge] = canyon[i]!;
+      Object.assign(data.points[i]!, {
+        lat: lat! / 1e7, lon: lon! / 1e7, height: height! / 1000,
+        sourceId: 'OSM:way:' + way, width: carriagewayWidthForLanes(lanes!),
+        structure: bridge ? 'bridge' : 'road',
+      });
+    }
+    taperWidths(data.points.slice(0, canyon.length));
+  }
   const { points, report } = easeCentreline(data.points, data.origin, { denseStartM: data.id === HOPE_ROUTE_ID ? 0 : JOIN_TURN_M + 10, pinned: point => data.id === HOPE_ROUTE_ID && point.chainage === HOPE_SCORING_CHAINAGE_M });
   data.points = points;
   data.eased = true;

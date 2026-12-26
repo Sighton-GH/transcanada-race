@@ -126,7 +126,7 @@ async function seedSave(shot) {
   });
   Object.assign(campaign.weather, {nextChangeS: 1e6, ...(shot.weatherState ?? {})});
   return game.encodeSave({
-    schemaVersion: 1, releaseId: 'development-v0.1', datasetId: route.id, routeHash: manifest.route.sha256, campaign, vehicle,
+    schemaVersion: 1, canyonVersion: 1, releaseId: 'development-v0.1', datasetId: route.id, routeHash: manifest.route.sha256, campaign, vehicle,
     globalPosition: route.frame.toGlobal(vehicle.position), settingsRef: 'settings:v1', runtime: {performanceMode: false, camera: shot.view ?? 'chase'},
   });
 }

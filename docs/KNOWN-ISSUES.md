@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Golden eastbound alignment (G02, G03)
+
+The loaded line changes at km 806.286–822.733. Deck heights and ground shaping are modelled. The opposing carriageway is still mirrored. Check the continuation at km 823–829 against way 141124136 and its successors before extending the alignment. Full-route visual, save, driving and release checks remain open.
+
 ## Release of 26 December: to check on a real computer
 
 - At 0bed17a the driver's seat still costs more script time than the outside view (97.6 vs 57.2 ms at km 60 on the stand-in). Check Extreme 2560 × 1440 at 144 Hz on the RTX 5060 and i7-14700F. Check for visible lag or flicker with cars and police behind at 400 km/h, by day and night on WebGPU and WebGL2, especially at low frame rates where a reused frame lasts longer.
@@ -547,8 +551,7 @@ G19 · Four sections (495.6 km) extend the mapped road from Valleyview to Banff 
 Since 22 December 2026 they are part of the one race stage (RACE-ROUTE.md), with
 checkpoints and fuel stops; still no story chapter. Ramps and crossroads are the mapped ones (MAPPED-ROADS-AND-LAND.md). Buildings and mapped land use
 come from OpenStreetMap (docs/OSM-ROADSIDE.md); coverage is thin past Salmon Arm (811 buildings to Banff), and about half of the OpenStreetMap buildings use a default height. The NRN edition predates recent
-four-laning (Chase, around Revelstoke, the Kicking Horse Canyon Phase 4 realignment), so
-those stretches follow the older single line with a mirrored opposite carriageway.
+four-laning at Chase, around Revelstoke and in Kicking Horse Canyon. The Golden eastbound correction below km 822.733 replaces the Phase 4 line. The opposite carriageway is still mirrored.
 Snowsheds at Rogers Pass are drawn as tunnels (closed on both sides), not as open-sided
 sheds. Tree line, snow line, river widths and lake levels are modelled; lakes beside nearly
 level road (much of the Shuswap shore) have no water surface. The five new tree cards were

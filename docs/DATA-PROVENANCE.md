@@ -624,7 +624,7 @@ leg as a development world package (`report.json` beside it records every input)
     names it from the corridor survey (`corridorStructures`), so its stations are a bridge and
     the profile fit spans it as a straight deck instead of following the gorge floor 90 m below.
     The Kicking Horse Canyon Phase 4 realignment (2024) is not in the NRN edition either; the
-    stage follows the older alignment there.
+    baked package retains it. See the Golden eastbound correction below for the loaded line.
   - Far terrain (`farTerrainM`): beyond the 720 m near terrain, seven coarse columns out to
     5 km from the shoulder (MRDEM-30), so the valley walls and peaks across the valley are
     drawn. Far rays leave along a direction averaged over about 1.2 km of road; they stop
@@ -768,3 +768,21 @@ Highway 1 in British Columbia: kilometre, side, and what each tells drivers.
   the regions; no survey was used.
 - Google Maps, Street View and satellite pictures were looked at only to see what is missing. Nothing
   was traced, measured or saved from them.
+
+### Golden eastbound correction (G02/G03)
+
+At load, the Golden package uses a replacement line from the repository's
+`tools/road-links/highway-1-roads.json.gz`, © OpenStreetMap contributors,
+[ODbL 1.0](https://www.openstreetmap.org/copyright). Run
+`node scripts/hwy1/canyon.mjs` to regenerate the table and add `--check`
+to compare. The way IDs in traversal order are in that script. The original
+NRN package remains the tile reference and legacy save reference.
+
+The line, eastbound lane counts and bridge tags are mapped. End blends, width
+tapers, sampling at the existing stations and centreline easing are modelled.
+The new line measures 119.47 m shorter over 16,447.28 station metres before
+easing. Station numbers are retained to preserve tile seams, saves and the
+rest of the route. Heights are a smoothed historic profile (260 m Gaussian,
+blended approaches, straight grades across decks before easing), not surveyed
+elevations. The standard corridor grader builds the shoulders, cuts and fills.
+The westbound pavement and concrete median still use the modelled cross-section.

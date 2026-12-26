@@ -44,6 +44,7 @@ export interface ReplayFrame {
   vehicles: ReplayVehicle[]; aircraft?: ReplayAircraft[]; weather: WeatherState; events: string[];
 }
 export interface ReplayData {
+  canyonVersion?: 1;
   version: 1; datasetId: string; routeHash: string; sampleHz: number;
   capacity: number; frames: ReplayFrame[];
 }
@@ -107,7 +108,7 @@ export class ReplayRecorder {
   private identities = new Map<string, { model: string; frames: number }>();
   constructor(datasetId: string, routeHash: string, sampleHz = 10, capacity = MAX_REPLAY_FRAMES) {
     if (!identifier(datasetId) || !identifier(routeHash) || !Number.isFinite(sampleHz) || sampleHz < 1 || sampleHz > 30 || !Number.isSafeInteger(capacity) || capacity < 2 || capacity > MAX_REPLAY_FRAMES) throw new Error('Invalid replay configuration');
-    this.data = { version: 1, datasetId, routeHash, sampleHz, capacity, frames: [] };
+    this.data = { version: 1, canyonVersion: 1, datasetId, routeHash, sampleHz, capacity, frames: [] };
   }
   shouldRecord(timeS: number): boolean { return within(timeS, 0, REPLAY_NUMERIC_LIMITS.timeS) && timeS + 1e-9 >= this.nextSampleS && timeS > (this.data.frames.at(-1)?.timeS ?? -1); }
   record(frame: ReplayFrame): boolean {

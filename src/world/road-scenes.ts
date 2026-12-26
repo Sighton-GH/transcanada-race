@@ -141,6 +141,9 @@ function tryScene(route: WorldRoute, closedFromM: number, look: RoadSceneLook, s
   const two = route.twoWayAt(closedFromM), size = LENGTHS[kind][two ? 'twoWay' : 'divided'], random = sceneRandom(mix(seed, 77));
   const closed = Math.round(size.closedM[0] + random() * (size.closedM[1] - size.closedM[0])), taperFromM = closedFromM - size.taperM, endM = closedFromM + closed + size.endM;
   const at = openRoad(route, taperFromM, endM, side, lanes); if (!at) return null;
+  // Advance warnings can lie beyond the inspected taper. A short tunnel there
+  // would suppress the speed sign and leave drivers without the posted limit.
+  if (lanes && [1, .72].some(f => route.sample(taperFromM - size.signsM * f).structure === "tunnel")) return null;
   return { id, kind, look, seed, side, lanesClosed: at.lanesClosed, shared: at.shared, signsFromM: taperFromM - size.signsM, taperFromM, closedFromM, closedToM: closedFromM + closed, endM,
     postedKmh: kind === 'construction' ? (two ? 50 : 70) : two ? 50 : 60, lineM: at.lineM, outerM: at.outerM, openLaneM: at.openLaneM, ...(project ? { project } : {}) };
 }

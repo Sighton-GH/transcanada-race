@@ -1,5 +1,9 @@
 # Development status
 
+## Golden eastbound alignment (G02, G03)
+
+From acff39f, km 806.286–822.733 uses the stored OSM eastbound line and seven deck intervals. The 805.8–823 km streamed physics drive crossed Golden on four wheels with zero impacts. This is partial evidence only. See DATA-PROVENANCE and KNOWN-ISSUES.
+
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
 ## Driver's seat, 26 December 2026

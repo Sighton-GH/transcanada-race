@@ -8,6 +8,7 @@ import { validScenePlan } from '../world/road-scenes';
 export const SAVE_SCHEMA_VERSION = 1 as const;
 export const MAX_SAVE_BYTES = 4 * 1024 * 1024;
 export interface GameSnapshot<TVehicle = unknown> {
+  canyonVersion?: 1;
   schemaVersion: 1;
   releaseId: string;
   datasetId: string;
