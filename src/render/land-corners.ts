@@ -56,7 +56,7 @@ export class LandCorners {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let k = 0; k < coords.length; k += 3) { x0 = Math.min(x0, coords[k]!); x1 = Math.max(x1, coords[k]!); z0 = Math.min(z0, coords[k + 1]!); z1 = Math.max(z1, coords[k + 1]!); }
     const ground: Ground = { mesh, coords, box: [x0, x1, z0, z1], tint: null, buffer: null, next: 0 };
-    this.grounds.add(ground); mesh.onDisposeObservable.addOnce(() => { this.grounds.delete(ground); this.waiting.delete(ground); });
+    this.grounds.add(ground); mesh.onDisposeObservable.addOnce(() => { this.grounds.delete(ground); if (this.waiting.delete(ground)) this.left -= ground.coords.length / 3 - ground.next; });
     if (this.on) this.again(ground);
   }
   /** Changes with every square that was painted or given up. */
@@ -85,7 +85,13 @@ export class LandCorners {
     }
     if (cover < .4) return null; return [out[0] / cover, out[1] / cover, out[2] / cover];
   }
-  private again(ground: Ground): void { if (!this.waiting.has(ground)) this.left += ground.coords.length / 3; ground.next = 0; this.waiting.add(ground); }
+  private again(ground: Ground): void {
+    // Repainting invalidates the completed prefix too. Count it again and
+    // put the restarted mesh behind tiles still waiting for their first pass.
+    this.left += this.waiting.delete(ground) ? ground.next : ground.coords.length / 3;
+    ground.next = 0;
+    this.waiting.add(ground);
+  }
   /** Colours some of the corners that wait. */
   step(clock: () => number = () => performance.now()): void {
     if (!this.on || !this.waiting.size) return;

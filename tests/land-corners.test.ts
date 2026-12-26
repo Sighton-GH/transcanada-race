@@ -40,4 +40,24 @@ describe('the land on the Minimum level', () => {
     corners.square(0, 1, 0, 0, 1, null); expect(corners.pending).toBe(1); corners.square(0, 1, 5, 5, 1, null); expect(corners.pending).toBe(1);
     many.mesh.dispose(); expect(corners.pending).toBe(0); expect(tints(corners)).toHaveLength(0);
   });
+  it('does not let repeated painting hold up a neighbouring mesh or lose track of work', () => {
+    const corners = new LandCorners({ coarse: 4, at });
+    const many = ground(Array.from({ length: 5000 }, () => [.25, .5] as const));
+    const next = ground([[2, 2], [2, 3], [3, 2]]);
+    const work = corners as unknown as { left: number };
+    corners.use(true);
+    corners.add(many.mesh, many.coords);
+    corners.add(next.mesh, next.coords);
+    let now = 0;
+    corners.step(() => ++now);
+    expect(work.left).toBeLessThan(5003);
+    corners.square(0, 1, 0, 0, 1, null);
+    expect(work.left).toBe(5003);
+    corners.step(() => ++now);
+    expect(corners.pending).toBe(1);
+    expect(work.left).toBe(5000);
+    many.mesh.dispose();
+    expect(work.left).toBe(0);
+    next.mesh.dispose();
+  });
 });
