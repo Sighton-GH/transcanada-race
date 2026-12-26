@@ -1,3 +1,4 @@
+import { fraserRoute, portals } from './generated/canyon-tunnels';
 /**
  * Tunnel linings for undivided Highway 1 legs (RoutePackage.undivided), such as the seven
  * Fraser Canyon tunnels between Yale and Boston Bar. The source data marks the tunnel
@@ -35,6 +36,7 @@ export function tunnelSpans(route: { id?: string; points: ReadonlyArray<{ chaina
     }
     if (route.undivided) spans = spans.filter(([a, b]) => route.undividedAt!((a + b) / 2));
     if (route.id === passRoute) spans = spans.filter(([a,b]) => !sheds.some(d => d.from < b && d.to > a));
+    if (route.id === fraserRoute) spans = portals.map(p => [p.from,p.to]);
     spansByRoute.set(route, spans);
   }
   return spans;

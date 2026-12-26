@@ -447,12 +447,17 @@ function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: num
     const q = section(s), topY = roof(q) + PORTAL_PARAPET_M, left = q.outerL - TWIN_PORTAL_SIDE_M, right = q.outerR + TWIN_PORTAL_SIDE_M;
     const bores = [[q.innerR, q.outerR], [q.outerL, q.innerL]] as const;
     // Opening: vertical jambs to the springing, then a segmental arch to just under the ceiling.
+    // The Cassiar south facade has two scallops per bore. Keep the
+    // spring between them above the traffic envelope, without a lane pier.
+    const south = outward === 1 && route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId;
     const opening = (d: number): number | null => {
       for (const [l, r] of bores) {
         const lo = Math.min(l, r) + .25, hi = Math.max(l, r) - .25;
         if (d <= lo || d >= hi) continue;
         const u = (d - (lo + hi) / 2) / ((hi - lo) / 2), rise = TUNNEL_CEILING_M - .15 - PORTAL_SPRING_M;
-        return q.y + PORTAL_SPRING_M + rise * Math.sqrt(Math.max(0, 1 - u * u));
+        const v = south ? 2 * Math.abs(u) - 1 : u;
+        const spring = south ? 5.2 : PORTAL_SPRING_M;
+        return q.y + spring + (rise + PORTAL_SPRING_M - spring) * Math.sqrt(Math.max(0, 1 - v * v));
       }
       return null;
     };
