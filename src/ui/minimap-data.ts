@@ -32,6 +32,7 @@ export class MapPlane {
   constructor(readonly lon0: number, readonly lat0: number) { this.kx = M_PER_DEG_LON_EQ * Math.cos(lat0 * RAD); }
   x(lon: number): number { return (lon - this.lon0) * this.kx; }
   y(lat: number): number { return (lat - this.lat0) * M_PER_DEG_LAT; }
+  lat(y: number): number { return this.lat0 + y / M_PER_DEG_LAT; }
   /** East-west stretch to apply at `lat` so distances there come out true. */
   eastScale(lat: number): number { return Math.cos(lat * RAD) / Math.cos(this.lat0 * RAD); }
 }

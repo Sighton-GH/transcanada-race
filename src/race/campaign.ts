@@ -5,6 +5,7 @@ import { createDirector, stepDirector } from './director';
 import { assertFinite, assertStep, clamp } from './random';
 import { createStory, enterChapter, chapterById, stepStory, dismissStory } from './story';
 import { setTimeOfDay } from './drive-look';
+import { hasPolice } from './game-mode';
 import { createWeather, stepWeather, weatherGrip } from './weather';
 import { stepRegionalWeather } from './regional-weather';
 import { canBoardCalgaryFlight, hasCalgaryRouteCoverage } from './calgary-boarding';
@@ -41,12 +42,13 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     carId: options.carId, mode, seed, season, startUtcMs, elapsedS: 0, worldUtcMs: startUtcMs,
     paused: false, status: 'racing', progressM: 0, validatedProgressM: 0,
     checkpointM: 0, nextCheckpointM: INTERVAL_CHECKPOINT_M - ((options.canonicalChainageOffsetM ?? 0) % INTERVAL_CHECKPOINT_M), checkpointEvents: [],
-    rivals: mode === 'campaign' ? createRivals(options.vehicleIds ?? [options.carId]) : [],
+    rivals: mode === 'campaign' || options.rivals ? createRivals(options.vehicleIds ?? [options.carId]) : [],
     traffic: createTraffic(seed), pursuit: createPursuit(options.difficulty ?? 'balanced'), weather: createWeather(seed, season, initialWeather),
     director: createDirector(seed), story: createStory(mode === 'campaign'),
     stats: { distanceM: 0, peakSpeedMps: 0, energyUsed: 0, energyUnit: 'MJ', collisions: 0, retries: 0, objectivesCompleted: 0 },
     finishRank: null, finishTimeS: null, cinematicS: 0, datasetId: null, routeHash: null,
     wallet: createWallet(options.startingCredits ?? 0),
+    ...(mode === 'free-drive' && options.police ? { police: true as const } : {}),
     ...(options.scenery ? { scenery: options.scenery } : {}),
     ...(options.weatherModel ? { weatherModel: options.weatherModel } : {}),
   };
@@ -128,7 +130,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   if (state.weatherModel === 'regional') stepRegionalWeather(state.weather, dt, state.elapsedS, state.season, state.progressM); else stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
   stepTraffic(state.traffic, dt, { ...trafficEnvironment(state, route, player.speedMps), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
-  stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign', route.roadSpeedMps);
+  stepPursuit(state.pursuit, dt, state.elapsedS, player, hasPolice(state), route.roadSpeedMps);
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
   // other damage is limp-on. Being caught by the fictional race response is a separate rule.
   if (player.totalled === true || state.pursuit.stage === 'caught') {
@@ -201,8 +203,13 @@ function fastCars(state: CampaignState): { progressM: number; speedMps: number }
 function trafficEnvironment(state: CampaignState, route: RouteMetadata, speedMps: number): TrafficEnvironment {
   return { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, playerSpeedMps: speedMps, bodies: route.trafficBodies, share: route.trafficShare, keepClearOf: () => fastCars(state), ...(route.trafficPerKm !== undefined || route.trafficScale !== undefined || route.trafficShare !== undefined ? { perKm: (route.trafficPerKm ?? 2) * (route.trafficScale ?? 1) * (route.trafficShare ?? 1) } : {}) };
 }
+/** A car that stands on the open road has this much of its own side free behind it: nobody comes round the bend at full speed the moment the drive begins. */
+const CLEAR_BEHIND_M = 260;
 /** Puts the traffic on the road that a new drive finds there (fillRoad). */
-export function openRoad(state: CampaignState, route: RouteMetadata): void { fillRoad(state.traffic, trafficEnvironment(state, route, 0)); }
+export function openRoad(state: CampaignState, route: RouteMetadata): void {
+  fillRoad(state.traffic, trafficEnvironment(state, route, 0));
+  state.traffic.agents = state.traffic.agents.filter(agent => agent.direction < 0 || agent.progressM > state.progressM || agent.progressM < state.progressM - CLEAR_BEHIND_M);
+}
 /** Local hour of the day for the traffic level; the province's Pacific time where the road's longitude is not given. */
 function localHour(utcMs: number, longitudeDeg = -121): number {
   const zone = timeZoneAt(longitudeDeg), slot = Math.floor(utcMs / 900_000);

@@ -89,12 +89,11 @@ describe('New drive', () => {
     expect(all('[data-for="start-weather"][aria-pressed="true"]').map(button => button.dataset.choose)).toEqual(['fog']);
     document.removeEventListener('change', change);
   });
-  it('holds what Christmas and free drive decide, on the buttons too', () => {
+  it('holds what Christmas decides, on the buttons too', () => {
     ui.startOptions(vehicle()); const button = (id: string, value: string) => $<HTMLButtonElement>(`[data-for="${id}"][data-choose="${value}"]`);
     button('start-scenery', 'christmas').click();
     expect(button('start-season', 'winter').getAttribute('aria-pressed')).toBe('true'); expect(button('start-season', 'summer').disabled).toBe(true); expect(button('start-weather', 'rain').disabled).toBe(true);
     button('start-scenery', 'season').click(); expect(button('start-season', 'summer').disabled).toBe(false); expect(button('start-season', 'summer').getAttribute('aria-pressed')).toBe('true');
-    button('start-mode', 'free-drive').click(); expect(button('start-difficulty', 'balanced').disabled).toBe(true);
   });
   it('keeps the answers while the player changes the car, and comes back to them', () => {
     ui.startOptions(vehicle()); $('[data-for="start-weather"][data-choose="snow"]').click(); $('[data-for="start-scenery"][data-choose="christmas"]').click(); $<HTMLInputElement>('#start-speed').value = '180';

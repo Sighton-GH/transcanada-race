@@ -13,10 +13,13 @@ beforeEach(() => {
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
-async function started(store?: any) { const made = await realGame(store), { game } = made; game.ui.startOptions(game.vehicle); await game.action('begin'); game.settings.cornerAssist = false; return made; }
+/** `autodrive`: Freeplay against the field, since only Freeplay has the autopilot. */
+async function started(store?: any, autodrive = false) { const made = await realGame(store), { game } = made; game.ui.startOptions(game.vehicle);
+  if (autodrive) for (const [id, value] of [['#start-mode', 'free-drive'], ['#start-rivals', 'on']] as const) document.querySelector<HTMLSelectElement>(id)!.value = value;
+  await game.action('begin'); game.settings.cornerAssist = false; return made; }
 
 it.each([['a closed lane of a divided highway', false], ['one lane for both directions', true]])('autodrive and rivals pass %s without touching it', async (_, shared) => {
-  const { game, errors } = await started(); game.campaign.roadScenes = { version: 1, seed: 85860390, fromM: 0 };
+  const { game, errors } = await started(undefined, true); game.campaign.roadScenes = { version: 1, seed: 85860390, fromM: 0 };
   const scene = roadScenes(game.route, game.campaign.roadScenes).find(s => s.lanesClosed > 0 && s.shared === shared && s.closedFromM > 60_000)!;
   await placeAt(game, scene.taperFromM - 520, { scenes: true, speed: 45, rivalGapM: 60 }); expect(game.campaign.roadScenes.seed).toBe(85860390); await game.setAutopilot(true);
   const inside = new Set<string>(); let slowest = Infinity, solids = 0;
@@ -32,7 +35,7 @@ it.each([['a closed lane of a divided highway', false], ['one lane for both dire
 }, 120_000);
 
 it.each([['a divided highway', false], ['a two-way road', true]])('autodrive switched on among the cones of %s finds its way out, and a rival that comes into view there drives on', async (_, shared) => {
-  const { game, errors } = await started(); game.campaign.roadScenes = { version: 1, seed: 85860390, fromM: 0 };
+  const { game, errors } = await started(undefined, true); game.campaign.roadScenes = { version: 1, seed: 85860390, fromM: 0 };
   const scene = roadScenes(game.route, game.campaign.roadScenes).find(s => s.lanesClosed > 0 && s.side === 'right' && s.shared === shared && s.closedFromM > 60_000)!, at = scene.taperFromM + (scene.closedFromM - scene.taperFromM) * .5;
   await placeAt(game, at, { scenes: true, speed: 0, lane: (scene.lineM + scene.outerM) / 2 - .4, rivalGapM: -250 }); // The first rivals are 250 and 50 m further on, in the lane that is shut.
   expect(game.laneClosures.occupies(at, (scene.lineM + scene.outerM) / 2 - .4)).toBe(true); await game.setAutopilot(true);
@@ -83,7 +86,7 @@ it('keeps the scenes of a drive through a save, and gives an older save its own 
 }, 120_000);
 
 it('records the scenes with a replay, and plays an older one without them', async () => {
-  const { game } = await started(); await placeAt(game, 60_000, { scenes: true, speed: 30, rivalGapM: 9000 }); await game.setAutopilot(true); await drive(game, 120 * 4); game.pause(); await game.action('replay');
+  const { game } = await started(undefined, true); await placeAt(game, 60_000, { scenes: true, speed: 30, rivalGapM: 9000 }); await game.setAutopilot(true); await drive(game, 120 * 4); game.pause(); await game.action('replay');
   const frames = game.replay.frames; expect(frames.at(-1).roadScenes).toEqual(game.campaign.roadScenes);
   const text = game.recorder.export(), load = (edit: (frame: any) => void) => { const data = JSON.parse(text); edit(data.frames[0]); return importReplay(JSON.stringify(data), data.datasetId, data.routeHash); };
   expect(load(() => undefined).frames.at(-1)!.roadScenes).toEqual(game.campaign.roadScenes); expect(load(f => { delete f.roadScenes; }).frames[0]!.roadScenes).toBeUndefined(); expect(() => load(f => { f.roadScenes = { version: 1, seed: 'x', fromM: 0 }; })).toThrow(/road scenes/);

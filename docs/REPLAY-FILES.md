@@ -2,6 +2,10 @@
 
 Development increment for D43.01–D43.08 and G31.01–G31.11. No release criterion is certified by this document.
 
+## Race and Freeplay
+
+Replay files record scenes independently of the current drive. An old recording opens in playback and leaving it returns to the same paused mode. Importing a recording never grants Freeplay controls to a Race. The format is unchanged. New frames capture the season and precipitation as drawn, including changes in Pause. A Freeplay jump starts a fresh recording at the destination. Export the current replay before jumping if you want to keep it.
+
 ## Implemented behavior
 
 The pause menu and replay panel now accept a local replay file. Export saves the recording currently selected for playback, including an imported recording, independently of the live rolling recorder. Imports validate the dataset and route hash, schema, frame ordering, scene bounds, supported car identities and route progress before replacing the rendered scene. Recorded cosmetics, damage, resources, service state, weather, season and time remain detached from the paused drive. A different imported player car temporarily replaces the visual model; leaving replay restores the live car.

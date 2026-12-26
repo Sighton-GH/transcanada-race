@@ -36,6 +36,17 @@ The owner's play test: the mouse did not move the camera while driving. No versi
 - A pause, a crash, another camera or a car put back on the road ends it at once. Fingers keep the touch controls. Steering, the simulation, saves and replays are untouched.
 - Checked with pointer events in the real renderer in WebGPU drawn in software, and by `tests/mouse-look.test.ts`. `tests/browser/autopilot-watch.spec.ts` drags a real mouse in Chromium with WebGL 2, in all these views; it had not run yet when this was written.
 
+## Race and Freeplay, 26 December 2026
+
+G08, G09, G11, G12, G17, G24 and G31. Choose Race to drive against 15 rivals with fictional police. Choose Freeplay to use autopilot or jump from Pause, with police and 15 rivals independently optional. The owner confirmed the optional field. Freeplay stays unranked even with rivals. Both modes offer Season in Pause. Christmas holds it at Winter. The [player guide](../README.md#choose-a-drive) and [map controls](MINIMAP.md) cover the choices.
+
+On top of f685693, the mode cards now line up, the map reserves space for the destination pin and the phone slider has an accessible name. The HUD and Pause no longer show a Freeplay position. Regression tests caught both the hidden town label and the rank before the fixes. A repair test now uses repeatable traffic and checks actual spending as well as the balance.
+
+- `npm run verify` passed at 951787c (Node 24.22.3, build 1b734d4817e8). 2,299 tests passed and 77 were skipped. Both audits passed. The requirements audit checks the register and evidence integrity only.
+- Chromium with software WebGL 2 ran the game code at 092f570. The only subsequent change through 951787c was to the repair test. Nine browser cases passed initially, 19 needed other fixtures or switches, and three passed separately after two startup timeouts and a stall pause under load. Both grid and autopilot cases, the highway map, save/reload, replay, touch and HUD checks passed.
+- Checked New drive, Pause and map at 1440×900, 2560×1440, 740×600, 390×844 and 1440×900 with 140% text. Used a mouse, emulated touch and pinch, keyboard and simulated D-pad. Jumped with rivals to Revelstoke, Hope and Kamloops, toggled police and drove on. Local preview loads took about 9–13 seconds.
+- Decoded Race and solo Freeplay saves made by f7cb7c7 and checked plain and compressed version 1 replay fixtures with the old encoder and new decoder. Replay playback leaves the paused drive's mode intact.
+
 ## Bug hunt, 25 December 2026
 
 A bug hunt left 65 findings. Each was checked against the code of main at 9ace6ca first, then the real ones were fixed. New tests: `tests/bug-hunt-december*.test.ts` and `tests/browser/hud-layout.spec.ts`. G06/G09/G12/G16/G18/G22/G24/G27.

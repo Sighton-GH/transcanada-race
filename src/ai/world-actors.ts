@@ -1,5 +1,6 @@
 import { QueryFilterFlags, Ray } from '@dimforge/rapier3d-compat';
 import type { CampaignState, RouteMetadata } from '../race/types';
+import { hasPolice } from '../race/game-mode';
 import type { ReplayAircraft, ReplayVehicle } from '../race/replay';
 import type { Vec3, VehicleState } from '../vehicles';
 import { createVehicleState, getVehicleDefinition, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT } from '../vehicles';
@@ -257,7 +258,7 @@ export class WorldActorManager {
     return crossSection(this.route.sample(progressM).width).pavedRightM-widthM/2-.35;
   }
   private spawnPolice(campaign:CampaignState,state:WorldActorsState,context:PhysicalAgentContext):void {
-    if(campaign.mode!=='campaign')return;
+    if(!hasPolice(campaign))return;
     const called=campaign.pursuit.requestedGroundUnits>0,timing=RESPONSE_TIMING[campaign.pursuit.difficulty],guided=this.airGuidance?AIR_GUIDED_TIMING:1;
     // A new call is answered after a while, neither at once nor when the next routine patrol would have come by.
     if(called&&state.called===false)state.nextDispatchS=state.elapsedS+timing.firstS;
@@ -303,7 +304,7 @@ export class WorldActorManager {
     const state=this.attach(campaign);state.elapsedS=campaign.elapsedS;
     const trafficIds=new Set(campaign.traffic.agents.map(item=>item.id)),divided=isDividedLaneGraph(this.lanes(context.routeMetadata));
     const body=this.coordinator.physics.state,projection=this.route.project(body.position.x,body.position.z,context.playerProgressM,350);
-    const called=campaign.mode==='campaign'&&campaign.pursuit.requestedGroundUnits>0;
+    const called=hasPolice(campaign)&&campaign.pursuit.requestedGroundUnits>0;
     // Units drive to where the police have the player, not to where the player is. The call itself gives a first position.
     if(called)state.contact??={progressM:projection.chainage,lateralM:projection.lateral,speedMps:Math.max(0,body.speedMps),ageS:0};else delete state.contact;
     const estimate=state.contact?contactEstimate(state.contact):null;
@@ -332,7 +333,7 @@ export class WorldActorManager {
         const lost=mine&&actor.direction>0&&called&&leftBehind(player.progressM-actor.progressM,player.speedMps,actor.vehicle.speedMps,getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps);
         // An oncoming unit on an undivided road that has passed the player turns away; a unit on the
         // player's own carriageway keeps pursuing whether it is ahead or behind.
-        if(campaign.mode!=='campaign'||(actor.status==='responding'&&mine&&(!called||lost))||(actor.status==='responding'&&actor.direction<0&&(actor.progressM-context.playerProgressM)*actor.direction>80))actor.status='withdrawing';
+        if(!hasPolice(campaign)||(actor.status==='responding'&&mine&&(!called||lost))||(actor.status==='responding'&&actor.direction<0&&(actor.progressM-context.playerProgressM)*actor.direction>80))actor.status='withdrawing';
         else if(called&&campaign.pursuit.stage!=='caught'&&(actor.status==='patrolling'||(actor.status==='withdrawing'&&actor.direction>0&&separation<1500&&!lost))){
           // The driver takes a moment to act: longer over the radio than with the car right there.
           actor.reactS=(actor.reactS??reactionS(actor.id,this.sight.get(actor.id)===true))-VEHICLE_FIXED_DT;
@@ -634,7 +635,7 @@ export class WorldActorManager {
   }
   private updatePresence(campaign:CampaignState,context:PhysicalAgentContext,dt:number):void{
     this.nearbyPursuers=0;this.airGuidance=false;this.observedRaceIncident=false;this.failingToStop=false;this.seenByPolice=false;const player=this.coordinator.physics.state,state=campaign.worldActors!;
-    if(campaign.mode!=='campaign'){this.witness='none';return;}
+    if(!hasPolice(campaign)){this.witness='none';return;}
     const aircraft=state.helicopter;this.airGuidance=!!aircraft&&aircraft.phase==='tracking'&&aircraft.lineOfSight;if(this.airGuidance)this.seenByPolice=true;
     const playerDef=getVehicleDefinition(player.definitionId),target={...player.position,y:player.position.y+.3},speed=Math.abs(player.speedMps),limit=context.routeMetadata.roadSpeedMps??27.8;
     // Looking around costs a ray per unit, so it happens ten times a second and at once for a unit within 40 m.
@@ -706,7 +707,7 @@ export class WorldActorManager {
   }
   private updateAircraft(campaign:CampaignState,state:WorldActorsState,context:PhysicalAgentContext,dt:number):void{
     const sampler=this.options.terrainHeightAt?(x:number,z:number)=>this.groundBelow(x,z):undefined;if(!sampler){if(state.helicopter)throw new Error('Aircraft restoration requires a verified terrain sampler');this.scene.helicopter=null;return;}
-    const player=this.coordinator.physics.state,requested=campaign.mode==='campaign'&&campaign.pursuit.helicopterRequested;
+    const player=this.coordinator.physics.state,requested=hasPolice(campaign)&&campaign.pursuit.helicopterRequested;
     if(!state.helicopter&&requested&&state.elapsedS>=state.nextAircraftS){
       state.nextAircraftS=state.elapsedS+45;
       const quick=player.speedMps>45;for(const sign of quick?[1,-1]:[-1,1]){const progress=context.playerProgressM+sign*(this.options.spawnRadiusM+150);if(progress<10||progress>context.routeMetadata.availableLengthM-10)continue;const point=this.route.sample(progress),ground=sampler(point.x,point.z);if(ground===undefined||distance(point,player.position)<this.options.visibleRadiusM+150)continue;

@@ -4,7 +4,7 @@
  * player's pedals are held on the brake and every rival is held on its grid slot.
  *
  * The state lives in the campaign (`CampaignState.start`), so a save or the start checkpoint
- * taken on the grid restores to the grid. A campaign without it (free drive, or a save from
+ * taken on the grid restores to the grid. A campaign without it (Freeplay without rivals, or a save from
  * before the standing start) has already started.
  */
 import type { CampaignState, RaceStartState } from './types';

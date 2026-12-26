@@ -84,6 +84,9 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   if (!isRecord(value) || value.schemaVersion !== 1) throw new SaveError('version', 'Unsupported campaign schema');
   for (const key of ['runId', 'carId', 'season', 'status']) requireString(value[key], key);
   if (!['campaign', 'free-drive'].includes(value.mode as string)) throw new SaveError('invalid', 'Invalid game mode');
+  // Police in Freeplay; optional so free drives from before it load without them.
+  if (value.police !== undefined && (value.police !== true || value.mode !== 'free-drive')) throw new SaveError('invalid', 'Invalid police choice');
+  if (value.jumps !== undefined && (!Number.isSafeInteger(value.jumps) || (value.jumps as number) < 1 || value.mode !== 'free-drive')) throw new SaveError('invalid', 'Invalid jump count');
   if (!['spring', 'summer', 'autumn', 'winter'].includes(value.season as string)) throw new SaveError('invalid', 'Invalid season');
   // Christmas scenery; optional so saves from before it load (they look like their season).
   if (value.scenery !== undefined && (value.scenery !== 'christmas' || value.season !== 'winter')) throw new SaveError('invalid', 'Invalid scenery');
@@ -91,6 +94,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   // Weather by region; optional so drives from before it load and keep their own.
   if (value.weatherModel !== undefined && value.weatherModel !== 'regional') throw new SaveError('invalid', 'Invalid weather model');
   if (value.sceneryNow !== undefined && !['season', 'christmas'].includes(value.sceneryNow as string)) throw new SaveError('invalid', 'Invalid scenery');
+  if (value.seasonNow !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(value.seasonNow as string)) throw new SaveError('invalid', 'Invalid season');
   if (value.timeOfDay !== undefined) {
     if (!isRecord(value.timeOfDay) || !['cycle', 'day', 'night'].includes(value.timeOfDay.mode as string)) throw new SaveError('invalid', 'Invalid time of day');
     requireNumber(value.timeOfDay.utcMs, 'time of day', -8.64e15, 8.64e15); requireNumber(value.timeOfDay.atS, 'time of day', 0);
@@ -106,7 +110,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   requireNumber(value.startUtcMs, 'start time', -8.64e15, 8.64e15);
   requireNumber(value.worldUtcMs, 'world time', -8.64e15, 8.64e15);
   if (Math.abs(value.worldUtcMs - (value.startUtcMs + (value.elapsedS as number) * 1000)) > 1) throw new SaveError('invalid', 'Campaign clock is inconsistent');
-  if (!Array.isArray(value.rivals) || value.rivals.length !== (value.mode === 'campaign' ? 15 : 0)) throw new SaveError('invalid', 'Save must contain the complete rival roster');
+  if (!Array.isArray(value.rivals) || !(value.rivals.length === 15 || (value.rivals.length === 0 && value.mode === 'free-drive'))) throw new SaveError('invalid', 'Save must contain the complete rival roster');
   const ids = new Set<string>();
   for (const rival of value.rivals) {
     if (!isRecord(rival)) throw new SaveError('invalid', 'Invalid rival');
@@ -134,7 +138,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   // Round 6 money; optional so saves from before it load (they start at $0).
   if (value.wallet !== undefined && !validateWallet(value.wallet)) throw new SaveError('invalid', 'Invalid race money');
   // Standing start; optional so saves from before it load (they have already started).
-  if (value.start !== undefined && (!validRaceStart(value.start) || value.mode !== 'campaign' || (!raceStarted({ start: value.start }) && (value.elapsedS as number) !== 0))) throw new SaveError('invalid', 'Invalid race start state');
+  if (value.start !== undefined && (!validRaceStart(value.start) || !value.rivals.length || (!raceStarted({ start: value.start }) && (value.elapsedS as number) !== 0))) throw new SaveError('invalid', 'Invalid race start state');
   if (isRecord(value.stats) && value.stats.energyUnit !== undefined && value.stats.energyUnit !== 'MJ') throw new SaveError('invalid', 'Invalid energy ledger unit');
   if (!isRecord(value.traffic) || value.traffic.schemaVersion !== 1 || !Array.isArray(value.traffic.agents) || !Array.isArray(value.traffic.history)) throw new SaveError('invalid', 'Traffic persistence is missing');
   requireNumber(value.traffic.maxAgents, 'traffic budget', 1, 96);

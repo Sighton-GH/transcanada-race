@@ -1,5 +1,11 @@
 # Corner map and "Entering" signs
 
+## Freeplay highway map
+
+In Pause, choose **Go to a place on the map**. Click or tap to snap the pin to the nearest highway point. Drag to pan, scroll or pinch to zoom, and choose **Whole road** to reset the view. The slider starts at the car's location. Use arrow keys or the controller's D-pad to step by a kilometre, or choose a named stop. **Drive from here** saves a new checkpoint. The car stops clear of incidents where possible and leaves at least 2 km to drive to Banff. You can jump again after arriving, unless the car is totalled. Race keeps the corner map for navigation only.
+
+## Corner map
+
 The HUD's corner map (`src/ui/minimap.ts`) is a canvas drawn up to 30 times a second. It shows:
 
 - **Roads.** The Trans-Canada Highway network and its ramps (Statistics Canada National Road

@@ -22,7 +22,21 @@ export interface MinimapFrame {
   zoom: MinimapZoom;
   /** Seconds since the last frame, for smoothing the near zoom (0 snaps). */
   dt: number;
+  /** A map to look around on (src/ui/highway-map.ts) instead of one of the three zooms: north up, about a point of the plane. */
+  view?: MapView;
 }
+export interface MapView {
+  x: number; y: number;
+  /** Metres from the middle to the nearer edge. */
+  radiusM: number;
+  /** Size of the lettering, 1 for the smallest corner map. */
+  lettering: number;
+  /** Canvas coordinates of the Freeplay destination pin. */
+  pin?: { x: number; y: number };
+  /** Places to name before any other, each with a dot on the road. */
+  places: readonly { name: string; x: number; y: number }[];
+}
+export interface RoutePlace { chainageM: number; x: number; y: number; offM: number }
 /** What draw() needs of a canvas; a browser canvas, or a test canvas. */
 export interface MinimapCanvas { width: number; height: number; getContext(kind: '2d'): CanvasRenderingContext2D | null }
 
@@ -85,22 +99,47 @@ export class Minimap {
   }
   /** The municipality at a position, if the data has loaded. */
   areaAt(lon: number, lat: number): MapArea | null { return this.data?.areaAt(this.plane.x(lon), this.plane.y(lat)) ?? null; }
+  /** Bounds of the stage road on the plane. */
+  get routeBox(): Box | null { return this.route?.box ?? null; }
+  /** Pixels per metre north and east for a view on a canvas of this size. */
+  scaleOf(view: MapView, W: number, H: number): { north: number; east: number } {
+    const north = Math.min(W, H) / 2 / view.radiusM; return { north, east: north * this.plane.eastScale(this.plane.lat(view.y)) };
+  }
+  /** The point of the stage road at a chainage. */
+  routeAt(chainageM: number): RoutePlace | null {
+    const route = this.route; if (!route || route.chainage.length < 2) return null;
+    const j = Math.min(route.chainage.length - 1, Math.max(1, upperBound(route.chainage, chainageM))), a = j - 1, t = Math.max(0, Math.min(1, (chainageM - route.chainage[a]!) / Math.max(1e-6, route.chainage[j]! - route.chainage[a]!)));
+    return { chainageM, x: route.points[a * 2]! + (route.points[j * 2]! - route.points[a * 2]!) * t, y: route.points[a * 2 + 1]! + (route.points[j * 2 + 1]! - route.points[a * 2 + 1]!) * t, offM: 0 };
+  }
+  /** The point of the stage road nearest to a point of the plane. */
+  nearestOnRoute(x: number, y: number): RoutePlace | null {
+    const route = this.route; if (!route) return null;
+    const kx = this.plane.eastScale(this.plane.lat(y)), p = route.points; let best: RoutePlace | null = null;
+    for (let i = 0; i + 1 < route.chainage.length; i++) {
+      const ax = p[i * 2]!, ay = p[i * 2 + 1]!, dx = p[i * 2 + 2]! - ax, dy = p[i * 2 + 3]! - ay, length = dx * dx * kx * kx + dy * dy;
+      const t = length > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx * kx * kx + (y - ay) * dy) / length)) : 0, offM = Math.hypot((ax + dx * t - x) * kx, ay + dy * t - y);
+      if (!best || offM < best.offM) best = { chainageM: route.chainage[i]! + (route.chainage[i + 1]! - route.chainage[i]!) * t, x: ax + dx * t, y: ay + dy * t, offM };
+    }
+    return best;
+  }
   mapXY(lon: number, lat: number): [number, number] { return [this.plane.x(lon), this.plane.y(lat)]; }
 
   draw(frame: MinimapFrame, dpr = 1, currentArea: MapArea | null = null): void {
     const ctx = this.canvas.getContext('2d'); if (!ctx) return;
     const W = this.canvas.width / dpr, H = this.canvas.height / dpr; if (W < 10 || H < 10) return;
-    const px = this.plane.x(frame.lon), py = this.plane.y(frame.lat), kx = this.plane.eastScale(frame.lat);
-    const headingUp = frame.zoom === 'near', rot = headingUp ? frame.heading : 0;
+    const look = frame.view, zoom: MinimapZoom = look ? look.radiusM < 7000 ? 'near' : look.radiusM < 45_000 ? 'area' : 'stage' : frame.zoom; this.letters = look?.lettering ?? 0;
+    const px = this.plane.x(frame.lon), py = this.plane.y(frame.lat), kx = look ? (({ north, east }) => east / north)(this.scaleOf(look, W, H)) : this.plane.eastScale(frame.lat);
+    const headingUp = !look && zoom === 'near', rot = headingUp ? frame.heading : 0;
     // View radius (metres from the car to the nearer edge).
     const cx = W / 2, cy = headingUp ? H * 0.62 : H / 2;
-    let radius = frame.zoom === 'near' ? nearViewRadiusM(frame.speedMps) : AREA_RADIUS_M, ox = px, oy = py;
-    if (frame.zoom === 'stage' && this.route) {
+    let radius = zoom === 'near' ? nearViewRadiusM(frame.speedMps) : AREA_RADIUS_M, ox = px, oy = py;
+    if (look) { ox = look.x; oy = look.y; radius = look.radiusM; }
+    else if (zoom === 'stage' && this.route) {
       const b = this.route.box; ox = (b[0] + b[2]) / 2; oy = (b[1] + b[3]) / 2;
       radius = Math.max((b[2] - b[0]) * kx * H / W, b[3] - b[1]) / 2 * 1.25;
     }
-    if (frame.zoom === 'near' && frame.dt > 0 && this.radius > 0) radius = this.radius + (radius - this.radius) * Math.min(1, frame.dt * 1.5);
-    this.radius = frame.zoom === 'near' ? radius : 0;
+    if (headingUp && frame.dt > 0 && this.radius > 0) radius = this.radius + (radius - this.radius) * Math.min(1, frame.dt * 1.5);
+    this.radius = headingUp ? radius : 0;
     const s = Math.min(W, H) / 2 / radius, c = Math.cos(rot), sn = Math.sin(rot);
     // screen = (cx, cy) + s * R(rot) * (kx * (x - ox), y - oy), screen y down.
     const a = s * c * kx, b = -s * sn * kx, cc = -s * sn, d = -s * c, e = cx - a * ox - cc * oy, f = cy - b * ox - d * oy;
@@ -119,11 +158,11 @@ export class Minimap {
         if (!overlapsBox(area.box, view)) continue;
         ctx.fillStyle = area === currentArea ? COLOURS.current : COLOURS.area; ctx.fill(this.areaPath(area), 'evenodd');
       }
-      ctx.lineWidth = 1 / s; ctx.strokeStyle = COLOURS.boundary; ctx.globalAlpha = frame.zoom === 'near' ? .35 : .55; ctx.setLineDash([4 / s, 3 / s]);
+      ctx.lineWidth = 1 / s; ctx.strokeStyle = COLOURS.boundary; ctx.globalAlpha = zoom === 'near' ? .35 : .55; ctx.setLineDash([4 / s, 3 / s]);
       for (const area of data.areas) if (overlapsBox(area.box, view)) ctx.stroke(this.areaPath(area));
       ctx.setLineDash([]); ctx.globalAlpha = 1; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const cells = data.cellsIn(view);
-      for (let cls = MIN_CLASS[frame.zoom]; cls < ROAD_CLASSES.length; cls++) {
+      for (let cls = MIN_CLASS[zoom]; cls < ROAD_CLASSES.length; cls++) {
         ctx.strokeStyle = COLOURS.road[cls]!; ctx.lineWidth = ROAD_WIDTH[cls]! / s;
         for (const cell of cells) if (cell.byClass[cls]!.length) ctx.stroke(this.roadPath(cell.byClass[cls]!, cls));
       }
@@ -145,7 +184,7 @@ export class Minimap {
       }
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (data) this.drawLabels(ctx, data, view, toScreen, W, H, frame.zoom, currentArea);
+    if (data || look) this.drawLabels(ctx, data, view, toScreen, W, H, zoom, currentArea, look?.places, look?.pin);
     // Rivals and police.
     for (const m of frame.markers) {
       const [mx, my] = toScreen(this.plane.x(m.lon), this.plane.y(m.lat));
@@ -159,26 +198,35 @@ export class Minimap {
     ctx.save(); ctx.translate(carX, carY); ctx.rotate(arrow);
     ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(5.5, 6); ctx.lineTo(0, 3); ctx.lineTo(-5.5, 6); ctx.closePath();
     ctx.fillStyle = COLOURS.player; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = COLOURS.casing; ctx.stroke(); ctx.restore();
-    this.drawFurniture(ctx, W, H, s, kx, rot, frame.zoom, currentArea);
+    this.drawFurniture(ctx, W, H, s, kx, rot, look ? null : zoom, currentArea);
     ctx.restore();
   }
 
   /** The map's lettering grows with the map: a phone's is 98 px wide, a desktop's 200 and more. */
-  private lettering(W: number) { const k = Math.min(1.7, Math.max(1, W / 150)); return { k, font: (px: number, weight = 500) => `${weight} ${(px * k).toFixed(1)}px "Barlow Semi Condensed", "Liberation Sans", sans-serif` }; }
+  private letters = 0;
+  private lettering(W: number) { const k = W && this.letters ? this.letters : Math.min(1.7, Math.max(1, W / 150)); return { k, font: (px: number, weight = 500) => `${weight} ${(px * k).toFixed(1)}px "Barlow Semi Condensed", "Liberation Sans", sans-serif` }; }
 
-  private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null) {
+  private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData | null, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null, first: MapView['places'] = [], pin?: MapView['pin']) {
     type Label = { text: string; x: number; y: number; rank: number; major: boolean };
-    const labels: Label[] = [];
-    for (const area of data.areas) {
-      if (!overlapsBox(area.box, view)) continue;
+    const labels: Label[] = [], { k, font } = this.lettering(W), named = new Set(first.map(place => place.name.toUpperCase()));
+    for (const place of first) {
+      const [x, y] = toScreen(place.x, place.y); if (x < 0 || x > W || y < 0 || y > H) continue;
+      ctx.beginPath(); ctx.arc(x, y, 3.2 * k, 0, Math.PI * 2); ctx.fillStyle = COLOURS.player; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = COLOURS.casing; ctx.stroke();
+      const picked = pin && Math.hypot(pin.x - x, pin.y - y) < 1;
+      const offset = picked ? (y > 42 * k ? 35 : -11) : 11;
+      labels.push({ text: place.name, x, y: y - offset * k, rank: picked ? -3 : place === first.at(-1) ? -2 : -1, major: true });
+    }
+    for (const area of data?.areas ?? []) {
+      if (!overlapsBox(area.box, view) || named.has(area.name.toUpperCase())) continue;
       const big = area.kind === 'City' || area.areaKm2 > 40, rank = (area === current ? 0 : big ? 1 : 2) + (area.kind === 'Village' ? 1 : 0);
       if (zoom === 'stage' && rank > 1) continue;
       const [x, y] = toScreen(...area.label); labels.push({ text: area.name, x, y, rank, major: true });
     }
-    if (zoom !== 'stage') for (const place of data.places) { const [x, y] = toScreen(place.x, place.y); labels.push({ text: place.name, x, y, rank: 3, major: false }); }
+    if (zoom !== 'stage') for (const place of data?.places ?? []) { if (named.has(place.name.toUpperCase())) continue; const [x, y] = toScreen(place.x, place.y); labels.push({ text: place.name, x, y, rank: 3, major: false }); }
     labels.sort((m, n) => m.rank - n.rank);
     // Keep clear of the place badge (top left), the north pointer and the scale bar.
-    const { k, font } = this.lettering(W), taken: Box[] = [[0, 0, current ? 90 * k : 0, 20 * k], [W - 24 * k, 0, W, 24 * k], [0, H - 18 * k, W, H]];
+    const taken: Box[] = [[0, 0, current ? 90 * k : 0, 20 * k], [W - 24 * k, 0, W, 24 * k], [0, H - 18 * k, W, H]];
+    if (pin) taken.push([pin.x - 10 * k, pin.y - 27 * k, pin.x + 10 * k, pin.y + k]);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (const label of labels) {
       ctx.font = label.major ? font(9, 600) : font(8.8);
@@ -191,7 +239,7 @@ export class Minimap {
     }
   }
 
-  private drawFurniture(ctx: CanvasRenderingContext2D, W: number, H: number, s: number, kx: number, rot: number, zoom: MinimapZoom, current: MapArea | null) {
+  private drawFurniture(ctx: CanvasRenderingContext2D, W: number, H: number, s: number, kx: number, rot: number, zoom: MinimapZoom | null, current: MapArea | null) {
     void kx; const { k, font } = this.lettering(W);
     // North pointer.
     ctx.save(); ctx.translate(W - 12 * k, 12 * k); ctx.scale(k, k); ctx.rotate(-rot);
@@ -206,7 +254,7 @@ export class Minimap {
     ctx.fillStyle = '#f5f6f3'; ctx.font = font(8.2, 600); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
     ctx.fillText(metres >= 1000 ? `${metres / 1000} km` : `${metres} m`, 10, H - 9);
     // Zoom and the municipality the car is in.
-    ctx.textAlign = 'right'; ctx.fillStyle = '#b3bbbe'; ctx.fillText(zoom === 'near' ? 'NEAR' : zoom === 'area' ? 'AREA' : 'STAGE', W - 5, H - 6);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#b3bbbe'; if (zoom) ctx.fillText(zoom === 'near' ? 'NEAR' : zoom === 'area' ? 'AREA' : 'STAGE', W - 5, H - 6);
     if (current) {
       ctx.font = font(8.8, 700); ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       const text = current.name.toUpperCase(), w = ctx.measureText(text).width;

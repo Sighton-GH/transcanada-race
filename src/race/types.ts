@@ -97,6 +97,10 @@ export interface CampaignState {
   cinematicS: number; datasetId: string | null; routeHash: string | null;
   /** Optional v1 extension: complete persistent civilian/police/aircraft states. */
   worldActors?: WorldActorsState;
+  /** Optional v1 extension: Freeplay with police (src/race/game-mode.ts). A race always has them and never says so. */
+  police?: true;
+  /** Optional v1 extension: how often this Freeplay drive went on from another place on the map (src/race/jump.ts). */
+  jumps?: number;
   /** Optional v1 extension (round 6): race money for instant repairs. Older saves have none and start at $0. */
   wallet?: WalletState;
   /** Optional v1 extension: the standing start (src/race/race-start.ts). Absent means the race has started. */
@@ -105,6 +109,8 @@ export interface CampaignState {
   scenery?: SceneryMode;
   /** Optional v1 extension: scenery picked during the drive (src/race/drive-look.ts), over the one it began with. */
   sceneryNow?: 'season' | SceneryMode;
+  /** Optional v1 extension: season drawn since it was picked during the drive (src/race/drive-look.ts). `season` stays the one it began in. */
+  seasonNow?: Season;
   /** Optional v1 extension: the weather follows the region the car is in (src/race/regional-weather.ts). Absent in drives from before it, whose weather goes on as it did. */
   weatherModel?: 'regional';
   /** Optional v1 extension: the time drawn at `atS` of the drive, and how it goes on. Absent means the drive's own clock. */
@@ -170,6 +176,8 @@ export interface PlayerTelemetry {
 export interface CampaignOptions {
   carId: string; seed?: number; season?: Season; difficulty?: PursuitDifficulty;
   startUtcMs?: number; mode?: 'campaign' | 'free-drive'; vehicleIds?: readonly string[];
+  /** Freeplay only: whether there are police and other racers. A race always has both. */
+  police?: boolean; rivals?: boolean;
   initialWeather?: WeatherKind;
   /** Special scenery; Christmas sets the season to winter. */
   scenery?: SceneryMode;

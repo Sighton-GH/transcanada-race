@@ -101,6 +101,10 @@ test('D03/G09/G17 production race lines up the whole field, counts down, and per
  const cues=await countdownCues(page);
  expect(cues.filter(cue=>cue!=='ready')).toEqual(['3','2','1','GO','']);
  await expect(page.locator('#race-countdown')).toBeHidden();
+ await expect(page.locator('#autopilot-button')).toBeHidden();
+ await page.keyboard.press('KeyO');
+ await expect(page.locator('#toast')).toContainText('The autopilot is for Freeplay');
+ expect((await page.evaluate(()=>window.__tcr.driveTelemetry())).autopilot).toBe(false);
  const keyboardTrace=await driveAlongProductionRoad(page);
  await info.attach('actual-race-keyboard-driving-trace',{body:JSON.stringify(keyboardTrace,null,2),contentType:'application/json'});
  const driven=await page.evaluate(()=>window.__tcr.snapshot());
@@ -185,6 +189,8 @@ test('D03/G12/G17 a grid save restores to the whole grid, and a pause on the gri
  await page.getByRole('button',{name:/Pause/}).click();
  await expect(page.getByRole('dialog')).toBeVisible();
  await expect.poll(()=>page.evaluate(()=>window.__tcr.driveTelemetry().paused)).toBe(true);
+ await expect(page.locator('[data-action=map], [data-action=resume-autopilot], #pause-police')).toHaveCount(0);
+ await expect(page.locator('[data-for=pause-season]')).toHaveCount(4);
  const paused=await page.evaluate(()=>window.__tcr.driveTelemetry().raceStart);
  expect(paused.started).toBe(false);
  await expect(page.locator('#race-countdown')).toBeHidden(); // Nothing counts behind the pause menu.
