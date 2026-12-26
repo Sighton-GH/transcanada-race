@@ -11,6 +11,8 @@
  * built row by row by the tiles it passes through.
  */
 import { buildCanyon } from './canyon';
+import { rivers } from './generated/river-structures';
+import { roadside, strip } from './canyon';
 import { buildSheds } from './snow-sheds';
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
@@ -234,6 +236,7 @@ export function buildStructureTile(input: StructureTileInput): StructureTile {
   const road = new MeshBuilder(anchor), ground = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), steel = new MeshBuilder(anchor);
   buildCanyon(route, start, end, structure, steel, ground);
   buildSheds(route, start, end, structure);
+  buildRiverSpans(route, start, end, structure, steel);
   const stats = { overpasses: 0, tunnelRows: 0, portals: 0 };
   const sampler = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
   const groundAt = (x: number, z: number) => { const h = sampler?.sampleHeight(x - anchor.x, z - anchor.z); return h === undefined ? undefined : h + anchor.y; };
@@ -656,6 +659,37 @@ function buildDeckTruss(route: WorldRoute, bridge: DeckTrussSpec, start: number,
       member(steel, t, tn, .8); member(steel, b, bn, .9);
       // Warren diagonals, alternating.
       if (k % 2 === 0) member(steel, t, bn, .5); else member(steel, b, tn, .5);
+    }
+  }
+}
+
+/** Fascia girders and trusses follow the same frames as the deck. Keep
+ * through-truss bracing above truck clearance, outside the parapets. */
+function buildRiverSpans(route:WorldRoute,start:number,end:number,concrete:MeshBuilder,steel:MeshBuilder) {
+  for(const d of rivers[route.id]??[]){
+    if(d.from>=end || d.to<=start) continue;
+    const count=Math.ceil((d.to-d.from)/10), pitch=(d.to-d.from)/count;
+    for(let i=0;i<count;i++){
+      const s=d.from+i*pitch;
+      if(s<start || s>=end) continue;
+      const t=s+pitch;
+      const through=d.kind==='through', top=through?8:-1.6, base=through?-.8:-9;
+      for(const side of [-1,1]){
+        const a=roadside(route,s,side), b=roadside(route,t,side);
+        if(d.kind==='girder'){
+          const depth=d.name==='Park'?4.8:3;
+          strip(d.name==='DONALD'?concrete:steel,a,b,-1.2,-.7,-depth,-1.65);
+          strip(steel,a,b,-1.45,-.45,-depth,-depth+.16);
+        }else{
+          const x=through?.85:-.6;
+          member(steel,a(x,base),b(x,base),.47);
+          member(steel,a(x,top),b(x,top),.48);
+          member(steel,a(x,base),a(x,top),.38);
+          member(steel,a(x,i%2?top:base),b(x,i%2?base:top),.34);
+          if(i===count-1) member(steel,b(x,base),b(x,top),.38);
+        }
+      }
+      if(through) member(steel,roadside(route,s,-1)(.85,top),roadside(route,s,1)(.85,top),.45);
     }
   }
 }

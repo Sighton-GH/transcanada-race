@@ -1,3 +1,4 @@
+import { rivers } from './generated/river-structures';
 import { canyonDeck } from './canyon';
 import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
@@ -126,7 +127,7 @@ export function corridorRow(input: CorridorRowInput, a: [number, number, number]
   const span = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
   const ox = (b[0] - a[0]) / span, oz = (b[2] - a[2]) / span;
   const lined = input.undivided !== undefined && input.undivided !== false;
-  const row: CorridorRow = { chainage: at.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: at.sample.structure === 'bridge' || !!canyonDeck(route.id, at.chainage), tunnel: lined && !!tunnelSpanAt(tunnelSpans(route), at.chainage) };
+  const row: CorridorRow = { chainage: at.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: at.sample.structure === 'bridge' || !!canyonDeck(route.id, at.chainage) || !!rivers[route.id]?.some(d => d.from <= at.chainage && at.chainage <= d.to), tunnel: lined && !!tunnelSpanAt(tunnelSpans(route), at.chainage) };
   if (input.opposite?.(at.chainage)) {
     const median = input.median?.(at.chainage) ?? medianAt(route.id, at.chainage);
     const c = openingSection(at.sample.width, sectionShare(route, input.undivided)(at.chainage)), o = oppositeCarriageway(at.sample.width, median.gapM);
