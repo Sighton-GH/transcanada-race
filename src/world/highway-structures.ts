@@ -14,6 +14,7 @@ import { buildCanyon } from './canyon';
 import { rivers } from './generated/river-structures';
 import { roadside, strip } from './canyon';
 import { buildSheds } from './snow-sheds';
+import { buildWalls } from './highway-walls';
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
 import { oppositeAt } from './medians';
@@ -240,6 +241,7 @@ export function buildStructureTile(input: StructureTileInput): StructureTile {
   const stats = { overpasses: 0, tunnelRows: 0, portals: 0 };
   const sampler = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
   const groundAt = (x: number, z: number) => { const h = sampler?.sampleHeight(x - anchor.x, z - anchor.z); return h === undefined ? undefined : h + anchor.y; };
+  if (sampler) buildWalls(route, start, end, structure, groundAt);
   for (const plan of overpassPlans(route)) {
     if (plan.spec.chainageM < start || plan.spec.chainageM >= end) continue;
     stats.overpasses++;
