@@ -42,14 +42,18 @@ it('goes on driving when Continue is pressed again, or the view changed, while t
 }, 60_000);
 
 it('keeps stepping across both cameras and taking back the wheel in the seat', async () => {
+  // Freeplay: a race refuses the autopilot, and its key would change nothing.
   const { game, errors } = await realGame();
-  await game.action('new'); await game.action('begin');
+  await game.action('new'); document.querySelector<HTMLSelectElement>('#start-mode')!.value = 'free-drive'; await game.action('begin');
   await placeAt(game, 60_000, {speed: 30});
   const warmed = game.renderer.warmup.mock.calls.length;
-  for (const key of ['KeyV', 'KeyV', 'KeyV', 'KeyO', 'KeyV', 'KeyV', 'KeyO']) {
+  let drives = false;
+  for (const [key, view] of [['KeyV', 'cockpit'], ['KeyV', 'chase'], ['KeyV', 'cockpit'], ['KeyO', 'watch'], ['KeyV', 'cockpit'], ['KeyV', 'watch'], ['KeyO', 'cockpit']] as const) {
     const before = game.campaign.elapsedS;
     press(key);
     expect(running(game)).toBe(true);
+    if (key === 'KeyO') drives = !drives;
+    expect(game.autopilotOn).toBe(drives); expect(game.renderer.setCamera).toHaveBeenLastCalledWith(view);
     await drive(game, 12);
     expect(game.campaign.elapsedS).toBeGreaterThan(before);
     expect(game.renderer.warmup).toHaveBeenCalledTimes(warmed);
