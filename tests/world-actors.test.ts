@@ -1,3 +1,4 @@
+import {clearVerge} from '../src/app/verge-probe';
 import {canTurn} from "../src/ai/turnaround";
 import { crossSection } from '../src/world/carriageway';
 import { measuredSpeed, policeMarker, speedCheckOffset } from '../src/ai/speed-check';
@@ -320,4 +321,19 @@ it('rejects turns through a median, approaching traffic or a deck',()=>{
  expect(canTurn(route,2000,'unit',[{id:'car',direction:1,progressM:1700,speedMps:30,lengthM:5,widthM:2,laneOffsetM:1.8}])).toBe(false);
  vi.spyOn(route,'sample').mockReturnValue({...route.sample(2000),structure:'bridge'});
  expect(canTurn(route,2000,'unit',[])).toBe(false);
+});
+
+it('probes actual verge support, water, narrow trunks and installed blockers',async()=>{
+ const {route,physics}=await setup(),p=route.sample(2050);
+ const clear=()=>clearVerge(physics,route,-10,2050,9,1.5);
+ expect(clear()).toBe(true);
+ expect(clearVerge(physics,route,0,2050,9,1.5)).toBe(false);
+ expect(clearVerge(physics,route,-10,2050,999,1.5)).toBe(false);
+ physics.trees.addTile('post',[{x:p.x+9,y:p.y,z:p.z,radiusM:.06,heightM:2}]);
+ expect(clear()).toBe(false);
+ physics.trees.removeTile('post');
+ expect(clear()).toBe(true);
+ physics.addFixture({x:p.x+9,y:.8,z:p.z},{x:.05,y:.8,z:.05},0);
+ physics.step({throttle:0,brake:1,steer:0});
+ expect(clear()).toBe(false);
 });

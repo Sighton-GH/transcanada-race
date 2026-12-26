@@ -2,6 +2,10 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Pursuit, scene bypasses and impacts (G06, G08, G09, G12, G17, G24)
+
+An oncoming patrol can brake, reverse and turn on clear two-way roads. Freeplay autopilot probes a continuous verge for ground support and clearance before committing. Roadworks props exchange momentum with cars. Streamed lamps and fence posts share the nearby trunk pool. The tile worker sends vertex ranges and the page installs bend callbacks. Trunks sample the slope and sweep for vehicles while falling. See world-actors, road-scenes, scene-body, tree-colliders and tile-workshop tests.
+
 ## Standing checkpoint retries (G12, G24)
 
 On retry the stored car starts from rest in the slow lane. Fuel, charge, nitro, damage and wear carry over. The brakes hold until driving input or Freeplay autopilot. Continue keeps the saved motion. See tests/checkpoint-start.test.ts for streamed-road coverage.

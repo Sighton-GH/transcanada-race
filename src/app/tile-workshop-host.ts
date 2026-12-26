@@ -104,7 +104,8 @@ export class TileWorkshopHost {
     const route = { id: RACE_ROUTE_ID, length: lengthM, frame: new LocalFrame(RACE_FRAME_ORIGIN), sections, data: {}, points: [] } as unknown as WorldRoute;
     const physics = {
       addSurface: (mesh: SurfaceMesh) => { this.capture?.solids.add(mesh); return {}; }, removeSurface: () => undefined,
-      trees: { addTile: (_id: string, trunks: SolidTrunk[]) => { this.capture?.trunks.push(...trunks); }, removeTile: () => undefined },
+      // The page rebuilds post callbacks from the transferred vertex ranges.
+      trees: { addTile: (_id: string, trunks: SolidTrunk[]) => { this.capture?.trunks.push(...trunks.filter(t => !t.bend)); }, removeTile: () => undefined },
     } as unknown as PhysicsWorld;
     const renderer = {
       useStreamedSurfaces: () => undefined,

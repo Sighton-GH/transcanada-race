@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Pursuits and local scenery damage (G06, G08, G09, G17)
+
+Exercise turnarounds amid dense traffic and check verge clearance on streamed mountain roads. A clear path at planning time can become blocked. Posts and trees return on tile reload. Props follow the road plane and collide with cars, with no secondary collisions between props. Check fallen objects, lights, frame costs and pursuit spacing on hardware WebGL and WebGPU.
+
 ## Checkpoint retry traffic (G12, G24)
 
 Check a retry amid a dense race and active pursuit on device. The placement search backs up for stopping distance and closures but cannot guarantee a gap at chainage zero.
