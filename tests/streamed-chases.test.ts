@@ -30,8 +30,10 @@ import { crossSection, twoWayLaneCentres } from '../src/world/carriageway';
 // Fixture speeds are initial speeds. Log the actual crossing and censor at the horizon.
 const file=process.env.CHASE_RESULTS;
 it.skipIf(!file)('measures a pass through the live physics and dispatch loop',async()=>{
- await begin('free-drive');
+ const random=vi.spyOn(crypto,'getRandomValues').mockImplementation((a:any)=>{a.fill(77);return a;});
+ await begin('free-drive');random.mockRestore();
  const initial=game.snapshot(),route=game.route;
+ const failures=[];
  for(const kmh of [430,150,250,350])for(const at of [30000,800000])for(const level of ['relaxed','balanced','relentless'] as const){
   const city=at===30000;
   const lane=(m:number)=>city?crossSection(route.sample(m).width).laneCentresM.at(-1)!:twoWayLaneCentres(route.sample(m).width).ours[0]!;
@@ -48,7 +50,7 @@ it.skipIf(!file)('measures a pass through the live physics and dispatch loop',as
   const start=c.elapsedS,impacts=game.physics.impactCount;
   const units=new Map<string,number[]>(), cops=new Set<string>();
   let pass=0,noticed=0,tail=0,max=0,finished='',t=0;
-  await drive(game,120*60,()=>{
+  await drive(game,120*90,()=>{
    t=c.elapsedS-start;
    if(c.progressM>=unit.progressM&&!pass)pass=game.vehicle.speedMps*3.6;
    if(unit.chase&&!noticed)noticed=t;
@@ -63,10 +65,11 @@ it.skipIf(!file)('measures a pass through the live physics and dispatch loop',as
    if(c.pursuit.stage==='caught')finished='caught';
    else if(units.size&&!n&&!c.pursuit.requestedGroundUnits)finished='escaped';
    else if(game.vehicle.destroyed)finished='wreck';
-   return !!finished;
+   return !!finished||t>=60;
   });
+  if(!pass||!noticed||(!finished&&t<60))failures.push({at,kmh,level,t,pass,noticed,reason:game.pauseReason});
   appendFileSync(file!,JSON.stringify({level,at,kmh,pass,noticed,tail,max,units:Object.fromEntries(units),finished:finished||game.mode,t,impacts:game.physics.impactCount-impacts,damagedCops:cops.size})+'\n');
   vi.clearAllMocks();
  }
- await game.dispose();
+ await game.dispose();expect(failures).toEqual([]);
 },3600000);
