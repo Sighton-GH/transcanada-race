@@ -5,6 +5,8 @@ import { Scene } from '@babylonjs/core/scene';
 import { afterAll, describe, expect, it } from 'vitest';
 import { COVER_SHARE, keepSquare, LandCorners } from '../src/render/land-corners';
 import { mapLevels } from '../src/world/land-map';
+import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { waterOn } from '../src/render/look/water';
 
 const engine = new NullEngine(), scene = new Scene(engine);
 afterAll(() => { scene.dispose(); engine.dispose(); });
@@ -39,6 +41,14 @@ describe('the land on the Minimum level', () => {
     corners.use(true); corners.add(mesh, coords); corners.square(0, 1, 0, 0, 1, keepSquare(faint, 1, true, 1)); corners.step();
     const [tint] = tints(corners); expect(tint![7]).toBeGreaterThan(255 * COVER_SHARE);
     for (const o of [0, 4]) { expect(tint![o]).toBeGreaterThan(90); expect(Math.abs(tint![o]! - tint![o + 1]!)).toBeLessThan(20); expect(tint![o + 2]).toBeLessThan(tint![o + 1]!); }
+  });
+  it('draws water only on the pieces of ground that hold some', () => {
+    const corners = new LandCorners({ coarse: 4, at }), material = new StandardMaterial('least', scene); waterOn(scene, 'corner', material);
+    const plugin = material.pluginManager!.getPlugin('Water-corner')!, wet = (mesh: Mesh) => { const defines = { WATER_HERE: true }; plugin.prepareDefines(defines as never, scene, mesh); return defines.WATER_HERE; };
+    const dry = ground([[.1, .5], [.2, .5], [.3, .5]]), shore = ground([[.3, .5], [.4, .5], [.6, .5]]);
+    corners.use(true); for (const g of [dry, shore]) corners.add(g.mesh, g.coords); corners.square(0, 1, 0, 0, 1, keepSquare(painted(), 1, true, 1)); corners.step(); corners.step();
+    expect([wet(dry.mesh), wet(shore.mesh)]).toEqual([false, true]);
+    corners.square(0, 1, 0, 0, 1, null); corners.step(); corners.step(); expect(wet(shore.mesh)).toBe(false); material.dispose();
   });
   it('works only at that level, a few corners a frame, and again when a square is painted anew', () => {
     const corners = new LandCorners({ coarse: 4, at }), many = ground(Array.from({ length: 5000 }, (_, k) => [k / 5000, .5] as const)); let now = 0;

@@ -9,6 +9,7 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import type { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { EDGE_RANGE_M } from '../world/land-map';
 import type { PaintedSquare } from '../world/land-painting';
+import { holdsWater } from './look/water';
 
 export const CORNER_ATTRIBUTE = 'landTint';
 /**
@@ -27,6 +28,10 @@ const STEP = 512, BUDGET_MS = .7, BUSY_MS = 2.5, BUSY = 30_000;
 interface Kept { /** Red, green, blue (not multiplied by the cover) and the cover. */ readonly tint: Uint8Array; /** The distance to the nearest shore, as in the detail layer. */ readonly shore: Uint8Array; readonly shorePx: number; readonly size: number }
 interface Ground { readonly mesh: Mesh; readonly coords: Float32Array; readonly box: readonly [number, number, number, number]; tint: Uint8Array | null; buffer: VertexBuffer | null; next: number }
 export interface LandLookup { /** Layer number and one, of the fine or the coarse square over a place, or 0. */ readonly at: (section: number, i: number, j: number, coarse: boolean) => number; readonly coarse: number }
+
+/** From this fourth byte on a corner has water: half a metre short of the shore, where the shader (land-ground.ts) begins to draw it. */
+const WET_FROM = Math.floor(255 * (COVER_SHARE + (1 - COVER_SHARE) * (.5 - .5 / .875 / (2 * EDGE_RANGE_M)))) - 1;
+function hasWater(tint: Uint8Array): boolean { for (let k = 3; k < tint.length; k += 4) if (tint[k]! >= WET_FROM) return true; return false; }
 
 /** Keeps of a square what the corners need. `light` lifts the painted colour as the shader of the other levels does. */
 export function keepSquare(levels: NonNullable<PaintedSquare['levels']>, size: number, baked: boolean, light: number): Kept {
@@ -106,6 +111,7 @@ export class LandCorners {
     if (!this.waiting.size) this.left = 0;
   }
   private store(ground: Ground): void {
+    holdsWater(ground.mesh, hasWater(ground.tint!));
     if (ground.buffer) { ground.buffer.update(ground.tint!); return; }
     ground.buffer = new VertexBuffer(ground.mesh.getEngine(), ground.tint!, CORNER_ATTRIBUTE, true, false, 4, false, 0, 4, Constants.UNSIGNED_BYTE, true, true);
     ground.mesh.setVerticesBuffer(ground.buffer);

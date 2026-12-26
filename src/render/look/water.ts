@@ -19,6 +19,8 @@ import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
 import {Constants} from '@babylonjs/core/Engines/constants';
 import type {Material} from '@babylonjs/core/Materials/material';
+import type {MaterialDefines} from '@babylonjs/core/Materials/materialDefines';
+import type {AbstractMesh} from '@babylonjs/core/Meshes/abstractMesh';
 import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import type {Scene} from '@babylonjs/core/scene';
@@ -261,8 +263,16 @@ export const WATER_FINISH=`
 
 const MASK:Readonly<Record<WaterKind,readonly [share:string,shore:string]>>={sheet:['1.','99.'],ground:['landWater','landShore'],hill:['hillWater','hillShore'],far:['hillWater','hillShore'],corner:['landWater','landShore']};
 const PREFIX='Water-';
+const WET=new WeakSet<AbstractMesh>();
+/** Says whether a piece of the plainest ground (`corner`) holds any water. */
+export function holdsWater(mesh:AbstractMesh,wet:boolean):void{
+ if(WET.has(mesh)===wet)return;if(wet)WET.add(mesh);else WET.delete(mesh);
+ mesh['_markSubMeshesAsMiscDirty']();
+}
 class WaterPlugin extends MaterialPluginBase {
- constructor(material:Material,kind:WaterKind,private readonly water:SceneWater){super(material,PREFIX+kind,240,undefined,true,true);}
+ constructor(material:Material,kind:WaterKind,private readonly water:SceneWater){super(material,PREFIX+kind,240,kind==='corner'?{WATER_HERE:false}:undefined,true,true);}
+ /** Most pieces of the plainest ground are dry: those get a shader without water, or the weakest cards would work it out for every pixel of land. */
+ override prepareDefines(defines:MaterialDefines,_scene:Scene,mesh:AbstractMesh):void{if(this.kind==='corner')defines['WATER_HERE']=WET.has(mesh);}
  private get kind():WaterKind{return this.name.slice(PREFIX.length) as WaterKind;}
  /** The plainest ground reads no picture at all: its water is the short form for good. */
  private get plain():boolean{return this.kind==='corner'||this.kind==='sheet'&&!(this._material instanceof PBRMaterial);}
@@ -285,7 +295,7 @@ class WaterPlugin extends MaterialPluginBase {
   return {
    CUSTOM_FRAGMENT_DEFINITIONS:'\n'+samplers+globals({wtDx:'vec2',wtDy:'vec2',wtShade:'float',wtShore:'float'},wgsl)+write(WATER_FUNCTIONS),
    CUSTOM_FRAGMENT_MAIN_BEGIN:write('\nwtDx=dFdx(slAt.xz);wtDy=dFdy(slAt.xz);\n'),
-   CUSTOM_FRAGMENT_BEFORE_FOG:write(`
+   CUSTOM_FRAGMENT_BEFORE_FOG:write(`${kind==='corner'?'\n#ifdef WATER_HERE':''}
 if(${share}>.003){
 wtShade=1.;
 #ifdef LIGHT0
@@ -297,18 +307,22 @@ wtShore=clamp(${shore},0.,8.);
 {${HAZE}}
 ${out}=${v4}(mix(${out}.xyz,slColour,min(1.,${share})),${out}.w);
 }
-`),
+${kind==='corner'?'#endif\n':''}`),
   };
  }
 }
-/** The short form: what is only drawn with pictures falls away, so that a material without them can hold it. */
+/**
+ * The short form: what is only drawn with pictures falls away, so that a material without them can hold it, and so do the rings of
+ * raindrops, which the upper levels alone show. The lightest levels run it for every pixel of ground, wet or dry, so it must stay short.
+ */
 export function withoutPictures(source:string):string{
  let s=source;
  // Every reader of a picture stands in a block of its own that starts with one of these.
  for(const head of ['if(rich>.5){seen=wtMirrored(r,spread*1.6);}else{seen=wtSkyAt(r);}'])s=s.replace(head,'seen=wtSkyAt(r);');
- for(const start of ['if(rich>.5){','if(rich>.5&&wtShore<4.){','if(rich>.5){patch2'])for(let at=s.indexOf(start);at>=0;at=s.indexOf(start))s=s.slice(0,at)+s.slice(closing(s,s.indexOf('{',at)));
- for(const name of ['vec3 wtMirrored(','vec3 wtWaveAt('])for(let at=s.indexOf(name);at>=0;at=s.indexOf(name))s=s.slice(0,at)+s.slice(closing(s,s.indexOf('{',at)));
- return s;
+ for(const start of ['if(rich>.5){','if(rich>.5&&wtShore<4.){','if(rich>.5){patch2','if(wtUp.w>2.5&&'])for(let at=s.indexOf(start);at>=0;at=s.indexOf(start))s=s.slice(0,at)+s.slice(closing(s,s.indexOf('{',at)));
+ for(const name of ['vec3 wtMirrored(','vec3 wtWaveAt(','vec2 wtRings(','float wtHash('])for(let at=s.indexOf(name);at>=0;at=s.indexOf(name))s=s.slice(0,at)+s.slice(closing(s,s.indexOf('{',at)));
+ // Ice mirrors the sky that was looked up for the water.
+ return s.replace('wtSkyAt(r)*slOpen','seen');
 }
 function closing(s:string,open:number):number{let depth=0;for(let i=open;i<s.length;i++){if(s[i]==='{')depth++;else if(s[i]==='}'&&--depth===0)return i+1;}return s.length;}
 /** Lets these materials draw their water. Call it once for each, before they are first drawn and after the plugins that say where the water is. */
