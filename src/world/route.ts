@@ -1,3 +1,4 @@
+import { alignments } from './generated/alignments';
 import { canyon } from './generated/canyon';
 import { carriagewayWidthForLanes } from './carriageway';
 import { addedBridges } from './road-link-data';
@@ -507,6 +508,17 @@ export function easeCorridor(data: RoutePackage): EasingReport {
       });
     }
     taperWidths(data.points.slice(0, canyon.length));
+  }
+  if (!data.eased) for (const patch of alignments[data.id] ?? []) {
+    if (data.points[patch.first]?.chainage !== patch.from || data.points[patch.first + patch.rows.length - 1]?.chainage !== patch.to) {
+      throw Error('Rebuild Highway 1 alignments for ' + data.id);
+    }
+    patch.rows.forEach(([lat, lon, way, structure], i) => {
+      const p = data.points[patch.first + i]!;
+      p.lat += lat! / 1e7; p.lon += lon! / 1e7;
+      p.sourceId = 'OSM:way:' + way;
+      p.structure = structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road';
+    });
   }
   const { points, report } = easeCentreline(data.points, data.origin, { denseStartM: data.id === HOPE_ROUTE_ID ? 0 : JOIN_TURN_M + 10, pinned: point => data.id === HOPE_ROUTE_ID && point.chainage === HOPE_SCORING_CHAINAGE_M });
   data.points = points;

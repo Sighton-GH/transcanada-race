@@ -1,5 +1,9 @@
 # Development status
 
+## Yoho approach (G02, G03)
+
+Km 822.74–829.65 follows the connected eastbound TCH 1 ways to the two-way merge. The 50 m audit peaks at 3.50 m. Save and replay revision 2 covers these additional stations.
+
 ## Golden eastbound alignment (G02, G03)
 
 From acff39f, km 806.286–822.733 uses the stored OSM eastbound line and seven deck intervals. The 805.8–823 km streamed physics drive crossed Golden on four wheels with zero impacts. This is partial evidence only. See DATA-PROVENANCE and KNOWN-ISSUES.

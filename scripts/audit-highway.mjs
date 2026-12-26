@@ -57,7 +57,7 @@ for (const w of ways)
 const rows = [];
 for (const sec of await sections(m)) {
   const r = sec.world.route,
-    o = Math.round(sec.offsetM * 1000) / 1000;
+    o = sec.offsetM;
   for (let s = 0; s <= r.length; s += 50) {
     const p = r.sample(s),
       q = r.sample(Math.min(r.length, s + 5)),
@@ -120,6 +120,11 @@ writeFileSync('rows.json', JSON.stringify(rows));
 // First reviewed corridor. Two samples at each bridge end can straddle a
 // station boundary. A width taper may extend 180 m beyond the third lane.
 if (process.argv.includes('--check')) {
+  for (const [a,b] of JSON.parse(readFileSync(join(ROOT,'scripts/hwy1/alignments.json'),'utf8'))) {
+    const sample = rows.filter(r => r.km >= a && r.km <= b);
+    if (sample.length < (b-a)*20-4) throw Error('Missing stations near km '+a);
+    for (const r of sample) if (r.d > 12) throw Error('Alignment drift '+JSON.stringify(r));
+  }
   const canyon = rows.filter((r) => r.km >= 806.286 && r.km < 822.73);
   if (canyon.length !== 329) throw Error('Missing Golden samples');
   for (const [i, r] of canyon.entries()) {

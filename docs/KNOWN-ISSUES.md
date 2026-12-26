@@ -4,7 +4,7 @@
 
 ## Golden eastbound alignment (G02, G03)
 
-The loaded line changes at km 806.286–822.733. Deck heights and ground shaping are modelled. The opposing carriageway is still mirrored. Check the continuation at km 823–829 against way 141124136 and its successors before extending the alignment. Full-route visual, save, driving and release checks remain open.
+The loaded line changes at km 806.286–822.733. Deck heights and ground shaping are modelled. The opposing carriageway is still mirrored. The Yoho approach continues the correction to km 829.65. Its existing elevation profile is modelled. Full-route visual, save, driving and release checks remain open.
 
 ## Release of 26 December: to check on a real computer
 

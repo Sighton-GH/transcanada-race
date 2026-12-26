@@ -786,3 +786,16 @@ rest of the route. Heights are a smoothed historic profile (260 m Gaussian,
 blended approaches, straight grades across decks before easing), not surveyed
 elevations. The standard corridor grader builds the shoulders, cuts and fills.
 The westbound pavement and concrete median still use the modelled cross-section.
+
+### Further Highway 1 corrections
+
+Run `node scripts/hwy1/alignments.mjs` before `npm run road-links:build`.
+The way sequences in scripts/hwy1/alignments.json come from the same
+© OpenStreetMap contributors ODbL 1.0 extract. Negative IDs traverse
+two-way roads in reverse. Each entry gives joined km and a connected
+sequence checked in driving order. The generator projects the approach
+stations onto the mapped line, blends the ends over 200 m, measures the
+blended curve and distributes the change in length across the original
+stations. The old profile supplies modelled heights. Bridge and tunnel
+tags are sampled from the traversed ways. The 50 m audit checks the
+loaded road with `node scripts/audit-highway.mjs --check`.
