@@ -26,7 +26,7 @@ const FLOOR_ROUND = .26;
 /** Steeper than some 66 degrees is a wall to a car, not ground. */
 const WALL_UP = .4;
 /** Banks and walls of earth are met by two more runners, this high up (a share of the car's height) and this round: a lower step stops no car, its round floor rides up over the edge. */
-const BELT_AT = .55, BELT_ROUND = .13;
+const BELT_AT = .68, BELT_ROUND = .14;
 /**
  * The ground of a surface that is mostly ground (pavement, shoulders, terrain), and the steep faces in it apart; null for
  * barriers, buildings and girders, thin walls that stay solid from both sides as they are.
