@@ -1,3 +1,4 @@
+import {restraint} from './restraint';
 import {mountHelmet,pivot,steeringRim} from './driver-motion';
 import {helmetShell} from './race-helmet';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
@@ -32,12 +33,12 @@ export function buildRoadSeats(kit:CarKit,m:RoadCabinMaterials,o:{eye:number;hea
 /** A harnessed racer at the wheel, or beside the driver without one. */
 export function buildRoadDriver(kit:CarKit,m:RoadCabinMaterials,o:{eye:number;head:number;x:number;wheel?:boolean;cap?:boolean}):void{
  const {eye,x}=o,z=o.head,start=kit.meshes.length;
- helmetShell(kit,x,eye,z,m.helmet,m.visor,m.cabin,m.coat);mountHelmet(kit,start,kit.local(x,eye-.13,z));kit.oval('road-restraint',[.29,.12,.21],[x,eye-.15,z-.02],m.cabin,{segments:2});
+ helmetShell(kit,x,eye,z,m.helmet,m.visor,m.cabin,m.coat);mountHelmet(kit,start,kit.local(x,eye-.13,z));
+ restraint(kit,x,eye,z,m.cabin,m.cabin,true);
  kit.box('road-driver-body',[.42,.50,.23],[x,eye-.43,z-.05],m.coat,{round:.10,turn:[-.14,0,0]});
  if(o.wheel===false)return;
  const rim=o.head+.44,high=eye-.36,sides=[-1,1];
  for(const side of sides){
-  kit.tube('road-harness',[kit.local(x+side*.11,eye-.22,z-.25),kit.local(x+side*.11,eye-.17,z),kit.local(x+side*.09,eye-.28,z+.055),kit.local(x+side*.05,eye-.54,z+.09)],.018,m.cabin,kit.root,4);
   kit.tube('road-leg',[kit.local(x+side*.10,eye-.53,z),kit.local(x+side*.12,eye-.49,z+.31),kit.local(x+side*.09,eye-.68,z+.62)],.062,m.coat,kit.root,4);
   kit.box('road-boot',[.10,.105,.18],[x+side*.09,eye-.69,z+.67],m.cabin);
   const shoulder=kit.local(x+side*.19,eye-.27,z-.04),elbow=kit.local(x+side*.25,eye-.50,z+.17),hand=kit.local(x+side*.185,high,rim);

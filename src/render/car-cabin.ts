@@ -1,3 +1,4 @@
+import {restraint} from './restraint';
 import {helmetShell} from './race-helmet';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -43,7 +44,7 @@ export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials,
  helmetShell(kit,x,head,z,m.helmet,m.visor,m.suit,m.piping,!detailed);
  mountHelmet(kit,start,kit.local(x,head-.13,z));
  if(!detailed)steeringRim(kit,kit.local(x,eye-.362,.40),m.leather,false);
- kit.oval('driver-restraint',[.295,.11,.22],[x,head-.15,z-.025],m.suit);
+ restraint(kit,x,head,z,m.suit,m.piping,false);
  kit.box('driver-chest',[.38,.46,.23],[x,head-.40,z-.065],m.suit,{round:.10,turn:[-.20,0,0]});
  for(const side of [-1,1]){
   const shoulder=kit.local(x+side*.17,head-.24,z-.09),elbow=kit.local(x+side*.23,head-.48,.10),hand=kit.local(x+side*.172,eye-.362,.40);
@@ -54,11 +55,6 @@ export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials,
   kit.oval('driver-glove',[.082,.104,.092],[0,0,0],m.helmet,{segments:3,parent:glove});
   kit.tube('driver-leg',[kit.local(x+side*.09,.44,-.18),kit.local(x+side*.12,.50,.30),kit.local(x+side*.07,.28,.78)],.068,m.suit);
   kit.box('driver-boot',[.094,.105,.18],[x+side*.07,.27,.835],m.suit,{round:.035});
-  const strap=[[.045,head-.57,.015],[.11,head-.29,-.034],[.108,head-.177,-.14],[.10,head-.22,-.476]] as const;
-  kit.grid('driver-harness',m.piping,3,1,(u,v)=>{
-   const [dx,y,depth]=strap[Math.round(v*3)]!;
-   return kit.local(x+side*dx+(u-.5)*.046,y,depth);
-  },(_,v)=>new Vector3(0,v,1-v));
   if(grade)kit.tube('sleeve-piping',sleeve.map(p=>p.add(new Vector3(side*.047,0,0))),.004,m.piping);
  }
 }
