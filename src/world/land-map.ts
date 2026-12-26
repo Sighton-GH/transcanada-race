@@ -274,7 +274,12 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
     if (kind === LAND.water) { const w = WATER[region]; colour[o] = w[0]; colour[o + 1] = w[1]; colour[o + 2] = w[2]; colour[o + 3] = 255; continue; }
     const paint = PAINT[kind]!; rgb[0] = paint.rgb[0]; rgb[1] = paint.rgb[1]; rgb[2] = paint.rgb[2];
     const broad = reliefNoise(x, z, 92), fine = reliefNoise(x + 900, z + 300, 17), dry = DRY[region] ?? 0;
-    if (kind === LAND.field || kind === LAND.pasture || kind === LAND.orchard || kind === LAND.vineyard || kind === LAND.nursery) {
+    // Damp exposed soil in the coastal lowlands picks up patches of
+    // ground cover. Keep sand, crops and the tan interior palette distinct.
+    if (kind === LAND.bare && (region === 'valley' || region === 'valley-east' || region === 'metro' || region === 'north-shore')) {
+      const green = season === 'summer' || season === 'spring';
+      mixTo(rgb,green ? [64, 105, 60] : [93, 89, 71],Math.min(1,.44+.42*broad+.28*fine));
+    } else if (kind === LAND.field || kind === LAND.pasture || kind === LAND.orchard || kind === LAND.vineyard || kind === LAND.nursery) {
       const field = fieldAt(area, region, x, z), look = field.crop === 'corn' && season === 'autumn' && cornStands(season, hash(field.id, 13)) ? RIPE_CORN : crops[field.crop], tone = hash(field.id, 3);
       rgb[0] = look.rgb[0]; rgb[1] = look.rgb[1]; rgb[2] = look.rgb[2];
       // Seen from afar the rows and the ground between them are one colour; near by the material draws them apart.
