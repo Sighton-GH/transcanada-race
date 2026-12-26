@@ -1,4 +1,4 @@
-/* global window,document,performance */
+/* global window,document,performance,localStorage */
 import {chromium} from '@playwright/test';
 import {build} from 'esbuild';
 import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
