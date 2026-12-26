@@ -5,6 +5,8 @@ export class BladeOrder {
   /** Colour of each clump and how much of it is straw, four numbers each, in the order they were added. */
   tints=new Float32Array(0);
   private order=new Uint32Array(0);
+  private scratch=new Uint32Array(0);
+  private readonly buckets=new Uint32Array(4*256);
   length=0;
   add(own:number,cos:number,sin:number,tall:number,x:number,y:number,z:number,turn:number,shade:number,patch:number,red=0,green=0,blue=0,straw=0){
     if(this.length===this.order.length){
@@ -24,8 +26,32 @@ export class BladeOrder {
     a[i++]=own;a[i++]=cos;a[i++]=sin;a[i++]=tall;a[i++]=x;
     a[i++]=y;a[i++]=z;a[i++]=turn;a[i++]=shade;a[i]=patch;
   }
+  /** The generator's own numbers are unsigned words divided by 2^32. Stable byte passes keep
+   * exactly the same ties as comparison sorting, without a callback for every pair of clumps. */
   sorted(){
-    const a=this.values;
-    return this.order.subarray(0,this.length).sort((i,j)=>a[i]-a[j]);
+    const a=this.values,n=this.length,order=this.order.subarray(0,n),b=this.buckets;
+    if(n<128)return order.sort((i,j)=>a[i]-a[j]);
+    b.fill(0);
+    for(let i=0;i<n;i++){
+      const key=a[order[i]]*4294967296;
+      // Also accept arbitrary density values without rounding them into the generator's range.
+      if((key>>>0)!==key)return order.sort((i,j)=>a[i]-a[j]);
+      b[key&255]++;b[256+((key>>>8)&255)]++;b[512+((key>>>16)&255)]++;b[768+(key>>>24)]++;
+    }
+    if(this.scratch.length<n)this.scratch=new Uint32Array(this.order.length);
+    let from=this.order,to=this.scratch;
+    for(let shift=0;shift<32;shift+=8){
+      const base=shift*32;
+      let next=0;
+      for(let j=base;j<base+256;j++){
+        const count=b[j];b[j]=next;next+=count;
+      }
+      for(let i=0;i<n;i++){
+        const k=from[i],byte=(a[k]*4294967296>>>shift)&255;
+        to[b[base+byte]++]=k;
+      }
+      const swap=from;from=to;to=swap;
+    }
+    return order;
   }
 }
