@@ -51,9 +51,10 @@ export function mapEnds(route: WorldRoute, mapped: Iterable<LandCell>, roads: re
 
 /** Every loose end within `reach` of the middle of the highway. `place` moves a mapped place beside the drawn highway. */
 export function looseEnds(route: WorldRoute, drawn: Iterable<LandCell>, ends: readonly XZ[], place: (at: XZ) => XZ, reach = 380): LooseEnd[] {
-  const stations = new Stations(route), net = new Net(), out: LooseEnd[] = [], tips: Array<{ e: XZ; inner: XZ; half: number; owner: unknown; what: LooseEnd['what']; id: string; paint: LooseEnd['paint'] }> = [];
+  const stations = new Stations(route), net = new Net(), walks = new Net(), out: LooseEnd[] = [], tips: Array<{ e: XZ; inner: XZ; half: number; owner: unknown; what: LooseEnd['what']; id: string; paint: LooseEnd['paint'] }> = [];
   for (const s of streetsOf(drawn)) { net.add(s.line, s.half, s); for (const [e, inner] of [[s.line[0]!, s.line[1]!], [s.line.at(-1)!, s.line.at(-2)!]] as const) tips.push({ e, inner, half: s.half, owner: s, what: 'street', id: '', paint: s.paint }); }
   for (const plan of linkPlans(route)) for (const l of plan.links) {
+    if (l.spec.kind === 'path') walks.add(l.rows.map(r => [r.x, r.z]), 1, l);
     if (l.spec.kind !== 'road' && l.spec.kind !== 'ramp') continue;
     const mid = l.rows.map((r): XZ => [r.x + r.nx * (r.left + r.right) / 2, r.z + r.nz * (r.left + r.right) / 2]), half = Math.max(...l.rows.map(r => r.right - r.left)) / 2; net.add(mid, Math.min(half, 9), l);
     OPEN(l).forEach((open, k) => { if (open) tips.push({ e: k ? mid.at(-1)! : mid[0]!, inner: k ? mid.at(-3)! : mid[2]!, half: 4, owner: l, what: l.spec.kind as 'road' | 'ramp', id: l.spec.id, paint: [l.spec.plain ? STREETS.minor : STREETS.major, Math.max(1.5, l.spec.goesOn?.[k] ?? 2.6), 0] }); });
@@ -63,6 +64,8 @@ export function looseEnds(route: WorldRoute, drawn: Iterable<LandCell>, ends: re
   // A turning loop ends on its own street.
   const backOnItself = (t: typeof tips[number]) => { const line = (t.owner as { line?: XZ[] }).line; if (!line) return false; const order = t.e === line[0] ? line : [...line].reverse(); let u = 0; return order.some((q, i) => { if (!i) return false; const p = order[i - 1]!, dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz), v = Math.max(0, Math.min(1, ((t.e[0] - p[0]) * dx + (t.e[1] - p[1]) * dz) / (l * l || 1))), far = Math.hypot(t.e[0] - p[0] - dx * v, t.e[1] - p[1] - dz * v); u += l; return u - l + v * l > 20 && far < t.half + .5; }); };
   for (const t of tips) {
+    // A walking track may also terminate on a built footbridge approach.
+    if (t.paint[0] === STREETS.track && walks.covers(t.e, t.owner, .5)) continue;
     const at = stations.near(t.e[0], t.e[1], reach + 40); if (!at || at.s <= 60 || at.s >= route.length - 60) continue;
     const p = route.project(t.e[0], t.e[1], at.s, 90), right = highwaySide(route, p.chainage, 1), left = highwaySide(route, p.chainage, -1); if (Math.abs(p.lateral) > reach || p.chainage < 60 || p.chainage > route.length - 60) continue;
     const onHighway = ([x, z]: XZ, room: number) => { const f = frameAt(route, p.chainage), d = (x - f.x) * f.nx + (z - f.z) * f.nz; return d < right.paved + room && d > left.paved - room; };
