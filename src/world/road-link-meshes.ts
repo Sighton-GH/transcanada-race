@@ -28,7 +28,19 @@ const PIER_SPACING_M = 30;
  * don't: they count from the highway's edge line there and from the ramp's middle past the nose. The first lane of the
  * picture begins LANE_AT_M in (ROAD_LOOK in src/render/look/surface-look.ts).
  */
-const LANE_AT_M = 1.82, grainAt = (row: LinkRow, o: number): number => (o - row.laneLeft + LANE_AT_M) / 3;
+const LANE_AT_M = 1.82;
+export const grainAt = (row: LinkRow, o: number): number => (o - row.laneLeft + LANE_AT_M) / 3;
+// The scan repeats every three metres. Pin its phase to the highway at
+// the gore and count along the ramp from there. In the opposite direction
+// increasing link distance follows decreasing highway chainage.
+export function grainAlong(link: LinkPlan): (row: LinkRow) => number {
+  const end = link.leaves ?? link.joins;
+  if (!end) return row => row.u / 3;
+  const sign = end.carriageway === 'with' ? 1 : -1;
+  const anchor = link.rows.reduce((a, b) => Math.abs(b.s - end.goreM) < Math.abs(a.s - end.goreM) ? b : a);
+  const phase = anchor.s % 3;
+  return row => (phase + sign * (row.u - anchor.u)) / 3;
+}
 const pair = (row: LinkRow, lift = 0): EdgePair => { const a = linkPoint(row, row.left, lift), b = linkPoint(row, row.right, lift); return { lx: a[0], ly: a[1], lz: a[2], rx: b[0], ry: b[1], rz: b[2] }; };
 
 /** What the links ask of the ground: chains of cross-sections that rest on it, and bridge decks it stays clear of. */
@@ -211,7 +223,7 @@ function clearOf(route: WorldRoute, paved: Paved, surface: { positions: Float32A
 type GroundAt = (x: number, z: number) => number | undefined;
 
 function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt): void {
-  const rows = link.rows;
+  const rows = link.rows, along = grainAlong(link);
   let prev: { l: number; r: number; left: number[] | null; right: number[] | null } | null = null;
   const banks = new Map<number[], P3[]>(), places = new Map(rows.map((row, i) => [row, i])), reaches: Partial<Record<1 | -1, Array<{ reach: number; foot: number } | null>>> = {};
   /** The bank at a row, its foot drawn in or out no faster than the road goes along, so that it never juts out between two rows. */
@@ -253,7 +265,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     if (!needed || row.right - row.left < .05) { prev = null; continue; }
     // A row goes where the road between its neighbours is as good as straight.
     if (prev && i - last < 2 && i + 1 < rows.length && mine(i) && mine(i + 1) && rows.slice(last + 1, i + 1).every(r => plain(rows[last]!, r, rows[i + 1]!))) continue;
-    const under = row.beside ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), grainAt(row, row.left - under), row.u / 3), r: road.vertex(linkPoint(row, row.right), grainAt(row, row.right), row.u / 3), left: verge(row, -1), right: verge(row, 1) };
+    const under = row.beside ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), grainAt(row, row.left - under), along(row)), r: road.vertex(linkPoint(row, row.right), grainAt(row, row.right), along(row)), left: verge(row, -1), right: verge(row, 1) };
     if (prev && mine(i)) {
       road.up(prev.l, prev.r, now.r); road.up(prev.l, now.r, now.l);
       for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) { if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side)); if (a && !b) closed(a, 1, rows[last]!); if (b && !a) closed(b, -1, row); }
@@ -281,7 +293,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   // The verge runs round a road's open end.
   for (const [i, on, highway] of [[0, link.spec.startsOn, link.spec.leaves], [rows.length - 1, link.spec.endsOn, link.spec.joins]] as const) {
     const row = rows[i]!;
-    if (row.bridge || row.hideAll || !(i === 0 ? mine(1) : mine(i))) continue;
+    if (link.spec.meets === (i === 0 ? 'start' : 'end') || row.bridge || row.hideAll || !(i === 0 ? mine(1) : mine(i))) continue;
     const back = i === 0 ? 1 : -1, tx = -row.nz, tz = row.nx;
     if (on || highway) {
       // Where it meets another road its verges run out along that road's edge.

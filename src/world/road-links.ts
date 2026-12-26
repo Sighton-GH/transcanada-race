@@ -572,8 +572,8 @@ export function rowsInTheWay(route: WorldRoute, link: LinkPlan): LinkRow[] {
   const last = link.rows.length - 1, stray = (row: LinkRow, i: number) => link.spec.kind === 'ramp' && (i === 0 && !link.leaves || i === last && !link.joins) && !!onHighway(route, row, 2.5) && Math.abs(row.y - onHighway(route, row, 2.5)!.height) < 2;
   const loose = (row: LinkRow, i: number) => row.y > highwaySide(route, row.s, 1).height - 5 && (i === 0 && !link.leaves && !link.spec.startsOn && link.spec.meets !== 'start' || i === last && !link.joins && !link.spec.endsOn && link.spec.meets !== 'end') && depthOnHighway(route, link.rows[i]!) > 0;
   // Only a ramp may lie at the highway's own height inside its lanes; a road that meets it stops at the edge.
-  const level = (row: LinkRow, i: number) => { if (link.spec.kind === 'ramp' || row.beside || row.right - row.left < .05) return false; const on = onHighway(route, row, 1.2); if (!on || Math.abs(row.y - on.height) > 3.6 || tunnelTopAt(route, row.s) !== undefined) return false; const end = link.spec.meets === 'start' ? row.u : link.spec.meets === 'end' ? link.rows[last]!.u - row.u : Infinity; return !(end < 4 * ROW_M && depthOnHighway(route, row) < MEETS_M); };
-  return link.rows.filter((row, i) => { if (stray(row, i) || loose(row, i) || level(row, i)) return true; if (row.beside || row.right - row.left < .05) return false;
+  const level = (row: LinkRow) => { if (link.spec.kind === 'ramp' || row.beside || row.right - row.left < .05) return false; const on = onHighway(route, row, 1.2); if (!on || Math.abs(row.y - on.height) > 3.6 || tunnelTopAt(route, row.s) !== undefined) return false; const end = link.spec.meets === 'start' ? row.u : link.spec.meets === 'end' ? link.rows[last]!.u - row.u : Infinity; return !(end < 4 * ROW_M && depthOnHighway(route, row) < MEETS_M); };
+  return link.rows.filter((row, i) => { if (stray(row, i) || loose(row, i) || level(row)) return true; if (row.beside || row.right - row.left < .05) return false;
     // A road beside a tunnel, lower than its roof, may not reach into its walls.
     const roof = tunnelTopAt(route, row.s); if (roof !== undefined) { const wall = onHighway(route, row, -2, 'verge'); return !!wall && row.y - wall.height < roof - .3; }
     const on = onHighway(route, row, .3); if (!on) return false; const h = row.y - on.height; return h > .2 && h < 4.3 || h < -.4 && h > -4.3; });
@@ -761,6 +761,25 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     const { rows } = plan, own = rows.map(row => row.y), alone = rows.map(row => !row.beside && !row.hideAll && !onHighway(route, row, -1) && ![row.left - 1, (row.left + row.right) / 2, row.right + 1].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .5, plan).some(hit => Math.abs(hit.y - row.y) < 6.5)));
     const round = roundCrests(rows.map(row => row.u), own, [...limits.get(plan)!, ...rows.flatMap((row, i): HeightRule[] => alone[i] ? [] : [{ from: row.u, to: row.u, max: row.y }])], MAX_GRADE[plan.spec.kind]);
     rows.forEach((row, i) => { row.y = round.y[i]!; }); (plan as { grade: number }).grade = Math.max(plan.grade, round.grade);
+  }
+  // A clearance constraint can force a steep ramp. Ease the first
+  // change of grade out of the parallel lane over the next few rows.
+  for (const { spec, rows } of links) if (spec.kind === 'ramp') {
+    const height = (r: LinkRow) => r.y + r.tilt * r.laneLeft;
+    for (let k = 1; k < rows.length; k++) {
+      const a = rows[k - 1]!, b = rows[k]!;
+      if (a.beside === b.beside) continue;
+      const step = a.beside ? 1 : -1, start = a.beside ? k : k - 1;
+      const nose = a.beside ? a : b, free = rows[start]!;
+      const rise = height(free) - height(nose), limit = .1 * Math.abs(free.u - nose.u);
+      if (Math.abs(rise) <= limit) continue;
+      const dy = Math.sign(rise) * limit - rise;
+      for (let i = start; rows[i] && !rows[i]!.beside; i += step) {
+        const r = rows[i]!, t = Math.abs(r.u - free.u) / 24;
+        if (t >= 1 || r.hideAll) break;
+        r.y += dy * (1 - smooth(t));
+      }
+    }
   }
   // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below.
   for (const plan of links) {
