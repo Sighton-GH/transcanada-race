@@ -291,9 +291,25 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     const out: [number, number] = [-tx * back, -tz * back];
     const tip = (row.left + row.right) / 2, [ex, , ez] = linkPoint(row, tip);
     if (linkPavementAt(route, ex + out[0] * VERGE_M, ez + out[1] * VERGE_M, row.s).some(h => h.plan !== link)) continue;
+    // Grade the transition to the painted continuation along the road. A
+    // normal sideways verge is too short where the natural ground falls away.
+    let reach = VERGE_M;
+    if ((link.spec.goesOn || link.spec.kind === 'path') && link.spec.meets !== (i ? 'end' : 'start')) {
+      const drop = row.y - (groundAt(ex + out[0] * 3, ez + out[1] * 3) ?? row.y);
+      if (drop > .3 && drop < 4) {
+        const limit = Math.min(16, Math.max(6, drop * 7));
+        for (let d = 3; d <= limit; d++) {
+          const x = ex + out[0] * d, z = ez + out[1] * d;
+          const near = route.project(x, z, row.s, 100);
+          if (near.distance < Math.abs(highwaySide(route, near.chainage, near.lateral > 0 ? 1 : -1).verge) + 5 ||
+            linkPavementAt(route, x, z, row.s, 4).some(h => h.plan !== link)) break;
+          reach = d;
+        }
+      }
+    }
     // From one side's verge round both corners to the other's.
     let last: number[] | null = verge(row, -1);
-    for (const o of [row.left, (row.left + row.right) / 2, row.right]) { const c: number[] = vergeProfile(linkPoint(row, o), out, groundAt).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)); join(last, c); last = c; }
+    for (const o of [row.left, (row.left + row.right) / 2, row.right]) { const c: number[] = vergeProfile(linkPoint(row, o), out, groundAt, reach).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)); join(last, c); last = c; }
     join(last, verge(row, 1));
   }
   // At a bridge the verge ends in the ground beside the abutment.
@@ -456,7 +472,16 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     for (const [k, into] of [[first, 1], [last, -1]] as const) {
       const row = rows[k]!; if (k === 0 || k === rows.length - 1 || !mine(into > 0 ? k : k + 1)) continue;
       const tx = -row.nz * into, tz = row.nx * into, back: LinkRow = { ...row, x: row.x - tx * 1.2, z: row.z - tz * 1.2 };
-      if ([row.left, (row.left + row.right) / 2, row.right].some(o => highwayUnder(route, row.x + row.nx * o - tx * .6, row.z + row.nz * o - tz * .6, row))) continue; // The highway passes under this end too.
+      // Check the whole footing, including the metre beyond both deck edges.
+      // A skew crossing can miss all three old probes, especially on a side road.
+      const width = row.right - row.left + 2, samples = Math.ceil(width);
+      let obstructed = false;
+      for (let j = 0; j <= samples && !obstructed; j++) {
+        const o = row.left - 1 + width * j / samples;
+        const x = row.x + row.nx * o - tx * .6, z = row.z + row.nz * o - tz * .6;
+        obstructed = highwayUnder(route, x, z, row) || others(x, z, 1, row.s).some(h => h.y < row.y - deck);
+      }
+      if (obstructed) continue;
       const foot = Math.min(...[row.left, 0, row.right].map(o => groundAt(row.x + row.nx * o + tx, row.z + row.nz * o + tz) ?? row.y - 6)) - .8;
       if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot, (r, o) => top(r, o) - deck + .02);
     }

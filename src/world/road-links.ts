@@ -704,6 +704,24 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (!d.bridges.some(([a, b]) => u > a - 1 && u < b + 1) && Math.abs(solved.y[k]! - ground[k]!) > .15) open.push({ from: u, to: u, min: ground[k]! - .15, max: ground[k]! + .05 });
     }
     if (open.length) { const down = solveHeights(d.us, ground, [...rules, ...beside, ...reachable, ...open], MAX_GRADE[kind]); if (down.grade <= Math.max(OPEN_GRADE, solved.grade * 1.05)) { solved = down; rules.push(...open); } }
+    // The outside of a skew ramp can hang over a lower street without
+    // its centreline crossing that street. Give its slab the same clearance
+    // as a mapped bridge, provided the approaches still fit.
+    if (kind === 'ramp') {
+      const spans: HeightRule[] = [];
+      d.rows.forEach((row, k) => {
+        if (row.beside || row.right - row.left < 1) return;
+        for (const o of [row.left, row.right]) for (const hit of index.at(row.x + row.nx * o, row.z + row.nz * o, .4)) {
+          if (hit.plan.spec.kind !== 'road' || hit.plan.spec.id === d.spec.startsOn || hit.plan.spec.id === d.spec.endsOn) continue;
+          const gap = solved.y[k]! - hit.y;
+          if (gap > 2.6 && gap < deck + 3.2) spans.push({ from: row.u - 3, to: row.u + 3, min: hit.y + LINK_CLEARANCE_M + deck });
+        }
+      });
+      if (spans.length) {
+        const raised = solveHeights(d.us, ground, [...rules, ...beside, ...reachable, ...spans], MAX_GRADE[kind]);
+        if (raised.grade <= Math.max(.12, solved.grade)) { solved = raised; rules.push(...spans); }
+      }
+    }
     if (beside.length) {
       const from = beside[0]!.from, to = beside.at(-1)!.to;
       if (beside === above) d.bridges.push([from - 8, to + 8]); else d.bridges = d.bridges.filter(([a, b]) => beside.every(r => r.from < a || r.from > b));
@@ -836,6 +854,16 @@ const boxOf = (p: ReadonlyArray<{ x: number; z: number }>): Box => p.reduce<Box>
 const apart = (a: Box, b: Box) => a[0] > b[1] || b[0] > a[1] || a[2] > b[3] || b[2] > a[3];
 function pairCrossings(route: WorldRoute, drafts: readonly Draft[]): Crossing[] {
   const out: Crossing[] = [], boxes = drafts.map(d => boxOf(d.path)), xs = drafts.map(d => Float64Array.from(d.path, q => q.x)), zs = drafts.map(d => Float64Array.from(d.path, q => q.z));
+  // A layer tag often covers an entire divided road, even where its
+  // bridge ended hundreds of metres ago. At a shared junction the second
+  // carriageway is reached at grade too, unless a deck actually crosses.
+  const byId = new Map(drafts.map(d => [d.spec.id, d.spec]));
+  const acrossJunction = (a: Draft, b: Draft, u: number) => {
+    const id = u < 30 ? a.spec.startsOn : u > a.us.at(-1)! - 30 ? a.spec.endsOn : undefined;
+    const host = id && byId.get(id);
+    return host && host.kind === 'road' && b.spec.kind === 'road' && host.oneway && b.spec.oneway &&
+      host.name && host.name === b.spec.name && host.level === b.spec.level;
+  };
   /** Longest step of each path. */
   const longest = drafts.map(d => Math.max(.5, ...d.path.map((q, i) => i ? flatM(q.x - d.path[i - 1]!.x, q.z - d.path[i - 1]!.z) : 0)) + 1e-6);
   for (let i = 0; i < drafts.length; i++) for (let j = i + 1; j < drafts.length; j++) {
@@ -861,7 +889,7 @@ function pairCrossings(route: WorldRoute, drafts: readonly Draft[]): Crossing[] 
       if (a.rows[k]!.beside && b.rows[m]!.beside) continue;
       const onA = a.bridges.some(([x, y]) => ua > x - 6 && ua < y + 6), onB = b.bridges.some(([x, y]) => ub > x - 6 && ub < y + 6);
       // Neither on a bridge: they meet at grade.
-      if (!onA && !onB && a.spec.level === b.spec.level) continue;
+      if (!onA && !onB && (a.spec.level === b.spec.level || acrossJunction(a, b, ua) || acrossJunction(b, a, ub))) continue;
       // A lane beside the highway is part of it: the other passes over or under both.
       const laneA = a.rows[k]!.beside, laneB = b.rows[m]!.beside;
       if (laneA || laneB) { const under = !(laneA ? onB : onA) && highwayBridgeAt(route, (laneA ? a.rows[k]! : b.rows[m]!).s); out.push({ a, b, ua, ub, over: laneA === under ? 1 : -1 }); continue; }
