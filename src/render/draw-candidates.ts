@@ -1,4 +1,6 @@
 import {SmartArray} from '@babylonjs/core/Misc/smartArray';
+import {Camera} from '@babylonjs/core/Cameras/camera';
+import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {ISmartArrayLike} from '@babylonjs/core/Misc/smartArray';
 import type {AbstractMesh} from '@babylonjs/core/Meshes/abstractMesh';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
@@ -11,6 +13,22 @@ export interface DrawPlace {readonly x:number;readonly z:number;readonly radiusM
 const CORNER_REACH=3;
 
 /**
+ * The route uses a single null LOD for things which disappear beyond a set
+ * distance (draw-range.ts). Compare the same centre as Mesh.getLOD, without
+ * making a Vector3 for every test. Call only with current world bounds.
+ */
+export function beyondDrawRange(mesh:AbstractMesh,camera:Camera):boolean{
+ if(!(mesh instanceof Mesh)||!mesh.hasLODLevels||mesh.useLODScreenCoverage||mesh.onLODLevelSelection!=null||
+    camera.mode!==Camera.PERSPECTIVE_CAMERA||mesh.getScene().customLODSelector!=null)return false;
+ const levels=mesh.getLODLevels();
+ if(levels.length!==1||levels[0]!.mesh!==null)return false;
+ const limit=levels[0]!.distanceOrScreenCoverage,c=mesh.getBoundingInfo().boundingSphere.centerWorld,eye=camera.globalPosition;
+ const x=c.x-eye.x,y=c.y-eye.y,z=c.z-eye.z;
+ // Babylon keeps the mesh at the exact limit, including rounding of the square root.
+ return Math.sqrt(x*x+y*y+z*z)>limit;
+}
+
+/**
  * Hands Babylon only the meshes the camera could draw.
  *
  * Babylon otherwise visits every mesh in the scene on every frame: it checks that the mesh is ready,
@@ -18,7 +36,8 @@ const CORNER_REACH=3;
  * All the fuel stops from Horseshoe Bay to Banff are loaded at once, sparks and smoke wait hidden for a
  * crash, and small parts of far cars are switched off. This leaves out the ones that Babylon would leave
  * out itself, before that work: hidden meshes, meshes on another camera's layer, and places whose nearest
- * edge is past the camera's far plane. Everything else still goes through Babylon's own test, so the
+ * edge is past the camera's far plane. Streamed tile meshes have current bounds even before the
+ * engine visits them, so reject distant and off-screen ones here too. Everything else still goes through Babylon's own test, so the
  * picture is the same. Shadows, mirrors and the far view keep lists of their own and do not use this one.
  */
 export class DrawCandidates {
@@ -42,8 +61,16 @@ export class DrawCandidates {
   const mask=camera.layerMask;candidates.reset();
   // Babylon tells of a new mesh a moment later, so the count tells of those made in this very frame.
   if(!this.around||this.known!==scene.meshes.length){this.around=scene.meshes.filter(mesh=>!beyond.has(mesh));this.known=scene.meshes.length;}
-  const around=this.around;
-  for(let i=0;i<around.length;i++){const mesh=around[i]!;if(mesh.isVisible&&mesh.visibility>0&&(mesh.layerMask&mask)!==0&&mesh.isEnabled())candidates.push(mesh);}
+  const around=this.around,planes=scene.skipFrustumClipping||scene.customLODSelector!=null?null:scene.frustumPlanes;
+  for(let i=0;i<around.length;i++){
+   const mesh=around[i]!;
+   if(!mesh.isVisible||!(mesh.visibility>0)||!(mesh.layerMask&mask)||!mesh.isEnabled())continue;
+   // Always-selected meshes include the pipeline rehearsal. Dynamic objects,
+   // instance sources and their transforms still go through the normal path.
+   if(planes&&mesh.isWorldMatrixFrozen&&!mesh.alwaysSelectAsActiveMesh&&!mesh.infiniteDistance&&!mesh.hasInstances&&!mesh.actionManager&&
+      (!mesh.getBoundingInfo().boundingSphere.isInFrustum(planes)||beyondDrawRange(mesh,camera)))continue;
+   candidates.push(mesh);
+  }
   return candidates;
  }
  private refreshPlaces(eye:{x:number;z:number},reachM:number):void{
