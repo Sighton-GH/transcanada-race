@@ -26,9 +26,8 @@ describe('the drawn ground', () => {
       expect(audit.overPavement, where).toBe(0);
       expect(audit.needles, where).toBeLessThan(3);
       expect(audit.flatM2, where).toBe(0);
-      // Ends of verges and of the slopes at the road's edges, a few decimetres high, most of them where the ramps by the
-      // Cassiar Tunnel cross. Before the ground was one surface this was 1-6 km a tile.
-      expect(audit.openEdgeM, where).toBeLessThan(180);
+      // Ends of verges, a few decimetres high. Before the ground was one surface this was 1-6 km a tile.
+      expect(audit.openEdgeM, where).toBeLessThan(150);
       expect(audit.terrainTriangles).toBeLessThan(60_000);
     }
   }, 60_000);

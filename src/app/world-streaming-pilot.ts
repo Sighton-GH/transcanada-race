@@ -347,7 +347,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
     road.accountedBytes = surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes;
   }
   yield;
-  const interchangeStructure = plans.length || linkPlans(route, interval[0], interval[1]).length ? addInterchanges(route, anchor, interval, plans, road, terrain) : null;
+  const interchangeStructure = plans.length || linkPlans(route, interval[0], interval[1]).length ? addInterchanges(route, anchor, interval, plans, road, terrain, shoulder) : null;
   mark?.('structure:end');
   yield;
   // Overpasses and the covered tunnel (highway-structures.ts): deck pavement joins the road,
@@ -405,7 +405,7 @@ function roadsideOpenings(route: WorldRoute, plans: ReturnType<typeof interchang
  * paint rides along as road overlays. Returns the bridge concrete, which joins the tile's
  * structure surface (drawn and collided with it).
  */
-function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
+function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease, shoulder: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
   // Real ramps and roads where they are mapped (road-links.ts), the modelled diamonds elsewhere.
   const pieces = (plans?.length ? buildInterchangeTile : buildLinkTile)({ route, anchor, interval, plans, ...(terrain.groundCoordinates ? { groundCoordinates: terrain.groundCoordinates } : {}), terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
   const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
@@ -423,6 +423,18 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   if (terrain.mesh.indices.some((v, i, all) => i % 3 === 0 && v === all[i + 1])) { const kept: number[] = [], own = terrain.mesh.indices; for (let i = 0; i + 2 < own.length; i += 3) if (own[i] !== own[i + 1]) kept.push(own[i]!, own[i + 1]!, own[i + 2]!); terrain.mesh = { ...terrain.mesh, indices: Uint32Array.from(kept) }; }
   // Its own object: with no ramp pavement to append, `road.mesh` stays the same one and would end up holding itself.
   const paint = { ...road.mesh };
+  // Side-road slopes at a mouth can overlap the last strip of
+  // through pavement, especially where the highway is banked.
+  const highway = new SurfaceSampler([road.mesh, shoulder.mesh], 12);
+  const bank = pieces.skirts.positions;
+  for (let i = 0; i < bank.length; i += 3) {
+    const x = bank[i]!, z = bank[i + 2]!, y = bank[i + 1]!;
+    // Leave room for the triangle spanning the edge as well as its vertices.
+    const h = highway.sample(x, z, y - 4.5, y - .003) ??
+      highway.sample(x + .6, z, y - 4.5, y - .03) ?? highway.sample(x - .6, z, y - 4.5, y - .03) ??
+      highway.sample(x, z + .6, y - 4.5, y - .03) ?? highway.sample(x, z - .6, y - 4.5, y - .03);
+    if (h && y > h.height + .003) bank[i + 1] = h.height - .085;
+  }
   append(road, pieces.road, pieces.road.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
