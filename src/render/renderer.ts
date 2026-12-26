@@ -125,6 +125,7 @@ export class GameRenderer {
   // The last patch of grass can leave a mirror before the next arrives. Keep
   // compiled variants in the engine cache across mesh disposal until shutdown.
   Effect.PersistentMode=true;
+  engine.onBeforeShaderCompilationObservable.add(()=>{this.shadersCompiled++;});
   checkReadyNowAndThen();this.engine=engine;this.api=api;this.fallbackReason=reason;this.settings=settings;freeDecodedPictures(engine);this.scene=new Scene(engine);const scene=this.scene;this.light=SceneLight.of(scene);
   const context=api==='WebGL 2'?canvas.getContext('webgl2'):null;this.frameQueue=context?new WebGLFrameQueue(context):null;
   scene.clearColor=new Color4(.57,.7,.78,1);scene.ambientColor=new Color3(.24,.27,.3);scene.fogMode=Scene.FOGMODE_NONE;
@@ -288,6 +289,11 @@ export class GameRenderer {
   });
   const task=Promise.race([preparing,cancelled]).finally(()=>{stopObserving();signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=false;this.warmupTask=null;}});this.warmupTask=task;return task;
  }
+ private shadersCompiled=0;
+ /** Shaders, and on WebGPU the pipelines made from them, built so far: each can hold a frame up (src/app/stop-report.ts). */
+ get shadersBuilt():number{const cache=(this.engine as unknown as {_cacheRenderPipeline?:{constructor:{NumCacheMiss?:number}}})._cacheRenderPipeline;return this.shadersCompiled+(cache?.constructor.NumCacheMiss??0);}
+ /** The graphics card as the browser names it; WebGPU gives no more than the maker and the family. */
+ get graphicsCard():string{if(this.engine instanceof Engine)return this.engine.getGlInfo().renderer;const info=(this.engine as unknown as {getInfo?():{vendor:string;renderer:string;version:string}}).getInfo?.();return info?[info.vendor,info.renderer,info.version].filter(text=>text&&!text.startsWith('unknown')).join(' ')||'not named by the browser':'not named by the browser';}
  private readonly preparedPasses=new WeakMap<CockpitMirrors,number>();
  /** Exercise reversed winding, clip planes and the actual samples before the clock
   * starts. Restore the live pose before yielding to input or a pending update. */

@@ -415,7 +415,8 @@ describe('lifecycle and reachable interactions',()=>{
   time.advance(20);pulse();
   expect(clock).toMatchObject({totalSteps:28,stalls:1,paused:true,lastStall:{elapsedMs:2020,previousMs:1000,nowMs:3020,source:'timer-presentation-age'}});
   expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
-  expect(document.querySelector('#overlay')?.textContent).toContain('The simulation was interrupted. Your car and the race clock are paused.');
+  expect(document.querySelector('.pause-reason')?.textContent).toMatch(/^The game froze for 2\.0 seconds\. The game itself kept running, but the browser asked for no new picture\..*race clock stopped with it, so nothing is lost\. Choose Continue driving/);
+  expect(document.querySelector('.stop-details pre')?.textContent).toMatch(/Froze: 2020 ms, noticed by timer-presentation-age; the page itself stood still for 0 ms/);
   for(let i=0;i<3;i++){time.advance(20);pulse();}
   expect(clock.totalSteps).toBe(28);
  });
@@ -434,7 +435,7 @@ describe('lifecycle and reachable interactions',()=>{
   expect(clock).toMatchObject({stalls:1,paused:true,lastStall:{elapsedMs:2001,previousMs:1010,nowMs:3011,source:'simulation-clock'}});
   expect(h.game.diagnostics().stallContext?.recentCallbacks).toEqual([{startedMs:1010,finishedMs:1010,steps:1}]);
   expect(h.game.campaign.paused).toBe(true);expect(h.get('mode')).toBe('paused');expect(timers.callbacks.size).toBe(0);
-  expect(document.querySelector('#overlay')?.textContent).toContain('The simulation was interrupted. Your car and the race clock are paused.');
+  expect(document.querySelector('.pause-reason')?.textContent).toMatch(/^The game froze for 2\.0 seconds\. The cause is not known\./);
  });
  it('does not accumulate simulation timers across interrupted warmup, repeated resume or checkpoint restart',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;

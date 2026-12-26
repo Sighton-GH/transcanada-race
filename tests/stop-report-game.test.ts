@@ -1,0 +1,35 @@
+// @vitest-environment happy-dom
+import { beforeEach, expect, it, vi } from 'vitest';
+import { drive, realGame, rendererStub } from './support/real-game';
+
+// Every way a drive stops by itself, through the real game class (tests/support/real-game.ts): what it says, and the details under it.
+const mocks = vi.hoisted(() => ({ create: vi.fn() }));
+vi.mock('../src/render/renderer', () => ({ GameRenderer: { create: mocks.create } }));
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} dispose = async () => undefined; } }));
+beforeEach(() => {
+  localStorage.clear(); vi.spyOn(console, 'warn').mockImplementation(() => undefined); vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));
+});
+const said = () => document.querySelector('.pause-reason')!.textContent!, details = () => document.querySelector('.stop-details pre')?.textContent ?? '';
+
+it('says why the drive stopped for each kind of stop, and forgets it when the drive goes on', async () => {
+  const { game } = await realGame(); await game.action('new'); document.querySelector<HTMLSelectElement>('#start-mode')!.value = 'free-drive'; await game.action('begin'); await drive(game, 60);
+  // A road request that never ends, and one that ends in an error.
+  const pilot = game.streamingPilot, ready = vi.spyOn(pilot, 'readiness').mockReturnValue({ ready: false, requiredTileIds: ['tile-7'], missingTileIds: ['tile-7'] } as never);
+  const ask = vi.spyOn(game, 'requestedHandoff').mockImplementation(() => game.handoffRequest = { promise: new Promise(() => undefined), tileIds: ['tile-7'], inFlight: true, error: null });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); expect(game.step(1 / 120)).toBe(false); await vi.advanceTimersByTimeAsync(15_100); vi.useRealTimers();
+  expect(game.mode).toBe('paused'); expect(said()).toMatch(/did not finish loading within 15 seconds.*safe/); expect(details()).toMatch(/Drive: Freeplay, .* km 0\.\d\d/); expect(details()).toMatch(/Road asked for: tile-7, on its way/); expect(details()).toMatch(/Browser: /);
+  // The pause menu opened again from Settings still has them.
+  await game.action('settings'); await game.action('close'); expect(details()).toMatch(/tile-7/);
+  ready.mockRestore(); ask.mockRestore(); await game.action('resume'); expect(game.mode).toBe('driving'); game.pause(); expect(details()).toBe(''); await game.action('resume');
+
+  vi.spyOn(pilot, 'readiness').mockReturnValue({ ready: false, requiredTileIds: ['tile-8'], missingTileIds: ['tile-8'] } as never); vi.spyOn(game, 'requestedHandoff').mockImplementation(() => game.handoffRequest = { promise: Promise.resolve(), tileIds: ['tile-8'], inFlight: false, error: 'HTTP 503' });
+  expect(game.step(1 / 120)).toBe(false); await vi.waitFor(() => expect(game.mode).toBe('paused')); expect(said()).toMatch(/^Road ahead is unavailable\. HTTP 503/); expect(details()).toMatch(/Error: HTTP 503/);
+  vi.mocked(pilot.readiness).mockRestore(); vi.mocked(game.requestedHandoff).mockRestore(); await game.action('resume'); expect(game.mode).toBe('driving');
+
+  await game.action('camera'); game.fail(new Error('WebGL context lost while presenting.')); expect(said()).toMatch(/graphics driver took the graphics card away.*Your drive is safe/); expect(details()).toMatch(/Just before: .*camera changed to cockpit/); expect(details()).toMatch(/context lost while presenting/);
+  await game.action('resume'); expect(game.mode).toBe('driving');
+
+  game.fail(new TypeError('x is undefined')); expect(document.querySelector('#dialog-title')!.textContent).toBe('The game ran into an error.'); expect(details()).toMatch(/Error: TypeError: x is undefined\nStack: /); expect(details()).toMatch(/km 0\.\d\d/);
+  await game.dispose();
+}, 60_000);

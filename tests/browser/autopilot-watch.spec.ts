@@ -8,11 +8,11 @@ test.afterEach(async({page},info)=>{await attachStartupOnFailure(page,info);});
 const telemetry=(page:Page)=>page.evaluate(()=>window.__tcr.driveTelemetry());
 /**
  * A slow headless renderer can miss a frame by more than 250 ms, and the game then pauses with "The
- * simulation was interrupted" (the stall guard, covered by game.spec.ts). This test is about watch
+ * game froze" (the stall guard, covered by game.spec.ts). This test is about watch
  * mode, so it presses Continue driving as a player would and counts it; any other pause fails.
  */
 async function keepDriving(page:Page,resumes:{count:number}){
- const state=await telemetry(page);if(!state.paused||!await page.getByText('The simulation was interrupted').isVisible())return state;
+ const state=await telemetry(page);if(!state.paused||!await page.getByText('The game froze for').isVisible())return state;
  await page.getByRole('button',{name:/Continue driving/}).click();resumes.count++;
  await expect.poll(async()=>(await telemetry(page)).paused).toBe(false);
  return telemetry(page);
