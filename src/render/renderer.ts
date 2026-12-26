@@ -347,8 +347,9 @@ export class GameRenderer {
   })();return this.actorCompilation;
  }
  private drawFrame(){
-  // The rehearsal can draw directly, without a visual update in between.
-  if(this.world?.forest)this.world.forest.singleView=!this.warming&&(this.mode==='chase'||this.mode==='watch');
+  // Mirrors select their own trees. The rehearsal needs the whole set and
+  // can draw directly, without a visual update in between.
+  if(this.world?.forest)this.world.forest.singleView=!this.warming&&(this.mode==='chase'||this.mode==='watch'||this.mode==='cockpit');
   const start=performance.now();this.engine._drawCalls.fetchNewFrame();this.engine.beginFrame();try{this.scene.render();}finally{this.engine.endFrame();this.drawTrace.push({mode:this.mode,cpuMs:performance.now()-start,atMs:performance.now()});if(this.drawTrace.length>64)this.drawTrace.shift();}}
  async profile(assertPaused:()=>void){
   assertPaused();if(this.profiling||this.warming)throw new Error('Renderer is already preparing another operation.');this.profiling=true;

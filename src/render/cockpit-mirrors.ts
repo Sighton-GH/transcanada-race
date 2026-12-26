@@ -12,6 +12,7 @@ import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
 import type { CarMirrorSurface } from './car';
 import { beyondDrawRange } from './draw-candidates';
+import { mirrorTrees } from './look/forest';
 
 const MIN_RESOLUTION = 16;
 const MAX_RESOLUTION = 1024;
@@ -56,7 +57,7 @@ class MirrorCandidates {
     ready.length = 0;
     for (let i = 0; i < length; i++) {
       const mesh = source[i];
-      if (!mesh || mesh.isBlocked || !mesh.isVisible || !mesh.isEnabled() || !mesh.subMeshes?.length) continue;
+      if (!mesh || mesh.isBlocked || (!mesh.isVisible && !mesh.alwaysSelectAsActiveMesh) || !mesh.isEnabled() || !mesh.subMeshes?.length) continue;
       if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
         // The scene tests LOD before the forward frustum. A visit this frame
         // already refreshed the transform even for a car behind the driver.
@@ -127,7 +128,11 @@ class EyeMirrorTexture extends MirrorTexture {
         this.getRenderHeight() * (Math.abs(p[5]!) + Math.abs(p[9]!) + 1),
       );
       for (let index = 0; index < ready.length; index++) {
-        const mesh = ready[index]!;
+        const source = ready[index]!;
+        // A tree behind the driver can be the only visible instance of its
+        // species here. Ask for this crop before applying forward visibility.
+        const mesh = planes && source.alwaysSelectAsActiveMesh ? mirrorTrees(source, this, this.mirroredEye, planes) : source;
+        if (!mesh?.isVisible) continue;
         if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
           if (planes && !mesh.isInFrustum(planes)) continue;
           const bounds = mesh.getBoundingInfo();

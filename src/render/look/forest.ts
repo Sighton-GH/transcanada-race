@@ -8,6 +8,9 @@ import {treeBounds,withinReach,type TreeBounds} from './tree-bounds';
  * compiles nothing and loads nothing.
  */
 import {Frustum} from '@babylonjs/core/Maths/math.frustum';
+import type {Plane} from '@babylonjs/core/Maths/math.plane';
+import type {AbstractMesh} from '@babylonjs/core/Meshes/abstractMesh';
+import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
@@ -146,7 +149,16 @@ const CHOOSE_M=10,ASIDE_M=2,STEP_AT_MOST_M=3;
 /** How fast the change-over between model and picture moves, metres for each metre the camera goes and metres a frame; and how many models more than usual may stand meanwhile. */
 const REACH_PACE=.2,REACH_CREEP_M=.05,NEAR_SPARE=2;
 type TreeBuffers=[string,Float32Array,number][];
-interface NearModel {readonly mesh:Mesh;batch?:{trees:ForestTree[];data:TreeBuffers}}
+interface NearModel {readonly mesh:Mesh;readonly radius:number;readonly bottom:number;readonly top:number;batch?:{trees:ForestTree[];data:TreeBuffers}}
+interface MirrorStand {mesh:Mesh;data:TreeBuffers;trees:ForestTree[];revision:number;selection:number}
+interface MirrorView {stands:(MirrorStand|undefined)[];dispose():void}
+type MirrorCull=(mirror:BaseTexture,eye:Vector3,planes:readonly Plane[])=>Mesh|null;
+const mirrorCull=new WeakMap<AbstractMesh,MirrorCull>();
+/** Called with the actual cropped reflection, before rejecting a mesh hidden from the driver's forward view. */
+export function mirrorTrees(mesh:AbstractMesh,mirror:BaseTexture,eye:Vector3,planes:readonly Plane[]):AbstractMesh|null{
+ const cull=mirrorCull.get(mesh);
+ return cull?cull(mirror,eye,planes):mesh;
+}
 /** Reserve space in powers of two. The draw count and the upload are always limited to live instances. */
 function treeBuffers(count:number):TreeBuffers{
  const room=Math.max(4,2**Math.ceil(Math.log2(count)));
@@ -214,10 +226,79 @@ export class Forest {
  private detail=0;private half:boolean|null=null;private look:SceneryLook='summer';private lon=-122;/** Where the near models were chosen, and the way the camera was going (nothing: it stood). */
  private at:{x:number;z:number;azimuth:number;goX:number;goZ:number}|null=null;private reachTo=0;private mostReach=0;private eye:{x:number;z:number}|null=null;private disposed=false;
  private readonly sheets:Texture[]=[];
- /** Pack the visible trees at the start of each existing species buffer.
-  * Keep the full selection, identity and fall matrices, including trees
-  * behind the camera. A turn can expose those again on the next frame.
-  * Warmup and mirrors always receive the full selection. */
+ /** A swept crown including boughs, the ground tilt, wind, and rounding at either end of the route.
+  * Falling trunks can point any way. Keep those until a new selection removes them. */
+ private inView(t:ForestTree,model:NearModel,eye:Vector3,planes:readonly Plane[]):boolean{
+  if(this.leaning.has(t))return true;
+  const origin=this.parent.position,x=t.x+origin.x,y=t.y+origin.y-.05,z=t.z+origin.z;
+  const scale=t.heightM/MODEL_HEIGHT_M,h=TREE_TABLE[t.model]!.heightM*scale,reach=this.state.nearReachM;
+  if(reach>1&&(x-eye.x)**2+(z-eye.z)**2>(reach*CHANGE_ENDS*nearReachOf(h)+.5)**2)return false;
+  const lean=this.state.lean,high=model.top*scale,radius=(model.radius*t.widthScale-model.bottom)*scale+1+.01*high;
+  for(let i=0;i<planes.length;i++){
+   const {normal:n,d}=planes[i]!;
+   if(n.x*x+n.y*y+n.z*z+d+Math.max(0,(n.y+n.x*lean.x+n.z*lean.z)*high)<-radius)return false;
+  }
+  return true;
+ }
+ private readonly mirrors=new Map<BaseTexture,MirrorView>();
+ private readonly slots:number[]=[];
+ private selection=0;
+ private mirrorView(texture:BaseTexture):MirrorView{
+  const known=this.mirrors.get(texture);if(known)return known;
+  const stands:(MirrorStand|undefined)[]=[];
+  const dispose=()=>{
+   texture.onDisposeObservable.removeCallback(dispose);
+   for(const stand of stands)stand?.mesh.dispose();
+   this.mirrors.delete(texture);
+  };
+  texture.onDisposeObservable.add(dispose);
+  const view={stands,dispose};this.mirrors.set(texture,view);return view;
+ }
+ /** WebGPU can submit the driver and all reflections together. Share the model geometry, but keep
+  * independent instance buffers so one upload cannot overwrite another pass's pending draw. */
+ private mirrorMesh(source:Mesh):Mesh{
+  const mesh=this.scene._executeWithBlockedEntityCollection(true,()=>new Mesh(source.name,this.scene));
+  mesh.parent=this.parent;mesh.material=source.material;mesh.isPickable=false;mesh.receiveShadows=false;
+  mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;
+  for(const kind of [VertexBuffer.PositionKind,VertexBuffer.NormalKind,'treeAt','treePart']){
+   const buffer=source.getVertexBuffer(kind)!;
+   mesh.setVerticesBuffer(buffer.getWrapperBuffer().createVertexBuffer(kind,0,buffer.getSize()));
+  }
+  const indices=source.geometry!.getIndexBuffer()!;
+  indices.references++; // Each geometry releases one reference at disposal.
+  mesh.setIndexBuffer(indices,source.getTotalVertices(),source.getTotalIndices(),indices.is32Bits);
+  return mesh;
+ }
+ private reflected(index:number,model:NearModel,texture:BaseTexture,eye:Vector3,planes:readonly Plane[]):Mesh|null{
+  // Rehearsal draws the complete source, with exactly the same vertex layout, material and render target.
+  if(!this.singleView||!model.batch)return model.mesh;
+  const {trees,data:source}=model.batch,slots=this.slots;slots.length=0;
+  for(let i=0;i<trees.length;i++)if(this.inView(trees[i]!,model,eye,planes))slots.push(i);
+  const count=slots.length;if(!count)return null;
+  const {stands}=this.mirrorView(texture);
+  const previous=stands[index];
+  const stand:MirrorStand=previous&&previous.data[0]![1].length>=count*16?previous:
+   (stands[index]={mesh:previous?.mesh??this.mirrorMesh(model.mesh),data:treeBuffers(count),trees:[],revision:-1,selection:-1});
+  const {mesh,data,trees:seen}=stand;
+  if(stand.selection===this.selection&&stand.revision===fallRevision&&seen.length===count){
+   let same=true;
+   for(let i=0;i<count;i++)if(seen[i]!==trees[slots[i]!]){same=false;break;}
+   if(same)return mesh;
+  }
+  stand.revision=fallRevision;stand.selection=this.selection;seen.length=count;
+  for(let i=0;i<count;i++)seen[i]=trees[slots[i]!]!;
+  for(let k=0;k<data.length;k++){
+   const [,out,stride]=data[k]!,input=source[k]![1];
+   for(let i=0;i<count;i++){
+    const a=slots[i]!*stride,b=i*stride;
+    for(let j=0;j<stride;j++)out[b+j]=input[a+j]!;
+   }
+  }
+  sendTrees(mesh,data,count,stand!==previous);
+  return mesh;
+ }
+ /** Pack the visible trees at the start of each existing species buffer. Keep the full selection,
+  * identity and fall matrices for reflections, rehearsal and camera turns. */
  private readonly beforeDraw=()=>{
   const camera=this.scene.activeCamera;
   const planes=this.singleView&&camera?this.planes:null;
@@ -225,8 +306,6 @@ export class Forest {
    camera.getViewMatrix().multiplyToRef(camera.getProjectionMatrix(),this.viewProjection);
    Frustum.GetPlanesToRef(this.viewProjection,planes,this.scene.getEngine().isNDCHalfZRange);
   }
-  const lean=this.state.lean;
-  const origin=this.parent.position;
   for(const model of this.models){
    if(!model?.batch||!model.mesh.isEnabled(false))continue;
    const {mesh,batch:{trees,data}}=model;
@@ -234,16 +313,7 @@ export class Forest {
    if(!planes||!camera)count=trees.length;
    else for(let i=0;i<trees.length;i++){
     const t=trees[i]!;
-    if(!this.leaning.has(t)){
-     const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M;
-     const h=row.heightM*scale,w=row.widthM*scale*t.widthScale*.75+2;
-     const x=t.x+origin.x,y=t.y+origin.y,z=t.z+origin.z;
-     // The selection extends ahead of the car, beyond the last pixel
-     // the near shader can show. Keep those trees ready in the buffer.
-     const reach=this.state.nearReachM;
-     if(reach>1&&(x-camera.globalPosition.x)**2+(z-camera.globalPosition.z)**2>(reach*CHANGE_ENDS*nearReachOf(h)+.5)**2)continue;
-     if(planes.some(({normal:n,d})=>n.x*x+n.y*y+n.z*z+d+Math.max(0,(n.y+n.x*lean.x+n.z*lean.z)*h)<-w))continue;
-    }
+    if(!this.inView(t,model,camera.globalPosition,planes))continue;
     if(count!==i){
      const other=trees[count]!;
      trees[count]=t;trees[i]=other;this.nearAt.set(t,count);this.nearAt.set(other,i);
@@ -411,15 +481,21 @@ export class Forest {
  private model(index:number):NearModel|undefined{
   if(!this.bytes)return undefined;const known=this.models[index];if(known)return known;
   const row=TREE_TABLE[index]!,[from,count]=row.vertices,view=new DataView(this.bytes),position=new Float32Array(count*3),normal=new Float32Array(count*3),at=new Float32Array(count*2),part=new Float32Array(count*4);
+  let radius2=0,bottom=0,top=0;
   for(let i=0;i<count;i++){
    const o=from+i*24;for(let k=0;k<3;k++){position[i*3+k]=view.getFloat32(o+k*4,true);normal[i*3+k]=view.getInt8(o+12+k)/127;}
+   radius2=Math.max(radius2,position[i*3]!**2+position[i*3+2]!**2);
+   bottom=Math.min(bottom,position[i*3+1]!);top=Math.max(top,position[i*3+1]!);
    at[i*2]=view.getUint16(o+16,true)/65535;at[i*2+1]=view.getUint16(o+18,true)/65535;part.set([view.getUint8(o+20)/255,view.getUint8(o+21)/255,view.getUint8(o+22)/255,view.getUint8(o+15)/255],i*4);
   }
   const indices=new Uint16Array(this.bytes.slice(row.indices[0],row.indices[0]+row.indices[1]*2)),mesh=new Mesh('forest-near-'+row.key,this.scene),engine=this.scene.getEngine();
   mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);mesh.setVerticesData(VertexBuffer.NormalKind,normal,false,3);mesh.setVerticesBuffer(new VertexBuffer(engine,at,'treeAt',false,false,2));mesh.setVerticesBuffer(new VertexBuffer(engine,part,'treePart',false,false,4));mesh.setIndices(indices);
   mesh.parent=this.parent;mesh.material=this.nearMaterial;mesh.isPickable=false;mesh.receiveShadows=false;
   // The per-tree cull is stricter than the enclosing box. Never scan the entire stand again to build that box.
-  mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.setEnabled(false);return this.models[index]={mesh};
+  mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.setEnabled(false);
+  const model={mesh,radius:Math.sqrt(radius2),bottom,top};
+  mirrorCull.set(mesh,(texture,eye,planes)=>this.reflected(index,model,texture,eye,planes));
+  return this.models[index]=model;
  }
  /**
   * Once a frame, before drawing. `eye` and `car` are in scene metres, `origin` is the floating origin (what to add for the
@@ -440,6 +516,7 @@ export class Forest {
   const pace=REACH_PACE*moved+REACH_CREEP_M;s.nearReachM=Math.min(this.reachTo===0?0:this.mostReach,s.nearReachM+clamp(this.reachTo-s.nearReachM,-pace,pace));if(this.reachTo-s.nearReachM>level.nearM*.6)s.nearReachM=this.reachTo;
  }
  private choose(x:number,z:number,level:typeof FOREST_LEVELS[number],azimuth:number,sunY:number):void{
+  this.selection++;
   // `d` is how near a tree can come, by its own measure of far (nearReachOf), before the next choice: whatever can come within reach by then gets its model now.
   const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS;
   const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&(!this.leaning.has(t)||this.grounded.has(t)))cast.push({t,d});}};
@@ -505,6 +582,7 @@ export class Forest {
  }
  dispose():void{
   this.scene.onBeforeRenderObservable.removeCallback(this.beforeDraw);
+  for(const view of this.mirrors.values())view.dispose();
   this.disposed=true;this.verge.dispose();this.close.dispose();for(const id of [...this.tiles.keys()])this.removeTile(id);this.planted.mesh.dispose();this.shadowMesh.dispose();for(const m of this.models)m?.mesh.dispose();
   for(const t of this.sheets)t.dispose();for(const m of this.materials)m.dispose();this.sheets.length=0;
  }
