@@ -235,6 +235,10 @@ export const HAZE=`
 `;
 export const LIGHT_UNIFORMS:readonly string[]=UNIFORMS;
 const EYE='slEyeToken';
+// Babylon asks for all the code once per plugin installation and again for each injection point.
+// Share translations by the choices that affect the source, never by a mesh, scene or streamed tile name.
+const LIGHT_CODE=new Map<string,Record<string,string>>();
+const LIGHT_LAYOUT={ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('\n')+'\n'};
 
 class SceneLightPlugin extends MaterialPluginBase {
  constructor(material:Material){super(material,'SceneLight',90,{SLSOLID:false},true,true);}
@@ -244,27 +248,32 @@ class SceneLightPlugin extends MaterialPluginBase {
  override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
  override getSamplers(samplers:string[]):void{samplers.push('slLamps');}
  override getActiveTextures(textures:BaseTexture[]):void{const light=SceneLight.find(this._material.getScene());if(light)textures.push(light.texture);}
- override getUniforms(){return {ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('\n')+'\n'};}
+ override getUniforms(){return LIGHT_LAYOUT;}
  private sent=-1;private light:SceneLight|undefined;
  override bindForSubMesh(uniforms:UniformBuffer):void{const light=this.light??=SceneLight.find(this._material.getScene());if(!light)return;if(uniforms.useUbo&&this.sent===light.stamp){light.bindPicture(uniforms);return;}this.sent=light.stamp;light.bind(uniforms);}
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   if(shaderType!=='fragment')return null;
-  const wgsl=shaderLanguage===1,pbr=this._material instanceof PBRMaterial,write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
+  const wgsl=shaderLanguage===1,pbr=this._material instanceof PBRMaterial,{name}=this._material;
+  const retro=/line|marking|chevron|arrow/.test(name)?'.35':/sign|delineator|reflector/.test(name)?'.13':'0.';
+  const minimum=!pbr&&/minimum/.test(name),sign=!pbr&&/road-sign-faces/.test(name);
+  const water=!pbr&&/water/.test(name),road=!pbr&&!water&&/asphalt/.test(name);
+  const key=`${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
+  if(known)return known;
+  const write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
    .replaceAll(EYE,wgsl?'scene.vEyePosition.xyz':'vEyePosition.xyz').replaceAll('slPositionToken',wgsl?'fragmentInputs.vPositionW':'vPositionW');
-  const retro=/line|marking|chevron|arrow/.test(this._material.name)?'.35':/sign|delineator|reflector/.test(this._material.name)?'.13':'0.';
   // The Minimum level's materials share their colour with the full ones, where it is linear; other plain colours are as the display shows them.
-  const paint=/minimum/.test(this._material.name)?'if(slPainted>.5){slPaint=baseColor.xyz*baseColor.xyz*diffuseColor;}else{slPaint=slToLinear(baseColor.xyz)*diffuseColor;}':'slPaint=baseColor.xyz*diffuseColor;if(slPainted>.5){slPaint=slPaint*slPaint;}else{slPaint=slToLinear(slPaint);}';
+  const paint=minimum?'if(slPainted>.5){slPaint=baseColor.xyz*baseColor.xyz*diffuseColor;}else{slPaint=slToLinear(baseColor.xyz)*diffuseColor;}':'slPaint=baseColor.xyz*diffuseColor;if(slPainted>.5){slPaint=slPaint*slPaint;}else{slPaint=slToLinear(slPaint);}';
   // Road signs glow faintly in their own colours, as they do for a driver whose lamps reach that far; other glows are as given.
-  const glow=/road-sign-faces/.test(this._material.name)?'slColour=slColour+slPaint*.03;':'if(emissiveColor.x+emissiveColor.y+emissiveColor.z>0.){slColour=slColour+slToLinear(emissiveColor);}';
+  const glow=sign?'slColour=slColour+slPaint*.03;':'if(emissiveColor.x+emissiveColor.y+emissiveColor.z>0.){slColour=slColour+slToLinear(emissiveColor);}';
   // Plain water and wet ground mirror the sky: its haze where they are seen flat, its blue from above, the flatter the more.
-  const water=/water/.test(this._material.name),mirror=pbr||!water&&!/asphalt/.test(this._material.name)?'':`if(${water?'slOpen':'slSun.w*slOpen*slN.y'}>.02){float slBent=1.-clamp(dot(slN,slV),0.,1.);slColour=mix(slColour,mix(slSky.xyz,slHaze.xyz*.85,slBent)*slOpen,${water?'.03+.72*slBent*slBent*slBent':'slSun.w*slN.y*(.02+.55*slBent*slBent*slBent*slBent)'});}`;
+  const mirror=!water&&!road?'':`if(${water?'slOpen':'slSun.w*slOpen*slN.y'}>.02){float slBent=1.-clamp(dot(slN,slV),0.,1.);slColour=mix(slColour,mix(slSky.xyz,slHaze.xyz*.85,slBent)*slOpen,${water?'.03+.72*slBent*slBent*slBent':'slSun.w*slN.y*(.02+.55*slBent*slBent*slBent*slBent)'});}`;
   const declare=(wgsl?'\nvar slLamps: texture_2d<f32>;\n':'\nuniform highp sampler2D slLamps;\n')+globals({slAt:'vec3',slEyeAt:'vec3',slN:'vec3',slV:'vec3',slLampDiffuse:'vec3',slLampSpecular:'vec3',slF0:'vec3',slRough:'float',slOpen:'float',slShade:'float',slColour:'vec3',slLeaf:'float',slRetro:'float',slEmit:'vec3',slBore:'vec4',slBoreAxis:'vec3',slBoreSize:'vec3',slPaint:'vec3',slPainted:'float'},wgsl);
   const code:{[pointName:string]:string}={
    CUSTOM_FRAGMENT_DEFINITIONS:declare+write(LIGHT_FUNCTIONS),
    CUSTOM_FRAGMENT_MAIN_BEGIN:write(`\nslAt=slPositionToken;slEyeAt=${EYE};slOpen=1.;slBore=vec4(0.);if(slSky.w>.5){slOpen=slOpenAt(slAt);}slLampDiffuse=vec3(0.);slLampSpecular=vec3(0.);slF0=vec3(.04);slRough=1.;slShade=1.;slLeaf=0.;slEmit=vec3(0.);slPainted=0.;slRetro=${retro};\n`),
    CUSTOM_FRAGMENT_MAIN_END:write(`\n#ifdef SLSOLID\n// Leaves thin out at their edge by this very channel (alpha to coverage): there it stays what it is.\nif(slEyes.x>0.&&pictureToken.w>.97){pictureToken.w=1.+slEyes.x/max(.05,length(slAt-slEyeAt));}\n#endif\n`).replaceAll('pictureToken',wgsl?'fragmentOutputs.color':'gl_FragColor'),
   };
-  if(pbr)return {...code,
+  if(pbr)Object.assign(code,{
    CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:write(`
 #ifndef UNLIT
 slN=normalW;slV=viewDirectionW;slRough=clamp(roughness,.04,1.);slF0=clearFO;
@@ -300,9 +309,9 @@ finalClearCoatScaled=finalClearCoatScaled*(slSunIn*slGlint);
 #endif
 #endif
 `).replace('clearFO','reflectivityOut.colorReflectanceF0'),
-   CUSTOM_FRAGMENT_BEFORE_FOG:write(`\n{slColour=finalColor.xyz+slEmit;${HAZE}finalColor=vec4(slColour,finalColor.w);}\n`)};
+   CUSTOM_FRAGMENT_BEFORE_FOG:write(`\n{slColour=finalColor.xyz+slEmit;${HAZE}finalColor=vec4(slColour,finalColor.w);}\n`)});
   // The plain material: thrown away and lit again.
-  return {...code,CUSTOM_FRAGMENT_BEFORE_FOG:write(`
+  else Object.assign(code,{CUSTOM_FRAGMENT_BEFORE_FOG:write(`
 {
 #ifdef LIGHT0
 slN=normalize(normalW);slV=viewDirectionW;slShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
@@ -327,6 +336,7 @@ color=vec4(slColour,color.w);
 }
 `),
   // The colour stays linear: Babylon would turn it to display values and straight back, two of the dearest sums of the whole shader.
-  [wgsl?'!color=vec4f\\(toLinearSpaceVec3\\(color\\.rgb\\),color\\.a\\);':'!color\\.rgb=toLinearSpace\\(color\\.rgb\\);']:'/* the colour is linear already */'};
+  [wgsl?'!color=vec4f\\(toLinearSpaceVec3\\(color\\.rgb\\),color\\.a\\);':'!color\\.rgb=toLinearSpace\\(color\\.rgb\\);']:'/* the colour is linear already */'});
+  LIGHT_CODE.set(key,code);return code;
  }
 }

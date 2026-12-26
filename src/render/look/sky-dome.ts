@@ -36,6 +36,7 @@ export interface SkyState {
  /** Where the camera is over the land, metres. */
  readonly x:number;readonly z:number;readonly timeS:number;readonly night:number;/** How much of the sky fog hides, 0 to 1. */readonly fog?:number;
 }
+const SKY_CODE:Record<string,string>[]=[];
 class SkyPlugin extends MaterialPluginBase {
  constructor(material:Material){super(material,'SkyDome',80,undefined,true,true);}
  override getClassName():string{return 'SkyDomePlugin';}
@@ -47,8 +48,9 @@ class SkyPlugin extends MaterialPluginBase {
  override bindForSubMesh(uniforms:UniformBuffer):void{this.dome?.bind(uniforms);}
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   if(shaderType!=='fragment')return null;
+  const index=shaderLanguage===1?1:0,known=SKY_CODE[index];if(known)return known;
   const wgsl=shaderLanguage===1,write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source)).replaceAll('skyAtToken',wgsl?'(fragmentInputs.vPositionW-scene.vEyePosition.xyz)':'(vPositionW-vEyePosition.xyz)').replaceAll('skyPixelToken',wgsl?'fragmentInputs.position.xy':'gl_FragCoord.xy');
-  return {
+  return SKY_CODE[index]={
    CUSTOM_FRAGMENT_DEFINITIONS:(wgsl?'\nvar skyTableSampler: sampler;var skyTable: texture_2d<f32>;var skyNoiseSampler: sampler;var skyNoise: texture_2d<f32>;\n':'\nuniform highp sampler2D skyTable;uniform highp sampler2D skyNoise;\n')+globals({skyOut:'vec3'},wgsl)+write(FUNCTIONS),
    CUSTOM_FRAGMENT_BEFORE_FOG:write(MAIN),
   };
