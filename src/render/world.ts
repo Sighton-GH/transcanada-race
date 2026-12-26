@@ -154,10 +154,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const {samples,positions:rpos,indices:ridx,uvs:ruv}=buildRoadGeometry(route);
  // Streamed surfaces supply their own checked shoulders. The Hope drive also streams tree placement.
  const groundGeometry=buildGroundGeometry(terrainGrid,samples,surfaceMode==='legacy'),{positions:spos,indices:sidx}=groundGeometry.shoulder;
+ const terrainSurface=groundGeometry.surface,terrainTriangles=groundGeometry.terrain.indices.length/3;
  const roadSurface={positions:new Float32Array(rpos),indices:new Uint32Array(ridx)};
  const roadChainageAt=buildRoadChainageSampler(roadSurface,samples.map(sample=>sample.chainage));
  // Only the legacy world stands its signs and trees on this: the streamed one never asks.
- let ownGround:SurfaceSampler|undefined;const groundSampler=()=>ownGround??=new SurfaceSampler([groundGeometry.surface,roadSurface]);
+ let ownGround:SurfaceSampler|undefined;const groundSampler=()=>ownGround??=new SurfaceSampler([terrainSurface,roadSurface]);
  // Every original triangle and metre-scaled UV survives. Smaller bounds let
  // the camera cull distant bends instead of submitting the entire highway.
  const unbindScannedMesh=(mesh:Mesh)=>{for(let i=scannedMeshBindings.length-1;i>=0;i--)if(scannedMeshBindings[i]!.mesh===mesh)scannedMeshBindings.splice(i,1);};
@@ -251,7 +252,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    const hit=sampler.sample(x,z);
    if(!hit)continue;
    const y=hit.height;
-   if(hit.surfaceIndex===1||hit.triangleIndex>=tidx.length/3||y<terrainGrid.waterLevelLocal+2)continue;
+   if(hit.surfaceIndex===1||hit.triangleIndex>=terrainTriangles||y<terrainGrid.waterLevelLocal+2)continue;
    const size=.65+random()*.8,variation=coastalTreeVariation(x,z),width=size*variation.widthScale;
    const leaves=new Float32Array(16);Matrix.Compose(new Vector3(width,size,width),Quaternion.FromEulerAngles(0,random()*.15,0),new Vector3(x,y+10.4*size,z)).copyToArray(leaves,0);
    const trunk=Matrix.Compose(new Vector3(size,size,size),Quaternion.Identity(),new Vector3(x,y+10*size,z)).asArray();
@@ -463,7 +464,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
   snowLook=look;
  };
- return {casters,forest,lamps,root,snow,land,road:roadSurface,terrain:groundGeometry.surface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);things?.setAmbience(sunY);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
+ return {casters,forest,lamps,root,snow,land,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look)=>{buildings.setAmbience(sunY,look);things?.setAmbience(sunY);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
   signAtlas.flush(warming?Infinity:2);
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z});if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);
