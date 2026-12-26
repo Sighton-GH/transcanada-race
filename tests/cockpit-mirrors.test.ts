@@ -359,6 +359,13 @@ describe('cockpit planar mirrors', () => {
       expect(second).toHaveLength(1);
       expect([...first, ...second].sort()).toEqual([0, 2]);
     }
+    // After a hitch both are drawn again, and turns are taken once frames are quick.
+    const took = vi.spyOn(scene.getEngine(), 'getDeltaTime').mockReturnValue(180);
+    expect(frame()).toEqual([0, 2]);
+    expect(frame()).toEqual([0, 2]);
+    took.mockReturnValue(7);
+    expect(frame()).toHaveLength(1);
+    took.mockRestore();
     camera.rotation.y = .04;
     expect(frame()).toEqual([0, 2]);
     expect(frame(16)).toEqual([0, 2]);

@@ -33,6 +33,9 @@ export function mirrorDimming(exposure: number): number {
 
 type ReflectionMaterial = Material & { reflectionTexture: BaseTexture | null };
 
+/** A frame longer than this shows no picture of the frame before in a mirror, milliseconds. */
+const REUSE_UNDER_MS = 100;
+
 class EyeMirrorTexture extends MirrorTexture {
   private readonly eye = Vector3.Zero();
   private readonly eyeDelta = Vector3.Zero();
@@ -137,7 +140,8 @@ class EyeMirrorTexture extends MirrorTexture {
     const scene = this.getScene(), camera = scene?.activeCamera;
     // Only reuse a completed picture from the immediately preceding frame. Head turns,
     // camera cuts, a new texture and the discarded pipeline warm-up need fresh pixels.
-    if (this.defer && scene && camera && this.drawnFrame === scene.getFrameId() - 1 &&
+    // So does a frame that took long: by then the traffic behind has visibly moved.
+    if (this.defer && scene && camera && scene.getEngine().getDeltaTime() < REUSE_UNDER_MS && this.drawnFrame === scene.getFrameId() - 1 &&
       !this.surface.alwaysSelectAsActiveMesh && Vector3.DistanceSquared(this.eye, this.drawnEye) < 25 * 25 &&
       Vector3.Dot(this.mirrorPlane.normal, this.drawnNormal) > .9998) {
       this.setEyeView(camera);
