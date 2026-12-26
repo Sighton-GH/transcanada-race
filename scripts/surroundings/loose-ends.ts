@@ -9,7 +9,7 @@ import type { LandCell } from '../../src/world/land-map';
 import { LAND_CELL_M } from '../../src/world/land-map';
 import { STREETS } from '../../src/world/land-classes';
 import type { WorldRoute } from '../../src/world/route';
-import { Stations, isHighway1, paintedRoad, unpack, type MappedRoad } from './fit-land';
+import { Stations, isHighway1, paintedRoad, unpack, type MappedRoad } from './land-fit';
 
 type XZ = readonly [number, number];
 export interface LooseEnd { /** Chainage in the section, metres. */ s: number; /** Metres from the middle of the highway, negative on the left. */ lateral: number; x: number; z: number; what: 'street' | 'road' | 'ramp'; id: string; /** Metres to the nearest other road ahead of it, Infinity beyond 60. */ gap: number;

@@ -488,8 +488,8 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
   if (spec.meets) for (const row of rows) {
     if (Math.abs(row.u - (spec.meets === 'start' ? 0 : total)) > 40) continue;
     const f = frameAt(route, row.s), p = centre[rows.indexOf(row)]!, side = p.d > (highwaySide(route, p.s, 1).paved + highwaySide(route, p.s, -1).paved) / 2 ? 1 : -1, depth = (highwaySide(route, p.s, side).paved - p.d) * side, rise = -(row.nx * f.nx + row.nz * f.nz) * side; if (Math.abs(rise) < .02) continue;
-    const most = (UNDER_MOST_M - depth) / rise; if (rise > 0) row.right = Math.max(row.left + .4, Math.min(row.right, most)); else row.left = Math.min(row.right - .4, Math.max(row.left, most));
-    row.laneLeft = Math.min(row.right - .1, Math.max(row.laneLeft, row.left)); row.laneRight = Math.max(row.laneLeft, Math.min(row.laneRight, row.right));
+    const most = (UNDER_MOST_M - depth) / rise; if (rise > 0) row.right = Math.max(row.left, Math.min(row.right, most)); else row.left = Math.min(row.right, Math.max(row.left, most));
+    row.laneLeft = Math.min(row.right, Math.max(row.laneLeft, row.left)); row.laneRight = Math.max(row.laneLeft, Math.min(row.laneRight, row.right));
   }
   // Where the map takes it on beyond its last built metre it narrows to the width it is painted with on the ground there.
   for (const [k, free] of [[0, !spec.startsOn && !spec.leaves && spec.meets !== 'start'], [1, !spec.endsOn && !spec.joins && spec.meets !== 'end']] as const) if (spec.goesOn && free) for (const row of rows) {
@@ -572,7 +572,7 @@ export function rowsInTheWay(route: WorldRoute, link: LinkPlan): LinkRow[] {
   const last = link.rows.length - 1, stray = (row: LinkRow, i: number) => link.spec.kind === 'ramp' && (i === 0 && !link.leaves || i === last && !link.joins) && !!onHighway(route, row, 2.5) && Math.abs(row.y - onHighway(route, row, 2.5)!.height) < 2;
   const loose = (row: LinkRow, i: number) => row.y > highwaySide(route, row.s, 1).height - 5 && (i === 0 && !link.leaves && !link.spec.startsOn && link.spec.meets !== 'start' || i === last && !link.joins && !link.spec.endsOn && link.spec.meets !== 'end') && depthOnHighway(route, link.rows[i]!) > 0;
   // Only a ramp may lie at the highway's own height inside its lanes; a road that meets it stops at the edge.
-  const level = (row: LinkRow, i: number) => { if (link.spec.kind === 'ramp' || row.beside) return false; const on = onHighway(route, row, 1.2); if (!on || Math.abs(row.y - on.height) > 3.6 || tunnelTopAt(route, row.s) !== undefined) return false; const end = link.spec.meets === 'start' ? row.u : link.spec.meets === 'end' ? link.rows[last]!.u - row.u : Infinity; return !(end < 4 * ROW_M && depthOnHighway(route, row) < MEETS_M); };
+  const level = (row: LinkRow, i: number) => { if (link.spec.kind === 'ramp' || row.beside || row.right - row.left < .05) return false; const on = onHighway(route, row, 1.2); if (!on || Math.abs(row.y - on.height) > 3.6 || tunnelTopAt(route, row.s) !== undefined) return false; const end = link.spec.meets === 'start' ? row.u : link.spec.meets === 'end' ? link.rows[last]!.u - row.u : Infinity; return !(end < 4 * ROW_M && depthOnHighway(route, row) < MEETS_M); };
   return link.rows.filter((row, i) => { if (stray(row, i) || loose(row, i) || level(row, i)) return true; if (row.beside || row.right - row.left < .05) return false;
     // A road beside a tunnel, lower than its roof, may not reach into its walls.
     const roof = tunnelTopAt(route, row.s); if (roof !== undefined) { const wall = onHighway(route, row, -2, 'verge'); return !!wall && row.y - wall.height < roof - .3; }
@@ -696,7 +696,12 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     // Where the map takes it on over the land it comes down on it, or up to it, somewhat steeper than it would if it must.
     const open: HeightRule[] = [];
     if (d.spec.kind !== 'rail') for (const [k, free] of [[0, !d.spec.startsOn && !d.leaves && d.spec.meets !== 'start'], [d.us.length - 1, !d.spec.endsOn && !d.joins && d.spec.meets !== 'end']] as const) {
-      const u = d.us[k]!; if (free && !d.bridges.some(([a, b]) => u > a - 1 && u < b + 1) && Math.abs(solved.y[k]! - ground[k]!) > .15) open.push({ from: u, to: u, min: ground[k]! - .15, max: ground[k]! + .05 });
+      const u = d.us[k]!; if (!free) continue;
+      // Cut off on another road that the map has it join a little farther on: it ends at that road's height, not on the land beside it.
+      const row = d.rows[k]!, over = [0, row.left * .7, row.right * .7].flatMap(o => index.at(row.x + row.nx * o, row.z + row.nz * o)).filter(h => h.plan.spec.kind === 'road' || h.plan.spec.kind === 'ramp');
+      if (over.length) { const y = over.reduce((n, h) => n + h.y, 0) / over.length - .02; if (Math.abs(solved.y[k]! - y) < 4) open.push({ from: u, to: u, min: y, max: y }); continue; }
+      if (drafts.some(e => e !== d && !done.has(e.spec.id) && e.spec.kind !== 'path' && e.spec.kind !== 'rail' && e.rows.some(r => flatM(r.x - row.x, r.z - row.z) < 7))) continue;
+      if (!d.bridges.some(([a, b]) => u > a - 1 && u < b + 1) && Math.abs(solved.y[k]! - ground[k]!) > .15) open.push({ from: u, to: u, min: ground[k]! - .15, max: ground[k]! + .05 });
     }
     if (open.length) { const down = solveHeights(d.us, ground, [...rules, ...beside, ...reachable, ...open], MAX_GRADE[kind]); if (down.grade <= Math.max(OPEN_GRADE, solved.grade * 1.05)) { solved = down; rules.push(...open); } }
     if (beside.length) {
@@ -722,6 +727,16 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     solve(d); stack.delete(d);
   };
   for (const d of drafts) visit(d, new Set());
+  // Two roads can end on each other, one at either end: the one that was drawn first comes up or down to the other at its own end.
+  for (const plan of links) if (plan.spec.kind === 'road' && !plan.spec.meets) for (const step of [1, -1]) {
+    const { rows } = plan, first = step > 0 ? 0 : rows.length - 1, row = rows[first]!, middle = (r: LinkRow) => (r.left + r.right) / 2;
+    if (row.beside || row.bridge || row.hideAll) continue;
+    const hit = index.at(row.x + row.nx * middle(row), row.z + row.nz * middle(row), 0, plan).find(h => h.plan.spec.kind === 'road'), dy = hit ? hit.y - .025 - row.y - row.tilt * middle(row) : 0;
+    if (!hit || Math.abs(dy) < .06 || Math.abs(dy) > 2.6) continue;
+    let free = 0; for (let i = first + step; rows[i] && !rows[i]!.beside && !rows[i]!.bridge; i += step) { const r = rows[i]!; if ([r.left, middle(r), r.right].some(o => index.at(r.x + r.nx * o, r.z + r.nz * o, .4, plan).some(h => h.plan !== hit.plan))) break; free = Math.abs(r.u - row.u); }
+    const reach = Math.min(free, Math.max(20, Math.abs(dy) / .04)); if (reach < Math.abs(dy) / .1) continue;
+    for (const r of rows) r.y += dy * (1 - smooth(Math.abs(r.u - row.u) / reach));
+  }
   // Brows are rounded once all heights are known, away from every other road, so that no other road moves with them.
   for (const plan of links) {
     if (plan.spec.kind === 'rail') continue;
@@ -749,7 +764,7 @@ function lieAlong(route: WorldRoute, rows: LinkRow[], meets: 'start' | 'end'): v
   for (const row of rows) {
     const from = meets === 'start' ? row.u : end - row.u, share = 1 - smooth((from - 8) / 18); if (share <= 0 || row.right - row.left < .3) continue;
     const f = frameAt(route, row.s), along = row.nx * f.tx + row.nz * f.tz, near = (s: number) => route.sample(Math.max(0, Math.min(route.length, s))).y;
-    const middle = (row.left + row.right) / 2, tilt = (near(row.s + along * row.right) - near(row.s + along * row.left)) / (row.right - row.left) * share; row.y -= tilt * middle; row.tilt += tilt;
+    const tilt = (near(row.s + along * row.right) - near(row.s + along * row.left)) / (row.right - row.left) * share; row.tilt += tilt;
   }
 }
 

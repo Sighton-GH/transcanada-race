@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Fits the mapped land to the highway as the game draws it (fit-land.ts; docs/SURROUNDINGS.md).
+ * Fits the mapped land to the highway as the game draws it (land-fit.ts; docs/SURROUNDINGS.md).
  *
  *   node scripts/surroundings/fit-land.mjs build     writes the land cells the game reads and their index
  *   node scripts/surroundings/fit-land.mjs check     fails when those are out of date
  *   node scripts/surroundings/fit-land.mjs keep      keeps the cells now in the world folders as the mapped ones
  *
- * The cells as mapped are in tools/surroundings/land-cells.json.gz: build-surroundings.mjs writes them there.
+ * The cells as mapped are in tools/surroundings/land-cells.json.gz: `npm run surroundings:build` puts them there.
  * Run it after road-links:build, since streets give way to the roads that builds.
  */
 import { createHash } from 'node:crypto';
@@ -23,7 +23,7 @@ const fileOf = (key, sha256) => `cell-${key.replace(',', '_').replaceAll('-', 'm
 /** Keeps cells as mapped: { routeId: { 'i,j': cell } }. */
 export function keepMapped(cells) { writeFileSync(MAPPED, gzipSync(JSON.stringify(cells), { level: 9 })); }
 async function game() {
-  const result = await esbuild({ stdin: { contents: `export { fitLand } from './scripts/surroundings/fit-land.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LAND_CELLS } from './src/world/generated/land-cells.ts';`, resolveDir: ROOT, loader: 'ts' }, absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error' });
+  const result = await esbuild({ stdin: { contents: `export { fitLand } from './scripts/surroundings/land-fit.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LAND_CELLS } from './src/world/generated/land-cells.ts';`, resolveDir: ROOT, loader: 'ts' }, absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error' });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 async function sectionsOf(m) {

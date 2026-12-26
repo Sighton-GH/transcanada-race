@@ -23,7 +23,7 @@ export interface CompileReport { mainKm: [number, number]; links: number; ramps:
 /** Mapped things farther than this from the highway are not looked at. */
 const REACH_M = 650;
 /** From this far beside the highway to twice as far a road's height goes over from the map's to the drawn land's. */
-const NEAR_M = 14;
+const NEAR_M = 14, BLEND_M = 60;
 /** Ramps and side roads end this far from the middle of the highway: beyond it the game's ground is coarse. */
 const OUT_M = 380;
 /** A crossroad goes on this far past its last ramp or the highway, and one that passes over or under it far enough to come down to the land. */
@@ -128,8 +128,8 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     way.p.forEach((q, at) => { if (q.node >= 0 && live(q)) mainNodes.set(q.node, { way, at }); });
     let now: P[] = []; for (const q of way.p) { if (live(q)) { now.push(q); continue; } if (now.length > 1) lines.push({ ...way, p: now }); now = []; } if (now.length > 1) lines.push({ ...way, p: now });
   }
-  // A roundabout that was built on the old road since: the roads that end on it meet the highway there.
-  const rings = rest.filter(w => w.tags.junction === 'roundabout' && lengthOf(w.p) < 260 && Math.abs(w.p.reduce((n, q) => n + q.d + sideShift(route, edges, q), 0) / w.p.length) < 14), onRing = new Set<number>();
+  // A roundabout that was built on the old road since: the roads that end on it meet the highway there. Not one that the highway passes over.
+  const rings = rest.filter(w => w.tags.junction === 'roundabout' && lengthOf(w.p) < 260 && Math.abs(w.p.reduce((n, q) => n + q.d + sideShift(route, edges, q), 0) / w.p.length) < 14 && !lines.some(m => (m.bridge || m.layer !== w.layer) && w.p.some(q => m.p.some((v, i) => i > 0 && segment(m.p[i - 1]!, v, q.x, q.z) < 40)))), onRing = new Set<number>();
   for (const w of rings) { rest.splice(rest.indexOf(w), 1); w.p.forEach((q, at) => { if (q.node >= 0) { mainNodes.set(q.node, { way: w, at }); onRing.add(q.node); } }); }
   // Ramps that hang together and touch the highway.
   const links = rest.filter(w => w.kind === 'ramp'), linkAt = new Map<number, Way[]>();
@@ -341,7 +341,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       c.p = c.p.map((q, i) => {
         const mapped = q.h + by, on = c.bridges.some(([a, b]) => us[i]! > a - 12 && us[i]! < b + 12), shift = sideShift(route, edges, q), f = route.sample(Math.max(0, Math.min(route.length, q.s))), clear = Math.max(q.d + shift - highwaySide(route, q.s, 1).paved, highwaySide(route, q.s, -1).paved - q.d - shift);
         const y = on || clear < NEAR_M ? undefined : input.ground?.(q.x + Math.cos(f.heading) * shift, q.z - Math.sin(f.heading) * shift, q.s);
-        return { ...q, h: y === undefined ? mapped : mapped + (y - mapped) * Math.min(1, (clear - NEAR_M) / NEAR_M) };
+        return { ...q, h: y === undefined ? mapped : mapped + (y - mapped) * Math.min(1, (clear - NEAR_M) / BLEND_M) };
       });
     }
   }

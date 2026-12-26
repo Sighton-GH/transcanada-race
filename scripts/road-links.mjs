@@ -22,7 +22,7 @@ const TAGS = ['highway', 'ref', 'name', 'oneway', 'lanes', 'lanes:forward', 'lan
 
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -97,12 +97,14 @@ async function compileAll(log = () => {}) {
     const { groups, edges, report } = m.compileLinks(route, { ways, nodes: data.nodes, ground: landOf(m, section), raise: s => at[Math.max(0, Math.min(at.length - 1, Math.round(s / 200)))] });
     route.addedBridges = report.bridges;
     // Drawn once here: a short ramp that would have to be a ramp of stairs goes, and what the signs and structures ask of the whole route is kept with the data.
+    /** Whether a small service road runs into another road's side with a ledge between them. */
+    const stepsOnto = (plan, l) => { const others = plan.links.filter(o => o !== l), all = m.groupIndex({ ...plan, links: others }); return l.rows.some(r => all.at(r.x, r.z, 3).some(h => h.plan.spec.kind !== 'path' && h.plan.spec.kind !== 'rail' && Math.abs(h.y - r.y) > .35 && Math.abs(h.y - r.y) < 3)); };
     for (const g of groups) {
       let plan = m.planGroup(route, g);
       const steep = plan.links.filter(l => l.spec.kind === 'ramp' && l.grade > .2 && l.rows.filter(row => !row.beside).length * 5 < 160).map(l => l.spec.id);
       if (steep.length) { g.links = g.links.filter(l => !steep.includes(l.id)); report.notes.push(`${steep.length} short ramps at km ${(g.fromM / 1000).toFixed(1)} are left out: too steep at the drawn heights`); plan = m.planGroup(route, g); }
       // So does a short road that would have to be a stair to reach the highway: it stays painted on the ground.
-      const stairs = plan.links.filter(l => l.spec.meets && l.grade > .22).map(l => l.spec.id);
+      const stairs = plan.links.filter(l => l.spec.meets && l.grade > .22 || l.spec.plain && !l.spec.meets && !l.spec.bridges && (l.grade > .2 || stepsOnto(plan, l))).map(l => l.spec.id);
       if (stairs.length) { g.links = g.links.filter(l => !stairs.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (stairs.includes(l[end])) delete l[end]; report.notes.push(`${stairs.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: too steep between the highway and the land`); plan = m.planGroup(route, g); }
       for (let k = 0; k < 10; k++) {
         const wrong = plan.links.filter(l => m.rowsInTheWay(route, l).length); if (!wrong.length) break;
