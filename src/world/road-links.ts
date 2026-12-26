@@ -187,7 +187,10 @@ export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): G
               const x = tip.x - sign * d * tip.nz, z = tip.z + sign * d * tip.nx;
               const at = route.project(x, z, tip.s, 120);
               if (Math.abs(at.lateral) < 25) break;
-              const bridge = hits(x, z, 4).length > 0;
+              // Keep the bank outside the shoulder and its run-out. Its near
+              // corner can be closer to a skew ramp than the centreline.
+              const bridge = [tip.left, tip.right, 0].some(o =>
+                hosts.some(h => h.near(x + tip.nx * o, z + tip.nz * o, 14).some(hit => hit.plan.spec.kind !== 'path')));
               extra.push({ ...tip, x, z, s: at.chainage, u: tip.u + sign * d, bridge });
               if (bridge) continue;
               if (sign > 0) path.rows.push(...extra);
