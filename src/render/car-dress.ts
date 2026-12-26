@@ -111,7 +111,24 @@ export function dressSides(kit:CarKit,shape:CarShape,m:DressMaterials):void{
   kit.grid('side-skirt',m.carbon,2,grade===2?14:5,(u,v)=>{const z=rear+Rr+.03+(front-Rf-.03-(rear+Rr+.03))*u,p=shape.at(4,z);return kit.local(side*(p[0]-.012+[0,.040,.030][Math.round(v*2)]!),[.178,.128,.100][Math.round(v*2)]!,z);},()=>new Vector3(side,.3,0));
   const back=front-Rf,ahead=rear+Rr;
   switch(design.side){
-   case 'blade':patch('side-intake',m.dark,[[ahead+.05,.36],[ahead+.23,.33],[ahead+.33,.72],[ahead+.10,.76]]);if(grade>0)kit.wire('side-blade',m.trim,view,[[ahead+.24,.31],[ahead+.35,.735]],.010,.010);break;
+   case 'blade':{
+    // The throat follows the actual flank. Roll a raised lip back into
+    // the paint along all four edges, with no detached blade.
+    const throat:Quad=[[ahead+.072,.36],[ahead+.206,.345],[ahead+.288,.68],[ahead+.119,.714]];
+    const mouth:Quad=[[ahead+.048,.34],[ahead+.222,.32],[ahead+.313,.701],[ahead+.094,.742]];
+    kit.panel('side-intake',m.dark,view,throat,.009,6,10);
+    for(let i=0;i<4;i++){
+     const j=(i+1)%4,n=i%2?10:6;
+     const edge=(q:Quad,k:number,u:number)=>q[i]![k]!*(1-u)+q[j]![k]!*u;
+     const lip=(u:number,v:number)=>{
+      const t=v===.5?.65:v,lift=v===0?.009:v===1?.001:.028;
+      const at=(k:number)=>edge(throat,k,u)*(1-t)+edge(mouth,k,u)*t;
+      return kit.on(view,at(0),at(1),lift)!;
+     };
+     kit.grid('intake-surround',i===1?m.trim:m.carbon,2,n,lip,()=>new Vector3(side,0,0));
+    }
+    break;
+   }
    case 'louvres':for(let i=0;i<(grade===0?2:4);i++){const z=back-.05-i*.055;patch('wing-louvre',m.dark,[[z-.030,.40+i*.02],[z,.40+i*.02],[z-.02,.70],[z-.05,.70]]);}patch('side-intake',m.dark,[[ahead+.03,.34],[ahead+.30,.30],[ahead+.20,.70],[ahead+.05,.74]]);if(grade>0)kit.wire('side-blade',m.carbon,view,[[ahead+.31,.29],[ahead+.205,.71]],.012,.010);break;
    case 'channel':patch('side-channel',m.dark,[[ahead+.04,.32],[back-.10,.42],[back-.10,.455],[ahead+.04,.47]]);break;
    case 'sweep':if(grade>0)kit.wire('side-sweep',m.trim,view,Array.from({length:9},(_,i)=>{const t=i/8;return[back-.06-(back-ahead-.16)*t,.36+.25*t*t*t+.02*Math.sin(t*Math.PI)] as const;}),.006,.007,2);patch('side-intake',m.dark,[[ahead+.04,.52],[ahead+.17,.50],[ahead+.13,.70],[ahead+.04,.73]]);break;
