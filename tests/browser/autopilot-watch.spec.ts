@@ -76,7 +76,7 @@ test('autopilot watch mode drives the car by itself while the viewer orbits the 
  expect(errors).toEqual([]);
 });
 
-test('D03/G08 autopilot switched on during a race countdown waits on its grid slot for GO, then drives',async({page})=>{
+test('D03/G08 Race rejects autopilot during countdown and holds throttle until GO',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const resumes={count:0};
  await ready(page,'Minimum');
@@ -84,19 +84,21 @@ test('D03/G08 autopilot switched on during a race countdown waits on its grid sl
  await expect.poll(async()=>{const state=await keepDriving(page,resumes);return state.mode==='driving'&&!state.paused;}).toBe(true);
  const slot=await telemetry(page);
  expect(slot.raceStart.started).toBe(false);
- await expect.poll(async()=>{if(!(await keepDriving(page,resumes)).autopilot)await page.keyboard.press(DEFAULT_BINDINGS.autopilot);return (await telemetry(page)).autopilot;}).toBe(true);
- // Until GO the autopilot's pedals are held like the player's: the car stays on its slot.
+ await page.keyboard.press(DEFAULT_BINDINGS.autopilot);
+ await expect(page.getByText('The autopilot is for Freeplay. In a race you drive yourself.',{exact:true})).toBeVisible();
+ await page.keyboard.down('ArrowUp');
  let held=0;const deadline=Date.now()+30_000;
  for(;;){
   const state=await keepDriving(page,resumes);
   if(state.raceStart.started)break;
   expect(Date.now()).toBeLessThan(deadline);
-  expect(state.autopilot).toBe(true);
+  expect(state.autopilot).toBe(false);
   expect(Math.hypot(state.x-slot.x,state.z-slot.z)).toBeLessThan(.1);held++;
   await page.waitForTimeout(100);
  }
  expect(held).toBeGreaterThan(3);
  await expect.poll(async()=>(await keepDriving(page,resumes)).speedMps,{timeout:30_000}).toBeGreaterThan(5);
- expect(await telemetry(page)).toMatchObject({autopilot:true,cameraMode:'watch'});
+ await page.keyboard.up('ArrowUp');
+ expect(await telemetry(page)).toMatchObject({autopilot:false,cameraMode:'chase'});
  expect(errors).toEqual([]);
 });
