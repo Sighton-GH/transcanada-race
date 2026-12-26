@@ -1,7 +1,7 @@
 /** GEO-08. Probe the finished tiles, including their transforms at section joins.
  * TCR_WALKS=0-944 npx vitest run tests/footbridge-landings.test.ts */
 import { describe, expect, it } from 'vitest';
-import { linkPlans } from '../src/world/road-links';
+import { linkPavementAt, linkPlans } from '../src/world/road-links';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 import { drawnTiles, raceWorld } from './support/ground-tiles';
 
@@ -24,7 +24,7 @@ describe('footbridges and their approaches', () => {
   it.skipIf(!range)('lands within half a metre of the ground or the street it joins', async () => {
     const race = await raceWorld(), misses: string[] = [];
     let ends = 0;
-    const buckets = new Map<number, Array<{ x: number; y: number; z: number; name: string }>>();
+    const buckets = new Map<number, Array<{ x: number; y: number; z: number; streetGap: number; name: string }>>();
     for (const sec of race.sections) {
       const route = sec.world.route, transform = route.frame.transformTo(race.route.frame);
       for (const plan of linkPlans(route)) for (const path of plan.links) {
@@ -33,7 +33,11 @@ describe('footbridges and their approaches', () => {
           const km = (a.s + sec.offsetM) / 1000;
           if (km < range![0]! || km >= range![1]!) continue;
           const key = Math.floor(km / 5) * 5, points = buckets.get(key) ?? [];
-          points.push({ ...transform.point({ x: a.x, y: a.y, z: a.z }), name: path.spec.id + ' at km ' + km.toFixed(3) });
+          // A landing on an elevated street is measured against that street's deck.
+          const host = a === path.rows[0] ? path.spec.startsOn : path.spec.endsOn;
+          const streetGap = host ? Math.min(...linkPavementAt(route, a.x, a.z, a.s, .3)
+            .filter(hit => hit.plan.spec.id === host).map(hit => Math.abs(hit.y - a.y))) : Infinity;
+          points.push({ streetGap, ...transform.point({ x: a.x, y: a.y, z: a.z }), name: path.spec.id + ' at km ' + km.toFixed(3) });
           buckets.set(key, points);
         }
       }
@@ -43,7 +47,7 @@ describe('footbridges and their approaches', () => {
       const surfaces = tiles.map(t => ({ t, sampler: new SurfaceSampler(t.surfaces.filter(s => s.kind === 'terrain'), 16) }));
       for (const p of points) {
         ends++;
-        let gap = Infinity;
+        let gap = p.streetGap;
         for (const { t, sampler } of surfaces) {
           const y = sampler.sampleHeight(p.x - t.anchor.x, p.z - t.anchor.z);
           if (y !== undefined) gap = Math.min(gap, Math.abs(p.y - t.anchor.y - y));
