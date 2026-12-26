@@ -17,6 +17,10 @@ it('says why the drive stopped for each kind of stop, and forgets it when the dr
   // A road request that never ends, and one that ends in an error.
   const pilot = game.streamingPilot, ready = vi.spyOn(pilot, 'readiness').mockReturnValue({ ready: false, requiredTileIds: ['tile-7'], missingTileIds: ['tile-7'] } as never);
   const ask = vi.spyOn(game, 'requestedHandoff').mockImplementation(() => game.handoffRequest = { promise: new Promise(() => undefined), tileIds: ['tile-7'], inFlight: true, error: null });
+  // Coverage is scheduled every fourth step, and whenever a vehicle gains
+  // a body. Traffic makes the phase after 60 steps seed-dependent. Inject
+  // both outages at a scheduled coverage check, as on simulation resume.
+  game.handoffPlanIn = 0;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); expect(game.step(1 / 120)).toBe(false); await vi.advanceTimersByTimeAsync(15_100); vi.useRealTimers();
   expect(game.mode).toBe('paused'); expect(said()).toMatch(/did not finish loading within 15 seconds.*safe/); expect(details()).toMatch(/Drive: Freeplay, .* km 0\.\d\d/); expect(details()).toMatch(/Road asked for: tile-7, on its way/); expect(details()).toMatch(/Browser: /);
   // The pause menu opened again from Settings still has them.
@@ -24,6 +28,7 @@ it('says why the drive stopped for each kind of stop, and forgets it when the dr
   ready.mockRestore(); ask.mockRestore(); await game.action('resume'); expect(game.mode).toBe('driving'); game.pause(); expect(details()).toBe(''); await game.action('resume');
 
   vi.spyOn(pilot, 'readiness').mockReturnValue({ ready: false, requiredTileIds: ['tile-8'], missingTileIds: ['tile-8'] } as never); vi.spyOn(game, 'requestedHandoff').mockImplementation(() => game.handoffRequest = { promise: Promise.resolve(), tileIds: ['tile-8'], inFlight: false, error: 'HTTP 503' });
+  game.handoffPlanIn = 0;
   expect(game.step(1 / 120)).toBe(false); await vi.waitFor(() => expect(game.mode).toBe('paused')); expect(said()).toMatch(/^Road ahead is unavailable\. HTTP 503/); expect(details()).toMatch(/Error: HTTP 503/);
   vi.mocked(pilot.readiness).mockRestore(); vi.mocked(game.requestedHandoff).mockRestore(); await game.action('resume'); expect(game.mode).toBe('driving');
 
