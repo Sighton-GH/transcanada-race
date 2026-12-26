@@ -16,9 +16,10 @@
  * build matching pieces. src/world/road-link-meshes.ts makes the surfaces.
  */
 import { crossSection, undividedSection } from './carriageway';
-import { VERGE_M } from './corridor-grading';
+import { westboundProfile, westRise } from './westbound';
+import { OPPOSITE_CROSSFALL, VERGE_M } from './corridor-grading';
 import { coveredSpans, TWIN_PORTAL_TOP_M } from './highway-structures';
-import { carriagewayEdge, frameAt } from './interchanges';
+import { carriagewayEdge, frameAt, SHOULDER_SURFACE_RISE_M } from './interchanges';
 
 import { roadLinkData } from './road-link-data';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
@@ -572,7 +573,17 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     }
     for (const c of across) {
       let top = -Infinity, low = Infinity;
-      for (let s = c.s - 25; s <= c.s + 25; s += 5) { const y = route.sample(Math.max(0, Math.min(route.length, s))).y + ROAD_SURFACE_RISE_M; top = Math.max(top, y); low = Math.min(low, y); }
+      // A single deck can cross lanes at different heights. Clear the higher
+      // inside edge above, and the lower outside edge if the link passes under.
+      for (let s = c.s - 25; s <= c.s + 25; s += 5) {
+        const p = route.sample(Math.max(0, Math.min(route.length, s))), y = p.y + ROAD_SURFACE_RISE_M;
+        top = Math.max(top, y); low = Math.min(low, y);
+        const west = westboundProfile(route.id, s, p.width);
+        if (west) {
+          const innerY = p.y + SHOULDER_SURFACE_RISE_M + westRise(route, s, west);
+          top = Math.max(top, innerY); low = Math.min(low, innerY - OPPOSITE_CROSSFALL * (west.pavedInnerM - west.pavedOuterM));
+        }
+      }
       const wide = (d.rows[0]!.right - d.rows[0]!.left) / 2 + 4, roof = tunnelTopAt(route, c.s), whole = tunnelTopAt(route, c.s - wide) !== undefined && tunnelTopAt(route, c.s + wide) !== undefined;
       if (roof !== undefined && whole) {
         // Over a tunnel it lies on the earth, with no bridge.

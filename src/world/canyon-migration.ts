@@ -1,3 +1,7 @@
+import { carriagewayLayout, oppositeCarriageway } from './carriageway';
+import { levelAcross } from './race-vertical';
+import { westboundAt, westboundProfile } from './westbound';
+import type { WorldGroundActor } from '../ai/world-actors';
 import { alignments } from './generated/alignments';
 import type { GameSnapshot } from '../storage/save';
 import type { VehicleState } from '../vehicles/types';
@@ -28,6 +32,7 @@ function move(
   pose: { heading: number; rotation?: Quaternion },
   player: boolean,
   version?: number,
+  traffic?: WorldGroundActor | 'replay',
 ) {
   const section = route.sectionAt(progress);
   const spans = alignments[section.route.id] ?? [];
@@ -35,13 +40,29 @@ function move(
   const changed = (s: number, tolerance: number) => (canyon && s >= 240 - tolerance && s <= 16448 + tolerance) ||
     spans.some(span => s >= span.from - tolerance && s <= span.to + tolerance);
   const local = progress - section.offsetM;
-  if (!changed(local, player ? 0 : 1500)) return;
+  const nearWest = traffic && [-1500, 0, 1500].some(d => westboundProfile(route.id, progress + d));
+  if (!nearWest && !changed(local, player ? 0 : 1500)) return;
   const old = oldRoad(route, section.route.source);
   const projected = old.project(position.x, position.z, local, player ? 100 : 1500);
   const s = player ? local : projected.chainage;
-  if (!changed(s, 0) || (player && Math.abs(projected.chainage - s) > 3)) return;
-  const a = old.sample(s),
-    b = route.sample(section.offsetM + s);
+  const a = old.sample(s), west = nearWest && westboundAt(route, section.offsetM + s);
+  let b = route.sample(section.offsetM + s);
+  // Saved actors have a direction. Replays have only a pose, so use the old
+  // median to identify the oncoming cars. Preserve lean and distance off lane.
+  if (west && traffic && (traffic === 'replay' ? projected.lateral < oppositeCarriageway(a.width).pavedInnerM : traffic.direction < 0)) {
+    const before = oppositeCarriageway(a.width), after = oppositeCarriageway(west.width);
+    const lane = before.centreM - carriagewayLayout(a.width).laneCentresM[0]!;
+    const slow = carriagewayLayout(west.width).laneCentresM[0]!;
+    a.x += Math.cos(a.heading) * lane;
+    a.z -= Math.sin(a.heading) * lane;
+    a.y += lane * levelAcross(old, s, a.heading) - .02 * (before.pavedInnerM - lane);
+    b = { ...b, heading: west.heading, x: west.x - Math.cos(west.heading) * slow,
+      z: west.z + Math.sin(west.heading) * slow, y: west.y - .02 * slow };
+    if (traffic !== 'replay') {
+      traffic.laneOffsetM += after.centreM - slow - lane;
+      delete traffic.laneLimitsM; // The driver recalculates limits at the next look.
+    }
+  } else if (!changed(s, 0) || (player && Math.abs(projected.chainage - s) > 3)) return;
   const turn = b.heading - a.heading,
     c = Math.cos(turn),
     d = Math.sin(turn);
@@ -63,6 +84,9 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
   for (const item of [save, save.recovery]) {
     if (!item || item.canyonVersion === 2) continue;
     move(route, item.campaign.progressM, item.vehicle.position, item.vehicle, true, item.canyonVersion);
+    for (const actor of item.campaign.worldActors?.ground ?? []) {
+      move(route, actor.progressM, actor.vehicle.position, actor.vehicle, false, item.canyonVersion, actor);
+    }
     item.globalPosition = route.frame.toGlobal(item.vehicle.position);
     item.canyonVersion = 2;
   }
@@ -71,7 +95,7 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
 export function migrateCanyonReplay(route: WorldRoute, replay: ReplayData) {
   if (replay.canyonVersion === 2) return;
   for (const frame of replay.frames) {
-    for (const car of frame.vehicles) move(route, frame.progressM, car, car, car.id === 'player', replay.canyonVersion);
+    for (const car of frame.vehicles) move(route, frame.progressM, car, car, car.id === 'player', replay.canyonVersion, car.actorKind ? 'replay' : undefined);
   }
   replay.canyonVersion = 2;
 }

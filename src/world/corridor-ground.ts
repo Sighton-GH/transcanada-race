@@ -140,7 +140,7 @@ const mix = (a: EdgePair, b: EdgePair, t: number): EdgePair => ({ lx: a.lx + (b.
 type Kind = 'road' | 'bridge' | 'tunnel';
 /** The highway: both carriageways and the median as one formation, decks on bridges, cover over tunnels. */
 function addHighway(bodies: GroundBodies, rows: readonly CorridorRow[], anchor: Vec3, tunnels: ReadonlyArray<readonly [number, number]>): void {
-  interface Section { s: number; edges: EdgePair; median: EdgePair | null; sag: number; bridge: boolean }
+  interface Section { s: number; east?: EdgePair; west?: EdgePair; edges: EdgePair; median: EdgePair | null; sag: number; bridge: boolean }
   const sections: Section[] = [];
   for (const row of rows) {
     const last = sections.at(-1), next = row.chainage;
@@ -148,7 +148,11 @@ function addHighway(bodies: GroundBodies, rows: readonly CorridorRow[], anchor: 
     if (last && next - last.s < 4 && last.bridge === row.bridge && row !== rows.at(-1)) continue;
     const at = (d: number, y: number): Vec => [row.left[0] + row.outLeft[0] * d + anchor.x, y + anchor.y, row.left[2] + row.outLeft[1] * d + anchor.z], o = row.opposite;
     const right: Vec = [row.right[0] + anchor.x, row.right[1] + anchor.y, row.right[2] + anchor.z];
-    sections.push({ s: next, bridge: row.bridge, edges: pair(o ? at(o.edge, o.edgeY) : at(0, row.left[1]), right),
+    // At different levels the plane joining the two outside verges can
+    // rise through the lower deck. Cap each pavement at its own grade.
+    const split = o && Math.abs(o.innerY - row.left[1]) > .001
+      ? { east: pair(at(0, row.left[1]), right), west: pair(at(o.edge, o.edgeY), at(o.verge, o.innerY - .02)) } : {};
+    sections.push({ ...split, s: next, bridge: row.bridge, edges: pair(o ? at(o.edge, o.edgeY) : at(0, row.left[1]), right),
       median: o && o.median.swaleDepthM > 0 ? pair(at(o.verge, o.innerY), at(0, row.left[1])) : null, sag: o?.median.swaleDepthM ?? 0 });
   }
   const kindAt = (s: number): Kind => tunnels.some(([a, b]) => s > a && s < b) ? 'tunnel' : 'road';
@@ -168,6 +172,10 @@ function addHighway(bodies: GroundBodies, rows: readonly CorridorRow[], anchor: 
       const now: Kind = inside ? 'tunnel' : a.bridge || b.bridge ? 'bridge' : 'road', p0 = mix(a.edges, b.edges, (s0 - a.s) / (b.s - a.s)), p1 = mix(a.edges, b.edges, (s1 - a.s) / (b.s - a.s));
       if (now !== kind) { flush(now === 'tunnel'); flatStart = kind === 'tunnel'; kind = now; chain = [p0]; }
       chain.push(p1);
+    }
+    if (a.east && b.east && a.west && b.west && !a.bridge && !b.bridge && kindAt((a.s + b.s) / 2) === 'road') {
+      bodies.chain([a.east, b.east], CAP | FLAT_START | FLAT_END);
+      bodies.chain([a.west, b.west], CAP | FLAT_START | FLAT_END);
     }
     if (a.median && b.median && !a.bridge && !b.bridge && kindAt((a.s + b.s) / 2) === 'road') bodies.chain([a.median, b.median], SUPPORT | CAP | FLAT_START | FLAT_END, Math.min(a.sag, b.sag) + .02);
   }

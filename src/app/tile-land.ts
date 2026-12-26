@@ -20,6 +20,7 @@ import type { LandUse } from '../world/land-use';
 import { insideRing } from '../world/building-kinds';
 import type { OsmRoadside } from '../world/osm-roadside';
 import { nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
+import { westboundAt } from '../world/westbound';
 import type { WorldRoute } from '../world/route';
 import { planeCoordinates, waterCrossingsFor, waterPlane } from '../world/water-crossings';
 import { SurfaceSampler } from '../world/surface-sampler';
@@ -215,7 +216,12 @@ export function highwayLamps(route: WorldRoute, [fromM, toM]: readonly [number, 
     const s = n * HIGHWAY_LAMP_STEP_M, p = route.sample(s), c = Math.cos(p.heading), sn = Math.sin(p.heading); if (p.structure === 'tunnel' || p.structure === 'bridge') continue;
     // The verge edge lies ten metres beyond the pavement; the poles stand behind the shoulder.
     const both = route.hasOppositeCarriageway(s), sides: (readonly [-1 | 1, number])[] = [[1, vergeEdgeM(route, s, p.width, 1) - 4.5]];
-    if (both || n % 2 === 0) sides.push([-1, vergeEdgeM(route, s, p.width, -1) - (both ? 1.5 : 4.5)]);
+    const west = both && westboundAt(route, s);
+    if (west) {
+      // The post's foot is graded by land-things. Aim the arm across its own pavement.
+      const off = west.centreM - west.vergeOuterM + 4.5, nx = Math.cos(west.heading), nz = -Math.sin(west.heading);
+      if (west.structure === 'road') out.push({ x: west.x - nx * off, z: west.z - nz * off, toRoadX: nx, toRoadZ: nz });
+    } else if (both || n % 2 === 0) sides.push([-1, vergeEdgeM(route, s, p.width, -1) - (both ? 1.5 : 4.5)]);
     for (const [side, off] of sides) out.push({ x: p.x + c * side * off, z: p.z - sn * side * off, toRoadX: -c * side, toRoadZ: sn * side });
   }
   return out;
