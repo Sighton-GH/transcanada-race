@@ -337,3 +337,18 @@ it('probes actual verge support, water, narrow trunks and installed blockers',as
  physics.step({throttle:0,brake:1,steer:0});
  expect(clear()).toBe(false);
 });
+
+it.each([['relaxed',false],['balanced',true],['relentless',true]] as const)('uses the posted limit at the check and the %s margin in fog',async(level,expected)=>{
+ const f=await setup(true),state=createWorldActors(77);
+ f.campaign.worldActors=state;state.nextDispatchS=1000;
+ f.campaign.pursuit.difficulty=level;f.campaign.weather.fog=1;
+ f.context.routeMetadata.roadSpeedAt=m=>m>=2000.1?100/3.6:25;
+ const unit=actorFixture(f.route,'police-99','police-sedan',2000.3);
+ unit.status='patrolling';unit.emergencyLights=false;unit.parked=true;
+ unit.vehicle.position.x=unit.laneOffsetM=speedCheckOffset(f.route,unit.progressM,getVehicleDefinition(unit.model).widthM)!;
+ state.ground.push(unit);
+ f.physics.state.speedMps=102/3.6;f.physics.setVehicle(f.physics.state);
+ tick(f);tick(f);
+ expect(unit.emergencyLights).toBe(expected);
+ if(expected)expect(f.manager.speedNotice).toContain('Limit 100 km/h');
+});

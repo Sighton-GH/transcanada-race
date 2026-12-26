@@ -2,6 +2,9 @@ import { crossSection } from '../world/carriageway';
 import { linkPavementAt } from '../world/road-links';
 import type { WorldRoute } from '../world/route';
 
+// Extra tolerance in km/h for the fictional difficulty presets.
+export const speedMarginKmh = { relaxed: 3, balanced: .5, relentless: 0 };
+
 /** Signed distances relative to the patrol, measured on the route before and after one step.
  * Include arrival but exclude departure so a pass on a step boundary counts once. */
 export function measuredSpeed(from:number,to:number,before:number,after:number,limit:number){
