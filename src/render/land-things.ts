@@ -118,12 +118,25 @@ export class LandThingsMaterial {
   mesh(name: string, part: LandThingPart): Mesh {
     const mesh = new Mesh(name, this.scene), engine = this.scene.getEngine();
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: !!part.posts, size: 3 }));
+    const lines=part.posts?.some(post=>!post.board)??false;
     if(part.posts){
-      const draw=()=>mesh.updateVerticesData(VertexBuffer.PositionKind,part.positions,true);
+      // Several posts can fall in the same physics tick, with several
+      // ticks per frame. Upload the final pose and refit bounds once.
+      let queued=false;
+      const draw=()=>{
+        if(queued)return;
+        queued=true;
+        this.scene.onBeforeRenderObservable.addOnce(()=>{
+          queued=false;
+          if(mesh.isDisposed())return;
+          mesh.updateVerticesData(VertexBuffer.PositionKind,part.positions,true);
+          if(lines)mesh.getVertexBuffer(VertexBuffer.NormalKind)?.update(part.normals);
+        });
+      };
       redrawPosts.set(part,draw);
       mesh.onDisposeObservable.addOnce(()=>{if(redrawPosts.get(part)===draw)redrawPosts.delete(part);});
     }
-    mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: lines, size: 4, type: VertexBuffer.BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.colours, 'thingColour', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'thingCoords', { updatable: false, size: 4 }));
     mesh.setIndices(part.indices, part.positions.length / 3);

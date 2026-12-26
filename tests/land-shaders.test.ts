@@ -1,4 +1,6 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { ThingBuilder } from '../src/world/land-things';
+import { postBends, roadsidePosts } from '../src/world/roadside-damage';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
@@ -94,4 +96,28 @@ describe('two kinds of ground side by side', () => {
       for (const [key, m] of Object.entries(materials)) if (!/forest$|meadow$/.test(key)) expect(groundTint(key, m.tint)).toEqual(m.tint);
     }
   });
+});
+
+it('bends line directions with the posts and uploads one final pose per frame', () => {
+  const out = new ThingBuilder();
+  for (const x of [0, 1]) {
+    out.begin(x, 0, true, true);
+    const finish = out.post();
+    out.line({x, y: -.25, z: 0}, {x, y: 2, z: 0}, .05, [100,100,100], true);
+    finish();
+  }
+  const parts = out.finish(), part = parts[0]!, original = part.normals.slice();
+  const posts = roadsidePosts({parts, lamps: new Float32Array(), rails: [], solids: out.standing, animals: new Float32Array()}, {x:0,y:0,z:0});
+  const material = new LandThingsMaterial(scene), mesh = material.tilePart('poles', part);
+  const upload = vi.spyOn(mesh, 'updateVerticesData');
+  for (const post of posts) postBends.get(post)!({angle:Math.PI/2, dx:1, dz:0, seconds:1});
+  expect(Array.from(part.normals.slice(16,19))).toEqual([127,0,0]);
+  scene.onBeforeRenderObservable.notifyObservers(scene);
+  expect(upload).toHaveBeenCalledTimes(1);
+  for (const post of posts) postBends.get(post)!();
+  scene.onBeforeRenderObservable.notifyObservers(scene);
+  expect(part.normals).toEqual(original);
+  expect(upload).toHaveBeenCalledTimes(2);
+  mesh.dispose();
+  material.dispose();
 });
