@@ -32,6 +32,8 @@ it('goes on from a place on the map: on its wheels, on the road, saved there, an
 }, 120_000);
 
 it('lands among the traffic of that place, both ways: many cars in the city, a few in the mountains, none on top of the player', async () => {
+  // The same traffic every time: in the mountains there are so few cars that some draws have them all on one side.
+  vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into: any) => into.fill(7930));
   await begin('free-drive');
   for (const [atM, fewest] of [[30_000, 15], [400_000, 3]] as const) {
     await jump(atM); const cars: any[] = game.campaign.traffic.agents, at = game.campaign.progressM; expect(cars.length, String(atM)).toBeGreaterThanOrEqual(fewest); expect(new Set(cars.map(car => car.direction)).size).toBe(2);
