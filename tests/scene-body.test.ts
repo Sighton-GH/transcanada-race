@@ -108,3 +108,34 @@ it('does not separate overlapping parked scene boxes until a strike',async()=>{
   world.world.forEachRigidBody(b=>{if(b!==world.body)expect([0,.25]).toContain(b.translation().z);});
  }finally{for(const body of bodies)body.dispose();world.dispose();}
 });
+
+it.skipIf(!process.env.HIT_TABLE)('measures matched prop and tree impacts at four speeds',async()=>{
+ const rows=process.env.HIT_TABLE!;
+ appendFileSync(rows,'vehicle,kg,in_kmh,target,out_kmh,structure_damage,outcome,forward_displacement_m\n');
+ for(const car of [cars[0]!,cars.at(-1)!])for(const speed of [50,100,200,350]){
+  const props:SceneModel[]=[{kind:'cone'},targets[0]!,{kind:'car',body:'sedan',hit:'roof',paint:0,crush:0},targets[2]!];
+  for(const target of [...props,.06,.18,.36]){
+   const state=createVehicleState(car,{x:0,y:car.cogHeightM+.05,z:0});state.speedMps=speed/3.6;
+   const world=await PhysicsWorld.create(flat,null,state);
+   let body:SceneBody|undefined,item:SceneItem|undefined;
+   try{
+    if(typeof target==='number'){
+     world.trees.addTile('row',[{x:0,y:0,z:10,radiusM:target,heightM:6,fullHeightM:target===.06?6:target===.18?12:22,speciesIndex:0}]);
+    }else{
+     item={model:target,s:10,lateralM:0,turnRad:0,seed:42};
+     const [x,y,z]=(solidHalfM(target)??yielding[target.kind])!;
+     body=new SceneBody(world,route,item,{x:0,y,z:10},{x,y,z},0);
+    }
+    let contact=0;
+    for(let i=0;i<180;i++){
+     if(body&&!body.moving&&body.close(state.position))body.wake();
+     world.step(IDLE_INPUT);body?.step(true);
+     if((contact||world.impactCount||item&&displaced.has(item))&&++contact===12)break;
+    }
+    expect(contact).toBe(12);
+    const shift=item?displaced.get(item):null;
+    appendFileSync(rows,[car.id,car.massKg,speed,typeof target==='number'?'tree r='+target:target.kind,(state.speedMps*3.6).toFixed(1),state.damage.structure.toFixed(4),item?shift?'moved':'held':world.trees.down.size?'fell':'stood',shift?.z.toFixed(3)].join(',')+'\n');
+   }finally{body?.dispose();world.dispose();}
+  }
+ }
+},60000);
