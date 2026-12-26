@@ -1,3 +1,4 @@
+import {jacket,sleeve,trouserLeg} from './race-suit';
 import {restraint} from './restraint';
 import {helmetShell} from './race-helmet';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
@@ -45,16 +46,15 @@ export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials,
  mountHelmet(kit,start,kit.local(x,head-.13,z));
  if(!detailed)steeringRim(kit,kit.local(x,eye-.362,.40),m.leather,false);
  restraint(kit,x,head,z,m.suit,m.piping,false);
- kit.box('driver-chest',[.38,.46,.23],[x,head-.40,z-.065],m.suit,{round:.10,turn:[-.20,0,0]});
+ jacket(kit,kit.local(x,head,z-.04),m.suit,m.piping);
+ kit.cylinder('belt-lock',.081,.027,[x,head-.561,.031],m.helmet,{turn:[Math.PI/2,0,0],sides:10});
+ kit.cylinder('belt-release',.045,.009,[x,head-.561,.047],m.piping,{turn:[Math.PI/2,0,0],sides:8});
  for(const side of [-1,1]){
   const shoulder=kit.local(x+side*.17,head-.24,z-.09),elbow=kit.local(x+side*.23,head-.48,.10),hand=kit.local(x+side*.172,eye-.362,.40);
-  const sleeve=[shoulder,elbow];
-  kit.tube('driver-arm',sleeve,.049,m.suit);
   const forearm=pivot(kit,'forearm',elbow),glove=pivot(kit,'grip',hand);
-  kit.tube('gauntlet',[Vector3.Zero(),new Vector3(0,0,.33)],.046,m.suit,forearm);
-  kit.oval('driver-glove',[.082,.104,.092],[0,0,0],m.helmet,{segments:3,parent:glove});
-  kit.tube('driver-leg',[kit.local(x+side*.09,.44,-.18),kit.local(x+side*.12,.50,.30),kit.local(x+side*.07,.28,.78)],.068,m.suit);
+  sleeve(kit,shoulder,elbow,forearm,glove,side,m.suit,m.helmet,m.piping);
+  trouserLeg(kit,kit.local(x+side*.09,.46,-.18),kit.local(x+side*.12,.505,.30),kit.local(x+side*.07,.28,.78),m.suit,m.piping);
   kit.box('driver-boot',[.094,.105,.18],[x+side*.07,.27,.835],m.suit,{round:.035});
-  if(grade)kit.tube('sleeve-piping',sleeve.map(p=>p.add(new Vector3(side*.047,0,0))),.004,m.piping);
+  if(grade)kit.tube('sleeve-piping',[shoulder.clone().addInPlaceFromFloats(side*.073,0,0),Vector3.Lerp(shoulder,elbow,.27).clone().addInPlaceFromFloats(side*.068,0,0),elbow.clone().addInPlaceFromFloats(side*.049,0,0)],.004,m.piping);
  }
 }
