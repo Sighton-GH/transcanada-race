@@ -1,0 +1,35 @@
+# Test drive for frame times, without a browser
+
+Runs the real game in real time in Node: its own frame loop, physics, road tiles and both workers. The graphics card is a stand-in that checks and records every WebGPU call but draws nothing, so what is measured is the page's own work on the main thread. It can't tell how long a real card draws, or how long a real browser builds a shader.
+
+```bash
+npm ci
+npm install --no-save webgpu@0.6.2
+bash scripts/speed-drive/build.sh /tmp/drive
+node scripts/speed-drive/drive.mjs /tmp/drive km=60 s=30
+```
+
+About 20 s to start, then `warm` seconds that don't count, then `s` seconds that do. Run one at a time: two at once slow each other down. Compare before with after on the same machine; the times of two machines differ.
+
+| Option | Meaning |
+|---|---|
+| `km=300` | where to start; autopilot drives from there, flat out |
+| `s=30 warm=6` | seconds measured, and seconds before that |
+| `quality=Extreme` | graphics level |
+| `api=webgpu` or `webgl2` | WebGL 2 is a simpler stand-in, always 1920 x 1080 |
+| `view=watch`, `cockpit`, or `chase auto=1` | `view=chase` alone stands still: nobody drives |
+| `cam=6` | press the camera key every 6 seconds and say how long it took |
+| `season= hour= weather= traffic=0 car=` | the drive |
+| `list='camera\|pipeline\|gc4'` | print these events with their time |
+| `prof=/tmp/a.cpuprofile out=/tmp/a.json` | for the three tools below; the profile also opens in Chrome's DevTools |
+| `js=scripts/speed-drive/draws.js` | before measuring, count the drawing calls of a frame by mesh |
+
+`SIZE=2560x1440` in the environment is the screen. Extreme draws 1.25 times as many pixels each way.
+
+What it prints: `script` is the time inside one frame callback, `gap` the time from one frame to the next, `step` one 120 Hz physics step, `update` and `draw` the two halves of a picture. "All at 75 Hz" is what one frame would cost at 75 frames a second. `ahead` is how many metres of road are loaded in front of the car. `events` counts shaders and pipelines made mid-drive, textures, and memory clean-ups (`gc4` is a full one).
+
+```bash
+node scripts/speed-drive/top.mjs /tmp/a.cpuprofile 40 drawFrame      # where the time goes, alone and with callees
+node scripts/speed-drive/who.mjs /tmp/a.cpuprofile someFunction 5    # who calls it
+node scripts/speed-drive/spikes.mjs /tmp/a.cpuprofile /tmp/a.json 10 # what the longest gaps were made of
+```
