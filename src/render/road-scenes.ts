@@ -1,3 +1,4 @@
+import { yielding, displaced, type Displacement } from '../world/scene-impact';
 /**
  * Draws the roadworks and crash scenes near the player (src/world/road-scenes.ts, src/world/road-scene-layout.ts).
  *
@@ -27,7 +28,7 @@ import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { Scene } from '@babylonjs/core/scene';
 import { roadScenes, roadSpot, type RoadScene, type RoadScenePlan } from '../world/road-scenes';
-import { itemPose, sceneLayout, type Pose3, type SceneItem } from '../world/road-scene-layout';
+import { itemPose, sceneLayout, solidHalfM, type Pose3, type SceneItem } from '../world/road-scene-layout';
 import type { WorldRoute } from '../world/route';
 import { createVehicleState, getVehicleDefinition } from '../vehicles';
 import { ActorDetail } from './actor-detail';
@@ -115,24 +116,55 @@ class Materials {
 }
 
 /** Geometry of many shapes put together in the scene's own frame. */
+interface Pivot { item: SceneItem; x: number; y: number; z: number }
 class Pile {
+  private meshRef?: Mesh;
+  private ranges: { pivot: Pivot; offset: number; positions: Float32Array; normals: Float32Array; last?: Displacement }[] = [];
+
+  /** Keep batches intact. Only upload a changed batch, always from its
+   * original vertices so repeated rotation cannot accumulate drift. */
+  move(): void {
+    const mesh=this.meshRef; if(!mesh)return;
+    let points: Float32Array | undefined, normals: Float32Array | undefined;
+    for(const r of this.ranges){
+      const {item,x,y,z}=r.pivot,d=displaced.get(item);
+      if(r.last===d)continue;
+      r.last=d;
+      points??=new Float32Array(mesh.getVerticesData('position')!);
+      normals??=new Float32Array(mesh.getVerticesData('normal')!);
+      const c=Math.cos(d?.yaw??0),s=Math.sin(d?.yaw??0),a=Math.cos(d?.tip??0),b=Math.sin(d?.tip??0);
+      for(let i=0;i<r.positions.length;i+=3){
+        const j=r.offset+i,u=r.positions[i]!-x,v=r.positions[i+2]!-z;
+        const h=(r.positions[i+1]!-y)*(1-(d?.crush??0)),forward=a*v+b*h;
+        points[j]=x+c*u+s*forward+(d?.x??0);
+        points[j+1]=y+Math.max(.005,a*h-b*v)+(d?.y??0)+(d?.lift??0);
+        points[j+2]=z+c*forward-s*u+(d?.z??0);
+        const nz=a*r.normals[i+2]!+b*r.normals[i+1]!;
+        normals[j]=c*r.normals[i]!+s*nz;
+        normals[j+1]=a*r.normals[i+1]!-b*r.normals[i+2]!;
+        normals[j+2]=c*nz-s*r.normals[i]!;
+      }
+    }
+    if(points&&normals){mesh.updateVerticesData('position',points,true);mesh.updateVerticesData('normal',normals);}
+  }
   private readonly parts: { positions: Float32Array; normals: Float32Array; uvs: Float32Array; wear: Float32Array; colors: Float32Array; indices: Uint32Array }[] = []; private vertices = 0; private corners = 0;
   get empty(): boolean { return this.vertices === 0; }
   /** Adds the triangles and the vertices they use. */
-  add(positions: ArrayLike<number>, normals: ArrayLike<number>, uvs: ArrayLike<number>, wear: ArrayLike<number>, colors: ArrayLike<number>, indices: ArrayLike<number>): void {
+  add(positions: ArrayLike<number>, normals: ArrayLike<number>, uvs: ArrayLike<number>, wear: ArrayLike<number>, colors: ArrayLike<number>, indices: ArrayLike<number>, pivot?: Pivot): void {
     if (!indices.length) return; const own = new Uint32Array(indices.length), place = new Int32Array(positions.length / 3).fill(-1), used: number[] = [];
     for (let i = 0; i < own.length; i++) { const from = indices[i]!; if (place[from]! < 0) { place[from] = used.length; used.push(from); } own[i] = place[from]! + this.vertices; }
     const pick = (from: ArrayLike<number>, size: number) => { const out = new Float32Array(used.length * size); used.forEach((v, i) => { for (let k = 0; k < size; k++) out[i * size + k] = from[v * size + k] ?? 0; }); return out; };
-    this.parts.push({ positions: pick(positions, 3), normals: pick(normals, 3), uvs: pick(uvs, 2), wear: pick(wear, 2), colors: pick(colors, 4), indices: own }); this.vertices += used.length; this.corners += own.length;
+    this.parts.push({ positions: pick(positions, 3), normals: pick(normals, 3), uvs: pick(uvs, 2), wear: pick(wear, 2), colors: pick(colors, 4), indices: own }); if(pivot){const {positions,normals}=this.parts.at(-1)!;this.ranges.push({pivot,offset:3*this.vertices,positions,normals});}
+    this.vertices += used.length; this.corners += own.length;
   }
   mesh(name: string, scene: Scene, material: Material, parent: TransformNode, worn = false): Mesh {
     const data = new VertexData(), join = (key: 'positions' | 'normals' | 'uvs' | 'wear' | 'colors', size: number) => { const out = new Float32Array(this.vertices * size); let at = 0; for (const p of this.parts) { out.set(p[key], at); at += p[key].length; } return out; }, indices = new Uint32Array(this.corners); let at = 0; for (const p of this.parts) { indices.set(p.indices, at); at += p.indices.length; }
     data.positions = join('positions', 3); data.normals = join('normals', 3); data.uvs = join('uvs', 2); if (worn) data.uvs2 = join('wear', 2); data.colors = join('colors', 4); data.indices = indices;
-    const mesh = new Mesh(name, scene); data.applyToMesh(mesh); mesh.hasVertexAlpha = false; mesh.material = material; mesh.parent = parent; mesh.receiveShadows = true; mesh.isPickable = false; return mesh;
+    const mesh = new Mesh(name, scene); data.applyToMesh(mesh,this.ranges.length>0);this.meshRef=mesh; mesh.hasVertexAlpha = false; mesh.material = material; mesh.parent = parent; mesh.receiveShadows = true; mesh.isPickable = false; return mesh;
   }
 }
-interface Loose { kind: LooseKind; stretch: number; index: number; radiusM: number; heightM: number; rest: Pose3; x: number; y: number; z: number; vx: number; vy: number; vz: number; axis: [number, number, number]; angle: number; spin: number; moving: boolean; moved: boolean }
-interface Lit { lamp: Lamp; pose: Pose3; x: number; y: number; z: number; /** The vehicle or machine it is on, if its lamps light what is around it. */ source?: LightSource }
+interface Loose { item:SceneItem; kind: LooseKind; stretch: number; index: number; radiusM: number; heightM: number; rest: Pose3; x: number; y: number; z: number; vx: number; vy: number; vz: number; axis: [number, number, number]; angle: number; spin: number; moving: boolean; moved: boolean }
+interface Lit { item: SceneItem; lamp: Lamp; pose: Pose3; x: number; y: number; z: number; /** The vehicle or machine it is on, if its lamps light what is around it. */ source?: LightSource }
 /** All the lamps of one vehicle or light tower as one light over it, in the scene's frame and in the drawn scene. */
 interface LightSource { x: number; y: number; z: number; work: boolean; count: number; /** Candela. */ strength: number; color: [number, number, number]; awayM: number; at: [number, number, number] }
 /** Real lights at each detail, how far away they are still worth it, and their strength over a vehicle and on a light tower. */
@@ -144,15 +176,19 @@ const aim = (p: Pose3, v: readonly [number, number, number]): [number, number, n
 
 /** The patrol car at a scene is the one that drives in the game, lettering and all. */
 class ParkedPatrol {
+  private rotation: Quaternion;
   readonly visual: ActorVisual; private readonly detail: ActorDetail; private readonly at: Vector3; private beam = -1;
-  constructor(scene: Scene, parent: TransformNode, pose: Pose3, anchor: { x: number; y: number; z: number }, level: number) {
+  constructor(private item: SceneItem, scene: Scene, parent: TransformNode, pose: Pose3, anchor: { x: number; y: number; z: number }, level: number) {
     const def = getVehicleDefinition('police-sedan'), up = def.cogHeightM; this.visual = createActorVisual(scene, def, [1, 3, 5][level]!); const { root, meshes, skin } = this.visual; root.parent = parent;
     this.at = new Vector3(pose.x - anchor.x + pose.up[0] * up, pose.y - anchor.y + pose.up[1] * up, pose.z - anchor.z + pose.up[2] * up); root.position.copyFrom(this.at);
-    root.rotationQuaternion = Quaternion.RotationQuaternionFromAxis(new Vector3(...pose.right), new Vector3(...pose.up), new Vector3(...pose.forward)); this.visual.update(createVehicleState(def, { x: 0, y: 0, z: 0 }));
+    this.rotation = root.rotationQuaternion = Quaternion.RotationQuaternionFromAxis(new Vector3(...pose.right), new Vector3(...pose.up), new Vector3(...pose.forward)); this.visual.update(createVehicleState(def, { x: 0, y: 0, z: 0 }));
     this.detail = new ActorDetail(meshes, null, skin, level === 1 ? .5 : 1);
   }
   /** `lamps`: whether the blue and the red ones are lit now, as the glows round them. */
   update(camera: Vector3, night: number, lamps: { blue: boolean; red: boolean }, shadow: ShadowCasters | null): void {
+    const d=displaced.get(this.item),root=this.visual.root;
+    root.position.copyFrom(this.at);root.rotationQuaternion=this.rotation;root.scaling.y=1;
+    if(d){root.position.addInPlaceFromFloats(d.x,d.y,d.z);root.rotationQuaternion=Quaternion.RotationAxis(Vector3.Up(),d.yaw).multiply(this.rotation);root.scaling.y=1-d.crush;}
     const away = Vector3.Distance(camera, this.at), beam = night > .1 ? 1 : 0; this.visual.setEmergency?.(lamps.blue || lamps.red, lamps.blue ? .1 : .3, lamps.blue && lamps.red);
     if (beam !== this.beam) { this.beam = beam; this.visual.setLights?.({ beam, left: false, right: false }); } this.detail.update(away, away, shadow);
   }
@@ -185,8 +221,9 @@ class SceneVisual {
   private addItem(item: SceneItem): void {
     const kind = item.model.kind, pose = itemPose(this.route, item), { x: ax, y: ay, z: az } = this.anchor;
     if (kind === 'debris' && this.detail === 0) return;
-    if (kind === 'cone' || kind === 'drum') { this.loose.push({ kind, stretch: this.stretch(item), index: 0, radiusM: kind === 'cone' ? .2 : .32, heightM: kind === 'cone' ? .7 : 1, rest: pose, x: pose.x - ax, y: pose.y - ay, z: pose.z - az, vx: 0, vy: 0, vz: 0, axis: [1, 0, 0], angle: 0, spin: 0, moving: false, moved: false }); return; }
-    if (kind === 'police') this.patrols.push(new ParkedPatrol(this.materials.scene, this.root, pose, this.anchor, this.detail));
+    if (kind === 'cone' || kind === 'drum') { this.loose.push({ item,kind, stretch: this.stretch(item), index: 0, radiusM: kind === 'cone' ? .2 : .32, heightM: kind === 'cone' ? .7 : 1, rest: pose, x: pose.x - ax, y: pose.y - ay, z: pose.z - az, vx: 0, vy: 0, vz: 0, axis: [1, 0, 0], angle: 0, spin: 0, moving: false, moved: false }); return; }
+    const pivot=solidHalfM(item.model)||yielding[kind]?{item,x:pose.x-ax,y:pose.y-ay,z:pose.z-az}:undefined;
+    if (kind === 'police') this.patrols.push(new ParkedPatrol(item,this.materials.scene, this.root, pose, this.anchor, this.detail));
     const s = new Shapes(this.detail); s.shift = [item.seed % 17 * .37, item.seed % 11 * .53]; drawModel(s, item.model, item.seed);
     const n = s.positions.length / 3, positions = new Float32Array(n * 3), normals = new Float32Array(n * 3), laid = LAID.has(kind);
     for (let i = 0; i < n; i++) {
@@ -195,11 +232,11 @@ class SceneVisual {
       const at = laid ? itemPose(this.route, { s: item.s + v[2] * Math.cos(item.turnRad), lateralM: item.lateralM + v[0] + v[2] * Math.sin(item.turnRad), turnRad: 0 }) : pose, q = laid ? place(at, ax, ay, az, [0, v[1], 0]) : place(pose, ax, ay, az, v);
       positions.set(q, i * 3); normals.set(aim(at, m), i * 3);
     }
-    if (FLAT.has(kind)) (STAINS.has(kind) ? this.stains : this.laid).add(positions, normals, s.uvs, s.wear, s.colors, s.indices); else { const at = this.stretch(item); this.pile('solid', at).add(positions, normals, s.uvs, s.wear, s.colors, this.materials.worn ? s.indices : [...s.indices, ...s.coarse]); if (this.materials.worn) this.pile('coarse', at).add(positions, normals, s.uvs, s.wear, s.colors, s.coarse); } this.triangles += s.triangles;
-    for (const lamp of s.lamps) { const q = place(pose, ax, ay, az, lamp.at); const lit: Lit = { lamp, pose, x: q[0], y: q[1], z: q[2] }; this.lit.push(lit); if (lamp.poolM && this.detail > 0) this.pools.push(lit); }
+    if (FLAT.has(kind)) (STAINS.has(kind) ? this.stains : this.laid).add(positions, normals, s.uvs, s.wear, s.colors, s.indices); else { const at = this.stretch(item); this.pile('solid', at).add(positions, normals, s.uvs, s.wear, s.colors, this.materials.worn ? s.indices : [...s.indices, ...s.coarse],pivot); if (this.materials.worn) this.pile('coarse', at).add(positions, normals, s.uvs, s.wear, s.colors, s.coarse,pivot); } this.triangles += s.triangles;
+    for (const lamp of s.lamps) { const q = place(pose, ax, ay, az, lamp.at); const lit: Lit = { item, lamp, pose, x: q[0], y: q[1], z: q[2] }; this.lit.push(lit); if (lamp.poolM && this.detail > 0) this.pools.push(lit); }
     for (const panel of s.panels) {
       const r = faceRect(panel.face), out = aim(pose, panel.out), corners = panel.corners.map(c => place(pose, ax, ay, az, c)).flat(), pile = panel.face.startsWith('board:') ? this.boards : this.printed;
-      pile.add(corners, [...out, ...out, ...out, ...out], [r.u0, r.v0, r.u1, r.v0, r.u1, r.v1, r.u0, r.v1], [], new Array(16).fill(1), [0, 1, 2, 0, 2, 3]); this.triangles += 2;
+      pile.add(corners, [...out, ...out, ...out, ...out], [r.u0, r.v0, r.u1, r.v0, r.u1, r.v1, r.u0, r.v1], [], new Array(16).fill(1), [0, 1, 2, 0, 2, 3],pivot); this.triangles += 2;
     }
   }
   private finish(): void {
@@ -243,6 +280,7 @@ class SceneVisual {
     for (const car of cars) {
       if (Math.abs(car.speedMps) < 1) continue; const cx = car.x - ax, cz = car.z - az, fx = Math.sin(car.heading), fz = Math.cos(car.heading);
       for (const l of this.loose) {
+        if(displaced.has(l.item))continue;
         const dx = l.x - cx, dz = l.z - cz; if (Math.abs(dx) + Math.abs(dz) > 8) continue; const along = dx * fx + dz * fz, across = dx * fz - dz * fx, step = Math.abs(car.speedMps) * dt;
         if (Math.abs(across) > car.halfWidthM + l.radiusM || along > car.halfLengthM + l.radiusM || along < -car.halfLengthM - l.radiusM - step) continue;
         const v = car.speedMps, side = Math.sign(across) || 1, push = Math.min(1, Math.abs(across) / car.halfWidthM); if (l.moving && Math.hypot(l.vx, l.vz) > Math.abs(v) * .8) continue;
@@ -250,6 +288,15 @@ class SceneVisual {
       }
     }
     for (const l of this.loose) {
+      const d=displaced.get(l.item);
+      if(d){
+        l.x=l.rest.x-ax+d.x;l.z=l.rest.z-az+d.z;
+        l.y=l.rest.y-this.anchor.y+d.y+(d.lift??0);
+        l.angle=d.tip??0;l.axis=[Math.cos(d.yaw),0,-Math.sin(d.yaw)];
+        l.moved=true;l.moving=false;
+        this.write(l,this.looseMeshes.get(`${l.kind}s-${l.stretch}`)!.matrices);
+        touched.add(`${l.kind}s-${l.stretch}`);continue;
+      }
       if (!l.moving) continue; touched.add(`${l.kind}s-${l.stretch}`); const t = Math.min(dt, .05), floor = l.rest.y - this.anchor.y + this.fall(l), lying = Math.abs(Math.sin(l.angle)) * l.radiusM * .55;
       l.vy -= 9.81 * t; l.x += l.vx * t; l.y += l.vy * t; l.z += l.vz * t; l.angle += l.spin * t;
       if (l.y < floor - l.heightM * .2 * Math.abs(Math.sin(l.angle)) + lying && l.vy < 0) { l.y = floor - l.heightM * .2 * Math.abs(Math.sin(l.angle)) + lying; l.vy = l.vy < -1 ? -l.vy * .32 : 0; const keep = Math.exp(-3.2 * t - .1); l.vx *= keep; l.vz *= keep; l.spin *= keep; }
@@ -263,6 +310,7 @@ class SceneVisual {
   standUp(): void { for (const l of this.loose) if (l.moved) { Object.assign(l, { x: l.rest.x - this.anchor.x, y: l.rest.y - this.anchor.y, z: l.rest.z - this.anchor.z, angle: 0, moving: false, moved: false }); const own = this.looseMeshes.get(`${l.kind}s-${l.stretch}`); if (own) { this.write(l, own.matrices); own.mesh.thinInstanceBufferUpdated('matrix'); } } }
 
   update(view: SceneView, night: number, drawn: DrawnLamp[]): void {
+    for(const pile of this.solids.values())pile.move();this.printed.move();this.boards.move();
     const { origin, camera } = view, px = this.anchor.x - origin.x, py = this.anchor.y - origin.y, pz = this.anchor.z - origin.z; this.root.setEnabled(true); this.root.position.set(px, py, pz);
     const cx = camera.x - px, cy = camera.y - py, cz = camera.z - pz, small = this.detail > 0 ? SMALL_M : SMALL_M * .4, near = view.progressM > this.scene.taperFromM - small && view.progressM < this.scene.endM + small;
     for (const { mesh } of this.looseMeshes.values()) mesh.setEnabled(near); if (near) this.knock(view.cars, view.dt);
@@ -270,7 +318,14 @@ class SceneVisual {
     const go = view.signals?.(this.scene) ?? { ours: true, theirs: false }, day = 1 - night;
     for (const s of this.sources) { s.color = [0, 0, 0]; s.at = [s.x + px, s.y + py, s.z + pz]; s.awayM = Math.hypot(cx - s.x, cz - s.z); }
     this.lit.forEach((lit, i) => {
-      const { lamp, x, y, z } = lit, level = lampLevel(lamp.pattern, lamp.phase, view.timeS, night, view.reducedMotion, go), dx = cx - x, dy = cy - y, dz = cz - z, away = Math.hypot(dx, dy, dz) || 1;
+      const d=displaced.get(lit.item);
+      const ox=lit.pose.x-this.anchor.x,oy=lit.pose.y-this.anchor.y,oz=lit.pose.z-this.anchor.z;
+      const u=lit.x-ox,v=lit.z-oz,height=(lit.y-oy)*(1-(d?.crush??0));
+      const c0=Math.cos(d?.yaw??0),s0=Math.sin(d?.yaw??0),a=Math.cos(d?.tip??0),b=Math.sin(d?.tip??0);
+      const x=ox+c0*u+s0*(a*v+b*height)+(d?.x??0),z=oz+c0*(a*v+b*height)-s0*u+(d?.z??0);
+      const y=oy+a*height-b*v+(d?.y??0)+(d?.lift??0);
+      if(lit.source&&d)lit.source.at=[x+px,y+py,z+pz];
+      const {lamp}=lit,level = lampLevel(lamp.pattern, lamp.phase, view.timeS, night, view.reducedMotion, go), dx = cx - x, dy = cy - y, dz = cz - z, away = Math.hypot(dx, dy, dz) || 1;
       if (lit.source) for (let k = 0; k < 3; k++) lit.source.color[k as 0 | 1 | 2] += lamp.color[k as 0 | 1 | 2] * level / lit.source.count;
       const c = lamp.color, hot = level * (lamp.pattern === 'work' ? 3.4 : 2.6), dim = .16 * day; for (let k = 0; k < 3; k++) this.coreColors[i * 4 + k] = c[k]! * (hot + dim); this.coreColors[i * 4 + 3] = 1;
       // Faces the camera: right and up across the line of sight. The glow grows a little with distance, as a lamp's does to the eye.

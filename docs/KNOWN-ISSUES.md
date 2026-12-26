@@ -23,6 +23,14 @@ The mode rules in [Status](STATUS.md) supersede older descriptions of free drive
 
 This build reads older Race and Freeplay saves without migration. Older builds reject a Freeplay save with 15 rivals. Export a copy before switching builds.
 
+## Pursuits and local scenery damage (G06, G08, G09, G17)
+
+Exercise turnarounds amid dense traffic. The streamed scene tests cover separate approaches, not continuous unattended drives. The two seeds used shoulders and open lanes. Test off-pavement travel on suitable streamed terrain before certifying that manoeuvre. A clear path at planning time can become blocked. Posts and trees return on tile reload. Props follow the road plane and can push each other. Additional props stay fixed while all 24 dynamic slots are busy. Check fallen objects, lights, frame costs and pursuit spacing on hardware WebGL and WebGPU.
+
+## Checkpoint retry traffic (G12, G24)
+
+Check a retry amid a dense race and active pursuit on device. The placement search backs up for stopping distance and closures but cannot guarantee a gap at chainage zero.
+
 ## HUNT-1225 — Bug hunt fixes awaiting real devices
 
 Checked in tests and in Chromium with software drawing only (STATUS.md, bug hunt of 25 December). To check by hand:

@@ -1,3 +1,6 @@
+import {VergePlanner} from '../src/ai/verge';
+import {crossSection} from '../src/world/carriageway';
+import { shoulderLine, shoulderWeight } from '../src/ai/scene-line';
 /** Roadworks and crash scenes: where they are, what stands there and how drivers take them (D42, D37, G09, G17, G25). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CLOSURE_DRIVING, LaneClosures, type ClosureRoadUser } from '../src/ai/lane-closures';
@@ -99,7 +102,7 @@ describe('what stands there', () => {
     }
   });
   it('is solid near the player only, and gone with the plan', () => {
-    const bodies = new Set<number>(); let next = 0; const physics = { addFixture: () => { bodies.add(next); return { handle: next++ } as never; }, removeFixture: (c: { handle: number }) => { bodies.delete(c.handle); } };
+    const bodies = new Set<number>(); let next = 0; const physics = { addFixture: () => { bodies.add(next); return { handle: next++, setCollisionGroups: () => undefined } as never; }, removeFixture: (c: { handle: number }) => { bodies.delete(c.handle); } };
     const solids = new RoadSceneSolids(physics as never, route), plan = newScenePlan(SEEDS[1]!), s = plans[1]![4]!;
     solids.update(plan, s.closedFromM - 5000); expect(bodies.size).toBe(0); solids.update(plan, s.closedFromM - 800); expect(bodies.size).toBeGreaterThan(5); expect(solids.count).toBe(bodies.size);
     solids.update(plan, s.closedFromM + 6000); expect([...bodies].length).toBeLessThan(200); solids.update(undefined, s.closedFromM); expect(bodies.size).toBe(0);
@@ -184,4 +187,34 @@ describe('how drivers take them', () => {
     const c = closuresFor(1), first = c.scenes; c.follow(newScenePlan(1)); expect(c.scenes).toBe(first); c.follow(newScenePlan(2)); expect(c.scenes).not.toEqual(first); c.follow(undefined); expect(c.scenes).toHaveLength(0); expect(c.obstacles(50_000)).toHaveLength(0);
   });
   it('closes the lane gradually and opens it again', () => { const s = plans[1]!.find(item => item.lanesClosed)!; expect(closureShare(s, s.taperFromM)).toBe(0); expect(closureShare(s, (s.taperFromM + s.closedFromM) / 2)).toBeCloseTo(.5); expect(closureShare(s, s.closedFromM + 1)).toBe(1); expect(closureShare(s, s.endM)).toBe(0); });
+});
+
+it('uses a paved shoulder opposite a closure only on an uninterrupted divided stretch',()=>{
+  let usable=0;
+  for(const plan of plans)for(const scene of plan){
+    const m=scene.taperFromM;
+    const line=shoulderLine(route,[scene],m,2);
+    if(!line)continue;
+    usable++;
+    expect(scene.side).toBe('left');expect(scene.shared).toBe(false);
+    expect(shoulderWeight(line,m-330)).toBe(0);
+    expect(shoulderWeight(line,m)).toBe(1);
+    expect(shoulderWeight(line,line.endM+330)).toBe(0);
+    expect(shoulderLine(route,[scene],m,4)).toBeUndefined();
+  }
+  expect(usable).toBeGreaterThan(0);
+});
+
+it('plans past the paved edge only after checking continuous ground through both transitions',()=>{
+ const planner=new VergePlanner();
+ const scene=plans.flat().find(s=>new VergePlanner().choose(route,[s],s.taperFromM-500,2,()=>true))!;
+ expect(scene).toBeDefined();
+ const start=scene.taperFromM-500;
+ const result=planner.choose(route,[scene],start,2,()=>true)!;
+ expect(result.vergeM).toBeGreaterThan(crossSection(route.sample(scene.taperFromM).width).pavedRightM+1);
+ for(const at of [scene.taperFromM-100,scene.closedFromM,scene.endM+100]){
+  expect(new VergePlanner().choose(route,[scene],start,2,m=>Math.abs(m-at)>3)).toBeUndefined();
+ }
+ expect(new VergePlanner().choose(route,[{...scene,shared:true}],start,2,()=>true)).toBeUndefined();
+ expect(new VergePlanner().choose(route,[scene],scene.taperFromM,2,()=>true)).toBeUndefined();
 });

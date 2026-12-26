@@ -1,3 +1,5 @@
+import {hitByTree} from './tree-landing';
+import {bendSign} from '../world/roadside-damage';
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import { solidPart } from './surface-pieces';
 import type { SurfaceMesh } from '../render/world';
@@ -128,6 +130,7 @@ export class PhysicsWorld {
   readonly origin: Vec3 = { x: 0, y: 0, z: 0 };
   /** True vertical at the player in the route frame (src/world/race-vertical.ts); gravity pulls against it. */
   private gravityUp: Vec3 = { x: 0, y: 1, z: 0 };
+  readonly sceneVehicles = new Map<number,string>();
   lastImpact: PhysicsImpact | null = null;
   impactCount = 0;
   peakImpactDeltaVMps = 0;
@@ -220,7 +223,7 @@ export class PhysicsWorld {
   }
   private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean): { collider: Collider; extent: SurfaceExtent } {
     const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices, isGround(surface) ? RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
-      .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled));
+      .setCollisionGroups(0x0001_ffff).setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled));
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i]! + anchor.x, y = p[i + 1]! + anchor.y, z = p[i + 2]! + anchor.z;
@@ -259,7 +262,7 @@ export class PhysicsWorld {
     if (![center.x, center.y, center.z, halfExtents.x, halfExtents.y, halfExtents.z].every(Number.isFinite) || Math.min(halfExtents.x, halfExtents.y, halfExtents.z) <= 0) throw new Error('Invalid obstacle');
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
-      .setTranslation(p.x, p.y, p.z).setFriction(0.5).setRestitution(0.05));
+      .setCollisionGroups(0x0001_ffff).setTranslation(p.x, p.y, p.z).setFriction(0.5).setRestitution(0.05));
     this.obstacles.set(collider, center.y - halfExtents.y); this.extents.set(collider, boxExtent(center, halfExtents)); this.lowest = undefined; this.queryNeedsRefresh = true; return collider;
   }
   removeObstacle(collider: Collider): void {
@@ -277,7 +280,7 @@ export class PhysicsWorld {
     if (![center.x, center.y, center.z, halfExtents.x, halfExtents.y, halfExtents.z, headingRad].every(Number.isFinite) || Math.min(halfExtents.x, halfExtents.y, halfExtents.z) <= 0) throw new Error('Invalid fixture');
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
-      .setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(headingRad / 2), z: 0, w: Math.cos(headingRad / 2) }).setFriction(0.5).setRestitution(0.05));
+      .setCollisionGroups(0x0001_ffff).setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(headingRad / 2), z: 0, w: Math.cos(headingRad / 2) }).setFriction(0.5).setRestitution(0.05));
     this.fixtures.add(collider); this.extents.set(collider, boxExtent(center, halfExtents)); this.queryNeedsRefresh = true; return collider;
   }
   removeFixture(collider: Collider): void {
@@ -470,6 +473,25 @@ export class PhysicsWorld {
     if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt);
     for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);
+    for(const field of [this.trees,this.land])if(field.down.size)field.advance(dt,(x,z,y)=>this.roadHeightAt(x,z,y,3),(tree,fall)=>{
+      const hit=hitByTree(tree,fall,this.state);
+      if(hit){
+        this.impactCount++;this.treeImpactCount++;this.peakImpactDeltaVMps=Math.max(this.peakImpactDeltaVMps,hit.deltaVMps);
+        this.lastImpact={tree,side:hit.side,deltaVMps:hit.deltaVMps,elapsedS:this.state.elapsedS,position:{...this.state.position},otherActorId:null,...(hit.totalled?{totalled:hit.totalled}:{})};
+      }
+      for(const a of this.agents.values())if(!a.coasting)hitByTree(tree,fall,a.state);
+    });
+    for(const a of this.agents.values())if(!a.coasting){
+      const strike=this.trees.strike(a.state,a.body,dt)??this.land.strike(a.state,a.body,dt);
+      if(strike)applyCollision(a.state,{deltaVMps:strike.deltaVMps,side:'front'});
+    }
+    const broken=this.trees.strike(this.state,this.body,dt)??this.land.strike(this.state,this.body,dt);
+    if(broken){
+      const {tree,deltaVMps}=broken,side='front';
+      const totalled=applyCollision(this.state,{deltaVMps,side});
+      this.lastImpact={deltaVMps,side,tree,elapsedS:this.state.elapsedS,position:{...this.state.position},otherActorId:null,...(totalled?{totalled}:{})};
+      this.impactCount++;this.treeImpactCount++;this.peakImpactDeltaVMps=Math.max(deltaVMps,this.peakImpactDeltaVMps);
+    }
     // Chassis velocity before the solver runs: an impact's delta-v is bounded by how much the
     // chassis velocity actually changed. Rapier's contact force for one step includes position
     // correction and can read several times higher than the real change (a 60 km/h wall hit
@@ -647,12 +669,13 @@ export class PhysicsWorld {
         const ground = this.surfaces.has(this.world.getCollider(other));
         const worldForce = scale(event.totalForce(), sign), magnitude = Math.max(1e-6, length(worldForce));
         if (ground && worldForce.y / magnitude > .55 && deltaV < 12) continue;
+        if(ground&&before)bendSign(this.world.getCollider(other),actor.state.position,before);
         const totalled = applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {
           const trunk = this.trees.trunkOf(other) ?? this.land.treeOf(other);
           this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);
-          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? null, ...(totalled ? { totalled } : {}) };
+          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
           if (trunk) { this.treeImpactCount++; this.lastImpact.tree = { x: trunk.x, y: trunk.y, z: trunk.z, speciesIndex: trunk.speciesIndex }; }
         }
       }

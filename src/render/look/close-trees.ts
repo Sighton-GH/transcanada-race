@@ -14,6 +14,7 @@ import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {itemsAround,TREE_STRIDE,type SolidLand} from '../../world/solid-land';
 import type {SceneryLook} from '../scenery-look';
 import {CLOSE_RISE,CLOSE_TREES_M} from './close-reach';
+import {leanCard,type Fall} from '../../world/tree-fall';
 import {farCards,fillTree,type ForestGround,type ForestTree} from './forest';
 
 /** The same step as the near models are chosen by (forest.ts), so both look round in the same frame. */
@@ -60,6 +61,15 @@ export class CloseTrees {
   if(!changed)return false;
   this.known=null;this.upload();return true;
  }
+ /** The tree with a number in a tile's list, while it is drawn here. */
+ treeAt(list:Float32Array,i:number):ForestTree|undefined{
+  for(const {number,tile} of this.tiles.values()){const at=tile.forest===list?i:tile.solid.close===list?i+Math.floor(tile.forest.length/TREE_STRIDE):-1;if(at>=0)return this.trees.get(number*TILE+at)?.tree;}
+  return undefined;
+ }
+ private leans=false;
+ /** Lets the picture of one of these trees fall; `leant` shows it. */
+ lean(tree:ForestTree,fall:Fall|undefined):void{for(const e of this.trees.values())if(e.tree===tree){leanCard(this.data[0]!,e.slot,this.data[1]![e.slot*16+1]!,fall);this.leans=true;return;}}
+ leant():void{if(this.leans)this.mesh?.updateVerticesData(VertexBuffer.PositionKind,this.data[0]!);this.leans=false;}
  private clear(slot:number):void{this.data[1]!.fill(0,slot*16,slot*16+16);}
  private write(slot:number,tree:ForestTree,look:SceneryLook):void{
   const {position,size,dress,tone}=farCards([tree],look,this.anchor);

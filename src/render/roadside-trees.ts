@@ -133,7 +133,7 @@ export function treeInstances(trees:readonly PlacedTree[],cardsPerTree:number):T
  * The solid part of a tree: a vertical cylinder standing on the ground, matching the drawn
  * trunk (a cone 0.64 x size wide at the base). Route frame, metres.
  */
-export interface TreeTrunk {readonly x:number;readonly y:number;readonly z:number;readonly radiusM:number;readonly heightM:number;readonly speciesIndex:number}
+export interface TreeTrunk {readonly fullHeightM?:number;readonly source?:object;readonly x:number;readonly y:number;readonly z:number;readonly radiusM:number;readonly heightM:number;readonly speciesIndex:number}
 /**
  * Trunk thickness by species relative to the drawn trunk base. Old cedars and firs are the
  * stoutest, alder and poplar slim; big sagebrush is a shrub a car drives through (0: not solid).
@@ -154,7 +154,7 @@ export function trunkFor(tree:PlacedTree):TreeTrunk|null{
  const scale=TRUNK_SCALE[tree.species];
  if(!scale||tree.heightM<MIN_SOLID_TREE_HEIGHT_M)return null;
  const size=tree.heightM/CARD_TREE_HEIGHT_M,species=FOLIAGE_SPECIES[tree.speciesIndex]!,trunkY=species.trunkShare??(species.kind==='broadleaf'?.62:1);
- return {x:tree.x,y:tree.y,z:tree.z,radiusM:Math.max(.1,.32*size*scale),heightM:Math.min(TRUNK_SOLID_HEIGHT_M,20*size*trunkY),speciesIndex:tree.speciesIndex};
+ return {source:tree,fullHeightM:tree.heightM,x:tree.x,y:tree.y,z:tree.z,radiusM:Math.max(.1,.32*size*scale),heightM:Math.min(TRUNK_SOLID_HEIGHT_M,20*size*trunkY),speciesIndex:tree.speciesIndex};
 }
 
 export function plantTileTrees(options:TilePlanting):TreeInstance[]{

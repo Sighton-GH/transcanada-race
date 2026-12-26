@@ -1,3 +1,4 @@
+import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
 import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
 import type {Season,TimeOfDayMode} from '../race/types';
@@ -27,7 +28,7 @@ import {icon,type IconName} from './icons';
 import {cardField,choiceField,choose,syncChoices} from './choices';
 import {routeStrip} from './route-strip';
 /** What the corner map needs to know of the world's police cars (src/ai/world-actors.ts). */
-export interface MapTrafficActor {kind:string;status:string;vehicle:{position:{x:number;y:number;z:number}}}
+export interface MapTrafficActor {kind:string;parked?:boolean;status:string;vehicle:{position:{x:number;y:number;z:number}}}
 /** The race the page drives: one stage over every mapped section (src/race/legs.ts). */
 export interface UIRace {sections:readonly RaceSection[]}
 export const esc=(text:unknown)=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -105,7 +106,7 @@ export class GameUI {
   // The arrow keys move between buttons and links; fields keep them for their own values.
   this.app.addEventListener('keydown',e=>{const direction=/^Arrow(Up|Down|Left|Right)$/.exec(e.key)?.[1]?.toLowerCase() as FocusDirection|undefined,root=this.menuRoot();if(!direction||!root||!(e.target instanceof HTMLButtonElement||e.target instanceof HTMLAnchorElement))return;if(moveFocus(root,direction))e.preventDefault();},{signal:this.abort.signal});
   this.gamepad=new GamepadMenu({root:()=>this.menuRoot(),back:()=>{if(this.modal&&this.overlay.querySelector('[data-action="close"]'))this.action('close');else if(!this.menu.hidden)return;else this.action('pause');},start:()=>{if(!this.unattended()&&this.menu.hidden&&(!this.modal||this.modal==='pause'))this.action('pause');}});
-  this.app.addEventListener('change',e=>{const id=(e.target as Element).id;if(id==='start-mode')this.syncStartMode();else if(id==='start-scenery'||id==='pause-scenery')this.syncScenery(id==='start-scenery'?'start':'pause');if(id.startsWith('start-')||id.startsWith('pause-'))syncChoices(this.overlay);},{signal:this.abort.signal});
+  this.app.addEventListener('change',e=>{const id=(e.target as Element).id;if(id==='start-mode')this.syncStartMode();else if(id==='start-scenery'||id==='pause-scenery')this.syncScenery(id==='start-scenery'?'start':'pause');if(id==='start-mode'||id==='start-difficulty')this.policeHint();if(id.startsWith('start-')||id.startsWith('pause-'))syncChoices(this.overlay);},{signal:this.abort.signal});
   // Another quality or distance can change what Automatic draws: say the new figure once it is applied.
   this.overlay.addEventListener('change',e=>{if(!['quality','renderDistanceM'].includes((e.target as HTMLElement).dataset.setting??''))return;window.setTimeout(()=>{const line=this.overlay.querySelector('#view-distance-now'),field=this.overlay.querySelector<HTMLSelectElement>('[data-setting="renderDistanceM"]');if(line&&field)line.textContent=this.viewDistanceText(Number(field.value));},0);},{signal:this.abort.signal});
   const fullscreen=this.app.querySelector<HTMLElement>('#fullscreen-button')!;document.addEventListener('fullscreenchange',()=>{fullscreen.textContent=document.fullscreenElement?'Leave full screen':'Full screen';},{signal:this.abort.signal});
@@ -220,7 +221,7 @@ export class GameUI {
   const data=map.mapData;if(data){const area=this.places.update(data,...map.mapXY(lon,lat),campaign.elapsedS);this.currentArea=this.places.current;if(area)this.placeSign(area);}
   const markers:MinimapMarker[]=[];
   for(const rival of campaign.rivals)if(rival.status==='racing'||rival.status==='servicing'){const p=route.sample(rival.progressM);markers.push({lon:p.lon,lat:p.lat,kind:'rival',colour:rival.colour});}
-  for(const actor of this.mapTraffic?.()??[])if(actor.kind==='police'&&actor.status!=='disabled'&&actor.status!=='withdrawing'){try{const g=route.frame.toGlobal(actor.vehicle.position);markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
+  for(const actor of this.mapTraffic?.()??[])if(policeMarker(actor)){try{const g=route.frame.toGlobal(actor.vehicle.position);markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
   const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);
   if(w&&h&&(canvas.width!==w||canvas.height!==h)){canvas.width=w;canvas.height=h;}
   map.draw({lon,lat,heading:vehicle.heading,speedMps:vehicle.speedMps,progressM:campaign.progressM,markers,zoom:this.mapZoom,dt},dpr,this.currentArea);
@@ -321,11 +322,11 @@ export class GameUI {
  private giveAnswersBack(){
   const answers=this.startAnswers;this.startAnswers=null;if(!answers)return;
   for(const [id,value] of Object.entries(answers)){const field=this.overlay.querySelector<HTMLSelectElement|HTMLInputElement>('#'+id);if(field)field.value=value;}
-  this.syncStartMode(true);this.syncScenery('start');syncChoices(this.overlay);
+  this.syncStartMode(true);this.policeHint();this.syncScenery('start');syncChoices(this.overlay);
  }
  startOptions(vehicle?:VehicleState){const finish=this.race?raceFinish(this.race.sections):null;this.showModal('start','New drive',`<p class="muted">${finish?`Highway 1 to ${esc(finish.name)}, ${(finish.chainageM/1000).toFixed(0)} km. A checkpoint every 10 km.`:this.hopeDrive?'Reach Douglas Street in Hope. The car will brake after the finish.':'Drive the Horseshoe Bay section.'}</p>
   ${vehicle?`<div class="start-car"><span class="car-swatch" style="--paint:${esc(vehicle.cosmetics.paint)}">${carShape(vehicle.definitionId)}</span><strong>${esc(getVehicleDefinition(vehicle.definitionId).name)}</strong><button class="secondary" data-action="garage">Change car</button></div>`:''}
-  <div class="start-grid">${cardField('start-mode','Mode',MODE_CHOICES).replace('data-choose','data-first data-choose')}${choiceField('start-rivals','Rivals',[['off','None'],['on','15 rivals']])}${choiceField('start-difficulty','Police (fictional)',POLICE_CHOICES,POLICE_AT_FIRST.campaign)}${choiceField('start-scenery','Scenery',SCENERY_CHOICES)}${choiceField('start-season','Season',SEASON_CHOICES,'summer')}${choiceField('start-weather','Weather',[['clear','Clear'],['rain','Rain'],['fog','Fog'],['snow','Snow']])}${choiceField('start-time','Time of day',TIME_CHOICES,NEW_DRIVE_TIME)}${this.speedLimitField('start-speed',vehicle)}</div>
+  <div class="start-grid">${cardField('start-mode','Mode',MODE_CHOICES).replace('data-choose','data-first data-choose')}${choiceField('start-rivals','Rivals',[['off','None'],['on','15 rivals']])}${choiceField('start-difficulty','Police (fictional)',POLICE_CHOICES,POLICE_AT_FIRST.campaign).replace('</select>', '</select><small id="police-hint"></small>')}${choiceField('start-scenery','Scenery',SCENERY_CHOICES)}${choiceField('start-season','Season',SEASON_CHOICES,'summer')}${choiceField('start-weather','Weather',[['clear','Clear'],['rain','Rain'],['fog','Fog'],['snow','Snow']])}${choiceField('start-time','Time of day',TIME_CHOICES,NEW_DRIVE_TIME)}${this.speedLimitField('start-speed',vehicle)}</div>
   ${`<p class="notice" id="replaces-save" ${this.savedDrive?'':'hidden'}>Your saved drive is replaced when you begin. To keep it, close this and choose Continue journey, or export it from Saved drive.</p>`}<p class="notice" id="other-tab" hidden>Another tab has a drive under way. Both share one saved drive: beginning here replaces it, and the other tab asks before it saves over yours.</p>`,`<button class="secondary" data-action="begin-autopilot" hidden>Watch the autopilot ${icon('wheel')}</button><button class="primary" data-action="begin">Begin the drive ${iconArrow}</button>`);this.syncStartMode();syncChoices(this.overlay);this.giveAnswersBack();}
  private highwayMap:HighwayMap|null=null;
  /** Freeplay: the whole highway, to go on from any place on it. */
@@ -354,6 +355,10 @@ export class GameUI {
  /** In the New drive dialog, if it is still open: another tab has a drive under way, which shares the one saved drive. */
  otherTabNotice(){const notice=this.overlay.querySelector<HTMLElement>('#other-tab');if(notice)notice.hidden=false;}
  /** A race always has rivals and police, and the player drives it. In Freeplay each of them is a choice. Either mode remembers its own police. */
+ private policeHint(){
+  const hint=this.overlay.querySelector('#police-hint'),level=this.overlay.querySelector<HTMLSelectElement>('#start-difficulty')?.value;
+  if(hint)hint.textContent=level==='relaxed'?'Cautious patrols give up early.':level==='balanced'?'Faster cars join longer chases.':level==='relentless'?'Quick reactions and long chases in fast cars.':'No patrols or chases.';
+ }
  private syncStartMode(given=false){
   const mode=this.overlay.querySelector<HTMLSelectElement>('#start-mode')?.value,police=this.overlay.querySelector<HTMLSelectElement>('#start-difficulty'),rivals=this.overlay.querySelector<HTMLSelectElement>('#start-rivals');if(!mode||!police||!rivals)return;
   const race=mode==='campaign',before=police.dataset.mode;

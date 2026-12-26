@@ -3,11 +3,12 @@ import { standsIn } from '../src/app/land-solids';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { createVehicleState, VEHICLE_FIXED_DT } from '../src/vehicles';
 import { FOREST_SPECIES } from '../src/world/forest-mix';
+import { landFalls } from '../src/world/tree-fall';
 import { itemsAround, solidLand, trunkOf } from '../src/world/solid-land';
 
 // Synthetic: a flat field, one tree of the drawn forest, one that only stands near the camera, a house and a lamp.
 const flat = { positions: new Float32Array([-2000, 0, -2000, 2000, 0, -2000, -2000, 0, 2000, 2000, 0, 2000]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) };
-const FIR = FOREST_SPECIES.indexOf('douglas-fir'), SAGE = FOREST_SPECIES.indexOf('big-sagebrush');
+const FIR = FOREST_SPECIES.indexOf('douglas-fir'), ASPEN = FOREST_SPECIES.indexOf('trembling-aspen'), SAGE = FOREST_SPECIES.indexOf('big-sagebrush');
 const owned: PhysicsWorld[] = [];
 afterEach(() => { for (const w of owned) w.dispose(); owned.length = 0; });
 async function run(forest: number[], close: number[], things: number[], seconds = 5, z = 0) {
@@ -35,6 +36,16 @@ describe('the land beside the road is solid (G06/G08)', () => {
   ])('stops a car at %s', async (_name, forest, close, things) => {
     const world = await run(forest, close, things);
     expect(world.impactCount).toBeGreaterThan(0); expect(world.state.position.z).toBeLessThan(40);
+  });
+  it.each([['forest', [0, 0, 40, 8, ASPEN + .3], []], ['trees in place of a picture', [], [0, 0, 40, 8, ASPEN + .3]]])('fells a slim tree of the %s, which lies there until its tile goes', async (_name, forest, close) => {
+    const world = await run(forest, close, [], 4.5); expect(world.land.down.size).toBe(1); expect(world.treeImpactCount).toBe(1);
+    const [tree, fall] = [...world.land.down][0]!; expect(fall.angle).toBeCloseTo(fall.rest!); expect(fall.dz).toBeGreaterThan(.99); expect(tree.fullHeightM).toBeGreaterThan(5);
+    expect(world.state.position.z).toBeGreaterThan(38); expect([...landFalls.values()].map(m => [...m.keys()])).toEqual([[0]]);
+    world.land.removeTile('t'); expect(world.land.down.size).toBe(0); expect(landFalls.size).toBe(0);
+  });
+  it('is known before it is switched on', async () => {
+    const world = await run([300, 0, 40, 20, FIR + .3], [], [300, 0, 80, 10, 4, 5, 2, 0, 300, 0, 120, 0, .13, 5, 1, 0], .1), near = (x: number, z: number) => world.land.near(x, z, 1.8);
+    expect([near(301, 41), near(309, 84), near(301, 121)]).toEqual([true, true, true]); expect([near(304, 41), near(313, 84), near(303, 121)]).toEqual([false, false, false]);
   });
   it('leans a long hall with its land', async () => {
     // Far from the frame's origin the way up is 2.6 degrees off the y axis: 60 m along the hall that is 2.7 m.

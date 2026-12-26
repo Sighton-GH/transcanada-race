@@ -3,18 +3,18 @@ import { clamp } from '../race/random';
 /**
  * Wanted level, per difficulty:
  * - offenceThreshold: offences on record before police respond with one unit.
- * - offencesPerUnit: further offences for each extra unit, up to maximumUnits.
+ * - offencesPerUnit: further offences for each extra unit.
  * - speedingFactor: speeding is this multiple of the posted limit, held for SPEEDING_GRACE_S.
  * - repeatS: a continuing offence (speeding, failing to stop) counts again after this; wrong way after 20 s.
  * - fadeS: clean driving, unseen by police, that forgives one offence.
  * - escapeS: out of police sight during a chase for this long and they lose you.
  */
 export const PURSUIT_PRESETS = {
-  relaxed: { label: 'Touring', description: 'More forgiving fictional escalation and longer capture warning.', incidentGain: .7, cooling: .24, captureS: 14, maximumUnits: 2,
+  relaxed: { label: 'Touring', description: 'More forgiving fictional escalation and longer capture warning.', incidentGain: .7, cooling: .24, captureS: 14,
     offenceThreshold: 4, offencesPerUnit: 3, speedingFactor: 1.6, repeatS: 60, fadeS: 25, escapeS: 20 },
-  balanced: { label: 'Rival', description: 'Balanced fictional pursuit pressure and clear escalation warnings.', incidentGain: 1, cooling: .16, captureS: 10, maximumUnits: 4,
+  balanced: { label: 'Rival', description: 'Balanced fictional pursuit pressure and clear escalation warnings.', incidentGain: 1, cooling: .16, captureS: 10,
     offenceThreshold: 3, offencesPerUnit: 2, speedingFactor: 1.5, repeatS: 45, fadeS: 35, escapeS: 25 },
-  relentless: { label: 'Endurance', description: 'Higher fictional incident pressure with the same vehicle physics.', incidentGain: 1.35, cooling: .1, captureS: 8, maximumUnits: 6,
+  relentless: { label: 'Endurance', description: 'Higher fictional incident pressure with the same vehicle physics.', incidentGain: 1.35, cooling: .1, captureS: 8,
     offenceThreshold: 2, offencesPerUnit: 2, speedingFactor: 1.4, repeatS: 30, fadeS: 50, escapeS: 35 },
 } as const;
 /** Seconds an ongoing offence must last before it counts, so a moment over the line is not one. */
@@ -34,6 +34,8 @@ export function speedingOffences(speedMps: number, limitMps: number): number { r
 /** Smallest hit (as a share of 25 m/s change in speed) that counts as a collision offence. */
 const COLLISION_MIN_SEVERITY = .08;
 export const OFFENCE_LABELS: Record<OffenceKind, string> = {
+  ramming: 'Ramming a vehicle', 'hit-run': 'Hit and run', 'cut-off': 'Cutting off a driver',
+  'dangerous-pass': 'Dangerous passing', 'closed-lane': 'Driving in a closed lane', tailgating: 'Tailgating',
   speeding: 'Speeding', 'wrong-way': 'Driving the wrong way', collision: 'Dangerous driving', 'ramming-police': 'Ramming a police car', evading: 'Failing to stop for police',
 };
 export function createWanted(): WantedState {
@@ -46,13 +48,14 @@ export function createPursuit(difficulty: PursuitDifficulty): PursuitState {
 export function wantedUnits(difficulty: PursuitDifficulty, offences: number): number {
   const tuning = PURSUIT_PRESETS[difficulty];
   if (offences < tuning.offenceThreshold) return 0;
-  return Math.min(tuning.maximumUnits, 1 + Math.floor((offences - tuning.offenceThreshold) / tuning.offencesPerUnit));
+  return 1 + Math.floor((offences - tuning.offenceThreshold) / tuning.offencesPerUnit);
 }
 /** Pursuit pressure a wanted level holds the heat at: 25 (a chase) for one unit, 15 more per extra unit. */
 export function wantedHeat(units: number): number { return units > 0 ? Math.min(100, 25 + 15 * (units - 1)) : 0; }
 /** One line for the HUD toast about the latest offence or escape, or null. */
 export function wantedMessage(state: PursuitState): string | null {
   const wanted = state.wanted; if (!wanted?.lastEvent) return null;
+  if (wanted.lastEvent === 'withdrew') return 'A police unit gave up.';
   if (wanted.lastEvent === 'escaped') return 'You lost the police. Your record is mostly cleared.';
   if (wanted.lastEvent === 'chase') return state.requestedGroundUnits > 1 ? `The police are after you: ${state.requestedGroundUnits} units.` : 'The police are after you.';
   if (wanted.lastEvent === 'cleared') return 'Offence record cleared.';
@@ -66,6 +69,7 @@ export function pursuitStatusLabel(state: PursuitState): string {
   const stage = `PURSUIT · ${state.stage.toUpperCase()}`, offences = state.wanted?.offences ?? 0;
   if (state.stage === 'caught') return stage;
   const tuning = PURSUIT_PRESETS[state.difficulty];
+  if (state.activeUnits && state.captureS <= .5) return `${stage} · ${state.activeUnits} UNIT${state.activeUnits === 1 ? '' : 'S'} · ${state.wanted?.unseenS ? 'OUT OF SIGHT' : 'IN SIGHT'}`;
   // The two things a player in a chase has to know: a stop is being counted, or the police cannot see them.
   if (state.captureS > .5) return `PURSUIT · BEING STOPPED · ${Math.max(1, Math.ceil(tuning.captureS - state.captureS))}S`;
   if (state.requestedGroundUnits > 0 && state.wanted?.spotted && state.wanted.unseenS > 3) return `PURSUIT · OUT OF SIGHT · ${Math.max(1, Math.ceil(tuning.escapeS - state.wanted.unseenS))}S`;
@@ -98,11 +102,18 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
   [wanted.wrongWayS, counted] = ongoing(wanted.wrongWayS, wrongWay, dt, WRONG_WAY_GRACE_S, FAST_REPEAT_S, witnessed); if (counted) offence(wanted, 'wrong-way');
   [wanted.evadingS, counted] = ongoing(wanted.evadingS, player.failingToStop === true, dt, EVADING_GRACE_S, tuning.repeatS); if (counted) offence(wanted, 'evading');
   wanted.collisionCooldownS = Math.max(0, wanted.collisionCooldownS - dt);
-  const severity = clamp(player.collisionSeverity ?? 0, 0, 1);
-  if (severity >= COLLISION_MIN_SEVERITY && wanted.collisionCooldownS === 0 && (player.collisionWith === 'vehicle' || player.collisionWith === 'police')) {
-    if (player.collisionWith === 'police') offence(wanted, 'ramming-police', 2); else offence(wanted, 'collision');
+  const severity = player.impactAtFault === false ? 0 : clamp(player.collisionSeverity ?? 0, 0, 1);
+  if (witnessed && severity >= COLLISION_MIN_SEVERITY && wanted.collisionCooldownS === 0 && (player.collisionWith === 'vehicle' || player.collisionWith === 'police')) {
+    if (player.collisionWith === 'police') offence(wanted, 'ramming-police', 2); else if (severity >= .55) offence(wanted, 'ramming', 2); else offence(wanted, 'collision');
+    if (severity >= .55) wanted.crashM = player.progressM;
     wanted.collisionCooldownS = COLLISION_COOLDOWN_S;
-  }
+  } else if (wanted.crashM !== undefined) {
+    if (speed < 2) delete wanted.crashM;
+    else if (Math.abs(player.progressM - wanted.crashM) > 100 && !wanted.collisionCooldownS) {
+      if (witnessed) offence(wanted, 'hit-run', 3);
+      delete wanted.crashM;
+    }
+  } else if (witnessed && player.drivingEvent && !wanted.collisionCooldownS) offence(wanted, player.drivingEvent);
   const seen = player.seenByPolice === true || player.failingToStop === true || player.raceIncident === true || (player.nearbyPursuers ?? 0) > 0;
   const chased = wantedUnits(state.difficulty, wanted.offences) > 0 || state.heat >= 25;
   if (seen && chased) wanted.spotted = true;
@@ -110,7 +121,7 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
   // units never find you at all (none could be dispatched, say) ends after UNFOUND_ESCAPE_S.
   if (chased && !seen) {
     wanted.unseenS += dt;
-    if (wanted.unseenS >= (wanted.spotted ? tuning.escapeS : UNFOUND_ESCAPE_S)) {
+    if (!state.activeUnits && wanted.unseenS >= (wanted.spotted ? tuning.escapeS : UNFOUND_ESCAPE_S)) {
       wanted.offences = Math.min(wanted.offences, Math.max(0, tuning.offenceThreshold - 2));
       state.heat = Math.min(state.heat, 20); state.quietS = Math.max(state.quietS, 15);
       wanted.spotted = false; wanted.unseenS = 0; wanted.fadeS = 0; wanted.serial++; wanted.lastEvent = 'escaped';
@@ -134,11 +145,11 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
   if (state.stage === 'caught') return;
   const tuning = PURSUIT_PRESETS[state.difficulty];
   const wanted = state.wanted ??= createWanted();
-  const severity = clamp(player.collisionSeverity ?? 0, 0, 1);
-  if (severity > 0) {
+  const severity = player.impactAtFault === false ? 0 : clamp(player.collisionSeverity ?? 0, 0, 1);
+  if (severity > 0 && player.witness !== 'none' && player.collisionWith !== 'object') {
     state.heat = clamp(state.heat + (8 + 45 * severity) * tuning.incidentGain, 0, 100);
     state.incidents++; state.lastIncidentS = elapsedS; state.quietS = 0;
-  } else if (player.raceIncident && !((wanted.graceS ?? 0) > 0)) {
+  } else if (state.activeUnits === undefined && player.raceIncident && !((wanted.graceS ?? 0) > 0)) {
     // Seen racing by a patrol: passing one at speed is enough to start a fictional response.
     state.heat = clamp(state.heat + dt * PATROL_NOTICE_HEAT * tuning.incidentGain, 0, 100);
     state.lastIncidentS = elapsedS; state.quietS = 0;
@@ -155,14 +166,14 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
   stepWanted(state, wanted, dt, player, speedLimitMps);
   // The offences on record hold the pressure up: enough of them and a chase starts, more bring more units.
   const lawUnits = wantedUnits(state.difficulty, wanted.offences);
-  state.heat = Math.max(state.heat, wantedHeat(lawUnits));
+  state.heat = Math.max(state.heat, wantedHeat(lawUnits), state.activeUnits ? 25 : 0);
   const oldStage = state.stage;
   if (state.heat >= 75) state.stage = 'intense';
   else if (state.heat >= 50) state.stage = 'escalated';
   else if (state.heat >= 25) state.stage = 'active';
   else if (state.heat > 3) state.stage = state.quietS > 15 && oldStage !== 'calm' ? 'cooldown' : 'noticed';
   else state.stage = 'calm';
-  const heatUnits = state.heat >= 25 ? Math.min(tuning.maximumUnits, Math.max(1, Math.floor(state.heat / 20))) : 0;
+  const heatUnits = state.heat >= 25 ? Math.max(1, Math.floor(state.heat / 20)) : 0;
   state.requestedGroundUnits = Math.max(heatUnits, lawUnits);
   // A chase that starts without a new offence (a patrol saw the player) says so, in place of an older message such as an escape.
   if (oldUnits === 0 && state.requestedGroundUnits > 0 && wanted.serial === oldSerial) { wanted.serial++; wanted.lastEvent = 'chase'; }

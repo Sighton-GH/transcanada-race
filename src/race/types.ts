@@ -26,6 +26,7 @@ export interface RivalState {
   finishTimeS: number | null; history: HistoryEntry[]; vehicle: VehicleState;
 }
 export interface PursuitState {
+  activeUnits?: number;
   difficulty: PursuitDifficulty; heat: number;
   stage: 'calm' | 'noticed' | 'active' | 'escalated' | 'intense' | 'cooldown' | 'caught';
   quietS: number; captureS: number; requestedGroundUnits: number; helicopterRequested: boolean;
@@ -34,15 +35,16 @@ export interface PursuitState {
   wanted?: WantedState;
 }
 /** Kinds of fictional traffic offence the wanted level counts. */
-export type OffenceKind = 'speeding' | 'wrong-way' | 'collision' | 'ramming-police' | 'evading';
+export type OffenceKind = 'ramming' | 'hit-run' | 'cut-off' | 'dangerous-pass' | 'closed-lane' | 'tailgating' | 'speeding' | 'wrong-way' | 'collision' | 'ramming-police' | 'evading';
 export interface WantedState {
+  crashM?: number;
   /** Offences currently on record. Police respond once this reaches the difficulty's threshold. */
   offences: number;
   /** Every offence this run, never reduced; for the results and tests. */
   total: number;
   /** Bumped on each offence or escape, so the HUD can announce it once. */
   serial: number;
-  lastEvent: OffenceKind | 'chase' | 'escaped' | 'cleared' | null;
+  lastEvent: OffenceKind | 'withdrew' | 'chase' | 'escaped' | 'cleared' | null;
   /** Seconds the player has been in each ongoing offence (negative while waiting for a repeat). */
   speedingS: number; wrongWayS: number; evadingS: number;
   /** Offences the speeding going on now has counted for (more the faster), so that going faster still adds the rest at once. */
@@ -88,6 +90,7 @@ export interface CampaignStats {
 }
 export interface CheckpointEvent { id: string; progressM: number; elapsedS: number; kind: 'interval' | 'chapter' | 'place' | 'finale' }
 export interface CampaignState {
+  checkpointHold?: boolean;
   schemaVersion: 1; runId: string; carId: string; mode: 'campaign' | 'free-drive'; seed: number;
   season: Season; startUtcMs: number; elapsedS: number; worldUtcMs: number;
   paused: boolean; status: CampaignStatus; progressM: number; validatedProgressM: number;
@@ -146,6 +149,8 @@ export interface RouteMetadata {
   managedTrafficIds?: ReadonlySet<string>;
 }
 export interface PlayerTelemetry {
+  drivingEvent?: OffenceKind;
+  impactAtFault?: boolean;
   progressM: number; speedMps: number; distanceDeltaM?: number;
   /** Largest honest change of progress this step (plausibleProgressStep): away from the centre line a sharp road vertex moves it further than the distance driven. */
   progressStepM?: number;

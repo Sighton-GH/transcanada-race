@@ -72,12 +72,12 @@ export const SOLID_TREE_FROM_M = 3;
 /** The highest part of a trunk that a car can touch. */
 const TRUNK_UP_M = 6;
 /** The trunk of tree `i` of a list, or null for brush and saplings. `heightM` in the list is the tree model's scale; a bush model is far lower than its number. */
-export function trunkOf(list: Float32Array, i: number): { radiusM: number; upM: number; species: number } | null {
+export function trunkOf(list: Float32Array, i: number): { radiusM: number; upM: number; tallM: number; species: number } | null {
   const at = i * TREE_STRIDE, code = list[at + 4]!, species = Math.floor(code), own = code - species, kind = FOREST_SPECIES[species]!, scaled = list[at + 3]!;
   if (kind === 'big-sagebrush' || !(scaled >= SOLID_TREE_FROM_M)) return null;
   const turned = own * 61.1, tall = (TALL_OF.get(formOf(kind, scaled, turned - Math.floor(turned))) ?? MODEL_HEIGHT_M) * scaled / MODEL_HEIGHT_M;
   if (tall < SOLID_TREE_FROM_M) return null;
-  return { radiusM: Math.max(.1, (TRUNK_M[kind] ?? USUAL_TRUNK_M) * scaled / 20), upM: Math.min(TRUNK_UP_M, tall * .8), species };
+  return { radiusM: Math.max(.1, (TRUNK_M[kind] ?? USUAL_TRUNK_M) * scaled / 20), upM: Math.min(TRUNK_UP_M, tall * .8), tallM: tall, species };
 }
 
 const EMPTY = new Float32Array(0);

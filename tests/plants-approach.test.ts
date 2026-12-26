@@ -15,6 +15,8 @@ import { FILL_STRIDE } from '../src/render/look/forest-fill';
 import { CHANGE, nearReachOf } from '../src/render/look/forest-shaders';
 import { TREE_FILES, TREE_SHEET, TREE_TABLE } from '../src/render/generated/trees';
 import { FOREST_SPECIES } from '../src/world/forest-mix';
+import { changedTrees, landFalls } from '../src/world/tree-fall';
+import { solidLand } from '../src/world/solid-land';
 
 const models = readFileSync(`public${TREE_FILES['near-models'].url}`), bytes = models.buffer.slice(models.byteOffset, models.byteOffset + models.byteLength) as ArrayBuffer;
 const ground = { lon: -118, lat: 51.2, seaOffsetM: 600 }, scenes: Scene[] = [];
@@ -59,6 +61,18 @@ describe('a tree seen from far to near', () => {
     expect(changes).toBeGreaterThan(100); expect([...new Set(missing)].slice(0, 5)).toEqual([]); expect([...new Set(other)].slice(0, 5)).toEqual([]);
     // Where open ground turns to thick woods all at once, a few at the edge may turn back: fewer than one change in a hundred.
     expect(back.length, back.slice(0, 5).join()).toBeLessThan(changes / 100); forest.dispose();
+  });
+  it.each([[0, 'near the camera only'], [1, 'as a picture'], [4, 'as a model too']])('lies down where a car felled it, drawn at detail %i %s', async detail => {
+    const scene = new Scene(new NullEngine()); scenes.push(scene); const own = FOREST_SPECIES.indexOf('trembling-aspen') + .3, list = Float32Array.from([0, 0, 12, 8, own, 4, 0, 14, 8, own]), forest = new Forest(scene, new TransformNode('root', scene), async () => bytes), eye = new Vector3(0, 3, 0), look = () => forest.update(eye, { x: 0, y: 0, z: 0 }, eye, false, 0, .3, { x: .3, y: .8, z: .2 });
+    forest.setDetail(detail); forest.addTile('t', list, ground, solidLand(list)); await new Promise(done => setTimeout(done, 5)); for (let n = 0; n < 30; n++) look();
+    const tops = () => scene.meshes.filter(m => m.isEnabled() && /^forest-(tile|close)/.test(m.name)).flatMap(m => { const p = m.getVerticesData('position')!, size = m.getVerticesData('treeSize')!, out: number[][] = []; for (let c = 0; c * 12 < p.length; c++) if (size[c * 16]) out.push([p[c * 12 + 6]! - p[c * 12]!, p[c * 12 + 7]! - p[c * 12 + 1]! + size[c * 16 + 1]!, size[c * 16 + 1]!]); return out; });
+    const models = () => scene.meshes.filter(m => m.name.startsWith('forest-near-') && m.isEnabled()).flatMap(m => (m as Mesh).thinInstanceGetWorldMatrices().map(w => w.m[5]!)).sort((a, b) => a - b);
+    expect(tops().map(t => t[0])).toEqual([0, 0]); expect(models().length).toBe(detail === 4 ? 2 : 0);
+    const fall = { dx: 1, dz: 0, seconds: 1, angle: Math.PI / 2 }; landFalls.set(list, new Map([[1, fall]])); changedTrees(); for (let n = 0; n < 3; n++) look();
+    // One lies toward x at its full length, the other stands; a model turns about its foot.
+    const now = tops().sort((a, b) => a[0]! - b[0]!); expect(now[0]![0]).toBe(0); expect(now[1]![0]).toBeCloseTo(now[1]![2]!, 3); expect(now[1]![1]).toBeCloseTo(0, 3);
+    if (detail === 4) { expect(models()[0]).toBeCloseTo(0, 4); expect(models()[1]).toBeGreaterThan(.3); }
+    landFalls.clear(); changedTrees(); forest.dispose();
   });
   it('is the same model, as tall and in the same place, on the far picture', () => {
     const list = woods(), trees = Array.from({ length: 400 }, (_, i) => fillTree(list, i, ground)), anchor = { x: trees[0]!.x, y: 0, z: trees[0]!.z }, cards = farCards(trees, 'summer', anchor);

@@ -1,3 +1,5 @@
+import {clearVerge} from './verge-probe';
+import {checkpointStart} from '../race/checkpoint-start';
 import { localVerticalAt } from '../world/race-vertical';
 import type { Vec3 } from '../world/geodesy';
 import {insideTunnel} from '../world/highway-structures';
@@ -505,7 +507,7 @@ export class TransCanadaGame {
   // The mobile service's refuelling truck: joins from behind, pulls up beside the car and holds its speed (fictional).
   const truckPartner=advanceSupportTruck(this.vehicle,this.route,p.chainage,p.lateral,this.physicalAgents.obstacles,dt,(x,z,y)=>this.physics.roadHeightAt(x,z,y));
   const grip=weatherGrip(this.campaign.weather);
-  const agentContext={startHold:!raceStarted(this.campaign),playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
+  const agentContext={autopilot:this.autopilotOn,startHold:!raceStarted(this.campaign),playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
    ...(this.route.endsAtHope?{roadChainageAt:this.observedRoadStation}:{}),
    ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.roadUnder(state,progressM,grip)}:{})} satisfies PhysicalAgentContext;
   // The road under everyone is checked and asked for every fourth step (33 ms), and at once when a car gains or loses its body: the
@@ -520,7 +522,7 @@ export class TransCanadaGame {
   if(this.autopilotOn&&agentContext.startHold)this.autopilot.reset();
   else if(this.autopilotOn){
    // Watch mode: the autopilot's pedals and steering go through the same physics step as the keys'.
-   const drive=this.autopilot.step(this.vehicle,this.route,{progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true,police:this.worldActors.policeView(this.campaign),autodriveHelp:this.autodriveHelp,money:serviceMoney(this.vehicle,campaignWallet(this.campaign)),...(this.laneClosures?{laneClosures:this.laneClosures}:{})},dt);
+   const drive=this.autopilot.step(this.vehicle,this.route,{verge:(m,x,w)=>clearVerge(this.physics,this.route,this.terrain.waterLevelLocal,m,x,w),progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true,police:this.worldActors.policeView(this.campaign),autodriveHelp:this.autodriveHelp,money:serviceMoney(this.vehicle,campaignWallet(this.campaign)),...(this.laneClosures?{laneClosures:this.laneClosures}:{})},dt);
    input=drive.input;this.autopilotLast=drive;if(drive.recover)this.resetRequested=true;
    if(drive.notice)this.ui.toast(drive.notice);
    if(drive.cancelService)cancelService(this.vehicle,'Autopilot broke off');
@@ -534,6 +536,7 @@ export class TransCanadaGame {
   // Flat-out corner assist (settings): the player's held gas eases off just enough for the bend ahead; the steering stays theirs.
   else if(this.settings.cornerAssist){const endM=Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length);const assist=cornerAssist(this.vehicle,this.route,this.autopilot.racingLine(this.route,getVehicleDefinition(this.vehicle.definitionId)),this.campaign.progressM,endM,grip,input);input=assist.input;assisting=assist.active;}
   // Standing start: nobody moves before GO, whether the player or the autopilot is driving.
+  if(this.campaign.checkpointHold){if(this.autopilotOn||sampled.throttle||sampled.brake)delete this.campaign.checkpointHold;else input=heldAtStart(input);}
   if(agentContext.startHold){input=heldAtStart(input);this.direction.reset();this.resetRequested=false;}
   if(this.hopeFinish)input=this.hopeFinish.beforeStep(this.campaign,this.vehicle,p,grip,input,this.physicalAgents.states);
   if(this.repairing===this.vehicle){
@@ -544,6 +547,7 @@ export class TransCanadaGame {
   this.autodriveHelp=nextAutodriveHelp(this.autodriveHelp,this.autopilotOn,dt);
   this.holdOnMap(p.distance,dt);
   const offRoad=!this.onRoad(p),budget=serviceBudget(this.vehicle,campaignWallet(this.campaign));this.upkeep.before(this.vehicle);
+  this.sceneSolids?.simulate(this.physicalAgents.states);
   const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip*(offRoad?.8:1),rough:offRoad,gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner&&{...truckPartner,...budget}:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation,...budget}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
   {const news=this.upkeep.after(this.vehicle,campaignWallet(this.campaign));if(news&&!(this.autopilotOn&&this.repairing===this.vehicle))this.ui.toast(news);this.ui.bill=this.upkeep.bill;this.ui.atStation=atStation;}
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
@@ -579,9 +583,10 @@ export class TransCanadaGame {
    this.ui.toast(recovery+(this.touch.active?' Tap ↻ any time to do this.':' Press '+keyLabel(this.settings.bindings.reset)+' any time to do this.'));
   }
   const progressM=recovered?this.campaign.progressM:this.observedRoadStation(this.vehicle.position,projected);
-  stepCampaign(this.campaign,dt,{progressM,progressStepM:plausibleProgressStep(this.route,this.campaign.progressM,projected.lateral,this.vehicle.speedMps,dt),speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,totalled:this.vehicle.destroyed,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:this.onRoad(projected),serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident,failingToStop:this.worldActors.failingToStop,seenByPolice:this.worldActors.seenByPolice,witness:this.worldActors.witness,wrongWay:this.wrongWay(projected),collisionWith:impact?collisionTarget(this.physics.lastImpact?.otherActorId):undefined},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
+  stepCampaign(this.campaign,dt,{progressM,progressStepM:plausibleProgressStep(this.route,this.campaign.progressM,projected.lateral,this.vehicle.speedMps,dt),speedMps:this.vehicle.speedMps,distanceDeltaM:this.vehicle.distanceM-this.lastDistance,damage:this.vehicle.destroyed?1:this.vehicle.damage.structure,totalled:this.vehicle.destroyed,energyUsed:Math.max(0,energy-this.lastEnergy),energyFraction:getVehicleDefinition(this.vehicle.definitionId).propulsion==='electric'?this.vehicle.batteryKwh/getVehicleDefinition(this.vehicle.definitionId).batteryCapacityKwh:this.vehicle.fuelL/getVehicleDefinition(this.vehicle.definitionId).fuelCapacityL,drivingEvent:this.worldActors.drivingEvent,impactAtFault:!impact||this.physics.lastImpact?.side===(this.vehicle.speedMps<0?'rear':'front'),collisionSeverity:impact?Math.min(1,(this.physics.lastImpact?.deltaVMps??0)/25):0,onRoad:this.onRoad(projected),serviceActive:activeService,nearbyPursuers:this.worldActors.nearbyPursuers,raceIncident:this.worldActors.observedRaceIncident,failingToStop:this.worldActors.failingToStop,seenByPolice:this.worldActors.seenByPolice,witness:this.worldActors.witness,wrongWay:this.wrongWay(projected),collisionWith:impact?collisionTarget(this.physics.lastImpact?.otherActorId):undefined},{...this.routeMetadata,physicalRivalIds:this.physicalAgents.physicalRivalIds,managedTrafficIds:this.worldActors.managedTrafficIds});
   this.physicalAgents.synchronizeFar(this.campaign.rivals);
   this.announceWanted();
+  if(this.worldActors.speedNotice)this.ui.toast(this.worldActors.speedNotice);
   this.lastDistance=this.vehicle.distanceM;this.lastEnergy=energy;
   // Reached in the air or sideways off the road, a checkpoint is kept as soon as the car is somewhere safe to come back to.
   if(drainCheckpointEvents(this.campaign).length)this.checkpointDue=true;
@@ -983,6 +988,7 @@ export class TransCanadaGame {
    return;
   }
   const checkpoint=retry?withoutRecovery(snapshot):checkpointFromSave(snapshot);
+  this.sceneSolids?.clear();
   this.checkpointDue=false;this.unfinished=null;
   if(!mayUseAutopilot(snapshot.campaign))this.endAutopilot();
   this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);
@@ -990,9 +996,11 @@ export class TransCanadaGame {
   this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);
   this.autodriveHelp=0;this.vehicle=structuredClone(snapshot.vehicle);this.campaign=retry?restoreCheckpoint(snapshot.campaign,this.campaign.stats.retries+1):structuredClone(snapshot.campaign);
   // A save on the start grid restores to the whole grid and countdown; one mid-route resumes at once.
+  if(retry)this.endAutopilot();
   migrateQueuedStart(this.campaign,this.route);restartCount(this.campaign,true);
   if(this.race)this.campaign.roadScenes??=adoptScenePlan(this.campaign.seed,this.campaign.progressM);this.syncRoadScenes();
   if(this.race){this.routeMetadata=this.raceRouteMetadata(this.campaign.progressM);this.keepTrafficOnLanes();}
+  if(retry&&raceStarted(this.campaign))this.vehicle=checkpointStart(this.campaign,this.vehicle,this.route,m=>this.laneClosures?.covers(m)??false);
   this.campaign.stats.energyUsed=consumedEnergyMj(this.vehicle);this.campaign.stats.energyUnit='MJ';
   if(this.autopilotOn)this.setLimiterAside();
   this.checkpoint=checkpoint;this.performanceMode=snapshot.runtime?.performanceMode??false;this.drivingCamera=snapshot.runtime?.camera??'chase';this.syncAssists();

@@ -1,3 +1,4 @@
+import {roadsidePosts,signTiles} from '../world/roadside-damage';
 import { fillTileForest } from '../render/look/forest-fill';
 import { vergeStrips } from '../render/look/verge-strips';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
@@ -718,6 +719,7 @@ export class WorldStreamingPilot {
               if (solid) for (const part of surfacePieces(solid)) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
+                if(lease.kind==='sign-metal')signTiles.set(collider,lease.anchor);
                 colliders.push(collider); cleanups.push(() => physics.removeSurface(collider));
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 await pace();
@@ -756,6 +758,7 @@ export class WorldStreamingPilot {
               }
               startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
               lease.collision = lease.visualOnly || !solidPart(lease.mesh, lease.uvs) ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain', lease.uvs);
+              if(lease.kind==='sign-metal'&&lease.collision)signTiles.set(lease.collision,lease.anchor);
               cleanups.push(() => {
                 if (!lease.collision) return;
                 physics.removeSurface(lease.collision);
@@ -778,8 +781,9 @@ export class WorldStreamingPilot {
             roadMarkings = undefined;
             // Fakes in tests may stand in for the physics world without trees.
             const treeField = (physics as Partial<PhysicsWorld>).trees;
-            if (treeField && trunks.length) {
-              treeField.addTile(tile.id, trunks);
+            const posts=leases.flatMap(l=>l.mesh.things?roadsidePosts(l.mesh.things,l.anchor):[]);
+            if (treeField && (trunks.length||posts.length)) {
+              treeField.addTile(tile.id, [...trunks,...posts]);
               cleanups.push(() => treeField.removeTile(tile.id));
             }
             const landField = (physics as Partial<PhysicsWorld>).land, ground = leases.find(lease => lease.kind === 'terrain')?.mesh;

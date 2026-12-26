@@ -2,6 +2,18 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Prop collisions and streamed Freeplay scenes (G06, G08, G09, G17)
+
+At 5a1b195, the headless game cleared 52 approaches with seed 1 and 54 with seed 85860390 on streamed terrain with civilian traffic, no registered player impacts, closure entries or road resets. Two passes used the paved shoulder. Each trial restores a fresh approach 550 m before the taper. Run `SCENE_SEED=1 SCENE_IDS=all node_modules/.bin/vitest run tests/streamed-scenes.test.ts` and repeat for 85860390. Set SCENE_RESULTS to a fresh JSONL path for the measurements. The default suite runs one approach. Scene-body tests cover parked overlaps and impulse transfer through three barriers at 430 km/h.
+
+## Pursuit, scene bypasses and impacts (G06, G08, G09, G12, G17, G24)
+
+An oncoming patrol can brake, reverse and turn on clear two-way roads. Freeplay autopilot probes a continuous verge for ground support and clearance before committing. Roadworks props exchange momentum with cars. Streamed lamps and fence posts share the nearby trunk pool. The tile worker sends vertex ranges and the page installs bend callbacks. Trunks sample the slope and sweep for vehicles while falling. See world-actors, road-scenes, scene-body, tree-colliders and tile-workshop tests.
+
+## Standing checkpoint retries (G12, G24)
+
+On retry the stored car starts from rest in the slow lane. Fuel, charge, nitro, damage and wear carry over. The brakes hold until driving input or Freeplay autopilot. Continue keeps the saved motion. See tests/checkpoint-start.test.ts for streamed-road coverage.
+
 ## Solid surroundings and steady trees, 26 December 2026
 
 G08, G09, G12, G16. On the joined release below.

@@ -1,14 +1,17 @@
 /**
  * Makes the land beside the road solid near the cars (src/world/solid-land.ts): fixed cylinders and boxes from a pool,
  * switched on around the player and, closer, around the other vehicles, and switched off behind them. A tile arrives with
- * its index by place, so adding one takes no time and no more than a few hundred colliders are ever on.
+ * its index by place, so adding one takes no time and no more than a few hundred colliders are ever on. Trees break and
+ * fall as the planted ones do (tree-fall.ts), and lie there until their tile goes.
  *
  * They are in the trees' collision group, which the wheels' rays skip: something to hit, never ground to stand on.
  */
-import RAPIER, { type Collider, type World } from '@dimforge/rapier3d-compat';
+import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import { itemsAround, THING_STRIDE, TREE_STRIDE, trunkOf, type SolidLand } from '../world/solid-land';
-import type { Vec3 } from '../vehicles';
-import { TREE_COLLISION_GROUPS } from './tree-colliders';
+import { changedTrees, landFalls, type Fall } from '../world/tree-fall';
+import type { Vec3, VehicleState } from '../vehicles';
+import { TREE_COLLISION_GROUPS, type SolidTrunk } from './tree-colliders';
+import { fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
 
 /** A vehicle as seen from above, in the route's frame. */
 export interface PlanOfCar { readonly x: number; readonly z: number; readonly heading: number; readonly halfLengthM: number; readonly halfWidthM: number }
@@ -16,16 +19,22 @@ export interface PlanOfCar { readonly x: number; readonly z: number; readonly he
 const PLAYER_M = 45, OTHERS_M = 14;
 /** The set is made anew when the player has gone this far, or after this many steps (a tenth of a second). */
 const REFRESH_M = 8, REFRESH_STEPS = 12;
+/** From a car's middle to beyond its nose, metres. */
+const NOSE_M = 6;
 const BELOW_GROUND_M = 1, THINGS = 2 ** 24, TILE = 2 ** 25;
 
 interface Tile { readonly number: number; readonly forest: Float32Array; readonly forestCount: number; readonly land: SolidLand }
-interface Solid { /** In the route's frame. */ readonly at: Vec3; readonly halfHeight: number; readonly halfLength: number; readonly halfWidth: number; readonly turn: number; /** The way up, where it is not y. */ readonly up?: Vec3; /** Of a tree: its kind (FOREST_SPECIES) and its foot. */ readonly tree?: { x: number; y: number; z: number; speciesIndex: number } }
+interface Solid { /** In the route's frame. */ readonly at: Vec3; readonly halfHeight: number; readonly halfLength: number; readonly halfWidth: number; readonly turn: number; /** The way up, where it is not y. */ readonly up?: Vec3; readonly tree?: SolidTrunk }
 export interface LandSolidStats { readonly tiles: number; readonly active: number; readonly peakActive: number; readonly created: number; readonly refreshes: number }
 
 export class LandSolidField {
   private readonly tiles = new Map<string, Tile>();
   private readonly active = new Map<number, { solid: Solid; collider: Collider }>();
-  private readonly trees = new Map<number, NonNullable<Solid['tree']>>();
+  private readonly trees = new Map<number, SolidTrunk>();
+  /** Trees that fall or lie, by their number. */
+  private readonly felled = new Map<number, SolidTrunk>();
+  /** The same with how they fall, for whoever drives round them. */
+  readonly down = new Map<SolidTrunk, Fall>();
   private readonly round: Collider[] = [];
   private readonly square: Collider[] = [];
   private readonly wanted = new Set<number>();
@@ -45,6 +54,8 @@ export class LandSolidField {
     const tile = this.tiles.get(id); if (!tile) return;
     this.tiles.delete(id); this.centre = null;
     for (const key of [...this.active.keys()]) if (Math.floor(key / TILE) === tile.number) this.release(key);
+    for (const [key, tree] of this.felled) if (Math.floor(key / TILE) === tile.number) { this.felled.delete(key); this.down.delete(tree); }
+    if (landFalls.delete(tile.forest) || landFalls.delete(tile.land.close)) changedTrees();
   }
   /** Call once a step, before `update`: whether the set around the player at this place is due. */
   due(x: number, z: number): boolean {
@@ -77,13 +88,51 @@ export class LandSolidField {
     }
     this.peakActive = Math.max(this.peakActive, this.active.size);
   }
+  /** Breaks the tree a car runs into in this step, if it has the energy for it. */
+  strike(car: VehicleState, body: RigidBody, dt: number): ReturnType<typeof fell> {
+    if (!this.active.size || car.speedMps < 1) return;
+    const v = body.linvel(), speed = Math.hypot(v.x, v.z), { x, z } = car.position; if (speed < 1) return;
+    let hit: ReturnType<typeof fell>;
+    for (const tile of this.tiles.values()) itemsAround(tile.land.treeCells, x, z, NOSE_M, i => {
+      const key = tile.number * TILE + i, entry = hit || this.felled.has(key) ? undefined : this.active.get(key), tree = entry?.solid.tree;
+      if (!tree || !meetsTrunk(car, speed, dt, tree) || !(hit = fell(car, body, tree))) return;
+      entry!.collider.setEnabled(false); this.felled.set(key, tree); this.down.set(tree, hit.fall);
+      const list = i < tile.forestCount ? tile.forest : tile.land.close; let falls = landFalls.get(list); if (!falls) landFalls.set(list, falls = new Map());
+      falls.set(i < tile.forestCount ? i : i - tile.forestCount, hit.fall);
+    });
+    return hit;
+  }
+  advance(dt: number, ground?: Parameters<typeof restingAngle>[2], sweep?: (tree: SolidTrunk, fall: Fall) => void): void {
+    for (const [key, tree] of this.felled) {
+      const fall = this.down.get(tree)!; if (!fallOn(tree, fall, dt, ground)) continue;
+      sweep?.(tree, fall); const entry = this.active.get(key); if (entry && fall.angle >= fall.rest!) layDown(entry.collider, tree, fall, this.origin);
+    }
+  }
+  /** Whether a tree or a thing stands within a radius of a place, switched on or not. */
+  near(x: number, z: number, radius: number): boolean {
+    let found = false;
+    for (const tile of this.tiles.values()) {
+      itemsAround(tile.land.treeCells, x, z, radius + 2, i => { if (found || this.felled.has(tile.number * TILE + i)) return; const { at, halfWidth } = this.read(tile, i)!; found = Math.hypot(at.x - x, at.z - z) < radius + halfWidth; });
+      if (!found) itemsAround(tile.land.thingCells, x, z, radius, i => {
+        if (found) return; const { at, halfLength, halfWidth, turn } = this.read(tile, THINGS + i)!, dx = x - at.x, dz = z - at.z, c = Math.cos(turn), s = Math.sin(turn);
+        found = halfLength ? Math.hypot(Math.max(0, Math.abs(dx * c + dz * s) - halfLength), Math.max(0, Math.abs(dz * c - dx * s) - halfWidth)) < radius : Math.hypot(dx, dz) < radius + halfWidth;
+      });
+      if (found) return true;
+    }
+    return false;
+  }
   /** The tree a collider stands for, if it is one. */
   treeOf(handle: number): Solid['tree'] { return this.trees.get(handle); }
   /** After the physics origin moved: what is on stays where it stands. */
-  rebase(): void { for (const { solid, collider } of this.active.values()) collider.setTranslation(this.local(solid)); }
+  rebase(): void { for (const [key, { solid, collider }] of this.active) if (!this.lie(key, solid, collider)) collider.setTranslation(this.local(solid)); }
+  /** Lays a felled tree down again, for a collider that is new or moved. */
+  private lie(key: number, { tree }: Solid, collider: Collider): boolean {
+    const fall = tree && this.felled.has(key) ? this.down.get(this.felled.get(key)!) : undefined; if (!fall) return false;
+    if (fall.angle >= (fall.rest ?? Infinity)) layDown(collider, tree!, fall, this.origin); else collider.setEnabled(false); return true;
+  }
   get stats(): LandSolidStats { return { tiles: this.tiles.size, active: this.active.size, peakActive: this.peakActive, created: this.created, refreshes: this.refreshes }; }
   /** Forgets every collider without touching the (already freed) world. */
-  dispose(): void { this.tiles.clear(); this.active.clear(); this.trees.clear(); this.round.length = this.square.length = 0; }
+  dispose(): void { for (const tile of this.tiles.values()) { landFalls.delete(tile.forest); landFalls.delete(tile.land.close); } changedTrees(); this.felled.clear(); this.down.clear(); this.tiles.clear(); this.active.clear(); this.trees.clear(); this.round.length = this.square.length = 0; }
 
   private read(tile: Tile, item: number): Solid | null {
     if (item >= THINGS) {
@@ -92,7 +141,7 @@ export class LandSolidField {
     }
     const inForest = item < tile.forestCount, list = inForest ? tile.forest : tile.land.close, i = inForest ? item : item - tile.forestCount, trunk = trunkOf(list, i); if (!trunk) return null;
     const x = list[i * TREE_STRIDE]!, y = list[i * TREE_STRIDE + 1]!, z = list[i * TREE_STRIDE + 2]!;
-    return { at: { x, y: y + (trunk.upM - BELOW_GROUND_M) / 2, z }, halfHeight: (trunk.upM + BELOW_GROUND_M) / 2, halfLength: 0, halfWidth: trunk.radiusM, turn: 0, tree: { x, y, z, speciesIndex: trunk.species } };
+    return { at: { x, y: y + (trunk.upM - BELOW_GROUND_M) / 2, z }, halfHeight: (trunk.upM + BELOW_GROUND_M) / 2, halfLength: 0, halfWidth: trunk.radiusM, turn: 0, tree: { x, y, z, radiusM: trunk.radiusM, heightM: trunk.upM, fullHeightM: trunk.tallM, speciesIndex: trunk.species } };
   }
   private local({ at }: Solid): Vec3 { return { x: at.x - this.origin.x, y: at.y - this.origin.y, z: at.z - this.origin.z }; }
   private acquire(key: number, solid: Solid): void {
@@ -105,7 +154,7 @@ export class LandSolidField {
       const desc = round ? RAPIER.ColliderDesc.cylinder(solid.halfHeight, solid.halfWidth) : RAPIER.ColliderDesc.cuboid(solid.halfLength, solid.halfHeight, solid.halfWidth);
       collider = this.world.createCollider(desc.setTranslation(at.x, at.y, at.z).setRotation(turn).setFriction(.55).setRestitution(.08).setCollisionGroups(TREE_COLLISION_GROUPS)); this.created++;
     }
-    this.active.set(key, { solid, collider }); if (solid.tree) this.trees.set(collider.handle, solid.tree);
+    this.active.set(key, { solid, collider }); this.lie(key, solid, collider); if (solid.tree) this.trees.set(collider.handle, solid.tree);
   }
   private release(key: number): void {
     const entry = this.active.get(key); if (!entry) return;

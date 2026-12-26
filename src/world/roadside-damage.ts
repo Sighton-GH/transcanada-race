@@ -1,0 +1,49 @@
+import type {LandThings, LandThingPart} from './land-things';
+import type {Vec3} from './geodesy';
+import type {Fall} from './tree-fall';
+
+/** Offsets into the final tile buffer. These survive section-frame rotations
+ * and worker transfer, unlike a second set of world-space positions. */
+export interface PostRange {start:number;end:number;lamp?:number}
+export const redrawPosts=new WeakMap<LandThingPart,()=>void>();
+export const postBends=new WeakMap<object,(fall?:Fall)=>void>();
+export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
+  return things.parts.flatMap(part=>(part.posts??[]).map(({start,end,lamp})=>{
+    const a=part.positions,x=a[start]!,y=a[start+1]!+.25,z=a[start+2]!;
+    let height=0;
+    for(let j=start+1;j<end;j+=3)height=Math.max(height,a[j]!-y);
+    let original:Float32Array|undefined;
+    const head=lamp===undefined?undefined:things.lamps.slice(lamp,lamp+3);
+    const bend=(fall?:Fall)=>{
+      original??=a.slice(start,end);
+      const c=Math.cos(fall?.angle??0),s=Math.sin(fall?.angle??0);
+      const move=(to:Float32Array,j:number,from:Float32Array,i:number)=>{
+        const h=from[i+1]!-y;
+        to[j]=from[i]!+h*s*(fall?.dx??0);
+        to[j+1]=y+h*c;
+        to[j+2]=from[i+2]!+h*s*(fall?.dz??0);
+      };
+      for(let j=start;j<end;j+=3)move(a,j,original,j-start);
+      if(head&&lamp!==undefined)move(things.lamps,lamp,head,0);
+      redrawPosts.get(part)?.();
+      if(!fall)original=undefined;
+    };
+    const post={x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:head?.12:.055,heightM:Math.min(6,height),fullHeightM:height,speciesIndex:0};
+    postBends.set(post,bend);
+    return post;
+  }));
+}
+
+/** Sign panels and their metal backing are separate batches on the same tile. */
+export const signTiles=new WeakMap<object,Readonly<Vec3>>();
+type Dent=(x:number,y:number,z:number,dx:number,dz:number)=>void;
+const panels=new WeakMap<object,Set<Dent>>();
+export function onSignHit(anchor:object,dent:Dent){
+  let list=panels.get(anchor);if(!list)panels.set(anchor,list=new Set());
+  list.add(dent);return ()=>list.delete(dent);
+}
+export function bendSign(collider:object,at:Vec3,velocity:Vec3){
+  const base=signTiles.get(collider);if(!base)return;
+  const scale=Math.min(.035,.7/Math.max(1,Math.hypot(velocity.x,velocity.z)));
+  for(const dent of panels.get(base)??[])dent(at.x-base.x,at.y-base.y,at.z-base.z,velocity.x*scale,velocity.z*scale);
+}
