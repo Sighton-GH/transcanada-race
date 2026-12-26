@@ -54,13 +54,13 @@ export function buildWheels(kit:CarKit,def:VehicleDefinition,design:CarDesign,m:
   part('rounded-performance-tyre',tyreSurface(R,width/1.035,segments,grade),m.rubber);
   const covered=design.extras.includes('front-discs')&&front,style=covered?'disc':design.wheel,closed=style==='disc'||style==='aero',deep=style==='classic'||style==='mesh'?.05:front?.026:.045;
   const metal:SurfaceData[]=[dish([[R*.775,lip-.012],[R*.785,lip],[R*.765,lip+.002],[R*.745,lip-.006],[R*.735,lip-deep]],side,segments)];
-  if(grade>0)metal.push(dish([[R*.735,lip-deep],[R*.70,lip-.13],[R*.70,-lip]],side,Math.round(segments*.7)));
+  metal.push(dish([[R*.735,lip-deep],[R*.70,-lip],[R*.775,-lip]],side,segments));
   const face=lip-(style==='classic'||style==='mesh'?.03:.012),depth=closed?.012:front?.03:.055;
   for(const s of spokes(style,grade===0))metal.push(spoke(R,s,face,depth,side,[2,3,4][grade]!));
   metal.push(dish([[R*.20,face-depth-.012],[R*.19,face-depth+.008],[R*.15,face-depth+.012],[.001,face-depth+.013]],side,[8,14,24][grade]!));
   part('road-wheel',joinSurfaces(metal),m.alloy);
   if(grade>0){
-   part('ventilated-brake-rotor',joinSurfaces([annulusSurface(R*.24,R*.63,.030,Math.round(segments*.8))].map(data=>{for(let i=0;i<data.positions.length;i+=3)data.positions[i]!+=side*(lip-.115);return data;})),m.steel);
+   part('ventilated-brake-rotor',joinSurfaces([annulusSurface(R*.15,R*.665,.030,Math.round(segments*.8))].map(data=>{for(let i=0;i<data.positions.length;i+=3)data.positions[i]!+=side*(lip-.115);return data;})),m.steel);
    const pad=grade===2?6:3;
    const caliper=dish([[R*.40,lip-.075],[R*.47,lip-.062],[R*.62,lip-.062],[R*.68,lip-.078],[R*.68,lip-.16]],side,pad,Math.PI*(front?1.16:-.16),Math.PI*(front?1.46:.14));shift(caliper);kit.surface('fixed-brake-caliper',caliper,m.caliper,steer);
   }
