@@ -541,6 +541,7 @@ export class TransCanadaGame {
   this.autodriveHelp=nextAutodriveHelp(this.autodriveHelp,this.autopilotOn,dt);
   this.holdOnMap(p.distance,dt);
   const offRoad=!this.onRoad(p),budget=serviceBudget(this.vehicle,campaignWallet(this.campaign));this.upkeep.before(this.vehicle);
+  this.sceneSolids?.simulate(this.physicalAgents.states);
   const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip*(offRoad?.8:1),rough:offRoad,gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner&&{...truckPartner,...budget}:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation,...budget}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
   {const news=this.upkeep.after(this.vehicle,campaignWallet(this.campaign));if(news&&!(this.autopilotOn&&this.repairing===this.vehicle))this.ui.toast(news);this.ui.bill=this.upkeep.bill;this.ui.atStation=atStation;}
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
@@ -960,6 +961,7 @@ export class TransCanadaGame {
    return;
   }
   const checkpoint=retry?withoutRecovery(snapshot):checkpointFromSave(snapshot);
+  this.sceneSolids?.clear();
   this.checkpointDue=false;this.unfinished=null;
   if(!mayUseAutopilot(snapshot.campaign))this.endAutopilot();
   this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);

@@ -127,6 +127,7 @@ export class PhysicsWorld {
   readonly origin: Vec3 = { x: 0, y: 0, z: 0 };
   /** True vertical at the player in the route frame (src/world/race-vertical.ts); gravity pulls against it. */
   private gravityUp: Vec3 = { x: 0, y: 1, z: 0 };
+  readonly sceneVehicles = new Map<number,string>();
   lastImpact: PhysicsImpact | null = null;
   impactCount = 0;
   peakImpactDeltaVMps = 0;
@@ -639,7 +640,7 @@ export class PhysicsWorld {
         if (actor.id === 'player') {
           const trunk = this.trees.trunkOf(other);
           this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);
-          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? null, ...(totalled ? { totalled } : {}) };
+          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
           if (trunk) { this.treeImpactCount++; this.lastImpact.tree = { x: trunk.x, y: trunk.y, z: trunk.z, speciesIndex: trunk.speciesIndex }; }
         }
       }
