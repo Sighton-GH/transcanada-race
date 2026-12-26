@@ -84,3 +84,14 @@ their joins depend on the outside verge and road level.
    collision and actor handoffs. Compare driver and overhead views and
    drive both approaches before extending coverage. The pilot adds no
    westbound geometry elsewhere.
+
+### Directional crossing data
+
+`mappedPilotSpan(route, s, side)` supplies the way ID, kind and limits for
+each direction in local or race metres. The generated tables measure from
+the pilot start. Each limit falls between successive 10 m cuts. All six
+pairs of mapped covered ways constrain the vertical fit. Only four shared
+wildlife roofs are in the NRN structure schedule. The two additional pairs
+at km 902.675–902.735 and 907.615–907.675 need independent portal geometry
+from the structures work. Treating an eastbound tunnel tag as a shared roof
+would also create collision geometry for the opposite bore.

@@ -75,7 +75,13 @@ for(const [start,end,ids] of read('scripts/hwy1/alignments.json')){
   const rows=base.map(p=>{
     const s=(p.chainage-from)*length/len,q=at(curve,s);
     const tag=at(line,mix(a,b,s/length));
-    return [Math.round((q.lat-p.lat)*1e7),Math.round((q.lon-p.lon)*1e7),tag.id,tag.structure];
+    // A tunnel station here builds a shared physical roof and portal
+    // collision for BOTH carriageways. In the pilot keep those tied to
+    // the NRN span schedule. westbound.mjs surveys each bore separately.
+    const km=(joinOffsetM+p.chainage)/1000;
+    const shared=km>=882 && km<=935 && (p.structure==='tunnel'||tag.structure===2);
+    const structure=shared ? (p.structure==='tunnel'?2:0) : tag.structure;
+    return [Math.round((q.lat-p.lat)*1e7),Math.round((q.lon-p.lon)*1e7),tag.id,structure];
   });
   const list=patches[routeId]??=[];
   if(list.some(p=>p.first+p.rows.length>first))throw Error('Overlapping spans');

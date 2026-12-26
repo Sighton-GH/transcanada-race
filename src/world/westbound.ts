@@ -74,3 +74,13 @@ export function westboundAt(route: WorldRoute, s: number) {
     dz = b.z - a.z;
   return { ...p, ...here, heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.hypot(dx, dz) };
 }
+
+/** Direction-specific OSM limits in the caller's station frame. The shared
+ * structure renderer separately uses the package's twin-portal schedule. */
+export function mappedPilotSpan(route: Pick<WorldRoute, 'id'>, s: number, side: 'east' | 'west') {
+  const at = sectionChainage(route.id, s);
+  if (at.routeId !== WEST.routeId) return;
+  const d = at.chainage - WEST.first;
+  const span = WEST[side].find((p) => d >= p.from && d < p.to);
+  if (span) return { ...span, from: s - d + span.from, to: s - d + span.to };
+}

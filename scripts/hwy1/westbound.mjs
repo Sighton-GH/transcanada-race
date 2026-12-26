@@ -59,7 +59,7 @@ for (let s = first; s <= last + 0.01; s += step) {
     if (t < 0 || t > 1) continue;
     const d = -((x + dx * t) * nx + (z + dz * t) * nz);
     if (along < 0 && d > 0 && (!west || west.d > d)) west = { d, height: a.height + t * dh, structure, id };
-    if (along > 0 && (!east || Math.abs(d) < Math.abs(east.d))) east = { d, height: a.height + t * dh };
+    if (along > 0 && (!east || Math.abs(d) < Math.abs(east.d))) east = { d, height: a.height + t * dh, structure, id };
   }
   if (!west || !east || west.d > 180 || Math.abs(east.d) > 20)
     throw Error('No paired Highway 1 lines at ' + (s + joinOffsetM));
@@ -68,7 +68,8 @@ for (let s = first; s <= last + 0.01; s += step) {
     d: west.d,
     diff: west.height - east.height,
     width: p.width,
-    covered: p.structure === 'tunnel' || west.structure === 2,
+    covered: p.structure === 'tunnel' || west.structure === 2 || east.structure === 2,
+    east, west,
     structure: west.structure,
   });
 }
@@ -120,11 +121,26 @@ const values = samples.flatMap((p, i) => [
   p.structure,
   Math.round(p.width * 100),
 ]);
+// Independent way boundaries. Keep even crossings without a shared
+// structure in the original package. Limits fall halfway between cuts.
+function spans(side) {
+  const list = [];
+  for (const [i, sample] of samples.entries()) {
+    const { id, structure } = sample[side];
+    if (!structure) continue;
+    const from = Math.max(0, i * step - step / 2);
+    const to = Math.min(last - first, i * step + step / 2);
+    const prior = list.at(-1);
+    if (prior && prior.way === id && prior.to === from) prior.to = to;
+    else list.push({ from, to, way: id, kind: structure === 2 ? 'tunnel' : 'bridge' });
+  }
+  return list;
+}
 const path = 'src/world/generated/westbound.ts';
 const content =
   '// scripts/hwy1/westbound.mjs · © OpenStreetMap contributors (ODbL 1.0)\n' +
   'export const WEST = ' +
-  JSON.stringify({ routeId, first, last, step, values }) +
+  JSON.stringify({ routeId, first, last, step, values, east: spans('east'), west: spans('west') }) +
   ';\n';
 console.log(
   'Westbound',
