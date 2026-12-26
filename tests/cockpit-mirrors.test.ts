@@ -373,6 +373,40 @@ describe('cockpit planar mirrors', () => {
     mirrors.dispose();
   });
 
+  it('reuses current transforms and LOD without dropping traffic outside the forward view', () => {
+    const scene = fixture(), root = new TransformNode('player', scene);
+    const camera = new FreeCamera('driver', Vector3.Zero(), scene);
+    scene.activeCamera = camera;
+    const pane = makeMirror(scene, root, 'rear');
+    pane.mesh.position.z = 1;
+    const police = MeshBuilder.CreateBox('police', { size: 1 }, scene);
+    const detail = MeshBuilder.CreateBox('detail', { size: 1 }, scene);
+    police.position.z = detail.position.z = -20;
+    detail.addLODLevel(10, null);
+    const mirrors = new CockpitMirrors(scene, [pane.surface], root);
+    const texture = pane.material.reflectionTexture as MirrorTexture;
+    const select = texture.getCustomRenderList!, compute = vi.spyOn(police, 'computeWorldMatrix');
+    const check = vi.spyOn(detail, 'isInFrustum');
+    let selected: AbstractMesh[] = [];
+    texture.getCustomRenderList = (...args) => {
+      compute.mockClear();
+      check.mockClear();
+      selected = select(...args)!;
+      expect(compute).not.toHaveBeenCalled();
+      expect(check).not.toHaveBeenCalled();
+      return selected;
+    };
+    mirrors.update(camera.position, 128);
+    scene.render();
+    expect(selected).toContain(police);
+    expect(selected).not.toContain(detail);
+    police.position.x = 100;
+    mirrors.update(camera.position, 128);
+    scene.render();
+    expect(selected).not.toContain(police);
+    mirrors.dispose();
+  });
+
   it('dims at night, so that the lamps of a car behind do not fill the glass, and not by day', () => {
     expect(mirrorDimming(1.02)).toBe(1); expect(mirrorDimming(2)).toBe(1);
     expect(mirrorDimming(9.5)).toBeLessThan(.4); expect(mirrorDimming(9.5)).toBeGreaterThan(.25);

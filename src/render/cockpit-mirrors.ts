@@ -73,12 +73,21 @@ class EyeMirrorTexture extends MirrorTexture {
       visible.length = 0;
       // An explicit Babylon render list bypasses scene frustum culling.
       const planes = scene.frustumPlanes;
+      const camera = scene._isInIntermediateRendering() ? this.cameraForLOD ?? scene.activeCamera : null;
+      const frame = scene.getFrameId();
       for (let index = 0; index < length; index++) {
         const mesh = candidates![index];
         // The far land's depth-only copy stands in for the far view, which a mirror draws itself.
         if (!mesh || (mesh.metadata as { farOccluder?: boolean } | null)?.farOccluder || mesh.isBlocked || !mesh.isEnabled() || !mesh.isVisible || !mesh.subMeshes?.length) continue;
         if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
-          mesh.computeWorldMatrix();
+          // Scene evaluates LOD after computing the world matrix, before testing
+          // the forward frustum. ObjectRenderer uses this same camera/frame pair.
+          // A null choice cannot draw. Unvisited meshes (including the far layer)
+          // and standalone renders still need their transforms computed here.
+          const lod = camera && mesh._internalAbstractMeshDataInfo._currentLOD.get(camera);
+          if (lod && lod[1] === frame) {
+            if (!lod[0]) continue;
+          } else mesh.computeWorldMatrix();
           if ((planes && !mesh.isInFrustum(planes)) ||
             mesh.getBoundingInfo().boundingBox.vectorsWorld.every(corner => this.mirrorPlane.signedDistanceTo(corner) > 1e-6)) continue;
         }
