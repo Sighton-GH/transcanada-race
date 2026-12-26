@@ -1,3 +1,4 @@
+import {postBends} from '../world/roadside-damage';
 import {restingAngle} from './tree-landing';
 import { changedTrees, afterTree, falls, type Fall, type BreakableTree } from '../world/tree-fall';
 import { getVehicleDefinition, type VehicleState } from '../vehicles';
@@ -19,7 +20,6 @@ import type { Vec3 } from '../vehicles';
 
 /** A trunk in the route frame: ground point, radius and solid height above the ground, metres. */
 export interface SolidTrunk extends BreakableTree {
-  bend?:(fall?:Fall)=>void;
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -160,7 +160,7 @@ export class TreeColliderField {
       if(f.angle>=rest)continue;
       const h=tree.fullHeightM??tree.heightM;
       changedTrees();f.seconds+=dt;f.angle=rest*Math.min(1,f.seconds/Math.sqrt(h/9.81))**1.65;
-      tree.bend?.(f);sweep?.(tree,f);
+      postBends.get(tree)?.(f);sweep?.(tree,f);
       if(f.angle>=rest)this.land(tree,f);
     }
   }
@@ -215,7 +215,7 @@ export class TreeColliderField {
     const collider = this.active.get(trunk);
     if (!collider) return;
     if(this.down.delete(trunk)){
-      trunk.bend?.();
+      postBends.get(trunk)?.();
       changedTrees();falls.delete(trunk.source??trunk);collider.setRotation({x:0,y:0,z:0,w:1});
     }
     this.active.delete(trunk);

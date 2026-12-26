@@ -6,6 +6,7 @@ import type {Fall} from './tree-fall';
  * and worker transfer, unlike a second set of world-space positions. */
 export interface PostRange {start:number;end:number;lamp?:number}
 export const redrawPosts=new WeakMap<LandThingPart,()=>void>();
+export const postBends=new WeakMap<object,(fall?:Fall)=>void>();
 export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
   return things.parts.flatMap(part=>(part.posts??[]).map(({start,end,lamp})=>{
     const a=part.positions,x=a[start]!,y=a[start+1]!+.25,z=a[start+2]!;
@@ -27,7 +28,9 @@ export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
       redrawPosts.get(part)?.();
       if(!fall)original=undefined;
     };
-    return {x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:head?.12:.055,heightM:Math.min(6,height),fullHeightM:height,speciesIndex:0,bend};
+    const post={x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:head?.12:.055,heightM:Math.min(6,height),fullHeightM:height,speciesIndex:0};
+    postBends.set(post,bend);
+    return post;
   }));
 }
 

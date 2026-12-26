@@ -1,5 +1,5 @@
 import {hitByTree,restingAngle} from '../src/app/tree-landing';
-import {roadsidePosts} from '../src/world/roadside-damage';
+import {postBends,roadsidePosts} from '../src/world/roadside-damage';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import type { SolidTrunk } from '../src/app/tree-colliders';
@@ -152,9 +152,9 @@ it('bends a streamed lamp and its light together, resetting both on release',()=
  const lamps=new Float32Array([0,8,0,1]);
  const part={key:'s',small:true,fine:false,positions,posts:[{start:0,end:6,lamp:0}],normals:new Int8Array(),colours:new Uint8Array(),coords:new Float32Array(),indices:new Uint16Array()};
  const [post]=roadsidePosts({parts:[part],lamps,rails:[],animals:new Float32Array()},{x:0,y:0,z:0});
- post!.bend({dx:1,dz:0,angle:Math.PI/2,seconds:1});
+ postBends.get(post!)!({dx:1,dz:0,angle:Math.PI/2,seconds:1});
  expect(positions[3]).toBeGreaterThan(7);expect(lamps[0]).toBe(positions[3]);
- post!.bend();expect(lamps[1]).toBe(8);expect(positions[3]).toBe(0);
+ postBends.get(post!)!();expect(lamps[1]).toBe(8);expect(positions[3]).toBe(0);
 });
 
 it('fits a log to an uphill bank and damages a car beneath it once',()=>{

@@ -329,7 +329,7 @@ it('probes actual verge support, water, narrow trunks and installed blockers',as
  expect(clear()).toBe(true);
  expect(clearVerge(physics,route,0,2050,9,1.5)).toBe(false);
  expect(clearVerge(physics,route,-10,2050,999,1.5)).toBe(false);
- physics.trees.addTile('post',[{x:p.x+9,y:p.y,z:p.z,radiusM:.06,heightM:2}]);
+ physics.trees.addTile('post',[{x:p.x+9,y:p.y,z:p.z,radiusM:.06,heightM:2,speciesIndex:0}]);
  expect(clear()).toBe(false);
  physics.trees.removeTile('post');
  expect(clear()).toBe(true);
