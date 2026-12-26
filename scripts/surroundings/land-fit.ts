@@ -210,6 +210,39 @@ export function fitLand(route: WorldRoute, mapped: Readonly<Record<string, LandC
       const cell = out[`${i},${j}`]; if (!cell) continue; const flat = pack(l, i * LAND_CELL_M, j * LAND_CELL_M); if (flat.length > 4) (cell.streets as unknown[]).push([end.paint[0], Math.round(end.paint[1] * 10), end.paint[2], flat]);
     }
   }
+  // Finish a walking approach at the fitted street, whose kerb can
+  // move away from the mapped endpoint. Beyond the street network the
+  // mapped trail is the destination. Never send a walk back across Hwy 1.
+  const local = Object.values(out).flatMap(c => c.streets.map(([, , , line]) =>
+    unpack(line, c.i * LAND_CELL_M, c.j * LAND_CELL_M)));
+  for (const group of linkPlans(route)) for (const link of group.links) {
+    if (link.spec.kind !== 'path') continue;
+    for (const side of [0, -1]) {
+      if (side ? link.spec.endsOn : link.spec.startsOn) continue;
+      const a = link.rows.at(side)!, b = link.rows.at(side ? -2 : 1)!;
+      const tip: XZ = [a.x, a.z], dx = a.x - b.x, dz = a.z - b.z;
+      let target: XZ | undefined, least = 35;
+      for (const line of local) for (let k = 1; k < line.length; k++) {
+        const [x, z] = line[k - 1]!, [u, v] = line[k]!, tx = u - x, tz = v - z;
+        const t = Math.max(0, Math.min(1, ((a.x - x) * tx + (a.z - z) * tz) / (tx * tx + tz * tz || 1)));
+        const q: XZ = [x + t * tx, z + t * tz], d = hypot(q[0] - a.x, q[1] - a.z);
+        if (d >= least || d > 4 && (q[0] - a.x) * dx + (q[1] - a.z) * dz < 0) continue;
+        if (dense([tip, q], 2).some(p => {
+          const at = route.project(p[0], p[1], a.s, 100);
+          return wet(p) || Math.abs(at.lateral) < Math.abs(highwaySide(route, at.chainage, at.lateral < 0 ? -1 : 1).paved) + 1;
+        })) continue;
+        target = q; least = d;
+      }
+      if (!target || least < 2) continue;
+      const start: XZ = [a.x - dx * .35, a.z - dz * .35];
+      for (const cell of Object.values(out)) {
+        const x = cell.i * LAND_CELL_M, z = cell.j * LAND_CELL_M;
+        if (a.x < x - 60 || a.x > x + LAND_CELL_M + 60 || a.z < z - 60 || a.z > z + LAND_CELL_M + 60) continue;
+        const flat = pack([start, tip, target], x, z);
+        if (flat.length > 2) (cell.streets as unknown[]).push([STREETS.track, 12, 1, flat]);
+      }
+    }
+  }
   return { cells: out, counts };
 }
 export const isHighway1 = (t: Readonly<Record<string, string>>) => /^(motorway|trunk|primary)$/.test(t.highway ?? '') && (t.ref ?? '').split(/[;,/]/).some(r => /^(TCH |BC |AB )?1$/.test(r.trim()));

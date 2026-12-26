@@ -321,7 +321,17 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     }
     // From one side's verge round both corners to the other's.
     let last: number[] | null = verge(row, -1);
-    for (const o of [row.left, (row.left + row.right) / 2, row.right]) { const c: number[] = vergeProfile(linkPoint(row, o), out, groundAt, reach).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)); join(last, c); last = c; }
+    for (const o of [row.left, tip, row.right]) {
+      const points = vergeProfile(linkPoint(row, o), out, groundAt, reach).points;
+      // Carry the landing just under the walkway. A butt joint between the
+      // narrow cap and the deck can leave a gap after tile-frame rounding.
+      if (link.spec.kind === 'path') {
+        const top = points[0]!;
+        top[0] -= out[0] * .25; top[2] -= out[1] * .25; top[1] -= .025;
+      }
+      const c = points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600));
+      join(last, c); last = c;
+    }
     join(last, verge(row, 1));
   }
   // At a bridge the verge ends in the ground beside the abutment.
