@@ -52,3 +52,15 @@ export function clearLane(scenes:readonly RoadScene[],at:number,admitted:(s:Road
   if(!scene?.lanesClosed||scene.shared&&!admitted(scene))return;
   return {...scene,laneTargetM:scene.openLaneM};
 }
+
+/** A line outside the lanes need not join a slow queue inside them.
+ * Keep the queue plan if anyone could occupy that strip, including a
+ * signalled move. The path search always receives all obstacles. */
+export function besideQueue(route:WorldRoute,scene:RoadScene & {laneTargetM?:number},at:number,others:readonly {
+  progressM:number;laneOffsetM:number;movingToM?:number;widthM:number;standOffM?:number
+}[]){
+  if(scene.shared||scene.laneTargetM!==undefined||at>=scene.endM)return false;
+  const edge=crossSection(route.sample(scene.taperFromM).width).rightEdgeM;
+  return !others.some(o=>o.standOffM===undefined&&o.progressM>=at-20&&o.progressM<scene.endM+330&&
+    Math.max(o.laneOffsetM,o.movingToM??o.laneOffsetM)+o.widthM/2+.35>edge);
+}

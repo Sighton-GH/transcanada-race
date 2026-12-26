@@ -1,6 +1,6 @@
 import {VergePlanner} from '../src/ai/verge';
 import {crossSection} from '../src/world/carriageway';
-import { clearLane, openCarriageway, shoulderLine, shoulderWeight } from '../src/ai/scene-line';
+import { besideQueue, clearLane, openCarriageway, shoulderLine, shoulderWeight } from '../src/ai/scene-line';
 /** Roadworks and crash scenes: where they are, what stands there and how drivers take them (D42, D37, G09, G17, G25). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CLOSURE_DRIVING, LaneClosures, type ClosureRoadUser } from '../src/ai/lane-closures';
@@ -235,4 +235,14 @@ it('plans ahead through admitted lanes only, without extending a lane past the w
     if(s.shared)expect(clearLane([s],at,()=>false)).toBeUndefined();
     expect(clearLane([s],s.endM,()=>true)).toBeUndefined();
   }
+});
+
+it('respects cars signalling into a verified outside path and queues in the running lane',()=>{
+ const s=plans[0]![6]!,m=s.taperFromM-450;
+ const edge=crossSection(route.sample(s.taperFromM).width).rightEdgeM;
+ const car={progressM:s.taperFromM,laneOffsetM:edge-2,widthM:2};
+ expect(besideQueue(route,s,m,[car])).toBe(true);
+ expect(besideQueue(route,s,m,[{...car,movingToM:edge}])).toBe(false);
+ expect(besideQueue(route,{...s,laneTargetM:s.openLaneM},m,[car])).toBe(false);
+ expect(besideQueue(route,{...s,shared:true},m,[car])).toBe(false);
 });
