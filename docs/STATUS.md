@@ -2,6 +2,19 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Driver's seat, 26 December 2026
+
+G15/G16, 9592101 to 0bed17a. At km 60 the seat with mirror passes disabled measured 55.9 ms of script per frame. Staggering visible mirrors, reusing current-frame LOD and excluding distant subpixel detail reduced mirror draws from 464 to 211 per frame (ten-frame samples). With two visible mirrors each normally refreshes every other frame. A single mirror refreshes every frame once settled.
+
+Median of three alternating 15 s speed-drive runs per view on the same four-CPU host, WebGPU stand-in, Extreme at 2560 × 1440. The first km 60 cockpit run on each build included CPU profiling. Times are p50 script milliseconds, with no GPU drawing.
+
+| Location | Outside before | Outside after | Seat before | Seat after |
+|---|---:|---:|---:|---:|
+| km 60 | 56.0 | 57.2 | 120.6 | 97.6 |
+| km 45.2, 16:00 traffic | 42.3 | 40.1 | 80.7 | 65.3 |
+
+The km 60 day and night stationary pictures matched byte for byte on Chromium SwiftShader WebGL2, Medium 960 × 540. WebGL completion timed out before driving began. Motion and GPU performance remain open.
+
 ## Joined for release, 26 December 2026
 
 G08, G09, G12, G16, G24, G31. Joins `codex/speed-and-camera` (6cb2b9b) and `codex/race-and-freeplay` (ed5da8c) on main f7cb7c7, with these changes.

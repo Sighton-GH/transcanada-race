@@ -4,7 +4,7 @@
 
 ## Release of 26 December: to check on a real computer
 
-- The driver's seat still takes about twice the drawing work of the outside view, so Extreme at 2560 x 1440 may stay well under the owner's 144 Hz screen there. The outside view was not measured on a graphics card either.
+- At 0bed17a the driver's seat still costs more script time than the outside view (97.6 vs 57.2 ms at km 60 on the stand-in). Check Extreme 2560 × 1440 at 144 Hz on the RTX 5060 and i7-14700F. Check for visible lag or flicker with cars and police behind at 400 km/h, by day and night on WebGPU and WebGL2, especially at low frame rates where a reused frame lasts longer.
 - The farthest zoom of the autopilot's camera now follows the render distance: 500 m on Extreme, but 250 m on High and 75 m on Minimum, where it was 300 m on every level.
 - Whether freezes are gone. If one comes, Copy details in the pause menu gives what is needed to look into it.
 - Snow at speed on a real graphics card; it was seen drawn in software only.
