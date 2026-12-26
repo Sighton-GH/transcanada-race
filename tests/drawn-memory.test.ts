@@ -1,0 +1,43 @@
+// @vitest-environment happy-dom
+/* eslint-disable @typescript-eslint/no-explicit-any -- drives private parts of the game */
+import { beforeEach, expect, it, vi } from 'vitest';
+import { drawnGame } from './support/drawn-game';
+import { driver, placeAt } from './support/real-game';
+
+// G16/G22: hours of play must not use up the graphics card's memory. The real picture code makes and gives back what it
+// needs (tests/support/drawn-game.ts keeps the books); doing the same thing again may not leave more behind.
+vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock = async () => undefined; pause = async () => undefined; update() {} playUI() {} playImpact() { return false; } diagnostics() { return {}; } updateSettings() {} async dispose() {} } }));
+let made: Awaited<ReturnType<typeof drawnGame>>, game: any;
+beforeEach(async () => {
+  vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into: any) => into.fill(20261226));
+  if (!game) { localStorage.clear(); made = await drawnGame({ quality: 'High' }); game = made.game; }
+}, 90_000);
+async function begin() {
+  if (game.mode === 'driving') await game.action('pause'); if (game.mode !== 'menu') await game.action('home');
+  await game.action('new'); document.querySelector<HTMLSelectElement>('#start-mode')!.value = 'free-drive'; await game.action('begin'); game.settings.cornerAssist = false;
+}
+async function at(m: number) { await placeAt(game, m, { speed: 25, rivalGapM: 9000 }); game.campaign.traffic.agents = []; game.campaign.traffic.nextSpawnS = 1e9; driver(game, 25, () => 1.8); }
+/** Far hills arrive a few at a time while it is drawn: as many frames as it takes until nothing more is made. */
+async function settled() { let was = '', same = 0; for (let i = 0; i < 60 && same < 3; i++) { await made.draw(4, 0); const now = JSON.stringify(made.books.live); same = now === was ? same + 1 : 0; was = now; } return { ...made.books.live }; }
+/** What is held now beyond what was held the last time, a twentieth more being the way the draw falls. */
+const more = (now: Record<string, number>, was: Record<string, number>) => Object.keys(was).filter(kind => now[kind]! > was[kind]! * 1.05 + 5).map(kind => `${kind}: ${was[kind]} then ${now[kind]}`);
+
+it('holds no more after another trip along the same road', async () => {
+  await begin(); const trip = async () => { for (const m of [171_500, 640_000, 100_000]) { await at(m); await made.draw(8); } return settled(); };
+  await trip(); const once = await trip(); expect(once.Buffer).toBeGreaterThan(1000); expect(more(await trip(), once)).toEqual([]); expect(made.errors).toEqual([]);
+}, 120_000);
+
+it('holds no more after going through the graphics levels again', async () => {
+  const levels = async () => { for (const quality of ['Minimum', 'Extreme', 'Medium', 'High']) { game.settings.quality = quality; game.applySettings(); await made.draw(6, 0); } return settled(); };
+  await levels(); const once = await levels(); expect(more(await levels(), once)).toEqual([]); expect(made.errors).toEqual([]);
+}, 120_000);
+
+it('holds no more after another drive, and starts afresh on a new canvas when the graphics card was lost', async () => {
+  const drives = async () => { for (let i = 0; i < 2; i++) { await begin(); await made.draw(8, 0); } return settled(); };
+  await drives(); const once = await drives(); expect(more(await drives(), once)).toEqual([]);
+  // The browser takes the card away in the menu, and gives it back.
+  await game.action('pause'); await game.action('home'); const canvas = game.ui.canvas, first = game.renderer; await made.draw(3, 0); const before = await settled(); game.graphicsLost();
+  await vi.waitFor(() => { expect(game.renderer).not.toBe(first); expect(game.ready).toBe(true); }, { timeout: 30_000 }); expect(game.ui.canvas).not.toBe(canvas); await made.draw(5, 0); expect(more(await settled(), before)).toEqual([]);
+  await begin(); await made.draw(10); expect(made.errors).toEqual([]); expect(made.books.missing).toEqual([]);
+  await game.dispose(); expect(Object.entries(made.books.live).filter(([, n]) => n > 0)).toEqual([]);
+}, 120_000);

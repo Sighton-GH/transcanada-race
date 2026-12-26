@@ -60,9 +60,9 @@ it.each(Object.keys(SCREENS))('does something on every button: %s', async screen
 it('keeps every setting that is changed, applies it, and shows it again after a reload', async () => {
   await SCREENS.settings!(); const keys = [...document.querySelectorAll<HTMLElement>('[data-setting]')].map(field => field.dataset.setting!); expect(keys.length).toBeGreaterThan(20);
   for (const key of keys) {
-    await SCREENS.settings!(); const field = document.querySelector<HTMLInputElement & HTMLSelectElement>(`[data-setting="${key}"]`)!, was = game.settings[key]; let want: unknown;
+    await SCREENS.settings!(); const field = document.querySelector<HTMLElement>(`[data-setting="${key}"]`) as any, was = game.settings[key]; let want: unknown;
     if (field.type === 'checkbox') field.checked = want = !was;
-    else if (field.tagName === 'SELECT') { const other = [...field.options].map(o => o.value).find(v => v !== String(was))!; field.value = other; want = typeof was === 'number' ? Number(other) : other; }
+    else if (field.tagName === 'SELECT') { const other = [...field.options].map((o: HTMLOptionElement) => o.value).find((v: string) => v !== String(was))!; field.value = other; want = typeof was === 'number' ? Number(other) : other; }
     else { const low = Number(field.min), high = Number(field.max), step = Number(field.step) || 1; want = Number((low + Math.round((high - low) * (Number(was) > (low + high) / 2 ? .25 : .75) / step) * step).toFixed(4)); field.value = String(want); }
     const drawn = stub.setQuality.mock.calls.length, heard = mocks.sound.mock.calls.length; field.dispatchEvent(new Event('change', { bubbles: true }));
     if (key === 'renderDistanceM') { expect(game.settings[key], key).not.toBe(was); } else expect(game.settings[key], key).toEqual(want);
