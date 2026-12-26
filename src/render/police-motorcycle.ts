@@ -35,7 +35,7 @@ export function poseMotorcycle(def:VehicleDefinition,lean:TransformNode,wheels:C
 }
 
 /**
- * Original fictional Waypoint pursuit motorcycle with its rider: a flat twin with a half fairing, screen, panniers and
+ * Original fictional Aca Police pursuit motorcycle with its rider: a flat twin with a half fairing, screen, panniers and
  * a lamp pole. No real maker's design, no real force's livery. Lamps, for anything that lights the road from them, in
  * metres from the ground under the middle of the machine (x right, y up, z forward, before the lean):
  * headlamp (0, .86, .92); flashing lamps (∓.2, .98, .72) front and (∓.07, 1.24, -1.0) on the pole; tail lamp (0, .82, -1.1).
@@ -71,7 +71,7 @@ export function createMotorcycleVisual(scene:Scene,def:VehicleDefinition,level=5
   tube('sub-frame',[[s*.10,.70,-.28],[s*.12,.72,-.92]],.014,dark);
   box('foot-peg',[.11,.02,.05],[s*.20,.36,-.12],dark);
   // Hard case behind the rider's leg, with a lid line, a stripe and the name.
-  box('pannier',[.20,.42,.56],[s*.345,.62,-.74],paint,.05);if(!simple){box('pannier-lid',[.206,.010,.566],[s*.345,.73,-.74],dark,.004);word('WAYPOINT',s,.4495,.655,-.74,.052);}box('pannier-stripe',[.006,.045,.46],[s*.4465,.575,-.74],livery);
+  box('pannier',[.20,.42,.56],[s*.345,.62,-.74],paint,.05);if(!simple){box('pannier-lid',[.206,.010,.566],[s*.345,.73,-.74],dark,.004);word('* ACA POLICE',s,.446,.655,-.74,.046);}box('pannier-stripe',[.006,.045,.46],[s*.4465,.575,-.74],livery);
   tube('hand-lever',[[s*.10,1.05,.46],[s*.22,1.09,.42],[s*.37,1.07,.33]],.013,dark);tube('mirror-stalk',[[s*.24,1.05,.50],[s*.37,1.20,.52]],.008,dark);box('mirror',[.13,.085,.03],[s*.385,1.215,.52],dark,.02);if(!simple)box('mirror-glass',[.11,.068,.006],[s*.385,1.215,.502],metal);
  }
  kit.oval('tail-lamp',[.15,.06,.045],[0,.825,-1.085],lamps,{segments:simple?2:3});box('registration-panel',[.20,.13,.008],[0,.66,-1.10],white,0,[-.15,0,0]);box('plate-holder',[.05,.20,.02],[0,.74,-1.075],dark,0,[-.15,0,0]);
@@ -81,7 +81,7 @@ export function createMotorcycleVisual(scene:Scene,def:VehicleDefinition,level=5
  // Rider, seated and leaning a little forward.
  box('rider-torso',[.40,.52,.25],[0,1.14,-.22],jacket,.11,[.24,0,0]);kit.cylinder('rider-reflective-band',1,.05,[0,1.10,-.23],bright,{turn:[.24,0,0],sides:simple?8:14}).scaling.set(.412,1,.262);box('rider-hips',[.35,.22,.32],[0,.95,-.35],leather,.09);
  tube('rider-neck',[[0,1.34,-.17],[0,1.44,-.13]],.055,jacket);
- kit.oval('rider-helmet',[.245,.265,.29],[0,1.52,-.09],white,{segments:simple?3:6});kit.oval('rider-visor',[.215,.105,.13],[0,1.53,.005],glass,{segments:simple?2:4});if(!simple){box('rider-chin',[.17,.07,.07],[0,1.45,-.002],white,.03);word('WPT',0,.139,1.17,-.34,.075);}
+ kit.oval('rider-helmet',[.245,.265,.29],[0,1.52,-.09],white,{segments:simple?3:6});kit.oval('rider-visor',[.215,.105,.13],[0,1.53,.005],glass,{segments:simple?2:4});if(!simple){box('rider-chin',[.17,.07,.07],[0,1.45,-.002],white,.03);word('ACA',0,.139,1.17,-.34,.075);}
  for(const s of [-1,1]){
   tube('rider-arm',[[s*.18,1.32,-.18],[s*.335,1.13,.06],[s*.34,1.08,.30]],.055,jacket);box('rider-glove',[.085,.075,.12],[s*.34,1.075,.345],leather,.03);
   tube('rider-leg',[[s*.12,.93,-.32],[s*.225,.80,.12]],.088,leather);tube('rider-leg',[[s*.225,.80,.12],[s*.20,.44,-.10]],.066,leather);kit.oval('rider-knee',[.16,.16,.16],[s*.225,.80,.12],leather,{segments:2});

@@ -1,7 +1,7 @@
 /**
  * The machines, traffic control devices and emergency vehicles of the roadworks and crash scenes, modelled from simple
  * shapes at real sizes. All original and unmarked: no maker, contractor, ambulance service or police force is shown (the
- * police car is the game's own Waypoint patrol).
+ * police car is the game's own Aca Police patrol).
  */
 import type { SceneModel, SignFace } from '../world/road-scene-layout';
 import { sceneRandom } from '../world/road-scenes';
@@ -267,7 +267,7 @@ function mat(s: Shapes, length: number, width: number, name: SwatchName, high: n
   for (let i = 0; i < parts; i++) { const z0 = -length / 2 + i / parts * length, z1 = z0 + length / parts; s.use(name, .95 + (i % 3) * .035).poly([[-half, high, z0], [half, high, z0], [half, high, z1], [-half, high, z1]], [0, 1, 0]); for (const x of [-1, 1]) s.poly([[x * half, high, z0], [x * half, high, z1], [x * (half + .05), 0, z1], [x * (half + .05), 0, z0]], [x, 1, 0]); }
 }
 
-/** The game's own Waypoint patrol car (road-vehicles.ts) stands here, put in by the renderer; these are its lamps: blue on its left, red on its right, as on its light bar. */
+/** The game's own Aca Police patrol car (road-vehicles.ts) stands here, put in by the renderer; these are its lamps: blue on its left, red on its right, as on its light bar. */
 function police(s: Shapes): void {
   for (const x of [-1, 1]) { const color = x < 0 ? BLUE : RED, now = x < 0 ? 'police-a' : 'police-b'; for (const dx of [.18, .48]) s.lamp(x * dx, 1.64, -.1, color, .09, now, dx, dx > .3 ? 8 : undefined); s.lamp(x * .2, .72, 2.53, color, .045, now, 0); s.lamp(x * .36, .74, -2.53, color, .045, now, 0); }
 }
