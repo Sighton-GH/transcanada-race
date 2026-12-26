@@ -10,6 +10,7 @@
  * Each overpass is built whole by the tile that holds its crossing chainage; the tunnel is
  * built row by row by the tiles it passes through.
  */
+import { buildCanyon } from './canyon';
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
 import { oppositeAt } from './medians';
@@ -230,6 +231,7 @@ export interface StructureTileInput {
 export function buildStructureTile(input: StructureTileInput): StructureTile {
   const { route, anchor } = input, [start, end] = input.interval;
   const road = new MeshBuilder(anchor), ground = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), steel = new MeshBuilder(anchor);
+  buildCanyon(route, start, end, structure, steel, ground);
   const stats = { overpasses: 0, tunnelRows: 0, portals: 0 };
   const sampler = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
   const groundAt = (x: number, z: number) => { const h = sampler?.sampleHeight(x - anchor.x, z - anchor.z); return h === undefined ? undefined : h + anchor.y; };

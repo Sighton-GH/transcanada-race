@@ -1,3 +1,4 @@
+import { canyonDeck } from './canyon';
 import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
 import { atYard } from './fuel-stations';
@@ -125,7 +126,7 @@ export function corridorRow(input: CorridorRowInput, a: [number, number, number]
   const span = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
   const ox = (b[0] - a[0]) / span, oz = (b[2] - a[2]) / span;
   const lined = input.undivided !== undefined && input.undivided !== false;
-  const row: CorridorRow = { chainage: at.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: at.sample.structure === 'bridge', tunnel: lined && !!tunnelSpanAt(tunnelSpans(route), at.chainage) };
+  const row: CorridorRow = { chainage: at.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: at.sample.structure === 'bridge' || !!canyonDeck(route.id, at.chainage), tunnel: lined && !!tunnelSpanAt(tunnelSpans(route), at.chainage) };
   if (input.opposite?.(at.chainage)) {
     const median = input.median?.(at.chainage) ?? medianAt(route.id, at.chainage);
     const c = openingSection(at.sample.width, sectionShare(route, input.undivided)(at.chainage)), o = oppositeCarriageway(at.sample.width, median.gapM);
@@ -677,7 +678,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     if (input.roadBelow && centres.some(c => [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.2], [0, -2.2]].some(([across, along]) => input.roadBelow!(c[0] + row.outRight[0] * across! + tx * along!, c[2] + row.outRight[1] * across! + tz * along!, row.chainage)))) continue;
     // Taller bridges have longer spans and stouter piers.
     const clearance = deckY - Math.min(...(feet as number[]));
-    if (row.chainage - lastPier < Math.min(110, Math.max(PIER_SPACING_M, clearance * 1.8))) continue;
+    if (row.chainage - lastPier < (canyonDeck(route.id, row.chainage)?.span ?? Math.min(110, Math.max(PIER_SPACING_M, clearance * 1.8)))) continue;
     lastPier = row.chainage;
     stats.piers++;
     // Cap beam across each deck, 1.2 m deep and 1.6 m thick.
