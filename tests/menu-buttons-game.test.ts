@@ -21,7 +21,7 @@ beforeEach(async () => {
     URL.createObjectURL = () => 'blob:file'; URL.revokeObjectURL = () => undefined;
   }
 }, 60_000);
-const idle = () => vi.waitFor(() => { expect(game.ready).toBe(true); expect(game.transitionBusy || game.cameraTransitionBusy || !!game.resuming).toBe(false); }, { timeout: 20_000, interval: 5 });
+const idle = () => vi.waitFor(() => { expect(game.ready).toBe(true); expect(game.transitionBusy || !!game.resuming).toBe(false); }, { timeout: 20_000, interval: 5 });
 async function menu() { await idle(); if (game.mode !== 'menu') { if (game.mode === 'driving') await game.action('pause'); if (game.mode !== 'paused') await game.action('close'); await game.action('home'); await idle(); } game.ui.closeModal(); if (game.ui.modal) game.ui.closeModal(); }
 async function driving() {
   await idle(); if (game.mode === 'driving') return; if (game.mode === 'photo' || game.mode === 'replay') await game.action('close'); if (game.mode === 'paused') { if (game.ui.modal !== 'pause') await game.action('close'); await game.action('resume'); await idle(); if (game.mode === 'driving') return; }

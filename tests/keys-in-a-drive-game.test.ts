@@ -23,7 +23,7 @@ beforeEach(async () => {
 const key = (type: 'keydown' | 'keyup', action: Action) => window.dispatchEvent(new KeyboardEvent(type, { code: game.settings.bindings[action], bubbles: true, cancelable: true }));
 /** Holds a key for so many steps. */
 async function hold(action: Action, ticks: number) { key('keydown', action); await drive(game, ticks); key('keyup', action); }
-async function tap(action: Action) { key('keydown', action); key('keyup', action); await vi.waitFor(() => expect(game.cameraTransitionBusy).toBe(false)); await drive(game, 2); }
+async function tap(action: Action) { key('keydown', action); key('keyup', action); await drive(game, 2); }
 const car = () => game.vehicle, place = () => game.route.project(car().position.x, car().position.z, game.campaign.progressM, 100);
 /** Alone on a straight, level stretch of divided highway. */
 async function alone(speed: number, lane = 5.4) { await placeAt(game, 100_000, { speed, lane }); game.campaign.traffic.nextSpawnS = 1e9; car().service = createVehicleState(car().definitionId).service; }
