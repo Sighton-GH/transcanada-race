@@ -1,0 +1,2623 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-arnprior-casselman-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T14:13:20Z",
+    "2026-12-25T14:44:51Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 12,
+  "osmBase": [
+   "2026-12-25T14:13:20Z",
+   "2026-12-25T14:44:51Z"
+  ],
+  "elements": 20425,
+  "landAreas": 2926,
+  "cellsClassified": 2076,
+  "cells": 2308,
+  "cellsByClass": {
+   "water": 11,
+   "wetland": 19,
+   "built": 256,
+   "residential": 172,
+   "farmland": 401,
+   "grass": 144,
+   "scrub": 154,
+   "forest": 919
+  },
+  "overrides": 276,
+  "waterRows": 551,
+  "buildings": 3938,
+  "buildingUses": {
+   "apartments": 106,
+   "barn": 6,
+   "canopy": 17,
+   "church": 12,
+   "civic": 36,
+   "commercial": 173,
+   "garage": 60,
+   "greenhouse": 2,
+   "hotel": 6,
+   "house": 2122,
+   "industrial": 91,
+   "office": 51,
+   "retail": 131,
+   "shed": 12,
+   "terrace": 730,
+   "unknown": 383
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 3,
+   "levels": 385,
+   "type": 3173,
+   "default": 377
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T14:13:19.031Z",
+   "osmBase": "2026-12-25T14:13:20Z",
+   "responseSha256": "b9032e3788850d5e42b6308905337997f4cfc97922558d7d21085403ac38ca1b",
+   "elements": 92
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T14:14:42.320Z",
+   "osmBase": "2026-12-25T14:14:21Z",
+   "responseSha256": "59cb99b14b24598a3834b1b7b7eb781d18d92ccf216cb928b934f8f115ee388b",
+   "elements": 103
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T14:15:33.154Z",
+   "osmBase": "2026-12-25T14:16:27Z",
+   "responseSha256": "318dd5723ad6e0e7e64af90ad92048d1242195ba67b19e0297ae841f6d991dcd",
+   "elements": 202
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T14:18:07.221Z",
+   "osmBase": "2026-12-25T14:17:33Z",
+   "responseSha256": "799b3e9e0b3345d1ddf8d821dfb1e498e02cd78fa46ddab4e6f3a159d2334ad7",
+   "elements": 705
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T14:19:11.076Z",
+   "osmBase": "2026-12-25T14:20:35Z",
+   "responseSha256": "e0539ab3c9b35bb8dd48448a8e2c3db052da56d33fdce083a5d2328227b56a55",
+   "elements": 3069
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T14:21:41.285Z",
+   "osmBase": "2026-12-25T14:23:35Z",
+   "responseSha256": "622fa0782884c29d4d876051515f8b50df2befc4463edc6c9e6e6e7e6316f33a",
+   "elements": 10064
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T14:24:58.487Z",
+   "osmBase": "2026-12-25T14:24:36Z",
+   "responseSha256": "054ae75cb8e2218744d2985f0bd9eda6a7f221d6208fd753b69e202bae902f2e",
+   "elements": 6611
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T14:26:18.957Z",
+   "osmBase": "2026-12-25T14:30:36Z",
+   "responseSha256": "7cba995618ba0e3b35f849e6b2112d897f1786f71c6d5c6cfdfbffb11de2b3fb",
+   "elements": 234
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T14:32:10.603Z",
+   "osmBase": "2026-12-25T14:34:39Z",
+   "responseSha256": "8c7cc830d91bf09eff908e04a16c8107b6b9df04b4776f209d9e840473af553b",
+   "elements": 144
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T14:36:07.661Z",
+   "osmBase": "2026-12-25T14:35:42Z",
+   "responseSha256": "3f3795db528462e4c0cca3bb2cd1cb8f5672a257fbccd60da00655074896661d",
+   "elements": 164
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 110000,
+   "requestedAt": "2026-12-25T14:37:04.101Z",
+   "osmBase": "2026-12-25T14:41:51Z",
+   "responseSha256": "e3e7440673b13cee7b041406c32d52f669b6703234079e7e562a8a025136f315",
+   "elements": 232
+  },
+  {
+   "file": "chunk-011.json.gz",
+   "fromM": 110000,
+   "toM": 115310.78929443123,
+   "requestedAt": "2026-12-25T14:42:55.979Z",
+   "osmBase": "2026-12-25T14:44:51Z",
+   "responseSha256": "552f942c9e75e3b76ddca18e37c082ed2207c316720ffecc0a6419d0a39547d6",
+   "elements": 271
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "way/522204522",
+   "chainageM": 35723,
+   "lateralM": 238,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/6682295816",
+   "chainageM": 38445,
+   "lateralM": 435,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/190507628",
+   "chainageM": 40164,
+   "lateralM": -435,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/233988355",
+   "chainageM": 51166,
+   "lateralM": 267,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "way/236344548",
+   "chainageM": 56072,
+   "lateralM": -251,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "way/302727416",
+   "chainageM": 60633,
+   "lateralM": -325,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/300577507",
+   "chainageM": 60693,
+   "lateralM": 148,
+   "name": "Drummond's Gas",
+   "brand": "Drummond's Gas"
+  },
+  {
+   "osm": "way/238119388",
+   "chainageM": 61590,
+   "lateralM": -115,
+   "name": "MacEwen",
+   "brand": "MacEwen"
+  },
+  {
+   "osm": "node/370471363",
+   "chainageM": 61650,
+   "lateralM": -355,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/321072597",
+   "chainageM": 68311,
+   "lateralM": -286,
+   "name": "Stinson",
+   "brand": "Stinson"
+  },
+  {
+   "osm": "node/6076970779",
+   "chainageM": 68867,
+   "lateralM": 247,
+   "name": "Petro-Pass",
+   "brand": "Petro"
+  },
+  {
+   "osm": "way/473202963",
+   "chainageM": 69295,
+   "lateralM": -255,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/262403222",
+   "chainageM": 115141,
+   "lateralM": -420,
+   "name": "MacEwen",
+   "brand": "MacEwen"
+  },
+  {
+   "osm": "way/262403223",
+   "chainageM": 115257,
+   "lateralM": -405,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/8127456116",
+   "chainageM": 115311,
+   "lateralM": 397,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/347161295",
+   "chainageM": 1305,
+   "lateralM": -41,
+   "ref": "180"
+  },
+  {
+   "osm": "node/933013159",
+   "chainageM": 9979,
+   "lateralM": -1,
+   "ref": "169"
+  },
+  {
+   "osm": "node/933013156",
+   "chainageM": 11012,
+   "lateralM": -44,
+   "ref": "169"
+  },
+  {
+   "osm": "node/1030341599",
+   "chainageM": 16547,
+   "lateralM": -4,
+   "ref": "163"
+  },
+  {
+   "osm": "node/346482406",
+   "chainageM": 18003,
+   "lateralM": -45,
+   "ref": "163"
+  },
+  {
+   "osm": "node/361285458",
+   "chainageM": 25116,
+   "lateralM": -1,
+   "ref": "155"
+  },
+  {
+   "osm": "node/312098205",
+   "chainageM": 26446,
+   "lateralM": -31,
+   "ref": "155"
+  },
+  {
+   "osm": "node/899525426",
+   "chainageM": 33280,
+   "lateralM": -4,
+   "ref": "145"
+  },
+  {
+   "osm": "node/17079468",
+   "chainageM": 35202,
+   "lateralM": -47,
+   "ref": "145"
+  },
+  {
+   "osm": "node/899531489",
+   "chainageM": 35217,
+   "lateralM": -3,
+   "ref": "144"
+  },
+  {
+   "osm": "node/346481787",
+   "chainageM": 36317,
+   "lateralM": -44,
+   "ref": "144"
+  },
+  {
+   "osm": "node/903050635",
+   "chainageM": 37239,
+   "lateralM": 5,
+   "ref": "142"
+  },
+  {
+   "osm": "node/1549157407",
+   "chainageM": 38495,
+   "lateralM": -43,
+   "ref": "142"
+  },
+  {
+   "osm": "node/292780020",
+   "chainageM": 39628,
+   "lateralM": 5,
+   "ref": "140"
+  },
+  {
+   "osm": "node/899590967",
+   "chainageM": 40858,
+   "lateralM": -38,
+   "ref": "140"
+  },
+  {
+   "osm": "node/828862930",
+   "chainageM": 41787,
+   "lateralM": -43,
+   "ref": "139"
+  },
+  {
+   "osm": "node/828891697",
+   "chainageM": 42190,
+   "lateralM": 2,
+   "ref": "138"
+  },
+  {
+   "osm": "node/828871400",
+   "chainageM": 43637,
+   "lateralM": -40,
+   "ref": "138"
+  },
+  {
+   "osm": "node/899849406",
+   "chainageM": 46353,
+   "lateralM": -1,
+   "ref": "134"
+  },
+  {
+   "osm": "node/899852403",
+   "chainageM": 47633,
+   "lateralM": -55,
+   "ref": "134"
+  },
+  {
+   "osm": "node/899854452",
+   "chainageM": 48075,
+   "lateralM": -5,
+   "ref": "131"
+  },
+  {
+   "osm": "node/899848263",
+   "chainageM": 48590,
+   "lateralM": -2,
+   "ref": "130"
+  },
+  {
+   "osm": "node/899981310",
+   "chainageM": 49520,
+   "lateralM": -29
+  },
+  {
+   "osm": "node/899957939",
+   "chainageM": 50307,
+   "lateralM": -26,
+   "ref": "130"
+  },
+  {
+   "osm": "node/899981347",
+   "chainageM": 50726,
+   "lateralM": -4,
+   "ref": "129"
+  },
+  {
+   "osm": "node/11843335171",
+   "chainageM": 51762,
+   "lateralM": -21,
+   "ref": "129"
+  },
+  {
+   "osm": "node/899979880",
+   "chainageM": 52877,
+   "lateralM": -1,
+   "ref": "127"
+  },
+  {
+   "osm": "node/899980770",
+   "chainageM": 53346,
+   "lateralM": -21,
+   "ref": "127B"
+  },
+  {
+   "osm": "node/899970777",
+   "chainageM": 53573,
+   "lateralM": -21,
+   "ref": "127A"
+  },
+  {
+   "osm": "node/899989079",
+   "chainageM": 54811,
+   "lateralM": 0,
+   "ref": "126"
+  },
+  {
+   "osm": "node/1311861040",
+   "chainageM": 54949,
+   "lateralM": -21,
+   "ref": "126"
+  },
+  {
+   "osm": "node/900987014",
+   "chainageM": 56080,
+   "lateralM": 0,
+   "ref": "124"
+  },
+  {
+   "osm": "node/900986054",
+   "chainageM": 57187,
+   "lateralM": -20,
+   "ref": "124"
+  },
+  {
+   "osm": "node/1276255347",
+   "chainageM": 57651,
+   "lateralM": -19,
+   "ref": "123"
+  },
+  {
+   "osm": "node/903627724",
+   "chainageM": 58303,
+   "lateralM": -1,
+   "ref": "122"
+  },
+  {
+   "osm": "node/901049471",
+   "chainageM": 58917,
+   "lateralM": -19,
+   "ref": "122"
+  },
+  {
+   "osm": "node/901065705",
+   "chainageM": 59906,
+   "lateralM": 1,
+   "ref": "121B"
+  },
+  {
+   "osm": "node/901053509",
+   "chainageM": 60430,
+   "lateralM": -2,
+   "ref": "121A"
+  },
+  {
+   "osm": "node/901062468",
+   "chainageM": 61022,
+   "lateralM": -21,
+   "ref": "121A"
+  },
+  {
+   "osm": "node/30672185",
+   "chainageM": 61086,
+   "lateralM": -2,
+   "ref": "120"
+  },
+  {
+   "osm": "node/901064354",
+   "chainageM": 61624,
+   "lateralM": 0,
+   "ref": "119"
+  },
+  {
+   "osm": "node/903982432",
+   "chainageM": 62273,
+   "lateralM": -19,
+   "ref": "119"
+  },
+  {
+   "osm": "node/903982710",
+   "chainageM": 62666,
+   "lateralM": -3,
+   "ref": "118"
+  },
+  {
+   "osm": "node/901215463",
+   "chainageM": 62883,
+   "lateralM": 14
+  },
+  {
+   "osm": "node/903982310",
+   "chainageM": 63400,
+   "lateralM": -53
+  },
+  {
+   "osm": "node/903982286",
+   "chainageM": 63744,
+   "lateralM": -20,
+   "ref": "118"
+  },
+  {
+   "osm": "node/901216157",
+   "chainageM": 64091,
+   "lateralM": -2,
+   "ref": "117"
+  },
+  {
+   "osm": "node/901143906",
+   "chainageM": 65213,
+   "lateralM": -23,
+   "ref": "117"
+  },
+  {
+   "osm": "node/903984753",
+   "chainageM": 65834,
+   "lateralM": -2,
+   "ref": "115"
+  },
+  {
+   "osm": "node/903984622",
+   "chainageM": 67118,
+   "lateralM": -2,
+   "ref": "113"
+  },
+  {
+   "osm": "node/901533856",
+   "chainageM": 68367,
+   "lateralM": 2,
+   "ref": "112"
+  },
+  {
+   "osm": "node/901523698",
+   "chainageM": 69450,
+   "lateralM": -41,
+   "ref": "112"
+  },
+  {
+   "osm": "node/901500220",
+   "chainageM": 70619,
+   "lateralM": 0,
+   "ref": "110"
+  },
+  {
+   "osm": "node/4512256069",
+   "chainageM": 72442,
+   "lateralM": 1,
+   "ref": "109"
+  },
+  {
+   "osm": "node/901807842",
+   "chainageM": 76685,
+   "lateralM": 0,
+   "ref": "104"
+  },
+  {
+   "osm": "node/901806922",
+   "chainageM": 77701,
+   "lateralM": -39,
+   "ref": "104"
+  },
+  {
+   "osm": "node/26472017",
+   "chainageM": 84424,
+   "lateralM": 1,
+   "ref": "96"
+  },
+  {
+   "osm": "node/78022094",
+   "chainageM": 85471,
+   "lateralM": -51,
+   "ref": "96"
+  },
+  {
+   "osm": "node/297617691",
+   "chainageM": 92351,
+   "lateralM": -2,
+   "ref": "88"
+  },
+  {
+   "osm": "node/78021226",
+   "chainageM": 93595,
+   "lateralM": -41,
+   "ref": "88"
+  },
+  {
+   "osm": "node/77342877",
+   "chainageM": 101370,
+   "lateralM": -2,
+   "ref": "79"
+  },
+  {
+   "osm": "node/17053182",
+   "chainageM": 102415,
+   "lateralM": -54,
+   "ref": "79"
+  },
+  {
+   "osm": "node/1832659872",
+   "chainageM": 114807,
+   "lateralM": -1,
+   "ref": "66"
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {
+  "beyondSection": 5,
+  "onRoad": 51,
+  "tileFull": 3004
+ },
+ "inputs": "fa06dff9517dd469e27a396eb039d25f7fdc1891911851ee8d09c5520c631f23",
+ "index": {
+  "routeId": "hwy1-arnprior-casselman-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T14:13:20Z",
+   "2026-12-25T14:44:51Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-arnprior-casselman-e464708e3e5c27c4.json",
+   "sha256": "e464708e3e5c27c49a810c098cc4038ac5ac6e1660c94b9570777654fb7fd4bd",
+   "bytes": 850481
+  },
+  "counts": {
+   "overrides": 276,
+   "waterRows": 551,
+   "buildings": 3938
+  },
+  "overrides": [
+   {
+    "fromM": 0,
+    "toM": 300,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 300,
+    "toM": 600,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 1100,
+    "toM": 2100,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 2100,
+    "toM": 2300,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 2300,
+    "toM": 2600,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 2600,
+    "toM": 2800,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 2800,
+    "toM": 3100,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 3100,
+    "toM": 3700,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 3700,
+    "toM": 3900,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 3900,
+    "toM": 6200,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 6200,
+    "toM": 6300,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 6400,
+    "toM": 7500,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 7500,
+    "toM": 7600,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 7600,
+    "toM": 7800,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 7900,
+    "toM": 8300,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 8300,
+    "toM": 8700,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 8700,
+    "toM": 10400,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 10800,
+    "toM": 11600,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 11900,
+    "toM": 12300,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 13200,
+    "toM": 13500,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 13500,
+    "toM": 13600,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 13800,
+    "toM": 16900,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 17700,
+    "toM": 20400,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 21700,
+    "toM": 21900,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22500,
+    "toM": 25300,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 25300,
+    "toM": 25500,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 25500,
+    "toM": 25700,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 26100,
+    "toM": 28800,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 29100,
+    "toM": 30000,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 30000,
+    "toM": 30600,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 30600,
+    "toM": 30900,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 30900,
+    "toM": 31000,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 31100,
+    "toM": 31300,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 31300,
+    "toM": 31700,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 31700,
+    "toM": 32100,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32300,
+    "toM": 33100,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33100,
+    "toM": 33200,
+    "side": -1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 33300,
+    "toM": 34000,
+    "side": -1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34000,
+    "toM": 34100,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 34200,
+    "toM": 34900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34900,
+    "toM": 35300,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 35300,
+    "toM": 35600,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 35600,
+    "toM": 37100,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 37100,
+    "toM": 37800,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 37800,
+    "toM": 38500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 38500,
+    "toM": 39200,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 39200,
+    "toM": 39500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 39500,
+    "toM": 39600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 39600,
+    "toM": 39700,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 39900,
+    "toM": 40100,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 40200,
+    "toM": 40500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 40500,
+    "toM": 41200,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 41200,
+    "toM": 41900,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 41900,
+    "toM": 42500,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 42500,
+    "toM": 43200,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 43200,
+    "toM": 44100,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 44100,
+    "toM": 45200,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 45500,
+    "toM": 47300,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 47300,
+    "toM": 48500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 48500,
+    "toM": 49100,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 49200,
+    "toM": 49600,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 49600,
+    "toM": 49900,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 49900,
+    "toM": 50100,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 50100,
+    "toM": 51000,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 51000,
+    "toM": 51200,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 51400,
+    "toM": 52300,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 52300,
+    "toM": 52700,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 52700,
+    "toM": 53400,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 53400,
+    "toM": 53500,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 53500,
+    "toM": 54800,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 54800,
+    "toM": 54900,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 54900,
+    "toM": 55000,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 55000,
+    "toM": 55300,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 55300,
+    "toM": 55400,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 55400,
+    "toM": 57000,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 57000,
+    "toM": 57500,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 57500,
+    "toM": 59600,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 59600,
+    "toM": 60100,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 60100,
+    "toM": 60200,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 60200,
+    "toM": 61000,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 61000,
+    "toM": 61200,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 61200,
+    "toM": 61300,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 61300,
+    "toM": 61400,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 61400,
+    "toM": 62100,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 62200,
+    "toM": 63000,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 63000,
+    "toM": 63700,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 63700,
+    "toM": 63900,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 63900,
+    "toM": 64000,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 64000,
+    "toM": 64100,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 64100,
+    "toM": 64200,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 64400,
+    "toM": 64500,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 64500,
+    "toM": 64800,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 64800,
+    "toM": 67000,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 67000,
+    "toM": 67100,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 67100,
+    "toM": 67800,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 67800,
+    "toM": 68200,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 68200,
+    "toM": 68300,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 68300,
+    "toM": 69100,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 69100,
+    "toM": 69300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 69300,
+    "toM": 69700,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 70100,
+    "toM": 71100,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 71100,
+    "toM": 71800,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 71800,
+    "toM": 72300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72400,
+    "toM": 72800,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 72800,
+    "toM": 73700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 73700,
+    "toM": 74100,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 74100,
+    "toM": 74500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 74500,
+    "toM": 74900,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 75100,
+    "toM": 75400,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 75400,
+    "toM": 76600,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 76600,
+    "toM": 77600,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 77600,
+    "toM": 77800,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 77800,
+    "toM": 82900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 82900,
+    "toM": 83200,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 83200,
+    "toM": 84000,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 84000,
+    "toM": 84600,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 84600,
+    "toM": 85200,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 85200,
+    "toM": 85600,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 85600,
+    "toM": 86500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 86500,
+    "toM": 86700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 86700,
+    "toM": 88700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 88700,
+    "toM": 89100,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 89100,
+    "toM": 89300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 89400,
+    "toM": 89700,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 90100,
+    "toM": 91300,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 91300,
+    "toM": 91700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 91700,
+    "toM": 92300,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 92300,
+    "toM": 92700,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 92700,
+    "toM": 92900,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 93300,
+    "toM": 93500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 93500,
+    "toM": 93700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 93700,
+    "toM": 97200,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 97200,
+    "toM": 97400,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 97400,
+    "toM": 101800,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 102100,
+    "toM": 102300,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 102700,
+    "toM": 103300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 103300,
+    "toM": 104300,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 104300,
+    "toM": 108900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109200,
+    "toM": 109300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 109300,
+    "toM": 109600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 109600,
+    "toM": 109800,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 109800,
+    "toM": 111200,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 111200,
+    "toM": 111600,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 111600,
+    "toM": 112900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112900,
+    "toM": 113200,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 113200,
+    "toM": 113300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 113400,
+    "toM": 113500,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 113500,
+    "toM": 114400,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 114700,
+    "toM": 115000,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 115000,
+    "toM": 115200,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 0,
+    "toM": 300,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 1000,
+    "toM": 3300,
+    "side": 1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 3300,
+    "toM": 3500,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 3500,
+    "toM": 5000,
+    "side": 1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 6500,
+    "toM": 6800,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 6800,
+    "toM": 7500,
+    "side": 1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 7500,
+    "toM": 7600,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 7600,
+    "toM": 7800,
+    "side": 1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 7800,
+    "toM": 10300,
+    "side": 1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 10600,
+    "toM": 12000,
+    "side": 1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 12200,
+    "toM": 12900,
+    "side": 1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 13100,
+    "toM": 13400,
+    "side": 1,
+    "profile": "ottawa-valley-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 13400,
+    "toM": 14200,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15000,
+    "toM": 15700,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15900,
+    "toM": 16900,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 17400,
+    "toM": 24100,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24400,
+    "toM": 25500,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 25800,
+    "toM": 26300,
+    "side": 1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 26300,
+    "toM": 29000,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 30900,
+    "toM": 34000,
+    "side": 1,
+    "profile": "ottawa-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34000,
+    "toM": 34200,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34200,
+    "toM": 34400,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 34400,
+    "toM": 35000,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 35000,
+    "toM": 35200,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 35200,
+    "toM": 35600,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 35600,
+    "toM": 35800,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 36100,
+    "toM": 36900,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 37100,
+    "toM": 37600,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 37600,
+    "toM": 37900,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 37900,
+    "toM": 38300,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 38300,
+    "toM": 38500,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 38500,
+    "toM": 40100,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 40100,
+    "toM": 40300,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 40300,
+    "toM": 40900,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 40900,
+    "toM": 41100,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 41100,
+    "toM": 41200,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 41200,
+    "toM": 42400,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 42500,
+    "toM": 42600,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42600,
+    "toM": 42900,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 42900,
+    "toM": 43100,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 43100,
+    "toM": 43300,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 43300,
+    "toM": 44500,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 44600,
+    "toM": 45100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 45100,
+    "toM": 45400,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 45600,
+    "toM": 45700,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 45700,
+    "toM": 46700,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 46700,
+    "toM": 46900,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 46900,
+    "toM": 48700,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 48700,
+    "toM": 49800,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 49800,
+    "toM": 50400,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 50400,
+    "toM": 51000,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 51000,
+    "toM": 51200,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 51200,
+    "toM": 52300,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 52300,
+    "toM": 52400,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 52400,
+    "toM": 52900,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 52900,
+    "toM": 53100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53100,
+    "toM": 53700,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 54000,
+    "toM": 54100,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 54100,
+    "toM": 54700,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 54700,
+    "toM": 54900,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 54900,
+    "toM": 56600,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 56600,
+    "toM": 56900,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 56900,
+    "toM": 57000,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 57000,
+    "toM": 57200,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 57200,
+    "toM": 57400,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 57400,
+    "toM": 57600,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 57600,
+    "toM": 59900,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 59900,
+    "toM": 60400,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 60400,
+    "toM": 62100,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 62100,
+    "toM": 62200,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 62200,
+    "toM": 62300,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 62300,
+    "toM": 63000,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 63000,
+    "toM": 63300,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 63300,
+    "toM": 63400,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 63400,
+    "toM": 63600,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 63900,
+    "toM": 64800,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 64800,
+    "toM": 65000,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 65100,
+    "toM": 65400,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 65400,
+    "toM": 66000,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 66000,
+    "toM": 66500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 66500,
+    "toM": 69100,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 69100,
+    "toM": 72100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 72100,
+    "toM": 72800,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 72800,
+    "toM": 73600,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 73600,
+    "toM": 73800,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 73800,
+    "toM": 74300,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 74300,
+    "toM": 74700,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 74700,
+    "toM": 80200,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 80800,
+    "toM": 84500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 84900,
+    "toM": 85100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 85100,
+    "toM": 85900,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 85900,
+    "toM": 86100,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 86100,
+    "toM": 86300,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 86300,
+    "toM": 86600,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 86600,
+    "toM": 87600,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 87600,
+    "toM": 88200,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 88200,
+    "toM": 88500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 88500,
+    "toM": 89700,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 89800,
+    "toM": 90100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 90100,
+    "toM": 90700,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 90900,
+    "toM": 92100,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 92100,
+    "toM": 92800,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 93000,
+    "toM": 93400,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 93400,
+    "toM": 94200,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 94300,
+    "toM": 98300,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 98300,
+    "toM": 98600,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 98600,
+    "toM": 99300,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 99300,
+    "toM": 99600,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 99600,
+    "toM": 100200,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 100200,
+    "toM": 100700,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 100700,
+    "toM": 101700,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 102000,
+    "toM": 106400,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 106400,
+    "toM": 108100,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 108100,
+    "toM": 108200,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 108200,
+    "toM": 108800,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109000,
+    "toM": 109200,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 109200,
+    "toM": 109300,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 109300,
+    "toM": 109400,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109400,
+    "toM": 110100,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 110100,
+    "toM": 110900,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 110900,
+    "toM": 111500,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 111500,
+    "toM": 112200,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112200,
+    "toM": 114100,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 114100,
+    "toM": 114800,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 114800,
+    "toM": 114900,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 114900,
+    "toM": 115100,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   }
+  ]
+ }
+}

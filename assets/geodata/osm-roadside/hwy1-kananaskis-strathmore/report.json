@@ -1,0 +1,1569 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-kananaskis-strathmore-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T04:11:52Z",
+    "2026-12-25T04:55:50Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 11,
+  "osmBase": [
+   "2026-12-25T04:11:52Z",
+   "2026-12-25T04:55:50Z"
+  ],
+  "elements": 22904,
+  "landAreas": 1386,
+  "cellsClassified": 731,
+  "cells": 2010,
+  "cellsByClass": {
+   "water": 34,
+   "wetland": 0,
+   "built": 136,
+   "residential": 284,
+   "farmland": 143,
+   "grass": 132,
+   "scrub": 0,
+   "forest": 2
+  },
+  "overrides": 121,
+  "waterRows": 876,
+  "buildings": 4532,
+  "buildingUses": {
+   "apartments": 43,
+   "canopy": 16,
+   "church": 6,
+   "civic": 29,
+   "commercial": 46,
+   "garage": 448,
+   "hotel": 11,
+   "house": 1828,
+   "industrial": 12,
+   "motel": 4,
+   "office": 6,
+   "retail": 109,
+   "shed": 3,
+   "terrace": 78,
+   "unknown": 1893
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 39,
+   "levels": 376,
+   "type": 2204,
+   "default": 1913
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T04:11:58.982Z",
+   "osmBase": "2026-12-25T04:11:52Z",
+   "responseSha256": "9209f30adcaa3fb912856e883924a7598c23a46f0baa3bf505033ced48782b72",
+   "elements": 20
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T04:12:53.423Z",
+   "osmBase": "2026-12-25T04:13:53Z",
+   "responseSha256": "9ba0a4b633f6f3fb4f2a9052bdfdf7b5f00c7ff1e1d746192e553770f5189d4e",
+   "elements": 29
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T04:44:40.533Z",
+   "osmBase": "2026-12-25T04:44:35Z",
+   "responseSha256": "abe4df13bc89f1d7b9b7b815cd954350252bb89b76ee2304bca567ae029af880",
+   "elements": 88
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T04:46:04.855Z",
+   "osmBase": "2026-12-25T04:47:32Z",
+   "responseSha256": "a4597f8539de125d8bcd03f7a92e2a3a46d3b358efdaf1014e8ac4b5aea86c84",
+   "elements": 4227
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T04:48:38.064Z",
+   "osmBase": "2026-12-25T04:48:32Z",
+   "responseSha256": "f9ff2f10ba47f310c72289b396d52219d9c49c2f570cb35db2a602908a738db5",
+   "elements": 10680
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T04:49:42.984Z",
+   "osmBase": "2026-12-25T04:52:41Z",
+   "responseSha256": "36e7d13a8529987899ab42fa466c1ca2ac0be98546b0282088a2b4098a001029",
+   "elements": 7191
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T04:53:43.000Z",
+   "osmBase": "2026-12-25T04:52:41Z",
+   "responseSha256": "bf2c0db34839ffe41093901dc2138dbe1d97c8354cc2fd6446dbfaa0830b697a",
+   "elements": 1101
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T04:54:34.020Z",
+   "osmBase": "2026-12-25T04:53:46Z",
+   "responseSha256": "4be6a48b98079ad981ee26e262c9d84f5ac57c8a9dbc70dfe3d3a274df9c83b7",
+   "elements": 32
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T04:55:14.623Z",
+   "osmBase": "2026-12-25T04:54:47Z",
+   "responseSha256": "ae2496bd4c9a2f4bd92d066fb49376102ff5eb9a797b392e6f305de5354816a1",
+   "elements": 15
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T04:55:58.978Z",
+   "osmBase": "2026-12-25T04:54:47Z",
+   "responseSha256": "9200425b0561775d8e39fed12e0669584d7c0f48d2ad8397d55e6f441d0c649f",
+   "elements": 792
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 100475.1343405698,
+   "requestedAt": "2026-12-25T04:56:43.926Z",
+   "osmBase": "2026-12-25T04:55:50Z",
+   "responseSha256": "7f6d208a74227d94df8b143a10c928fde9b155a812e6150d640e352f836b0ab5",
+   "elements": 0
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "way/195610690",
+   "chainageM": 17254,
+   "lateralM": -77,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/1363965668",
+   "chainageM": 33194,
+   "lateralM": -359,
+   "name": "Valley Ridge Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/14182311441",
+   "chainageM": 35925,
+   "lateralM": -121,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "way/48181070",
+   "chainageM": 36015,
+   "lateralM": -135,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/446117138",
+   "chainageM": 39057,
+   "lateralM": -136,
+   "name": "Centex Bowness",
+   "brand": "Centex"
+  },
+  {
+   "osm": "way/1337600689",
+   "chainageM": 39521,
+   "lateralM": -45,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/14181726921",
+   "chainageM": 39589,
+   "lateralM": 19,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/12880023727",
+   "chainageM": 39604,
+   "lateralM": -181,
+   "name": "Chevron",
+   "brand": "Chevron"
+  },
+  {
+   "osm": "way/1337600698",
+   "chainageM": 39703,
+   "lateralM": -32,
+   "name": "Co-op",
+   "brand": "Federated Co-operatives"
+  },
+  {
+   "osm": "way/1036442507",
+   "chainageM": 39939,
+   "lateralM": -26,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/14184209343",
+   "chainageM": 42230,
+   "lateralM": -82,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/196715417",
+   "chainageM": 44155,
+   "lateralM": -36,
+   "name": "Centex Northhill",
+   "brand": "Centex"
+  },
+  {
+   "osm": "node/481167189",
+   "chainageM": 44932,
+   "lateralM": -32,
+   "name": "Petro Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/9398106284",
+   "chainageM": 47293,
+   "lateralM": -45,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/149608840",
+   "chainageM": 47299,
+   "lateralM": 22,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/14210111671",
+   "chainageM": 47789,
+   "lateralM": -43,
+   "name": "Co-op North Hill",
+   "brand": "Federated Co-operatives"
+  },
+  {
+   "osm": "node/321907434",
+   "chainageM": 47853,
+   "lateralM": -43,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/14181726911",
+   "chainageM": 50390,
+   "lateralM": -66,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/5220581207",
+   "chainageM": 55881,
+   "lateralM": -351,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/5363412707",
+   "chainageM": 65668,
+   "lateralM": 206,
+   "name": "Centex Chestermere",
+   "brand": "Centex"
+  },
+  {
+   "osm": "node/14199781083",
+   "chainageM": 94627,
+   "lateralM": -100,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/544544138",
+   "chainageM": 95539,
+   "lateralM": 83,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/1495786002",
+   "chainageM": 95599,
+   "lateralM": -366,
+   "name": "Fas Gas",
+   "brand": "Fas Gas"
+  },
+  {
+   "osm": "way/544544139",
+   "chainageM": 95625,
+   "lateralM": -211,
+   "name": "Co-op",
+   "brand": "Federated Co-operatives"
+  },
+  {
+   "osm": "way/544544136",
+   "chainageM": 95630,
+   "lateralM": -71,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/544544132",
+   "chainageM": 95926,
+   "lateralM": -55,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/5263769603",
+   "chainageM": 96027,
+   "lateralM": 48,
+   "name": "Mobil",
+   "brand": "Mobil"
+  },
+  {
+   "osm": "node/14199826648",
+   "chainageM": 96464,
+   "lateralM": -57,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/777864624",
+   "chainageM": 97262,
+   "lateralM": -134,
+   "name": "Co-op",
+   "brand": "Federated Co-operatives"
+  },
+  {
+   "osm": "way/777864629",
+   "chainageM": 97293,
+   "lateralM": -136,
+   "name": "Co-op Gas Bar",
+   "brand": "Federated Co-operatives"
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/290807493",
+   "chainageM": 136,
+   "lateralM": 6,
+   "ref": "143"
+  },
+  {
+   "osm": "node/102110476",
+   "chainageM": 971,
+   "lateralM": -25,
+   "ref": "143"
+  },
+  {
+   "osm": "node/102110509",
+   "chainageM": 5053,
+   "lateralM": 4
+  },
+  {
+   "osm": "node/101930921",
+   "chainageM": 12494,
+   "lateralM": 7,
+   "ref": "156"
+  },
+  {
+   "osm": "node/1835825885",
+   "chainageM": 13504,
+   "lateralM": -25,
+   "ref": "156"
+  },
+  {
+   "osm": "node/538131323",
+   "chainageM": 17455,
+   "lateralM": 5,
+   "ref": "161"
+  },
+  {
+   "osm": "node/2060333611",
+   "chainageM": 17734,
+   "lateralM": -25,
+   "ref": "161A"
+  },
+  {
+   "osm": "node/2060335224",
+   "chainageM": 18199,
+   "lateralM": -26,
+   "ref": "161B"
+  },
+  {
+   "osm": "node/14164989833",
+   "chainageM": 25177,
+   "lateralM": 4,
+   "ref": "169"
+  },
+  {
+   "osm": "node/480429469",
+   "chainageM": 28844,
+   "lateralM": 5,
+   "ref": "172"
+  },
+  {
+   "osm": "node/77278877",
+   "chainageM": 29702,
+   "lateralM": -24,
+   "ref": "172"
+  },
+  {
+   "osm": "node/1653491637",
+   "chainageM": 32477,
+   "lateralM": 0,
+   "ref": "176"
+  },
+  {
+   "osm": "node/11034453537",
+   "chainageM": 32658,
+   "lateralM": 1,
+   "ref": "177"
+  },
+  {
+   "osm": "node/10315791158",
+   "chainageM": 33274,
+   "lateralM": -45,
+   "ref": "176"
+  },
+  {
+   "osm": "node/2833946145",
+   "chainageM": 33994,
+   "lateralM": -21,
+   "ref": "176"
+  },
+  {
+   "osm": "node/26611435",
+   "chainageM": 34451,
+   "lateralM": -2,
+   "ref": "179"
+  },
+  {
+   "osm": "node/2911781216",
+   "chainageM": 34987,
+   "lateralM": -45
+  },
+  {
+   "osm": "node/34909576",
+   "chainageM": 35161,
+   "lateralM": -32,
+   "ref": "177"
+  },
+  {
+   "osm": "node/9980917343",
+   "chainageM": 35368,
+   "lateralM": 20,
+   "ref": "179"
+  },
+  {
+   "osm": "node/3589035663",
+   "chainageM": 36618,
+   "lateralM": -14
+  },
+  {
+   "osm": "node/35837442",
+   "chainageM": 36859,
+   "lateralM": -7
+  },
+  {
+   "osm": "node/1437177999",
+   "chainageM": 37687,
+   "lateralM": -15
+  },
+  {
+   "osm": "node/251088552",
+   "chainageM": 40457,
+   "lateralM": -1
+  },
+  {
+   "osm": "node/435635841",
+   "chainageM": 40746,
+   "lateralM": -9
+  },
+  {
+   "osm": "node/28912551",
+   "chainageM": 41081,
+   "lateralM": -22
+  },
+  {
+   "osm": "node/256190227",
+   "chainageM": 41315,
+   "lateralM": 4
+  },
+  {
+   "osm": "node/435646023",
+   "chainageM": 41480,
+   "lateralM": -33
+  },
+  {
+   "osm": "node/256190429",
+   "chainageM": 41624,
+   "lateralM": -26
+  },
+  {
+   "osm": "node/1625728994",
+   "chainageM": 42478,
+   "lateralM": -3
+  },
+  {
+   "osm": "node/29023383",
+   "chainageM": 42546,
+   "lateralM": -11
+  },
+  {
+   "osm": "node/435660997",
+   "chainageM": 42768,
+   "lateralM": -3
+  },
+  {
+   "osm": "node/28877270",
+   "chainageM": 42872,
+   "lateralM": -11
+  },
+  {
+   "osm": "node/29175540",
+   "chainageM": 43008,
+   "lateralM": 54
+  },
+  {
+   "osm": "node/1394165633",
+   "chainageM": 49307,
+   "lateralM": -51
+  },
+  {
+   "osm": "node/1393885442",
+   "chainageM": 50313,
+   "lateralM": 1
+  },
+  {
+   "osm": "node/29264015",
+   "chainageM": 50479,
+   "lateralM": -16
+  },
+  {
+   "osm": "node/4808547024",
+   "chainageM": 51111,
+   "lateralM": -20
+  },
+  {
+   "osm": "node/1393885572",
+   "chainageM": 51264,
+   "lateralM": -1
+  },
+  {
+   "osm": "node/29264023",
+   "chainageM": 51596,
+   "lateralM": -31
+  },
+  {
+   "osm": "node/201048919",
+   "chainageM": 52079,
+   "lateralM": -4
+  },
+  {
+   "osm": "node/201048934",
+   "chainageM": 52382,
+   "lateralM": 17
+  },
+  {
+   "osm": "node/201048578",
+   "chainageM": 53053,
+   "lateralM": -34
+  },
+  {
+   "osm": "node/201061540",
+   "chainageM": 53710,
+   "lateralM": -2
+  },
+  {
+   "osm": "node/201062114",
+   "chainageM": 54018,
+   "lateralM": 18
+  },
+  {
+   "osm": "node/201062095",
+   "chainageM": 54704,
+   "lateralM": -33
+  },
+  {
+   "osm": "node/253281611",
+   "chainageM": 56164,
+   "lateralM": -7
+  },
+  {
+   "osm": "node/1835738983",
+   "chainageM": 56805,
+   "lateralM": 0
+  },
+  {
+   "osm": "node/1835739066",
+   "chainageM": 57539,
+   "lateralM": -49
+  },
+  {
+   "osm": "node/201048295",
+   "chainageM": 57791,
+   "lateralM": -32
+  },
+  {
+   "osm": "node/2467843239",
+   "chainageM": 58958,
+   "lateralM": 4
+  },
+  {
+   "osm": "node/2467843243",
+   "chainageM": 59269,
+   "lateralM": -27
+  },
+  {
+   "osm": "node/201047745",
+   "chainageM": 64941,
+   "lateralM": 4
+  },
+  {
+   "osm": "node/29050037",
+   "chainageM": 65520,
+   "lateralM": -45
+  },
+  {
+   "osm": "node/29050035",
+   "chainageM": 65770,
+   "lateralM": -44
+  },
+  {
+   "osm": "node/201047948",
+   "chainageM": 66486,
+   "lateralM": -27
+  },
+  {
+   "osm": "node/1886515860",
+   "chainageM": 75131,
+   "lateralM": 3
+  },
+  {
+   "osm": "node/1886515863",
+   "chainageM": 75478,
+   "lateralM": 29
+  },
+  {
+   "osm": "node/1886515876",
+   "chainageM": 76474,
+   "lateralM": -56
+  },
+  {
+   "osm": "node/1373446448",
+   "chainageM": 76856,
+   "lateralM": -26
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {
+  "onRoad": 138,
+  "tileFull": 4069
+ },
+ "inputs": "644b2804817e1864b3c24e21d9ad5a1f92d3e52d777867af66e0c66b39471755",
+ "index": {
+  "routeId": "hwy1-kananaskis-strathmore-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T04:11:52Z",
+   "2026-12-25T04:55:50Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-kananaskis-strathmore-b32e1e1b1e7eff68.json",
+   "sha256": "b32e1e1b1e7eff68bc6a07283c866769449c26b7710b80b085965a86d08f4526",
+   "bytes": 1068940
+  },
+  "counts": {
+   "overrides": 121,
+   "waterRows": 876,
+   "buildings": 4532
+  },
+  "overrides": [
+   {
+    "fromM": 1100,
+    "toM": 1300,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 9100,
+    "toM": 9700,
+    "side": -1,
+    "profile": "foothills-parkland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 10200,
+    "toM": 10900,
+    "side": -1,
+    "profile": "foothills-parkland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 12600,
+    "toM": 12800,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 21100,
+    "toM": 22700,
+    "side": -1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 26000,
+    "toM": 26800,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 26800,
+    "toM": 28800,
+    "side": -1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 31500,
+    "toM": 32200,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 32200,
+    "toM": 32500,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 32500,
+    "toM": 33000,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 33200,
+    "toM": 33300,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 33300,
+    "toM": 33800,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 34600,
+    "toM": 34800,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 34800,
+    "toM": 35100,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 35100,
+    "toM": 35800,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 35800,
+    "toM": 36500,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 36500,
+    "toM": 37100,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 37100,
+    "toM": 37300,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 37500,
+    "toM": 37900,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 37900,
+    "toM": 38300,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 38300,
+    "toM": 38400,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 38400,
+    "toM": 38900,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 38900,
+    "toM": 39000,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 39000,
+    "toM": 39300,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 39300,
+    "toM": 40500,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 40500,
+    "toM": 40600,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 40600,
+    "toM": 40900,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 41300,
+    "toM": 41400,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 41400,
+    "toM": 41900,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 41900,
+    "toM": 42000,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 42000,
+    "toM": 42200,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 42200,
+    "toM": 42500,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 42500,
+    "toM": 42900,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 42900,
+    "toM": 43400,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 43400,
+    "toM": 46800,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 46800,
+    "toM": 47100,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 47100,
+    "toM": 47300,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 47300,
+    "toM": 47600,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 47600,
+    "toM": 48200,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 48200,
+    "toM": 48300,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 49600,
+    "toM": 49800,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 49800,
+    "toM": 51000,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 51400,
+    "toM": 52400,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 52700,
+    "toM": 54100,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 54400,
+    "toM": 54500,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 54500,
+    "toM": 55800,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 55900,
+    "toM": 56000,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 56000,
+    "toM": 56200,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 59900,
+    "toM": 60200,
+    "side": -1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 60900,
+    "toM": 61100,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 61100,
+    "toM": 61300,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 62400,
+    "toM": 62800,
+    "side": -1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 63600,
+    "toM": 63800,
+    "side": -1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 63800,
+    "toM": 64000,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 64600,
+    "toM": 65300,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 65300,
+    "toM": 65700,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 67000,
+    "toM": 67200,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 68200,
+    "toM": 68700,
+    "side": -1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 75000,
+    "toM": 75300,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 80900,
+    "toM": 82500,
+    "side": -1,
+    "profile": "mixed-grassland",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 94100,
+    "toM": 94200,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 94200,
+    "toM": 94400,
+    "side": -1,
+    "profile": "mixed-grassland",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 94400,
+    "toM": 94500,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 94500,
+    "toM": 97600,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 3600,
+    "toM": 4100,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 22700,
+    "toM": 25200,
+    "side": 1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 26400,
+    "toM": 26800,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 26800,
+    "toM": 28400,
+    "side": 1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 30100,
+    "toM": 30900,
+    "side": 1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 31300,
+    "toM": 31700,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 31700,
+    "toM": 32100,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 32200,
+    "toM": 32300,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 32300,
+    "toM": 32400,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 32400,
+    "toM": 32600,
+    "side": 1,
+    "profile": "foothills-parkland",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33500,
+    "toM": 33700,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 34900,
+    "toM": 35700,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 35700,
+    "toM": 36000,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 36000,
+    "toM": 36200,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 36200,
+    "toM": 37300,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 38300,
+    "toM": 38400,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 38400,
+    "toM": 39500,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 39500,
+    "toM": 40000,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 40000,
+    "toM": 40100,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 40100,
+    "toM": 40400,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 40400,
+    "toM": 40600,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 40900,
+    "toM": 41100,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 42200,
+    "toM": 42300,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 42300,
+    "toM": 42600,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 42600,
+    "toM": 43000,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 43000,
+    "toM": 43700,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 43700,
+    "toM": 43800,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 43800,
+    "toM": 44000,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 44000,
+    "toM": 44800,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 45300,
+    "toM": 45400,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 45400,
+    "toM": 47900,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 48000,
+    "toM": 48300,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 48300,
+    "toM": 49100,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 49100,
+    "toM": 49200,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 49500,
+    "toM": 49700,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 49700,
+    "toM": 50900,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 50900,
+    "toM": 51200,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 51400,
+    "toM": 52500,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 52700,
+    "toM": 54100,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 54100,
+    "toM": 54200,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 54300,
+    "toM": 54400,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 54400,
+    "toM": 56500,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 57900,
+    "toM": 58100,
+    "side": 1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 58700,
+    "toM": 59100,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 59100,
+    "toM": 59500,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 59600,
+    "toM": 61800,
+    "side": 1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 61800,
+    "toM": 62000,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 62400,
+    "toM": 64100,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 64100,
+    "toM": 64400,
+    "side": 1,
+    "profile": "fescue-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 64400,
+    "toM": 65500,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 65500,
+    "toM": 65700,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 65700,
+    "toM": 65800,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 65800,
+    "toM": 68700,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 73000,
+    "toM": 73500,
+    "side": 1,
+    "profile": "irrigated-cropland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 75000,
+    "toM": 75400,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 96000,
+    "toM": 96400,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 97200,
+    "toM": 98000,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   }
+  ]
+ }
+}

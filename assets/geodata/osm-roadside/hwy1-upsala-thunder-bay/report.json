@@ -1,0 +1,546 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-upsala-thunder-bay-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T09:28:30Z",
+    "2026-12-25T09:32:35Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 13,
+  "osmBase": [
+   "2026-12-25T09:28:30Z",
+   "2026-12-25T09:32:35Z"
+  ],
+  "elements": 219,
+  "landAreas": 94,
+  "cellsClassified": 323,
+  "cells": 2430,
+  "cellsByClass": {
+   "water": 19,
+   "wetland": 5,
+   "built": 8,
+   "residential": 10,
+   "farmland": 7,
+   "grass": 9,
+   "scrub": 0,
+   "forest": 265
+  },
+  "overrides": 43,
+  "waterRows": 883,
+  "buildings": 78,
+  "buildingUses": {
+   "canopy": 1,
+   "church": 1,
+   "civic": 3,
+   "commercial": 1,
+   "house": 8,
+   "mobile": 8,
+   "motel": 1,
+   "retail": 3,
+   "shed": 3,
+   "unknown": 49
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 2,
+   "type": 16,
+   "default": 60
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T09:29:18.073Z",
+   "osmBase": "2026-12-25T09:28:30Z",
+   "responseSha256": "16d68cc6e107b2c57ecca7d3827290c08a589b768415aaf25ec50f5edab24ea1",
+   "elements": 4
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T09:30:00.470Z",
+   "osmBase": "2026-12-25T09:29:33Z",
+   "responseSha256": "5280e2251fc12533b7cfbdbc551e4686e26c803b151f91f1d08d105ce74f4e62",
+   "elements": 12
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T09:30:45.632Z",
+   "osmBase": "2026-12-25T09:30:26Z",
+   "responseSha256": "9abd3f2c8cec665195bd66716ed6255abc2592475daa25b76dbdf0e6ec828943",
+   "elements": 2
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T09:31:29.541Z",
+   "osmBase": "2026-12-25T09:30:26Z",
+   "responseSha256": "c8be5521ca40d49180ba56f344eeb9607853b80d35459d5c6d183e44d24060fb",
+   "elements": 0
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T09:32:07.171Z",
+   "osmBase": "2026-12-25T09:30:26Z",
+   "responseSha256": "b08ceb1b51f7a1f3117ab5b9a5d459c99c34a0ab9cd1b6b254d04978922ed962",
+   "elements": 3
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T09:32:44.315Z",
+   "osmBase": "2026-12-25T09:30:26Z",
+   "responseSha256": "b88a46fccf767257c86512bc0e57c46d07560a3ddfb101fe8b71d4c95d8aa283",
+   "elements": 2
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T09:32:50.139Z",
+   "osmBase": "2026-12-25T09:30:26Z",
+   "responseSha256": "e2c7bda8a8146e089637a2db1054690d92eaf014486ca43f0c7efddca05a8fb3",
+   "elements": 16
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T09:32:56.142Z",
+   "osmBase": "2026-12-25T09:30:26Z",
+   "responseSha256": "9d45cf3591198934c93a2da8acb80b3fbcdaefd0fd39cf87f5c07a9bc833561e",
+   "elements": 4
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T09:33:01.995Z",
+   "osmBase": "2026-12-25T09:32:35Z",
+   "responseSha256": "083272238907b8f9ade199863ce70101cbc46fbcee028f0eac7c13459eb6171e",
+   "elements": 54
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T09:33:08.361Z",
+   "osmBase": "2026-12-25T09:32:35Z",
+   "responseSha256": "1efb2a766450ee869592466a68c824e0bdb0d7d8526e60f46c4970de8b176a89",
+   "elements": 3
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 110000,
+   "requestedAt": "2026-12-25T09:33:14.858Z",
+   "osmBase": "2026-12-25T09:32:35Z",
+   "responseSha256": "fd36cd78874456dde8faefa01f66769fd2f49836fe1ded1ebe4bee8150dd880a",
+   "elements": 99
+  },
+  {
+   "file": "chunk-011.json.gz",
+   "fromM": 110000,
+   "toM": 120000,
+   "requestedAt": "2026-12-25T09:33:21.677Z",
+   "osmBase": "2026-12-25T09:32:35Z",
+   "responseSha256": "864a71f52b1e070051027f015b6895f392713ece20b78759a49f12fa78734bfc",
+   "elements": 27
+  },
+  {
+   "file": "chunk-012.json.gz",
+   "fromM": 120000,
+   "toM": 121420.26297649788,
+   "requestedAt": "2026-12-25T09:33:28.349Z",
+   "osmBase": "2026-12-25T09:32:35Z",
+   "responseSha256": "94cd803ad1bee9e38e3f3b568cd979090e34dce9c18efdbdad968f6580b94a6f",
+   "elements": 7
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "node/2318325714",
+   "chainageM": 16970,
+   "lateralM": -48,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/4951826998",
+   "chainageM": 68421,
+   "lateralM": -49,
+   "name": "Top Valu"
+  },
+  {
+   "osm": "way/302863516",
+   "chainageM": 88185,
+   "lateralM": 47,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/518427141",
+   "chainageM": 104713,
+   "lateralM": 42,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/518427142",
+   "chainageM": 104721,
+   "lateralM": -35,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  }
+ ],
+ "motorwayJunctions": [],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {
+  "onRoad": 2
+ },
+ "inputs": "abd0a3400497996f9fe435bc7f804c4aa811047cb0079ae62bac00187f764e38",
+ "index": {
+  "routeId": "hwy1-upsala-thunder-bay-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T09:28:30Z",
+   "2026-12-25T09:32:35Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-upsala-thunder-bay-577854e4bc6219c4.json",
+   "sha256": "577854e4bc6219c4405f8b39d51b8a65ad2d7a672255ad6fd3be66203f39b40e",
+   "bytes": 32252
+  },
+  "counts": {
+   "overrides": 43,
+   "waterRows": 883,
+   "buildings": 78
+  },
+  "overrides": [
+   {
+    "fromM": 76200,
+    "toM": 76600,
+    "side": -1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 85800,
+    "toM": 86000,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 86800,
+    "toM": 87300,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 99600,
+    "toM": 100300,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 100300,
+    "toM": 100800,
+    "side": -1,
+    "profile": "thunder-bay-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 100800,
+    "toM": 101600,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 101800,
+    "toM": 103200,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 103200,
+    "toM": 103500,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 103500,
+    "toM": 104300,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 104400,
+    "toM": 105000,
+    "side": -1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 105000,
+    "toM": 105300,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 105300,
+    "toM": 108300,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 108500,
+    "toM": 108700,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109100,
+    "toM": 109900,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109900,
+    "toM": 110200,
+    "side": -1,
+    "profile": "northern-clearing",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 110400,
+    "toM": 110800,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 111100,
+    "toM": 111300,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 113100,
+    "toM": 113700,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 114200,
+    "toM": 114600,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 115200,
+    "toM": 115400,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 118500,
+    "toM": 121421,
+    "side": -1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 75500,
+    "toM": 75700,
+    "side": 1,
+    "profile": "northern-clearing",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 84800,
+    "toM": 85000,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 87600,
+    "toM": 87800,
+    "side": 1,
+    "profile": "thunder-bay-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 99600,
+    "toM": 99700,
+    "side": 1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 99700,
+    "toM": 103600,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 103600,
+    "toM": 103800,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 103800,
+    "toM": 104500,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 104600,
+    "toM": 105000,
+    "side": 1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 105000,
+    "toM": 105500,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 105700,
+    "toM": 105800,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 105800,
+    "toM": 106100,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 106100,
+    "toM": 107900,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 108300,
+    "toM": 108800,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109200,
+    "toM": 109600,
+    "side": 1,
+    "profile": "northern-clearing",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 109700,
+    "toM": 111600,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112300,
+    "toM": 112500,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112800,
+    "toM": 113200,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 113900,
+    "toM": 114900,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 117100,
+    "toM": 117300,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 117900,
+    "toM": 118100,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 118400,
+    "toM": 118900,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 119100,
+    "toM": 121421,
+    "side": 1,
+    "profile": "superior-mixed",
+    "osmClass": "forest"
+   }
+  ]
+ }
+}

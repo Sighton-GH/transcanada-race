@@ -1,0 +1,1791 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-fredericton-petitcodiac-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-24T07:57:48Z",
+    "2026-12-25T10:18:21Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 15,
+  "osmBase": [
+   "2026-12-24T07:57:48Z",
+   "2026-12-25T10:18:21Z"
+  ],
+  "elements": 1156,
+  "landAreas": 573,
+  "cellsClassified": 1858,
+  "cells": 2882,
+  "cellsByClass": {
+   "water": 28,
+   "wetland": 45,
+   "built": 50,
+   "residential": 0,
+   "farmland": 0,
+   "grass": 28,
+   "scrub": 0,
+   "forest": 1707
+  },
+  "overrides": 192,
+  "waterRows": 792,
+  "buildings": 123,
+  "buildingUses": {
+   "apartments": 3,
+   "canopy": 5,
+   "church": 3,
+   "civic": 4,
+   "commercial": 7,
+   "garage": 4,
+   "hotel": 2,
+   "house": 4,
+   "industrial": 4,
+   "office": 2,
+   "retail": 9,
+   "shed": 3,
+   "terrace": 2,
+   "unknown": 71
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 14,
+   "type": 32,
+   "default": 77
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T09:22:04.262Z",
+   "osmBase": "2026-12-25T09:21:13Z",
+   "responseSha256": "41fdcca01bebfe2664ac8cdbf7ae522a217d9b08a1e7343157b1ec59d0ca4f4f",
+   "elements": 262
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T09:23:36.274Z",
+   "osmBase": "2026-12-25T09:25:20Z",
+   "responseSha256": "7405bc8750a84af0dced62a84c5f4b98700c2ba935c3fd9085bc0f6f1fea358b",
+   "elements": 40
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T09:27:23.576Z",
+   "osmBase": "2026-12-25T09:26:24Z",
+   "responseSha256": "07387c0efed1c8939bb324d8a23064ec41c9da915a79f61f6320633c2b4286eb",
+   "elements": 562
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T09:28:39.354Z",
+   "osmBase": "2026-12-25T09:27:28Z",
+   "responseSha256": "8a2ed960127d3d47c77e6085b690facf3271f5ca0bbd0fe07990eca8b0d4819f",
+   "elements": 51
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T09:35:35.534Z",
+   "osmBase": "2026-12-25T09:39:34Z",
+   "responseSha256": "33dd8e21638c7b5991ea5fee6a772a9949bdecc9d205bf6fe1611456a217afe0",
+   "elements": 28
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T09:41:15.154Z",
+   "osmBase": "2026-12-25T09:40:34Z",
+   "responseSha256": "c3ff121a0d7621e3b7af8f8b309a9eda660e40a284974b31184bc30e86708be6",
+   "elements": 55
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T09:42:09.764Z",
+   "osmBase": "2026-12-25T09:42:40Z",
+   "responseSha256": "3da5807950bd5304d0b2af2d2e59a2db80afd13545a65ed76a3b3ee92a78ce6a",
+   "elements": 52
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T09:50:21.764Z",
+   "osmBase": "2026-12-25T09:53:57Z",
+   "responseSha256": "6b011d97844981c63116e164b18f1d631c76c37974972696c0fb2a93776bcf1d",
+   "elements": 20
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T10:01:52.974Z",
+   "osmBase": "2026-12-25T10:01:06Z",
+   "responseSha256": "b8312edb86e1a5fde8578b7324ee45fd20ae2986d0ca695793911b621ffd8e26",
+   "elements": 30
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T10:02:17.502Z",
+   "osmBase": "2026-12-25T10:01:06Z",
+   "responseSha256": "7f79b6377b57c16514600a6aad7f9a0fda94742dd9f74e33da78b120c417c415",
+   "elements": 16
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 110000,
+   "requestedAt": "2026-12-25T10:02:40.335Z",
+   "osmBase": "2026-12-25T10:01:06Z",
+   "responseSha256": "b68d797c953e82a893905013940cc5d14f58e256790eed93dcbf844cfefbb7bd",
+   "elements": 15
+  },
+  {
+   "file": "chunk-011.json.gz",
+   "fromM": 110000,
+   "toM": 120000,
+   "requestedAt": "2026-12-25T10:03:03.379Z",
+   "osmBase": "2026-12-25T10:03:02Z",
+   "responseSha256": "02d061be0a556ef2cda9e50299f32926827dbef2813968a27915c77c5df77a31",
+   "elements": 12
+  },
+  {
+   "file": "chunk-012.json.gz",
+   "fromM": 120000,
+   "toM": 130000,
+   "requestedAt": "2026-12-25T10:10:34.209Z",
+   "osmBase": "2026-12-24T07:57:48Z",
+   "responseSha256": "4b7d1c4a5b36f701b03e00e75eea1641a08c352d685d9c6956ad98cdc40bb89e",
+   "elements": 7
+  },
+  {
+   "file": "chunk-013.json.gz",
+   "fromM": 130000,
+   "toM": 140000,
+   "requestedAt": "2026-12-25T10:17:05.733Z",
+   "osmBase": "2026-12-25T10:15:21Z",
+   "responseSha256": "42cbb8ae23282ffeda44b9e4cffea5b4fac3518ae3e7a9beeeca3ef25527d413",
+   "elements": 54
+  },
+  {
+   "file": "chunk-014.json.gz",
+   "fromM": 140000,
+   "toM": 144014.5789344882,
+   "requestedAt": "2026-12-25T10:17:29.774Z",
+   "osmBase": "2026-12-25T10:18:21Z",
+   "responseSha256": "4f14e98123fea5b8d1a2877ff3b92724db96e319b99ed9842b5695bb9bd2c219",
+   "elements": 27
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "way/405318882",
+   "chainageM": 4325,
+   "lateralM": 62,
+   "name": "Irving",
+   "brand": "Irving"
+  },
+  {
+   "osm": "way/1276263089",
+   "chainageM": 19552,
+   "lateralM": -308,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "way/112581241",
+   "chainageM": 19900,
+   "lateralM": 143,
+   "name": "Irving Big Stop and Blue Canoe Restaurant",
+   "brand": "Irving"
+  },
+  {
+   "osm": "way/112581235",
+   "chainageM": 19913,
+   "lateralM": 201,
+   "name": "Irving Big Stop",
+   "brand": "Irving"
+  },
+  {
+   "osm": "node/4278099100",
+   "chainageM": 25160,
+   "lateralM": -303,
+   "name": "Shell"
+  },
+  {
+   "osm": "node/4278099398",
+   "chainageM": 25170,
+   "lateralM": -298,
+   "name": "Scholtens"
+  },
+  {
+   "osm": "way/110811576",
+   "chainageM": 25876,
+   "lateralM": -238,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/222375724",
+   "chainageM": 25977,
+   "lateralM": -233,
+   "name": "fast Fuel"
+  },
+  {
+   "osm": "way/548905316",
+   "chainageM": 52457,
+   "lateralM": 359,
+   "name": "Shell"
+  },
+  {
+   "osm": "way/511992847",
+   "chainageM": 61957,
+   "lateralM": 279,
+   "name": "Turner's One Stop"
+  },
+  {
+   "osm": "node/5897208491",
+   "chainageM": 88251,
+   "lateralM": -369,
+   "name": "Irving"
+  },
+  {
+   "osm": "way/548889000",
+   "chainageM": 88268,
+   "lateralM": -379,
+   "name": "McCready's Irving",
+   "brand": "Irving"
+  },
+  {
+   "osm": "node/5897208492",
+   "chainageM": 88274,
+   "lateralM": -340
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/32850593",
+   "chainageM": 3126,
+   "lateralM": 1,
+   "ref": "280"
+  },
+  {
+   "osm": "node/205405164",
+   "chainageM": 4379,
+   "lateralM": -30,
+   "ref": "281"
+  },
+  {
+   "osm": "node/32850716",
+   "chainageM": 4434,
+   "lateralM": -3,
+   "ref": "281"
+  },
+  {
+   "osm": "node/32852082",
+   "chainageM": 8208,
+   "lateralM": -2,
+   "ref": "285A-B"
+  },
+  {
+   "osm": "node/32851193",
+   "chainageM": 8424,
+   "lateralM": -33,
+   "ref": "285A"
+  },
+  {
+   "osm": "node/32852154",
+   "chainageM": 9334,
+   "lateralM": -31,
+   "ref": "285B"
+  },
+  {
+   "osm": "node/32850817",
+   "chainageM": 19251,
+   "lateralM": 1,
+   "ref": "297"
+  },
+  {
+   "osm": "node/204335876",
+   "chainageM": 23756,
+   "lateralM": 3,
+   "ref": "301"
+  },
+  {
+   "osm": "node/1750331751",
+   "chainageM": 25957,
+   "lateralM": -1,
+   "ref": "303"
+  },
+  {
+   "osm": "node/1958404950",
+   "chainageM": 26467,
+   "lateralM": -34,
+   "ref": "303"
+  },
+  {
+   "osm": "node/204335931",
+   "chainageM": 28241,
+   "lateralM": 7,
+   "ref": "306"
+  },
+  {
+   "osm": "node/1254796468",
+   "chainageM": 52010,
+   "lateralM": 0,
+   "ref": "330"
+  },
+  {
+   "osm": "node/1254801618",
+   "chainageM": 52703,
+   "lateralM": -27,
+   "ref": "330"
+  },
+  {
+   "osm": "node/1254800466",
+   "chainageM": 55738,
+   "lateralM": -24,
+   "ref": "333"
+  },
+  {
+   "osm": "node/1254799315",
+   "chainageM": 56497,
+   "lateralM": -2,
+   "ref": "333"
+  },
+  {
+   "osm": "node/1255583255",
+   "chainageM": 62137,
+   "lateralM": 1,
+   "ref": "339"
+  },
+  {
+   "osm": "node/1255560862",
+   "chainageM": 62503,
+   "lateralM": -16,
+   "ref": "339"
+  },
+  {
+   "osm": "node/1255582355",
+   "chainageM": 70206,
+   "lateralM": 0,
+   "ref": "347"
+  },
+  {
+   "osm": "node/1255586414",
+   "chainageM": 71058,
+   "lateralM": -31,
+   "ref": "347"
+  },
+  {
+   "osm": "node/1256194785",
+   "chainageM": 87938,
+   "lateralM": -1,
+   "ref": "365"
+  },
+  {
+   "osm": "node/1261352379",
+   "chainageM": 137713,
+   "lateralM": -34,
+   "ref": "414"
+  },
+  {
+   "osm": "node/1261340940",
+   "chainageM": 137743,
+   "lateralM": 0,
+   "ref": "414"
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {},
+ "inputs": "488d1bb85f0af316d573cb575660b80e39375191b84c4a1200935286c6616ade",
+ "index": {
+  "routeId": "hwy1-fredericton-petitcodiac-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-24T07:57:48Z",
+   "2026-12-25T10:18:21Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-fredericton-petitcodiac-f287d1fcdd65c9a1.json",
+   "sha256": "f287d1fcdd65c9a197b1751580d7b8ef9bcf789e92a18e01edfbff3fe2437c6c",
+   "bytes": 39125
+  },
+  "counts": {
+   "overrides": 192,
+   "waterRows": 792,
+   "buildings": 123
+  },
+  "overrides": [
+   {
+    "fromM": 0,
+    "toM": 2300,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 2500,
+    "toM": 4000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 4200,
+    "toM": 4400,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 4700,
+    "toM": 6200,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 6200,
+    "toM": 8100,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 8300,
+    "toM": 11000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 12200,
+    "toM": 19400,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 19400,
+    "toM": 19600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 21000,
+    "toM": 21400,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22200,
+    "toM": 22600,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22800,
+    "toM": 22900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22900,
+    "toM": 23600,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 23600,
+    "toM": 23700,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 23900,
+    "toM": 24100,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 24100,
+    "toM": 25200,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 25400,
+    "toM": 28300,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 28500,
+    "toM": 30600,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 31000,
+    "toM": 31500,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 31800,
+    "toM": 32000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32200,
+    "toM": 32400,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32700,
+    "toM": 32900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34600,
+    "toM": 36200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 36600,
+    "toM": 38000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 40800,
+    "toM": 41300,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42300,
+    "toM": 42500,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42700,
+    "toM": 42900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 43700,
+    "toM": 46400,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46900,
+    "toM": 47200,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 47300,
+    "toM": 47500,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 48000,
+    "toM": 50400,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 50600,
+    "toM": 50700,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 50700,
+    "toM": 50900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 52900,
+    "toM": 53500,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54300,
+    "toM": 54400,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 54400,
+    "toM": 54500,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54500,
+    "toM": 55200,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 55500,
+    "toM": 58200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 58200,
+    "toM": 60500,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 60500,
+    "toM": 61000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 61000,
+    "toM": 61100,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 61800,
+    "toM": 62000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 62400,
+    "toM": 62900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 63200,
+    "toM": 64900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 65800,
+    "toM": 66800,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 67400,
+    "toM": 68400,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 69200,
+    "toM": 69700,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 69900,
+    "toM": 70100,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 70800,
+    "toM": 71900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72100,
+    "toM": 76200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 76500,
+    "toM": 76900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 77100,
+    "toM": 77700,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 77900,
+    "toM": 79800,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 80000,
+    "toM": 80700,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 82600,
+    "toM": 83000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 83200,
+    "toM": 83600,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 83800,
+    "toM": 84900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 86200,
+    "toM": 88200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 88600,
+    "toM": 89600,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 90000,
+    "toM": 91400,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 91700,
+    "toM": 91900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 92400,
+    "toM": 92900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 93300,
+    "toM": 93500,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 93700,
+    "toM": 94600,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 95600,
+    "toM": 96300,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 96800,
+    "toM": 97000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 98000,
+    "toM": 98300,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 99200,
+    "toM": 101200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 101600,
+    "toM": 101900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 102100,
+    "toM": 102300,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 103100,
+    "toM": 105500,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 105500,
+    "toM": 105600,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 105800,
+    "toM": 106800,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 107200,
+    "toM": 107800,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 108000,
+    "toM": 111600,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112000,
+    "toM": 112800,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 113500,
+    "toM": 116100,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 116300,
+    "toM": 122200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 122600,
+    "toM": 123300,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 123500,
+    "toM": 124100,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 124300,
+    "toM": 126100,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 126400,
+    "toM": 126600,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 126800,
+    "toM": 127200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 127600,
+    "toM": 131200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 131500,
+    "toM": 133800,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 134000,
+    "toM": 134500,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 135000,
+    "toM": 136000,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 136700,
+    "toM": 136900,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 137600,
+    "toM": 138600,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 138900,
+    "toM": 139200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 139500,
+    "toM": 139700,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 140200,
+    "toM": 141200,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 142500,
+    "toM": 142700,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 143000,
+    "toM": 143400,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 143600,
+    "toM": 144015,
+    "side": -1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 0,
+    "toM": 300,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 1900,
+    "toM": 4000,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 4000,
+    "toM": 6000,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 6100,
+    "toM": 8500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 8900,
+    "toM": 9400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 10500,
+    "toM": 11000,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 11700,
+    "toM": 12100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15100,
+    "toM": 18700,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 18900,
+    "toM": 19300,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 19800,
+    "toM": 20000,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 20100,
+    "toM": 22900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22900,
+    "toM": 23100,
+    "side": 1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 23200,
+    "toM": 23300,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 23300,
+    "toM": 23500,
+    "side": 1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 24000,
+    "toM": 24300,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 24300,
+    "toM": 25000,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 25000,
+    "toM": 25900,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 26200,
+    "toM": 28300,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 29000,
+    "toM": 29200,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 30000,
+    "toM": 30500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32500,
+    "toM": 33600,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34700,
+    "toM": 34900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 35100,
+    "toM": 35400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 38600,
+    "toM": 38900,
+    "side": 1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 39600,
+    "toM": 39800,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42300,
+    "toM": 42600,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 44900,
+    "toM": 45500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46000,
+    "toM": 46200,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46400,
+    "toM": 46900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46900,
+    "toM": 47200,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 47400,
+    "toM": 48100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 48900,
+    "toM": 50800,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 51500,
+    "toM": 51900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 52800,
+    "toM": 53000,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53200,
+    "toM": 54100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54200,
+    "toM": 54400,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 54400,
+    "toM": 54600,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54600,
+    "toM": 55400,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 55400,
+    "toM": 56600,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 57000,
+    "toM": 57400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 57400,
+    "toM": 57900,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 57900,
+    "toM": 58500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 59200,
+    "toM": 60900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 60900,
+    "toM": 61000,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 61800,
+    "toM": 62000,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 62600,
+    "toM": 63200,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 63700,
+    "toM": 64500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 64900,
+    "toM": 65100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 65600,
+    "toM": 65800,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 66100,
+    "toM": 66300,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 67400,
+    "toM": 68400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 68700,
+    "toM": 70400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72000,
+    "toM": 72300,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72500,
+    "toM": 77600,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 77800,
+    "toM": 78100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 78500,
+    "toM": 78900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 79500,
+    "toM": 79800,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 80100,
+    "toM": 81300,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 82000,
+    "toM": 82200,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 82600,
+    "toM": 83000,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 83700,
+    "toM": 84400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 84800,
+    "toM": 85700,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 86100,
+    "toM": 86700,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 87000,
+    "toM": 87500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 87900,
+    "toM": 88100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 89300,
+    "toM": 92600,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 93200,
+    "toM": 94900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 95300,
+    "toM": 95400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 95400,
+    "toM": 95500,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 95700,
+    "toM": 96500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 96700,
+    "toM": 100100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 100400,
+    "toM": 101200,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 101700,
+    "toM": 102000,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 102200,
+    "toM": 103400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 103800,
+    "toM": 105100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 105300,
+    "toM": 107000,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 107900,
+    "toM": 109500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109700,
+    "toM": 111500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 111700,
+    "toM": 111900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 113000,
+    "toM": 113200,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 113400,
+    "toM": 114400,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 115100,
+    "toM": 122900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 123800,
+    "toM": 126100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 126300,
+    "toM": 126800,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 127000,
+    "toM": 129200,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 129800,
+    "toM": 130200,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 130400,
+    "toM": 130600,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 130900,
+    "toM": 131100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 131400,
+    "toM": 132300,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 132700,
+    "toM": 132900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 133100,
+    "toM": 133800,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 134500,
+    "toM": 134700,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 135600,
+    "toM": 135900,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 138100,
+    "toM": 139100,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 139300,
+    "toM": 139500,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 140400,
+    "toM": 141300,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 143300,
+    "toM": 143600,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 143900,
+    "toM": 144015,
+    "side": 1,
+    "profile": "acadian-forest",
+    "osmClass": "forest"
+   }
+  ]
+ }
+}

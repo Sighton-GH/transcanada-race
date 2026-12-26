@@ -1,0 +1,653 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-manitoba-brandon-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T07:28:50Z",
+    "2026-12-25T07:31:45Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 13,
+  "osmBase": [
+   "2026-12-25T07:28:50Z",
+   "2026-12-25T07:31:45Z"
+  ],
+  "elements": 642,
+  "landAreas": 429,
+  "cellsClassified": 326,
+  "cells": 2600,
+  "cellsByClass": {
+   "water": 20,
+   "wetland": 0,
+   "built": 31,
+   "residential": 13,
+   "farmland": 39,
+   "grass": 7,
+   "scrub": 0,
+   "forest": 216
+  },
+  "overrides": 53,
+  "waterRows": 1396,
+  "buildings": 134,
+  "buildingUses": {
+   "canopy": 3,
+   "civic": 1,
+   "commercial": 1,
+   "hotel": 1,
+   "industrial": 2,
+   "motel": 2,
+   "retail": 15,
+   "unknown": 109
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 6,
+   "type": 9,
+   "default": 119
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T07:30:31.641Z",
+   "osmBase": "2026-12-25T07:28:50Z",
+   "responseSha256": "48c01631ff6262b43389ebbf270d004f8c4bafb496ec1f81084cd411194f2c58",
+   "elements": 115
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T07:30:38.081Z",
+   "osmBase": "2026-12-25T07:28:50Z",
+   "responseSha256": "e80002797a7e9a2d94449eb3edc0e2c3aae5baae9ef0e701cc1427404d99c9c5",
+   "elements": 63
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T07:30:44.287Z",
+   "osmBase": "2026-12-25T07:29:48Z",
+   "responseSha256": "eea1edb02feb9ef2018c79495ae4c11876c16f5ed1418c2bf79b5f365e351c00",
+   "elements": 46
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T07:31:21.379Z",
+   "osmBase": "2026-12-25T07:29:48Z",
+   "responseSha256": "57a1d8b7b0ee3e0a3b63c7423e8a2c4d0d5769ade76b596a30461574089710fa",
+   "elements": 31
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T07:31:27.284Z",
+   "osmBase": "2026-12-25T07:29:48Z",
+   "responseSha256": "907b703dd8ebbee45d8ee9b1337e3dd674aa0bc4bb0388b3ffa7d348126b0c7a",
+   "elements": 77
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T07:31:33.508Z",
+   "osmBase": "2026-12-25T07:29:48Z",
+   "responseSha256": "436e303919969c3ba0989a9d724694a7d9fa9f0439d2e2a75719d9092d452640",
+   "elements": 17
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T07:31:39.772Z",
+   "osmBase": "2026-12-25T07:29:48Z",
+   "responseSha256": "fdc1c14c8870b19c7e8db7a9f233f7bab86703d39632a0360313a289c57e15be",
+   "elements": 27
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T07:31:46.258Z",
+   "osmBase": "2026-12-25T07:29:48Z",
+   "responseSha256": "0c5b661c5a32e1e8636fbd212bb5f5fd2f2c542a225b1adbf5dcf89bf980cd42",
+   "elements": 19
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T07:31:52.761Z",
+   "osmBase": "2026-12-25T07:29:48Z",
+   "responseSha256": "ee891833cb1728edd8fbf6a81e61683b6eaa021895e4ad1eb9c54bf2850834b8",
+   "elements": 30
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T07:31:58.774Z",
+   "osmBase": "2026-12-25T07:29:48Z",
+   "responseSha256": "b8f3bead71e5e7828f1d71326dce56f2870b55b708c5dae75251d7feae6710c1",
+   "elements": 21
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 110000,
+   "requestedAt": "2026-12-25T07:32:04.839Z",
+   "osmBase": "2026-12-25T07:30:49Z",
+   "responseSha256": "c518dedbec4f59333f4ce63b228bbb443067ef16258f5e388b8c5370cb373d10",
+   "elements": 16
+  },
+  {
+   "file": "chunk-011.json.gz",
+   "fromM": 110000,
+   "toM": 120000,
+   "requestedAt": "2026-12-25T07:32:10.945Z",
+   "osmBase": "2026-12-25T07:30:49Z",
+   "responseSha256": "3dc0a499bc3fb17431e60e374ddc30778646954c43238703d34eabeb80d941e3",
+   "elements": 29
+  },
+  {
+   "file": "chunk-012.json.gz",
+   "fromM": 120000,
+   "toM": 129928.25371045865,
+   "requestedAt": "2026-12-25T07:32:17.130Z",
+   "osmBase": "2026-12-25T07:31:45Z",
+   "responseSha256": "569dc8c231a6f9be98d521b4c81d89ab3269105d03d63aa3a0bd93202dcdbccf",
+   "elements": 180
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "way/538289530",
+   "chainageM": 18772,
+   "lateralM": 72,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/11833522211",
+   "chainageM": 81973,
+   "lateralM": -231,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/1068460751",
+   "chainageM": 121632,
+   "lateralM": 55,
+   "name": "Husky",
+   "brand": "Husky"
+  },
+  {
+   "osm": "way/95429925",
+   "chainageM": 121742,
+   "lateralM": -125,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/95429922",
+   "chainageM": 121754,
+   "lateralM": -95,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/5279797759",
+   "chainageM": 121846,
+   "lateralM": 80,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "way/95329009",
+   "chainageM": 123338,
+   "lateralM": 82,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/1513872804",
+   "chainageM": 111491,
+   "lateralM": -2
+  },
+  {
+   "osm": "node/1513873837",
+   "chainageM": 111914,
+   "lateralM": -33
+  },
+  {
+   "osm": "node/1101060803",
+   "chainageM": 121685,
+   "lateralM": -1
+  },
+  {
+   "osm": "node/1101081553",
+   "chainageM": 123200,
+   "lateralM": 2
+  },
+  {
+   "osm": "node/2445859279",
+   "chainageM": 123488,
+   "lateralM": -14
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {},
+ "inputs": "e7a84164dc103c500c78462a273080c5abb426fec9e1390e8a4712823c55495e",
+ "index": {
+  "routeId": "hwy1-manitoba-brandon-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T07:28:50Z",
+   "2026-12-25T07:31:45Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-manitoba-brandon-37868754b4ac3b0a.json",
+   "sha256": "37868754b4ac3b0a3fcc9c112d4cfe7e1ce5bfa686126eddcfda62f990dd0e26",
+   "bytes": 52491
+  },
+  "counts": {
+   "overrides": 53,
+   "waterRows": 1396,
+   "buildings": 134
+  },
+  "overrides": [
+   {
+    "fromM": 8100,
+    "toM": 8300,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22500,
+    "toM": 22700,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 44200,
+    "toM": 44800,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 45300,
+    "toM": 45600,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46300,
+    "toM": 47100,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 48600,
+    "toM": 49200,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 50900,
+    "toM": 51200,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 51800,
+    "toM": 52700,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53200,
+    "toM": 54000,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54200,
+    "toM": 54500,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 55800,
+    "toM": 56900,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 57200,
+    "toM": 59400,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 60400,
+    "toM": 61100,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 61500,
+    "toM": 62000,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 62200,
+    "toM": 62400,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 65300,
+    "toM": 65900,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 65900,
+    "toM": 66100,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 66300,
+    "toM": 66500,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 67000,
+    "toM": 67300,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 67500,
+    "toM": 67700,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 68000,
+    "toM": 68300,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 71200,
+    "toM": 71400,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 71700,
+    "toM": 71900,
+    "side": -1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 103100,
+    "toM": 103500,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 110300,
+    "toM": 110500,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 111100,
+    "toM": 111200,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 111200,
+    "toM": 111300,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 112300,
+    "toM": 112500,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 114700,
+    "toM": 115000,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 120700,
+    "toM": 120900,
+    "side": -1,
+    "profile": "aspen-parkland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 121400,
+    "toM": 121900,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 122300,
+    "toM": 122500,
+    "side": -1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 122500,
+    "toM": 123300,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 124000,
+    "toM": 124200,
+    "side": -1,
+    "profile": "aspen-parkland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 124600,
+    "toM": 125400,
+    "side": -1,
+    "profile": "aspen-parkland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 16800,
+    "toM": 16900,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 16900,
+    "toM": 17400,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 18200,
+    "toM": 18600,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 44100,
+    "toM": 44700,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 44700,
+    "toM": 45400,
+    "side": 1,
+    "profile": "city-edge-prairie",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 48800,
+    "toM": 49100,
+    "side": 1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 52400,
+    "toM": 53200,
+    "side": 1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53400,
+    "toM": 54200,
+    "side": 1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54400,
+    "toM": 54600,
+    "side": 1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 57300,
+    "toM": 62000,
+    "side": 1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 62200,
+    "toM": 62500,
+    "side": 1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 66800,
+    "toM": 67900,
+    "side": 1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 71700,
+    "toM": 72600,
+    "side": 1,
+    "profile": "aspen-parkland-dense",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 110900,
+    "toM": 111300,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112300,
+    "toM": 112600,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 117700,
+    "toM": 119300,
+    "side": 1,
+    "profile": "aspen-parkland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 119700,
+    "toM": 120900,
+    "side": 1,
+    "profile": "aspen-parkland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 121800,
+    "toM": 122500,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   }
+  ]
+ }
+}

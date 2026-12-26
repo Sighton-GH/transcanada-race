@@ -1,0 +1,1145 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-levis-la-pocatiere-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T12:43:06Z",
+    "2026-12-25T13:04:20Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 12,
+  "osmBase": [
+   "2026-12-25T12:43:06Z",
+   "2026-12-25T13:04:20Z"
+  ],
+  "elements": 1108,
+  "landAreas": 329,
+  "cellsClassified": 759,
+  "cells": 2338,
+  "cellsByClass": {
+   "water": 24,
+   "wetland": 0,
+   "built": 19,
+   "residential": 7,
+   "farmland": 14,
+   "grass": 6,
+   "scrub": 0,
+   "forest": 689
+  },
+  "overrides": 96,
+  "waterRows": 1717,
+  "buildings": 166,
+  "buildingUses": {
+   "canopy": 1,
+   "industrial": 6,
+   "unknown": 159
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 1,
+   "type": 8,
+   "default": 157
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T12:44:12.892Z",
+   "osmBase": "2026-12-25T12:43:06Z",
+   "responseSha256": "66fc8ac00efdf408eea3be9ff5d4b6fbb8cab252e0c802c761bd6aa726d7d658",
+   "elements": 230
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T12:45:13.375Z",
+   "osmBase": "2026-12-25T12:44:06Z",
+   "responseSha256": "0da6ebb0b3d08cb82c5a2f13b3fc88c272fbe2d55bae2e0ab03fab21c5503f6e",
+   "elements": 45
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T12:45:39.967Z",
+   "osmBase": "2026-12-25T12:44:06Z",
+   "responseSha256": "cf3d3d79e6e8afd684c3beb165f712e96bf31513a6264797e7ae3325e85558d0",
+   "elements": 60
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T12:46:09.335Z",
+   "osmBase": "2026-12-25T12:46:05Z",
+   "responseSha256": "f231937e8861f9cfe47bbb19672909e9589ffe3f56c27a28149fe36fa899980e",
+   "elements": 19
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T12:48:07.379Z",
+   "osmBase": "2026-12-25T12:47:06Z",
+   "responseSha256": "63fd79d879937452df5c46412e83dc5e326438556131e12e5d586ce8c2272cec",
+   "elements": 118
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T12:54:45.951Z",
+   "osmBase": "2026-12-25T12:54:05Z",
+   "responseSha256": "410917e0cbee2b7a956af1104586e118461d6fc1f3f790bf49ae2a0344c0e522",
+   "elements": 189
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T12:55:39.978Z",
+   "osmBase": "2026-12-25T12:56:13Z",
+   "responseSha256": "ce8a15263f7746aa083d574d052ece36c8bef1a86f787a91028e6256ef3d9194",
+   "elements": 225
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T12:57:21.512Z",
+   "osmBase": "2026-12-25T12:57:16Z",
+   "responseSha256": "fd16f32cb06f47f02b979babf7f6b6eaa20f5076a1f83a6bc205b4ae8a053f87",
+   "elements": 41
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T12:58:26.252Z",
+   "osmBase": "2026-12-25T12:57:16Z",
+   "responseSha256": "434be1e224ae9ae1c7d5987f7c0afbe9c13cf5af93bdf27495e364abf1fada4b",
+   "elements": 40
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T12:59:01.829Z",
+   "osmBase": "2026-12-25T12:58:18Z",
+   "responseSha256": "db766bf38aa5f596d9ad80467f3f5e50a170dbe99e1ff39e4d9a75cc5f853841",
+   "elements": 28
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 110000,
+   "requestedAt": "2026-12-25T13:05:18.433Z",
+   "osmBase": "2026-12-25T13:04:20Z",
+   "responseSha256": "ae6b9e5d471976ea32f6e4eeafd86c02567e847661722ef52b3bb3a1eaccd50e",
+   "elements": 114
+  },
+  {
+   "file": "chunk-011.json.gz",
+   "fromM": 110000,
+   "toM": 116811.9101875673,
+   "requestedAt": "2026-12-25T13:05:34.926Z",
+   "osmBase": "2026-12-25T13:04:20Z",
+   "responseSha256": "039a934f523052b5fd3dc68fea2281f08659dd0e9072e24181e4e56964d44533",
+   "elements": 46
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "way/552695205",
+   "chainageM": 14090,
+   "lateralM": 273,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/550684600",
+   "chainageM": 37044,
+   "lateralM": 318,
+   "name": "L'Arrêt-Stop",
+   "brand": "Ultramar"
+  },
+  {
+   "osm": "node/10033592312",
+   "chainageM": 42464,
+   "lateralM": -222,
+   "name": "Crevier",
+   "brand": "Crevier"
+  },
+  {
+   "osm": "node/5312108186",
+   "chainageM": 48595,
+   "lateralM": 134,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/10033592313",
+   "chainageM": 50722,
+   "lateralM": 236,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/5312108183",
+   "chainageM": 50908,
+   "lateralM": -360,
+   "name": "Ultramar",
+   "brand": "Ultramar"
+  },
+  {
+   "osm": "node/5312109291",
+   "chainageM": 61439,
+   "lateralM": 278,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/552207750",
+   "chainageM": 73446,
+   "lateralM": -356,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/2987607062",
+   "chainageM": 86658,
+   "lateralM": 343,
+   "name": "Petro-Pass",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/5318304450",
+   "chainageM": 86675,
+   "lateralM": 317,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/10065603874",
+   "chainageM": 86782,
+   "lateralM": 316,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/8676316614",
+   "chainageM": 102789,
+   "lateralM": -127,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/5318297442",
+   "chainageM": 108821,
+   "lateralM": 449,
+   "name": "Sonicarte",
+   "brand": "Sonic"
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/286892259",
+   "chainageM": 610,
+   "lateralM": 0,
+   "ref": "327"
+  },
+  {
+   "osm": "node/17052280",
+   "chainageM": 1276,
+   "lateralM": -39,
+   "ref": "327"
+  },
+  {
+   "osm": "node/286892313",
+   "chainageM": 3543,
+   "lateralM": -3,
+   "ref": "330"
+  },
+  {
+   "osm": "node/17052276",
+   "chainageM": 3659,
+   "lateralM": -37,
+   "ref": "330"
+  },
+  {
+   "osm": "node/287783140",
+   "chainageM": 10344,
+   "lateralM": -41,
+   "ref": "337"
+  },
+  {
+   "osm": "node/281651432",
+   "chainageM": 10438,
+   "lateralM": -5,
+   "ref": "337"
+  },
+  {
+   "osm": "node/287783159",
+   "chainageM": 13477,
+   "lateralM": 3,
+   "ref": "341"
+  },
+  {
+   "osm": "node/287783192",
+   "chainageM": 14678,
+   "lateralM": -40,
+   "ref": "341"
+  },
+  {
+   "osm": "node/287783221",
+   "chainageM": 20440,
+   "lateralM": -1,
+   "ref": "348"
+  },
+  {
+   "osm": "node/287783290",
+   "chainageM": 21712,
+   "lateralM": -39,
+   "ref": "348"
+  },
+  {
+   "osm": "node/495628701",
+   "chainageM": 28243,
+   "lateralM": -4,
+   "ref": "356"
+  },
+  {
+   "osm": "node/287783338",
+   "chainageM": 28769,
+   "lateralM": -34,
+   "ref": "356"
+  },
+  {
+   "osm": "node/16875178",
+   "chainageM": 36348,
+   "lateralM": 0,
+   "ref": "364"
+  },
+  {
+   "osm": "node/287783424",
+   "chainageM": 37712,
+   "lateralM": -56,
+   "ref": "364"
+  },
+  {
+   "osm": "node/287783506",
+   "chainageM": 41825,
+   "lateralM": -2,
+   "ref": "369"
+  },
+  {
+   "osm": "node/287783534",
+   "chainageM": 43190,
+   "lateralM": -37,
+   "ref": "369"
+  },
+  {
+   "osm": "node/495628445",
+   "chainageM": 49044,
+   "lateralM": -43,
+   "ref": "376"
+  },
+  {
+   "osm": "node/289276300",
+   "chainageM": 50671,
+   "lateralM": 0,
+   "ref": "378"
+  },
+  {
+   "osm": "node/287783597",
+   "chainageM": 51455,
+   "lateralM": -40,
+   "ref": "378"
+  },
+  {
+   "osm": "node/16875220",
+   "chainageM": 61487,
+   "lateralM": -3,
+   "ref": "388"
+  },
+  {
+   "osm": "node/287784200",
+   "chainageM": 61568,
+   "lateralM": -40,
+   "ref": "388"
+  },
+  {
+   "osm": "node/291146453",
+   "chainageM": 73007,
+   "lateralM": 2,
+   "ref": "400",
+   "name": "R-285 / L'Islet / Saint-Cyrille-de-Lessard / Saint-Marcel"
+  },
+  {
+   "osm": "node/287784247",
+   "chainageM": 73175,
+   "lateralM": -37,
+   "ref": "400",
+   "name": "R-285 / L'Islet / Saint-Cyrille-de-Lessard / Saint-Marcel"
+  },
+  {
+   "osm": "node/289276344",
+   "chainageM": 86690,
+   "lateralM": 5,
+   "ref": "414"
+  },
+  {
+   "osm": "node/287784328",
+   "chainageM": 87458,
+   "lateralM": -35,
+   "ref": "414"
+  },
+  {
+   "osm": "node/498648879",
+   "chainageM": 102900,
+   "lateralM": 0,
+   "ref": "430"
+  },
+  {
+   "osm": "node/287784357",
+   "chainageM": 103099,
+   "lateralM": -42,
+   "ref": "430"
+  },
+  {
+   "osm": "node/498650692",
+   "chainageM": 108720,
+   "lateralM": 1,
+   "ref": "436"
+  },
+  {
+   "osm": "node/498648934",
+   "chainageM": 109126,
+   "lateralM": -35,
+   "ref": "436"
+  },
+  {
+   "osm": "node/498643946",
+   "chainageM": 111487,
+   "lateralM": -1,
+   "ref": "439"
+  },
+  {
+   "osm": "node/17052046",
+   "chainageM": 112705,
+   "lateralM": -37,
+   "ref": "439"
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {},
+ "inputs": "65afc03f9f9fd48204f169cc5b7462656e18cfc3fe48ab50b9fbc2ceed605800",
+ "index": {
+  "routeId": "hwy1-levis-la-pocatiere-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T12:43:06Z",
+   "2026-12-25T13:04:20Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-levis-la-pocatiere-7d0414e3013eb4d6.json",
+   "sha256": "7d0414e3013eb4d6ee846ab96742aa94c2203507edbc7c78790bfbcdb2ff4239",
+   "bytes": 63522
+  },
+  "counts": {
+   "overrides": 96,
+   "waterRows": 1717,
+   "buildings": 166
+  },
+  "overrides": [
+   {
+    "fromM": 0,
+    "toM": 300,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 300,
+    "toM": 400,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 500,
+    "toM": 1700,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 1900,
+    "toM": 2500,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 2500,
+    "toM": 3000,
+    "side": -1,
+    "profile": "cote-du-sud-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 3600,
+    "toM": 3800,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 4500,
+    "toM": 5700,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 6600,
+    "toM": 9800,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 10000,
+    "toM": 11100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 11300,
+    "toM": 13000,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 13200,
+    "toM": 13400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 13600,
+    "toM": 13800,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 14500,
+    "toM": 15100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15800,
+    "toM": 16000,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 16800,
+    "toM": 17000,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 18500,
+    "toM": 20400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22200,
+    "toM": 22600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 25400,
+    "toM": 25700,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32200,
+    "toM": 32600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33000,
+    "toM": 35100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 36700,
+    "toM": 38100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 38300,
+    "toM": 40300,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46500,
+    "toM": 47500,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 47500,
+    "toM": 47800,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 47800,
+    "toM": 47900,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 49200,
+    "toM": 49600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 50400,
+    "toM": 50500,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 50500,
+    "toM": 50600,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 50600,
+    "toM": 50800,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 51300,
+    "toM": 51600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 51900,
+    "toM": 52100,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 52500,
+    "toM": 53500,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53900,
+    "toM": 57100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 59900,
+    "toM": 60400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 64100,
+    "toM": 68600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 69200,
+    "toM": 69600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 70400,
+    "toM": 71000,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 71400,
+    "toM": 71600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72000,
+    "toM": 72400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72900,
+    "toM": 73400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 73900,
+    "toM": 74100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 82100,
+    "toM": 82500,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 91200,
+    "toM": 93000,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 93300,
+    "toM": 93600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 94200,
+    "toM": 94800,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 95000,
+    "toM": 95200,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 95400,
+    "toM": 96900,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 97300,
+    "toM": 98200,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 99500,
+    "toM": 100400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 101800,
+    "toM": 102300,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 102300,
+    "toM": 102400,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 102700,
+    "toM": 102900,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 104900,
+    "toM": 106400,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 107600,
+    "toM": 107800,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 109000,
+    "toM": 109500,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109500,
+    "toM": 110000,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 600,
+    "toM": 1500,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 1700,
+    "toM": 2300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 3200,
+    "toM": 3400,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 4100,
+    "toM": 5600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 8300,
+    "toM": 8900,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 9300,
+    "toM": 10300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 11100,
+    "toM": 12600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 13100,
+    "toM": 13800,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 16100,
+    "toM": 16300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 16800,
+    "toM": 17000,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 17500,
+    "toM": 18600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 19000,
+    "toM": 19600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 19900,
+    "toM": 20600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 20900,
+    "toM": 21100,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22100,
+    "toM": 23200,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 23200,
+    "toM": 23300,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 25400,
+    "toM": 25800,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 27800,
+    "toM": 28200,
+    "side": 1,
+    "profile": "cote-du-sud-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 37300,
+    "toM": 37500,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 47500,
+    "toM": 47900,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 48300,
+    "toM": 48600,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 55300,
+    "toM": 55700,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 55900,
+    "toM": 58200,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 62200,
+    "toM": 67300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 67700,
+    "toM": 71500,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 71700,
+    "toM": 72500,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72700,
+    "toM": 73000,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 73700,
+    "toM": 73900,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 77700,
+    "toM": 78200,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 84500,
+    "toM": 84800,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 88200,
+    "toM": 88400,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 89900,
+    "toM": 91000,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 94900,
+    "toM": 95800,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 96600,
+    "toM": 96900,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 97400,
+    "toM": 97600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 99400,
+    "toM": 99500,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 99500,
+    "toM": 100100,
+    "side": 1,
+    "profile": "cote-du-sud-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 109700,
+    "toM": 110300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 110600,
+    "toM": 111100,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112700,
+    "toM": 112900,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   }
+  ]
+ }
+}

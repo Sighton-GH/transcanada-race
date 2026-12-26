@@ -1,0 +1,1719 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-new-brunswick-perth-andover-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-18T22:18:19Z",
+    "2026-12-25T11:57:36Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 13,
+  "osmBase": [
+   "2026-12-18T22:18:19Z",
+   "2026-12-25T11:57:36Z"
+  ],
+  "elements": 2891,
+  "landAreas": 563,
+  "cellsClassified": 1734,
+  "cells": 2426,
+  "cellsByClass": {
+   "water": 17,
+   "wetland": 2,
+   "built": 53,
+   "residential": 69,
+   "farmland": 26,
+   "grass": 10,
+   "scrub": 0,
+   "forest": 1557
+  },
+  "overrides": 161,
+  "waterRows": 868,
+  "buildings": 849,
+  "buildingUses": {
+   "apartments": 8,
+   "barn": 2,
+   "canopy": 7,
+   "church": 2,
+   "civic": 8,
+   "commercial": 26,
+   "garage": 46,
+   "greenhouse": 2,
+   "hotel": 6,
+   "house": 298,
+   "industrial": 16,
+   "motel": 4,
+   "office": 5,
+   "retail": 33,
+   "shed": 11,
+   "terrace": 3,
+   "unknown": 372
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 40,
+   "type": 387,
+   "default": 422
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T11:25:35.837Z",
+   "osmBase": "2026-12-25T11:24:51Z",
+   "responseSha256": "9e628aa2deb16d827c33f00332eca66291a3a1eeba21430203c21190fa68a0d7",
+   "elements": 168
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T11:26:30.065Z",
+   "osmBase": "2026-12-25T11:28:50Z",
+   "responseSha256": "7f3938e6e03af93c84946d57e3931100e27a6189a69ee006bfd4ed3bb399e60a",
+   "elements": 1886
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T11:36:34.161Z",
+   "osmBase": "2026-12-18T22:18:19Z",
+   "responseSha256": "74c3f3ff0f273ba7021a51332ebe0d0684d6882e12127bba1c8510ed20cfa56c",
+   "elements": 540
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T11:39:52.891Z",
+   "osmBase": "2026-12-25T11:39:07Z",
+   "responseSha256": "29c610b5be4a67edc20a5678e5e1f17f68b038db560f03d891125894a5e71af5",
+   "elements": 13
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T11:41:14.962Z",
+   "osmBase": "2026-12-25T11:40:11Z",
+   "responseSha256": "78addbe9e24c4984a92874bdd0c45252f0fcf868e5e52712576503b54be46c4f",
+   "elements": 10
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T11:41:29.234Z",
+   "osmBase": "2026-12-19T00:33:35Z",
+   "responseSha256": "07c190403ab12270dec9d5cd759ce0f5de4fbf98a1a796443723b00a902118b1",
+   "elements": 56
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T11:43:40.813Z",
+   "osmBase": "2026-12-19T00:33:35Z",
+   "responseSha256": "e67e1440d1b1e053d44a5620984664989d7424f6a80fbdfaa49fd2cc05837cfa",
+   "elements": 32
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T11:45:27.812Z",
+   "osmBase": "2026-12-25T11:44:20Z",
+   "responseSha256": "d0ecffe8b9afbddc64c31902057deb8999afa034839095fbc83b988534a2f35f",
+   "elements": 205
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T11:45:49.228Z",
+   "osmBase": "2026-12-25T11:45:21Z",
+   "responseSha256": "295a14bd431d4e551d6ccd545df75b6a6a0c9eb2386c7eaacc90e3e2d6a781cc",
+   "elements": 24
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T11:46:13.193Z",
+   "osmBase": "2026-12-25T11:44:20Z",
+   "responseSha256": "5b961f382399d812e07795882f2f079c9d20c71b1bc04b58b9d82eeacb6eea82",
+   "elements": 17
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 110000,
+   "requestedAt": "2026-12-25T11:46:37.615Z",
+   "osmBase": "2026-12-25T11:48:19Z",
+   "responseSha256": "22cb687ffdc2f68da144c73e2a33aa430459bf4ae9d00268ce6c79eff77e3d10",
+   "elements": 34
+  },
+  {
+   "file": "chunk-011.json.gz",
+   "fromM": 110000,
+   "toM": 120000,
+   "requestedAt": "2026-12-25T11:56:00.842Z",
+   "osmBase": "2026-12-25T11:57:36Z",
+   "responseSha256": "74234c2dcbfb56cceb085e7da45b348a8ce5727b3e7261e72c87fa411e72e330",
+   "elements": 70
+  },
+  {
+   "file": "chunk-012.json.gz",
+   "fromM": 120000,
+   "toM": 121279.62738380033,
+   "requestedAt": "2026-12-25T11:59:26.116Z",
+   "osmBase": "2026-12-19T00:33:35Z",
+   "responseSha256": "562b1ac46152bc8c19d0186f90edfd182558ec7fa6f4d73c17f7c7ab3b027d3c",
+   "elements": 2
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "node/5302243861",
+   "chainageM": 8340,
+   "lateralM": -268,
+   "name": "Irving"
+  },
+  {
+   "osm": "way/325159843",
+   "chainageM": 15658,
+   "lateralM": 428,
+   "name": "Atlantic Superstore gas bar"
+  },
+  {
+   "osm": "way/325159766",
+   "chainageM": 15696,
+   "lateralM": 434,
+   "name": "Parent Gas Bar - Ultramar",
+   "brand": "Ultramar"
+  },
+  {
+   "osm": "way/511180131",
+   "chainageM": 17252,
+   "lateralM": 267,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/407909404",
+   "chainageM": 18125,
+   "lateralM": -173,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "way/407908611",
+   "chainageM": 18136,
+   "lateralM": -261,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/5304922271",
+   "chainageM": 25470,
+   "lateralM": 209,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/4121648090",
+   "chainageM": 31913,
+   "lateralM": -303
+  },
+  {
+   "osm": "node/6937807985",
+   "chainageM": 32189,
+   "lateralM": 442,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/314623706",
+   "chainageM": 58117,
+   "lateralM": 198,
+   "name": "Irving",
+   "brand": "Irving"
+  },
+  {
+   "osm": "way/314623461",
+   "chainageM": 58178,
+   "lateralM": 202,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/5302261033",
+   "chainageM": 58396,
+   "lateralM": 120,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/5303379774",
+   "chainageM": 74303,
+   "lateralM": -285,
+   "name": "Irving Big Stop",
+   "brand": "Irving"
+  },
+  {
+   "osm": "way/549002957",
+   "chainageM": 77949,
+   "lateralM": 223,
+   "name": "Ultramar",
+   "brand": "Ultramar"
+  },
+  {
+   "osm": "node/833420459",
+   "chainageM": 78690,
+   "lateralM": 139,
+   "name": "Petro-Pass",
+   "brand": "Petro"
+  },
+  {
+   "osm": "way/549172243",
+   "chainageM": 114252,
+   "lateralM": 407,
+   "name": "Ultramar",
+   "brand": "Ultramar"
+  },
+  {
+   "osm": "node/5077837429",
+   "chainageM": 114497,
+   "lateralM": -109,
+   "name": "Irving",
+   "brand": "Irving"
+  },
+  {
+   "osm": "node/12222751210",
+   "chainageM": 114619,
+   "lateralM": -91,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "node/5502316689",
+   "chainageM": 115188,
+   "lateralM": -109
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/1498667481",
+   "chainageM": 7313,
+   "lateralM": -3,
+   "ref": "8"
+  },
+  {
+   "osm": "node/1498615065",
+   "chainageM": 7985,
+   "lateralM": -21,
+   "ref": "8"
+  },
+  {
+   "osm": "node/1498584241",
+   "chainageM": 11564,
+   "lateralM": -3,
+   "ref": "13A"
+  },
+  {
+   "osm": "node/3352611577",
+   "chainageM": 12969,
+   "lateralM": -11,
+   "ref": "13B-A"
+  },
+  {
+   "osm": "node/294142194",
+   "chainageM": 12981,
+   "lateralM": 0,
+   "ref": "13B"
+  },
+  {
+   "osm": "node/1795158259",
+   "chainageM": 14597,
+   "lateralM": 6,
+   "ref": "16"
+  },
+  {
+   "osm": "node/1795158269",
+   "chainageM": 15665,
+   "lateralM": -16,
+   "ref": "16"
+  },
+  {
+   "osm": "node/1750430818",
+   "chainageM": 16893,
+   "lateralM": 1,
+   "ref": "18"
+  },
+  {
+   "osm": "node/34703216",
+   "chainageM": 17636,
+   "lateralM": -11,
+   "ref": "18"
+  },
+  {
+   "osm": "node/3260976139",
+   "chainageM": 17890,
+   "lateralM": 0,
+   "ref": "19"
+  },
+  {
+   "osm": "node/3260976093",
+   "chainageM": 18720,
+   "lateralM": -12,
+   "ref": "19"
+  },
+  {
+   "osm": "node/452808087",
+   "chainageM": 20400,
+   "lateralM": 0,
+   "ref": "21"
+  },
+  {
+   "osm": "node/34703287",
+   "chainageM": 21174,
+   "lateralM": -22,
+   "ref": "21"
+  },
+  {
+   "osm": "node/1750430793",
+   "chainageM": 25177,
+   "lateralM": 4,
+   "ref": "26"
+  },
+  {
+   "osm": "node/34703171",
+   "chainageM": 26052,
+   "lateralM": -31,
+   "ref": "26"
+  },
+  {
+   "osm": "node/1750430730",
+   "chainageM": 31384,
+   "lateralM": -2,
+   "ref": "32"
+  },
+  {
+   "osm": "node/34703524",
+   "chainageM": 32103,
+   "lateralM": -36,
+   "ref": "32"
+  },
+  {
+   "osm": "node/836685208",
+   "chainageM": 45178,
+   "lateralM": 5,
+   "ref": "46"
+  },
+  {
+   "osm": "node/4918295747",
+   "chainageM": 46112,
+   "lateralM": -30,
+   "ref": "46"
+  },
+  {
+   "osm": "node/824033394",
+   "chainageM": 49709,
+   "lateralM": 0,
+   "ref": "51"
+  },
+  {
+   "osm": "node/824033375",
+   "chainageM": 50409,
+   "lateralM": -31,
+   "ref": "51"
+  },
+  {
+   "osm": "node/452808168",
+   "chainageM": 55171,
+   "lateralM": 1,
+   "ref": "56"
+  },
+  {
+   "osm": "node/718370082",
+   "chainageM": 56165,
+   "lateralM": -24,
+   "ref": "56"
+  },
+  {
+   "osm": "node/452808176",
+   "chainageM": 57637,
+   "lateralM": 2,
+   "ref": "58"
+  },
+  {
+   "osm": "node/718347615",
+   "chainageM": 58043,
+   "lateralM": -22,
+   "ref": "58"
+  },
+  {
+   "osm": "node/1646282508",
+   "chainageM": 67699,
+   "lateralM": 1,
+   "ref": "69"
+  },
+  {
+   "osm": "node/1646282626",
+   "chainageM": 68577,
+   "lateralM": -23,
+   "ref": "69"
+  },
+  {
+   "osm": "node/766816376",
+   "chainageM": 73781,
+   "lateralM": 4,
+   "ref": "75"
+  },
+  {
+   "osm": "node/672518997",
+   "chainageM": 74713,
+   "lateralM": -29,
+   "ref": "75"
+  },
+  {
+   "osm": "node/669206206",
+   "chainageM": 76168,
+   "lateralM": -35,
+   "ref": "77"
+  },
+  {
+   "osm": "node/669919178",
+   "chainageM": 77714,
+   "lateralM": 0,
+   "ref": "79"
+  },
+  {
+   "osm": "node/674445697",
+   "chainageM": 79193,
+   "lateralM": -23,
+   "ref": "79"
+  },
+  {
+   "osm": "node/2460154913",
+   "chainageM": 81843,
+   "lateralM": -23,
+   "ref": "83"
+  },
+  {
+   "osm": "node/674449007",
+   "chainageM": 86645,
+   "lateralM": 8,
+   "ref": "88"
+  },
+  {
+   "osm": "node/1646262068",
+   "chainageM": 87586,
+   "lateralM": -25,
+   "ref": "88"
+  },
+  {
+   "osm": "node/1646258852",
+   "chainageM": 97776,
+   "lateralM": 5,
+   "ref": "99"
+  },
+  {
+   "osm": "node/1646258953",
+   "chainageM": 98624,
+   "lateralM": -32,
+   "ref": "99"
+  },
+  {
+   "osm": "node/452804402",
+   "chainageM": 105966,
+   "lateralM": 3,
+   "ref": "107"
+  },
+  {
+   "osm": "node/703030431",
+   "chainageM": 106887,
+   "lateralM": -38,
+   "ref": "107"
+  },
+  {
+   "osm": "node/452804431",
+   "chainageM": 113501,
+   "lateralM": 5,
+   "ref": "115"
+  },
+  {
+   "osm": "node/1118972955",
+   "chainageM": 115047,
+   "lateralM": -30,
+   "ref": "115"
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {
+  "tileFull": 16
+ },
+ "inputs": "8cc4862eb7b2be350084f6ab2078299a60c8b59d926b6ec8947e98b3aa680ec4",
+ "index": {
+  "routeId": "hwy1-new-brunswick-perth-andover-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-18T22:18:19Z",
+   "2026-12-25T11:57:36Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-new-brunswick-perth-andover-bcdef885178e9829.json",
+   "sha256": "bcdef885178e98290cb6e125ae72929c9c981b1692a76509e843a068b08fc2c4",
+   "bytes": 189405
+  },
+  "counts": {
+   "overrides": 161,
+   "waterRows": 868,
+   "buildings": 849
+  },
+  "overrides": [
+   {
+    "fromM": 0,
+    "toM": 700,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 800,
+    "toM": 1500,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 3700,
+    "toM": 4200,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 5800,
+    "toM": 6000,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 6400,
+    "toM": 6500,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 6500,
+    "toM": 6600,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 7400,
+    "toM": 7600,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 8000,
+    "toM": 8200,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 8200,
+    "toM": 8600,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 8800,
+    "toM": 10300,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 10800,
+    "toM": 11000,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 11500,
+    "toM": 11600,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 11600,
+    "toM": 11900,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 12100,
+    "toM": 12300,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 13400,
+    "toM": 13800,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 13900,
+    "toM": 14000,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 14000,
+    "toM": 14100,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 14100,
+    "toM": 14500,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 14500,
+    "toM": 15300,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 17400,
+    "toM": 17800,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 17800,
+    "toM": 18000,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 18200,
+    "toM": 18700,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 18700,
+    "toM": 19900,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 20200,
+    "toM": 20400,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 21300,
+    "toM": 21500,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22600,
+    "toM": 23000,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 23400,
+    "toM": 23600,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24100,
+    "toM": 24400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24700,
+    "toM": 25100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 25400,
+    "toM": 25700,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 26300,
+    "toM": 26800,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 27100,
+    "toM": 32300,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32300,
+    "toM": 32400,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 32800,
+    "toM": 33400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33600,
+    "toM": 41900,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42100,
+    "toM": 42300,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42600,
+    "toM": 45000,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 45300,
+    "toM": 50300,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 51600,
+    "toM": 54800,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54800,
+    "toM": 55500,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 55800,
+    "toM": 57800,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 58200,
+    "toM": 60000,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 60200,
+    "toM": 61400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 61600,
+    "toM": 65100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 65400,
+    "toM": 65600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 66200,
+    "toM": 67200,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 70100,
+    "toM": 70400,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 70700,
+    "toM": 71000,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 71000,
+    "toM": 71300,
+    "side": -1,
+    "profile": "upper-saint-john-valley",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 71600,
+    "toM": 71900,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72100,
+    "toM": 72400,
+    "side": -1,
+    "profile": "upper-saint-john-valley",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 72500,
+    "toM": 72700,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 73100,
+    "toM": 73600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 73600,
+    "toM": 73800,
+    "side": -1,
+    "profile": "upper-saint-john-valley",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 74600,
+    "toM": 75100,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 75100,
+    "toM": 75200,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 75300,
+    "toM": 75600,
+    "side": -1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 76300,
+    "toM": 76500,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 77400,
+    "toM": 77800,
+    "side": -1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 77800,
+    "toM": 78100,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 82000,
+    "toM": 85900,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 86200,
+    "toM": 92300,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 92500,
+    "toM": 105000,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 105300,
+    "toM": 105800,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 106000,
+    "toM": 106600,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 106800,
+    "toM": 107100,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 107600,
+    "toM": 109400,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109500,
+    "toM": 109600,
+    "side": -1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 109600,
+    "toM": 109700,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109900,
+    "toM": 110100,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 110400,
+    "toM": 111900,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112200,
+    "toM": 113600,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 113600,
+    "toM": 113900,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 113900,
+    "toM": 114000,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 114300,
+    "toM": 114600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 114700,
+    "toM": 115000,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 115000,
+    "toM": 115300,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 115300,
+    "toM": 115500,
+    "side": -1,
+    "profile": "carleton-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 117000,
+    "toM": 117300,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 118300,
+    "toM": 119200,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 120300,
+    "toM": 121000,
+    "side": -1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 100,
+    "toM": 400,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 1300,
+    "toM": 2300,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 2700,
+    "toM": 6100,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 6700,
+    "toM": 7200,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 7900,
+    "toM": 8700,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 9100,
+    "toM": 9500,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 9500,
+    "toM": 9800,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 9800,
+    "toM": 9900,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 9900,
+    "toM": 10100,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 10800,
+    "toM": 12200,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 12500,
+    "toM": 13300,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 13300,
+    "toM": 13400,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 13600,
+    "toM": 13800,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 14900,
+    "toM": 15000,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 15000,
+    "toM": 15400,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15700,
+    "toM": 17100,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 17100,
+    "toM": 17300,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 17500,
+    "toM": 17700,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 18300,
+    "toM": 19600,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 20100,
+    "toM": 20500,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 20900,
+    "toM": 21100,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 21200,
+    "toM": 21400,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 21400,
+    "toM": 21700,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 22300,
+    "toM": 22800,
+    "side": 1,
+    "profile": "carleton-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 22900,
+    "toM": 23100,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 23800,
+    "toM": 24000,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 24000,
+    "toM": 24300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24500,
+    "toM": 25200,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 25200,
+    "toM": 25500,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 26600,
+    "toM": 31000,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 31400,
+    "toM": 32400,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32900,
+    "toM": 33000,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33000,
+    "toM": 33200,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 33200,
+    "toM": 41900,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42100,
+    "toM": 42300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42500,
+    "toM": 43600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 43900,
+    "toM": 45700,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46000,
+    "toM": 50700,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 51700,
+    "toM": 53700,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54000,
+    "toM": 54700,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 55900,
+    "toM": 56600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 56800,
+    "toM": 57000,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 57200,
+    "toM": 57900,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 58800,
+    "toM": 60100,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 60300,
+    "toM": 60900,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 61300,
+    "toM": 65500,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 66100,
+    "toM": 66600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 66900,
+    "toM": 67300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 68200,
+    "toM": 68800,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 69100,
+    "toM": 69300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 70500,
+    "toM": 71500,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 71500,
+    "toM": 71700,
+    "side": 1,
+    "profile": "upper-saint-john-valley",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 71700,
+    "toM": 72000,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 72300,
+    "toM": 72900,
+    "side": 1,
+    "profile": "upper-saint-john-valley",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 73200,
+    "toM": 73800,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 73800,
+    "toM": 74100,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 74700,
+    "toM": 75000,
+    "side": 1,
+    "profile": "upper-saint-john-valley",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 75000,
+    "toM": 75600,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 75900,
+    "toM": 76200,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 76300,
+    "toM": 76500,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 78600,
+    "toM": 78900,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 79100,
+    "toM": 80100,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 80600,
+    "toM": 81300,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 81500,
+    "toM": 82000,
+    "side": 1,
+    "profile": "temiscouata-forest",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 82000,
+    "toM": 82400,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 82700,
+    "toM": 85500,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 86400,
+    "toM": 92100,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 92300,
+    "toM": 98200,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 98400,
+    "toM": 105100,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 105400,
+    "toM": 105800,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 106100,
+    "toM": 106900,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 107400,
+    "toM": 108200,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 108400,
+    "toM": 108600,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 108800,
+    "toM": 109400,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 109600,
+    "toM": 111300,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 111600,
+    "toM": 113700,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 114200,
+    "toM": 114800,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 114800,
+    "toM": 115300,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 116100,
+    "toM": 116400,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 117200,
+    "toM": 121280,
+    "side": 1,
+    "profile": "saint-john-valley-mixed",
+    "osmClass": "forest"
+   }
+  ]
+ }
+}

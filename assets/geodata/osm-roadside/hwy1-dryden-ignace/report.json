@@ -1,0 +1,309 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-dryden-ignace-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T08:56:45Z",
+    "2026-12-25T09:06:49Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 10,
+  "osmBase": [
+   "2026-12-25T08:56:45Z",
+   "2026-12-25T09:06:49Z"
+  ],
+  "elements": 275,
+  "landAreas": 74,
+  "cellsClassified": 120,
+  "cells": 1944,
+  "cellsByClass": {
+   "water": 18,
+   "wetland": 0,
+   "built": 11,
+   "residential": 16,
+   "farmland": 0,
+   "grass": 6,
+   "scrub": 0,
+   "forest": 69
+  },
+  "overrides": 15,
+  "waterRows": 812,
+  "buildings": 87,
+  "buildingUses": {
+   "civic": 1,
+   "commercial": 3,
+   "house": 17,
+   "motel": 3,
+   "retail": 8,
+   "unknown": 55
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 0,
+   "type": 22,
+   "default": 65
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T08:58:15.954Z",
+   "osmBase": "2026-12-25T08:56:45Z",
+   "responseSha256": "2d920f73b403f1f26a4124ec2021df5fee4b619777412d4cb038e3703c1b962b",
+   "elements": 13
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T08:58:23.821Z",
+   "osmBase": "2026-12-25T08:56:45Z",
+   "responseSha256": "19e1ba3bcacd88d5e9b7aa90a651534a60f4457c347447d02d0a75f123497bf0",
+   "elements": 42
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T08:58:30.623Z",
+   "osmBase": "2026-12-25T08:56:45Z",
+   "responseSha256": "c881b9b65b1e6368f52ed0d969aae24f3accfdae23554ee4defa625d0a00fa36",
+   "elements": 2
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T08:58:36.485Z",
+   "osmBase": "2026-12-25T08:56:45Z",
+   "responseSha256": "65bcec7c2942dc5e64a6e23953ee16c922652fb91706ed862bc223a144bc0b74",
+   "elements": 5
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T08:58:42.088Z",
+   "osmBase": "2026-12-25T08:56:45Z",
+   "responseSha256": "c20e92fb4e1a8dd5fe69e7b890e98a1723a2422b111d01db03ebd7388c542496",
+   "elements": 0
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T08:58:47.703Z",
+   "osmBase": "2026-12-25T08:56:45Z",
+   "responseSha256": "314191de0d50b32333aae0682d8cfd713523cda8400fe3a839303c12221f57c9",
+   "elements": 2
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T08:58:53.373Z",
+   "osmBase": "2026-12-25T08:56:45Z",
+   "responseSha256": "d220b7908cd77e503fc6b345c44ba9d79fdc54ac70aacda093b13446db759a1b",
+   "elements": 3
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T08:58:59.016Z",
+   "osmBase": "2026-12-25T08:56:45Z",
+   "responseSha256": "94b388963eafb1c21763e5782edffeb532faeb3d56841de66cb086c5f0a77e3c",
+   "elements": 5
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T08:59:04.770Z",
+   "osmBase": "2026-12-25T09:00:51Z",
+   "responseSha256": "8f9b9c1ae3f6d11dfec898f968b306a879d5e167f92293323068f42b74ad00a9",
+   "elements": 9
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 97180.45565683303,
+   "requestedAt": "2026-12-25T09:02:21.576Z",
+   "osmBase": "2026-12-25T09:06:49Z",
+   "responseSha256": "d3ee82586d3d62e3b0cc143e24e6746a5a8de9a8deaae664a710d883cca4d67c",
+   "elements": 197
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "node/5051741161",
+   "chainageM": 0,
+   "lateralM": 40,
+   "name": "CAN-OP"
+  },
+  {
+   "osm": "node/5198337730",
+   "chainageM": 92184,
+   "lateralM": -87,
+   "name": "Petro-Pass"
+  },
+  {
+   "osm": "node/2334068552",
+   "chainageM": 92690,
+   "lateralM": 22,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/4951843162",
+   "chainageM": 92985,
+   "lateralM": -25,
+   "name": "Shell",
+   "brand": "Shell"
+  }
+ ],
+ "motorwayJunctions": [],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {},
+ "inputs": "bd37e1bd4dd01ddba6c14eb11a39f024f035c45945b679721b4e8f49adedefe4",
+ "index": {
+  "routeId": "hwy1-dryden-ignace-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T08:56:45Z",
+   "2026-12-25T09:06:49Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-dryden-ignace-282ed46b84c4f84e.json",
+   "sha256": "282ed46b84c4f84e6a5be2622252faa14dd7baf26b9722c7402f8b7f96f39158",
+   "bytes": 32392
+  },
+  "counts": {
+   "overrides": 15,
+   "waterRows": 812,
+   "buildings": 87
+  },
+  "overrides": [
+   {
+    "fromM": 0,
+    "toM": 3600,
+    "side": -1,
+    "profile": "shield-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 26000,
+    "toM": 26800,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 26800,
+    "toM": 27000,
+    "side": -1,
+    "profile": "northern-clearing",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 27000,
+    "toM": 27200,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 92600,
+    "toM": 93200,
+    "side": -1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 95000,
+    "toM": 95300,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 0,
+    "toM": 3400,
+    "side": 1,
+    "profile": "shield-mixed",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 35000,
+    "toM": 35400,
+    "side": 1,
+    "profile": "northern-clearing",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 91100,
+    "toM": 91400,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 91500,
+    "toM": 91800,
+    "side": 1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 92900,
+    "toM": 93000,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 93000,
+    "toM": 93400,
+    "side": 1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 93700,
+    "toM": 93800,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 93800,
+    "toM": 94200,
+    "side": 1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 94700,
+    "toM": 95100,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   }
+  ]
+ }
+}

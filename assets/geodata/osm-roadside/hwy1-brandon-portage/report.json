@@ -1,0 +1,744 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-brandon-portage-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T07:34:57Z",
+    "2026-12-25T07:52:04Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 13,
+  "osmBase": [
+   "2026-12-25T07:34:57Z",
+   "2026-12-25T07:52:04Z"
+  ],
+  "elements": 3653,
+  "landAreas": 411,
+  "cellsClassified": 467,
+  "cells": 2436,
+  "cellsByClass": {
+   "water": 3,
+   "wetland": 16,
+   "built": 25,
+   "residential": 0,
+   "farmland": 12,
+   "grass": 35,
+   "scrub": 0,
+   "forest": 376
+  },
+  "overrides": 64,
+  "waterRows": 206,
+  "buildings": 919,
+  "buildingUses": {
+   "apartments": 9,
+   "canopy": 2,
+   "church": 10,
+   "civic": 9,
+   "commercial": 11,
+   "farm": 1,
+   "garage": 54,
+   "house": 501,
+   "motel": 2,
+   "office": 9,
+   "retail": 64,
+   "shed": 5,
+   "tank": 3,
+   "terrace": 25,
+   "unknown": 214
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 61,
+   "type": 571,
+   "default": 287
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T07:33:46.277Z",
+   "osmBase": "2026-12-25T07:34:57Z",
+   "responseSha256": "40600a4f7fbb17a0fde8842641ddac72870f5c4ecf66ab7caa109e133e67ee83",
+   "elements": 41
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T07:36:11.634Z",
+   "osmBase": "2026-12-25T07:35:56Z",
+   "responseSha256": "93d098ac8d43dbbd3fc0acaa506df52f80501756ef0e64dc271ce65031e64a97",
+   "elements": 15
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T07:37:33.385Z",
+   "osmBase": "2026-12-25T07:38:57Z",
+   "responseSha256": "eea5679ac6f3f443c00353bf4e63174a9efd94748aa167cda529e4b7220319cb",
+   "elements": 16
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T07:39:53.253Z",
+   "osmBase": "2026-12-25T07:38:57Z",
+   "responseSha256": "48fab2af3461985defc99055f778bfc26c400a999f994ab31d1dfabdb82400dd",
+   "elements": 20
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T07:40:38.781Z",
+   "osmBase": "2026-12-25T07:42:02Z",
+   "responseSha256": "23cea09964a9107f5a9770cad1c1eeacf5e45b59ca379084ac13de26b03be238",
+   "elements": 12
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T07:43:08.346Z",
+   "osmBase": "2026-12-25T07:43:02Z",
+   "responseSha256": "37b707f54a0a0433f74d4092f790e81d97b6d8b86b0419fed51b7b55dfb9ed7d",
+   "elements": 18
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T07:44:00.327Z",
+   "osmBase": "2026-12-25T07:44:00Z",
+   "responseSha256": "c9a7cd4e5e4a859a6ba0e33c663cb3e697350ea79eee1917059438b98af3aa4d",
+   "elements": 41
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T07:45:17.147Z",
+   "osmBase": "2026-12-25T07:45:02Z",
+   "responseSha256": "6efcce8d608d01c71435c0fec4043866fefc875d492921ea67c02d3334455b33",
+   "elements": 25
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T07:46:14.475Z",
+   "osmBase": "2026-12-25T07:46:02Z",
+   "responseSha256": "a1a878a3a3c3113ae87f8865a75bec7bde158194358c00747162c45663e7ca21",
+   "elements": 28
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T07:47:23.398Z",
+   "osmBase": "2026-12-25T07:47:03Z",
+   "responseSha256": "59d41877dfb457d7c582a70a4a8d09318ed9d2e209f67371af18e330545dea90",
+   "elements": 44
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 110000,
+   "requestedAt": "2026-12-25T07:48:26.735Z",
+   "osmBase": "2026-12-25T07:48:06Z",
+   "responseSha256": "6e1171dc6f008ff8ce97132fb6cd8d1075dc69917a02c75869ec3c396540092e",
+   "elements": 155
+  },
+  {
+   "file": "chunk-011.json.gz",
+   "fromM": 110000,
+   "toM": 120000,
+   "requestedAt": "2026-12-25T07:49:07.447Z",
+   "osmBase": "2026-12-25T07:51:04Z",
+   "responseSha256": "a3bdab6fd180a710a9fc30f24350d2c8ec61d7a2816d8e84d5480264e83fe18b",
+   "elements": 3312
+  },
+  {
+   "file": "chunk-012.json.gz",
+   "fromM": 120000,
+   "toM": 121724.69694848635,
+   "requestedAt": "2026-12-25T07:52:19.605Z",
+   "osmBase": "2026-12-25T07:52:04Z",
+   "responseSha256": "51771c5213d4c74129c38c1724e79c6777bbb596415dc6312ea847f167fde96d",
+   "elements": 19
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "way/95752719",
+   "chainageM": 63979,
+   "lateralM": -171,
+   "name": "Co-Op",
+   "brand": "Federated Co-operatives"
+  },
+  {
+   "osm": "way/538813648",
+   "chainageM": 80619,
+   "lateralM": 174,
+   "name": "Co-op",
+   "brand": "Federated Co-operatives"
+  },
+  {
+   "osm": "way/80489718",
+   "chainageM": 102267,
+   "lateralM": 35,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/467899759",
+   "chainageM": 112768,
+   "lateralM": 83,
+   "name": "Co-op",
+   "brand": "Federated Co-operatives"
+  },
+  {
+   "osm": "way/80491605",
+   "chainageM": 112892,
+   "lateralM": 51,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/80492956",
+   "chainageM": 113293,
+   "lateralM": 40,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/80490647",
+   "chainageM": 115408,
+   "lateralM": 42,
+   "name": "Circle K",
+   "brand": "Circle K"
+  },
+  {
+   "osm": "way/80493343",
+   "chainageM": 116129,
+   "lateralM": -54,
+   "name": "Fas Gas",
+   "brand": "Fas Gas"
+  },
+  {
+   "osm": "node/12222293535",
+   "chainageM": 120681,
+   "lateralM": 110
+  },
+  {
+   "osm": "way/80294183",
+   "chainageM": 120860,
+   "lateralM": 74,
+   "name": "Shell",
+   "brand": "Shell"
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/938979062",
+   "chainageM": 108652,
+   "lateralM": 1
+  },
+  {
+   "osm": "node/937112813",
+   "chainageM": 118939,
+   "lateralM": -4
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {
+  "onRoad": 73,
+  "tileFull": 802
+ },
+ "inputs": "6281c7d25f54237efc59f5452e21cacd239a56a04ba8e8ed4d63e52f6b5f7774",
+ "index": {
+  "routeId": "hwy1-brandon-portage-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T07:34:57Z",
+   "2026-12-25T07:52:04Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-brandon-portage-562c81aefffccfe3.json",
+   "sha256": "562c81aefffccfe35f7c39d3220f9126291e9f48afae33904b81226e2abbf4be",
+   "bytes": 169475
+  },
+  "counts": {
+   "overrides": 64,
+   "waterRows": 206,
+   "buildings": 919
+  },
+  "overrides": [
+   {
+    "fromM": 2800,
+    "toM": 3000,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 3500,
+    "toM": 3800,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 4600,
+    "toM": 4800,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 18900,
+    "toM": 19300,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 19500,
+    "toM": 20900,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 21500,
+    "toM": 22600,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 23200,
+    "toM": 27500,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 36900,
+    "toM": 37100,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 41800,
+    "toM": 46100,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46900,
+    "toM": 47900,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 47900,
+    "toM": 48800,
+    "side": -1,
+    "profile": "prairie-slough",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 48800,
+    "toM": 49300,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 49600,
+    "toM": 50800,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 57400,
+    "toM": 57700,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 58000,
+    "toM": 59400,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 63500,
+    "toM": 63800,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 67700,
+    "toM": 68100,
+    "side": -1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 81500,
+    "toM": 81700,
+    "side": -1,
+    "profile": "assiniboine-valley",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 87400,
+    "toM": 87600,
+    "side": -1,
+    "profile": "assiniboine-valley",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 95500,
+    "toM": 95700,
+    "side": -1,
+    "profile": "assiniboine-valley",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 96400,
+    "toM": 96600,
+    "side": -1,
+    "profile": "assiniboine-valley",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 98800,
+    "toM": 99000,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 101000,
+    "toM": 101300,
+    "side": -1,
+    "profile": "assiniboine-valley",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 110400,
+    "toM": 110700,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 111600,
+    "toM": 111700,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 111700,
+    "toM": 112300,
+    "side": -1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 112300,
+    "toM": 112800,
+    "side": -1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 117900,
+    "toM": 118300,
+    "side": -1,
+    "profile": "red-river-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 120300,
+    "toM": 120800,
+    "side": -1,
+    "profile": "red-river-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 3700,
+    "toM": 4100,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 11500,
+    "toM": 11700,
+    "side": 1,
+    "profile": "prairie-slough",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 18800,
+    "toM": 19100,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 19700,
+    "toM": 22500,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 23200,
+    "toM": 24000,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24700,
+    "toM": 27000,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 27600,
+    "toM": 27800,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 41800,
+    "toM": 45900,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 47600,
+    "toM": 51100,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53000,
+    "toM": 53300,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 57300,
+    "toM": 57700,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 58900,
+    "toM": 59900,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 60500,
+    "toM": 60700,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 62700,
+    "toM": 62800,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 62800,
+    "toM": 63000,
+    "side": 1,
+    "profile": "prairie-slough",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 63700,
+    "toM": 64100,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 64300,
+    "toM": 64900,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 65500,
+    "toM": 65800,
+    "side": 1,
+    "profile": "carberry-sandhills",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 79900,
+    "toM": 80600,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 82300,
+    "toM": 82600,
+    "side": 1,
+    "profile": "assiniboine-valley",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 91200,
+    "toM": 91500,
+    "side": 1,
+    "profile": "assiniboine-valley",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 96800,
+    "toM": 97200,
+    "side": 1,
+    "profile": "assiniboine-valley",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 107000,
+    "toM": 107800,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 109300,
+    "toM": 109600,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 109900,
+    "toM": 110100,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 110300,
+    "toM": 110400,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 110400,
+    "toM": 110600,
+    "side": 1,
+    "profile": "red-river-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 110600,
+    "toM": 110800,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 110800,
+    "toM": 110900,
+    "side": 1,
+    "profile": "red-river-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 110900,
+    "toM": 111200,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 111500,
+    "toM": 112000,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 112000,
+    "toM": 112200,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 112400,
+    "toM": 112500,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 112500,
+    "toM": 112900,
+    "side": 1,
+    "profile": "paved-lots-prairie",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 112900,
+    "toM": 113000,
+    "side": 1,
+    "profile": "open-grass-prairie",
+    "osmClass": "grass"
+   }
+  ]
+ }
+}

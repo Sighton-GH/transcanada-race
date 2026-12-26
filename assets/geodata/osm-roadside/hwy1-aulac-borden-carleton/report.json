@@ -1,0 +1,808 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-aulac-borden-carleton-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-18T20:41:31Z",
+    "2026-12-25T08:02:19Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 7,
+  "osmBase": [
+   "2026-12-18T20:41:31Z",
+   "2026-12-25T08:02:19Z"
+  ],
+  "elements": 502,
+  "landAreas": 229,
+  "cellsClassified": 465,
+  "cells": 1312,
+  "cellsByClass": {
+   "water": 24,
+   "wetland": 27,
+   "built": 2,
+   "residential": 2,
+   "farmland": 0,
+   "grass": 22,
+   "scrub": 0,
+   "forest": 388
+  },
+  "overrides": 85,
+  "waterRows": 415,
+  "buildings": 103,
+  "buildingUses": {
+   "apartments": 3,
+   "canopy": 4,
+   "civic": 5,
+   "commercial": 1,
+   "garage": 1,
+   "house": 38,
+   "industrial": 6,
+   "retail": 7,
+   "unknown": 38
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 43,
+   "type": 20,
+   "default": 40
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T05:44:20.546Z",
+   "osmBase": "2026-12-23T17:27:14Z",
+   "responseSha256": "78e5e8d27f480f373fd5df1128323dd4136499570cc80d08c18432b615d7277d",
+   "elements": 25
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T06:54:22.931Z",
+   "osmBase": "2026-12-25T06:53:05Z",
+   "responseSha256": "7105e386f25657eca711241d321f2fb88db672c332d6a482386a6b8bf6462ac3",
+   "elements": 39
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T07:32:09.927Z",
+   "osmBase": "2026-12-25T07:33:56Z",
+   "responseSha256": "180295b6b0d186894ab5c2c697953b74e0d6c053bf857bf97c92d67a1b225cb5",
+   "elements": 65
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T07:40:48.015Z",
+   "osmBase": "2026-12-25T07:42:02Z",
+   "responseSha256": "14b5acf27665532b1dfcc24553cc56536c0c5b111dc61de7caf8d68fd005eeb7",
+   "elements": 16
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T07:50:07.679Z",
+   "osmBase": "2026-12-25T07:52:04Z",
+   "responseSha256": "03542f92569c5c54a61e2495722804170e9d7d49d44daeda56469212722e69bc",
+   "elements": 73
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T07:53:03.296Z",
+   "osmBase": "2026-12-18T20:41:31Z",
+   "responseSha256": "f75917493a2895c9e618379dc1947c4cdd201a1a583d6caaef5b0b24dabe0065",
+   "elements": 33
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 65568.73378061691,
+   "requestedAt": "2026-12-25T07:56:05.597Z",
+   "osmBase": "2026-12-25T08:02:19Z",
+   "responseSha256": "2017f506e6e7714282bfe4c363f100425f51fc9e50f59c8fea74a75c9f6a886e",
+   "elements": 295
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "node/14095038501",
+   "chainageM": 24279,
+   "lateralM": 39,
+   "name": "Shell"
+  },
+  {
+   "osm": "node/4053934267",
+   "chainageM": 64872,
+   "lateralM": 100,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/5288288659",
+   "chainageM": 65190,
+   "lateralM": -57,
+   "name": "Mobil",
+   "brand": "Mobil"
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/1634668169",
+   "chainageM": 18367,
+   "lateralM": -1
+  },
+  {
+   "osm": "node/1634676093",
+   "chainageM": 24383,
+   "lateralM": 0,
+   "ref": "25"
+  },
+  {
+   "osm": "node/1635831266",
+   "chainageM": 45905,
+   "lateralM": 5,
+   "ref": "47"
+  },
+  {
+   "osm": "node/1635836064",
+   "chainageM": 46957,
+   "lateralM": 1,
+   "ref": "47"
+  },
+  {
+   "osm": "node/2422393151",
+   "chainageM": 49881,
+   "lateralM": -3,
+   "ref": "51"
+  },
+  {
+   "osm": "node/2422393168",
+   "chainageM": 50243,
+   "lateralM": -3,
+   "ref": "51"
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {
+  "onRoad": 3,
+  "beyondSection": 1
+ },
+ "inputs": "b848ce08447d65f5473c028e0b5d2a5461cc7c109b459f1b54b3a0600ef4dcd4",
+ "index": {
+  "routeId": "hwy1-aulac-borden-carleton-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-18T20:41:31Z",
+   "2026-12-25T08:02:19Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-aulac-borden-carleton-a67ed6225503e541.json",
+   "sha256": "a67ed6225503e541dfe745d7de952620c54d12ca321096a969872c55d4b34581",
+   "bytes": 30222
+  },
+  "counts": {
+   "overrides": 85,
+   "waterRows": 415,
+   "buildings": 103
+  },
+  "overrides": [
+   {
+    "fromM": 800,
+    "toM": 2000,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 3800,
+    "toM": 4200,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 6700,
+    "toM": 7000,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 8100,
+    "toM": 9100,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 9200,
+    "toM": 9400,
+    "side": -1,
+    "profile": "tantramar-marsh",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 12500,
+    "toM": 12800,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 13400,
+    "toM": 13800,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 14500,
+    "toM": 15300,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15900,
+    "toM": 16100,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 18800,
+    "toM": 19200,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 19400,
+    "toM": 20300,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 21100,
+    "toM": 21600,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 21800,
+    "toM": 22200,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22600,
+    "toM": 24000,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24100,
+    "toM": 24300,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 25100,
+    "toM": 25900,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 26100,
+    "toM": 26700,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 27200,
+    "toM": 27700,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 28400,
+    "toM": 28600,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 28900,
+    "toM": 29100,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 29600,
+    "toM": 30000,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 30400,
+    "toM": 30900,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 31200,
+    "toM": 31400,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32000,
+    "toM": 33400,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33700,
+    "toM": 33900,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34100,
+    "toM": 34700,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 35700,
+    "toM": 36000,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 36700,
+    "toM": 37000,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 37900,
+    "toM": 39700,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 41500,
+    "toM": 41700,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42100,
+    "toM": 42600,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 43100,
+    "toM": 43300,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 43600,
+    "toM": 43900,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 44300,
+    "toM": 46500,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46500,
+    "toM": 46800,
+    "side": -1,
+    "profile": "tantramar-marsh",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 46800,
+    "toM": 48400,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 48400,
+    "toM": 48600,
+    "side": -1,
+    "profile": "tantramar-marsh",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 48600,
+    "toM": 48900,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 48900,
+    "toM": 49300,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 49300,
+    "toM": 49400,
+    "side": -1,
+    "profile": "tantramar-marsh",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 49400,
+    "toM": 49900,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 49900,
+    "toM": 50000,
+    "side": -1,
+    "profile": "tantramar-marsh",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 50000,
+    "toM": 50400,
+    "side": -1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 50400,
+    "toM": 50600,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 63200,
+    "toM": 64100,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 64100,
+    "toM": 64500,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 1500,
+    "toM": 1800,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 4300,
+    "toM": 4600,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 7800,
+    "toM": 8000,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 8500,
+    "toM": 9100,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 9400,
+    "toM": 9600,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 12800,
+    "toM": 13900,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 14900,
+    "toM": 15200,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15300,
+    "toM": 15500,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 20200,
+    "toM": 20400,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 21800,
+    "toM": 23500,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 23700,
+    "toM": 24100,
+    "side": 1,
+    "profile": "tantramar-marsh",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 24100,
+    "toM": 24200,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 26100,
+    "toM": 27600,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 29200,
+    "toM": 29400,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 30300,
+    "toM": 31500,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32400,
+    "toM": 32800,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33100,
+    "toM": 33300,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33500,
+    "toM": 33700,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34900,
+    "toM": 36200,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 37800,
+    "toM": 38600,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 39000,
+    "toM": 39200,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 39700,
+    "toM": 40100,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 41400,
+    "toM": 41800,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42500,
+    "toM": 42800,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 44100,
+    "toM": 46700,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46700,
+    "toM": 46800,
+    "side": 1,
+    "profile": "tantramar-marsh",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 46800,
+    "toM": 47200,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 47200,
+    "toM": 47400,
+    "side": 1,
+    "profile": "tantramar-marsh",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 47400,
+    "toM": 48200,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 48200,
+    "toM": 48300,
+    "side": 1,
+    "profile": "tantramar-marsh",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 48300,
+    "toM": 48800,
+    "side": 1,
+    "profile": "tantramar-marsh",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 48800,
+    "toM": 49400,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 49400,
+    "toM": 49900,
+    "side": 1,
+    "profile": "tantramar-marsh",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 49900,
+    "toM": 50400,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 50400,
+    "toM": 50600,
+    "side": 1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 63300,
+    "toM": 64300,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 65000,
+    "toM": 65100,
+    "side": 1,
+    "profile": "open-grass",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 65100,
+    "toM": 65200,
+    "side": 1,
+    "profile": "city-edge-east",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 65300,
+    "toM": 65569,
+    "side": 1,
+    "profile": "isthmus-spruce",
+    "osmClass": "forest"
+   }
+  ]
+ }
+}

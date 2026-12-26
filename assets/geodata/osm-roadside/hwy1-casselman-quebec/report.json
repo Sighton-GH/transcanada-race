@@ -1,0 +1,739 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-casselman-quebec-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T14:45:51Z",
+    "2026-12-25T14:57:06Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 7,
+  "osmBase": [
+   "2026-12-25T14:45:51Z",
+   "2026-12-25T14:57:06Z"
+  ],
+  "elements": 378,
+  "landAreas": 227,
+  "cellsClassified": 716,
+  "cells": 1350,
+  "cellsByClass": {
+   "water": 0,
+   "wetland": 8,
+   "built": 15,
+   "residential": 0,
+   "farmland": 268,
+   "grass": 0,
+   "scrub": 3,
+   "forest": 422
+  },
+  "overrides": 66,
+  "waterRows": 101,
+  "buildings": 63,
+  "buildingUses": {
+   "barn": 1,
+   "commercial": 1,
+   "farm": 2,
+   "house": 6,
+   "office": 1,
+   "retail": 2,
+   "tank": 1,
+   "unknown": 49
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 0,
+   "type": 10,
+   "default": 53
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T14:46:55.582Z",
+   "osmBase": "2026-12-25T14:45:51Z",
+   "responseSha256": "95ffdc177b43884a989682b9fc9fee5b59c054848661173c704cf820c68f2ffb",
+   "elements": 152
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T14:47:43.965Z",
+   "osmBase": "2026-12-25T14:46:51Z",
+   "responseSha256": "d457f10f8ad9d3d556c1cbde3e0bd8915e6d1cf95705727750b6f09dfae9759a",
+   "elements": 56
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T14:48:59.680Z",
+   "osmBase": "2026-12-25T14:48:58Z",
+   "responseSha256": "9247a541e5ea71631ac2022eac04ed1129bc52d136f8607c41222b73bc073372",
+   "elements": 32
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T14:50:18.196Z",
+   "osmBase": "2026-12-25T14:48:58Z",
+   "responseSha256": "b1bc73d012fce917156e234bb20e6ada05dab0246dba761cebb769cd03d2b003",
+   "elements": 61
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T14:51:00.286Z",
+   "osmBase": "2026-12-25T14:52:06Z",
+   "responseSha256": "8db2fc1d77f19e6134af6d7484a5f758c7042bcbea038554a4e5d2c92a1f3d13",
+   "elements": 32
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T14:53:20.603Z",
+   "osmBase": "2026-12-25T14:54:06Z",
+   "responseSha256": "d0400f293be905ee632f17a782e9753cb430bcfdf4a29fbb4475276f75de4d8b",
+   "elements": 20
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 67455.76327712275,
+   "requestedAt": "2026-12-25T14:55:36.781Z",
+   "osmBase": "2026-12-25T14:57:06Z",
+   "responseSha256": "d69db091b325ad7e7eeef4c4373181053034c45b470d9588a8a304a1c1caab00",
+   "elements": 42
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "way/262403223",
+   "chainageM": 0,
+   "lateralM": -405,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/8127456116",
+   "chainageM": 42,
+   "lateralM": 397,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "node/8158774597",
+   "chainageM": 15071,
+   "lateralM": 387,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "way/296937852",
+   "chainageM": 15288,
+   "lateralM": -373,
+   "name": "Petro-Canada",
+   "brand": "Petro-Canada"
+  },
+  {
+   "osm": "way/92381176",
+   "chainageM": 38476,
+   "lateralM": 236,
+   "name": "Herb's Travel Plaza"
+  }
+ ],
+ "motorwayJunctions": [
+  {
+   "osm": "node/1832659904",
+   "chainageM": 574,
+   "lateralM": -42,
+   "ref": "66"
+  },
+  {
+   "osm": "node/90215835",
+   "chainageM": 7457,
+   "lateralM": 4,
+   "ref": "58"
+  },
+  {
+   "osm": "node/294308412",
+   "chainageM": 8489,
+   "lateralM": -36,
+   "ref": "58"
+  },
+  {
+   "osm": "node/291488304",
+   "chainageM": 14386,
+   "lateralM": 3,
+   "ref": "51"
+  },
+  {
+   "osm": "node/297625892",
+   "chainageM": 15666,
+   "lateralM": -38,
+   "ref": "51"
+  },
+  {
+   "osm": "node/411187515",
+   "chainageM": 31510,
+   "lateralM": 5,
+   "ref": "35"
+  },
+  {
+   "osm": "node/1867114291",
+   "chainageM": 37648,
+   "lateralM": 0,
+   "ref": "27"
+  },
+  {
+   "osm": "node/504805964",
+   "chainageM": 39078,
+   "lateralM": -36,
+   "ref": "27"
+  },
+  {
+   "osm": "node/504805950",
+   "chainageM": 48616,
+   "lateralM": 7,
+   "ref": "17"
+  },
+  {
+   "osm": "node/504805937",
+   "chainageM": 49545,
+   "lateralM": -45,
+   "ref": "17"
+  },
+  {
+   "osm": "node/294347569",
+   "chainageM": 57202,
+   "lateralM": -52,
+   "ref": "9"
+  },
+  {
+   "osm": "node/503820619",
+   "chainageM": 60273,
+   "lateralM": -6,
+   "ref": "5"
+  },
+  {
+   "osm": "node/503820608",
+   "chainageM": 61353,
+   "lateralM": -48,
+   "ref": "5"
+  },
+  {
+   "osm": "node/4603837887",
+   "chainageM": 63749,
+   "lateralM": -59
+  },
+  {
+   "osm": "node/4144580600",
+   "chainageM": 66024,
+   "lateralM": 1,
+   "ref": "1"
+  }
+ ],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {},
+ "inputs": "171da3664f936bf5135d28bee8d10fcc35f6824bcb21cea620dde6e3e4702e48",
+ "index": {
+  "routeId": "hwy1-casselman-quebec-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T14:45:51Z",
+   "2026-12-25T14:57:06Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-casselman-quebec-43d77e2e7aaa4522.json",
+   "sha256": "43d77e2e7aaa45227f808dbb0e83ad8bc25ea116e2b2d037b71124fd0d2156c4",
+   "bytes": 13423
+  },
+  "counts": {
+   "overrides": 66,
+   "waterRows": 101,
+   "buildings": 63
+  },
+  "overrides": [
+   {
+    "fromM": 200,
+    "toM": 600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 700,
+    "toM": 7800,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 8100,
+    "toM": 13600,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 13600,
+    "toM": 13700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 13700,
+    "toM": 14800,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15300,
+    "toM": 16400,
+    "side": -1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 16400,
+    "toM": 16600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 16600,
+    "toM": 16900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 22900,
+    "toM": 24500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24500,
+    "toM": 24700,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 25500,
+    "toM": 25900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 26200,
+    "toM": 26400,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 27600,
+    "toM": 27700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 27700,
+    "toM": 27800,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 31200,
+    "toM": 31500,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33000,
+    "toM": 33600,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33600,
+    "toM": 33800,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 33800,
+    "toM": 34300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34600,
+    "toM": 35700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 35900,
+    "toM": 36400,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 36700,
+    "toM": 38100,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 40100,
+    "toM": 41100,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 41500,
+    "toM": 41900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42600,
+    "toM": 45300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 45500,
+    "toM": 46300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 46500,
+    "toM": 47400,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 52600,
+    "toM": 54300,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 54500,
+    "toM": 55100,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 56800,
+    "toM": 57200,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 57600,
+    "toM": 57800,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 58600,
+    "toM": 61700,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 61900,
+    "toM": 63600,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 64300,
+    "toM": 64900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 64900,
+    "toM": 65100,
+    "side": -1,
+    "profile": "wetland-woodland",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 65100,
+    "toM": 65900,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 67000,
+    "toM": 67456,
+    "side": -1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 100,
+    "toM": 500,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 500,
+    "toM": 800,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 800,
+    "toM": 1000,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 1000,
+    "toM": 1100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "scrub"
+   },
+   {
+    "fromM": 1100,
+    "toM": 7700,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 8000,
+    "toM": 14300,
+    "side": 1,
+    "profile": "eastern-ontario-farmland",
+    "osmClass": "farmland"
+   },
+   {
+    "fromM": 16000,
+    "toM": 16300,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 18700,
+    "toM": 19200,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 23000,
+    "toM": 24600,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 25300,
+    "toM": 25500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 26100,
+    "toM": 26700,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 27300,
+    "toM": 28100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 29700,
+    "toM": 30500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 32300,
+    "toM": 32500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33100,
+    "toM": 34400,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 34600,
+    "toM": 35100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 35500,
+    "toM": 35800,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 36700,
+    "toM": 37700,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 39000,
+    "toM": 39200,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 40100,
+    "toM": 41500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 42500,
+    "toM": 42800,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 43100,
+    "toM": 44400,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 44600,
+    "toM": 46100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 47100,
+    "toM": 47500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 52800,
+    "toM": 53600,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53800,
+    "toM": 55100,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 58500,
+    "toM": 60500,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 61100,
+    "toM": 62000,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 63900,
+    "toM": 65300,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 67100,
+    "toM": 67456,
+    "side": 1,
+    "profile": "st-lawrence-woodlot",
+    "osmClass": "forest"
+   }
+  ]
+ }
+}

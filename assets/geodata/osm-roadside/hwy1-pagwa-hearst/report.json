@@ -1,0 +1,798 @@
+{
+ "schema": "tcr-osm-roadside-report/1",
+ "routeId": "hwy1-pagwa-hearst-dev-v1",
+ "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+ "sources": [
+  {
+   "name": "OpenStreetMap (Overpass API)",
+   "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+   "licence": "ODbL-1.0",
+   "osmBase": [
+    "2026-12-25T10:58:14Z",
+    "2026-12-25T10:59:17Z"
+   ]
+  }
+ ],
+ "summary": {
+  "available": true,
+  "osm": true,
+  "extraBuildingSources": 0,
+  "chunks": 12,
+  "osmBase": [
+   "2026-12-25T10:58:14Z",
+   "2026-12-25T10:59:17Z"
+  ],
+  "elements": 516,
+  "landAreas": 221,
+  "cellsClassified": 2203,
+  "cells": 2400,
+  "cellsByClass": {
+   "water": 15,
+   "wetland": 70,
+   "built": 59,
+   "residential": 24,
+   "farmland": 0,
+   "grass": 8,
+   "scrub": 0,
+   "forest": 2027
+  },
+  "overrides": 81,
+  "waterRows": 976,
+  "buildings": 136,
+  "buildingUses": {
+   "apartments": 7,
+   "canopy": 6,
+   "church": 1,
+   "commercial": 3,
+   "house": 12,
+   "industrial": 1,
+   "mobile": 4,
+   "office": 2,
+   "retail": 4,
+   "tank": 1,
+   "unknown": 95
+  },
+  "buildingHeights": {
+   "lidar": 0,
+   "height": 0,
+   "levels": 1,
+   "type": 29,
+   "default": 106
+  }
+ },
+ "rawChunks": [
+  {
+   "file": "chunk-000.json.gz",
+   "fromM": 0,
+   "toM": 10000,
+   "requestedAt": "2026-12-25T10:58:00.788Z",
+   "osmBase": "2026-12-25T10:58:14Z",
+   "responseSha256": "9f759c225d7de5f7e1855c17e260fbe8f992b60af0a9be10d58636141ed3eae3",
+   "elements": 14
+  },
+  {
+   "file": "chunk-001.json.gz",
+   "fromM": 10000,
+   "toM": 20000,
+   "requestedAt": "2026-12-25T10:59:42.915Z",
+   "osmBase": "2026-12-25T10:58:14Z",
+   "responseSha256": "70776902ebb5df367279394a34cab18add223ae58ddebc754e2f962cd9b8a292",
+   "elements": 15
+  },
+  {
+   "file": "chunk-002.json.gz",
+   "fromM": 20000,
+   "toM": 30000,
+   "requestedAt": "2026-12-25T10:59:49.795Z",
+   "osmBase": "2026-12-25T10:58:14Z",
+   "responseSha256": "5e9a463048b6083888da61c1fe67f552e28b6f009884cd04e58ef82d022f3dc4",
+   "elements": 28
+  },
+  {
+   "file": "chunk-003.json.gz",
+   "fromM": 30000,
+   "toM": 40000,
+   "requestedAt": "2026-12-25T10:59:56.114Z",
+   "osmBase": "2026-12-25T10:58:14Z",
+   "responseSha256": "3815ab8dbe6bb80bd10f739d396c8c7ed673e3c0e3f6cdb4e383176236edbb2b",
+   "elements": 15
+  },
+  {
+   "file": "chunk-004.json.gz",
+   "fromM": 40000,
+   "toM": 50000,
+   "requestedAt": "2026-12-25T11:00:02.701Z",
+   "osmBase": "2026-12-25T10:58:14Z",
+   "responseSha256": "5c202d8778e407ab1e44dd22fe94555c778e7689e7cf029601d0f5a73739ae93",
+   "elements": 15
+  },
+  {
+   "file": "chunk-005.json.gz",
+   "fromM": 50000,
+   "toM": 60000,
+   "requestedAt": "2026-12-25T11:00:08.808Z",
+   "osmBase": "2026-12-25T10:58:14Z",
+   "responseSha256": "26d72eea2205bded34379f043950404399fe4a912d429814c664fb1fc67f4503",
+   "elements": 20
+  },
+  {
+   "file": "chunk-006.json.gz",
+   "fromM": 60000,
+   "toM": 70000,
+   "requestedAt": "2026-12-25T11:00:15.359Z",
+   "osmBase": "2026-12-25T10:58:14Z",
+   "responseSha256": "3f826561b60762c21c2898638a2455fa23b32d7854b88aff6f72408b39050638",
+   "elements": 37
+  },
+  {
+   "file": "chunk-007.json.gz",
+   "fromM": 70000,
+   "toM": 80000,
+   "requestedAt": "2026-12-25T11:00:23.604Z",
+   "osmBase": "2026-12-25T10:59:17Z",
+   "responseSha256": "49bdc4919f5806584c893a5c528fec4b7f9e5da81cd2e6bf43f268e301e68705",
+   "elements": 25
+  },
+  {
+   "file": "chunk-008.json.gz",
+   "fromM": 80000,
+   "toM": 90000,
+   "requestedAt": "2026-12-25T11:00:32.199Z",
+   "osmBase": "2026-12-25T10:59:17Z",
+   "responseSha256": "8122666644dee9143ac969cb8ea78b8b38ad76e04997ecaaa4ac6e11c200d362",
+   "elements": 18
+  },
+  {
+   "file": "chunk-009.json.gz",
+   "fromM": 90000,
+   "toM": 100000,
+   "requestedAt": "2026-12-25T11:00:39.850Z",
+   "osmBase": "2026-12-25T10:59:17Z",
+   "responseSha256": "8fcb3882903e1d5ba63f1f2ebaa8139d3259111f094fcbdcabb5999015080f06",
+   "elements": 21
+  },
+  {
+   "file": "chunk-010.json.gz",
+   "fromM": 100000,
+   "toM": 110000,
+   "requestedAt": "2026-12-25T11:00:46.516Z",
+   "osmBase": "2026-12-25T10:59:17Z",
+   "responseSha256": "b7da3d9a170b0c12c7ab2aae82dc855183ad9ff0adee9aeff7ab8e1c47b67b0e",
+   "elements": 11
+  },
+  {
+   "file": "chunk-011.json.gz",
+   "fromM": 110000,
+   "toM": 119936.83600357077,
+   "requestedAt": "2026-12-25T11:00:52.997Z",
+   "osmBase": "2026-12-25T10:59:17Z",
+   "responseSha256": "ab26cccb6d05620541943562ff2b36080e54c2e4bbcfc3354fb22b0dbf7c368e",
+   "elements": 333
+  }
+ ],
+ "fuelStations": [
+  {
+   "osm": "node/4095565474",
+   "chainageM": 114704,
+   "lateralM": 55,
+   "name": "Esso",
+   "brand": "Esso"
+  },
+  {
+   "osm": "node/6973008088",
+   "chainageM": 115280,
+   "lateralM": -33,
+   "name": "Canadian Tire",
+   "brand": "Canadian Tire"
+  },
+  {
+   "osm": "node/4095565476",
+   "chainageM": 115642,
+   "lateralM": -43,
+   "name": "Shell",
+   "brand": "Shell"
+  },
+  {
+   "osm": "way/505176167",
+   "chainageM": 115759,
+   "lateralM": -37,
+   "name": "Esso",
+   "brand": "Esso"
+  }
+ ],
+ "motorwayJunctions": [],
+ "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.",
+ "dropped": {
+  "onRoad": 3
+ },
+ "inputs": "604072b865e3cfb3f7b5f07dacb9b510fd40f66c2dc4a256cb056b8b92cd20df",
+ "index": {
+  "routeId": "hwy1-pagwa-hearst-dev-v1",
+  "available": true,
+  "osm": true,
+  "attribution": "Land use, water and buildings beside the road: © OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright",
+  "osmBase": [
+   "2026-12-25T10:58:14Z",
+   "2026-12-25T10:59:17Z"
+  ],
+  "asset": {
+   "url": "/world/osm-roadside/hwy1-pagwa-hearst-748ba960533049fe.json",
+   "sha256": "748ba960533049fe5647f31af6551ff0b2503238085c29d46bee6f2ef4f9ac29",
+   "bytes": 45775
+  },
+  "counts": {
+   "overrides": 81,
+   "waterRows": 976,
+   "buildings": 136
+  },
+  "overrides": [
+   {
+    "fromM": 0,
+    "toM": 23800,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24000,
+    "toM": 25000,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 25000,
+    "toM": 25700,
+    "side": -1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 25700,
+    "toM": 27000,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 27000,
+    "toM": 27200,
+    "side": -1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 27200,
+    "toM": 43300,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 43300,
+    "toM": 43600,
+    "side": -1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 43600,
+    "toM": 45100,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 45100,
+    "toM": 45300,
+    "side": -1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 45300,
+    "toM": 52400,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53600,
+    "toM": 68400,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 68400,
+    "toM": 68700,
+    "side": -1,
+    "profile": "northern-clearing",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 68700,
+    "toM": 84600,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 84600,
+    "toM": 84800,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 84800,
+    "toM": 86400,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 86400,
+    "toM": 86600,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 86600,
+    "toM": 88300,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 89500,
+    "toM": 90000,
+    "side": -1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 90000,
+    "toM": 90100,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 90400,
+    "toM": 97000,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 97000,
+    "toM": 97400,
+    "side": -1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 97400,
+    "toM": 100100,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 101000,
+    "toM": 102800,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 103700,
+    "toM": 104100,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 104700,
+    "toM": 104900,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 105100,
+    "toM": 106100,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 107500,
+    "toM": 107800,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 108000,
+    "toM": 109900,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 110200,
+    "toM": 111800,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112900,
+    "toM": 113100,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 113300,
+    "toM": 113700,
+    "side": -1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 113700,
+    "toM": 114000,
+    "side": -1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 114400,
+    "toM": 116800,
+    "side": -1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 116800,
+    "toM": 116900,
+    "side": -1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 117100,
+    "toM": 118100,
+    "side": -1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 0,
+    "toM": 14600,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 14600,
+    "toM": 14900,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 14900,
+    "toM": 15800,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 15800,
+    "toM": 16000,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 16000,
+    "toM": 17000,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 17000,
+    "toM": 17300,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 17300,
+    "toM": 24300,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24300,
+    "toM": 24500,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 24500,
+    "toM": 24700,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 24700,
+    "toM": 25700,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 25700,
+    "toM": 28400,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 28400,
+    "toM": 29000,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 29000,
+    "toM": 33000,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 33000,
+    "toM": 33200,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 33200,
+    "toM": 37800,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 37800,
+    "toM": 38100,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 38100,
+    "toM": 38600,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 38600,
+    "toM": 39500,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 39500,
+    "toM": 43200,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 43200,
+    "toM": 43600,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 43600,
+    "toM": 50200,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 50200,
+    "toM": 50400,
+    "side": 1,
+    "profile": "northern-clearing",
+    "osmClass": "grass"
+   },
+   {
+    "fromM": 50400,
+    "toM": 51300,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 51300,
+    "toM": 51700,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 51700,
+    "toM": 52400,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 52900,
+    "toM": 53300,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 53800,
+    "toM": 73200,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 73200,
+    "toM": 73400,
+    "side": 1,
+    "profile": "open-water",
+    "osmClass": "water"
+   },
+   {
+    "fromM": 73400,
+    "toM": 96900,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 96900,
+    "toM": 97400,
+    "side": 1,
+    "profile": "muskeg-open",
+    "osmClass": "wetland"
+   },
+   {
+    "fromM": 97400,
+    "toM": 100100,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 101000,
+    "toM": 101600,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 101900,
+    "toM": 102700,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 103100,
+    "toM": 104600,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 105100,
+    "toM": 106100,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 107100,
+    "toM": 107800,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 108000,
+    "toM": 109800,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 110300,
+    "toM": 111800,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112200,
+    "toM": 112500,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 112700,
+    "toM": 113900,
+    "side": 1,
+    "profile": "clay-belt-spruce",
+    "osmClass": "forest"
+   },
+   {
+    "fromM": 114400,
+    "toM": 115300,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 115300,
+    "toM": 115800,
+    "side": 1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 115800,
+    "toM": 116400,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 116400,
+    "toM": 117000,
+    "side": 1,
+    "profile": "city-edge-boreal",
+    "osmClass": "residential"
+   },
+   {
+    "fromM": 117000,
+    "toM": 117700,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   },
+   {
+    "fromM": 118800,
+    "toM": 119300,
+    "side": 1,
+    "profile": "paved-lots",
+    "osmClass": "built"
+   }
+  ]
+ }
+}
