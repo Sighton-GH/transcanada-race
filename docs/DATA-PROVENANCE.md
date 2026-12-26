@@ -799,3 +799,21 @@ blended curve and distributes the change in length across the original
 stations. The old profile supplies modelled heights. Bridge and tunnel
 tags are sampled from the traversed ways. The 50 m audit checks the
 loaded road with `node scripts/audit-highway.mjs --check`.
+
+### Through lanes and Bow Valley opposing pavement (G02/G03)
+
+Run `node scripts/hwy1/lane-survey.mjs` after generating the alignments.
+It reads the same © OpenStreetMap contributors extract, licensed under
+[ODbL 1.0](https://www.openstreetmap.org/copyright), at 10 m stations.
+The first leg uses through counts from tools/corridor/hope-highway-1.json
+where available. That survey distinguishes through lanes from turning
+lanes. For missing totals, use directional sums or the original width.
+For a third lane with no reliable directional split, assume eastbound.
+Short count runs under 90 m and median runs under 200 m are modelled as
+part of the adjacent road. Allow 180 m to taper each lane. Preserve the
+opening grid and the approach to the Water Avenue finish.
+
+Then run `node scripts/hwy1/westbound.mjs` and `npm run road-links:build`.
+See [the pilot design](WESTBOUND.md) for the paired terrain samples,
+transition treatment and expansion plan. Both lane and westbound
+generators support `--check`. Heights are estimates, including at decks.

@@ -2,6 +2,17 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Highway survey limitations (G02, G03)
+
+The opening leg still follows the opposite line in places. The established
+Water Avenue handoff conflicts with mapped division around km 170.1–171.35.
+Directional tags can be incomplete. Transitions, deck grades and terrain
+are modelled. Check geographic positions of station-based assets against
+the revised line. Only km 882–935 has a separate opposing profile. Validate
+crossings and the shared structure schedule before extending that pilot.
+The highway audit checks stable lane runs and the pilot against the stored
+extract. It cannot certify real-world elevation or newer construction.
+
 ## Golden eastbound alignment (G02, G03)
 
 The loaded line changes at km 806.286–822.733. Deck heights and ground shaping are modelled. The opposing carriageway is still mirrored. The Yoho approach continues the correction to km 829.65. Its existing elevation profile is modelled. Full-route visual, save, driving and release checks remain open.

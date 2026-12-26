@@ -1,5 +1,14 @@
 # Development status
 
+## Highway alignment and lane survey (G02, G03)
+
+The 35 corrections after the Golden patch are listed in scripts/hwy1/alignments.json.
+The directed audit checks 18,885 stations, including 15,457 after the first
+section. The lane survey covers all seven legs. The westbound pilot is
+limited to km 882–935. See [the design](WESTBOUND.md). No change to the
+line from Vancouver to Hope. Run the audit with
+`node scripts/audit-highway.mjs --check`, then `python3 scripts/audit-report.py`.
+
 ## Yoho approach (G02, G03)
 
 Km 822.74–829.65 follows the connected eastbound TCH 1 ways to the two-way merge. The 50 m audit peaks at 3.50 m. Save and replay revision 2 covers these additional stations.

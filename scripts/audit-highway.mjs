@@ -10,7 +10,10 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'),
   EXTRACT = join(ROOT, 'tools/road-links/highway-1-roads.json.gz');
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { loadRaceWorld } from './src/world/race-world.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { eastHasExtra } from './src/world/lane-survey.ts';
+      export { westboundAt } from './src/world/westbound.ts';
+      export { carriagewayLayout, twoWayLaneCentres } from './src/world/carriageway.ts';
+      export { loadRaceWorld } from './src/world/race-world.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT,
     bundle: true,
     write: false,
@@ -75,6 +78,9 @@ for (const sec of await sections(m)) {
     const hl = Math.hypot(hx, hy);
     hx /= hl;
     hy /= hl;
+    const other = m.westboundAt(r, s);
+    const wg = other && r.frame.toGlobal(other);
+    let westD = Infinity, westLanes;
     let same = null,
       opp = null;
     for (let i = -1; i <= 1; i++)
@@ -97,13 +103,27 @@ for (const sec of await sections(m)) {
           const one = e.w.tags.oneway === 'yes' || e.w.tags.highway === 'motorway';
           const lat = x * hy - y * hx;
           if (!one || dir > 0) {
-            if (!same || d < same.d) same = { d, lat, w: e.w, one };
+            if (!same || d < same.d) same = { d, lat, w: e.w, one, dir };
           }
           if (one && dir < 0) {
+            if (wg) {
+              // Measure the actual modelled point against the entire opposing
+              // line, not the distance from the eastbound centre to a node.
+              const wx = (e.a[1] - wg.lon) * cx, wy = (e.a[0] - wg.lat) * cy;
+              const f = Math.max(0, Math.min(1, -(wx * dx + wy * dy) / L));
+              const err = Math.hypot(wx + dx*f, wy + dy*f);
+              if (err < westD) { westD = err; westLanes = e.w.tags.lanes; }
+            }
             if (!opp || d < opp.d) opp = { d, lat, w: e.w };
           }
         }
+    const divided = !r.undividedAt(s);
+    const split = m.twoWayLaneCentres(p.width, m.eastHasExtra(r,s));
+    const count = divided ? m.carriagewayLayout(p.width).lanes : split.ours.length + split.theirs.length;
+    const eastTag = same?.w.tags[same.dir > 0 ? 'lanes:forward' : 'lanes:backward'];
     rows.push({
+      opening: o === 0, way: same?.w.id, count, eastTag, east: divided ? count : split.ours.length,
+      ...(wg ? {westD, westLanes, westCount:m.carriagewayLayout(other.width).lanes, westWidth:other.width, wg, rise:wg.height-g.height} : {}),
       km: Math.round(o + s) / 1000,
       g,
       d: same?.d ?? 999,
@@ -118,7 +138,7 @@ for (const sec of await sections(m)) {
     });
   }
 }
-writeFileSync('rows.json', JSON.stringify(rows));
+if (!process.argv.includes('--no-output')) writeFileSync('rows.json', JSON.stringify(rows));
 
 // First reviewed corridor. Two samples at each bridge end can straddle a
 // station boundary. A width taper may extend 180 m beyond the third lane.
@@ -147,4 +167,36 @@ if (process.argv.includes('--check')) {
       throw Error('Canyon alignment drift: ' + JSON.stringify(r));
     }
   }
+}
+
+// Count through lanes. The corridor survey separates HOV and exit-only
+// lanes on the first leg. OSM supplies the rest of the reference.
+if (process.argv.includes('--check')) {
+  const {laneSections} = JSON.parse(readFileSync(join(ROOT,'tools/corridor/hope-highway-1.json'),'utf8'));
+  const expected = r => (r.opening && laneSections.find(t => r.km*1000 >= t.fromM && r.km*1000 < t.toM)?.lanes) || Number(r.lanes);
+  const west = rows.filter(r=>r.wg);
+  if (rows.length !== 18885 || west.length !== 1060 || !west.some(r=>r.rise < -5) || !west.some(r=>r.rise > 1))
+    throw Error('Missing highway stations or independent westbound grade');
+  for(const [i,r] of rows.entries()){
+    const fail = reason => {throw Error(reason+' at '+JSON.stringify(r))};
+    // First leg still follows the old opposing line. Keep the exception
+    // bounded to the observed extent. The two packages overlap at Hope.
+    if (!(r.d <= (r.opening && r.km>=24.8 && r.km<=170.4 ? 186 : 12))) fail('Eastbound drift');
+    if (r.opening && r.km>=170.05) continue; // Water Avenue finish and handoff
+    if (r.und === r.one) fail('Divided road mismatch');
+    // A two-lane width change needs 360 m of taper plus sampling tolerance.
+    const near = rows.slice(Math.max(0,i-8),i+9);
+    if(expected(r) && expected(r)!==r.count && near.every(q=>expected(q)===expected(r)&&q.one===r.one))
+      fail('Through lane count');
+    // Way 159417409 has lanes=2 but the directional tags sum to three.
+    if(r.und && r.way!==159417409 && r.eastTag && Number(r.eastTag)!==r.east &&
+       near.every(q=>q.lanes===r.lanes&&q.eastTag===r.eastTag)) fail('Passing direction');
+    if(Boolean(r.wg)!==(r.km>=882&&r.km<935)) fail('Westbound extent');
+    if(!r.wg) continue;
+    if(!(r.westD <= (r.km<882.2 || r.km>934.8 ? 7 : 3) && Math.abs(r.rise)<10 && r.gap>0))
+      fail('Opposing line or grade');
+    if(r.westLanes && r.westCount!==Number(r.westLanes) && near.every(q=>q.westLanes===r.westLanes))
+      fail('Westbound lane count');
+  }
+  console.log('Checked',rows.length,'highway samples and',west.length,'westbound samples');
 }
