@@ -2,6 +2,15 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Road and ferry checks
+
+The fitted road network closes many old gaps. Short connectors between kerbs are inferred, and
+the source map stops at some trailheads. Compare `tests/surroundings.test.ts` with the mapped
+data before extending any remaining street, especially near a water crossing. A real crossing
+can require a bridge. Some crests stay sharp where a street meets a sloping highway or a
+deck must clear another road. An uninterrupted line of paint alone cannot verify the height.
+Run the edge and clearance checks in MAPPED-ROADS-AND-LAND.md after changing a junction.
+
 ## HUNT-1225 — Bug hunt fixes awaiting real devices
 
 Checked in tests and in Chromium with software drawing only (STATUS.md, bug hunt of 25 December). To check by hand:

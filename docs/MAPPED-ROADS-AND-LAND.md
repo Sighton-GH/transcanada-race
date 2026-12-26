@@ -2,6 +2,16 @@
 
 Two parts of the picture that come from open data instead of being modelled (23 December 2026).
 
+## Rechecking the joined road
+
+Run `npm run road-links:check` to check generated links, signs and fitted land.
+Use `TCR_EDGES=0-944 TCR_EDGES_EVERY=200 npx vitest run tests/road-edges.test.ts`
+for the two-angle chassis check. Smaller intervals are useful in towns.
+Run `TCR_WALKS=0-944 npx vitest run tests/footbridge-landings.test.ts` for the deck ends.
+`TCR_LINKS` and `TCR_HIGHWAY` cover the paved driving lines.
+Use the same kilometre ranges on both sides of a change. The checks are expensive.
+The normal suite also checks the texture phase and rise at every merge and diverge.
+
 ## Ramps, crossroads and roads under the highway
 
 `npm run road-links:build` turns OpenStreetMap roads near Highway 1 (`tools/road-links/highway-1-roads.json.gz`,

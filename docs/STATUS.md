@@ -2,6 +2,14 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Highway connections and ground edges
+
+The road and land compilers now run together. Rebuild with Node 24, `npm ci` and
+`npm run road-links:build` before building or testing a source-only patch.
+The joined race uses the same local frame for the terminal, starting boxes and solid scenery.
+The player chassis uses rounded runners across low lips and separate contact with steep earth.
+No saved-game schema or replay format changed. Real-device driving and performance still need review.
+
 ## Bug hunt, 25 December 2026
 
 A bug hunt left 65 findings. Each was checked against the code of main at 9ace6ca first, then the real ones were fixed. New tests: `tests/bug-hunt-december*.test.ts` and `tests/browser/hud-layout.spec.ts`. G06/G09/G12/G16/G18/G22/G24/G27.
