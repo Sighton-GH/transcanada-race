@@ -96,8 +96,8 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  kit.grid('windscreen-cowl',carbon,[1,2,3][grade]!,[8,12,24][grade]!,(u,v)=>{const x=(2*u-1)*shape.belt(cabFront)*.99,bow=canopy.bow*(1-(x/shape.belt(cabFront))**2),z=cabFront-.10+(bow+.125)*v;return local(x,shape.topAt(x,z)+.0095,z);},()=>Vector3.Up());
  const poseDriver=buildDriver(kit,design.driverX,h,inside,detailed);
  dressFront(kit,shape,finishes);dressRear(kit,shape,finishes,def.propulsion!=='electric');dressSides(kit,shape,finishes);dressTop(kit,shape,finishes);
- const stripes:Mesh[]=[];
- const stripePatch=(name:string,start:number,end:number,roof=false)=>{for(const side of [-1,1]){const width=w*.041,center=side*w*.032,half=.5;const mesh=kit.grid(name,stripeMat,[6,12,30][grade]!,2,(u,v)=>{const x=center+(u-.5)*width,z=start+(end-start)*v;if(roof)return local(x,shape.canopyAt(Math.abs(x)/half,z)[1]+.005,z);return kit.on('top',x,z,.0045)??local(x,shape.topAt(x,z)+.0045,z);},()=>Vector3.Up());stripes.push(mesh);}};
+
+ const stripePatch=(name:string,start:number,end:number,roof=false)=>{for(const side of [-1,1]){const width=w*.041,center=side*w*.032,half=.5;kit.grid(name,stripeMat,[6,12,30][grade]!,2,(u,v)=>{const x=center+(u-.5)*width,z=start+(end-start)*v;if(roof)return local(x,shape.canopyAt(Math.abs(x)/half,z)[1]+.005,z);return kit.on('top',x,z,.0045)??local(x,shape.topAt(x,z)+.0045,z);},()=>Vector3.Up());}};
  stripePatch('hood-vinyl',cabFront+canopy.bow+.03,l*.482);stripePatch('deck-vinyl',-l*.488,canopy.end*l-.03);if(!design.openRoof&&canopy.roofFinish==='paint')stripePatch('roof-vinyl',canopy.rearHeader*l,canopy.header*l-.02,true);
  // The filler over each rear wheel (car-filler.ts): a seam round the cover, and under it a dark opening that shows only while the cover stands open.
  const fillers=(detailed?[-1,1] as const:[]).map(side=>{const seat=(name:string)=>{const node=new TransformNode(name,scene),{position,axis}=carFiller(def,side);node.parent=root;node.position.copyFrom(position);node.rotationQuaternion=Quaternion.FromUnitVectorsToRef(Vector3.Up(),axis,new Quaternion());return node;},r=FILLER_RADIUS_M,ring=(radius:number)=>Array.from({length:25},(_,i)=>new Vector3(Math.cos(i/12*Math.PI)*radius,0,Math.sin(i/12*Math.PI)*radius));
@@ -154,10 +154,10 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);dull();const angle=weather.wiperActive?WIPER_REST+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.72:WIPER_REST;for(const arm of wipers)arm.rotation.z=angle;};
  batchRigMeshes(meshes,protectedMeshes);
  // Vinyl panels share a material, parent and visibility switch.
- if(stripes.length){
-  const vinyl=meshes.find(mesh=>mesh.material===stripeMat)!;
-  vinyl.name="body-vinyl";vinyl.setEnabled(false);protectedMeshes.add(vinyl);
-  stripes.splice(0,stripes.length,vinyl);
+ const stripes=meshes.filter(mesh=>mesh.material===stripeMat);
+ for(const vinyl of stripes){
+  if(stripes.length===1)vinyl.name='body-vinyl';
+  vinyl.setEnabled(false);protectedMeshes.add(vinyl);
  }
  bend=bodyBender(root,meshes,body,frame,protectedMeshes);
  if(screen)updateScreen({speedMps:0,engineRpm:def.idleRpm,batteryKwh:def.batteryCapacityKwh,fuelL:def.fuelCapacityL,nitro:100,gear:1,elapsedS:0,limiterEnabled:false,cruiseActive:false} as VehicleState);
