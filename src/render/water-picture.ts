@@ -75,7 +75,8 @@ export class WaterPicture {
  /** Puts the camera as far below the nearest water as the eye is above it, and lists the shores it sees; or leaves the copy as it is. */
  private stand(camera:Camera):void{
   const {water:{up},root,scene}=this,eye=camera.globalPosition,o=root.position,ahead=camera.getDirection(Vector3.Forward());
-  const level=this.detail>=SHORES_FROM&&this.levels?this.levels.look({x:eye.x-o.x,y:eye.y-o.y,z:eye.z-o.z},ahead,up,this.clock()):null;
+  let level=this.detail>=SHORES_FROM&&this.levels?this.levels.look({x:eye.x-o.x,y:eye.y-o.y,z:eye.z-o.z},ahead,up,this.clock()):null;
+  if(level===null&&this.rehearsing&&this.detail>=SHORES_FROM)level=(eye.x-o.x)*up.x+(eye.y-o.y)*up.y+(eye.z-o.z)*up.z-1;
   this.drawing=level!==null;if(level===null){this.camera.position.copyFrom(eye);return;}
   const down=2*(eye.x*up.x+eye.y*up.y+eye.z*up.z-(o.x*up.x+o.y*up.y+o.z*up.z)-level),c=this.camera;
   c.position.set(eye.x-up.x*down,eye.y-up.y*down,eye.z-up.z*down);c.upVector.copyFrom(camera.getDirection(Vector3.Up()));c.setTarget(c.position.add(ahead));c.fov=camera.fov;c.fovMode=camera.fovMode;c.maxZ=SHORE_REACH_M+400;
@@ -90,6 +91,7 @@ export class WaterPicture {
   for(const mesh of near){if(mesh.isDisposed()||!mesh.isEnabled()||!mesh.isVisible)continue;if(mesh.hasThinInstances||mesh.alwaysSelectAsActiveMesh){drawn.push(mesh);continue;}mesh.computeWorldMatrix();if(mesh.isInFrustum(planes))drawn.push(mesh);}
   return drawn;
  }
+ /** While the drive is being made ready the shores are drawn without any water in view: the graphics card then builds what the first lake would else make it stop for. */rehearsing=false;
  private listed=-99;private clock():number{return performance.now()/1000;}
  private drop():void{
   this.water.showPicture(null,null);const {picture}=this;if(!picture)return;this.picture=null;this.source=null;if(this.back){/* A layer throws its texture away with itself: the far view is not ours. */this.back.texture=null;this.back.dispose();this.back=null;}

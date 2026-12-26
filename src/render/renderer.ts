@@ -260,7 +260,7 @@ export class GameRenderer {
  warmup(restoredActorBudget?:RestoredVisualBudget,startupMark?:(phase:string)=>void){
   if(this.warmupTask)return this.warmupTask;
   const signal=this.preparationAbort.signal;if(this.disposed||signal.aborted)return Promise.reject(new Error('Renderer preparation was cancelled.'));
-  this.warming=true;
+  this.warming=this.waterPicture.rehearsing=true;
   let stopObserving=()=>{};
   const assertLive=()=>{if(this.disposed||signal.aborted)throw new Error('Renderer preparation was cancelled.');};
   let cancel:()=>void=()=>undefined;
@@ -288,7 +288,7 @@ export class GameRenderer {
    // actually signals. Chromium's finish() is only a flush, not this barrier.
    if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl,assertLive);startupMark?.('warmup:fence-ready');this.frameQueue?.clear();}
   });
-  const task=Promise.race([preparing,cancelled]).finally(()=>{stopObserving();signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=false;this.warmupTask=null;}});this.warmupTask=task;return task;
+  const task=Promise.race([preparing,cancelled]).finally(()=>{stopObserving();signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=this.waterPicture.rehearsing=false;this.warmupTask=null;}});this.warmupTask=task;return task;
  }
  private readonly preparedPasses=new WeakMap<CockpitMirrors,number>();
  /** Exercise reversed winding, clip planes and the actual samples before the clock
