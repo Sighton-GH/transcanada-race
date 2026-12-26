@@ -98,26 +98,46 @@ export function fillTree(list:Float32Array,i:number,ground:ForestGround):ForestT
 /** How tall a tree is drawn, metres. */
 export const drawnHeight=(t:ForestTree):number=>TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M;
 
+/** One allocation per tile. A prefix of its quads is drawn as the tile grows. */
+function cardStorage(n:number){
+ const indices=n<16384?new Uint16Array(n*6):new Uint32Array(n*6);
+ for(let i=0;i<n;i++){
+  const v=i*4,j=i*6;
+  indices[j]=indices[j+3]=v;indices[j+1]=v+1;indices[j+2]=indices[j+4]=v+2;indices[j+5]=v+3;
+ }
+ return {position:new Float32Array(n*12),size:new Float32Array(n*16),dress:new Float32Array(n*16),tone:new Float32Array(n*16),indices,
+  box:{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]}};
+}
+type Cards=ReturnType<typeof cardStorage>;
 /** Vertex numbers of the far cards of some trees, four corners each, around `anchor`. */
 export function farCards(trees:readonly ForestTree[],look:SceneryLook,anchor:{x:number;y:number;z:number}){
- const n=trees.length,position=new Float32Array(n*12),size=new Float32Array(n*16),dress=new Float32Array(n*16),tone=new Float32Array(n*16),indices=new Uint32Array(n*6),box={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
- trees.forEach((t,i)=>{
+ const cards=cardStorage(trees.length);
+ writeCards(cards,0,trees,look,anchor);
+ return cards;
+}
+function writeCards(cards:Cards,first:number,trees:readonly ForestTree[],look:SceneryLook,anchor:{x:number;y:number;z:number}){
+ const {position,size,dress,tone,box:{min,max}}=cards;
+ for(let k=0;k<trees.length;k++){
+  const t=trees[k]!,i=first+k;
   const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,wear=treeDress(t.species,look,t.own,t.aboveSeaM,t.lon,t.lat),bare=wear.bare&&row.bare!==null,view=t.own*2%1<.5?0:1;
   const tile=(bare?TREE_SHEET.species*2+row.bare!*2:t.model*2)+view,mirror=fraction(t.own*5.3)<.5?-1:1,w=row.widthM*scale*t.widthScale,h=row.heightM*scale;
-  const x=t.x-anchor.x,y=t.y-anchor.y-.1*scale-.12,z=t.z-anchor.z;
+  const x=t.x-anchor.x,y=t.y-anchor.y-.1*scale-.12,z=t.z-anchor.z,shade=ownTone(t);
   for(let c=0;c<4;c++){
-   position.set([x,y,z],(i*4+c)*3);size.set([w,h,mirror*(tile+1),c+Math.min(.99,t.own)],(i*4+c)*4);dress.set(wear.look,(i*4+c)*4);tone.set(ownTone(t),(i*4+c)*4);
+   const v=(i*4+c)*3,o=(i*4+c)*4;
+   position[v]=x;position[v+1]=y;position[v+2]=z;
+   size[o]=w;size[o+1]=h;size[o+2]=mirror*(tile+1);size[o+3]=c+Math.min(.99,t.own);
+   dress.set(wear.look,o);tone.set(shade,o);
   }
-  indices.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);
-  box.min=[Math.min(box.min[0]!,x-w/2),Math.min(box.min[1]!,y),Math.min(box.min[2]!,z-w/2)];box.max=[Math.max(box.max[0]!,x+w/2),Math.max(box.max[1]!,y+h),Math.max(box.max[2]!,z+w/2)];
- });
- return {position,size,dress,tone,indices,box};
+  min[0]=Math.min(min[0]!,x-w/2);min[1]=Math.min(min[1]!,y);min[2]=Math.min(min[2]!,z-w/2);
+  max[0]=Math.max(max[0]!,x+w/2);max[1]=Math.max(max[1]!,y+h);max[2]=Math.max(max[2]!,z+w/2);
+ }
 }
 /** Own light (half is 1), warmth (half is neutral), crowding, height above the sea / 4000 m. */
 function ownTone(t:ForestTree):[number,number,number,number]{return [.5*(.8+.34*fraction(t.own*23.3)),.5+(fraction(t.own*41.7)-.5)*.7,t.crowd,clamp(t.aboveSeaM/4000,0,1)];}
 
-/** `sizes`: once one of its trees has fallen, the numbers of its `treeSize`. */
-interface FarBatch {readonly mesh:Mesh;count:number;sizes?:Float32Array}
+/** A staged tile owns writable cards. Planted trees need writable sizes only once a tree falls. */
+interface FarBatch {readonly mesh:Mesh;count:number;sizes?:Float32Array;cards?:Cards}
+const CARD_FIELDS=[[VertexBuffer.PositionKind,'position',12],['treeSize','size',16],['treeLook','dress',16],['treeTone','tone',16]] as const;
 /** The drawn-only forest of a tile, in parts that each hold trees from all over it: a lighter level draws fewer parts, and one part is made a frame. */
 interface FillTile {readonly list:Float32Array;readonly ground:ForestGround;readonly parts:{trees:ForestTree[];batch:FarBatch;bounds:TreeBounds}[]}
 export const FILL_PARTS=10;
@@ -151,13 +171,17 @@ export class Forest {
    else this.grounded.delete(t);
    card(angle);if(fall)this.leaning.set(t,angle);else this.leaning.delete(t);if(!fall||was===undefined)this.at=null;
   };
-  const inBatch=(batch:FarBatch,i:number,t:ForestTree,fall:Fall|undefined)=>lean(t,fall,()=>{leanCard(this.sizes(batch),i,drawnHeight(t),fall);cards.add(batch);});
+  const inBatch=(batch:FarBatch,i:number,t:ForestTree,fall:Fall|undefined)=>lean(t,fall,()=>{
+   const sizes=this.sizes(batch);leanCard(sizes,i,drawnHeight(t),fall);
+   if(batch.cards)this.uploadCards(batch.mesh,'treeSize',sizes,i*16,(i+1)*16);
+   else cards.add(batch);
+  });
   this.plantedTrees.forEach((t,i)=>{const fall=t.source&&falls.get(t.source);if(fall||this.leaning.has(t))inBatch(this.planted,i,t,fall);});
   for(const [list,down] of landFalls){
    const tile=[...this.tiles.values()].find(t=>t.list===list),n=Math.floor(list.length/FILL_STRIDE);
    for(const [i,fall] of down){
     const k=tile?tile.parts.findIndex((_,k)=>i<Math.floor(n*(k+1)/FILL_PARTS)):-1;
-    if(k>=0){const part=tile!.parts[k]!,at=i-Math.floor(n*k/FILL_PARTS);inBatch(part.batch,at,part.trees[at]!,fall);}
+    if(k>=0){const part=tile!.parts[k]!,at=i-Math.floor(n*k/FILL_PARTS);inBatch(part.batch,i,part.trees[at]!,fall);}
     else{const t=this.close.treeAt(list,i);if(t)lean(t,fall,()=>this.close.lean(t,fall));}
    }
   }
@@ -234,19 +258,70 @@ export class Forest {
  get meshes():Mesh[]{return [this.planted.mesh,this.shadowMesh];}
  get materials():StandardMaterial[]{return [this.farMaterial,this.plantedMaterial,this.nearMaterial,this.shadowMaterial];}
  /** Trees now standing in the drawn-only forest, and near models in view range (diagnostics). */
- get counts(){return {close:this.close.count,fill:[...this.tiles.values()].reduce((n,t)=>n+t.parts.reduce((m,p)=>m+p.batch.count,0),0),near:this.nearCount};}
+ get counts(){return {close:this.close.count,fill:[...this.tiles.values()].reduce((n,t)=>n+t.parts.reduce((m,p)=>m+p.trees.length,0),0),near:this.nearCount};}
  private nearCount=0;
  /** Whether a tree has its near model now (diagnostics and tests). */
  hasModel(tree:ForestTree):boolean{return this.nearAt.has(tree);}
  private batch(name:string):FarBatch{const mesh=new Mesh(name,this.scene);mesh.parent=this.parent;mesh.material=this.farMaterial;mesh.isPickable=false;mesh.receiveShadows=false;mesh.setEnabled(false);return {mesh,count:0};}
+ private install(batch:FarBatch,cards:Cards,staged:boolean):void{
+  const {mesh}=batch,engine=this.scene.getEngine();
+  batch.sizes=staged?cards.size:undefined;batch.cards=staged?cards:undefined;
+  for(const [kind,field,stride] of CARD_FIELDS)mesh.setVerticesBuffer(new VertexBuffer(engine,cards[field],kind,staged,false,stride/4));
+  mesh.setIndices(cards.indices);
+  this.showCards(batch,cards);
+ }
+ private showCards({mesh,count}:FarBatch,{box}:Cards):void{
+  mesh.subMeshes[0]!.indexCount=count*6;
+  // The vertices themselves are at ground level. Include the crowns the vertex shader raises above them.
+  const bounds=new BoundingInfo(Vector3.FromArray(box.min),Vector3.FromArray(box.max),mesh.computeWorldMatrix());
+  mesh.setBoundingInfo(bounds);mesh.subMeshes[0]!.setBoundingInfo(bounds);
+  mesh.setEnabled(true);
+ }
  private fill(batch:FarBatch,trees:readonly ForestTree[]):void{
-  const {mesh}=batch;batch.count=trees.length;mesh.setEnabled(trees.length>0);if(!trees.length)return;
-  const first=trees[0]!,anchor={x:first.x,y:first.y,z:first.z},cards=farCards(trees,this.look,anchor),engine=this.scene.getEngine();
-  mesh.position.set(anchor.x,anchor.y,anchor.z);
-  batch.sizes=undefined;for(const t of trees)this.leaning.delete(t);this.seenFall=-1;
-  mesh.setVerticesData(VertexBuffer.PositionKind,cards.position,false,3);
-  for(const [kind,data] of [['treeSize',cards.size],['treeLook',cards.dress],['treeTone',cards.tone]] as const)mesh.setVerticesBuffer(new VertexBuffer(engine,data,kind,false,false,4));
-  mesh.setIndices(cards.indices);mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(cards.box.min),Vector3.FromArray(cards.box.max)));
+  const {mesh}=batch;batch.count=trees.length;if(!trees.length){mesh.setEnabled(false);return;}
+  const first=trees[0]!;mesh.position.set(first.x,first.y,first.z);
+  for(const t of trees)this.leaning.delete(t);this.seenFall=-1;
+  this.install(batch,farCards(trees,this.look,mesh.position),false);
+ }
+ /** Parts of a tile are shuffled across the same ground. Keep the small growth jobs but draw their contiguous
+  * prefix together. The slot in the tile also remains the slot in the buffer, including for a falling tree. */
+ private append(batch:FarBatch,trees:readonly ForestTree[],capacity:number):void{
+  if(!trees.length)return;
+  const {mesh,cards,count}=batch;
+  batch.count+=trees.length;this.seenFall=-1;
+  if(!cards){
+   const first=trees[0]!;mesh.position.set(first.x,first.y,first.z);
+   const storage=cardStorage(capacity);
+   writeCards(storage,0,trees,this.look,mesh.position);
+   this.install(batch,storage,true);return;
+  }
+  writeCards(cards,count,trees,this.look,mesh.position);
+  for(const [kind,field,stride] of CARD_FIELDS)this.uploadCards(mesh,kind,cards[field],count*stride,batch.count*stride);
+  this.showCards(batch,cards);
+ }
+ /** Keep Babylon's CPU copies for device restoration and tree falls. VertexBuffer.updateDirectly discards
+  * that copy on a partial update, so send the just-written slice to the engine's underlying buffer. */
+ private uploadCards(mesh:Mesh,kind:string,data:Float32Array,start:number,end:number):void{
+  this.scene.getEngine().updateDynamicVertexBuffer(mesh.getVertexBuffer(kind)!.getBuffer()!,data.subarray(start,end),start*4);
+ }
+ /** A season or quality change retains the already grown prefix and adjusts its allocation to the new level. */
+ private rebuild(tile:FillTile):void{
+  const batch=tile.parts.at(-1)?.batch;if(!batch?.cards)return;
+  const cards=cardStorage(Math.floor(tile.list.length/FILL_STRIDE*this.wantedParts/FILL_PARTS));
+  batch.count=0;
+  for(const {trees} of tile.parts){
+   writeCards(cards,batch.count,trees,this.look,batch.mesh.position);
+   for(const t of trees)this.leaning.delete(t);
+   batch.count+=trees.length;
+  }
+  this.seenFall=-1;this.install(batch,cards,true);
+ }
+ private trim(tile:FillTile,parts:number):void{
+  let last=tile.parts[parts-1]?.batch;
+  for(const {batch} of tile.parts.splice(parts)){
+   if(batch!==last)batch.mesh.dispose();
+   last=batch;
+  }
  }
  setUp(up:{x:number;y:number;z:number}):void{this.state.lean={x:up.x/up.y,z:up.z/up.y};}
  private fallen=0;
@@ -257,7 +332,7 @@ export class Forest {
  /** The planted trees now drawn (world.ts chooses them by the tree budget), and how far they reach around the camera until the next choice, metres (0: all of them are drawn). */
  setPlanted(trees:readonly ForestTree[],reachM=0):void{this.plantedTrees=trees;this.state.plantedReachM=reachM;this.fill(this.planted,trees);this.at=null;}
  addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
- removeTile(id:string):void{this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;for(const part of tile.parts)part.batch.mesh.dispose();this.tiles.delete(id);this.at=null;}
+ removeTile(id:string):void{this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;this.trim(tile,0);this.tiles.delete(id);this.at=null;}
  private get wantedParts():number{return Math.round(FOREST_LEVELS[this.detail]!.fill*FILL_PARTS);}
  /** Makes missing parts of the forest, for a few milliseconds a frame. */
  private growFill():void{
@@ -265,13 +340,15 @@ export class Forest {
   for(const [id,tile] of this.tiles)while(tile.parts.length<parts){
    if(!remaining--||performance.now()-start>3)return;
    const n=Math.floor(tile.list.length/FILL_STRIDE),k=tile.parts.length,trees:ForestTree[]=[];for(let i=Math.floor(n*k/FILL_PARTS);i<Math.floor(n*(k+1)/FILL_PARTS);i++)trees.push(fillTree(tile.list,i,tile.ground));
-   const batch=this.batch(`forest-tile-${id}-${k}`);this.fill(batch,trees);tile.parts.push({trees,batch,bounds:treeBounds(trees)});this.close.redo();if(tile.parts.length===parts||k===0)this.at=null;
+   // Before the first tree there is no anchor. Empty parts remain disabled.
+   const prev=tile.parts.at(-1)?.batch,batch=prev?.cards?prev:this.batch(`forest-tile-${id}-${k}`);
+   this.append(batch,trees,Math.floor(n*parts/FILL_PARTS));tile.parts.push({trees,batch,bounds:treeBounds(trees)});this.close.redo();if(tile.parts.length===parts||k===0)this.at=null;
   }
  }
- private redress():void{this.fill(this.planted,this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)this.fill(part.batch,part.trees);this.at=null;this.close.redo();}
+ private redress():void{this.fill(this.planted,this.plantedTrees);for(const tile of this.tiles.values())this.rebuild(tile);this.at=null;this.close.redo();}
  setDetail(detail:number):void{
   const next=clamp(Math.round(detail),0,FOREST_LEVELS.length-1),changed=next!==this.detail;this.detail=next;this.loadSheets(next<3);this.verge.setDetail(next);if(!changed)return;
-  for(const tile of this.tiles.values())for(const part of tile.parts.splice(this.wantedParts))part.batch.mesh.dispose();this.at=null;this.close.redo();
+  for(const tile of this.tiles.values()){this.trim(tile,this.wantedParts);this.rebuild(tile);}this.at=null;this.close.redo();
  }
  /** Season, and the place the snow line is taken at. */
  setLook(look:SceneryLook,lon:number,lat?:number):void{
