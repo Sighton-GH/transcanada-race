@@ -1,0 +1,6 @@
+124 intervals, mean ms 108.76 over 20 ms 124
+Recent p99 / p99.9 ms 219.56 437.15 mean sampler ms 0.0423
+Worst km by stall count [ [ 60, 78 ], [ 61, 46 ] ] Likely causes [ [ 'draw', 99 ], [ 'unattributed', 14 ], [ 'simulation', 11 ] ]
+Minute, mean ms, last JS heap MB
+0 108.76 0.0
+Failures, warnings and pauses [] Marks []

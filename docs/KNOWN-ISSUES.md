@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Frame budget and tab memory (G08, G16, G24, G31)
+
+The 144 Hz goal remains open. Low exceeded the 700 MB target in Chromium software rendering. The simulation interrupted before a sustained browser memory measurement. Next run the production preview on an isolated Linux Chromium machine with hardware acceleration and run `node scripts/tab-memory.mjs Extreme 3600`, then Low. Check the per-process totals against snapshots, repeat the same road in reverse and reopen a replay. The script flags growth over 32 MB across rising five-minute lows and between minutes ten and sixty. It counts browser overhead and excludes the whole GPU process, so use separate tools for an exact RAM split. The recorder's JS heap field is not whole-tab memory.
+
 ## Camera and performance follow-up (G08, G16, G31)
 
 The 75 Hz Extreme target at 2560 × 1440 remains open. Watch draw work did not improve in the short CPU runs. Recheck on the RTX 5060 with `?diagnostics=speed` at km 60 and km 300, including a long drive for memory. Compare the mirrors at a quality change and after crossing a tile seam. Check zoom at the route start, over bridges and around hills. The camera has no collision avoidance and the beginning of the road is visible from above at Horseshoe Bay.

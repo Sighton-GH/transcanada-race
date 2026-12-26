@@ -2,6 +2,12 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Local diagnostics, RAM and road downloads (G08, G16, G24, G31)
+
+Work from speed-and-camera `6cb2b9b9cf0ea4030c32a9fb9b5db6b36fe6eef1`. Code tree at `a586210`. Node 24.22.3. The Chromium 143 SwiftShader check at 860 × 550 Low opened the production game, drove 7.57 m, hit the stall guard, saved from Pause, reloaded, turned recording off in Settings and saved again. All 156 original entries were present and identical at the start of the second file. Non-GPU process PSS was 969 MB at menu and 1,018 MB at driving start. Includes browser services. The graphics process was separate. No hour-long result.
+
+The sample and reader output under `evidence/performance-network` are from a separate km 60 CPU probe, not hardware measurements. See `docs/DIAGNOSTICS.md`. All 432 current road packages (105,511,071 compressed bytes) were checked and reread with no network fallback using a memory-backed Cache API test double. Physical storage, routing through a dropped connection, full visual checks and release proof remain open.
+
 ## Camera changes and frame work, 26 December 2026
 
 G08, G16, G31. Branch `codex/speed-and-camera` combines the mouse controls and the drive probe on main `f7cb7c7`. The camera key and autopilot handback leave the simulation timer, held keys and countdown alone. Loading prepares the seat and examples of the loaded materials in their real passes. Leaving the seat restores the ordinary glass and keeps its inactive targets until the menu or a car change. The shadow switch is local to the mirror pass using Babylon 9.38.1's backing field. The engine keeps compiled effects across streamed mesh disposal. Check that field and the pass tests on Babylon upgrades.
