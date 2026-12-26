@@ -12,13 +12,17 @@ it('skips distant grass tiles without revisiting their ground points, including 
   const verge = new Verge(scene, new TransformNode('root', scene), {} as ForestState);
   const rows = 100, points = new Float32Array(VERGE_COLUMNS * rows * VERGE_STRIPS * 3).fill(NaN);
   // Only the last row pair has ground, and the preferred centre by the shoulder is missing.
+  // Use the last strip, so an overrun would read beyond the end of the tile.
   for (let r = rows - 2; r < rows; r++) for (let c = 3; c < VERGE_COLUMNS; c++) {
-    points.set([8 + VERGE_OFFSETS_M[c]!, 0, r * VERGE_ROW_M], (r * VERGE_COLUMNS + c) * 3);
+    points.set([8 + VERGE_OFFSETS_M[c]!, 0, r * VERGE_ROW_M], (((VERGE_STRIPS - 1) * rows + r) * VERGE_COLUMNS + c) * 3);
   }
   let reads = 0;
   const tracked = new Proxy(points, {
     get(target, key) {
-      if (typeof key === 'string' && !Number.isNaN(Number(key))) reads++;
+      if (typeof key === 'string' && !Number.isNaN(Number(key))) {
+        if (Number(key) >= target.length) throw new Error('Read past the final grass row');
+        reads++;
+      }
       return Reflect.get(target, key, target);
     },
   });

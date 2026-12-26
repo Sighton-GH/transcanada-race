@@ -84,7 +84,7 @@ function stripCentres(points:Float32Array,rows:number,step:number,bounds:TreeBou
  const n=Math.ceil((rows-1)/step),centres=new Float32Array(VERGE_STRIPS*n*2).fill(NaN);
  for(let s=0;s<VERGE_STRIPS;s++)for(let c=0;c<n;c++){
   const first=s*rows+c*step,last=s*rows+Math.min(rows-1,(c+1)*step);
-  let at=step===BLADE_ROWS?((first+BLADE_ROWS/2)*VERGE_COLUMNS+2)*3:-1;
+  let at=step===BLADE_ROWS?(Math.min(last,first+BLADE_ROWS/2)*VERGE_COLUMNS+2)*3:-1;
   if(at<0||Number.isNaN(points[at]!)){
    const end=(last+1)*VERGE_COLUMNS*3;
    at=first*VERGE_COLUMNS*3;
