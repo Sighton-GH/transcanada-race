@@ -30,7 +30,7 @@ async function driving() {
 const paused = async () => { if (game.mode !== 'paused' || game.ui.modal !== 'pause') { await driving(); await game.action('pause'); } };
 const page = (name: string, from = menu) => async () => { if (game.ui.modal === name && from === menu && game.mode === 'menu') return; await from(); await game.action(name === 'start' ? 'new' : name); };
 const SCREENS: Record<string, () => Promise<unknown>> = {
-  'main menu': menu, 'new drive': page('start'), garage: async () => { await page('garage')(); document.querySelector<HTMLElement>('.tabs [data-tab="cars"]:not([aria-current])')?.click(); }, settings: async () => { await page('settings')(); if (game.settings.fov === 65) game.settings.fov = 80; }, controls: page('controls'), 'saved drive': page('saves'), credits: page('credits'),
+  'main menu': menu, 'new drive': page('start'), garage: async () => { await page('garage')(); document.querySelector<HTMLElement>('.tabs [data-tab="cars"]:not([aria-current])')?.click(); }, settings: async () => { await page('settings')(); document.querySelector<HTMLElement>('.tabs [data-tab="graphics"]:not([aria-current])')?.click(); if (game.settings.fov === 65) game.settings.fov = 80; }, controls: page('controls'), 'saved drive': page('saves'), credits: page('credits'),
   driving, 'pause menu': paused, 'photo mode': async () => { if (game.mode !== 'photo') { await driving(); await game.action('photo'); } }, replay: async () => { if (game.mode !== 'replay') { await paused(); await game.action('replay'); } },
 };
 /** The buttons a player can press now. One that is already chosen, or that has to be held, is left out. */

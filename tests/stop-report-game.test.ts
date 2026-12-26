@@ -37,13 +37,15 @@ it('says why the drive stopped for each kind of stop, and forgets it when the dr
 }, 60_000);
 
 it('writes the same facts into the recording as the pause menu shows, and nothing at all while recording is off', async () => {
-  const sent: any[] = []; vi.stubGlobal('Worker', class { postMessage(data: unknown) { sent.push(data); } terminate() {} });
+  const sent: { event?: string; value?: unknown }[] = [];
+  // The road has a worker of its own; only the recording's counts here.
+  vi.stubGlobal('Worker', class { constructor(_url: URL, private readonly options?: WorkerOptions) {} postMessage(data: { event?: string }) { if (this.options?.name === 'diagnostics') sent.push(data); } terminate() {} });
   const { game } = await realGame(); await game.action('new'); document.querySelector<HTMLSelectElement>('#start-mode')!.value = 'free-drive'; await game.action('begin'); await drive(game, 60);
   game.stopFor('road-timeout', 'The road ahead did not finish loading.'); expect(sent).toHaveLength(0); await game.action('resume');
   game.logbook.toggle(true); await game.action('camera'); await drive(game, 2); game.stopFor('road-timeout', 'The road ahead did not finish loading.');
   const events = sent.filter(entry => entry?.event); expect(events.map(entry => entry.event)).toEqual(expect.arrayContaining(['start', 'note', 'pause', 'stop']));
-  expect(events.find(entry => entry.event === 'pause').value).toBe('road-timeout'); expect(events.find(entry => entry.event === 'stop').value).toBe(details()); expect(details()).toMatch(/Recording of diagnostics: on/);
-  expect(events.some(entry => entry.event === 'note' && /camera changed/.test(entry.value))).toBe(true);
+  expect(events.find(entry => entry.event === 'pause')?.value).toBe('road-timeout'); expect(events.find(entry => entry.event === 'stop')?.value).toBe(details()); expect(details()).toMatch(/Recording of diagnostics: on/);
+  expect(events.some(entry => entry.event === 'note' && /camera changed/.test(String(entry.value)))).toBe(true);
   // Nobody is named in it: no page address, no key that was pressed.
   expect(JSON.stringify(sent)).not.toMatch(/https?:|Key[A-Z]"\s*,\s*"at/);
   await game.action('resume'); game.logbook.toggle(false); sent.length = 0; game.pause(); expect(sent).toHaveLength(0);

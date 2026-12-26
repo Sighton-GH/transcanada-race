@@ -27,7 +27,7 @@ export async function roadBytes(road:Road,load:()=>Promise<Response>,signal?:Abo
       const hit=await soon(cache.match(url(road)));
       if(hit){
         try{return await soon(checked(hit,road,signal));}
-        catch{signal?.throwIfAborted();void cache.delete(url(road)).catch(()=>undefined);}
+        catch{signal?.throwIfAborted();await soon(Promise.resolve(cache.delete(url(road))));}
       }
     }catch{
       signal?.throwIfAborted();
