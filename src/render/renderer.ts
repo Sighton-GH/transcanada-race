@@ -148,7 +148,7 @@ export class GameRenderer {
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy',freshCanvas?:()=>HTMLCanvasElement):Promise<GameRenderer>{
   let engine:AbstractEngine|undefined,api='WebGL 2',reason='',touched=false;
   // On phones and tablets Auto takes WebGL 2, the path every check of this game has run on; WebGPU stays a choice.
-  if(settings.api!=='webgl2'&&!(settings.api==='auto'&&isMobileDevice())&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){touched=true;const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance',...DEPTH_OPTIONS});try{await gpu.initAsync();
+  if(settings.api!=='webgl2'&&!(settings.api==='auto'&&isMobileDevice())&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){touched=true;const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance',...DEPTH_OPTIONS,deviceDescriptor:{requiredFeatures:['timestamp-query']}});try{await gpu.initAsync();
    // Keep each draw's recorded commands and send them again while its mesh, buffers, material and pipeline are the same. Babylon checks all of them before it does.
    gpu.compatibilityMode=false;engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
   if(!engine){

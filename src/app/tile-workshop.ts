@@ -1,3 +1,4 @@
+import {events} from '../diagnostics/events';
 /**
  * Prepares road tiles in a Web Worker: download, checks, decoding, earthworks, buildings, signs, trees and the
  * render buffers, so none of it holds up a frame. The worker (tile-workshop-host.ts) runs the very same installer
@@ -110,6 +111,8 @@ export class TileWorkshop {
     if (signal.aborted) return Promise.reject(new DOMException('Tile preparation cancelled', 'AbortError'));
     if (this.state !== 'ready') return Promise.resolve(null);
     const id = this.nextId++;
+    const started=performance.now();
+    events.record?.(type,tileId);
     return new Promise((resolve, reject) => {
       const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel); this.waiting.delete(id); };
       const cancel = () => {
@@ -121,6 +124,7 @@ export class TileWorkshop {
       signal.addEventListener('abort', cancel, { once: true });
       this.waiting.set(id, { settle: reply => {
         finish();
+        events.record?.(reply?.type==='done'?'loaded':'failed',[tileId,performance.now()-started]);
         if (reply?.type === 'failed') {
           // Keep the kind of failure: the coordinator repeats a download that failed for a passing reason.
           reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));

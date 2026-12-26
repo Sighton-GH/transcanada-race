@@ -1,0 +1,175 @@
+import '@babylonjs/core/Engines/AbstractEngine/abstractEngine.timeQuery';
+import '@babylonjs/core/Engines/Extensions/engine.query';
+import type {GameRenderer} from '../render/renderer';
+import type {CampaignState} from '../race';
+import type {Settings} from '../app/settings';
+import type {FrameSample} from '../ui/speed-readout';
+import {carriagewayLayout} from '../world/carriageway';
+import {events} from './events';
+import {stride} from './journal';
+
+const key='tcr-record-v1';
+type Timers=GameRenderer['engine'] & {
+  enableGPUTimingMeasurements?:boolean;
+  gpuTimeInFrameForMainPass?:{counter:{current:number}};
+  getInfo?:()=>unknown;
+};
+export class Recorder {
+  active=false;
+  lateral=0;
+  width=0;
+  private layout?:ReturnType<typeof carriagewayLayout>;
+  private lastWidth=0;
+  private lastPolice='';
+  private lastView='';
+  private lane(){
+    if(!this.width)return 0;
+    if(!this.layout||this.lastWidth!==this.width){
+      this.lastWidth=this.width;
+      this.layout=carriagewayLayout(this.width);
+    }
+    const l=this.layout;
+    if(this.lateral>l.rightEdgeM||this.lateral<l.leftEdgeM)return 0;
+    return Math.min(l.lanes,1+Math.floor((l.rightEdgeM-this.lateral)/l.laneWidthM));
+  }
+  private worker?:Worker;
+  private badge?:HTMLElement;
+  private rows=new Float64Array(0);
+  private used=0;
+  private previous=0;
+  private pressed=0;
+  private mark=false;
+  private context='';
+  private shaders=0;
+  private engine?:Timers;
+  private detach?:()=>void;
+  private observer?:PerformanceObserver;
+  private nextFlush=0;
+  private volatile=false;
+  constructor(private signal:AbortSignal,private notify:(message:string)=>void){
+    let enabled=false;
+    try{enabled=localStorage.getItem(key)==='1';}catch{/* Private browsing. */}
+    if(enabled||new URLSearchParams(location.search).get('diagnostics')==='log')this.toggle(true);
+    document.addEventListener('keydown',e=>{
+      if(!this.active||e.repeat)return;
+      if(e.code==='F8'){e.preventDefault();this.mark=true;}
+      else this.pressed=e.timeStamp;
+    },{signal});
+    window.addEventListener('error',e=>this.event('error',e.lineno),{signal});
+    window.addEventListener('unhandledrejection',()=>this.event('rejection'),{signal});
+    window.addEventListener('pagehide',()=>this.flush(),{signal});
+    signal.addEventListener('abort',()=>{this.stop();this.worker?.terminate();});
+  }
+  private open(){
+    if(this.worker)return this.worker;
+    try{
+      const worker=new Worker(new URL('./journal.worker.ts',import.meta.url),{type:'module',name:'diagnostics'});
+      worker.onmessage=({data})=>{
+        if(data==='volatile'){this.volatile=true;this.show();return;}
+        const link=document.createElement('a');
+        link.download='drive-diagnostics.json';
+        link.href=URL.createObjectURL(data);
+        link.click();
+        setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+      };
+      worker.onerror=()=>{this.stop();this.worker=undefined;this.notify('Diagnostics worker unavailable.');};
+      return this.worker=worker;
+    }catch{this.notify('Diagnostics worker unavailable.');}
+  }
+  private show(){
+    if(this.badge)this.badge.textContent=this.volatile?'● REC · memory only':'● REC · F8';
+  }
+  toggle(on:boolean){
+    if(on===this.active)return;
+    if(on&&!this.open())return;
+    try{localStorage.setItem(key,on?'1':'0');}catch{this.notify('Recording choice lasts for this tab only.');}
+    if(!on){this.stop();return;}
+    this.active=true;
+    this.rows=new Float64Array(256*stride);
+    this.badge=document.createElement('aside');
+    this.badge.style.cssText='position:fixed;right:8px;top:8px;z-index:9999;background:#240911dd;color:white;padding:4px 8px;font:12px monospace;pointer-events:none';
+    this.show();document.body.append(this.badge);
+    events.record=(name,value)=>this.event(name,value);
+    this.event('start',{browser:navigator.userAgent,screen:[screen.width,screen.height,devicePixelRatio]});
+    if(typeof PerformanceObserver!=='undefined'){
+      this.observer=new PerformanceObserver(list=>{
+        for(const entry of list.getEntries() as PerformanceResourceTiming[]){
+          if(entry.transferSize)this.event('transfer',[entry.transferSize,entry.duration,entry.responseStart-entry.startTime]);
+        }
+      });
+      this.observer.observe({type:'resource'});
+    }
+  }
+  private stop(){
+    this.flush();this.active=false;this.badge?.remove();this.observer?.disconnect();
+    this.detach?.();this.engine=undefined;this.detach=undefined;
+    this.rows=new Float64Array(0);this.previous=this.pressed=0;this.mark=false;this.context='';this.nextFlush=this.shaders=0;
+    delete events.record;
+  }
+  event(event:string,value?:unknown){
+    if(this.active)this.worker?.postMessage({at:Date.now(),event,value});
+  }
+  pause(reason:string){
+    this.event('pause',reason);this.flush();this.previous=this.pressed=0;this.mark=false;
+  }
+  private flush(){
+    if(this.used)this.worker?.postMessage({rows:this.rows,used:this.used});
+    this.used=0;
+  }
+  save(){this.flush();this.open()?.postMessage('save');}
+  private attach(r:GameRenderer){
+    this.detach?.();
+    const engine:Timers=this.engine=r.engine;
+    const shader=engine.onBeforeShaderCompilationObservable.add(()=>this.shaders++);
+    const timer=!!engine.getCaps().timerQuery;
+    if(timer){
+      if(r.api==='WebGPU')engine.enableGPUTimingMeasurements=true;
+      else engine.captureGPUFrameTime(true);
+    }
+    this.event('renderer',{api:r.api,adapter:engine.getInfo?.(),timer});
+    this.detach=()=>{
+      engine.onBeforeShaderCompilationObservable.remove(shader);
+      if(timer&&!engine.isDisposed){
+        if(r.api==='WebGPU')engine.enableGPUTimingMeasurements=false;
+        else engine.captureGPUFrameTime(false);
+      }
+    };
+  }
+  sample(t:FrameSample,r:GameRenderer,c:CampaignState,speed:number,settings:Settings,hz:number,release:string){
+    const begin=performance.now();
+    if(this.engine!==r.engine)this.attach(r);
+    const e=this.engine!,now=Date.now(),a=this.rows;
+    if(this.lastPolice!==c.pursuit.stage||this.lastView!==r.cameraMode){
+      this.lastPolice=c.pursuit.stage;this.lastView=r.cameraMode;
+      this.nextFlush=0;
+    }
+    if(now>=this.nextFlush){
+      const context=JSON.stringify({release,settings,seed:c.seed,mode:c.mode,car:c.carId,season:c.season,weather:c.weather.kind,time:c.timeOfDay,view:r.cameraMode,police:c.pursuit.stage,size:[e.getRenderWidth(),e.getRenderHeight()]});
+      if(context!==this.context){this.context=context;this.event('context',JSON.parse(context));}
+      this.nextFlush=now+1000;
+      this.flush();
+    }
+    let i=this.used;
+    a[i++]=now;a[i++]=this.previous?t.atMs-this.previous:0;this.previous=t.atMs;
+    a[i++]=c.progressM;a[i++]=speed;a[i++]=this.lateral;
+    a[i++]=t.clockMs;a[i++]=t.updateMs;a[i++]=t.audioMs;a[i++]=t.drawMs;a[i++]=t.hudMs;
+    a[i++]=e.getCaps().timerQuery?(e.getGPUFrameTimeCounter()?.current??0)/1e6:0;
+    a[i++]=(e.gpuTimeInFrameForMainPass?.counter.current??0)/1e6;
+    a[i++]=e._drawCalls.current;a[i++]=r.scene.getActiveIndices()/3;a[i++]=r.scene.getActiveMeshes().length;
+    a[i++]=((performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize??0)/1e6;
+    a[i++]=this.pressed?begin-this.pressed:0;this.pressed=0;
+    a[i++]=this.shaders;this.shaders=0;
+    a[i++]=c.worldUtcMs/1000;a[i++]=c.traffic.agents.length;a[i++]=c.pursuit.heat;a[i++]=hz;
+    a[i++]=performance.now()-begin;a[i++]=this.width;a[i++]=this.lane();
+    this.used=i;
+    if(this.mark||i===a.length)this.flush();
+    if(this.mark){
+      this.mark=false;
+      const canvas=document.createElement('canvas');canvas.width=240;canvas.height=135;
+      let image='';
+      try{canvas.getContext('2d')?.drawImage(r.canvas,0,0,240,135);image=canvas.toDataURL('image/jpeg',.65);}catch{/* Keep the trace even if readback is blocked. */}
+      this.worker?.postMessage({at:now,event:'mark',metres:c.progressM,image});
+      this.notify('Moment marked.');
+    }
+  }
+}

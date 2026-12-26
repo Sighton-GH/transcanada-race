@@ -53,7 +53,7 @@ export class FramePace {
     return sinceDrawnMs >= (refreshesPerFrame(1000 / this.refreshMs, limitFps) - .5) * this.refreshMs;
   }
 
-  private get screenHz(): number { return 1000 / Math.min(SLOWEST_SCREEN_MS, this.screenMs ?? NORMAL_REFRESH_MS); }
+  get screenHz(): number { return 1000 / Math.min(SLOWEST_SCREEN_MS, this.screenMs ?? NORMAL_REFRESH_MS); }
   /** Whether the limit, and not the screen, sets the frame rate. */
   limits(limitFps: number): boolean { return refreshesPerFrame(this.screenHz, limitFps) > 1; }
   /** The frame rate to judge the computer by: the limit, or less where the screen or even spacing gives less. */
