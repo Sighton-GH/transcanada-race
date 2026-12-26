@@ -43,7 +43,7 @@ import { LandCells } from '../world/land-cells';
 import { stallLimited, withoutWaiting } from '../world/steady-fetch';
 import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
-import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround } from './tile-land';
+import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
@@ -903,10 +903,12 @@ export class WorldStreamingPilot {
             }
             placeTerrainSigns(ownRoute, leases);
             trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true, use);
+            const joins: SectionJoins = { ...(beside.joins?.before ? { before: section.startM - section.offsetM } : {}), ...(beside.joins?.after ? { after: section.endM - section.offsetM } : {}) };
+            if (ground) trunks = clearPastJoins(ownRoute, ground, trunks, [local.startChainage, local.endChainage], joins);
             if (ground && use) {
-              const woods = growWoods(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM);
+              const woods = growWoods(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins);
               ground.mesh = { ...ground.mesh, trees: [...(ground.mesh.trees ?? []), ...woods] };
-              growLand(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM);
+              growLand(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins);
             }
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).

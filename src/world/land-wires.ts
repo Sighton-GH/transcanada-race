@@ -10,6 +10,7 @@
 import type { Vec3 } from './geodesy';
 import { LAND, STREETS } from './land-classes';
 import { landHash as hash, LAND_STEP_M } from './land-map';
+import type { LowWire } from './clear-of-pavement';
 import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
 
 /** Height above the tile's anchor, only where the tile has ground. */
@@ -18,6 +19,8 @@ const STEEL: Rgb = [138, 142, 146], WIRE: Rgb = [58, 60, 64], WOOD: Rgb = [102, 
 /** A line of less than this is carried by wooden poles along roads. */
 export const DISTRIBUTION_KV = 40;
 export const STREET_POLE_STEP_M = 42;
+/** A mapped pole that stands in a drawn road moves at most this far. */
+const POLE_MOVE_M = 12;
 /** Poles are drawn this far from the verge of the highway. */
 const POLE_REACH_M = 430;
 export interface HighwayPole { readonly x: number; readonly z: number; /** Height of the road here, above the tile's anchor. */ readonly roadY: number; readonly dx: number; readonly dz: number; readonly own: boolean; /** The line begins anew here. */ readonly first: boolean }
@@ -45,7 +48,7 @@ function hang(out: ThingBuilder, a: Vec3, b: Vec3, sag: number, steps: number, h
 }
 
 /** Pylons at the line's own points, wires between them hanging in a curve. */
-export function powerLine(out: ThingBuilder, points: readonly { x: number; z: number; y: number | undefined }[], kilovolts: number, anchor: Readonly<Vec3>, ground: Ground, here: (x: number, z: number) => boolean): void {
+export function powerLine(out: ThingBuilder, points: readonly { x: number; z: number; y: number | undefined }[], kilovolts: number, anchor: Readonly<Vec3>, ground: Ground, here: (x: number, z: number) => boolean, lowWire: LowWire): void {
   const large = kilovolts >= 110, high = kilovolts >= 400 ? 46 : kilovolts >= 200 ? 38 : large ? 28 : 17, arm = large ? high * .21 : 1.6, tops: ({ x: number; y: number; z: number }[] | null)[] = [];
   points.forEach((p, k) => {
     const before = points[Math.max(0, k - 1)]!, after = points[Math.min(points.length - 1, k + 1)]!, n = Math.hypot(after.x - before.x, after.z - before.z) || 1, sx = (after.z - before.z) / n, sz = -(after.x - before.x) / n;
@@ -64,6 +67,8 @@ export function powerLine(out: ThingBuilder, points: readonly { x: number; z: nu
   });
   for (let k = 1; k < points.length; k++) {
     const p = tops[k - 1], q = tops[k], mx = (points[k - 1]!.x + points[k]!.x) / 2, mz = (points[k - 1]!.z + points[k]!.z) / 2; if (!p || !q || !here(mx, mz)) continue;
+    const low = (a: Vec3, b: Vec3) => { const span = Math.hypot(b.x - a.x, b.z - a.z), sag = Math.min(14, span * span / 9000), n = Math.max(4, Math.ceil(span / 6)); for (let i = 0; i <= n; i++) { const t = i / n; if (lowWire(a.x + (b.x - a.x) * t + anchor.x, a.y + (b.y - a.y) * t - 4 * sag * t * (1 - t), a.z + (b.z - a.z) * t + anchor.z)) return true; } return false; };
+    if (p.some((a, w) => low(a, q[w]!))) continue;
     out.begin(mx - anchor.x, mz - anchor.z, false);
     p.forEach((a, w) => { const b = q[w]!, span = Math.hypot(b.x - a.x, b.z - a.z), sag = Math.min(14, span * span / 9000), steps = Math.max(2, Math.min(6, Math.round(span / 45))); let from = a; for (let i = 1; i <= steps; i++) { const t = i / steps, to = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - 4 * sag * t * (1 - t), z: a.z + (b.z - a.z) * t }; out.line(from, to, .018, WIRE, true); from = to; } });
   }
@@ -88,12 +93,14 @@ function woodenPole(out: ThingBuilder, p: Pole, y: number, anchor: Readonly<Vec3
   if (seed < .2) out.drum(X + sx * .42, y + p.high - 2.6, Z + sz * .42, .27, 1, [150, 154, 156], [150, 154, 156], .06, 7, 0);
 }
 /** The wires from one pole to the next, or to the edge of the tile when the next stands beyond it. */
-function span(out: ThingBuilder, p: Pole, q: Pole, anchor: Readonly<Vec3>, ground: Ground): void {
+function span(out: ThingBuilder, p: Pole, q: Pole, anchor: Readonly<Vec3>, ground: Ground, lowWire: LowWire): void {
   const mine = p.y !== undefined ? p : q, other = mine === p ? q : p; if (mine.y === undefined) return;
   const length = Math.hypot(q.x - p.x, q.z - p.z); if (length > 130) return;
   let end = { x: other.x, z: other.z, y: other.y, t: 1 } as { x: number; z: number; y: number | undefined; t: number };
   if (other.y === undefined) { const edge = edgeBetween(mine, other, ground); if (!edge) return; end = edge; }
   const sag = length * length / 2600, sx = p.dz, sz = -p.dx, ux = q.dz, uz = -q.dx, near = mine === p ? [sx, sz] as const : [ux, uz] as const, far = mine === p ? [ux, uz] as const : [sx, sz] as const, low = sag * 4 * end.t * (1 - end.t);
+  // A line does not cross a flyover at a car's height.
+  for (let k = 0, n = Math.max(6, Math.ceil(length / 4)); k <= n; k++) { const t = k / n * end.t, y = mine.y + (end.y! - mine.y) * k / n + mine.high + (other.high - mine.high) * t - 4 * sag * t * (1 - t), x = mine.x + (other.x - mine.x) * t, z = mine.z + (other.z - mine.z) * t; if (lowWire(x, y, z) || lowWire(x, y - 4, z)) return; }
   out.begin(mine.x - anchor.x, mine.z - anchor.z, true);
   for (const [off, drop, half, rgb] of [[-1.05, .35, .011, WIRE], [0, -.12, .011, WIRE], [1.05, .35, .011, WIRE], [0, 4, .03, CABLE]] as const) {
     const cx = near[0] + (far[0] - near[0]) * end.t, cz = near[1] + (far[1] - near[1]) * end.t;
@@ -102,17 +109,17 @@ function span(out: ThingBuilder, p: Pole, q: Pole, anchor: Readonly<Vec3>, groun
 }
 const SERVED: ReadonlySet<number> = new Set([LAND.residential, LAND.commercial, LAND.industrial, LAND.civic, LAND.farmyard, LAND.field, LAND.pasture, LAND.orchard, LAND.vineyard, LAND.greenhouses, LAND.nursery, LAND.parking]);
 /** The mapped wooden lines, and the lines that the map leaves out: along the streets and roads of settled land, and along the highway. */
-export function poleLines({ cells, use, bounds, beyondVerge, taken, anchor, highwayPoles }: ThingsInput, out: ThingBuilder, ground: Ground): void {
-  const run = (poles: readonly Pole[], spans = true) => poles.forEach((p, k) => { if (p.own && p.y !== undefined) woodenPole(out, p, p.y, anchor, beyondVerge(p.x, p.z) < ROUND_POLE_M); const q = poles[k + 1]; if (spans && q && (p.own || q.own)) span(out, p, q, anchor, ground); });
+export function poleLines({ cells, use, bounds, beyondVerge, taken, clearing, lowWire, anchor, highwayPoles }: ThingsInput, out: ThingBuilder, ground: Ground): void {
+  const run = (poles: readonly Pole[], spans = true) => poles.forEach((p, k) => { if (p.own && p.y !== undefined) woodenPole(out, p, p.y, anchor, beyondVerge(p.x, p.z) < ROUND_POLE_M); const q = poles[k + 1]; if (spans && q && (p.own || q.own)) span(out, p, q, anchor, ground, lowWire); });
   // What the map gives, as points every 40 m: no line of the game's own stands beside it.
   const mapped = new Set<string>(), key = (x: number, z: number) => `${Math.floor(x / 40)},${Math.floor(z / 40)}`, given = (x: number, z: number) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) if (mapped.has(key(x + a * 40, z + b * 40))) return true; return false; };
   for (const cell of cells) for (const [kilovolts, flat] of cell.data.power) {
     if (kilovolts >= DISTRIBUTION_KV) continue;
-    const at: { x: number; z: number }[] = []; let a = 0, b = 0; for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; at.push({ x: cell.x + a * LAND_STEP_M, z: cell.z + b * LAND_STEP_M }); }
+    const at: { x: number; z: number }[] = []; let a = 0, b = 0; for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; const p = { x: cell.x + a * LAND_STEP_M, z: cell.z + b * LAND_STEP_M }; at.push(clearing(p.x, p.z, POLE_MOVE_M) ?? p); }
     run(at.map(({ x, z }, k): Pole => {
       const p = at[Math.max(0, k - 1)]!, q = at[Math.min(at.length - 1, k + 1)]!, n = Math.hypot(q.x - p.x, q.z - p.z) || 1; if (k) { const o = at[k - 1]!, m = Math.max(1, Math.ceil(Math.hypot(x - o.x, z - o.z) / 40)); for (let i = 0; i <= m; i++) mapped.add(key(o.x + (x - o.x) * i / m, o.z + (z - o.z) * i / m)); }
       const own = x >= cell.x && x < cell.x + 4096 && z >= cell.z && z < cell.z + 4096, away = beyondVerge(x, z);
-      return { x, z, y: ground(x, z), dx: (q.x - p.x) / n, dz: (q.z - p.z) / n, own: own && away > 0 && away < 1200, high: kilovolts ? 11.5 : 8.5 };
+      return { x, z, y: ground(x, z), dx: (q.x - p.x) / n, dz: (q.z - p.z) / n, own: own && away > 0 && away < 1200 && !!clearing(x, z, 0), high: kilovolts ? 11.5 : 8.5 };
     }));
   }
   let line: Pole[] = [];

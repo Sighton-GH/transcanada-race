@@ -8,7 +8,7 @@ const HEIGHT_M: readonly number[] = [1.8, 1.2, 1.7, 3.6, 1.6, 1.4, 1.6];
 const POST: Rgb = [146, 150, 152], MESH: Rgb = [158, 162, 164], TIMBER: Rgb = [118, 100, 80], BRICK: Rgb = [128, 104, 86], CAP: Rgb = [150, 128, 110], CONCRETE: Rgb = [150, 148, 142], LEAF: Rgb = [62, 84, 44];
 const STEP_M = 3;
 
-export function barriers({ cells, bounds, anchor, beyondVerge, taken }: ThingsInput, out: ThingBuilder, ground: Ground): void {
+export function barriers({ cells, bounds, anchor, beyondVerge, taken, clearing }: ThingsInput, out: ThingBuilder, ground: Ground): void {
   for (const cell of cells) for (const [kind, tall, flat] of cell.data.barriers ?? []) {
     let a = 0, b = 0; const at: { x: number; z: number }[] = [];
     for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; at.push({ x: cell.x + a * LAND_STEP_M, z: cell.z + b * LAND_STEP_M }); }
@@ -18,7 +18,7 @@ export function barriers({ cells, bounds, anchor, beyondVerge, taken }: ThingsIn
       for (let i = k === 1 ? 0 : 1; i <= steps; i++) {
         const x = p.x + (q.x - p.x) * i / steps, z = p.z + (q.z - p.z) * i / steps, y = x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1 ? ground(x, z) : undefined;
         // The highway's own barriers stand along its pavement.
-        if (y === undefined || beyondVerge(x, z) < -4 || taken(x, z)) { last = null; continue; }
+        if (y === undefined || beyondVerge(x, z) < -4 || taken(x, z) || !clearing(x, z, 0, .4)) { last = null; continue; }
         const here = { x: x - anchor.x, y, z: z - anchor.z }; if (last) panel(out, kind, last, here, high); last = here;
       }
     }
