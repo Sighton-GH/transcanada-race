@@ -54,7 +54,7 @@ function fixture() {
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase',
     route: { sample: () => ({ lat: 49.37, lon: -123.27 }) }, origin: Vector3.Zero(),
     player: { root, cockpitEye: new Vector3(0, 0.7, 0), meshes: [], update: playerUpdate, setWeather: playerSetWeather, dispose: vi.fn() },
-    world: { root: new TransformNode('world', scene), water, trees: [tree], update: worldUpdate, setAmbience: vi.fn(), dispose: vi.fn() },
+    world: { snow: { amount: 0 }, root: new TransformNode('world', scene), water, trees: [tree], update: worldUpdate, setAmbience: vi.fn(), dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn() }, sky,
     ...atmosphereStub(), aircraftLight: { intensity: 0 },
     supportTruck: new SupportTruckVisual(scene), roadScenes: new RoadScenesVisual(scene, null as unknown as WorldRoute),

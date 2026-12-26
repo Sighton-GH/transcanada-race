@@ -52,7 +52,7 @@ function rendererFixture(reducedMotion: boolean) {
     route: { sample: (chainage: number) => ({ x: 0, y: 0, z: chainage, lat: 49.37, lon: -123.27, height: 0, chainage, width: 8, sourceId: 'menu-camera-fixture', structure: 'road' as const, heading: 0, grade: 0 }) },
     origin: Vector3.Zero(),
     player: { root, cockpitEye: new Vector3(0, .7, 0), meshes: [], update: vi.fn(), setWeather: vi.fn(), dispose: vi.fn() },
-    world: { root: new TransformNode('world', scene), water, trees: [tree], update: vi.fn(), setAmbience: vi.fn(), originMoved: vi.fn(), dispose: vi.fn() },
+    world: { snow: { amount: 0 }, root: new TransformNode('world', scene), water, trees: [tree], update: vi.fn(), setAmbience: vi.fn(), originMoved: vi.fn(), dispose: vi.fn() },
     weather: { update: vi.fn(), setAmbience: vi.fn(), originMoved: vi.fn(), dispose: vi.fn() }, sky,
     ...atmosphereStub(), aircraftLight: { intensity: 0 },
     supportTruck: new SupportTruckVisual(scene), roadScenes: new RoadScenesVisual(scene, null as unknown as WorldRoute),
