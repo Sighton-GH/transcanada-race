@@ -1,3 +1,4 @@
+import {BladeOrder} from './blade-order';
 /**
  * The unmown grass beside the road: tufts, seed heads, weeds and flowers on upright cards, grown a stretch at a time
  * around the camera on the points verge-strips.ts laid out, and gone again behind it. Short by the gravel, tall further
@@ -141,8 +142,10 @@ export class Verge {
  private thinBlades(have:Mesh,x:number,z:number,reachM:number):void{
   const {clumps,box}=have.metadata as Standing,off=Math.hypot(Math.max(box[0]-x,0,x-box[1]),Math.max(box[2]-z,0,z-box[3])),count=Math.ceil(clumps*bladesAt(off/reachM));have.isVisible=count>0;if(count){have.thinInstanceCount=count;const part=have.subMeshes[0]!,plain=off>BLADE_PLAIN_M;part.indexStart=plain?0:CLUMP_BLADES*3;part.indexCount=CLUMP_BLADES*(plain?3:9);}
  }
+ private readonly bladeOrder=new BladeOrder();
  private growBlades(t:Strips,strip:number,first:number):Mesh|null{
-  const {points:p,rows}=t,level=BLADE_LEVELS[this.detail]!,colour=bladeColour(t.straw,this.look),clumps:(readonly [own:number,cos:number,sin:number,tall:number,x:number,y:number,z:number,turn:number,shade:number,patch:number])[]=[];
+  const {points:p,rows}=t,level=BLADE_LEVELS[this.detail]!,colour=bladeColour(t.straw,this.look),clumps=this.bladeOrder;
+  clumps.length=0;
   let seed=hash(first,strip+7,Math.round(p[((strip*rows+first)*VERGE_COLUMNS)*3]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let r=first;r<Math.min(rows-1,first+BLADE_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
@@ -150,16 +153,16 @@ export class Verge {
    const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?2:c,want=area*level.perM2*BLADE_SPREAD[lane]!,n=Math.floor(want)+(rand()<want%1?1:0);
    for(let k=0;k<n;k++){
     const u=rand(),v=rand(),at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v,x=at(0),y=at(1)-.02,z=at(2),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*lane),patch=.75+.35*Math.sin(x*.21+z*.13)*Math.sin(z*.17-x*.09),tall=BLADE_TALL[lane]!*patch*(.65+.7*rand());
-    clumps.push([own,Math.cos(turn)*wide,Math.sin(turn)*wide,tall,x,y,z,turn,.5*(.88+.24*rand()),.38+.24*patch]);
+    clumps.add(own,Math.cos(turn)*wide,Math.sin(turn)*wide,tall,x,y,z,turn,.5*(.88+.24*rand()),.38+.24*patch);
     min[0]=Math.min(min[0]!,x-.7);min[1]=Math.min(min[1]!,y-.7);min[2]=Math.min(min[2]!,z-.7);max[0]=Math.max(max[0]!,x+1);max[1]=Math.max(max[1]!,y+1);max[2]=Math.max(max[2]!,z+1);
    }
   }
   const n=clumps.length;if(!n)return null;
   // In the order in which they go with distance: see `bladesAt`.
-  clumps.sort((a,b)=>a[0]-b[0]);
-  const mesh=new Mesh('verge-blades',this.scene),engine=this.scene.getEngine(),[,,,,x0,y0,z0]=clumps[0]!,matrix=new Float32Array(n*16),spot=new Float32Array(n*4),tone=new Float32Array(n*4),look=new Float32Array(n*4);
+  const order=clumps.sorted(),a=clumps.values,origin=order[0];
+  const mesh=new Mesh('verge-blades',this.scene),engine=this.scene.getEngine(),x0=a[origin+4],y0=a[origin+5],z0=a[origin+6],matrix=new Float32Array(n*16),spot=new Float32Array(n*4),tone=new Float32Array(n*4),look=new Float32Array(n*4);
   for(let i=0;i<n;i++){
-   const [own,cos,sin,tall,x,y,z,turn,shade,patch]=clumps[i]!,m=i*16,o=i*4;
+   const k=order[i],own=a[k],cos=a[k+1],sin=a[k+2],tall=a[k+3],x=a[k+4],y=a[k+5],z=a[k+6],turn=a[k+7],shade=a[k+8],patch=a[k+9],m=i*16,o=i*4;
    matrix[m]=matrix[m+10]=cos;matrix[m+2]=-sin;matrix[m+8]=sin;matrix[m+5]=tall;matrix[m+12]=x-x0;matrix[m+13]=y-y0;matrix[m+14]=z-z0;matrix[m+15]=1;
    spot[o]=own;spot[o+1]=tall;spot[o+2]=turn;tone[o]=shade;tone[o+1]=patch;tone[o+2]=.4;tone[o+3]=Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000));look.set(colour,o);
   }
@@ -188,9 +191,20 @@ export class Verge {
   const n=out.length/8;if(!n)return null;
   const x0=out[0]!,y0=out[1]!,z0=out[2]!,position=new Float32Array(n*12),sizeOf=new Float32Array(n*16),dress=new Float32Array(n*16),tone=new Float32Array(n*16),indices=n*4<65536?new Uint16Array(n*6):new Uint32Array(n*6),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<n;i++){
-   const [x,y,z,w,h,tile,own,warm]=out.slice(i*8,i*8+8) as [number,number,number,number,number,number,number,number],px=x-x0,py=y-y0-.03,pz=z-z0;
-   for(let c=0;c<4;c++){const j=i*4+c;position.set([px,py,pz],j*3);sizeOf.set([w,h,(own<.5?-1:1)*(tile+1),c+Math.min(.99,own)],j*4);dress.set(spring?[.6,.78,.2,.35]:fall?[.62,.56,.22,.4]:[.52,.6,.2,.12],j*4);tone.set([.5*(tile===TILE.straw||tile===TILE.stalks?.6:tile===TILE.mixed?.8:.95)*(.8+.4*own),.35+.3*warm,.55,Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000))],j*4);}
-   indices.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);[px,py,pz].forEach((q,k)=>{min[k]=Math.min(min[k]!,q-1);max[k]=Math.max(max[k]!,q+1.4);});
+   const k=i*8,x=out[k],y=out[k+1],z=out[k+2],w=out[k+3],h=out[k+4],tile=out[k+5],own=out[k+6],warm=out[k+7],px=x-x0,py=y-y0-.03,pz=z-z0;
+   const shade=.5*(tile===TILE.straw||tile===TILE.stalks?.6:tile===TILE.mixed?.8:.95)*(.8+.4*own);
+   const altitude=Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000));
+   for(let c=0;c<4;c++){
+    const j=i*4+c,v=j*3,o=j*4;
+    position[v]=px;position[v+1]=py;position[v+2]=pz;
+    sizeOf[o]=w;sizeOf[o+1]=h;sizeOf[o+2]=(own<.5?-1:1)*(tile+1);sizeOf[o+3]=c+Math.min(.99,own);
+    dress[o]=spring?.6:fall?.62:.52;dress[o+1]=spring?.78:fall?.56:.6;dress[o+2]=fall?.22:.2;dress[o+3]=spring?.35:fall?.4:.12;
+    tone[o]=shade;tone[o+1]=.35+.3*warm;tone[o+2]=.55;tone[o+3]=altitude;
+   }
+   const u=i*6,v=i*4;
+   indices[u]=indices[u+3]=v;indices[u+1]=v+1;indices[u+2]=indices[u+4]=v+2;indices[u+5]=v+3;
+   min[0]=Math.min(min[0],px-1);min[1]=Math.min(min[1],py-1);min[2]=Math.min(min[2],pz-1);
+   max[0]=Math.max(max[0],px+1.4);max[1]=Math.max(max[1],py+1.4);max[2]=Math.max(max[2],pz+1.4);
   }
   const mesh=new Mesh('verge-grass',this.scene),engine=this.scene.getEngine();mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.material;mesh.isPickable=false;mesh.receiveShadows=true;mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);
   for(const [kind,data] of [['treeSize',sizeOf],['treeLook',dress],['treeTone',tone]] as const)mesh.setVerticesBuffer(new VertexBuffer(engine,data,kind,false,false,4));
