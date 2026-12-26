@@ -72,12 +72,12 @@ ${v}layer=-1.;${v}size=1.;${wgsl ? 'var ' : 'vec2 '}uv=${at}.xy-cell;
 if(entry.x>.5){layer=entry.x-1.;}else if(entry.y>.5){layer=entry.y-1.;size=${COARSE}.;uv=${at}.xy/${COARSE}.-floor(${at}.xy/${COARSE}.);dx=dx/${COARSE}.;dy=dy/${COARSE}.;}
 if(layer>-.5){
 #ifndef LANDRICH
-// The lightest drawing, for weak graphics cards: one picture on the Minimum level's maps, two on the others; no grain and no rows.
+// The baked map includes pavement, but its colour cannot tell a shallow shore from deep water.
 ${f}span=max(max(dot(dx,dx),dot(dy,dy)),1e-12);${f}lod=.5*log2(span);${v4}paint=${lodOf('landColour', px.colour)};landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*${px.baked ? 1.1 : BAKED_LIGHT};landCover=paint.a;
-${px.baked ? `landWater=smoothstep(.03,.09,landColour.b-landColour.r)*paint.a;steep*=landWater;landWater*=1.-steep;landCover*=1.-steep;` : `${v4}edge=${lodOf('landDetail', px.detail)};${f}perPixel=sqrt(span)*size*${SQUARE_M}.;
-${v}paved=clamp((edge.x*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.35*size)+.5,0.,1.)*landFlat;landWater=clamp((edge.y*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved);
+${v4}edge=${lodOf('landDetail', px.detail)};${f}perPixel=sqrt(span)*size*${SQUARE_M}.;
+${v}paved=clamp((edge.x*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.35*size)+.5,0.,1.)*landFlat;landWater=clamp((edge.y*2.-1.)*${EDGE_RANGE_M}.*size/clamp(perPixel,.5*size,${2 * EDGE_RANGE_M}.*size)+.5,0.,1.)*(1.-paved);
 steep*=smoothstep(2.,6.,(edge.y*2.-1.)*${EDGE_RANGE_M}.*size);landWater*=1.-steep;
-landShore=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;landColour=mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved);landCover=max(paint.a,max(paved,landWater))*(1.-steep);landPaved=paved;`}
+landShore=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;${px.baked ? '' : `landColour=mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved);`}landCover=max(paint.a,max(paved,landWater))*(1.-steep);landPaved=paved;
 #else
 ${v4}paint=${sample('landColour', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}edge=${sample('landDetail', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}row=${nearest};
 ${v2}metres=uv*size*${SQUARE_M}.;${f}perPixel=max(length(dx),length(dy))*size*${SQUARE_M}.;${f}code=row.w;
@@ -92,7 +92,7 @@ ${f}inside=(edge.x*2.-1.)*${EDGE_RANGE_M}.*size;${f}soft=max(perPixel,.35*size);
 ${f}tone=edge.z;${wgsl ? 'var ' : 'vec3 '}pavement=mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),tone)*(.9+.2*grain);
 ${f}rubble=smoothstep(.45,.62,tone)*(1.-smoothstep(.72,.9,tone));pavement=mix(pavement,${V3}(.4,.375,.35)*(.72+.56*grain),rubble);
 landColour=mix(landColour*(.93+.14*grain),pavement,paved);landCover=max(landCover,paved);landPaved=paved;
-${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;steep*=smoothstep(2.,6.,depth);landWater=clamp(depth/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved)*(1.-steep);
+${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;steep*=smoothstep(2.,6.,depth);landWater=clamp(depth/clamp(perPixel,.5*size,${2 * EDGE_RANGE_M}.*size)+.5,0.,1.)*(1.-paved)*(1.-steep);
 ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,1.5);landColour=mix(landColour,landColour*.62+${V3}(.1,.09,.06),bank*.8);landCover=max(landCover,max(landWater,bank*.8));
 landShore=depth;
 landCover*=1.-steep;landMetres=metres;landPixel=perPixel;
@@ -145,8 +145,8 @@ class LandPlugin extends MaterialPluginBase {
     const at = wgsl ? 'fragmentInputs.vLandTint' : 'vLandTint', f = wgsl ? 'let ' : 'float ';
     // The corner's colour under the growth's light and dark, but for the rock and soil of steep places: both from look/surface-look.ts, which has just drawn the ground of this place into baseColor.
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? '\nvarying vLandTint: vec4f;\nvar<private> landWater: f32=0.;\n' : '\nvarying vec4 vLandTint;\nfloat landWater=0.;\n',
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{landWater=clamp((${at}.a-${(COVER_SHARE + (1 - COVER_SHARE) / 2).toFixed(3)})*${(14 / (1 - COVER_SHARE)).toFixed(3)}+.5,0.,1.);${f}landCover=clamp(${at}.a*${(1 / COVER_SHARE).toFixed(3)},0.,1.)*(1.-lkWild);${wgsl ? 'let landLain: vec3f' : 'vec3 landLain'}=mix(baseColor.rgb,${at}.rgb*${V3}(.82,.88,.74)*sqrt(lkGrain),landCover);${wgsl ? 'baseColor=vec4f(landLain,baseColor.a);' : 'baseColor.rgb=landLain;'}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
+      CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? '\nvarying vLandTint: vec4f;\nvar<private> landWater: f32=0.;var<private> landShore: f32=0.;\n' : '\nvarying vec4 vLandTint;\nfloat landWater=0.;float landShore=0.;\n',
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{landShore=(${at}.a-${(COVER_SHARE + (1 - COVER_SHARE) / 2).toFixed(3)})*${(2 * EDGE_RANGE_M / (1 - COVER_SHARE)).toFixed(4)};landWater=clamp(landShore*.875+.5,0.,1.);${f}landCover=clamp(${at}.a*${(1 / COVER_SHARE).toFixed(3)},0.,1.)*(1.-lkWild);${wgsl ? 'let landLain: vec3f' : 'vec3 landLain'}=mix(baseColor.rgb,${at}.rgb*${V3}(.82,.88,.74)*sqrt(lkGrain),landCover);${wgsl ? 'baseColor=vec4f(landLain,baseColor.a);' : 'baseColor.rgb=landLain;'}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
     };
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -167,7 +167,7 @@ class LandPlugin extends MaterialPluginBase {
     // The hillside beyond the graded ground paints its whole colour itself, so the map goes over it, and the hillside's snow over both.
     // Where the map is painted its water is the only water, and the hillside draws all of it: two shades of one river would meet in a ragged line.
     if (this.hill) return { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main,
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n{${wgsl ? 'let' : 'vec3'} lain=mix(landTint*mix(1.,hillGrain,1.-max(landWater,landPaved)),${V3}(.92,.937,.963),hillSnow*(1.-landWater)*(1.-.8*landPaved));${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,lain,landCover),1.);' : 'baseColor.rgb=mix(baseColor.rgb,lain,landCover);'}hillWater=mix(hillWater,landWater,landCover);landRelief*=1.-.92*landCover;landKeep=max(landKeep,smoothstep(.3,.6,landWater));}\n` };
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n{${wgsl ? 'let' : 'vec3'} lain=mix(landTint*mix(1.,hillGrain,1.-max(landWater,landPaved)),${V3}(.92,.937,.963),hillSnow*(1.-landWater)*(1.-.8*landPaved));${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,lain,landCover),1.);' : 'baseColor.rgb=mix(baseColor.rgb,lain,landCover);'}hillShore=mix(hillShore,landShore,landCover);hillWater=mix(hillWater,landWater,landCover);landRelief*=1.-.92*landCover;landKeep=max(landKeep,smoothstep(.3,.6,landWater));}\n` };
     return { ...common,
       // The growth's own light and dark (look/surface-look.ts) stays in the map's colour, and where the land is wild its soil and stones come through; fields, lawns and lots keep theirs.
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n{${f}landSmooth=max(landWater,landPaved*.85);${f}landWild=(1.-smoothstep(.94,.985,landCover))*(1.-landSmooth);landCover*=1.-landWild*lkWild;\nsurfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'toLinearSpaceVec3' : 'toLinearSpace'}(clamp(landTint,${V3}(0.),${V3}(1.)))*mix(mix(1.,lkGrain,.5+.5*landWild),1.,landSmooth),landCover);}\n${snow}`,

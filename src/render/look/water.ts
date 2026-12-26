@@ -235,7 +235,7 @@ export const WATER_FINISH=`
  seen=seen*slOpen;
  // Light from below: the water's own, and near the shore its bed.
  float depth=max(0.,wtShore)*wtClear.w;vec3 through=exp(wtClear.xyz*(-2.2*depth));
- vec3 below=wtBody.xyz*(.86+.28*gust);vec3 bed=vec3(.15,.135,.1)*(.75+.5*gust);below=mix(below,bed,through*.8);
+ vec3 below=wtBody.xyz*(.86+.28*gust);vec3 bed=vec3(.15,.135,.1)*(.75+.5*gust);below=mix(below,bed,through*(.65*(1.-smoothstep(0.,8.,wtShore))));
  vec3 water=light*below;
  // Sun and moon on the slopes that turn their light to the eye.
  vec3 h=normalize(slSun.xyz+v);float hn=max(.05,dot(h,up));vec2 want=vec2(-h.x+up.x*hn,-h.z+up.z*hn)/hn;vec2 miss=want-lean;float width=2.*rough2+.00012;
@@ -252,13 +252,13 @@ export const WATER_FINISH=`
  if(wtIce.x>.01){
   // Ice grows out from the shore. Small lakes close, with snow blown into drifts over grey ice; rivers keep an open middle.
   float patch2=.5;float drift=.6;if(rich>.5){patch2=tex2Lod(wtWaves,place/210.,max(0.,log2(max(.001,grain)*${WAVE_PX}./210.))).z;drift=tex2Lod(wtWaves,place.yx/47.,max(0.,log2(max(.001,grain)*${WAVE_PX}./47.))).z;}
-  float cover=smoothstep(-.03,.03,wtIce.x*1.35-.2-patch2*.55-.35*smoothstep(0.,14.,wtShore));float snowy=smoothstep(.28,.5,patch2*.4+drift*.6);
+  float cover=smoothstep(-.03,.03,wtIce.x*1.35-.2-patch2*.55-.35*smoothstep(0.,8.,wtShore));float snowy=smoothstep(.28,.5,patch2*.4+drift*.6);
   vec3 ice=light*mix(vec3(.3,.38,.42),vec3(.84,.86,.89),snowy);ice=mix(ice,wtSkyAt(r)*slOpen,.3*mirror*(1.-snowy));water=mix(water,ice,cover);
  }
  slColour=water;
 `;
 
-const MASK:Readonly<Record<WaterKind,readonly [share:string,shore:string]>>={sheet:['1.','99.'],ground:['landWater','landShore'],hill:['hillWater','mix(99.,landShore,step(.5,landWater))'],far:['hillWater','99.'],corner:['landWater','99.']};
+const MASK:Readonly<Record<WaterKind,readonly [share:string,shore:string]>>={sheet:['1.','99.'],ground:['landWater','landShore'],hill:['hillWater','hillShore'],far:['hillWater','hillShore'],corner:['landWater','landShore']};
 const PREFIX='Water-';
 class WaterPlugin extends MaterialPluginBase {
  constructor(material:Material,kind:WaterKind,private readonly water:SceneWater){super(material,PREFIX+kind,240,undefined,true,true);}
@@ -291,7 +291,7 @@ wtShade=1.;
 wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 #endif
 // The map tells the shore's distance only near it. From 8 m out the water counts as deep, so that it matches the water no map covers.
-wtShore=${shore};wtShore=wtShore+91.*smoothstep(3.,8.,wtShore);
+wtShore=clamp(${shore},0.,8.);
 {${WATER_FINISH}}
 {${HAZE}}
 ${out}=${v4}(mix(${out}.xyz,slColour,min(1.,${share})),${out}.w);

@@ -128,7 +128,11 @@ tri white=vec3(.8,.83,.88)*(.93+.07*crown.x);tri blueIce=mix(vec3(.5,.62,.7),vec
 Tri land=mix(bareLand,mix(canopy*lit,litter,under),trees);
 num onOpen=max(snow*hold,glacier*(.62+.38*snow)*(1.-rocky*.6));num onTrees=snow*mix(.38,.45,leafy)*smoothstep(.1,.95,crown.z*.55+clump.z*.45+.1);num snowed=mix(onTrees,onOpen*.86,under);
 land=mix(land,mix(blueIce,white,clamp(snow+.35*clump.x,0.,1.)),mix(onOpen,snowed,trees));
-hillWater=smoothstep(.42,.58,-ice+(crown.x-.5)*.06)*(1.-smoothstep(.02,.06,1.-level)*.9);
+// Approximate signed metres from the gradient of the coarse water mask.
+// A fully wet triangle has zero gradient and therefore shows deep water.
+num coastRate=max(abs(dx(ice))/max(.001,length(dx(at))),abs(dy(ice))/max(.001,length(dy(at))));
+hillShore=clamp((-ice-.5)/max(.001,coastRate),0.,8.);
+hillWater=smoothstep(.42,.58,-ice)*(1.-smoothstep(.02,.06,1.-level)*.9);
 hillSnow=snow*hold;hillColour=land;
 landRelief=(mix(face*(4.+7.*top)+grit.x*(1.4+1.6*top)+fine.x*.4,mix(clump.z*7.+crown.z*4.5,fine.x*.35,under),trees)*(1.-snow*hold*.7*(1.-trees))+stand.x*10.*(1.-hillWater))*(1.-hillWater);
 `;
@@ -174,8 +178,8 @@ class LandPlugin extends MaterialPluginBase {
   const code=(source:string)=>translate(source,wgsl);
   const surface=SURFACE.replace('turfTown','num town=clamp(-wooded,0.,1.)*known;num roofs=smoothstep(.45,.6,crown.z*.5+clump.y*.5);Tri settled=mix(turf*.8,vec3(.2,.19,.18)*(.6+.8*crown.y),roofs);\nsettled=mix(settled,canopy*lit,smoothstep(.42,.55,crown.x*.55+clump.z*.45)*(.35+.6*coast)*(1.-clime.x*.7));\n').replace('mix(mix(turf,scree','mix(mix(mix(turf,settled,town),scree');
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> hillSnow: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;var<private> hillGrain: f32=1.;\n`
-    :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float hillSnow=0.;float landRelief=0.;float landKeep=1.;float hillGrain=1.;\n`,
+   CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> hillShore: f32=0.;var<private> hillSnow: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;var<private> hillGrain: f32=1.;\n`
+    :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float hillShore=0.;float hillSnow=0.;float landRelief=0.;float landKeep=1.;float hillGrain=1.;\n`,
    CUSTOM_FRAGMENT_MAIN_BEGIN:`\n{${code(surface)}}\n`,
    // The standard material lights display values.
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(hillColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(hillColour,vec3(0.)),vec3(1./2.2)),1.);\n`,
