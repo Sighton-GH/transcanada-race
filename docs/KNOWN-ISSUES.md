@@ -2,6 +2,13 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Release of 26 December: to check on a real computer
+
+- The driver's seat still takes about twice the drawing work of the outside view, so Extreme at 2560 x 1440 may stay under 75 frames a second there.
+- The farthest zoom of the autopilot's camera now follows the render distance: 500 m on Extreme, but 250 m on High and 75 m on Minimum, where it was 300 m on every level.
+- Whether freezes are gone. If one comes, Copy details in the pause menu gives what is needed to look into it.
+- Snow at speed on a real graphics card; it was seen drawn in software only.
+
 ## Camera and performance follow-up (G08, G16, G31)
 
 The 75 Hz Extreme target at 2560 × 1440 remains open. Watch draw work did not improve in the short CPU runs. Recheck on the RTX 5060 with `?diagnostics=speed` at km 60 and km 300, including a long drive for memory. Compare the mirrors at a quality change and after crossing a tile seam. Check zoom at the route start, over bridges and around hills. The camera has no collision avoidance and the beginning of the road is visible from above at Horseshoe Bay.

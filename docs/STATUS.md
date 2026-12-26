@@ -2,6 +2,27 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Joined for release, 26 December 2026
+
+G08, G09, G12, G16, G24, G31. Joins `codex/speed-and-camera` (6cb2b9b) and `codex/race-and-freeplay` (ed5da8c) on main f7cb7c7, with three more changes.
+
+- **Clear roads:** lamps, poles, fences, wires, parked cars and trees stand clear of every road (`src/world/clear-of-pavement.ts`, `tests/route-audit.test.ts`).
+- **Snow:** falling snow leaves the view clear at speed, and falls only in snowy weather, at Christmas too. It follows the season picked in Pause (`drawnWeather` in `src/race/drive-look.ts`).
+- **Why a drive stopped:** a freeze, a road that does not load, a lost graphics card and an error say what happened, with details to copy (`src/app/stop-report.ts`). It names a cause only where the evidence shows one. A page cannot see a memory clean-up, so that is never named. Nothing is stored or sent.
+- The test that takes the wheel back in the driver's seat ran in a Race, where the autopilot key now does nothing, so it proved nothing. It runs in Freeplay and checks each view.
+
+Frame work before (9337d5b, the game of f7cb7c7) and after, one run each on the same four-CPU machine with `scripts/speed-drive`, km 60, Extreme at 2560 x 1440, WebGPU, 12 s. No graphics card draws here, so these are the page's own times.
+
+| | Before | After |
+| --- | ---: | ---: |
+| Outside, drawing work a frame | 23.7 ms | 19.4 ms |
+| Driver's seat, drawing work a frame | 232.7 ms | 42.7 ms |
+| Longest gap in a drive with camera switches | 2,097 ms | 258 ms |
+| Shaders and pipelines built in that drive | 108 | 0 |
+| Opening a drive | 4.5 s | 5.6 s |
+
+A gap over 2 s pauses the drive, so the shaders built at the first look from the driver's seat are a likely cause of the pauses the owner saw. His computer has not confirmed it.
+
 ## Camera changes and frame work, 26 December 2026
 
 G08, G16, G31. Branch `codex/speed-and-camera` combines the mouse controls and the drive probe on main `f7cb7c7`. The camera key and autopilot handback leave the simulation timer, held keys and countdown alone. Loading prepares the seat and examples of the loaded materials in their real passes. Leaving the seat restores the ordinary glass and keeps its inactive targets until the menu or a car change. The shadow switch is local to the mirror pass using Babylon 9.38.1's backing field. The engine keeps compiled effects across streamed mesh disposal. Check that field and the pass tests on Babylon upgrades.
