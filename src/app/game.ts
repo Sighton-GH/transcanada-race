@@ -68,7 +68,7 @@ import {createCampaign,openRoad,stepCampaign,setPaused,skipStory,drainCheckpoint
 import {hasPolice,isRace,mayJump,mayUseAutopilot,setPolice} from '../race/game-mode';
 import {jumpTo,landingM} from '../race/jump';
 import {nearestPlace} from '../race/legs';
-import {drawnSeason,drawnWeather,isChristmas,setScenery,setSeason,setTimeOfDay,skyUtcMs} from '../race/drive-look';
+import {drawnSeason,drawnWeather,isChristmas,rainOf,setScenery,setSeason,setTimeOfDay,skyUtcMs} from '../race/drive-look';
 import type {CampaignState,CampaignOptions,RouteMetadata,ReplayData,ReplayVehicle} from '../race';
 import {wantedMessage} from '../ai/pursuit';
 import {BrowserSaveStore,DriveTab,SaveError,encodeSave,decodeSave,validateSnapshot} from '../storage';
@@ -92,6 +92,8 @@ const METADATA_EVERY_M=500;
 const ON_ROAD_HEIGHT_M=5;
 /** Asked for after the restored or new drive could not get its road: the drive waits, paused, and Continue asks again. */
 class RoadNotReady extends Error {}
+/** How long after a freeze the browser's own account of it is in. */
+const LATER_MS=400;
 const RELEASE_ID='development-v0.1';
 /** Manual progress and recovery checkpoints are distinct, including after export/reload. */
 export function withoutRecovery(snapshot:GameSnapshot<VehicleState>):GameSnapshot<VehicleState>{
@@ -625,7 +627,7 @@ export class TransCanadaGame {
     this.renderer.garageView=this.mode==='menu'&&this.ui.modal==='garage';
     this.renderer.update(visual,this.campaign,live?Math.min(.1,this.drivePresentation.frameSeconds):dt,visual.rotation??this.physics.body.rotation());
    }measure('updateMs');timed(WORK.update);
-   if(this.mode==='driving'&&!this.campaign.paused){const def=getVehicleDefinition(this.vehicle.definitionId),sound=vehicleSound(this.vehicle,this.drivenThrottle??this.input.sample(0).throttle),scene=this.audioScenes.live(this.campaign.elapsedS,this.audioListener(),this.physicalAgents.states,this.worldActors.scene);this.audio.update({speedMps:this.vehicle.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:drawnWeather(this.campaign).kind==='rain'?this.campaign.weather.intensity:0,pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(this.campaign.progressM).structure==='tunnel',timeS:this.campaign.elapsedS},scene);this.audioCaptions(scene);}
+   if(this.mode==='driving'&&!this.campaign.paused){const def=getVehicleDefinition(this.vehicle.definitionId),sound=vehicleSound(this.vehicle,this.drivenThrottle??this.input.sample(0).throttle),scene=this.audioScenes.live(this.campaign.elapsedS,this.audioListener(),this.physicalAgents.states,this.worldActors.scene);this.audio.update({speedMps:this.vehicle.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:rainOf(this.campaign),pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(this.campaign.progressM).structure==='tunnel',timeS:this.campaign.elapsedS},scene);this.audioCaptions(scene);}
    measure('audioMs');timed(WORK.sound);this.pace.observe(frameMs);if(this.pace.due(now-this.lastRender,this.settings.targetFps)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs,this.pace.wantedFps(this.settings.targetFps),startedMs,this.mode==='driving'?{busy:this.processorBusy.take(startedMs),rate:this.simulationRate.recent}:null)!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}if(this.levelChanged&&this.presentationLive()){const at=performance.now();this.clock.drop(at,0);this.lastPresentationRafMs=null;this.lastPresentationSeenMs=at;}this.levelChanged=false;}measure('drawMs');timed(WORK.draw);
    if(this.mode==='driving')this.ui.hudUpdate(this.vehicle,this.campaign,this.performanceMode,now,this.direction.reverse,this.nitroDriver,this.repairing===this.vehicle);
    this.ui.edgeWarning(this.mode==='driving'&&this.nearEdge?`Edge of the map. Turn back, or ${this.touch.active?'tap ↻':`press ${keyLabel(this.settings.bindings.reset)}`} to return to the road.`:null);
@@ -682,7 +684,7 @@ export class TransCanadaGame {
   const campaign={...this.campaign,elapsedS:frame.timeS,worldUtcMs:frame.worldUtcMs,weather:frame.weather,progressM:frame.progressM,season:frame.season??'summer',scenery:frame.scenery,sceneryNow:undefined,seasonNow:undefined,roadScenes:frame.roadScenes,timeOfDay:frame.skyUtcMs===undefined?undefined:{mode:'day' as const,utcMs:frame.skyUtcMs,atS:frame.timeS}};
   void this.loadReplayRoad(frame.progressM,player.speedMps);
   this.renderer.setReplayFrame(frame);this.renderer.update(vehicle,campaign,dt,player.rotation);
-  if(this.replayPlaying){const def=getVehicleDefinition(player.carId),sound=replayVehicleSound(player),scene=this.audioScenes.replay(frame,this.audioListener(player));this.audio.update({speedMps:player.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:drawnWeather(campaign).kind==='rain'?frame.weather.intensity:0,pursuit:(frame.pursuitHeat??0)/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(frame.progressM).structure==='tunnel',timeS:frame.timeS},scene);this.audioCaptions(scene);}
+  if(this.replayPlaying){const def=getVehicleDefinition(player.carId),sound=replayVehicleSound(player),scene=this.audioScenes.replay(frame,this.audioListener(player));this.audio.update({speedMps:player.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:rainOf(campaign),pursuit:(frame.pursuitHeat??0)/100,cockpit:this.renderer.cameraMode==='cockpit',tunnel:this.route.sample(frame.progressM).structure==='tunnel',timeS:frame.timeS},scene);this.audioCaptions(scene);}
   const slider=document.querySelector<HTMLInputElement>('#replay-cursor');if(slider)slider.value=String(this.replayTime);
   const output=document.querySelector('#replay-time');if(output)output.textContent=duration(this.replayTime);
  }
@@ -703,8 +705,13 @@ export class TransCanadaGame {
   this.replayTime=data.frames[0]!.timeS;this.ui.replay(this.replayTime,data.frames.at(-1)!.timeS,this.replayTime);this.renderReplay(0);return true;
  }
  private simulationInterrupted(){this.stallFrameTrace=this.frameTrace.slice(-32);if(this.diagnosticEnabled)this.stallContext={lastRafMs:this.lastPresentationRafMs,lastSeenMs:this.lastPresentationSeenMs,simulationCallbackMs:this.pendingSimulationCpuMs,recentCallbacks:[...this.simulationTrace],submission:this.renderer.frameSubmissionDiagnostics()};
-  const stall=this.clock.lastStall!,freeze=this.stopLog.freeze(stall.previousMs,stall.nowMs,stall.source);
-  this.stopFor('freeze',freezeText(freeze),undefined,factLines({Froze:`${Math.round(stall.elapsedMs)} ms, noticed by ${stall.source}; the page itself stood still for ${Math.round(freeze.blockedMs)} ms of it`,'Longest task the browser saw in it':freeze.longTaskMs===null?null:`${Math.round(freeze.longTaskMs)} ms`,'Shaders built in it':freeze.shaders}));
+  const stall=this.clock.lastStall!,told=()=>{
+   const freeze=this.stopLog.freeze(stall.previousMs,stall.nowMs,stall.source);
+   return this.report('freeze',freezeText(freeze),undefined,factLines({Froze:`${Math.round(stall.elapsedMs)} ms, noticed by ${stall.source}; the page itself stood still for ${Math.round(freeze.blockedMs)} ms of it`,'Longest task the browser saw in it':freeze.longTaskMs?`${Math.round(freeze.longTaskMs)} ms`:null,'Shaders built in it':freeze.shaders}));
+  };
+  const report=told();this.pause(report.text,report);
+  // The browser says a moment later what held the page up.
+  window.setTimeout(()=>{if(this.stopped!==report||this.mode!=='paused')return;const more=told();this.stopped=more;this.pauseReason=more.text;if(this.ui.modal==='pause')this.showPause();},LATER_MS);
  }
  /** Pauses the drive and says why, with the details for the pause menu. */
  private stopFor(kind:StopKind,text:string,error?:unknown,more:readonly string[]=[]){this.pause(text,this.report(kind,text,error,more));}
@@ -713,7 +720,7 @@ export class TransCanadaGame {
  private stopFacts():string[]{
   const {campaign,vehicle,settings}=this,graphics=this.renderer?.diagnostics(),road=this.streamingPilot?.diagnostics(campaign.progressM),request=this.handoffRequest,percent=(share:number)=>`${Math.round(share*100)}%`;
   return [...factLines({
-   Drive:`${isRace(campaign)?'Race':'Freeplay'}, ${campaign.elapsedS.toFixed(1)} s in, km ${(campaign.progressM/1000).toFixed(2)}, ${Math.round(vehicle.speedMps*3.6)} km/h, ${vehicle.definitionId}${this.autopilotOn?', autopilot driving':''}${campaign.jumps?`, ${campaign.jumps} map jumps`:''}`,
+   Drive:`${isRace(campaign)?'Race':'Freeplay'}, ${campaign.elapsedS.toFixed(1)} s in, km ${(campaign.progressM/1000).toFixed(2)}, ${Math.round(vehicle.speedMps*3.6)} km/h, ${vehicle.definitionId}${this.autopilotOn?', autopilot driving':''}${campaign.jumps?`, ${campaign.jumps} map jump${campaign.jumps>1?'s':''}`:''}`,
    'Other cars near':this.physicalAgents?.states.size,View:this.renderer?.cameraMode,
    Graphics:graphics&&`${settings.quality}${graphics.autoTier===null||graphics.autoTier===undefined?'':` (now ${graphics.autoTier})`}, ${graphics.width} x ${graphics.height}, scale ${percent(graphics.scale)}, ${graphics.api}, ${graphics.drawCalls} draw calls, ${graphics.meshes} meshes`,
    'Render distance':this.renderer?.viewDistanceM&&`${this.renderer.viewDistanceM} m`,'Graphics card':this.renderer?.graphicsCard,'WebGPU not used because':this.renderer?.fallbackReason,

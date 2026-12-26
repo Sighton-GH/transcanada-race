@@ -62,7 +62,7 @@ import type {WorldRoute} from '../world/route';
 import type {TerrainGrid} from '../world/terrain';
 import type {CampaignState} from '../race/types';
 import {snowCover,snowLineM} from '../world/snow-line';
-import {drawnWeather,skyUtcMs} from '../race/drive-look';
+import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
 import {sceneryLook,type SceneryLook} from './scenery-look';
 import type {WorldActorScene} from '../ai/world-actors';
 import {NPC_VEHICLES} from '../vehicles/npc-definitions';
@@ -397,7 +397,7 @@ export class GameRenderer {
   // The shadow map's depth range starts at the light's position: it follows the car every frame, also
   // across an origin shift or a restored save. Left behind, it put the whole scene in shadow until the next second.
   this.sun.position.copyFrom(pos).addInPlace(this.sunward.scale(180));
-  {const w=weather,overcast=w.kind==='clear'?Math.min(.35,w.intensity*.35):Math.min(1,.45+w.intensity*.55);const a=this.atmosphere;
+  {const w=weather,overcast=skyCover(campaign.weather);const a=this.atmosphere;
    a.update({sun:this.lightSun,overcast,fog:w.fog,rain:w.kind==='rain'?w.intensity:0,timeS:campaign.elapsedS,season:look,focus:{x:state.position.x,z:state.position.z},snow:this.whiteness});
    const top=Math.max(...a.sunLight,1e-5);this.sun.intensity=top*Math.PI;this.sun.diffuse.set(a.sunLight[0]/top,a.sunLight[1]/top,a.sunLight[2]/top);this.sun.specular.copyFrom(this.sun.diffuse);
    const light=this.light;light.sunward.x=this.sunward.x;light.sunward.y=this.sunward.y;light.sunward.z=this.sunward.z;light.sun=a.sunLight;light.sky=a.skyLight;light.ground=a.groundLight;light.haze=a.haze;light.glare=a.glare;
@@ -442,7 +442,7 @@ export class GameRenderer {
   {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   this.lightLamps(state,profile.detail);
   {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,sheltered=this.route.sample(campaign.progressM).structure==='tunnel',a=this.atmosphere,near=(k:number)=>a.haze[k]!*.75+a.skyLight[k]!*.3;
-   this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,look==='christmas'&&!sheltered,{origin:this.origin,velocity:{x:f[0]*v,y:f[1]*v,z:f[2]*v},ground:{x:pos.x-up.x*low,y:pos.y-up.y*low,z:pos.z-up.z*low},groundUp:up,light:[near(0),near(1),near(2)],wetness:sheltered?0:weather.wetness,spray:this.sprayers});
+   this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,{origin:this.origin,velocity:{x:f[0]*v,y:f[1]*v,z:f[2]*v},ground:{x:pos.x-up.x*low,y:pos.y-up.y*low,z:pos.z-up.z*low},groundUp:up,light:[near(0),near(1),near(2)],wetness:sheltered?0:weather.wetness,spray:this.sprayers});
    this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,[near(0),near(1),near(2)]);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}
  }

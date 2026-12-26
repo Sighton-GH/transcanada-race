@@ -16,7 +16,9 @@ import { CONIFER_CROWNS, FOLIAGE_SPECIES } from '../src/render/coastal-foliage';
 import { treeInstances, type PlacedTree } from '../src/render/roadside-trees';
 import { snowCover } from '../src/world/snow-line';
 import { LandState, landLookUniforms } from '../src/render/land-shader';
-import { CHRISTMAS_FLURRIES, WeatherVisual } from '../src/render/weather';
+import { drawnWeather } from '../src/race/drive-look';
+import type { WeatherKind } from '../src/race/types';
+import { WeatherVisual } from '../src/render/weather';
 import { QUALITY } from '../src/render/quality';
 import { nullScene, nullWorld } from './support/null-scene';
 import { LocalFrame } from '../src/world/geodesy';
@@ -100,14 +102,10 @@ describe('lying snow', () => {
     const state = new LandState(), told = (look: LandState['look']) => { state.look = look; let line: number[] = []; landLookUniforms(state, (name, ...v) => { if (name === 'landSnow') line = v; }); return line; };
     expect(Math.max(...told('christmas'))).toBeLessThan(-1000); expect(told('winter')).toEqual([850, 620, 330, 500]);
   });
-  it('drifts down in clear weather at Christmas, and does not change the weather', () => {
-    const visual = new WeatherVisual(emptyScene()), weather = drive({ scenery: 'christmas' }).weather, before = structuredClone(weather);
-    visual.setQuality(QUALITY.High);
-    visual.update(weather, 3, Vector3.Zero()); expect(visual.count).toBe(0);
-    visual.update(weather, 3, Vector3.Zero(), true); expect(visual.count).toBeGreaterThan(300); const flurries = visual.count;
-    visual.update({ ...weather, kind: 'snow', intensity: 1 }, 3, Vector3.Zero()); expect(visual.count).toBeGreaterThan(flurries * 1 / CHRISTMAS_FLURRIES);
-    visual.setQuality(QUALITY.Minimum); visual.update(weather, 3, Vector3.Zero(), true); expect(visual.count).toBeLessThan(60);
-    expect(weather).toEqual(before); expect(weatherGrip(weather)).toBe(1);
+  it('falls at Christmas only out of snowy weather: never from a clear or a foggy sky, on any level', () => {
+    const visual = new WeatherVisual(emptyScene()), falling = (kind: WeatherKind) => { const state = drive({ scenery: 'christmas', initialWeather: kind }), before = structuredClone(state.weather); visual.update(drawnWeather(state), 3, Vector3.Zero()); expect(state.weather).toEqual(before); return visual.count; };
+    for (const level of Object.values(QUALITY)) { visual.setQuality(level); expect(falling('clear')).toBe(0); expect(falling('fog')).toBe(0); expect(falling('snow')).toBeGreaterThan(20); expect(falling('rain')).toBe(falling('snow')); }
+    expect(weatherGrip(drive({ scenery: 'christmas' }).weather)).toBe(1);
   });
 });
 

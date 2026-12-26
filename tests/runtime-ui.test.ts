@@ -426,6 +426,15 @@ describe('lifecycle and reachable interactions',()=>{
   time.advance(10);pulse();for(let i=0;i<10;i++){time.advance(200);h.call<void>('tick',time.now);}time.advance(1);pulse();
   expect(clock.stalls).toBe(0);expect(clock.totalSteps).toBe(241);expect(h.game.campaign.paused).toBe(false);
  });
+ it('adds what the browser says a moment later about a freeze, unless the drive has gone on',async()=>{
+  const h=runtime();h.set('running',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),said=()=>document.querySelector('.pause-reason')?.textContent??'';
+  const freeze=async()=>{await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;time.advance(10);pulse();const from=time.now;time.advance(3000);pulse();expect(said()).toContain('The cause is not known.');return from;};
+  const log=h.get('stopLog') as {freeze(from:number,to:number,source:string):{longTaskMs:number|null}},look=log.freeze.bind(log);
+  await freeze();vi.spyOn(log,'freeze').mockImplementation((...a)=>({...look(...a),longTaskMs:2900}));
+  await vi.waitFor(()=>expect(said()).toMatch(/One task in the page took 2\.9 seconds/));expect(document.querySelector('.stop-details pre')?.textContent).toContain('Longest task the browser saw in it: 2900 ms');
+  vi.mocked(log.freeze).mockRestore();await freeze();vi.spyOn(log,'freeze').mockImplementation((...a)=>({...look(...a),longTaskMs:2900}));
+  await h.call('action','resume');h.game.pause();await new Promise(resolve=>setTimeout(resolve,500));expect(said()).toBe('Your journey is paused.');expect(document.querySelector('.stop-details')).toBeNull();
+ });
  it('preserves a two-second simulation stall and its timing evidence',async()=>{
   const h=runtime();h.set('running',true);h.set('diagnosticEnabled',true);const timers=simulationTimerControl(),time=controlPerformanceNow(1000),clock=h.get('clock') as FixedClock;
   await h.call('action','resume');const pulse=[...timers.callbacks.values()][0]!;
@@ -805,7 +814,7 @@ it('G13 holds winter while Christmas scenery is chosen and starts that drive at 
  choose('#start-scenery','season');expect(select('#start-season').value).toBe('autumn');expect(select('#start-season').disabled).toBe(false);expect(select('#start-weather').querySelector<HTMLOptionElement>('[value="rain"]')!.disabled).toBe(false);
  choose('#start-scenery','christmas');choose('#start-weather','clear');h.set('mode','menu');h.set('metadataBase',h.get('routeMetadata'));await h.call('action','begin');
  expect(h.game.campaign).toMatchObject({scenery:'christmas',season:'winter',weather:{kind:'clear'},startUtcMs:Date.UTC(2026,11,24,20)});
- h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1e6);expect(document.querySelector('#hud-weather')!.textContent).toBe('FLURRIES');
+ h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1e6);expect(document.querySelector('#hud-weather')!.textContent).toBe('CLEAR');
  h.game.ui.startOptions(h.game.vehicle);await h.call('action','begin');expect(h.game.campaign.scenery).toBeUndefined();expect(h.game.campaign.season).toBe('summer');
 });
 
@@ -1050,7 +1059,7 @@ describe('scenery and time of day from the pause menu (G12/G17/G24)',()=>{
  async function driving(){const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');return h;}
  const press=async(id:string,value:string)=>{document.querySelector<HTMLElement>(`[data-for="${id}"][data-choose="${value}"]`)!.click();await settle();};
  it('changes the drive as it stands, its checkpoint and its saved copy, and moves neither of them',async()=>{
-  const h=await driving(),c=h.game.campaign;c.weather.kind='rain';h.set('checkpoint',h.call('snapshot'));await h.call('persist');c.elapsedS+=50;c.worldUtcMs+=50000;c.progressM+=700;
+  const h=await driving(),c=h.game.campaign;Object.assign(c.weather,{kind:'rain',target:'rain',intensity:.5,wetness:.4});h.set('checkpoint',h.call('snapshot'));await h.call('persist');c.elapsedS+=50;c.worldUtcMs+=50000;c.progressM+=700;
   h.game.pause();const before=structuredClone(c),kept=h.get('saved') as GameSnapshot<VehicleState>,savedAt=kept.campaign.elapsedS;h.store.save.mockClear();
   expect([...document.querySelectorAll('[data-for="pause-time"]')].map(b=>b.textContent)).toEqual(['Real time','Day and night','Always day','Always night']);
   await press('pause-scenery','christmas');await press('pause-time','night');

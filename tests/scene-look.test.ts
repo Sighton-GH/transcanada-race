@@ -158,7 +158,7 @@ describe('levels of detail', () => {
     const scene = emptyScene(), visual = new WeatherVisual(scene), rain = { kind: 'rain', intensity: 1, windMps: 4, fog: 0, wetness: 1 } as Parameters<WeatherVisual['update']>[0], at = Vector3.Zero(), last: number[] = [];
     for (const profile of Object.values(QUALITY)) { visual.setQuality(profile); visual.update(rain, 5, at); last.push(visual.count); } for (let i = 1; i < 6; i++) expect(last[i]!).toBeGreaterThan(last[i - 1]!);
     const around = (wetness: number) => ({ origin: at, velocity: { x: 0, y: 0, z: 40 }, ground: at, groundUp: Vector3.Up(), light: [.5, .5, .5] as const, wetness, spray: [{ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, speed: 40 }] });
-    const clear = { ...rain, kind: 'clear' as const, intensity: 0 }; visual.update(clear, 5, at, false, around(0)); expect(visual.count).toBe(0); visual.update(clear, 5, at, false, around(1)); expect(visual.count).toBe(WEATHER_LEVELS[5]!.puffs);
+    const clear = { ...rain, kind: 'clear' as const, intensity: 0 }; visual.update(clear, 5, at, around(0)); expect(visual.count).toBe(0); visual.update(clear, 5, at, around(1)); expect(visual.count).toBe(WEATHER_LEVELS[5]!.puffs);
     visual.dispose(); scene.dispose();
   });
   it('picks the sharpness of plain rock by the size of a pixel, on a small screen as on a large one', () => {
