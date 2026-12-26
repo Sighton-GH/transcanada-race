@@ -155,9 +155,9 @@ export class Forest {
  private get wantedParts():number{return Math.round(FOREST_LEVELS[this.detail]!.fill*FILL_PARTS);}
  /** Makes missing parts of the forest, for a few milliseconds a frame. */
  private growFill():void{
-  const parts=this.wantedParts,start=performance.now();
+  const parts=this.wantedParts,start=performance.now();let remaining=8;
   for(const [id,tile] of this.tiles)while(tile.parts.length<parts){
-   if(performance.now()-start>3)return;
+   if(!remaining--||performance.now()-start>3)return;
    const n=Math.floor(tile.list.length/FILL_STRIDE),k=tile.parts.length,trees:ForestTree[]=[];for(let i=Math.floor(n*k/FILL_PARTS);i<Math.floor(n*(k+1)/FILL_PARTS);i++)trees.push(fillTree(tile.list,i,tile.ground));
    const batch=this.batch(`forest-tile-${id}-${k}`);this.fill(batch,trees);tile.parts.push({trees,batch});if(tile.parts.length===parts||k===0)this.at=null;
   }

@@ -70,3 +70,23 @@ describe('blades of grass by the road',()=>{
   expect(count(free,true)).toBeGreaterThan(50);expect(count(kept,true)).toBe(0);expect(count(kept,false)).toBe(count(free,false));
  });
 });
+
+it('keeps grass ahead at 122 m/s even at ten frames per second, within four new stretches a frame',()=>{
+ const {verge,stands}=field(5);
+ for(let frame=1;frame<=7;frame++){
+  const before=new Set(stands()),z=60+frame*12.2;
+  verge.update(0,z);
+  expect(stands().filter(m=>!before.has(m)).length).toBeLessThanOrEqual(4);
+  for(const side of [-1,1]){
+   const ahead=stands().filter(m=>m.position.x*side>0).map(m=>m.getBoundingInfo().boundingBox.maximumWorld.z-z);
+   expect(Math.max(...ahead)).toBeGreaterThan(40);
+  }
+ }
+});
+it('rebases the full blade envelope without recomputing per-instance bounds',()=>{
+ const mesh=field(5).stands()[0]!,box=mesh.getBoundingInfo().boundingBox,x=box.minimumWorld.x;
+ expect(mesh.doNotSyncBoundingInfo).toBe(true);
+ const parent=mesh.parent as TransformNode;
+ parent.position.x-=2048;parent.computeWorldMatrix(true);mesh.computeWorldMatrix(true);
+ expect(box.minimumWorld.x).toBeCloseTo(x-2048,2);
+});

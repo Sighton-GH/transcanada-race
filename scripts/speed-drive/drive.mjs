@@ -52,6 +52,7 @@ const off=Number(process.hrtime.bigint())/1e6-performance.now();if(arg.js){const
 let ses;if(arg.prof){ses=new inspector.Session();ses.connect();await new Promise(q=>ses.post('Profiler.enable',q));await new Promise(q=>ses.post('Profiler.setSamplingInterval',{interval:300},q));await new Promise(q=>ses.post('Profiler.start',q));}
 const W={step:0,steps:0,upd:0,draw:0,hud:0,n:0};{const w=(o,k,f)=>{const g=o[k].bind(o);o[k]=(...a)=>{const t=now();try{return g(...a);}finally{if(rec)f(now()-t);}};};
  w(game.clock,'step',d=>{W.step+=d;W.steps++;});w(r,'applyVisualUpdates',d=>{W.upd+=d;});w(r,'drawFrame',d=>{W.draw+=d;W.n++;});w(game.ui,'hudUpdate',d=>{W.hud+=d;});}
+const check=arg.check==='1'?(await import('./check.mjs')).checkDrive(game,S):null;
 rec=true;const start=now(),secs=Number(arg.s??60),mark=now();const road=[];
 for(let i=0;i<secs;i++){await wait(1000);if(game.mode!=='driving'){log('STOPPED',game.mode,game.pauseReason,JSON.stringify(game.clock.lastStall),JSON.stringify(game.stallContext));break;}const d=game.streamingPilot?.diagnostics?.(game.campaign.progressM);
  // Road drawn ahead of the car.
@@ -66,4 +67,5 @@ const kinds={};for(const [,k] of EV)kinds[k]=(kinds[k]??0)+1;log(`step ${(W.step
 log('road km,kmh,ahead,tiles,bufMB,texMB,heapMB,cars');log(road.filter((_,i)=>i%Math.max(1,Math.round(secs/12))===0).map(x=>x.join(' ')).join('\n'),'\nleast ahead',Math.min(...road.map(x=>x[2])));
 if(arg.out)writeFileSync(arg.out,JSON.stringify({F,EV,road,start,mark,off}));
 if(arg.list)log(EV.filter(e=>new RegExp(arg.list).test(e[1])).map(e=>((e[0]-start)/1000).toFixed(2)+' '+e[1]+' '+e[2]).join('\n'));
+if(check)log('work check',check(EV));
 process.exit(0);

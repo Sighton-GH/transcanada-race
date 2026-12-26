@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, expect, it, vi } from 'vitest';
-import { drive, realGame, rendererStub } from './support/real-game';
+import { drive, placeAt, realGame, rendererStub } from './support/real-game';
 
 // Drives through the real game class (tests/support/real-game.ts); nothing here is drawn or heard.
 const mocks = vi.hoisted(() => ({ create: vi.fn(), unlock: vi.fn(async (): Promise<void> => undefined) }));
@@ -38,5 +38,23 @@ it('goes on driving when Continue is pressed again, or the view changed, while t
   const second = game.action('resume'); await settle(); ready(); await Promise.all([first, second]); expect(running(game)).toBe(true);
   // The same in the middle of a change of view.
   slow(); press('KeyV'); await settle(); press('Escape'); await settle(); const third = game.action('resume'); await settle(); ready(); await third; await settle(); expect(running(game)).toBe(true);
+  expect(errors).toEqual([]); await game.dispose();
+}, 60_000);
+
+it('keeps stepping across both cameras and taking back the wheel in the seat', async () => {
+  const { game, errors } = await realGame();
+  await game.action('new'); await game.action('begin');
+  await placeAt(game, 60_000, {speed: 30});
+  const warmed = game.renderer.warmup.mock.calls.length;
+  for (const key of ['KeyV', 'KeyV', 'KeyV', 'KeyO', 'KeyV', 'KeyV', 'KeyO']) {
+    const before = game.campaign.elapsedS;
+    press(key);
+    expect(running(game)).toBe(true);
+    await drive(game, 12);
+    expect(game.campaign.elapsedS).toBeGreaterThan(before);
+    expect(game.renderer.warmup).toHaveBeenCalledTimes(warmed);
+  }
+  expect(game.autopilotOn).toBe(false);
+  expect(game.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');
   expect(errors).toEqual([]); await game.dispose();
 }, 60_000);

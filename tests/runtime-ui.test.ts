@@ -470,25 +470,23 @@ describe('lifecycle and reachable interactions',()=>{
  it('keeps the scene draggable behind the replay controls only',()=>{
   const ui=new GameUI(vi.fn());ui.replay(0,5,0);expect(ui.canvas.inert).toBeFalsy();ui.closeModal();ui.credits(manifestFor(routeFixture()));expect(ui.canvas.inert).toBe(true);
  });
- it('prewarms a live cockpit transition with the race paused and input disabled, then resumes once',async()=>{
+ it('changes cameras immediately without interrupting input, the clock or the simulation timer',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);const clock=h.get('clock') as FixedClock,input=h.get('input') as object;
   await h.call('action','resume');expect(Reflect.get(input,'enabled')).toBe(true);
-  let releaseWarmup:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{releaseWarmup=resolve;}));
-  const elapsed=h.game.campaign.elapsedS,transition=h.call('action','camera');
+  const warmupCalls=h.renderer.warmup.mock.calls.length, timer=[...timers.callbacks.keys()][0];
+  const transition=h.call('action','camera');
   expect(h.get('drivingCamera')).toBe('cockpit');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');
-  expect(h.game.campaign.paused).toBe(true);expect(h.game.campaign.elapsedS).toBe(elapsed);expect(clock.paused).toBe(true);expect(Reflect.get(input,'enabled')).toBe(false);expect(timers.callbacks.size).toBe(0);
-  const cameraCalls=h.renderer.setCamera.mock.calls.length;await h.call('action','camera');expect(h.renderer.setCamera.mock.calls.length).toBe(cameraCalls);expect(h.get('drivingCamera')).toBe('cockpit');
-  releaseWarmup();await transition;
-  expect(h.get('mode')).toBe('driving');expect(h.game.campaign.paused).toBe(false);expect(clock.paused).toBe(false);expect(Reflect.get(input,'enabled')).toBe(true);expect(timers.callbacks.size).toBe(1);expect(h.get('cameraTransitionBusy')).toBe(false);
-  const warmupCalls=h.renderer.warmup.mock.calls.length;await h.call('action','camera');
+  expect(h.game.campaign.paused).toBe(false);expect(clock.paused).toBe(false);expect(Reflect.get(input,'enabled')).toBe(true);
+  await h.call('action','camera');await transition;
+  expect([...timers.callbacks.keys()]).toEqual([timer]);expect(timers.callbacks.size).toBe(1);
   expect(h.get('drivingCamera')).toBe('chase');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('chase');expect(h.renderer.warmup.mock.calls.length).toBe(warmupCalls);expect(h.game.campaign.paused).toBe(false);
  });
- it('focus loss during cockpit warmup supersedes the authored camera resume',async()=>{
+ it('focus loss while switching to cockpit still pauses the drive',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);const clock=h.get('clock') as FixedClock,input=h.get('input') as object;
   await h.call('action','resume');let releaseWarmup:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{releaseWarmup=resolve;}));
   const transition=h.call('action','camera');expect(h.get('drivingCamera')).toBe('cockpit');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');
   window.dispatchEvent(new Event('blur'));releaseWarmup();await transition;
-  expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);expect(clock.paused).toBe(true);expect(Reflect.get(input,'enabled')).toBe(false);expect(timers.callbacks.size).toBe(0);expect(h.get('cameraTransitionBusy')).toBe(false);
+  expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);expect(clock.paused).toBe(true);expect(Reflect.get(input,'enabled')).toBe(false);expect(timers.callbacks.size).toBe(0);expect(h.renderer.warmup).toHaveBeenCalledOnce();
  });
 });
 describe('paused diagnostic integration without GPU acceptance',()=>{

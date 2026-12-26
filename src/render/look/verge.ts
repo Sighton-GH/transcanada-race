@@ -17,7 +17,7 @@ import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {SceneryLook} from '../scenery-look';
 import {GROUND_FILES} from '../generated/ground-art';
 import {bladesAt,ForestPlugin,smoothEdges,type ForestState} from './forest-shaders';
-import {VERGE_COLUMNS,VERGE_STRIPS} from './verge-strips';
+import {VERGE_ROW_M,VERGE_COLUMNS,VERGE_STRIPS} from './verge-strips';
 import {landRegion} from './surface-look';
 import type {ForestGround} from './forest';
 
@@ -109,6 +109,7 @@ export class Verge {
   const grown=missing.sort((a,b)=>a.d-b.d).splice(0,3);for(const {t,i} of grown)t.chunks.set(i,this.grow(t,i));
   if(!missing.length)this.at={x,z};
  }
+ private lastEye:{x:number;z:number}|null=null;
  private updateBlades(x:number,z:number):void{
   const {reachM}=BLADE_LEVELS[this.detail]!;if(!reachM)return;if(this.bladesAt&&Math.hypot(x-this.bladesAt.x,z-this.bladesAt.z)<2)return;
   const missing:{t:Strips;i:number;s:number;c:number;d:number}[]=[];
@@ -125,10 +126,16 @@ export class Verge {
     const have=t.blades.get(i);if(have)this.thinBlades(have,x,z,reachM);
    }
   }
-  // One stretch a frame, the nearest first, so both sides of the road fill in together.
-  let first:typeof missing[number]|undefined;for(const m of missing)if(!first||m.d<first.d)first=m;
-  if(first){const made=this.growBlades(first.t,first.s,first.c*BLADE_ROWS);first.t.blades.set(first.i,made);if(made)this.thinBlades(made,x,z,reachM);}
-  if(missing.length<2)this.bladesAt={x,z};
+  // A 12 m advance can expose three more strips. Limit catch-up after teleports.
+  const moved=this.lastEye?Math.hypot(x-this.lastEye.x,z-this.lastEye.z):0;
+  this.lastEye={x,z};
+  const budget=Math.min(4,Math.max(1,Math.ceil(moved*VERGE_STRIPS/(BLADE_ROWS*VERGE_ROW_M))));
+  missing.sort((a,b)=>a.d-b.d);
+  for(let i=0;i<Math.min(missing.length,budget);i++){
+   const first=missing[i]!,made=this.growBlades(first.t,first.s,first.c*BLADE_ROWS);
+   first.t.blades.set(first.i,made);if(made)this.thinBlades(made,x,z,reachM);
+  }
+  if(missing.length<=budget)this.bladesAt={x,z};
  }
  /** How many of a stretch's clumps are drawn from here. A mesh with no copies would be drawn once by itself: it is hidden instead. */
  private thinBlades(have:Mesh,x:number,z:number,reachM:number):void{
@@ -159,7 +166,11 @@ export class Verge {
   mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.bladeMaterial;mesh.doNotSyncBoundingInfo=true;mesh.isPickable=false;mesh.receiveShadows=true;
   mesh.setVerticesData(VertexBuffer.PositionKind,this.clump.position,false,3);mesh.setVerticesBuffer(new VertexBuffer(engine,this.clump.blade,'bladeAt',false,false,4));mesh.setIndices(this.clump.indices);
   mesh.thinInstanceSetBuffer('matrix',matrix,16,true);mesh.thinInstanceSetBuffer('treeSpot',spot,4,true);mesh.thinInstanceSetBuffer('treeLook',look,4,true);mesh.thinInstanceSetBuffer('treeTone',tone,4,true);
-  mesh.doNotSyncBoundingInfo=false;mesh.setBoundingInfo(new BoundingInfo(new Vector3(min[0]!-x0,min[1]!-y0,min[2]!-z0),new Vector3(max[0]!-x0,max[1]!-y0,max[2]!-z0),mesh.computeWorldMatrix(true)));
+  const bounds=new BoundingInfo(new Vector3(min[0]!-x0,min[1]!-y0,min[2]!-z0),new Vector3(max[0]!-x0,max[1]!-y0,max[2]!-z0),mesh.computeWorldMatrix(true));
+  // The full clump envelope already includes wind and every density tier.
+  // Transform that box when the parent rebases, without walking every instance.
+  mesh.setBoundingInfo(bounds);
+  mesh.onAfterWorldMatrixUpdateObservable.add(node=>bounds.update(node.getWorldMatrix()));
   mesh.metadata={clumps:n,box:[min[0]!,max[0]!,min[2]!,max[2]!]} satisfies Standing;this.bladesBuilt+=n;mesh.onDisposeObservable.addOnce(()=>{this.bladesBuilt-=n;});return mesh;
  }
  private grow(t:Strips,index:number):Mesh|null{

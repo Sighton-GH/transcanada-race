@@ -170,7 +170,7 @@ export class TransCanadaGame {
  private readonly upkeep=new CarUpkeep();
  private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotRepairs=false;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();private wantedSeen:{campaign:CampaignState|null;serial:number}={campaign:null,serial:0};
  private touch!:TouchControls;private readonly wakeLock=new DriveWakeLock();private readonly mobile=isMobileDevice();
- private lifecycle=0;private transitionBusy=false;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private stallContext:StallContext|null=null;private cameraTransitionBusy=false;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
+ private lifecycle=0;private transitionBusy=false;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private stallContext:StallContext|null=null;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
  private readonly abort=new AbortController();private metrics:number[]=[];private errorCount=0;private savedApi:Settings['api'];
  private readonly diagnosticEnabled=new URLSearchParams(location.search).has('diagnostics');private frameTrace:FrameTrace[]=[];
  private readonly simulationTrace:SimulationTrace[]=[];
@@ -772,11 +772,7 @@ export class TransCanadaGame {
   this.syncAssists();this.ui.setAutopilot(on);
   if(on){this.renderer.setCamera('watch');this.ui.toast(`Autopilot is driving. Drag to look around the car, ${this.touch.active?"tap the camera for the driver's seat":`press ${keyLabel(this.settings.bindings.camera)} for the driver's seat`} and ${this.touch.active?'tap Take control':`press ${keyLabel(this.settings.bindings.autopilot)}`} to take back control.`);return;}
   this.ui.toast('You have control.');
-  if(this.drivingCamera==='cockpit'&&this.mode==='driving'&&!this.campaign.paused){
-   this.cameraTransitionBusy=true;
-   try{setPaused(this.campaign,true);await this.resume(Promise.resolve(true),false,true);}
-   finally{this.cameraTransitionBusy=false;}
-  }else this.renderer.setCamera(this.drivingCamera);
+  this.renderer.setCamera(this.drivingCamera);
   // Nobody is at the wheel while the player is in another window.
   if(this.mode==='driving'&&this.input.away)this.pause('Paused when the game lost focus.');
  }
@@ -838,7 +834,7 @@ export class TransCanadaGame {
   const arrival=this.hopeFinish?.result(this.campaign,this.vehicle);
   this.ui.pause(this.pauseReason,{vehicle:this.autopilotLimiter===null?this.vehicle:{...this.vehicle,limiterEnabled:this.autopilotLimiter},...(arrival?{arrived:true,arrivedAt:this.race?this.race.sections.at(-1)!.leg.to:'Hope'}:{}),canResume:!['restart-required','coverage-end','finished'].includes(this.campaign.status),canRestore:this.recoveryAvailable(),look:{scenery:isChristmas(this.campaign)?'christmas':'season',time:this.campaign.timeOfDay?.mode??'clock'},canSave:this.canSave(),otherTab:this.otherSave});
  }
- private async resume(audioReady?:Promise<boolean>,prepareRestored=false,keepHeld=false){
+ private async resume(audioReady?:Promise<boolean>,prepareRestored=false){
   if(['restart-required','coverage-end','finished'].includes(this.campaign.status)){this.ui.toast('Restore an available recovery checkpoint before continuing.');return;}
   // Fingers left on the screen from before the pause do not drive.
   if(this.mode!=='driving')this.touch.release();
@@ -849,9 +845,9 @@ export class TransCanadaGame {
   if(generation!==this.lifecycle)return;
   let ended=()=>{};this.resuming=new Promise(resolve=>{ended=()=>{this.resuming=null;resolve();};});
   try{
-   this.clearTransientInput(keepHeld);this.stopSimulation();this.input.setEnabled(false,keepHeld);setPaused(this.campaign,true);
+   this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);
    // Interrupted before GO: the count starts again from 3 (shown while the drive warms up). Switching the view is no interruption.
-   if(!keepHeld)restartCount(this.campaign);
+   restartCount(this.campaign);
    if(this.unfinished){
     if(!await this.finishOrWait(this.unfinished)||generation!==this.lifecycle)return;
     prepareRestored=true;
@@ -898,7 +894,7 @@ export class TransCanadaGame {
      installedTileIds:this.streamingPilot?.diagnostics(this.campaign.progressM).ids,
     }});
    }
-   this.driveTab.set(true);this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true,keepHeld);setPaused(this.campaign,false);void this.wakeLock.set(true);
+   this.driveTab.set(true);this.lastRender=0;this.lastFrame=0;this.startSimulation();this.input.setEnabled(true);setPaused(this.campaign,false);void this.wakeLock.set(true);
    if(this.touch.active&&(history.state as {tcr?:string}|null)?.tcr!=='drive')history.pushState({tcr:'drive'},'');
    if(this.diagnosticEnabled)performance.mark('tcr-drive:active');
    // The drive never waits for the sound: some browsers do not answer until they may play it.
@@ -1035,7 +1031,7 @@ export class TransCanadaGame {
    case 'pause':if(this.mode==='driving')this.pause();else if(this.mode==='photo')await this.action('photo-exit');else if(this.mode==='replay')await this.action('replay-exit');else if(this.mode==='paused')await this.resume(audioReady);break;
    case 'resume':await this.resume(audioReady);break;
    case 'home':await this.returnHome();break;
-   case 'autopilot':if(this.mode!=='driving'||this.campaign.paused||this.cameraTransitionBusy||this.crash.totalledActive)break;this.audio.playUI();await this.setAutopilot(!this.autopilotOn);break;
+   case 'autopilot':if(this.mode!=='driving'||this.campaign.paused||this.crash.totalledActive)break;this.audio.playUI();await this.setAutopilot(!this.autopilotOn);break;
    case 'garage':if(this.mode==='driving')this.pause();if(this.mode!=='menu'){this.ui.toast('Return to the main menu to choose a new car for a new drive.');break;}this.ui.garage(this.vehicle);break;
    case 'select-car':{if(this.mode!=='menu')break;const def=getVehicleDefinition(value!);this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);this.spawnVehicle(def.id);
     // Without its road the car is chosen all the same: beginning the drive asks for the road again.
@@ -1054,16 +1050,12 @@ export class TransCanadaGame {
     else if(this.mode==='menu'&&this.savedApi!==this.settings.api&&!this.transitionBusy){await this.rebuildRenderer();this.renderer.setCamera('menu');}
     break;
    case 'camera':{
-    this.audio.playUI();if(this.cameraTransitionBusy||(this.mode==='driving'&&this.campaign.paused))break;
+    this.audio.playUI();if(this.mode==='driving'&&this.campaign.paused)break;
     // In watch mode the camera key switches between the driver's seat and the orbit view, which starts again behind the car.
     const watching=this.autopilotOn&&this.mode==='driving';
     if(watching)this.autopilotSeat=!this.autopilotSeat;else this.drivingCamera=this.drivingCamera==='cockpit'?'chase':'cockpit';
     const nextCamera=watching?this.drivingView():this.drivingCamera;
-    if(nextCamera==='cockpit'&&this.mode==='driving'&&!this.campaign.paused){
-     this.cameraTransitionBusy=true;
-     try{setPaused(this.campaign,true);await this.resume(Promise.resolve(true),false,true);}
-     finally{this.cameraTransitionBusy=false;}
-    }else this.renderer.setCamera(nextCamera);
+    this.renderer.setCamera(nextCamera);
     break;
    }
    case 'service':this.audio.playUI('service');if(['requested','approaching','connecting','transferring'].includes(this.vehicle.service.phase)){const truck=this.vehicle.service.mode==='mobile';cancelService(this.vehicle,'Cancelled by driver');this.ui.toast(truck?'Truck call cancelled. It drops back and leaves.':'Station service cancelled.');}else if(this.isAtStation(this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350)))this.ui.toast(requestService(this.vehicle,'stationary')?`Station service started: ${fillPriceText(this.vehicle,false)}. Stay stopped until it is full.`:this.vehicle.service.cooldownS>0?'The pump is resetting. Try again in a moment.':'Your energy is already full.');else this.ui.toast(requestService(this.vehicle,'mobile')?`${this.vehicle.service.resource==='electric'?'Charging':'Refuelling'} truck called. Hold a steady speed under ${Math.round(SUPPORT_TRUCK.topSpeedMps*3.6)} km/h: it pulls up beside you and ${this.vehicle.service.resource==='electric'?'charges':'refuels'} you on the move for ${fillPriceText(this.vehicle,true)}. ${this.touch.active?'Tap Support truck':`Press ${keyLabel(this.settings.bindings.service)}`} again to cancel.`:this.vehicle.service.cooldownS>0?'The service truck is turning round. Try again in a moment.':'Your energy is already full.');break;

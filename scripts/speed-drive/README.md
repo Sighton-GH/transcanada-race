@@ -33,3 +33,16 @@ node scripts/speed-drive/top.mjs /tmp/a.cpuprofile 40 drawFrame      # where the
 node scripts/speed-drive/who.mjs /tmp/a.cpuprofile someFunction 5    # who calls it
 node scripts/speed-drive/spikes.mjs /tmp/a.cpuprofile /tmp/a.json 10 # what the longest gaps were made of
 ```
+
+## Drive regression check (G08, G16)
+
+Rebuild the tool with the game before running either command.
+
+```sh
+node scripts/speed-drive/drive.mjs /tmp/drive km=60 s=30 cam=5 check=1 list='camera|pipeline'
+node scripts/speed-drive/drive.mjs /tmp/drive km=60 s=30 js=scripts/speed-drive/scenery.js
+```
+
+The first command checks the measured interval after the usual six seconds of settling. It fails on new shader modules or pipelines, including those on a switch. It checks per-frame limits on staged tile IDs, forest batches, grass stretches, sign page uploads and reflection slices. The car must reach 360 km/h. From that speed on, every drawn frame must have collision installed through 500 m, a resolved fine land square 250 m ahead, finished forest batches for trees near that point and the eligible blade strips around 20 m ahead. Bare ground needs no blades. This checks installed work. It cannot establish what the GPU displayed. Run on the stated route and profile, since other areas may have different materials.
+
+The second command samples forward projections of the furthest enabled tree, grass and building batch centres in metres, unfinished forest tiles, painted squares and cumulative instances visited by bounds refreshes. A furthest centre does not establish continuous coverage. Both probes add CPU work, so omit them when comparing frame times.

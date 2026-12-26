@@ -18,6 +18,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {Material} from '@babylonjs/core/Materials/material';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import {Color3} from '@babylonjs/core/Maths/math.color';
+import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {Scene} from '@babylonjs/core/scene';
 import type {SignArt} from '../world/road-signs';
 import {drawSignArt} from './road-sign-art';
@@ -39,7 +40,7 @@ export const SIGN_PAGE_SHARE_MINIMUM = 2 / 3;
 
 /** Where a face lies on its page, in texture coordinates (v up). */
 export interface SignUvRect { u0: number; v0: number; u1: number; v1: number }
-interface Page { format: SlotFormat; texture: DynamicTexture; material: StandardMaterial; free: number[]; dirty: boolean }
+interface Page { format: SlotFormat; texture: DynamicTexture; material: StandardMaterial; free: number[]; dirty: boolean; waiting: Mesh[] }
 interface Slot { page: number; slot: number; refs: number; rect: SignUvRect; art: SignArt; widthM: number; heightM: number }
 
 /** The face box inside a slot: centred, at the panel's aspect, inside the margin. */
@@ -101,7 +102,7 @@ export class SignAtlas {
     material.specularColor = new Color3(.06, .06, .06); material.specularPower = 32;
     material.transparencyMode = Material.MATERIAL_ALPHATEST; material.alphaCutOff = .5; material.backFaceCulling = true;
     new SignLodBias(material);
-    this.pages.push({format, texture, material, free: Array.from({length: slotsPerPage(format)}, (_, i) => slotsPerPage(format) - 1 - i), dirty: false});
+    this.pages.push({format, texture, material, free: Array.from({length: slotsPerPage(format)}, (_, i) => slotsPerPage(format) - 1 - i), dirty: false, waiting: []});
     return index;
   }
 
@@ -124,8 +125,24 @@ export class SignAtlas {
     this.pages[slot.page]!.free.push(slot.slot);
   }
 
-  /** Uploads pages drawn since the last call. */
-  flush(): void { for (const page of this.pages) if (page.dirty) { page.texture.update(true); page.dirty = false; } }
+  /** A recycled slot may still show the previous sign until its page is uploaded. */
+  showAfterUpload(index: number, meshes: Mesh[]): void {
+    const page = this.pages[index]!;
+    if (!page.dirty) return;
+    for (const mesh of meshes) { mesh.isVisible = false; page.waiting.push(mesh); }
+  }
+
+  /** Coalesce all the new slots on each page into one mipmap upload. */
+  flush(limit = Infinity): void {
+    for (const page of this.pages) {
+      if (!page.dirty) continue;
+      if (limit-- <= 0) break;
+      page.texture.update(true);
+      page.dirty = false;
+      for (const mesh of page.waiting) if (!mesh.isDisposed()) mesh.isVisible = true;
+      page.waiting.length = 0;
+    }
+  }
 
   dispose(): void { for (const page of this.pages) { page.material.dispose(); page.texture.dispose(); } this.pages.length = 0; this.slots.clear(); }
 }

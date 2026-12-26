@@ -10,7 +10,7 @@ import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
 import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer, type CameraMode } from '../src/render/renderer';
-import { behindAlpha, WATCH_CAMERA, WatchCameraRig, type WatchOrbit } from '../src/render/watch-camera';
+import { behindAlpha, orbitLimitM, WATCH_CAMERA, WatchCameraRig, type WatchOrbit } from '../src/render/watch-camera';
 import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, VEHICLES } from '../src/vehicles';
@@ -141,7 +141,7 @@ describe('renderer watch mode', () => {
     const { renderer, orbit, camera, scene, attached } = rendererFixture();
     renderer.setCamera('watch');
     expect(renderer.cameraMode).toBe('watch'); expect(scene.activeCamera).toBe(orbit); expect(attached.at(-1)).toBe(true);
-    expect(orbit.upperRadiusLimit).toBe(WATCH_CAMERA.upperRadiusLimitM); expect(orbit.lowerRadiusLimit).toBe(WATCH_CAMERA.lowerRadiusLimitM);
+    expect(orbit.upperRadiusLimit).toBe(orbitLimitM(renderer.viewDistanceM)); expect(orbit.lowerRadiusLimit).toBe(WATCH_CAMERA.lowerRadiusLimitM);
     expect(orbit.beta).toBe(WATCH_CAMERA.beta); expect(orbit.radius).toBe(WATCH_CAMERA.radius);
     expect(renderer.watchView).toEqual({ relativeAlpha: 0, pan: { right: 0, forward: 0, up: 0 } });
     orbit.radius = 40; renderer.resetWatchCamera(); expect(orbit.radius).toBe(WATCH_CAMERA.radius);
@@ -187,4 +187,24 @@ describe('autopilot key', () => {
     expect(new Set(Object.values(migrated)).size).toBe(Object.keys(DEFAULT_BINDINGS).length);
     expect(validateSettings(validateSettings({ version: 1, bindings: taken })).bindings).toEqual(migrated);
   });
+});
+
+it.each(['watch','photo','replay'] as const)('scales %s zoom with the chosen distance and eases back on a downgrade', mode => {
+  const { renderer, orbit, state, campaign } = rendererFixture();
+  const settings = Reflect.get(renderer, 'settings');
+  const limits = ['Minimum','Low','Medium','High','Ultra','Extreme'].map(level => {
+    settings.quality = level;
+    renderer.setCamera(mode);
+    return orbit.upperRadiusLimit;
+  });
+  expect(limits).toEqual([75,120,175,250,375,500]);
+  orbit.radius = 500;
+  settings.renderDistanceM = 2000;
+  renderer.update(state,campaign,.1);
+  expect(orbit.radius).toBeLessThan(500);
+  expect(orbit.radius).toBeGreaterThan(100);
+  expect(orbit.upperRadiusLimit).toBe(orbit.radius);
+  for(let i=0;i<30;i++)renderer.update(state,campaign,.1);
+  expect(orbit.radius).toBe(100);
+  expect(orbit.upperRadiusLimit).toBe(100);
 });

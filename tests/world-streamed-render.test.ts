@@ -211,6 +211,8 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   // The same face shares one slot (one page, one material), cut out and culled from behind.
   expect(new Set(meshes.map(mesh=>mesh.material))).toHaveProperty('size',1);
   const material=meshes[0]!.material as StandardMaterial;
+  const upload=vi.spyOn(material.diffuseTexture as import('@babylonjs/core/Materials/Textures/dynamicTexture').DynamicTexture,'update');
+  world.update(0,0,'summer');world.update(1,0,'summer');expect(upload).toHaveBeenCalledOnce();upload.mockRestore();
   expect(material.name).toBe('road-sign-faces-0');expect(material.backFaceCulling).toBe(true);expect(material.needAlphaTesting()).toBe(true);
   const mapped=meshes[0]!.getVerticesData(VertexBuffer.UVKind)!;
   for(const value of mapped){expect(value).toBeGreaterThan(0);expect(value).toBeLessThan(1);}
@@ -487,3 +489,26 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
   expect(worst).toBeLessThan(.03);
  }finally{pilot?.dispose();vi.unstubAllGlobals();world.dispose();}
 },120000);
+
+it('limits forest fill to eight parts even when the timer does not advance',()=>{
+ const {scene,world}=worldFixture(QUALITY.Extreme,'streamed'),forest=world.forest;
+ forest.addTile('budget',new Float32Array(),{lon:-123,lat:49,seaOffsetM:0} as never);
+ const clock=vi.spyOn(performance,'now').mockReturnValue(0);
+ const step=()=>forest.update(Vector3.Zero(),Vector3.Zero(),Vector3.Zero(),false,0,0,Vector3.Up());
+ const parts=()=>scene.meshes.filter(m=>m.name.startsWith('forest-tile-budget-')).length;
+ try{step();expect(parts()).toBe(8);step();expect(parts()).toBe(10);}finally{clock.mockRestore();}
+});
+
+it('uploads at most two sign pages per live frame and never shows stale slots',()=>{
+ const {scene,world}=worldFixture(QUALITY.High,'streamed');
+ for(let i=0;i<17;i++){
+  world.installStreamedSurface('guide-'+i,'sign',{
+   positions:new Float32Array([0,2,0,4,2,0,4,4,0,0,4,0]),indices:new Uint32Array([0,2,1,0,3,2]),
+   signPanels:[{id:String(i),key:String(i),art:{kind:'speed',kmh:60+i},firstVertex:0,vertexCount:4,widthM:4,heightM:2}],
+  },[0,0,1,0,1,1,0,1],{x:0,y:0,z:0});
+ }
+ const visible=()=>scene.meshes.filter(m=>m.name.startsWith('streamed-sign-guide-')&&m.isVisible).length;
+ expect(visible()).toBe(0);
+ world.update(0,0,'summer');expect(visible()).toBe(16);
+ world.update(1,0,'summer');expect(visible()).toBe(17);
+});

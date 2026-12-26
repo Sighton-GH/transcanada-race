@@ -58,8 +58,10 @@ class EyeMirrorTexture extends MirrorTexture {
     this.onBeforeRenderObservable.add(() => this.applyDrivingEye());
     // The sun's shadow maps are laid out along the driver's own view, not the mirror's. And with the mirror's cutting plane they ask for more
     // than a WebGPU card may pass from the corners of a triangle to its pixels (16 values), which leaves the mirror black.
-    this.onBeforeRenderObservable.add(() => { this.shadowsOutside = scene.shadowsEnabled; scene.shadowsEnabled = false; });
-    this.onAfterRenderObservable.add(() => { scene.shadowsEnabled = this.shadowsOutside; });
+    // Babylon keeps defines per render pass. Its public setter invalidates every
+    // material across all passes, even though only this target excludes shadows.
+    this.onBeforeRenderObservable.add(() => { this.shadowsOutside = scene.shadowsEnabled; scene['_shadowsEnabled'] = false; });
+    this.onAfterRenderObservable.add(() => { scene['_shadowsEnabled'] = this.shadowsOutside; });
     this.getCustomRenderList = (_pass, candidates, length) => {
       const visible = this.visibleMeshes;
       visible.length = 0;
@@ -269,6 +271,13 @@ export class CockpitMirrors {
     for (const entry of this.entries) entry.texture.renderList = [...list];
   }
 
+  suspend(): void {
+    for (const { texture, material, originalReflection } of this.entries) {
+      texture.clearAdmission();
+      material.reflectionTexture = originalReflection;
+    }
+  }
+
   /** `size` is the most pixels a mirror's picture may have across (quality.ts). */
   update(eye: Vector3, size: number): void {
     const playerRoot = this.playerRoot;
@@ -283,6 +292,7 @@ export class CockpitMirrors {
 
     for (const entry of this.entries) {
       const texture = entry.texture;
+      if (entry.material.reflectionTexture !== texture) entry.material.reflectionTexture = texture;
       texture.fitResolution(resolution);
       texture.level = mirrorDimming(this.scene!.imageProcessingConfiguration.exposure);
       const linear = this.scene!.imageProcessingConfiguration.applyByPostProcess;

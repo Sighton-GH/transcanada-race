@@ -1,3 +1,4 @@
+import {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import { SupportTruckVisual } from '../src/render/support-truck';
 import { RoadScenesVisual } from '../src/render/road-scenes';
 import type { WorldRoute } from '../src/world/route';
@@ -241,4 +242,15 @@ describe('renderer admission covers cosmetic uploads', () => {
     else expect(() => h.renderer.render(16)).toThrow(/context lost/);
     expect(h.draw).toHaveBeenCalledOnce();
   });
+});
+
+it('takes one sky slice on a live frame after the lighting clock is invalidated',()=>{
+ const h=fixture(),sky=Reflect.get(h.renderer,'atmosphere');Reflect.set(h.renderer,'reflectionSize',128);
+ h.campaign.paused=false;
+ h.scene.environmentTexture=new BaseTexture(h.scene);
+ h.renderer.update(h.state,h.campaign,1/60);
+ expect(h.renderer.render(16)).toBe(true);
+ expect(sky.leapEnvironment).not.toHaveBeenCalled();
+ expect(sky.environment).toHaveBeenCalledOnce();
+ expect(sky.environment).toHaveBeenCalledWith(64,false);
 });
