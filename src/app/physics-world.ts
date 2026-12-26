@@ -343,17 +343,19 @@ export class PhysicsWorld {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z)
       .setRotation(q).setCcdEnabled(true).setCanSleep(false).setLinearDamping(0).setAngularDamping(0.12)
       .setAdditionalMassProperties(def.massKg, { x: 0, y: 0, z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 }));
-    const listen = (shape: RAPIER.ColliderDesc) => this.world.createCollider(shape.setMass(0).setFriction(0.35).setRestitution(0.05)
+    const listen = (shape: RAPIER.ColliderDesc, friction = .35) => this.world.createCollider(shape.setMass(0).setFriction(friction).setRestitution(0.05)
       .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.massKg * 20), body);
     // The ground is touched with two long runners, as low, as wide and as long as the body. The corners of a box dug into every
     // seam and edge of the ground that they met, and the car stopped dead; a round one slides over them and up. The other cars keep to the road and to the box, which costs the solver a third less.
+    // The rounded floor slides on earth. Giving it the body box friction
+    // snags during suspension compression, even at a mesh partition.
     const round = def.heightM * FLOOR_ROUND, runner = () => RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - round, round).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(FLOOR_GROUPS);
     const colliders = [
       listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.455, def.heightM * 0.20, def.lengthM * 0.46).setTranslation(0, def.heightM * 0.40 - def.cogHeightM, 0).setCollisionGroups(player ? BODY_GROUPS : SOLID_GROUPS)),
       listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.28, def.heightM * 0.22, def.lengthM * 0.17).setTranslation(0, def.heightM * 0.76 - def.cogHeightM, -0.03).setCollisionGroups(SOLID_GROUPS)),
       ...(player ? [-1, 1] : []).map(side => listen(RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - def.heightM * BELT_ROUND, def.heightM * BELT_ROUND).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(BELT_GROUPS)
         .setTranslation(side * (def.widthM * 0.455 - def.heightM * BELT_ROUND), def.heightM * BELT_AT - def.cogHeightM, 0))),
-      ...(player ? [-1, 1] : []).map(side => listen(runner().setTranslation(side * (def.widthM * 0.455 - round), def.heightM * 0.20 + round - def.cogHeightM, 0))),
+      ...(player ? [-1, 1] : []).map(side => listen(runner().setTranslation(side * (def.widthM * 0.455 - round), def.heightM * 0.20 + round - def.cogHeightM, 0), .2)),
     ];
     body.recomputeMassPropertiesFromColliders();
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
