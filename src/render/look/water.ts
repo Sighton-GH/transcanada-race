@@ -290,7 +290,8 @@ wtShade=1.;
 #ifdef LIGHT0
 wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 #endif
-wtShore=${shore};
+// The map tells the shore's distance only near it. From 8 m out the water counts as deep, so that it matches the water no map covers.
+wtShore=${shore};wtShore=wtShore+91.*smoothstep(3.,8.,wtShore);
 {${WATER_FINISH}}
 {${HAZE}}
 ${out}=${v4}(mix(${out}.xyz,slColour,min(1.,${share})),${out}.w);

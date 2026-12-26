@@ -14,6 +14,7 @@ import { createLandMaterial, createLandNoise, LandState } from '../src/render/la
 import { SceneLight } from '../src/render/look/scene-light';
 import { lookLike } from '../src/render/look/surface-look';
 import { SceneWater, WATER_FINISH, WAVE_PX, rimAt, waterAt, waterOn, wavePixels, withoutPictures, type PictureView } from '../src/render/look/water';
+import { EDGE_RANGE_M } from '../src/world/land-map';
 import { SnowCover } from '../src/render/snow-cover';
 import { WaterLevels } from '../src/render/water-levels';
 import { unevenSamples } from './support/uneven-samples';
@@ -67,6 +68,11 @@ describe('one water in all its materials', () => {
       const finish = [ground, hill, far, sea].map(m => codeOf(m, language, /^Water-/)).map(c => c.slice(c.indexOf(language ? 'var up: vec3f=' : 'vec3 up='), c.lastIndexOf('slColour=water;')));
       expect(finish[0]!.length).toBeGreaterThan(2000); for (const other of finish) expect(other).toBe(finish[0]);
     }
+  });
+  it('is deep wherever the map no longer tells how far the shore is, so that no edge of the ground shows on a lake', () => {
+    // The map keeps 8 m of distance; taken as it is, every lake beside the road showed its bed and stopped in a jagged line where the plain ground began (km 655).
+    const [, from, to] = /wtShore=wtShore\+91\.\*smoothstep\((\d+)\.,(\d+)\.,wtShore\)/.exec(codeOf(waters(fresh()).ground, 0, /^Water-/))!;
+    expect(Number(from)).toBeGreaterThan(1); expect(Number(to)).toBeLessThanOrEqual(EDGE_RANGE_M);
   });
   it('leaves no water colour in the land\'s own shaders', () => {
     const { ground, hill, far } = waters(fresh());
