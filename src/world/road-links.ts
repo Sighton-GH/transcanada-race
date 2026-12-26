@@ -868,7 +868,7 @@ function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex): void {
   rows.forEach((row, i) => { row.y += shift[i]!; });
   // The slope across that it took from the other road runs out over the next metres.
   rows.forEach((row, k) => {
-    if (!row.hideAll || row.beside) return;
+    if (row.beside || !row.hideAll && !(met.has(k) && Math.abs(row.tilt) > .06)) return;
     for (const step of [-1, 1]) for (let i = k + step; rows[i] && !rows[i]!.hideAll && !rows[i]!.beside && Math.abs(rows[i]!.u - row.u) < RUN_M; i += step) {
       const next = rows[i]!, share = 1 - Math.abs(next.u - row.u) / RUN_M, o = (next.left + next.right) / 2, y = next.y + next.tilt * o; if (next.tilt !== 0) continue;
       next.tilt = row.tilt * share; next.y = y - next.tilt * o;
