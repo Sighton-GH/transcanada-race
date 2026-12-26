@@ -1,0 +1,56 @@
+import type {NationalTileDescriptor} from '../world/national-data';
+import {roadBytes} from '../world/road-cache';
+
+type Tile=Readonly<NationalTileDescriptor>;
+export function roadChoices(tiles:readonly Tile[]){
+  const choices=new Map<string,Tile[]>([['Whole route',[...tiles]]]);
+  for(const tile of tiles){
+    const start=Math.floor(tile.startChainage/50000)*50;
+    for(let km=start;km*1000<tile.endChainage;km+=50){
+      const key=`Km ${km}–${Math.min(km+50,Math.ceil(tiles.at(-1)!.endChainage/1000))}`;
+      if(!choices.has(key))choices.set(key,[]);
+      choices.get(key)!.push(tile);
+    }
+  }
+  return choices;
+}
+/** No service worker or manifest override. These are the exact checked
+ * packages used by the current game, including overlapped boundary tiles. */
+export function roadDownload(tiles:readonly Tile[]){
+  const anchor=document.querySelector('[data-action="save-log"]');
+  if(!anchor||!tiles.length||typeof caches==='undefined')return;
+  const choices=roadChoices(tiles);
+  const list=document.createElement('select'),button=document.createElement('button'),status=document.createElement('p');
+  list.setAttribute('aria-label','Road section');
+  for(const [key,section] of choices){
+    const bytes=section.reduce((n,t)=>n+t.bytes,0);
+    list.add(new Option(`${key} · ${(bytes/1e6).toFixed(2)} MB`,key));
+  }
+  // Start with the first section. Download only on explicit request.
+  list.selectedIndex=1;
+  const title='Download road and collision';
+  button.type='button';button.className='secondary';button.textContent=title;
+  status.setAttribute('role','status');
+  status.textContent='Road only. Starting the game and loading scenery still need a connection. Browser storage can be cleared.';
+  anchor.after(list,button,status);
+  let job:AbortController|undefined;
+  button.onclick=async()=>{
+    if(job){job.abort();return;}
+    const section=choices.get(list.value)!;
+    job=new AbortController();
+    const {signal}=job;
+    list.disabled=true;button.textContent='Cancel download';
+    let done=0;
+    try{
+      for(const tile of section){
+        if(!button.isConnected){job.abort();return;}
+        status.textContent=`Checking road package ${done+1} of ${section.length}…`;
+        await roadBytes(tile,()=>fetch('/'+tile.path,{signal,redirect:'error',mode:'same-origin'}),signal,'download');
+        done++;
+      }
+      status.textContent=`Saved ${done} road packages on this device.`;
+    }catch{
+      status.textContent=(signal.aborted?'Cancelled.':'Check connection and free storage.')+` Kept ${done} packages. Select download to resume.`;
+    }finally{job=undefined;button.textContent=title;list.disabled=false;}
+  };
+}

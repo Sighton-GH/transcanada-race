@@ -1,3 +1,4 @@
+import {roadDownload} from '../ui/road-download';
 import {Recorder} from '../diagnostics/recorder';
 import { localVerticalAt } from '../world/race-vertical';
 import type { Vec3 } from '../world/geodesy';
@@ -1055,10 +1056,10 @@ export class TransCanadaGame {
     if(this.ui.modal==='garage')this.ui.garage(this.vehicle);break;}
    case 'reset-tuning':this.vehicle.tuning={...STOCK_TUNING};this.setups.keep(this.vehicle);this.ui.garage(this.vehicle);break;
    case 'save-log':this.logbook.save();break;
-   case 'settings':if(this.mode==='driving')this.pause();this.ui.settings(this.settings,this.logbook.active);addTouchSettings(this.settings);break;
+   case 'settings':if(this.mode==='driving')this.pause();this.ui.settings(this.settings,this.logbook.active);addTouchSettings(this.settings);if(this.race&&this.streamingPilot)roadDownload(this.streamingPilot.roads);break;
    case 'controls':if(this.mode==='driving')this.pause();this.showControls();break;
    case 'credits':this.ui.credits(this.manifest);break;
-   case 'reset-settings':this.settings=defaultSettings();this.applySettings();this.ui.settings(this.settings,this.logbook.active);addTouchSettings(this.settings);break;
+   case 'reset-settings':this.settings=defaultSettings();this.applySettings();this.ui.settings(this.settings,this.logbook.active);addTouchSettings(this.settings);if(this.race&&this.streamingPilot)roadDownload(this.streamingPilot.roads);break;
    case 'reset-controls':this.settings.bindings={...DEFAULT_BINDINGS};this.applySettings();this.showControls();break;
    case 'remap':this.remapping=value as Action;this.ui.awaitKey(this.remapping);break;
    case 'close':this.remapping=null;if(this.mode==='replay'){await this.action('replay-exit');break;}if(this.mode==='photo'){await this.action('photo-exit');break;}if(this.ui.modal==='pause'){await this.resume(audioReady);break;}this.ui.closeModal();if(this.mode==='paused')this.pause(this.pauseReason);

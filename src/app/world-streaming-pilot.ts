@@ -1,3 +1,4 @@
+import {pruneRoads} from '../world/road-cache';
 import { fillTileForest } from '../render/look/forest-fill';
 import { vergeStrips } from '../render/look/verge-strips';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
@@ -616,6 +617,7 @@ export class WorldStreamingPilot {
     private readonly tileWorkshop: TileWorkshop | null,
   ) {}
 
+  get roads(){return this.descriptors;}
   static install(...args: InstallArguments): Promise<WorldStreamingPilot> {
     return WorldStreamingPilot.build(null, ...args) as Promise<WorldStreamingPilot>;
   }
@@ -1035,6 +1037,7 @@ export class WorldStreamingPilot {
       if (!readiness.ready) throw new Error(`Streaming pilot collision coverage is not ready; missing=${readiness.missingCollisionIds.join(',') || 'none'} blockers=${Object.entries(readiness.blockers).map(([id, reasons]) => `${id}:${reasons.join('|')}`).join(',') || 'none'}`);
       if (committedSurfaces.filter(lease => (SURFACE_KINDS as readonly string[]).includes(lease.kind)).length !== SURFACE_KINDS.length * readiness.requiredTileIds.length) throw new Error('Streaming pilot did not install every payload surface');
       startupMark?.('coverage:end');
+      if (sectionTiles && typeof caches !== 'undefined') void pruneRoads(manifest.tiles).catch(() => undefined);
       workshop = startWorkshop?.() ?? null;
       for (const id of committedTileIds) workshop?.stand(id);
       if (workshop) { const started = workshop; signal.addEventListener('abort', () => { started.dispose(); }, { once: true }); }
