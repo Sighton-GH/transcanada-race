@@ -4,7 +4,7 @@
 
 ## Pursuits and local scenery damage (G06, G08, G09, G17)
 
-Exercise turnarounds amid dense traffic and check verge clearance on streamed mountain roads. A clear path at planning time can become blocked. Posts and trees return on tile reload. Props follow the road plane and collide with cars, with no secondary collisions between props. Check fallen objects, lights, frame costs and pursuit spacing on hardware WebGL and WebGPU.
+Exercise turnarounds amid dense traffic. The streamed scene tests cover separate approaches, not continuous unattended drives. The two seeds used shoulders and open lanes. Test off-pavement travel on suitable streamed terrain before certifying that manoeuvre. A clear path at planning time can become blocked. Posts and trees return on tile reload. Props follow the road plane and can push each other. Additional props stay fixed while all 24 dynamic slots are busy. Check fallen objects, lights, frame costs and pursuit spacing on hardware WebGL and WebGPU.
 
 ## Checkpoint retry traffic (G12, G24)
 
