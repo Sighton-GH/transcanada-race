@@ -7,6 +7,7 @@ import { VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './c
 import type { EdgePair } from './ground-bodies';
 import { MeshBuilder, frameAt, type InterchangePaint, type InterchangeTile, type InterchangeTileInput } from './interchanges';
 import { barrierBeyond, finishLine } from './road-beyond';
+import { ferryPaint } from './ferry-terminal';
 import { highwaySide, linkPavementAt, lowerRoadBeside, WALL_DROP_M, LINK_CLEARANCE_M, LINK_DECK_M, LINK_LANE_M, linkPlans, linkPoint, tunnelTopAt, type GroupPlan, type LinkPlan, type LinkRow, type P3 } from './road-links';
 import type { WorldRoute } from './route';
 import { SurfaceSampler } from './surface-sampler';
@@ -21,6 +22,25 @@ const BANKS = [2, 1.5, 1.15] as const, BANK_REACH_M = 16;
 const RETURN_M = 12;
 const PIER_SPACING_M = 30;
 
+/**
+ * Where the picture of the asphalt lies across a road: it counts from the left lane line, so that worn wheel tracks,
+ * patches and joints keep to the lanes and run on from the lane beside the highway into the ramp. Offsets themselves
+ * don't: they count from the highway's edge line there and from the ramp's middle past the nose. The first lane of the
+ * picture begins LANE_AT_M in (ROAD_LOOK in src/render/look/surface-look.ts).
+ */
+const LANE_AT_M = 1.82;
+export const grainAt = (row: LinkRow, o: number): number => (o - row.laneLeft + LANE_AT_M) / 3;
+// The scan repeats every three metres. Pin its phase to the highway at
+// the gore and count along the ramp from there. In the opposite direction
+// increasing link distance follows decreasing highway chainage.
+export function grainAlong(link: LinkPlan): (row: LinkRow) => number {
+  const end = link.leaves ?? link.joins;
+  if (!end) return row => row.u / 3;
+  const sign = end.carriageway === 'with' ? 1 : -1;
+  const anchor = link.rows.reduce((a, b) => Math.abs(b.s - end.goreM) < Math.abs(a.s - end.goreM) ? b : a);
+  const phase = anchor.s % 3;
+  return row => (phase + sign * (row.u - anchor.u)) / 3;
+}
 const pair = (row: LinkRow, lift = 0): EdgePair => { const a = linkPoint(row, row.left, lift), b = linkPoint(row, row.right, lift); return { lx: a[0], ly: a[1], lz: a[2], rx: b[0], ry: b[1], rz: b[2] }; };
 
 /** What the links ask of the ground: chains of cross-sections that rest on it, and bridge decks it stays clear of. */
@@ -57,23 +77,29 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
   }
   highwayWalls(route, input.interval, structure);
   if (end >= route.length - 1) barrierBeyond(route, structure);
-  paint.push(...finishLine(route, input.interval, anchor, PAINT_LIFT_M));
+  paint.push(...finishLine(route, input.interval, anchor, PAINT_LIFT_M), ...ferryPaint(route, input.interval, anchor, PAINT_LIFT_M));
   return { road: road.surface(), skirts: settled ? clearOf(route, settled, skirts.surface(), anchor, (start + end) / 2) : skirts.surface(), structure: structure.surface(), paint, stats };
 }
 
 /** Pavement of the ramps and crossroads near a tile, and the highway's beside them: points about every metre with their height. */
-interface Paved { x: Float32Array; y: Float32Array; z: Float32Array; count: number }
+interface PavingCells { first: Map<number, number>; next: Int32Array }
+interface Paved { low?: Map<number, number>; cells?: PavingCells; x: Float32Array; y: Float32Array; z: Float32Array; count: number }
 /** Those points are half a million at a large interchange, so every tile writes them into the same arrays: a pavement is only read until the next tile's. */
 const paving: Paved = { x: new Float32Array(1 << 16), y: new Float32Array(1 << 16), z: new Float32Array(1 << 16), count: 0 };
 function pave(x: number, y: number, z: number): void {
   const at = paving.count++; if (at === paving.x.length) for (const axis of ['x', 'y', 'z'] as const) { const longer = new Float32Array(at * 2); longer.set(paving[axis]); paving[axis] = longer; }
   paving.x[at] = x; paving.y[at] = y; paving.z[at] = z;
 }
-/** The points by square of `cellM`: the first in each square, and after each point the next one there (-1: none). */
-function byCell(paved: Paved, key: (x: number, z: number) => number): { first: Map<number, number>; next: Int32Array } {
+const CELL_M = 4;
+const pavingKey = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
+/** The points by square of `CELL_M`: the first in each square, and after each point the next one there (-1: none). */
+function byCell(paved: Paved): PavingCells {
+  // The terrain and the skirts are checked twice each against the same
+  // immutable pavement samples. Keep their index until the tile is done.
+  if (paved.cells) return paved.cells;
   const first = new Map<number, number>(), next = new Int32Array(paved.count);
-  for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!); next[i] = first.get(k) ?? -1; first.set(k, i); }
-  return { first, next };
+  for (let i = 0; i < paved.count; i++) { const k = pavingKey(paved.x[i]!, paved.z[i]!); next[i] = first.get(k) ?? -1; first.set(k, i); }
+  return paved.cells = { first, next };
 }
 /** The ground stays this far below a pavement it would otherwise cover: its grid is coarser than the gap between two roads. */
 const SETTLE_M = .2, SETTLE_REACH_M = 4.6;
@@ -144,8 +170,7 @@ function boundsOf(paved: Paved): [number, number, number, number] {
 }
 /** Takes the slopes past `from` coordinates off any pavement they cover. */
 function dropOver(paved: Paved, positions: Float32Array, indices: Uint32Array, from: number): void {
-  const CELL_M = 4, key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
-  const { first, next } = byCell(paved, key);
+  const { first, next } = byCell(paved);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3; if (a < from && b < from && c < from) continue;
     const ax = positions[a]!, az = positions[a + 2]!, bx = positions[b]!, bz = positions[b + 2]!, cx = positions[c]!, cz = positions[c + 2]!;
@@ -176,8 +201,9 @@ function fold(positions: Float32Array, indices: Uint32Array, t: number, from: nu
 }
 /** The same for slivers thinner than the points are apart: looked at closely where a lower road is near. */
 function dropSlivers(route: WorldRoute, paved: Paved, positions: Float32Array, indices: Uint32Array, from: number, anchor: InterchangeTileInput['anchor'], near: number): void {
-  const CELL_M = 6, low = new Map<number, number>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
-  for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), y = low.get(k); if (y === undefined || paved.y[i]! < y) low.set(k, paved.y[i]!); }
+  const CELL_M = 6, low = paved.low ?? new Map<number, number>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
+  if (!paved.low) for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), y = low.get(k); if (y === undefined || paved.y[i]! < y) low.set(k, paved.y[i]!); }
+  paved.low = low;
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3; if (a === b || a < from && b < from && c < from) continue;
     const top = Math.max(positions[a + 1]!, positions[b + 1]!, positions[c + 1]!), below = low.get(key((positions[a]! + positions[b]! + positions[c]!) / 3, (positions[a + 2]! + positions[b + 2]! + positions[c + 2]!) / 3));
@@ -203,7 +229,7 @@ function clearOf(route: WorldRoute, paved: Paved, surface: { positions: Float32A
 type GroundAt = (x: number, z: number) => number | undefined;
 
 function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt): void {
-  const rows = link.rows;
+  const rows = link.rows, along = grainAlong(link);
   let prev: { l: number; r: number; left: number[] | null; right: number[] | null } | null = null;
   const banks = new Map<number[], P3[]>(), places = new Map(rows.map((row, i) => [row, i])), reaches: Partial<Record<1 | -1, Array<{ reach: number; foot: number } | null>>> = {};
   /** The bank at a row, its foot drawn in or out no faster than the road goes along, so that it never juts out between two rows. */
@@ -245,7 +271,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     if (!needed || row.right - row.left < .05) { prev = null; continue; }
     // A row goes where the road between its neighbours is as good as straight.
     if (prev && i - last < 2 && i + 1 < rows.length && mine(i) && mine(i + 1) && rows.slice(last + 1, i + 1).every(r => plain(rows[last]!, r, rows[i + 1]!))) continue;
-    const under = row.beside ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), (row.left - under) / 3, row.u / 3), r: road.vertex(linkPoint(row, row.right), row.right / 3, row.u / 3), left: verge(row, -1), right: verge(row, 1) };
+    const under = row.beside ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), grainAt(row, row.left - under), along(row)), r: road.vertex(linkPoint(row, row.right), grainAt(row, row.right), along(row)), left: verge(row, -1), right: verge(row, 1) };
     if (prev && mine(i)) {
       road.up(prev.l, prev.r, now.r); road.up(prev.l, now.r, now.l);
       for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) { if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side)); if (a && !b) closed(a, 1, rows[last]!); if (b && !a) closed(b, -1, row); }
@@ -273,7 +299,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   // The verge runs round a road's open end.
   for (const [i, on, highway] of [[0, link.spec.startsOn, link.spec.leaves], [rows.length - 1, link.spec.endsOn, link.spec.joins]] as const) {
     const row = rows[i]!;
-    if (row.bridge || row.hideAll || !(i === 0 ? mine(1) : mine(i))) continue;
+    if (link.spec.meets === (i === 0 ? 'start' : 'end') || (row.bridge && link.spec.kind !== 'path') || row.hideAll || !(i === 0 ? mine(1) : mine(i))) continue;
     const back = i === 0 ? 1 : -1, tx = -row.nz, tz = row.nx;
     if (on || highway) {
       // Where it meets another road its verges run out along that road's edge.
@@ -282,10 +308,42 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     }
     const out: [number, number] = [-tx * back, -tz * back];
     const tip = (row.left + row.right) / 2, [ex, , ez] = linkPoint(row, tip);
-    if (linkPavementAt(route, ex + out[0] * VERGE_M, ez + out[1] * VERGE_M, row.s).some(h => h.plan !== link)) continue;
+    const occupied = linkPavementAt(route, ex + out[0] * VERGE_M, ez + out[1] * VERGE_M, row.s).some(h => h.plan !== link);
+    if (occupied && link.spec.kind !== 'path') continue;
+    if (link.spec.kind === 'path' && linkPavementAt(route, ex, ez, row.s, .3).some(h => h.plan !== link && h.plan.spec.kind !== 'path')) continue;
+    // Grade the transition to the painted continuation along the road. A
+    // normal sideways verge is too short where the natural ground falls away.
+    let reach = occupied ? 1 : VERGE_M;
+    if ((link.spec.goesOn || link.spec.kind === 'path') && link.spec.meets !== (i ? 'end' : 'start')) {
+      const drop = row.y - (groundAt(ex + out[0] * 3, ez + out[1] * 3) ?? row.y);
+      // A walkway that has just cleared a lower road can be a full
+      // deck height above ground. Give its bank the same room as a
+      // shallower approach, subject to the pavement checks below.
+      const farBank = link.spec.kind === 'path' && rows[i === 0 ? 1 : i - 1]!.bridge;
+      if (drop > .3 && drop < (farBank ? 9 : 4)) {
+        const limit = Math.min(16, Math.max(6, drop * 7));
+        for (let d = 3; d <= limit; d++) {
+          const x = ex + out[0] * d, z = ez + out[1] * d;
+          const near = route.project(x, z, row.s, 100);
+          if (near.distance < Math.abs(highwaySide(route, near.chainage, near.lateral > 0 ? 1 : -1).verge) + 5 ||
+            linkPavementAt(route, x, z, row.s, 4).some(h => h.plan !== link)) break;
+          reach = d;
+        }
+      }
+    }
     // From one side's verge round both corners to the other's.
     let last: number[] | null = verge(row, -1);
-    for (const o of [row.left, (row.left + row.right) / 2, row.right]) { const c: number[] = vergeProfile(linkPoint(row, o), out, groundAt).points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)); join(last, c); last = c; }
+    for (const o of [row.left, tip, row.right]) {
+      const points = vergeProfile(linkPoint(row, o), out, groundAt, reach).points;
+      // Carry the landing just under the walkway. A butt joint between the
+      // narrow cap and the deck can leave a gap after tile-frame rounding.
+      if (link.spec.kind === 'path') {
+        const top = points[0]!;
+        top[0] -= out[0] * .25; top[2] -= out[1] * .25; top[1] -= .065;
+      }
+      const c = points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600));
+      join(last, c); last = c;
+    }
     join(last, verge(row, 1));
   }
   // At a bridge the verge ends in the ground beside the abutment.
@@ -448,7 +506,16 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     for (const [k, into] of [[first, 1], [last, -1]] as const) {
       const row = rows[k]!; if (k === 0 || k === rows.length - 1 || !mine(into > 0 ? k : k + 1)) continue;
       const tx = -row.nz * into, tz = row.nx * into, back: LinkRow = { ...row, x: row.x - tx * 1.2, z: row.z - tz * 1.2 };
-      if ([row.left, (row.left + row.right) / 2, row.right].some(o => highwayUnder(route, row.x + row.nx * o - tx * .6, row.z + row.nz * o - tz * .6, row))) continue; // The highway passes under this end too.
+      // Check the whole footing, including the metre beyond both deck edges.
+      // A skew crossing can miss all three old probes, especially on a side road.
+      const width = row.right - row.left + 2, samples = Math.ceil(width);
+      let obstructed = false;
+      for (let j = 0; j <= samples && !obstructed; j++) {
+        const o = row.left - 1 + width * j / samples;
+        const x = row.x + row.nx * o - tx * .6, z = row.z + row.nz * o - tz * .6;
+        obstructed = highwayUnder(route, x, z, row) || others(x, z, 1, row.s).some(h => h.y < row.y - deck);
+      }
+      if (obstructed) continue;
       const foot = Math.min(...[row.left, 0, row.right].map(o => groundAt(row.x + row.nx * o + tx, row.z + row.nz * o + tz) ?? row.y - 6)) - .8;
       if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot, (r, o) => top(r, o) - deck + .02);
     }
@@ -492,7 +559,7 @@ function bulge(p: P3, q: P3, a: LinkRow, b: LinkRow, t: number): [number, number
 
 function paintLink(link: LinkPlan, mine: (i: number) => boolean, anchor: Readonly<{ x: number; y: number; z: number }>, out: InterchangePaint[]): void {
   const rows = link.rows, { kind, lanes, oneway } = link.spec;
-  if (kind === 'rail' || kind === 'path') return;
+  if (kind === 'rail' || kind === 'path' || link.spec.plain) return;
   /** A line at an offset per row, broken where `show` is false; `dash` gives [paint, period] in metres along the link. */
   const line = (colour: InterchangePaint['colour'], offset: (r: LinkRow) => number, show: (r: LinkRow) => boolean, half = EDGE_HALF_M, dash?: readonly [number, number]) => {
     let run: InterchangePaint['rows'] = [];

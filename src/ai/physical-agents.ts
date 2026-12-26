@@ -9,7 +9,7 @@ import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../ve
 import type { RouteProjection, WorldRoute } from '../world/route';
 import { Coaster, crossesOver, needsPhysics } from './far-traffic';
 import type { NearCar } from './far-traffic';
-import { BEHIND_M, drawingApart, leftBehind } from './traffic';
+import { BEHIND_M, drawingApart, leavingSpeedMps, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
 import { crossSlope } from '../world/road-scenes';
@@ -75,6 +75,8 @@ export interface RouteFollowerObstacle {
 }
 export interface RouteFollowerPlan {
   progressM: number; laneOffsetM: number; direction?: 1 | -1; targetSpeedMps: number;
+  /** Traffic goes on past either end of the route instead of stopping there: onto the ferry at Horseshoe Bay, and east from Banff. */
+  through?: boolean;
   endM: number; headwayS?: number; maxThrottle?: number; grip?: number;
   stopM?: number; maxAccelerationMps2?: number; obstacles?: readonly RouteFollowerObstacle[];
   /** Lateral range (positive right) the lane target may use; defaults to this carriageway's width. */
@@ -160,8 +162,10 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   // body slip at speed) does not leave the car a metre or more beside its path through a long bend.
   const pathAim = path ? pathOffset(plan.progressM + direction * lookahead) + clamp(pathOffset(plan.progressM) - hereLateral, -3, 3) * .3 : 0;
   const lane = path ? clamp(pathAim, -next.width / 2 + def.widthM / 2 + .1, next.width / 2 - def.widthM / 2 - .1) : laneAt(plan.laneOffsetM, next.width);
-  const dx = next.x + Math.cos(next.heading) * lane - state.position.x;
-  const dz = next.z - Math.sin(next.heading) * lane - state.position.z;
+  // Past an end of the route that it drives through the road goes straight on.
+  const ahead = plan.progressM + direction * lookahead, over = plan.through ? Math.min(0, ahead) + Math.max(0, ahead - route.length) : 0;
+  const dx = next.x + Math.cos(next.heading) * lane + Math.sin(next.heading) * over - state.position.x;
+  const dz = next.z - Math.sin(next.heading) * lane + Math.cos(next.heading) * over - state.position.z;
   const right = dx * Math.cos(state.heading) - dz * Math.sin(state.heading);
   const distanceSquared = Math.max(4, dx * dx + dz * dz);
   const lateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
@@ -235,7 +239,8 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   // Lateral recovery must not spend the complete grip budget on acceleration.
   if (plan.limitsForOwnSteering !== false) target = Math.min(target, cornerSpeedFor(Math.max(.00001, Math.abs(pursuitCurvature))));
   const edgeGap = direction > 0 ? plan.endM - plan.progressM - .05 : plan.progressM - .05;
-  target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, edgeGap)));
+  if (plan.through && (direction < 0 || plan.endM >= route.length)) target = Math.min(target, leavingSpeedMps(plan.progressM, direction));
+  else target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, edgeGap)));
   if (plan.stopM !== undefined) target = Math.min(target, Math.sqrt(2 * brakeAcceleration * Math.max(0, (plan.stopM - plan.progressM) * direction - .1)));
   // The car's sideways speed across the road (positive right), from its direction of travel against the road's.
   const lateralRate = speed * Math.sin(angle(state.heading + Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) - here.heading));
@@ -685,7 +690,7 @@ export class PhysicalAgentCoordinator {
       if (coaster) {
         const other = binding.other!;
         coaster.look(binding.vehicle, context.elapsedS, Math.min(other.maxAccelerationMps2 ?? 1.5, 2.5), () => routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
-          direction: binding.direction, targetSpeedMps: other.targetSpeedMps, endM: end, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
+          direction: binding.direction, targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
           cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles: obstacles.filter(item => item.id !== binding.id) }).targetSpeedMps);
         continue;
       }
@@ -713,7 +718,7 @@ export class PhysicalAgentCoordinator {
       if (lane?.strayed) target = Math.min(target, Math.abs(lane.offsetM) > this.route.sample(binding.progressM).width / 2 - def.widthM / 2 ? STRAYED_MPS : target * .85);
       const laneLimitsM = stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
-        direction: binding.direction, targetSpeedMps: target, endM: end, grip: context.environment?.grip,
+        direction: binding.direction, targetSpeedMps: target, endM: end, through: !rival, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : undefined,
         ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
         stopM: leave ? undefined : rival && (turnM !== undefined || this.rivalWaitsM.has(rival.id)) ? Math.min(turnM ?? Infinity, this.rivalWaitsM.get(rival.id) ?? Infinity, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,

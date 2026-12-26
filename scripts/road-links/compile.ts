@@ -3,7 +3,7 @@
  * the crossroads its ramps meet, and whatever passes over or under Highway 1.
  * Used by scripts/road-links.mjs. Works on plain way records, so tests can feed it made-up maps.
  */
-import { highwaySide, LINK_LANE_M, type LinkCarriageway, type LinkKind, type RoadLinkGroup, type RoadLinkSpec } from '../../src/world/road-links';
+import { highwaySide, sideShift, LINK_LANE_M, type LinkCarriageway, type LinkKind, type RoadLinkGroup, type RoadLinkSpec } from '../../src/world/road-links';
 import type { WorldRoute } from '../../src/world/route';
 
 export interface MappedWay {
@@ -14,21 +14,41 @@ export interface MappedWay {
   points: ReadonlyArray<readonly [number, number, number]>;
 }
 export interface MappedNode { id: number; tags: Readonly<Record<string, string>> }
-export interface CompileInput { ways: readonly MappedWay[]; nodes: readonly MappedNode[]; }
+export interface CompileInput { ways: readonly MappedWay[]; nodes: readonly MappedNode[];
+  /** Height of the land the game draws, in the route's own heights above sea level; undefined where it has none. */ ground?: (x: number, z: number, s: number) => number | undefined;
+  /** What the map's heights near a chainage need added to be the route's. */ raise?: (s: number) => number }
 export interface MappedCrossing { s: number; name: string; kind: LinkKind; over: boolean; mainBridge: boolean }
 export interface CompileReport { mainKm: [number, number]; links: number; ramps: number; notes: string[]; crossings: MappedCrossing[]; /** Stretches of the highway that have to stand on a bridge the route's own data lacks. */ bridges: Array<[number, number]> }
 
 /** Mapped things farther than this from the highway are not looked at. */
 const REACH_M = 650;
+/** From this far beside the highway to twice as far a road's height goes over from the map's to the drawn land's. */
+const NEAR_M = 14, BLEND_M = 60;
 /** Ramps and side roads end this far from the middle of the highway: beyond it the game's ground is coarse. */
 const OUT_M = 380;
-/** A crossroad goes on this far past its last ramp or the highway. */
-const ROAD_TAIL_M = 130;
+/** A crossroad goes on this far past its last ramp or the highway, and one that passes over or under it far enough to come down to the land. */
+const ROAD_TAIL_M = 130, BRIDGE_TAIL_M = 230;
+/** A side road that only meets the highway is built this far, by its class; past that it is painted on the ground. */
+const SIDE_ROAD_M: Readonly<Record<string, number>> = { primary: 130, secondary: 130, tertiary: 120, unclassified: 90, residential: 80, living_street: 60, service: 45, track: 40 };
+/** The real highway may lie this far from the drawn one where it was rebuilt since; otherwise MAIN_M. */
+const REBUILT_M = 260, MAIN_M = 120;
 /** A link shorter than this at a crossing on the level only turns the corner. */
 const TURN_LANE_M = 160;
 /** Where a road that really passes under stops short of the highway's middle. */
 const UNDER_GAP_M = 24;
 const LANE_M = LINK_LANE_M;
+
+/**
+ * Stretches where the drawn highway is the road as it was before the present one was built beside it, by route and
+ * chainage (race km 169.6 to 170.5 in Hope, 435.1 to 436.3 in Kamloops, 498.6 to 500.7, 550.3 to 551.6 at Salmon Arm,
+ * 760.6 to 761.6 and 777.3 to 779.1 west of Golden). Everything keeps its mapped place there, what meets the old road
+ * meets the drawn one, and the new line is left out.
+ */
+const OLD_LINE: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>> = {
+  'nrn-bc-hope-offline-v1': [[169_600, 170_500]], 'hwy1-cache-creek-kamloops-dev-v1': [[71_000, 72_150]],
+  'hwy1-kamloops-salmon-arm-dev-v1': [[50_200, 52_350], [101_900, 103_200]], 'hwy1-revelstoke-golden-dev-v1': [[102_950, 103_950], [119_650, 121_450]],
+};
+const onOldLine = (route: WorldRoute, s: number) => (OLD_LINE[route.id] ?? []).some(([a, b]) => s > a && s < b);
 
 interface P { lat: number; lon: number; h: number; x: number; z: number; s: number; d: number; node: number }
 interface Way { id: number; tags: Readonly<Record<string, string>>; kind: LinkKind; main: boolean; oneway: boolean; lanes: number; layer: number; bridge: boolean; name: string; cls: string; p: P[] }
@@ -54,6 +74,7 @@ function kindOf(tags: Readonly<Record<string, string>>): LinkKind | null {
 
 /** Two roads near enough for their pavements to run together, though their lines never cross. */
 function touches(a: Chain, b: Chain): boolean {
+  if (apart(boxOf(a), boxOf(b), 40)) return false;
   const near = (LANE_REACH_M * (a.lanes + b.lanes)) / 2;
   const one = (p: Chain['p'], q: Chain['p']) => p.some(v => { for (let k = 1; k < q.length; k++) { const c = q[k - 1]!, d = q[k]!, dx = d.x - c.x, dz = d.z - c.z, t = Math.max(0, Math.min(1, ((v.x - c.x) * dx + (v.z - c.z) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(v.x - c.x - dx * t, v.z - c.z - dz * t) < near) return true; } return false; });
   return a.kind !== 'path' && b.kind !== 'path' && a.kind !== 'rail' && b.kind !== 'rail' && (one(a.p, b.p) || one(b.p, a.p));
@@ -65,7 +86,7 @@ function segment(a: { x: number; z: number }, b: { x: number; z: number }, x: nu
 /** Half of this for each lane is how far a pavement reaches from its line. */
 const LANE_REACH_M = 3.4;
 
-export function compileLinks(route: WorldRoute, input: CompileInput): { groups: RoadLinkGroup[]; report: CompileReport } {
+export function compileLinks(route: WorldRoute, input: CompileInput): { groups: RoadLinkGroup[]; edges: Array<[number, number, number]>; report: CompileReport } {
   const notes: string[] = [], tagsOf = new Map(input.nodes.map(n => [n.id, n.tags]));
   // Where every mapped point lies beside the route.
   const ways: Way[] = [];
@@ -76,20 +97,40 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     const raw = w.points.map(([lat, lon, h], i) => ({ lat, lon, h, node: w.nodes[i] ?? -1, ...flat(route, lat, lon) }));
     const first = coarse(route, raw[0]!); if (first === null) continue; hint = first;
     const p: P[] = raw.map(q => { const at = route.project(q.x, q.z, hint, 900); hint = at.chainage; return { ...q, s: at.chainage, d: at.lateral }; });
-    if (Math.min(...p.map(q => off(route, q))) > REACH_M) continue;
+    if (Math.min(...p.map(q => offLine(route, q))) > REACH_M) continue;
     const reversed = w.tags.oneway === '-1';
     if (reversed) p.reverse();
     const oneway = reversed || w.tags.oneway === 'yes' || w.tags.oneway === '1' || w.tags.junction === 'roundabout' || ((w.tags.highway === 'motorway' || w.tags.highway === 'motorway_link') && w.tags.oneway !== 'no');
     const bridge = !!w.tags.bridge && w.tags.bridge !== 'no', tunnel = !!w.tags.tunnel && w.tags.tunnel !== 'no', layer = number(w.tags.layer) ?? (bridge ? 1 : tunnel ? -1 : 0);
-    const lanes = Math.max(1, Math.min(8, Math.round(number(w.tags.lanes) ?? (kind === 'ramp' ? 1 : 2))));
+    const lanes = Math.max(1, Math.min(8, Math.round(number(w.tags.lanes) ?? (kind === 'ramp' || w.tags.highway === 'track' || w.tags.highway === 'service' ? 1 : 2))));
     ways.push({ id: w.id, tags: w.tags, kind, main, oneway, lanes: kind === 'path' || kind === 'rail' ? 1 : lanes, layer, bridge, name: w.tags.name ?? w.tags.ref ?? '', cls: (w.tags.highway ?? 'rail').replace('_link', ''), p });
   }
-  const mains = ways.filter(w => w.main && median(w.p.map(q => Math.abs(q.d))) < 120), rest = ways.filter(w => !w.main);
-  if (!mains.length) return { groups: [], report: { mainKm: [0, 0], links: 0, ramps: 0, notes: ['no Highway 1 on the map here'], crossings: [], bridges: [] } };
+  const offOf = (w: Way) => median(w.p.map(q => Math.abs(q.d))), numbered = ways.filter(w => w.main), beside = numbered.filter(w => offOf(w) < MAIN_M), held = new Set<number>();
+  const cover = (w: Way, into: Set<number>, within: number) => { for (let i = 1; i < w.p.length; i++) if (Math.max(Math.abs(w.p[i - 1]!.d), Math.abs(w.p[i]!.d)) < within) for (let s = Math.min(w.p[i - 1]!.s, w.p[i]!.s); s <= Math.max(w.p[i - 1]!.s, w.p[i]!.s); s += 40) into.add(Math.round(s / 100)); };
+  for (const w of beside) cover(w, held, 45);
+  const spare = (w: Way) => w.p.reduce((n, q, i) => i && !held.has(Math.round(q.s / 100)) ? n + dist(w.p[i - 1]!, q) : n, 0);
+  // Where the highway was rebuilt on another line since the route was made, the drawn one is the old road, if the map still has it:
+  // the roads that met it are the ones to draw, at their own places. Where it has gone, the new line is the one the roads around it belong to.
+  const oldLine = (w: Way) => !w.main && (w.kind === 'road' || w.kind === 'ramp') && w.p.filter(q => onOldLine(route, q.s) && Math.abs(q.d) < 12).length > w.p.length * .6 && Math.abs(w.p.at(-1)!.s - w.p[0]!.s) > Math.max(20, lengthOf(w.p) * .8);
+  const old = ways.filter(w => oldLine(w) || !w.main && w.kind === 'road' && w.cls !== 'service' && w.cls !== 'track' && w.p.filter(q => Math.abs(q.d) < 14).length > w.p.length * .8 && Math.abs(w.p.at(-1)!.s - w.p[0]!.s) > lengthOf(w.p) * .8 && spare(w) > Math.min(60, lengthOf(w.p) * .6));
+  for (const w of old) { w.main = true; cover(w, held, 45); }
+  const mains = [...beside, ...old, ...numbered.filter(w => !beside.includes(w) && offOf(w) < REBUILT_M && spare(w) > Math.min(200, lengthOf(w.p) * .5))], rest = ways.filter(w => !w.main);
+  if (!mains.length) return { groups: [], edges: [], report: { mainKm: [0, 0], links: 0, ramps: 0, notes: ['no Highway 1 on the map here'], crossings: [], bridges: [] } };
   const carriagewayOf = (w: Way): LinkCarriageway | null => !w.oneway ? null : w.p.at(-1)!.s >= w.p[0]!.s ? 'with' : 'against';
-  const mainNodes = new Map<number, { way: Way; at: number }>();
-  for (const way of mains) way.p.forEach((q, at) => { if (q.node >= 0) mainNodes.set(q.node, { way, at }); });
 
+  const edges = edgesAlong(route, mains);
+  /** Distance of a mapped point from the middle of the highway as drawn, once it is moved beside it. */
+  const off = (q: P) => Math.abs(q.d + sideShift(route, edges, q)) + (q.s <= 0 || q.s >= route.length ? 1e3 : 0);
+  // The new line beside an old one that is drawn is no highway here: nothing meets it.
+  const live = (q: P) => { const d = q.d + sideShift(route, edges, q), room = 16; return q.s <= 0 || q.s >= route.length || d < highwaySide(route, q.s, 1).paved + room && d > highwaySide(route, q.s, -1).paved - room; };
+  const mainNodes = new Map<number, { way: Way; at: number }>(), lines: Way[] = [];
+  for (const way of mains) {
+    way.p.forEach((q, at) => { if (q.node >= 0 && live(q)) mainNodes.set(q.node, { way, at }); });
+    let now: P[] = []; for (const q of way.p) { if (live(q)) { now.push(q); continue; } if (now.length > 1) lines.push({ ...way, p: now }); now = []; } if (now.length > 1) lines.push({ ...way, p: now });
+  }
+  // A roundabout that was built on the old road since: the roads that end on it meet the highway there. Not one that the highway passes over.
+  const rings = rest.filter(w => w.tags.junction === 'roundabout' && lengthOf(w.p) < 260 && Math.abs(w.p.reduce((n, q) => n + q.d + sideShift(route, edges, q), 0) / w.p.length) < 14 && !lines.some(m => (m.bridge || m.layer !== w.layer) && w.p.some(q => m.p.some((v, i) => i > 0 && segment(m.p[i - 1]!, v, q.x, q.z) < 40)))), onRing = new Set<number>();
+  for (const w of rings) { rest.splice(rest.indexOf(w), 1); w.p.forEach((q, at) => { if (q.node >= 0) { mainNodes.set(q.node, { way: w, at }); onRing.add(q.node); } }); }
   // Ramps that hang together and touch the highway.
   const links = rest.filter(w => w.kind === 'ramp'), linkAt = new Map<number, Way[]>();
   for (const w of links) for (const q of w.p) if (q.node >= 0) push(linkAt, q.node, w);
@@ -98,36 +139,50 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   for (const w of links) if (w.p.some(q => mainNodes.has(q.node))) spread(w);
   // What crosses the highway without meeting it.
   const crossers = new Set<Way>();
-  for (const w of rest) if (!w.p.some(q => mainNodes.has(q.node)) && mains.some(m => crosses(w.p, m.p))) crossers.add(w);
+  for (const w of rest) if (!w.p.some(q => mainNodes.has(q.node)) && lines.some(m => crosses(w.p, m.p))) crossers.add(w);
   for (const w of crossers) if (w.kind === 'ramp') spread(w);
   const touched = new Set<number>(); for (const w of wanted) for (const q of w.p) if (q.node >= 0) touched.add(q.node);
   // Roads are followed through the ways that carry them on.
-  const roads = rest.filter(w => w.kind === 'road' && (w.cls !== 'track' && w.cls !== 'service' || crossers.has(w)));
-  const seeds = roads.filter(w => crossers.has(w) || w.p.some(q => touched.has(q.node)));
+  const meeting = (w: Way) => w.p.some(q => mainNodes.has(q.node));
+  // One that crosses the highway on the level is two roads that meet it.
+  const roads = rest.filter(w => w.kind === 'road' && (w.cls !== 'track' && w.cls !== 'service' || crossers.has(w) || meeting(w))).flatMap(w => meeting(w) ? splitAt([w], mainNodes) : [w]);
+  const seeds = roads.filter(w => crossers.has(w) || meeting(w) || w.p.some(q => touched.has(q.node)));
   const extra = rest.filter(w => (w.kind === 'path' || w.kind === 'rail') && crossers.has(w));
 
   // A ramp ends where it meets a road, even when another carries straight on beyond it.
   const roadNodes = new Map<number, unknown>(mainNodes); for (const w of roads) for (const q of w.p) if (q.node >= 0) roadNodes.set(q.node, w);
-  const chains = [...chain(splitAt([...wanted], roadNodes), 'r', roadNodes), ...chain(roads, 'c', mainNodes).filter(c => c.ways.some(w => seeds.includes(w))), ...extra.map((w, i): Chain => fromWays(`p${i}`, [w], w.p))];
+  const chains = [...chain(splitAt([...wanted], roadNodes), 'r', roadNodes), ...chain(roads, 'c', mainNodes).filter(c => c.ways.some(w => seeds.includes(w))), ...footpaths(extra, rest, notes)];
+  for (const c of chains) if (c.kind === 'road') for (const start of [true, false]) {
+    const q = start ? c.p[0]! : c.p.at(-1)!; if (!onRing.has(q.node)) continue;
+    const f = route.sample(Math.max(0, Math.min(route.length, q.s))), shift = sideShift(route, edges, q), d = Math.sign(q.d + shift) * 2 - shift, x = f.x + Math.cos(f.heading) * d, z = f.z - Math.sin(f.heading) * d, at = route.frame.toGlobal({ x, y: f.y, z }), end: P = { ...q, lat: at.lat, lon: at.lon, x, z, d };
+    if (start) c.p = [end, { ...q, node: -1 }, ...c.p.slice(1)]; else c.p = [...c.p.slice(0, -1), { ...q, node: -1 }, end];
+  }
   // Roads reach only a little past the last thing they are here for.
   const kept: Chain[] = [];
   for (const c of chains) {
     if (c.kind !== 'ramp') {
-      const us = distances(c.p), why: number[] = [];
-      c.p.forEach((q, i) => { if (touched.has(q.node)) why.push(us[i]!); });
-      for (const m of mains) for (const u of crossingsOf(c.p, us, m.p)) why.push(u);
+      const us = distances(c.p), end = us.at(-1)!, why: Array<{ u: number; tail: number }> = [], side = SIDE_ROAD_M[c.ways[0]!.cls] ?? ROAD_TAIL_M;
+      c.p.forEach((q, i) => { if (touched.has(q.node)) why.push({ u: us[i]!, tail: ROAD_TAIL_M }); });
+      for (const m of lines) for (const u of crossingsOf(c.p, us, m.p)) why.push({ u, tail: c.kind === 'road' ? BRIDGE_TAIL_M : ROAD_TAIL_M });
+      const ends = c.kind === 'road' ? [0, end].filter(u => mainNodes.has((u ? c.p.at(-1)! : c.p[0]!).node)) : [];
+      for (const u of ends) why.push({ u, tail: side });
       if (!why.length) continue;
-      // A road that comes near again far away is another crossing: keep the parts apart.
-      why.sort((a, b) => a - b);
-      const spans: Array<[number, number]> = [];
-      for (const u of why) { const last = spans.at(-1); if (last && u - last[1] < 700) last[1] = u; else spans.push([u, u]); }
-      spans.forEach(([a, b], i) => { const part = cut(c, us, a - ROAD_TAIL_M, b + ROAD_TAIL_M, spans.length > 1 ? `${c.id}.${i}` : c.id); if (part) kept.push(part); });
+      // A road that comes near again far away is another crossing, and one that comes back to the highway meets it twice: keep the parts apart.
+      why.sort((a, b) => a.u - b.u);
+      const spans: Array<[number, number]> = [], twice = ends.length > 1 && end > 24, whole = twice && !why.every(w => ends.includes(w.u));
+      // One that comes back to the highway and does more on the way is kept whole, in two halves.
+      let half = end / 2; for (const [a, b] of c.bridges) if (half > a - 15 && half < b + 15) half = b + 15 < end - 40 ? b + 15 : a - 15;
+      if (whole && half > 20 && half < end - 20) spans.push([0, half], [half, end]);
+      else if (twice && !whole) spans.push([0, Math.min(side, end / 2)], [Math.max(end - side, end / 2), end]);
+      else for (const [i, { u, tail }] of why.entries()) { const last = spans.at(-1); if (last && u - why[i - 1]!.u < 700) last[1] = Math.max(last[1], u + tail); else spans.push([u - tail, u + tail]); }
+      // A stump of the road past the cut is no use on its own.
+      const spare = spans.length > 1 && twice ? 0 : 40; spans.forEach(([a, b], i) => { const part = cut(c, us, a < spare ? 0 : a, b > end - spare ? end : b, spans.length > 1 ? `${c.id}.${i}` : c.id, twice ? 10 : 20); if (part) kept.push(part); });
     } else kept.push(c);
   }
   // Nothing past the ground the game shapes.
   const near: Chain[] = [];
   for (const c of kept) {
-    const us = distances(c.p), out = c.p.map(q => off(route, q) > OUT_M);
+    const us = distances(c.p), out = c.p.map(q => off(q) > OUT_M);
     if (!out.some(Boolean)) { near.push(c); continue; }
     let from = -1;
     for (let i = 0, k = 0; i <= c.p.length; i++) {
@@ -143,7 +198,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   const open: Chain[] = [], bridges: Array<[number, number]> = [];
   for (const c of near) {
     const us = distances(c.p), shut: number[] = [];
-    for (const m of mains) for (const u of crossingsOf(c.p, us, m.p)) {
+    for (const m of lines) for (const u of crossingsOf(c.p, us, m.p)) {
       const over = c.bridges.some(([a, b]) => u >= a - 2 && u <= b + 2) || !m.bridge && c.level > m.layer; let i = 1; while (i < us.length - 1 && us[i]! < u) i++;
       if (!over && ![-10, -5, 0, 5, 10].some(d => { const at = route.sample(Math.max(0, Math.min(route.length, c.p[i]!.s + d))).structure; return at === 'bridge' || at === 'tunnel'; })) {
         // A road that the map takes under the highway gets a bridge over it, long enough for its width and slant.
@@ -176,6 +231,8 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       if ((l || j) && !c.oneway) notes.push(`two-way ramp ${c.id} at km ${km((l ? a : b).s)} meets the highway`);
     }
   }
+  /** Metres of a road outside the drawn pavement. */
+  const clear = (p: readonly P[]) => { const out = p.map(q => { const d = q.d + sideShift(route, edges, q); return Math.max(0, highwaySide(route, q.s, -1).paved - 1 - d, d - highwaySide(route, q.s, 1).paved - 1); }); return p.reduce((n, q, i) => i ? n + (out[i]! && out[i - 1]! ? dist(p[i - 1]!, q) : Math.min(dist(p[i - 1]!, q), out[i]! + out[i - 1]!)) : 0, 0); };
   const usable = open.filter(c => {
     // Ramps on the median side (the HOV lanes' own exits) have no place to leave from yet.
     for (const [where, i, k] of [[c.leaves, 0, 1], [c.joins, c.p.length - 1, -1]] as const) {
@@ -185,17 +242,20 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       const line = m.way.p[m.at]!.d, inward = probe.filter(q => side * (q.d - line) < -2).length;
       if (probe.length && inward > probe.length * .6) { notes.push(`left-hand ramp ${c.name || c.id} at km ${km(c.p[i]!.s)} is left out`); return false; }
     }
-    return lengthOf(c.p) > 25;
+    // A piece between the two carriageways, or one that never leaves the highway as drawn, is part of its pavement.
+    if (c.kind === 'road' && (mainNodes.has(c.p[0]!.node) || mainNodes.has(c.p.at(-1)!.node)) && clear(c.p) < (mainNodes.has(c.p[0]!.node) && mainNodes.has(c.p.at(-1)!.node) ? 12 : 2)) return false;
+    // The few metres from the highway to the road beside it are a junction like any other.
+    return lengthOf(c.p) > (c.kind === 'road' && mainNodes.has(c.p[0]!.node) !== mainNodes.has(c.p.at(-1)!.node) ? 6 : 20);
   });
   // Turning lanes at a crossing on the level are a few metres of curve, not ramps with a merge of
   // their own. A short link counts as a ramp only where a road passes over or under the highway near it.
-  const separated = usable.flatMap(c => { const us = distances(c.p); return mains.some(m => crossingsOf(c.p, us, m.p).length) ? [c.p.reduce((x, y) => Math.abs(y.d) < Math.abs(x.d) ? y : x).s] : []; });
+  const separated = usable.flatMap(c => { const us = distances(c.p); return lines.some(m => crossingsOf(c.p, us, m.p).length) ? [c.p.reduce((x, y) => Math.abs(y.d) < Math.abs(x.d) ? y : x).s] : []; });
   const turning = usable.filter(c => c.kind === 'ramp' && (c.leaves || c.joins) && (c.leaves && c.joins ? lengthOf(c.p) < 260 : lengthOf(c.p) < TURN_LANE_M && !separated.some(at => Math.abs(at - c.p[c.leaves ? 0 : c.p.length - 1]!.s) < 700)));
   if (turning.length) { notes.push(`${turning.length} turning lanes at crossings on the level are left out`); for (const c of turning) usable.splice(usable.indexOf(c), 1); }
   // What is left must hang together with something that touches or crosses the highway.
   {
     const at = new Map<number, Chain[]>(); for (const c of usable) for (const q of c.p) if (q.node >= 0) push(at, q.node, c);
-    const seen = new Set(usable.filter(c => c.leaves || c.joins || mains.some(m => crosses(c.p, m.p)))), queue = [...seen];
+    const seen = new Set(usable.filter(c => c.leaves || c.joins || c.kind === 'road' && [c.p[0]!, c.p.at(-1)!].some(q => mainNodes.has(q.node)) || lines.some(m => crosses(c.p, m.p)))), queue = [...seen];
     while (queue.length) for (const q of queue.pop()!.p) for (const n of at.get(q.node) ?? []) if (!seen.has(n)) { seen.add(n); queue.push(n); }
     for (const c of [...usable]) if (!seen.has(c)) usable.splice(usable.indexOf(c), 1);
   }
@@ -205,15 +265,16 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     if (!c.oneway) { c.meets = end; continue; }
     const side = (carriagewayOf(m.way) ?? 'with') === 'with' ? 1 : -1, probe = c.p.filter(v => dist(v, q) > 40 && dist(v, q) < 200), line = m.way.p[m.at]!.d;
     if (probe.length && probe.filter(v => side * (v.d - line) < -2).length > probe.length * .6 && usable.includes(c)) { notes.push(`${c.name || c.id} at km ${km(q.s)} left out: it runs into the highway from its middle`); usable.splice(usable.indexOf(c), 1); }
+    else c.meets = end;
   }
-  let beside = 0;
+  let along = 0;
   for (const c of [...usable]) if (c.kind === 'path' && /wildlife/i.test(c.name)) usable.splice(usable.indexOf(c), 1); // drawn as an overpass of its own (highway-structures.ts)
   // The footpath along a road that crosses by a bridge is part of that road.
   for (const c of [...usable]) if (c.kind === 'path' && c.bridges.length) {
-    const road = usable.find(o => o.kind === 'road' && o.bridges.length && c.p.filter(v => o.p.some((q, i) => i > 0 && segment(o.p[i - 1]!, q, v.x, v.z) < 11)).length > c.p.length * .7);
-    if (road) { beside++; usable.splice(usable.indexOf(c), 1); }
+    const own = c.ways[0]!.p, road = usable.find(o => o.kind === 'road' && o.bridges.length && own.filter(v => o.p.some((q, i) => i > 0 && segment(o.p[i - 1]!, q, v.x, v.z) < 11)).length > own.length * .7);
+    if (road) { along++; usable.splice(usable.indexOf(c), 1); }
   }
-  if (beside) notes.push(`${beside} footpaths along a road's own bridge are left out`);
+  if (along) notes.push(`${along} footpaths along a road's own bridge are left out`);
   let lengthened = 0; const hosts = new Map<number, Chain[]>();
   for (const c of usable) for (const q of c.p) if (q.node >= 0) push(hosts, q.node, c);
   const rank = (c: Chain) => (c.kind === 'road' ? 0 : 20) - c.lanes;
@@ -228,6 +289,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   // The map's piece of a footbridge, railway or road may stop on the bridge itself: it goes on in the same direction until it can be down on the ground.
   for (const c of usable) for (const start of [true, false]) {
     const us = distances(c.p), end = us.at(-1)!, tip = start ? c.p[0]! : c.p.at(-1)!, u = start ? 0 : end;
+    if (c.kind === 'path' && rest.some(w => w.kind === 'road' && w.p.some(q => q.node >= 0 && q.node === tip.node))) continue; // On a street already.
     if ((start ? c.startsOn || c.leaves : c.endsOn || c.joins) || !c.bridges.some(([a, b]) => u >= a - 3 && u <= b + 3) || (hosts.get(tip.node)?.length ?? 0) > 1) continue;
     const inner = (start ? c.p : [...c.p].reverse()).find(q => dist(q, tip) > 12) ?? tip, l = dist(tip, inner); if (l < 2) continue;
     const dir = { x: (tip.x - inner.x) / l, z: (tip.z - inner.z) / l }, out: P[] = [];
@@ -239,39 +301,59 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       out.push({ lat: at.lat, lon: at.lon, h: tip.h, x, z, s: q.chainage, d: q.lateral, node: -1 });
     }
     if (!out.length) continue;
-    const added = dist(tip, out.at(-1)!); if (start) { c.p = [...out.reverse(), ...c.p]; c.bridges = c.bridges.map(([a, b]) => [a + added, b + added]); }
+    if (c.kind === 'path') { const kerb = toStreet(out.at(-1)!, rest.filter(w => w.kind === 'road'), GAP_M * 1.5); if (kerb) out.push(kerb); }
+    const added = lengthOf([tip, ...out]); if (start) { c.p = [...out.reverse(), ...c.p]; c.bridges = c.bridges.map(([a, b]) => [a + added, b + added]); }
     else c.p = [...c.p, ...out];
     if (sky) c.bridges = c.bridges.map(([a, b]) => start && a <= added + 3 ? [0, b] : !start && b >= end - 3 ? [a, end + added] : [a, b]);
     lengthened++;
   }
   if (lengthened) notes.push(`${lengthened} ends of bridges run on to the ground`);
 
+  // A footpath to a street that is not one of these stops at its kerb, not in the middle of it.
+  for (const c of usable) if (c.kind === 'path') for (const start of [true, false]) {
+    if (start ? c.startsOn : c.endsOn) continue;
+    const tip = start ? c.p[0]! : c.p.at(-1)!, street = rest.find(w => w.kind === 'road' && w.p.some((q, i) => i > 0 && segment(w.p[i - 1]!, q, tip.x, tip.z) < .5)); if (!street) continue;
+    const us = distances(c.p), back = street.lanes * LANE_M / 2 + .5, part = cut(c, us, start ? back : 0, us.at(-1)! - (start ? 0 : back), c.id); if (part) { c.p = part.p; c.bridges = part.bridges; }
+  }
+
   // Interchanges: what touches or crosses.
   const parent = new Map<Chain, Chain>(usable.map(c => [c, c])), root = (c: Chain): Chain => { while (parent.get(c) !== c) c = parent.get(c)!; return c; };
   const byId = new Map(usable.map(c => [c.id, c]));
   for (const c of usable) for (const id of [c.startsOn, c.endsOn]) if (id) parent.set(root(c), root(byId.get(id)!));
-  for (let i = 0; i < usable.length; i++) for (let j = i + 1; j < usable.length; j++) if (root(usable[i]!) !== root(usable[j]!) && (crosses(usable[i]!.p, usable[j]!.p) || touches(usable[i]!, usable[j]!))) parent.set(root(usable[i]!), root(usable[j]!));
+  for (let i = 0; i < usable.length; i++) for (let j = i + 1; j < usable.length; j++) if (root(usable[i]!) !== root(usable[j]!) && !apart(boxOf(usable[i]!), boxOf(usable[j]!), 40) && (crosses(usable[i]!.p, usable[j]!.p) || touches(usable[i]!, usable[j]!))) parent.set(root(usable[i]!), root(usable[j]!));
   const clusters = new Map<Chain, Chain[]>(); for (const c of usable) push(clusters, root(c), c);
 
   // Which side of the highway each of them passes, by the map.
   const crossings: MappedCrossing[] = [];
   for (const c of usable) {
     const us = distances(c.p);
-    for (const m of mains) for (const u of crossingsOf(c.p, us, m.p)) {
+    for (const m of lines) for (const u of crossingsOf(c.p, us, m.p)) {
       const onBridge = c.bridges.some(([a, b]) => u >= a - 2 && u <= b + 2); let i = 1; while (i < us.length - 1 && us[i]! < u) i++;
       crossings.push({ s: c.p[i]!.s, name: c.name || c.id, kind: c.kind, over: onBridge || !m.bridge && c.level > m.layer, mainBridge: m.bridge });
     }
   }
-  const profile = edgesAlong(route, mains);
+  // Heights: the land as the game draws it, so that a road's open end comes down on it; next to the highway and on a bridge the map's, which know what lies under them.
+  const raise = input.raise ?? (() => 0);
+  for (const list of clusters.values()) {
+    const by = raise(list.flatMap(c => [c.p[0]!.s, c.p.at(-1)!.s]).reduce((a, b, _, all) => a + b / all.length, 0));
+    for (const c of list) {
+      const us = distances(c.p);
+      c.p = c.p.map((q, i) => {
+        const mapped = q.h + by, on = c.bridges.some(([a, b]) => us[i]! > a - 12 && us[i]! < b + 12), shift = sideShift(route, edges, q), f = route.sample(Math.max(0, Math.min(route.length, q.s))), clear = Math.max(q.d + shift - highwaySide(route, q.s, 1).paved, highwaySide(route, q.s, -1).paved - q.d - shift);
+        const y = on || clear < NEAR_M ? undefined : input.ground?.(q.x + Math.cos(f.heading) * shift, q.z - Math.sin(f.heading) * shift, q.s);
+        return { ...q, h: y === undefined ? mapped : mapped + (y - mapped) * Math.min(1, (clear - NEAR_M) / BLEND_M) };
+      });
+    }
+  }
   const groups: RoadLinkGroup[] = [...clusters.values()].map(list => {
     const ss = list.flatMap(c => c.p.map(q => q.s)), fromM = Math.max(0, Math.min(...ss)), toM = Math.min(route.length, Math.max(...ss));
     const exits = list.filter(c => c.exit).sort((a, b) => Number(a.leaves !== 'with') - Number(b.leaves !== 'with') || a.p[0]!.s - b.p[0]!.s), road = list.filter(c => c.kind === 'road').sort((a, b) => rank(a) - rank(b))[0];
     const exit = exits[0]?.exit ?? '', name = road?.name || exits[0]?.name || '';
-    return { id: `${exit || 'x'}-${Math.round((fromM + toM) / 2)}`, exit, name, fromM: Math.round(fromM), toM: Math.round(toM), edges: profile(fromM - 250, toM + 250), links: list.map(specOf) };
+    return { id: `${exit || 'x'}-${Math.round((fromM + toM) / 2)}`, exit, name, fromM: Math.round(fromM), toM: Math.round(toM), edges: edges.filter((_, i) => (edges[i + 1]?.[0] ?? Infinity) > fromM - 250 && (edges[i - 1]?.[0] ?? -Infinity) < toM + 250), links: list.map(specOf) };
   }).sort((a, b) => a.fromM - b.fromM);
   const joined: Array<[number, number]> = [];
   for (const [a, b] of bridges.sort((x, y) => x[0] - y[0])) { const last = joined.at(-1); if (last && a < last[1] + 12) last[1] = Math.max(last[1], b); else joined.push([a, b]); }
-  return { groups, report: { mainKm: [Math.min(...mains.flatMap(m => m.p.map(q => q.s))) / 1000, Math.max(...mains.flatMap(m => m.p.map(q => q.s))) / 1000], links: usable.length, ramps: usable.filter(c => c.kind === 'ramp').length, notes, crossings, bridges: joined } };
+  return { groups, edges, report: { mainKm: [Math.min(...mains.flatMap(m => m.p.map(q => q.s))) / 1000, Math.max(...mains.flatMap(m => m.p.map(q => q.s))) / 1000], links: usable.length, ramps: usable.filter(c => c.kind === 'ramp').length, notes, crossings, bridges: joined } };
 }
 
 const km = (s: number) => (s / 1000).toFixed(1);
@@ -279,7 +361,7 @@ const isEnd = (c: Chain, node: number) => c.p[0]!.node === node || c.p.at(-1)!.n
 function push<K, V>(map: Map<K, V[]>, key: K, value: V): void { const list = map.get(key); if (!list) map.set(key, [value]); else if (!list.includes(value)) list.push(value); }
 function flat(route: WorldRoute, lat: number, lon: number): { x: number; z: number } { const p = route.frame.toLocal({ lat, lon, height: 0 }); return { x: p.x, z: p.z }; }
 /** Distance from the nearest edge of the road (0 between the carriageways). */
-function off(route: WorldRoute, q: { x: number; z: number; s: number; d: number }): number {
+function offLine(route: WorldRoute, q: { x: number; z: number; s: number; d: number }): number {
   const end = q.s <= 0 || q.s >= route.length ? 1e3 : 0;
   return Math.max(0, Math.abs(q.d)) + end;
 }
@@ -306,6 +388,10 @@ function crossingsOf(p: readonly P[], us: readonly number[], q: readonly P[]): n
   }
   return out;
 }
+type Box = readonly [number, number, number, number];
+const boxes = new WeakMap<Chain, Box>();
+function boxOf(c: Chain): Box { let b = boxes.get(c); if (!b) boxes.set(c, b = [Math.min(...c.p.map(q => q.x)), Math.max(...c.p.map(q => q.x)), Math.min(...c.p.map(q => q.z)), Math.max(...c.p.map(q => q.z))]); return b; }
+const apart = (a: Box, b: Box, by: number) => a[0] > b[1] + by || b[0] > a[1] + by || a[2] > b[3] + by || b[2] > a[3] + by;
 const crosses = (p: readonly P[], q: readonly P[]) => crossingsOf(p, distances(p), q).length > 0;
 
 function fromWays(id: string, ways: Way[], p: P[]): Chain {
@@ -356,6 +442,66 @@ function chain(list: readonly Way[], prefix: string, stop: ReadonlyMap<number, u
   return out;
 }
 
+/** A path over or under the highway is followed this far along the map's paths to the nearest street. */
+const PATH_REACH_M = 320, /** ... this far where they reach none, a trail into the woods, */ TRAIL_M = 120, /** and this far straight to a street beside its end where the map goes no further. */ GAP_M = 45;
+/** The nearest point of a street on the same side of the highway. */
+function toStreet(end: P, streets: readonly Way[], reach: number): P | undefined {
+  let best: P | undefined, least = reach;
+  for (const w of streets) for (let i = 1; i < w.p.length; i++) {
+    const a = w.p[i - 1]!, b = w.p[i]!, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((end.x - a.x) * dx + (end.z - a.z) * dz) / (dx * dx + dz * dz || 1))), mix = (m: number, n: number) => m + (n - m) * t, x = mix(a.x, b.x), z = mix(a.z, b.z), away = Math.hypot(end.x - x, end.z - z);
+    // A shortcut to a kerb may continue along or away from the road. Never double back
+    // into the carriageway when the mapped highway is narrower than the one drawn.
+    if (Math.sign(end.d) * (mix(a.d, b.d) - end.d) < -1) continue;
+    if (away > 1 && away < least && mix(a.d, b.d) * end.d > 0) { least = away; best = { lat: mix(a.lat, b.lat), lon: mix(a.lon, b.lon), h: mix(a.h, b.h), x, z, s: mix(a.s, b.s), d: mix(a.d, b.d), node: -1 }; }
+  }
+  return best;
+}
+/**
+ * The map cuts a path into pieces at every change (a bridge, a surface), so the piece that crosses the highway begins and
+ * ends in the grass. Each is carried on over the pieces that join it, to the street or trail that people walk there from.
+ */
+function footpaths(crossing: readonly Way[], rest: readonly Way[], notes: string[]): Chain[] {
+  const streets = rest.filter(w => w.kind === 'road' || w.kind === 'ramp'), street = new Set(streets.flatMap(w => w.p.map(q => q.node)).filter(n => n >= 0)), at = new Map<number, Array<{ way: Way; i: number }>>(), used = new Set<Way>(), out: Chain[] = [];
+  for (const way of rest) if (way.kind === 'path') way.p.forEach((q, i) => { if (q.node >= 0) { const list = at.get(q.node); if (list) list.push({ way, i }); else at.set(q.node, [{ way, i }]); } });
+  /** The way on from an end, as pieces of ways that begin there. */
+  const onward = (own: Way, tip: P, back: P): Way[] => {
+    if (street.has(tip.node)) return [];
+    const reached = new Map<number, { u: number; p: P; from?: number; way?: Way; i?: number; k?: number }>([[tip.node, { u: 0, p: tip }]]), open = [tip.node], done = new Set<number>(); let goal: number | undefined;
+    while (open.length) {
+      open.sort((a, b) => reached.get(a)!.u - reached.get(b)!.u); const node = open.shift()!, here = reached.get(node)!; if (done.has(node)) continue; done.add(node);
+      if (street.has(node)) { goal = node; break; }
+      for (const { way, i } of at.get(node) ?? []) for (const step of [-1, 1]) {
+        // On to the way's next point that the map itself names: those between only carry the height of the land.
+        let k = i + step, u = here.u; if (way === own) continue; for (; way.p[k]; k += step) { u += dist(way.p[k - step]!, way.p[k]!); if (way.p[k]!.node >= 0) break; }
+        const q = way.p[k]; if (!q || done.has(q.node)) continue;
+        // Not back over the highway or along its edge, and not beyond the ground the game shapes.
+        if (u > PATH_REACH_M || Math.abs(q.d) > OUT_M || Math.abs(tip.d) > 18 && (q.d * tip.d <= 0 || Math.abs(q.d) < 17) || (reached.get(q.node)?.u ?? Infinity) <= u) continue;
+        reached.set(q.node, { u, p: q, from: node, way, i, k }); open.push(q.node);
+      }
+    }
+    // No street: along the trail that leads on the straightest and the longest.
+    if (goal === undefined) {
+      const l = dist(tip, back) || 1, score = (e: { u: number; p: P }) => e.u > TRAIL_M ? -Infinity : Math.min(e.u, 60) + ((e.p.x - tip.x) * (tip.x - back.x) + (e.p.z - tip.z) * (tip.z - back.z)) / l;
+      goal = [...reached].filter(([, e]) => e.u > 5).sort((a, b) => score(b[1]) - score(a[1]))[0]?.[0]; if (goal !== undefined && score(reached.get(goal)!) < 0) goal = undefined;
+    }
+    const steps: Way[] = [];
+    for (let n = goal; n !== undefined && reached.get(n)!.way; n = reached.get(n)!.from) { const e = reached.get(n)!, p = e.i! < e.k! ? e.way!.p.slice(e.i!, e.k! + 1) : e.way!.p.slice(e.k!, e.i! + 1).reverse(), last = steps[0]; if (last && last.id === e.way!.id) steps[0] = { ...last, p: [...p, ...last.p.slice(1)] }; else steps.unshift({ ...e.way!, p }); used.add(e.way!); }
+    const end = steps.at(-1)?.p.at(-1) ?? tip, kerb = street.has(end.node) || Math.abs(end.d) < 18 ? undefined : toStreet(end, streets, GAP_M);
+    if (kerb) steps.push({ ...(steps.at(-1) ?? own), bridge: false, p: [end, kerb] });
+    return steps;
+  };
+  let joined = 0, loose = 0;
+  for (const [n, w] of crossing.entries()) {
+    if (w.kind !== 'path') { out.push(fromWays(`p${n}`, [w], w.p)); continue; }
+    if (used.has(w)) continue; used.add(w);
+    const after = onward(w, w.p.at(-1)!, w.p.at(-2)!), before = onward(w, w.p[0]!, w.p[1]!).reverse().map(v => ({ ...v, p: [...v.p].reverse() })), ways = [...before, w, ...after], p = ways.flatMap((v, i) => i ? v.p.slice(1) : v.p);
+    if (street.has(p[0]!.node) || p[0]!.node < 0) joined++; else loose++; if (street.has(p.at(-1)!.node) || p.at(-1)!.node < 0) joined++; else loose++;
+    const c = fromWays(`p${n}`, ways, p); c.level = w.layer; c.ways = [w]; out.push(c);
+  }
+  if (joined + loose) notes.push(`footpaths over or under the highway: ${joined} ends at a street, ${loose} on a trail`);
+  return out;
+}
+
 /** Ways cut in two at the nodes named. */
 function splitAt(list: readonly Way[], stop: ReadonlyMap<number, unknown>): Way[] {
   return list.flatMap(w => {
@@ -366,38 +512,68 @@ function splitAt(list: readonly Way[], stop: ReadonlyMap<number, unknown>): Way[
 }
 
 /** Part of a chain between two distances along it. */
-function cut(c: Chain, us: readonly number[], from: number, to: number, id: string): Chain | null {
-  const total = us.at(-1)!, a = Math.max(0, from), b = Math.min(total, to); if (b - a < 20) return null;
+function cut(c: Chain, us: readonly number[], from: number, to: number, id: string, least = 20): Chain | null {
+  const total = us.at(-1)!, a = Math.max(0, from), b = Math.min(total, to); if (b - a < least && !(a <= 0 && b >= total)) return null;
   const at = (u: number): P => { let i = 1; while (i < us.length - 1 && us[i]! < u) i++; const p = c.p[i - 1]!, q = c.p[i]!, t = Math.max(0, Math.min(1, (u - us[i - 1]!) / Math.max(1e-6, us[i]! - us[i - 1]!))), mix = (m: number, n: number) => m + (n - m) * t; return { lat: mix(p.lat, q.lat), lon: mix(p.lon, q.lon), h: mix(p.h, q.h), x: mix(p.x, q.x), z: mix(p.z, q.z), s: mix(p.s, q.s), d: mix(p.d, q.d), node: t <= 0 ? p.node : t >= 1 ? q.node : -1 }; };
   const p = [at(a), ...c.p.filter((_, i) => us[i]! > a + .5 && us[i]! < b - .5), at(b)];
   return { ...c, id, p, bridges: c.bridges.map(([x, y]): [number, number] => [Math.max(0, x - a), Math.min(b - a, y - a)]).filter(([x, y]) => y > x) };
 }
 
 /** Outside lane edges of the mapped carriageways along the highway. */
-function edgesAlong(route: WorldRoute, mains: readonly Way[]): (from: number, to: number) => Array<[number, number, number]> {
-  const pieces: Array<{ a: P; b: P; side: 1 | -1 | 0; half: number }> = [];
-  for (const w of mains) for (let i = 1; i < w.p.length; i++) {
-    const a = w.p[i - 1]!, b = w.p[i]!; pieces.push({ a, b, side: !w.oneway ? 0 : w.p.at(-1)!.s >= w.p[0]!.s ? 1 : -1, half: w.lanes * LANE_M / 2 });
-  }
-  return (from, to) => {
-    const out: Array<[number, number, number]> = [], lo = Math.max(0, from), hi = Math.min(route.length, to), n = Math.max(1, Math.round((hi - lo) / 60));
-    for (let k = 0; k <= n; k++) {
-      const s = lo + (hi - lo) * k / n; let left = Infinity, right = -Infinity;
-      for (const { a, b, side, half } of pieces) {
-        const u = Math.min(a.s, b.s), v = Math.max(a.s, b.s); if (s < u || s > v) continue;
-        const d = a.d + (b.d - a.d) * (v > u ? (s - a.s) / (b.s - a.s) : 0);
-        if (side >= 0) right = Math.max(right, d + half);
-        if (side <= 0) left = Math.min(left, d - half);
+/** Stations of the real highway's edges, metres, and how fast the difference to the drawn ones may change along the road. */
+const EDGE_STEP_M = 50, EDGE_RATE = .3, TOGETHER_M = 40;
+/**
+ * Outside lane edges of the real highway along the whole route. How far they lie from the drawn ones is rounded over a
+ * few hundred metres, so that a lane that starts or a carriageway that goes its own way does not tear the land beside it.
+ */
+function edgesAlong(route: WorldRoute, mains: readonly Way[]): Array<[number, number, number]> {
+  const n = Math.max(1, Math.round(route.length / EDGE_STEP_M)), at = (k: number) => route.length * k / n, found = [-1, 1].map(() => Array.from({ length: n + 1 }, (): Array<{ d: number; edge: number }> => []));
+  for (const w of mains) {
+    const side = !w.oneway ? 0 : w.p.at(-1)!.s >= w.p[0]!.s ? 1 : -1, half = w.lanes * LANE_M / 2;
+    for (let i = 1; i < w.p.length; i++) {
+      const a = w.p[i - 1]!, b = w.p[i]!, u = Math.min(a.s, b.s), v = Math.max(a.s, b.s);
+      for (let k = Math.max(0, Math.ceil(u / route.length * n)); k <= n && at(k) <= v; k++) {
+        // A road that shares the number but turns off is not the highway.
+        const d = a.d + (b.d - a.d) * (v > u ? (at(k) - a.s) / (b.s - a.s) : 0); if (Math.abs(b.d - a.d) > .6 * (v - u)) continue;
+        if (side >= 0) found[1]![k]!.push({ d, edge: d + half });
+        if (side <= 0) found[0]![k]!.push({ d, edge: d - half });
       }
-      if (!Number.isFinite(left)) left = highwaySide(route, s, -1).line; if (!Number.isFinite(right)) right = highwaySide(route, s, 1).line;
-      if (right - left > 5) out.push([Math.round(s), r1(left), r1(right)]);
     }
-    // Drop what a straight line between its neighbours already says.
-    return out.filter((e, i) => { if (!i || i === out.length - 1) return true; const a = out[i - 1]!, b = out[i + 1]!, t = (e[0] - a[0]) / Math.max(1, b[0] - a[0]); return Math.abs(a[1] + (b[1] - a[1]) * t - e[1]) > .25 || Math.abs(a[2] + (b[2] - a[2]) * t - e[2]) > .25; });
-  };
+  }
+  const drawn = (k: number, side: 1 | -1) => highwaySide(route, at(k), side).line;
+  // Of several the outermost, but only as far out as one highway is wide.
+  const shift = ([-1, 1] as const).map((side, which) => {
+    const edge = found[which]!.map(list => { const near = Math.min(...list.map(q => Math.abs(q.d))), own = list.filter(q => Math.abs(q.d) < near + TOGETHER_M).map(q => q.edge); return !own.length ? NaN : side > 0 ? Math.max(...own) : Math.min(...own); });
+    // Where the map has a gap the difference on either side of it carries over.
+    const move = edge.map((v, k) => Number.isFinite(v) ? drawn(k, side) - v : NaN), known = move.flatMap((v, k) => Number.isNaN(v) ? [] : [k]); if (!known.length) return move.map(() => 0);
+    let j = 0; const whole = move.map((v, k) => { if (!Number.isNaN(v)) return v; while (j < known.length && known[j]! < k) j++; const a = known[j - 1], b = known[j]; return a === undefined ? move[b!]! : b === undefined ? move[a]! : move[a]! + (move[b]! - move[a]!) * (k - a) / (b - a); });
+    for (let pass = 0; pass < 2; pass++) { const was = [...whole]; for (let k = 1; k < n; k++) whole[k] = (was[k - 1]! + 2 * was[k]! + was[k + 1]!) / 4; }
+    // The larger move eases in over the road before and after it.
+    const step = EDGE_RATE * route.length / n; for (const order of [1, -1]) for (let i = 1; i <= n; i++) { const k = order > 0 ? i : n - i, was = whole[k - order]!; if (Math.abs(was) - step > Math.abs(whole[k]!)) whole[k] = was - Math.sign(was) * step; }
+    // On an old line nothing moves; it eases in on either side.
+    whole.forEach((_, k) => { if (onOldLine(route, at(k))) whole[k] = 0; else for (const [a, b] of OLD_LINE[route.id] ?? []) { const far = Math.max(a - at(k), at(k) - b); if (far > 0 && Math.abs(whole[k]!) > far * EDGE_RATE) whole[k] = Math.sign(whole[k]!) * far * EDGE_RATE; } });
+    return whole;
+  }) as [number[], number[]];
+  const out: Array<[number, number, number]> = [];
+  for (let k = 0; k <= n; k++) { const l = drawn(k, -1) - shift[0][k]!, r = drawn(k, 1) - shift[1][k]!; if (r - l > 5) out.push([Math.round(at(k)), r1(l), r1(r)]); }
+  // Drop what a straight line between its neighbours already says; kept closer together than the drawn edges change.
+  const kept: typeof out = []; let from = 0;
+  for (let i = 1; i < out.length; i++) {
+    const a = out[from]!, b = out[i]!; let fits = b[0] - a[0] <= 400;
+    for (let k = from + 1; fits && k < i; k++) { const e = out[k]!, t = (e[0] - a[0]) / Math.max(1, b[0] - a[0]); fits = Math.abs(a[1] + (b[1] - a[1]) * t - e[1]) <= .3 && Math.abs(a[2] + (b[2] - a[2]) * t - e[2]) <= .3; }
+    if (!fits) { from = i - 1; if (from) kept.push(out[from]!); }
+  }
+  return out.length ? [out[0]!, ...kept, ...(out.length > 1 ? [out.at(-1)!] : [])].filter((e, i, l) => !i || e !== l[i - 1]) : [];
 }
 const r1 = (v: number) => Math.round(v * 10) / 10;
 
+/** Half the width the ground map paints a road with beyond the built part (streetOf in scripts/surroundings/build-surroundings.mjs). */
+function paintedHalf(w: Way): number {
+  const width = number(w.tags.width), lanes = number(w.tags.lanes); if (width) return Math.min(14, Math.max(1.3, width / 2));
+  return lanes && lanes > 2 ? Math.min(14, lanes * 1.75) : /^(trunk|primary|secondary|tertiary)$/.test(w.cls) ? 5 : w.cls === 'service' ? 2.6 : w.cls === 'track' ? 1.7 : 3.8;
+}
+/** Streets without a line down the middle. */
+const PLAIN = new Set(['residential', 'living_street', 'service', 'track']);
 function specOf(c: Chain): RoadLinkSpec {
   // Points a line needs: within 25 cm sideways and 40 cm in height of the mapped one, never more than 120 m apart.
   const p = thin(c.p);
@@ -405,6 +581,8 @@ function specOf(c: Chain): RoadLinkSpec {
     id: c.id, kind: c.kind, ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
     points: p.map(q => [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, r1(q.h)] as const),
     ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.meets ? { meets: c.meets } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
+    ...(c.kind === 'road' && c.ways.every(w => PLAIN.has(w.cls)) ? { plain: true as const } : {}),
+    ...(c.kind === 'road' || c.kind === 'ramp' ? { goesOn: [paintedHalf(c.ways[0]!), paintedHalf(c.ways.at(-1)!)] as const } : {}),
     ...(c.bridges.length ? { bridges: c.bridges.map(([a, b]) => [Math.round(a), Math.round(b)] as const) } : {}),
   };
 }

@@ -42,7 +42,7 @@ export class SurfaceSampler {
     const list = this.list = new Uint32Array(start[start.length - 1]!), next = start.slice(0, -1);
     each((square, t) => { list[next[square]!++] = t; });
   }
-  sampleHeight(x: number, z: number): number | undefined { return this.find(x, z, -Infinity, Infinity) < 0 ? undefined : this.height; }
+  sampleHeight(x: number, z: number, minHeight = -Infinity, maxHeight = Infinity): number | undefined { return this.find(x, z, minHeight, maxHeight) < 0 ? undefined : this.height; }
   sample(x: number, z: number, minHeight = -Infinity, maxHeight = Infinity): SurfacePoint | undefined {
     const id = this.find(x, z, minHeight, maxHeight); if (id < 0) return undefined;
     const surfaceIndex = this.surfaceOf[id]!, offset = this.offsetOf[id]!, { positions: p, indices } = this.surfaces[surfaceIndex]!, a = indices[offset]! * 3, b = indices[offset + 1]! * 3, c = indices[offset + 2]! * 3;

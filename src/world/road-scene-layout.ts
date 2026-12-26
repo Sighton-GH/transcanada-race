@@ -9,7 +9,7 @@
  * inside the closed part of the road, apart from the signs, which stand on the shoulder. Nobody is shown, hurt or not.
  */
 import { crossSection, undividedSection } from './carriageway';
-import { pavementBeside } from './road-places';
+import { mouthAt, pavementBeside } from './road-places';
 import { closureLineM, crossSlope, sceneRandom, type RoadScene } from './road-scenes';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import type { WorldRoute } from './route';
@@ -64,7 +64,9 @@ function layOut(route: WorldRoute, scene: RoadScene): SceneItem[] {
 
   // Signs. Ours stand on the right shoulder and face the drivers coming up; those for the oncoming traffic mirror them.
   const edge = (s: number, mirrored: boolean) => { const w = route.sample(s).width, c = two && route.undividedAt(s) ? undividedSection(w) : crossSection(w); return mirrored ? c.pavedLeftM - .1 : Math.min(c.vergeRightM - .35, c.pavedRightM + .15); };
-  const sign = (face: SignFace, s: number, mirrored = false) => {
+  const sign = (face: SignFace, wanted: number, mirrored = false) => {
+    // Never in the mouth of a side road: before it, as its drivers see it.
+    const own = route.sectionAt(wanted), mouth = mouthAt(own.route.id, wanted - own.offsetM, mirrored ? -1 : 1), s = mouth ? own.offsetM + (mirrored ? mouth[1] + 3 : mouth[0] - 3) : wanted;
     const at = route.sample(s); if (s < 20 || s > route.length - 20 || at.structure === 'tunnel') return;
     // Where a ramp's lane lies on the shoulder it stands beyond that lane, not in it.
     const { route: part, offsetM } = route.sectionAt(s), ramp = pavementBeside(part.id, s - offsetM, mirrored ? -1 : 1);

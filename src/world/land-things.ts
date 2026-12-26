@@ -54,6 +54,8 @@ export class ThingBuilder {
   /** The part that the next shapes go into, by the place of the thing they belong to. */
   private at: Growing = { positions: [], normals: [], colours: [], coords: [], indices: [] };
   private fine: Growing = this.at;
+  /** One batch for solid terminal objects and the ferry silhouette, even on Minimum. */
+  terminal(): void { this.at = this.part('terminal', 0, 0, LARGE_PART_M); }
   begin(x: number, z: number, small: boolean): void {
     this.at = this.part(small ? 's' : 'l', x, z, small ? SMALL_PART_M : LARGE_PART_M); this.fine = this.part(small ? 'sf' : 'lf', x, z, FINE_PART_M);
   }
@@ -145,6 +147,8 @@ export interface ThingsInput {
   highwayPoles: readonly HighwayPole[];
   /** Where a fence along the highway would stand, every few metres on each side. */
   roadFence: readonly RoadFencePoint[];
+  /** What stands here and nowhere else, such as the ferry terminal. */
+  own?(out: ThingBuilder): void;
 }
 const HOUSE_WALLS: readonly Rgb[] = [[214, 208, 196], [196, 186, 168], [170, 178, 184], [226, 224, 218], [156, 142, 122], [182, 166, 146], [140, 152, 160], [204, 196, 172]], HOUSE_ROOFS: readonly Rgb[] = [[78, 74, 72], [96, 86, 76], [64, 66, 72], [110, 92, 78], [88, 90, 94], [122, 72, 58]];
 const BARN_WALLS: readonly Rgb[] = [[146, 52, 44], [206, 206, 200], [150, 156, 158], [122, 86, 62], [92, 116, 98]], BARN_ROOFS: readonly Rgb[] = [[168, 172, 174], [120, 126, 128], [98, 60, 52], [142, 150, 156]];
@@ -223,6 +227,7 @@ export function buildThings(input: ThingsInput): LandThings {
   barriers(input, out, ground); roadFences(input, out, ground);
   layTracks(input, out, ground, rails);
   parkAndStack(input, out, ground, pick);
+  input.own?.(out);
   return { parts: out.finish(), lamps: Float32Array.from(lamps), rails, animals: placeAnimals(input, ground) };
 }
 

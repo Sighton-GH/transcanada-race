@@ -44,6 +44,8 @@ import { LandCells } from '../world/land-cells';
 import { stallLimited, withoutWaiting } from '../world/steady-fetch';
 import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
+import { ferryBasin } from '../world/ferry-terminal';
+import { edgeAprons } from '../world/edge-aprons';
 import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
@@ -347,7 +349,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
     road.accountedBytes = surfaceAccounting(positions.length, indices.length, road.uvs.length).totalBytes;
   }
   yield;
-  const interchangeStructure = plans.length || linkPlans(route, interval[0], interval[1]).length ? addInterchanges(route, anchor, interval, plans, road, terrain) : null;
+  const interchangeStructure = plans.length || linkPlans(route, interval[0], interval[1]).length ? addInterchanges(route, anchor, interval, plans, road, terrain, shoulder) : null;
   mark?.('structure:end');
   yield;
   // Overpasses and the covered tunnel (highway-structures.ts): deck pavement joins the road,
@@ -355,14 +357,19 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   const extra = addHighwayStructures(route, anchor, interval, road, terrain, made.approaches);
   mark?.('highway-structures:end');
   yield;
+  const berth = tile.startChainage === 0 ? ferryBasin(route, anchor, terrain.mesh.positions) : undefined;
+  addAprons([road, shoulder], terrain);
+  mark?.('aprons:end');
+  yield;
   // Bridge concrete (main-line decks, piers and abutments; interchange decks, piers and
   // abutments) is solid: it collides like the barriers, from either side.
   let structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
   if (extra?.structure.indices.length) structure = joinSurfaces(structure, extra.structure);
+  if (structure.positions.length > 24000) structure = compactSurface(structure);
   const rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],
-    ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage]).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
+    ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage], berth).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
   for (const [kind, surface, visualOnly] of runtime) {
     if (!surface.indices.length || leases.some(lease => lease.kind === kind)) continue;
@@ -374,9 +381,9 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
 }
 
 /** Water under bridges (water-crossings.ts) and rivers beside the road (canyon-scenery.ts), one surface per tone. */
-function waterSurfacesOfTile(route: WorldRoute, crossings: readonly WaterCrossing[], frame: LocalFrame, anchor: Vec3, interval: readonly [number, number]): Array<{ tone: string; positions: Float32Array; indices: Uint32Array; uvs: number[] }> {
+function waterSurfacesOfTile(route: WorldRoute, crossings: readonly WaterCrossing[], frame: LocalFrame, anchor: Vec3, interval: readonly [number, number], berth?: ReturnType<typeof ferryBasin>): Array<{ tone: string; positions: Float32Array; indices: Uint32Array; uvs: number[] }> {
   const scenery = sceneryFor(route.id);
-  const all = [...waterSurfacesForTile(crossings, interval, route, frame, anchor), ...(scenery ? riverSurfacesForTile(scenery, route, frame, anchor, interval) : [])];
+  const all = [...(berth ? [berth] : []), ...waterSurfacesForTile(crossings, interval, route, frame, anchor), ...(scenery ? riverSurfacesForTile(scenery, route, frame, anchor, interval) : [])];
   const byTone = new Map<string, { positions: Float32Array; indices: Uint32Array; uvs: number[] }>();
   for (const surface of all) { const had = byTone.get(surface.tone); byTone.set(surface.tone, had ? joinSurfaces(had, surface) : surface); }
   return [...byTone.entries()].map(([tone, surface]) => ({ tone, ...surface }));
@@ -402,7 +409,7 @@ function roadsideOpenings(route: WorldRoute, plans: ReturnType<typeof interchang
  * paint rides along as road overlays. Returns the bridge concrete, which joins the tile's
  * structure surface (drawn and collided with it).
  */
-function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
+function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], plans: Parameters<typeof buildInterchangeTile>[0]['plans'], road: PilotSurfaceLease, terrain: PilotSurfaceLease, shoulder: PilotSurfaceLease): { positions: Float32Array; indices: Uint32Array; uvs: number[] } | null {
   // Real ramps and roads where they are mapped (road-links.ts), the modelled diamonds elsewhere.
   const pieces = (plans?.length ? buildInterchangeTile : buildLinkTile)({ route, anchor, interval, plans, ...(terrain.groundCoordinates ? { groundCoordinates: terrain.groundCoordinates } : {}), terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
   const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
@@ -420,6 +427,18 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   if (terrain.mesh.indices.some((v, i, all) => i % 3 === 0 && v === all[i + 1])) { const kept: number[] = [], own = terrain.mesh.indices; for (let i = 0; i + 2 < own.length; i += 3) if (own[i] !== own[i + 1]) kept.push(own[i]!, own[i + 1]!, own[i + 2]!); terrain.mesh = { ...terrain.mesh, indices: Uint32Array.from(kept) }; }
   // Its own object: with no ramp pavement to append, `road.mesh` stays the same one and would end up holding itself.
   const paint = { ...road.mesh };
+  // Side-road slopes at a mouth can overlap the last strip of
+  // through pavement, especially where the highway is banked.
+  const highway = new SurfaceSampler([road.mesh, shoulder.mesh], 12);
+  const bank = pieces.skirts.positions;
+  for (let i = 0; i < bank.length; i += 3) {
+    const x = bank[i]!, z = bank[i + 2]!, y = bank[i + 1]!;
+    // Leave room for the triangle spanning the edge as well as its vertices.
+    const h = highway.sample(x, z, y - 4.5, y - .003) ??
+      highway.sample(x + .6, z, y - 4.5, y - .03) ?? highway.sample(x - .6, z, y - 4.5, y - .03) ??
+      highway.sample(x, z + .6, y - 4.5, y - .03) ?? highway.sample(x, z - .6, y - 4.5, y - .03);
+    if (h && y > h.height + .003) bank[i + 1] = h.height - .085;
+  }
   append(road, pieces.road, pieces.road.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
@@ -458,6 +477,36 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
   for (let i = 0; i < pieces.ground.positions.length; i += 3) groundUvs.push(...uvAt(pieces.ground.positions[i]!, pieces.ground.positions[i + 2]!));
   append(terrain, pieces.ground, groundUvs);
   return { structure: pieces.structure, steel: pieces.steel };
+}
+
+/** Keep dense junctions within the same tile budget. Nothing references
+ * folded-away verges. Shared corners use one vertex, with UV seams intact. */
+function compactSurface(surface: { positions: Float32Array; indices: Uint32Array; uvs: number[] }) {
+  const { positions: p, indices, uvs } = surface;
+  const map = new Map<string, number>(), remap = new Int32Array(p.length / 3).fill(-1);
+  const points: number[] = [], texture: number[] = [];
+  const next = indices.map(v => {
+    if (remap[v]! >= 0) return remap[v]!;
+    const x = p[v * 3]!, y = p[v * 3 + 1]!, z = p[v * 3 + 2]!, u = uvs[v * 2]!, w = uvs[v * 2 + 1]!;
+    const key = [x, y, z, Math.fround(u), Math.fround(w)].join(',');
+    let index = map.get(key);
+    if (index === undefined) {
+      index = points.length / 3; map.set(key, index); points.push(x, y, z); texture.push(u, w);
+    }
+    return remap[v] = index;
+  });
+  return { positions: Float32Array.from(points), indices: next, uvs: texture };
+}
+
+/** Slopes the ground up to every open edge that is left beside the pavement (src/world/edge-aprons.ts). */
+function addAprons(sheets: readonly PilotSurfaceLease[], terrain: PilotSurfaceLease): void {
+  const aprons = edgeAprons(sheets.map(lease => lease.mesh), terrain.mesh); if (!aprons.indices.length) return;
+  const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), uvs: number[] = [];
+  for (let i = 0; i < aprons.positions.length; i += 3) uvs.push(...uvAt(aprons.positions[i]!, aprons.positions[i + 2]!));
+  let joined = joinSurfaces({ positions: terrain.mesh.positions, indices: Uint32Array.from(terrain.mesh.indices), uvs: terrain.uvs }, { ...aprons, uvs });
+  if (joined.positions.length > 90000) joined = compactSurface(joined);
+  terrain.mesh = { ...terrain.mesh, positions: joined.positions, indices: joined.indices }; terrain.uvs = joined.uvs;
+  terrain.accountedBytes = surfaceAccounting(joined.positions.length, joined.indices.length, joined.uvs.length).totalBytes;
 }
 
 /** Longest a road tile waits for the scenery that stands on it: the road matters more, and goes on without. */

@@ -14,9 +14,9 @@
 import type { Vec3 } from './geodesy';
 import type { WorldRoute } from './route';
 import type { SurfaceSampler } from './surface-sampler';
-import type { OsmRoadside } from './osm-roadside';
+import type { OsmBuilding, OsmRoadside } from './osm-roadside';
 import { oppositeAt } from './medians';
-import { linkPavementAt } from './road-links';
+import { besideDrawnHighway, linkPavementAt } from './road-links';
 import { insideInterchangeArea, interchangePlans } from './interchanges';
 import { onStationGround, stationsForRoute } from './fuel-stations';
 import { footprintNearHighwayStructure } from './highway-structures';
@@ -71,6 +71,13 @@ function vergeEdge(route: WorldRoute, chainage: number, width: number, side: -1 
   return side < 0 && route.hasOppositeCarriageway(chainage) ? -oppositeAt(route, chainage, width).vergeOuterM + 6 : width / 2 + 10;
 }
 
+/** A mapped building's footprint in the route's frame, moved with the streets round it to where it stands beside the highway as drawn (road-links.ts, sideShift). */
+export function footprintOf(route: WorldRoute, building: OsmBuilding): { x: number; z: number }[] {
+  const height = route.sample(building.chainage).height, ring = building.ring.map(p => { const q = route.frame.toLocal({ lat: p.lat, lon: p.lon, height }); return { x: q.x, z: q.z }; });
+  const x = ring.reduce((n, p) => n + p.x, 0) / ring.length, z = ring.reduce((n, p) => n + p.z, 0) / ring.length, to = besideDrawnHighway(route, x, z, building.chainage, 400);
+  return to.moved ? ring.map(p => ({ x: p.x + to.x - x, z: p.z + to.z - z })) : ring;
+}
+
 /** Points along a footprint's edges every few metres, corners included. */
 function edgePoints(ring: readonly { x: number; z: number }[], stepM: number) {
   const out: { x: number; z: number }[] = [];
@@ -109,8 +116,7 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
   for (const building of osm.buildingsIn(interval[0], interval[1])) {
     if (!first) yield;
     first = false;
-    const height = route.sample(building.chainage).height;
-    const ring = building.ring.map(p => { const q = route.frame.toLocal({ lat: p.lat, lon: p.lon, height }); return { x: q.x, z: q.z }; });
+    const ring = footprintOf(route, building);
     let low = Infinity, high = -Infinity, missing = false;
     for (const p of ring) {
       const hit = sampler.sample(p.x - anchor.x, p.z - anchor.z);

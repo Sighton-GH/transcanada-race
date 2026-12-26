@@ -58,3 +58,13 @@ describe('deterministic lane-directed civilian traffic', () => {
     expect(() => stepTraffic(state, 1 / 120, { ...environment, lanes: [{ id: 0, direction: 0 as 1, widthM: 3.6, speedLimitMps: 25 }] })).toThrow(/lane graph/);
   });
 });
+
+it('lets traffic drive away at both route ends without queuing', () => {
+  for (const lane of DEFAULT_TRAFFIC_LANES.slice(0, 2)) {
+    const state = createTraffic(4, { density: 0 }), env = { ...environment, playerProgressM: lane.direction > 0 ? 99900 : 100 };
+    const car = trySpawnTraffic(state, lane, lane.direction > 0 ? 99960 : 40, env);
+    expect(car).toBeTruthy();
+    run(state, 15, env);
+    expect(state.agents).toHaveLength(0);
+  }
+});

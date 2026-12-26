@@ -27,3 +27,8 @@ export function pavementBeside(routeId: string, chainage: number, side: 1 | -1):
   const at = Math.floor(chainage / 20) * 20, near = [known.get(at * side), known.get((at + 20) * side)].filter(far => far !== undefined);
   return near.length ? Math.max(...near) : undefined;
 }
+/** Chainages from and to where a road meets the highway on the level on this side, if that is within `room` metres of the place. */
+export function mouthAt(routeId: string, chainage: number, side: 1 | -1, room = 2): readonly [number, number] | undefined {
+  const found = PLACES[routeId]?.mouths?.find(([at, s, half]) => s === side && Math.abs(at - chainage) < half + room);
+  return found && [found[0] - found[2], found[0] + found[2]];
+}

@@ -5,7 +5,7 @@ import { suspensionCompressionVelocity } from '../vehicles/suspension';
 import { RolloverWatch } from './rollover-watch';
 import { applyCollision, getVehicleDefinition, GRAVITY, helpedDefinition, IDLE_INPUT, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT, WHEEL_IDS } from '../vehicles';
 import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleInput, VehicleState, VehicleTelemetry, WheelContact, WheelId } from '../vehicles';
-import { TreeColliderField, WHEEL_RAY_GROUPS } from './tree-colliders';
+import { BELT_GROUPS, BODY_GROUPS, FLOOR_GROUPS, GROUND_GROUPS, ON_ROAD_GROUPS, SOLID_GROUPS, STEEP_GROUPS, TreeColliderField, WHEEL_RAY_GROUPS } from './tree-colliders';
 
 type Rotation = { x: number; y: number; z: number; w: number };
 const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -21,21 +21,41 @@ function rotate(q: Rotation, v: Vec3): Vec3 {
 }
 const inverse = (q: Rotation): Rotation => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 const tangent = (direction: Vec3, normal: Vec3) => normalized(sub(direction, scale(normal, dot(direction, normal))));
+/** Radius of the runners under a car, as a share of its height. */
+const FLOOR_ROUND = .26;
+/** Steeper than some 66 degrees is a wall to a car, not ground. */
+const WALL_UP = .4;
+/** Banks and walls of earth are met by two more runners, this high up (a share of the car's height) and this round: a lower step stops no car, its round floor rides up over the edge. */
+const BELT_AT = .74, BELT_ROUND = .15;
 /**
- * Whether every triangle faces up: pavement, shoulders and terrain, not barriers, buildings or bridge girders. On such a
- * surface Rapier keeps a contact's direction to that of the ground itself. Without that, a car whose floor scraped the
+ * The ground of a surface that is mostly ground (pavement, shoulders, terrain), and the steep faces in it apart; null for
+ * barriers, buildings and girders, thin walls that stay solid from both sides as they are.
+ * On ground Rapier keeps a contact's direction to that of the ground itself. Without that, a car whose floor scraped the
  * road (one wheel off the edge of the pavement is enough) could catch the seam between two triangles and stop dead, as if it had hit a wall.
- * Thin walls are solid from both sides and stay as they are.
+ * A steep face must not have that: the slope that closes a road's edge ends level with the pavement, and a car whose floor
+ * slid over the top of it was held against the way that the face looks: sideways, and it stopped dead there too.
  */
-function isGround({ positions: p, indices }: SurfaceMesh): boolean {
+function groundParts({ positions: p, indices }: SurfaceMesh, terrain: boolean): { ground: SurfaceMesh['indices']; steep: Uint32Array | null} | null {
+  const steep: number[] = []; let flat = 0;
   for (let i = 0; i < indices.length; i += 3) {
     const a = indices[i]! * 3, b = indices[i + 1]! * 3, c = indices[i + 2]! * 3;
     const ux = p[b]! - p[a]!, uy = p[b + 1]! - p[a + 1]!, uz = p[b + 2]! - p[a + 2]!, vx = p[c]! - p[a]!, vy = p[c + 1]! - p[a + 1]!, vz = p[c + 2]! - p[a + 2]!;
     const up = uz * vx - ux * vz, size = Math.hypot(uy * vz - uz * vy, up, ux * vy - uy * vx);
     // A sliver without an area faces nowhere.
-    if (size > 1e-6 && up < size * .02) return false;
+    if (size <= 1e-6) continue;
+    // A narrow return at a verge can have a diagonal normal. Rapier then
+    // pushes the floor straight back even when the lip is only a palm high.
+    // Use its horizontal altitude (twice projected area divided by longest
+    // side) to distinguish that face from an ordinary, climbable bank.
+    const lip = terrain && up < size * .92 && up > 0 &&
+      up < .45 * Math.max(Math.hypot(ux, uz), Math.hypot(vx, vz), Math.hypot(ux - vx, uz - vz));
+    if (up < size * WALL_UP || lip) steep.push(i); else flat++;
   }
-  return true;
+  if (!steep.length) return flat ? { ground: indices, steep: null } : null;
+  if (!terrain && flat < steep.length) return null;
+  const walls = new Uint32Array(steep.length * 3), ground = new Uint32Array(indices.length - steep.length * 3); let g = 0, w = 0, next = 0;
+  for (let i = 0; i < indices.length; i += 3) { const wall = steep[next] === i; if (wall) next++; for (let k = 0; k < 3; k++) if (wall) walls[w++] = indices[i + k]!; else ground[g++] = indices[i + k]!; }
+  return { ground, steep: walls };
 }
 let initialization: Promise<void> | undefined;
 
@@ -81,6 +101,8 @@ interface AgentRecord extends VehicleAgentHandle {
   roll: RolloverWatch;
   /** Where each wheel last met the ground, found every other step (agentGround). */
   ground: Partial<Record<WheelId, GroundPlane>>; groundStep: number;
+  /** All its wheels stand on pavement: it need not look for steep ground, which costs the solver. */
+  onRoad?: boolean;
   /** Moved along its lane by its driver (coastAgent): its body is out of the simulation, its state is written directly. */
   coasting?: boolean;
 }
@@ -138,6 +160,8 @@ export class PhysicsWorld {
   private surfaces = new Map<Collider, number>();
   /** Surfaces built ahead of time: in the world but switched off, until enableSurface. */
   private staged = new Map<Collider, { extent: SurfaceExtent; terrain: boolean }>();
+  /** The steep faces of a surface, solid with it. */
+  private steep = new Map<Collider, Collider>();
   private obstacles = new Map<Collider, number>();
   private fixtures = new Set<Collider>();
   /** Where every fixed thing stands, in the route frame: what is not under a wheel is left out before it is asked. */
@@ -210,13 +234,15 @@ export class PhysicsWorld {
     this.assertLive();
     if (![anchor.x, anchor.y, anchor.z].every(Number.isFinite)) throw new Error('Invalid physical surface anchor');
     assertSurface(surface);
-    const { collider, extent } = this.createSurface(uvs && solidPart(surface, uvs) || surface, anchor, true);
+    const { collider, extent } = this.createSurface(uvs && solidPart(surface, uvs) || surface, anchor, true, terrain);
     if (terrain) this.terrainTops.set(collider, extent);
     this.surfaces.set(collider, extent.lowest); this.extents.set(collider, extent); this.lowest = undefined; this.queryNeedsRefresh = true; return collider;
   }
-  private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean): { collider: Collider; extent: SurfaceExtent } {
-    const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices, isGround(surface) ? RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
-      .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled));
+  private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean, terrain: boolean): { collider: Collider; extent: SurfaceExtent } {
+    const found = groundParts(surface, terrain), parts = found?.ground.length ? found : null, solid = (indices: SurfaceMesh['indices'], flags?: RAPIER.TriMeshFlags, groups = parts ? GROUND_GROUPS : SOLID_GROUPS) => this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, indices as Uint32Array, flags)
+      .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled).setCollisionGroups(groups));
+    const collider = parts ? solid(parts.ground, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES) : solid(surface.indices);
+    if (parts?.steep) this.steep.set(collider, solid(parts.steep, undefined, STEEP_GROUPS));
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i]! + anchor.x, y = p[i + 1]! + anchor.y, z = p[i + 2]! + anchor.z;
@@ -234,7 +260,7 @@ export class PhysicsWorld {
     this.assertLive();
     if (![anchor.x, anchor.y, anchor.z].every(Number.isFinite)) throw new Error('Invalid physical surface anchor');
     assertSurface(surface);
-    const { collider, extent } = this.createSurface(surface, anchor, false);
+    const { collider, extent } = this.createSurface(surface, anchor, false, terrain);
     this.staged.set(collider, { extent, terrain });
     return collider;
   }
@@ -242,20 +268,23 @@ export class PhysicsWorld {
     const staged = this.staged.get(collider);
     if (!staged) throw new Error('Only a staged surface can be enabled');
     this.staged.delete(collider);
-    collider.setEnabled(true);
+    collider.setEnabled(true); this.steep.get(collider)?.setEnabled(true);
     if (staged.terrain) this.terrainTops.set(collider, staged.extent);
     this.surfaces.set(collider, staged.extent.lowest); this.extents.set(collider, staged.extent); this.lowest = undefined; this.queryNeedsRefresh = true;
   }
   removeSurface(collider: Collider): void {
     this.terrainTops.delete(collider); this.extents.delete(collider); this.lowest = undefined;
-    if (this.surfaces.delete(collider) || this.staged.delete(collider)) this.world.removeCollider(collider, true);
+    if (this.surfaces.delete(collider) || this.staged.delete(collider)) {
+      const steep = this.steep.get(collider); if (steep) { this.steep.delete(collider); this.world.removeCollider(steep, true); }
+      this.world.removeCollider(collider, true);
+    }
   }
   addBoxObstacle(center: Vec3, halfExtents: Vec3): Collider {
     this.assertLive();
     if (![center.x, center.y, center.z, halfExtents.x, halfExtents.y, halfExtents.z].every(Number.isFinite) || Math.min(halfExtents.x, halfExtents.y, halfExtents.z) <= 0) throw new Error('Invalid obstacle');
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
-      .setTranslation(p.x, p.y, p.z).setFriction(0.5).setRestitution(0.05));
+      .setTranslation(p.x, p.y, p.z).setFriction(0.5).setRestitution(0.05).setCollisionGroups(SOLID_GROUPS));
     this.obstacles.set(collider, center.y - halfExtents.y); this.extents.set(collider, boxExtent(center, halfExtents)); this.lowest = undefined; this.queryNeedsRefresh = true; return collider;
   }
   removeObstacle(collider: Collider): void {
@@ -273,7 +302,7 @@ export class PhysicsWorld {
     if (![center.x, center.y, center.z, halfExtents.x, halfExtents.y, halfExtents.z, headingRad].every(Number.isFinite) || Math.min(halfExtents.x, halfExtents.y, halfExtents.z) <= 0) throw new Error('Invalid fixture');
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
-      .setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(headingRad / 2), z: 0, w: Math.cos(headingRad / 2) }).setFriction(0.5).setRestitution(0.05));
+      .setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(headingRad / 2), z: 0, w: Math.cos(headingRad / 2) }).setFriction(0.5).setRestitution(0.05).setCollisionGroups(SOLID_GROUPS));
     this.fixtures.add(collider); this.extents.set(collider, boxExtent(center, halfExtents)); this.queryNeedsRefresh = true; return collider;
   }
   removeFixture(collider: Collider): void {
@@ -296,13 +325,13 @@ export class PhysicsWorld {
     this.assertLive();
     if (!validateVehicleState(state)) throw new Error('Invalid vehicle state');
     this.releaseVehicle();
-    const actor = this.createActor(state);
+    const actor = this.createActor(state, true);
     this.state = state; this.playerBody = actor.body; this.bodyRevision++; this.chassisColliders = actor.colliders;
     this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
     this.events.clear(); this.world.propagateModifiedBodyPositionsToColliders();
   }
 
-  private createActor(state: VehicleState): AgentRecord {
+  private createActor(state: VehicleState, player = false): AgentRecord {
     const def = getVehicleDefinition(state.definitionId);
     const p = sub(state.position, this.origin);
     const q = state.rotation ?? { x: 0, y: Math.sin(state.heading / 2), z: 0, w: Math.cos(state.heading / 2) };
@@ -314,15 +343,19 @@ export class PhysicsWorld {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z)
       .setRotation(q).setCcdEnabled(true).setCanSleep(false).setLinearDamping(0).setAngularDamping(0.12)
       .setAdditionalMassProperties(def.massKg, { x: 0, y: 0, z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 }));
+    const listen = (shape: RAPIER.ColliderDesc, friction = .35) => this.world.createCollider(shape.setMass(0).setFriction(friction).setRestitution(0.05)
+      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.massKg * 20), body);
+    // The ground is touched with two long runners, as low, as wide and as long as the body. The corners of a box dug into every
+    // seam and edge of the ground that they met, and the car stopped dead; a round one slides over them and up. The other cars keep to the road and to the box, which costs the solver a third less.
+    // The rounded floor slides on earth. Giving it the body box friction
+    // snags during suspension compression, even at a mesh partition.
+    const round = def.heightM * FLOOR_ROUND, runner = () => RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - round, round).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(FLOOR_GROUPS);
     const colliders = [
-      this.world.createCollider(RAPIER.ColliderDesc.cuboid(def.widthM * 0.455, def.heightM * 0.20, def.lengthM * 0.46)
-        .setTranslation(0, def.heightM * 0.40 - def.cogHeightM, 0).setMass(0).setFriction(0.35).setRestitution(0.05)
-        .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
-        .setContactForceEventThreshold(def.massKg * 20), body),
-      this.world.createCollider(RAPIER.ColliderDesc.cuboid(def.widthM * 0.28, def.heightM * 0.22, def.lengthM * 0.17)
-        .setTranslation(0, def.heightM * 0.76 - def.cogHeightM, -0.03).setMass(0).setFriction(0.35).setRestitution(0.05)
-        .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
-        .setContactForceEventThreshold(def.massKg * 20), body),
+      listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.455, def.heightM * 0.20, def.lengthM * 0.46).setTranslation(0, def.heightM * 0.40 - def.cogHeightM, 0).setCollisionGroups(player ? BODY_GROUPS : SOLID_GROUPS)),
+      listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.28, def.heightM * 0.22, def.lengthM * 0.17).setTranslation(0, def.heightM * 0.76 - def.cogHeightM, -0.03).setCollisionGroups(SOLID_GROUPS)),
+      ...(player ? [-1, 1] : []).map(side => listen(RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - def.heightM * BELT_ROUND, def.heightM * BELT_ROUND).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(BELT_GROUPS)
+        .setTranslation(side * (def.widthM * 0.455 - def.heightM * BELT_ROUND), def.heightM * BELT_AT - def.cogHeightM, 0), .12)),
+      ...(player ? [-1, 1] : []).map(side => listen(runner().setTranslation(side * (def.widthM * 0.455 - round), def.heightM * 0.20 + round - def.cogHeightM, 0), .12)),
     ];
     body.recomputeMassPropertiesFromColliders();
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
@@ -518,7 +551,7 @@ export class PhysicsWorld {
     // vector handed to Rapier is an object of its own there, made and thrown away, some forty a car a step.
     const down = scale(up, -1), reach = def.wheelRadiusM + def.suspensionTravelM;
     const wheelContacts: Partial<Record<WheelId, WheelContact>> = {};
-    const hits = new Map<WheelId, { point: Vec3; normal: Vec3 }>(); let onDeck = false, beneath: Collider[] | null = null;
+    const hits = new Map<WheelId, { point: Vec3; normal: Vec3 }>(); let onDeck = false, paved = 0, beneath: Collider[] | null = null;
     for (const id of WHEEL_IDS) {
       const front = id.startsWith('front'), left = id.endsWith('Left');
       const staticLoad = def.massKg * GRAVITY * (front ? def.frontWeightFraction : 1 - def.frontWeightFraction) / 2;
@@ -551,10 +584,13 @@ export class PhysicsWorld {
         wheelContacts[id] = { grounded: true, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
           compressionVelocityMps: suspensionCompressionVelocity(up, hit.normal, hit.timeOfImpact, wheelVelocity, groundVelocity, spin) };
 
-        hits.set(id, { point, normal: hit.normal }); onDeck ||= !this.terrainTops.has(hit.collider);
+        hits.set(id, { point, normal: hit.normal }); onDeck ||= !this.terrainTops.has(hit.collider); if (this.surfaces.has(hit.collider) && !this.terrainTops.has(hit.collider)) paved++;
       } else wheelContacts[id] = { grounded: false, compressionM: 0, compressionVelocityMps: 0 };
     }
-    if (agent) agent.groundStep++; else this.onDeck = onDeck;
+    if (agent) {
+      agent.groundStep++;
+      if (paved === 4 !== !!agent.onRoad) { agent.onRoad = paved === 4; for (const collider of agent.colliders) collider.setCollisionGroups(agent.onRoad ? ON_ROAD_GROUPS : SOLID_GROUPS); }
+    } else this.onDeck = onDeck;
     const telemetry = stepVehicle(state, input, {
       ...environment, gradeRad: Math.asin(Math.max(-1, Math.min(1, dot(forward, this.gravityUp)))), integrateMotion: false, wheelContacts,
       externalMotion: { position: add(p, this.origin), heading: Math.atan2(forward.x, forward.z), speedMps: localVelocity.z, lateralSpeedMps: localVelocity.x, yawRate: localAngular.y },
@@ -589,7 +625,7 @@ export class PhysicsWorld {
     if (![delta.x, delta.y, delta.z].every(Number.isFinite)) throw new Error('Invalid origin shift');
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
-    for (const collider of [...this.surfaces.keys(), ...this.staged.keys(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
+    for (const collider of [...this.surfaces.keys(), ...this.staged.keys(), ...this.steep.values(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
     this.trees.rebase();
     this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; this.syncState();
     for (const actor of this.agents.values()) if (!actor.coasting) this.syncActor(actor.state, actor.body);
@@ -631,7 +667,7 @@ export class PhysicsWorld {
         // Ground contact: the chassis touching the road, shoulder, verge or an embankment while
         // it is held up by the ground (force mostly upward in the world) is driving, not a crash.
         // Only a very hard landing counts. Barriers push sideways, so hitting one still counts.
-        const ground = this.surfaces.has(this.world.getCollider(other));
+        const touched = this.world.getCollider(other), ground = this.surfaces.has(touched) || [...this.steep.values()].includes(touched);
         const worldForce = scale(event.totalForce(), sign), magnitude = Math.max(1e-6, length(worldForce));
         if (ground && worldForce.y / magnitude > .55 && deltaV < 12) continue;
         const totalled = applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
@@ -651,7 +687,7 @@ export class PhysicsWorld {
   dispose(): void {
     if (this.disposed) return;
     this.events.free(); this.world.free(); this.trees.dispose(); this.disposed = true; this.playerBody = null;
-    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.lastContactAt.clear(); this.agents.clear();
+    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
 }

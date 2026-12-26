@@ -107,6 +107,13 @@ The owner found faults by playing that 2,261 tests had let past, and asked for t
 - `tests/drawn-game.test.ts` and `tests/drawn-memory.test.ts`: the real picture code in whole drives, on a stand-in for WebGL 2 (`tests/support/drawn-game.ts`) that keeps books: every graphics level, season, weather and time of day, every car; no missing file, nothing placed at no number, nothing kept on the graphics card after trips, level changes, the driver's seat and new drives. It shows no picture and compiles no shader: those stay with the browser tests and the eye.
 
 Each was proved by breaking the game on purpose, 28 ways, one at a time: each break fails at least one of them.
+## Highway connections and ground edges
+
+The road and land compilers now run together. Rebuild with Node 24, `npm ci` and
+`npm run road-links:build` before building or testing a source-only patch.
+The joined race uses the same local frame for the terminal, starting boxes and solid scenery.
+The player chassis uses rounded runners across low lips and separate contact with steep earth.
+No saved-game schema or replay format changed. Real-device driving and performance still need review.
 
 ## Bug hunt, 25 December 2026
 

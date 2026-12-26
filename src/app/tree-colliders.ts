@@ -25,8 +25,12 @@ export interface SolidTrunk {
 
 /** Rapier interaction groups: memberships in the high 16 bits, filter in the low 16 bits. */
 export const TREE_COLLISION_GROUPS = 0x0002_ffff;
-/** Wheel rays see every default collider but not trees. */
-export const WHEEL_RAY_GROUPS = 0x0001_0001;
+/** What a car drives on; its steep faces; what stands in the way. */
+export const GROUND_GROUPS = 0x0004_ffff, STEEP_GROUPS = 0x0010_ffff, SOLID_GROUPS = 0x0001_ffff;
+/** The player's body, which leaves the ground to its rounded floor and its belt (physics-world.ts), and the body of a car on the pavement, where there is no steep ground to meet. */
+export const BODY_GROUPS = 0x0001_ffeb, FLOOR_GROUPS = 0x0008_0004, BELT_GROUPS = 0x0008_0010, ON_ROAD_GROUPS = 0x0001_ffef;
+/** Wheel rays see the ground and every default collider, but not trees or faces too steep to stand on. */
+export const WHEEL_RAY_GROUPS = 0x0001_0005;
 /** The trunk collider starts this far below the ground point, so slopes leave no gap under it. */
 const BELOW_GROUND_M = 1;
 const CELL_M = 32;

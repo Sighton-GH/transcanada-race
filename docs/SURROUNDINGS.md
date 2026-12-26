@@ -4,6 +4,16 @@ D37, G13, G15, G16, G24, G29. Everything that can be seen from the road between 
 
 What is **mapped** comes from OpenStreetMap (© OpenStreetMap contributors, ODbL 1.0). What is **modelled** is a rule of the game's own, listed below. Google Street View was looked at to learn what is missing and what things look like. Nothing was traced, measured or saved from it.
 
+## Where the pieces meet
+
+`npm run road-links:build` fits the original land cells in `tools/surroundings/land-cells.json.gz`
+to the compiled roads. Repeat builds start from this snapshot so that offsets never accumulate.
+Water stays fixed. Side streets can run under the ends of paved roads. Narrow walking tracks
+can close short dry gaps to a shifted street. The route test checks track ends against the
+actual walkway geometry. At Horseshoe Bay, the ship, holding lanes, gates and parked traffic
+are scenery. The light version groups the terminal in one batch. The playable start grid is
+shared with the paint layout, and outbound traffic leaves the simulation at both route ends.
+
 ## How it is made
 
 | Step | File |

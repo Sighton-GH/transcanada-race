@@ -31,6 +31,14 @@ The Atlas front wheel still shows a thin crescent beyond the brake disc. Inspect
 The mode rules in [Status](STATUS.md) supersede older descriptions of free drives and autopilot below. Check the map on physical phones and a controller, including pinch, the town list, the slider and returning to the road. Time jumps over a real network and repeat police changes during a long drive. The local Chromium check used software graphics, emulated touch and a simulated gamepad. It did not measure live download times or sustained play on those devices.
 
 This build reads older Race and Freeplay saves without migration. Older builds reject a Freeplay save with 15 rivals. Export a copy before switching builds.
+## Road and ferry checks
+
+The fitted road network closes many old gaps. Short connectors between kerbs are inferred, and
+the source map stops at some trailheads. Compare `tests/surroundings.test.ts` with the mapped
+data before extending any remaining street, especially near a water crossing. A real crossing
+can require a bridge. Some crests stay sharp where a street meets a sloping highway or a
+deck must clear another road. An uninterrupted line of paint alone cannot verify the height.
+Run the edge and clearance checks in MAPPED-ROADS-AND-LAND.md after changing a junction.
 
 ## HUNT-1225 — Bug hunt fixes awaiting real devices
 

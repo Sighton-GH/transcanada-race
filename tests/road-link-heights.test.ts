@@ -46,12 +46,16 @@ describe('heights of every mapped link', () => {
   }, 120_000);
 
   it('leaves a road on the ground under the Port Mann Bridge down there', async () => {
-    let seen = 0, highest = -Infinity;
+    let seen = 0; const up: string[] = [], original: number[] = [];
     await everyLink((route, link, offsetM) => {
-      const m = link.rows[0]!.s + offsetM; if (link.spec.id !== 'c254' || m < 46_000 || m > 47_000) return; seen++;
-      for (const row of link.rows) highest = Math.max(highest, row.y - highwaySide(route, row.s, 1).height);
+      // c254 became c268. Its last row still lands at the same chainage.
+      if (link.spec.kind === 'road' && Math.abs(link.rows.at(-1)!.s + offsetM - 46_261.49) < 1)
+        original.push(Math.max(...link.rows.map(row => row.y - highwaySide(route, row.s, 1).height)));
+      if (link.spec.kind !== 'road' || link.spec.bridges || !link.rows.every(row => row.s + offsetM > 45_900 && row.s + offsetM < 46_400)) return; seen++;
+      if (!link.rows.every(row => row.y - highwaySide(route, row.s, 1).height < -25)) up.push(link.spec.id);
     });
-    expect(seen).toBe(1); expect(highest).toBeLessThan(-30);
+    expect(original).toHaveLength(1); expect(original[0]).toBeLessThan(-30);
+    expect(seen).toBeGreaterThan(5); expect(up).toEqual([]);
   }, 120_000);
   describe('brows', () => {
     const us = Array.from({ length: 41 }, (_, i) => i * 5), fall = (y: readonly number[], i: number) => (y[i]! - y[i - 1]!) / 5 - (y[i + 1]! - y[i]!) / 5, sharpest = (y: readonly number[]) => Math.max(...us.slice(1, -1).map((_, i) => fall(y, i + 1)));
