@@ -67,8 +67,10 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
   // A part seen from both sides has its faces twice, turned over, with the same normals: as it is lit without culling.
   const count=p.length/3,indices:number[]=[];
   for(let side=0;side<sides;side++)for(let i=0;i<order.length;i+=3){const flip=turned!==side>0,first=start+side*count;indices.push(first+order[i]!,first+order[i+(flip?2:1)]!,first+order[i+(flip?1:2)]!);}
+  // A small wheel is still structural. Without its dish the tyre is a hollow ring.
+  const wheelFace=mesh.name==="road-wheel"||mesh.name==="wheel-back"||mesh.name==="road-tyre";
   const size=partSize(mesh),stripe=name==='stripe',body=mesh.name==='sculpted-body',still=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1);
-  result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:!isRoadVehicle(def)&&(DRIVER_FINISH.test(name)||parent.name==='rival-rim')?1:size==='large'?1:size==='trim'?2:3,indices:Uint32Array.from(indices),far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name),
+  result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:wheelFace?1:!isRoadVehicle(def)&&(DRIVER_FINISH.test(name)||parent.name==='rival-rim')?1:size==='large'?1:size==='trim'?2:3,indices:Uint32Array.from(indices),far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name),
    bends:def.bodyStyle==='motorcycle'||node||stripe||mesh.name==='side-mirror-surface'?null:body?'skin':still?'vertices':'whole',origin:mesh.position.clone()});
  }
  result.parts.sort((a,b)=>a.size-b.size);
