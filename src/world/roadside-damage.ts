@@ -9,7 +9,10 @@ export const redrawPosts=new WeakMap<LandThingPart,()=>void>();
 export const postBends=new WeakMap<object,(fall?:Fall)=>void>();
 export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
   return things.parts.flatMap(part=>(part.posts??[]).map(({start,end,lamp,board})=>{
-    const a=part.positions,x=a[start]!,y=a[start+1]!+(board?.6:.25),z=a[start+2]!;
+    const a=part.positions;
+    // Opposite bottom corners of a board box, after all tile transforms.
+    const other=board?start+24:start;
+    const x=(a[start]!+a[other]!)/2,y=(a[start+1]!+a[other+1]!)/2+(board?.6:.25),z=(a[start+2]!+a[other+2]!)/2;
     let height=0;
     for(let j=start+1;j<end;j+=3)height=Math.max(height,a[j]!-y);
     let original:Float32Array|undefined;
@@ -28,7 +31,7 @@ export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
       redrawPosts.get(part)?.();
       if(!fall)original=undefined;
     };
-    const post={x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:head?.12:board?.085:.055,heightM:Math.min(6,height),fullHeightM:height,speciesIndex:0};
+    const post={board,x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:head?.12:board?.085:.055,heightM:Math.min(6,height),fullHeightM:height,speciesIndex:0};
     postBends.set(post,bend);
     return post;
   }));

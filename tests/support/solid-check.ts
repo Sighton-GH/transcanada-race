@@ -1,3 +1,4 @@
+import { roadsidePosts } from '../../src/world/roadside-damage';
 /**
  * Looks at a tile as it is drawn and asks of every tree and wall whether it stops a car, and of everything that stops a
  * car whether it stands clear of the pavement. It goes by the drawn shapes, not by the lists the solids are made from, so a
@@ -49,6 +50,11 @@ export function checkTile(route: WorldRoute, tile: DrawnTile, beside: readonly D
   }
   // ---- Walls: a point just inside every large upright face has to lie in something solid, or within 0.3 m of it.
   const boxes = Array.from({ length: things.length / THING_STRIDE }, (_, i) => things.subarray(i * THING_STRIDE, (i + 1) * THING_STRIDE)); out.things = boxes.length;
+  // Board panels now stop the car with a breakable centre post. Include
+  // those live collider dimensions in the same wall and pavement checks.
+  if(ground.things)for(const post of roadsidePosts(ground.things,anchor)){
+    if(post.board)boxes.push(Float32Array.of(post.x,post.y,post.z,0,post.radiusM,post.heightM,.25,0));
+  }
   const cells = new Map<string, Float32Array[]>(), key = (x: number, z: number) => `${Math.floor(x / 32)},${Math.floor(z / 32)}`;
   for (const b of boxes) { const r = Math.hypot(b[3]!, b[4]!); for (let x = Math.floor((b[0]! - r) / 32); x <= Math.floor((b[0]! + r) / 32); x++) for (let z = Math.floor((b[2]! - r) / 32); z <= Math.floor((b[2]! + r) / 32); z++) { const k = `${x},${z}`, cell = cells.get(k); if (cell) cell.push(b); else cells.set(k, [b]); } }
   const up = solid?.up ?? { x: 0, y: 1, z: 0 };
