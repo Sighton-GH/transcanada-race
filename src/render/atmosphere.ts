@@ -30,10 +30,12 @@ import type {WorldRoute} from '../world/route';
 /** Layer bit for the far view (sky, clouds, sun, distant mountains), drawn by its own camera. */
 export const FAR_LAYER=0x10000000;
 export const NEAR_LAYERS=0x0fffffff;
-/** The noon sun on a white surface facing it, against the sky model's light (about four times the light of the whole blue sky). */
-export const SUN_LIGHT=1.12;
+/** The noon sun on a white surface facing it, against the sky model's light (five times the light of the whole blue sky). */
+export const SUN_LIGHT=1.32;
 /** Clear air along the highway: the far mountains fade but stay in sight at 40 to 60 km. */
 export const CLEAR_HAZE_PER_M=1/26000;
+/** The thicker air that lies in a valley on a fine day, thinning out 400 m up: it sets the ridges behind one another apart. Frost leaves less of it. */
+export const VALLEY_HAZE_PER_M=1/17000;
 /** The night's own light, from the moon and the towns: dark, but a road can be followed. */
 export const MOONLIGHT:Rgb=[.017,.021,.029];
 
@@ -62,6 +64,7 @@ export class Atmosphere {
  sunLight:Rgb=[2.8,2.7,2.4];skyLight:Rgb=[.5,.6,.75];groundLight:Rgb=[.12,.13,.09];glare:Rgb=[.3,.25,.15];
  /** 0 by day to 1 when the stars are out. */
  night=0;
+ /** How dark the shade of single clouds on the land is (look/scene-light.ts). */cloudShade=0;
  private airPerM=CLEAR_HAZE_PER_M;private weatherFogPerM=0;private place2={x:0,z:0,timeS:0};
  constructor(private readonly scene:Scene,parent:TransformNode,route:WorldRoute){
   this.dome=new SkyDome(scene);
@@ -91,7 +94,7 @@ export class Atmosphere {
    if(this.scene.getEngine().getCaps().maxMSAASamples>=4)rtt.samples=4;
    rtt.renderList=this.farMeshes();leaveOut(rtt,mesh=>mesh.isInFrustum(this.scene.frustumPlanes));rtt.clearColor=new Color4(0.5,0.55,0.6,1);
    this.scene.customRenderTargets.push(rtt);this.target=rtt;this.sizedFor=this.screen();
-   const layer=new Layer('far-view-background',null,this.scene,true);layer.texture=rtt;layer.layerMask=NEAR_LAYERS;this.layer=layer;
+   const layer=new Layer('far-view-background',null,this.scene,true);layer.texture=rtt;layer.layerMask=NEAR_LAYERS;layer.alphaBlendingMode=Constants.ALPHA_DISABLE;/* it covers the whole screen, and its fourth channel holds distances (look/contact-shade.ts) */this.layer=layer;
   }
  }
  /**
@@ -127,13 +130,15 @@ export class Atmosphere {
   const overcast=Math.min(1,state.overcast),turbidity=1+state.fog*2+state.rain;
   this.haze=horizonHaze(sun,turbidity,overcast);const light=sunLight(sun,turbidity,overcast);this.sunColour=light.colour;this.sunIntensity=light.intensity;
   this.zenith=skyRadiance({x:0,y:1,z:0},sun,turbidity,overcast);
-  this.airPerM=CLEAR_HAZE_PER_M*(1+overcast*1.6)+state.rain*0.00042;this.weatherFogPerM=Math.max(0,state.fog-.04)*0.018+state.fog*.0006;
+  this.airPerM=CLEAR_HAZE_PER_M*(1+overcast*1.6)+state.rain*0.00042;this.weatherFogPerM=Math.max(0,state.fog-.04)*0.018+state.fog*.0006+VALLEY_HAZE_PER_M*(snowy?.4:1);
   this.night=1-daylight(sun.y);const lift=(c:Rgb,k:number):Rgb=>[c[0]*k,c[1]*k,c[2]*k];
   this.haze=lift(this.haze,SKY_LIGHT);this.zenith=lift(this.zenith,SKY_LIGHT);this.sunLight=lift(this.sunColour,this.sunIntensity*SUN_LIGHT);
   const moon=this.night*Math.max(0,1-overcast*1.25)*Math.min(1,Math.max(0,(MOONRISE-sun.y)/.1));
   if(sun.y<=MOONRISE)this.sunLight=[MOONLIGHT[0]*moon*2,MOONLIGHT[1]*moon*2,MOONLIGHT[2]*moon*2];
   // Rain clouds and fog let next to no sun through as such: what they take comes back from the whole sky.
   const through=(1-Math.min(1,Math.max(0,state.fog-.06)*2.2))**2*(1-Math.min(1,state.rain*1.7)),lost=this.sunLight.map(v=>v*(1-through)*.3*Math.max(0,sun.y));this.sunLight=lift(this.sunLight,this.night>.98?1:through);
+  // Heaps of cloud shade the land in patches; a closed sheet shades it evenly, which is in the sun's strength already.
+  this.cloudShade=(1-this.night)*.62*Math.min(1,Math.max(0,overcast*8))*(1-Math.min(1,Math.max(0,overcast-.35)*3))*Math.min(1,Math.max(0,sun.y)/.12);
   this.measureSky(sun,turbidity,overcast,snowy);this.skyLight=this.skyLight.map((v,i)=>v+lost[i]!) as Rgb;
   // Looking into the sun the haze itself lights up, most with a low sun, and hardly at all under cloud.
   this.glare=lift(this.sunColour,(1-overcast)*this.sunIntensity*(.1+.32*Math.max(0,1-sun.y/.5)));
