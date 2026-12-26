@@ -110,12 +110,16 @@ export const NEAR_VERTEX=`
  outTrUv=vec2((trColumn+treeAt.x)/${nearColumns}.,(trRow+treeAt.y)/${nearRows}.);
  if(treePart.x<.5){outTrUv=treeAt;}
  outTrLook=treeLook;outTrTone=vec4(treeTone.xy,treeTone.z,clamp((treeTone.w*4000.-treeSnow.x)/300.+.75+(trOwn-.5)*.35+treeSnow.y*9.,0.,1.));
- float trHigh=clamp(trLift/treeSpot.z,0.,1.);
+ // Measure crown height along the actual trunk, also after it tips.
+ // Otherwise every branch of a fallen tree takes on the shade of its roots.
+ vec3 trAxis=normalize(finalWorld[1].xyz);
+ float trAlong=dot(worldPos.xyz-trFoot,trAxis);
+ float trHigh=clamp(trAlong/treeSpot.z,0.,1.);
  // How far out in its crown this part stands: 1 at the outside, as the picture of the whole tree has it (pack_trees.py).
- vec2 trOutward=(worldPos.xz-trFoot.xz-vec2(treeSnow.z,treeSnow.w)*trLift)/(treeSpot.z*.17*max(.1,1.-trHigh));
+ vec2 trOutward=(worldPos.xz-trFoot.xz-trAxis.xz*trAlong-vec2(treeSnow.z,treeSnow.w)*trLift)/(treeSpot.z*.17*max(.1,1.-trHigh));
  outTrSide=vec4(trOutward,trHigh,trFar/${nearShare('treeSpot.z')});outTrPart=vec4(treePart.x,treePart.y,trOwn,treePart.w*255.);
  // Of a leafy part the last number says whether it is a bough with fingers.
- if(treePart.x>.5){float trBough=0.;${BOUGHS.map(t=>`if(abs(treeSpot.x-${t}.)<.4){trBough=1.;}`).join('')}outTrPart.w=trBough;}
+ if(treePart.x>.5){float trBough=0.;${BOUGHS.map(t=>`if(abs(treeSpot.x-${t}.)<.4){trBough=1.;}`).join('')}outTrPart.w=trBough+.4*(1.-abs(trAxis.y));}
 }
 `;
 /** Half the width of a blade of grass at its foot, metres; and the share of the blades that stand as far off as they are drawn. */
@@ -278,6 +282,10 @@ ${dress(`float trPile=trRib*.5+trOut*.22+.42*slNoise(trUv*vec2(150.,76.)+vec2(tr
   // Toward the change-over the model is lit as the picture that takes its place there: as one round crown, not bough by bough.
   if(trAsPicture>0.){float trFront=max(.15,dot(trSide.xy,-trThere)+.25);vec2 trAcross=trSide.xy-trThere*dot(trSide.xy,trThere);
    vec3 trCrown=normalize(vec3(trAcross.x-trThere.x*trFront,trSide.z*.9-.23,trAcross.y-trThere.y*trFront));normalW=normalize(mix(normalW,normalize(trCrown+normalW*.55),trAsPicture));}
+  // Fractional part of the bough flag carries the lean without another varying.
+  float trLean=clamp((trPart.w-trBough)*2.5,0.,1.);
+  normalW=normalize(normalW+vec3(0.,1.6,0.)*trLean);
+  trPaint=trPaint*(1.+.35*trLean);
  }
  baseColor=vec4(trPaint,1.);diffuseColor=vec3(1.);
 }
