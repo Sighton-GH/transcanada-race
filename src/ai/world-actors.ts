@@ -1,3 +1,4 @@
+import {canTurn,advanceTurn} from './turnaround';
 import { measuredSpeed, policeMarker, speedCheckOffset } from './speed-check';
 import { DrivingEvents } from './driving-events';
 import { beginChase, DRIVING, giveUp, patrolIntervalM, reaction, type Chase } from './patrol';
@@ -340,6 +341,7 @@ export class WorldActorManager {
       if(actor.kind==='civilian'&&separation<this.options.visibleRadiusM-40&&this.coordinator.isUnseen(actor.id)){this.retire(state,actor,'No place for this unseen vehicle before it would have come into view.');retireTrafficAgent(campaign.traffic,actor.id);continue;}
       if(actor.vehicle.destroyed||(actor.vehicle.fuelL<=0&&actor.vehicle.batteryKwh<=0&&Math.abs(actor.vehicle.speedMps)<.3)){
         if(actor.status!=='disabled')record(state,actor,'disabled','Vehicle remains in place after damage or depleted energy.');actor.status='disabled';actor.targetSpeedMps=0;actor.emergencyLights=false;
+        delete actor.turn;
       } else if(actor.kind==='police'){
         const old=actor.status;
         if(actor.quarryId!==undefined)this.stepRivalChase(campaign,state,actor,called,separation);
@@ -349,8 +351,12 @@ export class WorldActorManager {
         if(mine){
           if(actor.status==='responding'){
             const chase=actor.chase??=beginChase(actor.id,level,now,'report');
+            const passed=actor.direction<0&&player.progressM>actor.progressM+18;
+            if(passed&&!actor.turn&&this.coordinator.states.has(actor.id)&&!closures?.covers(actor.progressM,160)&&
+              (context.environment?.grip??1)>.75&&actor.vehicle.speedMps<32&&
+              canTurn(this.route,actor.progressM,actor.id,this.obstacleSnapshot(campaign,context)))actor.turn='slow';
             if(!called||lost||giveUp(chase,level,now,seen,player.progressM-actor.progressM,actor.vehicle.damage.structure)||
-                (actor.direction<0&&actor.progressM<context.playerProgressM-80)){
+                (actor.direction<0&&!actor.turn&&actor.progressM<player.progressM-80)){
               actor.status='withdrawing';actor.restUntilS=now+20+15*unitHash(actor.id);
               delete actor.chase;delete actor.noticed;delete actor.reactS;
             }
@@ -366,6 +372,7 @@ export class WorldActorManager {
             }else delete actor.reactS;
           }
         }
+        if(actor.turn)advanceTurn(actor,this.route);
         if(old!==actor.status&&actor.status==='withdrawing')record(state,actor,'withdrawing',lost?'The car got away from this unit; one further along takes over.':'Fictional response ended; the existing vehicle continues away.');
         actor.emergencyLights=actor.status==='responding';
         const rival=actor.quarryId===undefined?undefined:campaign.rivals.find(item=>item.id===actor.quarryId);
@@ -858,6 +865,7 @@ export function validateWorldActors(value: unknown): asserts value is WorldActor
     if(actor.stopM!==undefined&&!number(actor.stopM))throw new Error('Invalid actor stop marker');
     if(actor.maxThrottle!==undefined&&!number(actor.maxThrottle,0,1))throw new Error('Invalid actor throttle ceiling');
     for(const [key,low,high] of [['cornerGripFraction',0,2],['cornerLimitG',0,2],['brakeGripFraction',0,2],['previewMaxM',0,1000],['reactS',-1,30],['quarryS',0,600],['noticeS',-120,60],['yieldM',-8,8]] as const)if(actor[key]!==undefined&&!number(actor[key],low,high))throw new Error(`Invalid ground actor ${key}`);
+    if(actor.turn!==undefined&&(actor.kind!=='police'||actor.direction!==-1||!['slow','across','back','finish'].includes(String(actor.turn))))throw new Error('Invalid turn');
     if(actor.quarryId!==undefined&&(!id(actor.quarryId)||actor.kind!=='police')||actor.parked!==undefined&&typeof actor.parked!=='boolean')throw new Error('Invalid police unit task');
     if(actor.laneLimitsM!==undefined&&(!Array.isArray(actor.laneLimitsM)||actor.laneLimitsM.length!==2||!actor.laneLimitsM.every(value=>number(value,-40,40))))throw new Error('Invalid actor lane limits');
   }

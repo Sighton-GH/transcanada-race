@@ -158,3 +158,5 @@ Scoped ESLint also passed. Typecheck passed with the renderer's `setWorldActors`
 Half the seeded ambient draws try to park ahead. Only a full outside shoulder with room for the car and clearance from the lane qualifies. The patrol avoids ramps, decks, closures, steep grades and median transitions. Otherwise the car drives on patrol. The map and autopilot omit parked units, though the car is visible in the world.
 
 A parked unit with a clear view checks the forward crossing of its position between two physics samples, interpolating the speed at the line. Any speed above the leg limit activates that same car and its lights on the crossing step. The driver sees both speeds in km/h. A legal pass leaves the patrol parked. A separate incident or radio call can still draw a response.
+
+An oncoming responder can brake, cross, reverse and pull into the player's direction after the pass. This requires a clear gap, a wide undivided road away from structures, junctions and closures, adequate grip and a promoted body. The tyres turn the car. Its route direction changes once the heading is aligned. On a divided or obstructed road the unit continues away.

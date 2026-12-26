@@ -1,3 +1,4 @@
+import {canTurn} from "../src/ai/turnaround";
 import { crossSection } from '../src/world/carriageway';
 import { measuredSpeed, policeMarker, speedCheckOffset } from '../src/ai/speed-check';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -289,4 +290,34 @@ it('varies the next check by seed and parks outside the lane only where pavement
  expect(speedCheckOffset(f.route,3000,3)).toBeUndefined();
  vi.spyOn(f.route,'dividedShare').mockReturnValue(0);
  expect(speedCheckOffset(f.route,3000,1.8)).toBeUndefined();
+});
+
+it('turns a real oncoming sedan on open two-way pavement before pursuing',async()=>{
+ const f=await setup(true);
+ vi.spyOn(f.route,'undividedAt').mockReturnValue(true);
+ vi.spyOn(f.route,'twoWayAt').mockReturnValue(true);
+ const state=f.campaign.worldActors=createWorldActors(77);
+ state.nextDispatchS=1000;
+ const a=actorFixture(f.route,'police-1','police-sedan',1970,-1);
+ a.vehicle.speedMps=16;state.ground.push(a);
+ f.campaign.pursuit.heat=30;f.campaign.pursuit.requestedGroundUnits=1;
+ let greatest=0,reversed=false;
+ for(let i=0;i<1700;i++){
+  tick(f);
+  greatest=Math.max(greatest,Math.abs(a.vehicle.position.x));
+  reversed||=a.vehicle.speedMps< -1;
+ }
+ expect(a.direction).toBe(1);
+ expect(greatest).toBeLessThan(2.4);expect(reversed).toBe(true);
+ expect(a.vehicle.speedMps).toBeGreaterThan(2);
+});
+
+it('rejects turns through a median, approaching traffic or a deck',()=>{
+ const route=fixtureRoute();
+ expect(canTurn(route,2000,'unit',[])).toBe(false);
+ vi.spyOn(route,'undividedAt').mockReturnValue(true);
+ expect(canTurn(route,2000,'unit',[])).toBe(true);
+ expect(canTurn(route,2000,'unit',[{id:'car',direction:1,progressM:1700,speedMps:30,lengthM:5,widthM:2,laneOffsetM:1.8}])).toBe(false);
+ vi.spyOn(route,'sample').mockReturnValue({...route.sample(2000),structure:'bridge'});
+ expect(canTurn(route,2000,'unit',[])).toBe(false);
 });
