@@ -102,3 +102,19 @@ describe('no two faces lie in one plane, so nothing flickers (G15)', () => {
     const { parts } = buildThings(input({ cells: [town] })); expect(fightingFaces(facesOf(parts, 'land'), { nearM: .02, leastM2: .02, cellM: 16 }).slice(0, 5)).toEqual([]);
   });
 });
+
+import { postBends, roadsidePosts } from '../src/world/roadside-damage';
+
+it.each([BARRIERS.chainLink,BARRIERS.railFence,BARRIERS.boardFence])('bends mapped fence %i without a second fixed wall', kind=>{
+  const build=(barriers:LandCell['barriers'])=>buildThings(input({cells:[new OpenCell({...data,barriers})]}));
+  const bare=build([]), things=build([[kind,0,steps([482,100],[482,160])]]);
+  expect(things.solids).toEqual(bare.solids);
+  const panels=roadsidePosts(things,anchor).filter(p=>Math.abs(p.x-482)<.2);
+  expect(panels.length).toBeGreaterThan(30);
+  const before=things.parts.map(part=>part.positions.slice());
+  const bend=postBends.get(panels[1]!)!;
+  bend({dx:1,dz:0,seconds:1,angle:Math.PI/2});
+  expect(things.parts.some((p,i)=>p.positions.some((v,k)=>Math.abs(v-before[i]![k]!)>.5))).toBe(true);
+  bend();
+  expect(things.parts.map(p=>p.positions)).toEqual(before);
+});

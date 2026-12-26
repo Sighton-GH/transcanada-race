@@ -7,8 +7,9 @@ import type { Ground } from './land-wires';
 const HEIGHT_M: readonly number[] = [1.8, 1.2, 1.7, 3.6, 1.6, 1.4, 1.6];
 const POST: Rgb = [146, 150, 152], MESH: Rgb = [158, 162, 164], TIMBER: Rgb = [118, 100, 80], BRICK: Rgb = [128, 104, 86], CAP: Rgb = [150, 128, 110], CONCRETE: Rgb = [150, 148, 142], LEAF: Rgb = [62, 84, 44];
 const STEP_M = 3;
+const flexible = (kind:number) => kind===BARRIERS.chainLink || kind===BARRIERS.railFence || kind===BARRIERS.boardFence;
 /** How thick the kinds are that stop a car. Wire, rails on posts and hedges give way. */
-const WALL_M: Readonly<Record<number, number | undefined>> = { [BARRIERS.boardFence]: .16, [BARRIERS.noiseWall]: .3, [BARRIERS.retainingWall]: .4, [BARRIERS.wall]: .24 };
+const WALL_M: Readonly<Record<number, number | undefined>> = { [BARRIERS.noiseWall]: .3, [BARRIERS.retainingWall]: .4, [BARRIERS.wall]: .24 };
 
 export function barriers({ cells, bounds, anchor, beyondVerge, taken, clearing }: ThingsInput, out: ThingBuilder, ground: Ground): void {
   for (const cell of cells) for (const [kind, tall, flat] of cell.data.barriers ?? []) {
@@ -16,7 +17,7 @@ export function barriers({ cells, bounds, anchor, beyondVerge, taken, clearing }
     for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; at.push({ x: cell.x + a * LAND_STEP_M, z: cell.z + b * LAND_STEP_M }); }
     const high = tall ? Math.min(7, Math.max(.8, tall / 10)) : HEIGHT_M[kind]!; let last: { x: number; y: number; z: number } | null = null; const thick = WALL_M[kind];
     for (let k = 1; k < at.length; k++) {
-      const p = at[k - 1]!, q = at[k]!, length = Math.hypot(q.x - p.x, q.z - p.z), steps = Math.max(1, Math.round(length / STEP_M));
+      const p = at[k - 1]!, q = at[k]!, length = Math.hypot(q.x - p.x, q.z - p.z), steps = Math.max(1, flexible(kind) ? Math.ceil(length / 1.55) : Math.round(length / STEP_M));
       // One solid for a straight piece of wall: a car scraping along it finds no seams.
       let from = last, low = Infinity, top = -Infinity; const close = () => { if (from && last && last !== from) out.solid((from.x + last.x) / 2, low, (from.z + last.z) / 2, Math.hypot(last.x - from.x, last.z - from.z) / 2, thick! / 2, top - low + high, 1.5, Math.atan2(last.z - from.z, last.x - from.x)); from = null; low = Infinity; top = -Infinity; };
       for (let i = k === 1 ? 0 : 1; i <= steps; i++) {
@@ -61,10 +62,14 @@ function panel(out: ThingBuilder, kind: number, p: { x: number; y: number; z: nu
   const x = (p.x + q.x) / 2, z = (p.z + q.z) / 2, low = Math.min(p.y, q.y), fall = Math.abs(p.y - q.y), angle = Math.atan2(q.z - p.z, q.x - p.x); out.begin(x, z, true, WALL_M[kind] !== undefined);
   const rail = (up: number, half: number, rgb: Rgb) => out.line({ x: p.x, y: p.y + up, z: p.z }, { x: q.x, y: q.y + up, z: q.z }, half, rgb, true);
   const wall = (thick: number, rgb: Rgb, top: Rgb, height = high) => out.box(x, low, z, long + .06, thick, height + fall, angle, rgb, top, FACE.plain, 0, 0, .6);
+  // Keep a breakable post per short span, including its wires or boards.
+  // Structural walls keep their continuous fixed collider.
+  const finish=flexible(kind)?out.post(undefined,kind===BARRIERS.boardFence):undefined;
   if (kind === BARRIERS.chainLink) { out.line({ x: q.x, y: q.y - .2, z: q.z }, { x: q.x, y: q.y + high, z: q.z }, .03, POST, true); rail(high, .022, POST); for (const up of [.12, .3, .5, .7, .86]) rail(high * up, .007, MESH); }
   else if (kind === BARRIERS.railFence) { out.line({ x: q.x, y: q.y - .2, z: q.z }, { x: q.x, y: q.y + high, z: q.z }, .07, TIMBER, true); for (const up of [.35, .65, .95]) rail(high * up, .045, TIMBER); }
   else if (kind === BARRIERS.boardFence) wall(.08, TIMBER, TIMBER);
   else if (kind === BARRIERS.noiseWall) { wall(.22, BRICK, CAP); out.box(q.x, q.y, q.z, .42, .42, high + .12, angle, CAP, CAP, FACE.plain, 0, 0, .6); }
   else if (kind === BARRIERS.hedge) wall(1.1, LEAF, [84, 108, 58]);
   else wall(kind === BARRIERS.retainingWall ? .4 : .24, CONCRETE, [166, 164, 158]);
+  finish?.();
 }

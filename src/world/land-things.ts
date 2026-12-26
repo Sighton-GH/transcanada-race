@@ -132,9 +132,9 @@ export class ThingBuilder {
     let last = -1;
     rows.forEach(([l, r], k) => { const n = this.vertex(l[0], l[1], l[2], 0, 1, 0, rgb, kind, us[0], along[k]!); this.vertex(r[0], r[1], r[2], 0, 1, 0, rgb, kind, us[1], along[k]!); if (last >= 0) this.at.indices.push(last, n, last + 1, last + 1, n, n + 1); last = n; });
   }
-  post(lamp?:number){
-    const part=lamp===undefined?this.fine:this.at,start=part.positions.length;
-    return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp});};
+  post(lamp?:number,board=false){
+    const part=lamp===undefined&&!board?this.fine:this.at,start=part.positions.length;
+    return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp,board});};
   }
   finish(): LandThingPart[] {
     return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, posts: p.posts, firm: p.firm.length, small: key.startsWith('s'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));

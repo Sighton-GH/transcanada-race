@@ -4,12 +4,12 @@ import type {Fall} from './tree-fall';
 
 /** Offsets into the final tile buffer. These survive section-frame rotations
  * and worker transfer, unlike a second set of world-space positions. */
-export interface PostRange {start:number;end:number;lamp?:number}
+export interface PostRange {start:number;end:number;lamp?:number;board?:boolean}
 export const redrawPosts=new WeakMap<LandThingPart,()=>void>();
 export const postBends=new WeakMap<object,(fall?:Fall)=>void>();
 export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
-  return things.parts.flatMap(part=>(part.posts??[]).map(({start,end,lamp})=>{
-    const a=part.positions,x=a[start]!,y=a[start+1]!+.25,z=a[start+2]!;
+  return things.parts.flatMap(part=>(part.posts??[]).map(({start,end,lamp,board})=>{
+    const a=part.positions,x=a[start]!,y=a[start+1]!+(board?.6:.25),z=a[start+2]!;
     let height=0;
     for(let j=start+1;j<end;j+=3)height=Math.max(height,a[j]!-y);
     let original:Float32Array|undefined;
@@ -28,7 +28,7 @@ export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
       redrawPosts.get(part)?.();
       if(!fall)original=undefined;
     };
-    const post={x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:head?.12:.055,heightM:Math.min(6,height),fullHeightM:height,speciesIndex:0};
+    const post={x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:head?.12:board?.085:.055,heightM:Math.min(6,height),fullHeightM:height,speciesIndex:0};
     postBends.set(post,bend);
     return post;
   }));
