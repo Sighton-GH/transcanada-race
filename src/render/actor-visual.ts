@@ -1,3 +1,4 @@
+import {bindDriver} from './driver-motion';
 import {RIVAL_MARKS} from './rival-gear';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3} from '@babylonjs/core/Maths/math.color';
@@ -67,7 +68,7 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
   const count=p.length/3,indices:number[]=[];
   for(let side=0;side<sides;side++)for(let i=0;i<order.length;i+=3){const flip=turned!==side>0,first=start+side*count;indices.push(first+order[i]!,first+order[i+(flip?2:1)]!,first+order[i+(flip?1:2)]!);}
   const size=partSize(mesh),stripe=name==='stripe',body=mesh.name==='sculpted-body',still=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1);
-  result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:size==='large'?1:size==='trim'?2:3,indices:Uint32Array.from(indices),far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name),
+  result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:!isRoadVehicle(def)&&(DRIVER_FINISH.test(name)||parent.name==='rival-rim')?1:size==='large'?1:size==='trim'?2:3,indices:Uint32Array.from(indices),far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name),
    bends:def.bodyStyle==='motorcycle'||node||stripe||mesh.name==='side-mirror-surface'?null:body?'skin':still?'vertices':'whole',origin:mesh.position.clone()});
  }
  result.parts.sort((a,b)=>a.size-b.size);
@@ -76,8 +77,11 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
 const bodyFrame=(def:VehicleDefinition,body:Mesh):BodyFrame=>frameOf([body.getVerticesData(VertexBuffer.PositionKind)!],def);
 function template(scene:Scene,def:VehicleDefinition,level:number,model:number):ActorTemplate{
  const key=`${def.id}:${level<2?0:1}:${model}`,known=templates.get(key);if(known)return known;
- const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def,model,level):createCarVisual(scene,def,false,level),nodes:TransformNode[]=[...rig.carriers??[]];
+ const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def,model,level):createCarVisual(scene,def,false,level),nodes:TransformNode[]=[];
+ // Far road meshes address the same wheel indices as their detailed peers.
  for(const wheel of rig.wheels)nodes.push(wheel.steer,wheel.spin);
+ if(def.bodyStyle==='motorcycle')nodes.unshift(...rig.carriers??[]);
+ else nodes.push(...rig.carriers??[]);
  const glass=rig.meshes.find(mesh=>mesh.material!.needAlphaBlending()),body=rig.meshes.find(mesh=>mesh.name==='sculpted-body'),solid=rig.meshes.filter(mesh=>mesh!==glass);
  let dark:PBRMaterial|null=null;const plain=road&&glass?createRoadVehicleVisual(scene,def,model,0):null;
  if(glass&&plain){
@@ -211,6 +215,7 @@ function rivalSkin(shape:ActorTemplate,id:string):ActorTemplate{
 export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,model=0,id=''):ActorVisual{
  const shape=rivalSkin(template(scene,def,level,isRoadVehicle(def)?model:0),id),root=new TransformNode(def.id+'-rig',scene),nodes:TransformNode[]=[];
  for(const node of shape.nodes){const made=new TransformNode(node.name,scene);made.parent=node.parent?nodes[node.parent-1]!:root;made.position.copyFrom(node.position);nodes.push(made);}
+ const poseDriver=bindDriver(nodes);
  const wheels=shape.wheelNodes.map(({steer,spin,front,as})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front,...(as===undefined?{}:{as})}));
  const skin=new CarSkin(scene,shape,root,nodes,def.id+'-skin'),meshes=[skin.mesh];
  // At Medium the glass of ordinary vehicles is dark and solid: a second draw for each of them is for the levels above.
@@ -231,7 +236,8 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  const tailLamps=()=>{const [r,g,b]=(rider?RIDER_LAMPS:CAR_LAMPS)[brakes?1:0]!,left=lampsLeft(rear)*tail;skin.glow(lamps,r*left,g*left,b*left);},headLamps=()=>{const left=lampsLeft(front);skin.glow(skin.column('headlight'),...headlampGlow(beam,left));if(skin.has('led'))skin.glow(skin.column('led'),...daylightGlow(road?ROAD_DAYLIGHT*left:left));};
  const showTail=(share=1)=>{if(Math.abs(share-tail)<=tail*.05)return;tail=share;tailLamps();};
  return{root,meshes,wheels,skin,
-  update(state:VehicleState,brake=false){
+  update(state:VehicleState,brake=false,reducedMotion=false){
+   poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
    const c=state.cosmetics;
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
    if(brake!==brakes){brakes=brake;tailLamps();}

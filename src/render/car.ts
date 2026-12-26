@@ -1,3 +1,4 @@
+import {bindDriver,driverNodes} from './driver-motion';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
@@ -94,7 +95,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  // Black panel under the foot of the windscreen, where the wipers lie.
  const canopy=design.canopy,cabFront=canopy.front*l;
  kit.grid('windscreen-cowl',carbon,[1,2,3][grade]!,[8,12,24][grade]!,(u,v)=>{const x=(2*u-1)*shape.belt(cabFront)*.99,bow=canopy.bow*(1-(x/shape.belt(cabFront))**2),z=cabFront-.10+(bow+.125)*v;return local(x,shape.topAt(x,z)+.0095,z);},()=>Vector3.Up());
- const poseDriver=buildDriver(kit,design.driverX,h,inside,detailed);
+ buildDriver(kit,design.driverX,h,inside,detailed);
  dressFront(kit,shape,finishes);dressRear(kit,shape,finishes,def.propulsion!=='electric');dressSides(kit,shape,finishes);dressTop(kit,shape,finishes);
 
  const stripePatch=(name:string,start:number,end:number,roof=false)=>{for(const side of [-1,1]){const width=w*.041,center=side*w*.032,half=.5;kit.grid(name,stripeMat,[6,12,30][grade]!,2,(u,v)=>{const x=center+(u-.5)*width,z=start+(end-start)*v;if(roof)return local(x,shape.canopyAt(Math.abs(x)/half,z)[1]+.005,z);return kit.on('top',x,z,.0045)??local(x,shape.topAt(x,z)+.0045,z);},()=>Vector3.Up());}};
@@ -150,9 +151,10 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   for(const {side,seam,open} of fillers){const at=carFiller(def,side,damage).position;seam.position.copyFrom(at);open.position.copyFrom(at);}
   for(const bumper of bumpers)bumper.pose(zones,frame);};
  const update=(state:VehicleState,brake=false,reducedMotion=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
-  poseWheels(def,wheels,state);if(steeringWheel){steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver(steeringWheel.rotation.z,-state.accelerationMps2,reducedMotion);}{updateDamage(state.damage);const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear)*tail;lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};
+  poseWheels(def,wheels,state);if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);{updateDamage(state.damage);const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear)*tail;lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};
  const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);dull();const angle=weather.wiperActive?WIPER_REST+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.72:WIPER_REST;for(const arm of wipers)arm.rotation.z=angle;};
  if(!detailed)for(const mesh of meshes)if(mesh.name.startsWith('helmet-panel-'))protectedMeshes.add(mesh);
+ const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
  batchRigMeshes(meshes,protectedMeshes);
  // Vinyl panels share a material, parent and visibility switch.
  const stripes=meshes.filter(mesh=>mesh.material===stripeMat);
@@ -165,6 +167,6 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const crew=meshes.filter(mesh=>DRIVER_FINISH.test(mesh.material!.name));
  const setInside=(inside:boolean)=>{indoors=inside;for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
  const setLights=(lights:CarLights)=>{lit=lights.beam;tail=lights.tail??1;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
- let disposed=false;return{root,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
+ let disposed=false;return{root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

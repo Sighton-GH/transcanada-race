@@ -1,3 +1,4 @@
+import {bindDriver,driverNodes} from './driver-motion';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
@@ -46,12 +47,14 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  const blue=police?mat('waypoint-blue','#123f7c',.1,.2):null,red=police?mat('waypoint-red','#7c1510',.1,.2):null;
  if(police&&chosen.kind==='car')for(const lamp of dressPolice(kit,def,chosen,built,{...m,stripe:mat('livery','#1f6f8c',.2,.35),blue:blue!,red:red!}))apart.add(lamp);
  const frame=frameOf(meshes.filter(mesh=>mesh.parent===root&&mesh!==built.glass).map(mesh=>{const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,box=mesh.getBoundingInfo().boundingBox;return mesh.position.lengthSquared()?[...box.minimum.add(mesh.position).asArray(),...box.maximum.add(mesh.position).asArray()]:p;}),def);
+ const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
  batchRigMeshes(meshes,apart);
  // The lamps of the light bar and the glass keep meshes of their own, and still bend with the roof.
  const bend=bodyBender(root,meshes,built.body,frame,new Set(built.glass&&!simple?[built.glass]:[])),{wheels}=built;let shape='',colour='',disposed=false,wetness=0,worn=0,front=0,rear=0,lit=0;
  const shine=()=>{paint.roughness=paintRoughness(ROAD_PAINT_METAL,wetness)+.30*worn;paint.clearCoat.intensity=.95-.62*worn;paint.clearCoat.roughness=paintCoatRoughness(wetness)+.25*worn;};
- return{root,wheels,paint,lamps:tail,meshes,cockpitEye:built.eye,frame,
-  update(state,brake=false){
+ return{root,carriers,wheels,paint,lamps:tail,meshes,cockpitEye:built.eye,frame,
+  update(state,brake=false,reducedMotion=false){
+   poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
    if(state.cosmetics.paint!==colour){colour=state.cosmetics.paint;paint.albedoColor=Color3.FromHexString(colour);}
    poseWheels(def,wheels,state);
    const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key!==shape&&(shape!==''||key!=='0:0:0:0:0')){shape=key;bend(zones);worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();}
