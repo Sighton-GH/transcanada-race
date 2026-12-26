@@ -658,7 +658,7 @@ export class WorldActorManager {
     if(hasPolice(campaign)){
       const p=obstacles[0]!,road=this.route.sample(p.progressM);
       this.drivingEvent=this.events.sample(state.elapsedS,obstacles,!!context.routeMetadata.laneClosures?.occupies(p.progressM,p.laneOffsetM),
-        Math.abs(p.laneOffsetM)>road.width/2||this.route.twoWayAt(p.progressM)&&p.laneOffsetM<0);
+        !context.autopilot&&(Math.abs(p.laneOffsetM)>road.width/2||this.route.twoWayAt(p.progressM)&&p.laneOffsetM<0));
       if(this.drivingEvent||this.coordinator.physics.lastImpact?.elapsedS===this.coordinator.physics.state.elapsedS&&this.coordinator.physics.lastImpact.side==='front'&&this.coordinator.physics.lastImpact.otherActorId)for(const actor of this.visible.values()){
         if(actor.kind==='police'&&actor.status==='patrolling'&&this.sight.get(actor.id))actor.noticed='incident';
       }

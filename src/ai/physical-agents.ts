@@ -314,6 +314,7 @@ export interface PhysicalAgentOptions {
   maxActors?: number; maxPromotionsPerTick?: number;
 }
 export interface PhysicalAgentContext {
+  autopilot?: boolean;
   playerProgressM: number; elapsedS: number; routeMetadata: RouteMetadata; environment?: VehicleEnvironment;
   /** If provided, only promote into collision that is installed for the body's footprint. */
   hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number) => boolean;

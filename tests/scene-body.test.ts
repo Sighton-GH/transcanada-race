@@ -63,7 +63,7 @@ it('lets a physical cone tumble away without treating it as a barricade',async()
 it('keeps a truck resting on a bank from being pushed along the road by ground overlap',async()=>{
  const car=cars[0]!,state=createVehicleState(car,{x:0,y:car.cogHeightM+.05,z:0});
  const world=await PhysicsWorld.create(flat,null,state);
- const item:SceneItem={model:{kind:'crashed-truck'},s:10,lateralM:0,turnRad:0,seed:5};
+ const item:SceneItem={model:{kind:'crashed-truck',paint:0},s:10,lateralM:0,turnRad:0,seed:5};
  const body=new SceneBody(world,route,item,{x:0,y:1,z:10},{x:1,y:1,z:4},0);
  try{
    body.wake();
