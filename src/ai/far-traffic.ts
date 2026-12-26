@@ -20,7 +20,7 @@ const times = (a: Rotation, b: Rotation): Rotation => ({
 const back = (q: Rotation): Rotation => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 
 /** The traffic graph belongs to a package, including its short divided spans and the tapers at either end. */
-export const twoWayGraph = (route: WorldRoute, s: number) => route.sectionAt(s).route.undivided;
+export const twoWayGraph = (route: WorldRoute, s: number) => route.twoWayAt(s) || route.sectionAt(s).route.undivided;
 
 /**
  * Keep saved lane offsets and traffic comparisons in the same short cross section, even
