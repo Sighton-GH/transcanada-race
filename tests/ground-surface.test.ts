@@ -1,3 +1,4 @@
+import { embankments } from './support/embankments';
 import { describe, expect, it } from 'vitest';
 import { CAP, cutRise, DECK, type EdgePair, fillFall, FLAT_END, FORMATION_M, GroundBodies, SUPPORT } from '../src/world/ground-bodies';
 import { MeshHeights, NaturalGround } from '../src/world/natural-ground';
@@ -68,4 +69,10 @@ it('carries the land on past the surveyed strip without a step or a level slab',
   expect(Math.abs(land.at(99.9, 50)!.height - land.at(100.1, 50)!.height)).toBeLessThan(.3);
   const beyond = [0, 1, 2, 3, 4, 5].map(k => land.at(220 + k * 40, 50)!.height);
   expect(Math.max(...beyond) - Math.min(...beyond)).toBeGreaterThan(.5);
+});
+
+it('keeps the return walls founded after the mapped lake bed is lowered', async () => {
+  const {walls, faults} = await embankments(511_800, 512_000);
+  expect(walls).toBeGreaterThanOrEqual(2);
+  expect(faults.filter(f => f.what === 'hangs')).toEqual([]);
 });

@@ -6,6 +6,10 @@ import { roadRows, rowPoint, type RoadMeshSample } from './road-surface';
 import { railRunSteps, type RailRow } from './median-rails';
 import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 
+/** Mapped water can lower the finished ground by this many metres after
+ * bridge foundations have already been placed on the graded surface. */
+export const WATER_BED_M = 2.1;
+
 /** A surface in tile-anchored coordinates: local position = vertex + anchor. */
 export interface GradedSurface { positions: Float32Array; indices: Uint32Array; uvs: number[] }
 /** Barriers and rails count their own length again after so much road, metres. */

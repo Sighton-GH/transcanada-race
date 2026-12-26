@@ -3,7 +3,7 @@
  * streamed tile: pavement, verges, bridge concrete and paint. A stretch between two rows belongs
  * to the tile that holds its chainage. The ground itself is shaped by corridor-ground.ts.
  */
-import { VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './corridor-grading';
+import { WATER_BED_M, VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './corridor-grading';
 import type { EdgePair } from './ground-bodies';
 import { MeshBuilder, frameAt, type InterchangePaint, type InterchangeTile, type InterchangeTileInput } from './interchanges';
 import { barrierBeyond, finishLine } from './road-beyond';
@@ -474,8 +474,9 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       const e = (r: LinkRow) => side > 0 ? r.right : r.left; if (edgeBlocked(route, link, a, side) || edgeBlocked(route, link, b, side)) continue;
       const span = (r: LinkRow): [number, number] => side > 0 ? [r.right, r.right + PARAPET_WIDTH_M] : [r.left - PARAPET_WIDTH_M, r.left];
       slab(`parapet${side}`, a, b, span(a), span(b), (r, o) => top(r, o) - .1, (r, o) => top(r, o) + wall, { bottom: true });
-// Its foot goes under the lowest ground along it: between two rows the bank can dip, and the wall's corner hung over it.
-      if (winged[side][i]) slab(`wing${side}`, a, b, span(a), span(b), r => { const other = r === a ? b : a, low = [0, .5].flatMap(t => [0, .45, 1.1, 1.9].map(d => { const o = e(r) + side * d, p = e(other) + side * d; return groundAt(r.x + r.nx * o + (other.x + other.nx * p - r.x - r.nx * o) * t, r.z + r.nz * o + (other.z + other.nz * p - r.z - r.nz * o) * t) ?? Infinity; })); const foot = Math.min(...low); return Math.min(foot === Infinity ? r.y - 4 : foot, r.y - .2) - .7; }, (r, o) => top(r, o) - .1);
+      // Sink existing foundations below the deepest possible finished bed.
+      // Mapped water lowers the terrain after these meshes have been built.
+      if (winged[side][i]) slab(`wing${side}`, a, b, span(a), span(b), r => { const other = r === a ? b : a, low = [0, .5].flatMap(t => [0, .45, 1.1, 1.9].map(d => { const o = e(r) + side * d, p = e(other) + side * d; return groundAt(r.x + r.nx * o + (other.x + other.nx * p - r.x - r.nx * o) * t, r.z + r.nz * o + (other.z + other.nz * p - r.z - r.nz * o) * t) ?? Infinity; })); const foot = Math.min(...low); return Math.min(foot === Infinity ? r.y - 4 : foot, r.y - .2) - .7 - WATER_BED_M; }, (r, o) => top(r, o) - .1);
     }
   }
   // Abutments at each end of a bridge, piers between.
@@ -490,7 +491,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
       const tx = -row.nz * into, tz = row.nx * into, back: LinkRow = { ...row, x: row.x - tx * 1.2, z: row.z - tz * 1.2 };
       if ([row.left, (row.left + row.right) / 2, row.right].some(o => highwayUnder(route, row.x + row.nx * o - tx * .6, row.z + row.nz * o - tz * .6, row))) continue; // The highway passes under this end too.
       const foot = Math.min(...[row.left - 1, row.left, (row.left + row.right) / 2, row.right, row.right + 1].flatMap(o => [-.6, .3, 1, 1.9].map(d => groundAt(row.x + row.nx * o + tx * d, row.z + row.nz * o + tz * d) ?? row.y - 6))) - .8;
-      if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot, (r, o) => top(r, o) - deck + .02);
+      if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot - WATER_BED_M, (r, o) => top(r, o) - deck + .02);
     }
     const from = rows[first]!.u, to = rows[last]!.u, count = Math.floor((to - from) / PIER_SPACING_M);
     for (let n = 1; n <= count; n++) {

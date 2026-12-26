@@ -7,6 +7,7 @@ import type { Vec3 } from '../world/geodesy';
 import { onStationGround } from '../world/fuel-stations';
 import { nearHighwayStructure } from '../world/highway-structures';
 import { insideInterchangeArea, onInterchangePavement } from '../world/interchanges';
+import { WATER_BED_M } from '../world/corridor-grading';
 import { LAND, regionAt, type Region } from '../world/land-classes';
 import { landHash } from '../world/land-map';
 import { TREES_BY_LOOK_M, FOREST, scatterLand } from '../world/land-scatter';
@@ -73,8 +74,6 @@ export function roadside(route: WorldRoute, fromM: number, toM: number) {
   };
 }
 
-/** A river lies this far below its banks, metres. */
-const BED_M = 2.1;
 /**
  * Lets the mapped rivers and lakes lie in the ground: the elevation model flattens them to the height of
  * their banks. A point goes down by the share of water round it, so banks slope and tiles that meet agree.
@@ -88,7 +87,7 @@ export function lowerWater(route: WorldRoute, terrain: { mesh: SurfaceMesh; anch
     if (wet < 4) continue;
     const { beyond, chainage } = near(x, z), bridge = beyond < 24 && route.sample(chainage).structure === 'bridge';
     const share = (wet - 3) / 6 * (bridge ? 1 : Math.min(1, Math.max(0, (beyond - 2) / 16)));
-    if (share > 0) { positions[i + 1]! -= BED_M * share; lowered++; }
+    if (share > 0) { positions[i + 1]! -= WATER_BED_M * share; lowered++; }
   }
   return lowered;
 }
