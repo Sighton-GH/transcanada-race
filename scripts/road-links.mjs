@@ -22,7 +22,7 @@ const TAGS = ['highway', 'ref', 'name', 'oneway', 'lanes', 'lanes:forward', 'lan
 
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -33,6 +33,23 @@ async function sections(m) {
   const fetcher = async input => { const path = String(input), leg = legs.find(l => path.startsWith(l.prefix)); return new globalThis.Response(Uint8Array.from(readFileSync(join(leg.folder, path.slice(leg.prefix.length))))); };
   globalThis.fetch = fetcher;
   return (await m.loadRaceWorld(fetcher)).sections;
+}
+
+/** The land of a section as its tiles have it, before any road shapes it (src/world/natural-ground.ts), in heights above the ellipsoid as the links' points have them. */
+function landOf(m, section) {
+  const route = section.world.route, folder = join(ROOT, JSON.parse(readFileSync(join(ROOT, 'tools/legs/highway-1-legs.json'), 'utf8')).legs.find(l => l.servedAt === section.leg.servedAt).world), tiles = JSON.parse(readFileSync(join(folder, 'stream-pilot/manifest.json'), 'utf8')).tiles, made = new Map();
+  const mesh = i => {
+    if (!tiles[i]) return undefined; if (made.has(i)) return made.get(i);
+    const data = JSON.parse(gunzipSync(readFileSync(join(folder, 'stream-pilot', tiles[i].path.split('/').at(-1))))), o = data.pilotMeshOrigin, t = data.pilotSurfaces.find(p => p.kind === 'terrain'), place = new m.LocalFrame(o).transformTo(route.frame), positions = new Float32Array(t.positions.length);
+    for (let k = 0; k < positions.length; k += 3) { const p = place.point({ x: t.positions[k], y: t.positions[k + 1], z: t.positions[k + 2] }); positions[k] = p.x; positions[k + 1] = p.y; positions[k + 2] = p.z; }
+    const own = { positions, indices: t.indices, anchor: { x: 0, y: 0, z: 0 } }, out = { own, heights: new m.MeshHeights(own) }; made.set(i, out); return out;
+  };
+  const grounds = new Map();
+  return (x, z, s) => {
+    let i = tiles.findIndex(t => s < t.endChainage); if (i < 0) i = tiles.length - 1;
+    if (!grounds.has(i)) grounds.set(i, new m.NaturalGround(mesh(i).heights, mesh(i).own, [mesh(i - 1), mesh(i + 1)].filter(Boolean).map(t => t.heights), (a, b) => section.world.terrain.sampleHeight(a, b)));
+    const y = grounds.get(i).at(x, z)?.height; return y === undefined ? undefined : route.frame.toGlobal({ x, y, z }).height;
+  };
 }
 
 async function importData(file) {
@@ -77,14 +94,16 @@ async function compileAll(log = () => {}) {
     const box = { a: Infinity, b: -Infinity, c: Infinity, d: -Infinity }; for (let s = 0; s <= route.length; s += 500) { const g = route.frame.toGlobal(route.sample(s)); box.a = Math.min(box.a, g.lat); box.b = Math.max(box.b, g.lat); box.c = Math.min(box.c, g.lon); box.d = Math.max(box.d, g.lon); }
     const ways = data.ways.filter(w => w.points.some(p => p[0] > box.a - .02 && p[0] < box.b + .02 && p[1] > box.c - .03 && p[1] < box.d + .03));
     route.addedBridges = []; // the package as it came
-    const { groups, report } = m.compileLinks(route, { ways, nodes: data.nodes });
+    const { groups, edges, report } = m.compileLinks(route, { ways, nodes: data.nodes, ground: landOf(m, section), raise: s => at[Math.max(0, Math.min(at.length - 1, Math.round(s / 200)))] });
     route.addedBridges = report.bridges;
-    for (const g of groups) { const k = Math.max(0, Math.min(at.length - 1, Math.round((g.fromM + g.toM) / 400))); for (const l of g.links) l.points = l.points.map(p => [p[0], p[1], Math.round((p[2] + at[k]) * 10) / 10]); }
     // Drawn once here: a short ramp that would have to be a ramp of stairs goes, and what the signs and structures ask of the whole route is kept with the data.
     for (const g of groups) {
       let plan = m.planGroup(route, g);
       const steep = plan.links.filter(l => l.spec.kind === 'ramp' && l.grade > .2 && l.rows.filter(row => !row.beside).length * 5 < 160).map(l => l.spec.id);
       if (steep.length) { g.links = g.links.filter(l => !steep.includes(l.id)); report.notes.push(`${steep.length} short ramps at km ${(g.fromM / 1000).toFixed(1)} are left out: too steep at the drawn heights`); plan = m.planGroup(route, g); }
+      // So does a short road that would have to be a stair to reach the highway: it stays painted on the ground.
+      const stairs = plan.links.filter(l => l.spec.meets && l.grade > .22).map(l => l.spec.id);
+      if (stairs.length) { g.links = g.links.filter(l => !stairs.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (stairs.includes(l[end])) delete l[end]; report.notes.push(`${stairs.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: too steep between the highway and the land`); plan = m.planGroup(route, g); }
       for (let k = 0; k < 10; k++) {
         const wrong = plan.links.filter(l => m.rowsInTheWay(route, l).length); if (!wrong.length) break;
         // A road that runs into the lanes from one side at their height meets the highway there: it ends at the edge.
@@ -97,7 +116,7 @@ async function compileAll(log = () => {}) {
       g.over = m.crossingsOver(route, plan).map(v => Math.round(v)); g.noses = m.gorePlaces(route, plan).map(([exit, s, lateral, against]) => [exit, Math.round(s * 10) / 10, Math.round(lateral * 100) / 100, against]);
     }
     const name = ['hope-drive', 'hope-cache-creek', 'cache-creek-kamloops', 'kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff'][i];
-    files.set(`${name}.ts`, `// Generated by scripts/road-links.mjs from tools/road-links/highway-1-roads.json.gz. Do not edit.\n// © OpenStreetMap contributors, Open Database License 1.0.\n/** Read when the section is first asked for (src/world/road-link-data.ts). */\nexport const LINKS = { routeId: '${route.id}', bridges: ${JSON.stringify(report.bridges)} as Array<[number, number]>, json: ${literal(JSON.stringify({ routeId: route.id, licence: LICENCE, source: 'OpenStreetMap', groups }))} };\n`);
+    files.set(`${name}.ts`, `// Generated by scripts/road-links.mjs from tools/road-links/highway-1-roads.json.gz. Do not edit.\n// © OpenStreetMap contributors, Open Database License 1.0.\n/** Read when the section is first asked for (src/world/road-link-data.ts). */\nexport const LINKS = { routeId: '${route.id}', bridges: ${JSON.stringify(report.bridges)} as Array<[number, number]>, json: ${literal(JSON.stringify({ routeId: route.id, licence: LICENCE, source: 'OpenStreetMap', edges, groups: groups.map(g => ({ ...g, edges: [] })) }))} };\n`);
     reports.push({ name, route: route.id, groups, report, usual });
     log(`${name}: ${groups.length} places, ${report.ramps} ramps, ${report.links} links; heights ${usual.toFixed(1)} m apart`); for (const n of report.notes) log(`  ${n}`);
     if (process.env.TCR_CROSSINGS) for (const c of report.crossings) log(`X ${name} ${(c.s / 1000).toFixed(2)} ${c.over ? 'over' : 'under'} ${c.mainBridge ? 'main-bridge' : ''} ${route.sample(c.s).structure} ${c.kind} ${c.name}`);

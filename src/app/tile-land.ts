@@ -12,14 +12,15 @@ import { landHash } from '../world/land-map';
 import { TREES_BY_LOOK_M, FOREST, scatterLand } from '../world/land-scatter';
 import { reliefNoise } from '../world/natural-ground';
 import { treeKinds } from '../world/land-species';
-import { buildThings } from '../world/land-things';
+import { buildFerryTerminal } from '../world/ferry-terminal';
+import { buildThings, type ThingBuilder } from '../world/land-things';
 import type { RoadFencePoint } from '../world/land-barriers';
 import type { HighwayPole } from '../world/land-wires';
 import { HIGHWAY_LAMPS, HIGHWAY_POLES } from '../world/generated/land-cells';
 import type { LandUse } from '../world/land-use';
 import { insideRing } from '../world/building-kinds';
 import type { OsmRoadside } from '../world/osm-roadside';
-import { nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
+import { footprintOf, nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
 import type { WorldRoute } from '../world/route';
 import { planeCoordinates, waterCrossingsFor, waterPlane } from '../world/water-crossings';
 import { SurfaceSampler } from '../world/surface-sampler';
@@ -114,7 +115,7 @@ const LEVEL_FROM_M = .9;
 export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, osm: OsmRoadside, interval: readonly [number, number], pavement?: { mesh: SurfaceMesh; anchor: Vec3 }): number {
   const sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { positions } = terrain.mesh, pads: { ring: { x: number; z: number }[]; level: number; reach: number; x0: number; z0: number; x1: number; z1: number }[] = [];
   for (const building of osm.buildingsIn(interval[0], interval[1])) {
-    const height = route.sample(building.chainage).height, ring = building.ring.map(p => { const q = route.frame.toLocal({ lat: p.lat, lon: p.lon, height }); return { x: q.x - anchor.x, z: q.z - anchor.z }; });
+    const ring = footprintOf(route, building).map(p => ({ x: p.x - anchor.x, z: p.z - anchor.z }));
     let low = Infinity, high = -Infinity; for (const p of ring) { const y = sampler.sampleHeight(p.x, p.z); if (y === undefined) { low = NaN; break; } low = Math.min(low, y); high = Math.max(high, y); }
     if (!(high - low > LEVEL_FROM_M) || high - low > 16) continue;
     // Banks as steep as grass stands on: about one in two.
@@ -285,7 +286,8 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
   };
   terrain.mesh.things = buildThings({ cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: (low => (x: number, y: number, z: number) => low(x, y + terrain.anchor.y, z))(lowWireBeside(route, near)), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildings, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
     toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
-    highwayLamps: highwayLamps(route, interval), highwayPoles: highwayPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM) });
+    highwayLamps: highwayLamps(route, interval), highwayPoles: highwayPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM),
+    ...(interval[0] < 1 && raceOffsetM < 1 ? { own: (out: ThingBuilder) => buildFerryTerminal(route, terrain.anchor, out) } : {}) });
   terrain.mesh.cards = scatterLand({
     use, region, sampler, anchor: terrain.anchor, bounds,
     beyondVerge: (x, z) => near(x, z).beyond,

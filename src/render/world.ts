@@ -47,6 +47,7 @@ import {canyonGroundSurfaces} from './canyon-ground';
 import {sceneryFor} from '../world/canyon-scenery';
 import {COAST_GROUND,groundCoverGroups,HILL,HILL_WIDE} from '../world/ground-cover';
 import {HillsideLand} from './hillside';
+import {ferrySolids} from '../world/ferry-terminal';
 import {hillForestShare} from './hill-forest';
 import type {SignPanel} from '../world/road-sign-meshes';
 import {carriesRoadSigns} from '../world/road-signs';
@@ -107,7 +108,7 @@ function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uv
 function seedRandom(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile,surfaceMode:'legacy'|'streamed'='legacy'):WorldVisual {
  const casters=new SceneryCasters(),root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:BaseTexture[]=[],trees:Mesh[]=[];
- const {dispose:disposeStations,solids:stationSolids,places}=buildFuelStations(scene,route,stationsForRoute(route.id),root),solids:StaticSolid[]=[...stationSolids];
+ const {dispose:disposeStations,solids:stationSolids,places}=buildFuelStations(scene,route,stationsForRoute(route.id),root),solids:StaticSolid[]=[...stationSolids,...ferrySolids(route.sections[0]?.route??route)];
  new DrawCandidates(scene,root,places);
  /** A box of a roadside object, from its centre and size in a frame turned to a heading. */
  const solidAt=(name:string,x:number,y:number,z:number,heading:number,w:number,h:number,d:number)=>solids.push({name,center:{x,y,z},halfExtents:{x:w/2,y:h/2,z:d/2},headingRad:heading});
@@ -143,6 +144,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   scannedMeshBindings.push({mesh,sourceMaterial:surface.material,surface});
   mesh.material=minimumSurfaceActive?surface.minimumMaterial:surface.material;
  };
+ // The hillside is pulled forward in depth (hillside.ts), and a side road lies only 20 cm above it: from afar the hill would
+ // cover the pavement and leave its painted lines lying on the grass. So pavement and gravel come forward a little more.
+ for(const surface of [asphaltSurface,shoulderSurface])for(const m of [surface.material,surface.minimumMaterial]){m.zOffset=surface===asphaltSurface?-1.6:-1.3;m.zOffsetUnits=surface===asphaltSurface?-3.2:-2.6;}
  const white=new StandardMaterial('carriageway-white-lines',scene);white.diffuseColor=new Color3(0.83,0.85,0.8);white.emissiveColor=new Color3(0.04,0.04,0.035);white.specularColor=Color3.Black();materials.push(white);
  const yellow=new StandardMaterial('carriageway-yellow-median-line',scene);yellow.diffuseColor=new Color3(0.9,0.72,0.17);yellow.specularColor=Color3.Black();materials.push(yellow);
  // Paint is 1.5 cm proud of the pavement. With the 6 cm near plane a 24-bit depth buffer

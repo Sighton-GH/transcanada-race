@@ -7,6 +7,7 @@ import { VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './c
 import type { EdgePair } from './ground-bodies';
 import { MeshBuilder, frameAt, type InterchangePaint, type InterchangeTile, type InterchangeTileInput } from './interchanges';
 import { barrierBeyond, finishLine } from './road-beyond';
+import { ferryPaint } from './ferry-terminal';
 import { highwaySide, linkPavementAt, lowerRoadBeside, WALL_DROP_M, LINK_CLEARANCE_M, LINK_DECK_M, LINK_LANE_M, linkPlans, linkPoint, tunnelTopAt, type GroupPlan, type LinkPlan, type LinkRow, type P3 } from './road-links';
 import type { WorldRoute } from './route';
 import { SurfaceSampler } from './surface-sampler';
@@ -64,7 +65,7 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
   }
   highwayWalls(route, input.interval, structure);
   if (end >= route.length - 1) barrierBeyond(route, structure);
-  paint.push(...finishLine(route, input.interval, anchor, PAINT_LIFT_M));
+  paint.push(...finishLine(route, input.interval, anchor, PAINT_LIFT_M), ...ferryPaint(route, input.interval, anchor, PAINT_LIFT_M));
   return { road: road.surface(), skirts: settled ? clearOf(route, settled, skirts.surface(), anchor, (start + end) / 2) : skirts.surface(), structure: structure.surface(), paint, stats };
 }
 
@@ -499,7 +500,7 @@ function bulge(p: P3, q: P3, a: LinkRow, b: LinkRow, t: number): [number, number
 
 function paintLink(link: LinkPlan, mine: (i: number) => boolean, anchor: Readonly<{ x: number; y: number; z: number }>, out: InterchangePaint[]): void {
   const rows = link.rows, { kind, lanes, oneway } = link.spec;
-  if (kind === 'rail' || kind === 'path') return;
+  if (kind === 'rail' || kind === 'path' || link.spec.plain) return;
   /** A line at an offset per row, broken where `show` is false; `dash` gives [paint, period] in metres along the link. */
   const line = (colour: InterchangePaint['colour'], offset: (r: LinkRow) => number, show: (r: LinkRow) => boolean, half = EDGE_HALF_M, dash?: readonly [number, number]) => {
     let run: InterchangePaint['rows'] = [];

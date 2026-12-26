@@ -25,6 +25,7 @@ import { ROAD_SURFACE_RISE_M } from './road-surface';
 import type { WorldRoute } from './route';
 import { TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
 import { roadBeyond, runOn } from './road-beyond';
+import { ferryLot } from './ferry-terminal';
 import { flatM } from './flat';
 
 export type LinkCarriageway = 'with' | 'against';
@@ -52,6 +53,10 @@ export interface RoadLinkSpec {
   level: number;
   /** Exit number on the ramp's own gore sign, where it leaves the highway. */
   exit?: string;
+  /** A lane, drive or back street: no lines are painted on it. */
+  plain?: true;
+  /** Half the width it is painted with on the ground beyond its first and last point, where the map takes it on: it narrows to that. */
+  goesOn?: readonly [number, number];
   /** Length of the parallel lane beside the through lanes, where it is known. */
   parallelM?: number;
 }
@@ -63,8 +68,8 @@ export interface RoadLinkGroup {
   /** Chainage range that holds every point of the group. */
   fromM: number;
   toM: number;
-  /** Outside lane edges of the real carriageways: [chainage, left, right], lateral from the route line. */
-  edges: ReadonlyArray<readonly [number, number, number]>;
+  /** Outside lane edges of the real carriageways: [chainage, left, right], lateral from the route line. Empty where the whole route's (RoadLinkData.edges) hold them. */
+  edges: RoadEdges;
   links: readonly RoadLinkSpec[];
   /** Worked out when the data is built, so that nothing has to plan the whole route for them: where links pass over the highway, and room for the gore signs. */
   over?: readonly number[];
@@ -74,7 +79,8 @@ export interface RoadLinkGroup {
 export type LinkNose = readonly [exit: string, s: number, lateral: number, against: boolean];
 /** The room a gore sign needs, metres: its panel for a three-figure exit and 0.6 m clear on each side. */
 export const GORE_SIGN_ROOM_M = 2.7;
-export interface RoadLinkData { routeId: string; licence: string; source: string; groups: readonly RoadLinkGroup[] }
+export type RoadEdges = ReadonlyArray<readonly [number, number, number]>;
+export interface RoadLinkData { routeId: string; licence: string; source: string; groups: readonly RoadLinkGroup[]; /** Outside lane edges of the real highway along the whole route, as `RoadLinkGroup.edges`. */ edges?: RoadEdges }
 
 export type P3 = [number, number, number];
 /** One cross-section of a link. Offsets are from (x, z) along the right-hand normal (nx, nz) of travel. */
@@ -144,6 +150,7 @@ export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): G
     if (plan.toM >= from && plan.fromM <= to) out.push(plan);
   }
   const beyond = to >= route.length - 1 ? roadBeyond(route) : null; if (beyond) out.push(beyond);
+  const ferry = from <= 1000 ? ferryLot(route) : null; if (ferry && ferry.toM >= from) out.push(ferry);
   return out;
 }
 
@@ -163,6 +170,10 @@ function sideAt(route: WorldRoute, s: number, side: 1 | -1): HighwaySide {
   return side > 0 ? { line: c.rightEdgeM, paved: c.pavedRightM, verge: c.vergeRightM, height: f.y + ROAD_SURFACE_RISE_M }
     : { line: c.leftEdgeM, paved: c.pavedLeftM, verge: c.vergeLeftM, height: f.y + ROAD_SURFACE_RISE_M };
 }
+/** Corners of a junction on the level: radius of a road's and of a lane's. A built road narrows to the painted one that takes it on over GOES_ON_M. */
+const CORNER_M = 9, LANE_CORNER_M = 5.5, GOES_ON_M = 22;
+/** Extra rows this close together carry the corners. */
+const CORNER_ROW_M = 1.4;
 const smooth = (t: number) => { const c = Math.min(1, Math.max(0, t)); return c * c * (3 - 2 * c); };
 
 interface PathPoint { x: number; z: number; ground: number; s: number; d: number }
@@ -172,18 +183,30 @@ function locate(route: WorldRoute, x: number, z: number, hint: number, reach: nu
   return { s: p.chainage, d: p.lateral };
 }
 
-/** Moves a mapped point sideways with the edge of the carriageway on its side. */
-function fit(route: WorldRoute, group: RoadLinkGroup, p: { s: number; d: number }): number {
-  const e = group.edges;
+/** How far out a move fades: at least FIT_REACH_M, farther where it is long, so that streets are not squeezed together by more than a third. */
+const reachOf = (shift: number) => Math.max(FIT_REACH_M - FIT_FULL_M, 5 * Math.abs(shift));
+/**
+ * How far sideways a mapped point moves: with the edge of the carriageway on its side, fully beside the highway and
+ * not at all far from it. Everything taken from the map moves by this one rule (ramps and crossroads here; streets,
+ * lots, houses, lamps and fences in scripts/surroundings/fit-land.ts and roadside-buildings.ts), so that all of it still fits together.
+ */
+export function sideShift(route: WorldRoute, e: RoadEdges, p: { s: number; d: number }): number {
   if (!e.length) return 0;
-  let i = 1; while (i < e.length - 1 && e[i]![0] < p.s) i++;
+  let i = 1, j = e.length - 1; while (i < j) { const m = (i + j) >> 1; if (e[m]![0] < p.s) i = m + 1; else j = m; }
   const a = e[Math.max(0, i - 1)]!, b = e[Math.min(e.length - 1, i)]!, t = b[0] > a[0] ? Math.max(0, Math.min(1, (p.s - a[0]) / (b[0] - a[0]))) : 0;
   const left = a[1] + (b[1] - a[1]) * t, right = a[2] + (b[2] - a[2]) * t;
   const toLeft = highwaySide(route, p.s, -1).line - left, toRight = highwaySide(route, p.s, 1).line - right;
-  if (p.d >= right) return toRight * (1 - smooth((p.d - right - FIT_FULL_M) / (FIT_REACH_M - FIT_FULL_M)));
-  if (p.d <= left) return toLeft * (1 - smooth((left - p.d - FIT_FULL_M) / (FIT_REACH_M - FIT_FULL_M)));
+  if (p.d >= right) return toRight * (1 - smooth((p.d - right - FIT_FULL_M) / reachOf(toRight)));
+  if (p.d <= left) return toLeft * (1 - smooth((left - p.d - FIT_FULL_M) / reachOf(toLeft)));
   return toLeft + (toRight - toLeft) * (p.d - left) / Math.max(1, right - left);
 }
+/** The same for any mapped place beside a route: where it stands beside the highway as drawn. `near` is a chainage near it. */
+export function besideDrawnHighway(route: WorldRoute, x: number, z: number, near: number, reach = 900): { x: number; z: number; moved: number } {
+  const edges = roadLinkData(route.id)?.edges; if (!edges?.length) return { x, z, moved: 0 };
+  const at = locate(route, x, z, near, reach), moved = sideShift(route, edges, at); if (Math.abs(moved) < .05) return { x, z, moved: 0 };
+  const f = frameAt(route, at.s); return { x: x + f.nx * moved, z: z + f.nz * moved, moved };
+}
+const fit = (route: WorldRoute, group: RoadLinkGroup, p: { s: number; d: number }) => sideShift(route, group.edges.length ? group.edges : roadLinkData(route.id)?.edges ?? [], p);
 
 /** The link's line in the route's frame: fitted, evenly spaced and rounded. */
 function pathOf(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): { points: PathPoint[]; scale: number } {
@@ -384,6 +407,10 @@ function makeRoom(route: WorldRoute, points: PathPoint[], half: number, keepStar
 
 interface Draft { spec: RoadLinkSpec; path: PathPoint[]; us: number[]; scale: number; rows: LinkRow[]; leaves?: HighwayEnd; joins?: HighwayEnd; bridges: Array<[number, number]> }
 
+/** A road may climb this steeply for its open end to lie on the land. */
+const OPEN_GRADE = .15;
+/** A road that meets the highway runs this far in under its edge, and none of it farther than the second. */
+const UNDER_EDGE_M = 1.6, UNDER_MOST_M = 2.9;
 /** Rows of a link before its heights are known. */
 function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Draft | null {
   let { points: path } = pathOf(route, group, spec);
@@ -393,6 +420,10 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
     if (spec.meets === 'start') path = [...path].reverse();
     const depth = (p: PathPoint) => Math.min(highwaySide(route, p.s, 1).paved - p.d, p.d - highwaySide(route, p.s, -1).paved);
     while (path.length > 3 && depth(path.at(-2)!) > 1.5) path.pop();
+    // Exactly that far, however long the last stretch of it is; at a slant further, for the side that gets there last (the other is cut off below).
+    const tip = path.at(-1)!, last = path.at(-2)!, [deep, out] = [depth(tip), depth(last)], f = frameAt(route, tip.s), l = flatM(tip.x - last.x, tip.z - last.z) || 1, slant = Math.abs(((tip.x - last.x) * f.tx + (tip.z - last.z) * f.tz) / l);
+    const under = Math.min(6.5, UNDER_EDGE_M + (spec.lanes * LINK_LANE_M / 2 + ROAD_SHOULDER_M) * slant);
+    if (deep > under && out < under) { const t = Math.max(.02, (under - out) / (deep - out)), mix = (a: number, b: number) => a + (b - a) * t; path[path.length - 1] = { x: mix(last.x, tip.x), z: mix(last.z, tip.z), ground: mix(last.ground, tip.ground), s: mix(last.s, tip.s), d: mix(last.d, tip.d) }; }
     if (spec.meets === 'start') path.reverse();
   }
   if (path.length < 3) return null;
@@ -424,12 +455,19 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
   if (spec.joins) { const a = attach([...path].reverse(), spec.joins, spec.parallelM ?? ENTRY_LANE_M); path = a.points.reverse(); ends.joins = a.end; lead.end = 1; }
   if (buried) return null;
   path = makeRoom(route, path, half + (isRamp ? RIGHT_SHOULDER_M : spec.kind === 'road' ? ROAD_SHOULDER_M : 0),
-    ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : -40);
+    ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : spec.meets === 'start' ? 5 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : spec.meets === 'end' ? 5 : -40);
   // Even rows again; keep the chainage of each.
   const us = [0]; for (let i = 1; i < path.length; i++) us.push(us[i - 1]! + flatM(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z));
-  const total = us.at(-1)!, count = Math.max(2, Math.round(total / ROW_M)), rows: LinkRow[] = [], centre: PathPoint[] = [], at: number[] = [];
+  const total = us.at(-1)!, even = Math.max(2, Math.round(total / ROW_M)), rows: LinkRow[] = [], centre: PathPoint[] = [], at: number[] = [];
+  const corner = spec.meets ? Math.min(total / 3, spec.plain ? LANE_CORNER_M : CORNER_M) : 0, stations = Array.from({ length: even + 1 }, (_, k) => total * k / even);
+  if (corner) {
+    // Rounded corners need closer rows, from the highway's edge (which lies some way in from the end) out to where they stop.
+    const near = 2.5 + corner, own = Array.from({ length: Math.ceil(near / CORNER_ROW_M) + 1 }, (_, k, n = Math.ceil(near / CORNER_ROW_M)) => near * k / n), rest = stations.filter(u => u > near + 2);
+    stations.splice(0, stations.length, ...own, ...rest); if (spec.meets === 'end') stations.reverse().forEach((u, i) => { stations[i] = total - u; });
+  }
+  const count = stations.length - 1;
   for (let k = 0, i = 1; k <= count; k++) {
-    const u = total * k / count; while (i < path.length - 1 && us[i]! < u) i++;
+    const u = stations[k]!; while (i < path.length - 1 && us[i]! < u) i++;
     const a = path[i - 1]!, b = path[i]!, t = Math.max(0, Math.min(1, (u - us[i - 1]!) / Math.max(1e-6, us[i]! - us[i - 1]!)));
     const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, p = locate(route, x, z, a.s + (b.s - a.s) * t, 60);
     centre.push({ x, z, ground: a.ground + (b.ground - a.ground) * t, s: p.s, d: p.d }); at.push(u);
@@ -439,6 +477,24 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
     const shoulders = isRamp ? [LEFT_SHOULDER_M, RIGHT_SHOULDER_M] : spec.kind === 'road' ? [ROAD_SHOULDER_M, ROAD_SHOULDER_M] : [.3, .3];
     const w = spec.kind === 'path' ? 1.6 : spec.kind === 'rail' ? 2.6 : half;
     rows.push({ u: at[k]!, x: p.x, z: p.z, nx: tz, nz: -tx, y: p.ground, tilt: 0, left: -w - shoulders[0]!, right: w + shoulders[1]!, laneLeft: -w, laneRight: w, s: p.s, bridge: false, beside: false, hideLeft: false, hideRight: false, hideAll: false });
+  }
+  if (corner) for (const row of rows) {
+    // Square to the highway the two corners are quarter circles; at a slant they shrink, so that neither runs out along the lanes.
+    const f = frameAt(route, row.s), p = centre[rows.indexOf(row)]!, out = Math.max(p.d - highwaySide(route, p.s, 1).paved, highwaySide(route, p.s, -1).paved - p.d), square = Math.abs(row.nx * f.tx + row.nz * f.tz), radius = corner * square * square;
+    if (out > radius || Math.abs(row.u - (spec.meets === 'start' ? 0 : total)) > 2 * corner + 6) continue;
+    const wider = radius - Math.sqrt(Math.max(0, radius ** 2 - (radius - Math.max(0, out)) ** 2)); row.left -= wider; row.laneLeft -= wider; row.right += wider; row.laneRight += wider;
+  }
+  // No side of a slanted one reaches into the lanes.
+  if (spec.meets) for (const row of rows) {
+    if (Math.abs(row.u - (spec.meets === 'start' ? 0 : total)) > 40) continue;
+    const f = frameAt(route, row.s), p = centre[rows.indexOf(row)]!, side = p.d > (highwaySide(route, p.s, 1).paved + highwaySide(route, p.s, -1).paved) / 2 ? 1 : -1, depth = (highwaySide(route, p.s, side).paved - p.d) * side, rise = -(row.nx * f.nx + row.nz * f.nz) * side; if (Math.abs(rise) < .02) continue;
+    const most = (UNDER_MOST_M - depth) / rise; if (rise > 0) row.right = Math.max(row.left + .4, Math.min(row.right, most)); else row.left = Math.min(row.right - .4, Math.max(row.left, most));
+    row.laneLeft = Math.min(row.right - .1, Math.max(row.laneLeft, row.left)); row.laneRight = Math.max(row.laneLeft, Math.min(row.laneRight, row.right));
+  }
+  // Where the map takes it on beyond its last built metre it narrows to the width it is painted with on the ground there.
+  for (const [k, free] of [[0, !spec.startsOn && !spec.leaves && spec.meets !== 'start'], [1, !spec.endsOn && !spec.joins && spec.meets !== 'end']] as const) if (spec.goesOn && free) for (const row of rows) {
+    const share = 1 - smooth(Math.abs(row.u - (k ? total : 0)) / Math.min(GOES_ON_M, total / 2)), w = spec.goesOn[k]!; if (share <= 0) continue;
+    row.left += (-w - row.left) * share; row.right += (w - row.right) * share; row.laneLeft = Math.max(row.laneLeft, row.left + .3); row.laneRight = Math.min(row.laneRight, row.right - .3);
   }
   for (const [end, atStart] of [[ends.leaves, true], [ends.joins, false]] as const) if (end) besideHighway(route, rows, centre, end, atStart, half);
   const bridges = (spec.bridges ?? []).map(([a, b]): [number, number] => {
@@ -507,7 +563,7 @@ function onHighway(route: WorldRoute, row: LinkRow, inside = .05, edge: 'paved' 
 const MEETS_M = 4.8;
 /** How far the middle of a row lies inside the highway's paved edges; negative outside. */
 function depthOnHighway(route: WorldRoute, row: LinkRow): number {
-  const f = frameAt(route, row.s), lateral = (row.x - f.x) * f.nx + (row.z - f.z) * f.nz; if (Math.abs((row.x - f.x) * f.tx + (row.z - f.z) * f.tz) > 8) return -Infinity;
+  const o = (row.left + row.right) / 2, x = row.x + row.nx * o, z = row.z + row.nz * o, f = frameAt(route, row.s), lateral = (x - f.x) * f.nx + (z - f.z) * f.nz; if (Math.abs((x - f.x) * f.tx + (z - f.z) * f.tz) > 14) return -Infinity;
   return Math.min(highwaySide(route, row.s, 1).paved - lateral, lateral - highwaySide(route, row.s, -1).paved);
 }
 /** Rows of a link whose pavement stands in the highway's lanes: over or under its surface with less than a vehicle's room. */
@@ -516,7 +572,7 @@ export function rowsInTheWay(route: WorldRoute, link: LinkPlan): LinkRow[] {
   const last = link.rows.length - 1, stray = (row: LinkRow, i: number) => link.spec.kind === 'ramp' && (i === 0 && !link.leaves || i === last && !link.joins) && !!onHighway(route, row, 2.5) && Math.abs(row.y - onHighway(route, row, 2.5)!.height) < 2;
   const loose = (row: LinkRow, i: number) => row.y > highwaySide(route, row.s, 1).height - 5 && (i === 0 && !link.leaves && !link.spec.startsOn && link.spec.meets !== 'start' || i === last && !link.joins && !link.spec.endsOn && link.spec.meets !== 'end') && depthOnHighway(route, link.rows[i]!) > 0;
   // Only a ramp may lie at the highway's own height inside its lanes; a road that meets it stops at the edge.
-  const level = (row: LinkRow, i: number) => { if (link.spec.kind === 'ramp' || row.beside) return false; const on = onHighway(route, row, 1.2); if (!on || Math.abs(row.y - on.height) > 3.6 || tunnelTopAt(route, row.s) !== undefined) return false; const end = link.spec.meets === 'start' ? i : link.spec.meets === 'end' ? last - i : Infinity; return !(end < 4 && depthOnHighway(route, row) < MEETS_M); };
+  const level = (row: LinkRow, i: number) => { if (link.spec.kind === 'ramp' || row.beside) return false; const on = onHighway(route, row, 1.2); if (!on || Math.abs(row.y - on.height) > 3.6 || tunnelTopAt(route, row.s) !== undefined) return false; const end = link.spec.meets === 'start' ? row.u : link.spec.meets === 'end' ? link.rows[last]!.u - row.u : Infinity; return !(end < 4 * ROW_M && depthOnHighway(route, row) < MEETS_M); };
   return link.rows.filter((row, i) => { if (stray(row, i) || loose(row, i) || level(row, i)) return true; if (row.beside || row.right - row.left < .05) return false;
     // A road beside a tunnel, lower than its roof, may not reach into its walls.
     const roof = tunnelTopAt(route, row.s); if (roof !== undefined) { const wall = onHighway(route, row, -2, 'verge'); return !!wall && row.y - wall.height < roof - .3; }
@@ -635,8 +691,14 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     }
     const ground = d.path.map(p => p.ground + .25);
     let beside = flush, solved = solveHeights(d.us, ground, [...rules, ...flush, ...reachable], MAX_GRADE[kind]);
-    if (flush.length && solved.grade > MAX_GRADE[kind] * 1.4) { const high = solveHeights(d.us, ground, [...rules, ...above, ...reachable], MAX_GRADE[kind]); if (high.grade < solved.grade * .8) { solved = high; beside = above; } }
+    if (flush.length && !d.spec.meets && solved.grade > MAX_GRADE[kind] * 1.4) { const high = solveHeights(d.us, ground, [...rules, ...above, ...reachable], MAX_GRADE[kind]); if (high.grade < solved.grade * .8) { solved = high; beside = above; } }
     if (reachable.length && solved.grade > MAX_GRADE[kind] * 1.4) { const plain = solveHeights(d.us, ground, [...rules, ...beside], MAX_GRADE[kind]); if (plain.grade < solved.grade * .8) solved = plain; }
+    // Where the map takes it on over the land it comes down on it, or up to it, somewhat steeper than it would if it must.
+    const open: HeightRule[] = [];
+    if (d.spec.kind !== 'rail') for (const [k, free] of [[0, !d.spec.startsOn && !d.leaves && d.spec.meets !== 'start'], [d.us.length - 1, !d.spec.endsOn && !d.joins && d.spec.meets !== 'end']] as const) {
+      const u = d.us[k]!; if (free && !d.bridges.some(([a, b]) => u > a - 1 && u < b + 1) && Math.abs(solved.y[k]! - ground[k]!) > .15) open.push({ from: u, to: u, min: ground[k]! - .15, max: ground[k]! + .05 });
+    }
+    if (open.length) { const down = solveHeights(d.us, ground, [...rules, ...beside, ...reachable, ...open], MAX_GRADE[kind]); if (down.grade <= Math.max(OPEN_GRADE, solved.grade * 1.05)) { solved = down; rules.push(...open); } }
     if (beside.length) {
       const from = beside[0]!.from, to = beside.at(-1)!.to;
       if (beside === above) d.bridges.push([from - 8, to + 8]); else d.bridges = d.bridges.filter(([a, b]) => beside.every(r => r.from < a || r.from > b));
@@ -647,6 +709,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (row.beside) row.tilt = -.01;
       if (row.beside) row.y += .01 * row.left; // the edge height is that of the paved edge
     });
+    if (d.spec.meets) lieAlong(route, d.rows, d.spec.meets);
     const ss = d.rows.map(r => r.s), plan: LinkPlan = { spec: d.spec, rows: d.rows, ...(d.leaves ? { leaves: d.leaves } : {}), ...(d.joins ? { joins: d.joins } : {}), grade: solved.grade, fromM: Math.min(...ss), toM: Math.max(...ss) };
     meet(route, plan, index);
     done.set(d.spec.id, plan); index.add(plan); links.push(plan); limits.set(plan, [...rules, ...beside]);
@@ -678,6 +741,16 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     if (index.at(x, z, 0, plan).some(hit => Math.abs(hit.y - y) < SAME_LEVEL_M && (hit.lane || rank(hit.plan.spec) < rank(plan.spec)))) { if (side === 'left') row.hideLeft = true; else row.hideRight = true; }
   }
   return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
+}
+
+/** The mouth of a road that meets the highway is as wide as twenty metres: it rises and falls along the highway as that does, and is level across again some way out. */
+function lieAlong(route: WorldRoute, rows: LinkRow[], meets: 'start' | 'end'): void {
+  const end = rows.at(-1)!.u;
+  for (const row of rows) {
+    const from = meets === 'start' ? row.u : end - row.u, share = 1 - smooth((from - 8) / 18); if (share <= 0 || row.right - row.left < .3) continue;
+    const f = frameAt(route, row.s), along = row.nx * f.tx + row.nz * f.tz, near = (s: number) => route.sample(Math.max(0, Math.min(route.length, s))).y;
+    const middle = (row.left + row.right) / 2, tilt = (near(row.s + along * row.right) - near(row.s + along * row.left)) / (row.right - row.left) * share; row.y -= tilt * middle; row.tilt += tilt;
+  }
 }
 
 /** Lays a link's pavement just under the roads it runs onto. */

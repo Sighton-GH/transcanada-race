@@ -14,7 +14,7 @@ export const MAP_EDGE_M = 290;
 /** The warning and the resistance start this far inside it. */
 export const MAP_EDGE_BAND_M = 50;
 /** Ends of crossroads and ramps are at least this far inside the edge, so they are clear of the band. */
-const BUILT_MARGIN_M = 60;
+const BUILT_MARGIN_M = 64;
 /** Joined chainages beside which the loaded ground ends sooner (245 m at km 394.5, 205 m at km 721.1). */
 const NARROW: ReadonlyArray<{ fromM: number; toM: number; edgeM: number }> = [
   { fromM: 393_900, toM: 395_600, edgeM: 215 }, { fromM: 720_700, toM: 722_300, edgeM: 175 },

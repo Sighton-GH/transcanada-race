@@ -11,7 +11,7 @@ import { PhysicalAgentCoordinator, plausibleProgressStep, routeFollowingControl 
 import { CLOSURE_DRIVING, type ClosureRoadUser, type LaneClosures } from './lane-closures';
 import type { PhysicalAgentContext, PhysicalRouteActor, RouteFollowerObstacle } from './physical-agents';
 import { Coaster, crossesOver, levelBeside } from './far-traffic';
-import { DEFAULT_TRAFFIC_LANES, isDividedLaneGraph, drawingApart, retireTrafficAgent } from './traffic';
+import { DEFAULT_TRAFFIC_LANES, isDividedLaneGraph, drawingApart, hasLeft, retireTrafficAgent } from './traffic';
 import { carriagewayLayout, crossSection, twoWayLaneCentres, undividedSection } from '../world/carriageway';
 import { oppositeAt } from '../world/medians';
 import type { TrafficAgent, TrafficLane } from './traffic';
@@ -321,6 +321,7 @@ export class WorldActorManager {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
       const noSource=actor.kind==='civilian'&&!trafficIds.has(actor.id);
       if((noSource||actor.kind==='police'||actor.status==='withdrawing'||actor.status==='disabled')&&separation>(actor.kind==='police'&&actor.status==='withdrawing'?1500:this.options.retirementRadiusM)){this.retire(state,actor);continue;}
+      if(actor.kind==='civilian'&&actor.status!=='disabled'&&hasLeft(actor.progressM,actor.direction,this.route.length)){this.retire(state,actor,'Drove on past the end of the route.');retireTrafficAgent(campaign.traffic,actor.id);continue;}
       // It waited for a body as long as it was out of sight; the player is nearly there now, and it can no longer turn up.
       if(actor.kind==='civilian'&&separation<this.options.visibleRadiusM-40&&this.coordinator.isUnseen(actor.id)){this.retire(state,actor,'No place for this unseen vehicle before it would have come into view.');retireTrafficAgent(campaign.traffic,actor.id);continue;}
       if(actor.vehicle.destroyed||(actor.vehicle.fuelL<=0&&actor.vehicle.batteryKwh<=0&&Math.abs(actor.vehicle.speedMps)<.3)){
@@ -585,7 +586,7 @@ export class WorldActorManager {
         const vehicle=actor.vehicle,oldHeading=vehicle.heading,oldRoad=this.route.sample(actor.progressM),oldHeight=vehicle.position.y;
         const oldRotation=vehicle.rotation?{...vehicle.rotation}:roadRotation(vehicle.heading,oldRoad.grade*actor.direction);
         const unpromotedNear=distance(vehicle.position,this.coordinator.physics.state.position)<this.coordinator.options.promotionRadiusM&&!(actor.kind==='civilian'&&drawingApart(actor.progressM-context.playerProgressM,vehicle.speedMps*actor.direction-this.coordinator.physics.state.speedMps));
-        const control=routeFollowingControl(vehicle,this.route,{progressM:actor.progressM,laneOffsetM:actor.laneOffsetM,direction:actor.direction,targetSpeedMps:actor.status==='disabled'||(unpromotedNear&&!(actor.kind==='police'&&actor.status==='responding'))?0:actor.targetSpeedMps,endM:Math.min(this.route.length,context.routeMetadata.availableLengthM),headwayS:actor.headwayS,stopM:actor.stopM,maxAccelerationMps2:actor.maxAccelerationMps2,maxThrottle:actor.maxThrottle,laneLimitsM:actor.laneLimitsM,cornerGripFraction:actor.cornerGripFraction,cornerLimitG:actor.cornerLimitG,brakeGripFraction:actor.brakeGripFraction,previewMaxM:actor.previewMaxM,grip:context.environment?.grip,obstacles:obstacles.filter(other=>other.id!==actor.id)});
+        const control=routeFollowingControl(vehicle,this.route,{progressM:actor.progressM,laneOffsetM:actor.laneOffsetM,direction:actor.direction,targetSpeedMps:actor.status==='disabled'||(unpromotedNear&&!(actor.kind==='police'&&actor.status==='responding'))?0:actor.targetSpeedMps,endM:Math.min(this.route.length,context.routeMetadata.availableLengthM),through:actor.kind==='civilian',headwayS:actor.headwayS,stopM:actor.stopM,maxAccelerationMps2:actor.maxAccelerationMps2,maxThrottle:actor.maxThrottle,laneLimitsM:actor.laneLimitsM,cornerGripFraction:actor.cornerGripFraction,cornerLimitG:actor.cornerLimitG,brakeGripFraction:actor.brakeGripFraction,previewMaxM:actor.previewMaxM,grip:context.environment?.grip,obstacles:obstacles.filter(other=>other.id!==actor.id)});
         stepVehicle(vehicle,{...control.input,nitro:false},{...context.environment,gradeRad:Math.atan(oldRoad.grade*actor.direction)},dt);
         const projected=this.route.project(vehicle.position.x,vehicle.position.z,actor.progressM,Math.max(60,Math.abs(vehicle.speedMps))).chainage;
         const plausible=plausibleProgressStep(this.route,previous,Math.abs(actor.laneOffsetM)+1,vehicle.speedMps,dt);
@@ -617,7 +618,7 @@ export class WorldActorManager {
     coaster.look(vehicle,context.elapsedS,Math.min(actor.maxAccelerationMps2??1.5,2.5),()=>{
       const near=distance(vehicle.position,this.coordinator.physics.state.position)<this.coordinator.options.promotionRadiusM&&!drawingApart(actor.progressM-context.playerProgressM,vehicle.speedMps*actor.direction-this.coordinator.physics.state.speedMps);
       // Past roadworks it looks along the open lane it is on its way to, or it would never leave the cones that stopped it.
-      return near?0:routeFollowingControl(vehicle,this.route,{progressM:actor.progressM,laneOffsetM:context.routeMetadata.laneClosures?.covers(actor.progressM)?actor.laneOffsetM:coaster.offsetM,stopM:actor.stopM,direction:actor.direction,targetSpeedMps:actor.targetSpeedMps,endM:Math.min(this.route.length,context.routeMetadata.availableLengthM),headwayS:actor.headwayS,maxAccelerationMps2:actor.maxAccelerationMps2,laneLimitsM:actor.laneLimitsM,cornerGripFraction:actor.cornerGripFraction,cornerLimitG:actor.cornerLimitG,brakeGripFraction:actor.brakeGripFraction,previewMaxM:actor.previewMaxM,grip:context.environment?.grip,obstacles:obstacles.filter(other=>other.id!==actor.id)}).targetSpeedMps;
+      return near?0:routeFollowingControl(vehicle,this.route,{progressM:actor.progressM,laneOffsetM:context.routeMetadata.laneClosures?.covers(actor.progressM)?actor.laneOffsetM:coaster.offsetM,stopM:actor.stopM,direction:actor.direction,targetSpeedMps:actor.targetSpeedMps,endM:Math.min(this.route.length,context.routeMetadata.availableLengthM),through:actor.kind==='civilian',headwayS:actor.headwayS,maxAccelerationMps2:actor.maxAccelerationMps2,laneLimitsM:actor.laneLimitsM,cornerGripFraction:actor.cornerGripFraction,cornerLimitG:actor.cornerLimitG,brakeGripFraction:actor.brakeGripFraction,previewMaxM:actor.previewMaxM,grip:context.environment?.grip,obstacles:obstacles.filter(other=>other.id!==actor.id)}).targetSpeedMps;
     });
     actor.progressM=coaster.move(vehicle,actor.laneOffsetM,dt,crossesOver(this.route,actor.progressM,actor.direction,Math.abs(coaster.offsetM-actor.laneOffsetM)));
   }

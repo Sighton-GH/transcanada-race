@@ -170,6 +170,10 @@ export function leftBehind(gapM: number, playerSpeedMps: number): boolean { retu
 /** Drawing apart from the player on either side: nobody will see it again unless the player turns round. */
 export function drawingApart(gapM: number, relativeMps: number): boolean { return relativeMps * Math.sign(gapM) > 3; }
 
+/** Speed for the last stretch before the ferry's loading ramp, where the oncoming lanes begin (src/world/ferry-terminal.ts). */
+export function leavingSpeedMps(progressM: number, direction: 1 | -1): number { return direction < 0 ? 7 + Math.max(0, progressM) * .11 : Infinity; }
+/** Whether a vehicle has come to the end of the route it was driving to: inside the loading ramp, or out of sight past the finish. */
+export function hasLeft(progressM: number, direction: 1 | -1, routeLengthM: number): boolean { return direction < 0 ? progressM < 1.5 : progressM > routeLengthM - 1.5; }
 /** SI car-following model with conservative headway, bounded acceleration and contacts.
  * Source lane direction wins. Spawn/retire occurs beyond the supplied visible extent.
  */
@@ -215,10 +219,11 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
       const gap = (stop.progressM - vehicle.progressM) * vehicle.direction - vehicle.lengthM * .5;
       if (stop.active && stop.lane === vehicle.lane && gap >= 0 && gap < nearestGap) { nearestGap = gap; leadSpeed = 0; }
     }
-    const edgeGap = (vehicle.direction > 0 ? environment.availableLengthM - vehicle.progressM : vehicle.progressM) - vehicle.lengthM * .5;
-    if (edgeGap < nearestGap) { nearestGap = edgeGap; leadSpeed = 0; }
+    // It stops only where the road is not there yet. At either end of the route it drives on: a queue would build up there.
+    const drivesOn = vehicle.direction < 0 || environment.availableLengthM >= environment.routeLengthM - .01, edgeGap = environment.availableLengthM - vehicle.progressM - vehicle.lengthM * .5;
+    if (!drivesOn && edgeGap < nearestGap) { nearestGap = edgeGap; leadSpeed = 0; }
     const speed = vehicle.speedMps;
-    const desired = Math.max(.1, Math.min(vehicle.desiredSpeedMps, lane.speedLimitMps * TRAFFIC_OVER_LIMIT) * Math.sqrt(grip) * (1 - vehicle.damage * .6));
+    const desired = Math.max(.1, Math.min(vehicle.desiredSpeedMps, leavingSpeedMps(vehicle.progressM, vehicle.direction), lane.speedLimitMps * TRAFFIC_OVER_LIMIT) * Math.sqrt(grip) * (1 - vehicle.damage * .6));
     const headway = 2.1 + speed * 1.65 + speed * (speed - leadSpeed) / (2 * Math.sqrt(vehicle.maxAccelerationMps2 * vehicle.comfortableBrakeMps2));
     let acceleration = vehicle.maxAccelerationMps2 * (1 - (speed / desired) ** 4 - (Math.max(2.1, headway) / Math.max(.1, nearestGap)) ** 2);
     acceleration = clamp(acceleration, -8.5 * grip, vehicle.maxAccelerationMps2);
@@ -249,7 +254,7 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     const gap = vehicle.progressM - environment.playerProgressM, apart = (vehicle.speedMps * vehicle.direction - (environment.playerSpeedMps ?? 0)) * Math.sign(gap);
     // Left behind or driven away, and drawing further apart: nobody will see it again.
     const far = Math.abs(gap) > visible + (apart > 8 ? 500 : 2600);
-    const outside = vehicle.progressM < 0 || vehicle.progressM > environment.availableLengthM;
+    const outside = hasLeft(vehicle.progressM, vehicle.direction, environment.routeLengthM) || vehicle.progressM < 0 || vehicle.progressM > environment.availableLengthM;
     if (!far && !outside) return true;
     recordRetirement(state, vehicle); return false;
   });
