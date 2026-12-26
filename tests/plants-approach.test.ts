@@ -89,3 +89,26 @@ describe('a tree seen from far to near', () => {
     });
   });
 });
+
+it.each([0,1,2,3,4,5])('keeps the same solid trunk through the approach on detail %i',async detail=>{
+  const scene=new Scene(new NullEngine()); scenes.push(scene);
+  const forest=new Forest(scene,new TransformNode('root',scene),async()=>bytes);
+  const list=Float32Array.from([8,0,0,14,FOREST_SPECIES.indexOf('trembling-aspen')+.32]);
+  const land=solidLand(list),eye=new Vector3(0,3,-130);
+  forest.setDetail(detail);forest.addTile('approach',list,ground,land);
+  await new Promise(done=>setTimeout(done,5));
+  let size=0;
+  for(;eye.z<=5;eye.z++){
+    forest.update(eye,Vector3.Zero(),eye,false,0,0,{x:.2,y:.7,z:.5});
+    if(eye.z< -45)continue;
+    const heights=scene.meshes.filter(m=>m.isEnabled()&&/^forest-(tile|close)/.test(m.name)).flatMap(m=>{
+      const data=m.getVerticesData('treeSize')!,result:number[]=[];
+      for(let k=0;k<data.length;k+=16)if(data[k])result.push(data[k+1]!);
+      return result;
+    });
+    expect(heights).toHaveLength(1);
+    size ||= heights[0]!;expect(size).toBeGreaterThan(3);expect(heights[0]).toBeCloseTo(size,4);
+    expect([...list.slice(0,3)]).toEqual([8,0,0]);
+  }
+  forest.dispose();
+});
