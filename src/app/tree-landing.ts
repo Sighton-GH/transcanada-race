@@ -1,3 +1,4 @@
+import {frameSupports,postBends} from '../world/roadside-damage';
 import {applyCollision,getVehicleDefinition,type Vec3,type VehicleState} from '../vehicles';
 import type {SolidTrunk} from './tree-colliders';
 import {afterTree,changedTrees,type Fall} from '../world/tree-fall';
@@ -54,7 +55,17 @@ export function meetsTrunk(car:VehicleState,speed:number,dt:number,tree:SolidTru
 }
 /** Breaks a trunk where the car has the energy for it, and takes that energy from the car. */
 export function fell(car:VehicleState,body:RigidBody,tree:SolidTrunk){
-  const v=body.linvel(),speed=Math.hypot(v.x,v.z),left=afterTree(tree,getVehicleDefinition(car.definitionId).massKg,speed);
+  const v=body.linvel(),speed=Math.hypot(v.x,v.z),kg=getVehicleDefinition(car.definitionId).massKg;
+  let left=afterTree(tree,kg,speed);
+  if(postBends.has(tree)){
+    // Fictional steel fixture. Pay for the anchors, then accelerate the frame.
+    const mass=18*(tree.radiusM/.055)**2*(frameSupports.get(tree)?.length??1);
+    const remaining=speed**2-2*mass*800/kg;
+    if(remaining<=0)return;
+    left=Math.sqrt(remaining)*kg/(kg+mass);
+    // Local panel damage can occur below the chassis delta-v threshold.
+    car.damage.body=Math.min(1,car.damage.body+Math.min(.08,mass*speed/150000));
+  }
   if(left===null)return;
   const fall:Fall={dx:v.x/speed,dz:v.z/speed,seconds:0,angle:0};
   body.setLinvel({x:fall.dx*left,y:v.y,z:fall.dz*left},true);

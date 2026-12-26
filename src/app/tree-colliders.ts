@@ -1,4 +1,4 @@
-import {postBends} from '../world/roadside-damage';
+import {frameSupports,postBends} from '../world/roadside-damage';
 import { fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
 import { changedTrees, falls, type Fall, type BreakableTree } from '../world/tree-fall';
 import type { VehicleState } from '../vehicles';
@@ -94,7 +94,11 @@ export class TreeColliderField {
       const kept = cell.filter(t => !gone.has(t));
       if (kept.length) this.cells.set(key, kept); else this.cells.delete(key);
     }
-    for (const trunk of list) this.release(trunk);
+    for (const trunk of list) {
+      this.restorePost(trunk);
+      this.remotePosts.delete(trunk);
+      this.release(trunk);
+    }
     this.known -= list.length;
     this.dirty = true;
   }
@@ -161,8 +165,17 @@ export class TreeColliderField {
   nearTrunk(x:number,z:number,r:number){
     for(let i=Math.floor((x-r-2)/CELL_M);i<=Math.floor((x+r+2)/CELL_M);i++)
       for(let j=Math.floor((z-r-2)/CELL_M);j<=Math.floor((z+r+2)/CELL_M);j++)
-        if(this.cells.get(cellKey(i,j))?.some(t=>Math.hypot(t.x-x,t.z-z)<r+t.radiusM))return true;
+        if(this.cells.get(cellKey(i,j))?.some(t=>!this.broken.has(t)&&Math.hypot(t.x-x,t.z-z)<r+t.radiusM))return true;
     return false;
+  }
+  private readonly broken=new Set<SolidTrunk>();
+  private restorePost(t:SolidTrunk){
+    if(!this.broken.delete(t))return;
+    if(this.down.delete(t))postBends.get(t)?.();
+    this.active.get(t)?.setEnabled(true);
+  }
+  resetPosts(){
+    for(const t of this.broken)this.restorePost(t);
   }
   readonly down = new Map<SolidTrunk,Fall>();
 
@@ -177,10 +190,18 @@ export class TreeColliderField {
       for(let j=Math.floor((z-6)/CELL_M);j<=Math.floor((z+6)/CELL_M);j++){
         const list=this.cells.get(cellKey(i,j));if(!list)continue;
         for(const tree of list){
-          if(!meetsTrunk(car,speed,dt,tree)||!this.active.has(tree)||this.down.has(tree))continue;
+          if(!meetsTrunk(car,speed,dt,tree)||!this.active.has(tree)||this.down.has(tree)||this.broken.has(tree))continue;
           const hit=fell(car,body,tree);if(!hit)continue;
-          this.active.get(tree)!.setEnabled(false);
-          this.down.set(tree,hit.fall);falls.set(tree.source??tree,hit.fall);
+          if(postBends.has(tree)){
+            for(const support of frameSupports.get(tree)??[tree]){
+              this.broken.add(support);
+              this.active.get(support)?.setEnabled(false);
+            }
+            this.down.set(tree,hit.fall);
+          }else{
+            this.active.get(tree)!.setEnabled(false);
+            this.down.set(tree,hit.fall);falls.set(tree.source??tree,hit.fall);
+          }
           // A bumper can meet two adjacent posts on the same tick. Leave
           // neither as a second, rigid impact for the contact solver.
           if(impact)impact.deltaVMps+=hit.deltaVMps;else impact=hit;
@@ -191,7 +212,8 @@ export class TreeColliderField {
   advance(dt:number,ground?:Parameters<typeof restingAngle>[2],sweep?:(t:SolidTrunk,f:Fall)=>void){
     for(const [tree,f] of this.down){
       if(!fallOn(tree,f,dt,ground))continue;
-      postBends.get(tree)?.(f);sweep?.(tree,f);
+      if(this.broken.has(tree)){postBends.get(tree)?.(f);continue;}
+      sweep?.(tree,f);
       if(f.angle>=f.rest!)this.land(tree,f);
     }
   }
@@ -201,7 +223,7 @@ export class TreeColliderField {
   rebase(): void {
     for (const [trunk, collider] of this.active) {
       const f=this.down.get(trunk);
-      if(f && f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);else collider.setTranslation(this.localCentre(trunk));
+      if(!this.broken.has(trunk) && f && f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);else collider.setTranslation(this.localCentre(trunk));
     }
   }
 
@@ -211,6 +233,8 @@ export class TreeColliderField {
 
   /** Forget every collider without touching the (already freed) world. */
   dispose(): void {
+    for(const t of this.broken)if(this.down.has(t))postBends.get(t)?.();
+    this.broken.clear();
     for(const tree of this.down.keys())falls.delete(tree.source??tree);this.down.clear();
     this.remotePosts.clear(); this.requiredPosts.clear();
     this.tiles.clear(); this.cells.clear(); this.active.clear(); this.byHandle.clear(); this.pool.length = 0; this.known = 0;
@@ -233,6 +257,7 @@ export class TreeColliderField {
         .setCollisionGroups(TREE_COLLISION_GROUPS));
       this.created++;
     }
+    if(this.broken.has(trunk))collider.setEnabled(false);
     this.active.set(trunk, collider);
     this.byHandle.set(collider.handle, trunk);
   }
@@ -240,7 +265,7 @@ export class TreeColliderField {
   private release(trunk: SolidTrunk): void {
     const collider = this.active.get(trunk);
     if (!collider) return;
-    if(this.down.delete(trunk)){
+    if(!this.broken.has(trunk)&&this.down.delete(trunk)){
       postBends.get(trunk)?.();
       changedTrees();falls.delete(trunk.source??trunk);collider.setRotation({x:0,y:0,z:0,w:1});
     }

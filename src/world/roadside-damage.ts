@@ -56,16 +56,57 @@ export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
   }));
 }
 
-/** Sign panels and their metal backing are separate batches on the same tile. */
-export const signTiles=new WeakMap<object,Readonly<Vec3>>();
-type Dent=(x:number,y:number,z:number,dx:number,dz:number)=>void;
-const panels=new WeakMap<object,Set<Dent>>();
-export function onSignHit(anchor:object,dent:Dent){
-  let list=panels.get(anchor);if(!list)panels.set(anchor,list=new Set());
-  list.add(dent);return ()=>list.delete(dent);
+import type {SignFrame} from './road-sign-meshes';
+
+type Redraw=(start:number,end:number)=>void;
+const listeners=new WeakMap<Float32Array,Set<Redraw>>();
+export function watchSign(buffer:Float32Array,update:Redraw){
+  let set=listeners.get(buffer);
+  if(!set)listeners.set(buffer,set=new Set());
+  set.add(update);
+  return ()=>set.delete(update);
 }
-export function bendSign(collider:object,at:Vec3,velocity:Vec3){
-  const base=signTiles.get(collider);if(!base)return;
-  const scale=Math.min(.035,.7/Math.max(1,Math.hypot(velocity.x,velocity.z)));
-  for(const dent of panels.get(base)??[])dent(at.x-base.x,at.y-base.y,at.z-base.z,velocity.x*scale,velocity.z*scale);
+
+interface Support extends Vec3 {radiusM:number;heightM:number;fullHeightM:number;speciesIndex:number}
+export const frameSupports=new WeakMap<object,Support[]>();
+
+/** Each prism begins with its bottom quad. All supports share one hinge
+ * and one immutable copy of the geometry, allocated only on first impact. */
+export function signPosts(face:Float32Array,metal:Float32Array,frames:readonly SignFrame[],anchor:Readonly<Vec3>){
+  return frames.flatMap(frame=>{
+    let top=-Infinity;
+    for(let i=frame.faceStart+1;i<frame.faceEnd;i+=3)top=Math.max(top,face[i]!);
+    const posts=frame.feet.map(i=>{
+      const x=(metal[i]!+metal[i+6]!)/2,y=metal[i+1]!+.6,z=(metal[i+2]!+metal[i+8]!)/2;
+      return {x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:frame.radius,
+        heightM:Math.min(6,top-y),fullHeightM:top-y,speciesIndex:0};
+    });
+    const pivot=posts[Math.floor(posts.length/2)]!;
+    const rotate=(a:Float32Array,start:number,end:number)=>{
+      let original:Float32Array|undefined;
+      return (f?:Fall)=>{
+        if(!f){
+          if(!original)return;
+          a.set(original,start);
+          original=undefined;
+        }else{
+          original??=a.slice(start,end);
+          const c=Math.cos(f.angle),s=Math.sin(f.angle);
+          for(let j=0;j<original.length;j+=3){
+            const x=original[j]!,y=original[j+1]!,z=original[j+2]!;
+            const along=(x+anchor.x-pivot.x)*f.dx+(z+anchor.z-pivot.z)*f.dz;
+            const h=y+anchor.y-pivot.y,shift=along*(c-1)+h*s;
+            a[start+j]=x+shift*f.dx;
+            a[start+j+1]=y+h*(c-1)-along*s;
+            a[start+j+2]=z+shift*f.dz;
+          }
+        }
+        for(const update of listeners.get(a)??[])update(start,end);
+      };
+    };
+    const front=rotate(face,frame.faceStart,frame.faceEnd),back=rotate(metal,frame.metalStart,frame.metalEnd);
+    const bend=(f?:Fall)=>{front(f);back(f);};
+    for(const post of posts){frameSupports.set(post,posts);postBends.set(post,bend);}
+    return posts;
+  });
 }

@@ -1,5 +1,5 @@
 import {hitByTree,restingAngle} from '../src/app/tree-landing';
-import {postBends,roadsidePosts} from '../src/world/roadside-damage';
+import {postBends,roadsidePosts,signPosts,watchSign} from '../src/world/roadside-damage';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import type { SolidTrunk } from '../src/app/tree-colliders';
@@ -185,4 +185,58 @@ it('breaks both posts across the bumper before resolving contacts',async()=>{
  for(let i=0;i<90&&!world.trees.down.size;i++)world.step(IDLE_INPUT);
  expect(world.trees.down.size).toBe(2);
  expect(world.state.speedMps).toBeGreaterThan(20);
+});
+
+function fixture(kind:string,x=0){
+ const anchor={x,y:0,z:8},large=kind==='large';
+ const face=new Float32Array([-1,2,0,1,2,0,1,4,0,-1,4,0]);
+ if(kind==='lamp'){
+  const positions=new Float32Array([0,-.25,0,0,8,0]);
+  const part={key:'s',firm:0,small:true,fine:false,positions,posts:[{start:0,end:6,lamp:0}],normals:new Int8Array(),colours:new Uint8Array(),coords:new Float32Array(),indices:new Uint16Array()};
+  return {face:positions,metal:positions,posts:roadsidePosts({parts:[part],solids:new Float32Array(),lamps:new Float32Array([0,8,0,1]),rails:[],animals:new Float32Array()},anchor)};
+ }
+ const metal=new Float32Array([...face,...(large?[0,3]:[0]).flatMap(d=>[d,-.6,0,d,-.6,0,d,-.6,0,d,-.6,0])]);
+ const posts=signPosts(face,metal,[{faceStart:0,faceEnd:12,metalStart:0,metalEnd:metal.length,feet:large?[12,24]:[12],radius:large?.09:.055}],anchor);
+ return {face,metal,posts};
+}
+for(const kind of ['small','large','lamp'])for(const kmh of [30,60,100,300]){
+ it(`${kind} at ${kmh} km/h pays once for the complete fixture`,async()=>{
+  const w=await car(kmh/3.6),{posts,face,metal}=fixture(kind);
+  const original=face.slice(),back=metal.slice();
+  w.trees.addTile('fixture',posts);
+  for(let n=0;n<180&&!w.impactCount;n++)w.step(IDLE_INPUT);
+  expect(w.impactCount).toBeGreaterThan(0);
+  expect(w.state.speedMps).toBeLessThan(kmh/3.6);
+  if(kmh===30&&kind!=='small'){
+   expect(w.trees.down.size).toBe(0);
+   expect(drive(w,.5,0)).toBeLessThan(8);
+   return;
+  }
+  expect(w.trees.down.size).toBe(1);
+  expect(w.state.damage.body).toBeGreaterThan(0);
+  expect(w.state.speedMps).toBeGreaterThan(kmh/7.2);
+  w.trees.advance(2);
+  expect(face[5]).toBeGreaterThan(1);
+  expect(metal[5]).toBeCloseTo(face[5]!);
+  w.trees.update(500,0);w.trees.update(0,0);
+  expect(w.trees.nearTrunk(3,8,4)).toBe(false);
+  expect(face).not.toEqual(original);
+  if(kmh===60)w.trees.removeTile('fixture');else w.trees.resetPosts();
+  expect(face).toEqual(original);expect(metal).toEqual(back);
+  expect(w.trees.down.size).toBe(0);
+  if(kmh===60)w.trees.addTile('fixture',posts);
+  expect(w.trees.nearTrunk(0,8,1)).toBe(true);
+ });
+}
+it('promotes remote sign supports and restores a mid-fall panel',async()=>{
+ const w=await car(0),{posts,face}=fixture('large',300),original=face.slice();
+ let updates=0;
+ const stop=watchSign(face,()=>updates++);
+ w.trees.addTile('remote',posts);
+ const patrol=createVehicleState('police-sedan',{x:300,y:.65,z:0});
+ patrol.speedMps=30;w.addAgent('patrol',patrol);
+ for(let n=0;n<50;n++)w.step(IDLE_INPUT);
+ expect(updates).toBeGreaterThan(0);
+ expect(w.getAgent('patrol')!.state.damage.body).toBeGreaterThan(0);
+ stop();w.trees.resetPosts();expect(face).toEqual(original);
 });
