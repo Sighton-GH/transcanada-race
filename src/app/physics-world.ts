@@ -26,7 +26,7 @@ const FLOOR_ROUND = .26;
 /** Steeper than some 66 degrees is a wall to a car, not ground. */
 const WALL_UP = .4;
 /** Banks and walls of earth are met by two more runners, this high up (a share of the car's height) and this round: a lower step stops no car, its round floor rides up over the edge. */
-const BELT_AT = .68, BELT_ROUND = .14;
+const BELT_AT = .74, BELT_ROUND = .15;
 /**
  * The ground of a surface that is mostly ground (pavement, shoulders, terrain), and the steep faces in it apart; null for
  * barriers, buildings and girders, thin walls that stay solid from both sides as they are.
@@ -354,8 +354,8 @@ export class PhysicsWorld {
       listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.455, def.heightM * 0.20, def.lengthM * 0.46).setTranslation(0, def.heightM * 0.40 - def.cogHeightM, 0).setCollisionGroups(player ? BODY_GROUPS : SOLID_GROUPS)),
       listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.28, def.heightM * 0.22, def.lengthM * 0.17).setTranslation(0, def.heightM * 0.76 - def.cogHeightM, -0.03).setCollisionGroups(SOLID_GROUPS)),
       ...(player ? [-1, 1] : []).map(side => listen(RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - def.heightM * BELT_ROUND, def.heightM * BELT_ROUND).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(BELT_GROUPS)
-        .setTranslation(side * (def.widthM * 0.455 - def.heightM * BELT_ROUND), def.heightM * BELT_AT - def.cogHeightM, 0))),
-      ...(player ? [-1, 1] : []).map(side => listen(runner().setTranslation(side * (def.widthM * 0.455 - round), def.heightM * 0.20 + round - def.cogHeightM, 0), .2)),
+        .setTranslation(side * (def.widthM * 0.455 - def.heightM * BELT_ROUND), def.heightM * BELT_AT - def.cogHeightM, 0), .12)),
+      ...(player ? [-1, 1] : []).map(side => listen(runner().setTranslation(side * (def.widthM * 0.455 - round), def.heightM * 0.20 + round - def.cogHeightM, 0), .12)),
     ];
     body.recomputeMassPropertiesFromColliders();
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
