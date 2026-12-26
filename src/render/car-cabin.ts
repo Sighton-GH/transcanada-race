@@ -49,7 +49,7 @@ export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials)
   kit.oval('driver-glove',[.082,.104,.092],[hand.x,eye-.362,.40],m.helmet,{segments:3});
   kit.tube('driver-leg',[kit.local(x+side*.09,.44,-.18),kit.local(x+side*.12,.50,.30),kit.local(x+side*.07,.28,.78)],.068,m.suit);
   kit.box('driver-boot',[.094,.105,.18],[x+side*.07,.27,.835],m.helmet,{round:.035});
-  const strap=[[.045,head-.57,.015],[.11,head-.29,-.034],[.108,head-.177,-.14],[.10,head-.20,-.44]] as const;
+  const strap=[[.045,head-.57,.015],[.11,head-.29,-.034],[.108,head-.177,-.14],[.10,head-.22,-.476]] as const;
   kit.grid('driver-harness',m.piping,3,1,(u,v)=>{
    const [dx,y,depth]=strap[Math.round(v*3)]!;
    return kit.local(x+side*dx+(u-.5)*.046,y,depth);
