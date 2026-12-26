@@ -41,3 +41,17 @@ describe('what water mirrors', () => {
     expect(named()).toBeGreaterThan(0); picture.setQuality(0, null); expect(named()).toBe(0); expect(scene.customRenderTargets).toHaveLength(0); picture.dispose();
   });
 });
+
+it('reuses one steady reflection on Extreme but refreshes a turning or fast camera immediately',()=>{
+  const {scene,drawn}=by(0,5);
+  const target=scene.customRenderTargets.find(t=>t.name==='water-picture')!;
+  const eye=scene.activeCamera as FreeCamera;
+  eye.getViewMatrix(true);
+  drawn();expect(target._shouldRender()).toBe(true);
+  drawn();expect(target._shouldRender()).toBe(false);
+  drawn();expect(target._shouldRender()).toBe(true);
+  eye.position.x+=2;eye.getViewMatrix(true);
+  drawn();expect(target._shouldRender()).toBe(true);
+  eye.setTarget(new Vector3(30,10,60));eye.getViewMatrix(true);
+  drawn();expect(target._shouldRender()).toBe(true);
+});
