@@ -54,6 +54,8 @@ export class ThingBuilder {
   /** The part that the next shapes go into, by the place of the thing they belong to. */
   private at: Growing = { positions: [], normals: [], colours: [], coords: [], indices: [] };
   private fine: Growing = this.at;
+  /** One batch for solid terminal objects and the ferry silhouette, even on Minimum. */
+  terminal(): void { this.at = this.part('terminal', 0, 0, LARGE_PART_M); }
   begin(x: number, z: number, small: boolean): void {
     this.at = this.part(small ? 's' : 'l', x, z, small ? SMALL_PART_M : LARGE_PART_M); this.fine = this.part(small ? 'sf' : 'lf', x, z, FINE_PART_M);
   }

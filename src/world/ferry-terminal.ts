@@ -7,7 +7,8 @@
  * The pavement is a mapped road like any other (road-links.ts), so the ground, the wheels and the trees know it. What
  * stands on it goes into the first tile's things (land-things.ts): one drawn part with the houses and lamps round it.
  */
-import { carriagewayLayout, crossSection, oppositeCarriageway } from './carriageway';
+import { startGridSlots, GRID_SIZE, GRID_ROW_M, GRID_STAGGER_M } from './grid-slots';
+import { crossSection, oppositeCarriageway } from './carriageway';
 import { frameAt, type InterchangePaint, type Vec } from './interchanges';
 import { FACE, type Rgb, type ThingBuilder } from './land-things';
 import { highwaySide, type GroupPlan, type LinkRow } from './road-links';
@@ -29,7 +30,7 @@ const SEA_HEIGHT_M = -17;
 const SHIP = { bowM: -122, lengthM: 128, lateralM: -43, halfBeamM: 12.6 } as const;
 const STEP_M = 5;
 /** The rows of the starting grid, as start-grid.ts has them, and the line just ahead of its first row. */
-export const GRID_ROWS = 8, GRID_ROW_M = 12, GRID_STAGGER_M = 6, START_LINE_M = (GRID_ROWS - 1) * GRID_ROW_M + GRID_STAGGER_M + 5;
+export const START_LINE_M = (GRID_SIZE / 2 - 1) * GRID_ROW_M + GRID_STAGGER_M + 5;
 
 /** A place `along` metres past the road's beginning (negative: behind it, straight on) and `d` to the right of its line. */
 function place(route: WorldRoute, along: number, d: number): { x: number; z: number; y: number; tx: number; tz: number } {
@@ -62,9 +63,9 @@ export function ferryPaint(route: WorldRoute, interval: readonly [number, number
   if (!ferryLot(route)) return [];
   const out: InterchangePaint[] = [], at = (along: number, d: number): Vec => { const p = place(route, along, d), y = along < 0 || d < highwaySide(route, along, -1).paved ? highwaySide(route, Math.max(0, along), -1).height - .02 : p.y; return [p.x - anchor.x, y + lift - anchor.y, p.z - anchor.z]; };
   // The starting grid (src/ai/start-grid.ts): a bracket before each of the sixteen cars, and the line they start from.
-  const lanes = carriagewayLayout(route.sample(0).width).laneCentresM;
-  if (interval[0] < 1) for (let row = 0; row < GRID_ROWS; row++) for (const left of [0, 1]) {
-    const s = row * GRID_ROW_M + left * GRID_STAGGER_M + 2.9, d = lanes[Math.min(left, lanes.length - 1)]!; if (s > interval[1]) continue;
+  for (const slot of startGridSlots(route, 0)) {
+    const s = slot.chainageM + 2.9, d = slot.lateralM;
+    if (s < interval[0] || s >= interval[1]) continue;
     out.push({ colour: 'white', rows: [0, .14].map(v => ({ left: at(s + v, d - 1.2), right: at(s + v, d + 1.2), v })) });
     for (const e of [-1.2, 1.06]) out.push({ colour: 'white', rows: [-1.1, 0].map(v => ({ left: at(Math.max(.02, s + v), d + e), right: at(Math.max(.02, s + v), d + e + .14), v })) });
   }
@@ -82,8 +83,8 @@ export function ferryPaint(route: WorldRoute, interval: readonly [number, number
 }
 
 export interface FerryBox { name: string; /** Middle of its foot. */ x: number; y: number; z: number; /** Along the road, across it, and up. */ long: number; wide: number; high: number; /** Direction of its long side, radians from +x towards +z. */ angle: number; wall: Rgb; roof: Rgb; kind: number; solid: boolean }
-const WHITE: Rgb = [226, 229, 230], GREY: Rgb = [150, 154, 156], DARK: Rgb = [30, 33, 37], BLUE: Rgb = [36, 78, 122], CONCRETE: Rgb = [158, 156, 150], STEEL: Rgb = [112, 118, 124], GLASS: Rgb = [54, 70, 82], AMBER: Rgb = [255, 206, 120], GREEN: Rgb = [90, 230, 140], RUBBER: Rgb = [38, 38, 40];
-const PAINTS: readonly Rgb[] = [[214, 216, 218], [46, 48, 52], [122, 126, 132], [148, 34, 36], [44, 74, 122], [186, 178, 160], [60, 88, 70], [232, 232, 230]];
+const WHITE: Rgb = [195, 201, 204], GREY: Rgb = [150, 154, 156], DARK: Rgb = [30, 33, 37], BLUE: Rgb = [36, 78, 122], CONCRETE: Rgb = [158, 156, 150], STEEL: Rgb = [112, 118, 124], GLASS: Rgb = [54, 70, 82], AMBER: Rgb = [255, 206, 120], GREEN: Rgb = [90, 230, 140], RUBBER: Rgb = [38, 38, 40];
+const PAINTS: readonly Rgb[] = [[174, 183, 188], [46, 48, 52], [122, 126, 132], [148, 34, 36], [44, 74, 122], [186, 178, 160], [60, 88, 70], [186, 194, 197]];
 const roll = (k: number) => { const v = Math.sin(k * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
 const boxes = new WeakMap<WorldRoute, readonly FerryBox[]>();
@@ -93,12 +94,12 @@ export function ferryBoxes(route: WorldRoute): readonly FerryBox[] {
   if (!ferryLot(route)) return list;
   const width = route.sample(0).width, sea = route.sample(0).y + (SEA_HEIGHT_M - route.sample(0).height);
   const box = (name: string, along: number, d: number, y: number, long: number, wide: number, high: number, wall: Rgb, options: { roof?: Rgb; kind?: number; solid?: boolean; turn?: number; base?: number } = {}) => {
-    const p = place(route, along, d), base = options.base ?? p.y; out.push({ name, x: p.x, y: base + y, z: p.z, long, wide, high, angle: Math.atan2(p.tz, p.tx) + (options.turn ?? 0), wall, roof: options.roof ?? wall, kind: options.kind ?? FACE.plain, solid: options.solid ?? false });
+    const p = place(route, along, d), base = options.base ?? (name.startsWith('booth-') || name.startsWith('waiting-') ? highwaySide(route, along, -1).height - .02 : p.y); out.push({ name, x: p.x, y: base + y, z: p.z, long, wide, high, angle: Math.atan2(p.tz, p.tx) + (options.turn ?? 0), wall, roof: options.roof ?? wall, kind: options.kind ?? FACE.plain, solid: options.solid ?? false });
   };
   // ---- Booths -------------------------------------------------------------------------------------
   { const edge = highwaySide(route, BOOTHS_M, -1).paved, w = lotWidth(BOOTHS_M), count = Math.floor((w - 1) / 3.5), step = (w - 1) / count, middle = edge - w / 2;
     box('booth-canopy', BOOTHS_M, middle, 5, 9, w + 1.5, .7, WHITE, { roof: GREY }); box('booth-fascia', BOOTHS_M + 4.6, middle, 4.95, .2, w + 1.5, .8, BLUE);
-    for (let k = 0; k <= count; k++) { const d = edge - .5 - k * step; box(`booth-${k}`, BOOTHS_M, d, 0, 3, 1.05, 2.5, WHITE, { roof: GREY, kind: FACE.works, solid: true }); box(`booth-post-${k}`, BOOTHS_M, d, 2.5, .35, .35, 2.5, STEEL); if (k < count) box(`booth-light-${k}`, BOOTHS_M + 4.75, d - step / 2, 5.1, .12, 1, .45, k % 3 === 2 ? AMBER : GREEN, { kind: FACE.lamp }); } }
+    for (let k = 0; k <= count; k++) { const d = edge - .5 - k * step; box(`booth-${k}`, BOOTHS_M, d, -.12, 3, 1.05, 2.62, WHITE, { roof: GREY, kind: FACE.works, solid: true }); box(`booth-glass-${k}`, BOOTHS_M, d, 1.1, 3.04, 1.08, .93, GLASS); box(`booth-post-${k}`, BOOTHS_M, d, 2.5, .35, .35, 2.5, STEEL); if (k < count) box(`booth-light-${k}`, BOOTHS_M + 4.75, d - step / 2, 5.1, .12, 1, .45, k % 3 === 2 ? AMBER : GREEN, { kind: FACE.lamp }); } }
   // ---- The covered ramp over the lanes that come to an end here ---------------------------------------
   { const o = oppositeCarriageway(width), outer = o.pavedOuterM - .35, inner = o.pavedInnerM + .35, w = inner - outer, middle = (inner + outer) / 2, { frontM, backM, highM } = LOADING_HALL, long = frontM - backM, mid = (frontM + backM) / 2;
     box('hall-left', mid, outer - .2, 0, long, .4, highM, WHITE, { kind: FACE.ribbed, solid: true }); box('hall-right', mid, inner + .2, 0, long, .4, highM, WHITE, { kind: FACE.ribbed, solid: true });
@@ -114,7 +115,11 @@ export function ferryBoxes(route: WorldRoute): readonly FerryBox[] {
   // ---- A few cars that wait for the next sailing -------------------------------------------------------
   { const inner = (s: number) => highwaySide(route, s, -1).paved - .7, line = (s: number, k: number) => inner(s) - (k + .5) / LANES * (lotWidth(s) - 1.2);
     for (let k = 1; k < LANES; k++) { const count = Math.floor(3 + roll(k) * 13); for (let i = 0; i < count; i++) { const s = 3 + i * 6.6 + roll(k * 31 + i) * 1.1, d = line(s, k) + (roll(k * 17 + i) - .5) * .3, tall = roll(k * 7 + i * 3) < .38, paint = PAINTS[Math.floor(roll(k * 13 + i * 5) * PAINTS.length)]!, long = tall ? 4.8 : 4.4;
-      box('waiting-car', s, d, .34, long, 1.82, tall ? .78 : .56, paint, { solid: true }); box('waiting-cab', s + .25, d, tall ? 1.12 : .9, long * (tall ? .66 : .52), 1.6, tall ? .62 : .5, DARK, { roof: paint }); for (const e of [-1, 1]) box('waiting-wheels', s + e * long * .31, d, 0, .62, 1.7, .5, RUBBER); } } }
+      box('waiting-car', s, d, .34, long, 1.82, tall ? .78 : .56, paint, { solid: true }); box('waiting-cab', s + .25, d, tall ? 1.12 : .9, long * (tall ? .66 : .52), 1.6, tall ? .62 : .5, DARK, { roof: paint });
+      for (const e of [-1, 1]) {
+        box('waiting-wheels', s + e * long * .31, d, -.04, .64, 1.87, .61, RUBBER);
+        box('waiting-tail', s + long / 2, d + e * .67, .65, .07, .36, .14, [142, 26, 20]);
+      } } } }
   // ---- Passenger building, to the right behind the road's beginning -------------------------------------
   { box('terminal', -44, 25, 0, 34, 20, 4.4, WHITE, { roof: GREY, kind: FACE.flats, solid: true }); box('terminal-glass', -44, 14.7, .4, 30, .5, 3.4, GLASS, { kind: FACE.glass }); box('terminal-upper', -48, 26, 4.4, 22, 14, 3.6, WHITE, { roof: GREY, kind: FACE.flats }); box('terminal-eaves', -44, 25, 4.3, 36, 23, .35, BLUE, { roof: GREY });
     letters('FERRY TERMINAL', -26.6, 25, 4.9, .95, (along, d, y, s) => box('terminal-letter', along, d, y, .1, s, s, BLUE)); }
@@ -141,9 +146,19 @@ function letters(text: string, along: number, middle: number, y: number, high: n
 
 /** Puts the terminal into a tile's things. */
 export function buildFerryTerminal(route: WorldRoute, anchor: Readonly<{ x: number; y: number; z: number }>, out: ThingBuilder): void {
-  for (const b of ferryBoxes(route)) { const X = b.x - anchor.x, Z = b.z - anchor.z; out.begin(X, Z, false); out.box(X, b.y - anchor.y, Z, b.long, b.wide, b.high, b.angle, b.wall, b.roof, b.kind, 7, 0, 0); }
+  for (const b of ferryBoxes(route)) { const X = b.x - anchor.x, Z = b.z - anchor.z;
+    if (b.solid || /^(booth-(canopy|post|fascia)|waiting-cab|hall-(roof|fascia)|terminal-upper|hull|saloon|car-deck|bridge-|funnel-|ramp)/.test(b.name)) out.terminal();
+    else out.begin(X, Z, true);
+    out.box(X, b.y - anchor.y, Z, b.long, b.wide, b.high, b.angle, b.wall, b.roof, b.kind, 7, 0, 0); }
 }
 /** What a car cannot drive through, for the physics: centre, half sizes and heading as the fixtures have them. */
 export function ferrySolids(route: WorldRoute): Array<{ name: string; center: { x: number; y: number; z: number }; halfExtents: { x: number; y: number; z: number }; headingRad: number }> {
-  return ferryBoxes(route).filter(b => b.solid).map(b => ({ name: `ferry-${b.name}`, center: { x: b.x, y: b.y + b.high / 2, z: b.z }, halfExtents: { x: b.wide / 2, y: b.high / 2, z: b.long / 2 }, headingRad: Math.PI / 2 - b.angle }));
+  // Streamed vertices are transformed from their section into the common race frame.
+  // Static colliders need the same translation and rotation.
+  const local = route.sections[0]?.route ?? route, move = local.frame.transformTo(route.frame);
+  return ferryBoxes(local).filter(b => b.solid).map(b => {
+    const along = move.direction({ x: Math.cos(b.angle), y: 0, z: Math.sin(b.angle) });
+    return { name: `ferry-${b.name}`, center: move.point({ x: b.x, y: b.y + b.high / 2, z: b.z }),
+      halfExtents: { x: b.wide / 2, y: b.high / 2, z: b.long / 2 }, headingRad: Math.atan2(along.x, along.z) };
+  });
 }
