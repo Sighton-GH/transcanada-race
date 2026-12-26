@@ -82,18 +82,24 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
 }
 
 /** Pavement of the ramps and crossroads near a tile, and the highway's beside them: points about every metre with their height. */
-interface Paved { x: Float32Array; y: Float32Array; z: Float32Array; count: number }
+interface PavingCells { first: Map<number, number>; next: Int32Array }
+interface Paved { low?: Map<number, number>; cells?: PavingCells; x: Float32Array; y: Float32Array; z: Float32Array; count: number }
 /** Those points are half a million at a large interchange, so every tile writes them into the same arrays: a pavement is only read until the next tile's. */
 const paving: Paved = { x: new Float32Array(1 << 16), y: new Float32Array(1 << 16), z: new Float32Array(1 << 16), count: 0 };
 function pave(x: number, y: number, z: number): void {
   const at = paving.count++; if (at === paving.x.length) for (const axis of ['x', 'y', 'z'] as const) { const longer = new Float32Array(at * 2); longer.set(paving[axis]); paving[axis] = longer; }
   paving.x[at] = x; paving.y[at] = y; paving.z[at] = z;
 }
-/** The points by square of `cellM`: the first in each square, and after each point the next one there (-1: none). */
-function byCell(paved: Paved, key: (x: number, z: number) => number): { first: Map<number, number>; next: Int32Array } {
+const CELL_M = 4;
+const pavingKey = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
+/** The points by square of `CELL_M`: the first in each square, and after each point the next one there (-1: none). */
+function byCell(paved: Paved): PavingCells {
+  // The terrain and the skirts are checked twice each against the same
+  // immutable pavement samples. Keep their index until the tile is done.
+  if (paved.cells) return paved.cells;
   const first = new Map<number, number>(), next = new Int32Array(paved.count);
-  for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!); next[i] = first.get(k) ?? -1; first.set(k, i); }
-  return { first, next };
+  for (let i = 0; i < paved.count; i++) { const k = pavingKey(paved.x[i]!, paved.z[i]!); next[i] = first.get(k) ?? -1; first.set(k, i); }
+  return paved.cells = { first, next };
 }
 /** The ground stays this far below a pavement it would otherwise cover: its grid is coarser than the gap between two roads. */
 const SETTLE_M = .2, SETTLE_REACH_M = 4.6;
@@ -164,8 +170,7 @@ function boundsOf(paved: Paved): [number, number, number, number] {
 }
 /** Takes the slopes past `from` coordinates off any pavement they cover. */
 function dropOver(paved: Paved, positions: Float32Array, indices: Uint32Array, from: number): void {
-  const CELL_M = 4, key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
-  const { first, next } = byCell(paved, key);
+  const { first, next } = byCell(paved);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3; if (a < from && b < from && c < from) continue;
     const ax = positions[a]!, az = positions[a + 2]!, bx = positions[b]!, bz = positions[b + 2]!, cx = positions[c]!, cz = positions[c + 2]!;
@@ -196,8 +201,9 @@ function fold(positions: Float32Array, indices: Uint32Array, t: number, from: nu
 }
 /** The same for slivers thinner than the points are apart: looked at closely where a lower road is near. */
 function dropSlivers(route: WorldRoute, paved: Paved, positions: Float32Array, indices: Uint32Array, from: number, anchor: InterchangeTileInput['anchor'], near: number): void {
-  const CELL_M = 6, low = new Map<number, number>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
-  for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), y = low.get(k); if (y === undefined || paved.y[i]! < y) low.set(k, paved.y[i]!); }
+  const CELL_M = 6, low = paved.low ?? new Map<number, number>(), key = (x: number, z: number) => (Math.floor(x / CELL_M) + 65536) * 131072 + Math.floor(z / CELL_M) + 65536;
+  if (!paved.low) for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!), y = low.get(k); if (y === undefined || paved.y[i]! < y) low.set(k, paved.y[i]!); }
+  paved.low = low;
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]! * 3, b = indices[t + 1]! * 3, c = indices[t + 2]! * 3; if (a === b || a < from && b < from && c < from) continue;
     const top = Math.max(positions[a + 1]!, positions[b + 1]!, positions[c + 1]!), below = low.get(key((positions[a]! + positions[b]! + positions[c]!) / 3, (positions[a + 2]! + positions[b + 2]! + positions[c + 2]!) / 3));
