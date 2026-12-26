@@ -310,7 +310,11 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     let reach = occupied ? 1 : VERGE_M;
     if ((link.spec.goesOn || link.spec.kind === 'path') && link.spec.meets !== (i ? 'end' : 'start')) {
       const drop = row.y - (groundAt(ex + out[0] * 3, ez + out[1] * 3) ?? row.y);
-      if (drop > .3 && drop < 4) {
+      // A walkway that has just cleared a lower road can be a full
+      // deck height above ground. Give its bank the same room as a
+      // shallower approach, subject to the pavement checks below.
+      const farBank = link.spec.kind === 'path' && rows[i === 0 ? 1 : i - 1]!.bridge;
+      if (drop > .3 && drop < (farBank ? 9 : 4)) {
         const limit = Math.min(16, Math.max(6, drop * 7));
         for (let d = 3; d <= limit; d++) {
           const x = ex + out[0] * d, z = ez + out[1] * d;
@@ -329,7 +333,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       // narrow cap and the deck can leave a gap after tile-frame rounding.
       if (link.spec.kind === 'path') {
         const top = points[0]!;
-        top[0] -= out[0] * .25; top[2] -= out[1] * .25; top[1] -= .025;
+        top[0] -= out[0] * .25; top[2] -= out[1] * .25; top[1] -= .065;
       }
       const c = points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600));
       join(last, c); last = c;

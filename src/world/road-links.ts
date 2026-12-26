@@ -137,16 +137,72 @@ const SAME_LEVEL_M = 1.6;
 export function roadLinkGroups(route: Pick<WorldRoute, 'id'>): readonly RoadLinkGroup[] { return roadLinkData(route.id)?.groups ?? []; }
 export function hasRoadLinks(route: Pick<WorldRoute, 'id'>): boolean { return roadLinkGroups(route).length > 0; }
 
+const landed = new WeakSet<GroupPlan>();
 const cache = new WeakMap<WorldRoute, Map<RoadLinkGroup, GroupPlan>>();
 /** Plans of the groups that reach into [from, to] (made when first asked for). */
 export function linkPlans(route: WorldRoute, from = -Infinity, to = Infinity): GroupPlan[] {
   let made = cache.get(route);
   if (!made) cache.set(route, made = new Map());
+  const built = (group: RoadLinkGroup) => {
+    let result = made.get(group);
+    if (!result) {
+      made.set(group, result = planGroup(route, group));
+      if (group.toM >= route.length - 40) runOn(route, result);
+    }
+    return result;
+  };
   const out: GroupPlan[] = [];
   for (const group of roadLinkGroups(route)) {
     if (group.toM + 400 < from || group.fromM - 400 > to || group.fromM < 0 || group.fromM > route.length) continue;
-    let plan = made.get(group);
-    if (!plan) { made.set(group, plan = planGroup(route, group)); if (group.toM >= route.length - 40) runOn(route, plan); }
+    const plan = built(group);
+    if (!landed.has(plan)) {
+      landed.add(plan);
+      for (const path of plan.links) if (path.spec.kind === 'path') {
+        // A kerb can overlap a street in a different group once its lanes
+        // are widened. Look up the finished decks without recursive planning.
+        for (const sign of [-1, 1]) {
+          const tip = path.rows.at(sign < 0 ? 0 : -1)!;
+          if (tip.hideAll || (sign < 0 ? path.spec.startsOn : path.spec.endsOn)) continue;
+          const hosts = roadLinkGroups(route).filter(g => g.fromM >= 0 && g.fromM <= route.length && g.fromM < tip.s + 400 && g.toM > tip.s - 400)
+            .map(g => groupIndex(built(g)));
+          const hits = (x: number, z: number, margin: number) => hosts.flatMap(h => h.at(x, z, margin, path)).filter(h => h.plan.spec.kind !== 'path');
+          const here = hits(tip.x, tip.z, .3);
+          // At a shallow angle just one edge of the walk reaches the kerb.
+          // Leave the full landing level with it so that the cap can stay
+          // under the street instead of folding back over the walkway.
+          const approaches = [here, ...[tip.left, tip.right].map(o => hits(tip.x + tip.nx * o, tip.z + tip.nz * o, 0))];
+          const street = approaches.flat().find(h => h.plan.spec.kind === 'road' && Math.abs(h.y - tip.y) < 2.6);
+          if (street && !tip.bridge) {
+            const dy = street.y + .02 - tip.y, reach = Math.min(path.rows.at(-1)!.u / 2, 38);
+            if (Math.abs(dy) < .12) continue;
+            for (const r of path.rows) {
+              const d = Math.abs(r.u - tip.u);
+              if (d < reach && !r.bridge) r.y += dy * (1 - smooth(d / reach));
+            }
+          } else if (tip.bridge && here.some(h => h.y < tip.y - 4)) {
+            // A mapped end directly above a lower lane needs an abutment
+            // beyond the far shoulder. Never put a slope across that lane.
+            const extra: LinkRow[] = [];
+            for (let d = ROW_M; d <= 25; d += ROW_M) {
+              const x = tip.x - sign * d * tip.nz, z = tip.z + sign * d * tip.nx;
+              const at = route.project(x, z, tip.s, 120);
+              if (Math.abs(at.lateral) < 25) break;
+              const bridge = hits(x, z, 4).length > 0;
+              extra.push({ ...tip, x, z, s: at.chainage, u: tip.u + sign * d, bridge });
+              if (bridge) continue;
+              if (sign > 0) path.rows.push(...extra);
+              else { path.rows.unshift(...extra.reverse()); for (const row of path.rows) row.u += d; }
+              for (const row of extra) {
+                plan.fromM = Math.min(plan.fromM, path.fromM = Math.min(path.fromM, row.s));
+                plan.toM = Math.max(plan.toM, path.toM = Math.max(path.toM, row.s));
+              }
+              indexes.delete(plan);
+              break;
+            }
+          }
+        }
+      }
+    }
     if (plan.toM >= from && plan.fromM <= to) out.push(plan);
   }
   const beyond = to >= route.length - 1 ? roadBeyond(route) : null; if (beyond) out.push(beyond);
@@ -840,21 +896,6 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           r.y += (target - r.y) * (1 - smooth(Math.max(0, d - 5) / 40));
         }
         break;
-      }
-    }
-  }
-  // The mapped kerb may overlap a widened street even when the map
-  // does not name that street as the host. Blend onto its finished deck.
-  for (const plan of links) if (plan.spec.kind === 'path') {
-    const { rows } = plan;
-    for (const tip of [rows[0]!, rows.at(-1)!]) {
-      if (tip.bridge || tip.hideAll) continue;
-      const hit = index.at(tip.x, tip.z, .3, plan).find(h => h.plan.spec.kind === 'road' && Math.abs(h.y - tip.y) < 2.6);
-      if (!hit) continue;
-      const reach = Math.min(rows.at(-1)!.u / 2, 38);
-      for (const r of rows) {
-        const d = Math.abs(r.u - tip.u);
-        if (d < reach && !r.bridge) r.y += (hit.y + .02 - r.y) * (1 - smooth(d / reach));
       }
     }
   }
