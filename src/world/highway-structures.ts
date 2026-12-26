@@ -46,7 +46,7 @@ export interface OverpassSpec {
   note?: string;
 }
 export interface TunnelSpec { id: string; name: string; structureNumber: string; fromM: number; toM: number }
-export interface HighwayStructureData { routeId: string; licence: string; overpasses: readonly OverpassSpec[]; tunnels: readonly TunnelSpec[] }
+export interface HighwayStructureData { routeId: string; licence: string; overpasses: readonly OverpassSpec[]; tunnels: readonly TunnelSpec[]; signatures: readonly SignatureBridge[] }
 
 /** Clear height under an overpass, from the highest highway pavement beneath it (BC MoTI minimum is 5.0 m; 5.3 m modelled). */
 export const OVERPASS_CLEARANCE_M = 5.3;
@@ -581,18 +581,8 @@ export interface CableStayedSpec { kind: 'cable-stayed'; name: string; fromM: nu
 /** `trussFromM`: where the trusses begin, a whole number of panels past the start of the bridge: what comes before stands on its piers alone. */
 export interface DeckTrussSpec { kind: 'deck-truss'; name: string; fromM: number; toM: number; trussFromM: number; mainFromM: number; mainToM: number; armM: number; panelM: number; approachDepthM: number; midDepthM: number; pierDepthM: number }
 export type SignatureBridge = CableStayedSpec | DeckTrussSpec;
-const HOPE_SIGNATURE_BRIDGES: readonly SignatureBridge[] = [
-  // Port Mann Bridge (2012): 470 m cable-stayed main span between two towers about 75 m above the
-  // deck, 288 stay cables, about 850 m between the ends of the cables. The towers stand in the
-  // median with the cables fanning down to it (seen from the deck).
-  { kind: 'cable-stayed', name: 'Port Mann Bridge', fromM: 44564, toM: 46624, towersM: [45270, 45740], pylonAboveDeckM: 75, mainSpanM: 470, backSpanM: 190, cablesPerFan: 36 },
-  // Ironworkers Memorial Second Narrows Crossing: steel cantilever deck truss, 335 m main span,
-  // trusses under the deck, deepest over the main piers. Railway Street passes under its first 60 m, 9 m below
-  // the pavement: a truss there would hang to the street's guardrail height.
-  { kind: 'deck-truss', name: 'Ironworkers Memorial Second Narrows Crossing', fromM: 22865, toM: 24189, trussFromM: 22925, mainFromM: 23418, mainToM: 23753, armM: 140, panelM: 15, approachDepthM: 7, midDepthM: 9, pierDepthM: 34 },
-];
 export function signatureBridgesFor(route: Pick<WorldRoute, 'id'>): readonly SignatureBridge[] {
-  return route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId ? HOPE_SIGNATURE_BRIDGES : [];
+  return structuresFor(route)?.signatures ?? [];
 }
 
 /** A straight cable. Its faces share their corners, so that the drawing can keep it whole from far off (render/thin-lines.ts). */
