@@ -6,9 +6,9 @@
  * It is GLSL with these limits, which `toWgsl` relies on (tests/shader-dialect.test.ts checks every part for them):
  * - one variable per declaration, always with braces after `if` and `for`, no `?:`, no `mod`, no writing to a swizzle;
  * - functions never change their parameters;
- * - textures only through `tex2(name,uv)`, `tex2Lod(name,uv,level)`, `texLayer(name,uv,layer)`,
+ * - textures only through `tex2(name,uv)`, `tex2Lod(name,uv,level)`, `tex2Grad(name,uv,dx,dy)`, `texLayer(name,uv,layer)`,
  *   `texLayerLod(name,uv,layer,level)`, `texelAt(name,x,y)` and `texCubeLod(name,direction,level)`; inside a branch or
- *   a loop only the forms with a level.
+ *   a loop only the forms with a level or with the steps from pixel to pixel (`dx`, `dy`).
  */
 export interface ShaderNames {
  /** Material uniforms, by name. */
@@ -41,13 +41,13 @@ function replaceCalls(source:string,name:string,write:(...args:string[])=>string
 }
 export function toGlsl(source:string):string{
  let s=source;
- s=replaceCalls(s,'tex2Lod',(t,uv,l)=>`textureLod(${t},${uv},${l})`);s=replaceCalls(s,'texLayerLod',(t,uv,n,l)=>`textureLod(${t},vec3(${uv},${n}),${l})`);
+ s=replaceCalls(s,'tex2Lod',(t,uv,l)=>`textureLod(${t},${uv},${l})`);s=replaceCalls(s,'tex2Grad',(t,uv,x,y)=>`textureGrad(${t},${uv},${x},${y})`);s=replaceCalls(s,'texLayerLod',(t,uv,n,l)=>`textureLod(${t},vec3(${uv},${n}),${l})`);
  s=replaceCalls(s,'texLayer',(t,uv,n)=>`texture(${t},vec3(${uv},${n}))`);s=replaceCalls(s,'texelAt',(t,x,y)=>`texelFetch(${t},ivec2(${x},${y}),0)`);
  s=replaceCalls(s,'texCubeLod',(t,d,l)=>`textureLod(${t},${d},${l})`);return replaceCalls(s,'tex2',(t,uv)=>`texture(${t},${uv})`);
 }
 export function toWgsl(source:string,names:ShaderNames={}):string{
  let s=source;
- s=replaceCalls(s,'tex2Lod',(t,uv,l)=>`textureSampleLevel(${t},${t}Sampler,${uv},${l})`);s=replaceCalls(s,'texLayerLod',(t,uv,n,l)=>`textureSampleLevel(${t},${t}Sampler,${uv},int(${n}),${l})`);
+ s=replaceCalls(s,'tex2Lod',(t,uv,l)=>`textureSampleLevel(${t},${t}Sampler,${uv},${l})`);s=replaceCalls(s,'tex2Grad',(t,uv,x,y)=>`textureSampleGrad(${t},${t}Sampler,${uv},${x},${y})`);s=replaceCalls(s,'texLayerLod',(t,uv,n,l)=>`textureSampleLevel(${t},${t}Sampler,${uv},int(${n}),${l})`);
  s=replaceCalls(s,'texLayer',(t,uv,n)=>`textureSample(${t},${t}Sampler,${uv},int(${n}))`);s=replaceCalls(s,'texelAt',(t,x,y)=>`textureLoad(${t},vec2<i32>(${x},${y}),0)`);
  s=replaceCalls(s,'texCubeLod',(t,d,l)=>`textureSampleLevel(${t},${t}Sampler,${d},${l})`);s=replaceCalls(s,'tex2',(t,uv)=>`textureSample(${t},${t}Sampler,${uv})`);
  // Functions, then declarations (a parameter list has no `=` or `;`, so it is not mistaken for one).

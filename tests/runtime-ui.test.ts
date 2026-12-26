@@ -804,7 +804,7 @@ it('G13 holds winter while Christmas scenery is chosen and starts that drive at 
  choose('#start-scenery','season');expect(select('#start-season').value).toBe('autumn');expect(select('#start-season').disabled).toBe(false);expect(select('#start-weather').querySelector<HTMLOptionElement>('[value="rain"]')!.disabled).toBe(false);
  choose('#start-scenery','christmas');choose('#start-weather','clear');h.set('mode','menu');h.set('metadataBase',h.get('routeMetadata'));await h.call('action','begin');
  expect(h.game.campaign).toMatchObject({scenery:'christmas',season:'winter',weather:{kind:'clear'},startUtcMs:Date.UTC(2026,11,24,20)});
- h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1e6);expect(document.querySelector('#hud-weather')!.textContent).toBe('FLURRIES');
+ h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1e6);expect(document.querySelector('#hud-weather')!.textContent).toBe('CLEAR');
  h.game.ui.startOptions(h.game.vehicle);await h.call('action','begin');expect(h.game.campaign.scenery).toBeUndefined();expect(h.game.campaign.season).toBe('summer');
 });
 
@@ -1039,7 +1039,7 @@ describe('scenery and time of day from the pause menu (G12/G17/G24)',()=>{
  async function driving(){const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');return h;}
  const press=async(id:string,value:string)=>{document.querySelector<HTMLElement>(`[data-for="${id}"][data-choose="${value}"]`)!.click();await settle();};
  it('changes the drive as it stands, its checkpoint and its saved copy, and moves neither of them',async()=>{
-  const h=await driving(),c=h.game.campaign;c.weather.kind='rain';h.set('checkpoint',h.call('snapshot'));await h.call('persist');c.elapsedS+=50;c.worldUtcMs+=50000;c.progressM+=700;
+  const h=await driving(),c=h.game.campaign;Object.assign(c.weather,{kind:'rain',intensity:.5,wetness:.4});h.set('checkpoint',h.call('snapshot'));await h.call('persist');c.elapsedS+=50;c.worldUtcMs+=50000;c.progressM+=700;
   h.game.pause();const before=structuredClone(c),kept=h.get('saved') as GameSnapshot<VehicleState>,savedAt=kept.campaign.elapsedS;h.store.save.mockClear();
   expect([...document.querySelectorAll('[data-for="pause-time"]')].map(b=>b.textContent)).toEqual(['Real time','Day and night','Always day','Always night']);
   await press('pause-scenery','christmas');await press('pause-time','night');

@@ -18,8 +18,6 @@ import type {WeatherState} from '../race/types';
 import type {QualityProfile} from './quality';
 import {toGlsl,toWgsl} from './look/shader-dialect';
 
-/** Share of the flakes that drift down at Christmas when the weather itself brings no snow. For looks only: the weather, and so the grip, stays as it is. */
-export const CHRISTMAS_FLURRIES=.5;
 /** Everything repeats within this many metres, so a shift of the floating origin moves nothing. Every box below divides it. */
 const REPEAT_M=1024;
 /** Cards a level of detail draws at full rain or snow: near drops, the curtain behind them, bursts on the ground, puffs of spray a car. */
@@ -35,6 +33,28 @@ export interface WeatherScene {
  readonly light:readonly [number,number,number];readonly wetness:number;
  /** Cars throwing spray: the middle of the rear axle at the road, the way it drives and its speed (m/s). */
  readonly spray:readonly {readonly x:number;readonly y:number;readonly z:number;readonly fx:number;readonly fy:number;readonly fz:number;readonly speed:number}[]}
+/**
+ * What falls may never stand in front of the road. A flake that crossed the picture as far as a camera would smear it was a
+ * white bar a metre long at 330 km/h, and hundreds of them shot out of the point the car drives to. An eye follows what it
+ * drives through and sees none of that. So a streak is held to a small angle, however fast and however near; the space round
+ * the eye and the way ahead stay clear; and the faster the car, the fewer and the fainter. What carries the weather then is
+ * the haze and the snow further off. By rain and by snow; angles as a share of the distance.
+ */
+export const FALL={
+ /** Half a streak's length and width at most, and its width at least. */long:[.02,.0085],wide:[.0011,.003],fine:[.00055,.0012],
+ /** No drop this near, metres, and how much further off that ends with each m/s. */clear:[.5,1.2],clearPerMps:[.008,.034],
+ /** Round the way ahead: none within this angle of it (sine), all of them outside the other. */ahead:[.05,.34],
+ /** Speed at which half of the drops are left, and half their strength, m/s. */halfMps:[110,42],faintMps:[150,75],
+} as const;
+/** Shares of the drops drawn, and of their strength, at a speed. */
+export function fallShare(snow:boolean,mps:number):{count:number;strength:number}{const k=snow?1:0;return {count:1/(1+mps/FALL.halfMps[k]!),strength:1/(1+mps/FALL.faintMps[k]!)};}
+/** The card of a drop as the shader makes it: half its length and width, metres, and its strength 0 to 1. `near`: of the drops near by. `ahead`: sine of the angle to the way ahead. */
+export function fallCard(snow:boolean,near:boolean,mps:number,far:number,own:number,ahead:number):{long:number;wide:number;shown:number}{
+ const k=snow?1:0,wide=Math.max(far*FALL.fine[k]!,Math.min(far*FALL.wide[k]!,near?snow?.007+.006*own:.0014:snow?.018+.012*own:.006)),blur=snow?.012:.011;
+ const long=Math.max(wide,Math.min(far*FALL.long[k]!,near?Math.max(mps*blur*.5,snow?.007:.012):Math.max(mps*.01,.05))),from=FALL.clear[k]!+FALL.clearPerMps[k]!*mps,soft=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
+ return {long,wide,shown:soft(from,from*2,far)*(1-(1-soft(FALL.ahead[0],FALL.ahead[1],ahead))*soft(6,30,mps))};
+}
+const pick=(two:readonly [number,number])=>`mix(${two[0].toFixed(5)},${two[1].toFixed(5)},dropSnow)`;
 const UNIFORMS=['fallEye','fallWind','fallHow','fallLight','fallGround','fallRise'] as const;
 interface State {[name:string]:[number,number,number,number]}
 /**
@@ -57,11 +77,14 @@ const VERTEX=`
   vec3 span=vec3(box,tall,box);vec3 away=spot-fallEye.xyz;away=away-floor(away/span+.5)*span;dropAt=dropEye+away;
   // The streak is what the drop crosses while the eye takes the picture in, seen from the moving car.
   vec3 crossed=drift-fallRise.xyz;float speed=length(crossed);dropAxis=crossed/max(.01,speed);float far=length(away);
-  float blur=mix(.011,.012,dropSnow);dropLong=max(speed*blur*.5,mix(.012,.011,dropSnow));dropWide=mix(.0014,.011+.011*own,dropSnow);
-  if(dropKind>.5){dropLong=max(speed*.02*.5,.05);dropWide=mix(.006,.024+.02*own,dropSnow);}
-  dropWide=max(dropWide,far*mix(.00055,.0012,dropSnow));dropLong=max(dropLong,dropWide);
+  float blur=mix(.011,.012,dropSnow);dropLong=max(speed*blur*.5,mix(.012,.007,dropSnow));dropWide=mix(.0014,.007+.006*own,dropSnow);
+  if(dropKind>.5){dropLong=max(speed*.01,.05);dropWide=mix(.006,.018+.012*own,dropSnow);}
+  dropWide=max(far*${pick(FALL.fine)},min(far*${pick(FALL.wide)},dropWide));dropLong=max(dropWide,min(far*${pick(FALL.long)},dropLong));
+  // The space round the eye and the way ahead stay clear.
+  float pace=length(fallRise.xyz);float clear2=${pick(FALL.clear)}+${pick(FALL.clearPerMps)}*pace;float aside=length(cross(away/max(.01,far),fallRise.xyz/max(.01,pace)));
+  float room=smoothstep(clear2,clear2*2.,far)*(1.-(1.-smoothstep(${FALL.ahead[0].toFixed(3)},${FALL.ahead[1].toFixed(3)},aside))*smoothstep(6.,30.,pace));
   float strength=fallHow.y;if(dropKind>.5){strength=fallHow.z;}
-  dropShow=strength*smoothstep(box*.5,box*.36,max(max(abs(away.x),abs(away.z)),abs(away.y)*2.))*smoothstep(.35,.9,far);dropSoft=mix(0.,1.,dropSnow);
+  dropShow=strength*smoothstep(box*.5,box*.36,max(max(abs(away.x),abs(away.z)),abs(away.y)*2.))*room;dropSoft=mix(0.,1.,dropSnow);
  }else if(dropKind<2.5){
   // A drop bursting on the ground: a ring of water that jumps up and is gone.
   float beat=fallWind.w*3.1+dropSeed.y*7.;float life=fract(beat);float turn=floor(beat);vec2 spot=fract(vec2(dropSeed.x,dropSeed.z)+vec2(turn*.618,turn*.377))*32.;
@@ -130,18 +153,18 @@ export class WeatherVisual {
   m.material=material;m.isPickable=false;m.alwaysSelectAsActiveMesh=true;m.doNotSyncBoundingInfo=true;m.setBoundingInfo(new BoundingInfo(new Vector3(-1,-1,-1),new Vector3(1,1,1)));m.alphaIndex=4000;m.setEnabled(false);
  }
  setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
- update(weather:WeatherState,time:number,eye:Vector3,christmas=false,scene?:WeatherScene){
-  const flurries=christmas&&weather.kind!=='rain',snow=weather.kind==='snow'||flurries,intensity=flurries?Math.max(weather.kind==='snow'?weather.intensity:0,CHRISTMAS_FLURRIES*.45):weather.intensity,falling=(snow||weather.kind==='rain')&&intensity>.01;
+ update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
+  const snow=weather.kind==='snow',{intensity}=weather,falling=(snow||weather.kind==='rain')&&intensity>.01;
   const spray=!snow&&scene&&scene.wetness>.25?scene.spray.filter(c=>c.speed>9).slice(0,this.level.cars):[],visible=falling||spray.length>0;
   this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
-  const {near,far,burst}=this.level,share=falling?Math.min(1,.18+.82*intensity):0,wrap=(v:number)=>((v%REPEAT_M)+REPEAT_M)%REPEAT_M,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
+  const {near,far,burst}=this.level,v=scene?.velocity??{x:0,y:0,z:0},pace=fallShare(snow,Math.hypot(v.x,v.y,v.z)),share=falling?Math.min(1,.18+.82*intensity):0,wrap=(v:number)=>((v%REPEAT_M)+REPEAT_M)%REPEAT_M,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
   s.fallEye=[wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0];
   // The pattern of the falling drops comes round every 1,024 s, before the numbers get too large to place a drop finely.
   s.fallWind=[weather.windMps*.45,0,weather.windMps*.2,((time%1024)+1024)%1024];
-  s.fallHow=[snow?1:0,(snow?.95:.5)*(falling?1:0),(snow?.8:.26)*(falling?1:0),snow?0:.5*share];s.fallLight=[l[0],l[1],l[2],0];
-  const g=scene?.ground??{x:0,y:-1e4,z:0},up=scene?.groundUp??{x:0,y:1,z:0},v=scene?.velocity??{x:0,y:0,z:0};s.fallGround=[g.x,g.y,g.z,0];s.fallHowGround=[up.x,up.y,up.z,0];s.fallRise=[v.x,v.y,v.z,0];
+  s.fallHow=[snow?1:0,(snow?.85:.5)*(falling?pace.strength:0),(snow?.7:.26)*(falling?pace.strength:0),snow?0:.5*share];s.fallLight=[l[0],l[1],l[2],0];
+  const g=scene?.ground??{x:0,y:-1e4,z:0},up=scene?.groundUp??{x:0,y:1,z:0};s.fallGround=[g.x,g.y,g.z,0];s.fallHowGround=[up.x,up.y,up.z,0];s.fallRise=[v.x,v.y,v.z,0];
   // The first cards of each kind are drawn; the rest of the kind is skipped by its own piece of the index list.
-  const parts:[number,number][]=[[this.from.near,Math.round(near*share)],[this.from.far,Math.round(far*share)],[this.from.burst,snow?0:Math.round(burst*share)],[this.from.puff,this.throwSpray(spray,time,scene)]];
+  const parts:[number,number][]=[[this.from.near,Math.round(near*share*pace.count)],[this.from.far,Math.round(far*share*pace.count)],[this.from.burst,snow?0:Math.round(burst*share)],[this.from.puff,this.throwSpray(spray,time,scene)]];
   this.active=parts.reduce((n,p)=>n+p[1],0);this.pick(parts);
  }
  private drawn='';

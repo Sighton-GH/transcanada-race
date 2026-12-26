@@ -8,7 +8,7 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { dialectProblems, toGlsl, toWgsl } from '../src/render/look/shader-dialect';
 import * as forestShaders from '../src/render/look/forest-shaders';
 import { HAZE, LAMP_CAPACITY, LIGHT_FUNCTIONS, SceneLight, TUNNEL_CAPACITY, TUNNEL_LAMPS } from '../src/render/look/scene-light';
-import { BARRIER_LOOK, CONCRETE_LOOK, WATER_LOOK, WATER_WAVES, groundSeason, LAND_LOOK, landRegion, LITE_LOOKS, lookLike, ROAD_LOOK, STONE_LOOK } from '../src/render/look/surface-look';
+import { BARRIER_LOOK, CONCRETE_LOOK, groundSeason, LAND_LOOK, landRegion, LITE_LOOKS, lookLike, ROAD_LOOK, STONE_LOOK } from '../src/render/look/surface-look';
 import { EyeAdaptation, EXPOSURE_RANGE, eyeExposure, setExposure } from '../src/render/look/exposure';
 import { tailShare } from '../src/render/vehicle-lights';
 import { headlightNeed, LAMP_LEVELS, NightLights, streetNeed, type LitCar } from '../src/render/look/night-lights';
@@ -25,12 +25,13 @@ import { QUALITY } from '../src/render/quality';
 import type { WorldRoute } from '../src/world/route';
 import { readdirSync, readFileSync } from 'node:fs';
 import { TREE_SHEET, TREE_TABLE } from '../src/render/generated/trees';
+import { WATER_FINISH, WATER_FUNCTIONS, withoutPictures } from '../src/render/look/water';
 import { treePixels } from '../src/render/look/tree-pictures';
 import { fightingFaces, type Face } from './support/fighting-faces';
 import { raceWorld } from './support/ground-tiles';
 
 const emptyScene = () => new Scene(new NullEngine());
-const PARTS: Record<string, string> = { ...Object.fromEntries(Object.entries(forestShaders).filter((e): e is [string, string] => typeof e[1] === 'string')), LIGHT_FUNCTIONS, HAZE, ROAD_LOOK, LAND_LOOK, STONE_LOOK, CONCRETE_LOOK, BARRIER_LOOK, WATER_LOOK, WATER_WAVES, ...WEATHER_PARTS, ...WINDSCREEN_PARTS, ...Object.fromEntries(Object.entries(LITE_LOOKS).map(([k, v]) => ['lite ' + k, v])) };
+const PARTS: Record<string, string> = { ...Object.fromEntries(Object.entries(forestShaders).filter((e): e is [string, string] => typeof e[1] === 'string')), LIGHT_FUNCTIONS, HAZE, ROAD_LOOK, LAND_LOOK, STONE_LOOK, CONCRETE_LOOK, BARRIER_LOOK, WATER_FUNCTIONS, WATER_FINISH, PLAIN_WATER: withoutPictures(WATER_FUNCTIONS + WATER_FINISH), ...WEATHER_PARTS, ...WINDSCREEN_PARTS, ...Object.fromEntries(Object.entries(LITE_LOOKS).map(([k, v]) => ['lite ' + k, v])) };
 
 describe('one shader source for both graphics APIs', () => {
   it('keeps every part to the common language, with no name that either API reserves', () => {
@@ -158,7 +159,7 @@ describe('levels of detail', () => {
     const scene = emptyScene(), visual = new WeatherVisual(scene), rain = { kind: 'rain', intensity: 1, windMps: 4, fog: 0, wetness: 1 } as Parameters<WeatherVisual['update']>[0], at = Vector3.Zero(), last: number[] = [];
     for (const profile of Object.values(QUALITY)) { visual.setQuality(profile); visual.update(rain, 5, at); last.push(visual.count); } for (let i = 1; i < 6; i++) expect(last[i]!).toBeGreaterThan(last[i - 1]!);
     const around = (wetness: number) => ({ origin: at, velocity: { x: 0, y: 0, z: 40 }, ground: at, groundUp: Vector3.Up(), light: [.5, .5, .5] as const, wetness, spray: [{ x: 0, y: 0, z: 0, fx: 0, fy: 0, fz: 1, speed: 40 }] });
-    const clear = { ...rain, kind: 'clear' as const, intensity: 0 }; visual.update(clear, 5, at, false, around(0)); expect(visual.count).toBe(0); visual.update(clear, 5, at, false, around(1)); expect(visual.count).toBe(WEATHER_LEVELS[5]!.puffs);
+    const clear = { ...rain, kind: 'clear' as const, intensity: 0 }; visual.update(clear, 5, at, around(0)); expect(visual.count).toBe(0); visual.update(clear, 5, at, around(1)); expect(visual.count).toBe(WEATHER_LEVELS[5]!.puffs);
     visual.dispose(); scene.dispose();
   });
   it('picks the sharpness of plain rock by the size of a pixel, on a small screen as on a large one', () => {

@@ -22,6 +22,8 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
 import {Constants} from '@babylonjs/core/Engines/constants';
 import type {Material} from '@babylonjs/core/Materials/material';
+import type {MaterialDefines} from '@babylonjs/core/Materials/materialDefines';
+import type {AbstractMesh} from '@babylonjs/core/Meshes/abstractMesh';
 import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import type {Scene} from '@babylonjs/core/scene';
@@ -56,7 +58,7 @@ export const TUNNEL_LAMPS:Readonly<Record<TunnelLining,{readonly gapM:number;rea
 const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
-const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach'] as const;
+const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
 
 /** Everything the plugin sends to the shaders. One per scene. */
 export class SceneLight {
@@ -76,12 +78,16 @@ export class SceneLight {
  glare:Rgb3=[.3,.25,.15];
  /** Haze per metre at the reference height, thinning with height; weather fog lies lower and thicker. */
  hazePerM=1/24000;fogPerM=0;
+ /** How much of the sun the drifting clouds keep from the land under them, 0 to 1, and how far they have drifted, metres (within the pattern's repeat). */
+ cloudShade=0;cloudX=0;cloudZ=0;
  /** Where a low sun gets past the hills (valley-shade.ts). */
  reach:SunReach=[...OPEN_SUN];
  /** Hides the end of the drawn land where there is no far view (1/m, squared falloff); 0 with one. */
  edgePerM=0;
  /** Height the haze is thickest at, scene metres. */
  seaY=0;
+ /** Over the distance, what solid surfaces write into the picture's fourth channel for the shade in hollows (contact-shade.ts); 0 writes none. */
+ distances=0;
  /** 0 dry to 1 soaked. */
  wetness=0;
  /** Position of the floating origin inside the pattern's repeat, and time. */
@@ -121,7 +127,7 @@ export class SceneLight {
  bind(u:UniformBuffer):void{
   const s=this.sunward,set=(name:string,c:Rgb3,w:number)=>u.updateFloat4(name,c[0],c[1],c[2],w);
   u.updateFloat4('slSun',s.x,s.y,s.z,this.wetness);set('slSunColour',this.sun,this.lampCount);set('slSky',this.sky,this.tunnelCount);set('slGround',this.ground,this.edgePerM);
-  set('slHaze',this.haze,this.hazePerM);set('slGlare',this.glare,this.fogPerM);u.updateFloat4('slPlace',this.originX,this.originZ,this.seaY,this.timeS);const r=this.reach;u.updateFloat4('slReach',r[0],r[1],r[2],r[3]);this.bindPicture(u);
+  set('slHaze',this.haze,this.hazePerM);set('slGlare',this.glare,this.fogPerM);u.updateFloat4('slPlace',this.originX,this.originZ,this.seaY,this.timeS);const r=this.reach;u.updateFloat4('slReach',r[0],r[1],r[2],r[3]);u.updateFloat4('slEyes',this.distances,this.cloudShade,this.cloudX,this.cloudZ);this.bindPicture(u);
  }
  bindPicture(u:UniformBuffer):void{u.setTexture('slLamps',this.texture);}
 }
@@ -170,6 +176,15 @@ float slNoise(vec2 p){vec2 i=floor(p);vec2 f=p-i;vec2 u=f*f*(3.-2.*f);
  return mix(mix(slHash(i),slHash(i+vec2(1.,0.)),u.x),mix(slHash(i+vec2(0.,1.)),slHash(i+vec2(1.,1.)),u.x),u.y);}
 // The display's curve, undone with a cubic that stays within half a percent: the exact power is several times dearer.
 vec3 slToLinear(vec3 c){vec3 k=max(c,vec3(0.));return k*(k*(k*.305306+vec3(.682171))+vec3(.012523));}
+// Share of the sun that comes past the hills (valley-shade.ts) and the drifting clouds. The pattern repeats every 4096 m, as the origin does. Close by there is no cloud shade: a car keeps its shadow.
+float slSunReach(vec3 p){
+ float reach=clamp(dot(p,slReach.xyz)+slReach.w,0.,1.);
+ if(slEyes.y>0.){
+  vec2 q=(p.xz+slEyes.zw)*.00153398;float a=sin(q.x*3.+1.7*sin(q.y*2.+.4)+.5);float b=sin(q.y*4.+1.5*sin(q.x*3.-.8)-1.1);float c=sin(q.x*8.-q.y*7.+1.4*sin(q.y*5.+q.x*2.));
+  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*smoothstep(180.,1100.,length(p-slEyeAt)));
+ }
+ return reach;
+}
 vec4 slLampRay(int i,vec3 p){
  vec4 at=texelAt(slLamps,i,0);vec3 to=at.xyz-p;float d2=dot(to,to);float r2=at.w*at.w;
  if(d2>=r2){return vec4(0.,1.,0.,0.);}
@@ -209,8 +224,9 @@ const LAMP_LOOP=(specular:boolean)=>`
 export const HAZE=`
  vec3 slView=slAt-slEyeAt;float slFar=length(slView);vec3 slRayDir=slView/max(.01,slFar);
  float slLow=(slEyeAt.y+slAt.y)*.5-slPlace.z;
- float slThick=slHaze.w*exp(-max(0.,slLow)/1400.);if(slGlare.w>0.){slThick=slThick+slGlare.w*exp(-max(0.,slLow)/420.);}
- float slDepth=slFar*slThick+slFar*slFar*slGround.w*slGround.w;
+ // Clear air takes blue light out of the way and throws it back in, red hardly: a near ridge turns blue, a far one pale. Fog and dust are grey.
+ float slThick=0.;if(slGlare.w>0.){slThick=slGlare.w*exp(-max(0.,slLow)/420.);}
+ vec3 slDepth=vec3(slFar*slThick+slFar*slFar*slGround.w*slGround.w)+vec3(.7,1.,1.55)*(slFar*slHaze.w*exp(-max(0.,slLow)/1400.));
  float slToward=max(0.,dot(slRayDir,slSun.xyz));float slGlow=slToward*slToward;slGlow=slGlow*slGlow;
  vec3 slAir=(slHaze.xyz+slGlare.xyz*(slGlow*slGlow*.75+slGlow*.25))*(.12+.88*slOpen);
  // Without a far view (slGround.w) hills fade into the sky behind them, which is not the horizon's colour higher up: pink hills stood before a dark sky at dusk.
@@ -221,7 +237,9 @@ export const LIGHT_UNIFORMS:readonly string[]=UNIFORMS;
 const EYE='slEyeToken';
 
 class SceneLightPlugin extends MaterialPluginBase {
- constructor(material:Material){super(material,'SceneLight',90,undefined,true,true);}
+ constructor(material:Material){super(material,'SceneLight',90,{SLSOLID:false},true,true);}
+ /** Whether the mesh is drawn solid: only then has its fourth channel nothing to say about how it is blended. */
+ override prepareDefines(defines:MaterialDefines,_scene:Scene,mesh:AbstractMesh):void{(defines as unknown as {SLSOLID:boolean}).SLSOLID=!this._material.needAlphaBlendingForMesh(mesh);}
  override getClassName():string{return 'SceneLightPlugin';}
  override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
  override getSamplers(samplers:string[]):void{samplers.push('slLamps');}
@@ -244,6 +262,7 @@ class SceneLightPlugin extends MaterialPluginBase {
   const code:{[pointName:string]:string}={
    CUSTOM_FRAGMENT_DEFINITIONS:declare+write(LIGHT_FUNCTIONS),
    CUSTOM_FRAGMENT_MAIN_BEGIN:write(`\nslAt=slPositionToken;slEyeAt=${EYE};slOpen=1.;slBore=vec4(0.);if(slSky.w>.5){slOpen=slOpenAt(slAt);}slLampDiffuse=vec3(0.);slLampSpecular=vec3(0.);slF0=vec3(.04);slRough=1.;slShade=1.;slLeaf=0.;slEmit=vec3(0.);slPainted=0.;slRetro=${retro};\n`),
+   CUSTOM_FRAGMENT_MAIN_END:write(`\n#ifdef SLSOLID\n// Leaves thin out at their edge by this very channel (alpha to coverage): there it stays what it is.\nif(slEyes.x>0.&&pictureToken.w>.97){pictureToken.w=1.+slEyes.x/max(.05,length(slAt-slEyeAt));}\n#endif\n`).replaceAll('pictureToken',wgsl?'fragmentOutputs.color':'gl_FragColor'),
   };
   if(pbr)return {...code,
    CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:write(`
@@ -257,7 +276,7 @@ slRough=min(slRough,.3);
 ${LAMP_LOOP(true)}
 #endif
 slLampDiffuse=slLampDiffuse+slBoreLight(slN);
-float slSunIn=slOpen*clamp(dot(slAt,slReach.xyz)+slReach.w,0.,1.);
+float slSunIn=slOpen*slSunReach(slAt);
 // The moon leaves a faint glint on lacquer, not a white spot, however far the eye has opened.
 float slGlint=.03+.97*clamp((slSunColour.y-.045)*4.,0.,1.);
 // Earth and grass in the shade are lit by the sunlit land around them too, or shadows on them close to black. Snow needs none of it: the sky fills its shadows.
@@ -298,7 +317,7 @@ if(slLeaf<.01){slSkyLight=slSkyLight+slHaze.xyz*(.3-.3*slN.y*slN.y);}
 if(slLeaf>.01){float slGrass=1.-smoothstep(.45,.6,slLeaf);slSkyLight=slSkyLight*(1.+.6*slGrass)+slSunColour.xyz*vec3(1.,.93,.76)*(.022+.4*slGrass);}
 float slFacing=dot(slN,slSun.xyz);float slThrough=0.;
 if(slLeaf>0.){float slBack=max(0.,-dot(slV,slSun.xyz));slBack=slBack*slBack*slBack;slThrough=slLeaf*(max(0.,-slFacing)*.42+.1+.55*slBack*slBack);}
-slColour=slPaint*(slSunColour.xyz*((max(0.,slFacing)+slThrough)*slShade*slOpen*clamp(dot(slAt,slReach.xyz)+slReach.w,0.,1.))+slSkyLight*slOpen+slLampDiffuse)+slEmit;${mirror}
+slColour=slPaint*(slSunColour.xyz*((max(0.,slFacing)+slThrough)*slShade*slOpen*slSunReach(slAt))+slSkyLight*slOpen+slLampDiffuse)+slEmit;${mirror}
 ${glow}
 #else
 slColour=slToLinear(color.xyz);

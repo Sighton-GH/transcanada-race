@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { createWeather, stepWeather } from '../src/race/weather';
+import { skyCover } from '../src/race/drive-look';
 import { DAY_CYCLE_S, ReplayRecorder, createCampaign, drawnWeather, importReplay, isChristmas, sampleReplay, setScenery, setTimeOfDay, skyUtcMs, stepCampaign, weatherGrip } from '../src/race';
 import type { CampaignOptions, CampaignState, ReplayFrame, RouteMetadata } from '../src/race';
 import { sceneryLook } from '../src/render/scenery-look';
@@ -39,6 +41,25 @@ describe('scenery changed during a drive', () => {
     setScenery(state, 'christmas'); expect(drawnWeather(state)).toEqual({ ...rain, kind: 'snow' }); expect(state.weather).toEqual(rain);
     setScenery(state, 'season'); expect(drawnWeather(state).kind).toBe('rain');
     const snow = drive({ season: 'winter', initialWeather: 'snow' }); setScenery(snow, 'christmas'); expect(drawnWeather(snow)).toBe(snow.weather);
+  });
+});
+
+describe('the sky and what falls out of it', () => {
+  /** Two hours of the race's own weather, minute by second, as it is drawn. */
+  const hours = (season: 'summer' | 'winter' | 'autumn', scenery: 'season' | 'christmas', seed: number) => {
+    const state = drive({ season }), out: { cover: number; kind: string; falls: number }[] = []; let weather = createWeather(seed, season); if (scenery === 'christmas') setScenery(state, 'christmas');
+    for (let s = 0; s < 7200; s++) { stepWeather(weather, 1, s, season, 'coast'); weather = { ...weather }; const drawn = drawnWeather({ ...state, weather }); out.push({ cover: skyCover(weather), kind: drawn.kind, falls: drawn.kind === 'rain' || drawn.kind === 'snow' ? drawn.intensity : 0 }); }
+    return out;
+  };
+  it('rains and snows only under a closed sky, in every season and at Christmas', () => {
+    let wet = 0; for (const season of ['summer', 'autumn', 'winter'] as const) for (const scenery of ['season', 'christmas'] as const) for (const seed of [3, 8, 21]) for (const { cover, falls, kind } of hours(season, scenery, seed)) { if (falls > 0) { wet++; expect(cover).toBeGreaterThan(.45); } if (scenery === 'christmas') expect(kind).not.toBe('rain'); }
+    expect(wet).toBeGreaterThan(5000);
+  });
+  it('closes and opens by degrees: no step from one second to the next that could be seen', () => {
+    for (const seed of [3, 8, 21]) { const drawn = hours('winter', 'season', seed); for (let i = 1; i < drawn.length; i++) { expect(Math.abs(drawn[i]!.cover - drawn[i - 1]!.cover)).toBeLessThan(.04); expect(Math.abs(drawn[i]!.falls - drawn[i - 1]!.falls)).toBeLessThan(.02); } }
+  });
+  it('is open in clear weather and closed in the weather a drive can begin with', () => {
+    expect(skyCover(createWeather(1, 'winter', 'clear'))).toBe(0); for (const kind of ['rain', 'snow', 'fog'] as const) expect(skyCover(createWeather(1, 'winter', kind))).toBeGreaterThan(.7);
   });
 });
 

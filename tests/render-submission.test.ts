@@ -111,7 +111,8 @@ describe('renderer admission covers cosmetic uploads', () => {
 
   it.each([
     { kind: 'rain', intensity: .55, wetness: .62, elapsedS: 12, wiperActive: true },
-    { kind: 'snow', intensity: .02, wetness: .48, elapsedS: 18, wiperActive: true },
+    { kind: 'snow', intensity: .3, wetness: .48, elapsedS: 18, wiperActive: true },
+    { kind: 'clear', intensity: .02, wetness: .48, elapsedS: 18, wiperActive: false },
     { kind: 'fog', intensity: .4, wetness: .31, elapsedS: 24, wiperActive: false },
   ] as const)('submits $kind car weather through real update/render', ({ kind, intensity, wetness, elapsedS, wiperActive }) => {
     const h = fixture();

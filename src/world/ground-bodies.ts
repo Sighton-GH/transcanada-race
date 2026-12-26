@@ -123,8 +123,9 @@ export class GroundBodies {
       const formation = y - FORMATION_M;
       if (flags & CAP) { r.cap = Math.min(r.cap, formation + cutRise(d)); r.low = Math.min(r.low, formation + wallRise(d)); }
       if (flags & SUPPORT) {
-        // The end of an embankment (at a bridge) falls at 1:1.5 toward the span.
-        r.support = Math.max(r.support, formation - (over > 0 && beside <= 0 ? Math.max(0, d - .5) / 1.5 : fillFall(d)));
+        // The end of an embankment (at a bridge) falls at 1:1.5 toward the span, and round its corners in a cone from the one slope to the other.
+        const side = fillFall(d), front = over > 0 ? over / (over + Math.max(0, beside)) : 0;
+        r.support = Math.max(r.support, formation - (front ? side + (Math.max(0, d - .5) / 1.5 - side) * front : side));
         if (d <= 1) r.foot = Math.min(r.foot, formation);
         r.edge = Math.min(r.edge, over > 0 ? d : Math.abs(d));
       }

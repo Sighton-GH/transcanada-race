@@ -7,17 +7,20 @@ import {crossSection,undividedSection} from '../../world/carriageway';
 import {oppositeAt,medianAt} from '../../world/medians';
 import type {TilePlanting} from '../roadside-trees';
 import {insideInterchangeArea} from '../../world/interchanges';
+import {hasRoadLinks,onLinkPavement} from '../../world/road-links';
 import {nearHighwayStructure} from '../../world/highway-structures';
 import {onStationGround} from '../../world/fuel-stations';
 import {nearBuilding} from '../../world/roadside-buildings';
 
 /** Strips a tile (left, right, median), points across a strip, and metres between rows. */
-export const VERGE_STRIPS=3,VERGE_COLUMNS=6,VERGE_ROW_M=6;
-/** Distance of the points of a row from the gravel's edge, metres. */
-export const VERGE_OFFSETS_M=[.15,1.4,3.4,6.6,11.5,18] as const;
+export const VERGE_STRIPS=3,VERGE_COLUMNS=10,VERGE_ROW_M=6;
+/** Distance of the points of a row from the gravel's edge, metres. The last ones carry the grass on up the slope, where it thins out to nothing (verge.ts): it used to end in a line 18 m off. */
+export const VERGE_OFFSETS_M=[.15,1.4,3.4,6.6,11.5,16,21,27,34,42] as const;
+/** Grass keeps this far off the pavement of a ramp or crossroad, metres; their banks are as green as the highway's. */
+const RAMP_MARGIN_M=1.3;
 /** `bare`: mapped ground no grass grows on, such as a street or a parking lot. */
 export function vergeStrips(options:Omit<TilePlanting,'cardsPerTree'|'drops'>,bare?:(x:number,z:number)=>boolean):Float32Array{
- const {route,sampler,anchor,interval}=options,rows=Math.max(2,Math.floor((interval[1]-interval[0])/VERGE_ROW_M)+1),out=new Float32Array(VERGE_STRIPS*rows*VERGE_COLUMNS*3).fill(NaN);
+ const {route,sampler,anchor,interval}=options,rows=Math.max(2,Math.floor((interval[1]-interval[0])/VERGE_ROW_M)+1),out=new Float32Array(VERGE_STRIPS*rows*VERGE_COLUMNS*3).fill(NaN),links=hasRoadLinks(route);
  for(let r=0;r<rows;r++){
   const station=Math.min(interval[0]+r*VERGE_ROW_M,Math.min(interval[1],route.length)),p=route.sample(station),cos=Math.cos(p.heading),sin=Math.sin(p.heading),two=route.hasOppositeCarriageway(station);
   if(p.structure==='bridge'||p.structure==='tunnel')continue;
@@ -27,7 +30,7 @@ export function vergeStrips(options:Omit<TilePlanting,'cardsPerTree'|'drops'>,ba
    const y=hit.height+anchor.y;if(options.inLocalWater?.(x,z,y)||bare?.(x,z))return false;
    // On the inside of a bend the outer points can come round to the road again.
    if(column>2){const at=route.project(x,z,station,200);if(at.distance<Math.abs(lateral)*.72)return false;}
-   if(insideInterchangeArea(route,station,lateral,1)||onStationGround(route,station,lateral,1)||nearHighwayStructure(route,x,z,1)||(options.buildings?.length&&nearBuilding(options.buildings,x,z,.4))||options.osm?.waterAt(station,lateral))return false;
+   if((links?onLinkPavement(route,station,lateral,RAMP_MARGIN_M):insideInterchangeArea(route,station,lateral,1))||onStationGround(route,station,lateral,1)||nearHighwayStructure(route,x,z,1)||(options.buildings?.length&&nearBuilding(options.buildings,x,z,.4))||options.osm?.waterAt(station,lateral))return false;
    out.set([x,y,z],((strip*rows+r)*VERGE_COLUMNS+column)*3);return true;
   };
   for(const strip of [0,1]){
