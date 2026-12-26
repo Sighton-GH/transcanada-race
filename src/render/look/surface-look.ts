@@ -262,8 +262,10 @@ float lane=floor((at.x-1.82)/3.7);float inLane=fract((at.x-1.82)/3.7)*3.7-1.85;f
  land:`
 {
  vec2 place=slAt.xz+slPlace.xy;float away=length(slAt-slEyeAt);vec3 n=normalToken;vec4 lump=tex2(lookNoise,place/171.);
- float straw=clamp(lookNature.x+(lump.w-.5)*.6,0.,1.);float steep=1.-abs(dot(n,lookUp.xyz))+(lump.y-.5)*.12-lookNature.w*.075-lookNature.y*.03;float bare=smoothstep(.16,.32,steep);
- lkGrain=(.62+.62*lump.x)*(.3+.7*slLumaToken);vec3 tone=mix(vec3(.07,.1,.026),vec3(.27,.215,.108),straw)*(.9*lkGrain);tone=mix(tone,vec3(.09,.066,.038),lookNature.y*smoothstep(.4,.6,lump.z)*.7);
+ // On simple ground there is no meadow texture to supply green blades.
+ // Keep humid regions green and retain the dry end of the regional blend.
+ float straw=clamp(lookNature.x*lookNature.x+(lump.w-.5)*.5,0.,1.);float steep=1.-abs(dot(n,lookUp.xyz))+(lump.y-.5)*.12-lookNature.w*.075-lookNature.y*.03;float bare=smoothstep(.16,.32,steep);
+ lkGrain=(.62+.62*lump.x)*(.3+.7*slLumaToken);vec3 tone=mix(vec3(.043,.115,.025),vec3(.27,.215,.108),straw)*(.9*lkGrain);tone=mix(tone,vec3(.09,.066,.038),lookNature.y*smoothstep(.4,.6,lump.z)*.7);
  tone=mix(tone,vec3(.3,.16,.05),lookNature.z*smoothstep(.45,.75,lump.w)*.4);
  vec3 spread=fwidth(slAt);float grain=max(spread.x,max(spread.y,spread.z));
  vec3 stone=lookRock3.xyz*(.5+.9*lump.x)*.27;if(bare>.02){vec2 face=place;if(abs(n.x)>abs(n.z)){if(abs(n.x)>.45){face=vec2(place.y,-slAt.y);}}else{if(abs(n.z)>.45){face=vec2(place.x,-slAt.y);}}
