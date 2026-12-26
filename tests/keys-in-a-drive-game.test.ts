@@ -74,8 +74,9 @@ it('has tried every key that a player can press', () => {
 
 it('refuels from the truck that the Support key calls, on the move, and takes the money', async () => {
   await alone(22); driver(game, 22, () => 5.4, undefined, true); car().fuelL = 12; game.campaign.wallet.credits = 5000;
-  await game.action('service'); await drive(game, 120 * 150, () => ['complete', 'cancelled'].includes(car().service.phase));
-  expect(car().service.phase).toBe('complete'); expect(car().fuelL).toBeGreaterThan(40); expect(game.campaign.wallet.credits).toBeLessThan(5000); expect(car().speedMps).toBeGreaterThan(15);
+  let had = 12, onTheMove = 0; await game.action('service');
+  await drive(game, 120 * 150, () => { if (car().speedMps > 15) onTheMove += car().fuelL - had; had = car().fuelL; return ['complete', 'cancelled'].includes(car().service.phase); });
+  expect(car().service.phase).toBe('complete'); expect(car().fuelL).toBeGreaterThan(40); expect(game.campaign.wallet.credits).toBeLessThan(5000); expect(onTheMove).toBeGreaterThan(20);
   expect(made.toasts.some(line => /^Full: \d+ litres for \$/.test(line))).toBe(true);
   expect(made.errors).toEqual([]); await game.dispose();
 }, 120_000);

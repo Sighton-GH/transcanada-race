@@ -17,7 +17,9 @@ beforeEach(async () => {
   vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into: any) => into.fill(20261226));
   if (!game) { localStorage.clear(); made = await realGame(); game = made.game; }
 }, 60_000);
-const choices = () => [...document.querySelectorAll<HTMLSelectElement>('.dialog select')];
+const choices = () => [...document.querySelectorAll<HTMLSelectElement | HTMLInputElement>('.dialog select, .dialog input')];
+/** What a player can answer: every line of a list, and a few numbers where one is typed. */
+const answersOf = (field: HTMLSelectElement | HTMLInputElement) => field instanceof HTMLSelectElement ? [...field.options].filter(o => !o.disabled).map(o => o.value) : ['', '80', '200'];
 async function begin(answers: Record<string, string>, carId?: string) {
   if (game.mode === 'driving') await game.action('pause'); if (game.mode !== 'menu') await game.action('home');
   if (carId) await game.action('select-car', carId); await game.action('new');
@@ -40,17 +42,20 @@ it.each(VEHICLES.map(v => v.id))('%s pulls away, keeps to a straight road, and s
 }, 60_000);
 
 it('begins a drive with every answer to every question, as asked, and can save it', async () => {
-  await game.action('pause'); await game.action('home'); await game.action('new'); const asked = choices().map(field => [field.id, [...field.options].filter(o => !o.disabled).map(o => o.value)] as const); await game.action('close');
-  expect(asked.map(([id]) => id)).toEqual(expect.arrayContaining(['start-mode', 'start-season', 'start-difficulty', 'start-weather', 'start-scenery', 'start-time']));
-  const told: Record<string, () => unknown> = { 'start-mode': () => game.campaign.mode, 'start-season': () => game.campaign.season, 'start-difficulty': () => game.campaign.pursuit.difficulty, 'start-weather': () => game.campaign.weather.kind, 'start-scenery': () => game.campaign.scenery ?? 'season', 'start-time': () => game.campaign.timeOfDay?.mode ?? 'clock' };
+  await game.action('pause'); await game.action('home'); await game.action('new'); const asked = choices().map(field => [field.id, answersOf(field)] as const); await game.action('close');
+  expect(asked.map(([id]) => id)).toEqual(expect.arrayContaining(['start-mode', 'start-season', 'start-difficulty', 'start-weather', 'start-scenery', 'start-time', 'start-speed']));
+  const told: Record<string, () => unknown> = { 'start-mode': () => game.campaign.mode, 'start-season': () => game.campaign.season, 'start-difficulty': () => game.campaign.pursuit.difficulty, 'start-weather': () => game.campaign.weather.kind, 'start-scenery': () => game.campaign.scenery ?? 'season', 'start-time': () => game.campaign.timeOfDay?.mode ?? 'clock',
+    'start-speed': () => game.vehicle.limiterEnabled ? String(Math.round(game.vehicle.limiterTargetMps * 3.6)) : '' };
+  // A question added to this screen needs a line above: what the game does with its answer.
+  expect(asked.map(([id]) => id).filter(id => !told[id])).toEqual([]);
   // One drive after another, each with the next answer to every question, until every answer has been given.
   const most = Math.max(...asked.map(([, values]) => values.length));
   for (let i = 0; i < most; i++) {
     const answers = Object.fromEntries(asked.map(([id, values]) => [id, values[i % values.length]!]));
     // Christmas is always winter, and its rain falls as snow.
     const christmas = answers['start-scenery'] === 'christmas'; if (christmas) delete answers['start-season'];
-    await begin(answers); const seen = Object.fromEntries(Object.entries(answers).filter(([id]) => told[id]).map(([id]) => [id, told[id]!()]));
-    const want = Object.fromEntries(Object.entries(answers).filter(([id]) => told[id])); if (christmas && want['start-weather'] === 'rain') want['start-weather'] = 'snow'; expect(seen).toEqual(want);
+    await begin(answers); const seen = Object.fromEntries(Object.keys(answers).map(id => [id, told[id]!()]));
+    const want: Record<string, string> = { ...answers }; if (christmas && want['start-weather'] === 'rain') want['start-weather'] = 'snow'; expect(seen).toEqual(want);
     game.input.sample = () => ({ ...held, throttle: 1 }); await drive(game, 120 * 6); expect(game.mode, game.pauseReason).toBe('driving');
     const saved = await decodeSave<any>(made.store.current!); expect(saved.campaign.mode).toBe(game.campaign.mode); expect(saved.campaign.season).toBe(game.campaign.season); expect(made.errors, JSON.stringify(answers)).toEqual([]);
   }

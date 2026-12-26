@@ -40,6 +40,8 @@ function standIn(canvas: HTMLCanvasElement, books: Books): any {
   for (const name of ['uniform1f', 'uniform2f', 'uniform3f', 'uniform4f']) own[name] = (_: unknown, ...v: number[]) => check(name, Float32Array.from(v));
   for (const name of ['uniform1fv', 'uniform2fv', 'uniform3fv', 'uniform4fv']) own[name] = (_: unknown, v: any) => check(name, v);
   for (const name of ['uniformMatrix2fv', 'uniformMatrix3fv', 'uniformMatrix4fv']) own[name] = (_: unknown, __: boolean, v: any) => check(name, v);
+  // The parts of a car are posed by a picture of numbers (render/skin): they are read in the same way.
+  for (const name of ['texImage2D', 'texSubImage2D']) own[name] = (...all: any[]) => { for (const data of all) check(name, data); };
   // Everything else is taken and forgotten.
   return new Proxy(own, { get: (target, key) => key in target || typeof key === 'symbol' ? target[key] : target[key] = () => undefined });
 }

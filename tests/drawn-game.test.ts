@@ -28,6 +28,8 @@ function level(quality: string) { game.settings.quality = quality; game.applySet
 function sound(what: string) {
   const { books, errors } = made, { camera } = game.renderer, o = game.physics.origin, v = game.vehicle.position, eye = camera.globalPosition;
   expect(errors, what).toEqual([]); expect(books.missing, what).toEqual([]); expect(books.notANumber, what).toEqual([]);
+  // A thing placed at no number is left out of the picture without a word, so it never gets as far as the card.
+  expect(game.renderer.scene.meshes.filter((mesh: any) => mesh.isEnabled() && mesh.getWorldMatrix().m.some((n: number) => !Number.isFinite(n))).map((mesh: any) => mesh.name), what).toEqual([]);
   if (game.mode === 'driving') { const away = Math.hypot(eye.x - (v.x - o.x), eye.y - (v.y - o.y), eye.z - (v.z - o.z)); expect(away, `${what}: camera ${away.toFixed(1)} m from the car`).toBeLessThan(20); }
 }
 /** Drawing calls and triangles a frame. */
@@ -35,7 +37,7 @@ async function cost(frames = 4) { const { books } = made, calls = books.draws, t
 
 it('draws a drive on every graphics level, a richer one with more in it', async () => {
   await begin(); await at(100_000); let last = 0;
-  for (const quality of LEVELS) { level(quality); await made.draw(12); sound(quality); const { triangles, calls } = await cost(); expect(calls, quality).toBeGreaterThan(20); expect(triangles, `${quality} after ${last}`).toBeGreaterThan(last); last = triangles; }
+  for (const quality of LEVELS) { level(quality); await made.draw(12); sound(quality); const { triangles, calls } = await cost(); expect(calls, quality).toBeGreaterThan(20); expect(triangles, `${quality} after ${last}`).toBeGreaterThan(last * 1.05); last = triangles; }
 }, 60_000);
 
 const LOOKS = [['spring', 'rain', 'day'], ['summer', 'clear', 'night'], ['summer', 'fog', 'day'], ['autumn', 'rain', 'night'], ['winter', 'snow', 'day'], ['christmas', 'clear', 'night'], ['winter', 'snow', 'night'], ['spring', 'clear', 'day']] as const;
