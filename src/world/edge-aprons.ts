@@ -29,33 +29,51 @@ function tooSteep(a: Corner, b: Corner, c: Corner): boolean {
 /** Slopes for the open edges of the pavement and of the ground itself, down to what lies beside them. */
 export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurface): ApronSurface {
   const sheets = [...pavement, ground];
-  const corners: Corner[] = [], byPlace = new Map<string, number>(), sides = new Map<number, { a: number; b: number; count: number; inX: number; inZ: number }>();
+  const corners: Corner[] = [], byPlace = new Map<string | number, number>();
+  // Link incident edges by their lower vertex. A short adjacency list avoids
+  // allocating a hash entry and an object for every interior triangle side.
+  const capacity = sheets.reduce((n, s) => n + s.indices.length, 0);
+  const first = new Uint32Array(sheets.reduce((n, s) => n + s.positions.length / 3, 0));
+  const next = new Uint32Array(capacity), start = new Uint32Array(capacity), end = new Uint32Array(capacity);
+  const face = new Int32Array(capacity);
+  let count = 0;
+  function add(a: number, b: number, opposite: number): void {
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    for (let i = first[lo]! - 1; i >= 0; i = next[i]! - 1) {
+      if (start[i] === hi || end[i] === hi) { face[i] = -1; return; }
+    }
+    next[count] = first[lo]!; first[lo] = count + 1;
+    start[count] = a; end[count] = b; face[count++] = opposite;
+  }
   for (const { positions: p, indices } of sheets) {
     const own = new Int32Array(p.length / 3).fill(-1);
     const corner = (v: number) => {
       if (own[v]! >= 0) return own[v]!;
-      const x = p[v * 3]!, y = p[v * 3 + 1]!, z = p[v * 3 + 2]!, key = `${Math.round(x * WELD)},${Math.round(y * WELD)},${Math.round(z * WELD)}`; let at = byPlace.get(key);
+      const x = p[v * 3]!, y = p[v * 3 + 1]!, z = p[v * 3 + 2]!, ix = Math.round(x * WELD), iy = Math.round(y * WELD), iz = Math.round(z * WELD);
+      // Pack 18 + 16 + 18 bits exactly for local tile coordinates.
+      const key = Math.abs(ix) < 131072 && Math.abs(iz) < 131072 && Math.abs(iy) < 32768
+        ? (ix * 65536 + iy) * 262144 + iz : `${ix},${iy},${iz}`;
+      let at = byPlace.get(key);
       if (at === undefined) { at = corners.length; corners.push({ x, y, z, ox: 0, oz: 0 }); byPlace.set(key, at); }
       return own[v] = at;
     };
     for (let i = 0; i + 2 < indices.length; i += 3) {
-      const t = [corner(indices[i]!), corner(indices[i + 1]!), corner(indices[i + 2]!)] as const; if (t[0] === t[1] || t[1] === t[2] || t[2] === t[0] || tooSteep(corners[t[0]]!, corners[t[1]]!, corners[t[2]]!)) continue;
-      const inX = (corners[t[0]]!.x + corners[t[1]]!.x + corners[t[2]]!.x) / 3, inZ = (corners[t[0]]!.z + corners[t[1]]!.z + corners[t[2]]!.z) / 3;
-      for (const [a, b] of [[t[0], t[1]], [t[1], t[2]], [t[2], t[0]]] as const) {
-        const key = Math.min(a, b) * 4194304 + Math.max(a, b), side = sides.get(key); if (side) side.count++; else sides.set(key, { a, b, count: 1, inX, inZ });
-      }
+      const a = corner(indices[i]!), b = corner(indices[i + 1]!), c = corner(indices[i + 2]!);
+      if (a === b || b === c || c === a || tooSteep(corners[a]!, corners[b]!, corners[c]!)) continue;
+      add(a, b, c); add(b, c, a); add(c, a, b);
     }
   }
   const edges: { a: number; b: number; ox: number; oz: number }[] = [];
-  for (const { a, b, count, inX, inZ } of sides.values()) {
-    if (count !== 1) continue;
+  for (let i = 0; i < count; i++) {
+    if (face[i]! < 0) continue;
+    const a = start[i]!, b = end[i]!, inside = corners[face[i]!]!, inX = inside.x, inZ = inside.z;
     const p = corners[a]!, q = corners[b]!, dx = q.x - p.x, dz = q.z - p.z, long = Math.hypot(dx, dz); if (long < .02) continue;
     const s = (inX - p.x) * dz - (inZ - p.z) * dx > 0 ? -1 : 1, ox = s * dz / long, oz = -s * dx / long;
     edges.push({ a, b, ox, oz }); for (const c of [p, q]) { c.ox += ox; c.oz += oz; }
   }
   const all = new SurfaceSampler(sheets, 16), paved = new SurfaceSampler(pavement, 16);
   /** Height of what a wheel would stand on just past the edge, if that lies lower but not a wall's height lower. */
-  const beyond = (x: number, y: number, z: number) => { const at = all.sample(x, z, y - 60, y + .3)?.height; return at === undefined || y - at > EDGE_WALL_M ? undefined : at; };
+  const beyond = (x: number, y: number, z: number) => { const at = all.sampleHeight(x, z, y - 60, y + .3); return at === undefined || y - at > EDGE_WALL_M ? undefined : at; };
   const drops = ({ a, b, ox, oz }: { a: number; b: number; ox: number; oz: number }) => {
     const p = corners[a]!, q = corners[b]!, n = Math.min(6, Math.max(2, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 2)));
     for (let k = 0; k <= n; k++) { const t = .04 + .92 * k / n, y = p.y + (q.y - p.y) * t, at = beyond(p.x + (q.x - p.x) * t + ox * LOOK_M, y, p.z + (q.z - p.z) * t + oz * LOOK_M); if (at !== undefined && y - at > EDGE_STEP_M) return true; }
@@ -70,14 +88,14 @@ export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurfa
     let out = TIGHT_M, y = at.y - .4;
     for (let d = LOOK_M; d <= LEAST_M + EDGE_WALL_M * RUN; d += .15) {
       const x = at.x + ox * d, z = at.z + oz * d, h = beyond(x, at.y, z); if (h === undefined) break;
-      out = d; y = h; if (d >= LEAST_M && at.y - (d - LEAST_M) / RUN <= h || paved.sample(x, z, at.y - EDGE_WALL_M, at.y + .3)) break;
+      out = d; y = h; if (d >= LEAST_M && at.y - (d - LEAST_M) / RUN <= h || paved.sampleHeight(x, z, at.y - EDGE_WALL_M, at.y + .3) !== undefined) break;
     }
     const v = positions.length / 3; positions.push(at.x, at.y - TOP_M, at.z, at.x + ox * out, Math.min(y, at.y) - BURY_M, at.z + oz * out); tops.set(c, v); if (out === TIGHT_M) tight.add(v); return v;
   };
   /** Whether the slope between two corners would lie on another road beside this one. */
   const overRoad = (p: number, q: number) => {
     const at = (v: number, k: number) => positions[v * 3 + k]!, mix = (k: number, along: number, out: number) => (at(p, k) * (1 - along) + at(q, k) * along) * (1 - out) + (at(p + 1, k) * (1 - along) + at(q + 1, k) * along) * out, n = Math.max(2, Math.ceil(Math.hypot(at(q, 0) - at(p, 0), at(q, 2) - at(p, 2)) / .7));
-    for (let a = 0; a <= n; a++) for (const out of [.1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.08]) { const y = mix(1, a / n, out), road = paved.sample(mix(0, a / n, out), mix(2, a / n, out), y - EDGE_WALL_M, y + .08)?.height; if (road !== undefined) return true; }
+    for (let a = 0; a <= n; a++) for (const out of [.1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.08]) { const y = mix(1, a / n, out), road = paved.sampleHeight(mix(0, a / n, out), mix(2, a / n, out), y - EDGE_WALL_M, y + .08); if (road !== undefined) return true; }
     return false;
   };
   const open = edges.filter(drops).map(edge => ({ edge, p: slope(edge.a), q: slope(edge.b) }));
