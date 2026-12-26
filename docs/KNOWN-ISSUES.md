@@ -4,7 +4,7 @@
 
 ## Vehicle art review remains open
 
-The Atlas front wheel still shows a thin crescent beyond the brake disc. Inspect the arch returns and steering clearance from below before changing that space. The intake surround stands above the original body skin. Check the roof, seat, shoulder belts and pedals across all shapes. Rival colours track paint but helmet patterns still share the same ridge. Moving traffic, full-field timing, hardware WebGPU and route-wide visual acceptance remain open.
+The Atlas front wheel still shows a thin crescent beyond the brake disc. Inspect the arch returns and steering clearance from below before changing that space. The recessed Atlas intake needs a moving inspection. Check the roof, seat, shoulder belts and pedals across all shapes. Rival helmets have individual panel layouts. Check readability at speed. Moving traffic, full-field timing, hardware WebGPU and route-wide visual acceptance remain open.
 
 ## Race and Freeplay — hardware and long drives
 

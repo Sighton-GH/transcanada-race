@@ -4,7 +4,7 @@
 
 ## Aca Police and driver art
 
-G06, G11, G22. Aca Police uses an original twin-peak shield and teal stripe. The player, road drivers and motorcycle rider use a ring-built helmet with inset visor facets. Player gestures follow steering and braking unless reduced motion is on. The fixed vehicle comparison is documented in VEHICLE-ART.md. Development evidence covers isolated WebGL2 views only.
+G06, G11, G22. Aca Police uses an original twin-peak shield and teal stripe. The player, road drivers and motorcycle rider use a ring-built helmet with inset visor facets. Player gestures follow steering and braking unless reduced motion is on. The fixed vehicle comparison is documented in VEHICLE-ART.md. Rival helmet layouts follow roster IDs. The player, rivals and visible road drivers have steering and braking poses. Full visual and performance acceptance remains open.
 
 ## Race and Freeplay, 26 December 2026
 
