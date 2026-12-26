@@ -43,6 +43,7 @@ import { LandCells } from '../world/land-cells';
 import { stallLimited, withoutWaiting } from '../world/steady-fetch';
 import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
+import { ferryBasin } from '../world/ferry-terminal';
 import { edgeAprons } from '../world/edge-aprons';
 import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
@@ -355,6 +356,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   const extra = addHighwayStructures(route, anchor, interval, road, terrain, made.approaches);
   mark?.('highway-structures:end');
   yield;
+  const berth = tile.startChainage === 0 ? ferryBasin(route, anchor, terrain.mesh.positions) : undefined;
   addAprons([road, shoulder], terrain);
   mark?.('aprons:end');
   yield;
@@ -366,7 +368,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   const rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],
-    ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage]).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
+    ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage], berth).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
   for (const [kind, surface, visualOnly] of runtime) {
     if (!surface.indices.length || leases.some(lease => lease.kind === kind)) continue;
@@ -378,9 +380,9 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
 }
 
 /** Water under bridges (water-crossings.ts) and rivers beside the road (canyon-scenery.ts), one surface per tone. */
-function waterSurfacesOfTile(route: WorldRoute, crossings: readonly WaterCrossing[], frame: LocalFrame, anchor: Vec3, interval: readonly [number, number]): Array<{ tone: string; positions: Float32Array; indices: Uint32Array; uvs: number[] }> {
+function waterSurfacesOfTile(route: WorldRoute, crossings: readonly WaterCrossing[], frame: LocalFrame, anchor: Vec3, interval: readonly [number, number], berth?: ReturnType<typeof ferryBasin>): Array<{ tone: string; positions: Float32Array; indices: Uint32Array; uvs: number[] }> {
   const scenery = sceneryFor(route.id);
-  const all = [...waterSurfacesForTile(crossings, interval, route, frame, anchor), ...(scenery ? riverSurfacesForTile(scenery, route, frame, anchor, interval) : [])];
+  const all = [...(berth ? [berth] : []), ...waterSurfacesForTile(crossings, interval, route, frame, anchor), ...(scenery ? riverSurfacesForTile(scenery, route, frame, anchor, interval) : [])];
   const byTone = new Map<string, { positions: Float32Array; indices: Uint32Array; uvs: number[] }>();
   for (const surface of all) { const had = byTone.get(surface.tone); byTone.set(surface.tone, had ? joinSurfaces(had, surface) : surface); }
   return [...byTone.entries()].map(([tone, surface]) => ({ tone, ...surface }));

@@ -3,9 +3,25 @@ import { startGridSlots } from '../src/ai/start-grid';
 import { buildFerryTerminal, ferryBoxes, ferryLot, ferryPaint, ferrySolids, START_LINE_M } from '../src/world/ferry-terminal';
 import { ThingBuilder } from '../src/world/land-things';
 import { frameAt } from '../src/world/interchanges';
-import { raceWorld } from './support/ground-tiles';
+import { SurfaceSampler } from '../src/world/surface-sampler';
+import { drawnTiles, raceWorld } from './support/ground-tiles';
 
 describe('G03/G10 Horseshoe Bay', () => {
+  it('floats the ferry above the bed in the installed tile', async () => {
+    const { race, tiles } = await drawnTiles([[0, 50]]), tile = tiles[0]!;
+    const route = race.sections[0]!.world.route, move = route.frame.transformTo(race.route.frame);
+    const terrain = new SurfaceSampler(tile.surfaces.filter(s => s.kind === 'terrain'), 16);
+    const water = new SurfaceSampler(tile.surfaces.filter(s => s.kind === 'water-sea'), 16);
+    const f = frameAt(route, 0);
+    for (const along of [-235, -185, -135]) {
+      const p = move.point({ x: f.x + along * f.tx - 43 * f.nx, z: f.z + along * f.tz - 43 * f.nz, y: f.y });
+      const x = p.x - tile.anchor.x, z = p.z - tile.anchor.z;
+      const sea = water.sampleHeight(x, z)!;
+      expect(Number.isFinite(sea)).toBe(true);
+      expect(terrain.sampleHeight(x, z)).toBeLessThan(sea - 1.5);
+    }
+  }, 120_000);
+
   it('leaves the grid free and paints each bracket in its own lane', async () => {
     const race = await raceWorld(), route = race.sections[0]!.world.route;
     const slots = startGridSlots(route, 0), paint = ferryPaint(route, [0, 500], { x: 0, y: 0, z: 0 }, 0);

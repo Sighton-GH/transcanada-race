@@ -13,6 +13,8 @@ import { frameAt, type InterchangePaint, type Vec } from './interchanges';
 import { FACE, type Rgb, type ThingBuilder } from './land-things';
 import { highwaySide, type GroupPlan, type LinkRow } from './road-links';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
+import { SEA_ABOVE_ELLIPSOID_M } from './land-seasons';
+import type { WaterSurface } from './water-crossings';
 import type { WorldRoute } from './route';
 
 export const FERRY_ROUTE_ID = 'nrn-bc-hope-offline-v1';
@@ -25,7 +27,7 @@ const APRON_M = 104, SLOPE_FROM_M = 58, APRON_FALL_M = 4.4;
 /** The covered ramp that traffic for the ferry drives into. */
 export const LOADING_HALL = { frontM: 17, backM: -16, highM: 6.4 } as const;
 /** The sea below the ellipsoid's height here, as the far water has it (land-seasons.ts). */
-const SEA_HEIGHT_M = -17;
+const SEA_HEIGHT_M = -SEA_ABOVE_ELLIPSOID_M;
 /** Bow of the ferry, its length and the middle of its berth to the left of the road's line. */
 const SHIP = { bowM: -122, lengthM: 128, lateralM: -43, halfBeamM: 12.6 } as const;
 const STEP_M = 5;
@@ -40,6 +42,32 @@ function place(route: WorldRoute, along: number, d: number): { x: number; z: num
 const lotWidth = (s: number) => s <= FULL_M ? LANES * LANE_M + 1.2 : Math.max(NARROW_M, LANES * LANE_M + 1.2 - (LANES * LANE_M + 1.2 - NARROW_M) * (s - FULL_M) / (LOT_END_M - FULL_M));
 /** Fall of the apron behind the road's beginning, eased at both ends. */
 const fall = (along: number) => { const t = Math.max(0, Math.min(1, (-along - SLOPE_FROM_M) / (APRON_M - SLOPE_FROM_M))); return APRON_FALL_M * t * t * (3 - 2 * t); };
+
+/** The coarse hillside continues straight through the mapped berth.
+ * Recess only the ground behind the loading apron. The same datum that
+ * places the hull defines the waterline, even after a section transform. */
+export function ferryBasin(route: WorldRoute, anchor: Readonly<{ x: number; y: number; z: number }>, ground: Float32Array): WaterSurface | undefined {
+  if (!ferryLot(route)) return;
+  const f = frameAt(route, 0), first = route.sample(0);
+  const water = first.y + SEA_HEIGHT_M - first.height - anchor.y;
+  const left = SHIP.lateralM - SHIP.halfBeamM - 13;
+  for (let i = 0; i < ground.length; i += 3) {
+    const x = ground[i]! + anchor.x - f.x, z = ground[i + 2]! + anchor.z - f.z;
+    const back = -x * f.tx - z * f.tz, side = x * f.nx + z * f.nz;
+    const edge = Math.min(back - APRON_M, 390 - back, side - left + 14, 100 - side);
+    if (edge <= 0) continue;
+    const share = Math.min(1, edge / 14);
+    ground[i + 1] = ground[i + 1]! - Math.max(0, ground[i + 1]! - water + 3) * share;
+  }
+  const positions: number[] = [], indices: number[] = [], uvs: number[] = [];
+  // The seaward end overlaps the open bay. The shore clips the other sides.
+  for (const along of [-470, -98]) for (const side of [left - 24, 270]) {
+    const p = place(route, along, side);
+    positions.push(p.x - anchor.x, water, p.z - anchor.z); uvs.push(p.x / 8, p.z / 8);
+  }
+  indices.push(0, 2, 1, 1, 2, 3);
+  return { tone: 'sea', positions: Float32Array.from(positions), indices: Uint32Array.from(indices), uvs };
+}
 
 const cache = new WeakMap<WorldRoute, GroupPlan | null>();
 /** The lot and the apron as a mapped road, or null on any other route. */
