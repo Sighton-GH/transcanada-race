@@ -419,7 +419,7 @@ export class GameRenderer {
    {const water=SceneWater.of(this.scene),air=this.atmosphere;water.look(p.lat,p.lon,p.height+17,up,look==='winter'||look==='christmas'?1:0,w.kind==='rain'?w.intensity:0,this.light,this.whiteness,(lat,lon)=>air.landHeight(lat,lon));}
    // Snow lies down to the season's own line, and settles while it snows (the weather keeps how wet or white the road has become).
    const fallen=w.kind==='snow'?Math.min(.92,w.wetness*1.1+w.intensity*1.3):0;forest.setUp(up);this.world.snow.setHeight(snowLineM(look,p.lon,p.lat),pos,p.height+17,up);this.world.snow.setFallen(fallen);this.whiteness=Math.max(fallen,snowCover(look,p.height+17,p.lon,.5,0,p.lat));forest.setSnowfall(fallen);
-   forest.update(eye,this.origin,pos,this.mode==='chase'||this.mode==='watch'||this.mode==='menu',campaign.elapsedS,Math.min(1,.3+w.intensity*(w.kind==='clear'?.2:.6)),this.sunward);}}
+   forest.update(eye,this.origin,pos,this.mode==='chase'||this.mode==='watch'||this.mode==='menu',campaign.elapsedS,Math.min(1,.3+w.intensity*(w.kind==='clear'?.2:.6)),this.sunward,!this.warming&&(this.mode==='chase'||this.mode==='watch'));}}
   // A low sun grazes the ground, where a shadow map's own steps would show as dots.
   if(this.shadow)this.shadow.normalBias=.02+.09*Math.max(0,1-Math.max(0,this.lightHeight)/.7);
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);

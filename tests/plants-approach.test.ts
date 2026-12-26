@@ -112,3 +112,27 @@ it.each([0,1,2,3,4,5])('keeps the same solid trunk through the approach on detai
   }
   forest.dispose();
 });
+
+import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
+it('submits only visible near models and restores the complete stand for mirrors',async()=>{
+ const scene=new Scene(new NullEngine());scenes.push(scene);
+ const eye=new Vector3(0,3,200),camera=new FreeCamera('drive',eye,scene);
+ const forest=new Forest(scene,new TransformNode('root',scene),async()=>bytes);
+ forest.setDetail(5);forest.addTile('turn',woods(),ground);
+ await new Promise(done=>setTimeout(done,5));
+ const draw=(single:boolean)=>{
+  forest.update(eye,Vector3.Zero(),eye,false,0,.3,{x:.3,y:.8,z:.2},single);
+  scene.onBeforeRenderObservable.notifyObservers(scene);
+  return scene.meshes.reduce((n,m)=>n+(m.name.startsWith('forest-near-')&&m.isEnabled()&&m.isVisible?(m as Mesh).thinInstanceCount:0),0);
+ };
+ for(let i=0;i<60;i++)draw(false);
+ const all=draw(false);
+ expect(all).toBeGreaterThan(10);
+ for(const z of [300,100,300]){
+  camera.setTarget(new Vector3(0,3,z));
+  const seen=draw(true);
+  expect(seen).toBeGreaterThan(0);expect(seen).toBeLessThan(all);
+  expect(draw(false)).toBe(all);
+ }
+ forest.dispose();
+});

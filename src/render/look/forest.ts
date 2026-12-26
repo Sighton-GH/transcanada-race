@@ -6,6 +6,7 @@
  * all in one draw. Season, snow and the mix of kinds (src/world/forest-mix.ts) are numbers on the tree, so a new season
  * compiles nothing and loads nothing.
  */
+import {Frustum} from '@babylonjs/core/Maths/math.frustum';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
@@ -123,7 +124,7 @@ export const FILL_PARTS=10;
 const CHOOSE_M=10,ASIDE_M=2,STEP_AT_MOST_M=3;
 /** How fast the change-over between model and picture moves, metres for each metre the camera goes and metres a frame; and how many models more than usual may stand meanwhile. */
 const REACH_PACE=.2,REACH_CREEP_M=.05,NEAR_SPARE=2;
-interface NearModel {readonly mesh:Mesh}
+interface NearModel {readonly mesh:Mesh;batch?:{trees:ForestTree[];data:[string,Float32Array,number][]}}
 export class Forest {
  readonly state:ForestState={farColour:null,farShape:null,nearColour:null,nearShape:null,vergeColour:null,vergeShape:null,vergeReachM:0,bladeReachM:0,nearReachM:0,plantedReachM:0,closeReachM:0,timeS:0,windy:.35,snowLineM:9e3,snowAll:0,lean:{x:0,z:0},car:{x:0,y:0,z:0},clear:0,smooth:false};
  readonly farMaterial:StandardMaterial;/** The far pictures of the planted trees, which end where the tree budget does. */readonly plantedMaterial:StandardMaterial;readonly nearMaterial:StandardMaterial;private readonly shadowMaterial:StandardMaterial;
@@ -171,7 +172,47 @@ export class Forest {
  private detail=0;private half:boolean|null=null;private look:SceneryLook='summer';private lon=-122;/** Where the near models were chosen, and the way the camera was going (nothing: it stood). */
  private at:{x:number;z:number;azimuth:number;goX:number;goZ:number}|null=null;private reachTo=0;private mostReach=0;private eye:{x:number;z:number}|null=null;private disposed=false;
  private readonly sheets:Texture[]=[];
+ /** Pack the visible trees at the start of each existing species buffer.
+  * Keep the full selection, identity and fall matrices, including trees
+  * behind the camera. A turn can expose those again on the next frame.
+  * Warmup and mirrors always receive the full selection. */
+ private readonly beforeDraw=()=>{
+  const camera=this.scene.activeCamera;
+  const planes=this.singleView&&camera?Frustum.GetPlanes(camera.getViewMatrix().multiply(camera.getProjectionMatrix())):null;
+  const origin=this.parent.position;
+  for(const model of this.models){
+   if(!model?.batch||!model.mesh.isEnabled(false))continue;
+   const {mesh,batch:{trees,data}}=model;
+   let count=0,dirty=false;
+   for(let i=0;i<trees.length;i++){
+    const t=trees[i]!;
+    if(planes&&!this.leaning.has(t)){
+     const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M;
+     const h=row.heightM*scale,w=row.widthM*scale*t.widthScale*.75+2;
+     const x=t.x+origin.x,y=t.y+origin.y,z=t.z+origin.z;
+     if(planes.some(({normal:n,d})=>n.x*x+n.y*y+n.z*z+d+Math.max(0,n.y*h)<-w))continue;
+    }
+    if(count!==i){
+     const other=trees[count]!;
+     trees[count]=t;trees[i]=other;this.nearAt.set(t,count);this.nearAt.set(other,i);
+     for(const [,array,stride] of data)for(let k=0;k<stride;k++){
+      const a=count*stride+k,b=i*stride+k,tmp=array[a]!;
+      array[a]=array[b]!;array[b]=tmp;
+     }
+     dirty=true;
+    }
+    count++;
+   }
+   const upload=dirty||count>mesh.thinInstanceCount;
+   mesh.isVisible=count>0;
+   // Zero instances would select the uninstanced shader.
+   if(count)mesh.thinInstanceCount=count;
+   if(upload)for(const [kind] of data)mesh.thinInstanceBufferUpdated(kind);
+  }
+ };
+ private singleView=false;
  constructor(private readonly scene:Scene,private readonly parent:TransformNode,private readonly load:(url:string)=>Promise<ArrayBuffer>=async url=>(await fetch(url)).arrayBuffer()){
+  scene.onBeforeRenderObservable.add(this.beforeDraw);
   const plain=(name:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.backFaceCulling=false;m.transparencyMode=Material.MATERIAL_OPAQUE;return m;};
   this.farMaterial=plain('forest-far');new ForestPlugin(this.farMaterial,'far',this.state);this.plantedMaterial=plain('forest-planted-far');new ForestPlugin(this.plantedMaterial,'far',this.state,true);smoothEdges(this.plantedMaterial,this.state);this.nearMaterial=plain('forest-near');new ForestPlugin(this.nearMaterial,'near',this.state);smoothEdges(this.farMaterial,this.state);smoothEdges(this.nearMaterial,this.state);
   this.shadowMaterial=plain('forest-shadow');this.shadowMaterial.transparencyMode=Material.MATERIAL_ALPHATEST;this.shadowMaterial.useAlphaFromDiffuseTexture=true;this.shadowMaterial.alphaCutOff=.4;
@@ -258,7 +299,8 @@ export class Forest {
   * Once a frame, before drawing. `eye` and `car` are in scene metres, `origin` is the floating origin (what to add for the
   * route's frame), `clear` fades trees between an outside camera and the car.
   */
- update(eye:Vector3,origin:{x:number;y:number;z:number},car:{x:number;y:number;z:number},clear:boolean,timeS:number,windy:number,sunward:{x:number;y:number;z:number}):void{
+ update(eye:Vector3,origin:{x:number;y:number;z:number},car:{x:number;y:number;z:number},clear:boolean,timeS:number,windy:number,sunward:{x:number;y:number;z:number},singleView=false):void{
+  this.singleView=singleView;
   const s=this.state,level=FOREST_LEVELS[this.detail]!;s.timeS=timeS;s.windy=windy;s.car.x=car.x;s.car.y=car.y+.6;s.car.z=car.z;s.clear=clear?.94:0;
   const x=eye.x+origin.x,z=eye.z+origin.z,azimuth=Math.atan2(sunward.x,sunward.z);
   if(this.close.update(x,z,this.detail,this.look))this.at=null;s.closeReachM=this.close.reachM;
@@ -290,7 +332,10 @@ export class Forest {
     const scale=t.heightM/MODEL_HEIGHT_M,w=scale*t.widthScale,turn=t.own*91.7,c=Math.cos(turn),q=Math.sin(turn),wear=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat),bare=wear.bare&&row.bareBough!==null;
     matrix.set([c*w,0,-q*w,0,0,scale,0,0,q*w,0,c*w,0,t.x,t.y-.05,t.z,1],i*16);spot.set([bare?row.bareBough!:row.bough,t.own,row.heightM*scale,this.close.has(t)?1:0],i*4);dress.set(wear.look,i*4);tone.set(ownTone(t),i*4);this.nearAt.set(t,i);
    });
-   const {mesh}=model;this.matrices[index]=matrix;mesh.thinInstanceSetBuffer('matrix',matrix,16,false);mesh.thinInstanceSetBuffer('treeSpot',spot,4,false);mesh.thinInstanceSetBuffer('treeLook',dress,4,false);mesh.thinInstanceSetBuffer('treeTone',tone,4,false);mesh.setEnabled(true);
+   const {mesh}=model;this.matrices[index]=matrix;
+   model.batch={trees,data:[['matrix',matrix,16],['treeSpot',spot,4],['treeLook',dress,4],['treeTone',tone,4]]};
+   for(const [kind,array,stride] of model.batch.data)mesh.thinInstanceSetBuffer(kind,array,stride,false);
+   mesh.isVisible=true;mesh.setEnabled(true);
   }
   this.castShadows(cast,level.shadows,azimuth);
  }
@@ -320,6 +365,7 @@ export class Forest {
   mesh.position.set(a.x,a.y,a.z);mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);mesh.setVerticesData(VertexBuffer.UVKind,uv,false,2);mesh.setIndices(indices);mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max)));
  }
  dispose():void{
+  this.scene.onBeforeRenderObservable.removeCallback(this.beforeDraw);
   this.disposed=true;this.verge.dispose();this.close.dispose();for(const id of [...this.tiles.keys()])this.removeTile(id);this.planted.mesh.dispose();this.shadowMesh.dispose();for(const m of this.models)m?.mesh.dispose();
   for(const t of this.sheets)t.dispose();for(const m of this.materials)m.dispose();this.sheets.length=0;
  }
