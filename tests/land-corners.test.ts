@@ -32,6 +32,14 @@ describe('the land on the Minimum level', () => {
     expect(tint![11]).toBe(0); expect(corners.tintAt(1, 1.5, .5)).toBeNull();
     expect(corners.tintAt(1, .2, .5)![1]).toBeCloseTo(tint![1]! / 255, 2);
   });
+  it('gives a bank that is hardly painted the colour of plain ground, not that of the noise in the paint', () => {
+    const px = 256, colour = new Uint8Array(px * px * 4), detail = new Uint8Array(px * px * 4);
+    for (let r = 0; r < px; r++) for (let q = 0; q < px; q++) { const o = (r * px + q) * 4; colour.set([0, 3, 2, 3], o); detail[o + 1] = Math.max(0, Math.min(255, 127.5 + (q + .5 - px / 2) * 4 / 8 * 127.5)); }
+    const faint = { colour: mapLevels(colour, px), detail: mapLevels(detail, px) }, corners = new LandCorners({ coarse: 4, at }), { mesh, coords } = ground([[.2, .5], [.496, .5], [.3, .5]]);
+    corners.use(true); corners.add(mesh, coords); corners.square(0, 1, 0, 0, 1, keepSquare(faint, 1, true, 1)); corners.step();
+    const [tint] = tints(corners); expect(tint![7]).toBeGreaterThan(255 * COVER_SHARE);
+    for (const o of [0, 4]) { expect(tint![o]).toBeGreaterThan(90); expect(Math.abs(tint![o]! - tint![o + 1]!)).toBeLessThan(20); expect(tint![o + 2]).toBeLessThan(tint![o + 1]!); }
+  });
   it('works only at that level, a few corners a frame, and again when a square is painted anew', () => {
     const corners = new LandCorners({ coarse: 4, at }), many = ground(Array.from({ length: 5000 }, (_, k) => [k / 5000, .5] as const)); let now = 0;
     corners.add(many.mesh, many.coords); corners.step(); expect(tints(corners)[0]).toBeNull();

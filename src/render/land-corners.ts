@@ -128,7 +128,10 @@ export class LandCorners {
           shore = Math.min(255, Math.max(0, 127.5 + (near + (next - near) * (c - c0) - 127.5) * kept.size));
         }
       }
-      const at = k * 4; if (cover > 2) { r /= cover; g /= cover; b /= cover; } else { r = PLAIN[0] * 255; g = PLAIN[1] * 255; b = PLAIN[2] * 255; }
+      // Of a faint paint only a few steps of each colour are kept, and divided by its cover they turn into any colour at all: turquoise
+      // banks. And near a shore the fourth byte tells the distance, so the colour is laid on whole. It has to be right by itself there.
+      const at = k * 4, own = cover > 2 ? Math.min(1, cover / (shore > 0 ? 255 : 48)) : 0, up = own ? own / cover : 0;
+      r = r * up + PLAIN[0] * 255 * (1 - own); g = g * up + PLAIN[1] * 255 * (1 - own); b = b * up + PLAIN[2] * 255 * (1 - own);
       tint![at] = Math.max(1, r); tint![at + 1] = g; tint![at + 2] = b; tint![at + 3] = shore > 0 ? 255 * COVER_SHARE + shore * (1 - COVER_SHARE) : cover * COVER_SHARE;
     }
   }
