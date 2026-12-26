@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import { SceneBody } from '../src/app/scene-body';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { createVehicleState, IDLE_INPUT, VEHICLES } from '../src/vehicles';
-import { displaced, debris } from '../src/world/scene-impact';
+import { displaced, debris, yielding } from '../src/world/scene-impact';
 import { solidHalfM, type SceneItem, type SceneModel } from '../src/world/road-scene-layout';
 import type { WorldRoute } from '../src/world/route';
 
@@ -38,3 +38,24 @@ it('transfers momentum to the other body and leaves debris until the scene unloa
     expect(left[1]).toBeGreaterThan(left[2]!);
   }
 },60000);
+
+it('lets a physical cone tumble away without treating it as a barricade',async()=>{
+ const car=cars[0]!,state=createVehicleState(car,{x:0,y:car.cogHeightM+.05,z:0});
+ state.speedMps=35;
+ const world=await PhysicsWorld.create(flat,null,state);
+ const item:SceneItem={model:{kind:'cone'},s:10,lateralM:0,turnRad:0,seed:53};
+ const [x,y,z]=yielding.cone!;
+ const prop=new SceneBody(world,route,item,{x:0,y,z:10},{x,y,z},0);
+ let lift=0;
+ try{
+  for(let i=0;i<150;i++){
+   if(prop.close(state.position))prop.wake();
+   world.step(IDLE_INPUT);prop.step(true);
+   lift=Math.max(lift,displaced.get(item)?.lift??0);
+  }
+  expect(lift).toBeGreaterThan(.1);
+  expect(displaced.get(item)?.tip).toBeCloseTo(Math.PI/2);
+  expect(state.speedMps).toBeGreaterThan(30);
+  expect(debris.get(route)?.has(item)).toBeFalsy();
+ }finally{prop.dispose();world.dispose();}
+});

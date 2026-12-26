@@ -18,6 +18,9 @@ export class SceneBody {
   private angle: number;
   private crush = 0;
   private slow = 0;
+  private tip=0;
+  private lift=0;
+  private rise=0;
   private previousSpeed = 0;
   constructor(private physics: PhysicsWorld, private route: WorldRoute, private item: SceneItem,
     readonly at: Vec3, private half: Vec3, angle: number) {
@@ -49,7 +52,17 @@ export class SceneBody {
   step(near: boolean) {
     const b = this.body; if (!b) return;
     const v = b.linvel(), speed = Math.hypot(v.x,v.z);
-    if (speed < .08 && Math.abs(b.angvel().y)<.04) {
+    if(this.mass<=750){
+      // The road constrains horizontal motion. A light shell tumbles
+      // about its base with a short ballistic hop after the impulse.
+      if(this.mass<100&&speed-this.previousSpeed>1)this.rise=Math.min(5,speed*.13);
+      this.rise-=9.81/120;
+      this.lift=Math.max(0,this.lift+this.rise/120);
+      if(!this.lift)this.rise=0;
+      if((this.tip>0||speed>1.5)&&this.tip<Math.PI/2)this.tip=Math.min(Math.PI/2,this.tip+Math.max(3,Math.min(14,speed))/120);
+    }
+    const settling=this.lift>0||this.tip>0&&this.tip<Math.PI/2;
+    if (!settling&&speed < .08 && Math.abs(b.angvel().y)<.04) {
       if (!near && ++this.slow > 30) {
         this.removeBody(b); this.body = undefined;
         this.fixed = this.physics.addFixture(this.at,this.half,this.angle);
@@ -63,10 +76,11 @@ export class SceneBody {
     this.at.y = this.start.y+p.sample.y-this.route.sample(this.item.s).y;
     b.setTranslation({...pos,y:this.at.y-origin.y},false);
     this.angle = 2*Math.atan2(q.y,q.w);
-    this.crush = Math.max(this.crush, Math.min(.38,(speed-this.previousSpeed)/(this.mass>8000?45:30)));
+    if(this.mass>750)this.crush = Math.max(this.crush, Math.min(.38,(speed-this.previousSpeed)/(this.mass>8000?45:30)));
     this.previousSpeed = speed;
     const yaw = this.angle-this.heading;
-    displaced.set(this.item,{x:this.at.x-this.start.x,y:this.at.y-this.start.y,z:this.at.z-this.start.z,yaw,crush:this.crush});
+    displaced.set(this.item,{x:this.at.x-this.start.x,y:this.at.y-this.start.y,z:this.at.z-this.start.z,yaw,crush:this.crush,tip:this.tip,lift:this.lift});
+    if(this.mass<100)return;
     let obstacles = debris.get(this.route);
     if (!obstacles) debris.set(this.route,obstacles=new Map());
     const s = Math.abs(Math.sin(this.angle-p.sample.heading)), c = Math.abs(Math.cos(this.angle-p.sample.heading));

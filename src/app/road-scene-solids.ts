@@ -1,3 +1,4 @@
+import {yielding} from '../world/scene-impact';
 import { SceneBody, MAX_MOVING } from './scene-body';
 import type { VehicleState } from '../vehicles';
 import type { PhysicsWorld } from './physics-world';
@@ -14,13 +15,13 @@ export class RoadSceneSolids {
     if (Math.abs(progressM - this.checkedM) < 40) return; this.checkedM = progressM;
     for (const [id, item] of this.added) if (progressM < item.fromM - reachM - 200 || progressM > item.toM + reachM + 200) { for (const c of item.colliders) c.dispose(); this.added.delete(id); }
     for (const scene of roadScenes(this.route, plan)) {
-      if (this.added.has(scene.id) || progressM < scene.taperFromM - reachM || progressM > scene.endM + reachM) continue;
+      if (this.added.has(scene.id) || progressM < scene.signsFromM - reachM || progressM > scene.endM + reachM) continue;
       const colliders: SceneBody[] = [];
       for (const item of sceneLayout(this.route, scene).items) {
-        const half = solidHalfM(item.model); if (!half) continue; const pose = itemPose(this.route, item);
+        const half = solidHalfM(item.model)??yielding[item.model.kind]; if (!half) continue; const pose = itemPose(this.route, item);
         colliders.push(new SceneBody(this.physics, this.route, item, { x: pose.x + pose.up[0] * half[1], y: pose.y + pose.up[1] * half[1], z: pose.z + pose.up[2] * half[1] }, { x: half[0], y: half[1], z: half[2] }, pose.headingRad));
       }
-      this.added.set(scene.id, { colliders, fromM: scene.taperFromM, toM: scene.endM });
+      this.added.set(scene.id, { colliders, fromM: scene.signsFromM, toM: scene.endM });
     }
   }
   simulate(cars: ReadonlyMap<string,VehicleState>) {
