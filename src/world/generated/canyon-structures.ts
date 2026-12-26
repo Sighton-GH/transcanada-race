@@ -1,4 +1,4 @@
-// scripts/canyon-structures.mjs • BC MOT_ROAD_STRUCTURE_SP (OGL-BC), modelled extents
+// scripts/canyon-structures.mjs • BC MOT_ROAD_STRUCTURE_SP (OGL-BC), © OpenStreetMap contributors ODbL 1.0, modelled extents
 export const canyonRoute = 'hwy1-golden-banff-dev-v1';
 export const canyon = {
   "decks": [
@@ -109,26 +109,26 @@ export const canyon = {
   ],
   "faces": [
     {
-      "lat": 51.30047,
-      "lon": -116.90577,
-      "from": 2365,
-      "to": 2665,
+      "lat": 51.298862,
+      "lon": -116.909024,
+      "from": 2033,
+      "to": 2333,
       "height": 34,
       "ditch": 10
     },
     {
-      "lat": 51.30408,
-      "lon": -116.89281,
-      "from": 3425,
-      "to": 3725,
+      "lat": 51.301656,
+      "lon": -116.898896,
+      "from": 2859,
+      "to": 3159,
       "height": 60,
       "ditch": 18
     },
     {
-      "lat": 51.30509,
-      "lon": -116.88289,
-      "from": 4114,
-      "to": 4414,
+      "lat": 51.303254,
+      "lon": -116.894061,
+      "from": 3250,
+      "to": 3550,
       "height": 48,
       "ditch": 14
     },
@@ -139,6 +139,80 @@ export const canyon = {
       "to": 5403,
       "height": 27,
       "ditch": 8
+    }
+  ],
+  "walls": [
+    {
+      "name": "Phase 4 concrete wall 1",
+      "lat": 51.299798,
+      "lon": -116.906948,
+      "from": 2302.5,
+      "to": 2397.5,
+      "height": 5,
+      "kind": "concrete"
+    },
+    {
+      "name": "Phase 4 MSE wall 1",
+      "lat": 51.301656,
+      "lon": -116.898896,
+      "from": 2943.5,
+      "to": 3148.5,
+      "height": 7,
+      "kind": "MSE"
+    },
+    {
+      "name": "Phase 4 MSE wall 2",
+      "lat": 51.303254,
+      "lon": -116.894061,
+      "from": 3367.5,
+      "to": 3432.5,
+      "height": 4,
+      "kind": "MSE"
+    },
+    {
+      "name": "Phase 4 MSE wall 3",
+      "lat": 51.304899,
+      "lon": -116.886898,
+      "from": 3828,
+      "to": 4138,
+      "height": 8,
+      "kind": "MSE"
+    },
+    {
+      "name": "Phase 4 MSE wall 4",
+      "lat": 51.306036,
+      "lon": -116.87622,
+      "from": 4726.5,
+      "to": 4781.5,
+      "height": 5,
+      "kind": "MSE"
+    },
+    {
+      "name": "Phase 4 MSE wall 5",
+      "lat": 51.302383,
+      "lon": -116.868962,
+      "from": 5372,
+      "to": 5592,
+      "height": 6,
+      "kind": "MSE"
+    },
+    {
+      "name": "Phase 4 MSE wall 6",
+      "lat": 51.300193,
+      "lon": -116.866012,
+      "from": 5713,
+      "to": 5891,
+      "height": 8,
+      "kind": "MSE"
+    },
+    {
+      "name": "Phase 4 MSE wall 7",
+      "lat": 51.298503,
+      "lon": -116.862834,
+      "from": 6009,
+      "to": 6179,
+      "height": 5,
+      "kind": "MSE"
     }
   ]
 };
