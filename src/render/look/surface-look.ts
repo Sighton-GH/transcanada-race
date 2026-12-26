@@ -22,7 +22,7 @@ import {forestZones,type ForestPlace,type ForestZone} from '../../world/forest-m
 import {cloudNoise,CLOUD_NOISE_PX} from './cloud-noise';
 import {globals,toGlsl,toWgsl} from './shader-dialect';
 
-export type SurfaceKind='road'|'land'|'stone'|'concrete'|'barrier'|'water';
+export type SurfaceKind='road'|'land'|'stone'|'concrete'|'barrier';
 /**
  * The land of a region, 0..1 each: how much of the grass is dry straw, how much is forest floor, how closed the forest
  * is (its tone on far hillsides), and the colour of its rock. One set for all ground in view: which part of it shows at a
@@ -63,6 +63,10 @@ export class SurfaceArt {
 const COMMON=`
 float lkHash(vec2 p){vec3 q=fract(vec3(p.x,p.y,p.x)*.1031);vec3 r=q+dot(q,q.yzx+33.33);return fract((r.x+r.y)*r.z);}
 float lkBlur(float grain,float metres){return max(0.,log2(grain*${CLOUD_NOISE_PX}./metres));}
+// Smooth hills and hollows some metres across and how they lean along x and z, worked out and not looked up: a picture's 256 steps of height showed as rows of ridges in the light, and a lean measured from dot to dot on the screen drew every triangle of the ground's grid. Repeats within the origin's 4096 m.
+vec3 lkSwell(vec2 at,float metres){vec2 p=at/metres;vec2 i=floor(p);vec2 f=p-i;vec2 u=f*f*(vec2(3.)-2.*f);vec2 d=6.*f*(vec2(1.)-f)/metres;float n=4096./metres;vec2 a=i-floor(i/n)*n;vec2 b=i+vec2(1.);b=b-floor(b/n)*n;
+ float one=lkHash(a);float two=lkHash(vec2(b.x,a.y));float three=lkHash(vec2(a.x,b.y));float four=lkHash(b);
+ return vec3(mix(mix(one,two,u.x),mix(three,four,u.x),u.y),d.x*mix(two-one,four-three,u.y),d.y*mix(three-one,four-two,u.x));}
 float lkLine(float d,float halfWidth,float pixel){return clamp((halfWidth-d)/max(pixel,.002)+.5,0.,1.)*min(1.,halfWidth*2.2/max(pixel,.002));}
 `;
 /** `lkAt`: metres across (from the left edge of the pavement) and along. The first lane starts 1.82 m in and lanes are 3.7 m (carriageway.ts). */
@@ -109,7 +113,12 @@ export const ROAD_LOOK=`
  }
 }
 `;
-/** `lookNature`: straw, forest floor, leaves lying, closed forest. `lookRock`: its colour. `lookUp`: up, and nothing. */
+/**
+ * `lookNature`: straw, forest floor, leaves lying, closed forest. `lookRock`: its colour. `lookUp`: up, and nothing.
+ * The mapped land (land-ground.ts) lays its colour over this. Two numbers keep it from lying there like felt: `lkGrain`, how much
+ * lighter or darker than its mean the growth is here, and `lkWild`, how much of a wild slope is its own soil, stones and dead grass
+ * instead of the map's green.
+ */
 export const LAND_LOOK=`
 {
  vec2 place=slAt.xz+slPlace.xy;float away=length(slAt-slEyeAt);vec3 n=normalize(normalToken);vec4 wide=tex2(lookNoise,place/512.+vec2(.2,.6));vec4 lump=tex2(lookNoise,place/64.);vec4 huge=tex2(lookNoise,place/2048.);vec4 small=tex2(lookNoise,place/16.);
@@ -129,6 +138,7 @@ export const LAND_LOOK=`
   lkAlbedo=mix(lkAlbedo,leafy*.8,cover*mix(.35,.95,close));
  }
  // Closed forest far off, where single trees are no longer drawn.
+ lkGrain=clamp(dot(lkAlbedo,vec3(.3,.59,.11))/max(.004,dot(tone,vec3(.3,.59,.11))),.35,2.2);
  float canopy=lookNature.w*smoothstep(260.,620.,away);vec3 crowns=vec3(.03,.045,.019)*(.45+1.1*small.y*(.5+lump.x));lkAlbedo=mix(lkAlbedo,crowns,canopy);
  // Rock and scree by slope, ragged at the edge. Where it is wet enough for forest, soil and trees hold on to steeper ground.
  float lean=1.-abs(dot(n,lookUp.xyz))-lookNature.w*.075-lookNature.y*.03;float steep=lean+(lump.y-.5)*.15+(small.x-.5)*.12+(tuft.y-.5)*.07+(wide.x-.5)*.06;
@@ -136,12 +146,19 @@ export const LAND_LOOK=`
  vec3 face=tex2(lookRock,vec2(world.z,-world.y)/8.).xyz*w.x+tex2(lookRock,world.xz/8.).xyz*w.y+tex2(lookRock,vec2(world.x,-world.y)/8.).xyz*w.z;
  float mass=.5;if(lookLevel.x>1.5){mass=tex2(lookRock,vec2(world.z,-world.y)/37.).x*w.x+tex2(lookRock,world.xz/37.).x*w.y+tex2(lookRock,vec2(world.x,-world.y)/37.).x*w.z;mass=mix(mass,.18+.64*(lump.z*.45+wide.z*.55),smoothstep(70.,320.,away));}
  // Where the slope lies between, the higher stones come through first and grass fills the hollows; a crease in the land draws no line.
- float slope=smoothstep(.16,.32,steep);float bare=smoothstep(.15,.85,slope+((mass-.5)*.5+(face.x-.5)*.35*close)*4.*slope*(1.-slope));float loose=smoothstep(.1,.2,steep)*(1.-bare)*(.35+.65*smoothstep(.4,.6,lump.x));
+ float slope=smoothstep(.185,.34,steep);float bare=smoothstep(.15,.85,slope+((mass-.5)*.5+(face.x-.5)*.35*close)*4.*slope*(1.-slope));float loose=smoothstep(.13,.225,steep)*(1.-bare)*(.35+.65*smoothstep(.4,.6,lump.x));
  float layer=tex2(lookNoise,vec2((world.x+world.z)/190.,world.y/64.)).x;float pillar=tex2(lookNoise,vec2((world.x-world.z)/47.,world.y/210.)).y;
  vec3 stone=slToLinear(mix(vec3(.545),face,mix(.1,1.,close)))*lookRock3.xyz*(.25+1.2*mass)*(.5+.55*layer+.5*pillar);vec3 moss=mix(stone,vec3(.055,.07,.024),smoothstep(.5,.75,small.y*.5+lump.x*.5)*(1.-lookNature.x)*.75*(1.-smoothstep(.1,.5,steep-.2)));
  vec3 scree=slToLinear(mix(vec3(.545),tex2(lookRock,world.xz/2.6).xyz,close))*lookRock3.xyz*(.55+.7*small.y);
- lkAlbedo=mix(lkAlbedo,scree*.85,loose*(1.-canopy*.8));lkAlbedo=mix(lkAlbedo,moss,bare);lkHeight=(face.x*.5+mass*1.6)*smoothstep(.14,.34,lean)*.55*(1.-smoothstep(10.,60.,away));lkRough=mix(lkRough,.9,bare);
- if(slBore.w>.5){lkAlbedo=vec3(.12,.115,.105)*(.55+.5*lump.x);lkHeight=0.;}
+ lkAlbedo=mix(lkAlbedo,scree*.85,loose*(1.-canopy*.8));lkAlbedo=mix(lkAlbedo,moss,bare);lkRough=mix(lkRough,.9,bare);
+ // A slope is never one plane: hummocks, hollows and old slides turn it a little to and from the light, so no edge of the ground's grid shows.
+ float sloped=smoothstep(.012,.07,1.-abs(dot(n,lookUp.xyz)));vec2 across2=fwidth(place);float grain2=max(across2.x,across2.y);lkTilt=vec2(0.);
+ if(sloped>.01){vec3 broad=lkSwell(place,64.);vec2 bent=place+vec2(broad.x*31.,-broad.x*23.);lkTilt=broad.yz*5.*(1.-smoothstep(8.,22.,grain2))+lkSwell(bent,16.).yz*1.9*(1.-smoothstep(1.6,5.,grain2))+lkSwell(bent.yx,8.).zy*.6*(1.-smoothstep(.7,2.4,grain2));lkTilt=lkTilt*sloped;}
+ lkHeight=(face.x*.5+mass*1.6)*smoothstep(.14,.34,lean)*.55*(1.-smoothstep(10.,60.,away));
+ // Thin soil shows in patches that run up and down with the hummocks, more of it the steeper the ground.
+ float thin=smoothstep(.5,.78,small.z*.3+lump.y*.34+tuft.x*.2+wide.w*.2)*(.25+.75*smoothstep(.03,.16,lean));lkWild=clamp(max(max(bare,loose*.75),thin*.7),0.,1.);
+ lkAlbedo=mix(lkAlbedo,mix(vec3(.15,.118,.08),vec3(.2,.165,.1),small.y)*(.45+.75*lkGrain),thin*.45*(1.-canopy)*(1.-bare)*(1.-loose));
+ if(slBore.w>.5){lkAlbedo=vec3(.12,.115,.105)*(.55+.5*lump.x);lkHeight=0.;lkWild=1.;}
  float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,mix(.66,.5,bare),wet);lkRough=mix(lkRough,mix(.72,.42,bare),wet);
 }
 `;
@@ -224,29 +241,10 @@ ${BORE_LOOK}
 `;
 export const CONCRETE_LOOK=concrete('dot(slAt.xz+slPlace.xy,vec2(.7071,.7071))',''),BARRIER_LOOK=concrete('slPavementToken.y',JOINTS);
 /** Lets light catch the ledges of the rock: the normal follows `lkHeight` (metres) across the screen. */
-const RELIEF=`
-{vec3 px=dFdx(slAt);vec3 py=dFdy(slAt);vec3 r1=cross(py,normalW);vec3 r2=cross(normalW,px);float area=dot(px,r1);vec3 lean=(r1*dFdx(lkHeight)+r2*dFdy(lkHeight))*sign(area);normalW=normalize(normalW*max(abs(area),1e-9)-lean);}
+export const RELIEF=`
+{vec3 px=dFdx(slAt);vec3 py=dFdy(slAt);vec3 r1=cross(py,normalW);vec3 r2=cross(normalW,px);float area=dot(px,r1);vec3 lean=(r1*dFdx(lkHeight)+r2*dFdy(lkHeight))*sign(area);normalW=normalize(normalW*max(abs(area),1e-9)-lean);vec3 tilt=vec3(lkTilt.x,0.,lkTilt.y);normalW=normalize(normalW-tilt+normalW*dot(tilt,normalW));}
 `;
-/** Rivers, lakes and the sea: the colour the water has, streaked by wind and current; what it mirrors comes from the waves below. */
-export const WATER_LOOK=`
-{
- vec2 place=slAt.xz+slPlace.xy;float away=length(slAt-slEyeAt);vec4 wide=tex2(lookNoise,place/vec2(310.,190.)+vec2(slPlace.w*.0006,0.));vec4 gust=tex2(lookNoise,place/61.+vec2(slPlace.w*.004,slPlace.w*.002));
- lkAlbedo=slScanToken*(.75+.4*wide.x);lkRough=mix(.05,.17,smoothstep(20.,420.,away))+.07*smoothstep(.45,.75,wide.y*.6+gust.x*.4);lkFlat=0.;lkHeight=0.;
-}
-`;
-/** The waves: short ones near by, long ones further off, each fading before it would shimmer. Rain roughens them. */
-export const WATER_WAVES=`
-{
- vec2 place=slAt.xz+slPlace.xy;float away=length(slAt-slEyeAt);float time=slPlace.w;
- vec2 one=place/vec2(23.,15.)+vec2(time*.021,time*.012);vec2 two=vec2(place.x*.8-place.y*.6,place.x*.6+place.y*.8)/6.7+vec2(time*.05,time*-.031);
- float step1=.012;float a=tex2(lookNoise,one).y;float ax=tex2(lookNoise,one+vec2(step1,0.)).y-a;float ay=tex2(lookNoise,one+vec2(0.,step1)).y-a;
- float b=tex2(lookNoise,two).z;float bx=tex2(lookNoise,two+vec2(step1,0.)).z-b;float by=tex2(lookNoise,two+vec2(0.,step1)).z-b;
- float near2=1.-smoothstep(25.,160.,away);float mid=1.-smoothstep(120.,900.,away);
- vec2 lean=vec2(ax,ay)*(1.1*mid)+vec2(bx,by)*((.75+.6*slSun.w)*near2);
- normalW=normalize(normalW+vec3(-lean.x,0.,-lean.y));
-}
-`;
-const LOOKS:Readonly<Record<SurfaceKind,string>>={road:ROAD_LOOK,land:LAND_LOOK,stone:STONE_LOOK,concrete:CONCRETE_LOOK,barrier:BARRIER_LOOK,water:WATER_LOOK};
+const LOOKS:Readonly<Record<SurfaceKind,string>>={road:ROAD_LOOK,land:LAND_LOOK,stone:STONE_LOOK,concrete:CONCRETE_LOOK,barrier:BARRIER_LOOK};
 /**
  * The same places for a computer that has to save: one or two pictures looked up where the full look takes a dozen. The two
  * lowest levels draw these; the plain materials of the lowest have nothing else.
@@ -264,14 +262,16 @@ float lane=floor((at.x-1.82)/3.7);float inLane=fract((at.x-1.82)/3.7)*3.7-1.85;f
  land:`
 {
  vec2 place=slAt.xz+slPlace.xy;float away=length(slAt-slEyeAt);vec3 n=normalToken;vec4 lump=tex2(lookNoise,place/171.);
- float straw=clamp(lookNature.x+(lump.w-.5)*.6,0.,1.);float steep=1.-abs(dot(n,lookUp.xyz))+(lump.y-.5)*.12-lookNature.w*.075-lookNature.y*.03;float bare=smoothstep(.17,.27,steep);
- vec3 tone=mix(vec3(.07,.1,.026),vec3(.27,.215,.108),straw)*(.36+.5*lump.x)*(.2+.8*slLumaToken);tone=mix(tone,vec3(.09,.066,.038),lookNature.y*smoothstep(.4,.6,lump.z)*.7);
+ // On simple ground there is no meadow texture to supply green blades.
+ // Keep humid regions green and retain the dry end of the regional blend.
+ float straw=clamp(lookNature.x*lookNature.x+(lump.w-.5)*.5,0.,1.);float steep=1.-abs(dot(n,lookUp.xyz))+(lump.y-.5)*.12-lookNature.w*.075-lookNature.y*.03;float bare=smoothstep(.16,.32,steep);
+ lkGrain=(.62+.62*lump.x)*(.3+.7*slLumaToken);vec3 tone=mix(vec3(.043,.115,.025),vec3(.27,.215,.108),straw)*(.9*lkGrain);tone=mix(tone,vec3(.09,.066,.038),lookNature.y*smoothstep(.4,.6,lump.z)*.7);
  tone=mix(tone,vec3(.3,.16,.05),lookNature.z*smoothstep(.45,.75,lump.w)*.4);
  vec3 spread=fwidth(slAt);float grain=max(spread.x,max(spread.y,spread.z));
  vec3 stone=lookRock3.xyz*(.5+.9*lump.x)*.27;if(bare>.02){vec2 face=place;if(abs(n.x)>abs(n.z)){if(abs(n.x)>.45){face=vec2(place.y,-slAt.y);}}else{if(abs(n.z)>.45){face=vec2(place.x,-slAt.y);}}
   vec3 rock=tex2Lod(lookRock,face/11.,clamp(log2(max(1.,grain*1024./11.)),0.,7.)).xyz;stone=rock*rock*lookRock3.xyz*(.5+.9*lump.x);}
  float canopy=lookNature.w*smoothstep(260.,620.,away);tone=mix(tone,vec3(.03,.045,.019)*(.45+1.1*lump.x),canopy);
- lkAlbedo=mix(tone,stone,bare);lkRough=.95;lkFlat=1.;lkHeight=0.;float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.62,wet);
+ lkAlbedo=mix(tone,stone,bare);lkRough=.95;lkFlat=1.;lkHeight=0.;lkWild=bare;float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.62,wet);
 }
 `,
  stone:`
@@ -292,13 +292,10 @@ ${BORE_LOOK}
  float gap=abs(fract(mould.y/2.5)-.5)*2.5;float fine=max(fwidth(mould.y),.0006);lkAlbedo=lkAlbedo*(1.-.8*smoothstep(.022+fine,.012,1.25-gap)*clamp(.035/fine,0.,1.)*step(.001,abs(mould.y)));float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.6,wet);
 ${BORE_LOOK}
 }
-`,
- water:`
-{
- lkAlbedo=slScanToken;lkRough=.14;lkFlat=0.;lkHeight=0.;
-}
 `};
 const UNIFORMS=['lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
+/** Mean light of the scanned ground pictures: under it both of them, and every tint a stretch of ground was given, come to the same land. */
+const GROUND_SCAN='.245';
 const PREFIX='Surface-';
 class SurfacePlugin extends MaterialPluginBase {
  constructor(material:Material,kind:SurfaceKind,private readonly art:SurfaceArt){super(material,PREFIX+kind,120,undefined,true,true);}
@@ -324,16 +321,16 @@ class SurfacePlugin extends MaterialPluginBase {
   if(shaderType==='vertex')return own?{CUSTOM_VERTEX_DEFINITIONS:'\n'+uv,CUSTOM_VERTEX_MAIN_END:`\n#ifdef UV1\n${wgsl?'vertexOutputs.lkUv=vertexInputs.uv;':'lkUv=uv;'}\n#endif\n`}:null;
   if(shaderType!=='fragment')return null;
   const v3=wgsl?'vec3f':'vec3',write=(s:string)=>(wgsl?toWgsl(s,{uniforms:[...UNIFORMS,...SHARED],varyings:['lkUv','vAlbedoUV','vMainUV1']}):toGlsl(s)).replaceAll('fwidth(',wgsl?'fwidth(':'fwidth(').replaceAll('normalToken',wgsl?'fragmentInputs.vNormalW':'vNormalW');
-  const scan=pbr?'surfaceAlbedo':'(baseColor.xyz*baseColor.xyz*diffuseColor)',luma=pbr?'clamp(dot(surfaceAlbedo,vec3(.33))/.058,.3,2.4)':'clamp(dot(baseColor.xyz*baseColor.xyz*diffuseColor,vec3(.33))/.066,.3,2.4)';
+  const scan=pbr?'surfaceAlbedo':'(baseColor.xyz*baseColor.xyz*diffuseColor)',luma=pbr?'clamp(dot(surfaceAlbedo,vec3(.33))/.058,.3,2.4)':kind==='land'?`clamp(dot(baseColor.xyz*baseColor.xyz,vec3(.33))/${GROUND_SCAN},.35,2.)`:'clamp(dot(baseColor.xyz*baseColor.xyz*diffuseColor,vec3(.33))/.066,.3,2.4)';
   const pave=own?'lkPave=lkUv;':kind==='road'?'\n#if defined(ALBEDO) && ALBEDODIRECTUV==0\nlkPave=(vAlbedoUV-lookTile.zw)*lookTile.xy;\n#elif defined(MAINUV1)\nlkPave=vMainUV1;\n#else\nlkPave=vec2(0.);\n#endif\n':'';
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
   const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
   const samplers=this.pictures.map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
-  const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
+  const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   if(!pbr)return {...code,CUSTOM_FRAGMENT_UPDATE_DIFFUSE:look+`\nslPainted=1.;baseColor=${wgsl?'vec4f':'vec4'}(sqrt(max(lkAlbedo,${v3}(0.))),baseColor.a);diffuseColor=${v3}(1.);\n`};
   // Land is one surface to the eye, but its parts carry different scans, and the shade in those scans (.48 to .89) drew each part's triangles: one shade for all.
   return {...code,CUSTOM_FRAGMENT_UPDATE_ALBEDO:look+'\nsurfaceAlbedo=lkAlbedo;\n',CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS:'\nmetallicRoughness.g=lkRough;metallicRoughness.r=0.;\n'+(kind==='land'?`#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=${v3}(.66);\n#endif\n`:''),
-   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nnormalW=normalize(mix(normalW,normalize(${wgsl?'fragmentInputs.vNormalW':'vNormalW'}),lkFlat));\n`+(kind==='land'?write(`if(lookLevel.x>1.5){${RELIEF}}`):kind==='water'?write(`if(lookLevel.x>1.5){${WATER_WAVES}}`):'')};
+   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nnormalW=normalize(mix(normalW,normalize(${wgsl?'fragmentInputs.vNormalW':'vNormalW'}),lkFlat));\n`+(kind==='land'?write(`if(lookLevel.x>1.5){${RELIEF}}`):'')};
  }
 }
 /** Gives materials their look. Call once for each, before they are first drawn. */

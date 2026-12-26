@@ -15,6 +15,7 @@ import { parseNationalManifest, readNationalPackage, type NationalManifest, type
 import type { WorldRoute } from '../world/route';
 import type { SolidTrunk } from './tree-colliders';
 import { FILL_STRIDE } from '../render/look/forest-fill';
+import { moveThings } from '../world/solid-land';
 import { SurfaceSampler } from '../world/surface-sampler';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { JOIN_BLEND_M, joinOffset, type JoinBend } from '../world/route-sections';
@@ -172,7 +173,8 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
       if (!trees) { trees = lease.mesh.trees.map(tree => ({ ...tree, ...transform.point(tree) })); movedTrees.set(lease.mesh.trees, trees); }
       lease.mesh = { ...lease.mesh, trees };
     }
-    { const to = (x: number, y: number, z: number) => transform.point({ x, y, z }), { forest, verge } = lease.mesh;
+    { const to = (x: number, y: number, z: number) => transform.point({ x, y, z }), { forest, verge, solids } = lease.mesh;
+      if (solids) lease.mesh = { ...lease.mesh, solids: { close: movePlaces(solids.close, FILL_STRIDE, to), things: moveThings(solids.things, to), up: { x: m[1], y: m[4], z: m[7] } } };
       if (forest) lease.mesh = { ...lease.mesh, forest: movePlaces(forest, FILL_STRIDE, to) }; if (verge) lease.mesh = { ...lease.mesh, verge: movePlaces(verge, 3, to) }; }
     lease.anchor = anchor;
   }
@@ -260,7 +262,8 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
       bend(things.lamps, a, 4);
       if (!done.has(things.animals)) { done.add(things.animals); for (let i = 0; i < things.animals.length; i += ANIMAL_STRIDE) bend(things.animals.subarray(i + 2, i + ANIMAL_STRIDE), a); }
     }
-    { const to = (x: number, y: number, z: number) => { const d = offsetAt(x, z); return d ? { x: x + d.x, y: y + d.y, z: z + d.z } : { x, y, z }; }, { forest, verge } = lease.mesh;
+    { const to = (x: number, y: number, z: number) => { const d = offsetAt(x, z); return d ? { x: x + d.x, y: y + d.y, z: z + d.z } : { x, y, z }; }, { forest, verge, solids } = lease.mesh;
+      if (solids) lease.mesh = { ...lease.mesh, solids: { ...solids, close: movePlaces(solids.close, FILL_STRIDE, to), things: moveThings(solids.things, to) } };
       if (forest) lease.mesh = { ...lease.mesh, forest: movePlaces(forest, FILL_STRIDE, to) }; if (verge) lease.mesh = { ...lease.mesh, verge: movePlaces(verge, 3, to) }; }
   }
   return trunks.map(trunk => { const d = offsetAt(trunk.x, trunk.z); return d ? { ...trunk, x: trunk.x + d.x, y: trunk.y + d.y, z: trunk.z + d.z } : trunk; });

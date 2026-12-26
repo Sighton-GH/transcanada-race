@@ -16,6 +16,8 @@ it('holds a car at 400 km/h, on its wheels or in the air, at the edge of the map
   const { game, errors, toasts } = await realGame(), route = game.route;
   game.ui.startOptions(game.vehicle); document.querySelector<HTMLSelectElement>('#start-mode')!.value = 'free-drive';
   await game.action('begin');
+  // The woods out here stop a car before it gets to the edge; this is about the edge itself.
+  vi.spyOn(game.physics.land, 'update').mockImplementation(() => undefined);
   // Behind the start, beside the freeway, and where the loaded ground ends soonest on either side.
   for (const [at, turn] of [[5, Math.PI], [45_000, Math.PI / 2], [45_000, -Math.PI / 2], [394_450, Math.PI / 2], [721_100, -Math.PI / 2]] as const) for (const up of [.5, 40]) {
     game.vehicle = createVehicleState(getVehicleDefinition(game.vehicle.definitionId), { ...game.vehicle.position });

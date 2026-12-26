@@ -15,7 +15,7 @@ export function hasPolice(drive: Drive): boolean { return isRace(drive) || drive
 export function mayUseAutopilot(drive: Pick<CampaignState, 'mode'>): boolean { return !isRace(drive); }
 /** A Freeplay drive that is under way, or has come to the end of the road. */
 export function mayJump(drive: Pick<CampaignState, 'mode' | 'status'>): boolean { return !isRace(drive) && (drive.status === 'racing' || drive.status === 'coverage-end'); }
-/** Police on or off from here, in Freeplay. Units on the road drive away once it is off (src/ai/world-actors.ts). */
+/** Police on or off from here, in Freeplay. The actor manager retires units when it is off (src/ai/world-actors.ts). */
 export function setPolice(drive: CampaignState, on: boolean): void {
   if (isRace(drive)) return;
   if (on) drive.police = true; else delete drive.police;

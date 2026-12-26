@@ -1,3 +1,4 @@
+import { debris } from '../world/scene-impact';
 /**
  * What every driver knows about the roadworks and crash scenes of a drive (src/world/road-scenes.ts), in one place:
  * which part of the road is shut from here to there, how fast to go past, and whose turn it is where both directions
@@ -118,6 +119,11 @@ export class LaneClosures {
 
   /** The shut parts of the road within reach, as standing strips across it. */
   obstacles(progressM: number, reachM = 3400): readonly RouteFollowerObstacle[] {
+    const loose=debris.get(this.route);
+    if(loose?.size)return [...this.stripsNear(progressM,reachM),...loose.values()];
+    return this.stripsNear(progressM,reachM);
+  }
+  private stripsNear(progressM:number,reachM:number):readonly RouteFollowerObstacle[]{
     const n = this.near; if (n && progressM - reachM >= n.from && progressM + reachM <= n.to) return n.list;
     const from = progressM - reachM - 300, to = progressM + reachM + 300;
     this.near = { from, to, list: this.list.filter(s => s.endM > from && s.taperFromM < to).flatMap(s => this.stripsOf(s)) };

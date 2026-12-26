@@ -88,6 +88,9 @@ you see is what you hit.
   0.063 ms with Hope-like forest (about 140 active colliders), 0.113 ms with a very dense
   forest (about 500 active).
 
+The forest behind the planted trees is solid too since 26 December 2026, by other code
+(`src/app/land-solids.ts`): see [SURROUNDINGS.md](SURROUNDINGS.md#what-stops-a-car).
+
 ## Software snapshots
 
 `tests/support/null-scene.ts` records the procedural texture painting as SVG, and

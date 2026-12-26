@@ -84,3 +84,15 @@ describe('how far the land shows (G15, G16)', () => {
     reach.forEach(({ own, view }, k) => { expect(own.farM).toBeLessThanOrEqual(view); if (k) { expect(own.farM).toBeGreaterThan(reach[k - 1]!.own.farM); expect(own.smallM).toBeGreaterThan(reach[k - 1]!.own.smallM); } });
   });
 });
+
+it('distinguishes damp coastal ground from dry interior soil on the small map',()=>{
+  const outline=[200,200,1200,0,0,1200,-1200,0,0,-1200];
+  const green=(region:typeof REGIONS[number])=>{
+    const cell=new OpenCell({...farm.data,region,land:[[LAND.bare,[outline],'',0,0,1]],streets:[],rails:[],rivers:[]});
+    const {colour,colourPx}=paintSquare([cell],1,cell.x/SQUARE_M,cell.z/SQUARE_M,small,'summer');
+    const at=Math.floor(colourPx*300/SQUARE_M)*(colourPx+1)*4;
+    return colour[at+1]!-colour[at]!;
+  };
+  expect(green('valley')).toBeGreaterThan(0);
+  expect(green('dry-thompson')).toBeLessThan(0);
+});

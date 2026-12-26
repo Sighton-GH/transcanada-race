@@ -1,4 +1,6 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
+import { ThingBuilder } from '../src/world/land-things';
+import { postBends, roadsidePosts } from '../src/world/roadside-damage';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
@@ -8,9 +10,10 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Scene } from '@babylonjs/core/scene';
 import { skyShare } from '../src/render/land-cards';
 import { LandAnimals } from '../src/render/land-animals';
-import { groundGrain, isRock, LandGround } from '../src/render/land-ground';
+import { LandGround } from '../src/render/land-ground';
 import { groundTint } from '../src/render/canyon-ground';
 import { scannedSurface } from '../src/render/surface-materials';
+import { lookLike } from '../src/render/look/surface-look';
 import { ROUTE_SCENERY } from '../src/world/canyon-scenery';
 import { LandThingsMaterial } from '../src/render/land-things';
 import { ANIMALS, FLIGHT_POINTS } from '../src/world/wildlife';
@@ -76,10 +79,14 @@ describe('the animals', () => {
 });
 
 describe('two kinds of ground side by side', () => {
-  it('takes the gravel ground to the shade of the other, and leaves the other alone', () => {
-    const gravel = scannedSurface(scene, 'a', 'gravel_ground_01', 600), forest = scannedSurface(scene, 'b', 'forrest_ground_01', 600);
-    expect(groundGrain(gravel.material)).toEqual({ shade: .57, straight: .85 }); expect(groundGrain(forest.material)).toEqual({ shade: 1, straight: 0 });
-    expect(groundGrain(gravel.minimumMaterial)).toEqual({ shade: 1, straight: 0 });
+  // The kinds of ground lie beside each other triangle by triangle: whatever one of them drew by its own scan or tint showed as a toothed line.
+  it('takes nothing from the scan or the tint of its own material, at any level', () => {
+    const gravel = scannedSurface(scene, 'interior-rock', 'gravel_ground_01', 600), forest = scannedSurface(scene, 'open-forest', 'forrest_ground_01', 600), land = new LandGround(scene, 'full'); gravel.material.albedoColor.set(.9, .4, .2);
+    const made = [gravel, forest].map(surface => { land.on(surface.material, surface.minimumMaterial); lookLike(scene, 'land', surface.material, surface.minimumMaterial); return [surface.material, surface.minimumMaterial].map(material => pluginsOf(material).filter(p => /^(LandGround|Surface-)/.test(p.name)).map(p => [0, 1].map(language => p.getCustomCode('fragment', language)))); });
+    expect(made[0]).toEqual(made[1]);
+    for (const code of made[0]![1]!.flat().map(c => c!.CUSTOM_FRAGMENT_UPDATE_DIFFUSE!)) expect(code).not.toMatch(/\*diffuseColor/);
+    // What lies under the painted land there is written whole before the map goes over it.
+    for (const c of made[0]![0]!.flat()) { const albedo = c!.CUSTOM_FRAGMENT_UPDATE_ALBEDO!; expect(albedo).toMatch(/surfaceAlbedo=(lkAlbedo|mix\(surfaceAlbedo)/); expect(albedo).not.toContain('albedoSampler'); }
   });
   it('keeps forest floors, open forest and meadow within a third of one another in every section', () => {
     const light = (t: readonly number[]) => t[0]! * .3 + t[1]! * .59 + t[2]! * .11;
@@ -89,8 +96,28 @@ describe('two kinds of ground side by side', () => {
       for (const [key, m] of Object.entries(materials)) if (!/forest$|meadow$/.test(key)) expect(groundTint(key, m.tint)).toEqual(m.tint);
     }
   });
-  it('knows every rock ground of the route, and no green one, so that steep faces stay rock', () => {
-    const names = new Set(Object.values(ROUTE_SCENERY).flatMap(({ materials }) => Object.keys(materials))), rock = [...names].filter(isRock).sort();
-    expect(rock).toEqual(['coast-rock', 'interior-rock', 'limestone', 'selkirk-rock']); expect(isRock('coastal-earth')).toBe(false);
-  });
+});
+
+it('bends line directions with the posts and uploads one final pose per frame', () => {
+  const out = new ThingBuilder();
+  for (const x of [0, 1]) {
+    out.begin(x, 0, true, true);
+    const finish = out.post();
+    out.line({x, y: -.25, z: 0}, {x, y: 2, z: 0}, .05, [100,100,100], true);
+    finish();
+  }
+  const parts = out.finish(), part = parts[0]!, original = part.normals.slice();
+  const posts = roadsidePosts({parts, lamps: new Float32Array(), rails: [], solids: out.standing, animals: new Float32Array()}, {x:0,y:0,z:0});
+  const material = new LandThingsMaterial(scene), mesh = material.tilePart('poles', part);
+  const upload = vi.spyOn(mesh, 'updateVerticesData');
+  for (const post of posts) postBends.get(post)!({angle:Math.PI/2, dx:1, dz:0, seconds:1});
+  expect(Array.from(part.normals.slice(16,19))).toEqual([127,0,0]);
+  scene.onBeforeRenderObservable.notifyObservers(scene);
+  expect(upload).toHaveBeenCalledTimes(1);
+  for (const post of posts) postBends.get(post)!();
+  scene.onBeforeRenderObservable.notifyObservers(scene);
+  expect(part.normals).toEqual(original);
+  expect(upload).toHaveBeenCalledTimes(2);
+  mesh.dispose();
+  material.dispose();
 });

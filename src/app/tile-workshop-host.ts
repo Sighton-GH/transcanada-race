@@ -1,3 +1,4 @@
+import {postBends} from '../world/roadside-damage';
 /**
  * The worker's side of the tile workshop (tile-workshop.ts). It opens the same streaming installer as the page,
  * over the same packages, with a physics world and a renderer that only write down what they are given. A tile stays
@@ -104,7 +105,8 @@ export class TileWorkshopHost {
     const route = { id: RACE_ROUTE_ID, length: lengthM, frame: new LocalFrame(RACE_FRAME_ORIGIN), sections, data: {}, points: [] } as unknown as WorldRoute;
     const physics = {
       addSurface: (mesh: SurfaceMesh) => { this.capture?.solids.add(mesh); return {}; }, removeSurface: () => undefined,
-      trees: { addTile: (_id: string, trunks: SolidTrunk[]) => { this.capture?.trunks.push(...trunks); }, removeTile: () => undefined },
+      // The page rebuilds post callbacks from the transferred vertex ranges.
+      trees: { addTile: (_id: string, trunks: SolidTrunk[]) => { this.capture?.trunks.push(...trunks.filter(t => !postBends.has(t))); }, removeTile: () => undefined },
     } as unknown as PhysicsWorld;
     const renderer = {
       useStreamedSurfaces: () => undefined,

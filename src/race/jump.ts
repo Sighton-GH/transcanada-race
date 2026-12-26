@@ -50,6 +50,7 @@ export function jumpTo(from: Readonly<CampaignState>, car: Readonly<VehicleState
   if (car.destroyed) throw new Error('A totalled car cannot go on');
   const { worldActors: _left, start: _start, ...kept } = from;
   const campaign: CampaignState = structuredClone(kept);
+  delete campaign.checkpointHold;
   campaign.status = 'racing'; campaign.finishTimeS = campaign.finishRank = null; campaign.jumps = (from.jumps ?? 0) + 1;
   campaign.progressM = campaign.validatedProgressM = campaign.checkpointM = progressM; campaign.checkpointEvents = [];
   // The next mark is worked out from the road at the first step (stepCampaign); until then none may lie behind the car.

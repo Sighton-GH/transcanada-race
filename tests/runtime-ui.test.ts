@@ -33,7 +33,7 @@ function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();re
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),changedElsewhere:vi.fn(async()=>false),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
- Object.assign(game,{audioScenes:{reset:vi.fn(),live:vi.fn(()=>({timeS:game.campaign.elapsedS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]})),replay:vi.fn(()=>({timeS:0,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]}))},route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{openRoad:vi.fn(),scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),counts:{},events:[],promoteGrid:vi.fn(),promoteTraffic:vi.fn(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),setGravityUp:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
+ Object.assign(game,{audioScenes:{reset:vi.fn(),live:vi.fn(()=>({timeS:game.campaign.elapsedS,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]})),replay:vi.fn(()=>({timeS:0,listener:{position:{x:0,y:0,z:0},velocity:{x:0,y:0,z:0},heading:0,cockpit:false},sources:[]}))},route,manifest:manifestFor(route),vehicle,terrain:{waterLevelLocal:-100},renderer,worldActors:{openRoad:vi.fn(),scene:{ground:new Map(),helicopter:null},managedTrafficIds:new Set(),nearbyPursuers:0,observedRaceIncident:false,beforePhysics:vi.fn(),afterPhysics:vi.fn(),synchronize:vi.fn(),reset:vi.fn(),replayVehicles:vi.fn(()=>[]),replayAircraft:vi.fn(()=>[])},physicalAgents:{states:new Map(),physicalRivalIds:new Set(),counts:{},events:[],promoteGrid:vi.fn(),promoteTraffic:vi.fn(),prepare:vi.fn(),finish:vi.fn(),synchronize:vi.fn(),synchronizeFar:vi.fn(),clear:vi.fn()},physics:{trees:{resetPosts:vi.fn()},origin:{x:0,y:0,z:0},rebase:vi.fn(),step:vi.fn(),setGravityUp:vi.fn(),body:{rotation:()=>({x:0,y:0,z:0,w:1})},setVehicle:vi.fn(),dispose:vi.fn(),impactCount:0},store,ready:true,mode:'paused',routeMetadata:{id:route.id,hash:'fixturehash',lengthM:route.length,availableLengthM:route.length,complete:false,servicePointsM:[0]},recorder:new ReplayRecorder(route.id,'fixturehash')});
  game.campaign=createCampaign({carId:vehicle.definitionId,vehicleIds:VEHICLES.map(v=>v.id),seed:44});game.campaign.paused=true;
  game.ui.ready(route,manifestFor(route),'DOM unit fixture');game.ui.setMode('paused');
  const get=(key:string)=>Reflect.get(game,key) as unknown;
@@ -460,6 +460,7 @@ describe('lifecycle and reachable interactions',()=>{
   time.advance(20);active();expect(clock.totalSteps).toBeGreaterThan(0);
   h.game.pause('Before restart');const checkpoint=h.call<GameSnapshot<VehicleState>>('snapshot');h.set('checkpoint',checkpoint);
   await h.call('action','restart');expect(timers.callbacks.size).toBe(1);expect(timers.setIntervalSpy).toHaveBeenCalledTimes(3);
+  expect((h.get('physics') as {trees:{resetPosts:unknown}}).trees.resetPosts).toHaveBeenCalledOnce();
  });
  it('clears the simulation interval on dispose',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);
@@ -814,6 +815,7 @@ it('G13 holds winter while Christmas scenery is chosen and starts that drive at 
  choose('#start-scenery','season');expect(select('#start-season').value).toBe('autumn');expect(select('#start-season').disabled).toBe(false);expect(select('#start-weather').querySelector<HTMLOptionElement>('[value="rain"]')!.disabled).toBe(false);
  choose('#start-scenery','christmas');choose('#start-weather','clear');h.set('mode','menu');h.set('metadataBase',h.get('routeMetadata'));await h.call('action','begin');
  expect(h.game.campaign).toMatchObject({scenery:'christmas',season:'winter',weather:{kind:'clear'},startUtcMs:Date.UTC(2026,11,24,20)});
+ expect((h.get('physics') as {trees:{resetPosts:unknown}}).trees.resetPosts).toHaveBeenCalledOnce();
  h.game.ui.hudUpdate(h.game.vehicle,h.game.campaign,false,1e6);expect(document.querySelector('#hud-weather')!.textContent).toBe('CLEAR');
  h.game.ui.startOptions(h.game.vehicle);await h.call('action','begin');expect(h.game.campaign.scenery).toBeUndefined();expect(h.game.campaign.season).toBe('summer');
 });
@@ -977,11 +979,12 @@ describe('controls and modes that belong together while driving',()=>{
   press('Equal');expect(v.cruiseTargetMps*3.6).toBeCloseTo(210,6);expect(v.limiterTargetMps*3.6).toBeCloseTo(120,6);
   v.cruiseActive=false;press('Minus');expect(v.limiterTargetMps*3.6).toBeCloseTo(110,6);
  });
- it('keeps the speed limiter aside while the autopilot drives, through a save and a restored checkpoint',async()=>{
+ it('restores the saved limiter on retry until autopilot is requested again',async()=>{
   const h=await driving(true);h.game.vehicle.limiterEnabled=true;h.game.vehicle.limiterTargetMps=80/3.6;
   h.set('checkpoint',h.call('snapshot'));press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(false);
   expect(h.call<GameSnapshot<VehicleState>>('snapshot').vehicle.limiterEnabled).toBe(true);
-  h.game.pause();await h.call('action','restart');await settle();expect(h.get('autopilotOn')).toBe(true);expect(h.game.vehicle.limiterEnabled).toBe(false);
+  h.game.pause();await h.call('action','restart');await settle();expect(h.get('autopilotOn')).toBe(false);expect(h.game.vehicle.limiterEnabled).toBe(true);
+  press('KeyO');await settle();expect(h.get('autopilotOn')).toBe(true);expect(h.game.vehicle.limiterEnabled).toBe(false);
   press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(true);
  });
  it('pays for worn parts while the autopilot drives, and stops spending when the player takes over',async()=>{

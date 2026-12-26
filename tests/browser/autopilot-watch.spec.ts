@@ -135,3 +135,30 @@ test('D03/G08 autopilot switched on during a Freeplay countdown with rivals wait
  expect(await telemetry(page)).toMatchObject({autopilot:true,cameraMode:'watch'});
  expect(errors).toEqual([]);
 });
+
+test('D03/G08 Race rejects autopilot during countdown and holds throttle until GO',async({page})=>{
+ const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const resumes={count:0};
+ await ready(page,'Minimum');
+ await page.getByRole('button',{name:/Start driving/}).click();await page.locator('#start-mode').selectOption('campaign');await page.getByRole('button',{name:/Begin the drive/}).click();
+ await expect.poll(async()=>{const state=await keepDriving(page,resumes);return state.mode==='driving'&&!state.paused;}).toBe(true);
+ const slot=await telemetry(page);
+ expect(slot.raceStart.started).toBe(false);
+ await page.keyboard.press(DEFAULT_BINDINGS.autopilot);
+ await expect(page.getByText('The autopilot is for Freeplay. In a race you drive yourself.',{exact:true})).toBeVisible();
+ await page.keyboard.down('ArrowUp');
+ let held=0;const deadline=Date.now()+30_000;
+ for(;;){
+  const state=await keepDriving(page,resumes);
+  if(state.raceStart.started)break;
+  expect(Date.now()).toBeLessThan(deadline);
+  expect(state.autopilot).toBe(false);
+  expect(Math.hypot(state.x-slot.x,state.z-slot.z)).toBeLessThan(.1);held++;
+  await page.waitForTimeout(100);
+ }
+ expect(held).toBeGreaterThan(3);
+ await expect.poll(async()=>(await keepDriving(page,resumes)).speedMps,{timeout:30_000}).toBeGreaterThan(5);
+ await page.keyboard.up('ArrowUp');
+ expect(await telemetry(page)).toMatchObject({autopilot:false,cameraMode:'chase'});
+ expect(errors).toEqual([]);
+});

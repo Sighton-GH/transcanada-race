@@ -3,6 +3,8 @@
  * faces (drawn only) and galvanised metal (drawn and collided with), standing on the tile's
  * graded ground and clear of its road and shoulder pavement.
  */
+import { solidPart } from '../src/app/surface-pieces';
+import { frameSupports } from '../src/world/roadside-damage';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it, vi } from 'vitest';
@@ -28,8 +30,9 @@ it('installs sign faces and solid sign metal on real tiles, off the pavement', {
   // An overhead (Burnaby) tile and the exit 66 tile with its surveyed ramp.
   const tiles = index.tiles.filter(t => [30400, 65000].some(s => t.startChainage <= s && t.endChainage > s));
   const surfaces = new Map<string, Partial<Record<string, SurfaceMesh>> & { anchor?: Vec3 }>();
+  const supports = new Map<string, object[]>();
   const collided: SurfaceMesh[] = [];
-  const physics = { addSurface: (mesh: SurfaceMesh) => { collided.push(mesh); return {}; }, removeSurface: () => {}, trees: { addTile: () => {}, removeTile: () => {} } } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
+  const physics = { addSurface: (mesh: SurfaceMesh) => { collided.push(mesh); return {}; }, removeSurface: () => {}, trees: { addTile: (id:string, trunks:object[]) => {supports.set(id,trunks.filter(t=>frameSupports.has(t)));}, removeTile: () => {} } } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
   const renderer = {
     useStreamedSurfaces() {},
     installStreamedSurface(id: string, kind: string, mesh: SurfaceMesh, _uvs: readonly number[], anchor?: Readonly<Vec3>) {
@@ -47,7 +50,21 @@ it('installs sign faces and solid sign metal on real tiles, off the pavement', {
     const e = surfaces.get(tile.id)!, faces = e.sign!, metal = e['sign-metal']!;
     const expected = roadSignsIn(route, tile.startChainage, tile.endChainage);
     expect(faces.signPanels?.map(p => p.id).sort()).toEqual(expected.map(s => s.id).sort());
-    expect(collided).toContain(metal); expect(collided).not.toContain(faces);
+    expect(collided).not.toContain(faces);
+    const fixed=solidPart(metal,[]);
+    if(metal.gantries!.length){
+      expect(collided).toContain(metal);
+      expect(fixed?.indices).toEqual(metal.gantries);
+    }else{
+      expect(collided).not.toContain(metal);
+      expect(fixed).toBeNull();
+    }
+    const frames=metal.signFrames!;
+    expect(supports.get(tile.id)?.length??0).toBe(frames.reduce((sum,f)=>sum+f.feet.length,0));
+    for(const f of frames){
+      expect(f.feet.length).toBeGreaterThan(0);
+      expect(fixed?.indices.some(v=>v*3>=f.metalStart&&v*3<f.metalEnd)??false).toBe(false);
+    }
     // Posts and poles: their feet are off the road and shoulder pavement (gore signs stand in the painted gore).
     const pavement = (['road', 'shoulder'] as const).map(k => new SurfaceSampler([e[k]!], 32)), a = e.anchor!;
     const goreIds = new Set(expected.filter(s => s.art.kind === 'exit-gore').map(s => s.id));

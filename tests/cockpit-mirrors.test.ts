@@ -100,7 +100,7 @@ function rendererFixture() {
     engine, scene, camera, orbit, canvas: { toBlob: vi.fn(), removeEventListener: vi.fn() }, api: 'WebGL 2', fallbackReason: '',
     settings: { ...defaultSettings(), quality: 'Minimum' }, mode: 'cockpit', route: { sample: () => ({ lat: 49.37, lon: -123.27, x: 0, y: 0, z: 0 }) }, origin: Vector3.Zero(),
     player,
-    world: { root: new TransformNode('world', scene), water: MeshBuilder.CreateBox('water-fixture', { size: .1 }, scene), trees: [], update: worldUpdate, setAmbience: vi.fn(), dispose: vi.fn() },
+    world: { snow: { amount: 0 }, root: new TransformNode('world', scene), water: MeshBuilder.CreateBox('water-fixture', { size: .1 }, scene), trees: [], update: worldUpdate, setAmbience: vi.fn(), dispose: vi.fn() },
     weather: { update: weatherUpdate, dispose: vi.fn(), count: 0 }, sky,
     ...atmosphereStub(), aircraftLight: { intensity: 0 },
     supportTruck: new SupportTruckVisual(scene), roadScenes: new RoadScenesVisual(scene, null as unknown as WorldRoute),

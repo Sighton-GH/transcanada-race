@@ -7,6 +7,7 @@ import type { Vec3 } from '../world/geodesy';
 import { onStationGround } from '../world/fuel-stations';
 import { nearHighwayStructure } from '../world/highway-structures';
 import { insideInterchangeArea, onInterchangePavement } from '../world/interchanges';
+import { WATER_BED_M } from '../world/corridor-grading';
 import { LAND, regionAt, type Region } from '../world/land-classes';
 import { landHash } from '../world/land-map';
 import { TREES_BY_LOOK_M, FOREST, scatterLand } from '../world/land-scatter';
@@ -24,6 +25,7 @@ import { footprintOf, nearBuilding, type PlacedBuilding } from '../world/roadsid
 import type { WorldRoute } from '../world/route';
 import { planeCoordinates, waterCrossingsFor, waterPlane } from '../world/water-crossings';
 import { SurfaceSampler } from '../world/surface-sampler';
+import { moveThings } from '../world/solid-land';
 import { clearingBeside, lowWireBeside, railDeckBeside } from '../world/clear-of-pavement';
 
 /** Land that no roadside tree stands on, whatever its stretch of road is planted with. */
@@ -31,7 +33,7 @@ const OPEN: ReadonlySet<number> = new Set([LAND.water, LAND.street, LAND.rail, L
 /** Trees this close to the verge line the highway itself, beside whatever the land is. */
 const ROADSIDE_ROW_M = 9;
 /** A trunk keeps this far from mapped water. */
-const SHORE_M = 2.5;
+import { TREE_SHORE_M as SHORE_M } from '../world/land-map';
 /**
  * Whether a tree may stand here. Every tree goes through this, whoever plants it: none in water, on a street or on
  * the tracks, and beyond the verge none on fields and lots.
@@ -73,8 +75,6 @@ export function roadside(route: WorldRoute, fromM: number, toM: number) {
   };
 }
 
-/** A river lies this far below its banks, metres. */
-const BED_M = 2.1;
 /**
  * Lets the mapped rivers and lakes lie in the ground: the elevation model flattens them to the height of
  * their banks. A point goes down by the share of water round it, so banks slope and tiles that meet agree.
@@ -88,7 +88,7 @@ export function lowerWater(route: WorldRoute, terrain: { mesh: SurfaceMesh; anch
     if (wet < 4) continue;
     const { beyond, chainage } = near(x, z), bridge = beyond < 24 && route.sample(chainage).structure === 'bridge';
     const share = (wet - 3) / 6 * (bridge ? 1 : Math.min(1, Math.max(0, (beyond - 2) / 16)));
-    if (share > 0) { positions[i + 1]! -= BED_M * share; lowered++; }
+    if (share > 0) { positions[i + 1]! -= WATER_BED_M * share; lowered++; }
   }
   return lowered;
 }
@@ -239,7 +239,8 @@ export function highwayPoles(route: WorldRoute, [fromM, toM]: readonly [number, 
 
 /** Banff National Park fences the whole highway against wildlife, from the Alberta boundary on (race chainage, metres). */
 export const GAME_FENCE_FROM_M = 874_994;
-const FENCE_STEP_M = 5, GAME_FENCE_OFF_M = 17, FARM_FENCE_OFF_M = 5;
+// A car crossing the wires must reach at least one breakable post.
+const FENCE_STEP_M = 1.5, GAME_FENCE_OFF_M = 17, FARM_FENCE_OFF_M = 5;
 /** Places of the fence along both sides of the highway: the game fence in Banff, and elsewhere where a farm or a town fences itself off. */
 export function highwayFence(route: WorldRoute, [fromM, toM]: readonly [number, number], raceOffsetM: number): RoadFencePoint[] {
   const out: RoadFencePoint[] = [];
@@ -288,7 +289,9 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
     highwayLamps: highwayLamps(route, interval), highwayPoles: highwayPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM),
     ...(interval[0] < 1 && raceOffsetM < 1 ? { own: (out: ThingBuilder) => buildFerryTerminal(route, terrain.anchor, out) } : {}) });
+  const close: number[] = [];
   terrain.mesh.cards = scatterLand({
+    close,
     use, region, sampler, anchor: terrain.anchor, bounds,
     beyondVerge: (x, z) => near(x, z).beyond,
     taken,
@@ -296,4 +299,7 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY, sea?.(x, z)); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
   });
+  // In the section's frame, and indexed by place when the tile has been moved to where it stands (world-streaming-pilot.ts).
+  const { solids } = terrain.mesh.things, { anchor } = terrain;
+  terrain.mesh.solids = { close: Float32Array.from(close), things: moveThings(solids, (x, y, z) => ({ x: x + anchor.x, y: y + anchor.y, z: z + anchor.z })) };
 }

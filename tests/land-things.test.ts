@@ -55,6 +55,7 @@ describe('what stands on the land (D37, G29)', () => {
   const fence = (points: RoadFencePoint[], taken: ThingsInput['taken'] = () => false) => { const out = new ThingBuilder(); roadFences(input({ roadFence: points, taken }), out, (x, z) => sampler.sampleHeight(x, z)); return out.finish(); };
   it('fences farms with low wire and Banff with a tall one, and leaves the rest open', () => {
     const top = (parts: ReturnType<typeof fence>) => Math.max(...parts.flatMap(p => [...p.positions].filter((_, k) => k % 3 === 1))) - 5;
+    for(const part of fence(run(true,517)))expect(part.firm).toBe(part.indices.length);
     expect(top(fence(run(false, 517)))).toBeCloseTo(1.25, 1); expect(top(fence(run(true, 517)))).toBeCloseTo(2.75, 1);
     expect(fence(run(false, 460))).toHaveLength(0); expect(fence(run(true, 400))).toHaveLength(0); expect(fence(run(true, 517), () => true)).toHaveLength(0);
   });
@@ -101,4 +102,31 @@ describe('no two faces lie in one plane, so nothing flickers (G15)', () => {
     const kinds = [0, 1, 2, 3, 4, 5, 6], town = new OpenCell({ ...data, buildings: kinds.flatMap(kind => [0, 1, 2].map(n => [Math.round((60 + kind * 38) / LAND_STEP_M), Math.round((80 + n * 60) / LAND_STEP_M), 40 + n * 12, 24, kind * 23 + n * 40, n ? 0 : 75, kind] as const)), things: [[0, 1300, 300, 0, 60], [1, 1340, 380, 0, 90], [2, 1380, 460, 0, 0], [3, 1420, 540, 0, 0], [4, 1460, 620, 0, 0], [8, 1500, 700, 0, 0]], power: [[230, steps([30, 10], [30, 300], [30, 600])]] });
     const { parts } = buildThings(input({ cells: [town] })); expect(fightingFaces(facesOf(parts, 'land'), { nearM: .02, leastM2: .02, cellM: 16 }).slice(0, 5)).toEqual([]);
   });
+});
+
+import { postBends, roadsidePosts } from '../src/world/roadside-damage';
+
+it.each([BARRIERS.chainLink,BARRIERS.railFence,BARRIERS.boardFence])('bends mapped fence %i without a second fixed wall', kind=>{
+  const build=(barriers:LandCell['barriers'])=>buildThings(input({cells:[new OpenCell({...data,barriers})]}));
+  const bare=build([]), things=build([[kind,0,steps([482,100],[482,160])]]);
+  expect(things.solids).toEqual(bare.solids);
+  for(const part of things.parts)for(const {start,end} of part.posts??[]){
+    const inPanel=(i:number)=>i*3>=start&&i*3<end;
+    expect(part.indices.slice(0,part.firm).some(inPanel)).toBe(true);
+    expect(part.indices.slice(part.firm).some(inPanel)).toBe(false);
+  }
+  const panels=roadsidePosts(things,anchor).filter(p=>Math.abs(p.x-482)<.2);
+  expect(panels.length).toBeGreaterThan(30);
+  const before=things.parts.map(part=>part.positions.slice());
+  const bend=postBends.get(panels[1]!)!;
+  bend({dx:1,dz:0,seconds:1,angle:Math.PI/2});
+  expect(things.parts.some((p,i)=>p.positions.some((v,k)=>Math.abs(v-before[i]![k]!)>.5))).toBe(true);
+  bend();
+  expect(things.parts.map(p=>p.positions)).toEqual(before);
+});
+
+import { standsOnLand } from '../src/app/tile-land';
+it('leaves room for the interpolated shore beyond the last mapped water cell',()=>{
+  expect(standsOnLand(use,{x:424,z:280,offsetM:5})).toBe(false);
+  expect(standsOnLand(use,{x:432,z:280,offsetM:5})).toBe(true);
 });

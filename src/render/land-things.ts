@@ -1,3 +1,4 @@
+import {redrawPosts} from '../world/roadside-damage';
 /**
  * Draws what is built on the land beyond the first row (src/world/land-things.ts): every house, shed,
  * pylon, wire, lamp, car and rail of a tile part is one mesh, all with one material. The faces carry
@@ -15,6 +16,8 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { LandThingPart } from '../world/land-things';
 import { skyShare } from './land-cards';
 
+/** At least this far from the camera a thing that stops a car is drawn, metres. */
+const FIRM_SEEN_M = 150;
 export const THING_ATTRIBUTES = ['thingColour', 'thingCoords'] as const;
 interface ThingState { /** 0 by day to 1 after dark. */ night: number; rooms: number; pixel: number; /** Share of the open sky's light at noon. */ sky: number }
 
@@ -93,22 +96,47 @@ export class LandThingsMaterial {
   private readonly state: ThingState = { night: 0, rooms: .1, pixel: .0006, sky: 1 };
   private smallM = 700;
   private farM = 5000;
-  /** Every mesh of the land, with whether it holds small things. */
-  private readonly meshes = new Map<Mesh, 'terminal' | 'small' | 'large'>();
+  /** Every mesh of the land with its part. */
+  private readonly meshes = new Map<Mesh, Pick<LandThingPart, 'small' | 'firm'> & { readonly total: number; readonly terminal: boolean }>();
   constructor(private readonly scene: Scene) {
     const make = (name: string) => { const material = new StandardMaterial(name, scene); material.diffuseColor = Color3.White(); material.specularColor = new Color3(.05, .05, .05); material.specularPower = 40; material.backFaceCulling = false; material.twoSidedLighting = false; new LandThingPlugin(material, this.state); return material; };
     this.material = make('land-things'); this.fine = make('land-wires'); this.fine.transparencyMode = Material.MATERIAL_ALPHABLEND; this.fine.disableDepthWrite = true;
   }
   /** Sun height (sine of its elevation): windows and lamps come on at dusk. */
   setAmbience(sunY: number): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = .08 + .44 * this.state.night; this.state.sky = skyShare(sunY); }
-  /** How far the large things show, and the small ones (cars, bales, lamps, poles, fences); 0 for none. */
+  /**
+   * How far the large things show, and the small ones (cars, bales, lamps, poles, fences); 0 for none.
+   * What stops a car shows near the camera all the same: of a part that is not drawn otherwise, that alone.
+   */
   setDistance(farM: number, smallM: number): void { this.farM = farM; this.smallM = smallM; for (const mesh of this.meshes.keys()) this.range(mesh); }
-  private range(mesh: Mesh): void { const kind = this.meshes.get(mesh);
-    const reach = kind === 'terminal' ? Math.max(650, this.farM) : kind === 'small' ? this.smallM : this.farM; mesh.isVisible = reach > 0; mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach), null); }
+  private range(mesh: Mesh): void {
+    // Distances are measured to the middle of a part, so its near things need as much more as it is wide.
+    const { small, firm, total, terminal } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
+    mesh.isVisible = reach > 0 || firm > 0; for (const part of mesh.subMeshes) part.indexCount = reach > 0 ? total : firm;
+    mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach, near), null);
+  }
   mesh(name: string, part: LandThingPart): Mesh {
     const mesh = new Mesh(name, this.scene), engine = this.scene.getEngine();
-    mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
-    mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: !!part.posts, size: 3 }));
+    const lines=part.posts?.some(post=>!post.board)??false;
+    if(part.posts){
+      // Several posts can fall in the same physics tick, with several
+      // ticks per frame. Upload the final pose and refit bounds once.
+      let queued=false;
+      const draw=()=>{
+        if(queued)return;
+        queued=true;
+        this.scene.onBeforeRenderObservable.addOnce(()=>{
+          queued=false;
+          if(mesh.isDisposed())return;
+          mesh.updateVerticesData(VertexBuffer.PositionKind,part.positions,true);
+          if(lines)mesh.getVertexBuffer(VertexBuffer.NormalKind)?.update(part.normals);
+        });
+      };
+      redrawPosts.set(part,draw);
+      mesh.onDisposeObservable.addOnce(()=>{if(redrawPosts.get(part)===draw)redrawPosts.delete(part);});
+    }
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: lines, size: 4, type: VertexBuffer.BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.colours, 'thingColour', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'thingCoords', { updatable: false, size: 4 }));
     mesh.setIndices(part.indices, part.positions.length / 3);
@@ -116,6 +144,6 @@ export class LandThingsMaterial {
     return mesh;
   }
   /** A part of a tile: it shows as far as the graphics level says. */
-  tilePart(name: string, part: LandThingPart): Mesh { const mesh = this.mesh(name, part); this.meshes.set(mesh, part.key.startsWith('terminal') ? 'terminal' : part.small ? 'small' : 'large'); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh; }
+  tilePart(name: string, part: LandThingPart): Mesh { const mesh = this.mesh(name, part); this.meshes.set(mesh, { small: part.small, firm: part.firm, total: part.indices.length, terminal: part.key.startsWith('terminal') }); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh; }
   dispose(): void { this.material.dispose(); this.fine.dispose(); }
 }

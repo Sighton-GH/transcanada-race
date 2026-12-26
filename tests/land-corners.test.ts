@@ -3,7 +3,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { Scene } from '@babylonjs/core/scene';
 import { afterAll, describe, expect, it } from 'vitest';
-import { keepSquare, LandCorners, PICTURE, TINT_RANGE } from '../src/render/land-corners';
+import { COVER_SHARE, keepSquare, LandCorners } from '../src/render/land-corners';
 import { mapLevels } from '../src/world/land-map';
 
 const engine = new NullEngine(), scene = new Scene(engine);
@@ -24,19 +24,40 @@ describe('the land on the Minimum level', () => {
   const at = (section: number, i: number, j: number, coarse: boolean) => !coarse && section === 1 && i === 0 && j === 0 ? 1 : 0;
   it('gives each corner the colour of the land under it and its distance to the shore', () => {
     const corners = new LandCorners({ coarse: 4, at }), { mesh, coords } = ground([[.2, .5], [.8, .5], [1.5, .5]]);
-    corners.use(true); corners.add(mesh, coords, [1, .9, .8], false); corners.square(0, 1, 0, 0, 1, keepSquare(painted(), 1, true, 1)); corners.step();
+    corners.use(true); corners.add(mesh, coords); corners.square(0, 1, 0, 0, 1, keepSquare(painted(), 1, true, 1)); corners.step();
     const [tint] = tints(corners); expect(corners.pending).toBe(0);
-    expect(tint![1]! * TINT_RANGE / 255).toBeCloseTo(((80 * .3 + 120 * .59 + 60 * .11) * .14 + 120 * .86) / 255 / PICTURE.forest[1], 1);
-    expect(tint![3]).toBe(0); expect(tint![7]).toBe(255);
-    // No square over the third corner: the ground's own colour, and no water.
-    expect(tint![8]! * TINT_RANGE / 255).toBeCloseTo(1, 1); expect(tint![11]).toBe(0);
+    expect(tint![1]! / 255).toBeCloseTo(((80 * .3 + 120 * .59 + 60 * .11) * .14 + 120 * .86) / 255, 2);
+    expect(tint![3]).toBe(Math.floor(255 * COVER_SHARE)); expect(tint![7]).toBe(255);
+    // No square over the third corner: nothing of the map covers it, and no water.
+    expect(tint![11]).toBe(0); expect(corners.tintAt(1, 1.5, .5)).toBeNull();
+    expect(corners.tintAt(1, .2, .5)![1]).toBeCloseTo(tint![1]! / 255, 2);
   });
   it('works only at that level, a few corners a frame, and again when a square is painted anew', () => {
     const corners = new LandCorners({ coarse: 4, at }), many = ground(Array.from({ length: 5000 }, (_, k) => [k / 5000, .5] as const)); let now = 0;
-    corners.add(many.mesh, many.coords, [1, 1, 1], false); corners.step(); expect(tints(corners)[0]).toBeNull();
+    corners.add(many.mesh, many.coords); corners.step(); expect(tints(corners)[0]).toBeNull();
     corners.use(true); corners.step(() => now += .4); expect(corners.pending).toBe(1);
     for (let k = 0; k < 20; k++) corners.step(() => now += .4); expect(corners.pending).toBe(0);
     corners.square(0, 1, 0, 0, 1, null); expect(corners.pending).toBe(1); corners.square(0, 1, 5, 5, 1, null); expect(corners.pending).toBe(1);
     many.mesh.dispose(); expect(corners.pending).toBe(0); expect(tints(corners)).toHaveLength(0);
+  });
+  it('does not let repeated painting hold up a neighbouring mesh or lose track of work', () => {
+    const corners = new LandCorners({ coarse: 4, at });
+    const many = ground(Array.from({ length: 5000 }, () => [.25, .5] as const));
+    const next = ground([[2, 2], [2, 3], [3, 2]]);
+    const work = corners as unknown as { left: number };
+    corners.use(true);
+    corners.add(many.mesh, many.coords);
+    corners.add(next.mesh, next.coords);
+    let now = 0;
+    corners.step(() => ++now);
+    expect(work.left).toBeLessThan(5003);
+    corners.square(0, 1, 0, 0, 1, null);
+    expect(work.left).toBe(5003);
+    corners.step(() => ++now);
+    expect(corners.pending).toBe(1);
+    expect(work.left).toBe(5000);
+    many.mesh.dispose();
+    expect(work.left).toBe(0);
+    next.mesh.dispose();
   });
 });

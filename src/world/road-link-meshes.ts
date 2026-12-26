@@ -3,7 +3,7 @@
  * streamed tile: pavement, verges, bridge concrete and paint. A stretch between two rows belongs
  * to the tile that holds its chainage. The ground itself is shaped by corridor-ground.ts.
  */
-import { VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './corridor-grading';
+import { WATER_BED_M, VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './corridor-grading';
 import type { EdgePair } from './ground-bodies';
 import { MeshBuilder, frameAt, type InterchangePaint, type InterchangeTile, type InterchangeTileInput } from './interchanges';
 import { barrierBeyond, finishLine } from './road-beyond';
@@ -18,8 +18,13 @@ const PAINT_LIFT_M = .02, EDGE_HALF_M = .06, PARAPET_M = .85, PARAPET_WIDTH_M = 
 const DASH_M = 3, DASH_PERIOD_M = 12, DOTTED_PERIOD_M = 6;
 /** Banks beside a high ramp: metres out for each metre down, the gentle one first, and how far one may reach. */
 const BANKS = [2, 1.5, 1.15] as const, BANK_REACH_M = 16;
-/** The walls that hold the earth behind an abutment run back this far. */
-const RETURN_M = 12;
+/**
+ * The walls that hold the earth behind an abutment run back this far, and the embankment ends this much short of their
+ * start. From there its earth falls away toward the span and round the walls in a cone, as real ones do; the walls and
+ * the pavement hide that it is low under the road. It used to keep the road's height right up to the abutment, and
+ * since the ground's grid is 4 m wide it stood out through the walls in pointed heaps (km 943.87).
+ */
+const RETURN_M = 12, RETURN_BURIED_M = 2;
 const PIER_SPACING_M = 30;
 
 /**
@@ -43,14 +48,27 @@ export function grainAlong(link: LinkPlan): (row: LinkRow) => number {
 }
 const pair = (row: LinkRow, lift = 0): EdgePair => { const a = linkPoint(row, row.left, lift), b = linkPoint(row, row.right, lift); return { lx: a[0], ly: a[1], lz: a[2], rx: b[0], ry: b[1], rz: b[2] }; };
 
-/** What the links ask of the ground: chains of cross-sections that rest on it, and bridge decks it stays clear of. */
-export function linkGroundChains(plan: GroupPlan): Array<{ rows: EdgePair[]; deck: boolean; drop: number }> {
-  const out: Array<{ rows: EdgePair[]; deck: boolean; drop: number }> = [];
+/** Distance along a link from each row to the nearest one on a bridge. */
+function fromBridge(rows: readonly LinkRow[]): Float64Array {
+  const out = new Float64Array(rows.length).fill(Infinity); let last = -Infinity;
+  for (let i = 0; i < rows.length; i++) { if (rows[i]!.bridge) last = rows[i]!.u; out[i] = rows[i]!.u - last; }
+  last = Infinity; for (let i = rows.length - 1; i >= 0; i--) { if (rows[i]!.bridge) last = rows[i]!.u; out[i] = Math.min(out[i]!, last - rows[i]!.u); }
+  return out;
+}
+/** What the links ask of the ground: chains of cross-sections that rest on it (`held`: on walls, so that the ground only keeps below them), and bridge decks it stays clear of. */
+export interface GroundChain { rows: EdgePair[]; deck: boolean; held: boolean; drop: number }
+export function linkGroundChains(plan: GroupPlan): GroundChain[] {
+  const out: GroundChain[] = [];
   for (const link of plan.links) {
-    let open: { rows: EdgePair[]; deck: boolean; drop: number } | null = null;
+    let open: GroundChain | null = null; const bridge = fromBridge(link.rows);
     link.rows.forEach((row, i) => {
-      if (i > 0 && open && row.bridge !== open.deck) { open.rows.push(pair(row)); open = null; }
-      if (!open) out.push(open = { rows: [], deck: row.bridge, drop: row.bridge ? LINK_DECK_M[link.spec.kind] + .6 : 0 });
+      const held = !row.bridge && bridge[i]! < RETURN_M - RETURN_BURIED_M;
+      if (i > 0 && open && (row.bridge !== open.deck || held !== open.held)) {
+        // The row between the two belongs to both; an embankment ends at its own last row.
+        if (open.held || open.deck) open.rows.push(pair(row)); const last = open.rows.at(-1), from: GroundChain = open; open = null;
+        if (held && !from.deck && last) out.push(open = { rows: [last], deck: false, held, drop: 0 });
+      }
+      if (!open) out.push(open = { rows: [], deck: row.bridge, held, drop: row.bridge ? LINK_DECK_M[link.spec.kind] + .6 : 0 });
       if (row.right - row.left > .3) open.rows.push(pair(row));
     });
   }
@@ -249,9 +267,11 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     }
     return list[places.get(row)!] ?? null;
   };
+  /** Whether a wing wall stands along this edge here: it holds the earth, and a slope hung on it would stand out from it over the bank. */
+  const winged = wingsOf(route, link), heldAt = (row: LinkRow, side: 1 | -1) => { const i = places.get(row)!; return !!winged[side][i] || !!winged[side][i + 1]; };
   /** A verge beside a pavement edge, unless another road or the highway is there. */
   const verge = (row: LinkRow, side: 1 | -1): number[] | null => {
-    if (row.bridge || row.hideAll || (row.beside && side < 0)) return null;
+    if (row.bridge || row.hideAll || (row.beside && side < 0) || heldAt(row, side)) return null;
     const o = side > 0 ? row.right : row.left, edge = linkPoint(row, o), out: [number, number] = [row.nx * side, row.nz * side], { room, below } = roomBeside(route, link, row, o, side, groundAt);
     if (room < .1 && below === undefined) return null;
     const bank = below === undefined ? null : bankOf(row, side);
@@ -280,12 +300,12 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   }
   const beams = new Beams(structure);
   for (const side of [-1, 1] as const) {
-    const low = (row: LinkRow) => row.bridge || row.hideAll || row.right - row.left < .05 || (row.beside && side < 0) || bankOf(row, side) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
+    const low = (row: LinkRow) => row.bridge || heldAt(row, side) || row.hideAll || row.right - row.left < .05 || (row.beside && side < 0) || bankOf(row, side) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
     const on = (i: number) => i > 0 && mine(i) || i + 1 < rows.length && mine(i + 1), below = rows.map((row, i) => on(i) ? low(row) : undefined);
     // One wall instead of a row of stumps: short gaps close, single rows go.
     for (let i = 1; i < rows.length; i++) if (below[i] === undefined && below[i - 1] !== undefined) {
       let j = i; while (j < rows.length && j - i < 4 && below[j] === undefined && on(j)) j++;
-      if (j < rows.length && below[j] !== undefined) for (let k = i; k < j; k++) { const row = rows[k]!; if (!row.bridge && !row.hideAll && !(row.beside && side < 0)) below[k] = below[i - 1]! + (below[j]! - below[i - 1]!) * (k - i + 1) / (j - i + 1); }
+      if (j < rows.length && below[j] !== undefined) for (let k = i; k < j; k++) { const row = rows[k]!; if (!row.bridge && !heldAt(row, side) && !row.hideAll && !(row.beside && side < 0)) below[k] = below[i - 1]! + (below[j]! - below[i - 1]!) * (k - i + 1) / (j - i + 1); }
     }
     for (let i = 1; i < rows.length; i++) {
       const from = below[i - 1], to = below[i], a = rows[i - 1]!, row = rows[i]!;
@@ -350,6 +370,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   for (let i = 1; i < rows.length; i++) if (mine(i) && rows[i]!.bridge !== rows[i - 1]!.bridge) {
     const row = rows[i]!.bridge ? rows[i - 1]! : rows[i]!, sign = rows[i]!.bridge ? 1 : -1;
     for (const side of [-1, 1] as const) {
+      if (heldAt(row, side)) continue;
       const o = side > 0 ? row.right : row.left; const beside = roomBeside(route, link, row, o, side, groundAt); if (beside.room < .1 || beside.below !== undefined) continue;
       const points = vergeProfile(linkPoint(row, o), [row.nx * side, row.nz * side], groundAt).points;
       const end = vergeEnd(points, [-row.nz * sign, row.nx * sign], groundAt);
@@ -357,6 +378,26 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       join(points.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)), end.map(p => skirts.vertex(p, p[0] / 600, p[2] / 600)));
     }
   }
+}
+
+/** Which edges of a link have a wing wall between a row and the one before it, by side: beside the earth behind an abutment, unless a road or the highway is in its place. */
+const wings = new WeakMap<LinkPlan, Record<1 | -1, readonly boolean[]>>();
+export function wingsOf(route: WorldRoute, link: LinkPlan): Record<1 | -1, readonly boolean[]> {
+  const known = wings.get(link); if (known) return known;
+  const rows = link.rows, away = (x: number, z: number, margin: number, s: number) => linkPavementAt(route, x, z, s, margin).filter(h => h.plan !== link);
+  const of = (side: 1 | -1) => rows.map((b, i) => {
+    const a = rows[i - 1]; if (!a || a.bridge && b.bridge) return false;
+    if (a.bridge === b.bridge && !rows.some((r, k) => r.bridge && Math.abs(r.u - (a.u + b.u) / 2) < RETURN_M && k !== i && k !== i - 1)) return false;
+    const e = (r: LinkRow) => side > 0 ? r.right : r.left, o = .25 * side;
+    if (edgeBlocked(route, link, a, side) || edgeBlocked(route, link, b, side)) return false;
+    return ![a, b, null].some(q => { const x = q ? q.x + q.nx * (e(q) + o) : (a.x + b.x + a.nx * (e(a) + o) + b.nx * (e(b) + o)) / 2, z = q ? q.z + q.nz * (e(q) + o) : (a.z + b.z + a.nz * (e(a) + o) + b.nz * (e(b) + o)) / 2; return highwayUnder(route, x, z, a) || away(x, z, .4, a.s).some(h => h.y < a.y - 2); });
+  });
+  const made = { 1: of(1), [-1]: of(-1) } as Record<1 | -1, readonly boolean[]>; wings.set(link, made); return made;
+}
+/** Whether another road goes on from this edge at its own level, or the highway's own pavement. */
+function edgeBlocked(route: WorldRoute, link: LinkPlan, r: LinkRow, side: 1 | -1): boolean {
+  const e = side > 0 ? r.right : r.left;
+  return r.beside && side < 0 || r.hideAll || linkPavementAt(route, r.x + r.nx * (e + side * .3), r.z + r.nz * (e + side * .3), r.s, .15).some(h => h.plan !== link && Math.abs(h.y - r.y) < 1.6);
 }
 
 /** Whether the middle row of three says nothing the other two do not: both edges within 2 cm of straight, and the same kind of road. */
@@ -474,7 +515,7 @@ function highwayWalls(route: WorldRoute, interval: readonly [number, number], st
 /** Deck, parapets, abutments with their return walls and piers of a link's bridges. */
 function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: number) => boolean, structure: MeshBuilder, groundAt: GroundAt): void {
   const rows = link.rows, deck = LINK_DECK_M[link.spec.kind], wall = link.spec.kind === 'path' ? 1.2 : PARAPET_M, others = (x: number, z: number, margin: number, s: number) => linkPavementAt(route, x, z, s, margin).filter(h => h.plan !== link);
-  const beams = new Beams(structure);
+  const beams = new Beams(structure), winged = wingsOf(route, link);
   const slab = (key: string, a: LinkRow, b: LinkRow, oa: [number, number], ob: [number, number], lo: (r: LinkRow, o: number) => number, hi: (r: LinkRow, o: number) => number, skip: { top?: boolean; bottom?: boolean } = {}) => {
     const at = (r: LinkRow, o: number, y: number): P3 => [r.x + r.nx * o, y, r.z + r.nz * o], section = (r: LinkRow, o: [number, number]): P3[] => [at(r, o[0], lo(r, o[0])), at(r, o[1], lo(r, o[1])), at(r, o[1], hi(r, o[1])), at(r, o[0], hi(r, o[0]))];
     beams.add(key, section(a, oa), section(b, ob), skip);
@@ -488,12 +529,12 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     const near = !on && rows.some((r, k) => r.bridge && Math.abs(r.u - (a.u + b.u) / 2) < RETURN_M && k !== i && k !== i - 1);
     if (!on && !near && a.bridge === b.bridge) continue;
     for (const side of [-1, 1] as const) {
-      const e = (r: LinkRow) => side > 0 ? r.right : r.left, blocked = [a, b].some(r => (r.beside && side < 0) || r.hideAll || others(r.x + r.nx * (e(r) + side * .3), r.z + r.nz * (e(r) + side * .3), .15, r.s).some(h => Math.abs(h.y - r.y) < 1.6));
-      if (blocked) continue;
+      const e = (r: LinkRow) => side > 0 ? r.right : r.left; if (edgeBlocked(route, link, a, side) || edgeBlocked(route, link, b, side)) continue;
       const span = (r: LinkRow): [number, number] => side > 0 ? [r.right, r.right + PARAPET_WIDTH_M] : [r.left - PARAPET_WIDTH_M, r.left];
       slab(`parapet${side}`, a, b, span(a), span(b), (r, o) => top(r, o) - .1, (r, o) => top(r, o) + wall, { bottom: true });
-      const standsIn = [a, b, null].some(q => { const o = .25 * side, x = q ? q.x + q.nx * (e(q) + o) : (a.x + b.x + a.nx * (e(a) + o) + b.nx * (e(b) + o)) / 2, z = q ? q.z + q.nz * (e(q) + o) : (a.z + b.z + a.nz * (e(a) + o) + b.nz * (e(b) + o)) / 2; return highwayUnder(route, x, z, a) || others(x, z, .4, a.s).some(h => h.y < a.y - 2); });
-      if (!on && !standsIn) slab(`wing${side}`, a, b, span(a), span(b), r => Math.min(groundAt(r.x + r.nx * e(r), r.z + r.nz * e(r)) ?? r.y - 4, r.y - .2) - .7, (r, o) => top(r, o) - .1);
+      // Sink existing foundations below the deepest possible finished bed.
+      // Mapped water lowers the terrain after these meshes have been built.
+      if (winged[side][i]) slab(`wing${side}`, a, b, span(a), span(b), r => { const other = r === a ? b : a, low = [0, .5].flatMap(t => [0, .45, 1.1, 1.9].map(d => { const o = e(r) + side * d, p = e(other) + side * d; return groundAt(r.x + r.nx * o + (other.x + other.nx * p - r.x - r.nx * o) * t, r.z + r.nz * o + (other.z + other.nz * p - r.z - r.nz * o) * t) ?? Infinity; })); const foot = Math.min(...low); return Math.min(foot === Infinity ? r.y - 4 : foot, r.y - .2) - .7 - WATER_BED_M; }, (r, o) => top(r, o) - .1);
     }
   }
   // Abutments at each end of a bridge, piers between.
@@ -516,8 +557,8 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
         obstructed = highwayUnder(route, x, z, row) || others(x, z, 1, row.s).some(h => h.y < row.y - deck);
       }
       if (obstructed) continue;
-      const foot = Math.min(...[row.left, 0, row.right].map(o => groundAt(row.x + row.nx * o + tx, row.z + row.nz * o + tz) ?? row.y - 6)) - .8;
-      if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot, (r, o) => top(r, o) - deck + .02);
+      const foot = Math.min(...[row.left - 1, row.left, (row.left + row.right) / 2, row.right, row.right + 1].flatMap(o => [-.6, .3, 1, 1.9].map(d => groundAt(row.x + row.nx * o + tx * d, row.z + row.nz * o + tz * d) ?? row.y - 6))) - .8;
+      if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot - WATER_BED_M, (r, o) => top(r, o) - deck + .02);
     }
     const from = rows[first]!.u, to = rows[last]!.u, count = Math.floor((to - from) / PIER_SPACING_M);
     for (let n = 1; n <= count; n++) {

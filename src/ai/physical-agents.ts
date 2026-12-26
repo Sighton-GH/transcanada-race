@@ -1,3 +1,5 @@
+import {turnInput,type Turn} from './turnaround';
+import { fallenTrees } from './fallen-trees';
 import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
 import { PreviewSteering } from './flat-out-steering';
@@ -296,6 +298,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
  * This does not substitute a hypercar for an ordinary van/truck: dedicated archetypes still need their own evidence/art.
  */
 export interface PhysicalRouteActor {
+  turn?: Turn;
   id: string; kind: 'civilian' | 'police'; vehicle: VehicleState; progressM: number;
   laneOffsetM: number; direction: 1 | -1; targetSpeedMps: number;
   active: boolean; headwayS?: number; stopM?: number; maxAccelerationMps2?: number;
@@ -316,6 +319,7 @@ export interface PhysicalAgentOptions {
   maxActors?: number; maxPromotionsPerTick?: number;
 }
 export interface PhysicalAgentContext {
+  autopilot?: boolean;
   playerProgressM: number; elapsedS: number; routeMetadata: RouteMetadata; environment?: VehicleEnvironment;
   /** If provided, only promote into collision that is installed for the body's footprint. */
   hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number) => boolean;
@@ -543,6 +547,8 @@ export class PhysicalAgentCoordinator {
     return this.divided ? carriagewayLayout(widthM).laneCentresM : null;
   }
   /** Rivals waiting behind a stopped car for the oncoming lane to clear, and where they wait. */
+  /** Only commands renewed by a nearby police unit on this tick apply. */
+  readonly pullOvers = new Map<string, {offset:number;speedMps:number}>();
   private readonly rivalWaitsM = new Map<string, number>();
   /**
    * Where a rival drives across the road: the lane that lets it go fastest for the next few seconds (rival-lanes.ts), its
@@ -681,6 +687,8 @@ export class PhysicalAgentCoordinator {
         ...(b.rival ? { movingToM: this.movingToM(b.id) } : {}),
       }; }),
       ...this.closures?.obstacles(playerProjection.chainage) ?? [],
+      ...(this.physics.trees?.down?.size ? fallenTrees(this.route,playerProjection.chainage,this.physics.trees.down) : []),
+      ...(this.physics.land?.down.size ? fallenTrees(this.route,playerProjection.chainage,this.physics.land.down) : []),
     ];
     this.preparedObstacles = obstacles;
     this.shareOut(bindings, obstacles, context.elapsedS);
@@ -714,18 +722,20 @@ export class PhysicalAgentCoordinator {
       const own = this.closures?.covers(binding.progressM, 40) && binding.direction > 0 ? obstacles.find(o => o.id === binding.id) : undefined, leave = own && target > 0 ? this.closures!.leave(own, obstacles, rival ? CLOSURE_DRIVING.standOffM : 0) : undefined;
       const wantedM = stopSample ? stationStopOffsetM(stopSample, def.widthM, section)
         : rival && (this.divided || this.route.twoWayAt(binding.progressM)) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS, !!shape?.lineOffsetAt) : binding.laneOffsetM;
-      const laneOffsetM = leave?.laneM ?? wantedM; if (leave) target = Math.min(target, leave.free ? CLOSURE_DRIVING.leaveMps : 0);
+      const stop = !leave && !stopSample ? this.pullOvers.get(binding.id) : undefined;
+      if (stop) target = Math.min(target, stop.speedMps);
+      const laneOffsetM = leave?.laneM ?? stop?.offset ?? wantedM; if (leave) target = Math.min(target, leave.free ? CLOSURE_DRIVING.leaveMps : 0);
       if (lane?.strayed) target = Math.min(target, Math.abs(lane.offsetM) > this.route.sample(binding.progressM).width / 2 - def.widthM / 2 ? STRAYED_MPS : target * .85);
-      const laneLimitsM = stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
+      const laneLimitsM = stop ? [0, stop.offset] as [number,number] : stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, through: !rival, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : undefined,
-        ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
+        ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample && !stop ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
         stopM: leave ? undefined : rival && (turnM !== undefined || this.rivalWaitsM.has(rival.id)) ? Math.min(turnM ?? Infinity, this.rivalWaitsM.get(rival.id) ?? Infinity, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,
         cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles: obstacles.filter(other => other.id !== binding.id && !(leave && other.standOffM !== undefined)) });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       if (rival && target > 0) control.input.nitro = rivalNitro(rival, control.targetSpeedMps, control.input.throttle ?? 0) && control.curvaturePerM * state.speedMps * state.speedMps < NITRO_BEND_G * GRAVITY;
-      this.physics.setAgentInput(binding.id, control.input, { ...context.environment, service });
+      this.physics.setAgentInput(binding.id, binding.other?.turn ? turnInput(binding.other.turn,state.speedMps) : control.input, { ...context.environment, service });
     }
     this.pendingStepAt = this.physics.state.elapsedS;
   }
@@ -820,6 +830,6 @@ export class PhysicalAgentCoordinator {
       if (actor) actor.vehicle = state;
     }
     this.preparedObstacles = [];
-    this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.rivalWaitsM.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear(); this.unseen.clear();
+    this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.rivalWaitsM.clear(); this.pullOvers.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear(); this.unseen.clear();
   }
 }

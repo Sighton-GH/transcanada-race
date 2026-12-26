@@ -2,6 +2,19 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Land follow-up at a6ddb70
+
+Extreme CPU frame time regressed on the null backend. Profile visual updates and drawing before claiming recovery. Recheck texture residency and shore edges on native hardware. See [the bank list and measurements](LAND-RESULTS.md) for all 23 crest samples and open gameplay evidence.
+
+## Land branch device and driving checks
+
+- Measure frame times, stalls, shader compilation and VRAM on the target RTX 5060 at 2560 × 1440. Software rendering cannot certify the 144 Hz target.
+- A driver may lose speed at a closure. A shoulder or verge requires usable width, grip and clearance throughout. Red signals, queues in the chosen path, missing terrain and unsafe geometry retain the traffic and braking plan.
+- The solid route scan checks trees, fixed geometry and breakable board faces. Lamps and wire posts require separate impact tests. Transient deformation and fallen scenery are local to the loaded area and are not a persistent record of collision damage in replays.
+
+- A fresh overpass scan flagged 23 sharp height changes near abutments. These can include legitimate stepped banks or a different surface under a deck. Review at driving height before signing off every angle. The two confirmed exposed wall bottoms have a separate regression test.
+- On a busy software renderer some streamed approaches pause at the 15-second road loading guard. Recheck under representative hardware load. No timeout was extended.
+
 ## Release of 26 December: to check on a real computer
 
 - At 0bed17a the driver's seat still costs more script time than the outside view (97.6 vs 57.2 ms at km 60 on the stand-in). Check Extreme 2560 × 1440 at 144 Hz on the RTX 5060 and i7-14700F. Check for visible lag or flicker with cars and police behind at 400 km/h, by day and night on WebGPU and WebGL2, especially at low frame rates where a reused frame lasts longer.
@@ -39,6 +52,14 @@ data before extending any remaining street, especially near a water crossing. A 
 can require a bridge. Some crests stay sharp where a street meets a sloping highway or a
 deck must clear another road. An uninterrupted line of paint alone cannot verify the height.
 Run the edge and clearance checks in MAPPED-ROADS-AND-LAND.md after changing a junction.
+
+## Pursuits and local scenery damage (G06, G08, G09, G17)
+
+Exercise turnarounds amid dense traffic. The streamed scene tests cover separate approaches, not continuous unattended drives. The two seeds used shoulders and open lanes. Test off-pavement travel on suitable streamed terrain before certifying that manoeuvre. A clear path at planning time can become blocked. Posts and trees return on tile reload. Props follow the road plane and can push each other. Additional props stay fixed while all 24 dynamic slots are busy. Check fallen objects, lights, frame costs and pursuit spacing on hardware WebGL and WebGPU.
+
+## Checkpoint retry traffic (G12, G24)
+
+Check a retry amid a dense race and active pursuit on device. The placement search backs up for stopping distance and closures but cannot guarantee a gap at chainage zero.
 
 ## HUNT-1225 — Bug hunt fixes awaiting real devices
 
@@ -96,7 +117,7 @@ Drawn only in software (STATUS.md, 23 December). To check by hand:
 
 Known limits:
 
-- the forest behind the planted trees is drawn only. A car that leaves the road by more than about 10 m from the grass edge drives through it. The planted trees still stop a car;
+- at Minimum and Low, and beyond the reach of the models, trees are pictures that turn to face the camera;
 - the kinds of trees follow forest zones, height and slope, not a survey of each stand;
 - lamps light surfaces but throw no shadows; only the sun and moon do;
 - the fittings inside the tunnels are modelled after their kind, not measured;
@@ -112,7 +133,7 @@ Drawn in software only (STATUS.md, 23 December). To check by hand: frame rate at
 - the crop of a field is a guess by region unless the map names it;
 - trains and animals are pictures: a car passes through them, and trains do not stop at level crossings;
 - at the lowest graphics level the painted ground costs about a tenth more drawing (STATUS.md); a weak card may show whether that matters;
-- woods that the map shows are filled with trees that are drawn but not solid, ten metres and more beyond the verge;
+- wire, chain-link and rail fences, hedges, crops, sagebrush and trees under 3 m give way to a car on purpose (SURROUNDINGS.md);
 - after a change of scenery the ground turns to the new season square by square, over a few seconds.
 
 ## SCENES-1223 — Roadworks and crash scenes awaiting a real device

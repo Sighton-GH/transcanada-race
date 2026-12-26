@@ -1,0 +1,112 @@
+import {FACE, type LandThings, type LandThingPart} from './land-things';
+import type {Vec3} from './geodesy';
+import type {Fall} from './tree-fall';
+
+/** Offsets into the final tile buffer. These survive section-frame rotations
+ * and worker transfer, unlike a second set of world-space positions. */
+export interface PostRange {start:number;end:number;lamp?:number;board?:boolean}
+export const redrawPosts=new WeakMap<LandThingPart,()=>void>();
+export const postBends=new WeakMap<object,(fall?:Fall)=>void>();
+export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
+  return things.parts.flatMap(part=>(part.posts??[]).map(({start,end,lamp,board})=>{
+    const a=part.positions;
+    // Opposite bottom corners of a board box, after all tile transforms.
+    const other=board?start+24:start;
+    const x=(a[start]!+a[other]!)/2,y=(a[start+1]!+a[other+1]!)/2+(board?.6:.25),z=(a[start+2]!+a[other+2]!)/2;
+    let height=0;
+    for(let j=start+1;j<end;j+=3)height=Math.max(height,a[j]!-y);
+    let original:Float32Array|undefined, tangents:Int8Array|undefined;
+    const head=lamp===undefined?undefined:things.lamps.slice(lamp,lamp+3);
+    const bend=(fall?:Fall)=>{
+      original??=a.slice(start,end);
+      const c=Math.cos(fall?.angle??0),s=Math.sin(fall?.angle??0);
+      const move=(to:Float32Array,j:number,from:Float32Array,i:number)=>{
+        const h=from[i+1]!-y;
+        to[j]=from[i]!+h*s*(fall?.dx??0);
+        to[j+1]=y+h*c;
+        to[j+2]=from[i+2]!+h*s*(fall?.dz??0);
+      };
+      for(let j=start;j<end;j+=3)move(a,j,original,j-start);
+      // The line shader expands each endpoint pair along a screen-space
+      // perpendicular. Its packed direction has to follow the bent pole.
+      if(!board && fall){
+        tangents??=part.normals.slice(start/3*4,end/3*4);
+        for(let j=start;j+11<end;j+=12){
+          const k=j/3*4;
+          if(part.colours[k+3]!==FACE.line)continue;
+          const dx=a[j+6]!-a[j]!,dy=a[j+7]!-a[j+1]!,dz=a[j+8]!-a[j+2]!;
+          const scale=127/(Math.hypot(dx,dy,dz)||1);
+          for(let i=k;i<k+16;i+=4){
+            part.normals[i]=Math.round(dx*scale);
+            part.normals[i+1]=Math.round(dy*scale);
+            part.normals[i+2]=Math.round(dz*scale);
+          }
+        }
+      }else if(tangents){
+        part.normals.set(tangents,start/3*4);
+        tangents=undefined;
+      }
+      if(head&&lamp!==undefined)move(things.lamps,lamp,head,0);
+      redrawPosts.get(part)?.();
+      if(!fall)original=undefined;
+    };
+    const post={board,x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:head?.12:board?.085:.055,heightM:Math.min(6,height),fullHeightM:height,speciesIndex:0};
+    postBends.set(post,bend);
+    return post;
+  }));
+}
+
+import type {SignFrame} from './road-sign-meshes';
+
+type Redraw=(start:number,end:number)=>void;
+const listeners=new WeakMap<Float32Array,Set<Redraw>>();
+export function watchSign(buffer:Float32Array,update:Redraw){
+  let set=listeners.get(buffer);
+  if(!set)listeners.set(buffer,set=new Set());
+  set.add(update);
+  return ()=>set.delete(update);
+}
+
+interface Support extends Vec3 {radiusM:number;heightM:number;fullHeightM:number;speciesIndex:number}
+export const frameSupports=new WeakMap<object,Support[]>();
+
+/** Each prism begins with its bottom quad. All supports share one hinge
+ * and one immutable copy of the geometry, allocated only on first impact. */
+export function signPosts(face:Float32Array,metal:Float32Array,frames:readonly SignFrame[],anchor:Readonly<Vec3>){
+  return frames.flatMap(frame=>{
+    let top=-Infinity;
+    for(let i=frame.faceStart+1;i<frame.faceEnd;i+=3)top=Math.max(top,face[i]!);
+    const posts=frame.feet.map(i=>{
+      const x=(metal[i]!+metal[i+6]!)/2,y=metal[i+1]!+.6,z=(metal[i+2]!+metal[i+8]!)/2;
+      return {x:x+anchor.x,y:y+anchor.y,z:z+anchor.z,radiusM:frame.radius,
+        heightM:Math.min(6,top-y),fullHeightM:top-y,speciesIndex:0};
+    });
+    const pivot=posts[Math.floor(posts.length/2)]!;
+    const rotate=(a:Float32Array,start:number,end:number)=>{
+      let original:Float32Array|undefined;
+      return (f?:Fall)=>{
+        if(!f){
+          if(!original)return;
+          a.set(original,start);
+          original=undefined;
+        }else{
+          original??=a.slice(start,end);
+          const c=Math.cos(f.angle),s=Math.sin(f.angle);
+          for(let j=0;j<original.length;j+=3){
+            const x=original[j]!,y=original[j+1]!,z=original[j+2]!;
+            const along=(x+anchor.x-pivot.x)*f.dx+(z+anchor.z-pivot.z)*f.dz;
+            const h=y+anchor.y-pivot.y,shift=along*(c-1)+h*s;
+            a[start+j]=x+shift*f.dx;
+            a[start+j+1]=y+h*(c-1)-along*s;
+            a[start+j+2]=z+shift*f.dz;
+          }
+        }
+        for(const update of listeners.get(a)??[])update(start,end);
+      };
+    };
+    const front=rotate(face,frame.faceStart,frame.faceEnd),back=rotate(metal,frame.metalStart,frame.metalEnd);
+    const bend=(f?:Fall)=>{front(f);back(f);};
+    for(const post of posts){frameSupports.set(post,posts);postBends.set(post,bend);}
+    return posts;
+  });
+}

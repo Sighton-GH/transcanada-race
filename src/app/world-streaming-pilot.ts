@@ -1,4 +1,6 @@
 import {pruneRoads} from '../world/road-cache';
+import {settleVerges} from '../world/verge-clearance';
+import {roadsidePosts,signPosts} from '../world/roadside-damage';
 import { fillTileForest } from '../render/look/forest-fill';
 import { vergeStrips } from '../render/look/verge-strips';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
@@ -26,6 +28,7 @@ import type { PhysicsWorld } from './physics-world';
 import { localTreeWater, placeTileTrees, trunkFor, vegetationForRoute } from '../render/roadside-trees';
 import { SurfaceSampler } from '../world/surface-sampler';
 import type { SolidTrunk } from './tree-colliders';
+import { solidLand } from '../world/solid-land';
 import { loadOsmRoadside, type OsmRoadside } from '../world/osm-roadside';
 import { HOPE_HIGHWAY_1_OSM_ROADSIDE } from '../world/generated/hope-highway-1-osm-roadside';
 import { OSM_ROADSIDE_BY_ROUTE } from '../world/osm-roadside-routes';
@@ -355,6 +358,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   // Overpasses and the covered tunnel (highway-structures.ts): deck pavement joins the road,
   // earth cover and approach fills the terrain, concrete the structure and steel the rails.
   const extra = addHighwayStructures(route, anchor, interval, road, terrain, made.approaches);
+  if(terrain.groundCoordinates&&terrain.mesh.positions instanceof Float32Array&&(extra||plans.length||linkPlans(route,interval[0],interval[1]).length))settleVerges({positions:terrain.mesh.positions,indices:terrain.mesh.indices},terrain.groundCoordinates,[road.mesh,shoulder.mesh]);
   mark?.('highway-structures:end');
   yield;
   const berth = tile.startChainage === 0 ? ferryBasin(route, anchor, terrain.mesh.positions) : undefined;
@@ -574,7 +578,7 @@ function placeTerrainSigns(route: WorldRoute, leases: PilotSurfaceLease[]): numb
   for (const [kind, surface] of [['sign', faces], ['sign-metal', metal]] as const) {
     if (!surface.indices.length) continue;
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error(`Road ${kind} exceeds the installed coordinate bounds`);
-    leases.push({ tileId: terrain.tileId, kind, visualOnly: kind === 'sign', mesh: { positions: surface.positions, indices: surface.indices, ...(kind === 'sign' ? { signPanels: faces.panels } : {}) },
+    leases.push({ tileId: terrain.tileId, kind, visualOnly: kind === 'sign', mesh: { positions: surface.positions, indices: surface.indices, ...(kind === 'sign' ? { signPanels: faces.panels } : {signFrames:metal.frames,gantries:metal.gantries}) },
       anchor: terrain.anchor, uvs: surface.uvs, collision: null, visualDispose: null,
       accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }
@@ -835,8 +839,11 @@ export class WorldStreamingPilot {
             roadMarkings = undefined;
             // Fakes in tests may stand in for the physics world without trees.
             const treeField = (physics as Partial<PhysicsWorld>).trees;
-            if (treeField && trunks.length) {
-              treeField.addTile(tile.id, trunks);
+            const posts:SolidTrunk[]=leases.flatMap(l=>l.mesh.things?roadsidePosts(l.mesh.things,l.anchor):[]);
+            const faces=leases.find(l=>l.kind==='sign'), metal=leases.find(l=>l.kind==='sign-metal');
+            if(faces && metal?.mesh.signFrames)posts.push(...signPosts(faces.mesh.positions,metal.mesh.positions,metal.mesh.signFrames,metal.anchor));
+            if (treeField && (trunks.length||posts.length)) {
+              treeField.addTile(tile.id, [...trunks,...posts]);
               cleanups.push(() => treeField.removeTile(tile.id));
             }
             // In the worker these calls only populate the outgoing message. No GPU or
@@ -844,6 +851,11 @@ export class WorldStreamingPilot {
             if (adopt) {
               published = true;
               return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes, dispose: released ?? (() => undefined) };
+            }
+            const landField = (physics as Partial<PhysicsWorld>).land, ground = leases.find(lease => lease.kind === 'terrain')?.mesh;
+            if (landField && ground?.solidLand) {
+              landField.addTile(tile.id, ground.forest, ground.solidLand);
+              cleanups.push(() => landField.removeTile(tile.id));
             }
             committedSurfaces.push(...leases);
             meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
@@ -1010,6 +1022,11 @@ export class WorldStreamingPilot {
             }
             placeTerrainSigns(route, leases);
             trunks = plantTerrainTrees(route, leases, grading, osm, buildings);
+          }
+          // Last of all: an index by place holds only while nothing moves.
+          for (const lease of leases) if (lease.kind === 'terrain') {
+            const { forest, solids } = lease.mesh;
+            lease.mesh = { ...lease.mesh, solids: undefined, solidLand: solidLand(forest, solids?.close, solids?.things, solids?.up) };
           }
           startupMark?.(`tile:${tile.id}:mesh:end`);
           let residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);

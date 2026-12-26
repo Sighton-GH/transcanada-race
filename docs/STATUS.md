@@ -14,6 +14,59 @@ Median of three alternating 15 s speed-drive runs per view on the same four-CPU 
 | km 45.2, 16:00 traffic | 42.3 | 40.1 | 80.7 | 65.3 |
 
 The km 60 day and night stationary pictures matched byte for byte on Chromium SwiftShader WebGL2, Medium 960 × 540. WebGL completion timed out before driving began. Motion and GPU performance remain open.
+## Land verification follow-up (G06, G08, G09, G12, G16, G17, G24, G29, VIS-21)
+
+See [the comparison and test report](LAND-RESULTS.md) for the a6ddb70 gameplay candidate, measurements and remaining work. The sign fixtures, streamed tile, UI reset, water materials and two clear scene passes passed focused reruns. Seed 85860390 scene 10 completed in the open lane with no contact or reset.
+
+## Land follow-up (G06, G08, G09, G16, G17, G24, G29, GEO-08, VIS-21)
+
+At fdfa3e9, the camera keeps the selected near trees and submits only the visible subset for single-view chase and watch. Startup awaits the detailed model and rehearses the instanced material even on open ground. Mirrors retain the full set. A verified shoulder pass uses a continuous 300 m approach and departure, sampled every metre. The two streamed shoulder passes entered at 355 km/h with no contact. Shared lanes require an admission before the open-lane plan can supersede the closure speed.
+
+The route sweep at f4be6d9 passed across 526 tile checks, 7,533,812 trees, 578,131 wall triangles and 89,101 fixed items. It found no reachable uncovered samples or pavement conflicts. The lookup searches adjacent cells using the unchanged 30 cm wall tolerance. Mapped board fences use their breakable centres. Lamps and wire posts have their own impact tests. Multiple bent posts in a mesh share one upload per frame.
+
+The overpass survey covered 653 wing-wall runs and 392 ends. Of 22 suspected hanging walls, direct measurements at the mesh found two exposed bottoms at km 511.904 after water grading. With fdfa3e9 the shallowest burial there is 1.15 m. The change extends only the foundations below the maximum bed cut. The road alignments and generated data are unchanged. See ground-surface, land-things, land-shaders, plants-approach and road-scenes for the added regression checks.
+
+## Joined world and pursuits
+
+The land branch combines the woods at d91f0c9 with the water and lighting changes based on 6cb2b9b. Instanced woodland and roadside trunks share the impact rules. Their pictures rotate with the trunk and the settled shadow follows the log. Moving props reuse the joined vertex buffers. Breakable lamps are handled by the post system. The solid route scan counts the fixed set separately.
+
+Terrain awaiting water samples rotates through a budget of 1,024 corners per update. Reflection passes rehearse during load. The optional tests in streamed-chases, streamed-scenes, solid-route and impact-cost collect longer measurements outside ordinary verification. See WORLD-ACTORS for speed checks, driving presets and withdrawals.
+
+At 442955f the streamed checks cover all 52 and 54 scene approaches across the two seeds. Seven paused on the first pass under load and completed on reruns. All 15 shoulder-only sites were driven again after the final change to the speed plan. No player contact, incursion or reset was recorded on the completed attempts. Those sites averaged 278 km/h 300 m before the taper and 349 km/h on entry. Two approaches used the paved shoulder and none depended on unpaved ground. A shared lane or live queue can still demand substantial braking. The controlled pursuit trials activated 24 of 24 patrols. No trial ended in capture. These are scenario tests, not general rates.
+
+## Prop collisions and streamed Freeplay scenes (G06, G08, G09, G17)
+
+At 5a1b195, the headless game cleared 52 approaches with seed 1 and 54 with seed 85860390 on streamed terrain with civilian traffic, no registered player impacts, closure entries or road resets. Two passes used the paved shoulder. Each trial restores a fresh approach 550 m before the taper. Run `SCENE_SEED=1 SCENE_IDS=all node_modules/.bin/vitest run tests/streamed-scenes.test.ts` and repeat for 85860390. Set SCENE_RESULTS to a fresh JSONL path for the measurements. The default suite runs one approach. Scene-body tests cover parked overlaps and impulse transfer through three barriers at 430 km/h.
+
+## Pursuit, scene bypasses and impacts (G06, G08, G09, G12, G17, G24)
+
+An oncoming patrol can brake, reverse and turn on clear two-way roads. Freeplay autopilot probes a continuous verge for ground support and clearance before committing. Roadworks props exchange momentum with cars. Streamed lamps and fence posts share the nearby trunk pool. The tile worker sends vertex ranges and the page installs bend callbacks. Trunks sample the slope and sweep for vehicles while falling. See world-actors, road-scenes, scene-body, tree-colliders and tile-workshop tests.
+
+## Standing checkpoint retries (G12, G24)
+
+On retry the stored car starts from rest in the slow lane. Fuel, charge, nitro, damage and wear carry over. The brakes hold until driving input or Freeplay autopilot. Continue keeps the saved motion. See tests/checkpoint-start.test.ts for streamed-road coverage.
+
+## Solid surroundings and steady trees, 26 December 2026
+
+G08, G09, G12, G16. On the joined release below.
+
+- **What looks solid stops a car.** Forest, lone trees, buildings, poles, lamps, walls, railway bridges and parked cars within 520 m of the road have bodies (`src/world/solid-land.ts`, `src/app/land-solids.ts`). What gives way on purpose is listed in SURROUNDINGS.md.
+- **What stands on a slope reaches the ground**, and nothing solid stands on pavement.
+- **Trees keep their place, kind, height and light as a car comes near.** The model takes the far picture's light toward the change-over, and every tree that can come within reach has its model before it is needed. Before, a tree whose model was not chosen yet was drawn by nothing for some frames, and models were up to 1.7 times brighter than their pictures.
+
+Checks: `tests/solid-route.test.ts` tries four places by default and the whole route with `TCR_SOLID_ROUTE=0:959000`. The whole route (526 tiles, 7.6 million trees, 574,000 walls, 106,000 other things) had no solid on pavement, and what could be driven through was centimetres deep, now within the 0.3 m the check allows. `tests/plants-approach.test.ts` drives past planted woods on levels Medium to Extreme: with the code of f7cb7c7, 121, 228, 584 and 1,333 trees went missing for a moment; now none do. Autopilot, 15 rivals, police and traffic drove km 0 to 16 and 440 to 456 as before, number for number.
+
+The page's own work, one run each on a four-CPU machine with no graphics card, before (f7cb7c7) and after, median frame:
+
+| | Before | After |
+| --- | ---: | ---: |
+| km 640, Minimum | 4.18 ms | 4.25 ms |
+| km 640, Low | 5.45 ms | 5.51 ms |
+| km 640, Extreme | 11.02 ms | 10.69 ms |
+| km 30, Minimum | 4.74 ms | 4.70 ms |
+| km 30, Low | 6.57 ms | 6.62 ms |
+
+A physics step takes about 0.06 ms longer. Not measured: the graphics card's own time.
 
 ## Joined for release, 26 December 2026
 

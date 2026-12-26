@@ -281,7 +281,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // Real ramps and roads: every one that comes near this tile's ground, whichever tile draws it.
   for (const plan of linkPlans(route, start - 1500, end + 1500)) for (const chain of linkGroundChains(plan)) {
     if (!chain.rows.some(r => nearTile(r.lx, r.lz, GROUND_REACH_M))) continue;
-    for (const set of [bodies, layout]) set.chain(chain.rows, chain.deck ? DECK | FLAT_START | FLAT_END : SUPPORT | CAP, chain.drop);
+    // The grid is as fine beside a stretch on walls as beside any other.
+    for (const set of [bodies, layout]) set.chain(chain.rows, chain.deck ? DECK | FLAT_START | FLAT_END : chain.held && set === bodies ? CAP : SUPPORT | CAP, chain.drop);
   }
   const naturalAt = (x: number, z: number) => natural.at(x, z)?.height;
   const approaches = new Map<string, OverpassApproach>(), plans = overpassPlans(route).filter(p => nearTile(p.ox, p.oz, 700));
@@ -434,6 +435,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   }
   yield;
   const count = vi.length, height = new Float64Array(count), cap = new Float64Array(count), firm = new Uint8Array(count), unknown = new Uint8Array(count);
+  const bank = new Map<number,number>();
   const stats = { cells: polygons.length, shared, raised: 0, lowered: 0, joined: 0 };
   for (let v = 0; v < count; v++) {
     if (v % 1024 === 0) yield;
@@ -447,10 +449,27 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     if (h > land) stats.raised++;
     if (h > r.cap - round) { h = -roundedMax(-h, -r.cap, round); stats.lowered++; }
     h = Math.max(h, Math.min(r.cover, r.hardCap));
+    if(r.edge<32 && touchesOwn[v] && !borderIds.has(v))bank.set(v,Math.max(r.support,Math.min(r.cover,r.hardCap)));
     height[v] = h; cap[v] = Math.max(r.cap, Math.min(r.cover, r.hardCap));
   }
+  // Ease abrupt crests and hollows between adjacent formations. Sample
+  // opposing neighbours from the same height field so order cannot move a
+  // slope. Never alter road feet, tile boundaries or deck clearances.
+  const eased=height.slice();
+  for(const [v,floor] of bank){
+    const i=vi[v]!,j=vj[v]!,h=height[v]!;
+    let sum=0,n=0;
+    for(let axis=0;axis<2;axis++){
+      const di=axis?0:2,dj=axis?2:0;
+      const a=ids.get(vertexKey(i-di,j-dj)),b=ids.get(vertexKey(i+di,j+dj));
+      if(a===undefined||b===undefined)continue;
+      const delta=(height[a]!+height[b]!)/2-h;
+      if(Math.abs(delta)>.45){sum+=delta;n++;}
+    }
+    if(n)eased[v]=Math.min(cap[v]!,Math.max(floor,h+Math.max(-1,Math.min(1,.55*sum/n))));
+  }
   const positions = new Float32Array(count * 3);
-  for (let v = 0; v < count; v++) { positions[v * 3] = vi[v]! * UNIT_M - anchor.x; positions[v * 3 + 1] = height[v]! - anchor.y; positions[v * 3 + 2] = vj[v]! * UNIT_M - anchor.z; }
+  for (let v = 0; v < count; v++) { positions[v * 3] = vi[v]! * UNIT_M - anchor.x; positions[v * 3 + 1] = eased[v]! - anchor.y; positions[v * 3 + 2] = vj[v]! * UNIT_M - anchor.z; }
   input.carve?.(positions);
   yield;
 

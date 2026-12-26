@@ -53,10 +53,26 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 - **Wooden poles.** Along streets with houses or farms, one every 42 m. Along the two-lane highway, where four or more buildings stand near each other, one every 48 m on their side (`HIGHWAY_POLES`). The side is a guess, apart from km 190.4 to 192.2 (left), 234.6 to 236.9, 309 to 311 and 313.4 to 316.9 (right), which were seen in Street View.
 - **Street lamps** at interchanges, on city highways and in towns, every 56 m, unless the map has lamps there (`HIGHWAY_LAMPS`).
 - **Houses, sheds, bales and parked cars** where the map shows a built-up area without its buildings.
-- **Trees on the banks** of the highway in the towns, and forest where the map leaves mountain land blank. They are drawn from Medium up, stand ten metres and more beyond the verge, and are never solid. Thin woods and steep slopes are drawn tree by tree, closed forest far off as pictures of several trees. None stands in water (`tests/land-rivers.test.ts`, six crossings).
+- **Trees on the banks** of the highway in the towns, and forest where the map leaves mountain land blank. They stand ten metres and more beyond the verge. Thin woods and steep slopes are drawn tree by tree, closed forest far off as pictures of several trees. None stands in water (`tests/land-rivers.test.ts`, six crossings).
 - **Fences.** The 2.4 m game fence of Banff National Park, from the Alberta boundary (km 875) to the end, both sides. Four strands of wire along farms and chain link along towns, 5 m beyond the verge.
 - **Trains.** They run on the mapped main lines, about 21 km apart on each, at 54 to 79 km/h. Their colours and timetable are the game's own and no railway's name or livery is used. Where a train is follows from the clock of the drive, so nothing is saved.
 - **Animals.** Which live where: deer and coyotes everywhere, bighorn sheep in the Thompson canyon and Banff, elk from Golden east, bears and goats in the Selkirks and Rockies, cattle and horses on pasture, geese on the valley's fields. In wooded country they stand at the edge of the trees, where the road sees them, and in Banff behind the game fence. Mountain goats keep to steep ground. They run from a car that comes near. They are never on the road, and cannot be hit.
+
+## What stops a car
+
+What looks solid is solid, at every graphics level alike, as far as a car can get from the road (`src/app/map-edge.ts`, `CAR_REACH_M`):
+
+- every tree of 3 m and more: the planted ones ([ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md)), the whole forest behind them, lone trees, and the trees that a picture of several stands for;
+- every building and shed, silos, tanks, water towers, chimneys and masts, down to the ground on a slope;
+- lamps, wooden poles, the legs of pylons, the girders and piers of railway bridges, the trees of an orchard, parked cars, bales, board fences, noise walls and retaining walls.
+
+These give way on purpose: wire, chain-link and rail fences, hedges, crops, sagebrush, trees under 3 m, animals and trains. Nothing solid stands on pavement: whatever has a foot asks for free ground first (`src/world/clear-of-pavement.ts`).
+
+**How it works.** The tile worker makes the numbers with the tile (`src/world/solid-land.ts`): the shape of each thing, and an index of 24 m squares. The page builds nothing when a tile arrives. `LandSolidField` (`src/app/land-solids.ts`) keeps a pool of cylinders and boxes switched on within 45 m of the player and 14 m of any other vehicle within 180 m, and looks again every 8 m or tenth of a second. They are in the trees' collision group, which the wheels' rays skip: something to hit, never ground to stand on. A vehicle that already stands in something, as in a save from before, can drive out of it.
+
+**What is solid is seen.** Near the camera a picture of trees folds away and the trees it stands for rise in its place (`src/render/look/close-trees.ts`, 58 to 95 m off by level). Minimum and Low draw buildings and walls within 150 m too.
+
+**The check.** `tests/solid-route.test.ts` looks at tiles as they are drawn, not at the lists the solids are made from: every tree and every large wall within a car's reach must stop it, and nothing solid may stand on pavement. Every run looks at four places. `TCR_SOLID_ROUTE=0:959000` looks at the whole route.
 
 ## Seasons
 

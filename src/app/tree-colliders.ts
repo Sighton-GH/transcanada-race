@@ -1,3 +1,8 @@
+import {frameSupports,postBends} from '../world/roadside-damage';
+import { fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
+import { changedTrees, falls, type Fall, type BreakableTree } from '../world/tree-fall';
+import type { VehicleState } from '../vehicles';
+import type { RigidBody } from '@dimforge/rapier3d-compat';
 /**
  * Solid tree trunks near the player.
  *
@@ -14,7 +19,7 @@ import RAPIER, { type Collider, type World } from '@dimforge/rapier3d-compat';
 import type { Vec3 } from '../vehicles';
 
 /** A trunk in the route frame: ground point, radius and solid height above the ground, metres. */
-export interface SolidTrunk {
+export interface SolidTrunk extends BreakableTree {
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -28,7 +33,11 @@ export const TREE_COLLISION_GROUPS = 0x0002_ffff;
 /** What a car drives on; its steep faces; what stands in the way. */
 export const GROUND_GROUPS = 0x0004_ffff, STEEP_GROUPS = 0x0010_ffff, SOLID_GROUPS = 0x0001_ffff;
 /** The player's body, which leaves the ground to its rounded floor and its belt (physics-world.ts), and the body of a car on the pavement, where there is no steep ground to meet. */
-export const BODY_GROUPS = 0x0001_ffeb, FLOOR_GROUPS = 0x0008_0004, BELT_GROUPS = 0x0008_0010, ON_ROAD_GROUPS = 0x0001_ffef;
+export const BODY_GROUPS = 0x0081_ffeb, FLOOR_GROUPS = 0x0008_0004, BELT_GROUPS = 0x0008_0010, ON_ROAD_GROUPS = 0x0081_ffef;
+/** Any other part of a car: solid like a wall, and besides that a car, the only thing that parked props give way to. */
+export const CAR_GROUPS = 0x0081_ffff;
+/** What lies on the road in roadworks and crash scenes. It rests on no ground of its own (scene-body.ts holds it to the road), and untouched props may overlap: only a car or a sliding one moves them. A fixture is seen by the wheels too, until it moves. */
+export const PROP_RESTING_GROUPS = 0x0020_00c0, PROP_SLIDING_GROUPS = 0x0040_00e0, PROP_FIXTURE_GROUPS = 0x0021_00c1;
 /** Wheel rays see the ground and every default collider, but not trees or faces too steep to stand on. */
 export const WHEEL_RAY_GROUPS = 0x0001_0005;
 /** The trunk collider starts this far below the ground point, so slopes leave no gap under it. */
@@ -93,7 +102,11 @@ export class TreeColliderField {
       const kept = cell.filter(t => !gone.has(t));
       if (kept.length) this.cells.set(key, kept); else this.cells.delete(key);
     }
-    for (const trunk of list) this.release(trunk);
+    for (const trunk of list) {
+      this.restorePost(trunk);
+      this.remotePosts.delete(trunk);
+      this.release(trunk);
+    }
     this.known -= list.length;
     this.dirty = true;
   }
@@ -116,14 +129,110 @@ export class TreeColliderField {
     this.peakActive = Math.max(this.peakActive, this.active.size);
   }
 
+  // A simulated driver can be outside the player's trunk field. Promote
+  // only the poles beside those cars, including at walking speed, so a
+  // strike that cannot break one still meets its actual Rapier collider.
+  private readonly remotePosts = new Set<SolidTrunk>();
+  private readonly requiredPosts = new Set<SolidTrunk>();
+  updateAgentPosts(agents: Iterable<{state:VehicleState; coasting?:boolean}>): void {
+    const centre = this.centre;
+    if (!centre) return;
+    const radius = 9, wanted = this.requiredPosts;
+    wanted.clear();
+    for (const actor of agents) {
+      if (actor.coasting) continue;
+      const {x,z} = actor.state.position;
+      if ((x-centre.x)**2 + (z-centre.z)**2 < (this.radiusM-radius)**2) continue;
+      for (let i=Math.floor((x-radius)/CELL_M);i<=Math.floor((x+radius)/CELL_M);i++)
+        for (let j=Math.floor((z-radius)/CELL_M);j<=Math.floor((z+radius)/CELL_M);j++) {
+          const list=this.cells.get(cellKey(i,j));
+          if (!list) continue;
+          for (const t of list) {
+            if ((t.x-x)**2+(t.z-z)**2>radius**2 || !postBends.has(t)) continue;
+            if ((t.x-centre.x)**2+(t.z-centre.z)**2>this.radiusM**2) wanted.add(t);
+          }
+        }
+    }
+    for (const t of this.remotePosts) if (!wanted.has(t)) {
+      if ((t.x-centre.x)**2+(t.z-centre.z)**2>this.radiusM**2) this.release(t);
+      this.remotePosts.delete(t);
+    }
+    for (const t of wanted) {
+      if (!this.active.has(t)) this.acquire(t);
+      this.remotePosts.add(t);
+    }
+    this.peakActive=Math.max(this.peakActive,this.active.size);
+  }
+
   /** The trunk a collider stands for, if it is a tree. */
   trunkOf(collider: Collider | number): SolidTrunk | undefined {
     return this.byHandle.get(typeof collider === 'number' ? collider : collider.handle);
   }
 
+  /** Include planted trunks before their near colliders are promoted. */
+  nearTrunk(x:number,z:number,r:number){
+    for(let i=Math.floor((x-r-2)/CELL_M);i<=Math.floor((x+r+2)/CELL_M);i++)
+      for(let j=Math.floor((z-r-2)/CELL_M);j<=Math.floor((z+r+2)/CELL_M);j++)
+        if(this.cells.get(cellKey(i,j))?.some(t=>!this.broken.has(t)&&Math.hypot(t.x-x,t.z-z)<r+t.radiusM))return true;
+    return false;
+  }
+  private readonly broken=new Set<SolidTrunk>();
+  private restorePost(t:SolidTrunk){
+    if(!this.broken.delete(t))return;
+    if(this.down.delete(t))postBends.get(t)?.();
+    this.active.get(t)?.setEnabled(true);
+  }
+  resetPosts(){
+    for(const t of this.broken)this.restorePost(t);
+  }
+  readonly down = new Map<SolidTrunk,Fall>();
+
+  /** Swept front of the chassis, restricted to the cells beside it. Remove
+   * the vertical cylinder before the solver can also charge a wall impact. */
+  strike(car:VehicleState,body:RigidBody,dt:number){
+    if(!this.active.size||car.speedMps<1)return;
+    const v=body.linvel(),speed=Math.hypot(v.x,v.z),{x,z}=car.position;
+    if(speed<1)return;
+    let impact:ReturnType<typeof fell>;
+    for(let i=Math.floor((x-6)/CELL_M);i<=Math.floor((x+6)/CELL_M);i++)
+      for(let j=Math.floor((z-6)/CELL_M);j<=Math.floor((z+6)/CELL_M);j++){
+        const list=this.cells.get(cellKey(i,j));if(!list)continue;
+        for(const tree of list){
+          if(!meetsTrunk(car,speed,dt,tree)||!this.active.has(tree)||this.down.has(tree)||this.broken.has(tree))continue;
+          const hit=fell(car,body,tree);if(!hit)continue;
+          if(postBends.has(tree)){
+            for(const support of frameSupports.get(tree)??[tree]){
+              this.broken.add(support);
+              this.active.get(support)?.setEnabled(false);
+            }
+            this.down.set(tree,hit.fall);
+          }else{
+            this.active.get(tree)!.setEnabled(false);
+            this.down.set(tree,hit.fall);falls.set(tree.source??tree,hit.fall);
+          }
+          // A bumper can meet two adjacent posts on the same tick. Leave
+          // neither as a second, rigid impact for the contact solver.
+          if(impact)impact.deltaVMps+=hit.deltaVMps;else impact=hit;
+        }
+      }
+    return impact;
+  }
+  advance(dt:number,ground?:Parameters<typeof restingAngle>[2],sweep?:(t:SolidTrunk,f:Fall)=>void){
+    for(const [tree,f] of this.down){
+      if(!fallOn(tree,f,dt,ground))continue;
+      if(this.broken.has(tree)){postBends.get(tree)?.(f);continue;}
+      sweep?.(tree,f);
+      if(f.angle>=f.rest!)this.land(tree,f);
+    }
+  }
+  private land(tree:SolidTrunk,f:Fall){const collider=this.active.get(tree);if(collider)layDown(collider,tree,f,this.origin);}
+
   /** Called after the physics origin moved by `delta`: keep active trunks where they stand. */
   rebase(): void {
-    for (const [trunk, collider] of this.active) collider.setTranslation(this.localCentre(trunk));
+    for (const [trunk, collider] of this.active) {
+      const f=this.down.get(trunk);
+      if(!this.broken.has(trunk) && f && f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);else collider.setTranslation(this.localCentre(trunk));
+    }
   }
 
   get stats(): TreeColliderStats {
@@ -132,6 +241,10 @@ export class TreeColliderField {
 
   /** Forget every collider without touching the (already freed) world. */
   dispose(): void {
+    for(const t of this.broken)if(this.down.has(t))postBends.get(t)?.();
+    this.broken.clear();
+    for(const tree of this.down.keys())falls.delete(tree.source??tree);this.down.clear();
+    this.remotePosts.clear(); this.requiredPosts.clear();
     this.tiles.clear(); this.cells.clear(); this.active.clear(); this.byHandle.clear(); this.pool.length = 0; this.known = 0;
   }
 
@@ -152,6 +265,7 @@ export class TreeColliderField {
         .setCollisionGroups(TREE_COLLISION_GROUPS));
       this.created++;
     }
+    if(this.broken.has(trunk))collider.setEnabled(false);
     this.active.set(trunk, collider);
     this.byHandle.set(collider.handle, trunk);
   }
@@ -159,6 +273,10 @@ export class TreeColliderField {
   private release(trunk: SolidTrunk): void {
     const collider = this.active.get(trunk);
     if (!collider) return;
+    if(!this.broken.has(trunk)&&this.down.delete(trunk)){
+      postBends.get(trunk)?.();
+      changedTrees();falls.delete(trunk.source??trunk);collider.setRotation({x:0,y:0,z:0,w:1});
+    }
     this.active.delete(trunk);
     this.byHandle.delete(collider.handle);
     collider.setEnabled(false);

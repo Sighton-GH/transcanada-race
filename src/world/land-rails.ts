@@ -1,5 +1,6 @@
 /** Railway track on the land beside the highway: ballast, sleepers and rails on the tile's ground, and bridges where the map has them. */
 import { FACE, type Rgb, type ThingBuilder, type ThingsInput } from './land-things';
+import { CAR_REACH_M } from './solid-land';
 import type { RailDeck } from './clear-of-pavement';
 import { edgeBetween, walk, type Ground } from './land-wires';
 
@@ -22,7 +23,7 @@ const BALLAST: Rgb = [124, 116, 108], GIRDER: Rgb = [92, 84, 80], PIER: Rgb = [1
 interface TrackPoint { x: number; y: number; z: number; dx: number; dz: number; s: number }
 type Corner = [number, number, number];
 
-export function layTracks({ cells, bounds, anchor, railDeck }: ThingsInput, out: ThingBuilder, ground: Ground, rails: RailPiece[]): void {
+export function layTracks({ cells, bounds, anchor, beyondVerge, railDeck }: ThingsInput, out: ThingBuilder, ground: Ground, rails: RailPiece[]): void {
   for (const cell of cells) cell.rails.forEach((line, r) => {
     const [siding, bridge, , number, from = 0, to = 0] = cell.data.rails[r]!; if (line.x1 < bounds.x0 || line.x0 > bounds.x1 || line.z1 < bounds.z0 || line.z0 > bounds.z1) return;
     // Every 12 m along the piece and at its very end, so that pieces meet.
@@ -33,7 +34,7 @@ export function layTracks({ cells, bounds, anchor, railDeck }: ThingsInput, out:
     const add = (p: { x: number; z: number; dx: number; dz: number; s: number }, y: number) => run.push({ x: p.x - anchor.x, y, z: p.z - anchor.z, dx: p.dx, dz: p.dz, s: p.s });
     const finish = () => {
       if (run.length > 1) {
-        layRun(out, run, !!bridge, (x, z) => railDeck(x + anchor.x, z + anchor.z));
+        layRun(out, run, !!bridge, (x, z) => railDeck(x + anchor.x, z + anchor.z), beyondVerge(run[run.length >> 1]!.x + anchor.x, run[run.length >> 1]!.z + anchor.z) < CAR_REACH_M);
         const points = new Float32Array(run.length * 3), along = new Float32Array(run.length); run.forEach((p, k) => { points[k * 3] = p.x; points[k * 3 + 1] = p.y + RAIL_TOP_M; points[k * 3 + 2] = p.z; along[k] = number === undefined ? p.s : from + (to - from) * p.s / length; });
         rails.push({ main: !siding, line: number ?? -1, points, along });
       }
@@ -49,7 +50,7 @@ export function layTracks({ cells, bounds, anchor, railDeck }: ThingsInput, out:
   });
 }
 
-function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, railDeck: RailDeck): void {
+function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, railDeck: RailDeck, near: boolean): void {
   const raw = run.map(p => p.y), n = run.length; let deepest = 0;
   for (let k = 0; k < n; k++) {
     // The window closes toward the ends, so that the next tile, which does the same, meets it.
@@ -68,10 +69,13 @@ function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, railDeck:
   const over = bridge && deepest > 2.5, foot = over ? .1 : -.35, l0 = row(over ? -1.9 : -2.7, foot), l1 = row(-1.5, .34), r1 = row(1.5, .34), r0 = row(over ? 1.9 : 2.7, foot);
   out.strip(join(l0, l1), BALLAST, FACE.track, [-2.7, -1.5], along); out.strip(join(l1, r1), BALLAST, FACE.track, [-1.5, 1.5], along); out.strip(join(r1, r0), BALLAST, FACE.track, [1.5, 2.7], along);
   if (!over) return;
-  // A steel girder on concrete piers, as most of the railway bridges along the highway are.
+  // A steel girder on concrete piers, as most of the railway bridges along the highway are. They stop a car; the track lets it through.
+  out.begin(middle.x, middle.z, false, near);
   for (let k = 1; k < n; k++) {
     const a = run[k - 1]!, b = run[k]!, length = Math.hypot(b.x - a.x, b.z - a.z), angle = Math.atan2(b.z - a.z, b.x - a.x); if (length < .5 || held[k - 1] || held[k]) continue;
     out.box((a.x + b.x) / 2, (a.y + b.y) / 2 - 2.3, (a.z + b.z) / 2, length + .3, 2.6, 2.4, angle, GIRDER, GIRDER, FACE.plain, 0, 0, 0);
-    if (k % 3 === 0 && k < n - 1 && b.y - raw[k]! > 3) out.box(b.x, raw[k]!, b.z, 1.8, 4.2, b.y - raw[k]! - 2.3, angle, PIER, PIER, FACE.plain, 0, 0, 3);
+    // As far down as the roof of a car that comes against it where the bank is high.
+    if (near) out.solid((a.x + b.x) / 2, (a.y + b.y) / 2 - 2.3, (a.z + b.z) / 2, length / 2, 1.3, 2.4, 1.4, angle);
+    if (k % 3 === 0 && k < n - 1 && b.y - raw[k]! > 3) { out.box(b.x, raw[k]!, b.z, 1.8, 4.2, b.y - raw[k]! - 2.3, angle, PIER, PIER, FACE.plain, 0, 0, 3); if (near) out.solid(b.x, raw[k]!, b.z, .9, 2.1, b.y - raw[k]! - 2.3, 3, angle); }
   }
 }
