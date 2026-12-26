@@ -274,9 +274,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // instance buffers must still be cleared when the last tile leaves.
   const selected=selection.update(treeFocus,treeBudget)??(reset?[]:null);
   if(selected===null)return;
-  drawnTrees=selected.map(id=>population[id]!);forest.setPlanted(drawnTrees.map(tree=>tree.drawn).filter((tree):tree is ForestTree=>!!tree));lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
-  // Cards stand in for the trees beyond the farthest detailed one.
-  if(cards){let far=0;for(const t of drawnTrees)far=Math.max(far,(t.x-focus.x)**2+(t.z-focus.z)**2);cards.setTrees(drawnTrees.length<population.length?Math.sqrt(far):600);}
+  drawnTrees=selected.map(id=>population[id]!);
+  // All of them, or those within the budget: then the last ones rise from the ground a little before the edge, for the choice holds while the car goes 25 m.
+  let far=0;const all=drawnTrees.length>=population.length;if(!all)for(const t of drawnTrees)far=Math.max(far,(t.x-focus.x)**2+(t.z-focus.z)**2);far=Math.sqrt(far);
+  forest.setPlanted(drawnTrees.map(tree=>tree.drawn).filter((tree):tree is ForestTree=>!!tree),all?0:Math.max(40,far-36));lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
+  // Cards stand in for the trees beyond the farthest detailed one; where all are drawn, none does: the same tree stood there twice, in two shapes.
+  cards?.setTrees(all?Infinity:far-36);
  };
  const refreshTileTrees=()=>{
   population=Array.from(tileTrees.values()).flat();if(!grownTrees)population=population.filter(tree=>!tree.grown);

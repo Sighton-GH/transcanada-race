@@ -28,7 +28,9 @@ export interface ForestState {
  /** Where the solid trees that only stand near the camera begin to rise from the ground, metres (close-trees.ts). */
  closeReachM:number;
  /** Trees nearer than this are drawn as near models, metres (0: none are). */
- nearReachM:number;timeS:number;/** Wind, 0..1. */windy:number;
+ nearReachM:number;
+ /** Planted trees farther off than this are not drawn, metres; toward it they rise out of the ground (0: all are drawn). */
+ plantedReachM:number;timeS:number;/** Wind, 0..1. */windy:number;
  /** Height of the snow line above sea level, metres; and 1 where snow lies everywhere. */
  snowLineM:number;snowAll:number;/** Straight up at this place, metres across a metre of height: the race's frame leans a few degrees far from its origin. */lean:{x:number;z:number};
  /** The car, scene metres, and how strongly trees between it and an outside camera are faded, 0..1. */
@@ -75,8 +77,10 @@ const cardVertex=(columns:number,rows:number,sway:string,reach:string)=>`
  outTrSide=vec4(trRight.x*trMirror,trRight.z*trMirror,trUp,trFar/${reach});outTrPart=vec4(1.,1.,trOwn,0.);
 }
 `;
+/** Planted trees rise out of the ground over the last share of the way they are drawn. */
+export const PLANTED_RISE=.84;
 /** How far a tree that only stands near the camera has risen out of the ground, 0..1. */
-const RISEN=(which:string)=>`float trGrown=1.;if(${which}){trGrown=1.-smoothstep(treeEdge.z*${CLOSE_RISE},treeEdge.z,trFar);}`;
+const RISEN=(which:string)=>`float trGrown=1.;if(${which}){trGrown=1.-smoothstep(treeEdge.z*${CLOSE_RISE},treeEdge.z,trFar);}if(treeEdge.w>0.){trGrown=trGrown*(1.-smoothstep(treeEdge.w*${PLANTED_RISE},treeEdge.w,trFar));}`;
 /** A card of less than no width belongs to such a tree. */
 export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('treeSize.y')).replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*treeSize.y*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
  /** Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
@@ -93,7 +97,10 @@ export const NEAR_VERTEX=`
  outTrUv=vec2((trColumn+treeAt.x)/${nearColumns}.,(trRow+treeAt.y)/${nearRows}.);
  if(treePart.x<.5){outTrUv=treeAt;}
  outTrLook=treeLook;outTrTone=vec4(treeTone.xy,treeTone.z,clamp((treeTone.w*4000.-treeSnow.x)/300.+.75+(trOwn-.5)*.35+treeSnow.y*9.,0.,1.));
- outTrSide=vec4(trAway.y,-trAway.x,clamp(trLift/treeSpot.z,0.,1.),trFar/${nearShare('treeSpot.z')});outTrPart=vec4(treePart.x,treePart.y,trOwn,treePart.w*255.);
+ float trHigh=clamp(trLift/treeSpot.z,0.,1.);
+ // How far out in its crown this part stands: 1 at the outside, as the picture of the whole tree has it (pack_trees.py).
+ vec2 trOutward=(worldPos.xz-trFoot.xz-vec2(treeSnow.z,treeSnow.w)*trLift)/(treeSpot.z*.17*max(.1,1.-trHigh));
+ outTrSide=vec4(trOutward,trHigh,trFar/${nearShare('treeSpot.z')});outTrPart=vec4(treePart.x,treePart.y,trOwn,treePart.w*255.);
  // Of a leafy part the last number says whether it is a bough with fingers.
  if(treePart.x>.5){float trBough=0.;${BOUGHS.map(t=>`if(abs(treeSpot.x-${t}.)<.4){trBough=1.;}`).join('')}outTrPart.w=trBough;}
 }
@@ -123,11 +130,16 @@ export const BLADE_VERTEX=`
  outTrSide=vec4(-trAcross.z,trAcross.x,bladeAt.y,trShare);outTrPart=vec4(1.,1.,trOwn,0.);
 }
 `;
+/**
+ * Where a tree changes from its near model to its picture, in shares of the reach of the near models: each at a distance of its own number, over a short
+ * way. The model goes only once the picture is all there, so a tree farther off than `CHANGE_ENDS` of the reach needs no model, and one nearer has to have it.
+ */
+export const CHANGE={from:.82,spread:.08,over:.04} as const,CHANGE_ENDS=CHANGE.from+CHANGE.spread+2*CHANGE.over;
 /** Drops what is not drawn: the other form of the tree near the change-over, and trees between an outside camera and the car. */
 const CULL=(form:ForestForm)=>`
  float trDither=fract(52.9829189*fract(dot(pixelToken,vec2(.06711056,.00583715))));
  // The picture comes in before the model goes, so that neither is ever half there against the sky; each tree changes at a distance of its own, quickly, so few are ever between the two.
- float trTurn=treeState.x*(.86+.09*trPart.z${form==='near'?'+.025':''});float trShare=smoothstep(trTurn,trTurn+treeState.x*.025,trSide.w);
+ float trTurn=treeState.x*(${CHANGE.from}+${CHANGE.spread}*trPart.z${form==='near'?`+${CHANGE.over}`:''});float trShare=smoothstep(trTurn,trTurn+treeState.x*${CHANGE.over},trSide.w);
  ${form==='far'?'if(treeState.x>1.&&trDither>=trShare){discard;}':form==='near'?'if(trDither<trShare){discard;}':form==='blade'?'':'if(trDither<smoothstep(treeState.w*.55,treeState.w,trSide.w)){discard;}'}
  if(treeCar.w>0.){
   vec3 trTo=treeCar.xyz-slEyeAt;float trReach=max(.1,dot(trTo,trTo));float trAlong=dot(slAt-slEyeAt,trTo)/trReach;
@@ -152,15 +164,17 @@ export const FAR_FRAGMENT=`
 {
 ${CULL('far')}
  vec4 trShapeAt=tex2(treeShape,trUv);vec3 trPaint=tex2(treeColour,trUv).xyz*${DIM};
+ float trBare=step(${TREE_SHEET.species*2-.5},floor(trUv.x*${farColumns}.)+${farColumns}.*floor(trUv.y*${farRows}.));
  // Trunks stand in the shade of their own crown, all but the white ones.
- float trBrown=smoothstep(.12,.34,(trPaint.x-trPaint.z)/max(.01,trPaint.x))*smoothstep(.0,.05,trPaint.x-trPaint.y);trPaint=trPaint*(1.-.52*trBrown);
+ float trBrown=smoothstep(.12,.34,(trPaint.x-trPaint.z)/max(.01,trPaint.x))*smoothstep(.0,.05,trPaint.x-trPaint.y);
+ // Grey and beige bark too: it was twice as pale as on the model that takes its place.
+ float trWood=1.-smoothstep(.006,.055,trPaint.y-max(trPaint.x*.93,trPaint.z));trPaint=trPaint*(1.-max(.52*trBrown,.56*trWood*step(trBare,.5)));
  vec2 trTexel=trUv*vec2(textureToken);float trLevel=max(0.,.5*log2(max(dot(dFdx(trTexel),dFdx(trTexel)),dot(dFdy(trTexel),dFdy(trTexel)))));
  // The next picture on the sheet starts right above this one: from afar its feet would float over the tree tops as dashes.
  // How high on the card is asked of the card itself: at its very edge the place on the sheet already falls in the next picture.
  vec2 trTile=fract(trUv*vec2(${farColumns}.,${farRows}.));vec2 trRim=vec2(1.5/${TREE_SHEET.farTile[0]}.,1.5/${TREE_SHEET.farTile[1]}.)*pow(2.,trLevel);
  trShapeAt=vec4(trShapeAt.xy,trShapeAt.z*step(trRim.y,1.-trSide.z)*step(trRim.x,trTile.x)*step(trRim.x,1.-trTile.x),trShapeAt.w);
  // A bare crown is fine twigs with sky between them: from afar it thins to a haze and never closes to a solid shape, as leaves do.
- float trBare=step(${TREE_SHEET.species*2-.5},floor(trUv.x*${farColumns}.)+${farColumns}.*floor(trUv.y*${farRows}.));
  ${EDGE('.28','.42','trBare<.5')}
  if(trBare>.5){float trTwigs=min(1.,trShapeAt.z*mix(.98,.76,clamp(trLevel*.5,0.,1.)));if(treeEdge.x>.5){trEdge=clamp((trTwigs-.5)*1.15+.5+(trDither-.5)*.12,0.,1.);if(trEdge<.13){discard;}}else{if(trTwigs<=.5+(trDither-.5)*.62){discard;}}
   // Winter bark is greyer than the wood the pictures were grown with.
@@ -215,9 +229,12 @@ vec3 trBark(vec2 at,float kind,float own){
  return c;
 }
 `;
+/** Share of the reach of the near models over which they take on the look of the far picture, so that nothing changes where the one gives way to the other. */
+export const AS_PICTURE=[.3,CHANGE.from] as const;
 export const NEAR_FRAGMENT=`
 {
 ${CULL('near')}
+ float trAsPicture=smoothstep(${AS_PICTURE[0]},${AS_PICTURE[1]},trSide.w/max(1.,treeState.x));
  vec4 trShapeAt=tex2(treeShape,trUv);vec3 trPaint=tex2(treeColour,trUv).xyz*${DIM};
  vec2 trTexel=trUv*vec2(textureToken);float trLevel=max(0.,.5*log2(max(dot(dFdx(trTexel),dFdx(trTexel)),dot(dFdy(trTexel),dFdy(trTexel)))));
  float trLeafy=step(.5,trPart.x);vec3 trFlat=normalize(cross(dFdx(slAt),dFdy(slAt))+vec3(0.,.0000001,0.));if(dot(trFlat,slEyeAt-slAt)<0.){trFlat=-trFlat;}float trTop=smoothstep(-.08,.28,trFlat.y);
@@ -226,18 +243,24 @@ ${CULL('near')}
  // Snow lies on the side of a bough that looks up, in clumps along its fingers; from below one sees the dark side of it.
  float trRidge=trShape.y;trPaint=trPaint*mix(1.,.72+.28*trTop,trLeafy);trShape.y=mix(-.35,.35+.75*slNoise(trUv*vec2(150.,76.)+vec2(trPart.z*17.)),trTop);
  if(trLeafy<.5){trPaint=trBark(trUv,floor(trPart.w+.5),trPart.z);if(trPart.w<3.4){trPaint=trPaint*mix(.78,.4,smoothstep(.1,.42,trSide.z));}trShape=vec3(0.,normalW.y,1.);}
- trPaint=trPaint*(.42+.58*trPart.y);
+ trPaint=trPaint*mix(.42+.58*trPart.y,.61+.44*trPart.y,trAsPicture*trLeafy);
  // A bough is a row of fingers: light on their backs, dark between them and near the stem, where the bough above covers it.
  float trBough=trLeafy*step(.5,trPart.w);float trRib=smoothstep(.42,.9,tex2Lod(treeShape,trUv,3.4).z);float trOut=fract(trUv.x*${nearColumns}.);
- trPaint=trPaint*mix(1.,(.58+.7*trRib)*mix(.62,1.22,smoothstep(.08,.8,trOut)),trBough);
+ trPaint=trPaint*mix(1.,mix((.58+.7*trRib)*mix(.62,1.22,smoothstep(.08,.8,trOut)),.96,trAsPicture*.6),trBough);
 ${dress(`float trPile=trRib*.5+trOut*.22+.42*slNoise(trUv*vec2(150.,76.)+vec2(trPart.z*17.));trSnow=mix(trSnow,smoothstep(1.27-trTone.w*.86,1.5-trTone.w*.86,trPile+trLight*.5)*(.32+.56*trTop),trBough);`)}
- if(trLeafy>.5){normalW=normalize(normalW+vec3(trSide.x,0.,trSide.y)*(trShape.x*.4)+vec3(0.,trRidge*.25,0.));slLeaf=.6;}
+ vec2 trThere=normalize(slAt.xz-slEyeAt.xz+vec2(.0001,0.));
+ if(trLeafy>.5){
+  normalW=normalize(normalW+vec3(trThere.y,0.,-trThere.x)*(trShape.x*.4)+vec3(0.,trRidge*.25,0.));slLeaf=.6;
+  // Toward the change-over the model is lit as the picture that takes its place there: as one round crown, not bough by bough.
+  if(trAsPicture>0.){float trFront=max(.15,dot(trSide.xy,-trThere)+.25);vec2 trAcross=trSide.xy-trThere*dot(trSide.xy,trThere);
+   vec3 trCrown=normalize(vec3(trAcross.x-trThere.x*trFront,trSide.z*.9-.23,trAcross.y-trThere.y*trFront));normalW=normalize(mix(normalW,normalize(trCrown+normalW*.55),trAsPicture));}
+ }
  baseColor=vec4(trPaint,1.);diffuseColor=vec3(1.);
 }
 `;
 const PREFIX='Forest-';
 export class ForestPlugin extends MaterialPluginBase {
- constructor(material:Material,form:ForestForm,private readonly state:ForestState){super(material,PREFIX+form,95,undefined,true,true);}
+ constructor(material:Material,form:ForestForm,private readonly state:ForestState,private readonly planted=false){super(material,PREFIX+form,95,undefined,true,true);}
  private get form():ForestForm{return this.name.slice(PREFIX.length) as ForestForm;}
  override getClassName():string{return this.name;}
  override isCompatible(language:number):boolean{return language===0||language===1;}
@@ -248,7 +271,7 @@ export class ForestPlugin extends MaterialPluginBase {
  override isReadyForSubMesh():boolean{return this.sheets.every(t=>!!t?.isReady());}
  override getUniforms(){const text=FOREST_UNIFORMS.map(n=>`uniform vec4 ${n};`).join('\n')+'\n';return {ubo:FOREST_UNIFORMS.map(name=>({name,size:4,type:'vec4'})),vertex:text,fragment:text};}
  override bindForSubMesh(u:UniformBuffer):void{
-  const s=this.state,[colour,shape]=this.sheets;u.updateFloat4('treeState',s.nearReachM,s.timeS%3600,s.windy,s.vergeReachM);u.updateFloat4('treeSnow',Math.max(-1e4,s.snowLineM),s.snowAll,s.lean.x,s.lean.z);u.updateFloat4('treeCar',s.car.x,s.car.y,s.car.z,s.clear);u.updateFloat4('treeEdge',s.smooth?1:0,s.bladeReachM,Math.max(1,s.closeReachM),0);
+  const s=this.state,[colour,shape]=this.sheets;u.updateFloat4('treeState',s.nearReachM,s.timeS%3600,s.windy,s.vergeReachM);u.updateFloat4('treeSnow',Math.max(-1e4,s.snowLineM),s.snowAll,s.lean.x,s.lean.z);u.updateFloat4('treeCar',s.car.x,s.car.y,s.car.z,s.clear);u.updateFloat4('treeEdge',s.smooth?1:0,s.bladeReachM,Math.max(1,s.closeReachM),this.planted?s.plantedReachM:0);
   if(colour)u.setTexture('treeColour',colour);if(shape)u.setTexture('treeShape',shape);
  }
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{

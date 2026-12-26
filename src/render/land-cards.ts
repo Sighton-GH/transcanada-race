@@ -181,8 +181,8 @@ export class LandCards {
     this.material = new StandardMaterial('land-cards', scene); this.material.diffuseColor = Color3.White(); this.material.emissiveColor = new Color3(.018, .032, .021); this.material.specularColor = Color3.Black(); this.material.backFaceCulling = false;
     new LandCardPlugin(this.material, this.pictures, this.state, px);
   }
-  /** Where the detailed trees end, metres from the camera. */
-  setTrees(nearM: number): void { this.state.near = Math.max(30, Math.min(nearM, 600)); }
+  /** Where the detailed trees end, metres from the camera; endless where all of them are drawn. */
+  setTrees(nearM: number): void { this.state.near = Math.max(30, Math.min(nearM, 1e6)); }
   /** Sun height (sine of its elevation). */
   setAmbience(sunY: number): void { const day = skyShare(sunY); if (day === this.state.day) return; this.state.day = day; this.material.emissiveColor.set(.018 * day, .032 * day, .021 * day); }
   /** Farthest card, and farthest crop row, metres. */

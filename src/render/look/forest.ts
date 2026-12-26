@@ -21,7 +21,7 @@ import {snowLineM} from '../../world/snow-line';
 import {drawnSpecies,forestMix,formOf,FOREST_SPECIES,habitOf,type ForestMix,type ForestSpecies} from '../../world/forest-mix';
 import type {TreeSpecies} from '../../world/vegetation-spec';
 import {TREE_FILES,TREE_SHEET,TREE_TABLE} from '../generated/trees';
-import {ForestPlugin,nearReachOf,smoothEdges,type ForestState} from './forest-shaders';
+import {CHANGE_ENDS,ForestPlugin,nearReachOf,smoothEdges,type ForestState} from './forest-shaders';
 import {FILL_STRIDE} from './forest-fill';
 import {Verge} from './verge';
 import {CloseTrees} from './close-trees';
@@ -114,30 +114,37 @@ interface FarBatch {readonly mesh:Mesh;count:number}
 /** The drawn-only forest of a tile, in parts that each hold trees from all over it: a lighter level draws fewer parts, and one part is made a frame. */
 interface FillTile {readonly list:Float32Array;readonly ground:ForestGround;readonly parts:{trees:ForestTree[];batch:FarBatch}[]}
 export const FILL_PARTS=10;
+/** The near models are chosen anew when the camera has gone this far ahead, metres, or so far aside; it goes at most so far in a frame. */
+const CHOOSE_M=10,ASIDE_M=2,STEP_AT_MOST_M=3;
+/** How fast the change-over between model and picture moves, metres for each metre the camera goes and metres a frame; and how many models more than usual may stand meanwhile. */
+const REACH_PACE=.2,REACH_CREEP_M=.05,NEAR_SPARE=2;
 interface NearModel {readonly mesh:Mesh}
 export class Forest {
- readonly state:ForestState={farColour:null,farShape:null,nearColour:null,nearShape:null,vergeColour:null,vergeShape:null,vergeReachM:0,bladeReachM:0,nearReachM:0,closeReachM:0,timeS:0,windy:.35,snowLineM:9e3,snowAll:0,lean:{x:0,z:0},car:{x:0,y:0,z:0},clear:0,smooth:false};
- readonly farMaterial:StandardMaterial;readonly nearMaterial:StandardMaterial;private readonly shadowMaterial:StandardMaterial;
+ readonly state:ForestState={farColour:null,farShape:null,nearColour:null,nearShape:null,vergeColour:null,vergeShape:null,vergeReachM:0,bladeReachM:0,nearReachM:0,plantedReachM:0,closeReachM:0,timeS:0,windy:.35,snowLineM:9e3,snowAll:0,lean:{x:0,z:0},car:{x:0,y:0,z:0},clear:0,smooth:false};
+ readonly farMaterial:StandardMaterial;/** The far pictures of the planted trees, which end where the tree budget does. */readonly plantedMaterial:StandardMaterial;readonly nearMaterial:StandardMaterial;private readonly shadowMaterial:StandardMaterial;
  /** Silhouettes for the sun's shadow maps; nothing in the view itself. */
  readonly shadowMesh:Mesh;
  private readonly planted:FarBatch;private readonly tiles=new Map<string,FillTile>();readonly verge:Verge;
  /** Solid trees near the camera that the level leaves out of the forest: what stops the car is drawn at every level. */
  readonly close:CloseTrees;
  private plantedTrees:readonly ForestTree[]=[];private readonly models:(NearModel|undefined)[]=[];private bytes:ArrayBuffer|null=null;
- private detail=0;private half:boolean|null=null;private look:SceneryLook='summer';private lon=-122;private at:{x:number;z:number;azimuth:number}|null=null;private reachTo=0;private disposed=false;
+ private detail=0;private half:boolean|null=null;private look:SceneryLook='summer';private lon=-122;/** Where the near models were chosen, and the way the camera was going (nothing: it stood). */
+ private at:{x:number;z:number;azimuth:number;goX:number;goZ:number}|null=null;private reachTo=0;private mostReach=0;private eye:{x:number;z:number}|null=null;private withModel:ReadonlySet<ForestTree>=new Set();private disposed=false;
  private readonly sheets:Texture[]=[];
  constructor(private readonly scene:Scene,private readonly parent:TransformNode,private readonly load:(url:string)=>Promise<ArrayBuffer>=async url=>(await fetch(url)).arrayBuffer()){
   const plain=(name:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.backFaceCulling=false;m.transparencyMode=Material.MATERIAL_OPAQUE;return m;};
-  this.farMaterial=plain('forest-far');new ForestPlugin(this.farMaterial,'far',this.state);this.nearMaterial=plain('forest-near');new ForestPlugin(this.nearMaterial,'near',this.state);smoothEdges(this.farMaterial,this.state);smoothEdges(this.nearMaterial,this.state);
+  this.farMaterial=plain('forest-far');new ForestPlugin(this.farMaterial,'far',this.state);this.plantedMaterial=plain('forest-planted-far');new ForestPlugin(this.plantedMaterial,'far',this.state,true);smoothEdges(this.plantedMaterial,this.state);this.nearMaterial=plain('forest-near');new ForestPlugin(this.nearMaterial,'near',this.state);smoothEdges(this.farMaterial,this.state);smoothEdges(this.nearMaterial,this.state);
   this.shadowMaterial=plain('forest-shadow');this.shadowMaterial.transparencyMode=Material.MATERIAL_ALPHATEST;this.shadowMaterial.useAlphaFromDiffuseTexture=true;this.shadowMaterial.alphaCutOff=.4;
-  this.planted=this.batch('forest-planted');this.verge=new Verge(scene,parent,this.state);this.close=new CloseTrees(scene,parent,this.farMaterial);
+  this.planted=this.batch('forest-planted');this.planted.mesh.material=this.plantedMaterial;this.verge=new Verge(scene,parent,this.state);this.close=new CloseTrees(scene,parent,this.farMaterial);
   this.shadowMesh=new Mesh('forest-shadows',scene);this.shadowMesh.parent=parent;this.shadowMesh.material=this.shadowMaterial;this.shadowMesh.isPickable=false;this.shadowMesh.visibility=0;this.shadowMesh.setEnabled(false);
  }
  get meshes():Mesh[]{return [this.planted.mesh,this.shadowMesh];}
- get materials():StandardMaterial[]{return [this.farMaterial,this.nearMaterial,this.shadowMaterial];}
+ get materials():StandardMaterial[]{return [this.farMaterial,this.plantedMaterial,this.nearMaterial,this.shadowMaterial];}
  /** Trees now standing in the drawn-only forest, and near models in view range (diagnostics). */
  get counts(){return {close:this.close.count,fill:[...this.tiles.values()].reduce((n,t)=>n+t.parts.reduce((m,p)=>m+p.batch.count,0),0),near:this.nearCount};}
  private nearCount=0;
+ /** Whether a tree has its near model now (diagnostics and tests). */
+ hasModel(tree:ForestTree):boolean{return this.withModel.has(tree);}
  private batch(name:string):FarBatch{const mesh=new Mesh(name,this.scene);mesh.parent=this.parent;mesh.material=this.farMaterial;mesh.isPickable=false;mesh.receiveShadows=false;mesh.setEnabled(false);return {mesh,count:0};}
  private fill(batch:FarBatch,trees:readonly ForestTree[]):void{
   const {mesh}=batch;batch.count=trees.length;mesh.setEnabled(trees.length>0);if(!trees.length)return;
@@ -153,8 +160,8 @@ export class Forest {
  setSnowfall(share:number):void{this.fallen=share;if(this.look!=='christmas')this.state.snowAll=share;}
  /** The planted trees as they are drawn now. */
  get standing():readonly ForestTree[]{return this.plantedTrees;}
- /** The planted trees now drawn (world.ts chooses them by the tree budget). */
- setPlanted(trees:readonly ForestTree[]):void{this.plantedTrees=trees;this.fill(this.planted,trees);this.at=null;}
+ /** The planted trees now drawn (world.ts chooses them by the tree budget), and how far they reach around the camera until the next choice, metres (0: all of them are drawn). */
+ setPlanted(trees:readonly ForestTree[],reachM=0):void{this.plantedTrees=trees;this.state.plantedReachM=reachM;this.fill(this.planted,trees);this.at=null;}
  addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
  removeTile(id:string):void{this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;for(const part of tile.parts)part.batch.mesh.dispose();this.tiles.delete(id);this.at=null;}
  private get wantedParts():number{return Math.round(FOREST_LEVELS[this.detail]!.fill*FILL_PARTS);}
@@ -214,17 +221,26 @@ export class Forest {
   const s=this.state,level=FOREST_LEVELS[this.detail]!;s.timeS=timeS;s.windy=windy;s.car.x=car.x;s.car.y=car.y+.6;s.car.z=car.z;s.clear=clear?.94:0;
   const x=eye.x+origin.x,z=eye.z+origin.z,azimuth=Math.atan2(sunward.x,sunward.z);
   if(this.close.update(x,z,this.detail,this.look))this.at=null;s.closeReachM=this.close.reachM;
-  if(!this.at||Math.hypot(x-this.at.x,z-this.at.z)>10||Math.abs(Math.sin((azimuth-this.at.azimuth)/2))>.03){this.at={x,z,azimuth};this.choose(x,z,level,azimuth,sunward.y);}
+  const eye0=this.eye,goX=eye0?x-eye0.x:0,goZ=eye0?z-eye0.z:0,moved=Math.hypot(goX,goZ);this.eye={x,z};
+  const {at}=this,dx=at?x-at.x:0,dz=at?z-at.z:0,on=at?dx*at.goX+dz*at.goZ:0,aside=at?Math.hypot(dx-at.goX*on,dz-at.goZ*on):0;
+  if(!at||on>CHOOSE_M||on<-ASIDE_M||aside>ASIDE_M||Math.abs(Math.sin((azimuth-at.azimuth)/2))>.03){
+   const going=moved>.02&&moved<STEP_AT_MOST_M*2;this.at={x,z,azimuth,goX:going?goX/moved:0,goZ:going?goZ/moved:0};this.choose(x,z,level,azimuth,sunward.y);
+  }
   this.growFill();this.verge.update(x,z);
-  // The change-over glides when the crowd around the camera changes, so no tree flips at once.
-  s.nearReachM+=(this.reachTo-s.nearReachM)*.12;if(this.reachTo===0&&s.nearReachM<2)s.nearReachM=0;
+  // Where the crowd around the camera changes, the change-over follows more slowly than the camera goes, so that no tree turns back to its other form
+  // while one drives toward it; and never farther out than there are models.
+  const pace=REACH_PACE*moved+REACH_CREEP_M;s.nearReachM=Math.min(this.reachTo===0?0:this.mostReach,s.nearReachM+clamp(this.reachTo-s.nearReachM,-pace,pace));if(this.reachTo-s.nearReachM>level.nearM*.6)s.nearReachM=this.reachTo;
  }
  private choose(x:number,z:number,level:typeof FOREST_LEVELS[number],azimuth:number,sunY:number):void{
-  const near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number}[]=[],reach=level.nearM+14,shadow=sunY>.03?level.shadowM:0;
-  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;const e=d/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M)**2;if(e<reach*reach)near.push({t,d:e});if(d<castM*castM&&t.heightM>1.2)cast.push({t,d});}};
+  // `d` is how near a tree can come, by its own measure of far (nearReachOf), before the next choice: whatever can come within reach by then gets its model now.
+  const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS;
+  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2)cast.push({t,d});}};
   look(this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)look(part.trees);look(this.close.standing(),Math.min(shadow,this.close.reachM*CLOSE_RISE));
-  near.sort((a,b)=>a.d-b.d);const chosen=near.slice(0,this.bytes?level.near:0);
-  this.reachTo=!this.bytes||level.nearM===0?0:near.length>chosen.length?Math.min(level.nearM,Math.sqrt(near[chosen.length]!.d)-1):level.nearM;this.nearCount=chosen.length;
+  near.sort((a,b)=>a.d-b.d);
+  // The usual number, and for a while the ones beyond it that stand as models now.
+  let held=0;while(held<near.length&&near[held]!.d<this.state.nearReachM*CHANGE_ENDS)held++;
+  const usual=this.bytes?level.near:0,chosen=near.slice(0,Math.max(usual,Math.min(held,Math.floor(usual*NEAR_SPARE)))),upTo=(n:number)=>near.length>n?Math.max(1,Math.min(level.nearM,near[n]!.d/CHANGE_ENDS)):level.nearM;
+  this.reachTo=usual?upTo(usual):0;this.mostReach=usual?upTo(chosen.length):0;this.nearCount=chosen.length;this.withModel=new Set(chosen.map(n=>n.t));
   const groups=new Map<number,ForestTree[]>();for(const {t} of chosen){const g=groups.get(t.model);if(g)g.push(t);else groups.set(t.model,[t]);}
   for(const [index,model] of this.models.entries())if(model&&!groups.has(index))model.mesh.setEnabled(false);
   for(const [index,trees] of groups){
