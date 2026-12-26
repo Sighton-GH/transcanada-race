@@ -554,7 +554,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     for (let k = 0; k < 4; k++) bu.push(k % 2, seam.chainage + (k > 1 ? JOIN_LAP_M : 0));
     bi.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
   }
-  let previousRow: Row | undefined;
+  let previousRow: Row | undefined; const pictureFrom = Math.floor((rows[0]?.chainage ?? 0) / 3) * 3; // Counted from near the tile's start, as on our side: float32 cannot hold 1/60 of a metre at 600 km.
   for (let i = 0; i < rows.length; i++) {
     if (i % 128 === 0) yield;
     const row = rows[i]!;
@@ -563,7 +563,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     stats.oppositeRows++;
     const width = o.outer - o.inner, n = op.length / 3;
     op.push(...at(row, o.inner, o.innerY), ...at(row, o.outer, o.outerY));
-    ou.push(0, row.chainage / 3, width / 3, row.chainage / 3);
+    ou.push(0, (row.chainage - pictureFrom) / 3, width / 3, (row.chainage - pictureFrom) / 3);
     const v = shoulderBase + bp.length / 3;
     bp.push(...at(row, o.verge, o.innerY - .02), ...at(row, o.inner, o.innerY - .005), ...at(row, o.outer, o.outerY - .005), ...at(row, o.edge, o.edgeY));
     bu.push(0, row.chainage, .3, row.chainage, 0, row.chainage, 1, row.chainage);
