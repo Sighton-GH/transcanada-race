@@ -1,3 +1,4 @@
+import {pruneRoads} from '../world/road-cache';
 import { fillTileForest } from '../render/look/forest-fill';
 import { vergeStrips } from '../render/look/verge-strips';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
@@ -616,6 +617,7 @@ export class WorldStreamingPilot {
     private readonly tileWorkshop: TileWorkshop | null,
   ) {}
 
+  get roads(){return this.descriptors;}
   static install(...args: InstallArguments): Promise<WorldStreamingPilot> {
     return WorldStreamingPilot.build(null, ...args) as Promise<WorldStreamingPilot>;
   }
@@ -676,9 +678,16 @@ export class WorldStreamingPilot {
       const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
       const sectionLand = new Map((sections ?? []).map(section => [section, new LandUseMap(new LandCells(section.route.id, stallLimited(section.fetch, SCENERY_WAIT_MS)))] as const));
       let workshop: TileWorkshop | null = null;
+      const releaseGround = (id:string, ground: GroundNeighbour | undefined) => () => {
+        if (ground && groundOfTiles.get(id) === ground) groundOfTiles.delete(id);
+        workshop?.leave(id);
+      };
       /** The last step of an installation: everything a prepared tile puts into the world, held back until its commit. */
-      const stageTile = async (tile: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, leases: PilotSurfaceLease[], trunks: SolidTrunk[], residentBytes: number, context: NationalInstallationContext,
+      const stageTile = async (source: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, leases: PilotSurfaceLease[], trunks: SolidTrunk[], residentBytes: number, context: NationalInstallationContext,
         railPartitions?: RenderPartition[], roadMarkings?: PreparedRoadMarkings, released?: () => void): Promise<NationalStagedTile> => {
+        // Cleanup callbacks live as long as the installed tile. Do not capture
+        // the decoded source package or its raw surfaces in those callbacks.
+        const tile = { id: source.id, pilotMeshOrigin: source.pilotMeshOrigin };
         const cleanups: Array<(() => void) | undefined> = [];
         let published = false;
         const release = () => {
@@ -780,6 +789,12 @@ export class WorldStreamingPilot {
             if (treeField && trunks.length) {
               treeField.addTile(tile.id, trunks);
               cleanups.push(() => treeField.removeTile(tile.id));
+            }
+            // In the worker these calls only populate the outgoing message. No GPU or
+            // Rapier resources exist there. Retain just the join data until release.
+            if (adopt) {
+              published = true;
+              return { tileId: tile.id, sourceContentSha256: descriptor.contentSha256, residentBytes, dispose: released ?? (() => undefined) };
             }
             committedSurfaces.push(...leases);
             meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
@@ -986,7 +1001,7 @@ export class WorldStreamingPilot {
           }
           workshop?.stand(tile.id);
           return stageTile(tile, descriptor, leases, trunks, residentBytes, context, railPartitions, roadMarkings,
-            () => { if (madeGround && groundOfTiles.get(tile.id) === madeGround) groundOfTiles.delete(tile.id); workshop?.leave(tile.id); });
+            releaseGround(tile.id, madeGround));
         },
       };
       if (adopt) {
@@ -1024,6 +1039,7 @@ export class WorldStreamingPilot {
       if (!readiness.ready) throw new Error(`Streaming pilot collision coverage is not ready; missing=${readiness.missingCollisionIds.join(',') || 'none'} blockers=${Object.entries(readiness.blockers).map(([id, reasons]) => `${id}:${reasons.join('|')}`).join(',') || 'none'}`);
       if (committedSurfaces.filter(lease => (SURFACE_KINDS as readonly string[]).includes(lease.kind)).length !== SURFACE_KINDS.length * readiness.requiredTileIds.length) throw new Error('Streaming pilot did not install every payload surface');
       startupMark?.('coverage:end');
+      if (sectionTiles && typeof caches !== 'undefined') void pruneRoads(manifest.tiles).catch(() => undefined);
       workshop = startWorkshop?.() ?? null;
       for (const id of committedTileIds) workshop?.stand(id);
       if (workshop) { const started = workshop; signal.addEventListener('abort', () => { started.dispose(); }, { once: true }); }

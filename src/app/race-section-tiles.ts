@@ -82,7 +82,7 @@ export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, local
     const source = tiles.get(descriptor.id);
     if (!source) throw new Error(`Unknown race route tile ${descriptor.id}`);
     const fetcher: typeof fetch = (url, init) => source.section.fetch(url, { ...init, redirect: 'error', mode: 'same-origin' });
-    const local = await readNationalPackage(source.descriptor, source.manifest, '/' + source.descriptor.path, { ...options, fetcher });
+    const local = await readNationalPackage(source.descriptor, source.manifest, '/' + source.descriptor.path, { ...options, fetcher, cacheRoad: typeof caches !== 'undefined' });
     const joined = shiftedTile(local, descriptor, source.section.offsetM);
     locals.set(joined, { tile: local, source });
     return joined;

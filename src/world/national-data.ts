@@ -1,3 +1,4 @@
+import {roadBytes} from './road-cache';
 import { assertGeodetic, geodesicDistance, geodeticToEcef, LocalFrame } from './geodesy';
 import type { Geodetic } from './geodesy';
 import { HOPE_COLLISION_CAP_M, HOPE_SCORING_CHAINAGE_M, sha256 } from './route';
@@ -342,6 +343,7 @@ export function assertNationalSeam(left: Readonly<NationalTileData>, right: Read
 function cancelled(signal?: AbortSignal): void { if (signal?.aborted) throw new DOMException('National package load cancelled', 'AbortError'); }
 export { readBoundedBytes };
 export interface NationalReadOptions {
+  cacheRoad?: boolean;
   fetcher?: typeof fetch;
   signal?: AbortSignal;
   /** Independent safety ceiling even if an untrusted manifest declares a larger package. */
@@ -355,10 +357,7 @@ export async function readNationalPackage(descriptor: Readonly<NationalTileDescr
   const parsedUrl = new URL(url, 'https://national.invalid');
   if (!['http:', 'https:'].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password) throw new Error('Invalid national package URL');
   cancelled(options.signal);
-  const response = await (options.fetcher ?? fetch)(url, { signal: options.signal });
-  if (!response.ok || !response.body) throw new Error(`National package unavailable (${response.status}): ${descriptor.id}`);
-  const compressed = await readBoundedBytes(response.body, descriptor.bytes, options.signal);
-  if (await sha256(compressed.buffer) !== descriptor.sha256) throw new Error(`National compressed checksum mismatch: ${descriptor.id}`);
+  const compressed = await roadBytes(descriptor, () => (options.fetcher ?? fetch)(url, { signal: options.signal }), options.signal, options.cacheRoad ? 'drive' : 'none');
   cancelled(options.signal);
   const expanded = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
   const content = await readBoundedBytes(expanded, descriptor.contentBytes, options.signal);

@@ -4,6 +4,7 @@
  *
  * A cause is named only where the evidence shows one; otherwise the text says that it is not known.
  */
+import {events} from '../diagnostics/events';
 export type StopKind='freeze'|'road-timeout'|'road-unavailable'|'graphics-lost'|'error';
 export interface StopReport {kind:StopKind;/** For the player. */text:string;/** For whoever looks into it; plain text, a line for each fact. */details:string}
 /** Work of the game on the main thread that took long. */
@@ -61,7 +62,7 @@ export class StopLog {
   this.shadersThen=built;
  }
  /** Something the player did or the game changed, for the lines just before a stop. */
- note(text:string,nowMs=performance.now()):void{keep(this.happened,{atMs:nowMs,text});}
+ note(text:string,nowMs=performance.now()):void{keep(this.happened,{atMs:nowMs,text});events.record?.('note',text);}
  freeze(fromMs:number,toMs:number,source:string):Freeze{
   if(this.observer)this.took(this.observer.takeRecords());
   const within=this.gaps.filter(gap=>overlap(fromMs,toMs,gap.fromMs,gap.toMs)>0),tasks=this.tasks.filter(task=>overlap(fromMs,toMs,task.atMs,task.atMs+task.ms)>0),work=this.work.filter(item=>overlap(fromMs,toMs,item.atMs,item.endMs)>0),built=this.shaders()-this.shadersThen;

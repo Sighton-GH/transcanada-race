@@ -1,3 +1,4 @@
+import {treeBounds,withinReach,type TreeBounds} from './tree-bounds';
 /**
  * Every tree of the world: the planted ones (chosen by the tree budget) and the drawn-only forest behind them.
  *
@@ -109,7 +110,7 @@ function ownTone(t:ForestTree):[number,number,number,number]{return [.5*(.8+.34*
 
 interface FarBatch {readonly mesh:Mesh;count:number}
 /** The drawn-only forest of a tile, in parts that each hold trees from all over it: a lighter level draws fewer parts, and one part is made a frame. */
-interface FillTile {readonly list:Float32Array;readonly ground:ForestGround;readonly parts:{trees:ForestTree[];batch:FarBatch}[]}
+interface FillTile {readonly list:Float32Array;readonly ground:ForestGround;readonly parts:{trees:ForestTree[];batch:FarBatch;bounds:TreeBounds}[]}
 export const FILL_PARTS=10;
 interface NearModel {readonly mesh:Mesh}
 export class Forest {
@@ -159,7 +160,7 @@ export class Forest {
   for(const [id,tile] of this.tiles)while(tile.parts.length<parts){
    if(!remaining--||performance.now()-start>3)return;
    const n=Math.floor(tile.list.length/FILL_STRIDE),k=tile.parts.length,trees:ForestTree[]=[];for(let i=Math.floor(n*k/FILL_PARTS);i<Math.floor(n*(k+1)/FILL_PARTS);i++)trees.push(fillTree(tile.list,i,tile.ground));
-   const batch=this.batch(`forest-tile-${id}-${k}`);this.fill(batch,trees);tile.parts.push({trees,batch});if(tile.parts.length===parts||k===0)this.at=null;
+   const batch=this.batch(`forest-tile-${id}-${k}`);this.fill(batch,trees);tile.parts.push({trees,batch,bounds:treeBounds(trees)});if(tile.parts.length===parts||k===0)this.at=null;
   }
  }
  private redress():void{this.fill(this.planted,this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)this.fill(part.batch,part.trees);this.at=null;}
@@ -216,7 +217,12 @@ export class Forest {
  private choose(x:number,z:number,level:typeof FOREST_LEVELS[number],azimuth:number,sunY:number):void{
   const near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number}[]=[],reach=level.nearM+14,shadow=sunY>.03?level.shadowM:0;
   const look=(trees:readonly ForestTree[])=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;const e=d/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M)**2;if(e<reach*reach)near.push({t,d:e});if(d<shadow*shadow&&t.heightM>1.2)cast.push({t,d});}};
-  look(this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)look(part.trees);
+  // nearReachOf is monotone and clamps even the tallest model. Keep the
+  // original order within and across batches for the distance sort's ties.
+  const radius=Math.max(shadow,reach*nearReachOf(Infinity));
+  look(this.plantedTrees);
+  for(const tile of this.tiles.values())for(const part of tile.parts)
+   if(withinReach(part.bounds,x,z,radius))look(part.trees);
   near.sort((a,b)=>a.d-b.d);const chosen=near.slice(0,this.bytes?level.near:0);
   this.reachTo=!this.bytes||level.nearM===0?0:near.length>chosen.length?Math.min(level.nearM,Math.sqrt(near[chosen.length]!.d)-1):level.nearM;this.nearCount=chosen.length;
   const groups=new Map<number,ForestTree[]>();for(const {t} of chosen){const g=groups.get(t.model);if(g)g.push(t);else groups.set(t.model,[t]);}

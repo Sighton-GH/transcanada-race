@@ -62,7 +62,7 @@ export function showSpeedReadout(read:()=>SpeedDiagnostics|undefined,target:()=>
  text.style.cssText='margin:0 0 6px;white-space:pre-wrap;font:inherit';copy.type='button';copy.textContent='Copy';
  box.append(text,copy);document.body.append(box);
  let kept:FrameSample[]=[];
- const refresh=()=>{const diagnostics=read();if(!diagnostics)return;kept=keepFrames(kept,diagnostics.frameTrace);text.textContent=speedLines(summariseSpeed(kept,target()),diagnostics).join('\n');};
+ const refresh=()=>{const diagnostics=read();if(!diagnostics)return;kept=keepFrames(kept,diagnostics.frameTrace);text.textContent=[...speedLines(summariseSpeed(kept,target()),diagnostics),'144 Hz CPU budget (ms): simulation 2, update 1, draw 2.5, audio + HUD 0.5, logging 0.2 = 6.2','Parallel GPU budget: 6.2 ms'].join('\n');};
  copy.addEventListener('click',()=>void navigator.clipboard?.writeText(text.textContent??'').then(()=>{copy.textContent='Copied';},()=>{copy.textContent='Select the text to copy it';}));
  refresh();const timer=setInterval(refresh,500);
  return()=>{clearInterval(timer);box.remove();};
