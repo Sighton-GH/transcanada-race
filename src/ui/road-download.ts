@@ -28,11 +28,13 @@ export function roadDownload(tiles:readonly Tile[]){
   }
   // Start with the first section. Download only on explicit request.
   list.selectedIndex=1;
-  const title='Download road and collision';
+  const title='Download the road now';
   button.type='button';button.className='secondary';button.textContent=title;
   status.setAttribute('role','status');
-  status.textContent='Road only. Starting the game and loading scenery still need a connection. Browser storage can be cleared.';
-  anchor.after(list,button,status);
+  status.textContent='Keeps the road of this section on this device, so a slow connection cannot hold you up there. The scenery and starting the game still need a connection.';
+  const box=document.createElement('div'),head=document.createElement('h3');
+  head.textContent='Slow connection';box.style.cssText='display:grid;gap:10px;justify-items:start;margin-top:18px';
+  box.append(head,list,button,status);anchor.after(box);
   let job:AbortController|undefined;
   button.onclick=async()=>{
     if(job){job.abort();return;}
@@ -44,13 +46,13 @@ export function roadDownload(tiles:readonly Tile[]){
     try{
       for(const tile of section){
         if(!button.isConnected){job.abort();return;}
-        status.textContent=`Checking road package ${done+1} of ${section.length}…`;
+        status.textContent=`Piece ${done+1} of ${section.length}…`;
         await roadBytes(tile,()=>fetch('/'+tile.path,{signal,redirect:'error',mode:'same-origin'}),signal,'download');
         done++;
       }
-      status.textContent=`Saved ${done} road packages on this device.`;
+      status.textContent=`Done. All ${done} pieces are on this device.`;
     }catch{
-      status.textContent=(signal.aborted?'Cancelled.':'Check connection and free storage.')+` Kept ${done} packages. Select download to resume.`;
+      status.textContent=(signal.aborted?'Stopped.':'It did not finish. Check your connection and the free space on this device.')+` ${done} of ${section.length} pieces are kept, and the next download goes on from there.`;
     }finally{job=undefined;button.textContent=title;list.disabled=false;}
   };
 }

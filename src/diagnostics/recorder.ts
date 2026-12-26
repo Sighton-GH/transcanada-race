@@ -89,7 +89,7 @@ export class Recorder {
     this.active=true;
     this.rows=new Float64Array(256*stride);
     this.badge=document.createElement('aside');
-    this.badge.style.cssText='position:fixed;right:8px;top:8px;z-index:9999;background:#240911dd;color:white;padding:4px 8px;font:12px monospace;pointer-events:none';
+    this.badge.style.cssText='position:fixed;right:0;top:0;z-index:9999;background:#240911dd;color:white;padding:1px 8px 2px;font:12px/14px monospace;pointer-events:none';
     this.show();document.body.append(this.badge);
     events.record=(name,value)=>this.event(name,value);
     this.event('start',{browser:navigator.userAgent,screen:[screen.width,screen.height,devicePixelRatio]});
