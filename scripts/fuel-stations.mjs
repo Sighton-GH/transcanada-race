@@ -29,8 +29,12 @@ const constant = name => name.replace(/[^a-zA-Z0-9]+/g, '_').toUpperCase();
 
 export function generatedStationsPath(specPath) { return join('src/world/generated', `${basename(specPath, '.json')}.ts`); }
 
-/** Chainage of each station (given or projected) and every problem with the file. */
-export function resolveStations(spec, route) {
+/**
+ * Chainage of each station (given or projected) and every problem with the file. The sections
+ * beyond Banff (scripts/section-companions.mjs) ask for more room: `joinClearanceM` from both
+ * ends of the package, and `structureClearanceM` = [before, after] a bridge or tunnel.
+ */
+export function resolveStations(spec, route, { joinClearanceM = 50, structureClearanceM = [60, 60] } = {}) {
   const errors = [], fail = message => errors.push(message), placed = [];
   if (!isObject(spec)) return { errors: ['Station file is not an object'], stations: [] };
   if (spec.schema !== STATION_SCHEMA) fail(`schema must be ${STATION_SCHEMA}`);
@@ -41,7 +45,8 @@ export function resolveStations(spec, route) {
   if (typeof spec.note !== 'string' || !spec.note.trim()) fail('note is required');
   if (!(spec.maxGapM >= 5000 && spec.maxGapM <= 300000)) fail('maxGapM must be between 5 and 300 km');
   const project = points.length > 1 ? routeProjector(route) : () => null;
-  const structureNear = chainage => points.some(p => Math.abs(p.chainage - chainage) <= 60 && (p.structure === 'bridge' || p.structure === 'tunnel'));
+  const [before, after] = structureClearanceM;
+  const structureNear = chainage => points.some(p => p.chainage >= chainage - before && p.chainage <= chainage + after && (p.structure === 'bridge' || p.structure === 'tunnel'));
   const ids = new Set();
   for (const [i, station] of (Array.isArray(spec.stations) ? spec.stations : (fail('stations must be a list'), [])).entries()) {
     const label = `stations[${i}]`;
@@ -54,8 +59,8 @@ export function resolveStations(spec, route) {
       if (!hit || hit.distance > MAX_PROJECTION_M) fail(`${label} lies more than ${MAX_PROJECTION_M} m from the route`);
       else chainage = Math.round(hit.chainage);
     }
-    if (!Number.isFinite(chainage) || chainage < 50 || chainage > length - 50) { fail(`${label}: chainageM (or lat/lon) must place it inside 50..${(length - 50).toFixed(0)} m`); continue; }
-    if (structureNear(chainage)) fail(`${label} is within 60 m of a bridge or tunnel; move it to open ground`);
+    if (!Number.isFinite(chainage) || chainage < joinClearanceM || chainage > length - joinClearanceM) { fail(`${label}: chainageM (or lat/lon) must place it inside ${joinClearanceM}..${(length - joinClearanceM).toFixed(0)} m`); continue; }
+    if (structureNear(chainage)) fail(`${label} is within ${Math.max(before, after)} m of a bridge or tunnel; move it to open ground`);
     for (const key of ['place', 'evidence']) if (typeof station[key] !== 'string' || !station[key].trim()) fail(`${label}.${key} is required`);
     // An at-grade stop in a community (beyond Hope) has no exit number: give an empty string.
     if (typeof station.exit !== 'string') fail(`${label}.exit is required (an empty string where there is no exit)`);
@@ -99,7 +104,9 @@ export function stationsAreCurrent(specPath = DEFAULT_STATIONS) {
 }
 
 function build(specPath, write) {
-  const spec = loadJson(specPath), { errors, stations } = resolveStations(spec, loadJson(spec.routeFile));
+  const spec = loadJson(specPath);
+  if (spec.routeFile === undefined) throw new Error(`${specPath} belongs to a section beyond Banff; run npm run companions:build (or companions:check) -- <section id>`);
+  const { errors, stations } = resolveStations(spec, loadJson(spec.routeFile));
   if (errors.length) throw new Error(`${specPath} is not valid:\n- ${errors.join('\n- ')}`);
   const out = generatedStationsPath(specPath), text = renderStationsModule(spec, stations, specPath);
   let current = null;

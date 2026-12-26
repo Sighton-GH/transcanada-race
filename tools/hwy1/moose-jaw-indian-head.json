@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "moose-jaw-indian-head",
+ "order": 13,
+ "continues": "swift-current-moose-jaw",
+ "title": "Moose Jaw to Indian Head",
+ "place": "Moose Jaw, Madrid, Rufus, Rowatt, White City, McLean, Indian Head",
+ "candidate": {
+  "startM": 1741423.5269520076,
+  "endNearM": 1896322.7369726608,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-moose-jaw-indian-head.json",
+ "vegetation": "tools/vegetation/hwy1-moose-jaw-indian-head.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

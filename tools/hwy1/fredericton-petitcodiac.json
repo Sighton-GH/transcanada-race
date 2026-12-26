@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "fredericton-petitcodiac",
+ "order": 44,
+ "continues": "perth-andover-fredericton",
+ "title": "Fredericton to Petitcodiac",
+ "place": "Springhill, Oromocto, Upper Gagetown, Mill Cove, Phillipstown, Dubee Settlement, Intervale",
+ "candidate": {
+  "startM": 5541447.683716822,
+  "endNearM": 5685462.735731306,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-fredericton-petitcodiac.json",
+ "vegetation": "tools/vegetation/hwy1-fredericton-petitcodiac.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

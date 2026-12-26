@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-strathmore-brooks-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":58000,"zone":"prairie-farmland","place":"Strathmore and the Western Irrigation District; Gleichen and Cluny, Siksika land north of the Bow River","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":58000,"toM":86000,"zone":"dry-grassland","place":"Crowfoot Creek to Bassano","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":86000,"toM":138315,"zone":"prairie-farmland","place":"Eastern Irrigation District, Duchess to Brooks","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

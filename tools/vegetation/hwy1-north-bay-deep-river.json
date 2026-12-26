@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-north-bay-deep-river-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":12000,"left":"north-bay-mixed","right":"ottawa-valley-farmland","region":"nipissing","place":"Corbeil","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":12000,"toM":48000,"left":"north-bay-mixed","right":"north-bay-mixed","region":"nipissing","place":"Rutherglen and the Mattawa River valley","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":48000,"toM":58000,"left":"city-edge-boreal","right":"north-bay-mixed","region":"nipissing","place":"Mattawa","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":58000,"toM":112000,"left":"ottawa-valley-mixed","right":"ottawa-valley-mixed","region":"ottawa-valley","place":"Deux Rivières and Bissett Creek above the Ottawa River","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":112000,"toM":150798,"left":"ottawa-valley-mixed","right":"petawawa-pine","region":"ottawa-valley","place":"Stonecliffe, Mackey and Rolphton","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

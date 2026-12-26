@@ -8,7 +8,8 @@
 //   - road heights: refined ottawa-v2 road profile candidates (MRDEM/HRDEM ground reconstruction, unverified);
 //     structures without a numeric candidate are bridged linearly between their approaches (modelled)
 //   - ground: CanElevation MRDEM 30 m DTM (scripts/hwy1/mrdem.mjs), geoid offset taken from the profile
-//   - lanes and divided sections: tools/corridor/hope-calgary-highway-1.json (carriageways, passing lanes), widths modelled
+//   - lanes and divided sections: tools/corridor/hope-calgary-highway-1.json (carriageways, passing lanes), widths modelled;
+//     stages with "surveyedCorridor" read their own tools/corridor/hwy1-<stage>.json (scripts/hwy1/surveyed-stage.mjs)
 //   - eastbound carriageway of divided sections: NRN road segments (assets/geodata/national-tch-source.geojson.gz)
 // Each stage is described by a data file tools/hwy1/<stage>.json (schema tcr-hwy1-stage/1): the
 // candidate knots it runs between, its corridor survey and its vegetation file.
@@ -23,6 +24,7 @@ import { pathToFileURL } from 'node:url';
 import { build as esbuild } from 'esbuild';
 import { LocalFrame, geodeticToEcef, geodesicDistance, toCanadaLambert } from './geo.mjs';
 import { Mrdem } from './mrdem.mjs';
+import { applyStructureProfiles, loadSurvey, medianInBends, mendJogs, movedGround, moveToEastbound, openGround, openRoadsides, roundCorners, surveyedAttribution, surveyedStageErrors, thin } from './surveyed-stage.mjs';
 
 export const STAGE_DIR = 'tools/hwy1';
 export const STAGE_SCHEMA = 'tcr-hwy1-stage/1';
@@ -42,7 +44,8 @@ export function stageErrors(stage, fileName) {
   if (far !== undefined && !(Array.isArray(far) && far.length && far.every((o, i) => Number.isFinite(o) && o > (i ? far[i - 1] : TERRAIN_OFFSETS_M.at(-1)) && o <= 8000))) at('farTerrainM must be increasing offsets beyond 720 m, up to 8000 m');
   if (![undefined, 'beside-road'].includes(stage?.tunnelPortals)) at('tunnelPortals must be beside-road when given');
   const d = stage?.dividedCarriageway;
-  if (d !== undefined && !(Array.isArray(d.otherCarriagewayLateralM) && d.otherCarriagewayLateralM.length === 2 && d.otherCarriagewayLateralM[0] > 0
+  for (const message of surveyedStageErrors(stage ?? {})) at(message);
+  if (d !== undefined && !stage.surveyedCorridor && !(Array.isArray(d.otherCarriagewayLateralM) && d.otherCarriagewayLateralM.length === 2 && d.otherCarriagewayLateralM[0] > 0
     && d.otherCarriagewayLateralM[1] > d.otherCarriagewayLateralM[0] && d.parallelWithinDeg > 0 && d.parallelWithinDeg < 90 && d.taperM > 0 && [undefined, 'error', 'keep-line'].includes(d.unmatched))) at('dividedCarriageway needs otherCarriagewayLateralM [min, max], parallelWithinDeg and taperM (unmatched: error or keep-line)');
   return errors;
 }
@@ -75,6 +78,7 @@ export const TERRAIN_OFFSETS_M = [0, 3, 8, 15, 25, 40, 60, 85, 115, 150, 195, 24
  * the valley are drawn: coarse, out to a few kilometres, beyond the 720 m near terrain. */
 const FAR_STEP_M = 50, FAR_GROWTH_PER_STATION_M = 60;
 const DIVIDED_LIMIT = 'Divided sections follow the eastbound NRN carriageway; the westbound carriageway is mirrored across a concrete median barrier (modelled median type and width); interchange ramps are not drawn.';
+const SURVEYED_DIVIDED_LIMIT = 'Divided sections follow the eastbound NRN carriageway; the westbound carriageway is mirrored at the measured distance between the two (at most 70 m of median), with grass where the median is wide and a concrete barrier where it is narrow; interchange ramps are not drawn.';
 const BASE_LIMITS = ['Estimated road profile, lane widths, shoulders and earthworks. Not surveyed pavement.',
   'Bridges use estimated straight decks; tunnel cross-sections and portals are modelled. No river surfaces yet.',
   'Two-way undivided highway: lane count from the corridor survey, no-passing centre paint modelled; traffic, scenery and race acceptance are incomplete.'];
@@ -170,7 +174,9 @@ export function legAlignment(candidate, startM, endNearM) {
  * bypassed instead of averaged in. */
 export const MAX_GRADE = .085;
 const FIT_STEP_M = 12, FIT_MOVES = 4, TRUNCATE_M = 12;
-export function profileTables(profile, startM, endM, extraStructures = []) {
+/** `surveyed` (stages with their own survey only): `cleared` structure ranges are ordinary road,
+ * and `groundShift` moves the observed heights onto the eastbound carriageway's ground. */
+export function profileTables(profile, startM, endM, extraStructures = [], { cleared = [], groundShift = () => 0 } = {}) {
   const near = p => p.endChainage >= startM - 500 && p.startChainage <= endM + 500;
   const rawAxis = [], rawRoad = [], geoidAxis = [], geoid = [];
   for (const p of profile.profiles) {
@@ -181,12 +187,13 @@ export function profileTables(profile, startM, endM, extraStructures = []) {
     }
   }
   require(rawAxis[0] <= startM - 100 && rawAxis.at(-1) >= endM + 100, 'Road profile does not cover the leg');
-  const structures = profile.profiles.filter(p => near(p) && (p.structure === 'Bridge' || p.structure === 'Tunnel' || p.structure === 'Snowshed'))
+  const structures = profile.profiles.filter(p => near(p) && (p.structure === 'Bridge' || p.structure === 'Tunnel' || p.structure === 'Snowshed') &&
+    !cleared.some(c => p.startChainage >= c.fromM - 1 && p.endChainage <= c.toM + 1))
     .map(p => [p.startChainage - 3, p.endChainage + 3]).concat(extraStructures.map(([a, b]) => [a - 3, b + 3])).sort((x, y) => x[0] - y[0]);
   const onStructure = m => structures.some(([s0, e0]) => m >= s0 && m <= e0);
   const n = Math.ceil((endM - startM + 200) / FIT_STEP_M) + 1;
   const axis = Array.from({ length: n }, (_, i) => startM - 100 + i * FIT_STEP_M);
-  const obs = axis.map(m => onStructure(m) ? NaN : interp(rawAxis, rawRoad, m));
+  const obs = axis.map(m => onStructure(m) ? NaN : interp(rawAxis, rawRoad, m) + groundShift(m));
   const finiteObs = obs.filter(Number.isFinite);
   const bin = MAX_GRADE * FIT_STEP_M / FIT_MOVES, low = Math.min(...finiteObs) - 40, bins = Math.ceil((Math.max(...finiteObs) + 40 - low) / bin) + 1;
   const back = new Int8Array(n * bins);
@@ -461,12 +468,24 @@ export async function buildLeg({ leg: legId, output, cache }) {
   const candidate = JSON.parse(candidateBytes);
   const profile = JSON.parse(gunzipSync(await readFile(PROFILE)));
   require(profile.candidateContentSha256 === CANDIDATE_SHA, 'Profile is for another candidate');
-  const { smoothCentreline, taperWidths, carriagewayWidthForLanes, HOPE_CALGARY_HIGHWAY_1_CORRIDOR: corridor } = await runtimeHelpers();
+  const { smoothCentreline, taperWidths, carriagewayWidthForLanes, HOPE_CALGARY_HIGHWAY_1_CORRIDOR } = await runtimeHelpers();
+  const survey = leg.surveyedCorridor ? loadSurvey(leg) : null;
+  // A survey's spans are metres from the start knot along the candidate; `geo` is what the shared code below projects.
+  const measured = items => items.map(item => ({ ...item, geo: { fromM: item.fromM, toM: item.toM } }));
+  const corridor = survey ? { ...survey, carriageways: measured(survey.carriageways), auxiliaryLanes: measured(survey.auxiliaryLanes) } : HOPE_CALGARY_HIGHWAY_1_CORRIDOR;
 
   const start = leg.candidate.startM;
   const { points, sections, endM } = legAlignment(candidate, start, leg.candidate.endNearM);
   // sourceM: candidate chainage relative to the start, for profile and geoid lookups.
   for (const p of points) p.sourceM = p.chainage;
+  for (const c of leg.clearStructures ?? []) for (const p of points) if (p.sourceM + start >= c.fromM && p.sourceM + start <= c.toM) p.structure = 'road';
+  const candidateLine = points.map(p => ({ lon: p.lon, lat: p.lat, sourceM: p.sourceM }));
+  const eastbound = leg.eastboundLine ? moveToEastbound(points, leg.eastboundLine, start, STATION_M) : null;
+  const jogs = survey ? mendJogs(points, STATION_M) : null, corners = survey ? roundCorners(points, STATION_M) : null;
+  const surveyedMrdem = survey ? await Mrdem.open(cache) : null;
+  const groundShift = eastbound?.stations ? await movedGround(points, m => ({
+    lon: interp(candidateLine.map(p => p.sourceM), candidateLine.map(p => p.lon), m), lat: interp(candidateLine.map(p => p.sourceM), candidateLine.map(p => p.lat), m),
+  }), start, surveyedMrdem, g => toCanadaLambert(g.lon, g.lat)) : undefined;
   // Structures the NRN does not code (built after its edition), named in the stage file and
   // placed from the corridor survey's coordinates onto the candidate line.
   const corridorStructures = (leg.corridorStructures ?? []).map(name => {
@@ -482,10 +501,11 @@ export async function buildLeg({ leg: legId, output, cache }) {
     for (const p of points) if (p.chainage >= from && p.chainage <= to && p.structure === 'road') p.structure = item.kind === 'snowshed' ? 'tunnel' : item.kind;
     return { name, kind: item.kind, fromM: from, toM: to };
   });
-  const tables = profileTables(profile, start, endM, corridorStructures.map(s => [s.fromM + start, s.toM + start]));
+  const tables = profileTables(profile, start, endM, corridorStructures.map(s => [s.fromM + start, s.toM + start]), { cleared: leg.clearStructures, groundShift });
+  const structureProfiles = applyStructureProfiles(tables, leg.structureProfiles, interp);
   const surface = points.map(p => interp(tables.axis, tables.road, p.sourceM + start));
-  const curves = verticalCurves(points.map(p => p.chainage), surface);
-  require(curves.maxCorrection <= 3 && curves.maxGrade <= .12001, `Excessive vertical adjustment ${JSON.stringify({ ...curves, heights: undefined })}`);
+  const curves = verticalCurves(points.map(p => p.chainage), surface, leg.verticalSigmaM);
+  require(curves.maxCorrection <= (survey ? 6 : 3) && curves.maxGrade <= .12001, `Excessive vertical adjustment ${JSON.stringify({ ...curves, heights: undefined })}`);
   points.forEach((p, i) => { p.height = curves.heights[i] - SURFACE_RISE_M; });
 
   // Origin at the middle of the leg halves the drift of "up" across the leg's one frame.
@@ -496,7 +516,9 @@ export async function buildLeg({ leg: legId, output, cache }) {
   // Corridor items are placed by their own coordinates, projected onto this alignment.
   let local = points.map(p => frame.toLocal(p.lon, p.lat, p.height));
   let length = sourceLength;
+  const surveyChainage = m => interp(points.map(p => p.sourceM), points.map(p => p.chainage), m);
   const project = geo => {
+    if (survey) return { from: surveyChainage(geo.fromM), to: geo.toM >= points.at(-1).sourceM - .2 ? length : surveyChainage(geo.toM) };
     const at = g => {
       const [x, , z] = frame.toLocal(g.lon, g.lat, origin.height);
       let best = Infinity, chainage;
@@ -512,7 +534,8 @@ export async function buildLeg({ leg: legId, output, cache }) {
   };
   // Divided sections: follow the eastbound carriageway (see tools/hwy1/<stage>.json).
   let divided = dividedSpans(corridor, project), dividedShift;
-  if (divided.length) {
+  if (survey) require(!divided.length || leg.dividedCarriageway, `Stage ${legId} has divided sections but no dividedCarriageway settings`);
+  else if (divided.length) {
     require(leg.dividedCarriageway, `Stage ${legId} has divided sections but no dividedCarriageway settings`);
     const inside = i => divided.some(([a, b]) => points[i].chainage >= a && points[i].chainage <= b);
     const lateral = await otherCarriagewayLaterals(frame, local, leg.dividedCarriageway, inside);
@@ -534,7 +557,7 @@ export async function buildLeg({ leg: legId, output, cache }) {
   let smoothing;
   for (let attempt = 0; attempt < 4; attempt++) {
     points.forEach((p, i) => { p.lon = original[i].lon; p.lat = original[i].lat; });
-    smoothing = smoothCentreline(points, origin, { pinned: (_, i) => keep.has(i) });
+    smoothing = smoothCentreline(points, origin, { pinned: (_, i) => keep.has(i), ...(survey ? { maxReachM: 400 } : {}) });
     const bad = [];
     for (let i = 1; i < points.length; i++) {
       const d = points[i].chainage - points[i - 1].chainage, g = geodesicDistance(points[i - 1].lon, points[i - 1].lat, points[i].lon, points[i].lat);
@@ -565,15 +588,14 @@ export async function buildLeg({ leg: legId, output, cache }) {
     meshVertexJoinsFromM: 0, meshStationSpacingM: 12, undivided: true,
     ...(divided.length ? { dividedSpans: divided.map(([a, b]) => [r6(a), r6(b)]) } : {}),
   };
-  const LIMITS = divided.length ? [...BASE_LIMITS, DIVIDED_LIMIT] : BASE_LIMITS;
-  const routeRaw = encode(route), routeSha = sha(routeRaw);
+  const LIMITS = divided.length ? [...BASE_LIMITS, survey ? SURVEYED_DIVIDED_LIMIT : DIVIDED_LIMIT] : BASE_LIMITS;
 
   // --- Geometry: every vertex is placed geodetically, then expressed in its tile's frame. ---
   const n = points.length;
   const geoidAt = s => interp(tables.geoidAxis, tables.geoid, s + start);
   // Candidate chainage (relative to the start) to route chainage; they differ only where divided sections moved the line.
   const sourceAxis = points.map(p => p.sourceM), chainageAxis = points.map(p => p.chainage);
-  const toChainage = divided.length ? m => interp(sourceAxis, chainageAxis, m) : m => m;
+  const toChainage = divided.length || survey ? m => interp(sourceAxis, chainageAxis, m) : m => m;
   const centres = points.map(p => geodeticToEcef(p.lon, p.lat, p.height + SURFACE_RISE_M));
   const enu = points.map(p => {
     const sl = Math.sin(p.lon * RAD), cl = Math.cos(p.lon * RAD), sp = Math.sin(p.lat * RAD), cp = Math.cos(p.lat * RAD);
@@ -727,8 +749,9 @@ export async function buildLeg({ leg: legId, output, cache }) {
       for (const o of farOffsets) terrainGeo[side].push(ecefToGeodetic(farPoint(i, sign, shoulder + Math.min(o, Math.max(last, farReach[side][i])))));
     }
   }
-  const mrdem = await Mrdem.open(cache);
+  const mrdem = surveyedMrdem ?? await Mrdem.open(cache);
   const lambert = g => toCanadaLambert(g.lon, g.lat);
+  const filled = survey ? openGround(mrdem) : null;
   const keysFor = gs => gs.flatMap(g => { const [r, c] = mrdem.pixelAt(...lambert(g)); return [mrdem.tileOf(Math.floor(r), Math.floor(c)), mrdem.tileOf(Math.floor(r) + 1, Math.floor(c) + 1), mrdem.tileOf(Math.floor(r), Math.floor(c) + 1), mrdem.tileOf(Math.floor(r) + 1, Math.floor(c))]; });
   // Coarse whole-leg grid for the bootstrap terrain package (actor placement only).
   const xs = xz.map(p => p[0]), zs = xz.map(p => p[1]);
@@ -738,10 +761,27 @@ export async function buildLeg({ leg: legId, output, cache }) {
   const gridRows = Math.min(1024, Math.ceil((Math.max(...zs) + margin - z0) / gridSpacing) + 1);
   const gridGeo = [];
   for (let r = 0; r < gridRows; r++) for (let c = 0; c < gridColumns; c++) gridGeo.push(ecefToGeodetic(frame.toEcef([x0 + c * gridSpacing, 0, z0 + r * gridSpacing])));
-  const keys = [...new Set([...keysFor(terrainGeo[0]), ...keysFor(terrainGeo[1]), ...keysFor(points), ...keysFor(gridGeo)])];
+  const wantedKeys = [...new Set([...keysFor(terrainGeo[0]), ...keysFor(terrainGeo[1]), ...keysFor(points), ...keysFor(gridGeo)])];
+  const keys = filled ? filled.present(wantedKeys) : wantedKeys;
   console.error(`MRDEM: ${keys.length} source tiles`);
   await mrdem.prefetch(keys);
-  const groundOrtho = g => mrdem.sample(...lambert(g));
+  const groundOrtho = filled ? g => filled.sample(...lambert(g)) : g => mrdem.sample(...lambert(g));
+
+  if (survey) {
+    // The corridor data the runtime draws this section's road from travels with its route package.
+    const gaps = thin(medianInBends(points, (survey.medianGaps ?? []).map(([m, gap]) => [m >= points[n - 1].sourceM - .2 ? length : surveyChainage(m), gap]).filter((g, i, all) => !i || g[0] > all[i - 1][0])), .2).map(([m, gap]) => [Math.round(m * 10) / 10, Math.round(gap * 100) / 100]);
+    // Lowest natural ground 3 to 25 m beyond the verge on either side (our side only where divided).
+    const drop = i => {
+      const road = points[i].height + SURFACE_RISE_M, N = geoidAt(points[i].sourceM), two = !divided.some(([a, b]) => points[i].chainage >= a && points[i].chainage <= b);
+      let worst = -Infinity;
+      for (const side of two ? [0, 1] : [1]) for (const j of [1, 2, 3, 4]) worst = Math.max(worst, road - groundOrtho(terrainGeo[side][i * columns + j]) - N);
+      return worst;
+    };
+    route.corridor = { schema: 'tcr-section-corridor/1', source: leg.corridor, medianGaps: divided.length ? gaps : [], roadsideSections: openRoadsides(points, drop),
+      dividedTraffic: true, groundReachM: farOffsets.length ? 5000 : 820,
+      ...(structureProfiles.length ? { ownProfiles: structureProfiles.map(s => ({ name: s.name, fromM: Math.round(toChainage(s.fromM - start) * 10) / 10, toM: Math.round(toChainage(s.toM - start) * 10) / 10 })) } : {}) };
+  }
+  const routeRaw = encode(route), routeSha = sha(routeRaw);
 
   for (let i = 0; i < n; i++) {
     const shoulderEdgeHeight = points[i].height + SURFACE_RISE_M - SHOULDER_DROP_M;
@@ -773,7 +813,7 @@ export async function buildLeg({ leg: legId, output, cache }) {
     const g = gridGeo[k], [gx, , gz] = frame.toLocal(g.lon, g.lat, 0);
     let best = Infinity, s = 0; // the geoid varies slowly: nearest of every 50th station is enough
     for (let i = 0; i < n; i += 50) { const d = (xz[i][0] - gx) ** 2 + (xz[i][1] - gz) ** 2; if (d < best) { best = d; s = points[i].sourceM; } }
-    const h = mrdem.sample(...lambert(g)) + geoidAt(s);
+    const h = groundOrtho(g) + geoidAt(s);
     gridPositions.push(...frame.toLocal(g.lon, g.lat, h).map(r6));
   }
   const terrainPackage = { schemaVersion: 1, id: `hwy1-${legId}-development`, sourceId: 'nrcan-mrdem-30-dtm', origin,
@@ -862,7 +902,7 @@ export async function buildLeg({ leg: legId, output, cache }) {
       path: `world/stream-pilot/tile-${digest}.bin`, sha256: digest, bytes: zipped.length,
       contentSha256: sha(raw), contentBytes: raw.length, encoding: 'gzip' });
   }
-  const attribution = [
+  const attribution = survey ? surveyedAttribution(sections) : [
     'Adapted from Statistics Canada, National Road Network, British Columbia edition 14.0. This does not constitute an endorsement by Statistics Canada of this product.',
     'Contains information licensed under the Open Government Licence – Canada.',
     'Natural Resources Canada, CanElevation MRDEM 30 m DTM. In part produced using Copernicus WorldDEM-30 © DLR e.V. 2010–2014 and © Airbus Defence and Space GmbH 2014–2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.',
@@ -884,6 +924,7 @@ export async function buildLeg({ leg: legId, output, cache }) {
   const report = { leg: legId, place: leg.place, routeId: route.id, lengthM: length, candidateStartM: start, candidateEndM: endM,
     ...(divided.length ? { dividedSpans: route.dividedSpans, dividedShift } : {}),
     ...(corridorStructures.length ? { corridorStructures } : {}),
+    ...(survey ? { eastboundLine: eastbound, jogs, corners, structureProfiles, filledGround: filled.stats, openRoadsideM: Math.round(route.corridor.roadsideSections.reduce((sum, s) => sum + s.toM - s.fromM, 0)) } : {}),
     ...(farOffsets.length ? { farTerrain: { offsetsM: farOffsets, rowsCutForFolds: farFolds } } : {}),
     stations: n, tiles: descriptors.length, tileBytes: pilotManifest.totalPackageBytes, routeBytes: routeRaw.length,
     verticalCurves: { maxCorrection: curves.maxCorrection, maxGrade: curves.maxGrade }, profileCleaning: tables.cleaning, smoothing,

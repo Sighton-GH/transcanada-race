@@ -31,6 +31,15 @@ describe('G19/G24 canyon scenery of the Hope to Cache Creek leg', () => {
     expect(sceneryFor('nrn-bc-hope-offline-v1')).toBeUndefined();
   });
 
+  it('checks a zone\'s verge and the ground under planting (sections beyond Banff)', () => {
+    const spec = loadJson(SPEC_FILE), route = loadJson(spec.routeFile), zone = Object.keys(spec.zones)[0]!, material = Object.keys(spec.materials)[0]!;
+    const withVerge = (verge: unknown, underPlanting: unknown) => validateScenery({ ...spec, zones: { ...spec.zones, [zone]: { ...spec.zones[zone], verge } }, underPlanting }, route).join('\n');
+    expect(withVerge({ material, reachM: 15 }, { reachM: 150, zones: { forest: zone } })).toBe('');
+    expect(withVerge({ material: 'lava', reachM: 15 }, undefined)).toMatch(/lava/);
+    expect(withVerge({ material, reachM: 90 }, undefined)).toMatch(/verge\.reachM/);
+    expect(withVerge({ material, reachM: 15 }, { reachM: 5, zones: { forest: 'jungle' } })).toMatch(/underPlanting\.reachM[^]*unknown zone jungle/);
+  });
+
   it('chooses the zone by chainage and mixes neighbouring zones only near a boundary', () => {
     expect(zoneAt(SPEC, 10000, .5)).toBe(SPEC.zones['coastal-canyon']);
     expect(zoneAt(SPEC, 120000, .01)).toBe(SPEC.zones['pine-grass']);

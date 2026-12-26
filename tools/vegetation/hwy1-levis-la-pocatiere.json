@@ -1,0 +1,18 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-levis-la-pocatiere-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":8000,"left":"city-edge-east","right":"st-lawrence-woodlot","region":"cote-du-sud","place":"East side of Lévis","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":8000,"toM":28000,"left":"cote-du-sud-farmland","right":"temiscouata-forest","region":"cote-du-sud","place":"Beaumont and Saint-Michel-de-Bellechasse","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":28000,"toM":66000,"left":"cote-du-sud-farmland","right":"cote-du-sud-farmland","region":"cote-du-sud","place":"Saint-Vallier, Montmagny and Cap-Saint-Ignace","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":66000,"toM":116812,"left":"cote-du-sud-farmland","right":"temiscouata-forest","region":"cote-du-sud","place":"L'Islet and Saint-Jean-Port-Joli","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":28121,"toM":28252,"name":"Boyer River near Saint-Vallier","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":49314,"toM":49475,"name":"Riviere du Sud at Montmagny","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

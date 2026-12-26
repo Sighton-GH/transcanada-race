@@ -48,10 +48,13 @@ export function createCampaign(options: CampaignOptions): CampaignState {
     ...(options.scenery ? { scenery: options.scenery } : {}),
   };
 }
+const NO_MARKERS: readonly never[] = [], checkedMarkers = new WeakMap<object, number>();
 function validateRoute(route: RouteMetadata): void {
   for (const [name, value] of Object.entries({ lengthM: route.lengthM, availableLengthM: route.availableLengthM })) assertFinite(value, name);
   if (!route.id || !route.hash || route.lengthM <= 0 || route.availableLengthM <= 0 || route.availableLengthM > route.lengthM + .01) throw new Error('Invalid route metadata');
   if (route.complete && route.availableLengthM !== route.lengthM) throw new Error('A complete route must have matching canonical and available lengths');
+  // The lists of a road are made once and checked once.
+  if (checkedMarkers.get(route.placeCheckpoints ?? NO_MARKERS) === route.lengthM && checkedMarkers.get(route.chapters ?? NO_MARKERS) === route.lengthM) return;
   let last = -1;
   for (const chapter of route.chapters ?? []) {
     chapterById(chapter.id); assertFinite(chapter.startM, 'chapter start');
@@ -64,6 +67,8 @@ function validateRoute(route: RouteMetadata): void {
     if (!place.id || place.startM <= last || place.startM <= 0 || place.startM > route.lengthM) throw new Error('Place checkpoints must be named, ordered and inside the route');
     last = place.startM;
   }
+  for (const list of [route.placeCheckpoints, route.chapters]) if (list) checkedMarkers.set(list, route.lengthM);
+  checkedMarkers.set(NO_MARKERS, route.lengthM);
 }
 /** Older saves have no wallet: they start with $0 (migration on first use). */
 export function campaignWallet(state: CampaignState): WalletState {
@@ -122,7 +127,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   stepWallet(campaignWallet(state), state.validatedProgressM - previousValidated, (player.collisionSeverity ?? 0) > 0);
   stepWeather(state.weather, dt, state.elapsedS, state.season, route.region ?? 'Coastal British Columbia');
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
-  stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
+  stepTraffic(state.traffic, dt, { playerProgressM: state.progressM, routeLengthM: route.lengthM, availableLengthM: route.availableLengthM, lanes: route.trafficLanes, laneAt: route.trafficLaneAt, region: route.region, hour: localHour(state.worldUtcMs, route.longitudeDeg), grip: weatherGrip(state.weather), managedIds: route.managedTrafficIds, obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, state.mode === 'campaign', route.roadSpeedMps);
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
   // other damage is limp-on. Being caught by the fictional race response is a separate rule.
@@ -143,7 +148,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
     state.nextCheckpointM += INTERVAL_CHECKPOINT_M;
   }
   // A named place is reached once, when validated progress first passes it.
-  for (const place of route.placeCheckpoints ?? []) {
+  if (state.validatedProgressM > previousValidated) for (const place of route.placeCheckpoints ?? []) {
     if (place.startM > previousValidated && place.startM <= state.validatedProgressM) due.push({ progressM: place.startM, kind: 'place', id: `place-${place.id}` });
   }
   for (const item of due.sort((a, b) => a.progressM - b.progressM)) addCheckpoint(state, item.progressM, item.kind, item.id);
@@ -153,7 +158,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   if (state.mode === 'campaign') {
     stepStory(state.story, dt, state.rivals);
     if (stepDirector(state.director, dt, state.elapsedS, { ...player, progressM: state.validatedProgressM }, state.stats.collisions, state.rivals, state.weather, {
-      availableLengthM: route.availableLengthM, region: route.region, chapterId: state.story.chapterId,
+      availableLengthM: Math.min(route.availableLengthM, route.finishM ?? Infinity), region: route.region, chapterId: state.story.chapterId,
       roadSpeedMps: route.roadSpeedMps, gameplayStatus: state.status, pursuitStage: state.pursuit.stage, storyVisible: state.story.visible,
     })) state.stats.objectivesCompleted++;
   }

@@ -17,6 +17,7 @@ import type { SurfaceSampler } from './surface-sampler';
 import type { OsmRoadside } from './osm-roadside';
 import { oppositeAt } from './medians';
 import { insideInterchangeArea, interchangePlans } from './interchanges';
+import { corridorAt, widestMedianM } from './section-corridor';
 import { onStationGround, stationsForRoute } from './fuel-stations';
 import { footprintNearHighwayStructure } from './highway-structures';
 import { buildingKind, CANOPY_POST_M, canopyPosts, footprintShape, insideRing, plausibleHeightM, type BuildingKind, type FootprintShape } from './building-kinds';
@@ -121,7 +122,9 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     cx /= ring.length; cz /= ring.length;
     const radius = Math.max(...ring.map(p => Math.hypot(p.x - cx, p.z - cz)));
     const centre = route.project(cx, cz, building.chainage, 400);
-    const far = centre.distance - radius > FAR_FROM_ROAD_M;
+    // A wide median puts the other carriageway far out: beyond Banff the limit goes with it.
+    const beyond = corridorAt(route.id, centre.chainage), farM = beyond ? Math.max(FAR_FROM_ROAD_M, widestMedianM(beyond.corridor) + 90) : FAR_FROM_ROAD_M;
+    const far = centre.distance - radius > farM;
     const nearInterchange = interchangePlans(route).some(plan => centre.chainage + radius + 20 > plan.fromM && centre.chainage - radius - 20 < plan.toM);
     // A modelled fuel stop's forecourt, canopy and shop keep their ground.
     if (stationsForRoute(route.id).some(st => Math.abs(st.chainageM - centre.chainage) < radius + 170)

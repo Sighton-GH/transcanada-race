@@ -19,6 +19,8 @@ import type { EdgePair } from './ground-bodies';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
 import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
+import { twinTunnelSpans } from './tunnel-lining';
+import { buildBoxGirders } from './box-girder';
 
 export type OverpassKind = 'road' | 'pedestrian' | 'rail' | 'transit';
 export interface OverpassSpec {
@@ -148,6 +150,7 @@ export function coveredSpans(route: WorldRoute): Array<readonly [number, number]
 
 function findCoveredSpans(route: WorldRoute): Array<readonly [number, number]> {
   const data = structuresFor(route);
+  if (route.data.corridor) return twinTunnelSpans(route).filter(([a, b]) => b - a > 50);
   if (!data) return [];
   const spans: Array<[number, number]> = [];
   let open: [number, number] | undefined;
@@ -200,6 +203,8 @@ export function buildStructureTile(input: StructureTileInput): StructureTile {
     if (bridge.kind === 'cable-stayed') buildCableStayed(route, bridge, start, end, structure, steel, groundAt);
     else buildDeckTruss(route, bridge, start, end, steel);
   }
+  // The Confederation Bridge (sections beyond Banff only; nothing on the others).
+  buildBoxGirders(route, start, end, structure, groundAt);
   return { road: road.surface(), ground: ground.surface(), structure: structure.surface(), steel: steel.surface(), stats };
 }
 

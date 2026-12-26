@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "kapuskasing-cochrane",
+ "order": 29,
+ "continues": "hearst-kapuskasing",
+ "title": "Kapuskasing to Cochrane",
+ "place": "Kitigan, Fauquier, Strickland, Smooth Rock Falls, Driftwood, Frederickhouse, Cochrane",
+ "candidate": {
+  "startM": 3705175.2293422967,
+  "endNearM": 3825689.685201103,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-kapuskasing-cochrane.json",
+ "vegetation": "tools/vegetation/hwy1-kapuskasing-cochrane.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

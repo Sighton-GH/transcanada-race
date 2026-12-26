@@ -177,17 +177,21 @@ export function landAreas(elements, config) {
 
 function regionAt(config, chainage) { return config.regions.find(r => chainage >= r.fromM && chainage < r.toM) ?? config.regions.at(-1); }
 
-/** Dominant mapped class per cell and side, or null where too little is mapped. */
-export function classifyCells(config, line, index) {
+/**
+ * Dominant mapped class per cell and side, or null where too little is mapped. Sampling starts
+ * nearLeftM / nearRightM beyond half the carriageway, or `innerM(side, chainage)` from the
+ * centreline where the caller knows the road's whole width (scripts/section-companions.mjs).
+ */
+export function classifyCells(config, line, index, innerM) {
   const smp = config.sampling, cells = Math.ceil(line.length / smp.cellM), out = { left: [], right: [] };
   for (const [sideName, side] of [['left', -1], ['right', 1]]) {
     const near = side < 0 ? smp.nearLeftM : smp.nearRightM;
     for (let c = 0; c < cells; c++) {
       const votes = new Map(); let total = 0;
       for (let s = c * smp.cellM + smp.rowStepM / 2; s < (c + 1) * smp.cellM && s <= line.length; s += smp.rowStepM) {
-        const half = line.at(s).width / 2;
+        const inner = innerM ? innerM(side, s) : line.at(s).width / 2 + near;
         for (let d = 0; d <= smp.bandM; d += smp.lateralStepM) {
-          const p = line.offset(s, side * (half + near + d)), cls = index.classAt(p.lon, p.lat);
+          const p = line.offset(s, side * (inner + d)), cls = index.classAt(p.lon, p.lat);
           total++;
           if (cls) votes.set(cls, (votes.get(cls) ?? 0) + 1);
         }
@@ -385,16 +389,24 @@ const constant = path => path.replace(/^.*\//, '').replace(/\.ts$/, '').replace(
 /** 'use/land use/m': the hints the runtime picks a building's look from; the last part marks a modelled (not measured or mapped) height. */
 const buildingHint = b => `${b.use}/${b.land}/${b.heightSource === 'type' || b.heightSource === 'default' ? 'm' : ''}`;
 
-/** Everything the build writes, computed in memory. */
-export function compile(config, route, raw, extras = []) {
+/**
+ * Everything the build writes, computed in memory: the generated module's text, the index in it,
+ * the roadside file and the report. A section beyond Banff (scripts/section-companions.mjs)
+ * passes `road`: where its land-use samples start (`innerM`, see classifyCells) and which
+ * buildings it keeps (`keepBuildings(buildings, projector, landAt)` returns the kept ones;
+ * `landAt(lon, lat)` is the mapped land use at a point).
+ */
+export function compile(config, route, raw, extras = [], road = {}) {
   const line = new RouteLine(route), projector = new RouteProjector(line);
   const elements = uniqueElements(raw), areas = landAreas(elements, config), index = new AreaIndex(areas, config.priority);
   const osmBase = raw.map(r => r.osmBase).filter(Boolean).sort();
   const hasOsm = raw.length > 0, available = hasOsm || extras.some(e => e.buildings.length);
-  const classes = hasOsm ? classifyCells(config, line, index) : { left: [], right: [] };
+  const classes = hasOsm ? classifyCells(config, line, index, road.innerM) : { left: [], right: [] };
   const overrides = hasOsm ? overridesFrom(config, line, classes) : [];
   const water = hasOsm ? waterRows(config, line, index) : [];
-  const buildings = available ? roadsideBuildings(config, elements, projector, extras, (lon, lat) => index.classAt(lon, lat)) : [];
+  const landAt = (lon, lat) => index.classAt(lon, lat);
+  const mapped = available ? roadsideBuildings(config, elements, projector, extras, landAt) : [];
+  const buildings = road.keepBuildings ? road.keepBuildings(mapped, projector, landAt) : mapped;
   const sources = [
     ...(hasOsm ? [{ name: 'OpenStreetMap (Overpass API)', attribution: config.attribution, licence: 'ODbL-1.0', osmBase: osmBase.length ? [osmBase[0], osmBase.at(-1)] : null }] : []),
     ...extras.map(e => ({ name: e.name, attribution: e.attribution, licence: 'OGL-Canada-2.0', file: e.file, sha256: e.sha256, datumOperation: e.operation })),
@@ -426,7 +438,6 @@ export function compile(config, route, raw, extras = []) {
     motorwayJunctions: hasOsm ? pointsOf(elements, t => t.highway === 'motorway_junction', projector, 60) : [],
     note: 'Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them.',
   };
-  const name = constant(config.generatedModule);
   const moduleBody = {
     routeId: config.routeId, available, osm: hasOsm, attribution: available ? attribution : config.attribution,
     osmBase: asset?.osmBase ?? null,
@@ -434,19 +445,22 @@ export function compile(config, route, raw, extras = []) {
     counts: { overrides: overrides.length, waterRows: water.length, buildings: buildings.length },
     overrides: overrides.map(o => ({ fromM: o.fromM, toM: o.toM, side: o.side, profile: o.profile, osmClass: o.osmClass })),
   };
-  const moduleText = [
+  // A section's index goes into its companion file instead of a module.
+  const moduleText = config.generatedModule === undefined ? null : [
     `// Generated by scripts/osm/build-roadside.mjs from ${config.rawDir} (OpenStreetMap, ODbL 1.0)${extras.length ? ' and config.extraBuildings' : ''}. Do not edit;`,
     '// fetch with `npm run osm:fetch`, then run `npm run osm:build`. See docs/OSM-ROADSIDE.md.',
     "import type { OsmRoadsideIndex } from '../osm-roadside';",
     '',
-    `export const ${name}: OsmRoadsideIndex = ${JSON.stringify(moduleBody, null, 1)};`,
+    `export const ${constant(config.generatedModule)}: OsmRoadsideIndex = ${JSON.stringify(moduleBody, null, 1)};`,
     '',
   ].join('\n');
-  return { moduleText, assetText, assetName, report, summary };
+  return { moduleText, index: moduleBody, assetText, assetName, report, summary };
 }
 
 function run(configPath, write) {
-  const config = loadJson(configPath), route = loadJson(config.routeFile), vegetation = loadJson(config.vegetationFile ?? 'tools/vegetation/hope-highway-1.json');
+  const config = loadJson(configPath);
+  if (config.base !== undefined) throw new Error(`${configPath} belongs to a section beyond Banff; run npm run companions:build -- <section id>`);
+  const route = loadJson(config.routeFile), vegetation = loadJson(config.vegetationFile ?? 'tools/vegetation/hope-highway-1.json');
   const errors = validateConfig(config, route, vegetation);
   if (errors.length) throw new Error(`${configPath} is not valid:\n- ${errors.join('\n- ')}`);
   const out = compile(config, route, readRaw(config), readExtraBuildings(config));

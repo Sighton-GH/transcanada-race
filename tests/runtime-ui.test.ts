@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 // DOM/controller unit integration only; this is not browser/WebGL acceptance evidence.
+import {GAME_UPDATED,SectionUnavailableError} from '../src/app/section-error';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { GameUI } from '../src/ui/interface';
 import { TransCanadaGame, checkpointFromSave, withRecovery, validateRestoreWorld } from '../src/app/game';
@@ -17,7 +18,10 @@ import type { VehicleState } from '../src/vehicles';
 import { defaultSettings } from '../src/app/settings';
 import type { FixedClock } from '../src/app/timing';
 import type { RouteMetadata } from '../src/race/types';
-import { RACE_SECTIONS } from '../src/race/legs';
+import { OLDER_ROUTE_HASHES } from '../src/race/older-routes';
+import { RACE_FRAME_ORIGIN, RACE_SECTIONS } from '../src/race/legs';
+import { joinedFrame } from '../src/world/drive-frame';
+import { localVerticalAt, trueNorthRad } from '../src/world/race-vertical';
 const mocks=vi.hoisted(()=>({createRenderer:vi.fn(),audioUnlock:vi.fn(async():Promise<void>=>undefined),audioPause:vi.fn(async():Promise<void>=>undefined)}));
 vi.mock('../src/render/renderer',()=>({GameRenderer:{create:mocks.createRenderer}}));
 vi.mock('../src/audio/engine',()=>({GameAudio:class{nodeCount=0;unlock=mocks.audioUnlock;pause=mocks.audioPause;update=vi.fn();playUI=vi.fn();diagnostics=vi.fn(()=>({nodes:0,spatialIds:[],state:'locked',running:false,muted:false}));updateSettings=vi.fn();dispose=vi.fn(async()=>undefined);captureStream=vi.fn();}}));
@@ -28,7 +32,7 @@ function routeFixture(){
  return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
 }
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
-function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),setPresenter:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
+function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),setPresenter:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[],stationSolids:new Map(),showStationsNear:vi.fn(()=>false)},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
@@ -62,6 +66,30 @@ it('puts the floating origin beside the car before the first frame, on a whole-m
  expect(origin).toEqual({x:-277248,y:-6656,z:-96000});expect(Math.abs(origin.y-game.vehicle.position.y)).toBeLessThanOrEqual(128);expect(Math.abs(origin.x-game.vehicle.position.x)).toBeLessThanOrEqual(128);expect(renderer.setOrigin).toHaveBeenLastCalledWith(origin);
  call('centreOrigin');expect(origin.x).toBe(-277248);
  set('physics',before);
+});
+it('turns the sky with true north where the vertical stands still, and gravity only with the vertical',()=>{
+ const {game,renderer,route,get,set,call}=runtime(),before=get('physics'),setGravityUp=vi.fn(),frame=joinedFrame(RACE_FRAME_ORIGIN),drive=Object.create(route,{frame:{value:frame}}) as WorldRoute,setVertical=vi.fn();
+ set('physics',{setGravityUp});set('route',drive);Object.assign(renderer,{setVertical});
+ const at=(lon:number,lat=48)=>{game.vehicle.position=frame.toLocal({lat,lon,height:100});call('syncVertical');};
+ // On the flat eastern part: aimed once, then again only after about 300 m eastward, by true north alone.
+ at(-90);expect(setGravityUp).toHaveBeenCalledOnce();expect(setGravityUp).toHaveBeenLastCalledWith({x:0,y:1,z:0});expect(setVertical).toHaveBeenCalledOnce();
+ at(-90+.00002);expect(setVertical).toHaveBeenCalledOnce();
+ at(-89.99);expect(setVertical).toHaveBeenCalledTimes(2);expect(setGravityUp).toHaveBeenCalledOnce();
+ expect(setVertical).toHaveBeenLastCalledWith(localVerticalAt(frame,game.vehicle.position).rotation);
+ // In the west both turn together, as ever.
+ at(-119,50.4);at(-118.9,50.4);expect(setGravityUp).toHaveBeenCalledTimes(3);expect(setVertical).toHaveBeenCalledTimes(4);
+ set('physics',before);set('route',route);
+});
+it('points the minimap by the compass, not by the race frame',()=>{
+ const {game,route}=runtime(),frame=joinedFrame(RACE_FRAME_ORIGIN),drive=Object.create(route,{frame:{value:frame}}) as WorldRoute,draw=vi.fn();
+ // A car on Prince Edward Island driving due north.
+ const here={lat:46.25,lon:-63.7,height:10},p=frame.toLocal(here),q=frame.toLocal({...here,lat:here.lat+1e-4}),vehicle={...game.vehicle,position:p,heading:Math.atan2(q.x-p.x,q.z-p.z)};
+ Object.assign(game.ui,{minimap:{draw,setRoute:vi.fn()},route:drive,mapSize:{width:200,height:200},lastMap:-1e9});
+ (Reflect.get(game.ui,'updateMap') as (v:VehicleState,c:unknown,now:number)=>void).call(game.ui,vehicle,game.campaign,1e9);
+ expect(draw).toHaveBeenCalledOnce();
+ const drawn=draw.mock.calls[0]![0] as {lat:number;lon:number;heading:number};
+ expect(drawn.lat).toBeCloseTo(46.25,8);expect(drawn.lon).toBeCloseTo(-63.7,8);expect(drawn.heading).toBeCloseTo(0,4);
+ expect(Math.abs(trueNorthRad(localVerticalAt(frame,p)))).toBeGreaterThan(.6);
 });
 it('leaves the garage closed when it is closed while the chosen car is still loading',async()=>{
  const {game,set,call}=runtime();let loaded:()=>void=()=>undefined;
@@ -268,6 +296,115 @@ describe('lifecycle and reachable interactions',()=>{
   h.game.vehicle.verticalSpeedMps=-20;expect(h.call<boolean>('canSave')).toBe(false);
   await h.call('action','resume');
   expect(attempts).toBe(2);expect(h.get('mode')).toBe('driving');expect(timers.callbacks.size).toBe(1);h.set('movingHandoff',false);
+ });
+ it('does not call the road late while a section of it is still arriving, and does once nothing comes any more',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();await h.call('action','resume');
+  const pilot={fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),sectionArriving:true,readiness:()=>({ready:false,requiredTileIds:['next']}),prepareCoverage:vi.fn(()=>new Promise(()=>undefined))};
+  h.set('streamingPilot',pilot);vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+  try{
+   expect(h.call<boolean>('handoffCanStep',h.route.project(0,0,0,100),1)).toBe(false);
+   await vi.advanceTimersByTimeAsync(70_000);expect(h.get('mode')).toBe('driving');expect(document.body.textContent).toContain('Loading the road ahead');
+   pilot.sectionArriving=false;await vi.advanceTimersByTimeAsync(15_000);
+   expect(h.get('mode')).toBe('paused');expect(h.get('pauseReason')).toContain('Road loading timed out');
+  }finally{vi.useRealTimers();}
+ });
+ it('offers to reload the page when the road it needs belongs to a newer version of the game',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();await h.call('action','resume');
+  h.set('streamingPilot',{fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),readiness:()=>({ready:false,requiredTileIds:['next']}),prepareCoverage:vi.fn(()=>Promise.reject(new SectionUnavailableError()))});
+  expect(h.call<boolean>('handoffCanStep',h.route.project(0,0,0,100),1)).toBe(false);
+  await vi.waitFor(()=>expect(h.get('mode')).toBe('paused'));
+  expect(h.get('pauseReason')).toBe(GAME_UPDATED);expect(document.querySelector('#overlay [data-action="retry"]')?.textContent).toBe('Reload the page');
+  h.game.pause('Something else');expect(document.querySelector('#overlay [data-action="retry"]')).toBeNull();
+ });
+ it('leaves the drive as it is when the road of a saved drive cannot be had',async()=>{
+  const h=runtime(),snapshot=h.call<GameSnapshot<VehicleState>>('snapshot'),campaign=h.game.campaign,vehicle=h.game.vehicle,warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined);
+  const agents=h.get('physicalAgents') as {clear:ReturnType<typeof vi.fn>},pilot={loadSectionsAt:vi.fn(()=>Promise.reject(new TypeError('Failed to fetch'))),dispose:vi.fn()};agents.clear.mockClear();
+  h.set('race',{});h.set('streamingPilot',pilot);
+  expect(await h.call<Promise<boolean>>('restore',snapshot)).toBe(false);
+  expect(pilot.loadSectionsAt).toHaveBeenCalledTimes(3);expect(pilot.loadSectionsAt).toHaveBeenCalledWith(snapshot.campaign.progressM,expect.anything());
+  expect(h.game.campaign).toBe(campaign);expect(h.game.vehicle).toBe(vehicle);expect(agents.clear).not.toHaveBeenCalled();expect(h.get('ready')).toBe(true);
+  expect(document.body.textContent).toContain('could not be downloaded');expect(warn).toHaveBeenCalled();
+  // Nor is it written over the last good save.
+  h.set('checkpoint',snapshot);h.store.save.mockClear();await h.call('action','restart');expect(h.store.save).not.toHaveBeenCalled();
+  h.set('race',null);
+ });
+ /** The section of a drive's road, which comes or fails when the test says so, unless nobody waits for it any more. */
+ function roadOnItsWay(h:ReturnType<typeof runtime>){
+  let settle:(error?:unknown)=>void=()=>undefined;
+  const loadSectionsAt=vi.fn((_at:number,signal:AbortSignal)=>new Promise<void>((resolve,reject)=>{settle=error=>{if(error===undefined)resolve();else reject(error as Error);};signal.addEventListener('abort',()=>{reject(new DOMException('No longer needed','AbortError'));});}));
+  h.set('race',{});h.set('streamingPilot',{loadSectionsAt,dispose:vi.fn()});
+  return {loadSectionsAt,settle:(error?:unknown)=>{settle(error);}};
+ }
+ const message=()=>document.querySelector<HTMLElement>('#toast')!;
+ it.each(['begin','select-car'] as const)('leaves everything as it is when the road at the start cannot be had (%s)',async action=>{
+  const h=runtime(),campaign=h.game.campaign,vehicle=h.game.vehicle,warn=vi.spyOn(console,'warn').mockImplementation(()=>undefined),agents=h.get('physicalAgents') as {clear:ReturnType<typeof vi.fn>};
+  const loadSectionsAt=vi.fn(()=>Promise.reject(new TypeError('Failed to fetch')));h.set('race',{});h.set('streamingPilot',{loadSectionsAt,dispose:vi.fn()});h.set('mode','menu');agents.clear.mockClear();
+  if(action==='begin')h.game.ui.startOptions(h.game.vehicle);else h.game.ui.garage(h.game.vehicle);
+  await h.call('action',action,'longbow-gt');
+  expect(loadSectionsAt).toHaveBeenCalledWith(0,expect.anything());expect(warn).toHaveBeenCalled();
+  expect(h.game.campaign).toBe(campaign);expect(h.game.vehicle).toBe(vehicle);expect(agents.clear).not.toHaveBeenCalled();
+  expect(h.get('ready')).toBe(true);expect(h.get('mode')).toBe('menu');expect(h.game.ui.modal).toBe(action==='begin'?'start':'garage');
+  expect(message().hidden).toBe(false);expect(message().textContent).toBe('The road could not be downloaded. Check your connection.');
+  h.set('race',null);
+ });
+ it('says that the road of a drive is loading for as long as it takes, and lets the player give it up',async()=>{
+  const h=runtime(),campaign=h.game.campaign,road=roadOnItsWay(h);h.set('saved',h.call('snapshot'));h.set('mode','menu');vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+  try{
+   const waiting=h.call('action','continue');await vi.advanceTimersByTimeAsync(120_000);
+   expect(h.get('ready')).toBe(false);expect(message().hidden).toBe(false);expect(message().textContent).toContain('Loading the road for your drive…');
+   // Another message only covers it for a while.
+   h.game.ui.toast('Something else');expect(message().textContent).toBe('Something else');await vi.advanceTimersByTimeAsync(6000);expect(message().textContent).toContain('Loading the road for your drive…');
+   message().querySelector<HTMLElement>('[data-action="stop-road"]')!.click();await waiting;
+   expect(h.get('ready')).toBe(true);expect(h.get('mode')).toBe('menu');expect(h.game.campaign).toBe(campaign);expect(message().hidden).toBe(true);expect(h.get('transitionBusy')).toBe(false);
+   // From the pause dialog, Main menu gives it up and goes there.
+   h.set('checkpoint',h.call('snapshot'));h.set('mode','driving');h.game.pause();const restoring=h.call('action','restart');await vi.advanceTimersByTimeAsync(1000);
+   expect(message().closest('#overlay')).not.toBeNull();expect(message().textContent).toContain('Loading the road');
+   const leaving=h.call('action','home');await vi.advanceTimersByTimeAsync(1);await restoring;await leaving;
+   expect(h.get('mode')).toBe('menu');expect(message().hidden).toBe(true);expect(h.store.save).not.toHaveBeenCalled();
+   expect(road.loadSectionsAt).toHaveBeenCalledTimes(2);
+  }finally{vi.useRealTimers();h.set('race',null);}
+ });
+ it('does not start all over with a download that has already been tried for a minute',async()=>{
+  const h=runtime(),road=roadOnItsWay(h),clock=controlPerformanceNow();vi.spyOn(console,'warn').mockImplementation(()=>undefined);h.set('saved',h.call('snapshot'));h.set('mode','menu');
+  const waiting=h.call('action','continue');await vi.waitFor(()=>expect(road.loadSectionsAt).toHaveBeenCalled());
+  clock.advance(64_000);road.settle(new DOMException('Download stands still','TimeoutError'));await waiting;
+  expect(road.loadSectionsAt).toHaveBeenCalledTimes(1);expect(h.get('ready')).toBe(true);expect(message().textContent).toContain('could not be downloaded');h.set('race',null);
+ });
+ it('keeps saying that the road ahead is loading while the car stands, and no longer once the drive is paused',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();await h.call('action','resume');
+  h.set('streamingPilot',{fitsOccupied:()=>true,hasInstalledCollision:()=>true,setOccupiedCollisionSpans:vi.fn(),dispose:vi.fn(),sectionArriving:true,readiness:()=>({ready:false,requiredTileIds:['next']}),prepareCoverage:vi.fn(()=>new Promise(()=>undefined))});vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+  try{
+   expect(h.call<boolean>('handoffCanStep',h.route.project(0,0,0,100),1)).toBe(false);
+   await vi.advanceTimersByTimeAsync(60_000);expect(message().hidden).toBe(false);expect(message().textContent).toBe('Loading the road ahead…');
+   h.game.pause();expect(message().hidden).toBe(true);
+   // Continue driving waits for the same road, and says so in the dialog; Main menu takes the message away.
+   h.set('movingHandoff',true);h.set('handoffRequest',null);void h.call('action','resume');await vi.advanceTimersByTimeAsync(60_000);
+   expect(message().hidden).toBe(false);expect(message().textContent).toBe('Loading the road ahead…');expect(message().closest('#overlay')).not.toBeNull();
+   await h.call('action','home');expect(h.get('mode')).toBe('menu');expect(message().hidden).toBe(true);h.set('movingHandoff',false);
+  }finally{vi.useRealTimers();}
+ });
+ it('stops at the wreck when the road of the last checkpoint cannot be had',async()=>{
+  const h=runtime(),toast=vi.spyOn(h.game.ui,'toast');vi.spyOn(console,'warn').mockImplementation(()=>undefined);h.set('checkpoint',h.call('snapshot'));
+  h.set('race',{});h.set('streamingPilot',{loadSectionsAt:vi.fn(()=>Promise.reject(new TypeError('Failed to fetch'))),dispose:vi.fn()});
+  h.set('mode','driving');h.game.vehicle.destroyed=true;h.game.campaign.status='restart-required';h.call('finishTotalled');
+  await vi.waitFor(()=>expect(h.get('mode')).toBe('paused'));
+  expect(h.get('pauseReason')).toContain('Restore the last checkpoint');expect(toast.mock.calls.flat().join()).not.toContain('You are back');h.set('race',null);
+ });
+ it('saves the drive before the page reloads for a newer version of the game',async()=>{
+  const h=runtime(),reload=vi.fn(),order:string[]=[];vi.stubGlobal('location',{reload:()=>{order.push('reload');reload();},search:''});
+  h.game.campaign.status='racing';for(const wheel of Object.values(h.game.vehicle.wheels))wheel.grounded=true;
+  h.store.save.mockImplementation(async()=>{await Promise.resolve();order.push('save');});
+  h.set('mode','driving');h.game.pause(GAME_UPDATED);expect(document.querySelector('#overlay')!.textContent).toContain('Your drive is saved before the page reloads.');
+  // A second press while the save is being written does not reload before it.
+  await Promise.all([h.call('action','retry'),h.call('action','retry')]);expect(order).toEqual(['save','reload']);
+  // Storage that does not take it: the player hears of it, and asking again reloads all the same.
+  h.game.pause(GAME_UPDATED);h.store.save.mockRejectedValue(new Error('Browser storage is full'));await h.call('action','retry');
+  expect(reload).toHaveBeenCalledTimes(1);expect(message().textContent).toContain('could not be saved');
+  await h.call('action','retry');expect(reload).toHaveBeenCalledTimes(2);
+  // In the air there is nothing to save, and the dialog says so.
+  for(const wheel of Object.values(h.game.vehicle.wheels))wheel.grounded=false;h.game.vehicle.position={...h.game.vehicle.position,y:h.game.vehicle.position.y+30};h.store.save.mockClear();
+  h.game.pause(GAME_UPDATED);expect(document.querySelector('#overlay')!.textContent).toContain('goes back to the last save');await h.call('action','retry');
+  expect(h.store.save).not.toHaveBeenCalled();expect(reload).toHaveBeenCalledTimes(3);
  });
  it('G03/G16 keeps a pending prefetch through a ready optional shrink and still requests missing safety coverage',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();
@@ -689,6 +826,12 @@ describe('portable replay controller integration',()=>{
   expect(h.renderer.update.mock.lastCall?.[0].definitionId).toBe('aurora-e');expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);
   await h.call('action','replay-exit');expect(h.get('mode')).toBe('paused');expect(h.renderer.setCar.mock.lastCall?.[0].id).toBe('atlas-v16');
   expect(h.renderer.setReplayFrame).toHaveBeenLastCalledWith(null);expect(h.call<GameSnapshot<VehicleState>>('snapshot')).toEqual(before);expect(h.store.save).not.toHaveBeenCalled();
+ });
+ it('opens a replay of an earlier release of the race road, and only there',async()=>{
+  const h=runtime(),data=recording(h);data.routeHash=OLDER_ROUTE_HASHES.at(-1)!;h.game.ui.pause();
+  await expect(h.call('change',{target:inputFor(data).input})).rejects.toThrow(/different world/);
+  h.set('race',{});try{await h.call('change',{target:inputFor(data).input});}finally{h.set('race',null);}
+  expect(h.get('mode')).toBe('replay');expect(h.get('replay')).toEqual({...data,routeHash:'fixturehash'});
  });
  for(const invalid of ['world','player-model','missing-player','changed-identity','unknown-npc','progress','short-recording'] as const)it(`rejects ${invalid} before replacing the scene or paused drive`,async()=>{
   const h=runtime(),data=recording(h),before=h.call<GameSnapshot<VehicleState>>('snapshot');

@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-fuel-stations/1",
+  "routeId": "hwy1-strathmore-brooks-dev-v1",
+  "checked": "2026-12",
+  "maxGapM": 50000,
+  "note": "Fuel and charging stops of this section at communities on or beside the road. Each is drawn as a modelled stop beside the eastbound shoulder; the position along the road is the community's, not a surveyed station, unless its evidence names a mapped one. Every stop has a charger, which is modelled too: an electric car at full speed runs for about 90 km on a charge. No brand is drawn.",
+  "licences": [
+    "Community names: Canadian Geographical Names Database, Natural Resources Canada, Open Government Licence - Canada (through tools/legs/highway-1-legs.json), read 2026-12",
+    "Mapped fuel stations: © OpenStreetMap contributors, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright"
+  ],
+  "stations": [
+    {"id":"cluny","chainageM":48817,"exit":"","place":"Cluny","services":["fuel","electric"],"status":"modelled","evidence":"OpenStreetMap maps a fuel station here (way/542999058, 78 m right of the road); the stop drawn on the right shoulder is modelled, and so is its charger"},
+    {"id":"bassano","chainageM":83272,"exit":"","place":"Bassano","services":["fuel","electric"],"status":"modelled","evidence":"OpenStreetMap maps a fuel station here (node/4448430789, 155 m right of the road); the stop drawn on the right shoulder is modelled, and so is its charger"},
+    {"id":"brooks","chainageM":132557,"exit":"","place":"Brooks","services":["fuel","electric"],"status":"modelled","evidence":"OpenStreetMap maps a fuel station here (node/1906176262, 162 m right of the road); the stop drawn on the right shoulder is modelled, and so is its charger"}
+  ]
+}

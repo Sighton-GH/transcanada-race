@@ -1,0 +1,20 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-montreal-drummondville-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":9000,"left":"city-edge-east","right":"st-lawrence-farmland","region":"st-lawrence","place":"Boucherville and Sainte-Julie","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":9000,"toM":15000,"left":"city-edge-east","right":"city-edge-east","region":"st-lawrence","place":"Beloeil","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":15000,"toM":54000,"left":"st-lawrence-farmland","right":"st-lawrence-farmland","region":"st-lawrence","place":"Saint-Hilaire and Saint-Hyacinthe, the richest corn land","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":54000,"toM":78000,"left":"st-lawrence-farmland","right":"bois-francs-mixed","region":"bois-francs","place":"Sainte-Hélène-de-Bagot to Saint-Germain-de-Grantham","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":78000,"toM":87478,"left":"bois-francs-mixed","right":"city-edge-east","region":"bois-francs","place":"Drummondville","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":15069,"toM":15771,"name":"Richelieu River at Beloeil","halfWidthM":700,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":36138,"toM":36301,"name":"Yamaska River at Saint-Hyacinthe","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":82565,"toM":82836,"name":"Saint-Francois River at Drummondville","halfWidthM":400,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

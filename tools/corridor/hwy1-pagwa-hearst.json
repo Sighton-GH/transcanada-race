@@ -1,0 +1,236 @@
+{
+ "schema": "tcr-corridor/1",
+ "routeId": "national-candidate:pagwa-hearst",
+ "frame": {
+  "kind": "national-candidate",
+  "file": "assets/geodata/national-route-candidate-ottawa-v2.json.gz",
+  "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+  "start": {
+   "lat": 49.7633226,
+   "lon": -85.2488834,
+   "note": "Knot of the planned line at 3487925.8 m"
+  },
+  "startM": 3487925.8339892244,
+  "lengthM": 119938.4,
+  "note": "Chainage is metres from the start knot, measured along the planned line."
+ },
+ "checked": "2026-12",
+ "licences": [
+  "Road geometry, structures and lane counts: National Road Network, Statistics Canada and provincial partners, Open Government Licence - Canada",
+  "Terrain: MRDEM-30, Natural Resources Canada, Open Government Licence - Canada",
+  "OpenStreetMap way tags: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "Place names: Canadian Geographical Names Database, Natural Resources Canada, Open Government Licence - Canada"
+ ],
+ "minLanesEachWay": 1,
+ "laneTaperM": 180,
+ "laneSections": [],
+ "median": {
+  "kind": "concrete-barrier",
+  "status": "modelled",
+  "note": "Default where medianGaps gives no wider median."
+ },
+ "medianGapsNote": "Width between the two carriageways' inside paved edges [chainage, m]: measured distance between the two NRN carriageways less the lanes and shoulders, smoothed, at most 70 m.",
+ "medianGaps": [],
+ "waterCrossings": [],
+ "opposite": {
+  "status": "modelled",
+  "note": "Westbound carriageway mirrored across the median; not drawn on two-way road.",
+  "exclusions": [
+   {
+    "fromM": 0,
+    "toM": 115774.2,
+    "reason": "Two-way road"
+   },
+   {
+    "fromM": 115774.2,
+    "toM": 116724.2,
+    "reason": "Two-way road"
+   },
+   {
+    "fromM": 116724.2,
+    "toM": 119938.4,
+    "reason": "Two-way road"
+   }
+  ]
+ },
+ "carriageways": [
+  {
+   "fromM": 0,
+   "toM": 115774.2,
+   "layout": "two-lane",
+   "lanesEachWay": 1,
+   "median": "none",
+   "place": "near Palmquist",
+   "evidence": "OpenStreetMap way tags (lanes, oneway, maxspeed) read along the planned line, and NRN road segments (assets/geodata/national-tch-source.geojson.gz)",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 115774.2,
+   "toM": 116724.2,
+   "layout": "four-lane-undivided",
+   "lanesEachWay": 2,
+   "median": "none",
+   "place": "near Hearst",
+   "evidence": "OpenStreetMap way tags (lanes, oneway, maxspeed) read along the planned line, and NRN road segments (assets/geodata/national-tch-source.geojson.gz)",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 116724.2,
+   "toM": 119938.4,
+   "layout": "two-lane",
+   "lanesEachWay": 1,
+   "median": "none",
+   "place": "near Hearst",
+   "evidence": "OpenStreetMap way tags (lanes, oneway, maxspeed) read along the planned line, and NRN road segments (assets/geodata/national-tch-source.geojson.gz)",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  }
+ ],
+ "auxiliaryLanes": [
+  {
+   "fromM": 2474.2,
+   "toM": 5074.2,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 114024.2,
+   "toM": 115524.2,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  }
+ ],
+ "structures": [
+  {
+   "kind": "bridge",
+   "name": "Bridge near Ameson (name not checked)",
+   "fromM": 1674.2,
+   "toM": 1824.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Ameson (name not checked)",
+   "fromM": 13224.2,
+   "toM": 13324.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Ameson (name not checked)",
+   "fromM": 30124.2,
+   "toM": 30224.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Palmquist (name not checked)",
+   "fromM": 51624.2,
+   "toM": 51724.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Palmquist (name not checked)",
+   "fromM": 55724.2,
+   "toM": 55824.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Palmquist (name not checked)",
+   "fromM": 61174.2,
+   "toM": 61324.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Carey Lake (name not checked)",
+   "fromM": 83874.2,
+   "toM": 84024.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Penhall (name not checked)",
+   "fromM": 94074.2,
+   "toM": 94174.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Hearst (name not checked)",
+   "fromM": 118524.2,
+   "toM": 118674.2,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  }
+ ],
+ "speedLimits": [
+  {
+   "fromM": 0,
+   "toM": 114574.2,
+   "kmh": 90,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 114574.2,
+   "toM": 115074.2,
+   "kmh": 70,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 115074.2,
+   "toM": 117624.2,
+   "kmh": 50,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 117624.2,
+   "toM": 118724.2,
+   "kmh": 70,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 118724.2,
+   "toM": 119938.4,
+   "kmh": 90,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  }
+ ]
+}

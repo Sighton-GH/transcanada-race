@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-temagami-north-bay-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":46000,"zone":"shield","place":"Temagami to Marten River","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":46000,"toM":95000,"zone":"mixed-woods","place":"Tilden Lake; Cooks Mills and the North Bay escarpment","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":95000,"toM":100491,"zone":"city","place":"North Bay","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

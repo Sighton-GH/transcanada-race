@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-upsala-thunder-bay-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":26000,"left":"bog-spruce","right":"shield-spruce","region":"boreal-shield","place":"Savanne River bogs","evidence":"Modelled from the Lac Seul Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":26000,"toM":64000,"left":"shield-spruce","right":"shield-spruce","region":"boreal-shield","place":"Raith and the height of land to Hudson Bay","evidence":"Modelled from the Thunder Bay-Quetico ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":64000,"toM":97000,"left":"shield-mixed","right":"shield-mixed","region":"superior","place":"Shabaqua Corners and the Kaministiquia hills","evidence":"Modelled from the Thunder Bay-Quetico ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":97000,"toM":113000,"left":"thunder-bay-farmland","right":"shield-mixed","region":"superior","place":"Kakabeka Falls and Oliver farmland","evidence":"Modelled from the Thunder Bay-Quetico ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":113000,"toM":121421,"left":"city-edge-boreal","right":"thunder-bay-farmland","region":"superior","place":"West side of Thunder Bay","evidence":"Modelled from the Thunder Bay-Quetico ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

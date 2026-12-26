@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-portage-ste-anne-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":63000,"zone":"black-plain","place":"Portage plain beside the Assiniboine River; Elie and the Red River plain; Headingley river lots on the Assiniboine","evidence":"Modelled from the Lake Manitoba Plain ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":63000,"toM":94000,"zone":"city","place":"Winnipeg","evidence":"Modelled from the Lake Manitoba Plain ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":94000,"toM":116000,"zone":"black-plain","place":"Red River Floodway to Lorette","evidence":"Modelled from the Lake Manitoba Plain ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":116000,"toM":125911,"zone":"forest-edge","place":"Ste. Anne, where the woods begin","evidence":"Modelled from the Lake Manitoba Plain ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

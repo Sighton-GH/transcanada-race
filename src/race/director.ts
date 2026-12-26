@@ -22,12 +22,18 @@ const EVENTS: readonly EventTemplate[] = [
   { id: 'changing-light', type: 'weather-window', title: 'Changing light', description: 'Complete a clean sector while the weather changes. There is time to choose a controlled pace.', distanceM: 1000 },
   { id: 'pacific-care', type: 'clean-sector', title: 'First impressions', description: 'Begin the coastal journey with a clean sector. Leave a record of care in the opening pages.', distanceM: 1200, regions: /coastal british columbia/i, chapters: ['pacific-launch'] },
   { id: 'mountain-reserve', type: 'reserve-run', title: 'Beyond the next ridge', description: 'Finish this mountain sector with a quarter of your energy in reserve and no collisions.', distanceM: 1600, regions: /mountain|interior british columbia|foothill/i, chapters: ['canyon-run', 'continental-divide', 'out-of-mountains'] },
-  { id: 'prairie-rhythm', type: 'rhythm', title: 'A longer view', description: 'Keep the car in sound condition through an uninterrupted open-country sector.', distanceM: 2800, regions: /prairie|saskatchewan|manitoba/i, chapters: ['redline', 'prairie-pursuit'] },
+  { id: 'prairie-rhythm', type: 'rhythm', title: 'A longer view', description: 'Keep the car in sound condition through an uninterrupted open-country sector.', distanceM: 2800, regions: /prairie|saskatchewan|manitoba/i, chapters: ['out-of-mountains', 'redline', 'prairie-pursuit'] },
   { id: 'shield-care', type: 'clean-sector', title: 'Between the lakes', description: 'Complete a clean sector through the Shield and leave the archive a quiet, measured passage.', distanceM: 1400, regions: /shield/i, chapters: ['canadian-shield'] },
   { id: 'ontario-reserve', type: 'reserve-run', title: 'For the hours ahead', description: 'Keep at least a quarter of your energy through the next clean sector.', distanceM: 1800, regions: /ontario/i, chapters: ['into-night', 'capital-run'] },
   { id: 'quebec-rhythm', type: 'rhythm', title: 'La bonne mesure', description: 'Carry a steady rhythm into the next regional sector. Keep the car sound and the line clean.', distanceM: 1900, regions: /qu[eé]bec/i, chapters: ['autoroute'] },
   { id: 'atlantic-reserve', type: 'reserve-run', title: 'A finish with something left', description: 'Prepare for the coast: complete the next sector cleanly with a quarter of your energy remaining.', distanceM: 1600, regions: /new brunswick|atlantic|prince edward/i, chapters: ['atlantic-pursuit', 'final-escape'] },
 ];
+/** Whether a challenge belongs to the region and chapter the player is in; one that names neither belongs everywhere. */
+const belongs = (template: EventTemplate, region = '', chapterId = '') => (!template.regions || template.regions.test(region)) && (!template.chapters || template.chapters.includes(chapterId));
+/** The challenges written for a region and chapter (tests check that no part of the route is without one). */
+export function regionalEvents(region: string, chapterId: string): string[] {
+  return EVENTS.filter(template => template.regions && belongs(template, region, chapterId)).map(template => template.id);
+}
 export function createDirector(seed: number): DirectorState {
   return { rng: (seed ^ 0x517cc1b7) >>> 0, nextEventS: 20, nextEventM: 0, serial: 0, active: null, history: [], lastTypes: [], lastTemplateIds: [] };
 }
@@ -82,8 +88,7 @@ export function stepDirector(state: DirectorState, dt: number, elapsedS: number,
     !state.lastTypes.includes(template.type)
     && !(state.lastTemplateIds ?? []).includes(template.id)
     && context.availableLengthM - player.progressM >= template.distanceM + 50
-    && (!template.regions || template.regions.test(context.region ?? ''))
-    && (!template.chapters || template.chapters.includes(context.chapterId ?? ''))
+    && belongs(template, context.region, context.chapterId)
     && (template.type !== 'weather-window' || weather.kind !== 'clear')
     && (template.type !== 'reserve-run' || (player.energyFraction ?? 1) >= .4)
     && (template.type !== 'rhythm' || (player.damage ?? 0) < .25)

@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "indian-head-manitoba",
+ "order": 14,
+ "continues": "moose-jaw-indian-head",
+ "title": "Indian Head to the Manitoba border",
+ "place": "Dingley, Wolseley, Grenfell, Broadview, Burrows, Red Jacket, Fleming",
+ "candidate": {
+  "startM": 1896322.7369726608,
+  "endNearM": 2064321.4988535964,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-indian-head-manitoba.json",
+ "vegetation": "tools/vegetation/hwy1-indian-head-manitoba.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

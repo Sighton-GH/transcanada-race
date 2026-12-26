@@ -1,0 +1,14 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-casselman-quebec-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":26000,"left":"eastern-ontario-farmland","right":"eastern-ontario-farmland","region":"eastern-ontario","place":"Casselman to Dunvegan","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":26000,"toM":46000,"left":"st-lawrence-woodlot","right":"eastern-ontario-farmland","region":"eastern-ontario","place":"McCrimmon and Vankleek Hill","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":46000,"toM":67456,"left":"eastern-ontario-farmland","right":"st-lawrence-woodlot","region":"eastern-ontario","place":"Hawkesbury road to the Quebec boundary","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

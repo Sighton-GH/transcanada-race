@@ -7,24 +7,29 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {Scene} from '@babylonjs/core/scene';
 import {FAR_TERRAIN_TILES} from './generated/far-terrain';
+import {farOffset,type FarTileInfo} from './far-tiles';
+import {eastClimate,eastGroundColour} from './far-climate';
 import type {WorldRoute} from '../world/route';
 import {sectionChainage} from '../world/route-sections';
 import type {SceneryLook} from './scenery-look';
 
 /** One coarse real elevation tile of the land beyond the streamed corridor. */
-export interface FarGrid {west:number;south:number;dLon:number;dLat:number;columns:number;rows:number;heights:Int16Array}
-export type FarTileInfo=(typeof FAR_TERRAIN_TILES.tiles)[number];
+export interface FarGrid {west:number;south:number;dLon:number;dLat:number;columns:number;rows:number;heights:Int16Array;/** 1 where the sample lies on a lake, a river or the sea (tiles beyond Banff). */water?:Uint8Array}
+export type {FarTileInfo};
 type Frame=WorldRoute['frame'];
 
 /**
- * Detailed terrain reaches about 520 m either side of the centreline on the Hope drive and up
- * to 5 km in the mountain sections to Banff (their builder's far columns). The depth-only copy
+ * Detailed terrain reaches about 520 m either side of the centreline on the Hope drive, up to
+ * 5 km in the mountain sections to Scott Lake (their builder's far columns) and 820 m on the road
+ * east of them. The depth-only copy
  * of the far land (which lets a far ridge hide the road behind it) is dropped well below ground
  * within this distance of the road, so the coarse grid never hides anything the corridor draws.
  */
 export const FAR_OCCLUDER_CLEAR_M=600;
-const WIDE_CORRIDOR=/^hwy1-(kamloops-salmon-arm|salmon-arm-revelstoke|revelstoke-golden|golden-banff)/;
-export function occluderClearM(routeId:string):number{return WIDE_CORRIDOR.test(routeId)?5300:FAR_OCCLUDER_CLEAR_M;}
+const WIDE_CORRIDOR=/^hwy1-(kamloops-salmon-arm|salmon-arm-revelstoke|revelstoke-golden|golden-banff|banff-kananaskis)/;
+const FIRST_SECTIONS=/^hwy1-(hope-cache-creek|cache-creek-kamloops)/;
+/** Far tiles are built long before the sections near them load, so this goes by the section's id, not its package (tests compare them). */
+export function occluderClearM(routeId:string):number{return WIDE_CORRIDOR.test(routeId)?5300:!routeId.startsWith('hwy1-')||FIRST_SECTIONS.test(routeId)?FAR_OCCLUDER_CLEAR_M:900;}
 /** The grid lines drawn at a step: every `step`-th sample and always the last one, which the next tile starts on. */
 export function sampleLine(count:number,step:number):number[]{
  const at:number[]=[];for(let i=0;i<count-1;i+=step)at.push(i);at.push(count-1);return at;
@@ -42,9 +47,15 @@ export function loadFarTile(info:FarTileInfo,fetcher:typeof fetch=fetch):Promise
  let p=tileLoads.get(info.url);
  if(!p){p=(async()=>{
   try{const res=await fetcher(info.url);if(!res.ok)return null;const buf=await res.arrayBuffer();if(buf.byteLength!==info.bytes)return null;
-   return {west:info.west,south:info.south,columns:info.columns,rows:info.rows,dLon:FAR_TERRAIN_TILES.dLon,dLat:FAR_TERRAIN_TILES.dLat,heights:new Int16Array(buf)};}catch{return null;}
+   return decodeFarTile(info,new Int16Array(buf));}catch{return null;}
  })();tileLoads.set(info.url,p);}
  return p;
+}
+/** A tile's samples as heights and, beyond the road to Banff, a water mask (samples on water carry FAR_TERRAIN_TILES.waterFlag). */
+export function decodeFarTile(info:FarTileInfo,samples:Int16Array):FarGrid{
+ const grid:FarGrid={west:info.west,south:info.south,columns:info.columns,rows:info.rows,dLon:FAR_TERRAIN_TILES.dLon,dLat:FAR_TERRAIN_TILES.dLat,heights:samples},flag=FAR_TERRAIN_TILES.waterFlag;
+ for(let i=0;i<samples.length;i++)if(samples[i]!>=flag/2){samples[i]!-=flag;(grid.water??=new Uint8Array(samples.length))[i]=1;}
+ return grid;
 }
 /** Distance in km from a point to a tile's box. */
 export function tileDistanceKm(info:{west:number;south:number},lat:number,lon:number):number{
@@ -79,6 +90,14 @@ export function heightOffset(grids:FarGrid|readonly FarGrid[],route:Pick<WorldRo
  diffs.sort((a,b)=>a-b);return Math.max(-45,Math.min(15,diffs[Math.floor(diffs.length/2)]!));
 }
 
+/** The road the one offset west of Banff is measured on: Horseshoe Bay to Banff, sampled as when the road ended there
+ * (to the last digit: the sampling step follows from it, and the far land there keeps its exact numbers). */
+export const MEASURED_ROAD_M=943_931.9501598917;
+
+/** Tiles from here on east (those the road to Banff does not use) are stored from a place of their own. */
+const OWN_ANCHOR_LON=-115.5;
+/** Points of the road this far apart tell which stretch of it passes a tile (a whole number of nearRoadIndex's steps). */
+const OUTLINE_M=1920;
 /** Grid points this close to the road shape the coarse ground directly over it (a cell is about 435 x 445 m). */
 const ROAD_CELL_M=700;
 /** The coarse ground is kept at least this far below the road where it passes over it. */
@@ -94,9 +113,10 @@ export interface NearRoad {
  * section by section: a joined race route has its own id, and its mountain sections draw far
  * wider land than its coastal ones.
  */
-export function nearRoadIndex(route:Pick<WorldRoute,'id'|'sample'|'length'>):(x:number,z:number)=>NearRoad{
+export function nearRoadIndex(route:Pick<WorldRoute,'id'|'sample'|'length'>,near:(chainage:number)=>boolean=()=>true):(x:number,z:number)=>NearRoad{
  const cell=5400,spacing=120,map=new Map<string,number[]>();
  for(let c=0;c<route.length+spacing;c+=spacing){
+  if(!near(c)){c=(Math.floor(c/OUTLINE_M)+1)*OUTLINE_M-spacing;continue;}
   const at=Math.min(c,route.length),s=route.sample(at),clear=Math.max(ROAD_CELL_M,occluderClearM(sectionChainage(route.id,at).routeId)),k=`${Math.floor(s.x/cell)},${Math.floor(s.z/cell)}`;
   let a=map.get(k);if(!a)map.set(k,a=[]);a.push(s.x,s.z,clear*clear,s.y);
  }
@@ -104,6 +124,18 @@ export function nearRoadIndex(route:Pick<WorldRoute,'id'|'sample'|'length'>):(x:
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){const a=map.get(`${cx+i},${cz+j}`);if(!a)continue;
    for(let p=0;p<a.length;p+=4){const dx=a[p]!-x,dz=a[p+1]!-z,d=dx*dx+dz*dz;if(d<a[p+2]!)corridor=true;if(d<ROAD_CELL_M*ROAD_CELL_M)cap=Math.min(cap,a[p+3]!-BELOW_ROAD_M);}}
   return {corridor,cap};};
+}
+
+/** The road's outline (x, z every OUTLINE_M), read once: the whole road is 5,844 km, a tile sees about 100 of them. */
+export function roadOutline(route:Pick<WorldRoute,'sample'|'length'>):Float64Array{
+ const n=Math.ceil(route.length/OUTLINE_M)+2,at=new Float64Array(n*2);
+ for(let i=0;i<n;i++){const s=route.sample(Math.min(i*OUTLINE_M,route.length));at[i*2]=s.x;at[i*2+1]=s.z;}
+ return at;
+}
+/** Whether the stretch of road holding a chainage comes within `reachM` of a place. */
+export function roadStretchNear(outline:Float64Array,x:number,z:number,reachM:number):(chainage:number)=>boolean{
+ const last=outline.length/2-1,within=(i:number)=>Math.hypot(outline[i*2]!-x,outline[i*2+1]!-z)<=reachM+OUTLINE_M;
+ return chainage=>{const i=Math.min(last,Math.floor(chainage/OUTLINE_M));return within(i)||within(Math.min(last,i+1));};
 }
 
 /** Hash noise in 0..1 for colour variation, stable per place. */
@@ -128,7 +160,8 @@ const smooth=(e0:number,e1:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-e
 /**
  * Climate along Highway 1 by longitude: the wet coast (to Hope and the lower canyon), the dry
  * interior (Lytton, Cache Creek, Kamloops), the interior wet belt (Shuswap, Monashees,
- * Selkirks) and the Rockies (east of Golden).
+ * Selkirks) and the Rockies (east of Golden). The land east of the Rockies has its own shares and
+ * colours (far-climate.ts), which take over between 115 and 114.3 W.
  */
 export function farClimate(lon:number){
  const dry=smooth(-121.75,-121.35,lon)*(1-smooth(-119.7,-119.2,lon)),rockies=smooth(-117.1,-116.8,lon),wet=Math.max(0,1-dry-rockies)*smooth(-120,-119.4,lon),coast=Math.max(0,1-dry-rockies-wet);
@@ -141,8 +174,12 @@ export function farClimate(lon:number){
  * Rockies), and snow on high ground (lower in winter, higher inland; down to the sea at Christmas). Tuned on photos of the
  * Sea-to-Sky, the Fraser Valley, the Thompson near Kamloops, Rogers Pass and Lake Louise.
  */
-export function farGroundColour(heightM:number,slope:number,variation:number,season:FarSeason='summer',lon=-123):[number,number,number]{
- if(heightM<=1.5&&slope<0.02)return [0.018,0.04,0.052];
+export function farGroundColour(heightM:number,slope:number,variation:number,season:FarSeason='summer',lon=-123,water=false):[number,number,number]{
+ if(water||heightM<=1.5&&slope<0.02)return [0.018,0.04,0.052];
+ const {east}=eastClimate(lon);if(east>0){const land=eastGroundColour(heightM,slope,variation,season,lon);if(east>=1)return land;const west=westGroundColour(heightM,slope,variation,season,lon);return [0,1,2].map(i=>west[i]!+(land[i]!-west[i]!)*east) as [number,number,number];}
+ return westGroundColour(heightM,slope,variation,season,lon);
+}
+function westGroundColour(heightM:number,slope:number,variation:number,season:FarSeason,lon:number):[number,number,number]{
  const v=variation-0.5,k=farClimate(lon),lerp=(a:number[],b:number[],t:number)=>a.map((x,i)=>x+(b[i]!-x)*Math.min(1,Math.max(0,t))) as [number,number,number];
  const mix=(coast:number,dry:number,wet:number,rockies:number)=>coast*k.coast+dry*k.dry+wet*k.wet+rockies*k.rockies;
  const field:[number,number,number]=season==='winter'||season==='christmas'?[0.09,0.085,0.06]:season==='autumn'?[0.11,0.1,0.045]:lerp([0.07+v*0.03,0.1+v*0.03,0.035],[0.15+v*0.03,0.125+v*0.02,0.07],k.dry);
@@ -166,15 +203,16 @@ export function farGroundColour(heightM:number,slope:number,variation:number,sea
 interface BuiltTile {url:string;mesh:Mesh;occluder:Mesh}
 /**
  * Far terrain: real elevations along the whole drive (Howe Sound, the North Shore, Garibaldi,
- * Cheam, Mount Baker, the Thompson hills, the Monashees, the Selkirks, the Rockies), drawn
- * beyond the streamed corridor. Tiles within FAR_REACH_KM of the camera are fetched and built
- * one per frame in the route frame; tiles left behind are dropped.
+ * Cheam, Mount Baker, the Thompson hills, the Monashees, the Selkirks, the Rockies, and the land
+ * and great lakes from there to Prince Edward Island), drawn beyond the streamed corridor. Tiles
+ * within FAR_REACH_KM of the camera are fetched and built one per frame in the route frame; tiles
+ * left behind are dropped, and so are their heights.
  */
 export class FarTerrain {
  readonly root:Mesh;private tiles=new Map<string,BuiltTile>();readonly material:StandardMaterial;readonly occluderMaterial:StandardMaterial;private readonly detail:DynamicTexture;
  private builtFrame:Frame|null=null;private builtStep=0;private builtSeason:FarSeason|null=null;private disposed=false;private enabled=true;
  private wanted:FarTileInfo[]=[];private loaded=new Map<string,FarGrid|null>();private lastPick:{x:number;z:number}|null=null;
- private job:Generator<void,void,void>|null=null;private offset:number|null=null;private road:((x:number,z:number)=>NearRoad)|null=null;
+ private job:Generator<void,void,void>|null=null;private offset:number|null=null;private outline:Float64Array|null=null;
  constructor(private readonly scene:Scene,parent:TransformNode,private readonly route:WorldRoute,readonly farLayerMask:number,readonly nearLayerMask:number,private readonly fetcher:typeof fetch=(input,init)=>fetch(input,init)){
   this.root=new Mesh('far-terrain',scene);this.root.parent=parent;this.root.isPickable=false;
   const m=new StandardMaterial('far-terrain-ground',scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.ambientColor=new Color3(1,1,1);m.backFaceCulling=true;this.material=m;
@@ -198,14 +236,15 @@ export class FarTerrain {
   if(step<=0){if(this.enabled)this.setEnabled(false);return;}
   if(!this.enabled)this.setEnabled(true);
   if(this.builtFrame!==this.route.frame||this.builtStep!==step||this.builtSeason!==season){
-   this.clear();if(this.builtFrame!==this.route.frame){this.offset=null;this.road=null;this.lastPick=null;}
+   this.clear();if(this.builtFrame!==this.route.frame){this.offset=null;this.outline=null;this.lastPick=null;}
    this.builtFrame=this.route.frame;this.builtStep=step;this.builtSeason=season;
   }
   if(!this.lastPick||Math.hypot(focus.x-this.lastPick.x,focus.z-this.lastPick.z)>4000){
    this.lastPick={x:focus.x,z:focus.z};const g=this.route.frame.toGlobal({x:focus.x,y:0,z:focus.z});
    this.wanted=tilesNear(g.lat,g.lon);const keep=new Set<string>(tilesNear(g.lat,g.lon,FAR_REACH_KM+25).map(t=>t.url));
    for(const [url,t] of this.tiles)if(!keep.has(url)){t.mesh.dispose();t.occluder.dispose();this.tiles.delete(url);this.revision++;}
-   for(const t of this.wanted)if(!this.loaded.has(t.url))void loadFarTile(t,this.fetcher).then(grid=>{this.loaded.set(t.url,grid);});
+   for(const url of this.loaded.keys())if(!keep.has(url)){this.loaded.delete(url);tileLoads.delete(url);}
+   for(const t of this.wanted)if(!this.loaded.has(t.url))void loadFarTile(t,this.fetcher).then(grid=>{if(!this.disposed)this.loaded.set(t.url,grid);});
   }
   // Build within a small time slice per frame, so crossing into new country never stalls a frame.
   const start=performance.now();
@@ -219,15 +258,19 @@ export class FarTerrain {
  private clear(){this.job=null;for(const t of this.tiles.values()){t.mesh.dispose();t.occluder.dispose();}this.tiles.clear();this.revision++;}
  private *buildTile(info:FarTileInfo,grid:FarGrid,step:number,season:FarSeason):Generator<void,void,void>{
   const frame=this.route.frame;
-  if(this.offset===null)this.offset=heightOffset([...this.loaded.values()].filter((g):g is FarGrid=>!!g),this.route);
-  this.road??=nearRoadIndex(this.route);
-  const offset=this.offset,road=this.road;
+  const measured=()=>this.offset??=heightOffset([...this.loaded.values()].filter((g):g is FarGrid=>!!g),{frame,length:Math.min(this.route.length,MEASURED_ROAD_M),sample:c=>this.route.sample(c)});
+  // Only the road that passes this tile is read, and beyond Banff the tile's points are stored from a
+  // place of its own: in the shared frame's metres they would be too large for the graphics card's numbers.
+  const spanLat=(grid.rows-1)*grid.dLat,spanLon=(grid.columns-1)*grid.dLon,centre=frame.toLocal({lat:grid.south+spanLat/2,lon:grid.west+spanLon/2,height:0}),corner=frame.toLocal({lat:grid.south,lon:grid.west,height:0});
+  const road=nearRoadIndex(this.route,roadStretchNear(this.outline??=roadOutline(this.route),centre.x,centre.z,Math.hypot(corner.x-centre.x,corner.z-centre.z)*1.05+5400));
+  const own=grid.west>=OWN_ANCHOR_LON-1e-6,snap=(v:number)=>own?Math.round(v/256)*256:0,anchor={x:snap(centre.x),y:snap(centre.y),z:snap(centre.z)};
   const columns=grid.columns,rows=grid.rows,count=columns*rows,columnAt=sampleLine(columns,step),rowAt=sampleLine(rows,step);
-  const pos=new Float32Array(count*3),lons=new Float32Array(columns),corridor=new Uint8Array(count),caps=new Float32Array(count).fill(Infinity);
+  // The tiles west of Banff round their points before normals and colours are worked out, as they always did.
+  const pos=own?new Float64Array(count*3):new Float32Array(count*3),lons=new Float32Array(columns),corridor=new Uint8Array(count),caps=new Float32Array(count).fill(Infinity);
   for(let r=0;r<rows;r++){
    const lat=grid.south+r*grid.dLat;
    for(let c=0;c<columns;c++){
-    const i=r*columns+c,lon=grid.west+c*grid.dLon,p=frame.toLocal({lat,lon,height:grid.heights[i]!+offset}),near=road(p.x,p.z);
+    const i=r*columns+c,lon=grid.west+c*grid.dLon,p=frame.toLocal({lat,lon,height:grid.heights[i]!+farOffset(info.geoid,measured,c/(columns-1),r/(rows-1))}),near=road(p.x,p.z);
     pos[i*3]=p.x;pos[i*3+1]=p.y-2;pos[i*3+2]=p.z;lons[c]=lon;corridor[i]=near.corridor?1:0;caps[i]=near.cap;
    }
    if(r%4===3)yield;
@@ -253,8 +296,8 @@ export class FarTerrain {
   const vertex=(c:number,r:number)=>{
    const i=r*columns+c;if(ids[i]!>=0)return ids[i]!;
    const x=pos[i*3]!,z=pos[i*3+2]!,y=heightOf(c,r),n=normal(c,r),id=positions.length/3;ids[i]=id;
-   positions.push(x,y,z);sunk.push(x,corridor[i]?y-600:y,z);normals.push(n[0]!,n[1]!,n[2]!);uvs.push(x/1500,z/1500);
-   const variation=noise(x/900,z/900)*0.65+noise(x/170,z/170)*0.35,col=farGroundColour(grid.heights[i]!,1-n[1]!,variation,season,lons[c]!);
+   positions.push(x-anchor.x,y-anchor.y,z-anchor.z);sunk.push(x-anchor.x,(corridor[i]?y-600:y)-anchor.y,z-anchor.z);normals.push(n[0]!,n[1]!,n[2]!);uvs.push(x/1500-Math.round(anchor.x/1500),z/1500-Math.round(anchor.z/1500));
+   const variation=noise(x/900,z/900)*0.65+noise(x/170,z/170)*0.35,col=farGroundColour(grid.heights[i]!,1-n[1]!,variation,season,lons[c]!,grid.water?.[i]===1);
    // Vertex colours are stored as display values (the standard material lights them as such).
    colours.push(Math.pow(col[0],1/2.2),Math.pow(col[1],1/2.2),Math.pow(col[2],1/2.2),1);return id;
   };
@@ -269,9 +312,9 @@ export class FarTerrain {
   }
   if(this.builtFrame!==frame||this.disposed)return;
   const name=`far-terrain-${info.south}-${info.west}`,data=new VertexData();data.positions=positions;data.normals=normals;data.colors=colours;data.uvs=uvs;data.indices=indices;
-  const mesh=new Mesh(name,this.scene);data.applyToMesh(mesh,false);mesh.parent=this.root;mesh.material=this.material;mesh.isPickable=false;mesh.layerMask=this.farLayerMask;mesh.hasVertexAlpha=false;mesh.receiveShadows=false;
+  const mesh=new Mesh(name,this.scene);data.applyToMesh(mesh,false);mesh.parent=this.root;mesh.material=this.material;mesh.isPickable=false;mesh.layerMask=this.farLayerMask;mesh.hasVertexAlpha=false;mesh.receiveShadows=false;mesh.position.set(anchor.x,anchor.y,anchor.z);
   const occluder=new Mesh(`${name}-depth`,this.scene),od=new VertexData();od.positions=sunk;od.indices=indices;od.applyToMesh(occluder,false);
-  occluder.parent=this.root;occluder.material=this.occluderMaterial;occluder.metadata={farOccluder:true};occluder.layerMask=this.nearLayerMask;occluder.isPickable=false;
+  occluder.parent=this.root;occluder.material=this.occluderMaterial;occluder.metadata={farOccluder:true};occluder.layerMask=this.nearLayerMask;occluder.isPickable=false;occluder.position.copyFrom(mesh.position);
   this.tiles.set(info.url,{url:info.url,mesh,occluder});this.revision++;
  }
  dispose(){this.disposed=true;this.clear();this.root.dispose();this.material.dispose();this.occluderMaterial.dispose();this.detail.dispose();}

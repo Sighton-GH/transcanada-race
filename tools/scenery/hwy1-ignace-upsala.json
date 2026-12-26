@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-ignace-upsala-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":48000,"zone":"shield","place":"Ignace; Bonheur and Martin","evidence":"Modelled from the Lac Seul Upland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":48000,"toM":66000,"zone":"muskeg","place":"English River lowland","evidence":"Modelled from the Lac Seul Upland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":66000,"toM":109024,"zone":"shield","place":"English River to Upsala","evidence":"Modelled from the Lac Seul Upland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { legsAreCurrent, resolveLegs } from '../scripts/race-legs.mjs';
+import { MAX_JOIN_ASIDE_M, MAX_JOIN_GAP_M, MAX_JOIN_STEP_M, joinChainage, legsAreCurrent, resolveLegs, worldRoute } from '../scripts/race-legs.mjs';
 import { stationsAreCurrent } from '../scripts/fuel-stations.mjs';
 import { plausibleProgressStep } from '../src/ai/physical-agents';
 import { FuelStop } from '../src/app/fuel-stop';
@@ -12,18 +12,29 @@ import { DIVIDED_FREEWAY_LANES } from '../src/ai/traffic';
 import { createVehicleState } from '../src/vehicles';
 import { twoWayLaneCentres, twoWayLayout, undividedSection } from '../src/world/carriageway';
 import { stationAt, stationHint, stationsForRoute, stationSection, stationStopOffsetM } from '../src/world/fuel-stations';
-import { WorldRoute, type RoutePackage } from '../src/world/route';
+import { MAX_SECTION_JOIN_STEP_M, WorldRoute, type RoutePackage } from '../src/world/route';
 
 const LEG = 'hope-cache-creek';
+/** The first seven sections, Horseshoe Bay to Banff; the rest of the country follows. */
+const TO_BANFF = ['hope', LEG, 'cache-creek-kamloops', 'kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff'];
+/** The leg list with only its first sections (resolving all of them reads every package). */
+function firstLegs(count: number) {
+  const spec = JSON.parse(readFileSync('tools/legs/highway-1-legs.json', 'utf8')); spec.legs = spec.legs.slice(0, count); spec.legs.at(-1).next = undefined;
+  return spec;
+}
 const ROUTE_FILE = 'assets/geodata/hwy1-hope-cache-creek/world/route-7a93ebd7e113db98.json';
 
 describe('G08/G14/G19 the race as one stage along Highway 1', () => {
-  it('builds the leg list from its data file, chained from Horseshoe Bay to Banff', () => {
+  it('builds the leg list from its data file, chained from Horseshoe Bay to Borden-Carleton', { timeout: 60_000 }, () => {
     expect(legsAreCurrent()).toEqual({ ok: true, errors: [] });
     expect(FIRST_LEG_ID).toBe('hope');
     const hope = legById('hope')!, canyon = legById(LEG)!;
     expect(nextLeg(hope)).toBe(canyon);
-    expect(RACE_SECTIONS.map(s => s.leg.id)).toEqual(['hope', LEG, 'cache-creek-kamloops', 'kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff']);
+    expect(RACE_SECTIONS.map(s => s.leg.id).slice(0, 7)).toEqual(TO_BANFF);
+    // Every leg is on the race, in the order each names the next, each starting in the place the one before it ends.
+    expect(RACE_SECTIONS.map(s => s.leg)).toEqual(RACE_LEGS);
+    for (let i = 1; i < RACE_LEGS.length; i++) { expect(nextLeg(RACE_LEGS[i - 1]!)).toBe(RACE_LEGS[i]); expect(RACE_LEGS[i]!.from).toBe(RACE_LEGS[i - 1]!.to); }
+    expect(RACE_LEGS.at(-1)).toMatchObject({ id: 'aulac-borden-carleton', to: 'Borden-Carleton' });
     expect(hope.servedAt).toBe('/world/');
     expect(canyon).toMatchObject({ routeId: 'hwy1-hope-cache-creek-dev-v1', servedAt: '/world/legs/hope-cache-creek/', from: 'Hope', to: 'Cache Creek', road: 'two-way', heading: 'north' });
     // Each later leg starts where the one before it is scored (the Hope line at Douglas Street).
@@ -43,29 +54,35 @@ describe('G08/G14/G19 the race as one stage along Highway 1', () => {
     // before it, and the packages' own lengths drift from national chainage by up to about 20 m.
     expect(canyon!.offsetM).toBe(canyon!.leg.nationalChainageOffsetM); expect(thompson!.offsetM).toBe(thompson!.leg.nationalChainageOffsetM);
     for (const section of RACE_SECTIONS.slice(4)) {
-      const before = RACE_SECTIONS[RACE_SECTIONS.indexOf(section) - 1]!;
+      const at = RACE_SECTIONS.indexOf(section), before = RACE_SECTIONS[at - 1]!;
       expect(Math.abs(section.startM - (before.offsetM + before.leg.lengthM))).toBeLessThan(1.5);
-      expect(Math.abs(section.offsetM - section.leg.nationalChainageOffsetM)).toBeLessThan(25);
+      // Beyond Banff the national figures have gaps and overlaps of their own (up to 1.2 km); the race adds up its sections.
+      if (at < 7) expect(Math.abs(section.offsetM - section.leg.nationalChainageOffsetM)).toBeLessThan(25);
     }
     expect(last.endM).toBeCloseTo(last.offsetM + last.leg.lengthM, 3);
-    expect(last.endM / 1000).toBeCloseTo(943.9, 0);
+    expect(RACE_SECTIONS[6]!.endM / 1000).toBeCloseTo(943.9, 0); expect(last.endM / 1000).toBeCloseTo(5845, 0);
     expect(raceSectionAt(171_274).leg.id).toBe('hope'); expect(raceSectionAt(171_275).leg.id).toBe(LEG); expect(raceSectionAt(440_000).leg.id).toBe('cache-creek-kamloops'); expect(raceSectionAt(900_000).leg.id).toBe('golden-banff');
     expect(() => raceSections([{ ...hope!.leg, next: 'hope' }])).toThrow(/loop/);
   });
 
-  it('runs the race to Banff with every place on the way, the old stage ends included, as checkpoints', () => {
+  it('runs the race to Borden-Carleton with every place on the way, the old stage ends included, as checkpoints', () => {
     const places = racePlaces(), finish = raceFinish();
-    expect(places.map(p => p.name)).toEqual(['Hope', 'Yale', 'Boston Bar', 'Lytton', 'Spences Bridge', 'Cache Creek', 'Walhachin', 'Savona', 'Kamloops',
+    expect(places.map(p => p.name).slice(0, 27)).toEqual(['Hope', 'Yale', 'Boston Bar', 'Lytton', 'Spences Bridge', 'Cache Creek', 'Walhachin', 'Savona', 'Kamloops',
       'Monte Creek', 'Pritchard', 'Chase', 'Sorrento', 'Salmon Arm', 'Salmon Arm east', 'Sicamous', 'Eagle Pass', 'Revelstoke', 'Revelstoke east',
-      'Rogers Pass', 'Golden', 'Golden east', 'Field', 'Kicking Horse Pass', 'Lake Louise', 'Castle Junction']);
+      'Rogers Pass', 'Golden', 'Golden east', 'Field', 'Kicking Horse Pass', 'Lake Louise', 'Castle Junction', 'Banff']);
+    // Each section's end is a checkpoint on the way to the next one.
+    for (const { leg } of RACE_SECTIONS.slice(0, -1)) expect(places.some(p => p.name === (leg.finish.kind === 'line' ? leg.finish.name : leg.to)), leg.id).toBe(true);
     for (let i = 1; i < places.length; i++) expect(places[i]!.startM).toBeGreaterThan(places[i - 1]!.startM + 1000);
     expect(places[0]!.startM).toBe(RACE_SECTIONS[1]!.startM);
     expect(places[1]!.startM / 1000).toBeCloseTo(171.3 + 23.4, 0);
-    expect(finish).toMatchObject({ name: 'Banff', detail: 'Banff Avenue, exit 69', legId: 'golden-banff' });
-    expect(finish.chainageM / 1000).toBeCloseTo(806.29 + 137.37, 1);
+    expect(finish).toMatchObject({ name: 'Borden-Carleton', legId: 'aulac-borden-carleton' });
+    expect(finish.chainageM).toBeLessThan(RACE_SECTIONS.at(-1)!.endM - 150); expect(finish.chainageM).toBeGreaterThan(RACE_SECTIONS.at(-1)!.endM - 1500); expect(finish.chainageM / 1000).toBeCloseTo(5843.6, 1);
+    // The line at Banff Avenue, exit 69, that the race used to end at.
+    expect(places[26]!.startM / 1000).toBeCloseTo(806.29 + 137.37, 1);
     const meta = raceMetadata({ id: 'x', hash: 'h', lengthM: 1, availableLengthM: 1, complete: false }, 100);
-    expect(meta).toMatchObject({ region: 'Coastal British Columbia', trafficLanes: DIVIDED_FREEWAY_LANES, chapters: [{ id: 'canyon-run', startM: RACE_SECTIONS[1]!.startM + 1 }] });
-    expect(meta.placeCheckpoints).toHaveLength(26);
+    expect(meta).toMatchObject({ region: 'Coastal British Columbia', trafficLanes: DIVIDED_FREEWAY_LANES, chapters: RACE_SECTIONS.filter(s => s.leg.chapter).map(s => ({ id: s.leg.chapter, startM: s.startM + 1 })) });
+    expect(meta.chapters![0]).toEqual({ id: 'canyon-run', startM: RACE_SECTIONS[1]!.startM + 1 });
+    expect(meta.placeCheckpoints).toHaveLength(places.length);
     const canyon = raceMetadata({ id: 'x', hash: 'h', lengthM: 1, availableLengthM: 1, complete: false }, 200_000);
     expect(canyon).toMatchObject({ region: 'Interior British Columbia', trafficLanes: twoWayLanes(legById(LEG)!) });
     expect(canyon.roadSpeedMps).toBeCloseTo(25, 6);
@@ -88,7 +105,7 @@ describe('G08/G14/G19 the race as one stage along Highway 1', () => {
     const canyon = legById(LEG)!, thompson = legById('cache-creek-kamloops')!;
     expect(nextLeg(canyon)).toBe(thompson);
     expect(nextLeg(thompson)?.id).toBe('kamloops-salmon-arm');
-    expect(nextLeg(legById('golden-banff')!)).toBeUndefined();
+    expect(nextLeg(legById('golden-banff')!)?.id).toBe('banff-kananaskis'); expect(nextLeg(RACE_LEGS.at(-1)!)).toBeUndefined();
     expect(thompson).toMatchObject({ routeId: 'hwy1-cache-creek-kamloops-dev-v1', servedAt: '/world/legs/cache-creek-kamloops/', from: 'Cache Creek', to: 'Kamloops', road: 'two-way' });
     // It starts where the Hope to Cache Creek leg's package ends (the knot past the Highway 97 junction).
     expect(thompson.nationalChainageOffsetM).toBeCloseTo(canyon.nationalChainageOffsetM + canyon.lengthM, 0);
@@ -109,7 +126,7 @@ describe('G08/G14/G19 the race as one stage along Highway 1', () => {
   });
 
   it('refuses a leg list with a broken chain, an unknown survey item or a finish without run-out', () => {
-    const spec = JSON.parse(readFileSync('tools/legs/highway-1-legs.json', 'utf8'));
+    const spec = firstLegs(3);
     const broken = structuredClone(spec); broken.legs[0].next = 'kamloops';
     expect(resolveLegs(broken).errors.join('\n')).toMatch(/next must name another leg/);
     const unknown = structuredClone(spec); unknown.legs[1].places[2].survey.name = 'Nowhere junction';
@@ -121,6 +138,34 @@ describe('G08/G14/G19 the race as one stage along Highway 1', () => {
     const tight = structuredClone(spec); tight.legs[1].finish = { ...tight.legs[1].finish, survey: undefined, geo: { lat: 50.8164, lon: -121.3234 } };
     const errors = resolveLegs(tight).errors.join('\n');
     expect(errors).toMatch(/run-out|from the leg/);
+  });
+
+  it('refuses a leg that does not start on the road before it, or that the road before it does not reach', () => {
+    // What the script lets through, the game takes: the same step at a join, and no gap (raceSections).
+    expect(MAX_JOIN_STEP_M).toBe(MAX_SECTION_JOIN_STEP_M);
+    expect(() => raceSections([RACE_LEGS[0]!, { ...RACE_LEGS[1]!, joinOffsetM: RACE_LEGS[0]!.lengthM + MAX_JOIN_GAP_M + .005 }])).toThrow(/does not reach/);
+    expect(() => raceSections([RACE_LEGS[0]!, { ...RACE_LEGS[1]!, next: undefined, joinOffsetM: RACE_LEGS[0]!.lengthM + MAX_JOIN_GAP_M - .005 }])).not.toThrow();
+    // The national chainage is kept where it agrees with the road, but never past the end of the road before.
+    expect(joinChainage(1000, 1001.5, 1090)).toBe(1001.5); expect(joinChainage(1000, 1003, 1090)).toBe(1000);
+    expect(joinChainage(1000, 1001.5, 1000)).toBe(1000); expect(joinChainage(1000, 998.5, 1000)).toBe(998.5);
+
+    const spec = firstLegs(3), whole = resolveLegs(spec);
+    expect(whole.errors).toEqual([]);
+    interface Point { lat: number; lon: number; chainage: number }
+    /** The errors with the second leg's road changed. */
+    const having = (change: (points: Point[]) => Point[]) => resolveLegs(spec, leg => {
+      const world = worldRoute(leg.world); return leg.id === LEG ? { ...world, route: { ...world.route, points: change(world.route.points) } } : world;
+    }).errors.join('\n');
+    // Its last points left out: the next leg starts past its end.
+    const points = worldRoute(spec.legs[1].world).route.points as Point[], end = points.at(-1)!.chainage, cut = (shortM: number) => (list: Point[]) => {
+      const kept = list.filter(p => p.chainage < end - shortM), a = kept.at(-1)!, b = list[kept.length]!, t = (end - shortM - a.chainage) / (b.chainage - a.chainage);
+      return [...kept, { ...a, lat: a.lat + (b.lat - a.lat) * t, lon: a.lon + (b.lon - a.lon) * t, chainage: end - shortM }];
+    };
+    expect(having(cut(30))).toMatch(/legs\[2\].*the leg before it does not reach its start \((29|30)\.\d m short; at most 8 m\)/);
+    expect(having(cut(3))).not.toMatch(/legs\[2\]/);
+    // Moved to the side by more than a join can be bent.
+    const aside = (metres: number) => (list: Point[]) => list.map(p => ({ ...p, lat: p.lat + metres / 111_200 }));
+    expect(having(aside(40))).toMatch(new RegExp(`legs\\[2\\] does not start on the road of the leg before it \\(\\d+ m off; at most ${MAX_JOIN_ASIDE_M} m\\)`));
   });
 
   it('serves a later leg from its own folder without touching other requests', async () => {
@@ -139,14 +184,14 @@ describe('G08/G14/G19 the race as one stage along Highway 1', () => {
     expect(raceHud(hopeM + 200)).toMatchObject({ place: 'Hope', checkpoint: 'NEXT · YALE 23.2 KM' });
     expect(raceHud(hopeM + 70_000)).toMatchObject({ eyebrow: 'FRASER CANYON', place: 'Boston Bar', objective: expect.stringContaining('to Lytton') });
     const finish = raceFinish().chainageM;
-    expect(raceHud(finish - 5_000).checkpoint).toBe('FINISH · BANFF 5.0 KM');
-    expect(raceHud(finish + 10).checkpoint).toBe('FINISH · BANFF');
+    expect(raceHud(finish - 1_000).checkpoint).toBe('FINISH · BORDEN-CARLETON 1.0 KM');
+    expect(raceHud(finish + 10).checkpoint).toBe('FINISH · BORDEN-CARLETON');
   });
 
   it('records each place once, between the 10 km checkpoints, as validated progress passes it', () => {
     const places = racePlaces().map(p => ({ id: p.id, name: p.name, startM: p.startM }));
     const state = createCampaign({ carId: 'atlas-v16', mode: 'free-drive' });
-    const route: RouteMetadata = { id: 'race', hash: 'h', lengthM: 944_000, availableLengthM: 944_000, complete: false, placeCheckpoints: places };
+    const route: RouteMetadata = { id: 'race', hash: 'h', lengthM: RACE_SECTIONS.at(-1)!.endM, availableLengthM: RACE_SECTIONS.at(-1)!.endM, complete: false, placeCheckpoints: places };
     const yale = places[1]!.startM;
     state.progressM = state.validatedProgressM = yale - 30;
     const ids: string[] = [];

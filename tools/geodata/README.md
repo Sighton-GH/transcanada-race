@@ -2,6 +2,15 @@
 
 These tools build and validate actual licensed geographic input. The packaged first section is a development excerpt; it is not the full TransCanada campaign. No runtime third-party data requests are necessary.
 
+## Surveys of the road beyond Banff
+
+`python tools/geodata/build_east_corridor.py check` works out the corridor surveys
+and stage files of the 40 sections from Banff to Borden-Carleton and the eastbound
+line again, and compares them with the committed ones. `build` writes them. It needs
+numpy only and no network: the map and place-name answers it reads are kept in
+`east_corridor/sources`. Inputs, dates and checksums:
+[data provenance](../../docs/DATA-PROVENANCE.md), "Making the surveys again".
+
 ## Plan and batch the Hope corridor
 
 Use the pinned exposed-road batch and the

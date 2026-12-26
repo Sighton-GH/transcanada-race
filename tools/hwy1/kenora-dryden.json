@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "kenora-dryden",
+ "order": 20,
+ "continues": "ontario-kenora",
+ "title": "Kenora to Dryden",
+ "place": "Margach, Rimstad, Pine, Edison, Gunne, Oxdrift, Dryden",
+ "candidate": {
+  "startM": 2610399.22156493,
+  "endNearM": 2751595.8566904156,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-kenora-dryden.json",
+ "vegetation": "tools/vegetation/hwy1-kenora-dryden.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

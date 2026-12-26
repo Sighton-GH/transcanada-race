@@ -23,16 +23,32 @@ const cache = new WeakMap<WorldRoute, PassingZones>();
 
 export function passingZones(route: WorldRoute): PassingZones {
   let zones = cache.get(route);
-  if (!zones) cache.set(route, zones = findZones(route));
+  if (!zones) {
+    const blocks = new Map<number, Sides>(), side = (which: keyof Sides) => (chainage: number) => {
+      const cell = Math.floor(chainage / PASSING_CELL_M + 1e-6), index = Math.floor(cell / BLOCK_CELLS);
+      let block = blocks.get(index);
+      if (!block) blocks.set(index, block = findZones(route, index * BLOCK_CELLS));
+      return !block[which][cell - index * BLOCK_CELLS];
+    };
+    cache.set(route, zones = { ours: side('ours'), theirs: side('theirs') });
+  }
   return zones;
 }
 
-function findZones(route: WorldRoute): PassingZones {
-  const n = Math.floor(route.length / PASSING_CELL_M) + 1, ahead = PASSING_SIGHT_M / PASSING_CELL_M;
+interface Sides { ours: Uint8Array; theirs: Uint8Array }
+/** Zones are found for this many cells (12 km) at a time, when something first asks: the race road has 487,000 of them. */
+const BLOCK_CELLS = 1024;
+/** Sight ahead and behind, then the shortest zone: nothing further away changes a cell. */
+const MARGIN_CELLS = Math.ceil(PASSING_SIGHT_M / PASSING_CELL_M) + Math.ceil(MIN_PASSING_ZONE_M / PASSING_CELL_M) + 2;
+
+/** Where passing is allowed in the block starting at a cell of the route. */
+function findZones(route: WorldRoute, blockCell: number): Sides {
+  const cells = Math.floor(route.length / PASSING_CELL_M) + 1, first = Math.max(0, blockCell - MARGIN_CELLS), ahead = PASSING_SIGHT_M / PASSING_CELL_M;
+  const n = Math.max(0, Math.min(cells, blockCell + BLOCK_CELLS + MARGIN_CELLS) - first);
   const x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), plain = new Uint8Array(n);
   const joins = route.data.sectionJoins ?? [];
   for (let i = 0; i < n; i++) {
-    const s = i * PASSING_CELL_M;
+    const s = (first + i) * PASSING_CELL_M;
     if (!route.undividedAt(s)) continue;
     const p = route.sample(s);
     x[i] = p.x; y[i] = p.y; z[i] = p.z;
@@ -57,6 +73,5 @@ function findZones(route: WorldRoute): PassingZones {
     if (j > i && (j - i) * PASSING_CELL_M < MIN_PASSING_ZONE_M) side.fill(0, i, j);
     i = Math.max(j, i + 1);
   }
-  const solid = (side: Uint8Array) => (chainage: number) => !side[Math.floor(chainage / PASSING_CELL_M + 1e-6)];
-  return { ours: solid(ours), theirs: solid(theirs) };
+  return { ours: ours.slice(blockCell - first, blockCell - first + BLOCK_CELLS), theirs: theirs.slice(blockCell - first, blockCell - first + BLOCK_CELLS) };
 }

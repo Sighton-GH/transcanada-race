@@ -1,10 +1,17 @@
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
 import { readBoundedBytes } from './bounded-bytes';
-import { HOPE_ROUTE_ID, applyHopeLaneSections, hopeOppositeExcluded } from './highway-lanes';
+import { HOPE_ROUTE_ID, applyHopeLaneSections } from './highway-lanes';
 import { smoothCentreline, taperWidths, type SmoothingReport } from './centreline-smoothing';
 import { EASED_SCALE_TOLERANCE, easeCentreline, type EasingReport } from './centreline-easing';
-import { JOIN_BLEND_M, JOIN_TURN_M } from './route-sections';
+import { JOIN_BLEND_M, JOIN_TURN_M, indexAt, joinRollRise, type JoinBend } from './route-sections';
+import { joinedFrame, mapInto, type FrameLike } from './drive-frame';
+import { openingLengthM, widthTaperM, MAX_OPENING_M } from './carriageway-opening';
+import { corridorGapM } from './section-corridor';
+import { registerSection, type SectionCorridorData } from './section-registry';
+import type { RoadLine } from './road-line';
+import { SectionProfile, HOPE_SCORING_CHAINAGE_M, type SectionRules } from './section-profile';
+export { HOPE_SCORING_CHAINAGE_M, MEDIAN_OPENING_M } from './section-profile';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
   width: number;
@@ -51,6 +58,8 @@ export interface RoutePackage {
   eased?: boolean;
   /** Where a divided package hands over to a two-way road: its median closes over the MEDIAN_OPENING_M before this chainage. */
   undividedFromM?: number;
+  /** Sections beyond Banff: median widths, open roadsides and the like, built from the section's own survey. */
+  corridor?: SectionCorridorData;
 }
 export interface WorldAssetDescriptor { url: string; sha256: string; bytes: number }
 export interface PackageDescriptor extends WorldAssetDescriptor { id: string; startChainage: number; endChainage: number }
@@ -75,10 +84,7 @@ export const MAX_WORLD_PACKAGE_BYTES = 25 * 1024 * 1024;
 export const MAX_SECTION_JOIN_STEP_M = 8;
 /** Scale tolerance over the first JOIN_BLEND_M of a section, where its line bends a few metres sideways onto the section before it and turns onto its last bearing (at Cache Creek 14 degrees and 8 m on a bend, which changes its length by up to 6%). */
 export const MAX_JOIN_BLEND_SCALE = .07;
-/** Length over which a two-way road's edges and centre line open into a divided carriageway's. */
-export const MEDIAN_OPENING_M = 100;
 export const MAX_CHAPTER_INDEX_BYTES = 512 * 1024;
-export const HOPE_SCORING_CHAINAGE_M = 171274.7337128037;
 export const HOPE_COLLISION_CAP_M = HOPE_SCORING_CHAINAGE_M + 90;
 const HOPE_WATER_AVENUE_APPROACH = 'NRN_BC_14_0_ROADSEG:4de9c5fe968311d99c9f000ea65e52d8:11089:0';
 const HOPE_WATER_AVENUE_RUNOUT = 'NRN_BC_14_0_ROADSEG:ba12fc14968311d99c9f000ea65e52d8:2186:0';
@@ -86,8 +92,10 @@ const HOPE_DOUGLAS_KNOT = { lat: 49.38084916925842, lon: -121.44609833030665 };
 const HORSESHOE_BAY_KNOT = { lat: 49.37332865898518, lon: -123.27204873213584 };
 function validSha256(value: string): boolean { return typeof value === 'string' && /^[a-f0-9]{64}$/.test(value); }
 function validPackageBytes(bytes: number): boolean { return Number.isSafeInteger(bytes) && bytes > 0 && bytes <= MAX_WORLD_PACKAGE_BYTES; }
-function validPackageDescriptor(descriptor: WorldAssetDescriptor): boolean {
-  return !!descriptor && typeof descriptor.url === 'string' && /^\/world\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) && !descriptor.url.includes('..') && validSha256(descriptor.sha256) && validPackageBytes(descriptor.bytes);
+/** The same-origin folders packages are served from: the road's under /world/, the corner map's under /map/. */
+export type PackageFolder = 'world' | 'map';
+function validPackageDescriptor(descriptor: WorldAssetDescriptor, folder: PackageFolder = 'world'): boolean {
+  return !!descriptor && typeof descriptor.url === 'string' && /^\/[a-z]+\/[a-zA-Z0-9_./-]+$/.test(descriptor.url) && descriptor.url.startsWith(`/${folder}/`) && !descriptor.url.includes('..') && validSha256(descriptor.sha256) && validPackageBytes(descriptor.bytes);
 }
 export type DevelopmentWorld = 'hope-preview';
 export function validateWorldManifest(m: WorldManifest, development?: DevelopmentWorld): void {
@@ -184,20 +192,33 @@ export function validateRoute(data: RoutePackage): void {
     if (endpoint.chainage !== 0 || geodesicDistance(endpoint, start) > .001 || Math.abs(endpoint.height - start.height) > .001 || Math.abs(endpoint.width - start.width) > .001) throw new Error('Starting approach does not meet canonical start');
   }
 }
-/** One section of a joined race route: a world package's own route, which stays in its own
- * package frame (only its chainage-based corridor rules are asked of it here). */
+/** One section of a joined race route: the corridor rules of a world package, by its own chainage. They are
+ * the package's own route where it is loaded, or what the race index knows of it (src/race/open-race-world.ts). */
 export interface WorldRouteSection {
-  readonly route: WorldRoute;
+  readonly route: SectionRules;
   /** Joined chainage where the section starts and ends. */
   readonly startM: number;
   readonly endM: number;
   /** Joined chainage of the section route's own chainage zero. */
   readonly offsetM: number;
+  /** What the road is level to, which is the package's own frame, and how its start is bent (`levelRise`). */
+  readonly level?: { readonly origin: Readonly<Geodetic>; readonly joinBend?: JoinBend | null };
+  /** Beyond Banff: a package with its own corridor data. */
+  readonly corridor?: boolean;
 }
+/** Spacing of the places where `levelRise` works out how a package's level leans in the race's frame; it changes by less than a millimetre a metre out between two. */
+const LEVEL_STEP_M = 1000;
 /** Canonical route remains geographic. Local coordinates may be rebuilt on rebasing. */
-export class WorldRoute {
-  points: RoutePoint[];
-  frame: LocalFrame;
+export class WorldRoute implements SectionRules {
+  /** Every station as an object. A joined route opened from its baked line (`line`) has none until something asks
+   * for them all, which only tests and tools do. */
+  get points(): RoutePoint[] { return this.list ??= this.line!.points(this.frame); }
+  set points(points: RoutePoint[]) { this.list = points; }
+  private list: RoutePoint[] | null;
+  /** The baked line of a joined route. */
+  readonly line: RoadLine | null;
+  /** The frame `points` are in: a package's own tangent frame, or the race's (src/world/drive-frame.ts) on a joined route. */
+  frame: FrameLike;
   readonly length: number;
   readonly id: string;
   readonly title: string;
@@ -219,101 +240,127 @@ export class WorldRoute {
    * belong to one package (the other carriageway, divided spans) are asked of its section.
    */
   readonly sections: readonly WorldRouteSection[];
-  constructor(data: RoutePackage, source?: WorldRoute, sections: readonly WorldRouteSection[] = []) {
-    validateRoute(data);
+  /** The carriageway rules of a single package. */
+  private readonly profile: SectionProfile;
+  constructor(data: RoutePackage, source?: WorldRoute, sections: readonly WorldRouteSection[] = [], line: RoadLine | null = null) {
+    // A baked line was checked as a route when it was made (src/race/bake.ts).
+    if (!line) validateRoute(data);
     this.sections = Object.freeze([...sections]);
-    this.data = structuredClone(data);
-    this.frame = new LocalFrame(data.origin);
-    this.points = this.localPoints();
-    this.length = this.points[this.points.length - 1]!.chainage;
-    const end = this.points.at(-1)!;
+    this.line = line;
+    this.data = line ? { ...data } : structuredClone(data);
+    if (line) Object.defineProperty(this.data, 'points', { enumerable: true, get: () => this.points });
+    this.frame = this.sections.length ? joinedFrame(data.origin) : new LocalFrame(data.origin);
+    this.list = line ? null : this.localPoints();
+    const end = this.pointAt(this.pointCount - 1);
+    this.length = end.chainage;
     this.endsAtHope = end.sourceId === HOPE_WATER_AVENUE_RUNOUT && geodesicDistance(end, HOPE_DOUGLAS_KNOT) < 100;
     this.id = data.id; this.title = data.title; this.fullRouteComplete = data.fullRouteComplete; this.undivided = data.undivided === true; this.elevationStatus = data.elevationStatus;
     this.source = source ?? this;
+    const own = this.data, length = this.length;
+    this.profile = new SectionProfile({ id: data.id, length, undivided: this.undivided, get dividedSpans() { return own.dividedSpans; }, get undividedFromM() { return own.undividedFromM; }, corridor: own.corridor,
+      structureAt: chainage => this.sample(chainage).structure, openingOf: span => this.openingOf(span) });
+    // The lookups by route id (medians.ts, corridor-ground.ts) read a section's corridor data here, on the page and in the tile worker alike.
+    if (data.corridor) registerSection(data.id, { corridor: this.data.corridor });
   }
+  /** The carriageway rules (SectionProfile): on a joined race route, those of the section under the chainage. */
+  hasOppositeCarriageway(chainage: number): boolean { const s = this.ruled(chainage); return s ? s.route.hasOppositeCarriageway(chainage - s.offsetM) : this.profile.hasOppositeCarriageway(chainage); }
+  twoWayAt(chainage: number): boolean { const s = this.ruled(chainage); return s ? s.route.twoWayAt(chainage - s.offsetM) : this.profile.twoWayAt(chainage); }
+  undividedAt(chainage: number): boolean { const s = this.ruled(chainage); return s ? s.route.undividedAt(chainage - s.offsetM) : this.profile.undividedAt(chainage); }
+  dividedShare(chainage: number): number { const s = this.ruled(chainage); return s ? s.route.dividedShare(chainage - s.offsetM) : this.profile.dividedShare(chainage); }
+  private ruled(chainage: number): WorldRouteSection | undefined { return this.sections.length ? this.sectionAt(chainage) : undefined; }
+  private openings: Map<number, readonly [number, number]> | undefined;
   /**
-   * Whether the other direction's carriageway is drawn beside this one (modelled, see
-   * docs/DATA-PROVENANCE.md). Highway 1 is divided from Horseshoe Bay to Hope; the NRN
-   * package carries one centreline, so the other side is mirrored across the median
-   * barrier. Drawn through the Hope route's tunnels (twin bores); not on the Water Avenue run-out past the finish, or where
-   * tools/corridor/hope-highway-1.json excludes it. On the undivided Highway 1 legs beyond
-   * Hope, only in their dividedSpans (outside tunnels).
+   * Beyond Banff: the lengths over which a divided span opens at its start and closes at its end (0
+   * where it runs on into the next package). Long enough for the other direction's traffic to move
+   * across at highway speed, and for the lanes added or dropped there (carriageway-opening.ts).
    */
-  hasOppositeCarriageway(chainage: number): boolean {
-    if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.hasOppositeCarriageway(chainage - s.offsetM); }
-    if (this.undivided) return !this.undividedAt(chainage) && this.sample(chainage).structure !== 'tunnel';
-    // Divided Highway 1 keeps both directions through its tunnels: the Cassiar Tunnel is a twin
-    // box with a bore for each (src/world/highway-structures.ts), and the short NRN 'tunnel'
-    // near Langley is a railway bridge over both carriageways.
-    return this.id === HOPE_ROUTE_ID && chainage <= HOPE_SCORING_CHAINAGE_M && !hopeOppositeExcluded(chainage);
-  }
-  /**
-   * Whether this chainage lies on a two-way (undivided) package, as `undivided` says of a whole
-   * package: the Highway 1 legs beyond Hope, their divided spans included. On a joined race
-   * route, the package of the section under the chainage.
-   */
-  twoWayAt(chainage: number): boolean {
-    if (this.sections.length) return this.sectionAt(chainage).route.undivided;
-    return this.undivided;
-  }
-  /** Whether both directions share the one roadway here (RoutePackage.undivided, except its dividedSpans). */
-  undividedAt(chainage: number): boolean {
-    if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.undividedAt(chainage - s.offsetM); }
-    return this.undivided && !this.dividedSpanAt(chainage);
-  }
-  /** The divided span at a chainage. A span that stops within a metre of the package's end includes the end row. */
-  private dividedSpanAt(chainage: number): [number, number] | undefined {
-    return this.data.dividedSpans?.find(([from, to]) => chainage >= from && (chainage <= to || to > this.length - 1));
-  }
-  /**
-   * How far the road has opened from a two-way road (0) into a divided carriageway (1): eased over
-   * MEDIAN_OPENING_M inside each end of a divided span, except where the span runs to the end of
-   * its package (the next one carries on divided).
-   */
-  dividedShare(chainage: number): number {
-    if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.dividedShare(chainage - s.offsetM); }
-    const eased = (m: number) => { const t = Math.max(0, Math.min(1, m / MEDIAN_OPENING_M)); return t * t * (3 - 2 * t); };
-    if (!this.undivided) return this.data.undividedFromM === undefined ? 1 : eased(this.data.undividedFromM - chainage);
-    const span = this.dividedSpanAt(chainage);
-    if (!span) return 0;
-    return eased(Math.min(span[0] < 1 ? MEDIAN_OPENING_M : chainage - span[0], span[1] > this.length - 1 ? MEDIAN_OPENING_M : span[1] - chainage));
+  openingOf(span: readonly [number, number]): readonly [number, number] {
+    let lengths = this.openings?.get(span[0]);
+    if (!lengths) {
+      const limit = Math.min(MAX_OPENING_M, (span[1] - span[0]) / 2), length = (at: number, into: number) => {
+        const widthAt = (d: number) => this.sample(at + into * d).width, taper = widthTaperM(widthAt, limit), settled = Math.min(limit, Math.max(taper, 300));
+        return Math.min(limit, Math.max(taper, openingLengthM(widthAt(settled), corridorGapM(this.data.corridor!, at + into * settled))));
+      };
+      lengths = [span[0] < 1 ? 0 : length(span[0], 1), span[1] > this.length - 1 ? 0 : length(span[1], -1)];
+      (this.openings ??= new Map()).set(span[0], lengths);
+    }
+    return lengths;
   }
   /** The section holding a joined chainage (a section's end belongs to the next one). A single
    * package is its own only section. */
   sectionAt(chainage: number): WorldRouteSection {
     if (!this.sections.length) return { route: this, startM: 0, endM: this.length, offsetM: 0 };
-    for (let i = this.sections.length - 1; i > 0; i--) if (chainage >= this.sections[i]!.startM) return this.sections[i]!;
-    return this.sections[0]!;
+    return this.sections[indexAt(this.sections, chainage)]!;
   }
+  /** A single package's rigid frame. A joined route has none: its frame is not rigid east of Banff. */
+  get packageFrame(): LocalFrame {
+    if (!(this.frame instanceof LocalFrame)) throw new Error('A joined route has no rigid frame');
+    return this.frame;
+  }
+  /**
+   * How much higher than the centreline the road stands `lateralM` to its right, in this route's frame. A package's
+   * other carriageway is built at the height of this one in the package's own frame, and the race's frame leans from
+   * that: up to 2.6 degrees before Hope, where the other carriageway is up to 28 m to the side (1.1 m), and up to
+   * 3.6 degrees beyond Banff, where it is 20 to 85 m to the side (3 m). Always 0 for a package by itself.
+   */
+  levelRise(at: Pick<RouteSample, 'chainage' | 'heading'>, lateralM: number): number {
+    const section = this.ruled(at.chainage);
+    if (!section?.level) return 0;
+    const steps = Math.max(0, at.chainage - section.startM) / LEVEL_STEP_M, k = Math.floor(steps), a = this.leanAt(section, k), b = this.leanAt(section, k + 1), t = steps - k;
+    const lean = Math.cos(at.heading) * (a.x + (b.x - a.x) * t) - Math.sin(at.heading) * (a.z + (b.z - a.z) * t);
+    return lean * lateralM + (section.level.joinBend ? joinRollRise(section.level.joinBend, at.chainage - section.startM, lateralM) : 0);
+  }
+  private readonly leans = new Map<WorldRouteSection, Array<{ x: number; z: number }>>();
+  /** Rise of a package's level per metre along this frame's x and z, `k` steps into its section. */
+  private leanAt(section: WorldRouteSection, k: number): { x: number; z: number } {
+    let list = this.leans.get(section);
+    if (!list) this.leans.set(section, list = []);
+    if (!list[k]) {
+      const own = new LocalFrame(section.level!.origin), m = mapInto(own, this.frame, Infinity).rotationAt(own.toLocal(this.sample(Math.min(section.endM, section.startM + k * LEVEL_STEP_M))));
+      list[k] = { x: -m[1] / m[4], z: -m[7] / m[4] };
+    }
+    return list[k]!;
+  }
+  /** Number of stations, and one of them, without making the rest. */
+  get pointCount(): number { return this.list ? this.list.length : this.line!.count; }
+  pointAt(i: number): RoutePoint { return this.list ? this.list[i]! : this.line!.point(i, this.frame); }
+  private chainageAt(i: number): number { return this.list ? this.list[i]!.chainage : this.line!.chainage[i]!; }
+  /** Index of the first station at or beyond a chainage (`pointCount` past the end). */
+  firstPointFrom(chainage: number): number {
+    let low = 0, high = this.pointCount;
+    while (low < high) { const mid = (low + high) >>> 1; if (this.chainageAt(mid) < chainage) low = mid + 1; else high = mid; }
+    return low;
+  }
+  structureOf(i: number): RouteCoordinate['structure'] { return this.list ? this.list[i]!.structure : this.line!.structureOf(i); }
   private localPoints(): RoutePoint[] { return this.data.points.map(p => ({ ...p, ...this.frame.toLocal(p) })); }
   /** Caller must atomically rebase every scene/physics entity using oldFrame->global->newFrame. */
   rebase(origin: Geodetic): { oldFrame: LocalFrame; newFrame: LocalFrame } {
-    const oldFrame = this.frame;
-    this.frame = new LocalFrame(origin); this.points = this.localPoints();
+    const oldFrame = this.packageFrame, newFrame = new LocalFrame(origin);
+    this.frame = newFrame; this.points = this.localPoints();
     if (this.source !== this) this.source.rebase(origin);
-    return { oldFrame, newFrame: this.frame };
+    return { oldFrame, newFrame };
   }
   sample(chainage: number): RouteSample {
     if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
-    const s = Math.max(this.points[0]!.chainage, Math.min(chainage, this.length));
-    let low = 0, high = this.points.length - 1;
-    while (high - low > 1) { const mid = (low + high) >>> 1; if (this.points[mid]!.chainage <= s) low = mid; else high = mid; }
-    const a = this.points[low]!, b = this.points[high]!, t = (s - a.chainage) / (b.chainage - a.chainage);
+    const s = Math.max(this.chainageAt(0), Math.min(chainage, this.length));
+    let low = 0, high = this.pointCount - 1;
+    while (high - low > 1) { const mid = (low + high) >>> 1; if (this.chainageAt(mid) <= s) low = mid; else high = mid; }
+    const a = this.pointAt(low), b = this.pointAt(high), t = (s - a.chainage) / (b.chainage - a.chainage);
     const lerp = (x: number, y: number) => x + (y - x) * t;
     const dx = b.x - a.x, dz = b.z - a.z;
     return { x: lerp(a.x, b.x), y: lerp(a.y, b.y), z: lerp(a.z, b.z), lat: lerp(a.lat, b.lat), lon: lerp(a.lon, b.lon), height: lerp(a.height, b.height), chainage: s, width: lerp(a.width, b.width), sourceId: a.sourceId, structure: a.structure ?? 'unknown', heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
-  private blockBounds: { points: readonly RoutePoint[]; bounds: Float64Array } | null = null;
+  private blockBounds: { points: unknown; bounds: Float64Array } | null = null;
   /** In order, the blocks of PROJECT_BLOCK segments that can hold the road's nearest point to x, z. */
   private nearBlocks(x: number, z: number): number[] | null {
-    const points = this.points, count = Math.ceil((points.length - 1) / PROJECT_BLOCK);
+    const points = this.list ?? this.line, length = this.pointCount, count = Math.ceil((length - 1) / PROJECT_BLOCK);
     if (count < 3) return null;
     if (this.blockBounds?.points !== points) {
       const bounds = new Float64Array(count * 4);
       for (let b = 0; b < count; b++) {
         let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        for (let i = b * PROJECT_BLOCK, last = Math.min(points.length - 1, i + PROJECT_BLOCK); i <= last; i++) {
-          const p = points[i]!; minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
+        for (let i = b * PROJECT_BLOCK, last = Math.min(length - 1, i + PROJECT_BLOCK); i <= last; i++) {
+          const p = this.pointAt(i); minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); minZ = Math.min(minZ, p.z); maxZ = Math.max(maxZ, p.z);
         }
         bounds.set([minX, maxX, minZ, maxZ], b * 4);
       }
@@ -335,21 +382,17 @@ export class WorldRoute {
   /** Projection is not sufficient for race validation: caller must limit progress to traversed adjacent segments. */
   project(x: number, z: number, previousChainage?: number, searchRadius = 250): RouteProjection {
     if (![x, z].every(Number.isFinite)) throw new Error('Invalid local point');
-    let firstSegment = 1, endSegment = this.points.length;
+    const count = this.pointCount;
+    let firstSegment = 1, endSegment = count;
     if (previousChainage !== undefined) {
       if (!Number.isFinite(previousChainage)) throw new Error('Invalid route projection chainage hint');
       if (!Number.isFinite(searchRadius) || searchRadius < 0) throw new Error('Invalid route projection search radius');
       const lowerChainage = previousChainage - searchRadius, upperChainage = previousChainage + searchRadius;
-      let low = 0, high = this.points.length;
+      firstSegment = Math.max(1, this.firstPointFrom(lowerChainage));
+      let low = 0, high = count - 1;
       while (low < high) {
         const mid = (low + high) >>> 1;
-        if (this.points[mid]!.chainage < lowerChainage) low = mid + 1; else high = mid;
-      }
-      firstSegment = Math.max(1, low);
-      low = 0; high = this.points.length - 1;
-      while (low < high) {
-        const mid = (low + high) >>> 1;
-        if (this.points[mid]!.chainage <= upperChainage) low = mid + 1; else high = mid;
+        if (this.chainageAt(mid) <= upperChainage) low = mid + 1; else high = mid;
       }
       endSegment = low + 1;
     }
@@ -363,14 +406,14 @@ export class WorldRoute {
         if (block === blocks.length) break;
         i = Math.max(i, blocks[block]! * PROJECT_BLOCK + 1);
       }
-      const a = this.points[i - 1]!, b = this.points[i]!;
+      const a = this.pointAt(i - 1), b = this.pointAt(i);
       const dx = b.x - a.x, dz = b.z - a.z, d2 = dx * dx + dz * dz;
       const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / d2));
       const ox = x - (a.x + dx * t), oz = z - (a.z + dz * t), squared = ox * ox + oz * oz;
       if (squared < nearest) { nearest = squared; segment = i; along = t; }
     }
     if (!Number.isFinite(nearest)) throw new Error('No nearby canonical route segment');
-    const a = this.points[segment - 1]!, b = this.points[segment]!, dx = b.x - a.x, dz = b.z - a.z, qx = a.x + dx * along, qz = a.z + dz * along;
+    const a = this.pointAt(segment - 1), b = this.pointAt(segment), dx = b.x - a.x, dz = b.z - a.z, qx = a.x + dx * along, qz = a.z + dz * along;
     const best = a.chainage + (b.chainage - a.chainage) * along, distance = Math.hypot(x - qx, z - qz);
     const lateral = ((x - qx) * dz - (z - qz) * dx) / Math.sqrt(dx * dx + dz * dz);
     return { chainage: best, lateral, distance, sample: this.sample(best) };
@@ -379,8 +422,8 @@ export class WorldRoute {
 export async function sha256(data: ArrayBuffer): Promise<string> {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', data)), b => b.toString(16).padStart(2, '0')).join('');
 }
-export async function fetchVerifiedJson<T>(descriptor: WorldAssetDescriptor, fetcher: typeof fetch = fetch): Promise<T> {
-  if (!validPackageDescriptor(descriptor)) throw new Error('Invalid world package descriptor');
+export async function fetchVerifiedJson<T>(descriptor: WorldAssetDescriptor, fetcher: typeof fetch = fetch, folder: PackageFolder = 'world'): Promise<T> {
+  if (!validPackageDescriptor(descriptor, folder)) throw new Error('Invalid world package descriptor');
   const { url, sha256: expectedHash, bytes } = descriptor;
   const response = await fetcher(url);
   if (!response.ok) throw new Error(`World data unavailable (${response.status}): ${url}`);
@@ -427,15 +470,20 @@ export function easeCorridor(data: RoutePackage): EasingReport {
   return report;
 }
 
-export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: WorldManifest, development?: DevelopmentWorld): Promise<WorldRoute> {
-  const m = manifest ?? (await loadWorldManifest(fetcher, development));
-  validateWorldManifest(m, development);
-  const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
+/** The route that is driven, from its package as published (which it keeps as `source`). Changes `data`. */
+export function corridorRoute(data: RoutePackage): WorldRoute {
   // Packages whose tiles carry one row per route station (all of Highway 1); the older opening package is left alone.
   const streamed = data.meshStationSpacingM === 12, source = streamed ? new WorldRoute(data) : undefined;
   if (data.id === HOPE_ROUTE_ID) prepareHopeCorridor(data);
   if (streamed) easeCorridor(data);
-  const route = new WorldRoute(data, source);
+  return new WorldRoute(data, source);
+}
+
+export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: WorldManifest, development?: DevelopmentWorld): Promise<WorldRoute> {
+  const m = manifest ?? (await loadWorldManifest(fetcher, development));
+  validateWorldManifest(m, development);
+  const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
+  const route = corridorRoute(data);
   if (!!data.chapterFinish !== !!m.chapterIndex) throw new Error('Hope chapter requires both a finish and a streaming index');
   if (data.chapterFinish && (data.productionReady !== true || data.collisionReady !== true || data.roadSurfaceVerified !== true)) {
     throw new Error('Offline Hope alignment cannot supply playable coverage');

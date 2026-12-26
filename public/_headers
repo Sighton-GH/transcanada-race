@@ -9,6 +9,8 @@
   Cache-Control: public, max-age=31536000, immutable
 /world/packages/*
   Cache-Control: public, max-age=31536000, immutable
+/world/race/*
+  Cache-Control: public, max-age=31536000, immutable
 /world/route-manifest.json
   Cache-Control: no-cache
 /build-manifest.json

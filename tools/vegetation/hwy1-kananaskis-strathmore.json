@@ -1,0 +1,18 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-kananaskis-strathmore-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":14000,"left":"foothills-parkland","right":"foothills-forest","region":"foothills","place":"Jumping Pound Creek","evidence":"Modelled from the Western Alberta Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":14000,"toM":30000,"left":"foothills-parkland","right":"fescue-cropland","region":"calgary","place":"Springbank acreages and pasture","evidence":"Modelled from the Fescue Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":30000,"toM":61000,"left":"city-edge-prairie","right":"city-edge-prairie","region":"calgary","place":"Calgary, along 16 Avenue North","evidence":"Modelled from the Fescue Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":61000,"toM":70000,"left":"fescue-cropland","right":"city-edge-prairie","region":"calgary","place":"Chestermere","evidence":"Modelled from the Fescue Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":70000,"toM":100476,"left":"irrigated-cropland","right":"irrigated-cropland","region":"irrigated-plains","place":"Irrigated cropland west of Strathmore","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":38265,"toM":38424,"name":"Bow River in Calgary","halfWidthM":500,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

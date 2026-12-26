@@ -15,6 +15,7 @@ import { routeFollowingControl, type RouteFollowerControl, type RouteFollowerObs
 import { FlatOutDriver, standing, type FlatOutStep } from './flat-out';
 import { RacingLine } from './racing-line';
 import { PitPlanner, energyLeft, energyService, PIT_PLAN, type PitPhase } from './autopilot-pit';
+import { onSectionLanes, sectionLaneCentres } from './section-lanes';
 import { carriagewayLayout, twoWayLaneCentres } from '../world/carriageway';
 import { stationLabel, stationSection, type FuelStation } from '../world/fuel-stations';
 import { getVehicleDefinition, GRAVITY, helpedDefinition, SUPPORT_TRUCK, VEHICLE_FIXED_DT } from '../vehicles';
@@ -119,6 +120,8 @@ export function autopilotLanes(route: WorldRoute, chainageM: number, divided: bo
     const lanes = twoWayLaneCentres(width), own = lanes.ours.map(offsetM => ({ offsetM, oncoming: false })), passing = lanes.theirs.at(-1);
     return passing === undefined ? own : [...own, { offsetM: passing, oncoming: true }];
   }
+  // Beyond Banff the lanes move apart where a two-way road opens into a divided one.
+  if (onSectionLanes(route, chainageM)) return sectionLaneCentres(route, chainageM).ours.map(offsetM => ({ offsetM, oncoming: false }));
   if (route.twoWayAt(chainageM) || divided) return carriagewayLayout(width).laneCentresM.map(offsetM => ({ offsetM, oncoming: false }));
   return [{ offsetM: Math.min(2.2, width * .23), oncoming: false }];
 }

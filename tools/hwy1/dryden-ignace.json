@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "dryden-ignace",
+ "order": 21,
+ "continues": "kenora-dryden",
+ "title": "Dryden to Ignace",
+ "place": "Dryden, Dinorwic, Borups Corners, Taché, Raleigh, Butler, Ignace",
+ "candidate": {
+  "startM": 2751595.8566904156,
+  "endNearM": 2848776.5510047516,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-dryden-ignace.json",
+ "vegetation": "tools/vegetation/hwy1-dryden-ignace.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

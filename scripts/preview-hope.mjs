@@ -4,6 +4,7 @@ import { lstatSync } from 'node:fs';
 import { cp, mkdir, mkdtemp, readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { build, preview } from 'vite';
+import { shipRace } from './race-files.mjs';
 
 const opening = process.argv.includes('--opening');
 // --world <folder>: another development world package, e.g. a Highway 1 leg beyond Hope
@@ -45,6 +46,7 @@ if (!other && !opening) {
     for (const tile of legStream.tiles) await read(tile.path.slice('world/'.length), tile.sha256);
     await cp(leg.world, join(outDir, leg.servedAt.slice(1)), {recursive: true});
   }
+  await shipRace(outDir);
 }
 await import('./build-manifest.mjs');
 console.log((other ? world.title : 'Horseshoe Bay to Hope') + ' build in ' + outDir);

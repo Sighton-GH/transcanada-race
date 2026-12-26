@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-dryden-ignace-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":12000,"zone":"clay-belt-farms","place":"Wabigoon","evidence":"Modelled from the Lac Seul Upland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":12000,"toM":97181,"zone":"shield","place":"Dinorwic and Borups Corners; Raleigh Lake and Osaquan","evidence":"Modelled from the Lac Seul Upland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

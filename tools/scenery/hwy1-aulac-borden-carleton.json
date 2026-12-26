@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-aulac-borden-carleton-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":8000,"zone":"tantramar","place":"Aulac, Fort Beauséjour ridge and the marsh; Point de Bute ridge above the marsh","evidence":"Modelled from the Maritime Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":8000,"toM":50200,"zone":"acadian-lowland","place":"Baie Verte and Port Elgin; Melrose and Cape Tormentine","evidence":"Modelled from the Maritime Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":50200,"toM":65569,"zone":"pei-farms","place":"Confederation Bridge over the Northumberland Strait; Borden-Carleton","evidence":"Modelled from the Prince Edward Island ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

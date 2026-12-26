@@ -2,6 +2,7 @@ import { carriagewayLayout, oppositeCarriageway, twoWayLayout } from '../world/c
 export { carriagewayLayout, type CarriagewayLayout } from '../world/carriageway';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import type { RoadMeshSample } from '../world/road-surface';
+import type { OtherLines } from '../world/carriageway-opening';
 import { PASSING_CELL_M, type PassingZones } from '../world/passing-zones';
 import type { MarkingDrape } from './marking-drape';
 
@@ -160,10 +161,12 @@ function dashLines(samples: readonly RoadMeshSample[], offsets: readonly Divider
  * triangles (see marking-drape.ts); without it the paint follows the route height.
  *
  * `share` is how far a two-way road has opened into this carriageway (WorldRoute.dividedShare):
- * the yellow line leaves the centre line there and eases out to the median side.
+ * the yellow line leaves the centre line there and eases out to the median side. `placed`, with
+ * `mirror`, says where the other direction's lines lie while its carriageway is still moving out
+ * from the two-way road (undefined where it is the plain mirror image).
  */
-export function markingLines(samples: readonly RoadMeshSample[], mirror?: (row: RoadMeshSample) => number, drape?: MarkingDrape, share?: (chainage: number) => number): MarkingLine[] {
-  const at = (offset: MarkingOffset): MarkingOffset => mirror ? row => 2 * mirror(row) - offset(row) : offset;
+export function markingLines(samples: readonly RoadMeshSample[], mirror?: (row: RoadMeshSample) => number, drape?: MarkingDrape, share?: (chainage: number) => number, placed?: (row: RoadMeshSample) => OtherLines | undefined): MarkingLine[] {
+  const at = (offset: MarkingOffset, line: 'median' | 'edge'): MarkingOffset => mirror ? row => placed?.(row)?.[line] ?? 2 * mirror(row) - offset(row) : offset;
   const solid = (kind: 'median' | 'edge', offset: MarkingOffset): MarkingLine =>
     ({ kind, mirrored: !!mirror, rows: laidRows(samples.map(row => ribbonRow(row, offset(row), FREEWAY_EDGE_WIDTH_M)), drape) });
   const widest = samples.reduce((n, row) => Math.max(n, carriagewayLayout(row.width).dividersM.length), 0);
@@ -176,12 +179,14 @@ export function markingLines(samples: readonly RoadMeshSample[], mirror?: (row: 
   // Lane lines count from the median side: a new lane opens on the outside, so the through
   // lanes' lines run on and the new lane's starts where it is nearly full width.
   const dividers: DividerOffset[] = Array.from({ length: widest }, (_, i) => row => {
+    const opening = mirror && placed?.(row);
+    if (opening) return opening.dividers.at(-1 - i);
     const lateral = layout(row).dividers.at(-1 - i);
     return lateral === undefined ? undefined : mirror ? 2 * mirror(row) - lateral : lateral;
   });
   return [
-    solid('median', at(row => layout(row).left)),
-    solid('edge', at(row => layout(row).right)),
+    solid('median', at(row => layout(row).left, 'median')),
+    solid('edge', at(row => layout(row).right, 'edge')),
     ...dashLines(samples, dividers, !!mirror, drape),
   ];
 }
@@ -241,12 +246,12 @@ export function clipToPavement(line: MarkingLine, drape: MarkingDrape): MarkingL
  * height, up to 0.47 m in the air).
  */
 export function carriagewayMarkingLines(rows: readonly RoadMeshSample[], hasOpposite: (chainage: number) => boolean, drape?: MarkingDrape,
-  around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number): MarkingLine[] {
+  around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number, placed?: (row: RoadMeshSample) => OtherLines | undefined): MarkingLine[] {
   // The median between the inside paved edges: the concrete barrier's, or a wider grass median (src/world/medians.ts).
   const mirror = (row: RoadMeshSample) => oppositeCarriageway(row.width, medianGapM?.(row.chainage)).centreM / 2;
   const opposite = drape && around
-    ? oppositeRuns(around, hasOpposite, 1).flatMap(run => markingLines(run, mirror, drape)).flatMap(line => clipToPavement(line, drape))
-    : oppositeRuns(rows, hasOpposite).flatMap(run => markingLines(run, mirror, drape));
+    ? oppositeRuns(around, hasOpposite, 1).flatMap(run => markingLines(run, mirror, drape, undefined, placed)).flatMap(line => clipToPavement(line, drape))
+    : oppositeRuns(rows, hasOpposite).flatMap(run => markingLines(run, mirror, drape, undefined, placed));
   return [...markingLines(rows, undefined, drape, share), ...opposite];
 }
 
@@ -333,8 +338,8 @@ export function runsBy(rows: readonly RoadMeshSample[], test: (row: RoadMeshSamp
  * and this carriageway's lines plus the mirrored other direction's where it is divided.
  */
 export function mixedMarkingLines(rows: readonly RoadMeshSample[], undividedAt: (chainage: number) => boolean, hasOpposite: (chainage: number) => boolean,
-  drape?: MarkingDrape, around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number, zones?: PassingZones): MarkingLine[] {
-  return runsBy(rows, row => undividedAt(row.chainage)).flatMap(run => run.value ? twoWayMarkingLines(run.rows, drape, zones) : carriagewayMarkingLines(run.rows, hasOpposite, drape, around, medianGapM, share));
+  drape?: MarkingDrape, around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number, zones?: PassingZones, placed?: (row: RoadMeshSample) => OtherLines | undefined): MarkingLine[] {
+  return runsBy(rows, row => undividedAt(row.chainage)).flatMap(run => run.value ? twoWayMarkingLines(run.rows, drape, zones) : carriagewayMarkingLines(run.rows, hasOpposite, drape, around, medianGapM, share, placed));
 }
 
 /** Lines are drawn on a ribbon this many times their width, faded out by the paint texture

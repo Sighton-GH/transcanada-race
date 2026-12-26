@@ -1,0 +1,307 @@
+{
+ "schema": "tcr-corridor/1",
+ "routeId": "national-candidate:north-bay-deep-river",
+ "frame": {
+  "kind": "national-candidate",
+  "file": "assets/geodata/national-route-candidate-ottawa-v2.json.gz",
+  "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+  "start": {
+   "lat": 46.3025324,
+   "lon": -79.3912382,
+   "note": "Knot of the planned line at 4196164.9 m"
+  },
+  "startM": 4196164.87852332,
+  "lengthM": 150812.2,
+  "note": "Chainage is metres from the start knot, measured along the planned line."
+ },
+ "checked": "2026-12",
+ "licences": [
+  "Road geometry, structures and lane counts: National Road Network, Statistics Canada and provincial partners, Open Government Licence - Canada",
+  "Terrain: MRDEM-30, Natural Resources Canada, Open Government Licence - Canada",
+  "OpenStreetMap way tags: © OpenStreetMap contributors, ODbL 1.0 (https://www.openstreetmap.org/copyright)",
+  "Place names: Canadian Geographical Names Database, Natural Resources Canada, Open Government Licence - Canada"
+ ],
+ "minLanesEachWay": 1,
+ "laneTaperM": 180,
+ "laneSections": [],
+ "median": {
+  "kind": "concrete-barrier",
+  "status": "modelled",
+  "note": "Default where medianGaps gives no wider median."
+ },
+ "medianGapsNote": "Width between the two carriageways' inside paved edges [chainage, m]: measured distance between the two NRN carriageways less the lanes and shoulders, smoothed, at most 70 m.",
+ "medianGaps": [],
+ "waterCrossings": [],
+ "opposite": {
+  "status": "modelled",
+  "note": "Westbound carriageway mirrored across the median; not drawn on two-way road.",
+  "exclusions": [
+   {
+    "fromM": 0,
+    "toM": 150812.2,
+    "reason": "Two-way road"
+   }
+  ]
+ },
+ "carriageways": [
+  {
+   "fromM": 0,
+   "toM": 150812.2,
+   "layout": "two-lane",
+   "lanesEachWay": 1,
+   "median": "none",
+   "place": "near Klock",
+   "evidence": "OpenStreetMap way tags (lanes, oneway, maxspeed) read along the planned line, and NRN road segments (assets/geodata/national-tch-source.geojson.gz)",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  }
+ ],
+ "auxiliaryLanes": [
+  {
+   "fromM": 31235.1,
+   "toM": 32435.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 33685.1,
+   "toM": 37035.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 46685.1,
+   "toM": 47935.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 53435.1,
+   "toM": 55885.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 88735.1,
+   "toM": 89785.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 92885.1,
+   "toM": 95285.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 99935.1,
+   "toM": 101685.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 103585.1,
+   "toM": 107035.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 117685.1,
+   "toM": 119335.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 144785.1,
+   "toM": 146785.1,
+   "totalLanes": 3,
+   "kind": "passing-lane",
+   "evidence": "OpenStreetMap lanes tag or NRN NBRLANES=3 on one centreline; the side of the extra lane is not always recorded",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  }
+ ],
+ "structures": [
+  {
+   "kind": "bridge",
+   "name": "Bridge near Camey (name not checked)",
+   "fromM": 19835.1,
+   "toM": 19935.1,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Rutherglen (name not checked)",
+   "fromM": 27335.1,
+   "toM": 27435.1,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Eau Claire Station (name not checked)",
+   "fromM": 38835.1,
+   "toM": 38935.1,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Olrig (name not checked)",
+   "fromM": 42185.1,
+   "toM": 42235.1,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Klock (name not checked)",
+   "fromM": 73985.1,
+   "toM": 74035.1,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Deux Rivières (name not checked)",
+   "fromM": 89835.1,
+   "toM": 89935.1,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Bissett (name not checked)",
+   "fromM": 108535.1,
+   "toM": 108685.1,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "kind": "bridge",
+   "name": "Bridge near Stonecliffe (name not checked)",
+   "fromM": 119935.1,
+   "toM": 120035.1,
+   "evidence": "NRN structure segment",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  }
+ ],
+ "speedLimits": [
+  {
+   "fromM": 0,
+   "toM": 27535.1,
+   "kmh": 90,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 27535.1,
+   "toM": 29085.1,
+   "kmh": 70,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 29085.1,
+   "toM": 53035.1,
+   "kmh": 90,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 53035.1,
+   "toM": 53635.1,
+   "kmh": 70,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 53635.1,
+   "toM": 55085.1,
+   "kmh": 60,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 55085.1,
+   "toM": 56935.1,
+   "kmh": 50,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 56935.1,
+   "toM": 57735.1,
+   "kmh": 70,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 57735.1,
+   "toM": 140435.1,
+   "kmh": 90,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 140435.1,
+   "toM": 141385.1,
+   "kmh": 70,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  },
+  {
+   "fromM": 141385.1,
+   "toM": 150812.2,
+   "kmh": 90,
+   "evidence": "OpenStreetMap maxspeed along the line; stretches without a tag take the value before them",
+   "status": "modelled",
+   "checked": "2026-12-24"
+  }
+ ]
+}

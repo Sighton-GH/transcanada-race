@@ -23,6 +23,8 @@ export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_SPEC = 'tools/scenery/hwy1-hope-cache-creek.json';
 export const SCHEMA = 'tcr-scenery/1';
 export const GROUND_TEXTURES = ['forrest_ground_01', 'gravel_ground_01'];
+/** Fields are multiples of the ground mesh's largest cell (FIELD_GRID_M in src/world/scenery-spec.ts), metres. */
+export const FIELD_GRID_M = 128;
 /** Spacing of the derived river levels along the route, metres. */
 export const RIVER_STATION_M = 60;
 /** Water never comes closer than this below the road surface, metres. */
@@ -78,6 +80,16 @@ export function validateScenery(spec, route) {
     material(`${label}.alpine`, z.alpine, true); material(`${label}.snow`, z.snow, true);
     if ((z.alpine === undefined) !== (z.alpineAboveM === undefined) || (z.alpineAboveM !== undefined && !(z.alpineAboveM >= 500 && z.alpineAboveM <= 4500))) fail(`${label}: alpine and alpineAboveM (500-4500 m) go together`);
     if ((z.snow === undefined) !== (z.snowAboveM === undefined) || (z.snowAboveM !== undefined && !(z.snowAboveM >= 500 && z.snowAboveM <= 5000))) fail(`${label}: snow and snowAboveM (500-5000 m) go together`);
+    if (z.patches !== undefined) {
+      const p = isObject(z.patches) ? z.patches : {}, size = Array.isArray(p.sizeM) && p.sizeM.length === 2 ? p.sizeM : [];
+      if (!['fields', 'wild'].includes(p.kind)) fail(`${label}.patches.kind must be fields or wild`);
+      if (size.length !== 2 || !size.every(s => s >= 40 && s <= 2048)) fail(`${label}.patches.sizeM must be two sizes of 40 to 2048 m`);
+      else if (p.kind === 'fields' && !size.every(s => s % FIELD_GRID_M === 0)) fail(`${label}.patches.sizeM must be multiples of ${FIELD_GRID_M} m (the ground mesh's largest cell)`);
+      if (!(p.beyondM >= 10 && p.beyondM <= 200)) fail(`${label}.patches.beyondM must be 10 to 200 m`);
+      if (!isObject(p.materials) || !Object.keys(p.materials).length) fail(`${label}.patches.materials must weight at least one material`);
+      else for (const [name, weight] of Object.entries(p.materials)) { material(`${label}.patches`, name); if (!(Number.isFinite(weight) && weight > 0)) fail(`${label}.patches.materials.${name} must be a positive weight`); }
+    }
+    if (z.verge !== undefined) { material(`${label}.verge`, z.verge?.material); if (!(z.verge?.reachM > 0 && z.verge.reachM <= 60)) fail(`${label}.verge.reachM must be up to 60 m`); }
     if (z.snowMaxSlopeDeg !== undefined && !(z.snowMaxSlopeDeg >= 15 && z.snowMaxSlopeDeg <= 70)) fail(`${label}.snowMaxSlopeDeg must be 15 to 70 degrees`);
   }
   if (!Array.isArray(spec.stretches) || !spec.stretches.length) fail('stretches must list at least one stretch');
@@ -92,6 +104,12 @@ export function validateScenery(spec, route) {
   if (length && spec.stretches?.length && spec.stretches.at(-1).toM < length) fail(`stretches must reach the route end (${length.toFixed(1)} m)`);
   const cuts = spec.roadCuts;
   if (!isObject(cuts) || !(cuts.reachM > 0 && cuts.reachM <= 200) || !(cuts.minHeightAboveRoadM >= 0) || !(cuts.minSlopeDeg >= 15 && cuts.minSlopeDeg <= 70)) fail('roadCuts needs reachM (0-200), minHeightAboveRoadM and minSlopeDeg (15-70)');
+  if (spec.underPlanting !== undefined) {
+    const under = isObject(spec.underPlanting) ? spec.underPlanting : {};
+    if (!(under.reachM >= 40 && under.reachM <= 400)) fail('underPlanting.reachM must be 40 to 400 m');
+    if (!isObject(under.zones)) fail('underPlanting.zones must name a zone per planting profile');
+    else for (const [profile, zone] of Object.entries(under.zones)) if (!(zone in zones)) fail(`underPlanting.zones.${profile} names unknown zone ${zone}`);
+  }
   if (!Array.isArray(spec.rivers)) fail('rivers must be a list');
   else spec.rivers.forEach((r, i) => {
     const label = `rivers[${i}]`;
@@ -216,18 +234,27 @@ export function deriveRiverLevels(spec, beside = terrainBeside(spec)) {
   }));
 }
 
-export function renderModule(spec, specPath, levels, manifestSha) {
-  const name = `${constant(basename(specPath, '.json'))}_SCENERY`;
-  const body = {
+/**
+ * The scenery as the game reads it (ScenerySpec) without its river levels, keys in a fixed
+ * order: the body of the generated module, and the `scenery` part of a section's companion
+ * file (scripts/section-companions.mjs).
+ */
+export function sceneryBody(spec, manifestSha) {
+  return {
     routeId: spec.routeId, status: spec.status, checked: spec.checked, licences: spec.licences, blendM: spec.blendM,
     materials: spec.materials, zones: spec.zones,
     stretches: spec.stretches.map(s => ({ fromM: s.fromM, toM: s.toM, zone: s.zone, place: s.place, evidence: s.evidence })),
     roadCuts: spec.roadCuts,
+    ...(spec.underPlanting ? { underPlanting: spec.underPlanting } : {}),
     rivers: spec.rivers.map(r => ({ name: r.name, tone: r.tone, fromM: r.fromM, toM: r.toM, side: r.side, halfWidthM: r.halfWidthM, evidence: r.evidence })),
     riverStationM: RIVER_STATION_M,
     derivedFrom: manifestSha,
   };
-  const json = JSON.stringify(body, null, 2);
+}
+
+export function renderModule(spec, specPath, levels, manifestSha) {
+  const name = `${constant(basename(specPath, '.json'))}_SCENERY`;
+  const json = JSON.stringify(sceneryBody(spec, manifestSha), null, 2);
   const levelText = levels.map(l => `  { name: ${JSON.stringify(l.name)}, side: ${l.side}, stations: [\n${l.stations.map(s => `    [${s.map(v => v === null ? "null" : v).join(', ')}],`).join('\n')}\n  ] },`).join('\n');
   return [
     `// Generated by scripts/canyon-scenery.mjs from ${specPath.replaceAll('\\', '/')}. Do not edit;`,
@@ -245,11 +272,18 @@ export function renderModule(spec, specPath, levels, manifestSha) {
 /** The header part of the generated module (everything but the derived levels), for the light check. */
 function specPart(text) { return text.slice(text.indexOf('export const ')); }
 
-function manifestSha(spec) { return createHash('sha256').update(readFileSync(resolve(ROOT, spec.world, 'stream-pilot', 'manifest.json'))).digest('hex'); }
+/** SHA-256 of the streaming manifest of the world a scenery file belongs to. */
+export function manifestSha(spec) { return createHash('sha256').update(readFileSync(resolve(ROOT, spec.world, 'stream-pilot', 'manifest.json'))).digest('hex'); }
 
+/** A scenery file that is complete in itself; the sections beyond Banff extend a shared one and have no module. */
+function ownSpec(specPath) {
+  const spec = loadJson(specPath);
+  if (spec.base !== undefined) throw new Error(`${specPath} belongs to a section beyond Banff; run npm run companions:build (or companions:check) -- <section id>`);
+  return spec;
+}
 /** True when the generated module matches its JSON file and the world it was derived from. Used by the tests. */
 export function sceneryIsCurrent(specPath = DEFAULT_SPEC) {
-  const spec = loadJson(specPath), errors = validateScenery(spec, loadJson(spec.routeFile));
+  const spec = ownSpec(specPath), errors = validateScenery(spec, loadJson(spec.routeFile));
   if (errors.length) return { ok: false, errors };
   let current = '';
   try { current = readFileSync(resolve(ROOT, generatedPath(specPath)), 'utf8'); } catch { return { ok: false, errors: [`${generatedPath(specPath)} is missing`] }; }
@@ -258,7 +292,7 @@ export function sceneryIsCurrent(specPath = DEFAULT_SPEC) {
 }
 
 function build(specPath) {
-  const spec = loadJson(specPath), errors = validateScenery(spec, loadJson(spec.routeFile));
+  const spec = ownSpec(specPath), errors = validateScenery(spec, loadJson(spec.routeFile));
   if (errors.length) throw new Error(`${specPath} is not valid:\n- ${errors.join('\n- ')}`);
   const beside = terrainBeside(spec), levels = deriveRiverLevels(spec, beside), out = generatedPath(specPath);
   mkdirSync(dirname(resolve(ROOT, out)), { recursive: true });

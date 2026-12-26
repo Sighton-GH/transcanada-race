@@ -10,6 +10,11 @@ export const MIN_FINISH_CLEARANCE_M: number;
 export const MIN_RUNOUT_M: number;
 export const MIN_LATER_GRID_M: number;
 export const MAX_GRID_M: number;
+export const RIGID_FRAME_LIMIT_LON: number;
+export const MAX_JOIN_ASIDE_M: number;
+export const MAX_JOIN_STEP_M: number;
+export const MAX_JOIN_GAP_M: number;
+export function joinChainage(hitM: number, nationalM: number, beforeLengthM: number): number;
 export function generatedLegsPath(specPath: string): string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function worldRoute(world: string): any;

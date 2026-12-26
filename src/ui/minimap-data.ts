@@ -1,8 +1,8 @@
 /**
  * The corner map's data (scripts/minimap.mjs builds it; docs/MINIMAP.md): roads, municipal
- * boundaries and place names, decoded into metres on one plane so the map can draw them and
- * tell which municipality the car is in. The plane is equirectangular about the middle of the
- * map's area; drawing corrects east-west scale for the car's own latitude.
+ * boundaries and place names of one region, decoded into metres on one plane so the map can draw
+ * them and tell which municipality the car is in. The plane is equirectangular about the middle
+ * of the region; drawing corrects east-west scale for the car's own latitude.
  */
 import { fetchVerifiedJson } from '../world/route';
 
@@ -14,7 +14,7 @@ export interface MapAssetDescriptor {
 interface RawArea { id: string; name: string; kind: string; official: string; label: number[]; rings: number[][] }
 interface RawMap {
   schemaVersion: 1; id: string; quantum: number; bbox: [number, number, number, number];
-  roadClasses: string[]; attribution: string[]; roads: number[][]; areas: RawArea[]; places: { name: string; at: number[] }[];
+  roadClasses: string[]; attribution: string[]; roads: number[][]; areas: RawArea[]; places: { name: string; at: number[]; city?: 1 }[];
 }
 
 /** Road classes in drawing order; index = class code in the asset. */
@@ -43,7 +43,8 @@ export interface MapArea {
   areaKm2: number;
 }
 export interface MapRoad { cls: number; xy: Float32Array; box: Box }
-export interface MapPlace { name: string; x: number; y: number }
+/** `city`: a city whose boundary is not in the data, named as prominently as those that are. */
+export interface MapPlace { name: string; x: number; y: number; city: boolean }
 
 /** Roads binned by grid cell so a view only touches the cells it can see. */
 export interface RoadCell { box: Box; byClass: MapRoad[][] }
@@ -85,7 +86,7 @@ export class MinimapData {
       const areaKm2 = Math.abs(rings.reduce((sum, r) => sum + signedArea(r), 0)) / 1e6;
       return { id: a.id, name: a.name, kind: a.kind, official: a.official, rings, box, label: [label[0]!, label[1]!], areaKm2 };
     });
-    this.places = raw.places.map(p => { const at = decode(p.at); return { name: p.name, x: at[0]!, y: at[1]! }; });
+    this.places = raw.places.map(p => { const at = decode(p.at); return { name: p.name, x: at[0]!, y: at[1]!, city: p.city === 1 }; });
     this.attribution = raw.attribution;
   }
   /** The municipality containing the point (metres on the plane), or null. */
@@ -122,7 +123,7 @@ export function insideRings(rings: readonly Float32Array[], x: number, y: number
 
 /** Loads and verifies the packaged map (src/ui/generated/highway-1-map.ts names it). */
 export async function loadMinimapData(descriptor: MapAssetDescriptor, fetcher: typeof fetch = fetch): Promise<MinimapData> {
-  return new MinimapData(await fetchVerifiedJson<RawMap>(descriptor, fetcher));
+  return new MinimapData(await fetchVerifiedJson<RawMap>(descriptor, fetcher, 'map'));
 }
 
 /**

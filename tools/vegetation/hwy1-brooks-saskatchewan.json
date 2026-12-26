@@ -1,0 +1,21 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-brooks-saskatchewan-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":16000,"left":"irrigated-cropland","right":"irrigated-cropland","region":"irrigated-plains","place":"Brooks and Tilley irrigated land","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":16000,"toM":86000,"left":"dry-rangeland","right":"dry-rangeland","region":"mixed-grassland","place":"Suffield range, almost treeless","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":86000,"toM":93000,"left":"mixed-grassland","right":"mixed-grassland","region":"mixed-grassland","place":"Redcliff","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":93000,"toM":98500,"left":"prairie-river-valley","right":"coulee-slopes","region":"mixed-grassland","place":"South Saskatchewan River valley at Medicine Hat","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":98500,"toM":106000,"left":"city-edge-prairie","right":"city-edge-prairie","region":"mixed-grassland","place":"Medicine Hat","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":106000,"toM":122000,"left":"mixed-grassland","right":"coulee-slopes","region":"mixed-grassland","place":"Dunmore and Seven Persons coulees","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":122000,"toM":136000,"left":"coulee-slopes","right":"mixed-grassland","region":"mixed-grassland","place":"Ross Creek and the coulees at Irvine","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":136000,"toM":155948,"left":"dry-rangeland","right":"dry-rangeland","region":"mixed-grassland","place":"Walsh and the Saskatchewan boundary","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":96017,"toM":96320,"name":"South Saskatchewan River","halfWidthM":700,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

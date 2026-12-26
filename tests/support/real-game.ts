@@ -7,8 +7,7 @@ import { vi } from 'vitest';
 import { TransCanadaGame } from '../../src/app/game';
 import { decodeSave, encodeSave } from '../../src/storage/save';
 import { raceWorldFetch } from './race-world-fetch';
-import { buildRoadGeometry } from '../../src/world/road-surface';
-import { buildRoadChainageSampler } from '../../src/world/road-chainage';
+import { routeChainageSampler } from '../../src/world/road-chainage';
 import { routeFollowingControl } from '../../src/ai/physical-agents';
 import { getVehicleDefinition } from '../../src/vehicles';
 import { racePlaces } from '../../src/race/legs';
@@ -26,10 +25,8 @@ export function rendererStub(route?: any) {
   const f = () => vi.fn();
   return { profile: f(), warmup: vi.fn(async () => undefined), update: f(), render: f(), setReplayFrame: f(), setReplay: f(), setPhysicalStates: f(), setWorldActors: f(), setOrigin: f(), setVertical: f(), setCamera: f(), setCar: f(), setQuality: f(), setCrash: f(), dispose: f(), capturePhoto: f(), diagnostics: f(), resetWatchCamera: f(), setReplayVehicles: f(),
     useStreamedSurfaces: f(), installStreamedSurface: () => () => undefined, watchView: null, scene: null, fallbackReason: null,
-    world: { roadChainageAt: route ? stations(route) : vi.fn(() => undefined), solids: [] }, frameSubmissionDiagnostics: vi.fn(() => ({})), api: 'stub', cameraMode: 'chase' };
+    world: { roadChainageAt: route ? routeChainageSampler(route) : vi.fn(() => undefined), solids: [], stationSolids: new Map(), showStationsNear: () => false }, frameSubmissionDiagnostics: vi.fn(() => ({})), api: 'stub', cameraMode: 'chase' };
 }
-/** The renderer's own station lookup (src/render/world.ts): the paved strip, and nothing beside it. */
-function stations(route: any) { const g = buildRoadGeometry(route); return buildRoadChainageSampler({ positions: new Float32Array(g.positions), indices: new Uint32Array(g.indices) }, g.samples.map((s: any) => s.chainage)); }
 /** localStorage-free save store running the real codec, with current and backup as BrowserSaveStore keeps them. */
 export class MemoryStore {
   current: string | null = null; backup: string | null = null; saves = 0; error: unknown = null;

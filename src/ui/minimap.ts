@@ -4,6 +4,10 @@
  * rivals and police, and the player's car as an arrow. "Near" follows the car heading-up and
  * zooms out with speed; "area" and "stage" are north-up views of about 25 km and the whole
  * stage. Works before the map data has loaded (race road, markers and car only).
+ *
+ * The stage crosses the country, so there are two layers, each with a plane of its own: the region
+ * around the car (setData, exchanged as the car goes on; src/ui/minimap-regions.ts) and the whole
+ * route in outline (setOverview). What a frame draws depends on the view, not on the road's length.
  */
 import { MapPlane, ROAD_CLASSES, type Box, type MapArea, type MinimapData } from './minimap-data';
 
@@ -34,6 +38,8 @@ const COLOURS = {
 /** Screen widths (CSS px) per road class: street → freeway. */
 const ROAD_WIDTH = [0.8, 1.1, 1.4, 1.3, 2.1, 2.5];
 const ROUTE_CHUNK = 160;
+/** The race road is drawn from points about this far apart, and in the whole-stage view from this many. */
+const ROUTE_STEP_M = 240, OVERVIEW_POINTS = 2000;
 /** Smallest class drawn per zoom (streets near, arterials for area, highways for stage). */
 const MIN_CLASS: Record<MinimapZoom, number> = { near: 0, area: 2, stage: 4 };
 
@@ -41,34 +47,45 @@ export function nearViewRadiusM(speedMps: number): number { return Math.min(4500
 const AREA_RADIUS_M = 12_500;
 
 interface RouteChunk { from: number; to: number; xy: Float32Array; startM: number; endM: number; box: Box }
+interface RouteLine { id: string; chunks: RouteChunk[]; points: Float32Array; chainage: Float64Array; box: Box; finish: [number, number] | null }
+interface Layer { data: MinimapData | null; plane: MapPlane; route: RouteLine | null }
 
 export class Minimap {
-  private data: MinimapData | null = null;
-  private plane: MapPlane;
-  private route: { chunks: RouteChunk[]; points: Float32Array; chainage: Float64Array; box: Box; finish: [number, number] | null } | null = null;
+  private readonly region: Layer = { data: null, plane: new MapPlane(-118.725, 50.45), route: null };
+  private overview: Layer | null = null;
   private paths = new Map<string, Path2D>();
   private radius = 0;
   private readonly makePath: () => Path2D;
   constructor(private readonly canvas: MinimapCanvas, options: { path?: () => Path2D } = {}) {
-    this.plane = new MapPlane(-118.725, 50.45);
     this.makePath = options.path ?? (() => new Path2D());
   }
-  get loaded(): boolean { return this.data !== null; }
-  get mapData(): MinimapData | null { return this.data; }
+  get loaded(): boolean { return this.region.data !== null; }
+  get mapData(): MinimapData | null { return this.region.data; }
+  /** The region around the car. */
   setData(data: MinimapData): void {
-    this.data = data; this.paths.clear();
-    if (data.plane.lon0 !== this.plane.lon0 || data.plane.lat0 !== this.plane.lat0) { this.plane = data.plane; if (this.route) this.setRoute(this.routeSource!, this.finishM); }
+    const { plane } = this.region;
+    this.region.data = data; this.paths.clear();
+    if (data.plane.lon0 !== plane.lon0 || data.plane.lat0 !== plane.lat0) { this.region.plane = data.plane; if (this.roadPoints) this.region.route = this.roadLine('route', this.region.plane, this.roadPoints); }
   }
-  private routeSource: readonly MinimapRoutePoint[] | null = null;
+  /** The whole route in outline: with it, the stage view shows all of the road however long it is. */
+  setOverview(data: MinimapData): void { this.overview = { data, plane: data.plane, route: this.outlineOn(data.plane) }; this.paths.clear(); }
+  private roadPoints: readonly MinimapRoutePoint[] | null = null;
   private finishM: number | null = null;
-  /** The stage road; `finishM` marks the finish line on it. Large roads are thinned to about 4000 points. */
-  setRoute(points: readonly MinimapRoutePoint[], finishM: number | null = null): void {
-    this.routeSource = points; this.finishM = finishM;
-    const stride = Math.max(1, Math.ceil(points.length / 4000)), kept: MinimapRoutePoint[] = [];
-    for (let i = 0; i < points.length; i += stride) kept.push(points[i]!);
-    if (points.length && kept.at(-1) !== points.at(-1)) kept.push(points.at(-1)!);
-    const xy = new Float32Array(kept.length * 2), chainage = new Float64Array(kept.length);
-    kept.forEach((p, i) => { xy[i * 2] = this.plane.x(p.lon); xy[i * 2 + 1] = this.plane.y(p.lat); chainage[i] = p.chainage; });
+  /** The stage road; `finishM` marks the finish line on it. Large roads are thinned to about 4000 points or one in ROUTE_STEP_M. */
+  setRoute(points: readonly MinimapRoutePoint[] | { count: number; coordinate(i: number): MinimapRoutePoint }, finishM: number | null = null): void {
+    this.finishM = finishM;
+    // A baked road (src/world/road-line.ts) gives its stations one by one: only the kept ones are made.
+    const count = 'count' in points ? points.count : points.length, at = 'count' in points ? (i: number) => points.coordinate(i) : (i: number) => points[i]!;
+    const lengthM = count ? at(count - 1).chainage - at(0).chainage : 0;
+    this.roadPoints = thinned(count, at, Math.max(4000, lengthM / ROUTE_STEP_M));
+    this.region.route = this.roadLine('route', this.region.plane, this.roadPoints);
+    if (this.overview) this.overview.route = this.outlineOn(this.overview.plane);
+    this.paths.forEach((_, key) => { if (key.startsWith('route:') || key.startsWith('outline:')) this.paths.delete(key); });
+  }
+  private outlineOn(plane: MapPlane): RouteLine | null { return this.roadPoints ? this.roadLine('outline', plane, thinned(this.roadPoints.length, i => this.roadPoints![i]!, OVERVIEW_POINTS)) : null; }
+  private roadLine(id: string, plane: MapPlane, kept: readonly MinimapRoutePoint[]): RouteLine {
+    const finishM = this.finishM, xy = new Float32Array(kept.length * 2), chainage = new Float64Array(kept.length);
+    kept.forEach((p, i) => { xy[i * 2] = plane.x(p.lon); xy[i * 2 + 1] = plane.y(p.lat); chainage[i] = p.chainage; });
     const chunks: RouteChunk[] = [];
     for (let from = 0; from < kept.length - 1; from += ROUTE_CHUNK) {
       const to = Math.min(kept.length - 1, from + ROUTE_CHUNK), part = xy.slice(from * 2, to * 2 + 2);
@@ -79,23 +96,24 @@ export class Minimap {
       const i = Math.max(1, upperBound(chainage, finishM)), j = Math.min(i, kept.length - 1), a = j - 1, t = Math.max(0, Math.min(1, (finishM - chainage[a]!) / Math.max(1e-6, chainage[j]! - chainage[a]!)));
       finish = [xy[a * 2]! + (xy[j * 2]! - xy[a * 2]!) * t, xy[a * 2 + 1]! + (xy[j * 2 + 1]! - xy[a * 2 + 1]!) * t];
     }
-    this.route = { chunks, points: xy, chainage, box: boxOf(xy), finish };
-    this.paths.forEach((_, key) => { if (key.startsWith('route:')) this.paths.delete(key); });
+    return { id, chunks, points: xy, chainage, box: boxOf(xy), finish };
   }
   /** The municipality at a position, if the data has loaded. */
-  areaAt(lon: number, lat: number): MapArea | null { return this.data?.areaAt(this.plane.x(lon), this.plane.y(lat)) ?? null; }
-  mapXY(lon: number, lat: number): [number, number] { return [this.plane.x(lon), this.plane.y(lat)]; }
+  areaAt(lon: number, lat: number): MapArea | null { const { data, plane } = this.region; return data?.areaAt(plane.x(lon), plane.y(lat)) ?? null; }
+  mapXY(lon: number, lat: number): [number, number] { const { plane } = this.region; return [plane.x(lon), plane.y(lat)]; }
 
   draw(frame: MinimapFrame, dpr = 1, currentArea: MapArea | null = null): void {
     const ctx = this.canvas.getContext('2d'); if (!ctx) return;
     const W = this.canvas.width / dpr, H = this.canvas.height / dpr; if (W < 10 || H < 10) return;
-    const px = this.plane.x(frame.lon), py = this.plane.y(frame.lat), kx = this.plane.eastScale(frame.lat);
+    const whole = frame.zoom === 'stage' ? this.overview : null, { data, plane, route } = whole ?? this.region;
+    // Distances are true at the car; across the country, at the middle of the route.
+    const px = plane.x(frame.lon), py = plane.y(frame.lat), kx = whole ? 1 : plane.eastScale(frame.lat);
     const headingUp = frame.zoom === 'near', rot = headingUp ? frame.heading : 0;
     // View radius (metres from the car to the nearer edge).
     const cx = W / 2, cy = headingUp ? H * 0.62 : H / 2;
     let radius = frame.zoom === 'near' ? nearViewRadiusM(frame.speedMps) : AREA_RADIUS_M, ox = px, oy = py;
-    if (frame.zoom === 'stage' && this.route) {
-      const b = this.route.box; ox = (b[0] + b[2]) / 2; oy = (b[1] + b[3]) / 2;
+    if (frame.zoom === 'stage' && route) {
+      const b = route.box; ox = (b[0] + b[2]) / 2; oy = (b[1] + b[3]) / 2;
       radius = Math.max((b[2] - b[0]) * kx * H / W, b[3] - b[1]) / 2 * 1.25;
     }
     if (frame.zoom === 'near' && frame.dt > 0 && this.radius > 0) radius = this.radius + (radius - this.radius) * Math.min(1, frame.dt * 1.5);
@@ -111,7 +129,6 @@ export class Minimap {
     ctx.save(); roundRect(ctx, 0, 0, W, H, 4); ctx.clip();
     ctx.fillStyle = COLOURS.ground; ctx.fillRect(0, 0, W, H);
     const world = () => ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * e, dpr * f);
-    const data = this.data;
     if (data) {
       world();
       for (const area of data.areas) {
@@ -128,15 +145,14 @@ export class Minimap {
       }
     }
     // The stage road: casing, the part driven dimmed, the rest bright.
-    const route = this.route;
     if (route && route.chunks.length) {
       world(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
       const visible = route.chunks.filter(chunk => overlapsBox(chunk.box, view));
-      ctx.strokeStyle = COLOURS.casing; ctx.lineWidth = 5.5 / s; for (const chunk of visible) ctx.stroke(this.chunkPath(chunk));
+      ctx.strokeStyle = COLOURS.casing; ctx.lineWidth = 5.5 / s; for (const chunk of visible) ctx.stroke(this.chunkPath(route, chunk));
       for (const chunk of visible) {
-        if (chunk.endM <= frame.progressM) { ctx.strokeStyle = COLOURS.driven; ctx.lineWidth = 3 / s; ctx.stroke(this.chunkPath(chunk)); }
-        else if (chunk.startM >= frame.progressM) { ctx.strokeStyle = COLOURS.route; ctx.lineWidth = 3.4 / s; ctx.stroke(this.chunkPath(chunk)); }
-        else this.splitChunk(ctx, chunk, frame.progressM, route.chainage, s);
+        if (chunk.endM <= frame.progressM) { ctx.strokeStyle = COLOURS.driven; ctx.lineWidth = 3 / s; ctx.stroke(this.chunkPath(route, chunk)); }
+        else if (chunk.startM >= frame.progressM) { ctx.strokeStyle = COLOURS.route; ctx.lineWidth = 3.4 / s; ctx.stroke(this.chunkPath(route, chunk)); }
+        else this.splitChunk(ctx, route, chunk, frame.progressM, s);
       }
       if (route.finish) {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0); const [fx, fy] = toScreen(...route.finish);
@@ -144,10 +160,10 @@ export class Minimap {
       }
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (data) this.drawLabels(ctx, data, view, toScreen, W, H, frame.zoom, currentArea);
+    if (data) this.drawLabels(ctx, data, view, toScreen, W, H, frame.zoom, currentArea, whole !== null);
     // Rivals and police.
     for (const m of frame.markers) {
-      const [mx, my] = toScreen(this.plane.x(m.lon), this.plane.y(m.lat));
+      const [mx, my] = toScreen(plane.x(m.lon), plane.y(m.lat));
       if (mx < -6 || mx > W + 6 || my < -6 || my > H + 6) continue;
       ctx.beginPath(); ctx.arc(mx, my, m.kind === 'police' ? 3.6 : 3, 0, Math.PI * 2);
       ctx.fillStyle = m.kind === 'police' ? COLOURS.police[Math.floor(Date.now() / 300) % 2]! : m.colour ?? '#f2f2ee'; ctx.fill();
@@ -162,7 +178,7 @@ export class Minimap {
     ctx.restore();
   }
 
-  private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null) {
+  private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null, whole: boolean) {
     type Label = { text: string; x: number; y: number; rank: number; major: boolean };
     const labels: Label[] = [];
     for (const area of data.areas) {
@@ -171,7 +187,10 @@ export class Minimap {
       if (zoom === 'stage' && rank > 1) continue;
       const [x, y] = toScreen(...area.label); labels.push({ text: area.name, x, y, rank, major: true });
     }
-    if (zoom !== 'stage') for (const place of data.places) { const [x, y] = toScreen(place.x, place.y); labels.push({ text: place.name, x, y, rank: 3, major: false }); }
+    for (const place of data.places) {
+      if (zoom === 'stage' && !place.city || place.x < view[0] || place.x > view[2] || place.y < view[1] || place.y > view[3]) continue;
+      const [x, y] = toScreen(place.x, place.y); labels.push({ text: place.name, x, y, rank: place.city ? 1 : 3, major: place.city });
+    }
     labels.sort((m, n) => m.rank - n.rank);
     // Keep clear of the place badge (top left), the north pointer and the scale bar.
     const taken: Box[] = [[0, 0, current ? 90 : 0, 20], [W - 24, 0, W, 24], [0, H - 18, W, H]];
@@ -179,11 +198,17 @@ export class Minimap {
     for (const label of labels) {
       ctx.font = label.major ? '600 8.5px Inter, "Liberation Sans", sans-serif' : '8px Inter, "Liberation Sans", sans-serif';
       const text = label.major ? label.text.toUpperCase() : label.text, w = ctx.measureText(text).width + 4, h = label.major ? 12 : 11;
-      const box: Box = [label.x - w / 2, label.y - h / 2, label.x + w / 2, label.y + h / 2];
-      if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - 2 || taken.some(t => overlapsBox(t, box))) continue;
-      taken.push(box);
-      ctx.lineWidth = 2.6; ctx.strokeStyle = COLOURS.halo; ctx.strokeText(text, label.x, label.y);
-      ctx.fillStyle = label.major ? COLOURS.label : COLOURS.minorLabel; ctx.fillText(text, label.x, label.y);
+      // Across the whole route a name stands beside its city, above or below the road, instead of on it.
+      const x = whole ? Math.max(2 + w / 2, Math.min(W - 2 - w / 2, label.x)) : label.x;
+      const y = (whole ? [label.y - 11, label.y + 11, label.y - 22, label.y + 22] : [label.y]).find(at => {
+        const box: Box = [x - w / 2, at - h / 2, x + w / 2, at + h / 2];
+        if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - 2 || taken.some(t => overlapsBox(t, box))) return false;
+        taken.push(box); return true;
+      });
+      if (y === undefined) continue;
+      if (whole) { ctx.strokeStyle = ctx.fillStyle = COLOURS.label; ctx.lineWidth = .8; ctx.beginPath(); ctx.moveTo(label.x, label.y); ctx.lineTo(label.x, y + (y < label.y ? 5 : -5)); ctx.stroke(); ctx.beginPath(); ctx.arc(label.x, label.y, 1.7, 0, Math.PI * 2); ctx.fill(); }
+      ctx.lineWidth = 2.6; ctx.strokeStyle = COLOURS.halo; ctx.strokeText(text, x, y);
+      ctx.fillStyle = label.major ? COLOURS.label : COLOURS.minorLabel; ctx.fillText(text, x, y);
     }
   }
 
@@ -210,10 +235,10 @@ export class Minimap {
     }
   }
 
-  private splitChunk(ctx: CanvasRenderingContext2D, chunk: RouteChunk, progressM: number, chainage: Float64Array, s: number) {
-    let k = chunk.from; while (k < chunk.to && chainage[k + 1]! <= progressM) k++;
+  private splitChunk(ctx: CanvasRenderingContext2D, route: RouteLine, chunk: RouteChunk, progressM: number, s: number) {
+    const { chainage, points: pts } = route; let k = chunk.from; while (k < chunk.to && chainage[k + 1]! <= progressM) k++;
     const t = Math.max(0, Math.min(1, (progressM - chainage[k]!) / Math.max(1e-6, chainage[k + 1]! - chainage[k]!)));
-    const pts = this.route!.points, mx = pts[k * 2]! + (pts[k * 2 + 2]! - pts[k * 2]!) * t, my = pts[k * 2 + 1]! + (pts[k * 2 + 3]! - pts[k * 2 + 1]!) * t;
+    const mx = pts[k * 2]! + (pts[k * 2 + 2]! - pts[k * 2]!) * t, my = pts[k * 2 + 1]! + (pts[k * 2 + 3]! - pts[k * 2 + 1]!) * t;
     const driven = this.makePath(); driven.moveTo(pts[chunk.from * 2]!, pts[chunk.from * 2 + 1]!);
     for (let i = chunk.from + 1; i <= k; i++) driven.lineTo(pts[i * 2]!, pts[i * 2 + 1]!); driven.lineTo(mx, my);
     const ahead = this.makePath(); ahead.moveTo(mx, my);
@@ -221,8 +246,8 @@ export class Minimap {
     ctx.strokeStyle = COLOURS.driven; ctx.lineWidth = 3 / s; ctx.stroke(driven);
     ctx.strokeStyle = COLOURS.route; ctx.lineWidth = 3.4 / s; ctx.stroke(ahead);
   }
-  private chunkPath(chunk: RouteChunk): Path2D {
-    const key = `route:${chunk.from}`; let path = this.paths.get(key);
+  private chunkPath(route: RouteLine, chunk: RouteChunk): Path2D {
+    const key = `${route.id}:${chunk.from}`; let path = this.paths.get(key);
     if (!path) { path = polyline(this.makePath(), chunk.xy); this.paths.set(key, path); }
     return path;
   }
@@ -238,6 +263,14 @@ export class Minimap {
   }
 }
 
+/** Every n-th point, and the last, so that about `count` are left. */
+function thinned(length: number, at: (i: number) => MinimapRoutePoint, count: number): MinimapRoutePoint[] {
+  const stride = Math.max(1, Math.ceil(length / count)), kept: MinimapRoutePoint[] = [];
+  let i = 0;
+  for (; i < length; i += stride) kept.push(at(i));
+  if (length && i - stride !== length - 1) kept.push(at(length - 1));
+  return kept;
+}
 function polyline(path: Path2D, xy: Float32Array): Path2D { path.moveTo(xy[0]!, xy[1]!); for (let i = 2; i + 1 < xy.length; i += 2) path.lineTo(xy[i]!, xy[i + 1]!); return path; }
 function boxOf(xy: Float32Array): Box { const b: Box = [Infinity, Infinity, -Infinity, -Infinity]; for (let i = 0; i + 1 < xy.length; i += 2) { b[0] = Math.min(b[0], xy[i]!); b[2] = Math.max(b[2], xy[i]!); b[1] = Math.min(b[1], xy[i + 1]!); b[3] = Math.max(b[3], xy[i + 1]!); } return b; }
 const overlapsBox = (p: Box, q: Box) => p[0] <= q[2] && p[2] >= q[0] && p[1] <= q[3] && p[3] >= q[1];

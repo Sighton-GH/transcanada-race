@@ -419,6 +419,26 @@ it('G29 anchors Hope trees to resident terrain and retires them with their tile'
  release();world.dispose();
 });
 
+it('draws a tile\'s trees, and their lights, on their own feet 4,000 km from the frame\'s origin',()=>{
+ const {scene,world}=worldFixture(QUALITY.High,'streamed',Object.assign(syntheticRoute(),{id:'nrn-bc-hope-offline-v1',endsAtHope:true})),anchor={x:3_891_200,y:-28_928,z:-1_270_016};
+ // Planted by the installer in doubles; 32-bit instance matrices around the frame's origin would move them by up to 25 cm.
+ const trees=Array.from({length:40},(_,i)=>({station:i*5,side:1 as const,offsetM:4+i%7,species:'coastal-conifer',speciesIndex:i%3,heightM:9+i%5,widthScale:1,yaw:i*.37,x:anchor.x-90+i*4.613,y:anchor.y+3.07+i*.011,z:anchor.z+11.29+i%9*1.017})) as unknown as NonNullable<SurfaceMesh['trees']>;
+ const surface:SurfaceMesh={positions:new Float32Array([-100,3,-100,100,3,-100,-100,3,100,100,3,100]),indices:new Uint32Array([0,2,1,1,2,3]),interval:[0,200],trees};
+ const origin={x:anchor.x,y:anchor.y,z:anchor.z-256};world.root.position.set(-origin.x,-origin.y,-origin.z);world.originMoved();
+ world.update(0,0,'christmas',trees[0]!);
+ const release=world.installStreamedSurface('far-trees','terrain',surface,[0,0,1,0,0,1,1,1],anchor);
+ const at=(mesh:Mesh)=>{const w=mesh.computeWorldMatrix(true).m;return mesh.thinInstanceGetWorldMatrices().map(m=>({x:m.m[12]!+w[12]!+origin.x,y:m.m[13]!+w[13]!+origin.y,z:m.m[14]!+w[14]!+origin.z,tall:m.m[5]!}));};
+ const near=(p:{x:number;z:number})=>Math.min(...trees.map(t=>Math.hypot(t.x-p.x,t.z-p.z)));
+ const trunks=at(world.trees.find(tree=>tree.name==='forest-trunks')!);
+ expect(trunks).toHaveLength(trees.length);
+ for(const p of trunks){expect(near(p)).toBeLessThan(.002);const tree=trees.find(t=>Math.hypot(t.x-p.x,t.z-p.z)<.002)!;expect(Math.abs(p.y-10*p.tall+.3-tree.y)).toBeLessThan(.002);}
+ const crowns=world.trees.filter(mesh=>mesh.name.startsWith('forest-foliage-')&&mesh.isEnabled()).flatMap(at);
+ expect(crowns).toHaveLength(trees.length);for(const p of crowns)expect(near(p)).toBeLessThan(.002);
+ const lights=scene.meshes.filter(mesh=>/garland|star/.test(mesh.name)&&mesh.isEnabled()) as Mesh[];
+ expect(lights.length).toBeGreaterThan(0);for(const p of lights.flatMap(at))expect(near(p)).toBeLessThan(.002);
+ release();expect(world.treeCount).toBe(0);world.dispose();
+});
+
 // Render-only inspection. No GPU frame timing or collision claims here.
 const hopeWorld=process.env.TCR_HOPE_TREE_CHECK;
 it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',async()=>{
@@ -462,7 +482,7 @@ it.skipIf(!hopeWorld)('G29 checks the visible trees on every Hope terrain tile',
    expect(roots.length).toBeGreaterThan(0);
    expect(roots.length).toBeLessThanOrEqual(QUALITY.Minimum.trees);
    for(const matrix of roots){
-    const m=matrix.asArray(),height=m[13]!-10*m[5]!+.3;
+    const m=matrix.asArray().map((v,k)=>k===12?v+trunk.position.x:k===13?v+trunk.position.y:k===14?v+trunk.position.z:v),height=m[13]!-10*m[5]!+.3;
     let error=Infinity;
     for(const t of terrain.values()){
      const ground=t.sampler.sampleHeight(m[12]!-t.x,m[14]!-t.z);

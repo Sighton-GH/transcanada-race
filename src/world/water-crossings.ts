@@ -1,5 +1,6 @@
 import type { WaterCrossing, WaterTone } from './corridor-spec';
-import type { LocalFrame, Vec3 } from './geodesy';
+import type { FrameLike } from './drive-frame';
+import type { Vec3 } from './geodesy';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
 import { HOPE_ROUTE_ID } from './highway-lanes';
 import type { WorldRoute } from './route';
@@ -33,7 +34,7 @@ export interface WaterPlane {
   chainage: number;
 }
 
-export function waterPlane(crossing: WaterCrossing, route: WorldRoute, frame: LocalFrame): WaterPlane {
+export function waterPlane(crossing: WaterCrossing, route: WorldRoute, frame: FrameLike): WaterPlane {
   const chainage = (crossing.waterFromM + crossing.waterToM) / 2;
   const sample = route.sample(chainage);
   const height = crossing.levelCGVD2013M + crossing.geoidM;
@@ -59,7 +60,7 @@ function planeSpan(plane: WaterPlane): [number, number] {
 
 /** Water surfaces whose water midpoint lies in [start, end), in tile-anchored coordinates.
  * Visual only: nothing collides with water. The terrain decides the shoreline. */
-export function waterSurfacesForTile(crossings: readonly WaterCrossing[], interval: readonly [number, number], route: WorldRoute, frame: LocalFrame, anchor: Readonly<Vec3>): WaterSurface[] {
+export function waterSurfacesForTile(crossings: readonly WaterCrossing[], interval: readonly [number, number], route: WorldRoute, frame: FrameLike, anchor: Readonly<Vec3>): WaterSurface[] {
   const out: WaterSurface[] = [];
   for (const crossing of crossings) {
     const middle = (crossing.waterFromM + crossing.waterToM) / 2;
@@ -91,7 +92,7 @@ export function waterSurfacesForTile(crossings: readonly WaterCrossing[], interv
  * `carveM` above the water is lowered to RIVERBED_DEPTH_M below it. Ground beside the road
  * beyond the bridge ends is never touched. Returns the number of vertices lowered.
  */
-export function carveRiverbeds(positions: Float32Array, anchor: Readonly<Vec3>, crossings: readonly WaterCrossing[], route: WorldRoute, frame: LocalFrame, interval: readonly [number, number]): number {
+export function carveRiverbeds(positions: Float32Array, anchor: Readonly<Vec3>, crossings: readonly WaterCrossing[], route: WorldRoute, frame: FrameLike, interval: readonly [number, number]): number {
   let lowered = 0;
   const middle = (interval[0] + interval[1]) / 2, radius = (interval[1] - interval[0]) / 2 + 400;
   for (const crossing of crossings) {

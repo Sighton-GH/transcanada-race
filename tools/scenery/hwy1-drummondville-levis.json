@@ -1,0 +1,14 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-drummondville-levis-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":28000,"zone":"lowland-woods","place":"Notre-Dame-du-Bon-Conseil and Sainte-Eulalie","evidence":"Modelled from the St. Laurent Lowlands ecoregion; most of the land along this stretch is mapped as forest in OpenStreetMap, and the clearings get their own ground beside the road; field and rock patterns are not traced"},
+    {"fromM":28000,"toM":54000,"zone":"lowland-woods","place":"Saint-Louis-de-Blandford, cranberry bogs and wet woods","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":54000,"toM":84000,"zone":"muskeg","place":"Villeroy bog and the Lotbiniere seigneury woods","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":84000,"toM":118000,"zone":"st-lawrence-farms","place":"Laurier-Station and Saint-Apollinaire","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":118000,"toM":142416,"zone":"city","place":"Lévis and Charny","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

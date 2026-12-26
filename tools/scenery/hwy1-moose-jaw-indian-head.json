@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-moose-jaw-indian-head-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":6000,"zone":"city","place":"Moose Jaw","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":6000,"toM":110000,"zone":"prairie-farmland","place":"Belle Plaine and Pense on the Regina plain; Regina bypass; White City and Balgonie","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":110000,"toM":154900,"zone":"parkland","place":"McLean and Qu'Appelle, aspen bluffs on the moraine; Indian Head","evidence":"Modelled from the Aspen Parkland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

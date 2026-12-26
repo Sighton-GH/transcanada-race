@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "kirkland-lake-temagami",
+ "order": 31,
+ "continues": "cochrane-kirkland-lake",
+ "title": "Kenogami Lake to Temagami",
+ "place": "Kenogami Lake, Hough Lake, Englehart, Couttsville, Temiskaming Shores, Johnson, Temagami",
+ "candidate": {
+  "startM": 3948133.0040261783,
+  "endNearM": 4095251.52256634,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-kirkland-lake-temagami.json",
+ "vegetation": "tools/vegetation/hwy1-kirkland-lake-temagami.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

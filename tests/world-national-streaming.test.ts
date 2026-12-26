@@ -272,7 +272,7 @@ describe('version 2 development pilot mesh frames', () => {
         const frame = new LocalFrame(source.pilotMeshOrigin!);
         for (let index = 0; index < mesh.positions.length; index += 3) {
           const [x, y, z] = surface.positions.slice(index, index + 3);
-          const expected = route.frame.ecefToLocal(frame.localToEcef({ x: x!, y: y!, z: z! }));
+          const expected = route.packageFrame.ecefToLocal(frame.localToEcef({ x: x!, y: y!, z: z! }));
           const installed = { x: mesh.positions[index]! + anchor!.x, y: mesh.positions[index + 1]! + anchor!.y, z: mesh.positions[index + 2]! + anchor!.z };
           expect(distance(installed, expected)).toBeLessThan(.001);
           if (kind === 'road' && id === tiles[0]!.id && index >= 6) seamEdges[0]!.push(installed);

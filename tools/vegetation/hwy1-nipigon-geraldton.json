@@ -1,0 +1,15 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-nipigon-geraldton-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":58000,"left":"superior-mixed","right":"superior-mixed","region":"superior","place":"Orient Bay palisades and Lake Nipigon","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":58000,"toM":84000,"left":"shield-mixed","right":"shield-spruce","region":"boreal-shield","place":"Beardmore","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":84000,"toM":128000,"left":"shield-spruce","right":"shield-spruce","region":"boreal-shield","place":"Jellicoe","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":128000,"toM":168033,"left":"shield-jackpine","right":"bog-spruce","region":"boreal-shield","place":"Jellicoe to Geraldton","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

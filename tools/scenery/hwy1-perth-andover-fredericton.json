@@ -1,0 +1,11 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-perth-andover-fredericton-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":76000,"zone":"saint-john-farms","place":"Perth-Andover to Bath; Florenceville, Hartland and Woodstock","evidence":"Modelled from the Saint John River Valley ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":76000,"toM":154724,"zone":"appalachian","place":"Meductic; Nackawic hills and Mactaquac; Kings Landing to Fredericton","evidence":"Modelled from the Saint John River Valley ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

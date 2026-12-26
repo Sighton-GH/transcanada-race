@@ -1,0 +1,10 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-indian-head-manitoba-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":167999,"zone":"parkland","place":"Indian Head and Sintaluta; Wolseley and Grenfell; Broadview and Whitewood, bluffs and sloughs; Wapella and Red Jacket; Moosomin and Fleming","evidence":"Modelled from the Aspen Parkland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

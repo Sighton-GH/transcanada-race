@@ -83,7 +83,7 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
     const chunks = physicalRivalIds?.has(rival.id) ? 0 : Math.max(1, Math.ceil(dt / VEHICLE_FIXED_DT - 1e-9));
     const step = chunks ? dt / chunks : 0;
     // Pace is planned once per frame: open-road speed, the next bends and the traffic ahead.
-    let pace = chunks ? rivalCruiseSpeedMps(def, rival.traits, route.roadSpeedMps ?? 33.333333, grip, vehicle.damage.powertrain) * rivalTrafficFactor(traffic, rival.progressM) : 0;
+    let pace = chunks ? rivalCruiseSpeedMps(def, rival.traits, route.roadSpeedAt?.(rival.progressM) ?? route.roadSpeedMps ?? 33.333333, grip, vehicle.damage.powertrain) * rivalTrafficFactor(traffic, rival.progressM) : 0;
     if (chunks && route.curvatureAt) pace = Math.min(pace, rivalCornerLimitMps(route.curvatureAt, rival.progressM, end, Math.max(0, vehicle.speedMps), def, grip));
     for (let tick = 0; tick < chunks; tick++) {
       let target = pace;

@@ -7,7 +7,8 @@ export const HIGHWAY_1_LEGS: RaceLegList = {
   "note": "The race is one stage from Horseshoe Bay to the end of the mapped road. Each section of it (a leg here) is one world package with its own chainage from zero; the game joins them in road order into one route in one shared frame (frameOrigin) and streams every package's tiles across the joins, so the drive never stops between sections. A new mapped section is a new leg at the end of this list (the previous last leg names it as next): it extends the one stage, and its finish becomes the race finish. Checkpoints come every 10 km of national chainage, plus real places: a corridor-survey junction or fuel community (placed by its survey chainage, projected onto the leg by position) or a BC Geographical Names community (projected by its coordinates); the finish of every section but the last is a place checkpoint too. Positions along the road are modelled to within a few hundred metres; see docs/DATA-PROVENANCE.md.",
   "licences": [
     "Places and junctions: tools/corridor/hope-calgary-highway-1.json (Wikipedia list of British Columbia Highway 1 intersections; National Road Network, Open Government Licence - Canada)",
-    "Community positions: BC Geographical Names (Province of British Columbia), read 2026-12, Open Government Licence - British Columbia"
+    "Community positions: BC Geographical Names (Province of British Columbia), read 2026-12, Open Government Licence - British Columbia",
+    "Community positions beyond Banff: Canadian Geographical Names Database (Natural Resources Canada), read 2026-12, Open Government Licence - Canada"
   ],
   "frameOrigin": {
     "lat": 50.3,
@@ -378,6 +379,3015 @@ export const HIGHWAY_1_LEGS: RaceLegList = {
         "chainageM": 137365,
         "status": "checked",
         "evidence": "Corridor survey junction (checked, about +/-0.3 km)"
+      },
+      "next": "banff-kananaskis"
+    },
+    {
+      "id": "banff-kananaskis",
+      "title": "Banff to Scott Lake",
+      "routeId": "hwy1-banff-kananaskis-dev-v1",
+      "servedAt": "/world/legs/banff-kananaskis/",
+      "from": "Banff",
+      "to": "Scott Lake",
+      "region": "Rocky Mountains",
+      "chapter": "continental-divide",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 105,
+      "gridM": 15,
+      "lengthM": 73427.783,
+      "nationalChainageOffsetM": 943958.7016782406,
+      "joinOffsetM": 943931.9501598917,
+      "places": [
+        {
+          "id": "canmore",
+          "name": "Canmore",
+          "area": "Alberta",
+          "chainageM": 18970,
+          "offsetM": 1797,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "lac-des-arcs",
+          "name": "Lac des Arcs",
+          "area": "Alberta",
+          "chainageM": 36310,
+          "offsetM": 53,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "seebe",
+          "name": "Seebe",
+          "area": "Alberta",
+          "chainageM": 46094,
+          "offsetM": 697,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "morley",
+          "name": "Morley",
+          "area": "Alberta",
+          "chainageM": 61652,
+          "offsetM": 2313,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Scott Lake",
+        "detail": "Highway 1",
+        "chainageM": 73223,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "kananaskis-strathmore"
+    },
+    {
+      "id": "kananaskis-strathmore",
+      "title": "Scott Lake to Strathmore",
+      "routeId": "hwy1-kananaskis-strathmore-dev-v1",
+      "servedAt": "/world/legs/kananaskis-strathmore/",
+      "from": "Scott Lake",
+      "to": "Strathmore",
+      "region": "Alberta foothills",
+      "chapter": "out-of-mountains",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 95,
+      "gridM": 15,
+      "lengthM": 100475.134,
+      "nationalChainageOffsetM": 1017387.1237939736,
+      "joinOffsetM": 1017359.7335377862,
+      "places": [
+        {
+          "id": "jumping-pound",
+          "name": "Jumping Pound",
+          "area": "Alberta",
+          "chainageM": 12963,
+          "offsetM": 2592,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "calgary",
+          "name": "Calgary",
+          "area": "Alberta",
+          "chainageM": 47248,
+          "offsetM": 2339,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "chestermere",
+          "name": "Chestermere",
+          "area": "Alberta",
+          "chainageM": 67089,
+          "offsetM": 1089,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Strathmore",
+        "detail": "Highway 1",
+        "chainageM": 100270,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "strathmore-brooks"
+    },
+    {
+      "id": "strathmore-brooks",
+      "title": "Strathmore to Brooks",
+      "routeId": "hwy1-strathmore-brooks-dev-v1",
+      "servedAt": "/world/legs/strathmore-brooks/",
+      "from": "Strathmore",
+      "to": "Brooks",
+      "region": "Alberta prairies",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "gridM": 15,
+      "lengthM": 138314.604,
+      "nationalChainageOffsetM": 1117863.1421228324,
+      "joinOffsetM": 1117834.867878356,
+      "places": [
+        {
+          "id": "gleichen",
+          "name": "Gleichen",
+          "area": "Alberta",
+          "chainageM": 36536,
+          "offsetM": 1677,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "cluny",
+          "name": "Cluny",
+          "area": "Alberta",
+          "chainageM": 50945,
+          "offsetM": 2448,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "bassano",
+          "name": "Bassano",
+          "area": "Alberta",
+          "chainageM": 83147,
+          "offsetM": 1532,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Brooks",
+        "detail": "Highway 1",
+        "chainageM": 138110,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "brooks-saskatchewan"
+    },
+    {
+      "id": "brooks-saskatchewan",
+      "title": "Brooks to Saskatchewan border",
+      "routeId": "hwy1-brooks-saskatchewan-dev-v1",
+      "servedAt": "/world/legs/brooks-saskatchewan/",
+      "from": "Brooks",
+      "to": "Saskatchewan border",
+      "region": "Alberta prairies",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 105,
+      "gridM": 15,
+      "lengthM": 155947.765,
+      "nationalChainageOffsetM": 1256177.746502945,
+      "joinOffsetM": 1256149.4722584686,
+      "places": [
+        {
+          "id": "suffield",
+          "name": "Suffield",
+          "area": "Alberta",
+          "chainageM": 58520,
+          "offsetM": 217,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "redcliff",
+          "name": "Redcliff",
+          "area": "Alberta",
+          "chainageM": 89746,
+          "offsetM": 619,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "medicine-hat",
+          "name": "Medicine Hat",
+          "area": "Alberta",
+          "chainageM": 98080,
+          "offsetM": 2306,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "dunmore",
+          "name": "Dunmore",
+          "area": "Alberta",
+          "chainageM": 109622,
+          "offsetM": 138,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "irvine",
+          "name": "Irvine",
+          "area": "Alberta",
+          "chainageM": 132632,
+          "offsetM": 4,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "walsh",
+          "name": "Walsh",
+          "area": "Alberta",
+          "chainageM": 150017,
+          "offsetM": 463,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Saskatchewan border",
+        "detail": "Highway 1",
+        "chainageM": 155743,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "saskatchewan-swift-current"
+    },
+    {
+      "id": "saskatchewan-swift-current",
+      "title": "Saskatchewan border to Swift Current",
+      "routeId": "hwy1-saskatchewan-swift-current-dev-v1",
+      "servedAt": "/world/legs/saskatchewan-swift-current/",
+      "from": "Saskatchewan border",
+      "to": "Swift Current",
+      "region": "Saskatchewan prairies",
+      "chapter": "redline",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "gridM": 15,
+      "lengthM": 167841.303,
+      "nationalChainageOffsetM": 1412125.5111208388,
+      "joinOffsetM": 1412097.2368763625,
+      "places": [
+        {
+          "id": "piapot",
+          "name": "Piapot",
+          "area": "Saskatchewan",
+          "chainageM": 60795,
+          "offsetM": 1624,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "tompkins",
+          "name": "Tompkins",
+          "area": "Saskatchewan",
+          "chainageM": 86351,
+          "offsetM": 514,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "gull-lake",
+          "name": "Gull Lake",
+          "area": "Saskatchewan",
+          "chainageM": 109344,
+          "offsetM": 572,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "webb",
+          "name": "Webb",
+          "area": "Saskatchewan",
+          "chainageM": 131916,
+          "offsetM": 1421,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Swift Current",
+        "detail": "Highway 1",
+        "chainageM": 167636,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "swift-current-moose-jaw"
+    },
+    {
+      "id": "swift-current-moose-jaw",
+      "title": "Swift Current to Moose Jaw",
+      "routeId": "hwy1-swift-current-moose-jaw-dev-v1",
+      "servedAt": "/world/legs/swift-current-moose-jaw/",
+      "from": "Swift Current",
+      "to": "Moose Jaw",
+      "region": "Saskatchewan prairies",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "gridM": 15,
+      "lengthM": 161456.328,
+      "nationalChainageOffsetM": 1579967.198735276,
+      "joinOffsetM": 1579938.5403382564,
+      "places": [
+        {
+          "id": "waldeck",
+          "name": "Waldeck",
+          "area": "Saskatchewan",
+          "chainageM": 13337,
+          "offsetM": 189,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "herbert",
+          "name": "Herbert",
+          "area": "Saskatchewan",
+          "chainageM": 41424,
+          "offsetM": 734,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "morse",
+          "name": "Morse",
+          "area": "Saskatchewan",
+          "chainageM": 55319,
+          "offsetM": 513,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "ernfold",
+          "name": "Ernfold",
+          "area": "Saskatchewan",
+          "chainageM": 66603,
+          "offsetM": 647,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "chaplin",
+          "name": "Chaplin",
+          "area": "Saskatchewan",
+          "chainageM": 84308,
+          "offsetM": 661,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "mortlach",
+          "name": "Mortlach",
+          "area": "Saskatchewan",
+          "chainageM": 126520,
+          "offsetM": 840,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "caronport",
+          "name": "Caronport",
+          "area": "Saskatchewan",
+          "chainageM": 145486,
+          "offsetM": 280,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Moose Jaw",
+        "detail": "Highway 1",
+        "chainageM": 161251,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "moose-jaw-indian-head"
+    },
+    {
+      "id": "moose-jaw-indian-head",
+      "title": "Moose Jaw to Indian Head",
+      "routeId": "hwy1-moose-jaw-indian-head-dev-v1",
+      "servedAt": "/world/legs/moose-jaw-indian-head/",
+      "from": "Moose Jaw",
+      "to": "Indian Head",
+      "region": "Saskatchewan prairies",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "gridM": 15,
+      "lengthM": 154899.21,
+      "nationalChainageOffsetM": 1741423.5269520076,
+      "joinOffsetM": 1741394.868554988,
+      "places": [
+        {
+          "id": "belle-plaine",
+          "name": "Belle Plaine",
+          "area": "Saskatchewan",
+          "chainageM": 33363,
+          "offsetM": 209,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "pense",
+          "name": "Pense",
+          "area": "Saskatchewan",
+          "chainageM": 45913,
+          "offsetM": 2217,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "white-city",
+          "name": "White City",
+          "area": "Saskatchewan",
+          "chainageM": 98313,
+          "offsetM": 1468,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "balgonie",
+          "name": "Balgonie",
+          "area": "Saskatchewan",
+          "chainageM": 107613,
+          "offsetM": 537,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "mclean",
+          "name": "McLean",
+          "area": "Saskatchewan",
+          "chainageM": 122133,
+          "offsetM": 308,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "qu-appelle",
+          "name": "Qu'Appelle",
+          "area": "Saskatchewan",
+          "chainageM": 136348,
+          "offsetM": 2236,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Indian Head",
+        "detail": "Highway 1",
+        "chainageM": 154694,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "indian-head-manitoba"
+    },
+    {
+      "id": "indian-head-manitoba",
+      "title": "Indian Head to Manitoba border",
+      "routeId": "hwy1-indian-head-manitoba-dev-v1",
+      "servedAt": "/world/legs/indian-head-manitoba/",
+      "from": "Indian Head",
+      "to": "Manitoba border",
+      "region": "Saskatchewan prairies",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "gridM": 15,
+      "lengthM": 167998.762,
+      "nationalChainageOffsetM": 1896322.7369726608,
+      "joinOffsetM": 1896294.0785756411,
+      "places": [
+        {
+          "id": "sintaluta",
+          "name": "Sintaluta",
+          "area": "Saskatchewan",
+          "chainageM": 12529,
+          "offsetM": 286,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "wolseley",
+          "name": "Wolseley",
+          "area": "Saskatchewan",
+          "chainageM": 26313,
+          "offsetM": 962,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "grenfell",
+          "name": "Grenfell",
+          "area": "Saskatchewan",
+          "chainageM": 51897,
+          "offsetM": 752,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "broadview",
+          "name": "Broadview",
+          "area": "Saskatchewan",
+          "chainageM": 77625,
+          "offsetM": 779,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "whitewood",
+          "name": "Whitewood",
+          "area": "Saskatchewan",
+          "chainageM": 100650,
+          "offsetM": 741,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "wapella",
+          "name": "Wapella",
+          "area": "Saskatchewan",
+          "chainageM": 123647,
+          "offsetM": 952,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "moosomin",
+          "name": "Moosomin",
+          "area": "Saskatchewan",
+          "chainageM": 149144,
+          "offsetM": 565,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "fleming",
+          "name": "Fleming",
+          "area": "Saskatchewan",
+          "chainageM": 163187,
+          "offsetM": 152,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Manitoba border",
+        "detail": "Highway 1",
+        "chainageM": 167794,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "manitoba-brandon"
+    },
+    {
+      "id": "manitoba-brandon",
+      "title": "Manitoba border to Brandon",
+      "routeId": "hwy1-manitoba-brandon-dev-v1",
+      "servedAt": "/world/legs/manitoba-brandon/",
+      "from": "Manitoba border",
+      "to": "Brandon",
+      "region": "Manitoba prairies",
+      "chapter": "prairie-pursuit",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 105,
+      "gridM": 15,
+      "lengthM": 129928.254,
+      "nationalChainageOffsetM": 2064321.4988535964,
+      "joinOffsetM": 2064292.8404565768,
+      "places": [
+        {
+          "id": "kirkella",
+          "name": "Kirkella",
+          "area": "Manitoba",
+          "chainageM": 6747,
+          "offsetM": 774,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "elkhorn",
+          "name": "Elkhorn",
+          "area": "Manitoba",
+          "chainageM": 18066,
+          "offsetM": 744,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "virden",
+          "name": "Virden",
+          "area": "Manitoba",
+          "chainageM": 44525,
+          "offsetM": 700,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "oak-lake",
+          "name": "Oak Lake",
+          "area": "Manitoba",
+          "chainageM": 68776,
+          "offsetM": 595,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "griswold",
+          "name": "Griswold",
+          "area": "Manitoba",
+          "chainageM": 80774,
+          "offsetM": 554,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "alexander",
+          "name": "Alexander",
+          "area": "Manitoba",
+          "chainageM": 95641,
+          "offsetM": 512,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Brandon",
+        "detail": "Highway 1",
+        "chainageM": 129723,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "brandon-portage"
+    },
+    {
+      "id": "brandon-portage",
+      "title": "Brandon to Portage la Prairie",
+      "routeId": "hwy1-brandon-portage-dev-v1",
+      "servedAt": "/world/legs/brandon-portage/",
+      "from": "Brandon",
+      "to": "Portage la Prairie",
+      "region": "Manitoba prairies",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 100,
+      "gridM": 15,
+      "lengthM": 121724.697,
+      "nationalChainageOffsetM": 2194160.081539175,
+      "joinOffsetM": 2194221.0941670355,
+      "places": [
+        {
+          "id": "douglas",
+          "name": "Douglas",
+          "area": "Manitoba",
+          "chainageM": 9906,
+          "offsetM": 711,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "sidney",
+          "name": "Sidney",
+          "area": "Manitoba",
+          "chainageM": 55628,
+          "offsetM": 158,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "austin",
+          "name": "Austin",
+          "area": "Manitoba",
+          "chainageM": 67871,
+          "offsetM": 651,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "macgregor",
+          "name": "MacGregor",
+          "area": "Manitoba",
+          "chainageM": 79499,
+          "offsetM": 387,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "bagot",
+          "name": "Bagot",
+          "area": "Manitoba",
+          "chainageM": 90493,
+          "offsetM": 625,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Portage la Prairie",
+        "detail": "Highway 1",
+        "chainageM": 121520,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "portage-ste-anne"
+    },
+    {
+      "id": "portage-ste-anne",
+      "title": "Portage la Prairie to Ste. Anne",
+      "routeId": "hwy1-portage-ste-anne-dev-v1",
+      "servedAt": "/world/legs/portage-ste-anne/",
+      "from": "Portage la Prairie",
+      "to": "Ste. Anne",
+      "region": "Manitoba prairies",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 95,
+      "gridM": 15,
+      "lengthM": 125910.226,
+      "nationalChainageOffsetM": 2315839.4053442655,
+      "joinOffsetM": 2315945.791115522,
+      "places": [
+        {
+          "id": "oakville",
+          "name": "Oakville",
+          "area": "Manitoba",
+          "chainageM": 14933,
+          "offsetM": 2426,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "elie",
+          "name": "Elie",
+          "area": "Manitoba",
+          "chainageM": 32692,
+          "offsetM": 559,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "headingley",
+          "name": "Headingley",
+          "area": "Manitoba",
+          "chainageM": 58188,
+          "offsetM": 123,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "winnipeg",
+          "name": "Winnipeg",
+          "area": "Manitoba",
+          "chainageM": 72674,
+          "offsetM": 1545,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "lorette",
+          "name": "Lorette",
+          "area": "Manitoba",
+          "chainageM": 103124,
+          "offsetM": 46,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Ste. Anne",
+        "detail": "Highway 1",
+        "chainageM": 125705,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "ste-anne-ontario"
+    },
+    {
+      "id": "ste-anne-ontario",
+      "title": "Ste. Anne to Ontario border",
+      "routeId": "hwy1-ste-anne-ontario-dev-v1",
+      "servedAt": "/world/legs/ste-anne-ontario/",
+      "from": "Ste. Anne",
+      "to": "Ontario border",
+      "region": "Manitoba prairies",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 100,
+      "gridM": 15,
+      "lengthM": 111082.147,
+      "nationalChainageOffsetM": 2441812.7061477173,
+      "joinOffsetM": 2441856.016789318,
+      "places": [
+        {
+          "id": "richer",
+          "name": "Richer",
+          "area": "Manitoba",
+          "chainageM": 10063,
+          "offsetM": 602,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "prawda",
+          "name": "Prawda",
+          "area": "Manitoba",
+          "chainageM": 58334,
+          "offsetM": 276,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "east-braintree",
+          "name": "East Braintree",
+          "area": "Manitoba",
+          "chainageM": 71725,
+          "offsetM": 980,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "falcon-lake",
+          "name": "Falcon Lake",
+          "area": "Manitoba",
+          "chainageM": 95364,
+          "offsetM": 597,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "west-hawk-lake",
+          "name": "West Hawk Lake",
+          "area": "Manitoba",
+          "chainageM": 106546,
+          "offsetM": 501,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Ontario border",
+        "detail": "Highway 1",
+        "chainageM": 110877,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "ontario-kenora"
+    },
+    {
+      "id": "ontario-kenora",
+      "title": "Ontario border to Kenora",
+      "routeId": "hwy1-ontario-kenora-dev-v1",
+      "servedAt": "/world/legs/ontario-kenora/",
+      "from": "Ontario border",
+      "to": "Kenora",
+      "region": "Canadian Shield, Ontario",
+      "chapter": "canadian-shield",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 80,
+      "roadName": "Highway 17",
+      "gridM": 15,
+      "lengthM": 58554.017,
+      "nationalChainageOffsetM": 2551769.7635904867,
+      "joinOffsetM": 2552938.1633764612,
+      "places": [
+        {
+          "id": "granite-lake",
+          "name": "Granite Lake",
+          "area": "Ontario",
+          "chainageM": 21439,
+          "offsetM": 159,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "keewatin",
+          "name": "Keewatin",
+          "area": "Ontario",
+          "chainageM": 44406,
+          "offsetM": 199,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Kenora",
+        "detail": "Highway 17",
+        "chainageM": 58349,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "kenora-dryden"
+    },
+    {
+      "id": "kenora-dryden",
+      "title": "Kenora to Dryden",
+      "routeId": "hwy1-kenora-dryden-dev-v1",
+      "servedAt": "/world/legs/kenora-dryden/",
+      "from": "Kenora",
+      "to": "Dryden",
+      "region": "Canadian Shield, Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 17",
+      "gridM": 15,
+      "lengthM": 141170.299,
+      "nationalChainageOffsetM": 2610399.22156493,
+      "joinOffsetM": 2611492.1802103915,
+      "places": [
+        {
+          "id": "longbow-lake",
+          "name": "Longbow Lake",
+          "area": "Ontario",
+          "chainageM": 6305,
+          "offsetM": 46,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "hawk-lake",
+          "name": "Hawk Lake",
+          "area": "Ontario",
+          "chainageM": 34609,
+          "offsetM": 1248,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "vermilion-bay",
+          "name": "Vermilion Bay",
+          "area": "Ontario",
+          "chainageM": 85543,
+          "offsetM": 341,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "eagle-river",
+          "name": "Eagle River",
+          "area": "Ontario",
+          "chainageM": 100144,
+          "offsetM": 2565,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "oxdrift",
+          "name": "Oxdrift",
+          "area": "Ontario",
+          "chainageM": 115698,
+          "offsetM": 235,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Dryden",
+        "detail": "Highway 17",
+        "chainageM": 140965,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "dryden-ignace"
+    },
+    {
+      "id": "dryden-ignace",
+      "title": "Dryden to Ignace",
+      "routeId": "hwy1-dryden-ignace-dev-v1",
+      "servedAt": "/world/legs/dryden-ignace/",
+      "from": "Dryden",
+      "to": "Ignace",
+      "region": "Canadian Shield, Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 17",
+      "gridM": 15,
+      "lengthM": 97180.456,
+      "nationalChainageOffsetM": 2751595.8566904156,
+      "joinOffsetM": 2752662.4787732847,
+      "places": [
+        {
+          "id": "wabigoon",
+          "name": "Wabigoon",
+          "area": "Ontario",
+          "chainageM": 7667,
+          "offsetM": 101,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "dinorwic",
+          "name": "Dinorwic",
+          "area": "Ontario",
+          "chainageM": 16762,
+          "offsetM": 251,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "borups-corners",
+          "name": "Borups Corners",
+          "area": "Ontario",
+          "chainageM": 37306,
+          "offsetM": 48,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "raleigh",
+          "name": "Raleigh",
+          "area": "Ontario",
+          "chainageM": 69128,
+          "offsetM": 843,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "osaquan",
+          "name": "Osaquan",
+          "area": "Ontario",
+          "chainageM": 83469,
+          "offsetM": 70,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Ignace",
+        "detail": "Highway 17",
+        "chainageM": 96975,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "ignace-upsala"
+    },
+    {
+      "id": "ignace-upsala",
+      "title": "Ignace to Upsala",
+      "routeId": "hwy1-ignace-upsala-dev-v1",
+      "servedAt": "/world/legs/ignace-upsala/",
+      "from": "Ignace",
+      "to": "Upsala",
+      "region": "Canadian Shield, Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 17",
+      "gridM": 15,
+      "lengthM": 109023.511,
+      "nationalChainageOffsetM": 2848776.5510047516,
+      "joinOffsetM": 2849842.9344301177,
+      "places": [
+        {
+          "id": "bonheur",
+          "name": "Bonheur",
+          "area": "Ontario",
+          "chainageM": 23397,
+          "offsetM": 850,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "martin",
+          "name": "Martin",
+          "area": "Ontario",
+          "chainageM": 39960,
+          "offsetM": 207,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "english-river",
+          "name": "English River",
+          "area": "Ontario",
+          "chainageM": 53685,
+          "offsetM": 49,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Upsala",
+        "detail": "Highway 17",
+        "chainageM": 108819,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "upsala-thunder-bay"
+    },
+    {
+      "id": "upsala-thunder-bay",
+      "title": "Upsala to Thunder Bay",
+      "routeId": "hwy1-upsala-thunder-bay-dev-v1",
+      "servedAt": "/world/legs/upsala-thunder-bay/",
+      "from": "Upsala",
+      "to": "Thunder Bay",
+      "region": "Canadian Shield, Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 17",
+      "gridM": 15,
+      "lengthM": 121420.263,
+      "nationalChainageOffsetM": 2957800.062335132,
+      "joinOffsetM": 2958866.4457604983,
+      "places": [
+        {
+          "id": "savanne",
+          "name": "Savanne",
+          "area": "Ontario",
+          "chainageM": 12558,
+          "offsetM": 162,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "raith",
+          "name": "Raith",
+          "area": "Ontario",
+          "chainageM": 41639,
+          "offsetM": 201,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "shabaqua-corners",
+          "name": "Shabaqua Corners",
+          "area": "Ontario",
+          "chainageM": 68443,
+          "offsetM": 58,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "sistonens-corners",
+          "name": "Sistonens Corners",
+          "area": "Ontario",
+          "chainageM": 88235,
+          "offsetM": 44,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "kakabeka-falls",
+          "name": "Kakabeka Falls",
+          "area": "Ontario",
+          "chainageM": 104662,
+          "offsetM": 52,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Thunder Bay",
+        "detail": "Highway 17",
+        "chainageM": 121215,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "thunder-bay-nipigon"
+    },
+    {
+      "id": "thunder-bay-nipigon",
+      "title": "Thunder Bay to Nipigon",
+      "routeId": "hwy1-thunder-bay-nipigon-dev-v1",
+      "servedAt": "/world/legs/thunder-bay-nipigon/",
+      "from": "Thunder Bay",
+      "to": "Nipigon",
+      "region": "Canadian Shield, Ontario",
+      "chapter": "into-night",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 17",
+      "gridM": 15,
+      "lengthM": 124730.854,
+      "nationalChainageOffsetM": 3079223.36727962,
+      "joinOffsetM": 3080286.708736996,
+      "places": [
+        {
+          "id": "port-arthur",
+          "name": "Port Arthur",
+          "area": "Ontario",
+          "chainageM": 7352,
+          "offsetM": 334,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "amethyst-harbour",
+          "name": "Amethyst Harbour",
+          "area": "Ontario",
+          "chainageM": 46387,
+          "offsetM": 1902,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "pearl",
+          "name": "Pearl",
+          "area": "Ontario",
+          "chainageM": 67864,
+          "offsetM": 179,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "ouimet",
+          "name": "Ouimet",
+          "area": "Ontario",
+          "chainageM": 79510,
+          "offsetM": 343,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "dorion",
+          "name": "Dorion",
+          "area": "Ontario",
+          "chainageM": 85322,
+          "offsetM": 38,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "hurkett",
+          "name": "Hurkett",
+          "area": "Ontario",
+          "chainageM": 93708,
+          "offsetM": 2034,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Nipigon",
+        "detail": "Highway 17",
+        "chainageM": 124526,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "nipigon-geraldton"
+    },
+    {
+      "id": "nipigon-geraldton",
+      "title": "Nipigon to Geraldton",
+      "routeId": "hwy1-nipigon-geraldton-dev-v1",
+      "servedAt": "/world/legs/nipigon-geraldton/",
+      "from": "Nipigon",
+      "to": "Geraldton",
+      "region": "Northern Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 11",
+      "gridM": 15,
+      "lengthM": 168032.858,
+      "nationalChainageOffsetM": 3204006.644030564,
+      "joinOffsetM": 3205017.563091176,
+      "places": [
+        {
+          "id": "orient-bay",
+          "name": "Orient Bay",
+          "area": "Ontario",
+          "chainageM": 44563,
+          "offsetM": 114,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "macdiarmid",
+          "name": "Macdiarmid",
+          "area": "Ontario",
+          "chainageM": 53339,
+          "offsetM": 435,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "beardmore",
+          "name": "Beardmore",
+          "area": "Ontario",
+          "chainageM": 76509,
+          "offsetM": 252,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "jellicoe",
+          "name": "Jellicoe",
+          "area": "Ontario",
+          "chainageM": 111211,
+          "offsetM": 62,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "hardrock",
+          "name": "Hardrock",
+          "area": "Ontario",
+          "chainageM": 158299,
+          "offsetM": 575,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Geraldton",
+        "detail": "Highway 11",
+        "chainageM": 167828,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "geraldton-hearst-west"
+    },
+    {
+      "id": "geraldton-hearst-west",
+      "title": "Geraldton to Pagwa River",
+      "routeId": "hwy1-geraldton-hearst-west-dev-v1",
+      "servedAt": "/world/legs/geraldton-hearst-west/",
+      "from": "Geraldton",
+      "to": "Pagwa River",
+      "region": "Northern Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 11",
+      "gridM": 15,
+      "lengthM": 115885.828,
+      "nationalChainageOffsetM": 3372040.005559718,
+      "joinOffsetM": 3373050.420929588,
+      "places": [
+        {
+          "id": "longlac",
+          "name": "Longlac",
+          "area": "Ontario",
+          "chainageM": 21358,
+          "offsetM": 261,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "margo-lake",
+          "name": "Margo Lake",
+          "area": "Ontario",
+          "chainageM": 36072,
+          "offsetM": 2583,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Pagwa River",
+        "detail": "Highway 11",
+        "chainageM": 115681,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "pagwa-hearst"
+    },
+    {
+      "id": "pagwa-hearst",
+      "title": "Pagwa River to Hearst",
+      "routeId": "hwy1-pagwa-hearst-dev-v1",
+      "servedAt": "/world/legs/pagwa-hearst/",
+      "from": "Pagwa River",
+      "to": "Hearst",
+      "region": "Northern Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 11",
+      "gridM": 15,
+      "lengthM": 119936.836,
+      "nationalChainageOffsetM": 3487925.8339892244,
+      "joinOffsetM": 3488936.2493590945,
+      "places": [
+        {
+          "id": "palmquist",
+          "name": "Palmquist",
+          "area": "Ontario",
+          "chainageM": 50805,
+          "offsetM": 2639,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "carey-lake",
+          "name": "Carey Lake",
+          "area": "Ontario",
+          "chainageM": 90075,
+          "offsetM": 2705,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Hearst",
+        "detail": "Highway 11",
+        "chainageM": 119732,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "hearst-kapuskasing"
+    },
+    {
+      "id": "hearst-kapuskasing",
+      "title": "Hearst to Kapuskasing",
+      "routeId": "hwy1-hearst-kapuskasing-dev-v1",
+      "servedAt": "/world/legs/hearst-kapuskasing/",
+      "from": "Hearst",
+      "to": "Kapuskasing",
+      "region": "Northern Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 85,
+      "roadName": "Highway 11",
+      "gridM": 15,
+      "lengthM": 97310.645,
+      "nationalChainageOffsetM": 3607864.2781296787,
+      "joinOffsetM": 3608873.0853626654,
+      "places": [
+        {
+          "id": "hallebourg",
+          "name": "Hallebourg",
+          "area": "Ontario",
+          "chainageM": 7904,
+          "offsetM": 158,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "mattice",
+          "name": "Mattice",
+          "area": "Ontario",
+          "chainageM": 26799,
+          "offsetM": 148,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "reesor",
+          "name": "Reesor",
+          "area": "Ontario",
+          "chainageM": 37789,
+          "offsetM": 84,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "opasatika",
+          "name": "Opasatika",
+          "area": "Ontario",
+          "chainageM": 57083,
+          "offsetM": 71,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "harty",
+          "name": "Harty",
+          "area": "Ontario",
+          "chainageM": 71837,
+          "offsetM": 105,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "val-rita",
+          "name": "Val Rita",
+          "area": "Ontario",
+          "chainageM": 82678,
+          "offsetM": 146,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Kapuskasing",
+        "detail": "Highway 11",
+        "chainageM": 97106,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "kapuskasing-cochrane"
+    },
+    {
+      "id": "kapuskasing-cochrane",
+      "title": "Kapuskasing to Cochrane",
+      "routeId": "hwy1-kapuskasing-cochrane-dev-v1",
+      "servedAt": "/world/legs/kapuskasing-cochrane/",
+      "from": "Kapuskasing",
+      "to": "Cochrane",
+      "region": "Northern Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 11",
+      "gridM": 15,
+      "lengthM": 120486.276,
+      "nationalChainageOffsetM": 3705175.2293422967,
+      "joinOffsetM": 3706183.729912565,
+      "places": [
+        {
+          "id": "moonbeam",
+          "name": "Moonbeam",
+          "area": "Ontario",
+          "chainageM": 16617,
+          "offsetM": 145,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "fauquier",
+          "name": "Fauquier",
+          "area": "Ontario",
+          "chainageM": 26324,
+          "offsetM": 165,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "strickland",
+          "name": "Strickland",
+          "area": "Ontario",
+          "chainageM": 38912,
+          "offsetM": 61,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "smooth-rock-falls",
+          "name": "Smooth Rock Falls",
+          "area": "Ontario",
+          "chainageM": 61209,
+          "offsetM": 1269,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "driftwood",
+          "name": "Driftwood",
+          "area": "Ontario",
+          "chainageM": 82063,
+          "offsetM": 231,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Cochrane",
+        "detail": "Highway 11",
+        "chainageM": 120281,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "cochrane-kirkland-lake"
+    },
+    {
+      "id": "cochrane-kirkland-lake",
+      "title": "Cochrane to Kenogami Lake",
+      "routeId": "hwy1-cochrane-kirkland-lake-dev-v1",
+      "servedAt": "/world/legs/cochrane-kirkland-lake/",
+      "from": "Cochrane",
+      "to": "Kenogami Lake",
+      "region": "Northern Ontario",
+      "heading": "south",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 11",
+      "gridM": 15,
+      "lengthM": 122440.59,
+      "nationalChainageOffsetM": 3825689.685201103,
+      "joinOffsetM": 3826670.00623112,
+      "places": [
+        {
+          "id": "tunis",
+          "name": "Tunis",
+          "area": "Ontario",
+          "chainageM": 23370,
+          "offsetM": 42,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "porquis-junction",
+          "name": "Porquis Junction",
+          "area": "Ontario",
+          "chainageM": 39519,
+          "offsetM": 464,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "val-gagne",
+          "name": "Val Gagné",
+          "area": "Ontario",
+          "chainageM": 54578,
+          "offsetM": 1067,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "matheson",
+          "name": "Matheson",
+          "area": "Ontario",
+          "chainageM": 71814,
+          "offsetM": 438,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "ramore",
+          "name": "Ramore",
+          "area": "Ontario",
+          "chainageM": 87119,
+          "offsetM": 419,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "sesekinika",
+          "name": "Sesekinika",
+          "area": "Ontario",
+          "chainageM": 118242,
+          "offsetM": 1886,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Kenogami Lake",
+        "detail": "Highway 11",
+        "chainageM": 122236,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "kirkland-lake-temagami"
+    },
+    {
+      "id": "kirkland-lake-temagami",
+      "title": "Kenogami Lake to Temagami",
+      "routeId": "hwy1-kirkland-lake-temagami-dev-v1",
+      "servedAt": "/world/legs/kirkland-lake-temagami/",
+      "from": "Kenogami Lake",
+      "to": "Temagami",
+      "region": "Northern Ontario",
+      "heading": "south",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 11",
+      "gridM": 15,
+      "lengthM": 147115.874,
+      "nationalChainageOffsetM": 3948133.0040261783,
+      "joinOffsetM": 3949110.596251094,
+      "places": [
+        {
+          "id": "englehart",
+          "name": "Englehart",
+          "area": "Ontario",
+          "chainageM": 46439,
+          "offsetM": 847,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "earlton",
+          "name": "Earlton",
+          "area": "Ontario",
+          "chainageM": 59926,
+          "offsetM": 475,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "new-liskeard",
+          "name": "New Liskeard",
+          "area": "Ontario",
+          "chainageM": 88773,
+          "offsetM": 1219,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "latchford",
+          "name": "Latchford",
+          "area": "Ontario",
+          "chainageM": 111948,
+          "offsetM": 594,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "temagami-north",
+          "name": "Temagami North",
+          "area": "Ontario",
+          "chainageM": 139323,
+          "offsetM": 397,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Temagami",
+        "detail": "Highway 11",
+        "chainageM": 146911,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "temagami-north-bay"
+    },
+    {
+      "id": "temagami-north-bay",
+      "title": "Temagami to North Bay",
+      "routeId": "hwy1-temagami-north-bay-dev-v1",
+      "servedAt": "/world/legs/temagami-north-bay/",
+      "from": "Temagami",
+      "to": "North Bay",
+      "region": "Northern Ontario",
+      "heading": "south",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 11",
+      "roadChanges": [
+        {
+          "fromM": 97127,
+          "name": "Highway 17",
+          "heading": "east"
+        }
+      ],
+      "gridM": 15,
+      "lengthM": 100490.729,
+      "nationalChainageOffsetM": 4095251.52256634,
+      "joinOffsetM": 4096226.4704329316,
+      "places": [
+        {
+          "id": "marten-river",
+          "name": "Marten River",
+          "area": "Ontario",
+          "chainageM": 37689,
+          "offsetM": 1108,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "tilden-lake",
+          "name": "Tilden Lake",
+          "area": "Ontario",
+          "chainageM": 58546,
+          "offsetM": 137,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "cooks-mills",
+          "name": "Cooks Mills",
+          "area": "Ontario",
+          "chainageM": 84703,
+          "offsetM": 77,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "North Bay",
+        "detail": "Highway 11",
+        "chainageM": 100286,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "north-bay-deep-river"
+    },
+    {
+      "id": "north-bay-deep-river",
+      "title": "North Bay to Deep River",
+      "routeId": "hwy1-north-bay-deep-river-dev-v1",
+      "servedAt": "/world/legs/north-bay-deep-river/",
+      "from": "North Bay",
+      "to": "Deep River",
+      "region": "Eastern Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 17",
+      "gridM": 15,
+      "lengthM": 150797.97,
+      "nationalChainageOffsetM": 4196164.87852332,
+      "joinOffsetM": 4196717.199323918,
+      "places": [
+        {
+          "id": "corbeil",
+          "name": "Corbeil",
+          "area": "Ontario",
+          "chainageM": 8843,
+          "offsetM": 1902,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "rutherglen",
+          "name": "Rutherglen",
+          "area": "Ontario",
+          "chainageM": 28357,
+          "offsetM": 7,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "mattawa",
+          "name": "Mattawa",
+          "area": "Ontario",
+          "chainageM": 54831,
+          "offsetM": 139,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "deux-rivieres",
+          "name": "Deux Rivières",
+          "area": "Ontario",
+          "chainageM": 89608,
+          "offsetM": 95,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "bissett-creek",
+          "name": "Bissett Creek",
+          "area": "Ontario",
+          "chainageM": 108651,
+          "offsetM": 27,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "stonecliffe",
+          "name": "Stonecliffe",
+          "area": "Ontario",
+          "chainageM": 122856,
+          "offsetM": 22,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "mackey",
+          "name": "Mackey",
+          "area": "Ontario",
+          "chainageM": 132520,
+          "offsetM": 109,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "rolphton",
+          "name": "Rolphton",
+          "area": "Ontario",
+          "chainageM": 140876,
+          "offsetM": 14,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Deep River",
+        "detail": "Highway 17",
+        "chainageM": 150593,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "deep-river-arnprior"
+    },
+    {
+      "id": "deep-river-arnprior",
+      "title": "Deep River to Arnprior",
+      "routeId": "hwy1-deep-river-arnprior-dev-v1",
+      "servedAt": "/world/legs/deep-river-arnprior/",
+      "from": "Deep River",
+      "to": "Arnprior",
+      "region": "Eastern Ontario",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 90,
+      "roadName": "Highway 17",
+      "roadChanges": [
+        {
+          "fromM": 127514,
+          "name": "Highway 417"
+        }
+      ],
+      "gridM": 15,
+      "lengthM": 138301.013,
+      "nationalChainageOffsetM": 4346977.078337798,
+      "joinOffsetM": 4347515.169436824,
+      "places": [
+        {
+          "id": "chalk-river",
+          "name": "Chalk River",
+          "area": "Ontario",
+          "chainageM": 18704,
+          "offsetM": 281,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "petawawa",
+          "name": "Petawawa",
+          "area": "Ontario",
+          "chainageM": 38354,
+          "offsetM": 2776,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "pembroke",
+          "name": "Pembroke",
+          "area": "Ontario",
+          "chainageM": 57555,
+          "offsetM": 1997,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "cobden",
+          "name": "Cobden",
+          "area": "Ontario",
+          "chainageM": 85628,
+          "offsetM": 265,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "haley-station",
+          "name": "Haley Station",
+          "area": "Ontario",
+          "chainageM": 97031,
+          "offsetM": 870,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "renfrew",
+          "name": "Renfrew",
+          "area": "Ontario",
+          "chainageM": 109865,
+          "offsetM": 1523,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Arnprior",
+        "detail": "Highway 17",
+        "chainageM": 138096,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "arnprior-casselman"
+    },
+    {
+      "id": "arnprior-casselman",
+      "title": "Arnprior to Casselman",
+      "routeId": "hwy1-arnprior-casselman-dev-v1",
+      "servedAt": "/world/legs/arnprior-casselman/",
+      "from": "Arnprior",
+      "to": "Casselman",
+      "region": "Eastern Ontario",
+      "chapter": "capital-run",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "roadName": "Highway 417",
+      "gridM": 15,
+      "lengthM": 115310.789,
+      "nationalChainageOffsetM": 4485281.31217997,
+      "joinOffsetM": 4485816.181964091,
+      "places": [
+        {
+          "id": "antrim",
+          "name": "Antrim",
+          "area": "Ontario",
+          "chainageM": 10522,
+          "offsetM": 807,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "kanata",
+          "name": "Kanata",
+          "area": "Ontario",
+          "chainageM": 42523,
+          "offsetM": 1496,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "ottawa",
+          "name": "Ottawa",
+          "area": "Ontario",
+          "chainageM": 59031,
+          "offsetM": 2484,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "vars",
+          "name": "Vars",
+          "area": "Ontario",
+          "chainageM": 92487,
+          "offsetM": 1899,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "limoges",
+          "name": "Limoges",
+          "area": "Ontario",
+          "chainageM": 99409,
+          "offsetM": 2078,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Casselman",
+        "detail": "Highway 417",
+        "chainageM": 115106,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "casselman-quebec"
+    },
+    {
+      "id": "casselman-quebec",
+      "title": "Casselman to Quebec border",
+      "routeId": "hwy1-casselman-quebec-dev-v1",
+      "servedAt": "/world/legs/casselman-quebec/",
+      "from": "Casselman",
+      "to": "Quebec border",
+      "region": "Eastern Ontario",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "roadName": "Highway 417",
+      "gridM": 15,
+      "lengthM": 67455.763,
+      "nationalChainageOffsetM": 4600592.579608562,
+      "joinOffsetM": 4601126.971258522,
+      "places": [
+        {
+          "id": "dunvegan",
+          "name": "Dunvegan",
+          "area": "Ontario",
+          "chainageM": 22907,
+          "offsetM": 1840,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "mccrimmon",
+          "name": "McCrimmon",
+          "area": "Ontario",
+          "chainageM": 31890,
+          "offsetM": 1453,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Quebec border",
+        "detail": "Highway 417",
+        "chainageM": 67251,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "quebec-montreal"
+    },
+    {
+      "id": "quebec-montreal",
+      "title": "Quebec border to Boucherville",
+      "routeId": "hwy1-quebec-montreal-dev-v1",
+      "servedAt": "/world/legs/quebec-montreal/",
+      "from": "Quebec border",
+      "to": "Boucherville",
+      "region": "Quebec",
+      "chapter": "autoroute",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 90,
+      "roadName": "Autoroute 40",
+      "roadChanges": [
+        {
+          "fromM": 79705,
+          "name": "Autoroute 25",
+          "heading": "south"
+        },
+        {
+          "fromM": 87377,
+          "name": "Autoroute 20"
+        }
+      ],
+      "gridM": 15,
+      "lengthM": 94307.283,
+      "nationalChainageOffsetM": 4668048.342885685,
+      "joinOffsetM": 4668582.734535645,
+      "places": [
+        {
+          "id": "rigaud",
+          "name": "Rigaud",
+          "area": "Quebec",
+          "chainageM": 10850,
+          "offsetM": 2547,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "hudson",
+          "name": "Hudson",
+          "area": "Quebec",
+          "chainageM": 22733,
+          "offsetM": 1077,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "vaudreuil-dorion",
+          "name": "Vaudreuil-Dorion",
+          "area": "Quebec",
+          "chainageM": 28268,
+          "offsetM": 1270,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "kirkland",
+          "name": "Kirkland",
+          "area": "Quebec",
+          "chainageM": 47577,
+          "offsetM": 356,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "mont-royal",
+          "name": "Mont-Royal",
+          "area": "Quebec",
+          "chainageM": 65463,
+          "offsetM": 446,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "louis-h-la-fontaine-tunnel",
+          "name": "Louis-H.-La Fontaine Tunnel",
+          "area": "Montreal",
+          "chainageM": 83652,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "National Road Network structure segment"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Boucherville",
+        "detail": "Autoroute 40",
+        "chainageM": 94102,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "montreal-drummondville"
+    },
+    {
+      "id": "montreal-drummondville",
+      "title": "Boucherville to Drummondville",
+      "routeId": "hwy1-montreal-drummondville-dev-v1",
+      "servedAt": "/world/legs/montreal-drummondville/",
+      "from": "Boucherville",
+      "to": "Drummondville",
+      "region": "Quebec",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 100,
+      "roadName": "Autoroute 20",
+      "gridM": 15,
+      "lengthM": 87477.559,
+      "nationalChainageOffsetM": 4762222.465106746,
+      "joinOffsetM": 4762890.017671177,
+      "places": [
+        {
+          "id": "sainte-julie",
+          "name": "Sainte-Julie",
+          "area": "Quebec",
+          "chainageM": 4491,
+          "offsetM": 1897,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "beloeil",
+          "name": "Belœil",
+          "area": "Quebec",
+          "chainageM": 12270,
+          "offsetM": 2456,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "sainte-madeleine",
+          "name": "Sainte-Madeleine",
+          "area": "Quebec",
+          "chainageM": 22264,
+          "offsetM": 1547,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-hyacinthe",
+          "name": "Saint-Hyacinthe",
+          "area": "Quebec",
+          "chainageM": 34605,
+          "offsetM": 109,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "sainte-helene-de-bagot",
+          "name": "Sainte-Hélène-de-Bagot",
+          "area": "Quebec",
+          "chainageM": 54135,
+          "offsetM": 634,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-germain-de-grantham",
+          "name": "Saint-Germain-de-Grantham",
+          "area": "Quebec",
+          "chainageM": 71875,
+          "offsetM": 674,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Drummondville",
+        "detail": "Autoroute 20",
+        "chainageM": 87272,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "drummondville-levis"
+    },
+    {
+      "id": "drummondville-levis",
+      "title": "Drummondville to Lévis",
+      "routeId": "hwy1-drummondville-levis-dev-v1",
+      "servedAt": "/world/legs/drummondville-levis/",
+      "from": "Drummondville",
+      "to": "Lévis",
+      "region": "Quebec",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 100,
+      "roadName": "Autoroute 20",
+      "gridM": 15,
+      "lengthM": 142415.596,
+      "nationalChainageOffsetM": 4849658.440281931,
+      "joinOffsetM": 4850367.576930886,
+      "places": [
+        {
+          "id": "notre-dame-du-bon-conseil",
+          "name": "Notre-Dame-du-Bon-Conseil",
+          "area": "Quebec",
+          "chainageM": 11098,
+          "offsetM": 2077,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "sainte-eulalie",
+          "name": "Sainte-Eulalie",
+          "area": "Quebec",
+          "chainageM": 25255,
+          "offsetM": 286,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-louis-de-blandford",
+          "name": "Saint-Louis-de-Blandford",
+          "area": "Quebec",
+          "chainageM": 50328,
+          "offsetM": 2420,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "villeroy",
+          "name": "Villeroy",
+          "area": "Quebec",
+          "chainageM": 68125,
+          "offsetM": 1997,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "laurier-station",
+          "name": "Laurier-Station",
+          "area": "Quebec",
+          "chainageM": 94179,
+          "offsetM": 226,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-apollinaire",
+          "name": "Saint-Apollinaire",
+          "area": "Quebec",
+          "chainageM": 106180,
+          "offsetM": 615,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "charny",
+          "name": "Charny",
+          "area": "Quebec",
+          "chainageM": 129283,
+          "offsetM": 1084,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Lévis",
+        "detail": "Autoroute 20",
+        "chainageM": 142211,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "levis-la-pocatiere"
+    },
+    {
+      "id": "levis-la-pocatiere",
+      "title": "Lévis to La Pocatière",
+      "routeId": "hwy1-levis-la-pocatiere-dev-v1",
+      "servedAt": "/world/legs/levis-la-pocatiere/",
+      "from": "Lévis",
+      "to": "La Pocatière",
+      "region": "Quebec",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 100,
+      "roadName": "Autoroute 20",
+      "gridM": 15,
+      "lengthM": 116811.91,
+      "nationalChainageOffsetM": 4991970.895985689,
+      "joinOffsetM": 4992783.173334979,
+      "places": [
+        {
+          "id": "beaumont",
+          "name": "Beaumont",
+          "area": "Quebec",
+          "chainageM": 11727,
+          "offsetM": 1899,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-michel-de-bellechasse",
+          "name": "Saint-Michel-de-Bellechasse",
+          "area": "Quebec",
+          "chainageM": 21057,
+          "offsetM": 738,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-vallier",
+          "name": "Saint-Vallier",
+          "area": "Quebec",
+          "chainageM": 29374,
+          "offsetM": 1305,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "berthier-sur-mer",
+          "name": "Berthier-sur-Mer",
+          "area": "Quebec",
+          "chainageM": 37667,
+          "offsetM": 2320,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "montmagny",
+          "name": "Montmagny",
+          "area": "Quebec",
+          "chainageM": 50720,
+          "offsetM": 1512,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "cap-saint-ignace",
+          "name": "Cap-Saint-Ignace",
+          "area": "Quebec",
+          "chainageM": 60811,
+          "offsetM": 2164,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "l-islet",
+          "name": "L'Islet",
+          "area": "Quebec",
+          "chainageM": 72104,
+          "offsetM": 2432,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-jean-port-joli",
+          "name": "Saint-Jean-Port-Joli",
+          "area": "Quebec",
+          "chainageM": 85499,
+          "offsetM": 164,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "La Pocatière",
+        "detail": "Autoroute 20",
+        "chainageM": 116607,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "la-pocatiere-new-brunswick"
+    },
+    {
+      "id": "la-pocatiere-new-brunswick",
+      "title": "La Pocatière to New Brunswick border",
+      "routeId": "hwy1-la-pocatiere-new-brunswick-dev-v1",
+      "servedAt": "/world/legs/la-pocatiere-new-brunswick/",
+      "from": "La Pocatière",
+      "to": "New Brunswick border",
+      "region": "Quebec",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 100,
+      "roadName": "Autoroute 20",
+      "roadChanges": [
+        {
+          "fromM": 55042,
+          "name": "Autoroute 85",
+          "heading": "south"
+        }
+      ],
+      "gridM": 15,
+      "lengthM": 156840.724,
+      "nationalChainageOffsetM": 5108599.375449301,
+      "joinOffsetM": 5109595.083522547,
+      "places": [
+        {
+          "id": "saint-pascal",
+          "name": "Saint-Pascal",
+          "area": "Quebec",
+          "chainageM": 22892,
+          "offsetM": 1982,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-andre-de-kamouraska",
+          "name": "Saint-André-de-Kamouraska",
+          "area": "Quebec",
+          "chainageM": 38581,
+          "offsetM": 2042,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "riviere-du-loup",
+          "name": "Rivière-du-Loup",
+          "area": "Quebec",
+          "chainageM": 58258,
+          "offsetM": 1607,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-antonin",
+          "name": "Saint-Antonin",
+          "area": "Quebec",
+          "chainageM": 69502,
+          "offsetM": 623,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-honore-de-temiscouata",
+          "name": "Saint-Honoré-de-Témiscouata",
+          "area": "Quebec",
+          "chainageM": 90592,
+          "offsetM": 2564,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "saint-louis-du-ha-ha",
+          "name": "Saint-Louis-du-Ha! Ha!",
+          "area": "Quebec",
+          "chainageM": 107049,
+          "offsetM": 1305,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "cabano",
+          "name": "Cabano",
+          "area": "Quebec",
+          "chainageM": 119877,
+          "offsetM": 1107,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "notre-dame-du-lac",
+          "name": "Notre-Dame-du-Lac",
+          "area": "Quebec",
+          "chainageM": 127186,
+          "offsetM": 376,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "degelis",
+          "name": "Dégelis",
+          "area": "Quebec",
+          "chainageM": 141637,
+          "offsetM": 266,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "New Brunswick border",
+        "detail": "Autoroute 85",
+        "chainageM": 156636,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "new-brunswick-perth-andover"
+    },
+    {
+      "id": "new-brunswick-perth-andover",
+      "title": "New Brunswick border to Perth-Andover",
+      "routeId": "hwy1-new-brunswick-perth-andover-dev-v1",
+      "servedAt": "/world/legs/new-brunswick-perth-andover/",
+      "from": "New Brunswick border",
+      "to": "Perth-Andover",
+      "region": "New Brunswick",
+      "chapter": "atlantic-pursuit",
+      "heading": "south",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "roadName": "Route 2",
+      "gridM": 15,
+      "lengthM": 121279.627,
+      "nationalChainageOffsetM": 5265444.313220289,
+      "joinOffsetM": 5266435.8072379315,
+      "places": [
+        {
+          "id": "saint-jacques",
+          "name": "Saint-Jacques",
+          "area": "New Brunswick",
+          "chainageM": 8371,
+          "offsetM": 250,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "edmundston",
+          "name": "Edmundston",
+          "area": "New Brunswick",
+          "chainageM": 21228,
+          "offsetM": 159,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "st-leonard",
+          "name": "St. Leonard",
+          "area": "New Brunswick",
+          "chainageM": 58110,
+          "offsetM": 1229,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "grand-falls-portage",
+          "name": "Grand Falls Portage",
+          "area": "New Brunswick",
+          "chainageM": 81594,
+          "offsetM": 158,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "aroostook",
+          "name": "Aroostook",
+          "area": "New Brunswick",
+          "chainageM": 107068,
+          "offsetM": 351,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Perth-Andover",
+        "detail": "Route 2",
+        "chainageM": 121075,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "perth-andover-fredericton"
+    },
+    {
+      "id": "perth-andover-fredericton",
+      "title": "Perth-Andover to Fredericton",
+      "routeId": "hwy1-perth-andover-fredericton-dev-v1",
+      "servedAt": "/world/legs/perth-andover-fredericton/",
+      "from": "Perth-Andover",
+      "to": "Fredericton",
+      "region": "New Brunswick",
+      "heading": "south",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "roadName": "Route 2",
+      "gridM": 15,
+      "lengthM": 154723.696,
+      "nationalChainageOffsetM": 5386723.987798879,
+      "joinOffsetM": 5387715.434621732,
+      "places": [
+        {
+          "id": "florenceville",
+          "name": "Florenceville",
+          "area": "New Brunswick",
+          "chainageM": 31729,
+          "offsetM": 2736,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "waterville",
+          "name": "Waterville",
+          "area": "New Brunswick",
+          "chainageM": 51208,
+          "offsetM": 909,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "woodstock",
+          "name": "Woodstock",
+          "area": "New Brunswick",
+          "chainageM": 62634,
+          "offsetM": 537,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "meductic",
+          "name": "Meductic",
+          "area": "New Brunswick",
+          "chainageM": 88200,
+          "offsetM": 1014,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Fredericton",
+        "detail": "Route 2",
+        "chainageM": 154519,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "fredericton-petitcodiac"
+    },
+    {
+      "id": "fredericton-petitcodiac",
+      "title": "Fredericton to Petitcodiac",
+      "routeId": "hwy1-fredericton-petitcodiac-dev-v1",
+      "servedAt": "/world/legs/fredericton-petitcodiac/",
+      "from": "Fredericton",
+      "to": "Petitcodiac",
+      "region": "New Brunswick",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "roadName": "Route 2",
+      "gridM": 15,
+      "lengthM": 144014.579,
+      "nationalChainageOffsetM": 5541447.683716822,
+      "joinOffsetM": 5542439.130539675,
+      "places": [
+        {
+          "id": "oromocto",
+          "name": "Oromocto",
+          "area": "New Brunswick",
+          "chainageM": 21082,
+          "offsetM": 2204,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "burton",
+          "name": "Burton",
+          "area": "New Brunswick",
+          "chainageM": 37978,
+          "offsetM": 1849,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "upper-gagetown",
+          "name": "Upper Gagetown",
+          "area": "New Brunswick",
+          "chainageM": 48917,
+          "offsetM": 734,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "jemseg",
+          "name": "Jemseg",
+          "area": "New Brunswick",
+          "chainageM": 61413,
+          "offsetM": 84,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "youngs-cove-road",
+          "name": "Youngs Cove Road",
+          "area": "New Brunswick",
+          "chainageM": 87443,
+          "offsetM": 1700,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "canaan-rapids",
+          "name": "Canaan Rapids",
+          "area": "New Brunswick",
+          "chainageM": 97045,
+          "offsetM": 1486,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "kinnear-settlement",
+          "name": "Kinnear Settlement",
+          "area": "New Brunswick",
+          "chainageM": 134143,
+          "offsetM": 1343,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Petitcodiac",
+        "detail": "Route 2",
+        "chainageM": 143810,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "petitcodiac-aulac"
+    },
+    {
+      "id": "petitcodiac-aulac",
+      "title": "Petitcodiac to Aulac",
+      "routeId": "hwy1-petitcodiac-aulac-dev-v1",
+      "servedAt": "/world/legs/petitcodiac-aulac/",
+      "from": "Petitcodiac",
+      "to": "Aulac",
+      "region": "New Brunswick",
+      "heading": "east",
+      "road": "divided",
+      "roadSpeedKmh": 110,
+      "roadName": "Route 2",
+      "gridM": 15,
+      "lengthM": 92966.752,
+      "nationalChainageOffsetM": 5685462.735731306,
+      "joinOffsetM": 5686453.709474163,
+      "places": [
+        {
+          "id": "river-glade",
+          "name": "River Glade",
+          "area": "New Brunswick",
+          "chainageM": 2989,
+          "offsetM": 1286,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "magnetic-hill",
+          "name": "Magnetic Hill",
+          "area": "New Brunswick",
+          "chainageM": 29337,
+          "offsetM": 351,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "moncton",
+          "name": "Moncton",
+          "area": "New Brunswick",
+          "chainageM": 37840,
+          "offsetM": 1345,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "memramcook",
+          "name": "Memramcook",
+          "area": "New Brunswick",
+          "chainageM": 65774,
+          "offsetM": 2034,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "sackville",
+          "name": "Sackville",
+          "area": "New Brunswick",
+          "chainageM": 85016,
+          "offsetM": 1027,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Aulac",
+        "detail": "Route 2",
+        "chainageM": 92762,
+        "status": "modelled",
+        "evidence": "Set 205 m before the end of the section's own road"
+      },
+      "next": "aulac-borden-carleton"
+    },
+    {
+      "id": "aulac-borden-carleton",
+      "title": "Aulac to Borden-Carleton",
+      "routeId": "hwy1-aulac-borden-carleton-dev-v1",
+      "servedAt": "/world/legs/aulac-borden-carleton/",
+      "from": "Aulac",
+      "to": "Borden-Carleton",
+      "region": "New Brunswick",
+      "chapter": "final-escape",
+      "heading": "east",
+      "road": "two-way",
+      "roadSpeedKmh": 95,
+      "roadName": "Route 16",
+      "roadChanges": [
+        {
+          "fromM": 57216,
+          "name": "Route 1"
+        }
+      ],
+      "gridM": 15,
+      "lengthM": 65568.734,
+      "nationalChainageOffsetM": 5778471.252038616,
+      "joinOffsetM": 5779420.461542829,
+      "places": [
+        {
+          "id": "point-de-bute",
+          "name": "Point de Bute",
+          "area": "New Brunswick",
+          "chainageM": 3027,
+          "offsetM": 2,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "baie-verte",
+          "name": "Baie Verte",
+          "area": "New Brunswick",
+          "chainageM": 19301,
+          "offsetM": 1007,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "port-elgin",
+          "name": "Port Elgin",
+          "area": "New Brunswick",
+          "chainageM": 23961,
+          "offsetM": 813,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "melrose",
+          "name": "Melrose",
+          "area": "New Brunswick",
+          "chainageM": 36956,
+          "offsetM": 5,
+          "status": "checked",
+          "evidence": "Canadian Geographical Names Database (community position, projected onto the road)"
+        },
+        {
+          "id": "confederation-bridge",
+          "name": "Confederation Bridge",
+          "area": "Northumberland Strait",
+          "chainageM": 51729,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "National Road Network structure segment and the project's lidar bridge reconstruction"
+        },
+        {
+          "id": "border-prince-edward-island",
+          "name": "Prince Edward Island border",
+          "area": "Prince Edward Island",
+          "chainageM": 57229,
+          "offsetM": 0,
+          "status": "checked",
+          "evidence": "Province of the National Road Network segment changes here"
+        }
+      ],
+      "finish": {
+        "kind": "line",
+        "name": "Borden-Carleton",
+        "detail": "Route 1, past the Confederation Bridge",
+        "chainageM": 64150,
+        "status": "modelled",
+        "evidence": "Set on the straight 1.4 km before the end of the section's own road: nearer the end the road bends twice (radius about 200 m), where a car at racing speed would have to brake before the line"
       }
     }
   ]

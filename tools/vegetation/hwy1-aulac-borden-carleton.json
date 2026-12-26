@@ -1,0 +1,19 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-aulac-borden-carleton-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":2400,"left":"tantramar-marsh","right":"tantramar-marsh","region":"chignecto","place":"Aulac, Fort Beauséjour ridge and the marsh","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":2400,"toM":8000,"left":"pei-farmland","right":"tantramar-marsh","region":"chignecto","place":"Point de Bute ridge above the marsh","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":8000,"toM":28000,"left":"isthmus-spruce","right":"isthmus-spruce","region":"chignecto","place":"Baie Verte and Port Elgin","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":28000,"toM":50200,"left":"isthmus-spruce","right":"pei-farmland","region":"chignecto","place":"Melrose and Cape Tormentine","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":50200,"toM":63500,"left":"open-water","right":"open-water","region":"prince-edward-island","place":"Confederation Bridge over the Northumberland Strait","evidence":"Modelled from the Prince Edward Island ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":63500,"toM":65569,"left":"pei-farmland","right":"pei-farmland","region":"prince-edward-island","place":"Borden-Carleton","evidence":"Modelled from the Prince Edward Island ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":50431,"toM":63374,"name":"Northumberland Strait","halfWidthM":2000,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

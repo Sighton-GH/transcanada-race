@@ -19,6 +19,7 @@ import { URLSearchParams } from 'node:url';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_CONFIG, RAW_SCHEMA, ROOT, RouteLine, loadJson } from './roadside-common.mjs';
+import { roadsideConfig, sectionOfInput } from '../section-inputs.mjs';
 
 /** Overpass QL for one chunk: everything the roadside compiler reads, with full geometry. */
 export function chunkQuery(config, polyline) {
@@ -60,7 +61,7 @@ async function fetchChunk(config, query) {
   for (let attempt = 1; ; attempt++) {
     const response = await fetch(config.fetch.endpoint, {
       method: 'POST',
-      headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'transcanada-race-roadside/1 (offline build tool)' },
+      headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': process.env.OSM_USER_AGENT || 'transcanada-race-roadside/1 (offline build tool)' },
       body: new URLSearchParams({ data: query }),
     });
     if (response.ok) return { text: await response.text(), status: response.status };
@@ -77,7 +78,8 @@ async function fetchChunk(config, query) {
 async function main(args) {
   const configPath = args.find(a => a.endsWith('.json')) ?? DEFAULT_CONFIG;
   const flag = name => { const i = args.indexOf(name); return i >= 0 ? Number(args[i + 1]) : undefined; };
-  const config = loadJson(configPath), route = loadJson(config.routeFile), line = new RouteLine(route);
+  // The sections beyond Banff share one base file (scripts/section-inputs.mjs).
+  const own = loadJson(configPath), section = sectionOfInput(configPath, own), config = section ? roadsideConfig(section) : own, route = loadJson(config.routeFile), line = new RouteLine(route);
   if (route.id !== config.routeId) throw new Error(`Route file is ${route.id}, config names ${config.routeId}`);
   mkdirSync(resolve(ROOT, config.rawDir), { recursive: true });
   const list = chunks(config, line).filter(c => c.index >= (flag('--from') ?? 0) && c.index <= (flag('--to') ?? Infinity));
@@ -101,7 +103,7 @@ async function main(args) {
     console.log(`wrote ${path}: ${body.elements.length} elements, km ${(chunk.fromM / 1000).toFixed(1)}-${(chunk.toM / 1000).toFixed(1)}`);
     await sleep(config.fetch.pauseS * 1000);
   }
-  console.log('Next: npm run osm:build');
+  console.log(section ? `Next: npm run companions:build -- ${section}` : 'Next: npm run osm:build');
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

@@ -16,6 +16,7 @@ import { trySpawnTraffic, DEFAULT_TRAFFIC_LANES } from '../src/ai/traffic';
 import { createVehicleState, getVehicleDefinition, VEHICLE_FIXED_DT, VEHICLES } from '../src/vehicles';
 import type { VehicleState } from '../src/vehicles';
 import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
+import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import { WorldRoute } from '../src/world/route';
 import type { RouteCoordinate } from '../src/world/route';
 import { decodeSave, encodeSave } from '../src/storage/save';
@@ -64,6 +65,13 @@ describe('actual Rapier civilian and fictional pursuit actors',()=>{
   const f=await setup(),traffic=trySpawnTraffic(f.campaign.traffic,DEFAULT_TRAFFIC_LANES[1]!,2850,{playerProgressM:2000,routeLengthM:f.route.length,availableLengthM:f.route.length})!;traffic.speedMps=10;
   for(let i=0;i<120;i++)tick(f);const actor=f.campaign.worldActors!.ground[0]!;
   expect(actor.direction).toBe(-1);expect(actor.progressM).toBeLessThan(2842);expect(actor.vehicle.position.x).toBeLessThan(0);expect(Math.abs(actor.vehicle.heading)).toBeCloseTo(Math.PI,1);
+ });
+ it('places an oncoming car at the height its own carriageway stands at',async()=>{
+  // Beyond Banff the other carriageway lies metres above or below the centreline's level in the race's frame.
+  const f=await setup(),level=vi.spyOn(f.route,'levelRise').mockImplementation((_at,lateralM)=>-lateralM*.3),traffic=trySpawnTraffic(f.campaign.traffic,DEFAULT_TRAFFIC_LANES[1]!,2850,{playerProgressM:2000,routeLengthM:f.route.length,availableLengthM:f.route.length})!;
+  tick(f);const actor=f.campaign.worldActors!.ground.find(item=>item.id===traffic.id)!,definition=getVehicleDefinition(actor.vehicle.definitionId),road=f.route.sample(actor.progressM);
+  expect(level).toHaveBeenCalled();expect(actor.laneOffsetM).toBeLessThan(0);
+  expect(actor.vehicle.position.y-road.y-definition.cogHeightM-ROAD_SURFACE_RISE_M).toBeCloseTo(-actor.laneOffsetM*.3,1);
  });
  it('preserves resources, history and continuous world pose through actual near/far/near migration',async()=>{
   const f=await setup();f.campaign.worldActors=createWorldActors(77);const actor=actorFixture(f.route,'traffic-44','sedan',2050);f.campaign.worldActors.ground.push(actor);

@@ -6,20 +6,28 @@ export class VegetationSelection {
  private focus:VegetationPosition|null=null;
  private requested=-1;
  private selected:readonly number[]=[];
+ private readonly distances:Float64Array;
  constructor(population:readonly VegetationPosition[],private readonly movementMetres=25){
   if(!Number.isFinite(movementMetres)||movementMetres<=0||population.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.z)))throw new Error('Invalid vegetation population or refresh distance');
   this.population=population.map(p=>Object.freeze({x:p.x,z:p.z}));
+  this.distances=new Float64Array(population.length);
  }
  /** Null means no GPU buffer change is necessary. Positions use the source world frame. */
  update(focus:VegetationPosition,count:number):readonly number[]|null {
   if(!Number.isFinite(focus.x)||!Number.isFinite(focus.z)||!Number.isSafeInteger(count)||count<0)throw new Error('Invalid vegetation selection');
   if(this.focus&&this.requested===count&&Math.hypot(focus.x-this.focus.x,focus.z-this.focus.z)<this.movementMetres)return null;
   this.focus={x:focus.x,z:focus.z};this.requested=count;
-  const order=this.population.map((p,index)=>({index,distance:Math.hypot(p.x-focus.x,p.z-focus.z)}));
-  order.sort((a,b)=>a.distance-b.distance||a.index-b.index);
-  // Source order keeps the same tree at the same instance slot while membership
-  // remains unchanged, even when its distance ranking changes.
-  const next=order.slice(0,Math.min(count,order.length)).map(p=>p.index).sort((a,b)=>a-b);
+  // The count-th smallest distance decides: a forest of 14,000 loaded trees is chosen from every 25 m,
+  // so distances are sorted as plain numbers, not as objects with their indices.
+  const n=this.population.length,distances=this.distances,wanted=Math.min(count,n),next:number[]=[];
+  for(let i=0;i<n;i++){const p=this.population[i]!;distances[i]=Math.hypot(p.x-focus.x,p.z-focus.z);}
+  if(wanted>0){
+   const last=Float64Array.from(distances).sort()[wanted-1]!;
+   let ties=wanted;for(let i=0;i<n;i++)if(distances[i]!<last)ties--;
+   // Source order keeps the same tree at the same instance slot while membership
+   // remains unchanged, even when its distance ranking changes.
+   for(let i=0;i<n;i++)if(distances[i]!<last||(distances[i]===last&&ties-->0))next.push(i);
+  }
   if(next.length===this.selected.length&&next.every((id,i)=>id===this.selected[i]))return null;
   this.selected=Object.freeze(next);return this.selected;
  }

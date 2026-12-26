@@ -1,0 +1,14 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-kananaskis-strathmore-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":14000,"zone":"foothills-grass","place":"Jumping Pound Creek","evidence":"Modelled from the Western Alberta Upland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":14000,"toM":30000,"zone":"fescue-farmland","place":"Springbank acreages and pasture","evidence":"Modelled from the Fescue Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":30000,"toM":61000,"zone":"city","place":"Calgary, along 16 Avenue North","evidence":"Modelled from the Fescue Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":61000,"toM":70000,"zone":"fescue-farmland","place":"Chestermere","evidence":"Modelled from the Fescue Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":70000,"toM":100476,"zone":"prairie-farmland","place":"Irrigated cropland west of Strathmore","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

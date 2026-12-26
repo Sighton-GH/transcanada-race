@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "thunder-bay-nipigon",
+ "order": 24,
+ "continues": "upsala-thunder-bay",
+ "title": "Thunder Bay to Nipigon",
+ "place": "The Lakehead, Navilus, Mackenzie, Loon, Dorion Landing, Coughlin, Nipigon",
+ "candidate": {
+  "startM": 3079223.36727962,
+  "endNearM": 3204006.644030564,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-thunder-bay-nipigon.json",
+ "vegetation": "tools/vegetation/hwy1-thunder-bay-nipigon.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "strathmore-brooks",
+ "order": 9,
+ "continues": "kananaskis-strathmore",
+ "title": "Strathmore to Brooks",
+ "place": "Strathmore, Gleichen, Cluny, Hants, Lathom, Southesk, Brooks",
+ "candidate": {
+  "startM": 1117863.1421228324,
+  "endNearM": 1256177.746502945,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-strathmore-brooks.json",
+ "vegetation": "tools/vegetation/hwy1-strathmore-brooks.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

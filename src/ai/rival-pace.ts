@@ -66,16 +66,25 @@ export function rivalTrafficFactor(traffic: readonly Pick<TrafficAgent, 'progres
 
 /**
  * Centreline curvature (1/m) by chainage, from headings 5 m either side of each point, the same
- * estimate the near route follower uses. Precomputed every spacingM metres; looked up nearest.
+ * estimate the near route follower uses. Worked out every spacingM metres, a few kilometres at a time
+ * when a rival first comes near them; looked up nearest.
  */
 export function routeCurvatureSampler(sample: (chainage: number) => { heading: number }, lengthM: number, spacingM = 10): (progressM: number) => number {
   const count = Math.max(1, Math.ceil(lengthM / spacingM) + 1);
-  const table = new Float32Array(count);
-  for (let i = 0; i < count; i++) {
-    const s = Math.min(lengthM, i * spacingM);
-    const a = sample(Math.max(0, s - 5)), b = sample(Math.min(lengthM, s + 5));
-    const span = Math.min(lengthM, s + 5) - Math.max(0, s - 5);
-    table[i] = span > .1 ? Math.abs(angle(b.heading - a.heading)) / span : 0;
-  }
-  return progressM => Number.isFinite(progressM) ? table[clamp(Math.round(progressM / spacingM), 0, count - 1)]! : 0;
+  const table = new Float32Array(count), BLOCK = 256, known = new Uint8Array(Math.ceil(count / BLOCK));
+  const fill = (block: number) => {
+    known[block] = 1;
+    for (let i = block * BLOCK, end = Math.min(count, i + BLOCK); i < end; i++) {
+      const s = Math.min(lengthM, i * spacingM);
+      const a = sample(Math.max(0, s - 5)), b = sample(Math.min(lengthM, s + 5));
+      const span = Math.min(lengthM, s + 5) - Math.max(0, s - 5);
+      table[i] = span > .1 ? Math.abs(angle(b.heading - a.heading)) / span : 0;
+    }
+  };
+  return progressM => {
+    if (!Number.isFinite(progressM)) return 0;
+    const i = clamp(Math.round(progressM / spacingM), 0, count - 1), block = Math.floor(i / BLOCK);
+    if (!known[block]) fill(block);
+    return table[i]!;
+  };
 }

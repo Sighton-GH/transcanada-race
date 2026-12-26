@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-cochrane-kirkland-lake-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":32000,"zone":"clay-belt","place":"Cochrane to Tunis","evidence":"Modelled from the Abitibi Plains ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":32000,"toM":80000,"zone":"clay-belt-farms","place":"Porquis Junction, Val Gagné and Matheson","evidence":"Modelled from the Abitibi Plains ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":80000,"toM":100000,"zone":"pine-sand","place":"Ramore and the Munro esker","evidence":"Modelled from the Abitibi Plains ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":100000,"toM":122441,"zone":"shield","place":"Sesekinika Lake to Kenogami","evidence":"Modelled from the Abitibi Plains ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

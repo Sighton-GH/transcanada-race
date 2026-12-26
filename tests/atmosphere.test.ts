@@ -4,13 +4,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { InternalTexture, InternalTextureSource } from '@babylonjs/core/Materials/Textures/internalTexture';
+import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { airMass, daylight, horizonHaze, skyRadiance, sunLight, toDisplay } from '../src/render/sky-model';
-import { FarTerrain, farClimate, farGroundColour, farHeightAt, heightOffset, nearRoadIndex, occluderClearM, sampleLine, tilesNear, type FarGrid } from '../src/render/far-terrain';
+import { FarTerrain, farClimate, farGroundColour, farHeightAt, heightOffset, MEASURED_ROAD_M, nearRoadIndex, occluderClearM, sampleLine, tilesNear, type FarGrid } from '../src/render/far-terrain';
 import { FAR_TERRAIN_TILES } from '../src/render/generated/far-terrain';
-import { Atmosphere, FAR_LAYER, NEAR_LAYERS } from '../src/render/atmosphere';
+import { Atmosphere, FAR_LAYER, NEAR_LAYERS, skyTurn } from '../src/render/atmosphere';
 import { QUALITY } from '../src/render/quality';
+import { RACE_SECTIONS } from '../src/race/legs';
+import { raceDriveFrame } from '../src/world/drive-frame';
 import { LocalFrame } from '../src/world/geodesy';
 import type { WorldRoute } from '../src/world/route';
 import { registerJoinedRoute } from '../src/world/route-sections';
@@ -49,15 +52,18 @@ describe('sky model', () => {
 
 describe('far terrain', () => {
   it('packages every generated tile with matching size and hash', () => {
-    expect(FAR_TERRAIN_TILES.tiles.length).toBeGreaterThan(50);
+    const hashes = JSON.parse(readFileSync('tools/far-terrain/tile-hashes.json', 'utf8')) as Record<string, string>;
+    expect(FAR_TERRAIN_TILES.tiles.length).toBeGreaterThan(500);
+    expect(Object.keys(hashes)).toHaveLength(FAR_TERRAIN_TILES.tiles.length);
     for (const t of FAR_TERRAIN_TILES.tiles) {
-      const bytes = readFileSync('public' + t.url);
+      const bytes = readFileSync('public' + t.url), name = t.url.split('/').at(-1)!;
       expect(bytes.length).toBe(t.bytes);
       expect(t.columns * t.rows * 2).toBe(bytes.length);
-      expect(createHash('sha256').update(bytes).digest('hex')).toBe(t.sha256);
+      expect(createHash('sha256').update(bytes).digest('hex')).toBe(hashes[name]);
+      expect(name).toContain(`w-${hashes[name]!.slice(0, 12)}.bin`);
     }
     expect(FAR_TERRAIN_TILES.attribution).toMatch(/Open Government Licence/);
-  });
+  }, 120_000);
   it('holds the real peaks along the drive from Howe Sound to Banff', () => {
     const grids = new Map<string, FarGrid>();
     const heightAt = (lat: number, lon: number) => {
@@ -90,6 +96,10 @@ describe('far terrain', () => {
     const frame = new LocalFrame({ lat: 49.4, lon: -123.2, height: 0 });
     const route = { length: 5000, frame, sample: (c: number) => frame.toLocal({ lat: 49.4 + c / 1e6, lon: -123.2, height: 100 - 17 }) } as unknown as WorldRoute;
     expect(heightOffset(grid, route)).toBeCloseTo(-17, 0);
+  });
+  it('keeps the exact numbers of the land seen from the road to Banff', () => {
+    // The offset is measured at steps of a 400th of the road as it was, to the last digit.
+    expect(MEASURED_ROAD_M).toBe(RACE_SECTIONS.find(s => s.leg.id === 'golden-banff')!.endM);
   });
   it('colours sea, valley fields, forest, rock and snow from height and slope', () => {
     const sum = (c: number[]) => c[0]! + c[1]! + c[2]!;
@@ -145,6 +155,12 @@ describe('far land around the road', () => {
     expect(surface(b, b.at.x + 3000, 0)!).toBeGreaterThan(850);
     b.far.dispose(); b.engine.dispose();
   });
+  it('rounds the points of the tiles west of Banff before it uses them, as it always did', () => {
+    const b = build(2), uvs = b.far.meshes[0]!.getVerticesData('uv')!;
+    expect(b.positions.length).toBeGreaterThan(9000);
+    for (let i = 0; i < uvs.length / 2; i++) if (Math.fround(uvs[i * 2]!) !== Math.fround(Math.fround(b.positions[i * 3]!) / 1500)) throw new Error(`point ${i} was not rounded first`);
+    b.far.dispose(); b.engine.dispose();
+  });
   it('keeps the depth-only copy clear of the corridor each section of a joined race draws', () => {
     registerJoinedRoute('far-test-joined', [{ routeId: 'hwy1-hope-cache-creek-dev-v1', startM: 0, endM: 3000, offsetM: 0 }, { routeId: 'hwy1-golden-banff-dev-v1', startM: 3000, endM: 40000, offsetM: 3000 }]);
     const near = nearRoadIndex({ id: 'far-test-joined', length: 40000, sample: (c: number) => ({ x: 0, y: 0, z: c }) } as unknown as WorldRoute);
@@ -187,6 +203,25 @@ describe('atmosphere on the renderer scene', () => {
     camera.maxZ = QUALITY.Minimum.viewDistance * 1.25; scene.activeCamera = camera;
     atmosphere.setQuality(QUALITY.Minimum); scene.onBeforeRenderObservable.notifyObservers(scene);
     expect(atmosphere.sky.scaling.x).toBeGreaterThan(QUALITY.Minimum.viewDistance); expect(atmosphere.sky.scaling.x).toBeLessThan(camera.maxZ);
+  });
+  it('turns reflections and the drift of the clouds with the frame, and leaves the road to Banff alone', () => {
+    const frame = raceDriveFrame(), at = (lat: number, lon: number) => { const q = frame.verticalAt(frame.toLocal({ lat, lon, height: 0 })).rotation; return new Quaternion(q.x, q.y, q.z, q.w); };
+    for (const [lat, lon] of [[49.37, -123.27], [49.38, -121.44], [50.68, -120.34], [51, -118.2], [51.18, -115.57]] as const) expect(skyTurn(at(lat, lon)).asArray()).toEqual([0, 0, 0, 1]);
+    const { scene, atmosphere } = fixture(), camera = new FreeCamera('near', new Vector3(0, 2, 0), scene), engine = scene.getEngine(), pei = at(46.25, -63.7); scene.activeCamera = camera;
+    // The NullEngine makes no raw cube textures; the reflections' own texture is only a holder here.
+    engine.createRawCubeTexture = () => new InternalTexture(engine, InternalTextureSource.CubeRaw);
+    atmosphere.setQuality(QUALITY.Minimum); atmosphere.setOrientation(at(51.18, -115.57));
+    atmosphere.update({ sun: sunAt(35), overcast: 0, fog: 0, rain: 0, timeS: 0, season: 'summer' });
+    const cube = atmosphere.environment(8)!; expect(cube.getReflectionTextureMatrix().isIdentity()).toBe(true);
+    // True north has turned about 42 degrees at the Atlantic: the sun has to stand in the reflections where it stands in the sky.
+    const local = new Vector3(sunAt(35).x, sunAt(35).y, 0), sunward = local.applyRotationQuaternion(pei); expect(Vector3.Distance(local, sunward)).toBeGreaterThan(.5);
+    atmosphere.setOrientation(pei);
+    expect(Vector3.Distance(Vector3.TransformNormal(sunward, cube.getReflectionTextureMatrix()), local)).toBeLessThan(1e-6);
+    expect(Vector3.Distance(Vector3.TransformNormal(sunward, atmosphere.environment(8, true)!.getReflectionTextureMatrix()), local)).toBeLessThan(1e-6);
+    // Driving true east moves the cloud pattern east only.
+    const offset = () => { scene.onBeforeRenderObservable.notifyObservers(scene); const t = scene.getTextureByName('cloud-cover') as unknown as { uOffset: number; vOffset: number }; return [t.uOffset, t.vOffset] as const; };
+    const from = offset(); camera.position.addInPlace(Vector3.Right().applyRotationQuaternion(pei).scale(1000)); camera.computeWorldMatrix(); const to = offset();
+    expect(to[0] - from[0]).toBeCloseTo(1000 / (90000 / 7), 6); expect(to[1] - from[1]).toBeCloseTo(0, 6);
   });
   it('follows the sun and the weather', () => {
     const { atmosphere } = fixture();

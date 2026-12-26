@@ -1,0 +1,32 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "banff-kananaskis",
+ "order": 7,
+ "continues": "golden-banff",
+ "title": "Banff to Scott Lake",
+ "place": "Banff, Canmore, Gap, Exshaw, Seebe, Mînî Thnî, Cheneka",
+ "candidate": {
+  "startM": 943958.7016782406,
+  "endNearM": 1017387.1237939736,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-banff-kananaskis.json",
+ "vegetation": "tools/vegetation/hwy1-banff-kananaskis.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ },
+ "farTerrainM": [
+  950,
+  1250,
+  1650,
+  2200,
+  2900,
+  3800,
+  5000
+ ]
+}

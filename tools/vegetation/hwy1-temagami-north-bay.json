@@ -1,0 +1,15 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-temagami-north-bay-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":46000,"left":"temagami-pine","right":"temagami-pine","region":"temagami","place":"Temagami to Marten River","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":46000,"toM":84000,"left":"north-bay-mixed","right":"temagami-pine","region":"nipissing","place":"Tilden Lake","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":84000,"toM":95000,"left":"north-bay-mixed","right":"north-bay-mixed","region":"nipissing","place":"Cooks Mills and the North Bay escarpment","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":95000,"toM":100491,"left":"city-edge-boreal","right":"city-edge-boreal","region":"nipissing","place":"North Bay","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

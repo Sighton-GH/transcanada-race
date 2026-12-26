@@ -1,0 +1,2 @@
+# World packages and other hashed data are compared byte for byte: never convert their line ends.
+assets/geodata/** -text

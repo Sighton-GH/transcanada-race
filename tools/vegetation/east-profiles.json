@@ -1,0 +1,290 @@
+{
+  "schema": "tcr-vegetation-base/1",
+  "note": "Shared planting of the sections from Banff to Borden-Carleton (tools/vegetation/hwy1-<id>.json with \"base\"). Every profile is modelled from the ecoregion it is named for as generally described; none is traced from imagery or an inventory. The game has fifteen tree cards and these sections add none, so some cards stand for a relative of the same shape: lodgepole-pine is also jack pine; engelmann-spruce is white, black or red spruce; subalpine-fir is balsam fir; bigleaf-maple is sugar, red, silver or Manitoba maple and bur or red oak; black-cottonwood is plains cottonwood and balsam poplar; ponderosa-pine is red and white pine; western-red-cedar is white cedar; western-hemlock is eastern hemlock; red-alder is green or black ash, elm, linden, alder and tall willow; big-sagebrush is caragana, shrub thicket and (at about a third of its height) silver sagebrush.",
+  "licences": [
+    "Centreline and chainage: National Road Network, Statistics Canada, Open Government Licence - Canada"
+  ],
+  "heightSets": {
+    "mountains": {"lodgepole-pine":[12,26],"engelmann-spruce":[16,36],"douglas-fir":[18,38],"subalpine-fir":[8,22],"trembling-aspen":[8,20],"paper-birch":[9,20],"black-cottonwood":[14,26],"lombardy-poplar":[12,22],"red-alder":[3,8],"big-sagebrush":[2,3.5],"bigleaf-maple":[7,13],"ponderosa-pine":[12,24],"western-red-cedar":[7,14],"western-hemlock":[12,24]},
+    "prairie": {"black-cottonwood":[11,21],"trembling-aspen":[6,14],"engelmann-spruce":[8,17],"lodgepole-pine":[8,16],"douglas-fir":[10,20],"paper-birch":[6,12],"bigleaf-maple":[6,13],"red-alder":[5,12],"big-sagebrush":[2.4,4.4],"lombardy-poplar":[10,17],"ponderosa-pine":[12,21],"subalpine-fir":[8,15],"western-red-cedar":[5,11],"western-hemlock":[10,18]},
+    "boreal": {"lodgepole-pine":[12,22],"engelmann-spruce":[11,23],"subalpine-fir":[9,18],"trembling-aspen":[13,23],"paper-birch":[11,19],"black-cottonwood":[14,25],"ponderosa-pine":[18,31],"bigleaf-maple":[10,18],"red-alder":[4,9],"western-red-cedar":[7,15],"lombardy-poplar":[10,18],"western-hemlock":[13,24],"big-sagebrush":[2,3.5],"douglas-fir":[12,24]},
+    "east": {"bigleaf-maple":[12,23],"ponderosa-pine":[15,28],"lodgepole-pine":[10,20],"engelmann-spruce":[9,21],"subalpine-fir":[8,17],"trembling-aspen":[10,20],"paper-birch":[10,20],"black-cottonwood":[15,27],"red-alder":[8,18],"western-red-cedar":[6,14],"lombardy-poplar":[13,23],"western-hemlock":[13,25],"big-sagebrush":[2,3.5],"douglas-fir":[14,28]}
+  },
+  "profiles": {
+    "bow-montane": { "label": "Bow Valley montane: lodgepole pine and spruce, Douglas-fir on warm slopes, aspen groves and grassy openings beside the fenced highway", "layers": [
+      {"arrangement":"scatter","perKm":75,"offsetM":[10,150],"nearBias":1,"species":{"lodgepole-pine":50,"engelmann-spruce":25,"douglas-fir":20,"subalpine-fir":5}},
+      {"arrangement":"clumps","perKm":5,"offsetM":[10,100],"clumpSize":[4,10],"clumpRadiusM":18,"species":{"trembling-aspen":85,"paper-birch":15}}
+    ] },
+    "bow-gap-montane": { "label": "Lower Bow Valley: open lodgepole pine and Douglas-fir, white spruce on the flats, aspen and balsam poplar groves between grassy openings", "layers": [
+      {"arrangement":"scatter","perKm":58,"offsetM":[12,150],"nearBias":1,"species":{"lodgepole-pine":42,"douglas-fir":28,"engelmann-spruce":30}},
+      {"arrangement":"clumps","perKm":14,"offsetM":[12,110],"clumpSize":[4,12],"clumpRadiusM":18,"species":{"trembling-aspen":75,"black-cottonwood":25}}
+    ] },
+    "morley-grassland": { "label": "Morley flats: native grass with scattered limber pine and Douglas-fir, aspen and spruce groves in the draws", "layers": [
+      {"arrangement":"scatter","perKm":6,"offsetM":[20,150],"nearBias":1,"species":{"douglas-fir":60,"lodgepole-pine":40},"heightScale":0.6},
+      {"arrangement":"clumps","perKm":20,"offsetM":[25,150],"clumpSize":[4,14],"clumpRadiusM":18,"species":{"trembling-aspen":65,"engelmann-spruce":20,"lodgepole-pine":15}}
+    ] },
+    "foothills-parkland": { "label": "Foothills parkland: aspen groves and willow in the draws, white spruce on the north slopes, open grass between", "layers": [
+      {"arrangement":"clumps","perKm":62,"offsetM":[15,150],"clumpSize":[6,18],"clumpRadiusM":22,"species":{"trembling-aspen":75,"engelmann-spruce":17,"black-cottonwood":8}},
+      {"arrangement":"scatter","perKm":10,"offsetM":[12,150],"nearBias":1,"species":{"red-alder":60,"big-sagebrush":40},"heightScale":0.55}
+    ] },
+    "foothills-forest": { "label": "Foothills forest on the high ground west of Calgary: white spruce, lodgepole pine and aspen", "layers": [
+      {"arrangement":"scatter","perKm":95,"offsetM":[12,150],"nearBias":1,"species":{"engelmann-spruce":45,"lodgepole-pine":30,"trembling-aspen":25}},
+      {"arrangement":"clumps","perKm":25,"offsetM":[12,150],"clumpSize":[5,14],"clumpRadiusM":18,"species":{"trembling-aspen":90,"black-cottonwood":10}}
+    ] },
+    "fescue-cropland": { "label": "Fescue country east and west of Calgary: grain, hay and acreages with spruce and poplar shelter", "layers": [
+      {"arrangement":"rows-across","perKm":6,"offsetM":[30,150],"rowSpacingM":7,"rowGaps":0.35,"species":{"black-cottonwood":50,"big-sagebrush":30,"engelmann-spruce":20}},
+      {"arrangement":"clumps","perKm":13,"offsetM":[45,150],"clumpSize":[5,12],"clumpRadiusM":20,"species":{"engelmann-spruce":45,"black-cottonwood":35,"big-sagebrush":20}}
+    ] },
+    "irrigated-cropland": { "label": "Irrigated plains: poplar and caragana shelterbelts along the canals, farmsteads in planted trees", "layers": [
+      {"arrangement":"rows-across","perKm":8,"offsetM":[30,150],"rowSpacingM":6,"rowGaps":0.35,"species":{"black-cottonwood":45,"big-sagebrush":40,"engelmann-spruce":15}},
+      {"arrangement":"clumps","perKm":11,"offsetM":[50,150],"clumpSize":[5,13],"clumpRadiusM":20,"species":{"engelmann-spruce":40,"black-cottonwood":40,"big-sagebrush":20}}
+    ] },
+    "mixed-grassland": { "label": "Mixed grassland: open range and dry cropland, silver sagebrush and a rare planted grove", "layers": [
+      {"arrangement":"scatter","perKm":8,"offsetM":[14,150],"nearBias":1,"species":{"big-sagebrush":100},"heightScale":0.4},
+      {"arrangement":"clumps","perKm":3,"offsetM":[60,150],"clumpSize":[3,8],"clumpRadiusM":16,"species":{"black-cottonwood":50,"big-sagebrush":50}}
+    ] },
+    "dry-rangeland": { "label": "Dry mixed grassland: treeless range with low silver sagebrush, a farm grove every few kilometres", "layers": [
+      {"arrangement":"scatter","perKm":14,"offsetM":[12,150],"nearBias":1,"species":{"big-sagebrush":100},"heightScale":0.35},
+      {"arrangement":"clumps","perKm":1.6,"offsetM":[80,150],"clumpSize":[4,9],"clumpRadiusM":16,"species":{"black-cottonwood":60,"big-sagebrush":40}}
+    ] },
+    "coulee-slopes": { "label": "Coulees: chokecherry, saskatoon and buffaloberry thickets in the draws, a few cottonwoods on the creek bottom, sagebrush above", "layers": [
+      {"arrangement":"clumps","perKm":22,"offsetM":[20,150],"clumpSize":[3,9],"clumpRadiusM":11,"species":{"big-sagebrush":55,"red-alder":20,"black-cottonwood":25},"heightScale":0.7},
+      {"arrangement":"scatter","perKm":16,"offsetM":[12,150],"nearBias":1,"species":{"big-sagebrush":100},"heightScale":0.35}
+    ] },
+    "prairie-river-valley": { "label": "Prairie river valley: plains cottonwood gallery, willow and Manitoba maple on the flood plain", "layers": [
+      {"arrangement":"scatter","perKm":70,"offsetM":[6,150],"nearBias":1,"species":{"black-cottonwood":65,"red-alder":20,"bigleaf-maple":15}},
+      {"arrangement":"clumps","perKm":35,"offsetM":[10,150],"clumpSize":[4,12],"clumpRadiusM":18,"species":{"black-cottonwood":70,"red-alder":30}}
+    ] },
+    "moist-mixed-cropland": { "label": "Grain country of the moist mixed grassland: farmsteads in planted shelter, short caragana and ash hedges, otherwise treeless", "layers": [
+      {"arrangement":"clumps","perKm":9,"offsetM":[60,150],"clumpSize":[6,14],"clumpRadiusM":22,"species":{"engelmann-spruce":30,"black-cottonwood":25,"bigleaf-maple":25,"big-sagebrush":20}},
+      {"arrangement":"rows-across","perKm":4,"offsetM":[35,150],"rowSpacingM":5,"rowGaps":0.3,"species":{"big-sagebrush":60,"red-alder":40},"heightScale":0.8}
+    ] },
+    "regina-plain": { "label": "Regina clay plain: the flattest and barest cropland, a farmstead grove now and then", "layers": [
+      {"arrangement":"clumps","perKm":5,"offsetM":[80,150],"clumpSize":[6,14],"clumpRadiusM":22,"species":{"engelmann-spruce":30,"black-cottonwood":25,"bigleaf-maple":30,"big-sagebrush":15}},
+      {"arrangement":"rows-across","perKm":2.5,"offsetM":[40,150],"rowSpacingM":5,"rowGaps":0.3,"species":{"big-sagebrush":65,"red-alder":35},"heightScale":0.8}
+    ] },
+    "saline-flats": { "label": "Chaplin Lake salt flats and shore: no trees", "layers": [] },
+    "aspen-parkland": { "label": "Aspen parkland: round bluffs of trembling aspen with balsam poplar and willow edges between the fields", "layers": [
+      {"arrangement":"clumps","perKm":54,"offsetM":[15,150],"clumpSize":[6,20],"clumpRadiusM":20,"species":{"trembling-aspen":78,"black-cottonwood":13,"red-alder":9}},
+      {"arrangement":"clumps","perKm":6,"offsetM":[60,150],"clumpSize":[6,12],"clumpRadiusM":20,"species":{"engelmann-spruce":50,"bigleaf-maple":30,"black-cottonwood":20}}
+    ] },
+    "aspen-parkland-dense": { "label": "Denser aspen parkland: bluffs joining into woods around sloughs and on the rolling moraine", "layers": [
+      {"arrangement":"clumps","perKm":95,"offsetM":[12,150],"clumpSize":[8,24],"clumpRadiusM":24,"species":{"trembling-aspen":80,"black-cottonwood":12,"red-alder":8}},
+      {"arrangement":"scatter","perKm":16,"offsetM":[10,150],"nearBias":1,"species":{"red-alder":55,"trembling-aspen":45},"heightScale":0.6}
+    ] },
+    "assiniboine-valley": { "label": "Assiniboine valley bottom: Manitoba maple, green ash, elm and cottonwood along the river", "layers": [
+      {"arrangement":"scatter","perKm":80,"offsetM":[6,150],"nearBias":1,"species":{"bigleaf-maple":35,"red-alder":35,"black-cottonwood":30}},
+      {"arrangement":"clumps","perKm":30,"offsetM":[10,150],"clumpSize":[4,12],"clumpRadiusM":18,"species":{"bigleaf-maple":40,"red-alder":30,"trembling-aspen":30}}
+    ] },
+    "carberry-sandhills": { "label": "Carberry sand plain and Spruce Woods: aspen and bur oak groves with white spruce on the sand", "layers": [
+      {"arrangement":"clumps","perKm":50,"offsetM":[14,150],"clumpSize":[5,16],"clumpRadiusM":20,"species":{"trembling-aspen":55,"bigleaf-maple":30,"engelmann-spruce":15}},
+      {"arrangement":"scatter","perKm":28,"offsetM":[14,150],"nearBias":1,"species":{"engelmann-spruce":50,"trembling-aspen":30,"bigleaf-maple":20}}
+    ] },
+    "portage-plain-cropland": { "label": "Portage plain: deep black cropland with planted ash, poplar and caragana shelterbelts and tidy farmsteads", "layers": [
+      {"arrangement":"rows-across","perKm":14,"offsetM":[30,150],"rowSpacingM":5,"rowGaps":0.25,"species":{"red-alder":45,"big-sagebrush":25,"black-cottonwood":30}},
+      {"arrangement":"clumps","perKm":9,"offsetM":[60,150],"clumpSize":[5,12],"clumpRadiusM":20,"species":{"engelmann-spruce":45,"bigleaf-maple":30,"black-cottonwood":25}}
+    ] },
+    "red-river-farmland": { "label": "Red River valley: flat black cropland, farmsteads in ash, elm and spruce, hardly a tree between", "layers": [
+      {"arrangement":"clumps","perKm":9,"offsetM":[60,150],"clumpSize":[5,13],"clumpRadiusM":20,"species":{"red-alder":35,"bigleaf-maple":25,"engelmann-spruce":25,"black-cottonwood":15}},
+      {"arrangement":"rows-across","perKm":3,"offsetM":[40,150],"rowSpacingM":6,"rowGaps":0.3,"species":{"red-alder":60,"black-cottonwood":40}}
+    ] },
+    "aspen-oak-transition": { "label": "Edge of the prairie: aspen woods with bur oak and balsam poplar between hay fields", "layers": [
+      {"arrangement":"scatter","perKm":55,"offsetM":[12,150],"nearBias":1,"species":{"trembling-aspen":60,"bigleaf-maple":22,"black-cottonwood":18}},
+      {"arrangement":"clumps","perKm":65,"offsetM":[14,150],"clumpSize":[6,20],"clumpRadiusM":22,"species":{"trembling-aspen":68,"bigleaf-maple":20,"black-cottonwood":12}}
+    ] },
+    "sandilands-pine": { "label": "Sandilands: jack pine on the sand ridges, aspen and black spruce in the hollows", "layers": [
+      {"arrangement":"scatter","perKm":130,"offsetM":[4,16],"nearBias":1.2,"species":{"lodgepole-pine":62,"trembling-aspen":24,"paper-birch":8,"engelmann-spruce":6},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":85,"offsetM":[9,62],"nearBias":1.5,"species":{"lodgepole-pine":78,"trembling-aspen":13,"engelmann-spruce":9}},
+      {"arrangement":"row-along","perKm":118,"offsetM":[26,48],"rowSpacingM":8,"rowGaps":0.06,"species":{"lodgepole-pine":80,"engelmann-spruce":12,"trembling-aspen":8}},
+      {"arrangement":"row-along","perKm":118,"offsetM":[52,86],"rowSpacingM":8,"rowGaps":0.06,"species":{"lodgepole-pine":80,"engelmann-spruce":12,"trembling-aspen":8}},
+      {"arrangement":"clumps","perKm":10,"offsetM":[14,80],"clumpSize":[3,8],"clumpRadiusM":14,"species":{"paper-birch":60,"trembling-aspen":40}}
+    ] },
+    "bog-spruce": { "label": "Black spruce and tamarack bog: short, thin, close-standing trees over sedge and moss", "layers": [
+      {"arrangement":"scatter","perKm":170,"offsetM":[4,18],"nearBias":1.2,"species":{"engelmann-spruce":84,"trembling-aspen":4,"red-alder":6,"paper-birch":6},"heightScale":0.5},
+      {"arrangement":"scatter","perKm":110,"offsetM":[9,70],"nearBias":1.4,"species":{"engelmann-spruce":90,"paper-birch":5,"red-alder":5},"heightScale":0.58},
+      {"arrangement":"row-along","perKm":168,"offsetM":[26,48],"rowSpacingM":5.6,"rowGaps":0.06,"species":{"engelmann-spruce":95,"paper-birch":5},"heightScale":0.6},
+      {"arrangement":"row-along","perKm":168,"offsetM":[52,86],"rowSpacingM":5.6,"rowGaps":0.06,"species":{"engelmann-spruce":95,"paper-birch":5},"heightScale":0.6}
+    ] },
+    "shield-jackpine": { "label": "Shield uplands: jack pine and black spruce on thin soil over granite, birch and aspen in the gaps", "layers": [
+      {"arrangement":"scatter","perKm":150,"offsetM":[4,16],"nearBias":1.2,"species":{"engelmann-spruce":36,"lodgepole-pine":30,"paper-birch":18,"trembling-aspen":16},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":90,"offsetM":[9,62],"nearBias":1.5,"species":{"lodgepole-pine":56,"engelmann-spruce":30,"paper-birch":7,"trembling-aspen":7}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[26,48],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"lodgepole-pine":50,"engelmann-spruce":38,"trembling-aspen":12}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[52,86],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"lodgepole-pine":50,"engelmann-spruce":38,"trembling-aspen":12}},
+      {"arrangement":"clumps","perKm":14,"offsetM":[14,90],"clumpSize":[3,9],"clumpRadiusM":14,"species":{"paper-birch":50,"trembling-aspen":50}}
+    ] },
+    "shield-mixed": { "label": "Shield mixed wood: aspen, birch, spruce, fir and jack pine, with tall red and white pine on the points", "layers": [
+      {"arrangement":"scatter","perKm":145,"offsetM":[4,16],"nearBias":1.2,"species":{"trembling-aspen":30,"paper-birch":24,"engelmann-spruce":26,"subalpine-fir":20},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":80,"offsetM":[9,62],"nearBias":1.5,"species":{"trembling-aspen":26,"paper-birch":18,"engelmann-spruce":24,"lodgepole-pine":20,"subalpine-fir":12}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[26,48],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"engelmann-spruce":40,"lodgepole-pine":24,"trembling-aspen":24,"paper-birch":12}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[52,86],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"engelmann-spruce":40,"lodgepole-pine":24,"trembling-aspen":24,"paper-birch":12}},
+      {"arrangement":"clumps","perKm":15,"offsetM":[20,90],"clumpSize":[2,6],"clumpRadiusM":14,"species":{"ponderosa-pine":100}}
+    ] },
+    "shield-spruce": { "label": "Boreal forest of the interior Shield: black spruce and jack pine with fir, aspen and birch", "layers": [
+      {"arrangement":"scatter","perKm":155,"offsetM":[4,16],"nearBias":1.2,"species":{"engelmann-spruce":60,"subalpine-fir":14,"trembling-aspen":13,"paper-birch":13},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":95,"offsetM":[9,62],"nearBias":1.5,"species":{"engelmann-spruce":56,"lodgepole-pine":28,"subalpine-fir":7,"trembling-aspen":5,"paper-birch":4}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[26,48],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"engelmann-spruce":66,"lodgepole-pine":28,"trembling-aspen":6}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[52,86],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"engelmann-spruce":66,"lodgepole-pine":28,"trembling-aspen":6}}
+    ] },
+    "superior-mixed": { "label": "Hills above Lake Superior and Lake Nipigon: birch, white spruce, balsam fir and aspen, white cedar in the wet draws", "layers": [
+      {"arrangement":"scatter","perKm":150,"offsetM":[4,16],"nearBias":1.2,"species":{"paper-birch":30,"engelmann-spruce":26,"subalpine-fir":24,"trembling-aspen":20},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":85,"offsetM":[9,62],"nearBias":1.5,"species":{"paper-birch":25,"engelmann-spruce":25,"subalpine-fir":20,"trembling-aspen":17,"western-red-cedar":7,"lodgepole-pine":6}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[26,48],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"engelmann-spruce":40,"paper-birch":22,"trembling-aspen":20,"subalpine-fir":18}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[52,86],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"engelmann-spruce":40,"paper-birch":22,"trembling-aspen":20,"subalpine-fir":18}},
+      {"arrangement":"clumps","perKm":12,"offsetM":[20,90],"clumpSize":[3,8],"clumpRadiusM":14,"species":{"ponderosa-pine":35,"paper-birch":65}}
+    ] },
+    "thunder-bay-farmland": { "label": "Slate River and Dorion farm clearings: hay fields edged with aspen, spruce and birch", "layers": [
+      {"arrangement":"rows-across","perKm":16,"offsetM":[20,150],"rowSpacingM":7,"rowGaps":0.3,"species":{"trembling-aspen":50,"engelmann-spruce":30,"paper-birch":20}},
+      {"arrangement":"clumps","perKm":42,"offsetM":[40,150],"clumpSize":[6,20],"clumpRadiusM":22,"species":{"trembling-aspen":45,"engelmann-spruce":35,"paper-birch":20}}
+    ] },
+    "clay-belt-spruce": { "label": "Clay Belt forest: black and white spruce on wet clay, balsam poplar, aspen and fir on the drier ground", "layers": [
+      {"arrangement":"scatter","perKm":155,"offsetM":[4,16],"nearBias":1.2,"species":{"engelmann-spruce":52,"trembling-aspen":22,"subalpine-fir":12,"black-cottonwood":8,"paper-birch":6},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":95,"offsetM":[9,62],"nearBias":1.5,"species":{"engelmann-spruce":70,"trembling-aspen":9,"subalpine-fir":8,"black-cottonwood":5,"lodgepole-pine":4,"paper-birch":4}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[26,48],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"engelmann-spruce":78,"trembling-aspen":12,"black-cottonwood":10}},
+      {"arrangement":"row-along","perKm":131,"offsetM":[52,86],"rowSpacingM":7.2,"rowGaps":0.06,"species":{"engelmann-spruce":78,"trembling-aspen":12,"black-cottonwood":10}}
+    ] },
+    "clay-belt-farmland": { "label": "Clay Belt farm clearings: hay and grain strips, aspen and poplar growing back, spruce behind", "layers": [
+      {"arrangement":"rows-across","perKm":14,"offsetM":[20,150],"rowSpacingM":7,"rowGaps":0.3,"species":{"trembling-aspen":50,"black-cottonwood":30,"engelmann-spruce":20}},
+      {"arrangement":"clumps","perKm":50,"offsetM":[45,150],"clumpSize":[8,26],"clumpRadiusM":26,"species":{"engelmann-spruce":40,"trembling-aspen":35,"black-cottonwood":15,"paper-birch":10}}
+    ] },
+    "little-clay-belt": { "label": "Little Clay Belt: open dairy and grain farms with field-edge aspen, spruce shelter and elm-like shade trees", "layers": [
+      {"arrangement":"rows-across","perKm":9,"offsetM":[30,150],"rowSpacingM":7,"rowGaps":0.35,"species":{"trembling-aspen":45,"black-cottonwood":30,"bigleaf-maple":25}},
+      {"arrangement":"clumps","perKm":16,"offsetM":[60,150],"clumpSize":[5,16],"clumpRadiusM":22,"species":{"engelmann-spruce":40,"trembling-aspen":35,"bigleaf-maple":15,"paper-birch":10}}
+    ] },
+    "muskeg-open": { "label": "Open muskeg: scattered stunted black spruce and tamarack", "layers": [
+      {"arrangement":"scatter","perKm":60,"offsetM":[8,150],"nearBias":1,"species":{"engelmann-spruce":92,"paper-birch":8},"heightScale":0.42},
+      {"arrangement":"scatter","perKm":150,"offsetM":[70,130],"nearBias":1.2,"species":{"engelmann-spruce":80,"lodgepole-pine":12,"paper-birch":8},"heightScale":0.75}
+    ] },
+    "temagami-pine": { "label": "Temagami: white and red pine over birch, spruce and maple on rocky ground", "layers": [
+      {"arrangement":"scatter","perKm":120,"offsetM":[4,16],"nearBias":1.2,"species":{"paper-birch":26,"subalpine-fir":20,"engelmann-spruce":20,"trembling-aspen":16,"bigleaf-maple":18},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":70,"offsetM":[9,62],"nearBias":1.5,"species":{"ponderosa-pine":38,"paper-birch":15,"engelmann-spruce":15,"trembling-aspen":11,"bigleaf-maple":10,"subalpine-fir":8,"western-red-cedar":3}},
+      {"arrangement":"row-along","perKm":109,"offsetM":[26,48],"rowSpacingM":8.6,"rowGaps":0.06,"species":{"ponderosa-pine":42,"engelmann-spruce":24,"trembling-aspen":16,"paper-birch":18}},
+      {"arrangement":"row-along","perKm":109,"offsetM":[52,86],"rowSpacingM":8.6,"rowGaps":0.06,"species":{"ponderosa-pine":42,"engelmann-spruce":24,"trembling-aspen":16,"paper-birch":18}}
+    ] },
+    "north-bay-mixed": { "label": "Nipissing mixed wood: sugar and red maple, yellow birch, white pine, hemlock and spruce", "layers": [
+      {"arrangement":"scatter","perKm":105,"offsetM":[4,16],"nearBias":1.2,"species":{"bigleaf-maple":26,"paper-birch":26,"subalpine-fir":18,"trembling-aspen":16,"engelmann-spruce":14},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":60,"offsetM":[9,62],"nearBias":1.5,"species":{"bigleaf-maple":28,"paper-birch":18,"ponderosa-pine":17,"trembling-aspen":13,"engelmann-spruce":10,"subalpine-fir":8,"western-hemlock":6}},
+      {"arrangement":"row-along","perKm":94,"offsetM":[26,48],"rowSpacingM":10,"rowGaps":0.06,"species":{"bigleaf-maple":34,"ponderosa-pine":20,"trembling-aspen":18,"engelmann-spruce":16,"paper-birch":12}},
+      {"arrangement":"row-along","perKm":94,"offsetM":[52,86],"rowSpacingM":10,"rowGaps":0.06,"species":{"bigleaf-maple":34,"ponderosa-pine":20,"trembling-aspen":18,"engelmann-spruce":16,"paper-birch":12}}
+    ] },
+    "ottawa-valley-mixed": { "label": "Ottawa valley hills: white and red pine with maple, aspen, birch, spruce and fir", "layers": [
+      {"arrangement":"scatter","perKm":105,"offsetM":[4,16],"nearBias":1.2,"species":{"bigleaf-maple":20,"paper-birch":20,"trembling-aspen":20,"subalpine-fir":22,"engelmann-spruce":18},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":65,"offsetM":[9,62],"nearBias":1.5,"species":{"ponderosa-pine":29,"bigleaf-maple":20,"trembling-aspen":16,"paper-birch":13,"engelmann-spruce":12,"subalpine-fir":10}},
+      {"arrangement":"row-along","perKm":94,"offsetM":[26,48],"rowSpacingM":10,"rowGaps":0.06,"species":{"ponderosa-pine":30,"bigleaf-maple":26,"trembling-aspen":20,"engelmann-spruce":24}},
+      {"arrangement":"row-along","perKm":94,"offsetM":[52,86],"rowSpacingM":10,"rowGaps":0.06,"species":{"ponderosa-pine":30,"bigleaf-maple":26,"trembling-aspen":20,"engelmann-spruce":24}}
+    ] },
+    "petawawa-pine": { "label": "Petawawa sand plain: red, white and jack pine with red oak and aspen", "layers": [
+      {"arrangement":"scatter","perKm":100,"offsetM":[4,16],"nearBias":1.2,"species":{"lodgepole-pine":40,"bigleaf-maple":20,"trembling-aspen":20,"ponderosa-pine":20},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":75,"offsetM":[9,62],"nearBias":1.5,"species":{"ponderosa-pine":43,"lodgepole-pine":34,"bigleaf-maple":12,"trembling-aspen":11}},
+      {"arrangement":"row-along","perKm":94,"offsetM":[26,48],"rowSpacingM":10,"rowGaps":0.06,"species":{"ponderosa-pine":46,"lodgepole-pine":34,"bigleaf-maple":20}},
+      {"arrangement":"row-along","perKm":94,"offsetM":[52,86],"rowSpacingM":10,"rowGaps":0.06,"species":{"ponderosa-pine":46,"lodgepole-pine":34,"bigleaf-maple":20}}
+    ] },
+    "ottawa-valley-farmland": { "label": "Ottawa valley farms: hay and corn between maple bushlots, fence rows of maple, elm and ash", "layers": [
+      {"arrangement":"rows-across","perKm":22,"offsetM":[20,150],"rowSpacingM":8,"rowGaps":0.35,"species":{"bigleaf-maple":45,"red-alder":30,"engelmann-spruce":25}},
+      {"arrangement":"clumps","perKm":40,"offsetM":[45,150],"clumpSize":[8,24],"clumpRadiusM":25,"species":{"bigleaf-maple":36,"trembling-aspen":20,"engelmann-spruce":18,"ponderosa-pine":15,"paper-birch":11}}
+    ] },
+    "eastern-ontario-farmland": { "label": "Eastern Ontario plain: corn, soy and dairy farms, fence rows and maple bushlots", "layers": [
+      {"arrangement":"rows-across","perKm":17,"offsetM":[25,150],"rowSpacingM":8,"rowGaps":0.35,"species":{"bigleaf-maple":45,"red-alder":35,"black-cottonwood":20}},
+      {"arrangement":"clumps","perKm":27,"offsetM":[55,150],"clumpSize":[8,24],"clumpRadiusM":25,"species":{"bigleaf-maple":46,"red-alder":20,"engelmann-spruce":16,"trembling-aspen":18}}
+    ] },
+    "st-lawrence-farmland": { "label": "St. Lawrence lowland: long narrow corn and soy fields, farmsteads in maple, spruce and poplar", "layers": [
+      {"arrangement":"rows-across","perKm":7,"offsetM":[30,150],"rowSpacingM":8,"rowGaps":0.3,"species":{"bigleaf-maple":40,"red-alder":30,"lombardy-poplar":30}},
+      {"arrangement":"clumps","perKm":15,"offsetM":[60,150],"clumpSize":[5,14],"clumpRadiusM":20,"species":{"bigleaf-maple":42,"engelmann-spruce":28,"red-alder":18,"lombardy-poplar":12}}
+    ] },
+    "st-lawrence-woodlot": { "label": "Woodlots of the St. Lawrence lowland: red and sugar maple, ash, aspen and birch with hemlock, spruce and fir", "layers": [
+      {"arrangement":"scatter","perKm":90,"offsetM":[4,16],"nearBias":1.2,"species":{"bigleaf-maple":34,"red-alder":20,"trembling-aspen":22,"paper-birch":16,"engelmann-spruce":8},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":55,"offsetM":[9,62],"nearBias":1.5,"species":{"bigleaf-maple":41,"trembling-aspen":16,"paper-birch":14,"red-alder":7,"engelmann-spruce":12,"subalpine-fir":7,"western-hemlock":3}},
+      {"arrangement":"row-along","perKm":82,"offsetM":[26,48],"rowSpacingM":11.5,"rowGaps":0.06,"species":{"bigleaf-maple":46,"trembling-aspen":20,"paper-birch":16,"engelmann-spruce":18}},
+      {"arrangement":"row-along","perKm":82,"offsetM":[52,86],"rowSpacingM":11.5,"rowGaps":0.06,"species":{"bigleaf-maple":46,"trembling-aspen":20,"paper-birch":16,"engelmann-spruce":18}}
+    ] },
+    "bois-francs-mixed": { "label": "Bois-Francs plain: fir, red maple, birch and aspen on wet sand, spruce around the bogs", "layers": [
+      {"arrangement":"scatter","perKm":110,"offsetM":[4,16],"nearBias":1.2,"species":{"subalpine-fir":26,"bigleaf-maple":24,"paper-birch":20,"trembling-aspen":20,"engelmann-spruce":10},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":65,"offsetM":[9,62],"nearBias":1.5,"species":{"subalpine-fir":24,"bigleaf-maple":23,"paper-birch":18,"trembling-aspen":16,"engelmann-spruce":15,"western-hemlock":4}},
+      {"arrangement":"row-along","perKm":104,"offsetM":[26,48],"rowSpacingM":9,"rowGaps":0.06,"species":{"subalpine-fir":30,"bigleaf-maple":28,"trembling-aspen":22,"engelmann-spruce":20}},
+      {"arrangement":"row-along","perKm":104,"offsetM":[52,86],"rowSpacingM":9,"rowGaps":0.06,"species":{"subalpine-fir":30,"bigleaf-maple":28,"trembling-aspen":22,"engelmann-spruce":20}}
+    ] },
+    "cote-du-sud-farmland": { "label": "Cote-du-Sud terraces: hay and grain strips down to the St. Lawrence, farmsteads in spruce, maple and birch", "layers": [
+      {"arrangement":"rows-across","perKm":7,"offsetM":[30,150],"rowSpacingM":8,"rowGaps":0.3,"species":{"bigleaf-maple":35,"paper-birch":30,"engelmann-spruce":35}},
+      {"arrangement":"clumps","perKm":14,"offsetM":[60,150],"clumpSize":[5,14],"clumpRadiusM":20,"species":{"engelmann-spruce":45,"bigleaf-maple":22,"paper-birch":18,"lombardy-poplar":15}}
+    ] },
+    "temiscouata-forest": { "label": "Appalachian upland: balsam fir, white and black spruce, yellow and white birch, sugar maple on the ridges", "layers": [
+      {"arrangement":"scatter","perKm":140,"offsetM":[4,16],"nearBias":1.2,"species":{"subalpine-fir":36,"engelmann-spruce":24,"paper-birch":22,"trembling-aspen":18},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":85,"offsetM":[9,62],"nearBias":1.5,"species":{"subalpine-fir":31,"engelmann-spruce":29,"paper-birch":17,"bigleaf-maple":13,"trembling-aspen":10}},
+      {"arrangement":"row-along","perKm":127,"offsetM":[26,48],"rowSpacingM":7.4,"rowGaps":0.06,"species":{"subalpine-fir":30,"engelmann-spruce":36,"bigleaf-maple":16,"trembling-aspen":18}},
+      {"arrangement":"row-along","perKm":127,"offsetM":[52,86],"rowSpacingM":7.4,"rowGaps":0.06,"species":{"subalpine-fir":30,"engelmann-spruce":36,"bigleaf-maple":16,"trembling-aspen":18}}
+    ] },
+    "upper-saint-john-valley": { "label": "Upper Saint John valley: potato and hay fields on the terraces, spruce, fir and maple woods behind", "layers": [
+      {"arrangement":"rows-across","perKm":9,"offsetM":[25,150],"rowSpacingM":8,"rowGaps":0.3,"species":{"bigleaf-maple":35,"engelmann-spruce":35,"paper-birch":30}},
+      {"arrangement":"clumps","perKm":52,"offsetM":[50,150],"clumpSize":[8,26],"clumpRadiusM":26,"species":{"engelmann-spruce":34,"subalpine-fir":22,"bigleaf-maple":20,"trembling-aspen":14,"paper-birch":10}}
+    ] },
+    "saint-john-valley-mixed": { "label": "Saint John valley woods: maple, birch, spruce and fir with aspen on old fields and white cedar in the seeps", "layers": [
+      {"arrangement":"scatter","perKm":110,"offsetM":[4,16],"nearBias":1.2,"species":{"bigleaf-maple":22,"engelmann-spruce":20,"subalpine-fir":22,"paper-birch":18,"trembling-aspen":18},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":65,"offsetM":[9,62],"nearBias":1.5,"species":{"bigleaf-maple":26,"engelmann-spruce":21,"subalpine-fir":18,"paper-birch":14,"trembling-aspen":13,"western-red-cedar":8}},
+      {"arrangement":"row-along","perKm":104,"offsetM":[26,48],"rowSpacingM":9,"rowGaps":0.06,"species":{"bigleaf-maple":30,"engelmann-spruce":30,"trembling-aspen":22,"subalpine-fir":18}},
+      {"arrangement":"row-along","perKm":104,"offsetM":[52,86],"rowSpacingM":9,"rowGaps":0.06,"species":{"bigleaf-maple":30,"engelmann-spruce":30,"trembling-aspen":22,"subalpine-fir":18}}
+    ] },
+    "carleton-farmland": { "label": "Carleton County potato belt: rolling fields with maple ridges, spruce hedges and farm woodlots", "layers": [
+      {"arrangement":"rows-across","perKm":12,"offsetM":[25,150],"rowSpacingM":7,"rowGaps":0.3,"species":{"engelmann-spruce":45,"bigleaf-maple":35,"paper-birch":20}},
+      {"arrangement":"clumps","perKm":38,"offsetM":[50,150],"clumpSize":[8,24],"clumpRadiusM":25,"species":{"bigleaf-maple":34,"engelmann-spruce":28,"subalpine-fir":16,"paper-birch":12,"trembling-aspen":10}}
+    ] },
+    "acadian-forest": { "label": "Acadian forest: red spruce and balsam fir with red maple, birch and white pine", "layers": [
+      {"arrangement":"scatter","perKm":135,"offsetM":[4,16],"nearBias":1.2,"species":{"engelmann-spruce":32,"subalpine-fir":30,"bigleaf-maple":16,"paper-birch":12,"trembling-aspen":10},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":80,"offsetM":[9,62],"nearBias":1.5,"species":{"engelmann-spruce":36,"subalpine-fir":24,"bigleaf-maple":16,"paper-birch":10,"ponderosa-pine":7,"trembling-aspen":7}},
+      {"arrangement":"row-along","perKm":121,"offsetM":[26,48],"rowSpacingM":7.8,"rowGaps":0.06,"species":{"engelmann-spruce":44,"subalpine-fir":26,"bigleaf-maple":18,"trembling-aspen":12}},
+      {"arrangement":"row-along","perKm":121,"offsetM":[52,86],"rowSpacingM":7.8,"rowGaps":0.06,"species":{"engelmann-spruce":44,"subalpine-fir":26,"bigleaf-maple":18,"trembling-aspen":12}}
+    ] },
+    "grand-lake-lowland": { "label": "Lower Saint John flood plain and Grand Lake lowland: silver maple, ash and alder by the water, spruce and birch above", "layers": [
+      {"arrangement":"scatter","perKm":60,"offsetM":[5,20],"nearBias":1.2,"species":{"bigleaf-maple":38,"red-alder":40,"paper-birch":22},"heightScale":0.85},
+      {"arrangement":"scatter","perKm":135,"offsetM":[9,110],"nearBias":1.3,"species":{"bigleaf-maple":42,"red-alder":24,"engelmann-spruce":20,"paper-birch":14}},
+      {"arrangement":"clumps","perKm":20,"offsetM":[20,110],"clumpSize":[4,12],"clumpRadiusM":18,"species":{"bigleaf-maple":50,"red-alder":50}}
+    ] },
+    "tantramar-marsh": { "label": "Tantramar marshes: dyked hay land and salt marsh, no trees", "layers": [] },
+    "isthmus-spruce": { "label": "Chignecto isthmus: wind-shortened red and black spruce, fir, larch and red maple", "layers": [
+      {"arrangement":"scatter","perKm":135,"offsetM":[4,16],"nearBias":1.2,"species":{"engelmann-spruce":44,"subalpine-fir":28,"red-alder":12,"paper-birch":16},"heightScale":0.7},
+      {"arrangement":"scatter","perKm":85,"offsetM":[9,62],"nearBias":1.5,"species":{"engelmann-spruce":52,"subalpine-fir":22,"bigleaf-maple":11,"paper-birch":9,"red-alder":6},"heightScale":0.82},
+      {"arrangement":"row-along","perKm":138,"offsetM":[26,48],"rowSpacingM":6.8,"rowGaps":0.06,"species":{"engelmann-spruce":62,"subalpine-fir":24,"bigleaf-maple":14},"heightScale":0.85},
+      {"arrangement":"row-along","perKm":138,"offsetM":[52,86],"rowSpacingM":6.8,"rowGaps":0.06,"species":{"engelmann-spruce":62,"subalpine-fir":24,"bigleaf-maple":14},"heightScale":0.85}
+    ] },
+    "pei-farmland": { "label": "Prince Edward Island farmland: potato, grain and hay fields between spruce hedgerows and small woodlots", "layers": [
+      {"arrangement":"rows-across","perKm":17,"offsetM":[20,150],"rowSpacingM":6,"rowGaps":0.3,"species":{"engelmann-spruce":48,"bigleaf-maple":24,"paper-birch":16,"red-alder":12}},
+      {"arrangement":"clumps","perKm":22,"offsetM":[50,150],"clumpSize":[6,18],"clumpRadiusM":22,"species":{"engelmann-spruce":52,"subalpine-fir":12,"bigleaf-maple":20,"paper-birch":16}}
+    ] },
+    "open-water": { "label": "OpenStreetMap water beside the road, and long water crossings: no trees", "layers": [] },
+    "city-edge-prairie": { "label": "Prairie city and town streets: spruce, poplar, ash and Manitoba maple in yards and along the noise berm", "layers": [
+      {"arrangement":"scatter","perKm":34,"offsetM":[5,38],"nearBias":1,"species":{"engelmann-spruce":34,"black-cottonwood":22,"red-alder":24,"bigleaf-maple":20}},
+      {"arrangement":"clumps","perKm":16,"offsetM":[30,150],"clumpSize":[2,6],"clumpRadiusM":11,"species":{"engelmann-spruce":35,"red-alder":30,"bigleaf-maple":20,"black-cottonwood":15}}
+    ] },
+    "city-edge-boreal": { "label": "Northern Ontario town: birch, spruce, aspen and pine in yards and along the street", "layers": [
+      {"arrangement":"scatter","perKm":44,"offsetM":[5,38],"nearBias":1,"species":{"paper-birch":28,"engelmann-spruce":28,"trembling-aspen":22,"bigleaf-maple":12,"ponderosa-pine":10}},
+      {"arrangement":"clumps","perKm":18,"offsetM":[30,150],"clumpSize":[2,6],"clumpRadiusM":11,"species":{"paper-birch":35,"engelmann-spruce":35,"bigleaf-maple":30}}
+    ] },
+    "city-edge-east": { "label": "Eastern city and town streets: maple, ash, linden and spruce in yards and along the noise wall", "layers": [
+      {"arrangement":"scatter","perKm":52,"offsetM":[5,38],"nearBias":1,"species":{"bigleaf-maple":38,"red-alder":26,"engelmann-spruce":18,"paper-birch":12,"lombardy-poplar":6}},
+      {"arrangement":"clumps","perKm":20,"offsetM":[30,150],"clumpSize":[2,6],"clumpRadiusM":11,"species":{"bigleaf-maple":45,"red-alder":25,"engelmann-spruce":20,"paper-birch":10}}
+    ] },
+    "paved-lots": { "label": "Shops, yards and industry: a thin planted edge, then parking with few trees", "layers": [
+      {"arrangement":"row-along","perKm":22,"offsetM":[5,14],"rowSpacingM":9,"rowGaps":0.5,"species":{"red-alder":40,"black-cottonwood":25,"bigleaf-maple":35},"heightScale":0.8},
+      {"arrangement":"scatter","perKm":6,"offsetM":[14,150],"nearBias":1,"species":{"engelmann-spruce":50,"bigleaf-maple":50},"heightScale":0.8}
+    ] },
+    "paved-lots-prairie": { "label": "Prairie shops, yards and industry: a few planted trees", "layers": [
+      {"arrangement":"row-along","perKm":10,"offsetM":[6,14],"rowSpacingM":10,"rowGaps":0.55,"species":{"red-alder":50,"black-cottonwood":30,"engelmann-spruce":20},"heightScale":0.75},
+      {"arrangement":"scatter","perKm":3,"offsetM":[14,150],"nearBias":1,"species":{"engelmann-spruce":60,"black-cottonwood":40},"heightScale":0.8}
+    ] },
+    "open-grass-prairie": { "label": "Parks, golf courses, pasture and open ground on the prairie: grass with a few planted trees", "layers": [
+      {"arrangement":"clumps","perKm":6,"offsetM":[14,150],"clumpSize":[2,6],"clumpRadiusM":12,"species":{"black-cottonwood":40,"engelmann-spruce":35,"big-sagebrush":25}}
+    ] },
+    "open-grass": { "label": "Parks, golf courses, meadows and open ground: grass with a few trees", "layers": [
+      {"arrangement":"clumps","perKm":14,"offsetM":[12,150],"clumpSize":[2,6],"clumpRadiusM":11,"species":{"bigleaf-maple":30,"paper-birch":25,"engelmann-spruce":25,"trembling-aspen":20}}
+    ] },
+    "northern-clearing": { "label": "Quarries, landfill, golf courses and mown ground in the northern forest: open, with the forest standing behind", "layers": [
+      {"arrangement":"clumps","perKm":12,"offsetM":[12,60],"clumpSize":[2,6],"clumpRadiusM":11,"species":{"paper-birch":35,"trembling-aspen":35,"engelmann-spruce":30}},
+      {"arrangement":"scatter","perKm":170,"offsetM":[62,125],"nearBias":1.3,"species":{"engelmann-spruce":40,"lodgepole-pine":20,"trembling-aspen":20,"paper-birch":20}}
+    ] },
+    "prairie-slough": { "label": "Prairie slough and wet meadow: willow rings and an aspen edge", "layers": [
+      {"arrangement":"clumps","perKm":20,"offsetM":[12,150],"clumpSize":[3,10],"clumpRadiusM":12,"species":{"red-alder":60,"trembling-aspen":30,"black-cottonwood":10},"heightScale":0.6}
+    ] },
+    "wetland-woodland": { "label": "Swamp and river-flat woodland: red and silver maple, black ash, alder, cedar and spruce", "layers": [
+      {"arrangement":"scatter","perKm":60,"offsetM":[5,20],"nearBias":1.2,"species":{"red-alder":50,"bigleaf-maple":30,"paper-birch":20},"heightScale":0.6},
+      {"arrangement":"scatter","perKm":130,"offsetM":[9,110],"nearBias":1.3,"species":{"bigleaf-maple":32,"red-alder":32,"engelmann-spruce":20,"western-red-cedar":10,"paper-birch":6},"heightScale":0.85}
+    ] }
+  }
+}

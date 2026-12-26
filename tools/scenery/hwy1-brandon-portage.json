@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-brandon-portage-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":30000,"zone":"parkland","place":"Douglas and the plain east of Brandon","evidence":"Modelled from the Aspen Parkland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":30000,"toM":66000,"zone":"pine-sand","place":"Carberry, Sidney and the Spruce Woods sand plain","evidence":"Modelled from the Aspen Parkland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":66000,"toM":76000,"zone":"parkland","place":"Down the Manitoba Escarpment at Austin","evidence":"Modelled from the Southwest Manitoba Uplands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":76000,"toM":121725,"zone":"black-plain","place":"MacGregor and Bagot, the Portage plain; Portage la Prairie","evidence":"Modelled from the Lake Manitoba Plain ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

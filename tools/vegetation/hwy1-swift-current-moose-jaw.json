@@ -1,0 +1,17 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-swift-current-moose-jaw-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":5000,"left":"city-edge-prairie","right":"coulee-slopes","region":"moist-grassland","place":"Swift Current","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":5000,"toM":74000,"left":"moist-mixed-cropland","right":"moist-mixed-cropland","region":"moist-grassland","place":"Waldeck, Herbert, Morse and Ernfold","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":74000,"toM":98000,"left":"mixed-grassland","right":"saline-flats","region":"mixed-grassland","place":"Chaplin Lake","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":98000,"toM":122000,"left":"moist-mixed-cropland","right":"mixed-grassland","region":"moist-grassland","place":"Missouri Coteau edge at Parkbeg","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":122000,"toM":148000,"left":"moist-mixed-cropland","right":"moist-mixed-cropland","region":"moist-grassland","place":"Mortlach and Caronport","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":148000,"toM":161457,"left":"coulee-slopes","right":"moist-mixed-cropland","region":"moist-grassland","place":"Thunder Creek and Moose Jaw","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

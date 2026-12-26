@@ -1,0 +1,11 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-north-bay-deep-river-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":150798,"zone":"mixed-woods","place":"Corbeil; Rutherglen and the Mattawa River valley; Mattawa; Deux Rivières and Bissett Creek above the Ottawa River; Stonecliffe, Mackey and Rolphton","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

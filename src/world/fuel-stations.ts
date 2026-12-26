@@ -10,6 +10,7 @@ import { HWY1_KAMLOOPS_SALMON_ARM_STATIONS } from './generated/hwy1-kamloops-sal
 import { HWY1_SALMON_ARM_REVELSTOKE_STATIONS } from './generated/hwy1-salmon-arm-revelstoke-stations';
 import { HWY1_REVELSTOKE_GOLDEN_STATIONS } from './generated/hwy1-revelstoke-golden-stations';
 import { HWY1_GOLDEN_BANFF_STATIONS } from './generated/hwy1-golden-banff-stations';
+import { HWY1_EAST_STATIONS } from './generated/hwy1-east-stations';
 import { crossSection, undividedSection, type CrossSection } from './carriageway';
 import type { RouteSample } from './route';
 import { joinedSections } from './route-sections';
@@ -28,8 +29,19 @@ export interface FuelStationSpec {
   licences: readonly string[]; stations: readonly FuelStation[];
 }
 
+/** The stops of one section beyond Banff as its generated module holds them: section id, maxGapM, and per
+ * stop its id, chainage in the section, place, services ('f' fuel, 'e' electric) and exit where it has one. */
+export type CompactStations = readonly [section: string, maxGapM: number, stops: ReadonlyArray<readonly [id: string, chainageM: number, place: string, services: string, exit?: string]>];
+/** Written out like the older sections' stops. All are modelled; what each rests on is in its JSON file. */
+const eastStations = ([section, maxGapM, stops]: CompactStations): FuelStationSpec => {
+  const file = `tools/fuel/hwy1-${section}-stations.json`;
+  return { routeId: `hwy1-${section}-dev-v1`, checked: '2026-12', maxGapM, note: `Modelled stops; see ${file}`, licences: [`See ${file}`],
+    stations: stops.map(([id, chainageM, place, services, exit = '']) => ({ id, chainageM, exit, place, services: Array.from(services, s => s === 'e' ? 'electric' as const : 'fuel' as const), status: 'modelled' as const, evidence: file })) };
+};
+
 const SPECS: readonly FuelStationSpec[] = [HOPE_HIGHWAY_1_STATIONS, HWY1_HOPE_CACHE_CREEK_STATIONS,
-  HWY1_CACHE_CREEK_KAMLOOPS_STATIONS, HWY1_KAMLOOPS_SALMON_ARM_STATIONS, HWY1_SALMON_ARM_REVELSTOKE_STATIONS, HWY1_REVELSTOKE_GOLDEN_STATIONS, HWY1_GOLDEN_BANFF_STATIONS];
+  HWY1_CACHE_CREEK_KAMLOOPS_STATIONS, HWY1_KAMLOOPS_SALMON_ARM_STATIONS, HWY1_SALMON_ARM_REVELSTOKE_STATIONS, HWY1_REVELSTOKE_GOLDEN_STATIONS, HWY1_GOLDEN_BANFF_STATIONS,
+  ...HWY1_EAST_STATIONS.map(eastStations)];
 
 /** Cross-section the stop stands beside: a divided carriageway, or a two-way undivided road. */
 export type SectionOf = (widthM: number) => CrossSection;

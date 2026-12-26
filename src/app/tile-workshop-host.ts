@@ -1,37 +1,27 @@
 /**
  * The worker's side of the tile workshop (tile-workshop.ts). It opens the same streaming installer as the page,
- * over the same packages, with a physics world and a renderer that only write down what they are given. A tile stays
+ * over the same packages (loaded by its own section store as the car comes near them), with a physics world and a renderer that only write down what they are given. A tile stays
  * "installed" here while the page uses it, so the next tile joins its ground to it exactly as on the page.
  */
-import { RACE_FRAME_ORIGIN, RACE_SECTIONS, legWorldFetch } from '../race/legs';
+import { openRaceRoad } from '../race/open-race-road';
 import type { SurfaceMesh } from '../render/world';
-import { LocalFrame, type Vec3 } from '../world/geodesy';
-import { loadWorld } from '../world/load-world';
+import { raceDriveFrame } from '../world/drive-frame';
+import type { Vec3 } from '../world/geodesy';
 import type { NationalTileData } from '../world/national-data';
 import type { NationalInstalledTile } from '../world/national-streaming';
-import { matchJoinWidths, RACE_ROUTE_ID } from '../world/race-world';
-import type { WorldRoute } from '../world/route';
 import type { PhysicsWorld } from './physics-world';
-import type { PilotSection } from './race-section-tiles';
+import { RaceSectionStore } from './race-section-store';
 import type { WorkshopReply, WorkshopRequest, WorkshopSurface, WorkshopTile } from './tile-workshop';
 import { prepareRenderBuffers } from './tile-render-buffers';
 import type { SolidTrunk } from './tree-colliders';
-import { WorldStreamingPilot, type WorkshopParts } from './world-streaming-pilot';
+import { WorldStreamingPilot, type JoinedRoad, type WorkshopParts } from './world-streaming-pilot';
 
 /** Read tiles kept until they are prepared; more than the page ever has under way. */
 const READ_TILES_KEPT = 6;
 
-/** Every section's package, one after another; only what tile preparation reads is kept. */
-async function loadSections(fetcher: typeof fetch): Promise<PilotSection[]> {
-  const sections: PilotSection[] = [];
-  for (const section of RACE_SECTIONS) {
-    const read = legWorldFetch(section.leg, fetcher), { route, manifest, terrain } = await loadWorld(read, 'hope-preview');
-    sections.push({ route, startM: section.startM, endM: section.endM, offsetM: section.offsetM, routeSha256: manifest.route.sha256, terrainSha256: manifest.terrain!.sha256,
-      fetch: read, servedAt: section.leg.servedAt, grading: { waterLevelLocal: terrain.waterLevelLocal, ground: (x: number, z: number) => terrain.sampleHeight(x, z) } } as PilotSection);
-  }
-  matchJoinWidths(sections);
-  return sections;
-}
+/** While a section is being loaded the page hears from the worker this often, so that it does not take it for dead. */
+const BUSY_EVERY_MS = 3000;
+
 /** The buffers of a prepared tile that are handed over rather than copied, each once. */
 function buffersOf(value: unknown, found = new Set<ArrayBuffer>()): Set<ArrayBuffer> {
   if (ArrayBuffer.isView(value)) { if (value.buffer instanceof ArrayBuffer) found.add(value.buffer); } else if (Array.isArray(value)) {
@@ -43,6 +33,8 @@ function buffersOf(value: unknown, found = new Set<ArrayBuffer>()): Set<ArrayBuf
 
 export class TileWorkshopHost {
   private opened: Promise<WorkshopParts> | null = null;
+  private store: RaceSectionStore | null = null;
+  private busy: ReturnType<typeof setInterval> | null = null;
   private readonly tiles = new Map<string, NationalTileData>();
   private readonly prepared = new Map<number, NationalInstalledTile>();
   private readonly running = new Map<number, AbortController>();
@@ -55,11 +47,12 @@ export class TileWorkshopHost {
 
   receive(request: WorkshopRequest): void {
     if (request.type === 'open') {
-      this.opened = this.open(request.lengthM);
+      this.opened = this.open();
       // Ready once the tiles that stand on the page are known here: the next one joins its ground to theirs.
       this.opened.then(async () => { while (this.standing) await this.queue; this.post({ type: 'ready' }, []); }).catch((error: unknown) => { this.post({ type: 'broken', message: String(error) }, []); });
       return;
     }
+    if (request.type === 'near') { this.store?.near(request.progressM, request.speedMps, request.keep); this.tellBusy(); return; }
     if (request.type === 'stand') {
       const { id, tileId } = request, controller = new AbortController();
       this.running.set(id, controller);
@@ -77,9 +70,10 @@ export class TileWorkshopHost {
     }
     const { id, tileId } = request, controller = new AbortController();
     this.running.set(id, controller);
-    const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
+    this.tellBusy();
+    const work = request.type === 'load' ? this.opened!.then(() => this.store!.ready(tileId)).then(() => null) : request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
       : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal)));
-    void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
+    void Promise.resolve(work as Promise<NationalTileData | WorkshopTile | null>).then(tile => {
       this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
       const known = error instanceof Error || error instanceof DOMException;
@@ -88,10 +82,24 @@ export class TileWorkshopHost {
     this.queue = this.queue.catch(() => undefined);
   }
 
-  private async open(lengthM: number): Promise<WorkshopParts> {
-    const sections = await loadSections(this.fetcher);
+  /** Says now and then that a section is being loaded, for as long as one is, and whether something of it is arriving. */
+  private tellBusy(): void {
+    if (this.busy !== null) return;
+    const say = () => {
+      if (this.store?.arriving) this.post({ type: 'busy' }, []); else if (this.store?.busy) this.post({ type: 'alive' }, []); else return false;
+      return true;
+    };
+    say();
+    this.busy = setInterval(() => {
+      if (say()) return;
+      if (this.busy !== null) clearInterval(this.busy);
+      this.busy = null;
+    }, BUSY_EVERY_MS);
+  }
+  private async open(): Promise<WorkshopParts> {
+    const opened = await openRaceRoad(this.fetcher), store = this.store = new RaceSectionStore(opened, this.fetcher);
     // The joined route itself is not needed here (each tile is prepared in its own package), only its size and frame.
-    const route = { id: RACE_ROUTE_ID, length: lengthM, frame: new LocalFrame(RACE_FRAME_ORIGIN), sections, data: {}, points: [] } as unknown as WorldRoute;
+    const road: JoinedRoad = { length: opened.index.lengthM, frame: raceDriveFrame(), sections: opened.index.sections };
     const physics = {
       addSurface: (mesh: SurfaceMesh) => { this.capture?.solids.add(mesh); return {}; }, removeSurface: () => undefined,
       trees: { addTile: (_id: string, trunks: SolidTrunk[]) => { this.capture?.trunks.push(...trunks); }, removeTile: () => undefined },
@@ -103,7 +111,7 @@ export class TileWorkshopHost {
         return () => undefined;
       },
     };
-    return WorldStreamingPilot.workshop(route, physics, renderer, sections);
+    return WorldStreamingPilot.workshop(road, physics, renderer, store);
   }
   private async read(tileId: string, signal: AbortSignal): Promise<NationalTileData> {
     const parts = await this.opened!, descriptor = parts.descriptors.get(tileId);

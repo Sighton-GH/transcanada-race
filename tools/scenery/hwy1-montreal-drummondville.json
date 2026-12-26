@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-montreal-drummondville-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":15000,"zone":"city","place":"Boucherville and Sainte-Julie; Beloeil","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":15000,"toM":78000,"zone":"st-lawrence-farms","place":"Saint-Hilaire and Saint-Hyacinthe, the richest corn land; Sainte-Hélène-de-Bagot to Saint-Germain-de-Grantham","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":78000,"toM":87478,"zone":"lowland-woods","place":"Drummondville","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-ste-anne-ontario-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":15000,"left":"aspen-oak-transition","right":"aspen-oak-transition","region":"sandilands","place":"Richer","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":15000,"toM":40000,"left":"sandilands-pine","right":"sandilands-pine","region":"sandilands","place":"Sandilands forest","evidence":"Modelled from the Lake of the Woods ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":40000,"toM":62000,"left":"bog-spruce","right":"sandilands-pine","region":"sandilands","place":"Hadashville and Prawda, bog and pine ridges","evidence":"Modelled from the Lake of the Woods ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":62000,"toM":92000,"left":"bog-spruce","right":"shield-jackpine","region":"sandilands","place":"East Braintree and the Whitemouth lowland","evidence":"Modelled from the Lake of the Woods ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":92000,"toM":111083,"left":"shield-jackpine","right":"shield-jackpine","region":"west-shield","place":"Falcon Lake and West Hawk Lake, first rock of the Shield","evidence":"Modelled from the Lake of the Woods ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

@@ -8,7 +8,7 @@ export const MIN_SPACING_M: number;
 export const MAX_PROJECTION_M: number;
 export function generatedStationsPath(specPath: string): string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function resolveStations(spec: any, route: RouteFile & { points: { structure?: string }[] }): { errors: string[]; stations: FuelStation[] };
+export function resolveStations(spec: any, route: RouteFile & { points: { structure?: string }[] }, rules?: { joinClearanceM?: number; structureClearanceM?: readonly [number, number] }): { errors: string[]; stations: FuelStation[] };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function renderStationsModule(spec: any, stations: FuelStation[], specPath: string): string;
 export function stationsAreCurrent(specPath?: string): { ok: boolean; errors: string[] };

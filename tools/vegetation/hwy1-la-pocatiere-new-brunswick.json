@@ -1,0 +1,20 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-la-pocatiere-new-brunswick-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":30000,"left":"cote-du-sud-farmland","right":"cote-du-sud-farmland","region":"cote-du-sud","place":"La Pocatière and Kamouraska","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":30000,"toM":56000,"left":"cote-du-sud-farmland","right":"temiscouata-forest","region":"cote-du-sud","place":"Saint-André and the way inland","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":56000,"toM":64000,"left":"city-edge-east","right":"temiscouata-forest","region":"cote-du-sud","place":"Rivière-du-Loup","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":64000,"toM":108000,"left":"temiscouata-forest","right":"temiscouata-forest","region":"temiscouata","place":"Saint-Antonin and Saint-Honoré, the Appalachian upland","evidence":"Modelled from the Appalachians ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":108000,"toM":136000,"left":"upper-saint-john-valley","right":"temiscouata-forest","region":"temiscouata","place":"Lake Témiscouata, Cabano and Notre-Dame-du-Lac","evidence":"Modelled from the Appalachians ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":136000,"toM":156841,"left":"temiscouata-forest","right":"temiscouata-forest","region":"temiscouata","place":"Dégelis and the Madawaska River","evidence":"Modelled from the Appalachians ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":4575,"toM":5559,"name":"Ouelle River plain","halfWidthM":500,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":61305,"toM":61468,"name":"Riviere du Loup","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

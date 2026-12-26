@@ -1,3 +1,4 @@
+import type { FrameLike } from './drive-frame';
 import { LocalFrame } from './geodesy';
 import type { Geodetic, RigidFrameTransform } from './geodesy';
 import { assertNationalSeam, nationalCollisionBlockers, parseNationalManifest, readNationalPackage } from './national-data';
@@ -35,7 +36,7 @@ export interface NationalStagedTile {
   discard(): void;
 }
 export interface NationalInstallationContext {
-  frame: LocalFrame;
+  frame: FrameLike;
   generation: number;
   signal: AbortSignal;
   maximumResidentBytes: number;
@@ -61,6 +62,8 @@ export interface NationalRebaseAdapter {
 }
 export interface NationalStreamingOptions {
   origin: Geodetic;
+  /** The frame tiles are installed in, when it is not the tangent frame at `origin` (src/world/drive-frame.ts). */
+  frame?: FrameLike;
   resolveUrl(tile: Readonly<NationalTileDescriptor>): string;
   installer: NationalInstaller;
   fetcher?: typeof fetch;
@@ -78,6 +81,8 @@ export interface NationalStreamingOptions {
    * tile from its own package and returns it at joined chainage, see world-streaming-pilot.ts).
    */
   readTile?(descriptor: Readonly<NationalTileDescriptor>, manifest: Readonly<NationalManifest>, url: string, options: { fetcher?: typeof fetch; signal: AbortSignal; maximumCompressedBytes?: number; maximumContentBytes?: number }): Promise<Readonly<NationalTileData>>;
+  /** Resolves once what the tile is made from (its section of a joined route) is here. Waited for before each download, without a time limit. */
+  ready?(descriptor: Readonly<NationalTileDescriptor>, signal: AbortSignal): Promise<void>;
   /** Waits before each repeat of a tile download that failed for a passing reason (network, server, timeout). Default: none. */
   retryDelaysMs?: readonly number[];
   /** Longest one download attempt may take before it is given up and repeated. */
@@ -120,8 +125,18 @@ function positive(value: number, label: string): number {
 /** A failed download worth repeating: the network, the server or a time limit, not a wrong or damaged package. */
 export function isPassingFailure(error: unknown): boolean {
   if (error instanceof TypeError) return true;
+  // A section of the race says itself whether asking again can help (src/app/race-section-store.ts).
+  if (error instanceof Error && error.name === 'SectionUnavailableError') return false;
   if (error instanceof DOMException) return error.name === 'TimeoutError' || error.name === 'NetworkError';
   return error instanceof Error && /unavailable \((408|425|429|5\d\d)\)|byte count/.test(error.message);
+}
+/** Stops waiting for `work` when `signal` does; the work itself goes on for whoever else needs it. */
+export function unlessStopped<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => { reject(signal.reason instanceof Error ? signal.reason : new DOMException('Road tile no longer needed', 'AbortError')); };
+    if (signal.aborted) stop(); else signal.addEventListener('abort', stop, { once: true });
+    work.then(resolve, reject).finally(() => { signal.removeEventListener('abort', stop); });
+  });
 }
 function wait(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise(resolve => {
@@ -137,7 +152,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
  */
 export class NationalStreamingCoordinator {
   readonly manifest: Readonly<NationalManifest>;
-  private currentFrame: LocalFrame;
+  private currentFrame: FrameLike;
   private readonly tilesById: ReadonlyMap<string, Readonly<NationalTileDescriptor>>;
   private largestInstalledBytes = 0;
   private readonly residents = new Map<string, Resident>();
@@ -169,7 +184,7 @@ export class NationalStreamingCoordinator {
   constructor(manifest: unknown, private readonly options: NationalStreamingOptions) {
     this.manifest = parseNationalManifest(manifest);
     this.tilesById = new Map(this.manifest.tiles.map(tile => [tile.id, tile]));
-    this.currentFrame = new LocalFrame(options.origin);
+    this.currentFrame = options.frame ?? new LocalFrame(options.origin);
     this.maximumResidentTiles = positive(options.maximumResidentTiles ?? 6, 'national tile count bound');
     this.sourceBudgetBytes = positive(options.sourceBudgetBytes ?? 16 * 1024 * 1024, 'national source byte budget');
     this.installedBudgetBytes = positive(options.installedBudgetBytes ?? 96 * 1024 * 1024, 'national installed byte budget');
@@ -177,7 +192,11 @@ export class NationalStreamingCoordinator {
     this.retentionMetres = options.retentionMetres ?? 200;
     if (!Number.isFinite(this.retentionMetres) || this.retentionMetres < 1 || this.maximumInstalledBytesPerTile > this.installedBudgetBytes) throw new Error('Invalid national collision allocation bounds');
   }
-  get frame(): LocalFrame { return this.currentFrame; }
+  /** The rigid frame that `rebase` exchanges. The race's own frame is fixed (its origin moves only as a floating origin, never as a frame). */
+  get frame(): LocalFrame {
+    if (!(this.currentFrame instanceof LocalFrame)) throw new Error('The frame of a joined race route is fixed');
+    return this.currentFrame;
+  }
   get residentTileCount(): number { return this.residents.size; }
   get installedTileCount(): number { return [...this.residents.values()].filter(v => v.installed).length; }
   get accountedSourceBytes(): number { return [...this.residents.values()].reduce((sum, v) => sum + v.accountedBytes, 0) + [...this.reservations].reduce((sum, v) => sum + v.sourceBytes, 0); }
@@ -402,7 +421,7 @@ export class NationalStreamingCoordinator {
       const delays = this.options.retryDelaysMs ?? [];
       let data: Readonly<NationalTileData>;
       for (let attempt = 0; ; attempt++) {
-        try { data = await this.readOnce(descriptor, signal); break; } catch (error) {
+        try { if (this.options.ready) await unlessStopped(this.options.ready(descriptor, signal), signal); data = await this.readOnce(descriptor, signal); break; } catch (error) {
           this.assertWorking(signal);
           if (attempt >= delays.length || !isPassingFailure(error)) throw error;
           await wait(delays[attempt]!, signal);
@@ -649,7 +668,7 @@ export class NationalStreamingCoordinator {
   rebase(origin: Geodetic, adapter: NationalRebaseAdapter): RigidFrameTransform {
     this.assertMutationAllowed('rebase the national frame');
     this.assertOpen();
-    const oldFrame = this.currentFrame, newFrame = new LocalFrame(origin), transform = oldFrame.transformTo(newFrame);
+    const oldFrame = this.frame, newFrame = new LocalFrame(origin), transform = oldFrame.transformTo(newFrame);
     this.invalidatePending();
     this.rebasing = true;
     let rollback: (() => void) | undefined;

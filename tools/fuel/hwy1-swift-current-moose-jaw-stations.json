@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-fuel-stations/1",
+  "routeId": "hwy1-swift-current-moose-jaw-dev-v1",
+  "checked": "2026-12",
+  "maxGapM": 65000,
+  "note": "Fuel and charging stops of this section at communities on or beside the road. Each is drawn as a modelled stop beside the eastbound shoulder; the position along the road is the community's, not a surveyed station, unless its evidence names a mapped one. Every stop has a charger, which is modelled too: an electric car at full speed runs for about 90 km on a charge. No brand is drawn.",
+  "licences": [
+    "Community names: Canadian Geographical Names Database, Natural Resources Canada, Open Government Licence - Canada (through tools/legs/highway-1-legs.json), read 2026-12",
+    "Mapped fuel stations: © OpenStreetMap contributors, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright"
+  ],
+  "stations": [
+    {"id":"herbert","chainageM":42001,"exit":"","place":"Herbert","services":["fuel","electric"],"status":"modelled","evidence":"OpenStreetMap maps a fuel station here (way/536735247, 228 m left of the road); the stop drawn on the right shoulder is modelled, and so is its charger"},
+    {"id":"chaplin","chainageM":85009,"exit":"","place":"Chaplin","services":["fuel","electric"],"status":"modelled","evidence":"OpenStreetMap maps a fuel station here (node/8373014424, 336 m left of the road); the stop drawn on the right shoulder is modelled, and so is its charger"},
+    {"id":"caronport","chainageM":145445,"exit":"","place":"Caronport","services":["fuel","electric"],"status":"modelled","evidence":"OpenStreetMap maps a fuel station here (way/261478832, 94 m left of the road); the stop drawn on the right shoulder is modelled, and so is its charger"}
+  ]
+}

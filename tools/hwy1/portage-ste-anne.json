@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "portage-ste-anne",
+ "order": 17,
+ "continues": "brandon-portage",
+ "title": "Portage la Prairie to Ste. Anne",
+ "place": "Curtis, Willow Range, Dacotah, Assiniboine Park - Fort Garry, South St. Vital, Lorette, Ste. Anne",
+ "candidate": {
+  "startM": 2315839.4053442655,
+  "endNearM": 2441812.7061477173,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-portage-ste-anne.json",
+ "vegetation": "tools/vegetation/hwy1-portage-ste-anne.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

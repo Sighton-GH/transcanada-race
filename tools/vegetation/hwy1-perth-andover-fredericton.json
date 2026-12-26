@@ -1,0 +1,20 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-perth-andover-fredericton-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":20000,"left":"carleton-farmland","right":"saint-john-valley-mixed","region":"saint-john-valley","place":"Perth-Andover to Bath","evidence":"Modelled from the Saint John River Valley ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":20000,"toM":76000,"left":"carleton-farmland","right":"carleton-farmland","region":"saint-john-valley","place":"Florenceville, Hartland and Woodstock","evidence":"Modelled from the Saint John River Valley ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":76000,"toM":92000,"left":"saint-john-valley-mixed","right":"saint-john-valley-mixed","region":"saint-john-valley","place":"Meductic","evidence":"Modelled from the Saint John River Valley ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":92000,"toM":134000,"left":"acadian-forest","right":"saint-john-valley-mixed","region":"acadian-lowland","place":"Nackawic hills and Mactaquac","evidence":"Modelled from the Southern New Brunswick Uplands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":134000,"toM":154724,"left":"saint-john-valley-mixed","right":"acadian-forest","region":"acadian-lowland","place":"Kings Landing to Fredericton","evidence":"Modelled from the Southern New Brunswick Uplands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":64178,"toM":64585,"name":"Meduxnekeag River at Woodstock","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":86918,"toM":87143,"name":"Eel River at Meductic","halfWidthM":400,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":133406,"toM":133610,"name":"Longs Creek arm of the Mactaquac headpond","halfWidthM":400,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

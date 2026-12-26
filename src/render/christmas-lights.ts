@@ -118,13 +118,13 @@ export function litTrees(trees:readonly TreeInstance[],focus:Readonly<{x:number;
   &&tree.heightM!==undefined&&tree.heightM>=LIT_TREE_HEIGHT_M[0]&&tree.heightM<=LIT_TREE_HEIGHT_M[1]&&coordinateHash(tree.x,tree.z,2512)*LIT_TREE_IN<1)
   .map(tree=>({tree,d:Math.hypot(tree.x-focus.x,tree.z-focus.z)})).sort((a,b)=>a.d-b.d||a.tree.x-b.tree.x).slice(0,count).map(entry=>entry.tree);
 }
-/** Garland and star matrices of lit trees (column-major, 16 numbers each), fitted to each tree's crown. */
-export function litTreeMatrices(trees:readonly TreeInstance[]):{garlands:Float32Array;stars:Float32Array}{
+/** Garland and star matrices of lit trees (column-major, 16 numbers each), fitted to each tree's crown, relative to `anchor`. */
+export function litTreeMatrices(trees:readonly TreeInstance[],anchor:Readonly<{x:number;y:number;z:number}>={x:0,y:0,z:0}):{garlands:Float32Array;stars:Float32Array}{
  const garlands=new Float32Array(trees.length*16),stars=new Float32Array(trees.length*16);
  trees.forEach((tree,i)=>{
   // Read the tree's own size and place back from its drawn crown (roadside-trees.ts instanceFor).
   const m=tree.leaves,crown=CONIFER_CROWNS[tree.variant]!,spec=FOLIAGE_SPECIES[tree.variant]!,wide=Math.hypot(m[0]!,m[2]!),tall=m[5]!;
-  const x=m[12]!,z=m[14]!,cardTop=m[13]!+FOLIAGE_CARD_HEIGHT_M/2*tall,top=cardTop-.02*FOLIAGE_CARD_HEIGHT_M*tall,foot=cardTop-crown.bottom*FOLIAGE_CARD_HEIGHT_M*tall,radius=crown.halfWidth*.8*spec.cardWidthM*wide,turn=coordinateHash(tree.x,tree.z,77)*2*Math.PI;
+  const x=tree.x-anchor.x+m[12]!,z=tree.z-anchor.z+m[14]!,cardTop=tree.y-anchor.y+m[13]!+FOLIAGE_CARD_HEIGHT_M/2*tall,top=cardTop-.02*FOLIAGE_CARD_HEIGHT_M*tall,foot=cardTop-crown.bottom*FOLIAGE_CARD_HEIGHT_M*tall,radius=crown.halfWidth*.8*spec.cardWidthM*wide,turn=coordinateHash(tree.x,tree.z,77)*2*Math.PI;
   const cos=Math.cos(turn),sin=Math.sin(turn),put=(out:Float32Array,sx:number,sy:number,y:number)=>out.set([cos*sx,0,-sin*sx,0,0,sy,0,0,sin*sx,0,cos*sx,0,x,y,z,1],i*16);
   put(garlands,radius,top-foot,foot);
   const size=Math.min(1.1,.045*CARD_TREE_HEIGHT_M*tall);put(stars,size,size,top-size*.35);
@@ -176,11 +176,13 @@ export class ChristmasLights {
   ring.forEach((p,i)=>hang(out,p,ring[(i+1)%4]!,EAVE_STRING_M));
   const mesh=this.mesh(`christmas-canopy-lights-${box.name}`,out);mesh.parent=box;mesh.setEnabled(this.on);this.canopies.push(mesh);return mesh;
  }
+ /** Before a fuel stop is taken down. */
+ removeCanopy(box:Mesh):void{for(let i=this.canopies.length-1;i>=0;i--)if(this.canopies[i]!.parent===box){this.canopies[i]!.dispose();this.canopies.splice(i,1);}}
  /** Lights the chosen trees near the camera. Call it when the drawn trees change. */
- selectTrees(trees:readonly TreeInstance[],focus:Readonly<{x:number;z:number}>):void{
+ selectTrees(trees:readonly TreeInstance[],focus:Readonly<{x:number;z:number}>,anchor:Readonly<{x:number;y:number;z:number}>={x:0,y:0,z:0}):void{
   if(!this.on)return;
-  const chosen=litTrees(trees,focus),{garlands,stars}=litTreeMatrices(chosen);
-  for(const [mesh,matrices] of [[this.garlands,garlands],[this.stars,stars]] as const){mesh.setEnabled(chosen.length>0);mesh.thinInstanceSetBuffer('matrix',matrices,16);}
+  const chosen=litTrees(trees,focus),{garlands,stars}=litTreeMatrices(chosen,anchor);
+  for(const [mesh,matrices] of [[this.garlands,garlands],[this.stars,stars]] as const){mesh.position.set(anchor.x,anchor.y,anchor.z);mesh.setEnabled(chosen.length>0);mesh.thinInstanceSetBuffer('matrix',matrices,16);}
  }
  dispose():void{
   for(const tile of this.tiles.values())tile.mesh?.dispose();this.tiles.clear();

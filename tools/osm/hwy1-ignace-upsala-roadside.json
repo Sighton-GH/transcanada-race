@@ -1,0 +1,5 @@
+{
+  "schema": "tcr-osm-roadside-config/1",
+  "base": "tools/osm/east-roadside-base.json",
+  "routeId": "hwy1-ignace-upsala-dev-v1"
+}

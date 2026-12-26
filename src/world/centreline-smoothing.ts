@@ -38,6 +38,10 @@ export interface CentrelineSmoothing {
   maxJogShiftM: number;
   /** Each rounded corner's change in length is spread over at least this far either side. */
   spreadM: number;
+  /** An arc reaches no further than this from its corner (default: no limit). On straights of many
+   * kilometres the source line bends with the Earth's meridians, too little for a corner but by
+   * decimetres in all, so an arc must not assume a straight chord that long. */
+  maxReachM?: number;
 }
 export const DEFAULT_CENTRELINE_SMOOTHING: CentrelineSmoothing = { maxShiftM: 1.5, minTurnDeg: .05, jogTurnDeg: 45, jogLengthM: 40, jogLeadM: 60, maxJogShiftM: 12, spreadM: 60 };
 
@@ -148,6 +152,7 @@ export function smoothCentreline(points: SmoothablePoint[], origin: Geodetic, op
       if (prev !== undefined) reach = Math.min(reach, (S[c]! - S[prev]!) / (pinned[prev] || inJog(S[prev]!) ? 1 : 2));
       if (next !== undefined) reach = Math.min(reach, (S[next]! - S[c]!) / (pinned[next] || inJog(S[next]!) ? 1 : 2));
       for (const j of jogs) reach = Math.min(reach, j.s1 <= S[c]! ? S[c]! - j.s1 : j.s0 >= S[c]! ? j.s0 - S[c]! : 0);
+      if (o.maxReachM !== undefined) reach = Math.min(reach, o.maxReachM);
       const hIn = heading(c - 1), turn = wrap(heading(c) - hIn), theta = Math.abs(turn), half = theta / 2;
       if (theta < 1e-6) return;
       let t = reach * .999, r = t / Math.tan(half);

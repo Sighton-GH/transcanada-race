@@ -1,0 +1,14 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-swift-current-moose-jaw-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":5000,"zone":"city","place":"Swift Current","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":5000,"toM":74000,"zone":"prairie-farmland","place":"Waldeck, Herbert, Morse and Ernfold","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":74000,"toM":98000,"zone":"saline-flats","place":"Chaplin Lake","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":98000,"toM":122000,"zone":"dry-grassland","place":"Missouri Coteau edge at Parkbeg","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":122000,"toM":161457,"zone":"prairie-farmland","place":"Mortlach and Caronport; Thunder Creek and Moose Jaw","evidence":"Modelled from the Moist Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

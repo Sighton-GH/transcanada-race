@@ -10,6 +10,8 @@ export function generatedPath(specPath: string): string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function validateVegetation(spec: any, route: VegetationRouteFile): string[];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function vegetationBody(spec: any): any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function renderModule(spec: any, specPath: string): string;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function loadJson(path: string): any;

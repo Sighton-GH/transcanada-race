@@ -16,6 +16,13 @@ export interface RouteSectionRef {
   offsetM: number;
 }
 
+/** Index of the last entry of a list in road order that starts at or before a chainage; the first one before that. */
+export function indexAt(list: ReadonlyArray<{ readonly startM: number }>, chainage: number): number {
+  let low = 0, high = list.length - 1;
+  while (low < high) { const mid = (low + high + 1) >>> 1; if (chainage >= list[mid]!.startM) low = mid; else high = mid - 1; }
+  return low;
+}
+
 const JOINED = new Map<string, readonly RouteSectionRef[]>();
 
 /** Registers a joined route's sections, in road order. */
@@ -35,8 +42,7 @@ export function joinedSections(routeId: string): readonly RouteSectionRef[] | un
 export function sectionRefAt(routeId: string, chainage: number): RouteSectionRef | undefined {
   const sections = JOINED.get(routeId);
   if (!sections) return undefined;
-  for (let i = sections.length - 1; i >= 0; i--) if (chainage >= sections[i]!.startM) return sections[i];
-  return sections[0];
+  return sections[indexAt(sections, chainage)];
 }
 
 /** The route id and that route's own chainage behind a chainage of `routeId`. */
@@ -68,19 +74,30 @@ export function joinBlendWeight(localM: number, blendM = JOIN_BLEND_M): number {
 /** The turn onto the last bearing of the section before is taken out again over this length. */
 export const JOIN_TURN_M = 120;
 /** Ground further than this beside the road moves as if it were this far out. */
-const JOIN_TURN_REACH_M = 60;
+export const JOIN_TURN_REACH_M = 60;
 /** How the start of a section is bent onto the end of the section before it (its own frame):
  * moved by `delta`, turned by `turnRad` about its start so the two bearings agree, and pitched
  * by `grade` so the two grades agree. Two packages meet at up to 14 degrees otherwise. */
-export interface JoinBend { delta: { x: number; y: number; z: number }; start: { x: number; z: number }; turnRad: number; grade: number }
+export interface JoinBend { delta: { x: number; y: number; z: number }; start: { x: number; z: number }; turnRad: number; grade: number;
+  /** Beyond Banff: a package is built level in its own frame, and the frames of two neighbours lean apart by up to a
+   * degree, which at the other carriageway, 20 to 85 m to the side, is up to 1.4 m. The ground and road further left
+   * than `fromM` (this direction's left verge) rise by `perM` for each metre to the right, as the section before does. */
+  roll?: { perM: number; fromM: number };
+  /** Beyond Banff: how far out the turn reaches, where the other carriageway lies further than JOIN_TURN_REACH_M. */
+  reachM?: number }
+/** The part of the bend that lifts the other carriageway (`roll`), at a place of the section `localM` into it. */
+export function joinRollRise(bend: Pick<JoinBend, 'roll' | 'reachM'>, localM: number, lateral: number): number {
+  if (!bend.roll || lateral >= bend.roll.fromM) return 0;
+  return bend.roll.perM * (Math.max(-(bend.reachM ?? JOIN_TURN_REACH_M), lateral) - bend.roll.fromM) * joinBlendWeight(localM);
+}
 /** Move of a point of the section: `at` in the section's frame, `localM` its distance into the
  * section, `lateral` and `heading` those of its projection on the route. The one function the
  * route line and every tile surface are bent by. */
 export function joinOffset(bend: JoinBend, at: { x: number; z: number }, localM: number, lateral = 0, heading = 0): { x: number; y: number; z: number } {
   const w = joinBlendWeight(localM), t = joinBlendWeight(localM, JOIN_TURN_M);
-  const far = lateral - Math.max(-JOIN_TURN_REACH_M, Math.min(JOIN_TURN_REACH_M, lateral));
+  const reach = bend.reachM ?? JOIN_TURN_REACH_M, far = lateral - Math.max(-reach, Math.min(reach, lateral));
   const x = at.x - bend.start.x - Math.cos(heading) * far, z = at.z - bend.start.z + Math.sin(heading) * far;
   // Headings turn clockwise from +z (north) to +x (east).
   const c = Math.cos(bend.turnRad) - 1, s = Math.sin(bend.turnRad);
-  return { x: bend.delta.x * w + (c * x + s * z) * t, y: bend.delta.y * w + bend.grade * Math.max(0, localM) * t, z: bend.delta.z * w + (c * z - s * x) * t };
+  return { x: bend.delta.x * w + (c * x + s * z) * t, y: bend.delta.y * w + bend.grade * Math.max(0, localM) * t + joinRollRise(bend, localM, lateral), z: bend.delta.z * w + (c * z - s * x) * t };
 }

@@ -1,0 +1,21 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-drummondville-levis-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":28000,"left":"st-lawrence-farmland","right":"bois-francs-mixed","region":"bois-francs","place":"Notre-Dame-du-Bon-Conseil and Sainte-Eulalie","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":28000,"toM":54000,"left":"bois-francs-mixed","right":"bois-francs-mixed","region":"bois-francs","place":"Saint-Louis-de-Blandford, cranberry bogs and wet woods","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":54000,"toM":84000,"left":"bog-spruce","right":"bois-francs-mixed","region":"bois-francs","place":"Villeroy bog and the Lotbiniere seigneury woods","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":84000,"toM":118000,"left":"st-lawrence-farmland","right":"bois-francs-mixed","region":"bois-francs","place":"Laurier-Station and Saint-Apollinaire","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":118000,"toM":142416,"left":"city-edge-east","right":"city-edge-east","region":"st-lawrence","place":"Lévis and Charny","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":17439,"toM":17558,"name":"Nicolet River","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":45803,"toM":45922,"name":"Bécancour River","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":127813,"toM":127952,"name":"Chaudière River","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":133979,"toM":134248,"name":"Etchemin River","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

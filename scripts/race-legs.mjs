@@ -34,8 +34,16 @@ export const MIN_LATER_GRID_M = 8;
 export const MAX_GRID_M = 50;
 /** Farthest a road point may lie from the shared frame origin of the joined race route. */
 export const MAX_FRAME_REACH_M = 320_000;
-/** A section starts on (or beside) the road of the one before it, within this distance of it. */
-export const MAX_JOIN_STEP_M = 10;
+/** ... west of this longitude, where the shared frame is one rigid tangent frame. */
+export const RIGID_FRAME_LIMIT_LON = -115.45;
+/** A section starts beside the road of the one before it, at most this far to the side: its first metres are
+ * bent onto that road (src/world/route-sections.ts) ... */
+export const MAX_JOIN_ASIDE_M = 10;
+/** ... and along the road within the step the game accepts at a join, which no bend takes out: the same number
+ * as MAX_SECTION_JOIN_STEP_M in src/world/route.ts. */
+export const MAX_JOIN_STEP_M = 8;
+/** The game refuses a section that ends further than this before the next one starts (raceSections, src/race/legs.ts). */
+export const MAX_JOIN_GAP_M = .01;
 /** ... and within this distance of that road's end (the Hope run-out is 90 m). */
 export const MAX_JOIN_RUNOUT_M = 200;
 const ROADS = ['divided', 'two-way'];
@@ -101,6 +109,16 @@ function placeOn(item, label, ctx) {
   return { chainageM: Math.round(hit.chainage), offsetM: Math.round(hit.distance) };
 }
 
+/**
+ * Where a section joins, in the chainage of the section before it: `hitM` is where its first point lies on that
+ * road, `nationalM` where the packages' national chainages put it. Where the two agree to within 2 m (a run-out
+ * joined at a knot beside the road) the national chainage is kept exactly, so the earlier sections keep theirs;
+ * but never past the end of the road before, which the game would refuse as a gap.
+ */
+export function joinChainage(hitM, nationalM, beforeLengthM) {
+  return Math.abs(hitM - nationalM) < 2 && nationalM <= beforeLengthM + MAX_JOIN_GAP_M ? nationalM : hitM;
+}
+
 /** Resolved legs (checkpoint and finish chainages) and every problem with the file. */
 export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
   const errors = [], fail = message => errors.push(message), legs = [];
@@ -123,6 +141,7 @@ export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
     if (!ROADS.includes(leg.road)) fail(`${label}.road must be ${ROADS.join(' or ')}`);
     if (!HEADINGS.includes(leg.heading)) fail(`${label}.heading must be ${HEADINGS.join(', ')}`);
     if (!(leg.roadSpeedKmh >= 50 && leg.roadSpeedKmh <= 120)) fail(`${label}.roadSpeedKmh must be 50..120`);
+    if (leg.roadChanges !== undefined && !(Array.isArray(leg.roadChanges) && leg.roadChanges.every((change, k) => isObject(change) && text(change.name) && change.fromM > (leg.roadChanges[k - 1]?.fromM ?? 0) && (change.heading === undefined || HEADINGS.includes(change.heading))))) fail(`${label}.roadChanges must name the road from each place on, in road order (heading, if given: ${HEADINGS.join(', ')})`);
     // The road mesh of a leg starts at chainage 0: the grid sits far enough in for a whole car.
     if (!(Number.isFinite(leg.gridM) && leg.gridM >= 0 && leg.gridM <= MAX_GRID_M) || (i > 0 && leg.gridM < MIN_LATER_GRID_M)) fail(`${label}.gridM must be ${i > 0 ? MIN_LATER_GRID_M : 0}..${MAX_GRID_M} m`);
     if (typeof leg.servedAt !== 'string' || !/^\/world\/(legs\/[a-z0-9-]+\/)?$/.test(leg.servedAt) || served.has(leg.servedAt)) fail(`${label}.servedAt must be /world/ or a unique /world/legs/<id>/`);
@@ -137,7 +156,8 @@ export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
     if (i > 0 && (route.nationalChainageOffsetMetres ?? 0) <= 0) fail(`${label}: a later leg needs a national chainage offset`);
     if (leg.road === 'two-way' && route.undivided !== true) fail(`${label}: a two-way leg needs an undivided route package`);
     if (isObject(origin) && Number.isFinite(origin.lat) && Number.isFinite(origin.lon)) {
-      const far = Math.max(...route.points.map(p => groundDistance(origin, p)));
+      // The rigid part of the shared frame ends at RIGID_FRAME_LIMIT_LON; east of it the frame is a flat map (src/world/drive-frame.ts).
+      const far = Math.max(0, ...route.points.filter(p => p.lon < RIGID_FRAME_LIMIT_LON).map(p => groundDistance(origin, p)));
       if (far > MAX_FRAME_REACH_M) fail(`${label} reaches ${Math.round(far / 1000)} km from frameOrigin (at most ${MAX_FRAME_REACH_M / 1000} km)`);
     }
     // Joined chainage of this leg's chainage zero. Packages give their start as a national
@@ -148,15 +168,19 @@ export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
     let joinOffsetM = route.nationalChainageOffsetMetres ?? 0;
     if (i > 0) {
       const before = worlds(spec.legs[i - 1]).route, beforeLength = before.points.at(-1).chainage;
-      const hit = routeProjector(before)(route.points[0]);
-      if (!hit || hit.distance > MAX_JOIN_STEP_M) fail(`${label} does not start on the road of the leg before it (${hit ? Math.round(hit.distance) + ' m off' : 'not near it'}; at most ${MAX_JOIN_STEP_M} m)`);
+      const hit = routeProjector(before)(route.points[0]), aside = hit ? Math.abs(hit.lateral) : Infinity;
+      if (!hit || aside > MAX_JOIN_ASIDE_M) fail(`${label} does not start on the road of the leg before it (${hit ? Math.round(aside) + ' m off' : 'not near it'}; at most ${MAX_JOIN_ASIDE_M} m)`);
       else if (beforeLength - hit.chainage > MAX_JOIN_RUNOUT_M) fail(`${label} starts ${Math.round(beforeLength - hit.chainage)} m before the end of the leg before it (at most ${MAX_JOIN_RUNOUT_M} m)`);
       else {
-        const national = (route.nationalChainageOffsetMetres ?? 0) - (before.nationalChainageOffsetMetres ?? 0);
-        // Where the packages agree to within 2 m (a run-out joined at a knot beside the road),
-        // keep the national chainage exactly, so the earlier sections keep theirs.
-        joinOffsetM = previousJoinM + (Math.abs(hit.chainage - national) < 2 ? national : hit.chainage);
+        const national = (route.nationalChainageOffsetMetres ?? 0) - (before.nationalChainageOffsetMetres ?? 0), at = joinChainage(hit.chainage, national, beforeLength);
+        joinOffsetM = previousJoinM + at;
+        // Past the end of the road the projection stays at the end: the rest of the way is the gap.
+        const gap = Math.sqrt(Math.max(0, hit.distance ** 2 - hit.lateral ** 2)), step = Math.abs(hit.chainage - at) + gap;
+        if (step > MAX_JOIN_STEP_M) fail(gap > 0 ? `${label}: the leg before it does not reach its start (${gap.toFixed(1)} m short; at most ${MAX_JOIN_STEP_M} m)` : `${label} joins ${step.toFixed(1)} m from its start (at most ${MAX_JOIN_STEP_M} m)`);
       }
+      // As raceSections checks it, with the lengths rounded as the module has them.
+      const lengthM = Math.round(beforeLength * 1000) / 1000;
+      if (!(joinOffsetM > previousJoinM) || joinOffsetM > previousJoinM + lengthM + MAX_JOIN_GAP_M) fail(`${label}: the leg before it does not reach its start (${(joinOffsetM - previousJoinM - lengthM).toFixed(2)} m short)`);
     }
     previousJoinM = joinOffsetM;
     let far = null;
@@ -190,7 +214,7 @@ export function resolveLegs(spec, worlds = leg => worldRoute(leg.world)) {
     }
     legs.push({
       id: leg.id, title: leg.title, routeId: leg.routeId, servedAt: leg.servedAt, from: leg.from, to: leg.to, region: leg.region,
-      ...(leg.chapter ? { chapter: leg.chapter } : {}), heading: leg.heading, road: leg.road, roadSpeedKmh: leg.roadSpeedKmh, gridM: leg.gridM,
+      ...(leg.chapter ? { chapter: leg.chapter } : {}), heading: leg.heading, road: leg.road, roadSpeedKmh: leg.roadSpeedKmh, ...(leg.roadName ? { roadName: leg.roadName } : {}), ...(leg.roadChanges ? { roadChanges: leg.roadChanges.map(({ fromM, name, heading }) => ({ fromM, name, ...(heading ? { heading } : {}) })) } : {}), gridM: leg.gridM,
       lengthM: Math.round(length * 1000) / 1000, nationalChainageOffsetM: route.nationalChainageOffsetMetres ?? 0, joinOffsetM,
       places, finish: finishOut, ...(leg.next ? { next: leg.next } : {}),
     });

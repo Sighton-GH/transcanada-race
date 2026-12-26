@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-deep-river-arnprior-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":46000,"zone":"pine-sand","place":"Deep River, Chalk River and the Petawawa sand plain","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":46000,"toM":94000,"zone":"ottawa-valley-farms","place":"Pembroke; Muskrat Lake and Cobden","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":94000,"toM":104000,"zone":"mixed-woods","place":"Haley Station ridge","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":104000,"toM":138302,"zone":"ottawa-valley-farms","place":"Renfrew to Arnprior","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

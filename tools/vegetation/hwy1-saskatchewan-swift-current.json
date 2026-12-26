@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-saskatchewan-swift-current-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":32000,"left":"dry-rangeland","right":"dry-rangeland","region":"mixed-grassland","place":"Range below the Cypress Hills","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":32000,"toM":66000,"left":"mixed-grassland","right":"mixed-grassland","region":"mixed-grassland","place":"Maple Creek and Piapot","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":66000,"toM":128000,"left":"moist-mixed-cropland","right":"moist-mixed-cropland","region":"moist-grassland","place":"Tompkins and Gull Lake grain land","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":128000,"toM":146000,"left":"mixed-grassland","right":"moist-mixed-cropland","region":"mixed-grassland","place":"Webb and Antelope Lake","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":146000,"toM":167842,"left":"moist-mixed-cropland","right":"moist-mixed-cropland","region":"moist-grassland","place":"Grain land west of Swift Current","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

@@ -53,7 +53,7 @@ it.skipIf(!folder)('surveys roadside tree placement', async () => {
         const sides = { left: { n: 0, bands: BANDS.slice(1).map(() => 0), min: Infinity, gaps: [] as number[], heights: [] as number[] }, right: { n: 0, bands: BANDS.slice(1).map(() => 0), min: Infinity, gaps: [] as number[], heights: [] as number[] } };
         let onPavement = 0, onOpposite = 0, onBridgeDeck = 0;
         for (const m of matrices) {
-          const x = m.m[12]!, z = m.m[14]!, size = Math.hypot(m.m[0]!, m.m[1]!, m.m[2]!);
+          const x = m.m[12]! + trunk.position.x, z = m.m[14]! + trunk.position.z, size = Math.hypot(m.m[0]!, m.m[1]!, m.m[2]!);
           const p = route.project(x, z, chainage, WINDOW_M * 3);
           if (Math.abs(p.chainage - chainage) > WINDOW_M) continue;
           const c = crossSection(p.sample.width), o = opposite(p.chainage) ? oppositeAt(route, p.chainage, p.sample.width) : null;

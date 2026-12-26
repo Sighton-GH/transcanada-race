@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "perth-andover-fredericton",
+ "order": 43,
+ "continues": "new-brunswick-perth-andover",
+ "title": "Perth-Andover to Fredericton",
+ "place": "Inman, Lamoreaux Corner, Farmerston, Flemington, Allandale Station, Rosborough, Silverwood",
+ "candidate": {
+  "startM": 5386723.987798879,
+  "endNearM": 5541447.683716822,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-perth-andover-fredericton.json",
+ "vegetation": "tools/vegetation/hwy1-perth-andover-fredericton.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

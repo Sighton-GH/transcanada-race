@@ -1,0 +1,17 @@
+{
+  "schema": "tcr-fuel-stations/1",
+  "routeId": "hwy1-fredericton-petitcodiac-dev-v1",
+  "checked": "2026-12",
+  "maxGapM": 50000,
+  "note": "Fuel and charging stops of this section at communities on or beside the road. Each is drawn as a modelled stop beside the eastbound shoulder; the position along the road is the community's, not a surveyed station, unless its evidence names a mapped one. Every stop has a charger, which is modelled too: an electric car at full speed runs for about 90 km on a charge. No brand is drawn.",
+  "licences": [
+    "Community names: Canadian Geographical Names Database, Natural Resources Canada, Open Government Licence - Canada (through tools/legs/highway-1-legs.json), read 2026-12",
+    "Mapped fuel stations: © OpenStreetMap contributors, Open Database License (ODbL) 1.0, https://www.openstreetmap.org/copyright"
+  ],
+  "stations": [
+    {"id":"fredericton","chainageM":19900,"exit":"","place":"Fredericton","services":["fuel","electric"],"status":"modelled","evidence":"OpenStreetMap maps a fuel station here (way/112581241, 143 m right of the road); the stop drawn on the right shoulder is modelled, and so is its charger"},
+    {"id":"jemseg","chainageM":61957,"exit":"","place":"Jemseg","services":["fuel","electric"],"status":"modelled","evidence":"OpenStreetMap maps a fuel station here (way/511992847, 279 m right of the road); the stop drawn on the right shoulder is modelled, and so is its charger"},
+    {"id":"canaan-rapids","chainageM":100000,"exit":"","place":"Canaan Rapids","services":["fuel","electric"],"status":"modelled","evidence":"Community on the road (tools/legs/highway-1-legs.json or the national map); the stop beside the shoulder is modelled, no station checked"},
+    {"id":"petitcodiac","chainageM":141500,"exit":"","place":"Petitcodiac","services":["fuel","electric"],"status":"modelled","evidence":"Community on the road (tools/legs/highway-1-legs.json or the national map); the stop beside the shoulder is modelled, no station checked"}
+  ]
+}

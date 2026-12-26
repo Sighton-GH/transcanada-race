@@ -10,7 +10,7 @@ import {Layer} from '@babylonjs/core/Layers/layer';
 import '@babylonjs/core/Layers/layerSceneComponent';
 import {FreeCamera} from '@babylonjs/core/Cameras/freeCamera';
 import {Engine} from '@babylonjs/core/Engines/engine';
-import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {Scene} from '@babylonjs/core/scene';
@@ -30,6 +30,15 @@ const SKY_GAIN=1.6;
 export interface AtmosphereState {sun:Vec3Like;overcast:number;fog:number;rain:number;timeS:number;season:FarSeason;
  /** Where the camera's far land is centred, in route-frame metres (the player car). */
  focus?:{x:number;z:number}}
+
+/** The frame's axes lie up to 4 degrees off the local ones between Horseshoe Bay and Banff, too little to see in a
+ * reflection or in the clouds' drift, and up to 42 at the Atlantic. Between these angles the turn is taken up. */
+const TURN_FROM_RAD=5*Math.PI/180,TURN_FULL_RAD=10*Math.PI/180;
+/** From the frame's axes to local east-up-north for the reflections and the clouds' drift; identity on the road to Banff. */
+export function skyTurn(orientation:Quaternion):Quaternion{
+ const angle=2*Math.acos(Math.min(1,Math.abs(orientation.w))),t=Math.min(1,Math.max(0,(angle-TURN_FROM_RAD)/(TURN_FULL_RAD-TURN_FROM_RAD)));
+ return t<=0?Quaternion.Identity():Quaternion.Slerp(Quaternion.Identity(),orientation.conjugate(),t*t*(3-2*t));
+}
 
 /** Tileable value-noise field for the clouds (computed once, 0..1). */
 function cloudField(size:number):Float32Array{
@@ -74,7 +83,7 @@ export class Atmosphere {
  private profile:QualityProfile|null=null;private sunDir=new Vector3(0,1,0);private lastSky=new Vector3(0,-2,0);private lastOvercast=-1;private lastEnv=new Vector3(0,-2,0);
  private beforeRender:Observer<Scene>|null=null;
  /** Local east-up-north at the player in the route frame: the sky, clouds and sun are drawn in it (src/world/race-vertical.ts). */
- private orientation=Quaternion.Identity();private up=Vector3.Up();
+ private orientation=Quaternion.Identity();private up=Vector3.Up();private turn:Quaternion|null=null;private reflections:RawCubeTexture|null=null;
  private farRevision=-1;private scale=1;private snowy=false;
  private saved={mode:0,density:0,colour:new Color3()};
  haze:Rgb=[0.5,0.55,0.6];sunColour:Rgb=[1,1,1];sunIntensity=2.5;zenith:Rgb=[0.1,0.2,0.4];
@@ -134,15 +143,17 @@ export class Atmosphere {
  private place(pos:Vector3){
   const r=this.target?150000:(this.scene.activeCamera?.maxZ??6000)*0.92;this.sky.scaling.setAll(r);
   this.clouds.position.set(pos.x+this.up.x*2600,pos.y+this.up.y*2600,pos.z+this.up.z*2600);
-  const period=90000/7;this.cloudTexture.uOffset=(pos.x/period+this.cloudOffset)%1;this.cloudTexture.vOffset=(pos.z/period+this.cloudOffset*0.4)%1;
+  const period=90000/7,at=this.turn?pos.applyRotationQuaternion(this.turn):pos;this.cloudTexture.uOffset=(at.x/period+this.cloudOffset)%1;this.cloudTexture.vOffset=(at.z/period+this.cloudOffset*0.4)%1;
   const d=this.target?120000:r*0.9,s=this.sunDir.applyRotationQuaternion(this.orientation);this.sun.position.set(pos.x+s.x*d,pos.y+s.y*d,pos.z+s.z*d);this.sun.scaling.setAll(d*0.075);
  }
  private useFarFog(){const s=this.scene;this.saved.mode=s.fogMode;this.saved.density=s.fogDensity;this.saved.colour.copyFrom(s.fogColor);s.fogMode=Scene.FOGMODE_EXP;s.fogDensity=this.fogDensity;}
  private restoreFog(){const s=this.scene;s.fogMode=this.saved.mode;s.fogDensity=this.saved.density;s.fogColor.copyFrom(this.saved.colour);}
  /** Haze density per metre for the far view (and the near view when it is on). */
  get hazeDensity(){return this.fogDensity;}
- /** Turns the sky dome and cloud layer from the frame's axes onto the local axes at the player. */
- setOrientation(rotation:Quaternion){this.orientation.copyFrom(rotation);this.up=Vector3.Up().applyRotationQuaternion(rotation);this.sky.rotationQuaternion=rotation.clone();this.clouds.rotationQuaternion=rotation.clone();}
+ /** The reflection cube is painted in local axes and looked up with directions in the frame's. */
+ private turnReflections(){if(this.reflections&&(this.turn||!this.reflections.getReflectionTextureMatrix().isIdentity()))this.reflections.setReflectionTextureMatrix(this.turn?Matrix.FromQuaternionToRef(this.turn,new Matrix()):Matrix.Identity());}
+ /** Turns the sky dome, the cloud layer and the reflections from the frame's axes onto the local axes at the player. */
+ setOrientation(rotation:Quaternion){const turn=skyTurn(rotation);this.turn=turn.w===1?null:turn;this.turnReflections();this.orientation.copyFrom(rotation);this.up=Vector3.Up().applyRotationQuaternion(rotation);this.sky.rotationQuaternion=rotation.clone();this.clouds.rotationQuaternion=rotation.clone();}
  update(state:AtmosphereState){
   const sun=state.sun;this.sunDir.set(sun.x,sun.y,sun.z);
   // Snow all round is bright from below: the reflections have to be worked out again when it comes or goes.
@@ -178,7 +189,7 @@ export class Atmosphere {
   for(const dir of dirs){const bytes=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){const d=dir((x+0.5)/size*2-1,(y+0.5)/size*2-1),len=Math.hypot(...d),v={x:d[0]/len,y:d[1]/len,z:d[2]/len};
    let c=skyRadiance(v,s,1,this.lastOvercast>0?this.lastOvercast:0);if(v.y<0){const t=Math.min(1,-v.y*4),g=ground.map((k,i)=>k*(0.3+this.sunIntensity*0.25)*(0.6+0.4*this.sunColour[i]!));c=c.map((k,i)=>k*(1-t)+g[i]!*t) as Rgb;}
    const i=(y*size+x)*4;for(let k=0;k<3;k++)bytes[i+k]=Math.round(Math.min(1,Math.pow(Math.min(1,c[k]!*1.15),1/2.2))*255);bytes[i+3]=255;}faces.push(bytes);}
-  const env=new RawCubeTexture(this.scene,faces,size,Engine.TEXTUREFORMAT_RGBA,Engine.TEXTURETYPE_UNSIGNED_BYTE,true,false,Texture.TRILINEAR_SAMPLINGMODE);env.coordinatesMode=Texture.CUBIC_MODE;env.gammaSpace=true;return env;
+  const env=new RawCubeTexture(this.scene,faces,size,Engine.TEXTUREFORMAT_RGBA,Engine.TEXTURETYPE_UNSIGNED_BYTE,true,false,Texture.TRILINEAR_SAMPLINGMODE);env.coordinatesMode=Texture.CUBIC_MODE;env.gammaSpace=true;this.reflections=env;this.turnReflections();return env;
  }
  dispose(){if(this.beforeRender)this.scene.onBeforeRenderObservable.remove(this.beforeRender);this.target?.dispose();this.layer?.dispose();this.farTerrain.dispose();this.farCamera.dispose();for(const m of [this.sky,this.clouds,this.sun])m.dispose();for(const m of [this.skyMaterial,this.cloudMaterial,this.sunMaterial])m.dispose();this.cloudTexture.dispose();this.sunTexture.dispose();}
 }

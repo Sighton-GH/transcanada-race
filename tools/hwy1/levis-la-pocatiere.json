@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "levis-la-pocatiere",
+ "order": 40,
+ "continues": "drummondville-levis",
+ "title": "Lévis to La Pocatière",
+ "place": "Harlaka, Saint-Michel-de-Bellechasse, Berthier-sur-Mer, Cap-Saint-Ignace, L'Islet, Ozanam, La Pocatière",
+ "candidate": {
+  "startM": 4991970.895985689,
+  "endNearM": 5108599.375449301,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-levis-la-pocatiere.json",
+ "vegetation": "tools/vegetation/hwy1-levis-la-pocatiere.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

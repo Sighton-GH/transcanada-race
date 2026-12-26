@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "drummondville-levis",
+ "order": 39,
+ "continues": "montreal-drummondville",
+ "title": "Drummondville to Lévis",
+ "place": "Saint-Cyrille, Sainte-Eulalie, Blandford, Val-Alain, Laurier-Station, Chemin-Craig, Desjardins",
+ "candidate": {
+  "startM": 4849658.440281931,
+  "endNearM": 4991970.895985689,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-drummondville-levis.json",
+ "vegetation": "tools/vegetation/hwy1-drummondville-levis.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

@@ -15,7 +15,7 @@ const CORNER_REACH=3;
  *
  * Babylon otherwise visits every mesh in the scene on every frame: it checks that the mesh is ready,
  * works out where it is and then tests it against the view. Most of the scene cannot pass that test.
- * All the fuel stops from Horseshoe Bay to Banff are loaded at once, sparks and smoke wait hidden for a
+ * The fuel stops of the next 30 km are built ahead of time, sparks and smoke wait hidden for a
  * crash, and small parts of far cars are switched off. This leaves out the ones that Babylon would leave
  * out itself, before that work: hidden meshes, meshes on another camera's layer, and places whose nearest
  * edge is past the camera's far plane. Everything else still goes through Babylon's own test, so the
@@ -24,14 +24,17 @@ const CORNER_REACH=3;
 export class DrawCandidates {
  private readonly candidates=new SmartArray<AbstractMesh>(1024);
  private readonly beyond=new Set<AbstractMesh>();
- private readonly hidden:boolean[];
+ private places:readonly DrawPlace[]=[];
+ private hidden:boolean[]=[];
  private readonly original:Scene['getActiveMeshCandidates'];
  /** `root` holds the route frame: its position is minus the floating origin. The draw list goes back to Babylon's own when it is disposed. */
- constructor(private readonly scene:Scene,private readonly root:TransformNode,private readonly places:readonly DrawPlace[]){
-  this.hidden=places.map(()=>false);this.original=scene.getActiveMeshCandidates;
+ constructor(private readonly scene:Scene,private readonly root:TransformNode,places:readonly DrawPlace[]){
+  this.setPlaces(places);this.original=scene.getActiveMeshCandidates;
   scene.getActiveMeshCandidates=()=>this.collect();
   root.onDisposeObservable.addOnce(()=>this.dispose());
  }
+ /** Other places from now on. */
+ setPlaces(places:readonly DrawPlace[]):void{this.places=places;this.hidden=places.map(()=>false);this.beyond.clear();}
  private collect():ISmartArrayLike<AbstractMesh>{
   const {scene,candidates,beyond}=this,camera=scene.activeCamera;
   if(!camera)return this.original.call(scene);

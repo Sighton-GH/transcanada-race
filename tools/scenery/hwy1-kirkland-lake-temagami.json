@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-kirkland-lake-temagami-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":36000,"zone":"shield","place":"Kenogami to the edge of the Little Clay Belt","evidence":"Modelled from the Abitibi Plains ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":36000,"toM":98000,"zone":"clay-belt-farms","place":"Englehart and Earlton; New Liskeard","evidence":"Modelled from the Lake Timiskaming Lowland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":98000,"toM":147116,"zone":"shield","place":"Latchford to Temagami, white and red pine","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-brandon-portage-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":30000,"left":"aspen-parkland","right":"aspen-parkland","region":"assiniboine","place":"Douglas and the plain east of Brandon","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":30000,"toM":66000,"left":"aspen-parkland","right":"carberry-sandhills","region":"assiniboine","place":"Carberry, Sidney and the Spruce Woods sand plain","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":66000,"toM":76000,"left":"carberry-sandhills","right":"aspen-parkland","region":"assiniboine","place":"Down the Manitoba Escarpment at Austin","evidence":"Modelled from the Southwest Manitoba Uplands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":76000,"toM":112000,"left":"portage-plain-cropland","right":"portage-plain-cropland","region":"manitoba-plain","place":"MacGregor and Bagot, the Portage plain","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":112000,"toM":121725,"left":"city-edge-prairie","right":"portage-plain-cropland","region":"manitoba-plain","place":"Portage la Prairie","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":108246,"toM":108364,"name":"Portage Diversion","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

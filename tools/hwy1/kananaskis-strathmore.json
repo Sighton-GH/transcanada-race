@@ -1,0 +1,30 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "kananaskis-strathmore",
+ "order": 8,
+ "continues": "banff-kananaskis",
+ "title": "Scott Lake to Strathmore",
+ "place": "Cheneka, Jumping Pound, Robertson, Calgary, Chestermere, Inverlake, Strathmore",
+ "candidate": {
+  "startM": 1017387.1237939736,
+  "endNearM": 1117863.1421228324,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-kananaskis-strathmore.json",
+ "vegetation": "tools/vegetation/hwy1-kananaskis-strathmore.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ },
+ "clearStructures": [
+  {
+   "fromM": 1053300,
+   "toM": 1053400,
+   "reason": "The NRN codes this 88 m stretch in Calgary as a tunnel; it is an underpass below a cross street"
+  }
+ ]
+}

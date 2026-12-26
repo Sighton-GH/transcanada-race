@@ -1,0 +1,18 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-ontario-kenora-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":22000,"left":"shield-jackpine","right":"shield-jackpine","region":"west-shield","place":"Clearwater Bay road from the Manitoba boundary","evidence":"Modelled from the Lake of the Woods ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":22000,"toM":43000,"left":"shield-mixed","right":"shield-mixed","region":"west-shield","place":"Clearwater Bay, Lake of the Woods","evidence":"Modelled from the Lake of the Woods ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":43000,"toM":51000,"left":"city-edge-boreal","right":"shield-mixed","region":"west-shield","place":"Keewatin and Kenora","evidence":"Modelled from the Lake of the Woods ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":51000,"toM":58555,"left":"shield-mixed","right":"shield-mixed","region":"west-shield","place":"Rideout Bay and the Kenora bypass junction","evidence":"Modelled from the Lake of the Woods ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":45040,"toM":45269,"name":"Lake of the Woods outlet at Keewatin","halfWidthM":500,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":49005,"toM":49129,"name":"Winnipeg River at Kenora","halfWidthM":500,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

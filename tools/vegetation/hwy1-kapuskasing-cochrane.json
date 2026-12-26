@@ -1,0 +1,19 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-kapuskasing-cochrane-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":5000,"left":"city-edge-boreal","right":"clay-belt-spruce","region":"clay-belt","place":"Kapuskasing","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":5000,"toM":44000,"left":"clay-belt-farmland","right":"clay-belt-farmland","region":"clay-belt","place":"Moonbeam and Fauquier","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":44000,"toM":86000,"left":"clay-belt-spruce","right":"clay-belt-spruce","region":"clay-belt","place":"Smooth Rock Falls and Driftwood","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":86000,"toM":120487,"left":"clay-belt-farmland","right":"clay-belt-spruce","region":"clay-belt","place":"Hunta and Cochrane","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":25661,"toM":25832,"name":"Groundhog River at Fauquier","halfWidthM":350,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":55742,"toM":55951,"name":"Mattagami River at Smooth Rock Falls","halfWidthM":400,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":104942,"toM":105066,"name":"Frederick House River","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

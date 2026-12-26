@@ -11,7 +11,8 @@
  * - Each section keeps its own WorldRoute (route.sections), in its own package frame.
  *   Everything that belongs to one package (corridor grading, medians, interchanges, trees,
  *   scenery) is built from its section, with the section's own chainage and frame, exactly
- *   as when the package was raced alone, and then moved rigidly into the shared frame.
+ *   as when the package was raced alone, and then moved into the shared frame: rigidly up to
+ *   Banff, point by point beyond (src/world/drive-frame.ts).
  * - Tiles keep their geodetic mesh origins, so every package's tiles stream into the shared
  *   frame unchanged (src/app/world-streaming-pilot.ts, installRaceSections).
  * - The bootstrap terrain is the first package's (it covers the launch area only), moved
@@ -19,10 +20,13 @@
  */
 import type { RaceSection } from '../race/legs';
 import { RACE_FRAME_ORIGIN, RACE_SECTIONS, legWorldFetch } from '../race/legs';
+import { joinedFrame, rigidFrame } from './drive-frame';
 import { LocalFrame, type Geodetic, type Quaternion, type Vec3 } from './geodesy';
 import { loadWorld, type LoadedWorld } from './load-world';
-import { WorldRoute, type RouteCoordinate, type RoutePackage, type WorldManifest, type WorldRouteSection } from './route';
-import { JOIN_BLEND_M, joinOffset, registerJoinedRoute, type JoinBend } from './route-sections';
+import { WorldRoute, type RouteCoordinate, type RoutePackage, type WorldManifest } from './route';
+import { JOIN_BLEND_M, joinOffset, registerJoinedRoute } from './route-sections';
+import { sectionJoinBend, taperJoinWidth } from './section-join-bend';
+export { JOIN_WIDTH_TAPER_M, sectionJoinBend, sectionJoinDelta } from './section-join-bend';
 import { TerrainGrid } from './terrain';
 
 /** Id of the joined race route (and of its saves and replays). */
@@ -36,12 +40,6 @@ export interface RaceWorldSection extends RaceSection {
 }
 export interface RaceWorld extends LoadedWorld {
   sections: readonly RaceWorldSection[];
-  /**
-   * Identity of the joined road, one per number of sections: `routeHashes[n - 1]` names the
-   * route made of the first n sections. The last one is this route's (manifest.route.sha256).
-   * A save made before a section was added names a shorter prefix and still loads.
-   */
-  routeHashes: readonly string[];
 }
 
 /** Sea level of the first package's water plane, moved into the shared frame. */
@@ -53,30 +51,10 @@ async function sha256Hex(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
 }
-/** Route identity of the first `count` sections: package route and terrain digests, in order, with their offsets. */
+/** Identity of the joined road, which its saves name (older releases: src/race/older-routes.ts). */
 export async function joinedRouteHash(sections: ReadonlyArray<Pick<RaceSection, 'startM' | 'endM' | 'offsetM'> & { routeId: string; routeSha256: string }>, origin: Geodetic): Promise<string> {
   return sha256Hex(JSON.stringify({ id: RACE_ROUTE_ID, origin: [origin.lat, origin.lon, origin.height],
     sections: sections.map(s => [s.routeId, s.routeSha256, s.offsetM, s.startM, s.endM]) }));
-}
-
-/**
- * Where the section before ends (at its `beforeM`), less where this one starts (at `atM`), in
- * this section's own frame: the offset its first JOIN_BLEND_M are bent by. Only the sideways and
- * vertical parts: a step along the road is taken up by the join offset of the chainage, and
- * bending it in would stretch or squeeze the road's length.
- */
-export function sectionJoinDelta(before: WorldRoute, beforeM: number, route: WorldRoute, atM: number): Vec3 {
-  const end = before.frame.transformTo(route.frame).point(before.sample(Math.min(before.length, beforeM))), start = route.sample(atM);
-  const d = { x: end.x - start.x, y: end.y - start.y, z: end.z - start.z }, tx = Math.sin(start.heading), tz = Math.cos(start.heading), along = d.x * tx + d.z * tz;
-  return { x: d.x - along * tx, y: d.y, z: d.z - along * tz };
-}
-
-/** The whole bend of a section's start onto the section before it: the offset above, the turn
- * between the two bearings and the difference of the two grades (src/world/route-sections.ts). */
-export function sectionJoinBend(before: WorldRoute, beforeM: number, route: WorldRoute, atM: number): JoinBend {
-  const start = route.sample(atM), end = before.sample(Math.min(before.length, beforeM) - 1e-6);
-  const d = before.frame.transformTo(route.frame).direction({ x: Math.sin(end.heading), y: end.grade, z: Math.cos(end.heading) }), turn = Math.atan2(d.x, d.z) - start.heading;
-  return { delta: sectionJoinDelta(before, beforeM, route, atM), start: { x: start.x, z: start.z }, turnRad: Math.atan2(Math.sin(turn), Math.cos(turn)), grade: d.y / Math.hypot(d.x, d.z) - start.grade };
 }
 
 /** Joins section routes (each in its own frame) into one route package in the frame at `origin`. */
@@ -144,30 +122,26 @@ export function terrainInFrame(terrain: TerrainGrid, frame: LocalFrame): RaceTer
  * them. `fetcher` reads same-origin `/world/...`; a section beyond the first is under its
  * `servedAt` folder.
  */
-/** Length over which a section's road takes up the width of the section before it: a lane is added over
- * about this length at highway speed (a 3.6 m lane at a 1:40 taper is 144 m). */
-export const JOIN_WIDTH_TAPER_M = 160;
 /** The packages were compiled one by one, so their widths step at the joins (9 m to 16.2 m at Cache
  * Creek) and the divided road to Hope stops at a two-way one. Tapers both, in the sections' own routes. */
 export function matchJoinWidths(sections: ReadonlyArray<{ route: WorldRoute } & Pick<RaceSection, 'startM' | 'endM' | 'offsetM'>>): void {
   for (let i = 1; i < sections.length; i++) {
     const before = sections[i - 1]!, after = sections[i]!, endM = before.endM - before.offsetM, startM = after.startM - after.offsetM;
-    const width = before.route.sample(endM).width;
-    for (const p of after.route.data.points) {
-      const t = (p.chainage - startM) / JOIN_WIDTH_TAPER_M;
-      if (t >= 1) break;
-      p.width = width + (p.width - width) * (t <= 0 ? 0 : t * t * (3 - 2 * t));
-    }
+    taperJoinWidth(after.route, startM, before.route.sample(endM).width);
     if (before.route.dividedShare(endM) === 1 && after.route.dividedShare(startM) === 0) before.route.data.undividedFromM = endM;
   }
 }
+
+/** The packages were built before there was water beside the road, and Credits repeats what they say. Their manifests
+ * are named by checksums, so the sentence is put right here. */
+const limitationToday = (text: string) => text.replace('No river surfaces yet.', 'Lakes, rivers and the sea are drawn only near the road; their levels and depths are modelled.');
 
 export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fetch(input, init), sections: readonly RaceSection[] = RACE_SECTIONS, origin: Geodetic = RACE_FRAME_ORIGIN): Promise<RaceWorld> {
   const worlds = await Promise.all(sections.map(section => {
     const sectionFetch = legWorldFetch(section.leg, fetcher);
     return loadWorld(sectionFetch, 'hope-preview').then(world => ({ world, fetch: sectionFetch }));
   }));
-  const frame = new LocalFrame(origin);
+  const frame = joinedFrame(origin);
   const loaded: RaceWorldSection[] = sections.map((section, i) => {
     const { world, fetch: sectionFetch } = worlds[i]!;
     if (world.chapterIndex) throw new Error(`The ${section.leg.title} section cannot be a release chapter of the race route`);
@@ -178,20 +152,25 @@ export async function loadRaceWorld(fetcher: typeof fetch = (input, init) => fet
   });
   matchJoinWidths(loaded.map(s => ({ route: s.world.route, startM: s.startM, endM: s.endM, offsetM: s.offsetM })));
   const first = loaded[0]!.world;
-  const terrain = terrainInFrame(first.terrain, frame);
-  const routeSections: WorldRouteSection[] = loaded.map(s => ({ route: s.world.route, startM: s.startM, endM: s.endM, offsetM: s.offsetM }));
+  // The launch area is at the western end, where the frame is rigid.
+  const terrain = terrainInFrame(first.terrain, rigidFrame(frame));
+  const routeSections = loaded.map((s, i) => {
+    const { route } = s.world, before = loaded[i - 1];
+    return { route, startM: s.startM, endM: s.endM, offsetM: s.offsetM,
+      ...(route.data.corridor ? { corridor: true } : {}), level: { origin: route.data.origin, joinBend: before ? sectionJoinBend(before.world.route, s.startM - before.offsetM, route, s.startM - s.offsetM) : null } };
+  });
   const last = sections.at(-1)!.leg, title = `${sections[0]!.leg.from} to ${last.to} · race route`;
   const route = new WorldRoute(joinRoutePackages(routeSections, origin, title), undefined, routeSections);
   registerJoinedRoute(route.id, loaded.map(s => ({ routeId: s.leg.routeId, startM: s.startM, endM: s.endM, offsetM: s.offsetM })));
   const identities = loaded.map(s => ({ routeId: s.leg.routeId, routeSha256: s.world.manifest.route.sha256, startM: s.startM, endM: s.endM, offsetM: s.offsetM }));
-  const routeHashes = await Promise.all(identities.map((_, n) => joinedRouteHash(identities.slice(0, n + 1), origin)));
+  const routeHash = await joinedRouteHash(identities, origin);
   const manifest: WorldManifest = {
     schemaVersion: 1, id: RACE_ROUTE_ID, title, fullRouteComplete: false, totalLength: route.length,
     coverage: `${title} (${loaded.map(s => s.world.manifest.coverage).join('; ')})`,
-    route: { id: RACE_ROUTE_ID, url: '/world/route-manifest.json', sha256: routeHashes.at(-1)!, bytes: 1, startChainage: 0, endChainage: route.length },
+    route: { id: RACE_ROUTE_ID, url: '/world/route-manifest.json', sha256: routeHash, bytes: 1, startChainage: 0, endChainage: route.length },
     terrain: first.manifest.terrain!,
     attribution: [...new Set(loaded.flatMap(s => s.world.manifest.attribution))],
-    knownLimitations: [...new Set(loaded.flatMap(s => s.world.manifest.knownLimitations))],
+    knownLimitations: [...new Set(loaded.flatMap(s => s.world.manifest.knownLimitations.map(limitationToday)))],
   };
-  return { manifest, route, terrain, sections: loaded, routeHashes };
+  return { manifest, route, terrain, sections: loaded };
 }

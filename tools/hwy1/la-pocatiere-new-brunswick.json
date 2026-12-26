@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "la-pocatiere-new-brunswick",
+ "order": 41,
+ "continues": "levis-la-pocatiere",
+ "title": "La Pocatière to the New Brunswick border",
+ "place": "Saint-Pacôme, Saint-Germain, Notre-Dame-du-Portage, Saint-Antonin, Saint-Louis-du-Ha! Ha!, Notre-Dame-du-Lac-Station, Patrieville",
+ "candidate": {
+  "startM": 5108599.375449301,
+  "endNearM": 5265444.313220289,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-la-pocatiere-new-brunswick.json",
+ "vegetation": "tools/vegetation/hwy1-la-pocatiere-new-brunswick.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

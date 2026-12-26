@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "brooks-saskatchewan",
+ "order": 10,
+ "continues": "strathmore-brooks",
+ "title": "Brooks to the Saskatchewan border",
+ "place": "Bantry, Kininvie, Pamaga, Bowell, Medicine Hat, Irvine, Walsh",
+ "candidate": {
+  "startM": 1256177.746502945,
+  "endNearM": 1412125.5111208388,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-brooks-saskatchewan.json",
+ "vegetation": "tools/vegetation/hwy1-brooks-saskatchewan.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

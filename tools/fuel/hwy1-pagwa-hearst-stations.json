@@ -1,0 +1,14 @@
+{
+  "schema": "tcr-fuel-stations/1",
+  "routeId": "hwy1-pagwa-hearst-dev-v1",
+  "checked": "2026-12",
+  "maxGapM": 65000,
+  "note": "Fuel and charging stops of this section at communities on or beside the road. Each is drawn as a modelled stop beside the eastbound shoulder; the position along the road is the community's, not a surveyed station, unless its evidence names a mapped one. Every stop has a charger, which is modelled too: an electric car at full speed runs for about 90 km on a charge. No brand is drawn.",
+  "licences": [
+    "Community names: Canadian Geographical Names Database, Natural Resources Canada, Open Government Licence - Canada (through tools/legs/highway-1-legs.json), read 2026-12"
+  ],
+  "stations": [
+    {"id":"nagagami","chainageM":29960,"exit":"","place":"Nagagami River","services":["fuel","electric"],"status":"modelled","evidence":"Modelled: Longlac to Hearst is about 210 km without a town. No station is known at this place; the stop keeps the gap within the range of every car"},
+    {"id":"carey-lake","chainageM":90100,"exit":"","place":"Carey Lake","services":["fuel","electric"],"status":"modelled","evidence":"Modelled: Longlac to Hearst is about 210 km without a town. No station is known at this place; the stop keeps the gap within the range of every car"}
+  ]
+}

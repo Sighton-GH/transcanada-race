@@ -23,18 +23,30 @@ const ARCH_SEGMENTS = 8;
 /** Lined stretches of a route: from its first to its last station marked tunnel (the
  * builder closes the terrain over exactly those stations). */
 const spansByRoute = new WeakMap<object, Array<[number, number]>>();
-export function tunnelSpans(route: { points: ReadonlyArray<{ chainage: number; structure?: string }> }): ReadonlyArray<readonly [number, number]> {
+interface TunnelRoute { points: ReadonlyArray<{ chainage: number; structure?: string }>; /** The baked line of the race road (road-line.ts), read instead of `points`. */ line?: { count: number; chainage: ArrayLike<number>; structureOf(i: number): string | undefined } | null; data?: { corridor?: unknown; dividedSpans?: ReadonlyArray<readonly [number, number]> } }
+/** Whether a tunnel is a twin box over both carriageways (highway-structures.ts) and not a lined bore:
+ * beyond Banff, one in a divided span (the Louis-H.-La Fontaine Tunnel). */
+const twin = (route: TunnelRoute, [from, to]: readonly [number, number]) => route.data?.corridor !== undefined && !!route.data.dividedSpans?.some(([a, b]) => from >= a && to <= b);
+export function tunnelSpans(route: TunnelRoute): ReadonlyArray<readonly [number, number]> {
   let spans = spansByRoute.get(route);
   if (!spans) {
-    spans = [];
-    let open: [number, number] | undefined;
-    for (const p of route.points) {
-      if (p.structure === 'tunnel') { if (open) open[1] = p.chainage; else spans.push(open = [p.chainage, p.chainage]); } else open = undefined;
-    }
+    spans = stationsInTunnel(route).filter(span => !twin(route, span));
     spansByRoute.set(route, spans);
   }
   return spans;
 }
+function stationsInTunnel(route: TunnelRoute): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  let open: [number, number] | undefined;
+  const next = (chainage: number, structure: string | undefined) => {
+    if (structure === 'tunnel') { if (open) open[1] = chainage; else spans.push(open = [chainage, chainage]); } else open = undefined;
+  };
+  if (route.line) for (let i = 0; i < route.line.count; i++) next(route.line.chainage[i]!, route.line.structureOf(i));
+  else for (const p of route.points) next(p.chainage, p.structure);
+  return spans;
+}
+/** The twin-box tunnels of a section beyond Banff. */
+export function twinTunnelSpans(route: TunnelRoute): Array<[number, number]> { return stationsInTunnel(route).filter(span => twin(route, span)); }
 /** The lined span holding `chainage` (half a metre of tolerance for projections). */
 export function tunnelSpanAt(spans: ReadonlyArray<readonly [number, number]>, chainage: number): readonly [number, number] | undefined {
   return spans.find(([a, b]) => chainage >= a - .5 && chainage <= b + .5);

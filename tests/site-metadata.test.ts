@@ -1,7 +1,9 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { PAGES, headTags, robotsTxt, siteOrigin, sitemapXml } from '../scripts/site-metadata.mjs';
 import { externalRuntimeReferences } from '../scripts/runtime-references.mjs';
+import { RACE_SECTIONS } from '../src/race/legs';
 
 interface Tag { tag: string; attrs: Record<string, string>; children?: string }
 const files = Object.keys(PAGES) as string[];
@@ -29,6 +31,17 @@ describe('what search engines read', () => {
     }
     expect(robotsTxt(null)).not.toContain('Sitemap'); expect(robotsTxt('https://race.example.ca')).toContain('Sitemap: https://race.example.ca/sitemap.xml');
     expect(sitemapXml('https://race.example.ca')).toContain('<loc>https://race.example.ca/about</loc>');
+  });
+  it('shows a share picture that names the race there is', () => {
+    // "From Horseshoe Bay to Prince Edward Island" is drawn into the picture, where no search for words finds it.
+    // When the race starts or ends elsewhere, draw it again, then change this.
+    const jpeg = readFileSync('public/og-image.jpg'), first = RACE_SECTIONS[0]!.leg, last = RACE_SECTIONS.at(-1)!.leg;
+    let at = 2;
+    while (jpeg[at + 1]! < 0xc0 || jpeg[at + 1]! > 0xc2) at += 2 + jpeg.readUInt16BE(at + 2);
+    expect([jpeg.readUInt16BE(at + 7), jpeg.readUInt16BE(at + 5)]).toEqual([1200, 630]);
+    expect(createHash('sha256').update(jpeg).digest('hex')).toBe('0bffc3a6929a1cb7ea20575e02493e8d7aac251f8089dc967b21ae1ef16ac14a');
+    expect(first.from).toBe('Horseshoe Bay'); expect(last.places.some(p => p.name === 'Prince Edward Island border')).toBe(true);
+    for (const file of files) expect(readFileSync(file, 'utf8')).toContain('Prince Edward Island');
   });
   it('accepts only a plain https site address', () => {
     expect(siteOrigin(undefined)).toBeNull(); expect(siteOrigin(' ')).toBeNull(); expect(siteOrigin('https://race.example.ca/')).toBe('https://race.example.ca');

@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "north-bay-deep-river",
+ "order": 33,
+ "continues": "temagami-north-bay",
+ "title": "North Bay to Deep River",
+ "place": "Thorncliff, Rutherglen, Mattawa, Klock, Aylen, Stonecliffe, Fraser Landing",
+ "candidate": {
+  "startM": 4196164.87852332,
+  "endNearM": 4346977.078337798,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-north-bay-deep-river.json",
+ "vegetation": "tools/vegetation/hwy1-north-bay-deep-river.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

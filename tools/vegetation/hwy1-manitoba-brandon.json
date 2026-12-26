@@ -1,0 +1,18 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-manitoba-brandon-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":36000,"left":"aspen-parkland-dense","right":"aspen-parkland-dense","region":"aspen-parkland","place":"Kirkella and Elkhorn","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":36000,"toM":72000,"left":"aspen-parkland","right":"aspen-parkland","region":"aspen-parkland","place":"Virden and Oak Lake","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":72000,"toM":104000,"left":"moist-mixed-cropland","right":"aspen-parkland","region":"aspen-parkland","place":"Griswold and Alexander","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":104000,"toM":115000,"left":"assiniboine-valley","right":"assiniboine-valley","region":"assiniboine","place":"Assiniboine River west of Brandon","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":115000,"toM":129929,"left":"aspen-parkland","right":"city-edge-prairie","region":"assiniboine","place":"Brandon","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":111116,"toM":111245,"name":"Assiniboine River west of Brandon","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

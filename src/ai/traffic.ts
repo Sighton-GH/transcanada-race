@@ -22,7 +22,7 @@ export interface TrafficState {
 }
 export interface TrafficEnvironment {
   playerProgressM: number; routeLengthM: number; availableLengthM: number;
-  lanes?: readonly TrafficLane[]; region?: string; hour?: number; grip?: number;
+  lanes?: readonly TrafficLane[]; laneAt?: (lane: TrafficLane, progressM: number) => TrafficLane | null; region?: string; hour?: number; grip?: number;
   visibleDistanceM?: number; obstacles?: readonly TrafficObstacle[];
   managedIds?: ReadonlySet<string>;
   stops?: ReadonlyArray<{ lane: number; progressM: number; active: boolean }>;
@@ -99,7 +99,7 @@ export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progress
   // Trucks and vans keep right: on a carriageway of several lanes they enter in its slow (right) lane.
   if (template.kind === 'truck' || template.kind === 'van') {
     const slowest = (environment.lanes ?? DEFAULT_TRAFFIC_LANES).filter(l => l.direction === lane.direction && l.carriageway === lane.carriageway).sort((a, b) => a.id - b.id)[0];
-    if (slowest) lane = slowest;
+    if (slowest && slowest.id !== lane.id) lane = slowest;
   }
   const clearDistance = Math.max(35, lane.speedLimitMps * 2.4) + template.lengthM;
   const blocked = state.agents.some(other => other.lane === lane.id && Math.abs(other.progressM - progressM) < clearDistance + other.lengthM)
@@ -130,7 +130,8 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     // Both oncoming and overtaken traffic originate outside the view; never pop in beside the player.
     const ahead = lane.direction < 0 || random(state) > .4;
     const position = environment.playerProgressM + (ahead ? 1 : -1) * (visible + 120 + random(state) * 250);
-    trySpawnTraffic(state, lane, position, environment);
+    const there = environment.laneAt ? environment.laneAt(lane, position) : lane;
+    if (there) trySpawnTraffic(state, there, position, environment); else state.rejectedSpawns++;
     const localHour = environment.hour ?? 12;
     const nightFactor = localHour < 6 || localHour > 21 ? .55 : 1;
     const regionalFactor = /urban|town|quebec/i.test(environment.region ?? '') ? 1.4 : .9;

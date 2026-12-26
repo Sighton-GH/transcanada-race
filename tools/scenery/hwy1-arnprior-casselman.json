@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-arnprior-casselman-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":34000,"zone":"ottawa-valley-farms","place":"Antrim and the Mississippi River","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":34000,"toM":74000,"zone":"city","place":"Kanata and the Greenbelt; Ottawa, along the Queensway","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":74000,"toM":84000,"zone":"lowland-woods","place":"Mer Bleue and the east Greenbelt","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":84000,"toM":115311,"zone":"st-lawrence-farms","place":"Vars and Limoges to Casselman","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

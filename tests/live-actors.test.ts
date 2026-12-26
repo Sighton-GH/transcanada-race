@@ -126,7 +126,7 @@ it.skipIf(!folder)('G09/G10/G11 live rivals, two-way traffic, a fuel stop and a 
         const ox = vehicle.position.x - physics.origin.x, oz = vehicle.position.z - physics.origin.z;
         if (Math.hypot(ox, oz) > 2048) physics.rebase({ x: Math.round(ox / 256) * 256, y: 0, z: Math.round(oz / 256) * 256 });
         // As the game: the road strip disambiguates turns and nearby carriageways.
-        stepCampaign(campaign, dt, { progressM: world.roadChainageAt(vehicle.position) ?? q.chainage, speedMps: vehicle.speedMps, distanceDeltaM: vehicle.distanceM - lastDistance, damage: vehicle.damage.structure,
+        stepCampaign(campaign, dt, { progressM: world.roadChainageAt(vehicle.position, q.chainage) ?? q.chainage, speedMps: vehicle.speedMps, distanceDeltaM: vehicle.distanceM - lastDistance, damage: vehicle.damage.structure,
           energyFraction: vehicle.fuelL / model.fuelCapacityL, onRoad: true, serviceActive: service, nearbyPursuers: manager.nearbyPursuers, raceIncident: manager.observedRaceIncident, failingToStop: manager.failingToStop, seenByPolice: manager.seenByPolice, witness: manager.witness },
         { ...metadata, physicalRivalIds: coordinator.physicalRivalIds, managedTrafficIds: manager.managedTrafficIds });
         lastDistance = vehicle.distanceM;

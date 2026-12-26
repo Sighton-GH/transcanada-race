@@ -1,0 +1,11 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-ontario-kenora-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":58555,"zone":"shield","place":"Clearwater Bay road from the Manitoba boundary; Clearwater Bay, Lake of the Woods; Keewatin and Kenora; Rideout Bay and the Kenora bypass junction","evidence":"Modelled from the Lake of the Woods ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

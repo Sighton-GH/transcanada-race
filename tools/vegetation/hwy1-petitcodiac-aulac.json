@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-petitcodiac-aulac-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":27000,"left":"acadian-forest","right":"carleton-farmland","region":"acadian-lowland","place":"River Glade and Salisbury","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":27000,"toM":42000,"left":"acadian-forest","right":"city-edge-east","region":"acadian-lowland","place":"Magnetic Hill and Moncton","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":42000,"toM":80000,"left":"acadian-forest","right":"isthmus-spruce","region":"acadian-lowland","place":"Memramcook ridge","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":80000,"toM":86000,"left":"isthmus-spruce","right":"pei-farmland","region":"chignecto","place":"Sackville","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":86000,"toM":92967,"left":"tantramar-marsh","right":"tantramar-marsh","region":"chignecto","place":"Tantramar marshes to Aulac","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

@@ -1,0 +1,18 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-banff-kananaskis-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "mountains",
+  "stretches": [
+    {"fromM":0,"toM":12800,"left":"bow-montane","right":"bow-montane","region":"bow-valley","place":"Banff to the east gate of Banff National Park","evidence":"Modelled from the Eastern Continental Ranges ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":12800,"toM":27500,"left":"bow-gap-montane","right":"bow-gap-montane","region":"bow-gap","place":"Canmore and Dead Mans Flats","evidence":"Modelled from the Eastern Continental Ranges ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":27500,"toM":46000,"left":"bow-gap-montane","right":"bow-montane","region":"bow-gap","place":"Exshaw, Lac des Arcs and the mountain front at Yamnuska","evidence":"Modelled from the Eastern Continental Ranges ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":46000,"toM":64000,"left":"morley-grassland","right":"morley-grassland","region":"foothills","place":"Morley flats, Stoney Nakoda land","evidence":"Modelled from the Northern Continental Divide ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":64000,"toM":73428,"left":"foothills-parkland","right":"foothills-forest","region":"foothills","place":"Scott Lake Hill","evidence":"Modelled from the Western Alberta Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":22671,"toM":22816,"name":"Bow River at Canmore","halfWidthM":400,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

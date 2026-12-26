@@ -1,0 +1,19 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-geraldton-hearst-west-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":17000,"left":"shield-jackpine","right":"shield-spruce","region":"boreal-shield","place":"Kenogamisis Lake","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":17000,"toM":24000,"left":"city-edge-boreal","right":"shield-spruce","region":"boreal-shield","place":"Longlac","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":24000,"toM":66000,"left":"shield-spruce","right":"shield-spruce","region":"boreal-shield","place":"Klotz Lake","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":66000,"toM":92000,"left":"shield-jackpine","right":"shield-spruce","region":"boreal-shield","place":"Sand plains before the Pagwachuan River","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":92000,"toM":115886,"left":"clay-belt-spruce","right":"bog-spruce","region":"clay-belt","place":"West edge of the northern clay lowland","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":19564,"toM":19724,"name":"Long Lake inlet at Longlac (west)","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":20898,"toM":21058,"name":"Long Lake inlet at Longlac (east)","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

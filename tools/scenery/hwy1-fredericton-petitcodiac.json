@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-fredericton-petitcodiac-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":44000,"zone":"acadian-lowland","place":"Fredericton; Oromocto and Burton","evidence":"Modelled from the Southern New Brunswick Uplands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":44000,"toM":66000,"zone":"river-flats","place":"Upper Gagetown and Jemseg on the Saint John flood plain","evidence":"Modelled from the Maritime Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":66000,"toM":144015,"zone":"acadian-lowland","place":"Youngs Cove and Grand Lake; Canaan River to Petitcodiac","evidence":"Modelled from the Maritime Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

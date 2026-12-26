@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-quebec-montreal-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":14000,"zone":"st-lawrence-farms","place":"Pointe-Fortune and Rigaud","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":14000,"toM":26000,"zone":"lowland-woods","place":"Below Mont Rigaud to Hudson, sugar maple woods","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":26000,"toM":94308,"zone":"city","place":"Vaudreuil-Dorion; Île aux Tourtes Bridge over the Lake of Two Mountains; Senneville and the West Island; Montreal, the Metropolitain and the tunnel to Boucherville","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

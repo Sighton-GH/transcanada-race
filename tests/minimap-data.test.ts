@@ -15,10 +15,12 @@ const at = (lon: number, lat: number) => data.areaAt(data.plane.x(lon), data.pla
 describe('corner map data', () => {
   it('is built from the checked-in sources and is current', () => {
     expect(() => run('check')).not.toThrow();
+    // The file of the road to Banff is the one it was first packaged with.
+    expect(HIGHWAY_1_MAP.sha256).toBe('8188bf425ae2a02d661f4339c7fb449c72c9d380c4ee486a74e1ff14a9c50ce6');
     expect(HIGHWAY_1_MAP.url).toMatch(/^\/map\/highway-1-map-[0-9a-f]{16}\.json$/);
     expect(HIGHWAY_1_MAP.bytes).toBeLessThan(2 * 1024 * 1024);
     expect(HIGHWAY_1_MAP.attribution.join(' ')).toMatch(/National Road Network/);
-  });
+  }, 60_000);
 
   it('names the municipality around a point from its official boundary', () => {
     expect(at(-122.97, 49.247)?.name).toBe('Burnaby');

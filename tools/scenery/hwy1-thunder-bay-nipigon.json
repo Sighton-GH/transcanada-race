@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-thunder-bay-nipigon-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":11000,"zone":"city","place":"Thunder Bay","evidence":"Modelled from the Thunder Bay-Quetico ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":11000,"toM":124731,"zone":"superior-hills","place":"Hills above Lake Superior past Amethyst Harbour; Pearl and Ouimet, below the cuestas; Dorion clearings; Hurkett and Red Rock to Nipigon","evidence":"Modelled from the Thunder Bay-Quetico ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

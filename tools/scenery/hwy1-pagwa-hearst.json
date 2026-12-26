@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-pagwa-hearst-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":40000,"zone":"muskeg","place":"Pagwa and Nagagami rivers, black spruce lowland","evidence":"Modelled from the Abitibi Plains ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":40000,"toM":98000,"zone":"clay-belt","place":"Shekak River to Carey Lake","evidence":"Modelled from the Abitibi Plains ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":98000,"toM":119937,"zone":"clay-belt","place":"Farm clearings west of Hearst","evidence":"Modelled from the Abitibi Plains ecoregion; most of the land along this stretch is mapped as forest in OpenStreetMap, and the clearings get their own ground beside the road; field and rock patterns are not traced"}
+  ]
+}

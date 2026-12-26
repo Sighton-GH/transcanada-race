@@ -1,0 +1,21 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-portage-ste-anne-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":16000,"left":"portage-plain-cropland","right":"assiniboine-valley","region":"manitoba-plain","place":"Portage plain beside the Assiniboine River","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":16000,"toM":55000,"left":"red-river-farmland","right":"red-river-farmland","region":"manitoba-plain","place":"Elie and the Red River plain","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":55000,"toM":63000,"left":"red-river-farmland","right":"assiniboine-valley","region":"manitoba-plain","place":"Headingley river lots on the Assiniboine","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":63000,"toM":94000,"left":"city-edge-prairie","right":"city-edge-prairie","region":"manitoba-plain","place":"Winnipeg","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":94000,"toM":116000,"left":"red-river-farmland","right":"red-river-farmland","region":"manitoba-plain","place":"Red River Floodway to Lorette","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":116000,"toM":125911,"left":"aspen-oak-transition","right":"aspen-oak-transition","region":"sandilands","place":"Ste. Anne, where the woods begin","evidence":"Modelled from the Lake Manitoba Plain ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":78573,"toM":78703,"name":"Assiniboine River at Main Street, Winnipeg","halfWidthM":400,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":78937,"toM":79079,"name":"Red River at Norwood, Winnipeg","halfWidthM":500,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":94346,"toM":94589,"name":"Red River Floodway","halfWidthM":500,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

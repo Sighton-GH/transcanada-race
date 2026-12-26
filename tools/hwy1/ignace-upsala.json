@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "ignace-upsala",
+ "order": 22,
+ "continues": "dryden-ignace",
+ "title": "Ignace to Upsala",
+ "place": "Notman, Bonheur, Martin, English River, Niblock, Biota",
+ "candidate": {
+  "startM": 2848776.5510047516,
+  "endNearM": 2957800.062335132,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-ignace-upsala.json",
+ "vegetation": "tools/vegetation/hwy1-ignace-upsala.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

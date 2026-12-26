@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-banff-kananaskis-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":12800,"zone":"bow-valley","place":"Banff to the east gate of Banff National Park","evidence":"Modelled from the Eastern Continental Ranges ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":12800,"toM":46000,"zone":"bow-gap","place":"Canmore and Dead Mans Flats; Exshaw, Lac des Arcs and the mountain front at Yamnuska","evidence":"Modelled from the Eastern Continental Ranges ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":46000,"toM":73428,"zone":"foothills-grass","place":"Morley flats, Stoney Nakoda land; Scott Lake Hill","evidence":"Modelled from the Northern Continental Divide ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

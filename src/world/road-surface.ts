@@ -21,6 +21,20 @@ export function roadRows(route: WorldRoute): readonly RoadMeshSample[] {
   if (!entry || entry.frame !== route.frame) rowCache.set(route, entry = { frame: route.frame, rows: roadMeshSamples(route) });
   return entry.rows;
 }
+/**
+ * The rows of `roadRows` from `fromM` to `toM`, with at least `margin` more on each side, made for this stretch only
+ * (a joined route is 5,845 km long). A row depends on nothing beyond its two neighbours, so these are the same rows.
+ */
+export function roadRowsBetween(route: WorldRoute, fromM: number, toM: number, margin = 2): readonly RoadMeshSample[] {
+  if (!route.sections.length || route.data.meshVertexJoinsFromM !== 0) return roadRows(route);
+  const last = route.pointCount - 1, first = Math.max(0, route.firstPointFrom(fromM) - margin - 2), end = Math.min(last, route.firstPointFrom(toM) + margin + 2);
+  const samples = first === 0 ? approachRows(route) : [], joined = samples.length;
+  for (let i = first; i < end; i++) pushLeg(samples, route, i);
+  joinRows(samples, joined);
+  // The outermost rows only turned their neighbours; at the ends of the road they are the road's own.
+  if (end === last) samples.push(route.sample(route.length)); else samples.pop();
+  return first === 0 ? samples : samples.slice(1);
+}
 /** The point of a row at a lateral offset (positive right of travel): the road edge function. */
 export function rowPoint(row: RoadMeshSample, lateral: number, height: number): [number, number, number] {
   const d = lateral * (row.miterScale ?? 1);
@@ -30,44 +44,50 @@ export function rowPoint(row: RoadMeshSample, lateral: number, height: number): 
 /** Exact road strip shared by visual construction and headless collision audits.
  * Width/elevation confidence remains that of the source route package.
  */
-export function buildRoadGeometry(route: WorldRoute): RoadGeometry {
-  const samples = [...roadRows(route)], strip = buildRoadStrip(samples);
+export function buildRoadGeometry(route: WorldRoute, rows: readonly RoadMeshSample[] = roadRows(route)): RoadGeometry {
+  const samples = [...rows], strip = buildRoadStrip(samples);
   if (route.data.meshVertexJoinsFromM !== undefined) assertJoinedStripWinding(strip, samples, 'road');
   return { samples, ...strip };
 }
-function roadMeshSamples(route: WorldRoute): RoadMeshSample[] {
-  const samples: RoadMeshSample[] = [];
-  const approach = route.data.startApproach?.map(point => ({ ...point, ...route.frame.toLocal(point) })) ?? [];
+/** Canonical chainage starts at zero. The source approach is only starting-grid support. */
+function approachRows(route: WorldRoute): RoadMeshSample[] {
+  const samples: RoadMeshSample[] = [], approach = route.data.startApproach?.map(point => ({ ...point, ...route.frame.toLocal(point) })) ?? [];
   for (let i = 0; i < approach.length - 1; i++) {
     const point = approach[i]!, next = approach[i + 1]!;
     const dx = next.x - point.x, dz = next.z - point.z;
     samples.push({ ...point, heading: Math.atan2(dx, dz), grade: (next.y - point.y) / Math.max(.001, Math.hypot(dx, dz)) });
   }
-  // Canonical chainage still starts at zero. Source approach is only starting-grid support.
-  const from = route.data.meshVertexJoinsFromM;
-  for (let s = from === undefined ? 0 : route.points[0]!.chainage; s < (from ?? route.length); s += 8) {
+  return samples;
+}
+/** The rows of the leg from station `i` to the next one, without that one. */
+function pushLeg(samples: RoadMeshSample[], route: WorldRoute, i: number): void {
+  const start = route.pointAt(i).chainage, end = route.pointAt(i + 1).chainage, legs = Math.ceil((end - start) / (route.data.meshStationSpacingM ?? 8));
+  for (let j = 0; j < legs; j++) samples.push(route.sample(start + (end - start) * j / legs));
+}
+/** Offsets the corner along the bisector so both pavement edges meet at the source bend. */
+function joinRows(samples: RoadMeshSample[], first: number): void {
+  for (let i = first; i < samples.length; i++) {
+    const row = samples[i]!, a = samples[i - 1], b = samples[i + 1];
+    row.miterScale = 1;
+    if (!a) continue;
+    const incoming = Math.atan2(row.x - a.x, row.z - a.z);
+    const outgoing = b ? Math.atan2(b.x - row.x, b.z - row.z) : row.heading;
+    const halfTurn = Math.atan2(Math.sin(outgoing - incoming), Math.cos(outgoing - incoming)) / 2;
+    const scale = 1 / Math.cos(halfTurn);
+    if (!(scale <= 2)) throw new Error(`Road corner is too sharp at ${row.chainage} m (${row.sourceId})`);
+    row.heading = incoming + halfTurn;
+    row.miterScale = scale;
+  }
+}
+function roadMeshSamples(route: WorldRoute): RoadMeshSample[] {
+  const samples = approachRows(route), from = route.data.meshVertexJoinsFromM;
+  for (let s = from === undefined ? 0 : route.pointAt(0).chainage; s < (from ?? route.length); s += 8) {
     samples.push(route.sample(s));
   }
   const firstJoined = samples.length;
   if (from !== undefined) {
-    for (let i = route.points.findIndex(point => point.chainage === from); i < route.points.length - 1; i++) {
-      const start = route.points[i]!.chainage, end = route.points[i + 1]!.chainage;
-      const legs = Math.ceil((end - start) / (route.data.meshStationSpacingM ?? 8));
-      for (let j = 0; j < legs; j++) samples.push(route.sample(start + (end - start) * j / legs));
-    }
-    // Offset the corner along the bisector so both pavement edges meet at the source bend.
-    for (let i = firstJoined; i < samples.length; i++) {
-      const row = samples[i]!, a = samples[i - 1], b = samples[i + 1];
-      row.miterScale = 1;
-      if (!a) continue;
-      const incoming = Math.atan2(row.x - a.x, row.z - a.z);
-      const outgoing = b ? Math.atan2(b.x - row.x, b.z - row.z) : row.heading;
-      const halfTurn = Math.atan2(Math.sin(outgoing - incoming), Math.cos(outgoing - incoming)) / 2;
-      const scale = 1 / Math.cos(halfTurn);
-      if (!(scale <= 2)) throw new Error(`Road corner is too sharp at ${row.chainage} m (${row.sourceId})`);
-      row.heading = incoming + halfTurn;
-      row.miterScale = scale;
-    }
+    for (let i = route.firstPointFrom(from); i < route.pointCount - 1; i++) pushLeg(samples, route, i);
+    joinRows(samples, firstJoined);
   }
   samples.push(route.sample(route.length));
   return samples;

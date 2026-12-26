@@ -238,7 +238,7 @@ describe('G03/G28 fuel stops sit on their road', () => {
       // Electric-only parts are left out of a fuel-only stop; the sign stands at its own place on the road.
       expect(scene.getMeshByName('fuel-station-slope-charger--14')).toBeNull();
       const post = built.solids.find(solid => solid.name === 'fuel-station-slope-sign-post-1')!, sign = route.project(post.center.x, post.center.z, 1380, 30);
-      expect(sign.chainage).toBeCloseTo(1380, 0); expect(post.center.y - 2.1 - ROAD_SURFACE_RISE_M).toBeCloseTo(route.sample(1380).y, 1);
+      expect(sign.chainage).toBeCloseTo(1380, 0); expect(post.center.y - 1.8 - ROAD_SURFACE_RISE_M).toBeCloseTo(route.sample(1380).y, 1);
       built.dispose();
     } finally { scene.dispose(); engine.dispose(); }
   });

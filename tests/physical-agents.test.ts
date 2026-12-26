@@ -27,6 +27,18 @@ function syntheticRoute(curved = false): WorldRoute {
   }
   return new WorldRoute({ schemaVersion: 1, id: 'synthetic-collision-ai-fixture', title: 'Synthetic physics fixture', fullRouteComplete: false, elevationStatus: 'flat test fixture', sourceIds: ['synthetic-fixture'], origin, points });
 }
+/** A flat road that winds gently for `lengthM`. */
+function windingRoute(lengthM: number): WorldRoute {
+  const origin = { lat: 49.3, lon: -123.1, height: 0 }, frame = new LocalFrame(origin), points: RouteCoordinate[] = [];
+  let chainage = 0, x = 0, z = 0;
+  for (let s = 0; s <= lengthM; s += 20) {
+    const geo = { ...frame.toGlobal({ x, y: 0, z }), height: 0 };
+    if (points.length) chainage += geodesicDistance(points.at(-1)!, geo);
+    points.push({ ...geo, chainage, width: 8, sourceId: 'synthetic-fixture' });
+    const heading = .9 * Math.sin(s / 700); x += 20 * Math.sin(heading); z += 20 * Math.cos(heading);
+  }
+  return new WorldRoute({ schemaVersion: 1, id: 'synthetic-winding-ai-fixture', title: 'Synthetic winding fixture', fullRouteComplete: false, elevationStatus: 'flat test fixture', sourceIds: ['synthetic-fixture'], origin, points });
+}
 function metadata(route: WorldRoute): RouteMetadata { return { id: route.id, hash: 'synthetic-not-production', lengthM: route.length, availableLengthM: route.length, complete: false, roadSpeedMps: 25, servicePointsM: [600] }; }
 function place(rival: RivalState, route: WorldRoute, progressM: number, offset = 1.8): void {
   const sample = route.sample(progressM), def = getVehicleDefinition(rival.carId);
@@ -211,6 +223,74 @@ describe('persistent physical actor coordinator (synthetic actual-Rapier integra
     expect(rival.vehicle.damage.body).toBe(.2); expect(rival.vehicle.batteryKwh).toBeLessThan(70);
     const saved = structuredClone(rival.vehicle); f.coordinator.synchronizeFar(f.rivals);
     expect(rival.vehicle).toEqual(saved);
+  });
+  it('keeps a rival that is out of sight in its lane, and brings one back that left the road, over 50 km', async () => {
+    const f = await setup(), route = windingRoute(56_000), coordinator = new PhysicalAgentCoordinator(f.physics, route);
+    const rivals = createRivals(['aurora-e', 'meridian-h', 'atlas-v16']).slice(0, 3), meta = { ...metadata(route), servicePointsM: [30_000] };
+    // Handed over 1.6 degrees off the road's direction, beside the road after a crash (15 degrees off, tilted, low), and as an old save has it.
+    const off = [{ lateral: 1.8, turn: 1.6, drop: 0, roll: 0 }, { lateral: 28, turn: -15, drop: 2.5, roll: .2 }, { lateral: -40_000, turn: 2, drop: 0, roll: 0 }];
+    rivals.forEach((rival, i) => {
+      place(rival, route, 2000, off[i]!.lateral); const v = rival.vehicle, h = v.heading += off[i]!.turn / 180 * Math.PI, r = off[i]!.roll / 2;
+      v.position.y -= off[i]!.drop; v.speedMps = 24; v.rotation = { x: Math.sin(h / 2) * Math.sin(r), y: Math.sin(h / 2) * Math.cos(r), z: Math.cos(h / 2) * Math.sin(r), w: Math.cos(h / 2) * Math.cos(r) };
+    });
+    const where = (rival: RivalState) => {
+      const q = route.sample(rival.progressM), v = rival.vehicle, dx = v.position.x - q.x, dz = v.position.z - q.z, turn = v.heading - q.heading, def = getVehicleDefinition(rival.carId), tilt = v.rotation!;
+      return { lateral: dx * Math.cos(q.heading) - dz * Math.sin(q.heading), along: dx * Math.sin(q.heading) + dz * Math.cos(q.heading), turn: Math.atan2(Math.sin(turn), Math.cos(turn)),
+        height: v.position.y - q.y - def.cogHeightM, up: 1 - 2 * (tilt.x ** 2 + tilt.z ** 2) };
+    };
+    rivals[0]!.vehicle.batteryKwh *= .2; // One stop on the way.
+    coordinator.synchronizeFar(rivals);
+    // The change of owner itself moves nothing.
+    expect(where(rivals[0]!).lateral).toBeCloseTo(1.8, 6); expect(where(rivals[1]!).lateral).toBeCloseTo(28, 6);
+    const lanes = rivals.map(rival => (rival.lane % 2 ? -1.8 : 1.8)), settledM = 2000 + 1000;
+    let t = 0, checked = 0, stops = 0, longest = 0;
+    for (let step = 0; step < 30 * 6000 && rivals.some(rival => rival.progressM < 52_000); step++) {
+      t += 1 / 30; const before = rivals.map(rival => ({ m: rival.progressM, lateral: where(rival).lateral }));
+      stepRivals(rivals, 1 / 30, t, meta, 1); coordinator.synchronizeFar(rivals);
+      rivals.forEach((rival, i) => {
+        const now = where(rival), moved = rival.progressM - before[i]!.m;
+        // Out of sight as in sight: no jump sideways for a car that was on the road.
+        if (i === 0) longest = Math.max(longest, Math.abs(now.lateral - before[i]!.lateral) - moved * .15);
+        if (rival.status === 'servicing') { stops++; expect(now.lateral).toBeGreaterThan(2.2); }
+        if (rival.progressM < settledM || Math.abs(rival.progressM - 30_000) < 600) return;
+        checked++;
+        if (Math.abs(now.lateral - lanes[i]!) > .1 || Math.abs(now.along) > .1 || Math.abs(now.turn) > .01 || Math.abs(now.height) > .15 || now.up < .999) throw new Error(`${rival.id} at ${rival.progressM.toFixed(0)}: ${JSON.stringify(now)}`);
+      });
+    }
+    expect(rivals.every(rival => rival.progressM >= 52_000)).toBe(true); expect(checked).toBeGreaterThan(50_000); expect(longest).toBeLessThan(.02); expect(stops).toBeGreaterThan(0);
+  }, 120_000);
+  it('does not bring a rival back into the race too close behind a slower car', async () => {
+    const f = await setup(false, { visibleRadiusM: 50, promotionRadiusM: 260, demotionRadiusM: 600 }), rival = f.rivals[0]!, def = getVehicleDefinition('longbow-gt');
+    const vehicle = createVehicleState('longbow-gt', { x: 1.8, y: def.cogHeightM, z: 170 }); vehicle.speedMps = 8;
+    const slow: PhysicalRouteActor = { id: 'slow-van', kind: 'civilian', vehicle, progressM: 170, laneOffsetM: 1.8, direction: 1, targetSpeedMps: 8, active: true };
+    f.coordinator.registerActor(slow); rival.status = 'queued'; tick(f);
+    place(rival, f.route, 155); rival.vehicle.speedMps = 50;
+    let passedM = 0;
+    for (let i = 0; i < 120 * 4; i++) { tick(f); if (!passedM && f.coordinator.states.has(rival.id)) passedM = rival.progressM - slow.progressM; }
+    // Unseen, it drives on through the van, and is a car again beyond it.
+    expect(passedM).toBeGreaterThan(5); expect(f.coordinator.states.has(slow.id)).toBe(true);
+    expect(f.physics.impactCount).toBe(0); expect(rival.vehicle.damage.structure).toBe(0); expect(slow.vehicle.damage.structure).toBe(0);
+  });
+  it('brings a rival back from down a bank only once it is up on the road', async () => {
+    const f = await setup(false, { visibleRadiusM: 50, promotionRadiusM: 260, demotionRadiusM: 600 }), rival = f.rivals[0]!;
+    rival.status = 'queued'; tick(f);
+    place(rival, f.route, 100, 4.6); rival.vehicle.speedMps = 25; rival.vehicle.position.y -= 1.9;
+    let at = 0, height = -Infinity; const rest = getVehicleDefinition(rival.carId).cogHeightM;
+    for (let i = 0; i < 120 * 6; i++) { tick(f); if (!at && f.coordinator.states.has(rival.id)) { at = rival.progressM; height = rival.vehicle.position.y - f.route.sample(at).y - rest; } }
+    expect(at).toBeGreaterThan(150); expect(Math.abs(height)).toBeLessThan(.35);
+    expect(f.physics.impactCount).toBe(0); expect(rival.vehicle.damage.structure).toBe(0);
+  });
+  it('does not make a car at once of a rival that an old save has in the forest near the player', async () => {
+    const f = await setup(false, { visibleRadiusM: 150, promotionRadiusM: 260, demotionRadiusM: 600 }), rival = f.rivals[0]!;
+    place(rival, f.route, 30, 100); rival.vehicle.speedMps = 30;
+    let at = 0, lateral = Infinity;
+    for (let i = 0; i < 120 * 8; i++) { tick(f); if (!at && f.coordinator.states.has(rival.id)) { at = rival.progressM; const q = f.route.sample(at); lateral = (rival.vehicle.position.x - q.x) * Math.cos(q.heading) - (rival.vehicle.position.z - q.z) * Math.sin(q.heading); } }
+    expect(at).toBeGreaterThan(60); expect(Math.abs(lateral)).toBeLessThan(6); expect(rival.vehicle.damage.structure).toBe(0);
+  });
+  it('makes a car at once of a rival that a save has knocked off the road near the player', async () => {
+    const f = await setup(false, { visibleRadiusM: 150, promotionRadiusM: 260, demotionRadiusM: 600 }), rival = f.rivals[0]!;
+    place(rival, f.route, 30, 30); rival.vehicle.speedMps = 5; tick(f);
+    expect(f.coordinator.states.has(rival.id)).toBe(true);
   });
   it('detects lifecycle misuse instead of silently double-stepping or saving half a tick', async () => {
     const f = await setup(); f.coordinator.prepare(f.rivals, f.context);

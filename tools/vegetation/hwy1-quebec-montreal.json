@@ -1,0 +1,22 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-quebec-montreal-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":14000,"left":"st-lawrence-farmland","right":"st-lawrence-farmland","region":"st-lawrence","place":"Pointe-Fortune and Rigaud","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":14000,"toM":26000,"left":"st-lawrence-farmland","right":"st-lawrence-woodlot","region":"st-lawrence","place":"Below Mont Rigaud to Hudson, sugar maple woods","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":26000,"toM":36600,"left":"city-edge-east","right":"city-edge-east","region":"st-lawrence","place":"Vaudreuil-Dorion","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":36600,"toM":39200,"left":"open-water","right":"open-water","region":"st-lawrence","place":"Île aux Tourtes Bridge over the Lake of Two Mountains","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":39200,"toM":52000,"left":"city-edge-east","right":"st-lawrence-woodlot","region":"st-lawrence","place":"Senneville and the West Island","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":52000,"toM":94308,"left":"city-edge-east","right":"city-edge-east","region":"st-lawrence","place":"Montreal, the Metropolitain and the tunnel to Boucherville","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":8942,"toM":9070,"name":"Rigaud River","halfWidthM":200,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":36960,"toM":38891,"name":"Lake of Two Mountains","halfWidthM":2000,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":84107,"toM":85663,"name":"St. Lawrence River above the tunnel","halfWidthM":2000,"evidence":"Under the road tunnel of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":86444,"toM":86890,"name":"St. Lawrence River at Boucherville","halfWidthM":1500,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

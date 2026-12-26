@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { Plugin } from 'vite';
+import { raceRoad } from './scripts/race-files.mjs';
 import { siteMetadata } from './scripts/site-metadata.mjs';
 /** Every name a module exports, following its `export *` lines. */
 function exportedNames(file: string): string[] {
@@ -24,7 +25,7 @@ const workerWithoutDrawing: Plugin = {
   },
 };
 export default defineConfig({
-  plugins: [siteMetadata()],
+  plugins: [siteMetadata(), raceRoad()],
   worker: { format: 'es', plugins: () => [workerWithoutDrawing] },
   server: { host: '127.0.0.1' },
   preview: { port: 4173, host: '127.0.0.1' },

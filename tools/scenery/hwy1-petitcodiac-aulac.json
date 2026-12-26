@@ -1,0 +1,11 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-petitcodiac-aulac-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":86000,"zone":"acadian-lowland","place":"River Glade and Salisbury; Magnetic Hill and Moncton; Memramcook ridge; Sackville","evidence":"Modelled from the Maritime Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":86000,"toM":92967,"zone":"tantramar","place":"Tantramar marshes to Aulac","evidence":"Modelled from the Maritime Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

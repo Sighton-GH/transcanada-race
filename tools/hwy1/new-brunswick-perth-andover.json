@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "new-brunswick-perth-andover",
+ "order": 42,
+ "continues": "la-pocatiere-new-brunswick",
+ "title": "The New Brunswick border to Perth-Andover",
+ "place": "Patrieville, Edmundston, Ste. Anne de Madawaska, St. Leonard, Colebrooke West, Aroostook Portage, Hillandale",
+ "candidate": {
+  "startM": 5265444.313220289,
+  "endNearM": 5386723.987798879,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-new-brunswick-perth-andover.json",
+ "vegetation": "tools/vegetation/hwy1-new-brunswick-perth-andover.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

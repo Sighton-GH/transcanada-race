@@ -119,7 +119,8 @@ export function rasterScene(scene: Scene, camera: RasterCamera, options: RasterO
     if (!mesh.isEnabled() || !mesh.isVisible || mesh.visibility <= 0 || options.skip?.test(mesh.name)) continue;
     let positions = mesh.getVerticesData(VertexBuffer.PositionKind), indices = mesh.getIndices();
     if (!positions || !indices || indices.length < 3) continue;
-    const card = /foliage/.test(mesh.name) && positions.length === 12 ? preparedCards.get(mesh.material as object) : undefined;
+    // A crown is one plane (four corners) or three crossing ones; both carry the card's texture coordinates.
+    const card = /foliage/.test(mesh.name) ? preparedCards.get(mesh.material as object) : undefined;
     const uvs = card ? mesh.getVerticesData(VertexBuffer.UVKind) : null;
     if (/foliage/.test(mesh.name) && positions.length === 12 && !(card && uvs)) {
       // Foliage is an alpha-cut card; with no textures here, draw the conifer outline

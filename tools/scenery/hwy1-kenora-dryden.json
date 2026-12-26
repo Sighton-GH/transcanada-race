@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-kenora-dryden-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":108000,"zone":"shield","place":"Longbow Lake to Willard Lake; Willard Lake to Vermilion Bay; Vermilion Bay and Eagle Lake","evidence":"Modelled from the Lake of the Woods ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":108000,"toM":134000,"zone":"shield","place":"Oxdrift farmland on the Dryden clay","evidence":"Modelled from the Lac Seul Upland ecoregion; most of the land along this stretch is mapped as forest in OpenStreetMap, and the clearings get their own ground beside the road; field and rock patterns are not traced"},
+    {"fromM":134000,"toM":141171,"zone":"shield","place":"Dryden","evidence":"Modelled from the Lac Seul Upland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

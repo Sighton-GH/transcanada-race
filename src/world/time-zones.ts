@@ -14,9 +14,10 @@
  * - Glacier National Park is on Pacific time (Parks Canada, Glacier "Hours of operation" page).
  *   Golden and the southeast of the province stay with Alberta (BC page above). Where exactly the
  *   line crosses Highway 1 between Glacier's east edge and Golden is not sourced: `modelled`.
- * - Everything east of the British Columbia boundary is `modelled` from provincial boundaries and
- *   general knowledge of the IANA zones. It is not used by the Horseshoe Bay to Hope release and
- *   must be checked against a sourced boundary file before the route is extended.
+ * - Everything east of the British Columbia boundary is `modelled`: which zone a province keeps is
+ *   general knowledge of the IANA zones. The boundary longitudes of Saskatchewan, Manitoba and New
+ *   Brunswick are where that province's National Road Network data begins on the highway; the
+ *   Central/Eastern line inside Ontario has no source here.
  */
 export type TimeZoneStatus = 'sourced' | 'modelled';
 
@@ -47,14 +48,14 @@ export const ROUTE_TIME_ZONES: readonly RouteTimeZone[] = [
     note: 'Golden and the southeast of British Columbia keep Alberta time (BC page). The longitude where Highway 1 crosses the line, east of Glacier National Park, is modelled. Golden council voted in September 2026 for permanent time; not applied until sourced.' },
   { id: 'alberta-mountain', fromLonDeg: -116.29, iana: 'America/Edmonton', label: 'MT', status: 'modelled',
     note: 'Alberta, from the Kicking Horse Pass boundary. Modelled longitude.' },
-  { id: 'saskatchewan-central', fromLonDeg: -110.0, iana: 'America/Regina', label: 'CT', status: 'modelled',
-    note: 'Saskatchewan keeps Central standard time all year. Provincial boundary at 110 degrees west.' },
-  { id: 'manitoba-central', fromLonDeg: -101.45, iana: 'America/Winnipeg', label: 'CT', status: 'modelled',
-    note: 'Manitoba and northwestern Ontario. Boundary longitude modelled.' },
+  { id: 'saskatchewan-central', fromLonDeg: -110.0055, iana: 'America/Regina', label: 'CT', status: 'modelled',
+    note: 'Saskatchewan keeps Central standard time all year. Its road network data begins at this longitude on Highway 1 (the boundary follows the 110th meridian as surveyed).' },
+  { id: 'manitoba-central', fromLonDeg: -101.4473, iana: 'America/Winnipeg', label: 'CT', status: 'modelled',
+    note: 'Manitoba and northwestern Ontario. The road network data of Saskatchewan ends and that of Manitoba begins at this longitude on Highway 1.' },
   { id: 'ontario-eastern', fromLonDeg: -90.6, iana: 'America/Toronto', label: 'ET', status: 'modelled',
-    note: 'Eastern time east of the Ontario Central/Eastern line on Highway 17. Longitude modelled and unchecked.' },
-  { id: 'atlantic', fromLonDeg: -68.6, iana: 'America/Moncton', label: 'AT', status: 'modelled',
-    note: 'New Brunswick, Nova Scotia and Prince Edward Island. Boundary longitude modelled.' },
+    note: 'Eastern time from west of Upsala, which keeps it although the legal line is mostly the 90th meridian. Where the line crosses Highway 17, between English River and Upsala, is modelled and unchecked.' },
+  { id: 'atlantic', fromLonDeg: -68.4845, iana: 'America/Moncton', label: 'AT', status: 'modelled',
+    note: 'New Brunswick and Prince Edward Island. The road network data of New Brunswick begins at this longitude on the highway; Quebec, west of it, keeps Eastern time.' },
 ];
 
 export function timeZoneAt(lonDeg: number): RouteTimeZone {

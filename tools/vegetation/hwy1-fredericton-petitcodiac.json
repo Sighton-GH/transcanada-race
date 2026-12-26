@@ -1,0 +1,21 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-fredericton-petitcodiac-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":16000,"left":"acadian-forest","right":"city-edge-east","region":"acadian-lowland","place":"Fredericton","evidence":"Modelled from the Southern New Brunswick Uplands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":16000,"toM":44000,"left":"grand-lake-lowland","right":"acadian-forest","region":"acadian-lowland","place":"Oromocto and Burton","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":44000,"toM":66000,"left":"grand-lake-lowland","right":"grand-lake-lowland","region":"acadian-lowland","place":"Upper Gagetown and Jemseg on the Saint John flood plain","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":66000,"toM":90000,"left":"grand-lake-lowland","right":"acadian-forest","region":"acadian-lowland","place":"Youngs Cove and Grand Lake","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":90000,"toM":144015,"left":"acadian-forest","right":"acadian-forest","region":"acadian-lowland","place":"Canaan River to Petitcodiac","evidence":"Modelled from the Maritime Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":23169,"toM":23323,"name":"Oromocto River","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":54345,"toM":55474,"name":"Saint John River at Jemseg","halfWidthM":1200,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":60427,"toM":61390,"name":"Jemseg River","halfWidthM":900,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":95387,"toM":95518,"name":"Canaan River","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

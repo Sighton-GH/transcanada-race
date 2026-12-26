@@ -4,6 +4,7 @@ import { HWY1_KAMLOOPS_SALMON_ARM_VEGETATION } from './generated/hwy1-kamloops-s
 import { HWY1_SALMON_ARM_REVELSTOKE_VEGETATION } from './generated/hwy1-salmon-arm-revelstoke-vegetation';
 import { HWY1_REVELSTOKE_GOLDEN_VEGETATION } from './generated/hwy1-revelstoke-golden-vegetation';
 import { HWY1_GOLDEN_BANFF_VEGETATION } from './generated/hwy1-golden-banff-vegetation';
+import { sectionVegetation } from './section-registry';
 import type { VegetationSpec } from './vegetation-spec';
 
 /** Roadside planting of the Highway 1 development legs beyond Hope, by route id
@@ -16,3 +17,5 @@ export const HWY1_LEG_VEGETATION: Readonly<Record<string, VegetationSpec>> = {
   [HWY1_REVELSTOKE_GOLDEN_VEGETATION.routeId]: HWY1_REVELSTOKE_GOLDEN_VEGETATION,
   [HWY1_GOLDEN_BANFF_VEGETATION.routeId]: HWY1_GOLDEN_BANFF_VEGETATION,
 };
+/** Planting of a Highway 1 section: one of the above, or that of a section beyond Banff once its package is loaded. */
+export function legVegetation(routeId: string): VegetationSpec | undefined { return HWY1_LEG_VEGETATION[routeId] ?? sectionVegetation(routeId); }

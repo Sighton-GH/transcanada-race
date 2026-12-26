@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "nipigon-geraldton",
+ "order": 25,
+ "continues": "thunder-bay-nipigon",
+ "title": "Nipigon to Geraldton",
+ "place": "Parmacheene, McKirdy, Fairloch, Jackpine, Jellicoe, Bankfield, Hardrock",
+ "candidate": {
+  "startM": 3204006.644030564,
+  "endNearM": 3372040.005559718,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-nipigon-geraldton.json",
+ "vegetation": "tools/vegetation/hwy1-nipigon-geraldton.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

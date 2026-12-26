@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "hearst-kapuskasing",
+ "order": 28,
+ "continues": "pagwa-hearst",
+ "title": "Hearst to Kapuskasing",
+ "place": "Hearst, Val Côté, Parthia, Lowther, Opasatika, Lepage, Kapuskasing",
+ "candidate": {
+  "startM": 3607864.2781296787,
+  "endNearM": 3705175.2293422967,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-hearst-kapuskasing.json",
+ "vegetation": "tools/vegetation/hwy1-hearst-kapuskasing.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

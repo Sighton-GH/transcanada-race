@@ -4,7 +4,7 @@
 // artifacts/temp with its SHA-256, and the source ETag and size must match the pin used by
 // the Hope build (docs/DATA-PROVENANCE.md). Missing pixels are an error, never filled.
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile, rename } from 'node:fs/promises';
+import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -18,7 +18,13 @@ const NODATA = -32767;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 async function rangeFetch(start, end, attempt = 0) {
-  const response = await fetch(MRDEM_URL, { headers: { Range: `bytes=${start}-${end - 1}` } });
+  let response;
+  try { response = await fetch(MRDEM_URL, { headers: { Range: `bytes=${start}-${end - 1}` } }); }
+  catch (error) { // a dropped connection
+    if (attempt >= 5) throw error;
+    await new Promise(resolve => setTimeout(resolve, 2000 * 2 ** attempt));
+    return rangeFetch(start, end, attempt + 1);
+  }
   if (response.status !== 206) {
     if (attempt < 3 && response.status >= 500) return rangeFetch(start, end, attempt + 1);
     throw new Error(`MRDEM range request returned ${response.status}`);
@@ -104,7 +110,10 @@ export class Mrdem {
       const path = join(folder, name);
       if (existsSync(path)) return new Uint8Array(await readFile(path));
       const bytes = await rangeFetch(start, end);
-      await writeFile(path + '.part', bytes); await rename(path + '.part', path);
+      // Several builds may share the cache: each writes its own part file, and the first one in place wins.
+      const part = `${path}.${process.pid}.part`;
+      await writeFile(part, bytes);
+      try { await rename(part, path); } catch (error) { await rm(part, { force: true }); if (!existsSync(path)) throw error; }
       return bytes;
     };
     const head = await cached('head.bin', 0, 16384);

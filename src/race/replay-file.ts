@@ -36,7 +36,7 @@ export async function encodeReplayFile(data: ReplayData): Promise<Uint8Array<Arr
 /** Stop expansion at the declared bounded length before parsing any scene.
  * Legacy v1 JSON remains readable; compressed versions/codecs fail explicitly.
  */
-export async function decodeReplayFile(input: ArrayBuffer | Uint8Array, datasetId: string, routeHash: string): Promise<ReplayData> {
+export async function decodeReplayFile(input: ArrayBuffer | Uint8Array, datasetId: string, routeHash: string, olderHashes: readonly string[] = []): Promise<ReplayData> {
   if (input.byteLength > MAX_REPLAY_FILE_BYTES) throw new Error('Replay file exceeds the supported size.');
   const file = new Uint8Array(input instanceof Uint8Array ? input : new Uint8Array(input));
   const decoder = new TextDecoder('utf-8', { fatal: true });
@@ -44,7 +44,7 @@ export async function decodeReplayFile(input: ArrayBuffer | Uint8Array, datasetI
     if (file.byteLength > MAX_REPLAY_BYTES) throw new Error('Replay exceeds supported storage size');
     let text: string;
     try { text = decoder.decode(file); JSON.parse(text); } catch { throw new Error('This is not a supported replay file.'); }
-    return importReplay(text, datasetId, routeHash);
+    return importReplay(text, datasetId, routeHash, olderHashes);
   }
   if (file.byteLength < HEADER_BYTES) throw new Error('Replay file is truncated.');
   const header = new DataView(file.buffer);
@@ -62,5 +62,5 @@ export async function decodeReplayFile(input: ArrayBuffer | Uint8Array, datasetI
   if (!digest.every((value, index) => value === file[index + 16])) throw new Error('Replay integrity check failed.');
   let text: string;
   try { text = decoder.decode(raw); } catch { throw new Error('Replay text is damaged.'); }
-  return importReplay(text, datasetId, routeHash);
+  return importReplay(text, datasetId, routeHash, olderHashes);
 }

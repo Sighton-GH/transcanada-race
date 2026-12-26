@@ -1,0 +1,14 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-dryden-ignace-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":12000,"left":"thunder-bay-farmland","right":"shield-mixed","region":"west-shield","place":"Wabigoon","evidence":"Modelled from the Lac Seul Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":12000,"toM":44000,"left":"shield-mixed","right":"shield-jackpine","region":"boreal-shield","place":"Dinorwic and Borups Corners","evidence":"Modelled from the Lac Seul Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":44000,"toM":97181,"left":"shield-jackpine","right":"shield-spruce","region":"boreal-shield","place":"Raleigh Lake and Osaquan","evidence":"Modelled from the Lac Seul Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

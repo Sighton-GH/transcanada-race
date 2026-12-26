@@ -21,15 +21,19 @@ import type {SurfaceSampler} from '../world/surface-sampler';
 import type {TreeSpecies,VegetationSpec} from '../world/vegetation-spec';
 import {planRoadsideTrees,waterSpanAt,type PlannedTree} from '../world/roadside-vegetation';
 import {HOPE_HIGHWAY_1_VEGETATION} from '../world/generated/hope-highway-1-vegetation';
-import {HWY1_LEG_VEGETATION} from '../world/hwy1-vegetation';
+import {legVegetation} from '../world/hwy1-vegetation';
 import {inRiverWater,sceneryFor} from '../world/canyon-scenery';
+import {inSectionWater,waterFieldFor} from '../world/section-water';
 import {CARD_TREE_HEIGHT_M,FOLIAGE_SPECIES} from './coastal-foliage';
 import {HOPE_HIGHWAY_1_OSM_ROADSIDE} from '../world/generated/hope-highway-1-osm-roadside';
 import type {OsmRoadside} from '../world/osm-roadside';
-import {OSM_ROADSIDE_BY_ROUTE} from '../world/osm-roadside-routes';
+import {osmRoadsideFor} from '../world/osm-roadside-routes';
 import {nearBuilding,type PlacedBuilding} from '../world/roadside-buildings';
 
-export interface TreeInstance {x:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[];
+/** A drawn tree: its foot in the route frame (doubles), and its card and trunk matrices as they stand on that foot.
+ * The frame reaches 4,000 km, where 32-bit matrices only resolve a quarter of a metre: whoever draws trees adds the
+ * foot against an anchor nearby (`standTree`). */
+export interface TreeInstance {x:number;y:number;z:number;variant:number;leaves:Float32Array;trunk:Float32Array|number[];
  /** Planted trees: distance beyond the verge and height, metres. */
  readonly roadsideM?:number;readonly heightM?:number}
 /** A planned tree that passed every ground check: x, z and its ground height y, in the route frame. */
@@ -65,13 +69,19 @@ const MIN_NORMAL_Y=.72;
 export function vegetationForRoute(route:WorldRoute):VegetationSpec|undefined{
  return route.id==='nrn-bc-hope-offline-v1'&&route.endsAtHope?HOPE_PLANTING:legPlanting(route.id);
 }
-/** A Highway 1 leg's planting, with its OpenStreetMap land-use overrides once they are fetched. */
-const legPlantings=new Map<string,VegetationSpec|undefined>();
+/**
+ * A Highway 1 leg's planting, with its OpenStreetMap land-use overrides once they are fetched.
+ * Kept by the data it is made of, not by route id: a section beyond Banff brings its planting with
+ * its package, which can load (and be let go, and load again) at any time during the drive.
+ */
+const legPlantings=new WeakMap<VegetationSpec,{overrides:VegetationSpec['overrides'];planting:VegetationSpec}>();
 function legPlanting(routeId:string):VegetationSpec|undefined{
- if(legPlantings.has(routeId))return legPlantings.get(routeId);
- const spec=HWY1_LEG_VEGETATION[routeId],osm=OSM_ROADSIDE_BY_ROUTE[routeId];
- const planting=spec&&osm?.available&&osm.overrides.length?{...spec,overrides:osm.overrides}:spec;
- legPlantings.set(routeId,planting);return planting;
+ const spec=legVegetation(routeId),osm=osmRoadsideFor(routeId);
+ if(!spec||!osm?.available||!osm.overrides.length)return spec;
+ const made=legPlantings.get(spec);
+ if(made?.overrides===osm.overrides)return made.planting;
+ const planting={...spec,overrides:osm.overrides};
+ legPlantings.set(spec,{overrides:osm.overrides,planting});return planting;
 }
 /**
  * The Hope drive's planting: the modelled stretches, with the land use that OpenStreetMap maps
@@ -86,8 +96,8 @@ export const HOPE_PLANTING:VegetationSpec=HOPE_HIGHWAY_1_OSM_ROADSIDE.available
  * coastal launch) when its level is known, and the rivers drawn beside the road.
  */
 export function localTreeWater(route:WorldRoute,waterLevelLocal:number|undefined,interval:readonly [number,number]):(x:number,z:number,groundY:number)=>boolean{
- const scenery=sceneryFor(route.id),hint=(interval[0]+interval[1])/2;
- return (x,z,y)=>(waterLevelLocal!==undefined&&Math.abs(x)<12000&&Math.abs(z)<12000&&y<waterLevelLocal+2)||(!!scenery&&inRiverWater(scenery,route,x,z,y,hint));
+ const scenery=sceneryFor(route.id),hint=(interval[0]+interval[1])/2,mapped=waterFieldFor(route.id);
+ return (x,z,y)=>(waterLevelLocal!==undefined&&Math.abs(x)<12000&&Math.abs(z)<12000&&y<waterLevelLocal+2)||(!!scenery&&inRiverWater(scenery,route,x,z,y,hint))||(!!mapped&&inSectionWater(mapped,route.frame,x,y,z));
 }
 
 /**
@@ -168,13 +178,19 @@ function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSampler,a
  return {x,y,z};
 }
 
+/** Copies a tree's matrices to `out` from `at`, on the tree's foot relative to `anchor`. */
+export function standTree(tree:TreeInstance,matrices:ArrayLike<number>,anchor:Readonly<{x:number;y:number;z:number}>,out:Float32Array,at:number):void{
+ out.set(matrices,at);
+ for(let k=at+12;k<at+matrices.length;k+=16){const m=k-at;out[k]=tree.x-anchor.x+matrices[m]!;out[k+1]=tree.y-anchor.y+matrices[m+1]!;out[k+2]=tree.z-anchor.z+matrices[m+2]!;}
+}
+
 function instanceFor(tree:PlannedTree,at:{x:number;y:number;z:number},cardsPerTree:number):TreeInstance{
  const size=tree.heightM/CARD_TREE_HEIGHT_M,width=size*tree.widthScale,leaves=new Float32Array(16*cardsPerTree);
  for(let k=0;k<cardsPerTree;k++){
-  Matrix.Compose(new Vector3(width,size,width),Quaternion.FromEulerAngles(0,tree.yaw+k*Math.PI/cardsPerTree,0),new Vector3(at.x,at.y+10.4*size,at.z)).copyToArray(leaves,k*16);
+  Matrix.Compose(new Vector3(width,size,width),Quaternion.FromEulerAngles(0,tree.yaw+k*Math.PI/cardsPerTree,0),new Vector3(0,10.4*size,0)).copyToArray(leaves,k*16);
  }
  // Broadleaf, pine and shrub crowns: the trunk stops inside the crown instead of running to the top.
  const species=FOLIAGE_SPECIES[tree.speciesIndex]!,trunkY=species.trunkShare??(species.kind==='broadleaf'?.62:1);
- const trunk=Matrix.Compose(new Vector3(size,size*trunkY,size),Quaternion.Identity(),new Vector3(at.x,at.y+10*size*trunkY,at.z)).asArray();
- return {x:at.x,z:at.z,variant:tree.speciesIndex,leaves,trunk,roadsideM:tree.offsetM,heightM:tree.heightM};
+ const trunk=Matrix.Compose(new Vector3(size,size*trunkY,size),Quaternion.Identity(),new Vector3(0,10*size*trunkY,0)).asArray();
+ return {x:at.x,y:at.y,z:at.z,variant:tree.speciesIndex,leaves,trunk,roadsideM:tree.offsetM,heightM:tree.heightM};
 }

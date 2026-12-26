@@ -1,0 +1,15 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-ignace-upsala-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":8000,"left":"city-edge-boreal","right":"shield-jackpine","region":"boreal-shield","place":"Ignace","evidence":"Modelled from the Lac Seul Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":8000,"toM":48000,"left":"shield-jackpine","right":"shield-spruce","region":"boreal-shield","place":"Bonheur and Martin","evidence":"Modelled from the Lac Seul Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":48000,"toM":66000,"left":"bog-spruce","right":"shield-spruce","region":"boreal-shield","place":"English River lowland","evidence":"Modelled from the Lac Seul Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":66000,"toM":109024,"left":"shield-spruce","right":"shield-spruce","region":"boreal-shield","place":"English River to Upsala","evidence":"Modelled from the Lac Seul Upland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

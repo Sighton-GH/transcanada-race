@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "brandon-portage",
+ "order": 16,
+ "continues": "manitoba-brandon",
+ "title": "Brandon to Portage la Prairie",
+ "place": "Chater, Hughes, Carberry, Sidney, MacGregor, Bloom, Portage la Prairie",
+ "candidate": {
+  "startM": 2194160.081539175,
+  "endNearM": 2315839.4053442655,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-brandon-portage.json",
+ "vegetation": "tools/vegetation/hwy1-brandon-portage.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

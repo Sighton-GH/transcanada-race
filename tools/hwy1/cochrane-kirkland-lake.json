@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "cochrane-kirkland-lake",
+ "order": 30,
+ "continues": "kapuskasing-cochrane",
+ "title": "Cochrane to Kenogami Lake",
+ "place": "Berylvale, Tunis, Kilburn, Reynolds, Vimy Ridge, Wavell, Sesekinika",
+ "candidate": {
+  "startM": 3825689.685201103,
+  "endNearM": 3948133.0040261783,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-cochrane-kirkland-lake.json",
+ "vegetation": "tools/vegetation/hwy1-cochrane-kirkland-lake.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

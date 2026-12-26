@@ -1,0 +1,11 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-new-brunswick-perth-andover-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":24000,"zone":"appalachian","place":"Saint-Jacques and Edmundston","evidence":"Modelled from the Northern New Brunswick Uplands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":24000,"toM":121280,"zone":"saint-john-farms","place":"St. Leonard and Grand Falls potato land; Aroostook and Perth-Andover","evidence":"Modelled from the Northern New Brunswick Uplands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

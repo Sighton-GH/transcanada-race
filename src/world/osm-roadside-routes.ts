@@ -6,6 +6,7 @@ import { HWY1_SALMON_ARM_REVELSTOKE_ROADSIDE } from './generated/hwy1-salmon-arm
 import { HWY1_REVELSTOKE_GOLDEN_ROADSIDE } from './generated/hwy1-revelstoke-golden-roadside';
 import { HWY1_GOLDEN_BANFF_ROADSIDE } from './generated/hwy1-golden-banff-roadside';
 import type { OsmRoadsideIndex } from './osm-roadside';
+import { sectionRoadside } from './section-registry';
 
 /**
  * OpenStreetMap roadside data (land use, water and buildings beside the road) of every route
@@ -22,3 +23,5 @@ export const OSM_ROADSIDE_BY_ROUTE: Readonly<Record<string, OsmRoadsideIndex>> =
   [HWY1_REVELSTOKE_GOLDEN_ROADSIDE.routeId]: HWY1_REVELSTOKE_GOLDEN_ROADSIDE,
   [HWY1_GOLDEN_BANFF_ROADSIDE.routeId]: HWY1_GOLDEN_BANFF_ROADSIDE,
 };
+/** Roadside data of a route: one of the above, or that of a section beyond Banff once its package is loaded. */
+export function osmRoadsideFor(routeId: string): OsmRoadsideIndex | undefined { return OSM_ROADSIDE_BY_ROUTE[routeId] ?? sectionRoadside(routeId); }

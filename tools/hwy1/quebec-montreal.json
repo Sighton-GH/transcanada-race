@@ -1,0 +1,196 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "quebec-montreal",
+ "order": 37,
+ "continues": "casselman-quebec",
+ "title": "The Quebec border to Boucherville",
+ "place": "Terrasse-Robillard, Hudson, Vaudreuil-sur-le-Lac, Beaconsfield, Saint-Léonard, Boucherville",
+ "candidate": {
+  "startM": 4668048.342885685,
+  "endNearM": 4762222.465106746,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-quebec-montreal.json",
+ "vegetation": "tools/vegetation/hwy1-quebec-montreal.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ },
+ "structureProfiles": [
+  {
+   "name": "Louis-H.-La Fontaine Tunnel",
+   "heightDatum": "CGVD2013",
+   "evidence": "Modelled dip under the St. Lawrence (river surface about 5.5 m in MRDEM); the real tunnel's profile is not in open data",
+   "points": [
+    [
+     4751962.0,
+     2.5
+    ],
+    [
+     4752004.17,
+     1.589
+    ],
+    [
+     4752046.35,
+     0.487
+    ],
+    [
+     4752088.53,
+     -0.691
+    ],
+    [
+     4752130.7,
+     -1.905
+    ],
+    [
+     4752172.88,
+     -3.133
+    ],
+    [
+     4752215.05,
+     -4.356
+    ],
+    [
+     4752257.22,
+     -5.558
+    ],
+    [
+     4752299.4,
+     -6.727
+    ],
+    [
+     4752341.58,
+     -7.848
+    ],
+    [
+     4752383.75,
+     -8.912
+    ],
+    [
+     4752425.92,
+     -9.907
+    ],
+    [
+     4752468.1,
+     -10.823
+    ],
+    [
+     4752510.28,
+     -11.652
+    ],
+    [
+     4752552.45,
+     -12.387
+    ],
+    [
+     4752594.62,
+     -13.021
+    ],
+    [
+     4752636.8,
+     -13.547
+    ],
+    [
+     4752678.97,
+     -13.961
+    ],
+    [
+     4752721.15,
+     -14.26
+    ],
+    [
+     4752763.33,
+     -14.44
+    ],
+    [
+     4752805.5,
+     -14.5
+    ],
+    [
+     4752847.67,
+     -14.44
+    ],
+    [
+     4752889.85,
+     -14.26
+    ],
+    [
+     4752932.03,
+     -13.961
+    ],
+    [
+     4752974.2,
+     -13.547
+    ],
+    [
+     4753016.38,
+     -13.021
+    ],
+    [
+     4753058.55,
+     -12.387
+    ],
+    [
+     4753100.72,
+     -11.652
+    ],
+    [
+     4753142.9,
+     -10.823
+    ],
+    [
+     4753185.08,
+     -9.907
+    ],
+    [
+     4753227.25,
+     -8.912
+    ],
+    [
+     4753269.42,
+     -7.848
+    ],
+    [
+     4753311.6,
+     -6.727
+    ],
+    [
+     4753353.78,
+     -5.558
+    ],
+    [
+     4753395.95,
+     -4.356
+    ],
+    [
+     4753438.12,
+     -3.133
+    ],
+    [
+     4753480.3,
+     -1.905
+    ],
+    [
+     4753522.47,
+     -0.691
+    ],
+    [
+     4753564.65,
+     0.487
+    ],
+    [
+     4753606.83,
+     1.589
+    ],
+    [
+     4753649.0,
+     2.5
+    ]
+   ]
+  }
+ ]
+}

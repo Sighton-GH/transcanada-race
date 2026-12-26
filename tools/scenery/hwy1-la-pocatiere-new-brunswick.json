@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-la-pocatiere-new-brunswick-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":56000,"zone":"st-lawrence-farms","place":"La Pocatière and Kamouraska; Saint-André and the way inland","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":56000,"toM":64000,"zone":"city","place":"Rivière-du-Loup","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":64000,"toM":156841,"zone":"appalachian","place":"Saint-Antonin and Saint-Honoré, the Appalachian upland; Lake Témiscouata, Cabano and Notre-Dame-du-Lac; Dégelis and the Madawaska River","evidence":"Modelled from the Appalachians ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

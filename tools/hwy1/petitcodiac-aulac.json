@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "petitcodiac-aulac",
+ "order": 45,
+ "continues": "fredericton-petitcodiac",
+ "title": "Petitcodiac to Aulac",
+ "place": "River Glade, Steeves Mountain, Moncton, Lakeville, Gaytons, Mount View, Aulac",
+ "candidate": {
+  "startM": 5685462.735731306,
+  "endNearM": 5778471.252038616,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-petitcodiac-aulac.json",
+ "vegetation": "tools/vegetation/hwy1-petitcodiac-aulac.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

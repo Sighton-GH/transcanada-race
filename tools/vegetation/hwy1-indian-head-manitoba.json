@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-indian-head-manitoba-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":16000,"left":"aspen-parkland","right":"moist-mixed-cropland","region":"aspen-parkland","place":"Indian Head and Sintaluta","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":16000,"toM":58000,"left":"aspen-parkland","right":"aspen-parkland","region":"aspen-parkland","place":"Wolseley and Grenfell","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":58000,"toM":106000,"left":"aspen-parkland-dense","right":"aspen-parkland","region":"aspen-parkland","place":"Broadview and Whitewood, bluffs and sloughs","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":106000,"toM":140000,"left":"aspen-parkland","right":"aspen-parkland","region":"aspen-parkland","place":"Wapella and Red Jacket","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":140000,"toM":167999,"left":"aspen-parkland","right":"aspen-parkland-dense","region":"aspen-parkland","place":"Moosomin and Fleming","evidence":"Modelled from the Aspen Parkland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

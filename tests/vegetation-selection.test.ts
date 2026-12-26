@@ -25,6 +25,17 @@ describe('visible roadside vegetation budget',()=>{
   expect(selection.update({x:200,z:0},0)).toEqual([]);expect(selection.count).toBe(0);
   expect(positions).toEqual([{x:0,z:0},{x:100,z:0},{x:200,z:0}]);
  });
+ it('chooses the same trees as sorting every tree by distance and then by its place in the list',()=>{
+  // Trees on a coarse grid: many stand equally far away, so ties at the last place matter.
+  let seed=7;const random=()=>(seed=(seed*1103515245+12345)%2147483648)/2147483648;
+  const population=Array.from({length:3000},()=>({x:Math.floor(random()*60)*10,z:Math.floor(random()*12)*10})),selection=new VegetationSelection(population);
+  let shown:readonly number[]=[];
+  for(const [x,count] of [[0,150],[30,150],[300,1000],[330,999],[600,1800],[600,0],[600,2999],[300,3000],[300,9000]] as const){
+   const focus={x,z:50},sorted=population.map((p,index)=>({index,distance:Math.hypot(p.x-x,p.z-50)})).sort((a,b)=>a.distance-b.distance||a.index-b.index);
+   shown=selection.update(focus,count)??shown;
+   expect(shown).toEqual(sorted.slice(0,count).map(p=>p.index).sort((a,b)=>a-b));
+  }
+ });
  it('preserves all three card transforms and gives actual Babylon instances correct local bounds',()=>{
   const engine=new NullEngine(),scene=new Scene(engine);
   try{

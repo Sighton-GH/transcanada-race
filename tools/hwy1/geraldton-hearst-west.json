@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "geraldton-hearst-west",
+ "order": 26,
+ "continues": "nipigon-geraldton",
+ "title": "Geraldton to Pagwa River",
+ "place": "Octopus, Longlac, Margo Lake, Ameson",
+ "candidate": {
+  "startM": 3372040.005559718,
+  "endNearM": 3487925.8339892244,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-geraldton-hearst-west.json",
+ "vegetation": "tools/vegetation/hwy1-geraldton-hearst-west.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

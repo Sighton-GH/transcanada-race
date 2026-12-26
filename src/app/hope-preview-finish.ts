@@ -150,7 +150,11 @@ export class HopePreviewFinish {
         direction: Math.cos(actor.heading - other.sample.heading) >= 0 ? 1 : -1,
         speedMps: Math.max(0, actor.speedMps), lengthM: def.lengthM, widthM: def.widthM});
     }
-    return routeFollowingControl(vehicle, this.route, {progressM: p.chainage, laneOffsetM: 1.55,
+    // Beside or closing on a slower car in the right lane, stay on the passing side until it is behind; an oncoming car there wins.
+    const own = getVehicleDefinition(vehicle.definitionId), beside = (o: RouteFollowerObstacle, m: number) => Math.abs(o.laneOffsetM - m) < (own.widthM + o.widthM) / 2 + .25;
+    const soon = (o: RouteFollowerObstacle) => { const gap = o.progressM - p.chainage, closing = vehicle.speedMps - o.speedMps * (o.direction ?? 1); return gap > -(own.lengthM + o.lengthM) / 2 - 3 && gap < 6 + Math.max(0, closing) * 3; };
+    const passing = obstacles.some(o => o.direction === 1 && soon(o) && beside(o, 1.55) && !beside(o, p.lateral)) && !obstacles.some(o => o.direction === -1 && soon(o) && beside(o, p.lateral));
+    return routeFollowingControl(vehicle, this.route, {progressM: p.chainage, laneOffsetM: passing ? p.lateral : 1.55,
       targetSpeedMps: Math.min(12, envelope), endM: this.route.length, stopM: this.target, ...(this.f.runOut ? { brakeGripFraction: .7 } : {}), grip, obstacles}).input;
   }
 

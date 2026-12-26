@@ -1,0 +1,23 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "arnprior-casselman",
+ "order": 35,
+ "continues": "deep-river-arnprior",
+ "title": "Arnprior to Casselman",
+ "place": "Arnprior, Elm, Hazeldean-March, Ottawa, Ramsayville, Vars, Casselman",
+ "candidate": {
+  "startM": 4485281.31217997,
+  "endNearM": 4600592.579608562,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-arnprior-casselman.json",
+ "vegetation": "tools/vegetation/hwy1-arnprior-casselman.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true,
+ "dividedCarriageway": {
+  "note": "The stage line already follows the eastbound carriageway; the other direction is mirrored across the median measured in the survey (medianGaps).",
+  "mode": "on-line",
+  "taperM": 240
+ }
+}

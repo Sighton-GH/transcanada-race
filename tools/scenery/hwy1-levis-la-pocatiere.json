@@ -1,0 +1,11 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-levis-la-pocatiere-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":8000,"zone":"city","place":"East side of Lévis","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":8000,"toM":116812,"zone":"st-lawrence-farms","place":"Beaumont and Saint-Michel-de-Bellechasse; Saint-Vallier, Montmagny and Cap-Saint-Ignace; L'Islet and Saint-Jean-Port-Joli","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

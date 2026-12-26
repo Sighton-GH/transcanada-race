@@ -1,0 +1,10 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-casselman-quebec-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":67456,"zone":"st-lawrence-farms","place":"Casselman to Dunvegan; McCrimmon and Vankleek Hill; Hawkesbury road to the Quebec boundary","evidence":"Modelled from the St. Laurent Lowlands ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

@@ -99,6 +99,8 @@ export interface CampaignState {
 export interface RaceStartState { heldS: number }
 export interface RouteMetadata {
   id: string; hash: string; lengthM: number; availableLengthM: number; complete: boolean;
+  /** Where the race is timed, when the road goes on beyond it: no challenge ends past this. */
+  finishM?: number;
   calgaryBoardingBay?: CalgaryBoardingBay;
   chapters?: ReadonlyArray<{ id: string; startM: number }>;
   /** Named place checkpoints of a race leg (src/race/legs.ts), in road order. */
@@ -106,6 +108,10 @@ export interface RouteMetadata {
   /** Longitude of the section, for its local time of day. */
   longitudeDeg?: number;
   region?: string; trafficLanes?: readonly TrafficLane[]; roadSpeedMps?: number; servicePointsM?: readonly number[];
+  /** The lane new traffic takes at a place instead of one of `trafficLanes`, or null where it has none (src/ai/section-lanes.ts). */
+  trafficLaneAt?: (lane: TrafficLane, progressM: number) => TrafficLane | null;
+  /** Posted speed of the section at a place, where rivals go by their own section's and not the player's (beyond Banff); undefined elsewhere. */
+  roadSpeedAt?: (progressM: number) => number | undefined;
   /** Canonical station at local route zero. Saved progress still uses local metres. */
   canonicalChainageOffsetM?: number;
   /** True only when ALL intervening route packages and collision surfaces are validated. */

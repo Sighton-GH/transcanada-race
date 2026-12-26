@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { sectionIds } from '../scripts/section-inputs.mjs';
 import { vegetationIsCurrent } from '../scripts/vegetation-stretches.mjs';
 import { FOLIAGE_SPECIES } from '../src/render/coastal-foliage';
 import { mixedMarkingLines, runsBy } from '../src/render/road-markings';
@@ -23,7 +24,10 @@ const packaged = (stage: string) => {
 describe('G19 Highway 1 stages beyond Hope', () => {
   it('describes every stage in a data file, each continuing the one before', () => {
     const stages = loadStages() as Stage[];
-    expect(stages.map(s => s.id)).toEqual(['hope-cache-creek', 'cache-creek-kamloops', 'kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff']);
+    // The six stages to Banff, then the forty to Borden-Carleton; every rule below holds for all of them.
+    expect(stages.slice(0, 6).map(s => s.id)).toEqual(['hope-cache-creek', 'cache-creek-kamloops', 'kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff']);
+    expect(stages.slice(6).map(s => s.id)).toEqual(sectionIds());
+    expect(stages).toHaveLength(46); expect(stages.at(-1)!.id).toBe('aulac-borden-carleton');
     for (let i = 1; i < stages.length; i++) {
       // A stage starts on the exact candidate knot where the built stage before it ends.
       expect(stages[i]!.continues).toBe(stages[i - 1]!.id);

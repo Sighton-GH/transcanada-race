@@ -111,6 +111,9 @@ export class PhysicsWorld {
   private staged = new Map<Collider, { extent: SurfaceExtent; terrain: boolean }>();
   private obstacles = new Map<Collider, number>();
   private fixtures = new Set<Collider>();
+  /** Where every standing collider belongs in the route frame. The frame reaches 4,000 km, where a collider's own
+   * 32-bit position only resolves a quarter of a metre: each origin shift places it anew from here, never from there. */
+  private readonly standing = new Map<Collider, Vec3>();
   private events: RAPIER.EventQueue;
   private lastContactAt = new Map<string, number>();
   private agents = new Map<string, AgentRecord>();
@@ -181,6 +184,7 @@ export class PhysicsWorld {
   private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean): { collider: Collider; extent: SurfaceExtent } {
     const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices)
       .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled));
+    this.standing.set(collider, { x: anchor.x, y: anchor.y, z: anchor.z });
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i]! + anchor.x, y = p[i + 1]! + anchor.y, z = p[i + 2]! + anchor.z;
@@ -212,7 +216,7 @@ export class PhysicsWorld {
   }
   removeSurface(collider: Collider): void {
     this.terrainTops.delete(collider);
-    if (this.surfaces.delete(collider) || this.staged.delete(collider)) this.world.removeCollider(collider, true);
+    if (this.surfaces.delete(collider) || this.staged.delete(collider)) this.removeStanding(collider);
   }
   addBoxObstacle(center: Vec3, halfExtents: Vec3): Collider {
     this.assertLive();
@@ -220,10 +224,11 @@ export class PhysicsWorld {
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
       .setTranslation(p.x, p.y, p.z).setFriction(0.5).setRestitution(0.05));
+    this.standing.set(collider, { x: center.x, y: center.y, z: center.z });
     this.obstacles.set(collider, center.y - halfExtents.y); this.queryNeedsRefresh = true; return collider;
   }
   removeObstacle(collider: Collider): void {
-    if (this.obstacles.delete(collider)) this.world.removeCollider(collider, true);
+    if (this.obstacles.delete(collider)) this.removeStanding(collider);
   }
   /**
    * A fixed roadside solid (a fuel-station pump, canopy column or shop, a sign post, an energy
@@ -237,11 +242,13 @@ export class PhysicsWorld {
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
       .setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(headingRad / 2), z: 0, w: Math.cos(headingRad / 2) }).setFriction(0.5).setRestitution(0.05));
+    this.standing.set(collider, { x: center.x, y: center.y, z: center.z });
     this.fixtures.add(collider); this.queryNeedsRefresh = true; return collider;
   }
   removeFixture(collider: Collider): void {
-    if (this.fixtures.delete(collider)) this.world.removeCollider(collider, true);
+    if (this.fixtures.delete(collider)) this.removeStanding(collider);
   }
+  private removeStanding(collider: Collider): void { this.standing.delete(collider); this.world.removeCollider(collider, true); }
 
   /** Explicit paused relocation only; release the player before removing its road. */
   releaseVehicle(): void {
@@ -476,15 +483,16 @@ export class PhysicsWorld {
     return telemetry;
   }
 
-  /** Shift all physics objects atomically while global saved position remains unchanged. */
+  /** Shift all physics objects atomically while global saved position remains unchanged. Also while the player is
+   * released: a restored car's body is made with the origin already beside it (its 32-bit position keeps the saved place). */
   rebase(delta: Vec3): void {
     this.assertLive();
     if (![delta.x, delta.y, delta.z].every(Number.isFinite)) throw new Error('Invalid origin shift');
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
-    for (const collider of [...this.surfaces.keys(), ...this.staged.keys(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
+    for (const [collider, at] of this.standing) collider.setTranslation(sub(at, this.origin));
     this.trees.rebase();
-    this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; this.syncState();
+    this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; if (this.playerBody) this.syncState();
     for (const actor of this.agents.values()) this.syncActor(actor.state, actor.body);
   }
 

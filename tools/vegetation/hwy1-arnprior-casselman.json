@@ -1,0 +1,20 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-arnprior-casselman-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":34000,"left":"ottawa-valley-farmland","right":"ottawa-valley-mixed","region":"ottawa-valley","place":"Antrim and the Mississippi River","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":34000,"toM":48000,"left":"city-edge-east","right":"eastern-ontario-farmland","region":"eastern-ontario","place":"Kanata and the Greenbelt","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":48000,"toM":74000,"left":"city-edge-east","right":"city-edge-east","region":"eastern-ontario","place":"Ottawa, along the Queensway","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":74000,"toM":84000,"left":"wetland-woodland","right":"eastern-ontario-farmland","region":"eastern-ontario","place":"Mer Bleue and the east Greenbelt","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":84000,"toM":115311,"left":"eastern-ontario-farmland","right":"eastern-ontario-farmland","region":"eastern-ontario","place":"Vars and Limoges to Casselman","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":62278,"toM":62394,"name":"Rideau Canal, Ottawa","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":64023,"toM":64170,"name":"Rideau River, Ottawa","halfWidthM":400,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":113319,"toM":113491,"name":"South Nation River at Casselman","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

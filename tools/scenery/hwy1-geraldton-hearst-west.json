@@ -1,0 +1,12 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-geraldton-hearst-west-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":66000,"zone":"shield","place":"Kenogamisis Lake; Longlac; Klotz Lake","evidence":"Modelled from the Lake Nipigon ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":66000,"toM":92000,"zone":"pine-sand","place":"Sand plains before the Pagwachuan River","evidence":"Modelled from the Lake Nipigon ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":92000,"toM":115886,"zone":"clay-belt","place":"West edge of the northern clay lowland","evidence":"Modelled from the Abitibi Plains ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}

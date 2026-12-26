@@ -1,0 +1,13 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-upsala-thunder-bay-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "roadCuts": {"reachM":45,"minHeightAboveRoadM":2,"minSlopeDeg":22},
+  "stretches": [
+    {"fromM":0,"toM":26000,"zone":"muskeg","place":"Savanne River bogs","evidence":"Modelled from the Lac Seul Upland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":26000,"toM":97000,"zone":"shield","place":"Raith and the height of land to Hudson Bay; Shabaqua Corners and the Kaministiquia hills","evidence":"Modelled from the Thunder Bay-Quetico ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":97000,"toM":121421,"zone":"superior-hills","place":"Kakabeka Falls and Oliver farmland; West side of Thunder Bay","evidence":"Modelled from the Thunder Bay-Quetico ecoregion; most of the land along this stretch is mapped as forest in OpenStreetMap, and the clearings get their own ground beside the road; field and rock patterns are not traced"}
+  ]
+}

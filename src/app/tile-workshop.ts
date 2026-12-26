@@ -10,6 +10,7 @@
 import type { SurfaceMesh } from '../render/world';
 import type { Vec3 } from '../world/geodesy';
 import type { NationalTileData } from '../world/national-data';
+import { SectionUnavailableError } from './section-error';
 import type { SolidTrunk } from './tree-colliders';
 
 /** One surface of a prepared tile, as the installer would have given it to the physics world and the renderer. */
@@ -17,8 +18,11 @@ export interface WorkshopSurface { kind: string; mesh: SurfaceMesh; uvs: readonl
 export interface WorkshopTile { surfaces: WorkshopSurface[]; trunks: SolidTrunk[] }
 
 export type WorkshopRequest =
-  | { type: 'open'; lengthM: number }
-  | { type: 'read' | 'prepare'; id: number; tileId: string }
+  | { type: 'open' }
+  /** `load`: have the sections the tile is made from in memory. */
+  | { type: 'load' | 'read' | 'prepare'; id: number; tileId: string }
+  /** Where the car is, about once a second: the worker loads the sections ahead of it and drops those far behind. */
+  | { type: 'near'; progressM: number; speedMps: number; keep: boolean }
   /** A tile the page prepared itself: the worker makes it too, for the ground of the tiles beside it. No answer. */
   | { type: 'stand'; id: number; tileId: string }
   /** Stop caring about a request: a tile it prepared, or is preparing, is let go. */
@@ -26,7 +30,11 @@ export type WorkshopRequest =
 export type WorkshopReply =
   | { type: 'ready' }
   | { type: 'broken'; message: string }
-  | { type: 'done'; id: number; tile: NationalTileData | WorkshopTile }
+  /** Still at work on what was asked: a section is on its way. */
+  | { type: 'busy' }
+  /** The same, but nothing of the section has come for a while: its download is given up or repeated over there. */
+  | { type: 'alive' }
+  | { type: 'done'; id: number; tile: NationalTileData | WorkshopTile | null }
   | { type: 'failed'; id: number; name: string; message: string };
 
 /** The part of Worker used here (tests join client and host directly). */
@@ -36,10 +44,12 @@ export interface WorkshopPort {
   onerror: ((event: ErrorEvent) => void) | null;
   terminate(): void;
 }
-interface Waiting { settle(reply: WorkshopReply | null): void }
+interface Waiting { settle(reply: WorkshopReply | null): void; restart(): void }
 
-/** A worker that has not answered a request for this long is given up. */
+/** A worker that has not answered a request, or said that it is loading, for this long is given up. */
 const SILENT_MS = 30_000;
+/** A worker that said this recently that it is busy is loading a section. */
+const BUSY_MS = 10_000;
 
 export class TileWorkshop {
   private state: 'opening' | 'ready' | 'broken' = 'opening';
@@ -48,26 +58,42 @@ export class TileWorkshop {
   /** Tiles the page prepared itself, by the request that told the worker. */
   private readonly standing = new Map<string, number>();
   readonly counts = { read: 0, prepared: 0, here: 0 };
-  constructor(private readonly port: WorkshopPort, lengthM: number) {
+  private busyAtMs = -Infinity;
+  constructor(private readonly port: WorkshopPort) {
     port.onmessage = event => {
       const reply = event.data;
+      if (reply.type === 'busy' || reply.type === 'alive') {
+        if (reply.type === 'busy') this.busyAtMs = performance.now();
+        for (const entry of this.waiting.values()) entry.restart();
+        return;
+      }
       if (reply.type === 'ready') { if (this.state === 'opening') this.state = 'ready'; } else if (reply.type === 'broken') this.fail(reply.message);
       else this.waiting.get(reply.id)?.settle(reply);
     };
     port.onerror = event => { this.fail(event.message || 'The worker stopped'); };
-    port.postMessage({ type: 'open', lengthM });
+    port.postMessage({ type: 'open' });
   }
   /** Null where workers are unavailable or the device has little memory to spare for a second copy of the road data. */
-  static start(lengthM: number): TileWorkshop | null {
+  static start(): TileWorkshop | null {
     const memoryGb = typeof navigator === 'undefined' ? undefined : (navigator as { deviceMemory?: number }).deviceMemory;
     if (typeof Worker === 'undefined' || (memoryGb !== undefined && memoryGb < 3)) return null;
     try {
-      return new TileWorkshop(new Worker(new URL('./tile-workshop.worker.ts', import.meta.url), { type: 'module', name: 'road tiles' }) as unknown as WorkshopPort, lengthM);
+      return new TileWorkshop(new Worker(new URL('./tile-workshop.worker.ts', import.meta.url), { type: 'module', name: 'road tiles' }) as unknown as WorkshopPort);
     } catch (error) { console.warn('Road tiles are prepared on the page: no worker', error); return null; }
   }
   get ready(): boolean { return this.state === 'ready'; }
   get diagnostics() { return { state: this.state, waiting: this.waiting.size, ...this.counts }; }
 
+  /** Has the worker load the sections a tile is made from; false when the page has to do it. */
+  async load(tileId: string, signal: AbortSignal): Promise<boolean> { return (await this.ask('load', tileId, signal))?.type === 'done'; }
+  /** Tells the worker where the car is; false when the page has to look after the sections itself. */
+  near(progressM: number, speedMps: number, keep: boolean): boolean {
+    if (this.state !== 'ready') return false;
+    this.port.postMessage({ type: 'near', progressM, speedMps, keep });
+    return true;
+  }
+  /** Whether the worker is loading a section and getting on with it. */
+  get arriving(): boolean { return this.state === 'ready' && performance.now() - this.busyAtMs < BUSY_MS; }
   /** The tile's checked data without its raw surfaces, or null to read it on the page. */
   async read(tileId: string, signal: AbortSignal): Promise<NationalTileData | null> {
     const reply = await this.ask('read', tileId, signal);
@@ -101,7 +127,7 @@ export class TileWorkshop {
     this.standing.delete(tileId);
     if (this.state !== 'broken') this.port.postMessage({ type: 'release', id });
   }
-  private ask(type: 'read' | 'prepare', tileId: string, signal: AbortSignal): Promise<WorkshopReply | null> {
+  private ask(type: 'load' | 'read' | 'prepare', tileId: string, signal: AbortSignal): Promise<WorkshopReply | null> {
     if (signal.aborted) return Promise.reject(new DOMException('Tile preparation cancelled', 'AbortError'));
     if (this.state !== 'ready') return Promise.resolve(null);
     const id = this.nextId++;
@@ -112,13 +138,14 @@ export class TileWorkshop {
         this.port.postMessage({ type: 'release', id });
         reject(new DOMException('Tile preparation cancelled', 'AbortError'));
       };
-      const timer = setTimeout(() => { this.fail(`no answer for ${SILENT_MS / 1000} s`); }, SILENT_MS);
+      const watch = () => setTimeout(() => { this.fail(`no answer for ${SILENT_MS / 1000} s`); }, SILENT_MS);
+      let timer = watch();
       signal.addEventListener('abort', cancel, { once: true });
-      this.waiting.set(id, { settle: reply => {
+      this.waiting.set(id, { restart: () => { clearTimeout(timer); timer = watch(); }, settle: reply => {
         finish();
         if (reply?.type === 'failed') {
           // Keep the kind of failure: the coordinator repeats a download that failed for a passing reason.
-          reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
+          reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'SectionUnavailableError' ? new SectionUnavailableError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
         } else resolve(reply);
       } });
       this.port.postMessage({ type, id, tileId });

@@ -90,7 +90,7 @@ it.skipIf(!windowDir && !buildDir)('G03/G22 drives both approaches and the first
   const reframe = (tile: SurfaceTile, kind: 'road' | 'terrain') => {
     expect(tile).toMatchObject({kind: kind === 'road' ? 'offline-estimated-road-mesh-tile' : 'offline-mrdem-ground-patch',
       schemaVersion: 1, productionReady: false, roadSurfaceVerified: false, surface: {kind}});
-    const toRoute = new LocalFrame(tile.origin).transformTo(route.frame);
+    const toRoute = new LocalFrame(tile.origin).transformTo(route.packageFrame);
     const positions = new Float32Array(tile.surface.positions.length);
     for (let i = 0; i < positions.length; i += 3) {
       const p = toRoute.point({x: tile.surface.positions[i]!, y: tile.surface.positions[i + 1]!, z: tile.surface.positions[i + 2]!});

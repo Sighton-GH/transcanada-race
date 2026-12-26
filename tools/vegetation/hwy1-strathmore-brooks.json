@@ -1,0 +1,15 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-strathmore-brooks-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "prairie",
+  "stretches": [
+    {"fromM":0,"toM":21000,"left":"irrigated-cropland","right":"irrigated-cropland","region":"irrigated-plains","place":"Strathmore and the Western Irrigation District","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":21000,"toM":58000,"left":"mixed-grassland","right":"irrigated-cropland","region":"irrigated-plains","place":"Gleichen and Cluny, Siksika land north of the Bow River","evidence":"Modelled from the Moist Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":58000,"toM":86000,"left":"mixed-grassland","right":"mixed-grassland","region":"mixed-grassland","place":"Crowfoot Creek to Bassano","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":86000,"toM":138315,"left":"irrigated-cropland","right":"mixed-grassland","region":"irrigated-plains","place":"Eastern Irrigation District, Duchess to Brooks","evidence":"Modelled from the Mixed Grassland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

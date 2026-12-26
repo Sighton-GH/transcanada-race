@@ -1,0 +1,17 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-hearst-kapuskasing-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":32000,"left":"clay-belt-farmland","right":"clay-belt-farmland","region":"clay-belt","place":"Hearst, Hallebourg and Mattice","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":32000,"toM":66000,"left":"clay-belt-spruce","right":"clay-belt-spruce","region":"clay-belt","place":"Reesor and Opasatika","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":66000,"toM":90000,"left":"clay-belt-farmland","right":"clay-belt-spruce","region":"clay-belt","place":"Harty and Val Rita","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":90000,"toM":97311,"left":"clay-belt-spruce","right":"clay-belt-spruce","region":"clay-belt","place":"Approach to Kapuskasing","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":26197,"toM":26461,"name":"Missinaibi River at Mattice","halfWidthM":400,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-deep-river-arnprior-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":46000,"left":"petawawa-pine","right":"petawawa-pine","region":"ottawa-valley","place":"Deep River, Chalk River and the Petawawa sand plain","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":46000,"toM":72000,"left":"ottawa-valley-farmland","right":"ottawa-valley-mixed","region":"ottawa-valley","place":"Pembroke","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":72000,"toM":94000,"left":"ottawa-valley-farmland","right":"ottawa-valley-farmland","region":"ottawa-valley","place":"Muskrat Lake and Cobden","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":94000,"toM":104000,"left":"ottawa-valley-mixed","right":"ottawa-valley-mixed","region":"ottawa-valley","place":"Haley Station ridge","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":104000,"toM":138302,"left":"ottawa-valley-farmland","right":"ottawa-valley-mixed","region":"ottawa-valley","place":"Renfrew to Arnprior","evidence":"Modelled from the St. Laurent Lowlands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":37534,"toM":37648,"name":"Petawawa River","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":110298,"toM":110582,"name":"Bonnechere River at Renfrew","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":137242,"toM":137492,"name":"Madawaska River at Arnprior","halfWidthM":300,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

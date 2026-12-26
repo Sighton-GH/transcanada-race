@@ -1,0 +1,18 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-new-brunswick-perth-andover-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "east",
+  "stretches": [
+    {"fromM":0,"toM":24000,"left":"saint-john-valley-mixed","right":"saint-john-valley-mixed","region":"saint-john-valley","place":"Saint-Jacques and Edmundston","evidence":"Modelled from the Northern New Brunswick Uplands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":24000,"toM":82000,"left":"upper-saint-john-valley","right":"upper-saint-john-valley","region":"temiscouata","place":"St. Leonard and Grand Falls potato land","evidence":"Modelled from the Northern New Brunswick Uplands ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":82000,"toM":121280,"left":"saint-john-valley-mixed","right":"carleton-farmland","region":"saint-john-valley","place":"Aroostook and Perth-Andover","evidence":"Modelled from the Saint John River Valley ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":13318,"toM":13457,"name":"Madawaska River at Edmundston","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":76198,"toM":76589,"name":"Saint John River at Grand Falls","halfWidthM":500,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"},
+    {"fromM":105396,"toM":105840,"name":"Aroostook River","halfWidthM":450,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

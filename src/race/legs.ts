@@ -8,12 +8,14 @@
  * src/world/race-world.ts joins them, in road order, into one route in one shared frame
  * (`frameOrigin`). A section starts at its `joinOffsetM`, where its first point lies on the road
  * of the section before it, and ends where the next one starts: joined chainage is national
- * chainage up to Kamloops and stays within about 20 m of it beyond (each package's own length
- * drifts a little from the national chainage of its start). A new mapped section is a new
+ * chainage up to Kamloops and stays within about 20 m of it to Banff (each package's own length
+ * drifts a little from the national chainage of its start); beyond, the survey's figures differ by up
+ * to 1.2 km. A new mapped section is a new
  * leg at the end of the list, and it simply extends the stage: its finish becomes the race
  * finish, and the finish of the section before it becomes a place checkpoint.
  */
 import type { Geodetic } from '../world/geodesy';
+import { indexAt } from '../world/route-sections';
 import { HIGHWAY_1_LEGS } from './generated/highway-1-legs';
 
 export interface LegPlace {
@@ -36,6 +38,11 @@ export interface RaceLeg {
   /** divided: one carriageway each way (the Hope drive); two-way: one undivided road. */
   road: 'divided' | 'two-way';
   roadSpeedKmh: number;
+  /** Name of the road where it is not Highway 1 (Highway 17, Autoroute 20, Route 2). */
+  roadName?: string;
+  /** Where the road takes another name inside the leg (leg chainage, in order): Highway 17 becomes Highway 417 before Arnprior.
+   * `heading` where that road does not run the leg's way: Highway 17 leaves North Bay eastward, Highway 11 came south. */
+  roadChanges?: readonly { fromM: number; name: string; heading?: RaceLeg['heading'] }[];
   /** Chainage of the start grid when this leg was raced on its own (only the first leg's grid is used now). */
   gridM: number;
   lengthM: number; nationalChainageOffsetM: number;
@@ -75,8 +82,7 @@ export const RACE_SECTIONS: readonly RaceSection[] = raceSections();
 
 /** The section of the joined route at a chainage (a section's end belongs to the next one). */
 export function raceSectionAt(chainageM: number, sections: readonly RaceSection[] = RACE_SECTIONS): RaceSection {
-  for (let i = sections.length - 1; i > 0; i--) if (chainageM >= sections[i]!.startM) return sections[i]!;
-  return sections[0]!;
+  return sections[indexAt(sections, chainageM)]!;
 }
 
 /** A named checkpoint on the joined route. */
@@ -84,36 +90,50 @@ export interface RacePlace { id: string; name: string; area: string; startM: num
 /** The race finish on the joined route: the last section's line. */
 export interface RaceFinish { name: string; detail: string; chainageM: number; legId: string }
 
+/** What is worked out from a list of sections once: the HUD asks for it on every frame. */
+function once<T>(make: (sections: readonly RaceSection[]) => T): (sections?: readonly RaceSection[]) => T {
+  const made = new WeakMap<readonly RaceSection[], T>();
+  return (sections = RACE_SECTIONS) => { let value = made.get(sections); if (value === undefined) made.set(sections, value = make(sections)); return value; };
+}
 /** Every named place, in road order: each section's places and the finish of every section but the last. */
-export function racePlaces(sections: readonly RaceSection[] = RACE_SECTIONS): RacePlace[] {
+export const racePlaces = once((sections): readonly RacePlace[] => {
   const places: RacePlace[] = [];
   sections.forEach((section, i) => {
     for (const place of section.leg.places) places.push({ id: place.id, name: place.name, area: place.area, startM: section.offsetM + place.chainageM });
     if (i === sections.length - 1) return;
     // Where this section's finish was: Hope's Douglas Street line is the next section's start.
     const finish = section.leg.finish, at = finish.kind === 'line' ? section.offsetM + finish.chainageM : sections[i + 1]!.startM;
-    places.push({ id: slug(section.leg.to), name: finish.name, area: section.leg.region, startM: at });
+    // A provincial border is the first place of the province beyond it.
+    places.push({ id: slug(section.leg.to), name: finish.name, area: (/ border$/.test(finish.name) ? sections[i + 1]! : section).leg.region, startM: at });
   });
   for (let i = 1; i < places.length; i++) if (!(places[i]!.startM > places[i - 1]!.startM)) throw new Error('Race places must be in road order');
   return places;
-}
-function slug(name: string): string { return name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
+});
+function slug(name: string): string { return name.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 
-export function raceFinish(sections: readonly RaceSection[] = RACE_SECTIONS): RaceFinish {
+export const raceFinish = once((sections): RaceFinish => {
   const last = sections.at(-1)!, finish = last.leg.finish;
   if (finish.kind !== 'line') throw new Error('The last race section needs a line finish');
   return { name: finish.name, detail: finish.detail, chainageM: last.offsetM + finish.chainageM, legId: last.leg.id };
+});
+
+/** The road at a joined chainage: its name and the way it runs. */
+export function roadAt(chainageM: number, sections: readonly RaceSection[] = RACE_SECTIONS): { name: string; heading: RaceLeg['heading'] } {
+  const { leg, offsetM } = raceSectionAt(chainageM, sections), change = leg.roadChanges?.filter(other => offsetM + other.fromM <= chainageM).at(-1);
+  return { name: change?.name ?? leg.roadName ?? 'Highway 1', heading: change?.heading ?? leg.heading };
 }
+/** The name of the road at a joined chainage. */
+export function roadNameAt(chainageM: number, sections: readonly RaceSection[] = RACE_SECTIONS): string { return roadAt(chainageM, sections).name; }
 
 /** What the HUD shows: where the car is, what is next, and the objective. */
 export interface LegHud { eyebrow: string; place: string; objective: string; checkpoint: string }
 /** `nextIntervalM`: the next 10 km checkpoint, shown when it comes before the next place. */
 export function raceHud(progressM: number, finished = false, sections: readonly RaceSection[] = RACE_SECTIONS, nextIntervalM?: number): LegHud {
   const places = racePlaces(sections), finish = raceFinish(sections), section = raceSectionAt(progressM, sections);
-  const passed = places.filter(place => place.startM <= progressM).at(-1);
-  const ahead = places.find(place => place.startM > progressM);
+  const at = indexAt(places, progressM), reached = places[at]!.startM <= progressM;
+  const passed = reached ? places[at] : undefined, ahead = reached ? places[at + 1] : places[at];
   const km = (m: number) => (Math.max(0, m) / 1000).toFixed(1);
-  const road = `Highway 1 ${section.leg.heading}`;
+  const { name, heading } = roadAt(progressM, sections), road = `${name} ${heading}`;
   if (finished || progressM >= finish.chainageM) {
     return { eyebrow: finish.detail.toUpperCase(), place: finish.name, objective: `${finish.name} · Slowing to a stop past the line.`, checkpoint: `FINISH · ${finish.name.toUpperCase()}` };
   }

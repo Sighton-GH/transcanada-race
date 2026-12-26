@@ -1,13 +1,14 @@
-import { NationalStreamingCoordinator } from '../world/national-streaming';
+import { NationalStreamingCoordinator, unlessStopped } from '../world/national-streaming';
 import type { NationalDemand, NationalInstallationContext, NationalInstaller, NationalOccupiedSpan, NationalReadiness, NationalStagedTile, NationalStreamingOptions } from '../world/national-streaming';
 import { CHAPTER_SOURCE_BUDGET, HANDOFF_RETENTION_METRES, parseNationalManifest, type NationalManifest } from '../world/national-data';
 import type { NationalTileData, NationalTileDescriptor, PilotSurfaceKind } from '../world/national-data';
 import { LocalFrame, geodesicDistance } from '../world/geodesy';
+import { mapBack, mapInto, rigidFrame, type FrameLike } from '../world/drive-frame';
 import type { Geodetic, Vec3 } from '../world/geodesy';
 import { readBoundedBytes } from '../world/bounded-bytes';
-import type { WorldRoute } from '../world/route';
+import { WorldRoute } from '../world/route';
 import { corridorGradingSteps, corridorStrips, fitUv, reshapeCarriageway, routeUndivided } from '../world/corridor-grading';
-import { corridorGroundSteps, groundAcross, roadAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
+import { corridorGroundSteps, groundAcross, roadsAcrossAt, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
@@ -22,15 +23,15 @@ import { SurfaceSampler } from '../world/surface-sampler';
 import type { SolidTrunk } from './tree-colliders';
 import { loadOsmRoadside, type OsmRoadside } from '../world/osm-roadside';
 import { HOPE_HIGHWAY_1_OSM_ROADSIDE } from '../world/generated/hope-highway-1-osm-roadside';
-import { OSM_ROADSIDE_BY_ROUTE } from '../world/osm-roadside-routes';
+import { osmRoadsideFor } from '../world/osm-roadside-routes';
 import { buildingMeshes, tileBuildingSteps, type PlacedBuilding } from '../world/roadside-buildings';
 import { facadeSteps } from '../world/building-shapes';
 import { facadeBytes } from '../world/facade-mesh';
 import { roadSignsIn } from '../world/road-signs';
 import { signTileMeshes } from '../world/road-sign-meshes';
-import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
+import { blendIntoJoin, cutPast, eastmostLon, joinApron, loadedSections, joinStrips, moveIntoFrame, sectionTileReader, type PilotSection, type SectionSource, type SectionTile } from './race-section-tiles';
 import { JOIN_BLEND_M, joinOffset } from '../world/route-sections';
-import { sectionJoinBend } from '../world/race-world';
+import { pastSectionStart } from '../world/section-join-bend';
 import { groundCoverGroups } from '../world/ground-cover';
 import type { TileWorkshop } from './tile-workshop';
 import { surfacePieces } from './surface-pieces';
@@ -172,7 +173,7 @@ async function fetchPilotManifest(signal: AbortSignal, fetcher: typeof fetch): P
   assertActive(signal);
   try { return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); } catch { throw new Error('Malformed streaming pilot manifest JSON'); }
 }
-function validatePilotManifest(value: unknown, route: WorldRoute, routeHash: string, terrainHash: string, coverageMode: PilotCoverageMode): void {
+export function validatePilotManifest(value: unknown, route: WorldRoute, routeHash: string, terrainHash: string, coverageMode: PilotCoverageMode): void {
   const manifest = record(value, 'streaming pilot manifest');
   if (manifest.kind !== 'development-national-world-manifest' || manifest.pilotMeshSchema !== 2 || manifest.canonicalLengthMetres !== route.length || manifest.pilotRouteSha256 !== routeHash || manifest.pilotTerrainSha256 !== terrainHash) throw new Error('Streaming pilot manifest does not match this development route and terrain');
   if (route.data.nationalChainageOffsetMetres !== undefined && route.data.nationalChainageOffsetMetres !== manifest.nationalChainageOffsetMetres) throw new Error('Streaming pilot manifest does not match this national chainage offset');
@@ -236,7 +237,7 @@ function checkChapterTile(tile: Readonly<NationalTileData>, route: WorldRoute): 
 interface GroundBeside {
   neighbours?: readonly GroundNeighbour[];
   /** Another section's package goes on before / after this tile; the ground stops at the join (own chainage). */
-  joins?: { before?: boolean; after?: boolean }; fromM?: number; toM?: number;
+  joins?: CorridorGroundInput['joins']; fromM?: number; toM?: number;
   /** Height of that section's ground, in this tile's own frame, where it is already installed. */
   across?: CorridorGroundInput['across'];
   roadsAcross?: CorridorGroundInput['roadsAcross'];
@@ -346,7 +347,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   const rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],
-    ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage]).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
+    ...[...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage]), ...made.water].map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
   for (const [kind, surface, visualOnly] of runtime) {
     if (!surface.indices.length || leases.some(lease => lease.kind === kind)) continue;
@@ -358,7 +359,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
 }
 
 /** Water under bridges (water-crossings.ts) and rivers beside the road (canyon-scenery.ts), one surface per tone. */
-function waterSurfacesOfTile(route: WorldRoute, crossings: readonly WaterCrossing[], frame: LocalFrame, anchor: Vec3, interval: readonly [number, number]): Array<{ tone: string; positions: Float32Array; indices: Uint32Array; uvs: number[] }> {
+function waterSurfacesOfTile(route: WorldRoute, crossings: readonly WaterCrossing[], frame: FrameLike, anchor: Vec3, interval: readonly [number, number]): Array<{ tone: string; positions: Float32Array; indices: Uint32Array; uvs: number[] }> {
   const scenery = sceneryFor(route.id);
   const all = [...waterSurfacesForTile(crossings, interval, route, frame, anchor), ...(scenery ? riverSurfacesForTile(scenery, route, frame, anchor, interval) : [])];
   const byTone = new Map<string, { positions: Float32Array; indices: Uint32Array; uvs: number[] }>();
@@ -439,7 +440,7 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
  * modelled planting and no buildings, and is reported once.
  */
 export async function roadsideFor(route: WorldRoute, worldFetch: typeof fetch): Promise<OsmRoadside | null> {
-  const index = OSM_ROADSIDE_BY_ROUTE[route.id];
+  const index = osmRoadsideFor(route.id);
   if (!index?.available || (route.id === HOPE_HIGHWAY_1_OSM_ROADSIDE.routeId && !route.endsAtHope)) return null;
   try { return await loadOsmRoadside(index, worldFetch); } catch (error) {
     console.warn('OpenStreetMap roadside file unavailable; drawing the modelled planting without buildings', error);
@@ -534,11 +535,13 @@ export function roadMemory(device: { deviceMemory?: number; maxTouchPoints?: num
   const small = (device?.deviceMemory !== undefined && device.deviceMemory <= 4) || (coarse && (device?.maxTouchPoints ?? 0) > 0);
   return small ? { tiles: 4, installedBytes: 160 * 1024 ** 2 } : { tiles: 6, installedBytes: 256 * 1024 ** 2 };
 }
-type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[], startWorkshop?: () => TileWorkshop | null];
+type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode?: PilotCoverageMode, chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading, worldFetch?: typeof fetch, sections?: readonly PilotSection[] | SectionSource, startWorkshop?: () => TileWorkshop | null];
+/** What streaming a joined race route asks of the route itself; everything else is asked of a tile's own section. */
+export interface JoinedRoad { readonly length: number; readonly frame: FrameLike; readonly sections: { readonly length: number } }
 /** What the tile worker needs of the installer (tile-workshop-host.ts). */
 export interface WorkshopParts {
   installer: NationalInstaller;
-  frame: LocalFrame;
+  frame: FrameLike;
   descriptors: ReadonlyMap<string, Readonly<NationalTileDescriptor>>;
   readTile(descriptor: Readonly<NationalTileDescriptor>, signal: AbortSignal): Promise<Readonly<NationalTileData>>;
 }
@@ -556,20 +559,22 @@ export class WorldStreamingPilot {
     readonly seamM: number,
     private readonly counts: InstallationCounts,
     private readonly tileWorkshop: TileWorkshop | null,
+    private readonly sections: SectionSource | null,
+    private readonly sectionsReady: (tileId: string, signal: AbortSignal) => Promise<void>,
   ) {}
 
   static install(...args: InstallArguments): Promise<WorldStreamingPilot> {
     return WorldStreamingPilot.build(null, ...args) as Promise<WorldStreamingPilot>;
   }
   /** The same installer over a joined race route's packages, without a streaming window of its own: the tile worker's. */
-  static workshop(route: WorldRoute, physics: PhysicsWorld, renderer: PilotRenderer, sections: readonly PilotSection[]): Promise<WorkshopParts> {
-    return WorldStreamingPilot.build(parts => parts, route, '', '', physics, renderer, new AbortController().signal, undefined, 'handoff', undefined, {}, undefined, sections) as Promise<WorkshopParts>;
+  static workshop(road: JoinedRoad, physics: PhysicsWorld, renderer: PilotRenderer, sections: readonly PilotSection[] | SectionSource): Promise<WorkshopParts> {
+    return WorldStreamingPilot.build(parts => parts, road, '', '', physics, renderer, new AbortController().signal, undefined, 'handoff', undefined, {}, undefined, sections) as Promise<WorkshopParts>;
   }
-  private static async build(adopt: ((parts: WorkshopParts) => WorkshopParts) | null, route: WorldRoute, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading,
+  private static async build(adopt: ((parts: WorkshopParts) => WorkshopParts) | null, whole: JoinedRoad, routeHash: string, terrainHash: string, physics: PhysicsWorld, renderer: PilotRenderer, signal: AbortSignal, startupMark?: (phase: string) => void, coverageMode: PilotCoverageMode = 'fixed', chapterIndex?: Readonly<NationalManifest>, grading?: PilotGrading,
     /** Reads `/world/...` (a race leg maps it onto its own folder, see legWorldFetch). */
     worldFetch: typeof fetch = (input, init) => fetch(input, init),
-    /** A joined race route (route.sections): each section's package, read from its own folder. */
-    sections?: readonly PilotSection[],
+    /** A joined race route (route.sections): each section's package, all in memory or loaded as they are needed. */
+    sections?: readonly PilotSection[] | SectionSource,
     /** Prepares tiles off the page once the first road is in (tile-workshop.ts). */
     startWorkshop?: () => TileWorkshop | null): Promise<WorldStreamingPilot | WorkshopParts> {
     assertActive(signal);
@@ -579,28 +584,35 @@ export class WorldStreamingPilot {
       try { coordinator.dispose(); } catch (error) { console.warn('Streaming pilot startup disposal failed', error); }
     };
     signal.addEventListener('abort', abortStartup, { once: true });
+    /** A single package is prepared with its whole route; a joined race route's tiles with their own section's. */
+    const single = (): WorldRoute => { if (whole instanceof WorldRoute) return whole; throw new Error('A single world package streams with its own route'); };
     try {
       let manifest: Readonly<NationalManifest>;
-      let sectionTiles: Map<string, SectionTile> | undefined;
+      let source: SectionSource | undefined;
       const localTiles = new WeakMap<object, { tile: Readonly<NationalTileData>; source: SectionTile }>();
-      if (sections?.length) {
-        if (chapterIndex || coverageMode !== 'handoff' || sections.length !== route.sections.length) throw new Error('A joined race route streams every section in handoff mode');
-        const manifests: Readonly<NationalManifest>[] = [];
-        for (const section of sections) {
+      if (sections && !Array.isArray(sections)) {
+        source = sections as SectionSource;
+      } else if (Array.isArray(sections) && sections.length) {
+        const all = sections as readonly PilotSection[], manifests: Readonly<NationalManifest>[] = [];
+        for (const section of all) {
           const value = await fetchPilotManifest(signal, section.fetch);
           validatePilotManifest(value, section.route, section.routeSha256, section.terrainSha256, coverageMode);
           manifests.push(parseNationalManifest(value));
         }
-        ({ manifest, tiles: sectionTiles } = joinedManifest(sections, manifests, route.length));
+        source = loadedSections(all, manifests, whole.length, section => roadsideFor(section.route, section.fetch));
+      }
+      if (source) {
+        if (chapterIndex || coverageMode !== 'handoff' || source.places.length !== whole.sections.length) throw new Error('A joined race route streams every section in handoff mode');
+        manifest = source.manifest;
       } else if (chapterIndex) {
         manifest = parseNationalManifest(chapterIndex);
-        if (coverageMode !== 'handoff' || !route.data.chapterFinish || !manifest.chapter ||
+        if (coverageMode !== 'handoff' || !single().data.chapterFinish || !manifest.chapter ||
             manifest.chapter.routeSha256 !== routeHash || manifest.chapter.terrainSha256 !== terrainHash ||
-            manifest.canonicalLengthMetres !== route.length) throw new Error('Hope installation requires matching streamed coverage');
+            manifest.canonicalLengthMetres !== whole.length) throw new Error('Hope installation requires matching streamed coverage');
       } else {
-        if (route.data.chapterFinish) throw new Error('Hope cannot use development collision');
+        if (single().data.chapterFinish) throw new Error('Hope cannot use development collision');
         const manifestValue = await fetchPilotManifest(signal, worldFetch);
-        validatePilotManifest(manifestValue, route, routeHash, terrainHash, coverageMode);
+        validatePilotManifest(manifestValue, single(), routeHash, terrainHash, coverageMode);
         manifest = parseNationalManifest(manifestValue);
         if (manifest.kind !== 'development-national-world-manifest') throw new Error('Streaming pilot manifest kind changed during validation');
       }
@@ -613,9 +625,8 @@ export class WorldStreamingPilot {
       const counts: InstallationCounts = { peakInstalledTiles: 0 };
       const meshOrigins = new Map<string, Geodetic>();
       const rendererRef: { current: PilotRenderer | null } = { current: renderer };
-      const roadside = roadsideFor(route, worldFetch);
       // A joined race route reads each section's roadside file from that section's folder.
-      const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
+      const roadside = source ? null : roadsideFor(single(), worldFetch);
       let workshop: TileWorkshop | null = null;
       /** The last step of an installation: everything a prepared tile puts into the world, held back until its commit. */
       const stageTile = async (tile: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, leases: PilotSurfaceLease[], trunks: SolidTrunk[], residentBytes: number, context: NationalInstallationContext,
@@ -743,56 +754,63 @@ export class WorldStreamingPilot {
         };
         return stage;
       };
-      const readHere = sectionTiles ? sectionTileReader(sectionTiles, localTiles) : undefined;
-      const installer: NationalInstaller = {
-        prepare: async (tile, context) => {
-          assertActive(signal);
-          assertActive(context.signal);
-          const descriptor = descriptors.get(tile.id);
-          if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
-          const made = await workshop?.prepare(tile.id, context.signal);
-          if (made) {
-            const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
-              accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
-            try { assertActive(signal); assertActive(context.signal); } catch (error) { made.release(); throw error; }
-            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0), context, undefined, undefined, made.release);
-          }
+      const readHere = source ? sectionTileReader(source, localTiles) : undefined;
+      const here = {
+        /** Prepares a tile in this thread. `letGo` lets go of what it is made from, once it leaves the road. */
+        prepare: async (tile: Readonly<NationalTileData>, descriptor: Readonly<NationalTileDescriptor>, context: NationalInstallationContext, letGo: () => void): Promise<NationalStagedTile> => {
           // Read by the worker, which then could not prepare it: read again here, with its raw surfaces.
           if (readHere && !localTiles.has(tile)) tile = await readHere(descriptor, manifest, '', { signal: context.signal });
           startupMark?.(`tile:${tile.id}:mesh:begin`);
-          if (chapterIndex) checkChapterTile(tile, route);
+          if (chapterIndex) checkChapterTile(tile, single());
           const markPreparation = startupMark ? (phase: string) => startupMark(`tile:${tile.id}:mesh:${phase}`) : undefined;
           // A joined race route prepares each tile as its own package would, in its package's frame.
-          const own = sectionTiles ? localTiles.get(tile) : undefined;
-          if (sectionTiles && !own) throw new Error(`Race route tile was not read from its section: ${tile.id}`);
-          const ownRoute = own?.source.section.route ?? route, ownFrame = own ? ownRoute.frame : context.frame;
+          const own = source ? localTiles.get(tile) : undefined;
+          if (source && !own) throw new Error(`Race route tile was not read from its section: ${tile.id}`);
+          const ownRoute = own?.source.section.route ?? single(), ownFrame = own ? ownRoute.packageFrame : rigidFrame(context.frame);
           const ownGrading = own ? (own.source.section.grading ?? grading) : grading;
-          const section_ = own?.source.section, sectionAt = section_ ? sections!.indexOf(section_) : 0;
-          const beside: GroundBeside = { neighbours: [...groundOfTiles.values()] };
+          const section_ = own?.source.section, sectionAt = own?.source.index ?? 0;
+          const beside: GroundBeside = {};
           if (section_) {
-            const next = sections![sectionAt + 1], previous = sections![sectionAt - 1], toOwn = context.frame.transformTo(ownFrame);
+            const isFirst = sectionAt === 0, isLast = sectionAt === source!.places.length - 1;
+            beside.joins = { before: !isFirst && tile.startChainage <= section_.startM + 1e-6, after: !isLast && tile.endChainage >= section_.endM - 1e-6 };
+            const next = beside.joins.after ? await source!.section(sectionAt + 1) : undefined, previous = beside.joins.before ? await source!.section(sectionAt - 1) : undefined;
+            assertActive(signal);
+            assertActive(context.signal);
+            // Beyond Banff the two sections' ground meets out to the sides as well, where the road turns at the join.
+            const wideBefore = beside.joins.before && !!ownRoute.data.corridor, wideAfter = beside.joins.after && !!next!.route.data.corridor;
+            if (wideBefore || wideAfter) beside.joins.wide = true;
+            if (wideAfter) {
+              const past = pastSectionStart(next!.route, section_.endM - next!.offsetM, source!.joinBend(sectionAt + 1)), to = ownFrame.transformTo(next!.route.packageFrame), { y } = ownRoute.sample(section_.endM - section_.offsetM);
+              beside.joins.pastNext = (x, z) => { const p = to.point({ x, y, z }); return past(p.x, p.z); };
+            }
+            // The other section's ground stands where its own tile was moved to; back the way it came.
+            const toOwn = (placed: NonNullable<GroundNeighbour['placed']>) => mapBack(context.frame, ownFrame, placed.eastmostLon);
             const placedAt = (of: PilotSection | undefined, atM: number) => of && [...groundOfTiles.values()].find(g => g.route === of.route && g.placed && Math.abs(g.interval[atM === of.startM ? 0 : 1] + of.offsetM - atM) < 1)?.placed;
             beside.fromM = section_.startM - section_.offsetM;
-            if (next) beside.toM = section_.endM - section_.offsetM;
-            beside.joins = { before: !!previous && tile.startChainage <= section_.startM + 1e-6, after: !!next && tile.endChainage >= section_.endM - 1e-6 };
+            if (!isLast) beside.toM = section_.endM - section_.offsetM;
             // The start of a section is bent onto the end of the one before it (blendIntoJoin).
-            const bend = (from: PilotSection, to: PilotSection) => { const join = sectionJoinBend(from.route, to.startM - from.offsetM, to.route, to.startM - to.offsetM); return (p: { x: number; z: number }, chainage: number, lateral = 0, heading = 0) => joinOffset(join, p, chainage, lateral, heading); };
+            const bend = (to: number) => { const join = source!.joinBend(to)!; return (p: { x: number; z: number }, chainage: number, lateral = 0, heading = 0) => joinOffset(join, p, chainage, lateral, heading); };
             const moved = (p: Vec3, d: Vec3): Vec3 => ({ x: p.x + d.x, y: p.y + d.y, z: p.z + d.z });
             beside.roadsAcross = [
-              ...(beside.joins.before ? [roadAcross(previous!.route, section_.startM - previous!.offsetM - 80, section_.startM - previous!.offsetM, previous!.route.frame.transformTo(ownFrame))] : []),
-              ...(beside.joins.after ? [roadAcross(next!.route, section_.endM - next!.offsetM, section_.endM - next!.offsetM + 80, next!.route.frame.transformTo(ownFrame), (p, s) => moved(p, bend(section_, next!)(p, s)))] : []),
+              ...(beside.joins.before ? roadsAcrossAt(previous!.route, section_.startM - previous!.offsetM - 80, section_.startM - previous!.offsetM, previous!.route.packageFrame.transformTo(ownFrame)) : []),
+              ...(beside.joins.after ? roadsAcrossAt(next!.route, section_.endM - next!.offsetM, section_.endM - next!.offsetM + 80, next!.route.packageFrame.transformTo(ownFrame), (p, s, lateral, heading) => moved(p, bend(sectionAt + 1)(p, s, lateral, heading))) : []),
             ];
             const back = beside.joins.before ? placedAt(previous, section_.startM) : undefined, on = beside.joins.after ? placedAt(next, section_.endM) : undefined;
             /** On the other section's side of the join. */
             const beyond = (of: PilotSection, atM: number, sign: 1 | -1) => {
-              const own = ownRoute.sample(atM - section_.offsetM), to = ownFrame.transformTo(of.route.frame), at = atM - of.offsetM;
+              const own = ownRoute.sample(atM - section_.offsetM), to = ownFrame.transformTo(of.route.packageFrame), at = atM - of.offsetM;
               return (x: number, z: number) => { const p = to.point({ x, y: own.y, z }); return (of.route.project(p.x, p.z, at, 1200).chainage - at) * sign > .5; };
             };
             if (back) {
-              const at = bend(previous!, section_);
-              beside.across = { before: groundAcross(back, toOwn, beyond(previous!, section_.startM, -1), (x, z) => { const p = ownRoute.project(x, z, JOIN_BLEND_M / 2, JOIN_BLEND_M + 1500); return p.chainage < JOIN_BLEND_M ? at({ x, z }, p.chainage, p.lateral, p.sample.heading) : undefined; }) };
-            } else if (on) beside.across = { after: groundAcross(on, toOwn, beyond(next!, section_.endM, 1)) };
+              const at = bend(sectionAt);
+              const theirs = beyond(previous!, section_.startM, -1), pastStart = wideBefore ? pastSectionStart(ownRoute, section_.startM - section_.offsetM) : undefined;
+              beside.across = { before: groundAcross(back, toOwn(back), pastStart ? (x, z, fromX, fromZ) => theirs(x, z) || pastStart(fromX, fromZ) < 0 : theirs, (x, z) => { const p = ownRoute.project(x, z, JOIN_BLEND_M / 2, JOIN_BLEND_M + 1500); return p.chainage < JOIN_BLEND_M ? at({ x, z }, p.chainage, p.lateral, p.sample.heading) : undefined; }) };
+            } else if (on) {
+              const theirs = beyond(next!, section_.endM, 1), past = beside.joins.pastNext;
+              beside.across = { after: groundAcross(on, toOwn(on), past ? (x, z, fromX, fromZ) => theirs(x, z) || past(fromX, fromZ) > .5 : theirs) };
+            }
           }
+          beside.neighbours = [...groundOfTiles.values()];
           const steps = prepareSurfaces(own?.tile ?? tile, ownFrame, ownRoute, ownGrading, markPreparation, beside);
           const canYield = !!grading && typeof window !== 'undefined';
           let sliceStart = canYield ? performance.now() : 0;
@@ -817,13 +835,13 @@ export class WorldStreamingPilot {
           if (own) {
             const { section } = own.source, local = own.tile;
             // A package that runs on past the next section's start (Hope's Water Avenue run-out) is cut at the join.
-            if (section.endM < route.length && local.endChainage > section.endM - section.offsetM + 1e-6)
+            if (section.endM < whole.length && local.endChainage > section.endM - section.offsetM + 1e-6)
               // Keep half a mesh row past the join, so the two packages' pavements overlap there instead of leaving a gap.
               leases = cutPast(leases, ownRoute, section.endM - section.offsetM + JOIN_OVERLAP_M, local.endChainage);
             const ground = leases.find(l => l.kind === 'terrain');
             const scenery = sceneryFor(ownRoute.id);
-            if (scenery && ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage]) };
-            const osm = await (sectionRoadside.get(section) ?? Promise.resolve(null));
+            if (scenery && ground) ground.mesh = { ...ground.mesh, groundCover: groundCoverGroups(scenery, ownRoute, ground.mesh.positions, ground.mesh.indices, ground.anchor, [local.startChainage, local.endChainage], vegetationForRoute(ownRoute)) };
+            const osm = await source!.roadside(own.source.index);
             assertActive(signal);
             assertActive(context.signal);
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
@@ -834,22 +852,28 @@ export class WorldStreamingPilot {
             }
             placeTerrainSigns(ownRoute, leases);
             trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true);
-            const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
+            const road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).
-            const joinBend = before ? sectionJoinBend(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
+            const joinBend = source!.joinBend(own.source.index);
             if (joinBend && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinBend);
-            trunks = moveIntoFrame(leases, trunks, ownFrame.transformTo(context.frame));
-            if (ground && madeGround) madeGround.placed = { positions: ground.mesh.positions, indices: ground.mesh.indices, anchor: ground.anchor };
-            if (before && road && local.startChainage <= section.startM - section.offsetM + 1e-6) {
+            const east = eastmostLon(leases, ownFrame), toFrame = mapInto(ownFrame, context.frame, east);
+            trunks = moveIntoFrame(leases, trunks, toFrame);
+            if (ground && madeGround) madeGround.placed = { positions: ground.mesh.positions, indices: ground.mesh.indices, anchor: ground.anchor, eastmostLon: east };
+            if (own.source.index > 0 && road && local.startChainage <= section.startM - section.offsetM + 1e-6) {
               // The first tile of a section carries an apron under the join with the section before it.
-              const apron = joinApron({ route: before.route, atM: Math.min(before.route.length, section.startM - before.offsetM), toFrame: before.route.frame.transformTo(context.frame) },
-                { route: ownRoute, atM: section.startM - section.offsetM, toFrame: ownFrame.transformTo(context.frame), bend: joinBend }, road.anchor, road.mesh);
-              const base = road.mesh.positions.length / 3, positions = new Float32Array(road.mesh.positions.length + apron.positions.length);
-              positions.set(road.mesh.positions); positions.set(apron.positions, road.mesh.positions.length);
-              const indices = new Uint32Array(road.mesh.indices.length + apron.indices.length);
-              indices.set(road.mesh.indices); indices.set(Array.from(apron.indices, i => i + base), road.mesh.indices.length);
-              road.mesh = { ...road.mesh, positions, indices };
-              road.uvs = [...road.uvs, ...apron.uvs];
+              const before = await source!.section(own.source.index - 1);
+              const beforeM = Math.min(before.route.length, section.startM - before.offsetM);
+              const apron = joinApron({ route: before.route, atM: beforeM, toFrame: mapInto(before.route.packageFrame, context.frame, before.route.sample(beforeM).lon) },
+                { route: ownRoute, atM: section.startM - section.offsetM, toFrame, bend: joinBend }, road.anchor, road.mesh);
+              const strips = joinBend && ownRoute.data.corridor ? joinStrips({ route: ownRoute, atM: section.startM - section.offsetM, toFrame, bend: joinBend }, road.anchor, road.mesh) : [];
+              for (const piece of [apron, ...strips]) {
+                const base = road.mesh.positions.length / 3, positions = new Float32Array(road.mesh.positions.length + piece.positions.length);
+                positions.set(road.mesh.positions); positions.set(piece.positions, road.mesh.positions.length);
+                const indices = new Uint32Array(road.mesh.indices.length + piece.indices.length);
+                indices.set(road.mesh.indices); indices.set(Array.from(piece.indices, i => i + base), road.mesh.indices.length);
+                road.mesh = { ...road.mesh, positions, indices };
+                road.uvs = [...road.uvs, ...piece.uvs];
+              }
             }
             for (const lease of leases) {
               if (lease.mesh.interval) lease.mesh = { ...lease.mesh, interval: [tile.startChainage, tile.endChainage] };
@@ -861,14 +885,14 @@ export class WorldStreamingPilot {
             const osm = await roadside;
             assertActive(signal);
             assertActive(context.signal);
-            const buildings = await placeTerrainBuildings(route, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
+            const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');
               await yieldForPresentation(context.signal);
               assertActive(signal);
             }
-            placeTerrainSigns(route, leases);
-            trunks = plantTerrainTrees(route, leases, grading, osm, buildings);
+            placeTerrainSigns(ownRoute, leases);
+            trunks = plantTerrainTrees(ownRoute, leases, grading, osm, buildings);
           }
           startupMark?.(`tile:${tile.id}:mesh:end`);
           let residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
@@ -911,28 +935,51 @@ export class WorldStreamingPilot {
             for (const id of groundOfTiles.keys()) { if (groundOfTiles.size <= 8) break; groundOfTiles.delete(id); }
           }
           workshop?.stand(tile.id);
+          const id = tile.id;
           return stageTile(tile, descriptor, leases, trunks, residentBytes, context, railPartitions, roadMarkings,
-            () => { if (madeGround && groundOfTiles.get(tile.id) === madeGround) groundOfTiles.delete(tile.id); workshop?.leave(tile.id); });
+            () => { if (madeGround && groundOfTiles.get(id) === madeGround) groundOfTiles.delete(id); workshop?.leave(id); letGo(); });
+        },
+      };
+      const installer: NationalInstaller = {
+        prepare: async (tile, context) => {
+          assertActive(signal);
+          assertActive(context.signal);
+          const descriptor = descriptors.get(tile.id);
+          if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
+          const made = await workshop?.prepare(tile.id, context.signal);
+          if (made) {
+            const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
+              accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
+            try { assertActive(signal); assertActive(context.signal); } catch (error) { made.release(); throw error; }
+            return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0), context, undefined, undefined, made.release);
+          }
+          // The sections it is made from stay in memory until it leaves the road: the ground beside it joins its own.
+          const letGo = source?.hold(tile.id) ?? (() => undefined);
+          try { return await here.prepare(tile, descriptor, context, letGo); } catch (error) { letGo(); throw error; }
         },
       };
       if (adopt) {
         if (!readHere) throw new Error('The tile workshop prepares the tiles of a joined race route');
-        return adopt({ installer, frame: route.frame, descriptors, readTile: (descriptor, stop) => readHere(descriptor, manifest, '', { signal: stop }) });
+        return adopt({ installer, frame: whole.frame, descriptors, readTile: (descriptor, stop) => readHere(descriptor, manifest, '', { signal: stop }) });
       }
       assertActive(signal);
       renderer.useStreamedSurfaces();
       assertActive(signal);
+      const sectionsReady = async (tileId: string, stop: AbortSignal) => { if (source && !await workshop?.load(tileId, stop)) await unlessStopped(source.ready(tileId), stop); };
       const options: NationalStreamingOptions = {
-        origin: route.frame.origin,
+        origin: whole.frame.origin,
+        frame: whole.frame,
         resolveUrl: tile => '/' + tile.path,
         fetcher: (url, init) => worldFetch(url, { ...init, redirect: 'error', mode: 'same-origin' }),
-        ...(readHere ? { readTile: async (descriptor, from, url, read) => await workshop?.read(descriptor.id, read.signal) ?? readHere(descriptor, from, url, read), sectionJoins: route.sections.slice(1).map(section => section.startM) } : {}),
+        ...(readHere ? { readTile: async (descriptor, from, url, read) => await workshop?.read(descriptor.id, read.signal) ?? readHere(descriptor, from, url, read), sectionJoins: source!.places.slice(1).map(section => section.startM),
+          // The tile's section first, in the worker or here, however long that takes: only the tile's own download has a time limit.
+          ready: (descriptor: Readonly<NationalTileDescriptor>, stop: AbortSignal) => sectionsReady(descriptor.id, stop) } : {}),
         installer,
         allowDevelopmentPilot: !chapterIndex,
         // Hand-offs can include a trailing actor, the player and multiple
         // forward tiles. Keep the byte budgets enforced independently.
         maximumResidentTiles: coverageMode === 'handoff' ? roadMemory().tiles : 2,
-        retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : route.length,
+        retentionMetres: coverageMode === 'handoff' ? HANDOFF_RETENTION_METRES : whole.length,
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
         installedBudgetBytes: roadMemory().installedBytes,
         // Room for four installed tiles while a fifth is staged under its per-tile bound.
@@ -952,7 +999,7 @@ export class WorldStreamingPilot {
       workshop = startWorkshop?.() ?? null;
       for (const id of committedTileIds) workshop?.stand(id);
       if (workshop) { const started = workshop; signal.addEventListener('abort', () => { started.dispose(); }, { once: true }); }
-      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage, counts, workshop);
+      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage, counts, workshop, source ?? null, sectionsReady);
     } catch (error) {
       signal.removeEventListener('abort', abortStartup);
       let cleanupError: unknown;
@@ -1000,8 +1047,19 @@ export class WorldStreamingPilot {
   }
   tileIdAt(chainage: number): string {
     if (!Number.isFinite(chainage)) return '';
-    return (this.descriptors.find(tile => chainage >= tile.startChainage && chainage < tile.endChainage) ?? this.descriptors.at(-1))?.id ?? '';
+    const tiles = this.descriptors;
+    let low = 0, high = tiles.length;
+    while (low < high) { const mid = (low + high) >>> 1; if (tiles[mid]!.endChainage <= chainage) low = mid + 1; else high = mid; }
+    return (tiles[low] && chainage >= tiles[low]!.startChainage ? tiles[low] : tiles.at(-1))?.id ?? '';
   }
+  /** Where the car is, about once a second: loads the sections it reaches soon and, unless `keep`, drops those it has left. */
+  near(progressM: number, speedMps: number, keep = false): void {
+    if (this.tileWorkshop?.near(progressM, speedMps, keep)) { if (!keep) this.sections?.trim?.(progressM); } else this.sections?.near?.(progressM, speedMps, keep);
+  }
+  /** Whether a section of the road is being downloaded and getting on: worth waiting for however long it takes. */
+  get sectionArriving(): boolean { return !!this.sections?.arriving || !!this.tileWorkshop?.arriving; }
+  /** Resolves once the section at a chainage is loaded, so that a drive can be put there. */
+  loadSectionsAt(chainage: number, signal: AbortSignal): Promise<void> { return this.sectionsReady(this.tileIdAt(chainage), signal); }
   diagnostics(chainage: number) {
     const ids = this.coordinator.installedIds;
     return { ids, seamM: this.seamM, currentTileId: this.tileIdAt(chainage), meshOrigins: ids.map(id => ({...this.meshOrigins.get(id)!})), ...this.counts, workshop: this.tileWorkshop?.diagnostics ?? null, overBudgetBytes: this.coordinator.overBudgetBytes };

@@ -8,7 +8,8 @@
  * water under the Hope route's bridges (water-crossings.ts). The ribbon starts just beyond
  * the shoulder and never reaches across the road except under a bridge (side 0). Visual only.
  */
-import type { LocalFrame, Vec3 } from './geodesy';
+import type { FrameLike } from './drive-frame';
+import type { Vec3 } from './geodesy';
 import { HWY1_HOPE_CACHE_CREEK_SCENERY } from './generated/hwy1-hope-cache-creek-scenery';
 import { HWY1_KAMLOOPS_SALMON_ARM_SCENERY } from './generated/hwy1-kamloops-salmon-arm-scenery';
 import { HWY1_SALMON_ARM_REVELSTOKE_SCENERY } from './generated/hwy1-salmon-arm-revelstoke-scenery';
@@ -16,6 +17,7 @@ import { HWY1_REVELSTOKE_GOLDEN_SCENERY } from './generated/hwy1-revelstoke-gold
 import { HWY1_GOLDEN_BANFF_SCENERY } from './generated/hwy1-golden-banff-scenery';
 import type { WorldRoute } from './route';
 import type { GroundZone, RiverRun, RiverTone, ScenerySpec } from './scenery-spec';
+import { sectionScenery } from './section-registry';
 
 /** Scenery of the Highway 1 legs beyond Hope, by route id. */
 export const ROUTE_SCENERY: Readonly<Record<string, ScenerySpec>> = {
@@ -25,7 +27,8 @@ export const ROUTE_SCENERY: Readonly<Record<string, ScenerySpec>> = {
   [HWY1_REVELSTOKE_GOLDEN_SCENERY.routeId]: HWY1_REVELSTOKE_GOLDEN_SCENERY,
   [HWY1_GOLDEN_BANFF_SCENERY.routeId]: HWY1_GOLDEN_BANFF_SCENERY,
 };
-export function sceneryFor(routeId: string): ScenerySpec | undefined { return ROUTE_SCENERY[routeId]; }
+/** Scenery of a route: one of the above, or that of a section beyond Banff once its package is loaded. */
+export function sceneryFor(routeId: string): ScenerySpec | undefined { return ROUTE_SCENERY[routeId] ?? sectionScenery(routeId); }
 
 /** Ribbon rows along the road, metres. */
 export const RIVER_ROW_M = 30;
@@ -79,7 +82,7 @@ export function riverLevelAt(spec: ScenerySpec, chainage: number): RiverLevel | 
 }
 
 /** Local height of a level (ellipsoidal metres) at a local point. */
-function levelY(frame: LocalFrame, x: number, nearY: number, z: number, heightM: number): number {
+function levelY(frame: FrameLike, x: number, nearY: number, z: number, heightM: number): number {
   const g = frame.toGlobal({ x, y: nearY, z });
   return frame.toLocal({ lat: g.lat, lon: g.lon, height: heightM }).y;
 }
@@ -109,7 +112,7 @@ export interface RiverSurface { tone: RiverTone; positions: Float32Array; indice
  * River water of one tile (rows whose chainage lies in [start, end], so neighbouring tiles
  * share their edge row), in tile-anchored coordinates: local position = vertex + anchor.
  */
-export function riverSurfacesForTile(spec: ScenerySpec, route: WorldRoute, frame: LocalFrame, anchor: Readonly<Vec3>, interval: readonly [number, number]): RiverSurface[] {
+export function riverSurfacesForTile(spec: ScenerySpec, route: WorldRoute, frame: FrameLike, anchor: Readonly<Vec3>, interval: readonly [number, number]): RiverSurface[] {
   const out = new Map<RiverTone, { positions: number[]; indices: number[]; uvs: number[] }>();
   for (const run of spec.rivers) {
     const from = Math.max(run.fromM, interval[0]), to = Math.min(run.toM, interval[1]);

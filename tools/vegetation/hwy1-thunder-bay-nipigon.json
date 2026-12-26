@@ -1,0 +1,18 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-thunder-bay-nipigon-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":11000,"left":"city-edge-boreal","right":"city-edge-boreal","region":"superior","place":"Thunder Bay","evidence":"Modelled from the Thunder Bay-Quetico ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":11000,"toM":64000,"left":"superior-mixed","right":"superior-mixed","region":"superior","place":"Hills above Lake Superior past Amethyst Harbour","evidence":"Modelled from the Thunder Bay-Quetico ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":64000,"toM":79000,"left":"superior-mixed","right":"superior-mixed","region":"superior","place":"Pearl and Ouimet, below the cuestas","evidence":"Modelled from the Thunder Bay-Quetico ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":79000,"toM":92000,"left":"superior-mixed","right":"thunder-bay-farmland","region":"superior","place":"Dorion clearings","evidence":"Modelled from the Thunder Bay-Quetico ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":92000,"toM":124731,"left":"superior-mixed","right":"superior-mixed","region":"superior","place":"Hurkett and Red Rock to Nipigon","evidence":"Modelled from the Lake Nipigon ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":123140,"toM":123404,"name":"Nipigon River","halfWidthM":700,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

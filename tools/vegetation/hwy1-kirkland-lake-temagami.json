@@ -1,0 +1,17 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-kirkland-lake-temagami-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":36000,"left":"shield-mixed","right":"shield-mixed","region":"boreal-shield","place":"Kenogami to the edge of the Little Clay Belt","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":36000,"toM":84000,"left":"little-clay-belt","right":"little-clay-belt","region":"little-clay-belt","place":"Englehart and Earlton","evidence":"Modelled from the Lake Timiskaming Lowland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":84000,"toM":98000,"left":"little-clay-belt","right":"shield-mixed","region":"little-clay-belt","place":"New Liskeard","evidence":"Modelled from the Lake Timiskaming Lowland ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":98000,"toM":147116,"left":"temagami-pine","right":"temagami-pine","region":"temagami","place":"Latchford to Temagami, white and red pine","evidence":"Modelled from the Algonquin-Lake Nipissing ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": [
+    {"fromM":46359,"toM":46630,"name":"Englehart River","halfWidthM":250,"evidence":"Under the bridge of the package at this chainage; named from its position on the map, width of the clearing estimated"}
+  ]
+}

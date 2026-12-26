@@ -1,0 +1,18 @@
+{
+ "schema": "tcr-hwy1-stage/1",
+ "id": "upsala-thunder-bay",
+ "order": 23,
+ "continues": "ignace-upsala",
+ "title": "Upsala to Thunder Bay",
+ "place": "Biota, Poland, Raith, Shabaqua, Finmark, Hume, Rosslyn Village",
+ "candidate": {
+  "startM": 2957800.062335132,
+  "endNearM": 3079223.36727962,
+  "note": "Starts on the last knot of the stage before it; both ends are on straight road away from structures."
+ },
+ "corridor": "tools/corridor/hwy1-upsala-thunder-bay.json",
+ "vegetation": "tools/vegetation/hwy1-upsala-thunder-bay.json",
+ "eastboundLine": "assets/geodata/national-eastbound-line-v1.json.gz",
+ "verticalSigmaM": 40,
+ "surveyedCorridor": true
+}

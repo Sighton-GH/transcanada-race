@@ -4,13 +4,18 @@
  *
  * Each tile is read and prepared exactly as its own package would prepare it, in its package's
  * own frame and with its package's route (grading, medians, interchanges, trees and scenery all
- * keep their per-package rules), then moved rigidly into the shared frame of the joined route.
+ * keep their per-package rules), then moved into the shared frame of the joined route: rigidly up to
+ * Banff, point by point beyond (src/world/drive-frame.ts).
  * Where a package runs on past the start of the next section (the Horseshoe Bay to Hope run-out
  * on Water Avenue), the overlapping pavement and ground are cut away at the join.
  */
 import type { SurfaceMesh } from '../render/world';
-import type { RigidFrameTransform, Vec3 } from '../world/geodesy';
+import { RIGID_LIMIT_LON, type PointMap } from '../world/drive-frame';
+import type { LocalFrame, Vec3 } from '../world/geodesy';
 import { parseNationalManifest, readNationalPackage, type NationalManifest, type NationalTileData, type NationalTileDescriptor } from '../world/national-data';
+import type { OsmRoadside } from '../world/osm-roadside';
+import { sectionJoinBend } from '../world/section-join-bend';
+import { oppositeAt } from '../world/medians';
 import type { WorldRoute } from '../world/route';
 import type { SolidTrunk } from './tree-colliders';
 import { SurfaceSampler } from '../world/surface-sampler';
@@ -31,8 +36,51 @@ export interface PilotSection {
   /** Runtime grading inputs in the section's own frame (its package terrain's water level). */
   grading?: { waterLevelLocal?: number };
 }
-/** Where a tile of the joined manifest comes from. */
-export interface SectionTile { section: PilotSection; descriptor: Readonly<NationalTileDescriptor>; manifest: Readonly<NationalManifest> }
+/** Where a tile of the joined manifest comes from; `index` is its section's place in road order. */
+export interface SectionTile { index: number; section: PilotSection; descriptor: Readonly<NationalTileDescriptor>; manifest: Readonly<NationalManifest> }
+/**
+ * Where the installer finds the packages of a joined route: all in memory (`loadedSections`), or one by one as the
+ * drive comes near them (RaceSectionStore, race-section-store.ts).
+ */
+export interface SectionSource {
+  /** Every tile of the joined route, at joined chainage. */
+  readonly manifest: Readonly<NationalManifest>;
+  /** Each section's place on the joined route. */
+  readonly places: ReadonlyArray<Pick<PilotSection, 'startM' | 'endM' | 'offsetM'>>;
+  /** Resolves once everything the tile is made from is here: its section, and the neighbour a join tile meets. */
+  ready(tileId: string): Promise<void>;
+  /** A section's package; loads it when it is not here. */
+  section(index: number): Promise<PilotSection>;
+  tile(tileId: string): Promise<SectionTile>;
+  /** How a section's start is bent onto the end of the one before it; undefined for the first. */
+  joinBend(index: number): JoinBend | undefined;
+  /** The section's mapped land use and buildings, or null. */
+  roadside(index: number): Promise<OsmRoadside | null>;
+  /** Keeps a tile's sections in memory until the returned call. */
+  hold(tileId: string): () => void;
+  /** Sections that come and go: loads what the car reaches soon, and lets go of what it has left behind unless `keep`. */
+  near?(progressM: number, speedMps: number, keep?: boolean): void;
+  trim?(progressM: number): void;
+  /** Whether something of a section arrived just now. */
+  readonly arriving?: boolean;
+}
+/** Which tiles of a manifest in road order need the section before or after their own. */
+export function neighboursOf(tile: { startChainage: number; endChainage: number }, index: number, places: SectionSource['places']): number[] {
+  const own = places[index]!, out = [index];
+  if (index > 0 && tile.startChainage <= own.startM + 1e-6) out.push(index - 1);
+  if (index < places.length - 1 && tile.endChainage >= own.endM - 1e-6) out.push(index + 1);
+  return out;
+}
+/** Sections whose packages are all in memory: tests, tools and the reference the race index is checked against. */
+export function loadedSections(sections: readonly PilotSection[], manifests: readonly Readonly<NationalManifest>[], lengthM: number, roadsideOf: (section: PilotSection) => Promise<OsmRoadside | null>): SectionSource {
+  const { manifest, tiles } = joinedManifest(sections, manifests, lengthM), roadsides = new Map<number, Promise<OsmRoadside | null>>();
+  return {
+    manifest, places: sections, ready: () => Promise.resolve(), section: index => Promise.resolve(sections[index]!), hold: () => () => undefined,
+    tile: id => { const found = tiles.get(id); return found ? Promise.resolve(found) : Promise.reject(new Error(`Unknown race route tile ${id}`)); },
+    joinBend: index => { const before = sections[index - 1], own = sections[index]!; return before && sectionJoinBend(before.route, own.startM - before.offsetM, own.route, own.startM - own.offsetM); },
+    roadside: index => { let found = roadsides.get(index); if (!found) roadsides.set(index, found = roadsideOf(sections[index]!)); return found; },
+  };
+}
 
 /**
  * One manifest over every section's tiles, at joined chainage. A tile is kept while it covers
@@ -52,7 +100,7 @@ export function joinedManifest(sections: readonly PilotSection[], manifests: rea
       const start = Math.max(section.startM, section.offsetM + tile.startChainage);
       const end = last ? section.offsetM + tile.endChainage : Math.min(section.endM, section.offsetM + tile.endChainage);
       tiles.push({ ...tile, startChainage: start, endChainage: end, path: section.servedAt.slice(1) + tile.path.slice('world/'.length) });
-      origin.set(tile.id, { section, descriptor: tile, manifest: local });
+      origin.set(tile.id, { index: i, section, descriptor: tile, manifest: local });
       bytes += tile.bytes;
     }
   });
@@ -75,10 +123,9 @@ export function shiftedTile(local: Readonly<NationalTileData>, descriptor: Reado
 }
 
 /** Reads a joined tile from its section's package (checked against that package's own manifest). */
-export function sectionTileReader(tiles: ReadonlyMap<string, SectionTile>, locals: WeakMap<object, { tile: Readonly<NationalTileData>; source: SectionTile }>) {
+export function sectionTileReader(sections: Pick<SectionSource, 'tile'>, locals: WeakMap<object, { tile: Readonly<NationalTileData>; source: SectionTile }>) {
   return async (descriptor: Readonly<NationalTileDescriptor>, _manifest: unknown, _url: string, options: { signal: AbortSignal; maximumCompressedBytes?: number; maximumContentBytes?: number }) => {
-    const source = tiles.get(descriptor.id);
-    if (!source) throw new Error(`Unknown race route tile ${descriptor.id}`);
+    const source = await sections.tile(descriptor.id);
     const fetcher: typeof fetch = (url, init) => source.section.fetch(url, { ...init, redirect: 'error', mode: 'same-origin' });
     const local = await readNationalPackage(source.descriptor, source.manifest, '/' + source.descriptor.path, { ...options, fetcher });
     const joined = shiftedTile(local, descriptor, source.section.offsetM);
@@ -113,53 +160,76 @@ export function cutPast<T extends Lease>(leases: T[], route: WorldRoute, endM: n
 }
 
 const SNAP_M = 256;
-/** Moves prepared surfaces, their trees and trunk colliders rigidly from a package frame into the joined frame. */
-export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: SolidTrunk[], transform: RigidFrameTransform, snap: (value: number) => number = v => Math.round(v / SNAP_M) * SNAP_M): SolidTrunk[] {
-  const m = transform.matrix, anchors = new Map<Vec3, { anchor: Vec3; d: Vec3 }>(), moved = new Set<object>();
+/** Longitude of the surfaces' easternmost vertex: a tile that ends west of the drive frame's line moves rigidly (DriveFrame.mapFrom). */
+export function eastmostLon(leases: readonly Lease[], pkg: LocalFrame): number {
+  // Eastward of the line's meridian is one linear sum of the package's coordinates, so only the winning vertex needs its longitude.
+  const lon = RIGID_LIMIT_LON * Math.PI / 180, o = pkg.directionFromEcef({ x: -Math.sin(lon), y: Math.cos(lon), z: 0 });
+  let most = -Infinity, at: Vec3 | undefined;
+  for (const { mesh, anchor: a } of leases) for (const positions of [mesh.positions, ...(mesh.facades ?? []).map(part => part.positions)]) {
+    let far = -Infinity, vertex = -1;
+    for (let i = 0; i + 2 < positions.length; i += 3) { const d = o.x * positions[i]! + o.y * positions[i + 1]! + o.z * positions[i + 2]!; if (d > far) { far = d; vertex = i; } }
+    const d = far + o.x * a.x + o.y * a.y + o.z * a.z;
+    if (vertex >= 0 && d > most) { most = d; at = { x: positions[vertex]! + a.x, y: positions[vertex + 1]! + a.y, z: positions[vertex + 2]! + a.z }; }
+  }
+  return at ? pkg.toGlobal(at).lon : -Infinity;
+}
+/**
+ * Moves prepared surfaces, their trees and trunk colliders from a package frame into the joined frame.
+ * A rigid map keeps the arithmetic every tile up to Banff has had; any other moves each point in double
+ * precision before it is stored against the tile's new anchor, and turns normals by one rotation per tile
+ * (the frame's axes turn by less than 0.05 degrees across a tile).
+ */
+export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: SolidTrunk[], map: PointMap, snap: (value: number) => number = v => Math.round(v / SNAP_M) * SNAP_M): SolidTrunk[] {
+  const m = map.rigid?.matrix ?? map.rotationAt(leases[0]?.anchor ?? { x: 0, y: 0, z: 0 }), bent = !map.rigid, anchors = new Map<Vec3, { from: Vec3; anchor: Vec3; d: Vec3 }>(), moved = new Set<object>();
   const place = (from: Vec3) => {
     let found = anchors.get(from);
     if (!found) {
-      const at = transform.point(from), anchor = { x: snap(at.x), y: snap(at.y), z: snap(at.z) };
-      found = { anchor, d: { x: at.x - anchor.x, y: at.y - anchor.y, z: at.z - anchor.z } };
+      const at = map.point(from), anchor = { x: snap(at.x), y: snap(at.y), z: snap(at.z) };
+      found = { from, anchor, d: { x: at.x - anchor.x, y: at.y - anchor.y, z: at.z - anchor.z } };
       anchors.set(from, found);
     }
     return found;
   };
-  const movePositions = (positions: Float32Array, d: Vec3) => {
+  type Place = ReturnType<typeof place>;
+  /** A vertex kept against its old anchor, against its new one. */
+  const moveAt = (positions: Float32Array | [number, number, number], i: number, { from, anchor, d }: Place) => {
+    const x = positions[i]!, y = positions[i + 1]!, z = positions[i + 2]!;
+    if (bent) {
+      const p = map.point({ x: x + from.x, y: y + from.y, z: z + from.z });
+      positions[i] = p.x - anchor.x; positions[i + 1] = p.y - anchor.y; positions[i + 2] = p.z - anchor.z;
+      return;
+    }
+    positions[i] = m[0] * x + m[1] * y + m[2] * z + d.x;
+    positions[i + 1] = m[3] * x + m[4] * y + m[5] * z + d.y;
+    positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + d.z;
+  };
+  const movePositions = (positions: Float32Array, at: Place) => {
     if (moved.has(positions)) return;
     moved.add(positions);
-    for (let i = 0; i < positions.length; i += 3) {
-      const x = positions[i]!, y = positions[i + 1]!, z = positions[i + 2]!;
-      positions[i] = m[0] * x + m[1] * y + m[2] * z + d.x;
-      positions[i + 1] = m[3] * x + m[4] * y + m[5] * z + d.y;
-      positions[i + 2] = m[6] * x + m[7] * y + m[8] * z + d.z;
-    }
+    for (let i = 0; i < positions.length; i += 3) moveAt(positions, i, at);
   };
   const turnNormals = (normals: Int8Array) => {
     for (let i = 0; i < normals.length; i += 4) {
-      const x = normals[i]!, y = normals[i + 1]!, z = normals[i + 2]!;
-      normals[i] = Math.round(m[0] * x + m[1] * y + m[2] * z); normals[i + 1] = Math.round(m[3] * x + m[4] * y + m[5] * z); normals[i + 2] = Math.round(m[6] * x + m[7] * y + m[8] * z);
+      const x = normals[i]!, y = normals[i + 1]!, z = normals[i + 2]!, l = bent ? 127 / (Math.hypot(x, y, z) || 127) : 1;
+      normals[i] = Math.round(l * (m[0] * x + m[1] * y + m[2] * z)); normals[i + 1] = Math.round(l * (m[3] * x + m[4] * y + m[5] * z)); normals[i + 2] = Math.round(l * (m[6] * x + m[7] * y + m[8] * z));
     }
   };
   const movedTrees = new Map<object, SurfaceMesh['trees']>();
   for (const lease of leases) {
-    const { anchor, d } = place(lease.anchor);
-    movePositions(lease.mesh.positions, d);
-    for (const part of lease.mesh.facades ?? []) if (!moved.has(part.positions)) { movePositions(part.positions, d); turnNormals(part.normals); }
+    const at = place(lease.anchor);
+    movePositions(lease.mesh.positions, at);
+    for (const part of lease.mesh.facades ?? []) if (!moved.has(part.positions)) { movePositions(part.positions, at); turnNormals(part.normals); }
     const overlays = lease.mesh.overlays;
-    if (overlays?.paintSurface) movePositions(overlays.paintSurface.positions, d);
-    if (overlays?.paint) for (const line of overlays.paint) for (const row of line.rows) for (const v of [row.left, row.right]) {
-      const x = v[0], y = v[1], z = v[2];
-      v[0] = m[0] * x + m[1] * y + m[2] * z + d.x; v[1] = m[3] * x + m[4] * y + m[5] * z + d.y; v[2] = m[6] * x + m[7] * y + m[8] * z + d.z;
-    }
+    if (overlays?.paintSurface) movePositions(overlays.paintSurface.positions, at);
+    if (overlays?.paint) for (const line of overlays.paint) for (const row of line.rows) for (const v of [row.left, row.right]) moveAt(v, 0, at);
     if (lease.mesh.trees) {
       let trees = movedTrees.get(lease.mesh.trees);
-      if (!trees) { trees = lease.mesh.trees.map(tree => ({ ...tree, ...transform.point(tree) })); movedTrees.set(lease.mesh.trees, trees); }
+      if (!trees) { trees = lease.mesh.trees.map(tree => ({ ...tree, ...map.point(tree) })); movedTrees.set(lease.mesh.trees, trees); }
       lease.mesh = { ...lease.mesh, trees };
     }
-    lease.anchor = anchor;
+    lease.anchor = at.anchor;
   }
-  return trunks.map(trunk => ({ ...trunk, ...transform.point(trunk) }));
+  return trunks.map(trunk => ({ ...trunk, ...map.point(trunk) }));
 }
 
 /**
@@ -168,11 +238,11 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
  * open at one edge. An apron a few centimetres under both ends fills it, so a wheel crossing
  * the join stays on pavement. Returned in the incoming tile's anchored coordinates.
  */
-export function joinApron(before: { route: WorldRoute; atM: number; toFrame: RigidFrameTransform }, after: { route: WorldRoute; atM: number; toFrame: RigidFrameTransform; bend?: JoinBend },
+export function joinApron(before: { route: WorldRoute; atM: number; toFrame: Pick<PointMap, 'point'> }, after: { route: WorldRoute; atM: number; toFrame: Pick<PointMap, 'point'>; bend?: JoinBend },
   anchor: Vec3, road: SurfaceMesh, marginM = 1): { positions: Float32Array; indices: Uint32Array; uvs: number[] } {
   const sampler = new SurfaceSampler([road], 32);
   // The incoming section's start is bent onto the end of the one before it by `bend` (its own frame; blendIntoJoin).
-  const toLocal = (toFrame: RigidFrameTransform, p: Vec3) => { const at = toFrame.point(p); return { x: at.x - anchor.x, y: at.y - anchor.y, z: at.z - anchor.z }; };
+  const toLocal = (toFrame: Pick<PointMap, 'point'>, p: Vec3) => { const at = toFrame.point(p); return { x: at.x - anchor.x, y: at.y - anchor.y, z: at.z - anchor.z }; };
   const ends = [{ ...before, bend: undefined }, after].map(({ route, atM, toFrame, bend }) => {
     const p = route.sample(atM);
     const at = (offset: number) => {
@@ -195,6 +265,41 @@ export function joinApron(before: { route: WorldRoute; atM: number; toFrame: Rig
   })) as [Vec3, Vec3, Vec3, Vec3];
   const positions = Float32Array.from([al, ar, br, bl].flatMap(c => [c.x, c.y, c.z]));
   return { positions, indices: Uint32Array.from([0, 1, 2, 0, 2, 3]), uvs: [al, ar, br, bl].flatMap(c => [c.x / 3, c.z / 3]) };
+}
+
+/** How far a strip of `joinStrips` runs under the pavement on each side of the join. */
+const JOIN_STRIP_M = .5;
+/**
+ * Beyond Banff the pavement of both sides meets at a join to a millimetre or two (section-join-bend.ts), which leaves
+ * no wedge for the apron above to fill. A strip under each carriageway keeps the grass half a metre down from being
+ * seen through what is left. In the incoming tile's anchored coordinates, as the apron is.
+ */
+export function joinStrips({ route, atM, toFrame, bend }: { route: WorldRoute; atM: number; toFrame: Pick<PointMap, 'point'>; bend: JoinBend }, anchor: Vec3, road: SurfaceMesh): Array<ReturnType<typeof joinApron>> {
+  const sampler = new SurfaceSampler([road], 32), p = route.sample(atM), cos = Math.cos(p.heading), sin = Math.sin(p.heading);
+  /** A place on the pavement, `down` under it, along the package's own vertical: the frame's leans from it. */
+  const at = (lateral: number, ahead: number, down: number): Vec3 | undefined => {
+    const q = { x: p.x + cos * lateral + sin * ahead, y: p.y, z: p.z - sin * lateral + cos * ahead }, d = joinOffset(bend, q, ahead, lateral, p.heading), foot = { x: q.x + d.x, y: q.y + d.y, z: q.z + d.z };
+    const f = toFrame.point(foot), top = toFrame.point({ ...foot, y: foot.y + 1 }), up = { x: top.x - f.x, y: top.y - f.y, z: top.z - f.z };
+    let rise = 0;
+    for (let k = 0; k < 2; k++) { const y = sampler.sampleHeight(f.x + up.x * rise - anchor.x, f.z + up.z * rise - anchor.z); if (y === undefined) return undefined; rise = (y + anchor.y - f.y) / up.y; }
+    rise -= down;
+    return { x: f.x + up.x * rise - anchor.x, y: f.y + up.y * rise - anchor.y, z: f.z + up.z * rise - anchor.z };
+  };
+  const strip = (from: number, to: number): Array<ReturnType<typeof joinApron>> => {
+    const corners: Vec3[] = [], back = (JOIN_STRIP_M + .05) / (JOIN_STRIP_M - .05);
+    for (const lateral of [from + .05, to - .05]) {
+      const near = at(lateral, .05, .04), far = at(lateral, JOIN_STRIP_M, .04);
+      if (!near || !far) return [];
+      // Straight on back under the end of the section before.
+      corners.push({ x: near.x + (near.x - far.x) * back, y: near.y + (near.y - far.y) * back, z: near.z + (near.z - far.z) * back }, far);
+    }
+    const [backLeft, left, backRight, right] = corners as [Vec3, Vec3, Vec3, Vec3], ring = [backLeft, backRight, right, left];
+    return [{ positions: Float32Array.from(ring.flatMap(c => [c.x, c.y, c.z])), indices: Uint32Array.from([0, 1, 2, 0, 2, 3]), uvs: ring.flatMap(c => [c.x / 3, c.z / 3]) }];
+  };
+  const own = strip(-p.width / 2, p.width / 2);
+  if (!route.hasOppositeCarriageway(atM)) return own;
+  const { pavedOuterM, pavedInnerM } = oppositeAt(route, atM, p.width);
+  return [...own, ...strip(pavedOuterM, pavedInnerM)];
 }
 
 /**

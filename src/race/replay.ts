@@ -179,7 +179,8 @@ function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehic
   if ([service.phaseTimeS, service.cooldownS].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.timeS))) throw new Error('Invalid replay service time');
   if ([service.deliveredL, service.deliveredKwh].some(value => !within(value, 0, REPLAY_NUMERIC_LIMITS.resourceAmount))) throw new Error('Invalid replay service resource amount');
 }
-export function importReplay(text: string, datasetId: string, routeHash: string): ReplayData {
+/** `olderHashes`: earlier identities of the same road. A recording that names one is as good as a new one, and comes back under today's. */
+export function importReplay(text: string, datasetId: string, routeHash: string, olderHashes: readonly string[] = []): ReplayData {
   if (new TextEncoder().encode(text).byteLength > MAX_REPLAY_BYTES) throw new Error('Replay exceeds supported storage size');
   const data = JSON.parse(text) as ReplayData;
   if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid replay document');
@@ -188,7 +189,7 @@ export function importReplay(text: string, datasetId: string, routeHash: string)
   // well below 8MiB. Validate the bounded envelope separately, then each frame.
   const envelope = { ...data } as Partial<ReplayData>; delete envelope.frames; assertJsonValue(envelope);
   if (data.version !== 1) throw new Error('Unsupported replay version');
-  if (!identifier(data.datasetId) || !identifier(data.routeHash) || data.datasetId !== datasetId || data.routeHash !== routeHash) throw new Error('Replay belongs to a different world dataset');
+  if (!identifier(data.datasetId) || !identifier(data.routeHash) || data.datasetId !== datasetId || (data.routeHash !== routeHash && !olderHashes.includes(data.routeHash))) throw new Error('Replay belongs to a different world dataset');
   if (!Number.isInteger(data.capacity) || data.capacity < 2 || data.capacity > MAX_REPLAY_FRAMES || !Number.isFinite(data.sampleHz) || data.sampleHz < 1 || data.sampleHz > 30 || !Array.isArray(data.frames) || data.frames.length > data.capacity) throw new Error('Invalid replay bounds');
   let previous = -1;
   const identities = new Map<string, string>();
@@ -202,7 +203,7 @@ export function importReplay(text: string, datasetId: string, routeHash: string)
     }
     previous = frame.timeS;
   }
-  return structuredClone(data);
+  return { ...structuredClone(data), routeHash };
 }
 function lerp(a: number, b: number, t: number): number { return a * (1 - t) + b * t; }
 function lerpAngle(a: number, b: number, t: number): number {

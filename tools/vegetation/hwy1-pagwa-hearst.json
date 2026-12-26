@@ -1,0 +1,14 @@
+{
+  "schema": "tcr-vegetation/1",
+  "base": "tools/vegetation/east-profiles.json",
+  "routeId": "hwy1-pagwa-hearst-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "heights": "boreal",
+  "stretches": [
+    {"fromM":0,"toM":40000,"left":"bog-spruce","right":"clay-belt-spruce","region":"clay-belt","place":"Pagwa and Nagagami rivers, black spruce lowland","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":40000,"toM":98000,"left":"clay-belt-spruce","right":"clay-belt-spruce","region":"clay-belt","place":"Shekak River to Carey Lake","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"},
+    {"fromM":98000,"toM":119937,"left":"clay-belt-farmland","right":"clay-belt-spruce","region":"clay-belt","place":"Farm clearings west of Hearst","evidence":"Modelled from the Abitibi Plains ecoregion (National Ecological Framework for Canada, as generally mapped) at this place on the road; not checked against imagery"}
+  ],
+  "waterSpans": []
+}

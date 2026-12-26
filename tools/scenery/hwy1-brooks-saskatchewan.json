@@ -1,0 +1,16 @@
+{
+  "schema": "tcr-scenery/1",
+  "base": "tools/scenery/east-ground.json",
+  "routeId": "hwy1-brooks-saskatchewan-dev-v1",
+  "status": "modelled",
+  "checked": "2026-12",
+  "stretches": [
+    {"fromM":0,"toM":16000,"zone":"prairie-farmland","place":"Brooks and Tilley irrigated land","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":16000,"toM":93000,"zone":"dry-grassland","place":"Suffield range, almost treeless; Redcliff","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":93000,"toM":98500,"zone":"coulees","place":"South Saskatchewan River valley at Medicine Hat","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":98500,"toM":106000,"zone":"city","place":"Medicine Hat","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":106000,"toM":122000,"zone":"dry-grassland","place":"Dunmore and Seven Persons coulees","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":122000,"toM":136000,"zone":"coulees","place":"Ross Creek and the coulees at Irvine","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"},
+    {"fromM":136000,"toM":155948,"zone":"dry-grassland","place":"Walsh and the Saskatchewan boundary","evidence":"Modelled from the Mixed Grassland ecoregion and the usual land use there; field and rock patterns are not traced"}
+  ]
+}
