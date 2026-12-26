@@ -3,6 +3,8 @@
 ## Start here
 
 - The canonical repository is `Sighton-GH/transcanada-race`, default branch `main`, public. Preserve the work on `main`: no destructive replacement, force-push or history rewrite.
+- **`docs/HANDOVER.md` says where the work stands:** what is live, the branches, the open work in order, the owner's rules and how to release. The plans are in `docs/plans/`.
+- Never add AI attribution to commits, pull requests, issues or files.
 - Before editing, read the newest entries of `docs/STATUS.md` and `docs/KNOWN-ISSUES.md`, the current worktree, and the tests for the area you are changing. `docs/ACTIVE-WORK.md` keeps the commands and evidence of earlier work on the road to Hope. If someone else is working on the same files, agree who changes what first.
 - The specifications are in `docs/prompt-pack/`. Start with `docs/prompt-pack/README.md`, which gives the document order and what each numbered file covers, then read the numbered files your task touches. For every change, also read `00-MASTER-PROMPT.md`, `18-DECISIONS.md`, `21-SELF-AUDIT.md`, `22-COMPLIANCE.md`, `23-WORLD-VISUAL-ACCEPTANCE.md` and `24-OWNER-FINAL-DECISIONS.md`.
 - Node 24 or newer (`package.json` `engines`).

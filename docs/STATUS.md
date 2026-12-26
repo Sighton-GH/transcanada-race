@@ -2,6 +2,18 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Roads, land and police joined, 26 December 2026
+
+The roads and surroundings work went live at 50f8f4f: 2,529 tests, 13 browser tests and the drives in `scripts/release-check` passed. Trees, signs, water, light and police were joined on top. The join found and fixed:
+
+- Slopes at pavement edges came out through the walls behind bridges at Cassiar Tunnel. Edges with a wall get none now (`src/world/edge-aprons.ts`).
+- Wires and thin posts that are partly drawn on the lighter levels had no bounds, which stopped the picture (`src/render/land-things.ts`).
+- Lake banks were turquoise on Minimum and Low where the map paints almost nothing (`src/render/land-corners.ts`).
+- Every pixel of ground ran the water shader on the lightest levels, wet or dry. Only ground with water does now (`src/render/look/water.ts`).
+- Grass keeps its fast order and its new colours (`src/render/look/blade-order.ts`).
+
+Speed is in `docs/plans/144-fps.md`. The driver's seat got about 30% dearer. What is open is in `docs/HANDOVER.md`.
+
 ## Driver's seat, 26 December 2026
 
 G15/G16, 9592101 to 0bed17a. At km 60 the seat with mirror passes disabled measured 55.9 ms of script per frame. Staggering visible mirrors, reusing current-frame LOD and excluding distant subpixel detail reduced mirror draws from 464 to 211 per frame (ten-frame samples). With two visible mirrors each normally refreshes every other frame. A single mirror refreshes every frame once settled.

@@ -1,0 +1,176 @@
+Main acff39f against the OpenStreetMap roads saved in the repo (made 23 Dec 2026), every 50 m.
+Kilometres are the game's joined kilometres, good to about 0.1 km. A lead to check, not a verdict:
+- "off line" is the distance from the game's highway to the nearest mapped line in the same direction.
+  Km 25 to 170 is mostly the game following the westbound line there (docs/KNOWN-ISSUES.md), so the eastbound line is far off.
+- Carriageway gaps are between the two mapped centre lines.
+- Short runs near a start or end of a bridge can be map detail.
+18885 943.886
+
+## off line >12 m: 196.7 km in 41
+24.8-130.5 max 57 m
+130.9-170.4 max 185 m
+435.1-436.5 max 476 m
+484.2-484.9 max 31 m
+489.6-490.4 max 53 m
+490.9-492.8 max 46 m
+498.6-500.8 max 147 m
+501.4-502.2 max 34 m
+525.6-525.9 max 13 m
+550.6-551.5 max 167 m
+585.4-585.6 max 14 m
+607.0-607.8 max 26 m
+614.7-615.0 max 14 m
+628.8-630.0 max 15 m
+644.4-644.8 max 45 m
+680.4-680.8 max 17 m
+702.4-702.6 max 13 m
+721.0-724.1 max 34 m
+760.7-761.6 max 159 m
+777.5-779.2 max 105 m
+786.0-786.4 max 30 m
+808.3-808.8 max 67 m
+809.5-809.9 max 59 m
+810.9-811.6 max 69 m
+813.0-822.4 max 33 m
+823.0-829.2 max 71 m
+876.0-876.5 max 40 m
+877.2-877.8 max 12 m
+881.7-882.0 max 44 m
+884.0-884.8 max 105 m
+894.1-896.1 max 36 m
+897.6-899.5 max 40 m
+900.2-902.1 max 38 m
+904.1-906.0 max 31 m
+909.3-910.1 max 52 m
+931.0-931.6 max 48 m
+931.9-934.3 max 66 m
+935.3-935.8 max 18 m
+939.4-939.9 max 61 m
+940.3-940.6 max 14 m
+943.2-943.9 max 88 m
+
+## game two-way, map one-way (divided): 44.8 km in 17
+414.2-414.9 
+433.1-436.2 
+489.2-492.9 
+497.8-498.9 
+534.1-540.8 
+550.2-552.8 
+584.6-586.0 
+605.6-608.5 
+612.1-615.1 
+644.1-646.5 
+655.9-656.7 
+697.2-698.2 
+720.8-724.2 
+728.9-731.2 
+763.9-764.5 
+779.8-783.1 
+869.0-874.8 
+
+## game divided, map two-way: 13.3 km in 7
+170.1-171.3 
+502.9-503.9 
+522.5-527.0 
+637.4-639.6 
+699.7-700.2 
+775.8-777.0 
+784.0-786.5 
+
+## carriageways >20 m apart: 169.7 km in 41
+5.6-6.3 max 31 m
+7.0-8.1 max 29 m
+9.9-10.7 max 30 m
+18.2-18.7 max 30 m
+28.1-40.1 max 41 m
+40.5-43.0 max 21 m
+43.8-44.2 max 20 m
+45.5-46.1 max 24 m
+48.0-49.7 max 49 m
+51.0-78.2 max 47 m
+78.9-79.6 max 29 m
+80.0-81.8 max 26 m
+83.0-83.6 max 30 m
+84.0-90.8 max 51 m
+92.4-94.7 max 48 m
+95.3-108.2 max 49 m
+114.7-118.2 max 22 m
+134.8-150.3 max 185 m
+153.9-164.1 max 56 m
+164.4-170.0 max 56 m
+435.2-436.1 max 177 m
+454.0-455.1 max 24 m
+455.6-456.2 max 22 m
+457.1-458.5 max 26 m
+459.9-465.1 max 27 m
+465.4-465.9 max 21 m
+467.3-471.6 max 27 m
+473.2-476.4 max 26 m
+721.2-721.9 max 34 m
+722.2-723.1 max 22 m
+762.7-763.4 max 60 m
+779.7-780.8 max 115 m
+882.1-885.0 max 26 m
+885.5-891.0 max 35 m
+891.8-894.2 max 26 m
+895.8-898.0 max 35 m
+899.4-900.2 max 33 m
+901.8-904.2 max 33 m
+905.7-915.6 max 35 m
+917.2-925.0 max 83 m
+926.8-934.9 max 140 m
+
+## map bridge, game road: 6.0 km in 11
+0.6-0.7 49.3688,-123.2760
+260.2-260.2 50.0656,-121.5447
+292.1-295.9 50.2551,-121.4477
+470.9-471.1 50.6473,-119.9855
+644.5-644.6 50.9689,-118.3591
+761.1-761.4 51.4784,-117.3607
+808.6-808.8 51.2999,-116.9073
+809.2-809.6 51.3017,-116.9005
+810.8-811.5 51.3059,-116.8797
+814.9-815.1 51.2886,-116.8303
+816.8-816.8 51.2784,-116.8100
+
+## game bridge, map plain road: 1.3 km in 6
+15.4-15.6 
+24.1-24.4 
+27.6-27.8 
+609.5-609.7 
+657.4-657.5 
+812.8-813.3 
+
+## map tunnel/shed/cover: 4.6 km in 13
+25.1-25.8 yes game=tunnel
+195.9-196.2 yes game=tunnel
+200.0-200.1 yes game=tunnel
+206.2-206.4 yes game=tunnel
+218.1-218.3 yes game=tunnel
+222.8-223.2 yes game=tunnel
+227.8-228.3 yes game=road
+701.8-701.9 avalanche_protector game=tunnel
+702.6-702.8 avalanche_protector game=tunnel
+703.4-703.6 avalanche_protector game=tunnel
+728.1-728.2 avalanche_protector game=tunnel
+729.0-729.1 yes game=tunnel
+729.6-731.0 avalanche_protector game=tunnel
+
+## game tunnel: 4.5 km in 17
+25.1-25.8 yes
+64.7-64.7 None
+195.9-196.2 yes
+200.0-200.1 yes
+206.2-206.4 yes
+218.1-218.3 yes
+222.8-223.2 yes
+227.8-227.9 yes
+701.9-702.0 avalanche_protector
+702.6-702.8 avalanche_protector
+703.4-703.6 avalanche_protector
+728.1-728.3 avalanche_protector
+729.0-729.1 yes
+729.6-731.0 avalanche_protector
+891.9-892.0 yes
+920.4-920.4 yes
+929.3-929.4 yes
