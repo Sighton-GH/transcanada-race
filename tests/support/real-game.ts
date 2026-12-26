@@ -25,7 +25,7 @@ export function driver(game: any, speed: number, offset: (m: number) => number, 
 export function rendererStub(route?: any) {
   const f = () => vi.fn();
   return { profile: f(), warmup: vi.fn(async () => undefined), update: f(), render: f(), setReplayFrame: f(), setReplay: f(), setPhysicalStates: f(), setWorldActors: f(), setOrigin: f(), setVertical: f(), setCamera: f(), setCar: f(), setQuality: f(), setCrash: f(), dispose: f(), capturePhoto: f(), diagnostics: f(), resetWatchCamera: f(), setReplayVehicles: f(),
-    useStreamedSurfaces: f(), installStreamedSurface: () => () => undefined, watchView: null, scene: null, fallbackReason: null,
+    useStreamedSurfaces: f(), installStreamedSurface: () => () => undefined, watchView: null, mouseLook: { yaw: 0, pitch: 0 }, viewHeading: 0, endMouseLook: f(), scene: null, fallbackReason: null,
     world: { roadChainageAt: route ? stations(route) : vi.fn(() => undefined), solids: [] }, frameSubmissionDiagnostics: vi.fn(() => ({})), api: 'stub', cameraMode: 'chase' };
 }
 /** The renderer's own station lookup (src/render/world.ts): the paved strip, and nothing beside it. */

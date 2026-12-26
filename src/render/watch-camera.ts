@@ -16,8 +16,8 @@ export const WATCH_CAMERA = {
   headingFollowPerS: 4,
   /** A pan is kept within this distance of the car so it cannot be lost. */
   maxPanM: 120,
-  /** Zoom range in watch mode (photo mode keeps its own). */
-  lowerRadiusLimitM: 3, upperRadiusLimitM: 300,
+  /** Closest approach in watch mode. */
+  lowerRadiusLimitM: 3,
   /** A pan component smaller than this is rounding left by reading the pan back, not a drag. */
   panEpsilonM: 1e-6,
 } as const;
@@ -65,4 +65,18 @@ export class WatchCameraRig {
     orbit.target.z = position.z - s * this.pan.right + c * this.pan.forward;
     this.anchor = { x: position.x, y: position.y, z: position.z };
   }
+}
+
+/** Keep most of the view distance beyond the car, including on Minimum without far terrain. */
+export function orbitLimitM(viewDistanceM: number): number { return viewDistanceM * .05; }
+
+/** Babylon clamps to upperRadiusLimit on input. Move that stop with the camera
+ * while easing inward, so a lower Auto tier cannot snap an existing orbit. */
+export function fitOrbit(orbit: { radius: number; upperRadiusLimit: number | null; inertialRadiusOffset: number }, limit: number, dt: number): void {
+  if (orbit.radius > limit) {
+    const excess = (orbit.radius - limit) * Math.exp(-5 * Math.max(0, dt));
+    orbit.radius = limit + (excess < .05 ? 0 : excess);
+    orbit.inertialRadiusOffset = Math.max(0, orbit.inertialRadiusOffset);
+  }
+  orbit.upperRadiusLimit = Math.max(limit, orbit.radius);
 }

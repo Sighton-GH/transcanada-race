@@ -2,6 +2,14 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Camera and performance follow-up (G08, G16, G31)
+
+The 75 Hz Extreme target at 2560 × 1440 remains open. Watch draw work did not improve in the short CPU runs. Recheck on the RTX 5060 with `?diagnostics=speed` at km 60 and km 300, including a long drive for memory. Compare the mirrors at a quality change and after crossing a tile seam. Check zoom at the route start, over bridges and around hills. The camera has no collision avoidance and the beginning of the road is visible from above at Horseshoe Bay.
+
+The zero-pipeline result covers a measured interval of one clear summer drive. Unloaded geometry, a quality or weather change and newly introduced vertex layouts may still need first-use pipelines. The persistent effect cache trades memory for reuse until engine disposal. Profile unseen materials with `list='camera|pipeline'` and record heap and graphics memory on a longer route before closing this.
+
+Chromium software rendering can still interrupt a drive or report a WebGL device timeout under high load. Confirm on real hardware whether the stall guard fires on a camera change, and compare graphics API, quality and the frame timings immediately before the pause.
+
 ## HUNT-1225 — Bug hunt fixes awaiting real devices
 
 Checked in tests and in Chromium with software drawing only (STATUS.md, bug hunt of 25 December). To check by hand:

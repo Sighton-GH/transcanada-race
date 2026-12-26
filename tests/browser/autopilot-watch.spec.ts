@@ -76,6 +76,39 @@ test('autopilot watch mode drives the car by itself while the viewer orbits the 
  expect(errors).toEqual([]);
 });
 
+test('the mouse looks around while the player drives, and turns the view in photo mode and replay',async({page})=>{
+ test.setTimeout(240_000);const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
+ const resumes={count:0};
+ await ready(page,'Minimum');
+ await page.getByRole('button',{name:/Start driving/}).click();await page.locator('#start-mode').selectOption('free-drive');await page.getByRole('button',{name:/Begin the drive/}).click();
+ await expect.poll(async()=>{const state=await keepDriving(page,resumes);return state.mode==='driving'&&!state.paused;}).toBe(true);
+ const box=(await page.locator('#world').boundingBox())!,cx=box.x+box.width/2,cy=box.y+box.height*.3;
+ const press=async()=>{await page.mouse.move(cx,cy);await page.mouse.down();await page.mouse.move(cx+200,cy+30,{steps:8});};
+ const yaw=async()=>Math.abs((await telemetry(page)).mouseLook.yaw);
+ // At a standstill the view stays where the mouse left it; from outside and from the driver's seat.
+ for(const view of ['chase','cockpit'] as const){
+  if(view==='cockpit'){
+   await keepDriving(page,resumes);await page.keyboard.press(DEFAULT_BINDINGS.camera);
+   await expect.poll(async()=>{const state=await keepDriving(page,resumes);return !state.paused&&state.cameraMode;}).toBe('cockpit');
+  }
+  expect(await yaw()).toBe(0);const ahead=(await telemetry(page)).viewHeading;
+  await expect.poll(async()=>{await keepDriving(page,resumes);await press();await page.mouse.up();return yaw();}).toBeGreaterThan(.5);
+  await expect.poll(async()=>Math.abs(Math.sin((await telemetry(page)).viewHeading-ahead))).toBeGreaterThan(.3);
+  // Driving on brings the road back.
+  await expect.poll(async()=>{await keepDriving(page,resumes);await page.keyboard.down(DEFAULT_BINDINGS.throttle);return yaw();},{timeout:45_000}).toBe(0);
+  await page.keyboard.up(DEFAULT_BINDINGS.throttle);
+  await expect.poll(async()=>{await keepDriving(page,resumes);await page.keyboard.down(DEFAULT_BINDINGS.brakeOnly);return Math.abs((await telemetry(page)).speedMps);},{timeout:45_000}).toBeLessThan(.5);
+  await page.keyboard.up(DEFAULT_BINDINGS.brakeOnly);
+ }
+ // A pause in the middle of a drag lets go of the mouse.
+ await keepDriving(page,resumes);await press();
+ await expect.poll(async()=>{if(!(await telemetry(page)).paused)await page.keyboard.press(DEFAULT_BINDINGS.pause);return (await telemetry(page)).paused;}).toBe(true);expect(await yaw()).toBe(0);await page.mouse.up();
+ const turns=async()=>{const before=(await telemetry(page)).viewHeading;await expect.poll(async()=>{await press();await page.mouse.up();return Math.abs(Math.sin((await telemetry(page)).viewHeading-before));}).toBeGreaterThan(.2);};
+ await page.getByRole('button',{name:'Photo mode',exact:true}).click();await expect.poll(async()=>(await telemetry(page)).cameraMode).toBe('photo');await turns();
+ await page.getByRole('button',{name:'Return to drive',exact:true}).click();await page.getByRole('button',{name:'Replay your drive',exact:true}).click();await expect.poll(async()=>(await telemetry(page)).cameraMode).toBe('replay');await turns();
+ expect(errors).toEqual([]);
+});
+
 test('D03/G08 autopilot switched on during a race countdown waits on its grid slot for GO, then drives',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const resumes={count:0};

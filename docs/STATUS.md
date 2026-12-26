@@ -2,6 +2,40 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Camera changes and frame work, 26 December 2026
+
+G08, G16, G31. Branch `codex/speed-and-camera` combines the mouse controls and the drive probe on main `f7cb7c7`. The camera key and autopilot handback leave the simulation timer, held keys and countdown alone. Loading prepares the seat and examples of the loaded materials in their real passes. Leaving the seat restores the ordinary glass and keeps its inactive targets until the menu or a car change. The shadow switch is local to the mirror pass using Babylon 9.38.1's backing field. The engine keeps compiled effects across streamed mesh disposal. Check that field and the pass tests on Babylon upgrades.
+
+Camera range in watch, photo and replay uses 5% of the active distance, including Auto and manual settings. The wheel step grows with radius. Lower limits ease in. The browser test exposed a real input fault in the merged mouse branch. CrashSequence supplies an idle view every frame. Only impact bursts and the totalled sequence now cancel a drag.
+
+### CPU measurements
+
+Node 24.22.3, same four-CPU Cloud container, WebGPU recording backend, Extreme 2560 × 1440, 3200 × 1800 internal, summer, clear, km 60. Each view ran separately with `s=12` and six seconds of settling. No GPU drawing time is measured. The comparison is `f043fef` to the code at `826eaa3`, before the final mouse reset correction. Autopilot drives without mouse input. These short runs cover different distances because the old seat slows the simulation.
+
+| View | Mean draw work (ms) | Median frame gap (ms) |
+| --- | ---: | ---: |
+| Cockpit | 371.11 → 84.68 | 414.6 → 161.0 |
+| Outside (watch) | 40.25 → 41.72 | 100.0 → 107.0 |
+
+The old seat switch took 2918 and 2043 ms. The new `km=60 s=30 cam=5 check=1` run had six switches of 0–4 ms, no new shaders or pipelines during measurement and a peak of 429 km/h. The probe checked 211 pictures, 160 at or above 360 km/h. It counted at most one staged tile ID, two sign page uploads, seven forest batches, two grass card stretches, four blade stretches and one sky slice in a picture. See `scripts/speed-drive/README.md` for distances and limitations.
+
+Before changes, the separate scenery probe saw the farthest enabled blade centre drop to 0 m ahead at 377 km/h, with tree and building centres kilometres ahead and all 27 requested map squares ready. Blade bounds visited over a million instances in that sample. Grass growth now responds to distance travelled. Rebases transform its known envelope. Origin and vertical changes reset the light timestamp, so a live frame now advances one slice of the reflection job even after that reset.
+
+### Browser checks
+
+Chromium 143 with SwiftShader on build `be42a2eb3e9ded53f5754e6deae95a393eb40bfd6b4b68a9bb6b9fa5c085dfd3` (code `bca51a8`). The Playwright case matching `mouse looks around` passed on Minimum WebGL 2, including the return to the road, pause during a drag, photo and replay. Rear and left mirrors showed reflections at Horseshoe Bay on Minimum with both APIs. The WebGPU run triggered the simulation stall guard on the software device. Photo mode zoom screenshots were inspected on WebGL 2 at Minimum, Low and Medium and on WebGPU at High, Ultra and Extreme at reduced viewport resolution. WebGL 2 exceeded the device timeout while stepping up to High. These are functional checks only. No claim of visual parity across the route or device certification.
+
+On clean code commit `bca51a8`, `npm run verify` passed with 2,279 tests passed and 77 existing skips. Type checking, lint, the production build, budget and requirements audits passed. The support-truck test timed out once while the software GPU shared the CPU, then passed unchanged when verification ran alone. The audits do not certify release readiness.
+
+## Looking around with the mouse while driving, 25 December 2026
+
+The owner's play test: the mouse did not move the camera while driving. No version had it; the mouse turned the view only with the autopilot, in photo mode and in replays, and it still does there.
+
+- Hold the left mouse button on the picture and drag. From outside the camera goes round the car; in the driver's seat the head turns, up to 120 degrees each way (`src/render/mouse-look.ts`). The view turns the same way as with the autopilot.
+- 1.5 seconds after the button is let go the view swings back to the road, or cuts back with reduced motion. While the car stands still it stays.
+- A pause, a crash, another camera or a car put back on the road ends it at once. Fingers keep the touch controls. Steering, the simulation, saves and replays are untouched.
+- Checked with pointer events in the real renderer in WebGPU drawn in software, and by `tests/mouse-look.test.ts`. `tests/browser/autopilot-watch.spec.ts` drags a real mouse in Chromium with WebGL 2, in all these views; it had not run yet when this was written.
+
 ## Bug hunt, 25 December 2026
 
 A bug hunt left 65 findings. Each was checked against the code of main at 9ace6ca first, then the real ones were fixed. New tests: `tests/bug-hunt-december*.test.ts` and `tests/browser/hud-layout.spec.ts`. G06/G09/G12/G16/G18/G22/G24/G27.

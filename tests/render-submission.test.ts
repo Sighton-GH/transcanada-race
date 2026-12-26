@@ -1,3 +1,5 @@
+import {CrashSequence} from '../src/app/crash-sequence';
+import {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import { SupportTruckVisual } from '../src/render/support-truck';
 import { RoadScenesVisual } from '../src/render/road-scenes';
 import type { WorldRoute } from '../src/world/route';
@@ -11,6 +13,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
+import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer } from '../src/render/renderer';
 import { WebGLFrameQueue } from '../src/render/frame-queue';
 import { defaultSettings } from '../src/app/settings';
@@ -47,7 +50,7 @@ function fixture() {
   const physicalStates = new Map<string, ReturnType<typeof createVehicleState>>();
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   Object.assign(renderer, {
-    chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
+    look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase',
     route: { sample: () => ({ lat: 49.37, lon: -123.27 }) }, origin: Vector3.Zero(),
     player: { root, cockpitEye: new Vector3(0, 0.7, 0), meshes: [], update: playerUpdate, setWeather: playerSetWeather, dispose: vi.fn() },
@@ -240,4 +243,31 @@ describe('renderer admission covers cosmetic uploads', () => {
     else expect(() => h.renderer.render(16)).toThrow(/context lost/);
     expect(h.draw).toHaveBeenCalledOnce();
   });
+});
+
+it('takes one sky slice on a live frame after the lighting clock is invalidated',()=>{
+ const h=fixture(),sky=Reflect.get(h.renderer,'atmosphere');Reflect.set(h.renderer,'reflectionSize',128);
+ h.campaign.paused=false;
+ h.scene.environmentTexture=new BaseTexture(h.scene);
+ h.renderer.update(h.state,h.campaign,1/60);
+ expect(h.renderer.render(16)).toBe(true);
+ expect(sky.leapEnvironment).not.toHaveBeenCalled();
+ expect(sky.environment).toHaveBeenCalledOnce();
+ expect(sky.environment).toHaveBeenCalledWith(64,false);
+});
+
+it.each(['chase','cockpit'] as const)('keeps a live %s drag through idle crash updates and cancels it on impact', mode=>{
+ const h=fixture(),look=Reflect.get(h.renderer,'look') as MouseLook,crash=new CrashSequence();
+ crash.setReducedMotion(true);
+ h.renderer.setCamera(mode);
+ const frame=()=>{
+  h.renderer.setCrash(crash.view(1/60),crash.drainBursts());
+  h.renderer.update(h.state,h.campaign,1/60);
+ };
+ look.hold();look.drag(200,30,mode==='cockpit');frame();frame();
+ expect(h.renderer.mouseLook.yaw).toBeCloseTo(1.2);expect(look.holding).toBe(true);
+ crash.impact(18,'front',h.state.position);frame();
+ expect(look.active).toBe(false);
+ look.hold();crash.startTotalled('violent-crash');frame();
+ expect(look.active).toBe(false);
 });

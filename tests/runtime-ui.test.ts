@@ -29,7 +29,7 @@ function routeFixture(){
  return new WorldRoute({schemaVersion:1,id:'synthetic-controller-fixture',title:'Synthetic controller fixture',fullRouteComplete:false,elevationStatus:'fixture',sourceIds:['fixture'],origin,points});
 }
 function manifestFor(route:WorldRoute):WorldManifest{return {schemaVersion:1,id:'fixture',title:'Synthetic fixture',fullRouteComplete:false,totalLength:route.length,coverage:'Unit fixture only',route:{id:'fixture',url:'/world/fixture.json',sha256:'fixturehash',bytes:0,startChainage:0,endChainage:route.length},attribution:['Unit fixture'],knownLimitations:['Not geographic data']};}
-function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),setPresenter:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
+function rendererStub(){return {profile:vi.fn(async(check:()=>void)=>{check();return {fixtureProfile:true};}),warmup:vi.fn(async():Promise<void>=>undefined),update:vi.fn(),endMouseLook:vi.fn(),setPresenter:vi.fn(),render:vi.fn(),setReplayFrame:vi.fn(),setPhysicalStates:vi.fn(),setWorldActors:vi.fn(),setOrigin:vi.fn(),setVertical:vi.fn(),setCamera:vi.fn(),setCar:vi.fn(),setQuality:vi.fn(),setCrash:vi.fn(),dispose:vi.fn(),capturePhoto:vi.fn(),diagnostics:vi.fn(),world:{roadChainageAt:vi.fn(()=>undefined),solids:[]},frameSubmissionDiagnostics:vi.fn(()=>({frameQueue:undefined,drawTrace:[] as {mode:string;atMs:number;cpuMs:number}[]})),api:'DOM unit fixture',cameraMode:'chase'};}
 function runtime(){
  const game=new TransCanadaGame(),route=routeFixture(),renderer=rendererStub(),store={save:vi.fn(async(_snapshot:GameSnapshot<VehicleState>):Promise<void>=>undefined),changedElsewhere:vi.fn(async()=>false),close:vi.fn()};fixtures.push(game);
  const vehicle=createVehicleState(VEHICLES[0]!);vehicle.position=route.sample(0);vehicle.heading=0;
@@ -470,25 +470,23 @@ describe('lifecycle and reachable interactions',()=>{
  it('keeps the scene draggable behind the replay controls only',()=>{
   const ui=new GameUI(vi.fn());ui.replay(0,5,0);expect(ui.canvas.inert).toBeFalsy();ui.closeModal();ui.credits(manifestFor(routeFixture()));expect(ui.canvas.inert).toBe(true);
  });
- it('prewarms a live cockpit transition with the race paused and input disabled, then resumes once',async()=>{
+ it('changes cameras immediately without interrupting input, the clock or the simulation timer',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);const clock=h.get('clock') as FixedClock,input=h.get('input') as object;
   await h.call('action','resume');expect(Reflect.get(input,'enabled')).toBe(true);
-  let releaseWarmup:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{releaseWarmup=resolve;}));
-  const elapsed=h.game.campaign.elapsedS,transition=h.call('action','camera');
+  const warmupCalls=h.renderer.warmup.mock.calls.length, timer=[...timers.callbacks.keys()][0];
+  const transition=h.call('action','camera');
   expect(h.get('drivingCamera')).toBe('cockpit');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');
-  expect(h.game.campaign.paused).toBe(true);expect(h.game.campaign.elapsedS).toBe(elapsed);expect(clock.paused).toBe(true);expect(Reflect.get(input,'enabled')).toBe(false);expect(timers.callbacks.size).toBe(0);
-  const cameraCalls=h.renderer.setCamera.mock.calls.length;await h.call('action','camera');expect(h.renderer.setCamera.mock.calls.length).toBe(cameraCalls);expect(h.get('drivingCamera')).toBe('cockpit');
-  releaseWarmup();await transition;
-  expect(h.get('mode')).toBe('driving');expect(h.game.campaign.paused).toBe(false);expect(clock.paused).toBe(false);expect(Reflect.get(input,'enabled')).toBe(true);expect(timers.callbacks.size).toBe(1);expect(h.get('cameraTransitionBusy')).toBe(false);
-  const warmupCalls=h.renderer.warmup.mock.calls.length;await h.call('action','camera');
+  expect(h.game.campaign.paused).toBe(false);expect(clock.paused).toBe(false);expect(Reflect.get(input,'enabled')).toBe(true);
+  await h.call('action','camera');await transition;
+  expect([...timers.callbacks.keys()]).toEqual([timer]);expect(timers.callbacks.size).toBe(1);
   expect(h.get('drivingCamera')).toBe('chase');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('chase');expect(h.renderer.warmup.mock.calls.length).toBe(warmupCalls);expect(h.game.campaign.paused).toBe(false);
  });
- it('focus loss during cockpit warmup supersedes the authored camera resume',async()=>{
+ it('focus loss while switching to cockpit still pauses the drive',async()=>{
   const h=runtime();h.set('running',true);const timers=simulationTimerControl();controlPerformanceNow(1000);const clock=h.get('clock') as FixedClock,input=h.get('input') as object;
   await h.call('action','resume');let releaseWarmup:()=>void=()=>undefined;h.renderer.warmup.mockImplementationOnce(()=>new Promise<void>(resolve=>{releaseWarmup=resolve;}));
   const transition=h.call('action','camera');expect(h.get('drivingCamera')).toBe('cockpit');expect(h.renderer.setCamera).toHaveBeenLastCalledWith('cockpit');
   window.dispatchEvent(new Event('blur'));releaseWarmup();await transition;
-  expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);expect(clock.paused).toBe(true);expect(Reflect.get(input,'enabled')).toBe(false);expect(timers.callbacks.size).toBe(0);expect(h.get('cameraTransitionBusy')).toBe(false);
+  expect(h.get('mode')).toBe('paused');expect(h.game.campaign.paused).toBe(true);expect(clock.paused).toBe(true);expect(Reflect.get(input,'enabled')).toBe(false);expect(timers.callbacks.size).toBe(0);expect(h.renderer.warmup).toHaveBeenCalledOnce();
  });
 });
 describe('paused diagnostic integration without GPU acceptance',()=>{

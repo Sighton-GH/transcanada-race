@@ -1,3 +1,4 @@
+import {drawLoadedMaterials} from '../src/render/prepare-passes';
 import { SupportTruckVisual } from '../src/render/support-truck';
 import { RoadScenesVisual } from '../src/render/road-scenes';
 import type { WorldRoute } from '../src/world/route';
@@ -18,6 +19,7 @@ import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { CockpitMirrors, mirrorDimming } from '../src/render/cockpit-mirrors';
 import { createCarVisual, type CarMirrorSurface } from '../src/render/car';
 import { ChaseFollow } from '../src/render/chase-camera';
+import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer } from '../src/render/renderer';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
@@ -94,7 +96,7 @@ function rendererFixture() {
   };
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   Object.assign(renderer, {
-    chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
+    look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas: { toBlob: vi.fn(), removeEventListener: vi.fn() }, api: 'WebGL 2', fallbackReason: '',
     settings: { ...defaultSettings(), quality: 'Minimum' }, mode: 'cockpit', route: { sample: () => ({ lat: 49.37, lon: -123.27, x: 0, y: 0, z: 0 }) }, origin: Vector3.Zero(),
     player,
@@ -271,7 +273,10 @@ describe('cockpit planar mirrors', () => {
       forwardDistance = texture.mirrorPlane.signedDistanceTo(forwardMarker.position);
     });
     expect(scene.shadowsEnabled).toBe(true);
+    const dirty = vi.spyOn(scene, 'markAllMaterialsAsDirty');
     texture.render();
+    texture.render();
+    expect(dirty).not.toHaveBeenCalled();
 
     // With shadows and its cutting plane the mirror's picture would ask for more than a WebGPU card passes on, and stay black.
     expect(shadowsInside).toBe(false);
@@ -365,7 +370,7 @@ describe('cockpit planar mirrors', () => {
     expect((h.renderer as unknown as { mirrors: CockpitMirrors | null }).mirrors).toBeNull();
   });
 
-  it('restores mirror ownership and releases the texture when switching out of cockpit', () => {
+  it('restores mirror ownership on exit and reuses the sleeping target on re-entry', () => {
     const h = rendererFixture();
     h.admit(true);
     h.renderer.update(h.state, h.campaign, 1 / 60);
@@ -375,8 +380,13 @@ describe('cockpit planar mirrors', () => {
 
     h.renderer.setCamera('chase');
     expect(h.mirror.material.reflectionTexture).toBeNull();
+    expect((texture as MirrorTexture)._shouldRender()).toBe(false);
+    h.renderer.setCamera('cockpit');
+    h.renderer.update(h.state, h.campaign, 1 / 60);
+    expect(h.renderer.render(16)).toBe(true);
+    expect(h.mirror.material.reflectionTexture).toBe(texture);
+    h.renderer.setCamera('menu');
     expect(h.scene.textures).not.toContain(texture);
-    expect(h.scene.textures.some(candidate => candidate.name.startsWith('cockpit-mirror-'))).toBe(false);
     expect((h.renderer as unknown as { mirrors: CockpitMirrors | null }).mirrors).toBeNull();
   });
 
@@ -398,4 +408,37 @@ describe('cockpit planar mirrors', () => {
     expect(h.playerDispose).toHaveBeenCalledOnce();
     expect((h.renderer as unknown as { mirrors: CockpitMirrors | null }).mirrors).toBeNull();
   });
+});
+
+it('prepares one mesh per loaded material and the pooled crash variants, then restores culling on failure',()=>{
+ const scene=fixture(),material=new StandardMaterial('offscreen',scene);
+ const first=MeshBuilder.CreateBox('first',{},scene),second=MeshBuilder.CreateBox('second',{},scene);
+ first.material=second.material=material;
+ const source=MeshBuilder.CreateBox('spark',{},scene);
+ source.material=new StandardMaterial('spark',scene);source.metadata={crashEffect:'spark'};source.setEnabled(false);
+ const spark=source.createInstance('one');spark.setEnabled(false);
+ const spare=source.createInstance('two');spare.setEnabled(false);
+ expect(()=>drawLoadedMaterials(scene.meshes,()=>{
+  expect(first.alwaysSelectAsActiveMesh).toBe(true);
+  expect(second.alwaysSelectAsActiveMesh).toBe(false);
+  expect(spark.isEnabled()).toBe(true);
+  expect(spare.isEnabled()).toBe(false);
+  throw new Error('draw interrupted');
+ })).toThrow('draw interrupted');
+ expect(first.alwaysSelectAsActiveMesh).toBe(false);
+ expect(spark.isEnabled()).toBe(false);
+});
+
+it('clips only the discarded Minimum WebGL passes and restores the camera even if preparation fails',()=>{
+ const {renderer,engine,scene,camera,root,mirror,draw}=rendererFixture();
+ renderer.setCamera('chase');
+ const position=camera.position.clone(),rotation=camera.rotation.clone(),active=scene.activeCamera;
+ const mirrors=new CockpitMirrors(scene,[mirror.surface],root);
+ const clip=vi.spyOn(engine,'enableScissor').mockImplementation(()=>{}),restore=vi.spyOn(engine,'disableScissor').mockImplementation(()=>{});
+ draw.mockImplementationOnce(()=>{throw new Error('interrupted');});
+ expect(()=>Reflect.get(renderer,'drawCockpitPasses').call(renderer,mirrors,128)).toThrow('interrupted');
+ expect(clip).toHaveBeenCalledWith(0,0,1,1);expect(restore).toHaveBeenCalledOnce();
+ expectVectorClose(camera.position,position);expectVectorClose(camera.rotation,rotation);
+ expect(scene.activeCamera).toBe(active);expect(mirror.material.reflectionTexture).toBeNull();
+ mirrors.dispose();
 });
