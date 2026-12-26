@@ -177,3 +177,12 @@ it('allows another physical car to fell a trunk',async()=>{
  for(let n=0;n<100;n++)world.step(IDLE_INPUT);
  expect(world.trees.down.size).toBe(1);
 });
+
+it('breaks both posts across the bumper before resolving contacts',async()=>{
+ const world=await car(28);
+ const posts=[-.75,.75].map(x=>({x,y:0,z:12,radiusM:.055,heightM:1.5,fullHeightM:1.5,speciesIndex:0}));
+ world.trees.addTile('fence',posts);
+ for(let i=0;i<90&&!world.trees.down.size;i++)world.step(IDLE_INPUT);
+ expect(world.trees.down.size).toBe(2);
+ expect(world.state.speedMps).toBeGreaterThan(20);
+});

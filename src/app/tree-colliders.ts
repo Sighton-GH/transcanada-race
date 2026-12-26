@@ -137,6 +137,7 @@ export class TreeColliderField {
     if(!this.active.size||car.speedMps<1)return;
     const v=body.linvel(),speed=Math.hypot(v.x,v.z),{x,z}=car.position;
     if(speed<1)return;
+    let impact:ReturnType<typeof fell>;
     for(let i=Math.floor((x-6)/CELL_M);i<=Math.floor((x+6)/CELL_M);i++)
       for(let j=Math.floor((z-6)/CELL_M);j<=Math.floor((z+6)/CELL_M);j++){
         const list=this.cells.get(cellKey(i,j));if(!list)continue;
@@ -145,9 +146,12 @@ export class TreeColliderField {
           const hit=fell(car,body,tree);if(!hit)continue;
           this.active.get(tree)!.setEnabled(false);
           this.down.set(tree,hit.fall);falls.set(tree.source??tree,hit.fall);
-          return hit;
+          // A bumper can meet two adjacent posts on the same tick. Leave
+          // neither as a second, rigid impact for the contact solver.
+          if(impact)impact.deltaVMps+=hit.deltaVMps;else impact=hit;
         }
       }
+    return impact;
   }
   advance(dt:number,ground?:Parameters<typeof restingAngle>[2],sweep?:(t:SolidTrunk,f:Fall)=>void){
     for(const [tree,f] of this.down){

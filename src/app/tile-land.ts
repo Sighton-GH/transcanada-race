@@ -239,7 +239,8 @@ export function highwayPoles(route: WorldRoute, [fromM, toM]: readonly [number, 
 
 /** Banff National Park fences the whole highway against wildlife, from the Alberta boundary on (race chainage, metres). */
 export const GAME_FENCE_FROM_M = 874_994;
-const FENCE_STEP_M = 5, GAME_FENCE_OFF_M = 17, FARM_FENCE_OFF_M = 5;
+// A car crossing the wires must reach at least one breakable post.
+const FENCE_STEP_M = 1.5, GAME_FENCE_OFF_M = 17, FARM_FENCE_OFF_M = 5;
 /** Places of the fence along both sides of the highway: the game fence in Banff, and elsewhere where a farm or a town fences itself off. */
 export function highwayFence(route: WorldRoute, [fromM, toM]: readonly [number, number], raceOffsetM: number): RoadFencePoint[] {
   const out: RoadFencePoint[] = [];

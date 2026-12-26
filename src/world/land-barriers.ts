@@ -43,12 +43,12 @@ export function roadFences({ roadFence, use, anchor, taken }: ThingsInput, out: 
     if (kind < 0 || y === undefined || here === LAND.water || here === LAND.street || here === LAND.rail || taken(p.x, p.z)) { last = wires = null; was = -1; continue; }
     if (kind !== was) { last = wires = null; was = kind; }
     const q = { x: p.x - anchor.x, y, z: p.z - anchor.z }; if (last && Math.abs(last.y - q.y) > 4.5) last = wires = null;
-    out.begin(q.x, q.z, true); n++;const finish=out.post();
+    out.begin(q.x, q.z, true, true); n++;const finish=out.post();
     const up = (h: number) => ({ x: q.x, y: q.y + h, z: q.z }), post = (h: number, half: number, rgb: Rgb) => out.line(up(-.2), up(h), half, rgb, true);
-    if (kind === 0) post(n % 6 ? 2.45 : 2.75, .055, WEATHERED); else if (kind === 1) post(1.25, .05, WEATHERED); else if (n % 2) post(1.85, .03, POST);
-    // Wires run over two posts, unless the ground bends between them.
+    if (kind === 0) post(n % 6 ? 2.45 : 2.75, .055, WEATHERED); else if (kind === 1) post(1.25, .05, WEATHERED); else post(1.85, .03, POST);
+    // Each bay moves with its post.
     if (!wires) wires = q;
-    else if (n % 2 === 0 || Math.abs((wires.y + q.y) / 2 - (last?.y ?? q.y)) > .25) {
+    else {
       const from = wires, strand = (h: number, half: number, rgb: Rgb) => out.line({ x: from.x, y: from.y + h, z: from.z }, up(h), half, rgb, true);
       if (kind === 0) for (const h of [.12, .45, .8, 1.2, 1.65, 2.05, 2.4]) strand(h, .008, WIRE); else if (kind === 1) for (const h of [.35, .62, .9, 1.17]) strand(h, .005, WIRE); else { strand(1.83, .022, POST); for (const h of [.1, .45, .8, 1.15, 1.5]) strand(h, .008, MESH); }
       wires = q;
@@ -59,7 +59,7 @@ export function roadFences({ roadFence, use, anchor, taken }: ThingsInput, out: 
 
 function panel(out: ThingBuilder, kind: number, p: { x: number; y: number; z: number }, q: { x: number; y: number; z: number }, high: number): void {
   const long = Math.hypot(q.x - p.x, q.z - p.z); if (long < .3) return;
-  const x = (p.x + q.x) / 2, z = (p.z + q.z) / 2, low = Math.min(p.y, q.y), fall = Math.abs(p.y - q.y), angle = Math.atan2(q.z - p.z, q.x - p.x); out.begin(x, z, true, WALL_M[kind] !== undefined);
+  const x = (p.x + q.x) / 2, z = (p.z + q.z) / 2, low = Math.min(p.y, q.y), fall = Math.abs(p.y - q.y), angle = Math.atan2(q.z - p.z, q.x - p.x); out.begin(x, z, true, WALL_M[kind] !== undefined || flexible(kind));
   const rail = (up: number, half: number, rgb: Rgb) => out.line({ x: p.x, y: p.y + up, z: p.z }, { x: q.x, y: q.y + up, z: q.z }, half, rgb, true);
   const wall = (thick: number, rgb: Rgb, top: Rgb, height = high) => out.box(x, low, z, long + .06, thick, height + fall, angle, rgb, top, FACE.plain, 0, 0, .6);
   // Keep a breakable post per short span, including its wires or boards.
