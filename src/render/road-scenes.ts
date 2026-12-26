@@ -362,12 +362,46 @@ export class RoadScenesVisual {
   private readonly shown = new Map<string, SceneVisual>(); private materials: Materials | null = null; private planKey = ''; private level = 1; private lit: DrawnLamp[] = []; private readonly casting = new Set<Mesh>();
   constructor(private readonly scene: Scene, private readonly route: WorldRoute, private readonly snow?: SnowCover) {}
   /** Shapes for the picture quality: 0 on Minimum and Low, 1 on Medium and High, 2 above. A change rebuilds what is near. */
-  setDetail(detail: 0 | 1 | 2): void { if (detail === this.level) return; const plain = this.level === 0; this.level = detail; this.clear(); this.noLights(); if (plain !== (detail === 0)) { this.materials?.dispose(); this.materials = null; } }
+  setDetail(detail: 0 | 1 | 2): void { if (detail === this.level) return; const plain = this.level === 0; this.level = detail; this.clearObservers(); this.clear(); this.noLights(); if (plain !== (detail === 0)) { this.materials?.dispose(); this.materials = null; } }
   private get kit(): Materials { return this.materials ??= new Materials(this.scene, this.level > 0, this.snow); }
+  // Use the existing prewarmed solid palette and vertex layout. All the
+  // equipment and clothing share one draw, independent of the car rig.
+  private readonly observers = new Map<string, Mesh>();
+  speedObserver(id:string, parent:TransformNode, seconds:number, carId:string):void {
+    let mesh=this.observers.get(id);
+    if(!seconds){if(mesh){mesh.dispose();this.observers.delete(id);}return;}
+    if(!mesh||mesh.isDisposed()){
+      const s=new Shapes(1);
+      for(const side of [-1,1]){
+        const x=side*.12;
+        s.use('paint1').beam([x,.92,0],[x*1.25,.12,side*.08],.155,.16);
+        s.use('rubber').box(.17,.16,.29,x*1.25,.08,side*.08-.045);
+        s.use('policeBlue').beam([x*1.85,1.4,0],[x*2.1,1.16,-.19],.135,.14)
+          .beam([x*2.1,1.16,-.19],[x*.55,1.42,-.37],.12,.12);
+        s.use('rubber').box(.11,.13,.14,x*.55,1.43,-.38);
+      }
+      s.use('policeBlue').box(.44,.59,.26,0,1.16,0,.055);
+      s.use('orange').box(.46,.45,.28,0,1.2,0,.05);
+      s.use('sheetingWhite').box(.47,.065,.29,0,1.16,0);
+      s.use('rubber').box(.45,.08,.29,0,.93,0);
+      s.use('paint1').cylinder('y',.29,.115,0,1.59,-.025).box(.21,.09,.1,0,1.63,-.12);
+      s.use('policeBlue').cylinder('y',.10,.14,0,1.75,-.025).box(.23,.026,.18,0,1.705,-.14);
+      s.use('blackPlastic').box(.14,.14,.29,0,1.54,-.4).cylinder('z',.09,.056,0,1.54,-.57);
+      s.use('glass').cylinder('z',.012,.044,0,1.54,-.62);
+      mesh=shapeMesh('speed-observer',s,this.scene,this.kit.solid,parent,this.kit.worn);
+      this.observers.set(id,mesh);
+    }
+    const def=getVehicleDefinition(carId),t=Math.min(1,seconds/1.8);
+    mesh.parent=parent;
+    mesh.position.set((def.widthM/2+.4)*Math.min(1,t*4),-def.cogHeightM-.5*(1-Math.min(1,t*4)),.4-t*1.25);
+    mesh.rotation.y=.45+1.1*(1-t);
+  }
+  private clearObservers(){for(const mesh of this.observers.values())mesh.dispose();this.observers.clear();}
   /** Lamps near the player that are lit now, in the drawn scene's coordinates. */
   lamps(): readonly DrawnLamp[] { return this.lit; }
   get stats() { return [...this.shown.values()].map(v => ({ id: v.scene.id, ready: v.ready, triangles: v.triangles, meshes: v.meshes.length })); }
   update(view: SceneView, shadow: ShadowCasters | null, buildNow = false): void {
+    for(const [id,mesh] of this.observers)if(mesh.isDisposed())this.observers.delete(id);
     const key = view.plan ? `${view.plan.seed}:${view.plan.fromM}` : ''; if (key !== this.planKey) { this.clear(shadow); this.planKey = key; }
     this.lit = []; if (!view.plan) return;
     const scenes = roadScenes(this.route, view.plan), at = view.progressM, night = Math.max(0, Math.min(1, (.12 - view.sunHeight) / .2));
@@ -418,5 +452,5 @@ export class RoadScenesVisual {
     const meshes = [probe('warm-solid', kit.solid, false, false), probe('warm-loose', kit.solid, true, false), ...(kit.worn ? [probe('warm-coarse', kit.coarse, false, false)] : []), probe('warm-flat', kit.flat, false, false), stains, probe('warm-faces', kit.faces, false, false), probe('warm-boards', kit.boards, false, false), probe('warm-core', kit.core, true, true), probe('warm-glow', kit.glow, true, true), probe('warm-pool', kit.pool, true, true)];
     try { for (const mesh of meshes) await mesh.material!.forceCompilationAsync(mesh, { useInstances: mesh.hasThinInstances }); } finally { for (const mesh of meshes) mesh.dispose(); }
   }
-  dispose(): void { this.clear(); this.materials?.dispose(); this.materials = null; }
+  dispose(): void { this.clearObservers(); this.clear(); this.materials?.dispose(); this.materials = null; }
 }

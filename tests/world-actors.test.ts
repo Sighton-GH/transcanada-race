@@ -364,3 +364,19 @@ it('removes existing units when Freeplay police are switched off',async()=>{
  expect(f.manager.scene.ground.size).toBe(0);
  expect(f.physics.agentCount).toBe(0);
 });
+
+it('returns the observer to the car before the check pulls away',async()=>{
+ const f=await setup(true),state=createWorldActors(77);
+ f.campaign.worldActors=state;state.nextDispatchS=1000;
+ const unit=actorFixture(f.route,'police-9','police-sedan',2000.4);
+ unit.status='patrolling';unit.emergencyLights=false;unit.parked=true;unit.boardingS=1.8;
+ unit.vehicle.position.x=unit.laneOffsetM=speedCheckOffset(f.route,unit.progressM,getVehicleDefinition(unit.model).widthM)!;
+ state.ground.push(unit);
+ f.physics.state.speedMps=150/3.6;f.physics.setVehicle(f.physics.state);
+ for(let i=0;i<120;i++)tick(f);
+ expect(unit.status).toBe('responding');expect(unit.boardingS).toBeGreaterThan(0);
+ expect(Math.abs(unit.vehicle.speedMps)).toBeLessThan(.1);
+ validateWorldActors(structuredClone(state));
+ for(let i=0;i<190;i++)tick(f);
+ expect(unit.boardingS).toBeUndefined();expect(unit.vehicle.speedMps).toBeGreaterThan(1);
+});
