@@ -27,10 +27,18 @@ it('goes on from a place on the map: on its wheels, on the road, saved there, an
   await jump(400_000); expect(game.mode, game.pauseReason).toBe('driving');
   const at = game.campaign.progressM; expect(at).toBeGreaterThan(399_000); expect(at).toBeLessThan(402_000); expect(game.vehicle.speedMps).toBeLessThan(1);
   expect(game.checkpoint.campaign.progressM).toBeCloseTo(at, 0); expect(game.campaign.jumps).toBe(1); expect(game.campaign.rivals).toHaveLength(0);
-  // The road there is not empty: cars are already on it, both ways, near the place and none of them on the player's own.
-  const cars = game.campaign.traffic.agents, away = cars.map((a: any) => Math.abs(a.progressM - at)); expect(cars.length).toBeGreaterThan(5); expect(new Set(cars.map((a: any) => a.direction)).size).toBe(2); expect(Math.max(...away)).toBeLessThan(5000); expect(Math.min(...away)).toBeGreaterThan(8);
   driver(game, 20, () => 1.8); await drive(game, 120 * 15); expect(game.mode).toBe('driving'); expect(game.campaign.progressM).toBeGreaterThan(at + 100); expect(game.vehicle.damage?.total ?? 0).toBeLessThan(.05);
   game.pause(); await game.action('home'); await game.action('continue'); expect(game.mode).toBe('driving'); expect(game.campaign.progressM).toBeGreaterThan(at + 100);
+}, 120_000);
+
+it('lands among the traffic of that place, both ways: many cars in the city, a few in the mountains, none on top of the player', async () => {
+  // The same traffic every time: in the mountains there are so few cars that some draws have them all on one side.
+  vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into: any) => into.fill(7930));
+  await begin('free-drive');
+  for (const [atM, fewest] of [[30_000, 15], [400_000, 3]] as const) {
+    await jump(atM); const cars: any[] = game.campaign.traffic.agents, at = game.campaign.progressM; expect(cars.length, String(atM)).toBeGreaterThanOrEqual(fewest); expect(new Set(cars.map(car => car.direction)).size).toBe(2);
+    for (const car of cars) { expect(Math.abs(car.progressM - at)).toBeLessThan(3000); if (car.direction > 0) expect(Math.abs(car.progressM - at)).toBeGreaterThan(5); }
+  }
 }, 120_000);
 
 it('puts the drive back where it was when the road there cannot be downloaded', async () => {

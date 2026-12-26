@@ -8,6 +8,7 @@
 - The farthest zoom of the autopilot's camera now follows the render distance: 500 m on Extreme, but 250 m on High and 75 m on Minimum, where it was 300 m on every level.
 - Whether freezes are gone. If one comes, Copy details in the pause menu gives what is needed to look into it.
 - Snow at speed on a real graphics card; it was seen drawn in software only.
+- A player who stands still in the open lane before roadworks on a divided highway can hold most of the rivals up behind the car. In 7 of 8 drives of 150 s, 4 to 6 of 15 had got past, with the rest standing. The live version before this release queues the same way.
 
 ## Frame budget and tab memory (G08, G16, G24, G31)
 

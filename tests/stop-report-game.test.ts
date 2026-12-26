@@ -10,6 +10,8 @@ beforeEach(() => {
   localStorage.clear(); vi.spyOn(console, 'warn').mockImplementation(() => undefined); vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));
 });
+/** The road is looked at every fourth step, or at once when a car gains or loses its body. */
+const holdsWithinFour = (game: { step(dt: number): unknown }) => [1, 2, 3, 4].some(() => game.step(1 / 120) === false);
 const said = () => document.querySelector('.pause-reason')!.textContent!, details = () => document.querySelector('.stop-details pre')?.textContent ?? '';
 
 it('says why the drive stopped for each kind of stop, and forgets it when the drive goes on', async () => {
@@ -17,14 +19,14 @@ it('says why the drive stopped for each kind of stop, and forgets it when the dr
   // A road request that never ends, and one that ends in an error.
   const pilot = game.streamingPilot, ready = vi.spyOn(pilot, 'readiness').mockReturnValue({ ready: false, requiredTileIds: ['tile-7'], missingTileIds: ['tile-7'] } as never);
   const ask = vi.spyOn(game, 'requestedHandoff').mockImplementation(() => game.handoffRequest = { promise: new Promise(() => undefined), tileIds: ['tile-7'], inFlight: true, error: null });
-  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); expect(game.step(1 / 120)).toBe(false); await vi.advanceTimersByTimeAsync(15_100); vi.useRealTimers();
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }); expect(holdsWithinFour(game)).toBe(true); await vi.advanceTimersByTimeAsync(15_100); vi.useRealTimers();
   expect(game.mode).toBe('paused'); expect(said()).toMatch(/did not finish loading within 15 seconds.*safe/); expect(details()).toMatch(/Drive: Freeplay, .* km 0\.\d\d/); expect(details()).toMatch(/Road asked for: tile-7, on its way/); expect(details()).toMatch(/Browser: /);
   // The pause menu opened again from Settings still has them.
   await game.action('settings'); await game.action('close'); expect(details()).toMatch(/tile-7/);
   ready.mockRestore(); ask.mockRestore(); await game.action('resume'); expect(game.mode).toBe('driving'); game.pause(); expect(details()).toBe(''); await game.action('resume');
 
   vi.spyOn(pilot, 'readiness').mockReturnValue({ ready: false, requiredTileIds: ['tile-8'], missingTileIds: ['tile-8'] } as never); vi.spyOn(game, 'requestedHandoff').mockImplementation(() => game.handoffRequest = { promise: Promise.resolve(), tileIds: ['tile-8'], inFlight: false, error: 'HTTP 503' });
-  expect(game.step(1 / 120)).toBe(false); await vi.waitFor(() => expect(game.mode).toBe('paused')); expect(said()).toMatch(/^Road ahead is unavailable\. HTTP 503/); expect(details()).toMatch(/Error: HTTP 503/);
+  expect(holdsWithinFour(game)).toBe(true); await vi.waitFor(() => expect(game.mode).toBe('paused')); expect(said()).toMatch(/^Road ahead is unavailable\. HTTP 503/); expect(details()).toMatch(/Error: HTTP 503/);
   vi.mocked(pilot.readiness).mockRestore(); vi.mocked(game.requestedHandoff).mockRestore(); await game.action('resume'); expect(game.mode).toBe('driving');
 
   await game.action('camera'); game.fail(new Error('WebGL context lost while presenting.')); expect(said()).toMatch(/graphics driver took the graphics card away.*Your drive is safe/); expect(details()).toMatch(/Just before: .*camera changed to cockpit/); expect(details()).toMatch(/context lost while presenting/);
