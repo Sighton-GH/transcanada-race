@@ -1,3 +1,5 @@
+import {VergePlanner} from '../src/ai/verge';
+import {crossSection} from '../src/world/carriageway';
 import { shoulderLine, shoulderWeight } from '../src/ai/scene-line';
 /** Roadworks and crash scenes: where they are, what stands there and how drivers take them (D42, D37, G09, G17, G25). */
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -201,4 +203,18 @@ it('uses a paved shoulder opposite a closure only on an uninterrupted divided st
     expect(shoulderLine(route,[scene],m,4)).toBeUndefined();
   }
   expect(usable).toBeGreaterThan(0);
+});
+
+it('plans past the paved edge only after checking continuous ground through both transitions',()=>{
+ const planner=new VergePlanner();
+ const scene=plans.flat().find(s=>new VergePlanner().choose(route,[s],s.taperFromM-500,2,()=>true))!;
+ expect(scene).toBeDefined();
+ const start=scene.taperFromM-500;
+ const result=planner.choose(route,[scene],start,2,()=>true)!;
+ expect(result.vergeM).toBeGreaterThan(crossSection(route.sample(scene.taperFromM).width).pavedRightM+1);
+ for(const at of [scene.taperFromM-100,scene.closedFromM,scene.endM+100]){
+  expect(new VergePlanner().choose(route,[scene],start,2,m=>Math.abs(m-at)>3)).toBeUndefined();
+ }
+ expect(new VergePlanner().choose(route,[{...scene,shared:true}],start,2,()=>true)).toBeUndefined();
+ expect(new VergePlanner().choose(route,[scene],scene.taperFromM,2,()=>true)).toBeUndefined();
 });

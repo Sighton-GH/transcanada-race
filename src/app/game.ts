@@ -1,3 +1,4 @@
+import {clearVerge} from './verge-probe';
 import {checkpointStart} from '../race/checkpoint-start';
 import { localVerticalAt } from '../world/race-vertical';
 import type { Vec3 } from '../world/geodesy';
@@ -516,7 +517,7 @@ export class TransCanadaGame {
   if(this.autopilotOn&&agentContext.startHold)this.autopilot.reset();
   else if(this.autopilotOn){
    // Watch mode: the autopilot's pedals and steering go through the same physics step as the keys'.
-   const drive=this.autopilot.step(this.vehicle,this.route,{progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true,police:this.worldActors.policeView(this.campaign),autodriveHelp:this.autodriveHelp,money:serviceMoney(this.vehicle,campaignWallet(this.campaign)),...(this.laneClosures?{laneClosures:this.laneClosures}:{})},dt);
+   const drive=this.autopilot.step(this.vehicle,this.route,{verge:(m,x,w)=>clearVerge(this.physics,this.route,this.terrain.waterLevelLocal,m,x,w),progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true,police:this.worldActors.policeView(this.campaign),autodriveHelp:this.autodriveHelp,money:serviceMoney(this.vehicle,campaignWallet(this.campaign)),...(this.laneClosures?{laneClosures:this.laneClosures}:{})},dt);
    input=drive.input;this.autopilotLast=drive;if(drive.recover)this.resetRequested=true;
    if(drive.notice)this.ui.toast(drive.notice);
    if(drive.cancelService)cancelService(this.vehicle,'Autopilot broke off');

@@ -120,6 +120,13 @@ export class TreeColliderField {
     return this.byHandle.get(typeof collider === 'number' ? collider : collider.handle);
   }
 
+  /** Include planted trunks before their near colliders are promoted. */
+  nearTrunk(x:number,z:number,r:number){
+    for(let i=Math.floor((x-r-2)/CELL_M);i<=Math.floor((x+r+2)/CELL_M);i++)
+      for(let j=Math.floor((z-r-2)/CELL_M);j<=Math.floor((z+r+2)/CELL_M);j++)
+        if(this.cells.get(cellKey(i,j))?.some(t=>Math.hypot(t.x-x,t.z-z)<r+t.radiusM))return true;
+    return false;
+  }
   readonly down = new Map<SolidTrunk,Fall>();
 
   /** Swept front of the chassis, restricted to the cells beside it. Remove
