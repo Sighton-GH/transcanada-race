@@ -352,3 +352,15 @@ it.each([['relaxed',false],['balanced',true],['relentless',true]] as const)('use
  expect(unit.emergencyLights).toBe(expected);
  if(expected)expect(f.manager.speedNotice).toContain('Limit 100 km/h');
 });
+
+it('removes existing units when Freeplay police are switched off',async()=>{
+ const f=await setup(),state=createWorldActors(77);
+ f.campaign.police=true;f.campaign.worldActors=state;
+ const unit=actorFixture(f.route,'police-1','police-sedan',2018);
+ unit.status='patrolling';state.ground.push(unit);
+ tick(f);expect(f.manager.scene.ground.has(unit.id)).toBe(true);
+ delete f.campaign.police;tick(f);
+ expect(state.ground).toHaveLength(0);
+ expect(f.manager.scene.ground.size).toBe(0);
+ expect(f.physics.agentCount).toBe(0);
+});

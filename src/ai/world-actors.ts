@@ -169,6 +169,11 @@ export class WorldActorManager {
     const state = campaign.worldActors ??= createWorldActors(campaign.seed, campaign.elapsedS);
     if (!this.campaign) validateWorldActors(state);
     this.campaign = campaign;
+    if(!hasPolice(campaign)){
+      for(const actor of state.ground)if(actor.kind==='police')this.retire(state,actor,'Police switched off in Freeplay.');
+      state.helicopter=null;this.scene.helicopter=null;delete state.contact;
+      if(campaign.pursuit.activeUnits)campaign.pursuit.activeUnits=0;
+    }
     for (const actor of state.ground) if (!this.registered.has(actor.id)) {
       this.coordinator.registerActor(actor);this.registered.set(actor.id, actor);
       if (actor.kind === 'civilian') this.managedTrafficIds.add(actor.id);
@@ -333,7 +338,7 @@ export class WorldActorManager {
     // While somebody has eyes on the player the position is current; afterwards it is the last one carried forward.
     const player:Quarry=estimate&&!estimate.fresh?{id:'player',progressM:clamp(estimate.progressM,0,this.route.length),lateralM:estimate.lateralM,speedMps:estimate.speedMps,inSight:false}
       :{id:'player',progressM:projection.chainage,lateralM:projection.lateral,speedMps:Math.max(0,body.speedMps),inSight:true};
-    const roles=assignRoles(state.ground.filter(actor=>actor.kind==='police'&&actor.status==='responding'&&actor.direction>0&&actor.quarryId===undefined&&!actor.vehicle.destroyed).map(actor=>({id:actor.id,gapM:player.progressM-actor.progressM,rider:actor.model==='police-motorcycle'})),player.inSight&&campaign.pursuit.heat>=50,player.inSight&&(this.airGuidance||campaign.pursuit.heat>=75));
+    const roles=assignRoles(state.ground.filter(actor=>actor.kind==='police'&&actor.status==='responding'&&actor.direction>0&&actor.quarryId===undefined&&!actor.vehicle.destroyed).map(actor=>({id:actor.id,gapM:player.progressM-actor.progressM,rider:actor.model==='police-motorcycle'})),player.inSight&&campaign.pursuit.difficulty!=='relaxed'&&campaign.pursuit.heat>=50,player.inSight&&campaign.pursuit.difficulty==='relentless'&&(this.airGuidance||campaign.pursuit.heat>=75));
     const sirens=state.ground.filter(actor=>actor.kind==='police'&&actor.emergencyLights&&actor.status==='responding'&&this.coordinator.states.has(actor.id));
     // Other road users as the route followers see them, for civilians deciding whether a lane is clear.
     const closures=context.routeMetadata.laneClosures,scenes=!!closures?.obstacles(context.playerProgressM).length;
@@ -484,7 +489,9 @@ export class WorldActorManager {
       else if(part.role==='pace'&&mayPaceLane(-gap,quarry.speedMps,speed))goal=part.rank===0?quarry.lateralM:centres[lane+1]??centres[lane-1]??centres[0]!;
       // A fast car is nearly here: it has picked its way past by now, so the unit stays exactly where it is.
       else if(holdsLane(-gap,quarry.speedMps,speed))goal=lateral;
-      goal=pickLane({id:actor.id,progressM:actor.progressM,lateralM:lateral,speedMps:speed,widthM:def.widthM,lengthM:def.lengthM,goalM:goal,lanesM:rider?withGaps(centres):centres,...(speed<25&&actor.laneLimitsM?{shoulderM:actor.laneLimitsM[1]}:{}),
+      // Cautious units follow in lane. The other presets assess passes.
+      if(this.campaign?.pursuit.difficulty==='relaxed')goal=gap>0?nearest(quarry.lateralM):nearest(lateral);
+      else goal=pickLane({id:actor.id,progressM:actor.progressM,lateralM:lateral,speedMps:speed,widthM:def.widthM,lengthM:def.lengthM,goalM:goal,lanesM:rider?withGaps(centres):centres,...(speed<25&&actor.laneLimitsM?{shoulderM:actor.laneLimitsM[1]}:{}),
         horizonM:gap>0?Math.max(10,gap-bumpers-8):260,topMps:Math.min(def.stockTopSpeedMps,Math.max(actor.targetSpeedMps,quarry.speedMps)),quarryId:quarry.id},obstacles);
       this.laneGoals.set(actor.id,{goalM:goal,atS:now});
     }
