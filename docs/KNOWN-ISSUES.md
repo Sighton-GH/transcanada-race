@@ -2,6 +2,12 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Race and Freeplay — hardware and long drives
+
+The mode rules in [Status](STATUS.md) supersede older descriptions of free drives and autopilot below. Check the map on physical phones and a controller, including pinch, the town list, the slider and returning to the road. Time jumps over a real network and repeat police changes during a long drive. The local Chromium check used software graphics, emulated touch and a simulated gamepad. It did not measure live download times or sustained play on those devices.
+
+This build reads older Race and Freeplay saves without migration. Older builds reject a Freeplay save with 15 rivals. Export a copy before switching builds.
+
 ## HUNT-1225 — Bug hunt fixes awaiting real devices
 
 Checked in tests and in Chromium with software drawing only (STATUS.md, bug hunt of 25 December). To check by hand:
