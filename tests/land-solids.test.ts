@@ -1,0 +1,49 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { standsIn } from '../src/app/land-solids';
+import { PhysicsWorld } from '../src/app/physics-world';
+import { createVehicleState, VEHICLE_FIXED_DT } from '../src/vehicles';
+import { FOREST_SPECIES } from '../src/world/forest-mix';
+import { itemsAround, solidLand, trunkOf } from '../src/world/solid-land';
+
+// Synthetic: a flat field, one tree of the drawn forest, one that only stands near the camera, a house and a lamp.
+const flat = { positions: new Float32Array([-2000, 0, -2000, 2000, 0, -2000, -2000, 0, 2000, 2000, 0, 2000]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) };
+const FIR = FOREST_SPECIES.indexOf('douglas-fir'), SAGE = FOREST_SPECIES.indexOf('big-sagebrush');
+const owned: PhysicsWorld[] = [];
+afterEach(() => { for (const w of owned) w.dispose(); owned.length = 0; });
+async function run(forest: number[], close: number[], things: number[], seconds = 5, z = 0) {
+  const state = createVehicleState('atlas-v16', { x: 0, y: .7, z }); state.speedMps = 15;
+  const world = await PhysicsWorld.create(flat, null, state), trees = Float32Array.from(forest); owned.push(world);
+  world.land.addTile('t', trees, solidLand(trees, Float32Array.from(close), Float32Array.from(things)));
+  for (let n = 0; n < seconds / VEHICLE_FIXED_DT; n++) world.step({ throttle: .3, brake: 0, steer: 0 });
+  return world;
+}
+
+describe('the land beside the road is solid (G06/G08)', () => {
+  it('leaves sagebrush and saplings out', () => {
+    const list = Float32Array.from([0, 0, 0, 20, FIR + .3, 0, 0, 0, 2.5, FIR + .3, 0, 0, 0, 6, SAGE + .3]);
+    expect(trunkOf(list, 0)?.radiusM).toBeGreaterThan(.2); expect(trunkOf(list, 1)).toBeNull(); expect(trunkOf(list, 2)).toBeNull();
+  });
+  it('finds a long building from any place beside it', () => {
+    const { thingCells } = solidLand(undefined, undefined, Float32Array.from([0, 0, 0, 90, 10, 6, 2, .4])), found: number[] = [];
+    itemsAround(thingCells, 80 * Math.cos(.4), 80 * Math.sin(.4), 5, i => found.push(i)); expect(found).toContain(0);
+  });
+  it.each([
+    ['a tree of the forest', [0, 0, 40, 20, FIR + .3], [], []],
+    ['a tree that takes the place of a picture', [], [0, 0, 40, 20, FIR + .3], []],
+    ['a house', [], [], [0, 0, 45, 6, 5, 5, 2, 0]],
+    ['a lamp post', [], [], [0, 0, 40, 0, .13, 5, 1, 0]],
+  ])('stops a car at %s', async (_name, forest, close, things) => {
+    const world = await run(forest, close, things);
+    expect(world.impactCount).toBeGreaterThan(0); expect(world.state.position.z).toBeLessThan(40);
+  });
+  it('lets a car drive on where nothing stands', async () => { const world = await run([12, 0, 40, 20, FIR + .3], [], []); expect(world.impactCount).toBe(0); expect(world.state.position.z).toBeGreaterThan(60); });
+  it('lets go of a car that already stands in a tree, and is solid once it is out', async () => {
+    const world = await run([0, 0, 0, 20, FIR + .3], [], [], 1); expect(world.impactCount).toBe(0); expect(world.state.position.z).toBeGreaterThan(10);
+    for (let n = 0; n < 24; n++) world.step({ throttle: 0, brake: 1, steer: 0 });
+    expect(world.land.stats.active).toBe(1);
+  });
+  it('knows a car beside a wall from one in it', () => {
+    const car = { x: 0, z: 0, heading: 0, halfLengthM: 2, halfWidthM: .9 }, wall = (x: number) => ({ at: { x, y: 0, z: 0 }, halfLength: 20, halfWidth: .15, turn: Math.PI / 2 });
+    expect(standsIn(car, wall(.5))).toBe(true); expect(standsIn(car, wall(1.2))).toBe(false);
+  });
+});
