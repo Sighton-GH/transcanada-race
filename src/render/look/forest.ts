@@ -145,7 +145,21 @@ export const FILL_PARTS=10;
 const CHOOSE_M=10,ASIDE_M=2,STEP_AT_MOST_M=3;
 /** How fast the change-over between model and picture moves, metres for each metre the camera goes and metres a frame; and how many models more than usual may stand meanwhile. */
 const REACH_PACE=.2,REACH_CREEP_M=.05,NEAR_SPARE=2;
-interface NearModel {readonly mesh:Mesh;batch?:{trees:ForestTree[];data:[string,Float32Array,number][]}}
+type TreeBuffers=[string,Float32Array,number][];
+interface NearModel {readonly mesh:Mesh;batch?:{trees:ForestTree[];data:TreeBuffers}}
+/** Reserve space in powers of two. The draw count and the upload are always limited to live instances. */
+function treeBuffers(count:number):TreeBuffers{
+ const room=Math.max(4,2**Math.ceil(Math.log2(count)));
+ return [['matrix',new Float32Array(room*16),16],['treeSpot',new Float32Array(room*4),4],
+         ['treeLook',new Float32Array(room*4),4],['treeTone',new Float32Array(room*4),4]];
+}
+function sendTrees(mesh:Mesh,data:TreeBuffers,count:number,fresh:boolean):void{
+ if(fresh)for(const [kind,array,stride] of data)mesh.thinInstanceSetBuffer(kind,array,stride,false);
+ else for(const [kind] of data)mesh.thinInstancePartialBufferUpdate(kind,count,0);
+ mesh.thinInstanceCount=count;
+ // Babylon invalidates the lazy Matrix[] readback on a replacement, but not when updating an existing buffer.
+ mesh._thinInstanceDataStorage.worldMatrices=null;
+}
 export class Forest {
  readonly state:ForestState={farColour:null,farShape:null,nearColour:null,nearShape:null,vergeColour:null,vergeShape:null,vergeReachM:0,bladeReachM:0,nearReachM:0,plantedReachM:0,closeReachM:0,timeS:0,windy:.35,snowLineM:9e3,snowAll:0,lean:{x:0,z:0},car:{x:0,y:0,z:0},clear:0,smooth:false};
  readonly farMaterial:StandardMaterial;/** The far pictures of the planted trees, which end where the tree budget does. */readonly plantedMaterial:StandardMaterial;readonly nearMaterial:StandardMaterial;private readonly shadowMaterial:StandardMaterial;
@@ -186,7 +200,10 @@ export class Forest {
    }
   }
   for(const batch of cards)batch.mesh.updateVerticesData('treeSize',batch.sizes!);this.close.leant();
-  for(const index of models)this.models[index]!.mesh.thinInstanceBufferUpdated('matrix');
+  for(const index of models){
+   const {mesh}=this.models[index]!;
+   mesh.thinInstanceBufferUpdated('matrix');mesh._thinInstanceDataStorage.worldMatrices=null;
+  }
  }
  /** The sizes of a batch, to be written anew: it gets a buffer that can be when its first tree falls. */
  private sizes(batch:FarBatch):Float32Array{
@@ -214,9 +231,10 @@ export class Forest {
    if(!model?.batch||!model.mesh.isEnabled(false))continue;
    const {mesh,batch:{trees,data}}=model;
    let count=0,dirty=false;
-   for(let i=0;i<trees.length;i++){
+   if(!planes||!camera)count=trees.length;
+   else for(let i=0;i<trees.length;i++){
     const t=trees[i]!;
-    if(planes&&camera&&!this.leaning.has(t)){
+    if(!this.leaning.has(t)){
      const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M;
      const h=row.heightM*scale,w=row.widthM*scale*t.widthScale*.75+2;
      const x=t.x+origin.x,y=t.y+origin.y,z=t.z+origin.z;
@@ -240,8 +258,10 @@ export class Forest {
    const upload=dirty||count>mesh.thinInstanceCount;
    mesh.isVisible=count>0;
    // Zero instances would select the uninstanced shader.
-   if(count)mesh.thinInstanceCount=count;
-   if(upload)for(const [kind] of data)mesh.thinInstanceBufferUpdated(kind);
+   if(upload)sendTrees(mesh,data,count,false);
+   else if(count&&count!==mesh.thinInstanceCount){
+    mesh.thinInstanceCount=count;mesh._thinInstanceDataStorage.worldMatrices=null;
+   }
   }
  };
  private readonly viewProjection=Matrix.Identity();
@@ -397,7 +417,9 @@ export class Forest {
   }
   const indices=new Uint16Array(this.bytes.slice(row.indices[0],row.indices[0]+row.indices[1]*2)),mesh=new Mesh('forest-near-'+row.key,this.scene),engine=this.scene.getEngine();
   mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);mesh.setVerticesData(VertexBuffer.NormalKind,normal,false,3);mesh.setVerticesBuffer(new VertexBuffer(engine,at,'treeAt',false,false,2));mesh.setVerticesBuffer(new VertexBuffer(engine,part,'treePart',false,false,4));mesh.setIndices(indices);
-  mesh.parent=this.parent;mesh.material=this.nearMaterial;mesh.isPickable=false;mesh.receiveShadows=false;mesh.alwaysSelectAsActiveMesh=true;mesh.setEnabled(false);return this.models[index]={mesh};
+  mesh.parent=this.parent;mesh.material=this.nearMaterial;mesh.isPickable=false;mesh.receiveShadows=false;
+  // The per-tree cull is stricter than the enclosing box. Never scan the entire stand again to build that box.
+  mesh.alwaysSelectAsActiveMesh=true;mesh.doNotSyncBoundingInfo=true;mesh.setEnabled(false);return this.models[index]={mesh};
  }
  /**
   * Once a frame, before drawing. `eye` and `car` are in scene metres, `origin` is the floating origin (what to add for the
@@ -430,18 +452,28 @@ export class Forest {
   // The usual number, and for a while the ones beyond it that stand as models now.
   let held=0;while(held<near.length&&near[held]!.d<this.state.nearReachM*CHANGE_ENDS)held++;
   const usual=this.bytes?level.near:0,chosen=near.slice(0,Math.max(usual,Math.min(held,Math.floor(usual*NEAR_SPARE)))),upTo=(n:number)=>near.length>n?Math.max(1,Math.min(level.nearM,near[n]!.d/CHANGE_ENDS)):level.nearM;
-  this.reachTo=usual?upTo(usual):0;this.mostReach=usual?upTo(chosen.length):0;this.nearCount=chosen.length;this.nearAt=new Map();this.tilted.clear();this.seenFall=-1;
+  this.reachTo=usual?upTo(usual):0;this.mostReach=usual?upTo(chosen.length):0;this.nearCount=chosen.length;this.nearAt.clear();this.tilted.clear();this.seenFall=-1;
   const groups=new Map<number,ForestTree[]>();for(const {t} of chosen){const g=groups.get(t.model);if(g)g.push(t);else groups.set(t.model,[t]);}
   for(const [index,model] of this.models.entries())if(model&&!groups.has(index))model.mesh.setEnabled(false);
   for(const [index,trees] of groups){
-   const model=this.model(index);if(!model)continue;const row=TREE_TABLE[index]!,n=trees.length,matrix=new Float32Array(n*16),spot=new Float32Array(n*4),dress=new Float32Array(n*4),tone=new Float32Array(n*4);
-   trees.forEach((t,i)=>{
+   const model=this.model(index);if(!model)continue;
+   const row=TREE_TABLE[index]!,n=trees.length,previous=model.batch?.data;
+   const data=previous&&previous[0]![1].length>=n*16?previous:treeBuffers(n);
+   const matrix=data[0]![1],spot=data[1]![1],dress=data[2]![1],tone=data[3]![1];
+   for(let i=0;i<n;i++){
+    const t=trees[i]!;
     const scale=t.heightM/MODEL_HEIGHT_M,w=scale*t.widthScale,turn=t.own*91.7,c=Math.cos(turn),q=Math.sin(turn),wear=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat),bare=wear.bare&&row.bareBough!==null;
-    matrix.set([c*w,0,-q*w,0,0,scale,0,0,q*w,0,c*w,0,t.x,t.y-.05,t.z,1],i*16);spot.set([bare?row.bareBough!:row.bough,t.own,row.heightM*scale,this.close.has(t)?1:0],i*4);dress.set(wear.look,i*4);tone.set(ownTone(t),i*4);this.nearAt.set(t,i);
-   });
+    // Overwrite every component, including those tilted by a previous fall.
+    const m=i*16,o=i*4;
+    matrix[m]=matrix[m+10]=c*w;matrix[m+2]=-q*w;matrix[m+8]=q*w;matrix[m+5]=scale;
+    matrix[m+1]=matrix[m+3]=matrix[m+4]=matrix[m+6]=matrix[m+7]=matrix[m+9]=matrix[m+11]=0;
+    matrix[m+12]=t.x;matrix[m+13]=t.y-.05;matrix[m+14]=t.z;matrix[m+15]=1;
+    spot[o]=bare?row.bareBough!:row.bough;spot[o+1]=t.own;spot[o+2]=row.heightM*scale;spot[o+3]=this.close.has(t)?1:0;
+    dress.set(wear.look,o);tone.set(ownTone(t),o);this.nearAt.set(t,i);
+   }
    const {mesh}=model;this.matrices[index]=matrix;
-   model.batch={trees,data:[['matrix',matrix,16],['treeSpot',spot,4],['treeLook',dress,4],['treeTone',tone,4]]};
-   for(const [kind,array,stride] of model.batch.data)mesh.thinInstanceSetBuffer(kind,array,stride,false);
+   model.batch={trees,data};
+   sendTrees(mesh,data,n,data!==previous);
    mesh.isVisible=true;mesh.setEnabled(true);
   }
   this.castShadows(cast,level.shadows,azimuth);
