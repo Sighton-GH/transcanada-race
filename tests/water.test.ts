@@ -71,8 +71,16 @@ describe('one water in all its materials', () => {
   });
   it('is deep wherever the map no longer tells how far the shore is, so that no edge of the ground shows on a lake', () => {
     // The map keeps 8 m of distance; taken as it is, every lake beside the road showed its bed and stopped in a jagged line where the plain ground began (km 655).
-    const [, from, to] = /wtShore=wtShore\+91\.\*smoothstep\((\d+)\.,(\d+)\.,wtShore\)/.exec(codeOf(waters(fresh()).ground, 0, /^Water-/))!;
-    expect(Number(from)).toBeGreaterThan(1); expect(Number(to)).toBeLessThanOrEqual(EDGE_RANGE_M);
+    // The shader now removes bed transmission directly at the map limit.
+    const {ground,least,hill,far}=waters(fresh());
+    for(const material of [ground,least,hill,far])for(const language of [0,1]){
+      const code=codeOf(material,language,/^Water-/).replace(/\s/g,'');
+      const source=material===ground||material===least?'landShore':'hillShore';
+      expect(code).toContain(`wtShore=clamp(${source},0.,${EDGE_RANGE_M}.);`);
+      expect(code).toContain(`through*(.65*(1.-smoothstep(0.,${EDGE_RANGE_M}.,wtShore)))`);
+      expect(code).toContain(`.35*smoothstep(0.,${EDGE_RANGE_M}.,wtShore)`);
+    }
+    expect(WATER_FINISH).toContain('wtShore<4.');
   });
   it('leaves no water colour in the land\'s own shaders', () => {
     const { ground, hill, far } = waters(fresh());

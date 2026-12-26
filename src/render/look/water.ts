@@ -244,7 +244,8 @@ export const WATER_FINISH=`
  // The eye is wide open at night: the moon's path is a glow with sparks in it, not a white sheet.
  glitter=glitter*(.13+.87*clamp((slSunColour.y-.045)*4.,0.,1.));
  water=mix(water,seen,mirror)+glitter+slLampSpecular*.6;
- if(rich>.5&&wtShore<12.){
+ if(rich>.5&&wtShore<4.){
+  // Foam reaches at most .75 + .4 + .5 + .45 + 1.6 = 3.7 m before the grain fade.
   // A line of foam where waves lap at the shore, coming and going.
   float fine=tex2Lod(wtWaves,place/9.1+vec2(time*.02,0.),max(0.,log2(max(.001,grain)*${WAVE_PX}./9.1))).z;float swing=sin(time*.8+fine*3.+gust*9.);
   float line=1.-smoothstep(.0,.45+grain,abs(wtShore-.75-.4*swing-fine*.5));water=mix(water,light*.62,line*wtBody.w*(.25+.5*fine)*(1.-smoothstep(.25,1.6,grain)));
@@ -305,7 +306,7 @@ export function withoutPictures(source:string):string{
  let s=source;
  // Every reader of a picture stands in a block of its own that starts with one of these.
  for(const head of ['if(rich>.5){seen=wtMirrored(r,spread*1.6);}else{seen=wtSkyAt(r);}'])s=s.replace(head,'seen=wtSkyAt(r);');
- for(const start of ['if(rich>.5){','if(rich>.5&&wtShore<12.){','if(rich>.5){patch2'])for(let at=s.indexOf(start);at>=0;at=s.indexOf(start))s=s.slice(0,at)+s.slice(closing(s,s.indexOf('{',at)));
+ for(const start of ['if(rich>.5){','if(rich>.5&&wtShore<4.){','if(rich>.5){patch2'])for(let at=s.indexOf(start);at>=0;at=s.indexOf(start))s=s.slice(0,at)+s.slice(closing(s,s.indexOf('{',at)));
  for(const name of ['vec3 wtMirrored(','vec3 wtWaveAt('])for(let at=s.indexOf(name);at>=0;at=s.indexOf(name))s=s.slice(0,at)+s.slice(closing(s,s.indexOf('{',at)));
  return s;
 }
