@@ -1,3 +1,4 @@
+import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {expect,it} from 'vitest';
 import {NullEngine} from '@babylonjs/core/Engines/nullEngine';
 import {Scene} from '@babylonjs/core/scene';
@@ -12,9 +13,9 @@ it.each([0,1,2] as const)('closes the visor opening with exactly one outward ski
  const edges=new Map<string,number>();
  expect(kit.meshes.some(m=>m.material===visor)).toBe(true);
  for(const mesh of kit.meshes){
-  if(mesh.name==='chin-vent')continue;
+  const world=mesh.computeWorldMatrix(true);
   const p=mesh.getVerticesData('position')!,order=mesh.getIndices()!;
-  const key=(i:number)=>[0,1,2].map(j=>Math.round(p[order[i]!*3+j]!*1e6)).join(',');
+  const key=(i:number)=>Vector3.TransformCoordinates(Vector3.FromArray(p,order[i]!*3),world).asArray().map(v=>Math.round(v*1e6)).join(',');
   for(let i=0;i<order.length;i+=3)for(let j=0;j<3;j++){
    const a=key(i+j),b=key(i+(j+1)%3),edge=a+'/'+b;
    edges.set(edge,(edges.get(edge)??0)+1);
