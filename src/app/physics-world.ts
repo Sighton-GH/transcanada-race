@@ -480,6 +480,7 @@ export class PhysicsWorld {
     if (Math.abs(dt - VEHICLE_FIXED_DT) > 1e-10) throw new Error('PhysicsWorld requires a fixed 120 Hz step');
     const at = this.body.translation();
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
+    this.trees.updateAgentPosts(this.agents.values());
     if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt);
     for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);

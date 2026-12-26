@@ -117,6 +117,41 @@ export class TreeColliderField {
     this.peakActive = Math.max(this.peakActive, this.active.size);
   }
 
+  // A simulated driver can be outside the player's trunk field. Promote
+  // only the poles beside those cars, including at walking speed, so a
+  // strike that cannot break one still meets its actual Rapier collider.
+  private readonly remotePosts = new Set<SolidTrunk>();
+  private readonly requiredPosts = new Set<SolidTrunk>();
+  updateAgentPosts(agents: Iterable<{state:VehicleState; coasting?:boolean}>): void {
+    const centre = this.centre;
+    if (!centre) return;
+    const radius = 9, wanted = this.requiredPosts;
+    wanted.clear();
+    for (const actor of agents) {
+      if (actor.coasting) continue;
+      const {x,z} = actor.state.position;
+      if ((x-centre.x)**2 + (z-centre.z)**2 < (this.radiusM-radius)**2) continue;
+      for (let i=Math.floor((x-radius)/CELL_M);i<=Math.floor((x+radius)/CELL_M);i++)
+        for (let j=Math.floor((z-radius)/CELL_M);j<=Math.floor((z+radius)/CELL_M);j++) {
+          const list=this.cells.get(cellKey(i,j));
+          if (!list) continue;
+          for (const t of list) {
+            if ((t.x-x)**2+(t.z-z)**2>radius**2 || !postBends.has(t)) continue;
+            if ((t.x-centre.x)**2+(t.z-centre.z)**2>this.radiusM**2) wanted.add(t);
+          }
+        }
+    }
+    for (const t of this.remotePosts) if (!wanted.has(t)) {
+      if ((t.x-centre.x)**2+(t.z-centre.z)**2>this.radiusM**2) this.release(t);
+      this.remotePosts.delete(t);
+    }
+    for (const t of wanted) {
+      if (!this.active.has(t)) this.acquire(t);
+      this.remotePosts.add(t);
+    }
+    this.peakActive=Math.max(this.peakActive,this.active.size);
+  }
+
   /** The trunk a collider stands for, if it is a tree. */
   trunkOf(collider: Collider | number): SolidTrunk | undefined {
     return this.byHandle.get(typeof collider === 'number' ? collider : collider.handle);
@@ -177,6 +212,7 @@ export class TreeColliderField {
   /** Forget every collider without touching the (already freed) world. */
   dispose(): void {
     for(const tree of this.down.keys())falls.delete(tree.source??tree);this.down.clear();
+    this.remotePosts.clear(); this.requiredPosts.clear();
     this.tiles.clear(); this.cells.clear(); this.active.clear(); this.byHandle.clear(); this.pool.length = 0; this.known = 0;
   }
 
