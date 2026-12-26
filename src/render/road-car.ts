@@ -107,9 +107,10 @@ export function buildRoadCar(kit:CarKit,def:VehicleDefinition,model:RoadCar,m:Ro
     const cuts=[start,...model.doors.map(d=>d*L)],end=cuts.at(-1)!;
     for(let i=0;i<cuts.length;i++){
      const z=cuts[i]!,nearRear=z<rearAxle+Rr+.10;
+     // Follow the rolled shoulder and lower tuck. Long chords cut through the door.
      // The last door is cut round the rear wheel.
      const path:Place[]=nearRear?[[z,belt(z)],[z+.01,R+Rr+.10],[z+.10,R+Rr*.55],[rearAxle+Rr+.09,R+.02],[rearAxle+Rr+.11,low(0)]]:[[z,belt(z)],[z+(i===0?.03:0),shape.waist(z)],[z,low(0)]];
-     kit.seam('door-shutline',m.dark,view,path,.007,over,3);
+     kit.seam('door-shutline',m.dark,view,path,.007,over,10);
     }
     kit.seam('sill-shutline',m.dark,view,[[start,low(0)],[Math.max(end,rearAxle+Rr+.11),low(0)]],.006,over,6);
     // Handles at the back edge of each door.
