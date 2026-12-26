@@ -218,9 +218,18 @@ describe('G28 the nozzle goes into the car', () => {
   // The player's car paints its instruments on a canvas, which Node has none of.
   beforeAll(() => { const context = new Proxy({}, { get: () => () => undefined, set: () => true }); vi.stubGlobal('OffscreenCanvas', class { constructor(readonly width: number, readonly height: number) {} getContext() { return context; } }); });
   afterAll(() => { vi.unstubAllGlobals(); });
+  function serviceView(carId: string) {
+    const engine = new NullEngine(), scene = new Scene(engine), visual = new SupportTruckVisual(scene), rig = createCarVisual(scene, getVehicleDefinition(carId), true);
+    return { scene, visual, rig, dispose() {
+      visual.dispose(); rig.dispose();
+      const left = scene.meshes.length + scene.materials.length + scene.transformNodes.length;
+      scene.dispose(); engine.dispose();
+      return left;
+    } };
+  }
   /** A car and the truck beside it, drawn: the nozzle's tip and the arm against the car's own body. */
-  function drawn(carId: string, side: -1 | 1, change: { gapM?: number; acrossM?: number; boom?: number; pitch?: number; damage?: number } = {}) {
-    const car = createVehicleState(carId), def = getVehicleDefinition(carId), engine = new NullEngine(), scene = new Scene(engine), visual = new SupportTruckVisual(scene), rig = createCarVisual(scene, def, true);
+  function drawn(carId: string, side: -1 | 1, change: { gapM?: number; acrossM?: number; boom?: number; pitch?: number; damage?: number } = {}, shared?: ReturnType<typeof serviceView>) {
+    const car = createVehicleState(carId), def = getVehicleDefinition(carId), view = shared ?? serviceView(carId), { scene, visual, rig } = view;
     car.position = { x: 40, y: 7 + def.cogHeightM, z: -30 }; car.heading = .6;
     const q = Quaternion.RotationYawPitchRoll(.6, change.pitch ?? 0, (change.pitch ?? 0) / 2); car.rotation = { x: q.x, y: q.y, z: q.z, w: q.w };
     if (change.damage) { car.damage.body = change.damage; car.damage.wheels.rearLeft = car.damage.wheels.rearRight = change.damage; }
@@ -241,8 +250,7 @@ describe('G28 the nozzle goes into the car', () => {
     for (const [from, to, radius] of [[shoulder, elbow, .055], [elbow, wrist, .046], [wrist, Vector3.Lerp(wrist, tip, .5), .042]] as const) for (let i = 0; i <= 12; i++) { const at = Vector3.Lerp(from, to, i / 12), top = skin(at.x, at.z); if (Number.isFinite(top)) clear = Math.min(clear, at.y - top - radius); }
     const out = tip.subtract(filler.position), depth = -Vector3.Dot(out, filler.axis), aside = out.add(filler.axis.scale(depth)).length();
     const result = { depth, aside, clear, skinAtFiller: skin(filler.position.x, filler.position.z) - filler.position.y, under: skin(tip.x, tip.z) - tip.y, slideToWrist: Vector3.Distance(slide, wrist), outside: side * wrist.x - def.widthM * .3 };
-    visual.dispose(); rig.dispose(); const left = scene.meshes.length + scene.materials.length + scene.transformNodes.length; scene.dispose(); engine.dispose();
-    return { ...result, left };
+    return { ...result, left: shared ? undefined : view.dispose() };
   }
   const cars = VEHICLES.map(def => def.id);
   it.each(cars.flatMap(id => [[id, -1], [id, 1]] as [string, -1 | 1][]))('of %s on side %i: %# the tip is 7 cm in, in the middle of the opening, and the arm clears the body', (id, side) => {
@@ -255,10 +263,17 @@ describe('G28 the nozzle goes into the car', () => {
   });
   it('lines up outside the car, goes straight in, and comes straight out again', () => {
     for (const side of [-1, 1] as const) {
-      let deepest = -Infinity;
-      for (let boom = SUPPORT_TRUCK.boomAlignedAt; boom <= 1.0001; boom += .05) { const r = drawn('northstar-rs', side, { boom: Math.min(1, boom) }); expect(r.aside).toBeLessThan(.002); expect(r.depth).toBeGreaterThanOrEqual(deepest); deepest = r.depth; }
-      expect(drawn('northstar-rs', side, { boom: SUPPORT_TRUCK.boomAlignedAt }).depth).toBeCloseTo(-NOZZLE.lineUpM, 3);
-      for (let boom = 0; boom < SUPPORT_TRUCK.boomAlignedAt; boom += .07) { const r = drawn('northstar-rs', side, { boom }); expect(r.depth, String(boom)).toBeLessThan(-NOZZLE.lineUpM * .9); expect(r.clear, String(boom)).toBeGreaterThan(.05); }
+      // Exercise the same rig through the whole sweep, as during a drive.
+      const view = serviceView('northstar-rs');
+      const pose = (boom: number) => drawn('northstar-rs', side, { boom }, view);
+      try {
+        let deepest = -Infinity;
+        for (let boom = SUPPORT_TRUCK.boomAlignedAt; boom <= 1.0001; boom += .05) { const r = pose(Math.min(1, boom)); expect(r.aside).toBeLessThan(.002); expect(r.depth).toBeGreaterThanOrEqual(deepest); deepest = r.depth; }
+        expect(pose(SUPPORT_TRUCK.boomAlignedAt).depth).toBeCloseTo(-NOZZLE.lineUpM, 3);
+        for (let boom = 0; boom < SUPPORT_TRUCK.boomAlignedAt; boom += .07) { const r = pose(boom); expect(r.depth, String(boom)).toBeLessThan(-NOZZLE.lineUpM * .9); expect(r.clear, String(boom)).toBeGreaterThan(.05); }
+      } finally {
+        expect(view.dispose()).toBe(0);
+      }
     }
   });
   it('waits for the nozzle before any fuel flows, and holds beside the car until it is out', () => {
