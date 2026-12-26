@@ -884,7 +884,9 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   // A one-way loop can return to its own first cross-section. The
   // spatial index intentionally returns only one hit per road, so walk
   // its remote segments directly and match their grade across the overlap.
-  for (const { spec, rows } of links) if (spec.kind === 'road' && spec.oneway && !spec.meets) {
+  for (const loop of links) {
+    const { spec, rows } = loop;
+    if (spec.kind !== 'road' || !spec.oneway || spec.meets) continue;
     for (const tip of [rows[0]!, rows.at(-1)!]) {
       if (tip.bridge || tip.hideAll) continue;
       for (let i = 1; i < rows.length; i++) {
@@ -892,11 +894,20 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
         if (Math.abs(a.u - tip.u) < 60 || flatM(a.x - tip.x, a.z - tip.z) > 18) continue;
         const host = within(a, b, tip.x, tip.z, .1);
         if (!host || Math.abs(host.y - tip.y) > 1.5) continue;
+        // The next junction already shares this road's original grade.
+        // Return to it before either edge touches the joining pavement.
+        let reach = 45;
         for (const r of rows) {
           const d = Math.abs(r.u - tip.u);
-          if (d >= 45 || r.bridge) continue;
+          if (d <= ROW_M || d >= reach) continue;
+          if (r.bridge || [r.left, 0, r.right].some(o => index.at(r.x + r.nx * o, r.z + r.nz * o, .1, loop)
+            .some(h => h.plan.spec.kind === 'road' && Math.abs(h.y - r.y) < SAME_LEVEL_M))) reach = d;
+        }
+        for (const r of rows) {
+          const d = Math.abs(r.u - tip.u);
+          if (d >= reach || r.bridge) continue;
           const target = within(a, b, r.x, r.z, 4)?.y ?? host.y;
-          r.y += (target - r.y) * (1 - smooth(Math.max(0, d - 5) / 40));
+          r.y += (target - r.y) * (1 - smooth(Math.max(0, d - ROW_M) / (reach - ROW_M)));
         }
         break;
       }
