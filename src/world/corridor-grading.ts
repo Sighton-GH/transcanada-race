@@ -692,6 +692,10 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       quad(cap(l, capT, 0), cap(l, -capT, 0), cap(l, -capT, capD), cap(l, capT, capD), 0);
       quad(cap(r, -capT, 0), cap(r, capT, 0), cap(r, capT, capD), cap(r, -capT, capD), 0);
     }
+    // Park Bridge has flared concrete heads under the girders (BC project
+    // photo at kickinghorsecanyon.ca/previous-phases/). Model the taper on
+    // the existing checked column rather than placing another set of piers.
+    const flared = clearance > 15 && rivers[route.id]?.some(d => d.name === 'Park' && row.chainage >= d.from && row.chainage <= d.to);
     // A column under each carriageway, 2.2 m across and 1.4 m along, into the ground.
     for (let k = 0; k < centres.length; k++) {
       const c = centres[k]!, foot = feet[k]! - 3.5, top = deckY - capD, a = 1.1 + clearance * .03, t = .7 + clearance * .02;
@@ -699,7 +703,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       const ring = [[-a, -t], [a, -t], [a, t], [-a, t]] as const;
       for (let f = 0; f < 4; f++) {
         const [a0, t0] = ring[f]!, [a1, t1] = ring[(f + 1) % 4]!;
-        quad(corner(a0, t0, top), corner(a1, t1, top), corner(a1, t1, foot), corner(a0, t0, foot), 0);
+        const shoulder = flared ? top - 7 : top;
+        if (flared) {
+          const scale = Math.min(2, 4.8 / a);
+          quad(corner(a0 * scale, t0, top), corner(a1 * scale, t1, top), corner(a1, t1, shoulder), corner(a0, t0, shoulder), 0);
+        }
+        quad(corner(a0, t0, shoulder), corner(a1, t1, shoulder), corner(a1, t1, foot), corner(a0, t0, foot), 0);
       }
     }
   }

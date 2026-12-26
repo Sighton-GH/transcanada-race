@@ -27,6 +27,24 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
       "from": 143486,
       "to": 143814,
       "source": "BC 00757"
+    },
+    {
+      "name": "Highway 1 · 1469475565",
+      "kind": "girder",
+      "lat": 50.246478,
+      "lon": -121.485383,
+      "from": 117271,
+      "to": 117305,
+      "source": "OSM 1469475565"
+    },
+    {
+      "name": "Highway 1 · 298365612",
+      "kind": "girder",
+      "lat": 50.16075,
+      "lon": -121.578771,
+      "from": 100312,
+      "to": 100331,
+      "source": "OSM 298365612"
     }
   ],
   "hwy1-kamloops-salmon-arm-dev-v1": [
@@ -61,12 +79,12 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
     },
     {
       "name": "R.W. BRUHN",
-      "kind": "through",
-      "lat": 50.8352777,
-      "lon": -118.99555942,
-      "from": 24865,
-      "to": 25106,
-      "source": "BC 00897"
+      "kind": "girder",
+      "lat": 50.836666,
+      "lon": -118.992764,
+      "from": 24896,
+      "to": 25115,
+      "source": "OSM 30574904"
     }
   ],
   "hwy1-revelstoke-golden-dev-v1": [
@@ -87,6 +105,33 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
       "from": 119829,
       "to": 120126,
       "source": "BC 01605"
+    },
+    {
+      "name": "DONALD O/H",
+      "kind": "girder",
+      "lat": 51.486357,
+      "lon": -117.172415,
+      "from": 120474,
+      "to": 120620,
+      "source": "OSM 135466539/53025763"
+    },
+    {
+      "name": "Highway 1 · 208347273",
+      "kind": "girder",
+      "lat": 51.086908,
+      "lon": -117.921917,
+      "from": 24846,
+      "to": 24895,
+      "source": "OSM 208347273"
+    },
+    {
+      "name": "Highway 1 · 270272512",
+      "kind": "girder",
+      "lat": 51.192865,
+      "lon": -117.748264,
+      "from": 43156,
+      "to": 43181,
+      "source": "OSM 270272512"
     }
   ],
   "hwy1-golden-banff-dev-v1": [
@@ -116,6 +161,15 @@ export const rivers: Readonly<Record<string, readonly {name:string;kind:string;l
       "from": 10493,
       "to": 11025,
       "source": "OSM 154721986/154721987"
+    },
+    {
+      "name": "Highway 1/93 · 269994549",
+      "kind": "girder",
+      "lat": 51.293819,
+      "lon": -116.004067,
+      "from": 97412,
+      "to": 97438,
+      "source": "OSM 269994549/269994556"
     }
   ],
   "hwy1-cache-creek-kamloops-dev-v1": [
