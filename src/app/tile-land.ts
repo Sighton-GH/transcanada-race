@@ -31,7 +31,7 @@ const OPEN: ReadonlySet<number> = new Set([LAND.water, LAND.street, LAND.rail, L
 /** Trees this close to the verge line the highway itself, beside whatever the land is. */
 const ROADSIDE_ROW_M = 9;
 /** A trunk keeps this far from mapped water. */
-const SHORE_M = 2.5;
+import { TREE_SHORE_M as SHORE_M } from '../world/land-map';
 /**
  * Whether a tree may stand here. Every tree goes through this, whoever plants it: none in water, on a street or on
  * the tracks, and beyond the verge none on fields and lots.

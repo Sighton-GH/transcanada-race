@@ -118,3 +118,9 @@ it.each([BARRIERS.chainLink,BARRIERS.railFence,BARRIERS.boardFence])('bends mapp
   bend();
   expect(things.parts.map(p=>p.positions)).toEqual(before);
 });
+
+import { standsOnLand } from '../src/app/tile-land';
+it('leaves room for the interpolated shore beyond the last mapped water cell',()=>{
+  expect(standsOnLand(use,{x:424,z:280,offsetM:5})).toBe(false);
+  expect(standsOnLand(use,{x:432,z:280,offsetM:5})).toBe(true);
+});

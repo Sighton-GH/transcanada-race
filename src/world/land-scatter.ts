@@ -10,7 +10,7 @@
  */
 import type { Vec3 } from './geodesy';
 import { LAND, type Crop, type Region } from './land-classes';
-import { landHash as hash, type Field } from './land-map';
+import { landHash as hash, TREE_SHORE_M, type Field } from './land-map';
 import { treeKinds } from './land-species';
 import type { LandUse } from './land-use';
 import { walk } from './land-wires';
@@ -161,7 +161,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       const kinds = treeKinds(region), [low, high] = forest.heightM;
       for (let k = 0, n = dry ? 2 + Math.floor(2.4 * hash(a, b, 22)) : away > 450 ? 3 : 4 + Math.floor(2 * hash(a, b, 22)); k < n; k++) {
         const tx = x + (hash(a, b, 23 + k) - .5) * WOOD_STEP_M * 1.5, tz = z + (hash(a, b, 63 + k) - .5) * WOOD_STEP_M * 1.5, foot = ground(tx, tz), broad = leafy || hash(a, b, 71 + k) < kinds.leafyShare * .6, list = broad ? kinds.leafy : kinds.conifer;
-        if (!foot || !list.length || use.waterWithin(tx, tz, 3) || input.taken(tx, tz) || (input.beyondVerge(tx, tz) ?? 0) < 10) continue;
+        if (!foot || !list.length || use.waterWithin(tx, tz, TREE_SHORE_M) || input.taken(tx, tz) || (input.beyondVerge(tx, tz) ?? 0) < 10) continue;
         const under = use.at(tx, tz); if (under !== kind) continue;
         const room = input.room(tx, tz, foot.height + anchor.y); if (room < 6) continue;
         const kindOf = list[Math.floor(hash(a, b, 79 + k) * list.length)]!, tall = Math.min(room, (low + (high - low) * hash(a, b, 87 + k)) * (.55 + .45 * hash(a, b, 95 + k)) * (dry ? .85 : 1));
@@ -180,13 +180,13 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
         const kinds = treeKinds(region);
         for (let k = 0; k < CLUMP_TREES; k++) {
           const tx = x + (hash(a, b, 123 + k) - .5) * WOOD_STEP_M * 1.2, tz = z + (hash(a, b, 143 + k) - .5) * WOOD_STEP_M * 1.2, foot = ground(tx, tz), list = leafy || clump === CARD.mixed && hash(a, b, 163 + k) < .6 ? kinds.leafy : kinds.conifer;
-          if (!foot || !list.length || use.at(tx, tz) !== kind || use.waterWithin(tx, tz, 3) || input.taken(tx, tz) || (input.beyondVerge(tx, tz) ?? 0) < TREES_BY_LOOK_M) continue;
+          if (!foot || !list.length || use.at(tx, tz) !== kind || use.waterWithin(tx, tz, TREE_SHORE_M) || input.taken(tx, tz) || (input.beyondVerge(tx, tz) ?? 0) < TREES_BY_LOOK_M) continue;
           stand(tx, foot.height, tz, list[Math.floor(hash(a, b, 183 + k) * list.length)]!, Math.min(size, (low + (high - low) * hash(a, b, 203 + k)) * (.5 + .5 * hash(a, b, 223 + k))));
         }
       }
     } else if (away > PLANTED_BAND_M || kind === LAND.residential) {
       const list = treeKinds(region).lone, species = list[Math.floor(hash(a, b, 11) * list.length)]!;
-      const room = input.room(x, z, at.height + anchor.y); if (room < 6) continue;
+      const room = input.room(x, z, at.height + anchor.y); if (use.waterWithin(x, z, TREE_SHORE_M) || room < 6) continue;
       const tall = Math.min(room, (dry ? 9 : 10) + 9 * hash(a, b, 12)); single(x - anchor.x, at.height, z - anchor.z, species, tall, within(away) ? CARD_MODE.beyondClose : CARD_MODE.always, shadeAt(x, z)); if (within(away)) stand(x, at.height, z, species, tall);
     }
   }
@@ -218,7 +218,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
     if (brook.x1 < bounds.x0 || brook.x0 > bounds.x1 || brook.z1 < bounds.z0 || brook.z0 > bounds.z1) continue;
     for (const p of walk(brook, 8, 4)) {
       const u = hash(Math.round(p.x), Math.round(p.z), 57), side = p.n & 1 ? 1 : -1, off = brook.half + .8 + 1.6 * u, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off; if (u < .25 || x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096) continue;
-      const kind = use.at(x, z); if (kind === LAND.street || kind === LAND.rail || kind === LAND.parking || use.waterWithin(x, z, 3)) continue;
+      const kind = use.at(x, z); if (kind === LAND.street || kind === LAND.rail || kind === LAND.parking || use.waterWithin(x, z, TREE_SHORE_M)) continue;
       const away = input.beyondVerge(x, z); if (away === null || away < 5 || away > 380) continue;
       put(x, z, 2 + 2.6 * u, 1.4 + 2.2 * u, CARD.hedge, CARD_MODE.always, CARD_LEAF.broadleaf);
     }

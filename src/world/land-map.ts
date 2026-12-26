@@ -22,6 +22,8 @@ export const COARSE_FROM_M = 1000;
 export const COARSE = 4;
 /** Texels across a square's land classes (4 m in a fine square). */
 export const CLASS_PX = 256;
+/** One map cell plus room for interpolation at a sloping shore. */
+export const TREE_SHORE_M = SQUARE_M / CLASS_PX + 2;
 /** Metres either side of an edge that the detail layer tells apart, in a fine square. */
 export const EDGE_RANGE_M = 8;
 
@@ -72,7 +74,7 @@ const p = (r: number, g: number, b: number, cover = 1, mottle = .16): Paint => (
 const PAINT: Readonly<Record<number, Paint>> = {
   [LAND.wetland]: p(104, 112, 62, 1, .34), [LAND.wood]: p(78, 86, 48, .92, .34), [LAND.broadleafWood]: p(88, 96, 52, .92, .34), [LAND.coniferWood]: p(72, 78, 45, .92, .34),
   [LAND.scrub]: p(98, 104, 60, .9, .36), [LAND.grassland]: p(134, 134, 84, .9, .24), [LAND.pasture]: p(108, 126, 62, 1, .16), [LAND.field]: p(110, 124, 64), [LAND.orchard]: p(100, 118, 58), [LAND.vineyard]: p(124, 122, 74),
-  [LAND.greenhouses]: p(140, 140, 130), [LAND.farmyard]: p(142, 130, 106, 1, .3), [LAND.lawn]: p(100, 119, 64, 1, .12), [LAND.residential]: p(104, 122, 66, 1, .26), [LAND.commercial]: p(122, 121, 114, 1, .18),
+  [LAND.greenhouses]: p(140, 140, 130), [LAND.farmyard]: p(142, 130, 106, 1, .3), [LAND.lawn]: p(70, 116, 55, 1, .12), [LAND.residential]: p(84, 118, 62, 1, .26), [LAND.commercial]: p(122, 121, 114, 1, .18),
   [LAND.industrial]: p(134, 128, 116, 1, .24), [LAND.parking]: p(84, 84, 84, 1, .12), [LAND.bare]: p(150, 134, 108, 1, .3), [LAND.sand]: p(178, 166, 138, 1, .16), [LAND.rock]: p(134, 130, 122, 1, .3),
   [LAND.glacier]: p(226, 234, 240, 1, .06), [LAND.airfield]: p(118, 130, 72), [LAND.civic]: p(108, 126, 66, 1, .2), [LAND.nursery]: p(104, 112, 72), [LAND.railyard]: p(120, 112, 102, 1, .2), [LAND.pitch]: p(92, 122, 62, 1, .06),
 };
@@ -121,7 +123,7 @@ function feather(colour: Uint8Array, px: number, kindAt: (o: number) => number, 
 }
 const DRY: Partial<Record<Region, number>> = { 'thompson-canyon': .75, 'dry-thompson': .9, shuswap: .3 };
 /** Verges, ditches and idle land in the farming and town regions. */
-const ROUGH: Partial<Record<Region, Rgb>> = { metro: [108, 116, 68], valley: [108, 118, 66], 'valley-east': [102, 114, 62], shuswap: [122, 122, 76], columbia: [116, 122, 74], 'thompson-canyon': [152, 138, 96], 'dry-thompson': [158, 144, 98] };
+const ROUGH: Partial<Record<Region, Rgb>> = { metro: [78, 112, 61], valley: [76, 116, 58], 'valley-east': [77, 112, 57], shuswap: [122, 122, 76], columbia: [116, 122, 74], 'thompson-canyon': [152, 138, 96], 'dry-thompson': [158, 144, 98] };
 const STRAW: Rgb = [176, 158, 108], SAGE: Rgb = [138, 136, 106];
 
 const hash = (a: number, b: number, c = 0): number => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
