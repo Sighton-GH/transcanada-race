@@ -1,3 +1,4 @@
+import {hitByTree,restingAngle} from '../src/app/tree-landing';
 import {roadsidePosts} from '../src/world/roadside-damage';
 import { afterEach, describe, expect, it } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
@@ -154,4 +155,25 @@ it('bends a streamed lamp and its light together, resetting both on release',()=
  post!.bend({dx:1,dz:0,angle:Math.PI/2,seconds:1});
  expect(positions[3]).toBeGreaterThan(7);expect(lamps[0]).toBe(positions[3]);
  post!.bend();expect(lamps[1]).toBe(8);expect(positions[3]).toBe(0);
+});
+
+it('fits a log to an uphill bank and damages a car beneath it once',()=>{
+ const t={x:0,y:0,z:0,radiusM:.24,heightM:6,fullHeightM:15,speciesIndex:1};
+ const f={dx:0,dz:1,seconds:1,angle:1.42};
+ expect(restingAngle(t,f,(_,z)=>z*.2)).toBeCloseTo(Math.PI/2-Math.atan(.2));
+ const victim=createVehicleState('atlas-v16',{x:0,y:.6,z:7});
+ const clear=createVehicleState('atlas-v16',{x:4,y:.6,z:7});
+ expect(hitByTree(t,f,clear)).toBeUndefined();
+ expect(hitByTree(t,f,victim)?.deltaVMps).toBeGreaterThan(3);
+ const damage=victim.damage.structure;expect(damage).toBeGreaterThan(0);
+ f.angle=1.5;expect(hitByTree(t,f,victim)).toBeUndefined();
+ expect(victim.damage.structure).toBe(damage);
+});
+
+it('allows another physical car to fell a trunk',async()=>{
+ const world=await car(0),vehicle=createVehicleState('police-sedan',{x:10,y:.65,z:0});
+ vehicle.speedMps=30;world.addAgent('patrol',vehicle);
+ world.trees.addTile('agent',[{x:10,y:0,z:9,radiusM:.14,heightM:6,speciesIndex:1}]);
+ for(let n=0;n<100;n++)world.step(IDLE_INPUT);
+ expect(world.trees.down.size).toBe(1);
 });

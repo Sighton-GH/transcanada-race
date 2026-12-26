@@ -1,3 +1,4 @@
+import {restingAngle} from './tree-landing';
 import { changedTrees, afterTree, falls, type Fall, type BreakableTree } from '../world/tree-fall';
 import { getVehicleDefinition, type VehicleState } from '../vehicles';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
@@ -153,20 +154,21 @@ export class TreeColliderField {
         }
       }
   }
-  advance(dt:number){
+  advance(dt:number,ground?:Parameters<typeof restingAngle>[2],sweep?:(t:SolidTrunk,f:Fall)=>void){
     for(const [tree,f] of this.down){
-      if(f.angle>=Math.PI/2)continue;
+      const rest=f.rest??=ground?restingAngle(tree,f,ground):Math.PI/2;
+      if(f.angle>=rest)continue;
       const h=tree.fullHeightM??tree.heightM;
-      changedTrees();f.seconds+=dt;f.angle=Math.PI/2*Math.min(1,f.seconds/Math.sqrt(h/9.81))**1.65;
-      tree.bend?.(f);
-      if(f.angle>=Math.PI/2)this.land(tree,f);
+      changedTrees();f.seconds+=dt;f.angle=rest*Math.min(1,f.seconds/Math.sqrt(h/9.81))**1.65;
+      tree.bend?.(f);sweep?.(tree,f);
+      if(f.angle>=rest)this.land(tree,f);
     }
   }
   private land(tree:SolidTrunk,f:Fall){
     const collider=this.active.get(tree);if(!collider)return;
     const half=(tree.fullHeightM??tree.heightM)*.38;
-    collider.setHalfHeight(half);collider.setRotation({x:f.dz*Math.SQRT1_2,y:0,z:-f.dx*Math.SQRT1_2,w:Math.SQRT1_2});
-    collider.setTranslation({x:tree.x+half*f.dx-this.origin.x,y:tree.y+tree.radiusM-this.origin.y,z:tree.z+half*f.dz-this.origin.z});
+    collider.setHalfHeight(half);collider.setRotation({x:f.dz*Math.sin(f.angle/2),y:0,z:-f.dx*Math.sin(f.angle/2),w:Math.cos(f.angle/2)});
+    collider.setTranslation({x:tree.x+half*f.dx*Math.sin(f.angle)-this.origin.x,y:tree.y+tree.radiusM+half*Math.cos(f.angle)-this.origin.y,z:tree.z+half*f.dz*Math.sin(f.angle)-this.origin.z});
     collider.setEnabled(true);
   }
 
@@ -174,7 +176,7 @@ export class TreeColliderField {
   rebase(): void {
     for (const [trunk, collider] of this.active) {
       const f=this.down.get(trunk);
-      if(f && f.angle>=Math.PI/2)this.land(trunk,f);else collider.setTranslation(this.localCentre(trunk));
+      if(f && f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);else collider.setTranslation(this.localCentre(trunk));
     }
   }
 

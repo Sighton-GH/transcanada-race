@@ -4,7 +4,7 @@ export interface BreakableTree {
   radiusM:number; heightM:number; fullHeightM?:number; speciesIndex:number;
   source?:object;
 }
-export interface Fall { dx:number; dz:number; seconds:number; angle:number }
+export interface Fall { rest?:number; dx:number; dz:number; seconds:number; angle:number }
 export const falls=new WeakMap<object,Fall>();
 export let fallRevision=0;
 export function changedTrees(){fallRevision++;}

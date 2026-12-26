@@ -1,3 +1,4 @@
+import {hitByTree} from './tree-landing';
 import {bendSign} from '../world/roadside-damage';
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import { solidPart } from './surface-pieces';
@@ -459,7 +460,18 @@ export class PhysicsWorld {
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt);
     for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);
-    this.trees.advance(dt);
+    if(this.trees.down.size)this.trees.advance(dt,(x,z,y)=>this.roadHeightAt(x,z,y,3),(tree,fall)=>{
+      const hit=hitByTree(tree,fall,this.state);
+      if(hit){
+        this.impactCount++;this.treeImpactCount++;this.peakImpactDeltaVMps=Math.max(this.peakImpactDeltaVMps,hit.deltaVMps);
+        this.lastImpact={tree,side:hit.side,deltaVMps:hit.deltaVMps,elapsedS:this.state.elapsedS,position:{...this.state.position},otherActorId:null,...(hit.totalled?{totalled:hit.totalled}:{})};
+      }
+      for(const a of this.agents.values())if(!a.coasting)hitByTree(tree,fall,a.state);
+    });
+    for(const a of this.agents.values())if(!a.coasting){
+      const strike=this.trees.strike(a.state,a.body,dt);
+      if(strike)applyCollision(a.state,{deltaVMps:strike.deltaVMps,side:'front'});
+    }
     const broken=this.trees.strike(this.state,this.body,dt);
     if(broken){
       const {tree,deltaVMps}=broken,side='front';
