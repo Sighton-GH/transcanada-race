@@ -18,6 +18,7 @@ import {buildRoadChainageSampler} from '../world/road-chainage';
 import {buildGroundGeometry} from '../world/ground-surface';
 import {SurfaceSampler} from '../world/surface-sampler';
 import {groundNormals,THIN_PARTITION,partitionSolidSurface,partitionStreamedSurface,partitionSurface,visualIndices,type RenderPartition} from './mesh-geometry';
+import {eastHasExtra} from '../world/lane-survey';
 import {carriagewayMarkingLines,featherStrip,markingStrips,mixedMarkingLines,tileMarkingSamples,tileMarkingSurround,twoWayMarkingLines,type Lay,type MarkingLine} from './road-markings';
 import {laidPaint,type PreparedRoadMarkings} from './pavement-paint';
 import {paintTexture} from './paint-texture';
@@ -193,7 +194,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // A leg that is undivided except in its divided spans paints each run its own way.
   const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage),hov=(chainage:number)=>hovLineAt(route.id,chainage);
   return route.undivided
-   ?(route.data.dividedSpans?.length?mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,lay,around,gap,c=>route.dividedShare(c),passingZones(route),hov):twoWayMarkingLines(rows,lay,passingZones(route)))
+   ?(route.data.dividedSpans?.length?mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,lay,around,gap,c=>route.dividedShare(c),passingZones(route),hov,c=>eastHasExtra(route,c)):twoWayMarkingLines(rows,lay,passingZones(route),c=>eastHasExtra(route,c)))
    :carriagewayMarkingLines(rows,opposite,lay,around,gap,undefined,hov);
  }
  function wholeRouteMarkings():PreparedRoadMarkings{

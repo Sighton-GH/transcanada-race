@@ -11,6 +11,7 @@
  *   (src/ai/lane-closures.ts) keep out of it. Where the open lane is the oncoming one, `shared` is set and traffic takes turns.
  * - Everything is fictional: no company, force or person is shown.
  */
+import { eastHasExtra } from './lane-survey';
 import { carriagewayLayout, crossSection, twoWayLaneCentres, undividedSection } from './carriageway';
 import { JUNCTION_SPANS } from './junction-spans';
 import { stationsForRoute } from './fuel-stations';
@@ -106,7 +107,7 @@ function section(route: WorldRoute, s: number, side: 'left' | 'right', lanes: nu
     return { lineM: c.leftEdgeM + lanes * c.laneWidthM, outerM: c.pavedLeftM, openLaneM: c.laneCentresM[c.lanes - 1 - lanes]!, shared: false, lanesClosed: lanes };
   }
   if (side === 'left' || lanes > 1) return null;
-  const two = twoWayLaneCentres(width), c = route.undividedAt(s) ? undividedSection(width) : crossSection(width), own = two.ours.length;
+  const two = twoWayLaneCentres(width, eastHasExtra(route, s)), c = undividedSection(width), own = two.ours.length;
   if (lanes === 0) return { lineM: c.rightEdgeM, outerM: c.vergeRightM, openLaneM: two.ours[0]!, shared: false, lanesClosed: 0 };
   const line = c.rightEdgeM - (c.rightEdgeM - two.centreLineM) / own;
   return { lineM: line, outerM: c.vergeRightM, openLaneM: own > 1 ? two.ours[1]! : two.theirs.at(-1)!, shared: own === 1, lanesClosed: 1 };
@@ -121,13 +122,13 @@ function openRoad(route: WorldRoute, taperFromM: number, endM: number, side: 'le
   if (side === 'right' && JUNCTION_SPANS.some(([a, b]) => a < endM + 60 && b > taperFromM - 80)) return null;
   if (stationsForRoute(route.id).some(st => st.chainageM > from - SCENE_RULES.stationM / 3 && st.chainageM < to + SCENE_RULES.stationM)) return null;
   if (route.data.sectionJoins?.some(m => m > from - 250 && m < to + 250)) return null;
-  const width = route.sample(taperFromM).width, two = route.twoWayAt(taperFromM), undivided = route.undividedAt(taperFromM), first = route.sample(from);
+  const width = route.sample(taperFromM).width, two = route.twoWayAt(taperFromM), first = route.sample(from);
   let turned = 0, last = first.heading;
   for (let s = from; s <= to; s += 15) {
     const p = route.sample(s), inside = s >= taperFromM - 60 && s <= endM + 60;
     if (p.structure === 'tunnel' || inside && p.structure === 'bridge') return null;
-    if (route.twoWayAt(s) !== two || route.undividedAt(s) !== undivided || Math.abs(p.width - width) > .3) return null;
-    if (!undivided && two && route.dividedShare(s) < 1) return null;
+    if (route.twoWayAt(s) !== two || Math.abs(p.width - width) > .3) return null;
+    if (!two && route.dividedShare(s) < 1) return null;
     if (Math.abs(p.grade) > SCENE_RULES.gradeMax) return null;
     const a = route.sample(s - 20), b = route.sample(s + 20);
     if (Math.abs(wrap(b.heading - a.heading)) / 40 > 1 / SCENE_RULES.radiusM) return null;

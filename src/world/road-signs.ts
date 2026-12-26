@@ -15,6 +15,7 @@
  * sign in a gore stands in the painted nose of the ramp the game draws. Everything here is a pure
  * function of the route, so neighbouring streamed tiles agree on every sign.
  */
+import { eastHasExtra } from './lane-survey';
 import { atYard } from './fuel-stations';
 import { FINISH_LINE_M, ROAD_BEYOND_ROUTE_ID } from './road-beyond';
 import type { WorldRoute } from './route';
@@ -301,7 +302,7 @@ function deckSpans(route: WorldRoute): Array<readonly [number, number]> {
 export function section(route: WorldRoute, s: number) {
   const { width } = route.sample(s);
   if (route.undividedAt(s)) {
-    const c = undividedSection(width), lanes = twoWayLaneCentres(width);
+    const c = undividedSection(width), lanes = twoWayLaneCentres(width, eastHasExtra(route, s));
     return { divided: false, right: c.pavedRightM, left: c.pavedLeftM, laneLeft: lanes.centreLineM, laneRight: c.rightEdgeM, theirLeft: c.leftEdgeM, theirRight: lanes.centreLineM, median: null, lanes: lanes.ours.length };
   }
   const c = crossSection(width);

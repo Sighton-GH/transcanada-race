@@ -9,6 +9,7 @@
  * - Load: the car on its springs run over the road's own heights at a set of speeds. Over a crest the tyres carry less
  *   and hold less; through a dip the springs can run out. Both limit the speed there.
  */
+import { eastHasExtra } from '../world/lane-survey';
 import { crossSection, twoWayLayout, undividedSection } from '../world/carriageway';
 import type { WorldRoute } from '../world/route';
 import { tunnelSpans } from '../world/tunnel-lining';
@@ -125,7 +126,7 @@ export class FlatOutLine {
   /** Where the line itself may go: on a two-way road between the centre line and the edge line. The rest of the pavement is for going round others. */
   private preferred(chainageM: number, [left, right]: readonly [number, number]): [number, number] {
     const s = clamp(chainageM, 0, this.route.length); if (!this.route.sections.length || !this.route.undividedAt(s)) return [left, right];
-    const lanes = twoWayLayout(this.route.sample(s).width), half = this.def.widthM / 2 + ROAD_USE.lineMarginM, from = Math.max(left, lanes.centreLineM + half), to = Math.min(right, lanes.rightEdgeM - half);
+    const lanes = twoWayLayout(this.route.sample(s).width, eastHasExtra(this.route, s)), half = this.def.widthM / 2 + ROAD_USE.lineMarginM, from = Math.max(left, lanes.centreLineM + half), to = Math.min(right, lanes.rightEdgeM - half);
     return from < to ? [from, to] : [(from + to) / 2, (from + to) / 2];
   }
 

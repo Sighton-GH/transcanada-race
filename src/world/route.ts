@@ -1,3 +1,4 @@
+import { applyLaneSurvey } from './lane-survey';
 import { alignments } from './generated/alignments';
 import { canyon } from './generated/canyon';
 import { carriagewayWidthForLanes } from './carriageway';
@@ -262,15 +263,8 @@ export class WorldRoute {
     // near Langley is a railway bridge over both carriageways.
     return this.id === HOPE_ROUTE_ID && chainage <= HOPE_SCORING_CHAINAGE_M && !hopeOppositeExcluded(chainage);
   }
-  /**
-   * Whether this chainage lies on a two-way (undivided) package, as `undivided` says of a whole
-   * package: the Highway 1 legs beyond Hope, their divided spans included. On a joined race
-   * route, the package of the section under the chainage.
-   */
-  twoWayAt(chainage: number): boolean {
-    if (this.sections.length) return this.sectionAt(chainage).route.undivided;
-    return this.undivided;
-  }
+  /** The traffic layout here, including changes inside a single package. */
+  twoWayAt(chainage: number): boolean { return this.undividedAt(chainage); }
   /** Whether both directions share the one roadway here (RoutePackage.undivided, except its dividedSpans). */
   undividedAt(chainage: number): boolean {
     if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.undividedAt(chainage - s.offsetM); }
@@ -520,6 +514,7 @@ export function easeCorridor(data: RoutePackage): EasingReport {
       p.structure = structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road';
     });
   }
+  if (!data.eased) applyLaneSurvey(data);
   const { points, report } = easeCentreline(data.points, data.origin, { denseStartM: data.id === HOPE_ROUTE_ID ? 0 : JOIN_TURN_M + 10, pinned: point => data.id === HOPE_ROUTE_ID && point.chainage === HOPE_SCORING_CHAINAGE_M });
   data.points = points;
   data.eased = true;

@@ -3,6 +3,7 @@
  * other road users it sees, and its drawn pose from its place along the route (src/vehicles/service.ts,
  * stepSupportTruck). Fictional game rules only.
  */
+import { eastHasExtra } from '../world/lane-survey';
 import type { RouteFollowerObstacle } from '../ai/physical-agents';
 import { SUPPORT_TRUCK, stepSupportTruck, type SupportTruckRoad, type VehicleState } from '../vehicles';
 import { crossSection, twoWayLaneCentres, undividedSection } from '../world/carriageway';
@@ -14,7 +15,7 @@ export function supportTruckRoad(route: WorldRoute, chainageM: number, lateralM:
   const s = route.sample(chainageM), twoWay = route.undividedAt(chainageM);
   const c = twoWay ? undividedSection(s.width) : crossSection(s.width);
   // On a two-way road it stays on its own side of the centre line: on the shoulder when the car is in the lane.
-  const leftLimitM = twoWay ? twoWayLaneCentres(s.width).centreLineM + .2 : c.leftEdgeM, rightLimitM = c.pavedRightM + .6;
+  const leftLimitM = twoWay ? twoWayLaneCentres(s.width, eastHasExtra(route, chainageM)).centreLineM + .2 : c.leftEdgeM, rightLimitM = c.pavedRightM + .6;
   const others = obstacles.filter(o => o.id !== 'player' && o.direction > 0 && Math.abs(o.progressM - chainageM) < 200)
     .map(o => ({ gapM: o.progressM - chainageM, lateralM: o.laneOffsetM, speedMps: Math.max(0, o.speedMps), lengthM: o.lengthM, widthM: o.widthM }));
   return { carLateralM: lateralM, leftLimitM, rightLimitM, others };

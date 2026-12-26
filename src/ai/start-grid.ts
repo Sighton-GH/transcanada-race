@@ -4,6 +4,7 @@
  * so the whole field is in view ahead. Every rival is placed as a real car on its slot; none
  * is released later from a queue.
  */
+import { eastHasExtra } from '../world/lane-survey';
 import type { CampaignState, RivalState } from '../race/types';
 import { addRivalHistory } from './rivals';
 import { createRaceStart } from '../race/race-start';
@@ -21,7 +22,7 @@ export const GRID_ROW_M = 12;
 export const GRID_STAGGER_M = 6;
 export const GRID_SIZE = 16;
 
-export interface GridRoute { sample(chainageM: number): RouteSample; readonly undivided: boolean; readonly length: number; twoWayAt?(chainageM: number): boolean }
+export interface GridRoute { readonly id?: string; sample(chainageM: number): RouteSample; readonly undivided: boolean; readonly length: number; twoWayAt?(chainageM: number): boolean }
 export interface GridSlot {
   /** 0 is pole position; the last slot is the player's. */
   index: number; chainageM: number; lateralM: number;
@@ -33,7 +34,7 @@ export interface GridPose { position: { x: number; y: number; z: number }; headi
 /** Travel-direction lane centres (positive right), slow lane first, on this road. */
 function travelLanes(route: GridRoute, chainageM: number): number[] {
   const width = route.sample(chainageM).width;
-  return (route.twoWayAt?.(chainageM) ?? route.undivided) ? twoWayLaneCentres(width).ours : carriagewayLayout(width).laneCentresM;
+  return (route.twoWayAt?.(chainageM) ?? route.undivided) ? twoWayLaneCentres(width, eastHasExtra(route, chainageM)).ours : carriagewayLayout(width).laneCentresM;
 }
 
 /**

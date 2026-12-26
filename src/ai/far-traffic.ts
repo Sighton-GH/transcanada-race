@@ -17,9 +17,12 @@ const times = (a: Rotation, b: Rotation): Rotation => ({
 });
 const back = (q: Rotation): Rotation => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 
+/** The traffic graph belongs to a package, including its short divided spans and the tapers at either end. */
+export const twoWayGraph = (route: WorldRoute, s: number) => route.sectionAt(s).route.undivided;
+
 /** Height of the paved surface at an offset, over the middle of our own road. */
 export function levelBeside(route: WorldRoute, progressM: number, offsetM: number, heading: number, widthM: number): number {
-  return offsetM * levelAcross(route, progressM, heading) - (route.twoWayAt(progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
+  return offsetM * levelAcross(route, progressM, heading) - (twoWayGraph(route, progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
 }
 
 /** How near the player (m along the road) and how soon to be met (s) a vehicle needs its full physics: on the player's own road, and across a median. */
@@ -28,7 +31,7 @@ const OWN = { aheadM: 200, behindM: 120, meetS: 2 }, ACROSS = { aheadM: 80, behi
 const SPARE = 1.2;
 /** An oncoming vehicle where a two-way road opens into a divided one, or within 40 m of there, or not yet in its lane beyond. The road drawn there has no way across for it. */
 export function crossesOver(route: WorldRoute, progressM: number, direction: 1 | -1, asideM: number): boolean {
-  if (direction > 0 || !route.twoWayAt(progressM)) return false;
+  if (direction > 0 || !twoWayGraph(route, progressM)) return false;
   const share = route.dividedShare(progressM);
   // A tunnel on the way has no bore drawn for it.
   if (share > 0 && ![0, 40].every(m => route.hasOppositeCarriageway(Math.max(0, progressM - m)) || route.undividedAt(Math.max(0, progressM - m)))) return true;

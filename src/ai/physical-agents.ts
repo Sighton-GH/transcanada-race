@@ -1,3 +1,4 @@
+import { eastHasExtra } from '../world/lane-survey';
 import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
 import { PreviewSteering } from './flat-out-steering';
@@ -7,7 +8,7 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
-import { Coaster, crossesOver, needsPhysics } from './far-traffic';
+import { Coaster, crossesOver, needsPhysics, twoWayGraph } from './far-traffic';
 import type { NearCar } from './far-traffic';
 import { BEHIND_M, drawingApart, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -534,8 +535,8 @@ export class PhysicalAgentCoordinator {
    */
   private travelLanes(widthM: number, chainageM: number, lateralM?: number): readonly number[] | null {
     const shared = this.closures?.sharedLaneM(chainageM, lateralM, true); if (shared !== undefined) return [shared];
-    if (this.route.twoWayAt(chainageM)) return twoWayLaneCentres(widthM).ours;
-    return this.divided ? carriagewayLayout(widthM).laneCentresM : null;
+    if (this.route.twoWayAt(chainageM)) return twoWayLaneCentres(widthM, eastHasExtra(this.route, chainageM)).ours;
+    return this.divided || twoWayGraph(this.route, chainageM) ? carriagewayLayout(widthM).laneCentresM : null;
   }
   /** Rivals waiting behind a stopped car for the oncoming lane to clear, and where they wait. */
   private readonly rivalWaitsM = new Map<string, number>();
@@ -548,7 +549,7 @@ export class PhysicalAgentCoordinator {
   private chooseRivalLane(binding: ActorBinding, state: VehicleState, targetSpeedMps: number, obstacles: readonly RouteFollowerObstacle[], elapsedS: number, hasLine: boolean): number {
     const widthM = this.route.sample(binding.progressM).width, offsetM = this.rivalLanes.get(binding.id)?.offsetM, ours = this.travelLanes(widthM, binding.progressM, offsetM)!, def = getVehicleDefinition(state.definitionId);
     // The oncoming lane next to the centre line comes after this direction's own lanes.
-    const oncoming = this.route.twoWayAt(binding.progressM) && this.closures?.sharedLaneM(binding.progressM) === undefined ? twoWayLaneCentres(widthM).theirs.at(-1) : undefined;
+    const oncoming = this.route.twoWayAt(binding.progressM) && this.closures?.sharedLaneM(binding.progressM) === undefined ? twoWayLaneCentres(widthM, eastHasExtra(this.route, binding.progressM)).theirs.at(-1) : undefined;
     const centres = oncoming === undefined ? ours : [...ours, oncoming], rival = binding.rival!;
     let lane = this.rivalLanes.get(binding.id);
     if (!lane) {
@@ -708,7 +709,7 @@ export class PhysicalAgentCoordinator {
       const section = stationSection(this.route.twoWayAt(binding.progressM));
       const own = this.closures?.covers(binding.progressM, 40) && binding.direction > 0 ? obstacles.find(o => o.id === binding.id) : undefined, leave = own && target > 0 ? this.closures!.leave(own, obstacles, rival ? CLOSURE_DRIVING.standOffM : 0) : undefined;
       const wantedM = stopSample ? stationStopOffsetM(stopSample, def.widthM, section)
-        : rival && (this.divided || this.route.twoWayAt(binding.progressM)) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS, !!shape?.lineOffsetAt) : binding.laneOffsetM;
+        : rival && (this.divided || twoWayGraph(this.route, binding.progressM)) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS, !!shape?.lineOffsetAt) : binding.laneOffsetM;
       const laneOffsetM = leave?.laneM ?? wantedM; if (leave) target = Math.min(target, leave.free ? CLOSURE_DRIVING.leaveMps : 0);
       if (lane?.strayed) target = Math.min(target, Math.abs(lane.offsetM) > this.route.sample(binding.progressM).width / 2 - def.widthM / 2 ? STRAYED_MPS : target * .85);
       const laneLimitsM = stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
