@@ -108,7 +108,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
 
   // A ramp ends where it meets a road, even when another carries straight on beyond it.
   const roadNodes = new Map<number, unknown>(mainNodes); for (const w of roads) for (const q of w.p) if (q.node >= 0) roadNodes.set(q.node, w);
-  const chains = [...chain(splitAt([...wanted], roadNodes), 'r', roadNodes), ...chain(roads, 'c', mainNodes).filter(c => c.ways.some(w => seeds.includes(w))), ...extra.map((w, i): Chain => fromWays(`p${i}`, [w], w.p))];
+  const chains = [...chain(splitAt([...wanted], roadNodes), 'r', roadNodes), ...chain(roads, 'c', mainNodes).filter(c => c.ways.some(w => seeds.includes(w))), ...footpaths(extra, rest, notes)];
   // Roads reach only a little past the last thing they are here for.
   const kept: Chain[] = [];
   for (const c of chains) {
@@ -210,7 +210,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   for (const c of [...usable]) if (c.kind === 'path' && /wildlife/i.test(c.name)) usable.splice(usable.indexOf(c), 1); // drawn as an overpass of its own (highway-structures.ts)
   // The footpath along a road that crosses by a bridge is part of that road.
   for (const c of [...usable]) if (c.kind === 'path' && c.bridges.length) {
-    const road = usable.find(o => o.kind === 'road' && o.bridges.length && c.p.filter(v => o.p.some((q, i) => i > 0 && segment(o.p[i - 1]!, q, v.x, v.z) < 11)).length > c.p.length * .7);
+    const own = c.ways[0]!.p, road = usable.find(o => o.kind === 'road' && o.bridges.length && own.filter(v => o.p.some((q, i) => i > 0 && segment(o.p[i - 1]!, q, v.x, v.z) < 11)).length > own.length * .7);
     if (road) { beside++; usable.splice(usable.indexOf(c), 1); }
   }
   if (beside) notes.push(`${beside} footpaths along a road's own bridge are left out`);
@@ -228,6 +228,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   // The map's piece of a footbridge, railway or road may stop on the bridge itself: it goes on in the same direction until it can be down on the ground.
   for (const c of usable) for (const start of [true, false]) {
     const us = distances(c.p), end = us.at(-1)!, tip = start ? c.p[0]! : c.p.at(-1)!, u = start ? 0 : end;
+    if (c.kind === 'path' && rest.some(w => w.kind === 'road' && w.p.some(q => q.node >= 0 && q.node === tip.node))) continue; // On a street already.
     if ((start ? c.startsOn || c.leaves : c.endsOn || c.joins) || !c.bridges.some(([a, b]) => u >= a - 3 && u <= b + 3) || (hosts.get(tip.node)?.length ?? 0) > 1) continue;
     const inner = (start ? c.p : [...c.p].reverse()).find(q => dist(q, tip) > 12) ?? tip, l = dist(tip, inner); if (l < 2) continue;
     const dir = { x: (tip.x - inner.x) / l, z: (tip.z - inner.z) / l }, out: P[] = [];
@@ -239,12 +240,20 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       out.push({ lat: at.lat, lon: at.lon, h: tip.h, x, z, s: q.chainage, d: q.lateral, node: -1 });
     }
     if (!out.length) continue;
-    const added = dist(tip, out.at(-1)!); if (start) { c.p = [...out.reverse(), ...c.p]; c.bridges = c.bridges.map(([a, b]) => [a + added, b + added]); }
+    if (c.kind === 'path') { const kerb = toStreet(out.at(-1)!, rest.filter(w => w.kind === 'road'), GAP_M * 1.5); if (kerb) out.push(kerb); }
+    const added = lengthOf([tip, ...out]); if (start) { c.p = [...out.reverse(), ...c.p]; c.bridges = c.bridges.map(([a, b]) => [a + added, b + added]); }
     else c.p = [...c.p, ...out];
     if (sky) c.bridges = c.bridges.map(([a, b]) => start && a <= added + 3 ? [0, b] : !start && b >= end - 3 ? [a, end + added] : [a, b]);
     lengthened++;
   }
   if (lengthened) notes.push(`${lengthened} ends of bridges run on to the ground`);
+
+  // A footpath to a street that is not one of these stops at its kerb, not in the middle of it.
+  for (const c of usable) if (c.kind === 'path') for (const start of [true, false]) {
+    if (start ? c.startsOn : c.endsOn) continue;
+    const tip = start ? c.p[0]! : c.p.at(-1)!, street = rest.find(w => w.kind === 'road' && w.p.some((q, i) => i > 0 && segment(w.p[i - 1]!, q, tip.x, tip.z) < .5)); if (!street) continue;
+    const us = distances(c.p), back = street.lanes * LANE_M / 2 + .5, part = cut(c, us, start ? back : 0, us.at(-1)! - (start ? 0 : back), c.id); if (part) { c.p = part.p; c.bridges = part.bridges; }
+  }
 
   // Interchanges: what touches or crosses.
   const parent = new Map<Chain, Chain>(usable.map(c => [c, c])), root = (c: Chain): Chain => { while (parent.get(c) !== c) c = parent.get(c)!; return c; };
@@ -353,6 +362,63 @@ function chain(list: readonly Way[], prefix: string, stop: ReadonlyMap<number, u
   };
   for (const w of list) { if (done.has(w)) continue; const n = next.get(w); if (!n?.start) walk(w, true); else if (!n.end && !w.oneway) walk(w, false); }
   for (const w of list) if (!done.has(w)) walk(w, true); // closed loops
+  return out;
+}
+
+/** A path over or under the highway is followed this far along the map's paths to the nearest street. */
+const PATH_REACH_M = 320, /** ... this far where they reach none, a trail into the woods, */ TRAIL_M = 120, /** and this far straight to a street beside its end where the map goes no further. */ GAP_M = 45;
+/** The nearest point of a street on the same side of the highway. */
+function toStreet(end: P, streets: readonly Way[], reach: number): P | undefined {
+  let best: P | undefined, least = reach;
+  for (const w of streets) for (let i = 1; i < w.p.length; i++) {
+    const a = w.p[i - 1]!, b = w.p[i]!, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((end.x - a.x) * dx + (end.z - a.z) * dz) / (dx * dx + dz * dz || 1))), mix = (m: number, n: number) => m + (n - m) * t, x = mix(a.x, b.x), z = mix(a.z, b.z), away = Math.hypot(end.x - x, end.z - z);
+    if (away > 1 && away < least && mix(a.d, b.d) * end.d > 0) { least = away; best = { lat: mix(a.lat, b.lat), lon: mix(a.lon, b.lon), h: mix(a.h, b.h), x, z, s: mix(a.s, b.s), d: mix(a.d, b.d), node: -1 }; }
+  }
+  return best;
+}
+/**
+ * The map cuts a path into pieces at every change (a bridge, a surface), so the piece that crosses the highway begins and
+ * ends in the grass. Each is carried on over the pieces that join it, to the street or trail that people walk there from.
+ */
+function footpaths(crossing: readonly Way[], rest: readonly Way[], notes: string[]): Chain[] {
+  const streets = rest.filter(w => w.kind === 'road' || w.kind === 'ramp'), street = new Set(streets.flatMap(w => w.p.map(q => q.node)).filter(n => n >= 0)), at = new Map<number, Array<{ way: Way; i: number }>>(), used = new Set<Way>(), out: Chain[] = [];
+  for (const way of rest) if (way.kind === 'path') way.p.forEach((q, i) => { if (q.node >= 0) { const list = at.get(q.node); if (list) list.push({ way, i }); else at.set(q.node, [{ way, i }]); } });
+  /** The way on from an end, as pieces of ways that begin there. */
+  const onward = (own: Way, tip: P, back: P): Way[] => {
+    if (street.has(tip.node)) return [];
+    const reached = new Map<number, { u: number; p: P; from?: number; way?: Way; i?: number; k?: number }>([[tip.node, { u: 0, p: tip }]]), open = [tip.node], done = new Set<number>(); let goal: number | undefined;
+    while (open.length) {
+      open.sort((a, b) => reached.get(a)!.u - reached.get(b)!.u); const node = open.shift()!, here = reached.get(node)!; if (done.has(node)) continue; done.add(node);
+      if (street.has(node)) { goal = node; break; }
+      for (const { way, i } of at.get(node) ?? []) for (const step of [-1, 1]) {
+        // On to the way's next point that the map itself names: those between only carry the height of the land.
+        let k = i + step, u = here.u; if (way === own) continue; for (; way.p[k]; k += step) { u += dist(way.p[k - step]!, way.p[k]!); if (way.p[k]!.node >= 0) break; }
+        const q = way.p[k]; if (!q || done.has(q.node)) continue;
+        // Not back over the highway or along its edge, and not beyond the ground the game shapes.
+        if (u > PATH_REACH_M || Math.abs(q.d) > OUT_M || Math.abs(tip.d) > 18 && (q.d * tip.d <= 0 || Math.abs(q.d) < 17) || (reached.get(q.node)?.u ?? Infinity) <= u) continue;
+        reached.set(q.node, { u, p: q, from: node, way, i, k }); open.push(q.node);
+      }
+    }
+    // No street: along the trail that leads on the straightest and the longest.
+    if (goal === undefined) {
+      const l = dist(tip, back) || 1, score = (e: { u: number; p: P }) => e.u > TRAIL_M ? -Infinity : Math.min(e.u, 60) + ((e.p.x - tip.x) * (tip.x - back.x) + (e.p.z - tip.z) * (tip.z - back.z)) / l;
+      goal = [...reached].filter(([, e]) => e.u > 5).sort((a, b) => score(b[1]) - score(a[1]))[0]?.[0]; if (goal !== undefined && score(reached.get(goal)!) < 0) goal = undefined;
+    }
+    const steps: Way[] = [];
+    for (let n = goal; n !== undefined && reached.get(n)!.way; n = reached.get(n)!.from) { const e = reached.get(n)!, p = e.i! < e.k! ? e.way!.p.slice(e.i!, e.k! + 1) : e.way!.p.slice(e.k!, e.i! + 1).reverse(), last = steps[0]; if (last && last.id === e.way!.id) steps[0] = { ...last, p: [...p, ...last.p.slice(1)] }; else steps.unshift({ ...e.way!, p }); used.add(e.way!); }
+    const end = steps.at(-1)?.p.at(-1) ?? tip, kerb = street.has(end.node) || Math.abs(end.d) < 18 ? undefined : toStreet(end, streets, GAP_M);
+    if (kerb) steps.push({ ...(steps.at(-1) ?? own), bridge: false, p: [end, kerb] });
+    return steps;
+  };
+  let joined = 0, loose = 0;
+  for (const [n, w] of crossing.entries()) {
+    if (w.kind !== 'path') { out.push(fromWays(`p${n}`, [w], w.p)); continue; }
+    if (used.has(w)) continue; used.add(w);
+    const after = onward(w, w.p.at(-1)!, w.p.at(-2)!), before = onward(w, w.p[0]!, w.p[1]!).reverse().map(v => ({ ...v, p: [...v.p].reverse() })), ways = [...before, w, ...after], p = ways.flatMap((v, i) => i ? v.p.slice(1) : v.p);
+    if (street.has(p[0]!.node) || p[0]!.node < 0) joined++; else loose++; if (street.has(p.at(-1)!.node) || p.at(-1)!.node < 0) joined++; else loose++;
+    const c = fromWays(`p${n}`, ways, p); c.level = w.layer; c.ways = [w]; out.push(c);
+  }
+  if (joined + loose) notes.push(`footpaths over or under the highway: ${joined} ends at a street, ${loose} on a trail`);
   return out;
 }
 
