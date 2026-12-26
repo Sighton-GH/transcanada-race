@@ -31,6 +31,8 @@ export interface MapView {
   radiusM: number;
   /** Size of the lettering, 1 for the smallest corner map. */
   lettering: number;
+  /** Canvas coordinates of the Freeplay destination pin. */
+  pin?: { x: number; y: number };
   /** Places to name before any other, each with a dot on the road. */
   places: readonly { name: string; x: number; y: number }[];
 }
@@ -182,7 +184,7 @@ export class Minimap {
       }
     }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (data || look) this.drawLabels(ctx, data, view, toScreen, W, H, zoom, currentArea, look?.places);
+    if (data || look) this.drawLabels(ctx, data, view, toScreen, W, H, zoom, currentArea, look?.places, look?.pin);
     // Rivals and police.
     for (const m of frame.markers) {
       const [mx, my] = toScreen(this.plane.x(m.lon), this.plane.y(m.lat));
@@ -204,13 +206,15 @@ export class Minimap {
   private letters = 0;
   private lettering(W: number) { const k = W && this.letters ? this.letters : Math.min(1.7, Math.max(1, W / 150)); return { k, font: (px: number, weight = 500) => `${weight} ${(px * k).toFixed(1)}px "Barlow Semi Condensed", "Liberation Sans", sans-serif` }; }
 
-  private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData | null, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null, first: MapView['places'] = []) {
+  private drawLabels(ctx: CanvasRenderingContext2D, data: MinimapData | null, view: Box, toScreen: (x: number, y: number) => [number, number], W: number, H: number, zoom: MinimapZoom, current: MapArea | null, first: MapView['places'] = [], pin?: MapView['pin']) {
     type Label = { text: string; x: number; y: number; rank: number; major: boolean };
     const labels: Label[] = [], { k, font } = this.lettering(W), named = new Set(first.map(place => place.name.toUpperCase()));
     for (const place of first) {
       const [x, y] = toScreen(place.x, place.y); if (x < 0 || x > W || y < 0 || y > H) continue;
       ctx.beginPath(); ctx.arc(x, y, 3.2 * k, 0, Math.PI * 2); ctx.fillStyle = COLOURS.player; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = COLOURS.casing; ctx.stroke();
-      labels.push({ text: place.name, x, y: y - 11 * k, rank: -1, major: true });
+      const picked = pin && Math.hypot(pin.x - x, pin.y - y) < 1;
+      const offset = picked ? (y > 42 * k ? 35 : -11) : 11;
+      labels.push({ text: place.name, x, y: y - offset * k, rank: picked ? -3 : place === first.at(-1) ? -2 : -1, major: true });
     }
     for (const area of data?.areas ?? []) {
       if (!overlapsBox(area.box, view) || named.has(area.name.toUpperCase())) continue;
@@ -222,6 +226,7 @@ export class Minimap {
     labels.sort((m, n) => m.rank - n.rank);
     // Keep clear of the place badge (top left), the north pointer and the scale bar.
     const taken: Box[] = [[0, 0, current ? 90 * k : 0, 20 * k], [W - 24 * k, 0, W, 24 * k], [0, H - 18 * k, W, H]];
+    if (pin) taken.push([pin.x - 10 * k, pin.y - 27 * k, pin.x + 10 * k, pin.y + k]);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (const label of labels) {
       ctx.font = label.major ? font(9, 600) : font(8.8);

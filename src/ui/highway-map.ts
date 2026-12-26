@@ -107,10 +107,12 @@ export class HighwayMap {
     if (!this.shown || !this.width) return;
     const car = this.options.points, i = Math.max(0, car.findIndex(p => p.chainage >= this.options.carM)), here = car[i] ?? car[0]; if (!here) return;
     const dpr = this.canvas.width / this.width;
+    const pin = this.map.routeAt(this.atM);
+    if (pin) this.view.pin = this.toCanvas(pin.x, pin.y); else delete this.view.pin;
     this.map.draw({ lon: here.lon, lat: here.lat, heading: this.options.carHeading, speedMps: 0, progressM: 0, markers: [], zoom: 'stage', dt: 0, view: this.view }, dpr);
-    const ctx = this.canvas.getContext('2d'), pin = this.map.routeAt(this.atM); if (!ctx || !pin) return;
+    const ctx = this.canvas.getContext('2d'); if (!ctx || !this.view.pin) return;
     // The pin stands on the picked place, large enough to find at a glance.
-    const { x, y } = this.toCanvas(pin.x, pin.y), k = this.view.lettering;
+    const { x, y } = this.view.pin, k = this.view.lettering;
     ctx.save(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.translate(x, y); ctx.scale(k, k);
     ctx.beginPath(); ctx.moveTo(0, 0); ctx.bezierCurveTo(-3, -7, -9, -10, -9, -17); ctx.arc(0, -17, 9, Math.PI, 0); ctx.bezierCurveTo(9, -10, 3, -7, 0, 0); ctx.closePath();
     ctx.fillStyle = '#ff5a48'; ctx.fill(); ctx.lineWidth = 1.6; ctx.strokeStyle = '#0c0f11'; ctx.stroke(); ctx.beginPath(); ctx.arc(0, -17, 3.4, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill(); ctx.restore();

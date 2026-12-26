@@ -6,7 +6,7 @@ import type {Action,Settings} from '../app/settings';
 import {VEHICLES,getVehicleDefinition,TUNING_LIMITS,TUNING_PRESETS,damageScore,durabilityPercent,inHeatLimp,WEAR_WARN,worstWear} from '../vehicles';
 import type {VehicleState,VehicleTuning} from '../vehicles';
 import {nitroGauge,type NitroDriverInput} from './nitro-gauge';
-import {getStandings,formatMoney} from '../race';
+import {getStandings,formatMoney,isRace} from '../race';
 import type {CampaignState,CountdownCue} from '../race';
 import {GamepadMenu,moveFocus,FOCUSABLE,type FocusDirection} from './gamepad-menu';
 import {HOPE_SCORING_CHAINAGE_M,type WorldRoute,type WorldManifest} from '../world/route';
@@ -334,7 +334,7 @@ export class GameUI {
   const finish=raceFinish(race.sections),lastM=finish.chainageM-JUMP_FINISH_ROOM_M,towns=[{name:race.sections[0]!.leg.from,atM:0},...racePlaces(race.sections).map(place=>({name:place.name,atM:place.startM}))],named=[...towns,{name:finish.name,atM:finish.chainageM}];
   const carM=Math.min(lastM,car.progressM);
   this.showModal('map','Go to a place on the map',`<div class="map-picker"><div class="map-view"><canvas id="highway-map" role="img" aria-label="Map of the highway from ${esc(named[0]!.name)} to ${esc(finish.name)}. Press on the road to pick a place, drag to move the map, scroll or pinch to zoom."></canvas><div class="map-zoom"><button type="button" data-map="in" aria-label="Zoom in">+</button><button type="button" data-map="out" aria-label="Zoom out">−</button><button type="button" data-map="whole">Whole road</button></div></div>
-  <label class="map-along"><span>Along the road</span><input id="map-place" data-first type="range" min="0" max="${Math.floor(lastM/1000)}" step="1" value="${Math.round(carM/1000)}"/></label>
+  <label class="map-along"><span>Along the road</span><input id="map-place" aria-label="Along the road" data-first type="range" min="0" max="${Math.floor(lastM/1000)}" step="1" value="${Math.round(carM/1000)}"/></label>
   <div class="map-towns" role="group" aria-label="Towns and passes">${towns.map(town=>`<button type="button" data-town="${town.atM}">${esc(town.name)}</button>`).join('')}</div></div>`,`<p class="map-choice" aria-live="polite"><strong id="map-choice-place"></strong><span id="map-choice-km"></span></p><button class="primary" data-action="jump" id="map-go">Drive from here ${iconArrow}</button>`);
   const slider=this.overlay.querySelector<HTMLInputElement>('#map-place')!,go=this.overlay.querySelector<HTMLButtonElement>('#map-go')!;
   const show=(atM:number,fromSlider=false)=>{const near=nearestPlace(atM,race.sections),km=(m:number)=>(m/1000).toFixed(m%1000&&!fromSlider?1:0),off=Math.abs(near.atM-atM);
@@ -425,7 +425,13 @@ export class GameUI {
   const calm=campaign.pursuit.stage==='calm'&&!campaign.pursuit.wanted?.offences;set('pursuit-status',pursuitStatusLabel(campaign.pursuit).replace('PURSUIT · PURSUIT','PURSUIT'));this.toggle('#pursuit-status',!calm);this.flag(this.node('#pursuit-status'),'chased',!['calm','noticed','cooldown'].includes(campaign.pursuit.stage));
   this.toggle('#station-button',!!this.stationHint?.includes(' HERE'));this.flag(this.node('#drive-keys'),'done',campaign.elapsedS>DRIVE_KEYS_S);
   set('service-status',['idle','cancelled','complete'].includes(vehicle.service.phase)?(vehicle.service.cooldownS>0&&vehicle.service.reason?vehicle.service.reason:this.stationHint?this.stationHint+(fraction<.9?` · ${formatMoney(Math.ceil(fillCost(vehicle,false)))} TO FILL`:''):'SUPPORT READY'):vehicle.service.mode==='stationary'?(vehicle.service.phase==='transferring'?`${def.propulsion==='electric'?'CHARGING':'FILLING UP'} · ${Math.round(fraction*100)}%${this.bill?` · ${this.bill}`:''}`:'STATION · STAY STOPPED'):(supportTruckHud(vehicle,fraction)??'TRUCK · ON ITS WAY')+(this.bill?` · ${this.bill}`:''));this.toggle('#service-status',this.shown.get('#service-status')!=='SUPPORT READY');this.flag(this.node('#service-status'),'service-active',!['idle','cancelled','complete'].includes(vehicle.service.phase));
- const position=getStandings(campaign).findIndex(r=>r.id==='player')+1;const alone=!campaign.rivals.length,place=`${position}/${campaign.rivals.length+1}`;if(this.shown.get('place')!==place){this.shown.set('place',place);this.node('#hud-place').innerHTML=`${position}<span>/${campaign.rivals.length+1}</span>`;}set('hud-place-label',alone?'FREEPLAY':'POSITION');this.flag(this.hud,'race',campaign.mode==='campaign');this.toggle('#hud-place',!alone);const nearFinish=this.hopeApproach || (this.route?.endsAtHope && campaign.progressM>=this.route.length-1000);
+ const ranked=isRace(campaign);
+ if(ranked){
+  const position=getStandings(campaign).findIndex(r=>r.id==='player')+1,total=campaign.rivals.length+1,place=`${position}/${total}`;
+  if(this.shown.get('place')!==place){this.shown.set('place',place);this.node('#hud-place').innerHTML=`${position}<span>/${total}</span>`;}
+ }
+ set('hud-place-label',ranked?'POSITION':'FREEPLAY');this.flag(this.hud,'race',ranked);this.toggle('#hud-place',ranked);
+ const nearFinish=this.hopeApproach || (this.route?.endsAtHope && campaign.progressM>=this.route.length-1000);
  const launched=this.hopeDrive&&campaign.progressM>=1000;
  const region=(eyebrow:string,place:string)=>{this.text('.region .eyebrow',eyebrow);this.text('.region h2',place);};
  if(!this.race)region(nearFinish?'WATER AVENUE':launched?'EASTBOUND':'PACIFIC LAUNCH',nearFinish?'Hope':launched?'Highway 1 · BC':'Horseshoe Bay');

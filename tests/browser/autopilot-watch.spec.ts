@@ -76,13 +76,15 @@ test('autopilot watch mode drives the car by itself while the viewer orbits the 
  expect(errors).toEqual([]);
 });
 
-test('D03/G08 autopilot switched on during a race countdown waits on its grid slot for GO, then drives',async({page})=>{
+test('D03/G08 autopilot switched on during a Freeplay countdown with rivals waits on its grid slot for GO, then drives',async({page})=>{
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
  const resumes={count:0};
  await ready(page,'Minimum');
- await page.getByRole('button',{name:/Start driving/}).click();await page.locator('#start-mode').selectOption('campaign');await page.getByRole('button',{name:/Begin the drive/}).click();
+ await page.getByRole('button',{name:/Start driving/}).click();await page.locator('#start-mode').selectOption('free-drive');await page.locator('#start-rivals').selectOption('on');await page.getByRole('button',{name:/Begin the drive/}).click();
  await expect.poll(async()=>{const state=await keepDriving(page,resumes);return state.mode==='driving'&&!state.paused;}).toBe(true);
  const slot=await telemetry(page);
+ expect(await page.evaluate(()=>window.__tcr.snapshot().campaign.rivals.length)).toBe(15);
+ await expect(page.locator('#hud-place')).toBeHidden();
  expect(slot.raceStart.started).toBe(false);
  await expect.poll(async()=>{if(!(await keepDriving(page,resumes)).autopilot)await page.keyboard.press(DEFAULT_BINDINGS.autopilot);return (await telemetry(page)).autopilot;}).toBe(true);
  // Until GO the autopilot's pedals are held like the player's: the car stays on its slot.

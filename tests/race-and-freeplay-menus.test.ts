@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Race and Freeplay in the menus: New drive, the pause menu and the map to go on from (G12/G24); not evidence of how a browser draws them.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCampaign } from '../src/race';
 import { GameUI } from '../src/ui/interface';
 import { HighwayMap } from '../src/ui/highway-map';
 import { adjustControl } from '../src/ui/gamepad-menu';
@@ -40,6 +41,18 @@ describe('New drive', () => {
 
 describe('pause menu', () => {
   const can = { canResume: true, canRestore: true, canSave: true }, pressed = () => all('[data-for="pause-season"][aria-pressed="true"]').map(b => b.textContent);
+  it('keeps rank out of the HUD and Pause when Freeplay has a full field', () => {
+    const car = vehicle();
+    for (const mode of ['campaign', 'free-drive'] as const) {
+      const drive = createCampaign({ mode, carId: car.definitionId, seed: 4, rivals: true, vehicleIds: VEHICLES.map(v => v.id) });
+      expect(drive.rivals).toHaveLength(15);
+      ui.hudUpdate(car, drive, false, mode === 'campaign' ? 1000 : 2000);
+      expect($('#hud-place').hidden).toBe(mode === 'free-drive');
+      expect($('#hud-place-label').textContent).toBe(mode === 'campaign' ? 'POSITION' : 'FREEPLAY');
+      ui.pause(undefined, { ...can, race: mode === 'campaign' });
+      expect($('.results').textContent?.includes('Position')).toBe(mode === 'campaign');
+    }
+  });
   it('offers the season with the one that is drawn marked, and holds it at winter while Christmas is on', () => {
     ui.pause(undefined, { ...can, look: { scenery: 'season', season: 'autumn', time: 'cycle' } });
     expect(all('[data-for="pause-season"]').map(b => b.textContent)).toEqual(['Spring', 'Summer', 'Autumn', 'Winter']); expect(pressed()).toEqual(['Autumn']);
@@ -76,12 +89,21 @@ describe('the map to go on from', () => {
 
   /** A canvas of 800 by 400 that only remembers its pen. */
   const canvas = () => {
-    const element = document.createElement('canvas'), pen = new Proxy({ measureText: (text: string) => ({ width: text.length * 7 }) } as Record<string, unknown>, { get: (own, key) => key in own ? own[key as string] : () => undefined, set: () => true });
+    const element = document.createElement('canvas'), pen = new Proxy({ measureText: (text: string) => ({ width: text.length * 7 }) } as Record<string, unknown>, { get: (own, key) => key in own ? own[key as string] : () => undefined });
     element.getContext = (() => pen) as never; element.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 400, width: 800, height: 400, x: 0, y: 0, toJSON: () => undefined }); return element;
   };
   const path = () => ({ moveTo() {}, lineTo() {}, closePath() {} }) as unknown as Path2D;
   const send = (element: HTMLElement, type: string, x: number, y: number, id = 1, pointerType = 'mouse') => element.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType, button: 0, bubbles: true }));
   const make = () => { const element = canvas(), picked: number[] = [], map = new HighwayMap(element, { points, finishM: finish.chainageM, lastM: finish.chainageM - JUMP_FINISH_ROOM_M, carM: 98_070, carHeading: 0, places: [{ name: 'Hope', atM: 171_000 }], data: null, picked: m => picked.push(m), path }); return { element, picked, map }; };
+  it('draws the picked town above the pin, clear of its 26-unit head', () => {
+    const { element, map } = make(), pen = element.getContext('2d')!;
+    const text = vi.fn(), translate = vi.fn();
+    pen.fillText = text; pen.translate = translate;
+    map.pick(171_000); map.draw();
+    const town = text.mock.calls.find(([name]) => name === 'HOPE')!;
+    expect(town[2]).toBeLessThan(translate.mock.calls.at(-1)![1] - 26 * 1.5);
+    map.dispose();
+  });
   it('picks the point of the road nearest to a press, however far from the line, and never past the last place', () => {
     const { element, picked, map } = make(); map.draw();
     send(element, 'pointerdown', 400, 330); send(element, 'pointerup', 400, 330); expect(picked).toHaveLength(1); expect(picked[0]! / finish.chainageM).toBeCloseTo(.5, 2);

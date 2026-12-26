@@ -9,11 +9,25 @@ TransCanada Race is a free 3D racing game that runs in the browser. It follows t
 ## What is in it
 
 - **The road:** seven joined stretches through Hope, the Fraser Canyon, Cache Creek, Kamloops, Salmon Arm, Revelstoke, Rogers Pass, Golden and Lake Louise. The route comes from Canada's National Road Network and the hills from public elevation data. There is a checkpoint every 10 km and at the named places, and the drive is saved in the browser. ([Race route](docs/RACE-ROUTE.md))
-- **The race:** 16 cars on the grid, highway traffic, fuel and charging stops you pay for, damage, wear and repairs, seasons and weather, a Christmas scenery choice with snow and lights along the whole route, and a fictional police response with three difficulty levels. Free drive has no rivals or police.
+- **The race:** 16 cars on the grid, highway traffic, fuel and charging stops you pay for, damage, wear and repairs, seasons and weather, a Christmas scenery choice with snow and lights along the whole route, and a fictional police response with three difficulty levels.
 - **Ten original cars**, combustion, hybrid and electric, with paint and tuning in the garage.
-- **Autopilot** that drives flat out while you watch from outside or from the driver's seat, plus photo mode and replays.
+- **Freeplay autopilot** that drives flat out while you watch from outside or from the driver's seat, plus photo mode and replays.
 
 The road beyond Banff and the ending planned for the full Trans-Canada are not built.
+
+## Choose a drive
+
+| | Race | Freeplay |
+|---|---|---|
+| Rivals | 15 | None by default, or 15 |
+| Fictional police | Relaxed, Balanced or Relentless | Off by default, or any of those three. Change it in Pause too. |
+| Who drives | You | You or the autopilot |
+| Highway map jumps | Unavailable | Available from Pause |
+| Story voices, rank and finish time | Yes | No, even with rivals |
+
+In **Freeplay**, pause and choose **Go to a place on the map**. Tap the highway, choose a town or move the slider. Check the pin and kilometre, then choose **Drive from here**. The new spot becomes your saved checkpoint and starts a fresh replay. With rivals, everyone lines up for a new countdown.
+
+In either mode, use **Pause → Season** to change the scenery and how precipitation looks. Grip, weather and the clock stay the same. Christmas scenery locks the row to Winter until you switch back.
 
 ## Run it
 
@@ -40,7 +54,7 @@ Every key can be changed under **Controls**. The arrow keys always drive too.
 
 | Key | Action | Key | Action |
 | --- | --- | --- | --- |
-| W / S | Accelerate / brake, hold to reverse | O | Autopilot |
+| W / S | Accelerate / brake, hold to reverse | O | Autopilot in Freeplay |
 | A / D | Steer | V | Camera |
 | Shift | Nitro | F | Call the support truck |
 | Space | Handbrake | G | Start or stop a repair |

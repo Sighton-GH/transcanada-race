@@ -2,7 +2,7 @@
 
 ## Current status
 
-This is a pre-release implementation of the v3.0 specification. The production world currently contains **7,913.866 metres** of source-backed road near Horseshoe Bay. It deliberately stops at the verified package boundary. The full national route, towns, finished art, cinematic ending and mandatory visual/hardware acceptance remain open. The national source-processing work is separate from the production manifest; a connected diagnostic centreline is not a finished playable world.
+This is a pre-release implementation of the v3.0 specification. The default build joins seven stretches of Highway 1 from Horseshoe Bay to Banff (943.7 km). Use the production preview for highway jumps. The development server uses the short 7.9 km opening package. The national route beyond Banff and hardware acceptance remain open.
 
 ## Local setup
 
@@ -18,7 +18,7 @@ Open `http://127.0.0.1:4173/` in a desktop browser with WebGL 2 or WebGPU. `npm 
 
 ## Controls and menus
 
-The garage exposes all ten original cars, paint, bounded tuning and tyres before the drive. Start options select campaign/free drive, season, Christmas scenery, weather and fictional pursuit difficulty. Keyboard bindings can be changed in Controls.
+The garage exposes all ten original cars, paint, bounded tuning and tyres before the drive. Start options select Race or Freeplay, season, Christmas scenery, weather and fictional pursuit difficulty. Keyboard bindings can be changed in Controls.
 
 | Default | Action |
 |---|---|
@@ -32,13 +32,19 @@ The garage exposes all ten original cars, paint, bounded tuning and tyres before
 | E / Q | Gear up / down |
 | F | Request/cancel fictional mobile support |
 | V | Chase / cockpit camera (in watch mode: driver's seat / orbit view, which starts again behind the car) |
-| O | Autopilot watch mode: the car drives itself at full pace while you orbit, pan and zoom the camera |
+| O | Freeplay autopilot watch mode — the car drives itself at full pace while you orbit, pan and zoom the camera |
 | P | Photo mode |
 | Escape | Pause / resume |
 
-A race starts on the grid: all 16 cars line up, the player at the back, and the HUD shows "Get ready", then 3, 2, 1 and GO with a tone on each. Until GO the accelerator, nitro and reverse do nothing and the brakes stay on; steering still turns the wheels. The race clock starts at GO. Pausing, opening a menu or photo mode, or losing focus before GO starts the count again from 3. Loading a save made on the grid shows the whole countdown again; a save made after GO resumes at once. In autopilot watch mode the autopilot waits for GO too. Free drive has no countdown.
+A race starts on the grid: all 16 cars line up, the player at the back, and the HUD shows "Get ready", then 3, 2, 1 and GO with a tone on each. Until GO the accelerator, nitro and reverse do nothing and the brakes stay on; steering still turns the wheels. The race clock starts at GO. Pausing, opening a menu or photo mode, or losing focus before GO starts the count again from 3. Loading a save made on the grid shows the whole countdown again; a save made after GO resumes at once. Freeplay with 15 rivals uses the same countdown, including when the autopilot drives. Solo Freeplay starts immediately.
 
-Gamepad input uses the left stick, triggers and A where the browser exposes a compatible standard mapping. Physical gamepad/wheel verification remains pending. Browser focus loss pauses authoritative simulation. Photo and replay modes pause the race. In autopilot watch mode (O, or the HUD Autopilot button) the route follower drives the car as fast as it can with nitro, lane changes and passes, and pulls in at a fuel or charging stop when what is left would not reach the next one; drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom, and press O again to take back control. Manual saves and recovery checkpoints are distinct; exports include both in an integrity-checked envelope. The settings store is independent of the saved journey.
+Use `isRace` for scoring, story voices and rank. Use `campaign.rivals.length` for the grid. Race always has fictional police and blocks both autopilot and map jumps. Freeplay starts with police off and can change difficulty in Pause. Use `hasPolice`, `mayUseAutopilot` and `mayJump` in `src/race/game-mode.ts`.
+
+Saves still use `campaign` for Race and `free-drive` for Freeplay. An older solo drive opens with no police or rivals. Optional `seasonNow` changes the drawn season and precipitation only. Christmas temporarily overrides it. Only Freeplay stores `police: true` or a positive `jumps` count. Earlier builds reject saves with Freeplay rivals.
+
+[Highway map](MINIMAP.md) jumps replace the recovery point, refill energy and nitro, cool the engine and clear pursuit and local traffic. They preserve damage, wear, tuning, money, weather and world time. Skipped checkpoints and chapters pay nothing. A new grid resets the race timer. If loading fails, the game tries to restore the previous drive in Pause.
+
+Gamepad input uses the left stick, triggers and A where the browser exposes a compatible standard mapping. Physical gamepad/wheel verification remains pending. Browser focus loss pauses authoritative simulation. Photo and replay modes pause the race. In Freeplay watch mode (O, or the HUD Autopilot button) the route follower drives the car as fast as it can with nitro, lane changes and passes, and pulls in at a fuel or charging stop when what is left would not reach the next one; drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom, and press O again to take back control. Manual saves and recovery checkpoints are distinct; exports include both in an integrity-checked envelope. The settings store is independent of the saved journey.
 
 ## Verification
 
