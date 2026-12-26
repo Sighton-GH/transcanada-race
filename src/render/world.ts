@@ -58,7 +58,7 @@ import type {SceneryLook} from './scenery-look';
 import {SEA_ABOVE_ELLIPSOID_M} from '../world/land-seasons';
 import {farClimate} from '../world/climate';
 import {snowCover} from '../world/snow-line';
-import {groundGrain,isRock,LandGround,LAND_ATTRIBUTE} from './land-ground';
+import {LandGround,LAND_ATTRIBUTE} from './land-ground';
 import {LandCards,CARD_LAYER_PX,CARD_LAYER_PX_SMALL} from './land-cards';
 import type {LandCardPart} from '../world/land-scatter';
 import {LandThingsMaterial} from './land-things';
@@ -170,7 +170,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
     data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
-    data.applyToMesh(mesh);if(chunk.land)mesh.setVerticesData(LAND_ATTRIBUTE,chunk.land,false,3);mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land)waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface){const c=surface.minimumMaterial.diffuseColor;land.corners.add(mesh,chunk.land,[c.r,c.g,c.b],isRock(surface.material.name),groundGrain(surface.material).straight>0);}mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
+    data.applyToMesh(mesh);if(chunk.land)mesh.setVerticesData(LAND_ATTRIBUTE,chunk.land,false,3);mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land)waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land);mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
    }catch(error){
     if(!reclaim){unbindScannedMesh(mesh);mesh.dispose(false,false);}
     throw error;
@@ -223,7 +223,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const waterPlane=(terrainGrid as TerrainGrid&{waterPlane?:{centre:Vec3;rotation:{x:number;y:number;z:number;w:number}}}).waterPlane;
  if(waterPlane){water.position.set(waterPlane.centre.x,waterPlane.centre.y,waterPlane.centre.z);water.rotationQuaternion=new Quaternion(waterPlane.rotation.x,waterPlane.rotation.y,waterPlane.rotation.z,waterPlane.rotation.w);}if(waterLevels){const up=water.rotationQuaternion?Vector3.Up().applyRotationQuaternion(water.rotationQuaternion):Vector3.Up();waterLevels.sea={at:water.position,up};}water.parent=root;water.material=minimumSurfaceActive?plainSea:wm;water.receiveShadows=true;water.metadata={drawnLate:1};
  // Trees: the planted ones chosen by the tree budget, and the drawn-only forest each streamed tile brings.
- const forest=new Forest(scene,root);casters.add(forest.shadowMesh);
+ const forest=new Forest(scene,root);casters.add(forest.shadowMesh);forest.verge.land=land;
  /** Longitude, latitude and height above the sea of a stretch: what decides which kinds of tree grow there. */
  const forestGround=(interval:readonly [number,number]):ForestGround=>{const p=route.sample(Math.min(route.length,Math.max(0,(interval[0]+interval[1])/2)));return {lon:p.lon,lat:p.lat,seaOffsetM:p.height+17-p.y};};
  const cards=land?new LandCards(scene,FOLIAGE_SPECIES.map((_,i)=>{const canvas=Object.assign(document.createElement('canvas'),{width:256,height:256});paintFoliageVariant(i,canvas.getContext('2d')!,256);return canvas;}),profile.shadows===0?CARD_LAYER_PX_SMALL:CARD_LAYER_PX):null;if(cards){snow.on('conifer',cards.material);void farTreePictures(FOLIAGE_SPECIES.length).then(pictures=>cards.repaint(pictures)).catch(()=>undefined);}

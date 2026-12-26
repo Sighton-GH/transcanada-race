@@ -26,16 +26,41 @@ export function upwardVisualIndices(positions:ArrayLike<number>,source:ArrayLike
  }
  return result;
 }
+/** How often the light on the ground is evened out, and how alike two corners must face for one to take from the other (cosines): a cliff keeps its edge. */
+const SOFT_STEPS=5,SOFT_FROM=.6,SOFT_FULL=.86;
+/**
+ * The ground is a grid of flat pieces, 4 m near the road and 32 m on the slopes, and the land's survey and the cut beside the road
+ * leave straight creases in it hundreds of metres long. In a low sun a slope of 25 degrees and one of 28 are light and dark green
+ * with a ruled line between (km 300). Real slopes bend by degrees: each corner takes some of the way its neighbours face, so the
+ * light changes over a few cells. Only the light: the shape, and what cars drive on, stay as they are.
+ */
+function soften(sums:Float64Array,weld:Int32Array,indices:readonly number[]):void {
+ // The sides of all triangles, so a side between two of them counts twice.
+ const n=weld.length,edges=new Int32Array(indices.length*2);
+ for(let i=0,e=0;i<indices.length;i+=3)for(let k=0;k<3;k++){edges[e++]=weld[indices[i+k]!]!*3;edges[e++]=weld[indices[i+(k+1)%3]!]!*3;}
+ let at=new Float64Array(sums.length);for(let v=0;v<n;v++){const o=v*3,l=Math.hypot(sums[o]!,sums[o+1]!,sums[o+2]!);if(l>1e-12)for(let k=0;k<3;k++)at[o+k]=sums[o+k]!/l;}
+ for(let step=0;step<SOFT_STEPS;step++){
+  const next=at.map(value=>value*3);
+  for(let e=0;e<edges.length;e+=2){
+   const p=edges[e]!,q=edges[e+1]!,alike=at[p]!*at[q]!+at[p+1]!*at[q+1]!+at[p+2]!*at[q+2]!;if(p===q||alike<=SOFT_FROM)continue;
+   const share=Math.min(1,(alike-SOFT_FROM)/(SOFT_FULL-SOFT_FROM));for(let k=0;k<3;k++){next[p+k]!+=at[q+k]!*share;next[q+k]!+=at[p+k]!*share;}
+  }
+  for(let o=0;o<next.length;o+=3){const l=Math.hypot(next[o]!,next[o+1]!,next[o+2]!);if(l>1e-12)for(let k=0;k<3;k++)next[o+k]!/=l;}
+  at=next;
+ }
+ sums.set(at);
+}
 /** Area-weighted normals weld coincident render vertices only. Adaptive cells
  * duplicate boundary vertices; calculating normals by index leaves hard stripes.
  * Neither the source geometry nor the collider positions/indices are welded. */
-export function smoothSurfaceNormals(positions:ArrayLike<number>,indices:readonly number[]):number[] {
+export function smoothSurfaceNormals(positions:ArrayLike<number>,indices:readonly number[],soft=false):number[] {
  const weld=coincidentVertices(positions),sums=new Float64Array(positions.length);
  for(let i=0;i<indices.length;i+=3){const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!,ai=a*3,bi=b*3,ci=c*3;
   const ux=positions[bi]!-positions[ai]!,uy=positions[bi+1]!-positions[ai+1]!,uz=positions[bi+2]!-positions[ai+2]!,vx=positions[ci]!-positions[ai]!,vy=positions[ci+1]!-positions[ai+1]!,vz=positions[ci+2]!-positions[ai+2]!;
   const nx=uz*vy-uy*vz,ny=ux*vz-uz*vx,nz=uy*vx-ux*vy;
   for(let k=0;k<3;k++){const at=weld[indices[i+k]!]!*3;sums[at]+=nx;sums[at+1]+=ny;sums[at+2]+=nz;}
  }
+ if(soft)soften(sums,weld,indices);
  const normals=new Array<number>(positions.length);
  for(let v=0;v<weld.length;v++){
   const at=weld[v]!*3,x=sums[at]!,y=sums[at+1]!,z=sums[at+2]!,length=Math.hypot(x,y,z),flat=!(length>1e-12);
@@ -72,7 +97,7 @@ export function partitionSurface(positions:ArrayLike<number>,sourceIndices:Array
  return groupPartitions(positions,indices,normals??smoothSurfaceNormals(positions,indices),uvs,colors,sizeM,false);
 }
 /** Normals of a whole ground surface, for drawing it in parts by ground cover: with normals of its own each part met the next along a crease. */
-export function groundNormals(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>):number[] {return smoothSurfaceNormals(positions,upwardVisualIndices(positions,sourceIndices));}
+export function groundNormals(positions:ArrayLike<number>,sourceIndices:ArrayLike<number>):number[] {return smoothSurfaceNormals(positions,upwardVisualIndices(positions,sourceIndices),true);}
 /** Per-vertex normals summed over the triangles that use each vertex index only (no welding by
  * position), for the renderer's facing: a face with its own vertices stays flat, and the two
  * windings of a double-sided face keep opposite normals instead of cancelling. */

@@ -88,6 +88,37 @@ const PAVED: Readonly<Record<number, readonly [tone: number, varies: number]>> =
 const LOT = 20;
 /** Lots end this far from the middle of the highway: the rest is its verge, whatever the outline on the map takes in. */
 const VERGE_M = 38;
+/**
+ * Land nobody mows, ploughs or fences. On the map its outlines are straight lines from point to point; in nature a wood thins out
+ * into scrub and scrub into grass. Between two of these the painted border wanders by some metres and runs over from one to the other.
+ */
+const WILD: ReadonlySet<number> = new Set([LAND.none, LAND.wetland, LAND.wood, LAND.broadleafWood, LAND.coniferWood, LAND.scrub, LAND.grassland, LAND.bare, LAND.sand, LAND.rock, LAND.glacier]);
+/** How far such a border wanders from its line, metres, and over what length. */
+const WANDER_M: readonly (readonly [by: number, over: number])[] = [[13, 47], [5, 15]];
+/** The place whose land shows here: near by, where both are wild; no farther than the square's own edge, so that squares meet. */
+function wander(classes: Uint8Array, at: number, x: number, z: number, x0: number, z0: number, side: number): number {
+  if (!WILD.has(classes[at]!)) return at;
+  const step = side / CLASS_PX, free = Math.min(1, Math.max(0, (Math.min(x - x0, z - z0, x0 + side - x, z0 + side - z) - step) / 24)); if (!free) return at;
+  let dx = 0, dz = 0; for (const [by, over] of WANDER_M) { dx += (reliefNoise(x + 7100, z - 3300, over) - .5) * 2 * by; dz += (reliefNoise(x - 5200, z + 8800, over) - .5) * 2 * by; }
+  const there = Math.floor((z + dz * free - z0) / step) * CLASS_PX + Math.floor((x + dx * free - x0) / step);
+  return WILD.has(classes[there] ?? 255) ? there : at;
+}
+/** Lets neighbouring colours run into each other, wild land over some 10 m and the edges of fields and lawns over one texel. Water keeps its line. */
+function feather(colour: Uint8Array, px: number, kindAt: (o: number) => number, times: number): void {
+  const n = px * px, wild = new Uint8Array(n), wet = new Uint8Array(n); for (let k = 0; k < n; k++) { const kind = kindAt(k); wild[k] = WILD.has(kind) ? 1 : 0; wet[k] = kind === LAND.water ? 1 : 0; }
+  for (let pass = 0; pass < times; pass++) {
+    const from = colour.slice();
+    for (let r = 0; r < px; r++) for (let q = 0; q < px; q++) {
+      const k = r * px + q; if (wet[k] || pass && !wild[k]) continue;
+      let weight = 0, cover = 0, red = 0, green = 0, blue = 0;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+        const c = q + a, d = r + b; if (c < 0 || d < 0 || c >= px || d >= px) continue; const o = d * px + c; if (wet[o] || pass && !wild[o]) continue;
+        const w = (a ? 1 : 2) * (b ? 1 : 2), t = w * from[o * 4 + 3]!; weight += w; cover += t; red += t * from[o * 4]!; green += t * from[o * 4 + 1]!; blue += t * from[o * 4 + 2]!;
+      }
+      const o = k * 4; if (!cover) continue; colour[o] = Math.round(red / cover); colour[o + 1] = Math.round(green / cover); colour[o + 2] = Math.round(blue / cover); colour[o + 3] = Math.round(cover / weight);
+    }
+  }
+}
 const DRY: Partial<Record<Region, number>> = { 'thompson-canyon': .75, 'dry-thompson': .9, shuswap: .3 };
 /** Verges, ditches and idle land in the farming and town regions. */
 const ROUGH: Partial<Record<Region, Rgb>> = { metro: [108, 116, 68], valley: [108, 118, 66], 'valley-east': [102, 114, 62], shuswap: [122, 122, 76], columbia: [116, 122, 74], 'thompson-canyon': [152, 138, 96], 'dry-thompson': [158, 144, 98] };
@@ -228,7 +259,7 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
   const regionOf = (x: number, z: number): Region => (near.find(c => x >= c.x && x < c.x + LAND_CELL_M && z >= c.z && z < c.z + LAND_CELL_M) ?? near[0])?.region ?? 'metro';
   const home = regionOf(x0 + side / 2, z0 + side / 2);
   for (let r = 0; r < cpx; r++) for (let q = 0; q < cpx; q++) {
-    const x = x0 + (q + .5) * cstep, z = z0 + (r + .5) * cstep, at = Math.floor((r + .5) * CLASS_PX / cpx) * CLASS_PX + Math.floor((q + .5) * CLASS_PX / cpx), kind = classes[at]!, o = (r * cpx + q) * 4;
+    const x = x0 + (q + .5) * cstep, z = z0 + (r + .5) * cstep, at = wander(classes, Math.floor((r + .5) * CLASS_PX / cpx) * CLASS_PX + Math.floor((q + .5) * CLASS_PX / cpx), x, z, x0, z0, side), kind = classes[at]!, o = (r * cpx + q) * 4;
     // Lots are pavement with an edge of their own (below); what lies under it is rough ground.
     if (!kind || PAVED[kind]) {
       // Land the map leaves blank between farms and towns is rough grass and brush; elsewhere the plain ground shows.
@@ -259,6 +290,7 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
     const shade = 1 + ((broad - .5) * .9 + (fine - .5) * .7) * paint.mottle * 1.6;
     colour[o] = Math.min(255, Math.max(0, rgb[0]! * shade)); colour[o + 1] = Math.min(255, Math.max(0, rgb[1]! * shade)); colour[o + 2] = Math.min(255, Math.max(0, rgb[2]! * shade)); colour[o + 3] = Math.round(paint.cover * 255);
   }
+  feather(colour, cpx, k => classes[Math.floor((Math.floor(k / cpx) + .5) * CLASS_PX / cpx) * CLASS_PX + Math.floor((k % cpx + .5) * CLASS_PX / cpx)]!, size > 1 ? 1 : 3);
 
   // ---- Edges -----------------------------------------------------------------------------------
   const dpx = px.detail, dstep = side / dpx, range = EDGE_RANGE_M * size, code = (inside: number) => Math.max(0, Math.min(255, Math.round((inside / range + 1) * 127.5)));

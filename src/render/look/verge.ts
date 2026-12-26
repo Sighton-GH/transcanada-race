@@ -31,15 +31,21 @@ export const BLADE_LEVELS:readonly {readonly perM2:number;readonly reachM:number
 const BLADE_ROWS=2,CLUMP_BLADES=15,CLUMP_M=.27;
 /** From here on a blade is one triangle instead of three: no bend can be seen in it. */
 const BLADE_PLAIN_M=11;
-/** Share of the clumps in each lane outward, and how high the grass stands there, metres. */
-const BLADE_SPREAD=[1.1,1.1,.85,.48,.3] as const,BLADE_TALL=[.24,.36,.5,.6,.66] as const;
-/** Share of the full number of tufts in each lane between two points across, from the gravel outward; the outer ones are larger. */
-const SPREAD=[1.5,1.15,.7,.42,.26] as const,TALL=[.32,.5,.7,.82,.9] as const;
+/** Share of the clumps at each point across, from the gravel outward, and how high the grass stands there, metres. It thins out and gets shorter up the slope, and nowhere ends. */
+const BLADE_SPREAD=[1.1,1.1,.95,.68,.46,.34,.24,.16,.08,0] as const,BLADE_TALL=[.22,.3,.44,.56,.62,.58,.5,.44,.38,.32] as const;
+/** The same for the tufts on cards. */
+const SPREAD=[1.4,1.25,.9,.58,.38,.28,.2,.13,.07,0] as const,TALL=[.32,.42,.62,.76,.85,.82,.74,.66,.58,.5] as const;
+/** The grass of a grass median, which is the same from edge to edge. */
+const MEDIAN_POINT=2;
+/** How much of its colour the grass takes from the land it stands on, at the gravel and out on the slope (land-ground.ts `colourAt`). */
+const LIKE_LAND=[.3,.8] as const;
+/** Weeds and flowers stand up from all sides from this level of detail, on so many cards. */
+const PLANTS_FROM_DETAIL=3,PLANT_CARDS=3;
 const TILE={green:0,mixed:1,straw:2,weeds:3,daisies:4,lupins:5,clover:6,stalks:7} as const;
 /** Shares of the cards for a place and a season. `straw` is 0 (lush) to 1 (dry grassland). */
 export function vergeMix(straw:number,look:SceneryLook):readonly (readonly [number,number])[]{
  const cold=look==='winter'||look==='christmas',fall=look==='autumn',spring=look==='spring',dry=Math.min(1,Math.max(0,straw+(cold?.45:fall?.15:spring?-.2:0))),wet=1-dry;
- return [[TILE.green,.9*wet*wet+.06*wet],[TILE.mixed,.2*wet*(.2+dry)+.02],[TILE.straw,.9*dry*dry*dry+.01],[TILE.weeds,cold?0:.012],[TILE.stalks,cold||fall?.1:.006+.03*dry],[TILE.clover,cold?0:.2*wet],
+ return [[TILE.green,.9*wet*wet+.06*wet],[TILE.mixed,.2*wet*(.2+dry)+.02],[TILE.straw,.9*dry*dry*dry+.01],[TILE.weeds,cold?0:spring?.003:.01],[TILE.stalks,cold||fall?.05:spring?.002+.006*dry:.004+.012*dry],[TILE.clover,cold?0:.2*wet],
   [TILE.daisies,cold||fall?0:.05*wet*(spring?1.5:1)],[TILE.lupins,cold||fall?0:.035*wet*(spring?2.2:.8)]];
 }
 /** One clump, a metre high and lying round its own middle: five points a blade, which the shader bends outward. The same for every clump; each is turned and sized.
@@ -58,9 +64,21 @@ export function bladeColour(straw:number,look:SceneryLook):readonly [number,numb
  const cold=look==='winter'||look==='christmas',dry=Math.min(1,Math.max(0,straw+(cold?.6:look==='autumn'?.25:look==='spring'?-.2:0))),c=look==='spring'?[.32,.5,.17]:look==='autumn'?[.42,.45,.18]:cold?[.38,.38,.21]:[.29,.44,.16];
  return [c[0]!,c[1]!,c[2]!,Math.min(.95,.05+.9*dry)];
 }
+/** The land's own colour at a place of the race (display values), null where the map is blank or not painted yet; `version` goes up as more of it is. */
+export interface LandTint {colourAt(x:number,y:number,z:number):readonly [number,number,number]|null;readonly version:number}
+/** What a stretch of grass was grown on: a point of it, and the land's colour there at the time. */
+interface GrownOn {readonly spot:readonly [number,number,number];readonly tint:readonly [number,number,number]|null}
+/** The colour of a tuft on a card: that of the blades, as much of it straw as its picture shows, and how much of the picture's own colour it replaces. */
+export function tuftColour([r,g,b,straw]:readonly [number,number,number,number],dead:number):readonly [number,number,number,number]{
+ const light=r*.3+g*.6+b*.1,share=Math.min(.9,straw*.7+dead*.35);return [r+(light*1.24-r)*share,g+(light*1.05-g)*share,b+(light*.66-b)*share,.8];
+}
 /** What a mesh of blades holds: its clumps and the ground they cover (from and to in x, then in z). */
-interface Standing {readonly clumps:number;readonly box:readonly [number,number,number,number]}
+interface Standing extends GrownOn {readonly clumps:number;readonly box:readonly [number,number,number,number]}
 interface Strips {/** Stretches of blades, by number. */readonly blades:Map<number,Mesh|null>;readonly points:Float32Array;readonly rows:number;readonly ground:ForestGround;readonly straw:number;readonly centres:Float32Array;readonly chunks:Map<number,Mesh|null>}
+/** A number of a list of points across, between two of them. */
+const across=(list:readonly number[],from:number,to:number,u:number)=>list[from]!+(list[to]!-list[from]!)*u;
+/** How well the grass grows here, .4 to 1.1: tall and thick in one place, thin in another, over some twenty metres. */
+const patchAt=(x:number,z:number)=>.75+.35*Math.sin(x*.21+z*.13)*Math.sin(z*.17-x*.09);
 const hash=(a:number,b:number,c:number)=>{let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1274126177);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0);};
 export class Verge {
  readonly material:StandardMaterial;readonly bladeMaterial:StandardMaterial;private bladesAt:{x:number;z:number}|null=null;private bladesBuilt=0;private readonly clump=clumpShape();private readonly tiles=new Map<string,Strips>();private detail=0;private look:SceneryLook='summer';private at:{x:number;z:number}|null=null;private readonly sheets:Texture[]=[];private built=0;
@@ -69,6 +87,21 @@ export class Verge {
   new ForestPlugin(this.material=plain('verge-grass'),'verge',state);smoothEdges(this.material,state);new ForestPlugin(this.bladeMaterial=plain('verge-blades'),'blade',state);
  }
  get count():number{return this.built;}
+ /** The land under the grass, whose colour it takes: set by the world. */
+ land:LandTint|null=null;private landSeen=-1;
+ /** Grass grown before its land was painted, or before the season's paint came, is grown again. */
+ private followLand():void{
+  const {land}=this;if(!land||land.version===this.landSeen)return;this.landSeen=land.version;
+  for(const t of this.tiles.values())for(const set of [t.chunks,t.blades])for(const [i,mesh] of set){
+   if(!mesh)continue;const {spot,tint}=mesh.metadata as GrownOn,now=land.colourAt(...spot);if(now===tint||now&&tint&&now.every((c,k)=>Math.abs(c-tint[k]!)<.03))continue;
+   mesh.dispose();set.delete(i);this.at=this.bladesAt=null;
+  }
+ }
+ /** Colour of the grass at a place and how much of it is straw: the season's, and up the slope more and more that of the land it stands on. `out`: 0 at the gravel, 1 at the last point. */
+ private tintAt(own:readonly [number,number,number,number],x:number,y:number,z:number,out:number):readonly [number,number,number,number]{
+  const land=this.land?.colourAt(x,y,z);if(!land)return own;const t=LIKE_LAND[0]+(LIKE_LAND[1]-LIKE_LAND[0])*Math.min(1,out*1.6);
+  return [own[0]+(land[0]-own[0])*t,own[1]+(land[1]-own[1])*t,own[2]+(land[2]-own[2])*t,own[3]*(1-.7*t)];
+ }
  /** Clumps of blades standing now. */
  get clumps():number{return this.bladesBuilt;}
  /** Triangles of grass blades in a picture that has them all in view. */
@@ -94,7 +127,7 @@ export class Verge {
  setLook(look:SceneryLook):void{if(look===this.look)return;this.look=look;for(const t of this.tiles.values())this.clear(t);this.at=this.bladesAt=null;}
  /** Grows what came near and drops what fell behind; at most a few stretches a frame. `x`,`z`: the camera in the route's frame. */
  update(x:number,z:number):void{
-  this.updateBlades(x,z);
+  this.followLand();this.updateBlades(x,z);
   const {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
   const near=(reachM+32)**2,far=(reachM+66)**2,missing:{t:Strips;i:number;d:number}[]=[];
   for(const t of this.tiles.values()){
@@ -135,15 +168,18 @@ export class Verge {
   const {clumps,box}=have.metadata as Standing,off=Math.hypot(Math.max(box[0]-x,0,x-box[1]),Math.max(box[2]-z,0,z-box[3])),count=Math.ceil(clumps*bladesAt(off/reachM));have.isVisible=count>0;if(count){have.thinInstanceCount=count;const part=have.subMeshes[0]!,plain=off>BLADE_PLAIN_M;part.indexStart=plain?0:CLUMP_BLADES*3;part.indexCount=CLUMP_BLADES*(plain?3:9);}
  }
  private growBlades(t:Strips,strip:number,first:number):Mesh|null{
-  const {points:p,rows}=t,level=BLADE_LEVELS[this.detail]!,colour=bladeColour(t.straw,this.look),clumps:(readonly [own:number,cos:number,sin:number,tall:number,x:number,y:number,z:number,turn:number,shade:number,patch:number])[]=[];
+  const {points:p,rows}=t,level=BLADE_LEVELS[this.detail]!,colour=bladeColour(t.straw,this.look),clumps:(readonly [own:number,cos:number,sin:number,tall:number,x:number,y:number,z:number,turn:number,shade:number,patch:number,tint:readonly [number,number,number,number]])[]=[];
   let seed=hash(first,strip+7,Math.round(p[((strip*rows+first)*VERGE_COLUMNS)*3]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let r=first;r<Math.min(rows-1,first+BLADE_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
    const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if([a,b,d,e].some(i=>Number.isNaN(p[i]!)))continue;
-   const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?2:c,want=area*level.perM2*BLADE_SPREAD[lane]!,n=Math.floor(want)+(rand()<want%1?1:0);
+   const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(BLADE_SPREAD[lane]!,BLADE_SPREAD[next]!),want=area*level.perM2*most,n=Math.floor(want)+(rand()<want%1?1:0);
    for(let k=0;k<n;k++){
-    const u=rand(),v=rand(),at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v,x=at(0),y=at(1)-.02,z=at(2),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*lane),patch=.75+.35*Math.sin(x*.21+z*.13)*Math.sin(z*.17-x*.09),tall=BLADE_TALL[lane]!*patch*(.65+.7*rand());
-    clumps.push([own,Math.cos(turn)*wide,Math.sin(turn)*wide,tall,x,y,z,turn,.5*(.88+.24*rand()),.38+.24*patch]);
+    const u=rand(),v=rand();if(rand()*most>across(BLADE_SPREAD,lane,next,u))continue;
+    const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v,x=at(0),y=at(1)-.02,z=at(2),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),tall=across(BLADE_TALL,lane,next,u)*patch*(.65+.7*rand());
+    // Out on the slope it stands in patches with bare ground between.
+    if(patch<.55+.4*(lane-2)/VERGE_COLUMNS*rand()*1.6)continue;
+    clumps.push([own,Math.cos(turn)*wide,Math.sin(turn)*wide,tall,x,y,z,turn,.5*(.88+.24*rand()),.38+.24*patch,this.tintAt(colour,x,y,z,strip===2?0:(c+u)/(VERGE_COLUMNS-1))]);
     min[0]=Math.min(min[0]!,x-.7);min[1]=Math.min(min[1]!,y-.7);min[2]=Math.min(min[2]!,z-.7);max[0]=Math.max(max[0]!,x+1);max[1]=Math.max(max[1]!,y+1);max[2]=Math.max(max[2]!,z+1);
    }
   }
@@ -152,38 +188,43 @@ export class Verge {
   clumps.sort((a,b)=>a[0]-b[0]);
   const mesh=new Mesh('verge-blades',this.scene),engine=this.scene.getEngine(),[,,,,x0,y0,z0]=clumps[0]!,matrix=new Float32Array(n*16),spot=new Float32Array(n*4),tone=new Float32Array(n*4),look=new Float32Array(n*4);
   for(let i=0;i<n;i++){
-   const [own,cos,sin,tall,x,y,z,turn,shade,patch]=clumps[i]!,m=i*16,o=i*4;
+   const [own,cos,sin,tall,x,y,z,turn,shade,patch,tint]=clumps[i]!,m=i*16,o=i*4;
    matrix[m]=matrix[m+10]=cos;matrix[m+2]=-sin;matrix[m+8]=sin;matrix[m+5]=tall;matrix[m+12]=x-x0;matrix[m+13]=y-y0;matrix[m+14]=z-z0;matrix[m+15]=1;
-   spot[o]=own;spot[o+1]=tall;spot[o+2]=turn;tone[o]=shade;tone[o+1]=patch;tone[o+2]=.4;tone[o+3]=Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000));look.set(colour,o);
+   spot[o]=own;spot[o+1]=tall;spot[o+2]=turn;tone[o]=shade;tone[o+1]=patch;tone[o+2]=.4;tone[o+3]=Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000));look.set(tint,o);
   }
   mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.bladeMaterial;mesh.doNotSyncBoundingInfo=true;mesh.isPickable=false;mesh.receiveShadows=true;
   mesh.setVerticesData(VertexBuffer.PositionKind,this.clump.position,false,3);mesh.setVerticesBuffer(new VertexBuffer(engine,this.clump.blade,'bladeAt',false,false,4));mesh.setIndices(this.clump.indices);
   mesh.thinInstanceSetBuffer('matrix',matrix,16,true);mesh.thinInstanceSetBuffer('treeSpot',spot,4,true);mesh.thinInstanceSetBuffer('treeLook',look,4,true);mesh.thinInstanceSetBuffer('treeTone',tone,4,true);
   mesh.doNotSyncBoundingInfo=false;mesh.setBoundingInfo(new BoundingInfo(new Vector3(min[0]!-x0,min[1]!-y0,min[2]!-z0),new Vector3(max[0]!-x0,max[1]!-y0,max[2]!-z0),mesh.computeWorldMatrix(true)));
-  mesh.metadata={clumps:n,box:[min[0]!,max[0]!,min[2]!,max[2]!]} satisfies Standing;this.bladesBuilt+=n;mesh.onDisposeObservable.addOnce(()=>{this.bladesBuilt-=n;});return mesh;
+  mesh.metadata={clumps:n,box:[min[0]!,max[0]!,min[2]!,max[2]!],...this.grownOn(x0,y0,z0)} satisfies Standing;this.bladesBuilt+=n;mesh.onDisposeObservable.addOnce(()=>{this.bladesBuilt-=n;});return mesh;
  }
+ private grownOn(x:number,y:number,z:number):GrownOn{return {spot:[x,y,z],tint:this.land?.colourAt(x,y,z)??null};}
  private grow(t:Strips,index:number):Mesh|null{
   const chunks=t.centres.length/2/VERGE_STRIPS,strip=Math.floor(index/chunks),first=(index%chunks)*CHUNK_ROWS,{points:p,rows}=t,level=VERGE_LEVELS[this.detail]!,mix=vergeMix(t.straw,this.look),total=mix.reduce((a,m)=>a+m[1],0),spring=this.look==='spring',fall=this.look==='autumn';
-  const out:number[]=[];let seed=hash(index,strip,Math.round(p[0]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
+  const out:number[]=[],solid=this.detail>=PLANTS_FROM_DETAIL,own=bladeColour(t.straw,this.look),STRIDE=10;let seed=hash(index,strip,Math.round(p[0]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
   for(let r=first;r<Math.min(rows-1,first+CHUNK_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
    const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if([a,b,d,e].some(i=>Number.isNaN(p[i]!)))continue;
-   const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?2:c,want=area*level.perM2*SPREAD[lane]!,n=Math.floor(want)+(rand()<want%1?1:0);
+   const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(SPREAD[lane]!,SPREAD[next]!),want=area*level.perM2*most,n=Math.floor(want)+(rand()<want%1?1:0);
    for(let k=0;k<n;k++){
-    const u=rand(),v=rand(),at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v;
+    const u=rand(),v=rand();if(rand()*most>across(SPREAD,lane,next,u))continue;
+    const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v;
     let pick=rand()*total,tile=0;for(const [i,w] of mix){if((pick-=w)<0){tile=i;break;}}
-    const size=(.85+.55*rand())*(.8+.25*lane),tall=TALL[lane]!*(tile===TILE.clover?.75:1)*(.7+.55*rand());out.push(at(0),at(1),at(2),size,tall*size*.95,tile,rand(),rand());
+    const size=(.85+.55*rand())*(.8+.25*Math.min(4,lane)),tall=across(TALL,lane,next,u)*(tile===TILE.clover?.75:1)*(.7+.55*rand()),x=at(0),y=at(1),z=at(2),far=strip===2?0:(c+u)/(VERGE_COLUMNS-1);
+    if(patchAt(x,z)<.5+.3*far)continue;
+    // A weed or a flower is a plant with leaves and stalks all round: three cards through one another, which stay as one walks past. Grass turns its card to the eye.
+    const own=rand(),warm=rand(),turn=rand()*Math.PI;for(let card=0;card<(tile>TILE.straw&&solid?PLANT_CARDS:1);card++)out.push(x,y,z,size,tall*size*.95,tile,(own+card*.37)%1,warm,tile>TILE.straw&&solid?2+(turn+card*Math.PI/PLANT_CARDS)%Math.PI:.55,far);
    }
   }
-  const n=out.length/8;if(!n)return null;
+  const n=out.length/STRIDE;if(!n)return null;
   const x0=out[0]!,y0=out[1]!,z0=out[2]!,position=new Float32Array(n*12),sizeOf=new Float32Array(n*16),dress=new Float32Array(n*16),tone=new Float32Array(n*16),indices=n*4<65536?new Uint16Array(n*6):new Uint32Array(n*6),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<n;i++){
-   const [x,y,z,w,h,tile,own,warm]=out.slice(i*8,i*8+8) as [number,number,number,number,number,number,number,number],px=x-x0,py=y-y0-.03,pz=z-z0;
-   for(let c=0;c<4;c++){const j=i*4+c;position.set([px,py,pz],j*3);sizeOf.set([w,h,(own<.5?-1:1)*(tile+1),c+Math.min(.99,own)],j*4);dress.set(spring?[.6,.78,.2,.35]:fall?[.62,.56,.22,.4]:[.52,.6,.2,.12],j*4);tone.set([.5*(tile===TILE.straw||tile===TILE.stalks?.6:tile===TILE.mixed?.8:.95)*(.8+.4*own),.35+.3*warm,.55,Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000))],j*4);}
+   const [x,y,z,w,h,tile,number,warm,turn,far]=out.slice(i*STRIDE,i*STRIDE+STRIDE) as [number,number,number,number,number,number,number,number,number,number],grass=tile<=TILE.straw,tint=this.tintAt(own,x,y,z,far),px=x-x0,py=y-y0-.03,pz=z-z0;
+   for(let c=0;c<4;c++){const j=i*4+c;position.set([px,py,pz],j*3);sizeOf.set([w,h,(number<.5?-1:1)*(tile+1),c+Math.min(.99,number)],j*4);dress.set(grass?tuftColour(tint,tile===TILE.green?0:tile===TILE.mixed?.45:.8):spring?[.6,.78,.2,.35]:fall?[.62,.56,.22,.4]:[.52,.6,.2,.12],j*4);tone.set([.5*(tile===TILE.stalks?.85:.95)*(.8+.4*number),.35+.3*warm,turn,Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000))],j*4);}
    indices.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);[px,py,pz].forEach((q,k)=>{min[k]=Math.min(min[k]!,q-1);max[k]=Math.max(max[k]!,q+1.4);});
   }
   const mesh=new Mesh('verge-grass',this.scene),engine=this.scene.getEngine();mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.material;mesh.isPickable=false;mesh.receiveShadows=true;mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);
   for(const [kind,data] of [['treeSize',sizeOf],['treeLook',dress],['treeTone',tone]] as const)mesh.setVerticesBuffer(new VertexBuffer(engine,data,kind,false,false,4));
-  mesh.setIndices(indices);mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max)));this.built+=n;mesh.onDisposeObservable.addOnce(()=>{this.built-=n;});return mesh;
+  mesh.setIndices(indices);mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max)));mesh.metadata=this.grownOn(x0,y0,z0);this.built+=n;mesh.onDisposeObservable.addOnce(()=>{this.built-=n;});return mesh;
  }
  dispose():void{for(const id of [...this.tiles.keys()])this.removeTile(id);for(const t of this.sheets)t.dispose();this.material.dispose();this.bladeMaterial.dispose();}
 }

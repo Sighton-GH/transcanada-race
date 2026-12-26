@@ -11,7 +11,6 @@ import { Constants } from '@babylonjs/core/Engines/constants';
 import type { AbstractEngine } from '@babylonjs/core/Engines/abstractEngine';
 import { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import type { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
@@ -26,7 +25,7 @@ import { LAND_CELLS } from '../world/generated/land-cells';
 import { RACE_SECTIONS } from '../race/legs';
 import { LAND_CELL_M } from '../world/land-map';
 import { landSeason, type LandSeason } from '../world/land-seasons';
-import { CORNER_ATTRIBUTE, keepSquare, LandCorners, TINT_RANGE } from './land-corners';
+import { CORNER_ATTRIBUTE, COVER_SHARE, keepSquare, LandCorners } from './land-corners';
 import { waterOn } from './look/water';
 import type { SceneryLook } from './scenery-look';
 
@@ -39,17 +38,6 @@ const FINE_M = 1500, COARSE_M = 5200;
 const SLOTS = 34;
 /** Squares asked for and not yet painted at one time. */
 const WAITING = 3;
-
-/**
- * The two scanned grounds do not shade alike: the gravel's picture holds far less shadow (.84 against .48 on average)
- * and its surface leans to one side. Under one painted colour that drew every border between them as a hard, toothed
- * edge. Where the land is painted, the gravel takes the other's shade and stands straight.
- */
-const GRAVEL = { shade: .57, straight: .85 } as const, EVEN = { shade: 1, straight: 0 } as const;
-/** A steep face of rock keeps its own look where the map says wood or grass, and no pavement lies on ground steeper than some 25 degrees. */
-export const isRock = (materialName: string) => /rock|limestone/.test(materialName);
-/** Mean grey of the scanned ground pictures (forrest_ground_01, gravel_ground_01). */
-const GROUND_GREY = .515;
 
 interface LandState { /** 1 in spring: flowers in the grass. */ spring: number; /** Dry country: balsamroot; elsewhere dandelions, daisies and lupins. */ dry: number; time: number; wet: number; /** 0 for the lightest drawing (weak graphics cards), 1 for all of it. */ rich: number }
 
@@ -109,7 +97,6 @@ ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,
 landShore=depth;
 landCover*=1.-steep;landMetres=metres;landPixel=perPixel;
 #endif
-landCover*=1.-.88*${wgsl ? 'uniforms.landGrain' : 'landGrain'}.z*(1.-smoothstep(.66,.82,landUp))*(1.-max(landWater,landPaved));
 }}}
 `;
 }
@@ -120,9 +107,6 @@ const NOISE = (wgsl: boolean) => wgsl
 /** The three pictures the ground material reads. */
 interface LandTextures { readonly colour: BaseTexture; readonly detail: BaseTexture; readonly table: BaseTexture }
 
-/** Which scanned ground a material draws. */
-export const groundGrain = (material: Material) => material instanceof PBRMaterial && /gravel/.test(`${material.metallicTexture?.name} ${(material.metallicTexture as { url?: string } | null)?.url}`) ? GRAVEL : EVEN;
-
 class LandPlugin extends MaterialPluginBase {
   constructor(material: Material, private readonly maps: LandTextures, private readonly state: LandState, private readonly px: typeof MAP_PX[keyof typeof MAP_PX], private readonly hill = false) { super(material, 'LandGround', hill ? 207 : 190, { LANDRICH: true }, true, true);
     // WebGPU hands at most 16 values from corners to pixels. The place on the ground map is one more than a ground picture with four sun shadows leaves: its sky light is worked out in the pixel instead.
@@ -132,7 +116,6 @@ class LandPlugin extends MaterialPluginBase {
   private get corners(): boolean { return !this.hill && !(this._material instanceof PBRMaterial); }
   /** Plain materials are the Minimum level's own: they never need the full drawing. The others follow the level. */
   override prepareDefines(defines: MaterialDefines): void { (defines as unknown as { LANDRICH: boolean }).LANDRICH = this.state.rich > 0 && (this.hill || this._material instanceof PBRMaterial); }
-  private grain: { readonly shade: number; readonly straight: number } | undefined;
   redraw(): void { this.markAllDefinesAsDirty(); }
   /** Babylon keeps one compiled shader a name, so each form of the code has its own. */
   override getClassName(): string { return `LandGround${this.hill ? 'Hill' : ''}${this.corners ? 'Corner' : ''}${this.px?.baked ? 'Baked' : ''}Plugin`; }
@@ -142,34 +125,32 @@ class LandPlugin extends MaterialPluginBase {
   override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.maps.colour, this.maps.detail, this.maps.table); }
   override hasTexture(texture: BaseTexture): boolean { return texture === this.maps.colour || texture === this.maps.detail || texture === this.maps.table; }
   override isReadyForSubMesh(): boolean { return this.corners || this.maps.colour.isReady() && this.maps.detail.isReady() && this.maps.table.isReady(); }
-  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }, { name: 'landGrain', size: 3, type: 'vec3' }, { name: 'landOwn', size: 3, type: 'vec3' }], fragment: 'uniform vec4 landState;uniform float landPx;uniform vec3 landGrain;uniform vec3 landOwn;\n' }; }
+  override getUniforms() { return { ubo: [{ name: 'landState', size: 4, type: 'vec4' }, { name: 'landPx', size: 1, type: 'float' }], fragment: 'uniform vec4 landState;uniform float landPx;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
     uniforms.updateFloat4('landState', this.state.spring, this.state.dry, this.state.time, this.state.wet); uniforms.updateFloat('landPx', this.px.detail);
-    const grain = this.grain ??= groundGrain(this._material); uniforms.updateFloat3('landGrain', grain.shade, grain.straight, isRock(this._material.name) ? 1 : 0);
-    if (this.corners) uniforms.updateColor3('landOwn', (this._material as StandardMaterial).diffuseColor);
     if (this.corners) return;
     uniforms.setTexture('landColour', this.maps.colour); uniforms.setTexture('landDetail', this.maps.detail); uniforms.setTexture('landTable', this.maps.table);
   }
   private cornerForm(shaderType: string, wgsl: boolean): { [pointName: string]: string } | null {
     const V3 = wgsl ? 'vec3f' : 'vec3';
     if (shaderType === 'vertex') {
-      const from = wgsl ? `vertexInputs.${CORNER_ATTRIBUTE}` : CORNER_ATTRIBUTE, V4 = wgsl ? 'vec4f' : 'vec4', own = wgsl ? 'uniforms.landOwn' : 'landOwn', out = wgsl ? 'vertexOutputs.' : '';
-      // Ground that carries no colours (yet) keeps its own.
+      const from = wgsl ? `vertexInputs.${CORNER_ATTRIBUTE}` : CORNER_ATTRIBUTE, V4 = wgsl ? 'vec4f' : 'vec4', out = wgsl ? 'vertexOutputs.' : '';
+      // Ground that carries no colours (yet) keeps its own look.
       return {
         CUSTOM_VERTEX_DEFINITIONS: wgsl ? `attribute ${CORNER_ATTRIBUTE}: vec4f;\nvarying vLandTint: vec4f;\n` : `attribute vec4 ${CORNER_ATTRIBUTE};\nvarying vec4 vLandTint;\n`,
-        CUSTOM_VERTEX_MAIN_END: `\n${out}vLandTint=${V4}(${from}.rgb*${TINT_RANGE},${from}.a*2.-1.);if(${from}.r<.002){${out}vLandTint=${V4}(${own}.rgb,-1.);}\n`,
+        CUSTOM_VERTEX_MAIN_END: `\n${out}vLandTint=${from};if(${from}.r<.002){${out}vLandTint=${V4}(0.);}\n`,
       };
     }
     if (shaderType !== 'fragment') return null;
-    const at = wgsl ? 'fragmentInputs.' : '', f = wgsl ? 'let ' : 'float ';
-    // One multiplication and one blend a pixel: the corner's colour is a share of the scanned picture's own.
+    const at = wgsl ? 'fragmentInputs.vLandTint' : 'vLandTint', f = wgsl ? 'let ' : 'float ';
+    // The corner's colour under the growth's light and dark, but for the rock and soil of steep places: both from look/surface-look.ts, which has just drawn the ground of this place into baseColor.
     return {
       CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? '\nvarying vLandTint: vec4f;\nvar<private> landWater: f32=0.;\n' : '\nvarying vec4 vLandTint;\nfloat landWater=0.;\n',
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{landWater=clamp(${at}vLandTint.a*7.+.5,0.,1.);${wgsl ? 'baseColor=vec4f(baseColor.rgb*fragmentInputs.vLandTint.rgb,baseColor.a);' : 'baseColor.rgb=baseColor.rgb*vLandTint.rgb;'}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{landWater=clamp((${at}.a-${(COVER_SHARE + (1 - COVER_SHARE) / 2).toFixed(3)})*${(14 / (1 - COVER_SHARE)).toFixed(3)}+.5,0.,1.);${f}landCover=clamp(${at}.a*${(1 / COVER_SHARE).toFixed(3)},0.,1.)*(1.-lkWild);${wgsl ? 'let landLain: vec3f' : 'vec3 landLain'}=mix(baseColor.rgb,${at}.rgb*sqrt(lkGrain),landCover);${wgsl ? 'baseColor=vec4f(landLain,baseColor.a);' : 'baseColor.rgb=landLain;'}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
     };
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
-    const wgsl = shaderLanguage === 1, pbr = this._material instanceof PBRMaterial, V3 = wgsl ? 'vec3f' : 'vec3', V2 = wgsl ? 'vec2f' : 'vec2', f = wgsl ? 'let ' : 'float ';
+    const wgsl = shaderLanguage === 1, V3 = wgsl ? 'vec3f' : 'vec3', f = wgsl ? 'let ' : 'float ';
     if (this.corners) return this.cornerForm(shaderType, wgsl);
     if (shaderType === 'vertex') return wgsl
       ? { CUSTOM_VERTEX_DEFINITIONS: `attribute ${LAND_ATTRIBUTE}: vec3f;\nvarying vLand: vec3f;\n`, CUSTOM_VERTEX_MAIN_END: `\nvertexOutputs.vLand=vertexInputs.${LAND_ATTRIBUTE};\n` }
@@ -181,26 +162,16 @@ class LandPlugin extends MaterialPluginBase {
     // The picture's name is taken by the texture: the colour worked out from it is landTint.
     let main = mainCode(wgsl, this.px ?? MAP_PX.full).replaceAll('landColour', 'landTint');
     main = wgsl ? main.replaceAll('(landTint,landTintSampler', '(landColour,landColourSampler') : main.replaceAll('(landTint,vec3(uv', '(landColour,vec3(uv');
-    const sampled = (name: string, varying: string) => {
-      const [here, mean] = wgsl
-        ? [`textureSample(${name},${name}Sampler,fragmentInputs.${varying}).rgb`, `textureSampleLevel(${name},${name}Sampler,fragmentInputs.${varying},12.).rgb`]
-        : [`texture(${name},${varying}).rgb`, `textureLod(${name},${varying},12.).rgb`];
-      // The scanned ground's own light and dark stay in the land's colour; pavement and water are smoother.
-      return `${wgsl ? 'var ' : 'float '}landRough=1.;\n#ifndef LANDRICH\n${pbr ? '' : `landRough=mix(.25+${(.75 / GROUND_GREY).toFixed(3)}*dot(baseColor.rgb,${V3}(.3,.59,.11)),1.,landWater);`}\n#else\n{${f}landGrey=dot(${here},${V3}(.3,.59,.11));${f}landMean=dot(${mean},${V3}(.3,.59,.11));landRough=clamp((landGrey+.04)/(landMean+.04),.55,1.6);landRough=mix(mix(1.,landRough,.75*(1.-smoothstep(.03,.16,landPixel))),1.,max(landWater,landPaved*.75));}\n#endif\n`;
-    };
     const snow = 'snowShare*=1.-landWater;\n';
-    const grainOf = wgsl ? 'uniforms.landGrain' : 'landGrain';
-    const ripple = `${pbr ? `\n#ifdef NORMAL\nnormalW=normalize(mix(normalW,normalize(${wgsl ? 'fragmentInputs.vNormalW' : 'vNormalW'}),landCover*${grainOf}.y));\n#endif` : ''}\n`;
-    const common = { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main, CUSTOM_FRAGMENT_BEFORE_LIGHTS: ripple };
+    const common = { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main };
     // The hillside beyond the graded ground paints its whole colour itself, so the map goes over it, and the hillside's snow over both.
     // Where the map is painted its water is the only water, and the hillside draws all of it: two shades of one river would meet in a ragged line.
     if (this.hill) return { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main,
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n{${wgsl ? 'let' : 'vec3'} lain=mix(landTint,${V3}(.92,.937,.963),hillSnow*(1.-landWater)*(1.-.8*landPaved));${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,lain,landCover),1.);' : 'baseColor.rgb=mix(baseColor.rgb,lain,landCover);'}hillWater=mix(hillWater,landWater,landCover);landRelief*=1.-.92*landCover;landKeep=max(landKeep,smoothstep(.3,.6,landWater));}\n` };
-    if (pbr) return { ...common,
-      CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n#ifdef ALBEDO\n{${sampled('albedoSampler', 'vAlbedoUV')}surfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'toLinearSpaceVec3' : 'toLinearSpace'}(clamp(landTint,${V3}(0.),${V3}(1.)))*landRough,landCover);}\n#endif\n${snow}`,
-      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.3,landWater);metallicRoughness.r=metallicRoughness.r*(1.-landCover);\n#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor*mix(1.,' + grainOf + '.x,landCover),' + V3 + '(1.),max(landWater,landPaved*.7));\n#endif\n' };
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n{${wgsl ? 'let' : 'vec3'} lain=mix(landTint*mix(1.,hillGrain,1.-max(landWater,landPaved)),${V3}(.92,.937,.963),hillSnow*(1.-landWater)*(1.-.8*landPaved));${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,lain,landCover),1.);' : 'baseColor.rgb=mix(baseColor.rgb,lain,landCover);'}hillWater=mix(hillWater,landWater,landCover);landRelief*=1.-.92*landCover;landKeep=max(landKeep,smoothstep(.3,.6,landWater));}\n` };
     return { ...common,
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{${sampled('diffuseSampler', 'vDiffuseUV')}${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,landTint*landRough,landCover),baseColor.a);' : 'baseColor.rgb=mix(baseColor.rgb,landTint*landRough,landCover);'}diffuseColor=mix(diffuseColor,${V3}(1.),landCover);}\n#endif\n${snow}` };
+      // The growth's own light and dark (look/surface-look.ts) stays in the map's colour, and where the land is wild its soil and stones come through; fields, lawns and lots keep theirs.
+      CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n{${f}landSmooth=max(landWater,landPaved*.85);${f}landWild=(1.-smoothstep(.94,.985,landCover))*(1.-landSmooth);landCover*=1.-landWild*lkWild;\nsurfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'toLinearSpaceVec3' : 'toLinearSpace'}(clamp(landTint,${V3}(0.),${V3}(1.)))*mix(mix(1.,lkGrain,.5+.5*landWild),1.,landSmooth),landCover);}\n${snow}`,
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.3,landWater);metallicRoughness.r=metallicRoughness.r*(1.-landCover);\n#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor,' + V3 + '(1.),max(landWater,landPaved*.7));\n#endif\n' };
   }
 }
 
@@ -273,6 +244,13 @@ export class LandGround {
   onHill(material: Material): void { this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px], true)); waterOn(this.scene, 'hill', material); }
   /** Ground of a section is on screen: `place` says where in the section's plan a point of the race lies. */
   know(place: LandPlace): void { this.places.set(place.section, place); }
+  /** Goes up whenever a square is painted or given up. */
+  version = 0;
+  /** The painted colour (display values) at a place of the race's frame; null where the map is blank, not painted yet, or water. */
+  colourAt(x: number, y: number, z: number): readonly [number, number, number] | null {
+    for (const place of this.places.values()) { const p = onLand(place, x, y, z), tint = this.corners.tintAt(place.section, p.x / SQUARE_M, p.z / SQUARE_M); if (tint) return tint; }
+    return null;
+  }
   setLook(look: SceneryLook, timeS: number, wetness: number, dryCountry = false): void {
     const season = landSeason(look); this.state.spring = season === 'spring' ? 1 : 0; this.state.dry = dryCountry ? 1 : 0; this.state.time = timeS % 4096; this.state.wet = wetness;
     // The old season stays on the ground until each square is painted anew.
@@ -351,13 +329,13 @@ export class LandGround {
     let oldest: Square | null = null;
     for (const square of this.squares.values()) if (square.slot >= 0 && square.state === 'ready' && !keep.has(square.key) && (!oldest || square.wanted < oldest.wanted)) oldest = square;
     if (!oldest) return;
-    this.squares.delete(oldest.key); this.stale.delete(oldest.key); this.free.push(oldest.slot); this.write(oldest, 0); this.corners.square(oldest.slot, oldest.section, oldest.i, oldest.j, oldest.size, null);
+    this.squares.delete(oldest.key); this.stale.delete(oldest.key); this.free.push(oldest.slot); this.write(oldest, 0); this.corners.square(oldest.slot, oldest.section, oldest.i, oldest.j, oldest.size, null); this.version++;
     for (const [key, square] of this.squares) if (square.state === 'blank' && !keep.has(key)) this.squares.delete(key);
   }
   private show(square: Square, levels: NonNullable<PaintedSquare['levels']>): void {
     const engine = this.scene.getEngine(), { colour, detail } = MAP_PX[this.px];
     uploadLayer(engine, this.maps.colour, square.slot, levels.colour, colour); uploadLayer(engine, this.maps.detail, square.slot, levels.detail, detail);
-    square.state = 'ready'; this.write(square, square.slot + 1);
+    square.state = 'ready'; this.write(square, square.slot + 1); this.version++;
     this.corners.square(square.slot, square.section, square.i, square.j, square.size, keepSquare(levels, square.size, MAP_PX[this.px].baked, MAP_PX[this.px].baked ? 1.1 : BAKED_LIGHT));
   }
   private write(square: Square, value: number): void {

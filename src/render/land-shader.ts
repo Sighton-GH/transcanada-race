@@ -111,7 +111,7 @@ num lit=(.5+.8*crown.z)*(.66+.52*clump.z)*(.8+.3*stand.z);
 num under=1.-smoothstep(120.,190.,min(beside,away*1.4));tri litter=mix(vec3(.066,.066,.034),vec3(.046,.066,.028),smoothstep(.35,.65,clump.y*.5+fine.y*.5))*(.5+.8*fine.x);
 tri grass=mix(u_landGrass.xyz,u_landDryGrass.xyz,clime.x*(1.-smoothstep(900.,1500.,sea)));
 num high=smoothstep(treeLine-250.,treeLine+150.,sea);
-tri turf=mix(grass,u_landAlpine.xyz,high)*(.62+.34*clump.x+.22*crown.y+.24*fine.x);
+num growth=.62+.34*clump.x+.22*crown.y+.24*fine.x;tri turf=mix(grass,u_landAlpine.xyz,high)*growth;hillGrain=.35+.64*growth;
 turfTown
 tri sheer=abs(facing);num side=sheer.x/max(sheer.x+sheer.z,.001);num bedLift=sea+dot(at,vec2(.11,-.07))*0.;
 quad beds=mix(tex(vec2(at.x,bedLift)/512.),tex(vec2(at.y,bedLift+90.)/512.),side);quad grit=mix(tex(vec2(at.x,sea)/128.),tex(vec2(at.y,sea)/128.),side);
@@ -173,8 +173,8 @@ class LandPlugin extends MaterialPluginBase {
   const code=(source:string)=>translate(source,wgsl);
   const surface=SURFACE.replace('turfTown','num town=clamp(-wooded,0.,1.)*known;num roofs=smoothstep(.45,.6,crown.z*.5+clump.y*.5);Tri settled=mix(turf*.8,vec3(.2,.19,.18)*(.6+.8*crown.y),roofs);\nsettled=mix(settled,canopy*lit,smoothstep(.42,.55,crown.x*.55+clump.z*.45)*(.35+.6*coast)*(1.-clime.x*.7));\n').replace('mix(mix(turf,scree','mix(mix(mix(turf,settled,town),scree');
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> hillSnow: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;\n`
-    :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float hillSnow=0.;float landRelief=0.;float landKeep=1.;\n`,
+   CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> hillSnow: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;var<private> hillGrain: f32=1.;\n`
+    :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float hillSnow=0.;float landRelief=0.;float landKeep=1.;float hillGrain=1.;\n`,
    CUSTOM_FRAGMENT_MAIN_BEGIN:`\n{${code(surface)}}\n`,
    // The standard material lights display values.
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(hillColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(hillColour,vec3(0.)),vec3(1./2.2)),1.);\n`,

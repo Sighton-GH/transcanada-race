@@ -281,7 +281,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // Real ramps and roads: every one that comes near this tile's ground, whichever tile draws it.
   for (const plan of linkPlans(route, start - 1500, end + 1500)) for (const chain of linkGroundChains(plan)) {
     if (!chain.rows.some(r => nearTile(r.lx, r.lz, GROUND_REACH_M))) continue;
-    for (const set of [bodies, layout]) set.chain(chain.rows, chain.deck ? DECK | FLAT_START | FLAT_END : SUPPORT | CAP, chain.drop);
+    // The grid is as fine beside a stretch on walls as beside any other.
+    for (const set of [bodies, layout]) set.chain(chain.rows, chain.deck ? DECK | FLAT_START | FLAT_END : chain.held && set === bodies ? CAP : SUPPORT | CAP, chain.drop);
   }
   const naturalAt = (x: number, z: number) => natural.at(x, z)?.height;
   const approaches = new Map<string, OverpassApproach>(), plans = overpassPlans(route).filter(p => nearTile(p.ox, p.oz, 700));
