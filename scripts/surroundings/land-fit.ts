@@ -33,6 +33,19 @@ const SAME_M = 3.6;
 const CULVERT_M = 26;
 
 const hypot = (x: number, z: number) => Math.sqrt(x * x + z * z);
+/** Follow land-map's scan conversion across all rings. An odd number
+ * of crossings means a missing shoreline, so the row has no water fill. */
+export function wetRow(rings: readonly (readonly XZ[])[], x: number, z: number): boolean {
+  let odd = false, inside = false;
+  for (const ring of rings) for (let i = 1; i < ring.length; i++) {
+    const [ax, az] = ring[i - 1]!, [bx, bz] = ring[i]!;
+    if ((az > z) === (bz > z)) continue;
+    odd = !odd;
+    if (x < ax + (z - az) / (bz - az) * (bx - ax)) inside = !inside;
+  }
+  return !odd && inside;
+}
+
 export function unpack(flat: readonly number[], x0: number, z0: number): XZ[] { const out: XZ[] = []; let a = 0, b = 0; for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; out.push([x0 + a * LAND_STEP_M, z0 + b * LAND_STEP_M]); } return out; }
 export function pack(points: readonly XZ[], x0: number, z0: number): number[] { const out: number[] = []; let a = 0, b = 0, first = true; for (const [x, z] of points) { const u = Math.round((x - x0) / LAND_STEP_M), v = Math.round((z - z0) / LAND_STEP_M); if (!first && u === a && v === b) continue; out.push(u - a, v - b); a = u; b = v; first = false; } return out; }
 function dense(p: readonly XZ[], step = DENSE_M): XZ[] { const out: XZ[] = [p[0]!]; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1]!, [bx, bz] = p[i]!, n = Math.max(1, Math.ceil(hypot(bx - ax, bz - az) / step)); for (let k = 1; k <= n; k++) out.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]); } return out; }
@@ -174,7 +187,8 @@ export function fitLand(route: WorldRoute, mapped: Readonly<Record<string, LandC
   for (const s of streets) know(s.line);
   const known = (q: XZ, tx: number, tz: number) => (near.get(`${square(q[0])},${square(q[1])}`) ?? []).some(({ a, b }) => { const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / l2)); return hypot(q[0] - a[0] - dx * t, q[1] - a[1] - dz * t) < SAME_M && Math.abs(tx * dx + tz * dz) / Math.sqrt(l2) > .85; });
   const water = Object.values(mapped).flatMap(cell => cell.land.filter(l => l[0] === LAND.water).map(l => { const rings = l[1].map(o => unpack(o, cell.i * LAND_CELL_M, cell.j * LAND_CELL_M)), xs = rings.flat().map(p => p[0]), zs = rings.flat().map(p => p[1]); return { rings, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; }));
-  const wet = ([x, z]: XZ) => water.some(w => { if (x < w.x0 || x > w.x1 || z < w.z0 || z > w.z1) return false; let inside = false; for (const r of w.rings) for (let i = 1; i < r.length; i++) { const [ax, az] = r[i - 1]!, [bx, bz] = r[i]!; if (az > z !== bz > z && x < ax + (z - az) / (bz - az) * (bx - ax)) inside = !inside; } return inside; });
+  const wet = ([x, z]: XZ) => water.some(w =>
+    x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1 && wetRow(w.rings, x, z));
   for (const road of roads) {
     const width = paintedRoad(road.tags); if (!width) continue;
     const line = road.points.map(([lat, lon]): XZ => { const p = route.frame.toLocal({ lat, lon, height: 0 }); return [p.x, p.z]; }), middle = line[line.length >> 1]!, at = fit.near(middle); if (at === null) continue;

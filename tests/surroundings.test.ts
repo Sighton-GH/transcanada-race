@@ -7,7 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { LandFit, isHighway1, type MappedRoad } from '../scripts/surroundings/land-fit';
+import { LandFit, isHighway1, wetRow, type MappedRoad } from '../scripts/surroundings/land-fit';
 import { looseEnds, mapEnds, type LooseEnd } from '../scripts/surroundings/loose-ends';
 import { LAND_CELLS } from '../src/world/generated/land-cells';
 import { frameAt } from '../src/world/interchanges';
@@ -88,4 +88,13 @@ describe('the roads beside the highway', () => {
     }
     expect(doubled).toEqual([]);
   }, 120_000);
+});
+
+it('keeps street continuations off filled water and ignores incomplete shoreline rows', () => {
+  const lake = [[0, 0], [6, 0], [6, 6], [0, 6], [0, 0]] as const;
+  const island = [[2, 2], [4, 2], [4, 4], [2, 4], [2, 2]] as const;
+  expect(wetRow([lake.slice(0, -1)], 3, 3)).toBe(false);
+  expect(wetRow([lake], 3, 3)).toBe(true);
+  expect(wetRow([lake, island], 3, 3)).toBe(false);
+  expect(wetRow([lake, island], 5, 3)).toBe(true);
 });
