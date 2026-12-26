@@ -10,8 +10,6 @@ beforeEach(() => {
   localStorage.clear(); vi.spyOn(console, 'warn').mockImplementation(() => undefined); vi.spyOn(console, 'error').mockImplementation(() => undefined);
   mocks.create.mockImplementation(async (_canvas: unknown, route: unknown) => rendererStub(route));
 });
-/** The road is looked at every fourth step, or at once when a car gains or loses its body. */
-const holdsWithinFour = (game: { step(dt: number): unknown }) => [1, 2, 3, 4].some(() => game.step(1 / 120) === false);
 const said = () => document.querySelector('.pause-reason')!.textContent!, details = () => document.querySelector('.stop-details pre')?.textContent ?? '';
 
 it('says why the drive stopped for each kind of stop, and forgets it when the drive goes on', async () => {

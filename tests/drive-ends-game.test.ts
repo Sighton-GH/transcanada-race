@@ -36,8 +36,9 @@ it('wrecks the car in a crash, plays it out, and puts the player back at the las
   expect(game.campaign.runId).toBe(runId); expect(game.campaign.stats.retries).toBe(retries + 1); expect(Math.abs(game.campaign.progressM - 100_000)).toBeLessThan(2);
   expect(game.campaign.wallet.credits).toBeCloseTo(1234, 0); expect(Math.max(...Object.values(game.vehicle.damage).filter((x): x is number => typeof x === 'number'))).toBe(0);
   await vi.waitFor(() => expect(made.toasts.at(-1)).toMatch(/Totalled\. You are back/), { timeout: 15_000 });
-  // And the drive goes on, saved.
-  driver(game, 20, () => 5.4); await drive(game, 240); expect(game.campaign.progressM).toBeGreaterThan(100_020); expect((await made.store.load())!.snapshot.vehicle.destroyed).toBe(false);
+  // It stands there until the player drives off. And the drive goes on, saved.
+  expect(Math.abs(game.vehicle.speedMps)).toBeLessThan(.5);
+  driver(game, 20, () => 5.4); await drive(game, 480); expect(game.campaign.progressM).toBeGreaterThan(100_040); expect((await made.store.load())!.snapshot.vehicle.destroyed).toBe(false);
   expect(made.errors).toEqual([]);
 }, 120_000);
 

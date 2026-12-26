@@ -26,8 +26,11 @@ function tooSteep(a: Corner, b: Corner, c: Corner): boolean {
   return Math.abs(up) < .45 * Math.hypot(uy * vz - uz * vy, up, ux * vy - uy * vx);
 }
 
-/** Slopes for the open edges of the pavement and of the ground itself, down to what lies beside them. */
-export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurface): ApronSurface {
+/** How high above an edge the top of a wall beside it may stand. */
+const WALL_TOP_M = [.3, 1.8] as const;
+
+/** Slopes for the open edges of the pavement and of the ground itself, down to what lies beside them. No car leaves the road over one of the `walls`, and a slope there would come out through it. */
+export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurface, walls: readonly ApronSurface[] = []): ApronSurface {
   const sheets = [...pavement, ground];
   const corners: Corner[] = [], byPlace = new Map<string | number, number>();
   // Link incident edges by their lower vertex. A short adjacency list avoids
@@ -74,6 +77,11 @@ export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurfa
   const all = new SurfaceSampler(sheets, 16), paved = new SurfaceSampler(pavement, 16);
   /** Height of what a wheel would stand on just past the edge, if that lies lower but not a wall's height lower. */
   const beyond = (x: number, y: number, z: number) => { const at = all.sampleHeight(x, z, y - 60, y + .3); return at === undefined || y - at > EDGE_WALL_M ? undefined : at; };
+  const standing = walls.length ? new SurfaceSampler(walls, 16) : null;
+  const walled = ({ a, b, ox, oz }: { a: number; b: number; ox: number; oz: number }) => {
+    const p = corners[a]!, q = corners[b]!;
+    return !!standing && [.1, .5, .9].every(t => { const y = p.y + (q.y - p.y) * t; return standing.sampleHeight(p.x + (q.x - p.x) * t + ox * LOOK_M, p.z + (q.z - p.z) * t + oz * LOOK_M, y + WALL_TOP_M[0], y + WALL_TOP_M[1]) !== undefined; });
+  };
   const drops = ({ a, b, ox, oz }: { a: number; b: number; ox: number; oz: number }) => {
     const p = corners[a]!, q = corners[b]!, n = Math.min(6, Math.max(2, Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) / 2)));
     for (let k = 0; k <= n; k++) { const t = .04 + .92 * k / n, y = p.y + (q.y - p.y) * t, at = beyond(p.x + (q.x - p.x) * t + ox * LOOK_M, y, p.z + (q.z - p.z) * t + oz * LOOK_M); if (at !== undefined && y - at > EDGE_STEP_M) return true; }
@@ -98,7 +106,7 @@ export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurfa
     for (let a = 0; a <= n; a++) for (const out of [.1, .2, .3, .4, .5, .6, .7, .8, .9, 1, 1.08]) { const y = mix(1, a / n, out), road = paved.sampleHeight(mix(0, a / n, out), mix(2, a / n, out), y - EDGE_WALL_M, y + .08); if (road !== undefined) return true; }
     return false;
   };
-  const open = edges.filter(drops).map(edge => ({ edge, p: slope(edge.a), q: slope(edge.b) }));
+  const open = edges.filter(edge => drops(edge) && !walled(edge)).map(edge => ({ edge, p: slope(edge.a), q: slope(edge.b) }));
   const back = (v: number) => {
     const f = (v + 1) * 3, dx = positions[f]! - positions[v * 3]!, dz = positions[f + 2]! - positions[v * 3 + 2]!, long = Math.hypot(dx, dz) || 1;
     if (tight.has(v)) return; tight.add(v); positions[f] = positions[v * 3]! + dx / long * TIGHT_M; positions[f + 2] = positions[v * 3 + 2]! + dz / long * TIGHT_M;

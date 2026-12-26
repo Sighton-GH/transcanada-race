@@ -362,7 +362,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   mark?.('highway-structures:end');
   yield;
   const berth = tile.startChainage === 0 ? ferryBasin(route, anchor, terrain.mesh.positions) : undefined;
-  addAprons([road, shoulder], terrain);
+  addAprons([road, shoulder], terrain, interchangeStructure ? [interchangeStructure] : []);
   mark?.('aprons:end');
   yield;
   // Bridge concrete (main-line decks, piers and abutments; interchange decks, piers and
@@ -503,8 +503,8 @@ function compactSurface(surface: { positions: Float32Array; indices: Uint32Array
 }
 
 /** Slopes the ground up to every open edge that is left beside the pavement (src/world/edge-aprons.ts). */
-function addAprons(sheets: readonly PilotSurfaceLease[], terrain: PilotSurfaceLease): void {
-  const aprons = edgeAprons(sheets.map(lease => lease.mesh), terrain.mesh); if (!aprons.indices.length) return;
+function addAprons(sheets: readonly PilotSurfaceLease[], terrain: PilotSurfaceLease, walls: Parameters<typeof edgeAprons>[2]): void {
+  const aprons = edgeAprons(sheets.map(lease => lease.mesh), terrain.mesh, walls); if (!aprons.indices.length) return;
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), uvs: number[] = [];
   for (let i = 0; i < aprons.positions.length; i += 3) uvs.push(...uvAt(aprons.positions[i]!, aprons.positions[i + 2]!));
   let joined = joinSurfaces({ positions: terrain.mesh.positions, indices: Uint32Array.from(terrain.mesh.indices), uvs: terrain.uvs }, { ...aprons, uvs });

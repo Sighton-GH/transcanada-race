@@ -112,7 +112,10 @@ export class LandThingsMaterial {
   private range(mesh: Mesh): void {
     // Distances are measured to the middle of a part, so its near things need as much more as it is wide.
     const { small, firm, total, terminal } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
-    mesh.isVisible = reach > 0 || firm > 0; for (const part of mesh.subMeshes) part.indexCount = reach > 0 ? total : firm;
+    mesh.isVisible = reach > 0 || firm > 0; for (const part of mesh.subMeshes) {
+      // A part that draws only some of its triangles needs bounds of its own: without them blended things, wires and thin posts, stop the picture.
+      part.indexCount = reach > 0 ? total : firm; part.setBoundingInfo(mesh.getBoundingInfo());
+    }
     mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach, near), null);
   }
   mesh(name: string, part: LandThingPart): Mesh {

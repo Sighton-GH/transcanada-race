@@ -195,12 +195,12 @@ export class Verge {
   }
   const n=clumps.length;if(!n)return null;
   // In the order in which they go with distance: see `bladesAt`.
-  const order=clumps.sorted(),a=clumps.values,origin=order[0];
+  const order=clumps.sorted(),a=clumps.values,tints=clumps.tints,origin=order[0];
   const mesh=new Mesh('verge-blades',this.scene),engine=this.scene.getEngine(),x0=a[origin+4],y0=a[origin+5],z0=a[origin+6],matrix=new Float32Array(n*16),spot=new Float32Array(n*4),tone=new Float32Array(n*4),look=new Float32Array(n*4);
   for(let i=0;i<n;i++){
    const k=order[i],own=a[k],cos=a[k+1],sin=a[k+2],tall=a[k+3],x=a[k+4],y=a[k+5],z=a[k+6],turn=a[k+7],shade=a[k+8],patch=a[k+9],m=i*16,o=i*4;
    matrix[m]=matrix[m+10]=cos;matrix[m+2]=-sin;matrix[m+8]=sin;matrix[m+5]=tall;matrix[m+12]=x-x0;matrix[m+13]=y-y0;matrix[m+14]=z-z0;matrix[m+15]=1;
-   spot[o]=own;spot[o+1]=tall;spot[o+2]=turn;tone[o]=shade;tone[o+1]=patch;tone[o+2]=.4;tone[o+3]=Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000));look[o]=a[k+10];look[o+1]=a[k+11];look[o+2]=a[k+12];look[o+3]=a[k+13];
+   spot[o]=own;spot[o+1]=tall;spot[o+2]=turn;tone[o]=shade;tone[o+1]=patch;tone[o+2]=.4;tone[o+3]=Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000));const tint=k/10*4;look[o]=tints[tint];look[o+1]=tints[tint+1];look[o+2]=tints[tint+2];look[o+3]=tints[tint+3];
   }
   mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.bladeMaterial;mesh.doNotSyncBoundingInfo=true;mesh.isPickable=false;mesh.receiveShadows=true;
   mesh.setVerticesData(VertexBuffer.PositionKind,this.clump.position,false,3);mesh.setVerticesBuffer(new VertexBuffer(engine,this.clump.blade,'bladeAt',false,false,4));mesh.setIndices(this.clump.indices);
