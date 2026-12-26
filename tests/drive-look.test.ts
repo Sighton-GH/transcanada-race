@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_CYCLE_S, ReplayRecorder, createCampaign, drawnWeather, importReplay, isChristmas, sampleReplay, setScenery, setTimeOfDay, skyUtcMs, stepCampaign, weatherGrip } from '../src/race';
+import { DAY_CYCLE_S, ReplayRecorder, createCampaign, drawnSeason, drawnWeather, importReplay, isChristmas, sampleReplay, setScenery, setSeason, setTimeOfDay, skyUtcMs, stepCampaign, weatherGrip } from '../src/race';
 import type { CampaignOptions, CampaignState, ReplayFrame, RouteMetadata } from '../src/race';
 import { sceneryLook } from '../src/render/scenery-look';
 import { solarDirection } from '../src/render/solar';
@@ -13,7 +13,7 @@ const drive = (options: Partial<CampaignOptions> = {}) => createCampaign({ carId
 const route: RouteMetadata = { id: 'look-fixture', hash: 'fixture', lengthM: 200_000, availableLengthM: 200_000, complete: true };
 const step = (state: CampaignState, steps: number) => { for (let i = 0; i < steps; i++) stepCampaign(state, .1, { progressM: state.progressM + 4, speedMps: 40, distanceDeltaM: 4 }, route); };
 /** Everything but the look. */
-const underneath = ({ scenery, sceneryNow, timeOfDay, ...rest }: CampaignState) => { void scenery; void sceneryNow; void timeOfDay; return structuredClone(rest); };
+const underneath = ({ scenery, sceneryNow, seasonNow, timeOfDay, ...rest }: CampaignState) => { void scenery; void sceneryNow; void seasonNow; void timeOfDay; return structuredClone(rest); };
 const sunUp = (utcMs: number, lon = -119.5) => solarDirection(utcMs, 50.5, lon).y;
 const snapshot = (campaign: CampaignState): GameSnapshot => ({ schemaVersion: 1, releaseId: 'look-fixture', datasetId: campaign.datasetId ?? 'synthetic', routeHash: campaign.routeHash ?? 'synthetic', campaign, vehicle: createVehicleState(carId), globalPosition: { lat: 49.37, lon: -123.27, height: 5 }, settingsRef: 'settings-v1' });
 
@@ -39,6 +39,33 @@ describe('scenery changed during a drive', () => {
     setScenery(state, 'christmas'); expect(drawnWeather(state)).toEqual({ ...rain, kind: 'snow' }); expect(state.weather).toEqual(rain);
     setScenery(state, 'season'); expect(drawnWeather(state).kind).toBe('rain');
     const snow = drive({ season: 'winter', initialWeather: 'snow' }); setScenery(snow, 'christmas'); expect(drawnWeather(snow)).toBe(snow.weather);
+  });
+});
+
+describe('season changed during a drive', () => {
+  it.each(['spring', 'summer', 'autumn', 'winter'] as const)('draws %s from here and changes nothing underneath', season => {
+    const switched = drive({ season: 'summer', weatherModel: 'regional' }), plain = structuredClone(switched);
+    setSeason(switched, season); expect(sceneryLook(switched)).toBe(season); expect(drawnSeason(switched)).toBe(season); expect(switched.season).toBe('summer');
+    step(switched, 3500); step(plain, 3500); expect(underneath(switched)).toEqual(underneath(plain)); expect(weatherGrip(switched.weather)).toBe(weatherGrip(plain.weather));
+    setSeason(switched, 'summer'); expect('seasonNow' in switched).toBe(false); expect(sceneryLook(switched)).toBe('summer');
+  });
+  it('is a winter while Christmas is on, and the picked season again after', () => {
+    const state = drive({ scenery: 'christmas' }); setScenery(state, 'season'); setSeason(state, 'summer'); setScenery(state, 'christmas');
+    expect(sceneryLook(state)).toBe('christmas'); expect(drawnSeason(state)).toBe('winter'); setScenery(state, 'season'); expect(sceneryLook(state)).toBe('summer');
+  });
+  it('lets fall what the season brings to the place: no snow in summer, snow in the Rockies and rain on the coast in winter', () => {
+    const snow = drive({ season: 'winter', initialWeather: 'snow' }); snow.weather.intensity = .6;
+    for (const season of ['spring', 'summer', 'autumn'] as const) for (const at of [5_000, 300_000, 930_000]) { setSeason(snow, season); snow.progressM = at; expect(drawnWeather(snow), `${season} ${at}`).toMatchObject({ kind: 'rain', wetness: .6 }); }
+    expect(snow.weather).toMatchObject({ kind: 'snow', wetness: 0 }); setSeason(snow, 'winter'); expect(drawnWeather(snow)).toBe(snow.weather);
+    const rain = drive({ season: 'summer', initialWeather: 'rain' }); setSeason(rain, 'winter'); rain.progressM = 5_000; expect(drawnWeather(rain).kind).toBe('rain'); rain.progressM = 900_000; expect(drawnWeather(rain).kind).toBe('snow');
+    setScenery(rain, 'christmas'); rain.progressM = 5_000; expect(drawnWeather(rain).kind).toBe('snow');
+    for (const kind of ['clear', 'fog'] as const) { const dry = drive({ season: 'winter', initialWeather: kind }); setSeason(dry, 'summer'); expect(drawnWeather(dry)).toBe(dry.weather); }
+    // A drive that chose snow in summer on New drive keeps what it asked for.
+    const asked = drive({ season: 'summer', initialWeather: 'snow' }); expect(drawnWeather(asked)).toBe(asked.weather);
+  });
+  it('is kept in the save, and a broken one is refused', async () => {
+    const state = drive({ season: 'summer' }); setSeason(state, 'autumn'); expect(sceneryLook((await decodeSave(await encodeSave(snapshot(state)))).campaign)).toBe('autumn');
+    expect(() => validateSnapshot(snapshot({ ...drive(), seasonNow: 'monsoon' as 'summer' }))).toThrow(/season/);
   });
 });
 

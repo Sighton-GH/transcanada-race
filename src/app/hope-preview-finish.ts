@@ -239,7 +239,7 @@ export class HopePreviewFinish {
       return `${this.f.resultLabel} • ${formatRaceResult(summariseRace(state, vehicle))}.`;
     }
     if (state.status === 'coverage-end' && state.mode === 'free-drive' && state.progressM >= this.f.line + REST_FROM_M && state.progressM <= this.f.line + this.f.restToM) {
-      return this.f === HOPE_FINISH ? 'You reached Hope and stopped safely on Water Avenue. Free drive has no race result.' : `You reached ${this.f.place} and stopped safely past the line. Free drive has no race result.`;
+      return this.f === HOPE_FINISH ? 'You reached Hope and stopped safely on Water Avenue. Freeplay has no race result.' : `You reached ${this.f.place} and stopped safely past the line. Freeplay has no race result.`;
     }
   }
 }

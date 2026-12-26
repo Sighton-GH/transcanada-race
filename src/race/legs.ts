@@ -105,6 +105,12 @@ export function raceFinish(sections: readonly RaceSection[] = RACE_SECTIONS): Ra
   return { name: finish.name, detail: finish.detail, chainageM: last.offsetM + finish.chainageM, legId: last.leg.id };
 }
 
+/** The named place nearest to a chainage, the start and the finish among them. */
+export function nearestPlace(chainageM: number, sections: readonly RaceSection[] = RACE_SECTIONS): { name: string; atM: number } {
+  const finish = raceFinish(sections), all = [{ name: sections[0]!.leg.from, atM: 0 }, ...racePlaces(sections).map(place => ({ name: place.name, atM: place.startM })), { name: finish.name, atM: finish.chainageM }];
+  return all.reduce((best, place) => Math.abs(place.atM - chainageM) < Math.abs(best.atM - chainageM) ? place : best);
+}
+
 /** What the HUD shows: where the car is, what is next, and the objective. */
 export interface LegHud {
   eyebrow: string; place: string; objective: string; checkpoint: string;

@@ -916,10 +916,11 @@ it('G07/G17 charges the player for fuel as it flows and shows the price, the mos
 describe('controls and modes that belong together while driving',()=>{
  const press=(code:string,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
  const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
- async function driving(){const h=runtime();h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');expect(h.get('mode')).toBe('driving');return h;}
+ /** `freeplay`: a drive the autopilot may take over. */
+ async function driving(freeplay=false){const h=runtime();if(freeplay)h.game.campaign.mode='free-drive';h.set('running',true);simulationTimerControl();controlPerformanceNow(1000);await h.call('action','resume');expect(h.get('mode')).toBe('driving');return h;}
  const throttle=(h:ReturnType<typeof runtime>)=>(h.get('input') as {sample(dt:number):{throttle:number}}).sample(1/60).throttle;
  it('keeps a held throttle through a change of view and when taking over from the autopilot',async()=>{
-  const h=await driving();press('KeyW');expect(throttle(h)).toBe(1);
+  const h=await driving(true);press('KeyW');expect(throttle(h)).toBe(1);
   press('KeyV');await settle();expect(h.get('drivingCamera')).toBe('cockpit');expect(throttle(h)).toBe(1);
   press('KeyO');await settle();press('KeyO');await settle();expect(h.get('autopilotOn')).toBe(false);expect(throttle(h)).toBe(1);
   // Let go while the view was changing: it must not stick.
@@ -927,7 +928,7 @@ describe('controls and modes that belong together while driving',()=>{
   press('KeyW');h.game.pause();await h.call('action','resume');expect(throttle(h)).toBe(0);
  });
  it('drives on under the autopilot while another window has the focus, and pauses once the page is hidden',async()=>{
-  const h=await driving(),clock=h.get('clock') as FixedClock;press('KeyW');press('KeyO');await settle();expect(h.get('autopilotOn')).toBe(true);
+  const h=await driving(true),clock=h.get('clock') as FixedClock;press('KeyW');press('KeyO');await settle();expect(h.get('autopilotOn')).toBe(true);
   window.dispatchEvent(new Event('blur'));
   expect(h.get('mode')).toBe('driving');expect(clock.paused).toBe(false);expect(h.game.campaign.paused).toBe(false);
   // The key that was down when the player left does not come back with them.
@@ -948,7 +949,7 @@ describe('controls and modes that belong together while driving',()=>{
   window.dispatchEvent(new Event('focus'));await h.call('action','resume');expect(h.get('mode')).toBe('driving');
  });
  it('does not leave the car without a driver when the autopilot ends while another window has the focus',async()=>{
-  const h=await driving();press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
+  const h=await driving(true);press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
   await h.call('setAutopilot',false);expect(h.get('mode')).toBe('paused');
   // "Take control" is a click, which brings the player back with it.
   await h.call('action','resume');window.dispatchEvent(new Event('focus'));await h.call('action','resume');press('KeyO');await settle();window.dispatchEvent(new Event('blur'));
@@ -956,7 +957,7 @@ describe('controls and modes that belong together while driving',()=>{
   expect(h.get('autopilotOn')).toBe(false);expect(h.get('mode')).toBe('driving');
  });
  it('leaves the controller to the other window while the autopilot is watched from there',async()=>{
-  const h=await driving(),start=(h.game.ui as unknown as {gamepad:{host:{start():void}}}).gamepad.host;
+  const h=await driving(true),start=(h.game.ui as unknown as {gamepad:{host:{start():void}}}).gamepad.host;
   press('KeyO');await settle();window.dispatchEvent(new Event('blur'));start.start();await settle();expect(h.get('mode')).toBe('driving');
   window.dispatchEvent(new Event('focus'));start.start();await settle();expect(h.get('mode')).toBe('paused');
  });
@@ -969,14 +970,14 @@ describe('controls and modes that belong together while driving',()=>{
   v.cruiseActive=false;press('Minus');expect(v.limiterTargetMps*3.6).toBeCloseTo(110,6);
  });
  it('keeps the speed limiter aside while the autopilot drives, through a save and a restored checkpoint',async()=>{
-  const h=await driving();h.game.vehicle.limiterEnabled=true;h.game.vehicle.limiterTargetMps=80/3.6;
+  const h=await driving(true);h.game.vehicle.limiterEnabled=true;h.game.vehicle.limiterTargetMps=80/3.6;
   h.set('checkpoint',h.call('snapshot'));press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(false);
   expect(h.call<GameSnapshot<VehicleState>>('snapshot').vehicle.limiterEnabled).toBe(true);
   h.game.pause();await h.call('action','restart');await settle();expect(h.get('autopilotOn')).toBe(true);expect(h.game.vehicle.limiterEnabled).toBe(false);
   press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(true);
  });
  it('pays for worn parts while the autopilot drives, and stops spending when the player takes over',async()=>{
-  const h=await driving(),v=h.game.vehicle,wallet=h.game.campaign.wallet!;wallet.credits=50_000;v.wear={engine:.6,brakes:.2,suspension:.2};
+  const h=await driving(true),v=h.game.vehicle,wallet=h.game.campaign.wallet!;wallet.credits=50_000;v.wear={engine:.6,brakes:.2,suspension:.2};
   Object.assign(h.get('physicalAgents') as object,{obstacles:[]});Object.assign(h.get('worldActors') as object,{policeView:()=>({pursued:false,airborne:false,recent:false,units:[],patrols:[]})});v.limiterEnabled=true;press('KeyO');await settle();
   for(let i=0;i<30;i++)h.call<void>('step',1/120);
   expect(wallet.spent).toBeGreaterThan(100);expect(v.wear.engine).toBeLessThan(.6);
@@ -984,7 +985,7 @@ describe('controls and modes that belong together while driving',()=>{
   expect(wallet.spent).toBe(spent);expect(v.limiterEnabled).toBe(true);
  });
  it('uses a limit typed in the pause menu during watch mode once the player drives again',async()=>{
-  const h=await driving();press('KeyO');await settle();h.game.pause();
+  const h=await driving(true);press('KeyO');await settle();h.game.pause();
   const field=document.querySelector<HTMLInputElement>('#pause-speed')!;field.value='100';field.dispatchEvent(new Event('change',{bubbles:true}));await settle();
   expect(field.value).toBe('100');await h.call('action','resume');expect(h.game.vehicle.limiterEnabled).toBe(false);
   press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(true);expect(h.game.vehicle.limiterTargetMps*3.6).toBeCloseTo(100,6);
@@ -1008,6 +1009,7 @@ describe('controls and modes that belong together while driving',()=>{
 describe('ways into watch mode and the saved drive from the menus (G08/G24)',()=>{
  it('starts a drive with the autopilot at the wheel, and hands over and back from the pause menu',async()=>{
   const h=runtime();h.set('mode','menu');h.set('metadataBase',h.get('routeMetadata'));h.game.ui.startOptions(h.game.vehicle);
+  document.querySelector<HTMLElement>('[data-for="start-mode"][data-choose="free-drive"]')!.click();
   await h.call('action','begin-autopilot');expect(h.get('mode')).toBe('driving');expect(h.get('autopilotOn')).toBe(true);expect(document.querySelector<HTMLElement>('#watch-banner')!.hidden).toBe(false);
   h.game.pause();expect(document.querySelector('[data-action="resume-autopilot"]')!.textContent).toBe('Take back control');
   await h.call('action','resume-autopilot');expect(h.get('mode')).toBe('driving');expect(h.get('autopilotOn')).toBe(false);
@@ -1015,6 +1017,14 @@ describe('ways into watch mode and the saved drive from the menus (G08/G24)',()=
   await h.call('action','resume-autopilot');expect(h.get('autopilotOn')).toBe(true);
   // Only from a pause: a stray press while driving changes nothing.
   await h.call('action','resume-autopilot');expect(h.get('autopilotOn')).toBe(true);
+ });
+ it('keeps the autopilot out of a race: no key, button or menu line, and none that comes along into one',async()=>{
+  const h=runtime();h.set('running',true);simulationTimerControl();await h.call('action','resume');expect(h.game.campaign.mode).toBe('campaign');
+  const said=vi.spyOn(h.game.ui,'toast');await h.call('action','autopilot');expect(h.get('autopilotOn')).toBe(false);expect(said).toHaveBeenCalledWith(expect.stringContaining('Freeplay'));
+  h.game.pause();for(const gone of ['[data-action="resume-autopilot"]','[data-action="map"]','#pause-police'])expect(document.querySelector('#overlay '+gone),gone).toBeNull();
+  // A race that is opened while the autopilot drives a Freeplay: the player has the wheel, and their speed limit back.
+  const race=h.call<GameSnapshot<VehicleState>>('snapshot');h.game.campaign.mode='free-drive';await h.call('action','resume');h.game.vehicle.limiterEnabled=true;await h.call('action','autopilot');expect(h.get('autopilotOn')).toBe(true);
+  h.game.pause();await h.call('restore',withRecovery(race,race));expect(h.get('autopilotOn')).toBe(false);expect(h.get('autopilotLimiter')).toBeNull();expect(document.querySelector<HTMLElement>('#watch-banner')!.hidden).toBe(true);
  });
  it('exports the saved drive from the main menu, not the car waiting behind it',async()=>{
   const h=runtime(),saved=withRecovery(h.call<GameSnapshot<VehicleState>>('snapshot'),null);saved.campaign.runId='the-saved-run';h.set('saved',saved);h.set('mode','menu');

@@ -97,6 +97,10 @@ export interface CampaignState {
   cinematicS: number; datasetId: string | null; routeHash: string | null;
   /** Optional v1 extension: complete persistent civilian/police/aircraft states. */
   worldActors?: WorldActorsState;
+  /** Optional v1 extension: Freeplay with police (src/race/game-mode.ts). A race always has them and never says so. */
+  police?: true;
+  /** Optional v1 extension: how often this Freeplay drive went on from another place on the map (src/race/jump.ts). */
+  jumps?: number;
   /** Optional v1 extension (round 6): race money for instant repairs. Older saves have none and start at $0. */
   wallet?: WalletState;
   /** Optional v1 extension: the standing start (src/race/race-start.ts). Absent means the race has started. */
@@ -172,6 +176,8 @@ export interface PlayerTelemetry {
 export interface CampaignOptions {
   carId: string; seed?: number; season?: Season; difficulty?: PursuitDifficulty;
   startUtcMs?: number; mode?: 'campaign' | 'free-drive'; vehicleIds?: readonly string[];
+  /** Freeplay only: whether there are police and other racers. A race always has both. */
+  police?: boolean; rivals?: boolean;
   initialWeather?: WeatherKind;
   /** Special scenery; Christmas sets the season to winter. */
   scenery?: SceneryMode;

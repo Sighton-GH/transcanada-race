@@ -1,0 +1,103 @@
+// @vitest-environment happy-dom
+// Race and Freeplay in the menus: New drive, the pause menu and the map to go on from (G12/G24); not evidence of how a browser draws them.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GameUI } from '../src/ui/interface';
+import { HighwayMap } from '../src/ui/highway-map';
+import { adjustControl } from '../src/ui/gamepad-menu';
+import { nearestPlace, raceFinish, racePlaces, RACE_SECTIONS } from '../src/race/legs';
+import { JUMP_FINISH_ROOM_M } from '../src/race/jump';
+import { VEHICLES, createVehicleState } from '../src/vehicles';
+
+const $ = <T extends HTMLElement = HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
+const all = (selector: string) => [...document.querySelectorAll<HTMLElement>(selector)];
+let ui: GameUI, actions: string[];
+const vehicle = () => createVehicleState(VEHICLES[0]!);
+beforeEach(() => {
+  document.body.innerHTML = '<div id="app"></div>'; localStorage.clear(); actions = [];
+  ui = new GameUI((action, value) => { actions.push(value === undefined ? action : `${action}:${value}`); });
+});
+afterEach(() => { ui.dispose(); vi.restoreAllMocks(); });
+
+describe('New drive', () => {
+  const button = (id: string, value: string) => $<HTMLButtonElement>(`[data-for="${id}"][data-choose="${value}"]`), value = (id: string) => $<HTMLSelectElement>('#' + id).value, row = (id: string) => $('#' + id).closest<HTMLElement>('.choice')!;
+  it('asks for Race or Freeplay first, and only then for what that mode leaves open', () => {
+    ui.startOptions(vehicle()); const watch = $('[data-action="begin-autopilot"]');
+    expect(all('.start-grid [data-for]')[0]!.dataset.for).toBe('start-mode'); expect(all('[data-for="start-mode"] strong').map(name => name.textContent)).toEqual(['Race', 'Freeplay']);
+    // A race: always rivals, always police, and the player drives.
+    expect(button('start-mode', 'campaign').getAttribute('aria-pressed')).toBe('true'); expect(row('start-rivals').hidden).toBe(true); expect(watch.hidden).toBe(true); expect(value('start-difficulty')).toBe('balanced');
+    expect(button('start-difficulty', 'off').hidden).toBe(true); expect(button('start-difficulty', 'off').disabled).toBe(true); button('start-difficulty', 'relentless').click();
+    button('start-mode', 'free-drive').click(); expect(row('start-rivals').hidden).toBe(false); expect(watch.hidden).toBe(false); expect(value('start-difficulty')).toBe('off'); expect(value('start-rivals')).toBe('off');
+    expect(button('start-difficulty', 'off').hidden).toBe(false); button('start-difficulty', 'relaxed').click(); button('start-rivals', 'on').click();
+    // Each mode remembers its own police.
+    button('start-mode', 'campaign').click(); expect(value('start-difficulty')).toBe('relentless'); button('start-mode', 'free-drive').click(); expect(value('start-difficulty')).toBe('relaxed');
+  });
+  it('comes back from the garage to the same mode and answers', () => {
+    ui.startOptions(vehicle()); button('start-mode', 'free-drive').click(); button('start-rivals', 'on').click(); button('start-difficulty', 'relaxed').click();
+    ui.garage(vehicle()); ui.closeModal(); expect(actions).toEqual(['new']); ui.startOptions(vehicle());
+    expect([value('start-mode'), value('start-rivals'), value('start-difficulty')]).toEqual(['free-drive', 'on', 'relaxed']); expect(row('start-rivals').hidden).toBe(false); expect(button('start-difficulty', 'relaxed').getAttribute('aria-pressed')).toBe('true');
+  });
+});
+
+describe('pause menu', () => {
+  const can = { canResume: true, canRestore: true, canSave: true }, pressed = () => all('[data-for="pause-season"][aria-pressed="true"]').map(b => b.textContent);
+  it('offers the season with the one that is drawn marked, and holds it at winter while Christmas is on', () => {
+    ui.pause(undefined, { ...can, look: { scenery: 'season', season: 'autumn', time: 'cycle' } });
+    expect(all('[data-for="pause-season"]').map(b => b.textContent)).toEqual(['Spring', 'Summer', 'Autumn', 'Winter']); expect(pressed()).toEqual(['Autumn']);
+    $('[data-for="pause-season"][data-choose="spring"]').click(); expect(pressed()).toEqual(['Spring']);
+    $('[data-for="pause-scenery"][data-choose="christmas"]').click(); expect(pressed()).toEqual(['Winter']); expect(all('[data-for="pause-season"]').every(b => (b as HTMLButtonElement).disabled)).toBe(true);
+    $('[data-for="pause-scenery"][data-choose="season"]').click(); expect(pressed()).toEqual(['Spring']);
+    // Paused again with Christmas on: held from the start, and the season under it comes back.
+    ui.pause(undefined, { ...can, look: { scenery: 'christmas', season: 'summer', time: 'cycle' } }); expect(pressed()).toEqual(['Winter']); expect($<HTMLSelectElement>('#pause-season').disabled).toBe(true);
+    $('[data-for="pause-scenery"][data-choose="season"]').click(); expect(pressed()).toEqual(['Summer']);
+  });
+  it('shows a race and a Freeplay what each of them can do', () => {
+    const look = { scenery: 'season', season: 'summer', time: 'cycle' } as const, overlay = (selector: string) => document.querySelector('#overlay ' + selector);
+    ui.pause(undefined, { ...can, race: true, look }); for (const gone of ['[data-action="map"]', '[data-action="resume-autopilot"]', '#pause-police']) expect(overlay(gone), gone).toBeNull();
+    ui.pause(undefined, { ...can, race: false, map: true, police: 'relaxed', look }); for (const there of ['[data-action="map"]', '[data-action="resume-autopilot"]']) expect(overlay(there), there).not.toBeNull(); expect($<HTMLSelectElement>('#pause-police').value).toBe('relaxed');
+  });
+});
+
+describe('the map to go on from', () => {
+  // The road of the fixture runs due east, a degree for every 100 km or so.
+  const finish = raceFinish(RACE_SECTIONS), points = Array.from({ length: 400 }, (_, i) => { const chainage = i / 399 * finish.chainageM; return { lon: -123 + chainage / 100_000, lat: 50, chainage }; });
+  const open = (rivals = false) => { ui.setRace({ sections: RACE_SECTIONS }); (ui as unknown as { route: unknown }).route = { points, sample: () => ({ lon: -120 }) }; ui.showMap({ progressM: 98_070, heading: 0 }, rivals); };
+  it('starts where the car is, and goes to a town or along the slider without a canvas', () => {
+    open(); const go = $<HTMLButtonElement>('#map-go'), slider = $<HTMLInputElement>('#map-place'); expect(go.dataset.value).toBe('98070'); expect(slider.value).toBe('98');
+    const kamloops = racePlaces().find(place => place.name === 'Kamloops')!; all('[data-town]').find(b => b.textContent === 'Kamloops')!.click();
+    expect(go.dataset.value).toBe(String(Math.round(kamloops.startM))); expect($('#map-choice-place').textContent).toBe('Kamloops'); expect(all('[data-town][aria-pressed="true"]').map(b => b.textContent)).toEqual(['Kamloops']);
+    // A controller's stick moves the slider as the arrow keys do (happy-dom steps no range fields itself).
+    slider.stepUp = () => { slider.value = String(Number(slider.value) + 1); };
+    expect(adjustControl(slider, 1)).toBe(true); expect(go.dataset.value).toBe(String((Math.round(kamloops.startM / 1000) + 1) * 1000)); expect(slider.getAttribute('aria-valuetext')).toContain('Kamloops');
+    slider.value = slider.max; slider.dispatchEvent(new Event('input', { bubbles: true })); expect(Number(go.dataset.value)).toBeLessThanOrEqual(finish.chainageM - JUMP_FINISH_ROOM_M); expect($('#map-choice-place').textContent).toBe(`2 km before ${finish.name}`.replace('2 km', `${Math.round((finish.chainageM - Number(go.dataset.value)) / 1000)} km`));
+    go.click(); expect(actions).toEqual([`jump:${go.dataset.value}`]);
+  });
+  it('says that rivals line up there', () => { open(true); expect($('#map-choice-km').textContent).toContain('new start'); open(false); expect($('#map-choice-km').textContent).not.toContain('new start'); });
+  it('knows the nearest named place from either side', () => { expect(nearestPlace(0).name).toBe('Horseshoe Bay'); expect(nearestPlace(1e9).name).toBe(finish.name); });
+
+  /** A canvas of 800 by 400 that only remembers its pen. */
+  const canvas = () => {
+    const element = document.createElement('canvas'), pen = new Proxy({ measureText: (text: string) => ({ width: text.length * 7 }) } as Record<string, unknown>, { get: (own, key) => key in own ? own[key as string] : () => undefined, set: () => true });
+    element.getContext = (() => pen) as never; element.getBoundingClientRect = () => ({ left: 0, top: 0, right: 800, bottom: 400, width: 800, height: 400, x: 0, y: 0, toJSON: () => undefined }); return element;
+  };
+  const path = () => ({ moveTo() {}, lineTo() {}, closePath() {} }) as unknown as Path2D;
+  const send = (element: HTMLElement, type: string, x: number, y: number, id = 1, pointerType = 'mouse') => element.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, pointerId: id, pointerType, button: 0, bubbles: true }));
+  const make = () => { const element = canvas(), picked: number[] = [], map = new HighwayMap(element, { points, finishM: finish.chainageM, lastM: finish.chainageM - JUMP_FINISH_ROOM_M, carM: 98_070, carHeading: 0, places: [{ name: 'Hope', atM: 171_000 }], data: null, picked: m => picked.push(m), path }); return { element, picked, map }; };
+  it('picks the point of the road nearest to a press, however far from the line, and never past the last place', () => {
+    const { element, picked, map } = make(); map.draw();
+    send(element, 'pointerdown', 400, 330); send(element, 'pointerup', 400, 330); expect(picked).toHaveLength(1); expect(picked[0]! / finish.chainageM).toBeCloseTo(.5, 2);
+    send(element, 'pointerdown', 799, 200); send(element, 'pointerup', 799, 200); expect(picked[1]).toBe(finish.chainageM - JUMP_FINISH_ROOM_M); map.dispose();
+  });
+  it('drags without picking, and picks finer the closer it is', () => {
+    const { element, picked, map } = make(), at = () => { send(element, 'pointerdown', 400, 200); send(element, 'pointerup', 400, 200); return picked.at(-1)!; }, middle = at();
+    map.zoom(20, 400, 200); expect(at()).toBeCloseTo(middle, -3); const count = picked.length;
+    send(element, 'pointerdown', 400, 200); send(element, 'pointermove', 300, 200); send(element, 'pointerup', 300, 200); expect(picked).toHaveLength(count);
+    // A hundred pixels to the left at twenty times closer: a small step along the road.
+    const moved = at() - middle; expect(moved).toBeGreaterThan(1000); expect(moved).toBeLessThan(12_000);
+    map.wholeRoad(); expect(at()).toBeCloseTo(middle, -3); map.dispose();
+  });
+  it('zooms with two fingers and does not take that for a press', () => {
+    const { element, picked, map } = make(), press = (x: number) => { send(element, 'pointerdown', x, 200); send(element, 'pointerup', x, 200); return picked.at(-1)!; }, wide = press(500) - press(300); picked.length = 0;
+    send(element, 'pointerdown', 350, 200, 1, 'touch'); send(element, 'pointerdown', 450, 200, 2, 'touch'); send(element, 'pointermove', 200, 200, 1, 'touch'); send(element, 'pointermove', 600, 200, 2, 'touch'); send(element, 'pointerup', 200, 200, 1, 'touch'); send(element, 'pointerup', 600, 200, 2, 'touch');
+    expect(picked).toEqual([]); expect(press(500) - press(300)).toBeLessThan(wide / 3); map.dispose();
+  });
+});

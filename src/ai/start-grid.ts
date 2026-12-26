@@ -78,7 +78,7 @@ export function gridOrder(rivals: readonly RivalState[]): RivalState[] {
  * Returns the player's slot.
  */
 export function lineUpField(campaign: CampaignState, route: GridRoute, backM: number): GridSlot {
-  if (campaign.mode !== 'campaign' || campaign.elapsedS !== 0) throw new Error('Only a new race lines up on the start grid');
+  if (!campaign.rivals.length || campaign.elapsedS !== 0) throw new Error('Only a new race lines up on the start grid');
   const slots = startGridSlots(route, backM, campaign.rivals.length + 1);
   gridOrder(campaign.rivals).forEach((rival, place) => {
     const slot = slots[place]!, pose = gridPose(route, slot, rival.carId), vehicle = rival.vehicle;
