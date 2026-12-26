@@ -456,7 +456,9 @@ const spacingClass = (c: Candidate): keyof typeof SPACING_M => c.mount !== 'grou
 /** Every sign of one section of the highway, sorted by chainage. Routes without sign data carry none. */
 export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
   let signs = plansCache.get(route);
-  if (!signs) plansCache.set(route, signs = placeRoadSigns(route, signPlaces(route.id)));
+  // Precomputed offsets belong to the eased, surveyed carriageways. A
+  // stand-alone NRN corridor can have wider shoulders at the same station.
+  if (!signs) plansCache.set(route, signs = placeRoadSigns(route, route.data.eased ? signPlaces(route.id) : undefined));
   return signs;
 }
 /** Finding a free spot for each sign looks at every ramp of a section, so the places come from a file (scripts/road-places.mjs); `made` takes them down while they are worked out. */

@@ -484,7 +484,6 @@ export function prepareHopeCorridor(data: RoutePackage): SmoothingReport {
   // Taper through the starting approach too, so it still meets the canonical start exactly.
   const approach = data.startApproach ?? [];
   taperWidths([...approach.slice(0, -1), ...data.points]);
-  applyLaneSurvey(data);
   if (approach.length) approach[approach.length - 1]!.width = data.points[0]!.width;
   return smoothCentreline(data.points, data.origin, {
     pinned: point => point.chainage === HOPE_SCORING_CHAINAGE_M,
@@ -520,7 +519,9 @@ export function easeCorridor(data: RoutePackage): EasingReport {
       p.structure = structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road';
     });
   }
-  if (!data.eased && data.id !== HOPE_ROUTE_ID) applyLaneSurvey(data);
+  // Smoothing preserves the package footprint. Fit the surveyed through
+  // lanes only when building the streamed, eased road.
+  if (!data.eased) applyLaneSurvey(data);
   const { points, report } = easeCentreline(data.points, data.origin, { denseStartM: data.id === HOPE_ROUTE_ID ? 0 : JOIN_TURN_M + 10, pinned: point => data.id === HOPE_ROUTE_ID && point.chainage === HOPE_SCORING_CHAINAGE_M });
   data.points = points;
   data.eased = true;
