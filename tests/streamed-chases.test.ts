@@ -35,6 +35,7 @@ it.skipIf(!file)('measures a pass through the live physics and dispatch loop',as
  const initial=game.snapshot(),route=game.route;
  const failures=[];
  for(const kmh of [430,150,250,350])for(const at of [30000,800000])for(const level of ['relaxed','balanced','relentless'] as const){
+  if(process.env.CHASE_CASES&&!process.env.CHASE_CASES.split(',').includes([at,level,kmh].join('/')))continue;
   const city=at===30000;
   const lane=(m:number)=>city?crossSection(route.sample(m).width).laneCentresM.at(-1)!:twoWayLaneCentres(route.sample(m).width).ours[0]!;
   const snap=vi.spyOn(game,'snapshot').mockImplementationOnce(()=>structuredClone(initial));
@@ -68,7 +69,7 @@ it.skipIf(!file)('measures a pass through the live physics and dispatch loop',as
    return !!finished||t>=60;
   });
   if(!pass||!noticed||(!finished&&t<60))failures.push({at,kmh,level,t,pass,noticed,reason:game.pauseReason});
-  appendFileSync(file!,JSON.stringify({level,at,kmh,pass,noticed,tail,max,units:Object.fromEntries(units),finished:finished||game.mode,t,impacts:game.physics.impactCount-impacts,damagedCops:cops.size})+'\n');
+  appendFileSync(file!,JSON.stringify({level,at,kmh,pass,noticed,tail,max,units:Object.fromEntries(units),finished:finished||game.mode,reason:game.mode==='paused'?game.pauseReason:undefined,t,impacts:game.physics.impactCount-impacts,damagedCops:cops.size})+'\n');
   vi.clearAllMocks();
  }
  await game.dispose();expect(failures).toEqual([]);
