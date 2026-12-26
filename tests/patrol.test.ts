@@ -1,3 +1,4 @@
+import { pullOver } from '../src/ai/speed-check';
 import { it, expect } from 'vitest';
 import { beginChase, giveUp, patrolIntervalM } from '../src/ai/patrol';
 import { createPursuit, stepPursuit } from '../src/ai/pursuit';
@@ -39,4 +40,12 @@ it('distinguishes following from passing, cutting off and entering a closure',()
   const cut=new DrivingEvents();
   cut.sample(0,[{...car,progressM:20,laneOffsetM:3},other],false,false);
   expect(cut.sample(.2,[{...car,progressM:25},{...other,progressM:17,speedMps:28}],false,false)).toBe('cut-off');
+});
+
+it('only brakes a speeding driver to rest once clear of the lane',()=>{
+  const car={id:'driver',progressM:300,speedMps:30,laneOffsetM:1.8,widthM:2,lengthM:5,direction:1 as const};
+  expect(pullOver(car,5,3.6,[car])).toEqual({offset:5,speedMps:14});
+  expect(pullOver({...car,laneOffsetM:5},5,3.6,[car])?.speedMps).toBe(0);
+  expect(pullOver({...car,laneOffsetM:-2},5,3.6,[car])).toBeUndefined();
+  expect(pullOver(car,5,3.6,[car,{...car,id:'blocked',laneOffsetM:5,progressM:330}])).toBeUndefined();
 });

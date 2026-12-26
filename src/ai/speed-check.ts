@@ -1,3 +1,4 @@
+import type { RouteFollowerObstacle } from "./physical-agents";
 import { crossSection } from '../world/carriageway';
 import { linkPavementAt } from '../world/road-links';
 import type { WorldRoute } from '../world/route';
@@ -30,4 +31,18 @@ export function speedCheckOffset(route:WorldRoute,m:number,width:number){
     if(linkPavementAt(part,q.x+Math.cos(q.heading)*offset,q.z-Math.sin(q.heading)*offset,at-offsetM,width/2+.3).length)return;
   }
   return offset;
+}
+
+
+/** Comply only on a clear outside shoulder. Do not cross another lane of
+ * fast traffic to get there. Brake to rest only once out of the travel lane. */
+export function pullOver(car:RouteFollowerObstacle, offset:number, edge:number, traffic:readonly RouteFollowerObstacle[]){
+  if(car.direction!==1 || car.laneOffsetM<edge-4 || car.speedMps>40)return;
+  for(const other of traffic){
+    if(other.id===car.id || other.laneOffsetM+other.widthM/2<Math.min(car.laneOffsetM,offset)-car.widthM/2-.3)continue;
+    const gap=other.progressM-car.progressM;
+    if(gap> -12-2*Math.max(0,other.speedMps-car.speedMps) && gap<12+car.speedMps*2 &&
+       other.laneOffsetM+other.widthM/2>=edge) return;
+  }
+  return {offset, speedMps:car.laneOffsetM-car.widthM/2>edge+.05?0:14};
 }

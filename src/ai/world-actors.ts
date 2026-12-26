@@ -1,5 +1,5 @@
 import {canTurn,advanceTurn} from './turnaround';
-import { measuredSpeed, speedMarginKmh, policeMarker, speedCheckOffset } from './speed-check';
+import { pullOver, measuredSpeed, speedMarginKmh, policeMarker, speedCheckOffset } from './speed-check';
 import { DrivingEvents } from './driving-events';
 import { beginChase, DRIVING, giveUp, patrolIntervalM, reaction, type Chase } from './patrol';
 import { QueryFilterFlags, Ray } from '@dimforge/rapier3d-compat';
@@ -329,6 +329,7 @@ export class WorldActorManager {
     const trafficIds=new Set(campaign.traffic.agents.map(item=>item.id)),divided=isDividedLaneGraph(this.lanes(context.routeMetadata));
     const body=this.coordinator.physics.state,projection=this.route.project(body.position.x,body.position.z,context.playerProgressM,350);
     this.beforeChecks.clear();
+    this.coordinator.pullOvers.clear();
     if(state.ground.some(a=>a.parked)){
       for(const a of state.ground)if(a.kind==='civilian'&&a.direction>0)this.beforeChecks.set(a.id,{m:a.progressM,speed:a.vehicle.speedMps});
       for(const r of campaign.rivals)if(r.status==='racing')this.beforeChecks.set(r.id,{m:r.progressM,speed:r.speedMps});
@@ -360,7 +361,7 @@ export class WorldActorManager {
         delete actor.turn;
       } else if(actor.kind==='police'){
         const old=actor.status;
-        if(actor.quarryId!==undefined)this.stepRivalChase(campaign,state,actor,called,separation);
+        if(actor.quarryId!==undefined)this.stepRivalChase(campaign,state,actor,called,separation,closures);
         const mine=actor.quarryId===undefined;
         const level=campaign.pursuit.difficulty,seen=this.sight.get(actor.id)===true,now=state.elapsedS;
         const lost=mine&&actor.direction>0&&called&&leftBehind(player.progressM-actor.progressM,player.speedMps,actor.vehicle.speedMps,getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps);
@@ -545,11 +546,30 @@ export class WorldActorManager {
     const car=state.ground.find(a=>a.id===id&&a.kind==='civilian'&&a.status==='cruising');
     if(car)return {id,progressM:car.progressM,speedMps:car.vehicle.speedMps,status:'cruising'};
   }
-  private stepRivalChase(campaign:CampaignState,state:WorldActorsState,actor:WorldGroundActor,called:boolean,separationM:number):void{
+  private readonly stops = new WeakMap<WorldGroundActor,{id:string;checkS:number;offset?:number;heldS:number}>();
+  private stoppedDriver(actor:WorldGroundActor,id:string,now:number,closures?:LaneClosures){
+    const cars=this.coordinator.obstacles, car=cars.find(c=>c.id===id);
+    if(!car||!this.coordinator.states.has(id))return false;
+    let stop=this.stops.get(actor);
+    if(!stop||stop.id!==id)this.stops.set(actor,stop={id,checkS:0,heldS:0});
+    if(now>=stop.checkS){
+      stop.offset=closures?.covers(car.progressM,200)?undefined:speedCheckOffset(this.route,car.progressM,car.widthM);
+      stop.checkS=now+.25;
+    }
+    const plan=stop.offset===undefined?undefined:pullOver(car,stop.offset,crossSection(this.route.sample(car.progressM).width).rightEdgeM,cars);
+    if(plan)this.coordinator.pullOvers.set(id,plan);
+    stop.heldS=plan?.speedMps===0&&Math.abs(car.speedMps)<.4?stop.heldS+VEHICLE_FIXED_DT:0;
+    return stop.heldS>=3;
+  }
+  private stepRivalChase(campaign:CampaignState,state:WorldActorsState,actor:WorldGroundActor,called:boolean,separationM:number,closures?:LaneClosures):void{
     const rival=this.otherDriver(campaign,state,actor.quarryId!);actor.quarryS=(actor.quarryS??0)+VEHICLE_FIXED_DT;
     const gap=rival?rival.progressM-actor.progressM:Infinity;
-    if(rival&&['cruising','racing','servicing'].includes(rival.status)&&actor.quarryS<RIVAL_CHASE_S&&gap<600&&gap>-120&&!(called&&separationM<900)&&campaign.pursuit.stage!=='caught')return;
-    record(state,actor,'withdrawing',called?'The unit left a racer to answer the call about the player.':'The unit lost a racer and went back on patrol.');
+    if(rival&&['cruising','racing','servicing'].includes(rival.status)&&actor.quarryS<RIVAL_CHASE_S&&gap<600&&gap>-120&&!(called&&separationM<900)&&campaign.pursuit.stage!=='caught'){
+      if(gap<0||gap>85||actor.boardingS||!this.stoppedDriver(actor,rival.id,state.elapsedS,closures))return;
+    }
+    const stopped=(this.stops.get(actor)?.heldS??0)>=3;
+    this.stops.delete(actor);
+    record(state,actor,'withdrawing',stopped?'The speeding driver stopped on the shoulder.':called?'The unit left a racer to answer the call about the player.':'The unit lost a racer and went back on patrol.');
     delete actor.quarryId;delete actor.quarryS;actor.noticeS=-60;actor.status='patrolling';
   }
   /** An ordinary driver hearing a siren behind eases off and moves over, then moves back once the units are past. */
