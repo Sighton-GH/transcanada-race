@@ -22,14 +22,19 @@ export function buildRiverSpans(route:WorldRoute,start:number,end:number,concret
   for(const d of rivers[route.id]??[]){
     if(d.from>=end || d.to<=start) continue;
     const count=Math.ceil((d.to-d.from)/10), pitch=(d.to-d.from)/count;
+    // DriveBC camera 586 looks east at the open approach and inclined
+    // end posts. Approach lengths and truss height are visual estimates.
+    const approach=d.name==='REVELSTOKE'?5:0;
     for(let i=0;i<count;i++){
       const s=d.from+i*pitch;
       if(s<start || s>=end) continue;
       const t=s+pitch;
-      const through=d.kind==='through', top=through?8:-1.6, base=through?-.8:-9;
+      const through=d.kind==='through' && i>=approach && i<count-approach;
+      const entering=through && i===approach, leaving=through && i===count-approach-1;
+      const top=through?12:-1.6, base=through?-.8:-9;
       for(const side of [-1,1]){
         const a=roadside(route,s,side), b=roadside(route,t,side);
-        if(d.kind==='girder'){
+        if(d.kind==='girder' || (d.kind==='through' && !through)){
           const depth=d.name==='Park'?4.8:d.name==='R.W. BRUHN'?3.6:3;
           strip(d.name==='DONALD'?concrete:steel,a,b,-1.2,-.7,-depth,-1.65);
           strip(steel,a,b,-1.45,-.45,-depth,-depth+.16);
@@ -44,13 +49,13 @@ export function buildRiverSpans(route:WorldRoute,start:number,end:number,concret
         }else{
           const x=through?.85:-.6;
           member(steel,a(x,base),b(x,base),.47);
-          member(steel,a(x,top),b(x,top),.48);
-          member(steel,a(x,base),a(x,top),.38);
-          member(steel,a(x,i%2?top:base),b(x,i%2?base:top),.34);
-          if(i===count-1) member(steel,b(x,base),b(x,top),.38);
+          member(steel,a(x,entering?base:top),b(x,leaving?base:top),.48);
+          if(!entering) member(steel,a(x,base),a(x,top),.38);
+          if(!entering && !leaving) member(steel,a(x,i%2?top:base),b(x,i%2?base:top),.34);
+          if(!through && i===count-1) member(steel,b(x,base),b(x,top),.38);
         }
       }
-      if(through) member(steel,roadside(route,s,-1)(.85,top),roadside(route,s,1)(.85,top),.45);
+      if(through && !entering) member(steel,roadside(route,s,-1)(.85,top),roadside(route,s,1)(.85,top),.45);
     }
   }
 }
