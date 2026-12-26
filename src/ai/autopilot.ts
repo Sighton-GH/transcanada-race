@@ -1,5 +1,5 @@
 import {VergePlanner,type VergeProbe,type Bypass} from './verge';
-import { openCarriageway, shoulderLine } from './scene-line';
+import { clearLane, openCarriageway, shoulderLine } from './scene-line';
 /**
  * Watch mode's driver (G08 Controls, G06 Physics, G09 Opponents): it drives the player's own car
  * so the owner can vet the road, the physics and the rivals without driving. It feeds the same VehicleInput the
@@ -294,7 +294,8 @@ export class Autopilot {
     const waitM = closures?.stopM(context.progressM, 1, speed, lateral, true);
     const bypass=!laneDriving&&!stopping&&closures&&(context.grip??1)>=.8?
       (context.verge&&this.verge.choose(route,closures.scenes,context.progressM,def.widthM,context.verge))??
-      shoulderLine(route,closures.scenes,context.progressM,def.widthM):undefined;
+      shoulderLine(route,closures.scenes,context.progressM,def.widthM)??
+      clearLane(closures.scenes,context.progressM,s=>waitM===undefined&&closures.signals(s).ours):undefined;
     const lanesOpen = !laneDriving&&!stopping&&closures&&(context.grip??1)>=.8&&openCarriageway(closures.scenes,context.progressM,others);
     const sceneMps = Math.min(bypass||lanesOpen?Infinity:closures?.limitMps(context.progressM, 1, 'autopilot') ?? Infinity, closures?.queueMps(context.progressM, speed, 'player', others, 'autopilot') ?? Infinity, waitM === undefined ? Infinity : Math.sqrt(2 * 5 * Math.max(0, waitM - context.progressM - .5)));
     if (!laneDriving) {

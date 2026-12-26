@@ -174,7 +174,7 @@ export class FlatOutDriver {
       x[i] = c.x[k]!; z[i] = c.z[k]!; nx[i] = c.nx[k]!; nz[i] = c.nz[k]!; low[i] = c.low[k]!; high[i] = c.high[k]!; wish[i] = c.offset[k]!; bend[i] = c.bend[k]!;
       if(context.bypass){
         const weight=shoulderWeight(context.bypass,(first+i)*GRID_M);
-        const goal=context.bypass.vergeM??high[i]!;
+        const goal=context.bypass.vergeM??clamp(context.bypass.laneTargetM??high[i]!,low[i]!,high[i]!);
         high[i]=high[i]!+Math.max(0,goal-high[i]!)*weight;
         wish[i]=wish[i]!+(goal-wish[i]!)*weight;
         if(context.bypass.vergeM&&weight===1)low[i]=goal-.32;

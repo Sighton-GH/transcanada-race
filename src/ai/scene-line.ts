@@ -43,3 +43,12 @@ export function openCarriageway(scenes:readonly RoadScene[],at:number,others:rea
   if(!scene||scene.shared||scene.lanesClosed)return false;
   return !others.some(o=>o.standOffM===undefined&&o.speedMps<8&&o.progressM>at-20&&o.progressM<scene.endM+350);
 }
+
+/** Aim down the available lane ahead of the taper. Never plan through a
+ * red signal or accelerate into the back of a queue. The ordinary line
+ * search still checks moving traffic, debris, grip and stopping distance. */
+export function clearLane(scenes:readonly RoadScene[],at:number,admitted:(s:RoadScene)=>boolean){
+  const scene=scenes.find(s=>s.taperFromM<=at+1400&&s.endM>at);
+  if(!scene?.lanesClosed||scene.shared&&!admitted(scene))return;
+  return {...scene,laneTargetM:scene.openLaneM};
+}

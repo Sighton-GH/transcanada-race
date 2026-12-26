@@ -5,7 +5,7 @@ import {linkPavementAt} from '../world/road-links';
 import {shoulderWeight} from './scene-line';
 
 export type VergeProbe=(m:number,offset:number,halfWidth:number)=>boolean;
-export type Bypass=RoadScene & {vergeM?:number};
+export type Bypass=RoadScene & {vergeM?:number;laneTargetM?:number};
 
 /** Never cross the median or cut across a taper. On right closures the
  * entire outside path has to be beyond the work area before the taper.

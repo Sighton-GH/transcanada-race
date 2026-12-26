@@ -1,6 +1,6 @@
 import {VergePlanner} from '../src/ai/verge';
 import {crossSection} from '../src/world/carriageway';
-import { openCarriageway, shoulderLine, shoulderWeight } from '../src/ai/scene-line';
+import { clearLane, openCarriageway, shoulderLine, shoulderWeight } from '../src/ai/scene-line';
 /** Roadworks and crash scenes: where they are, what stands there and how drivers take them (D42, D37, G09, G17, G25). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CLOSURE_DRIVING, LaneClosures, type ClosureRoadUser } from '../src/ai/lane-closures';
@@ -225,5 +225,14 @@ it('retains normal line speed only with open lanes and no queue',()=>{
     expect(openCarriageway([scene],m,[])).toBe(!scene.lanesClosed&&!scene.shared);
     expect(openCarriageway([scene],m,[{progressM:scene.endM+5,speedMps:0}])).toBe(false);
     expect(openCarriageway([scene],scene.endM,[])).toBe(false);
+  }
+});
+
+it('plans ahead through admitted lanes only, without extending a lane past the works',()=>{
+  for(const plan of plans)for(const s of plan){
+    const at=s.taperFromM-500;
+    expect(clearLane([s],at,()=>true)?.laneTargetM).toBe(s.lanesClosed?s.openLaneM:undefined);
+    if(s.shared)expect(clearLane([s],at,()=>false)).toBeUndefined();
+    expect(clearLane([s],s.endM,()=>true)).toBeUndefined();
   }
 });
