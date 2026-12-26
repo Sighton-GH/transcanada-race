@@ -4,7 +4,7 @@ import type {CarKit} from './car-kit';
 
 /** Rings from the chin to the crown. Front facets between the gaskets
  * belong exclusively to the visor, so the shell cannot show through. */
-export function helmetShell(kit:CarKit,x:number,y:number,z:number,shell:PBRMaterial,glass:PBRMaterial,edge:PBRMaterial,band:PBRMaterial){
+export function helmetShell(kit:CarKit,x:number,y:number,z:number,shell:PBRMaterial,glass:PBRMaterial,edge:PBRMaterial,band:PBRMaterial,panels=false){
  const n=[8,12,24][kit.grade]!,rings=[
   [-.132,0,0,0],[-.132,.090,.103,.143],[-.082,.114,.133,.165],
   [-.050,.12,.14,.155],[-.043,.12,.14,.155],[.032,.12,.14,.15],
@@ -21,7 +21,10 @@ export function helmetShell(kit:CarKit,x:number,y:number,z:number,shell:PBRMater
   for(const front of opening?[true,false]:[true]){
    const angle=(u:number)=>Math.PI*((opening?(front?0:1):0)+(u-.5)*(opening?1:2));
    const finish=opening&&front?(i===4?glass:edge):i===7?band:shell;
-   kit.grid(finish===glass?'driver-visor':'driver-helmet',finish,1,opening?n/2:n,
+   // Keep the chin band, temple, brow and crown separate until each
+   // instance selects its finishes. All four reuse existing shell vertices.
+   const mark=panels&&finish===shell?({1:1,4:2,6:4,9:8} as Record<number,number>)[i]:0;
+   kit.grid(mark?'helmet-panel-'+mark:finish===glass?'driver-visor':'driver-helmet',finish,1,opening?n/2:n,
     (u,v)=>point(i+v,angle(u)),u=>new Vector3(Math.sin(angle(u)),i===0?-1:i>=8?1:0,Math.cos(angle(u))));
   }
  }

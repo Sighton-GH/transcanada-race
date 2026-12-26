@@ -1,3 +1,4 @@
+import {RIVAL_MARKS} from './rival-gear';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {Bone} from '@babylonjs/core/Bones/bone';
@@ -196,8 +197,19 @@ export class CarSkin implements FarSource{
  * Every car but the player's, with the same shapes, finishes and movements as createCarVisual (without its cockpit) and
  * createRoadVehicleVisual, in one mesh for the solid parts and one for the glass, instead of about 26 of each car's own.
  */
-export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,model=0):ActorVisual{
- const shape=template(scene,def,level,isRoadVehicle(def)?model:0),root=new TransformNode(def.id+'-rig',scene),nodes:TransformNode[]=[];
+/** Instance-local column assignments leave the shared buffers and the next
+ * driver's paint intact, including when a distant copy is built. */
+function rivalSkin(shape:ActorTemplate,id:string):ActorTemplate{
+ const pattern=RIVAL_MARKS.get(id),stripe=shape.columns.get('piping');
+ if(!pattern||stripe===undefined)return shape;
+ return {...shape,parts:shape.parts.map(part=>{
+  if(!part.name.startsWith('helmet-panel-'))return part;
+  const bit=Number(part.name.slice('helmet-panel-'.length));
+  return pattern&bit?{...part,column:stripe}:part;
+ })};
+}
+export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,model=0,id=''):ActorVisual{
+ const shape=rivalSkin(template(scene,def,level,isRoadVehicle(def)?model:0),id),root=new TransformNode(def.id+'-rig',scene),nodes:TransformNode[]=[];
  for(const node of shape.nodes){const made=new TransformNode(node.name,scene);made.parent=node.parent?nodes[node.parent-1]!:root;made.position.copyFrom(node.position);nodes.push(made);}
  const wheels=shape.wheelNodes.map(({steer,spin,front,as})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front,...(as===undefined?{}:{as})}));
  const skin=new CarSkin(scene,shape,root,nodes,def.id+'-skin'),meshes=[skin.mesh];

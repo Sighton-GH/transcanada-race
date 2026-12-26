@@ -40,7 +40,7 @@ export function buildSeats(kit:CarKit,driverX:number,m:CabinMaterials):void{
 /** Somebody at the wheel: helmet with a dark visor, race suit, both hands on the rim. */
 export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials,moving:boolean){
  const start=kit.meshes.length,eye=eyeHeight(heightM),{grade}=kit,head=eye+.012,z=-.075;
- helmetShell(kit,x,head,z,m.helmet,m.visor,m.suit,m.piping);
+ helmetShell(kit,x,head,z,m.helmet,m.visor,m.suit,m.piping,!moving);
  const pivot=(name:string,at:Vector3)=>{
   const node=new TransformNode(name,kit.scene);node.parent=kit.root;node.position.copyFrom(at);return node;
  };
