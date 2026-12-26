@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 /* eslint-disable @typescript-eslint/no-explicit-any -- drives private parts of the game */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { createWorldActors } from '../src/ai/world-actors';
 import { drive, driver, placeAt, realGame, rendererStub } from './support/real-game';
 
 // Freeplay's map through the real game class: streamed road, Rapier, traffic and saves (tests/support/real-game.ts).
@@ -27,9 +28,20 @@ it('restarts moving checkpoints at rest on either grade and releases on gas', as
     while (m < 600000 && sign * game.route.sample(m).grade < .035) m += 1000;
     expect(m).toBeLessThan(600000);
     const s = await placeAt(game, m, { speed: speed / 3.6 });
+    // Restore an older moving checkpoint, including a patrol approaching
+    // in our direction. It must survive the restart without hitting us.
+    const state = s.campaign.worldActors = createWorldActors(77, s.campaign.elapsedS);
+    s.campaign.police = true;
+    const metadata = game.routeMetadata;
+    const lane = metadata.trafficLanes.find((l: any) => l.direction === 1);
+    const patrol = game.worldActors.createGround(state, 'police-sedan', 'police-1', lane, m - 22, metadata, 28);
+    expect(patrol).toBeTruthy();
+    state.serial = 1;
     s.vehicle.cruiseActive = s.vehicle.nitroActive = true;
     game.checkpoint = s; game.pause(); await game.action('restart');
     expect(game.vehicle).toMatchObject({ speedMps: 0, yawRate: 0, cruiseActive: false, nitroActive: false });
+    expect(game.campaign.worldActors.ground.some((a: any) => a.id === patrol.id)).toBe(true);
+    expect(game.campaign.progressM).toBeLessThan(patrol.progressM - 14);
     const start = game.campaign.progressM, impacts = game.physics.impactCount;
     expect(await drive(game, 1200)).toBe(1200);
     expect(game.physics.impactCount).toBe(impacts);
