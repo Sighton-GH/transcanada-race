@@ -40,6 +40,7 @@ const SPREAD=[1.4,1.25,.9,.58,.38,.28,.2,.13,.07,0] as const,TALL=[.32,.42,.62,.
 const MEDIAN_POINT=2;
 /** How much of its colour the grass takes from the land it stands on, at the gravel and out on the slope (land-ground.ts `colourAt`). */
 const LIKE_LAND=[.3,.8] as const;
+const likeLand=(out:number)=>LIKE_LAND[0]+(LIKE_LAND[1]-LIKE_LAND[0])*Math.min(1,out*1.6);
 /** Weeds and flowers stand up from all sides from this level of detail, on so many cards. */
 const PLANTS_FROM_DETAIL=3,PLANT_CARDS=3;
 const TILE={green:0,mixed:1,straw:2,weeds:3,daisies:4,lupins:5,clover:6,stalks:7} as const;
@@ -100,7 +101,7 @@ export class Verge {
  }
  /** Colour of the grass at a place and how much of it is straw: the season's, and up the slope more and more that of the land it stands on. `out`: 0 at the gravel, 1 at the last point. */
  private tintAt(own:readonly [number,number,number,number],x:number,y:number,z:number,out:number):readonly [number,number,number,number]{
-  const land=this.land?.colourAt(x,y,z);if(!land)return own;const t=LIKE_LAND[0]+(LIKE_LAND[1]-LIKE_LAND[0])*Math.min(1,out*1.6);
+  const land=this.land?.colourAt(x,y,z);if(!land)return own;const t=likeLand(out);
   return [own[0]+(land[0]-own[0])*t,own[1]+(land[1]-own[1])*t,own[2]+(land[2]-own[2])*t,own[3]*(1-.7*t)];
  }
  /** Clumps of blades standing now. */
@@ -184,12 +185,19 @@ export class Verge {
   for(let r=first;r<Math.min(rows-1,first+BLADE_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
    const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if([a,b,d,e].some(i=>Number.isNaN(p[i]!)))continue;
    const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(BLADE_SPREAD[lane]!,BLADE_SPREAD[next]!),want=area*level.perM2*most,n=Math.floor(want)+(rand()<want%1?1:0);
+   // The land's colour at the four corners: between them it changes evenly, so no clump looks it up for itself.
+   const land=n?[a,b,d,e].map(i=>this.land?.colourAt(p[i]!,p[i+1]!,p[i+2]!)??null):[],[la,lb,ld,le]=land,painted=!!(la&&lb&&ld&&le);
    for(let k=0;k<n;k++){
     const u=rand(),v=rand();if(rand()*most>across(BLADE_SPREAD,lane,next,u))continue;
     const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v,x=at(0),y=at(1)-.02,z=at(2),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),tall=across(BLADE_TALL,lane,next,u)*patch*(.65+.7*rand());
     // Out on the slope it stands in patches with bare ground between.
     if(patch<.55+.4*(lane-2)/VERGE_COLUMNS*rand()*1.6)continue;
-    clumps.add(own,Math.cos(turn)*wide,Math.sin(turn)*wide,tall,x,y,z,turn,.5*(.88+.24*rand()),.38+.24*patch,...this.tintAt(colour,x,y,z,strip===2?0:(c+u)/(VERGE_COLUMNS-1)));
+    const shade=.5*(.88+.24*rand());let red=colour[0],green=colour[1],blue=colour[2],straw=colour[3];
+    if(painted){
+     const like=likeLand(strip===2?0:(c+u)/(VERGE_COLUMNS-1)),wa=(1-u)*(1-v),wb=u*(1-v),wd=(1-u)*v,we=u*v;
+     red+=(la[0]*wa+lb[0]*wb+ld[0]*wd+le[0]*we-red)*like;green+=(la[1]*wa+lb[1]*wb+ld[1]*wd+le[1]*we-green)*like;blue+=(la[2]*wa+lb[2]*wb+ld[2]*wd+le[2]*we-blue)*like;straw*=1-.7*like;
+    }
+    clumps.add(own,Math.cos(turn)*wide,Math.sin(turn)*wide,tall,x,y,z,turn,shade,.38+.24*patch,red,green,blue,straw);
     min[0]=Math.min(min[0]!,x-.7);min[1]=Math.min(min[1]!,y-.7);min[2]=Math.min(min[2]!,z-.7);max[0]=Math.max(max[0]!,x+1);max[1]=Math.max(max[1]!,y+1);max[2]=Math.max(max[2]!,z+1);
    }
   }
