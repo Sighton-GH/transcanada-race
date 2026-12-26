@@ -362,6 +362,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   // abutments) is solid: it collides like the barriers, from either side.
   let structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
   if (extra?.structure.indices.length) structure = joinSurfaces(structure, extra.structure);
+  if (structure.positions.length > 24000) structure = compactSurface(structure);
   const rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],
@@ -475,12 +476,32 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
   return { structure: pieces.structure, steel: pieces.steel };
 }
 
+/** Keep dense junctions within the same tile budget. Nothing references
+ * folded-away verges. Shared corners use one vertex, with UV seams intact. */
+function compactSurface(surface: { positions: Float32Array; indices: Uint32Array; uvs: number[] }) {
+  const { positions: p, indices, uvs } = surface;
+  const map = new Map<string, number>(), remap = new Int32Array(p.length / 3).fill(-1);
+  const points: number[] = [], texture: number[] = [];
+  const next = indices.map(v => {
+    if (remap[v]! >= 0) return remap[v]!;
+    const x = p[v * 3]!, y = p[v * 3 + 1]!, z = p[v * 3 + 2]!, u = uvs[v * 2]!, w = uvs[v * 2 + 1]!;
+    const key = [x, y, z, Math.fround(u), Math.fround(w)].join(',');
+    let index = map.get(key);
+    if (index === undefined) {
+      index = points.length / 3; map.set(key, index); points.push(x, y, z); texture.push(u, w);
+    }
+    return remap[v] = index;
+  });
+  return { positions: Float32Array.from(points), indices: next, uvs: texture };
+}
+
 /** Slopes the ground up to every open edge that is left beside the pavement (src/world/edge-aprons.ts). */
 function addAprons(sheets: readonly PilotSurfaceLease[], terrain: PilotSurfaceLease): void {
   const aprons = edgeAprons(sheets.map(lease => lease.mesh), terrain.mesh); if (!aprons.indices.length) return;
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), uvs: number[] = [];
   for (let i = 0; i < aprons.positions.length; i += 3) uvs.push(...uvAt(aprons.positions[i]!, aprons.positions[i + 2]!));
-  const joined = joinSurfaces({ positions: terrain.mesh.positions, indices: Uint32Array.from(terrain.mesh.indices), uvs: terrain.uvs }, { ...aprons, uvs });
+  let joined = joinSurfaces({ positions: terrain.mesh.positions, indices: Uint32Array.from(terrain.mesh.indices), uvs: terrain.uvs }, { ...aprons, uvs });
+  if (joined.positions.length > 90000) joined = compactSurface(joined);
   terrain.mesh = { ...terrain.mesh, positions: joined.positions, indices: joined.indices }; terrain.uvs = joined.uvs;
   terrain.accountedBytes = surfaceAccounting(joined.positions.length, joined.indices.length, joined.uvs.length).totalBytes;
 }
