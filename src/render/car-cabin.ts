@@ -42,12 +42,12 @@ export function buildSeats(kit:CarKit,driverX:number,m:CabinMaterials):void{
 /** Somebody at the wheel: helmet with a dark visor, race suit, both hands on the rim. */
 export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials,detailed:boolean){
  const start=kit.meshes.length,eye=eyeHeight(heightM),{grade}=kit,head=eye+.012,z=-.075;
- helmetShell(kit,x,head,z,m.helmet,m.visor,m.suit,m.piping,!detailed);
+ helmetShell(kit,x,head,z,m.helmet,m.visor,detailed?m.helmet:m.suit,m.piping,!detailed);
  mountHelmet(kit,start,kit.local(x,head-.13,z));
  if(!detailed)steeringRim(kit,kit.local(x,eye-.362,.40),m.leather,false);
  restraint(kit,x,head,z,m.suit,m.piping,false);
  jacket(kit,kit.local(x,head,z-.04),m.suit,m.piping);
- kit.cylinder('belt-lock',.081,.027,[x,head-.561,.031],m.helmet,{turn:[Math.PI/2,0,0],sides:10});
+ kit.cylinder('belt-lock',.081,.027,[x,head-.561,.031],m.trim,{turn:[Math.PI/2,0,0],sides:10});
  kit.cylinder('belt-release',.045,.009,[x,head-.561,.047],m.piping,{turn:[Math.PI/2,0,0],sides:8});
  for(const side of [-1,1]){
   const shoulder=kit.local(x+side*.17,head-.24,z-.09),elbow=kit.local(x+side*.23,head-.48,.10),hand=kit.local(x+side*.172,eye-.362,.40);

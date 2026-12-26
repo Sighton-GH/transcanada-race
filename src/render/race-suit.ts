@@ -41,7 +41,7 @@ export function sleeve(kit:CarKit,shoulder:Vector3,elbow:Vector3,forearm:Transfo
  garment(kit,'glove-cuff',glove,Vector3.Zero(),Vector3.Forward(),[
   [.181,0,0],[.194,.049,.048],[.213,.048,.046],[.276,.035,.037],[.325,.034,.036],[.348,0,0]
  ],n,forearm);
- if(kit.grade===2)garment(kit,'cuff-stitch',trim,Vector3.Zero(),Vector3.Forward(),[
+ if(kit.grade===2)garment(kit,'cuff-stitch',glove,Vector3.Zero(),Vector3.Forward(),[
   [.20,0,0],[.202,.049,.049],[.207,.049,.049],[.209,0,0]
  ],n,forearm);
  kit.oval('driver-glove',[.067,.096,.067],[side*.012,0,-.018],glove,{segments:3,parent:hand});

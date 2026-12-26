@@ -1,5 +1,5 @@
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
-import {Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {eyeHeight,type CabinMaterials} from './car-cabin';
@@ -53,6 +53,8 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  for(const [x,h] of [[-.07,.07],[.07,.10]] as const)kit.box('pedal',[.055,h,.012],[driverX+x,.30,.93],m.trim,{turn:[-.5,0,0],round:.004});
  // Steering column, wheel and paddles.
  const column=new TransformNode('steering-column',kit.scene);column.parent=kit.root;column.position.set(driverX,eye-.362-kit.cog,.40);column.rotation.x=.30;
+ // The column itself never moves, so its parts belong to the cabin; only the wheel turns on it.
+ const columnPlace=Matrix.Compose(Vector3.One(),Quaternion.FromEulerVector(column.rotation),column.position),onColumn=(point:Vector3)=>Vector3.TransformCoordinates(point,columnPlace);
  const steeringWheel=new TransformNode('steering-wheel-input',kit.scene);steeringWheel.parent=column;
  // A rim flattened at the bottom, thicker where the hands go.
  const rim=(t:number)=>{const a=t*Math.PI*2,x=Math.sin(a)*.172,y=Math.max(-.128,Math.cos(a)*.160);return new Vector3(x,y,0);},n=48;
@@ -64,9 +66,9 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  for(const side of [-1,1]){
   kit.grid('steering-spoke',m.carbon,1,4,(u,v)=>new Vector3(side*(.055+.108*u),(.018-.044*v)*(1-.35*u)+.004-.012*u,.004+.010*(1-u)),()=>new Vector3(0,0,-1),steeringWheel);kit.grid('steering-spoke',m.carbon,1,4,(u,v)=>new Vector3(side*(.055+.108*u),(.018-.044*v)*(1-.35*u)+.004-.012*u,.016+.010*(1-u)),()=>new Vector3(0,0,1),steeringWheel);
   for(let i=0;i<3;i++)kit.box('wheel-button',[.012,.008,.004],[side*(.078+i*.017),.006-.002*i,.002],i===1?m.accent:m.leather,{parent:steeringWheel,round:.002});
-  kit.grid('shift-paddle',m.cabin,2,4,(u,v)=>new Vector3(side*(.075+.070*v),-.045+.125*u,.040-.006*v),()=>new Vector3(0,0,-1),column);
+  kit.grid('shift-paddle',m.cabin,2,4,(u,v)=>onColumn(new Vector3(side*(.075+.070*v),-.045+.125*u,.040-.006*v)),()=>Vector3.TransformNormal(new Vector3(0,0,-1),columnPlace));
  }
  kit.grid('lower-steering-spoke',m.carbon,1,1,(u,v)=>new Vector3((2*u-1)*(.030-.006*v),-.045-.080*v,.008),()=>new Vector3(0,0,-1),steeringWheel);
- kit.tube('steering-column-tube',[new Vector3(0,0,.02),new Vector3(0,-.01,.24)],.032,m.cabin,column);
+ kit.tube('steering-column-tube',[new Vector3(0,0,.02),new Vector3(0,-.01,.24)].map(onColumn),.032,m.cabin);
  return{steeringWheel,display:{at,width,height,tilt:-.16}};
 }

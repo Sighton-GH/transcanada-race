@@ -5,7 +5,7 @@ import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {keepGlassDepthPass} from './glass-prepass';
-import {Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture';
@@ -103,10 +103,11 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  stripePatch('hood-vinyl',cabFront+canopy.bow+.03,l*.482);stripePatch('deck-vinyl',-l*.488,canopy.end*l-.03);if(!design.openRoof&&canopy.roofFinish==='paint')stripePatch('roof-vinyl',canopy.rearHeader*l,canopy.header*l-.02,true);
  // The filler over each rear wheel (car-filler.ts): a seam round the cover, and under it a dark opening that shows only while the cover stands open.
  const fillers=(detailed?[-1,1] as const:[]).map(side=>{const seat=(name:string)=>{const node=new TransformNode(name,scene),{position,axis}=carFiller(def,side);node.parent=root;node.position.copyFrom(position);node.rotationQuaternion=Quaternion.FromUnitVectorsToRef(Vector3.Up(),axis,new Quaternion());return node;},r=FILLER_RADIUS_M,ring=(radius:number)=>Array.from({length:25},(_,i)=>new Vector3(Math.cos(i/12*Math.PI)*radius,0,Math.sin(i/12*Math.PI)*radius));
-  const seam=seat('filler-seam');kit.tube('energy-service-seam',ring(r*1.15),.002,carbon,seam,4);
-  const open=seat('open-filler');const well=kit.add(MeshBuilder.CreateCylinder('energy-service-opening',{diameter:r*2,height:.02,tessellation:24},scene),rubber,open);kit.tube('energy-service-collar',ring(r),.006,steel,open,6).position.y=.006;well.position.y=-.004;
+  // The seam lies in the body, so it is made there: it is drawn and bent with the other carbon parts.
+  const at=seat('filler-seam'),place=Matrix.Compose(Vector3.One(),at.rotationQuaternion!,at.position);kit.tube('energy-service-seam',ring(r*1.15).map(point=>Vector3.TransformCoordinates(point,place)),.002,carbon,root,3);at.dispose();
+  const open=seat('open-filler');const well=kit.add(MeshBuilder.CreateCylinder('energy-service-opening',{diameter:r*2,height:.02,tessellation:24},scene),rubber,open);kit.tube('energy-service-collar',ring(r),.006,steel,open,5).position.y=.006;well.position.y=-.004;
   const hinge=new TransformNode('filler-cover-hinge',scene);hinge.parent=open;hinge.position.set(0,.006,r*1.2);const cover=kit.add(MeshBuilder.CreateCylinder('energy-service-cover',{diameter:r*2.3,height:.008,tessellation:28},scene),paint,hinge);cover.position.z=-r*1.2;open.setEnabled(false);
-  return{side,seam,open,hinge};});
+  return{side,open,hinge};});
  /** Opens the cover on one side (0 closes both). */
  const setFiller=(side:-1|0|1,amount:number)=>{for(const filler of fillers){const open=filler.side===side?clamp(amount,0,1):0;filler.open.setEnabled(open>0);filler.hinge.rotation.x=open*2;}};
  const mirrorSurfaces:CarMirrorSurface[]=[];
@@ -149,7 +150,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
  const crack=(end:'front'|'rear',shown:boolean)=>{const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(made||!shown){made?.setEnabled(shown);return;}const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines)kit.surface(name,lines,plate);};
  const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key===previousShape)return;previousShape=key;bend?.(zones);hit=zones;worn=scuffed(zones);dull();crack('front',zones.front>CRACKS_FROM);crack('rear',zones.rear>CRACKS_FROM);
-  for(const {side,seam,open} of fillers){const at=carFiller(def,side,damage).position;seam.position.copyFrom(at);open.position.copyFrom(at);}
+  for(const {side,open} of fillers)open.position.copyFrom(carFiller(def,side,damage).position);
   for(const bumper of bumpers)bumper.pose(zones,frame);};
  const update=(state:VehicleState,brake=false,reducedMotion=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
   poseWheels(def,wheels,state);if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);{updateDamage(state.damage);const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear)*tail;lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};

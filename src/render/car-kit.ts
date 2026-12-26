@@ -42,9 +42,9 @@ export class CarKit{
  }
  grid(name:string,m:PBRMaterial,rows:number,columns:number,point:(u:number,v:number)=>Vector3,outward:(u:number,v:number)=>Vector3,parent:TransformNode=this.root):Mesh{return this.surface(name,gridSurface(rows,columns,point,outward),m,parent);}
  local(x:number,y:number,z:number):Vector3{return new Vector3(x,y-this.cog,z);}
- /** A plain or rounded box; `relative` leaves out the height of the centre of gravity, for parts on nodes of their own. */
+ /** A plain or rounded box, its corners finer when they are over 4 cm; `relative` leaves out the height of the centre of gravity, for parts on nodes of their own. */
  box(name:string,size:readonly [number,number,number],at:readonly [number,number,number],m:PBRMaterial,o:{parent?:TransformNode;relative?:boolean;round?:number;turn?:readonly [number,number,number]}={}):Mesh{
-  const mesh=o.round&&this.grade>0?this.surface(name,softBox(...size,o.round,this.grade===2&&Math.max(...size)>.2?2:1),m,o.parent):this.add(MeshBuilder.CreateBox(name,{width:size[0],height:size[1],depth:size[2]},this.scene),m,o.parent);
+  const mesh=o.round&&this.grade>0?this.surface(name,softBox(...size,o.round,this.grade===2&&o.round>.04?2:1),m,o.parent):this.add(MeshBuilder.CreateBox(name,{width:size[0],height:size[1],depth:size[2]},this.scene),m,o.parent);
   mesh.position.set(at[0],at[1]-(o.relative||o.parent?0:this.cog),at[2]);if(o.turn)mesh.rotation.set(...o.turn);return mesh;
  }
  oval(name:string,size:readonly [number,number,number],at:readonly [number,number,number],m:PBRMaterial,o:{parent?:TransformNode;turn?:readonly [number,number,number];segments?:number}={}):Mesh{
