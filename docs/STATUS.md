@@ -68,6 +68,19 @@ On top of f685693, the mode cards now line up, the map reserves space for the de
 - Checked New drive, Pause and map at 1440×900, 2560×1440, 740×600, 390×844 and 1440×900 with 140% text. Used a mouse, emulated touch and pinch, keyboard and simulated D-pad. Jumped with rivals to Revelstoke, Hope and Kamloops, toggled police and drove on. Local preview loads took about 9–13 seconds.
 - Decoded Race and solo Freeplay saves made by f7cb7c7 and checked plain and compressed version 1 replay fixtures with the old encoder and new decoder. Replay playback leaves the paused drive's mode intact.
 
+## Tests for whole drives, 26 December 2026
+
+The owner found faults by playing that 2,261 tests had let past, and asked for tests that catch such faults and others. Seven new files try what a player does in the whole game. G05/G08/G12/G13/G15/G16/G22/G24. No game code changed.
+
+- `tests/keys-in-a-drive-game.test.ts`: every bound key, pressed on the page in a drive. A new action without a check fails it.
+- `tests/menu-buttons-game.test.ts`: every button of 11 screens, found on the page; every setting kept after a reload; the garage's changes on the car that drives.
+- `tests/every-start-game.test.ts`: all ten cars, and every answer that New drive offers. A new question without a check fails it.
+- `tests/drive-ends-game.test.ts`: a wreck, an arrest, a drive without a checkpoint, a browser that cannot save.
+- `tests/old-saves-game.test.ts`: saves and replays written by three live versions (`tests/fixtures/old-saves`) open and drive on; saving and coming back at seven spots along the road. `TCR_WRITE_OLD_SAVES=<commit> npx vitest run tests/old-saves-game.test.ts -t writes` adds those of a new version.
+- `tests/drawn-game.test.ts` and `tests/drawn-memory.test.ts`: the real picture code in whole drives, on a stand-in for WebGL 2 (`tests/support/drawn-game.ts`) that keeps books: every graphics level, season, weather and time of day, every car; no missing file, nothing placed at no number, nothing kept on the graphics card after trips, level changes, the driver's seat and new drives. It shows no picture and compiles no shader: those stay with the browser tests and the eye.
+
+Each was proved by breaking the game on purpose, 28 ways, one at a time: each break fails at least one of them.
+
 ## Bug hunt, 25 December 2026
 
 A bug hunt left 65 findings. Each was checked against the code of main at 9ace6ca first, then the real ones were fixed. New tests: `tests/bug-hunt-december*.test.ts` and `tests/browser/hud-layout.spec.ts`. G06/G09/G12/G16/G18/G22/G24/G27.

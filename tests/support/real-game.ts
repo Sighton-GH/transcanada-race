@@ -43,8 +43,8 @@ export class MemoryStore {
   close() {}
 }
 /** The whole game: real race route, streamed collision, Rapier, rivals, traffic and police; only drawing, sound and the timer are stubs. */
-export async function realGame(store = new MemoryStore()) {
-  vi.stubEnv('VITE_TCR_ENABLE_WORLD_PILOT', 'handoff'); vi.stubGlobal('fetch', raceWorldFetch());
+export async function realGame(store = new MemoryStore(), files: typeof fetch = raceWorldFetch()) {
+  vi.stubEnv('VITE_TCR_ENABLE_WORLD_PILOT', 'handoff'); vi.stubGlobal('fetch', files);
   document.body.innerHTML = '<div id="app"></div>';
   const game = new TransCanadaGame() as any; game.store.close(); game.store = store;
   const errors: string[] = []; const toasts: string[] = [];
