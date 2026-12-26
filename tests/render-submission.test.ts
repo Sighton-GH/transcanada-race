@@ -1,3 +1,4 @@
+import {CrashSequence} from '../src/app/crash-sequence';
 import {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import { SupportTruckVisual } from '../src/render/support-truck';
 import { RoadScenesVisual } from '../src/render/road-scenes';
@@ -253,4 +254,20 @@ it('takes one sky slice on a live frame after the lighting clock is invalidated'
  expect(sky.leapEnvironment).not.toHaveBeenCalled();
  expect(sky.environment).toHaveBeenCalledOnce();
  expect(sky.environment).toHaveBeenCalledWith(64,false);
+});
+
+it.each(['chase','cockpit'] as const)('keeps a live %s drag through idle crash updates and cancels it on impact', mode=>{
+ const h=fixture(),look=Reflect.get(h.renderer,'look') as MouseLook,crash=new CrashSequence();
+ crash.setReducedMotion(true);
+ h.renderer.setCamera(mode);
+ const frame=()=>{
+  h.renderer.setCrash(crash.view(1/60),crash.drainBursts());
+  h.renderer.update(h.state,h.campaign,1/60);
+ };
+ look.hold();look.drag(200,30,mode==='cockpit');frame();frame();
+ expect(h.renderer.mouseLook.yaw).toBeCloseTo(1.2);expect(look.holding).toBe(true);
+ crash.impact(18,'front',h.state.position);frame();
+ expect(look.active).toBe(false);
+ look.hold();crash.startTotalled('violent-crash');frame();
+ expect(look.active).toBe(false);
 });

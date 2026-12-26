@@ -336,7 +336,11 @@ export class GameRenderer {
  setPhysicalStates(states:ReadonlyMap<string,VehicleState>){this.physicalStates=states;}
  setWorldActors(scene:WorldActorScene){this.worldActors=scene;}
  /** Crash presentation for the next frames (camera jolt, circling a wreck) and sparks/debris for new impacts. */
- setCrash(view:CrashView|null,bursts:readonly CrashBurst[]=[]){this.crashView=view;if(!this.crashEffects)return;for(const b of bursts)this.crashEffects.burst(b,new Vector3(b.position.x-this.origin.x,b.position.y-this.origin.y,b.position.z-this.origin.z),b.heading);}
+ setCrash(view:CrashView|null,bursts:readonly CrashBurst[]=[]){
+  // CrashSequence also supplies a view on idle frames. New impacts have bursts
+  // even with reduced motion, when there is no camera shake to detect.
+  if(bursts.length||view?.message||view?.orbit)this.look.reset();
+  this.crashView=view;if(!this.crashEffects)return;for(const b of bursts)this.crashEffects.burst(b,new Vector3(b.position.x-this.origin.x,b.position.y-this.origin.y,b.position.z-this.origin.z),b.heading);}
  /** Particles in flight (diagnostics and tests). */
  get crashParticles(){return this.crashEffects?.counts??{spark:0,debris:0,smoke:0};}
  /** The route frame's axes turn away from the local east-up-north far from its origin (src/world/race-vertical.ts): the cameras, sky, clouds, sun and sky light follow the local axes at the player. `rotation` turns the local axes onto the frame's. */
@@ -350,7 +354,7 @@ export class GameRenderer {
   // Keep the CPU camera current for input and spatial audio even when the GPU
   // is busy. Mesh/texture uploads are deferred until a draw is admitted.
   const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation;player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);
-  const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;if(this.crashView)this.look.reset();else this.look.update(dt,state.speedMps,this.settings.reducedMotion);
+  const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;this.look.update(dt,state.speedMps,this.settings.reducedMotion);
   if(this.mode==='menu'){
    if(!this.settings.reducedMotion)this.menuMotionS+=dt;
    const roadAhead=this.route.sample(campaign.progressM+MENU_CAMERA.roadLookaheadM);
