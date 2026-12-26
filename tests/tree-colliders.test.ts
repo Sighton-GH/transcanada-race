@@ -131,3 +131,16 @@ describe('solid roadside trees', () => {
     expect(maxZ).toBeLessThan(40);
   });
 });
+
+it('breaks a young tree, spends energy and clears the fallen trunk beyond the active field',async()=>{
+  const world=await car(28),trunk=trunkFor(tree('red-alder',10,0,12))!;
+  world.trees.addTile('young',[trunk]);
+  for(let i=0;i<90&&!world.treeImpactCount;i++)world.step(IDLE_INPUT);
+  expect(world.trees.down.size).toBe(1);
+  expect(world.lastImpact!.deltaVMps).toBeGreaterThan(1);
+  expect(world.state.speedMps).toBeGreaterThan(10);
+  for(let i=0;i<180;i++)world.step(IDLE_INPUT);
+  expect(world.trees.down.get(trunk)?.angle).toBeCloseTo(Math.PI/2);
+  world.trees.update(0,500);
+  expect(world.trees.down.size).toBe(0);
+});

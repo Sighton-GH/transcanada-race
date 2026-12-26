@@ -458,6 +458,14 @@ export class PhysicsWorld {
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt);
     for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);
+    this.trees.advance(dt);
+    const broken=this.trees.strike(this.state,this.body,dt);
+    if(broken){
+      const {tree,deltaVMps}=broken,side='front';
+      const totalled=applyCollision(this.state,{deltaVMps,side});
+      this.lastImpact={deltaVMps,side,tree,elapsedS:this.state.elapsedS,position:{...this.state.position},otherActorId:null,...(totalled?{totalled}:{})};
+      this.impactCount++;this.treeImpactCount++;this.peakImpactDeltaVMps=Math.max(deltaVMps,this.peakImpactDeltaVMps);
+    }
     // Chassis velocity before the solver runs: an impact's delta-v is bounded by how much the
     // chassis velocity actually changed. Rapier's contact force for one step includes position
     // correction and can read several times higher than the real change (a 60 km/h wall hit

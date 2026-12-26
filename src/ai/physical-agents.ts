@@ -1,3 +1,4 @@
+import { fallenTrees } from './fallen-trees';
 import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
 import { PreviewSteering } from './flat-out-steering';
@@ -676,6 +677,7 @@ export class PhysicalAgentCoordinator {
         ...(b.rival ? { movingToM: this.movingToM(b.id) } : {}),
       }; }),
       ...this.closures?.obstacles(playerProjection.chainage) ?? [],
+      ...(this.physics.trees?.down?.size ? fallenTrees(this.route,playerProjection.chainage,this.physics.trees.down) : []),
     ];
     this.preparedObstacles = obstacles;
     this.shareOut(bindings, obstacles, context.elapsedS);

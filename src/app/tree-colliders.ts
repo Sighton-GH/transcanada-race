@@ -1,3 +1,6 @@
+import { changedTrees, afterTree, falls, type Fall, type BreakableTree } from '../world/tree-fall';
+import { getVehicleDefinition, type VehicleState } from '../vehicles';
+import type { RigidBody } from '@dimforge/rapier3d-compat';
 /**
  * Solid tree trunks near the player.
  *
@@ -14,7 +17,7 @@ import RAPIER, { type Collider, type World } from '@dimforge/rapier3d-compat';
 import type { Vec3 } from '../vehicles';
 
 /** A trunk in the route frame: ground point, radius and solid height above the ground, metres. */
-export interface SolidTrunk {
+export interface SolidTrunk extends BreakableTree {
   readonly x: number;
   readonly y: number;
   readonly z: number;
@@ -117,9 +120,53 @@ export class TreeColliderField {
     return this.byHandle.get(typeof collider === 'number' ? collider : collider.handle);
   }
 
+  readonly down = new Map<SolidTrunk,Fall>();
+
+  /** Swept front of the chassis, restricted to the cells beside it. Remove
+   * the vertical cylinder before the solver can also charge a wall impact. */
+  strike(car:VehicleState,body:RigidBody,dt:number){
+    if(!this.active.size||car.speedMps<1)return;
+    const def=getVehicleDefinition(car.definitionId),v=body.linvel(),speed=Math.hypot(v.x,v.z);
+    if(speed<1)return;
+    const c=Math.cos(car.heading),s=Math.sin(car.heading),{x,y,z}=car.position;
+    for(let i=Math.floor((x-6)/CELL_M);i<=Math.floor((x+6)/CELL_M);i++)
+      for(let j=Math.floor((z-6)/CELL_M);j<=Math.floor((z+6)/CELL_M);j++){
+        const list=this.cells.get(cellKey(i,j));if(!list)continue;
+        for(const tree of list){
+          const dx=tree.x-x,dz=tree.z-z,front=dx*s+dz*c,side=Math.abs(dx*c-dz*s);
+          if(front<0||front>def.lengthM*.46+tree.radiusM+speed*dt||side>def.widthM*.455+tree.radiusM||
+            y<tree.y||y>tree.y+tree.heightM+1||!this.active.has(tree)||this.down.has(tree))continue;
+          const left=afterTree(tree,def.massKg,speed);if(left===null)continue;
+          this.active.get(tree)!.setEnabled(false);
+          const fall={dx:v.x/speed,dz:v.z/speed,seconds:0,angle:0};
+          this.down.set(tree,fall);falls.set(tree.source??tree,fall);
+          body.setLinvel({x:fall.dx*left,y:v.y,z:fall.dz*left},true);
+          return {tree,deltaVMps:speed-left};
+        }
+      }
+  }
+  advance(dt:number){
+    for(const [tree,f] of this.down){
+      if(f.angle>=Math.PI/2)continue;
+      const h=tree.fullHeightM??tree.heightM;
+      changedTrees();f.seconds+=dt;f.angle=Math.PI/2*Math.min(1,f.seconds/Math.sqrt(h/9.81))**1.65;
+      if(f.angle>=Math.PI/2)this.land(tree,f);
+    }
+  }
+  private land(tree:SolidTrunk,f:Fall){
+    const collider=this.active.get(tree);if(!collider)return;
+    const half=(tree.fullHeightM??tree.heightM)*.38;
+    collider.setHalfHeight(half);collider.setRotation({x:f.dz*Math.SQRT1_2,y:0,z:-f.dx*Math.SQRT1_2,w:Math.SQRT1_2});
+    collider.setTranslation({x:tree.x+half*f.dx-this.origin.x,y:tree.y+tree.radiusM-this.origin.y,z:tree.z+half*f.dz-this.origin.z});
+    collider.setEnabled(true);
+  }
+
   /** Called after the physics origin moved by `delta`: keep active trunks where they stand. */
   rebase(): void {
-    for (const [trunk, collider] of this.active) collider.setTranslation(this.localCentre(trunk));
+    for (const [trunk, collider] of this.active) {
+      const f=this.down.get(trunk);
+      if(f && f.angle>=Math.PI/2)this.land(trunk,f);else collider.setTranslation(this.localCentre(trunk));
+    }
   }
 
   get stats(): TreeColliderStats {
@@ -128,6 +175,7 @@ export class TreeColliderField {
 
   /** Forget every collider without touching the (already freed) world. */
   dispose(): void {
+    for(const tree of this.down.keys())falls.delete(tree.source??tree);this.down.clear();
     this.tiles.clear(); this.cells.clear(); this.active.clear(); this.byHandle.clear(); this.pool.length = 0; this.known = 0;
   }
 
@@ -155,6 +203,9 @@ export class TreeColliderField {
   private release(trunk: SolidTrunk): void {
     const collider = this.active.get(trunk);
     if (!collider) return;
+    if(this.down.delete(trunk)){
+      changedTrees();falls.delete(trunk.source??trunk);collider.setRotation({x:0,y:0,z:0,w:1});
+    }
     this.active.delete(trunk);
     this.byHandle.delete(collider.handle);
     collider.setEnabled(false);
