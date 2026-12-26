@@ -194,8 +194,18 @@ export function fitLand(route: WorldRoute, mapped: Readonly<Record<string, LandC
     }
   }
   // What still stops short of the road it goes on to is led there: two roads of the map meet in a point, two drawn ones have widths and lie where there is room.
-  for (const end of looseEnds(route, Object.values(out), mapEnds(route, Object.values(mapped), roads), q => fit.place(q), 700)) {
-    if (!end.to) continue; const l: XZ[] = [[end.x - end.tx * 3, end.z - end.tz * 3], [end.x, end.z], end.to]; counts.joined++;
+  const mappedEnds = mapEnds(route, Object.values(mapped), roads);
+  // A second pass can reach a street that was itself short of a junction. For
+  // wider gaps require the continuation to be directly ahead on dry ground.
+  for (let pass = 0; pass < 2; pass++) for (const end of looseEnds(route, Object.values(out), mappedEnds, q => fit.place(q), 700)) {
+    let to = end.to;
+    if (!to && pass && end.gap <= 60) {
+      const at = (d: number): XZ => [end.x + d * end.tx, end.z + d * end.tz];
+      const target = at(end.gap + 2);
+      if (!dense([at(0), target], 2).some(wet)) to = target;
+    }
+    if (!to) continue;
+    const l: XZ[] = [[end.x - end.tx * 3, end.z - end.tz * 3], [end.x, end.z], to]; counts.joined++;
     for (let i = Math.floor((Math.min(...l.map(q => q[0])) - 24) / LAND_CELL_M); i <= Math.floor((Math.max(...l.map(q => q[0])) + 24) / LAND_CELL_M); i++) for (let j = Math.floor((Math.min(...l.map(q => q[1])) - 24) / LAND_CELL_M); j <= Math.floor((Math.max(...l.map(q => q[1])) + 24) / LAND_CELL_M); j++) {
       const cell = out[`${i},${j}`]; if (!cell) continue; const flat = pack(l, i * LAND_CELL_M, j * LAND_CELL_M); if (flat.length > 4) (cell.streets as unknown[]).push([end.paint[0], Math.round(end.paint[1] * 10), end.paint[2], flat]);
     }

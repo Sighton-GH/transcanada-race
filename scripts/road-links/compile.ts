@@ -449,6 +449,9 @@ function toStreet(end: P, streets: readonly Way[], reach: number): P | undefined
   let best: P | undefined, least = reach;
   for (const w of streets) for (let i = 1; i < w.p.length; i++) {
     const a = w.p[i - 1]!, b = w.p[i]!, dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((end.x - a.x) * dx + (end.z - a.z) * dz) / (dx * dx + dz * dz || 1))), mix = (m: number, n: number) => m + (n - m) * t, x = mix(a.x, b.x), z = mix(a.z, b.z), away = Math.hypot(end.x - x, end.z - z);
+    // A shortcut to a kerb may continue along or away from the road. Never double back
+    // into the carriageway when the mapped highway is narrower than the one drawn.
+    if (Math.sign(end.d) * (mix(a.d, b.d) - end.d) < -1) continue;
     if (away > 1 && away < least && mix(a.d, b.d) * end.d > 0) { least = away; best = { lat: mix(a.lat, b.lat), lon: mix(a.lon, b.lon), h: mix(a.h, b.h), x, z, s: mix(a.s, b.s), d: mix(a.d, b.d), node: -1 }; }
   }
   return best;
