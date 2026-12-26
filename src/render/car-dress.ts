@@ -1,3 +1,4 @@
+import {bladeOpening,DUCT_DEPTH} from './side-duct';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -105,13 +106,38 @@ export function dressSides(kit:CarKit,shape:CarShape,m:DressMaterials):void{
   if(grade>0){
    const door:Place[]=[[doorFront-.05,belt(doorFront)],[doorFront+.02,.56],[doorFront-.06,.30],[doorFront-.16,sill(0)+.075],[doorRear+.12,sill(0)+.075],[doorRear+.02,.36],[doorRear-.03,.60],[doorRear+.03,belt(doorRear)]];
    kit.seam('door-shutline',m.dark,view,door,.0065);
+   const rail=Array.from({length:25},(_,i):Place=>{
+    const t=i/24,z=door[7]![0]*(1-t)+door[0]![0]*t;
+    return [z,belt(z)+(belt(doorRear)-belt(door[7]![0]))*(1-t)+(belt(doorFront)-belt(door[0]![0]))*t];
+   });
+   kit.seam('door-shutline',m.dark,view,rail,.0065,.004,1);
    kit.panel('flush-door-release',design.front==='chrome'||design.lamp==='arc'?m.trim:m.gloss,view,[[doorRear+.10,.655],[doorRear+.27,.660],[doorRear+.27,.683],[doorRear+.10,.678]],.006,4,1);
   }
   // Skirt below the doors.
   kit.grid('side-skirt',m.carbon,2,grade===2?14:5,(u,v)=>{const z=rear+Rr+.03+(front-Rf-.03-(rear+Rr+.03))*u,p=shape.at(4,z);return kit.local(side*(p[0]-.012+[0,.040,.030][Math.round(v*2)]!),[.178,.128,.100][Math.round(v*2)]!,z);},()=>new Vector3(side,.3,0));
   const back=front-Rf,ahead=rear+Rr;
   switch(design.side){
-   case 'blade':patch('side-intake',m.dark,[[ahead+.05,.36],[ahead+.23,.33],[ahead+.33,.72],[ahead+.10,.76]]);if(grade>0)kit.wire('side-blade',m.trim,view,[[ahead+.24,.31],[ahead+.35,.735]],.010,.010);break;
+   case 'blade':{
+    // The throat follows the actual flank. Roll a raised lip back into
+    // the paint along all four edges, with no detached blade.
+    const throat:Quad=bladeOpening(ahead);
+    const mouth:Quad=[[ahead+.048,.34],[ahead+.222,.32],[ahead+.313,.701],[ahead+.094,.742]];
+    const insert=kit.panel('side-intake',m.dark,view,throat,.006,6,10)!;
+    insert.position.x-=side*DUCT_DEPTH;
+    for(let i=0;i<4;i++){
+     const j=(i+1)%4,n=i%2?10:6;
+     const edge=(q:Quad,k:number,u:number)=>q[i]![k]!*(1-u)+q[j]![k]!*u;
+     const lip=(u:number,v:number)=>{
+      const t=v===.5?.65:v,lift=v===0?.006:v===1?.001:.014;
+      const at=(k:number)=>edge(throat,k,u)*(1-t)+edge(mouth,k,u)*t;
+      const point=kit.on(view,at(0),at(1),lift)!;
+      if(v===0)point.x-=side*DUCT_DEPTH;
+      return point;
+     };
+     kit.grid('intake-surround',i===1?m.trim:m.carbon,2,n,lip,()=>new Vector3(side,0,0));
+    }
+    break;
+   }
    case 'louvres':for(let i=0;i<(grade===0?2:4);i++){const z=back-.05-i*.055;patch('wing-louvre',m.dark,[[z-.030,.40+i*.02],[z,.40+i*.02],[z-.02,.70],[z-.05,.70]]);}patch('side-intake',m.dark,[[ahead+.03,.34],[ahead+.30,.30],[ahead+.20,.70],[ahead+.05,.74]]);if(grade>0)kit.wire('side-blade',m.carbon,view,[[ahead+.31,.29],[ahead+.205,.71]],.012,.010);break;
    case 'channel':patch('side-channel',m.dark,[[ahead+.04,.32],[back-.10,.42],[back-.10,.455],[ahead+.04,.47]]);break;
    case 'sweep':if(grade>0)kit.wire('side-sweep',m.trim,view,Array.from({length:9},(_,i)=>{const t=i/8;return[back-.06-(back-ahead-.16)*t,.36+.25*t*t*t+.02*Math.sin(t*Math.PI)] as const;}),.006,.007,2);patch('side-intake',m.dark,[[ahead+.04,.52],[ahead+.17,.50],[ahead+.13,.70],[ahead+.04,.73]]);break;
@@ -161,10 +187,10 @@ export function buildMirrors(kit:CarKit,shape:CarShape,m:DressMaterials):Record<
   const root=shape.width(z)*.90,y=shape.crest(z),out=shape.half+.075,height=Math.max(y+.105,def.heightM*.76),centre=new Vector3(side*out,height-kit.cog,z-.02),depth=.17;
   kit.tube('mirror-arm',[kit.local(side*root,y-.02,z+.05),kit.local(side*(root+.07),y+.05,z+.03),kit.local(side*(out-.03),height-.035,z+.02)],.012,m.gloss);
   // Rounded shell, blunt at the glass and tapering forward.
-  const shell=(name:string,finish:PBRMaterial,from:number,to:number,grow:number)=>kit.grid(name,finish,[3,4,8][grade]!,[6,8,16][grade]!,(u,v)=>{const a=(from+(to-from)*u)*Math.PI,k=Math.sqrt(Math.max(0,1-(v*.985)**2.2)),c=Math.cos(a),s=Math.sin(a),rx=(.112+grow)*Math.sign(c)*Math.abs(c)**.75,ry=(.060+grow)*Math.sign(s)*Math.abs(s)**.75;return new Vector3(centre.x+rx*k+side*.0,centre.y+ry*k,centre.z+v*depth);},(u)=>{const a=(from+(to-from)*u)*Math.PI;return new Vector3(Math.cos(a),Math.sin(a)*1.4,.2);});
+  const shell=(name:string,finish:PBRMaterial,from:number,to:number,grow:number)=>kit.grid(name,finish,[3,4,8][grade]!,[6,8,16][grade]!,(u,v)=>{const a=(from+(to-from)*u)*Math.PI,k=Math.sqrt(Math.max(0,1-v**2.2)),c=Math.cos(a),s=Math.sin(a),rx=(.112+grow)*Math.sign(c)*Math.abs(c)**.75,ry=(.060+grow)*Math.sign(s)*Math.abs(s)**.75;return new Vector3(centre.x+rx*k+side*.0,centre.y+ry*k,centre.z+v*depth);},(u)=>{const a=(from+(to-from)*u)*Math.PI;return new Vector3(Math.cos(a),Math.sin(a)*1.4,.2);});
   shell('mirror-shell',m.paint,0,1,0);shell('mirror-shell-under',m.gloss,1,2,0);
   // Dark frame round the glass.
-  kit.grid('mirror-bezel',m.gloss,1,[8,10,20][grade]!,(u,v)=>{const a=u*Math.PI*2,c=Math.cos(a),s=Math.sin(a),k=v===0?1:.80;return new Vector3(centre.x+.112*k*Math.sign(c)*Math.abs(c)**.75,centre.y+.060*k*Math.sign(s)*Math.abs(s)**.75,centre.z+(v===0?0:.010));},()=>new Vector3(0,0,-1));
+  kit.grid('mirror-bezel',m.gloss,1,[12,16,32][grade]!,(u,v)=>{const a=u*Math.PI*2,c=Math.cos(a),s=Math.sin(a),k=v===0?1:.80;return new Vector3(centre.x+.112*k*Math.sign(c)*Math.abs(c)**.75,centre.y+.060*k*Math.sign(s)*Math.abs(s)**.75,centre.z+(v===0?0:.010));},()=>new Vector3(0,0,-1));
   if(grade>0)kit.box('mirror-repeater',[.09,.008,.010],[side*(out+.01),height-.002,z+.115],m.signal,{turn:[0,side*.5,0]});
   result[side]=new Vector3(centre.x,centre.y,centre.z+.004);
  }

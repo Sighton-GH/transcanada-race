@@ -22,6 +22,10 @@ The zero-pipeline result covers a measured interval of one clear summer drive. U
 
 Chromium software rendering can still interrupt a drive or report a WebGL device timeout under high load. Confirm on real hardware whether the stall guard fires on a camera change, and compare graphics API, quality and the frame timings immediately before the pause.
 
+## Vehicle art review remains open
+
+The Atlas front wheel still shows a thin crescent beyond the brake disc. Inspect the arch returns and steering clearance from below before changing that space. The recessed Atlas intake needs a moving inspection. Check the roof, seat, shoulder belts and pedals across all shapes. Rival helmets have individual panel layouts. Check readability at speed. Moving traffic, full-field timing, hardware WebGPU and route-wide visual acceptance remain open.
+
 ## Race and Freeplay — hardware and long drives
 
 The mode rules in [Status](STATUS.md) supersede older descriptions of free drives and autopilot below. Check the map on physical phones and a controller, including pinch, the town list, the slider and returning to the road. Time jumps over a real network and repeat police changes during a long drive. The local Chromium check used software graphics, emulated touch and a simulated gamepad. It did not measure live download times or sustained play on those devices.

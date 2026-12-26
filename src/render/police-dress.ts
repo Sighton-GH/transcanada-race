@@ -9,7 +9,7 @@ import type {VehicleDefinition} from '../vehicles/types';
 /** Number of the car on its roof and wings, by its kind. */
 const NUMBERS:Record<string,string>={'police-sedan':'27','police-electric':'41','police-interceptor':'08'};
 /**
- * What makes an ordinary car a Waypoint patrol car: white doors, a stripe with the invented force's name, numbers, a light bar
+ * What makes an ordinary car an Aca Police patrol car: white doors, a stripe with the invented force's name, numbers, a light bar
  * with blue and red lamps, a push bar and an aerial. No real force's colours, crest or lettering. Gives back the flashing lamps.
  */
 export function dressPolice(kit:CarKit,def:VehicleDefinition,model:RoadCar,built:RoadBuild,m:RoadMaterials&{blue:PBRMaterial;red:PBRMaterial}):Mesh[]{
@@ -23,16 +23,14 @@ export function dressPolice(kit:CarKit,def:VehicleDefinition,model:RoadCar,built
   const line=(z:number,lift=0):Place=>[z,belt-.235+lift+Math.max(0,-z-.6)*.045],band=(low:number,high:number,mat:PBRMaterial,name:string)=>kit.patch(name,mat,side,simple?5:18,1,(u,v)=>{const z=-L*.455+(axle-.30+L*.455)*u;return line(z,low+(high-low)*v);},.009);
   band(0,.052,m.stripe??m.blue,'police-stripe');band(-.022,-.010,m.trim,'police-stripe');
   if(!simple){
-   // The name in one bold line over both doors, under the stripe, where no handle cuts it: to be read from another lane.
-   kit.word('police-name',m.dark,side,'WAYPOINT PATROL',[(front+rear)/2-.01,belt-.352],.118,.0125,.25);
+   // The name in one bold line on the front door, under the stripe, where no handle cuts it: to be read from another lane.
+   kit.word('police-name',m.dark,side,'ACA POLICE',[(front+model.doors[0]!*L)/2,belt-.352],.085,.0125,.18);
    kit.word('police-number',ink,side,number,[-L*.385,belt-.12],.10,.0125,.17);
-   // An invented sign: a waypoint, an arrowhead in a ring.
-   const at:Place=[front-.17,belt-.115],k=.72;kit.patch('police-sign',m.dark,side,16,1,(u,v)=>{const a=u*Math.PI*2,r=.105*k*(.80+.20*v);return[at[0]+Math.sin(a)*r,at[1]+Math.cos(a)*r];},.0125);
-   kit.patch('police-sign',m.stripe??m.blue,side,2,3,(u,v)=>[at[0]+(u-.5)*.115*k*v,at[1]+k*(.062-.125*v+(1-Math.abs(2*u-1))*.040*v)],.0125);
+   kit.word('police-sign',m.stripe??m.blue,side,'*',[(rear+model.doors[0]!*L)/2,belt-.37],.15,.0125,.11);
   }
  }
  if(!simple){
-  kit.word('police-name',ink,'rear','WAYPOINT PATROL',[0,belt-.395],.072,.010,.24);
+  kit.word('police-name',ink,'rear','ACA POLICE',[0,belt-.395],.072,.010,.24);
   // The number on the roof, for the helicopter.
   kit.word('police-roof-number',ink,'top',number,[0,roof.z-.95],.42,.006,.17);
  }

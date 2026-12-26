@@ -71,3 +71,21 @@ A final material audit found that the live display assigned an emissive texture 
 `tools/art/render_vehicle_inspection.py` reads exported real Babylon vertices, indices, transformed normals and material parameters and renders a neutral offline inspection using Blender. It keeps metre scale, omits invented scenery, preserves opaque back-face culling, and labels outputs `offline-mesh-inspection`. It deliberately does not synthesize the canvas instrument texture or pretend to reproduce Babylon's shaders. `tools/art/render_vehicle_set.py` limits bulk inspection to two CPU processes with two threads each. Current family captures use JPEG directly from Blender to keep diagnostic files compact; earlier negative captures remain in their original PNG format. These images can expose modelling problems, but the final car review still requires actual browser front/rear/side, cockpit, wheel, damage and weather captures for every model.
 
 The repo was reconstructed after two execution-environment resets. Lost unpublished images and logs are not claimed as retained evidence. Small source blobs were preserved on GitHub before expensive visual inspection, with the parent developer responsible for coherent commits and refs.
+
+## Fixed vehicle views (G06, G11, G22)
+
+Run the slow WebGL2 comparison from the repository root after installing Chromium for Playwright.
+
+```sh
+node scripts/visual-audit.mjs --vehicle atlas-v16 --size 620x350 --views driver,door --compare --out test-results/vehicle
+```
+
+The two original reference renders use software Chromium, neutral lighting and the detailed Atlas builder. Set `TCR_CHROMIUM_PATH` to use a system Chromium. The comparison fails if over 0.2% of pixels change by more than 16 levels on any RGB channel. Inspect the saved image before accepting any replacement reference. This checks the close vehicle model independently of gameplay lighting, reflections and motion.
+
+Omit `--compare` and `--views` to render twelve azimuths, low, top, underside and three detail views. Use `--level 0`, `--level 2` or `--level 5` for builder detail and `--model` for the zero-based road model variant. The close cameras are framed for the Atlas. Other dimensions can put details outside the crop.
+
+### Fleet and route inspections
+
+Run `node scripts/visual-audit.mjs --fleet --size 192x108 --out test-results/fleet` for the orbit, detail and state sheets. Use `--only atlas-v16` for one model. For a driver cutaway use `--vehicle atlas-v16 --views helmet,profile,neck,seated,hands,suit,driver --size 620x350` instead of the fleet option. Cutaways deliberately omit surrounding parts. Compare with the normal driver view.
+
+After a build, `node scripts/drive-audit.mjs test-results/drive` uses a local intercepted diagnostics page for a scripted renderer benchmark with 15 rivals and 64 traffic vehicles. Set GAME_ROOT to another built checkout for comparison. Set WORLD=1 for route sheets instead, optionally with KM=0.12,196,723.67. The captures use software WebGL2. These tools require Chromium via Playwright or TCR_CHROMIUM_PATH.

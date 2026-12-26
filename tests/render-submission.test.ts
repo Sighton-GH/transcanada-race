@@ -102,7 +102,7 @@ describe('renderer admission covers cosmetic uploads', () => {
     expect(h.uploadCount()).toBe(0); expect(h.draw).not.toHaveBeenCalled();
     expect(h.gl.clientWaitSync).toHaveBeenCalledTimes(6);
     h.signal(true); expect(h.renderer.render(112)).toBe(true);
-    expect(h.playerUpdate).toHaveBeenCalledExactlyOnceWith(latest, false);
+    expect(h.playerUpdate).toHaveBeenCalledExactlyOnceWith(latest, false, defaultSettings().reducedMotion);
     expect(h.worldUpdate.mock.calls[0]![0]).toBe(latestCampaign.elapsedS);
     expect(h.weatherUpdate).toHaveBeenCalledOnce(); expect(h.draw).toHaveBeenCalledOnce();
     expect(h.playerUpdate.mock.invocationCallOrder[0]).toBeLessThan(h.draw.mock.invocationCallOrder[0]!);

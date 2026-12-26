@@ -27,10 +27,22 @@ export function buildRoadCar(kit:CarKit,def:VehicleDefinition,model:RoadCar,m:Ro
  kit.onSkin(roof&&!simple?joinSurfaces([data,{positions:[...roof.getVerticesData(VertexBuffer.PositionKind)!],indices:[...roof.getIndices()!],uvs:[]}]):data);
  // Dark inside of the wheel arches.
  for(const [i,axle] of shape.axles.entries())for(const side of [-1,1]){
-  const r=wheelArchRadius(own,i===0)+.03,inner=W-.34,columns=simple?6:10;
-  const at=(u:number,x:number)=>{const a=(-.12+1.24*u)*Math.PI,z=axle+Math.cos(a)*r;return kit.local(side*x,Math.min(Math.max(shape.sill(z)+.01,R+Math.sin(a)*r),shape.topAt(x,z)-.012),z);};
-  kit.grid('wheel-well',m.dark,1,columns,(u,v)=>at(u,v===0?shape.sideX(R+Math.sin((-.12+1.24*u)*Math.PI)*r*.9,axle+Math.cos((-.12+1.24*u)*Math.PI)*r)-.02:inner),u=>{const a=(-.12+1.24*u)*Math.PI;return new Vector3(0,-Math.sin(a),-Math.cos(a));});
-  kit.grid('wheel-well-wall',m.dark,1,columns,(u,v)=>v===0?at(u,inner):kit.local(side*inner,R*.7,axle),()=>new Vector3(side,0,0));
+  // Use the same angular stations, lip inset and floor width as CarShape.build.
+  // An independently sampled wider drum leaves a sightline behind the arch.
+  const r=wheelArchRadius(own,i===0),inner=i===0?.50:.60,columns=simple?5:9;
+  const rim=(u:number)=>{
+   const a=u*Math.PI,z=axle+Math.cos(a)*r;
+   const [x,y,depth]=shape.at(shape.downTo(R+Math.sin(a)*r,z),z);
+   return kit.local(side*(x-.022),y-.002,depth);
+  };
+  const innerRim=(u:number)=>{const p=rim(u);p.x=side*inner;return p;};
+  const floor=(p:Vector3)=>kit.local(p.x,shape.sill(p.z)-.012,p.z);
+  kit.grid('wheel-well',m.dark,1,columns,(u,v)=>v?innerRim(u):rim(u),
+   u=>new Vector3(0,-Math.sin(u*Math.PI),-Math.cos(u*Math.PI)));
+  kit.grid('wheel-well-wall',m.dark,1,columns,(u,v)=>v?floor(innerRim(u)):innerRim(u),()=>new Vector3(side,0,0));
+  for(const end of [0,1])kit.grid('wheel-well-return',m.dark,1,1,(u,v)=>{
+   const p=u?innerRim(end):rim(end);return v?floor(p):p;
+  },()=>new Vector3(0,0,end?1:-1));
  }
  front();rear();sides();
  const back=model.rows===1?(model.doors[0]!-.03)*L:Math.max(c.end*L+.12,c.sideEnd*L-(design.bed?-.02:.10));
@@ -107,9 +119,10 @@ export function buildRoadCar(kit:CarKit,def:VehicleDefinition,model:RoadCar,m:Ro
     const cuts=[start,...model.doors.map(d=>d*L)],end=cuts.at(-1)!;
     for(let i=0;i<cuts.length;i++){
      const z=cuts[i]!,nearRear=z<rearAxle+Rr+.10;
+     // Follow the rolled shoulder and lower tuck. Long chords cut through the door.
      // The last door is cut round the rear wheel.
      const path:Place[]=nearRear?[[z,belt(z)],[z+.01,R+Rr+.10],[z+.10,R+Rr*.55],[rearAxle+Rr+.09,R+.02],[rearAxle+Rr+.11,low(0)]]:[[z,belt(z)],[z+(i===0?.03:0),shape.waist(z)],[z,low(0)]];
-     kit.seam('door-shutline',m.dark,view,path,.007,over,3);
+     kit.seam('door-shutline',m.dark,view,path,.007,over,10);
     }
     kit.seam('sill-shutline',m.dark,view,[[start,low(0)],[Math.max(end,rearAxle+Rr+.11),low(0)]],.006,over,6);
     // Handles at the back edge of each door.

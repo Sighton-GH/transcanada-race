@@ -27,14 +27,14 @@ function aircraftNodes(scene:Scene,root:TransformNode):AircraftNodes{
  return{rotor:node('main-rotor-spin',0,1.95,0),tailRotor:node('tail-rotor-spin',0,.62,-6.86),lamp:node('search-light',-.34,-1.02,1.35)};
 }
 /**
- * Original fictional Waypoint observation aircraft: a light helicopter with a glazed nose, engine deck, tail boom, shrouded
+ * Original fictional Aca Police observation aircraft: a light helicopter with a glazed nose, engine deck, tail boom, shrouded
  * tail rotor, skids and a search light under its nose. No maker's design and no real force's livery. Built part by part here;
  * the game draws them as one mesh.
  */
 export function buildHelicopter(scene:Scene):AircraftNodes&{root:TransformNode;meshes:Mesh[];materials:PBRMaterial[]}{
   const root=new TransformNode('waypoint-observation-aircraft',scene),kit=new CarKit(scene,root,0,2),materials:PBRMaterial[]=[],{rotor,tailRotor,lamp}=aircraftNodes(scene,root);
   const mat=(name:string,color:string,metallic=.2,roughness=.4)=>{const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.metallic=metallic;m.roughness=roughness;materials.push(m);return m;};
-  const paint=mat('waypoint-airframe','#dfe4e1',.15,.26),livery=mat('airframe-livery','#17556d',.3,.3),trim=mat('airframe-trim','#12181c',.2,.5),glass=mat('airframe-glazing','#070c10',.1,.06),metal=mat('airframe-metal','#6d777b',.8,.36),rubber=mat('rotor-composite','#191d20',.1,.6),
+  const paint=mat('waypoint-airframe','#dfe4e1',.15,.26),livery=mat('airframe-livery','#1f6f8c',.3,.3),trim=mat('airframe-trim','#12181c',.2,.5),glass=mat('airframe-glazing','#070c10',.1,.06),metal=mat('airframe-metal','#6d777b',.8,.36),rubber=mat('rotor-composite','#191d20',.1,.6),
    red=mat('airframe-red-lamp','#a01410',.1,.2),green=mat('airframe-green-lamp','#12803a',.1,.2);red.emissiveColor.set(1.4,.05,.03);green.emissiveColor.set(.05,1.2,.25);
   const strobe=mat('airframe-strobe','#8c1510',.1,.2),lens=mat('search-light-lens','#dfe6e8',.3,.1);
   const hull=(name:string,m:PBRMaterial,sections:readonly Section[],corner=6)=>kit.surface(name,hullSurface(sections,0,{corner}),m);
@@ -51,7 +51,7 @@ export function buildHelicopter(scene:Scene):AircraftNodes&{root:TransformNode;m
    for(const z of [.56,-.72])kit.panel('door-handle',metal,side,[[z,-.27],[z+.18,-.27],[z+.18,-.235],[z,-.235]],.02,2,1);
    // Stripe that rises along the cabin into the boom, and the invented force's name.
    kit.patch('airframe-livery',livery,side,22,3,(u,v)=>[-2.6+4.6*u,-.40+.10*(1-u)**2*2.6+.15*(v-.5)*(1.15-.5*u)],.024);
-   word('WAYPOINT',s,-.10,-.52,.13,trim);
+   word('ACA POLICE',s,-.15,-.52,.125,trim);word('*',s,1.02,-.54,.14,livery);
   }
   // Engine deck with intakes and exhaust, and the fairing round the mast.
   hull('engine-fairing',paint,[{z:-2.35,half:.20,low:.55,top:.86,round:.14,edge:true},{z:-1.65,half:.42,low:.60,top:1.20,round:.26},{z:-.70,half:.52,low:.70,top:1.38,round:.30},{z:.15,half:.44,low:.70,top:1.30,round:.28},{z:.62,half:.24,low:.72,top:1.02,round:.18}]);
