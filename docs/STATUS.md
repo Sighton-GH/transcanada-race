@@ -4,11 +4,13 @@
 
 ## Joined for release, 26 December 2026
 
-G08, G09, G12, G16, G24, G31. Joins `codex/speed-and-camera` (6cb2b9b) and `codex/race-and-freeplay` (ed5da8c) on main f7cb7c7, with three more changes.
+G08, G09, G12, G16, G24, G31. Joins `codex/speed-and-camera` (6cb2b9b) and `codex/race-and-freeplay` (ed5da8c) on main f7cb7c7, with these changes.
 
 - **Clear roads:** lamps, poles, fences, wires, parked cars and trees stand clear of every road (`src/world/clear-of-pavement.ts`, `tests/route-audit.test.ts`).
 - **Snow:** falling snow leaves the view clear at speed, and falls only in snowy weather, at Christmas too. It follows the season picked in Pause (`drawnWeather` in `src/race/drive-look.ts`).
 - **Why a drive stopped:** a freeze, a road that does not load, a lost graphics card and an error say what happened, with details to copy (`src/app/stop-report.ts`). It names a cause only where the evidence shows one. A page cannot see a memory clean-up, so that is never named. Nothing is stored or sent.
+- **Freeplay traffic:** a drive begins with traffic already on the road, as a race does, and so does the place that a map jump lands on.
+- **New tests:** whole drives through keys, buttons, crashes, arrests, every start answer and old saves, and the real picture code on every graphics level.
 - The test that takes the wheel back in the driver's seat ran in a Race, where the autopilot key now does nothing, so it proved nothing. It runs in Freeplay and checks each view.
 
 Frame work before (9337d5b, the game of f7cb7c7) and after, one run each on the same four-CPU machine with `scripts/speed-drive`, km 60, Extreme at 2560 x 1440, WebGPU, 12 s. No graphics card draws here, so these are the page's own times.
