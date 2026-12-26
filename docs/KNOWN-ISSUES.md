@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Vehicle art review remains open
+
+The Atlas front wheel still shows a thin crescent beyond the brake disc. Inspect the arch returns and steering clearance from below before changing that space. The intake surround stands above the original body skin. Check the roof, seat, shoulder belts and pedals across all shapes. Rival colours track paint but helmet patterns still share the same ridge. Moving traffic, full-field timing, hardware WebGPU and route-wide visual acceptance remain open.
+
 ## Race and Freeplay — hardware and long drives
 
 The mode rules in [Status](STATUS.md) supersede older descriptions of free drives and autopilot below. Check the map on physical phones and a controller, including pinch, the town list, the slider and returning to the road. Time jumps over a real network and repeat police changes during a long drive. The local Chromium check used software graphics, emulated touch and a simulated gamepad. It did not measure live download times or sustained play on those devices.

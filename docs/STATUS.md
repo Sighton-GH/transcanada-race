@@ -2,6 +2,10 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Aca Police and driver art
+
+G06, G11, G22. Aca Police uses an original twin-peak shield and teal stripe. The player, road drivers and motorcycle rider use a ring-built helmet with inset visor facets. Player gestures follow steering and braking unless reduced motion is on. The fixed vehicle comparison is documented in VEHICLE-ART.md. Development evidence covers isolated WebGL2 views only.
+
 ## Race and Freeplay, 26 December 2026
 
 G08, G09, G11, G12, G17, G24 and G31. Choose Race to drive against 15 rivals with fictional police. Choose Freeplay to use autopilot or jump from Pause, with police and 15 rivals independently optional. The owner confirmed the optional field. Freeplay stays unranked even with rivals. Both modes offer Season in Pause. Christmas holds it at Winter. The [player guide](../README.md#choose-a-drive) and [map controls](MINIMAP.md) cover the choices.

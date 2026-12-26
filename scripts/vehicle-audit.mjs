@@ -1,11 +1,11 @@
 /* global window */
 import {build} from 'esbuild';
 import {chromium} from '@playwright/test';
-import {mkdirSync,writeFileSync} from 'node:fs';
+import {mkdirSync,writeFileSync,readFileSync} from 'node:fs';
 import {join} from 'node:path';
 
 /** Render the actual vehicle builders without world occlusion or menu motion. */
-export async function inspectVehicle(out,id,width,height,level,views,model=0){
+export async function inspectVehicle(out,id,width,height,level,views,model=0,compare=false){
  mkdirSync(out,{recursive:true});
  const bundle=await build({bundle:true,write:false,stdin:{resolveDir:process.cwd(),contents:`
  import {Engine,Scene,FreeCamera,Vector3,HemisphericLight,DirectionalLight,Color3,Color4} from '@babylonjs/core';
@@ -43,7 +43,29 @@ export async function inspectVehicle(out,id,width,height,level,views,model=0){
   console.log(id,await page.evaluate(args=>window.prepare(...args),[id,level,model]),'triangles');
   for(const view of views){
    const png=await page.evaluate(v=>window.shot(v),view);
-   writeFileSync(join(out,id+'-'+model+'-'+view+'.png'),Buffer.from(png.split(',')[1],'base64'));
+   const file=id+'-'+model+'-'+view+'.png';
+   writeFileSync(join(out,file),Buffer.from(png.split(',')[1],'base64'));
+   if(compare){
+    const reference='data:image/png;base64,'+readFileSync(join('tests/vehicle-views',file)).toString('base64');
+    const fraction=await page.evaluate(async urls=>{
+     const pixels=await Promise.all(urls.map(async url=>{
+      const img=new window.Image();img.src=url;await img.decode();
+      const canvas=window.document.createElement('canvas');
+      canvas.width=img.width;canvas.height=img.height;
+      const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+      return ctx.getImageData(0,0,img.width,img.height);
+     }));
+     const [a,b]=pixels;
+     if(a.width!==b.width||a.height!==b.height)throw new Error('Reference dimensions differ');
+     let changed=0;
+     for(let i=0;i<a.data.length;i+=4){
+      for(let j=i;j<i+3;j++)if(Math.abs(a.data[j]-b.data[j])>16){changed++;break;}
+     }
+     return changed/(a.width*a.height);
+    },[reference,png]);
+    if(fraction>.002)throw new Error(file+' changed '+(fraction*100).toFixed(3)+'% of pixels');
+    console.log(file,'changed fraction',fraction);
+   }
   }
  }finally{await browser.close();}
 }

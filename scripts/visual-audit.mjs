@@ -33,7 +33,7 @@ const out = resolve(option('out', 'visual-audit')), quality = option('quality', 
 const [width, height] = option('size', '1280x720').split('x').map(Number);
 if(has("vehicle")){
  const {inspectVehicle}=await import("./vehicle-audit.mjs");
- await inspectVehicle(out,option("vehicle"),width,height,Number(option("level",5)),option("views","0,1,2,3,4,5,6,7,8,9,10,11,low,top,under,driver,door,wheel").split(","),Number(option("model",0)));
+ await inspectVehicle(out,option("vehicle"),width,height,Number(option("level",5)),option("views","0,1,2,3,4,5,6,7,8,9,10,11,low,top,under,driver,door,wheel").split(","),Number(option("model",0)),has("compare"));
  process.exit(0);
 }
 
