@@ -25,6 +25,7 @@ import type { PhysicsWorld } from './physics-world';
 import { localTreeWater, placeTileTrees, trunkFor, vegetationForRoute } from '../render/roadside-trees';
 import { SurfaceSampler } from '../world/surface-sampler';
 import type { SolidTrunk } from './tree-colliders';
+import { solidLand } from '../world/solid-land';
 import { loadOsmRoadside, type OsmRoadside } from '../world/osm-roadside';
 import { HOPE_HIGHWAY_1_OSM_ROADSIDE } from '../world/generated/hope-highway-1-osm-roadside';
 import { OSM_ROADSIDE_BY_ROUTE } from '../world/osm-roadside-routes';
@@ -781,6 +782,11 @@ export class WorldStreamingPilot {
               treeField.addTile(tile.id, trunks);
               cleanups.push(() => treeField.removeTile(tile.id));
             }
+            const landField = (physics as Partial<PhysicsWorld>).land, ground = leases.find(lease => lease.kind === 'terrain')?.mesh;
+            if (landField && ground?.solidLand) {
+              landField.addTile(tile.id, ground.forest, ground.solidLand);
+              cleanups.push(() => landField.removeTile(tile.id));
+            }
             committedSurfaces.push(...leases);
             meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
             committedTileIds.add(tile.id);
@@ -945,6 +951,8 @@ export class WorldStreamingPilot {
             placeTerrainSigns(route, leases);
             trunks = plantTerrainTrees(route, leases, grading, osm, buildings);
           }
+          // Last of all: an index by place holds only while nothing moves.
+          for (const lease of leases) if (lease.kind === 'terrain') { const { forest, solids } = lease.mesh; lease.mesh = { ...lease.mesh, solids: undefined, solidLand: solidLand(forest, solids?.close, solids?.things) }; }
           startupMark?.(`tile:${tile.id}:mesh:end`);
           let residentBytes = leases.reduce((sum, lease) => sum + lease.accountedBytes, 0);
           if (!Number.isSafeInteger(residentBytes) || residentBytes < 1 || residentBytes > context.maximumResidentBytes) throw new Error('Streaming pilot tile exceeds its installed byte accounting bound');

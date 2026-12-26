@@ -16,6 +16,7 @@ import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import {globals,toGlsl,toWgsl} from './shader-dialect';
 import {TREE_SHEET,TREE_TABLE} from '../generated/trees';
 import {habitOf,type ForestSpecies} from '../../world/forest-mix';
+import {CLOSE_RISE} from './close-reach';
 
 /** What all trees are drawn with this frame. */
 export interface ForestState {
@@ -24,6 +25,8 @@ export interface ForestState {
  vergeReachM:number;
  /** How far off grass is drawn blade by blade, metres (0: nowhere). */
  bladeReachM:number;
+ /** Where the solid trees that only stand near the camera begin to rise from the ground, metres (close-trees.ts). */
+ closeReachM:number;
  /** Trees nearer than this are drawn as near models, metres (0: none are). */
  nearReachM:number;timeS:number;/** Wind, 0..1. */windy:number;
  /** Height of the snow line above sea level, metres; and 1 where snow lies everywhere. */
@@ -40,7 +43,7 @@ const ATTRIBUTES:Readonly<Record<ForestForm,Readonly<Record<string,string>>>>={
  // Width, height, picture (1-based, negative: mirrored), and corner (0..3) plus the tree's own number (0..1).
  far:{treeSize:'vec4',treeLook:'vec4',treeTone:'vec4'},
  verge:{treeSize:'vec4',treeLook:'vec4',treeTone:'vec4'},
- // Place on the picture, and on each tree: bough picture, own number, nothing, nothing. `treePart`: leaf or bark, shade, sway, bark kind.
+ // Place on the picture, and on each tree: bough picture, own number, height, 1 where it only stands near the camera. `treePart`: leaf or bark, shade, sway, bark kind.
  near:{treeAt:'vec2',treePart:'vec4',treeSpot:'vec4',treeLook:'vec4',treeTone:'vec4'},
  // On each blade: side (-1..1), height up the blade (0..1), its own number and the way it is turned (0..1). On each clump: own number and height, metres; its colour; `treeTone` as above.
  blade:{bladeAt:'vec4',treeSpot:'vec4',treeLook:'vec4',treeTone:'vec4'},
@@ -72,12 +75,16 @@ const cardVertex=(columns:number,rows:number,sway:string,reach:string)=>`
  outTrSide=vec4(trRight.x*trMirror,trRight.z*trMirror,trUp,trFar/${reach});outTrPart=vec4(1.,1.,trOwn,0.);
 }
 `;
-export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('treeSize.y')),
+/** How far a tree that only stands near the camera has risen out of the ground, 0..1. */
+const RISEN=(which:string)=>`float trGrown=1.;if(${which}){trGrown=1.-smoothstep(treeEdge.z*${CLOSE_RISE},treeEdge.z,trFar);}`;
+/** A card of less than no width belongs to such a tree. */
+export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('treeSize.y')).replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*treeSize.y*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
  /** Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
  VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.').replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
 export const NEAR_VERTEX=`
 {
  vec3 trFoot=finalWorld[3].xyz;vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;
+ ${RISEN('treeSpot.w>.5')}worldPos=vec4(trFoot+(worldPos.xyz-trFoot)*trGrown,1.);
  float trOwn=treeSpot.y;float trRow=floor(treeSpot.x/${nearColumns}.+.001);float trColumn=treeSpot.x-trRow*${nearColumns}.;
  float trWave=treeState.y*1.3+trOwn*43.;float trLift=max(0.,worldPos.y-trFoot.y);
  float trBend=(sin(trWave)+.5*sin(treeState.y*2.9+trOwn*91.))*.006*treeState.z*trLift;
@@ -241,7 +248,7 @@ export class ForestPlugin extends MaterialPluginBase {
  override isReadyForSubMesh():boolean{return this.sheets.every(t=>!!t?.isReady());}
  override getUniforms(){const text=FOREST_UNIFORMS.map(n=>`uniform vec4 ${n};`).join('\n')+'\n';return {ubo:FOREST_UNIFORMS.map(name=>({name,size:4,type:'vec4'})),vertex:text,fragment:text};}
  override bindForSubMesh(u:UniformBuffer):void{
-  const s=this.state,[colour,shape]=this.sheets;u.updateFloat4('treeState',s.nearReachM,s.timeS%3600,s.windy,s.vergeReachM);u.updateFloat4('treeSnow',Math.max(-1e4,s.snowLineM),s.snowAll,s.lean.x,s.lean.z);u.updateFloat4('treeCar',s.car.x,s.car.y,s.car.z,s.clear);u.updateFloat4('treeEdge',s.smooth?1:0,s.bladeReachM,0,0);
+  const s=this.state,[colour,shape]=this.sheets;u.updateFloat4('treeState',s.nearReachM,s.timeS%3600,s.windy,s.vergeReachM);u.updateFloat4('treeSnow',Math.max(-1e4,s.snowLineM),s.snowAll,s.lean.x,s.lean.z);u.updateFloat4('treeCar',s.car.x,s.car.y,s.car.z,s.clear);u.updateFloat4('treeEdge',s.smooth?1:0,s.bladeReachM,Math.max(1,s.closeReachM),0);
   if(colour)u.setTexture('treeColour',colour);if(shape)u.setTexture('treeShape',shape);
  }
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{

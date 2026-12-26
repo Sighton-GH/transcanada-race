@@ -22,6 +22,7 @@ import { nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
 import type { WorldRoute } from '../world/route';
 import { planeCoordinates, waterCrossingsFor, waterPlane } from '../world/water-crossings';
 import { SurfaceSampler } from '../world/surface-sampler';
+import { moveThings } from '../world/solid-land';
 
 /** Land that no roadside tree stands on, whatever its stretch of road is planted with. */
 const OPEN: ReadonlySet<number> = new Set([LAND.water, LAND.street, LAND.rail, LAND.field, LAND.pasture, LAND.vineyard, LAND.greenhouses, LAND.parking, LAND.pitch, LAND.railyard, LAND.airfield, LAND.glacier]);
@@ -264,7 +265,9 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
   terrain.mesh.things = buildThings({ cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7),
     toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
     highwayLamps: highwayLamps(route, interval), highwayPoles: highwayPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM) });
+  const close: number[] = [];
   terrain.mesh.cards = scatterLand({
+    close,
     use, region, sampler, anchor: terrain.anchor, bounds,
     beyondVerge: (x, z) => near(x, z).beyond,
     taken,
@@ -272,4 +275,7 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY, sea?.(x, z)); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
   });
+  // In the section's frame, and indexed by place when the tile has been moved to where it stands (world-streaming-pilot.ts).
+  const { solids } = terrain.mesh.things, { anchor } = terrain;
+  terrain.mesh.solids = { close: Float32Array.from(close), things: moveThings(solids, (x, y, z) => ({ x: x + anchor.x, y: y + anchor.y, z: z + anchor.z })) };
 }

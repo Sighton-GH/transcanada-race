@@ -17,11 +17,14 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import { CARD, type LandCardPart } from '../world/land-scatter';
 import type { SceneryLook } from './scenery-look';
+import { CLOSE_TREES_M } from './look/close-reach';
 
 export const CARD_ATTRIBUTES = ['cardShape', 'cardKind'] as const;
 /** A layer is twice as wide as it is high. */
 export const CARD_LAYER_PX = 256, CARD_LAYER_PX_SMALL = 128;
 
+/** Nearer than this the trees of a card stand for themselves (look/close-trees.ts): they are at full height a little farther out. */
+const CLOSE_CARDS_M = Math.min(...CLOSE_TREES_M.slice(2)) - 16;
 interface CardState { near: number; far: number; rows: number; crop: number; autumn: number; winter: number; spring: number; time: number; /** 1 by day to 0 after dark. */ day: number }
 const vertexCode = (wgsl: boolean) => {
   const shape = wgsl ? 'vertexInputs.cardShape' : 'cardShape', kind = wgsl ? 'vertexInputs.cardKind' : 'cardKind', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', state = wgsl ? 'uniforms.cardState' : 'cardState', season = wgsl ? 'uniforms.cardSeason' : 'cardSeason', out = wgsl ? 'vertexOutputs.' : '';
@@ -31,7 +34,8 @@ const vertexCode = (wgsl: boolean) => {
 ${v}keep=1.-smoothstep(${state}.y*.88,${state}.y,away);
 if(codes.y>.5&&codes.y<1.5){keep=keep*smoothstep(${state}.x*.86,${state}.x,away);}
 if(codes.y>1.5&&codes.y<2.5){keep=keep*(1.-smoothstep(${state}.z*.7,${state}.z,away));if(codes.x<${CARD.corn}.5){keep=keep*${state}.w;}}
-if(codes.y>2.5){keep=keep*(1.-smoothstep(${state}.z*1.3,${state}.z*1.8,away));}
+if(codes.y>2.5&&codes.y<3.5){keep=keep*(1.-smoothstep(${state}.z*1.3,${state}.z*1.8,away));}
+if(codes.y>3.5){keep=keep*smoothstep(${CLOSE_CARDS_M}.,${CLOSE_CARDS_M+14}.,away);}
 ${f}sway=sin(${season}.z*1.3+worldPos.x*.07+worldPos.z*.05)*.006*${shape}.y;
 worldPos=${V4}(worldPos.xyz-right*(${shape}.x*keep+sway)+${V3}(0.,${shape}.y*keep,0.),worldPos.w);
 ${out}vCard=${V4}(${shape}.zw,codes.x,codes.w);${out}vNormalW=normalize(flatEye*.42+${V3}(0.,.55+.5*${shape}.w,0.)-right*sign(${shape}.x)*.45);${out}vCardShade=(.55+.45*codes.z/255.)*mix(.72,1.,${shape}.w);}

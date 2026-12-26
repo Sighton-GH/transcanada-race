@@ -24,6 +24,9 @@ import {TREE_FILES,TREE_SHEET,TREE_TABLE} from '../generated/trees';
 import {ForestPlugin,nearReachOf,smoothEdges,type ForestState} from './forest-shaders';
 import {FILL_STRIDE} from './forest-fill';
 import {Verge} from './verge';
+import {CloseTrees} from './close-trees';
+import {CLOSE_RISE} from './close-reach';
+import type {SolidLand} from '../../world/solid-land';
 
 /** Where a tile lies: its longitude and latitude, and what to add to a height in the route's frame for metres above the sea. */
 export interface ForestGround {readonly lon:number;readonly lat:number;readonly seaOffsetM:number}
@@ -113,11 +116,13 @@ interface FillTile {readonly list:Float32Array;readonly ground:ForestGround;read
 export const FILL_PARTS=10;
 interface NearModel {readonly mesh:Mesh}
 export class Forest {
- readonly state:ForestState={farColour:null,farShape:null,nearColour:null,nearShape:null,vergeColour:null,vergeShape:null,vergeReachM:0,bladeReachM:0,nearReachM:0,timeS:0,windy:.35,snowLineM:9e3,snowAll:0,lean:{x:0,z:0},car:{x:0,y:0,z:0},clear:0,smooth:false};
+ readonly state:ForestState={farColour:null,farShape:null,nearColour:null,nearShape:null,vergeColour:null,vergeShape:null,vergeReachM:0,bladeReachM:0,nearReachM:0,closeReachM:0,timeS:0,windy:.35,snowLineM:9e3,snowAll:0,lean:{x:0,z:0},car:{x:0,y:0,z:0},clear:0,smooth:false};
  readonly farMaterial:StandardMaterial;readonly nearMaterial:StandardMaterial;private readonly shadowMaterial:StandardMaterial;
  /** Silhouettes for the sun's shadow maps; nothing in the view itself. */
  readonly shadowMesh:Mesh;
  private readonly planted:FarBatch;private readonly tiles=new Map<string,FillTile>();readonly verge:Verge;
+ /** Solid trees near the camera that the level leaves out of the forest: what stops the car is drawn at every level. */
+ readonly close:CloseTrees;
  private plantedTrees:readonly ForestTree[]=[];private readonly models:(NearModel|undefined)[]=[];private bytes:ArrayBuffer|null=null;
  private detail=0;private half:boolean|null=null;private look:SceneryLook='summer';private lon=-122;private at:{x:number;z:number;azimuth:number}|null=null;private reachTo=0;private disposed=false;
  private readonly sheets:Texture[]=[];
@@ -125,13 +130,13 @@ export class Forest {
   const plain=(name:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.backFaceCulling=false;m.transparencyMode=Material.MATERIAL_OPAQUE;return m;};
   this.farMaterial=plain('forest-far');new ForestPlugin(this.farMaterial,'far',this.state);this.nearMaterial=plain('forest-near');new ForestPlugin(this.nearMaterial,'near',this.state);smoothEdges(this.farMaterial,this.state);smoothEdges(this.nearMaterial,this.state);
   this.shadowMaterial=plain('forest-shadow');this.shadowMaterial.transparencyMode=Material.MATERIAL_ALPHATEST;this.shadowMaterial.useAlphaFromDiffuseTexture=true;this.shadowMaterial.alphaCutOff=.4;
-  this.planted=this.batch('forest-planted');this.verge=new Verge(scene,parent,this.state);
+  this.planted=this.batch('forest-planted');this.verge=new Verge(scene,parent,this.state);this.close=new CloseTrees(scene,parent,this.farMaterial);
   this.shadowMesh=new Mesh('forest-shadows',scene);this.shadowMesh.parent=parent;this.shadowMesh.material=this.shadowMaterial;this.shadowMesh.isPickable=false;this.shadowMesh.visibility=0;this.shadowMesh.setEnabled(false);
  }
  get meshes():Mesh[]{return [this.planted.mesh,this.shadowMesh];}
  get materials():StandardMaterial[]{return [this.farMaterial,this.nearMaterial,this.shadowMaterial];}
  /** Trees now standing in the drawn-only forest, and near models in view range (diagnostics). */
- get counts(){return {fill:[...this.tiles.values()].reduce((n,t)=>n+t.parts.reduce((m,p)=>m+p.batch.count,0),0),near:this.nearCount};}
+ get counts(){return {close:this.close.count,fill:[...this.tiles.values()].reduce((n,t)=>n+t.parts.reduce((m,p)=>m+p.batch.count,0),0),near:this.nearCount};}
  private nearCount=0;
  private batch(name:string):FarBatch{const mesh=new Mesh(name,this.scene);mesh.parent=this.parent;mesh.material=this.farMaterial;mesh.isPickable=false;mesh.receiveShadows=false;mesh.setEnabled(false);return {mesh,count:0};}
  private fill(batch:FarBatch,trees:readonly ForestTree[]):void{
@@ -150,8 +155,8 @@ export class Forest {
  get standing():readonly ForestTree[]{return this.plantedTrees;}
  /** The planted trees now drawn (world.ts chooses them by the tree budget). */
  setPlanted(trees:readonly ForestTree[]):void{this.plantedTrees=trees;this.fill(this.planted,trees);this.at=null;}
- addTile(id:string,list:Float32Array,ground:ForestGround):void{this.removeTile(id);this.tiles.set(id,{list,ground,parts:[]});}
- removeTile(id:string):void{const tile=this.tiles.get(id);if(!tile)return;for(const part of tile.parts)part.batch.mesh.dispose();this.tiles.delete(id);this.at=null;}
+ addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
+ removeTile(id:string):void{this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;for(const part of tile.parts)part.batch.mesh.dispose();this.tiles.delete(id);this.at=null;}
  private get wantedParts():number{return Math.round(FOREST_LEVELS[this.detail]!.fill*FILL_PARTS);}
  /** Makes missing parts of the forest, for a few milliseconds a frame. */
  private growFill():void{
@@ -159,13 +164,13 @@ export class Forest {
   for(const [id,tile] of this.tiles)while(tile.parts.length<parts){
    if(performance.now()-start>3)return;
    const n=Math.floor(tile.list.length/FILL_STRIDE),k=tile.parts.length,trees:ForestTree[]=[];for(let i=Math.floor(n*k/FILL_PARTS);i<Math.floor(n*(k+1)/FILL_PARTS);i++)trees.push(fillTree(tile.list,i,tile.ground));
-   const batch=this.batch(`forest-tile-${id}-${k}`);this.fill(batch,trees);tile.parts.push({trees,batch});if(tile.parts.length===parts||k===0)this.at=null;
+   const batch=this.batch(`forest-tile-${id}-${k}`);this.fill(batch,trees);tile.parts.push({trees,batch});this.close.redo();if(tile.parts.length===parts||k===0)this.at=null;
   }
  }
- private redress():void{this.fill(this.planted,this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)this.fill(part.batch,part.trees);this.at=null;}
+ private redress():void{this.fill(this.planted,this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)this.fill(part.batch,part.trees);this.at=null;this.close.redo();}
  setDetail(detail:number):void{
   const next=clamp(Math.round(detail),0,FOREST_LEVELS.length-1),changed=next!==this.detail;this.detail=next;this.loadSheets(next<3);this.verge.setDetail(next);if(!changed)return;
-  for(const tile of this.tiles.values())for(const part of tile.parts.splice(this.wantedParts))part.batch.mesh.dispose();this.at=null;
+  for(const tile of this.tiles.values())for(const part of tile.parts.splice(this.wantedParts))part.batch.mesh.dispose();this.at=null;this.close.redo();
  }
  /** Season, and the place the snow line is taken at. */
  setLook(look:SceneryLook,lon:number,lat?:number):void{
@@ -208,6 +213,7 @@ export class Forest {
  update(eye:Vector3,origin:{x:number;y:number;z:number},car:{x:number;y:number;z:number},clear:boolean,timeS:number,windy:number,sunward:{x:number;y:number;z:number}):void{
   const s=this.state,level=FOREST_LEVELS[this.detail]!;s.timeS=timeS;s.windy=windy;s.car.x=car.x;s.car.y=car.y+.6;s.car.z=car.z;s.clear=clear?.94:0;
   const x=eye.x+origin.x,z=eye.z+origin.z,azimuth=Math.atan2(sunward.x,sunward.z);
+  if(this.close.update(x,z,this.detail,this.look))this.at=null;s.closeReachM=this.close.reachM;
   if(!this.at||Math.hypot(x-this.at.x,z-this.at.z)>10||Math.abs(Math.sin((azimuth-this.at.azimuth)/2))>.03){this.at={x,z,azimuth};this.choose(x,z,level,azimuth,sunward.y);}
   this.growFill();this.verge.update(x,z);
   // The change-over glides when the crowd around the camera changes, so no tree flips at once.
@@ -215,8 +221,8 @@ export class Forest {
  }
  private choose(x:number,z:number,level:typeof FOREST_LEVELS[number],azimuth:number,sunY:number):void{
   const near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number}[]=[],reach=level.nearM+14,shadow=sunY>.03?level.shadowM:0;
-  const look=(trees:readonly ForestTree[])=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;const e=d/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M)**2;if(e<reach*reach)near.push({t,d:e});if(d<shadow*shadow&&t.heightM>1.2)cast.push({t,d});}};
-  look(this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)look(part.trees);
+  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;const e=d/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M)**2;if(e<reach*reach)near.push({t,d:e});if(d<castM*castM&&t.heightM>1.2)cast.push({t,d});}};
+  look(this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)look(part.trees);look(this.close.standing(),Math.min(shadow,this.close.reachM*CLOSE_RISE));
   near.sort((a,b)=>a.d-b.d);const chosen=near.slice(0,this.bytes?level.near:0);
   this.reachTo=!this.bytes||level.nearM===0?0:near.length>chosen.length?Math.min(level.nearM,Math.sqrt(near[chosen.length]!.d)-1):level.nearM;this.nearCount=chosen.length;
   const groups=new Map<number,ForestTree[]>();for(const {t} of chosen){const g=groups.get(t.model);if(g)g.push(t);else groups.set(t.model,[t]);}
@@ -225,7 +231,7 @@ export class Forest {
    const model=this.model(index);if(!model)continue;const row=TREE_TABLE[index]!,n=trees.length,matrix=new Float32Array(n*16),spot=new Float32Array(n*4),dress=new Float32Array(n*4),tone=new Float32Array(n*4);
    trees.forEach((t,i)=>{
     const scale=t.heightM/MODEL_HEIGHT_M,w=scale*t.widthScale,turn=t.own*91.7,c=Math.cos(turn),q=Math.sin(turn),wear=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat),bare=wear.bare&&row.bareBough!==null;
-    matrix.set([c*w,0,-q*w,0,0,scale,0,0,q*w,0,c*w,0,t.x,t.y-.05,t.z,1],i*16);spot.set([bare?row.bareBough!:row.bough,t.own,row.heightM*scale,0],i*4);dress.set(wear.look,i*4);tone.set(ownTone(t),i*4);
+    matrix.set([c*w,0,-q*w,0,0,scale,0,0,q*w,0,c*w,0,t.x,t.y-.05,t.z,1],i*16);spot.set([bare?row.bareBough!:row.bough,t.own,row.heightM*scale,this.close.has(t)?1:0],i*4);dress.set(wear.look,i*4);tone.set(ownTone(t),i*4);
    });
    const {mesh}=model;mesh.thinInstanceSetBuffer('matrix',matrix,16,false);mesh.thinInstanceSetBuffer('treeSpot',spot,4,false);mesh.thinInstanceSetBuffer('treeLook',dress,4,false);mesh.thinInstanceSetBuffer('treeTone',tone,4,false);mesh.setEnabled(true);
   }
@@ -246,7 +252,7 @@ export class Forest {
   mesh.position.set(a.x,a.y,a.z);mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);mesh.setVerticesData(VertexBuffer.UVKind,uv,false,2);mesh.setIndices(indices);mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max)));
  }
  dispose():void{
-  this.disposed=true;this.verge.dispose();for(const id of [...this.tiles.keys()])this.removeTile(id);this.planted.mesh.dispose();this.shadowMesh.dispose();for(const m of this.models)m?.mesh.dispose();
+  this.disposed=true;this.verge.dispose();this.close.dispose();for(const id of [...this.tiles.keys()])this.removeTile(id);this.planted.mesh.dispose();this.shadowMesh.dispose();for(const m of this.models)m?.mesh.dispose();
   for(const t of this.sheets)t.dispose();for(const m of this.materials)m.dispose();this.sheets.length=0;
  }
 }

@@ -2,7 +2,8 @@
  * What grows on the land beyond the first trees: the mapped woods as clumps, a card for every planted
  * roadside tree (drawn where the detailed trees end), rows of corn, berries, vines and orchards, hedges
  * and lone trees. Placed in the tile worker on the tile's own ground; the material that draws them is
- * src/render/land-cards.ts. Everything here is a picture only: nothing collides with it.
+ * src/render/land-cards.ts. The cards are pictures only. Where a car can get to, `close` lists the trees that take the
+ * place of a card of trees when the camera is near, and those stop a car (src/world/solid-land.ts).
  *
  * Places come from a grid fixed to the section's plan and from the land use there, so a tile always
  * grows the same and its neighbours never plant twice: each point stands on one tile's ground.
@@ -14,11 +15,12 @@ import { treeKinds } from './land-species';
 import type { LandUse } from './land-use';
 import { walk } from './land-wires';
 import type { SurfaceSampler } from './surface-sampler';
+import { CAR_REACH_M } from './solid-land';
 
 /** Pictures of the card texture. Species cards follow, four to a layer (src/render/land-cards.ts). */
 export const CARD = { coast: 0, coastDense: 1, mixed: 2, riverside: 3, pine: 4, interior: 5, mountain: 6, aspen: 7, hedge: 8, sage: 9, corn: 10, bushes: 11, orchard: 12, vines: 13, species: 14 } as const;
 /** How a card stands and when it is drawn. */
-export const CARD_MODE = { always: 0, /** Where the detailed trees end. */ beyondTrees: 1, /** A row along the field, near only. */ row: 2, /** Low growth, near only. */ low: 3 } as const;
+export const CARD_MODE = { always: 0, /** Where the detailed trees end. */ beyondTrees: 1, /** A row along the field, near only. */ row: 2, /** Low growth, near only. */ low: 3, /** As far as the camera is off: near it, the trees themselves stand there (`close`). */ beyondClose: 4 } as const;
 /** What the seasons do to it. */
 export const CARD_LEAF = { evergreen: 0, broadleaf: 1, larch: 2, crop: 3 } as const;
 
@@ -76,6 +78,8 @@ export interface ScatterInput {
   room(x: number, z: number, groundY: number): number;
   /** The same for bushes, which also grow on the banks between ramps. */
   bushTaken(x: number, z: number): boolean;
+  /** Takes the trees that stand where the cards of trees are, TREE_STRIDE numbers each, in the section's frame. */
+  close?: number[];
   trees: readonly PlantedTree[]; cardWidthM(speciesIndex: number): number; broadleaf(speciesIndex: number): boolean;
 }
 /** The roadside planting ends this far beyond the verge (src/world/generated/*vegetation*). */
@@ -88,6 +92,8 @@ const GROWN_BAND_M = 74;
  * then growWoods plants nothing and the clumps begin there, so no wood is planted twice.
  */
 export const TREES_BY_LOOK_M: number = 190;
+/** Trees that stand for a picture of a clump when the camera is near. */
+const CLUMP_TREES = 7;
 const WOOD_STEP_M = 24, ROW_REACH_M = 170, REACH_M = 980;
 
 interface Forest { conifer: readonly number[]; leafy: readonly number[]; heightM: readonly [number, number]; /** Share of the unmapped land that is wooded. */ wild: number }
@@ -114,6 +120,9 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     const q = species % 4, w = input.cardWidthM(species) * height / 20.3;
     cards.turning(x, y - .1, z, w, height * 1.035, CARD.species + (species >> 2), mode, shade, input.broadleaf(species) ? CARD_LEAF.broadleaf : CARD_LEAF.evergreen, q / 4 + .004, (q + 1) / 4 - .004);
   };
+  /** A tree that stands for itself near the camera. The first kinds of the forest are the planted ones, in the same order. */
+  const stand = (x: number, y: number, z: number, species: number, height: number) => { input.close?.push(x, y + anchor.y, z, height, species + .999 * hash(Math.round(x * 4), Math.round(z * 4), 119)); };
+  const within = (away: number | null) => !!input.close && away !== null && away < CAR_REACH_M;
   // Every planted tree again, for where the detailed ones end.
   for (const tree of trees) if (tree.species !== 'big-sagebrush') single(tree.x - anchor.x, tree.y - anchor.y, tree.z - anchor.z, tree.speciesIndex, tree.heightM, CARD_MODE.beyondTrees, shadeAt(tree.x, tree.z));
 
@@ -152,7 +161,9 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
         if (!foot || !list.length || use.waterWithin(tx, tz, 3) || input.taken(tx, tz) || (input.beyondVerge(tx, tz) ?? 0) < 10) continue;
         const under = use.at(tx, tz); if (under !== kind) continue;
         const room = input.room(tx, tz, foot.height + anchor.y); if (room < 6) continue;
-        single(tx - anchor.x, foot.height - (1 - foot.normal.y) * 3, tz - anchor.z, list[Math.floor(hash(a, b, 79 + k) * list.length)]!, Math.min(room, (low + (high - low) * hash(a, b, 87 + k)) * (.55 + .45 * hash(a, b, 95 + k)) * (dry ? .85 : 1)), away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(tx, tz));
+        const kindOf = list[Math.floor(hash(a, b, 79 + k) * list.length)]!, tall = Math.min(room, (low + (high - low) * hash(a, b, 87 + k)) * (.55 + .45 * hash(a, b, 95 + k)) * (dry ? .85 : 1));
+        single(tx - anchor.x, foot.height - (1 - foot.normal.y) * 3, tz - anchor.z, kindOf, tall, within(away) ? CARD_MODE.beyondClose : away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(tx, tz));
+        if (within(away)) stand(tx, foot.height, tz, kindOf, tall);
       }
     } else if (clump >= 0) {
       const [low, high] = forest.heightM, room = input.room(x, z, at.height + anchor.y), size = Math.min(room, (low + (high - low) * hash(a, b, 8)) * (leafy ? .82 : 1)), full = size * 1.75 * narrow;
@@ -160,11 +171,20 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       // A clump is a picture of several trees: beside water it narrows, or stays away, so that none stands in the river.
       const broad = use.waterWithin(x, z, full * .48) ? full * .5 : full; if (broad < full && use.waterWithin(x, z, broad * .48)) continue;
       if (away < TREES_BY_LOOK_M) continue;
-      cards.turning(x - anchor.x, at.height - (1 - at.normal.y) * 18 - .6, z - anchor.z, broad, size, clump, away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(x, z), clump === CARD.aspen || clump === CARD.riverside ? CARD_LEAF.broadleaf : clump === CARD.mixed ? CARD_LEAF.broadleaf : region === 'rockies' && clump === CARD.mountain && hash(a, b, 9) < .2 ? CARD_LEAF.larch : CARD_LEAF.evergreen, hash(a, b, 10) < .5 ? 0 : 1, hash(a, b, 10) < .5 ? 1 : 0);
+      cards.turning(x - anchor.x, at.height - (1 - at.normal.y) * 18 - .6, z - anchor.z, broad, size, clump, within(away) ? CARD_MODE.beyondClose : away < GROWN_BAND_M ? CARD_MODE.beyondTrees : CARD_MODE.always, shadeAt(x, z), clump === CARD.aspen || clump === CARD.riverside ? CARD_LEAF.broadleaf : clump === CARD.mixed ? CARD_LEAF.broadleaf : region === 'rockies' && clump === CARD.mountain && hash(a, b, 9) < .2 ? CARD_LEAF.larch : CARD_LEAF.evergreen, hash(a, b, 10) < .5 ? 0 : 1, hash(a, b, 10) < .5 ? 1 : 0);
+      if (within(away)) {
+        // The trees of the picture, spread over its share of the ground as thickly as the forest beside it.
+        const kinds = treeKinds(region);
+        for (let k = 0; k < CLUMP_TREES; k++) {
+          const tx = x + (hash(a, b, 123 + k) - .5) * WOOD_STEP_M * 1.2, tz = z + (hash(a, b, 143 + k) - .5) * WOOD_STEP_M * 1.2, foot = ground(tx, tz), list = leafy || clump === CARD.mixed && hash(a, b, 163 + k) < .6 ? kinds.leafy : kinds.conifer;
+          if (!foot || !list.length || use.at(tx, tz) !== kind || use.waterWithin(tx, tz, 3) || input.taken(tx, tz) || (input.beyondVerge(tx, tz) ?? 0) < TREES_BY_LOOK_M) continue;
+          stand(tx, foot.height, tz, list[Math.floor(hash(a, b, 183 + k) * list.length)]!, Math.min(size, (low + (high - low) * hash(a, b, 203 + k)) * (.5 + .5 * hash(a, b, 223 + k))));
+        }
+      }
     } else if (away > PLANTED_BAND_M || kind === LAND.residential) {
       const list = treeKinds(region).lone, species = list[Math.floor(hash(a, b, 11) * list.length)]!;
       const room = input.room(x, z, at.height + anchor.y); if (room < 6) continue;
-      single(x - anchor.x, at.height, z - anchor.z, species, Math.min(room, (dry ? 9 : 10) + 9 * hash(a, b, 12)), CARD_MODE.always, shadeAt(x, z));
+      const tall = Math.min(room, (dry ? 9 : 10) + 9 * hash(a, b, 12)); single(x - anchor.x, at.height, z - anchor.z, species, tall, within(away) ? CARD_MODE.beyondClose : CARD_MODE.always, shadeAt(x, z)); if (within(away)) stand(x, at.height, z, species, tall);
     }
   }
   underGrowth(input, cards, ground);

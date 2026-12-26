@@ -10,7 +10,7 @@
 import type { Vec3 } from './geodesy';
 import { LAND, STREETS } from './land-classes';
 import { landHash as hash, LAND_STEP_M } from './land-map';
-import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
+import { POST_UP_M, type Rgb, type ThingBuilder, type ThingsInput } from './land-things';
 
 /** Height above the tile's anchor, only where the tile has ground. */
 export type Ground = (x: number, z: number) => number | undefined;
@@ -52,11 +52,13 @@ export function powerLine(out: ThingBuilder, points: readonly { x: number; z: nu
     if (p.y === undefined) { tops.push(null); return; }
     const X = p.x - anchor.x, Z = p.z - anchor.z, y = p.y, wires = large ? [-1, 0, 1] : [-1, 1]; tops.push(wires.map(w => ({ x: X + sx * arm * w, y: y + high * (large ? .8 : .97), z: Z + sz * arm * w })));
     if (!here(p.x, p.z)) return;
-    out.begin(X, Z, false);
-    if (!large) { out.line({ x: X, y: y - 1, z: Z }, { x: X, y: y + high, z: Z }, .16, WOOD); out.line({ x: X - sx * arm, y: y + high * .97, z: Z - sz * arm }, { x: X + sx * arm, y: y + high * .97, z: Z + sz * arm }, .07, WOOD); return; }
+    out.begin(X, Z, false, true);
+    if (!large) { out.solid(X, y, Z, 0, .17, POST_UP_M); out.line({ x: X, y: y - 1, z: Z }, { x: X, y: y + high, z: Z }, .16, WOOD); out.line({ x: X - sx * arm, y: y + high * .97, z: Z - sz * arm }, { x: X + sx * arm, y: y + high * .97, z: Z + sz * arm }, .07, WOOD); return; }
     const foot = high * .11, waist = y + high * .62, neck = high * .025, fx = -sz, fz = sx;
     for (const [a, b] of [[1, 1], [1, -1], [-1, -1], [-1, 1]] as const) {
       const base = { x: X + (sx * a + fx * b) * foot, y: y - 1, z: Z + (sz * a + fz * b) * foot }, mid = { x: X + (sx * a + fx * b) * neck, y: waist, z: Z + (sz * a + fz * b) * neck };
+      // A leg leans inward; a car meets its lowest part.
+      out.solid(base.x + (mid.x - base.x) * .03, y, base.z + (mid.z - base.z) * .03, 0, .24, 3.5);
       out.line(base, mid, .13, STEEL, true); out.line(mid, { x: X, y: y + high, z: Z }, .1, STEEL, true);
       const [c, d] = [-b, a], other = { x: X + (sx * c + fx * d) * foot * .62, y: y + high * .24, z: Z + (sz * c + fz * d) * foot * .62 }; out.line(base, other, .06, STEEL, true); out.line({ x: X + (sx * a + fx * b) * foot * .62, y: other.y, z: Z + (sz * a + fz * b) * foot * .62 }, { x: X + (sx * c + fx * d) * foot * .3, y: y + high * .46, z: Z + (sz * c + fz * d) * foot * .3 }, .06, STEEL, true);
     }
@@ -75,7 +77,7 @@ interface Pole { readonly x: number; readonly z: number; readonly y: number | un
 const ROUND_POLE_M = 45;
 /** A wooden pole: three power wires on its cross-arm and the telephone cable below; a transformer on some. */
 function woodenPole(out: ThingBuilder, p: Pole, y: number, anchor: Readonly<Vec3>, round: boolean): void {
-  const X = p.x - anchor.x, Z = p.z - anchor.z, sx = p.dz, sz = -p.dx, seed = hash(Math.round(p.x), Math.round(p.z), 131); out.begin(X, Z, true);
+  const X = p.x - anchor.x, Z = p.z - anchor.z, sx = p.dz, sz = -p.dx, seed = hash(Math.round(p.x), Math.round(p.z), 131); out.begin(X, Z, true, true); out.solid(X, y, Z, 0, .17, POST_UP_M);
   // The line inside a round pole keeps it a pixel wide far off.
   out.line({ x: X, y: y - .8, z: Z }, { x: X, y: y + p.high, z: Z }, round ? .07 : .14, WOOD);
   if (round) {
