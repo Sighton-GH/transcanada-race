@@ -65,7 +65,8 @@ export class Atmosphere {
  /** 0 by day to 1 when the stars are out. */
  night=0;
  /** How dark the shade of single clouds on the land is (look/scene-light.ts). */cloudShade=0;
- private airPerM=CLEAR_HAZE_PER_M;private weatherFogPerM=0;private place2={x:0,z:0,timeS:0};
+ private measuredOvercast=-1;private measuredRain=-1;private measuredFog=-1;
+ private density={hazePerM:CLEAR_HAZE_PER_M,fogPerM:0};
  constructor(private readonly scene:Scene,parent:TransformNode,route:WorldRoute){
   this.dome=new SkyDome(scene);
   this.sky=MeshBuilder.CreateSphere('atmospheric-sky',{diameter:2,segments:24,sideOrientation:1},scene);
@@ -119,18 +120,31 @@ export class Atmosphere {
  /** Haze density per metre for the far view (and the near view when it is on). */
  /** Height above the sea of the far land there, or null where none is loaded. */
  landHeight(lat:number,lon:number):number|null{return this.farTerrain.heightAt(lat,lon);}
- get hazeDensity(){return this.airPerM+this.weatherFogPerM;}
- get air(){return {hazePerM:this.airPerM,fogPerM:this.weatherFogPerM};}
+ get hazeDensity(){return this.density.hazePerM+this.density.fogPerM;}
+ get air(){return this.density;}
  /** Turns the sky dome and cloud layer from the frame's axes onto the local axes at the player. */
  setOrientation(rotation:Quaternion){this.orientation.copyFrom(rotation);this.up=Vector3.Up().applyRotationQuaternion(rotation);this.dome.setAxes(Vector3.Right().applyRotationQuaternion(rotation),this.up,Vector3.Forward().applyRotationQuaternion(rotation));}
  update(state:AtmosphereState){
-  const sun=state.sun;this.sunDir.set(sun.x,sun.y,sun.z);
-  // Snow all round is bright from below, and a clouded sky is another sky: the reflections are worked out again when either comes or goes.
-  const snowy=state.season==='christmas'||(state.snow??0)>(this.snowy?.4:.6);if(snowy!==this.snowy){this.snowy=snowy;this.lastEnv.set(0,-2,0);}
-  const overcast=Math.min(1,state.overcast),turbidity=1+state.fog*2+state.rain;
+  const {sun,fog,rain}=state,overcast=Math.min(1,state.overcast),turbidity=1+fog*2+rain;
+  const snowy=state.season==='christmas'||(state.snow??0)>(this.snowy?.4:.6);
+  // Only the light depends on these exact inputs. Clouds still drift and the land still streams every frame.
+  if(this.sunDir.x!==sun.x||this.sunDir.y!==sun.y||this.sunDir.z!==sun.z||this.measuredOvercast!==overcast||this.measuredFog!==fog||this.measuredRain!==rain||snowy!==this.snowy){
+   if(snowy!==this.snowy)this.lastEnv.set(0,-2,0);
+   this.snowy=snowy;this.sunDir.set(sun.x,sun.y,sun.z);this.measuredOvercast=overcast;this.measuredFog=fog;this.measuredRain=rain;
+   this.measureLight(state,turbidity,overcast,snowy);
+  }
+  this.dome.update({sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.density.hazePerM,x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,fog-.06)*2.6)});
+  const water=SceneWater.find(this.scene);
+  if(water)water.paintSky(sun,turbidity,overcast,fog,this.haze,SKY_LIGHT,this.sunDir.applyRotationQuaternion(this.orientation));
+  const haze=this.haze;if(this.target)this.target.clearColor.set(haze[0],haze[1],haze[2],1);
+  this.scene.clearColor.set(haze[0],haze[1],haze[2],1);
+  this.farTerrain.update(this.profile&&this.profile.farView>0?this.profile.farTerrainStep:0,state.season,state.focus,state.fallen);
+ }
+ private measureLight(state:AtmosphereState,turbidity:number,overcast:number,snowy:boolean){
+  const {sun}=state;
   this.haze=horizonHaze(sun,turbidity,overcast);const light=sunLight(sun,turbidity,overcast);this.sunColour=light.colour;this.sunIntensity=light.intensity;
   this.zenith=skyRadiance({x:0,y:1,z:0},sun,turbidity,overcast);
-  this.airPerM=CLEAR_HAZE_PER_M*(1+overcast*1.6)+state.rain*0.00042;this.weatherFogPerM=Math.max(0,state.fog-.04)*0.018+state.fog*.0006+VALLEY_HAZE_PER_M*(snowy?.4:1);
+  this.density={hazePerM:CLEAR_HAZE_PER_M*(1+overcast*1.6)+state.rain*0.00042,fogPerM:Math.max(0,state.fog-.04)*0.018+state.fog*.0006+VALLEY_HAZE_PER_M*(snowy?.4:1)};
   this.night=1-daylight(sun.y);const lift=(c:Rgb,k:number):Rgb=>[c[0]*k,c[1]*k,c[2]*k];
   this.haze=lift(this.haze,SKY_LIGHT);this.zenith=lift(this.zenith,SKY_LIGHT);this.sunLight=lift(this.sunColour,this.sunIntensity*SUN_LIGHT);
   const moon=this.night*Math.max(0,1-overcast*1.25)*Math.min(1,Math.max(0,(MOONRISE-sun.y)/.1));
@@ -142,14 +156,8 @@ export class Atmosphere {
   this.measureSky(sun,turbidity,overcast,snowy);this.skyLight=this.skyLight.map((v,i)=>v+lost[i]!) as Rgb;
   // Looking into the sun the haze itself lights up, most with a low sun, and hardly at all under cloud.
   this.glare=lift(this.sunColour,(1-overcast)*this.sunIntensity*(.1+.32*Math.max(0,1-sun.y/.5)));
-  this.place2={x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS};
   const moved=Math.abs(this.lastSky.x-sun.x)+Math.abs(this.lastSky.y-sun.y)+Math.abs(this.lastSky.z-sun.z);
   if(moved>0.003||Math.abs(this.lastOvercast-overcast)>0.02){this.lastSky.set(sun.x,sun.y,sun.z);this.lastOvercast=overcast;this.dome.paint(sun,turbidity,overcast);}
-  this.dome.update({sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.airPerM,x:this.place2.x,z:this.place2.z,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,state.fog-.06)*2.6)});
-  {const w=this.sunDir.applyRotationQuaternion(this.orientation);SceneWater.find(this.scene)?.paintSky(sun,turbidity,overcast,state.fog,this.haze,SKY_LIGHT,w);}
-  const haze=this.haze;if(this.target)this.target.clearColor.set(haze[0],haze[1],haze[2],1);
-  this.scene.clearColor.set(haze[0],haze[1],haze[2],1);
-  this.farTerrain.update(this.profile&&this.profile.farView>0?this.profile.farTerrainStep:0,state.season,state.focus,state.fallen);
  }
  /** The sky's light on a white surface facing up: its average over the dome, weighted by height. The ground sends a share of all light back up. */
  private measureSky(sun:Vec3Like,turbidity:number,overcast:number,snowy:boolean){
