@@ -5,6 +5,7 @@
  * The places are the route's own tunnel stations. What hangs in each is modelled: tiles, two unbroken rows and way-out
  * signs in the Cassiar Tunnel, sodium lamps every 14 m in the Fraser Canyon, sparse ones in the mountain snow sheds.
  */
+import {passRoute,sheds} from '../../world/generated/pass-structures';
 import {crossSection,UNDIVIDED_SHOULDER_M} from '../../world/carriageway';
 import {coveredSpans,TUNNEL_CEILING_M} from '../../world/highway-structures';
 import {oppositeAt} from '../../world/medians';
@@ -33,17 +34,19 @@ function straighten(line:readonly Point[]):Point[]{
 export function tunnelPieces(route:WorldRoute):TunnelPiece[]{
  const pieces:TunnelPiece[]=[];
  // The lined two-way tunnels, and a covered stretch of divided road long enough to need lamps: the joined race route lists the two apart.
- const lined=tunnelSpans(route),covered=coveredSpans(route).filter(([a,b])=>b-a>LAMPS_FROM_M&&!lined.some(([c,d])=>a<d&&b>c));
+ const lined=route.id===passRoute?sheds.map(d=>[d.from,d.to] as const):tunnelSpans(route),covered=coveredSpans(route).filter(([a,b])=>b-a>LAMPS_FROM_M&&!lined.some(([c,d])=>a<d&&b>c));
  for(const [a,b] of [...lined,...covered].sort((p,q)=>p[0]-q[0])){
   // Where the highway keeps both directions through a tunnel it is the twin box of the Cassiar Tunnel (highway-structures.ts).
   if(b-a<8)continue;const twin=route.hasOppositeCarriageway((a+b)/2),lining:TunnelLining=twin?'tiled':route.sample((a+b)/2).lon>SHEDS_EAST_OF?'shed':'canyon';
+  const section=route.sections?.length?route.sectionAt(a):undefined;
+  const gallery=(section?.route.id??route.id)===passRoute?sheds.find(d=>Math.abs(d.from+(section?.offsetM??0)-a)<.5):undefined;
   // The bores: from the wall on the left to the one on the right, metres from the route's line.
   const bores=(s:number):(readonly [number,number])[]=>{const p=route.sample(s);if(!twin){const half=p.width/2+UNDIVIDED_SHOULDER_M;return [[-half,half]];}const c=crossSection(p.width),o=oppositeAt(route,s,p.width);return [[c.pavedLeftM-.1,c.vergeRightM+.2],[o.vergeOuterM-.2,o.pavedInnerM+.1]];};
   bores(a).forEach((_,k)=>{
    const steps=Math.max(1,Math.round((b-a)/STEP_M)),line:Point[]=[];let half=0;
    for(let i=0;i<=steps;i++){const s=a+(b-a)*i/steps,p=route.sample(s),[l,r]=bores(s)[k]!,mid=(l+r)/2;half=Math.max(half,Math.abs(r-l)/2);line.push({x:p.x+Math.cos(p.heading)*mid,y:p.y+ROAD_SURFACE_RISE_M,z:p.z-Math.sin(p.heading)*mid,s:s-a});}
    const kept=straighten(line);
-   for(let i=1;i<kept.length;i++){const p=kept[i-1]!,q=kept[i]!;pieces.push({ax:p.x,ay:p.y,az:p.z,bx:q.x,by:q.y,bz:q.z,halfWidthM:half,heightM:twin?TUNNEL_CEILING_M:TUNNEL_CROWN_M,from:p.s,to:q.s,length:b-a,lining});}
+   for(let i=1;i<kept.length;i++){const p=kept[i-1]!,q=kept[i]!;pieces.push({ax:p.x,ay:p.y,az:p.z,bx:q.x,by:q.y,bz:q.z,halfWidthM:half,heightM:gallery?6.35:twin?TUNNEL_CEILING_M:TUNNEL_CROWN_M,from:p.s,to:q.s,length:b-a,lining,...(gallery?{openSide:gallery.open}:{})});}
   });
  }
  return pieces;
@@ -66,7 +69,15 @@ export function tunnelLightAt(pieces:readonly TunnelPiece[],x:number,y:number,z:
   const dx=p.bx-p.ax,dz=p.bz-p.az,t=((x-p.ax)*dx+(z-p.az)*dz)/Math.max(.01,dx*dx+dz*dz);if(t<0||t>1)continue;
   const up=y-(p.ay+(p.by-p.ay)*t),side=Math.hypot(x-p.ax-dx*t,z-p.az-dz*t);if(side>p.halfWidthM||up<-1.5||up>p.heightM)continue;
   const along=p.from+(p.to-p.from)*t,inside=Math.max(0,Math.min(along,p.length-along)),row=TUNNEL_LAMPS[p.lining];
-  open=Math.min(open,Math.exp(-inside*.11));lamps=Math.max(lamps,row.power*(3.2/(row.heightM*row.gapM)+.021));
+  let sky=Math.exp(-inside*.11);
+  if(p.lining==='shed'){
+   const across=((x-p.ax)*dz-(z-p.az)*dx)*(p.openSide??-1)/Math.hypot(dx,p.by-p.ay,dz);
+   const phase=(along-.4)*Math.ceil(p.length/8)/p.length;
+   const smooth=(v:number)=>{const u=Math.min(1,Math.max(0,v));return u*u*(3-2*u);};
+   const aperture=smooth((Math.abs(phase-Math.round(phase))-.05)/.14);
+   sky=Math.max(sky,smooth((across/p.halfWidthM-.06)/.92)*(.18+.56*aperture));
+  }
+  open=Math.min(open,sky);lamps=Math.max(lamps,row.power*(3.2/(row.heightM*row.gapM)+.021));
  }
  return {open,lamps};
 }
