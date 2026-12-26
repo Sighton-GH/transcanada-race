@@ -815,6 +815,42 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (!moved) break;
     }
   }
+  // A one-way loop can return to its own first cross-section. The
+  // spatial index intentionally returns only one hit per road, so walk
+  // its remote segments directly and match their grade across the overlap.
+  for (const { spec, rows } of links) if (spec.kind === 'road' && spec.oneway && !spec.meets) {
+    for (const tip of [rows[0]!, rows.at(-1)!]) {
+      if (tip.bridge || tip.hideAll) continue;
+      for (let i = 1; i < rows.length; i++) {
+        const a = rows[i - 1]!, b = rows[i]!;
+        if (Math.abs(a.u - tip.u) < 60 || flatM(a.x - tip.x, a.z - tip.z) > 18) continue;
+        const host = within(a, b, tip.x, tip.z, .1);
+        if (!host || Math.abs(host.y - tip.y) > 1.5) continue;
+        for (const r of rows) {
+          const d = Math.abs(r.u - tip.u);
+          if (d >= 45 || r.bridge) continue;
+          const target = within(a, b, r.x, r.z, 4)?.y ?? host.y;
+          r.y += (target - r.y) * (1 - smooth(Math.max(0, d - 5) / 40));
+        }
+        break;
+      }
+    }
+  }
+  // The mapped kerb may overlap a widened street even when the map
+  // does not name that street as the host. Blend onto its finished deck.
+  for (const plan of links) if (plan.spec.kind === 'path') {
+    const { rows } = plan;
+    for (const tip of [rows[0]!, rows.at(-1)!]) {
+      if (tip.bridge || tip.hideAll) continue;
+      const hit = index.at(tip.x, tip.z, .3, plan).find(h => h.plan.spec.kind === 'road' && Math.abs(h.y - tip.y) < 2.6);
+      if (!hit) continue;
+      const reach = Math.min(rows.at(-1)!.u / 2, 38);
+      for (const r of rows) {
+        const d = Math.abs(r.u - tip.u);
+        if (d < reach && !r.bridge) r.y += (hit.y + .02 - r.y) * (1 - smooth(d / reach));
+      }
+    }
+  }
   // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below.
   for (const plan of links) {
     const { rows } = plan, under = (row: LinkRow) => [row.left - .4, (row.left + row.right) / 2, row.right + .4].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .3, plan).some(h => h.y < row.y - 2.6 && !(h.row.beside && tunnelTopAt(route, row.s) !== undefined)));

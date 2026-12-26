@@ -293,7 +293,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   // The verge runs round a road's open end.
   for (const [i, on, highway] of [[0, link.spec.startsOn, link.spec.leaves], [rows.length - 1, link.spec.endsOn, link.spec.joins]] as const) {
     const row = rows[i]!;
-    if (link.spec.meets === (i === 0 ? 'start' : 'end') || row.bridge || row.hideAll || !(i === 0 ? mine(1) : mine(i))) continue;
+    if (link.spec.meets === (i === 0 ? 'start' : 'end') || (row.bridge && link.spec.kind !== 'path') || row.hideAll || !(i === 0 ? mine(1) : mine(i))) continue;
     const back = i === 0 ? 1 : -1, tx = -row.nz, tz = row.nx;
     if (on || highway) {
       // Where it meets another road its verges run out along that road's edge.
@@ -302,10 +302,12 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     }
     const out: [number, number] = [-tx * back, -tz * back];
     const tip = (row.left + row.right) / 2, [ex, , ez] = linkPoint(row, tip);
-    if (linkPavementAt(route, ex + out[0] * VERGE_M, ez + out[1] * VERGE_M, row.s).some(h => h.plan !== link)) continue;
+    const occupied = linkPavementAt(route, ex + out[0] * VERGE_M, ez + out[1] * VERGE_M, row.s).some(h => h.plan !== link);
+    if (occupied && link.spec.kind !== 'path') continue;
+    if (link.spec.kind === 'path' && linkPavementAt(route, ex, ez, row.s, .3).some(h => h.plan !== link && h.plan.spec.kind !== 'path')) continue;
     // Grade the transition to the painted continuation along the road. A
     // normal sideways verge is too short where the natural ground falls away.
-    let reach = VERGE_M;
+    let reach = occupied ? 1 : VERGE_M;
     if ((link.spec.goesOn || link.spec.kind === 'path') && link.spec.meets !== (i ? 'end' : 'start')) {
       const drop = row.y - (groundAt(ex + out[0] * 3, ez + out[1] * 3) ?? row.y);
       if (drop > .3 && drop < 4) {

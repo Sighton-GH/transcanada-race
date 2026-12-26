@@ -35,8 +35,8 @@ describe('footbridges and their approaches', () => {
           const key = Math.floor(km / 5) * 5, points = buckets.get(key) ?? [];
           // A landing on an elevated street is measured against that street's deck.
           const host = a === path.rows[0] ? path.spec.startsOn : path.spec.endsOn;
-          const streetGap = host ? Math.min(...linkPavementAt(route, a.x, a.z, a.s, .3)
-            .filter(hit => hit.plan.spec.id === host).map(hit => Math.abs(hit.y - a.y))) : Infinity;
+          const streetGap = Math.min(...linkPavementAt(route, a.x, a.z, a.s, .3)
+            .filter(hit => host ? hit.plan.spec.id === host : hit.plan.spec.kind === 'road' || hit.plan.spec.kind === 'ramp').map(hit => Math.abs(hit.y - a.y)));
           points.push({ streetGap, ...transform.point({ x: a.x, y: a.y, z: a.z }), name: path.spec.id + ' at km ' + km.toFixed(3) });
           buckets.set(key, points);
         }
