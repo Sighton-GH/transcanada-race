@@ -43,7 +43,13 @@ function groundParts({ positions: p, indices }: SurfaceMesh, terrain: boolean): 
     const up = uz * vx - ux * vz, size = Math.hypot(uy * vz - uz * vy, up, ux * vy - uy * vx);
     // A sliver without an area faces nowhere.
     if (size <= 1e-6) continue;
-    if (up < size * WALL_UP) steep.push(i); else flat++;
+    // A narrow return at a verge can have a diagonal normal. Rapier then
+    // pushes the floor straight back even when the lip is only a palm high.
+    // Use its horizontal altitude (twice projected area divided by longest
+    // side) to distinguish that face from an ordinary, climbable bank.
+    const lip = terrain && up < size * .8 && up > 0 &&
+      up < .45 * Math.max(Math.hypot(ux, uz), Math.hypot(vx, vz), Math.hypot(ux - vx, uz - vz));
+    if (up < size * WALL_UP || lip) steep.push(i); else flat++;
   }
   if (!steep.length) return flat ? { ground: indices, steep: null } : null;
   if (!terrain && flat < steep.length) return null;
