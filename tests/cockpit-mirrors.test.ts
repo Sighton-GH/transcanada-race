@@ -329,6 +329,50 @@ describe('cockpit planar mirrors', () => {
     mirrors.dispose();
   });
 
+  it('G16 draws one of two visible mirrors per steady frame and never reuses a picture twice', () => {
+    const scene = fixture(), root = new TransformNode('player', scene);
+    const camera = new FreeCamera('driver', Vector3.Zero(), scene);
+    scene.activeCamera = camera;
+    const panes = [-.15, 5, .15].map((x, i) => {
+      const pane = makeMirror(scene, root, 'mirror-' + i);
+      pane.mesh.position.set(x, 0, 1);
+      return pane;
+    });
+    const mirrors = new CockpitMirrors(scene, panes.map(pane => pane.surface), root);
+    const passes: number[] = [];
+    panes.forEach(({ material }, index) => {
+      (material.reflectionTexture as MirrorTexture).onAfterRenderObservable.add(() => passes.push(index));
+    });
+    const frame = (size = 128) => {
+      // Keep the eye in the car at 400 km/h on a 144 Hz display.
+      root.position.z += 400 / 3.6 / 144;
+      camera.position.z = root.position.z;
+      mirrors.update(camera.position, size);
+      scene.render();
+      return passes.splice(0);
+    };
+    expect(frame()).toEqual([0, 2]);
+    frame(); // Fit each texture to its first crop.
+    for (let i = 0; i < 5; i++) {
+      const first = frame(), second = frame();
+      expect(first).toHaveLength(1);
+      expect(second).toHaveLength(1);
+      expect([...first, ...second].sort()).toEqual([0, 2]);
+    }
+    camera.rotation.y = .04;
+    expect(frame()).toEqual([0, 2]);
+    expect(frame(16)).toEqual([0, 2]);
+    mirrors.suspend();
+    expect(frame(16)).toEqual([0, 2]);
+    panes[2]!.mesh.setEnabled(false);
+    frame(16);
+    expect(frame(16)).toEqual([0]);
+    expect(frame(16)).toEqual([0]);
+    panes[2]!.mesh.setEnabled(true);
+    expect(frame(16)).toContain(2);
+    mirrors.dispose();
+  });
+
   it('dims at night, so that the lamps of a car behind do not fill the glass, and not by day', () => {
     expect(mirrorDimming(1.02)).toBe(1); expect(mirrorDimming(2)).toBe(1);
     expect(mirrorDimming(9.5)).toBeLessThan(.4); expect(mirrorDimming(9.5)).toBeGreaterThan(.25);

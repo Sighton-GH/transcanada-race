@@ -1,3 +1,4 @@
+import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
 import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture';
@@ -41,6 +42,11 @@ class EyeMirrorTexture extends MirrorTexture {
   private readonly reflectionMatrix = Matrix.Zero();
   private readonly reflectedViewMatrix = Matrix.Zero();
   private admitted = false;
+  requested = false;
+  defer = false;
+  private drawnFrame = -2;
+  private readonly drawnEye = Vector3.Zero();
+  private readonly drawnNormal = Vector3.Zero();
   private shadowsOutside = true;
   private readonly visibleMeshes: AbstractMesh[] = [];
   /** The part of the screen (-1 to 1) this mirror covers: all of its picture is spent on that part. */
@@ -91,18 +97,42 @@ class EyeMirrorTexture extends MirrorTexture {
     this.admitted = false;
   }
 
+  // A readiness probe also fires onAfterRenderObservable. Only a real render can
+  // provide next frame's image, and the warm-up pass draws only sample materials.
+  override render(useCameraPostProcess?: boolean, dumpForDebug?: boolean): void {
+    super.render(useCameraPostProcess, dumpForDebug);
+    this.drawnFrame = this.surface.alwaysSelectAsActiveMesh ? -2 : this.getScene()!.getFrameId();
+    this.drawnEye.copyFrom(this.eye);
+    this.drawnNormal.copyFrom(this.mirrorPlane.normal);
+  }
+
   override _shouldRender(): boolean {
-    return this.admitted && super._shouldRender();
+    if (!this.admitted) return false;
+    this.requested = true;
+    const scene = this.getScene(), camera = scene?.activeCamera;
+    // Only reuse a completed picture from the immediately preceding frame. Head turns,
+    // camera cuts, a new texture and the discarded pipeline warm-up need fresh pixels.
+    if (this.defer && scene && camera && this.drawnFrame === scene.getFrameId() - 1 &&
+      !this.surface.alwaysSelectAsActiveMesh && Vector3.DistanceSquared(this.eye, this.drawnEye) < 25 * 25 &&
+      Vector3.Dot(this.mirrorPlane.normal, this.drawnNormal) > .9998) {
+      this.setEyeView(camera);
+      if (this.fitCrop(camera.getProjectionMatrix(), true)) return false;
+    }
+    return super._shouldRender();
+  }
+
+  private setEyeView(camera: Camera): void {
+    this.viewMatrix.copyFrom(camera.getViewMatrix());
+    this.eyeDelta.copyFrom(this.eye).subtractInPlace(camera.globalPosition);
+    Vector3.TransformNormalToRef(this.eyeDelta, this.viewMatrix, this.eyeDeltaInView);
+    this.viewMatrix.addTranslationFromFloats(-this.eyeDeltaInView.x, -this.eyeDeltaInView.y, -this.eyeDeltaInView.z);
   }
 
   private applyDrivingEye(): void {
     const scene = this.getScene();
     const camera = scene?.activeCamera;
     if (!scene || !camera) return;
-    this.viewMatrix.copyFrom(camera.getViewMatrix());
-    this.eyeDelta.copyFrom(this.eye).subtractInPlace(camera.globalPosition);
-    Vector3.TransformNormalToRef(this.eyeDelta, this.viewMatrix, this.eyeDeltaInView);
-    this.viewMatrix.addTranslationFromFloats(-this.eyeDeltaInView.x, -this.eyeDeltaInView.y, -this.eyeDeltaInView.z);
+    this.setEyeView(camera);
     Matrix.ReflectionToRef(this.mirrorPlane, this.reflectionMatrix);
     this.reflectionMatrix.multiplyToRef(this.viewMatrix, this.reflectedViewMatrix);
     // The scene's, not the camera's: asked for now, the camera would work it out for the shape of this texture.
@@ -122,7 +152,7 @@ class EyeMirrorTexture extends MirrorTexture {
   }
 
   /** Finds the mirror on the screen. Points on the glass look the same in the mirrored view, so the same crop serves both. */
-  private fitCrop(projection: Matrix): void {
+  private fitCrop(projection: Matrix, checkOnly = false): boolean {
     const crop = this.crop, world = this.surface.computeWorldMatrix(true), points = this.surface.getVerticesData(VertexBuffer.PositionKind);
     let left = Infinity, right = -Infinity, bottom = Infinity, top = -Infinity;
     for (let i = 0; points && i < points.length; i += 3) {
@@ -134,11 +164,18 @@ class EyeMirrorTexture extends MirrorTexture {
       left = Math.min(left, x); right = Math.max(right, x); bottom = Math.min(bottom, y); top = Math.max(top, y);
     }
     const wide = (right - left) * (MARGIN - 1) / 2, high = (top - bottom) * (MARGIN - 1) / 2;
-    crop.left = Math.max(-1, left - wide); crop.right = Math.min(1, right + wide); crop.bottom = Math.max(-1, bottom - high); crop.top = Math.min(1, top + high);
+    left = Math.max(-1, left - wide); right = Math.min(1, right + wide);
+    bottom = Math.max(-1, bottom - high); top = Math.min(1, top + high);
+    // Allow small shifts from the floating-point car transform. Never move the
+    // lookup matrix independently of the image it addresses.
+    if (checkOnly) return Math.abs(crop.left - left) < .001 && Math.abs(crop.right - right) < .001 &&
+      Math.abs(crop.bottom - bottom) < .001 && Math.abs(crop.top - top) < .001;
+    crop.left = left; crop.right = right; crop.bottom = bottom; crop.top = top;
     // Off the screen, or seen edge on: nothing of it is looked up.
     if (!(crop.right - crop.left > .002) || !(crop.top - crop.bottom > .002)) { crop.left = crop.bottom = -1; crop.right = crop.top = 1; }
     const sx = 2 / (crop.right - crop.left), sy = 2 / (crop.top - crop.bottom);
     Matrix.FromValuesToRef(sx, 0, 0, 0, 0, sy, 0, 0, 0, 0, 1, 0, -(crop.left + crop.right) / 2 * sx, -(crop.bottom + crop.top) / 2 * sy, 0, 1, this.cropMatrix);
+    return true;
   }
 
   /** Where a point of the mirror is found in its picture: the camera's projection, then the crop. */
@@ -155,7 +192,10 @@ class EyeMirrorTexture extends MirrorTexture {
     const seen = !!engine && crop.right - crop.left < 1.9, acrossPx = seen ? (crop.right - crop.left) / 2 * engine.getRenderWidth() : widest;
     const highPx = seen ? acrossPx * (crop.top - crop.bottom) * engine.getRenderHeight() / ((crop.right - crop.left) * engine.getRenderWidth()) : widest;
     const width = step(acrossPx), height = step(highPx * Math.min(1, widest / acrossPx));
-    if (this.getRenderWidth() !== width || this.getRenderHeight() !== height) this.resize({ width, height });
+    if (this.getRenderWidth() !== width || this.getRenderHeight() !== height) {
+      this.drawnFrame = -2;
+      this.resize({ width, height });
+    }
   }
 }
 
@@ -243,7 +283,16 @@ export class CockpitMirrors {
       this.meshObservers = [scene.onNewMeshAddedObservable.add(stale), scene.onMeshRemovedObservable.add(stale)];
       this.refreshRenderLists();
       this.afterRenderObserver = scene.onAfterRenderObservable.add(() => {
-        for (const entry of this.entries) entry.texture.clearAdmission();
+        // Babylon asks only for mirrors in view. Stagger those, so an unseen
+        // passenger mirror never takes a turn from the two the driver can see.
+        let count = 0;
+        for (const { texture } of this.entries) if (texture.requested) count++;
+        let slot = scene.getFrameId();
+        for (const { texture } of this.entries) {
+          texture.defer = count > 1 && texture.requested && slot++ % 2 === 0;
+          texture.requested = false;
+          texture.clearAdmission();
+        }
       });
     } catch (error) {
       this.dispose();
@@ -274,6 +323,7 @@ export class CockpitMirrors {
   suspend(): void {
     for (const { texture, material, originalReflection } of this.entries) {
       texture.clearAdmission();
+      texture.defer = false;
       material.reflectionTexture = originalReflection;
     }
   }
