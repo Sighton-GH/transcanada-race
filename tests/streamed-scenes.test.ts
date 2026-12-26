@@ -69,7 +69,7 @@ it('passes road scenes with streamed collision and live traffic',async()=>{
    return m>=scene.endM+40||v.destroyed||game.physics.impactCount>before||recover.mock.calls.length>0;
   });
   const contacts=game.physics.impactCount-before,resets=recover.mock.calls.length;
-  const row={seed,index,km:scene.closedFromM/1000,side:scene.side,shared:scene.shared,approach,entry,peak,nearest,inside,shoulder,off,ticks,contacts,resets,completed:m>=scene.endM+40,m,mode:game.mode,hit:contacts?game.physics.lastImpact:undefined};
+  const row={seed,index,km:scene.closedFromM/1000,side:scene.side,shared:scene.shared,approach,entry,peak,nearest,inside,shoulder,off,ticks,contacts,resets,completed:m>=scene.endM+40,m,mode:game.mode,reason:game.mode==='paused'?game.pauseReason:undefined,hit:contacts?game.physics.lastImpact:undefined};
   if(process.env.SCENE_RESULTS)appendFileSync(process.env.SCENE_RESULTS,JSON.stringify(row)+'\n');
   if(!row.completed||inside||contacts||resets||!peak)failures.push(row);
   vi.clearAllMocks();
