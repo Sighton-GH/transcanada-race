@@ -34,12 +34,14 @@ export function tilt(matrix:Float32Array,start:number,fall:Fall){
   }
 }
 
-/** Far pictures stand on four corners at their foot: the upper two of card `i` go with the top of the tree. */
-export function leanCard(position:Float32Array,i:number,height:number,fall:Fall|undefined){
-  const j=i*12,a=fall?.angle??0,reach=height*Math.sin(a);
-  for(const k of [j+6,j+9]){
-    position[k]=position[j]!+reach*(fall?.dx??0);
-    position[k+1]=position[j+1]!+height*(Math.cos(a)-1);
-    position[k+2]=position[j+2]!+reach*(fall?.dz??0);
-  }
+/** The height of a far picture whose tree leans says how: below nothing, with the height in 2 cm, the way it falls in 64ths of a turn and the angle in 63rds of `most` (forest-shaders.ts reads it). */
+export const LEAN={high:4096,turn:64,tilt:63,perMetre:50,most:2.2} as const;
+export function leaningHeight(heightM:number,fall:Fall|undefined):number{
+  const tilt=fall?Math.round(Math.min(1,fall.angle/LEAN.most)*LEAN.tilt):0;if(!fall||!tilt)return heightM;
+  const turn=(Math.round(Math.atan2(fall.dx,fall.dz)/(2*Math.PI)*LEAN.turn)+LEAN.turn)%LEAN.turn;
+  return -(Math.min(LEAN.high-1,Math.round(heightM*LEAN.perMetre))+LEAN.high*(turn+LEAN.turn*tilt));
+}
+/** Four corners a picture, four numbers a corner; the second is the height. */
+export function leanCard(size:Float32Array,i:number,heightM:number,fall:Fall|undefined){
+  const high=leaningHeight(heightM,fall);for(let c=0;c<4;c++)size[(i*4+c)*4+1]=high;
 }

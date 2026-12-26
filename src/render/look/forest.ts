@@ -21,7 +21,7 @@ import {snowLineM} from '../../world/snow-line';
 import {drawnSpecies,forestMix,formOf,FOREST_SPECIES,habitOf,type ForestMix,type ForestSpecies} from '../../world/forest-mix';
 import type {TreeSpecies} from '../../world/vegetation-spec';
 import {TREE_FILES,TREE_SHEET,TREE_TABLE} from '../generated/trees';
-import {CHANGE_ENDS,ForestPlugin,nearReachOf,smoothEdges,type ForestState} from './forest-shaders';
+import {CHANGE_ENDS,ForestPlugin,LYING_RISE,nearReachOf,smoothEdges,type ForestState} from './forest-shaders';
 import {FILL_STRIDE} from './forest-fill';
 import {Verge} from './verge';
 import {fallRevision,falls,landFalls,leanCard,tilt,type Fall} from '../../world/tree-fall';
@@ -93,6 +93,9 @@ export function fillTree(list:Float32Array,i:number,ground:ForestGround):ForestT
  return {x:list[at]!,y,z:list[at+2]!,heightM,model:modelIndex(formOf(species,heightM,fraction(own*61.1))),species,own,widthScale:.86+.3*fraction(own*17.9),aboveSeaM:y+ground.seaOffsetM,crowd:shrub?0:.75,lon:ground.lon,lat:ground.lat};
 }
 
+/** How tall a tree is drawn, metres. */
+export const drawnHeight=(t:ForestTree):number=>TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M;
+
 /** Vertex numbers of the far cards of some trees, four corners each, around `anchor`. */
 export function farCards(trees:readonly ForestTree[],look:SceneryLook,anchor:{x:number;y:number;z:number}){
  const n=trees.length,position=new Float32Array(n*12),size=new Float32Array(n*16),dress=new Float32Array(n*16),tone=new Float32Array(n*16),indices=new Uint32Array(n*6),box={min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};
@@ -111,8 +114,8 @@ export function farCards(trees:readonly ForestTree[],look:SceneryLook,anchor:{x:
 /** Own light (half is 1), warmth (half is neutral), crowding, height above the sea / 4000 m. */
 function ownTone(t:ForestTree):[number,number,number,number]{return [.5*(.8+.34*fraction(t.own*23.3)),.5+(fraction(t.own*41.7)-.5)*.7,t.crowd,clamp(t.aboveSeaM/4000,0,1)];}
 
-/** `corners`: where its trees can fall over, the numbers of their corners. */
-interface FarBatch {readonly mesh:Mesh;count:number;corners?:Float32Array}
+/** `sizes`: once one of its trees has fallen, the numbers of its `treeSize`. */
+interface FarBatch {readonly mesh:Mesh;count:number;sizes?:Float32Array}
 /** The drawn-only forest of a tile, in parts that each hold trees from all over it: a lighter level draws fewer parts, and one part is made a frame. */
 interface FillTile {readonly list:Float32Array;readonly ground:ForestGround;readonly parts:{trees:ForestTree[];batch:FarBatch}[]}
 export const FILL_PARTS=10;
@@ -131,19 +134,19 @@ export class Forest {
  readonly close:CloseTrees;
  /** How far the pictures of felled trees lean now, the models near the camera by tree with their numbers, and those of them that lean. */
  private leaning=new WeakMap<ForestTree,number>();private seenFall=-1;private nearAt=new Map<ForestTree,number>();private readonly matrices:Float32Array[]=[];private readonly tilted=new Map<ForestTree,{base:Float32Array;angle:number}>();
- /** Trees that fall or lie (src/world/tree-fall.ts): each picture keeps its foot and its top goes over; a model turns about its foot. */
+ /** Trees that fall or lie (src/world/tree-fall.ts): each picture and each model turns about its foot. */
  private updateFalls():void{
   if(this.seenFall===fallRevision)return;this.seenFall=fallRevision;const cards=new Set<FarBatch>(),models=new Set<number>();
   const stand=(t:ForestTree,fall:Fall|undefined)=>{
    const i=this.nearAt.get(t),angle=fall?.angle??0;if(i===undefined)return;
    const matrix=this.matrices[t.model]!;let was=this.tilted.get(t);if((was?.angle??0)===angle)return;
-   if(!was)this.tilted.set(t,was={base:matrix.slice(i*16,i*16+16),angle});was.angle=angle;matrix.set(was.base,i*16);if(fall)tilt(matrix,i*16,fall);models.add(t.model);
+   if(!was)this.tilted.set(t,was={base:matrix.slice(i*16,i*16+16),angle});was.angle=angle;matrix.set(was.base,i*16);if(fall){tilt(matrix,i*16,fall);matrix[i*16+13]!+=TREE_TABLE[t.model]!.widthM*t.heightM/MODEL_HEIGHT_M*t.widthScale*LYING_RISE*Math.sin(angle);}models.add(t.model);
   };
   const lean=(t:ForestTree,fall:Fall|undefined,card:(angle:number)=>void)=>{
    const was=this.leaning.get(t),angle=fall?.angle??0;stand(t,fall);if((was??0)===angle)return;
    card(angle);if(fall)this.leaning.set(t,angle);else this.leaning.delete(t);if(!fall||was===undefined)this.at=null;
   };
-  const inBatch=(batch:FarBatch,i:number,t:ForestTree,fall:Fall|undefined)=>lean(t,fall,()=>{leanCard(this.corners(batch),i,TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M,fall);cards.add(batch);});
+  const inBatch=(batch:FarBatch,i:number,t:ForestTree,fall:Fall|undefined)=>lean(t,fall,()=>{leanCard(this.sizes(batch),i,drawnHeight(t),fall);cards.add(batch);});
   this.plantedTrees.forEach((t,i)=>{const fall=t.source&&falls.get(t.source);if(fall||this.leaning.has(t))inBatch(this.planted,i,t,fall);});
   for(const [list,down] of landFalls){
    const tile=[...this.tiles.values()].find(t=>t.list===list),n=Math.floor(list.length/FILL_STRIDE);
@@ -153,13 +156,13 @@ export class Forest {
     else{const t=this.close.treeAt(list,i);if(t)lean(t,fall,()=>this.close.lean(t,fall));}
    }
   }
-  for(const batch of cards)batch.mesh.updateVerticesData(VertexBuffer.PositionKind,batch.corners!);this.close.leant();
+  for(const batch of cards)batch.mesh.updateVerticesData('treeSize',batch.sizes!);this.close.leant();
   for(const index of models)this.models[index]!.mesh.thinInstanceBufferUpdated('matrix');
  }
- /** The corners of a batch, to be written anew: a batch of the forest gets a buffer that can be when its first tree falls. */
- private corners(batch:FarBatch):Float32Array{
-  if(batch.corners)return batch.corners;const {mesh}=batch,box=mesh.getBoundingInfo(),data=Float32Array.from(mesh.getVerticesData(VertexBuffer.PositionKind)!);
-  mesh.setVerticesData(VertexBuffer.PositionKind,data,true,3);mesh.setBoundingInfo(box);return batch.corners=data;
+ /** The sizes of a batch, to be written anew: it gets a buffer that can be when its first tree falls. */
+ private sizes(batch:FarBatch):Float32Array{
+  if(batch.sizes)return batch.sizes;const data=Float32Array.from(batch.mesh.getVerticesData('treeSize')!);
+  batch.mesh.setVerticesBuffer(new VertexBuffer(this.scene.getEngine(),data,'treeSize',true,false,4));return batch.sizes=data;
  }
  private plantedTrees:readonly ForestTree[]=[];private readonly models:(NearModel|undefined)[]=[];private bytes:ArrayBuffer|null=null;
  private detail=0;private half:boolean|null=null;private look:SceneryLook='summer';private lon=-122;/** Where the near models were chosen, and the way the camera was going (nothing: it stood). */
@@ -184,8 +187,8 @@ export class Forest {
   const {mesh}=batch;batch.count=trees.length;mesh.setEnabled(trees.length>0);if(!trees.length)return;
   const first=trees[0]!,anchor={x:first.x,y:first.y,z:first.z},cards=farCards(trees,this.look,anchor),engine=this.scene.getEngine();
   mesh.position.set(anchor.x,anchor.y,anchor.z);
-  batch.corners=batch===this.planted?cards.position:undefined;for(const t of trees)this.leaning.delete(t);this.seenFall=-1;
-  mesh.setVerticesData(VertexBuffer.PositionKind,cards.position,batch===this.planted,3);
+  batch.sizes=undefined;for(const t of trees)this.leaning.delete(t);this.seenFall=-1;
+  mesh.setVerticesData(VertexBuffer.PositionKind,cards.position,false,3);
   for(const [kind,data] of [['treeSize',cards.size],['treeLook',cards.dress],['treeTone',cards.tone]] as const)mesh.setVerticesBuffer(new VertexBuffer(engine,data,kind,false,false,4));
   mesh.setIndices(cards.indices);mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(cards.box.min),Vector3.FromArray(cards.box.max)));
  }

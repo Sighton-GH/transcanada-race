@@ -9,6 +9,7 @@
  * The trees read a picture of the tree's own colour and one of the way its surface faces, so light falls on a crown as on a
  * round thing, and both take the season's colour, snow and a tree's own shade from numbers on the tree.
  */
+import {LEAN} from '../../world/tree-fall';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import type {Material} from '@babylonjs/core/Materials/material';
 import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
@@ -81,8 +82,18 @@ const cardVertex=(columns:number,rows:number,sway:string,reach:string)=>`
 export const PLANTED_RISE=.84;
 /** How far a tree that only stands near the camera has risen out of the ground, 0..1. */
 const RISEN=(which:string)=>`float trGrown=1.;if(${which}){trGrown=1.-smoothstep(treeEdge.z*${CLOSE_RISE},treeEdge.z,trFar);}if(treeEdge.w>0.){trGrown=trGrown*(1.-smoothstep(treeEdge.w*${PLANTED_RISE},treeEdge.w,trFar));}`;
+/** A tree that falls or lies says so in its height (leaningHeight): its picture turns about its own trunk toward the camera, so it is never seen edge on. */
+/** A tree that lies rests on its boughs: its trunk is this share of the crown's width off the ground. */
+export const LYING_RISE=.2;
+const LEANING=`float trTall=treeSize.y;float trLies=0.;vec3 trStem=vec3(treeSnow.z,1.,treeSnow.w);vec3 trWide=trRight;
+ if(treeSize.y<0.){
+  float trCode=-treeSize.y;float trTilt=floor(trCode/${LEAN.high*LEAN.turn}.);trCode=trCode-trTilt*${LEAN.high*LEAN.turn}.;float trTurned=floor(trCode/${LEAN.high}.);trTall=(trCode-trTurned*${LEAN.high}.)/${LEAN.perMetre}.;
+  trTilt=trTilt*${(LEAN.most/LEAN.tilt).toFixed(7)};trTurned=trTurned*${(2*Math.PI/LEAN.turn).toFixed(7)};trLies=sin(trTilt);trFoot.y=trFoot.y+trLies*abs(treeSize.x)*${LYING_RISE};trStem=vec3(sin(trTurned)*sin(trTilt),cos(trTilt),cos(trTurned)*sin(trTilt));
+  vec3 trTo=trFoot+trStem*(trTall*.5)-eyeToken.xyz;trWide=normalize(cross(trStem,trTo/max(.1,length(trTo)))+trRight*.01);
+ }
+ `;
 /** A card of less than no width belongs to such a tree. */
-export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('treeSize.y')).replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*treeSize.y*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
+export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('trTall')).replace(' float trMirror=',` ${LEANING}float trMirror=`).replace('trUp*treeSize.y;\n float trRise','trUp*trTall;\n float trRise').replace('trFoot+trRight*(','trFoot+trWide*(').replace('vec3(treeSnow.z,1.,treeSnow.w)*trRise','trStem*trRise').replace('vec4(trRight.x*trMirror,trRight.z*trMirror','vec4(trWide.x*trMirror,trWide.z*trMirror').replace('vec4(1.,1.,trOwn,0.)','vec4(1.,1.,trOwn,trLies)').replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*trTall*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
  /** Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
  VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.').replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
 export const NEAR_VERTEX=`
@@ -184,7 +195,7 @@ ${dress(`// It lies on the boughs, not down the upright stem.
  trSnow=smoothstep(.05,.56,trSnow*mix(max(trBare,.08),1.,trGreen)*(1.-.5*(1.-smoothstep(.01,.045,abs(trTile.x-.5)))*smoothstep(.4,.7,trSide.z)))*.9;`)}
  vec3 trBack=vec3(-trSide.y,0.,trSide.x);
  if(dot(trBack,slEyeAt-slAt)<0.){trBack=-trBack;}
- normalW=normalize(vec3(trSide.x,0.,trSide.y)*trShape.x+vec3(0.,1.,0.)*trShape.y+trBack*trShape.z);
+ normalW=normalize(vec3(trSide.x,0.,trSide.y)*trShape.x+vec3(0.,1.,0.)*trShape.y+trBack*trShape.z);${form==='far'?'\n // The side of a lying tree that shows is lit as the ground beside it.\n normalW=normalize(normalW+vec3(0.,1.6,0.)*trPart.w);':''}
  slLeaf=.6;baseColor=vec4(trPaint,1.);diffuseColor=vec3(1.);
 }
 `;
