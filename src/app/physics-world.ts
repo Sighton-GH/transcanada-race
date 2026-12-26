@@ -47,7 +47,7 @@ function groundParts({ positions: p, indices }: SurfaceMesh, terrain: boolean): 
     // pushes the floor straight back even when the lip is only a palm high.
     // Use its horizontal altitude (twice projected area divided by longest
     // side) to distinguish that face from an ordinary, climbable bank.
-    const lip = terrain && up < size * .8 && up > 0 &&
+    const lip = terrain && up < size * .92 && up > 0 &&
       up < .45 * Math.max(Math.hypot(ux, uz), Math.hypot(vx, vz), Math.hypot(ux - vx, uz - vz));
     if (up < size * WALL_UP || lip) steep.push(i); else flat++;
   }
