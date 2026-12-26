@@ -94,8 +94,10 @@ const LEANING=`float trTall=treeSize.y;float trLies=0.;vec3 trStem=vec3(treeSnow
  `;
 /** A card of less than no width belongs to such a tree. */
 export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('trTall')).replace(' float trMirror=',` ${LEANING}float trMirror=`).replace('trUp*treeSize.y;\n float trRise','trUp*trTall;\n float trRise').replace('trFoot+trRight*(','trFoot+trWide*(').replace('vec3(treeSnow.z,1.,treeSnow.w)*trRise','trStem*trRise').replace('vec4(trRight.x*trMirror,trRight.z*trMirror','vec4(trWide.x*trMirror,trWide.z*trMirror').replace('vec4(1.,1.,trOwn,0.)','vec4(1.,1.,trOwn,trLies)').replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*trTall*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
- /** Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
- VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.').replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
+ /** Each tuft sinks into the ground at a distance of its own: taken out dot by dot, the last of them stood on the slope like netting. Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
+ VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.').replace('vec3 trRight=vec3(trAway.y,0.,-trAway.x);','vec3 trRight=vec3(trAway.y,0.,-trAway.x);if(treeTone.z>1.5){trRight=vec3(cos(treeTone.z),0.,sin(treeTone.z));}')
+ .replace('vec4(treeTone.xy,treeTone.z,','vec4(treeTone.xy,min(treeTone.z,.55),').replace('outTrPart=vec4(1.,1.,trOwn,0.);','outTrPart=vec4(1.,1.,trOwn,1.-step(2.5,trTile));')
+ .replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trGoes=treeState.w*(.6+.3*trOwn);trShown=trShown*(1.-smoothstep(trGoes,trGoes+treeState.w*.1,trFar));float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
 export const NEAR_VERTEX=`
 {
  vec3 trFoot=finalWorld[3].xyz;vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;
@@ -151,7 +153,7 @@ const CULL=(form:ForestForm)=>`
  float trDither=fract(52.9829189*fract(dot(pixelToken,vec2(.06711056,.00583715))));
  // The picture comes in before the model goes, so that neither is ever half there against the sky; each tree changes at a distance of its own, quickly, so few are ever between the two.
  float trTurn=treeState.x*(${CHANGE.from}+${CHANGE.spread}*trPart.z${form==='near'?`+${CHANGE.over}`:''});float trShare=smoothstep(trTurn,trTurn+treeState.x*${CHANGE.over},trSide.w);
- ${form==='far'?'if(treeState.x>1.&&trDither>=trShare){discard;}':form==='near'?'if(trDither<trShare){discard;}':form==='blade'?'':'if(trDither<smoothstep(treeState.w*.55,treeState.w,trSide.w)){discard;}'}
+ ${form==='far'?'if(treeState.x>1.&&trDither>=trShare){discard;}':form==='near'?'if(trDither<trShare){discard;}':''}
  if(treeCar.w>0.){
   vec3 trTo=treeCar.xyz-slEyeAt;float trReach=max(.1,dot(trTo,trTo));float trAlong=dot(slAt-slEyeAt,trTo)/trReach;
   if(trAlong<.93){float trOff=length(slAt-slEyeAt-trTo*clamp(trAlong,0.,1.));if(trDither<treeCar.w*(1.-smoothstep(1.3,3.4,trOff))){discard;}}
@@ -201,14 +203,23 @@ ${dress(`// It lies on the boughs, not down the upright stem.
  slLeaf=.6;baseColor=vec4(trPaint,1.);diffuseColor=vec3(1.);
 }
 `;
-/** Grass is lit much as the ground it stands on, or it would stand out as cards. */
+/**
+ * Grass is lit much as the ground it stands on, or it would stand out as cards. `treeTone.z` over 1.5 is the way a card stands that does not turn to the
+ * eye, and `trPart.w` is 1 on a tuft of grass, which takes the colour of the blades and the land (verge.ts) and no longer that of its picture.
+ */
 export const VERGE_FRAGMENT=`
 {
 ${CULL('verge')}
  vec4 trShapeAt=tex2(treeShape,trUv);vec3 trPaint=tex2(treeColour,trUv).xyz;trPaint=trPaint*(1.-.38*smoothstep(.3,.85,dot(trPaint,vec3(.3,.6,.1))));trPaint=mix(trPaint,dot(trPaint,vec3(.3,.6,.1))*vec3(1.12,.98,.76),trTone.w*.9);trShapeAt=vec4(trShapeAt.xy,trShapeAt.z*step(.012,1.-trSide.z),trShapeAt.w);
  vec2 trTexel=trUv*vec2(textureToken);float trLevel=max(0.,.5*log2(max(dot(dFdx(trTexel),dFdx(trTexel)),dot(dFdy(trTexel),dFdy(trTexel)))));
- ${EDGE('.45','.34')}
+ // From some way off the picture's thin blades run together into one round, solid shape: single stems are drawn on it instead, light and dark, with gaps toward the top.
+ float trStem=slNoise(vec2(trUv.x*150.+trPart.z*37.,trSide.z*2.3+trPart.z*9.));float trBroad=clamp(trLevel*.6,0.,1.)*trPart.w;
+ trShapeAt=vec4(trShapeAt.xy,trShapeAt.z*mix(1.,.3+1.25*trStem,trBroad*smoothstep(.08,.55,trSide.z)),trShapeAt.w);
+ ${EDGE('.3','.34')}
  vec3 trShape=vec3(trShapeAt.xy*2.-1.,1.);float trLeafy=1.;
+ trPaint=mix(trPaint,trLook.xyz*(.3+.62*dot(trPaint,vec3(.27,.6,.13))),trLook.w*trPart.w)*mix(1.,.7+.6*trStem,trBroad);
+ // Seed heads of dock and dead stalks are rust and grey-brown in the light, not black.
+ float trRust=smoothstep(.015,.07,trPaint.x-trPaint.y)*step(trPaint.z,trPaint.y)*(1.-trPart.w);trPaint=mix(trPaint,dot(trPaint,vec3(.3,.6,.1))*vec3(1.1,.96,.76)+vec3(.05,.045,.035),trRust);
 ${dress()}
  vec3 trBack=normalize(vec3(slEyeAt.x-slAt.x,0.,slEyeAt.z-slAt.z)+vec3(.0001));
  normalW=normalize(vec3(0.,1.3,0.)+trBack*.35+vec3(trSide.x,0.,trSide.y)*trShape.x*.6);

@@ -10,8 +10,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { describe, expect, it } from 'vitest';
 import { hillForestShare, HillForest, HILL_TREES_FROM_M, treesAt } from '../src/render/hill-forest';
-import { LAND_COVER, LAND_NOISE_PX, LAND_PATTERN_M, LAND_PLACE, hillNoisePixels, LandState, createLandMaterial, createLandNoise, skyInWater } from '../src/render/land-shader';
-import { SceneLight } from '../src/render/look/scene-light';
+import { LAND_COVER, LAND_NOISE_PX, LAND_PATTERN_M, LAND_PLACE, hillNoisePixels, LandState, createLandMaterial, createLandNoise } from '../src/render/land-shader';
 import { Mountains, roadFinder } from '../src/render/mountains';
 import { MOUNTAIN_TILES } from '../src/render/generated/mountain-tiles';
 import { COVER, MOUNTAIN_SAMPLES, MountainTiles, mountainColumn, mountainLat, mountainLon, mountainRow, mountainTileAt, mountainTileUrl } from '../src/world/mountain-tiles';
@@ -108,13 +107,6 @@ describe('forest on the land', () => {
 });
 
 describe('the land shader', () => {
-  it('lets lakes mirror the sky as it is now: dark at night, never a fixed colour, and not pink at a red dusk', () => {
-    const engine = new NullEngine(), scene = new Scene(engine), light = SceneLight.of(scene), at = (sky: [number, number, number], haze: [number, number, number]) => { light.sky = sky; light.haze = haze; return skyInWater(scene); };
-    const noon = at([.243, .335, .506], [.536, .673, .77]), dusk = at([.033, .037, .056], [.065, .035, .06]), night = at([.021, .026, .038], [.003, .005, .011]);
-    expect(noon[1]).toBeGreaterThan(.35); expect(noon[2]).toBeGreaterThan(noon[0]);
-    expect(Math.max(...dusk)).toBeLessThan(.06); expect(Math.max(...night)).toBeLessThan(.03); expect(dusk[0] / dusk[1]).toBeLessThan(1.25);
-    scene.dispose(); engine.dispose();
-  });
   it('is written out whole in both shading languages', () => {
     const engine = new NullEngine(), scene = new Scene(engine), material = createLandMaterial(scene, 'land', new LandState(), createLandNoise(scene)), plugin = material.pluginManager!.getPlugin('LandSurface')! as unknown as { getCustomCode(type: string, language: number): Record<string, string> };
     for (const language of [0, 1]) {

@@ -12,7 +12,7 @@ import {canUnpackMountains,mountainColumn,mountainRow,mountainTileAt,MountainTil
 import {localVerticalAt} from '../world/race-vertical';
 import {HILL_WIDE_FROM_M} from '../world/ground-cover';
 import type {SceneryLook} from './scenery-look';
-import {createLandMaterial,createLandNoise,LAND_COVER,LAND_FAR,LAND_PLACE,LandState,skyInWater} from './land-shader';
+import {createLandMaterial,createLandNoise,LAND_COVER,LAND_FAR,LAND_PLACE,LandState} from './land-shader';
 import {FAR_TREES,HillForest} from './hill-forest';
 import {Mountains} from './mountains';
 
@@ -153,12 +153,12 @@ export class FarTerrain {
   * Keep the tiles around `focus` (route-frame metres) built. step 0 hides the far land. Call
   * every frame: at most one tile is built per call, and tiles load in the background.
   */
- update(step:number,season:FarSeason,focus:{x:number;z:number}={x:0,z:0}){
+ update(step:number,season:FarSeason,focus:{x:number;z:number}={x:0,z:0},fallen=0){
   if(this.disposed)return;
   if(step<=0){if(this.enabled)this.setEnabled(false);return;}
   if(!this.enabled)this.setEnabled(true);
-  this.state.look=season;this.state.setRoot(this.root.parent?(this.root.parent as TransformNode).position:this.root.position);
-  const at=this.route.sample(0);this.state.up=localVerticalAt(this.route.frame,{x:focus.x,y:at.y,z:focus.z}).up;this.state.sky=skyInWater(this.scene);
+  this.state.look=season;this.state.fallen=fallen;this.state.setRoot(this.root.parent?(this.root.parent as TransformNode).position:this.root.position);
+  const at=this.route.sample(0);this.state.up=localVerticalAt(this.route.frame,{x:focus.x,y:at.y,z:focus.z}).up;
   if(this.builtFrame!==this.route.frame||this.builtStep!==step){
    this.clear();if(this.builtFrame!==this.route.frame){this.offset=null;this.road=null;this.lastPick=null;}
    this.builtFrame=this.route.frame;this.builtStep=step;

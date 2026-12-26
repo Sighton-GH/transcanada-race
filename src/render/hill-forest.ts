@@ -2,7 +2,7 @@
  * Trees on the hillsides beyond the planted ones: one upright card a tree that turns to the camera,
  * all the trees of a streamed tile in one draw. Where they stand is worked out from the same noise
  * and the same rule as the land under them (land-shader.ts `trees`), so a stand of trees and the
- * forest painted on the slope are the same forest, and the tree line, cliffs, clearings and dry
+ * forest painted on the slope are the same forest and take the same light (a tree stands on the face its slope turns to the sun), and the tree line, cliffs, clearings and dry
  * southern slopes stay open. On the mountains past the streamed ground a card holds a row of trees. For the picture only: nothing here is solid.
  */
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
@@ -73,9 +73,9 @@ class HillForestPlugin extends MaterialPluginBase {
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   const wgsl=shaderLanguage===1;
   if(shaderType==='vertex'){
-   const body=(card:string,position:string,normal:string,add:string)=>translate(`\n{tri up=u_landUp.xyz;tri toward=normalize(u_landEye.xyz-${position});tri side=normalize(cross(up,toward));${add}${normal}=normalize(up*(.45+${card}.y*.012)+toward*.35-side*sign(${card}.x)*.55);}\n`,wgsl);
-   return wgsl?{CUSTOM_VERTEX_DEFINITIONS:`attribute ${LAND_PLACE}: vec4f;attribute ${CARD}: vec4f;\nvarying vLandPlace: vec4f;varying vHillCard: vec4f;\n`,CUSTOM_VERTEX_UPDATE_WORLDPOS:body(`vertexInputs.${CARD}`,'worldPos.xyz','vertexOutputs.vNormalW',`worldPos=vec4f(worldPos.xyz-side*vertexInputs.${CARD}.x+up*vertexInputs.${CARD}.y,worldPos.w);`),CUSTOM_VERTEX_MAIN_END:`\nvertexOutputs.vLandPlace=vertexInputs.${LAND_PLACE};vertexOutputs.vHillCard=vertexInputs.${CARD};\n`}
-    :{CUSTOM_VERTEX_DEFINITIONS:`attribute vec4 ${LAND_PLACE};attribute vec4 ${CARD};\nvarying vec4 vLandPlace;varying vec4 vHillCard;\n`,CUSTOM_VERTEX_UPDATE_WORLDPOS:body(CARD,'worldPos.xyz','vNormalW',`worldPos.xyz+=up*${CARD}.y-side*${CARD}.x;`),CUSTOM_VERTEX_MAIN_END:`\nvLandPlace=${LAND_PLACE};vHillCard=${CARD};\n`};
+   const body=(card:string,position:string,ground:string,normal:string,add:string)=>translate(`\n{tri up=u_landUp.xyz;tri toward=normalize(u_landEye.xyz-${position});tri side=normalize(cross(up,toward));${add}${normal}=normalize(${ground}+up*${card}.y*.008+toward*.25-side*sign(${card}.x)*.4);}\n`,wgsl);
+   return wgsl?{CUSTOM_VERTEX_DEFINITIONS:`attribute ${LAND_PLACE}: vec4f;attribute ${CARD}: vec4f;\nvarying vLandPlace: vec4f;varying vHillCard: vec4f;\n`,CUSTOM_VERTEX_UPDATE_WORLDPOS:body(`vertexInputs.${CARD}`,'worldPos.xyz','vertexInputs.normal','vertexOutputs.vNormalW',`worldPos=vec4f(worldPos.xyz-side*vertexInputs.${CARD}.x+up*vertexInputs.${CARD}.y,worldPos.w);`),CUSTOM_VERTEX_MAIN_END:`\nvertexOutputs.vLandPlace=vertexInputs.${LAND_PLACE};vertexOutputs.vHillCard=vertexInputs.${CARD};\n`}
+    :{CUSTOM_VERTEX_DEFINITIONS:`attribute vec4 ${LAND_PLACE};attribute vec4 ${CARD};\nvarying vec4 vLandPlace;varying vec4 vHillCard;\n`,CUSTOM_VERTEX_UPDATE_WORLDPOS:body(CARD,'worldPos.xyz','normal','vNormalW',`worldPos.xyz+=up*${CARD}.y-side*${CARD}.x;`),CUSTOM_VERTEX_MAIN_END:`\nvLandPlace=${LAND_PLACE};vHillCard=${CARD};\n`};
   }
   if(shaderType!=='fragment')return null;
   const input=wgsl?'fragmentInputs.':'',v4=wgsl?'vec4f':'vec4';
@@ -154,20 +154,20 @@ export class HillForest {
      const leafy=here.leafy>rand(),dry=point.place[1]!,rockies=point.place[3]!,wet=point.place[2]!,pick=rand();
      const drawn=kind.group?SHEET.length+(leafy?1:0):leafy?rockies+dry+wet*.4>rand()?5:4:dry>.5?pick<.55?3:0:rockies>rand()?2:wet>.5?pick<.4?2:pick<.7?1:0:pick<.5?0:1;
      const tall=(leafy?11+9*rand():dry>.5?12+13*rand():14+18*rand()*(1-rockies*.35))*(.55+.45*Math.min(1,here.trees*1.3));
-     trees.push(x,y,z,tall,drawn,rand(),point.place[0]!,dry,wet,rockies,rand());min=[Math.min(min[0]!,x),Math.min(min[1]!,y),Math.min(min[2]!,z)];max=[Math.max(max[0]!,x),Math.max(max[1]!,y),Math.max(max[2]!,z)];
+     trees.push(x,y,z,tall,drawn,rand(),point.place[0]!,dry,wet,rockies,rand(),at(n,3,0),at(n,3,1),at(n,3,2));min=[Math.min(min[0]!,x),Math.min(min[1]!,y),Math.min(min[2]!,z)];max=[Math.max(max[0]!,x),Math.max(max[1]!,y),Math.max(max[2]!,z)];
     }
     if((work+=count+1)>400){work=0;yield;}
    }
   }
-  const count=trees.length/11;if(!count||!anchor)return;
+  const count=trees.length/14;if(!count||!anchor)return;
   // Shuffled, so that a lighter level draws the first part and still has a whole forest.
-  const order=Array.from({length:count},(_,i)=>i).sort((a,b)=>trees[a*11+10]!-trees[b*11+10]!);yield;
+  const order=Array.from({length:count},(_,i)=>i).sort((a,b)=>trees[a*14+10]!-trees[b*14+10]!);yield;
   const widths=SHEET.map(key=>FOLIAGE_SPECIES.find(s=>s.key===key)!.cardWidthM/21);
   const positions=new Float32Array(count*12),normals=new Float32Array(count*12),uvs=new Float32Array(count*8),place=new Float32Array(count*16),card=new Float32Array(count*16),indices=new Uint32Array(count*6);
   for(let k=0;k<count;k++){
-   const o=order[k]!*11,tall=trees[o+3]!,column=trees[o+4]!,shade=trees[o+5]!,half=kind.group?kind.group*(.8+.4*shade)/2:widths[column]!*tall*(.9+.25*shade)/2,turn=shade*13%1>.5;
+   const o=order[k]!*14,tall=trees[o+3]!,column=trees[o+4]!,shade=trees[o+5]!,half=kind.group?kind.group*(.8+.4*shade)/2:widths[column]!*tall*(.9+.25*shade)/2,turn=shade*13%1>.5;
    for(let c=0;c<4;c++){
-    const v=k*4+c,right=c===1||c===2,top=c>1;positions[v*3]=trees[o]!;positions[v*3+1]=trees[o+1]!-.6;positions[v*3+2]=trees[o+2]!;normals[v*3+1]=1;
+    const v=k*4+c,right=c===1||c===2,top=c>1;positions[v*3]=trees[o]!;positions[v*3+1]=trees[o+1]!-.6;positions[v*3+2]=trees[o+2]!;for(let j=0;j<3;j++)normals[v*3+j]=trees[o+11+j]!;
     uvs[v*2]=(column+(right!==turn?.985:.015))/COLUMNS;uvs[v*2+1]=top?.995:.005;for(let j=0;j<4;j++)place[v*4+j]=trees[o+6+j]!;card.set([right?half:-half,top?tall*1.03:0,shade,column===4||column===5||column===COLUMNS-1?1:0],v*4);
    }
    indices.set([k*4,k*4+1,k*4+2,k*4,k*4+2,k*4+3],k*6);if(k%4000===3999)yield;

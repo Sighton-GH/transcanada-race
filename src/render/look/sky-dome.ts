@@ -120,7 +120,7 @@ const MAIN=`
      }
      float block=shade*skyCloud.w;float sunlight=exp(-block)*.8+exp(-block*.2)*.34;
      vec3 above=skyBaseLight.xyz*(.55+.6*h);
-     vec3 colour=sunIn*sunlight*(1.-exp(-dens*6.))+skySunColour.xyz*(.13*exp(-block*.3)+.035)+above;
+     vec3 colour=sunIn*sunlight*(1.-exp(-dens*6.))+skySunColour.xyz*(.14*exp(-block*.18)+.075)+above;
      float solid=1.-exp(-dens*stride*skyCloud.w*3.);
      lit=lit+colour*(solid*through);through=through*(1.-solid);
     }
@@ -169,7 +169,7 @@ export class SkyDome {
  bind(u:UniformBuffer):void{
   const s=this.state;if(!s)return;const {east,up,north}=this.axes,o=Math.min(1,s.overcast),moon=moonDirection(s.sun);
   // Fair weather: separate heaps of cloud with a base at 1,500 m. Bad weather: one thick low sheet.
-  const cover=.3+o*.62,base=1500-o*750,thick=850+o*350;
+  const cover=.26+o*.66,base=1500-o*750,thick=850+o*350;
   u.updateFloat4('skySun',s.sun.x,s.sun.y,s.sun.z,0);u.updateFloat4('skySunColour',s.sunColour[0],s.sunColour[1],s.sunColour[2],0);
   // Rain clouds hide the stars and the moon, also on the levels that draw no clouds.
   u.updateFloat4('skyEast',east.x,east.y,east.z,s.night*Math.min(1,Math.max(0,(.8-o)/.4)));u.updateFloat4('skyUp',up.x,up.y,up.z,0);u.updateFloat4('skyNorth',north.x,north.y,north.z,0);

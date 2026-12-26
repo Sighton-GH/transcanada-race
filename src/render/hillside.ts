@@ -8,7 +8,7 @@ import {GEOID_M} from '../world/ground-cover';
 import {farClimate} from '../world/climate';
 import {mountainColumn,mountainRow,mountainTileAt,MountainTiles} from '../world/mountain-tiles';
 import {localVerticalAt} from '../world/race-vertical';
-import {createLandMaterial,createLandNoise,LAND_COVER,LAND_PLACE,LandState,skyInWater} from './land-shader';
+import {createLandMaterial,createLandNoise,LAND_COVER,LAND_PLACE,LandState} from './land-shader';
 import {HillForest} from './hill-forest';
 import type {SceneryLook} from './scenery-look';
 
@@ -45,8 +45,8 @@ export class HillsideLand {
   const ready=missing.length?Promise.all(missing.map(t=>this.tiles.load(t))).then(()=>{if(held&&!mesh.isDisposed()){map();mesh.updateVerticesData(LAND_COVER,cover);}}):Promise.resolve();
   return {ready,release:()=>{held=false;}};
  }
- setLook(look:SceneryLook,focus?:Readonly<{x:number;y:number;z:number}>){
-  this.state.look=look;this.state.sky=skyInWater(this.scene);if(focus)this.state.up=localVerticalAt(this.route.frame,focus).up;this.forest.update();
+ setLook(look:SceneryLook,focus?:Readonly<{x:number;y:number;z:number}>,fallen=0){
+  this.state.look=look;this.state.fallen=fallen;if(focus)this.state.up=localVerticalAt(this.route.frame,focus).up;this.forest.update();
  }
  setRoot(root:Readonly<{x:number;z:number}>){this.state.setRoot(root);}
  dispose(){this.forest.dispose();this.material.dispose();this.noise.dispose();}
