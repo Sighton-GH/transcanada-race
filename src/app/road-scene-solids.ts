@@ -26,6 +26,7 @@ export class RoadSceneSolids {
   }
   simulate(cars: ReadonlyMap<string,VehicleState>) {
     if(!this.added.size)return;
+    const sliding:SceneBody[]=[];
     let moving=0;
     for(const scene of this.added.values())for(const prop of scene.colliders)if(prop.moving)moving++;
     for(const scene of this.added.values())for(const prop of scene.colliders){
@@ -33,6 +34,15 @@ export class RoadSceneSolids {
       if(!near)for(const car of cars.values())if(prop.close(car.position)){near=true;break;}
       if(near&&!prop.moving&&moving<MAX_MOVING){prop.wake();moving++;}
       prop.step(near);
+      if(prop.sliding)sliding.push(prop);
+    }
+    // A struck object can travel far beyond all cars. Promote its next
+    // neighbours before the solver runs, regardless of layout order.
+    if(!sliding.length||moving>=MAX_MOVING)return;
+    for(const scene of this.added.values())for(const prop of scene.colliders){
+      if(prop.moving||!sliding.some(other=>prop.inReachOf(other)))continue;
+      prop.wake();
+      if(prop.moving&&++moving>=MAX_MOVING)return;
     }
   }
   get count(): number { let n = 0; for (const item of this.added.values()) n += item.colliders.length; return n; }

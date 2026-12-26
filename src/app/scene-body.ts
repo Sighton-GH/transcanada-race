@@ -6,6 +6,12 @@ import type { WorldRoute } from '../world/route';
 import type { Vec3 } from '../vehicles';
 
 export const MAX_MOVING = 24;
+// Road and trees occupy bits 0 and 1. Chassis have all memberships.
+// Staged props can overlap in the authored scene. Only a moving body
+// should initiate a prop contact, never two untouched parked objects.
+const RESTING = 0x0004_0018;
+const SLIDING = 0x0010_001c;
+const FIXTURE = 0x0005_0019; // also visible to wheel queries until promoted
 
 /** Exchange a fixture for an equivalent sleeping mass just before contact.
  * Constrain it to the road plane, sampling the grade as it slides. */
@@ -25,7 +31,18 @@ export class SceneBody {
   constructor(private physics: PhysicsWorld, private route: WorldRoute, private item: SceneItem,
     readonly at: Vec3, private half: Vec3, angle: number) {
     this.start = {...at}; this.heading = this.angle = angle; this.mass = sceneMass(item.model);
-    this.fixed = physics.addFixture(at,half,angle);
+    this.park();
+  }
+  private park() {
+    this.fixed = this.physics.addFixture(this.at,this.half,this.angle);
+    this.fixed.setCollisionGroups(FIXTURE);
+  }
+  get sliding() { return this.previousSpeed >= .08; }
+  inReachOf(other: SceneBody) {
+    const span = Math.hypot(this.half.x,this.half.z)+Math.hypot(other.half.x,other.half.z);
+    // Two ticks of closing distance, including a possible 430 km/h strike.
+    return Math.abs(this.at.y-other.at.y)<this.half.y+other.half.y+1 &&
+      Math.hypot(this.at.x-other.at.x,this.at.z-other.at.z)<span+Math.max(2,other.previousSpeed/60);
   }
   get moving() { return !!this.body; }
   close(p: Vec3) {
@@ -37,12 +54,9 @@ export class SceneBody {
     this.physics.removeFixture(this.fixed); this.fixed = undefined;
     const h = this.half;
     this.body = world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q)
-      .enabledTranslations(true,false,true).enabledRotations(false,true,false).setGravityScale(0)
+      .enabledTranslations(true,false,true).enabledRotations(false,true,false).setGravityScale(0).setCcdEnabled(true)
       .setLinearDamping(this.mass>8000?5:1.8).setAngularDamping(2).setSleeping(true));
-    // A plane-constrained prop follows sampled elevation. Resolving overlap
-    // with the road or other scenery can catapult it down a slope. Only
-    // vehicle chassis use the default all-groups membership (including bit 3).
-    const hit=world.createCollider(ColliderDesc.cuboid(h.x,h.y,h.z).setCollisionGroups(0x0004_0008).setMass(this.mass).setFriction(.45).setRestitution(.05),this.body);
+    const hit=world.createCollider(ColliderDesc.cuboid(h.x,h.y,h.z).setCollisionGroups(RESTING).setMass(this.mass).setFriction(.45).setRestitution(.05),this.body);
     const kind=this.item.model.kind;
     if(['police','work-pickup','car','ambulance','fire-engine','tow-truck','crashed-truck','crash-truck','dump-truck'].includes(kind)){
       this.physics.sceneVehicles.set(hit.handle,(kind==='police'?'police-':'')+'scene-'+this.item.seed);
@@ -55,6 +69,7 @@ export class SceneBody {
   step(near: boolean) {
     const b = this.body; if (!b) return;
     const v = b.linvel(), speed = Math.hypot(v.x,v.z);
+    if ((speed >= .08) !== this.sliding) b.collider(0).setCollisionGroups(speed >= .08 ? SLIDING : RESTING);
     if(this.mass<=750){
       // The road constrains horizontal motion. A light shell tumbles
       // about its base with a short ballistic hop after the impulse.
@@ -66,9 +81,10 @@ export class SceneBody {
     }
     const settling=this.lift>0||this.tip>0&&this.tip<Math.PI/2;
     if (!settling&&speed < .08 && Math.abs(b.angvel().y)<.04) {
+      this.previousSpeed = speed;
       if (!near && ++this.slow > 30) {
         this.removeBody(b); this.body = undefined;
-        this.fixed = this.physics.addFixture(this.at,this.half,this.angle);
+        this.park();
       }
       return;
     }

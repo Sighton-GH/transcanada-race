@@ -1,3 +1,4 @@
+import { RoadSceneSolids } from "../src/app/road-scene-solids";
 import { appendFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { SceneBody } from '../src/app/scene-body';
@@ -73,4 +74,37 @@ it('keeps a truck resting on a bank from being pushed along the road by ground o
    world.world.forEachRigidBody(b=>{if(b!==world.body)expect(b.translation().z).toBeCloseTo(10,3);});
    expect(displaced.has(item)).toBe(false);
  }finally{body.dispose();world.dispose();}
+});
+
+it('transfers a 430 km/h impulse along a chain outside the car activation radius',async()=>{
+ const state=createVehicleState(cars[0]!,{x:0,y:1,z:-40});
+ const world=await PhysicsWorld.create(flat,null,state);
+ const solids=new RoadSceneSolids(world,route);
+ const items:SceneItem[]=[0,8,13].map(s=>({model:{kind:'barrier'},s,lateralM:0,turnRad:0,seed:s}));
+ const bodies=items.map(item=>new SceneBody(world,route,item,{x:0,y:.5,z:item.s},{x:.5,y:.5,z:.22},0));
+ // Reverse layout order so secondary contacts cannot depend on insertion order.
+ solids['added'].set('chain',{colliders:[...bodies].reverse(),fromM:0,toM:20});
+ try{
+  bodies[0]!.wake();
+  world.world.forEachRigidBody(body=>{if(body!==world.body)body.setLinvel({x:0,y:0,z:430/3.6},true);});
+  const cars=new Map();
+  for(let i=0;i<110;i++){solids.simulate(cars);world.step(IDLE_INPUT);}
+  expect(displaced.get(items[2]!)?.z).toBeGreaterThan(1);
+  expect(bodies[0]!.at.z).toBeLessThan(bodies[1]!.at.z);
+  expect(bodies[1]!.at.z).toBeLessThan(bodies[2]!.at.z);
+  expect(debris.get(route)?.size).toBe(3);
+  expect(world.impactCount).toBe(0);
+ }finally{solids.clear();world.dispose();}
+});
+
+it('does not separate overlapping parked scene boxes until a strike',async()=>{
+ const world=await PhysicsWorld.create(flat,null,createVehicleState(cars[0]!,{x:0,y:1,z:-10}));
+ const bodies=[0,.25].map(s=>new SceneBody(world,route,{model:{kind:'barrier'},s,lateralM:0,turnRad:0,seed:s},{x:0,y:.5,z:s},{x:.5,y:.5,z:.5},0));
+ try{
+  for(const body of bodies)body.wake();
+  world.world.forEachRigidBody(body=>body.wakeUp());
+  for(let i=0;i<30;i++){world.step(IDLE_INPUT);for(const body of bodies)body.step(true);}
+  expect(bodies.map(b=>b.at.z)).toEqual([0,.25]);
+  world.world.forEachRigidBody(b=>{if(b!==world.body)expect([0,.25]).toContain(b.translation().z);});
+ }finally{for(const body of bodies)body.dispose();world.dispose();}
 });
