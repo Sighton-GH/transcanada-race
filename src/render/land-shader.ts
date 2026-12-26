@@ -9,7 +9,7 @@
  * scree stand clear of trees, snow lies as snowCover (snow-line.ts) has it. One small noise texture,
  * read at four sizes that all repeat within LAND_PATTERN_M, gives crowns, stands, patches and rock.
  */
-import {SceneLight} from './look/scene-light';
+import {waterOn} from './look/water';
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import type {Material} from '@babylonjs/core/Materials/material';
@@ -18,7 +18,6 @@ import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import {Color3} from '@babylonjs/core/Maths/math.color';
-import type {DirectionalLight} from '@babylonjs/core/Lights/directionalLight';
 import type {Scene} from '@babylonjs/core/scene';
 import {TREE_LINE_M,type LandLook} from '../world/land-cover';
 import {SNOW_FADE_M,SNOW_LINE_M} from '../world/snow-line';
@@ -66,7 +65,7 @@ const SEASON:Readonly<Record<LandLook,SeasonLook>>={
 const CONIFER:readonly Rgb[]=[[.034,.062,.034],[.062,.074,.038],[.032,.058,.036],[.04,.064,.044]];
 /** Numbers shared by every land material of one scene. */
 export class LandState {
- look:LandLook='summer';/** Where the route frame stands in the scene, wrapped. */x=0;z=0;/** The vertical at the camera, in the route frame. */up:{x:number;y:number;z:number}={x:0,y:1,z:0};/** The sky's light, for water. */sky:Rgb=[.5,.55,.6];
+ look:LandLook='summer';/** Where the route frame stands in the scene, wrapped. */x=0;z=0;/** The vertical at the camera, in the route frame. */up:{x:number;y:number;z:number}={x:0,y:1,z:0};
  setRoot(root:Readonly<{x:number;z:number}>):void{const wrap=(v:number)=>((v%LAND_PATTERN_M)+LAND_PATTERN_M)%LAND_PATTERN_M;this.x=wrap(-root.x);this.z=wrap(-root.z);}
 }
 
@@ -84,7 +83,7 @@ const translate=(source:string,wgsl:boolean):string=>{
 };
 
 const n=(v:number)=>{const t=String(+v.toFixed(5));return /[.e]/.test(t)?t:t+'.';};
-/** Works out hillColour (linear), hillWater, hillSnow (what lies on open ground) and landRelief (metres) before anything is lit. */
+/** Works out hillColour (linear), hillWater (the share that is water: look/water.ts draws it), hillSnow (what lies on open ground) and landRelief (metres) before anything is lit. */
 const SURFACE=`
 two at=v_vPositionW.xz+u_hillState.xy;num sea=v_vLandPlace.x;tri clime=v_vLandPlace.yzw;num coast=clamp(1.-clime.x-clime.y-clime.z,0.,1.);quad region=vec4(coast,clime);
 quad broad=tex(at/4096.);quad stand=tex(at.yx/1024.);quad clump=tex(at/512.);quad crown=tex(at.yx/128.);quad fine=tex(at/16.);
@@ -130,9 +129,7 @@ Tri land=mix(bareLand,mix(canopy*lit,litter,under),trees);
 num onOpen=max(snow*hold,glacier*(.62+.38*snow)*(1.-rocky*.6));num onTrees=snow*mix(.38,.45,leafy)*smoothstep(.1,.95,crown.z*.55+clump.z*.45+.1);num snowed=mix(onTrees,onOpen*.86,under);
 land=mix(land,mix(blueIce,white,clamp(snow+.35*clump.x,0.,1.)),mix(onOpen,snowed,trees));
 hillWater=smoothstep(.42,.58,-ice+(crown.x-.5)*.06)*(1.-smoothstep(.02,.06,1.-level)*.9);
-hillSnow=snow*hold;num frozen=hillWater*smoothstep(.55,.95,snow)*(1.-coast);
-tri lake=mix(vec3(.02,.045,.055),vec3(.03,.13,.145),clamp(clime.z*1.1+clime.y*.35,0.,1.)*smoothstep(700.,1200.,sea));
-hillColour=mix(mix(land,lake,hillWater),white,frozen);hillWater=hillWater*(1.-frozen);
+hillSnow=snow*hold;hillColour=land;
 landRelief=(mix(face*(4.+7.*top)+grit.x*(1.4+1.6*top)+fine.x*.4,mix(clump.z*7.+crown.z*4.5,fine.x*.35,under),trees)*(1.-snow*hold*.7*(1.-trees))+stand.x*10.*(1.-hillWater))*(1.-hillWater);
 `;
 /** Turns the lighting to the relief of crowns and rock; further off each pixel holds many of them and it fades by itself. */
@@ -141,29 +138,12 @@ const RELIEF=`
 tri slopeOf=sign(det)*(dx(landRelief)*r1+dy(landRelief)*r2)*soft;normalW=normalize(abs(det)*normalW-clamp(slopeOf,vec3(-abs(det)*.7),vec3(abs(det)*.7)));}
 `;
 
-/** What every shader of the land is told of season, place and sky. */
-/** What far water mirrors: sky from above the horizon rather than its glowing rim, as dark as the hour. `fog` is the haze at the horizon. */
-export function waterSky(fog:Readonly<{r:number;g:number;b:number}>,sunUp:number):Rgb{
- const grey=fog.r*.25+fog.g*.6+fog.b*.15,day=Math.min(1,Math.max(0,(sunUp+.04)/.3)),lit=.3+.7*day,rim=.25+.3*day;
- return [.72,1.,1.26].map((c,i)=>(grey*c+([fog.r,fog.g,fog.b][i]!-grey*c)*rim)*lit) as unknown as Rgb;
-}
-/** How high the sun stands: the sine of its height, from the scene's light. */
-/**
- * What the land's water mirrors now. With the shared light in the scene (look/scene-light.ts) the land is finished in its
- * measure, and so is this: brighter than the open sky by some of the haze over the horizon, since water is mostly seen flat, but not
- * by all of it, as hills stand round it; and close to the sky in colour, or a red dusk would turn a whole lake pink.
- */
-export function skyInWater(scene:Scene):Rgb{
- const light=SceneLight.find(scene);if(!light)return waterSky(scene.fogColor,sunUpIn(scene));
- const {sky,haze}=light,seen=[0,1,2].map(i=>sky[i]!+(haze[i]!*.85-sky[i]!)*.35),bright=(c:readonly number[])=>c[0]!*.25+c[1]!*.6+c[2]!*.15,level=bright(seen)/Math.max(1e-6,bright(sky));
- return [0,1,2].map(i=>seen[i]!*.35+sky[i]!*level*.65) as unknown as Rgb;
-}
-export const sunUpIn=(scene:Scene):number=>{const sun=scene.getLightByName('sun') as DirectionalLight|null;return sun?.direction?-sun.direction.y/(sun.direction.length()||1):1;};
-export const LAND_LOOK_UNIFORMS=['hillState','landUp','landSnow','landLeaf','landLeaf2','landConifer','landConifer2','landConifer3','landConifer4','landGrass','landDryGrass','landAlpine','landSky'] as const;
+/** What every shader of the land is told of season and place. */
+export const LAND_LOOK_UNIFORMS=['hillState','landUp','landSnow','landLeaf','landLeaf2','landConifer','landConifer2','landConifer3','landConifer4','landGrass','landDryGrass','landAlpine'] as const;
 export function landLookUniforms(s:LandState,set:(name:string,a:number,b:number,c:number,d:number)=>void):void{
  const look=SEASON[s.look],line=s.look==='christmas'?{coast:-1e5,dry:-1e5,wet:-1e5,rockies:-1e5}:SNOW_LINE_M[s.look],four=(name:string,c:Rgb,w=0)=>set(name,c[0],c[1],c[2],w);
  set('hillState',s.x,s.z,0,0);set('landUp',s.up.x,s.up.y,s.up.z,0);set('landSnow',line.coast,line.dry,line.wet,line.rockies);
- four('landLeaf',look.leaf,look.bare);four('landLeaf2',look.leaf2,look.larch);CONIFER.forEach((c,i)=>four(i?`landConifer${i+1}`:'landConifer',c));four('landGrass',look.grass);four('landDryGrass',look.dryGrass);four('landAlpine',look.alpine);four('landSky',s.sky);
+ four('landLeaf',look.leaf,look.bare);four('landLeaf2',look.leaf2,look.larch);CONIFER.forEach((c,i)=>four(i?`landConifer${i+1}`:'landConifer',c));four('landGrass',look.grass);four('landDryGrass',look.dryGrass);four('landAlpine',look.alpine);
 }
 
 const SAMPLER='hillNoise';
@@ -192,7 +172,6 @@ class LandPlugin extends MaterialPluginBase {
   if(shaderType!=='fragment')return null;
   const code=(source:string)=>translate(source,wgsl);
   const surface=SURFACE.replace('turfTown','num town=clamp(-wooded,0.,1.)*known;num roofs=smoothstep(.45,.6,crown.z*.5+clump.y*.5);Tri settled=mix(turf*.8,vec3(.2,.19,.18)*(.6+.8*crown.y),roofs);\nsettled=mix(settled,canopy*lit,smoothstep(.42,.55,crown.x*.55+clump.z*.45)*(.35+.6*coast)*(1.-clime.x*.7));\n').replace('mix(mix(turf,scree','mix(mix(mix(turf,settled,town),scree');
-  const v3=wgsl?'vec3f':'vec3';
   return {
    CUSTOM_FRAGMENT_DEFINITIONS:wgsl?`\nvar hillNoise: texture_2d<f32>;var hillNoiseSampler: sampler;\nvarying vLandPlace: vec4f;varying vLandCover: vec4f;\nvar<private> hillColour: vec3f=vec3f(0.);var<private> hillWater: f32=0.;var<private> hillSnow: f32=0.;var<private> landRelief: f32=0.;var<private> landKeep: f32=1.;\n`
     :`\nuniform sampler2D hillNoise;\nvarying vec4 vLandPlace;varying vec4 vLandCover;\nvec3 hillColour=vec3(0.);float hillWater=0.;float hillSnow=0.;float landRelief=0.;float landKeep=1.;\n`,
@@ -201,15 +180,13 @@ class LandPlugin extends MaterialPluginBase {
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(hillColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(hillColour,vec3(0.)),vec3(1./2.2)),1.);\n`,
    // Decided here, after the painted land (land-ground.ts) has had its say.
    CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nif(landKeep<.5){discard;}\n${code(RELIEF)}`,
-   // Lakes and the sea mirror the sky the more, the flatter they are looked at.
-   CUSTOM_FRAGMENT_BEFORE_FOG:code(`\n{num graze=pow(1.-clamp(dot(viewDirectionW,normalize(v_vNormalW)),0.,1.),3.);tri mirrored=mix(color.rgb,u_landSky.xyz*.92,.12+.8*graze);`)+(wgsl?`color=vec4f(mix(color.rgb,mirrored,hillWater),1.);}\n`:`color=vec4(mix(color.rgb,mirrored,hillWater),1.);}\n`).replaceAll('vec3(',`${v3}(`),
   };
  }
 }
 
 /** The land material and its noise: one of each for a scene. */
 export function createLandMaterial(scene:Scene,name:string,state:LandState,noise:BaseTexture):StandardMaterial{
- const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.ambientColor=new Color3(1,1,1);new LandPlugin(m,state,noise);return m;
+ const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.ambientColor=new Color3(1,1,1);new LandPlugin(m,state,noise);if(/^far-/.test(name))waterOn(scene,'far',m);return m;
 }
 export function createLandNoise(scene:Scene):RawTexture{
  const t=RawTexture.CreateRGBATexture(hillNoisePixels(),LAND_NOISE_PX,LAND_NOISE_PX,scene,true,false,Texture.TRILINEAR_SAMPLINGMODE);t.name='land-noise';t.wrapU=t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=8;return t;

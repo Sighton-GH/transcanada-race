@@ -27,6 +27,7 @@ import { RACE_SECTIONS } from '../race/legs';
 import { LAND_CELL_M } from '../world/land-map';
 import { landSeason, type LandSeason } from '../world/land-seasons';
 import { CORNER_ATTRIBUTE, keepSquare, LandCorners, TINT_RANGE } from './land-corners';
+import { waterOn } from './look/water';
 import type { SceneryLook } from './scenery-look';
 
 export const LAND_ATTRIBUTE = 'landCoords';
@@ -83,12 +84,12 @@ ${v}layer=-1.;${v}size=1.;${wgsl ? 'var ' : 'vec2 '}uv=${at}.xy-cell;
 if(entry.x>.5){layer=entry.x-1.;}else if(entry.y>.5){layer=entry.y-1.;size=${COARSE}.;uv=${at}.xy/${COARSE}.-floor(${at}.xy/${COARSE}.);dx=dx/${COARSE}.;dy=dy/${COARSE}.;}
 if(layer>-.5){
 #ifndef LANDRICH
-// The lightest drawing, for weak graphics cards: one picture on the Minimum level's maps, two on the others; no grain, no rows and no sky in the water.
+// The lightest drawing, for weak graphics cards: one picture on the Minimum level's maps, two on the others; no grain and no rows.
 ${f}span=max(max(dot(dx,dx),dot(dy,dy)),1e-12);${f}lod=.5*log2(span);${v4}paint=${lodOf('landColour', px.colour)};landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*${px.baked ? 1.1 : BAKED_LIGHT};landCover=paint.a;
 ${px.baked ? `landWater=smoothstep(.03,.09,landColour.b-landColour.r)*paint.a;steep*=landWater;landWater*=1.-steep;landCover*=1.-steep;` : `${v4}edge=${lodOf('landDetail', px.detail)};${f}perPixel=sqrt(span)*size*${SQUARE_M}.;
 ${v}paved=clamp((edge.x*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.35*size)+.5,0.,1.)*landFlat;landWater=clamp((edge.y*2.-1.)*${EDGE_RANGE_M}.*size/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved);
 steep*=smoothstep(2.,6.,(edge.y*2.-1.)*${EDGE_RANGE_M}.*size);landWater*=1.-steep;
-landColour=mix(mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved),landColour*.5+${V3}(.12,.15,.174),landWater);landCover=max(paint.a,max(paved,landWater))*(1.-steep);landPaved=paved;`}
+landShore=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;landColour=mix(landColour,mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),edge.z),paved);landCover=max(paint.a,max(paved,landWater))*(1.-steep);landPaved=paved;`}
 #else
 ${v4}paint=${sample('landColour', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}edge=${sample('landDetail', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}row=${nearest};
 ${v2}metres=uv*size*${SQUARE_M}.;${f}perPixel=max(length(dx),length(dy))*size*${SQUARE_M}.;${f}code=row.w;
@@ -105,19 +106,13 @@ ${f}rubble=smoothstep(.45,.62,tone)*(1.-smoothstep(.72,.9,tone));pavement=mix(pa
 landColour=mix(landColour*(.93+.14*grain),pavement,paved);landCover=max(landCover,paved);landPaved=paved;
 ${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;steep*=smoothstep(2.,6.,depth);landWater=clamp(depth/max(perPixel,.5*size)+.5,0.,1.)*(1.-paved)*(1.-steep);
 ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,1.5);landColour=mix(landColour,landColour*.62+${V3}(.1,.09,.06),bank*.8);landCover=max(landCover,max(landWater,bank*.8));
-landColour=mix(landColour,landColour*mix(.92,.72,smoothstep(0.,6.,depth)),landWater);
-// The lower one looks across open water, the more of the sky it shows (a brook lies between its banks and stays dark); the light of the hour shades it with the ground.
-${f}glance=pow(1.-clamp(abs(normalize(${wgsl ? 'scene.vEyePosition.xyz-fragmentInputs.vPositionW' : 'vEyePosition.xyz-vPositionW'}).y),0.,1.),3.);landColour=mix(landColour,${V3}(.4,.5,.58),landWater*(.04+.58*glance*smoothstep(1.4,6.,depth)));
-// Only open water shines: a brook runs over stones between its banks.
-landWater*=mix(.2,1.,smoothstep(1.3,5.,depth));
+landShore=depth;
 landCover*=1.-steep;landMetres=metres;landPixel=perPixel;
 #endif
 landCover*=1.-.88*${wgsl ? 'uniforms.landGrain' : 'landGrain'}.z*(1.-smoothstep(.66,.82,landUp))*(1.-max(landWater,landPaved));
 }}}
 `;
 }
-/** Dark water with the sky in it, as display colour. */
-const CORNER_WATER = '.24,.3,.32';
 const NOISE = (wgsl: boolean) => wgsl
   ? 'fn landHash(p: vec2f)->f32 {var q=fract(vec3f(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfn landNoise(p: vec2f)->f32 {let i=floor(p);var f=p-i;f=f*f*(3.-2.*f);return mix(mix(landHash(i),landHash(i+vec2f(1.,0.)),f.x),mix(landHash(i+vec2f(0.,1.)),landHash(i+vec2f(1.,1.)),f.x),f.y);}\n'
   : 'float landHash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}\nfloat landNoise(vec2 p){vec2 i=floor(p);vec2 f=p-i;f=f*f*(3.-2.*f);return mix(mix(landHash(i),landHash(i+vec2(1.,0.)),f.x),mix(landHash(i+vec2(0.,1.)),landHash(i+vec2(1.,1.)),f.x),f.y);}\n';
@@ -169,8 +164,8 @@ class LandPlugin extends MaterialPluginBase {
     const at = wgsl ? 'fragmentInputs.' : '', f = wgsl ? 'let ' : 'float ';
     // One multiplication and one blend a pixel: the corner's colour is a share of the scanned picture's own.
     return {
-      CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? '\nvarying vLandTint: vec4f;\n' : '\nvarying vec4 vLandTint;\n',
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{${f}landWater=clamp(${at}vLandTint.a*7.+.5,0.,1.);${wgsl ? `baseColor=vec4f(mix(baseColor.rgb*fragmentInputs.vLandTint.rgb,${V3}(${CORNER_WATER}),landWater),baseColor.a);` : `baseColor.rgb=mix(baseColor.rgb*vLandTint.rgb,${V3}(${CORNER_WATER}),landWater);`}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
+      CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? '\nvarying vLandTint: vec4f;\nvar<private> landWater: f32=0.;\n' : '\nvarying vec4 vLandTint;\nfloat landWater=0.;\n',
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{landWater=clamp(${at}vLandTint.a*7.+.5,0.,1.);${wgsl ? 'baseColor=vec4f(baseColor.rgb*fragmentInputs.vLandTint.rgb,baseColor.a);' : 'baseColor.rgb=baseColor.rgb*vLandTint.rgb;'}diffuseColor=${V3}(1.);snowShare*=1.-landWater;}\n#endif\n`,
     };
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -181,8 +176,8 @@ class LandPlugin extends MaterialPluginBase {
       : { CUSTOM_VERTEX_DEFINITIONS: `attribute vec3 ${LAND_ATTRIBUTE};\nvarying highp vec3 vLand;\n`, CUSTOM_VERTEX_MAIN_END: `\nvLand=${LAND_ATTRIBUTE};\n` };
     if (shaderType !== 'fragment') return null;
     const definitions = wgsl
-      ? '\nvarying vLand: vec3f;\nvar landColourSampler: sampler;var landColour_: texture_2d_array<f32>;'.replace('landColour_', 'landColour') + 'var landDetailSampler: sampler;var landDetail: texture_2d_array<f32>;var landTable: texture_2d<f32>;\nvar<private> landTint: vec3f=vec3f(0.);var<private> landCover: f32=0.;var<private> landWater: f32=0.;var<private> landPaved: f32=0.;var<private> landMetres: vec2f=vec2f(0.);var<private> landPixel: f32=0.;\n'
-      : '\nvarying highp vec3 vLand;uniform highp sampler2DArray landColour;uniform highp sampler2DArray landDetail;uniform highp sampler2D landTable;\nvec3 landTint=vec3(0.);float landCover=0.;float landWater=0.;float landPaved=0.;vec2 landMetres=vec2(0.);float landPixel=0.;\n';
+      ? '\nvarying vLand: vec3f;\nvar landColourSampler: sampler;var landColour_: texture_2d_array<f32>;'.replace('landColour_', 'landColour') + 'var landDetailSampler: sampler;var landDetail: texture_2d_array<f32>;var landTable: texture_2d<f32>;\nvar<private> landTint: vec3f=vec3f(0.);var<private> landCover: f32=0.;var<private> landWater: f32=0.;var<private> landPaved: f32=0.;var<private> landShore: f32=99.;var<private> landMetres: vec2f=vec2f(0.);var<private> landPixel: f32=0.;\n'
+      : '\nvarying highp vec3 vLand;uniform highp sampler2DArray landColour;uniform highp sampler2DArray landDetail;uniform highp sampler2D landTable;\nvec3 landTint=vec3(0.);float landCover=0.;float landWater=0.;float landPaved=0.;float landShore=99.;vec2 landMetres=vec2(0.);float landPixel=0.;\n';
     // The picture's name is taken by the texture: the colour worked out from it is landTint.
     let main = mainCode(wgsl, this.px ?? MAP_PX.full).replaceAll('landColour', 'landTint');
     main = wgsl ? main.replaceAll('(landTint,landTintSampler', '(landColour,landColourSampler') : main.replaceAll('(landTint,vec3(uv', '(landColour,vec3(uv');
@@ -193,18 +188,17 @@ class LandPlugin extends MaterialPluginBase {
       // The scanned ground's own light and dark stay in the land's colour; pavement and water are smoother.
       return `${wgsl ? 'var ' : 'float '}landRough=1.;\n#ifndef LANDRICH\n${pbr ? '' : `landRough=mix(.25+${(.75 / GROUND_GREY).toFixed(3)}*dot(baseColor.rgb,${V3}(.3,.59,.11)),1.,landWater);`}\n#else\n{${f}landGrey=dot(${here},${V3}(.3,.59,.11));${f}landMean=dot(${mean},${V3}(.3,.59,.11));landRough=clamp((landGrey+.04)/(landMean+.04),.55,1.6);landRough=mix(mix(1.,landRough,.75*(1.-smoothstep(.03,.16,landPixel))),1.,max(landWater,landPaved*.75));}\n#endif\n`;
     };
-    const snow = 'snowShare*=1.-landWater;\n', state = wgsl ? 'uniforms.landState' : 'landState', num = f;
+    const snow = 'snowShare*=1.-landWater;\n';
     const grainOf = wgsl ? 'uniforms.landGrain' : 'landGrain';
-    const ripple = `${pbr ? `\n#ifdef NORMAL\nnormalW=normalize(mix(normalW,normalize(${wgsl ? 'fragmentInputs.vNormalW' : 'vNormalW'}),landCover*${grainOf}.y));\n#endif` : ''}\n#ifdef LANDRICH\nif(landWater>.01){${num}calm=1.-smoothstep(.4,3.,landPixel);${wgsl ? 'let' : 'vec2'} flow=landMetres*.55+${V2}(${state}.z*.5,${state}.z*.21);${wgsl ? 'let' : 'vec2'} swell=landMetres*.13-${V2}(${state}.z*.09,${state}.z*.12);
-${wgsl ? 'let' : 'vec2'} tilt=(${V2}(landNoise(flow),landNoise(flow+37.))-.5)*.07*calm+(${V2}(landNoise(swell),landNoise(swell+91.))-.5)*.05;normalW=normalize(mix(normalW,normalize(${V3}(tilt.x,1.,tilt.y)),landWater));}\n#endif\n`;
+    const ripple = `${pbr ? `\n#ifdef NORMAL\nnormalW=normalize(mix(normalW,normalize(${wgsl ? 'fragmentInputs.vNormalW' : 'vNormalW'}),landCover*${grainOf}.y));\n#endif` : ''}\n`;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main, CUSTOM_FRAGMENT_BEFORE_LIGHTS: ripple };
     // The hillside beyond the graded ground paints its whole colour itself, so the map goes over it, and the hillside's snow over both.
     // Where the map is painted its water is the only water, and the hillside draws all of it: two shades of one river would meet in a ragged line.
     if (this.hill) return { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main,
-      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n{${wgsl ? 'let' : 'vec3'} lain=mix(landTint,${V3}(.92,.937,.963),hillSnow*(1.-landWater)*(1.-.8*landPaved));${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,lain,landCover),1.);' : 'baseColor.rgb=mix(baseColor.rgb,lain,landCover);'}hillWater=mix(hillWater,landWater*(1.-hillSnow),landCover);landRelief*=1.-.92*landCover;landKeep=max(landKeep,smoothstep(.3,.6,landWater));}\n` };
+      CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n{${wgsl ? 'let' : 'vec3'} lain=mix(landTint,${V3}(.92,.937,.963),hillSnow*(1.-landWater)*(1.-.8*landPaved));${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,lain,landCover),1.);' : 'baseColor.rgb=mix(baseColor.rgb,lain,landCover);'}hillWater=mix(hillWater,landWater,landCover);landRelief*=1.-.92*landCover;landKeep=max(landKeep,smoothstep(.3,.6,landWater));}\n` };
     if (pbr) return { ...common,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n#ifdef ALBEDO\n{${sampled('albedoSampler', 'vAlbedoUV')}surfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'toLinearSpaceVec3' : 'toLinearSpace'}(clamp(landTint,${V3}(0.),${V3}(1.)))*landRough,landCover);}\n#endif\n${snow}`,
-      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.09,landWater);metallicRoughness.r=metallicRoughness.r*(1.-landCover);\n#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor*mix(1.,' + grainOf + '.x,landCover),' + V3 + '(1.),max(landWater,landPaved*.7));\n#endif\n' };
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.3,landWater);metallicRoughness.r=metallicRoughness.r*(1.-landCover);\n#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=mix(outParams.ambientOcclusionColor*mix(1.,' + grainOf + '.x,landCover),' + V3 + '(1.),max(landWater,landPaved*.7));\n#endif\n' };
     return { ...common,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: `\n#ifdef DIFFUSE\n{${sampled('diffuseSampler', 'vDiffuseUV')}${wgsl ? 'baseColor=vec4f(mix(baseColor.rgb,landTint*landRough,landCover),baseColor.a);' : 'baseColor.rgb=mix(baseColor.rgb,landTint*landRough,landCover);'}diffuseColor=mix(diffuseColor,${V3}(1.),landCover);}\n#endif\n${snow}` };
   }
@@ -274,9 +268,9 @@ export class LandGround {
     this.maps = { colour: array('land-colour', colour), detail: array('land-detail', detail), table };
   }
   /** Lays the land on these ground materials. Call it once for each, before they are first drawn. */
-  on(...materials: readonly Material[]): void { for (const material of materials) this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px])); }
+  on(...materials: readonly Material[]): void { for (const material of materials) { this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px])); waterOn(this.scene, material instanceof PBRMaterial ? 'ground' : 'corner', material); } }
   /** The same map on a hillside material that paints its own colour and lays its own snow (the interchanges' land-shader.ts). Its meshes need the land coordinates too. */
-  onHill(material: Material): void { this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px], true)); }
+  onHill(material: Material): void { this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px], true)); waterOn(this.scene, 'hill', material); }
   /** Ground of a section is on screen: `place` says where in the section's plan a point of the race lies. */
   know(place: LandPlace): void { this.places.set(place.section, place); }
   setLook(look: SceneryLook, timeS: number, wetness: number, dryCountry = false): void {

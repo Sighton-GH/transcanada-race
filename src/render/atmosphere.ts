@@ -19,6 +19,7 @@ import {drawOrder} from './draw-order';
 import {daylight,MOONRISE,horizonHaze,skyRadiance,sunLight,type Rgb,type Vec3Like} from './sky-model';
 import {ToHalfFloat} from '@babylonjs/core/Misc/textureTools';
 import {SkyDome,SKY_LIGHT} from './look/sky-dome';
+import {SceneWater} from './look/water';
 
 import {leaveOut} from './pass-lists';
 import {FarTerrain,type FarSeason} from './far-terrain';
@@ -72,6 +73,8 @@ export class Atmosphere {
   scene.setRenderingOrder(0,drawOrder(scene));this.sky.metadata={drawnLate:2};
  }
  get farEnabled(){return !!this.target;}
+ /** The picture of sky, clouds and mountains behind the near scene, for the water to mirror (water-picture.ts); null where it isn't in real light. */
+ get farPicture():RenderTargetTexture|null{return this.target&&(this.profile?.post??0)>0&&this.scene.getEngine().getCaps().textureHalfFloatRender?this.target:null;}
  /** The share of the screen's resolution the near scene is drawn at when it is upscaled (post.ts); the far view stays in step. */
  setScale(scale:number){if(scale===this.scale)return;this.scale=scale;this.sizedFor='';}
  private screen():string{const engine=this.scene.getEngine();return engine.getRenderWidth()+'x'+engine.getRenderHeight();}
@@ -138,6 +141,7 @@ export class Atmosphere {
   const moved=Math.abs(this.lastSky.x-sun.x)+Math.abs(this.lastSky.y-sun.y)+Math.abs(this.lastSky.z-sun.z);
   if(moved>0.003||Math.abs(this.lastOvercast-overcast)>0.02){this.lastSky.set(sun.x,sun.y,sun.z);this.lastOvercast=overcast;this.dome.paint(sun,turbidity,overcast);}
   this.dome.update({sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.airPerM,x:this.place2.x,z:this.place2.z,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,state.fog-.06)*2.6)});
+  {const w=this.sunDir.applyRotationQuaternion(this.orientation);SceneWater.find(this.scene)?.paintSky(sun,turbidity,overcast,state.fog,this.haze,SKY_LIGHT,w);}
   const haze=this.haze;if(this.target)this.target.clearColor.set(haze[0],haze[1],haze[2],1);
   this.scene.clearColor.set(haze[0],haze[1],haze[2],1);
   this.farTerrain.update(this.profile&&this.profile.farView>0?this.profile.farTerrainStep:0,state.season,state.focus);

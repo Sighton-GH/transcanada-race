@@ -56,11 +56,20 @@ export class LandCorners {
     this.grounds.add(ground); mesh.onDisposeObservable.addOnce(() => { this.grounds.delete(ground); this.waiting.delete(ground); });
     if (this.on) this.again(ground);
   }
+  /** Changes with every square that was painted or given up. */
+  revision = 0;
+  /** Metres to the nearest shore at a place on the map, positive in the water, as far as the map tells them apart; null where nothing is painted yet. */
+  shoreAt(x: number, z: number, section: number): number | null {
+    if (!section) return null;
+    const { coarse } = this.lookup, i = Math.floor(x), j = Math.floor(z), fine = this.lookup.at(section, i, j, false), layer = fine || this.lookup.at(section, i, j, true), kept = layer ? this.kept[layer - 1] : null; if (!kept) return null;
+    const px = kept.shorePx, u = fine ? x - i : x / coarse - Math.floor(x / coarse), v = fine ? z - j : z / coarse - Math.floor(z / coarse);
+    return (kept.shore[Math.min(px - 1, Math.floor(v * px)) * px + Math.min(px - 1, Math.floor(u * px))]! / 127.5 - 1) * EDGE_RANGE_M * kept.size;
+  }
   /** Only the Minimum level needs the corners coloured. */
   use(on: boolean): void { if (on === this.on) return; this.on = on; this.waiting.clear(); this.left = 0; if (on) for (const ground of this.grounds) this.again(ground); }
   /** A square was painted, or given up (null). */
   square(layer: number, section: number, i: number, j: number, size: number, kept: Kept | null): void {
-    this.kept[layer] = kept; if (!this.on) return;
+    this.kept[layer] = kept; this.revision++; if (!this.on) return;
     for (const ground of this.grounds) { const [x0, x1, z0, z1] = ground.box; if (ground.coords[2] === section && x1 >= i * size && x0 <= (i + 1) * size && z1 >= j * size && z0 <= (j + 1) * size) this.again(ground); }
   }
   private again(ground: Ground): void { if (!this.waiting.has(ground)) this.left += ground.coords.length / 3; ground.next = 0; this.waiting.add(ground); }

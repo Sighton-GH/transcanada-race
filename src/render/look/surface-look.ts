@@ -22,7 +22,7 @@ import {forestZones,type ForestPlace,type ForestZone} from '../../world/forest-m
 import {cloudNoise,CLOUD_NOISE_PX} from './cloud-noise';
 import {globals,toGlsl,toWgsl} from './shader-dialect';
 
-export type SurfaceKind='road'|'land'|'stone'|'concrete'|'barrier'|'water';
+export type SurfaceKind='road'|'land'|'stone'|'concrete'|'barrier';
 /**
  * The land of a region, 0..1 each: how much of the grass is dry straw, how much is forest floor, how closed the forest
  * is (its tone on far hillsides), and the colour of its rock. One set for all ground in view: which part of it shows at a
@@ -227,26 +227,7 @@ export const CONCRETE_LOOK=concrete('dot(slAt.xz+slPlace.xy,vec2(.7071,.7071))',
 const RELIEF=`
 {vec3 px=dFdx(slAt);vec3 py=dFdy(slAt);vec3 r1=cross(py,normalW);vec3 r2=cross(normalW,px);float area=dot(px,r1);vec3 lean=(r1*dFdx(lkHeight)+r2*dFdy(lkHeight))*sign(area);normalW=normalize(normalW*max(abs(area),1e-9)-lean);}
 `;
-/** Rivers, lakes and the sea: the colour the water has, streaked by wind and current; what it mirrors comes from the waves below. */
-export const WATER_LOOK=`
-{
- vec2 place=slAt.xz+slPlace.xy;float away=length(slAt-slEyeAt);vec4 wide=tex2(lookNoise,place/vec2(310.,190.)+vec2(slPlace.w*.0006,0.));vec4 gust=tex2(lookNoise,place/61.+vec2(slPlace.w*.004,slPlace.w*.002));
- lkAlbedo=slScanToken*(.75+.4*wide.x);lkRough=mix(.05,.17,smoothstep(20.,420.,away))+.07*smoothstep(.45,.75,wide.y*.6+gust.x*.4);lkFlat=0.;lkHeight=0.;
-}
-`;
-/** The waves: short ones near by, long ones further off, each fading before it would shimmer. Rain roughens them. */
-export const WATER_WAVES=`
-{
- vec2 place=slAt.xz+slPlace.xy;float away=length(slAt-slEyeAt);float time=slPlace.w;
- vec2 one=place/vec2(23.,15.)+vec2(time*.021,time*.012);vec2 two=vec2(place.x*.8-place.y*.6,place.x*.6+place.y*.8)/6.7+vec2(time*.05,time*-.031);
- float step1=.012;float a=tex2(lookNoise,one).y;float ax=tex2(lookNoise,one+vec2(step1,0.)).y-a;float ay=tex2(lookNoise,one+vec2(0.,step1)).y-a;
- float b=tex2(lookNoise,two).z;float bx=tex2(lookNoise,two+vec2(step1,0.)).z-b;float by=tex2(lookNoise,two+vec2(0.,step1)).z-b;
- float near2=1.-smoothstep(25.,160.,away);float mid=1.-smoothstep(120.,900.,away);
- vec2 lean=vec2(ax,ay)*(1.1*mid)+vec2(bx,by)*((.75+.6*slSun.w)*near2);
- normalW=normalize(normalW+vec3(-lean.x,0.,-lean.y));
-}
-`;
-const LOOKS:Readonly<Record<SurfaceKind,string>>={road:ROAD_LOOK,land:LAND_LOOK,stone:STONE_LOOK,concrete:CONCRETE_LOOK,barrier:BARRIER_LOOK,water:WATER_LOOK};
+const LOOKS:Readonly<Record<SurfaceKind,string>>={road:ROAD_LOOK,land:LAND_LOOK,stone:STONE_LOOK,concrete:CONCRETE_LOOK,barrier:BARRIER_LOOK};
 /**
  * The same places for a computer that has to save: one or two pictures looked up where the full look takes a dozen. The two
  * lowest levels draw these; the plain materials of the lowest have nothing else.
@@ -292,11 +273,6 @@ ${BORE_LOOK}
  float gap=abs(fract(mould.y/2.5)-.5)*2.5;float fine=max(fwidth(mould.y),.0006);lkAlbedo=lkAlbedo*(1.-.8*smoothstep(.022+fine,.012,1.25-gap)*clamp(.035/fine,0.,1.)*step(.001,abs(mould.y)));float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.6,wet);
 ${BORE_LOOK}
 }
-`,
- water:`
-{
- lkAlbedo=slScanToken;lkRough=.14;lkFlat=0.;lkHeight=0.;
-}
 `};
 const UNIFORMS=['lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
 const PREFIX='Surface-';
@@ -333,7 +309,7 @@ class SurfacePlugin extends MaterialPluginBase {
   if(!pbr)return {...code,CUSTOM_FRAGMENT_UPDATE_DIFFUSE:look+`\nslPainted=1.;baseColor=${wgsl?'vec4f':'vec4'}(sqrt(max(lkAlbedo,${v3}(0.))),baseColor.a);diffuseColor=${v3}(1.);\n`};
   // Land is one surface to the eye, but its parts carry different scans, and the shade in those scans (.48 to .89) drew each part's triangles: one shade for all.
   return {...code,CUSTOM_FRAGMENT_UPDATE_ALBEDO:look+'\nsurfaceAlbedo=lkAlbedo;\n',CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS:'\nmetallicRoughness.g=lkRough;metallicRoughness.r=0.;\n'+(kind==='land'?`#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=${v3}(.66);\n#endif\n`:''),
-   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nnormalW=normalize(mix(normalW,normalize(${wgsl?'fragmentInputs.vNormalW':'vNormalW'}),lkFlat));\n`+(kind==='land'?write(`if(lookLevel.x>1.5){${RELIEF}}`):kind==='water'?write(`if(lookLevel.x>1.5){${WATER_WAVES}}`):'')};
+   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nnormalW=normalize(mix(normalW,normalize(${wgsl?'fragmentInputs.vNormalW':'vNormalW'}),lkFlat));\n`+(kind==='land'?write(`if(lookLevel.x>1.5){${RELIEF}}`):'')};
  }
 }
 /** Gives materials their look. Call once for each, before they are first drawn. */
