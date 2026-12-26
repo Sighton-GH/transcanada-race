@@ -72,6 +72,12 @@ describe('a tree seen from far to near', () => {
     // One lies toward x (a quarter turn) at its full length, the other stands; a model turns about its foot.
     const now = tops().sort((a, b) => a[0]! - b[0]!); expect(now[0]![0]).toBe(0); expect(now[1]![0]).toBeCloseTo(Math.PI / 2, 1); expect(now[1]![1]).toBe(.25); expect(now[1]![2]).toBeCloseTo(now[0]![2]!, 1);
     if (detail === 4) { expect(models()[0]).toBeCloseTo(0, 4); expect(models()[1]).toBeGreaterThan(.3); }
+    if (detail > 0) {
+      const pos = forest.shadowMesh.getVerticesData('position')!;
+      expect(pos.length).toBe(24);
+      const spans = [0, 12].map(i => (pos[i+6]! + pos[i+9]! - pos[i]! - pos[i+3]!) / 2);
+      expect(Math.max(...spans)).toBeGreaterThan(3);
+    }
     landFalls.clear(); changedTrees(); forest.dispose();
   });
   it('is the same model, as tall and in the same place, on the far picture', () => {

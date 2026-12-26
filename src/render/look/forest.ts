@@ -133,7 +133,7 @@ export class Forest {
  /** Solid trees near the camera that the level leaves out of the forest: what stops the car is drawn at every level. */
  readonly close:CloseTrees;
  /** How far the pictures of felled trees lean now, the models near the camera by tree with their numbers, and those of them that lean. */
- private leaning=new WeakMap<ForestTree,number>();private seenFall=-1;private nearAt=new Map<ForestTree,number>();private readonly matrices:Float32Array[]=[];private readonly tilted=new Map<ForestTree,{base:Float32Array;angle:number}>();
+ private leaning=new WeakMap<ForestTree,number>();private grounded=new WeakMap<ForestTree,Fall>();private seenFall=-1;private nearAt=new Map<ForestTree,number>();private readonly matrices:Float32Array[]=[];private readonly tilted=new Map<ForestTree,{base:Float32Array;angle:number}>();
  /** Trees that fall or lie (src/world/tree-fall.ts): each picture and each model turns about its foot. */
  private updateFalls():void{
   if(this.seenFall===fallRevision)return;this.seenFall=fallRevision;const cards=new Set<FarBatch>(),models=new Set<number>();
@@ -144,6 +144,9 @@ export class Forest {
   };
   const lean=(t:ForestTree,fall:Fall|undefined,card:(angle:number)=>void)=>{
    const was=this.leaning.get(t),angle=fall?.angle??0;stand(t,fall);if((was??0)===angle)return;
+   // Rebuild the shadow batch only at lift-off and landing, never on each animation tick.
+   if(fall&&angle>=(fall.rest??Math.PI/2)){this.grounded.set(t,fall);this.at=null;}
+   else this.grounded.delete(t);
    card(angle);if(fall)this.leaning.set(t,angle);else this.leaning.delete(t);if(!fall||was===undefined)this.at=null;
   };
   const inBatch=(batch:FarBatch,i:number,t:ForestTree,fall:Fall|undefined)=>lean(t,fall,()=>{leanCard(this.sizes(batch),i,drawnHeight(t),fall);cards.add(batch);});
@@ -272,7 +275,7 @@ export class Forest {
  private choose(x:number,z:number,level:typeof FOREST_LEVELS[number],azimuth:number,sunY:number):void{
   // `d` is how near a tree can come, by its own measure of far (nearReachOf), before the next choice: whatever can come within reach by then gets its model now.
   const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS;
-  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&!this.leaning.has(t))cast.push({t,d});}};
+  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&(!this.leaning.has(t)||this.grounded.has(t)))cast.push({t,d});}};
   look(this.plantedTrees);for(const tile of this.tiles.values())for(const part of tile.parts)look(part.trees);look(this.close.standing(),Math.min(shadow,this.close.reachM*CLOSE_RISE));
   near.sort((a,b)=>a.d-b.d);
   // The usual number, and for a while the ones beyond it that stand as models now.
@@ -299,7 +302,18 @@ export class Forest {
   cast.forEach(({t},i)=>{
    const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare&&row.bare!==null,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale/2,high=row.heightM*scale;
    const x=t.x-a.x,y=t.y-a.y-.1*scale,z=t.z-a.z;
-   position.set([x-rx*half,y,z-rz*half,x+rx*half,y,z+rz*half,x+rx*half+lx*high,y+high,z+rz*half+lz*high,x-rx*half+lx*high,y+high,z-rz*half+lz*high],i*12);
+   const lying=this.grounded.get(t);
+   if(lying){
+    // A fallen silhouette runs along the trunk on its slope. Its width is
+    // perpendicular to the trunk, even with the sun directly overhead.
+    const sin=Math.sin(lying.angle),wx=lying.dz*half,wz=-lying.dx*half;
+    const base=y+2*half*LYING_RISE*sin,top=base+high*Math.cos(lying.angle);
+    const tx=x+lying.dx*high*sin,tz=z+lying.dz*high*sin;
+    position.set([x-wx,base,z-wz,x+wx,base,z+wz,tx+wx,top,tz+wz,tx-wx,top,tz-wz],i*12);
+    for(let j=0;j<3;j++)for(let k=i*12+j;k<i*12+12;k+=3){
+     min[j]=Math.min(min[j]!,position[k]!);max[j]=Math.max(max[j]!,position[k]!);
+    }
+   }else position.set([x-rx*half,y,z-rz*half,x+rx*half,y,z+rz*half,x+rx*half+lx*high,y+high,z+rz*half+lz*high,x-rx*half+lx*high,y+high,z-rz*half+lz*high],i*12);
    const u0=column/shadowColumns,u1=(column+1)/shadowColumns,v0=(line+1)/shadowRows,v1=line/shadowRows;uv.set([u0,v0,u1,v0,u1,v1,u0,v1],i*8);indices.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);
    min[0]=Math.min(min[0]!,x-half);min[1]=Math.min(min[1]!,y);min[2]=Math.min(min[2]!,z-half);max[0]=Math.max(max[0]!,x+half);max[1]=Math.max(max[1]!,y+high);max[2]=Math.max(max[2]!,z+half);
   });
