@@ -41,7 +41,9 @@ const is1 = (t) =>
   /^(motorway|trunk|primary)$/.test(t.highway ?? '') &&
   (t.ref ?? '').split(/[;,/]/).some((r) => /^(TCH |BC |AB )?1$/.test(r.trim()));
 // The through movement at the BC 5 merge is classified as two motorway links.
-const ways = data.ways.filter((w) => is1(w.tags) || w.id === 402743065 || w.id === 379462010);
+// Two BC 97C-only ways carry the shared through road at Campbell Hill Drive.
+const connectors = new Set([402743065, 379462010, 479260234, 479260238]);
+const ways = data.ways.filter((w) => is1(w.tags) || connectors.has(w.id));
 console.log('main ways', ways.length);
 const cells = new Map(),
   K = (a, b) => `${Math.floor(a / 0.01)},${Math.floor(b / 0.016)}`;
