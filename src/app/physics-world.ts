@@ -6,6 +6,7 @@ import { RolloverWatch } from './rollover-watch';
 import { applyCollision, getVehicleDefinition, GRAVITY, helpedDefinition, IDLE_INPUT, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT, WHEEL_IDS } from '../vehicles';
 import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleInput, VehicleState, VehicleTelemetry, WheelContact, WheelId } from '../vehicles';
 import { TreeColliderField, WHEEL_RAY_GROUPS } from './tree-colliders';
+import { LandSolidField, type PlanOfCar } from './land-solids';
 
 type Rotation = { x: number; y: number; z: number; w: number };
 const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
@@ -157,6 +158,8 @@ export class PhysicsWorld {
   private disposed = false;
   /** Solid trunks of the streamed roadside trees around the player (tree-colliders.ts). */
   readonly trees: TreeColliderField;
+  /** The rest of the forest, farther buildings and other things on the land beside the road (land-solids.ts). */
+  readonly land: LandSolidField;
   /** Player impacts against tree trunks. */
   treeImpactCount = 0;
 
@@ -177,6 +180,7 @@ export class PhysicsWorld {
     this.world = createRapierWorld();
     this.events = new RAPIER.EventQueue(true);
     this.trees = new TreeColliderField(this.world, this.origin);
+    this.land = new LandSolidField(this.world, this.origin);
   }
 
   /**
@@ -444,6 +448,14 @@ export class PhysicsWorld {
     this.queryNeedsRefresh=true;
   }
 
+  /** The player's car and the vehicles around it, as seen from above: what beside the road has to be solid. */
+  private carsNear(): PlanOfCar[] {
+    const plan = (state: VehicleState): PlanOfCar => { const def = getVehicleDefinition(state.definitionId); return { x: state.position.x, z: state.position.z, heading: state.heading, halfLengthM: def.lengthM * .46, halfWidthM: def.widthM * .455 }; };
+    const cars = [plan(this.state)], { x, z } = cars[0]!;
+    for (const actor of this.agents.values()) if (!actor.coasting && Math.hypot(actor.state.position.x - x, actor.state.position.z - z) < this.trees.radiusM) cars.push(plan(actor.state));
+    return cars;
+  }
+
   /** Sets the horizontal part of the player's speed along a direction; called between steps, so it is no impact. */
   limitSpeedAlong(direction: Readonly<{ x: number; z: number }>, limit: (speedMps: number) => number): void {
     const v = this.body.linvel(), along = v.x * direction.x + v.z * direction.z, change = limit(along) - along;
@@ -455,6 +467,7 @@ export class PhysicsWorld {
     if (Math.abs(dt - VEHICLE_FIXED_DT) > 1e-10) throw new Error('PhysicsWorld requires a fixed 120 Hz step');
     const at = this.body.translation();
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
+    if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt);
     for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);
     // Chassis velocity before the solver runs: an impact's delta-v is bounded by how much the
@@ -590,7 +603,7 @@ export class PhysicsWorld {
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
     for (const collider of [...this.surfaces.keys(), ...this.staged.keys(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
-    this.trees.rebase();
+    this.trees.rebase(); this.land.rebase();
     this.world.propagateModifiedBodyPositionsToColliders(); this.queryNeedsRefresh = true; this.syncState();
     for (const actor of this.agents.values()) if (!actor.coasting) this.syncActor(actor.state, actor.body);
   }
@@ -637,7 +650,7 @@ export class PhysicsWorld {
         const totalled = applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {
-          const trunk = this.trees.trunkOf(other);
+          const trunk = this.trees.trunkOf(other) ?? this.land.treeOf(other);
           this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);
           this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? null, ...(totalled ? { totalled } : {}) };
           if (trunk) { this.treeImpactCount++; this.lastImpact.tree = { x: trunk.x, y: trunk.y, z: trunk.z, speciesIndex: trunk.speciesIndex }; }
@@ -650,7 +663,7 @@ export class PhysicsWorld {
 
   dispose(): void {
     if (this.disposed) return;
-    this.events.free(); this.world.free(); this.trees.dispose(); this.disposed = true; this.playerBody = null;
+    this.events.free(); this.world.free(); this.trees.dispose(); this.land.dispose(); this.disposed = true; this.playerBody = null;
     this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }

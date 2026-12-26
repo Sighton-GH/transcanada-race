@@ -79,7 +79,7 @@ Drawn only in software (STATUS.md, 23 December). To check by hand:
 
 Known limits:
 
-- the forest behind the planted trees is drawn only. A car that leaves the road by more than about 10 m from the grass edge drives through it. The planted trees still stop a car;
+- at Minimum and Low, and beyond the reach of the models, trees are pictures that turn to face the camera;
 - the kinds of trees follow forest zones, height and slope, not a survey of each stand;
 - lamps light surfaces but throw no shadows; only the sun and moon do;
 - the fittings inside the tunnels are modelled after their kind, not measured;
@@ -95,7 +95,7 @@ Drawn in software only (STATUS.md, 23 December). To check by hand: frame rate at
 - the crop of a field is a guess by region unless the map names it;
 - trains and animals are pictures: a car passes through them, and trains do not stop at level crossings;
 - at the lowest graphics level the painted ground costs about a tenth more drawing (STATUS.md); a weak card may show whether that matters;
-- woods that the map shows are filled with trees that are drawn but not solid, ten metres and more beyond the verge;
+- wire, chain-link and rail fences, hedges, crops, sagebrush and trees under 3 m give way to a car on purpose (SURROUNDINGS.md);
 - after a change of scenery the ground turns to the new season square by square, over a few seconds.
 
 ## SCENES-1223 — Roadworks and crash scenes awaiting a real device

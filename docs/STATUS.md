@@ -2,6 +2,28 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Solid surroundings and steady trees, 26 December 2026
+
+G08, G09, G12, G16. On the joined release below.
+
+- **What looks solid stops a car.** Forest, lone trees, buildings, poles, lamps, walls, railway bridges and parked cars within 520 m of the road have bodies (`src/world/solid-land.ts`, `src/app/land-solids.ts`). What gives way on purpose is listed in SURROUNDINGS.md.
+- **What stands on a slope reaches the ground**, and nothing solid stands on pavement.
+- **Trees keep their place, kind, height and light as a car comes near.** The model takes the far picture's light toward the change-over, and every tree that can come within reach has its model before it is needed. Before, a tree whose model was not chosen yet was drawn by nothing for some frames, and models were up to 1.7 times brighter than their pictures.
+
+Checks: `tests/solid-route.test.ts` tries four places by default and the whole route with `TCR_SOLID_ROUTE=0:959000`. The whole route (526 tiles, 7.6 million trees, 574,000 walls, 106,000 other things) had no solid on pavement, and what could be driven through was centimetres deep, now within the 0.3 m the check allows. `tests/plants-approach.test.ts` drives past planted woods on levels Medium to Extreme: with the code of f7cb7c7, 121, 228, 584 and 1,333 trees went missing for a moment; now none do. Autopilot, 15 rivals, police and traffic drove km 0 to 16 and 440 to 456 as before, number for number.
+
+The page's own work, one run each on a four-CPU machine with no graphics card, before (f7cb7c7) and after, median frame:
+
+| | Before | After |
+| --- | ---: | ---: |
+| km 640, Minimum | 4.18 ms | 4.25 ms |
+| km 640, Low | 5.45 ms | 5.51 ms |
+| km 640, Extreme | 11.02 ms | 10.69 ms |
+| km 30, Minimum | 4.74 ms | 4.70 ms |
+| km 30, Low | 6.57 ms | 6.62 ms |
+
+A physics step takes about 0.06 ms longer. Not measured: the graphics card's own time.
+
 ## Joined for release, 26 December 2026
 
 G08, G09, G12, G16, G24, G31. Joins `codex/speed-and-camera` (6cb2b9b) and `codex/race-and-freeplay` (ed5da8c) on main f7cb7c7, with three more changes.

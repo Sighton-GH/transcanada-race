@@ -67,6 +67,7 @@ import {LandTrains} from './land-trains';
 import {LandAnimals} from './land-animals';
 import {landReach} from './land-reach';
 import type {LandThings} from '../world/land-things';
+import type {SolidLand} from '../world/solid-land';
 import {landCoordinates,type LandPlace} from '../world/land-place';
 import {SceneryCasters} from './look/sun-shadows';
 /** Extra visuals that ride on a streamed road tile: interchange ramp paint (see src/world/interchanges.ts), and the highway's own pavement to drape the main-line paint on. */
@@ -90,6 +91,8 @@ export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interva
  cards?:readonly LandCardPart[];
  /** What is built there beyond the first row, with the places of its street lamps and railways. */
  things?:LandThings;
+ /** What stops a car on this land besides the planted trees, route frame; `solidLand` once the tile stands in its place, with an index by place (src/world/solid-land.ts). */
+ solids?:Pick<SolidLand,'close'|'things'|'up'>;solidLand?:SolidLand;
  /** Render buffers built ahead of time in the tile worker (src/app/tile-render-buffers.ts): of the whole surface, or per ground cover. */
  prepared?:{readonly surface?:readonly RenderPartition[];readonly cover?:Readonly<Record<string,readonly RenderPartition[]>>};}
 import {buildFuelStations,type StaticSolid} from './fuel-stations';
@@ -401,7 +404,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    if(kind==='terrain'&&streamTrees){
     if(!surface.interval||!anchor)throw new Error('Missing Hope terrain interval or anchor');
     tileTrees.set(id,makeTrees({mesh:surface,anchor,interval:surface.interval}));
-    if(surface.forest?.length)forest.addTile(id,surface.forest,forestGround(surface.interval));
+    if(surface.forest?.length||surface.solidLand)forest.addTile(id,surface.forest??new Float32Array(0),forestGround(surface.interval),surface.solidLand);
     if(surface.verge?.length){const place=forestGround(surface.interval);forest.verge.addTile(id,surface.verge,place,route.sample((surface.interval[0]+surface.interval[1])/2).height+17);}
     reclaim.push(()=>{tileTrees.delete(id);forest.removeTile(id);forest.verge.removeTile(id);refreshTileTrees();});
     // Street lights: their heads, where the tile has any built (the roadside things of a tile).

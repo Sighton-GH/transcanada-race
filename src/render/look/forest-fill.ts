@@ -1,6 +1,6 @@
 /**
  * The forest behind the planted trees. Beside the road stand a few hundred planted trees a kilometre, each with a solid
- * trunk; a real forest has ten times as many. This places the rest, for the picture only: closed forest from FILL_FROM_M
+ * trunk; a real forest has ten times as many. This places the rest, whose trunks stop a car too (src/world/solid-land.ts): closed forest from FILL_FROM_M
  * beyond the verge outward, brush and sagebrush right up to it.
  *
  * It runs once a terrain tile, in the tile worker, on the same ground checks as the planted trees, and gives numbers, not
