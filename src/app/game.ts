@@ -1075,7 +1075,7 @@ export class TransCanadaGame {
     this.performanceMode=false;this.drivingCamera='chase';this.clearTransientInput();this.recorder.clear();this.replay=null;this.replayPlaying=false;this.renderer.setReplayFrame(null);this.lastDistance=0;this.lastEnergy=0;this.checkpointDue=false;this.unfinished=null;this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;
     const finish=async()=>{
      if(this.movingHandoff)await this.installHandoffPose(0);else this.physics.setVehicle(this.vehicle);
-     if(this.campaign.rivals.length)this.promoteGrid();
+     this.promoteGrid();
      this.lastImpact=this.physics.impactCount;this.checkpoint=this.snapshot();
      try{await this.persist(this.checkpoint);}catch(error){this.ui.toast(`This browser could not save. Your in-memory recovery checkpoint is available: ${error instanceof Error?error.message:String(error)}`);}
     };

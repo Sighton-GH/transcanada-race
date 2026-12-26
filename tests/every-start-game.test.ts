@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- drives private parts of the game */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { VEHICLES, getVehicleDefinition } from '../src/vehicles';
+import { hasPolice } from '../src/race/game-mode';
 import { decodeSave } from '../src/storage';
 import { drive, driver, realGame, rendererStub } from './support/real-game';
 
@@ -41,10 +42,15 @@ it.each(VEHICLES.map(v => v.id))('%s pulls away, keeps to a straight road, and s
   expect(made.errors).toEqual([]);
 }, 60_000);
 
+it('begins in traffic that is already on the road, in a race and in Freeplay alike', async () => {
+  for (const mode of ['campaign', 'free-drive']) { await game.action('pause'); await game.action('home'); await begin({ 'start-mode': mode }); expect(game.campaign.elapsedS, mode).toBeLessThan(.1); expect(game.campaign.traffic.agents.length, mode).toBeGreaterThan(5); }
+}, 60_000);
+
 it('begins a drive with every answer to every question, as asked, and can save it', async () => {
   await game.action('pause'); await game.action('home'); await game.action('new'); const asked = choices().map(field => [field.id, answersOf(field)] as const); await game.action('close');
   expect(asked.map(([id]) => id)).toEqual(expect.arrayContaining(['start-mode', 'start-season', 'start-difficulty', 'start-weather', 'start-scenery', 'start-time', 'start-speed']));
-  const told: Record<string, () => unknown> = { 'start-mode': () => game.campaign.mode, 'start-season': () => game.campaign.season, 'start-difficulty': () => game.campaign.pursuit.difficulty, 'start-weather': () => game.campaign.weather.kind, 'start-scenery': () => game.campaign.scenery ?? 'season', 'start-time': () => game.campaign.timeOfDay?.mode ?? 'clock',
+  const told: Record<string, () => unknown> = { 'start-mode': () => game.campaign.mode, 'start-season': () => game.campaign.season, 'start-difficulty': () => hasPolice(game.campaign) ? game.campaign.pursuit.difficulty : 'off', 'start-weather': () => game.campaign.weather.kind, 'start-scenery': () => game.campaign.scenery ?? 'season', 'start-time': () => game.campaign.timeOfDay?.mode ?? 'clock',
+    'start-rivals': () => game.campaign.rivals.length ? 'on' : 'off',
     'start-speed': () => game.vehicle.limiterEnabled ? String(Math.round(game.vehicle.limiterTargetMps * 3.6)) : '' };
   // A question added to this screen needs a line above: what the game does with its answer.
   expect(asked.map(([id]) => id).filter(id => !told[id])).toEqual([]);
@@ -54,6 +60,8 @@ it('begins a drive with every answer to every question, as asked, and can save i
     const answers = Object.fromEntries(asked.map(([id, values]) => [id, values[i % values.length]!]));
     // Christmas is always winter, and its rain falls as snow.
     const christmas = answers['start-scenery'] === 'christmas'; if (christmas) delete answers['start-season'];
+    // A race always has rivals and police.
+    if (answers['start-mode'] === 'campaign') { delete answers['start-rivals']; if (answers['start-difficulty'] === 'off') delete answers['start-difficulty']; }
     await begin(answers); const seen = Object.fromEntries(Object.keys(answers).map(id => [id, told[id]!()]));
     const want: Record<string, string> = { ...answers }; if (christmas && want['start-weather'] === 'rain') want['start-weather'] = 'snow'; expect(seen).toEqual(want);
     game.input.sample = () => ({ ...held, throttle: 1 }); await drive(game, 120 * 6); expect(game.mode, game.pauseReason).toBe('driving');
