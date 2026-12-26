@@ -7,7 +7,7 @@ export const sheds = [
     "ids": [
       162012348
     ],
-    "open": -1
+    "open": 1
   },
   {
     "from": 44930,
@@ -15,7 +15,7 @@ export const sheds = [
     "ids": [
       162012344
     ],
-    "open": -1
+    "open": 1
   },
   {
     "from": 45627,
@@ -23,7 +23,7 @@ export const sheds = [
     "ids": [
       162012346
     ],
-    "open": -1
+    "open": 1
   },
   {
     "from": 70384,
