@@ -208,7 +208,16 @@ export class GameRenderer {
  private autoFloor(){const floor=adaptiveFloor(devicePixelRatio,this.maxPixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
  /** The chosen field of view, opened up on a screen taller than wide (quality.ts). */
  private applyFov(){const {clientWidth,clientHeight}=this.canvas;this.camera.fov=verticalFov(this.settings.fov,clientHeight>0?clientWidth/clientHeight:1);}
- setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.playerDefinition=def;{const {detail}=this.activeProfile();this.playerSimple=!carTier(detail);this.player=createPlayerVisual(this.scene,def,detail);}this.setQuality(this.settings);}
+ setCar(def:VehicleDefinition){
+  // A garage or replay switch changes the car only. Babylon removes its old
+  // meshes from the shadow map on disposal. Keep the map and all other passes.
+  this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.playerDefinition=def;
+  const {detail}=this.activeProfile();this.playerSimple=!carTier(detail);
+  this.player=createPlayerVisual(this.scene,def,detail);
+  // Settle any delayed Auto change just as at a quality change outside a drive.
+  this.reshapeCars(detail);
+  if(this.shadow)for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);
+ }
  /** The two lowest graphics levels draw every car from simpler shapes: when the level crosses that line, the cars are made again. */
  private reshapeCars(detail:number){
   this.carDetailWanted=detail;const tier=carTier(detail);
