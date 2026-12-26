@@ -65,22 +65,21 @@ export interface TreeDress {/** Bare branches. */readonly bare:boolean;/** Colou
 const PLAIN:TreeDress={bare:false,look:[.4,.5,.2,0]},BARE:TreeDress={bare:true,look:[0,0,0,0]};
 /** What a tree wears: `own` is its own number 0..1. Spring climbs the mountains late, and fall comes to high ground first. */
 export function treeDress(species:ForestSpecies,look:SceneryLook,own:number,aboveSeaM:number,lon:number,lat?:number):TreeDress{
- const a=fraction(own*7.13),b=fraction(own*3.71),over=look==='christmas'?0:aboveSeaM-snowLineM(look==='winter'?'winter':look,lon,lat);
+ const a=fraction(own*7.13);
  if(!DECIDUOUS.has(species)){
   // New shoots lighten conifers a little in spring.
   return look==='spring'&&habitOf(species)==='conifer'?{bare:false,look:[.42,.56,.2,.1+.14*a]}:PLAIN;
  }
  if(look==='winter'||look==='christmas')return BARE;
+ if(look==='summer')return {bare:false,look:[.5,.58,.2,.12*a]};
+ const b=fraction(own*3.71),over=aboveSeaM-snowLineM(look,lon,lat);
  if(look==='spring'){
   if(over>-250+120*a)return BARE;
   if(habitOf(species)==='shrub'&&b<BLOSSOM_SHARE)return {bare:false,look:[1.25,1.22,1.16,.88]};
   return {bare:false,look:[.62,.72,.22,.35+.35*a]};
  }
- if(look==='autumn'){
-  const [from,to,turned]=FALL[species]!;if(b>.93||over>-150+200*a)return BARE;
-  const share=clamp(turned*(.62+.55*a),0,1);return {bare:false,look:[from[0]+(to[0]-from[0])*b,from[1]+(to[1]-from[1])*b,from[2]+(to[2]-from[2])*b,share]};
- }
- return {bare:false,look:[.5,.58,.2,.12*a]};
+ const [from,to,turned]=FALL[species]!;if(b>.93||over>-150+200*a)return BARE;
+ const share=clamp(turned*(.62+.55*a),0,1);return {bare:false,look:[from[0]+(to[0]-from[0])*b,from[1]+(to[1]-from[1])*b,from[2]+(to[2]-from[2])*b,share]};
 }
 /** The mix of kinds in bands of height, so a tile asks forest-mix.ts a few times and not once a tree. */
 export class GroundMix {
@@ -101,14 +100,17 @@ export function fillTree(list:Float32Array,i:number,ground:ForestGround):ForestT
 /** How tall a tree is drawn, metres. */
 export const drawnHeight=(t:ForestTree):number=>TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M;
 
-/** One allocation per tile. A prefix of its quads is drawn as the tile grows. */
-function cardStorage(n:number){
+function quadIndices(n:number){
  const indices=n<16384?new Uint16Array(n*6):new Uint32Array(n*6);
  for(let i=0;i<n;i++){
   const v=i*4,j=i*6;
   indices[j]=indices[j+3]=v;indices[j+1]=v+1;indices[j+2]=indices[j+4]=v+2;indices[j+5]=v+3;
  }
- return {position:new Float32Array(n*12),size:new Float32Array(n*16),dress:new Float32Array(n*16),tone:new Float32Array(n*16),indices,
+ return indices;
+}
+/** One allocation per tile. A prefix of its quads is drawn as the tile grows. */
+function cardStorage(n:number){
+ return {position:new Float32Array(n*12),size:new Float32Array(n*16),dress:new Float32Array(n*16),tone:new Float32Array(n*16),indices:quadIndices(n),
   box:{min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]}};
 }
 type Cards=ReturnType<typeof cardStorage>;
@@ -555,13 +557,19 @@ export class Forest {
   }
   this.castShadows(cast,level.shadows,azimuth);
  }
+ private shadowCards?:{room:number;position:Float32Array;uv:Float32Array};
  private castShadows(cast:{t:ForestTree;d:number}[],most:number,azimuth:number):void{
   if(cast.length>most){cast.sort((a,b)=>a.d-b.d);cast.length=most;}
   const mesh=this.shadowMesh,n=cast.length,{x:lx,z:lz}=this.state.lean;mesh.setEnabled(n>0);if(!n)return;
-  const position=new Float32Array(n*12),uv=new Float32Array(n*8),indices=new Uint32Array(n*6),{shadowColumns,shadowRows,species}=TREE_SHEET,rx=Math.cos(azimuth),rz=-Math.sin(azimuth),a=cast[0]!.t;
+  // Four cascades use the same silhouette mesh. Keep its geometry and draw commands across selections.
+  const previous=this.shadowCards,room=Math.min(most,n<128?2**Math.ceil(Math.log2(n)):Math.ceil(n/128)*128);
+  const cards=previous&&previous.room>=n&&previous.room<=most?previous:
+   (this.shadowCards={room,position:new Float32Array(room*12),uv:new Float32Array(room*8)});
+  const {position,uv}=cards,{shadowColumns,shadowRows,species}=TREE_SHEET,rx=Math.cos(azimuth),rz=-Math.sin(azimuth),a=cast[0]!.t;
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
-  cast.forEach(({t},i)=>{
-   const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare&&row.bare!==null,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale/2,high=row.heightM*scale;
+  for(let i=0;i<n;i++){
+   const t=cast[i]!.t;
+   const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=row.bare!==null&&this.look!=='summer'&&treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale/2,high=row.heightM*scale;
    const x=t.x-a.x,y=t.y-a.y-.1*scale,z=t.z-a.z;
    const lying=this.grounded.get(t);
    if(lying){
@@ -574,11 +582,29 @@ export class Forest {
     for(let j=0;j<3;j++)for(let k=i*12+j;k<i*12+12;k+=3){
      min[j]=Math.min(min[j]!,position[k]!);max[j]=Math.max(max[j]!,position[k]!);
     }
-   }else position.set([x-rx*half,y,z-rz*half,x+rx*half,y,z+rz*half,x+rx*half+lx*high,y+high,z+rz*half+lz*high,x-rx*half+lx*high,y+high,z-rz*half+lz*high],i*12);
-   const u0=column/shadowColumns,u1=(column+1)/shadowColumns,v0=(line+1)/shadowRows,v1=line/shadowRows;uv.set([u0,v0,u1,v0,u1,v1,u0,v1],i*8);indices.set([i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3],i*6);
+   }else{
+    const p=i*12,ax=x-rx*half,bx=x+rx*half,az=z-rz*half,bz=z+rz*half;
+    position[p]=ax;position[p+1]=y;position[p+2]=az;
+    position[p+3]=bx;position[p+4]=y;position[p+5]=bz;
+    position[p+6]=bx+lx*high;position[p+7]=y+high;position[p+8]=bz+lz*high;
+    position[p+9]=ax+lx*high;position[p+10]=y+high;position[p+11]=az+lz*high;
+   }
+   const j=i*8;
+   uv[j]=uv[j+6]=column/shadowColumns;uv[j+2]=uv[j+4]=(column+1)/shadowColumns;
+   uv[j+1]=uv[j+3]=(line+1)/shadowRows;uv[j+5]=uv[j+7]=line/shadowRows;
    min[0]=Math.min(min[0]!,x-half);min[1]=Math.min(min[1]!,y);min[2]=Math.min(min[2]!,z-half);max[0]=Math.max(max[0]!,x+half);max[1]=Math.max(max[1]!,y+high);max[2]=Math.max(max[2]!,z+half);
-  });
-  mesh.position.set(a.x,a.y,a.z);mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);mesh.setVerticesData(VertexBuffer.UVKind,uv,false,2);mesh.setIndices(indices);mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max)));
+  }
+  mesh.position.set(a.x,a.y,a.z);
+  if(previous!==cards){
+   mesh.setVerticesData(VertexBuffer.PositionKind,position,true,3);mesh.setVerticesData(VertexBuffer.UVKind,uv,true,2);
+   mesh.setIndices(quadIndices(cards.room));
+  }else{
+   this.uploadCards(mesh,VertexBuffer.PositionKind,position,0,n*12);
+   this.uploadCards(mesh,VertexBuffer.UVKind,uv,0,n*8);
+  }
+  mesh.subMeshes[0]!.indexCount=n*6;
+  const bounds=new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max),mesh.computeWorldMatrix());
+  mesh.setBoundingInfo(bounds);mesh.subMeshes[0]!.setBoundingInfo(bounds);
  }
  dispose():void{
   this.scene.onBeforeRenderObservable.removeCallback(this.beforeDraw);
