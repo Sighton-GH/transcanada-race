@@ -43,6 +43,7 @@ import { LandCells } from '../world/land-cells';
 import { stallLimited, withoutWaiting } from '../world/steady-fetch';
 import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
+import { edgeAprons } from '../world/edge-aprons';
 import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
@@ -354,6 +355,9 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   const extra = addHighwayStructures(route, anchor, interval, road, terrain, made.approaches);
   mark?.('highway-structures:end');
   yield;
+  addAprons([road, shoulder], terrain);
+  mark?.('aprons:end');
+  yield;
   // Bridge concrete (main-line decks, piers and abutments; interchange decks, piers and
   // abutments) is solid: it collides like the barriers, from either side.
   let structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
@@ -457,6 +461,16 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
   for (let i = 0; i < pieces.ground.positions.length; i += 3) groundUvs.push(...uvAt(pieces.ground.positions[i]!, pieces.ground.positions[i + 2]!));
   append(terrain, pieces.ground, groundUvs);
   return { structure: pieces.structure, steel: pieces.steel };
+}
+
+/** Slopes the ground up to every open edge that is left beside the pavement (src/world/edge-aprons.ts). */
+function addAprons(sheets: readonly PilotSurfaceLease[], terrain: PilotSurfaceLease): void {
+  const aprons = edgeAprons(sheets.map(lease => lease.mesh), terrain.mesh); if (!aprons.indices.length) return;
+  const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), uvs: number[] = [];
+  for (let i = 0; i < aprons.positions.length; i += 3) uvs.push(...uvAt(aprons.positions[i]!, aprons.positions[i + 2]!));
+  const joined = joinSurfaces({ positions: terrain.mesh.positions, indices: Uint32Array.from(terrain.mesh.indices), uvs: terrain.uvs }, { ...aprons, uvs });
+  terrain.mesh = { ...terrain.mesh, positions: joined.positions, indices: joined.indices }; terrain.uvs = joined.uvs;
+  terrain.accountedBytes = surfaceAccounting(joined.positions.length, joined.indices.length, joined.uvs.length).totalBytes;
 }
 
 /** Longest a road tile waits for the scenery that stands on it: the road matters more, and goes on without. */
