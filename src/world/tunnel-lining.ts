@@ -8,6 +8,7 @@
  * inside the hillside. Lining faces have both windings, so they collide from either side.
  */
 import { UNDIVIDED_SHOULDER_M } from './carriageway';
+import { passRoute, sheds } from './generated/pass-structures';
 
 export const TUNNEL_WALL_M = 4.6;
 export const TUNNEL_CROWN_M = 7.2;
@@ -24,7 +25,7 @@ const ARCH_SEGMENTS = 8;
  * builder closes the terrain over exactly those stations). Covered stretches of divided highway
  * have a bore for each direction instead (highway-structures.ts). */
 const spansByRoute = new WeakMap<object, Array<[number, number]>>();
-export function tunnelSpans(route: { points: ReadonlyArray<{ chainage: number; structure?: string }>; undividedAt?: (chainage: number) => boolean; undivided?: boolean }): ReadonlyArray<readonly [number, number]> {
+export function tunnelSpans(route: { id?: string; points: ReadonlyArray<{ chainage: number; structure?: string }>; undividedAt?: (chainage: number) => boolean; undivided?: boolean }): ReadonlyArray<readonly [number, number]> {
   let spans = spansByRoute.get(route);
   if (!spans) {
     spans = [];
@@ -33,6 +34,7 @@ export function tunnelSpans(route: { points: ReadonlyArray<{ chainage: number; s
       if (p.structure === 'tunnel') { if (open) open[1] = p.chainage; else spans.push(open = [p.chainage, p.chainage]); } else open = undefined;
     }
     if (route.undivided) spans = spans.filter(([a, b]) => route.undividedAt!((a + b) / 2));
+    if (route.id === passRoute) spans = spans.filter(([a,b]) => !sheds.some(d => d.from < b && d.to > a));
     spansByRoute.set(route, spans);
   }
   return spans;
