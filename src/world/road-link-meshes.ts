@@ -236,8 +236,15 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   const closed = (ring: number[] | null, along: 1 | -1, row: LinkRow) => { const points = ring && banks.get(ring); if (points) join(ring, vergeEnd(points, [-row.nz * along, row.nx * along], groundAt).map(p => skirts.vertex(p, p[0] / 600, p[2] / 600))); };
   const join = (a: number[] | null, b: number[] | null) => { if (a && b) for (let k = 1; k < a.length; k++) { skirts.up(a[k - 1]!, b[k - 1]!, a[k]!); skirts.up(a[k]!, b[k - 1]!, b[k]!); } };
   /** Where a verge stops against another pavement it narrows to nothing over the next row, so its end never stands open. */
-  const thin = (row: LinkRow, side: 1 | -1): number[] | null => row.bridge || (row.beside && side < 0) ? null
-    : vergeProfile(linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], groundAt, .06).points.map(p => skirts.vertex([p[0], p[1] - .14, p[2]], p[0] / 600, p[2] / 600));
+  const thin = (row: LinkRow, side: 1 | -1): number[] | null => {
+    if (row.bridge || (row.beside && side < 0)) return null;
+    const edge = linkPoint(row, side > 0 ? row.right : row.left);
+    const verge = vergeProfile(edge, [row.nx * side, row.nz * side], groundAt, .06);
+    // At a twin tunnel a steep verge can cut through a ramp above the portal.
+    // Settle its taper as deeply as the ground beneath the crossing pavement.
+    const drop = !route.undivided && verge.fall > WALL_DROP_M && tunnelTopAt(route, row.s, BANK_REACH_M) !== undefined ? SETTLE_M : .14;
+    return verge.points.map(p => skirts.vertex([p[0], p[1] - drop, p[2]], p[0] / 600, p[2] / 600));
+  };
   let last = -1;
   // Beside the highway it starts a hand's width under the shoulder, so that no gravel shows between the two.
   for (let i = 0; i < rows.length; i++) {
