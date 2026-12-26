@@ -142,3 +142,16 @@ Each pair shows 4062bdc followed by 7958915. The camera harness loaded the same 
 | 938.7 high | ![old Ultra 938.7 high](land-views/old-Ultra-938.7-high.jpg) | ![new Ultra 938.7 high](land-views/new-Ultra-938.7-high.jpg) |
 
 The camera harness can capture a frame before the land textures or tree batches finish streaming, particularly when the software renderer trips the stall guard. For example, the two Medium aerial views at km 870.05 have different ground detail. The Minimum aerial pair at km 938.7 shows a narrower transition without a broad pale band. These captures are diagnostic only. Check shoreline continuity again after streaming settles, including native WebGPU and night conditions.
+
+### Extreme
+
+WebGL timed out on the baseline at km 938.7, including two retries. Several software-rendered frames were captured after a stall pause. These are visual samples only.
+
+| km and view | Before | After |
+|---|---|---|
+| 634.9 road | ![old Extreme 634.9 road](land-views/old-Extreme-634.9-road.jpg) | ![new Extreme 634.9 road](land-views/new-Extreme-634.9-road.jpg) |
+| 634.9 high | ![old Extreme 634.9 high](land-views/old-Extreme-634.9-high.jpg) | ![new Extreme 634.9 high](land-views/new-Extreme-634.9-high.jpg) |
+| 870.05 road | ![old Extreme 870.05 road](land-views/old-Extreme-870.05-road.jpg) | ![new Extreme 870.05 road](land-views/new-Extreme-870.05-road.jpg) |
+| 870.05 high | ![old Extreme 870.05 high](land-views/old-Extreme-870.05-high.jpg) | ![new Extreme 870.05 high](land-views/new-Extreme-870.05-high.jpg) |
+| 938.7 road | Timeout | ![new Extreme 938.7 road](land-views/new-Extreme-938.7-road.jpg) |
+| 938.7 high | Timeout | ![new Extreme 938.7 high](land-views/new-Extreme-938.7-high.jpg) |
