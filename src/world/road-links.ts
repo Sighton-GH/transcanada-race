@@ -311,6 +311,20 @@ export class LinkIndex {
     }
     return out ?? NOTHING;
   }
+  /** Every link with pavement within `reach` of the point, sideways or past its end. The height is that of the row beside it. */
+  near(x: number, z: number, reach: number): Hit[] {
+    const found = new Map<LinkPlan, Hit>();
+    for (let a = Math.floor((x - reach) / 16) * 16; a <= x + reach; a += 16) for (let b = Math.floor((z - reach) / 16) * 16; b <= z + reach; b += 16) for (const [plan, i] of this.cells.get(LinkIndex.key(a, b)) ?? []) {
+      if (found.has(plan)) continue; const p = plan.rows[i - 1]!, q = plan.rows[i]!, hit = within(p, q, x, z, reach) ?? (i === 1 ? pastEnd(p, x, z, reach) : null) ?? (i === plan.rows.length - 1 ? pastEnd(q, x, z, reach) : null);
+      if (hit) found.set(plan, { plan, row: p, y: hit.y, o: hit.o, lane: hit.lane });
+    }
+    return [...found.values()];
+  }
+}
+/** A point off the open end of a link, no farther than `reach` from its last cross-section. */
+function pastEnd(row: LinkRow, x: number, z: number, reach: number): { y: number; o: number; lane: boolean } | null {
+  const o = Math.max(row.left, Math.min(row.right, (x - row.x) * row.nx + (z - row.z) * row.nz));
+  return flatM(x - row.x - row.nx * o, z - row.z - row.nz * o) <= reach ? { y: row.y + row.tilt * o, o, lane: false } : null;
 }
 /** Where a point lies between two rows of a link, or null outside its pavement. */
 function within(a: LinkRow, b: LinkRow, x: number, z: number, margin: number): { y: number; o: number; lane: boolean } | null {
@@ -808,11 +822,14 @@ function indexesNear(route: WorldRoute, chainage: number): PlacedIndex[] {
   return list;
 }
 /** Links whose pavement covers a point near a chainage. */
+const WIDE_MARGIN_M = 2.5;
 export function linkPavementAt(route: WorldRoute, x: number, z: number, chainage: number, margin = 0): readonly Hit[] {
   let out: Hit[] | null = null;
   for (const { index, minX, maxX, minZ, maxZ } of indexesNear(route, chainage)) {
     if (x < minX - margin || x > maxX + margin || z < minZ - margin || z > maxZ + margin) continue;
     if (margin <= 0) { const hits = index.at(x, z); if (hits.length) out = out ? [...out, ...hits] : [...hits]; continue; }
+    // Farther than a pavement is wide, looking at a few points round this one could miss the pavement between them.
+    if (margin > WIDE_MARGIN_M) { const hits = index.near(x, z, margin); if (hits.length) out = out ? [...out, ...hits] : hits; continue; }
     // The index holds each cell the pavement touches: look at the cells the margin reaches too.
     const seen: LinkPlan[] = [];
     for (let a = -margin; a <= margin + 1e-6; a += Math.min(16, margin)) for (let b = -margin; b <= margin + 1e-6; b += Math.min(16, margin)) for (const hit of index.at(x + a, z + b)) if (!seen.includes(hit.plan)) { seen.push(hit.plan); (out ??= []).push(hit); }

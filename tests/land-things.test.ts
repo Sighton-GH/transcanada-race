@@ -24,7 +24,7 @@ const data: LandCell = {
 const cell = new OpenCell(data), use = new LandUse(new Map([['0,0', useOfSquare([cell], 0, 0)]]), [cell]);
 const flat = { positions: [0, 5, 0, 1000, 5, 0, 1000, 5, 1000, 0, 5, 1000], indices: [0, 2, 1, 0, 3, 2] }, sampler = new SurfaceSampler([flat], 48), anchor = { x: 0, y: 0, z: 0 }, bounds = { x0: 0, z0: 0, x1: 1000, z1: 1000 };
 const beyondVerge = (x: number) => Math.abs(x - 500) - 16, toRoad = (x: number) => ({ x: x < 500 ? 1 : -1, z: 0 });
-const input = (more: Partial<ThingsInput> = {}): ThingsInput => ({ cells: [cell], use, region: 'valley', sampler, anchor, bounds, beyondVerge, toRoad, taken: () => false, highwayLamps: [], highwayPoles: [], roadFence: [], ...more });
+const input = (more: Partial<ThingsInput> = {}): ThingsInput => ({ cells: [cell], use, region: 'valley', sampler, anchor, bounds, beyondVerge, toRoad, taken: () => false, built: () => false, lowWire: () => false, railDeck: () => undefined, clearing: (x, z) => ({ x, z }), highwayLamps: [], highwayPoles: [], roadFence: [], ...more });
 const cards = () => scatterLand({ use, region: 'valley', sampler, anchor, bounds, beyondVerge, taken: () => false, room: () => Infinity, bushTaken: () => false, trees: [], cardWidthM: () => 8, broadleaf: () => false });
 /** Feet of the cards with a layer and a mode. */
 const feet = (parts: readonly LandCardPart[], want: (layer: number, mode: number) => boolean) => parts.flatMap(p => { const out: [number, number, number][] = []; for (let v = 0; v * 3 < p.positions.length; v += 4) if (want(p.kind[v * 4]!, p.kind[v * 4 + 1]!)) out.push([p.positions[v * 3]!, p.positions[v * 3 + 1]!, p.positions[v * 3 + 2]!]); return out; });

@@ -226,10 +226,10 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
     return p.chainage < JOIN_BLEND_M ? joinOffset(join, { x, z }, p.chainage, p.lateral, p.sample.heading) : undefined;
   };
   const done = new Set<object>();
-  const bend = (positions: Float32Array | number[], anchor: Vec3) => {
+  const bend = (positions: Float32Array | number[], anchor: Vec3, stride = 3) => {
     if (done.has(positions)) return;
     done.add(positions);
-    for (let i = 0; i + 2 < positions.length; i += 3) {
+    for (let i = 0; i + 2 < positions.length; i += stride) {
       const d = offsetAt(positions[i]! + anchor.x, positions[i + 2]! + anchor.z);
       if (!d) continue;
       positions[i] = positions[i]! + d.x; positions[i + 1] = positions[i + 1]! + d.y; positions[i + 2] = positions[i + 2]! + d.z;
@@ -250,6 +250,15 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
         bentTrees.set(lease.mesh.trees, trees);
       }
       lease.mesh = { ...lease.mesh, trees };
+    }
+    // What stands on the ground goes with it, or it would stand in the bent road, in the air or in the earth.
+    for (const part of lease.mesh.cards ?? []) bend(part.positions, a);
+    const { things } = lease.mesh;
+    if (things) {
+      for (const part of things.parts) bend(part.positions, a);
+      for (const line of things.rails) bend(line.points, a);
+      bend(things.lamps, a, 4);
+      if (!done.has(things.animals)) { done.add(things.animals); for (let i = 0; i < things.animals.length; i += ANIMAL_STRIDE) bend(things.animals.subarray(i + 2, i + ANIMAL_STRIDE), a); }
     }
     { const to = (x: number, y: number, z: number) => { const d = offsetAt(x, z); return d ? { x: x + d.x, y: y + d.y, z: z + d.z } : { x, y, z }; }, { forest, verge } = lease.mesh;
       if (forest) lease.mesh = { ...lease.mesh, forest: movePlaces(forest, FILL_STRIDE, to) }; if (verge) lease.mesh = { ...lease.mesh, verge: movePlaces(verge, 3, to) }; }

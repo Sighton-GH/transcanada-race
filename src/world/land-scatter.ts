@@ -65,7 +65,7 @@ export class CardBuilder {
 /** A planted roadside tree, as src/render/roadside-trees.ts places it. */
 export interface PlantedTree { readonly x: number; readonly y: number; readonly z: number; readonly speciesIndex: number; readonly heightM: number; readonly species: string }
 export interface ScatterInput {
-  use: LandUse; region: Region; sampler: SurfaceSampler; anchor: Readonly<Vec3>;
+  use: LandUse; region: Region; sampler: Pick<SurfaceSampler, 'sample' | 'sampleHeight'>; anchor: Readonly<Vec3>;
   /** Corners of the tile's ground in the section's plan. */
   bounds: { x0: number; z0: number; x1: number; z1: number };
   /** Distance beyond the verge of the nearest road, and which side; null when out of reach. */
