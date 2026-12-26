@@ -104,7 +104,7 @@ export function dressSides(kit:CarKit,shape:CarShape,m:DressMaterials):void{
   const patch=(name:string,finish:PBRMaterial,q:Quad,lift=.0068)=>kit.panel(name,finish,view,q,lift);
   if(grade>0){
    const door:Place[]=[[doorFront-.05,belt(doorFront)],[doorFront+.02,.56],[doorFront-.06,.30],[doorFront-.16,sill(0)+.075],[doorRear+.12,sill(0)+.075],[doorRear+.02,.36],[doorRear-.03,.60],[doorRear+.03,belt(doorRear)]];
-   kit.seam('door-shutline',m.dark,view,door,.0065);
+   kit.seam('door-shutline',m.dark,view,[...door,door[0]!],.0065);
    kit.panel('flush-door-release',design.front==='chrome'||design.lamp==='arc'?m.trim:m.gloss,view,[[doorRear+.10,.655],[doorRear+.27,.660],[doorRear+.27,.683],[doorRear+.10,.678]],.006,4,1);
   }
   // Skirt below the doors.
