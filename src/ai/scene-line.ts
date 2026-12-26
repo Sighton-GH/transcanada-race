@@ -32,3 +32,14 @@ export function shoulderWeight(scene:RoadScene,m:number){
   const t=Math.min(1,Math.max(0,Math.min(m-scene.taperFromM+330,scene.endM+330-m)/300));
   return t*t*(3-2*t);
 }
+
+/** If the work is entirely outside the carriageway, the ordinary racing
+ * line can stay on the pavement. Keep the line's grip, sight, curvature
+ * and obstacle limits, including the ordinary car-following and queue
+ * checks. Keep the work-zone approach for queues and shared lanes. Scene placement already excludes junctions,
+ * deck ends, tunnel mouths and changes of width. */
+export function openCarriageway(scenes:readonly RoadScene[],at:number,others:readonly {progressM:number;speedMps:number;standOffM?:number}[]){
+  const scene=scenes.find(s=>s.taperFromM<=at+1400&&s.endM>at);
+  if(!scene||scene.shared||scene.lanesClosed)return false;
+  return !others.some(o=>o.standOffM===undefined&&o.speedMps<8&&o.progressM>at-20&&o.progressM<scene.endM+350);
+}

@@ -1,6 +1,6 @@
 import {VergePlanner} from '../src/ai/verge';
 import {crossSection} from '../src/world/carriageway';
-import { shoulderLine, shoulderWeight } from '../src/ai/scene-line';
+import { openCarriageway, shoulderLine, shoulderWeight } from '../src/ai/scene-line';
 /** Roadworks and crash scenes: where they are, what stands there and how drivers take them (D42, D37, G09, G17, G25). */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CLOSURE_DRIVING, LaneClosures, type ClosureRoadUser } from '../src/ai/lane-closures';
@@ -217,4 +217,13 @@ it('plans past the paved edge only after checking continuous ground through both
  }
  expect(new VergePlanner().choose(route,[{...scene,shared:true}],start,2,()=>true)).toBeUndefined();
  expect(new VergePlanner().choose(route,[scene],scene.taperFromM,2,()=>true)).toBeUndefined();
+});
+
+it('retains normal line speed only with open lanes and no queue',()=>{
+  for(const plan of plans)for(const scene of plan){
+    const m=scene.taperFromM-550;
+    expect(openCarriageway([scene],m,[])).toBe(!scene.lanesClosed&&!scene.shared);
+    expect(openCarriageway([scene],m,[{progressM:scene.endM+5,speedMps:0}])).toBe(false);
+    expect(openCarriageway([scene],scene.endM,[])).toBe(false);
+  }
 });
