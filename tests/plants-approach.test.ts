@@ -121,7 +121,8 @@ it('submits only visible near models and restores the complete stand for mirrors
  forest.setDetail(5);forest.addTile('turn',woods(),ground);
  await new Promise(done=>setTimeout(done,5));
  const draw=(single:boolean)=>{
-  forest.update(eye,Vector3.Zero(),eye,false,0,.3,{x:.3,y:.8,z:.2},single);
+  forest.singleView=single;
+  forest.update(eye,Vector3.Zero(),eye,false,0,.3,{x:.3,y:.8,z:.2});
   scene.onBeforeRenderObservable.notifyObservers(scene);
   return scene.meshes.reduce((n,m)=>n+(m.name.startsWith('forest-near-')&&m.isEnabled()&&m.isVisible?(m as Mesh).thinInstanceCount:0),0);
  };

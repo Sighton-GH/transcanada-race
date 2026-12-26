@@ -13,7 +13,7 @@ import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import {Material} from '@babylonjs/core/Materials/material';
 import {Color3} from '@babylonjs/core/Maths/math.color';
-import {Vector3} from '@babylonjs/core/Maths/math.vector';
+import {Matrix,Vector3} from '@babylonjs/core/Maths/math.vector';
 import {BoundingInfo} from '@babylonjs/core/Culling/boundingInfo';
 import type {Scene} from '@babylonjs/core/scene';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
@@ -178,7 +178,12 @@ export class Forest {
   * Warmup and mirrors always receive the full selection. */
  private readonly beforeDraw=()=>{
   const camera=this.scene.activeCamera;
-  const planes=this.singleView&&camera?Frustum.GetPlanes(camera.getViewMatrix().multiply(camera.getProjectionMatrix())):null;
+  const planes=this.singleView&&camera?this.planes:null;
+  if(planes&&camera){
+   camera.getViewMatrix().multiplyToRef(camera.getProjectionMatrix(),this.viewProjection);
+   Frustum.GetPlanesToRef(this.viewProjection,planes,this.scene.getEngine().isNDCHalfZRange);
+  }
+  const lean=this.state.lean;
   const origin=this.parent.position;
   for(const model of this.models){
    if(!model?.batch||!model.mesh.isEnabled(false))continue;
@@ -186,11 +191,15 @@ export class Forest {
    let count=0,dirty=false;
    for(let i=0;i<trees.length;i++){
     const t=trees[i]!;
-    if(planes&&!this.leaning.has(t)){
+    if(planes&&camera&&!this.leaning.has(t)){
      const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M;
      const h=row.heightM*scale,w=row.widthM*scale*t.widthScale*.75+2;
      const x=t.x+origin.x,y=t.y+origin.y,z=t.z+origin.z;
-     if(planes.some(({normal:n,d})=>n.x*x+n.y*y+n.z*z+d+Math.max(0,n.y*h)<-w))continue;
+     // The selection extends ahead of the car, beyond the last pixel
+     // the near shader can show. Keep those trees ready in the buffer.
+     const reach=this.state.nearReachM;
+     if(reach>1&&(x-camera.globalPosition.x)**2+(z-camera.globalPosition.z)**2>(reach*CHANGE_ENDS*nearReachOf(h)+.5)**2)continue;
+     if(planes.some(({normal:n,d})=>n.x*x+n.y*y+n.z*z+d+Math.max(0,(n.y+n.x*lean.x+n.z*lean.z)*h)<-w))continue;
     }
     if(count!==i){
      const other=trees[count]!;
@@ -210,7 +219,9 @@ export class Forest {
    if(upload)for(const [kind] of data)mesh.thinInstanceBufferUpdated(kind);
   }
  };
- private singleView=false;
+ private readonly viewProjection=Matrix.Identity();
+ private readonly planes=Frustum.GetPlanes(this.viewProjection);
+ singleView=false;
  constructor(private readonly scene:Scene,private readonly parent:TransformNode,private readonly load:(url:string)=>Promise<ArrayBuffer>=async url=>(await fetch(url)).arrayBuffer()){
   scene.onBeforeRenderObservable.add(this.beforeDraw);
   const plain=(name:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.backFaceCulling=false;m.transparencyMode=Material.MATERIAL_OPAQUE;return m;};
@@ -299,8 +310,7 @@ export class Forest {
   * Once a frame, before drawing. `eye` and `car` are in scene metres, `origin` is the floating origin (what to add for the
   * route's frame), `clear` fades trees between an outside camera and the car.
   */
- update(eye:Vector3,origin:{x:number;y:number;z:number},car:{x:number;y:number;z:number},clear:boolean,timeS:number,windy:number,sunward:{x:number;y:number;z:number},singleView=false):void{
-  this.singleView=singleView;
+ update(eye:Vector3,origin:{x:number;y:number;z:number},car:{x:number;y:number;z:number},clear:boolean,timeS:number,windy:number,sunward:{x:number;y:number;z:number}):void{
   const s=this.state,level=FOREST_LEVELS[this.detail]!;s.timeS=timeS;s.windy=windy;s.car.x=car.x;s.car.y=car.y+.6;s.car.z=car.z;s.clear=clear?.94:0;
   const x=eye.x+origin.x,z=eye.z+origin.z,azimuth=Math.atan2(sunward.x,sunward.z);
   if(this.close.update(x,z,this.detail,this.look))this.at=null;s.closeReachM=this.close.reachM;
