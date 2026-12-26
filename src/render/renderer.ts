@@ -323,7 +323,7 @@ export class GameRenderer {
   if(restoredActorBudget)this.preparedActorBudget=restoredActorBudget;
   const budget=restoredActorBudget??(this.preparedActorIds.size?this.preparedActorBudget:null);
   const eligible=budget?selectRestoredVisuals(campaign,state.position,budget):null;
-  const player=this.player,pos=player.root.position;player.update(state,state.accelerationMps2<-.8);player.setInside?.(this.mode==='cockpit');
+  const player=this.player,pos=player.root.position;player.update(state,state.accelerationMps2<-.8,this.settings.reducedMotion);player.setInside?.(this.mode==='cockpit');
   const now=skyUtcMs(campaign),look=sceneryLook(campaign),weather=drawnWeather(campaign);let leapt=false;if(Math.abs(now-this.lastLightTime)>1000||look!==this.litLook){leapt=Math.abs(now-this.lastLightTime)>9e5;this.lastLightTime=now;this.litLook=look;const p=this.route.sample(campaign.progressM),local=solarDirection(now,p.lat,p.lon),from=local.y>MOONRISE?local:moonDirection(local),sun=new Vector3(from.x,from.y,from.z);if(this.vertical)sun.applyRotationQuaternionInPlace(this.vertical);this.lightHeight=from.y;this.sun.direction.set(-sun.x,-sun.y,-sun.z);this.sunward.copyFrom(sun);this.lightSun=local;{const land=this.atmosphere;this.hill=local.y>-.04&&local.y<.62?hillTowards(local,p.lat,p.lon,p.height+17,(lat,lon)=>land.landHeight(lat,lon)):null;}this.world.setAmbience(local.y,look);}
   // The shadow map's depth range starts at the light's position: it follows the car every frame, also
   // across an origin shift or a restored save. Left behind, it put the whole scene in shadow until the next second.

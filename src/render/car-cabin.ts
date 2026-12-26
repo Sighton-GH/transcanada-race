@@ -1,7 +1,7 @@
 import {helmetShell} from './race-helmet';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import type {Mesh} from '@babylonjs/core/Meshes/mesh';
+import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {CarShape} from './car-body';
 import type {CarKit} from './car-kit';
 
@@ -38,23 +38,52 @@ export function buildSeats(kit:CarKit,driverX:number,m:CabinMaterials):void{
  }
 }
 /** Somebody at the wheel: helmet with a dark visor, race suit, both hands on the rim. */
-export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials):Mesh[]{
+export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials,moving:boolean){
  const start=kit.meshes.length,eye=eyeHeight(heightM),{grade}=kit,head=eye+.012,z=-.075;
  helmetShell(kit,x,head,z,m.helmet,m.visor,m.suit,m.piping);
+ const pivot=(name:string,at:Vector3)=>{
+  const node=new TransformNode(name,kit.scene);node.parent=kit.root;node.position.copyFrom(at);return node;
+ };
+ const neck=moving?pivot('head-restraint',kit.local(x,head-.13,z)):null;
+ if(neck)for(const mesh of kit.meshes.slice(start)){
+  mesh.parent=neck;mesh.position.subtractInPlace(neck.position);
+ }
+ const arms:{side:number;forearm:TransformNode;glove:TransformNode}[]=[];
  kit.oval('driver-restraint',[.295,.11,.22],[x,head-.15,z-.025],m.suit);
  kit.box('driver-chest',[.38,.46,.23],[x,head-.40,z-.065],m.suit,{round:.10,turn:[-.20,0,0]});
  for(const side of [-1,1]){
   const shoulder=kit.local(x+side*.17,head-.24,z-.09),elbow=kit.local(x+side*.23,head-.48,.10),hand=kit.local(x+side*.172,eye-.362,.40);
-  kit.tube('driver-arm',[shoulder,elbow,hand],.049,m.suit);
-  kit.oval('driver-glove',[.082,.104,.092],[hand.x,eye-.362,.40],m.helmet,{segments:3});
+  const sleeve=moving?[shoulder,elbow]:[shoulder,elbow,hand];
+  kit.tube('driver-arm',sleeve,.049,m.suit);
+  if(moving){
+   const forearm=pivot('forearm',elbow),glove=pivot('grip',hand);
+   kit.tube('gauntlet',[Vector3.Zero(),new Vector3(0,0,.33)],.046,m.suit,forearm);
+   kit.oval('driver-glove',[.082,.104,.092],[0,0,0],m.helmet,{segments:3,parent:glove});
+   arms.push({side,forearm,glove});
+  }else kit.oval('driver-glove',[.082,.104,.092],[hand.x,eye-.362,.40],m.helmet,{segments:3});
   kit.tube('driver-leg',[kit.local(x+side*.09,.44,-.18),kit.local(x+side*.12,.50,.30),kit.local(x+side*.07,.28,.78)],.068,m.suit);
-  kit.box('driver-boot',[.094,.105,.18],[x+side*.07,.27,.835],m.helmet,{round:.035});
+  kit.box('driver-boot',[.094,.105,.18],[x+side*.07,.27,.835],m.suit,{round:.035});
   const strap=[[.045,head-.57,.015],[.11,head-.29,-.034],[.108,head-.177,-.14],[.10,head-.22,-.476]] as const;
   kit.grid('driver-harness',m.piping,3,1,(u,v)=>{
    const [dx,y,depth]=strap[Math.round(v*3)]!;
    return kit.local(x+side*dx+(u-.5)*.046,y,depth);
   },(_,v)=>new Vector3(0,v,1-v));
-  if(grade)kit.tube('sleeve-piping',[shoulder,elbow,hand].map(p=>p.add(new Vector3(side*.047,0,0))),.004,m.piping);
+  if(grade)kit.tube('sleeve-piping',sleeve.map(p=>p.add(new Vector3(side*.047,0,0))),.004,m.piping);
  }
- return kit.meshes.slice(start);
+ // Regrip on large locks. Keep the wrists on opposite sides of the rim.
+ const pose=(angle:number,braking:number,still:boolean)=>{
+  if(!neck)return;
+  neck.rotation.z=still?0:Math.sin(angle)*.045;
+  neck.rotation.x=still?0:Math.min(1,Math.max(0,(braking-4)/6))*.055;
+  const a=still?0:Math.max(-1,Math.min(1,angle));
+  for(const {side,forearm,glove} of arms){
+   const h=Math.max(-.128,side*.16*Math.sin(a));
+   glove.position.set(x+side*.172*Math.cos(a),eye-.362-kit.cog+h*Math.cos(.30),.40+h*Math.sin(.30));
+   glove.rotation.z=a;
+   const dx=glove.position.x-forearm.position.x,dy=glove.position.y-forearm.position.y,dz=glove.position.z-forearm.position.z;
+   forearm.rotation.set(-Math.atan2(dy,Math.hypot(dx,dz)),Math.atan2(dx,dz),0);
+   forearm.scaling.z=Math.hypot(dx,dy,dz)/.33;
+  }
+ };
+ pose(0,0,false);return pose;
 }

@@ -52,6 +52,29 @@ describe('original vehicle art geometry and working presentation',()=>{
  it('applies metallic, wheel colour and stripe without rebuilding or mutating simulation state',()=>{
   const {scene}=fixture(),def=VEHICLES[0]!,visual=createCarVisual(scene,def,true),state=createVehicleState(def),before=JSON.stringify(state),counts=[scene.meshes.length,scene.materials.length,scene.transformNodes.length];visual.update(state);expect(JSON.stringify(state)).toBe(before);state.cosmetics={paint:'#a24031',metallic:.18,wheelColor:'#d4b77a',stripe:true};visual.update(state);expect(visual.paint.metallic).toBe(.18);expect(visual.paint.albedoColor.toHexString().toLowerCase()).toBe('#a24031');expect((scene.materials.find(m=>m.name.startsWith('wheel-alloy')) as PBRMaterial).albedoColor.toHexString().toLowerCase()).toBe('#d4b77a');expect(visual.meshes.filter(m=>m.name.endsWith('vinyl')).every(m=>m.isEnabled())).toBe(true);state.cosmetics.stripe=false;visual.update(state);expect(visual.meshes.filter(m=>m.name.endsWith('vinyl')).every(m=>!m.isEnabled())).toBe(true);expect([scene.meshes.length,scene.materials.length,scene.transformNodes.length]).toEqual(counts);visual.dispose();
  });
+ it('keeps both gloves on the rim and restores a neutral posture for reduced motion',()=>{
+  const {scene}=fixture(),def=VEHICLES[0]!,visual=createCarVisual(scene,def,true),state=createVehicleState(def);
+  const grips=scene.transformNodes.filter(node=>node.name==='grip'),neck=scene.getTransformNodeByName('head-restraint')!;
+  expect(grips).toHaveLength(2);
+  const rest=grips.map(node=>node.position.clone());
+  state.accelerationMps2=-9;
+  for(const angle of [-.06,.06]){
+   state.steeringAngleRad=angle;visual.update(state);
+   const wheel=visual.steeringWheel!;
+   expect(neck.rotation.x).toBeGreaterThan(0);
+   expect(neck.rotation.z*angle).toBeLessThan(0);
+   for(const [i,node] of grips.entries()){
+    const at=Vector3.TransformCoordinates(world(node).getTranslation(),world(wheel).clone().invert());
+    expect(at.x).toBeCloseTo((i?1:-1)*.172,2);
+    expect(Math.abs(at.y)).toBeLessThan(.01);
+    expect(Math.abs(at.z)).toBeLessThan(.001);
+   }
+  }
+  visual.update(state,true,true);
+  expect(neck.rotation.length()).toBe(0);
+  grips.forEach((node,i)=>expect(node.position.equalsWithEpsilon(rest[i]!)).toBe(true));
+  visual.dispose();
+ });
  it('spins brake rotors with wheels, keeps calipers with steering and turns the cockpit wheel',()=>{
   const {scene}=fixture(),def=VEHICLES[0]!,visual=createCarVisual(scene,def,true),state=createVehicleState(def);state.steeringAngleRad=.3;state.wheels.frontLeft.angleRad=1.2;visual.update(state);const steer=visual.wheels[0]!.steer,spin=visual.wheels[0]!.spin;expect(visual.meshes.find(m=>m.parent===spin&&m.material!.name.startsWith('brake-steel'))).toBeDefined();expect(visual.meshes.find(m=>m.parent===steer&&m.material!.name.startsWith('caliper'))).toBeDefined();expect(spin.rotation.x).toBe(1.2);expect(steer.rotation.y).toBe(.3);expect(visual.steeringWheel!.rotation.z).toBeCloseTo(-3.15);visual.dispose();
  });
