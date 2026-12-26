@@ -1,3 +1,5 @@
+import { shoulderWeight } from './scene-line';
+import type { RoadScene } from '../world/road-scenes';
 /**
  * Watch mode's flat-out driver (G06 Physics, G08 Controls, G09 Opponents): plans a path and a speed for the next few
  * hundred metres about thirty times a second, and steers, accelerates and brakes along them every physics tick.
@@ -78,7 +80,7 @@ function travel({ other, gainMps2 }: Mover, t: number): number {
   return v * held + gainMps2 * held * held / 2 + Math.max(0, v + gainMps2 * held) * (t - held);
 }
 
-export interface FlatOutContext { progressM: number; endM: number; elapsedS: number; grip?: number; obstacles: readonly RouteFollowerObstacle[]; /** Speed to stay under, slowing now if above it (before a fuel stop). */ maxMps?: number;
+export interface FlatOutContext { bypass?:RoadScene; progressM: number; endM: number; elapsedS: number; grip?: number; obstacles: readonly RouteFollowerObstacle[]; /** Speed to stay under, slowing now if above it (before a fuel stop). */ maxMps?: number;
   /** The car has all of the autopilot's extra grip, downforce and spring rate (autodrive-help.ts). */
   helped?: boolean }
 export interface FlatOutStep extends RouteFollowerControl { dodging: boolean; pathOffsetM: number }
@@ -170,6 +172,7 @@ export class FlatOutDriver {
     for (let i = 0; i < n; i++) {
       const at = line.at(first + i), c = at.chunk, k = at.k; chunks.push(at);
       x[i] = c.x[k]!; z[i] = c.z[k]!; nx[i] = c.nx[k]!; nz[i] = c.nz[k]!; low[i] = c.low[k]!; high[i] = c.high[k]!; wish[i] = c.offset[k]!; bend[i] = c.bend[k]!;
+      if(context.bypass)wish[i]=wish[i]!+(high[i]!-wish[i]!)*shoulderWeight(context.bypass,(first+i)*GRID_M);
     }
     // The path starts where the last one is, or from the car itself after a knock or a hand-back.
     const keep = old && old.first <= first && first + 4 <= old.first + old.n, held = 4;

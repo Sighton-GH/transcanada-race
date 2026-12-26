@@ -1,3 +1,4 @@
+import { shoulderLine } from './scene-line';
 /**
  * Watch mode's driver (G08 Controls, G06 Physics, G09 Opponents): it drives the player's own car
  * so the owner can vet the road, the physics and the rivals without driving. It feeds the same VehicleInput the
@@ -287,7 +288,8 @@ export class Autopilot {
     const laneDriving = this.inLane;
     // Past roadworks and crashes: its pace there, and a stop at the line while somebody is still coming through a shared lane.
     const waitM = closures?.stopM(context.progressM, 1, speed, lateral, true);
-    const sceneMps = Math.min(closures?.limitMps(context.progressM, 1, 'autopilot') ?? Infinity, closures?.queueMps(context.progressM, speed, 'player', others, 'autopilot') ?? Infinity, waitM === undefined ? Infinity : Math.sqrt(2 * 5 * Math.max(0, waitM - context.progressM - .5)));
+    const bypass=!stopping&&closures&&(context.grip??1)>=.8?shoulderLine(route,closures.scenes,context.progressM,def.widthM):undefined;
+    const sceneMps = Math.min(bypass?Infinity:closures?.limitMps(context.progressM, 1, 'autopilot') ?? Infinity, closures?.queueMps(context.progressM, speed, 'player', others, 'autopilot') ?? Infinity, waitM === undefined ? Infinity : Math.sqrt(2 * 5 * Math.max(0, waitM - context.progressM - .5)));
     if (!laneDriving) {
       this.toShoulder = false; this.merging = false;
       // Flat out the lanes are not used; keep the lane state on the car so a fuel stop starts from where it is.
@@ -350,7 +352,7 @@ export class Autopilot {
     const control = waiting && !leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: beside ? lateral : ownM, endM: context.endM, grip: context.grip, obstacles: others.filter(o => o.standOffM === undefined),
       targetSpeedMps: over && !beside && context.progressM < waitM ? Math.max(3, Math.min(sceneMps, Math.sqrt(10 * Math.max(0, waitM - 15 - context.progressM)))) : sceneMps })
       : leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: leave.laneM, targetSpeedMps: leave.free ? CLOSURE_DRIVING.leaveMps : 0, endM: context.endM, grip: context.grip, obstacles: others.filter(other => other.standOffM === undefined) })
-      : !laneDriving ? this.flatOut(state, route, context, lateral, others, Math.min(slowToMps, sceneMps)) : routeFollowingControl(state, route, {
+      : !laneDriving ? this.flatOut(state, route, context, lateral, others, Math.min(slowToMps, sceneMps),bypass) : routeFollowingControl(state, route, {
       progressM: context.progressM, laneOffsetM: lane.offsetM, laneLimitsM, stopM,
       targetSpeedMps: Math.min(waitingToMerge ? PIT_PLAN.shoulderMps : this.merging ? PIT_PLAN.mergeMps : Infinity, refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity, pullInMps, sceneMps, def.boostedEnvelopeMps), topSpeedMps: def.boostedEnvelopeMps,
       endM: context.endM, grip: context.grip, maxThrottle: pace.maxThrottle, headwayS: pace.headwayS,
@@ -388,8 +390,8 @@ export class Autopilot {
     };
   }
   /** Flat out: the fastest path and speed the tyres and the traffic allow (flat-out.ts). */
-  private flatOut(state: VehicleState, route: WorldRoute, context: AutopilotContext, lateral: number, others: readonly RouteFollowerObstacle[], maxMps: number): FlatOutStep {
-    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: context.grip, obstacles: others, maxMps, helped: (context.autodriveHelp ?? 0) >= 1 }, lateral);
+  private flatOut(state: VehicleState, route: WorldRoute, context: AutopilotContext, lateral: number, others: readonly RouteFollowerObstacle[], maxMps: number,bypass?:ReturnType<typeof shoulderLine>): FlatOutStep {
+    const step = this.driver.step(state, route, { progressM: context.progressM, endM: context.endM, elapsedS: context.elapsedS, grip: context.grip, obstacles: others, maxMps, bypass, helped: (context.autodriveHelp ?? 0) >= 1 }, lateral);
     this.dodging = step.dodging;
     return step;
   }
