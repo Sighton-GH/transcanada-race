@@ -33,6 +33,8 @@ it.skipIf(!file)('measures a pass through the live physics and dispatch loop',as
  const random=vi.spyOn(crypto,'getRandomValues').mockImplementation((a:any)=>{a.fill(77);return a;});
  await begin('free-drive');random.mockRestore();
  const initial=game.snapshot(),route=game.route;
+ // Set density before restore builds the opening traffic and promotes its bodies.
+ initial.campaign.traffic.density=0;initial.campaign.police=true;
  const failures=[];
  for(const kmh of [430,150,250,350])for(const at of [30000,800000])for(const level of ['relaxed','balanced','relentless'] as const){
   if(process.env.CHASE_CASES&&!process.env.CHASE_CASES.split(',').includes([at,level,kmh].join('/')))continue;
@@ -42,7 +44,7 @@ it.skipIf(!file)('measures a pass through the live physics and dispatch loop',as
   await placeAt(game,at,{speed:kmh/3.6,lane:lane(at)});snap.mockRestore();
   const c=game.campaign;
   c.police=true;c.pursuit=createPursuit(level);c.traffic.density=0;
-  const state=c.worldActors=createWorldActors(77,c.elapsedS);
+  const state=c.worldActors??=createWorldActors(77,c.elapsedS);
   state.patrolDueM=at+1500;
   const metadata=game.routeMetadata,roadLane=metadata.trafficLanes.find((l:any)=>l.direction===(city?1:-1));
   const unit=game.worldActors.createGround(state,'police-sedan','police-1',roadLane,at+18,metadata,city?14:18);
