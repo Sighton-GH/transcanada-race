@@ -293,7 +293,22 @@ export class Forest {
   // Whole trees beside the road are drawn from Medium up: the levels below never fetch their pictures or models.
   if(this.nearHalf===half||this.nearHalf===null&&FOREST_LEVELS[this.detail]!.nearM===0)return;
   const first=this.nearHalf===null;this.nearHalf=half;pair('near','nearColour','nearShape',first);
-  if(first)void this.load(TREE_FILES['near-models'].url).then(b=>{if(b.byteLength===TREE_FILES['near-models'].bytes){this.bytes=b;this.at=null;}}).catch(()=>undefined);
+  if(first)this.nearReady=this.load(TREE_FILES['near-models'].url).then(b=>{if(!this.disposed&&b.byteLength===TREE_FILES['near-models'].bytes){this.bytes=b;this.at=null;}}).catch(()=>undefined);
+ }
+ /** The model fetch is outside Babylon's texture readiness tracking. */
+ nearReady?:Promise<void>;
+ /** Exercise the actual instanced material before starting in open country.
+  * A later choice can take ownership of this mesh during loading. */
+ rehearseNear(){
+  if(!this.bytes||!FOREST_LEVELS[this.detail]!.nearM||this.models.some(m=>m?.mesh.isEnabled()))return;
+  const model=this.model(0)!;
+  const mesh=model.mesh;
+  model.batch=undefined;
+  const matrix=Matrix.Translation(0,-1e6,0);
+  mesh.thinInstanceSetBuffer('matrix',Float32Array.from(matrix.m),16,false);
+  for(const name of ['treeSpot','treeLook','treeTone'])mesh.thinInstanceSetBuffer(name,Float32Array.of(1,.5,10,0),4,false);
+  mesh.isVisible=true;mesh.setEnabled(true);
+  return ()=>{if(!model.batch&&!mesh.isDisposed())mesh.setEnabled(false);};
  }
  private model(index:number):NearModel|undefined{
   if(!this.bytes)return undefined;const known=this.models[index];if(known)return known;

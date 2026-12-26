@@ -137,3 +137,15 @@ it('submits only visible near models and restores the complete stand for mirrors
  }
  forest.dispose();
 });
+
+it('warms the instanced shader even on an empty opening tile',async()=>{
+ const scene=new Scene(new NullEngine());scenes.push(scene);
+ const forest=new Forest(scene,new TransformNode('root',scene),async()=>bytes);
+ forest.setDetail(0);expect(forest.nearReady).toBeUndefined();
+ forest.setDetail(3);await forest.nearReady;
+ const release=forest.rehearseNear();
+ const mesh=scene.meshes.find(m=>m.name.startsWith('forest-near-')) as Mesh;
+ expect(mesh.isEnabled()).toBe(true);expect(mesh.thinInstanceCount).toBe(1);
+ release!();expect(mesh.isEnabled()).toBe(false);
+ forest.dispose();
+});
