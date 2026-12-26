@@ -14,6 +14,7 @@ import { buildCanyon } from './canyon';
 import { rivers } from './generated/river-structures';
 import { roadside, strip } from './canyon';
 import { buildSheds } from './snow-sheds';
+import { walls } from './generated/highway-walls';
 import { buildWalls } from './highway-walls';
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
@@ -510,6 +511,7 @@ function coversAndTowers(route: WorldRoute) {
   const spans = coveredSpans(route), towers = signatureBridgesFor(route).flatMap(b => b.kind === 'cable-stayed' ? b.towersM : []), marks: number[] = [];
   const mark = (s: number) => { const p = route.sample(Math.max(0, Math.min(route.length, s))); marks.push(p.x, p.z); };
   for (const [from, to] of spans) { for (let s = from; s < to; s += MARK_STEP_M) mark(s); mark(to); }
+  for (const w of walls[route.id] ?? []) for (let s = w.from; s <= w.to; s += MARK_STEP_M) mark(s);
   towers.forEach(mark); coversCache.set(route, known = { spans, towers, marks }); return known;
 }
 
@@ -531,6 +533,11 @@ export function nearHighwayStructure(route: WorldRoute, x: number, z: number, ma
   if (!beside) return false;
   const p = route.project(x, z);
   for (const [from, to] of spans) if (p.chainage > from - WING_LENGTH_M - margin && p.chainage < to + WING_LENGTH_M + margin && p.distance < 80) return true;
+  for (const w of walls[route.id] ?? []) {
+    if (p.chainage < w.from - margin || p.chainage > w.to + margin) continue;
+    const pos = roadside(route,p.chainage,w.side)(1.55,0);
+    if (Math.hypot(pos[0]-x,pos[2]-z) <= margin + .65) return true;
+  }
   return towers.some(t => Math.abs(p.chainage - t) < 10 + margin && p.distance < 30);
 }
 
@@ -546,6 +553,11 @@ export function footprintNearHighwayStructure(route: WorldRoute, points: readonl
   const spans = coveredSpans(route), towers = signatureBridgesFor(route).flatMap(b => b.kind === 'cable-stayed' ? b.towersM : []);
   for (const [from, to] of spans) if (centre.chainage + radius > from - WING_LENGTH_M - margin && centre.chainage - radius < to + WING_LENGTH_M + margin && centre.distance - radius < 80) return true;
   if (towers.some(t => Math.abs(centre.chainage - t) < radius + 10 + margin && centre.distance - radius < 30)) return true;
+  for (const w of walls[route.id] ?? []) {
+    if (centre.chainage + radius < w.from - margin || centre.chainage - radius > w.to + margin) continue;
+    const pos = roadside(route,Math.min(w.to,Math.max(w.from,centre.chainage)),w.side)(1.55,0);
+    if (Math.hypot(pos[0]-centre.x,pos[2]-centre.z) <= radius + margin + .65) return true;
+  }
   const near = overpassPlans(route).filter(plan => {
     const reach = Math.max(Math.abs(plan.r0), Math.abs(plan.r1)) + MAX_APPROACH_M + plan.half + SKIRT_M + margin + 40 + radius;
     return Math.abs(centre.x - plan.ox) < reach && Math.abs(centre.z - plan.oz) < reach;
