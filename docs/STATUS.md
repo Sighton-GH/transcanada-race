@@ -2,6 +2,38 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## The road goes on from Banff to Borden-Carleton, 25 December 2026
+
+D01, G02/G03/G09/G10/G12/G13/G15/G16/G17/G18/G19/G22/G29. A contributor's proposal: finish the map from where it left off, in the same style, along the route of D02. The race is one drive of 5,844 km from Horseshoe Bay to Borden-Carleton, Prince Edward Island, in 47 joined sections. **If the owner accepts it, it takes the place of the one stage that ends in Banff** (22 December). Checkpoints stay every 10 km and at the named places.
+
+- **Road.** 40 new sections, km 943.9 to 5,845.0, from the same National Road Network line, elevation model and builder as before: Highway 1 to Manitoba, Highways 17, 11 and 417 through Ontario, Autoroutes 40, 25, 20 and 85 through Quebec, Routes 2, 16 and 1 to the end, over the Confederation Bridge. Lanes, speed limits and divided stretches come from the road network and OpenStreetMap ([DATA-PROVENANCE.md](DATA-PROVENANCE.md)). [RACE-ROUTE.md](RACE-ROUTE.md) lists the sections.
+- **One frame for the country.** East of 115.45° W the race's flat frame bends onto a map that reaches Prince Edward Island; west of it every number is the one it was.
+- **Loading.** The game opens a baked index and centreline and loads each section as the car comes near ([RACE-ROUTE.md](RACE-ROUTE.md#loading)).
+- **Beside the road.** Planting and ground for the prairies, the Shield, the St. Lawrence and the Maritimes from the tree cards there were, mapped land use, buildings, lakes, rivers and the sea, 98 fuel and charging stops, distant land, corner map, time zones, story chapters and challenges.
+- **Finish.** The race is timed at km 5,843.57, on the last straight; the road goes on for 1.4 km so that a fast car can stop. The first line, 205 m before the end of the road, lay behind two bends of 200 m radius where the game itself braked and fast cars left the road.
+- **Saves.** A drive of the road to Banff goes on. One that had finished in Banff races on from there. Replays recorded on the older roads still open.
+
+Changed on the road that was there before (km 0 to 944), found while testing the new one:
+
+- **Oncoming cars** became real cars up to 1.2 m above or below their own pavement where the carriageways are far apart (mostly km 0 to 171), and in a test 8 of 21 stopped dead there. They now take its height (`WorldRoute.levelRise`), and so do the fuel stops. The stops' banks and sign posts reach further down; at Hope and Spences Bridge the bank still ends about 1 m above the ground.
+- **Rivals out of sight** drifted off the road, up to 80 m to the side, and could come back as wrecks. They now ease back into their lane, and return only when they are on the road.
+- **Finish line.** A car that crossed the line while overtaking was steered into the car beside it. It now waits until that car is behind.
+- **Waiting for the road.** When a tile cannot be downloaded the game says so and tries again. No challenge ends past the finish line any more.
+
+Measured on the finished work of 25 December, on a Windows computer that was busy with other programs:
+
+- `npm run build` passes: 3,847 files, 837 MB (186 MB before), largest file 17.7 MB; both audits pass. The whole unit suite, run in three parts: 1,784 tests, 1,708 passed, 74 opt-in tests skipped and two failed, both in `requirements-audit`: one because Windows does not let it make a symbolic link, and one that ran past its 20 s limit while the computer was busy and passes alone.
+- **The ground from km 0 to 944 is as it was.** 431 of the 432 tiles of the first seven sections, as prepared by the old and the new code, are the same to the bit, and so are their road points. The last tile at Banff ends where the next section starts, on purpose. The 100 packaged far-land tiles there are unchanged; 4 of the 75 drawn (one at 51.0° N 116.25° W, three at 115.5° W) get another surface.
+- **All 40 new joins** were driven over in the game's own physics without a picture: four wheels down at each, no impact. No grade of the new road is above 8.6%.
+- **A real graphics card** (Intel Arc, laptop, in Chromium): km 300 drew 61 frames a second in the old version and 60 in the new one, and km 700 drew 40 and 49, both on Medium. At places beyond Banff it drew 31 to 57. The game used 229 to 245 MB of script memory, against 445 to 466 MB before. The car crossed the finish line there at 385 km/h and stopped 350 m past it.
+- Chromium with software drawing: 9 browser tests run by default. In the last full run 8 passed and the race start (`race-grid.spec.ts`) failed because the car was still moving; the computer was busy. Run alone afterwards it passed 8 times out of 8, and so did the version before this one. With the page slowed to a third in Chromium it passed 2 of 4 times, and the version before 1 of 4, so it needs a computer that keeps up. In both versions the test's own steering takes the car into the median barrier about 17 m after the start.
+
+Not checked: a phone or tablet, other graphics cards, Firefox and Safari; a Linux run of the longer test suite; a deployment of 837 MB; one drive from end to end; lane counts, limits and stops on the ground. The longer suite has not run in the GitHub job, so its time against that job's limit is not known. Open points are in [KNOWN-ISSUES.md](KNOWN-ISSUES.md).
+
+`AGENTS.md` still names Banff as the end. Changing that line is the owner's decision.
+
+This work starts from `63598d2` of 23 December 2026. It has not been joined with what `main` gained on 25 December (new look, mapped ramps, signs, roadworks, the bug hunt), and nothing here was tested together with it. **Next step:** agree with the owner who changes what, then merge `main` into this branch and give the sections past Banff what those features need, or have the features stand aside there.
+
 ## Frame rate limit on 23 December 2026
 
 G15/G16. The owner's computer (75 Hz screen, WebGPU, 1920 x 868) drew 37 frames a second with the default limit of 60 and 75 with no limit. The old rule waited until 14.0 ms had passed, just over that screen's 13.3 ms, so it skipped every second refresh. Screens of 72, 75, 90, 100 and 144 Hz all fell short of the limit.

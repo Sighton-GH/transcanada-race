@@ -81,11 +81,11 @@ A complete vehicle release remains blocked by comparable all-car calibration con
 
 `src/ai/physical-agents.ts` now provides the integration layer for persistent race opponents. Its fixed-tick lifecycle is:
 
-1. `prepare(rivals, context)` promotes eligible actors without overlap, demotes settled actors outside the hysteresis radius, and supplies steering/throttle/brake commands.
+1. `prepare(rivals, context)` promotes eligible actors without overlap (a rival that was out of sight only once it is on the road and has room to brake behind a slower body in its lane), demotes settled actors outside the hysteresis radius, and supplies steering/throttle/brake commands.
 2. The application calls `PhysicsWorld.step` exactly once.
 3. `finish(rivals, context)` copies the full authoritative state and projects the physically traversed position onto the route.
 4. `stepCampaign` receives `physicalRivalIds` in transient route metadata. Those rivals still receive history/finish/resource bookkeeping, but their powertrain/position integrator is excluded.
-5. `synchronizeFar(rivals)` transports far-state pose along the actual route while preserving lateral offset, damage, resources and local motion state. No near rigid-body transform is changed.
+5. `synchronizeFar(rivals)` transports far-state pose along the actual route while preserving damage, resources and local motion state, and eases it into the rival's lane (the shoulder at a fuel stop), straight along the road, within a few hundred metres: the far step does not steer, so a kept heading error of 1.6 degrees put a rival 28 m further off the road every kilometre. No near rigid-body transform is changed.
 
 The stable `states` map contains authoritative render states. The current promotion/demotion radii are 900/1250 m with a 700 m visibility budget; the renderer's draw range must remain inside that visibility budget. A spawn blocked by overlap or budget must remain hidden until the physical actor exists. Rendering a kinematic fallback inside the collision range would create a vehicle with no physical collision response. Every saved/migrated pose is retained; only a pristine, never-driven default state receives explicit initial grid placement. `synchronize` runs before a snapshot, and `clear` releases all managed actors before a checkpoint/campaign replacement. These operations preserve energy, nitro, drivetrain, damage, suspension, cosmetics, quaternion and velocity state.
 

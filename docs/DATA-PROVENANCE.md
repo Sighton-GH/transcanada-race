@@ -4,9 +4,9 @@
 
 The game contains no Google Maps, Google Earth, Street View or commercial game assets. It uses no paid APIs or runtime government-service proxy. Geographic downloads are offline preprocessing inputs. The browser uses checked, same-origin immutable packages.
 
-### Far terrain (distant mountains)
+### Far terrain (distant land)
 
-`scripts/far-terrain.mjs fetch` downloads zoom-9 Terrain Tiles (terrarium PNG, AWS Open Data) around every leg of the drive present in `assets/geodata` (Horseshoe Bay to Banff) into `artifacts/temp/far-terrain/`; `build` resamples them bilinearly into 0.75° x 0.5° tiles of 0.006° x 0.004° Int16 samples (metres above sea level, sea and lakes clamped to -2 m), keeping each tile that comes within 115 km of the route, in `public/art/far-terrain/`, and writes their hashes and the attribution to `src/render/generated/far-terrain.ts`. In Canada these tiles come from the Canadian Digital Elevation Model (Natural Resources Canada): contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada); south of 49 N from USGS 3DEP; SRTM courtesy of NASA. The game converts sea-level heights to the route's ellipsoidal frame with the median difference along the route itself (about -17 m, the geoid). The tiles are only drawn beyond the streamed corridor and are not used for driving or collision.
+`scripts/far-terrain.mjs fetch` downloads zoom-9 Terrain Tiles (terrarium PNG, AWS Open Data) around every section of the race into `artifacts/temp/far-terrain/`; `build` resamples them bilinearly into 0.75° x 0.5° tiles of 0.006° x 0.004° Int16 samples (metres above sea level, sea and lakes clamped to -2 m), keeping each tile that comes within 115 km of the route, in `public/art/far-terrain/`, and writes their hashes and the attribution to `src/render/generated/far-terrain.ts` (543 tiles, 17 MB; the SHA-256 of each in `tools/far-terrain/tile-hashes.json`). The 100 tiles of the road to Banff are the ones first packaged and are never rebuilt (`tools/far-terrain/kept-tiles.json`); the 443 beyond were made on 24 December 2026. In Canada these tiles come from the Canadian Digital Elevation Model (Natural Resources Canada): contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada); south of 49 N from USGS 3DEP; SRTM courtesy of NASA. The game converts sea-level heights to the route's ellipsoidal frame with the median difference along the route itself (about -17 m, the geoid) for the tiles to Banff; each tile beyond carries the geoid height of its corners (CGG2013a, from the national road profile, which holds both heights at every sample), from about -14 m at Banff to -39 m in Northern Ontario and -20 m at the Atlantic. Lakes, rivers and the sea beyond Banff are marked in the samples by the build: named waters by their level inside a box (`tools/far-terrain/highway-1-far.json`, levels read from the images) and smaller lakes by a rule (a level patch of at least 1.5 km2 whose shore is not lower); their outlines are as coarse as the grid (about 430 m) and are estimates. The tiles are only drawn beyond the streamed corridor and are not used for driving or collision.
 
 ### Offline Horseshoe Bay to Hope route
 
@@ -214,10 +214,13 @@ They have no confirmed redistribution licence and supply no game geometry.
 
 Both NRN and elevation catalogues identify **Open Government Licence – Canada**, version 2.0: https://open.canada.ca/en/open-government-licence-canada . Its terms were read at acquisition. The licence allows copying, adaptation and redistribution with attribution; it excludes official insignia, endorsement and third-party rights not licensed by the provider. The game uses no government logos or endorsement claims.
 
-Use the attribution stored in `public/world/route-manifest.json` in the in-game credits and distribution. It includes:
+Use the attribution stored in each section's `route-manifest.json` in the in-game credits and distribution. `npm run credits:build` collects the lines of all 47 packages, each once, in `src/ui/generated/route-credits.ts`, so the credits name every source from the first kilometre, whichever sections are loaded. They include:
 
 - Contains information licensed under the Open Government Licence – Canada.
 - Adapted from Statistics Canada, National Road Network, British Columbia edition 14.0. This does not constitute an endorsement by Statistics Canada of this product.
+- The same line for the other provinces of the road: Alberta edition 17.0, Saskatchewan 15.0, Manitoba 6.0, Ontario 18.0, Quebec 9.0, New Brunswick 15.0 and Prince Edward Island 22.1.
+- Lane counts, speed limits and stretches of the eastbound carriageway beyond Banff: © OpenStreetMap contributors, Open Database License (ODbL) 1.0.
+- Contains information from the Government of Manitoba, licensed under the OpenMB Information and Data Use License (Manitoba.ca/OpenMB).
 - Natural Resources Canada, CanElevation MRDEM/HRDEM. MRDEM's required Copernicus WorldDEM-30 credit is retained in the manifest.
 
 The map and modelling code are independent of the licensed input database. No acquired input is claimed to be original game artwork.
@@ -519,6 +522,12 @@ hash changes, and the published package stays available as `route.source`.
   east Chilliwack-Rosedale farm stretches as open shoulder to ditch: no guardrail is drawn
   on fills there, only bridge parapets. Ditches and farm fences themselves are not drawn.
 
+## Water of the sections beyond Banff
+
+[SECTION-WATER.md](SECTION-WATER.md): outlines from the sections' saved OpenStreetMap answers (fetched 25 December 2026,
+[OSM-ROADSIDE.md](OSM-ROADSIDE.md); © OpenStreetMap contributors, ODbL 1.0), levels and the sea at the Confederation Bridge from MRDEM through the terrain packages
+(Open Government Licence - Canada). Bed depths, silt colours and the clearance to roads and decks are **modelled**.
+
 ## Roadside land use, water and buildings (Horseshoe Bay to Banff)
 
 [OSM-ROADSIDE.md](OSM-ROADSIDE.md) describes the pipeline in full.
@@ -648,6 +657,61 @@ leg as a development world package (`report.json` beside it records every input)
     interchange ramps, checkpoints and the race leg list (the game is moving to one stage
     from Horseshoe Bay).
 
+- Banff to Borden-Carleton, forty sections built on 24 December 2026 (`tools/hwy1/<id>.json`, orders 7 to 46,
+  `node scripts/hwy1/build-leg.mjs --stage <id>`), 943,958.70 m to 5,844,050 m of the ottawa-v2 candidate, 4,901.1 km
+  in all. Same alignment, refined road profile and MRDEM-30 ground as the sections before Banff, and the same builder.
+  These stages carry `"surveyedCorridor": true`: the Horseshoe Bay to Calgary corridor survey ends at Calgary, so each has
+  a survey of its own (`tools/corridor/hwy1-<id>.json`) made from data, not by hand, by
+  `tools/geodata/build_east_corridor.py` (see "Making the surveys again" below). `scripts/hwy1/surveyed-stage.mjs`
+  holds the builder's extra steps; nothing in it runs for the sections before Banff.
+  - **Survey.** Lanes, divided sections, passing lanes and speed limits come from OpenStreetMap way tags (lanes, oneway,
+    maxspeed; © OpenStreetMap contributors, ODbL 1.0) read along the planned line and from the road segments of the National
+    Road Network (`national-tch-source.geojson.gz`: Alberta 17.0, Saskatchewan 15.0, Manitoba 6.0, Ontario 18.0, Quebec 9.0,
+    New Brunswick 15.0, Prince Edward Island 22.1; Open Government Licence - Canada); structures from the network's
+    structure codes. All of it is marked modelled: no span was checked on the ground, and a stretch without a speed tag
+    takes the value before it. Median widths are the measured distance between the two carriageways' centre lines less
+    lanes and shoulders, smoothed, 1.1 to 70 m; inside a bend they are narrowed so the mirrored carriageway keeps a radius.
+  - **Eastbound line.** Where the candidate runs on the westbound carriageway (19 stretches, most of Manitoba and the
+    autoroutes in Quebec), the line is moved to the eastbound one, `assets/geodata/national-eastbound-line-v1.json.gz`.
+    Its ground heights are corrected by the difference of the terrain under the two lines.
+  - **Repairs of the line.** 135 sideways jogs where two digitised pieces of road meet a few metres apart are eased over 50
+    to 170 m (at most 12 m of shift, listed as `jogs` in each `report.json`), and 54 street corners drawn as a
+    single vertex are rounded to about 32 m radius (`corners`): Winnipeg, Kenora, Thunder Bay, Cochrane, North Bay,
+    Mattawa, Aulac and the Port Elgin roundabout.
+  - **Structures with heights of their own.** The Confederation Bridge deck follows the project's lidar-backed
+    reconstruction (`confederation-bridge-reconstruction-candidate.json.gz`), 12.95 km from 11.8 to 58.6 m above sea level.
+    The Louis-H.-La Fontaine tunnel's dip under the St. Lawrence (to 14.5 m below sea level) is modelled: its profile is
+    not in open data. Neither is a surveyed profile. One structure code is cleared: the network calls an underpass in
+    Calgary (km 1,053.3, 88 m) a tunnel.
+  - **Ground outside MRDEM.** Open sea and the United States have no pixels; they take the nearest ground (Edmundston to
+    Grand Falls, along the border; counted as `filledGround`).
+  - **Roadside.** A guardrail stands where the ground beside the road falls more than 3 m; the rest is open
+    (`corridor.roadsideSections`, 77 to 100% open by section). Modelled from MRDEM, not an inventory.
+  - Checked over all forty (`tests/surveyed-stage.test.ts`): one continuous road, no folded step, no grade above 8.6%.
+    At 150 km/h the vertical acceleration stays below 0.3 g.
+  - Place names of the checkpoints: Canadian Geographical Names Database (Natural Resources Canada, Open Government
+    Licence - Canada), each community projected onto the road.
+  - **Making the surveys again.** `python tools/geodata/build_east_corridor.py check` works out all 40 surveys, the 40
+    stage files and the eastbound line from the inputs below and compares them byte for byte with the committed ones;
+    it needs Python with numpy, takes under a minute and asks nothing of the network. Its steps are in
+    `tools/geodata/east_corridor/`: the map's ways along the line, the other carriageway, the offsets that put the line
+    on the eastbound one, lanes, speeds and divided stretches, where the sections end, the surveys, and the entries of
+    the leg list (whose road names and the race's finish line were set by hand afterwards).
+
+    | Input | Asked for | SHA-256 |
+    | --- | --- | --- |
+    | `national-route-candidate-ottawa-v2.json.gz` | in the repository before | `69997be4e39e74b1784a4279cd2255858acf6b10966f1119d641d0103bf11d7a` |
+    | `national-tch-source.geojson.gz` | in the repository before | `6e1ccaa67616532a6146db078c755a5aaaff71b83730fff258dede653412ab1e` |
+    | `east_corridor/sources/osm-valhalla-answers-v1.json.gz` | 24 December 2026, 22:41 to 23:03 UTC | `8000547fdbee509ec431af4ba5a11da2d6fb5d87f57702a152ceb7b6614ffea4` |
+    | `east_corridor/sources/geographical-names-v1.json.gz` | 24 December 2026, 22:53 to 23:03 UTC | `703702980e2b0de6a54357c89823e190006b67644001ee117355c64c25fdc341` |
+
+    The first of the two new files holds the 111 untouched answers of the OpenStreetMap routing server
+    valhalla1.openstreetmap.de (Valhalla, run by FOSSGIS e.V.): the tags of the ways along the planned line and along the
+    moved line (`trace_attributes`), and 17 drives along the eastbound road where the national source has a hole
+    (`route`), the longest through the Whiteshell in Manitoba (km 2,506.8 to 2,526.6 of the candidate). The server does not
+    say which day's map it answers from. The second holds the 2,069 names within 4 km of the road that the names service
+    of Natural Resources Canada (geogratis.gc.ca) listed, without the outlines of municipalities (78 MB) that came with them.
+
 ### Race sections and their checkpoints
 
 `tools/legs/highway-1-legs.json` lists the sections of the one race stage; `scripts/race-legs.mjs` checks it
@@ -664,6 +728,15 @@ against each leg's world and places its checkpoints (see RACE-ROUTE.md).
   (Revelstoke, Golden and Field communities checked in the survey). Savona's stop is moved
   150 m off the Deadman River bridge approach. No fuel between Revelstoke and Golden (survey
   fuelGaps, Parks Canada).
+
+- Banff to Borden-Carleton (24 December 2026): communities of the Canadian Geographical Names
+  Database (Open Government Licence – Canada), projected onto the section by position; the
+  section lines at the provincial borders are where the next province's road network begins.
+- Road names (`roadName`, `roadChanges`): the route numbers of the National Road Network
+  (`assets/geodata/national-tch-source.geojson.gz`); tests/race-country.test.ts compares them
+  along the whole road. The Quebec edition still numbers part of Autoroute 85 as Route 185; the
+  game says Autoroute 85 throughout.
+- Regions, story chapters and regional temperatures (src/race/weather.ts) are modelled.
 
 - Lytton (Highway 12 junction), Spences Bridge (Highway 8 junction) and the Cache
   Creek finish (Highway 97 junction): corridor survey junctions
@@ -702,11 +775,14 @@ longitude (D12, G13; 08-GRAPHICS asks for time-zone labels).
   time (Parks Canada, Glacier National Park "Hours of operation" page).
 - **Everything east of Glacier National Park — modelled.** The BC page
   says Golden and the southeast stay aligned with Alberta. The longitude
-  where Highway 1 crosses that line, and every boundary further east
-  (Alberta, Saskatchewan's all-year Central standard time, Manitoba,
-  the Ontario Central/Eastern line on Highway 17, Atlantic time), are
-  modelled from provincial boundaries and are not used by the Horseshoe
-  Bay to Hope release. A September 2026 news report says Golden council
-  voted for permanent time; the report is inconsistent about which zone,
-  so it is not applied. Check all modelled rows against a sourced
-  boundary file before the route is extended past Hope.
+  where Highway 1 crosses that line is modelled. A September 2026 news
+  report says Golden council voted for permanent time; the report is
+  inconsistent about which zone, so it is not applied. Which zone the
+  other provinces keep (Saskatchewan's all-year Central standard time
+  among them) is general knowledge, not a cited law. The boundaries of
+  Saskatchewan (110.0055° W), Manitoba (101.4473° W) and New Brunswick
+  (68.4845° W) are the longitudes where that province's National Road
+  Network data begins on the highway. The Ontario Central/Eastern line
+  on Highway 17 (90.6° W, between English River and Upsala, km 2,941 of
+  the race) is modelled and unchecked: Upsala keeps Eastern time although
+  it lies west of the 90th meridian.

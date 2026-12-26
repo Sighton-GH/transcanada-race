@@ -2,6 +2,9 @@
 
 **PRE-RELEASE. Full route, whole towns and geographic acceptance are not complete.**
 
+**The race today** runs on 47 packaged sections from Horseshoe Bay to Borden-Carleton ([RACE-ROUTE.md](RACE-ROUTE.md)).
+The rest of this file is the record of the first excerpt and of the national source data.
+
 ## Packaged executable section
 
 | Measure | Observed result |

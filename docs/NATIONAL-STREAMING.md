@@ -6,6 +6,11 @@ This increment implements the coordinate and loading machinery needed by D01 and
 
 `national-data.ts` reads that actual source schema, including its separately labelled ground observations and reconstruction candidates. It never replaces a missing verified road height with ground or a numeric reconstruction candidate. The future `verified-national-world-*` schema kind is an explicit promotion boundary, not permission to relabel a candidate: promotion requires source, reconstructed surfaces, road/structure/town continuity, collision and visual evidence. The current runtime is still the previously installed Horseshoe Bay excerpt; no national package has been published to it by this increment.
 
+**The race today.** This file describes the tile coordinator as it was first built, for one package. The race
+from Horseshoe Bay to Borden-Carleton streams 2,671 tiles of 47 packages through it. The packages
+themselves load on demand, and a baked index and centreline stand in for them until then:
+[RACE-ROUTE.md](RACE-ROUTE.md#loading).
+
 ## Exact coordinate contract
 
 ### Check the refined height proposals offline

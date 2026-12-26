@@ -22,8 +22,9 @@ The work of 23 December (STATUS.md) was tested without graphics. To check by han
 - the look of trees, building fronts, night windows, tunnel mouths and the wider ground;
 - a controller in the menus and while driving, and a wheel plugged in beside it.
 
-Still open: two tabs of the game share one save, and the last to save wins. The run-out after the Banff line is 280 m,
-so a car faster than about 210 km/h is slowed just before it (1.7 s lost at 400 km/h; rivals are not slowed).
+Still open: two tabs of the game share one save, and the last to save wins. In the heaviest snow
+a car faster than about 395 km/h, and in heavy rain one faster than about 455 km/h, is slowed a little before the finish
+line, so that it can stop on the 1.4 km of road left after it (rivals are not slowed); on a dry road no car is.
 
 ## TERRAIN-1222 — Ground apron, frame pacing and Auto steps (awaiting hardware check)
 
@@ -32,8 +33,13 @@ The apron closes the holes in each tile's terrain and carries the ground out to 
 cell lies nearer a stretch of road whose tile is not loaded. Past Hope the apron's outer heights
 come from 500 m elevation grids, so canyon walls within 820 m are smoother than the real ones, and
 the far land still rises steeply just beyond. Auto's feature steps rebuild the shadow generator, so
-a step can cause one hitch; steps are at least 10 s apart and judged on 60 frames. None of this was
-seen on a real GPU.
+a step can cause one hitch; steps are at least 10 s apart and judged on 60 frames.
+
+Seen on a real graphics card on 25 December (Intel Arc, a laptop busy with other programs): when Auto
+quality takes a feature step, the picture stands still for 3 to 8 s, and past 2 s the drive pauses with
+"Simulation interrupted" (PAUSE-1222). The version before the road went past Banff does the same. With the
+quality fixed on Medium it did not happen. The step rebuilds the shadows, reflections and post-processing
+in one go (`setQuality`, `src/render/renderer.ts`).
 
 ## PAUSE-1222 — The 250 ms safety pause is now 2 s (owner's request, awaiting hardware check)
 
@@ -303,19 +309,42 @@ colliders; hit trees do not move.
 
 ## One stage from Horseshoe Bay to Banff (22 December 2026)
 
-G02/G08/G19 · The race is one stage over seven joined packages (RACE-ROUTE.md).
-- Joined chainage is national chainage to Kamloops and drifts up to about 20 m from it beyond.
+G02/G08/G19 · The race was one stage over seven joined packages; since 25 December 2026 it goes on over 40 more
+to Borden-Carleton (RACE-ROUTE.md, STATUS.md).
+- Joined chainage is national chainage to Kamloops and within about 20 m of it to Banff. In the east it is
+  0.5 to 1.2 km ahead of it, from the Ontario border to the end (RACE-ROUTE.md, "How the sections are joined").
 - The first 240 m after each join is bent sideways by up to 8.2 m (Kamloops); seen only in
   headless drives and tests, not in a browser.
-- The shared frame reaches 294 km from its origin. Gravity, the car's grade, the cameras, sky,
+- The shared frame leans from the vertical by up to 3.6 degrees between Horseshoe Bay and
+  Regina (RACE-ROUTE.md). Gravity, the car's grade, the cameras, sky,
   clouds and sun follow the true vertical at the car; kinematic traffic far from the car uses
-  the frame's grade for its pace (up to about 4% off at the far ends), and the watch and photo
+  the frame's grade for its pace (up to about 6% off near Calgary), and the watch and photo
   cameras' height offsets still use the frame's y.
 - Saves of the old separate stages (Hope to Cache Creek, Cache Creek to Kamloops) are not
   moved to the one stage; replays recorded on the old routes do not import.
-- A race of 944 km takes several hours; there is no story chapter past the Fraser Canyon.
-- The live race (rivals, traffic, police) was not run across the new joins; only the opt-in
-  through-drive (`TCR_RACE_DRIVE`) and unit tests checked them. Not checked in a GPU browser.
+- The race to Prince Edward Island is 5,844 km: more than two days of driving at 110 km/h.
+- The live race was driven in a browser on a laptop's graphics chip (25 December 2026) for about a kilometre
+  each at the start, km 300 and 700, the join at Banff, the two places where the shared frame starts to
+  bend and ends easing (km 952 and 1157), Medicine Hat, km 2379 and 5700, and over the finish line. All 40
+  joins beyond Banff were driven over without a picture (`TCR_RACE_DRIVE`); most were not seen in a browser.
+- Beside some joins the ground still has a bank or an edge where the two elevation surveys differ, out in the
+  land and not on the road: up to 3.5 m high 250 to 690 m from the road (km 1017.4, 2552.9, 5266.4 and
+  5387.7), up to 7.7 m at 360 to 600 m (km 3205.0), 14.5 m at 580 to 820 m (km 5779.4), 20 m at about 820 m
+  (km 5266.4) and 22 m at 1.4 km (Banff). The joins west of Banff keep the slits they had (1.1 m at
+  km 559.0, up to 0.7 m at km 448.4).
+- Up to Banff the land is not cut back for a fuel stop, so a hillside covers 58 to 80 % of the forecourt at
+  Boston Bar, Lytton, Kamloops, Monte Creek, Chase, Salmon Arm, Golden and Langley, as before. Beyond Banff it is
+  cut back (`src/world/corridor-ground.ts`).
+- A rival knocked off the road that ends up facing away from it creeps on over the land at 3 m/s in view of the
+  player instead of turning back, because its aim point lies behind it (`routeFollowingControl`). It returns to
+  the road once it is out of sight. Older than this work.
+- When a file of the road ahead cannot be downloaded, "Continue" in the pause dialog can take up to 4 minutes
+  to say so on a line that is up but dead.
+- The clouds jump by about 2 km each time the floating origin follows the car (every 2 km or so), on
+  the whole road and since before it went past Banff: their pattern is laid out from the camera's
+  place beside that origin (`Atmosphere.place`).
+- In plain winter the far land east of the Rockies is mostly white, while the ground beside the road
+  keeps its old green and brown. From the car only distant hills show it; from high up it is a line.
 
 ## Stage 2, Hope to Cache Creek, in the race (round 5, superseded by the one stage)
 

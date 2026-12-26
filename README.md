@@ -1,17 +1,17 @@
 # TransCanada Race
 
-TransCanada Race is a free 3D racing game that runs in the browser. It follows the Trans-Canada Highway (Highway 1) at 1:1 scale: one drive of 943.7 km from Horseshoe Bay, British Columbia, to Banff, Alberta, against 15 rivals or on your own.
+TransCanada Race is a free 3D racing game that runs in the browser. It follows the Trans-Canada Highway at 1:1 scale: one drive of 5,844 km from Horseshoe Bay, British Columbia, to Borden-Carleton, Prince Edward Island, against 15 rivals or on your own.
 
 **This is a pre-release build.** It is tested by automated checks, not yet on a range of real computers, phones, graphics cards or controllers. Some grades, bridges, tunnels and scenery are estimates. [Status](docs/STATUS.md) says what was built and measured, and [known issues](docs/KNOWN-ISSUES.md) says what is open.
 
 ## What is in it
 
-- **The road:** seven joined stretches through Hope, the Fraser Canyon, Cache Creek, Kamloops, Salmon Arm, Revelstoke, Rogers Pass, Golden and Lake Louise. The route comes from Canada's National Road Network and the hills from public elevation data. There is a checkpoint every 10 km and at the named places, and the drive is saved in the browser. ([Race route](docs/RACE-ROUTE.md))
+- **The road:** 47 joined stretches through the Fraser Canyon, Kamloops, Rogers Pass, Lake Louise, Banff, Calgary, Regina, Winnipeg, Kenora, Thunder Bay, Cochrane, North Bay, Ottawa, Montréal, Rivière-du-Loup, Fredericton and Moncton. The route comes from Canada's National Road Network and the hills from public elevation data. There is a checkpoint every 10 km and at the named places, and the drive is saved in the browser. ([Race route](docs/RACE-ROUTE.md))
 - **The race:** 16 cars on the grid, highway traffic, fuel and charging stops, damage and repairs, seasons and weather, a Christmas scenery choice with snow and lights along the whole route, and a fictional police response with three difficulty levels. Free drive has no rivals or police.
 - **Ten original cars**, combustion, hybrid and electric, with paint and tuning in the garage.
 - **Autopilot** that drives flat out while you watch from outside or from the driver's seat, plus photo mode and replays.
 
-The road beyond Banff and the ending planned for the full Trans-Canada are not built.
+The road follows one route: Highway 1 to Manitoba, Highways 17, 11 and 417 through Ontario, Autoroutes 40, 20 and 85 through Quebec, and Routes 2 and 16 through New Brunswick to the Confederation Bridge. The other branches, and the ending planned for the full Trans-Canada, are not built.
 
 ## Run it
 
@@ -27,8 +27,9 @@ Open [http://127.0.0.1:4173/](http://127.0.0.1:4173/) in a browser with WebGL 2 
 
 | Command | What it does |
 | --- | --- |
-| `npm run build` | Checks types and builds the whole race into `dist/` (about 186 MB) |
+| `npm run build` | Checks types and builds the whole race into `dist/` (about 840 MB) |
 | `npm run dev` | Source server with live reload, on the short 7.9 km Horseshoe Bay road only |
+| `npm run dev:race` | The same on the whole race road |
 | `npm run build:horseshoe` | Builds that short road instead of the race |
 | `npm run preview:hope` | Builds the race in a separate folder and serves it on port 4179 |
 
@@ -77,7 +78,7 @@ GitHub runs both on every pull request and on every push to `main`. Its browser 
 | `scripts`, `tools` | Builds the road, map and scenery data |
 | `assets/geodata` | The packaged road, ground and roadside data |
 
-More: [development notes](docs/DEVELOPMENT.md) (parts are older than the race to Banff), [road loading](docs/NATIONAL-STREAMING.md), [performance](docs/PERFORMANCE.md), [deployment](docs/DEPLOYMENT.md), [owner decisions](docs/DECISIONS.md) and the [specification](docs/prompt-pack/README.md).
+More: [development notes](docs/DEVELOPMENT.md) (parts are older than the race across Canada), [road loading](docs/NATIONAL-STREAMING.md), [performance](docs/PERFORMANCE.md), [deployment](docs/DEPLOYMENT.md), [owner decisions](docs/DECISIONS.md) and the [specification](docs/prompt-pack/README.md).
 
 ## Sources and fiction
 

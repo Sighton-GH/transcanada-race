@@ -19,7 +19,7 @@ still apply.
 
 The rest of the buildings are NRCan footprints. The clearance scans found no wall within 2 m
 of road, shoulder or structure surfaces on the Hope drive (0 to 171.4 km, 13,173 buildings
-drawn) or on the race route from 171 km to its end at Banff.
+drawn) or on the race route from 171 km to Banff.
 
 What it changes beside the road, from km 0 to the Hope finish:
 
@@ -32,6 +32,12 @@ What it changes beside the road, from km 0 to the Hope finish:
 
 Satellite imagery is not used by this pipeline. No tile, traced edge or derived
 geometry from any imagery service enters the game, and no Google data is used (DECISIONS.md).
+
+The 40 sections beyond Banff use the same compiler with a shared base configuration and limits per
+tile; their results are loaded with each section ([SECTION-COMPANIONS.md](SECTION-COMPANIONS.md)).
+Their 510 answers were fetched on **25 December 2026**, one per 10 km: 393 from overpass-api.de and 117
+from overpass.private.coffee, whose copy of the map was up to a week old (database timestamps
+18 December 20:41 to 25 December 15:00 UTC). Each answer keeps its own endpoint, times and checksum.
 
 ## Files
 

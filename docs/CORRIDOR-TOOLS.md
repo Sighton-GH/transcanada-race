@@ -14,6 +14,11 @@ Everything runs offline; nothing here fetches data at runtime.
 | `scripts/corridor-sections.mjs from-overpass` | Suggests lane sections from a saved OpenStreetMap Overpass result | `npm run corridor:from-overpass -- --overpass ways.json` |
 | `src/world/centreline-smoothing.ts` | Rounds the NRN polyline into arcs and repairs digitising jogs, keeping chainage | runs when the route loads |
 | `tools/legs/highway-1-legs.json`, `scripts/race-legs.mjs build` / `check` | Sections of the one race stage in road order (join offsets), their worlds, place checkpoints and finish; writes `src/race/generated/highway-1-legs.ts` (checked by `tests/race-legs.test.ts`) | `npm run legs:build` |
+| `scripts/section-companions.mjs build` / `check` | Planting, ground, land use, buildings and fuel stops of the sections beyond Banff, loaded with their packages ([SECTION-COMPANIONS.md](SECTION-COMPANIONS.md)) | `npm run companions:build` |
+| `scripts/section-water.mjs build` / `check` | Lakes, rivers and the sea of the sections beyond Banff, loaded with their packages ([SECTION-WATER.md](SECTION-WATER.md)) | `npm run water:build` |
+| `scripts/section-joins.mjs build` / `check` | Median widths where two sections beyond Banff meet; writes `src/world/generated/section-joins.ts` (checked by `tests/section-roads.test.ts`) | `npm run section-joins:build` |
+| `tools/geodata/build_east_corridor.py build` / `check` | Surveys and stages of the 40 sections beyond Banff (`tools/corridor/hwy1-<id>.json`, `tools/hwy1/<id>.json`) and the eastbound line, from the National Road Network and kept OpenStreetMap answers ([DATA-PROVENANCE.md](DATA-PROVENANCE.md), "Making the surveys again"). Not edited by hand. | `python tools/geodata/build_east_corridor.py check` (Python, numpy) |
+| `scripts/race-bake.mjs build` / `check` | The whole race road as the game opens it: index, centreline and tile list ([RACE-ROUTE.md](RACE-ROUTE.md#loading)). Last step after any change to a section (checked by `tests/race-bake.test.ts`) | `npm run race:bake` |
 | `tests/corridor-snapshots.test.ts` | Drives the real streamed tiles and renders PNG views in software | see below |
 
 ## Corridor file

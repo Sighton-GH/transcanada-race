@@ -6,6 +6,9 @@ judgement from satellite imagery viewed as a visual reference only (Google Maps,
 inventory or land-cover data set is used. Stretch limits follow the municipal boundaries
 already in the repository where they matter. Water spans under bridges are modelled.
 
+The sections beyond Banff share their profiles in `tools/vegetation/east-profiles.json`; see
+[SECTION-COMPANIONS.md](SECTION-COMPANIONS.md).
+
 ## Files
 
 | File | Role |
@@ -41,6 +44,8 @@ one side (before ground checks), a distance band beyond the verge edge and speci
 | 108.5 – 128 | open farmland | Chilliwack fields; trees at farmsteads and hedgerows. |
 | 134 – 160.2 | valley mixed forest (Fraser riverbank strip on the left, km 148 – 156) | Dense mixed forest both sides; the Fraser within 40 – 80 m on the left near Peters Road. |
 | 160.2 – end | clearings / valley forest | Flood and Hope: clearings, small farms and RV parks on the left, forest on the right. |
+
+The sections beyond Banff have their own profiles and densities: docs/SECTION-COMPANIONS.md.
 
 Forest stretches keep the original game's density (about 350 planted trees per km per
 side before ground checks).
