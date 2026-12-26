@@ -161,10 +161,10 @@ export function buildMirrors(kit:CarKit,shape:CarShape,m:DressMaterials):Record<
   const root=shape.width(z)*.90,y=shape.crest(z),out=shape.half+.075,height=Math.max(y+.105,def.heightM*.76),centre=new Vector3(side*out,height-kit.cog,z-.02),depth=.17;
   kit.tube('mirror-arm',[kit.local(side*root,y-.02,z+.05),kit.local(side*(root+.07),y+.05,z+.03),kit.local(side*(out-.03),height-.035,z+.02)],.012,m.gloss);
   // Rounded shell, blunt at the glass and tapering forward.
-  const shell=(name:string,finish:PBRMaterial,from:number,to:number,grow:number)=>kit.grid(name,finish,[3,4,8][grade]!,[6,8,16][grade]!,(u,v)=>{const a=(from+(to-from)*u)*Math.PI,k=Math.sqrt(Math.max(0,1-(v*.985)**2.2)),c=Math.cos(a),s=Math.sin(a),rx=(.112+grow)*Math.sign(c)*Math.abs(c)**.75,ry=(.060+grow)*Math.sign(s)*Math.abs(s)**.75;return new Vector3(centre.x+rx*k+side*.0,centre.y+ry*k,centre.z+v*depth);},(u)=>{const a=(from+(to-from)*u)*Math.PI;return new Vector3(Math.cos(a),Math.sin(a)*1.4,.2);});
+  const shell=(name:string,finish:PBRMaterial,from:number,to:number,grow:number)=>kit.grid(name,finish,[3,4,8][grade]!,[6,8,16][grade]!,(u,v)=>{const a=(from+(to-from)*u)*Math.PI,k=Math.sqrt(Math.max(0,1-v**2.2)),c=Math.cos(a),s=Math.sin(a),rx=(.112+grow)*Math.sign(c)*Math.abs(c)**.75,ry=(.060+grow)*Math.sign(s)*Math.abs(s)**.75;return new Vector3(centre.x+rx*k+side*.0,centre.y+ry*k,centre.z+v*depth);},(u)=>{const a=(from+(to-from)*u)*Math.PI;return new Vector3(Math.cos(a),Math.sin(a)*1.4,.2);});
   shell('mirror-shell',m.paint,0,1,0);shell('mirror-shell-under',m.gloss,1,2,0);
   // Dark frame round the glass.
-  kit.grid('mirror-bezel',m.gloss,1,[8,10,20][grade]!,(u,v)=>{const a=u*Math.PI*2,c=Math.cos(a),s=Math.sin(a),k=v===0?1:.80;return new Vector3(centre.x+.112*k*Math.sign(c)*Math.abs(c)**.75,centre.y+.060*k*Math.sign(s)*Math.abs(s)**.75,centre.z+(v===0?0:.010));},()=>new Vector3(0,0,-1));
+  kit.grid('mirror-bezel',m.gloss,1,[12,16,32][grade]!,(u,v)=>{const a=u*Math.PI*2,c=Math.cos(a),s=Math.sin(a),k=v===0?1:.80;return new Vector3(centre.x+.112*k*Math.sign(c)*Math.abs(c)**.75,centre.y+.060*k*Math.sign(s)*Math.abs(s)**.75,centre.z+(v===0?0:.010));},()=>new Vector3(0,0,-1));
   if(grade>0)kit.box('mirror-repeater',[.09,.008,.010],[side*(out+.01),height-.002,z+.115],m.signal,{turn:[0,side*.5,0]});
   result[side]=new Vector3(centre.x,centre.y,centre.z+.004);
  }
