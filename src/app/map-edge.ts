@@ -16,8 +16,11 @@ export const MAP_EDGE_BAND_M = 50;
 /** Ends of crossroads and ramps are at least this far inside the edge, so they are clear of the band. */
 const BUILT_MARGIN_M = 64;
 /** Joined chainages beside which the loaded ground ends sooner (245 m at km 394.5, 205 m at km 721.1). */
+// Leave 20 m of loaded ground for a car sliding past the boundary. The old
+// 30 m allowance pulled the braking band onto cross streets in narrow cuts.
+const GROUND_RESERVE_M = 20;
 const NARROW: ReadonlyArray<{ fromM: number; toM: number; edgeM: number }> = [
-  { fromM: 393_900, toM: 395_600, edgeM: 215 }, { fromM: 720_700, toM: 722_300, edgeM: 175 },
+  { fromM: 393_900, toM: 395_600, edgeM: 245 - GROUND_RESERVE_M }, { fromM: 720_700, toM: 722_300, edgeM: 205 - GROUND_RESERVE_M },
 ];
 /** How fast the edge comes in or goes out along the road beside such a place. */
 const TAPER = .5;
