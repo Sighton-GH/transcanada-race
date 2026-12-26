@@ -76,13 +76,16 @@ it('has road under the car for a whole replay, and gives the drive its own road 
 }, 240_000);
 
 it('lets the player stop a repair that the autopilot has ordered', async () => {
-  const { game, toasts } = await started(undefined, undefined, 'free-drive');
+  // Keep traffic repeatable while checking the bill. Driving earns credits even with repairs stopped.
+  const { game, toasts } = await started(undefined, 6, 'free-drive');
   await placeAt(game, 30_000, { speed: 20, rivalGapM: 9000 }); game.campaign.wallet.credits = 90_000; game.vehicle.damage.loss = game.vehicle.damage.structure = game.vehicle.damage.body = .3;
   await game.setAutopilot(true); await drive(game, 60, () => !!game.repairing); expect(game.repairing).toBe(game.vehicle);
-  await game.action('repair'); const paid = game.campaign.wallet.credits; await drive(game, 240);
+  await game.action('repair'); const paid = game.campaign.wallet.credits, spent = game.campaign.wallet.spent; await drive(game, 240);
+  expect(game.campaign.wallet.spent).toBe(spent);
   expect(game.repairing).toBeNull(); expect(game.campaign.wallet.credits).toBeGreaterThanOrEqual(paid); expect(toasts.filter((text: string) => text.startsWith('Autopilot: Repairing')).length).toBe(1);
   // The Repair key starts it again.
   await game.action('repair'); await drive(game, 60); expect(game.repairing).toBe(game.vehicle); expect(game.campaign.wallet.credits).toBeLessThan(paid);
+  expect(game.campaign.wallet.spent).toBeGreaterThan(spent);
   await game.dispose();
 }, 120_000);
 
