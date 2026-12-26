@@ -14,9 +14,9 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 });
 /** `seed`: the drive's own number, which the game otherwise draws at random, so that the same traffic comes every time. */
-async function started(store?: any, seed?: number) {
+async function started(store?: any, seed?: number, mode = 'campaign') {
   const made = await realGame(store), { game } = made, drawn = seed === undefined ? null : vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((into: any) => into.fill(seed));
-  game.ui.startOptions(game.vehicle); await game.action('begin'); drawn?.mockRestore(); if (seed !== undefined) expect(game.campaign.seed).toBe(seed); game.settings.cornerAssist = false;
+  game.ui.startOptions(game.vehicle); document.querySelector<HTMLSelectElement>('#start-mode')!.value = mode; await game.action('begin'); drawn?.mockRestore(); if (seed !== undefined) expect(game.campaign.seed).toBe(seed); game.settings.cornerAssist = false;
   return made;
 }
 
@@ -76,7 +76,7 @@ it('has road under the car for a whole replay, and gives the drive its own road 
 }, 240_000);
 
 it('lets the player stop a repair that the autopilot has ordered', async () => {
-  const { game, toasts } = await started();
+  const { game, toasts } = await started(undefined, undefined, 'free-drive');
   await placeAt(game, 30_000, { speed: 20, rivalGapM: 9000 }); game.campaign.wallet.credits = 90_000; game.vehicle.damage.loss = game.vehicle.damage.structure = game.vehicle.damage.body = .3;
   await game.setAutopilot(true); await drive(game, 60, () => !!game.repairing); expect(game.repairing).toBe(game.vehicle);
   await game.action('repair'); const paid = game.campaign.wallet.credits; await drive(game, 240);
