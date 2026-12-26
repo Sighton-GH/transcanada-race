@@ -119,6 +119,10 @@ class Materials {
 interface Pivot { item: SceneItem; x: number; y: number; z: number }
 class Pile {
   private meshRef?: Mesh;
+  // Retain the joined upload buffers. Each range keeps separate original
+  // geometry for absolute transforms, even during a chain of impacts.
+  private positions?: Float32Array;
+  private normals?: Float32Array;
   private ranges: { pivot: Pivot; offset: number; positions: Float32Array; normals: Float32Array; last?: Displacement }[] = [];
 
   /** Keep batches intact. Only upload a changed batch, always from its
@@ -130,8 +134,8 @@ class Pile {
       const {item,x,y,z}=r.pivot,d=displaced.get(item);
       if(r.last===d)continue;
       r.last=d;
-      points??=new Float32Array(mesh.getVerticesData('position')!);
-      normals??=new Float32Array(mesh.getVerticesData('normal')!);
+      points??=this.positions!;
+      normals??=this.normals!;
       const c=Math.cos(d?.yaw??0),s=Math.sin(d?.yaw??0),a=Math.cos(d?.tip??0),b=Math.sin(d?.tip??0);
       for(let i=0;i<r.positions.length;i+=3){
         const j=r.offset+i,u=r.positions[i]!-x,v=r.positions[i+2]!-z;
@@ -159,7 +163,8 @@ class Pile {
   }
   mesh(name: string, scene: Scene, material: Material, parent: TransformNode, worn = false): Mesh {
     const data = new VertexData(), join = (key: 'positions' | 'normals' | 'uvs' | 'wear' | 'colors', size: number) => { const out = new Float32Array(this.vertices * size); let at = 0; for (const p of this.parts) { out.set(p[key], at); at += p[key].length; } return out; }, indices = new Uint32Array(this.corners); let at = 0; for (const p of this.parts) { indices.set(p.indices, at); at += p.indices.length; }
-    data.positions = join('positions', 3); data.normals = join('normals', 3); data.uvs = join('uvs', 2); if (worn) data.uvs2 = join('wear', 2); data.colors = join('colors', 4); data.indices = indices;
+    data.positions = this.positions = join('positions', 3); data.normals = this.normals = join('normals', 3); data.uvs = join('uvs', 2); if (worn) data.uvs2 = join('wear', 2); data.colors = join('colors', 4); data.indices = indices;
+    this.parts.length = 0;
     const mesh = new Mesh(name, scene); data.applyToMesh(mesh,this.ranges.length>0);this.meshRef=mesh; mesh.hasVertexAlpha = false; mesh.material = material; mesh.parent = parent; mesh.receiveShadows = true; mesh.isPickable = false; return mesh;
   }
 }
