@@ -9,7 +9,7 @@ import { readBoundedBytes } from './bounded-bytes';
 import { HOPE_ROUTE_ID, applyHopeLaneSections, hopeOppositeExcluded } from './highway-lanes';
 import { smoothCentreline, taperWidths, type SmoothingReport } from './centreline-smoothing';
 import { EASED_SCALE_TOLERANCE, easeCentreline, type EasingReport } from './centreline-easing';
-import { JOIN_BLEND_M, JOIN_TURN_M } from './route-sections';
+import { JOIN_BLEND_M, JOIN_TURN_M, rogersShedCorridor } from './route-sections';
 import { STATION, STATION_CHAINAGE, STATION_HEIGHT, STATION_LAT, STATION_LON, STATION_WIDTH, STATION_X, STATION_Y, STATION_Z, StationStore, madeOnDemand } from './station-store';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
@@ -307,7 +307,12 @@ export class WorldRoute {
   /** Chainage of the i-th station, what its line comes from and what it stands on. */
   stationAt(i: number): number { return this.given ? this.given[i]!.chainage : this.stations.numbers[i * STATION + STATION_CHAINAGE]!; }
   stationSource(i: number): string { return this.given ? this.given[i]!.sourceId : this.stations.sourceId(i); }
-  stationStructure(i: number): RouteCoordinate['structure'] { return this.given ? this.given[i]!.structure : this.stations.structure(i); }
+  /** Keep the road's tunnel surface code, but distinguish snow protection
+   * from the twin wildlife arches when assembling roadside structures. */
+  stationStructure(i: number): RouteCoordinate['structure'] | 'snowshed' {
+    const kind = this.given ? this.given[i]!.structure : this.stations.structure(i);
+    return kind === 'tunnel' && rogersShedCorridor(this.id, this.stationAt(i)) ? 'snowshed' : kind;
+  }
   private stationX(i: number): number { return this.given ? this.given[i]!.x : this.stations.numbers[i * STATION + STATION_X]!; }
   private stationZ(i: number): number { return this.given ? this.given[i]!.z : this.stations.numbers[i * STATION + STATION_Z]!; }
   /** The first station at or after a chainage. */

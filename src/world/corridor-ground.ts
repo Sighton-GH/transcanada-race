@@ -188,11 +188,17 @@ type Vec3 = Readonly<{ x: number; y: number; z: number }>;
 /** A portal's box, cut out of the ground: origin on the road at the portal, direction into the tunnel, right-hand side. */
 export interface PortalBox { x: number; z: number; ix: number; iz: number; rx: number; rz: number; left: number; right: number; depth: number; roadY: number; topY: number }
 
+/** Extra width on the left where a lined snowshed covers a median. */
+function shedWidth(route: WorldRoute, s: number, width: number) {
+  if (!route.undivided || !route.hasOppositeCarriageway(s)) return 0;
+  return openingSection(width, route.dividedShare(s)).vergeLeftM - oppositeAt(route, s, width).vergeOuterM;
+}
+
 /** Portal boxes of the lined two-way tunnels. */
 export function linedPortalBoxes(route: WorldRoute): Array<PortalBox & { chainage: number }> {
   return tunnelSpans(route).flatMap(([from, to]) => [[from, 1], [to, -1]].map(([s, into]) => {
     const p = route.sample(s!), half = portalHalfWidth(p.width), sin = Math.sin(p.heading) * into!, cos = Math.cos(p.heading) * into!;
-    return { chainage: s!, x: p.x, z: p.z, ix: sin, iz: cos, rx: Math.cos(p.heading), rz: -Math.sin(p.heading), left: .05 - half, right: half - .05, depth: PORTAL_BOX_M, roadY: p.y + SHOULDER_SURFACE_RISE_M, topY: p.y + SHOULDER_SURFACE_RISE_M + PORTAL_TOP_M };
+    return { chainage: s!, x: p.x, z: p.z, ix: sin, iz: cos, rx: Math.cos(p.heading), rz: -Math.sin(p.heading), left: .05 - half - shedWidth(route, s!, p.width), right: half - .05, depth: PORTAL_BOX_M, roadY: p.y + SHOULDER_SURFACE_RISE_M, topY: p.y + SHOULDER_SURFACE_RISE_M + PORTAL_TOP_M };
   }));
 }
 
@@ -321,7 +327,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       const cover: EdgePair[] = [], steps = Math.max(1, Math.ceil((to - from - 2 * PORTAL_ROAD_M) / STATION_M));
       for (let k = 0; k <= steps; k++) {
         const p = route.sample(from + PORTAL_ROAD_M + (to - from - 2 * PORTAL_ROAD_M) * k / steps), half = portalHalfWidth(p.width), y = p.y + TUNNEL_CROWN_M + .9, cos = Math.cos(p.heading), sin = Math.sin(p.heading);
-        cover.push(pair([p.x - cos * half, y, p.z + sin * half], [p.x + cos * half, y, p.z - sin * half]));
+        const left = half + shedWidth(route, p.chainage, p.width);
+        cover.push(pair([p.x - cos * left, y, p.z + sin * left], [p.x + cos * half, y, p.z - sin * half]));
       }
       addCover(cover);
     }
@@ -331,7 +338,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       const row = rows.find(r => r.chainage >= start && r.chainage <= end && Math.abs(r.chainage - box.chainage) < .5);
       if (row) {
         const half = flatM(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 - UNDIVIDED_VERGE_M + PORTAL_MARGIN_M - .05, sign = Math.sign(box.ix * -row.outRight[1] + box.iz * row.outRight[0]) || 1;
-        Object.assign(box, { x: (row.left[0] + row.right[0]) / 2 + anchor.x, z: (row.left[2] + row.right[2]) / 2 + anchor.z, rx: row.outRight[0], rz: row.outRight[1], ix: -row.outRight[1] * sign, iz: row.outRight[0] * sign, left: -half, right: half });
+        Object.assign(box, { x: (row.left[0] + row.right[0]) / 2 + anchor.x, z: (row.left[2] + row.right[2]) / 2 + anchor.z, rx: row.outRight[0], rz: row.outRight[1], ix: -row.outRight[1] * sign, iz: row.outRight[0] * sign, left: -half - (row.opposite?.edge ?? 0), right: half });
       }
       boxes.push(box);
     }

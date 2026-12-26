@@ -535,10 +535,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     for (const row of rows) {
       if (!row.tunnel || !tunnelSpanAt(spans, row.chainage)) continue;
       stats.tunnelRows++;
-      const half = Math.hypot(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 - UNDIVIDED_VERGE_M;
+      // Extend the lining to the outer verge of the opposing pavement.
+      const shift = (row.opposite?.edge ?? 0) / 2;
+      const half = Math.hypot(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 + shift - UNDIVIDED_VERGE_M;
       const [first, last] = tunnelSpanAt(spans, row.chainage)!;
       const portal = Math.abs(row.chainage - first) < .5 ? -1 : Math.abs(row.chainage - last) < .5 ? 1 : undefined;
-      liningRows.push({ chainage: row.chainage, centre: [(row.left[0] + row.right[0]) / 2, (row.left[1] + row.right[1]) / 2, (row.left[2] + row.right[2]) / 2],
+      liningRows.push({ chainage: row.chainage, centre: [(row.left[0] + row.right[0]) / 2 - shift * row.outRight[0], (row.left[1] + row.right[1]) / 2, (row.left[2] + row.right[2]) / 2 - shift * row.outRight[1]],
         right: row.outRight, halfSpanM: half, ...(portal ? { portal } : {}) });
     }
     appendTunnelLining(liningRows, wp, wu, wi);

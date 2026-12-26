@@ -817,3 +817,13 @@ Then run `node scripts/hwy1/westbound.mjs` and `npm run road-links:build`.
 See [the pilot design](WESTBOUND.md) for the paired terrain samples,
 transition treatment and expansion plan. Both lane and westbound
 generators support `--check`. Heights are estimates, including at decks.
+
+### Rogers Pass snow sheds
+
+The corridor inventory names Bench, Len's, Tupper No. 1, Tupper No. 2
+and Tupper Timber. The five NRN tunnel intervals in Revelstoke–Golden
+local km 70–74 supply their limits. OSM marks both directions separately
+here. These remain lined passages over the pavement, including the split
+approaches. The lining width to the far verge and underground clearance
+are modelled. The station inventory distinguishes them from wildlife
+arches so they do not acquire trees as wildlife structures.

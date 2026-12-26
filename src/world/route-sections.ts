@@ -84,3 +84,10 @@ export function joinOffset(bend: JoinBend, at: { x: number; z: number }, localM:
   const c = Math.cos(bend.turnRad) - 1, s = Math.sin(bend.turnRad);
   return { x: bend.delta.x * w + (c * x + s * z) * t, y: bend.delta.y * w + bend.grade * Math.max(0, localM) * t, z: bend.delta.z * w + (c * z - s * x) * t };
 }
+
+/** Bench, Len's and Tupper covers in the Rogers Pass inventory. The NRN
+ * tunnel stations give the exact ends within this five-shed corridor. */
+export function rogersShedCorridor(id: string, s: number): boolean {
+  const at = sectionChainage(id, s);
+  return at.routeId === 'hwy1-revelstoke-golden-dev-v1' && at.chainage >= 70000 && at.chainage < 74000;
+}
