@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Land follow-up at a6ddb70
+
+Extreme CPU frame time regressed on the null backend. Profile visual updates and drawing before claiming recovery. Recheck texture residency and shore edges on native hardware. See [the bank list and measurements](LAND-RESULTS.md) for all 23 crest samples and open gameplay evidence.
+
 ## Land branch device and driving checks
 
 - Measure frame times, stalls, shader compilation and VRAM on the target RTX 5060 at 2560 × 1440. Software rendering cannot certify the 144 Hz target.

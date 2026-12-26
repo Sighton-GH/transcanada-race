@@ -2,6 +2,10 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Land verification follow-up (G06, G08, G09, G12, G16, G17, G24, G29, VIS-21)
+
+See [the comparison and test report](LAND-RESULTS.md) for the a6ddb70 gameplay candidate, measurements and remaining work. The sign fixtures, streamed tile, UI reset, water materials and two clear scene passes passed focused reruns. Seed 85860390 scene 10 completed in the open lane with no contact or reset.
+
 ## Land follow-up (G06, G08, G09, G16, G17, G24, G29, GEO-08, VIS-21)
 
 At fdfa3e9, the camera keeps the selected near trees and submits only the visible subset for single-view chase and watch. Startup awaits the detailed model and rehearses the instanced material even on open ground. Mirrors retain the full set. A verified shoulder pass uses a continuous 300 m approach and departure, sampled every metre. The two streamed shoulder passes entered at 355 km/h with no contact. Shared lanes require an admission before the open-lane plan can supersede the closure speed.
