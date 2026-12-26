@@ -39,7 +39,10 @@ export class SceneBody {
     this.body = world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q)
       .enabledTranslations(true,false,true).enabledRotations(false,true,false).setGravityScale(0)
       .setLinearDamping(this.mass>8000?5:1.8).setAngularDamping(2).setSleeping(true));
-    const hit=world.createCollider(ColliderDesc.cuboid(h.x,h.y,h.z).setMass(this.mass).setFriction(.45).setRestitution(.05),this.body);
+    // A plane-constrained prop follows sampled elevation. Resolving overlap
+    // with the road or other scenery can catapult it down a slope. Only
+    // vehicle chassis use the default all-groups membership (including bit 3).
+    const hit=world.createCollider(ColliderDesc.cuboid(h.x,h.y,h.z).setCollisionGroups(0x0004_0008).setMass(this.mass).setFriction(.45).setRestitution(.05),this.body);
     const kind=this.item.model.kind;
     if(['police','work-pickup','car','ambulance','fire-engine','tow-truck','crashed-truck','crash-truck','dump-truck'].includes(kind)){
       this.physics.sceneVehicles.set(hit.handle,(kind==='police'?'police-':'')+'scene-'+this.item.seed);

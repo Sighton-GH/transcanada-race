@@ -59,3 +59,18 @@ it('lets a physical cone tumble away without treating it as a barricade',async()
   expect(debris.get(route)?.has(item)).toBeFalsy();
  }finally{prop.dispose();world.dispose();}
 });
+
+it('keeps a truck resting on a bank from being pushed along the road by ground overlap',async()=>{
+ const car=cars[0]!,state=createVehicleState(car,{x:0,y:car.cogHeightM+.05,z:0});
+ const world=await PhysicsWorld.create(flat,null,state);
+ const item:SceneItem={model:{kind:'crashed-truck'},s:10,lateralM:0,turnRad:0,seed:5};
+ const body=new SceneBody(world,route,item,{x:0,y:1,z:10},{x:1,y:1,z:4},0);
+ try{
+   body.wake();
+   world.addSurface({...flat,positions:new Float32Array([-4,-.4,5,4,-.4,5,-4,.4,15,4,.4,15])},{x:0,y:0,z:0});
+   world.world.forEachRigidBody(b=>b.wakeUp());
+   for(let i=0;i<60;i++){world.step(IDLE_INPUT);body.step(true);}
+   world.world.forEachRigidBody(b=>{if(b!==world.body)expect(b.translation().z).toBeCloseTo(10,3);});
+   expect(displaced.has(item)).toBe(false);
+ }finally{body.dispose();world.dispose();}
+});

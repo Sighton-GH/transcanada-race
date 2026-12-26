@@ -219,7 +219,7 @@ export class PhysicsWorld {
   }
   private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean): { collider: Collider; extent: SurfaceExtent } {
     const collider = this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, surface.indices, isGround(surface) ? RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES : undefined)
-      .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled));
+      .setCollisionGroups(0x0001_ffff).setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled));
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i]! + anchor.x, y = p[i + 1]! + anchor.y, z = p[i + 2]! + anchor.z;
@@ -258,7 +258,7 @@ export class PhysicsWorld {
     if (![center.x, center.y, center.z, halfExtents.x, halfExtents.y, halfExtents.z].every(Number.isFinite) || Math.min(halfExtents.x, halfExtents.y, halfExtents.z) <= 0) throw new Error('Invalid obstacle');
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
-      .setTranslation(p.x, p.y, p.z).setFriction(0.5).setRestitution(0.05));
+      .setCollisionGroups(0x0001_ffff).setTranslation(p.x, p.y, p.z).setFriction(0.5).setRestitution(0.05));
     this.obstacles.set(collider, center.y - halfExtents.y); this.extents.set(collider, boxExtent(center, halfExtents)); this.lowest = undefined; this.queryNeedsRefresh = true; return collider;
   }
   removeObstacle(collider: Collider): void {
@@ -276,7 +276,7 @@ export class PhysicsWorld {
     if (![center.x, center.y, center.z, halfExtents.x, halfExtents.y, halfExtents.z, headingRad].every(Number.isFinite) || Math.min(halfExtents.x, halfExtents.y, halfExtents.z) <= 0) throw new Error('Invalid fixture');
     const p = sub(center, this.origin);
     const collider = this.world.createCollider(RAPIER.ColliderDesc.cuboid(halfExtents.x, halfExtents.y, halfExtents.z)
-      .setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(headingRad / 2), z: 0, w: Math.cos(headingRad / 2) }).setFriction(0.5).setRestitution(0.05));
+      .setCollisionGroups(0x0001_ffff).setTranslation(p.x, p.y, p.z).setRotation({ x: 0, y: Math.sin(headingRad / 2), z: 0, w: Math.cos(headingRad / 2) }).setFriction(0.5).setRestitution(0.05));
     this.fixtures.add(collider); this.extents.set(collider, boxExtent(center, halfExtents)); this.queryNeedsRefresh = true; return collider;
   }
   removeFixture(collider: Collider): void {
