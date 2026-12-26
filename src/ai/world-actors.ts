@@ -672,8 +672,13 @@ export class WorldActorManager {
       const p=obstacles[0]!,road=this.route.sample(p.progressM);
       this.drivingEvent=this.events.sample(state.elapsedS,obstacles,!!context.routeMetadata.laneClosures?.occupies(p.progressM,p.laneOffsetM),
         !context.autopilot&&(Math.abs(p.laneOffsetM)>road.width/2||this.route.twoWayAt(p.progressM)&&p.laneOffsetM<0));
-      if(this.drivingEvent||this.coordinator.physics.lastImpact?.elapsedS===this.coordinator.physics.state.elapsedS&&this.coordinator.physics.lastImpact.side==='front'&&this.coordinator.physics.lastImpact.otherActorId)for(const actor of this.visible.values()){
-        if(actor.kind==='police'&&actor.status==='patrolling'&&this.sight.get(actor.id))actor.noticed='incident';
+      if(this.drivingEvent||this.coordinator.physics.lastImpact?.elapsedS===this.coordinator.physics.state.elapsedS&&this.coordinator.physics.lastImpact.atFault&&this.coordinator.physics.lastImpact.otherActorId)for(const actor of this.visible.values()){
+        if(actor.kind!=='police'||!this.sight.get(actor.id))continue;
+        if(actor.status==='patrolling')actor.noticed='incident';
+        if(actor.chase){
+          const ceiling=actor.chase.beganS+DRIVING[campaign.pursuit.difficulty].seconds*1.1;
+          actor.chase.untilS=Math.max(actor.chase.untilS,Math.min(ceiling,actor.chase.untilS+5));
+        }
       }
     }
     this.updateAircraft(campaign,state,context,dt);

@@ -10,6 +10,14 @@ import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleIn
 import { TreeColliderField, WHEEL_RAY_GROUPS } from './tree-colliders';
 import { LandSolidField, type PlanOfCar } from './land-solids';
 
+/** Compare motion into the contact plane. A stationary car cannot ram anyone.
+ * For a side swipe, use only lateral approach to avoid counting tyre friction. */
+export function droveIntoContact(before: Vec3, other: Vec3 | undefined, force: Vec3): boolean {
+  const normal = normalized({ x: force.x, y: 0, z: force.z });
+  const approach = -dot(before, normal), incoming = other ? dot(other, normal) : 0;
+  return approach > .5 && approach > incoming && approach + incoming > .5;
+}
+
 type Rotation = { x: number; y: number; z: number; w: number };
 const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
 const sub = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
@@ -95,6 +103,8 @@ export interface PhysicsImpact extends CollisionEvent {
   elapsedS: number;
   position: Vec3;
   otherActorId: string | null;
+  /** Closing motion before the solver, independent of the direction of rebound. */
+  atFault?: boolean;
   /** Set when this impact (or roll-over) totalled the car; see src/vehicles/totalled.ts. */
   totalled?: TotalledCause;
   /** Set when the car hit a tree trunk: where the tree stands (route frame) and its species index. */
@@ -675,7 +685,10 @@ export class PhysicsWorld {
         if (actor.id === 'player') {
           const trunk = this.trees.trunkOf(other) ?? this.land.treeOf(other);
           this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);
-          this.lastImpact = { deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
+          const counterpart = owners.get(other);
+          const incoming = counterpart ? this.preStepVelocity.get(counterpart.body.handle) : undefined;
+          const atFault = !!before && side !== 'bottom' && droveIntoContact(before, incoming, worldForce);
+          this.lastImpact = { atFault, deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
           if (trunk) { this.treeImpactCount++; this.lastImpact.tree = { x: trunk.x, y: trunk.y, z: trunk.z, speciesIndex: trunk.speciesIndex }; }
         }
       }
