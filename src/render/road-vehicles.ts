@@ -24,7 +24,7 @@ export const markerGlow=(on:boolean):[number,number,number]=>on?[1.1,.50,.04]:[.
 /** How metallic the paint of ordinary cars is; the state's own value is the racers'. */
 export const ROAD_PAINT_METAL=.45;
 /** People at the wheel: their colours differ from model to model. */
-const SKINS=['#b98262','#8a5a3c','#d9a583','#5f3b27','#c89272'],HAIR=['#17120f','#3b2618','#6b4a2a','#8d8a86','#0d0c0c'],COATS=['#2b3a4a','#57332f','#35463a','#6b6458','#22242a','#7c3f2b'];
+const SHELLS=['#dce2e1','#862f28','#267294','#ae913e','#454b52'],COATS=['#2b3a4a','#57332f','#35463a','#6b6458','#22242a','#7c3f2b'];
 /**
  * Ordinary traffic and police cars, with proportions of everyday vehicles and nobody's design or badge. `model` picks one of
  * the class's models (road-models.ts); `level` is the graphics level's detail: 0 and 1 get simpler shapes, with solid dark glass.
@@ -39,7 +39,7 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  const glass=mat('glass','#06090b',0,.07),left=mat('signal-left','#a8560f',.1,.2),right=mat('signal','#a8560f',.1,.2),beam=mat('headlight','#dfe6e8',.35,.12),led=mat('led','#c8d4d6',.12,.17),tail=mat('brake-light','#5c0b0a',.1,.2),marker=mat('marker','#a8560f',.1,.25);
  const pressed=chosen.kind==='car'?chosen.wheel==='steel':chosen.body==='cabover-camper';
  const m:RoadMaterials={paint,gloss,lens,glass,beam,led,tail,marker,signals:side=>side<0?left:right,dark:mat('dark-opening','#050607',0,.9),trim:mat('brushed-trim','#9aa5a8',.88,.28),plastic:mat('trim-plastic','#15181a',0,.72),rubber:mat('rubber','#101113',0,.88),alloy:pressed?mat('wheel-alloy',police?'#24282b':'#6f7678',.55,.5):mat('wheel-alloy',police?'#2b2f33':'#8a9396',.8,.36),
-  plate:mat('plate','#e4e6e1',0,.5),white:mat('white-panel','#dfe2df',.05,.42),cabin:mat('cabin','#0d0f11',0,.86),seat:mat('leather','#1d2023',0,.72),skin:mat('skin',SKINS[seed%SKINS.length]!,0,.62),hair:mat('hair',HAIR[(seed>>>4)%HAIR.length]!,0,.75),coat:mat('jacket',police?'#141c26':COATS[(seed>>>8)%COATS.length]!,0,.85)};
+  plate:mat('plate','#e4e6e1',0,.5),white:mat('white-panel','#dfe2df',.05,.42),cabin:mat('cabin','#0d0f11',0,.86),seat:mat('leather','#1d2023',0,.72),visor:mat('road-visor','#142735',.35,.12),helmet:mat('road-helmet',police?'#eef1ec':SHELLS[seed%SHELLS.length]!,0,.32),coat:mat('jacket',police?'#141c26':COATS[(seed>>>8)%COATS.length]!,0,.85)};
  tail.emissiveColor.set(...RUNNING_GLOW);led.emissiveColor.set(...daylightGlow(ROAD_DAYLIGHT));beam.emissiveColor.set(...headlampGlow(0));for(const s of [left,right])s.emissiveColor.set(...SIGNAL_GLOW[0]);marker.emissiveColor.set(...markerGlow(false));
  if(!simple){glass.alpha=ROAD_GLASS_ALPHA;glass.backFaceCulling=false;}
  const built=chosen.kind==='car'?buildRoadCar(kit,def,chosen,m):buildRoadHeavy(kit,def,chosen,m),apart=new Set<Mesh>([built.body,...(built.glass&&!simple?[built.glass]:[])]);

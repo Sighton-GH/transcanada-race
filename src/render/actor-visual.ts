@@ -221,7 +221,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  return{root,meshes,wheels,skin,
   update(state:VehicleState,brake=false){
    const c=state.cosmetics;
-   if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);}
+   if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
    if(brake!==brakes){brakes=brake;tailLamps();}
    if(rider){poseMotorcycle(def,nodes[0]!,wheels,state);return;}
    poseWheels(def,wheels,state);

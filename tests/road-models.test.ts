@@ -57,7 +57,7 @@ describe('ordinary vehicles', () => {
     expect(wrong / all, [...bad].join()).toBeLessThan(.005);
     const finishes = new Set(visual.meshes.map(mesh => mesh.material!.name.replace(/-\d+$/, '')));
     if (def.bodyStyle === 'motorcycle') for (const name of ['rider-jacket', 'rider-helmet', 'headlight', 'road-tail-lights']) expect(finishes, name).toContain(name);
-    else for (const name of ['skin', 'jacket', 'glass', 'headlight', 'brake-light', 'signal', 'signal-left', 'plate']) expect(finishes, name).toContain(name);
+    else for (const name of ['road-helmet', 'road-visor', 'jacket', 'glass', 'headlight', 'brake-light', 'signal', 'signal-left', 'plate']) expect(finishes, name).toContain(name);
     scene.dispose();
   });
   it('draws the same vehicle for the same name every time, all kinds in about their shares, and other names differently', () => {

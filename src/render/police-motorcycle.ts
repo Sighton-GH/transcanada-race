@@ -1,3 +1,4 @@
+import {helmetShell} from './race-helmet';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3} from '@babylonjs/core/Maths/math.color';
@@ -81,7 +82,9 @@ export function createMotorcycleVisual(scene:Scene,def:VehicleDefinition,level=5
  // Rider, seated and leaning a little forward.
  box('rider-torso',[.40,.52,.25],[0,1.14,-.22],jacket,.11,[.24,0,0]);kit.cylinder('rider-reflective-band',1,.05,[0,1.10,-.23],bright,{turn:[.24,0,0],sides:simple?8:14}).scaling.set(.412,1,.262);box('rider-hips',[.35,.22,.32],[0,.95,-.35],leather,.09);
  tube('rider-neck',[[0,1.34,-.17],[0,1.44,-.13]],.055,jacket);
- kit.oval('rider-helmet',[.245,.265,.29],[0,1.52,-.09],white,{segments:simple?3:6});kit.oval('rider-visor',[.215,.105,.13],[0,1.53,.005],glass,{segments:simple?2:4});if(!simple){box('rider-chin',[.17,.07,.07],[0,1.45,-.002],white,.03);word('ACA',0,.139,1.17,-.34,.075);}
+ helmetShell(kit,0,1.52,-.09,white,glass,leather,livery);
+ if(!simple)for(const s of [-1,1])kit.oval('rider-shoulder-guard',[.15,.13,.18],[s*.18,1.33,-.17],leather,{segments:3});
+ if(!simple){word('ACA',0,.139,1.17,-.34,.075);}
  for(const s of [-1,1]){
   tube('rider-arm',[[s*.18,1.32,-.18],[s*.335,1.13,.06],[s*.34,1.08,.30]],.055,jacket);box('rider-glove',[.085,.075,.12],[s*.34,1.075,.345],leather,.03);
   tube('rider-leg',[[s*.12,.93,-.32],[s*.225,.80,.12]],.088,leather);tube('rider-leg',[[s*.225,.80,.12],[s*.20,.44,-.10]],.066,leather);kit.oval('rider-knee',[.16,.16,.16],[s*.225,.80,.12],leather,{segments:2});

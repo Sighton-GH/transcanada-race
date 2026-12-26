@@ -1,9 +1,10 @@
+import {helmetShell} from './race-helmet';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type {CarShape} from './car-body';
 import type {CarKit} from './car-kit';
 
-export interface RoadCabinMaterials{cabin:PBRMaterial;seat:PBRMaterial;skin:PBRMaterial;hair:PBRMaterial;coat:PBRMaterial;}
+export interface RoadCabinMaterials{cabin:PBRMaterial;seat:PBRMaterial;visor:PBRMaterial;helmet:PBRMaterial;coat:PBRMaterial;}
 /** The dark inside of an ordinary car under its glass: doors, floor, end walls and a dash. */
 export function buildRoadTub(kit:CarKit,shape:CarShape,m:RoadCabinMaterials,back:number,shelf:boolean):void{
  const c=shape.design.canopy,L=shape.length,front=c.front*L-.03,end=c.end*L+.02,rows=[3,6,8][kit.grade]!;
@@ -27,19 +28,19 @@ export function buildRoadSeats(kit:CarKit,m:RoadCabinMaterials,o:{eye:number;hea
   }
  }
 }
-/** Somebody in everyday clothes at the wheel, or beside the driver without one. */
+/** A harnessed racer at the wheel, or beside the driver without one. */
 export function buildRoadDriver(kit:CarKit,m:RoadCabinMaterials,o:{eye:number;head:number;x:number;wheel?:boolean;cap?:boolean}):void{
  const {eye,x}=o,z=o.head;
- kit.oval('road-driver-head',[.165,.235,.20],[x,eye,z],m.skin);
- kit.oval('road-driver-hair',[.185,.19,.215],[x,eye+.045,z-.022],m.hair);
- if(o.cap)kit.box('road-driver-peak',[.15,.012,.09],[x,eye+.062,z+.115],m.hair);
- kit.oval('road-driver-neck',[.11,.14,.11],[x,eye-.145,z-.015],m.skin,{segments:2});
+ helmetShell(kit,x,eye,z,m.helmet,m.visor,m.cabin,m.coat);kit.oval('road-restraint',[.29,.12,.21],[x,eye-.15,z-.02],m.cabin,{segments:2});
  kit.box('road-driver-body',[.42,.50,.23],[x,eye-.43,z-.05],m.coat,{round:.10,turn:[-.14,0,0]});
  if(o.wheel===false)return;
  const rim=o.head+.44,high=eye-.36,sides=[-1,1];
  for(const side of sides){
-  const shoulder=kit.local(x+side*.19,eye-.27,z-.04),elbow=kit.local(x+side*.25,eye-.50,z+.17),hand=kit.local(x+side*.15,high+.05,rim-.02);
-  kit.tube('road-driver-arm',[shoulder,elbow,hand],.046,m.coat);kit.box('road-driver-hand',[.07,.07,.08],[x+side*.15,high+.055,rim],m.skin);
+  kit.tube('road-harness',[kit.local(x+side*.11,eye-.22,z-.25),kit.local(x+side*.11,eye-.17,z),kit.local(x+side*.09,eye-.28,z+.055),kit.local(x+side*.05,eye-.54,z+.09)],.018,m.cabin,kit.root,4);
+  kit.tube('road-leg',[kit.local(x+side*.10,eye-.53,z),kit.local(x+side*.12,eye-.49,z+.31),kit.local(x+side*.09,eye-.68,z+.62)],.062,m.coat,kit.root,4);
+  kit.box('road-boot',[.10,.105,.18],[x+side*.09,eye-.69,z+.67],m.cabin);
+  const shoulder=kit.local(x+side*.19,eye-.27,z-.04),elbow=kit.local(x+side*.25,eye-.50,z+.17),hand=kit.local(x+side*.185,high,rim);
+  kit.tube('road-driver-arm',[shoulder,elbow,hand],.046,m.coat);kit.box('road-driver-hand',[.07,.07,.08],[x+side*.185,high,rim],m.cabin);
  }
  const ring=Array.from({length:9},(_,i)=>{const a=i/8*Math.PI*2;return kit.local(x+Math.cos(a)*.185,high+Math.sin(a)*.17,rim+Math.sin(a)*.07);});kit.tube('road-steering-wheel',ring,.014,m.cabin,kit.root,3);
 }

@@ -1,10 +1,11 @@
+import {helmetShell} from './race-helmet';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {CarShape} from './car-body';
 import type {CarKit} from './car-kit';
 
-export interface CabinMaterials{cabin:PBRMaterial;leather:PBRMaterial;accent:PBRMaterial;trim:PBRMaterial;carbon:PBRMaterial;suit:PBRMaterial;helmet:PBRMaterial;visor:PBRMaterial;ambient:PBRMaterial;}
+export interface CabinMaterials{cabin:PBRMaterial;leather:PBRMaterial;accent:PBRMaterial;trim:PBRMaterial;carbon:PBRMaterial;suit:PBRMaterial;piping:PBRMaterial;helmet:PBRMaterial;visor:PBRMaterial;ambient:PBRMaterial;}
 /** Where a driver's eyes are, metres from the ground. */
 export const eyeHeight=(heightM:number)=>heightM*.845;
 export const seatPlaces=(driverX:number):readonly (readonly [x:number,z:number])[]=>driverX===0?[[0,0],[-.42,-.34],[.42,-.34]]:[[-.34,0],[.34,0]];
@@ -32,22 +33,28 @@ export function buildSeats(kit:CarKit,driverX:number,m:CabinMaterials):void{
   kit.box('seat-headrest',[.25,.19,.10],[x,.985,-.515+dz],m.leather,{round:.045,turn:[-.18,0,0]});
   for(const side of [-1,1]){
    kit.box('seat-bolster',[.09,.44,.20],[x+side*.205,.62,-.35+dz],m.cabin,{round:.04,turn:[-.24,side*-.18,0]});kit.box('seat-thigh-bolster',[.08,.13,.44],[x+side*.20,.335,-.10+dz],m.cabin,{round:.035,turn:[-.12,0,0]});
-   if(kit.grade===2){kit.tube('seat-piping',[kit.local(x+side*.155,.37,.13+dz),kit.local(x+side*.155,.365,-.28+dz)],.0035,m.accent);kit.tube('seat-piping',[kit.local(x+side*.15,.40,-.31+dz),kit.local(x+side*.13,.90,-.42+dz)],.0035,m.accent);kit.box('seat-harness',[.045,.50,.012],[x+side*.075,.66,-.335+dz],m.accent,{turn:[-.24,0,0]});}
+   if(kit.grade===2){kit.tube('seat-piping',[kit.local(x+side*.155,.37,.13+dz),kit.local(x+side*.155,.365,-.28+dz)],.0035,m.accent);kit.tube('seat-piping',[kit.local(x+side*.15,.40,-.31+dz),kit.local(x+side*.13,.90,-.42+dz)],.0035,m.accent);}
   }
  }
 }
 /** Somebody at the wheel: helmet with a dark visor, race suit, both hands on the rim. */
 export function buildDriver(kit:CarKit,x:number,heightM:number,m:CabinMaterials):Mesh[]{
  const start=kit.meshes.length,eye=eyeHeight(heightM),{grade}=kit,head=eye+.012,z=-.075;
- kit.oval('driver-helmet',[.245,.27,.295],[x,head,z],m.helmet);kit.oval('driver-visor',[.215,.10,.12],[x,head+.012,z+.098],m.visor);
- if(grade>0){kit.box('driver-chin-bar',[.15,.07,.08],[x,head-.075,z+.11],m.helmet,{round:.03});kit.oval('driver-neck',[.15,.15,.15],[x,head-.15,z-.01],m.suit);}
- kit.box('driver-chest',[.40,.46,.23],[x,head-.40,z-.10],m.suit,{round:.10,turn:[-.20,0,0]});
+ helmetShell(kit,x,head,z,m.helmet,m.visor,m.suit,m.piping);
+ kit.oval('driver-restraint',[.295,.11,.22],[x,head-.15,z-.025],m.suit);
+ kit.box('driver-chest',[.38,.46,.23],[x,head-.40,z-.065],m.suit,{round:.10,turn:[-.20,0,0]});
  for(const side of [-1,1]){
-  const shoulder=kit.local(x+side*.20,head-.23,z-.11),elbow=kit.local(x+side*.27,head-.44,z+.16),hand=kit.local(x+side*.15,eye-.245,.40);
-  if(grade===0){kit.tube('driver-arm',[shoulder,hand],.05,m.suit);continue;}
-  kit.tube('driver-arm',[shoulder,elbow,hand],.045,m.suit);kit.oval('driver-glove',[.075,.09,.10],[x+side*.15,eye-.24,.42],m.visor);
-  kit.tube('driver-leg',[kit.local(x+side*.09,.40,-.18),kit.local(x+side*.12,.50,.30),kit.local(x+side*.10,.30,.72)],.075,m.suit);
+  const shoulder=kit.local(x+side*.17,head-.24,z-.09),elbow=kit.local(x+side*.23,head-.48,.10),hand=kit.local(x+side*.172,eye-.362,.40);
+  kit.tube('driver-arm',[shoulder,elbow,hand],.049,m.suit);
+  kit.oval('driver-glove',[.082,.104,.092],[hand.x,eye-.362,.40],m.helmet,{segments:3});
+  kit.tube('driver-leg',[kit.local(x+side*.09,.44,-.18),kit.local(x+side*.12,.50,.30),kit.local(x+side*.07,.28,.78)],.068,m.suit);
+  kit.box('driver-boot',[.094,.105,.18],[x+side*.07,.27,.835],m.helmet,{round:.035});
+  const strap=[[.045,head-.57,.015],[.11,head-.29,-.034],[.108,head-.177,-.14],[.10,head-.20,-.44]] as const;
+  kit.grid('driver-harness',m.piping,3,1,(u,v)=>{
+   const [dx,y,depth]=strap[Math.round(v*3)]!;
+   return kit.local(x+side*dx+(u-.5)*.046,y,depth);
+  },(_,v)=>new Vector3(0,v,1-v));
+  if(grade)kit.tube('sleeve-piping',[shoulder,elbow,hand].map(p=>p.add(new Vector3(side*.047,0,0))),.004,m.piping);
  }
- if(grade===2)kit.box('driver-belt',[.05,.44,.012],[x-.08,head-.38,z+.02],m.helmet,{turn:[-.20,0,.06]});
  return kit.meshes.slice(start);
 }

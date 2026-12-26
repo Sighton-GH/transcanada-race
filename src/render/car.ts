@@ -57,7 +57,7 @@ export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],stat
   const tilt=bent?wheelTilt(id,state.damage.wheels[id]):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */
-export const DRIVER_FINISH=/^(suit|helmet|visor)(-\d+)?$/;
+export const DRIVER_FINISH=/^(suit|helmet|visor|piping)(-\d+)?$/;
 /** Seen through the glass from outside, the dashboard's display is painted this often. */
 const SCREEN_FROM_OUTSIDE_S=.5;
 /** Angle of the wiper arms at rest, lying along the foot of the glass. */
@@ -76,10 +76,10 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const coat=(m:PBRMaterial,strength:number,rough:number)=>{m.clearCoat.isEnabled=true;m.clearCoat.intensity=strength;m.clearCoat.roughness=rough;return m;};
  const paint=coat(mat('paint',def.baseColor,.7,.21),.95,.11),gloss=coat(mat('gloss-black','#07090b',.1,.22),1,.06),lens=coat(mat('lamp-cover','#0b0f14',.25,.16),1,.04);
  const carbon=mat('carbon','#101214',0,.55),dark=mat('dark-opening','#050607',0,.9),rubber=mat('rubber','#101113',0,.86),alloy=mat('wheel-alloy','#929b9e',.9,.25),steel=mat('brake-steel','#697579',.95,.4),glass=mat('glass','#1c3038',0,.075),trim=mat('brushed-trim','#9aa5a8',.88,.28),caliper=mat('caliper',design.accent,.25,.38),lamps=mat('brake-light','#5c0b0a',.1,.2),white=mat('led','#c8d4d6',.12,.17),beam=mat('headlight','#dfe6e8',.35,.12),signal=mat('signal','#a8560f',.1,.2),stripeMat=mat('stripe','#e4e5dc',.2,.26),plate=mat('plate','#e4e6e1',0,.5);
- const cabin=mat('cabin','#0d0f11',0,.86),leather=mat('leather','#141618',0,.66),suit=mat('suit','#20262c',0,.8),helmet=mat('helmet',design.accent,.1,.24),visor=mat('visor','#06080a',.3,.12),ambient=mat('ambient',design.accent,0,.5);
+ const cabin=mat('cabin','#0d0f11',0,.86),leather=mat('leather','#141618',0,.66),suit=mat('suit','#20262c',0,.8),helmet=mat('helmet','#30353a',.16,.42),piping=mat('piping','#d58146',.34,.36),visor=mat('visor','#e29730',.64,.10),ambient=mat('ambient',design.accent,0,.5);
  ambient.emissiveColor=Color3.FromHexString(design.accent).scale(.35);
  dressCarGlass(glass);lamps.emissiveColor.set(...RUNNING_GLOW);white.emissiveColor.set(...DAY_GLOW);beam.emissiveColor.set(...BEAM_GLOW[0]);signal.emissiveColor.set(...SIGNAL_GLOW[0]);
- const finishes={paint,gloss,carbon,dark,trim,steel,lens,led:white,beam,tail:lamps,signal,plate,ink:dark},fittings=mat('cabin-metal','#565c60',.35,.46),inside={cabin,leather,accent:caliper,trim:fittings,carbon,suit,helmet,visor,ambient};
+ const finishes={paint,gloss,carbon,dark,trim,steel,lens,led:white,beam,tail:lamps,signal,plate,ink:dark},fittings=mat('cabin-metal','#565c60',.35,.46),inside={cabin,leather,accent:caliper,trim:fittings,carbon,suit,piping,helmet,visor,ambient};
  const bodyData=shape.build([BODY_PLAIN,BODY_NEAR,BODY_FINE][grade]!),body=kit.surface('sculpted-body',bodyData,paint,root,true);protectedMeshes.add(body);body.metadata={design:design.name,source:'original-authoring',units:'metres',wheelArchRadiusM:wheelArchRadius(def)};
  kit.onSkin(bodyData);
  // Wheel wells: a dark drum behind each opening with room for the wheel to rise and steer, up against the skin where that is lower.
