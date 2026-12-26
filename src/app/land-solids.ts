@@ -55,7 +55,8 @@ export class LandSolidField {
     this.tiles.delete(id); this.centre = null;
     for (const key of [...this.active.keys()]) if (Math.floor(key / TILE) === tile.number) this.release(key);
     for (const [key, tree] of this.felled) if (Math.floor(key / TILE) === tile.number) { this.felled.delete(key); this.down.delete(tree); }
-    if (landFalls.delete(tile.forest) || landFalls.delete(tile.land.close)) changedTrees();
+    const forestChanged = landFalls.delete(tile.forest);
+    if (landFalls.delete(tile.land.close) || forestChanged) changedTrees();
   }
   /** Call once a step, before `update`: whether the set around the player at this place is due. */
   due(x: number, z: number): boolean {

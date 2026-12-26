@@ -43,6 +43,10 @@ describe('the land beside the road is solid (G06/G08)', () => {
     expect(world.state.position.z).toBeGreaterThan(38); expect([...landFalls.values()].map(m => [...m.keys()])).toEqual([[0]]);
     world.land.removeTile('t'); expect(world.land.down.size).toBe(0); expect(landFalls.size).toBe(0);
   });
+  it('clears both sets of fallen trees when one tile leaves', async () => {
+    const world = await run([0, 0, 40, 8, ASPEN + .3], [0, 0, 50, 8, ASPEN + .3], [], 5);
+    expect(landFalls.size).toBe(2); world.land.removeTile('t'); expect(landFalls.size).toBe(0);
+  });
   it('is known before it is switched on', async () => {
     const world = await run([300, 0, 40, 20, FIR + .3], [], [300, 0, 80, 10, 4, 5, 2, 0, 300, 0, 120, 0, .13, 5, 1, 0], .1), near = (x: number, z: number) => world.land.near(x, z, 1.8);
     expect([near(301, 41), near(309, 84), near(301, 121)]).toEqual([true, true, true]); expect([near(304, 41), near(313, 84), near(303, 121)]).toEqual([false, false, false]);

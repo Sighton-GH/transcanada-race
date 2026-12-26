@@ -195,7 +195,9 @@ ${dress(`// It lies on the boughs, not down the upright stem.
  trSnow=smoothstep(.05,.56,trSnow*mix(max(trBare,.08),1.,trGreen)*(1.-.5*(1.-smoothstep(.01,.045,abs(trTile.x-.5)))*smoothstep(.4,.7,trSide.z)))*.9;`)}
  vec3 trBack=vec3(-trSide.y,0.,trSide.x);
  if(dot(trBack,slEyeAt-slAt)<0.){trBack=-trBack;}
- normalW=normalize(vec3(trSide.x,0.,trSide.y)*trShape.x+vec3(0.,1.,0.)*trShape.y+trBack*trShape.z);${form==='far'?'\n // The side of a lying tree that shows is lit as the ground beside it.\n normalW=normalize(normalW+vec3(0.,1.6,0.)*trPart.w);':''}
+ normalW=normalize(vec3(trSide.x,0.,trSide.y)*trShape.x+vec3(0.,1.,0.)*trShape.y+trBack*trShape.z);
+ // Light the exposed side of a fallen crown from above.
+ normalW=normalize(normalW+vec3(0.,1.6,0.)*trPart.w);
  slLeaf=.6;baseColor=vec4(trPaint,1.);diffuseColor=vec3(1.);
 }
 `;
