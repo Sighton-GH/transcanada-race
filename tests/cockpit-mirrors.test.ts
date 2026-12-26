@@ -18,6 +18,7 @@ import { MirrorTexture } from '@babylonjs/core/Materials/Textures/mirrorTexture'
 import { CockpitMirrors, mirrorDimming } from '../src/render/cockpit-mirrors';
 import { createCarVisual, type CarMirrorSurface } from '../src/render/car';
 import { ChaseFollow } from '../src/render/chase-camera';
+import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer } from '../src/render/renderer';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
@@ -94,7 +95,7 @@ function rendererFixture() {
   };
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   Object.assign(renderer, {
-    chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
+    look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas: { toBlob: vi.fn(), removeEventListener: vi.fn() }, api: 'WebGL 2', fallbackReason: '',
     settings: { ...defaultSettings(), quality: 'Minimum' }, mode: 'cockpit', route: { sample: () => ({ lat: 49.37, lon: -123.27, x: 0, y: 0, z: 0 }) }, origin: Vector3.Zero(),
     player,

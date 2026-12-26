@@ -50,6 +50,7 @@ Every key can be changed under **Controls**. The arrow keys always drive too.
 | M | Map zoom | + / − | Raise / lower the target speed |
 | P | Photo mode | Esc | Pause |
 
+- **Mouse:** hold the left button and drag to look around, from outside or from the driver's seat. The view swings back to the road 1.5 seconds after you let go, once the car is moving.
 - **Controller:** left stick steers, right trigger accelerates, left trigger brakes, A is nitro and B is the handbrake. In menus, the D-pad or left stick moves, A selects, B goes back, and Start pauses and resumes.
 - **Phone or tablet:** steering, pedals and buttons appear on the screen. Settings has a steering pad or left and right buttons.
 

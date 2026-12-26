@@ -8,6 +8,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
 import { ChaseFollow } from '../src/render/chase-camera';
+import { MouseLook } from '../src/render/mouse-look';
 import { GameRenderer, type CameraMode } from '../src/render/renderer';
 import { behindAlpha, WATCH_CAMERA, WatchCameraRig, type WatchOrbit } from '../src/render/watch-camera';
 import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/settings';
@@ -112,7 +113,7 @@ function rendererFixture() {
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   // The same field set as the menu camera fixture (tests/menu-camera.test.ts), plus the watch rig.
   Object.assign(renderer, {
-    chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
+    look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase', watchRig: new WatchCameraRig(),
     route: { sample: (chainage: number) => ({ x: 0, y: 0, z: chainage, lat: 49.37, lon: -123.27, height: 0, chainage, width: 8, sourceId: 'watch-camera-fixture', structure: 'road' as const, heading: 0, grade: 0 }) },
     origin: Vector3.Zero(),

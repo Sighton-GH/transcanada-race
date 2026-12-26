@@ -2,6 +2,15 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Looking around with the mouse while driving, 25 December 2026
+
+The owner's play test: the mouse did not move the camera while driving. No version had it; the mouse turned the view only with the autopilot, in photo mode and in replays, and it still does there.
+
+- Hold the left mouse button on the picture and drag. From outside the camera goes round the car; in the driver's seat the head turns, up to 120 degrees each way (`src/render/mouse-look.ts`). The view turns the same way as with the autopilot.
+- 1.5 seconds after the button is let go the view swings back to the road, or cuts back with reduced motion. While the car stands still it stays.
+- A pause, a crash, another camera or a car put back on the road ends it at once. Fingers keep the touch controls. Steering, the simulation, saves and replays are untouched.
+- Checked with pointer events in the real renderer in WebGPU drawn in software, and by `tests/mouse-look.test.ts`. `tests/browser/autopilot-watch.spec.ts` drags a real mouse in Chromium with WebGL 2, in all these views; it had not run yet when this was written.
+
 ## Bug hunt, 25 December 2026
 
 A bug hunt left 65 findings. Each was checked against the code of main at 9ace6ca first, then the real ones were fixed. New tests: `tests/bug-hunt-december*.test.ts` and `tests/browser/hud-layout.spec.ts`. G06/G09/G12/G16/G18/G22/G24/G27.
