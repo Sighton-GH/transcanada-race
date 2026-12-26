@@ -969,11 +969,12 @@ describe('controls and modes that belong together while driving',()=>{
   press('Equal');expect(v.cruiseTargetMps*3.6).toBeCloseTo(210,6);expect(v.limiterTargetMps*3.6).toBeCloseTo(120,6);
   v.cruiseActive=false;press('Minus');expect(v.limiterTargetMps*3.6).toBeCloseTo(110,6);
  });
- it('keeps the speed limiter aside while the autopilot drives, through a save and a restored checkpoint',async()=>{
+ it('restores the saved limiter on retry until autopilot is requested again',async()=>{
   const h=await driving(true);h.game.vehicle.limiterEnabled=true;h.game.vehicle.limiterTargetMps=80/3.6;
   h.set('checkpoint',h.call('snapshot'));press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(false);
   expect(h.call<GameSnapshot<VehicleState>>('snapshot').vehicle.limiterEnabled).toBe(true);
-  h.game.pause();await h.call('action','restart');await settle();expect(h.get('autopilotOn')).toBe(true);expect(h.game.vehicle.limiterEnabled).toBe(false);
+  h.game.pause();await h.call('action','restart');await settle();expect(h.get('autopilotOn')).toBe(false);expect(h.game.vehicle.limiterEnabled).toBe(true);
+  press('KeyO');await settle();expect(h.get('autopilotOn')).toBe(true);expect(h.game.vehicle.limiterEnabled).toBe(false);
   press('KeyO');await settle();expect(h.game.vehicle.limiterEnabled).toBe(true);
  });
  it('pays for worn parts while the autopilot drives, and stops spending when the player takes over',async()=>{

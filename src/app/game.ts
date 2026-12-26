@@ -1,3 +1,4 @@
+import {checkpointStart} from '../race/checkpoint-start';
 import { localVerticalAt } from '../world/race-vertical';
 import type { Vec3 } from '../world/geodesy';
 import {insideTunnel} from '../world/highway-structures';
@@ -529,6 +530,7 @@ export class TransCanadaGame {
   // Flat-out corner assist (settings): the player's held gas eases off just enough for the bend ahead; the steering stays theirs.
   else if(this.settings.cornerAssist){const endM=Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length);const assist=cornerAssist(this.vehicle,this.route,this.autopilot.racingLine(this.route,getVehicleDefinition(this.vehicle.definitionId)),this.campaign.progressM,endM,grip,input);input=assist.input;assisting=assist.active;}
   // Standing start: nobody moves before GO, whether the player or the autopilot is driving.
+  if(this.campaign.checkpointHold){if(this.autopilotOn||sampled.throttle||sampled.brake)delete this.campaign.checkpointHold;else input=heldAtStart(input);}
   if(agentContext.startHold){input=heldAtStart(input);this.direction.reset();this.resetRequested=false;}
   if(this.hopeFinish)input=this.hopeFinish.beforeStep(this.campaign,this.vehicle,p,grip,input,this.physicalAgents.states);
   if(this.repairing===this.vehicle){
@@ -964,9 +966,11 @@ export class TransCanadaGame {
   this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);
   this.autodriveHelp=0;this.vehicle=structuredClone(snapshot.vehicle);this.campaign=retry?restoreCheckpoint(snapshot.campaign,this.campaign.stats.retries+1):structuredClone(snapshot.campaign);
   // A save on the start grid restores to the whole grid and countdown; one mid-route resumes at once.
+  if(retry)this.endAutopilot();
   migrateQueuedStart(this.campaign,this.route);restartCount(this.campaign,true);
   if(this.race)this.campaign.roadScenes??=adoptScenePlan(this.campaign.seed,this.campaign.progressM);this.syncRoadScenes();
   if(this.race){this.routeMetadata=this.raceRouteMetadata(this.campaign.progressM);this.keepTrafficOnLanes();}
+  if(retry&&raceStarted(this.campaign))this.vehicle=checkpointStart(this.campaign,this.vehicle,this.route,m=>this.laneClosures?.covers(m)??false);
   this.campaign.stats.energyUsed=consumedEnergyMj(this.vehicle);this.campaign.stats.energyUnit='MJ';
   if(this.autopilotOn)this.setLimiterAside();
   this.checkpoint=checkpoint;this.performanceMode=snapshot.runtime?.performanceMode??false;this.drivingCamera=snapshot.runtime?.camera??'chase';this.syncAssists();

@@ -106,6 +106,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
   if (value.finishRank !== null && (!Number.isInteger(value.finishRank) || (value.finishRank as number) > 16)) throw new SaveError('invalid', 'Invalid finish rank');
   for (const key of ['datasetId', 'routeHash']) if (value[key] !== null) requireString(value[key], key);
   if (typeof value.paused !== 'boolean') throw new SaveError('invalid', 'Invalid pause state');
+  if (value.checkpointHold !== undefined && typeof value.checkpointHold !== 'boolean') throw new SaveError('invalid', 'Invalid checkpoint hold');
   for (const key of ['seed', 'elapsedS', 'progressM', 'validatedProgressM', 'checkpointM', 'nextCheckpointM', 'cinematicS']) requireNumber(value[key], key, 0);
   requireNumber(value.startUtcMs, 'start time', -8.64e15, 8.64e15);
   requireNumber(value.worldUtcMs, 'world time', -8.64e15, 8.64e15);

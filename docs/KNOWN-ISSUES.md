@@ -2,6 +2,10 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Checkpoint retry traffic (G12, G24)
+
+Check a retry amid a dense race and active pursuit on device. The placement search backs up for stopping distance and closures but cannot guarantee a gap at chainage zero.
+
 ## HUNT-1225 — Bug hunt fixes awaiting real devices
 
 Checked in tests and in Chromium with software drawing only (STATUS.md, bug hunt of 25 December). To check by hand:

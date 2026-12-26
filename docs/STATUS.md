@@ -2,6 +2,10 @@
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## Standing checkpoint retries (G12, G24)
+
+On retry the stored car starts from rest in the slow lane. Fuel, charge, nitro, damage and wear carry over. The brakes hold until driving input or Freeplay autopilot. Continue keeps the saved motion. See tests/checkpoint-start.test.ts for streamed-road coverage.
+
 ## Bug hunt, 25 December 2026
 
 A bug hunt left 65 findings. Each was checked against the code of main at 9ace6ca first, then the real ones were fixed. New tests: `tests/bug-hunt-december*.test.ts` and `tests/browser/hud-layout.spec.ts`. G06/G09/G12/G16/G18/G22/G24/G27.
