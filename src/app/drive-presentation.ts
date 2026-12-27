@@ -25,7 +25,11 @@ export function packTransform(out:Float64Array,{position:p,rotation:q,heading}:P
  out[3]=q?.x??0;out[4]=q?.y??Math.sin(heading/2);out[5]=q?.z??0;out[6]=q?.w??Math.cos(heading/2)
  return out
 }
+function interpolate(d:Float64Array,a:number,b:number,t:number,k:number,sign=1){
+ return d[a+k]+(sign*d[b+k]-d[a+k])*t
+}
 class PoseTrack {
+  packedValid=false
   readonly buffer=trials.garbage==='b'?new Float64Array(7):null
   private readonly rotation={x:0,y:0,z:0,w:1}
   private readonly pose={position:{x:0,y:0,z:0},heading:0,rotation:undefined as VehicleState['rotation']}
@@ -46,7 +50,7 @@ class PoseTrack {
     }
     view.position=pose.position;view.heading=pose.heading;view.rotation=pose.rotation??state.rotation
     view.wheels=this.wheels
-    if(this.buffer)packTransform(this.buffer,view)
+    if(this.buffer){packTransform(this.buffer,view);this.packedValid=true}
     return view
   }
   private readonly data = new Float64Array(KEPT * STRIDE);
@@ -78,7 +82,6 @@ class PoseTrack {
     while (i < this.count && d[this.at(i)]! < time) i++;
     if (i === this.count) return null;
     const b = this.at(i), a = i ? this.at(i - 1) : b, t = a === b ? 0 : (time - d[a]!) / (d[b]! - d[a]!);
-    const mix = (k: number) => d[a + k]! + (d[b + k]! - d[a + k]!) * t;
     const turn = d[b + 4]! - d[a + 4]!;
     const heading = d[a + 4]! + Math.atan2(Math.sin(turn), Math.cos(turn)) * t;
     let rotation: VehicleState['rotation'];
@@ -90,19 +93,18 @@ class PoseTrack {
       else {
         // q and -q represent the same orientation. Blend along the short arc.
         const sign = d[a + 5]! * d[b + 5]! + d[a + 6]! * d[b + 6]! + d[a + 7]! * d[b + 7]! + d[a + 8]! * d[b + 8]! < 0 ? -1 : 1;
-        const part = (k: number) => d[a + k]! + (sign * d[b + k]! - d[a + k]!) * t;
-        const x = part(5), y = part(6), z = part(7), w = part(8), norm = Math.hypot(x, y, z, w) || 1;
+        const x = interpolate(d,a,b,t,5,sign), y = interpolate(d,a,b,t,6,sign), z = interpolate(d,a,b,t,7,sign), w = interpolate(d,a,b,t,8,sign), norm = Math.hypot(x, y, z, w) || 1;
         const q=pooled?this.rotation:{x:0,y:0,z:0,w:1}
         q.x=x/norm;q.y=y/norm;q.z=z/norm;q.w=w/norm;rotation=q
       }
     }
     if(pooled){
       const p=this.pose
-      p.position.x=mix(1);p.position.y=mix(2);p.position.z=mix(3)
+      p.position.x=interpolate(d,a,b,t,1);p.position.y=interpolate(d,a,b,t,2);p.position.z=interpolate(d,a,b,t,3)
       p.heading=heading;p.rotation=rotation
       return p
     }
-    return { position: { x: mix(1), y: mix(2), z: mix(3) }, heading, rotation };
+    return { position: { x: interpolate(d,a,b,t,1), y: interpolate(d,a,b,t,2), z: interpolate(d,a,b,t,3) }, heading, rotation };
   }
 }
 
@@ -183,11 +185,12 @@ export class DrivePresentation {
   /** A buffer belongs to its track until the next sample. Saved and replay cars bypass it. */
   packed(id:string){
     const track=this.tracks.get(id)
-    return this.shown!==null&&track?.count?track.buffer:null
+    return this.shown!==null&&track?.packedValid?track.buffer:null
   }
   /** Another car's state as drawn in the current frame; unknown bodies are drawn as they are. */
   present(id: string, state: VehicleState): VehicleState {
     const track = this.tracks.get(id);
+    if(track)track.packedValid=false
     if (!track?.count || this.shown === null) return state;
     // Poses older than the track (a car that has just appeared) show its first pose.
     const pose = track.sample(this.shown);
