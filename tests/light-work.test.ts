@@ -53,11 +53,11 @@ describe('shared lighting shaders', () => {
   });
   it('keeps every half float in the sky while measuring the air only once per distinct elevation and once toward the sun', () => {
     const sky = new SkyDome(fixture());
-    // SHA-256 of the complete 48 x 40 RGBA tables computed at b2a1ef3 with one independent calculation per ray.
+    // SHA-256 of the complete 48 x 40 RGBA tables with the darker night floor, calculated independently per ray using skyRadiance.
     const cases = [
-      [{ x: .48, y: .8, z: .36 }, 1.06, 0, 'b9a1f46856ccb134be18179476aea8f94130a3f8c938622c79936907e9328b8a'],
-      [{ x: .96, y: .08, z: -.268 }, 1.1, .22, '034ab9445284b8c39e2fb97aa65853c427257d74050f0b6ec7a9c6916e5c47a3'],
-      [{ x: .1, y: -.82, z: .563 }, 1.4, .85, '1bfdc517d07d98ce9f9fd0d35a466c41a0a0b28e6d2a2f48aa11f9df4d9b3543'],
+      [{ x: .48, y: .8, z: .36 }, 1.06, 0, 'f3b499d7501fb96859004f8f40b165145dc8eb0d1aa42262e516d4be1f1c8042'],
+      [{ x: .96, y: .08, z: -.268 }, 1.1, .22, '2c336caa4b66d297580f2ec41abb18c511b009853800a92c512cdd445b67f017'],
+      [{ x: .1, y: -.82, z: .563 }, 1.4, .85, 'd9c21d718d412c53429d729b2ded2e2ec6490d011887fc019cc582e8899dd522'],
       [{ x: 0, y: 1, z: 0 }, 2.7, 1, 'f4f6b2f3a0ce5c1538856683a8faa9033046872b211787221207df238a6974d8'],
     ] as const;
     for (const [sun, turbidity, overcast, expected] of cases) {
