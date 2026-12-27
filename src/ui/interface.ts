@@ -1,3 +1,4 @@
+import {MapMarkers} from './map-markers'
 import {trials} from '../trials/pack-1'
 import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
@@ -215,15 +216,16 @@ export class GameUI {
   this.mapLoad=loadMinimapData(HIGHWAY_1_MAP).then(data=>{this.minimap?.setData(data);this.lastMap=0;}).catch(()=>{/* the map keeps the race road without towns */});
  }
  /** Draws the corner map (up to 30 times a second, less often where drawing it takes long: it gets a twelfth of the time at most) and shows the sign on entering a municipality. */
+ private readonly mapMarkers=new MapMarkers()
  private updateMap(vehicle:VehicleState,campaign:CampaignState,now:number,economical=false){
   const map=this.minimap,route=this.route;if(!map||!route||now-this.lastMap<(economical?Math.max(100,this.mapEveryMs):this.mapEveryMs))return;
   const dt=this.lastMap?Math.min(.25,(now-this.lastMap)/1000):0;this.lastMap=now;const began=performance.now();
   let lon:number,lat:number;try{({lon,lat}=route.frame.toGlobal(vehicle.position));}catch{return;}
   const data=map.mapData;if(data){const area=this.places.update(data,...map.mapXY(lon,lat),campaign.elapsedS);this.currentArea=this.places.current;if(area)this.placeSign(area);}
-  const markers:MinimapMarker[]=[];
-  for(const rival of campaign.rivals)if(rival.status==='racing'||rival.status==='servicing'){const p=route.sample(rival.progressM);markers.push({lon:p.lon,lat:p.lat,kind:'rival',colour:rival.colour});}
-  for(const actor of this.mapTraffic?.()??[])if(policeMarker(actor)){try{const g=route.frame.toGlobal(actor.vehicle.position);markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
-  const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);
+  const cache=economical?this.mapMarkers:null;cache?.reset();const markers:MinimapMarker[]=cache?.visible??[];
+  for(const rival of campaign.rivals)if(rival.status==='racing'||rival.status==='servicing'){const p=route.sample(rival.progressM);if(cache)cache.add(p.lon,p.lat,'rival',rival.colour);else markers.push({lon:p.lon,lat:p.lat,kind:'rival',colour:rival.colour});}
+  for(const actor of this.mapTraffic?.()??[])if(policeMarker(actor)){try{const g=route.frame.toGlobal(actor.vehicle.position);if(cache)cache.add(g.lon,g.lat,'police');else markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
+  const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(economical?1.5:2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);
   if(w&&h&&(canvas.width!==w||canvas.height!==h)){canvas.width=w;canvas.height=h;}
   map.draw({lon,lat,heading:vehicle.heading,speedMps:vehicle.speedMps,progressM:campaign.progressM,markers,zoom:this.mapZoom,dt},dpr,this.currentArea);
   // One slow drawing (a pause of the browser's own) must not hold the map back: the rate follows slowly.

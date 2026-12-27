@@ -89,11 +89,12 @@ export class DrawCandidates {
  }
  private refreshPlaces(eye:{x:number;z:number},reachM:number):void{
   const x=eye.x-this.root.position.x,z=eye.z-this.root.position.z;
-  this.places.forEach((place,i)=>{
+  for(let i=0;i<this.places.length;i++){
+   const place=this.places[i]!
    const hide=reachM>0&&Math.hypot(place.x-x,place.z-z)-place.radiusM>reachM*CORNER_REACH;
-   if(hide===this.hidden[i])return;this.hidden[i]=hide;this.around=null;
+   if(hide===this.hidden[i])continue;this.hidden[i]=hide;this.around=null;
    for(const mesh of place.meshes)if(hide)this.beyond.add(mesh);else this.beyond.delete(mesh);
-  });
+  }
  }
  dispose():void{this.scene.onNewMeshAddedObservable.removeCallback(this.changed);this.scene.onMeshRemovedObservable.removeCallback(this.changed);this.around=null;this.scene.getActiveMeshCandidates=this.original;this.beyond.clear();this.candidates.dispose();}
 }

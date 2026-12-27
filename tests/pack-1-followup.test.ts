@@ -76,3 +76,15 @@ it('offers the inline gauges on touch while retaining the explicit original layo
  expect(selectTrials('?try=phone:now',true).phone).toBe('now')
  expect(selectTrials('',false).phone).toBe('now')
 })
+
+import {MapMarkers} from '../src/ui/map-markers'
+it('drops retired rivals and clears their colour on marker reuse',()=>{
+ const cache=new MapMarkers()
+ cache.add(1,2,'rival','red')
+ cache.add(3,4,'rival','green')
+ const first=cache.visible[0]
+ cache.reset()
+ cache.add(0,0,'police')
+ expect(cache.visible[0]).toBe(first)
+ expect(cache.visible).toEqual([{lon:0,lat:0,kind:'police'}])
+})
