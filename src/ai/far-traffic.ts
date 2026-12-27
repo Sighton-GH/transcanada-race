@@ -33,7 +33,7 @@ export function trafficSection(route: WorldRoute, s: number, width: number) {
 
 /** Height of the paved surface at an offset, relative to the traffic frame. */
 export function levelBeside(route: WorldRoute, progressM: number, offsetM: number, heading: number, widthM: number, direction: 1 | -1 = 1): number {
-  if (direction < 0 && westboundProfile(route.id, progressM)) return offsetM * OPPOSITE_CROSSFALL;
+  if (direction < 0 && westboundProfile(route.id, progressM)) return offsetM * (OPPOSITE_CROSSFALL + levelAcross(route, progressM, heading));
   return offsetM * levelAcross(route, progressM, heading) - (twoWayGraph(route, progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
 }
 
@@ -42,7 +42,7 @@ export function trafficRoad(route: WorldRoute, s: number, direction: 1 | -1): Ro
   if (!west) return east;
   const { x, y, z, heading, grade, width } = west, centre = oppositeCarriageway(width).centreM;
   return { ...east, width, grade, heading, x: x - centre * Math.cos(heading), z: z + centre * Math.sin(heading),
-    y: y - centre * OPPOSITE_CROSSFALL };
+    y: y - centre * (OPPOSITE_CROSSFALL + levelAcross(route, s, heading)) };
 }
 
 /** Project an oncoming body onto its own tangent. A curve in the other carriageway
