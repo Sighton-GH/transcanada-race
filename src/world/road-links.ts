@@ -914,11 +914,19 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           if (r.bridge || [r.left, 0, r.right].some(o => index.at(r.x + r.nx * o, r.z + r.nz * o, .1, loop)
             .some(h => h.plan.spec.kind === 'road' && Math.abs(h.y - r.y) < SAME_LEVEL_M))) reach = d;
         }
+        const guests = links.flatMap(g => ([[g.spec.startsOn, 0, 1], [g.spec.endsOn, g.rows.length - 1, -1]] as const).filter(([id]) => id === spec.id).map(([, first, step]) => ({ g, first, step, was: heightOn(index, loop, g.rows[first]!) })));
         for (const r of rows) {
           const d = Math.abs(r.u - tip.u);
           if (d >= reach || r.bridge) continue;
           const target = within(a, b, r.x, r.z, 4)?.y ?? host.y;
           r.y += (target - r.y) * (1 - smooth(Math.max(0, d - ROW_M) / (reach - ROW_M)));
+        }
+        // The roads and ramps that begin or end on the loop come along with it, and run out to their own height.
+        for (const { g, first, step, was } of guests) {
+          const now = heightOn(index, loop, g.rows[first]!); if (was === undefined || now === undefined || Math.abs(now - was) < .03) continue;
+          const own = g.rows.map(r => heightOn(index, loop, r)); let k = first, dy = 0;
+          for (; own[k] !== undefined && !g.rows[k]!.beside; k += step) { const r = g.rows[k]!; dy = own[k]! - .025 - (r.y + r.tilt * (r.left + r.right) / 2); r.y += dy; }
+          for (let i = k; g.rows[i] && !g.rows[i]!.beside && !g.rows[i]!.bridge; i += step) { const share = 1 - smooth(Math.abs(g.rows[i]!.u - g.rows[k - step]!.u) / 45); if (share <= 0) break; g.rows[i]!.y += dy * share; }
         }
         break;
       }
@@ -986,6 +994,11 @@ function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex): void {
   void route;
 }
 
+/** Height of `host`'s pavement in the middle of a row that lies on it. */
+function heightOn(index: LinkIndex, host: LinkPlan, row: LinkRow): number | undefined {
+  const o = (row.left + row.right) / 2;
+  return index.at(row.x + row.nx * o, row.z + row.nz * o, .1).find(h => h.plan === host)?.y;
+}
 function nearestRow(plan: LinkPlan, x: number, z: number): { y: number; distance: number } {
   let best = Infinity, y = 0;
   for (let i = 1; i < plan.rows.length; i++) {

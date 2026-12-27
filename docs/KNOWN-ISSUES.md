@@ -25,9 +25,9 @@ crossings and the shared structure schedule before extending that pilot.
 The highway audit checks stable lane runs and the pilot against the stored
 extract. It cannot certify real-world elevation or newer construction.
 
-Two corners at side-road mouths reach into the last metre of the mouth: the
-highway's edge stands up to 33 cm over a steep one at km 226.5, and a bridge
-rail ends 1.35 m beside the lane at km 396.1. Both were there before the line
+Three corners at side-road mouths reach into the last metre of the mouth: the
+highway's edge stands up to 33 cm over steep ones at km 226.5 and 540.5, and a bridge
+rail ends 1.35 m beside the lane at km 396.1. Two were there before the line
 moved. The clearance check looks at every metre and can step over them.
 
 ## Structures on the mapped line (G03)
