@@ -122,6 +122,7 @@ class Draw {
     const width=(b-a)/cols,height=(top-y)/rows;
     if(width<1.1||height<1.6)return;
     const door=entrance(o.layer),trim:Skin={clad:CLAD.plain,tint:door?TRIM_DARK:TRIM_LIGHT};
+    if(pack4.buildings==="c"&&!door)return;
     const block=(l:number,r:number,low:number,high:number,depth:number)=>{
       if(pack4.buildings!=='b'){this.ledge(this.trim,e,l,r,depth,low,high,trim);return;}
       let data=blocks.get(this.trim);

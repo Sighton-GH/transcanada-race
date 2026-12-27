@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 /**
  * The one material every building is drawn with, and its meshes. Walls, roofs, windows, doors and
@@ -40,6 +41,7 @@ float grime=texture(facadeCladding,vec3(vFacadeCoords.xy*.37,${CLAD.grime}.)).r-
 float litClass=floor(codes.w/16.),variants=codes.w-16.*litClass;vec3 cell=vec3(floor(vFacadeCoords.zw)+1.,codes.z+1.);
 float pick=facadeHash(cell),first=codes.y+floor(pick*variants*.999);vec4 part=texture(facadeOpenings,vec3(vFacadeCoords.zw,first));
 float cover=min(1.,part.a*1.99),glass=clamp(part.a*2.-1.,0.,1.);
+${pack4.buildings==='c'?'vec4 recess=texture(facadeOpenings,vec3(vFacadeCoords.zw+vec2(.031,.044),first));part.rgb*=1.-.47*glass*(1.-smoothstep(.52,.87,recess.a));':''}
 float darkFrames=codes.y<7.&&codes.z>178.?.34:1.;part.rgb*=mix(darkFrames,1.,glass);
 vec3 wall=clad.rgb*mix(vec3(.9),vFacadeTint.rgb,clad.a)*(1.+grime*.34);
 facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*vFacadeTint.a;
@@ -63,6 +65,7 @@ let clad=textureSample(facadeCladding,facadeCladdingSampler,coords.xy,i32(codes.
 let grime=textureSample(facadeCladding,facadeCladdingSampler,coords.xy*.37,${CLAD.grime}).r-.5;
 let litClass=floor(codes.w/16.);let variants=codes.w-16.*litClass;let cell=vec3f(floor(coords.zw)+1.,codes.z+1.);
 let first=codes.y+floor(facadeHash(cell)*variants*.999);var part=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw,i32(first));
+${pack4.buildings==='c'?'let recess=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw+vec2f(.031,.044),i32(first));part=vec4f(part.rgb*(1.-.47*smoothstep(.52,.87,part.a)*(1.-smoothstep(.52,.87,recess.a))),part.a);':''}
 let cover=min(1.,part.a*1.99);let glass=clamp(part.a*2.-1.,0.,1.);
 let darkFrames=select(1.,.34,codes.y<7.&&codes.z>178.);part=vec4f(part.rgb*mix(darkFrames,1.,glass),part.a);
 let wall=clad.rgb*mix(vec3f(.9),wallTint.rgb,clad.a)*(1.+grime*.34);
