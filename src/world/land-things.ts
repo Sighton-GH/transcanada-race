@@ -13,6 +13,7 @@ import type { LandUse } from './land-use';
 import { DISTRIBUTION_KV, poleLines, powerLine, walk, type HighwayPole } from './land-wires';
 import type { Clearing, LowWire, RailDeck } from './clear-of-pavement';
 import { barriers, roadFences, type RoadFencePoint } from './land-barriers';
+import { layStreetBridges } from './land-bridges';
 import { layTracks, type RailPiece } from './land-rails';
 import { placeAnimals } from './wildlife';
 import type { SurfaceSampler } from './surface-sampler';
@@ -257,6 +258,7 @@ export function buildThings(input: ThingsInput): LandThings {
   poleLines(input, out, ground);
   barriers(input, out, ground); roadFences(input, out, ground);
   layTracks(input, out, ground, rails);
+  layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
   input.own?.(out);
   return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), rails, animals: placeAnimals(input, ground) };

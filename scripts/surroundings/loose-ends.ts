@@ -52,7 +52,10 @@ export function mapEnds(route: WorldRoute, mapped: Iterable<LandCell>, roads: re
 /** Every loose end within `reach` of the middle of the highway. `place` moves a mapped place beside the drawn highway. */
 export function looseEnds(route: WorldRoute, drawn: Iterable<LandCell>, ends: readonly XZ[], place: (at: XZ) => XZ, reach = 380): LooseEnd[] {
   const stations = new Stations(route), net = new Net(), walks = new Net(), out: LooseEnd[] = [], tips: Array<{ e: XZ; inner: XZ; half: number; owner: unknown; what: LooseEnd['what']; id: string; paint: LooseEnd['paint'] }> = [];
-  for (const s of streetsOf(drawn)) { net.add(s.line, s.half, s); for (const [e, inner] of [[s.line[0]!, s.line[1]!], [s.line.at(-1)!, s.line.at(-2)!]] as const) tips.push({ e, inner, half: s.half, owner: s, what: 'street', id: '', paint: s.paint }); }
+  const cells = [...drawn];
+  for (const s of streetsOf(cells)) { net.add(s.line, s.half, s); for (const [e, inner] of [[s.line[0]!, s.line[1]!], [s.line.at(-1)!, s.line.at(-2)!]] as const) tips.push({ e, inner, half: s.half, owner: s, what: 'street', id: '', paint: s.paint }); }
+  // A street goes on over its bridge.
+  for (const cell of cells) for (const [half, gravel, flat] of cell.bridges ?? []) { const line = unpack(flat, cell.i * LAND_CELL_M, cell.j * LAND_CELL_M), own = { line }; net.add(line, half / 10, own); for (const [e, inner] of [[line[0]!, line[1]!], [line.at(-1)!, line.at(-2)!]] as const) tips.push({ e, inner, half: half / 10, owner: own, what: 'street', id: '', paint: [STREETS.minor, half / 10, gravel] }); }
   for (const plan of linkPlans(route)) for (const l of plan.links) {
     if (l.spec.kind === 'path') walks.add(l.rows.map(r => [r.x, r.z]), 1, l);
     if (l.spec.kind !== 'road' && l.spec.kind !== 'ramp') continue;

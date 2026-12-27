@@ -126,6 +126,8 @@ const NOSE_GAP_M = 2.5;
 const HOST_END_M = 60;
 const FIT_FULL_M = 70, FIT_REACH_M = 320;
 const ROW_M = 5;
+/** A short road may climb this steeply out from under the highway before the road that it comes up to is lowered for it. */
+const DIVE_GRADE = .11;
 const MAX_GRADE: Record<LinkKind, number> = { ramp: .07, road: .065, path: .1, rail: .02 };
 /** Clear height over a road, and the depth of a link's own deck. */
 export const LINK_CLEARANCE_M = 5.2;
@@ -750,6 +752,17 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       const p = e.path[atStart ? 0 : e.path.length - 1]!, free = e.rows.filter(r => !r.beside).length * ROW_M, side = end.carriageway === 'with' ? 1 : -1 as 1 | -1, y = highwaySide(route, end.noseM, side).height, give = Math.max(.3, (free - 12) * MAX_GRADE.ramp * .9);
       let best = Infinity, u = 0; d.path.forEach((q, k) => { const l = flatM(q.x - p.x, q.z - p.z); if (l < best) { best = l; u = d.us[k]!; } });
       if (best < 20) reachable.push({ from: u, to: u, min: y - give, max: y + give });
+    }
+    // The roads still to come that dive under the highway a short way from here: this one lies as low as it takes for them to climb up to it.
+    if (kind === 'road') for (const e of drafts) {
+      if (e === d || done.has(e.spec.id) || e.spec.kind !== 'road') continue;
+      for (const [id, atStart] of [[e.spec.startsOn, true], [e.spec.endsOn, false]] as const) {
+        if (id !== d.spec.id) continue;
+        const total = e.us.at(-1)!, p = e.path[atStart ? 0 : e.path.length - 1]!, passes = highwayCrossings(route, e).filter(c => highwayBridgeAt(route, c.s) && !e.bridges.some(([a, b]) => b > c.from && a < c.to)); if (!passes.length) continue;
+        const pass = passes.reduce((a, b) => (atStart ? b.from < a.from : b.to > a.to) ? b : a), free = atStart ? pass.from : total - pass.to, under = Math.min(...[-25, 0, 25].map(o => route.sample(Math.max(0, Math.min(route.length, pass.s + o))).y)) + ROAD_SURFACE_RISE_M - HIGHWAY_DECK_M - LINK_CLEARANCE_M;
+        let best = Infinity, u = 0; d.path.forEach((q, k) => { const l = flatM(q.x - p.x, q.z - p.z); if (l < best) { best = l; u = d.us[k]!; } });
+        if (best < 14) reachable.push({ from: u, to: u, max: under + Math.max(1, (free - 8) * DIVE_GRADE) });
+      }
     }
     // Two roads that share pavement without one bridging the other are one surface there.
     const shared: HeightRule[] = [], bridged = (id: string, u: number) => crossings.some(c => (c.a === d && c.b.spec.id === id && Math.abs(c.ua - u) < 24) || (c.b === d && c.a.spec.id === id && Math.abs(c.ub - u) < 24));

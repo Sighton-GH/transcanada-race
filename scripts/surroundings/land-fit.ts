@@ -19,7 +19,7 @@ import { looseEnds, mapEnds } from './loose-ends';
 export interface MappedRoad { id: number; tags: Readonly<Record<string, string>>; points: ReadonlyArray<readonly [number, number, number]> }
 type XZ = readonly [number, number];
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
-export interface FitCounts { moved: number; most: number; hidden: number; added: number; joined: number; pieces: number }
+export interface FitCounts { moved: number; most: number; hidden: number; added: number; joined: number; pieces: number; bridges: number }
 
 /** What the land's own shape decides stays where it is. */
 const FIXED: ReadonlySet<number> = new Set([LAND.water, LAND.wetland, LAND.sand, LAND.rock, LAND.glacier]);
@@ -124,7 +124,7 @@ const area = (p: readonly XZ[]) => { let a = 0; for (let i = 0; i < p.length; i+
 
 /** One section's land cells as mapped, turned into those the game reads. */
 export function fitLand(route: WorldRoute, mapped: Readonly<Record<string, LandCell>>, roads: readonly MappedRoad[], cut: { clamp: Clamp; clipLine: ClipLine }): { cells: Record<string, LandCell>; counts: FitCounts } {
-  const fit = new LandFit(route), counts: FitCounts = { moved: 0, most: 0, hidden: 0, added: 0, joined: 0, pieces: 0 }, out: Record<string, Mutable<LandCell>> = {};
+  const fit = new LandFit(route), counts: FitCounts = { moved: 0, most: 0, hidden: 0, added: 0, joined: 0, pieces: 0, bridges: 0 }, out: Record<string, Mutable<LandCell>> = {};
   // Highway 1 itself is drawn from the game's own road, whichever line it is mapped on: here it is painted nowhere.
   const highway = new Map<string, Array<readonly [XZ, XZ]>>(), hw = (v: number) => Math.floor(v / 60);
   for (const road of roads) if (isHighway1(road.tags)) {
@@ -189,8 +189,17 @@ export function fitLand(route: WorldRoute, mapped: Readonly<Record<string, LandC
   const water = Object.values(mapped).flatMap(cell => cell.land.filter(l => l[0] === LAND.water).map(l => { const rings = l[1].map(o => unpack(o, cell.i * LAND_CELL_M, cell.j * LAND_CELL_M)), xs = rings.flat().map(p => p[0]), zs = rings.flat().map(p => p[1]); return { rings, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }; }));
   const wet = ([x, z]: XZ) => water.some(w =>
     x >= w.x0 && x <= w.x1 && z >= w.z0 && z <= w.z1 && wetRow(w.rings, x, z));
+  // Streets that the map carries over a river: their bridge is drawn from bank to bank (src/world/land-bridges.ts), whole, in the cell of its middle.
+  const carried = new Set<MappedRoad>();
+  for (const { ways, line, width } of streetBridges(roads.filter(r => paintedRoad(r.tags)), r => { const p = r.points[r.points.length >> 1]!, q = route.frame.toLocal({ lat: p[0], lon: p[1], height: 0 }), at = fit.near([q.x, q.z]); if (at === null) return null; const height = route.sample(at).height; return r.points.map(([lat, lon]) => { const p = route.frame.toLocal({ lat, lon, height }); return fit.place([p.x, p.z]); }); })) {
+    const p = dense(line, 4); let longest = 0, now = 0; for (const q of p) { now = wet(q) ? now + 4 : 0; longest = Math.max(longest, now); }
+    // Not what is painted or built already, nor what crosses the highway: that is the game's own.
+    const free = fit.painted(p); if (longest < CULVERT_M || free.length !== 1 || lengthOf(free[0]!) < lengthOf(p) - 12 || p.filter((q, i) => { const a = p[Math.max(0, i - 1)]!, b = p[Math.min(p.length - 1, i + 1)]!, l = hypot(b[0] - a[0], b[1] - a[1]) || 1; return known(q, (b[0] - a[0]) / l, (b[1] - a[1]) / l); }).length > p.length / 3) continue;
+    const l = thin(p), middle = p[p.length >> 1]!, i = Math.floor(middle[0] / LAND_CELL_M), j = Math.floor(middle[1] / LAND_CELL_M), cell = out[`${i},${j}`]; if (!cell) continue;
+    ways.forEach(w => carried.add(w)); counts.bridges++; know(l); (cell.bridges ??= [] as unknown as NonNullable<LandCell['bridges']>); (cell.bridges as unknown[]).push([Math.round(width.half * 10), width.gravel, pack(l, i * LAND_CELL_M, j * LAND_CELL_M)]);
+  }
   for (const road of roads) {
-    const width = paintedRoad(road.tags); if (!width) continue;
+    const width = paintedRoad(road.tags); if (!width || carried.has(road)) continue;
     const line = road.points.map(([lat, lon]): XZ => { const p = route.frame.toLocal({ lat, lon, height: 0 }); return [p.x, p.z]; }), middle = line[line.length >> 1]!, at = fit.near(middle); if (at === null) continue;
     const height = route.sample(at).height, placed = road.points.map(([lat, lon]) => { const p = route.frame.toLocal({ lat, lon, height }); return fit.place([p.x, p.z]); });
     for (const part of fit.painted(placed)) {
@@ -261,6 +270,20 @@ export function fitLand(route: WorldRoute, mapped: Readonly<Record<string, LandC
 }
 export const isHighway1 = (t: Readonly<Record<string, string>>) => /^(motorway|trunk|primary)$/.test(t.highway ?? '') && (t.ref ?? '').split(/[;,/]/).some(r => /^(TCH |BC |AB )?1$/.test(r.trim()));
 /** How a mapped road is painted, or null for what is not: the highway, paths, tunnels, and roads not built yet. */
+/** Mapped bridges of streets, those in several pieces end to end as one line. */
+function streetBridges(roads: readonly MappedRoad[], lineOf: (road: MappedRoad) => XZ[] | null): Array<{ ways: MappedRoad[]; line: XZ[]; width: NonNullable<ReturnType<typeof paintedRoad>> }> {
+  const left = roads.filter(r => r.tags.bridge && r.tags.bridge !== 'no').map(way => ({ way, line: lineOf(way) })).filter((r): r is { way: MappedRoad; line: XZ[] } => !!r.line && r.line.length > 1), out: ReturnType<typeof streetBridges> = [];
+  const same = (a: XZ, b: XZ) => hypot(a[0] - b[0], a[1] - b[1]) < 1;
+  while (left.length) {
+    const first = left.shift()!, ways = [first.way]; let line = first.line;
+    for (let k = 0; k < left.length;) {
+      const next = left[k]!.line, back = [...next].reverse(), joined = same(line.at(-1)!, next[0]!) ? [...line, ...next.slice(1)] : same(line.at(-1)!, back[0]!) ? [...line, ...back.slice(1)] : same(line[0]!, next.at(-1)!) ? [...next, ...line.slice(1)] : same(line[0]!, back.at(-1)!) ? [...back, ...line.slice(1)] : null;
+      if (!joined) { k++; continue; } line = joined; ways.push(left[k]!.way); left.splice(k, 1); k = 0;
+    }
+    const widths = ways.map(w => paintedRoad(w.tags)!); out.push({ ways, line, width: widths.reduce((a, b) => b.half < a.half ? b : a) });
+  }
+  return out;
+}
 export function paintedRoad(t: Readonly<Record<string, string>>): { kind: number; half: number; gravel: number } | null {
   const h = t.highway ?? '', link = h.endsWith('_link'), cls = h.replace('_link', ''); if (t.tunnel && t.tunnel !== 'no' || t.railway) return null;
   if (isHighway1(t)) return null;
