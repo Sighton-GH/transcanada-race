@@ -5,7 +5,7 @@ import { PhysicsWorld } from '../src/app/physics-world';
 import type { SolidTrunk } from '../src/app/tree-colliders';
 import { trunkFor, type PlacedTree } from '../src/render/roadside-trees';
 import { TREE_SPECIES, type TreeSpecies } from '../src/world/vegetation-spec';
-import { createVehicleState, IDLE_INPUT, VEHICLE_FIXED_DT } from '../src/vehicles';
+import { createVehicleState, getVehicleDefinition, IDLE_INPUT, VEHICLE_FIXED_DT } from '../src/vehicles';
 import type { VehicleInput } from '../src/vehicles';
 
 // G06/G08 (synthetic fixtures): roadside trees are solid. A car driven into a trunk records a
@@ -239,4 +239,14 @@ it('promotes remote sign supports and restores a mid-fall panel',async()=>{
  expect(updates).toBeGreaterThan(0);
  expect(w.getAgent('patrol')!.state.damage.body).toBeGreaterThan(0);
  stop();w.trees.resetPosts();expect(face).toEqual(original);
+});
+it.each([['light','boreal-absolut'],['heavy','aurora-e']] as const)('felling a tree harms a %s car no less for coming faster, and a sapling hardly at all',async(_,carId)=>{
+ const harm=async(kmh:number,radiusM:number,heightM:number)=>{
+  const def=getVehicleDefinition(carId),state=createVehicleState(carId,{x:0,y:def.cogHeightM+.05,z:0});state.speedMps=kmh/3.6;
+  const w=await PhysicsWorld.create({positions:new Float32Array([-100,0,-100,100,0,-100,-100,0,100,100,0,100]),indices:new Uint32Array([0,2,1,1,2,3])},null,state);
+  try{w.trees.addTile('row',[{x:0,y:0,z:10,radiusM,heightM:6,fullHeightM:heightM,speciesIndex:0}]);for(let i=0;i<120&&!w.trees.down.size;i++)w.step(IDLE_INPUT);expect(w.trees.down.size).toBe(1);return state.damage.structure;}finally{w.dispose();}
+ };
+ const fast=[];for(const kmh of [120,200,350])fast.push(await harm(kmh,.18,12));
+ expect(Math.min(...fast)).toBeGreaterThan(.02);expect(fast[2]!).toBeGreaterThan(fast[0]!*.8);expect(Math.max(...fast)).toBeLessThan(.2);
+ expect(await harm(200,.06,6)).toBeLessThan(.01);
 });

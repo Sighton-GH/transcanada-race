@@ -66,12 +66,15 @@ const OWN = { aheadM: 200, behindM: 120, meetS: 2 }, ACROSS = { aheadM: 80, behi
 const SPARE = 1.2;
 /** How far past the end of a divided stretch it may still be on its way into its lane, metres. A drift of its lane elsewhere, as beside a passing lane, is no crossing. */
 const COMES_OUT_M = [20, 60, 100, 150, 200];
-/** An oncoming vehicle where a two-way road opens into a divided one, or within 40 m of there, or not yet in its lane beyond. The road drawn there has no way across for it. */
+/** Whether the way across there has no road to stand on: a tunnel on the way has no bore drawn for it. Such a vehicle goes without a body. */
+export function noWayAcross(route: WorldRoute, progressM: number, direction: 1 | -1): boolean {
+  if (direction > 0 || !twoWayGraph(route, progressM) || route.dividedShare(progressM) <= 0) return false;
+  return ![0, 40].every(m => route.hasOppositeCarriageway(Math.max(0, progressM - m)) || route.undividedAt(Math.max(0, progressM - m)));
+}
+/** An oncoming vehicle where a two-way road opens into a divided one, or within 40 m of there, or not yet in its lane beyond: it moves over faster than for a change of lane. */
 export function crossesOver(route: WorldRoute, progressM: number, direction: 1 | -1, asideM: number): boolean {
   if (direction > 0 || !twoWayGraph(route, progressM)) return false;
-  const share = route.dividedShare(progressM);
-  // A tunnel on the way has no bore drawn for it.
-  if (share > 0 && ![0, 40].every(m => route.hasOppositeCarriageway(Math.max(0, progressM - m)) || route.undividedAt(Math.max(0, progressM - m)))) return true;
+  const share = route.dividedShare(progressM); if (noWayAcross(route, progressM, direction)) return true;
   return share > 0 && (share < 1 || asideM > .4) || share === 0 && (asideM > .4 && COMES_OUT_M.some(m => route.dividedShare(Math.min(route.length, progressM + m)) > 0) || route.dividedShare(Math.max(0, progressM - 40)) > 0) || share === 1 && route.dividedShare(Math.max(0, progressM - 40)) < 1;
 }
 export interface NearCar { progressM: number; lateralM: number; speedMps: number }

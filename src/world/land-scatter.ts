@@ -236,7 +236,8 @@ function plantRows(input: ScatterInput, cards: CardBuilder, ground: (x: number, 
     if (done.has(key)) continue; done.add(key);
     const mx = (i + .5) * ROW_CARD_M * c - (j + .5) * ROW_CARD_M * s, mz = (i + .5) * ROW_CARD_M * s + (j + .5) * ROW_CARD_M * c, away = input.beyondVerge(mx, mz);
     if (away === null || away < 6 || away > ROW_REACH_M) continue;
-    const same = (x: number, z: number): Field | null => { const f = use.field(x, z); return f && f.id === field.id && f.edgeM > 2.5 ? f : null; };
+    // A field on the map can reach under a river; nothing is sown there.
+    const same = (x: number, z: number): Field | null => { const f = use.field(x, z); return f && f.id === field.id && f.edgeM > 2.5 && use.at(x, z) !== LAND.water ? f : null; };
     const every = look.stepM * (away > 70 ? 2 : 1);
     for (let v = Math.ceil(j * ROW_CARD_M / every) * every; v < (j + 1) * ROW_CARD_M; v += every) {
       const end = (u: number) => ({ x: u * c - v * s, z: u * s + v * c }), p = end(i * ROW_CARD_M), q = end((i + 1) * ROW_CARD_M);

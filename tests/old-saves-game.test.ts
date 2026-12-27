@@ -42,6 +42,20 @@ async function driveOn(seconds = 4) {
   expect(game.mode, game.pauseReason).toBe('driving'); expect(wheels()).toBeGreaterThanOrEqual(3); return game.campaign.progressM - from;
 }
 
+it.each(saves.filter(name => name.includes('chase')))('takes up the chase in %s where it was, and drives it on for most of a minute', async name => {
+  const text = gunzipSync(readFileSync(`${FOLDER}/${name}`)).toString(), old = JSON.parse(text).snapshot.campaign;
+  if (game.mode === 'driving') await game.action('pause'); if (game.mode !== 'menu') await game.action('home');
+  document.querySelector<HTMLElement>('[data-action="saves"]')!.click(); await choose('import-save', text, 'save.json'); expect(game.mode, game.pauseReason).toBe('driving');
+  const { campaign: c } = game, called = () => c.pursuit.requestedGroundUnits as number, police = () => c.worldActors.ground.filter((a: any) => a.kind === 'police');
+  expect(c.pursuit).toEqual(old.pursuit); expect(called()).toBeGreaterThan(0); expect(police().map((a: any) => a.id)).toEqual(old.worldActors.ground.filter((a: any) => a.kind === 'police').map((a: any) => a.id));
+  // As the page does, with the road ahead loaded as far as it is drawn: the units need it as much as the player.
+  game.renderer.viewDistanceM = 3000; const from = c.progressM; let most = 0, near = Infinity, first = Infinity; const lane = place().lateral; driver(game, 30, () => lane, undefined, true);
+  await drive(game, 120 * 45, () => { for (const a of police()) if (a.status === 'responding') { near = Math.min(near, Math.abs(a.progressM - c.progressM)); } if (first === Infinity) first = near; most = Math.max(most, police().length); });
+  expect(game.mode, game.pauseReason).toBe('driving'); expect(c.progressM - from).toBeGreaterThan(600); expect(most).toBeGreaterThan(0); expect(near).toBeLessThan(Math.max(200, first - 250));
+  // No police car the player could see was taken off the road again (ordinary traffic left behind is).
+  expect(game.physicalAgents.events.filter((e: any) => e.kind === 'demoted' && e.id.startsWith('police-') && e.separationM < 690)).toEqual([]); expect(made.errors).toEqual([]); delete game.renderer.viewDistanceM;
+}, 90_000);
+
 it.each(saves)('opens %s and drives on with everything in it', async name => {
   const text = gunzipSync(readFileSync(`${FOLDER}/${name}`)).toString(), old = JSON.parse(text).snapshot;
   if (game.mode === 'driving') await game.action('pause'); if (game.mode !== 'menu') await game.action('home');

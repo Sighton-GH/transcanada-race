@@ -1,0 +1,112 @@
+# Once a week, and by hand: what takes too long for every push. The whole route driven end to end, every roadside scene,
+# the higher graphics levels, and Firefox and Safari's engine. Nothing here holds up a push (docs/plans/tests-and-checks.md).
+name: Weekly long checks
+on:
+  schedule:
+    - cron: '23 9 * * 0'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: weekly-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  # Other traffic, roadworks and crash scenes every week; the number is in the log, to do the same drive again.
+  TCR_SEED: ${{ github.run_number }}
+jobs:
+  whole-route:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        span: ['0:120000', '120000:240000', '240000:360000', '360000:480000', '480000:600000', '600000:720000', '720000:840000', '840000:960000']
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install exact dependencies
+        run: npm ci
+      - name: Drive this part of the route by itself
+        env:
+          TCR_WHOLE_ROUTE: ${{ matrix.span }}
+        run: npx vitest run tests/whole-route.test.ts
+  scenes:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install exact dependencies
+        run: npm ci
+      - name: Drive past every roadwork and crash scene of this week's number
+        env:
+          SCENE_IDS: all
+        run: SCENE_SEED=$TCR_SEED npx vitest run tests/streamed-scenes.test.ts
+  levels:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        level: [Medium, High, Ultra, Extreme]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install exact dependencies
+        run: npm ci
+      - name: Build the game
+        run: npm run build
+      - name: Install actual browser
+        run: npx playwright install --with-deps chromium
+      - name: Start and drive at this graphics level
+        env:
+          TCR_LEVELS: ${{ matrix.level }}
+        run: npx playwright test --project=chromium tests/browser/levels.spec.ts
+      - name: Record bounded exact-build evidence in logs
+        if: always()
+        run: node scripts/ci-evidence.mjs
+  other-browsers:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Install exact dependencies
+        run: npm ci
+      - name: Build the game
+        run: npm run build
+      - name: Install this browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Menus, map, driving, saving and reloading in this browser
+        run: npx playwright test --project=${{ matrix.browser }} tests/browser/game.spec.ts tests/browser/menu-layout.spec.ts tests/browser/hud-layout.spec.ts tests/browser/highway-map.spec.ts
+      - name: Record bounded exact-build evidence in logs
+        if: always()
+        run: node scripts/ci-evidence.mjs

@@ -1,6 +1,8 @@
 import type { RouteFollowerObstacle as Car } from './physical-agents';
 import type { OffenceKind } from '../race/types';
 
+/** Seconds out of a closed lane before going into one counts anew. */
+const CLOSED_LANE_AGAIN_S = 10;
 /** Compare actual motion over a short interval. Do not infer a cut-off simply
  * because somebody is following too closely. */
 export class DrivingEvents {
@@ -8,15 +10,16 @@ export class DrivingEvents {
   private nextS = 0;
   private following = '';
   private sinceS = 0;
-  private closed = false;
+  /** When the player was last in a closed lane: out past a cone and back in at once is the same offence. */
+  private closedAtS = -Infinity;
   private cooldownS = 0;
 
   sample(now: number, cars: readonly Car[], closed: boolean, outside: boolean): OffenceKind | undefined {
     if (now < this.nextS) return;
     this.nextS = now + .1;
     const p = cars[0]!, before = this.previous.get(p.id);
-    let event: OffenceKind | undefined = closed && !this.closed && p.speedMps > 3 ? 'closed-lane' : undefined;
-    this.closed = closed;
+    let event: OffenceKind | undefined = closed && now - this.closedAtS > CLOSED_LANE_AGAIN_S && p.speedMps > 3 ? 'closed-lane' : undefined;
+    if (closed) this.closedAtS = now;
     let following = '';
     for (const a of cars) {
       if (a === p || a.standOffM !== undefined || a.direction !== 1) continue;

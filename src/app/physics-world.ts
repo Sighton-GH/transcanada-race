@@ -6,7 +6,8 @@ import { suspensionCompressionVelocity } from '../vehicles/suspension';
 import { RolloverWatch } from './rollover-watch';
 import { applyCollision, getVehicleDefinition, GRAVITY, helpedDefinition, IDLE_INPUT, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT, WHEEL_IDS } from '../vehicles';
 import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleInput, VehicleState, VehicleTelemetry, WheelContact, WheelId } from '../vehicles';
-import { BELT_GROUPS, BODY_GROUPS, CAR_GROUPS, FLOOR_GROUPS, GROUND_GROUPS, ON_ROAD_GROUPS, SOLID_GROUPS, STEEP_GROUPS, TreeColliderField, WHEEL_RAY_GROUPS } from './tree-colliders';
+import { TruckBody } from './truck-body';
+import { BELT_GROUPS, BODY_GROUPS, CAR_GROUPS, FLOOR_GROUPS, GROUND_GROUPS, ON_ROAD_GROUPS, PLAYER_CAR_GROUPS, SOLID_GROUPS, STEEP_GROUPS, TreeColliderField, WHEEL_RAY_GROUPS } from './tree-colliders';
 import { LandSolidField, type PlanOfCar } from './land-solids';
 
 /** Compare motion into the contact plane. A stationary car cannot ram anyone.
@@ -196,6 +197,8 @@ export class PhysicsWorld {
   readonly trees: TreeColliderField;
   /** The rest of the forest, farther buildings and other things on the land beside the road (land-solids.ts). */
   readonly land: LandSolidField;
+  /** The refuelling truck beside the player (truck-body.ts). */
+  readonly truck: TruckBody;
   /** Player impacts against tree trunks. */
   treeImpactCount = 0;
 
@@ -217,6 +220,7 @@ export class PhysicsWorld {
     this.events = new RAPIER.EventQueue(true);
     this.trees = new TreeColliderField(this.world, this.origin);
     this.land = new LandSolidField(this.world, this.origin);
+    this.truck = new TruckBody(this.world, this.origin);
   }
 
   /**
@@ -368,7 +372,7 @@ export class PhysicsWorld {
     const round = def.heightM * FLOOR_ROUND, runner = () => RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - round, round).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(FLOOR_GROUPS);
     const colliders = [
       listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.455, def.heightM * 0.20, def.lengthM * 0.46).setTranslation(0, def.heightM * 0.40 - def.cogHeightM, 0).setCollisionGroups(player ? BODY_GROUPS : CAR_GROUPS)),
-      listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.28, def.heightM * 0.22, def.lengthM * 0.17).setTranslation(0, def.heightM * 0.76 - def.cogHeightM, -0.03).setCollisionGroups(CAR_GROUPS)),
+      listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.28, def.heightM * 0.22, def.lengthM * 0.17).setTranslation(0, def.heightM * 0.76 - def.cogHeightM, -0.03).setCollisionGroups(player ? PLAYER_CAR_GROUPS : CAR_GROUPS)),
       ...(player ? [-1, 1] : []).map(side => listen(RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - def.heightM * BELT_ROUND, def.heightM * BELT_ROUND).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(BELT_GROUPS)
         .setTranslation(side * (def.widthM * 0.455 - def.heightM * BELT_ROUND), def.heightM * BELT_AT - def.cogHeightM, 0), .12)),
       ...(player ? [-1, 1] : []).map(side => listen(runner().setTranslation(side * (def.widthM * 0.455 - round), def.heightM * 0.20 + round - def.cogHeightM, 0), .12)),
@@ -526,12 +530,12 @@ export class PhysicsWorld {
     });
     for(const a of this.agents.values())if(!a.coasting){
       const strike=this.trees.strike(a.state,a.body,dt)??this.land.strike(a.state,a.body,dt);
-      if(strike)applyCollision(a.state,{deltaVMps:strike.deltaVMps,side:'front'});
+      if(strike)applyCollision(a.state,{deltaVMps:strike.harmMps,side:'front'});
     }
     const broken=this.trees.strike(this.state,this.body,dt)??this.land.strike(this.state,this.body,dt);
     if(broken){
-      const {tree,deltaVMps}=broken,side='front';
-      const totalled=applyCollision(this.state,{deltaVMps,side});
+      const {tree,deltaVMps,harmMps}=broken,side='front';
+      const totalled=applyCollision(this.state,{deltaVMps:harmMps,side});
       this.lastImpact={deltaVMps,side,tree,elapsedS:this.state.elapsedS,position:{...this.state.position},otherActorId:null,...(totalled?{totalled}:{})};
       this.impactCount++;this.treeImpactCount++;this.peakImpactDeltaVMps=Math.max(deltaVMps,this.peakImpactDeltaVMps);
     }

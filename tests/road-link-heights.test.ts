@@ -45,6 +45,19 @@ describe('heights of every mapped link', () => {
     expect(steep).toEqual([]);
   }, 120_000);
 
+  it('has no edge on a side road that throws a car off it, also where one climbs out from under the highway to a road beside it', async () => {
+    const sharp: string[] = [];
+    await everyLink((_route, link, offsetM) => {
+      if (link.spec.kind !== 'road' && link.spec.kind !== 'ramp') return; const { rows } = link;
+      for (let i = 1; i < rows.length - 1; i++) {
+        const a = rows[i]!.u - rows[i - 1]!.u, b = rows[i + 1]!.u - rows[i]!.u; if (a < 1 || b < 1) continue;
+        const edge = (rows[i]!.y - rows[i - 1]!.y) / a - (rows[i + 1]!.y - rows[i]!.y) / b; if (edge > .2) sharp.push(`${link.spec.id} at ${(rows[i]!.s + offsetM).toFixed(0)}: ${edge.toFixed(2)}`);
+      }
+    });
+    // Before 27 December 2026 there were five: Broderick Creek Frontage Road, and Salmon River Road between its two roundabouts.
+    expect(sharp).toEqual([]);
+  }, 120_000);
+
   it('leaves a road on the ground under the Port Mann Bridge down there', async () => {
     let seen = 0; const up: string[] = [], original: number[] = [];
     await everyLink((route, link, offsetM) => {

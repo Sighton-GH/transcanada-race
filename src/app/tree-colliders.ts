@@ -33,9 +33,11 @@ export const TREE_COLLISION_GROUPS = 0x0002_ffff;
 /** What a car drives on; its steep faces; what stands in the way. */
 export const GROUND_GROUPS = 0x0004_ffff, STEEP_GROUPS = 0x0010_ffff, SOLID_GROUPS = 0x0001_ffff;
 /** The player's body, which leaves the ground to its rounded floor and its belt (physics-world.ts), and the body of a car on the pavement, where there is no steep ground to meet. */
-export const BODY_GROUPS = 0x0081_ffeb, FLOOR_GROUPS = 0x0008_0004, BELT_GROUPS = 0x0008_0010, ON_ROAD_GROUPS = 0x0081_ffef;
+export const BODY_GROUPS = 0x0181_ffeb, FLOOR_GROUPS = 0x0008_0004, BELT_GROUPS = 0x0008_0010, ON_ROAD_GROUPS = 0x0081_ffef;
 /** Any other part of a car: solid like a wall, and besides that a car, the only thing that parked props give way to. */
 export const CAR_GROUPS = 0x0081_ffff;
+/** The same part of the player's car, and the refuelling truck, which only the player's car can touch (truck-body.ts). */
+export const PLAYER_CAR_GROUPS = 0x0181_ffff, TRUCK_GROUPS = 0x0200_0100;
 /** What lies on the road in roadworks and crash scenes. It rests on no ground of its own (scene-body.ts holds it to the road), and untouched props may overlap: only a car or a sliding one moves them. A fixture is seen by the wheels too, until it moves. */
 export const PROP_RESTING_GROUPS = 0x0020_00c0, PROP_SLIDING_GROUPS = 0x0040_00e0, PROP_FIXTURE_GROUPS = 0x0021_00c1;
 /** Wheel rays see the ground and every default collider, but not trees or faces too steep to stand on. */
@@ -212,7 +214,7 @@ export class TreeColliderField {
           }
           // A bumper can meet two adjacent posts on the same tick. Leave
           // neither as a second, rigid impact for the contact solver.
-          if(impact)impact.deltaVMps+=hit.deltaVMps;else impact=hit;
+          if(impact){impact.deltaVMps+=hit.deltaVMps;impact.harmMps+=hit.harmMps;}else impact=hit;
         }
       }
     return impact;

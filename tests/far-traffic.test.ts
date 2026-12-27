@@ -79,23 +79,25 @@ it('goes round the corners of a surveyed road without a step, at its own speed, 
   }
 });
 it('keeps oncoming traffic on its own carriageway where a two-way road is divided for a while', async () => {
-  const { game } = await started(); let beyond = 0, crossed = 0; const wrong = new Set<string>(), hurt = new Set<string>(), sideOf = new Map<string, number>();
-  // The divided stretches west and east of Kamloops, and Golden: into one, and out of one.
-  for (const [km, speed] of [[432.89, 25], [540.5, 25], [801.9, 25]] as const) {
+  const { game } = await started(); let beyond = 0, crossed = 0, met = 0; const wrong = new Set<string>(), hurt = new Set<string>(), ghosts = new Set<string>(), sideOf = new Map<string, number>();
+  // The divided stretches west and east of Kamloops, and Golden: into one, and out of one. At km 584.6 the median is narrow: its inner lane lies 7.5 m out.
+  for (const [km, speed] of [[432.89, 25], [540.5, 25], [801.9, 25], [584.5, 25]] as const) {
     await placeAt(game, km * 1000, { speed, rivalGapM: 9000, seed: 7 }); game.promoteGrid(); driver(game, speed, () => 1.8, undefined, true); sideOf.clear();
     await drive(game, 120 * 30, i => {
       if (i % 12) return;
       for (const actor of game.campaign.worldActors.ground) {
         const { direction, progressM, vehicle } = actor; if (direction > 0 || !game.physicalAgents.states.has(actor.id)) continue;
         const share = game.route.dividedShare(progressM), at = game.route.project(vehicle.position.x, vehicle.position.z, progressM, 60).lateral;
+        // The player can touch it on its way across too: there is one pavement between the two roads.
+        if (share > 0 && share < 1 && Math.abs(progressM - game.campaign.progressM) < 50 && game.physicalAgents.coasters.has(actor.id)) ghosts.add(`${km} ${actor.id} at ${progressM.toFixed(0)}`); if (share > 0 && share < 1 && Math.abs(progressM - game.campaign.progressM) < 50) met++;
         if (vehicle.damage.structure > .01) hurt.add(`${km} ${actor.id} at ${progressM.toFixed(0)}`);
-        if (share === 1 && progressM > 0) { if (at > -9) wrong.add(`${km} ${actor.id} ${at.toFixed(1)} at ${progressM.toFixed(0)}`); else beyond++; } else if (share === 0 && at < -4 && game.route.dividedShare(progressM + 60) === 0) wrong.add(`${km} ${actor.id} ${at.toFixed(1)} at ${progressM.toFixed(0)}`);
+        if (share === 1 && progressM > 0) { if (at > (km === 584.5 ? -6 : -9)) wrong.add(`${km} ${actor.id} ${at.toFixed(1)} at ${progressM.toFixed(0)}`); else beyond++; } else if (share === 0 && at < -4 && game.route.dividedShare(progressM + 60) === 0) wrong.add(`${km} ${actor.id} ${at.toFixed(1)} at ${progressM.toFixed(0)}`);
         const was = sideOf.get(actor.id); if (was !== undefined && (share === 0 || share === 1) && was !== share) crossed++; if (share === 0 || share === 1) sideOf.set(actor.id, share);
       }
     });
   }
   await game.dispose();
-  expect(beyond).toBeGreaterThan(500); expect(crossed).toBeGreaterThan(4); expect([...wrong]).toEqual([]); expect([...hurt]).toEqual([]);
+  expect(beyond).toBeGreaterThan(500); expect(crossed).toBeGreaterThan(4); expect([...wrong]).toEqual([]); expect([...hurt]).toEqual([]); expect(met).toBeGreaterThan(5); expect([...ghosts]).toEqual([]);
 }, 240_000);
 it('gives a vehicle its full physics near the player, on the way to it, and near racers and police', () => {
   const player = { progressM: 1000, lateralM: 2, speedMps: 30 }, car = (at: number, o: object = {}) => ({ progressM: at, lateralM: 2, alongMps: 25, across: false, separationM: Math.abs(at - 1000), ...o });

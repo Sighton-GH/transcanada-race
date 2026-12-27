@@ -10,7 +10,7 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
-import { Coaster, crossesOver, levelBeside, needsPhysics, trafficProjection, trafficRoad, twoWayGraph } from './far-traffic';
+import { Coaster, crossesOver, levelBeside, needsPhysics, noWayAcross, trafficProjection, trafficRoad, twoWayGraph } from './far-traffic';
 import type { NearCar } from './far-traffic';
 import { BEHIND_M, drawingApart, leavingSpeedMps, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -323,7 +323,8 @@ export interface PhysicalAgentContext {
   autopilot?: boolean;
   playerProgressM: number; elapsedS: number; routeMetadata: RouteMetadata; environment?: VehicleEnvironment;
   /** If provided, only promote into collision that is installed for the body's footprint. */
-  hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number) => boolean;
+  /** `joining`: with some road to spare, for one that would get a body: at the very edge it would lose it again at once, in plain view. */
+  hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number, joining?: boolean) => boolean;
   /** Use the continuous road strip where a closest-segment projection can jump at a bend. */
   roadChainageAt?: (position: Vec3, projection: RouteProjection) => number | undefined;
   /** Standing start (src/race/race-start.ts): until GO every rival holds its grid slot on the brakes. */
@@ -492,7 +493,7 @@ export class PhysicalAgentCoordinator {
       if (promotions >= limit || this.physical.size >= this.options.maxActors - (binding.other?.kind === 'civilian' ? expected : 0) || this.physics.agentCount >= this.physics.maxAgents) {
         this.counts.deferredByBudget++; this.event(binding, 'budget-blocked', context.elapsedS); continue;
       }
-      if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM)) {
+      if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM, true)) {
         this.event(binding, 'coverage-blocked', context.elapsedS); continue;
       }
       this.clearOfClosure(binding);
@@ -636,7 +637,7 @@ export class PhysicalAgentCoordinator {
       if (!binding.other || !here || !this.physical.has(binding.id)) continue;
       const crossing = !state.destroyed && crossesOver(this.route, binding.progressM, binding.direction, coaster ? Math.abs(coaster.offsetM - binding.laneOffsetM) : 0);
       if (binding.other.kind !== 'civilian' && !crossing && !coaster) continue;
-      const near = !crossing && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
+      const near = !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
       const fit = !state.destroyed && (crossing || Math.abs(here.laneOffsetM - binding.laneOffsetM) < 1.2) && binding.progressM > 30 && binding.progressM < this.route.length - 30;
       if (coaster) { if (near || !fit) { this.coasters.delete(binding.id); this.physics.wakeAgent(binding.id); } continue; }
       // It has to stand squarely on its wheels, along the road, before it can be moved as it is.

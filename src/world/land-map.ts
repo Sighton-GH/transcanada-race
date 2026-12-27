@@ -36,6 +36,8 @@ export interface LandCell {
   readonly streets: readonly (readonly [number, number, number, readonly number[], number?])[];
   /** [siding, bridge, points], and for tracks that trains run on: the line's number and the metres along it of the first and last point. */
   readonly rails: readonly (readonly [number, number, readonly number[], number?, number?, number?])[];
+  /** Streets' own bridges over rivers, from bank to bank, in the cell of their middle: [half width in decimetres, gravel, points]. */
+  readonly bridges?: readonly (readonly [number, number, readonly number[]])[];
   /** Brooks, ditches and canals: [half width in decimetres, points]. */
   readonly rivers: readonly (readonly [number, readonly number[]])[];
   /** [kind (BARRIERS), height in decimetres or 0, points]: fences and walls near the road. */

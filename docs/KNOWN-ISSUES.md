@@ -2,6 +2,19 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## What is open today (27 December 2026)
+
+This file is a log: the newest entries stand on top, and old ones stay as they were written. Many faults below are fixed. Where
+that is so, a line that starts with "Now:" says it. What is still to do is in `docs/plans/`, one page a subject:
+
+- the highway's own line, its bridges and the ramps: `docs/plans/highway/`, `roads-left.md`;
+- the frame rate and the driver's seat: `144-fps.md`, `drivers-seat.md`;
+- what only a real graphics card or phone can show: the lists "To check by hand" below, and `land-left.md`.
+
+Left as they are on purpose: trains and animals are pictures that a car passes through; at Minimum and Low, trees are pictures
+that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
+there are no money fines, offences bring the police instead.
+
 ## Speed checkpoint, 27 December 2026
 
 At `0a34e22`, the Extreme km 60 drive with `cam=5 check=1` reported missing grass 20 m ahead. The checker uses six columns per row and the existing verge layout has ten. Verify the row indexing using the production constants, retain all checks and test the median and both shoulders at speed. Two shader modules and one pipeline also appeared during the drive. Trace the reported `forest-close` draw in the side mirror and cover the missing layout in the pre-drive rehearsal. Then repeat the drive check. Terrain staging, markings, vegetation and some other work still exceed 4 ms on the test host.
@@ -81,8 +94,8 @@ This build reads older Race and Freeplay saves without migration. Older builds r
 The fitted road network closes many old gaps. Short connectors between kerbs are inferred, and
 the source map stops at some trailheads. Compare `tests/surroundings.test.ts` with the mapped
 data before extending any remaining street, especially near a water crossing. A real crossing
-can require a bridge. Some crests stay sharp where a street meets a sloping highway or a
-deck must clear another road. An uninterrupted line of paint alone cannot verify the height.
+can require a bridge: eleven are drawn (`src/world/land-bridges.ts`). Some crests stay sharp, by up to
+19%, where a street meets a sloping highway or a deck must clear another road. An uninterrupted line of paint alone cannot verify the height.
 Run the edge and clearance checks in MAPPED-ROADS-AND-LAND.md after changing a junction.
 
 ## Pursuits and local scenery damage (G06, G08, G09, G17)
@@ -109,6 +122,8 @@ Known limits:
 - the first 9 km, left as they are: an apartment building stands into the slope above km 3.4, and grass comes up to the overpass wall near km 0.9.
 
 ## REVIEW-1225 — Last review awaiting a real device
+
+Now: none of the four picture faults below is left. The two about water and ground came from the drawing tool, which never painted the land near the road; drawn right, the water is one colour and there is no zigzag. The speckles on snowy trees are gone (`tests/snowy-boughs.test.ts`). The heaps past the finish are to be looked at again once the highway's new line is in.
 
 To check by hand: the grass from Medium up while driving past it (frame rate, and that blades neither pop up nor flicker); a chase with police cars coming into view, for a dark sheet across the sky.
 
@@ -172,9 +187,9 @@ Drawn in software only (STATUS.md, 23 December). To check by hand: frame rate at
 
 Tested and drawn without a browser (STATUS.md, 23 December). To check by hand: frame rate beside a large work zone on a phone and a mid-range card, the flashing lights at night (the skid marks and lit vehicles were only seen in a software renderer), and a pass at full speed through a zone with the player's own steering. Known limits:
 
-- the scenes never move or clear up during a drive, and nobody is shown outside a vehicle;
+- things in a scene move when they are hit, but a scene never clears up during a drive, and nobody is shown outside a vehicle;
 - the lamps light the scene's own vehicles, machines and cones and colour the road, from Medium up, but not passing traffic or the player's car;
-- the player may drive into the closed lane: only heavy things stop the car, and nobody is fined for it.
+- the player may drive into the closed lane: only heavy things stop the car. It counts as an offence when somebody sees it.
 
 ## CARS-1223 — Redrawn cars awaiting a real browser and graphics card
 
@@ -208,7 +223,7 @@ Everything was measured in Node or drawn by a software renderer. Still open:
 - **Autodrive outruns every rival**, because it alone has the extra grip.
 - **A police motorcycle does not lean in the physics.** It stands on four contact points close together and the lean is drawn.
 - **Traffic queues** do not form by themselves at rush hour: the level is scaled down to what the physics carries (31 vehicles besides the player's, 52 on processors with twelve cores or more).
-- **Where a two-way road opens into a divided one**, oncoming vehicles pass over the end of the median, since no pavement is drawn for the way across (12 places beyond Hope).
+- **Where a two-way road opens into a divided one**, oncoming vehicles drive across on one pavement and are solid (27 December, `tests/far-traffic.test.ts`). At a tunnel mouth without a bore of its own they still go without a body.
 - **Rivals crash now and then in the busy traffic**: 7 contacts in eight races of about a minute near the player, one of them a wreck, when one ran into another that was braking for a slow car.
 
 ## SPEED-1223 — Picture, speed and bug pass awaiting a real device
@@ -232,7 +247,7 @@ Known limits:
   the loaded ground is narrower. A shortcut across to another bend of the road can still leave the loaded ground;
   the car is then put back on the road.
 - The browser may count a window that is fully covered by another as hidden, and then watch mode pauses.
-- The refuelling truck has no collision body.
+- The refuelling truck is solid to the player's car only (`src/app/truck-body.ts`); it keeps clear of traffic by itself, and nobody else sees it.
 - Rain and snow streaks look a little bolder from High on, where the picture is smoothed by multisampling.
 - Two faces of the same look may still share a plane; only faces that differ are searched for (`tests/support/fighting-faces.ts`).
 
@@ -291,6 +306,8 @@ count what was dropped. Not checked: a real GPU or WebGPU, where the cause of th
 hitches has not been observed.
 
 ## START-1220 — Standing start and countdown (awaiting hardware check)
+
+Now: a car gets a body only where it has road for the next four seconds, so it no longer loses it again at once. One whose road is unloaded under it far from the player can still vanish.
 
 The grid, countdown and the rule that no car becomes physical in view are
 described in STATUS.md (20 December). They were tested headless and in
@@ -365,6 +382,8 @@ GPU browser. Still open:
 
 ## PLAYER-1220 — Bridge undersides and solid structures (fixes awaiting hardware check)
 
+Now: signs, posts and trees fall when hit (`src/app/tree-landing.ts`), pumps, canopies and shops at the fuel stops are solid, and street lamps stand along the road.
+
 A player could not see the deck from under a bridge and drove through the
 piers. The fix is described in STATUS.md (20 December). Facing and collision
 are checked in vitest and Rapier, not in a GPU browser. Look under a Hope
@@ -382,6 +401,8 @@ hardware, and drive into a pier and an abutment. Still open:
   The production build does not use it.
 
 ## ROAD-1223 — Ground standing on the road
+
+Now: fixed on 23 December, when the ground became one surface. `tests/ground-surface.test.ts` holds the known places, and `tests/whole-route.test.ts` drives the route end to end.
 
 Terrain covers the paved road, 0.2 to 3 m high, at about 36 places on the
 race route, for example km 6.62, 21.95, 195.5, 548.6 and 833.1. About a
@@ -844,6 +865,8 @@ game. The Cypress upper deck is still missing from that preview.
 
 ## TCR-001: Full continuous production world is unavailable
 
+Now: the race runs 943.9 km from Horseshoe Bay to Banff in one stage (`docs/RACE-ROUTE.md`). The road on to PEI is not built.
+
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
 Reproduce: Inspect public/world/route-manifest.json and initialize TransCanadaGame.
@@ -1284,6 +1307,8 @@ Required next action: Bind a fictional driveable approach, boarding bay and airc
 
 ## TCR-007: Chromium frame shows terrain occluding the car and scene
 
+Now: fixed. The ground is one surface that ends at the pavement (`tests/ground-surface.test.ts`).
+
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
 Reproduce: Open actual CI menu frame 01-menu.jpg from a514370 and compare spawn road/collision/terrain.
@@ -1352,6 +1377,8 @@ Required next action: Complete missing sound sources/acoustics and record/listen
 
 ## TCR-012: Required living landscape content is absent
 
+Now: trains, animals, rivers, lakes, farms, towns and seasons are in (`docs/SURROUNDINGS.md`).
+
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
 Reproduce: Inspect buildWorld returned scene content and animation update.
@@ -1377,6 +1404,8 @@ Required next action: Integrate finished support actor and encounter contact che
 21 December 2026 update: the mobile encounter now uses a simulated truck actor (`src/vehicles/service.ts`, `src/app/support-truck.ts`) whose distance and relative speed decide the link, drawn as a finished tanker or charging truck with a boom, hose and transfer glow (`src/render/support-truck.ts`); full, cancel, lost link, timeout and save validation are tested for fuel and electric (`tests/support-truck.test.ts`, opt-in `tests/live-service.test.ts`). Still open: GPU browser footage of the mobile and stationary encounters and a browser save/reload during an active transfer.
 
 ## TCR-014: Replay does not reconstruct the complete recorded scene
+
+Now: replays hold rivals, traffic, police, the truck, weather and roadside scenes, and can be saved and opened as files. `tests/chase-matrix.test.ts` plays back a chase with twelve police cars.
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 
@@ -1481,6 +1510,8 @@ verification still depends on an authorized frozen candidate.
 [Verification evidence](../evidence/recovery-20261207/codex-handoff-verification.json).
 
 ## TCR-019: Cockpit mirrors and wipers are not complete
+
+Now: the mirrors are drawn (`docs/STATUS.md`).
 
 **P1 / OPEN** · Observed against a514370daf2ce23ef1f1be1e55f1c60f03129a51 plus uncommitted reviewed source.
 

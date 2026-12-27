@@ -7,6 +7,8 @@ import type { WorldRoute } from '../world/route';
 import type { Vec3 } from '../vehicles';
 
 export const MAX_MOVING = 24;
+/** How far a woken prop's box goes on below the road. */
+const BELOW_ROAD_M = 2;
 
 /** Exchange a fixture for an equivalent sleeping mass just before contact.
  * Constrain it to the road plane, sampling the grade as it slides. */
@@ -51,7 +53,9 @@ export class SceneBody {
     this.body = world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q)
       .enabledTranslations(true,false,true).enabledRotations(false,true,false).setGravityScale(0).setCcdEnabled(true)
       .setLinearDamping(this.mass>8000?5:1.8).setAngularDamping(2).setSleeping(true));
-    const hit=world.createCollider(ColliderDesc.cuboid(h.x,h.y,h.z).setCollisionGroups(PROP_RESTING_GROUPS).setMass(this.mass).setFriction(.45).setRestitution(.05),this.body);
+    // The box reaches into the ground, where nothing else meets it. A fast car can be more than a metre inside before the
+    // engine answers, and a box no deeper than that pushed the car down into the road, where it stopped dead from 350 km/h.
+    const hit=world.createCollider(ColliderDesc.cuboid(h.x,h.y+BELOW_ROAD_M/2,h.z).setTranslation(0,-BELOW_ROAD_M/2,0).setCollisionGroups(PROP_RESTING_GROUPS).setMass(this.mass).setFriction(.45).setRestitution(.05),this.body);
     const kind=this.item.model.kind;
     if(['police','work-pickup','car','ambulance','fire-engine','tow-truck','crashed-truck','crash-truck','dump-truck'].includes(kind)){
       this.physics.sceneVehicles.set(hit.handle,(kind==='police'?'police-':'')+'scene-'+this.item.seed);
