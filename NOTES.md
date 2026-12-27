@@ -2,13 +2,13 @@
 
 Source starts at 295e8ffd. The no-drive brief permits TypeScript only. Tests are written and unrun. Use a fresh page for each comparison. The original settings remain the default. Clear the query for old recordings. Choose one letter per feature in src/trials/pack-2.ts.
 
-    ?try=traffic:e,contact:b,damage:a,shape:b,props:c,rescue:a,police:a,walls:b,haul:a,handling:c,cabin:a,people:a
+    ?try=traffic:f,contact:b,damage:a,shape:b,props:c,rescue:a,police:a,walls:b,haul:a,handling:c,cabin:a,people:a
 
 Add cinema:a to skip wreck slow motion. Earlier checkpoint notes are historical. Checkpoint 32 had a variable shadowing error fixed in the next revision.
 
 | Job | Code and switches | Status and first review |
 |---|---|---|
-| 1 Traffic | ai/far-traffic, physical-agents, world-actors, world/carriageway. a exact memo, b table, c 15 Hz, d 10 Hz with table, e adds bend cache | Implemented. Measure 60 vehicles against 1.5 ms and compare lane tapers. |
+| 1 Traffic | ai/far-traffic, physical-agents, world-actors, world/carriageway. a exact memo, b table, c 15 Hz, d 10 Hz with table, e adds bend cache, f shares vertical curvature for grade-limited drivers | Implemented. Measure 60 vehicles against 1.5 ms and compare lane tapers. |
 | 2 Contact | app/physics-world, barrier-run, vehicles/contact, damage. contact a friction, b rounded and joined, c damped. damage a energy, b impulse | Implemented trials. Check repeat hits and 10°/30° transitions. Trial b joins mixed and independent barrier surfaces across streaming anchors within 3 mm. Destructible facades keep separate identities. |
 | 3 Damage | render/car, damage-shape, crash-effects, vehicles/garage-damage, race/replay, app/game and crash-sequence. shape a corners, b grid | Implemented. Check saves and garage after repair. Player and physical agent wheels and bumpers use independent bodies within 600 m of the physics origin. Saved poses resume asleep. Detached wheels lose ground support. Far vehicles keep saved poses until promotion. |
 | 4 Props | scene-body, scene-impact, road-scenes, tree-landing, tree-colliders, land-solids. a bodies, b supported tipping, c pinned signs and tree hinges | Implemented trials. Check tile eviction and slopes. Trial c uses solver joints for trunks and posts. Trial b uses oriented box contacts with roll locked. Check slopes and oblique hits. |
