@@ -82,7 +82,10 @@ describe('mapped ramps and crossroads', () => {
     const noses = linkNoses(route);
     expect(noses.map(n => n[0])).toContain('66');
     for (const [, s, lateral] of noses) expect(onLinkPavement(route, s, lateral), String(s)).toBe(false);
-    expect(insideInterchangeArea(route, 65400, 40, 1)).toBe(true);
+    // Halfway up the eastbound off ramp: its own land, though off the highway's.
+    const row = link('east-off').rows[link('east-off').rows.length >> 1]!, f = frameAt(route, row.s);
+    expect(row.beside).toBe(false);
+    expect(insideInterchangeArea(route, row.s, (row.x - f.x) * f.nx + (row.z - f.z) * f.nz, 1)).toBe(true);
   });
 
   it('builds every stretch once, whatever the tiles, facing up', () => {

@@ -67,10 +67,25 @@ const literal = text => `'${text.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`;
 const r6 = v => Math.round(v * 1e6) / 1e6;
 const middle = v => { const s = v.filter(Number.isFinite).sort((a, b) => a - b); return s.length ? s[s.length >> 1] : 0; };
 
+/** The extract keeps the land's height along the road as the package drew it. From Vancouver to Hope the
+ * road has moved to the other carriageway since: there the mapped way it follows gives the height. */
+function landOnLine(route, data) {
+  const ways = new Map(data.ways.map(w => [`OSM:way:${w.id}`, w]));
+  return data.land[route.id].map((h, k) => {
+    const p = route.sample(k * 200), way = ways.get(p.sourceId); if (!way) return h;
+    let best = Infinity, height = h; const c = Math.cos(p.lat * Math.PI / 180);
+    for (let j = 1; j < way.points.length; j++) {
+      const [a, b] = [way.points[j - 1], way.points[j]], u = (b[1] - a[1]) * c, v = b[0] - a[0], x = (p.lon - a[1]) * c, y = p.lat - a[0];
+      const t = Math.max(0, Math.min(1, (x * u + y * v) / (u * u + v * v || 1))), d = Math.hypot(x - t * u, y - t * v);
+      if (d < best) { best = d; height = Math.round((a[2] + (b[2] - a[2]) * t) * 10) / 10; }
+    }
+    return height;
+  });
+}
 async function compileAll(log = () => {}) {
   const data = JSON.parse(gunzipSync(readFileSync(EXTRACT))), m = await game(), files = new Map(), reports = [];
   for (const [i, section] of (await sections(m)).entries()) {
-    const route = section.world.route, land = data.land[route.id];
+    const route = section.world.route, land = i ? data.land[route.id] : landOnLine(route, data);
     // The route's own heights less the land's, taken over 1 km and kept near the section's usual difference.
     const diff = land.map((h, k) => h === null || route.sample(k * 200).structure !== 'road' ? NaN : route.frame.toGlobal(route.sample(k * 200)).height - h), usual = middle(diff);
     const at = diff.map((_, k) => Math.max(usual - 12, Math.min(usual + 12, middle(diff.slice(Math.max(0, k - 2), k + 3)) || usual)));

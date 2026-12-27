@@ -1,10 +1,7 @@
 import { expect, it } from 'vitest';
 import { alignments } from '../src/world/generated/alignments';
-import { migrateCanyonReplay } from '../src/world/canyon-migration';
-import { easeCentreline } from '../src/world/centreline-easing';
-import { JOIN_TURN_M } from '../src/world/route-sections';
+import { migrateCanyonReplay, oldRoad } from '../src/world/canyon-migration';
 import { loadRaceWorld } from '../src/world/race-world';
-import { WorldRoute } from '../src/world/route';
 import type { ReplayData } from '../src/race/replay';
 import { raceWorldFetch } from './support/race-world-fetch';
 
@@ -16,11 +13,12 @@ it('keeps a legacy replay in its lane through each alignment change', async () =
   for (const section of route.sections) {
     const spans = alignments[section.route.id];
     if (!spans) continue;
-    const source = section.route.source.data;
-    const { points } = easeCentreline(source.points, source.origin, { denseStartM: JOIN_TURN_M + 10 });
-    const old = new WorldRoute({ ...source, points, origin: route.data.origin, eased: true });
-    for (const { from, to } of spans) {
-      const local = (from + to) / 2, progressM = section.offsetM + local;
+    const old = oldRoad(route, section.route.source);
+    // Every span in its middle, and the long one from Vancouver to Hope every 5 km.
+    const places = spans.flatMap(({ from, to }) => to - from < 20_000 ? [(from + to) / 2]
+      : Array.from({ length: Math.floor((to - from) / 5000) }, (_, k) => from + 2500 + k * 5000));
+    for (const local of places) {
+      const progressM = section.offsetM + local;
       const p = old.sample(local), next = route.sample(progressM);
       const car = { id: 'player', x: p.x + 1.6 * Math.cos(p.heading), y: p.y + .8,
         z: p.z - 1.6 * Math.sin(p.heading), heading: p.heading };
@@ -36,6 +34,6 @@ it('keeps a legacy replay in its lane through each alignment change', async () =
       tested++;
     }
   }
-  expect(tested).toBe(Object.values(alignments).flat().length);
+  expect(tested).toBeGreaterThanOrEqual(Object.values(alignments).flat().length + 28);
   expect(tested).toBeGreaterThan(30);
 }, 120_000);
