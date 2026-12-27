@@ -45,3 +45,4 @@ Pass 38 — reused post-solver rotation and velocity reads, removed interpolatio
 7 update — light:b now rasterizes triangle interiors and wall edges and tracks the three closest vehicle footprints on road and ground. Verify vertical clearance on bridges.
 8 update — guard invalid facade UVs and negative or nonfinite light before the final engine clamp. Route checks now inspect layer ranges and source coordinates. The specific reported locations still need visual confirmation.
 11 update — production builds generate compressed maps using the vendored WASM and pinned Sharp dependency. TCR_PACK_ART=off skips conversion. Originals remain available. This code-only handoff has no generated sidecars.
+2 and 5 update — cap prepared worker partitions at 8192 vertices, preserve land coordinates and per-corner normals, and publish previous wheel matrices only after frame submission.
