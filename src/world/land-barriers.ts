@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 /** Fences and walls beside the road, where the map shows them: chain-link, rail and board fences, noise walls, retaining and garden walls and hedges. */
 import { BARRIERS, LAND } from './land-classes';
 import { LAND_STEP_M } from './land-map';
@@ -51,6 +52,13 @@ export function roadFences({ roadFence, use, anchor, taken }: ThingsInput, out: 
     else {
       const from = wires, strand = (h: number, half: number, rgb: Rgb) => out.line({ x: from.x, y: from.y + h, z: from.z }, up(h), half, rgb, true);
       if (kind === 0) for (const h of [.12, .45, .8, 1.2, 1.65, 2.05, 2.4]) strand(h, .008, WIRE); else if (kind === 1) for (const h of [.35, .62, .9, 1.17]) strand(h, .005, WIRE); else { strand(1.83, .022, POST); for (const h of [.1, .45, .8, 1.15, 1.5]) strand(h, .008, MESH); }
+      if(kind===0&&pack4.protection==='a'){
+        for(let k=1;k<6;k++){
+          const t=k/6,x=from.x+t*(q.x-from.x),z=from.z+t*(q.z-from.z),y=from.y+t*(q.y-from.y);
+          out.line({x,y:y+.12,z},{x,y:y+2.4,z},.008,WIRE,true);
+        }
+        if(n%6===0)out.line({...from,y:from.y+.12},up(2.4),.04,WEATHERED,true);
+      }
       wires = q;
     }
     finish();last = q;
@@ -71,5 +79,9 @@ function panel(out: ThingBuilder, kind: number, p: { x: number; y: number; z: nu
   else if (kind === BARRIERS.noiseWall) { wall(.22, BRICK, CAP); out.box(q.x, q.y, q.z, .42, .42, high + .12, angle, CAP, CAP, FACE.plain, 0, 0, .6); }
   else if (kind === BARRIERS.hedge) wall(1.1, LEAF, [84, 108, 58]);
   else wall(kind === BARRIERS.retainingWall ? .4 : .24, CONCRETE, [166, 164, 158]);
+  if(pack4.protection==='a'&&kind===BARRIERS.noiseWall){
+    rail(high+.035,.075,CAP);
+    for(let y=.6;y<high;y+=.6)rail(y,.115,BRICK);
+  }
   finish?.();
 }

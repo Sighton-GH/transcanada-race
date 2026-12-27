@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 /**
  * Steel barriers in a grass median, as BC builds them (modelled dimensions):
  *
@@ -49,6 +50,10 @@ export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], po
       const p = rows[i - 1]!, q = rows[i]!;
       const ring = (r: RailRow) => [lift(r.base, r.across, centre - half, bottom), lift(r.base, r.across, centre - half, top), lift(r.base, r.across, centre + half, top), lift(r.base, r.across, centre + half, bottom)];
       const a = ring(p), b = ring(q);
+      if(pack4.protection==='a'){
+        if(i===1)quad(a[3],a[2],a[1],a[0],0,1);
+        if(i===rows.length-1)quad(b[0],b[1],b[2],b[3],0,1);
+      }
       for (let f = 0; f < 4; f++) quad(a[f]!, a[(f + 1) % 4]!, b[(f + 1) % 4]!, b[f]!, p.chainage, q.chainage);
     }
   }
@@ -63,6 +68,8 @@ export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], po
       const base = [0, 1, 2].map(k => p.base[k]! + (q.base[k]! - p.base[k]!) * t);
       const across = p.across, along: [number, number] = [-across[1], across[0]], h = size / 2;
       const corner = (x: number, z: number, y: number) => [base[0]! + across[0] * x + along[0] * z, base[1]! + y, base[2]! + across[1] * x + along[1] * z];
+      if(pack4.protection==='a')for(const y of [height,-.3])
+        quad(corner(-h,-h,y),corner(h,-h,y),corner(h,h,y),corner(-h,h,y),0,size);
       const ring = [[-h, -h], [h, -h], [h, h], [-h, h]] as const;
       for (let f = 0; f < 4; f++) {
         const [x0, z0] = ring[f]!, [x1, z1] = ring[(f + 1) % 4]!;

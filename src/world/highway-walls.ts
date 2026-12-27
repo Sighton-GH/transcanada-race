@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 import { walls } from './generated/highway-walls';
 import { roadside,strip } from './canyon';
 import { linkPavementAt } from './road-links';
@@ -21,6 +22,19 @@ export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBui
       const top=wall.above?height+.25:.1;
       strip(mesh,a,b,1.2,1.9,wall.above?-1:-height-1,top);
       strip(mesh,a,b,1.1,2,top,top+.2);
+      if(pack4.protection==='a'){
+        const base=wall.above?-1:-height-1;
+        strip(mesh,a,b,1,2.35,base-.32,base+.24);
+        const joint=roadside(route,Math.min(t,s+.085),wall.side);
+        strip(mesh,a,joint,1.145,1.21,base,top);
+        if(wall.above&&height>4){
+          // A supported catch fence over tall cuts. Tie the net back to the cap.
+          strip(mesh,a,joint,1.33,1.45,top+.16,top+2.6);
+          for(let k=1;k<=6;k++)strip(mesh,a,b,1.37,1.405,top+.16+k*.39,top+.195+k*.39);
+          for(let u=s+.5;u<t;u+=.5)
+            strip(mesh,roadside(route,u,wall.side),roadside(route,Math.min(t,u+.034),wall.side),1.37,1.405,top+.17,top+2.53);
+        }
+      }
     }
   }
 }
