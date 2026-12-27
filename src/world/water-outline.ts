@@ -42,6 +42,7 @@ export function outline(use:LandUse){
 export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string){
   return refine(tile,7,(x,z,len,grade,ax,az,bx,bz)=>{
     if(!map.nearby(x,z,len*.5+2))return 0;
+    if(mode==="b"&&len>1.25&&map.nearby(x,z,2)&&(!map.hit(x-10,z)||!map.hit(x+10,z)||!map.hit(x,z-10)||!map.hit(x,z+10)))return .5;
     const far=distance(x,z)>180;
     if(len>(far?10:3))return .5;
     return 0;
