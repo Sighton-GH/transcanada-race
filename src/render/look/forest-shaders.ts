@@ -98,8 +98,8 @@ const LEANING=`float trTall=treeSize.y;float trLies=0.;vec3 trStem=vec3(treeSnow
 export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('trTall')).replace(' float trMirror=',` ${LEANING}float trMirror=`).replace('trUp*treeSize.y;\n float trRise','trUp*trTall;\n float trRise').replace('trFoot+trRight*(','trFoot+trWide*(').replace('vec3(treeSnow.z,1.,treeSnow.w)*trRise','trStem*trRise').replace('vec4(trRight.x*trMirror,trRight.z*trMirror','vec4(trWide.x*trMirror,trWide.z*trMirror').replace('vec4(1.,1.,trOwn,0.)','vec4(1.,1.,trOwn,trLies)').replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*trTall*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
  /** Each tuft sinks into the ground at a distance of its own: taken out dot by dot, the last of them stood on the slope like netting. Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
  VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.',true).replace('vec3 trRight=vec3(trAway.y,0.,-trAway.x);','vec3 trRight=vec3(trAway.y,0.,-trAway.x);if(treeTone.z>1.5){trRight=vec3(cos(treeTone.z),0.,sin(treeTone.z));}')
- .replace('vec4(treeTone.xy,treeTone.z,','vec4(treeTone.xy,min(treeTone.z,.55),').replace('outTrPart=vec4(1.,1.,trOwn,0.);','outTrPart=vec4(1.,1.,trOwn,1.-step(2.5,trTile));')
- .replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trGoes=treeState.w*(.6+.3*trOwn);trShown=trShown*(1.-smoothstep(trGoes,trGoes+treeState.w*.1,trFar));'+(trials.grass==='now'?'':trials.grass==='c'?'trShown=step(.001,trShown)*step(trFar,treeState.w-95.+95.*step(.87,trOwn));':'trShown=step(.001,trShown);')+'float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
+ .replace('vec4(treeTone.xy,treeTone.z,','vec4(treeTone.xy,min(treeTone.z,.55),').replace('outTrPart=vec4(1.,1.,trOwn,0.);','outTrPart=vec4(1.,step(1.5,treeSize.w),trOwn,1.-step(2.5,trTile));')
+ .replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trGoes=treeState.w*(.6+.3*trOwn);trShown=trShown*(1.-smoothstep(trGoes,trGoes+treeState.w*.1,trFar));'+(trials.grass==='now'?'':trials.grass==='c'?'trShown=step(outTrTone.w*1.01,trOwn);if(treeSize.w<1.5&&trTile<2.5){trShown=trShown*step(treeEdge.y*(.3+.35*trOwn),trFar);}':'trShown=step(.001,trShown);')+'float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
 export const NEAR_VERTEX=`
 {
  vec3 trFoot=finalWorld[3].xyz;vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;
@@ -158,7 +158,13 @@ export const CHANGE={from:.82,spread:.08,over:.04} as const,CHANGE_ENDS=CHANGE.f
 /** Drops what is not drawn: the other form of the tree near the change-over, and trees between an outside camera and the car. */
 const CULL=(form:ForestForm)=>`
  float trDither=fract(52.9829189*fract(dot(pixelToken,vec2(.06711056,.00583715))));
- ${trials.grass==='now'?'':form==='verge'?'if(trDither<smoothstep(.48,.7,trSide.w/max(1.,treeState.w))){discard;}'+(trials.grass==='c'?'if(trPart.z<.87&&trDither<smoothstep(.72,1.,trSide.w/max(1.,treeState.w-95.))){discard;}':''):form==='blade'?'if(trDither<smoothstep(.64,.82,trSide.w)){discard;}':'if(treeEdge.w>0.&&trDither<smoothstep(.72,1.,length(slAt-slEyeAt)/treeEdge.w)){discard;}'}
+ ${trials.grass==='now'?'':form==='verge'?(trials.grass==='c'?`
+ float trRange=max(1.,treeState.w);
+ float trBand=smoothstep(trRange*.55,trRange*.94,trSide.w);
+ if(trPart.y>.5){
+  if(trDither>=trBand||trDither<smoothstep(trRange+32.,trRange+95.,trSide.w)){discard;}
+ }else{if(trDither<trBand){discard;}}
+ `:'if(trDither<smoothstep(.48,.7,trSide.w/max(1.,treeState.w))){discard;}'):form==='blade'?'if(trDither<smoothstep(.64,.82,trSide.w)){discard;}':'if(treeEdge.w>0.&&trDither<smoothstep(.72,1.,length(slAt-slEyeAt)/treeEdge.w)){discard;}'}
  // The picture comes in before the model goes, so that neither is ever half there against the sky; each tree changes at a distance of its own, quickly, so few are ever between the two.
  float trTurn=treeState.x*(${CHANGE.from}+${CHANGE.spread}*trPart.z${form==='near'?`+${CHANGE.over}`:''});float trShare=smoothstep(trTurn,trTurn+treeState.x*${CHANGE.over},trSide.w);
  ${form==='far'?'if(treeState.x>1.&&trDither>=trShare){discard;}':form==='near'?'if(trDither<trShare){discard;}':''}
