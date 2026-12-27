@@ -23,7 +23,8 @@ export function prepareFarTerrain(scene: Scene, land: LandPasses): () => void {
     const mesh = new Mesh(`far-terrain-sample-${kind}`, scene);
     const data = new VertexData();
     data.positions = new Float32Array(9);
-    data.indices = [0, 1, 2];
+    // The hill trees always have wide indices, and WebGPU makes a shader for each width.
+    data.indices = forest ? new Uint32Array([0, 1, 2]) : [0, 1, 2];
     if (!depth) data.normals = [0, 1, 0, 0, 1, 0, 0, 1, 0];
     if (forest) data.uvs = new Float32Array(6);
     data.applyToMesh(mesh, false);
