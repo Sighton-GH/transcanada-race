@@ -1,46 +1,24 @@
-# Pack 2
-Start at 295e8ffd. All switches default to now for compatibility. Use a fresh page with ?try=traffic:b,contact:a,damage:a etc. Clear switches for legacy playback. No runtime checks per brief. All eleven jobs have code and unrun tests. Partial means requirements remain or need drive checks.
-1 partial • traffic a/b/c in ai/far-traffic. Profile 60 actors and compare joins. Memo bounded across steps. Coaster previously sampled at 5 Hz. Layout costs unmeasured.
-2 partial • physics-world, vehicles/contact and damage. contact a/b/c, damage a/b. Check split impulses and shallow wall yaw. Rounded hull only, barrier joints remain. Damper applies to remaining closure on fixed objects. Friction adapts after first tick.
-3 partial • fixed 02 nullability. shape a/b, cinema a. vehicles/types, physics-world, damage-shape, car, actor-visual and road-vehicles cache keys, crash-sequence. Verify mesh refresh and save round trip. Existing scuffs, glazing, wheels and bumpers reused. Detached parts and full garage coverage outstanding.
-4 partial • 03 key fixed. props a/b/c in scene-body. Check masks, height, pitch and reload. Stable station and seed keys added in the follow-up. Free roll cannot be drawn by existing yaw/tip renderer. Hinges approximate, tree colliders unchanged.
-5 partial • rescue a, ai/incident and world-actors. Fixed 04. Check shoulder pull-off, dispatch and clearance. Medical, fire and recovery variants use existing commercial chassis. Visible towing outstanding.
-6 partial • police a/b in police-driving and world-actors. Try three responders, then single lane and motorcycles. Retains existing arrest, sight decay, radio dispatch and motorcycle models. Heavy response and strips added in the follow-up below.
-7 partial • walls a/b. roadside-damage, physics-world and renderer hook in render/land-things plus wall-scars. Verify normals, inferred materials, streaming and near buildings. Overlay simulates depth, no physical opening. Mesh created on strike, first-row bespoke meshes not covered.
-8 partial • haul a in ai/haul and physical-agents. Check all six rigs at crests and roadworks in both directions. Recovery only outside view with space. Visible stalls and independent trailer dynamics outstanding.
-9 partial • handling a/b/c in vehicles/dynamics and handling. Compare Kestrel 100–0 and Meridian 0–100 on dry and wet. Gains are initial estimates. Check ride height and in-seat roll with softer springs.
-10 partial • cabin a, car-cockpit and cabin-style, instrument-panel glyph fix always on. Verify clearances and fonts at seat size. Existing materials and scene lighting retained. Dynamic lamp sweep, twin dial graphics and timing still to check.
-11 partial • people a in render/people. Check walk reversals, clothing and bicycle alignment. scripts/people/sites.py (pack 3 exception) embeds compact windows for every leg to avoid large downloads. Paste into one Colab cell. Mount Drive first for cross-session resume. Run again to resume. Downloads people-sites.ts on completion. No map requests made here.
-1 follow-up • traffic c now glides between 15 Hz samples, d pairs 10 Hz guidance with station table. Added heading-wrap checks and save validation for jobs 3 and 5.
-6 follow-up • police a/b. Heat 75/85/95 calls van, tactical or armoured truck. At 80 strip in first of multiple lanes for 65 s with 90 s cooldown. ai/world-actors, roadblock, vehicles registry, road-models, road-vehicles, car-strip and three renderer hook lines. Verify lighting, road heights and civilian avoidance. Uses wheel damage for punctures. Only player tyres triggered.
-2/3/5/6 follow-up • fixed 13 validator, prewarmed carrier templates, flashed hazards, welded shared vertices within individual surface meshes and balanced crush impulses. Mirror and tyre visuals in car.ts. Check renderer hook and replay grid validation. Cross-tile joints remain.
-3/4 follow-up • crash-effects adds preallocated coolant patches and heat-driven steam. Scene-body restores props by station, model and seed. Check road slope and hinge orientation. tests/pack-legs uses the route manifest for traffic, rigs and grazing impacts.
-Suggested comparison URL
-?try=traffic:d,contact:a,damage:a,shape:b,props:b,rescue:a,police:a,walls:a,haul:a,handling:c,cabin:a,people:a
-Use cinema:a to skip wreck slow motion. No pushes. Older type errors were corrected in later checkpoints.
-5/6/8 follow-up • ai/autopilot, haul, physical-agents and pursuit. Check closing trucks at both station transitions, heavy rain queues, stepwise pursuit cooling and leaving a witnessed collision. Visibility applies to physical civilians where precipitation data is supplied.
-5 follow-up • ai/incident, world-actors, vehicles registry, actor-visual and road-vehicles. Distinct service IDs and equipment. Check clearance between crews and lamp placement. Fire response above .23 structural damage. Still time-based removal.
+# Pack 2 • handoff
 
-## Continuation from checkpoint 17
-1 • ai/far-traffic, physical-agents, world-actors. Exact two-metre nodes use their own 16 km window. Shared obstacles avoid driver-specific filtered lists. Small world/carriageway cache change for pack 3. Profile 60 actors externally.
-2 • physics-world and barrier-run. Trial b joins mixed road mesh walls across active tiles at 2 mm resolution. Separate terrain and standalone solids remain independent. Check streaming cost and grazing hits. New damage uses normal velocity change and one report per contact.
-3 • vehicles/garage-damage and small game/renderer hooks retain the last parked body per model separately from race state. car.ts hides broken mirror assemblies and releases wheels and bumpers. Cosmetic motion is relative to the chassis. Check garage switching and replay seeking.
-4 • tree-landing, land-solids, tree-colliders, scene-body, scene-impact, render/road-scenes matrix hook. Hinge gravity, tile-indexed falls and full quaternion batch transforms. Check touching objects at tile boundaries and steep slopes.
-5 • incident, world-actors, physical-agents, physics-world, car-winch and renderer hook. Dispatch linked by vehicle id. Winch with visible cable if the truck can reach the scene. Fallback clearance after 155 seconds. Check access when a lane is jammed.
-6 • roadblock and world-actors. All ground vehicles use swept wheel contact. Called units join in the same direction. Stagger pacing units with one free lane. Check pursuit handoff at direction changes, wet roads and strip expiry.
-7 • world/wall-cut and roadside-damage, render/car-wall-contact, physics-world and small hooks in world and world-streaming-pilot. Foreground wall dents and physical openings share the same clipping planes. Check openings after streaming and artwork at joins. Distant merged land uses existing scar rendering.
-7 • Material lookup now follows foreground cladding and opening codes in roadside-damage, physics-world and streaming hook. Check shop glass against neighbouring masonry.
-8 • Independent single-track drawbar dynamics in traffic-rigs, synced with physics, coasting, road-rigs, actor-visual and replay-vehicle. Trailer shapes remain attached to one sprung chassis. Recheck out-of-view recovery, coupling and crest behaviour.
-9 • vehicles/dynamics, handling and renderer cockpit hook. Load-based ABS bias and bounded hybrid torque. Damped seat targets 2–3 degrees of bank and 1–1.85 degrees dive. No performance measurements. Verify sign, camera settings, 100–0 and launch.
-10 • car, cabin-style, instrument-panel, renderer lamp hook. Twin moving dials use the existing texture. Cabin light reads the existing culled lamp list and tunnel exposure. Compare seat frame time and check night readability.
-11 • render/people and scripts/people/sites.py. Two-link knees, pedal cranks, facial and jacket details, cheaper distant rims. Section checkpoints resume atomically. Mount Drive before running to retain across Colab sessions. Review scale and stride transitions.
-1 • traffic e reuses directional bend values across driver previews. Tests compare both ways on all manifest legs. Keep speed measurement for the drive session.
-2 and 4 • physics-world weights impact material. tree-colliders keeps downed trees during radius recycling, scene-body parks colliders on the visible tipped pose. Check repeated wake, park and tile reload.
-7 • wall-cut, roadside-damage, physics-world, land-solids, wall-scars and land-things draw count. Distant boxes convert to cut shells after an impact. Mixed post buffers retain overlay damage to preserve post updates. Verify pitched anchors and pool reuse.
-Type check 32 (at checkpoint)
-src/render/wall-scars.ts(15,25): error TS2448: Block-scoped variable 'positions' used before its declaration.
-src/render/wall-scars.ts(15,25): error TS2454: Variable 'positions' is used before being assigned.
-src/render/wall-scars.ts(17,5): error TS2448: Block-scoped variable 'positions' used before its declaration.
-src/render/wall-scars.ts(17,5): error TS2588: Cannot assign to 'positions' because it is a constant.
-src/render/wall-scars.ts(19,39): error TS2448: Block-scoped variable 'positions' used before its declaration.
-src/render/wall-scars.ts(23,32): error TS2448: Block-scoped variable 'positions' used before its declaration.
+Source starts at 295e8ffd. The no-drive brief permits TypeScript only. Tests are written and unrun. Use a fresh page for each comparison. The original settings remain the default. Clear the query for old recordings. Choose one letter per feature in src/trials/pack-2.ts.
+
+    ?try=traffic:e,contact:b,damage:a,shape:b,props:c,rescue:a,police:a,walls:b,haul:a,handling:c,cabin:a,people:a
+
+Add cinema:a to skip wreck slow motion. Earlier checkpoint notes are historical. Checkpoint 32 had a variable shadowing error fixed in the next revision.
+
+| Job | Code and switches | Status and first review |
+|---|---|---|
+| 1 Traffic | ai/far-traffic, physical-agents, world-actors, world/carriageway. a exact memo, b table, c 15 Hz, d 10 Hz with table, e adds bend cache | Implemented. Measure 60 vehicles against 1.5 ms and compare lane tapers. |
+| 2 Contact | app/physics-world, barrier-run, vehicles/contact, damage. contact a friction, b rounded and joined, c damped. damage a energy, b impulse | Implemented trials. Check repeat hits and 10°/30° transitions. Joined mesh covers mixed road walls. Independent solids can still have seams. |
+| 3 Damage | render/car, damage-shape, crash-effects, vehicles/garage-damage, race/replay, app/game and crash-sequence. shape a corners, b grid | Partial. Check saves and garage after repair. Loose parts are visual, with limited travel relative to the vehicle. |
+| 4 Props | scene-body, scene-impact, road-scenes, tree-landing, tree-colliders, land-solids. a bodies, b supported tipping, c pinned signs and tree hinges | Implemented trials. Check tile eviction and slopes. Hinge and support approximations need contact checks. |
+| 5 Rescue | ai/incident, pursuit, physical-agents, world-actors, car-winch, vehicle fleet. rescue a | Implemented. Check response in blocked lanes, hit-and-run, visibility and tow tension. A scene expires at 155 s even when access fails. |
+| 6 Pursuit | ai/police-driving, roadblock, world-actors, pursuit, car-strip, road-models, road-vehicles. a coordinated, b local | Implemented. Heat 75/85/95 calls van, tactical and armoured units. Strip at 80 lasts up to 65 s. Check escape gap and tyre repair. |
+| 7 Walls | world/wall-cut, roadside-damage, physics-world, land-solids, car-wall-contact, wall-scars. a dent, b opening | Partial. Check colliders after reload. Mixed post buffers retain decals. Facade lookup uses cladding, distant material is inferred. |
+| 8 Rigs | vehicles/traffic-rigs, ai/haul, autopilot, physical-agents, road-rigs, replay-vehicle. haul a | Partial. Each trailer integrates yaw but shares the sprung body. Check loaded doubles at crests and shoulder merges, stalled recovery at 60–75 s. |
+| 9 Handling | vehicles/handling, dynamics and renderer. a values, b tyre, c combined | Implemented trials. Measure Kestrel stopping, Meridian launch, cabin dive and roll. Estimates only. |
+| 10 Interior | car-cockpit, cabin-style, instrument-panel, renderer. cabin a | Implemented. Check gauge placement, lamp sweep, glass and seat-view cost. |
+| 11 People | render/people and scripts/people/sites.py. people a | Implemented. Check gait and bicycle alignment. Paste sites.py into one Colab cell. Mount Drive first for persistent caching. It includes compact route windows from all seven packages and downloads people-sites.ts after collection. |
+
+Shared hooks for other packs are in renderer, world, land-things, road-scenes, instrument-panel, world-streaming-pilot, carriageway and the people script. Keep these when merging. No existing tests were edited. Check tests/pack-legs.test.ts first. It walks the route manifest in both directions. Performance, allocation behaviour, visible clearance and runtime compatibility have not been measured.
+The archive includes all checkpoints, source, original brief, and standalone Colab script.
