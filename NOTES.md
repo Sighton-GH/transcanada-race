@@ -25,12 +25,16 @@ Code and test cases only. No runtime checks, image processing, measurements or b
 - auto:a rehearses supported tiers with synthetic layouts for missing ground, building, wire and forest geometry. Memory pressure can skip richer tiers. Material variants outside those layouts can compile later.
 - The facade repair reconstructs missing normals, bounds texture layers, repairs invalid UVs and guards negative lighting. The cause at the reported locations has not been confirmed. The expanded leg checks are unexecuted.
 - Test G08 and G16 first, then exercise each graphics trial separately. Include origin changes, wet-weather motion, streaming cancellation, zero-speed holds, rear-view mirrors and context recovery. See PHONE.md for the touch inventory.
+
+## Focused follow-up
+
 1 · Reused weather frame, view, uniform and fall data. Stable bounded spray selection replaces filter, sort and slice.
 
-2 · Added cancellation points between roadside parts, vegetation layers and individual paint partitions. Removed duplicate street lamp registration. Windscreen now uses the shared weather lighting tuple.
-3 · Cache alternating visible draw lists by exact bundle sequence. Retain groups on additions, restore draw hooks on disposal and detect backend changes. Babylon private draw and list access remains necessary on 9.38.
-5 · Track particle lifetime and position continuity, taper puff coverage, and reject mismatched history near moving silhouettes. The rejection is velocity and colour based.
-6 · Added card, sign and marking layouts, check ready pass effects before compilation, retain same-size shadows at the same detail during Auto driving, and recover from synchronous preparation errors.
+- 2 · Added cancellation points between roadside parts, vegetation layers and individual paint partitions. Removed duplicate street lamp registration. Windscreen now uses the shared weather lighting tuple.
+- 3 · Cache alternating visible draw lists by exact bundle sequence. Retain groups on additions, restore draw hooks on disposal and detect backend changes. Babylon private draw and list access remains necessary on 9.38.
+- 5 · Track particle lifetime and position continuity, taper puff coverage, and reject mismatched history near moving silhouettes. The rejection is velocity and colour based.
+- 6 · Added card, sign and marking layouts, check ready pass effects before compilation, retain same-size shadows at the same detail during Auto driving, and recover from synchronous preparation errors.
 
-7 · Six moving contacts in light b. Smooth cell interpolation and a four-tile cache for adjoining intervals on the same worker. First-loaded tiles do not depend on future neighbours.
-8 · Bounded opening indices, normal lengths, texture coordinates and composed wall lighting in both shader languages. Feathered vegetation clearance near the car and guarded zero-length LOD ramps.
+- 7 · Six moving contacts in light b. Smooth cell interpolation and a four-tile cache for adjoining intervals on the same worker. First-loaded tiles do not depend on future neighbours.
+- 8 · Bounded opening indices, normal lengths, texture coordinates and composed wall lighting in both shader languages. Feathered vegetation clearance near the car and guarded zero-length LOD ramps.
+- 11 · Coalesce and cancel encodes, limit queue and cache growth, validate KTX2 levels and retry the original on decoder failure. The persistent cache targets 48 entries and 64 MiB. The final no-emit check supersedes interim diagnostics.

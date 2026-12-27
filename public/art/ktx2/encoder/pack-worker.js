@@ -9,6 +9,38 @@ async function loadEncoder(){
  basis.initializeBasis()
  return basis
 }
+const budget=64*1024*1024
+function valid(data){
+ if(data.byteLength<104||data.byteLength>budget)return false
+ const view=new DataView(data)
+ if(view.getUint32(0)!==0xab4b5458||view.getUint32(4)!==0x203230bb||view.getUint32(8)!==0x0d0a1a0a)return false
+ const width=view.getUint32(20,true),height=view.getUint32(24,true),levels=view.getUint32(40,true)
+ if(!width||!height||width*height>16777216||!levels||levels>16||80+levels*24>data.byteLength)return false
+ for(let i=0;i<levels;i++){
+  const at=80+i*24,offset=Number(view.getBigUint64(at,true)),size=Number(view.getBigUint64(at+8,true))
+  if(!size||offset<80+levels*24||offset+size>data.byteLength)return false
+ }
+ return true
+}
+async function persist(cache,key,bytes){
+ if(!cache||!valid(bytes))return
+ const entries=await cache.keys()
+ let total=bytes.byteLength,count=1
+ for(let i=entries.length-1;i>=0;i--){
+  const request=entries[i]
+  if(request.url===key)continue
+  const hit=await cache.match(request)
+  const size=Number(hit?.headers.get('X-Encoded-Bytes'))
+  if(!(size>0)||total+size>budget||count>=48)await cache.delete(request)
+  else{total+=size;count++}
+ }
+ const put=()=>cache.put(key,new Response(bytes,{headers:{'Content-Type':'image/ktx2','X-Encoded-Bytes':String(bytes.byteLength)}}))
+ try{await put()}catch(error){
+  if(error.name!=='QuotaExceededError')return
+  for(const old of (await cache.keys()).slice(0,4))await cache.delete(old)
+  await put()
+ }
+}
 async function pack(source,flip){
  const url=new URL(source,self.location.origin)
  if(url.origin!==self.location.origin||!/^\/art\/(materials|trees)\//.test(url.pathname))throw Error('Unexpected art source')
@@ -19,7 +51,7 @@ async function pack(source,flip){
   const hit=await cache.match(key)
   if(hit){
    const data=await hit.arrayBuffer()
-   if(data.byteLength>80&&new DataView(data).getUint32(0)===0xab4b5458)return data
+   if(valid(data))return data
    await cache.delete(key)
   }
  }catch{/* Private browsing can disable persistent storage. */}
@@ -27,15 +59,14 @@ async function pack(source,flip){
  if(!response.ok)throw Error('Image unavailable')
  const bitmap=await createImageBitmap(await response.blob(),{premultiplyAlpha:'none',colorSpaceConversion:'none'})
  const {width,height}=bitmap
- let pixels
+ let pixels,canvas
  try{
   if(width*height>16777216)throw Error('Image too large')
-  const canvas=new OffscreenCanvas(width,height)
+  canvas=new OffscreenCanvas(width,height)
   const ctx=canvas.getContext('2d',{willReadFrequently:true})
   ctx.drawImage(bitmap,0,0)
   pixels=ctx.getImageData(0,0,width,height).data
-  canvas.width=canvas.height=1
- }finally{bitmap.close()}
+ }finally{if(canvas)canvas.width=canvas.height=1;bitmap.close()}
  const basis=await (moduleReady??=loadEncoder()),encoder=new basis.BasisEncoder()
  let bytes
  try{
@@ -51,12 +82,13 @@ async function pack(source,flip){
   encoder.setYFlip(flip)
   encoder.setMipGen(true)
   if(!encoder.setSliceSourceImage(0,new Uint8Array(pixels.buffer),width,height,0))throw Error('Invalid pixels')
+  pixels=null
   const output=new Uint8Array(width*height*2+65536)
   const size=encoder.encode(output)
   if(!size)throw Error('Compression failed')
   bytes=output.slice(0,size).buffer
  }finally{encoder.delete()}
- try{await cache?.put(key,new Response(bytes,{headers:{'Content-Type':'image/ktx2'}}))}catch{/* Optional cache. */}
+ try{await persist(cache,key,bytes)}catch{/* Optional cache. */}
  return bytes
 }
 self.onmessage=async({data})=>{
