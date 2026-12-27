@@ -124,6 +124,10 @@ export class SceneBody {
     }else{
     this.at.y = this.start.y+p.sample.y-this.route.sample(this.item.s).y;
     b.setTranslation({...pos,y:this.at.y-origin.y},false);
+    if(trials.props!=="now"&&this.tip){
+      const hit=b.collider(0);this.fit(hit);
+      hit.setTranslationWrtParent({x:0,y:this.lift+hit.halfExtents().y-this.half.y,z:Math.sin(this.tip)*this.half.y});
+    }
     }
     this.angle = 2*Math.atan2(q.y,q.w);
     if(this.mass>750)this.crush = Math.max(this.crush, Math.min(.38,(speed-this.previousSpeed)/(this.mass>8000?45:30)));
