@@ -86,6 +86,7 @@ export class TreeColliderField {
     const list = trunks.filter(t => [t.x, t.y, t.z, t.radiusM, t.heightM].every(Number.isFinite) && t.radiusM > 0 && t.heightM > 0);
     this.tiles.set(id, list);
     const saved=this.savedFalls.get(id);
+    if(saved)changedTrees();
     if(saved)for(const [i,f] of saved){
       const t=list[i];if(!t)continue;
       this.down.set(t,f);
@@ -114,7 +115,8 @@ export class TreeColliderField {
         const t=list[i],f=this.down.get(t);if(!f)continue;
         saved.set(i,f);this.down.delete(t);falls.delete(t.source??t);
       }
-      this.savedFalls.set(id,saved);
+      if(saved.size){this.savedFalls.set(id,saved);changedTrees();}
+      else this.savedFalls.delete(id);
     }
     for (const trunk of list) {
       const key = cellKey(Math.floor(trunk.x / CELL_M), Math.floor(trunk.z / CELL_M));
@@ -288,13 +290,20 @@ export class TreeColliderField {
     }
     if(this.broken.has(trunk))collider.setEnabled(false);
     this.active.set(trunk, collider);
+    const f=this.down.get(trunk);
+    if(trials.props!=='now'&&f&&!this.broken.has(trunk)){
+      if(f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);
+      else collider.setEnabled(false);
+    }
     this.byHandle.set(collider.handle, trunk);
   }
 
   private release(trunk: SolidTrunk): void {
     const collider = this.active.get(trunk);
     if (!collider) return;
-    if(!this.broken.has(trunk)&&this.down.delete(trunk)){
+    if(trials.props!=='now'){
+      collider.setRotation({x:0,y:0,z:0,w:1});
+    }else if(!this.broken.has(trunk)&&this.down.delete(trunk)){
       postBends.get(trunk)?.();
       changedTrees();falls.delete(trunk.source??trunk);collider.setRotation({x:0,y:0,z:0,w:1});
     }

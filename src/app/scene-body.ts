@@ -52,10 +52,21 @@ export class SceneBody {
     this.fixed = this.physics.addFixture(this.at,this.half,this.angle);
     this.fixed.setCollisionGroups(PROP_FIXTURE_GROUPS);
     const pose=saved.get(this.physics)?.get(this.key);
-    if(this.free&&pose?.orientation&&pose.pivot){
-      this.fixed.setRotation(pose.orientation);return;
+    if(this.free&&pose?.orientation){
+      this.fixed.setRotation(pose.orientation);
+      if(pose.pivot===0&&pose.matrix){
+        const m=pose.matrix,p=this.fixed.translation(),h=this.half.y;
+        this.fixed.setTranslation({x:p.x+h*m[1],y:p.y+h*(m[4]-1),z:p.z+h*m[7]});
+      }
+      return;
     }
-    if(this.tip&&trials.props!=='now')this.fit(this.fixed);
+    if(this.tip&&trials.props!=='now'){
+      this.fit(this.fixed);
+      const p=this.fixed.translation(),offset=Math.sin(this.tip)*this.half.y;
+      this.fixed.setTranslation({x:p.x+Math.sin(this.angle)*offset,
+        y:p.y+tippedHeight(this.half.y,this.half.z,this.tip)-this.half.y,
+        z:p.z+Math.cos(this.angle)*offset});
+    }
   }
   get sliding() { return this.previousSpeed >= .08; }
   inReachOf(other: SceneBody) {
@@ -71,6 +82,10 @@ export class SceneBody {
   wake() {
     if (!this.fixed || !this.mass) return;
     const { world } = this.physics, p = this.fixed.translation(), q = this.fixed.rotation();
+    if(trials.props!=='now'){
+      const o=this.physics.origin;
+      p.x=this.at.x-o.x;p.y=this.at.y-o.y;p.z=this.at.z-o.z;
+    }
     this.physics.removeFixture(this.fixed); this.fixed = undefined;
     const h = this.half;
     this.body = world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q)
