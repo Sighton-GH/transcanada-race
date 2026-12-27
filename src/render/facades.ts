@@ -19,7 +19,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FacadeMesh } from '../world/facade-mesh';
-import { CLAD } from '../world/facade-layers';
+import { CLAD, CLAD_LAYERS, OPENING_LAYERS } from '../world/facade-layers';
 import type { ScannedSurface } from './surface-materials';
 import { paintCladding, paintOpenings, type LayerArray } from './facade-textures';
 
@@ -130,10 +130,10 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   return {
     material, minimumMaterial, textures: [cladding, openings],
     setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
-    setAmbience: (sunY, season, rooms = .52) => { const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.day = Number.isFinite(sunY) ? 1-night : 0; state.rooms = rooms * night;
+    setAmbience: (sunY, season, rooms = .52) => { if(!Number.isFinite(sunY))return;const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.day = Number.isFinite(sunY) ? 1-night : 0; state.rooms = (Number.isFinite(rooms)?rooms:.52) * night;
       // The eye opens nearly tenfold after dark (look/exposure.ts): a lit room stays yellow, not white.
       state.glow = night * (.5 - .37 * night); state.snow = season === 'christmas' ? 1 : season === 'winter' ? here : 0; },
-    setSnow: share => { here = share; },
+    setSnow: share => { if(Number.isFinite(share))here = Math.min(1,Math.max(0,share)); },
     dispose: () => { if (disposed) return; disposed = true; material.dispose(); minimumMaterial.dispose(); cladding.dispose(); openings.dispose(); },
   };
 }
@@ -141,8 +141,16 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
 /** Distance from the camera to a cell's centre beyond which its small parts are not drawn. */
 export const FACADE_DETAIL_RANGES_M: readonly number[] = [0, 420, 700, 1000, 1400, 2000];
 
-export function guardFacade(normals:Int8Array,tints:Uint8Array){
+export function guardFacade(normals:Int8Array,tints:Uint8Array,codes?:Uint8Array){
   for(let i=0;i<normals.length;i+=4){
+    if(codes){
+      if(codes[i]>=CLAD_LAYERS)codes[i]=CLAD.plain
+      const count=codes[i+3]&15
+      if(codes[i+1]+Math.max(1,count)>OPENING_LAYERS){
+        codes[i+1]=0
+        codes[i+3]=49 // blank opening, never lit
+      }
+    }
     if(!(normals[i]||normals[i+1]||normals[i+2])) normals[i+1]=127
     if(!(tints[i]||tints[i+1]||tints[i+2]))tints[i]=tints[i+1]=tints[i+2]=155
     if(!tints[i+3])tints[i+3]=180
@@ -162,7 +170,7 @@ export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
 
 const pendingFacades=new WeakMap<FacadeMesh,Mesh>()
 function* uploadFacade(mesh:Mesh,part:FacadeMesh){
-  guardFacade(part.normals,part.tints)
+  guardFacade(part.normals,part.tints,part.codes)
   const engine=mesh.getScene().getEngine()
   yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
   yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));

@@ -289,6 +289,9 @@ ${dress(`float trPile=trRib*.6+trOut*.2+.3*slNoise(trUv*vec2(58.,30.)+vec2(trPar
  vec2 trThere=normalize(slAt.xz-slEyeAt.xz+vec2(.0001,0.));
  if(trLeafy>.5){
   normalW=normalize(normalW+vec3(trThere.y,0.,-trThere.x)*(trShape.x*.4)+vec3(0.,trRidge*.25,0.));slLeaf=.6;
+  // Give the two sides of a spray different slopes. Ease back to the atlas normal at range.
+  float trFold=trBough*(1.-trAsPicture)*(.18+.19*trRib);
+  normalW=normalize(normalW+vec3(trSide.x,trRidge,trSide.y)*trFold*(2.*trOut-1.));
   // Toward the change-over the model is lit as the picture that takes its place there: as one round crown, not bough by bough.
   if(trAsPicture>0.){float trFront=max(.15,dot(trSide.xy,-trThere)+.25);vec2 trAcross=trSide.xy-trThere*dot(trSide.xy,trThere);
    vec3 trCrown=normalize(vec3(trAcross.x-trThere.x*trFront,trSide.z*.9-.23,trAcross.y-trThere.y*trFront));normalW=normalize(mix(normalW,normalize(trCrown+normalW*.55),trAsPicture));}

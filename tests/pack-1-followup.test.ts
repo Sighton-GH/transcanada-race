@@ -62,3 +62,10 @@ it('shares a building horizon across partitions with different anchors',()=>{
  expect(grid.blockage(1,11,0)).toBe(0)
  expect(grid.blockage(-9,3,0)).toBe(0)
 })
+
+import {guardFacade} from '../src/render/facades'
+it('keeps even the last window variant inside the atlas',()=>{
+ const codes=Uint8Array.of(254,28,19,2)
+ guardFacade(new Int8Array(4),new Uint8Array(4),codes)
+ expect([...codes]).toEqual([9,0,19,49])
+})
