@@ -70,3 +70,15 @@ it('keeps presented wheels separate from physics',()=>{
  expect(shown.wheels.frontLeft.angleRad).toBeLessThan(state.wheels.frontLeft.angleRad)
 })
 it('can combine scratch and recovery options',()=>expect(selectTrials('?try=reuse:c,recovery:b')).toMatchObject({reuse:'c',recovery:'b'}))
+import {prepareRenderBuffers} from '../src/app/tile-render-buffers'
+import type {WorkshopSurface} from '../src/app/tile-workshop'
+import {RACE_SECTIONS} from '../src/race/legs'
+for(const section of RACE_SECTIONS)it('retains packed sky colours at section origin '+section.leg.routeId,()=>{
+ const tile:WorkshopSurface={kind:'terrain',solid:true,anchor:{x:section.startM,y:0,z:0},
+ mesh:{positions:new Float32Array([0,0,0,0,3,1,1,0,0]),indices:new Uint32Array([0,1,2])},
+ uvs:[0,0,0,1,1,0]}
+ prepareRenderBuffers(tile,'a')
+ const part=tile.mesh.prepared?.surface?.[0]
+ expect(part?.skyBaked).toBe(true)
+ expect(part?.colors.length).toBe(12)
+})

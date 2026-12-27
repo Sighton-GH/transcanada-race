@@ -16,7 +16,10 @@ export function adoptBuffers(part:RenderPartition,mesh:Mesh){
 }
 export async function uploadPartitions(scene:Scene,surface:SurfaceMesh,kind:string,pace:()=>Promise<void>){
  const staged:Mesh[]=[]
+ const keys:RenderPartition["positions"][]=[]
  const release=()=>{
+  for(const key of keys)prepared.delete(key)
+  keys.length=0
   for(const mesh of staged)mesh.dispose(false,false)
   staged.length=0
  }
@@ -32,7 +35,7 @@ export async function uploadPartitions(scene:Scene,surface:SurfaceMesh,kind:stri
     data.colors=trials.light!=='now'&&/^(terrain|road|shoulder|structure)/.test(kind)&&!part.colors.length
       ?bakeSky(part,trials.light==='b'):part.colors
     data.applyToMesh(mesh)
-    prepared.set(part.positions,mesh)
+    keys.push(part.positions);prepared.set(part.positions,mesh)
     await pace()
    }
   }
