@@ -54,7 +54,22 @@ export function trafficRoad(route:WorldRoute,s:number,direction:1|-1):RouteSampl
  if(trials.traffic!=='b')return station(route,s);
  return tableRoad(route,s);
 }
-function tableRoad(route:WorldRoute,s:number){return station(route,s)}
+export function tableRoad(route:WorldRoute,s:number){
+ const start=Math.floor(s/2)*2,end=Math.min(start+2,route.length);
+ if(start===s||s<=0||s>=route.length)return station(route,s);
+ const a=station(route,start),b=station(route,end);
+ if(a.structure!==b.structure||a.width!==b.width||a.sourceId!==b.sourceId)return station(route,s);
+ const t=(s-start)/(end-start);
+ return {...a,chainage:s,heading:a.heading+turnOf(b.heading-a.heading)*t,
+ x:a.x+(b.x-a.x)*t,
+ y:a.y+(b.y-a.y)*t,
+ z:a.z+(b.z-a.z)*t,
+ lat:a.lat+(b.lat-a.lat)*t,
+ lon:a.lon+(b.lon-a.lon)*t,
+ height:a.height+(b.height-a.height)*t,
+ grade:a.grade+(b.grade-a.grade)*t,
+ };
+}
 function solveRoad(route: WorldRoute, s: number, direction: 1 | -1): RouteSample {
   const east = route.sample(s), west = direction < 0 && westboundAt(route, s);
   if (!west) return east;
