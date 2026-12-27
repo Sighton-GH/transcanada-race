@@ -3,6 +3,8 @@
  * streamed tile: pavement, verges, bridge concrete and paint. A stretch between two rows belongs
  * to the tile that holds its chainage. The ground itself is shaped by corridor-ground.ts.
  */
+import { crossSection, MEDIAN_VERGE_M } from './carriageway';
+import { oppositeAt } from './medians';
 import { VERGE_FOOT_M, vergeEnd, vergeProfile, VERGE_M, WALL_VERGE_M } from './corridor-grading';
 import type { EdgePair } from './ground-bodies';
 import { MeshBuilder, frameAt, type InterchangePaint, type InterchangeTile, type InterchangeTileInput } from './interchanges';
@@ -75,6 +77,14 @@ function byCell(paved: Paved, key: (x: number, z: number) => number): { first: M
   for (let i = 0; i < paved.count; i++) { const k = key(paved.x[i]!, paved.z[i]!); next[i] = first.get(k) ?? -1; first.set(k, i); }
   return { first, next };
 }
+/** Where the two directions draw together or apart, the verge between two rows cuts this far inside its line. */
+const VERGE_ROOM_M = .4;
+/** Inside verge of our direction and of the other: between them lies the median's grass. `middle` where there is no median. */
+function insideEdges(route: WorldRoute, s: number, width: number, middle: number): readonly [number, number] {
+  if (!route.hasOppositeCarriageway(s) || route.dividedShare(s) < 1) return [middle, middle];
+  const own = crossSection(width).vergeLeftM, other = oppositeAt(route, s, width).pavedInnerM + MEDIAN_VERGE_M;
+  return own - other > .2 ? [own, other] : [middle, middle];
+}
 /** The ground stays this far below a pavement it would otherwise cover: its grid is coarser than the gap between two roads. */
 const SETTLE_M = .2, SETTLE_REACH_M = 4.6;
 /** Presses the ground down wherever it would still show over a road's pavement, in place. Returns the pavement it looked at. */
@@ -91,7 +101,9 @@ function settle(route: WorldRoute, interval: readonly [number, number], anchor: 
     // At the foot of a wall between the two the ground lies level with the highway's verge, or its slope would come through the wall.
     const side = lateral > 0 ? 1 : -1, edge = lateral > 0 ? right : left, turned = (a.nx * f.nx + a.nz * f.nz) * side, near = lateral + (turned > 0 ? a.left : -a.right) * side, gap = (near - edge.verge) * side, drop = a.y - edge.height;
     if (!a.bridge && drop > 1.5 && gap > -.5 && gap < Math.min(7, drop * BANKS.at(-1)!)) for (let s = a.s; s < Math.max(a.s, b.s) + .1; s += 1) { const g = frameAt(route, s); for (let o = .5; o <= gap + 4.5; o += .5) foot.push(g.x + g.nx * (edge.verge + side * o) - anchor.x, edge.height - .1 - anchor.y, g.z + g.nz * (edge.verge + side * o) - anchor.z); }
-    for (let s = Math.floor(a.s); s < a.s + 5; s++) { if (seen.has(s)) continue; seen.add(s); const g = frameAt(route, s); const mid = (left.verge + right.verge) / 2; across(g.x, g.z, left.height - .3, g.nx, g.nz, left.verge, mid, 0); across(g.x, g.z, right.height - .1, g.nx, g.nz, mid, right.verge, 0); }
+    for (let s = Math.floor(a.s); s < a.s + 5; s++) { if (seen.has(s)) continue; seen.add(s); const g = frameAt(route, s); const [inner, other] = insideEdges(route, s, g.width, (left.verge + right.verge) / 2);
+      const apart = inner > other ? VERGE_ROOM_M : 0;
+      across(g.x, g.z, left.height - .3, g.nx, g.nz, left.verge + apart, other - apart, 0); across(g.x, g.z, right.height - .1, g.nx, g.nz, inner + apart, right.verge, 0); }
   }
   const { count } = paving, paved: Paved = { ...paving };
   if (!count) return paved;

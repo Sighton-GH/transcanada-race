@@ -103,6 +103,7 @@ const TWIN_ABUTMENT_M = 8;
 /** Grass median strip: stations across it (fractions of its width) and how far each sags below
  * the line between the two verges, as a share of the swale depth (a rounded V). */
 export const MEDIAN_STATIONS = [0, .12, .3, .5, .7, .88, 1] as const;
+const FLAT_MEDIAN: readonly number[] = [0, 1];
 export const MEDIAN_SAG = [0, .3, .8, 1, .8, .3, 0] as const;
 
 /** One cross-section of the highway as drawn (tile-anchored), from a left/right pair of its shoulder strip. */
@@ -409,25 +410,35 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   // 2. Grass median between the carriageways (terrain material, collides): from our inside verge
   // edge across to the other direction's, sunk into a shallow swale; a flat strip where a
   // narrowing median meets the concrete barrier. Bridges leave the gap between twin decks open.
-  let previousStrip = -1;
+  let previousStrip = -1, previousStations: readonly number[] = MEDIAN_STATIONS;
   for (let i = 0; i < rows.length; i++) {
     if (i % 128 === 0) yield;
     const row = rows[i]!;
     const o = row.opposite;
     if (!o || o.apart || row.bridge || row.tunnel || o.verge <= MEDIAN_BARRIER_WIDTH_M + .05) { previousStrip = -1; continue; }
     stats.medianStripRows++;
-    const at = base + skirtPositions.length / 3, y0 = row.left[1], y1 = o.innerY - .02;
-    for (let k = 0; k < MEDIAN_STATIONS.length; k++) {
-      const f = MEDIAN_STATIONS[k]!, d = o.verge * f, x = row.left[0] + row.outLeft[0] * d, z = row.left[2] + row.outLeft[1] * d;
-      skirtPositions.push(x, y0 + (y1 - y0) * f - o.median.swaleDepthM * MEDIAN_SAG[k]!, z);
-      const [u, w] = uvAt(x, z); skirtUvs.push(u, w);
-    }
-    if (previousStrip >= 0) for (let k = 1; k < MEDIAN_STATIONS.length; k++) {
-      const p0 = previousStrip + k - 1, p1 = p0 + 1, q0 = at + k - 1, q1 = q0 + 1;
-      // Upward-facing on the left of travel (as the left skirt).
-      skirtIndices.push(p0, p1, q0, p1, q1, q0);
-    }
-    previousStrip = at;
+    const y0 = row.left[1], y1 = o.innerY - .02;
+    const across = (stations: readonly number[]) => {
+      const at = base + skirtPositions.length / 3;
+      for (const f of stations) {
+        const d = o.verge * f, x = row.left[0] + row.outLeft[0] * d, z = row.left[2] + row.outLeft[1] * d;
+        skirtPositions.push(x, y0 + (y1 - y0) * f - o.median.swaleDepthM * (MEDIAN_SAG[MEDIAN_STATIONS.indexOf(f as 0)] ?? 0), z);
+        const [u, w] = uvAt(x, z); skirtUvs.push(u, w);
+      }
+      return at;
+    };
+    // A flat strip beside the concrete barrier is one plane: a row of narrow slivers otherwise.
+    const stations: readonly number[] = o.median.swaleDepthM > 0 ? MEDIAN_STATIONS : FLAT_MEDIAN, before = previousStations;
+    if (previousStrip >= 0) {
+      const at = across(before);
+      for (let k = 1; k < before.length; k++) {
+        const p0 = previousStrip + k - 1, p1 = p0 + 1, q0 = at + k - 1, q1 = q0 + 1;
+        // Upward-facing on the left of travel (as the left skirt).
+        skirtIndices.push(p0, p1, q0, p1, q1, q0);
+      }
+      previousStrip = stations === before ? at : across(stations);
+    } else previousStrip = across(stations);
+    previousStations = stations;
   }
   // Two roads apart: a verge on each inside edge as well.
   let previousInside = -1;
