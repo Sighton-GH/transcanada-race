@@ -15,7 +15,7 @@ Add cinema:a to skip wreck slow motion. Earlier checkpoint notes are historical.
 | 5 Rescue | ai/incident, pursuit, physical-agents, world-actors, car-winch, vehicle fleet. rescue a | Implemented. Check response in blocked lanes, hit-and-run, visibility and tow tension. A scene expires at 155 s even when access fails. |
 | 6 Pursuit | ai/police-driving, roadblock, world-actors, pursuit, car-strip, road-models, road-vehicles. a coordinated, b local | Implemented. Heat 75/85/95 calls van, tactical and armoured units. Strip at 80 lasts up to 65 s. Check escape gap and tyre repair. |
 | 7 Walls | world/wall-cut, roadside-damage, physics-world, land-solids, car-wall-contact, wall-scars. a dent, b opening | Implemented. Check colliders and recessed interiors after reload, including posts that fall next to a cut. Facade lookup uses cladding, distant material is inferred. |
-| 8 Rigs | vehicles/traffic-rigs, ai/haul, autopilot, physical-agents, road-rigs, replay-vehicle. haul a | Partial. Each trailer integrates yaw but shares the sprung body. Check loaded doubles at crests and shoulder merges, stalled recovery at 60–75 s. |
+| 8 Rigs | vehicles/traffic-rigs, ai/haul, autopilot, physical-agents, road-rigs, replay-vehicle. haul a | Implemented guards and recovery. Each trailer integrates yaw and contributes to lane clearance. All units share suspension and chassis roll. Check loaded doubles at crests and shoulder merges, stalled recovery at 60–75 s. |
 | 9 Handling | vehicles/handling, dynamics and renderer. a values, b tyre, c combined | Implemented trials. Measure Kestrel stopping, Meridian launch, cabin dive and roll. Estimates only. |
 | 10 Interior | car-cockpit, cabin-style, instrument-panel, renderer. cabin a | Implemented. Check gauge placement, lamp sweep, glass and seat-view cost. |
 | 11 People | render/people and scripts/people/sites.py. people a | Implemented. Check gait and bicycle alignment. Paste sites.py into one Colab cell. Mount Drive first for persistent caching. It includes compact route windows from all seven packages and downloads people-sites.ts after collection. |
@@ -24,3 +24,4 @@ Shared hooks for other packs are in renderer, world, land-things, road-scenes, i
 The archive includes all checkpoints, source, original brief, and standalone Colab script.
 Checkpoint 34 adds optional debris records. Check world origin shifts and loading a wreck.
 Checkpoint 35 keeps the interior backing visual so collision openings remain clear.
+Checkpoint 36 checks the swept width of each coupled unit for steering and speed control. Review constrained lanes first.
