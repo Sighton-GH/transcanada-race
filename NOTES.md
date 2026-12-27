@@ -34,3 +34,4 @@ Checkpoint 50 separates vehicle contact loads by side and accumulates short wall
 Checkpoint 51 stores metal damage separately for punctured wheels. Tyre failure reduces contact grip and rolling radius, and full damage repair clears it.
 Checkpoint 52 updates road-scene-solids and scene-body. Active props retain spin and velocity when streamed out. Selected trials allow every reachable prop to wake even in a dense scene. Measure large pile-ups.
 Checkpoint 53 restores the velocity of each trailer from its own coupling after coasting. Unstable rigs stay in physical simulation near traffic.
+Checkpoint 54 isolates longitudinal brake response from cornering grip. The Meridian launch estimate assumes additional dry rear traction with the assist on. Confirm reference times and stopping distances in the integration session.
