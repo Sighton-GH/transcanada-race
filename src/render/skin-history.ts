@@ -14,16 +14,25 @@ import {Constants} from '@babylonjs/core/Engines/constants'
 export class SkinHistory extends MaterialPluginBase {
  private readonly textures=new Map<Mesh,RawTexture>()
  private readonly drawn=new Set<Mesh>()
+ private readonly next=new Map<Mesh,Float32Array>()
  constructor(material:Material,scene:Scene){
   super(material,'TrafficSkinHistory',205,undefined,true,false)
   this.registerForExtraEvents=true
   this._enable(true)
+  // Only upload once the previous frame has actually been submitted.
+  scene.onBeforeRenderObservable.add(()=>{
+   for(const mesh of this.drawn){const data=this.next.get(mesh);if(data)this.textures.get(mesh)?.update(data)}
+   this.drawn.clear()
+  })
   scene.onAfterRenderObservable.add(()=>{
    for(const mesh of this.drawn){
     const matrices=mesh.skeleton?.getTransformMatrices(mesh)
-    if(matrices)this.textures.get(mesh)?.update(matrices)
+    if(matrices){
+     const next=this.next.get(mesh)
+     if(next)next.set(matrices)
+     else this.next.set(mesh,matrices.slice())
+    }
    }
-   this.drawn.clear()
   })
  }
  override isCompatible(){return true}
@@ -38,7 +47,7 @@ export class SkinHistory extends MaterialPluginBase {
    const data=skeleton.getTransformMatrices(mesh)
    texture=RawTexture.CreateRGBATexture(data,data.length/4,1,scene,false,false,Texture.NEAREST_SAMPLINGMODE,Constants.TEXTURETYPE_FLOAT)
    this.textures.set(mesh,texture)
-   mesh.onDisposeObservable.addOnce(()=>{this.textures.get(mesh)?.dispose();this.textures.delete(mesh);this.drawn.delete(mesh)})
+   mesh.onDisposeObservable.addOnce(()=>{this.textures.get(mesh)?.dispose();this.textures.delete(mesh);this.drawn.delete(mesh);this.next.delete(mesh)})
   }
   this.drawn.add(mesh)
   u.setTexture('oldSkin',texture)

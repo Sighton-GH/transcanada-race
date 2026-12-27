@@ -567,7 +567,7 @@ export class PhysicsWorld {
     this.readImpacts(dt);
     if (!inTunnel && this.terrainTops.size) this.supportTerrain();
     const playerRotation=this.body.rotation(), playerVelocity=this.body.linvel();
-      const upY=1-playerRotation.z*(2*playerRotation.z)-playerRotation.x*(2*playerRotation.x);
+    const upY=1-playerRotation.z*(2*playerRotation.z)-playerRotation.x*(2*playerRotation.x);
     const speedNow=length(playerVelocity);
     this.rolledOverS = upY < 0.15 && speedNow < 4 ? this.rolledOverS + dt : 0;
     const rollSpeed = this.playerRoll.update(upY, speedNow);

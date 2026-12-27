@@ -34,8 +34,10 @@ export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c'
   }
   if(chunks){
     const prepared=mesh.prepared
-    if(prepared.surface)prepared.surface=prepared.surface.flatMap(part=>uploadChunks(part))
-    if(prepared.cover)for(const key of Object.keys(prepared.cover))prepared.cover[key]=prepared.cover[key].flatMap(part=>uploadChunks(part))
+    if(prepared.surface)mesh.prepared={surface:prepared.surface.flatMap(part=>uploadChunks(part))}
+    else if(prepared.cover)mesh.prepared={cover:Object.fromEntries(
+      Object.entries(prepared.cover).map(([key,parts])=>[key,parts.flatMap(part=>uploadChunks(part))])
+    )}
   }
   // The renderer reads only the prepared parts; keep the names, which choose the materials.
   if (cover) mesh.groundCover = Object.fromEntries(Object.keys(cover).map(key => [key, []]));
