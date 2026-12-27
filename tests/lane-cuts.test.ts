@@ -13,3 +13,10 @@ it('keeps breaks in the opposite carriageway',()=>{
  const p=paveRows({positions:new Float32Array(12),indices:new Uint32Array(),uvs:[]},[[0,1],[0,1]],true);
  expect(p.indices).toHaveLength(0);
 });
+import {laneTexture} from '../src/world/lane-paving';
+it('holds the asphalt centre through widening and merges the tip',()=>{
+ for(const w of [0,.2,1,2,3.6,4.1])
+   expect((laneTexture(2,w,-1)+laneTexture(2,w,1))/2).toBeCloseTo(.74);
+ expect(laneTexture(2,0,-1)).toBe(laneTexture(2,0,1));
+ expect(laneTexture(2,3,-1)).toBe(laneTexture(2,4,-1));
+});

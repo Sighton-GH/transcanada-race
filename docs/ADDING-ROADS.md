@@ -14,3 +14,5 @@ To inspect alternate geometry run `npm run audit:map -- --trial roads:d,ends:c,r
 
 The command streams overlapping tile windows through the installer without a browser. Ground gaps, doubled sheets and pavement intrusion come from ground-audit. Solid coverage uses solid-check. Loose wire means a thin segment ends away from another segment or post. Review terminal poles. Floating bases use support heights under local solids. Coplanar area compares triangles from different surface families. Run on a short range before scheduling the full map.
 audit-water.json records estimated mapped area, final sheet area in square metres and missing fraction per installed tile. Deficits over 3% fail the audit.
+
+For a second pass use `npm run audit:map -- --trial roads:f,ends:d,rivers:d,lots:b,slopes:c,towns:b,seams:b`. Compare rejection counts and inspect the reported steep lot edges, matching-material roof overlaps and water deficits in audit-water.json. The coverage estimate uses mapped terrain vertices and projected sheet area. Confirm small channels and protected ground separately.

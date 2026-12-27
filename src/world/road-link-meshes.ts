@@ -1,3 +1,4 @@
+import {laneTexture} from './lane-paving';
 import {trials} from "../trials/pack-3";
 /**
  * Surfaces of the real ramps, crossroads and overpasses (road-links.ts) that fall in one
@@ -321,7 +322,9 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     for(let k=1;k<cuts.length;k++){
       const phase=(k-1)*.37;
       for(const o of [cuts[k-1],cuts[k]])
-        strips.push(road.vertex(linkPoint(row,o),grainAt(row,o)+phase,along(row)));
+        strips.push(road.vertex(linkPoint(row,o),trials.seams==='b'&&cuts.length>2
+          ?laneTexture(k-1,cuts[k]-cuts[k-1],o===cuts[k-1]?-1:1)
+          :grainAt(row,o)+phase,along(row)));
     }
     const now={strips,left:verge(row,-1),right:verge(row,1)};
     if (prev && mine(i)) {

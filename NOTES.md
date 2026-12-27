@@ -1,5 +1,5 @@
 # Pack 3
-Written only. No tests, drives or map audits run. Replays use recorded transforms with simulation paused. Select roads:now for the original alignment. Set ?try=roads:d,ends:c,rivers:b,slopes:b,seams:a before loading. Do not use geometry trials on old recordings. Worker receives choices in the open message. Verify cache parity.
+Written only. No tests, drives or map audits run. Replays use recorded transforms with simulation paused. Select roads:now for the original alignment. Set ?try=roads:d,ends:c,rivers:b,slopes:a,seams:a,towns:a,lots:b before loading. Do not use geometry trials on old recordings. Worker receives choices in the open message. Verify cache parity.
 1 code written — road-links, link-profile, trials/pack-3 and tests. a constrained cut/fill via existing ground chains, b Gaussian fit, c final relaxation, d smoothed earthwork fit. Check rejection counts, host junctions, clearance and 100 km/h launches first. Paths retained with solid bollards at free entrances. Generator prunes infeasible links after refitting. Conservative anchors may reject valid roads. Trials recompute noses and crossings.
 2 code written — road-links, road-link-meshes, bridge-return and tests. a extends spans and bank, b joins deck and approach into a capped body, c moves footings beyond obstructions. Check r240 and r233 first. Check suspended returns over skew lower lanes.
 3 code written — outline, build-roadside, roadside-buildings, land-things, building-shapes, road-link-meshes, outline tests. Integrated polygon overlap, far footprint guard, disjoint wing grids, shoulder and stripe trimming. Added pavement-cut and two hooks in shared world-streaming-pilot.ts. Check roof joins, median paint, tile edges and partial pavement intersections.
@@ -36,3 +36,11 @@ Backup 20 referenced the road locator before initialization. Backup 21 initializ
 33 — towns:b varies street and building details with centre and frontage distance. towns:now skips local profiles. Review estimated catchments. Files town-look, roadside-buildings, trials, town and selector tests.
 
 34 — land-stops and tile-land use full service strip bounds for pavement, clearing, shoulder grading and openings. Added per-site clearing and tile crossing cases to summit tests. Check strip continuity and booth placement on tile edges.
+
+35 — seams:b centres texture in each lane and compresses the sampled width near a taper tip. Check highway and ramp grain in both directions. Files lane-paving, road-link-meshes, trials and lane-cuts tests.
+
+New comparison preset for integration
+?try=roads:f,ends:d,rivers:d,lots:b,slopes:c,towns:b,seams:b
+Original trial settings
+?try=roads:now,ends:now,rivers:now,lots:now,slopes:now,towns:now,seams:now
+These switches cover the listed trials only. Shared fixes such as duplicate removal still apply. Use start-here for an unchanged comparison.
