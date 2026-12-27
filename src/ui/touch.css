@@ -226,8 +226,8 @@ html.touch .hud[data-phone=a] .telemetry-head{
 }
 @media (orientation:portrait){
  html.touch .hud[data-phone]:not([data-phone=now]) .telemetry{width:min(232px,calc(100vw - var(--edge-l) - var(--edge-r)));bottom:calc(var(--edge-b) + var(--pedal-h) + 30px)}
- html.touch.manual-gears .hud[data-phone]:not([data-phone=now]) .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 206px)}
- html.touch .hud.watching[data-phone]:not([data-phone=now]) .watch-banner{bottom:var(--edge-b);max-width:96vw}
+ html.touch .hud[data-phone]:not([data-phone=now]) .manual-gears .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 206px)}
+ html.touch .hud.watching[data-phone]:not([data-phone=now]) .watch-banner{bottom:calc(var(--edge-b) + 58px);max-width:96vw}
 }
 @media (orientation:landscape) and (max-width:670px){
  html.touch .hud[data-phone]:not([data-phone=now]) .telemetry{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--edge-b) + var(--pedal-h) + 5px);width:210px;padding:4px 8px}
@@ -240,3 +240,12 @@ html.touch .hud[data-phone=b] .resources{
 .gauge-toggle{display:none}
 html.touch .hud[data-phone=c] .gauge-toggle{display:flex;float:right;align-items:center;gap:4px;min-height:44px;pointer-events:auto;touch-action:manipulation;font-size:12px}
 html.touch .hud[data-phone=c] .telemetry:not(:has(.gauge-toggle input:checked)) .resources{display:none}
+@media (orientation:portrait){
+ html.touch .hud.watching[data-phone]:not([data-phone=now]) .telemetry{bottom:calc(var(--edge-b) + 150px)}
+}
+@media (orientation:landscape) and (max-width:740px){
+ html.touch .hud[data-phone]:not([data-phone=now]) .resources{gap:3px}
+ html.touch .hud[data-phone]:not([data-phone=now]) .resources label{grid-template-columns:auto;line-height:12px}
+ html.touch .hud[data-phone]:not([data-phone=now]) .resources b{text-align:left}
+ html.touch .hud[data-phone=b] .resources label{height:26px}
+}
