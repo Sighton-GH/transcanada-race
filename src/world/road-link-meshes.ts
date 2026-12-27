@@ -263,7 +263,7 @@ type GroundAt = (x: number, z: number) => number | undefined;
 
 function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt): void {
   const rows = link.rows, along = grainAlong(link);
-  let prev: { l: number; r: number; left: number[] | null; right: number[] | null } | null = null;
+  let prev: { strips:number[]; left: number[] | null; right: number[] | null } | null = null;
   const banks = new Map<number[], P3[]>(), places = new Map(rows.map((row, i) => [row, i])), reaches: Partial<Record<1 | -1, Array<{ reach: number; foot: number } | null>>> = {};
   /** The bank at a row, its foot drawn in or out no faster than the road goes along, so that it never juts out between two rows. */
   const bankOf = (row: LinkRow, side: 1 | -1) => {
@@ -307,15 +307,25 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     return verge.points.map(p => skirts.vertex([p[0], p[1] - drop, p[2]], p[0] / 600, p[2] / 600));
   };
   let last = -1;
-  // Beside the highway it starts a hand's width under the shoulder, so that no gravel shows between the two.
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]!, needed = (i > 0 && mine(i)) || (i + 1 < rows.length && mine(i + 1));
     if (!needed || row.right - row.left < .05) { prev = null; continue; }
     // A row goes where the road between its neighbours is as good as straight.
     if (prev && i - last < 2 && i + 1 < rows.length && mine(i) && mine(i + 1) && rows.slice(last + 1, i + 1).every(r => plain(rows[last]!, r, rows[i + 1]!))) continue;
-    const now={l:road.vertex(linkPoint(row,row.left),grainAt(row,row.left),along(row)),r:road.vertex(linkPoint(row,row.right),grainAt(row,row.right),along(row)),left:verge(row,-1),right:verge(row,1)};
+    // Each lane owns both of its texture coordinates. A widening shoulder
+    // therefore cannot interpolate a different asphalt phase across a lane.
+    const cuts=trials.seams==="now"||link.spec.kind==="rail"||link.spec.kind==="path"?[row.left,row.right]:laneCuts(row,link.spec.lanes),strips:number[]=[];
+    for(let k=1;k<cuts.length;k++){
+      const phase=(k-1)*.37;
+      for(const o of [cuts[k-1],cuts[k]])
+        strips.push(road.vertex(linkPoint(row,o),grainAt(row,o)+phase,along(row)));
+    }
+    const now={strips,left:verge(row,-1),right:verge(row,1)};
     if (prev && mine(i)) {
-      road.up(prev.l, prev.r, now.r); road.up(prev.l, now.r, now.l);
+      for(let k=0;k<strips.length;k+=2){
+        const a=prev.strips[k],b=prev.strips[k+1],c=strips[k+1],d=strips[k];
+        road.up(a,b,c);road.up(a,c,d);
+      }
       for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) { if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side)); if (a && !b) closed(a, 1, rows[last]!); if (b && !a) closed(b, -1, row); }
     }
     prev = now; last = i;
@@ -694,4 +704,14 @@ function gore(link: LinkPlan, end: { goreM: number; noseM: number; taperM: numbe
     const at = (c: P3, s: number): P3 => [c[0] + nx * s - anchor.x, c[1] - anchor.y, c[2] + nz * s - anchor.z];
     out.push({ colour: 'white', rows: [{ left: at(p, -1), right: at(p, 1), v: 0 }, { left: at(q, -1), right: at(q, 1), v: l }] });
   }
+}
+
+export function laneCuts(row:Pick<LinkRow,'left'|'laneLeft'|'laneRight'|'right'>,lanes:number){
+  const cuts=[row.left],n=Math.max(1,lanes);
+  for(let k=0;k<=n;k++){
+    const o=row.laneLeft+(row.laneRight-row.laneLeft)*k/n;
+    cuts.push(Math.max(cuts[k],Math.min(row.right,o)));
+  }
+  cuts.push(row.right);
+  return cuts;
 }
