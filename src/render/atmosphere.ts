@@ -16,7 +16,7 @@ import {Scene} from '@babylonjs/core/scene';
 import type {Observer} from '@babylonjs/core/Misc/observable';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {drawOrder} from './draw-order';
-import {daylight,MOONRISE,horizonHaze,skyRadiance,sunLight,type Rgb,type Vec3Like} from './sky-model';
+import {daylight,MOONRISE,horizonHaze,skyRadiance,skySampler,sunLight,type Rgb,type Vec3Like} from './sky-model';
 import {ToHalfFloat} from '@babylonjs/core/Misc/textureTools';
 import {SkyDome,SKY_LIGHT} from './look/sky-dome';
 import {SceneWater} from './look/water';
@@ -161,8 +161,8 @@ export class Atmosphere {
  }
  /** The sky's light on a white surface facing up: its average over the dome, weighted by height. The ground sends a share of all light back up. */
  private measureSky(sun:Vec3Like,turbidity:number,overcast:number,snowy:boolean){
-  const sum:Rgb=[0,0,0];let weight=0;
-  for(const y of [.08,.3,.55,.85])for(let i=0;i<6;i++){const a=i/6*Math.PI*2+.3,r=Math.sqrt(1-y*y),c=skyRadiance({x:Math.cos(a)*r,y,z:Math.sin(a)*r},sun,turbidity,overcast);for(let k=0;k<3;k++)sum[k]=sum[k]!+c[k]!*y;weight+=y;}
+  const sum:Rgb=[0,0,0],c:Rgb=[0,0,0],sample=skySampler(sun,turbidity,overcast);let weight=0;
+  for(const y of [.08,.3,.55,.85])for(let i=0;i<6;i++){const a=i/6*Math.PI*2+.3,r=Math.sqrt(1-y*y);sample({x:Math.cos(a)*r,y,z:Math.sin(a)*r},c);for(let k=0;k<3;k++)sum[k]=sum[k]!+c[k]!*y;weight+=y;}
   const floor=this.night*(1-overcast*.35);const grey=(sum[0]*.3+sum[1]*.55+sum[2]*.15);this.skyLight=sum.map((v,i)=>(v*.62+grey*.38)/weight*SKY_LIGHT+MOONLIGHT[i]!*floor) as Rgb;
   const back=snowy?[.62,.66,.72]:[.13,.125,.085],high=Math.max(0,sun.y);this.groundLight=back.map((k,i)=>k*(this.skyLight[i]!+this.sunLight[i]!*high)) as Rgb;
  }
@@ -178,16 +178,17 @@ export class Atmosphere {
  /** After a leap in time (a restored drive, night switched on) the reflections follow at once instead of over the next second. */
  leapEnvironment(size:number):void{this.environmentJob=null;this.lastEnv.set(0,-2,0);for(let i=0;i<200;i++){this.environment(size);if(!this.environmentJob)return;}}
  private *buildEnvironment(size:number,s:Vector3,used:RawCubeTexture|null):Generator<void,RawCubeTexture|null,void>{
-  const faces:Uint16Array[]=[],plain:Float32Array[]=[],dirs:((u:number,v:number)=>[number,number,number])[]=[(u,v)=>[1,-v,-u],(u,v)=>[-1,-v,u],(u,v)=>[u,1,v],(u,v)=>[u,-1,-v],(u,v)=>[u,-v,1],(u,v)=>[-u,-v,-1]];
-  const overcast=Math.max(0,this.lastOvercast),cloud=(1-overcast)*.5;
-  for(const dir of dirs){const half=new Uint16Array(size*size*4),real=new Float32Array(size*size*4);for(let y=0;y<size;y++){if(y&&y%16===0)yield;for(let x=0;x<size;x++){const d=dir((x+0.5)/size*2-1,(y+0.5)/size*2-1),len=Math.hypot(...d),v={x:d[0]/len,y:d[1]/len,z:d[2]/len};
-   const c=skyRadiance(v,s,1,overcast).map(k=>k*SKY_LIGHT);
+  const faces:Uint16Array[]=[],plain:Float32Array[]=[],v={x:0,y:0,z:0},c:Rgb=[0,0,0],opaque=ToHalfFloat(1);
+  const point=(x:number,y:number,z:number)=>{const len=Math.hypot(x,y,z);v.x=x/len;v.y=y/len;v.z=z/len;};
+  const dirs:((u:number,v:number)=>void)[]=[(u,v)=>point(1,-v,-u),(u,v)=>point(-1,-v,u),(u,v)=>point(u,1,v),(u,v)=>point(u,-1,-v),(u,v)=>point(u,-v,1),(u,v)=>point(-u,-v,-1)];
+  const overcast=Math.max(0,this.lastOvercast),cloud=(1-overcast)*.5,sample=skySampler(s,1,overcast);
+  for(const dir of dirs){const half=new Uint16Array(size*size*4),real=new Float32Array(size*size*4);for(let y=0;y<size;y++){if(y&&y%16===0)yield;for(let x=0;x<size;x++){dir((x+.5)/size*2-1,(y+.5)/size*2-1);sample(v,c);
    // What a car or a wet road mirrors is not a bare sky: clouds above, and a dark uneven line of trees and hills all round.
    const around=Math.atan2(v.z,v.x),puff=Math.max(0,Math.sin(around*3+v.y*9)*Math.sin(around*5-v.y*13+1.7)*Math.sin(v.y*17+around)*1.8)*Math.min(1,Math.max(0,(v.y-.12)*5))*cloud;
-   for(let k=0;k<3;k++)c[k]=c[k]!*(1-puff)+(this.sunLight[k]!*.34+this.skyLight[k]!*.5)*puff;
+   for(let k=0;k<3;k++)c[k]=c[k]!*SKY_LIGHT*(1-puff)+(this.sunLight[k]!*.34+this.skyLight[k]!*.5)*puff;
    const line=.045+.03*Math.sin(around*2+.6)+.018*Math.sin(around*7)+.012*Math.sin(around*19+1),land=Math.min(1,Math.max(0,(line-v.y)/.035)),floor=Math.min(1,Math.max(0,(.01-v.y)/.12));
    for(let k=0;k<3;k++){const trees=this.haze[k]!*.3+(this.snowy?.3:.03)*(this.skyLight[k]!+this.sunLight[k]!*.3),below=this.groundLight[k]!;c[k]=c[k]!*(1-land)+(trees*(1-floor)+below*floor)*land;}
-   const i=(y*size+x)*4;for(let k=0;k<3;k++){const value=Math.min(40,c[k]!);real[i+k]=value;half[i+k]=ToHalfFloat(value);}half[i+3]=ToHalfFloat(1);real[i+3]=1;}}faces.push(half);plain.push(real);yield;}
+   const i=(y*size+x)*4;for(let k=0;k<3;k++){const value=Math.min(40,c[k]!);real[i+k]=value;half[i+k]=ToHalfFloat(value);}half[i+3]=opaque;real[i+3]=1;}}faces.push(half);plain.push(real);yield;}
   // The smooth light of the whole sky, worked out from the same picture instead of read back from the graphics card.
   const irradiance=CubeMapToSphericalPolynomialTools.ConvertCubeMapToSphericalPolynomial({size,right:plain[0]!,left:plain[1]!,up:plain[2]!,down:plain[3]!,front:plain[4]!,back:plain[5]!,format:Constants.TEXTUREFORMAT_RGBA,type:Constants.TEXTURETYPE_FLOAT,gammaSpace:false},16);yield;
   if(used?.getInternalTexture()&&used.getSize().width===size){used.update(faces,Constants.TEXTUREFORMAT_RGBA,Constants.TEXTURETYPE_HALF_FLOAT,false);used.sphericalPolynomial=irradiance;return null;}

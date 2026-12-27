@@ -16,7 +16,7 @@ import type {Material} from '@babylonjs/core/Materials/material';
 import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import type {Scene} from '@babylonjs/core/scene';
-import {moonDirection,skyRadiance,type Rgb,type Vec3Like} from '../sky-model';
+import {moonDirection,skySampler,type Rgb,type Vec3Like} from '../sky-model';
 import {CLOUD_NOISE_PX,cloudNoise} from './cloud-noise';
 import {globals,toGlsl,toWgsl} from './shader-dialect';
 
@@ -26,6 +26,7 @@ export const SKY_LIGHT=1.35;
 export const CLOUD_STEPS:readonly number[]=[0,6,14,24,34,46],CLOUD_SHADE_STEPS:readonly number[]=[1,1,2,3,4,5];
 /** The colour table: across, the angle from the sun round the horizon (0 to 180 degrees); up, height above it. */
 const TABLE_W=48,TABLE_H=40;
+const ANGLES=Array.from({length:TABLE_W},(_,i)=>{const a=i/(TABLE_W-1)*Math.PI;return {c:Math.cos(a),s:Math.sin(a)};});
 const UNIFORMS=['skySun','skySunColour','skyEast','skyUp','skyNorth','skyCloud','skyPlace','skyLow','skyBase','skyBaseLight','skyMoon','skyFog'] as const;
 
 export interface SkyState {
@@ -162,9 +163,11 @@ export class SkyDome {
  /** Works the colour table out again (when the sun or the weather has moved enough to see). */
  paint(sun:Vec3Like,turbidity:number,overcast:number):void{
   const flat=Math.hypot(sun.x,sun.z),sx=flat>1e-6?sun.x/flat:1,sz=flat>1e-6?sun.z/flat:0;
+  const sample=skySampler(sun,turbidity,overcast),direction={x:0,y:0,z:0},colour:Rgb=[0,0,0],opaque=ToHalfFloat(1);
   for(let j=0;j<TABLE_H;j++){const y=(j/(TABLE_H-1))**2,r=Math.sqrt(Math.max(0,1-y*y));
-   for(let i=0;i<TABLE_W;i++){const a=i/(TABLE_W-1)*Math.PI,c=Math.cos(a),s=Math.sin(a),k=(j*TABLE_W+i)*4,colour=skyRadiance({x:(sx*c-sz*s)*r,y,z:(sz*c+sx*s)*r},sun,turbidity,overcast);
-    for(let n=0;n<3;n++)this.cells[k+n]=ToHalfFloat(Math.min(30,colour[n]!*SKY_LIGHT));this.cells[k+3]=ToHalfFloat(1);}}
+   for(let i=0;i<TABLE_W;i++){const {c,s}=ANGLES[i]!,k=(j*TABLE_W+i)*4;
+    direction.x=(sx*c-sz*s)*r;direction.y=y;direction.z=(sz*c+sx*s)*r;sample(direction,colour);
+    for(let n=0;n<3;n++)this.cells[k+n]=ToHalfFloat(Math.min(30,colour[n]!*SKY_LIGHT));this.cells[k+3]=opaque;}}
   this.table.update(this.cells);
  }
  update(state:SkyState):void{this.state=state;}
