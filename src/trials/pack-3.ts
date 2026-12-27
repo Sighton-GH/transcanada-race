@@ -1,6 +1,6 @@
 // Replay playback interpolates recorded transforms without advancing physics.
 export const choices = {
-  roads: {default:'d', now:'Original profile', a:'Bounded earthworks', b:'Gaussian terrain fit', c:'Relax existing profile',d:'Smooth earthwork fit before projection'},
+  roads: {default:'d', now:'Original profile', a:'Bounded earthworks', b:'Gaussian terrain fit', c:'Relax existing profile',d:'Smooth earthwork fit before projection',e:'Fit between clearance limits'},
   ends: {default:'c', now:'Original returns', a:'Extend deck', b:'Solid approach',c:'Extend beyond blocked footing'},
   rivers: {default:'b', now:'Stored levels', a:'Low channel', b:'Connected channels', c:'Fill missing samples'},
   seams:{default:"a",now:"Single surface",a:"Split pavement into lane strips"},
@@ -10,7 +10,7 @@ export function select(query:string) {
   const args = new URLSearchParams(query).get('try')?.split(',') ?? [];
   const pick = (key:keyof typeof choices) => {
     const v = args.find(s=>s.startsWith(key+':'))?.slice(key.length+1);
-    return v && /^[abcd]$/.test(v) && Object.hasOwn(choices[key],v) ? v : choices[key].default;
+    return v && /^(now|[abcde])$/.test(v) && Object.hasOwn(choices[key],v) ? v : choices[key].default;
   };
   return {seams:pick('seams'),roads:pick('roads'),ends:pick('ends'),rivers:pick('rivers'),slopes:pick('slopes')};
 }

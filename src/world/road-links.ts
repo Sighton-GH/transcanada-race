@@ -1073,6 +1073,14 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if(spec.kind==='rail')continue;
       if(spec.kind==='path')continue;
       const last=rows.at(-1)!.u, draft=byId.get(spec.id)!;
+      const bounds=trials.roads==='e'?rows.map(r=>{
+        let low=-Infinity,high=Infinity;
+        for(const rule of limits.get(plan)!)if(r.u>=rule.from-.1&&r.u<=rule.to+.1){
+          low=Math.max(low,rule.min??-Infinity);
+          high=Math.min(high,rule.max??Infinity);
+        }
+        return {low,high};
+      }):undefined;
       const fixed=rows.map((r,i)=>{
         const mouth=spec.meets==='start'?r.u:spec.meets==='end'?last-r.u:Infinity;
         if(mouth<=8 && !r.bridge && !r.beside){
@@ -1081,7 +1089,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           return true;
         }
         return !!(r.beside||r.bridge||r.hideAll||i===0&&spec.startsOn||i===rows.length-1&&spec.endsOn||
-          limits.get(plan)!.some(rule=>r.u>=rule.from-.1&&r.u<=rule.to+.1)||
+          !bounds&&limits.get(plan)!.some(rule=>r.u>=rule.from-.1&&r.u<=rule.to+.1)||
           index.at(r.x,r.z,1,plan).some(h=>Math.abs(h.y-r.y)<3));
       });
       // Pin the first full station after a parallel acceleration lane.
@@ -1106,7 +1114,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
         for(let j=i+1;j<rows.length&&rows[j].u-r.u<54;j++){const w=Math.exp(-(((r.u-rows[j].u)/18)**2));sum+=w*draft.path[j].ground;total+=w;}
         target[i]=sum/total+.25;
       });
-      if(trials.roads==='d'){
+      if(trials.roads==='d'||bounds){
         // Minimise bending first, with a weak earthwork penalty, before
         // projection. Use actual station spacing at the ends and corners.
         const source=target.slice();
@@ -1119,7 +1127,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           }
         }
       }
-      const y=fitProfile(rows,target,fixed,trials.roads)??fitProfile(rows,target,fixed,"c");
+      const y=fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,target,fixed,"c",bounds);
       if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;
       rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});

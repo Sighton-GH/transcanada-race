@@ -5,7 +5,7 @@ it('detects a short crest',()=>expect(profileFaults(rows).length).toBeGreaterTha
 it('keeps fixed clearance',()=>expect(fitProfile(rows,[],rows.map(()=>true),'c')).toBeNull());
 it('rounds both directions',()=>expect(fitProfile(rows,[],rows.map(()=>false),'c')).not.toBeNull());
 import {select} from '../src/trials/pack-3';
-it('isolates choices',()=>{const t=select('?try=roads:d,ends:d,seams:a');expect([t.roads,t.ends,t.seams]).toEqual(['d','now','a']);});
+it('isolates choices',()=>{const t=select('?try=roads:d,ends:d,seams:a');expect([t.roads,t.ends,t.seams]).toEqual(['d','c','a']);});
 it('finds a release in either direction',()=>{
  for(const reverse of [false,true])expect(launch(rows,100,reverse).worst).toBeGreaterThan(.3);
 });
@@ -16,4 +16,14 @@ it('leaves pedestrian openings narrower than a vehicle',()=>{
    const posts=[0,...pathPosts(w),w];
    expect(posts.slice(1).every((p,i)=>p-posts[i]<=1.35)).toBe(true);
  }
+});
+it('selects original geometry in every switch',()=>{
+ expect(Object.values(select('?try=roads:now,ends:now,rivers:now,seams:now,slopes:now'))).toEqual(Array(5).fill('now'));
+});
+it('allows fill above a clearance floor and rejects contradictory bounds',()=>{
+ const bounds=rows.map(()=>({low:.4,high:1}));
+ const solve=()=>fitProfile(rows,rows.map(()=>0),rows.map(()=>false),'e',bounds);
+ expect(solve()).toEqual(rows.map(()=>.4));
+ bounds[1].high=.3;
+ expect(solve()).toBeNull();
 });

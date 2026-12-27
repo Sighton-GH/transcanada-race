@@ -16,8 +16,13 @@ export function profileFaults(rows:readonly Row[]) {
 
 // Project each violated linear inequality onto its boundary. Fixed stations
 // have zero mobility, so clearance and junction anchors never drift.
-export function fitProfile(rows:readonly Row[], target:number[], fixed:boolean[], mode:string) {
+export function fitProfile(rows:readonly Row[], target:number[], fixed:boolean[], mode:string, bounds?:readonly {low:number;high:number}[]) {
   const n=rows.length, y=rows.map((r,i)=>fixed[i]||mode==="c"?r.y:target[i]);
+  if(bounds)for(let i=0;i<n;i++){
+    const {low,high}=bounds[i];
+    if(low>high||fixed[i]&&(y[i]<low||y[i]>high))return null;
+    y[i]=Math.max(low,Math.min(high,y[i]));
+  }
   const constraints:{ids:number[];weights:number[];limit:number;norm:number}[]=[];
   function add(ids:number[],weights:number[],limit:number){
     const norm=ids.reduce((s,k,j)=>s+(fixed[k]?0:weights[j]**2),0);
@@ -42,8 +47,14 @@ export function fitProfile(rows:readonly Row[], target:number[], fixed:boolean[]
       worst=Math.max(worst,Math.abs(gap));
       if(gap)for(let k=0;k<ids.length;k++)if(!fixed[ids[k]])y[ids[k]]-=gap*weights[k]/norm;
     }
+    if(bounds)for(let i=0;i<n;i++){
+      const {low,high}=bounds[i],value=Math.max(low,Math.min(high,y[i]));
+      worst=Math.max(worst,Math.abs(y[i]-value));
+      y[i]=value;
+    }
     if(worst<1e-6)break;
   }
+  if(!y.every(Number.isFinite))return null;
   return profileFaults(rows.map((r,i)=>({u:r.u,y:y[i]}))).length?null:y;
 }
 
