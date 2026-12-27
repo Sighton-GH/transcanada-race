@@ -15,7 +15,7 @@
  * Everything is worked out from the route and the data alone, so neighbouring streamed tiles
  * build matching pieces. src/world/road-link-meshes.ts makes the surfaces.
  */
-import { crossSection, undividedSection } from './carriageway';
+import { crossSection, openingSection, undividedSection } from './carriageway';
 import { westboundProfile, westRise } from './westbound';
 import { OPPOSITE_CROSSFALL, VERGE_M } from './corridor-grading';
 import { coveredSpans, TWIN_PORTAL_TOP_M } from './highway-structures';
@@ -226,9 +226,11 @@ type HighwaySide = Readonly<{ line: number; paved: number; verge: number; height
 const sides = new WeakMap<WorldRoute, Map<number, HighwaySide>>();
 function sideAt(route: WorldRoute, s: number, side: 1 | -1): HighwaySide {
   const f = frameAt(route, s);
-  if (side > 0 && route.dividedShare(s) >= 1) return carriagewayEdge(route, s, 'with', f);
+  const share = route.dividedShare(s);
+  if (side > 0 && share >= 1) return carriagewayEdge(route, s, 'with', f);
   if (side < 0 && route.hasOppositeCarriageway(s)) return carriagewayEdge(route, s, 'against', f);
-  const c = route.undividedAt(s) ? undividedSection(f.width) : crossSection(f.width);
+  // Where a two-way road opens into a divided one it is drawn with the section between the two.
+  const c = route.undividedAt(s) ? undividedSection(f.width) : share < 1 ? openingSection(f.width, share) : crossSection(f.width);
   return side > 0 ? { line: c.rightEdgeM, paved: c.pavedRightM, verge: c.vergeRightM, height: f.y + ROAD_SURFACE_RISE_M }
     : { line: c.leftEdgeM, paved: c.pavedLeftM, verge: c.vergeLeftM, height: f.y + ROAD_SURFACE_RISE_M };
 }

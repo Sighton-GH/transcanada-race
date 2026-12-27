@@ -125,9 +125,9 @@ function layOut(widthM: number): Readonly<CarriagewayLayout> {
 }
 
 /** Cross-section where a two-way road opens into a divided one: `share` 0 is the two-way road, 1 the divided carriageway. */
-export function openingSection(widthM: number, share: number): Pick<CrossSection, 'pavedLeftM' | 'pavedRightM' | 'vergeLeftM' | 'vergeRightM'> {
+export function openingSection(widthM: number, share: number): Pick<CrossSection, 'leftEdgeM' | 'rightEdgeM' | 'pavedLeftM' | 'pavedRightM' | 'vergeLeftM' | 'vergeRightM'> {
   if (share >= 1) return crossSection(widthM);
   if (share <= 0) return undividedSection(widthM);
   const a = undividedSection(widthM), b = crossSection(widthM), mix = (x: number, y: number) => x + (y - x) * share;
-  return { pavedLeftM: mix(a.pavedLeftM, b.pavedLeftM), pavedRightM: mix(a.pavedRightM, b.pavedRightM), vergeLeftM: mix(a.vergeLeftM, b.vergeLeftM), vergeRightM: mix(a.vergeRightM, b.vergeRightM) };
+  return { leftEdgeM: mix(a.leftEdgeM, b.leftEdgeM), rightEdgeM: mix(a.rightEdgeM, b.rightEdgeM), pavedLeftM: mix(a.pavedLeftM, b.pavedLeftM), pavedRightM: mix(a.pavedRightM, b.pavedRightM), vergeLeftM: mix(a.vergeLeftM, b.vergeLeftM), vergeRightM: mix(a.vergeRightM, b.vergeRightM) };
 }
