@@ -47,7 +47,13 @@ export function clearOfCars(x:number,z:number,cars:readonly SceneCar[]){
  return true;
 }
 
-const MAX=768;
+// Intersect two circles around the hip and foot. Keep the knee forward
+// of the straight line at heel strike and release it during swing.
+export function kneeOffset(rise:number,reach:number){
+ const run=Math.max(.001,Math.hypot(rise,reach));
+ return Math.sqrt(Math.max(0,.47*.47-run*run*.25))/run;
+}
+const MAX=1152;
 const coats=[0x942f1e,0x164d60,0xdd8022,0x30244d,0x297353,0x872746];
 const skin=[0xd99666,0x713c24,0xb67343,0xf4bb91];
 /** All body parts, packs and bicycles share one instanced draw. */
@@ -87,7 +93,7 @@ export class People {
   let shown=0;
   const visit=(list:Path[])=>{
    for(const p of list){
-    if(shown>=(level?12:2)||this.count>MAX-90)return;
+    if(shown>=(level?12:2)||this.count>MAX-102)return;
     const {a,b,seed,work,cycle}=p;
     if(!work&&(seed>density||cycle&&winter))continue;
     if(Math.abs(a.x-eyeX)>265||Math.abs(a.z-eyeZ)>265)continue;
@@ -146,6 +152,17 @@ export class People {
   const detail=trials.people==="a"&&!far;
   const lean=cycle?.28:!work&&n%5===0?.075:0,bob=detail&&d&&!cycle?.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0;
   if(detail){
+   // Hip band, padded lower jacket, raised collar, chin and ears.
+   link(0,.845,0,.929+bob,.015,.375,dark,.258);
+   link(0,.912,.012,1.16+bob,lean*.52,.407,coat,.287);
+   link(0,1.353+bob,lean,1.476+bob,lean-.014,.265,coat,.216);
+   link(0,1.54+bob,lean+.058,1.61+bob,lean+.078,.114,face,.112);
+   link(0,1.594+bob,lean+.114,1.63+bob,lean+.141,.035,face,.035);
+   for(const sign of [-1,1]){
+    link(sign*.088,1.59+bob,lean+.012,1.65+bob,lean+.016,.032,face,.039);
+    link(sign*.035,1.634+bob,lean+.121,1.647+bob,lean+.121,.024,dark,.014);
+    link(sign*.116,1.04+bob,lean*.48+.113,1.07+bob,lean*.48+.12,.114,dark,.019);
+   }
    link(0,.78,0,1.01,lean*.4,.36,dark,.26);
    link(0,.86,0,1.39+bob,lean,.39,coat,.26);
    link(0,1.51+bob,lean,1.75+bob,lean+.03,.177,face,.21);
@@ -168,14 +185,28 @@ export class People {
    else if(n%3===0)link(0,.92,-.22,1.41,lean-.19,.36,0x453021,.19);
   }
   for(const side of [-1,1]){
-   const phase=d?((d/(1.22*scale)+(side>0?.5:0))%1):.25;
+   const phase=d?((d/((cycle&&detail?3.35:1.22)*scale)+(side>0?.5:0))%1):.25;
    const stride=cycle?.16*Math.cos(phase*6.283):detail?plantedFoot(phase):.305-1.22*Math.min(phase,1-phase);
    const foot=cycle?.32+.15*Math.sin(phase*6.283):.06+(phase>.5?-.14*Math.sin(phase*6.283):0);
    const knee=cycle?.34:detail?stride*.5+.07+Math.max(0,foot-.06)*.72:stride*.5+.065;
    if(far)link(side*.105,foot,stride,.94,0,.18,dark);
    else{
+    if(detail){
+     const hip=cycle?.875:.916+bob,back=cycle?-.096:0;
+     const reach=stride-back,rise=hip-foot,bend=kneeOffset(rise,reach);
+     const joint=(hip+foot)*.5+reach*bend,front=(stride+back)*.5+rise*bend;
+     link(side*.101,joint-.045,front,hip+.054,back,.164,dark,.18);
+     link(side*.101,foot,stride,joint+.049,front,.115,dark,.131);
+     link(side*.101,joint-.049,front,joint+.062,front,.132,dark);
+     link(side*.101,foot-.038,stride-.057,foot-.038,stride+.172,.105,0xb7a797,.033);
+     if(cycle){
+      link(side*.086,.32,0,foot-.04,stride,.022,0xb5c1cc);
+      link(side*.099,foot-.052,stride-.06,foot-.052,stride+.07,.119,dark,.021);
+     }
+    }else{
     link(side*.105,.42,knee,.95,0,.19,dark);
     link(side*.105,foot-.035,stride,.56,knee,.142,dark);
+    }
     link(side*.105,foot,stride-.06,foot,stride+.19,.113,0x211919);
     const hand=cycle?.54:pram?.45:dog&&side===1?.2:-stride*.8;
     const height=pram||cycle?.97:.81;
@@ -192,8 +223,9 @@ export class People {
     if(dog)for(const f of [.51,.86])link(.21+side*.08,.01,f+side*stride*.3,.38,f,.071,0x814524);
    }
    if(cycle){
-    for(let j=0;j<14;j++){
-     const a=j*Math.PI/7,b=a+Math.PI/7;
+    const spokes=far&&trials.people==='a'?8:14;
+    for(let j=0;j<spokes;j++){
+     const a=j*2*Math.PI/spokes,b=a+2*Math.PI/spokes;
      link(0,.34+.32*Math.sin(a),side*.52+.32*Math.cos(a),.34+.32*Math.sin(b),side*.52+.32*Math.cos(b),.055,dark);
     }
     link(0,.34,side*.52,.77,0,.065,0xc63212);link(0,.33,side*.52,.32,0,.055,dark);
