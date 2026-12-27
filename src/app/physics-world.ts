@@ -1,6 +1,7 @@
 import {cableForce} from '../ai/incident';
 import {weldWalls,type WallPiece} from './barrier-run';
-import {strikeWall,clearWalls} from "../world/roadside-damage";
+import {cutWall} from '../world/wall-cut';
+import {strikeWall,clearWalls,onBreach,breach,type Surface} from "../world/roadside-damage";
 import {ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
 import {trials} from '../trials/pack-2';
 import {isRig,segments} from '../vehicles/traffic-rigs';
@@ -192,6 +193,21 @@ export class PhysicsWorld {
   /** Surfaces built ahead of time: in the world but switched off, until enableSurface. */
   private staged = new Map<Collider, { extent: SurfaceExtent; terrain: boolean }>();
   /** The steep faces of a surface, solid with it. */
+  private buildingCleanup=new Map<Collider,()=>void>();
+  private wallHits:{p:Vec3;n:Vec3;dv:number;material:Surface}[]=[];
+  registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>){
+    if(trials.walls==='now')return;
+    let points:ArrayLike<number>=s.positions,faces:ArrayLike<number>=s.indices;
+    const stop=onBreach(h=>{
+      const cut=cutWall(points,faces,anchor,h);
+      if(!cut)return;
+      points=cut.points;faces=cut.faces;
+      if(!cut.faces.length){c.setEnabled(false);return;}
+      c.setShape(new RAPIER.TriMesh(cut.points,cut.faces));
+      this.queryNeedsRefresh=true;
+    },anchor);
+    this.buildingCleanup.set(c,stop);
+  }
   private walls=new Map<Collider,WallPiece>();
   private joined?:Collider;
   private joinWalls(){
@@ -326,6 +342,7 @@ export class PhysicsWorld {
     this.surfaces.set(collider, staged.extent.lowest); this.extents.set(collider, staged.extent); this.lowest = undefined; this.queryNeedsRefresh = true;
   }
   removeSurface(collider: Collider): void {
+    this.buildingCleanup.get(collider)?.();this.buildingCleanup.delete(collider);
     this.terrainTops.delete(collider); this.extents.delete(collider); this.lowest = undefined;
     if (this.surfaces.delete(collider) || this.staged.delete(collider)) {
       if(this.walls.delete(collider)&&collider.isEnabled())this.joinWalls();
@@ -840,7 +857,12 @@ export class PhysicsWorld {
             }
           });
           const normal=Math.max(0,-dot(relative,axis)),slide=Math.sqrt(Math.max(0,dot(relative,relative)-normal*normal));
-          if(!target&&trials.walls!=='now'&&!touched.parent()?.isDynamic())strikeWall(add(point,this.origin),axis,deltaV);
+          if(!target&&trials.walls!=='now'&&!touched.parent()?.isDynamic()){
+            const p=add(point,this.origin);
+            strikeWall(p,axis,deltaV);
+            if(this.buildingCleanup.has(touched)&&deltaV>1.5&&Math.abs(axis.y)<.32)
+              this.wallHits.push({p,n:axis,dv:deltaV,material:'stucco'});
+          }
           const material=Math.min(1.4,.65+touched.friction());
           if(trials.contact==='a')shell.setFriction(material*(.025+.25*incidence(normal,slide)));
           if(trials.contact==='c'&&depth>0){
@@ -892,13 +914,19 @@ export class PhysicsWorld {
         }
       }
     });
+    for(const hit of this.wallHits){
+      const run=Math.hypot(hit.n.x,hit.n.z);
+      breach({...hit.p,nx:hit.n.x/run,nz:hit.n.z/run,dv:hit.dv},hit.material);
+    }
+    this.wallHits.length=0;
     this.events.drainCollisionEvents(() => { /* drained every step; damage uses actual contact impulses */ });
     for(const [key,load] of this.loads)if(this.state.elapsedS-load.time>.1)this.loads.delete(key);
     for (const [key, time] of this.lastContactAt) if (this.state.elapsedS - time > 2) this.lastContactAt.delete(key);
   }
 
   dispose(): void {
-    clearWalls();
+    for(const stop of this.buildingCleanup.values())stop();
+    this.buildingCleanup.clear();clearWalls();
     if (this.disposed) return;
     this.events.free(); this.world.free(); this.trees.dispose(); this.land.dispose(); this.disposed = true; this.playerBody = null;
     this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.walls.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();

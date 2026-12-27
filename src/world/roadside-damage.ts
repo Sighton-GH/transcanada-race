@@ -123,7 +123,7 @@ type Stamp=(x:number,y:number,z:number,nx:number,nz:number,d:number,kind:Surface
 const live=new Map<LandThingPart,Readonly<Vec3>>();
 const painters=new WeakMap<LandThingPart,Stamp>();
 const hits:Scar[]=[];
-export function clearWalls(){hits.length=0;live.clear()}
+export function clearWalls(){openings.length=0;hits.length=0;live.clear()}
 export function bindWall(part:LandThingPart,paint:Stamp){
  painters.set(part,paint);
  const anchor=live.get(part);
@@ -159,4 +159,23 @@ export function strikeWall(p:Vec3,n:Vec3,dv:number){
  const h={...p,nx:n.x,nz:n.z,dv};
  hits.push(h);
  for(const [part,a] of live)if(Math.abs(a.x-p.x)<2500&&Math.abs(a.z-p.z)<2500)stamp(part,a,h);
+}
+
+import type {Opening} from './wall-cut';
+const openings:Opening[]=[];
+type Receiver=(o:Opening)=>void;
+const receivers=new Map<Receiver,Readonly<Vec3>>();
+function nearby(a:Readonly<Vec3>,b:Readonly<Vec3>){return Math.abs(a.x-b.x)<2800&&Math.abs(a.z-b.z)<2800}
+export function onBreach(receive:Receiver,anchor:Readonly<Vec3>){
+ receivers.set(receive,anchor);
+ for(const o of openings)if(nearby(anchor,o))receive(o);
+ return ()=>{receivers.delete(receive)};
+}
+export function breach(h:Scar,material:Surface){
+ const depth=wallDepth(material,h.dv);
+ if(depth<=0||openings.some(o=>Math.hypot(o.x-h.x,o.y-h.y,o.z-h.z)<.6))return;
+ const open=trials.walls==='b'&&depth>.24;
+ const hole={...h,width:open?1.4+depth:.2+depth,height:open?1.6+depth:.16+depth*.65,depth:open?0:.38*depth};
+ openings.push(hole);
+ for(const [receive,anchor] of receivers)if(nearby(anchor,h))receive(hole);
 }
