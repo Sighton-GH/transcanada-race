@@ -1,3 +1,4 @@
+import {weldWalls,type WallPiece} from './barrier-run';
 import {strikeWall,clearWalls} from "../world/roadside-damage";
 import {ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
 import {trials} from '../trials/pack-2';
@@ -190,6 +191,17 @@ export class PhysicsWorld {
   /** Surfaces built ahead of time: in the world but switched off, until enableSurface. */
   private staged = new Map<Collider, { extent: SurfaceExtent; terrain: boolean }>();
   /** The steep faces of a surface, solid with it. */
+  private walls=new Map<Collider,WallPiece>();
+  private joined?:Collider;
+  private joinWalls(){
+    const field=this.walls;
+    const mesh=weldWalls((function*(){for(const [base,piece] of field)if(base.isEnabled())yield piece;})(),this.origin);
+    const next=mesh.faces.length?this.world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.points,mesh.faces,
+      RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES|RAPIER.TriMeshFlags.DELETE_DEGENERATE_TRIANGLES)
+      .setCollisionGroups(STEEP_GROUPS).setFriction(.08).setRestitution(0)):undefined;
+    if(this.joined)this.world.removeCollider(this.joined,true);
+    this.joined=next;this.queryNeedsRefresh=true;
+  }
   private steep = new Map<Collider, Collider>();
   private obstacles = new Map<Collider, number>();
   private fixtures = new Set<Collider>();
@@ -278,7 +290,10 @@ export class PhysicsWorld {
     const found = groundParts(surface, terrain), parts = found?.ground.length ? found : null, solid = (indices: SurfaceMesh['indices'], flags?: RAPIER.TriMeshFlags, groups = parts ? GROUND_GROUPS : SOLID_GROUPS) => this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, indices as Uint32Array, flags)
       .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled).setCollisionGroups(groups));
     const collider = parts ? solid(parts.ground, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES) : solid(surface.indices,trials.contact==="b"?RAPIER.TriMeshFlags.MERGE_DUPLICATE_VERTICES|RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES:undefined);
-    if (parts?.steep) this.steep.set(collider, solid(parts.steep, undefined, STEEP_GROUPS));
+    if (parts?.steep&&!terrain&&trials.contact==='b'){
+      this.walls.set(collider,{positions:surface.positions,indices:parts.steep,anchor:{...anchor}});
+      if(enabled)this.joinWalls();
+    }else if (parts?.steep) this.steep.set(collider, solid(parts.steep, undefined, STEEP_GROUPS));
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i]! + anchor.x, y = p[i + 1]! + anchor.y, z = p[i + 2]! + anchor.z;
@@ -305,12 +320,14 @@ export class PhysicsWorld {
     if (!staged) throw new Error('Only a staged surface can be enabled');
     this.staged.delete(collider);
     collider.setEnabled(true); this.steep.get(collider)?.setEnabled(true);
+    if(this.walls.has(collider))this.joinWalls();
     if (staged.terrain) this.terrainTops.set(collider, staged.extent);
     this.surfaces.set(collider, staged.extent.lowest); this.extents.set(collider, staged.extent); this.lowest = undefined; this.queryNeedsRefresh = true;
   }
   removeSurface(collider: Collider): void {
     this.terrainTops.delete(collider); this.extents.delete(collider); this.lowest = undefined;
     if (this.surfaces.delete(collider) || this.staged.delete(collider)) {
+      if(this.walls.delete(collider)&&collider.isEnabled())this.joinWalls();
       const steep = this.steep.get(collider); if (steep) { this.steep.delete(collider); this.world.removeCollider(steep, true); }
       this.world.removeCollider(collider, true);
     }
@@ -749,6 +766,7 @@ export class PhysicsWorld {
     this.assertLive();
     if (![delta.x, delta.y, delta.z].every(Number.isFinite)) throw new Error('Invalid origin shift');
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
+    if(this.joined)this.joined.setTranslation(sub(this.joined.translation(),delta));
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
     for (const collider of [...this.surfaces.keys(), ...this.staged.keys(), ...this.steep.values(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
     this.trees.rebase(); this.land.rebase();
@@ -782,7 +800,7 @@ export class PhysicsWorld {
       // booked as a rear impact (measured in tests/damage-limp.test.ts).
       for (const [handle, other, sign] of [[one, two, -1], [two, one, 1]]) {
         const actor = owners.get(handle); if (!actor) continue;
-        const key = `${actor.id}:${other}`;
+        const key = trials.damage==='now'?`${actor.id}:${other}`:`${actor.id}:${owners.get(other)?.id??other}`;
         const before = this.preStepVelocity.get(actor.body.handle), after = actor.body.linvel();
         const chassisChange = before ? Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) : Infinity;
         const deltaV = Math.min(event.totalForceMagnitude() * dt / getVehicleDefinition(actor.state.definitionId).massKg, chassisChange);
@@ -836,11 +854,16 @@ export class PhysicsWorld {
           if(trials.damage!=='now'){
             let load=this.loads.get(key);
             if(!load)this.loads.set(key,load=new ContactLoad());
-            increment=load.add(this.state.elapsedS,deltaV,normal,slide,material,trials.damage==='b');
+            // Reject tangential tyre acceleration and solver position corrections.
+            const axial=Math.min(deltaV,Math.abs(dot(sub(after,before),axis)));
+            increment=load.add(this.state.elapsedS,axial,normal,slide,material,trials.damage==='b');
             report=load.sum;
             if(!increment)continue;
             const cause=applyCollision(actor.state,{deltaVMps:report,side,increment});
-            if(!cause&&report-load.lastReport<1.5)continue;
+            if(!cause&&(report<1.5||load.lastReport>0)){
+              if(actor.id==='player'&&load.lastReport>0)this.peakImpactDeltaVMps=Math.max(this.peakImpactDeltaVMps,report);
+              continue;
+            }
             load.lastReport=report;
             if(cause) pendingCause=cause;
           }
@@ -868,7 +891,7 @@ export class PhysicsWorld {
     clearWalls();
     if (this.disposed) return;
     this.events.free(); this.world.free(); this.trees.dispose(); this.land.dispose(); this.disposed = true; this.playerBody = null;
-    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
+    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.walls.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
 }
