@@ -330,7 +330,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       const from = below[i - 1], to = below[i], a = rows[i - 1]!, row = rows[i]!;
       if (from === undefined || to === undefined || !mine(i) || roadBeyond(route, link, a, side) || roadBeyond(route, link, row, side)) continue;
       const p = linkPoint(a, side > 0 ? a.right + .25 : a.left - .25), q = linkPoint(row, side > 0 ? row.right + .25 : row.left - .25);
-      if ([0, .5, 1].some(t => linkPavementAt(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row.s, .3).some(h => h.plan !== link && h.y < p[1] - 2) || highwayUnder(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row))) continue; // It would stand in the road below.
+      if ([0, .5, 1].some(t => linkPavementAt(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row.s, .3).some(h => h.plan !== link && h.y < p[1] - 2) || highwayUnder(route, p[0] + (q[0] - p[0]) * t, p[2] + (q[2] - p[2]) * t, row) || onHighway(route, p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t, row.s))) continue; // It would stand in the road below, or across the highway it meets on a bridge.
       wall(beams, `side${side}`, linkPoint(a, side > 0 ? a.right : a.left), linkPoint(row, side > 0 ? row.right : row.left), [row.nx * side, row.nz * side], [from, to]);
     }
   }
@@ -602,6 +602,13 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
   beams.done();
 }
 /** Whether the highway's lanes or verges lie well under a point of a higher road; its median, where a pier may stand, does not count. */
+/** Whether a point lies on the highway's own pavement or verge, at its height. */
+function onHighway(route: WorldRoute, x: number, y: number, z: number, near: number): boolean {
+  let s = near;
+  for (let i = 0; i < 2; i++) { const f = frameAt(route, s); s = Math.max(0, Math.min(route.length, s + (x - f.x) * f.tx + (z - f.z) * f.tz)); }
+  const f = frameAt(route, s), lateral = (x - f.x) * f.nx + (z - f.z) * f.nz, r = highwaySide(route, s, 1), l = highwaySide(route, s, -1);
+  return lateral < r.verge + PARAPET_WIDTH_M && lateral > l.verge - PARAPET_WIDTH_M && Math.abs((lateral > 0 ? r : l).height - y) < 1.5;
+}
 function highwayUnder(route: WorldRoute, x: number, z: number, row: LinkRow): boolean {
   const f = frameAt(route, row.s), d = (x - f.x) * f.nx + (z - f.z) * f.nz, r = highwaySide(route, row.s, 1), l = highwaySide(route, row.s, -1);
   const median = route.hasOppositeCarriageway(row.s) && Math.abs(d - medianMiddle(route, row.s)) < .6;
