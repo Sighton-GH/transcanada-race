@@ -36,7 +36,7 @@ export type { HelicopterState } from './helicopter';
 /** A driver giving way to a siren does not move over while a faster car is this many seconds from passing. */
 const PASSING_S=5;
 import { models, type Variant } from '../vehicles/traffic-rigs';
-export type WorldActorModel = Variant | 'police-van'|'police-swat'|'police-armoured'|'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
+export type WorldActorModel = Variant | 'aid-ambulance'|'aid-fire'|'aid-tow'|'police-van'|'police-swat'|'police-armoured'|'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
 export interface WorldActorHistory {
   timeS: number; id: string; kind: 'spawn' | 'dispatch' | 'withdrawing' | 'disabled' | 'impact' | 'retired' | 'spawn-blocked' | 'aircraft'; detail: string;
 }
@@ -83,7 +83,7 @@ export interface WorldActorOptions {
   visibleRadiusM?: number; spawnRadiusM?: number; retirementRadiusM?: number;
   terrainHeightAt?: (x: number, z: number) => number | undefined;
 }
-const MODEL_IDS: Record<WorldActorModel, string> = { ...models,'police-van':'police-van','police-swat':'police-swat','police-armoured':'police-armoured',sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric', 'police-interceptor': 'police-interceptor', 'police-motorcycle': 'police-motorcycle' };
+const MODEL_IDS: Record<WorldActorModel, string> = { ...models,'aid-ambulance':'aid-ambulance','aid-fire':'aid-fire','aid-tow':'aid-tow','police-van':'police-van','police-swat':'police-swat','police-armoured':'police-armoured',sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric', 'police-interceptor': 'police-interceptor', 'police-motorcycle': 'police-motorcycle' };
 const MAX_GROUND = 102;
 /** Sideways speed of a civilian's lane change: about three seconds across a 3.6 m lane. */
 const TRAFFIC_LANE_CHANGE_MPS = 1.2;
@@ -394,9 +394,9 @@ export class WorldActorManager {
       if(trials.rescue==='a'&&actor.crew){
         const {time,station,slot}=actor.crew,age=state.elapsedS-time;
         if(age>145||actor.vehicle.destroyed){this.retire(state,actor);continue;}
-        const gap=(station-actor.progressM)*actor.direction-10-slot*10;
+        const gap=(station-actor.progressM)*actor.direction-12-slot*16;
         actor.emergencyLights=age<105;
-        actor.targetSpeedMps=responseSpeed(gap,age);
+        actor.targetSpeedMps=Math.min(responseSpeed(gap,age),getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps);
         if(actor.laneLimitsM&&age<105&&gap<55)actor.laneOffsetM=easeLateral(actor.laneOffsetM,actor.laneLimitsM[actor.direction===1?1:0],Math.abs(actor.vehicle.speedMps),VEHICLE_FIXED_DT);
         continue;
       }
@@ -414,7 +414,7 @@ export class WorldActorManager {
           const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane);
           const source=incident.station-actor.direction*this.options.spawnRadiusM;
           if(lane&&source>10&&source<context.routeMetadata.availableLengthM-10&&Math.abs(source-player.progressM)>this.options.visibleRadiusM){
-            for(let slot=0;slot<3;slot++){
+            for(let slot=0;slot<responders.length;slot++){
               if((incident.sent&(1<<slot))||age<arrivalDelay(slot,actor.vehicle.damage.structure))continue;
               const unit=this.createGround(state,responders[slot],'aid-'+(++state.serial),lane,source,context.routeMetadata,24);
               if(unit){unit.crew={time:incident.time,station:incident.station,slot};incident.sent|=1<<slot;}
@@ -1081,8 +1081,8 @@ export function validateWorldActors(value: unknown): asserts value is WorldActor
         !number(chase.beganS)||!number(chase.lastSeenS,-1)||!number(chase.untilS)||!number(chase.gapM,-1e7,1e7)||
         Number(chase.untilS)-Number(chase.beganS)>221))throw new Error('Invalid chase');
     if(actor.restUntilS!==undefined&&!number(actor.restUntilS)||actor.noticed!==undefined&&!['incident','speeding'].includes(String(actor.noticed)))throw new Error('Invalid police reaction');
-    if(actor.incident!==undefined){const v=actor.incident;if(!object(v)||!number(v.time)||!number(v.station)||!number(v.next)||!number(v.sent,0,7)||!Number.isInteger(v.sent))throw new Error("Invalid response record");}
-    if(actor.crew!==undefined){const v=actor.crew;if(!object(v)||!number(v.time)||!number(v.station)||!number(v.slot,0,2)||!Number.isInteger(v.slot))throw new Error("Invalid responder");}
+    if(actor.incident!==undefined){const v=actor.incident;if(!object(v)||!number(v.time)||!number(v.station)||!number(v.next)||!number(v.sent,0,15)||!Number.isInteger(v.sent))throw new Error("Invalid response record");}
+    if(actor.crew!==undefined){const v=actor.crew;if(!object(v)||!number(v.time)||!number(v.station)||!number(v.slot,0,3)||!Number.isInteger(v.slot))throw new Error("Invalid responder");}
     if(!validateVehicleState(actor.vehicle)||actor.vehicle.definitionId!==MODEL_IDS[actor.model as WorldActorModel]||!vector(actor.vehicle.position))throw new Error('Invalid persistent ground vehicle');
     if((actor.kind==='police')!==String(actor.model).startsWith('police-')||![1,-1].includes(Number(actor.direction))||!Number.isInteger(actor.lane))throw new Error('Invalid world actor role or lane');
     if(!['cruising','patrolling','responding','withdrawing','disabled'].includes(String(actor.status))||typeof actor.active!=='boolean'||typeof actor.emergencyLights!=='boolean'||actor.transportFarPose!==false||!history(actor.history,8))throw new Error('Invalid persistent ground actor state');

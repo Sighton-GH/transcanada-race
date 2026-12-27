@@ -39,7 +39,7 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  const root=new TransformNode(def.id+'-rig',scene),simple=level<2,kit=new CarKit(scene,root,def.cogHeightM,simple?0:1),{meshes}=kit,mat=kit.material.bind(kit),chosen=roadModels(def)[model]??roadModels(def)[0]!;
  const coat=(m:PBRMaterial,strength:number,rough:number)=>{m.clearCoat.isEnabled=true;m.clearCoat.intensity=strength;m.clearCoat.roughness=rough;return m;};
  let seed=0;for(const c of def.id+chosen.id)seed=seed*31+c.charCodeAt(0)>>>0;
- const police=def.emergencyRole==='police',paint=coat(mat('paint',def.baseColor,ROAD_PAINT_METAL,paintRoughness(ROAD_PAINT_METAL,0)),.95,paintCoatRoughness(0)),gloss=coat(mat('gloss-black','#07090b',.1,.22),1,.06),lens=coat(mat('lamp-cover','#0b0f14',.25,.14),1,.04);
+ const police=def.emergencyRole==='police'||def.id.startsWith('aid-'),paint=coat(mat('paint',def.baseColor,ROAD_PAINT_METAL,paintRoughness(ROAD_PAINT_METAL,0)),.95,paintCoatRoughness(0)),gloss=coat(mat('gloss-black','#07090b',.1,.22),1,.06),lens=coat(mat('lamp-cover','#0b0f14',.25,.14),1,.04);
  const glass=mat('glass','#06090b',0,.07),left=mat('signal-left','#a8560f',.1,.2),right=mat('signal','#a8560f',.1,.2),beam=mat('headlight','#dfe6e8',.35,.12),led=mat('led','#c8d4d6',.12,.17),tail=mat('brake-light','#5c0b0a',.1,.2),marker=mat('marker','#a8560f',.1,.25);
  const pressed=chosen.kind==='car'?chosen.wheel==='steel':chosen.body==='cabover-camper';
  const m:RoadMaterials={paint,gloss,lens,glass,beam,led,tail,marker,signals:side=>side<0?left:right,dark:mat('dark-opening','#050607',0,.9),trim:mat('brushed-trim','#9aa5a8',.88,.28),plastic:mat('trim-plastic','#15181a',0,.72),rubber:mat('rubber','#101113',0,.88),alloy:pressed?mat('wheel-alloy',police?'#24282b':'#6f7678',.55,.5):mat('wheel-alloy',police?'#2b2f33':'#8a9396',.8,.36),
@@ -49,6 +49,14 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  const built=chosen.kind==='car'?buildRoadCar(kit,def,chosen,m):buildRoadHeavy(kit,def,chosen,m),apart=new Set<Mesh>([built.body,...(built.glass&&!simple?[built.glass]:[])]);
  const blue=police?mat('waypoint-blue','#123f7c',.1,.2):null,red=police?mat('waypoint-red','#7c1510',.1,.2):null;
  if(police&&chosen.kind!=='car'){
+  if(def.id==='aid-fire'){
+   for(const x of [-.32,.32])kit.box('ladder-rail',[.06,.09,5.5],[x,def.heightM+.085,-1.5],gloss);
+   for(let i=0;i<14;i++)kit.box('ladder-rung',[.64,.05,.05],[0,def.heightM+.08,-4+i*.38],led);
+  }
+  if(def.id==='aid-ambulance')for(const side of [-1,1]){
+   kit.box('medical-stripe',[.032,.27,def.lengthM*.76],[side*def.widthM*.5,def.heightM*.4,0],right);
+  }
+  if(def.id==='aid-tow')for(const side of [-1,1])kit.box('recovery-arm',[.12,.16,1.05],[side*.56,.48,-def.lengthM*.5],gloss,{turn:[-.24,0,0]});
   for(const side of [-1,1]){
    apart.add(kit.box('beacon',[.54,.14,.25],[side*.28,def.heightM+.065,0],side<0?blue!:red!));
    kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);

@@ -79,3 +79,16 @@ export const RESPONSE_FLEET=[
  response('police-swat','traffic-truck','Tactical carrier',12500,25),
  response('police-armoured','traffic-truck','Armoured carrier',19200,21)
 ];
+
+// Shared wheelbase and cab geometry keep the emergency fleet on the same contact model.
+function serviceUnit(id:string,source:string,name:string,mass:number,limit:number,baseColor:string):VehicleDefinition{
+ const def=response(id,source,name,mass,limit);
+ delete def.emergencyRole;
+ def.baseColor=baseColor;
+ return def;
+}
+export const SERVICE_FLEET=[
+ serviceUnit('aid-ambulance','traffic-van','Medical response',4450,34,'#e9f4ed'),
+ serviceUnit('aid-fire','traffic-truck','Fire response',16700,25,'#b52821'),
+ serviceUnit('aid-tow','traffic-truck','Road recovery',11000,24,'#e4a225')
+];

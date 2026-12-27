@@ -1,4 +1,4 @@
-import {RESPONSE_FLEET} from "../vehicles/npc-definitions";
+import {RESPONSE_FLEET,SERVICE_FLEET} from "../vehicles/npc-definitions";
 import {trials} from "../trials/pack-2";
 import {poseRig} from './road-rigs';
 import {isRig} from '../vehicles/traffic-rigs';
@@ -115,7 +115,7 @@ export function gatherAircraft(id:string,root:TransformNode,meshes:readonly Mesh
 
 /** Builds the shapes of every ordinary vehicle ahead of time, one after another with a pause between, so that none is built on the frame it first appears in. */
 export async function prepareActors(scene:Scene,defs:readonly VehicleDefinition[],level:number):Promise<void>{
- for(const def of trials.police==='now'?defs:[...defs,...RESPONSE_FLEET])for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
+ for(const def of [...defs,...(trials.police==='now'?[]:RESPONSE_FLEET),...(trials.rescue==='now'?[]:SERVICE_FLEET)])for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
 }
 
 /** Frames between two turns of the wheels at each detail level (0 beyond TRIM_PARTS_M, 2 near by). */
@@ -300,7 +300,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
     if(road){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));if(skin.has('marker'))skin.glow(skin.column('marker'),...markerGlow(lights.beam>.5));}
     else skin.glow(skin.column('signal'),...signalGlow(lights.left||lights.right));
    }}),
-  ...(def.emergencyRole==='police'?{setEmergency(active:boolean,timeS:number,reducedMotion:boolean){const {blue,red}=emergencyGlow(active,timeS,reducedMotion);skin.glow(skin.column('waypoint-blue'),...blue);skin.glow(skin.column('waypoint-red'),...red);}}:{}),
+  ...(def.emergencyRole==='police'||def.id.startsWith('aid-')?{setEmergency(active:boolean,timeS:number,reducedMotion:boolean){const {blue,red}=emergencyGlow(active,timeS,reducedMotion);skin.glow(skin.column('waypoint-blue'),...blue);skin.glow(skin.column('waypoint-red'),...red);}}:{}),
   dispose(){skin.dispose();root.dispose(false);},
  };
 }
