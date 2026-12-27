@@ -214,8 +214,8 @@ export class GameUI {
   this.mapLoad=loadMinimapData(HIGHWAY_1_MAP).then(data=>{this.minimap?.setData(data);this.lastMap=0;}).catch(()=>{/* the map keeps the race road without towns */});
  }
  /** Draws the corner map (up to 30 times a second, less often where drawing it takes long: it gets a twelfth of the time at most) and shows the sign on entering a municipality. */
- private updateMap(vehicle:VehicleState,campaign:CampaignState,now:number){
-  const map=this.minimap,route=this.route;if(!map||!route||now-this.lastMap<this.mapEveryMs)return;
+ private updateMap(vehicle:VehicleState,campaign:CampaignState,now:number,economical=false){
+  const map=this.minimap,route=this.route;if(!map||!route||now-this.lastMap<(economical?Math.max(100,this.mapEveryMs):this.mapEveryMs))return;
   const dt=this.lastMap?Math.min(.25,(now-this.lastMap)/1000):0;this.lastMap=now;const began=performance.now();
   let lon:number,lat:number;try{({lon,lat}=route.frame.toGlobal(vehicle.position));}catch{return;}
   const data=map.mapData;if(data){const area=this.places.update(data,...map.mapXY(lon,lat),campaign.elapsedS);this.currentArea=this.places.current;if(area)this.placeSign(area);}
@@ -422,7 +422,7 @@ export class GameUI {
    ?`<p>The game draws its road with WebGL 2 or WebGPU, and neither started here. Your saved drive is safe. Try these, then press Retry:</p><ol class="fixes"><li>Turn on <b>hardware acceleration</b> (also called graphics acceleration) in the browser’s settings, then restart the browser.</li><li>Update the browser, or open the game in a current Chrome, Edge, Firefox or Safari.</li><li>Update the computer’s graphics driver.</li></ol>${detail}`
    :`<p>${connection?'Your saved drive is safe. Check your connection and try again. If it keeps happening, update your browser or choose a lower graphics quality.':'Your saved drive is safe. Retry opens the game again, and Continue journey goes on from your last save. If it happens again, copy the details below.'}</p>${detail}${this.stopDetails(details)}`,`<button class="primary" data-action="retry" data-first>Retry</button>`);this.wireDetails();
  }
- hudUpdate(vehicle:VehicleState,campaign:CampaignState,performanceMode:boolean,now:number,reverse=false,nitroDriver:NitroDriverInput={},repairing=false){this.updateMap(vehicle,campaign,now);if(now-this.lastHud<80)return;this.lastHud=now;this.progressM=campaign.progressM;if(this.awake&&performance.now()>this.awakeUntil){this.awake=false;this.hud.classList.remove('awake');}
+ hudUpdate(vehicle:VehicleState,campaign:CampaignState,performanceMode:boolean,now:number,reverse=false,nitroDriver:NitroDriverInput={},repairing=false,economical=false){this.updateMap(vehicle,campaign,now,economical);if(now-this.lastHud<80)return;this.lastHud=now;this.progressM=campaign.progressM;if(this.awake&&performance.now()>this.awakeUntil){this.awake=false;this.hud.classList.remove('awake');}
  this.flag(this.hud,'settled',campaign.elapsedS>DRIVE_KEYS_S);this.flag(this.hud,'seat',this.cameraMode?.()==='cockpit');
  const set=(id:string,value:string)=>this.text('#'+id,value);const def=getVehicleDefinition(vehicle.definitionId),fraction=def.propulsion==='electric'?vehicle.batteryKwh/def.batteryCapacityKwh:vehicle.fuelL/def.fuelCapacityL,condition=durabilityPercent(vehicle);
  const bar=this.node('#durability-bar');
