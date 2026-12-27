@@ -5,7 +5,7 @@ export function arrivalDelay(slot:number,damage:number){
 export function responseSpeed(distance:number,age:number){
  return Math.min(32,Math.sqrt(6*Math.max(0,distance-2)));
 }
-export interface Incident {time:number; station:number; sent:number; next:number; clear?:boolean; anchor?:{x:number;y:number;z:number}}
+export interface Incident {recovery?:Recovery;time:number; station:number; sent:number; next:number; clear?:boolean; anchor?:{x:number;y:number;z:number}}
 export interface Crew { job?:string; hooked?:boolean;time:number; station:number; slot:number}
 
 // A tension-only winch. Do not push a wreck downhill when the cable is slack.
@@ -26,4 +26,27 @@ export function approachStation(s:number,direction:number,radius:number,attempt:
 export function recoveryAngle(index:number){
  if(index===0)return 0;
  return (index%2?1:-1)*Math.min(Math.PI/2,Math.ceil(index/2)*Math.PI/8);
+}
+
+export interface Recovery {
+ best:number; stalled:number; effort:number; work:number
+}
+export const SCREEN_SECONDS=3, SALVAGE_SECONDS=18;
+/** Measure net clearance, not odometer distance. Sliding back and forth
+ * against the same guardrail cannot continuously reset the escalation. */
+export function recoveryStep(incident:Incident,space:number,dt:number){
+ const r=incident.recovery??={best:space,stalled:0,effort:0,work:0};
+ if(r.work>0)r.work+=dt;
+ else{
+  r.effort+=dt;
+  if(space>r.best+.25){r.best=space;r.stalled=0;}else r.stalled+=dt;
+  if(r.stalled>=18||r.effort>=60)r.work=dt;
+ }
+ return r.work;
+}
+export function validRecovery(r:unknown){
+ if(r===undefined)return true;
+ if(!r||typeof r!=='object')return false;
+ const v=r as Recovery;
+ return Number.isFinite(v.best)&&[v.stalled,v.effort,v.work].every(n=>Number.isFinite(n)&&n>=0);
 }

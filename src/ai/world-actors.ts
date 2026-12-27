@@ -1,4 +1,4 @@
-import {clearance,approachStation,arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
+import {recoveryStep,SALVAGE_SECONDS,validRecovery,clearance,approachStation,arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
 import {reinforcement,crossStrip,responseLane,type Strip} from './roadblock';
 import {containSpeed} from './police-driving';
 import {trials} from '../trials/pack-2';
@@ -406,7 +406,7 @@ export class WorldActorManager {
         }
         const tow=slot===3;
         const gap=(job.progressM-actor.progressM)*actor.direction-(tow?10:30+slot*16);
-        if(tow&&age>22){
+        if(tow&&age>22&&!job.incident.recovery?.work){
           const v=actor.vehicle,w=job.vehicle;
           const dx=v.position.x-w.position.x,dz=v.position.z-w.position.z;
           const span=Math.hypot(dx,dz),slack=(getVehicleDefinition(v.definitionId).lengthM+getVehicleDefinition(w.definitionId).lengthM)*.5+1.5;
@@ -449,7 +449,20 @@ export class WorldActorManager {
           continue;
         }
         // A blocked approach triggers another recovery method, never deletion.
-        if(age>(hooked?85:55)||incident.anchor){
+        if(age>(hooked?85:55)||incident.anchor||incident.recovery){
+          const work=recoveryStep(incident,space,VEHICLE_FIXED_DT);
+          if(work>0){
+            // No through path even with redirected pulls. Break down the
+            // immobilised vehicle in place behind the recovery screens.
+            actor.targetSpeedMps=0;
+            delete incident.anchor;
+            for(const crew of state.ground)if(crew.crew?.job===actor.id)crew.crew.hooked=false;
+            if(work>=SALVAGE_SECONDS){
+              this.retire(state,actor,'On-site recovery completed after blocked winch approaches.');
+              retireTrafficAgent(campaign.traffic,actor.id);
+            }
+            continue;
+          }
           const reach=offset+actor.direction*Math.max(0,1.15-space);
           const anchor=incident.anchor??={x:0,y:0,z:0};
           anchor.x=road.x+c*reach;anchor.z=road.z-sn*reach;anchor.y=v.position.y;
@@ -884,7 +897,7 @@ export class WorldActorManager {
       const previous=this.previousProgress.get(actor.id)??actor.progressM;
       const unseen=!this.coordinator.states.has(actor.id);
       if(!unseen)this.coasters.delete(actor.id);
-      else if(trials.rescue==='a'&&actor.incident&&(actor.incident.anchor||actor.incident.clear)){
+      else if(trials.rescue==='a'&&actor.incident&&(actor.incident.anchor||actor.incident.clear||actor.incident.recovery?.work)){
         // Far traffic must not overwrite the recovery displacement with its
         // cached lane offset or restart a parked wreck during the next tick.
         this.coasters.delete(actor.id);
@@ -1152,7 +1165,7 @@ export function validateWorldActors(value: unknown): asserts value is WorldActor
         !number(chase.beganS)||!number(chase.lastSeenS,-1)||!number(chase.untilS)||!number(chase.gapM,-1e7,1e7)||
         Number(chase.untilS)-Number(chase.beganS)>221))throw new Error('Invalid chase');
     if(actor.restUntilS!==undefined&&!number(actor.restUntilS)||actor.noticed!==undefined&&!['incident','speeding'].includes(String(actor.noticed)))throw new Error('Invalid police reaction');
-    if(actor.incident!==undefined){const v=actor.incident;if(!object(v)||v.clear!==undefined&&typeof v.clear!=='boolean'||v.anchor!==undefined&&(!object(v.anchor)||![v.anchor.x,v.anchor.y,v.anchor.z].every(Number.isFinite))||!number(v.time)||!number(v.station)||!number(v.next)||!number(v.sent,0,15)||!Number.isInteger(v.sent))throw new Error("Invalid response record");}
+    if(actor.incident!==undefined){const v=actor.incident;if(!object(v)||!validRecovery(v.recovery)||v.clear!==undefined&&typeof v.clear!=='boolean'||v.anchor!==undefined&&(!object(v.anchor)||![v.anchor.x,v.anchor.y,v.anchor.z].every(Number.isFinite))||!number(v.time)||!number(v.station)||!number(v.next)||!number(v.sent,0,15)||!Number.isInteger(v.sent))throw new Error("Invalid response record");}
     if(actor.crew!==undefined){const v=actor.crew;if(!object(v)||v.job!==undefined&&!id(v.job)||v.hooked!==undefined&&typeof v.hooked!=='boolean'||!number(v.time)||!number(v.station)||!number(v.slot,0,3)||!Number.isInteger(v.slot))throw new Error("Invalid responder");}
     if(!validateVehicleState(actor.vehicle)||actor.vehicle.definitionId!==MODEL_IDS[actor.model as WorldActorModel]||!vector(actor.vehicle.position))throw new Error('Invalid persistent ground vehicle');
     if((actor.kind==='police')!==String(actor.model).startsWith('police-')||![1,-1].includes(Number(actor.direction))||!Number.isInteger(actor.lane))throw new Error('Invalid world actor role or lane');
