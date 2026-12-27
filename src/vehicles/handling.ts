@@ -7,3 +7,8 @@ export function launchFactor(speed:number){
 export function springScale(mass:number){
  return Math.min(1.04,Math.max(.91,1-(mass-1300)/8000));
 }
+export const sensitive=trials.handling==='b'||trials.handling==='c';
+export function tyreScale(load:number,staticN:number){
+ // Sublinear force growth under transfer. A lifted wheel still carries no force.
+ return Math.max(.85,Math.min(1.1,(Math.max(.25,load/staticN))**-.105));
+}

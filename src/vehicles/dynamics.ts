@@ -1,4 +1,4 @@
-import {tuned,launchFactor,springScale} from "./handling";
+import {sensitive,tyreScale,tuned,launchFactor,springScale} from "./handling";
 import { collectFilm } from './road-film';
 import { helpedDefinition } from './autodrive-help';
 import { getVehicleDefinition } from './definitions';
@@ -199,6 +199,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   for (let i = 0; i < WHEEL_IDS.length; i++) {
     const grip = environment.wheelContacts?.[WHEEL_IDS[i]!]?.gripScale;
     capacity[i] = normalLoads[i]! * (grip === 1 || grip === undefined ? 1 : clamp(finite(grip, 1), .1, 1));
+    if(sensitive)capacity[i]*=tyreScale(normalLoads[i]!,def.massKg*GRAVITY*.5*(i<2?def.frontWeightFraction:1-def.frontWeightFraction));
   }
   const frontLoad = (capacity[0] ?? 0) + (capacity[1] ?? 0);
   const rearLoad = (capacity[2] ?? 0) + (capacity[3] ?? 0);
