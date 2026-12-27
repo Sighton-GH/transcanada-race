@@ -14,6 +14,8 @@ import {nearBuilding} from '../../world/roadside-buildings';
 
 /** Strips a tile (left, right, median), points across a strip, and metres between rows. */
 export const VERGE_STRIPS=3,VERGE_COLUMNS=10,VERGE_ROW_M=6;
+/** Intervals between rows in one stretch of blades (12 m). */
+export const BLADE_ROWS=2;
 /** Distance of the points of a row from the gravel's edge, metres. The last ones carry the grass on up the slope, where it thins out to nothing (verge.ts): it used to end in a line 18 m off. */
 export const VERGE_OFFSETS_M=[.15,1.4,3.4,6.6,11.5,16,21,27,34,42] as const;
 /** Grass keeps this far off the pavement of a ramp or crossroad, metres; their banks are as green as the highway's. */

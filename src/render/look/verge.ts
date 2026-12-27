@@ -18,7 +18,7 @@ import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {SceneryLook} from '../scenery-look';
 import {GROUND_FILES} from '../generated/ground-art';
 import {bladesAt,ForestPlugin,smoothEdges,type ForestState} from './forest-shaders';
-import {VERGE_ROW_M,VERGE_COLUMNS,VERGE_STRIPS} from './verge-strips';
+import {BLADE_ROWS,VERGE_ROW_M,VERGE_COLUMNS,VERGE_STRIPS} from './verge-strips';
 import {landRegion} from './surface-look';
 import type {ForestGround} from './forest';
 import {withinReach,type TreeBounds} from './tree-bounds';
@@ -29,8 +29,8 @@ export const VERGE_LEVELS:readonly {readonly perM2:number;readonly reachM:number
 const CHUNK_ROWS=8;
 /** Blades by level of detail: clumps a square metre by the road, and how far off they stand, metres. */
 export const BLADE_LEVELS:readonly {readonly perM2:number;readonly reachM:number}[]=[{perM2:0,reachM:0},{perM2:0,reachM:0},{perM2:4.5,reachM:20},{perM2:9,reachM:34},{perM2:12,reachM:44},{perM2:15,reachM:58}];
-/** Rows of points in one stretch of blades (12 m), blades in a clump, and how wide a clump is, metres. */
-const BLADE_ROWS=2,CLUMP_BLADES=15,CLUMP_M=.27;
+/** Blades in a clump, and how wide a clump is, metres. */
+const CLUMP_BLADES=15,CLUMP_M=.27;
 /** From here on a blade is one triangle instead of three: no bend can be seen in it. */
 const BLADE_PLAIN_M=11;
 /** Share of the clumps at each point across, from the gravel outward, and how high the grass stands there, metres. It thins out and gets shorter up the slope, and nowhere ends. */
