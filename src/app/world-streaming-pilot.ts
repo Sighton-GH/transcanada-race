@@ -814,7 +814,7 @@ export class WorldStreamingPilot {
               if (lease.kind === 'road') roadMarkings ??= await paintHere(target, lease, pace);
               await pace();
               startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
-              const release=trials.upload==='a'&&lease.mesh.prepared?await target.uploadParts?.(lease.mesh,lease.kind,pace):undefined
+              const release=trials.upload==='a'&&(lease.mesh.prepared||lease.mesh.facades?.length)?await target.uploadParts?.(lease.mesh,lease.kind,pace):undefined
               let visual:ReturnType<NonNullable<PilotRenderer['stageStreamedSurface']>>
               try{visual = target.stageStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor, lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined)
               }finally{release?.()}
