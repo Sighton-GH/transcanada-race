@@ -1,3 +1,4 @@
+import {dropMotion} from './drop-motion'
 /**
  * Falling rain and snow, drops bursting on the road, and the spray that cars throw up. One mesh of small cards whose
  * places are worked out on the graphics card: every drop hangs at a place of the world, so driving through a shower
@@ -174,6 +175,7 @@ export class WeatherVisual {
  }
  setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
  update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
+  const motion=dropMotion(this.mesh.getScene());motion?.start()
   const snow=weather.kind==='snow',{intensity}=weather,falling=(snow||weather.kind==='rain')&&intensity>.01;
   const spray=!snow&&scene&&this.level.cars>0&&scene.wetness>.25&&scene.spray.length?sprayCars(scene,eye,this.level.cars):noSpray,visible=falling||spray.length>0;
   if(visible!==this.mesh.isEnabled())this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
@@ -195,6 +197,7 @@ export class WeatherVisual {
    this.active+=count
    if(count!==this.lastCounts[i]){this.lastCounts[i]=count;changed=true}
   }
+  motion?.update(eye,s,parts,this.seeds,this.puffs)
   if(!changed)return
   const index=new Uint32Array(this.active*6);let at=0;
   for(const [from,count] of parts)for(let i=0;i<count;i++){const b=(from+i)*4;index[at++]=b;index[at++]=b+1;index[at++]=b+2;index[at++]=b;index[at++]=b+2;index[at++]=b+3;}

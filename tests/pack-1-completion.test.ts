@@ -61,3 +61,8 @@ it('bridges interleaved tiles while respecting dynamic draw barriers',()=>{
  expect(batch[1]).toBe(barrier)
  groups.dispose()
 })
+
+import {wrapDrop} from '../src/render/drop-motion'
+it('preserves weather coordinates across a 1024 metre origin wrap',()=>{
+ for(const span of [8,16,32,64])expect(wrapDrop(-1025.25,span)).toBeCloseTo(wrapDrop(-1.25,span))
+})

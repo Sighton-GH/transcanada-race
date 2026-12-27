@@ -1,3 +1,4 @@
+import {DropMotion} from './drop-motion'
 import type {Scene} from '@babylonjs/core/scene'
 import type {Camera} from '@babylonjs/core/Cameras/camera'
 import type {RenderTargetWrapper} from '@babylonjs/core/Engines/renderTargetWrapper'
@@ -18,6 +19,8 @@ var previousSamplerSampler: sampler;
 var motionSampler: texture_2d<f32>;
 uniform currentWeight: f32;
 uniform particles: f32;
+var dropSampler: texture_2d<f32>;
+uniform hasDrops: f32;
 @fragment
 fn main(input: FragmentInputs)->FragmentOutputs {
  let uv=input.vUV;
@@ -27,8 +30,19 @@ fn main(input: FragmentInputs)->FragmentOutputs {
  let motionSize=vec2i(textureDimensions(motionSampler));
  let coord=clamp(vec2i(uv*vec2f(motionSize)),vec2i(0),motionSize-vec2i(1));
  let velocity=textureLoad(motionSampler,coord,0).xy;
- let oldUV=uv+velocity;
+ var oldUV=uv+velocity;
  var old=textureSample(previousSampler,previousSamplerSampler,clamp(oldUV,vec2f(0.),vec2f(1.)));
+ if(uniforms.hasDrops>0.&&uniforms.currentWeight<1.){
+  let grid=vec2i(textureDimensions(dropSampler));
+  let drop=textureLoad(dropSampler,clamp(vec2i(uv*vec2f(grid)),vec2i(0),grid-vec2i(1)),0);
+  if(drop.b>0.){
+   let candidate=uv+(drop.rg*255.-vec2f(128.))/1024.;
+   let traced=textureSampleLevel(previousSampler,previousSamplerSampler,candidate,0.);
+   if(all(candidate>=vec2f(0.))&&all(candidate<=vec2f(1.))&&length(traced.rgb-now.rgb)<length(old.rgb-now.rgb)*.7){
+    old=mix(old,traced,drop.b);oldUV=candidate;
+   }
+  }
+ }
  // The rigid pass misses sprayed water and some skinned wheels. Estimate
  // a residual screen-space vector where the rigid sample disagrees. Keep
  // the centre unless a neighbour matches both colour and local contrast.
@@ -81,6 +95,7 @@ fn main(input: FragmentInputs)->FragmentOutputs {
 export class RoadHistory {
  factor=1
  particles=0
+ private readonly drops:DropMotion
  private readonly resolve:PostProcess
  private readonly present:PassPostProcess
  private readonly jitter:ThinTAAPostProcess
@@ -91,13 +106,14 @@ export class RoadHistory {
  constructor(private scene:Scene,private cameras:Camera[]){
   const engine=scene.getEngine()
   ShaderStore.ShadersStoreWGSL.roadResolvePixelShader=resolve
+  this.drops=new DropMotion(scene)
   this.jitter=new ThinTAAPostProcess('road-jitter',scene)
   this.jitter.reprojectHistory=true
   this.jitter.disableOnCameraMove=false
   this.allocate()
   const pass=this.resolve=new PostProcess('road-resolve','roadResolve',{
    engine,size:1,textureType:2,samplingMode:2,shaderLanguage:ShaderLanguage.WGSL,
-   uniforms:['currentWeight','particles'],samplers:['previousSampler','motionSampler']
+   uniforms:['currentWeight','particles','hasDrops'],samplers:['previousSampler','motionSampler','dropSampler']
   })
   pass._prePassEffectConfiguration={name:'road-motion',enabled:true,texturesRequired:[11]}
   this.present=new PassPostProcess('road-present',1,null,2,engine)
@@ -119,6 +135,8 @@ export class RoadHistory {
    effect._bindTexture('previousSampler',this.back.texture)
    effect.setFloat('currentWeight',this.valid&&motion?this.factor:1)
    effect.setFloat('particles',this.particles)
+   effect.setTexture('dropSampler',this.drops.texture)
+   effect.setFloat('hasDrops',this.drops.active?1:0)
   })
   pass.onAfterRenderObservable.add(()=>{
    const last=this.back;this.back=this.front;this.front=last;this.valid=(this.scene.prePassRenderer?.getIndex(11)??-1)>=0
@@ -142,7 +160,7 @@ export class RoadHistory {
   for(const camera of this.cameras){
    camera.detachPostProcess(this.resolve);camera.detachPostProcess(this.present)
   }
-  this.resolve.dispose();this.present.dispose();this.jitter.dispose()
+  this.drops.dispose();this.resolve.dispose();this.present.dispose();this.jitter.dispose()
   this.front.dispose();this.back.dispose()
  }
 }
