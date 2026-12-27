@@ -1,5 +1,5 @@
 import {arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
-import {reinforcement,stripMask,type Strip} from './roadblock';
+import {reinforcement,crossStrip,responseLane,type Strip} from './roadblock';
 import {containSpeed} from './police-driving';
 import {trials} from '../trials/pack-2';
 import {canTurn,advanceTurn} from './turnaround';
@@ -324,7 +324,7 @@ export class WorldActorManager {
       const progress=context.playerProgressM+offset;if(progress<20||progress>Math.min(this.route.length,context.routeMetadata.availableLengthM)-20)continue;
       // Called units join the player's own direction; an ambient patrol on a two-way road may be oncoming.
       // A patrol can also approach on the surveyed westbound road. One that is to stand on the shoulder and watch comes on our side.
-      const oncoming=!heavy&&offset>0&&!(called&&this.route.twoWayAt(progress))&&(this.route.undividedAt(progress)||!called&&!park&&westboundProfile(this.route.id,progress));
+      const oncoming=!(trials.police!=='now'&&called)&&!heavy&&offset>0&&!(called&&this.route.twoWayAt(progress))&&(this.route.undividedAt(progress)||!called&&!park&&westboundProfile(this.route.id,progress));
       const lane=divided?lanes.filter(item=>item.direction===1).sort((a,b)=>a.id-b.id)[0]:lanes.find(item=>item.direction===(oncoming?-1:1));if(!lane)continue;
       const point=trafficRoad(this.route,progress,lane.direction);if(distance(point,this.coordinator.physics.state.position)<this.options.visibleRadiusM+100)continue;
       const spot=park&&!called&&lane.direction===1&&offset>0&&!context.routeMetadata.laneClosures?.covers(progress,180)?speedCheckOffset(this.route,progress,def.widthM):undefined;
@@ -543,7 +543,7 @@ export class WorldActorManager {
       const trap=state.strip;
       for(const a of state.ground){
         const ahead=trap.station-a.progressM;
-        if(a.direction<0||ahead<0||ahead>210||Math.abs(a.laneOffsetM-trap.offset)>2||a.status==='disabled')continue;
+        if(a.direction<0||ahead<0||ahead>Math.max(210,a.vehicle.speedMps*6)||Math.abs(a.laneOffsetM-trap.offset)>3.4||a.status==='disabled')continue;
         const next=carriagewayLayout(this.route.sample(a.progressM).width).laneCentresM[1];
         if(next!==undefined&&!snapshot.some(o=>o.id!==a.id&&Math.abs(o.progressM-a.progressM)<28&&Math.abs(o.laneOffsetM-next)<2.3))
           a.laneOffsetM=easeLateral(a.laneOffsetM,next,a.vehicle.speedMps,VEHICLE_FIXED_DT);
@@ -596,6 +596,18 @@ export class WorldActorManager {
     actor.targetSpeedMps=chaseSpeedMps({role:part.role,rank:part.rank,gapM:gap,bumpersM:bumpers,speedMps:speed,quarryMps:quarry.speedMps,topMps:def.stockTopSpeedMps,patrolMps:actor.initialTargetSpeedMps,inSight:quarry.inSight,leadS:this.airGuidance?10:7});
     if(trials.police!=='now'&&quarry.inSight&&quarry.id==='player'&&!rider&&shared===undefined){
       actor.targetSpeedMps=containSpeed(part.role,gap,quarry.speedMps,bumpers,actor.targetSpeedMps);
+    }
+    if(trials.police!=='now'&&quarry.inSight&&!rider&&gap<0&&gap>-190&&
+       (this.campaign?.pursuit.heat??0)>=75&&part.role==='pace'&&centres.length>1&&
+       !closures?.covers(actor.progressM,SCENE_CLEAR_M)){
+      const chosen=centres[responseLane(part.rank,centres.length)]!;
+      const room=-gap-bumpers;
+      if(room>Math.max(20,quarry.speedMps*1.4)&&!obstacles.some(o=>o.id!==actor.id&&Math.abs(o.progressM-actor.progressM)<16&&Math.abs(o.laneOffsetM-chosen)<2.4)){
+        actor.laneOffsetM=easeLateral(actor.laneOffsetM,chosen,speed,VEHICLE_FIXED_DT);
+        actor.targetSpeedMps=Math.min(actor.targetSpeedMps,Math.max(0,(room-32-part.rank*17)*.28));
+        return;
+      }
+      if(room<12)actor.targetSpeedMps=Math.min(def.stockTopSpeedMps,quarry.speedMps+2);
     }
     if(def.bodyStyle==='van'||def.bodyStyle==='truck'){
       actor.targetSpeedMps=Math.min(actor.targetSpeedMps,def.stockTopSpeedMps);
@@ -826,14 +838,12 @@ export class WorldActorManager {
       if (actor.kind === 'civilian') retireTrafficAgent(campaign.traffic, actor.id);
     }
     const obstacles=this.obstacleSnapshot(campaign,context);this.playerPlace={progressM:obstacles[0]!.progressM,lateralM:obstacles[0]!.laneOffsetM};
-    if(trials.police!=='now'&&state.strip&&this.beforeM<=state.strip.station&&this.playerPlace.progressM>=state.strip.station){
-      const v=this.coordinator.physics.state,w=v.damage.wheels;
-      if(Math.abs(v.position.y-state.strip.y)<3){
-        const mask=stripMask(this.playerPlace.lateralM-state.strip.offset,getVehicleDefinition(v.definitionId).trackM);
-        if(mask&1)w.frontLeft=w.rearLeft=1;
-        if(mask&2)w.frontRight=w.rearRight=1;
-      }
-      delete state.strip;
+    if(trials.police!=='now'&&state.strip){
+      const trap=state.strip;
+      crossStrip(trap,this.coordinator.physics.state,dt);
+      for(const actor of state.ground)crossStrip(trap,actor.vehicle,dt);
+      for(const rival of campaign.rivals)if(rival.status==='racing')crossStrip(trap,rival.vehicle,dt);
+      if(this.playerPlace.progressM>trap.station+35)delete state.strip;
     }
     for(const actor of this.registered.values()) {
       const previous=this.previousProgress.get(actor.id)??actor.progressM;
