@@ -1,3 +1,4 @@
+import {LevelPreparation} from './level-preparation'
 import {trials} from '../trials/pack-1'
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
 import {roomShare} from '../world/land-hours';
@@ -215,6 +216,28 @@ export class GameRenderer {
   };
  }
  /** The profile drawn now: Auto's current feature step, or the chosen preset. */
+ private readonly levels=new LevelPreparation(async detail=>{
+  for(const def of [...NPC_VEHICLES,...CIVILIAN_VARIANTS]){
+   await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+   if(this.disposed)return
+   await prepareActors(this.scene,[def],detail)
+  }
+ })
+ private plannedTier=-1
+ private desiredDetail=-1
+ private desiredTier=-1
+ private canSwitch(){
+  if(trials.auto==='now')return true
+  if(this.plannedTier!==this.autoTier){
+   this.plannedTier=this.autoTier
+   this.levels.request(autoProfile(this.autoTier-1).detail)
+   this.levels.request(autoProfile(this.autoTier+1).detail)
+  }
+  if(this.desiredTier!==this.adaptive.tier){
+   this.desiredTier=this.adaptive.tier;this.desiredDetail=autoProfile(this.desiredTier).detail
+  }
+  return this.desiredTier===this.autoTier||this.levels.request(this.desiredDetail,true)
+ }
  private activeProfile(settings:Settings=this.settings){return atRenderDistance(settings.quality==='Auto'?autoProfile(this.adaptive.tier):profileFor(settings.quality),settings.renderDistanceM);}
  /** How far the land and road are drawn now: the road is loaded ahead to match. */
  get viewDistanceM():number{return this.activeProfile().viewDistance;}
@@ -581,12 +604,12 @@ export class GameRenderer {
  /** The time of day leapt and the reflections have not been worked out whole since. */private skyOwed=false;
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
- render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
+ render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.canSwitch()&&this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
   this.applyVisualUpdates();this.post.beginFrame(frameMs/1000);this.drawFrame();this.frameQueue?.submittedFrame();if(this.settings.quality==='Auto')this.load.submitted(startedMs);if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob||this.disposed)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
  capturePhoto(){this.captureRequested=true;}
  frameSubmissionDiagnostics(){return {frameQueue:this.frameQueue?.diagnostics(),drawTrace:[...this.drawTrace]};}
  /** Collision bodies within drawing range of the player that have no visible car (should be 0). */
  undrawnBodies(){if(this.replayFrame)return 0;const p=this.player.root.position;let missing=0;for(const [id,state]of this.physicalStates){const dx=state.position.x-this.origin.x-p.x,dz=state.position.z-this.origin.z-p.z;if(Math.hypot(dx,dz)<=RIVAL_DRAW_RANGE_M-5&&!this.npc.get(id)?.root.isEnabled())missing++;}return missing;}
  diagnostics(){return {api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.drawTrace};}
- dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.stopLook();this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.windscreen?.dispose();this.post.dispose();this.waterPicture?.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
+ dispose(){this.levels.stop();this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.stopLook();this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.windscreen?.dispose();this.post.dispose();this.waterPicture?.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
 }
