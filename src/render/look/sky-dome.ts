@@ -18,6 +18,7 @@ import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import type {Scene} from '@babylonjs/core/scene';
 import {SceneLight} from './scene-light';
 import {moonDirection,skySampler,type Rgb,type Vec3Like} from '../sky-model';
+import {trials} from '../../trials/pack-1'
 import {CLOUD_NOISE_PX,cloudNoise} from './cloud-noise';
 import {globals,toGlsl,toWgsl} from './shader-dialect';
 
@@ -71,6 +72,7 @@ float skyCloudAt(vec3 p,float h,float blur){
  vec4 other=tex2Lod(skyNoise,vec2(at.x*.77+at.y*.64,at.y*.77-at.x*.64)/(skyLow.y*2.63)+vec2(-h*.055,.4+h*.043),max(0.,blur-.85));
  // Continuous trilinear filtering avoids snapping a smoothing grid at mip boundaries.
  float cover=broad.x+(lump.y*.52+other.y*.58-.50)*skyLow.z-(1.-skyCloud.x);
+ ${trials.clouds==='a'?'cover=cover+(lump.z-.5)*.16*(1.-smoothstep(.05,.32,abs(cover)));':''}
  float shape=cover*skyLow.w-h*h*.76-(1.-smoothstep(0.,.1,h))*.35;
  return shape;
 }
@@ -122,7 +124,7 @@ const MAIN=`
       reachUp=reachUp*1.9;
      }
      float block=shade*skyCloud.w;float sunlight=exp(-block)*.8+exp(-block*.2)*.34;
-     vec3 above=skyBaseLight.xyz*(.43+.77*h);
+     vec3 above=skyBaseLight.xyz*${trials.clouds==='a'?'(.31+1.15*smoothstep(.06,.89,h))':'(.43+.77*h)'};
      vec3 colour=sunIn*sunlight*(1.-exp(-dens*6.))+skySunColour.xyz*(.14*exp(-block*.18)+.075)+above;
      float solid=1.-exp(-dens*stride*skyCloud.w*3.);
      lit=lit+colour*(solid*through);through=through*(1.-solid);
