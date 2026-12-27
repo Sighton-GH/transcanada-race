@@ -1,3 +1,4 @@
+import {cutPavement} from "../world/pavement-cut";
 import { inlandWater, clearStructures } from './inland-water';
 import {pruneRoads} from '../world/road-cache';
 import {settleVerges} from '../world/verge-clearance';
@@ -459,7 +460,8 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
       highway.sample(x, z + .6, y - 4.5, y - .03) ?? highway.sample(x, z - .6, y - 4.5, y - .03);
     if (h && y > h.height + .003) bank[i + 1] = h.height - .085;
   }
-  append(road, pieces.road, pieces.road.uvs);
+  const cut=cutPavement(pieces.road,[road.mesh,shoulder.mesh]);
+  append(road,cut,cut.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
   append(terrain, pieces.skirts, skirtUvs);
@@ -492,7 +494,8 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
     lease.uvs = [...lease.uvs, ...uvs];
     lease.accountedBytes += surfaceAccounting(extra.positions.length, extra.indices.length, uvs.length).totalBytes;
   };
-  append(road, pieces.road, pieces.road.uvs);
+  const cut=cutPavement(pieces.road,[road.mesh,shoulder.mesh]);
+  append(road,cut,cut.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < pieces.ground.positions.length; i += 3) groundUvs.push(...uvAt(pieces.ground.positions[i]!, pieces.ground.positions[i + 2]!));
   append(terrain, pieces.ground, groundUvs);
