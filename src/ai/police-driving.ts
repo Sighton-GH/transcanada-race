@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 /**
  * Fictional pursuit driving choices, as pure functions: which part a unit plays, which lane it aims for
  * and the speed it asks for. They only produce requests; the shared tyre model, the unit's own engine
@@ -48,6 +49,7 @@ export interface RankedUnit { id: string; gapM: number;
 /** `mayBox`: two units may slow in front, in different lanes, because the helicopter or the size of the chase puts them there together. */
 export function assignRoles(units: readonly RankedUnit[], mayPace: boolean, mayBox = false): Map<string, { role: PoliceRole; rank: number }> {
   const roles = new Map<string, { role: PoliceRole; rank: number }>();
+  if(trials.police==='a'&&mayPace)mayBox=units.length>=3;
   const byId = (a: RankedUnit, b: RankedUnit) => a.id < b.id ? -1 : 1;
   const behind = units.filter(u => u.gapM > 0).sort((a, b) => a.gapM - b.gapM || byId(a, b)), ahead = units.filter(u => u.gapM <= 0).sort((a, b) => b.gapM - a.gapM || byId(a, b));
   behind.forEach((u, rank) => roles.set(u.id, { role: rank === 0 ? 'tail' : rank === 1 ? 'wing' : 'support', rank }));
@@ -180,3 +182,22 @@ export function yieldOffsetM(i: YieldInput): number {
 }
 /** Distance behind at which this driver notices the siren and lights. */
 export function yieldNoticeM(id: string, unitMps = 0): number { return (90 + unitHash(id) * 70) * Math.max(1, unitMps / 35); }
+
+/** Each driver ranks visible neighbours on its own side of the quarry. */
+export function localRole(me:RankedUnit,units:readonly RankedUnit[],box:boolean):{role:PoliceRole;rank:number}{
+ let rank=0;
+ for(const u of units){
+  if((u.gapM>0)!==(me.gapM>0)||u.id===me.id||Math.abs(me.gapM-u.gapM)>300)continue;
+  if(me.gapM<=0&&u.rider)continue;
+  if(Math.abs(u.gapM)<Math.abs(me.gapM)||u.gapM===me.gapM&&u.id<me.id)rank++;
+ }
+ return {rank,role:me.gapM>0?(rank===0?'tail':rank===1?'wing':'support'):
+   !me.rider&&rank<(box?2:1)?'pace':'hold'};
+}
+
+export function containSpeed(role:PoliceRole,gap:number,quarry:number,room:number,cruise:number){
+ if(Math.abs(gap)>125||role==='support'||role==='hold')return cruise;
+ const slot=role==='pace'?-room-7:role==='wing'?0:room+3;
+ const speed=quarry+(gap-slot)*.56;
+ return Math.max(0,Math.min(cruise,role==='pace'&&gap<-room-3?speed-2:speed));
+}

@@ -1,4 +1,5 @@
 import {arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
+import {containSpeed} from './police-driving';
 import {trials} from '../trials/pack-2';
 import {canTurn,advanceTurn} from './turnaround';
 import { pullOver, measuredSpeed, speedMarginKmh, policeMarker, speedCheckOffset } from './speed-check';
@@ -310,7 +311,7 @@ export class WorldActorManager {
     // player faster than a patrol car, enter ahead and are caught up with; others close from behind.
     const lanes=this.lanes(context.routeMetadata),divided=isDividedLaneGraph(lanes),def=getVehicleDefinition(MODEL_IDS[model]);
     // Nobody can see the player: more units only help further along the road, where the player was heading.
-    const quick=speed>Math.min(def.stockTopSpeedMps*.8,58),aheadFirst=(!called&&park)|| (divided?!called||lost||quick||behind>0:called&&quick);
+    const quick=speed>Math.min(def.stockTopSpeedMps*.8,58),aheadFirst=trials.police!=="now"&&called&&behind>0||(!called&&park)|| (divided?!called||lost||quick||behind>0:called&&quick);
     // A patrol behind a player who is already faster than it would never be met.
     const signs=aheadFirst?(lost||!called&&speed>25?[1,1,1,1]:[1,-1,1,-1]):[-1,1,-1,1];
     const offsets=signs.map((sign,index)=>sign*(this.options.spawnRadiusM+index*85));
@@ -539,6 +540,9 @@ export class WorldActorManager {
       actor.targetSpeedMps=0;return;
     }
     actor.targetSpeedMps=chaseSpeedMps({role:part.role,rank:part.rank,gapM:gap,bumpersM:bumpers,speedMps:speed,quarryMps:quarry.speedMps,topMps:def.stockTopSpeedMps,patrolMps:actor.initialTargetSpeedMps,inSight:quarry.inSight,leadS:this.airGuidance?10:7});
+    if(trials.police!=='now'&&quarry.inSight&&quarry.id==='player'&&!rider&&shared===undefined){
+      actor.targetSpeedMps=containSpeed(part.role,gap,quarry.speedMps,bumpers,actor.targetSpeedMps);
+    }
     if(actor.pullingOut){
       const lane=centres[0]!;
       if(lateral<=lane+.3)delete actor.pullingOut;
@@ -554,7 +558,11 @@ export class WorldActorManager {
     // Beside the car being chased a unit holds its line instead of steering into its door.
     const beside=Math.abs(gap)<15&&quarry.speedMps>3,chosen=this.laneGoals.get(actor.id),now=state.elapsedS;
     let goal=actor.laneOffsetM;
-    if(beside)this.laneGoals.delete(actor.id);
+    if(trials.police!=='now'&&part.role==='wing'&&centres.length>1&&quarry.inSight&&!beside){
+      const side=centres[lane+1]??centres[lane-1]!;
+      if(!obstacles.some(o=>o.id!==actor.id&&Math.abs(o.progressM-actor.progressM)<18&&Math.abs(o.laneOffsetM-side)<2.5))goal=side;
+    }
+    else if(beside)this.laneGoals.delete(actor.id);
     else if(chosen&&now>=chosen.atS&&now-chosen.atS<.1-1e-9)goal=chosen.goalM;
     else {
       goal=centres[0]!;
