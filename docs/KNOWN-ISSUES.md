@@ -76,8 +76,8 @@ This build reads older Race and Freeplay saves without migration. Older builds r
 The fitted road network closes many old gaps. Short connectors between kerbs are inferred, and
 the source map stops at some trailheads. Compare `tests/surroundings.test.ts` with the mapped
 data before extending any remaining street, especially near a water crossing. A real crossing
-can require a bridge. Some crests stay sharp where a street meets a sloping highway or a
-deck must clear another road. An uninterrupted line of paint alone cannot verify the height.
+can require a bridge: eleven are drawn (`src/world/land-bridges.ts`). Some crests stay sharp, by up to
+19%, where a street meets a sloping highway or a deck must clear another road. An uninterrupted line of paint alone cannot verify the height.
 Run the edge and clearance checks in MAPPED-ROADS-AND-LAND.md after changing a junction.
 
 ## Pursuits and local scenery damage (G06, G08, G09, G17)
@@ -205,7 +205,7 @@ Everything was measured in Node or drawn by a software renderer. Still open:
 - **Autodrive outruns every rival**, because it alone has the extra grip.
 - **A police motorcycle does not lean in the physics.** It stands on four contact points close together and the lean is drawn.
 - **Traffic queues** do not form by themselves at rush hour: the level is scaled down to what the physics carries (31 vehicles besides the player's, 52 on processors with twelve cores or more).
-- **Where a two-way road opens into a divided one**, oncoming vehicles pass over the end of the median, since no pavement is drawn for the way across (12 places beyond Hope).
+- **Where a two-way road opens into a divided one**, oncoming vehicles drive across on one pavement and are solid (27 December, `tests/far-traffic.test.ts`). At a tunnel mouth without a bore of its own they still go without a body.
 - **Rivals crash now and then in the busy traffic**: 7 contacts in eight races of about a minute near the player, one of them a wreck, when one ran into another that was braking for a slow car.
 
 ## SPEED-1223 — Picture, speed and bug pass awaiting a real device

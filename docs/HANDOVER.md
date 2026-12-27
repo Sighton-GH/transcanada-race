@@ -67,9 +67,9 @@ To take one: `git bundle verify FILE`, `git fetch FILE HEAD`, merge, rebuild the
 
 1. The three bundles above. [Highway plan](plans/highway/README.md)
 2. [144 frames a second on Extreme](plans/144-fps.md), then [the driver's seat](plans/drivers-seat.md)
-3. Branch `gaps-police-land` (bundle `gaps-police-land.bundle`, on 137cf18): police, crashes, land leftovers and long checks, done, newest entry in `docs/STATUS.md`. Join it after the highway line, then look again at the banks and at km 655.6 and 943.87, which the line moves. After it is on `main`, start "Weekly long checks" and "Live site against main" once by hand on GitHub and read what they show.
+3. Branch `gaps-police-land`, on the joined highway line and structures (8bc08ef): police, crashes, land leftovers, long checks, and the roads list east of km 170, done, newest entry in `docs/STATUS.md`. After it is on `main`, start "Weekly long checks" and "Live site against main" once by hand on GitHub and read what they show.
 4. [Trees, water, lake edges, signs](plans/land-left.md): mostly a look on a real graphics card
-5. [Roads and surroundings](plans/roads-left.md): eight hard stops, some loose ends
+5. [Roads and surroundings](plans/roads-left.md): done east of km 170; west of there once its line is in
 6. [Checks beyond the ones on every push](plans/tests-and-checks.md): written, to be proven on GitHub
 7. [Ideas](plans/ideas.md): **none is chosen. Ask first**
 

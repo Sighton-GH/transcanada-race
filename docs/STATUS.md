@@ -21,13 +21,15 @@ From acff39f, km 806.286–822.733 uses the stored OSM eastbound line and seven 
 
 ## Police, crashes, land leftovers and long checks, 27 December 2026
 
-Branch `gaps-police-land` on 137cf18. Every row of `docs/plans/police-and-crashes-left.md` was driven and is a test now; that page has the table. Found and fixed:
+Branch `gaps-police-land`, on the joined highway line and structures (8bc08ef). Every row of `docs/plans/police-and-crashes-left.md` was driven and is a test now; that page has the table. Found and fixed:
 
 - **Crashes.** At some speeds from 350 km/h a car was pressed under the thing it hit, into the road, and stopped dead almost unharmed (`src/app/scene-body.ts`). Felling a tree harms the car by the work it takes, so faster is never gentler (`src/app/tree-landing.ts`).
 - **Fault.** On the wrong side of a two-way road the player is at fault for a head-on crash, also when the other car was the faster. One trip into a closed lane counts once, also when a cone throws the car out for a moment.
 - **Saves with a chase.** A police car that got its body right at the end of the loaded road lost it again at once and stayed out of the chase. A car gets one now only with four seconds of road ahead of it (`JOINING_ROAD_S`).
 - **The refuelling truck** is solid to the player's car (`src/app/truck-body.ts`). It gives way, never runs a car down from behind, and other traffic does not see it.
 - **Land.** Snowy boughs near the road no longer have hard black and white specks. No corn grows in the river. Trees: none in water on the whole route.
+- **Side roads** east of km 170: eleven street bridges over rivers, no dive of 30 to 40% under the highway any more, every moved road edge driven again (`docs/plans/roads-left.md`).
+- **Oncoming cars** where a two-way road opens into a divided one had no body, so the player drove through them, at nearly 50 places. They are solid now and keep to the pavement.
 - **The drawing tool** used for pictures without a browser never painted the ground within about 100 m of the road. The old findings about two colours of water at km 399.6 and 655.6, and zigzag ground at km 804.5 and 900, came from it and not from the game.
 
 New checks: `tests/whole-route.test.ts`, `tests/browser/levels.spec.ts`, `scripts/live-check.mjs`, and two workflows for GitHub, weekly and daily (`docs/plans/tests-and-checks.md`). No browser was available where this was made: no browser check has run on it.

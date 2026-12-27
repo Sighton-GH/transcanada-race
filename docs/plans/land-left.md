@@ -10,8 +10,9 @@
 ## Known leftovers
 
 - No tree stands in water: every tree, bush and crop row of the whole route was compared with the map on 27 December. Corn that stood in the river at about a dozen places is gone (`tests/land-rivers.test.ts`).
-- A narrow bank of earth runs beside the west end of the bridge at km 655.6, out into the river. Look again once the highway's new line is in.
-- 22 banks beside side roads have a crest over 1.1 m, most from km 14 to 73; the highest is 6.3 m at km 47.995. Look before changing: some are the side road's own approach.
+- A small brown shoal lies under the bridge at km 655.6, where a bank of earth ran into the river before the highway's new line.
+- 22 banks beside side roads have a crest over 1.1 m, most from km 14 to 73; the highest is 6.3 m at km 47.995. The one east of there, at km 447.472, is an overpass's own approach and stays. Look at the others once the line west of km 170 is in.
+- The heaps of earth at km 943.87 are gone with the new line.
 - At Minimum and Low, trees are pictures that turn to the camera. Known limit.
 - Snowy trees are no longer speckled (`tests/snowy-boughs.test.ts`).
 

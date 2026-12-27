@@ -64,7 +64,7 @@ What looks solid is solid, at every graphics level alike, as far as a car can ge
 
 - every tree of 3 m and more: the planted ones ([ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md)), the whole forest behind them, lone trees, and the trees that a picture of several stands for;
 - every building and shed, silos, tanks, water towers, chimneys and masts, down to the ground on a slope;
-- lamps, wooden poles, the legs of pylons, the girders and piers of railway bridges, the trees of an orchard, parked cars, bales, board fences, noise walls and retaining walls.
+- lamps, wooden poles, the legs of pylons, the girders and piers of railway bridges, the street bridges over rivers with their decks and parapets (`src/world/land-bridges.ts`), the trees of an orchard, parked cars, bales, board fences, noise walls and retaining walls.
 
 These give way on purpose: wire, chain-link and rail fences, hedges, crops, sagebrush, trees under 3 m, animals and trains. Nothing solid stands on pavement: whatever has a foot asks for free ground first (`src/world/clear-of-pavement.ts`).
 
