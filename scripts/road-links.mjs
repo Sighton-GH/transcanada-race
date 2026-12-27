@@ -130,6 +130,16 @@ async function compileAll(log = () => {}) {
         g.links = g.links.filter(l => !bad.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (bad.includes(l[end])) delete l[end];
         report.notes.push(`${bad.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: no room over or under the highway as drawn`); plan = m.planGroup(route, g);
       }
+      // Refit after each deletion. A host removed in one round changes the
+      // junction constraints of every dependant in the next.
+      while(g.links.length>plan.links.length){
+        const kept=new Set(plan.links.map(l=>l.spec.id));
+        const lost=g.links.filter(l=>!kept.has(l.id));
+        if(!lost.length)break;
+        for(const l of lost)report.notes.push(l.id+' at km '+(g.fromM/1000).toFixed(3)+' omitted: infeasible profile, missing host or degenerate draft');
+        g.links=g.links.filter(l=>kept.has(l.id));
+        plan=m.planGroup(route,g);
+      }
       for(const link of plan.links){
         if(!['road','ramp'].includes(link.spec.kind))continue;
         const problem=m.profileFaults(link.rows)[0];

@@ -96,6 +96,7 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
     if (!rows.some((_, i) => i > 0 && mine(i))) continue;
     if (link.spec.kind === 'ramp') stats.ramps++; else stats.crossroads++;
     pavement(route, link, mine, road, skirts, structure, groundAt);
+    if(trials.roads!=="now"&&link.spec.kind==="path")guardPath(route,link,mine,structure);
     bridge(route, plan, link, mine, structure, groundAt);
     paintLink(route,link, mine, anchor, paint);
     stats.rampRows += rows.length;
@@ -716,4 +717,25 @@ export function laneCuts(row:Pick<LinkRow,'left'|'laneLeft'|'laneRight'|'right'>
   }
   cuts.push(row.right);
   return cuts;
+}
+// One metre pedestrian gaps. Never plant a post in a shared vehicle surface.
+export function pathPosts(width:number){
+  const n=Math.max(1,Math.ceil(width/1.35)-1);
+  return Array.from({length:n},(_,i)=>width*(i+1)/(n+1));
+}
+function guardPath(route:WorldRoute,link:LinkPlan,mine:(i:number)=>boolean,out:MeshBuilder){
+  const rows=link.rows;
+  const free=rows.map(r=>!r.hideAll&&[r.left,(r.left+r.right)/2,r.right].every(o=>{
+    const [x,y,z]=linkPoint(r,o);
+    return !onHighway(route,x,y,z,r.s)&&!linkPavementAt(route,x,z,r.s,.65)
+      .some(h=>h.plan!==link&&h.plan.spec.kind!=='path'&&Math.abs(h.y-y)<2);
+  }));
+  rows.forEach((r,i)=>{
+    if(!free[i]||free[i-1]&&free[i+1]||!mine(Math.max(1,i)))return;
+    for(const offset of pathPosts(r.right-r.left)){
+      const [x,y,z]=linkPoint(r,r.left+offset);
+      const rim=(h:number):P3[]=>[[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,b])=>[x+a*.115,y+h,z+b*.115]);
+      out.box([...rim(-.16),...rim(1.03)]);
+    }
+  });
 }

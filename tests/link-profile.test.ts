@@ -10,3 +10,10 @@ it('finds a release in either direction',()=>{
  for(const reverse of [false,true])expect(launch(rows,100,reverse).worst).toBeGreaterThan(.3);
 });
 it('stays down on level ground',()=>expect(launch(rows.map(r=>({...r,y:1})),100).worst).toBe(0));
+import {pathPosts} from '../src/world/road-link-meshes';
+it('leaves pedestrian openings narrower than a vehicle',()=>{
+ for(const w of [2,3.2,5]){
+   const posts=[0,...pathPosts(w),w];
+   expect(posts.slice(1).every((p,i)=>p-posts[i]<=1.35)).toBe(true);
+ }
+});

@@ -1071,19 +1071,34 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     for(const plan of links){
       const {rows,spec}=plan;
       if(spec.kind==='rail')continue;
-      if(spec.kind==='path'){removed.add(spec.id);continue;}
+      if(spec.kind==='path')continue;
       const last=rows.at(-1)!.u, draft=byId.get(spec.id)!;
       const fixed=rows.map((r,i)=>{
         const mouth=spec.meets==='start'?r.u:spec.meets==='end'?last-r.u:Infinity;
         if(mouth<=8 && !r.bridge && !r.beside){
           const tip=rows[spec.meets==='start'?0:rows.length-1];
-          r.y=tip.y+route.sample(r.s).y-route.sample(tip.s).y;
+          r.y=tip.y+(route.sample(r.s).y-route.sample(tip.s).y);
           return true;
         }
         return !!(r.beside||r.bridge||r.hideAll||i===0&&spec.startsOn||i===rows.length-1&&spec.endsOn||
           limits.get(plan)!.some(rule=>r.u>=rule.from-.1&&r.u<=rule.to+.1)||
           index.at(r.x,r.z,1,plan).some(h=>Math.abs(h.y-r.y)<3));
       });
+      // Pin the first full station after a parallel acceleration lane.
+      // Its height follows the carriageway tangent, including descending ramps.
+      for(const step of [1,-1]){
+        let i=step===1?0:rows.length-1;
+        if(!rows[i].beside)continue;
+        while(rows[i+step]?.beside)i+=step;
+        const start=rows[i],before=rows[i-step];
+        if(!before)continue;
+        const grade=(start.y-before.y)/(start.u-before.u||1);
+        for(let k=i+step;rows[k]&&Math.abs(rows[k].u-start.u)<=9;k+=step){
+          if(fixed[k])break;
+          rows[k].y=start.y+grade*(rows[k].u-start.u);
+          fixed[k]=true;
+        }
+      }
       const target=rows.map((r,i)=>draft.path[i]!.ground+.25);
       if(trials.roads==="b")rows.forEach((r,i)=>{
         let sum=0,total=0;
@@ -1104,7 +1119,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           }
         }
       }
-      const y=fitProfile(rows,target,fixed,trials.roads);
+      const y=fitProfile(rows,target,fixed,trials.roads)??fitProfile(rows,target,fixed,"c");
       if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;
       rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});
