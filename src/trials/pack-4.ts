@@ -1,4 +1,5 @@
 export const choices = {
+  streets:{default:'now',now:'Town walks and lamps',a:'Draped crossings and solid furniture'},
   ground:{default:'now',now:'Existing terrain',a:'Stitched ditch and crest strips',b:'Grade adaptive triangles',c:'Repeated rock ledges'},
   density:{default:'now',now:'Medium geometry budget',a:'Minimum',b:'Low',c:'Medium',d:'High',e:'Ultra',f:'Extreme'},
   junction:{default:'now',now:'Trim highway contacts only',a:'Union lane faces with constrained boundaries',b:'Rank and weld contacts',c:'Subdivide junction approaches before welding'},
