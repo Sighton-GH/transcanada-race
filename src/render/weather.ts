@@ -50,7 +50,7 @@ export const FALL={
  /** Speed at which half of the drops are left, and half their strength, m/s. */halfMps:[110,42],faintMps:[150,75],
 } as const;
 /** Shares of the drops drawn, and of their strength, at a speed. */
-export function fallShare(snow:boolean,mps:number):{count:number;strength:number}{const k=snow?1:0;return {count:1/(1+mps/FALL.halfMps[k]!),strength:1/(1+mps/FALL.faintMps[k]!)};}
+export function fallShare(snow:boolean,mps:number,out={count:0,strength:0}){const k=snow?1:0;out.count=1/(1+mps/FALL.halfMps[k]!);out.strength=1/(1+mps/FALL.faintMps[k]!);return out;}
 /** The card of a drop as the shader makes it: half its length and width, metres, and its strength 0 to 1. `near`: of the drops near by. `ahead`: sine of the angle to the way ahead. */
 export function fallCard(snow:boolean,near:boolean,mps:number,far:number,own:number,ahead:number):{long:number;wide:number;shown:number}{
  const k=snow?1:0,wide=Math.max(far*FALL.fine[k]!,Math.min(far*FALL.wide[k]!,near?snow?.007+.006*own:.0014:snow?.018+.012*own:.006)),blur=snow?.012:.011;
@@ -120,13 +120,14 @@ const FRAGMENT=`
 `;
 /** The shader's parts, for the tests. */
 export const WEATHER_PARTS={VERTEX,FRAGMENT} as const;
+const weatherNames=[...UNIFORMS,"fallHowGround"]
 class WeatherPlugin extends MaterialPluginBase {
  constructor(material:Material,private readonly state:State){super(material,'FallingWeather',95,undefined,true,true);}
  override getClassName():string{return 'FallingWeather';}
  override isCompatible(language:number):boolean{return language===0||language===1;}
  override getAttributes(attributes:string[]):void{attributes.push('dropSeed','dropPuff');}
  override getUniforms(){const names=[...UNIFORMS,'fallHowGround'],text=names.map(n=>`uniform vec4 ${n};`).join('\n')+'\n';return {ubo:names.map(name=>({name,size:4,type:'vec4'})),vertex:text,fragment:text};}
- override bindForSubMesh(u:UniformBuffer):void{for(const [name,v] of Object.entries(this.state))u.updateFloat4(name,...v);}
+ override bindForSubMesh(u:UniformBuffer):void{for(const name of weatherNames){const v=this.state[name]!;u.updateFloat4(name,v[0],v[1],v[2],v[3])}}
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
   const wgsl=language===1,names=[...UNIFORMS,'fallHowGround'],carry=wgsl?'\nvarying flake: vec4f;varying scatterLight: vec3f;\n':'\nvarying vec4 flake;varying vec3 scatterLight;\n';
   if(shaderType==='vertex'){
@@ -141,21 +142,34 @@ class WeatherPlugin extends MaterialPluginBase {
  }
 }
 /** Give the one Low wake to a close car in front when following traffic. */
-export function sprayCars(scene:WeatherScene,eye:Vector3,limit:number){
- const {view}=scene;
- const rank=(c:WeatherScene['spray'][number])=>(c.x-eye.x)**2+(c.y-eye.y)**2+(c.z-eye.z)**2+(c.player?900:0);
- return scene.spray.filter(c=>{
-  if(c.speed<=9)return false;
-  if(!view)return true;
-  const x=c.x-eye.x,y=c.y-eye.y,z=c.z-eye.z,d2=x*x+y*y+z*z;
-  return d2<10000&&x*view.x+y*view.y+z*view.z>.45*Math.sqrt(d2);
- }).sort((a,b)=>rank(a)-rank(b)).slice(0,limit);
+type Sprayer=WeatherScene['spray'][number]
+function wrap(v:number){return ((v%REPEAT_M)+REPEAT_M)%REPEAT_M}
+export function sprayCars(scene:WeatherScene,eye:Vector3,limit:number,out:Sprayer[]=[],scores:number[]=[]){
+ out.length=scores.length=0
+ if(limit<=0)return out
+ const {view}=scene
+ for(const c of scene.spray){
+  if(c.speed<=9)continue
+  const x=c.x-eye.x,y=c.y-eye.y,z=c.z-eye.z,d=x*x+y*y+z*z
+  if(view&&!(d<10000&&x*view.x+y*view.y+z*view.z>.45*Math.sqrt(d)))continue
+  const score=d+(c.player?900:0)
+  let i=out.length
+  while(i>0&&scores[i-1]!>score){
+   if(i<limit){scores[i]=scores[i-1]!;out[i]=out[i-1]!}
+   i--
+  }
+  if(i<limit){out[i]=c;scores[i]=score}
+ }
+ return out
 }
 function uniform4(out:State[string],x:number,y:number,z:number,w:number){
  out[0]=x;out[1]=y;out[2]=z;out[3]=w
 }
 const noSpray:WeatherScene['spray']=[]
 export class WeatherVisual {
+ private readonly selected:Sprayer[]=[]
+ private readonly scores:number[]=[]
+ private readonly pace={count:0,strength:0}
  private readonly ranges:[number,number][]=[[0,0],[MOST.near,0],[MOST.near+MOST.far,0],[MOST.near+MOST.far+MOST.burst,0]]
  private readonly lastCounts=new Int32Array(4).fill(-1)
  private readonly mesh:Mesh;private readonly material:StandardMaterial;private readonly state:State={fallEye:[0,0,0,0],fallWind:[0,0,0,0],fallHow:[0,0,0,0],fallLight:[.6,.65,.7,0],fallGround:[0,0,0,0],fallRise:[0,0,0,0],fallHowGround:[0,1,0,0]};
@@ -177,9 +191,9 @@ export class WeatherVisual {
  update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
   const motion=dropMotion(this.mesh.getScene());motion?.start()
   const snow=weather.kind==='snow',{intensity}=weather,falling=(snow||weather.kind==='rain')&&intensity>.01;
-  const spray=!snow&&scene&&this.level.cars>0&&scene.wetness>.25&&scene.spray.length?sprayCars(scene,eye,this.level.cars):noSpray,visible=falling||spray.length>0;
+  const spray=!snow&&scene&&this.level.cars>0&&scene.wetness>.25&&scene.spray.length?sprayCars(scene,eye,this.level.cars,this.selected,this.scores):noSpray,visible=falling||spray.length>0;
   if(visible!==this.mesh.isEnabled())this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
-  const {near,far,burst}=this.level,v=scene?.velocity??{x:0,y:0,z:0},pace=fallShare(snow,Math.hypot(v.x,v.y,v.z)),share=falling?Math.min(1,.18+.82*intensity):0,wrap=(v:number)=>((v%REPEAT_M)+REPEAT_M)%REPEAT_M,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
+  const {near,far,burst}=this.level,v=scene?.velocity??{x:0,y:0,z:0},pace=fallShare(snow,Math.hypot(v.x,v.y,v.z),this.pace),share=falling?Math.min(1,.18+.82*intensity):0,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
   uniform4(s.fallEye,wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0);
   // The pattern of the falling drops comes round every 1,024 s, before the numbers get too large to place a drop finely.
   uniform4(s.fallWind,weather.windMps*.45,0,weather.windMps*.2,((time%1024)+1024)%1024);

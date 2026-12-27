@@ -122,6 +122,10 @@ export class GameRenderer {
  /** Sun, sky, haze and lamps, shared by every material (look/scene-light.ts). */readonly light:SceneLight;private readonly eye=new EyeAdaptation();private lastExposureS=0;
  /** The hill between the car and a low sun, and how far the light gets past it now (look/valley-shade.ts). */private hill:ReturnType<typeof hillTowards>=null;private valley:SunReach=[...OPEN_SUN];
  /** Lamps of cars, streets and tunnels (look/night-lights.ts, look/tunnels.ts), and the tunnel the car is in or near. */private readonly nightLights:NightLights;private readonly tunnels:Tunnels;private bores:readonly TunnelPiece[]=[];private brightness={headlights:0,street:0};/** How open to the sky the car is. */private shelter=1;/** Height (sine) of the sun, or of the moon once it is down. */private lightHeight=.5;/** Light on open ground now. */private daylight=3;private windscreen?:WindscreenRain;/** Share of the ground about the car that is under snow, which throws the light back. */private whiteness=0;private playerForward:readonly [number,number,number]=[0,0,1];private readonly sprayers:{player:boolean;halfTrack:number;x:number;y:number;z:number;fx:number;fy:number;fz:number;speed:number}[]=[];
+ private readonly weatherView=new Vector3()
+ private readonly weatherForward=Vector3.Forward()
+ private readonly weatherFrame={origin:new Vector3(),velocity:new Vector3(),ground:new Vector3(),groundUp:new Vector3(),light:[0,0,0] as [number,number,number],wetness:0,spray:this.sprayers,view:undefined as Vector3|undefined}
+
  readonly engine:AbstractEngine;readonly api:string;readonly fallbackReason:string;
  player:CarVisual;private shadow:ShadowGenerator|null=null;private sun:DirectionalLight;private hemi:HemisphericLight;/** Local east-up-north at the player in the route frame (src/world/race-vertical.ts), and its up axis; unset until setVertical (the frame's own axes). */private vertical?:Quaternion;private up?:Vector3;
  /** The garage is open: on an upright phone it covers the lower part of the screen, and the car stands above it. */
@@ -682,8 +686,16 @@ export class GameRenderer {
   {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   const sheltered=roadHere.structure==='tunnel';
   this.lightLamps(state,profile.detail,!sheltered&&weather.kind!=='snow'&&weather.wetness>.25);
-  {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,a=this.atmosphere,near=(k:number)=>a.haze[k]!*.75+a.skyLight[k]!*.3;
-   this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,{origin:this.origin,velocity:{x:f[0]*v,y:f[1]*v,z:f[2]*v},ground:{x:pos.x-up.x*low,y:pos.y-up.y*low,z:pos.z-up.z*low},groundUp:up,light:[near(0),near(1),near(2)],wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.sprayers,view:this.sprayers.length?this.scene.activeCamera?.getDirection(Vector3.Forward()):undefined});
+  {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,a=this.atmosphere,frame=this.weatherFrame,camera=this.scene.activeCamera
+   frame.origin.set(this.origin.x,this.origin.y,this.origin.z)
+   frame.velocity.set(f[0]*v,f[1]*v,f[2]*v)
+   frame.ground.set(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low)
+   frame.groundUp.set(up.x,up.y,up.z)
+   for(let k=0;k<3;k++)frame.light[k]=a.haze[k]!*.75+a.skyLight[k]!*.3
+   frame.wetness=sheltered?0:this.inWater?1:weather.wetness
+   frame.view=undefined
+   if(camera&&this.sprayers.length){camera.getDirectionToRef(this.weatherForward,this.weatherView);frame.view=this.weatherView}
+   this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,frame);
    this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,[near(0),near(1),near(2)],this.mode==='cockpit'&&profile.detail>=2?state.film?.dirt:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}
  }
