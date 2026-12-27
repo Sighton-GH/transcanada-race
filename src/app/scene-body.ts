@@ -1,5 +1,5 @@
 import {trials} from '../trials/pack-2';
-import { ColliderDesc, RigidBodyDesc, type Collider, type RigidBody } from '@dimforge/rapier3d-compat';
+import { JointData,ColliderDesc, RigidBodyDesc, type Collider, type RigidBody } from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from './physics-world';
 import { PROP_FIXTURE_GROUPS, PROP_RESTING_GROUPS, PROP_SLIDING_GROUPS } from './tree-colliders';
 import type { SceneItem } from '../world/road-scene-layout';
@@ -28,6 +28,7 @@ export class SceneBody {
   private angle: number;
   private crush = 0;
   private slow = 0;
+  private anchor?:RigidBody;
   private tip=0;
   private lift=0;
   private rise=0;
@@ -46,7 +47,7 @@ export class SceneBody {
     this.park();
   }
   private get free(){
-    return trials.props==='a'||trials.props==='c'&&(this.mass<100||this.item.model.kind==='sign'||this.item.model.kind==='signal');
+    return trials.props!=='now';
   }
   private park() {
     this.fixed = this.physics.addFixture(this.at,this.half,this.angle);
@@ -104,10 +105,18 @@ export class SceneBody {
       hit.setHalfExtents(h);hit.setTranslationWrtParent({x:0,y:0,z:0});
       hit.setMass(this.mass);hit.setCollisionGroups(0x0040_ffff);
     }
+    if(trials.props==='b'){
+      // Keep the broad side from rolling over. The lower corners of the
+      // oriented box supply the contact points for pitch and sliding.
+      this.body.setEnabledRotations(true,true,false,false);
+      hit.setFriction(.72);
+    }
     const kind=this.item.model.kind;
     if(trials.props==="c"&&(kind==="sign"||kind==="signal")){
-      this.body.setEnabledTranslations(false,false,false,false);
-      this.body.setEnabledRotations(true,false,false,false);
+      const base={x:p.x,y:p.y-this.half.y,z:p.z},zero={x:0,y:0,z:0};
+      this.anchor=world.createRigidBody(RigidBodyDesc.fixed().setTranslation(base.x,base.y,base.z)
+        .setRotation({x:0,y:Math.sin(this.heading/2),z:0,w:Math.cos(this.heading/2)}));
+      world.createImpulseJoint(JointData.revolute(zero,zero,{x:1,y:0,z:0}),this.anchor,this.body,true);
       hit.setHalfExtents(this.half);hit.setTranslationWrtParent({x:0,y:this.half.y,z:0});
       this.body.setTranslation({x:p.x,y:p.y-this.half.y,z:p.z},false);
       hit.setMass(this.mass);hit.setCollisionGroups(0x0040_ffff);
@@ -123,6 +132,7 @@ export class SceneBody {
   private removeBody(body:RigidBody){
     this.physics.sceneVehicles.delete(body.collider(0).handle);
     this.physics.world.removeRigidBody(body);
+    if(this.anchor){this.physics.world.removeRigidBody(this.anchor);this.anchor=undefined;}
   }
   step(near: boolean) {
     const b = this.body; if (!b) return;

@@ -14,7 +14,7 @@ import { itemsAround, THING_STRIDE, TREE_STRIDE, trunkOf, type SolidLand } from 
 import { changedTrees, landFalls, type Fall } from '../world/tree-fall';
 import type { Vec3, VehicleState } from '../vehicles';
 import { TREE_COLLISION_GROUPS, type SolidTrunk } from './tree-colliders';
-import { fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
+import { swing,unpin,fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
 
 /** A vehicle as seen from above, in the route's frame. */
 export interface PlanOfCar { readonly x: number; readonly z: number; readonly heading: number; readonly halfLengthM: number; readonly halfWidthM: number }
@@ -124,7 +124,12 @@ export class LandSolidField {
   }
   advance(dt: number, ground?: Parameters<typeof restingAngle>[2], sweep?: (tree: SolidTrunk, fall: Fall) => void): void {
     for (const [key, tree] of this.felled) {
-      const fall = this.down.get(tree)!; if (!fallOn(tree, fall, dt, ground)) continue;
+      const fall = this.down.get(tree)!;
+      if(trials.props==='c'){
+        if(this.active.has(key))swing(this.world,this.origin,tree,fall,dt);
+        continue;
+      }
+      if (!fallOn(tree, fall, dt, ground)) continue;
       sweep?.(tree, fall); const entry = this.active.get(key); if (entry && fall.angle >= fall.rest!) layDown(entry.collider, tree, fall, this.origin);
     }
   }
@@ -195,6 +200,8 @@ export class LandSolidField {
     this.active.set(key, { solid, collider }); this.lie(key, solid, collider); if (solid.tree) this.trees.set(collider.handle, solid.tree);
   }
   private release(key: number): void {
+    const trunk=this.felled.get(key);
+    if(trunk)unpin(this.world,this.down.get(trunk));
     const entry = this.active.get(key); if (!entry) return;
     this.unwatch.get(entry.collider)?.();this.unwatch.delete(entry.collider);
     this.active.delete(key); this.trees.delete(entry.collider.handle); entry.collider.setEnabled(false); (entry.solid.halfLength ? this.square : this.round).push(entry.collider);
