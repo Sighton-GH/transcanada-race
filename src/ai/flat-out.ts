@@ -42,6 +42,9 @@ export const DRIVE = {
   wideM: .2, wideEase: 14, wideEaseMaxMps: .5, wideBrakeM: .5,
   /** Speed cap while off the pavement. */
   offRoadMps: 28,
+  /** Beyond this far from the road's edge it drives straight back, instead of by a plan made for the road. */
+  farOutM: 14,
+  homeMps: 15,
   /** Path search round other cars: how far ahead in time, across-road step, fastest sideways move planned. */
   lookS: 7, cellM: .4, sidewaysMps: 5.5,
   /** Gap beside another car: never less than, taken only for want of a wider way, and wished for where there is room. */
@@ -123,11 +126,17 @@ export class FlatOutDriver {
     const bending = read(plan.curvature, at), wide = -off * Math.sign(bending) - DRIVE.wideM;
     if (wide > 0 && speed * speed * Math.abs(bending) > .5 * car.mu * GRAVITY) target = Math.min(target, speed - Math.min(wide * DRIVE.wideEase, DRIVE.wideEaseMaxMps + Math.max(0, wide - DRIVE.wideBrakeM) * DRIVE.wideEase));
     if (Math.abs(turned) > 1.25) target = Math.min(target, 3);
+    // Thrown far out onto open ground: aim at the road ahead at a steady pace, slower while it still has to turn round.
+    const outM = Math.abs(lateralM) - halfRoad - DRIVE.farOutM, home = outM > 0 ? route.sample(Math.min(route.length, context.progressM + 12 + Math.abs(lateralM) * .7)) : null;
+    const homeX = home ? home.x - state.position.x : 0, homeZ = home ? home.z - state.position.z : 0;
+    const homeAcross = homeX * Math.cos(state.heading) - homeZ * Math.sin(state.heading), homeAhead = homeX * Math.sin(state.heading) + homeZ * Math.cos(state.heading);
+    if (home) target = Math.min(this.capMps, context.maxMps ?? Infinity, Math.abs(Math.atan2(homeAcross, homeAhead)) > .6 ? 6 : DRIVE.homeMps, Math.sqrt(64 + 4 * outM));
     if (state.destroyed) target = 0;
 
     // Steering.
     let angle: number;
-    if (speed > 9 && Math.abs(turned) < .6 && Math.abs(off) < 8) {
+    if (home) angle = Math.atan(def.wheelbaseM * 2 * homeAcross / Math.max(9, homeX * homeX + homeZ * homeZ)) + clamp(Math.atan2(homeAcross, homeAhead), -.5, .5) * .5;
+    else if (speed > 9 && Math.abs(turned) < .6 && Math.abs(off) < 8) {
       angle = this.steering.angle(def, state.assists.stability, speed, clamp(off, -2.5, 2.5), state.lateralSpeedMps, turned, state.yawRate, m => read(plan.curvature, at + m / GRID_M));
     } else {
       const ahead = clamp(7 + speed * .5, 7, 40), f = at + ahead / GRID_M, dx = read(plan.x, f) - state.position.x, dz = read(plan.z, f) - state.position.z;
@@ -144,8 +153,8 @@ export class FlatOutDriver {
     const lock = def.maxSteerRad * (state.assists.steering ? steeringAssistFactor(speed) : 1), steer = clamp(angle / lock, -1, 1);
 
     // Pedals: follow the planned speed, with the slowing down it asks for fed forward, inside what cornering leaves.
-    const slope = (read(plan.speed, at + 1.2) - read(plan.speed, at + .2)) / GRID_M, planned = Math.min(0, slope * speed), error = target - speed;
-    const drag = .5 * 1.225 * def.dragAreaM2 * speed * speed / def.massKg + .12, turning = Math.abs(speed * read(plan.curvature, at)), sideN = def.massKg * speed * turning;
+    const slope = home ? 0 : (read(plan.speed, at + 1.2) - read(plan.speed, at + .2)) / GRID_M, planned = Math.min(0, slope * speed), error = target - speed;
+    const drag = .5 * 1.225 * def.dragAreaM2 * speed * speed / def.massKg + .12, turning = home ? 0 : Math.abs(speed * read(plan.curvature, at)), sideN = def.massKg * speed * turning;
     // A path sharper than the tyres can follow (a car cutting in) still leaves them half their grip to slow down with.
     const spare = (loadN: number, share: number) => { const hold = loadN * car.mu * .97; return Math.sqrt(hold * hold - Math.min(hold * .85, sideN * share) ** 2); };
     const frontSpare = spare(front, def.frontWeightFraction), rearSpare = spare(rear, 1 - def.frontWeightFraction);

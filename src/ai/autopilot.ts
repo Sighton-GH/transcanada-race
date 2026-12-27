@@ -387,7 +387,8 @@ export class Autopilot {
     const manoeuvring = !leave && !waiting && !pitting && !servicing && !state.destroyed ? this.manoeuvreStep(state, route, context, control, dt) : null;
     if (manoeuvring) input = manoeuvring; else if (pitting || servicing || state.destroyed) { this.manoeuvre = null; this.blockedS = 0; this.heldS = 0; }
     const stuck = !state.destroyed && !servicing && (offRoad || headingError > 1.6 || control.targetSpeedMps > 4 && speed < 1.5);
-    this.stuckS = stuck ? this.stuckS + dt : 0;
+    // Still rolling out on open ground, it is on its way back: that gets more time than a car that is held.
+    this.stuckS = stuck ? this.stuckS + dt * (offRoad && headingError <= 1.6 && speed > 3 ? .35 : 1) : 0;
     const recover = this.stuckS >= pace.recoverAfterS || this.manoeuvres > FLAT_OUT.maxManoeuvres;
     if (recover) { this.stuckS = 0; this.lane = null; this.nitro = false; this.manoeuvre = null; this.manoeuvres = 0; this.blockedS = 0; this.heldS = 0; this.driver.reset(); }
     if (manoeuvring) this.nitro = false;
