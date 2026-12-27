@@ -20,3 +20,16 @@ it('can layer both shade paths with a speed lead',()=>expect(selectTrials('?try=
 import {currentShare} from '../src/render/history-weight'
 it('rejects origin jumps',()=>expect(currentShare(120,.01,false)).toBe(1))
 it('weights fast motion more',()=>expect(currentShare(1,.01,false)).toBeGreaterThan(currentShare(0,.01,false)))
+import {LevelPreparation} from '../src/render/level-preparation'
+it('shares pending quality work',async()=>{
+ const calls:number[]=[]
+ const q=new LevelPreparation(async level=>{calls.push(level)})
+ expect(q.request(3)).toBe(false);q.request(3)
+ await Promise.resolve()
+ expect(q.request(3)).toBe(true);expect(calls).toEqual([3])
+})
+it('cancels queued tiers on disposal',()=>{
+ const calls:number[]=[]
+ const q=new LevelPreparation(async level=>{calls.push(level)})
+ q.stop();q.request(1);expect(calls).toEqual([])
+})
