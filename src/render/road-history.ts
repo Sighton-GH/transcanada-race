@@ -28,7 +28,36 @@ fn main(input: FragmentInputs)->FragmentOutputs {
  let coord=clamp(vec2i(uv*vec2f(motionSize)),vec2i(0),motionSize-vec2i(1));
  let velocity=textureLoad(motionSampler,coord,0).xy;
  let oldUV=uv+velocity;
- let old=textureSample(previousSampler,previousSamplerSampler,clamp(oldUV,vec2f(0.),vec2f(1.)));
+ var old=textureSample(previousSampler,previousSamplerSampler,clamp(oldUV,vec2f(0.),vec2f(1.)));
+ // The rigid pass misses sprayed water and some skinned wheels. Estimate
+ // a residual screen-space vector where the rigid sample disagrees. Keep
+ // the centre unless a neighbour matches both colour and local contrast.
+ let stepUV=1./vec2f(textureDimensions(previousSampler));
+ let dx=vec2f(stepUV.x,0.);
+ let dy=vec2f(0.,stepUV.y);
+ let err=length(now.rgb-old.rgb);
+ var residual=vec2f(0.);
+ if(uniforms.currentWeight<1. && err>.13-.06*uniforms.particles){
+  let edge=textureSampleLevel(textureSampler,textureSamplerSampler,uv+dx,0.).rgb-
+           textureSampleLevel(textureSampler,textureSamplerSampler,uv-dx,0.).rgb;
+  var best=err*.75;
+  for(var j=-1;j<=1;j+=1){
+   for(var i=-1;i<=1;i+=1){
+    if(i==0&&j==0){continue;}
+    let shift=dx*f32(i)*2.+dy*f32(j)*2.;
+    let at=oldUV+shift;
+    if(any(at<=stepUV)||any(at>=vec2f(1.)-stepUV)){continue;}
+    let alt=textureSampleLevel(previousSampler,previousSamplerSampler,at,0.);
+    let delta=length(alt.rgb-now.rgb);
+    if(delta<best){
+     let prior=textureSampleLevel(previousSampler,previousSamplerSampler,at+dx,0.).rgb-
+               textureSampleLevel(previousSampler,previousSamplerSampler,at-dx,0.).rgb;
+     let score=delta+.35*length(edge-prior);
+     if(score<best){best=score;residual=shift;old=alt;}
+    }
+   }
+  }
+ }
  var sum=vec3f(0.);var square=vec3f(0.);
  var low=now.rgb;var high=now.rgb;
  for(var j=-1;j<=1;j+=1){
@@ -43,7 +72,7 @@ fn main(input: FragmentInputs)->FragmentOutputs {
  let history=clamp(old.rgb,max(low,mean-sigma*1.25),min(high,mean+sigma*1.25));
  let reactive=length(history-old.rgb)/(.04+length(now.rgb));
  let transient=smoothstep(.045,.28,length(now.rgb-old.rgb));
- let weight=clamp(uniforms.particles*transient*.72+uniforms.currentWeight+.42*reactive+min(.4,length(velocity)*6.),0.,1.);
+ let weight=clamp(uniforms.particles*transient*.72+uniforms.currentWeight+.42*reactive+min(.4,length(velocity+residual)*6.),0.,1.);
  let sharp=clamp(now.rgb+.18*(now.rgb-mean),low,high);
  let valid=all(oldUV>=vec2f(0.))&&all(oldUV<=vec2f(1.))&&uniforms.currentWeight<1.;
  fragmentOutputs.color=vec4f(select(sharp,mix(history,sharp,weight),valid),now.a);
@@ -92,7 +121,7 @@ export class RoadHistory {
    effect.setFloat('particles',this.particles)
   })
   pass.onAfterRenderObservable.add(()=>{
-   const last=this.back;this.back=this.front;this.front=last;this.valid=true
+   const last=this.back;this.back=this.front;this.front=last;this.valid=(this.scene.prePassRenderer?.getIndex(11)??-1)>=0
   })
   for(const camera of cameras){camera.attachPostProcess(pass);camera.attachPostProcess(this.present)}
  }
