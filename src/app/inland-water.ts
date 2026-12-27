@@ -1,3 +1,4 @@
+import {sourceSheet} from '../world/water-sheet';
 import {closeGround} from '../world/close-ground';
 import {pack4} from '../trials/pack-4';
 import {outline,bankGrid} from '../world/water-outline';
@@ -150,6 +151,31 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     area+=Math.abs((p[b*3]-p[a*3])*(p[c*3+2]-p[a*3+2])-(p[c*3]-p[a*3])*(p[b*3+2]-p[a*3+2]))*[0,.125,.375,.5][n];
   }
   mesh.mappedWaterM2=area;
+  if(map&&['b','d','e'].includes(pack4.water)){
+    const sheet=sourceSheet(tile,use,(x,z,ground)=>{
+      const {chainage,lateral,beyond}=near(x,z);
+      if(nearBuilding(buildings,x,z,2)||onStationGround(route,chainage,lateral,2))return;
+      const reach=course(x,z);
+      const original=route.frame.toGlobal({x,y:ground,z}).height;
+      let datum=reach?.height;
+      for(const plane of crossings){
+        const {u,v}=planeCoordinates(plane,x,z),c=plane.crossing;
+        const d=Math.max(0,c.waterFromM-plane.chainage-u,plane.chainage+u-c.waterToM,Math.abs(v)-c.halfWidthM);
+        if(d>180)continue;
+        const fixed=c.levelCGVD2013M+c.geoidM;
+        datum=fixed+((datum??fixed)-fixed)*d/180;
+        break;
+      }
+      let y=ground+(datum??original+.19)-original;
+      const road=route.sample(chainage);
+      if(beyond<8&&road.structure!=='bridge'){
+        if((reach?.width??4)>=20)return;
+        y=Math.min(y,road.y-1.1);
+      }else if(!free(x,z,0,1,{foot:y,top:y}))return;
+      return {y,vx:reach?.vx??0,vz:reach?.vz??0};
+    },pack4.water==='e'?2:pack4.water==='b'?6:3);
+    if(sheet){mesh.inland=sheet;return;}
+  }
   if(!wet.size)return;
   const vertices:number[]=[],faces:number[]=[],flow:number[]=[],shore:number[]=[],ids=new Map<number,number>();
   const vertex=(a:number,b:number,w:Wet)=>{

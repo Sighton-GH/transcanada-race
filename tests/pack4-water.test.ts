@@ -18,3 +18,19 @@ it.runIf(!!import.meta.env.VITE_WATER_AUDIT)('measures each leg at two metre spa
     expect(result.drawn).toBeGreaterThanOrEqual(.97*result.mapped);
   }
 },3600000);
+import {fillOutline,ribbon} from '../src/world/water-sheet';
+it('integrates the outline without a square island',()=>{
+ const ring=new Float64Array([0,0,0,9,9,0,9,9,3,3,3,6,6,3,6,6]);
+ let area=0;
+ fillOutline(ring,{x0:0,x1:9,z0:0,z1:9},2,(a,b,c)=>{
+  area+=Math.abs((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x))/2;
+ });
+ expect(area).toBeCloseTo(72);
+});
+it('spans both banks of a creek narrower than a cell',()=>{
+ let min=Infinity,max=-Infinity;
+ ribbon(Float64Array.of(0,10),Float64Array.of(0,0),.6,2,(...points)=>{
+   for(const p of points){min=Math.min(min,p.z);max=Math.max(max,p.z);}
+ });
+ expect(max-min).toBeCloseTo(1.2);
+});
