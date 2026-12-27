@@ -1,3 +1,5 @@
+import type {FacadeMesh} from "../world/facade-mesh";
+import {cladding} from "../world/roadside-damage";
 import {cableForce} from '../ai/incident';
 import {weldWalls,type WallPiece} from './barrier-run';
 import {cutWall} from '../world/wall-cut';
@@ -195,8 +197,10 @@ export class PhysicsWorld {
   /** The steep faces of a surface, solid with it. */
   private buildingCleanup=new Map<Collider,()=>void>();
   private wallHits:{p:Vec3;n:Vec3;dv:number;material:Surface}[]=[];
-  registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>){
+  private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
+  registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
     if(trials.walls==='now')return;
+    this.skins.set(c,{parts,anchor});
     let points:ArrayLike<number>=s.positions,faces:ArrayLike<number>=s.indices;
     const stop=onBreach(h=>{
       const cut=cutWall(points,faces,anchor,h);
@@ -861,7 +865,7 @@ export class PhysicsWorld {
             const p=add(point,this.origin);
             strikeWall(p,axis,deltaV);
             if(this.buildingCleanup.has(touched)&&deltaV>1.5&&Math.abs(axis.y)<.32)
-              this.wallHits.push({p,n:axis,dv:deltaV,material:'stucco'});
+              this.wallHits.push({p,n:axis,dv:deltaV,material:cladding(this.skins.get(touched)!.parts,this.skins.get(touched)!.anchor,p,axis)});
           }
           const material=Math.min(1.4,.65+touched.friction());
           if(trials.contact==='a')shell.setFriction(material*(.025+.25*incidence(normal,slide)));

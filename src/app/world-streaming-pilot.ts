@@ -803,7 +803,7 @@ export class WorldStreamingPilot {
               if (solid) for (const part of surfacePieces(solid)) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
-                if(lease.kind==='building')physics.registerBuilding?.(collider,part,lease.anchor);
+                if(lease.kind==='building')physics.registerBuilding?.(collider,part,lease.anchor,lease.mesh.facades);
                 colliders.push(collider); cleanups.push(() => physics.removeSurface(collider));
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 await pace();
@@ -847,7 +847,7 @@ export class WorldStreamingPilot {
               }
               startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
               lease.collision = lease.visualOnly || !solidPart(lease.mesh, lease.uvs) ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain', lease.uvs);
-              if(lease.kind==='building'&&lease.collision)physics.registerBuilding?.(lease.collision,lease.mesh,lease.anchor);
+              if(lease.kind==='building'&&lease.collision)physics.registerBuilding?.(lease.collision,lease.mesh,lease.anchor,lease.mesh.facades);
               if (lease.kind === 'shoulder' && lease.collision) physics.shoulders?.add(lease.collision);
               cleanups.push(() => {
                 if (!lease.collision) return;

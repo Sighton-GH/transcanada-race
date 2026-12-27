@@ -175,7 +175,42 @@ export function breach(h:Scar,material:Surface){
  const depth=wallDepth(material,h.dv);
  if(depth<=0||openings.some(o=>Math.hypot(o.x-h.x,o.y-h.y,o.z-h.z)<.6))return;
  const open=trials.walls==='b'&&depth>.24;
- const hole={...h,width:open?1.4+depth:.2+depth,height:open?1.6+depth:.16+depth*.65,depth:open?0:.38*depth};
+ const old=material==="wood"?1.25:material==="brick"?.75:1;
+ const hole={...h,width:open?1.4+depth:(.2+depth)*old,height:open?1.6+depth:(.16+depth*.65)/old,depth:open?0:.38*depth};
  openings.push(hole);
  for(const [receive,anchor] of receivers)if(nearby(anchor,h))receive(hole);
+}
+
+import type {FacadeMesh} from './facade-mesh';
+import {CLAD,OPENING} from './facade-layers';
+export function facing(clad:number,opening:number):Surface{
+ if(opening>=OPENING.shop&&opening<=OPENING.curtain)return 'glass';
+ if(opening===OPENING.barnDoor)return 'shed';
+ if(clad===CLAD.brick)return 'brick';
+ if(clad===CLAD.concrete)return 'concrete';
+ if(clad===CLAD.metal||clad===CLAD.seam)return 'metal';
+ if(clad===CLAD.board||clad===CLAD.siding)return 'wood';
+ return 'stucco';
+}
+export function cladding(parts:readonly FacadeMesh[],anchor:Readonly<Vec3>,point:Vec3,n:Vec3):Surface{
+ const x=point.x-anchor.x,y=point.y-anchor.y,z=point.z-anchor.z;
+ let best=.55,result:Surface='stucco';
+ for(const part of parts){
+  if(part.detail)continue;
+  const p=part.positions;
+  for(let i=0;i+11<p.length;i+=12){
+   const j=i/3*4,nx=part.normals[j]/127,nz=part.normals[j+2]/127;
+   if(Math.abs(nx*n.x+nz*n.z)<.84)continue;
+   const d=Math.abs((x-p[i])*nx+(z-p[i+2])*nz);
+   if(d>=best)continue;
+   let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
+   for(let k=i;k<i+12;k+=3){
+    const u=(p[k]-x)*nz-(p[k+2]-z)*nx;
+    l=Math.min(l,u);r=Math.max(r,u);b=Math.min(b,p[k+1]);t=Math.max(t,p[k+1]);
+   }
+   if(l>0||r<0||b>y||t<y)continue;
+   best=d;result=facing(part.codes[j],part.codes[j+1]);
+  }
+ }
+ return result;
 }
