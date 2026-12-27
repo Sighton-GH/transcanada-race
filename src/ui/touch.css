@@ -232,3 +232,8 @@ html.touch .hud[data-phone=a] .telemetry-head{
 @media (orientation:landscape) and (max-width:670px){
  html.touch .hud[data-phone]:not([data-phone=now]) .telemetry{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--edge-b) + var(--pedal-h) + 5px);width:210px;padding:4px 8px}
 }
+html.touch .hud[data-phone=b] .resources{
+ label{height:22px;align-items:center;background:#14252e;isolation:isolate;border-radius:4px;padding:0 3px}
+ i{position:absolute;inset:0;height:100%;opacity:.52;margin:0;z-index:-1}
+ b, label>span{text-shadow:0 1px 3px #000}
+}
