@@ -96,6 +96,8 @@ interface Chunk {
   crestMps: Float64Array;
 }
 const CHUNK = 192, AHEAD = 90, BEHIND = 40;
+/** The lane beside the slow one, and on a divided stretch with one lane each way that one. */
+const secondLane = (centresM: readonly number[]): number => centresM[1] ?? centresM[0]!;
 
 export class FlatOutLine {
   private readonly chunks = new Map<number, Chunk>();
@@ -166,7 +168,7 @@ export class FlatOutLine {
     for (let i = 0; i < n; i++) {
       if (i % 80 === 79) yield;
       const s = Math.min(this.route.length, (first + i) * GRID_M), p = this.route.sample(s), range = this.usable(s), own = this.preferred(s, range);
-      x[i] = p.x; z[i] = p.z; grade[i] = p.grade; low[i] = range[0]; high[i] = range[1]; least[i] = own[0]; most[i] = own[1]; wish[i] = this.route.sections.length && !this.route.undividedAt(s) ? crossSection(p.width).laneCentresM[1]! : (own[0] + own[1]) / 2;
+      x[i] = p.x; z[i] = p.z; grade[i] = p.grade; low[i] = range[0]; high[i] = range[1]; least[i] = own[0]; most[i] = own[1]; wish[i] = this.route.sections.length && !this.route.undividedAt(s) ? secondLane(crossSection(p.width).laneCentresM) : (own[0] + own[1]) / 2;
     }
     // Narrow early and widen late, so the line never meets a sudden step in the width.
     const step = ROAD_USE.taper * GRID_M;
