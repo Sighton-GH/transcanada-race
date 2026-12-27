@@ -34,13 +34,13 @@ it('finishes the race at Banff at a walking pace and at 216 km/h', async () => {
 }, 240_000);
 
 it('keeps race progress through a bend on the shoulder, and continues a save it cannot place from its checkpoint', async () => {
-  const { game, store } = await started();
+  const { game, store, toasts } = await started();
   await placeAt(game, 172_600, { speed: 22 });
   const at = driver(game, 22, m => m > 172_700 && m < 172_800 ? game.route.sample(m).width / 2 + 1 : 1.8);
   await drive(game, 120 * 16);
   expect(at.at).toBeGreaterThan(172_900); expect(Math.abs(at.at - game.campaign.progressM)).toBeLessThan(1);
   // A save from before the fix: its progress stood still while the car drove on.
-  game.checkpoint = game.snapshot(); game.pause(); await game.action('save');
+  game.checkpoint = game.snapshot(); game.pause(); await game.action('save'); expect(toasts.at(-1)).toBe('Drive saved to this browser.');
   const saved = structuredClone(game.saved); saved.campaign.progressM = saved.campaign.validatedProgressM -= 120; await store.save(saved);
   await game.dispose();
   const again = await realGame(store); await again.game.action('continue');
