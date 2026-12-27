@@ -38,7 +38,7 @@ import '@babylonjs/core/Lights/Shadows/shadowGeneratorSceneComponent';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import {Vector3,Quaternion} from '@babylonjs/core/Maths/math.vector';
 import {Color3,Color4} from '@babylonjs/core/Maths/math.color';
-import type {Mesh} from '@babylonjs/core/Meshes/mesh';
+import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {DistantCar} from './distant-car';
 import {CrashEffects,bonnetLocal} from './crash-effects';
 import type {CrashBurst,CrashView} from '../app/crash-sequence';
@@ -231,7 +231,7 @@ export class GameRenderer {
   const seen=new Set<string>()
   for(const mesh of this.scene.meshes.slice()){
    const material=mesh.material
-   if(!material||!mesh.subMeshes?.length||!/terrain|verge|lamp|glow|wire|facade|forest|glass|mountain|coastal-earth/i.test(mesh.name+' '+material.name))continue
+   if(!(mesh instanceof Mesh)||!material||!mesh.subMeshes?.length||!/terrain|verge|lamp|glow|wire|facade|forest|glass|mountain|coastal-earth/i.test(mesh.name+' '+material.name))continue
    const key=material.uniqueId+'/'+mesh.hasThinInstances+'/'+mesh.receiveShadows+'/'+mesh.getVerticesDataKinds().join(',')
    if(seen.has(key))continue
    seen.add(key)
@@ -322,7 +322,7 @@ export class GameRenderer {
   this.orbit.lowerRadiusLimit=mode==='watch'?WATCH_CAMERA.lowerRadiusLimitM:2.8;this.fitZoom(mode,0);
   if(mode!=='chase'||this.mode!=='chase')this.chase.reset();
   this.camera.minZ=mode==='cockpit'?NEAR_M.cockpit:NEAR_M.drive;this.orbit.minZ=mode==='menu'||mode==='photo'?NEAR_M.showroom:NEAR_M.orbit;
-  this.post.resetHistory();this.look.reset();this.mode=mode;this.applyFov();this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
+  this.post?.resetHistory();this.look.reset();this.mode=mode;this.applyFov();this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
  }
  /** Watch mode's orbit angle and pan relative to the car (diagnostics), or null outside watch mode. */
  get watchView(){return this.mode==='watch'?this.watchRig.offsets:null;}
