@@ -44,6 +44,11 @@ export function beyondDrawRange(mesh:AbstractMesh,camera:Camera):boolean{
  */
 function rootPoint(){return {x:NaN,y:NaN,z:NaN}}
 export class DrawCandidates {
+ private reduced=false
+ setDetail(detail:number){
+  const next=trials.low==='a'&&detail<=1
+  if(next!==this.reduced){this.reduced=next;this.changed()}
+ }
  private readonly groups=new StaticGroups()
  private readonly origin=rootPoint()
  private readonly candidates=new SmartArray<AbstractMesh>(1024);
@@ -66,18 +71,18 @@ export class DrawCandidates {
   const mask=camera.layerMask;candidates.reset();
   // Babylon tells of a new mesh a moment later, so the count tells of those made in this very frame.
   const p=this.root.position,o=this.origin
-  if(trials.record!=='now'&&(o.x!==p.x||o.y!==p.y||o.z!==p.z)){this.around=null;o.x=p.x;o.y=p.y;o.z=p.z}
+  if((this.reduced||trials.record!=='now')&&(o.x!==p.x||o.y!==p.y||o.z!==p.z)){this.around=null;o.x=p.x;o.y=p.y;o.z=p.z}
   if(!this.around||this.known!==scene.meshes.length){this.around=scene.meshes.filter(mesh=>!beyond.has(mesh));this.known=scene.meshes.length;
-   if(trials.record!=='now')this.groups.reset(this.around);}
+   if((this.reduced||trials.record!=='now'))this.groups.reset(this.around);}
   const around=this.around,planes=scene.skipFrustumClipping||scene.customLODSelector!=null?null:scene.frustumPlanes;
-  if(planes&&trials.record!=='now')this.groups.update(planes)
+  if(planes&&(this.reduced||trials.record!=='now'))this.groups.update(planes)
   for(let i=0;i<around.length;i++){
    const mesh=around[i]!;
    if(!mesh.isVisible||!(mesh.visibility>0)||!(mesh.layerMask&mask)||!mesh.isEnabled())continue;
    // Always-selected meshes include the pipeline rehearsal. Dynamic objects,
    // instance sources and their transforms still go through the normal path.
    if(planes&&mesh.isWorldMatrixFrozen&&!mesh.alwaysSelectAsActiveMesh&&!mesh.infiniteDistance&&!mesh.hasInstances&&!mesh.actionManager&&
-      ((trials.record!=='now'&&this.groups.outside(mesh))||!mesh.getBoundingInfo().boundingSphere.isInFrustum(planes)||beyondDrawRange(mesh,camera)))continue;
+      (((this.reduced||trials.record!=='now')&&this.groups.outside(mesh))||!mesh.getBoundingInfo().boundingSphere.isInFrustum(planes)||beyondDrawRange(mesh,camera)))continue;
    candidates.push(mesh);
   }
   return candidates;
