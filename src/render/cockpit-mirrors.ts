@@ -58,6 +58,8 @@ class MirrorCandidates {
     for (let i = 0; i < length; i++) {
       const mesh = source[i];
       if (!mesh || mesh.isBlocked || (!mesh.isVisible && !mesh.alwaysSelectAsActiveMesh) || !mesh.isEnabled() || !mesh.subMeshes?.length) continue;
+      // Shapes that only cast a shadow (the trees' in look/forest.ts) have no visibility. The scene leaves them out by that, and a list of our own must too.
+      if (!(mesh.visibility > 0)) continue;
       if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
         // The scene tests LOD before the forward frustum. A visit this frame
         // already refreshed the transform even for a car behind the driver.
