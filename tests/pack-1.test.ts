@@ -91,3 +91,5 @@ it('shades across negative cell boundaries',()=>{
 it('eases caster coverage independently of slice',()=>{
  expect(casterCoverage(80,80)).toBe(0);expect(casterCoverage(70,80)).toBe(.5)
 })
+it('rejects camera cuts even without translation',()=>expect(currentShare(0,.016,true)).toBe(1))
+it('resets history on stalls',()=>expect(currentShare(0,.4,false)).toBe(1))
