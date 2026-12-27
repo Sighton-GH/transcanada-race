@@ -25,16 +25,26 @@ export function drawPanel(texture: DynamicTexture, def: VehicleDefinition, accen
   label(String(speed),13,149,110);
   label('km/h',238,146,28,accent);
   if(classic){
+    // Brushed bezel with a moving needle, behind the central gear numeral.
+    const disc=(radius:number,colour:string)=>{
+      if(!c.arc)return;
+      c.fillStyle=colour;c.beginPath();c.arc(415,114,radius,0,2*Math.PI);c.fill();
+    };
+    disc(78,'#867c70');disc(75,'#2b2927');disc(69,'#100f0e');
+    const angle=(.78+ratio*1.44)*Math.PI;
+    for(let j=37;j<65;j+=2){
+      c.fillStyle=alert;c.fillRect(414+j*Math.cos(angle),113+j*Math.sin(angle),4,4);
+    }
     // The physical panel stretches the texture horizontally.
     for(let i=0;i<=20;i++){
       const a=(.78+i*.072)*Math.PI;
       c.fillStyle=i>17?alert:i<=ratio*20?accent:'#545052';
-      c.fillRect(411+66*Math.cos(a),121+78*Math.sin(a),7,9);
+      c.fillRect(411+68*Math.cos(a),110+68*Math.sin(a),7,9);
     }
   }else{
     c.fillStyle=electric?'#0c4045':'#242933';c.fillRect(365,52,117,106);
   }
-  label(gear,388,137,80,accent);
+  label(gear,classic?396:388,classic?134:137,classic?62:80,accent);
   label((electric?'MOTOR ':'RPM ')+rpm,17,188,30);
   c.fillStyle='#374447';c.fillRect(263,167,219,18);
   c.fillStyle=ratio>.88?alert:accent;c.fillRect(263,167,219*ratio,18);
