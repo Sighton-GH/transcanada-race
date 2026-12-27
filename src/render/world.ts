@@ -407,6 +407,28 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const key=`${id}:${kind}`;
   if(streamedInstallations.has(key))throw new Error(`Streamed surface is already installed: ${key}`);
   let first=scene.meshes.length;
+  // Only take ownership of meshes made during this synchronous slice.
+  function* pause(){
+   if(!staged)return
+   for(let i=first;i<scene.meshes.length;i++){
+    const mesh=scene.meshes[i]
+    if(mesh instanceof Mesh&&mesh.isEnabled(false)){
+     mesh.setEnabled(false)
+     staged.push(mesh)
+    }
+   }
+   yield
+   first=scene.meshes.length
+  }
+  function* paint(name:string,parts:readonly RenderPartition[],material:typeof white){
+   for(const part of parts){
+    const line=installPartitions(name,[part],material,undefined,reclaim)[0]!
+    if(anchor)line.position.set(anchor.x,anchor.y,anchor.z)
+    ranges.add(line,'marking')
+    reclaim.push(()=>ranges.delete(line))
+    if(staged)yield* pause()
+   }
+  }
   if(surface.positions.length%3!==0||surface.indices.length%3!==0||uvs.length!==(surface.positions.length/3)*2)throw new Error(`Streamed surface arrays are inconsistent: ${key}`);
   const reclaim:Array<()=>void>=[];
   let installed:Mesh[];const hills:Mesh[]=[];
@@ -458,32 +480,44 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      waterLevels?.addSheet(mesh);
     }
    }
-   if(kind==='terrain'&&cards&&surface.cards)for(const part of surface.cards){const mesh=cards.mesh(`land-cards-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});}
-   if(kind==='terrain'&&things&&surface.things)for(const part of surface.things.parts){const mesh=things.tilePart(`land-things-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});}
+   if(kind==='terrain'&&cards&&surface.cards)for(const part of surface.cards){const mesh=cards.mesh(`land-cards-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});if(staged)yield* pause();}
+   if(kind==='terrain'&&things&&surface.things)for(const part of surface.things.parts){const mesh=things.tilePart(`land-things-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});if(staged)yield* pause();}
    if(kind==='terrain'&&surface.things?.lamps.length&&anchor){lamps.addStreetLamps(id,{heads:surface.things.lamps,anchor});reclaim.push(()=>lamps.removeStreetLamps(id));}
    if(kind==='terrain'&&surface.things?.walks?.length&&anchor)reclaim.push(addWalks(scene,surface.things.walks,anchor,surface.things.crossings,surface.things.cycles));
    if(kind==='terrain'&&trains&&animals&&surface.things&&anchor)reclaim.push(trains.add(surface.things.rails,anchor),animals.add(surface.things.animals,anchor));
    if(kind==='terrain'&&streamTrees){
     if(!surface.interval||!anchor)throw new Error('Missing Hope terrain interval or anchor');
-    tileTrees.set(id,makeTrees({mesh:surface,anchor,interval:surface.interval}));
-    if(surface.forest?.length||surface.solidLand)forest.addTile(id,surface.forest??new Float32Array(0),forestGround(surface.interval),surface.solidLand);
-    if(surface.verge?.length){const place=forestGround(surface.interval);forest.verge.addTile(id,surface.verge,place,route.sample((surface.interval[0]+surface.interval[1])/2).height+17);}
-    reclaim.push(()=>{tileTrees.delete(id);forest.removeTile(id);forest.verge.removeTile(id);refreshTileTrees();});
-    // Street lights: their heads, where the tile has any built (the roadside things of a tile).
-    const heads=(surface as {things?:{lamps?:Float32Array}}).things?.lamps;if(heads?.length&&anchor){lamps.addStreetLamps(id,{heads,anchor});reclaim.push(()=>lamps.removeStreetLamps(id));}
+    const trees=makeTrees({mesh:surface,anchor,interval:surface.interval})
+    if(staged)yield* pause()
+    if(surface.forest?.length||surface.solidLand){
+     reclaim.push(()=>forest.removeTile(id))
+     forest.addTile(id,surface.forest??new Float32Array(0),forestGround(surface.interval),surface.solidLand)
+     if(staged)yield* pause()
+    }
+    if(surface.verge?.length){
+     const place=forestGround(surface.interval)
+     reclaim.push(()=>forest.verge.removeTile(id))
+     forest.verge.addTile(id,surface.verge,place,route.sample((surface.interval[0]+surface.interval[1])/2).height+17)
+     if(staged)yield* pause()
+    }
+    tileTrees.set(id,trees)
+    reclaim.push(()=>{tileTrees.delete(id);refreshTileTrees()})
     refreshTileTrees();
    }
    let laid=markings;
    if(kind==='road'&&tileMarkings){
     if(!surface.interval||!anchor)throw new Error('Missing marking interval or anchor');
     laid??=prepareStreamedRoadMarkings(surface,anchor)!;
-    const lines=installMarkings(laid,reclaim);
-    for(const line of lines){line.position.set(anchor.x,anchor.y,anchor.z);ranges.add(line,'marking');reclaim.push(()=>ranges.delete(line));}
+    yield* paint('road-marking-median-line',laid.center,yellow)
+    yield* paint('road-marking-white-lines',laid.edges,white)
    }
    if(kind==='road'&&surface.overlays?.paint?.length){
     // Ramp, gore, lane-drop and crossroad paint, draped on the tile's pavement at its own level (a ramp under the highway keeps its lines).
-    const drawn=(laid??laidPaint([],surface)).interchange,extra=drawn?[...installPartitions('interchange-marking-white',drawn.white,white,undefined,reclaim),...installPartitions('interchange-marking-yellow',drawn.yellow,yellow,undefined,reclaim)]:[];
-    for(const mesh of extra){if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);ranges.add(mesh,'marking');reclaim.push(()=>ranges.delete(mesh));}
+    const drawn=(laid??laidPaint([],surface)).interchange
+    if(drawn){
+     yield* paint('interchange-marking-white',drawn.white,white)
+     yield* paint('interchange-marking-yellow',drawn.yellow,yellow)
+    }
    }
    if(kind==='sign'||kind==='sign-metal')for(const mesh of installed){
     const source=signSources.get(mesh);
@@ -524,7 +558,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   }
   const last=scene.meshes.slice(first)
   const fixed=last.filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&mesh.parent===root);
-  if(staged)fixed.push(...staged)
+  if(staged)for(const mesh of staged)if(mesh.parent===root)fixed.push(mesh)
   if(staged)for(const mesh of last)if(mesh instanceof Mesh&&mesh.isEnabled(false)){mesh.setEnabled(false);staged.push(mesh)}
   for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);if(trials.record!=='now'){identifyTile(mesh,id)
     if(/^(road|terrain|shoulder|structure|building|barrier|rail)$/.test(kind))watchStaticMesh(mesh,id)
