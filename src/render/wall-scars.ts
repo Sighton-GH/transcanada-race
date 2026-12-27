@@ -5,19 +5,37 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {bindWall} from '../world/roadside-damage';
 import type {LandThingPart} from '../world/land-things';
 import {trials} from '../trials/pack-2';
+const expanded=new WeakMap<Mesh,{positions:Float32Array;normals:Int8Array}>();
+export function postBuffers(mesh:Mesh,part:LandThingPart){
+ const buffers=expanded.get(mesh);
+ if(!buffers)return part;
+ buffers.positions.set(part.positions);
+ buffers.normals.set(part.normals);
+ return buffers;
+}
 export function wallScars(parent:Mesh,part:LandThingPart){
  if(trials.walls==='now'||part.small||part.fine)return;
  let wallPositions=part.positions,indices0:Uint16Array|Uint32Array=part.indices;
  let colours=part.colours,normals0=part.normals,coords=part.coords;
  const release=bindWall(part,(x,y,z,nx,nz,d,material)=>{
   const open=trials.walls==='b'&&d>.24;
-  if(!part.posts?.length){
-   const result=cutWall(wallPositions,indices0,{x:0,y:0,z:0},{x,y,z,nx,nz,width:open?1.4+d:.2+d,height:open?1.6+d:.16+d*.65,depth:open?0:.38*d},[normals0,colours,coords]);
+  {
+   const scale=material==='wood'?1.25:material==='brick'?.75:1;
+   const result=cutWall(wallPositions,indices0,{x:0,y:0,z:0},{x,y,z,nx,nz,width:open?1.4+d:(.2+d)*scale,height:open?1.6+d:(.16+d*.65)/scale,depth:open?0:.38*d},[normals0,colours,coords],
+     part.posts?.length?i=>part.posts!.some(post=>i*3>=post.start&&i*3<post.end):undefined);
    if(result){
+    const first=wallPositions.length;
     wallPositions=result.points;indices0=result.faces;normals0=Int8Array.from(result.extra[0]);colours=Uint8Array.from(result.extra[1]);coords=result.extra[2];
+    for(let i=first;i<wallPositions.length;i+=3){
+      if((wallPositions[i]-x)*nx+(wallPositions[i+2]-z)*nz<-.04){
+        const j=i/3*4;
+        for(let k=j;k<j+3;k++)colours[k]*=open?.06:.3;
+      }
+    }
+    if(part.posts)expanded.set(parent,{positions:wallPositions,normals:normals0});
     const engine=parent.getScene().getEngine();
-    parent.setVerticesData('position',wallPositions);
-    parent.setVerticesBuffer(new VertexBuffer(engine,normals0,'normal',{size:4,normalized:true,type:VertexBuffer.BYTE}));
+    parent.setVerticesData('position',wallPositions,!!part.posts);
+    parent.setVerticesBuffer(new VertexBuffer(engine,normals0,'normal',{updatable:!!part.posts,size:4,normalized:true,type:VertexBuffer.BYTE}));
     parent.setVerticesBuffer(new VertexBuffer(engine,colours,'thingColour',{size:4,normalized:true,type:VertexBuffer.UNSIGNED_BYTE}));
     parent.setVerticesData('thingCoords',coords,false,4);
     parent.setIndices(indices0,wallPositions.length/3);

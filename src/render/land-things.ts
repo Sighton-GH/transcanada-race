@@ -1,4 +1,4 @@
-import {wallScars} from "./wall-scars";
+import {wallScars,postBuffers} from "./wall-scars";
 import {redrawPosts} from '../world/roadside-damage';
 /**
  * Draws what is built on the land beyond the first row (src/world/land-things.ts): every house, shed,
@@ -134,8 +134,9 @@ export class LandThingsMaterial {
         this.scene.onBeforeRenderObservable.addOnce(()=>{
           queued=false;
           if(mesh.isDisposed())return;
-          mesh.updateVerticesData(VertexBuffer.PositionKind,part.positions,true);
-          if(lines)mesh.getVertexBuffer(VertexBuffer.NormalKind)?.update(part.normals);
+          const updated=postBuffers(mesh,part);
+          mesh.updateVerticesData(VertexBuffer.PositionKind,updated.positions,true);
+          if(lines)mesh.getVertexBuffer(VertexBuffer.NormalKind)?.update(updated.normals);
         });
       };
       redrawPosts.set(part,draw);

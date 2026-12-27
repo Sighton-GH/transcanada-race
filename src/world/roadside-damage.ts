@@ -8,7 +8,7 @@ export interface PostRange {start:number;end:number;lamp?:number;board?:boolean}
 export const redrawPosts=new WeakMap<LandThingPart,()=>void>();
 export const postBends=new WeakMap<object,(fall?:Fall)=>void>();
 export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
-  if(trials.walls!=="now")for(const part of things.parts){live.set(part,anchor);for(const hit of hits)stamp(part,anchor,hit);}
+  if(trials.walls!=="now")for(const part of things.parts){if(part.small||part.fine)continue;live.set(part,anchor);for(const hit of hits)stamp(part,anchor,hit);}
   return things.parts.flatMap(part=>(part.posts??[]).map(({start,end,lamp,board})=>{
     const a=part.positions;
     // Opposite bottom corners of a board box, after all tile transforms.

@@ -15,7 +15,7 @@ function clip(poly:Corner[],axis:number,sign:number,limit:number){
 }
 // Four successive cuts keep the outside fragments disjoint. The vertex
 // payload can include texture, normal, tint and material attributes.
-export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Readonly<Vec3>,hole:Opening,channels:ArrayLike<number>[]=[]){
+export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Readonly<Vec3>,hole:Opening,channels:ArrayLike<number>[]=[],keep?: (index:number)=>boolean){
  const x=hole.x-origin.x,y=hole.y-origin.y,z=hole.z-origin.z;
  const {nx,nz,width,height,depth}=hole;
  const faces:number[]=[],added:number[][]=[];
@@ -37,7 +37,7 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
  let changed=false;
  for(let j=0;j<indices.length;j+=3){
   const a=indices[j],b=indices[j+1],c=indices[j+2];
-  if(Math.abs((p[3*a]-x)*nx+(p[3*a+2]-z)*nz)>.32){faces.push(a,b,c);continue;}
+  if(keep?.(a)||keep?.(b)||keep?.(c)||Math.abs((p[3*a]-x)*nx+(p[3*a+2]-z)*nz)>.32){faces.push(a,b,c);continue;}
   let poly=[read(a),read(b),read(c)];
   if(poly.some(v=>Math.abs(v[2])>.32)||poly.every(v=>v[0]>width)||poly.every(v=>v[0]<-width)||poly.every(v=>v[1]>height)||poly.every(v=>v[1]<-height)){
    faces.push(a,b,c);continue;
@@ -49,12 +49,15 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
   if(poly.length<3){faces.push(a,b,c);continue;}
   changed=true;
   for(const fragment of fragments)emit(fragment,0);
-  if(depth>0){
-   emit(poly,depth);
+  // Render a shadowed recess behind the opening. The collision mesh
+  // receives no shader channels and stays open for cars and debris.
+  const inset=depth||(channels.length?2.8:0);
+  if(inset>0){
+   emit(poly,inset);
    for(let i=0;i<poly.length;i++){
     const u=poly[i],v=poly[(i+1)%poly.length];
     if(!((Math.abs(Math.abs(u[0])-width)<.001&&Math.abs(u[0]-v[0])<.001)||(Math.abs(Math.abs(u[1])-height)<.001&&Math.abs(u[1]-v[1])<.001)))continue;
-    const back=(w:Corner)=>{const q=w.slice();q[2]-=depth;return q};
+    const back=(w:Corner)=>{const q=w.slice();q[2]-=inset;return q};
     emit([u,v,back(v),back(u)],0);
    }
   }
