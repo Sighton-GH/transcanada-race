@@ -7,6 +7,7 @@ import {walls} from '../world/generated/highway-walls';
 import {passRoute,sheds} from '../world/generated/pass-structures';
 import {vegetationForRoute} from '../render/roadside-trees';
 import {profileKeyAt} from '../world/roadside-vegetation';
+import {sceneryFor,riverLevelAt} from '../world/canyon-scenery';
 import {snowCover} from '../world/snow-line';
 import type {VehicleDefinition,WheelId,WheelState} from '../vehicles/types';
 import {surface} from './road';
@@ -41,6 +42,14 @@ export function roadAudio(route:WorldRoute,at:number,position:{x:number;z:number
   const wall=!tunnel&&!!walls[id]?.some(d=>d.above&&d.from<=local&&local<=d.to);
   const spec=vegetationForRoute(section.route);
   let town=0,birds=0,river=0;
+  const scenery=sceneryFor(id);
+  if(scenery&&!tunnel){
+    const water=riverLevelAt(scenery,local);
+    if(water&&!/lake|reservoir/i.test(water.run.name)){
+      const bank=Math.max(0,Math.abs(water.channelM)-water.run.halfWidthM);
+      river=1-smoothstep(15,115,Math.hypot(bank,p.height-water.heightM));
+    }
+  }
   if(spec&&!tunnel){
     const hour=(skyUtcMs(campaign)/3600000+p.lon/15+24)%24;
     ({town,birds}=habitat(profileKeyAt(spec,local,-1),profileKeyAt(spec,local,1),hour,season==='winter'||season==='christmas'));
