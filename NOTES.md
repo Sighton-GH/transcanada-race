@@ -24,3 +24,5 @@ Backup 20 referenced the road locator before initialization. Backup 21 initializ
 27 — roads:f propagates allowable elevations forward and backward before fitting. Compare feasible road counts with e on short connections. Files link-profile, road-links, trials and link-profile tests.
 
 28 — ends:d checks both half bays of each return at one metre spacing. Review skew roads and parapet clearance. Files bridge-return, road-links, road-link-meshes, trials and bridge-return tests.
+
+29 — scripts/map-mesh reads visible building parts and checks same-material roof and asphalt overlaps. Added synthetic-map fixture. Review tiny trim overlaps and memory in dense sections.

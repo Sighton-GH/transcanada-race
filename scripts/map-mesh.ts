@@ -17,6 +17,7 @@ export function pilotSections(race: RaceWorld): PilotSection[] {
     routeSha256: section.world.manifest.route.sha256, terrainSha256: section.world.manifest.terrain!.sha256, fetch: section.fetch, servedAt: section.leg.servedAt,
     grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
 }
+const visible=new WeakMap<DrawnTile,Set<SurfaceMesh>>();
 async function collector(race: RaceWorld) {
   const { route, manifest } = race, tiles = new Map<string, DrawnTile>(), began = new Map<string, number>(), took = new Map<string, number>();
   const physics = { addSurface: (mesh: SurfaceMesh, _anchor: Vec3, terrain: boolean) => {  return {}; }, removeSurface: () => {}, trees: { addTile: () => {}, removeTile: () => {} } } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
@@ -25,7 +26,11 @@ async function collector(race: RaceWorld) {
     installStreamedSurface(id: string, kind: string, mesh: SurfaceMesh, uvs: readonly number[], anchor?: Readonly<Vec3>) {
       let tile = tiles.get(id);
       if (!tile) tiles.set(id, tile = { id, interval: [0, 0], anchor: { x: 0, y: 0, z: 0 }, surfaces: [], prepareMs: 0 });
-      if (!tile.surfaces.some(s => s.kind === kind)) tile.surfaces.push({ kind, positions: mesh.positions, indices: Uint32Array.from(mesh.indices), ...(kind === 'road' ? { uvs } : {}) });
+      const installed=visible.get(tile)??new Set<SurfaceMesh>();
+      if(installed.has(mesh))return ()=>{};
+      installed.add(mesh);
+      visible.set(tile,installed);
+      if(kind!=='building')tile.surfaces.push({ kind, positions: mesh.positions, indices: Uint32Array.from(mesh.indices), ...(kind === 'road' ? { uvs } : {}) });
       if (kind === 'terrain') tile.ground ??= mesh;
       if (mesh.interval) tile.interval = mesh.interval;
       if (anchor) tile.anchor = { ...anchor };
@@ -43,7 +48,26 @@ async function collector(race: RaceWorld) {
 }
 type Report=(s:number,d:number,kind:string,size:number,cause:string,id:string)=>void;
 type Point=[number,number,number];
+export function* facadeTriangles(mesh:Pick<SurfaceMesh,'facades'>,serial=0){
+  for(const part of mesh.facades??[]){
+    const {positions:p,indices:ix,codes}=part;
+    for(let k=0;k<ix.length;k+=3){
+      const corners:Point[]=[];
+      for(let j=k;j<k+3;j++){
+        const i=ix[j]*3;
+        corners.push([p[i],p[i+1],p[i+2]]);
+      }
+      // Even identical cladding can have different texture origins.
+      const name='facade '+part.key+' layer '+codes[ix[k]*4];
+      yield {corners,name,look:'facade/'+serial++};
+    }
+  }
+}
 function* triangles(tile:DrawnTile){
+  let serial=0;
+  for(const mesh of visible.get(tile)??[]){
+    for(const face of facadeTriangles(mesh,serial)){yield face;serial++;}
+  }
   for(const {kind,positions:p,indices} of tile.surfaces){
     if(!['structure','terrain','road','shoulder','building','roof','rail'].includes(kind))continue;
     for(let k=0;k<indices.length;k+=3){
@@ -52,7 +76,7 @@ function* triangles(tile:DrawnTile){
         const i=indices[k+j]*3;
         corners.push([p[i],p[i+1],p[i+2]]);
       }
-      yield {corners,look:kind,name:kind};
+      yield {corners,look:kind==='road'||kind==='roof'?kind+'/'+serial++:kind,name:kind};
     }
   }
 }

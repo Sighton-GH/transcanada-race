@@ -51,3 +51,11 @@ for(const seed of [31,73,151])it('audits clean and broken approaches on generate
   leg[2].rows[36].bridge=true;
   expect(inspect()).toEqual(expect.arrayContaining(['missing wing -1','grade','isolated deck','launch 100 forward']));
 });
+import {facadeTriangles} from '../scripts/map-mesh';
+it('inspects overlapping visible roof wings even with identical cladding',()=>{
+ const mesh={key:'wing',detail:false,positions:Float32Array.of(0,4,0,0,4,4,4,4,0),
+   normals:new Int8Array(12),coords:new Float32Array(12),codes:new Uint8Array(12),
+   tints:new Uint8Array(12),indices:Uint32Array.of(0,1,2,0,1,2)};
+ const hits=fightingFaces(facadeTriangles({facades:[mesh]}),{nearM:.002,leastM2:.1,cellM:6});
+ expect(hits.map(h=>h.areaM2)).toEqual([8]);
+});
