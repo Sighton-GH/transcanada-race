@@ -10,9 +10,11 @@ export const options = {
  cinema:['skip slow motion'], rescue:['scene response'], haul:['trailer recovery'],
  cabin:['trim by model'], people:['articulated walkers']
 } as const;
-export function selectTrials(search:string){
+/** What the game uses unless the page address says otherwise. */
+export const defaults:Record<keyof typeof options,string>={traffic:'f',contact:'b',damage:'a',shape:'b',props:'c',rescue:'a',police:'a',walls:'b',haul:'a',handling:'c',cinema:'now',cabin:'a',people:'a'};
+export function selectTrials(search:string,from:Record<keyof typeof options,string>=defaults){
  const result={} as Record<keyof typeof options,string>;
- for(const name of Object.keys(options) as (keyof typeof options)[]) result[name]='now';
+ for(const name of Object.keys(options) as (keyof typeof options)[]) result[name]=from[name];
  for(const entry of new URLSearchParams(search).get('try')?.split(',')??[]){
   const [id,value]=entry.split(':'), name=id as keyof typeof options;
   if(Object.hasOwn(options,name) && (value==='now'||'abcdef'.slice(0,options[name].length).split('').includes(value))) result[name]=value;
