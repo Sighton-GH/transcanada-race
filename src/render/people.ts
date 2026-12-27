@@ -1,3 +1,5 @@
+import {trials} from "../trials/pack-2";
+export function plantedFoot(phase:number){return phase<=.5?.305-1.22*phase:-.305+.61*(.5-.5*Math.cos((phase-.5)*2*Math.PI));}
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
@@ -85,7 +87,7 @@ export class People {
   let shown=0;
   const visit=(list:Path[])=>{
    for(const p of list){
-    if(shown>=(level?12:2)||this.count>MAX-70)return;
+    if(shown>=(level?12:2)||this.count>MAX-90)return;
     const {a,b,seed,work,cycle}=p;
     if(!work&&(seed>density||cycle&&winter))continue;
     if(Math.abs(a.x-eyeX)>265||Math.abs(a.z-eyeZ)>265)continue;
@@ -141,22 +143,35 @@ export class People {
    r[b]=(colour>>16)/255;r[b+1]=(colour>>8&255)/255;r[b+2]=(colour&255)/255;r[b+3]=1;
   };
   const pram=!work&&!cycle&&scale>.8&&n%9===4,dog=!work&&!cycle&&n%9===2;
-  const lean=cycle?.28:!work&&n%5===0?.075:0,bob=d&&!cycle?.025*Math.sin(d*10):0;
+  const detail=trials.people==="a"&&!far;
+  const lean=cycle?.28:!work&&n%5===0?.075:0,bob=detail&&d&&!cycle?.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0;
+  if(detail){
+   link(0,.78,0,1.01,lean*.4,.36,dark,.26);
+   link(0,.86,0,1.39+bob,lean,.39,coat,.26);
+   link(0,1.51+bob,lean,1.75+bob,lean+.03,.177,face,.21);
+   link(0,.93,.13,1.36+bob,lean+.125,.015,0xabb5c0);
+   for(const sign of [-1,1]){
+    link(sign*.178,1.25+bob,lean*.85,1.43+bob,lean,.145,coat,.22);
+    if(n%3===0)link(sign*.132,1.0,.097,1.41+bob,lean+.075,.041,0x513c29);
+   }
+   if(cold||cycle||work)link(0,1.66+bob,lean+.045,1.68+bob,lean+.184,.18,work?0xffd034:coat,.036);
+  }else{
   link(0,.74,0,1.52+bob,lean,(cold?.52:.44)+(n%3)*.024,coat,.32);
   link(0,1.39+bob,lean,1.76+bob,lean+.04,.235,face,.26);
+  }
   if(!far){
    link(0,1.16+bob,lean*.76,1.46+bob,lean,.54,coat,.30);
    link(0,1.38+bob,lean,1.55+bob,lean,.17,face);
-   link(0,1.57+bob,lean,1.79+bob,lean,.26,work?0xffd034:cycle?0xbadc23:cold?coat:n%5?0x36251b:0xaca693,.29);
+   link(0,detail?1.64+bob:1.57+bob,lean,1.79+bob,lean,detail?.20:.26,work?0xffd034:cycle?0xbadc23:cold?coat:n%5?0x36251b:0xaca693,.29);
    if(cold&&!cycle&&!work)link(0,1.35+bob,lean,1.5+bob,lean,.35,coats[(n+2)%coats.length]!, .34);
    if(work)link(0,1.06,0,1.15,0,.55,0xf5ee83,.36);
    else if(n%3===0)link(0,.92,-.22,1.41,lean-.19,.36,0x453021,.19);
   }
   for(const side of [-1,1]){
    const phase=d?((d/(1.22*scale)+(side>0?.5:0))%1):.25;
-   const stride=cycle?.16*Math.cos(phase*6.283):.305-1.22*Math.min(phase,1-phase);
+   const stride=cycle?.16*Math.cos(phase*6.283):detail?plantedFoot(phase):.305-1.22*Math.min(phase,1-phase);
    const foot=cycle?.32+.15*Math.sin(phase*6.283):.06+(phase>.5?-.14*Math.sin(phase*6.283):0);
-   const knee=cycle?.34:stride*.5+.065;
+   const knee=cycle?.34:detail?stride*.5+.07+Math.max(0,foot-.06)*.72:stride*.5+.065;
    if(far)link(side*.105,foot,stride,.94,0,.18,dark);
    else{
     link(side*.105,.42,knee,.95,0,.19,dark);
@@ -193,6 +208,15 @@ export class People {
    link(.21,.32,.37,.34,.98,.23,0x814524);
    link(.21,.34,.86,.57,1.02,.24,0x9f6735);
    link(.21,.37,.48,.56,.29,.05,0x814524);
+  }
+  if(detail&&cycle){
+   link(0,.32,0,.81,-.13,.045,coat);link(0,.77,-.14,.76,.50,.041,coat);
+   link(0,.31,0,.76,.50,.042,coat);link(0,.81,-.25,.83,.04,.14,dark,.048);
+   link(0,.91,.55,.97,.54,.47,dark,.035);
+   for(const hub of [-.52,.52])for(let j=0;j<4;j++){
+    const a=j*Math.PI/4-d/(.32*scale),v=.31*Math.sin(a),u=.31*Math.cos(a);
+    link(0,.34-v,hub-u,.34+v,hub+u,.012,0xb4bfce);
+   }
   }
   if(cycle)link(0,.32,.52,.94,.55,.055,dark);
  }
