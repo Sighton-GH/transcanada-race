@@ -680,18 +680,26 @@ export class GameRenderer {
    this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,[near(0),near(1),near(2)],this.mode==='cockpit'&&profile.detail>=2?state.film?.dirt:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}
  }
+ private readonly sceneCars:SceneCar[]=[]
+ private readonly sceneSlots:SceneCar[]=[]
+ private addSceneCar(x:number,y:number,z:number,heading:number,speedMps:number,halfLengthM:number,halfWidthM:number){
+  const slot=this.sceneSlots[this.sceneCars.length]??={x,y,z,heading,speedMps,halfLengthM,halfWidthM}
+  slot.x=x;slot.y=y;slot.z=z;slot.heading=heading;slot.speedMps=speedMps
+  slot.halfLengthM=halfLengthM;slot.halfWidthM=halfWidthM
+  this.sceneCars.push(slot)
+ }
  private drawRoadScenes(state:VehicleState,campaign:CampaignState){
   const camera=this.scene.activeCamera?.position??this.player.root.position,timeS=this.seaTime,dt=timeS-this.lastSceneTime;this.lastSceneTime=timeS;if(dt<0||dt>2)this.roadScenes.standUp();
-  const cars:SceneCar[]=[],add=(id:string,x:number,y:number,z:number,heading:number,speedMps:number)=>{const def=getVehicleDefinition(id);cars.push({x,y,z,heading,speedMps,halfLengthM:def.lengthM/2,halfWidthM:def.widthM/2});};
+  const cars:SceneCar[]=this.sceneCars;cars.length=0;const add=(id:string,x:number,y:number,z:number,heading:number,speedMps:number)=>{const def=getVehicleDefinition(id);this.addSceneCar(x,y,z,heading,speedMps,def.lengthM/2,def.widthM/2);};
   add(state.definitionId,state.position.x,state.position.y,state.position.z,state.heading,state.speedMps);
   if(this.replayFrame){for(const v of this.replayFrame.vehicles)if(v.id!=='player')add(v.carId,v.x,v.y,v.z,v.heading,v.speedMps);}else for(const v of this.physicalStates.values())add(v.definitionId,v.position.x,v.position.y,v.position.z,v.heading,v.speedMps);
   const physicalCount=cars.length;
   const truck=state.service.truck;
-  if(truck)cars.push({x:truck.x,y:truck.y,z:truck.z,heading:truck.heading,speedMps:truck.speedMps,halfLengthM:7,halfWidthM:1.6});
+  if(truck)this.addSceneCar(truck.x,truck.y,truck.z,truck.heading,truck.speedMps,7,1.6);
   if(!this.replayFrame)for(const [id,visual] of this.npc){
    if(this.physicalStates.has(id)||!visual.root.isEnabled())continue;
    const p=visual.root.position;
-   cars.push({x:p.x+this.origin.x,y:p.y+this.origin.y,z:p.z+this.origin.z,heading:0,speedMps:0,halfLengthM:12,halfWidthM:2});
+   this.addSceneCar(p.x+this.origin.x,p.y+this.origin.y,p.z+this.origin.z,0,0,12,2);
   }
   const season=sceneryLook(campaign),sky=drawnWeather(campaign);
   this.people?.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');
