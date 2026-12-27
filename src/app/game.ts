@@ -87,6 +87,8 @@ type HandoffRequest={key:string;tileIds:readonly string[];inFlight:boolean;promi
 const HANDOFF_RETRY_MS=2000;
 /** Fixed steps between two looks at which road has to be installed for whom. */
 const HANDOFF_PLAN_STEPS=4;
+/** Seconds of driving more for which there has to be road before a car out of sight gets a body. */
+const JOINING_ROAD_S=4;
 /** The local vertical turns by a hundredth of a degree a kilometre: worked out again only once the car has come this far. */
 const VERTICAL_EVERY_M=4;
 /** A Christmas drive starts at noon on December 24, Pacific time: the most daylight there is, and dusk for the lights further on. */
@@ -498,7 +500,9 @@ export class TransCanadaGame {
  }
  /** Whether a car has road to stop on, looked at as often as the whole plan. */
  private readonly roadUnderCars=new Map<Readonly<VehicleState>,boolean>();
- private roadUnder(state:Readonly<VehicleState>,progressM:number,grip:number):boolean{
+ /** The road a car needs to have a body. One that is `joining` needs what it covers in the next seconds as well. */
+ private roadUnder(state:Readonly<VehicleState>,progressM:number,grip:number,joining=false):boolean{
+  if(joining)return this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,JOINING_ROAD_S));
   let has=this.roadUnderCars.get(state);
   if(has===undefined)this.roadUnderCars.set(state,has=this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1)));
   return has;
@@ -515,7 +519,7 @@ export class TransCanadaGame {
   const grip=weatherGrip(this.campaign.weather);
   const agentContext={autopilot:this.autopilotOn,startHold:!raceStarted(this.campaign),playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
    ...(this.route.endsAtHope?{roadChainageAt:this.observedRoadStation}:{}),
-   ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.roadUnder(state,progressM,grip)}:{})} satisfies PhysicalAgentContext;
+   ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number,joining?:boolean)=>this.roadUnder(state,progressM,grip,joining)}:{})} satisfies PhysicalAgentContext;
   // The road under everyone is checked and asked for every fourth step (33 ms), and at once when a car gains or loses its body: the
   // spans it holds reach a second's stopping distance ahead, and the shortest of them metres beyond what a car covers meanwhile.
   const plan=this.movingHandoff&&(--this.handoffPlanIn<=0||this.handoffPlanFor!==this.physics.bodyRevision);
@@ -971,7 +975,7 @@ export class TransCanadaGame {
  /** Standing start: every rival becomes a real car on its grid slot before the first frame is drawn. */
  /** Everything a drive begins with is there before it is first drawn: the grid, and the traffic already on the road. */
  private promoteGrid(){
-  const grip=weatherGrip(this.campaign.weather),coverage={elapsedS:this.campaign.elapsedS,...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number)=>this.roadUnder(state,progressM,grip)}:{})};
+  const grip=weatherGrip(this.campaign.weather),coverage={elapsedS:this.campaign.elapsedS,...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number,joining?:boolean)=>this.roadUnder(state,progressM,grip,joining)}:{})};
   if(!raceStarted(this.campaign))this.physicalAgents.promoteGrid(this.campaign.rivals,coverage);
   if(this.campaign.traffic.serial>0)return;
   this.syncRouteMetadata();openRoad(this.campaign,this.routeMetadata);this.worldActors.openRoad(this.campaign,{playerProgressM:this.campaign.progressM,routeMetadata:this.routeMetadata,elapsedS:this.campaign.elapsedS});this.physicalAgents.promoteTraffic(coverage);

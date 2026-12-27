@@ -323,7 +323,8 @@ export interface PhysicalAgentContext {
   autopilot?: boolean;
   playerProgressM: number; elapsedS: number; routeMetadata: RouteMetadata; environment?: VehicleEnvironment;
   /** If provided, only promote into collision that is installed for the body's footprint. */
-  hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number) => boolean;
+  /** `joining`: with some road to spare, for one that would get a body: at the very edge it would lose it again at once, in plain view. */
+  hasPromotionCoverage?: (state: Readonly<VehicleState>, progressM: number, joining?: boolean) => boolean;
   /** Use the continuous road strip where a closest-segment projection can jump at a bend. */
   roadChainageAt?: (position: Vec3, projection: RouteProjection) => number | undefined;
   /** Standing start (src/race/race-start.ts): until GO every rival holds its grid slot on the brakes. */
@@ -492,7 +493,7 @@ export class PhysicalAgentCoordinator {
       if (promotions >= limit || this.physical.size >= this.options.maxActors - (binding.other?.kind === 'civilian' ? expected : 0) || this.physics.agentCount >= this.physics.maxAgents) {
         this.counts.deferredByBudget++; this.event(binding, 'budget-blocked', context.elapsedS); continue;
       }
-      if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM)) {
+      if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM, true)) {
         this.event(binding, 'coverage-blocked', context.elapsedS); continue;
       }
       this.clearOfClosure(binding);
