@@ -116,14 +116,19 @@ export class SceneLight {
   const n=this.tunnelCount=Math.min(TUNNEL_CAPACITY,pieces.length),d=this.data;
   for(let i=0;i<n;i++){const p=pieces[i]!;write4(d,cell(4,i),p.ax,p.ay,p.az,p.halfWidthM);write4(d,cell(5,i),p.bx,p.by,p.bz,p.heightM);write4(d,cell(6,i),p.from,p.to,p.length,p.openSide===1?4:LININGS.indexOf(p.lining)+1);}
  }
+ /** Rough density of nearby overhead lamps, for light scattered back by low cloud. */
+ townGlow=0;
  /** The lamps to draw this frame, nearest first (the caller keeps to its quality level's number). */
  setLamps(lamps:readonly Lamp[]):void{
+  let overhead=0;
   const n=this.lampCount=Math.min(LAMP_CAPACITY,lamps.length),d=this.data;
   for(let i=0;i<n;i++){
    const l=lamps[i]!,kind=l.kind==='point'?0:l.kind==='spot'?1:2;
+   if(kind===1&&l.dy===-1)overhead++;
    write4(d,cell(0,i),l.x,l.y,l.z,l.range);write4(d,cell(1,i),l.dx??0,l.dy??-1,l.dz??0,Math.cos(l.outer??Math.PI/3));
    writeLight(d,cell(2,i),l.colour,Math.cos(l.inner??Math.PI/6));write4(d,cell(3,i),kind,0,0,0);
   }
+  this.townGlow=Math.min(1,overhead*.14);
  }
  get lamps():number{return this.lampCount;}
  /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */

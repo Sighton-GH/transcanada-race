@@ -16,6 +16,7 @@ import type {Material} from '@babylonjs/core/Materials/material';
 import type {BaseTexture} from '@babylonjs/core/Materials/Textures/baseTexture';
 import type {UniformBuffer} from '@babylonjs/core/Materials/uniformBuffer';
 import type {Scene} from '@babylonjs/core/scene';
+import {SceneLight} from './scene-light';
 import {moonDirection,skySampler,type Rgb,type Vec3Like} from '../sky-model';
 import {CLOUD_NOISE_PX,cloudNoise} from './cloud-noise';
 import {globals,toGlsl,toWgsl} from './shader-dialect';
@@ -138,6 +139,8 @@ const MAIN=`
   sky=mix(sky,skySunColour.xyz*(.17+.5*skyPhase(toSun))+sky*.6,thin*.55);
  }
  skyOut=(sky+disc)*through+lit;
+ // A shallow band of scattered street light, stronger beneath a cloud ceiling.
+ skyOut=skyOut+vec3(.006,.0036,.002)*skyUp.w*(1.-smoothstep(0.,.34,d.y));
  // Fog hides the sky too, thinning a little overhead.
  skyOut=mix(skyOut,skyFog.xyz,skyFog.w*(1.-.35*max(0.,d.y)));
  skyOut=skyOut+(skyHash(vec3(skyPixelToken,1.))-.5)*.003*min(1.,.08+skyOut.y*3.);
@@ -177,7 +180,7 @@ export class SkyDome {
   const cover=.26+o*.66,base=1500-o*750,thick=850+o*350;
   u.updateFloat4('skySun',s.sun.x,s.sun.y,s.sun.z,0);u.updateFloat4('skySunColour',s.sunColour[0],s.sunColour[1],s.sunColour[2],0);
   // Rain clouds hide the stars and the moon, also on the levels that draw no clouds.
-  u.updateFloat4('skyEast',east.x,east.y,east.z,s.night*Math.min(1,Math.max(0,(.8-o)/.4)));u.updateFloat4('skyUp',up.x,up.y,up.z,0);u.updateFloat4('skyNorth',north.x,north.y,north.z,0);
+  u.updateFloat4('skyEast',east.x,east.y,east.z,s.night*Math.min(1,Math.max(0,(.8-o)/.4)));u.updateFloat4('skyUp',up.x,up.y,up.z,s.night*(.38+.62*o)*(SceneLight.find(this.material.getScene())?.townGlow??0));u.updateFloat4('skyNorth',north.x,north.y,north.z,0);
   u.updateFloat4('skyCloud',cover,CLOUD_STEPS[this.level]!,CLOUD_SHADE_STEPS[this.level]!,.0052);
   u.updateFloat4('skyPlace',s.x+s.timeS*9,s.z+s.timeS*3.5,0,s.timeS);u.updateFloat4('skyLow',30000,6300-o*1300,.55-o*.25,2.1);
   u.updateFloat4('skyBase',base,thick,Math.min(1/14000,s.hazePerM*1.1),0);

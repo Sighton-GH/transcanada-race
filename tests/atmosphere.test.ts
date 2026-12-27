@@ -180,6 +180,15 @@ describe('atmosphere on the renderer scene', () => {
     fixtures.push({ scene, engine, atmosphere });
     return { scene, atmosphere };
   }
+  it('keeps unlit surfaces dark under clear and rainy midnight skies (G13, G23)', () => {
+    const { atmosphere } = fixture();
+    for (const overcast of [0, 1]) {
+      atmosphere.update({ sun: sunAt(-25), overcast, fog: 0, rain: overcast, timeS: 0, season: 'summer' });
+      expect(atmosphere.skyLight[1]).toBeGreaterThan(0);
+      expect(atmosphere.skyLight[1] + atmosphere.sunLight[1]).toBeLessThan(.02);
+      expect(atmosphere.sunLight[1] > 0).toBe(overcast === 0);
+    }
+  });
   it('sizes the far view again when the window grows or a phone is turned', () => {
     const { scene, atmosphere } = fixture(); atmosphere.setQuality(QUALITY.High); new FreeCamera('eye', Vector3.Zero(), scene);
     const engine = scene.getEngine() as NullEngine, drawn = () => { const far = scene.customRenderTargets[0]!; return [far.getRenderWidth(), far.getRenderHeight()]; }; let screen = [800, 400];

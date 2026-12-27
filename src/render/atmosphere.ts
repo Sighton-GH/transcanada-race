@@ -37,7 +37,7 @@ export const CLEAR_HAZE_PER_M=1/26000;
 /** The thicker air that lies in a valley on a fine day, thinning out 400 m up: it sets the ridges behind one another apart. Frost leaves less of it. */
 export const VALLEY_HAZE_PER_M=1/17000;
 /** The night's own light, from the moon and the towns: dark, but a road can be followed. */
-export const MOONLIGHT:Rgb=[.017,.021,.029];
+export const MOONLIGHT:Rgb=[.0032,.004,.0055];
 
 export interface AtmosphereState {sun:Vec3Like;overcast:number;fog:number;rain:number;timeS:number;season:FarSeason;
  /** Where the camera's far land is centred, in route-frame metres (the player car). */
@@ -163,7 +163,7 @@ export class Atmosphere {
  private measureSky(sun:Vec3Like,turbidity:number,overcast:number,snowy:boolean){
   const sum:Rgb=[0,0,0],c:Rgb=[0,0,0],sample=skySampler(sun,turbidity,overcast);let weight=0;
   for(const y of [.08,.3,.55,.85])for(let i=0;i<6;i++){const a=i/6*Math.PI*2+.3,r=Math.sqrt(1-y*y);sample({x:Math.cos(a)*r,y,z:Math.sin(a)*r},c);for(let k=0;k<3;k++)sum[k]=sum[k]!+c[k]!*y;weight+=y;}
-  const floor=this.night*(1-overcast*.35);const grey=(sum[0]*.3+sum[1]*.55+sum[2]*.15);this.skyLight=sum.map((v,i)=>(v*.62+grey*.38)/weight*SKY_LIGHT+MOONLIGHT[i]!*floor) as Rgb;
+  const floor=this.night*(.52-overcast*.22);const grey=(sum[0]*.3+sum[1]*.55+sum[2]*.15);this.skyLight=sum.map((v,i)=>(v*.62+grey*.38)/weight*SKY_LIGHT+MOONLIGHT[i]!*floor) as Rgb;
   const back=snowy?[.62,.66,.72]:[.13,.125,.085],high=Math.max(0,sun.y);this.groundLight=back.map((k,i)=>k*(this.skyLight[i]!+this.sunLight[i]!*high)) as Rgb;
  }
  /** A reflection cube that matches the sky (lit sky above, dim haze below), rebuilt when the sun moves: every few

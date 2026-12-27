@@ -39,7 +39,7 @@ export function skyRadiance(dir:Vec3Like,sun:Vec3Like,turbidity=1,overcast=0):Rg
 }
 
 const TINT:Rgb=[.92,1,1.12],OZONE:Rgb=[.25,.12,0],ZENITH:Rgb=[.012,.028,.07];
-const TWILIGHT:Rgb=[.02,.025,.05],NIGHT:Rgb=[.0025,.0035,.008],OVERCAST:Rgb=[.98,.99,1.02];
+const TWILIGHT:Rgb=[.02,.025,.05],NIGHT:Rgb=[.00065,.001,.0022],OVERCAST:Rgb=[.98,.99,1.02];
 
 /**
  * Many rays through one sky. Solar transmission, daylight and the scattering coefficients are
@@ -65,7 +65,7 @@ export function skySampler(sun:Vec3Like,turbidity=1,overcast=0){
   if(up!==height){
    height=up;root=Math.sqrt(up);const mass=airMass(up);
    for(let i=0;i<3;i++)optical[i]=1-Math.exp(-beta[i]!*mass*1.6);
-   grey=(.32+.28*up)*Math.max(.03,day)*(.9+.1*light[0]);
+   grey=(.32+.28*up)*Math.max(.0025,day)*(.9+.1*light[0]);
   }
   const pr=rayleighPhase(cos),pm=miePhase(cos);
   for(let i=0;i<3;i++){
