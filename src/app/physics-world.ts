@@ -785,7 +785,7 @@ export class PhysicsWorld {
         const before = this.preStepVelocity.get(actor.body.handle), after = actor.body.linvel();
         const chassisChange = before ? Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) : Infinity;
         const deltaV = Math.min(event.totalForceMagnitude() * dt / getVehicleDefinition(actor.state.definitionId).massKg, chassisChange);
-        const custom=trials.damage!=='now'||trials.contact!=='now';
+        const custom=trials.shape!=='now'||trials.damage!=='now'||trials.contact!=='now';
         if (!custom && (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2)) continue;
         const localForce = rotate(inverse(actor.body.rotation()), scale(event.totalForce(), sign));
         const side: CollisionEvent['side'] = Math.abs(localForce.y) > Math.max(Math.abs(localForce.x), Math.abs(localForce.z)) ? 'bottom' : Math.abs(localForce.x) > Math.abs(localForce.z) ? (localForce.x > 0 ? 'left' : 'right') : (localForce.z < 0 ? 'front' : 'rear');
@@ -817,6 +817,15 @@ export class PhysicsWorld {
             const closing=-dot(sub(actor.body.velocityAtPoint(point),touched.parent()?.velocityAtPoint(point)??{x:0,y:0,z:0}),axis);
             const push=crushImpulse(depth,closing,actor.body.mass(),dt);
             if(push>0&&!target)actor.body.applyImpulseAtPoint(scale(axis,push),point,true);
+          }
+          if(trials.shape!=='now'&&deltaV>.015){
+            const local=rotate(inverse(actor.body.rotation()),sub(point,actor.body.translation()));
+            const def=getVehicleDefinition(actor.state.definitionId);
+            const cell=Math.max(0,Math.min(4,Math.round(2+4*local.x/def.widthM)))+
+              5*Math.max(0,Math.min(8,Math.round(4+8*local.z/def.lengthM)));
+            const grid=actor.state.damage.dents??=Array(46).fill(0);
+            const index=local.y+def.cogHeightM>def.heightM*.84?45:cell;
+            grid[index]=Math.min(1,grid[index]+deltaV/22);
           }
           if(trials.damage!=='now'){
             let load=this.loads.get(key);
