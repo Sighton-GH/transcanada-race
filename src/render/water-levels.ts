@@ -1,8 +1,5 @@
-/**
- * How high the water near the camera stands, for what is mirrored in it (water-picture.ts). Water is painted on the
- * drawn ground and no list of lakes says how high each lies, so the ground's own corners are asked: the ones the land map
- * puts well inside a lake or river, and the ones that lie under the sea. A little at a time, as tiles and map squares come.
- */
+/** Reflection height candidates near the camera. Streamed inland sheets supply
+ * their own levels. Older and distant mapped ground uses the shore lookup. */
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import type {Vec3Like} from './sky-model';
 

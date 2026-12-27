@@ -22,3 +22,19 @@ it('resists entry and loses lift as the cabin floods', () => {
   expect(immersion(1,0,0).buoyancy).toBeGreaterThan(1);
   expect(immersion(1,0,4).buoyancy).toBe(0);
 });
+
+it('keeps the current from the highest overlapping sheet regardless of load order', () => {
+  const sheets = new WaterSheets();
+  const add = (y:number, speed:number) => sheets.add({
+    positions:Float32Array.of(0,0,0,4,0,0,0,0,4), indices:Uint32Array.of(0,1,2),
+    flow:Float32Array.of(speed,0,speed,4,speed,0),
+  }, {x:10,y,z:20});
+  const remove = add(4,3);
+  add(2,1);
+  const point = {x:11,y:1,z:21};
+  expect(sheets.depth(point)).toBe(3);
+  expect([sheets.vx,sheets.vz]).toEqual([3,1]);
+  remove();
+  expect(sheets.depth(point)).toBe(1);
+  expect(sheets.vx).toBe(1);
+});

@@ -672,11 +672,16 @@ export class PhysicsWorld {
     if (!agent || !onDeck || agent.immersionS) {
       const point = { ...state.position, y: state.position.y - def.cogHeightM };
       let depth = onDeck || tunnel ? 0 : this.water.depth(point);
+      let currentX = this.water.vx, currentZ = this.water.vz;
       if (!onDeck && !tunnel && depth < .18) {
         for (const hit of hits.values()) {
           const wheel = this.water.depth(add(hit.point,this.origin));
           // A deep plunge starts when the chassis enters, not at the leading tyre.
-          if (wheel < .65) depth = Math.max(depth,Math.min(.17,wheel));
+          if (wheel < .65 && Math.min(.17,wheel) > depth) {
+            depth = Math.min(.17,wheel);
+            currentX = this.water.vx;
+            currentZ = this.water.vz;
+          }
         }
       }
       const elapsed = agent ? agent.immersionS ?? 0 : this.submerged;
@@ -690,7 +695,7 @@ export class PhysicsWorld {
       }
       if (depth > 0) {
         const { drag, buoyancy } = immersion(depth, speed, immersed);
-        const relative = {x:velocity.x-this.water.vx,y:velocity.y,z:velocity.z-this.water.vz};
+        const relative = {x:velocity.x-currentX,y:velocity.y,z:velocity.z-currentZ};
         total = add(total, scale(relative, -def.massKg * drag));
         // Centre of buoyancy is aft of the CG on nose-heavy cars.
         if (immersed > 0) {
