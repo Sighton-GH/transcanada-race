@@ -150,7 +150,13 @@ export function sprayCars(scene:WeatherScene,eye:Vector3,limit:number){
   return d2<10000&&x*view.x+y*view.y+z*view.z>.45*Math.sqrt(d2);
  }).sort((a,b)=>rank(a)-rank(b)).slice(0,limit);
 }
+function uniform4(out:State[string],x:number,y:number,z:number,w:number){
+ out[0]=x;out[1]=y;out[2]=z;out[3]=w
+}
+const noSpray:WeatherScene['spray']=[]
 export class WeatherVisual {
+ private readonly ranges:[number,number][]=[[0,0],[MOST.near,0],[MOST.near+MOST.far,0],[MOST.near+MOST.far+MOST.burst,0]]
+ private readonly lastCounts=new Int32Array(4).fill(-1)
  private readonly mesh:Mesh;private readonly material:StandardMaterial;private readonly state:State={fallEye:[0,0,0,0],fallWind:[0,0,0,0],fallHow:[0,0,0,0],fallLight:[.6,.65,.7,0],fallGround:[0,0,0,0],fallRise:[0,0,0,0],fallHowGround:[0,1,0,0]};
  private readonly seeds:Float32Array;private readonly puffs=new Float32Array(MOST.puffs*MOST.cars*16);private readonly puffSeeds:Float32Array;private active=0;private level=WEATHER_LEVELS[2]!;private readonly from={near:0,far:MOST.near,burst:MOST.near+MOST.far,puff:MOST.near+MOST.far+MOST.burst};
  constructor(scene:Scene){
@@ -169,21 +175,28 @@ export class WeatherVisual {
  setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
  update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
   const snow=weather.kind==='snow',{intensity}=weather,falling=(snow||weather.kind==='rain')&&intensity>.01;
-  const spray=!snow&&scene&&this.level.cars>0&&scene.wetness>.25&&scene.spray.length?sprayCars(scene,eye,this.level.cars):[],visible=falling||spray.length>0;
+  const spray=!snow&&scene&&this.level.cars>0&&scene.wetness>.25&&scene.spray.length?sprayCars(scene,eye,this.level.cars):noSpray,visible=falling||spray.length>0;
   if(visible!==this.mesh.isEnabled())this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
   const {near,far,burst}=this.level,v=scene?.velocity??{x:0,y:0,z:0},pace=fallShare(snow,Math.hypot(v.x,v.y,v.z)),share=falling?Math.min(1,.18+.82*intensity):0,wrap=(v:number)=>((v%REPEAT_M)+REPEAT_M)%REPEAT_M,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
-  s.fallEye=[wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0];
+  uniform4(s.fallEye,wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0);
   // The pattern of the falling drops comes round every 1,024 s, before the numbers get too large to place a drop finely.
-  s.fallWind=[weather.windMps*.45,0,weather.windMps*.2,((time%1024)+1024)%1024];
-  s.fallHow=[snow?1:0,(snow?.85:.5)*(falling?pace.strength:0),(snow?.7:.26)*(falling?pace.strength:0),snow?0:.5*share];s.fallLight=[l[0],l[1],l[2],0];
-  const g=scene?.ground??{x:0,y:-1e4,z:0},up=scene?.groundUp??{x:0,y:1,z:0};s.fallGround=[g.x,g.y,g.z,0];s.fallHowGround=[up.x,up.y,up.z,0];s.fallRise=[v.x,v.y,v.z,0];
+  uniform4(s.fallWind,weather.windMps*.45,0,weather.windMps*.2,((time%1024)+1024)%1024);
+  uniform4(s.fallHow,snow?1:0,(snow?.85:.5)*(falling?pace.strength:0),(snow?.7:.26)*(falling?pace.strength:0),snow?0:.5*share);uniform4(s.fallLight,l[0],l[1],l[2],0);
+  const g=scene?.ground??{x:0,y:-1e4,z:0},up=scene?.groundUp??{x:0,y:1,z:0};uniform4(s.fallGround,g.x,g.y,g.z,0);uniform4(s.fallHowGround,up.x,up.y,up.z,0);uniform4(s.fallRise,v.x,v.y,v.z,0);
   // The first cards of each kind are drawn; the rest of the kind is skipped by its own piece of the index list.
-  const parts:[number,number][]=[[this.from.near,Math.round(near*share*pace.count)],[this.from.far,Math.round(far*share*pace.count)],[this.from.burst,snow?0:Math.round(burst*share)],[this.from.puff,this.throwSpray(spray,time,scene,eye,weather.windMps)]];
-  this.active=parts.reduce((n,p)=>n+p[1],0);this.pick(parts);
- }
- private drawn='';
- private pick(parts:readonly [number,number][]):void{
-  const key=parts.map(p=>p[1]).join();if(key===this.drawn)return;this.drawn=key;const index=new Uint32Array(parts.reduce((n,p)=>n+p[1],0)*6);let at=0;
+  const parts=this.ranges
+  parts[0][1]=Math.round(near*share*pace.count)
+  parts[1][1]=Math.round(far*share*pace.count)
+  parts[2][1]=snow?0:Math.round(burst*share)
+  parts[3][1]=this.throwSpray(spray,time,scene,eye,weather.windMps)
+  let changed=false
+  for(let i=0;i<4;i++){
+   const count=parts[i][1]
+   this.active+=count
+   if(count!==this.lastCounts[i]){this.lastCounts[i]=count;changed=true}
+  }
+  if(!changed)return
+  const index=new Uint32Array(this.active*6);let at=0;
   for(const [from,count] of parts)for(let i=0;i<count;i++){const b=(from+i)*4;index[at++]=b;index[at++]=b+1;index[at++]=b+2;index[at++]=b;index[at++]=b+2;index[at++]=b+3;}
   this.mesh.setIndices(index,CARDS*4,true);
  }
