@@ -42,3 +42,4 @@ Pass 38 — reused post-solver rotation and velocity reads, removed interpolatio
 3 update — record:a/b bridge repeated groups across compatible intervening static draws while keeping the exact command order. Dynamic commands and pass changes are barriers.
 5 update — added per-mesh previous bone textures for traffic and a separate velocity field for rain, snow, splash and spray. Sparse particle coverage is approximate. Shared car-palette edit installs the desktop WebGPU plugin.
 6 update — added synthetic stream layouts for ground, wires, facades and hill forest when the starting road lacks those meshes. Both index widths are drawn during loading.
+7 update — light:b now rasterizes triangle interiors and wall edges and tracks the three closest vehicle footprints on road and ground. Verify vertical clearance on bridges.

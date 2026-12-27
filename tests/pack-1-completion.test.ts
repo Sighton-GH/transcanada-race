@@ -75,3 +75,11 @@ it('seeds late layouts even when the first road has no buildings or wires',()=>{
  expect(absentLayout('coastal-earth-minimum-lit-diffuse')).toBe('ground')
  expect(absentLayout('unrelated')).toBeNull()
 })
+
+import {SkyGrid} from '../src/render/openness'
+it('fills the sky grid inside a large roof away from all vertices',()=>{
+ const grid=new SkyGrid()
+ grid.surface([0,10,0,96,10,0,0,10,96],[0,1,2],{x:0,y:0,z:0})
+ expect(grid.blockage(28,0,28)).toBe(1)
+ expect(grid.blockage(28,10,28)).toBe(0)
+})
