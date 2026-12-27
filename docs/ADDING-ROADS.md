@@ -8,4 +8,4 @@ Run `npm run audit:map -- --leg <route-id>` then `npm run audit:map`. For a glob
 * Missing wing or isolated deck means the span or footing needs review against the lower route. Inspect both edges before extending a span.
 * Overlap means a majority of one source footprint appears inside another. Compare source IDs before regenerating the roadside.
 
-Add further checks to inspect(section) in scripts/audit-map.mjs. Report local metres and signed lateral distance. Verify water, wires, object support and triangle intersections separately until those checks are integrated.
+Add further checks to inspect(section) in scripts/audit-map.mjs. Report local metres and signed lateral distance. Water checks sample polygon interiors every 32 m. Wire checks flag unmatched cell edges and single poles. Verify rendered water, terminal poles, object support and triangle intersections separately.

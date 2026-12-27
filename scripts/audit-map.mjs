@@ -1,8 +1,12 @@
+import {inspectLand} from './audit-land.mjs';
+import {readFileSync} from 'node:fs';
+const packages=JSON.parse(readFileSync('tools/legs/highway-1-legs.json','utf8')).legs;
 import {m,fetcher} from './map-source.mjs';
 import {writeFileSync} from 'node:fs';
 import {outline,duplicates} from '../src/world/outline.mjs';
 import {parseArgs} from 'node:util';
 const {values:{leg,from='0',to='Infinity'}}=parseArgs({options:{leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
+const selected=packages.find(p=>p.id===leg||p.routeId===leg);
 const race=await m.loadRaceWorld(fetcher);
 async function inspect(sec){
   const route=sec.world.route, faults=[];
@@ -38,9 +42,10 @@ async function inspect(sec){
       seen.push({s:b.chainage,shape,id:b.id});
     }
   }
+  inspectLand(route,packages.find(p=>p.routeId===route.id).world,m.courseAt(route.id),report);
   return faults;
 }
-const sections=race.sections.filter(s=>(!leg||leg===s.world.route.id)&&s.endM>=1000*Number(from)&&s.startM<=1000*Number(to));
+const sections=race.sections.filter(s=>(!leg||selected?.routeId===s.world.route.id)&&s.endM>=1000*Number(from)&&s.startM<=1000*Number(to));
 if(!sections.length||Number(from)>Number(to))throw Error('Empty audit selection');
 const faults=(await Promise.all(sections.map(inspect))).flat();
 writeFileSync('audit-map.json',JSON.stringify(faults,null,2));
