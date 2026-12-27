@@ -568,7 +568,7 @@ export class GameRenderer {
   return out.set(pos.x+forward.x*distance+up.x*height,pos.y+forward.y*distance+up.y*height,pos.z+forward.z*distance+up.z*height)
  }
  private readonly forwardScratch=new Vector3()
- private readonly packedPose=new Float64Array(7)
+ private readonly airScratch=new Set<string>()
  private applyVisualUpdates(restoredActorBudget?:RestoredVisualBudget){
   if(!this.pendingVisualUpdate||this.disposed)return;
   const {state,campaign}=this.pendingVisualUpdate;this.pendingVisualUpdate=null;
@@ -580,7 +580,7 @@ export class GameRenderer {
   const roadHere=this.route.sample(campaign.progressM),now=skyUtcMs(campaign),look=sceneryLook(campaign),weather=drawnWeather(campaign);let leapt=false;if(Math.abs(now-this.lastLightTime)>1000||look!==this.litLook){leapt=Math.abs(now-this.lastLightTime)>9e5;this.lastLightTime=now;this.litLook=look;const p=roadHere,local=solarDirection(now,p.lat,p.lon),from=local.y>MOONRISE?local:moonDirection(local),sun=new Vector3(from.x,from.y,from.z);if(this.vertical)sun.applyRotationQuaternionInPlace(this.vertical);this.lightHeight=from.y;this.sun.direction.set(-sun.x,-sun.y,-sun.z);this.sunward.copyFrom(sun);this.lightSun=local;{const land=this.atmosphere;this.hill=local.y>-.04&&local.y<.62?hillTowards(local,p.lat,p.lon,p.height+17,(lat,lon)=>land.landHeight(lat,lon)):null;}this.world.setAmbience(local.y,look,roomShare(now,p.lon));}
   // The shadow map's depth range starts at the light's position: it follows the car every frame, also
   // across an origin shift or a restored save. Left behind, it put the whole scene in shadow until the next second.
-  this.sun.position.copyFrom(pos).addInPlace(this.sunward.scale(180));
+  this.sunward.scaleToRef(180,this.sun.position);this.sun.position.addInPlace(pos);
   {const w=weather,overcast=skyCover(campaign.weather);const a=this.atmosphere;
    a.update({sun:this.lightSun,overcast,fog:w.fog,rain:w.kind==='rain'?w.intensity:0,timeS:campaign.elapsedS,season:look,focus:{x:state.position.x,z:state.position.z},snow:this.whiteness,fallen:this.world.snow.amount});
    const top=Math.max(...a.sunLight,1e-5);this.sun.intensity=top*Math.PI;this.sun.diffuse.set(a.sunLight[0]/top,a.sunLight[1]/top,a.sunLight[2]/top);this.sun.specular.copyFrom(this.sun.diffuse);
@@ -588,7 +588,7 @@ export class GameRenderer {
    light.hazePerM=a.air.hazePerM;light.fogPerM=a.air.fogPerM;light.seaY=pos.y-40;{const drift=(v:number)=>((v%4096)+4096)%4096;light.cloudShade=this.activeProfile().detail>=2?a.cloudShade:0;light.cloudX=drift(this.origin.x+campaign.elapsedS*9);light.cloudZ=drift(this.origin.z+campaign.elapsedS*3.5);}light.wetness=w.wetness;light.timeS=campaign.elapsedS;light.originX=((this.origin.x%4096)+4096)%4096;light.originZ=((this.origin.z%4096)+4096)%4096;
    {const since=campaign.elapsedS-this.lastExposureS;this.valley=towardsReach(this.valley,a.farEnabled?sunReach(this.lightSun,this.hill,this.up??{x:0,y:1,z:0}):unseenReach(this.lightSun),leapt||!(since>=0)?1:1-Math.exp(-Math.min(1,since)*.8));light.reach=reachFrom(this.valley,pos);}
    const outside=a.sunLight[1]*Math.max(0,this.lightSun.y)*reachAt(light.reach,pos)+a.skyLight[1];this.bores=this.tunnels.near(state.position,this.origin);light.setTunnels(this.bores);
-   const bore=tunnelLightAt(this.bores,pos.x,pos.y,pos.z),murk=w.kind==='clear'?0:Math.max(w.fog,w.intensity*.8);this.shelter=bore.open;this.daylight=outside;this.post.setLight(a.sunLight,a.skyLight,bore.open);this.brightness={headlights:headlightNeed(outside,murk,bore.open),street:streetNeed(outside)};
+   const bore=tunnelLightAt(this.bores,pos.x,pos.y,pos.z),murk=w.kind==='clear'?0:Math.max(w.fog,w.intensity*.8);this.shelter=bore.open;this.daylight=outside;this.post.setLight(a.sunLight,a.skyLight,bore.open);this.brightness.headlights=headlightNeed(outside,murk,bore.open);this.brightness.street=streetNeed(outside);
    // The eye takes in the road ahead: its own headlights at night, the lamps in a tunnel.
    const onGround=outside*bore.open*(1+1.7*this.whiteness)+bore.lamps+this.brightness.headlights*.05,wanted=eyeExposure(onGround),dt=campaign.elapsedS-this.lastExposureS;this.lastExposureS=campaign.elapsedS;
    setExposure(this.scene.imageProcessingConfiguration,this.eye.step(wanted,dt<0||campaign.paused?99:dt));
@@ -610,17 +610,21 @@ export class GameRenderer {
   // A low sun grazes the ground, where a shadow map's own steps would show as dots.
   if(this.shadow)this.shadow.normalBias=.02+.09*Math.max(0,1-Math.max(0,this.lightHeight)/.7);
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);
-    const live=trials.garbage==='a'?this.liveScratch:new Set<string>();live.clear();
+    const live=trials.garbage!=='now'?this.liveScratch:new Set<string>();live.clear();
   const present=this.replayFrame?null:this.presenter;
-  /** Which way each ordinary driver signals; a recording does not hold it. */const turns=trials.garbage==='a'?this.turnsScratch:new Map<string,'none'|'left'|'right'>();
+  /** Which way each ordinary driver signals; a recording does not hold it. */const turns=trials.garbage!=='now'?this.turnsScratch:new Map<string,'none'|'left'|'right'>();
   turns.clear();if(!this.replayFrame)for(const agent of campaign.traffic.agents)turns.set(agent.id,agent.indicator);
   const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState,fromSave=false)=>{live.add(id);if(present&&vehicle&&!fromSave){vehicle=present.present(id,vehicle);position=vehicle.position;heading=vehicle.heading;}if(fromSave){this.preparedActorRunId=campaign.runId;this.preparedActorIds.add(id);}else this.preparedActorIds.delete(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){this.dropNpc(id,visual);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=createActorVisual(this.scene,definition,this.carDetail,roadModelOf(definition,id,campaign.season),id);this.npc.set(id,visual);this.npcDetail.set(id,new ActorDetail(visual.meshes,definition.bodyStyle&&definition.bodyStyle!=='hypercar'?null:new DistantCar(visual.root,visual.meshes,visual.skin),visual.skin,this.carReach));}visual.root.setEnabled(true);const q=vehicle?.rotation;
    if(trials.garbage==='b'){
-    const p=this.packedPose
-    p[0]=position.x-this.origin.x;p[1]=position.y-this.origin.y;p[2]=position.z-this.origin.z
-    p[3]=q?.x??0;p[4]=q?.y??Math.sin(heading/2);p[5]=q?.z??0;p[6]=q?.w??Math.cos(heading/2)
-    Vector3.FromArrayToRef(p,0,visual.root.position)
-    Quaternion.FromArrayToRef(p,3,visual.root.rotationQuaternion??=new Quaternion())
+    const p=!fromSave&&vehicle?present?.packed?.(id):null
+    const root=visual.root,rot=root.rotationQuaternion??=new Quaternion()
+    if(p){
+     root.position.set(p[0]-this.origin.x,p[1]-this.origin.y,p[2]-this.origin.z)
+     Quaternion.FromArrayToRef(p,3,rot)
+    }else{
+     root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z)
+     rot.set(q?.x??0,q?.y??Math.sin(heading/2),q?.z??0,q?.w??Math.cos(heading/2))
+    }
    }else{visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);}if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5,this.settings.reducedMotion);visual.setWeather?.(carWeather);if(vehicle)visual.setLights?.({...lightsOf(vehicle,beam,this.seaTime,turns.get(id)),tail});this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
   if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
   else {
@@ -628,7 +632,7 @@ export class GameRenderer {
    for(const actor of this.worldActors.ground.values()){const v=actor.vehicle,rig=draw(actor.id,v.definitionId,v.position,v.heading,v);if(actor.kind==='police')this.roadScenes.speedObserver(actor.id,rig.root,actor.boardingS??0,v.definitionId);rig.setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}
    if(restoredActorBudget)for(const actor of campaign.worldActors?.ground??[]){const v=actor.vehicle;if(!live.has(actor.id)&&eligible?.has(actor.id))draw(actor.id,v.definitionId,v.position,v.heading,v,true).setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}
   }
-  const flying=this.replayFrame?(this.replayFrame.aircraft??[]):this.worldActors.helicopter?[this.worldActors.helicopter]:[],airIds=new Set<string>();
+  const flying=this.replayFrame?(this.replayFrame.aircraft??[]):this.worldActors.helicopter?[this.worldActors.helicopter]:[],airIds=this.airScratch;airIds.clear();
   this.aircraftLight.intensity=0;
   for(const flight of flying){airIds.add(flight.id);let visual=this.aircraft.get(flight.id);if(!visual){visual=new HelicopterVisual(this.scene,this.aircraftLight);this.aircraft.set(flight.id,visual);for(const mesh of visual.meshes)this.shadow?.addShadowCaster(mesh);}const shown=present?.presentPose('air:'+flight.id);visual.update(shown?{...flight,position:{x:shown.x,y:shown.y,z:shown.z},heading:shown.heading}:flight,this.origin,state.position,1-daylight(this.lightSun.y));}
   for(const [id,visual]of this.aircraft)if(!airIds.has(id)){visual.dispose();this.aircraft.delete(id);}

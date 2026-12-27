@@ -6,7 +6,7 @@ type PosedState = Pick<VehicleState, 'position' | 'heading' | 'rotation'>;
 export interface MovingPose { x: number; y: number; z: number; heading: number; rotation?: VehicleState['rotation'] }
 
 /** What the renderer asks for the bodies of the current frame. */
-export type BodyPresenter = Pick<DrivePresentation, 'present' | 'presentPose'>;
+export type BodyPresenter = Pick<DrivePresentation, 'present' | 'presentPose'> & Partial<Pick<DrivePresentation,'packed'>>;
 
 /** Poses kept per body: enough for the longest catch-up a late frame looks back over. */
 const KEPT = 16;
@@ -19,7 +19,14 @@ const PLAYER = '';
 /** The last KEPT fixed-step poses of one body, in one array so recording allocates nothing. */
 const pooled=trials.reuse==='b'||trials.reuse==='c'||trials.garbage==='b'
 const wheelKeys=['frontLeft','frontRight','rearLeft','rearRight'] as const
+/** World-space xyz plus a quaternion. No rebasing until the renderer consumes it. */
+export function packTransform(out:Float64Array,{position:p,rotation:q,heading}:PosedState){
+ out[0]=p.x;out[1]=p.y;out[2]=p.z
+ out[3]=q?.x??0;out[4]=q?.y??Math.sin(heading/2);out[5]=q?.z??0;out[6]=q?.w??Math.cos(heading/2)
+ return out
+}
 class PoseTrack {
+  readonly buffer=trials.garbage==='b'?new Float64Array(7):null
   private readonly rotation={x:0,y:0,z:0,w:1}
   private readonly pose={position:{x:0,y:0,z:0},heading:0,rotation:undefined as VehicleState['rotation']}
   private visual?:VehicleState
@@ -39,6 +46,7 @@ class PoseTrack {
     }
     view.position=pose.position;view.heading=pose.heading;view.rotation=pose.rotation??state.rotation
     view.wheels=this.wheels
+    if(this.buffer)packTransform(this.buffer,view)
     return view
   }
   private readonly data = new Float64Array(KEPT * STRIDE);
@@ -172,6 +180,11 @@ export class DrivePresentation {
     return this.present(PLAYER, state);
   }
 
+  /** A buffer belongs to its track until the next sample. Saved and replay cars bypass it. */
+  packed(id:string){
+    const track=this.tracks.get(id)
+    return this.shown!==null&&track?.count?track.buffer:null
+  }
   /** Another car's state as drawn in the current frame; unknown bodies are drawn as they are. */
   present(id: string, state: VehicleState): VehicleState {
     const track = this.tracks.get(id);
