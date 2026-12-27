@@ -1020,6 +1020,7 @@ export class PhysicsWorld {
       if(!hit.material){strikeWall(hit.p,hit.n,hit.dv);continue;}
       const run=Math.hypot(hit.n.x,hit.n.z);
       breach({...hit.p,nx:hit.n.x/run,nz:hit.n.z/run,dv:hit.dv},hit.material);
+      strikeWall(hit.p,hit.n,hit.dv,hit.material);
     }
     this.wallHits.length=0;
     this.events.drainCollisionEvents(() => { /* drained every step; damage uses actual contact impulses */ });

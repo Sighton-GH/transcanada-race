@@ -118,7 +118,7 @@ const compliance={wood:.8,stucco:.48,brick:.32,concrete:.065,metal:.53,glass:1.7
 export function wallDepth(material:Surface,dv:number){
  return Math.min(1,Math.max(0,dv-1)*compliance[material]/16);
 }
-interface Scar extends Vec3 {nx:number;nz:number;dv:number}
+interface Scar extends Vec3 {material?:Surface;nx:number;nz:number;dv:number}
 type Stamp=(x:number,y:number,z:number,nx:number,nz:number,d:number,kind:Surface)=>void;
 const live=new Map<LandThingPart,Readonly<Vec3>>();
 const painters=new WeakMap<LandThingPart,Stamp>();
@@ -135,9 +135,9 @@ function stamp(part:LandThingPart,a:Readonly<Vec3>,h:Scar){
  if(!draw||part.small||part.fine)return;
  const x=h.x-a.x,y=h.y-a.y,z=h.z-a.z,p=part.positions;
  // Match the contacted vertical face, including wide walls whose corners are far away.
- for(let j=0;j+11<p.length;j+=12){
-  const k=j/3*4,face=part.colours[k+3];
-  if(face>3&&face!==FACE.glass&&face!==FACE.ribbed)continue;
+ if(!part.walls)return;
+ for(const wall of part.walls){
+  const j=wall.start,k=j/3*4;
   const nx=part.normals[k]/127,nz=part.normals[k+2]/127;
   if(nx*h.nx+nz*h.nz<.86)continue;
   const d=(x-p[j])*nx+(z-p[j+2])*nz;
@@ -148,16 +148,15 @@ function stamp(part:LandThingPart,a:Readonly<Vec3>,h:Scar){
    lo=Math.min(lo,u);hi=Math.max(hi,u);bottom=Math.min(bottom,p[i+1]);top=Math.max(top,p[i+1]);
   }
   if(lo>0||hi<0||y<bottom||y>top||top-bottom<2)continue;
-  const material=face===FACE.glass?'glass':face===FACE.ribbed?'metal':face===FACE.works?'shed':
-    face===FACE.flats?'concrete':part.colours[k]>part.colours[k+1]*1.35?'brick':face===FACE.house?'wood':'stucco';
+  const material=h.material??=wall.material;
   breach({...h,nx,nz},material);
   draw(x-d*nx,y,z-d*nz,nx,nz,wallDepth(material,h.dv),material);
   break;
  }
 }
-export function strikeWall(p:Vec3,n:Vec3,dv:number){
+export function strikeWall(p:Vec3,n:Vec3,dv:number,material?:Surface){
  if(trials.walls==='now'||dv<1.5||Math.abs(n.y)>.45)return;
- const h={...p,nx:n.x,nz:n.z,dv};
+ const h:Scar={...p,nx:n.x,nz:n.z,dv,material};
  hits.push(h);
  for(const [part,a] of live)if(Math.abs(a.x-p.x)<2500&&Math.abs(a.z-p.z)<2500)stamp(part,a,h);
 }
