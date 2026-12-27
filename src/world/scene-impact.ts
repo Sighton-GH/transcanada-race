@@ -15,7 +15,7 @@ export function sceneMass(model: SceneModel): number {
   if (model.kind === 'car') return { sedan: 1550, suv: 2100, pickup: 2450, van: 2800 }[model.body];
   return mass[model.kind] ?? 0;
 }
-export interface Displacement { x: number; y: number; z: number; yaw: number; crush: number; tip?: number; lift?:number }
+export interface Displacement { matrix?:number[]; pivot?:number; orientation?:{x:number;y:number;z:number;w:number}; x: number; y: number; z: number; yaw: number; crush: number; tip?: number; lift?:number }
 /** Session only. The shared layout supplies item identity across detail levels. */
 export const displaced = new WeakMap<SceneItem, Displacement>();
 export const debris = new WeakMap<WorldRoute, Map<SceneItem, RouteFollowerObstacle>>();

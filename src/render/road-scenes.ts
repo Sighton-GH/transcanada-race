@@ -140,6 +140,15 @@ class Pile {
       for(let i=0;i<r.positions.length;i+=3){
         const j=r.offset+i,u=r.positions[i]!-x,v=r.positions[i+2]!-z;
         const h=(r.positions[i+1]!-y)*(1-(d?.crush??0)),forward=a*v+b*h;
+        if(d?.matrix){
+          const m=d.matrix,k=d.pivot??0,t=h-k,n=r.normals;
+          for(let axis=0;axis<3;axis++){
+            const l=axis*3;
+            points[j+axis]=(axis===0?x+d.x:axis===1?y+d.y+k:z+d.z)+m[l]*u+m[l+1]*t+m[l+2]*v;
+            normals[j+axis]=m[l]*n[i]+m[l+1]*n[i+1]+m[l+2]*n[i+2];
+          }
+          continue;
+        }
         points[j]=x+c*u+s*forward+(d?.x??0);
         points[j+1]=y+Math.max(.005,a*h-b*v)+(d?.y??0)+(d?.lift??0);
         points[j+2]=z+c*forward-s*u+(d?.z??0);

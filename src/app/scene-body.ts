@@ -51,6 +51,10 @@ export class SceneBody {
   private park() {
     this.fixed = this.physics.addFixture(this.at,this.half,this.angle);
     this.fixed.setCollisionGroups(PROP_FIXTURE_GROUPS);
+    const pose=saved.get(this.physics)?.get(this.key);
+    if(this.free&&pose?.orientation&&pose.pivot){
+      this.fixed.setRotation(pose.orientation);return;
+    }
     if(this.tip&&trials.props!=='now')this.fit(this.fixed);
   }
   get sliding() { return this.previousSpeed >= .08; }
@@ -78,7 +82,7 @@ export class SceneBody {
       this.body.setEnabledTranslations(true,true,true,false);
       this.body.setEnabledRotations(true,true,true,false);
       this.body.setGravityScale(1,false);
-      this.body.setRotation({x:Math.sin(this.tip/2)*q.w,y:q.y*Math.cos(this.tip/2),z:-q.y*Math.sin(this.tip/2),w:q.w*Math.cos(this.tip/2)},false);
+      this.body.setRotation(saved.get(this.physics)?.get(this.key)?.orientation??{x:Math.sin(this.tip/2)*q.w,y:q.y*Math.cos(this.tip/2),z:-q.y*Math.sin(this.tip/2),w:q.w*Math.cos(this.tip/2)},false);
     }
     const hit=world.createCollider(ColliderDesc.cuboid(h.x,h.y+BELOW_ROAD_M/2,h.z).setTranslation(0,-BELOW_ROAD_M/2,0).setCollisionGroups(PROP_RESTING_GROUPS).setMass(this.mass).setFriction(.45).setRestitution(.05),this.body);
     if(this.free){
@@ -149,6 +153,14 @@ export class SceneBody {
     const yaw = this.angle-this.heading;
     displaced.set(this.item,{x:this.at.x-this.start.x,y:this.at.y-this.start.y,z:this.at.z-this.start.z,yaw,crush:this.crush,tip:this.tip,lift:this.lift});
     if(trials.props!=='now'){
+      if(this.free){
+        const d=displaced.get(this.item)!;
+        const a=Math.cos(this.heading/2),r=-Math.sin(this.heading/2);
+        const x=q.x*a-q.z*r,y=q.y*a+q.w*r,z=q.z*a+q.x*r,w=q.w*a-q.y*r;
+        d.matrix=[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y),2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x),2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)];
+        d.orientation={x:q.x,y:q.y,z:q.z,w:q.w};
+        d.pivot=trials.props==='c'&&(this.item.model.kind==='sign'||this.item.model.kind==='signal')?0:this.half.y;
+      }
       let records=saved.get(this.physics);
       if(!records)saved.set(this.physics,records=new Map());
       records.set(this.key,displaced.get(this.item)!);
