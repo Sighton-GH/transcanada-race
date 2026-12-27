@@ -1,0 +1,13 @@
+export const choices = {
+  water:{default:'now',now:'Terrain corners',a:'Adaptive outline grid',b:'Distance ribbons for narrow channels and polygon fills',c:'Insert bank vertices before terrain clipping'},
+} as const;
+export function selectPack4(query:string){
+  const out={} as Record<keyof typeof choices,string>;
+  const args=new URLSearchParams(query).get('try')?.split(',')??[];
+  for(const key of Object.keys(choices) as (keyof typeof choices)[]){
+    const v=args.find(s=>s.startsWith(key+':'))?.slice(key.length+1);
+    out[key]=v && /^(now|[a-z])$/.test(v)&&Object.hasOwn(choices[key],v)?v:choices[key].default;
+  }
+  return out;
+}
+export const pack4=selectPack4(globalThis.location?.search??'');
