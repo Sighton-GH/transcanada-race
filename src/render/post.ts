@@ -1,6 +1,6 @@
 import {trials} from '../trials/pack-1'
 import {RoadHistory} from './road-history'
-import {currentShare} from './history-weight'
+import {currentShare,particleResponse} from './history-weight'
 import {TAARenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline'
 import {isMobileDevice} from '../app/device'
 import {DefaultRenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
@@ -71,10 +71,11 @@ export class PostEffects {
  }
  private previous:Camera|null=null
  private x=0;private y=0;private z=0;private fov=0
- beginFrame(dt:number){
+ beginFrame(dt:number,rain=0,sprayers=0){
   const camera=this.scene.activeCamera
   if(!camera||!this.temporal||trials.sharp!=='b')return
   const p=camera.position
+  if(this.temporal instanceof RoadHistory)this.temporal.particles=particleResponse(rain,sprayers)
   this.temporal.factor=currentShare((p.x-this.x)**2+(p.y-this.y)**2+(p.z-this.z)**2,dt,
     this.previous!==camera||Math.abs(camera.fov-this.fov)>.03)
   this.previous=camera;this.x=p.x;this.y=p.y;this.z=p.z;this.fov=camera.fov

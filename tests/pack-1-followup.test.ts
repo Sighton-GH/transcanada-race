@@ -46,3 +46,10 @@ it('the sparse path has card coverage at every quality level',async()=>{
   expect(VERGE_LEVELS.every(t=>t.reachM>0&&t.perM2>0)).toBe(true)
  }finally{vi.unstubAllGlobals();vi.resetModules()}
 })
+
+import {particleResponse} from '../src/render/history-weight'
+it('increases rejection for spray without changing dry frames',()=>{
+ expect(particleResponse(0,0)).toBe(0)
+ expect(particleResponse(0,2)).toBeGreaterThan(0)
+ expect(particleResponse(.8,4)).toBe(1)
+})

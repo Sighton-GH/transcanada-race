@@ -17,6 +17,7 @@ var previousSampler: texture_2d<f32>;
 var previousSamplerSampler: sampler;
 var motionSampler: texture_2d<f32>;
 uniform currentWeight: f32;
+uniform particles: f32;
 @fragment
 fn main(input: FragmentInputs)->FragmentOutputs {
  let uv=input.vUV;
@@ -41,7 +42,8 @@ fn main(input: FragmentInputs)->FragmentOutputs {
  let sigma=sqrt(max(square/9.-mean*mean,vec3f(0.)));
  let history=clamp(old.rgb,max(low,mean-sigma*1.25),min(high,mean+sigma*1.25));
  let reactive=length(history-old.rgb)/(.04+length(now.rgb));
- let weight=clamp(uniforms.currentWeight+.42*reactive+min(.4,length(velocity)*6.),0.,1.);
+ let transient=smoothstep(.045,.28,length(now.rgb-old.rgb));
+ let weight=clamp(uniforms.particles*transient*.72+uniforms.currentWeight+.42*reactive+min(.4,length(velocity)*6.),0.,1.);
  let sharp=clamp(now.rgb+.18*(now.rgb-mean),low,high);
  let valid=all(oldUV>=vec2f(0.))&&all(oldUV<=vec2f(1.))&&uniforms.currentWeight<1.;
  fragmentOutputs.color=vec4f(select(sharp,mix(history,sharp,weight),valid),now.a);
@@ -49,6 +51,7 @@ fn main(input: FragmentInputs)->FragmentOutputs {
 
 export class RoadHistory {
  factor=1
+ particles=0
  private readonly resolve:PostProcess
  private readonly present:PassPostProcess
  private readonly jitter:ThinTAAPostProcess
@@ -65,7 +68,7 @@ export class RoadHistory {
   this.allocate()
   const pass=this.resolve=new PostProcess('road-resolve','roadResolve',{
    engine,size:1,textureType:2,samplingMode:2,shaderLanguage:ShaderLanguage.WGSL,
-   uniforms:['currentWeight'],samplers:['previousSampler','motionSampler']
+   uniforms:['currentWeight','particles'],samplers:['previousSampler','motionSampler']
   })
   pass._prePassEffectConfiguration={name:'road-motion',enabled:true,texturesRequired:[11]}
   this.present=new PassPostProcess('road-present',1,null,2,engine)
@@ -86,6 +89,7 @@ export class RoadHistory {
    else effect._bindTexture('motionSampler',this.back.texture)
    effect._bindTexture('previousSampler',this.back.texture)
    effect.setFloat('currentWeight',this.valid&&motion?this.factor:1)
+   effect.setFloat('particles',this.particles)
   })
   pass.onAfterRenderObservable.add(()=>{
    const last=this.back;this.back=this.front;this.front=last;this.valid=true
