@@ -1,0 +1,11 @@
+# Adding a highway leg
+
+Register the package in tools/legs/highway-1-legs.json with its world directory and served path. Regenerate the race leg index, road links, land cells, roadside and water data together. Confirm the package appears in loadRaceWorld.
+
+Run `npm run audit:map -- --leg <route-id>` then `npm run audit:map`. For a global kilometre range use `-- --from 440 --to 470`. Archive audit-map.json outside the checkout. Every finding fails the command, including existing faults.
+
+* Grade exceeds 12% or changes faster than two percentage points per five metres. Inspect the constrained profile and both approach anchors.
+* Missing wing or isolated deck means the span or footing needs review against the lower route. Inspect both edges before extending a span.
+* Overlap means a majority of one source footprint appears inside another. Compare source IDs before regenerating the roadside.
+
+Add further checks to inspect(section) in scripts/audit-map.mjs. Report local metres and signed lateral distance. Verify water, wires, object support and triangle intersections separately until those checks are integrated.
