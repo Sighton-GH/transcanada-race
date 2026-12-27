@@ -5,7 +5,7 @@ import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 const base='public/art/ktx2/'
-const dependencies=['babylon.ktx2Decoder.js','uastc_astc.wasm','uastc_bc7.wasm','uastc_rgba8_unorm.wasm','uastc_rgba8_srgb.wasm','msc_basis_transcoder.js','msc_basis_transcoder.wasm']
+const dependencies=['encoder/basis_encoder.js','encoder/basis_encoder.bin','encoder/pack-worker.js','babylon.ktx2Decoder.js','uastc_astc.wasm','uastc_bc7.wasm','uastc_rgba8_unorm.wasm','uastc_rgba8_srgb.wasm','msc_basis_transcoder.js','msc_basis_transcoder.wasm']
 let remaining=3000000-dependencies.reduce((sum,name)=>sum+statSync(base+name).size,0)
 const dir=mkdtempSync(join(tmpdir(),'road-art-')),input=join(dir,'source.png'),output=join(dir,'packed.ktx2')
 const urls=[]
