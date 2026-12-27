@@ -1,3 +1,4 @@
+import { roadsideMemorials } from './land-notices';
 import { frontage, homeStyle } from './land-homes';
 import { landmarkRoofs } from './land-landmarks';
 import { roadsideStops } from './land-stops';
@@ -269,6 +270,7 @@ export function buildThings(input: ThingsInput): LandThings {
   frontage(input, out);
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps);
+  if (input.route) roadsideMemorials(input, out);
   input.own?.(out);
   return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), rails, animals: placeAnimals(input, ground) };
 }
