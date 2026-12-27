@@ -15,8 +15,9 @@ import {imageProcessingFunctions} from '@babylonjs/core/Shaders/ShadersInclude/i
 import {imageProcessingFunctionsWGSL} from '@babylonjs/core/ShadersWGSL/ShadersInclude/imageProcessingFunctions';
 import {toGlsl,toWgsl} from './shader-dialect';
 
-/** Display value over the square root s of the light: s(s+a)/(s(s+b)+c). */
-export const FILM_CURVE=[.2323,.0518,.4915] as const;
+/** Keep middle grey at 99/255. Sharing the numerator with the denominator makes
+ * the curve approach white smoothly, preserving texture above the old cutoff of 7.4. */
+export const FILM_CURVE=[.122,.345] as const;
 /** Strength taken from full greens, given to every colour, and how much deeper the shade is than the light over the middle. */
 export const LEAF_CALM=.18,FILM_RICH=.12,FILM_DEPTH=.3;
 const n=(v:number)=>v.toFixed(4);
@@ -25,12 +26,13 @@ vec3 slFilm(vec3 light){
  float grey=dot(light,vec3(.2126,.7152,.0722));float most=max(light.y,.0001);
  float leaf=smoothstep(-.3,.1,(light.y-light.x)/most)*smoothstep(.3,.9,(light.y-light.z)/most);
  vec3 s=sqrt(max(mix(light,vec3(grey),${n(LEAF_CALM)}*leaf-${n(FILM_RICH)}),vec3(0.)));
- vec3 seen=min((s*(s+vec3(${n(FILM_CURVE[0])})))/(s*(s+vec3(${n(FILM_CURVE[1])}))+vec3(${n(FILM_CURVE[2])})),vec3(1.));
+ vec3 signal=s*(s+vec3(${n(FILM_CURVE[0])}));
+ vec3 seen=signal/(signal+vec3(${n(FILM_CURVE[1])}));
  return mix(seen,seen*seen*(3.-2.*seen),${n(FILM_DEPTH)});
 }
 `;
 /** The same sum outside a shader, 0 to 1, for one grey value (tests, and colours the page draws itself). */
-export function filmTone(light:number):number{const s=Math.sqrt(Math.max(0,light));const y=Math.min(1,s*(s+FILM_CURVE[0])/(s*(s+FILM_CURVE[1])+FILM_CURVE[2]));return y+(y*y*(3-2*y)-y)*FILM_DEPTH;}
+export function filmTone(light:number):number{const s=Math.sqrt(Math.max(0,light));const signal=s*(s+FILM_CURVE[0]),y=signal/(signal+FILM_CURVE[1]);return y+(y*y*(3-2*y)-y)*FILM_DEPTH;}
 
 /** The include with our curve in place of the ACES one. The curve already gives display values, so the step to them is left out. */
 export function filmInclude(source:string,wgsl:boolean):string{
