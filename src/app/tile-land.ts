@@ -122,13 +122,13 @@ const LEVEL_FROM_M = .9;
  * that run out into the hillside. The road's own ground and the edges of the tile stay as they are.
  */
 export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, osm: OsmRoadside, interval: readonly [number, number], pavement?: { mesh: SurfaceMesh; anchor: Vec3 }): number {
-  const sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { positions } = terrain.mesh, pads: { ring: { x: number; z: number }[]; level: number; reach: number; x0: number; z0: number; x1: number; z1: number }[] = [];
+  const sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { positions } = terrain.mesh, pads: { lot:boolean; ring: { x: number; z: number }[]; level: number; reach: number; x0: number; z0: number; x1: number; z1: number }[] = [];
   for (const building of osm.buildingsIn(interval[0], interval[1])) {
     const ring = footprintOf(route, building).map(p => ({ x: p.x - anchor.x, z: p.z - anchor.z }));
     let low = Infinity, high = -Infinity; for (const p of ring) { const y = sampler.sampleHeight(p.x, p.z); if (y === undefined) { low = NaN; break; } low = Math.min(low, y); high = Math.max(high, y); }
     if (!(high - low > LEVEL_FROM_M) || high - low > 16) continue;
     // Banks as steep as grass stands on: about one in two.
-    const reach = 3 + (high - low) * 1.1, xs = ring.map(p => p.x), zs = ring.map(p => p.z); pads.push({ ring, level: (low + high) / 2, reach, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach });
+    const lot=isPavedLot(building), reach = (lot?28:3) + (high - low) * 1.1, xs = ring.map(p => p.x), zs = ring.map(p => p.z); pads.push({ lot,ring, level: (low + high) / 2, reach, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach });
   }
   if (!pads.length) return 0;
   const cells = new Map<string, typeof pads>(), size = 64; for (const pad of pads) for (let a = Math.floor(pad.x0 / size); a <= Math.floor(pad.x1 / size); a++) for (let b = Math.floor(pad.z0 / size); b <= Math.floor(pad.z1 / size); b++) { const list = cells.get(`${a},${b}`); if (list) list.push(pad); else cells.set(`${a},${b}`, [pad]); }
@@ -137,7 +137,7 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
   for (let i = 0; i < positions.length; i += 3) {
     const x = positions[i]!, z = positions[i + 2]!, here = cells.get(`${Math.floor(x / size)},${Math.floor(z / size)}`); if (!here) continue;
     let most = 0, sum = 0, levels = 0;
-    for (const pad of here) { if (x < pad.x0 || x > pad.x1 || z < pad.z0 || z > pad.z1) continue; const away = insideRing(pad.ring, x, z) ? 0 : ringDistance(pad.ring, x, z), share = Math.min(1, Math.max(0, 1 - (away - 2) / (pad.reach - 2))); if (share > 0) { most = Math.max(most, share); sum += share * share; levels += share * share * pad.level; } }
+    for (const pad of here) { if (x < pad.x0 || x > pad.x1 || z < pad.z0 || z > pad.z1) continue; const away = insideRing(pad.ring, x, z) ? 0 : ringDistance(pad.ring, x, z), share = Math.min(1, Math.max(0, 1 - (away - (pad.lot?24:2)) / (pad.reach - (pad.lot?24:2)))); if (share > 0) { most = Math.max(most, share); sum += share * share; levels += share * share * pad.level; } }
     if (!most) continue;
     const { beyond, chainage, lateral } = near(x + anchor.x, z + anchor.z);
     // Ramps, crossroads and fuel stations keep the ground that was graded for them.
@@ -447,4 +447,9 @@ export function stopOpenings(route: WorldRoute, bounds: ReturnType<typeof bounds
     }
   }
   return spans;
+}
+
+export function isPavedLot(b:{land?:string;use?:string}){
+  return /^(commercial|industrial|parking|retail|warehouse|supermarket|mall|shop)$/.test(b.land??'')||
+    /^(commercial|industrial|parking|retail|warehouse|supermarket|mall|shop)$/.test(b.use??'');
 }
