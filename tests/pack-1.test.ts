@@ -82,3 +82,12 @@ for(const section of RACE_SECTIONS)it('retains packed sky colours at section ori
  expect(part?.skyBaked).toBe(true)
  expect(part?.colors.length).toBe(12)
 })
+import {Canopy,casterCoverage} from '../src/render/canopy'
+it('shades across negative cell boundaries',()=>{
+ const canopy=new Canopy([{x:-1,z:0,heightM:16}])
+ expect(canopy.visibility(1,0)).toBeLessThan(1)
+ expect(canopy.visibility(32,0)).toBe(1)
+})
+it('eases caster coverage independently of slice',()=>{
+ expect(casterCoverage(80,80)).toBe(0);expect(casterCoverage(70,80)).toBe(.5)
+})
