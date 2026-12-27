@@ -28,19 +28,19 @@ export type SurfaceKind='road'|'land'|'stone'|'concrete'|'barrier';
  * is (its tone on far hillsides), and the colour of its rock. One set for all ground in view: which part of it shows at a
  * point is decided there, by slope and noise, so grass, scree and rock run into each other and not along triangles.
  */
-export interface LandRegion {readonly straw:number;readonly litter:number;readonly forest:number;readonly rock:readonly [number,number,number]}
+export interface LandRegion {readonly bedding?:number;readonly straw:number;readonly litter:number;readonly forest:number;readonly rock:readonly [number,number,number]}
 const ZONE_LAND:Readonly<Record<ForestZone,LandRegion>>={
  coast:{straw:.32,litter:.35,forest:1,rock:[.9,.9,.88]},'mountain-hemlock':{straw:.4,litter:.4,forest:.9,rock:[.95,.95,.95]},canyon:{straw:.42,litter:.45,forest:.9,rock:[.82,.79,.74]},
  grassland:{straw:1,litter:0,forest:0,rock:[1.12,.88,.64]},ponderosa:{straw:.92,litter:.08,forest:.22,rock:[1.05,.86,.66]},'douglas-fir':{straw:.72,litter:.25,forest:.75,rock:[.95,.85,.72]},
- 'cedar-hemlock':{straw:.34,litter:.55,forest:1,rock:[.72,.72,.73]},'spruce-fir':{straw:.42,litter:.45,forest:.85,rock:[.82,.83,.85]},montane:{straw:.52,litter:.4,forest:.85,rock:[1.3,1.28,1.22]}};
+ 'cedar-hemlock':{straw:.34,litter:.55,forest:1,rock:[.72,.72,.73]},'spruce-fir':{bedding:.45,straw:.42,litter:.45,forest:.85,rock:[.82,.83,.85]},montane:{bedding:1,straw:.52,litter:.4,forest:.85,rock:[1.3,1.28,1.22]}};
 export function landRegion(place:ForestPlace):LandRegion{
- const zones=forestZones(place);let straw=0,litter=0,forest=0,r=0,g=0,b=0;
+ const zones=forestZones(place);let bedding=0,straw=0,litter=0,forest=0,r=0,g=0,b=0;
  for(const key in zones){
   const zone=key as ForestZone,share=zones[zone]!,l=ZONE_LAND[zone];
   if(share===1)return l;
-  straw+=l.straw*share;litter+=l.litter*share;forest+=l.forest*share;r+=l.rock[0]*share;g+=l.rock[1]*share;b+=l.rock[2]*share;
+  bedding+=(l.bedding??0)*share;straw+=l.straw*share;litter+=l.litter*share;forest+=l.forest*share;r+=l.rock[0]*share;g+=l.rock[1]*share;b+=l.rock[2]*share;
  }
- return {straw,litter,forest,rock:[r,g,b]};
+ return {bedding,straw,litter,forest,rock:[r,g,b]};
 }
 /** The season's part, 0..1 each: straw added (or taken away), and leaves lying about. */
 export interface GroundSeason {readonly straw:number;readonly leaves:number}
@@ -162,8 +162,9 @@ export const LAND_LOOK=`
  // Rock and scree by slope, ragged at the edge. Where it is wet enough for forest, soil and trees hold on to steeper ground.
  float lean=1.-abs(dot(n,lookUp.xyz))-lookNature.w*.075-lookNature.y*.03;float steep=lean+(lump.y-.5)*.15+(small.x-.5)*.12+(tuft.y-.5)*.07+(wide.x-.5)*.06;
  vec3 world=vec3(place.x,-slAt.y,place.y);
- vec3 wall=world/8.;vec3 wallX=dFdx(wall);vec3 wallY=dFdy(wall);
- vec3 cliff=world/37.;vec3 cliffX=dFdx(cliff);vec3 cliffY=dFdy(cliff);
+ // Offset the fine scan with the slower terrain fields, keeping the gradients continuous.
+ vec3 wall=(world+(lump.xyz-vec3(.5))*2.4)/8.;vec3 wallX=dFdx(wall);vec3 wallY=dFdy(wall);
+ vec3 cliff=(world+(wide.yzx-vec3(.5))*13.)/37.;vec3 cliffX=dFdx(cliff);vec3 cliffY=dFdy(cliff);
  vec3 face=vec3(0.);float mass=.18+.64*(lump.z*.45+wide.z*.55);
  // A face can affect either the colour or the height. Keep both projections until their respective blends reach zero.
  if(steep>.185||(lean>.14&&away<60.)){
@@ -183,11 +184,16 @@ export const LAND_LOOK=`
   vec3 scree=slToLinear(chips)*lookRock3.xyz*(.55+.7*small.y);
   lkAlbedo=mix(lkAlbedo,scree*.85,loose*(1.-canopy*.8));
  }
- vec2 bed=vec2((world.x+world.z)/190.,slAt.y/64.);vec2 bedX=dFdx(bed);vec2 bedY=dFdy(bed);
+ vec2 bed=vec2((world.x+world.z)/190.,(slAt.y+6.*wide.x+1.4*lump.y)/mix(71.,23.,lookRock3.w));vec2 bedX=dFdx(bed);vec2 bedY=dFdy(bed);
  vec2 vein=vec2((world.x-world.z)/47.,slAt.y/210.);vec2 veinX=dFdx(vein);vec2 veinY=dFdy(vein);
  if(bare>0.){
   float layer=tex2Grad(lookNoise,bed,bedX,bedY).x;float pillar=tex2Grad(lookNoise,vein,veinX,veinY).y;
-  vec3 stone=slToLinear(mix(vec3(.545),face,mix(.1,1.,close)))*lookRock3.xyz*(.25+1.2*mass)*(.5+.55*layer+.5*pillar);vec3 moss=mix(stone,vec3(.055,.07,.024),smoothstep(.5,.75,small.y*.5+lump.x*.5)*(1.-lookNature.x)*.75*(1.-smoothstep(.1,.5,steep-.2)));
+  // Jointed granite gives way to strata in the Rockies. Rain stains run down the joints.
+  float seam=1.-smoothstep(.012,.081,abs(mix(pillar,layer,lookRock3.w)-.42));
+  float ledge=smoothstep(.43,.55,layer)*lookRock3.w;
+  float stain=smoothstep(.49,.78,pillar)*(.3+.7*lump.x);
+  mass=clamp(mass+.14*ledge-.17*seam,.05,1.);
+  vec3 stone=slToLinear(mix(vec3(.51),face,mix(.27,1.,close)))*mix(vec3(1.),vec3(.62,.55,.47),stain)*lookRock3.xyz*(.25+1.2*mass)*(.5+.55*layer+.5*pillar);vec3 moss=mix(stone,vec3(.055,.07,.024),smoothstep(.5,.75,small.y*.5+lump.x*.5)*(1.-lookNature.x)*.75*(1.-smoothstep(.1,.5,steep-.2)));
   lkAlbedo=mix(lkAlbedo,moss,bare);lkRough=mix(lkRough,.9,bare);
  }
  // A slope is never one plane: hummocks, hollows and old slides turn it a little to and from the light, so no edge of the ground's grid shows.
@@ -310,7 +316,7 @@ float lane=floor((at.x-1.82)/3.7);float inLane=fract((at.x-1.82)/3.7)*3.7-1.85;f
  tone=mix(tone,vec3(.3,.16,.05),lookNature.z*smoothstep(.45,.75,lump.w)*.4);
  vec3 spread=fwidth(slAt);float grain=max(spread.x,max(spread.y,spread.z));
  vec3 stone=lookRock3.xyz*(.5+.9*lump.x)*.27;if(bare>.02){vec2 face=place;if(abs(n.x)>abs(n.z)){if(abs(n.x)>.45){face=vec2(place.y,-slAt.y);}}else{if(abs(n.z)>.45){face=vec2(place.x,-slAt.y);}}
-  vec3 rock=tex2Lod(lookRock,face/11.,clamp(log2(max(1.,grain*1024./11.)),0.,7.)).xyz;stone=rock*rock*lookRock3.xyz*(.5+.9*lump.x);}
+  vec3 rock=tex2Lod(lookRock,face/11.,clamp(log2(max(1.,grain*1024./11.)),0.,7.)).xyz;stone=rock*rock*lookRock3.xyz*(.38+.83*lump.x+.17*lump.y);}
  float canopy=lookNature.w*smoothstep(260.,620.,away);tone=mix(tone,vec3(.03,.045,.019)*(.45+1.1*lump.x),canopy);
  lkAlbedo=mix(tone,stone,bare);lkRough=.95;lkFlat=1.;lkHeight=0.;lkWild=bare;float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.62,wet);
 }
@@ -374,7 +380,7 @@ class SurfacePlugin extends MaterialPluginBase {
   if(this.kind==='land'){
    if(fresh||region!==this.region||season!==this.season){
     u.updateFloat4('lookNature',Math.min(1,Math.max(0,region.straw+season.straw)),region.litter,season.leaves*(1-region.straw*.6),region.forest);
-    if(fresh||region!==this.region)u.updateFloat4('lookRock3',region.rock[0],region.rock[1],region.rock[2],0);
+    if(fresh||region!==this.region)u.updateFloat4('lookRock3',region.rock[0],region.rock[1],region.rock[2],region.bedding??0);
     this.region=region;this.season=season;
    }
    if(fresh||up.x!==this.upX||up.y!==this.upY||up.z!==this.upZ){
