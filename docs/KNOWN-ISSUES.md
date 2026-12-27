@@ -2,6 +2,12 @@
 
 **PRE-RELEASE. No owner waiver exists.** Every issue below remains OPEN or BLOCKED. Source fixes or partial test successes do not close issues without the original reproduction and passing exact-candidate proof. A capability blocker is explicit rather than represented as passing acceptance.
 
+## Speed checkpoint, 27 December 2026
+
+At `0a34e22`, the Extreme km 60 drive with `cam=5 check=1` reported missing grass 20 m ahead. The checker uses six columns per row and the existing verge layout has ten. Verify the row indexing using the production constants, retain all checks and test the median and both shoulders at speed. Two shader modules and one pipeline also appeared during the drive. Trace the reported `forest-close` draw in the side mirror and cover the missing layout in the pre-drive rehearsal. Then repeat the drive check. Terrain staging, markings, vegetation and some other work still exceed 4 ms on the test host.
+
+The untouched start failed two tests in `tests/drawn-game.test.ts` after the garage case timed out. Run the file and the full verification suite alone before accepting the candidate. No target hardware, complete speed matrix, appearance pass or release sign-off yet.
+
 ## Land follow-up at a6ddb70
 
 Extreme CPU frame time regressed on the null backend. Profile visual updates and drawing before claiming recovery. Recheck texture residency and shore edges on native hardware. See [the bank list and measurements](LAND-RESULTS.md) for all 23 crest samples and open gameplay evidence.
