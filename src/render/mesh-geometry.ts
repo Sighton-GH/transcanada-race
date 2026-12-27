@@ -103,9 +103,41 @@ export const SOLID_SURFACE_KINDS:ReadonlySet<string>=new Set(['barrier','rail','
 /** Only steel has thin members: gravel counts its texture in ground metres, which are just as far below nought in the west of a section.
  * Render partitions of a streamed surface of this kind: ground faces up, structures keep their faces. */
 export function partitionStreamedSurface(kind:string,positions:ArrayLike<number>,sourceIndices:ArrayLike<number>,uvs:ArrayLike<number>,colors:readonly number[]=[],normals?:readonly number[]):PartitionLists[] {
- return SOLID_SURFACE_KINDS.has(kind)?partitionSolidSurface(positions,sourceIndices,uvs,colors,undefined,kind==='rail'):partitionSurface(positions,sourceIndices,uvs,colors,undefined,normals);
+ if(!SOLID_SURFACE_KINDS.has(kind))return partitionSurface(positions,sourceIndices,uvs,colors,undefined,normals);
+ if(kind!=='structure'&&kind!=='rail')return partitionSolidSurface(positions,sourceIndices,uvs,colors);
+ const indices=visualIndices(sourceIndices);
+ return groupPartitions(positions,indices,flatSurfaceNormals(positions,indices),uvs,colors,SURFACE_PARTITION_METRES,kind==='rail',true);
 }
-function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number,thin=false):PartitionLists[] {
+
+/** A bridge often crosses the local grid origin. Its small pieces can then
+ * require four draws even when they all fit inside one culling cell. Limit
+ * both the final bounds and the work submitted behind the camera. */
+function batchStructureParts(parts:PartitionLists[]):PartitionLists[] {
+ if(parts.length<2)return parts;
+ const batches:{part:PartitionLists;thin:boolean;x0:number;x1:number;z0:number;z1:number}[]=[];
+ for(const part of parts){
+  const thin=part.key.startsWith(THIN_PARTITION);
+  let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
+  for(let i=0;i<part.positions.length;i+=3){
+   const x=part.positions[i]!,z=part.positions[i+2]!;
+   x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);
+  }
+  const group=batches.find(b=>b.thin===thin && b.part.indices.length+part.indices.length<=4096*3
+   && Math.max(x1,b.x1)-Math.min(x0,b.x0)<=SURFACE_PARTITION_METRES
+   && Math.max(z1,b.z1)-Math.min(z0,b.z0)<=SURFACE_PARTITION_METRES);
+  if(!group){batches.push({part,thin,x0,x1,z0,z1});continue;}
+  group.x0=Math.min(x0,group.x0);group.x1=Math.max(x1,group.x1);
+  group.z0=Math.min(z0,group.z0);group.z1=Math.max(z1,group.z1);
+  appendPartition(group.part,part);
+ }
+ return batches.map(b=>b.part);
+}
+function appendPartition(into:PartitionLists,part:PartitionLists):void {
+ const first=into.positions.length/3;
+ for(const list of ['positions','normals','uvs','colors'] as const)for(const value of part[list])into[list].push(value);
+ for(const index of part.indices)into.indices.push(index+first);
+}
+function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],normals:readonly number[],uvs:ArrayLike<number>,colors:readonly number[],sizeM:number,thin=false,structure=false):PartitionLists[] {
  const groups=new Map<string,{mesh:PartitionLists;vertices:Map<number,number>}>();
  for(let i=0;i<indices.length;i+=3){
   const a=indices[i]!,b=indices[i+1]!,c=indices[i+2]!;
@@ -122,7 +154,8 @@ function groupPartitions(positions:ArrayLike<number>,indices:readonly number[],n
    group.mesh.indices.push(local);
   }
  }
- return joinSmallPartitions([...groups.values()].map(group=>group.mesh));
+ const parts=[...groups.values()].map(group=>group.mesh);
+ return structure?batchStructureParts(parts):joinSmallPartitions(parts);
 }
 /** A part of fewer triangles than this costs more to send as a draw of its own than it saves by being left out when out of sight. */
 export const SMALL_PARTITION_TRIANGLES=700;
@@ -139,9 +172,7 @@ function joinSmallPartitions(parts:PartitionLists[]):PartitionLists[] {
   for(const part of parts){
    if(part.indices.length/3>=SMALL_PARTITION_TRIANGLES){kept.push(part);continue;}
    const at=place(part,step),into=small.get(at);if(!into){small.set(at,part);kept.push(part);continue;}
-   const first=into.positions.length/3;
-   for(const list of ['positions','normals','uvs','colors'] as const)for(const value of part[list])into[list].push(value);
-   for(const index of part.indices)into.indices.push(index+first);
+   appendPartition(into,part);
    if(into.indices.length/3>=SMALL_PARTITION_TRIANGLES)small.delete(at);
   }
   parts=kept;
