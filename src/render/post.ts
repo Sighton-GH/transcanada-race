@@ -41,7 +41,7 @@ export class PostEffects {
   const eligible=this.desktop&&this.scene.getEngine().isWebGPU&&detail>0&&level>0
   const changed=eligible!==this.eligible;this.eligible=eligible
   if(eligible&&(trials.sharp==='a'||trials.sharp==='b'))samples=1
-  const pairs=level>0&&this.scene.getEngine().getCaps().textureHalfFloatRender?SHADE_PAIRS[Math.max(0,Math.min(SHADE_PAIRS.length-1,Math.round(detail)))]!:0;if(this.shade&&pairs)this.shade.pairs=pairs;
+  const pairs=trials.light==='c'&&detail>=3&&level>0&&this.scene.getEngine().getCaps().textureHalfFloatRender?Math.min(16,4+detail*2):level>0&&this.scene.getEngine().getCaps().textureHalfFloatRender?SHADE_PAIRS[Math.max(0,Math.min(SHADE_PAIRS.length-1,Math.round(detail)))]!:0;if(this.shade&&pairs)this.shade.pairs=pairs;
   if(!changed&&level===this.level&&samples===this.samples&&!pairs===!this.pairs){this.pairs=pairs;return;}this.pairs=pairs;this.temporal?.dispose();this.temporal=null;this.level=level;this.samples=samples;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;this.shade?.dispose();this.shade=null;const light=SceneLight.find(this.scene);if(light)light.distances=pairs?DISTANCE_SCALE:0;
   if(level<=0){applyGrade(this.scene);this.applyScale();return;}
   // The shade reads the scene itself, so it comes first and does the multisampling.
