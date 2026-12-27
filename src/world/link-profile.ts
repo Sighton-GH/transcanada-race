@@ -17,7 +17,7 @@ export function profileFaults(rows:readonly Row[]) {
 // Project each violated linear inequality onto its boundary. Fixed stations
 // have zero mobility, so clearance and junction anchors never drift.
 export function fitProfile(rows:readonly Row[], target:number[], fixed:boolean[], mode:string) {
-  const n=rows.length, y=rows.map((r,i)=>fixed[i]?r.y:target[i]);
+  const n=rows.length, y=rows.map((r,i)=>fixed[i]||mode==="c"?r.y:target[i]);
   const constraints:{ids:number[];weights:number[];limit:number;norm:number}[]=[];
   function add(ids:number[],weights:number[],limit:number){
     const norm=ids.reduce((s,k,j)=>s+(fixed[k]?0:weights[j]**2),0);
