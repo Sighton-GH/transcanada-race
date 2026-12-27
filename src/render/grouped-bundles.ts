@@ -83,12 +83,24 @@ export class BundleGroups {
   return !!other&&first.format===other.format&&(this.material?
     !!first.mesh.material&&first.mesh.material===other.mesh.material:first.tile===other.tile)
  }
+ // A tile or material may recur after intervening static draws. Replay the
+ // entire span in original order, including the intervening commands. Never
+ // cross a dynamic draw, a descriptor change or the current render item.
+ private span(batch:Bundle[],start:number,first:RecordItem){
+  let end=start+1
+  for(let cursor=end;cursor<batch.length&&cursor<end+12;cursor++){
+   const record=this.records.get(batch[cursor])
+   if(!record||record.format!==first.format)break
+   if(this.match(first,record))end=cursor+1
+  }
+  return end
+ }
  private fold(batch:Bundle[]){
   let write=0
   for(let i=0;i<batch.length;){
    const start=i,first=batch[i++],item=this.records.get(first)
    if(!item){batch[write++]=first;continue}
-   while(i<batch.length&&this.match(item,this.records.get(batch[i])))i++
+   i=this.span(batch,start,item)
    if(i===start+1){batch[write++]=first;continue}
    let cached=this.cache.get(first)
    if(cached?.parts.length!==i-start)cached=undefined
