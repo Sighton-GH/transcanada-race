@@ -411,6 +411,7 @@ export class WorldActorManager {
           const dx=v.position.x-w.position.x,dz=v.position.z-w.position.z;
           const span=Math.hypot(dx,dz),slack=(getVehicleDefinition(v.definitionId).lengthM+getVehicleDefinition(w.definitionId).lengthM)*.5+1.5;
           if(span<slack+11&&Math.abs(v.position.y-w.position.y)<3&&Math.abs(v.speedMps)<3)actor.crew.hooked=true;
+          if(job.incident.anchor)actor.crew.hooked=false;
           if(actor.crew.hooked&&span<slack+16){
             actor.targetSpeedMps=4;
             actor.emergencyLights=true;
@@ -439,7 +440,7 @@ export class WorldActorManager {
         const space=clearance(offset,actor.direction,def.widthM,def.lengthM,v.heading-road.heading,centre);
         const hooked=state.ground.some(a=>a.crew?.hooked&&a.crew.job===actor.id);
         actor.emergencyLights=true;
-        incident.clear=space>=0&&Math.abs(v.speedMps)<1&&(hooked||!!incident.anchor||age>22);
+        incident.clear=space>=0&&Math.hypot(v.speedMps,v.lateralSpeedMps)<1&&(hooked||!!incident.anchor||age>22);
         if(incident.clear){
           actor.targetSpeedMps=0;
           if(separation>this.options.visibleRadiusM){
@@ -453,7 +454,7 @@ export class WorldActorManager {
           const anchor=incident.anchor??={x:0,y:0,z:0};
           anchor.x=road.x+c*reach;anchor.z=road.z-sn*reach;anchor.y=v.position.y;
           actor.targetSpeedMps=0;
-          if(!this.coordinator.physics.pullToShoulder(actor.id,anchor)&&separation>this.options.visibleRadiusM){
+          if(!this.coordinator.physics.pullToShoulder(actor.id,anchor)&&!this.coordinator.states.has(actor.id)){
             // Far simulation has no rigid body. Progress along the same cable.
             const step=Math.min(1.5*VEHICLE_FIXED_DT,Math.abs(reach-offset))*actor.direction;
             v.position.x+=c*step;v.position.z-=sn*step;actor.laneOffsetM=offset+step;
@@ -466,7 +467,7 @@ export class WorldActorManager {
         if(state.elapsedS>=incident.next){
           incident.next=state.elapsedS+2;
           const attempt=Math.floor(age/2);
-          const approach=attempt%2?this.lanes(context.routeMetadata).find(l=>l.direction===-actor.direction&&this.laneAvailable(l,actor.progressM))??lane:lane;
+          const approach=attempt%2&&this.route.twoWayAt(actor.progressM)?this.lanes(context.routeMetadata).find(l=>l.direction===-actor.direction&&this.laneAvailable(l,actor.progressM))??lane:lane;
           const source=approach?approachStation(actor.progressM,approach.direction,this.options.spawnRadiusM,attempt):0;
           if(approach&&source>10&&source<context.routeMetadata.availableLengthM-10&&Math.abs(source-player.progressM)>this.options.visibleRadiusM){
             for(let slot=0;slot<responders.length;slot++){
@@ -883,6 +884,11 @@ export class WorldActorManager {
       const previous=this.previousProgress.get(actor.id)??actor.progressM;
       const unseen=!this.coordinator.states.has(actor.id);
       if(!unseen)this.coasters.delete(actor.id);
+      else if(trials.rescue==='a'&&actor.incident&&(actor.incident.anchor||actor.incident.clear)){
+        // Far traffic must not overwrite the recovery displacement with its
+        // cached lane offset or restart a parked wreck during the next tick.
+        this.coasters.delete(actor.id);
+      }
       else if(actor.kind==='civilian'&&actor.status!=='disabled'&&!actor.vehicle.destroyed)this.coastUnseen(actor,obstacles,context,dt);
       else {
         const vehicle=actor.vehicle,oldHeading=vehicle.heading,oldRoad=trafficRoad(this.route,actor.progressM,actor.direction),oldHeight=vehicle.position.y;
