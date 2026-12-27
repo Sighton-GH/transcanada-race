@@ -208,11 +208,23 @@ export class GameRenderer {
   try{
    // Capture just this installation before yielding to any other scene work.
    const meshes=this.scene.meshes.slice(start)
-   for(const mesh of meshes){
-    if(!mesh.material||!mesh.subMeshes?.length||mesh.isDisposed())continue
-    mesh.isReady(true)
+   // Start all compiles first. Poll just the unfinished meshes once per
+   // presentation, with cancellation checks even when the slice is empty.
+   let count=meshes.length
+   const until=performance.now()+4000
+   while(count){
+    let pending=0
+    for(let i=0;i<count;i++){
+     const mesh=meshes[i]!
+     if(!mesh.material||!mesh.subMeshes?.length||mesh.isDisposed())continue
+     if(!mesh.isReady(true))meshes[pending++]=mesh
+     await pace()
+     if(this.disposed)throw new Error('Graphics changed during tile preparation')
+    }
+    count=pending
+    if(!count||performance.now()>=until)break
+    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
     await pace()
-    if(this.disposed)throw new Error('Graphics changed during tile preparation')
    }
    return staged
   }catch(error){staged.dispose();throw error}

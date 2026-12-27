@@ -658,6 +658,7 @@ type InstallArguments = [route: WorldRoute, routeHash: string, terrainHash: stri
 function paced(sliceMs: number, ...signals: AbortSignal[]): () => Promise<void> {
   let sliceStart = performance.now();
   return async () => {
+    for(const signal of signals)if(signal.aborted)assertActive(signal);
     if (performance.now() - sliceStart < sliceMs) return;
     await yieldForPresentation(signals[0]!, 1);
     signals.forEach(assertActive);
