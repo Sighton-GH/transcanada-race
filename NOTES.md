@@ -40,3 +40,4 @@ Coordinate two small Pack 2 overlaps in src/app/physics-world.ts (snapshot copie
 Pass 38 — reused post-solver rotation and velocity reads, removed interpolation closures, and fixed stale pose fallback. Shared Pack 2 edit in physics-world retains owned state snapshots.
 2 update — upload:a now yields after each attached facade and terrain or road partition, with cancellation cleanup and batch publication. Fixed vertex colour loss in final mesh setup.
 3 update — record:a/b bridge repeated groups across compatible intervening static draws while keeping the exact command order. Dynamic commands and pass changes are barriers.
+5 update — added per-mesh previous bone textures for traffic and a separate velocity field for rain, snow, splash and spray. Sparse particle coverage is approximate. Shared car-palette edit installs the desktop WebGPU plugin.
