@@ -59,7 +59,8 @@ export const TUNNEL_LAMPS:Readonly<Record<TunnelLining,{readonly gapM:number;rea
 const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
-const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes',...(trials.light==='b'?['slCarA','slAxisA','slCarB','slAxisB','slCarC','slAxisC']:[])] as const;
+const CONTACT_IDS=['A','B','C','D','E','F']
+const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes',...(trials.light==='b'?CONTACT_IDS.flatMap(id=>['slCar'+id,'slAxis'+id]):[])] as const;
 function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
  d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;
 }
@@ -161,14 +162,14 @@ export class SceneLight {
  /** Counts the uploads: within one, a material needs the numbers only once. */stamp=0;private sentAny=true;
  // Three oriented footprints in render coordinates. The vertical gate avoids
  // projecting shade through a bridge onto the lower road.
- private readonly contacts=new Float32Array(24)
- private readonly nearest=new Float64Array(3)
+ private readonly contacts=new Float32Array(CONTACT_IDS.length*8)
+ private readonly nearest=new Float64Array(CONTACT_IDS.length)
  resetContacts(){
   this.nearest.fill(Infinity);this.contacts.fill(0)
  }
  contact(x:number,y:number,z:number,heading:number,width:number,length:number,distance2:number){
-  if(distance2>4900||distance2>=this.nearest[2])return
-  let slot=2
+  if(!Number.isFinite(distance2)||distance2>4900||distance2>=this.nearest[CONTACT_IDS.length-1])return
+  let slot=CONTACT_IDS.length-1
   while(slot>0&&this.nearest[slot-1]>distance2){
    this.nearest[slot]=this.nearest[slot-1]
    this.contacts.copyWithin(slot*8,(slot-1)*8,slot*8);slot--
@@ -337,7 +338,7 @@ class SceneLightPlugin extends MaterialPluginBase {
   const minimum=!pbr&&/minimum/.test(name),sign=!pbr&&/road-sign-faces/.test(name);
   const water=!pbr&&/water/.test(name),road=!pbr&&!water&&/asphalt/.test(name);
   const contact=trials.light==='b'&&/asphalt|coastal-earth|shoulder|gravel/.test(name)
-  const footprint=contact?['A','B','C'].map(id=>`
+  const footprint=contact?CONTACT_IDS.map(id=>`
   if(slCar${id}.w>.5){
    vec3 slDelta=slAt-slCar${id}.xyz;
    vec4 slAxis=slAxis${id};

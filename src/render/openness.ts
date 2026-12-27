@@ -19,7 +19,7 @@ export function bakeSky(part:RenderPartition,grid:boolean,tile?:SkyGrid,anchor?:
   const heights=tile??new SkyGrid(),base=anchor??{x:0,y:0,z:0}
   if(!tile)heights.include(p,base)
   for(let i=0;i<p.length;i+=3){
-   blocked[i/3]=Math.max(blocked[i/3]*.6,heights.blockage(p[i]+base.x,p[i+1]+base.y,p[i+2]+base.z))
+   blocked[i/3]=Math.max(blocked[i/3]*.6,heights.smoothBlockage(p[i]+base.x,p[i+1]+base.y,p[i+2]+base.z))
   }
  }
  for(let i=0;i<count;i++){
@@ -79,11 +79,24 @@ export class SkyGrid {
    }
   }
  }
+ private neighbors:ReadonlyMap<number,number>[]=[]
+ // Link direct neighbours only. Do not recursively inherit earlier tiles.
+ join(other:SkyGrid){this.neighbors.push(other.heights)}
+ detach(){this.neighbors.length=0}
+ smoothBlockage(x:number,y:number,z:number){
+  const a=Math.floor(x/8-.5)*8+4,b=Math.floor(z/8-.5)*8+4
+  const u=(x-a)/8,v=(z-b)/8
+  return (1-v)*((1-u)*this.blockage(a,y,b)+u*this.blockage(a+8,y,b))+
+   v*((1-u)*this.blockage(a,y,b+8)+u*this.blockage(a+8,y,b+8))
+ }
  blockage(x:number,y:number,z:number){
   const a=Math.floor(x/8),b=Math.floor(z/8)
   let sum=0
   for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
-   const rise=(this.heights.get(this.cell(a+u,b+v))??y)-y
+   const key=this.cell(a+u,b+v)
+   let roof=this.heights.get(key)??y
+   for(const grid of this.neighbors)roof=Math.max(roof,grid.get(key)??y)
+   const rise=roof-y
    sum+=Math.max(0,Math.min(1,rise/8))
   }
   return sum/9

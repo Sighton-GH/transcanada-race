@@ -12,3 +12,13 @@ it('seeds the packed card layout separately from paint and signs',()=>{
  expect(absentLayout('carriageway-white-lines')).toBe('paint')
  expect(absentLayout('road-sign-faces-0')).toBe('paint')
 })
+
+import {SkyGrid} from '../src/render/openness'
+it('borrows adjacent roof cells only during the current bake',()=>{
+ const left=new SkyGrid(),right=new SkyGrid()
+ right.include([9,10,0],{x:0,y:0,z:0})
+ left.join(right)
+ expect(left.smoothBlockage(7,0,4)).toBeGreaterThan(0)
+ left.detach()
+ expect(left.smoothBlockage(7,0,4)).toBe(0)
+})

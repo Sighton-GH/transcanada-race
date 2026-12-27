@@ -55,6 +55,7 @@ function movedTo(line: MarkingLine, { x, y, z }: Readonly<Vec3>): MarkingLine {
 }
 
 export class TileWorkshopHost {
+  private readonly horizons=new Map<number,{lo:number;hi:number;grid:SkyGrid}>()
   private opened: Promise<WorkshopParts> | null = null;
   private readonly tiles = new Map<string, NationalTileData>();
   private readonly prepared = new Map<number, NationalInstalledTile>();
@@ -68,6 +69,7 @@ export class TileWorkshopHost {
 
   receive(request: WorkshopRequest): void {
     if (request.type === 'open') {
+      this.horizons.clear()
       this.opened = this.open(request.lengthM);
       // Ready once the tiles that stand on the page are known here: the next one joins its ground to theirs.
       this.opened.then(async () => { while (this.standing) await this.queue; this.post({ type: 'ready' }, []); }).catch((error: unknown) => { this.post({ type: 'broken', message: String(error) }, []); });
@@ -84,6 +86,7 @@ export class TileWorkshopHost {
     if (request.type === 'release') {
       this.running.get(request.id)?.abort();
       const installed = this.prepared.get(request.id);
+      this.horizons.delete(request.id)
       this.prepared.delete(request.id);
       installed?.dispose();
       return;
@@ -151,7 +154,16 @@ export class TileWorkshopHost {
     if(grid)for(const surface of surfaces){
       if(/^(terrain|road|structure|building|roof|bridge|wall)/.test(surface.kind))grid.surface(surface.mesh.positions,surface.mesh.indices,surface.anchor)
     }
+    const extent=surfaces.find(s=>s.kind==='road')?.mesh.interval??surfaces.find(s=>s.kind==='terrain')?.mesh.interval
+    if(grid&&extent)for(const previous of this.horizons.values()){
+      if(Math.abs(previous.hi-extent[0])<1||Math.abs(previous.lo-extent[1])<1)grid.join(previous.grid)
+    }
     for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface,light,trees,grid,chunks);
+    grid?.detach()
+    if(grid&&extent&&!signal.aborted){
+      this.horizons.set(id,{lo:extent[0],hi:extent[1],grid})
+      if(this.horizons.size>4)this.horizons.delete(this.horizons.keys().next().value!)
+    }
     if(split) for(const surface of surfaces) if(surface.solid){
       const solid=solidPart(surface.mesh,surface.uvs)
       surface.pieces=solid ? Array.from(surfacePieces(solid,900)) : []

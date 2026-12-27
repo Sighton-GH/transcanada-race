@@ -273,7 +273,7 @@ export class GameRenderer {
    if(mesh.isDisposed()||mesh.material!==material)continue
    const instances=mesh.hasThinInstances||mesh.hasInstances
    // Consult the current pass and its material defines before compiling again.
-   if(material.storeEffectOnSubMeshes&&mesh.subMeshes.every(part=>part.effect?.isReady()&&material.isReadyForSubMesh(mesh,part,instances)))continue
+   if(mesh.subMeshes.length&&mesh.subMeshes.every(part=>part.effect?.isReady()&&material.isReadyForSubMesh(mesh,part,instances)))continue
    await material.forceCompilationAsync(mesh,{useInstances:instances})
   }
  })
