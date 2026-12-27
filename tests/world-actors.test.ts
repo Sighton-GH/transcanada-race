@@ -293,6 +293,19 @@ it('varies the next check by seed and parks outside the lane only where pavement
  expect(speedCheckOffset(f.route,3000,1.8)).toBeUndefined();
 });
 
+it('keeps a drive savable while a patrol comes the other way on a two-way road',async()=>{
+ const f=await setup(true);
+ vi.spyOn(f.route,'undividedAt').mockReturnValue(true);
+ vi.spyOn(f.route,'twoWayAt').mockReturnValue(true);vi.spyOn(f.route,'dividedShare').mockReturnValue(0);
+ const state=f.campaign.worldActors=createWorldActors(77),patrol=actorFixture(f.route,'police-1','police-sedan',2300,-1);
+ state.nextDispatchS=1000;patrol.status='patrolling';patrol.laneLimitsM=[-3,-1];state.ground.push(patrol);
+ tick(f);
+ expect(patrol).toMatchObject({status:'patrolling',direction:-1});
+ expect(patrol).not.toHaveProperty('laneLimitsM');
+ const snapshot:GameSnapshot<VehicleState>={schemaVersion:1,releaseId:'actor-fixture',datasetId:f.route.id,routeHash:'fixture',campaign:f.campaign,vehicle:f.physics.state,globalPosition:f.route.frame.toGlobal(f.physics.state.position),settingsRef:'settings:v1'};
+ await expect(encodeSave(snapshot)).resolves.toEqual(expect.any(String));
+});
+
 it('turns a real oncoming sedan on open two-way pavement before pursuing',async()=>{
  const f=await setup(true);
  vi.spyOn(f.route,'undividedAt').mockReturnValue(true);
