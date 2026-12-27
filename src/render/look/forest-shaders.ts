@@ -22,6 +22,7 @@ import {CLOSE_RISE} from './close-reach';
 
 /** What all trees are drawn with this frame. */
 export interface ForestState {
+ previousTime?:number;previousEyeX?:number;previousEyeZ?:number
  farColour:BaseTexture|null;farShape:BaseTexture|null;nearColour:BaseTexture|null;nearShape:BaseTexture|null;vergeColour:BaseTexture|null;vergeShape:BaseTexture|null;
  /** How far grass stands out from the ground, metres. */
  vergeReachM:number;
@@ -41,7 +42,7 @@ export interface ForestState {
  smooth:boolean;
 }
 export type ForestForm='far'|'near'|'verge'|'blade';
-export const FOREST_UNIFORMS=['treeState','treeSnow','treeCar','treeEdge'] as const;
+export const FOREST_UNIFORMS=['treeState','treeSnow','treeCar','treeEdge','treePrevious'] as const;
 const VARYINGS={trUv:'vec2',trLook:'vec4',trTone:'vec4',trSide:'vec4',trPart:'vec4'} as const;
 const ATTRIBUTES:Readonly<Record<ForestForm,Readonly<Record<string,string>>>>={
  // Width, height, picture (1-based, negative: mirrored), and corner (0..3) plus the tree's own number (0..1).
@@ -307,14 +308,30 @@ export class ForestPlugin extends MaterialPluginBase {
  override getUniforms(){const text=FOREST_UNIFORMS.map(n=>`uniform vec4 ${n};`).join('\n')+'\n';return {ubo:FOREST_UNIFORMS.map(name=>({name,size:4,type:'vec4'})),vertex:text,fragment:text};}
  override bindForSubMesh(u:UniformBuffer):void{
   const s=this.state,[colour,shape]=this.sheets;u.updateFloat4('treeState',s.nearReachM,s.timeS%3600,s.windy,s.vergeReachM);u.updateFloat4('treeSnow',Math.max(-1e4,s.snowLineM),s.snowAll,s.lean.x,s.lean.z);u.updateFloat4('treeCar',s.car.x,s.car.y,s.car.z,s.clear);u.updateFloat4('treeEdge',s.smooth?1:0,s.bladeReachM,Math.max(1,s.closeReachM),this.planted?s.plantedReachM:0);
+  if(trials.sharp==='b')u.updateFloat4('treePrevious',s.previousEyeX??0,s.previousTime??0,s.previousEyeZ??0,0)
   if(colour)u.setTexture('treeColour',colour);if(shape)u.setTexture('treeShape',shape);
  }
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
   const {form}=this,wgsl=language===1,types:Record<string,string>={vec2:'vec2f',vec4:'vec4f'},carry=Object.entries(VARYINGS).map(([n,t])=>wgsl?`varying ${n}: ${types[t]};`:`varying ${t} ${n};`).join('\n')+'\n';
   if(shaderType==='vertex'){
    const inputs=ATTRIBUTES[form],source=(form==='far'?FAR_VERTEX:form==='near'?NEAR_VERTEX:form==='blade'?BLADE_VERTEX:VERGE_VERTEX).replaceAll('eyeToken',wgsl?'scene.vEyePosition':'vEyePosition');
+   const vertex=(wgsl?toWgsl(source,{uniforms:FOREST_UNIFORMS,attributes:Object.keys(inputs)}):toGlsl(source)).replace(/\boutTr(\w+)/g,wgsl?'vertexOutputs.tr$1':'tr$1')
+   // Re-evaluate the same deformation with the preceding time and view.
+   // Each generated vertex body is scoped, so the second evaluation replaces every varying.
+   const motion=wgsl&&trials.sharp==='b'
    return {CUSTOM_VERTEX_DEFINITIONS:'\n'+carry+Object.entries(inputs).map(([n,t])=>wgsl?`attribute ${n}: ${types[t]};`:`attribute ${t} ${n};`).join('\n')+'\n',
-    CUSTOM_VERTEX_UPDATE_WORLDPOS:(wgsl?toWgsl(source,{uniforms:FOREST_UNIFORMS,attributes:Object.keys(inputs)}):toGlsl(source)).replace(/\boutTr(\w+)/g,wgsl?'vertexOutputs.tr$1':'tr$1')};
+    CUSTOM_VERTEX_UPDATE_WORLDPOS:motion?`
+#if defined(PREPASS) && defined(PREPASS_VELOCITY_LINEAR)
+let trOriginal=worldPos;
+${vertex.replaceAll('uniforms.treeState.y','uniforms.treePrevious.y').replaceAll('scene.vEyePosition.xz','uniforms.treePrevious.xz')}
+vertexOutputs.vPreviousPosition=scene.previousViewProjection*worldPos;
+worldPos=trOriginal;
+#endif
+${vertex}
+#if defined(PREPASS) && defined(PREPASS_VELOCITY_LINEAR)
+vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
+#endif
+`:vertex};
   }
   if(shaderType!=='fragment')return null;
   const write=(s:string)=>(wgsl?toWgsl(s,{uniforms:FOREST_UNIFORMS,varyings:Object.keys(VARYINGS)}):toGlsl(s)).replaceAll('pixelToken',wgsl?'fragmentInputs.position.xy':'gl_FragCoord.xy').replaceAll('textureToken',wgsl?'textureDimensions(treeColour,0)':'textureSize(treeColour,0)');
