@@ -807,7 +807,7 @@ export class PhysicsWorld {
               const n=m.normal();
               axis=dot(n,worldForce)<0?scale(n,-1):n;
               depth=Math.max(0,-m.solverContactDist(0));
-              point=m.solverContactPoint(0);
+              point=m.solverContactPoint(0)??point;
             }
           });
           const normal=Math.max(0,-dot(relative,axis)),slide=Math.sqrt(Math.max(0,dot(relative,relative)-normal*normal));
