@@ -3,6 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { RenderTargetTexture } from '@babylonjs/core/Materials/Textures/renderTargetTexture';
+import { RawTexture } from '@babylonjs/core/Materials/Textures/rawTexture';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import { Scene } from '@babylonjs/core/scene';
@@ -21,7 +22,9 @@ function setup() {
   const occluderMaterial = new StandardMaterial('far-terrain-occluder', scene);
   occluderMaterial.disableColorWrite = true;
   occluderMaterial.disableLighting = true;
-  const land = { material, occluderMaterial, farLayerMask: 0x10000000, nearLayerMask: 0x0fffffff };
+  const forest = { material: new StandardMaterial('hill-forest', scene) };
+  forest.material.diffuseTexture = RawTexture.CreateRGBATexture(new Uint8Array(4), 1, 1, scene);
+  const land = { material, occluderMaterial, forest, farLayerMask: 0x10000000, nearLayerMask: 0x0fffffff };
   return { scene, land };
 }
 
@@ -67,4 +70,36 @@ it('draws land on the far target and depth on the main pass before any real tile
   expect(target.renderList).toHaveLength(0);
   expect(scene.materials).toContain(land.material);
   expect(scene.materials).toContain(land.occluderMaterial);
+});
+
+it('includes the forest card layout on the far pass only when its atlas has been painted', async () => {
+  const { scene, land } = setup();
+  new FreeCamera('main', Vector3.Zero(), scene);
+  const target = new RenderTargetTexture('far-view', 16, scene);
+  target.activeCamera = new FreeCamera('far', Vector3.Zero(), scene);
+  target.activeCamera.layerMask = land.farLayerMask;
+  target.renderList = [];
+  scene.customRenderTargets.push(target);
+  const dormant = prepareFarTerrain(scene, land);
+  expect(scene.meshes.some(m => m.material === land.forest.material)).toBe(false);
+  dormant();
+
+  // NullEngine has no GPU upload to mark the atlas ready.
+  land.forest.material.diffuseTexture!.getInternalTexture()!.isReady = true;
+  const release = prepareFarTerrain(scene, land);
+  const card = scene.meshes.find(m => m.material === land.forest.material);
+  if (!(card instanceof Mesh)) throw new Error('Missing forest warmup sample');
+  expect(card.getVerticesDataKinds().sort()).toEqual(['position', 'normal', 'uv', LAND_PLACE, 'hillCard'].sort());
+  expect(card.alwaysSelectAsActiveMesh).toBe(true);
+  expect(target.renderList).toContain(card);
+  const draws: string[] = [];
+  land.forest.material.onBindObservable.add(() => draws.push(scene.activeCamera!.name));
+  scene.render();
+  await scene.whenReadyAsync(true);
+  draws.length = 0;
+  scene.render();
+  expect(draws).toEqual(['far']);
+  release();
+  expect(target.renderList).toHaveLength(0);
+  expect(scene.meshes).toHaveLength(0);
 });
