@@ -170,7 +170,13 @@ it('checks Highway 1 in both directions against every mainline bridge, cover and
   }
   const mapped=ways.filter(w=>w.type==='bridge');
   const unpaired=base.filter(d=>!mapped.some(w=>overlap(d,w)>0));
-  for(const d of unpaired)expect(packageOnly.some(([lat,lon])=>Math.abs(project(route,lat,lon).chainage-mid(d))<12),String(mid(d))).toBe(true);
+  // The highway also spans the footpaths and small roads that the map leads under it: each such deck needs its mapped way.
+  const under=source.filter(({tags:t})=>t.tunnel || Number(t.layer)<0).map(w=>w.points.map(p=>project(route,...p)));
+  const passesUnder=(d:Span)=>under.some(points=>points.some((q,i)=>{
+    const p=points[i-1]; if(!p || Math.min(Math.abs(p.lateral),Math.abs(q.lateral))>60 || Math.sign(p.lateral)===Math.sign(q.lateral))return false;
+    const at=p.chainage+(q.chainage-p.chainage)*p.lateral/(p.lateral-q.lateral); return at>=d.from && at<=d.to;
+  }));
+  for(const d of unpaired)expect(packageOnly.some(([lat,lon])=>Math.abs(project(route,lat,lon).chainage-mid(d))<12) || passesUnder(d),String(mid(d))).toBe(true);
   for(const [lat,lon] of packageOnly){
     const s=project(route,lat,lon).chainage;
     expect(base.some(d=>d.from<=s&&s<=d.to),lat+','+lon).toBe(true);

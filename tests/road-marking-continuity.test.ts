@@ -27,14 +27,15 @@ import { linkEdgeBreaks } from '../src/world/road-links';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 
 const folder = 'assets/geodata/hope-drive/world';
+type LineBreak = ReturnType<typeof linkEdgeBreaks>[number] & { median?: boolean };
 type Vec = { x: number; y: number; z: number };
 interface Tile { id: string; interval: readonly [number, number]; anchor: Vec; pavement: SurfaceSampler; lines: MarkingLine[] }
 
 /** Stretches that overlap or meet read as one break in the line. */
-const joined = (list: ReturnType<typeof edgeLineBreaks>) => [...list].sort((a, b) => +a.mirrored - +b.mirrored || a.fromM - b.fromM).reduce<ReturnType<typeof edgeLineBreaks>>((out, b) => { const last = out.at(-1); if (last && last.mirrored === b.mirrored && b.fromM <= last.toM + 1e-3) last.toM = Math.max(last.toM, b.toM); else out.push({ ...b }); return out; }, []);
+const joined = (list: readonly LineBreak[]) => [...list].sort((a, b) => +!!a.median - +!!b.median || +a.mirrored - +b.mirrored || a.fromM - b.fromM).reduce<LineBreak[]>((out, b) => { const last = out.at(-1); if (last && !last.median === !b.median && last.mirrored === b.mirrored && b.fromM <= last.toM + 1e-3) last.toM = Math.max(last.toM, b.toM); else out.push({ ...b }); return out; }, []);
 
 let route: WorldRoute;
-let breaks: ReturnType<typeof edgeLineBreaks> = [];
+let breaks: LineBreak[] = [];
 const brokenAt = new Set<string>();
 const tiles: Tile[] = [];
 
@@ -160,8 +161,9 @@ describe('Hope route road markings, every streamed tile', () => {
       for (let i = 1; i < list.length; i++) {
         const a = list[i - 1]!, b = list[i]!;
         // Beside an interchange's full-width auxiliary lane the solid edge line gives way to the
-        // dotted lane-drop line (edgeLineBreaks): the gap must be exactly such a span.
-        if (k.endsWith('edge') && b.from - a.to > 1e-3 && breaks.some(x => x.mirrored === k.startsWith('opposite') && Math.abs(x.fromM - a.to) < .01 && Math.abs(x.toM - b.from) < .01)) {
+        // dotted lane-drop line (edgeLineBreaks): the gap must be exactly such a span. So does the median
+        // line where a ramp leaves or joins on the inside.
+        if (b.from - a.to > 1e-3 && breaks.some(x => k.endsWith(x.median ? 'median' : 'edge') && x.mirrored === k.startsWith('opposite') && Math.abs(x.fromM - a.to) < .01 && Math.abs(x.toM - b.from) < .01)) {
           brokenAt.add(`${k} ${a.to.toFixed(0)}`);
           continue;
         }
@@ -182,7 +184,7 @@ describe('Hope route road markings, every streamed tile', () => {
       }
       if (!k.startsWith('opposite')) {
         // An entry lane may already run beside the first metres: its dashed line stands in for the edge there.
-        const first = list[0]!.from, entry = k.endsWith('edge') && breaks.some(x => !x.mirrored && x.fromM <= .01 && Math.abs(x.toM - first) < .01);
+        const first = list[0]!.from, entry = k.endsWith('edge') && breaks.some(x => !x.median && !x.mirrored && x.fromM <= .01 && Math.abs(x.toM - first) < .01);
         expect(entry ? 0 : first).toBe(0); if (entry) brokenAt.add(`${k} 0`);
         expect(list.at(-1)!.to).toBeCloseTo(route.length, 3);
       }
