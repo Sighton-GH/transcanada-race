@@ -32,7 +32,7 @@ const held = { throttle: 0, brake: 0, steer: 0, nitro: false };
 it.each(VEHICLES.map(v => v.id))('%s pulls away, keeps to a straight road, and stops', async id => {
   await begin({ 'start-mode': 'free-drive', 'start-weather': 'clear', 'start-speed': '' }, id); const def = getVehicleDefinition(id);
   // Alone, held to its lane by the wheel; the gas and the brake are the test's.
-  game.campaign.traffic.agents = []; game.campaign.traffic.nextSpawnS = 1e9; expect(game.vehicle.definitionId).toBe(id); driver(game, 100, () => 1.8);
+  game.campaign.traffic.agents = []; game.campaign.traffic.nextSpawnS = 1e9; game.physicalAgents.clear(game.campaign.rivals); expect(game.vehicle.definitionId).toBe(id); driver(game, 100, () => 1.8);
   const steering = game.input.sample; let now: typeof held = { ...held, throttle: 1 }; game.input.sample = () => ({ ...now, steer: steering().steer }); const v = game.vehicle, from = v.distanceM, energy = v.fuelL + v.batteryKwh;
   await drive(game, 120 * 6); expect(v.speedMps, `${def.name} after 6 s`).toBeGreaterThan(18); if (def.gearRatios.length > 1) expect(v.gear).toBeGreaterThan(1); expect(v.fuelL + v.batteryKwh).toBeLessThan(energy);
   now = { ...held, brake: 1 }; const at = v.distanceM, speed = v.speedMps; await drive(game, 120 * 12, () => v.speedMps < .3); expect(v.speedMps).toBeLessThan(.3);
