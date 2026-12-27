@@ -37,7 +37,7 @@ export const CLEAR_HAZE_PER_M=1/26000;
 /** The thicker air that lies in a valley on a fine day, thinning out 400 m up: it sets the ridges behind one another apart. Frost leaves less of it. */
 export const VALLEY_HAZE_PER_M=1/17000;
 /** The night's own light, from the moon and the towns: dark, but a road can be followed. */
-export const MOONLIGHT:Rgb=[.0032,.004,.0055];
+export const MOONLIGHT:Rgb=[.0052,.0058,.0072];
 
 export interface AtmosphereState {sun:Vec3Like;overcast:number;fog:number;rain:number;timeS:number;season:FarSeason;
  /** Where the camera's far land is centred, in route-frame metres (the player car). */
@@ -163,7 +163,9 @@ export class Atmosphere {
  private measureSky(sun:Vec3Like,turbidity:number,overcast:number,snowy:boolean){
   const sum:Rgb=[0,0,0],c:Rgb=[0,0,0],sample=skySampler(sun,turbidity,overcast);let weight=0;
   for(const y of [.08,.3,.55,.85])for(let i=0;i<6;i++){const a=i/6*Math.PI*2+.3,r=Math.sqrt(1-y*y);sample({x:Math.cos(a)*r,y,z:Math.sin(a)*r},c);for(let k=0;k<3;k++)sum[k]=sum[k]!+c[k]!*y;weight+=y;}
-  const floor=this.night*(.52-overcast*.22);const grey=(sum[0]*.3+sum[1]*.55+sum[2]*.15);this.skyLight=sum.map((v,i)=>(v*.62+grey*.38)/weight*SKY_LIGHT+MOONLIGHT[i]!*floor) as Rgb;
+  // Without the post pass, preserve more fill on surfaces facing away from the moon.
+  const floor=this.night*((this.profile?.post===0?1.12:.9)-overcast*.12);
+  const grey=(sum[0]*.3+sum[1]*.55+sum[2]*.15);this.skyLight=sum.map((v,i)=>(v*.62+grey*.38)/weight*SKY_LIGHT+MOONLIGHT[i]!*floor) as Rgb;
   const back=snowy?[.62,.66,.72]:[.13,.125,.085],high=Math.max(0,sun.y);this.groundLight=back.map((k,i)=>k*(this.skyLight[i]!+this.sunLight[i]!*high)) as Rgb;
  }
  /** A reflection cube that matches the sky (lit sky above, dim haze below), rebuilt when the sun moves: every few
@@ -185,7 +187,7 @@ export class Atmosphere {
   for(const dir of dirs){const half=new Uint16Array(size*size*4),real=new Float32Array(size*size*4);for(let y=0;y<size;y++){if(y&&y%16===0)yield;for(let x=0;x<size;x++){dir((x+.5)/size*2-1,(y+.5)/size*2-1);sample(v,c);
    // What a car or a wet road mirrors is not a bare sky: clouds above, and a dark uneven line of trees and hills all round.
    const around=Math.atan2(v.z,v.x),puff=Math.max(0,Math.sin(around*3+v.y*9)*Math.sin(around*5-v.y*13+1.7)*Math.sin(v.y*17+around)*1.8)*Math.min(1,Math.max(0,(v.y-.12)*5))*cloud;
-   for(let k=0;k<3;k++)c[k]=c[k]!*SKY_LIGHT*(1-puff)+(this.sunLight[k]!*.34+this.skyLight[k]!*.5)*puff;
+   for(let k=0;k<3;k++)c[k]=(c[k]!*SKY_LIGHT+this.night*this.skyLight[k]!*.72)*(1-puff)+(this.sunLight[k]!*.34+this.skyLight[k]!*.5)*puff;
    const line=.045+.03*Math.sin(around*2+.6)+.018*Math.sin(around*7)+.012*Math.sin(around*19+1),land=Math.min(1,Math.max(0,(line-v.y)/.035)),floor=Math.min(1,Math.max(0,(.01-v.y)/.12));
    for(let k=0;k<3;k++){const trees=this.haze[k]!*.3+(this.snowy?.3:.03)*(this.skyLight[k]!+this.sunLight[k]!*.3),below=this.groundLight[k]!;c[k]=c[k]!*(1-land)+(trees*(1-floor)+below*floor)*land;}
    const i=(y*size+x)*4;for(let k=0;k<3;k++){const value=Math.min(40,c[k]!);real[i+k]=value;half[i+k]=ToHalfFloat(value);}half[i+3]=opaque;real[i+3]=1;}}faces.push(half);plain.push(real);yield;}
