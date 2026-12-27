@@ -117,8 +117,8 @@ export const ROAD_LOOK=`
  lkAlbedo=tone*(.45+.55*detail);lkRough=rough;lkFlat=0.;lkGrain=wheel;lkWild=fine.y;
  float wet=slSun.w*slOpen;
  if(wet>.01){
-  float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=clamp(wet*1.25-.25*(1.-low),0.,1.);
-  lkAlbedo=lkAlbedo*mix(1.,.4,film);lkRough=mix(mix(lkRough,.36,film),.07,film*low*wet);lkFlat=film*(.45+.5*low);
+  float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=smoothstep(.035,.88,wet)*(.73+.27*low);
+  lkAlbedo=lkAlbedo*mix(1.,.4,film);lkRough=mix(mix(lkRough,.32,film),.135,film*low*wet);lkFlat=film*(.62+.34*low);
  }
 }
 `;
@@ -303,7 +303,7 @@ float lane=floor((at.x-1.82)/3.7);float inLane=fract((at.x-1.82)/3.7)*3.7-1.85;f
  float wheel=(abs(inLane)-.9)/.34;float worn=max(0.,1.-wheel*wheel);
  lkAlbedo=mix(vec3(.082,.083,.085),vec3(.165,.16,.15),pave*.7+.25*lump.x)*(1.+.1*worn)*(.5+.5*slLumaToken);lkRough=.92;lkFlat=0.;lkGrain=worn;lkWild=lump.y;
  float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.45,wet);float pooled=smoothstep(.45,.72,lump.x*.75+worn*.24);
- lkRough=mix(lkRough,.36-.29*pooled,wet);lkFlat=wet*(.45+.5*pooled);
+ lkRough=mix(lkRough,.35-.21*pooled,wet);lkFlat=wet*(.56+.4*pooled);
 }
 `,
  land:`

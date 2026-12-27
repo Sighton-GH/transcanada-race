@@ -232,7 +232,7 @@ vec4 slLampRay(int i,vec3 p){
 }
 `;
 /** Adds every lamp to `lampDiffuse` and `lampSpecular` at a point with normal n seen from v. */
-const LAMP_LOOP=(specular:boolean)=>`
+const LAMP_LOOP=(specular:boolean,wetRoad=false)=>`
  int lampTotal=int(slSunColour.w);
  if(lampTotal>0){
  for(int i=0;i<${LAMP_CAPACITY};i++){
@@ -245,7 +245,12 @@ const LAMP_LOOP=(specular:boolean)=>`
    slLampDiffuse=slLampDiffuse+lampColour*(facing+head*slRetro*pow(back,24.));
    ${specular?`vec3 h=normalize(ray.xyz+slV);float nh=max(0.,dot(slN,h));float nv=max(.05,dot(slN,slV));float a=max(.02,slRough*slRough);float a2=a*a;float q=nh*nh*(a2-1.)+1.;
    float k=(slRough+1.)*(slRough+1.)*.125;float g=1./((facing*(1.-k)+k)*(nv*(1.-k)+k)*4.);float grazing=pow(1.-max(0.,dot(h,slV)),5.);
-   slLampSpecular=slLampSpecular+lampColour*(facing*min(60.,a2/(3.14159*q*q))*g)*(slF0+(vec3(1.)-slF0)*grazing);`:''}
+   slLampSpecular=slLampSpecular+lampColour*(facing*min(60.,a2/(3.14159*q*q))*g)*(slF0+(vec3(1.)-slF0)*grazing);`:wetRoad?`
+   // Plain asphalt has no PBR pass. Reuse the lamp ray for a broad wet highlight.
+   if(slSun.w>.02){
+    float shine=max(0.,dot(ray.xyz,reflect(-slV,slN)));
+    slLampSpecular=slLampSpecular+lampColour*(facing*slSun.w*slSun.w*pow(shine,48.)*.65);
+   }`:''}
   }
  }
  }
@@ -347,7 +352,7 @@ finalClearCoatScaled=finalClearCoatScaled*(slSunIn*slGlint);
 slN=normalize(normalW);slV=viewDirectionW;slShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 // Our own ground writes its colour as a square root, which is far quicker to undo than the display's curve.
 ${paint}
-${LAMP_LOOP(false)}
+${LAMP_LOOP(false,road)}
 slLampDiffuse=slLampDiffuse+slBoreLight(slN);
 vec3 slSkyLight=mix(slGround.xyz,slSky.xyz,slN.y*.5+.5)*baseAmbientColor;
 // What stands upright looks at the bright foot of the sky; a crown has other trees there.
@@ -357,6 +362,7 @@ if(slLeaf>.01){float slGrass=1.-smoothstep(.45,.6,slLeaf);slSkyLight=slSkyLight*
 float slFacing=dot(slN,slSun.xyz);float slThrough=0.;
 if(slLeaf>0.){float slBack=max(0.,-dot(slV,slSun.xyz));slBack=slBack*slBack*slBack;slThrough=slLeaf*(max(0.,-slFacing)*.42+.1+.55*slBack*slBack);}
 slColour=slPaint*(slSunColour.xyz*((max(0.,slFacing)+slThrough)*slShade*slOpen*slSunReach(slAt))+slSkyLight*slOpen+slLampDiffuse)+slEmit;${mirror}
+${road?'slColour=slColour+slLampSpecular;':''}
 ${glow}
 #else
 slColour=slToLinear(color.xyz);
