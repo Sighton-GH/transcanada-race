@@ -9,3 +9,5 @@ Run `npm run audit:map -- --leg <route-id>` then `npm run audit:map`. For a glob
 * Overlap means a majority of one source footprint appears inside another. Compare source IDs before regenerating the roadside.
 
 Add further checks to inspect(section) in scripts/audit-map.mjs. Report local metres and signed lateral distance. Water checks sample polygon interiors every 32 m. Wire checks flag unmatched cell edges and single poles. Verify rendered water, terminal poles, object support and triangle intersections separately.
+
+To inspect alternate geometry run `npm run audit:map -- --trial roads:d,ends:c,rivers:b`. The launch estimate follows a point in both directions at 50, 100 and 200 km/h. The thresholds are 30 cm at 50 and 100 and 2 m at 200. Treat these as screening estimates. Check suspension separately.

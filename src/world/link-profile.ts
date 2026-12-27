@@ -46,3 +46,24 @@ export function fitProfile(rows:readonly Row[], target:number[], fixed:boolean[]
   }
   return profileFaults(rows.map((r,i)=>({u:r.u,y:y[i]}))).length?null:y;
 }
+
+// Ballistic screening, not a suspension simulation. Integrate from a tangent
+// at the entry and retain the last contact velocity at each release.
+export function launch(rows:readonly Row[],speedKmh:number,reverse=false){
+  const count=rows.length,order=(i:number)=>reverse?count-1-i:i;
+  const row=(i:number)=>rows[order(i)],distance=(i:number)=>Math.abs(row(i).u-row(0).u);
+  const step=.01,dx=speedKmh/3.6*step;
+  let i=1,worst=0,station=0;
+  if(count<2||!(dx>0))return {worst,station};
+  let y=row(0).y,ground=y,vy=0;
+  for(let x=dx;x<distance(count-1)+dx;x+=dx){
+    while(i<count-1&&distance(i)<x)i++;
+    const share=Math.min(1,(x-distance(i-1))/Math.max(1e-6,distance(i)-distance(i-1)));
+    const next=row(i-1).y+share*(row(i).y-row(i-1).y);
+    y+=vy*step-4.905*step*step;vy-=9.81*step;
+    if(y<=next){y=next;vy=(next-ground)/step;}
+    if(y-next>worst){worst=y-next;station=order(i);}
+    ground=next;
+  }
+  return {worst,station};
+}

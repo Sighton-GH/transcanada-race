@@ -5,8 +5,9 @@ import {m,fetcher} from './map-source.mjs';
 import {writeFileSync} from 'node:fs';
 import {outline,duplicates} from '../src/world/outline.mjs';
 import {parseArgs} from 'node:util';
-const {values:{leg,from='0',to='Infinity'}}=parseArgs({options:{leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
+const {values:{leg,trial='',from='0',to='Infinity'}}=parseArgs({options:{trial:{type:'string'},leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
 const selected=packages.find(p=>p.id===leg||p.routeId===leg);
+Object.assign(m.trials,m.select('?try='+trial));
 const race=await m.loadRaceWorld(fetcher);
 async function inspect(sec){
   const route=sec.world.route, faults=[];
@@ -22,6 +23,10 @@ async function inspect(sec){
     }
     if(['road','ramp'].includes(link.spec.kind)){
       for(const f of m.profileFaults(rows))emit(f.i,f.kind,f.size,'height constraints');
+      for(const reverse of [true,false])for(const speed of [50,100,200]){
+        const {station,worst}=m.launch(rows,speed,reverse);
+        if(worst>(speed===200?2:.3))emit(station,'launch '+speed+(reverse?' reverse':' forward'),worst,'crest or entry step');
+      }
     }
     for(const side of [-1,1])for(const i of m.brokenReturns(rows,wings[side]))
       emit(i,'missing wing '+side,rows[i].u-rows[i-1].u,'blocked footing');
