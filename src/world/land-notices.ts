@@ -44,8 +44,11 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
       continue;
     if (
       [0, 1, 2, 3].some((k) => {
-        const dx = radius * Math.cos((k * Math.PI) / 2),
-          dz = radius * Math.sin((k * Math.PI) / 2);
+        // The lookout board spans 1.82 m. Test its actual footing on the
+        // steep bank while keeping the larger setback from roads and water.
+        const footing = kind === 'view' ? 1 : radius,
+          dx = footing * Math.cos((k * Math.PI) / 2),
+          dz = footing * Math.sin((k * Math.PI) / 2);
         return Math.abs((sampler.sampleHeight(x + dx, z + dz) ?? Infinity) - y) > 0.48 || input.built(X + dx, Z + dz);
       })
     )
@@ -99,12 +102,16 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
   const along = (t: number, s: number) => ({
     x: a.x + (b.x - a.x) * t - s * Math.sin(angle),
     z: a.z + (b.z - a.z) * t + s * Math.cos(angle),
-    y: a.y + (b.y - a.y) * t + 10 - 20 * t * (1 - t),
+    // The raised upper terminal lets the carriers clear the lip of the
+    // gorge before descending. Modelled heights are 21 m and 10 m.
+    y: a.y + (b.y - a.y) * t + 21 - 11 * t - 12 * t * (1 - t),
   });
-  for (let i = 0; i <= 100; i++) {
-    const p = along(i / 100, 0);
-    if (input.lowWire(p.x + anchor.x, p.y - 4, p.z + anchor.z) || (sampler.sampleHeight(p.x, p.z) ?? -Infinity) > p.y - 5)
-      return;
+  for (const offset of [-2.8, 0, 2.8]) {
+    for (let i = 0; i <= 100; i++) {
+      const p = along(i / 100, offset);
+      if (input.lowWire(p.x + anchor.x, p.y - 4, p.z + anchor.z) || (sampler.sampleHeight(p.x, p.z) ?? Infinity) > p.y - 5)
+        return;
+    }
   }
   out.begin(a.x, a.z, false);
   for (const s of [-1.7, 1.7]) {

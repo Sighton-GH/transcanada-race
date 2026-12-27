@@ -5,6 +5,8 @@ import { BARRIERS, LAND, STREETS } from '../src/world/land-classes';
 import { LAND_STEP_M, OpenCell, useOfSquare, type LandCell } from '../src/world/land-map';
 import { CARD, CARD_MODE, scatterLand, type LandCardPart } from '../src/world/land-scatter';
 import { buildThings, FACE, ThingBuilder, type LandThingPart, type ThingsInput } from '../src/world/land-things';
+import { roadsideMemorials } from '../src/world/land-notices';
+import { raceWorld } from './support/ground-tiles';
 import { LandUse } from '../src/world/land-use';
 import { parkedCars, STOCK, STOCK_LENGTH_M, TRAIN_SPACING_M, buildStock, trainOf, trainsBetween } from '../src/world/rolling-stock';
 import { fightingFaces, type Face } from './support/fighting-faces';
@@ -130,3 +132,27 @@ it('leaves room for the interpolated shore beyond the last mapped water cell',()
   expect(standsOnLand(use,{x:424,z:280,offsetM:5})).toBe(false);
   expect(standsOnLand(use,{x:432,z:280,offsetM:5})).toBe(true);
 });
+
+it('keeps both Hell’s Gate carriers clear and suppresses the entire span if a road is in the way', async () => {
+  const { route } = await raceWorld();
+  const upper = route.frame.toLocal({ lat: 49.7819646, lon: -121.4467922, height: 242 });
+  const lower = route.frame.toLocal({ lat: 49.7803618, lon: -121.4505281, height: 125 });
+  const span = Math.hypot(lower.x - upper.x, lower.z - upper.z);
+  const run = (blocked: boolean) => {
+    const out = new ThingBuilder();
+    roadsideMemorials(input({
+      route, anchor: upper, built: () => true,
+      sampler: {
+        sample: () => undefined,
+        sampleHeight: (x, z) => {
+          const t = Math.hypot(x, z) / span;
+          return t < .08 ? 0 : -160 * (t - .08) / .92;
+        },
+      },
+      lowWire: (x, _, z) => blocked && Math.abs(Math.hypot(x - upper.x, z - upper.z) - span / 2) < 3,
+    }), out);
+    return out.finish();
+  };
+  expect(run(false).some(part => part.fine)).toBe(true);
+  expect(run(true)).toEqual([]);
+}, 90000);
