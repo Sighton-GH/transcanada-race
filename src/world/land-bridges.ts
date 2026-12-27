@@ -7,7 +7,7 @@ import { FACE, type Rgb, type ThingBuilder, type ThingsInput } from './land-thin
 import { CAR_REACH_M } from './solid-land';
 import { walk, type Ground } from './land-wires';
 
-const STEP_M = 9, PIER_M = 36, DECK_M = .5, GIRDER_M = 1.7, PARAPET_M = .95, PARAPET_WIDE_M = .35;
+const BANK_M = 40, STEP_M = 9, PIER_M = 36, DECK_M = .5, GIRDER_M = 1.7, PARAPET_M = .95, PARAPET_WIDE_M = .35;
 const ASPHALT: Rgb = [74, 74, 76], GRAVEL: Rgb = [140, 130, 114], CONCRETE: Rgb = [156, 152, 144], GIRDER: Rgb = [96, 100, 98];
 
 export function layStreetBridges({ cells, bounds, anchor, beyondVerge }: ThingsInput, out: ThingBuilder, ground: Ground): void {
@@ -17,8 +17,13 @@ export function layStreetBridges({ cells, bounds, anchor, beyondVerge }: ThingsI
     const at = [...walk(line, STEP_M, 0)].map(p => ({ ...p, s: p.n * STEP_M })), before = at.at(-1); if (!before) continue;
     const rest = Math.hypot(line.x[n - 1]! - before.x, line.z[n - 1]! - before.z); if (rest > .5) at.push({ ...before, x: line.x[n - 1]!, z: line.z[n - 1]!, s: before.s + rest });
     const middle = at[at.length >> 1]!; if (middle.x < bounds.x0 || middle.x >= bounds.x1 || middle.z < bounds.z0 || middle.z >= bounds.z1 || ground(middle.x, middle.z) === undefined) continue;
-    // Straight between the banks. A bank on the next tile is taken to be as high as the one here.
-    const a = ground(at[0]!.x, at[0]!.z), b = ground(at.at(-1)!.x, at.at(-1)!.z); if (a === undefined && b === undefined) continue;
+    // Straight between the banks. Where an end lies on the next tile, or right at this one's edge, where its ground hangs down, the bank goes on as it rose before; one far beyond is taken to be as high as the one here.
+    const bank = (k: number, step: 1 | -1) => {
+      const p = at[k]!, inner = (m: number) => ground(p.x + (step > 0 ? p.dx : -p.dx) * m, p.z + (step > 0 ? p.dz : -p.dz) * m), y = ground(p.x, p.z); let m = 3; while (m < BANK_M && inner(m) === undefined) m += 3;
+      const near = inner(m), far = inner(m + 6); if (near === undefined || far === undefined) return y;
+      const goesOn = near + Math.max(-1.5, Math.min(2.5, (near - far) * m / 6)); return y === undefined || m < 4 && y < goesOn - 1.2 && y < near - .5 ? goesOn : y;
+    };
+    const a = bank(0, 1), b = bank(at.length - 1, -1); if (a === undefined && b === undefined) continue;
     const from = a ?? b!, to = b ?? a!, length = at.at(-1)!.s, half = Math.max(2, half10 / 10), wide = half + PARAPET_WIDE_M, X = middle.x - anchor.x, Z = middle.z - anchor.z;
     const deck = at.map(p => ({ x: p.x - anchor.x, z: p.z - anchor.z, y: from + (to - from) * p.s / length + .06, dx: p.dx, dz: p.dz, s: p.s, bed: ground(p.x, p.z) }));
     const near = beyondVerge(middle.x, middle.z) < CAR_REACH_M; out.begin(X, Z, false, near);

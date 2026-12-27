@@ -43,6 +43,7 @@ describe('the streets that the map carries over a river', () => {
       const [x0, , z0] = deck[0]!, far = (p: readonly number[]) => Math.hypot(p[0]! - x0, p[2]! - z0), length = Math.max(...deck.map(far)); expect(length).toBeGreaterThan(150);
       const ground = new SurfaceSampler([{ positions: [...tile.ground!.positions], indices: [...tile.ground!.indices] }], 48), over = deck.map(p => { const h = ground.sampleHeight(p[0], p[2]); return [far(p), h === undefined ? undefined : p[1] - h] as const; });
       expect(Math.max(...over.map(([, h]) => h ?? 0)), 'clear of the river').toBeGreaterThan(4);
+      expect(Math.min(...over.map(([, h]) => h ?? 0)), 'over its banks, which slope across it').toBeGreaterThan(-1.2);
       for (const [at, h] of over) if (h !== undefined && (at < 4 || at > length - 4)) expect(Math.abs(h), `meets its bank at ${at.toFixed(0)} m of ${length.toFixed(0)}`).toBeLessThan(1.5);
     }
     expect(found).toBe(1);
