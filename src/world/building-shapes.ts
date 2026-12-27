@@ -327,13 +327,13 @@ function shops(d: Draw) {
     const glazed = e.length > 3 && (e === front || d.facing(e) > .55 || d.r(14) < .5 && e.length > 6 && d.facing(e) > -.3);
     if (glazed) {
       // One unit every 9 m or so: glazing, a door bay, glazing, its own sign on the band.
-      const units = Math.max(1, Math.round(e.length / 9)), w = e.length / units, door = Math.min(w, 3.2);
+      const units = Math.max(1, Math.round(e.length / (d.b.town?.bay??9))), w = e.length / units, door = Math.min(w, 3.2);
       for (let i = 0; i < units; i++) {
         const t = i * w, mid = t + (w - door) * (.3 + .4 * d.r(50 + i)), part = (a: number, b: number, layer: number) => b - a > .4 && d.wall(e, d.floor, d.floor + ground, wall, { ...d.bays({ length: b - a, from: e.from + a }, 3.2, layer, 1, LIT.business), ...(layer === OPENING.shopDoor ? { u0: 0, u1: 1 } : {}) }, a, b, .9, .62);
         part(t, mid, OPENING.shop); part(mid, mid + door, OPENING.shopDoor); part(mid + door, t + w, OPENING.shop);
         if (e === front && w > 4) d.sign(e, t + w / 2, d.floor + ground + .02, Math.min(4.4, w * .62), pickOf(SHOP_WORDS, d.r(60 + i)), 1.25);
       }
-      d.ledge(d.main, e, 0, e.length, 1.25, d.floor + ground - .45, d.floor + ground + (e === front ? 1.35 : .3), band);
+      d.ledge(d.main, e, 0, e.length, d.b.town ? .7+d.b.town.pitched : 1.25, d.floor + ground - .45, d.floor + ground + (e === front ? 1.35 : .3), band);
     } else {
       const door = e.length > 5 && d.r(15) < .7 ? 3 : 0;
       if (door) d.wall(e, d.floor, d.floor + ground, wall, { layer: OPENING.manDoor, lit: LIT.business, u0: 0, u1: 1, v0: 0, v1: ground / 2.9 }, 0, door, .82, 1);
@@ -341,8 +341,8 @@ function shops(d: Draw) {
     }
     d.wall(e, d.floor + ground, d.top, wall, upper && e.length > 2.5 ? d.bays(e, 3.4, OPENING.punched, 1, LIT.rooms, 1, Math.max(1, Math.round((tall - ground) / 3.3))) : undefined);
   }
-  if (!upper && d.shape.fill > .93 && d.shape.halfWidthM < 9 && d.r(16) < .35) {
-    const slope = .36; d.pitched({ cx: d.shape.cx, cz: d.shape.cz, ux: d.shape.ux, uz: d.shape.uz, hl: d.shape.halfLengthM, hw: d.shape.halfWidthM }, d.top - .1, slope, .5, { clad: CLAD.seam, tint: pickOf(SEAM, d.r(17)) }, TRIM_DARK, null);
+  if (!upper && d.shape.fill > .93 && d.shape.halfWidthM < 9 && d.r(16) < (d.b.town?.pitched??.35)) {
+    const slope = .26+.32*(d.b.town?.pitched??.3125); d.pitched({ cx: d.shape.cx, cz: d.shape.cz, ux: d.shape.ux, uz: d.shape.uz, hl: d.shape.halfLengthM, hw: d.shape.halfWidthM }, d.top - .1, slope, .5, { clad: CLAD.seam, tint: pickOf(SEAM, d.r(17)) }, TRIM_DARK, null);
   } else { d.flat(d.r(18) < .5 ? TRIM_DARK : TRIM_LIGHT); d.roofUnits(8); }
 }
 

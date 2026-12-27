@@ -1,3 +1,4 @@
+import {townAt} from "./town-look";
 import {outline,duplicates} from "./outline.mjs";
 /**
  * Buildings beside the Hope drive from mapped footprints (src/world/osm-roadside.ts):
@@ -27,6 +28,7 @@ export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 
 
 /** A building that passed the ground checks, in the route frame (metres). */
 export interface PlacedBuilding {
+  readonly town?:ReturnType<typeof townAt>;
   readonly id: string;
   /** Footprint, counter-clockwise from above, x east and z north. */
   readonly ring: readonly { readonly x: number; readonly z: number }[];
@@ -162,7 +164,9 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     // slope the uphill wall is shorter, but never below MIN_UPHILL_WALL_M.
     const uphill = kind === 'house' || kind === 'townhouse' || kind === 'apartment' ? MIN_UPHILL_HOUSE_M : MIN_UPHILL_WALL_M;
     const road = route.sample(centre.chainage), dx = road.x - cx, dz = road.z - cz, distance = Math.hypot(dx, dz) || 1;
-    out.push({ id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
+    const town=townAt(building.ring[0].lat,building.ring[0].lon);
+    const heightFactor=town&&building.modelledHeight&&["apartment","hotel","office","retail"].includes(kind)?town.height:1;
+    out.push({ town,id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + heightFactor*plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
       bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: Math.min(high + FLOOR_ABOVE_GROUND_M, low + HIGHEST_FOOTING_M) + anchor.y, facing: { x: dx / distance, z: dz / distance } });
   }
   // A roof on posts belongs to something: one that stands by itself in the grass is left out.

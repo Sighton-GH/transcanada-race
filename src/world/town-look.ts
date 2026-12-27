@@ -1,0 +1,17 @@
+// Approximate town catchments. Apply the look to mapped buildings only.
+export const towns=[
+ ['Vancouver',49.28,-123.10,10,6,.08,1.2],['Burnaby',49.25,-122.98,9,7,.09,1.18],
+ ['Abbotsford',49.05,-122.30,10,12,.24,1],['Hope',49.38,-121.44,5,8,.51,.92],
+ ['Lytton',50.23,-121.58,4,7,.42,.87],['Cache Creek',50.81,-121.32,5,11,.28,.89],
+ ['Kamloops',50.67,-120.34,15,13,.15,1.08],['Salmon Arm',50.70,-119.28,7,9,.38,1],
+ ['Sicamous',50.84,-118.99,5,10,.55,.93],['Revelstoke',51,-118.20,6,8,.68,1],
+ ['Golden',51.30,-116.97,6,10,.63,.95],['Banff',51.18,-115.57,5,7,.88,.96],
+] as const;
+export function townAt(lat:number,lon:number){
+  let best=Infinity,result;
+  for(const [name,y,x,r,bay,pitched,height] of towns){
+    const d=((lat-y)*111)**2+((lon-x)*71)**2;
+    if(d<best&&d<r*r){best=d;result={name,bay,pitched,height};}
+  }
+  return result;
+}
