@@ -1,3 +1,5 @@
+import {arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
+import {trials} from '../trials/pack-2';
 import {canTurn,advanceTurn} from './turnaround';
 import { pullOver, measuredSpeed, speedMarginKmh, policeMarker, speedCheckOffset } from './speed-check';
 import { DrivingEvents } from './driving-events';
@@ -37,6 +39,8 @@ export interface WorldActorHistory {
   timeS: number; id: string; kind: 'spawn' | 'dispatch' | 'withdrawing' | 'disabled' | 'impact' | 'retired' | 'spawn-blocked' | 'aircraft'; detail: string;
 }
 export interface WorldGroundActor extends PhysicalRouteActor {
+  incident?:Incident;
+  crew?:Crew;
   model: WorldActorModel;
   status: 'cruising' | 'patrolling' | 'responding' | 'withdrawing' | 'disabled';
   lane: number; bornS: number; emergencyLights: boolean; lightPhaseS: number;
@@ -364,6 +368,39 @@ export class WorldActorManager {
     this.looks++;
     for(const actor of [...state.ground]) {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
+      if(trials.rescue==='a'&&actor.crew){
+        const {time,station,slot}=actor.crew,age=state.elapsedS-time;
+        if(age>145||actor.vehicle.destroyed){this.retire(state,actor);continue;}
+        const gap=(station-actor.progressM)*actor.direction-10-slot*10;
+        actor.emergencyLights=age<105;
+        actor.targetSpeedMps=responseSpeed(gap,age);
+        if(actor.laneLimitsM&&age<105&&gap<55)actor.laneOffsetM=easeLateral(actor.laneOffsetM,actor.laneLimitsM[actor.direction===1?1:0],Math.abs(actor.vehicle.speedMps),VEHICLE_FIXED_DT);
+        continue;
+      }
+      if(trials.rescue==='a'&&actor.kind==='civilian'&&actor.incident){
+        const incident=actor.incident,age=state.elapsedS-incident.time;
+        if(age>100){
+          this.retire(state,actor);retireTrafficAgent(campaign.traffic,actor.id);continue;
+        }
+        actor.emergencyLights=true;
+        actor.targetSpeedMps=age<3&&!actor.vehicle.destroyed?Math.min(7,Math.abs(actor.vehicle.speedMps)):0;
+        const outside=actor.laneLimitsM?.[actor.direction===1?1:0]??actor.laneOffsetM;
+        actor.laneOffsetM=easeLateral(actor.laneOffsetM,outside,Math.abs(actor.vehicle.speedMps),VEHICLE_FIXED_DT);
+        if(age<55&&state.elapsedS>=incident.next){
+          incident.next=state.elapsedS+2;
+          const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane);
+          const source=incident.station-actor.direction*this.options.spawnRadiusM;
+          if(lane&&source>10&&source<context.routeMetadata.availableLengthM-10&&Math.abs(source-player.progressM)>this.options.visibleRadiusM){
+            for(let slot=0;slot<3;slot++){
+              if((incident.sent&(1<<slot))||age<arrivalDelay(slot,actor.vehicle.damage.structure))continue;
+              const unit=this.createGround(state,responders[slot],'aid-'+(++state.serial),lane,source,context.routeMetadata,24);
+              if(unit){unit.crew={time:incident.time,station:incident.station,slot};incident.sent|=1<<slot;}
+              break;
+            }
+          }
+        }
+        continue;
+      }
       const noSource=actor.kind==='civilian'&&!trafficIds.has(actor.id);
       if((noSource||actor.kind==='police'||actor.status==='withdrawing'||actor.status==='disabled')&&separation>(actor.kind==='police'&&actor.status==='withdrawing'?1500:this.options.retirementRadiusM)){this.retire(state,actor);continue;}
       if(actor.kind==='civilian'&&actor.status!=='disabled'&&hasLeft(actor.progressM,actor.direction,this.route.length)){this.retire(state,actor,'Drove on past the end of the route.');retireTrafficAgent(campaign.traffic,actor.id);continue;}
@@ -748,7 +785,9 @@ export class WorldActorManager {
       }
       const plausible=plausibleProgressStep(this.route,previous,Math.abs(actor.laneOffsetM)+1,actor.vehicle.speedMps,dt);if(Math.abs(actor.progressM-previous)>plausible)actor.progressM=previous;
       actor.lightPhaseS=(actor.lightPhaseS+dt)%1;
-      if(actor.vehicle.damage.structure>actor.damageRecorded+.015&&state.elapsedS-actor.lastImpactS>.5){record(state,actor,'impact','Shared vehicle contact changed the persistent damage state.');actor.lastImpactS=state.elapsedS;actor.damageRecorded=actor.vehicle.damage.structure;}
+      if(actor.vehicle.damage.structure>actor.damageRecorded+.015&&state.elapsedS-actor.lastImpactS>.5){record(state,actor,'impact','Shared vehicle contact changed the persistent damage state.');if(trials.rescue==='a'&&actor.kind==='civilian'&&!actor.crew)
+        actor.incident??={time:state.elapsedS,station:actor.progressM,sent:0,next:state.elapsedS};
+        actor.lastImpactS=state.elapsedS;actor.damageRecorded=actor.vehicle.damage.structure;}
       if(actor.kind==='civilian')this.syncTraffic(campaign,actor,dt);
     }
     this.refreshScene(state);
