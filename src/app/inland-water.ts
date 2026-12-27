@@ -1,3 +1,6 @@
+import {pack4} from '../trials/pack-4';
+import {outline,bankGrid} from '../world/water-outline';
+import {groundCoverGroups} from '../world/ground-cover';
 import {wash,gullyDepth} from "../world/habitat";
 import {channelDatum} from '../world/channel';
 import {cutPavement} from '../world/pavement-cut';
@@ -24,10 +27,15 @@ export interface Sheet {
 interface Wet {y:number;depth:number;vx:number;vz:number}
 
 /** Build only after decimation. Shared terrain edges get the same bed/level intersection in either triangle. */
-export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;anchor:Vec3},use:LandUse,
+export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3;uvs?:readonly number[]},use:LandUse,
   buildings:readonly PlacedBuilding[],from:number,to:number){
-  const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
+  const {mesh,anchor}=tile;
   const near=roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
+  const map=pack4.water==='now'?undefined:outline(use);
+  if(map&&bankGrid(tile,map,(x,z)=>near(x,z).beyond,pack4.water))
+    mesh.groundCover=groundCoverGroups(sceneryFor(route.id),route,mesh.positions,mesh.indices,anchor,[from,to]);
+  const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
+  const water=(x:number,z:number)=>map?map.hit(x,z):use.at(x,z)===LAND.water;
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);
   if(trials.slopes!=='now'){
     const mask=clearingBeside(route,near);
@@ -52,7 +60,7 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
     .map(c=>waterPlane(c,route,route.frame));
   for(let i=0;i<p.length;i+=3){
     const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
-    const land=use.at(x,z);
+    const land=water(x,z)?LAND.water:LAND.none;
     // A bridge can replace the mapped water with a street or a rail. Only
     // fill under a measured crossing, inside its channel and well below deck.
     const span=crossings.find(plane=>{
@@ -63,10 +71,10 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
 
     mapped[i/3]=1;
     const {chainage,lateral,beyond}=near(x,z);
-    if(beyond<18&&route.sample(chainage).structure!=="bridge")continue;
+    if(!map&&beyond<18&&route.sample(chainage).structure!=="bridge")continue;
     const y=p[i+1]!+anchor.y, original=route.frame.toGlobal({x,y,z}).height;
     if(!protect&&land!==LAND.water&&span&&original>span.crossing.levelCGVD2013M+span.crossing.geoidM+.75)continue;
-    const reach=course(x,z,original);
+    const reach=course(x,z,map?undefined:original);
     let height=reach?.height, wake=0;
     // A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches.
     for(const plane of crossings){
@@ -84,7 +92,7 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
       if(canyon&&(!canyon.run.side||Math.sign(lateral)===canyon.run.side)&&
         Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6)height=canyon.heightM;
     }
-    if(protect&&!span){
+    if(protect&&!span&&(!map||!reach)){
       // Only accept terrain from inside this channel. A neighbouring
       // mountain face across the bank cannot supply a water elevation.
       const samples:number[]=[];
@@ -95,16 +103,19 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
           const h=bed!.sampleHeight(X-anchor.x,Z-anchor.z);
           if(h!==undefined)samples.push(route.frame.toGlobal({x:X,y:h+anchor.y,z:Z}).height);
         }
-        if(!reach&&!span&&samples.length<2&&samples.every(h=>Math.abs(h-original)>2))continue;
+        if(!map&&!reach&&!span&&samples.length<2&&samples.every(h=>Math.abs(h-original)>2))continue;
         height=channelDatum(height,samples,original);
       }
     }
+    if(map)height??=original;
     if(height===undefined||!Number.isFinite(height)||!protect&&(height-original>5||height-original< -18))continue;
     let level=y+height-original;
     const deck=route.sample(chainage).structure==='bridge';
     const blocked=protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,SETBACK_M)||onStationGround(route,chainage,lateral,SETBACK_M));
-    if(!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?SETBACK_M:5))continue;
-    if(blocked&&level<=y){
+    const culvert=map&&!deck&&beyond<8&&(reach?.width??4)<20;
+    if(culvert)level=Math.min(level,route.sample(chainage).y-1.1);
+    if(!culvert&&!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?SETBACK_M:5))continue;
+    if(!culvert&&blocked&&level<=y){
       // The bed under an existing bridge is immutable inside the setback.
       if(!deck||y+.12>route.sample(chainage).y-2)continue;
       level=y+.12;
@@ -116,11 +127,12 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
       inside++;
     }
     const depth=Math.max(level-y,Math.min(.38+(reach?.width??30)*.17,[.42,1.4,2.9,5.2][inside]!));
-    const flow=.38+.21*inside;
+    const flow=map?Math.min(1.35,.62+.17*inside+.19*Math.sin(x*.14+z*.21)): .38+.21*inside;
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
     wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
     if(!blocked)p[i+1]=level-anchor.y-depth;
+    else if(culvert)wet.get(i)!.depth=.35;
     else wet.get(i)!.depth=level-y;
   }
   // Linear shoreline estimate at mixed triangles. Use the pre-clearance
@@ -145,7 +157,7 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
       let lo=0,hi=1;
       for(let n=0;n<8;n++){
         const f=(lo+hi)*.5;
-        if(use.at(anchor.x+p[a]+f*(p[b]-p[a]),anchor.z+p[a+2]+f*(p[b+2]-p[a+2]))===LAND.water)lo=f;else hi=f;
+        if(water(anchor.x+p[a]+f*(p[b]-p[a]),anchor.z+p[a+2]+f*(p[b+2]-p[a+2])))lo=f;else hi=f;
       }
       t=Math.min(lo,w.depth/(w.depth+Math.max(0,bank)));
     }

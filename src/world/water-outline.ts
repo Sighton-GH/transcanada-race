@@ -1,0 +1,49 @@
+import {LAND} from './land-classes';
+import type {LandUse} from './land-use';
+import {refine,type Bed} from './refine-ground';
+
+export function insideWater(e:Float64Array,x:number,z:number){
+  let odd=false;
+  for(let j=0;j<e.length;j+=4)if((e[j+1]>z)!==(e[j+3]>z)&&
+    x<e[j]+(z-e[j+1])*(e[j+2]-e[j])/(e[j+3]-e[j+1]))odd=!odd;
+  return odd;
+}
+type Hit=(x:number,z:number)=>boolean;
+export function outline(use:LandUse){
+  const grid=new Map<number,Hit[]>(),key=(i:number,j:number)=>i*1048576+j;
+  function add(x0:number,z0:number,x1:number,z1:number,hit:Hit){
+    for(let i=Math.floor(x0/32);i<=x1/32;i++)for(let j=Math.floor(z0/32);j<=z1/32;j++){
+      const k=key(i,j),old=grid.get(k);
+      if(old)old.push(hit);else grid.set(k,[hit]);
+    }
+  }
+  for(const cell of use.cells){
+    for(const a of cell.areas)if(a.kind===LAND.water)add(a.x0,a.z0,a.x1,a.z1,(x,z)=>insideWater(a.edges,x,z));
+    for(const {x,z,half:r} of cell.brooks)for(let j=1;j<x.length;j++){
+      const u=x[j-1],v=z[j-1],dx=x[j]-u,dz=z[j]-v,d=dx*dx+dz*dz||1;
+      add(Math.min(u,x[j])-r,Math.min(v,z[j])-r,Math.max(u,x[j])+r,Math.max(v,z[j])+r,(a,b)=>{
+        const t=Math.max(0,Math.min(1,((a-u)*dx+(b-v)*dz)/d));
+        return (a-u-t*dx)**2+(b-v-t*dz)**2<=r*r;
+      });
+    }
+  }
+  const hit=(x:number,z:number)=>{
+    const list=grid.get(key(Math.floor(x/32),Math.floor(z/32)));
+    if(list)for(const fn of list)if(fn(x,z))return true;
+    return false;
+  };
+  const nearby=(x:number,z:number,r:number)=>{
+    for(let i=Math.floor((x-r)/32);i<=(x+r)/32;i++)for(let j=Math.floor((z-r)/32);j<=(z+r)/32;j++)
+      if(grid.has(key(i,j)))return true;
+    return false;
+  };
+  return {hit,nearby};
+}
+export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string){
+  return refine(tile,7,(x,z,len,grade,ax,az,bx,bz)=>{
+    if(!map.nearby(x,z,len*.5+2))return 0;
+    const far=distance(x,z)>180;
+    if(len>(far?10:3))return .5;
+    return 0;
+  });
+}
