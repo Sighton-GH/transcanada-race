@@ -56,6 +56,31 @@ function stations(from:number,to:number,start:number,end:number,step:number) {
   return values;
 }
 
+/** Keep the full station grid around bends. On straighter runs a chord may
+ * replace several bays if both edges of the section move at most 2.5 cm at
+ * every intermediate station. A roadside section is linear in lateral offset,
+ * so this also bounds the error everywhere between those edges. */
+function simplify(ss:number[], rows:Section[], left:number, right:number) {
+  const keep=[rows[0]!];
+  const edges=[left,right].map(d=>rows.map(row=>row(d,0)));
+  function visit(a:number,b:number) {
+    let worst=.025**2, split=-1;
+    for(const edge of edges) {
+      const p=edge[a]!, q=edge[b]!;
+      for(let i=a+1;i<b;i++) {
+        const t=(ss[i]!-ss[a]!)/(ss[b]!-ss[a]!), r=edge[i]!;
+        const x=r[0]-p[0]-t*(q[0]-p[0]), y=r[1]-p[1]-t*(q[1]-p[1]), z=r[2]-p[2]-t*(q[2]-p[2]);
+        const error=x*x+y*y+z*z;
+        if(error>worst){ worst=error; split=i; }
+      }
+    }
+    if(split<0) keep.push(rows[b]!);
+    else { visit(a,split); visit(split,b); }
+  }
+  visit(0,rows.length-1);
+  return keep;
+}
+
 export function buildCanyon(route: WorldRoute, start:number, end:number, concrete:MeshBuilder, steel:MeshBuilder, earth:MeshBuilder) {
   if(route.id!==canyonRoute || end<=start) return;
   for(const deck of canyon.decks) {
@@ -63,7 +88,7 @@ export function buildCanyon(route: WorldRoute, start:number, end:number, concret
     const girder = deck.name==='SHEEP' || deck.span===23 ? concrete : steel;
     const ss=stations(deck.from,deck.to,start,end,8);
     for(const side of [-1,1]) {
-      const rows=ss.map(s=>roadside(route,s,side));
+      const rows=simplify(ss,ss.map(s=>roadside(route,s,side)),-1.1,.17);
       sweep(girder,rows,side,rectangle(-1.1,-.7,-(deck.span===23?2.1:3.4),-1.6));
       sweep(steel,rows,side,rectangle(.03,.17,1.02,1.14));
     }
@@ -72,8 +97,9 @@ export function buildCanyon(route: WorldRoute, start:number, end:number, concret
     if(wall.from>=end || wall.to<=start) continue;
     // The downslope face steps out towards its toe on the earth walls. The concrete
     // wall has a vertical face. Let the modelled footing disappear into the bank.
-    const rows=stations(wall.from,wall.to,start,end,6).map(s=>roadside(route,s,1));
+    const ss=stations(wall.from,wall.to,start,end,6);
     const toe=wall.kind==='MSE'?1.25+wall.height*.12:1.25;
+    const rows=simplify(ss,ss.map(s=>roadside(route,s,1)),.05,Math.max(toe,1.36));
     sweep(concrete,rows,1,[[.1,-wall.height],[toe,-wall.height],[1.25,-.08],[.1,-.08]]);
     sweep(concrete,rows,1,rectangle(.05,1.36,-.08,.25));
   }
@@ -82,22 +108,29 @@ export function buildCanyon(route: WorldRoute, start:number, end:number, concret
     const d=cut.ditch;
     const ss=stations(cut.from,cut.to,start,end,6);
     const rows=ss.map(s=>roadside(route,s,-1));
-    const crests=ss.map((s,i)=>{
+    // Each of the three strips shares vertices along its length. Split
+    // normals at the ditch bottom and toe so both creases stay sharp.
+    for(let i=0;i<ss.length;i++) {
+      const row=rows[i]!, s=ss[i]!;
       const height=cut.height*Math.min(1,(s-cut.from)/55,(cut.to-s)/55);
-      return rows[i]!(d+height*.45,height*(.93+.07*Math.cos((s-cut.from)*.19)));
-    });
-    for(let i=1;i<rows.length;i++) {
-      const a=rows[i-1]!,b=rows[i]!;
-      earth.face([a(0,-.2),b(0,-.2),b(d/2,-1.4),a(d/2,-1.4)],a(0,-4));
-      earth.face([a(d/2,-1.4),b(d/2,-1.4),b(d,0),a(d,0)],a(d,-4));
-      earth.face([a(d,0),b(d,0),crests[i]!,crests[i-1]!],a(d+10,0));
+      const crest=row(d+height*.45,height*(.93+.07*Math.cos((s-cut.from)*.19)));
+      const bottom=row(d/2,-1.4), toe=row(d,0);
+      for(const point of [row(0,-.2),bottom,bottom,toe,toe,crest]) earth.vertex(point);
+      if(i===0) continue;
+      const prev=earth.positions.length/3-12;
+      for(const k of [prev,prev+2,prev+4]) {
+        // The cut tapers down to its toe at each end, leaving a triangle.
+        if(k!==prev+4 || s<cut.to) earth.indices.push(k,k+7,k+6);
+        if(k!==prev+4 || ss[i-1]!>cut.from) earth.indices.push(k,k+1,k+7);
+      }
     }
-    sweep(concrete,rows,-1,rectangle(d-1,d,-1.5,1.1));
+    const rails=simplify(ss,rows,d-1,d);
+    sweep(concrete,rails,-1,rectangle(d-1,d,-1.5,1.1));
     // Simple rails stand in for the fine mesh. Each post belongs to its starting tile.
     for(let s=cut.from;s<=cut.to;s+=6) {
       const foot=Math.min(s,cut.to-.16);
-      if(foot>=start && foot<end) strip(steel,roadside(route,foot,-1),roadside(route,foot+.16,-1),d-.65,d-.46,1,4.1);
+      if(foot>=start && foot<end) sweep(steel,[roadside(route,foot,-1),roadside(route,foot+.16,-1)],-1,rectangle(d-.65,d-.46,1,4.1));
     }
-    for(const h of [1.8,2.55,3.3,4]) sweep(steel,rows,-1,rectangle(d-.6,d-.52,h,h+.07));
+    for(const h of [1.8,2.55,3.3,4]) sweep(steel,rails,-1,rectangle(d-.6,d-.52,h,h+.07));
   }
 }

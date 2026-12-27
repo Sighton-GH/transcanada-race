@@ -78,3 +78,20 @@ it('closes swept sections at both tile ends and shares vertices along the fence 
     expect([...edges.values()].every(balance=>balance===0)).toBe(true);
   }
 });
+
+it('keeps cut and ditch surfaces facing up with no collapsed triangles at the toes',async()=>{
+  const route=(await raceWorld()).sections.at(-1)!.world.route;
+  const anchor=route.sample(canyon.faces[0]!.from);
+  const concrete=new MeshBuilder(anchor), steel=new MeshBuilder(anchor), earth=new MeshBuilder(anchor);
+  buildCanyon(route,0,route.length,concrete,steel,earth);
+  const {positions:p,indices}=earth;
+  // Three longitudinal strips, two triangles per bay except at the two tapered ends.
+  expect(indices.length/3).toBe(canyon.faces.reduce((sum,f)=>sum+6*Math.ceil((f.to-f.from)/6)-2,0));
+  for(let i=0;i<indices.length;i+=3){
+    const a=indices[i]!*3,b=indices[i+1]!*3,c=indices[i+2]!*3;
+    const ny=(p[b+2]!-p[a+2]!)*(p[c]!-p[a]!)-(p[b]!-p[a]!)*(p[c+2]!-p[a+2]!);
+    expect(ny).toBeGreaterThan(0);
+  }
+  // Room for extra bends when the new road arrives. Previously 18k vertices.
+  expect((concrete.positions.length+steel.positions.length+p.length)/3).toBeLessThan(15000);
+});
