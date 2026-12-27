@@ -11,8 +11,8 @@ export function wheelSlip(w:WheelState):number{
   return w.grounded?Math.max(Math.abs(w.slipAngleRad),Math.abs(w.slipRatio)*.3):0;
 }
 export function surface(route:WorldRoute,at:number,position:{x:number;z:number},car:VehicleDefinition,
-  wet:number,snow:number,wheels?:Record<WheelId,WheelState>):RoadSound{
-  const p=route.sample(at),width=p.width;
+  wet:number,snow:number,wheels?:Record<WheelId,WheelState>,p=route.sample(at)):RoadSound{
+  const width=p.width;
   const lateral=(position.x-p.x)*Math.cos(p.heading)-(position.z-p.z)*Math.sin(p.heading);
   const cross=route.undividedAt(at)?undividedSection(width):crossSection(width);
   const tyres=wheels?[wheels.frontLeft,wheels.frontRight,wheels.rearLeft,wheels.rearRight]:undefined;

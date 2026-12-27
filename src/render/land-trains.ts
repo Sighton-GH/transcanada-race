@@ -25,6 +25,7 @@ export class LandTrains {
   private reachM = 1800;
   /** Cars drawn in the last frame. */
   drawn = 0;
+  nearestMovingM = Infinity;
   constructor(material: LandThingsMaterial, root: TransformNode) {
     this.matrices = STOCK.map(() => new Float32Array(MOST * 16));
     this.meshes = STOCK.map((kind, k) => {
@@ -46,6 +47,7 @@ export class LandTrains {
   }
   /** Places every car within reach of `eye` as it stands at `timeS`. */
   update(timeS: number, eye: { readonly x: number; readonly z: number }): void {
+    let closest2 = Infinity; this.nearestMovingM = Infinity;
     if (!this.reachM) { if (this.drawn) { this.drawn = 0; for (const mesh of this.meshes) mesh.setEnabled(false); } return; }
     this.counts.fill(0); this.drawn = 0;
     // Coordinates near the eye: a matrix holds only seven digits.
@@ -54,6 +56,7 @@ export class LandTrains {
       const middle = spotOf(tracks, atM); if (!middle || (middle.x - eye.x) ** 2 + (middle.z - eye.z) ** 2 > reach2) return;
       const reach = STOCK_LENGTH_M[car] * .36, front = spotOf(tracks, atM + way * reach) ?? null, back = spotOf(tracks, atM - way * reach) ?? null; if (!front && !back) return;
       const a = front ?? middle, b = back ?? middle, dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z, n = Math.hypot(dx, dy, dz); if (n < .5) return;
+      closest2 = Math.min(closest2, (middle.x-eye.x)**2+(middle.z-eye.z)**2);
       const kind = STOCK.indexOf(car), i = this.counts[kind]!; if (i >= MOST) return; this.counts[kind] = i + 1; this.drawn++;
       const m = this.matrices[kind]!, o = i * 16, fx = dx / n, fy = dy / n, fz = dz / n, flat = Math.hypot(fx, fz) || 1, sx = -fz / flat, sz = fx / flat;
       // Rows of the matrix: forward, up, to the side, place.
@@ -64,6 +67,7 @@ export class LandTrains {
       const length = RAIL_LINES[line]; if (!length) continue; let low = Infinity, high = -Infinity; for (const track of tracks) { low = Math.min(low, track.low); high = Math.max(high, track.high); }
       for (const { n, frontM, way } of trainsBetween(line, length, timeS, low, high)) { const { cars, behind } = trainOf(line, n); cars.forEach((car, k) => { const at = frontM - way * behind[k]!; if (at > low && at < high) put(car, tracks, at, way); }); }
     }
+    this.nearestMovingM = Math.sqrt(closest2);
     for (const [track, cars] of this.parked) { const one = [track]; for (const { car, atM } of cars) put(car, one, track.low + atM, 1); }
     this.meshes.forEach((mesh, k) => {
       const count = this.counts[k]!; if (!count) { if (mesh.isEnabled(false)) mesh.setEnabled(false); return; }

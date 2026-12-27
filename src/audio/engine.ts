@@ -1,3 +1,4 @@
+import type {Surroundings} from './surroundings';
 import {axleDelay,rolling,scrub,type RoadSound} from './road';
 import type { Settings } from '../app/settings';
 import { SpatialAudioMixer } from './spatial-mixer';
@@ -5,7 +6,7 @@ import type { SpatialAudioScene } from './spatial';
 import { impactSound, type ImpactSide } from './impact';
 import { presence, smoothstep, engineCycleHz, engineMix, engineSpectrum, firingHz, motorSpectrum, type HarmonicSpectrum } from './timbre';
 import { midiHz, musicEvents, musicIntensityTarget, musicTempo, STEPS_PER_BAR, type MusicEvent } from './music';
-export interface AudioFrame { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;tunnel:boolean;timeS?:number;hybrid?:boolean;singleSpeed?:boolean;crackle?:boolean;road?:RoadSound }
+export interface AudioFrame extends Surroundings { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;timeS?:number;hybrid?:boolean;singleSpeed?:boolean;crackle?:boolean;road?:RoadSound }
 type Bus='engine'|'vehicles'|'environment'|'siren'|'music'|'ui';
 type Voice={source:OscillatorNode|AudioBufferSourceNode;gain:GainNode;filter?:BiquadFilterNode};
 interface MusicGraph {
@@ -38,6 +39,7 @@ export class GameAudio {
   private intakeDepth!:GainNode;private intakeModulator!:OscillatorNode;private slipTime=0;private bridge?:boolean;private stripPhase=0;
   private waves=new Map<string,PeriodicWave>();private waveKey='';
   private previousSpeed=0;private settled=0;private lastControl=-1;
+  private room!:DelayNode;private wet!:GainNode;private bounce!:GainNode;private nextCall=0;
   private body!:BiquadFilterNode;
   private previousThrottle=0;private previousTurbo=0;private popSeed=40503;
   // Soundtrack state.
@@ -104,7 +106,20 @@ export class GameAudio {
     this.noise('impact','lowpass',900,this.buses.vehicles!);
   }
   private buildEnvironment(c:AudioContext):void{
-    void c;this.environmentCabin=this.filter('lowpass',16000,.5,this.buses.environment!);
+    this.environmentCabin=this.filter('lowpass',16000,.5,this.buses.environment!);
+    // Only the driving buses excite the shared space. The return follows
+    // their user gains, and the master still controls the whole result.
+    this.room=this.node(c.createDelay(.24));this.room.delayTime.value=.045;
+    for(const bus of ['engine','environment','vehicles','siren'] as const)this.buses[bus]!.connect(this.room);
+    this.wet=this.node(c.createGain());this.wet.gain.value=0;
+    this.bounce=this.node(c.createGain());this.bounce.gain.value=0;
+    const tone=this.filter('lowpass',1800,.6,this.bounce);
+    this.room.connect(tone);this.bounce.connect(this.room);tone.connect(this.wet);
+    this.wet.connect(this.filter('highpass',105,.65,this.master));
+    this.noise('river','bandpass',620,this.environmentCabin,.52);
+    this.noise('town','lowpass',430,this.environmentCabin,.75);
+    this.noise('train','bandpass',190,this.environmentCabin,1);
+    this.osc('bird','sine',1600,this.environmentCabin);
     this.noise('spray','bandpass',1700,this.environmentCabin,.75);
     this.noise('wind','bandpass',400,this.environmentCabin,.6);this.noise('road','lowpass',300,this.environmentCabin,.7);this.noise('rain','lowpass',2500,this.environmentCabin,.5);
   }
@@ -253,8 +268,32 @@ export class GameAudio {
       const dip=this.engineMixGain.gain;dip.cancelScheduledValues(time);dip.setTargetAtTime(reduced?.6:.4,time,.012);dip.setTargetAtTime(1,time+.075,.05);
     }
     this.previousGear=frame.gear;
-    this.voices.road!.filter!.Q.setTargetAtTime(frame.tunnel?2.5:.7,time,.1);
+    this.surroundings(frame,time,inside,!!scene?.cut);
     this.scheduleMusic(frame,time);
+  }
+  private surroundings(f:AudioFrame,time:number,inside:number,cut:boolean){
+    const hall=f.tunnel?Math.min(1,(f.tunnelLengthM??120)/250):0;
+    const width=Math.max(4,Math.min(24,f.tunnelWidthM??10));
+    const share=f.gallery?.54:1;
+    const delay=f.tunnel?(width*1.65+hall*16)/343:.039;
+    this.room.delayTime.setTargetAtTime(delay,time,.12);
+    this.bounce.gain.setTargetAtTime(f.tunnel?(.19+.34*hall)*share:0,time,.085);
+    this.wet.gain.setTargetAtTime(f.tunnel?(.25+.18*hall)*share:f.wall?.105:0,time,.065);
+    const outside=f.tunnel?0:inside;
+    this.gain('river',.022*(f.river??0)*outside,.18);
+    this.gain('town',.018*(f.town??0)*outside,.28);
+    this.gain('train',.084*outside*(1-smoothstep(25,230,f.trainM??Infinity)),.14);
+    const bird=this.voices.bird!,call=bird.gain.gain;
+    if(cut||!f.birds||!outside||f.rain>.2){
+      if(this.nextCall){call.cancelScheduledValues(time);call.setTargetAtTime(0,time,.014);this.nextCall=0;}
+    }else if(!this.nextCall)this.nextCall=time+1+this.random()*6;
+    else if(time>=this.nextCall){
+      const hz=1350+this.random()*650;
+      this.frequency('bird',hz,.009);
+      (bird.source as OscillatorNode).frequency.setTargetAtTime(hz*1.24,time+.028,.033);
+      call.setTargetAtTime(.002*f.birds*outside,time,.016);call.setTargetAtTime(0,time+.075,.035);
+      this.nextCall=time+9+this.random()*21;
+    }
   }
   /** Lookahead sequencer: notes are placed on the audio clock, so tempo is steady whatever the frame rate. */
   private scheduleMusic(frame:AudioFrame,time:number):void{
@@ -322,6 +361,7 @@ export class GameAudio {
     this.master.gain.cancelScheduledValues(time);this.master.gain.setValueAtTime(0,time);
     for(const parameter of [...Object.values(this.voices).map(voice=>voice.gain.gain),...this.envelopes]){parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);}
     this.engineMixGain.gain.cancelScheduledValues(time);this.engineMixGain.gain.setValueAtTime(1,time);this.intakeDepth.gain.cancelScheduledValues(time);this.intakeDepth.gain.setValueAtTime(0,time);
+    for(const g of [this.bounce,this.wet]){g.gain.cancelScheduledValues(time);g.gain.setValueAtTime(0,time);}
     this.spatial?.silence();if(this.context.state!=='closed'&&this.context.state!=='suspended')await this.context.suspend();
   }
   /** A real post-mix stream for browser waveform evidence; creating it never starts sound. */

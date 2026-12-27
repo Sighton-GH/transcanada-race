@@ -1,0 +1,53 @@
+import type {CampaignState} from '../race/types';
+import {drawnSeason,drawnWeather,isChristmas,skyUtcMs} from '../race/drive-look';
+import type {WorldRoute} from '../world/route';
+import {tunnelSpans,tunnelSpanAt} from '../world/tunnel-lining';
+import {coveredSpans} from '../world/highway-structures';
+import {walls} from '../world/generated/highway-walls';
+import {passRoute,sheds} from '../world/generated/pass-structures';
+import {vegetationForRoute} from '../render/roadside-trees';
+import {profileKeyAt} from '../world/roadside-vegetation';
+import {snowCover} from '../world/snow-line';
+import type {VehicleDefinition,WheelId,WheelState} from '../vehicles/types';
+import {surface} from './road';
+import {smoothstep} from './timbre';
+
+export interface Surroundings {
+  tunnel:boolean; tunnelLengthM?:number; tunnelWidthM?:number; gallery?:boolean;
+  wall?:boolean;river?:number;town?:number;birds?:number;trainM?:number;
+}
+
+/** Ambient beds follow mapped stretches. Bird calls represent habitat, not
+ * individual tracked birds. Sample daylight in local solar hours. */
+export function habitat(left:string,right:string,hour:number,winter:boolean){
+  const town=/town|urban/.test(left+' '+right);
+  const wooded=/forest|wood|montane|fir|shuswap/.test(left+' '+right);
+  const daylight=smoothstep(5,7,hour)*(1-smoothstep(18,20,hour));
+  return {town:town?.3+.7*daylight:0,birds:wooded&&!town&&!winter?daylight*(hour<10?1:.42):0};
+}
+
+/** Reuse the lighting spans, including the open side of a snow gallery.
+ * No generic echo for places where the road just passes below a short arch. */
+export function roadAudio(route:WorldRoute,at:number,position:{x:number;z:number},car:VehicleDefinition,
+  campaign:CampaignState,trainM?:number,wheels?:Record<WheelId,WheelState>){
+  const p=route.sample(at),w=drawnWeather(campaign),season=isChristmas(campaign)?'christmas':drawnSeason(campaign);
+  const snow=Math.max(w.kind==='snow'?w.intensity:0,snowCover(season,p.height,p.lon,.5,0,p.lat));
+  const road=surface(route,at,position,car,w.wetness,snow,wheels,p);
+  const section=route.sectionAt(at),local=at-section.offsetM,id=section.route.id;
+  const gallery=id===passRoute?sheds.find(d=>local>=d.from&&local<=d.to):undefined;
+  const lined=tunnelSpanAt(tunnelSpans(route),at),covered=lined??tunnelSpanAt(coveredSpans(route),at);
+  const length=gallery?gallery.to-gallery.from:covered?covered[1]-covered[0]:0;
+  const tunnel=!!gallery||!!lined||length>100;
+  const wall=!tunnel&&!!walls[id]?.some(d=>d.above&&d.from<=local&&local<=d.to);
+  const spec=vegetationForRoute(section.route);
+  let town=0,birds=0,river=0;
+  if(spec&&!tunnel){
+    const hour=(skyUtcMs(campaign)/3600000+p.lon/15+24)%24;
+    ({town,birds}=habitat(profileKeyAt(spec,local,-1),profileKeyAt(spec,local,1),hour,season==='winter'||season==='christmas'));
+    for(const span of spec.waterSpans){
+      const distance=Math.max(span.fromM-local,local-span.toM,0);
+      if(distance<65&&/river|creek|brook/i.test(span.name))river=Math.max(river,1-distance/65);
+    }
+  }
+  return {road,tunnel,tunnelLengthM:length,tunnelWidthM:p.width+2,gallery:!!gallery,wall,river,town,birds,trainM};
+}
