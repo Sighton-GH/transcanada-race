@@ -55,7 +55,7 @@ import type {CarVisual} from './car';
 import {SupportTruckVisual} from './support-truck';
 import {buildWorld} from './world';
 import type {StreamedSurfaceKind,SurfaceMesh,WorldVisual} from './world';
-import {profileFor,atRenderDistance,autoLightness,autoProfile,adaptiveFloor,guessTier,recallAuto,rememberAuto,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO,type ProcessorLoad} from './quality';
+import {AUTO_TIERS,profileFor,atRenderDistance,autoLightness,autoProfile,adaptiveFloor,guessTier,recallAuto,rememberAuto,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO,type ProcessorLoad} from './quality';
 import {levelTrafficShare} from '../ai/traffic-density';
 import {isMobileDevice} from '../app/device';
 import {FrameLoad,deviceMemory,deviceName,gpuDone} from './frame-load';
@@ -280,9 +280,9 @@ export class GameRenderer {
  /** How far the land and road are drawn now: the road is loaded ahead to match. */
  get viewDistanceM():number{return this.activeProfile().viewDistance;}
  /** Share of the traffic this graphics level is meant to carry. */
- get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(this.adaptive.tier));}
+ get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(trials.auto==='a'?this.autoTier:this.adaptive.tier));}
  /** `driving`: Auto changes its level in the middle of a drive, which must not hold the game up. */
- setQuality(settings:Settings,driving=false){this.settings=settings;this.autoTier=this.adaptive.tier;const profile=this.activeProfile(settings);this.lowDetail=profile.detail<=1;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();
+ setQuality(settings:Settings,driving=false,rehearsal?:number){this.settings=settings;this.autoTier=rehearsal??this.adaptive.tier;const profile=rehearsal===undefined?this.activeProfile(settings):atRenderDistance(autoProfile(rehearsal),settings.renderDistanceM);this.lowDetail=profile.detail<=1;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();
   if(driving)this.reshapeCarsLater(profile.detail);else this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);this.roadScenes.setDetail(profile.detail<2?0:profile.detail<4?1:2);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);this.atmosphere.setQuality(profile);this.waterPicture.setQuality(profile.detail,this.atmosphere.farPicture);this.post.setLevel(profile.post,profile.samples,profile.detail);this.applyScale(scale);
@@ -368,6 +368,25 @@ export class GameRenderer {
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
+   // Rehearse real shadow targets and post layouts behind the loading screen.
+   // Leave the adaptive controller and the persisted preference alone.
+   if(trials.auto==='a'&&this.settings.quality==='Auto'&&this.mode!=='menu'){
+    const start=this.adaptive.tier
+    try{
+     for(const tier of [start+1,start-1]){
+      if(!AUTO_TIERS[tier])continue
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+      assertLive()
+      this.setQuality(this.settings,false,tier)
+      this.drawFrame()
+      await this.scene.whenReadyAsync(true)
+      assertLive()
+      drawLoadedMaterials(this.scene.meshes,()=>this.drawFrame())
+     }
+    }finally{
+     if(!this.disposed){this.setQuality(this.settings);this.applyVisualUpdates(restoredActorBudget);this.post.resetHistory()}
+    }
+   }
    // Both the driver and the mirrors need these layouts. A mirror clips
    // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
