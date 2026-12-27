@@ -25,3 +25,14 @@ Code and test cases only. No runtime checks, image processing, measurements or b
 - auto:a rehearses supported tiers with synthetic layouts for missing ground, building, wire and forest geometry. Memory pressure can skip richer tiers. Material variants outside those layouts can compile later.
 - The facade repair reconstructs missing normals, bounds texture layers, repairs invalid UVs and guards negative lighting. The cause at the reported locations has not been confirmed. The expanded leg checks are unexecuted.
 - Test G08 and G16 first, then exercise each graphics trial separately. Include origin changes, wet-weather motion, streaming cancellation, zero-speed holds, rear-view mirrors and context recovery. See PHONE.md for the touch inventory.
+1 · Reused weather frame, view, uniform and fall data. Stable bounded spray selection replaces filter, sort and slice.
+
+Check 48 failed
+src/render/renderer.ts(699,256): error TS2304: Cannot find name 'near'.
+src/render/renderer.ts(699,264): error TS2304: Cannot find name 'near'.
+src/render/renderer.ts(699,272): error TS2304: Cannot find name 'near'.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
