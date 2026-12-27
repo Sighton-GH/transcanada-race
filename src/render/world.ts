@@ -320,7 +320,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  trees.push(...forest.meshes);
  const signAtlas=new SignAtlas(scene);
  let groupsDirty=true,groupLook='',groupSun=false
- const setQuality=(next:QualityProfile)=>{groupsDirty=true;candidates.setDetail(next.detail);forest.state.smooth=next.samples>1&&next.post>0;
+ const setQuality=(next:QualityProfile)=>{groupsDirty=true;invalidateBundles(scene);candidates.setDetail(next.detail);forest.state.smooth=next.samples>1&&next.post>0;
   signAtlas.setShare(next.shadows===0?SIGN_PAGE_SHARE_MINIMUM:1);
   treeBudget=next.trees;forest.setDetail(next.detail);surfaceArt.detail=next.detail;if(streamTrees&&grownTrees!==next.detail>1){grownTrees=next.detail>1;refreshTileTrees();}else selectTrees(treeFocus);farLand=next.farView>0&&next.farTerrainStep>0;hillside?.forest.setShare(hillForestShare(next));for(const mesh of wideHills)if(mesh.isEnabled(false)===farLand)mesh.setEnabled(!farLand);minimumSurfaceActive=next.detail<2;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
@@ -567,7 +567,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   let disposed=false;
   const dispose=()=>{
    if(disposed)return;disposed=true;streamedInstallations.delete(key);
-   groupsDirty=true;for(const mesh of fixed)still.delete(mesh);
+   groupsDirty=true;invalidateBundles(scene);for(const mesh of fixed)still.delete(mesh);
    if(kind==='road')for(const mesh of installed)removeMeshIdentity(roadMeshes,mesh);
    for(const release of reclaim.splice(0))release();
   };
@@ -614,9 +614,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   snowLook=look;
  };
  return {rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageParts,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{
-   if(groupLook!==look||groupSun!==(sunY>0)){groupsDirty=true;groupLook=look;groupSun=sunY>0}
+   if(groupLook!==look||groupSun!==(sunY>0)){groupsDirty=true;invalidateBundles(scene);groupLook=look;groupSun=sunY>0}
    buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
-   if(groupsDirty){invalidateBundles(scene);refreshPassGroups(still);groupsDirty=false}
+   if(groupsDirty){refreshPassGroups(still);groupsDirty=false}
   signAtlas.flush(warming?Infinity:2);
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z},snow.amount);if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);

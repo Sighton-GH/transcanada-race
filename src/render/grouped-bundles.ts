@@ -18,7 +18,9 @@ const installed=new WeakMap<Scene,BundleGroups>()
 const disabled=new WeakSet<Scene>()
 export class BundleGroups {
  private records=new WeakMap<Bundle,RecordItem>()
- private cache=new WeakMap<Bundle,Cached>()
+ private cache=new WeakMap<Bundle,Cached[]>()
+ private readonly tracked=new Map<Mesh,()=>void>()
+ uses(device:Device,list:List){return this.device===device&&this.list===list}
  private active:Mesh|null=null
  private tile=''
  private readonly create:Device['createRenderBundleEncoder']
@@ -49,16 +51,25 @@ export class BundleGroups {
   catch(error){this.restore();throw error}
  }
  invalidate(){this.cache=new WeakMap()}
- dispose(){this.restore();this.invalidate();this.records=new WeakMap()}
+ dispose(){for(const release of this.tracked.values())release();this.tracked.clear();this.restore();this.invalidate();this.records=new WeakMap()}
  track(mesh:Mesh,tile:string){
+  if(this.tracked.has(mesh)||typeof mesh._draw!=='function')return
   const self=this,draw=mesh._draw
-  mesh._draw=function(part,mode,count){
+  const wrapped:Mesh['_draw']=function(this:Mesh,part,mode,count){
    if(!this.isWorldMatrixFrozen||this.hasInstances||this.hasThinInstances||count&&count>1)return draw.call(this,part,mode,count)
    const before=self.active,old=self.tile
    self.active=this;self.tile=tile
    try{return draw.call(this,part,mode,count)}
    finally{self.active=before;self.tile=old}
   }
+  mesh._draw=wrapped
+  const release=()=>{
+   if(mesh._draw===wrapped)mesh._draw=draw
+   this.tracked.delete(mesh)
+   mesh.onDisposeObservable?.removeCallback(release)
+  }
+  this.tracked.set(mesh,release)
+  mesh.onDisposeObservable?.addOnce(release)
  }
  private capture(encoder:Encoder,options:Descriptor,mesh:Mesh,tile:string){
   const item:RecordItem={mesh,tile,options:{...options,colorFormats:Array.from(options.colorFormats)},format:JSON.stringify(options),commands:[]}
@@ -102,10 +113,18 @@ export class BundleGroups {
    if(!item){batch[write++]=first;continue}
    i=this.span(batch,start,item)
    if(i===start+1){batch[write++]=first;continue}
-   let cached=this.cache.get(first)
-   if(cached?.parts.length!==i-start)cached=undefined
-   for(let j=start;cached&&j<i;j++)if(cached.parts[j-start]!==batch[j])cached=undefined
-   if(cached){batch[write++]=cached.combined;this.hits++;continue}
+   // Different passes can share a leading bundle but have different visibility.
+   const variants=this.cache.get(first)??[]
+   let hit=false
+   search:for(let v=0;v<variants.length;v++){
+    const cached=variants[v]
+    if(cached.parts.length!==i-start)continue
+    for(let j=start;j<i;j++)if(cached.parts[j-start]!==batch[j])continue search
+    for(let k=v;k>0;k--)variants[k]=variants[k-1]
+    variants[0]=cached
+    batch[write++]=cached.combined;this.hits++;hit=true;break
+   }
+   if(hit)continue
    try{
     const encoder=this.create.call(this.device,item.options)
     for(let j=start;j<i;j++){
@@ -113,7 +132,9 @@ export class BundleGroups {
      for(const cmd of commands)Reflect.apply(Reflect.get(encoder,cmd.name),encoder,cmd.args)
     }
     const combined=encoder.finish()
-    this.cache.set(first,{combined,parts:batch.slice(start,i)})
+    variants.unshift({combined,parts:batch.slice(start,i)})
+    if(variants.length>3)variants.pop()
+    this.cache.set(first,variants)
     this.builds++;batch[write++]=combined
    }catch{
     for(let j=start;j<i;j++)batch[write++]=batch[j]
@@ -127,13 +148,18 @@ export function watchStaticMesh(mesh:Mesh,tile:string){
  const scene=mesh.getScene(),engine=scene.getEngine()
  if(!engine.isWebGPU||disabled.has(scene))return
  let current=installed.get(scene)
+ const backend=engine as unknown as {device?:Device;bundleList?:List;_device?:Device;_bundleList?:List}
+ const device=backend.device??backend._device,list=backend.bundleList??backend._bundleList
+ if(current&&(!device||!list||!current.uses(device,list))){
+  current.dispose();installed.delete(scene);current=undefined
+ }
  if(!current){
-  const {_device:device,_bundleList:list}=engine as unknown as {_device?:Device;_bundleList?:List}
-  if(!device||!list||!Array.isArray(list._list)||typeof list.close!=='function')return
+  if(!device||typeof device.createRenderBundleEncoder!=='function'||!list||
+    !Array.isArray(list._list)||typeof list.run!=='function'||typeof list.close!=='function'||typeof list._listLength!=='number')return
   try{
    const groups=new BundleGroups(device,list,trials.record==='b')
    installed.set(scene,groups);current=groups
-   scene.onDisposeObservable.addOnce(()=>{groups.dispose();installed.delete(scene)})
+   scene.onDisposeObservable.addOnce(()=>{if(installed.get(scene)===groups){groups.dispose();installed.delete(scene)}})
   }catch{disabled.add(scene);return}
  }
  current.track(mesh,tile)
