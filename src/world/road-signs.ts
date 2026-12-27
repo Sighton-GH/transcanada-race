@@ -25,7 +25,7 @@ import { insideInterchangeArea, interchangePlans, onInterchangePavement, rampRow
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
 import { HIGHWAY_1_SIGNS } from './generated/highway-1-signs';
 import { overpassPlans } from './highway-structures';
-import { linkCrossingsOver, linkNoses } from './road-links';
+import { linkCrossingsOver, linkNoses, linkPavementAt } from './road-links';
 import { signPlaces, type SignPlace } from './road-places';
 import { medianAt, oppositeAt } from './medians';
 import { westboundProfile } from './westbound';
@@ -491,6 +491,13 @@ export function placeRoadSigns(route: WorldRoute, places?: ReadonlyMap<string, S
         if (!known && !c.fixed && (!isOpen(route, s, c.mount === 'bridge') || decks.some(([a, b]) => s > a && s < b))) continue;
         const spot = known ? { lateral: known[1], overhead: known[2] > 1, onPavement: known[2] % 2 === 1, ...(known[3] ? { poles: known[3] } : {}) } : c.fixed ? { ...c.fixed, overhead: false, onPavement: true } : spotFor(route, s, c, width);
         if (!spot) continue;
+        // A centre post or the foot of an overhead arm can now land on a
+        // left exit. Try the next station before caching the sign position.
+        if (!known && !c.fixed && (c.side === 'M' || spot.poles)) {
+          const p = route.sample(s);
+          if ((spot.poles ?? [spot.lateral]).some(d => linkPavementAt(route, p.x + Math.cos(p.heading)*d,
+            p.z - Math.sin(p.heading)*d, s, 1).some(h => h.plan.spec.median))) continue;
+        }
         made?.set(c.tag, [round(s), round(spot.lateral), (spot.overhead ? 2 : 0) + (spot.onPavement ? 1 : 0), spot.poles?.map(round)]);
         taken.push({ s, against: !!c.against, median: c.side === 'M', space });
         const plates = sizes.filter(f => f.art.kind === 'plate'), plateM = plates.reduce((n, f) => n + f.height + .04, 0);

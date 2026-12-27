@@ -110,15 +110,16 @@ it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leav
   for (const section of race.sections) {
     const route = section.world.route, move = route.frame.transformTo(race.route.frame);
     // Include the adjacent passing lanes when sweeping a median interchange.
-    if (whole && range[0]! <= 48373 && range[1]! >= 49305 && section.startM < 48200 && section.endM > 49500) {
+    for (const [from,to] of [[48100,49620],[58250,59900],[145500,146600]] as const) {
+      if (!whole || range[1]! < from || range[0]! > to || section.startM > from || section.endM < to) continue;
       for (const sign of [1,-1] as const) {
-        const path = Array.from({ length: 761 }, (_,i): P3 => {
-          const s = (sign > 0 ? 48100+i*2 : 49620-i*2) - section.offsetM;
+        const path = Array.from({ length: (to-from)/2+1 }, (_,i): P3 => {
+          const s = (sign > 0 ? from+i*2 : to-i*2) - section.offsetM;
           const f = frameAt(route,s), e = innerEdge(route,s,sign), d = e.line + sign*1.8;
           const p = move.point({ x:f.x+f.nx*d, y:e.height, z:f.z+f.nz*d });
           return [p.x,p.y,p.z];
         });
-        jobs.push({name: '156 Street through lane '+sign, path, around: sign > 0 ? 48100 : 49620});
+        jobs.push({name: 'km '+from/1000+' through lane '+sign, path, around: sign > 0 ? from : to});
       }
     }
     const add = (link: LinkPlan) => {

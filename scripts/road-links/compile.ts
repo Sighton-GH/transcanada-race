@@ -52,6 +52,13 @@ const onOldLine = (route: WorldRoute, s: number) => (OLD_LINE[route.id] ?? []).s
 
 interface P { lat: number; lon: number; h: number; x: number; z: number; s: number; d: number; node: number }
 interface Way { id: number; tags: Readonly<Record<string, string>>; kind: LinkKind; main: boolean; oneway: boolean; lanes: number; layer: number; bridge: boolean; name: string; cls: string; p: P[] }
+// Source way IDs of approaches that finish between the carriageways.
+// Other left branches cross a live carriageway or need more separation.
+const MEDIAN_APPROACHES = new Set([
+  185020536, 381640212, 1577617084, // 156 Street
+  230872991, 230872992, 358211350, 358211351, // 202 Street
+  41230940, 1324481042, // km 146
+]);
 interface Chain { median?: boolean; id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'track']);
@@ -237,7 +244,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   /** Metres of a road outside the drawn pavement. */
   const clear = (p: readonly P[]) => { const out = p.map(q => { const d = q.d + sideShift(route, edges, q); return Math.max(0, highwaySide(route, q.s, -1).paved - 1 - d, d - highwaySide(route, q.s, 1).paved - 1); }); return p.reduce((n, q, i) => i ? n + (out[i]! && out[i - 1]! ? dist(p[i - 1]!, q) : Math.min(dist(p[i - 1]!, q), out[i]! + out[i - 1]!)) : 0, 0); };
   const usable = open.filter(c => {
-    // Keep the mapped connection, including its direction, on mapped HOV approaches.
+    // Retain the approach direction at a median junction.
     // Other sites still need independent width and crossing checks.
     for (const [where, i, k] of [[c.leaves, 0, 1], [c.joins, c.p.length - 1, -1]] as const) {
       if (!where) continue;
@@ -245,7 +252,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       const probe = c.p.filter((_, n) => { const u = (us[n]! - base) * k; return u > 40 && u < 260; });
       const line = m.way.p[m.at]!.d, inward = probe.filter(q => side * (q.d - line) < -2).length;
       if (probe.length && inward > probe.length * .6) {
-        if (c.ways.some(w => [185020536, 381640212, 1577617084].includes(w.id))) { c.median = true; continue; }
+        if (c.ways.some(w => MEDIAN_APPROACHES.has(w.id))) { c.median = true; continue; }
         notes.push(`left-hand ramp ${c.name || c.id} at km ${km(c.p[i]!.s)} is left out`); return false; }
     }
     // A piece between the two carriageways, or one that never leaves the highway as drawn, is part of its pavement.
