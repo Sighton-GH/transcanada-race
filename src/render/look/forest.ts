@@ -227,7 +227,8 @@ export class Forest {
  private plantedTrees:readonly ForestTree[]=[];private readonly models:(NearModel|undefined)[]=[];private bytes:ArrayBuffer|null=null;
  private detail=0;private half:boolean|null=null;private look:SceneryLook='summer';private lon=-122;/** Where the near models were chosen, and the way the camera was going (nothing: it stood). */
  private at:{x:number;z:number;azimuth:number;goX:number;goZ:number}|null=null;private reachTo=0;private mostReach=0;private eye:{x:number;z:number}|null=null;private disposed=false;
- private readonly sheets:Texture[]=[];
+ private readonly sheets=new Set<Texture>();
+ private readonly pendingSheets=new Map<'farColour'|'farShape'|'nearColour'|'nearShape',Texture>();
  /** A swept crown including boughs, the ground tilt, wind, and rounding at either end of the route.
   * Falling trunks can point any way. Keep those until a new selection removes them. */
  private inView(t:ForestTree,model:NearModel,eye:Vector3,planes:readonly Plane[]):boolean{
@@ -452,13 +453,25 @@ export class Forest {
   // The one step up or down in picture size happens when the new pictures are there; until then the old ones stay.
   const pair=(form:'far'|'near',colour:'farColour'|'nearColour',shape:'farShape'|'nearShape',first:boolean)=>{
    for(const [kind,slot] of [['colour',colour],['shape',shape]] as const){
-    const old=this.state[slot],key=`${half?'half-':''}${form}-${kind}` as keyof typeof TREE_FILES,done=(t:Texture)=>{this.state[slot]=t;if(!first)old?.dispose();};
-    const t:Texture=new Texture(TREE_FILES[key].url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE,()=>{if(this.disposed||(form==='far'?this.half:this.nearHalf)!==half){t.dispose();return;}done(t);});
-    t.name=key;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;this.sheets.push(t);if(first)done(t);
+    const old=this.state[slot],key=`${half?'half-':''}${form}-${kind}` as keyof typeof TREE_FILES;
+    const pending=this.pendingSheets.get(slot);
+    if(pending&&pending!==old){this.sheets.delete(pending);pending.dispose();}
+    this.pendingSheets.delete(slot);
+    // A quick switch back can reuse the active sheet. Never install a
+    // superseded load, even when the user has selected its size again.
+    if(old?.name===key)continue;
+    const t:Texture=new Texture(TREE_FILES[key].url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE,()=>{
+     if(this.disposed||this.pendingSheets.get(slot)!==t)return;
+     this.pendingSheets.delete(slot);
+     this.state[slot]=t;
+     if(old){this.sheets.delete(old as Texture);old.dispose();}
+    });
+    t.name=key;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;
+    this.pendingSheets.set(slot,t);this.sheets.add(t);if(first)this.state[slot]=t;
    }
   };
   if(this.half!==half){const first=this.half===null;this.half=half;pair('far','farColour','farShape',first);
-   if(first){const shadow=new Texture(TREE_FILES.shadow.url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);shadow.hasAlpha=true;shadow.wrapU=shadow.wrapV=Texture.CLAMP_ADDRESSMODE;this.shadowMaterial.diffuseTexture=shadow;this.sheets.push(shadow);}
+   if(first){const shadow=new Texture(TREE_FILES.shadow.url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);shadow.hasAlpha=true;shadow.wrapU=shadow.wrapV=Texture.CLAMP_ADDRESSMODE;this.shadowMaterial.diffuseTexture=shadow;this.sheets.add(shadow);}
   }
   // Whole trees beside the road are drawn from Medium up: the levels below never fetch their pictures or models.
   if(this.nearHalf===half||this.nearHalf===null&&FOREST_LEVELS[this.detail]!.nearM===0)return;
@@ -621,6 +634,6 @@ export class Forest {
   this.scene.onBeforeRenderObservable.removeCallback(this.beforeDraw);
   for(const view of this.mirrors.values())view.dispose();
   this.disposed=true;this.verge.dispose();this.close.dispose();for(const id of [...this.tiles.keys()])this.removeTile(id);this.planted.mesh.dispose();this.shadowMesh.dispose();for(const m of this.models)m?.mesh.dispose();
-  for(const t of this.sheets)t.dispose();for(const m of this.materials)m.dispose();this.sheets.length=0;
+  for(const t of this.sheets)t.dispose();for(const m of this.materials)m.dispose();this.sheets.clear();this.pendingSheets.clear();
  }
 }
