@@ -12,3 +12,9 @@ it('glides through the heading wrap in both directions',()=>{
   expect(road.x).toBe(4);
  }
 });
+import {carriagewayLayout} from '../src/world/carriageway';
+it('keeps a shared lane layout during short tapers',()=>{
+ const original=carriagewayLayout(11);
+ for(let i=0;i<1200;i++)carriagewayLayout(10+i/1500);
+ expect(carriagewayLayout(11)).toEqual(original);
+});

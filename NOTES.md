@@ -20,3 +20,6 @@ Suggested comparison URL
 Use cinema:a to skip wreck slow motion. No pushes. Older type errors were corrected in later checkpoints.
 5/6/8 follow-up • ai/autopilot, haul, physical-agents and pursuit. Check closing trucks at both station transitions, heavy rain queues, stepwise pursuit cooling and leaving a witnessed collision. Visibility applies to physical civilians where precipitation data is supplied.
 5 follow-up • ai/incident, world-actors, vehicles registry, actor-visual and road-vehicles. Distinct service IDs and equipment. Check clearance between crews and lamp placement. Fire response above .23 structural damage. Still time-based removal.
+
+## Continuation from checkpoint 17
+1 • ai/far-traffic, physical-agents, world-actors. Exact two-metre nodes use their own 16 km window. Shared obstacles avoid driver-specific filtered lists. Small world/carriageway cache change for pack 3. Profile 60 actors externally.
