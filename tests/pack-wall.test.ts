@@ -2,3 +2,11 @@ import {it,expect} from 'vitest';
 import {wallDepth} from '../src/world/roadside-damage';
 it('limits concrete chips',()=>expect(wallDepth('concrete',15)).toBeLessThan(wallDepth('wood',15)));
 it('bounds glass damage',()=>expect(wallDepth('glass',100)).toBe(1));
+import {cutWall} from '../src/world/wall-cut';
+it('removes the middle of a struck wall and preserves an unrelated plane',()=>{
+ const origin={x:0,y:0,z:0},hole={...origin,nx:0,nz:1,width:1,height:1,depth:0};
+ const p=[-3,-3,0,3,-3,0,3,3,0,-3,3,0],idx=[0,1,2,0,2,3];
+ const cut=cutWall(p,idx,origin,hole)!;
+ expect(cut.faces.length).toBeGreaterThan(6);
+ expect(cutWall(p,idx,origin,{...hole,z:10})).toBeUndefined();
+});
