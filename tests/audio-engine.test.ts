@@ -114,3 +114,14 @@ describe('G32.06 collision sound from physical contacts (mock graph)',()=>{
   await audio.pause();expect(audio.playImpact(12,'front',false)).toBe(false);await audio.dispose();
  });
 });
+
+it('keeps a distant warning among four Minimum voices in traffic',async()=>{
+ const c=new ContextDouble(),audio=new GameAudio({...defaultSettings(),quality:'Minimum'},()=>c.asContext());
+ await audio.unlock();
+ const sources=Array.from({length:12},(_,i)=>actor('car-'+i));
+ sources.push({...actor('warning'),siren:true,position:{x:0,y:0,z:180}});
+ audio.update(frame,scene(0,sources));
+ expect(audio.diagnostics().spatialIds).toHaveLength(4);
+ expect(audio.diagnostics().spatialIds).toContain('warning');
+ await audio.dispose();
+});
