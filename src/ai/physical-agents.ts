@@ -1,5 +1,5 @@
 import {trials} from '../trials/pack-2';
-import {haulLimit,trailerMargin} from './haul';
+import {haulLimit,trailerMargin,sweptLane} from './haul';
 import {isRig} from '../vehicles/traffic-rigs';
 import {turnInput,type Turn} from './turnaround';
 import { fallenTrees } from './fallen-trees';
@@ -428,7 +428,7 @@ export class PhysicalAgentCoordinator {
   private backOnRoad(state: VehicleState, progressM: number, direction: 1 | -1, lane: number): void {
     delete state.hitches;
     const road = trafficRoad(this.route, progressM, direction), def = getVehicleDefinition(state.definitionId), limit = Math.max(0, road.width / 2 - def.widthM);
-    const lateral = direction < 0 ? lane : clamp((state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading), -limit, limit);
+    const lateral = direction < 0 || trials.haul==="a"&&isRig(def.id) ? lane : clamp((state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading), -limit, limit);
     const height = direction < 0 ? ROAD_SURFACE_RISE_M + levelBeside(this.route, progressM, lateral, road.heading, road.width, direction) : 0;
     state.position = { x: road.x + Math.cos(road.heading) * lateral, y: road.y + height + def.cogHeightM, z: road.z - Math.sin(road.heading) * lateral };
     state.heading = angle(road.heading + (direction < 0 ? Math.PI : 0)); state.rotation = roadRotation(state.heading, road.grade * direction); state.angularVelocity = { x: 0, y: 0, z: 0 };
@@ -775,12 +775,29 @@ export class PhysicalAgentCoordinator {
         : rival && (this.divided || twoWayGraph(this.route, binding.progressM)) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS, !!shape?.lineOffsetAt) : binding.laneOffsetM;
       const stop = !leave && !stopSample ? this.pullOvers.get(binding.id) : undefined;
       if (stop) target = Math.min(target, stop.speedMps);
-      const laneOffsetM = leave?.laneM ?? stop?.offset ?? wantedM; if (leave) target = Math.min(target, leave.free ? CLOSURE_DRIVING.leaveMps : 0);
+      let laneOffsetM = leave?.laneM ?? stop?.offset ?? wantedM; if (leave) target = Math.min(target, leave.free ? CLOSURE_DRIVING.leaveMps : 0);
       if (lane?.strayed) target = Math.min(target, Math.abs(lane.offsetM) > this.route.sample(binding.progressM).width / 2 - def.widthM / 2 ? STRAYED_MPS : target * .85);
       let laneLimitsM = stop ? [0, stop.offset] as [number,number] : stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
-      if(guarded&&laneLimitsM){
-        const margin=Math.min((laneLimitsM[1]-laneLimitsM[0])*.5,trailerMargin(state.steeringAngleRad,def.wheelbaseM,def.lengthM));
-        laneLimitsM=[laneLimitsM[0]+margin,laneLimitsM[1]-margin];
+      if(guarded){
+        const width=trafficRoad(this.route,binding.progressM,binding.direction).width;
+        const edge=Math.max(0,(width-def.widthM)*.5-.2);
+        const centre=this.route.twoWayAt(binding.progressM)?Math.min(edge,def.widthM*.5+.12):-edge;
+        const fallback:[number,number]=binding.direction>0?[centre,edge]:[-edge,-centre];
+        const [a,b]=laneLimitsM??fallback;
+        const sweep=sweptLane(this.route,binding.progressM,binding.direction,def,state,laneOffsetM,[a,b]);
+        const margin=Math.min(Math.abs(b-a)*.5,trailerMargin(state.steeringAngleRad,def.wheelbaseM,def.lengthM));
+        laneLimitsM=[Math.min(a,b)+margin,Math.max(a,b)-margin];
+        laneOffsetM=sweep.aim;
+        if(sweep.outside>.12||sweep.shortfall>.05){
+          // Leave enough steering authority to unwind the rear unit.
+          laneLimitsM=[Math.min(a,b),Math.max(a,b)];
+          target=Math.min(target,Math.max(3,12/(1+sweep.outside*2+sweep.shortfall)));
+        }
+        const q=state.rotation;
+        if(q){
+          const roll=Math.abs(2*(q.w*q.z+q.x*q.y));
+          if(roll>.15)target=Math.min(target,Math.max(2,9-16*roll));
+        }
       }
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         visibilityM: trials.rescue==='a'&&binding.other?.kind==='civilian'?driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
