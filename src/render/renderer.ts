@@ -1,7 +1,7 @@
-import {prepareVerge} from './prepare-verge';
+import {prepareVerge,prepareVergeCards} from './prepare-verge';
 import {prepareFarTerrain} from './prepare-far-terrain';
 import {Effect} from '@babylonjs/core/Materials/effect';
-import {trafficGlassSample} from './prepare-glass';
+import {trafficCarSample,trafficGlassSample} from './prepare-glass';
 import {drawLoadedMaterials,rehearseGround} from './prepare-passes';
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {ActorDetail,shadowParts} from './actor-detail';
@@ -304,7 +304,9 @@ export class GameRenderer {
     const profile=this.activeProfile();
     if(this.preparedPasses.get(mirrors)!==profile.detail){
      const glass=trafficGlassSample(this.scene);
+     const releaseCar=trafficCarSample(this.scene,profile.detail);
      const verge=prepareVerge(this.scene,this.world.forest.verge,profile.detail);
+     const cards=prepareVergeCards(this.scene,this.world.forest.verge,profile.detail);
      const releaseTerrain=prepareFarTerrain(this.scene,this.atmosphere.farTerrain);
      try{
       this.drawCockpitPasses(mirrors,profile.mirrorSize);
@@ -313,7 +315,7 @@ export class GameRenderer {
        this.drawCockpitPasses(mirrors,profile.mirrorSize);
        this.preparedPasses.set(mirrors,profile.detail);
       }
-     }finally{releaseTerrain();verge?.dispose();glass?.dispose();}
+     }finally{releaseTerrain();verge?.dispose();cards?.dispose();releaseCar();glass?.dispose();}
     }
    }
    }finally{releaseWorks?.();releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}

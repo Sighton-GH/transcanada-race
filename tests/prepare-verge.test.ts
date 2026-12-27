@@ -3,7 +3,7 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import '@babylonjs/core/Meshes/thinInstanceMesh';
-import { prepareVerge } from '../src/render/prepare-verge';
+import { prepareVerge, prepareVergeCards } from '../src/render/prepare-verge';
 
 it('prepares one shadow-receiving blade layout at a bare bridge and releases it after the draw', () => {
   const engine = new NullEngine(), scene = new Scene(engine);
@@ -19,5 +19,22 @@ it('prepares one shadow-receiving blade layout at a bare bridge and releases it 
     sample.dispose();
     expect(scene.meshes).toHaveLength(0);
     expect(scene.materials).toContain(verge.bladeMaterial);
+  } finally { scene.dispose(); engine.dispose(); }
+});
+
+it('G16 prepares the grass cards of a mirror that starts with none in it, on the levels that have cards', () => {
+  const engine = new NullEngine(), scene = new Scene(engine);
+  try {
+    const verge = {material: new StandardMaterial('cards',scene)};
+    expect(prepareVergeCards(scene,verge,1)).toBeNull();
+    const sample = prepareVergeCards(scene,verge,2)!;
+    expect(sample.material).toBe(verge.material);
+    expect(sample.receiveShadows && sample.alwaysSelectAsActiveMesh).toBe(true);
+    // The layout of the cards along the road: a pipeline is made for each layout.
+    expect(sample.getVerticesDataKinds().sort()).toEqual(['position','treeLook','treeSize','treeSpot','treeTone']);
+    expect(sample.getIndices()).toBeInstanceOf(Uint16Array);
+    sample.dispose();
+    expect(scene.meshes).toHaveLength(0);
+    expect(scene.materials).toContain(verge.material);
   } finally { scene.dispose(); engine.dispose(); }
 });
