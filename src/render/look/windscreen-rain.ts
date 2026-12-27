@@ -29,7 +29,13 @@ vec3 glassDrops(vec2 at,float grid,float wet,float seed){
 {
  vec2 at=glassAt.xy;float speed=glassState.z;float time=glassState.y;
  // Water since the last pass of the wipers; along the edges they never reach it stays.
- float arc=length(vec2(abs(at.x)-.27,at.y+.26));float reach=(1.-smoothstep(.54,.58,arc))*smoothstep(-.23,-.14,at.y);float wet=glassState.x*mix(1.,.12+.88*glassState.w,reach);
+ vec2 arm=vec2(at.x-.27*sign(at.x),at.y+.26);
+ float arc=length(arm);float reach=(1.-smoothstep(.54,.58,arc))*smoothstep(-.23,-.14,at.y);
+ // Invert the cosine drive of the two arms to find the last blade passage here.
+ float travel=clamp(.5-.54*arm.x/max(.001,arc),.0,1.);
+ float outward=acos(1.-2.*travel)*.15915494;
+ float age=min(fract(glassState.w-outward),fract(glassState.w+outward));
+ float wet=glassState.x*mix(1.,.06+.94*smoothstep(.0,.57,age),reach);
  float run=time*speed*.035;vec3 a=glassDrops(at,26.,wet,3.);vec3 b=glassDrops(at+vec2(.31,.17),54.,wet*.9,17.);vec3 c=glassDrops(vec2(at.x*1.7,at.y*.55-run),19.,wet*.55*smoothstep(6.,30.,speed),41.);
  vec3 drop=a;if(b.z>drop.z){drop=b;}if(c.z>drop.z){drop=c;}
  // A drop turns the view upside down: sky in its foot, dark road in its crown, a bright rim.
@@ -63,7 +69,7 @@ export class WindscreenRain {
  update(wet:number,eye:Vector3,forward:readonly [number,number,number],turn:Quaternion|null,timeS:number,speed:number,light:readonly [number,number,number],dirt=0):void{
   const on=wet>.02||dirt>.08;this.mesh.setEnabled(on);if(!on)return;const s=this.state;s.dirt=dirt;s.wet=wet<=.02?0:Math.min(1,.35+.65*wet);s.timeS=timeS;s.speed=Math.abs(speed);s.light=light;
   // The arms cross the glass twice a turn.
-  s.sinceWiped=(timeS*WIPER_HZ*2)%1;this.mesh.position.set(eye.x+forward[0]*AHEAD_M,eye.y+forward[1]*AHEAD_M+.06,eye.z+forward[2]*AHEAD_M);if(turn)this.mesh.rotationQuaternion!.copyFrom(turn);
+  s.sinceWiped=(timeS*WIPER_HZ)%1;this.mesh.position.set(eye.x+forward[0]*AHEAD_M,eye.y+forward[1]*AHEAD_M+.06,eye.z+forward[2]*AHEAD_M);if(turn)this.mesh.rotationQuaternion!.copyFrom(turn);
  }
  dispose():void{this.mesh.dispose();this.material.dispose();}
 }

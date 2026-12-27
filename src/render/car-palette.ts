@@ -75,6 +75,7 @@ export const GLASS_FROM_OUTSIDE=.49,GLASS_FROM_INSIDE=.05;
 export const ROAD_GLASS_ALPHA=.62;
 /** The canopy glass of the racing cars: dark, see-through and shining. */
 export function dressCarGlass(glass:PBRMaterial):void{
+ new CarFilm(glass,true);
  glass.albedoColor=Color3.FromHexString('#06090b');glass.metallic=0;glass.roughness=.06;
  glass.alpha=GLASS_FROM_OUTSIDE;glass.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;glass.backFaceCulling=false;glass.needDepthPrePass=true;glass.indexOfRefraction=1.48;glass.clearCoat.isEnabled=true;glass.clearCoat.intensity=1;glass.clearCoat.roughness=.03;
 }

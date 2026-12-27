@@ -153,7 +153,7 @@ export class CarSkin implements FarSource{
   const palette=this.palette=CarPalette.of(scene),row=this.row=palette.take();shape.finishes.forEach((finish,column)=>palette.set(row,column,finish));
   const mesh=this.mesh=new Mesh(name,scene),uvs=new Float32Array(shape.positions.length/3*2);
   for(const part of shape.parts){const [u,v]=CarPalette.uv(row,part.column);for(let i=part.start;i<part.start+part.count;i++){uvs[i*2]=u;uvs[i*2+1]=v;}}
-  const column=shape.columns.get('paint');
+  const column=shape.columns.get('paint')??shape.columns.get('road-paint');
   if(column!==undefined)finishes.set(mesh,{u:CarPalette.uv(row,column)[0],speed:0,rain:0,time:0});
   this.positions=shape.positions;this.normals=shape.normals;
   mesh.setVerticesData(VertexBuffer.PositionKind,shape.positions,false);mesh.setVerticesData(VertexBuffer.NormalKind,shape.normals,false);mesh.setVerticesData(VertexBuffer.UVKind,uvs,false);
@@ -252,7 +252,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  const wheels=shape.wheelNodes.map(({steer,spin,front,as})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front,...(as===undefined?{}:{as})}));
  const skin=new CarSkin(scene,shape,root,nodes,def.id+'-skin'),meshes=[skin.mesh];
  // At Medium the glass of ordinary vehicles is dark and solid: a second draw for each of them is for the levels above.
- if(shape.glass&&(level>2||!isRoadVehicle(def))){const glass=new Mesh('swept-glazing',scene);shape.glass.applyToMesh(glass);glass.material=CarPalette.of(scene).glass;glass.parent=root;glass.receiveShadows=true;glass.isPickable=false;keepGlassDepthPass(glass);meshes.push(glass);if(isRoadVehicle(def)){skin.glass=glass;skin.refresh();}}
+ if(shape.glass&&(level>2||!isRoadVehicle(def))){const glass=new Mesh('swept-glazing',scene);shape.glass.applyToMesh(glass);glass.material=CarPalette.of(scene).glass;const film=finishes.get(skin.mesh);if(film)finishes.set(glass,film);glass.parent=root;glass.receiveShadows=true;glass.isPickable=false;keepGlassDepthPass(glass);meshes.push(glass);if(isRoadVehicle(def)){skin.glass=glass;skin.refresh();}}
  let paint='',wheelColour='',metallic=-1,brakes:boolean|null=null,wetness=0,crumple='';
  const road=isRoadVehicle(def),rider=def.bodyStyle==='motorcycle',painted=skin.column(rider?'road-paint':'paint'),lamps=skin.column(rider?'road-tail-lights':'brake-light'),alloy=road?-1:skin.column('wheel-alloy');
  const bumpers:LooseBumper[]=[];
@@ -311,6 +311,8 @@ export function createPlayerVisual(scene:Scene,def:VehicleDefinition,level=5):Ca
  // The lights, paint and wheels keep the materials that rig.update changes, and their finishes are copied from there.
  const kept=new Map<string,PBRMaterial>();for(const mesh of solid)kept.set(plainName(mesh.material!.name),mesh.material as PBRMaterial);
  const [painted,fitted]=skins,follows=([[painted,'paint'],[fitted,'wheel-alloy'],[fitted,'brake-light'],[fitted,'headlight'],[fitted,'signal'],[fitted,'led']] as const).map(([skin,name])=>({skin,column:skin.column(name),material:kept.get(name)!}));
+ const film=finishes.get(painted.mesh);
+ if(film)for(const mesh of rig.meshes)if(mesh.name==='swept-glazing')finishes.set(mesh,film);
  const copy=()=>{for(const {skin,column,material} of follows)skin.copy(column,material);};
  rig.handOverBody!(zones=>{for(const skin of skins)skin.bend(zones);});
  for(const mesh of solid)mesh.dispose();
