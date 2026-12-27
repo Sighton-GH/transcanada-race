@@ -80,6 +80,10 @@ export function medianAt(routeId: string, chainage: number): MedianProfile {
   }
   return at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, at.chainage) : DEFAULT;
 }
+/** The median's width as the game drew it before the other direction had its own mapped road: for old saves and replays. */
+export function mirroredMedianGap(routeId: string, chainage: number): number {
+  return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, chainage).gapM : BARRIER_MEDIAN_GAP_M;
+}
 export function maximumMedianGap(routeId: string): number {
   const ids = sectionRouteIds(routeId);
   return Math.max(BARRIER_MEDIAN_GAP_M, ...ids.map(widestWestboundGap), ids.includes(HOPE_HIGHWAY_1_CORRIDOR.routeId) ? HOPE_MAX_MEDIAN_GAP_M : 0);

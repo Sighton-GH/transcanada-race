@@ -7,14 +7,16 @@ import { WorldActorManager, validateWorldActors } from '../src/ai/world-actors';
 import type { PhysicsWorld } from '../src/app/physics-world';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, getVehicleDefinition } from '../src/vehicles';
-import { migrateCanyonReplay, migrateCanyonSave } from '../src/world/canyon-migration';
+import { migrateCanyonReplay, migrateCanyonSave, oldRoad } from '../src/world/canyon-migration';
 import { easeCentreline } from '../src/world/centreline-easing';
 import { JOIN_TURN_M } from '../src/world/route-sections';
 import type { ReplayData } from '../src/race/replay';
 import { carriagewayLayout, crossSection, oppositeCarriageway } from '../src/world/carriageway';
 import { carriagewayEdge } from '../src/world/interchanges';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
-import { easeCorridor, WorldRoute, type RoutePackage } from '../src/world/route';
+import { easeCorridor, prepareHopeCorridor, WorldRoute, type RoutePackage } from '../src/world/route';
+import { HOPE_HIGHWAY_1_CORRIDOR } from '../src/world/generated/hope-highway-1';
+import { medianProfile } from '../src/world/medians';
 import { westboundAt } from '../src/world/westbound';
 
 const root = 'assets/geodata/hwy1-golden-banff/world/';
@@ -111,5 +113,25 @@ it('moves legacy traffic and recorded patrols from the former mirrored road only
     expect(traffic.position.x).toBeCloseTo(car.x, 3);
     expect(traffic.position.z).toBeCloseTo(car.z, 3);
     expect(actor.laneOffsetM).toBeCloseTo(oppositeCarriageway(west.width).centreM - carriagewayLayout(west.width).laneCentresM[0]!, 2);
+  }
+});
+
+it('moves an old drive between Vancouver and Hope, and the traffic round it, onto the two mapped roads', () => {
+  const file = 'assets/geodata/hope-drive/world/route-b49a78331277f987.json';
+  const packaged = new WorldRoute(JSON.parse(readFileSync(file, 'utf8')) as RoutePackage), moved = JSON.parse(readFileSync(file, 'utf8')) as RoutePackage;
+  prepareHopeCorridor(moved); easeCorridor(moved);
+  const road = new WorldRoute(moved, packaged), before = oldRoad(road, packaged);
+  // A concrete median, a grass one 14 m wide, and the split near Laidlaw.
+  for (const s of [60000, 125000, 145000]) {
+    const was = before.sample(s), old = oppositeCarriageway(was.width, medianProfile(HOPE_HIGHWAY_1_CORRIDOR, s).gapM);
+    const at = (lane: number) => ({ x: was.x + Math.cos(was.heading) * lane, y: was.y + .5, z: was.z - Math.sin(was.heading) * lane });
+    const mine = createVehicleState('atlas-v16', at(1.8)), lane = old.centreM - carriagewayLayout(was.width).laneCentresM[0]!;
+    const traffic = createVehicleState('traffic-sedan', at(lane)), campaign = createCampaign({ carId: 'atlas-v16', mode: 'free-drive' });
+    campaign.progressM = s; campaign.worldActors = { ground: [{ vehicle: traffic, progressM: s, direction: -1, laneOffsetM: lane }] } as unknown as typeof campaign.worldActors;
+    migrateCanyonSave(road, { schemaVersion: 1, releaseId: 'legacy', datasetId: road.id, routeHash: 'test', vehicle: mine, campaign, settingsRef: 'settings:v1', globalPosition: road.frame.toGlobal(mine.position) });
+    const here = road.project(mine.position.x, mine.position.z, s, 200), there = westboundAt(road, s)!;
+    expect(here.lateral, `${s}`).toBeCloseTo(1.8, 1); expect(Math.abs(here.chainage - s), `${s}`).toBeLessThan(2);
+    expect(mine.position.y - here.sample.y, `${s}`).toBeCloseTo(.5, 1);
+    expect(Math.hypot(traffic.position.x - there.x, traffic.position.z - there.z), `${s}`).toBeCloseTo(carriagewayLayout(there.width).laneCentresM[0]!, 0);
   }
 });
