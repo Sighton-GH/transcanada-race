@@ -21,34 +21,76 @@ function decoder(){
  })
  configured=true
 }
+// Babylon retains the failure flag across updateURL. Clear it for the
+// one retry so the original image can become ready on the same material.
+class RecoverableTexture extends Texture {
+ retry(source:string,finish:()=>void){
+  this._loadingError=false
+  delete this._errorObject
+  this.name=source
+  this.updateURL(source,null,finish)
+ }
+}
+const rejected=new Set<string>()
+async function forget(source:string,flip:boolean){
+ try{
+  const key=new URL(source,location.origin).href+'?pack=9.38.1-v1&flip='+Number(flip)
+  await (await caches.open('tcr-basis-v1')).delete(key)
+ }catch{/* Storage is optional. */}
+}
 export function artTexture(source:string,scene:Scene,flip:boolean,ready:(()=>void)|null){
  const caps=scene.getEngine().getCaps()
  const supported=trials.textures==='a'&&typeof Worker!=='undefined'&&(caps.s3tc||caps.astc||caps.etc2||caps.bptc)
  const original=()=>new Texture(source,scene,false,flip,Texture.TRILINEAR_SAMPLINGMODE,ready)
- if(!supported)return original()
+ const key=Number(flip)+'/'+source
+ if(!supported||rejected.has(key))return original()
  const url=packedUrl(source,packedArt)
  const runtime=url===source
  if(runtime&&(typeof OffscreenCanvas==='undefined'||typeof DecompressionStream==='undefined'))return original()
  decoder()
- let failed=false,disposed=false,loaded=false
+ const controller=new AbortController()
+ let failed=false,disposed=false,loaded=false,decoding=!runtime
+ let detach=()=>{}
  function finish(){
   if(loaded||disposed||scene.isDisposed)return
+  detach()
   loaded=true
   ready?.()
  }
  function fallback(){
-  if(failed||disposed||scene.isDisposed)return
+  if(loaded||failed||disposed||scene.isDisposed)return
   failed=true
-  queueMicrotask(()=>{if(!disposed&&!scene.isDisposed)texture.updateURL(source,null,finish)})
+  detach()
+  if(decoding){
+   if(rejected.size>=128)rejected.delete(rejected.values().next().value!)
+   rejected.add(key)
+   if(runtime)void forget(source,flip)
+  }
+  queueMicrotask(()=>{
+   if(disposed||scene.isDisposed||loaded)return
+   try{texture.retry(source,finish)}catch(error){console.warn('Original texture unavailable',source,error)}
+  })
  }
- const texture:Texture=new Texture(runtime?null:url,scene,false,flip,Texture.TRILINEAR_SAMPLINGMODE,finish,fallback)
- texture.onDisposeObservable.addOnce(()=>{disposed=true})
+ const texture=new RecoverableTexture(null,scene,false,flip,Texture.TRILINEAR_SAMPLINGMODE,finish,fallback)
+ function load(url:string,buffer:Uint8Array|null){
+  try{
+   texture.updateURL(url,buffer,finish, '.ktx2')
+   // Delayed loads sharing an in-flight InternalTexture only subscribe to success.
+   const internal=texture.getInternalTexture()
+   if(internal&&!internal.isReady&&!failed&&!loaded){
+    const observer=internal.onErrorObservable.addOnce(fallback)
+    detach=()=>{internal.onErrorObservable.remove(observer);detach=()=>{}}
+   }
+  }catch{fallback()}
+ }
+ texture.onDisposeObservable.addOnce(()=>{disposed=true;detach();controller.abort()})
  if(runtime){
-  void encodeArt(source,flip).then(bytes=>{
+  void encodeArt(source,flip,controller.signal).then(bytes=>{
    if(disposed||scene.isDisposed)return
    if(!bytes){fallback();return}
-   texture.updateURL('data:'+source+'.ktx2',new Uint8Array(bytes),finish,'.ktx2')
+   decoding=true
+   load('data:'+source+'.ktx2',new Uint8Array(bytes))
   }).catch(fallback)
- }
+ }else load(url,null)
  return texture
 }
