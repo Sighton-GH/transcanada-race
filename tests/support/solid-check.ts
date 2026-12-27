@@ -1,3 +1,4 @@
+import { ferrySolids } from '../../src/world/ferry-terminal';
 import { roadsidePosts } from '../../src/world/roadside-damage';
 /**
  * Looks at a tile as it is drawn and asks of every tree and wall whether it stops a car, and of everything that stops a
@@ -59,7 +60,9 @@ export function checkTile(route: WorldRoute, tile: DrawnTile, beside: readonly D
   const cells = new Map<string, Float32Array[]>(), key = (x: number, z: number) => `${Math.floor(x / 32)},${Math.floor(z / 32)}`;
   // The broad phase must include the narrow phase's full search radius.
   // A board centre and its face sample may be across a 32 m grid boundary.
-  for (const b of boxes) { const r = Math.hypot(b[3]!, b[4]!) + WALL_ROOM_M; for (let x = Math.floor((b[0]! - r) / 32); x <= Math.floor((b[0]! + r) / 32); x++) for (let z = Math.floor((b[2]! - r) / 32); z <= Math.floor((b[2]! + r) / 32); z++) { const k = `${x},${z}`, cell = cells.get(k); if (cell) cell.push(b); else cells.set(k, [b]); } }
+  // The ferry terminal's halls, booths and cars have colliders of their own, which come with the race and not with a tile.
+  const terminal = tile.interval[0] > 0 ? [] : ferrySolids(route).map(({ center, halfExtents: h, headingRad }) => Float32Array.of(center.x, center.y - h.y, center.z, h.z, h.x, h.y * 2, 0, Math.PI / 2 - headingRad));
+  for (const b of [...boxes, ...terminal]) { const r = Math.hypot(b[3]!, b[4]!) + WALL_ROOM_M; for (let x = Math.floor((b[0]! - r) / 32); x <= Math.floor((b[0]! + r) / 32); x++) for (let z = Math.floor((b[2]! - r) / 32); z <= Math.floor((b[2]! + r) / 32); z++) { const k = `${x},${z}`, cell = cells.get(k); if (cell) cell.push(b); else cells.set(k, [b]); } }
   const up = solid?.up ?? { x: 0, y: 1, z: 0 };
   const stops = (x: number, z: number, y: number, room: number) => (cells.get(key(x, z)) ?? []).some(b => {
     const dx = x - b[0]!, dy = y - b[1]!, dz = z - b[2]!, high = dx * up.x + dy * up.y + dz * up.z; if (high > b[5]! + room || high < -b[6]! - room) return false;
@@ -74,9 +77,11 @@ export function checkTile(route: WorldRoute, tile: DrawnTile, beside: readonly D
     if (area < WALL_M2 || Math.max(...ys) - Math.min(...ys) < WALL_HIGH_M) continue;
     // The wall's foot is under its middle, by the way up of its land.
     const middleY = (ys[0]! + ys[1]! + ys[2]!) / 3, wallX = (p[0][0] + p[1][0] + p[2][0]) / 3 - part.normals[first * 4]! / 127 * .06, wallZ = (p[0][2] + p[1][2] + p[2][2]) / 3 - part.normals[first * 4 + 2]! / 127 * .06, under = terrain.sampleHeight(wallX, wallZ) ?? middleY, x = wallX + (under - middleY) * up.x / up.y, z = wallZ + (under - middleY) * up.z / up.y, floor = terrain.sampleHeight(x, z);
+    // One that hangs over the ground, such as a bridge beam, is asked at its own foot or middle.
     // Gables, arms and lamp heads are over a car's roof.
     if (floor === undefined || Math.min(...ys) > floor + 2 || Math.max(...ys) < floor + .6) continue; out.walls++;
-    if (!stops(x + anchor.x, z + anchor.z, floor + anchor.y + .6, WALL_ROOM_M)) fault(out.passable, 'wall', x + anchor.x, z + anchor.z);
+    const low = Math.min(...ys), stopsAt = (at: number) => stops(wallX + (at - middleY) * up.x / up.y + anchor.x, wallZ + (at - middleY) * up.z / up.y + anchor.z, at + anchor.y, WALL_ROOM_M);
+    if (!(low > floor + .5 ? stopsAt(low + .1) || stopsAt(middleY) : stopsAt(floor + .6))) fault(out.passable, 'wall', x + anchor.x, z + anchor.z);
   }
   // ---- What is solid stands off the pavement of this tile and of those beside it. A post may stand on the gravel beside it.
   const paved = (what: string, x: number, y: number, z: number, up: number) => { for (const { kind, at, sampler } of pavement) if ((kind === 'road' || what !== 'post') && sampler.sample(x - at.x, z - at.z, y - 1 - at.y, y + up - at.y)) { fault(out.onPavement, `${what} on ${kind}`, x, z); return; } };

@@ -43,7 +43,7 @@ export function layStreetBridges({ cells, bounds, anchor, beyondVerge }: ThingsI
       const p = deck[k - 1]!, q = deck[k]!, l = Math.hypot(q.x - p.x, q.z - p.z); if (l < .5) continue;
       const angle = Math.atan2(q.z - p.z, q.x - p.x), c = Math.cos(angle), n = Math.sin(angle);
       // What stops a car stands level: short lengths follow a deck that climbs.
-      for (let j = 0, m = Math.ceil(l / 1.5); near && j < m; j++) {
+      for (let j = 0, m = Math.ceil(Math.max(l / 1.5, Math.abs(q.y - p.y) / .2)); near && j < m; j++) {
         const t = (j + .5) / m, x = p.x + (q.x - p.x) * t, y = p.y + (q.y - p.y) * t, z = p.z + (q.z - p.z) * t; out.solid(x, y - DECK_M - GIRDER_M, z, l / m / 2 + .02, wide, DECK_M + GIRDER_M, 0, angle);
         for (const side of [-1, 1]) { const off = side * (half + PARAPET_WIDE_M / 2); out.solid(x - off * n, y, z + off * c, l / m / 2 + .02, PARAPET_WIDE_M / 2, PARAPET_M, .1, angle); }
       }

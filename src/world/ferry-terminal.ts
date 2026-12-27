@@ -179,14 +179,18 @@ export function buildFerryTerminal(route: WorldRoute, anchor: Readonly<{ x: numb
     else out.begin(X, Z, true);
     out.box(X, b.y - anchor.y, Z, b.long, b.wide, b.high, b.angle, b.wall, b.roof, b.kind, 7, 0, 0); }
 }
+/** The ship and what stands in the water beside it: a car that leaves the quay meets them too. */
+const AT_THE_BERTH = /^(hull|car-deck|saloon|gangway-pier|pile)/;
 /** What a car cannot drive through, for the physics: centre, half sizes and heading as the fixtures have them. */
 export function ferrySolids(route: WorldRoute): Array<{ name: string; center: { x: number; y: number; z: number }; halfExtents: { x: number; y: number; z: number }; headingRad: number }> {
   // Streamed vertices are transformed from their section into the common race frame.
   // Static colliders need the same translation and rotation.
   const local = route.sections[0]?.route ?? route, move = local.frame.transformTo(route.frame);
-  return ferryBoxes(local).filter(b => b.solid).map(b => {
+  return ferryBoxes(local).filter(b => b.solid || AT_THE_BERTH.test(b.name)).map(b => {
     const along = move.direction({ x: Math.cos(b.angle), y: 0, z: Math.sin(b.angle) });
-    return { name: `ferry-${b.name}`, center: move.point({ x: b.x, y: b.y + b.high / 2, z: b.z }),
-      halfExtents: { x: b.wide / 2, y: b.high / 2, z: b.long / 2 }, headingRad: Math.atan2(along.x, along.z) };
+    // The ship is drawn a little lower at its far end than a level collider would stand.
+    const keel = AT_THE_BERTH.test(b.name) ? 2 : 0;
+    return { name: `ferry-${b.name}`, center: move.point({ x: b.x, y: b.y + (b.high - keel) / 2, z: b.z }),
+      halfExtents: { x: b.wide / 2, y: (b.high + keel) / 2, z: b.long / 2 }, headingRad: Math.atan2(along.x, along.z) };
   });
 }
