@@ -83,6 +83,7 @@ export function coveringRectangles(ring: readonly P2[], shape: FootprintShape, m
 export function entrance(layer:number){
   return [7,8,9,11,14,15,17].includes(layer);
 }
+const blocks=new WeakMap<FacadeWriter,number[]>();
 class Draw {
   readonly trim:FacadeWriter;
 
@@ -122,7 +123,15 @@ class Draw {
     if(width<1.1||height<1.6)return;
     const door=entrance(o.layer),trim:Skin={clad:CLAD.plain,tint:door?TRIM_DARK:TRIM_LIGHT};
     const block=(l:number,r:number,low:number,high:number,depth:number)=>{
-      this.ledge(this.trim,e,l,r,depth,low,high,trim);
+      if(pack4.buildings!=='b'){this.ledge(this.trim,e,l,r,depth,low,high,trim);return;}
+      let data=blocks.get(this.trim);
+      if(!data){
+        blocks.set(this.trim,data=[]);
+        this.box(this.trim,0,0,1,0,.5,.5,0,1,trim,{bottom:trim});
+      }
+      const t=(l+r)/2;
+      data.push(e.ux*(r-l),0,e.uz*(r-l),0,0,high-low,0,0,-e.uz*depth,0,e.ux*depth,0,
+        e.ax+t*e.ux+e.nx*depth/2,low,e.az+t*e.uz+e.nz*depth/2,1);
     };
     for(let j=0;j<Math.min(5,rows);j++)for(let i=0;i<Math.min(24,cols);i++){
       const left=a+width*i,right=left+width,base=y+j*height;
@@ -532,11 +541,15 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
       DRAW[d.kind](d);
       if(pack4.buildings!=='now'&&d.kind!=='tank'&&d.kind!=='canopy'){
         const e=d.best(e=>e.length*(1+d.facing(e)));
-        d.ledge(d.trim,e,0,e.length,.16,d.top-.16,d.top-.04,{clad:CLAD.metal,tint:STEEL});
+        d.ledge(d.detail,e,0,e.length,.16,d.top-.16,d.top-.04,{clad:CLAD.metal,tint:STEEL});
         d.post(e,.12,.085,d.base,d.top-.1,STEEL,.052);
       }
     }
     yield;
   }
-  return [...cells.values()].flatMap(c => [c.main, c.detail,c.trim]).filter(w => w.vertices > 0).map(w => w.finish());
+  return [...cells.values()].flatMap(c => [c.main, c.detail,c.trim]).filter(w => w.vertices > 0).map(w => {
+    const mesh=w.finish(),data=blocks.get(w);
+    if(data)mesh.instances=Float32Array.from(data);
+    return mesh;
+  });
 }

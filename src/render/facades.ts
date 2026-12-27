@@ -1,3 +1,4 @@
+import '@babylonjs/core/Meshes/thinInstanceMesh';
 /**
  * The one material every building is drawn with, and its meshes. Walls, roofs, windows, doors and
  * signs are layers of two texture arrays (facade-textures.ts); the geometry says which
@@ -150,6 +151,7 @@ export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.tints, 'facadeTint', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
   mesh.setIndices(part.indices, part.positions.length / 3);
+  if(part.instances)mesh.thinInstanceSetBuffer('matrix',part.instances,16,true);
   mesh.receiveShadows = true; mesh.isPickable = false; mesh.useVertexColors = false;
   return mesh;
 }
