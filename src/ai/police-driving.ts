@@ -50,6 +50,7 @@ export interface RankedUnit { id: string; gapM: number;
 export function assignRoles(units: readonly RankedUnit[], mayPace: boolean, mayBox = false): Map<string, { role: PoliceRole; rank: number }> {
   const roles = new Map<string, { role: PoliceRole; rank: number }>();
   if(trials.police==='a'&&mayPace)mayBox=units.length>=3;
+  if(trials.police==='b'&&mayPace){for(const u of units)roles.set(u.id,localRole(u,units,mayBox));return roles;}
   const byId = (a: RankedUnit, b: RankedUnit) => a.id < b.id ? -1 : 1;
   const behind = units.filter(u => u.gapM > 0).sort((a, b) => a.gapM - b.gapM || byId(a, b)), ahead = units.filter(u => u.gapM <= 0).sort((a, b) => b.gapM - a.gapM || byId(a, b));
   behind.forEach((u, rank) => roles.set(u.id, { role: rank === 0 ? 'tail' : rank === 1 ? 'wing' : 'support', rank }));
