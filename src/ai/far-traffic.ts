@@ -51,7 +51,7 @@ function station(route:WorldRoute,s:number){
 }
 export function trafficRoad(route:WorldRoute,s:number,direction:1|-1):RouteSample{
  if(direction===1||trials.traffic==='now')return solveRoad(route,s,direction);
- if(trials.traffic!=='b')return station(route,s);
+ if(trials.traffic!=='b'&&trials.traffic!=='d')return station(route,s);
  return tableRoad(route,s);
 }
 export function tableRoad(route:WorldRoute,s:number){
@@ -139,7 +139,35 @@ function easedRoad(route: WorldRoute, progressM: number, direction: 1 | -1): Roa
 const LOOK_S = .2, BRAKE = 6;
 /** Most it moves across for each metre along, and how fast it swings its nose to do so (rad/s): a slow car turns no more sharply than a fast one. */
 const SIDE_SHARE = .25, SWING = .16;
+export function blendRoad(out:Road,a:Road,b:Road,t:number){
+ const u=1-t;
+ out.x=a.x*u+b.x*t;out.y=a.y*u+b.y*t;out.z=a.z*u+b.z*t;
+ out.grade=a.grade*u+b.grade*t;out.width=a.width*u+b.width*t;
+ out.heading=a.heading+turnOf(b.heading-a.heading)*t;
+ out.bend=a.bend*u+b.bend*t;
+ out.scale=(a.scale??1)*u+(b.scale??1)*t;
+ return out;
+}
 export class Coaster {
+  private startAt=NaN;
+  private endAt=NaN;
+  private startRoad?:Road;
+  private endRoad?:Road;
+  private readonly between:Road={x:0,y:0,z:0,grade:0,width:0,heading:0,bend:0};
+  private glide(speed:number){
+    const s=this.progressM,dir=this.direction;
+    if(!this.endRoad||(s-this.endAt)*dir>0){
+      this.startAt=this.endRoad?this.endAt:s;
+      this.startRoad=this.endRoad??easedRoad(this.route,s,dir);
+      this.endAt=clamp(this.startAt+dir*Math.max(.25,(speed+.5)/(this.stretchM*(trials.traffic==='c'?15:10))),0,this.route.length);
+      this.endRoad=easedRoad(this.route,this.endAt,dir);
+      if((s-this.endAt)*dir>0){
+        this.endAt=s;this.endRoad=easedRoad(this.route,s,dir);
+      }
+    }
+    if(this.endAt===this.startAt)return this.endRoad;
+    return blendRoad(this.between,this.startRoad!,this.endRoad,(s-this.startAt)/(this.endAt-this.startAt));
+  }
   private lateralM = 0;
   private heightM: number;
   private tilt: Rotation;
@@ -180,7 +208,7 @@ export class Coaster {
   /** Asks for the speed to aim at a few times a second (`target`), as the driver of a car with a body would have it. */
   look(state: VehicleState, elapsedS: number, mostMps2: number, target: () => number): void {
     if (elapsedS < this.lookAtS) return;
-    this.lookAtS = elapsedS + (trials.traffic==="c"?1/15:LOOK_S); this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
+    this.lookAtS = elapsedS + (trials.traffic==="c"?1/15:trials.traffic==="d"?.1:LOOK_S); this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
   }
   /** `crossing`: on its way between a two-way road and its own carriageway beyond the median, which takes it 11 m across in 100 m. */
   move(state: VehicleState, laneOffsetM: number, dt: number, crossing = false): number {
@@ -188,7 +216,7 @@ export class Coaster {
     this.sideMps += clamp(wish - this.sideMps, -push, push);
     this.sideMps = clamp(this.sideMps, -SIDE_SHARE * v, SIDE_SHARE * v);
     this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction / this.stretchM, 0, this.route.length);
-    const at = easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
+    const at = trials.traffic==='c'||trials.traffic==='d'?this.glide(v):easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
     this.stretchM = this.stretch(at);
     if (Math.abs(this.rollLeft) > 1e-6) {
       const roll = clamp(this.rollLeft, -.07 * dt, .07 * dt);
