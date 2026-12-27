@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
@@ -329,6 +330,7 @@ function hasMirrorReflection(material: Material | null): boolean {
 }
 
 export class CockpitMirrors {
+  private economical=false
   private readonly entries: MirrorEntry[] = [];
   private readonly mirrorMeshes = new Set<AbstractMesh>();
   private readonly inverseRoot = Matrix.Zero();
@@ -395,7 +397,7 @@ export class CockpitMirrors {
         let slot = scene.getFrameId();
         for (const { surface, texture } of this.entries) {
           const middle = surface.mesh.name === 'rear-view-mirror';
-          texture.defer = count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
+          texture.defer = (this.economical||count > 1) && texture.requested && (this.economical||!(small && middle)) && slot++ % 2 === 0;
           texture.requested = false;
           texture.clearAdmission();
         }
@@ -438,6 +440,7 @@ export class CockpitMirrors {
 
   /** `size` is the most pixels a mirror's picture may have across (quality.ts). */
   update(eye: Vector3, size: number): void {
+    this.economical=trials.low==='b'&&size<=192
     const playerRoot = this.playerRoot;
     if (this.disposed || !playerRoot) return;
     if (!finiteVector(eye)) throw new TypeError('Cockpit mirror eye must be finite world coordinates');

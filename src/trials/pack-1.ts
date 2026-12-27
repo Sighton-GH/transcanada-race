@@ -11,7 +11,7 @@ export const choices = {
   clouds: ['periodic lit clouds'],
   phone: ['top bar', 'inline numbers', 'tap panel'],
   textures: ['Basis with source fallback'],
-  low: ['visibility', 'shadows', 'instruments'],
+  low: ['visibility', 'mirror reuse', 'minimap cadence'],
 } as const
 type Key = keyof typeof choices
 type Choice = 'now' | 'a' | 'b' | 'c'
