@@ -17,7 +17,8 @@ import { WorldStreamingPilot, type PilotSection } from '../src/app/world-streami
 import { createVehicleState } from '../src/vehicles';
 import { localVerticalAt } from '../src/world/race-vertical';
 import { loadRaceWorld, type RaceWorld } from '../src/world/race-world';
-import { linkPlans, type LinkPlan, type P3 } from '../src/world/road-links';
+import { frameAt } from '../src/world/interchanges';
+import { innerEdge, linkPlans, type LinkPlan, type P3 } from '../src/world/road-links';
 import { linkPath, model, nearest, pursue } from './support/link-driver';
 import { raceWorldFetch } from './support/race-world-fetch';
 
@@ -108,6 +109,18 @@ it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leav
   const race = await loadRaceWorld(raceWorldFetch()), jobs: Array<{ name: string; path: P3[]; around: number }> = [];
   for (const section of race.sections) {
     const route = section.world.route, move = route.frame.transformTo(race.route.frame);
+    // Include the adjacent passing lanes when sweeping a median interchange.
+    if (whole && range[0]! <= 48373 && range[1]! >= 49305 && section.startM < 48200 && section.endM > 49500) {
+      for (const sign of [1,-1] as const) {
+        const path = Array.from({ length: 761 }, (_,i): P3 => {
+          const s = (sign > 0 ? 48100+i*2 : 49620-i*2) - section.offsetM;
+          const f = frameAt(route,s), e = innerEdge(route,s,sign), d = e.line + sign*1.8;
+          const p = move.point({ x:f.x+f.nx*d, y:e.height, z:f.z+f.nz*d });
+          return [p.x,p.y,p.z];
+        });
+        jobs.push({name: '156 Street through lane '+sign, path, around: sign > 0 ? 48100 : 49620});
+      }
+    }
     const add = (link: LinkPlan) => {
       const middle = (link.fromM + link.toM) / 2 + section.offsetM;
       if (link.spec.kind === 'path' || link.spec.kind === 'rail' || link.fromM + section.offsetM < section.startM + 120 || link.toM + section.offsetM > section.endM - 120) return;

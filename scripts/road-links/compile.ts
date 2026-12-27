@@ -52,7 +52,7 @@ const onOldLine = (route: WorldRoute, s: number) => (OLD_LINE[route.id] ?? []).s
 
 interface P { lat: number; lon: number; h: number; x: number; z: number; s: number; d: number; node: number }
 interface Way { id: number; tags: Readonly<Record<string, string>>; kind: LinkKind; main: boolean; oneway: boolean; lanes: number; layer: number; bridge: boolean; name: string; cls: string; p: P[] }
-interface Chain { id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
+interface Chain { median?: boolean; id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'track']);
 const PATHS = new Set(['cycleway', 'footway', 'path', 'pedestrian', 'bridleway']);
@@ -237,13 +237,16 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   /** Metres of a road outside the drawn pavement. */
   const clear = (p: readonly P[]) => { const out = p.map(q => { const d = q.d + sideShift(route, edges, q); return Math.max(0, highwaySide(route, q.s, -1).paved - 1 - d, d - highwaySide(route, q.s, 1).paved - 1); }); return p.reduce((n, q, i) => i ? n + (out[i]! && out[i - 1]! ? dist(p[i - 1]!, q) : Math.min(dist(p[i - 1]!, q), out[i]! + out[i - 1]!)) : 0, 0); };
   const usable = open.filter(c => {
-    // Ramps on the median side (the HOV lanes' own exits) have no place to leave from yet.
+    // Keep the mapped connection, including its direction, on mapped HOV approaches.
+    // Other sites still need independent width and crossing checks.
     for (const [where, i, k] of [[c.leaves, 0, 1], [c.joins, c.p.length - 1, -1]] as const) {
       if (!where) continue;
       const side = where === 'with' ? 1 : -1, m = mainNodes.get(c.p[i]!.node)!, us = distances(c.p), base = us[i]!;
       const probe = c.p.filter((_, n) => { const u = (us[n]! - base) * k; return u > 40 && u < 260; });
       const line = m.way.p[m.at]!.d, inward = probe.filter(q => side * (q.d - line) < -2).length;
-      if (probe.length && inward > probe.length * .6) { notes.push(`left-hand ramp ${c.name || c.id} at km ${km(c.p[i]!.s)} is left out`); return false; }
+      if (probe.length && inward > probe.length * .6) {
+        if (c.ways.some(w => [185020536, 381640212, 1577617084].includes(w.id))) { c.median = true; continue; }
+        notes.push(`left-hand ramp ${c.name || c.id} at km ${km(c.p[i]!.s)} is left out`); return false; }
     }
     // A piece between the two carriageways, or one that never leaves the highway as drawn, is part of its pavement.
     if (c.kind === 'road' && (mainNodes.has(c.p[0]!.node) || mainNodes.has(c.p.at(-1)!.node)) && clear(c.p) < (mainNodes.has(c.p[0]!.node) && mainNodes.has(c.p.at(-1)!.node) ? 12 : 2)) return false;
@@ -581,7 +584,7 @@ function specOf(c: Chain): RoadLinkSpec {
   // Points a line needs: within 25 cm sideways and 40 cm in height of the mapped one, never more than 120 m apart.
   const p = thin(c.p);
   return {
-    id: c.id, kind: c.kind, ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
+    id: c.id, kind: c.kind, ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
     points: p.map(q => [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, r1(q.h)] as const),
     ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.meets ? { meets: c.meets } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
     ...(c.kind === 'road' && c.ways.every(w => PLAIN.has(w.cls)) ? { plain: true as const } : {}),

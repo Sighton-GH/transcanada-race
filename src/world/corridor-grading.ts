@@ -28,6 +28,7 @@ export interface CorridorGradingInput {
   /** Where to model the other direction's carriageway beyond the median barrier. */
   opposite?: (chainage: number) => boolean;
   /** Where a ramp leaves or joins (side 1: right of travel, 0: left): no outside skirt or guardrail there. */
+  medianPavement?: (s: number, x: number, z: number, margin: number) => number | undefined;
   openings?: (chainage: number, side: 0 | 1) => boolean;
   /** The interval ends where another section of the route takes over. */
   runsOn?: boolean;
@@ -108,8 +109,15 @@ const TWIN_ABUTMENT_M = 8;
 /** Grass median strip: stations across it (fractions of its width) and how far each sags below
  * the line between the two verges, as a share of the swale depth (a rounded V). */
 export const MEDIAN_STATIONS = [0, .12, .3, .5, .7, .88, 1] as const;
-const FLAT_MEDIAN: readonly number[] = [0, 1];
 export const MEDIAN_SAG = [0, .3, .8, 1, .8, .3, 0] as const;
+// Additional ground samples between the usual stations where a ramp descends.
+const medianSamples = MEDIAN_STATIONS.flatMap((f,i) => i === 0 ? [f] :
+  Array.from({length: 8}, (_,k) => f - (f - MEDIAN_STATIONS[i-1]!) * (7-k) / 8));
+const medianSag = new Map<number,number>(medianSamples.map((f,i) => {
+  const k = Math.floor(i/8), t = i%8/8;
+  return [f, MEDIAN_SAG[k]! * (1-t) + (MEDIAN_SAG[k+1] ?? 0) * t];
+}));
+const FLAT_MEDIAN: readonly number[] = [0, 1];
 
 /** One cross-section of the highway as drawn (tile-anchored), from a left/right pair of its shoulder strip. */
 export interface CorridorRow {
@@ -412,6 +420,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       }
     }
   }
+
   // 2. Grass median between the carriageways (terrain material, collides): from our inside verge
   // edge across to the other direction's, sunk into a shallow swale; a flat strip where a
   // narrowing median meets the concrete barrier. Bridges leave the gap between twin decks open.
@@ -427,13 +436,15 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       const at = base + skirtPositions.length / 3;
       for (const f of stations) {
         const d = o.verge * f, x = row.left[0] + row.outLeft[0] * d, z = row.left[2] + row.outLeft[1] * d;
-        skirtPositions.push(x, y0 + (y1 - y0) * f - o.median.swaleDepthM * (MEDIAN_SAG[MEDIAN_STATIONS.indexOf(f as 0)] ?? 0), z);
+        const pavement = input.medianPavement?.(row.chainage, x, z, 1.2);
+        const level = y0 + (y1 - y0) * f - o.median.swaleDepthM * (medianSag.get(f) ?? 0);
+        skirtPositions.push(x, pavement === undefined || !f || f === 1 ? level : Math.min(level, pavement - .17), z);
         const [u, w] = uvAt(x, z); skirtUvs.push(u, w);
       }
       return at;
     };
     // A flat strip beside the concrete barrier is one plane: a row of narrow slivers otherwise.
-    const stations: readonly number[] = o.median.swaleDepthM > 0 ? MEDIAN_STATIONS : FLAT_MEDIAN, before = previousStations;
+    const stations: readonly number[] = input.medianPavement ? medianSamples : o.median.swaleDepthM > 0 ? MEDIAN_STATIONS : FLAT_MEDIAN, before = previousStations;
     if (previousStrip >= 0) {
       const at = across(before);
       for (let k = 1; k < before.length; k++) {
@@ -477,12 +488,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const oppositeInner = (row: Row): [number, number, number] => [row.left[0] + row.outLeft[0] * row.opposite!.verge, row.opposite!.innerY - .02, row.left[2] + row.outLeft[1] * row.opposite!.verge];
   const outerLeft = (row: Row): [number, number, number] => row.opposite ? [row.left[0] + row.outLeft[0] * row.opposite.edge, row.opposite.edgeY, row.left[2] + row.outLeft[1] * row.opposite.edge] : row.left;
   const lines: Array<{ count: 'median' | 'outside' | 'twin'; foot: (row: Row, i: number) => Foot }> = [
-    { count: 'median', foot: row => !row.tunnel && !row.opening && !undividedAt(row.chainage) && (!row.opposite || !wide(row) || row.bridge) ? { edge: row.left, o: row.outLeft } : null },
+    { count: 'median', foot: row => input.medianPavement?.(row.chainage, row.left[0], row.left[2], 4) === undefined && !row.tunnel && !row.opening && !undividedAt(row.chainage) && (!row.opposite || !wide(row) || row.bridge) ? { edge: row.left, o: row.outLeft } : null },
     { count: 'outside', foot: (row, i) => !row.tunnel && (row.bridge || (dropBeside[1]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage) && !atYard(route.id, row.chainage, 2))) && !open(row, 1) ? { edge: row.right, o: row.outRight } : null },
     // On two-way undivided road the left edge is an outside edge too: parapets on bridges, guardrail on high fills.
     { count: 'outside', foot: (row, i) => !row.tunnel && undividedAt(row.chainage) && (row.bridge || (dropBeside[0]![i]! > GUARDRAIL_DROP_M && !outsideOpen(row.chainage))) && !input.openings?.(row.chainage, 0) ? { edge: row.left, o: row.outLeft } : null },
     // Twin bridges: a parapet on the other deck's inside edge too, facing across the gap.
-    { count: 'twin', foot: row => !row.tunnel && row.bridge && wide(row) ? { edge: oppositeInner(row), o: row.outRight } : null },
+    { count: 'twin', foot: row => (!input.medianPavement || !row.opposite || input.medianPavement(row.chainage, oppositeInner(row)[0], oppositeInner(row)[2], 4) === undefined) && !row.tunnel && row.bridge && wide(row) ? { edge: oppositeInner(row), o: row.outRight } : null },
     // The other carriageway's bridge deck has a parapet on its outside edge, as ours does.
     { count: 'outside', foot: row => !row.tunnel && row.bridge && !!row.opposite && !open(row, 0) ? { edge: outerLeft(row), o: row.outLeft } : null },
   ];
@@ -552,7 +563,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const rp: number[] = [], ru: number[] = [], ri: number[] = [];
   let run: RailRow[] = [], runKind: 'cable' | 'w-beam' | null = null;
   for (const row of rows) {
-    const o = row.opposite, kind = o && !o.apart && !row.bridge && !row.tunnel && (o.median.barrier === 'cable' || o.median.barrier === 'w-beam') ? o.median.barrier : null;
+    const o = row.opposite, kind = o && !o.apart && !row.bridge && !row.tunnel && input.medianPavement?.(row.chainage, row.left[0]+row.outLeft[0]*o.verge/2, row.left[2]+row.outLeft[1]*o.verge/2, 4) === undefined && (o.median.barrier === 'cable' || o.median.barrier === 'w-beam') ? o.median.barrier : null;
     if (kind !== runKind) {
       if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri);
       run = [];
