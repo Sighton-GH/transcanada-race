@@ -66,3 +66,12 @@ import {wrapDrop} from '../src/render/drop-motion'
 it('preserves weather coordinates across a 1024 metre origin wrap',()=>{
  for(const span of [8,16,32,64])expect(wrapDrop(-1025.25,span)).toBeCloseTo(wrapDrop(-1.25,span))
 })
+
+import {absentLayout} from '../src/render/prepare-passes'
+it('seeds late layouts even when the first road has no buildings or wires',()=>{
+ expect(absentLayout('building-facades-minimum-lit-diffuse')).toBe('facade')
+ expect(absentLayout('land-wires')).toBe('things')
+ expect(absentLayout('hill-forest')).toBe('forest')
+ expect(absentLayout('coastal-earth-minimum-lit-diffuse')).toBe('ground')
+ expect(absentLayout('unrelated')).toBeNull()
+})
