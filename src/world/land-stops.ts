@@ -88,7 +88,9 @@ export function roadsideStops(
     const occupied: { a: number; b: number; length: number; width: number }[] = [];
     // Find a level bay from the outside in. Reserve the middle for circulation.
     function fit(length: number, width: number, draw: (box: Box, axle: Axle) => void) {
-      for (let b = w - width / 2; b >= width / 2 + 2; b -= 3)
+      // Keep the small inspection booth back from the edge of the work area.
+      const inset = site.way === 262313439 ? 0.55 : 0;
+      for (let b = w - width / 2 - inset; b >= width / 2 + 2; b -= 3)
         for (const side of [1, -1])
           for (let a = 0; a <= l - length / 2; a += 5)
             for (const sign of a ? [1, -1] : [1]) {
@@ -172,16 +174,18 @@ export function roadsideStops(
     }
     if ((site.kind === 'rest' && site.way !== 392877755) || site.kind === 'scale') {
       const scale = site.kind === 'scale',
-        len = scale ? 8 : 4;
-      fit(len + 1, 5, (box) => {
-        box(0, 0, 0, len, 4, 2.9, scale ? cream : timber, FACE.plain, 0.95);
+        compact = site.way === 262313439,
+        len = compact ? 5 : scale ? 8 : 4,
+        width = compact ? 2.8 : 4;
+      fit(len + 1, width + 1, (box) => {
+        box(0, 0, 0, len, width, 2.9, scale ? cream : timber, FACE.plain, 0.95);
         for (const s of [-1, 1]) {
-          box(-1, s * 2, 0.01, 0.95, 0.09, 2.15, steel);
+          box(-1, (s * width) / 2, 0.01, 0.95, 0.09, 2.15, steel);
           box(
             scale ? 1 : 0.65,
-            s * 2,
+            (s * width) / 2,
             scale ? 1.1 : 2.1,
-            scale ? 4 : 1.6,
+            compact ? 2.2 : scale ? 4 : 1.6,
             0.1,
             scale ? 1.35 : 0.4,
             [65, 92, 104],
