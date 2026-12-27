@@ -1,3 +1,4 @@
+import {casterCoverage} from '../canopy'
 import {treeBounds,withinReach,type TreeBounds} from './tree-bounds';
 /**
  * Every tree of the world: the planted ones (chosen by the tree budget) and the drawn-only forest behind them.
@@ -546,8 +547,8 @@ export class Forest {
  private choose(x:number,z:number,level:typeof FOREST_LEVELS[number],azimuth:number,sunY:number):void{
   this.selection++;
   // `d` is how near a tree can come, by its own measure of far (nearReachOf), before the next choice: whatever can come within reach by then gets its model now.
-  const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS;
-  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&(!this.leaning.has(t)||this.grounded.has(t)))cast.push({t,d});}};
+  const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number;reach:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS;
+  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&(!this.leaning.has(t)||this.grounded.has(t)))cast.push({t,d,reach:castM});}};
   look(this.plantedTrees);
   // Whole batches out of reach of both lists are left out unread; the order of the rest stays, for the sort's ties.
   const radius=Math.max(shadow,within>0?within*2+CHOOSE_M*2:0);
@@ -584,7 +585,7 @@ export class Forest {
   this.castShadows(cast,level.shadows,azimuth);
  }
  private shadowCards?:{room:number;position:Float32Array;uv:Float32Array};
- private castShadows(cast:{t:ForestTree;d:number}[],most:number,azimuth:number):void{
+ private castShadows(cast:{t:ForestTree;d:number;reach:number}[],most:number,azimuth:number):void{
   if(cast.length>most){cast.sort((a,b)=>a.d-b.d);cast.length=most;}
   const mesh=this.shadowMesh,n=cast.length,{x:lx,z:lz}=this.state.lean;mesh.setEnabled(n>0);if(!n)return;
   // Four cascades use the same silhouette mesh. Keep its geometry and draw commands across selections.
@@ -594,8 +595,9 @@ export class Forest {
   const {position,uv}=cards,{shadowColumns,shadowRows,species}=TREE_SHEET,rx=Math.cos(azimuth),rz=-Math.sin(azimuth),a=cast[0]!.t;
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<n;i++){
-   const t=cast[i]!.t;
-   const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=row.bare!==null&&this.look!=='summer'&&treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale/2,high=row.heightM*scale;
+   const item=cast[i]!,t=item.t
+   const coverage=trials.shadows==='a'||trials.shadows==='c'?casterCoverage(Math.sqrt(item.d),item.reach):1
+   const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=row.bare!==null&&this.look!=='summer'&&treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale*coverage/2,high=row.heightM*scale;
    const x=t.x-a.x,y=t.y-a.y-.1*scale,z=t.z-a.z;
    const lying=this.grounded.get(t);
    if(lying){
