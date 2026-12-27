@@ -251,3 +251,12 @@ html.touch .hud[data-phone=c] .telemetry:not(:has(.gauge-toggle input:checked)) 
 }
 #touch-wallet{grid-column:1/-1;white-space:pre-line;font-size:13px;line-height:1.45;color:#fff;overflow-wrap:anywhere}
 html.touch .hud[data-phone]:not([data-phone=now]) .touch-sheet button{min-width:44px;min-height:44px;font-size:max(11px,.8rem)}
+html.touch .touch-top [data-hold=stop]{background:#802e24e6;font-size:12px;touch-action:none}
+html.touch .touch-top [data-hold=stop].held{background:#c54132}
+html.touch .hud.watching [data-hold=stop]{display:none}
+html.touch .hud[data-phone]:not([data-phone=now]) .touch-gears small{font-size:calc(11px*var(--text-scale,1))}
+html.touch select[data-touch-binding]{min-height:44px;min-width:64px}
+@media(max-width:440px){
+ html.touch .hud[data-phone]:not([data-phone=now]) .touch-top{gap:4px}
+ html.touch .hud[data-phone]:not([data-phone=now]) .touch-top button{width:44px}
+}
