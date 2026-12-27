@@ -750,17 +750,19 @@ export class PhysicsWorld {
     // correction and can read several times higher than the real change (a 60 km/h wall hit
     // reported 39 m/s), which would wrongly total cars at ordinary speeds.
     this.preStepVelocity.clear();
-    this.preStepVelocity.set(this.body.handle, { ...this.body.linvel() });
-    for (const actor of this.agents.values()) if (!actor.coasting) this.preStepVelocity.set(actor.body.handle, { ...actor.body.linvel() });
+    this.preStepVelocity.set(this.body.handle, this.body.linvel());
+    for (const actor of this.agents.values()) if (!actor.coasting) this.preStepVelocity.set(actor.body.handle, actor.body.linvel());
     this.world.timestep = dt;
     for(const actor of this.agents.values())if(!actor.coasting&&actor.train)
       for(const u of actor.train.units)this.preStepVelocity.set(u.body.handle,u.body.linvel());
     this.stepSolver(); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
     if (!inTunnel && this.terrainTops.size) this.supportTerrain();
-    const up = rotate(this.body.rotation(), { x: 0, y: 1, z: 0 });
-    this.rolledOverS = up.y < 0.15 && length(this.body.linvel()) < 4 ? this.rolledOverS + dt : 0;
-    const rollSpeed = this.playerRoll.update(up.y, length(this.body.linvel()));
+    const playerRotation=this.body.rotation(), playerVelocity=this.body.linvel();
+    const upY=1-playerRotation.z*(2*playerRotation.z)-playerRotation.x*(2*playerRotation.x);
+    const speedNow=length(playerVelocity);
+    this.rolledOverS = upY < 0.15 && speedNow < 4 ? this.rolledOverS + dt : 0;
+    const rollSpeed = this.playerRoll.update(upY, speedNow);
     if (rollSpeed !== null) {
       // Going over at speed can total the car (totalled.ts); a slow tip is righted by the game below.
       const totalled = applyCollision(this.state, { deltaVMps: 0, side: 'bottom', rollOver: true, rollOverSpeedMps: rollSpeed });
@@ -769,16 +771,18 @@ export class PhysicsWorld {
     }
     // A car resting on its roof or side is put back on the road by the game, not written off.
     if (this.rolledOverS > 2) { this.playerRolledOver = true; this.rolledOverS = 0; }
-    this.syncState();
+    this.syncActor(this.state, this.body, playerRotation, playerVelocity);
     if(trials.shape!=="now")this.moveFragments(this.state,this.body);
     for (const actor of this.agents.values()) {
       if (actor.coasting) continue;
-      const actorUp = rotate(actor.body.rotation(), { x: 0, y: 1, z: 0 });
-      actor.rolledOverS = actorUp.y < 0.15 && length(actor.body.linvel()) < 4 ? actor.rolledOverS + dt : 0;
-      const actorRollSpeed = actor.roll.update(actorUp.y, length(actor.body.linvel()));
+      const agentRotation=actor.body.rotation(), agentVelocity=actor.body.linvel();
+      const actorUpY=1-agentRotation.z*(2*agentRotation.z)-agentRotation.x*(2*agentRotation.x);
+      const actorSpeed=length(agentVelocity);
+      actor.rolledOverS = actorUpY < 0.15 && actorSpeed < 4 ? actor.rolledOverS + dt : 0;
+      const actorRollSpeed = actor.roll.update(actorUpY, actorSpeed);
       if (actorRollSpeed !== null) applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true, rollOverSpeedMps: actorRollSpeed });
       if (actor.rolledOverS > 2) { applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true }); actor.rolledOverS = 0; }
-      this.syncActor(actor.state, actor.body);
+      this.syncActor(actor.state, actor.body, agentRotation, agentVelocity);
       actor.train?.capture();
       if(trials.shape!=="now")this.moveFragments(actor.state,actor.body);
     }
@@ -968,13 +972,13 @@ export class PhysicsWorld {
   }
 
   private syncState(): void { this.syncActor(this.state, this.body); }
-  private syncActor(state: VehicleState, body: RigidBody): void {
-    const p = body.translation(), q = body.rotation(), inv = inverse(q);
-    const v = rotate(inv, body.linvel()), w = rotate(inv, body.angvel());
+  private syncActor(state: VehicleState, body: RigidBody, q=body.rotation(), velocity=body.linvel()): void {
+    const p = body.translation(), inv = inverse(q), spin=body.angvel();
+    const v = rotate(inv, velocity), w = rotate(inv, spin);
     const forward = rotate(q, { x: 0, y: 0, z: 1 });
     state.position = add(p, this.origin); state.heading = Math.atan2(forward.x, forward.z);
     state.speedMps = v.z; state.lateralSpeedMps = v.x; state.yawRate = w.y;
-    state.rotation = { ...q }; state.verticalSpeedMps = v.y; state.angularVelocity = { ...body.angvel() };
+    state.rotation = { ...q }; state.verticalSpeedMps = v.y; state.angularVelocity = { ...spin };
   }
 
   private readImpacts(dt: number): void {

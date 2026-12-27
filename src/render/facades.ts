@@ -19,7 +19,7 @@ import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
 import type { FacadeMesh } from '../world/facade-mesh';
-import { CLAD } from '../world/facade-layers';
+import { CLAD, CLAD_LAYERS, OPENING_LAYERS } from '../world/facade-layers';
 import type { ScannedSurface } from './surface-materials';
 import { paintCladding, paintOpenings, type LayerArray } from './facade-textures';
 
@@ -37,12 +37,13 @@ const GLSL_MAIN = `
 {vec4 codes=floor(vFacadeCodes*255.+.5);vec4 clad=texture(facadeCladding,vec3(vFacadeCoords.xy,codes.x));
 float grime=texture(facadeCladding,vec3(vFacadeCoords.xy*.37,${CLAD.grime}.)).r-.5;
 float litClass=floor(codes.w/16.),variants=codes.w-16.*litClass;vec3 cell=vec3(floor(vFacadeCoords.zw)+1.,codes.z+1.);
-float pick=facadeHash(cell),first=codes.y+floor(pick*variants*.999);vec4 part=texture(facadeOpenings,vec3(vFacadeCoords.zw,first));
+float pick=facadeHash(cell),first=codes.y+floor(pick*variants*.999);first=clamp(first,0.,${OPENING_LAYERS-1}.);vec4 part=texture(facadeOpenings,vec3(vFacadeCoords.zw,first));
 float cover=min(1.,part.a*1.99),glass=clamp(part.a*2.-1.,0.,1.);
 float darkFrames=codes.y<7.&&codes.z>178.?.34:1.;part.rgb*=mix(darkFrames,1.,glass);
 vec3 wall=clad.rgb*mix(vec3(.9),vFacadeTint.rgb,clad.a)*(1.+grime*.34);
 facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*vFacadeTint.a;
 // Weathered walls and gravel roofs send back half the light, not nearly all of it.
+if(!(dot(facadeAlbedo,facadeAlbedo)>.0001)){facadeAlbedo=max(vFacadeTint.rgb,vec3(.22))*.45;}
 facadeAlbedo*=1.-.36*smoothstep(.28,.75,dot(facadeAlbedo,vec3(.33)));
 float snow=facadeState.z*smoothstep(.35,.7,vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3(.9,.92,.95),snow*.92);
 facadeGlass=glass*(1.-snow);
@@ -61,11 +62,12 @@ const WGSL_MAIN = `
 let clad=textureSample(facadeCladding,facadeCladdingSampler,coords.xy,i32(codes.x));
 let grime=textureSample(facadeCladding,facadeCladdingSampler,coords.xy*.37,${CLAD.grime}).r-.5;
 let litClass=floor(codes.w/16.);let variants=codes.w-16.*litClass;let cell=vec3f(floor(coords.zw)+1.,codes.z+1.);
-let first=codes.y+floor(facadeHash(cell)*variants*.999);var part=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw,i32(first));
+let first=codes.y+floor(facadeHash(cell)*variants*.999);var part=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw,i32(clamp(first,0.,${OPENING_LAYERS-1}.)));
 let cover=min(1.,part.a*1.99);let glass=clamp(part.a*2.-1.,0.,1.);
 let darkFrames=select(1.,.34,codes.y<7.&&codes.z>178.);part=vec4f(part.rgb*mix(darkFrames,1.,glass),part.a);
 let wall=clad.rgb*mix(vec3f(.9),wallTint.rgb,clad.a)*(1.+grime*.34);
 facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*wallTint.a;
+if(!(dot(facadeAlbedo,facadeAlbedo)>.0001)){facadeAlbedo=max(wallTint.rgb,vec3f(.22))*.45;}
 facadeAlbedo=facadeAlbedo*(1.-.36*smoothstep(.28,.75,dot(facadeAlbedo,vec3f(.33))));
 let snow=uniforms.facadeState.z*smoothstep(.35,.7,fragmentInputs.vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3f(.9,.92,.95),snow*.92);
 facadeGlass=glass*(1.-snow);
@@ -75,7 +77,7 @@ facadeGlow=uniforms.facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fra
 `;
 
 /** Shared state of both materials: how dark it is, how many rooms are lit, snow on the roofs. */
-interface FacadeState { glow: number; rooms: number; snow: number }
+interface FacadeState { day:number; glow: number; rooms: number; snow: number }
 
 class FacadePlugin extends MaterialPluginBase {
   constructor(material: Material, private readonly cladding: BaseTexture, private readonly openings: BaseTexture, private readonly state: FacadeState) { super(material, 'BuildingFacade', 200, undefined, true, true); }
@@ -88,7 +90,7 @@ class FacadePlugin extends MaterialPluginBase {
   override isReadyForSubMesh(): boolean { return this.cladding.isReady() && this.openings.isReady(); }
   override getUniforms() { return { ubo: [{ name: 'facadeState', size: 4, type: 'vec4' }], fragment: 'uniform vec4 facadeState;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
-    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, 0);
+    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, this.state.day);
     uniforms.setTexture('facadeCladding', this.cladding); uniforms.setTexture('facadeOpenings', this.openings);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -98,13 +100,40 @@ class FacadePlugin extends MaterialPluginBase {
       : { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute vec4 ${a};`).join('') + '\nvarying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;\n', CUSTOM_VERTEX_MAIN_END: '\nvFacadeCoords=facadeCoords;vFacadeCodes=facadeCodes;vFacadeTint=facadeTint;\n' };
     if (shaderType !== 'fragment') return null;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? WGSL_DEFINITIONS : GLSL_DEFINITIONS, CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ? WGSL_MAIN : GLSL_MAIN };
+    // Babylon clamps negative final radiance *after* this hook. An additive
+    // floor alone can therefore still go to zero, and NaN survives addition.
+    // Check the composed lighting before adding the separate window emission.
+    const target=pbr?'finalColor':'color'
+    const finish=wgsl?`
+    {
+     var wallResult=${target}.rgb;
+     let power=dot(wallResult,vec3f(.2126,.7152,.0722));
+     if(!(dot(facadeAlbedo,facadeAlbedo)<64.)){facadeAlbedo=vec3f(.22);}
+     if(!(dot(facadeGlow,facadeGlow)<65504.)){facadeGlow=vec3f(0.);}
+     if(!(dot(wallResult,wallResult)<4.29e9)){wallResult=vec3f(0.);}
+     if(!(power>=0. && power<65504.)){wallResult=vec3f(0.);}
+     let skyFloor=max(facadeAlbedo,vec3f(.09))*(uniforms.facadeState.w*.055);
+     ${target}=vec4f(max(wallResult,skyFloor)+facadeGlow,${target}.a);
+    }
+    `:`
+    {
+     vec3 wallResult=${target}.rgb;
+     float power=dot(wallResult,vec3(.2126,.7152,.0722));
+     if(!(dot(facadeAlbedo,facadeAlbedo)<64.)){facadeAlbedo=vec3(.22);}
+     if(!(dot(facadeGlow,facadeGlow)<65504.)){facadeGlow=vec3(0.);}
+     if(!(dot(wallResult,wallResult)<4.29e9)){wallResult=vec3(0.);}
+     if(!(power>=0. && power<65504.)){wallResult=vec3(0.);}
+     vec3 skyFloor=max(facadeAlbedo,vec3(.09))*(facadeState.w*.055);
+     ${target}.rgb=max(wallResult,skyFloor)+facadeGlow;
+    }
+    `
     if (pbr) return { ...common,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: wgsl ? '\nsurfaceAlbedo=toLinearSpaceVec3(facadeAlbedo);\n' : '\nsurfaceAlbedo=toLinearSpace(facadeAlbedo);\n',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.1,facadeGlass);\n',
-      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\nfinalColor=vec4f(finalColor.rgb+facadeGlow,finalColor.a);\n' : '\nfinalColor.rgb+=facadeGlow;\n' };
+      CUSTOM_FRAGMENT_BEFORE_FOG: finish };
     return { ...common,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(facadeAlbedo,baseColor.a);\n' : '\nbaseColor.rgb=facadeAlbedo;\n',
-      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\ncolor=vec4f(color.rgb+facadeGlow,color.a);\n' : '\ncolor.rgb+=facadeGlow;\n' };
+      CUSTOM_FRAGMENT_BEFORE_FOG: finish };
   }
 }
 
@@ -122,7 +151,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   };
   const cladding = array('building-cladding', paintCladding(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE), openings = array('building-openings', paintOpenings(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE);
   let here = 1;
-  const state: FacadeState = { glow: 0, rooms: 0, snow: 0 }, material = new PBRMaterial('building-facades', scene), minimumMaterial = new StandardMaterial('building-facades-minimum-lit-diffuse', scene);
+  const state: FacadeState = { day:0, glow: 0, rooms: 0, snow: 0 }, material = new PBRMaterial('building-facades', scene), minimumMaterial = new StandardMaterial('building-facades-minimum-lit-diffuse', scene);
   material.albedoColor = Color3.White(); material.metallic = 0; material.roughness = .9; material.enableSpecularAntiAliasing = false;
   minimumMaterial.diffuseColor = Color3.White(); minimumMaterial.specularColor = Color3.Black(); lightPlainly(minimumMaterial);
   for (const m of [material, minimumMaterial]) new FacadePlugin(m, cladding, openings, state);
@@ -130,10 +159,10 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   return {
     material, minimumMaterial, textures: [cladding, openings],
     setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
-    setAmbience: (sunY, season, rooms = .52) => { const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = rooms * night;
+    setAmbience: (sunY, season, rooms = .52) => { if(!Number.isFinite(sunY))return;const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.day = Number.isFinite(sunY) ? 1-night : 0; state.rooms = (Number.isFinite(rooms)?rooms:.52) * night;
       // The eye opens nearly tenfold after dark (look/exposure.ts): a lit room stays yellow, not white.
       state.glow = night * (.5 - .37 * night); state.snow = season === 'christmas' ? 1 : season === 'winter' ? here : 0; },
-    setSnow: share => { here = share; },
+    setSnow: share => { if(Number.isFinite(share))here = Math.min(1,Math.max(0,share)); },
     dispose: () => { if (disposed) return; disposed = true; material.dispose(); minimumMaterial.dispose(); cladding.dispose(); openings.dispose(); },
   };
 }
@@ -141,15 +170,82 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
 /** Distance from the camera to a cell's centre beyond which its small parts are not drawn. */
 export const FACADE_DETAIL_RANGES_M: readonly number[] = [0, 420, 700, 1000, 1400, 2000];
 
+/** A corrupt normal must be rebuilt before normalization in either lighting path.
+ * FacadeWriter uses clockwise front faces, so reverse the geometric cross product. */
+export function recoverFacadeNormals({normals:n,positions:p,indices:ix}:Pick<FacadeMesh,'positions'|'normals'|'indices'>){
+ for(let k=0;k<ix.length;k+=3){
+  const a=ix[k],b=ix[k+1],c=ix[k+2]
+  if((n[a*4]||n[a*4+1]||n[a*4+2])&&(n[b*4]||n[b*4+1]||n[b*4+2])&&(n[c*4]||n[c*4+1]||n[c*4+2]))continue
+  const i=a*3,j=b*3,h=c*3
+  const x=p[j]-p[i],y=p[j+1]-p[i+1],z=p[j+2]-p[i+2]
+  const u=p[h]-p[i],v=p[h+1]-p[i+1],w=p[h+2]-p[i+2]
+  const nx=v*z-w*y,ny=w*x-u*z,nz=u*y-v*x,length=Math.hypot(nx,ny,nz)
+  if(!Number.isFinite(length)||length<1e-9)continue
+  for(let t=k;t<k+3;t++){
+   const offset=ix[t]*4
+   if(n[offset]||n[offset+1]||n[offset+2])continue
+   n[offset]=Math.round(nx*127/length);n[offset+1]=Math.round(ny*127/length);n[offset+2]=Math.round(nz*127/length)
+  }
+ }
+}
+export function guardFacade(normals:Int8Array,tints:Uint8Array,codes?:Uint8Array){
+  for(let i=0;i<normals.length;i+=4){
+    if(codes){
+      if(codes[i]>=CLAD_LAYERS)codes[i]=CLAD.plain
+      const count=codes[i+3]&15
+      if(codes[i+1]+Math.max(1,count)>OPENING_LAYERS){
+        codes[i+1]=0
+        codes[i+3]=49 // blank opening, never lit
+      }
+    }
+    const length2=normals[i]**2+normals[i+1]**2+normals[i+2]**2
+    if(!length2)normals[i+1]=127
+    else if(length2<126**2||length2>128**2){
+      const scale=127/Math.sqrt(length2)
+      for(let j=i;j<i+3;j++)normals[j]=Math.round(normals[j]*scale)
+    }
+    if(!(tints[i]||tints[i+1]||tints[i+2]))tints[i]=tints[i+1]=tints[i+2]=155
+    if(!tints[i+3])tints[i+3]=180
+    else if(tints[i+3]<32)tints[i+3]=32
+  }
+}
 /** Uploads one cell's buffers as they are. */
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
-  const mesh = new Mesh(name, scene), engine = scene.getEngine();
-  mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
-  mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
-  mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'facadeCoords', { updatable: false, size: 4 }));
-  mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
-  mesh.setVerticesBuffer(new VertexBuffer(engine, part.tints, 'facadeTint', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
-  mesh.setIndices(part.indices, part.positions.length / 3);
+  const mesh = new Mesh(name, scene)
+  const staged=pendingFacades.get(part)
+  try{
+    if(staged?.geometry && staged.getScene()===scene)staged.geometry.applyToMesh(mesh)
+    else for(const _ of uploadFacade(mesh,part)){/* synchronous recovery path */}
+  }catch(error){mesh.dispose();throw error}
   mesh.receiveShadows = true; mesh.isPickable = false; mesh.useVertexColors = false;
   return mesh;
+}
+
+const pendingFacades=new WeakMap<FacadeMesh,Mesh>()
+function* uploadFacade(mesh:Mesh,part:FacadeMesh){
+  for(let i=0;i<part.coords.length;i++)if(!(Math.abs(part.coords[i])<1e7))part.coords[i]=0
+  recoverFacadeNormals(part)
+  guardFacade(part.normals,part.tints,part.codes)
+  const engine=mesh.getScene().getEngine()
+  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
+  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
+  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'facadeCoords', { updatable: false, size: 4 }));
+  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
+  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.tints, 'facadeTint', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
+  yield;mesh.setIndices(part.indices, part.positions.length / 3);
+}
+export async function stageFacade(scene:Scene,part:FacadeMesh,pace:()=>Promise<void>){
+ const mesh=new Mesh('pending-facade',scene)
+ mesh.setEnabled(false)
+ try{
+  for(const _ of uploadFacade(mesh,part)){
+   await pace()
+   if(scene.isDisposed||mesh.isDisposed())throw new Error('Facade upload interrupted by graphics reset')
+  }
+  pendingFacades.set(part,mesh)
+  return ()=>{
+   if(pendingFacades.get(part)===mesh)pendingFacades.delete(part)
+   mesh.dispose(false,false)
+  }
+ }catch(error){mesh.dispose(false,false);throw error}
 }

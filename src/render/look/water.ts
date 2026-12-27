@@ -14,6 +14,7 @@
  * average: where a pixel holds many waves the slopes cancel out, and what was lost goes into the roughness, so a far
  * lake is neither a mirror nor a shimmer.
  */
+import {trials} from '../../trials/pack-1'
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
@@ -152,7 +153,7 @@ export class SceneWater {
   u.updateFloat4('wtUp',up.x,up.y,up.z,this.detail);const breeze=Math.min(1.65,.16+.14*Math.abs(windMps)),side=windMps<0?-1:1;
   u.updateFloat4('wtWind',.857*side,.514*side,p.calm*breeze+.02*rain,p.windy*breeze+.02*rain);set('wtBody',p.body,p.lap);
   // Of the bed's light the water keeps what is not its own colour: red goes first.
-  set('wtClear',p.body.map(c=>(1.35-.95*c/most)/p.clear) as Rgb,.22);u.updateFloat4('wtIce',p.ice*winter,rain,0,0);/* Long waves need room to grow: a third of them on a river, all on the sea. */u.updateFloat4('wtSunSide',this.side.x,this.side.z,.2+.3*p.lap,0);
+  set('wtClear',p.body.map(c=>(1.35-.95*c/most)/p.clear) as Rgb,.22);u.updateFloat4('wtIce',p.ice*winter,rain,trials.sharp==='b'?Math.min(.09,(this.waves.getScene()?.getEngine().getDeltaTime()??0)/1000):0,0);/* Long waves need room to grow: a third of them on a river, all on the sea. */u.updateFloat4('wtSunSide',this.side.x,this.side.z,.2+.3*p.lap,0);
   (['wtLowSun','wtLowFar','wtMidSun','wtMidFar','wtZenith'] as const).forEach((name,i)=>set(name,this.sky[i]!,0));set('wtRim',this.rimColour,this.rim);
   const r=v?.right??up,t=v?.up??up,a=v?.ahead??up,wide=v?.wide??1,high=v?.high??1;
   u.updateFloat4('wtRight',r.x/wide,r.y/wide,r.z/wide,v?1:0);u.updateFloat4('wtTop',t.x/high,t.y/high,t.z/high,v?.pixels??1);u.updateFloat4('wtAhead',a.x,a.y,a.z,0);
@@ -296,7 +297,13 @@ class WaterPlugin extends MaterialPluginBase {
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
   const sheet=this.kind==='sheet',varying=language===1?'\nvarying vCurrent: vec3f;\n':'\nvarying highp vec3 vCurrent;\n';
   if(sheet&&shaderType==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:varying+'#ifndef UV1\n'+(language===1?'attribute uv: vec2f;':'attribute vec2 uv;')+'\n#endif\n',CUSTOM_VERTEX_MAIN_END:language===1?
-   '\nvertexOutputs.vCurrent=vec3f(0.,0.,8.);\nif(vertexInputs.uv.x>99990.){let bank=floor((vertexInputs.uv.x-99992.)/16.);vertexOutputs.vCurrent=vec3f(vertexInputs.uv-vec2f(100000.+bank*16.,0.),bank*.25);}\n':
+   '\nvertexOutputs.vCurrent=vec3f(0.,0.,8.);\nif(vertexInputs.uv.x>99990.){let bank=floor((vertexInputs.uv.x-99992.)/16.);vertexOutputs.vCurrent=vec3f(vertexInputs.uv-vec2f(100000.+bank*16.,0.),bank*.25);}\n'+(trials.sharp==='b'?`
+#if defined(PREPASS) && defined(PREPASS_VELOCITY_LINEAR)
+let wtMotion=vertexOutputs.vCurrent.xy*uniforms.wtIce.z*(1.-uniforms.wtIce.x);
+vertexOutputs.vPreviousPosition=scene.previousViewProjection*(worldPos-vec4f(wtMotion.x,0.,wtMotion.y,0.));
+vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
+#endif
+`:''):
    '\nvCurrent=vec3(0.,0.,8.);\nif(uv.x>99990.){float bank=floor((uv.x-99992.)/16.);vCurrent=vec3(uv-vec2(100000.+bank*16.,0.),bank*.25);}\n'};
   if(shaderType!=='fragment')return null;
   const {kind,plain}=this,wgsl=language===1,pbr=this._material instanceof PBRMaterial,out=pbr?'finalColor':'color',[share,shore]=MASK[kind],v4=wgsl?'vec4f':'vec4';

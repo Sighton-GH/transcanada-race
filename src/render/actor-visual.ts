@@ -1,6 +1,9 @@
 import {RESPONSE_FLEET,SERVICE_FLEET} from "../vehicles/npc-definitions";
-import {trials} from "../trials/pack-2";
+import {trials as pack2} from "../trials/pack-2";
 import {poseRig,springWheels} from './road-rigs';
+import {trials} from '../trials/pack-1'
+import {isMobileDevice} from '../app/device'
+import {fitsVelocityPalette} from './history-weight'
 import {isRig} from '../vehicles/traffic-rigs';
 import { finishes } from './look/car-film';
 import {bindDriver} from './driver-motion';
@@ -117,7 +120,7 @@ export function gatherAircraft(id:string,root:TransformNode,meshes:readonly Mesh
 
 /** Builds the shapes of every ordinary vehicle ahead of time, one after another with a pause between, so that none is built on the frame it first appears in. */
 export async function prepareActors(scene:Scene,defs:readonly VehicleDefinition[],level:number):Promise<void>{
- for(const def of [...defs,...(trials.police==='now'?[]:RESPONSE_FLEET),...(trials.rescue==='now'?[]:SERVICE_FLEET)])for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
+ for(const def of [...defs,...(pack2.police==='now'?[]:RESPONSE_FLEET),...(pack2.rescue==='now'?[]:SERVICE_FLEET)])for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
 }
 
 /** Frames between two turns of the wheels at each detail level (0 beyond TRIM_PARTS_M, 2 near by). */
@@ -166,6 +169,9 @@ export class CarSkin implements FarSource{
   // One node a vertex, all of its weight: a number each instead of four.
   mesh.setVerticesData(VertexBuffer.MatricesIndicesKind,shape.nodeOf,false,1);mesh.setVerticesData(VertexBuffer.MatricesWeightsKind,new Float32Array(shape.nodeOf.length).fill(1),false,1);mesh.numBoneInfluencers=1;
   const skeleton=this.skeleton=new Skeleton(name,name,scene),bones=[new Bone('car',skeleton,null,Matrix.Identity())];
+  // Babylon stores previous skinned wheel transforms only for uniform palettes.
+  if(trials.sharp==='b'&&scene.getEngine().isWebGPU&&!isMobileDevice()&&fitsVelocityPalette(nodes.length+1,scene.getEngine().getCaps().maxVertexUniformVectors))
+   skeleton.useTextureToStoreBoneMatrices=false
   nodes.forEach((node,i)=>{const parent=shape.nodes[i]!.parent,bone=new Bone(node.name,skeleton,parent?bones[parent]!:null,Matrix.Identity());bone.linkTransformNode(node);bones.push(bone);});
   // Farther off the wheels are turned every second frame, then every fourth: they are a few points of light across there, and working them out took as long as the rest of the car.
   // Never before the first time: a car drawn without its matrices cost the whole picture in WebGPU.

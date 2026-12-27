@@ -1,3 +1,5 @@
+import {beginGroupPass,shadowGroup} from '../static-groups'
+import {trials} from '../../trials/pack-1'
 /**
  * The sun's shadows: cars, trees, buildings, bridges, barriers and signs cast them, in slices that get coarser with
  * distance (cascades). Before, only cars did, so nothing else stood on the ground it was on.
@@ -25,8 +27,8 @@ export const shadeOpen=(daylight:number):number=>.55*(1-Math.min(1,Math.max(0,da
 export function createSunShadows(light:DirectionalLight,look:number,texels:number):CascadedShadowGenerator|null{
  const level=SHADOW_LEVELS[Math.max(0,Math.min(SHADOW_LEVELS.length-1,Math.round(look)))];if(!level||texels<=0)return null;
  const g=new CascadedShadowGenerator(Math.min(level.texels,Math.max(1024,texels)),light);
- g.numCascades=level.slices;g.lambda=.86;g.shadowMaxZ=level.reachM;g.stabilizeCascades=true;g.cascadeBlendPercentage=look>=3?.08:0;g.depthClamp=true;
- g.usePercentageCloserFiltering=true;g.filteringQuality=level.quality;g.bias=.0016;g.normalBias=.018;g.darkness=0;g.frustumEdgeFalloff=1;
+ g.numCascades=level.slices;g.lambda=.86;g.shadowMaxZ=level.reachM;g.stabilizeCascades=true;g.cascadeBlendPercentage=trials.shadows==='a'||trials.shadows==='c'?.16:look>=3?.08:0;g.depthClamp=true;
+ g.usePercentageCloserFiltering=true;g.filteringQuality=level.quality;g.bias=.0016;g.normalBias=.018;g.darkness=0;g.frustumEdgeFalloff=trials.shadows==='a'||trials.shadows==='c'?.35:1;
  g.freezeShadowCastersBoundingInfo=true;
  drawSliceBySlice(g);
  return g;
@@ -36,10 +38,19 @@ const SLICE_MARGIN_M=5;
 /** Draws in each slice only what can throw a shadow into it: the engine would draw the whole list in every one of them. */
 export function drawSliceBySlice(g:CascadedShadowGenerator):void{
  const map=g.getShadowMap();if(!map)return;
+ let pass=0
  leaveOut(map,(mesh,slice)=>{
   const low=g.getCascadeMinExtents(slice),high=g.getCascadeMaxExtents(slice),view=g.getCascadeViewMatrix(slice);
-  return !low||!high||!view||reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high);
- });
+  if(!low||!high||!view)return true
+  if(trials.record!=='now'){
+   const group=shadowGroup(mesh)
+   if(group){
+    if(group.pass!==pass){group.visible=reachesSlice(group,view.m,low,high);group.pass=pass}
+    if(!group.visible)return false
+   }
+  }
+  return reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high)
+ },()=>{pass=beginGroupPass()});
 }
 /** Whether a ball lies in the slice's square as the sun sees it. What stands on the sun's side of the slice counts too: its shadow falls in. */
 export function reachesSlice(ball:{readonly centerWorld:Readonly<XYZ>;readonly radiusWorld:number},view:ArrayLike<number>,low:Readonly<XYZ>,high:Readonly<XYZ>):boolean{

@@ -1,3 +1,4 @@
+import {trials} from '../../trials/pack-1'
 import {Snowbanks} from './snowbanks';
 import {BladeOrder} from './blade-order';
 /**
@@ -25,7 +26,7 @@ import type {ForestGround} from './forest';
 import {withinReach,type TreeBounds} from './tree-bounds';
 
 /** By level of detail: tufts a square metre by the road, and how far off grass is drawn, metres. */
-export const VERGE_LEVELS:readonly {readonly perM2:number;readonly reachM:number}[]=[{perM2:0,reachM:0},{perM2:0,reachM:0},{perM2:.7,reachM:32},{perM2:1.5,reachM:52},{perM2:2.8,reachM:78},{perM2:4.6,reachM:115}];
+export const VERGE_LEVELS:readonly {readonly perM2:number;readonly reachM:number}[]=[{perM2:trials.grass==='now'?0:.065,reachM:trials.grass==='now'?0:29},{perM2:trials.grass==='now'?0:.16,reachM:trials.grass==='now'?0:42},{perM2:.7,reachM:32},{perM2:1.5,reachM:52},{perM2:2.8,reachM:78},{perM2:4.6,reachM:115}];
 /** Rows of points in one stretch of grass (48 m), which is one draw. */
 const CHUNK_ROWS=8;
 /** Blades by level of detail: clumps a square metre by the road, and how far off they stand, metres. */
@@ -88,7 +89,7 @@ export function tuftColour([r,g,b,straw]:readonly [number,number,number,number],
 }
 /** What a mesh of blades holds: its clumps and the ground they cover (from and to in x, then in z). */
 interface Standing extends GrownOn {readonly clumps:number;readonly box:readonly [number,number,number,number]}
-interface Strips {/** Stretches of blades, by number. */readonly blades:Map<number,Mesh|null>;readonly points:Float32Array;readonly rows:number;readonly ground:ForestGround;readonly straw:number;readonly centres:Float32Array;readonly bladeCentres:Float32Array;readonly bounds:TreeBounds;readonly chunks:Map<number,Mesh|null>}
+interface Strips {/** Stretches of blades, by number. */readonly blades:Map<number,Mesh|null>;readonly points:Float32Array;readonly rows:number;readonly ground:ForestGround;readonly straw:number;readonly centres:Float32Array;readonly bladeCentres:Float32Array;readonly bounds:TreeBounds;readonly distant:Map<number,Mesh|null>;readonly chunks:Map<number,Mesh|null>}
 /** Keep the same distance samples for the lifetime of the tile. Grass blades prefer the middle row by the
  * shoulder. Where that point is missing, take the first ground in the stretch, as for grass cards. */
 function stripCentres(points:Float32Array,rows:number,step:number,bounds:TreeBounds):Float32Array{
@@ -121,7 +122,7 @@ const hash=(a:number,b:number,c:number)=>{let h=Math.imul(a|0,374761393)^Math.im
 export class Verge {
  readonly banks:Snowbanks;
  snowDepth=0;
- readonly material:StandardMaterial;readonly bladeMaterial:StandardMaterial;private bladesAt:{x:number;z:number}|null=null;private bladesBuilt=0;private readonly clump=clumpShape();private readonly tiles=new Map<string,Strips>();private detail=0;private look:SceneryLook='summer';private at:{x:number;z:number}|null=null;private readonly sheets:Texture[]=[];private built=0;
+ readonly material:StandardMaterial;readonly bladeMaterial:StandardMaterial;private bladesAt:{x:number;z:number}|null=null;private bladesBuilt=0;private readonly clump=clumpShape();private readonly tiles=new Map<string,Strips>();private detail=trials.grass==='now'?0:-1;private look:SceneryLook='summer';private at:{x:number;z:number}|null=null;private readonly sheets:Texture[]=[];private built=0;
  constructor(private readonly scene:Scene,private readonly parent:TransformNode,private readonly state:ForestState){
   this.banks=new Snowbanks(parent);
   const plain=(name:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.backFaceCulling=false;m.transparencyMode=Material.MATERIAL_OPAQUE;return m;};
@@ -133,7 +134,7 @@ export class Verge {
  /** Grass grown before its land was painted, or before the season's paint came, is grown again. */
  private followLand():void{
   const {land}=this;if(!land||land.version===this.landSeen)return;this.landSeen=land.version;
-  for(const t of this.tiles.values())for(const set of [t.chunks,t.blades])for(const [i,mesh] of set){
+  for(const t of this.tiles.values())for(const set of [t.chunks,t.blades,t.distant])for(const [i,mesh] of set){
    if(!mesh)continue;const {spot,tint}=mesh.metadata as GrownOn,now=land.colourAt(...spot);if(now===tint||now&&tint&&now.every((c,k)=>Math.abs(c-tint[k]!)<.03))continue;
    mesh.dispose();set.delete(i);this.at=this.bladesAt=null;
   }
@@ -152,9 +153,9 @@ export class Verge {
   const bounds={left:Infinity,right:-Infinity,bottom:Infinity,top:-Infinity};
   const centres=stripCentres(points,rows,CHUNK_ROWS,bounds),bladeCentres=stripCentres(points,rows,BLADE_ROWS,bounds);
   this.banks.invalidate();
-  this.tiles.set(id,{points,rows,ground,straw:landRegion({lon:ground.lon,lat:ground.lat,heightM}).straw,centres,bladeCentres,bounds,chunks:new Map(),blades:new Map()});this.at=this.bladesAt=null;
+  this.tiles.set(id,{points,rows,ground,straw:landRegion({lon:ground.lon,lat:ground.lat,heightM}).straw,centres,bladeCentres,bounds,distant:new Map(),chunks:new Map(),blades:new Map()});this.at=this.bladesAt=null;
  }
- private clear(t:Strips):void{clearStretches(t.chunks);clearStretches(t.blades);}
+ private clear(t:Strips):void{clearStretches(t.chunks);clearStretches(t.blades);clearStretches(t.distant);}
  removeTile(id:string):void{const t=this.tiles.get(id);if(!t)return;this.clear(t);this.tiles.delete(id);this.banks.invalidate();}
  setDetail(detail:number):void{
   const next=Math.min(VERGE_LEVELS.length-1,Math.max(0,Math.round(detail)));if(next===this.detail)return;this.detail=next;this.state.vergeReachM=VERGE_LEVELS[next]!.reachM;this.state.bladeReachM=BLADE_LEVELS[next]!.reachM;for(const t of this.tiles.values())this.clear(t);this.at=this.bladesAt=null;
@@ -165,23 +166,44 @@ export class Verge {
  }
  setLook(look:SceneryLook):void{if(look===this.look)return;this.look=look;for(const t of this.tiles.values())this.clear(t);this.at=this.bladesAt=null;}
  /** Grows what came near and drops what fell behind; at most a few stretches a frame. `x`,`z`: the camera in the route's frame. */
+ private sampleX=0;private sampleZ=0;private stamp=-1;private leadX=0;private leadZ=0
  update(x:number,z:number):void{
   if(this.snowDepth>.15||this.banks.mesh.isEnabled())this.banks.update(this.tiles.values(),x,z,this.snowDepth,this.detail);
-  const {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;
+  let {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;
+  const outer=trials.grass==='c'?reachM+95:reachM
+  if(trials.grass==='b'){
+   const now=performance.now(),dt=(now-this.stamp)/1000,dx=x-this.sampleX,dz=z-this.sampleZ
+   if(this.stamp>=0&&dt>0&&dt<.3&&Math.hypot(dx,dz)<140*dt){
+    const k=1-Math.exp(-4*dt)
+    this.leadX+=(dx*.6/dt-this.leadX)*k;this.leadZ+=(dz*.6/dt-this.leadZ)*k
+   }else this.leadX=this.leadZ=0
+   this.sampleX=x;this.sampleZ=z;this.stamp=now
+   reachM+=Math.hypot(this.leadX,this.leadZ)
+  }
   this.followLand();this.updateBlades(x,z);
+  if(trials.grass==='b')this.state.vergeReachM=reachM
   if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
-  const near=(reachM+32)**2,far=(reachM+66)**2,missing:{t:Strips;i:number;d:number}[]=[];
+  const near=(reachM+32)**2,far=(reachM+66)**2,range=Math.max(outer,reachM)
+  const missing:{t:Strips;i:number;d:number;outer?:boolean}[]=[];
   for(const t of this.tiles.values()){
-   if(!withinReach(t.bounds,x,z,reachM+66)){if(t.chunks.size)clearStretches(t.chunks);continue;}
+   if(!withinReach(t.bounds,x,z,range+66)){
+    if(t.chunks.size)clearStretches(t.chunks)
+    if(t.distant.size)clearStretches(t.distant)
+    continue
+   }
    const n=t.centres.length/2;
    for(let i=0;i<n;i++){
     const dx=t.centres[i*2]!-x,dz=t.centres[i*2+1]!-z,d=dx*dx+dz*dz,have=t.chunks.has(i);
-    if(d<near&&!have)missing.push({t,i,d});
+    if(trials.grass==='c'){
+     if(d<(outer+32)**2&&!t.distant.has(i))missing.push({t,i,d:d+near*.4,outer:true})
+     else if(d>(outer+66)**2&&t.distant.has(i)){t.distant.get(i)?.dispose();t.distant.delete(i)}
+    }
+    if(d<near&&!have)missing.push({t,i,d:(dx-this.leadX)**2+(dz-this.leadZ)**2});
     else if(d>far&&have){t.chunks.get(i)?.dispose();t.chunks.delete(i);}
    }
   }
   // The nearest first, so both sides of the road fill in together.
-  const grown=missing.sort((a,b)=>a.d-b.d).splice(0,3);for(const {t,i} of grown)t.chunks.set(i,this.grow(t,i));
+  const grown=missing.sort((a,b)=>a.d-b.d).splice(0,3);for(const {t,i,outer} of grown)(outer?t.distant:t.chunks).set(i,this.grow(t,i,outer));
   if(!missing.length)this.at={x,z};
  }
  private lastEye:{x:number;z:number}|null=null;
@@ -261,14 +283,14 @@ export class Verge {
   mesh.metadata={clumps:n,box:[min[0]!,max[0]!,min[2]!,max[2]!],...this.grownOn(x0,y0,z0)} satisfies Standing;this.bladesBuilt+=n;mesh.onDisposeObservable.addOnce(()=>{this.bladesBuilt-=n;});return mesh;
  }
  private grownOn(x:number,y:number,z:number):GrownOn{return {spot:[x,y,z],tint:this.land?.colourAt(x,y,z)??null};}
- private grow(t:Strips,index:number):Mesh|null{
+ private grow(t:Strips,index:number,distant=false):Mesh|null{
   const chunks=t.centres.length/2/VERGE_STRIPS,strip=Math.floor(index/chunks),first=(index%chunks)*CHUNK_ROWS,{points:p,rows}=t,level=VERGE_LEVELS[this.detail]!,patch=hash(index,strip+11,Math.round(p[0]||1))/4294967296;
   const bloom=strip===2?0:vergeBloom(t.ground.lon,t.straw,this.look,patch);
   const mix=vergeMix(t.straw,this.look,bloom),total=mix.reduce((a,m)=>a+m[1],0),spring=this.look==='spring',fall=this.look==='autumn';
-  const out:number[]=[],solid=this.detail>=PLANTS_FROM_DETAIL,own=bladeColour(t.straw,this.look),STRIDE=10;let seed=hash(index,strip,Math.round(p[0]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
+  const out:number[]=[],solid=!distant&&this.detail>=PLANTS_FROM_DETAIL,own=bladeColour(t.straw,this.look),STRIDE=10;let seed=hash(index,strip+(distant?101:0),Math.round(p[0]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
   for(let r=first;r<Math.min(rows-1,first+CHUNK_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
    const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if([a,b,d,e].some(i=>Number.isNaN(p[i]!)))continue;
-   const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(SPREAD[lane]!,SPREAD[next]!),want=area*level.perM2*most,n=Math.floor(want)+(rand()<want%1?1:0);
+   const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(SPREAD[lane]!,SPREAD[next]!),want=area*(distant?.055:level.perM2)*most,n=Math.floor(want)+(rand()<want%1?1:0);
    for(let k=0;k<n;k++){
     const u=rand(),v=rand();if(rand()*most>across(SPREAD,lane,next,u))continue;
     const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v;
@@ -282,19 +304,19 @@ export class Verge {
   const n=out.length/STRIDE;if(!n)return null;
   const x0=out[0]!,y0=out[1]!,z0=out[2]!,spot=new Float32Array(n*4),sizeOf=new Float32Array(n*4),dress=new Float32Array(n*4),tone=new Float32Array(n*4),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<n;i++){
-   const k=i*STRIDE,x=out[k]!,y=out[k+1]!,z=out[k+2]!,w=out[k+3]!,h=out[k+4]!,tile=out[k+5]!,number=out[k+6]!,warm=out[k+7]!,turn=out[k+8]!,px=x-x0,py=y-y0-.03,pz=z-z0;
+   const k=i*STRIDE,x=out[k]!,y=out[k+1]!,z=out[k+2]!,w=out[k+3]!*(distant?1.55:1),h=out[k+4]!*(distant?1.25:1),tile=out[k+5]!,number=out[k+6]!,warm=out[k+7]!,turn=out[k+8]!,px=x-x0,py=y-y0-.03,pz=z-z0;
    const grass=tile<=TILE.straw,colour=grass?tuftColour(this.tintAt(own,x,y,z,out[k+9]!),tile===TILE.green?0:tile===TILE.mixed?.45:.8):null;
    const shade=.5*(tile===TILE.stalks?.85:.95)*(.8+.4*number),altitude=Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000));
    const o=i*4;
    spot[o]=px;spot[o+1]=py;spot[o+2]=pz;spot[o+3]=1;
-   sizeOf[o]=w;sizeOf[o+1]=h;sizeOf[o+2]=(number<.5?-1:1)*(tile+1);sizeOf[o+3]=Math.min(.99,number);
+   sizeOf[o]=w;sizeOf[o+1]=h;sizeOf[o+2]=(number<.5?-1:1)*(tile+1);sizeOf[o+3]=(distant?2:0)+Math.min(.99,number);
    if(colour){dress[o]=colour[0];dress[o+1]=colour[1];dress[o+2]=colour[2];dress[o+3]=colour[3];}
    else{dress[o]=spring?.6:fall?.62:.52;dress[o+1]=spring?.78:fall?.56:.6;dress[o+2]=fall?.22:.2;dress[o+3]=spring?.35:fall?.4:.12;}
    tone[o]=shade;tone[o+1]=.35+.3*warm;tone[o+2]=turn;tone[o+3]=altitude;
    min[0]=Math.min(min[0],px-1);min[1]=Math.min(min[1],py-1);min[2]=Math.min(min[2],pz-1);
    max[0]=Math.max(max[0],px+1.4);max[1]=Math.max(max[1],py+1.4);max[2]=Math.max(max[2],pz+1.4);
   }
-  const mesh=new Mesh('verge-grass',this.scene),engine=this.scene.getEngine();mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.material;mesh.isPickable=false;mesh.receiveShadows=true;
+  const mesh=new Mesh(distant?'verge-distant':'verge-grass',this.scene),engine=this.scene.getEngine();mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.material;mesh.isPickable=false;mesh.receiveShadows=true;
   // The four corners share a tuft's foot, size and colour. Draw a single quad with one record per card.
   mesh.setVerticesData(VertexBuffer.PositionKind,Float32Array.of(0,0,0,1,0,0,2,0,0,3,0,0),false,3);
   for(const [kind,data] of [['treeSpot',spot],['treeSize',sizeOf],['treeLook',dress],['treeTone',tone]] as const)mesh.setVerticesBuffer(new VertexBuffer(engine,data,kind,false,false,4,true));

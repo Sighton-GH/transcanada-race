@@ -7,6 +7,7 @@
  * handbrake. A finger may slide from one pedal to the next. Lifting, a cancelled touch, a lost
  * capture and "no fingers left on the screen" all let go, so no input can stay held.
  */
+import {trials} from '../trials/pack-1'
 import type {Action,Settings} from './settings';
 
 /** What the fingers ask for now. `steer` is the pad's analog position (-1..1, before the response curve). */
@@ -32,12 +33,12 @@ export function pedalFromPosition(fromTop:number,least:number):number {
 /** The brake pedal's lightest press still selects reverse at a stop (drive-direction.ts wants more than half). */
 export const LEAST_PEDAL={throttle:.3,brake:.55} as const;
 
-type Hold='steer'|'left'|'right'|'throttle'|'brake'|'nitro'|'handbrake';
-type Group='steer'|'arrows'|'pedals';
+type Hold='stop'|'steer'|'left'|'right'|'throttle'|'brake'|'nitro'|'handbrake';
+type Group='stop'|'steer'|'arrows'|'pedals';
 interface Finger {hold:Hold;group:Group;centreX:number;value:number;target:HTMLElement;touch:boolean;}
-const GROUP:Record<Hold,Group>={steer:'steer',left:'arrows',right:'arrows',throttle:'pedals',brake:'pedals',nitro:'pedals',handbrake:'pedals'};
+const GROUP:Record<Hold,Group>={stop:'stop',steer:'steer',left:'arrows',right:'arrows',throttle:'pedals',brake:'pedals',nitro:'pedals',handbrake:'pedals'};
 export type TouchCommand=Exclude<Action,'throttle'|'brake'|'left'|'right'|'nitro'|'handbrake'|'brakeOnly'>|'station-service'|'fullscreen';
-export interface TouchHandlers {command(command:TouchCommand):void;settings():Settings;/** Cruise control is on: + and − set its speed, not the limiter's. */cruising?():boolean;/** The autopilot is driving: they set its speed. */watching?():boolean;}
+export interface TouchHandlers {mark?():void;command(command:TouchCommand):void;settings():Settings;/** Cruise control is on: + and − set its speed, not the limiter's. */cruising?():boolean;/** The autopilot is driving: they set its speed. */watching?():boolean;}
 
 const icon=(path:string)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const ICONS={
@@ -52,8 +53,8 @@ const MORE:readonly [TouchCommand|'hold',string,boolean?][]=[
   ['cruise','Cruise'],['limiter','Speed limiter',true],['targetDown','Limit −10',true],['targetUp','Limit +10',true],
   ['hold','Hold brake'],['performance','Performance'],['photo','Photo'],['fullscreen','Full screen'],
 ];
-const markup=()=>`<div class="touch-sheet" id="touch-more" role="group" aria-label="More driving actions" hidden>${MORE.map(([id,label])=>`<button type="button" data-touch="${id}">${label}</button>`).join('')}</div>
- <div class="touch-top"><button type="button" data-touch="reset" aria-label="Back on the road">${ICONS.reset}</button><button type="button" data-touch="camera" aria-label="Change camera">${ICONS.camera}</button><button type="button" data-touch="more" aria-label="More actions" aria-expanded="false" aria-controls="touch-more">${ICONS.more}</button><button type="button" data-touch="pause" aria-label="Pause">${ICONS.pause}</button></div>
+const markup=()=>`<div class="touch-sheet" id="touch-more" role="group" aria-label="More driving actions" hidden>${trials.phone==='now'?'':'<div id="touch-wallet"></div><button type="button" data-mark>Mark problem</button>'}${MORE.map(([id,label])=>`<button type="button" data-touch="${id}">${label}</button>`).join('')}</div>
+ <div class="touch-top">${trials.phone==='now'?'':'<button type="button" data-hold="stop" aria-label="Brake without reversing">STOP</button>'}<button type="button" data-touch="reset" aria-label="Back on the road">${ICONS.reset}</button><button type="button" data-touch="camera" aria-label="Change camera">${ICONS.camera}</button><button type="button" data-touch="more" aria-label="More actions" aria-expanded="false" aria-controls="touch-more">${ICONS.more}</button><button type="button" data-touch="pause" aria-label="Pause">${ICONS.pause}</button></div>
  <button type="button" class="touch-take-control" data-touch="autopilot">Take control</button>
  <div class="touch-gears"><button type="button" data-touch="gearDown" aria-label="Shift down">−<small>GEAR</small></button><button type="button" data-touch="gearUp" aria-label="Shift up">+<small>GEAR</small></button></div>
  <div class="touch-steer" data-hold="steer" role="group" aria-label="Steering pad: slide left or right"><span class="touch-track">${ICONS.left}<i></i>${ICONS.right}</span><span class="touch-knob"></span></div>
@@ -81,6 +82,7 @@ export class TouchControls {
     hud.addEventListener('contextmenu',e=>{if(this.shown)e.preventDefault();},opts);
     for(const type of ['gesturestart','dblclick'])hud.addEventListener(type,e=>{if(this.shown)e.preventDefault();},{...opts,passive:false});
     el.addEventListener('click',e=>{
+      if((e.target as Element).closest('[data-mark]')){this.handlers.mark?.();this.setSheet(false);return}
       const button=(e.target as Element).closest<HTMLElement>('[data-touch]');if(!button)return;
       button.blur();const command=button.dataset.touch as TouchCommand|'hold'|'more';
       if(command==='more'){this.setSheet(this.sheet.hidden);return;}
@@ -101,6 +103,7 @@ export class TouchControls {
   get drive():TouchDrive{
     const out=idleTouch();if(!this.shown)return out;
     for(const f of this.fingers.values())switch(f.hold){
+      case 'stop':out.hold=true;break;
       case 'steer':out.steer=f.value;break;
       case 'throttle':out.throttle=Math.max(out.throttle,f.value);break;
       case 'brake':out.brake=Math.max(out.brake,f.value);break;
@@ -108,7 +111,7 @@ export class TouchControls {
       case 'nitro':out.nitro=true;out.throttle=1;break;
       default:out[f.hold]=true;
     }
-    out.hold=this.holdBrake;return out;
+    out.hold=out.hold||this.holdBrake;return out;
   }
   configure(settings:Settings):void{
     this.sensitivity=settings.touchSensitivity;

@@ -97,7 +97,7 @@ export class SignAtlas {
     texture.hasAlpha = true; texture.anisotropicFilteringLevel = 16;
     const context = texture.getContext(); context.clearRect(0, 0, this.px, this.px);
     const material = new StandardMaterial(`road-sign-faces-${index}`, this.scene);
-    material.diffuseTexture = texture; material.emissiveTexture = texture;
+    material.diffuseTexture = texture; material.useAlphaFromDiffuseTexture = true; material.emissiveTexture = texture;
     material.emissiveColor = new Color3(SIGN_RETROREFLECTION, SIGN_RETROREFLECTION, SIGN_RETROREFLECTION);
     material.specularColor = new Color3(.06, .06, .06); material.specularPower = 32;
     material.transparencyMode = Material.MATERIAL_ALPHATEST; material.alphaCutOff = .5; material.backFaceCulling = true;

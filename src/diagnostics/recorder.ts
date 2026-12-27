@@ -62,6 +62,10 @@ export class Recorder {
     window.addEventListener('pagehide',()=>this.flush(),{signal});
     signal.addEventListener('abort',()=>{this.stop();this.worker?.terminate();});
   }
+  markProblem(){
+    if(this.active)this.mark=true
+    else this.notify('Turn on recording in Settings to mark a problem.')
+  }
   private open(){
     if(this.worker)return this.worker;
     try{

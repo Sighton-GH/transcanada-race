@@ -1,3 +1,5 @@
+import {trials} from '../trials/pack-1'
+import {StaticGroups} from './static-groups'
 import {SmartArray} from '@babylonjs/core/Misc/smartArray';
 import {Camera} from '@babylonjs/core/Cameras/camera';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
@@ -40,7 +42,15 @@ export function beyondDrawRange(mesh:AbstractMesh,camera:Camera):boolean{
  * engine visits them, so reject distant and off-screen ones here too. Everything else still goes through Babylon's own test, so the
  * picture is the same. Shadows, mirrors and the far view keep lists of their own and do not use this one.
  */
+function rootPoint(){return {x:NaN,y:NaN,z:NaN}}
 export class DrawCandidates {
+ private reduced=false
+ setDetail(detail:number){
+  const next=trials.low==='a'&&detail<=1
+  if(next!==this.reduced){this.reduced=next;this.changed()}
+ }
+ private readonly groups=new StaticGroups()
+ private readonly origin=rootPoint()
  private readonly candidates=new SmartArray<AbstractMesh>(1024);
  private readonly beyond=new Set<AbstractMesh>();
  /** The scene's meshes without those of the places out of reach: made again when either changes, so that a frame does not pass them all. */
@@ -60,26 +70,31 @@ export class DrawCandidates {
   this.refreshPlaces(camera.globalPosition,camera.maxZ);
   const mask=camera.layerMask;candidates.reset();
   // Babylon tells of a new mesh a moment later, so the count tells of those made in this very frame.
-  if(!this.around||this.known!==scene.meshes.length){this.around=scene.meshes.filter(mesh=>!beyond.has(mesh));this.known=scene.meshes.length;}
+  const p=this.root.position,o=this.origin
+  if((this.reduced||trials.record!=='now')&&(o.x!==p.x||o.y!==p.y||o.z!==p.z)){this.around=null;o.x=p.x;o.y=p.y;o.z=p.z}
+  if(!this.around||this.known!==scene.meshes.length){this.around=scene.meshes.filter(mesh=>!beyond.has(mesh));this.known=scene.meshes.length;
+   if((this.reduced||trials.record!=='now'))this.groups.reset(this.around);}
   const around=this.around,planes=scene.skipFrustumClipping||scene.customLODSelector!=null?null:scene.frustumPlanes;
+  if(planes&&(this.reduced||trials.record!=='now'))this.groups.update(planes)
   for(let i=0;i<around.length;i++){
    const mesh=around[i]!;
    if(!mesh.isVisible||!(mesh.visibility>0)||!(mesh.layerMask&mask)||!mesh.isEnabled())continue;
    // Always-selected meshes include the pipeline rehearsal. Dynamic objects,
    // instance sources and their transforms still go through the normal path.
    if(planes&&mesh.isWorldMatrixFrozen&&!mesh.alwaysSelectAsActiveMesh&&!mesh.infiniteDistance&&!mesh.hasInstances&&!mesh.actionManager&&
-      (!mesh.getBoundingInfo().boundingSphere.isInFrustum(planes)||beyondDrawRange(mesh,camera)))continue;
+      (((this.reduced||trials.record!=='now')&&this.groups.outside(mesh))||!mesh.getBoundingInfo().boundingSphere.isInFrustum(planes)||beyondDrawRange(mesh,camera)))continue;
    candidates.push(mesh);
   }
   return candidates;
  }
  private refreshPlaces(eye:{x:number;z:number},reachM:number):void{
   const x=eye.x-this.root.position.x,z=eye.z-this.root.position.z;
-  this.places.forEach((place,i)=>{
+  for(let i=0;i<this.places.length;i++){
+   const place=this.places[i]!
    const hide=reachM>0&&Math.hypot(place.x-x,place.z-z)-place.radiusM>reachM*CORNER_REACH;
-   if(hide===this.hidden[i])return;this.hidden[i]=hide;this.around=null;
+   if(hide===this.hidden[i])continue;this.hidden[i]=hide;this.around=null;
    for(const mesh of place.meshes)if(hide)this.beyond.add(mesh);else this.beyond.delete(mesh);
-  });
+  }
  }
  dispose():void{this.scene.onNewMeshAddedObservable.removeCallback(this.changed);this.scene.onMeshRemovedObservable.removeCallback(this.changed);this.around=null;this.scene.getActiveMeshCandidates=this.original;this.beyond.clear();this.candidates.dispose();}
 }
