@@ -494,7 +494,7 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
     lease.uvs = [...lease.uvs, ...uvs];
     lease.accountedBytes += surfaceAccounting(extra.positions.length, extra.indices.length, uvs.length).totalBytes;
   };
-  const cut=cutPavement(pieces.road,[road.mesh,shoulder.mesh]);
+  const cut=cutPavement(pieces.road,[road.mesh]);
   append(road,cut,cut.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < pieces.ground.positions.length; i += 3) groundUvs.push(...uvAt(pieces.ground.positions[i]!, pieces.ground.positions[i + 2]!));
