@@ -1,4 +1,4 @@
-import {validHitches} from "../vehicles/traffic-rigs";
+import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
 import { getVehicleDefinition } from './definitions';
 import { createDamageState } from './damage';
 import { createServiceState, validSupportTruck } from './service';
@@ -33,7 +33,7 @@ export function validateVehicleState(value: unknown): value is VehicleState {
   const s = value as VehicleState;
   let def: VehicleDefinition;
   try { def = getVehicleDefinition(s.definitionId); } catch { return false; }
-  if(!validHitches(s.hitches))return false;
+  if(!validTrailerPoses(s.trailerPoses,s.definitionId)||!validHitches(s.hitches))return false;
   if (!s.position || !s.damage || !s.damage.wheels || !s.wheels || !s.assists || !s.tuning || !s.cosmetics || !s.service) return false;
   const numbers = [s.position.x, s.position.y, s.position.z, s.heading, s.speedMps, s.lateralSpeedMps, s.yawRate,
     s.accelerationMps2, s.lateralAccelerationMps2, s.steeringAngleRad, s.engineRpm, s.shiftCooldownS, s.turboSpool,

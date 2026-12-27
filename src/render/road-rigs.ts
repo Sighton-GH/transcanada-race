@@ -1,5 +1,5 @@
 import {roadDebris} from './car-debris';
-import { Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Quaternion,Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { VehicleDefinition, VehicleState } from '../vehicles/types';
@@ -9,11 +9,21 @@ import { poseMotorcycle } from './police-motorcycle';
 import { type CarVisual, headlampGlow, signalGlow, poseWheels } from './car';
 
 const poseParts:Segment[]=[];
-export function poseRig(def: VehicleDefinition, carriers: TransformNode[], steer: number,hitches?:readonly number[]) {
-  const parts=segments(def,steer,hitches,poseParts);
+export function poseRig(def: VehicleDefinition, carriers: TransformNode[], steer: number,hitches?:readonly number[],poses?:readonly number[]) {
+  const parts=segments(def,steer,hitches,poseParts,poses);
   for(let i=0;i<parts.length;i++){
     const p=parts[i];
     const node = carriers[i]!;
+    const k=(i-1)*17;
+    if(i>0&&poses&&k+16<poses.length){
+      const q=node.rotationQuaternion??=new Quaternion();
+      q.set(poses[k+3],poses[k+4],poses[k+5],poses[k+6]);
+      node.position.set(0,-def.cogHeightM,0);
+      node.position.rotateByQuaternionToRef(q,node.position);
+      node.position.x+=p.x;node.position.y+=poses[k+1];node.position.z+=p.z;
+      continue;
+    }
+    node.rotationQuaternion=null;
     node.position.set(p.x, -def.cogHeightM, p.z);
     node.rotation.y = p.angle;
   }
@@ -232,9 +242,9 @@ export function createRig(scene: Scene, def: VehicleDefinition, detail: number):
     update(state: VehicleState, brake = false) {
       if (bike) poseMotorcycle(def, carriers[0]!, wheels, state);
       else {
-        poseRig(def, carriers, state.steeringAngleRad,state.hitches);
+        poseRig(def, carriers, state.steeringAngleRad,state.hitches,state.trailerPoses);
         poseWheels(def, wheels, state);
-        for (const w of wheels) w.steer.position.y += def.cogHeightM;
+        springWheels(def,carriers,wheels,state.trailerPoses);
       }
       debris?.(state);
       lamps.emissiveColor.set(brake ? 2 : 0.65, 0.018, 0.008);
@@ -249,4 +259,16 @@ export function createRig(scene: Scene, def: VehicleDefinition, detail: number):
       for (const m of kit.materials) m.dispose();
     },
   };
+}
+
+export function springWheels(def:VehicleDefinition,carriers:TransformNode[],wheels:CarVisual['wheels'],poses?:readonly number[]){
+ let last=-1,axle=0;
+ for(const w of wheels){
+  const unit=carriers.indexOf(w.steer.parent as TransformNode);
+  if(!poses||unit<=0||unit*17>poses.length){w.steer.position.y+=def.cogHeightM;continue;}
+  if(unit!==last){axle=0;last=unit;}
+  const k=(unit-1)*17+13+(axle++===0?2:0);
+  w.steer.position.y=def.wheelRadiusM+(poses[k]+poses[k+1])*.5;
+  w.steer.rotation.z=Math.atan2(poses[k+1]-poses[k],def.widthM*.82);
+ }
 }

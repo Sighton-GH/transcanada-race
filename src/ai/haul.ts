@@ -32,7 +32,7 @@ export function sweptLane(route:WorldRoute,s:number,dir:1|-1,def:VehicleDefiniti
  const c=Math.cos(state.heading),sn=Math.sin(state.heading);
  const left=Math.min(...bounds),right=Math.max(...bounds);
  let min=0,max=0;
- for(const part of segments(def,state.steeringAngleRad,state.hitches,sweptParts)){
+ for(const part of segments(def,state.steeringAngleRad,state.hitches,sweptParts,state.trailerPoses)){
   for(let sign=-1;sign<=1;sign+=2){
    const span=sign*part.length/2;
    const x=part.x+span*Math.sin(part.angle),z=part.z+span*Math.cos(part.angle);

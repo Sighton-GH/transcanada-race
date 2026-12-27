@@ -1,6 +1,6 @@
 import {trials} from '../trials/pack-2';
 import {haulLimit,trailerMargin,sweptLane} from './haul';
-import {isRig} from '../vehicles/traffic-rigs';
+import {isRig,trailerLean} from '../vehicles/traffic-rigs';
 import {turnInput,type Turn} from './turnaround';
 import { fallenTrees } from './fallen-trees';
 import { eastHasExtra } from '../world/lane-survey';
@@ -702,7 +702,7 @@ export class PhysicalAgentCoordinator {
         const stopped=Math.abs(rig.speedMps)<.35&&Math.abs(rig.verticalSpeedMps??0)<.3;
         const since=this.stalled.get(rig)??context.elapsedS;
         if(stopped)this.stalled.set(rig,since);else this.stalled.delete(rig);
-        const tipped=q&&q.x*q.x+q.z*q.z>.28;
+        const tipped=trailerLean(rig.trailerPoses)>.55||q&&q.x*q.x+q.z*q.z>.28;
         recover=stopped&&(separation>this.options.visibleRadiusM||separation>120&&this.farBehind(rig.position)||separation>80&&context.elapsedS-since>75)&&
           context.elapsedS-since>(tipped?6:60)&&!this.closures?.covers(binding.progressM,80)&&
           !bindings.some(o=>o.id!==id&&Math.abs(o.progressM-binding.progressM)<45);
@@ -800,6 +800,7 @@ export class PhysicalAgentCoordinator {
         const q=state.rotation;
         if(q){
           const roll=Math.abs(2*(q.w*q.z+q.x*q.y));
+          if(trailerLean(state.trailerPoses)>.04)target=Math.min(target,5);
           if(roll>.15)target=Math.min(target,Math.max(2,9-16*roll));
         }
       }

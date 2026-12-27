@@ -1,6 +1,6 @@
 import {RESPONSE_FLEET,SERVICE_FLEET} from "../vehicles/npc-definitions";
 import {trials} from "../trials/pack-2";
-import {poseRig} from './road-rigs';
+import {poseRig,springWheels} from './road-rigs';
 import {isRig} from '../vehicles/traffic-rigs';
 import { finishes } from './look/car-film';
 import {bindDriver} from './driver-motion';
@@ -219,7 +219,7 @@ export class CarSkin implements FarSource{
  private reshaped():void{this.mesh.updateVerticesData(VertexBuffer.PositionKind,this.positions,false);this.mesh.updateVerticesData(VertexBuffer.NormalKind,this.normals,false);this.version++;}
  /** Every part but the lamps as the wheels stand now, in the car's own frame, for the one-mesh car drawn far away. */
  appendFar(positions:number[],normals:number[],colors:number[],indices:number[]):void{
-  const {shape,palette}=this,at=new Vector3(),pose=[Matrix.Identity(),...this.nodes.map(node=>Matrix.Compose(node.scaling,Quaternion.FromEulerVector(node.rotation),node.position))];
+  const {shape,palette}=this,at=new Vector3(),pose=[Matrix.Identity(),...this.nodes.map(node=>Matrix.Compose(node.scaling,node.rotationQuaternion??Quaternion.FromEulerVector(node.rotation),node.position))];
   shape.nodes.forEach((node,i)=>{if(node.parent)pose[i+1]=pose[i+1]!.multiply(pose[node.parent]!);});
   for(const part of shape.parts){
    if(part.size===0||part.far||part.stripe&&!this.striped)continue;
@@ -334,9 +334,9 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    if(brake!==brakes){brakes=brake;tailLamps();}
    restore();
    if(rider){poseMotorcycle(def,nodes[0]!,wheels,state);fragments(state);return;}
-   if(coupled)poseRig(def,nodes,state.steeringAngleRad,state.hitches);
+   if(coupled)poseRig(def,nodes,state.steeringAngleRad,state.hitches,state.trailerPoses);
    poseWheels(def,wheels,state);
-   if(coupled)for(const w of wheels)w.steer.position.y+=def.cogHeightM;
+   if(coupled)springWheels(def,nodes,wheels,state.trailerPoses);
    if(!road){
     if(c.wheelColor!==wheelColour){wheelColour=c.wheelColor;skin.colour(alloy,wheelColour);}
     if(c.metallic!==metallic){metallic=c.metallic;shine();}

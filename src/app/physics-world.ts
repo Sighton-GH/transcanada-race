@@ -494,8 +494,7 @@ export class PhysicsWorld {
     // The rounded floor slides on earth. Giving it the body box friction
     // snags during suspension compression, even at a mesh partition.
     const round = def.heightM * FLOOR_ROUND, runner = () => RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - round, round).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(FLOOR_GROUPS);
-    // The ordinary suspension still carries one mass. A separate contact
-    // box follows each coupled unit instead of a straight box across the bend.
+    // Allocate the contact shapes first. TrailerTrain takes ownership of the trailing units.
     const colliders = !player && isRig(def.id) ? segments(def,state.steeringAngleRad,state.hitches).map(part =>
       listen(RAPIER.ColliderDesc.cuboid(def.widthM*.49,def.heightM*.405,part.length*.5)
         .setTranslation(part.x,def.heightM*.585-def.cogHeightM,part.z)
@@ -709,7 +708,8 @@ export class PhysicsWorld {
     this.preStepVelocity.clear();
     this.preStepVelocity.set(this.body.handle, { ...this.body.linvel() });
     for (const actor of this.agents.values()) if (!actor.coasting) this.preStepVelocity.set(actor.body.handle, { ...actor.body.linvel() });
-    this.world.timestep = dt;     for(const actor of this.agents.values())if(!actor.coasting&&actor.train)
+    this.world.timestep = dt;
+    for(const actor of this.agents.values())if(!actor.coasting&&actor.train)
       for(const u of actor.train.units)this.preStepVelocity.set(u.body.handle,u.body.linvel());
     this.stepSolver(); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
@@ -1097,7 +1097,6 @@ class TrailerTrain {
    this.units.push({body,mass,length,springs:[0,0,0,0]});
    prior=body;tail=-length/2;
   }
-  this.place();
  }
  place(){
   const t=this.tractor,q=t.rotation(),s=this.state,a=s.trailerPoses;

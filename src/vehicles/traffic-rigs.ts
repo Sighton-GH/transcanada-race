@@ -88,7 +88,7 @@ export interface Segment {
  * unit starts exactly at the tail of the one ahead. The pivot nearest the
  * centre is offset to keep the combination centred over the lane. No separate
  * mass or reverse/jackknife dynamics. Steering is available in old replays. */
-export function segments(def: VehicleDefinition, steer: number,joints?:readonly number[],parts:Segment[]=[]): Segment[] {
+export function segments(def: VehicleDefinition, steer: number,joints?:readonly number[],parts:Segment[]=[],poses?:readonly number[]): Segment[] {
   if (!isRig(def.id)) return [];
   const lengths = units[def.id],
     half = def.lengthM / 2;
@@ -109,6 +109,13 @@ export function segments(def: VehicleDefinition, steer: number,joints?:readonly 
     at -= length;
   }
   parts.length=index;
+  if(poses?.length===(index-1)*17){
+    for(let i=1;i<index;i++){
+      const k=(i-1)*17;
+      parts[i].x=poses[k];parts[i].z=poses[k+2];
+    }
+    return parts;
+  }
   let mid=parts[0];
   for(const p of parts)if(Math.abs(p.z)<=p.length/2){mid=p;break;}
   const shift = mid.x - mid.z * Math.tan(mid.angle);
@@ -144,4 +151,20 @@ export function advanceHitches(def:VehicleDefinition,state:VehicleState,dt:numbe
 }
 export function validHitches(value:unknown){
  return value===undefined||Array.isArray(value)&&(value.length===4||value.length===6)&&value.every(n=>Number.isFinite(n)&&Math.abs(n)<100);
+}
+
+export function validTrailerPoses(value:unknown,id:string){
+ if(value===undefined)return true;
+ if(!isRig(id)||!Array.isArray(value)||value.length!==(units[id].length-1)*17)return false;
+ for(let k=0;k<value.length;k+=17){
+  for(let i=0;i<17;i++)if(!Number.isFinite(value[k+i])||Math.abs(value[k+i])>(i<3?45:i<13?400:1))return false;
+  if(Math.abs(Math.hypot(value[k+3],value[k+4],value[k+5],value[k+6])-1)>.005)return false;
+ }
+ return true;
+}
+/** Relative up vector projected onto the tractor's up vector. */
+export function trailerLean(poses?:readonly number[]){
+ let lean=0;
+ if(poses)for(let k=0;k<poses.length;k+=17)lean=Math.max(lean,2*(poses[k+3]**2+poses[k+5]**2));
+ return lean;
 }

@@ -1,4 +1,4 @@
-import {validHitches} from "../vehicles/traffic-rigs";
+import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
 import { HELICOPTER_LIMITS } from '../ai/helicopter';
 import type { Vec3, WheelId, VehicleCosmetics, DamageState, ServiceState } from '../vehicles/types';
 import { getVehicleDefinition } from '../vehicles/definitions';
@@ -18,7 +18,7 @@ export interface ReplayVehiclePresentation {
 }
 /** x/y/z are stable world-frame metre doubles, never renderer-rebased floats. */
 export interface ReplayVehicle {
-  hitches?:number[];
+  hitches?:number[];trailerPoses?:number[];
   id: string; carId: string; x: number; y: number; z: number; heading: number;
   speedMps: number; steer: number; wheelAngle: number; damage: number;
   rotation?: { x: number; y: number; z: number; w: number };
@@ -169,7 +169,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   for (const vehicle of frame.vehicles) {
     if (!recordObject(vehicle) || !identifier(vehicle.id) || !identifier(vehicle.carId) || ids.has(vehicle.id)) throw new Error('Replay contains invalid or duplicate vehicle identities');
     ids.add(vehicle.id);
-    if(!validHitches(vehicle.hitches))throw new Error("Invalid replay articulation");
+    if(!validTrailerPoses(vehicle.trailerPoses,vehicle.carId)||!validHitches(vehicle.hitches))throw new Error("Invalid replay articulation");
     try { getVehicleDefinition(vehicle.carId); } catch { throw new Error(`Unsupported replay vehicle model "${vehicle.carId}"`); }
     for (const key of ['x', 'y', 'z', 'heading', 'speedMps', 'steer', 'wheelAngle', 'damage'] as const) if (!Number.isFinite(vehicle[key])) throw new Error(`Invalid replay vehicle ${key}`);
     if (vehicle.damage < 0 || vehicle.damage > 1 || Math.abs(vehicle.speedMps) > REPLAY_NUMERIC_LIMITS.speedMps || [vehicle.x, vehicle.y, vehicle.z].some(n => Math.abs(n) > REPLAY_NUMERIC_LIMITS.positionM)) throw new Error('Invalid replay vehicle bounds');
