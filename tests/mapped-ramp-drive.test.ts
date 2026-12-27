@@ -110,7 +110,7 @@ it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leav
   for (const section of race.sections) {
     const route = section.world.route, move = route.frame.transformTo(race.route.frame);
     // Include the adjacent passing lanes when sweeping a median interchange.
-    for (const [from,to] of [[48100,49620],[58250,59900],[145500,146600]] as const) {
+    for (const [from,to] of [[48100,49620],[58250,59900],[145500,146600],[446800,448300]] as const) {
       if (!whole || range[1]! < from || range[0]! > to || section.startM > from || section.endM < to) continue;
       for (const sign of [1,-1] as const) {
         const path = Array.from({ length: (to-from)/2+1 }, (_,i): P3 => {

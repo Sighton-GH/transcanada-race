@@ -275,6 +275,11 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   // A road that meets the highway at a junction on the level stops at its edge; a one-way road that runs into it there would be a merge from the left, which the drawn highway has no place for.
   for (const c of [...usable]) if (c.kind === 'road') for (const [q, end] of [[c.p[0]!, 'start'], [c.p.at(-1)!, 'end']] as const) {
     const m = mainNodes.get(q.node); if (!m || q.s <= 0 || q.s >= route.length) continue;
+    // Highway 5 branches from the eastbound lanes onto the mapped Yellowhead flyover.
+    // Cutting it back to a level junction loses the run-up to the first span.
+    if (end === 'start' && c.oneway && c.ways.some(w => w.id === 30574887)) {
+      c.kind = 'ramp'; c.leaves = 'with'; continue;
+    }
     if (!c.oneway) { c.meets = end; continue; }
     const side = (carriagewayOf(m.way) ?? 'with') === 'with' ? 1 : -1, probe = c.p.filter(v => dist(v, q) > 40 && dist(v, q) < 200), line = m.way.p[m.at]!.d;
     if (probe.length && probe.filter(v => side * (v.d - line) < -2).length > probe.length * .6 && usable.includes(c)) { notes.push(`${c.name || c.id} at km ${km(q.s)} left out: it runs into the highway from its middle`); usable.splice(usable.indexOf(c), 1); }

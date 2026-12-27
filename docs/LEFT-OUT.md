@@ -5,7 +5,7 @@ group of roads begins, so a place can lie up to about a kilometre on. Numbers su
 
 ## Structures
 
-- **Yellowhead Flyover, km 447.5 (Kamloops).** Its straight, modelled approach would stand across a mapped ramp. It needs the mapped line of Highway 5.
+- **Yellowhead Flyover, km 447.5 (Kamloops).** The mapped eastbound split and span (c1) replace the omitted straight approach. The separate return c25 still conflicts with the highway.
 - **Wildlife crossings, km 902.7 and 907.6.** They are there, as earth decks over both roads, but without the arched portals of the other four.
 - **The bridge at km 38.19** is drawn on fill in the other direction, because both decks begin and end on the eastbound limits.
 
@@ -25,9 +25,9 @@ km 169.8 Crowsnest Highway; km 217.5 road c182.1; km 217.6 road c182.0; km 221.4
 
 km 0.7 road c645; km 1.4 Sea-to-Sky Highway, ramp r436; km 22.2 ramp r376; km 24.3 Cassiar Connector, path p25; km 24.3 ramp r435, path p16; km 42.1 ramp r315; km 48.3 ramp r404, path p47; km 48.8 Clow Greenway; km 48.8 path p48; km 48.9 Clow Greenway; km 57.5 ramp r287; km 59.0 path p41; km 59.0 path p86; km 91.5 ramp r93; km 103.8 ramp r281; km 295.6 road c131.1; km 447.1 Yellowhead Highway; km 528.7 ramp r146; km 762.7 ramp r40; km 791.4 road c30.0; km 823.6 road c65.1.
 
-### It would climb too steeply between the highway and the land (29)
+### It would climb too steeply between the highway and the land (28)
 
-km 140.9 road c497.0; km 141.0 road c497.1; km 197.2 road c188.0; km 197.2 road c188.1; km 213.9 road c193.1; km 216.9 Tikwslus Heritage Trail Parking Lot; km 225.1 Hell's Gate Airtram Parking; km 226.4 road c198.0; km 239.4 road c256; km 248.1 road c68; km 268.4 Susana Road; km 284.0 road c211; km 286.7 road c167; km 295.6 road c131.0; km 361.3 Cambell Hill Drive West; km 407.6 road c61.0; km 411.2 Kamloops Lake Rest Area; km 413.8 Six Mile Hill Road; km 447.1 Yellowhead Highway; km 520.1 Garroway Road; km 541.9 road c301; km 579.5 Shuswap Lake Rest Area; km 650.8 Pine Road; km 697.8 road c88; km 735.0 road c35.0; km 735.1 road c35.1; km 766.9 road c44.0; km 777.9 road c127; km 797.4 road c29.1.
+km 140.9 road c497.0; km 141.0 road c497.1; km 197.2 road c188.0; km 197.2 road c188.1; km 213.9 road c193.1; km 216.9 Tikwslus Heritage Trail Parking Lot; km 225.1 Hell's Gate Airtram Parking; km 226.4 road c198.0; km 239.4 road c256; km 248.1 road c68; km 268.4 Susana Road; km 284.0 road c211; km 286.7 road c167; km 295.6 road c131.0; km 361.3 Cambell Hill Drive West; km 407.6 road c61.0; km 411.2 Kamloops Lake Rest Area; km 413.8 Six Mile Hill Road; km 520.1 Garroway Road; km 541.9 road c301; km 579.5 Shuswap Lake Rest Area; km 650.8 Pine Road; km 697.8 road c88; km 735.0 road c35.0; km 735.1 road c35.1; km 766.9 road c44.0; km 777.9 road c127; km 797.4 road c29.1.
 
 ### A short ramp that would be too steep, or a ledge on the road it runs into (10)
 
