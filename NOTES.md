@@ -26,3 +26,5 @@ Backup 20 referenced the road locator before initialization. Backup 21 initializ
 28 — ends:d checks both half bays of each return at one metre spacing. Review skew roads and parapet clearance. Files bridge-return, road-links, road-link-meshes, trials and bridge-return tests.
 
 29 — scripts/map-mesh reads visible building parts and checks same-material roof and asphalt overlaps. Added synthetic-map fixture. Review tiny trim overlaps and memory in dense sections.
+
+30 — rivers:d uses median filtering and pooled downstream levels. Kept lakes out of river propagation and protected surveyed crossing levels from fallback. Check lake outlets and gorge transitions. Files channel, water-course, inland-water, trials and channel tests.

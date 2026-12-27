@@ -82,7 +82,7 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
       if(canyon&&(!canyon.run.side||Math.sign(lateral)===canyon.run.side)&&
         Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6)height=canyon.heightM;
     }
-    if(protect){
+    if(protect&&!span){
       // Only accept terrain from inside this channel. A neighbouring
       // mountain face across the bank cannot supply a water elevation.
       const samples:number[]=[];

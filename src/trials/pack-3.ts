@@ -2,7 +2,7 @@
 export const choices = {
   roads: {default:'d', now:'Original profile', a:'Bounded earthworks', b:'Gaussian terrain fit', c:'Relax existing profile',d:'Smooth earthwork fit before projection',e:'Fit between clearance limits',f:'Propagate grade limits from both ends before fitting'},
   ends: {default:'c', now:'Original returns', a:'Extend deck', b:'Solid approach',c:'Extend beyond blocked footing',d:'Sweep between stations for skew crossings'},
-  rivers: {default:'b', now:'Stored levels', a:'Low channel', b:'Connected channels', c:'Fill missing samples'},
+  rivers: {default:'b', now:'Stored levels', a:'Low channel', b:'Connected channels', c:'Fill missing samples',d:'Pool uphill runs before joining rivers'},
   seams:{default:"a",now:"Single surface",a:"Split pavement into lane strips"},
   slopes: {default:'a', now:'Existing plants', a:'Habitat rules', b:'Repeated groves'},
 } as const;

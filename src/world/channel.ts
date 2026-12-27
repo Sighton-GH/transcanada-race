@@ -51,3 +51,22 @@ export function sheetArea(p:ArrayLike<number>,i:ArrayLike<number>){
   }
   return total;
 }
+
+// Fit a non-increasing profile by pooling adjacent violations. Remove isolated
+// survey spikes first so a single deep return cannot drain the entire reach.
+export function poolChannel(heights:readonly number[]){
+  const blocks:{sum:number;count:number}[]=[];
+  for(let i=0;i<heights.length;i++){
+    const window=heights.slice(Math.max(0,i-1),i+2).sort((a,b)=>a-b);
+    let sum=window.length===3?window[1]:heights[i],count=1;
+    while(blocks.length){
+      const prev=blocks[blocks.length-1];
+      if(prev.sum*count>=sum*prev.count)break;
+      sum+=prev.sum;
+      count+=prev.count;
+      blocks.pop();
+    }
+    blocks.push({sum,count});
+  }
+  return blocks.flatMap(b=>Array<number>(b.count).fill(b.sum/b.count));
+}

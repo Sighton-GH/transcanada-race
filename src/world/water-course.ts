@@ -1,5 +1,5 @@
 import {trials} from "../trials/pack-3";
-import {lowChannel,network} from "./channel";
+import {lowChannel,network,poolChannel} from "./channel";
 import { COURSES } from './generated/water-courses';
 
 interface Station {x:number;z:number;height:number;width:number}
@@ -45,12 +45,12 @@ export function courseAt(id:string){
       while(end<segments.length&&segments[end][1]===segments[end-1][2])end++;
       if(segments[i][0]&&trials.rivers!=="now"){
         const stations=[segments[i][1],...segments.slice(i,end).map(e=>e[2])];
-        const levels=lowChannel(stations.map(s=>s.height));
+        const levels=(trials.rivers==='d'?poolChannel:lowChannel)(stations.map(s=>s.height));
         stations.forEach((s,k)=>{if(trials.rivers==="c")fallback.set(s,levels[k]);else s.height=levels[k];});
       }
       i=end;
     }
-    if(trials.rivers==="b")network(segments.map(([,a,b])=>[a,b]));
+    if(trials.rivers==="b"||trials.rivers==="d")network(segments.filter(([kind])=>kind!==0).map(([,a,b])=>[a,b]));
     segments.forEach(([kind,a,b])=>{
       const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
       const reach={kind,lowA:fallback.get(a),lowB:fallback.get(b),a,dx,dz,length,dh:b.height-a.height,dw:b.width-a.width};
