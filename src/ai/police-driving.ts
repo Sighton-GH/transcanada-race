@@ -147,11 +147,14 @@ export function pickLane(p: LanePick, others: readonly RouteFollowerObstacle[]):
     const ahead = o.progressM - p.progressM;
     return o.id !== p.quarryId && !o.id.startsWith('police-') && ahead > 0 && ahead < Math.min(p.horizonM, 25 + p.speedMps * 2.5 + Math.max(0, p.speedMps - o.speedMps) * 2) && o.speedMps < p.topMps - 3 && Math.abs(o.laneOffsetM - lane) < width(o) + .35;
   });
-  const alongside = (lane: number) => near.some(o => {
-    if (Math.abs(o.laneOffsetM - lane) >= width(o) + .45 && !((o.laneOffsetM - p.lateralM) * (o.laneOffsetM - lane) < 0)) return false;
+  const acrossMps = laneChangeMps(p.speedMps), alongside = (lane: number) => near.some(o => {
+    const between = Math.abs(o.laneOffsetM - lane) >= width(o) + .45;
+    if (between && !((o.laneOffsetM - p.lateralM) * (o.laneOffsetM - lane) < 0)) return false;
     if (Math.abs(o.laneOffsetM - p.lateralM) < width(o) - .2) return false; // Already in line with it: moving out is what clears it.
     const gap = o.progressM - p.progressM, lengths = (o.lengthM + p.lengthM) / 2;
-    return gap < lengths + 4 + Math.max(0, p.speedMps - o.speedMps) && gap > -lengths - 4 - Math.max(0, o.speedMps - p.speedMps) * 1.5;
+    // One in a lane on the way there has to be far enough ahead to pass behind it at this speed, or the unit comes up behind it half-way across and has to brake.
+    const closingS = between ? Math.max(1, (Math.abs(o.laneOffsetM - p.lateralM) + width(o)) / acrossMps) : 1;
+    return gap < lengths + 4 + Math.max(0, p.speedMps - o.speedMps) * closingS && gap > -lengths - 4 - Math.max(0, o.speedMps - p.speedMps) * 1.5;
   });
   const open = (lane: number) => !slowInLane(lane) && !alongside(lane);
   if (open(p.goalM)) return p.goalM;
@@ -161,9 +164,11 @@ export function pickLane(p: LanePick, others: readonly RouteFollowerObstacle[]):
   // Nowhere is open: stay in the present lane behind whatever is there.
   return alongside(p.goalM) ? lanes[0] ?? p.lateralM : p.goalM;
 }
+/** How fast a driver crosses the road when changing lanes. */
+function laneChangeMps(speedMps: number): number { return Math.min(2.4, .5 + Math.abs(speedMps) * .12); }
 /** Moves a lateral aim point towards its goal the way a driver changes lanes, not in one step. */
 export function easeLateral(currentM: number, goalM: number, speedMps: number, dt: number): number {
-  const step = Math.min(2.4, .5 + Math.abs(speedMps) * .12) * dt;
+  const step = laneChangeMps(speedMps) * dt;
   return currentM + clamp(goalM - currentM, -step, step);
 }
 
