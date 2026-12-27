@@ -914,22 +914,31 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           if (r.bridge || [r.left, 0, r.right].some(o => index.at(r.x + r.nx * o, r.z + r.nz * o, .1, loop)
             .some(h => h.plan.spec.kind === 'road' && Math.abs(h.y - r.y) < SAME_LEVEL_M))) reach = d;
         }
-        const guests = links.flatMap(g => ([[g.spec.startsOn, 0, 1], [g.spec.endsOn, g.rows.length - 1, -1]] as const).filter(([id]) => id === spec.id).map(([, first, step]) => ({ g, first, step, was: heightOn(index, loop, g.rows[first]!) })));
         for (const r of rows) {
           const d = Math.abs(r.u - tip.u);
           if (d >= reach || r.bridge) continue;
           const target = within(a, b, r.x, r.z, 4)?.y ?? host.y;
           r.y += (target - r.y) * (1 - smooth(Math.max(0, d - ROW_M) / (reach - ROW_M)));
         }
-        // The roads and ramps that begin or end on the loop come along with it, and run out to their own height.
-        for (const { g, first, step, was } of guests) {
-          const now = heightOn(index, loop, g.rows[first]!); if (was === undefined || now === undefined || Math.abs(now - was) < .03) continue;
-          const own = g.rows.map(r => heightOn(index, loop, r)); let k = first, dy = 0;
-          for (; own[k] !== undefined && !g.rows[k]!.beside; k += step) { const r = g.rows[k]!; dy = own[k]! - .025 - (r.y + r.tilt * (r.left + r.right) / 2); r.y += dy; }
-          for (let i = k; g.rows[i] && !g.rows[i]!.beside && !g.rows[i]!.bridge; i += step) { const share = 1 - smooth(Math.abs(g.rows[i]!.u - g.rows[k - step]!.u) / 45); if (share <= 0) break; g.rows[i]!.y += dy * share; }
-        }
         break;
       }
+    }
+  }
+  // A road can have been raised or lowered after the ones that begin or end on it were laid: those come along, and run out to their own height.
+  for (const plan of links) {
+    if (plan.spec.kind === 'path' || plan.spec.kind === 'rail') continue;
+    const hosts = links.filter(h => h !== plan && (h.spec.id === plan.spec.startsOn || h.spec.id === plan.spec.endsOn)), off = (row: LinkRow) => {
+      const o = (row.left + row.right) / 2, hit = index.at(row.x + row.nx * o, row.z + row.nz * o, .1, plan).find(h => hosts.includes(h.plan)); return hit && !row.beside ? Math.abs(hit.y - .025 - row.y - row.tilt * o) : 0;
+    };
+    if (hosts.length && Math.max(off(plan.rows[0]!), off(plan.rows.at(-1)!)) > .1) meet(route, plan, index, hosts);
+    // The last row before a steep road's edge is as high as that edge: a straight line from below it would end in a ledge.
+    for (const [id, first, step] of [[plan.spec.startsOn, 0, 1], [plan.spec.endsOn, plan.rows.length - 1, -1]] as const) {
+      const host = hosts.find(h => h.spec.id === id), { rows } = plan; if (!host || plan.spec.meets) continue;
+      const middle = (r: LinkRow) => (r.left + r.right) / 2, on = (r: LinkRow) => index.at(r.x + r.nx * middle(r), r.z + r.nz * middle(r), .1, plan).some(h => h.plan === host);
+      let k = first; while (rows[k] && on(rows[k]!)) k += step;
+      const row = rows[k]; if (k === first || !row || row.beside || row.bridge) continue;
+      const o = middle(row), edge = index.near(row.x + row.nx * o, row.z + row.nz * o, ROW_M).find(h => h.plan === host), dy = edge ? edge.y - .025 - row.y - row.tilt * o : 0; if (Math.abs(dy) < .2 || Math.abs(dy) > 1) continue;
+      for (let i = k; rows[i] && !rows[i]!.beside && !rows[i]!.bridge; i += step) { const share = 1 - smooth(Math.abs(rows[i]!.u - row.u) / 40); if (share <= 0) break; rows[i]!.y += dy * share; }
     }
   }
   // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below.
@@ -956,11 +965,11 @@ function lieAlong(route: WorldRoute, rows: LinkRow[], meets: 'start' | 'end'): v
   }
 }
 
-/** Lays a link's pavement just under the roads it runs onto. */
-function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex): void {
+/** Lays a link's pavement just under the roads it runs onto; under `hosts` alone when they moved afterwards. */
+function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex, hosts?: readonly LinkPlan[]): void {
   const middle = (row: LinkRow) => row.y + row.tilt * (row.left + row.right) / 2, own = plan.rows.map(middle), met = new Set<number>();
   for (const [k, row] of plan.rows.entries()) {
-    const probe = (o: number) => index.at(row.x + row.nx * o, row.z + row.nz * o, .4).filter(h => Math.abs(h.y - (row.y + row.tilt * o)) < SAME_LEVEL_M);
+    const probe = (o: number) => index.at(row.x + row.nx * o, row.z + row.nz * o, .4, plan).filter(h => (!hosts || hosts.includes(h.plan)) && Math.abs(h.y - (row.y + row.tilt * o)) < SAME_LEVEL_M);
     const l = probe(row.left)[0], r = probe(row.right)[0], c = probe((row.left + row.right) / 2)[0];
     if (!l && !r && !c) continue;
     met.add(k);
@@ -973,7 +982,7 @@ function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex): void {
     }
   }
   // So does the height: no step where the two pavements part.
-  const rows = plan.rows, RUN_M = 14, RUN_OUT = .08;
+  const rows = plan.rows, RUN_M = 14, RUN_OUT = hosts ? .03 : .08;
   const shift = rows.map(() => 0);
   for (const k of met) {
     const off = middle(rows[k]!) - own[k]!; if (rows[k]!.beside || Math.abs(off) < .25) continue;
@@ -994,11 +1003,6 @@ function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex): void {
   void route;
 }
 
-/** Height of `host`'s pavement in the middle of a row that lies on it. */
-function heightOn(index: LinkIndex, host: LinkPlan, row: LinkRow): number | undefined {
-  const o = (row.left + row.right) / 2;
-  return index.at(row.x + row.nx * o, row.z + row.nz * o, .1).find(h => h.plan === host)?.y;
-}
 function nearestRow(plan: LinkPlan, x: number, z: number): { y: number; distance: number } {
   let best = Infinity, y = 0;
   for (let i = 1; i < plan.rows.length; i++) {
