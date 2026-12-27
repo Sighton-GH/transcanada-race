@@ -24,3 +24,4 @@ Coordinate two small Pack 2 overlaps in src/app/physics-world.ts (snapshot copie
 6 update — auto:a now rehearses supported tiers in order of proximity including mirrors and synthetic ground, vegetation and glass. Memory pressure can skip richer tiers.
 8 update — rebuilt missing wall normals from geometry and added albedo fallback for invalid samples. Grass trials now clear trees near the chase view without dot cutouts.
 9 update — STOP is momentary, Hold brake remains latched, More can mark recordings and touch key lists use the same conflict rules as keyboard input. See PHONE.md.
+11 update — textures:a now encodes missing sidecars on demand using a local Basis WASM worker and optional CacheStorage. No offline images generated.

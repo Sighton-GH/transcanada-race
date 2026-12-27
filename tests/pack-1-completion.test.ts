@@ -21,3 +21,24 @@ it('recovers a vertical wall instead of substituting roof lighting',()=>{
  expect(normals[2]).toBe(-127)
  expect(normals[10]).toBe(-127)
 })
+
+import {vi} from 'vitest'
+import {encodeArt} from '../src/render/texture-worker'
+it('serializes encoder jobs and falls back if a worker fails',async()=>{
+ const requests:string[]=[]
+ class WorkerStub {
+  onmessage!:(e:{data:ArrayBuffer|null})=>void
+  postMessage(job:{source:string}){
+   requests.push(job.source)
+   queueMicrotask(()=>this.onmessage({data:job.source==='first'?null:new ArrayBuffer(10)}))
+  }
+  terminate(){}
+ }
+ vi.stubGlobal('Worker',WorkerStub)
+ try{
+  const first=encodeArt('first',true),second=encodeArt('second',false)
+  expect(requests).toEqual(['first'])
+  expect(await first).toBeNull()
+  expect((await second)?.byteLength).toBe(10)
+ }finally{vi.unstubAllGlobals()}
+})
