@@ -14,6 +14,17 @@ The roads and surroundings work went live at 50f8f4f: 2,529 tests, 13 browser te
 
 Speed is in `docs/plans/144-fps.md`. The driver's seat got about 30% dearer. What is open is in `docs/HANDOVER.md`.
 
+## Look and speed joined, 27 December 2026
+
+`codex/look-and-speed` (3ca295a) joined with 137cf18. The 85 failures of its own full run came from a slow computer: on four CPUs every test passes on both sides. With one CPU for five workers `main` fails 64 tests and the joined version 63, 60 of them the same, all on time limits or what follows from one.
+
+Drawn at eleven places on High before and after (WebGL 2 in software), the pictures match. Two faults that `main` had too came to light and are fixed, each with a test:
+
+- **White trees in the mirrors.** The shapes that only cast the trees' shadows were drawn in the mirrors, in plain white (`src/render/cockpit-mirrors.ts`).
+- **A white road when a night drive continues.** The road was lit by the daylight of the menu for about thirty frames (`src/render/renderer.ts`).
+
+Not checked: a real browser, a graphics card, frame rate. 144 frames a second is not shown.
+
 ## Speed checkpoint, 27 December 2026
 
 G15, G16, G29 and VIS-21 remain open. Rendering changes through `0a34e22` start at `b2a1ef380cdc5409caa2627f36a6d0d49b92be03`. Type checking and focused tests passed. One isolated comparison at km 60 on Extreme with the WebGPU null backend measured median script time of 132.0 to 119.0 ms outside and 191.7 to 141.5 ms in the seat. The following 20 frames averaged 497 to 444 and 932 to 781 submitted draws respectively. The drives advanced different distances. This is preliminary server evidence, with no measurement of GPU time.

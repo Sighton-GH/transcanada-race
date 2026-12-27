@@ -467,6 +467,18 @@ describe('cockpit planar mirrors', () => {
     mirrors.dispose();
   });
 
+  it('leaves out a shape that only casts a shadow, as the trees have one: in the mirror it stood as a white tree', () => {
+    const scene = fixture(), root = new TransformNode('player', scene), camera = new FreeCamera('driver', Vector3.Zero(), scene);
+    scene.activeCamera = camera;
+    const pane = makeMirror(scene, root, 'pane'), tree = MeshBuilder.CreateBox('tree', { size: 10 }, scene), caster = MeshBuilder.CreateBox('forest-shadows', { size: 10 }, scene);
+    pane.mesh.position.z = 1; tree.position.z = caster.position.z = -20; caster.visibility = 0;
+    const mirrors = new CockpitMirrors(scene, [pane.surface], root), texture = pane.material.reflectionTexture as MirrorTexture, select = texture.getCustomRenderList!;
+    let drawn: readonly unknown[] = []; texture.getCustomRenderList = (...args) => drawn = [...select(...args)!];
+    mirrors.update(camera.position, 128); scene.render();
+    expect(drawn).toContain(tree); expect(drawn).not.toContain(caster);
+    mirrors.dispose();
+  });
+
   it('keeps nearby lights and distant silhouettes while rejecting subpixel roadside detail', () => {
     const scene = fixture(), root = new TransformNode('player', scene);
     const camera = new FreeCamera('driver', Vector3.Zero(), scene);
