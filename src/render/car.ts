@@ -1,3 +1,4 @@
+import {cabinLight} from './cabin-style';
 import {trials} from "../trials/pack-2";
 import { drawPanel, panelWarning } from './instrument-panel';
 import {recessBlade} from './side-duct';
@@ -36,6 +37,7 @@ export interface CarMirrorSurface{mesh:Mesh;normal:Vector3;up:Vector3;}
 export interface CarLights{clock?:string;beam:number;left:boolean;right:boolean;/** Share of their glow the tail lamps show (1 where left out): see `tailShare` in vehicle-lights.ts. */tail?:number;}
 export const LIGHTS_BY_DAY:CarLights={beam:0,left:false,right:false};
 export interface CarVisual{
+ illuminate?:ReturnType<typeof cabinLight>;
  root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean;/** Which of the four sprung corners it follows, when that is not its own place in the list. */as?:number}[];paint:PBRMaterial;lamps:PBRMaterial;
  cockpitEye:Vector3;meshes:Mesh[];/** Shapes of what shows where a bumper hangs off. */torn?:TornShapes;/** Room its bodywork takes up, for traffic that is bent to its damage. */frame?:BodyFrame;/** What parts move with besides the wheels, each after what carries it: a motorcycle's lean. */carriers?:TransformNode[];steeringWheel?:TransformNode;mirrorSurfaces?:CarMirrorSurface[];
  update:(state:VehicleState,brake?:boolean,reducedMotion?:boolean)=>void;setWeather?:(weather:CarWeather)=>void;/** Headlamps and signals (docs: the light they throw is the road shader's). */setLights?:(lights:CarLights)=>void;/** The camera is at the driver's eyes: clear glass, and no driver in the way. */setInside?:(inside:boolean)=>void;/** Opens the fuel or charging cover on the car's left (-1) or right (1) by 0 to 1; 0 closes both. */setFiller?:(side:-1|0|1,open:number)=>void;
@@ -217,6 +219,6 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const crew=meshes.filter(mesh=>mesh.parent?.name!=='grip'&&mesh.parent?.name!=='forearm'&&DRIVER_FINISH.test(mesh.material!.name));
  const setInside=(inside:boolean)=>{indoors=inside;for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
  const setLights=(lights:CarLights)=>{panelLights=lights;lit=lights.beam;tail=lights.tail??1;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
- let disposed=false;return{root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
+ let disposed=false;return{illuminate:detailed&&trials.cabin==='a'?cabinLight(leather,fittings,carbon,glass):undefined,root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

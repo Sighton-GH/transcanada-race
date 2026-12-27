@@ -1,3 +1,4 @@
+import {cabinStyle} from './cabin-style';
 import type { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { VehicleDefinition, VehicleState } from '../vehicles';
 
@@ -22,6 +23,26 @@ export function drawPanel(texture: DynamicTexture, def: VehicleDefinition, accen
   label(temperature+'°C',386,34,30,temperature>=120?alert:pale);
   if(left)label('◀',125,35,34,'#72ff91');
   if(right)label('▶',339,35,34,'#72ff91');
+  if(cabinStyle(def.id)==='classic'&&c.arc){
+    // Compensate for the wide instrument plane, with matching rim and needle aspect.
+    for(let dial=0;dial<2;dial++){
+      const x=dial?385:127,y=125,progress=dial?ratio:Math.min(1,speed/450);
+      c.save();c.translate(x,y);c.scale(.68,1);
+      for(const [r,colour] of [[83,'#8b8272'],[79,'#312e28'],[73,'#111416']] as const){
+        c.beginPath();c.arc(0,0,r,0,2*Math.PI);c.fillStyle=colour;c.fill();
+      }
+      for(let i=0;i<=30;i++){
+        const a=(.75+i*.05)*Math.PI;
+        c.fillStyle=dial&&i>25?alert:i%5?'#9a9488':pale;
+        c.fillRect(65*Math.cos(a)-2,65*Math.sin(a)-2,i%5?3:7,5);
+      }
+      const angle=(.75+1.5*progress)*Math.PI;
+      c.beginPath();c.moveTo(0,0);c.lineTo(60*Math.cos(angle),60*Math.sin(angle));c.strokeStyle=alert;c.lineWidth=4;c.stroke();
+      c.restore();
+      label(String(dial?rpm:speed),x-29,158,22);label(dial?'RPM':'km/h',x-23,182,16,accent);
+    }
+    label(gear,238,148,51,accent);
+  }else{
   label(String(speed),13,149,110);
   label('km/h',238,146,28,accent);
   if(classic){
@@ -48,6 +69,7 @@ export function drawPanel(texture: DynamicTexture, def: VehicleDefinition, accen
   label((electric?'MOTOR ':'RPM ')+rpm,17,188,30);
   c.fillStyle='#374447';c.fillRect(263,167,219,18);
   c.fillStyle=ratio>.88?alert:accent;c.fillRect(263,167,219*ratio,18);
+  }
   label((electric?'CHARGE ':'FUEL ')+energy+'%',17,237,30,energy<=10?alert:pale);
   // Small baseline shift works with system fonts lacking Unicode subscripts.
   label('N',296,237,29,accent);
