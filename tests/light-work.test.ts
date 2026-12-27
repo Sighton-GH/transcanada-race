@@ -5,8 +5,9 @@ import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import type { Material } from '@babylonjs/core/Materials/material';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
+import { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
-import { SceneLight } from '../src/render/look/scene-light';
+import { LAMP_CAPACITY, LIGHT_UNIFORMS, SceneLight } from '../src/render/look/scene-light';
 import { SkyDome } from '../src/render/look/sky-dome';
 
 let engine: NullEngine;
@@ -19,6 +20,37 @@ function fixture() {
 }
 
 describe('shared lighting shaders', () => {
+  it('packs the nine light vectors together once per material per frame without touching adjacent uniforms', () => {
+    const scene = fixture(), light = SceneLight.of(scene);
+    const plugin = new StandardMaterial('asphalt', scene).pluginManager!.getPlugin('SceneLight')!;
+    Object.defineProperty(engine, 'supportsUniformBuffers', { value: true });
+    const u = new UniformBuffer(engine);
+    u.addUniform('before', [1, 2, 3, 4]);
+    for (const entry of plugin.getUniforms()!.ubo!) u.addUniform(entry.name, entry.size!);
+    u.addUniform('after', [5, 6, 7, 8]); u.create();
+    const writes = vi.spyOn(u, 'updateUniform'), pictures = vi.spyOn(u, 'setTexture').mockImplementation(() => {});
+    const bind = () => plugin.bindForSubMesh(u, scene, engine, null!);
+    light.setLamps([{ kind: 'head', x: 1, y: 2, z: 3, range: 120, colour: [.8, .7, .6] }]);
+    light.setTunnels([{ ax: 4, ay: 5, az: 6, halfWidthM: 3, bx: 7, by: 8, bz: 9, heightM: 5, from: 20, to: 45, length: 90, lining: 'canyon' }]);
+    light.timeS = 14.5; light.upload();
+    for (let i = 0; i < 40; i++) bind();
+    expect(writes).toHaveBeenCalledTimes(1); expect(pictures).toHaveBeenCalledTimes(40);
+    const packed = [ .4, .8, .2, 0, ...light.sun, 1, ...light.sky, 1, ...light.ground, 0, ...light.haze, light.hazePerM,
+      ...light.glare, 0, 0, 0, 0, 14.5, ...light.reach, 0, 0, 0, 0 ];
+    expect(u.getData()).toEqual(Float32Array.of(1, 2, 3, 4, ...packed, 5, 6, 7, 8));
+    const table: Float32Array = Reflect.get(light, 'data');
+    const row = (i: number) => table.slice(i * LAMP_CAPACITY * 4, i * LAMP_CAPACITY * 4 + 4);
+    expect(row(0)).toEqual(Float32Array.of(1, 2, 3, 120)); expect(row(1)).toEqual(Float32Array.of(0, -1, 0, .5));
+    expect(row(2)).toEqual(Float32Array.of(.8, .7, .6, Math.cos(Math.PI / 6))); expect(row(3)).toEqual(Float32Array.of(2, 0, 0, 0));
+    expect(row(4)).toEqual(Float32Array.of(4, 5, 6, 3)); expect(row(5)).toEqual(Float32Array.of(7, 8, 9, 5));
+    expect(row(6)).toEqual(Float32Array.of(20, 45, 90, 2));
+    const names: string[] = [], values: number[] = [];
+    light.bind({ updateFloat4(name: string, ...rgba: number[]) { names.push(name); values.push(...rgba); }, setTexture() {} } as unknown as UniformBuffer);
+    expect(names).toEqual(LIGHT_UNIFORMS); expect(new Float32Array(values)).toEqual(new Float32Array(packed));
+    light.setLamps([]); light.setTunnels([]); light.timeS = 15; light.upload(); bind();
+    expect(writes).toHaveBeenCalledTimes(2); expect(u.getData()[11]).toBe(0); expect(u.getData()[15]).toBe(0); expect(u.getData()[31]).toBe(15);
+    u.dispose();
+  });
   it('keeps every half float in the sky while measuring the air only once per distinct elevation and once toward the sun', () => {
     const sky = new SkyDome(fixture());
     // SHA-256 of the complete 48 x 40 RGBA tables computed at b2a1ef3 with one independent calculation per ray.

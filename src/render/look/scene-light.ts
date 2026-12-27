@@ -59,6 +59,11 @@ const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
 const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
+function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
+ d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;
+}
+function writeLight(d:Float32Array,i:number,c:Rgb3,w:number):void{write4(d,i,c[0],c[1],c[2],w);}
+const cell=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
 
 /** Everything the plugin sends to the shaders. One per scene. */
 export class SceneLight {
@@ -108,26 +113,37 @@ export class SceneLight {
   return null;
  }
  setTunnels(pieces:readonly TunnelPiece[]):void{
-  const n=this.tunnelCount=Math.min(TUNNEL_CAPACITY,pieces.length),d=this.data,at=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
-  for(let i=0;i<n;i++){const p=pieces[i]!;d.set([p.ax,p.ay,p.az,p.halfWidthM],at(4,i));d.set([p.bx,p.by,p.bz,p.heightM],at(5,i));d.set([p.from,p.to,p.length,LININGS.indexOf(p.lining)+1],at(6,i));}
+  const n=this.tunnelCount=Math.min(TUNNEL_CAPACITY,pieces.length),d=this.data;
+  for(let i=0;i<n;i++){const p=pieces[i]!;write4(d,cell(4,i),p.ax,p.ay,p.az,p.halfWidthM);write4(d,cell(5,i),p.bx,p.by,p.bz,p.heightM);write4(d,cell(6,i),p.from,p.to,p.length,LININGS.indexOf(p.lining)+1);}
  }
  /** The lamps to draw this frame, nearest first (the caller keeps to its quality level's number). */
  setLamps(lamps:readonly Lamp[]):void{
-  const n=this.lampCount=Math.min(LAMP_CAPACITY,lamps.length),d=this.data,at=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
+  const n=this.lampCount=Math.min(LAMP_CAPACITY,lamps.length),d=this.data;
   for(let i=0;i<n;i++){
    const l=lamps[i]!,kind=l.kind==='point'?0:l.kind==='spot'?1:2;
-   d.set([l.x,l.y,l.z,l.range],at(0,i));d.set([l.dx??0,l.dy??-1,l.dz??0,Math.cos(l.outer??Math.PI/3)],at(1,i));
-   d.set([l.colour[0],l.colour[1],l.colour[2],Math.cos(l.inner??Math.PI/6)],at(2,i));d.set([kind,0,0,0],at(3,i));
+   write4(d,cell(0,i),l.x,l.y,l.z,l.range);write4(d,cell(1,i),l.dx??0,l.dy??-1,l.dz??0,Math.cos(l.outer??Math.PI/3));
+   writeLight(d,cell(2,i),l.colour,Math.cos(l.inner??Math.PI/6));write4(d,cell(3,i),kind,0,0,0);
   }
  }
  get lamps():number{return this.lampCount;}
  /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */
  upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny)this.texture.update(this.data);this.sentAny=this.lampCount+this.tunnelCount>0;}
  /** Counts the uploads: within one, a material needs the numbers only once. */stamp=0;private sentAny=true;
+ private readonly block=new Float32Array(UNIFORMS.length*4);private packed=-1;
  bind(u:UniformBuffer):void{
-  const s=this.sunward,set=(name:string,c:Rgb3,w:number)=>u.updateFloat4(name,c[0],c[1],c[2],w);
-  u.updateFloat4('slSun',s.x,s.y,s.z,this.wetness);set('slSunColour',this.sun,this.lampCount);set('slSky',this.sky,this.tunnelCount);set('slGround',this.ground,this.edgePerM);
-  set('slHaze',this.haze,this.hazePerM);set('slGlare',this.glare,this.fogPerM);u.updateFloat4('slPlace',this.originX,this.originZ,this.seaY,this.timeS);const r=this.reach;u.updateFloat4('slReach',r[0],r[1],r[2],r[3]);u.updateFloat4('slEyes',this.distances,this.cloudShade,this.cloudX,this.cloudZ);this.bindPicture(u);
+  // The plugin declares consecutive vec4s, with no padding between them in either API.
+  // Pack these once per scene update and let Babylon compare and copy them as one span per material.
+  const d=this.block;
+  if(this.packed!==this.stamp){
+   const s=this.sunward,r=this.reach;
+   write4(d,0,s.x,s.y,s.z,this.wetness);writeLight(d,4,this.sun,this.lampCount);writeLight(d,8,this.sky,this.tunnelCount);
+   writeLight(d,12,this.ground,this.edgePerM);writeLight(d,16,this.haze,this.hazePerM);writeLight(d,20,this.glare,this.fogPerM);
+   write4(d,24,this.originX,this.originZ,this.seaY,this.timeS);write4(d,28,r[0],r[1],r[2],r[3]);write4(d,32,this.distances,this.cloudShade,this.cloudX,this.cloudZ);
+   this.packed=this.stamp;
+  }
+  if(u.useUbo)u.updateUniform(UNIFORMS[0],d,d.length);
+  else for(let i=0;i<UNIFORMS.length;i++){const j=i*4;u.updateFloat4(UNIFORMS[i]!,d[j]!,d[j+1]!,d[j+2]!,d[j+3]!);}
+  this.bindPicture(u);
  }
  bindPicture(u:UniformBuffer):void{u.setTexture('slLamps',this.texture);}
 }
