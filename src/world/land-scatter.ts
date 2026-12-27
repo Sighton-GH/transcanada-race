@@ -1,5 +1,5 @@
 import {trials} from "../trials/pack-3";
-import {habitat} from "./habitat";
+import {habitat,groups} from "./habitat";
 /**
  * What grows on the land beyond the first trees: the mapped woods as clumps, a card for every planted
  * roadside tree (drawn where the detailed trees end), rows of corn, berries, vines and orchards, hedges
@@ -222,6 +222,15 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
       const h=habitat(region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),hit.height+anchor.y,use.waterWithin(x,z,16));
       if(u>h.cover*(.55+.65*patch))continue;
       const size=h.size*(.55+hash(a,b,55)),layer=h.sage?CARD.sage:CARD.hedge;
+      if(trials.slopes==="b"){
+        const angle=hash(a,b,57)*Math.PI*2,c=Math.cos(angle),s=Math.sin(angle);
+        if(hash(a,b,58)>.46)continue;
+        for(const [dx,dz] of groups[Math.floor(hash(a,b,61)*groups.length)]){
+          const scale=size*(.65+.35*hash(a+dx,b+dz,62)),X=x+c*dx-s*dz,Z=z+s*dx+c*dz;
+          if(use.at(X,Z)===kind)put(X,Z,scale*1.55,scale,layer,CARD_MODE.low,h.sage?CARD_LEAF.evergreen:CARD_LEAF.broadleaf);
+        }
+        continue;
+      }
       put(x,z,size*1.55,size,layer,CARD_MODE.low,h.sage?CARD_LEAF.evergreen:CARD_LEAF.broadleaf);
       continue;
     }
