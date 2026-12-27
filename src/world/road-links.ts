@@ -1410,3 +1410,26 @@ export function gorePlaces(route: WorldRoute, plan: GroupPlan): LinkNose[] {
   }
   return out;
 }
+
+/** Check both shoulders on the final alignment. The taper moves the road
+ * centre, so testing only the original OSM polyline misses the first rows. */
+export function medianConflict(route:WorldRoute,link:LinkPlan){
+  const end=link.leaves??link.joins;
+  if(!link.spec.median||!end)return;
+  const side=end.carriageway==='with'?1:-1;
+  for(let i=1;i<link.rows.length;i++){
+    const a=link.rows[i-1],b=link.rows[i];
+    const n=Math.max(1,Math.ceil((b.u-a.u)/2));
+    for(let j=0;j<=n;j++){
+      const t=j/n,s=a.s+(b.s-a.s)*t;
+      if(!route.hasOppositeCarriageway(s))return {s,reason:'no opposing carriageway geometry'};
+      const f=frameAt(route,s),opposite=innerEdge(route,s,side===1?-1:1);
+      for(const e of ['left','right'] as const){
+        const p=linkPoint(a,a[e]),q=linkPoint(b,b[e]);
+        const x=p[0]+(q[0]-p[0])*t,z=p[2]+(q[2]-p[2])*t;
+        const gap=side*((x-f.x)*f.nx+(z-f.z)*f.nz-opposite.paved);
+        if(gap<.7)return {s,reason:'opposing shoulder clearance '+gap.toFixed(2)+' m'};
+      }
+    }
+  }
+}

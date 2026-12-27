@@ -22,7 +22,7 @@ const TAGS = ['highway', 'ref', 'name', 'oneway', 'lanes', 'lanes:forward', 'lan
 
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { profileFaults } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { profileFaults } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -132,11 +132,16 @@ async function compileAll(log = () => {}) {
       }
       // Refit after each deletion. A host removed in one round changes the
       // junction constraints of every dependant in the next.
-      while(g.links.length>plan.links.length){
-        const kept=new Set(plan.links.map(l=>l.spec.id));
+      for(;;){
+        const conflicts=new Set();
+        for(const l of plan.links){
+          const fault=m.medianConflict(route,l);
+          if(fault){conflicts.add(l.spec.id);report.notes.push(l.spec.id+' at km '+(fault.s/1000).toFixed(3)+' '+fault.reason);}
+        }
+        const kept=new Set(plan.links.filter(l=>!conflicts.has(l.spec.id)).map(l=>l.spec.id));
         const lost=g.links.filter(l=>!kept.has(l.id));
         if(!lost.length)break;
-        for(const l of lost)report.notes.push(l.id+' at km '+(g.fromM/1000).toFixed(3)+' omitted: infeasible profile, missing host or degenerate draft');
+        for(const l of lost)if(!conflicts.has(l.id))report.notes.push(l.id+' at km '+(g.fromM/1000).toFixed(3)+' omitted: infeasible profile, missing host or degenerate draft');
         g.links=g.links.filter(l=>kept.has(l.id));
         plan=m.planGroup(route,g);
       }
