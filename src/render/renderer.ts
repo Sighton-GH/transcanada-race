@@ -719,9 +719,14 @@ export class GameRenderer {
  private readonly activeLights:LitCar[]=[]
  private readonly fallbackTurn=new Quaternion()
  private lightLamps(state:VehicleState,detail:number,wet:boolean){
+  if(trials.light==='b')this.light.resetContacts()
   this.sprayers.length=0;
   const eye=this.scene.activeCamera?.globalPosition;if(!eye){this.light.upload();return;}
   const reachM=LAMP_LEVELS[detail]?.glowM??900,cars:LitCar[]=trials.garbage==='a'?this.activeLights:[];cars.length=0;const add=(root:TransformNode,v:VehicleState,player:boolean,beaconS?:number)=>{
+   if(trials.light==='b'){
+    const p=root.position,d=getVehicleDefinition(v.definitionId)
+    this.light.contact(p.x,p.y-d.cogHeightM,p.z,v.heading,d.widthM,d.lengthM,player?-1:(p.x-eye.x)**2+(p.z-eye.z)**2)
+   }
    // By dry day no other car lights or sprays anything: their axes would be worked out for nothing.
    if(!player&&beaconS===undefined&&(this.brightness.headlights<=.02&&this.light.wetness<=.02||Math.hypot(root.position.x-eye.x,root.position.z-eye.z)>reachM))return;
    if(trials.garbage==='a'){
