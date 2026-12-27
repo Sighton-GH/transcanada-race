@@ -1,3 +1,4 @@
+import {HIGHWAY_1_SIGNS} from './generated/highway-1-signs';
 import {pack4} from '../trials/pack-4';
 import { walls } from './generated/highway-walls';
 import { roadside,strip } from './canyon';
@@ -9,6 +10,7 @@ import type { WorldRoute } from './route';
  * against a buffered link footprint large enough to cover the entire panel. */
 export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBuilder,
   ground:(x:number,z:number)=>number|undefined) {
+  if(pack4.protection==="a")snowDefences(route,start,end,mesh,ground);
   for(const wall of walls[route.id]??[]){
     if(wall.to<=start || wall.from>=end) continue;
     for(let s=Math.max(start,wall.from);s<Math.min(end,wall.to);s+=5){
@@ -38,3 +40,41 @@ export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBui
     }
   }
 }
+
+/** Modelled catch works on the rising side of an inventoried avalanche path.
+ * A failed terrain probe drops that bay rather than hanging it in the air. */
+function snowDefences(route:WorldRoute,start:number,end:number,mesh:MeshBuilder,ground:(x:number,z:number)=>number|undefined){
+  for(const centre of HIGHWAY_1_SIGNS[route.id]?.avalanchePaths??[]){
+    if(centre+36<start||centre-36>end)continue;
+    for(const side of [-1,1]){
+      const at=roadside(route,centre,side),base=at(5,0),summit=at(55,0);
+      const high=ground(summit[0],summit[2]),low=ground(base[0],base[2]);
+      if(high===undefined||low===undefined||high-low<13)continue;
+      for(let k=-6;k<6;k++){
+        const s=Math.max(start,centre+6*k),t=Math.min(end,centre+6*(k+1));
+        if(t-s<.12)continue;
+        const a=roadside(route,s,side),b=roadside(route,t,side);
+        for(const d of [18,42,54]){
+          const u=a(d,0),v=b(d,0),y=ground(u[0],u[2]),z=ground(v[0],v[2]);
+          if(y===undefined||z===undefined||Math.abs(y-z)>5||linkPavementAt(route,u[0],u[2],s,7).length||linkPavementAt(route,v[0],v[2],t,7).length)continue;
+          const A=(x:number,h:number)=>a(x,y-u[1]+h),B=(x:number,h:number)=>b(x,z-v[1]+h);
+          if(d===18){
+            // Leave the middle open for drainage, taper the end sections.
+            if(k===-1||k===0)continue;
+            const top=damHeight(k),next=damHeight(k+1);
+            mesh.box([A(d-2,-1),B(d-2,-1),B(d+2,-1),A(d+2,-1),
+              A(d-.55,top),B(d-.55,next),B(d+.55,next),A(d+.55,top)]);
+          }else{
+            const endPost=(x:number,h:number)=>{
+              const p=A(x,h),q=B(x,h),f=Math.min(1,.17/(t-s));
+              return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f,p[2]+(q[2]-p[2])*f] as [number,number,number];
+            };
+            strip(mesh,A,endPost,d-.12,d+.12,-1,3.25);
+            for(let j=0;j<6;j++)strip(mesh,A,B,d-.2,d-.08,.3+j*.5,.56+j*.5);
+          }
+        }
+      }
+    }
+  }
+}
+export function damHeight(k:number){return Math.max(.3,Math.min(2.65,(6-Math.abs(k))*1.2));}

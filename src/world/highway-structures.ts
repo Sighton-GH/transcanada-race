@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 /**
  * Structures over and around the highway that the route package does not carry: the bridges
  * that carry roads, paths and railways over Highway 1, and the Cassiar Tunnel's twin box,
@@ -345,7 +346,8 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
       box(ra, rb, Math.min(w0, w1), Math.max(w0, w1), r => surface(r) - .3, r => surface(r) + wall, structure, { bottom: true });
     }
     const mid = side * (h + PARAPET_WIDTH_M / 2);
-    if (kind === 'pedestrian' || kind === 'transit') fence(steel, at, plan.r0, plan.r1, mid, surface, wall, kind === 'pedestrian' ? 2.4 : 1.4);
+    if(pack4.protection==='a'&&deckTop===ground)fence(steel,at,sorted[0],sorted.at(-1)!,mid,surface,wall,Math.max(1.3,2.65-wall));
+    else if (kind === 'pedestrian' || kind === 'transit') fence(steel, at, plan.r0, plan.r1, mid, surface, wall, kind === 'pedestrian' ? 2.4 : 1.4);
     else if (kind === 'road') fence(steel, at, sorted[0]!, sorted.at(-1)!, mid, surface, wall, .45);
   }
   // Abutments: concrete from the footing to the deck, a little wider than it; piers between.

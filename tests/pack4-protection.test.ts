@@ -12,3 +12,8 @@ for(const kind of ['cable','w-beam'] as const)it('caps both ends of '+kind,()=>{
  }
  try{expect(count('a')).toBeGreaterThan(count('now'));}finally{pack4.protection=old;}
 });
+import {damHeight} from '../src/world/highway-walls';
+it('tapers the dam into both banks',()=>{
+ expect(damHeight(-6)).toEqual(damHeight(6));
+ expect(damHeight(5)).toBeLessThan(damHeight(4));
+});
