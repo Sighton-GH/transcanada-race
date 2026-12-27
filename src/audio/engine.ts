@@ -125,7 +125,7 @@ export class GameAudio {
   }
   private buildMusic(c:AudioContext):void{
     // Fixed mix trim before the user's independent music slider.
-    const bus=this.node(c.createGain());bus.gain.value=.29;bus.connect(this.buses.music!);
+    const bus=this.node(c.createGain());bus.gain.value=.13;bus.connect(this.buses.music!);
     const envelope=(gain:GainNode)=>{gain.gain.value=0;this.envelopes.push(gain.gain);return gain;};
     const gainTo=(destination:AudioNode)=>{const gain=envelope(this.node(c.createGain()));gain.connect(destination);return gain;};
     const oscTo=(type:OscillatorType,destination:AudioNode)=>{const source=this.source(c.createOscillator());source.type=type;source.frequency.value=110;source.connect(destination);source.start();return source;};
@@ -194,10 +194,13 @@ export class GameAudio {
     this.gain('engineOn',level*mix.onLoad*.4,.055);this.gain('engineOff',level*mix.offLoad*.33,.09);
     this.engineTone.frequency.setTargetAtTime(combustion?mix.toneHz*.77:2400,time,.065);
     this.body.frequency.setTargetAtTime(85+Math.min(105,fire*.36)+load*24,time,.12);
-    const intake=combustion?(.009+.092*mix.intake)*inside*(.4+drive):0;
-    this.gain('intake',intake,.05);this.intakeDepth.gain.setTargetAtTime(intake*.72,time,.05);
+    // On electric cars reuse the air path for broad, load-dependent drive
+    // noise. Keep the narrow motor order low even at full power.
+    const intake=inside*(combustion?(.009+.092*mix.intake)*(.4+drive)
+      :.64*drive*load*smoothstep(0,4,speedMps));
+    this.gain('intake',intake,.05);this.intakeDepth.gain.setTargetAtTime(combustion?intake*.72:0,time,.05);
     this.intakeModulator.frequency.setTargetAtTime(Math.min(1800,fire),time,.03);
-    this.voices.intake!.filter!.frequency.setTargetAtTime(Math.min(2400,320+fire*2.8),time,.06);
+    this.voices.intake!.filter!.frequency.setTargetAtTime(Math.min(2400,combustion?320+fire*2.8:410+rpm*.065),time,.06);
     this.frequency('electric',73+rpm*.049);
     const motor=(frame.electric?1:frame.hybrid?.34:0)*smoothstep(0,4,speedMps);
     this.gain('electric',motor*(.0015+.044*drive*load)*inside,.09);

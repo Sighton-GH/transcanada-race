@@ -50,7 +50,6 @@ export function engineSpectrum(cylinders: number, load: EngineLoad): HarmonicSpe
   // Gentle extra roll-off above the third firing harmonic so the top end is never fizzy.
   for (let h = firing * 3; h < size; h++) amplitude[h] = amplitude[h]! * Math.exp(-(h - firing * 3) / (firing * (load === 'on' ? 2.2 : 1.2)));
   const real = new Float32Array(size), imag = new Float32Array(size);
-  // Spread the phases so the summed wave has no sharp peak (lower crest factor, no clipping click).
   // Both load layers share one phase set so they add coherently while they crossfade.
   const phases = seeded(104729 * n),arrivals=collector(n);
   for (let h = 1; h < size; h++) {
