@@ -32,10 +32,4 @@ Code and test cases only. No runtime checks, image processing, measurements or b
 5 · Track particle lifetime and position continuity, taper puff coverage, and reject mismatched history near moving silhouettes. The rejection is velocity and colour based.
 6 · Added card, sign and marking layouts, check ready pass effects before compilation, retain same-size shadows at the same detail during Auto driving, and recover from synchronous preparation errors.
 
-Check 52 failed
-src/render/renderer.ts(276,16): error TS2551: Property 'storeEffectOnSubMeshes' does not exist on type 'Material'. Did you mean '_storeEffectOnSubMeshes'?
-npm notice
-npm notice New major version of npm available! 11.19.1 -> 12.2.3
-npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
-npm notice To update run: npm install -g npm@12.2.3
-npm notice
+7 · Six moving contacts in light b. Smooth cell interpolation and a four-tile cache for adjoining intervals on the same worker. First-loaded tiles do not depend on future neighbours.
