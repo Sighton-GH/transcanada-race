@@ -1,4 +1,4 @@
-import {sensitive,tyreScale,tuned,launchFactor,springScale} from "./handling";
+import {brakeSplit,sensitive,tyreScale,tuned,launchFactor,springScale} from "./handling";
 import { collectFilm } from './road-film';
 import { helpedDefinition } from './autodrive-help';
 import { getVehicleDefinition } from './definitions';
@@ -149,7 +149,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     ? throttle * Math.min(availableDriveForce, def.massKg * REVERSE_MAX_ACCEL_MPS2) * reverseGovernor
     : throttle * availableDriveForce * speedGovernor;
   // What the powertrain (with any boost) asks for before the tyres limit it.
-  if(tuned&&def.id==="meridian-h"&&!reverse)requestedDrive*=launchFactor(speed);
+  if(tuned&&def.id==="meridian-h"&&!reverse&&state.batteryKwh>0)requestedDrive=Math.min(requestedDrive*launchFactor(speed),throttle*powerBudget*driveEfficiency/Math.max(1,absSpeed));
   const powertrainDrive = requestedDrive;
 
   const airSpeed = speed - finite(environment.windForwardMps, 0);
@@ -245,7 +245,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const footBrake = brakeBoost * brake * def.maxBrakeForceN * brakeFade * limp.brakes, handBrake = input.handbrake ? def.maxBrakeForceN * 0.3 : 0;
   const demandedBrake = footBrake + handBrake;
   // The balance divides the foot brake; the handbrake works the rear wheels only.
-  const frontBrakeShare = demandedBrake > 0 ? footBrake * tuning.brakeBias / demandedBrake : tuning.brakeBias;
+  const distribution=tuned&&def.id==="kestrel-918"&&state.assists.abs?brakeSplit(.96*frontMax,.9*rearMax,tuning.brakeBias):tuning.brakeBias;
+  const frontBrakeShare = demandedBrake > 0 ? footBrake * distribution / demandedBrake : tuning.brakeBias;
   const brakeLock = demandedBrake > tyreGrip * totalLoad && !state.assists.abs;
   const brakingForce = Math.min(demandedBrake, tyreGrip * totalLoad * (brakeLock ? 0.72 : 1));
   const rolling = 0.012 * (normalLoads[0]! + normalLoads[1]! + normalLoads[2]! + normalLoads[3]!) * Math.tanh(speed / 0.4) * (1 + state.damage.suspension);
