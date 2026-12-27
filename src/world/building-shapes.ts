@@ -41,6 +41,9 @@ interface Rect { cx: number; cz: number; ux: number; uz: number; hl: number; hw:
 interface Edge { ax: number; az: number; bx: number; bz: number; length: number; ux: number; uz: number; nx: number; nz: number; /** Metres along the outline where it starts. */ from: number }
 interface Skin { clad: Clad; tint: Tint }
 
+/** A wing whose side is flush with the main body's would lie in the same planes, roof, fascia and soffit alike. It stands this much in and under, so that the main body covers it. */
+const WING_IN_M = .025, WING_UNDER_M = .035;
+const tucked = (q: Rect, i: number): Rect => i ? { ...q, hw: q.hw - WING_IN_M * i, hl: q.hl - WING_IN_M * i } : q;
 const pickOf = <T>(list: readonly T[], r: number): T => list[Math.min(list.length - 1, Math.floor(r * list.length))]!;
 
 /** Up to `most` rectangles that cover the footprint, the main body first: its roofs then meet in valleys. */
@@ -71,6 +74,13 @@ export function coveringRectangles(ring: readonly P2[], shape: FootprintShape, m
       }
     }
     if (best < 3) break;
+    // Run it back into the body it adjoins, as a wing's roof runs into the main one.
+    const solid = (a0: number, a1: number, b0: number, b1: number) => { for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) if (!full[j * nl + i]) return false; return true; };
+    const wide = i1 - i0 >= j1 - j0;
+    if (out.length) {
+      if (wide || i1 - i0 === j1 - j0) { while (i0 > 0 && solid(i0 - 1, i0 - 1, j0, j1)) i0--; while (i1 < nl - 1 && solid(i1 + 1, i1 + 1, j0, j1)) i1++; }
+      if (!wide || i1 - i0 === j1 - j0) { while (j0 > 0 && solid(i0, i1, j0 - 1, j0 - 1)) j0--; while (j1 < nw - 1 && solid(i0, i1, j1 + 1, j1 + 1)) j1++; }
+    }
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (open[j * nl + i]) left--; open[j * nl + i] = 0; }
     const l = (i1 - i0 + 1) * dl / 2, w = (j1 - j0 + 1) * dw / 2, c = at((i0 + i1 + 1) / 2 * dl - whole.hl, (j0 + j1 + 1) / 2 * dw - whole.hw), turned = w > l;
     out.push({ cx: c.x, cz: c.z, ux: turned ? -whole.uz : whole.ux, uz: turned ? whole.ux : whole.uz, hl: Math.max(l, w), hw: Math.min(l, w) });
@@ -266,7 +276,7 @@ function house(d: Draw) {
   const gabled = small || mobile || town || d.r(22) < (rects.length === 1 ? .62 : .4);
   rects.forEach((q, i) => {
     const gable = (gabled || i > 0 && d.r(23 + i) < .6) && q.hl > q.hw * .8, skin: Skin = d.r(24) < .25 && !small ? { clad: CLAD.board, tint: pickOf(WOOD, d.r(25)) } : wall;
-    d.pitched(q, eave, slope, rects.length>1 ? 0 : small || mobile ? .25 : .55, roof, trim, gable ? skin : null);
+    d.pitched(tucked(q, i), eave - WING_UNDER_M * i, slope, small || mobile ? .25 : .55, roof, trim, gable ? skin : null);
   });
   // Whatever the rectangles leave over is closed at the eave.
   if (shape.fill < .985) d.main.cap(d.b.ring, triangulateFootprint(d.b.ring), eave + .02, d.anchor.x, d.anchor.z, roof.clad, roof.tint);
@@ -459,7 +469,7 @@ function church(d: Draw) {
   d.footing(null);
   const end = d.best(e => -Math.abs(e.length - 2 * shape.halfWidthM) + 3 * d.facing(e));
   for (const e of d.edges) d.wall(e, d.floor, eave, wall, e === end && e.length > 3 ? { layer: OPENING.door, lit: LIT.never, u0: 0, u1: Math.max(1, Math.round(e.length / 4)), v0: 0, v1: (eave - d.floor) / 2.9 } : e.length > 3 ? { ...d.bays(e, 3.6, OPENING.church, 1, LIT.rooms), v0: 0, v1: 1 } : undefined, 0, e.length, .85, .85);
-  const rects = coveringRectangles(d.b.ring, shape, 3); rects.forEach((q, i) => d.pitched(q, eave, slope, rects.length>1 ? 0 : .45, roof, TRIM_LIGHT, i ? null : wall));
+  const rects = coveringRectangles(d.b.ring, shape, 3); rects.forEach((q, i) => d.pitched(tucked(q, i), eave - WING_UNDER_M * i, slope, .45, roof, TRIM_LIGHT, i ? null : wall));
   if (shape.fill < .985) d.main.cap(d.b.ring, triangulateFootprint(d.b.ring), eave, d.anchor.x, d.anchor.z, roof.clad, roof.tint);
   // A small belfry and spire near the entrance end.
   const body = rects[0]!, side = (end.nx * body.ux + end.nz * body.uz) >= 0 ? 1 : -1, l = side * Math.max(0, body.hl - 2.2), x = body.cx + body.ux * l - d.anchor.x, z = body.cz + body.uz * l - d.anchor.z, y = d.top + 1.6;

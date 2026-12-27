@@ -1139,7 +1139,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           }
         }
       }
-      const y=trials.roads==='g'?easiestProfile(rows,before,target,fixed,limits.get(plan)!,touches!):fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
+      const y=trials.roads==='g'?easiestProfile(rows,before,target,fixed,[...limits.get(plan)!,...crossingRules(rows,(x,z)=>index.at(x,z,1,plan).map(h=>h.y))],touches!):fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
       if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;
       rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});
@@ -1452,6 +1452,13 @@ export function medianConflict(route:WorldRoute,link:LinkPlan){
       }
     }
   }
+}
+
+/** The room a road leaves to every other one it passes over or under: no less than a truck needs, or what it had. */
+function crossingRules(rows: readonly LinkRow[], heights: (x: number, z: number) => number[]): { from: number; to: number; min?: number; max?: number }[] {
+  const room = LINK_CLEARANCE_M + LINK_DECK_M.road;
+  return rows.flatMap(r => [r.left, 0, r.right].flatMap(o => heights(r.x + r.nx * o, r.z + r.nz * o)).filter(y => Math.abs(y - r.y) >= 3)
+    .map(y => y > r.y ? { from: r.u - 8, to: r.u + 8, max: y - room } : { from: r.u - 8, to: r.u + 8, min: y + room }));
 }
 
 /** A station that only the levelling of a mouth holds: past the first few metres, on plain ground. */

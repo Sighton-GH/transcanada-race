@@ -12,7 +12,7 @@ function* facesOf(meshes:readonly FacadeMesh[]):Generator<Face>{
 }
 const run=<T>(steps:Generator<void,T,void>):T=>{for(;;){const s=steps.next();if(s.done)return s.value;}};
 const KINDS:readonly BuildingKind[]=['house','townhouse','mobile','garage','shed','apartment','tower','hotel','retail','bigbox','warehouse','office','civic','motel','church','barn','farmshed','greenhouse','canopy','tank'];
-const OUTLINES:Readonly<Record<string,P2[]>>={plain:[[-1,-.6],[1,-.6],[1,.6],[-1,.6]],bent:[[-1,-.6],[1,-.6],[1,.1],[.1,.1],[.1,.7],[-1,.7]],small:[[-.4,-.3],[.4,-.3],[.4,.3],[-.4,.3]]};
+const OUTLINES:Readonly<Record<string,P2[]>>={plain:[[-1,-.6],[1,-.6],[1,.6],[-1,.6]],bent:[[-1,-.6],[1,-.6],[1,.1],[.1,.1],[.1,.7],[-1,.7]],/** A wing whose long side runs on in one line with the main body's. */flush:[[-1,-.6],[1,-.6],[1,0],[0,0],[0,.6],[-1,.6]],small:[[-.4,-.3],[.4,-.3],[.4,.3],[-.4,.3]]};
 function building(kind:BuildingKind,id:string,outline:string,turn:number,groundM:number):PlacedBuilding{
  const size=['house','mobile','garage','shed'].includes(kind)?7:kind==='tank'?6:16,ring=OUTLINES[outline]!.map(([x,z])=>({x:size*(x*Math.cos(turn)-z*Math.sin(turn)),z:size*(x*Math.sin(turn)+z*Math.cos(turn))})),tall={tower:40,apartment:13,hotel:13,office:14,civic:9,barn:8,church:11}[kind as string]??(size===7?6:7);
  const xs=ring.map(p=>p.x),zs=ring.map(p=>p.z);
