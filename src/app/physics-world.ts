@@ -175,6 +175,7 @@ export class PhysicsWorld {
   peakImpactDeltaVMps = 0;
   private queryNeedsRefresh = true;
   private chassisColliders: Collider[] = [];
+  readonly shoulders = new WeakSet<Collider>();
   private terrainTops = new Map<Collider, SurfaceExtent>();
   /** The player's wheels stood on something other than terrain (a road deck, a bridge) in the last step. */
   private onDeck = false;
@@ -637,7 +638,7 @@ export class PhysicsWorld {
         const wheelVelocity = add(velocity, cross(spin, sub(mountWorld, p)));
         const groundBody = hit.collider.parent();
         const groundVelocity = groundBody ? groundBody.velocityAtPoint(point) : { x: 0, y: 0, z: 0 };
-        wheelContacts[id] = { grounded: true, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
+        wheelContacts[id] = { grounded: true, gripScale: this.shoulders.has(hit.collider) ? .68 : this.terrainTops.has(hit.collider) ? .54 : 1, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
           compressionVelocityMps: suspensionCompressionVelocity(up, hit.normal, hit.timeOfImpact, wheelVelocity, groundVelocity, spin) };
 
         hits.set(id, { point, normal: hit.normal }); onDeck ||= !this.terrainTops.has(hit.collider); if (this.surfaces.has(hit.collider) && !this.terrainTops.has(hit.collider)) paved++;

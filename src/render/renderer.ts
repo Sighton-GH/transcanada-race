@@ -93,6 +93,20 @@ const carTier=(detail:number)=>detail<2?0:detail<3?1:2;
 export type CameraMode='chase'|'cockpit'|'photo'|'menu'|'replay'|'watch';
 export class GameRenderer {
  inWater=false;
+ private readonly headOffset=Vector3.Zero();
+ private cockpitPoint(state:VehicleState,eye:Vector3,dt:number){
+  if(!this.settings.cameraShake||this.settings.reducedMotion||this.replayFrame){
+   this.headOffset.setAll(0);return eye;
+  }
+  const w=state.wheels,def=getVehicleDefinition(state.definitionId);
+  const travel=(w.frontLeft.compressionM+w.frontRight.compressionM+w.rearLeft.compressionM+w.rearRight.compressionM)*.25;
+  const bound=(v:number)=>Math.min(.035,Math.max(-.035,v));
+  const follow=1-Math.exp(-12*dt),o=this.headOffset;
+  o.x+=(bound(-state.lateralAccelerationMps2*.0025)-o.x)*follow;
+  o.y+=(bound((travel-def.massKg*9.81/(4*def.springRateNPerM))*.3)-o.y)*follow;
+  o.z+=(bound(-state.accelerationMps2*.003)-o.z)*follow;
+  return eye.add(o);
+ }
  readonly scene:Scene;readonly camera:FreeCamera;readonly orbit:ArcRotateCamera;readonly world:WorldVisual;
  /** Sun, sky, haze and lamps, shared by every material (look/scene-light.ts). */readonly light:SceneLight;private readonly eye=new EyeAdaptation();private lastExposureS=0;
  /** The hill between the car and a low sun, and how far the light gets past it now (look/valley-shade.ts). */private hill:ReturnType<typeof hillTowards>=null;private valley:SunReach=[...OPEN_SUN];
@@ -405,7 +419,7 @@ export class GameRenderer {
   }
   else if(this.mode==='watch')this.watchRig.follow(this.orbit,pos,state.heading,dt);
   else if(this.mode==='photo'||this.mode==='replay'){this.orbit.target.copyFrom(pos);this.orbit.target.y+=.2;}
-  else if(this.mode==='cockpit'){const eye=Vector3.TransformCoordinates(player.cockpitEye,player.root.computeWorldMatrix(true));this.camera.position.copyFrom(eye);const jolt=this.crashView?.shake;if(jolt)this.camera.position.addInPlaceFromFloats(jolt.x*.35,jolt.y*.35,jolt.z*.35);const {yaw,pitch}=this.look,ahead=20*Math.cos(pitch);const look=Vector3.TransformCoordinates(player.cockpitEye.add(new Vector3(Math.sin(yaw)*ahead,-20*Math.sin(pitch),Math.cos(yaw)*ahead)),player.root.getWorldMatrix());this.camera.setTarget(look);}
+  else if(this.mode==='cockpit'){const seat=this.cockpitPoint(state,player.cockpitEye,dt),eye=Vector3.TransformCoordinates(seat,player.root.computeWorldMatrix(true));this.camera.position.copyFrom(eye);const jolt=this.crashView?.shake;if(jolt)this.camera.position.addInPlaceFromFloats(jolt.x*.35,jolt.y*.35,jolt.z*.35);const {yaw,pitch}=this.look,ahead=20*Math.cos(pitch);const look=Vector3.TransformCoordinates(seat.add(new Vector3(Math.sin(yaw)*ahead,-20*Math.sin(pitch),Math.cos(yaw)*ahead)),player.root.getWorldMatrix());this.camera.setTarget(look);}
   else {const desired=pos.subtract(forward.scale(8.2+Math.min(3,Math.abs(state.speedMps)*.025))).add((this.up??Vector3.Up()).scale(3.1));this.camera.position.subtractInPlace(this.chaseOffset);this.chase.follow(this.camera.position,desired,dt);
    // Road shake sits on top of the followed position (it is not fed back into it, which made it depend on the frame rate).
    const shake=this.settings.cameraShake&&!this.settings.reducedMotion?Math.min(.06,Math.abs(state.speedMps)*.0005)*Math.sin(campaign.elapsedS*33):0;(this.up??Vector3.Up()).scaleToRef(shake,this.chaseOffset);this.camera.position.addInPlace(this.chaseOffset);const target=pos.add(forward.scale(8)).add((this.up??Vector3.Up()).scale(.9));if(this.look.active)this.lookAround(pos,forward,target);this.camera.setTarget(target);

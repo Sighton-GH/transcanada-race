@@ -810,7 +810,10 @@ export class WorldStreamingPilot {
               if (lease.kind.startsWith('water-') && physics.water) cleanups.push(physics.water.add(lease.mesh, lease.anchor));
               const ready = ahead.get(lease);
               if (ready) {
-                for (const collider of ready.colliders) physics.enableSurface(collider);
+                for (const collider of ready.colliders) {
+                  physics.enableSurface(collider);
+                  if (lease.kind === 'shoulder') physics.shoulders?.add(collider);
+                }
                 if (ready.target === visualTarget) { ready.show?.(); continue; }
                 // The renderer was replaced meanwhile: its successor draws the tile, the colliders stay.
                 lease.visualDispose = visualTarget?.installStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor) ?? null;
@@ -819,6 +822,7 @@ export class WorldStreamingPilot {
               }
               startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
               lease.collision = lease.visualOnly || !solidPart(lease.mesh, lease.uvs) ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain', lease.uvs);
+              if (lease.kind === 'shoulder' && lease.collision) physics.shoulders?.add(lease.collision);
               cleanups.push(() => {
                 if (!lease.collision) return;
                 physics.removeSurface(lease.collision);

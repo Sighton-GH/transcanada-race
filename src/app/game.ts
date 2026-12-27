@@ -559,8 +559,13 @@ export class TransCanadaGame {
   this.holdOnMap(p.distance,dt);
   const offRoad=!this.onRoad(p),budget=serviceBudget(this.vehicle,campaignWallet(this.campaign));this.upkeep.before(this.vehicle);
   this.sceneSolids?.simulate(this.physicalAgents.states);
-  const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip*(offRoad?.8:1),rough:offRoad,gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner&&{...truckPartner,...budget}:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation,...budget}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
+  const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip,rough:offRoad,gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner&&{...truckPartner,...budget}:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation,...budget}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
   this.renderer.inWater=this.physics.inWater;
+  if(this.vehicle.brakeTemperatureC<510)this.brakeWarning=false;
+  if(!this.brakeWarning&&this.vehicle.brakeTemperatureC>=600){
+   this.brakeWarning=true;
+   this.ui.toast('Brakes hot. Ease off and use a lower gear.');
+  }
   {const news=this.upkeep.after(this.vehicle,campaignWallet(this.campaign));if(news&&!(this.autopilotOn&&this.repairing===this.vehicle))this.ui.toast(news);this.ui.bill=this.upkeep.bill;this.ui.atStation=atStation;}
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   // HUD: smoothed so a single slipping step does not flash GRIP LIMIT.
@@ -870,6 +875,7 @@ export class TransCanadaGame {
  }
  private isAtStation(position:ReturnType<WorldRoute['project']>){if(this.fuelStop.stations.length)return !!this.fuelStop.station(this.vehicle,position);return position.distance<=position.sample.width/2+8&&Math.abs(this.vehicle.speedMps)<.5&&(this.routeMetadata.servicePointsM??[]).some(point=>Math.abs(position.chainage-point)<25);}
  /** Between the road's edges, and at its height: thrown high over it, or down beside a bridge, the car is not on it. */
+ private brakeWarning=false;
  private onRoad(at:ReturnType<WorldRoute['project']>):boolean{
   return at.distance<=at.sample.width/2+ROADSIDE_M&&Math.abs(this.vehicle.position.y-at.sample.y-getVehicleDefinition(this.vehicle.definitionId).cogHeightM)<ON_ROAD_HEIGHT_M;
  }

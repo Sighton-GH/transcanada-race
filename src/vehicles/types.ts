@@ -229,6 +229,8 @@ export interface VehicleState {
   elapsedS: number;
 }
 export interface WheelContact {
+  /** Local tyre friction relative to the weather-adjusted road. */
+  gripScale?: number;
   grounded: boolean;
   compressionM: number;
   compressionVelocityMps: number;

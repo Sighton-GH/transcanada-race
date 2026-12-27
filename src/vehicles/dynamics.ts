@@ -190,8 +190,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   // Unsupported/invalid alignments have zero axial force; never divide by them.
   const normalLoads = axialLoads.map((load, index) => load > 0 ? load / Math.min(1, normalAlignments[index]!) : 0);
   for (let index = 0; index < WHEEL_IDS.length; index++) state.wheels[WHEEL_IDS[index]!].normalLoadN = normalLoads[index] ?? 0;
-  const frontLoad = (normalLoads[0] ?? 0) + (normalLoads[1] ?? 0);
-  const rearLoad = (normalLoads[2] ?? 0) + (normalLoads[3] ?? 0);
+  // Keep vertical support independent of friction. Split the axle force by
+  // available traction so a split surface gives Rapier a real yaw moment.
+  const capacity = normalLoads.map((load, i) => load * clamp(finite(environment.wheelContacts?.[WHEEL_IDS[i]!]?.gripScale, 1), .1, 1));
+  const frontLoad = (capacity[0] ?? 0) + (capacity[1] ?? 0);
+  const rearLoad = (capacity[2] ?? 0) + (capacity[3] ?? 0);
   const totalLoad = frontLoad + rearLoad;
   const tyreWear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
   const tyreGrip = def.tyreGrip * roadGrip * compoundGrip(tuning.tyreCompound, roadGrip) * (1 - tyreWear * 0.3) * limp.grip;
@@ -208,7 +211,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   // Each tyre grips a little less per newton as its load rises, so weight shifting onto the
   // outside wheel in a corner lowers the axle's total grip (tyre load sensitivity).
   const axleGrip = (leftIndex: number, rightIndex: number) => {
-    const left = normalLoads[leftIndex] ?? 0, right = normalLoads[rightIndex] ?? 0;
+    const left = capacity[leftIndex] ?? 0, right = capacity[rightIndex] ?? 0;
     return tyreGrip * axleLoadSensitiveGrip(left, right);
   };
   const frontMax = axleGrip(0, 1);
@@ -236,7 +239,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const frontBrakeShare = demandedBrake > 0 ? footBrake * tuning.brakeBias / demandedBrake : tuning.brakeBias;
   const brakeLock = demandedBrake > tyreGrip * totalLoad && !state.assists.abs;
   const brakingForce = Math.min(demandedBrake, tyreGrip * totalLoad * (brakeLock ? 0.72 : 1));
-  const rolling = 0.012 * totalLoad * Math.tanh(speed / 0.4) * (1 + state.damage.suspension);
+  const rolling = 0.012 * (normalLoads[0]! + normalLoads[1]! + normalLoads[2]! + normalLoads[3]!) * Math.tanh(speed / 0.4) * (1 + state.damage.suspension);
   // Static brake hold and stop crossing are resolved as forces, including grades.
   const brakeSigned = clamp(requestedDrive - drag - rolling - def.massKg * GRAVITY * Math.sin(grade) + def.massKg * speed / dt, -brakingForce, brakingForce);
   const engineBraking = def.propulsion !== 'electric' && throttle < 0.02 && absSpeed > 1 ? Math.min(1600, 0.02 * def.peakPowerW / Math.max(8, absSpeed)) * Math.sign(speed) : 0;
@@ -317,7 +320,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     const front = id.startsWith('front'); const left = id.endsWith('Left'); const w = state.wheels[id];
     const driven = def.drivetrain === 'awd' || !front;
     const axleLoad = front ? frontLoad : rearLoad;
-    const forceShare = axleLoad > 0 ? (normalLoads[index] ?? 0) / axleLoad : 0;
+    const forceShare = axleLoad > 0 ? (capacity[index] ?? 0) / axleLoad : 0;
     w.slipRatio = driven && wheelSpin ? (state.assists.traction ? 0.08 : 0.35) : brakeLock ? -0.95 : 0;
     w.slipAngleRad = front ? frontSlip : rearSlip;
     w.angularSpeedRad = speed / def.wheelRadiusM * (1 + w.slipRatio);
