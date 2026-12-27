@@ -1,4 +1,4 @@
-import {FACE, type LandThings, type LandThingPart} from './land-things';
+import type {LandThings, LandThingPart} from './land-things';
 import type {Vec3} from './geodesy';
 import type {Fall} from './tree-fall';
 
@@ -15,36 +15,32 @@ export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
     const x=(a[start]!+a[other]!)/2,y=(a[start+1]!+a[other+1]!)/2+(board?.6:.25),z=(a[start+2]!+a[other+2]!)/2;
     let height=0;
     for(let j=start+1;j<end;j+=3)height=Math.max(height,a[j]!-y);
-    let original:Float32Array|undefined, tangents:Int8Array|undefined;
+    let original:Float32Array|undefined, normals:Int8Array|undefined;
     const head=lamp===undefined?undefined:things.lamps.slice(lamp,lamp+3);
     const bend=(fall?:Fall)=>{
       original??=a.slice(start,end);
       const c=Math.cos(fall?.angle??0),s=Math.sin(fall?.angle??0);
+      const dx=fall?.dx??0,dz=fall?.dz??0;
+      // Turned about its foot as one stiff body. Moving each point only by its height would press a pole flat as it lies down.
       const move=(to:Float32Array,j:number,from:Float32Array,i:number)=>{
-        const h=from[i+1]!-y;
-        to[j]=from[i]!+h*s*(fall?.dx??0);
-        to[j+1]=y+h*c;
-        to[j+2]=from[i+2]!+h*s*(fall?.dz??0);
+        const h=from[i+1]!-y,along=(from[i]!-x)*dx+(from[i+2]!-z)*dz,shift=along*(c-1)+h*s;
+        to[j]=from[i]!+shift*dx;
+        to[j+1]=y+h*c-along*s;
+        to[j+2]=from[i+2]!+shift*dz;
       };
       for(let j=start;j<end;j+=3)move(a,j,original,j-start);
-      // The line shader expands each endpoint pair along a screen-space
-      // perpendicular. Its packed direction has to follow the bent pole.
-      if(!board && fall){
-        tangents??=part.normals.slice(start/3*4,end/3*4);
-        for(let j=start;j+11<end;j+=12){
-          const k=j/3*4;
-          if(part.colours[k+3]!==FACE.line)continue;
-          const dx=a[j+6]!-a[j]!,dy=a[j+7]!-a[j+1]!,dz=a[j+8]!-a[j+2]!;
-          const scale=127/(Math.hypot(dx,dy,dz)||1);
-          for(let i=k;i<k+16;i+=4){
-            part.normals[i]=Math.round(dx*scale);
-            part.normals[i+1]=Math.round(dy*scale);
-            part.normals[i+2]=Math.round(dz*scale);
-          }
+      // Its sides turn to the light with it, and the direction of a line, which the shader widens on the screen.
+      if(fall){
+        normals??=part.normals.slice(start/3*4,end/3*4);
+        for(let k=0;k<normals.length;k+=4){
+          const u=normals[k]!,v=normals[k+1]!,w=normals[k+2]!,along=u*dx+w*dz,shift=along*(c-1)+v*s,to=start/3*4+k;
+          part.normals[to]=Math.round(u+shift*dx);
+          part.normals[to+1]=Math.round(v*c-along*s);
+          part.normals[to+2]=Math.round(w+shift*dz);
         }
-      }else if(tangents){
-        part.normals.set(tangents,start/3*4);
-        tangents=undefined;
+      }else if(normals){
+        part.normals.set(normals,start/3*4);
+        normals=undefined;
       }
       if(head&&lamp!==undefined)move(things.lamps,lamp,head,0);
       redrawPosts.get(part)?.();

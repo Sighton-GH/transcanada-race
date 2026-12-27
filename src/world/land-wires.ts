@@ -23,6 +23,8 @@ export const LINE_COLOURS = { steel: [138, 142, 146], wire: [58, 60, 64], wood: 
 const { steel: STEEL, wire: WIRE, wood: WOOD, cable: CABLE, guy: GUY, marker: MARKER, pipe: PIPE } = LINE_COLOURS;
 /** A mapped pole that stands in a drawn road moves at most this far, and a pylon this far. */
 const POLE_MOVE_M = 12, PYLON_MOVE_M = 40, PYLON_FOOT_M = 7;
+/** A tower that nobody mapped keeps this far from the verge of the highway. */
+const TOWER_ROOM_M = 25;
 /** Room under the lowest wire over the ground. */
 const CLEAR_M = { wood: 4.4, tall: 5.5, pylon: 7 } as const;
 /** How much taller than usual a pole may stand to lift its wires over a road. */
@@ -96,7 +98,7 @@ export function buildLines(input: ThingsInput, out: ThingBuilder, ground: Ground
       if (y !== undefined) {
         // The highway's own line stands on the outer edge of the verge, any other beyond it.
         const away = at ? site.topY === undefined ? beyondVerge(at.x, at.z) : Infinity : 0;
-        if (!at || away <= (large ? 3 : 0) || site.ruled && (taken(at.x, at.z) || use.at(at.x, at.z) === LAND.water)) made = null;
+        if (!at || away <= (large ? site.ruled ? TOWER_ROOM_M : 3 : 0) || site.ruled && (taken(at.x, at.z) || use.at(at.x, at.z) === LAND.water)) made = null;
         else { made = { site, x: at.x, z: at.z, foot: y, top: y + (site.topY === undefined ? site.high : Math.min(17, Math.max(10, site.topY + anchor.y - y))) }; own.add(made); }
         sheet.poles.set(site.id, made);
       }
@@ -134,7 +136,7 @@ export function buildLines(input: ThingsInput, out: ThingBuilder, ground: Ground
     if (length < (large ? 120 : 24)) return null; let best: Standing | null = null, worst = 0;
     for (const aside of ASIDE_M[like.site.kind]) for (const t of SHARES) {
       const x = p.x + (q.x - p.x) * t - dz * aside, z = p.z + (q.z - p.z) * t + dx * aside, y = height(x, z); if (y === undefined || Math.min(t, 1 - t) * length < (large ? 40 : 9)) continue;
-      if (!clearing(x, z, 0, large ? PYLON_FOOT_M : undefined) || taken(x, z) || use.at(x, z) === LAND.water) continue;
+      if (!clearing(x, z, 0, large ? PYLON_FOOT_M : undefined) || large && beyondVerge(x, z) < TOWER_ROOM_M || taken(x, z) || use.at(x, z) === LAND.water) continue;
       const usual = like.site.kind === 'wood' ? 11.5 : Math.min(46, base.get(like) ?? highOf(like)), made: Standing = { site: { id, kind: like.site.kind, kilovolts: like.site.kilovolts, dx, dz }, x, z, foot: y, top: y + usual };
       own.add(made); let fits = true;
       for (const [a, b] of [[p, made], [made, q]] as const) { const by = lift(a, b, s => s === made ? TALLER_M[like.site.kind] : 0); if (by < 0) { fits = false; break; } if (by > 0) made.top += by; }

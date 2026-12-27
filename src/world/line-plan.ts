@@ -39,7 +39,7 @@ const POLE_REACH_M = 430;
 /** The cells' lines go this many metres past their edge (scripts/surroundings/build-surroundings.mjs). */
 const PAST_EDGE_M = 24;
 /** Poles of the map farther apart than this have others between them that nobody has mapped. */
-const FILL_FROM_M: Readonly<Record<SiteKind, number>> = { wood: 105, tall: 330, pylon: 1150 }, FILL_STEP_M: Readonly<Record<SiteKind, number>> = { wood: 55, tall: 150, pylon: 420 };
+const FILL_FROM_M: Readonly<Record<SiteKind, number>> = { wood: 105, tall: 330, pylon: 1600 }, FILL_STEP_M: Readonly<Record<SiteKind, number>> = { wood: 55, tall: 150, pylon: 420 };
 /** Ends of two street lines this near to each other are one line, and an end this near to a pole hangs on it. */
 const GO_ON_M = 72, TIE_M = 58, SAME_PLACE_M = 13;
 

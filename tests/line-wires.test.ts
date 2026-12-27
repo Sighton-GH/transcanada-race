@@ -59,9 +59,9 @@ describe('power lines (G29)', () => {
 const flat = { positions: new Float32Array([-2000, 5, -2000, 2000, 5, -2000, -2000, 5, 2000, 2000, 5, 2000]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) }, owned: PhysicsWorld[] = [];
 afterEach(() => { for (const w of owned) w.dispose(); owned.length = 0; });
 describe('a pole that is knocked over takes its wires along (G08, G29)', () => {
-  /** The pole at z = 260 stands on the border: its wires hang on both tiles. A car comes down the line toward it. */
+  /** Poles this near to a road are round. The one at z = 260 stands on the border: its wires hang on both tiles. A car comes down the line toward it. */
   const scene = async (speed: number) => {
-    const cells = [street(12)], book = new LineBook(), tiles = [tile(cells, {}, 0, 285, book, 'a'), tile(cells, {}, 285, 1000, book, 'b')], state = createVehicleState('atlas-v16', { x: 360, y: 5.7, z: 245 }); state.speedMps = speed;
+    const cells = [street(12)], book = new LineBook(), beside = { beyondVerge: () => 20 }, tiles = [tile(cells, beside, 0, 285, book, 'a'), tile(cells, beside, 285, 1000, book, 'b')], state = createVehicleState('atlas-v16', { x: 360, y: 5.7, z: 245 }); state.speedMps = speed;
     const world = await PhysicsWorld.create(flat, null, state); owned.push(world); const posts = tiles.flatMap(t => roadsidePosts(t.things, anchor)), stop = tiles.map(t => hangWires(t.things)), post = posts.find(p => Math.abs(p.z - 260) < 1)!;
     tiles.forEach((t, k) => world.trees.addTile(t.sheet, posts.filter(p => (p.z < 285) === !k))); world.trees.update(360, 245);
     return { world, tiles, post, posts, stop, before: tiles.map(t => t.things.parts.map(p => p.positions.slice())) };
@@ -72,6 +72,9 @@ describe('a pole that is knocked over takes its wires along (G08, G29)', () => {
     const held = ends(tiles, name); expect(held.length).toBe(8); expect(Math.min(...held.map(p => p.y))).toBeGreaterThan(12);
     for (let n = 0; n < 4 / VEHICLE_FIXED_DT; n++) world.step(IDLE_INPUT);
     expect(world.trees.down.has(post as never)).toBe(true); expect(Math.max(...ends(tiles, name).map(p => p.y))).toBeLessThan(6);
+    // The pole lies there whole and as thick as it stood, not pressed flat: seen from the side it is still a pole.
+    const part = tiles[0]!.things.parts.find(p => p.posts?.some(q => q.pole === name))!, k = tiles[0]!.things.parts.indexOf(part), range = part.posts!.find(q => q.pole === name)!, was = before[0]![k]!;
+    for (let i = range.start; i < range.end; i += 21) for (let j = i + 9; j < range.end; j += 33) { const d = (p: Float32Array) => Math.hypot(p[i]! - p[j]!, p[i + 1]! - p[j + 1]!, p[i + 2]! - p[j + 2]!); expect(d(part.positions)).toBeCloseTo(d(was), 2); }
     // Nothing of the two spans still hangs as high as it did, and nothing went into the ground.
     for (const t of tiles) for (const p of t.things.parts) for (const w of p.wires ?? []) if (w.from === name || w.to === name) for (let k = w.start + 1; k < w.end; k += 3) { expect(p.positions[k]!).toBeGreaterThan(4.6); }
     expect(audit(...tiles).loose).toEqual([]);
