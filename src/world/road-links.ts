@@ -958,7 +958,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       // A straight line from below up to a steep road's edge ends in a ledge: the last row before it is as high as that edge, but no higher than the row on it.
       let k = first; while (rows[k] && over(rows[k]!, .1).some(h => h.plan === host)) k += step;
       const row = rows[k]; if (k === first || !row || row.beside || row.bridge) continue;
-      const o = middle(row), edge = index.near(row.x + row.nx * o, row.z + row.nz * o, ROW_M).find(h => h.plan === host), on = rows[k - step]!, dy = edge ? Math.min(edge.y - .025, on.y + on.tilt * middle(on)) - row.y - row.tilt * o : 0; if (dy < .38 || dy > 1) continue;
+      const o = middle(row), edge = index.near(row.x + row.nx * o, row.z + row.nz * o, ROW_M).find(h => h.plan === host), on = rows[k - step]!, dy = edge ? Math.min(edge.y - .025, on.y + on.tilt * middle(on)) - row.y - row.tilt * o : 0; if (plan.spec.kind !== 'ramp' || dy < .38 || dy > 1) continue;
       // Only on pavement of its own: another road on the way has been levelled with it already. One that begins or ends on it follows.
       const follows = (g: LinkPlan) => (g.spec.startsOn === plan.spec.id || g.spec.endsOn === plan.spec.id) && links.indexOf(g) > links.indexOf(plan);
       let reach = 0; for (let i = k; rows[i] && !rows[i]!.beside && !rows[i]!.bridge && over(rows[i]!, .3).every(h => h.plan === host || follows(h.plan)); i += step) reach = Math.abs(rows[i]!.u - row.u);

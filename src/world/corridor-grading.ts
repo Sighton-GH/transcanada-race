@@ -5,7 +5,8 @@ import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
 import { atYard } from './fuel-stations';
 import { medianAt, outsideOpenAt, type MedianProfile } from './medians';
-import { roadRows, rowPoint, type RoadMeshSample } from './road-surface';
+import { ROAD_SURFACE_RISE_M, roadRows, rowPoint, type RoadMeshSample } from './road-surface';
+import { SHOULDER_SURFACE_RISE_M } from './interchanges';
 import { railRunSteps, type RailRow } from './median-rails';
 import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from './tunnel-lining';
 
@@ -596,6 +597,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     bp.push(ax - ox, ay - .01, az - oz, ax, ay - .01, az, ax - ox + fx, ay - .01, az - oz + fz, ax + fx, ay - .01, az + fz);
     for (let k = 0; k < 4; k++) bu.push(k % 2, seam.chainage + (k > 1 ? JOIN_LAP_M : 0));
     bi.push(v, v + 2, v + 1, v + 1, v + 2, v + 3);
+    // Our own lanes end at the last station, up to half a metre short of the next section's: they run on under those.
+    const c = openingSection(route.sample(seam.chainage).width, sectionShare(route, input.undivided)(seam.chainage)), whole = c.vergeRightM - c.vergeLeftM, n = op.length / 3;
+    for (const on of [0, JOIN_LAP_M]) for (const d of [c.pavedLeftM, c.pavedRightM]) {
+      const t = (d - c.vergeLeftM) / whole, [lx, ly, lz] = seam.left; op.push(lx + (ax - lx) * t - oz * on, ly + (ay - ly) * t + ROAD_SURFACE_RISE_M - SHOULDER_SURFACE_RISE_M - .012, lz + (az - lz) * t + ox * on); ou.push((d - c.pavedLeftM) / 3, on / 3);
+    }
+    oi.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
   }
   let previousRow: Row | undefined; const pictureFrom = Math.floor((rows[0]?.chainage ?? 0) / 3) * 3; // Counted from near the tile's start, as on our side: float32 cannot hold 1/60 of a metre at 600 km.
   for (let i = 0; i < rows.length; i++) {
