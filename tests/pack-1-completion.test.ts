@@ -13,3 +13,11 @@ it('warms neighbours first within device limits',()=>{
  const profiles=[2048,4096,1024,512,512,0].map(shadows=>({shadows}))
  expect(rehearsalOrder(3,1,profiles,2048)).toEqual([4,2,5])
 })
+
+import {recoverFacadeNormals} from '../src/render/facades'
+it('recovers a vertical wall instead of substituting roof lighting',()=>{
+ const normals=new Int8Array(12)
+ recoverFacadeNormals({normals,positions:Float32Array.of(0,0,0,1,0,0,1,1,0),indices:Uint32Array.of(0,1,2)})
+ expect(normals[2]).toBe(-127)
+ expect(normals[10]).toBe(-127)
+})

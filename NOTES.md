@@ -22,3 +22,4 @@ Coordinate two small Pack 2 overlaps in src/app/physics-world.ts (snapshot copie
 2 update — upload:a refreshes both land arrays in 128 KiB strips using one spare slot. Pending shader checks yield and have a four-second fallback to normal engine readiness.
 5 update — sharp:b includes contrast-checked residual motion estimation for particles and texture-skinned wheel pixels. Check GPU cost in rain.
 6 update — auto:a now rehearses supported tiers in order of proximity including mirrors and synthetic ground, vegetation and glass. Memory pressure can skip richer tiers.
+8 update — rebuilt missing wall normals from geometry and added albedo fallback for invalid samples. Grass trials now clear trees near the chase view without dot cutouts.
