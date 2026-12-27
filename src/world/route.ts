@@ -1,3 +1,7 @@
+import { applyLaneSurvey } from './lane-survey';
+import { alignments } from './generated/alignments';
+import { canyon } from './generated/canyon';
+import { carriagewayWidthForLanes } from './carriageway';
 import { addedBridges } from './road-link-data';
 import { LocalFrame, assertGeodetic, geodesicDistance } from './geodesy';
 import type { Geodetic, Vec3 } from './geodesy';
@@ -5,7 +9,7 @@ import { readBoundedBytes } from './bounded-bytes';
 import { HOPE_ROUTE_ID, applyHopeLaneSections, hopeOppositeExcluded } from './highway-lanes';
 import { smoothCentreline, taperWidths, type SmoothingReport } from './centreline-smoothing';
 import { EASED_SCALE_TOLERANCE, easeCentreline, type EasingReport } from './centreline-easing';
-import { JOIN_BLEND_M, JOIN_TURN_M } from './route-sections';
+import { JOIN_BLEND_M, JOIN_TURN_M, rogersShedCorridor } from './route-sections';
 import { STATION, STATION_CHAINAGE, STATION_HEIGHT, STATION_LAT, STATION_LON, STATION_WIDTH, STATION_X, STATION_Y, STATION_Z, StationStore, madeOnDemand } from './station-store';
 export interface RouteCoordinate extends Geodetic {
   chainage: number;
@@ -259,15 +263,8 @@ export class WorldRoute {
     // near Langley is a railway bridge over both carriageways.
     return this.id === HOPE_ROUTE_ID && chainage <= HOPE_SCORING_CHAINAGE_M && !hopeOppositeExcluded(chainage);
   }
-  /**
-   * Whether this chainage lies on a two-way (undivided) package, as `undivided` says of a whole
-   * package: the Highway 1 legs beyond Hope, their divided spans included. On a joined race
-   * route, the package of the section under the chainage.
-   */
-  twoWayAt(chainage: number): boolean {
-    if (this.sections.length) return this.sectionAt(chainage).route.undivided;
-    return this.undivided;
-  }
+  /** The traffic layout here, including changes inside a single package. */
+  twoWayAt(chainage: number): boolean { return this.undividedAt(chainage); }
   /** Whether both directions share the one roadway here (RoutePackage.undivided, except its dividedSpans). */
   undividedAt(chainage: number): boolean {
     if (this.sections.length) { const s = this.sectionAt(chainage); return s.route.undividedAt(chainage - s.offsetM); }
@@ -310,7 +307,12 @@ export class WorldRoute {
   /** Chainage of the i-th station, what its line comes from and what it stands on. */
   stationAt(i: number): number { return this.given ? this.given[i]!.chainage : this.stations.numbers[i * STATION + STATION_CHAINAGE]!; }
   stationSource(i: number): string { return this.given ? this.given[i]!.sourceId : this.stations.sourceId(i); }
-  stationStructure(i: number): RouteCoordinate['structure'] { return this.given ? this.given[i]!.structure : this.stations.structure(i); }
+  /** Keep the road's tunnel surface code, but distinguish snow protection
+   * from the twin wildlife arches when assembling roadside structures. */
+  stationStructure(i: number): RouteCoordinate['structure'] | 'snowshed' {
+    const kind = this.given ? this.given[i]!.structure : this.stations.structure(i);
+    return kind === 'tunnel' && rogersShedCorridor(this.id, this.stationAt(i)) ? 'snowshed' : kind;
+  }
   private stationX(i: number): number { return this.given ? this.given[i]!.x : this.stations.numbers[i * STATION + STATION_X]!; }
   private stationZ(i: number): number { return this.given ? this.given[i]!.z : this.stations.numbers[i * STATION + STATION_Z]!; }
   /** The first station at or after a chainage. */
@@ -494,6 +496,32 @@ export function prepareHopeCorridor(data: RoutePackage): SmoothingReport {
  * (src/world/centreline-easing.ts). Ends and the scoring knot keep their exact positions.
  */
 export function easeCorridor(data: RoutePackage): EasingReport {
+  // Keep the original stations for baked tile rows and saved chainages.
+  if (data.id === 'hwy1-golden-banff-dev-v1' && !data.eased) {
+    for (let i = 1; i < canyon.length - 1; i++) {
+      const [lat, lon, height, way, lanes, bridge] = canyon[i]!;
+      Object.assign(data.points[i]!, {
+        lat: lat! / 1e7, lon: lon! / 1e7, height: height! / 1000,
+        sourceId: 'OSM:way:' + way, width: carriagewayWidthForLanes(lanes!),
+        structure: bridge ? 'bridge' : 'road',
+      });
+    }
+    taperWidths(data.points.slice(0, canyon.length));
+  }
+  if (!data.eased) for (const patch of alignments[data.id] ?? []) {
+    if (data.points[patch.first]?.chainage !== patch.from || data.points[patch.first + patch.rows.length - 1]?.chainage !== patch.to) {
+      throw Error('Rebuild Highway 1 alignments for ' + data.id);
+    }
+    patch.rows.forEach(([lat, lon, way, structure], i) => {
+      const p = data.points[patch.first + i]!;
+      p.lat += lat! / 1e7; p.lon += lon! / 1e7;
+      p.sourceId = 'OSM:way:' + way;
+      p.structure = structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road';
+    });
+  }
+  // Smoothing preserves the package footprint. Fit the surveyed through
+  // lanes only when building the streamed, eased road.
+  if (!data.eased) applyLaneSurvey(data);
   const { points, report } = easeCentreline(data.points, data.origin, { denseStartM: data.id === HOPE_ROUTE_ID ? 0 : JOIN_TURN_M + 10, pinned: point => data.id === HOPE_ROUTE_ID && point.chainage === HOPE_SCORING_CHAINAGE_M });
   data.points = points;
   data.eased = true;

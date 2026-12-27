@@ -3,7 +3,9 @@ import { getVehicleDefinition, GRAVITY } from '../vehicles';
 import { OPPOSITE_CROSSFALL } from '../world/corridor-grading';
 import { oppositeAt } from '../world/medians';
 import { levelAcross } from '../world/race-vertical';
-import type { WorldRoute } from '../world/route';
+import type { RouteProjection, RouteSample, WorldRoute } from '../world/route';
+import { oppositeCarriageway } from '../world/carriageway';
+import { westboundAt, westboundProfile } from '../world/westbound';
 
 /**
  * Ordinary traffic away from everybody moves along its lane without a body, wheels or springs, at about a thirtieth of the
@@ -17,9 +19,45 @@ const times = (a: Rotation, b: Rotation): Rotation => ({
 });
 const back = (q: Rotation): Rotation => ({ x: -q.x, y: -q.y, z: -q.z, w: q.w });
 
-/** Height of the paved surface at an offset, over the middle of our own road. */
-export function levelBeside(route: WorldRoute, progressM: number, offsetM: number, heading: number, widthM: number): number {
-  return offsetM * levelAcross(route, progressM, heading) - (route.twoWayAt(progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
+/** The traffic graph belongs to a package, including its short divided spans and the tapers at either end. */
+export const twoWayGraph = (route: WorldRoute, s: number) => route.twoWayAt(s) || route.sectionAt(s).route.undivided;
+
+/**
+ * Keep saved lane offsets and traffic comparisons in the same short cross section, even
+ * across a wide valley. Only the origin of that section moves for a westbound vehicle.
+ */
+export function trafficSection(route: WorldRoute, s: number, width: number) {
+  const west = westboundProfile(route.id, s);
+  return west ? oppositeCarriageway(west.width) : oppositeAt(route, s, width);
+}
+
+/** Height of the paved surface at an offset, relative to the traffic frame. */
+export function levelBeside(route: WorldRoute, progressM: number, offsetM: number, heading: number, widthM: number, direction: 1 | -1 = 1): number {
+  if (direction < 0 && westboundProfile(route.id, progressM)) return offsetM * OPPOSITE_CROSSFALL;
+  return offsetM * levelAcross(route, progressM, heading) - (twoWayGraph(route, progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
+}
+
+export function trafficRoad(route: WorldRoute, s: number, direction: 1 | -1): RouteSample {
+  const east = route.sample(s), west = direction < 0 && westboundAt(route, s);
+  if (!west) return east;
+  const { x, y, z, heading, grade, width } = west, centre = oppositeCarriageway(width).centreM;
+  return { ...east, width, grade, heading, x: x - centre * Math.cos(heading), z: z + centre * Math.sin(heading),
+    y: y - centre * OPPOSITE_CROSSFALL };
+}
+
+/** Project an oncoming body onto its own tangent. A curve in the other carriageway
+ * can make the closest eastbound station tens of metres away from its actual station. */
+export function trafficProjection(route: WorldRoute, state: VehicleState, previous: number, radius: number, direction: 1 | -1): RouteProjection {
+  const { x, z } = state.position;
+  if (direction > 0 || !westboundProfile(route.id, previous)) return route.project(x, z, previous, radius);
+  let s = previous;
+  for (let i = 0; ; i++) {
+    const sample = trafficRoad(route, s, direction), dx = x - sample.x, dz = z - sample.z;
+    const sin = Math.sin(sample.heading), cos = Math.cos(sample.heading), ahead = dx * sin + dz * cos;
+    const next = clamp(s + ahead, Math.max(0, previous - radius), Math.min(route.length, previous + radius));
+    if (i === 6 || Math.abs(next - s) < 1e-4) return { chainage: s, sample, lateral: dx * cos - dz * sin, distance: Math.hypot(dx, dz) };
+    s = next;
+  }
 }
 
 /** How near the player (m along the road) and how soon to be met (s) a vehicle needs its full physics: on the player's own road, and across a median. */
@@ -28,7 +66,7 @@ const OWN = { aheadM: 200, behindM: 120, meetS: 2 }, ACROSS = { aheadM: 80, behi
 const SPARE = 1.2;
 /** An oncoming vehicle where a two-way road opens into a divided one, or within 40 m of there, or not yet in its lane beyond. The road drawn there has no way across for it. */
 export function crossesOver(route: WorldRoute, progressM: number, direction: 1 | -1, asideM: number): boolean {
-  if (direction > 0 || !route.twoWayAt(progressM)) return false;
+  if (direction > 0 || !twoWayGraph(route, progressM)) return false;
   const share = route.dividedShare(progressM);
   // A tunnel on the way has no bore drawn for it.
   if (share > 0 && ![0, 40].every(m => route.hasOppositeCarriageway(Math.max(0, progressM - m)) || route.undividedAt(Math.max(0, progressM - m)))) return true;
@@ -50,10 +88,14 @@ export function needsPhysics(car: { progressM: number; lateralM: number; alongMp
 
 /** The road as a wheel follows it: its direction and slope turn over this far on either side (m) instead of in one step at each surveyed point. */
 const EASE_M = 8;
-interface Road { x: number; y: number; z: number; width: number; heading: number; grade: number; /** Its direction's change per metre, positive to the right. */ bend: number }
+interface Road { x: number; y: number; z: number; width: number; heading: number; grade: number; /** Its direction's change per metre, positive to the right. */ bend: number; scale?: number }
 const turnOf = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
-function easedRoad(route: WorldRoute, progressM: number): Road {
-  const at = route.sample(progressM), from = Math.max(0, progressM - EASE_M), to = Math.min(route.length, progressM + EASE_M), a = route.sample(from), b = route.sample(to), far = Math.max(1e-6, to - from);
+function easedRoad(route: WorldRoute, progressM: number, direction: 1 | -1): Road {
+  const at = trafficRoad(route, progressM, direction), from = Math.max(0, progressM - EASE_M), to = Math.min(route.length, progressM + EASE_M), a = trafficRoad(route, from, direction), b = trafficRoad(route, to, direction), far = Math.max(1e-6, to - from);
+  if (direction < 0 && westboundProfile(route.id, progressM)) {
+    const scale = ((b.x - a.x) * Math.sin(at.heading) + (b.z - a.z) * Math.cos(at.heading)) / far;
+    return { ...at, scale, bend: turnOf(b.heading - a.heading) / far };
+  }
   return { x: at.x, y: at.y, z: at.z, width: at.width, heading: Math.atan2(b.x - a.x, b.z - a.z), grade: (b.y - a.y) / Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z)), bend: turnOf(b.heading - a.heading) / far };
 }
 
@@ -71,19 +113,19 @@ export class Coaster {
   private lookAtS: number;
   constructor(state: VehicleState, private readonly route: WorldRoute, private progressM: number, private readonly direction: 1 | -1, elapsedS: number, private readonly road: (heading: number, grade: number) => Rotation) {
     // Its place along and across the eased road, so that it starts from exactly where it is.
-    let at = easedRoad(route, this.progressM);
+    let at = easedRoad(route, this.progressM, direction);
     for (let i = 0; i < 6; i++) {
       const dx = state.position.x - at.x, dz = state.position.z - at.z, cos = Math.cos(at.heading), sin = Math.sin(at.heading), aheadM = dx * sin + dz * cos;
       this.lateralM = dx * cos - dz * sin; if (Math.abs(aheadM) < 1e-4) break;
-      this.progressM = clamp(this.progressM + aheadM / this.stretch(at), 0, route.length); at = easedRoad(route, this.progressM);
+      this.progressM = clamp(this.progressM + aheadM / this.stretch(at), 0, route.length); at = easedRoad(route, this.progressM, direction);
     }
-    this.heightM = state.position.y - at.y - levelBeside(route, this.progressM, this.lateralM, at.heading, at.width);
+    this.heightM = state.position.y - at.y - levelBeside(route, this.progressM, this.lateralM, at.heading, at.width, this.direction);
     this.tilt = times(back(this.roadAt(at)), state.rotation ?? this.roadAt(at));
     this.stretchM = this.stretch(at); this.lookAtS = elapsedS;
   }
   private roadAt(at: { heading: number; grade: number }): Rotation { return this.road(at.heading + (this.direction > 0 ? 0 : Math.PI), at.grade * this.direction); }
   /** Metres its lane runs for a metre of road: less on the inside of a bend, more on the outside. */
-  private stretch(at: Road): number { return clamp(1 - at.bend * this.lateralM, .5, 2); }
+  private stretch(at: Road): number { return clamp((at.scale ?? 1) - at.bend * this.lateralM, .5, 2); }
   get offsetM(): number { return this.lateralM; }
   /** Asks for the speed to aim at a few times a second (`target`), as the driver of a car with a body would have it. */
   look(state: VehicleState, elapsedS: number, mostMps2: number, target: () => number): void {
@@ -96,10 +138,10 @@ export class Coaster {
     this.sideMps += clamp(wish - this.sideMps, -push, push);
     this.sideMps = clamp(this.sideMps, -SIDE_SHARE * v, SIDE_SHARE * v);
     this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction / this.stretchM, 0, this.route.length);
-    const at = easedRoad(this.route, this.progressM), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
+    const at = easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
     this.stretchM = this.stretch(at);
     const old = state.heading, turned = times({ x: 0, y: Math.sin(yaw), z: 0, w: Math.cos(yaw) }, times(this.roadAt(at), this.tilt)), q = turned;
-    state.position = { x: at.x + cos * this.lateralM, y: at.y + levelBeside(this.route, this.progressM, this.lateralM, at.heading, at.width) + this.heightM, z: at.z - sin * this.lateralM };
+    state.position = { x: at.x + cos * this.lateralM, y: at.y + levelBeside(this.route, this.progressM, this.lateralM, at.heading, at.width, this.direction) + this.heightM, z: at.z - sin * this.lateralM };
     state.rotation = q; state.heading = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
     const turn = state.heading - old; state.yawRate += (Math.atan2(Math.sin(turn), Math.cos(turn)) / dt - state.yawRate) * Math.min(1, dt * 4);
     state.angularVelocity = { x: 0, y: state.yawRate, z: 0 };

@@ -17,6 +17,7 @@
  */
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
+import { westboundProfile, westRise } from './westbound';
 import { medianAt, oppositeAt } from './medians';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import { SurfaceSampler } from './surface-sampler';
@@ -87,10 +88,12 @@ export interface CarriagewayEdge { line: number; paved: number; verge: number; s
 export function carriagewayEdge(route: WorldRoute, s: number, carriageway: RampCarriageway, frame = frameAt(route, s)): CarriagewayEdge {
   const c = crossSection(frame.width);
   if (carriageway === 'with') return { line: c.rightEdgeM, paved: c.pavedRightM, verge: c.vergeRightM, sign: 1, height: frame.y + ROAD_SURFACE_RISE_M };
-  const o = oppositeAt(route, s, frame.width);
+  const west = westboundProfile(route.id, s, frame.width);
+  const o = west ?? oppositeAt(route, s, frame.width);
+  const shoulder = frame.y + SHOULDER_SURFACE_RISE_M + (west ? westRise(route, s, west) : 0);
   return {
-    line: o.centreM - c.rightEdgeM, paved: o.pavedOuterM, verge: o.vergeOuterM, sign: -1,
-    height: frame.y + SHOULDER_SURFACE_RISE_M - OPPOSITE_FALL * (o.pavedInnerM - o.pavedOuterM),
+    line: o.centreM - (west ? crossSection(west.width) : c).rightEdgeM, paved: o.pavedOuterM, verge: o.vergeOuterM, sign: -1,
+    height: shoulder - OPPOSITE_FALL * (o.pavedInnerM - o.pavedOuterM),
   };
 }
 

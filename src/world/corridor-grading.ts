@@ -1,3 +1,4 @@
+import { westboundProfile, westRise } from './westbound';
 import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
 import { atYard } from './fuel-stations';
@@ -131,10 +132,14 @@ export function corridorRow(input: CorridorRowInput, a: [number, number, number]
   const lined = input.undivided !== undefined && input.undivided !== false;
   const row: CorridorRow = { chainage: at.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: at.sample.structure === 'bridge', tunnel: lined && !!tunnelSpanAt(tunnelSpans(route), at.chainage) };
   if (input.opposite?.(at.chainage)) {
+    const mapped = input.median ? undefined : westboundProfile(route.id, at.chainage, at.sample.width);
     const median = input.median?.(at.chainage) ?? medianAt(route.id, at.chainage);
-    const c = openingSection(at.sample.width, sectionShare(route, input.undivided)(at.chainage)), o = oppositeCarriageway(at.sample.width, median.gapM);
+    const c = openingSection(at.sample.width, sectionShare(route, input.undivided)(at.chainage)), o = mapped ?? oppositeCarriageway(at.sample.width, median.gapM);
     const inner = c.vergeLeftM - o.pavedInnerM, outer = c.vergeLeftM - o.pavedOuterM, edge = c.vergeLeftM - o.vergeOuterM;
-    const innerY = a[1], outerY = a[1] - OPPOSITE_CROSSFALL * (outer - inner);
+    // In the joined frame the shoulder already contains the tilt from its
+    // baked left edge. Measure the new rise from the east centre datum once.
+    const innerY = mapped ? a[1] + mapped.blend * (at.sample.y + .04 - anchor.y - a[1]) + westRise(route, at.chainage, mapped) : a[1];
+    const outerY = innerY - OPPOSITE_CROSSFALL * (outer - inner);
     // The other direction's inside verge starts this far out from ours (the barrier's width across a concrete median).
     row.opposite = { verge: inner - MEDIAN_VERGE_M, inner, outer, edge, innerY, outerY, edgeY: outerY - .05, median };
     // Where a two-way road opens into this one, the other direction's lanes drift out beside ours on one pavement; the median begins once there is room for it.
@@ -534,10 +539,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     for (const row of rows) {
       if (!row.tunnel || !tunnelSpanAt(spans, row.chainage)) continue;
       stats.tunnelRows++;
-      const half = Math.hypot(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 - UNDIVIDED_VERGE_M;
+      // Extend the lining to the outer verge of the opposing pavement.
+      const shift = (row.opposite?.edge ?? 0) / 2;
+      const half = Math.hypot(row.right[0] - row.left[0], row.right[2] - row.left[2]) / 2 + shift - UNDIVIDED_VERGE_M;
       const [first, last] = tunnelSpanAt(spans, row.chainage)!;
       const portal = Math.abs(row.chainage - first) < .5 ? -1 : Math.abs(row.chainage - last) < .5 ? 1 : undefined;
-      liningRows.push({ chainage: row.chainage, centre: [(row.left[0] + row.right[0]) / 2, (row.left[1] + row.right[1]) / 2, (row.left[2] + row.right[2]) / 2],
+      liningRows.push({ chainage: row.chainage, centre: [(row.left[0] + row.right[0]) / 2 - shift * row.outRight[0], (row.left[1] + row.right[1]) / 2, (row.left[2] + row.right[2]) / 2 - shift * row.outRight[1]],
         right: row.outRight, halfSpanM: half, ...(portal ? { portal } : {}) });
     }
     appendTunnelLining(liningRows, wp, wu, wi);

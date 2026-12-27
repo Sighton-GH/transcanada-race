@@ -1,3 +1,4 @@
+import { eastHasExtra } from './lane-survey';
 import { carriagewayLayout, twoWayLaneCentres } from './carriageway';
 import type { RouteSample } from './route';
 
@@ -9,7 +10,7 @@ export const GRID_ROW_M = 12;
 export const GRID_STAGGER_M = 6;
 export const GRID_SIZE = 16;
 
-export interface GridRoute { sample(chainageM: number): RouteSample; readonly undivided: boolean; readonly length: number; twoWayAt?(chainageM: number): boolean }
+export interface GridRoute { readonly id?: string; sample(chainageM: number): RouteSample; readonly undivided: boolean; readonly length: number; twoWayAt?(chainageM: number): boolean }
 export interface GridSlot {
   /** 0 is pole position; the last slot is the player's. */
   index: number; chainageM: number; lateralM: number;
@@ -20,7 +21,7 @@ export interface GridSlot {
 /** Travel-direction lane centres (positive right), slow lane first, on this road. */
 function travelLanes(route: GridRoute, chainageM: number): number[] {
   const width = route.sample(chainageM).width;
-  return (route.twoWayAt?.(chainageM) ?? route.undivided) ? twoWayLaneCentres(width).ours : carriagewayLayout(width).laneCentresM;
+  return (route.twoWayAt?.(chainageM) ?? route.undivided) ? twoWayLaneCentres(width, eastHasExtra(route, chainageM)).ours : carriagewayLayout(width).laneCentresM;
 }
 
 /**

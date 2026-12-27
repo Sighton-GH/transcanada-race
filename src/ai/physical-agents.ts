@@ -1,5 +1,6 @@
 import {turnInput,type Turn} from './turnaround';
 import { fallenTrees } from './fallen-trees';
+import { eastHasExtra } from '../world/lane-survey';
 import type { PhysicsWorld, VehicleAgentHandle } from '../app/physics-world';
 import type { RivalState, RouteMetadata } from '../race/types';
 import { PreviewSteering } from './flat-out-steering';
@@ -9,7 +10,7 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
-import { Coaster, crossesOver, needsPhysics } from './far-traffic';
+import { Coaster, crossesOver, levelBeside, needsPhysics, trafficProjection, trafficRoad, twoWayGraph } from './far-traffic';
 import type { NearCar } from './far-traffic';
 import { BEHIND_M, drawingApart, leavingSpeedMps, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -154,8 +155,8 @@ const comesUpFast = (distanceM: number, closingMps: number, brakeMps2: number) =
 export function routeFollowingControl(state: VehicleState, route: WorldRoute, plan: RouteFollowerPlan): RouteFollowerControl {
   const def = getVehicleDefinition(state.definitionId), direction = plan.direction ?? 1;
   const grip = clamp(plan.grip ?? 1, .15, 1.2), speed = Math.max(0, state.speedMps);
-  const here = route.sample(plan.progressM), lookahead = clamp(9 + speed * .55, 9, Math.max(9, plan.lookaheadMaxM ?? 42));
-  const next = route.sample(clamp(plan.progressM + direction * lookahead, 0, plan.endM));
+  const here = trafficRoad(route, plan.progressM, direction), lookahead = clamp(9 + speed * .55, 9, Math.max(9, plan.lookaheadMaxM ?? 42));
+  const next = trafficRoad(route, clamp(plan.progressM + direction * lookahead, 0, plan.endM), direction);
   const path = plan.path, pathOffset = (s: number) => path!.offsetAt(clamp(s, 0, plan.endM));
   const laneAt = (offsetM: number, width: number) => plan.laneLimitsM ? clamp(offsetM, Math.min(...plan.laneLimitsM), Math.max(...plan.laneLimitsM))
     : clamp(offsetM, -width / 2 + def.widthM / 2 + .25, width / 2 - def.widthM / 2 - .25);
@@ -212,7 +213,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, Math.max(45, plan.previewMaxM ?? 220));
   for (let distance = 0; distance <= preview; distance += 6) {
     const s = clamp(plan.progressM + direction * distance, 0, plan.endM);
-    const a = route.sample(clamp(s - 5, 0, plan.endM)), b = route.sample(clamp(s + 5, 0, plan.endM));
+    const a = trafficRoad(route, clamp(s - 5, 0, plan.endM), direction), b = trafficRoad(route, clamp(s + 5, 0, plan.endM), direction);
     const signed = path ? path.curvatureAt(s) : angle(b.heading - a.heading) / Math.max(.1, Math.abs(b.chainage - a.chainage));
     const curvature = Math.abs(signed);
     maxCurvature = Math.max(maxCurvature, curvature);
@@ -402,11 +403,12 @@ export class PhysicalAgentCoordinator {
   getPhysicalActor(id: string): VehicleAgentHandle | undefined { return this.physical.has(id) ? this.physics.getAgent(id) : undefined; }
 
   /** Stands a car that fell out of the world on the road where it was last seen, stopped; its damage and resources stay. */
-  private backOnRoad(state: VehicleState, progressM: number): void {
-    const road = this.route.sample(progressM), def = getVehicleDefinition(state.definitionId), limit = Math.max(0, road.width / 2 - def.widthM);
-    const lateral = clamp((state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading), -limit, limit);
-    state.position = { x: road.x + Math.cos(road.heading) * lateral, y: road.y + def.cogHeightM, z: road.z - Math.sin(road.heading) * lateral };
-    state.heading = road.heading; state.rotation = roadRotation(road.heading, road.grade); state.angularVelocity = { x: 0, y: 0, z: 0 };
+  private backOnRoad(state: VehicleState, progressM: number, direction: 1 | -1, lane: number): void {
+    const road = trafficRoad(this.route, progressM, direction), def = getVehicleDefinition(state.definitionId), limit = Math.max(0, road.width / 2 - def.widthM);
+    const lateral = direction < 0 ? lane : clamp((state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading), -limit, limit);
+    const height = direction < 0 ? ROAD_SURFACE_RISE_M + levelBeside(this.route, progressM, lateral, road.heading, road.width, direction) : 0;
+    state.position = { x: road.x + Math.cos(road.heading) * lateral, y: road.y + height + def.cogHeightM, z: road.z - Math.sin(road.heading) * lateral };
+    state.heading = angle(road.heading + (direction < 0 ? Math.PI : 0)); state.rotation = roadRotation(state.heading, road.grade * direction); state.angularVelocity = { x: 0, y: 0, z: 0 };
     state.speedMps = 0; state.lateralSpeedMps = 0; state.verticalSpeedMps = 0; state.yawRate = 0; state.accelerationMps2 = 0; state.lateralAccelerationMps2 = 0;
   }
   private pose(vehicle: VehicleState, progressM: number): FarPose {
@@ -532,8 +534,8 @@ export class PhysicalAgentCoordinator {
     state.position = { x: state.position.x + Math.cos(heading) * shift, y: state.position.y + crossSlope(this.route, at.sample, heading) * shift, z: state.position.z - Math.sin(heading) * shift };
     this.baselines.set(binding.id, this.pose(state, binding.progressM));
   }
-  private projection(state: VehicleState, previousM: number): RouteProjection {
-    return this.route.project(state.position.x, state.position.z, previousM, Math.max(60, Math.abs(state.speedMps) * .5));
+  private projection(state: VehicleState, previousM: number, direction: 1 | -1 = 1): RouteProjection {
+    return trafficProjection(this.route, state, previousM, Math.max(60, Math.abs(state.speedMps) * .5), direction);
   }
 
   /**
@@ -543,8 +545,8 @@ export class PhysicalAgentCoordinator {
    */
   private travelLanes(widthM: number, chainageM: number, lateralM?: number): readonly number[] | null {
     const shared = this.closures?.sharedLaneM(chainageM, lateralM, true); if (shared !== undefined) return [shared];
-    if (this.route.twoWayAt(chainageM)) return twoWayLaneCentres(widthM).ours;
-    return this.divided ? carriagewayLayout(widthM).laneCentresM : null;
+    if (this.route.twoWayAt(chainageM)) return twoWayLaneCentres(widthM, eastHasExtra(this.route, chainageM)).ours;
+    return this.divided || twoWayGraph(this.route, chainageM) ? carriagewayLayout(widthM).laneCentresM : null;
   }
   /** Rivals waiting behind a stopped car for the oncoming lane to clear, and where they wait. */
   /** Only commands renewed by a nearby police unit on this tick apply. */
@@ -559,7 +561,7 @@ export class PhysicalAgentCoordinator {
   private chooseRivalLane(binding: ActorBinding, state: VehicleState, targetSpeedMps: number, obstacles: readonly RouteFollowerObstacle[], elapsedS: number, hasLine: boolean): number {
     const widthM = this.route.sample(binding.progressM).width, offsetM = this.rivalLanes.get(binding.id)?.offsetM, ours = this.travelLanes(widthM, binding.progressM, offsetM)!, def = getVehicleDefinition(state.definitionId);
     // The oncoming lane next to the centre line comes after this direction's own lanes.
-    const oncoming = this.route.twoWayAt(binding.progressM) && this.closures?.sharedLaneM(binding.progressM) === undefined ? twoWayLaneCentres(widthM).theirs.at(-1) : undefined;
+    const oncoming = this.route.twoWayAt(binding.progressM) && this.closures?.sharedLaneM(binding.progressM) === undefined ? twoWayLaneCentres(widthM, eastHasExtra(this.route, binding.progressM)).theirs.at(-1) : undefined;
     const centres = oncoming === undefined ? ours : [...ours, oncoming], rival = binding.rival!;
     let lane = this.rivalLanes.get(binding.id);
     if (!lane) {
@@ -639,7 +641,7 @@ export class PhysicalAgentCoordinator {
       if (coaster) { if (near || !fit) { this.coasters.delete(binding.id); this.physics.wakeAgent(binding.id); } continue; }
       // It has to stand squarely on its wheels, along the road, before it can be moved as it is.
       if (near || !fit || Math.abs(state.verticalSpeedMps ?? 0) > .12 || Math.abs(state.lateralSpeedMps) > .3 || state.speedMps < 0 || Object.values(state.wheels).some(w => !w.grounded)) continue;
-      const road = this.route.sample(binding.progressM).heading + (binding.direction > 0 ? 0 : Math.PI); if (Math.abs(angle(state.heading - road)) > .03) continue;
+      const road = trafficRoad(this.route, binding.progressM, binding.direction).heading + (binding.direction > 0 ? 0 : Math.PI); if (Math.abs(angle(state.heading - road)) > .03) continue;
       this.coasters.set(binding.id, new Coaster(state, this.route, binding.progressM, binding.direction, elapsedS + (binding.id.charCodeAt(binding.id.length - 1) % 6) / 30, roadRotation));
       this.physics.coastAgent(binding.id);
     }
@@ -664,12 +666,12 @@ export class PhysicalAgentCoordinator {
       // Ordinary traffic the player has left behind makes room for what is coming, as soon as it is out of sight.
       const away = separation > this.options.demotionRadiusM || (separation > this.options.visibleRadiusM + 40 || this.farBehind(handle.state.position)) && this.outOfTraffic(binding, context.playerProgressM) || uncovered, atRest = Math.abs(handle.state.speedMps) < .5 && Math.abs(handle.state.lateralSpeedMps) < .5 && Math.abs(handle.state.verticalSpeedMps ?? 0) < .5;
       // The road under it was unloaded, or it left the mapped ground: it would fall for the rest of the drive.
-      const fallen = !settled && handle.state.position.y < this.route.sample(binding.progressM).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
+      const fallen = !settled && handle.state.position.y < trafficRoad(this.route, binding.progressM, binding.direction).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
       if (away && (settled || handle.state.destroyed && atRest) || fallen) {
         const preserved = this.physics.removeAgent(id)!; this.coasters.delete(id);
         // A rival that slid off out of sight gets back on the road there, stopped, instead of driving on beside it.
-        const at = this.projection(preserved, binding.progressM), beside = !!binding.rival && !preserved.destroyed && Math.abs(at.lateral) > at.sample.width / 2 + 3;
-        if (fallen || beside) this.backOnRoad(preserved, binding.progressM);
+        const at = this.projection(preserved, binding.progressM, binding.direction), beside = !!binding.rival && !preserved.destroyed && Math.abs(at.lateral) > at.sample.width / 2 + 3;
+        if (fallen || beside) this.backOnRoad(preserved, binding.progressM, binding.direction, binding.laneOffsetM);
         this.assign(binding, preserved); this.physical.delete(id); this.rivalIds.delete(id); this.unseen.add(id);
         this.baselines.set(id, this.pose(preserved, binding.progressM)); this.counts.demotions++;
         this.event(binding, 'demoted', context.elapsedS, separation);
@@ -682,7 +684,7 @@ export class PhysicalAgentCoordinator {
       { id: 'player', progressM: playerProjection.chainage, laneOffsetM: playerProjection.lateral,
         direction: Math.cos(angle(this.physics.state.heading - playerProjection.sample.heading)) >= 0 ? 1 : -1,
         speedMps: Math.max(0, this.physics.state.speedMps), lengthM: playerDef.lengthM, widthM: playerDef.widthM },
-      ...bindings.filter(b => b.active).map(b => { const d = getVehicleDefinition(b.vehicle.definitionId); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM).lateral; return {
+      ...bindings.filter(b => b.active).map(b => { const d = getVehicleDefinition(b.vehicle.definitionId); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM, b.direction).lateral; return {
         id: b.id, progressM: b.progressM, laneOffsetM: lateralM, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
         ...(b.rival ? { movingToM: this.movingToM(b.id) } : {}),
       }; }),
@@ -721,7 +723,7 @@ export class PhysicalAgentCoordinator {
       const section = stationSection(this.route.twoWayAt(binding.progressM));
       const own = this.closures?.covers(binding.progressM, 40) && binding.direction > 0 ? obstacles.find(o => o.id === binding.id) : undefined, leave = own && target > 0 ? this.closures!.leave(own, obstacles, rival ? CLOSURE_DRIVING.standOffM : 0) : undefined;
       const wantedM = stopSample ? stationStopOffsetM(stopSample, def.widthM, section)
-        : rival && (this.divided || this.route.twoWayAt(binding.progressM)) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS, !!shape?.lineOffsetAt) : binding.laneOffsetM;
+        : rival && (this.divided || twoWayGraph(this.route, binding.progressM)) ? this.chooseRivalLane(binding, state, target, obstacles, context.elapsedS, !!shape?.lineOffsetAt) : binding.laneOffsetM;
       const stop = !leave && !stopSample ? this.pullOvers.get(binding.id) : undefined;
       if (stop) target = Math.min(target, stop.speedMps);
       const laneOffsetM = leave?.laneM ?? stop?.offset ?? wantedM; if (leave) target = Math.min(target, leave.free ? CLOSURE_DRIVING.leaveMps : 0);
@@ -747,7 +749,7 @@ export class PhysicalAgentCoordinator {
       this.assign(binding, handle.state);
       const coaster = this.coasters.get(binding.id);
       if (coaster) { binding.other!.progressM = coaster.move(handle.state, binding.laneOffsetM, VEHICLE_FIXED_DT, crossesOver(this.route, binding.progressM, binding.direction, Math.abs(coaster.offsetM - binding.laneOffsetM))); continue; }
-      const projection = this.projection(handle.state, binding.progressM);
+      const projection = this.projection(handle.state, binding.progressM, binding.direction);
       // Progress is measured from the traversed physical path, never assigned to move the rigid body.
       if (binding.rival) {
         const rival = binding.rival, def = getVehicleDefinition(handle.state.definitionId);
@@ -780,7 +782,7 @@ export class PhysicalAgentCoordinator {
       const before = this.baselines.get(binding.id)!;
       const state = binding.vehicle;
       if (binding.other?.transportFarPose !== false && Math.abs(binding.progressM - before.progressM) > 1e-8) {
-        const old = this.route.sample(before.progressM), next = this.route.sample(binding.progressM);
+        const old = trafficRoad(this.route, before.progressM, binding.direction), next = trafficRoad(this.route, binding.progressM, binding.direction);
         const routeTurn = angle(next.heading - old.heading);
         const oldRight = { x: Math.cos(old.heading), z: -Math.sin(old.heading) };
         let lateral = (state.position.x - old.x) * oldRight.x + (state.position.z - old.z) * oldRight.z, straighten = 0;

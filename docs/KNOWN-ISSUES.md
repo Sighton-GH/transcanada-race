@@ -14,6 +14,20 @@ Extreme CPU frame time regressed on the null backend. Profile visual updates and
 
 - A fresh overpass scan flagged 23 sharp height changes near abutments. These can include legitimate stepped banks or a different surface under a deck. Review at driving height before signing off every angle. The two confirmed exposed wall bottoms have a separate regression test.
 - On a busy software renderer some streamed approaches pause at the 15-second road loading guard. Recheck under representative hardware load. No timeout was extended.
+## Highway survey limitations (G02, G03)
+
+The opening leg still follows the opposite line in places. The established
+Water Avenue handoff conflicts with mapped division around km 170.1–171.35.
+Directional tags can be incomplete. Transitions, deck grades and terrain
+are modelled. Check geographic positions of station-based assets against
+the revised line. Only km 882–935 has a separate opposing profile. Validate
+crossings and the shared structure schedule before extending that pilot.
+The highway audit checks stable lane runs and the pilot against the stored
+extract. It cannot certify real-world elevation or newer construction.
+
+## Golden eastbound alignment (G02, G03)
+
+The loaded line changes at km 806.286–822.733. Deck heights and ground shaping are modelled. The opposing carriageway is still mirrored. The Yoho approach continues the correction to km 829.65. Its existing elevation profile is modelled. Full-route visual, save, driving and release checks remain open.
 
 ## Release of 26 December: to check on a real computer
 
@@ -576,8 +590,7 @@ G19 · Four sections (495.6 km) extend the mapped road from Valleyview to Banff 
 Since 22 December 2026 they are part of the one race stage (RACE-ROUTE.md), with
 checkpoints and fuel stops; still no story chapter. Ramps and crossroads are the mapped ones (MAPPED-ROADS-AND-LAND.md). Buildings and mapped land use
 come from OpenStreetMap (docs/OSM-ROADSIDE.md); coverage is thin past Salmon Arm (811 buildings to Banff), and about half of the OpenStreetMap buildings use a default height. The NRN edition predates recent
-four-laning (Chase, around Revelstoke, the Kicking Horse Canyon Phase 4 realignment), so
-those stretches follow the older single line with a mirrored opposite carriageway.
+four-laning at Chase, around Revelstoke and in Kicking Horse Canyon. The Golden eastbound correction below km 822.733 replaces the Phase 4 line. The opposite carriageway is still mirrored.
 Snowsheds at Rogers Pass are drawn as tunnels (closed on both sides), not as open-sided
 sheds. Tree line, snow line, river widths and lake levels are modelled; lakes beside nearly
 level road (much of the Shuswap shore) have no water surface. The five new tree cards were

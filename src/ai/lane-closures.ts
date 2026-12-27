@@ -10,6 +10,7 @@ import { debris } from '../world/scene-impact';
  * - `openLaneM` and `sharedLaneM`: the lane to use past the scene in place of a shut one.
  * - `stopM`: where to wait while the other direction comes through a shared lane.
  */
+import { eastHasExtra } from '../world/lane-survey';
 import type { RouteFollowerObstacle } from './physical-agents';
 import type { ClosedStretch } from './rival-lanes';
 import { closedRange, roadScenes, type RoadScene, type RoadScenePlan } from '../world/road-scenes';
@@ -192,7 +193,7 @@ export class LaneClosures {
     }
     if (progressM > s.taperFromM - 130) return s.shared && progressM < s.taperFromM - CLOSURE_DRIVING.leadM || (s.side === 'right' ? wantedM < s.lineM : wantedM > s.lineM) ? wantedM : s.openLaneM;
     // Further back the road may still have another width: count lanes from the side that closes.
-    const width = this.route.sample(progressM).width, lanes = this.route.twoWayAt(progressM) ? twoWayLaneCentres(width).ours : carriagewayLayout(width).laneCentresM;
+    const width = this.route.sample(progressM).width, lanes = this.route.twoWayAt(progressM) ? twoWayLaneCentres(width, eastHasExtra(this.route, progressM)).ours : carriagewayLayout(width).laneCentresM;
     const nearest = lanes.reduce((best, m, i) => Math.abs(m - wantedM) < Math.abs(lanes[best]! - wantedM) ? i : best, 0), last = lanes.length - 1;
     const open = s.side === 'right' ? Math.max(nearest, Math.min(last, s.lanesClosed)) : Math.min(nearest, Math.max(0, last - s.lanesClosed));
     return open === nearest || s.shared ? wantedM : lanes[open]!;

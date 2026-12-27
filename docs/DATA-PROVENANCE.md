@@ -624,7 +624,7 @@ leg as a development world package (`report.json` beside it records every input)
     names it from the corridor survey (`corridorStructures`), so its stations are a bridge and
     the profile fit spans it as a straight deck instead of following the gorge floor 90 m below.
     The Kicking Horse Canyon Phase 4 realignment (2024) is not in the NRN edition either; the
-    stage follows the older alignment there.
+    baked package retains it. See the Golden eastbound correction below for the loaded line.
   - Far terrain (`farTerrainM`): beyond the 720 m near terrain, seven coarse columns out to
     5 km from the shoulder (MRDEM-30), so the valley walls and peaks across the valley are
     drawn. Far rays leave along a direction averaged over about 1.2 km of road; they stop
@@ -768,3 +768,62 @@ Highway 1 in British Columbia: kilometre, side, and what each tells drivers.
   the regions; no survey was used.
 - Google Maps, Street View and satellite pictures were looked at only to see what is missing. Nothing
   was traced, measured or saved from them.
+
+### Golden eastbound correction (G02/G03)
+
+At load, the Golden package uses a replacement line from the repository's
+`tools/road-links/highway-1-roads.json.gz`, © OpenStreetMap contributors,
+[ODbL 1.0](https://www.openstreetmap.org/copyright). Run
+`node scripts/hwy1/canyon.mjs` to regenerate the table and add `--check`
+to compare. The way IDs in traversal order are in that script. The original
+NRN package remains the tile reference and legacy save reference.
+
+The line, eastbound lane counts and bridge tags are mapped. End blends, width
+tapers, sampling at the existing stations and centreline easing are modelled.
+The new line measures 119.47 m shorter over 16,447.28 station metres before
+easing. Station numbers are retained to preserve tile seams, saves and the
+rest of the route. Heights are a smoothed historic profile (260 m Gaussian,
+blended approaches, straight grades across decks before easing), not surveyed
+elevations. The standard corridor grader builds the shoulders, cuts and fills.
+The westbound pavement and concrete median still use the modelled cross-section.
+
+### Further Highway 1 corrections
+
+Run `node scripts/hwy1/alignments.mjs` before `npm run road-links:build`.
+The way sequences in scripts/hwy1/alignments.json come from the same
+© OpenStreetMap contributors ODbL 1.0 extract. Negative IDs traverse
+two-way roads in reverse. Each entry gives joined km and a connected
+sequence checked in driving order. The generator projects the approach
+stations onto the mapped line, blends the ends over 200 m, measures the
+blended curve and distributes the change in length across the original
+stations. The old profile supplies modelled heights. Bridge and tunnel
+tags are sampled from the traversed ways. The 50 m audit checks the
+loaded road with `node scripts/audit-highway.mjs --check`.
+
+### Through lanes and Bow Valley opposing pavement (G02/G03)
+
+Run `node scripts/hwy1/lane-survey.mjs` after generating the alignments.
+It reads the same © OpenStreetMap contributors extract, licensed under
+[ODbL 1.0](https://www.openstreetmap.org/copyright), at 10 m stations.
+The first leg uses through counts from tools/corridor/hope-highway-1.json
+where available. That survey distinguishes through lanes from turning
+lanes. For missing totals, use directional sums or the original width.
+For a third lane with no reliable directional split, assume eastbound.
+Short count runs under 90 m and median runs under 200 m are modelled as
+part of the adjacent road. Allow 180 m to taper each lane. Preserve the
+opening grid and the approach to the Water Avenue finish.
+
+Then run `node scripts/hwy1/westbound.mjs` and `npm run road-links:build`.
+See [the pilot design](WESTBOUND.md) for the paired terrain samples,
+transition treatment and expansion plan. Both lane and westbound
+generators support `--check`. Heights are estimates, including at decks.
+
+### Rogers Pass snow sheds
+
+The corridor inventory names Bench, Len's, Tupper No. 1, Tupper No. 2
+and Tupper Timber. The five NRN tunnel intervals in Revelstoke–Golden
+local km 70–74 supply their limits. OSM marks both directions separately
+here. These remain lined passages over the pavement, including the split
+approaches. The lining width to the far verge and underground clearance
+are modelled. The station inventory distinguishes them from wildlife
+arches so they do not acquire trees as wildlife structures.

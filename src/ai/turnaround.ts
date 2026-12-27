@@ -3,6 +3,7 @@ import type { RouteFollowerObstacle } from './physical-agents';
 import type { WorldGroundActor } from './world-actors';
 import { twoWayLaneCentres } from '../world/carriageway';
 import { linkPavementAt } from '../world/road-links';
+import { eastHasExtra } from '../world/lane-survey';
 
 export type Turn='slow'|'across'|'back'|'finish';
 export function canTurn(route:WorldRoute,m:number,id:string,others:readonly RouteFollowerObstacle[]){
@@ -33,7 +34,7 @@ export function advanceTurn(a:WorldGroundActor,route:WorldRoute){
   if(a.turn==='back'&&road.lateral<-1.55)a.turn='finish';
   if(a.turn==='finish'&&angle<.28){
     a.direction=1;
-    a.laneOffsetM=twoWayLaneCentres(road.sample.width).ours.at(-1)!;
+    a.laneOffsetM=twoWayLaneCentres(road.sample.width,eastHasExtra(route,road.chainage)).ours.at(-1)!;
     delete a.turn;
   }
 }

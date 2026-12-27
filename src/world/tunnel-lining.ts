@@ -7,6 +7,7 @@
  * the terrain over the tunnel at least TUNNEL_COVER_M above the pavement, so the lining sits
  * inside the hillside. Lining faces have both windings, so they collide from either side.
  */
+import { rogersShedCorridor } from './route-sections';
 import { UNDIVIDED_SHOULDER_M } from './carriageway';
 
 export const TUNNEL_WALL_M = 4.6;
@@ -24,7 +25,7 @@ const ARCH_SEGMENTS = 8;
  * builder closes the terrain over exactly those stations). Covered stretches of divided highway
  * have a bore for each direction instead (highway-structures.ts). */
 const spansByRoute = new WeakMap<object, Array<[number, number]>>();
-export function tunnelSpans(route: { points: ReadonlyArray<{ chainage: number; structure?: string }>; undividedAt?: (chainage: number) => boolean; undivided?: boolean }): ReadonlyArray<readonly [number, number]> {
+export function tunnelSpans(route: { id?: string; points: ReadonlyArray<{ chainage: number; structure?: string }>; undividedAt?: (chainage: number) => boolean; undivided?: boolean }): ReadonlyArray<readonly [number, number]> {
   let spans = spansByRoute.get(route);
   if (!spans) {
     spans = [];
@@ -32,7 +33,9 @@ export function tunnelSpans(route: { points: ReadonlyArray<{ chainage: number; s
     for (const p of route.points) {
       if (p.structure === 'tunnel') { if (open) open[1] = p.chainage; else spans.push(open = [p.chainage, p.chainage]); } else open = undefined;
     }
-    if (route.undivided) spans = spans.filter(([a, b]) => route.undividedAt!((a + b) / 2));
+    // One open lining encloses the split approaches under each snowshed.
+    if (route.undivided) spans = spans.filter(([a, b]) => route.undividedAt!((a + b) / 2) ||
+      (!!route.id && rogersShedCorridor(route.id, (a+b)/2)));
     spansByRoute.set(route, spans);
   }
   return spans;

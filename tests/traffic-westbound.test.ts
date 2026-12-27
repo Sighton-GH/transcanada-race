@@ -1,0 +1,115 @@
+import { readFileSync } from 'node:fs';
+import { expect, it } from 'vitest';
+import { Coaster, levelBeside, trafficProjection, trafficRoad, trafficSection } from '../src/ai/far-traffic';
+import { PhysicalAgentCoordinator, routeFollowingControl } from '../src/ai/physical-agents';
+import { DEFAULT_TRAFFIC_LANES, trySpawnTraffic } from '../src/ai/traffic';
+import { WorldActorManager, validateWorldActors } from '../src/ai/world-actors';
+import type { PhysicsWorld } from '../src/app/physics-world';
+import { createCampaign } from '../src/race/campaign';
+import { createVehicleState, getVehicleDefinition } from '../src/vehicles';
+import { migrateCanyonReplay, migrateCanyonSave } from '../src/world/canyon-migration';
+import { easeCentreline } from '../src/world/centreline-easing';
+import { JOIN_TURN_M } from '../src/world/route-sections';
+import type { ReplayData } from '../src/race/replay';
+import { carriagewayLayout, crossSection, oppositeCarriageway } from '../src/world/carriageway';
+import { carriagewayEdge } from '../src/world/interchanges';
+import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
+import { easeCorridor, WorldRoute, type RoutePackage } from '../src/world/route';
+import { westboundAt } from '../src/world/westbound';
+
+const root = 'assets/geodata/hwy1-golden-banff/world/';
+const file = JSON.parse(readFileSync(root + 'route-manifest.json', 'utf8')).route.url.split('/').pop();
+const data: RoutePackage = JSON.parse(readFileSync(root + file, 'utf8'));
+const source = new WorldRoute(data);
+easeCorridor(data);
+const route = new WorldRoute(data, source);
+const level = (h: number) => ({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) });
+
+it('keeps oncoming vehicles in their own slow lane, with its heading and elevation, through physics handoffs', () => {
+  // At the wide split by Banff, a third westbound lane opens independently of the eastbound lanes.
+  const s = 121844, east = route.sample(s), west = westboundAt(route, s)!;
+  expect(west.centreM).toBeLessThan(-100);
+  expect(west.width).toBeGreaterThan(east.width);
+  expect(trafficRoad(route, s, 1)).toEqual(east);
+  const road = trafficRoad(route, s, -1), section = trafficSection(route, s, east.width);
+  const slow = carriagewayLayout(west.width).laneCentresM[0]!, offset = section.centreM - slow;
+  expect(Math.abs(offset)).toBeLessThan(40);
+  const state = createVehicleState('traffic-sedan', {
+    x: west.x - Math.cos(west.heading) * slow,
+    y: west.y + .65 - .02 * slow,
+    z: west.z + Math.sin(west.heading) * slow,
+  });
+  state.speedMps = 25;
+  state.heading = west.heading + Math.PI;
+  expect(road.y + levelBeside(route, s, offset, road.heading, road.width, -1) + .65).toBeCloseTo(state.position.y, 5);
+  const at = trafficProjection(route, state, s + 2, 60, -1);
+  expect(at.chainage).toBeCloseTo(s, 2);
+  expect(at.lateral).toBeCloseTo(offset, 2);
+  const control = routeFollowingControl(state, route, {
+    progressM: s, direction: -1, targetSpeedMps: 26, laneOffsetM: offset,
+    laneLimitsM: [section.pavedOuterM + 1, section.pavedInnerM - 1], endM: route.length,
+  });
+  expect(control.laneErrorM).toBeCloseTo(0, 3);
+  const car = new Coaster(state, route, s, -1, 0, level);
+  let end = s;
+  for (let i = 0; i < 120; i++) end = car.move(state, offset, 1 / 120);
+  expect(end).toBeLessThan(s - 15);
+  const there = westboundAt(route, end)!;
+  expect(state.position.x).toBeCloseTo(there.x - Math.cos(there.heading) * slow, 3);
+  expect(state.position.z).toBeCloseTo(there.z + Math.sin(there.heading) * slow, 3);
+  expect(state.position.y).toBeCloseTo(there.y + .65 - .02 * slow, 3);
+});
+
+it('ties the outside edge of a crossing to westbound pavement, with the original frames beyond the pilot', () => {
+  const s = 121844, west = westboundAt(route, s)!, edge = carriagewayEdge(route, s, 'against');
+  const section = crossSection(west.width);
+  expect(edge.line).toBeCloseTo(west.centreM - section.rightEdgeM, 2);
+  expect(edge.height).toBeCloseTo(west.y + ROAD_SURFACE_RISE_M - .02 * section.pavedRightM, 2);
+  for (const outside of [75000, 129000]) expect(trafficRoad(route, outside, -1)).toEqual(route.sample(outside));
+});
+
+it('spawns an oncoming civilian with a valid persistent lane and the measured separation from the race road', () => {
+  const s = 121844, west = westboundAt(route, s)!;
+  const campaign = createCampaign({ carId: 'atlas-v16', mode: 'free-drive' });
+  const physics = { state: createVehicleState('atlas-v16', route.sample(s)), maxAgents: 31, getAgent: () => undefined };
+  const coordinator = new PhysicalAgentCoordinator(physics as unknown as PhysicsWorld, route);
+  const manager = new WorldActorManager(coordinator, route);
+  const routeMetadata = { id: route.id, hash: 'test', lengthM: route.length, availableLengthM: route.length, complete: true };
+  trySpawnTraffic(campaign.traffic, DEFAULT_TRAFFIC_LANES[1]!, s, { playerProgressM: s, routeLengthM: route.length, availableLengthM: route.length });
+  manager.openRoad(campaign, { routeMetadata, playerProgressM: s, elapsedS: 0 });
+  validateWorldActors(campaign.worldActors);
+  const actor = campaign.worldActors!.ground[0]!, state = actor.vehicle;
+  expect(actor.direction).toBe(-1);
+  expect(actor.laneLimitsM![0]).toBeLessThan(actor.laneOffsetM);
+  expect(actor.laneLimitsM![1]).toBeGreaterThan(actor.laneOffsetM);
+  const slow = carriagewayLayout(west.width).laneCentresM[0]!;
+  expect(state.position.x).toBeCloseTo(west.x - Math.cos(west.heading) * slow, 4);
+  expect(state.position.z).toBeCloseTo(west.z + Math.sin(west.heading) * slow, 4);
+  expect(state.position.y).toBeCloseTo(west.y + ROAD_SURFACE_RISE_M - .02 * slow + getVehicleDefinition(state.definitionId).cogHeightM, 4);
+});
+
+it('moves legacy traffic and recorded patrols from the former mirrored road only once', () => {
+  const s = 121844, west = westboundAt(route, s)!;
+  const { points } = easeCentreline(source.data.points, source.data.origin, { denseStartM: JOIN_TURN_M + 10 });
+  const old = new WorldRoute({ ...source.data, points, eased: true }).sample(s);
+  const lane = oppositeCarriageway(old.width).centreM - carriagewayLayout(old.width).laneCentresM[0]!;
+  const position = { x: old.x + Math.cos(old.heading) * lane, z: old.z - Math.sin(old.heading) * lane, y: old.y + .5 };
+  const car = { ...position, heading: old.heading + Math.PI, id: 'police-1', actorKind: 'police' };
+  const replay = { frames: [{ progressM: s, vehicles: [car] }] } as ReplayData;
+  const campaign = createCampaign({ carId: 'atlas-v16', mode: 'free-drive' });
+  campaign.progressM = s;
+  const vehicle = createVehicleState('atlas-v16', route.sample(s));
+  const save = { schemaVersion: 1 as const, releaseId: 'legacy', datasetId: route.id, routeHash: 'test',
+    vehicle, campaign, settingsRef: 'settings:v1', globalPosition: route.frame.toGlobal(vehicle.position) };
+  const traffic = createVehicleState('traffic-sedan', position);
+  const actor = { vehicle: traffic, progressM: s, direction: -1, laneOffsetM: lane };
+  campaign.worldActors = { ground: [actor] } as typeof campaign.worldActors;
+  for (let i = 0; i < 2; i++) {
+    migrateCanyonSave(route, save);
+    migrateCanyonReplay(route, replay);
+    expect(Math.hypot(car.x - west.x, car.z - west.z)).toBeCloseTo(carriagewayLayout(west.width).laneCentresM[0]!, 1);
+    expect(traffic.position.x).toBeCloseTo(car.x, 3);
+    expect(traffic.position.z).toBeCloseTo(car.z, 3);
+    expect(actor.laneOffsetM).toBeCloseTo(oppositeCarriageway(west.width).centreM - carriagewayLayout(west.width).laneCentresM[0]!, 2);
+  }
+});

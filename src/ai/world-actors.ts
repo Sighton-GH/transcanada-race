@@ -2,6 +2,7 @@ import {canTurn,advanceTurn} from './turnaround';
 import { pullOver, measuredSpeed, speedMarginKmh, policeMarker, speedCheckOffset } from './speed-check';
 import { DrivingEvents } from './driving-events';
 import { beginChase, DRIVING, giveUp, patrolIntervalM, reaction, type Chase } from './patrol';
+import { eastHasExtra } from '../world/lane-survey';
 import { QueryFilterFlags, Ray } from '@dimforge/rapier3d-compat';
 import type { CampaignState, RouteMetadata } from '../race/types';
 import { hasPolice } from '../race/game-mode';
@@ -9,16 +10,16 @@ import type { ReplayAircraft, ReplayVehicle } from '../race/replay';
 import type { Vec3, VehicleState } from '../vehicles';
 import { createVehicleState, getVehicleDefinition, stepVehicle, validateVehicleState, VEHICLE_FIXED_DT } from '../vehicles';
 import type { WorldRoute } from '../world/route';
+import { westboundProfile } from '../world/westbound';
 import { levelAcross } from '../world/race-vertical';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import { clamp, nextRandom } from '../race/random';
 import { PhysicalAgentCoordinator, plausibleProgressStep, routeFollowingControl } from './physical-agents';
 import { CLOSURE_DRIVING, type ClosureRoadUser, type LaneClosures } from './lane-closures';
 import type { PhysicalAgentContext, PhysicalRouteActor, RouteFollowerObstacle } from './physical-agents';
-import { Coaster, crossesOver, levelBeside } from './far-traffic';
+import { Coaster, crossesOver, levelBeside, trafficProjection, trafficRoad, trafficSection, twoWayGraph } from './far-traffic';
 import { DEFAULT_TRAFFIC_LANES, isDividedLaneGraph, drawingApart, hasLeft, retireTrafficAgent } from './traffic';
 import { carriagewayLayout, crossSection, twoWayLaneCentres, undividedSection } from '../world/carriageway';
-import { oppositeAt } from '../world/medians';
 import type { TrafficAgent, TrafficLane } from './traffic';
 import { createHelicopter, HELICOPTER_LIMITS, stepHelicopter } from './helicopter';
 import type { HelicopterState } from './helicopter';
@@ -190,23 +191,25 @@ export class WorldActorManager {
     if (isDividedLaneGraph(this.lanes(metadata))) {
       // Lanes are counted from the right (slow) lane of their own carriageway. The other
       // direction's carriageway is the mirror image of this one across the median barrier.
-      const width = this.route.sample(progressM).width, layout = carriagewayLayout(width);
+      const width = trafficRoad(this.route, progressM, lane.direction).width, layout = carriagewayLayout(width);
       const centre = layout.laneCentresM[Math.min(layout.lanes - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
       if (lane.carriageway !== 'opposite') return centre;
       // The divided road to Hope narrows into a two-way one: its other direction drifts in from its own side of that road.
-      const across = oppositeAt(this.route, progressM, width).centreM - centre, share = this.route.dividedShare(progressM);
+      const across = trafficSection(this.route, progressM, width).centreM - centre, share = this.route.dividedShare(progressM);
       if (share >= 1) return across;
-      const theirs = twoWayLaneCentres(width).theirs, at = theirs[Math.min(theirs.length - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
+      const theirs = twoWayLaneCentres(width, eastHasExtra(this.route, progressM)).theirs, at = theirs[Math.min(theirs.length - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!;
       return at + (across - at) * share;
     }
-    if (this.route.twoWayAt(progressM)) {
+    if (twoWayGraph(this.route, progressM)) {
       // Two-way undivided road: each direction keeps to its own side of the centre line.
-      const two = twoWayLaneCentres(this.route.sample(progressM).width), side = lane.direction > 0 ? two.ours : two.theirs;
-      const at = side[Math.min(side.length - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!, share = lane.direction > 0 ? 0 : this.route.dividedShare(progressM);
+      const two = twoWayLaneCentres(this.route.sample(progressM).width, eastHasExtra(this.route, progressM)), side = lane.direction > 0 ? two.ours : two.theirs;
+      const at = side[Math.min(side.length - 1, Math.max(0, peers.findIndex(item => item.id === lane.id)))]!, share = this.route.dividedShare(progressM);
       if (share <= 0) return at;
       // Where this road is divided for a while, traffic the other way has a carriageway of its own beyond the median.
-      const width = this.route.sample(progressM).width, layout = carriagewayLayout(width);
-      return at + (oppositeAt(this.route, progressM, width).centreM - layout.laneCentresM[0]! - at) * share;
+      const width = trafficRoad(this.route, progressM, lane.direction).width, layout = carriagewayLayout(width);
+      const slow = layout.laneCentresM[0]!;
+      const goal = lane.direction > 0 ? slow : trafficSection(this.route, progressM, width).centreM - slow;
+      return at + (goal - at) * share;
     }
     const halfWidth = this.route.sample(progressM).width * .5;
     return lane.direction * Math.min(halfWidth - .3, (Math.max(0, peers.findIndex(item=>item.id===lane.id)) + .5) * Math.min(lane.widthM, halfWidth / Math.max(1,peers.length)));
@@ -214,13 +217,13 @@ export class WorldActorManager {
   /** Lateral range of a lane target: the other carriageway's lanes, or this carriageway plus its outside paved shoulder for a responding unit. */
   private laneLimits(lane: TrafficLane | undefined, progressM: number, widthM: number, shoulder = false): [number, number] | undefined {
     const width = this.route.sample(progressM).width;
-    if (lane?.carriageway === 'opposite') { const o = oppositeAt(this.route, progressM, width); // Where that carriageway drifts in, so do its limits; there is no median to keep off there.
-      const share = this.route.twoWayAt(progressM) ? 1 : this.route.dividedShare(progressM), slip = share < 1 ? (o.pavedInnerM - twoWayLaneCentres(width).centreLineM) * (1 - share) : 0;
+    if (lane?.carriageway === 'opposite') { const o = trafficSection(this.route, progressM, width); // Where that carriageway drifts in, so do its limits; there is no median to keep off there.
+      const share = twoWayGraph(this.route, progressM) ? 1 : this.route.dividedShare(progressM), slip = share < 1 ? (o.pavedInnerM - twoWayLaneCentres(width, eastHasExtra(this.route, progressM)).centreLineM) * (1 - share) : 0;
       return [o.pavedOuterM - slip + widthM / 2 + .3, o.pavedInnerM - slip - widthM / 2 - .3]; }
     if (!shoulder) return undefined;
     if (this.route.twoWayAt(progressM)) {
       // This side of the centre line and its paved shoulder: a responding unit never takes the opposing lane.
-      const two = twoWayLaneCentres(width);
+      const two = twoWayLaneCentres(width, eastHasExtra(this.route, progressM));
       return [two.centreLineM + widthM / 2 + .2, undividedSection(width).pavedRightM - widthM / 2 - .3];
     }
     const c = crossSection(width);
@@ -231,12 +234,12 @@ export class WorldActorManager {
     return lane.carriageway !== 'opposite' || [0, 60, 120].every(d => this.route.hasOppositeCarriageway(clamp(progressM + d * lane.direction, 0, this.route.length)));
   }
   private createGround(state: WorldActorsState, model: WorldActorModel, id: string, lane: TrafficLane, progressM: number, metadata: RouteMetadata, speedMps: number, traffic?: TrafficAgent, parkedOffsetM?: number): WorldGroundActor | null {
-    const def = getVehicleDefinition(MODEL_IDS[model]), sample = this.route.sample(progressM), offset = parkedOffsetM ?? this.laneOffset(lane,metadata,progressM);
-    const share = lane.direction > 0 || !this.route.twoWayAt(progressM) ? 0 : this.route.dividedShare(progressM);
+    const def = getVehicleDefinition(MODEL_IDS[model]), sample = trafficRoad(this.route, progressM, lane.direction), offset = parkedOffsetM ?? this.laneOffset(lane,metadata,progressM);
+    const share = lane.direction > 0 || !twoWayGraph(this.route, progressM) ? 0 : this.route.dividedShare(progressM);
     // Not half-way across to its own carriageway.
     const fits = parkedOffsetM !== undefined ? true : share > 0 ? share === 1 && this.route.hasOppositeCarriageway(progressM) : lane.carriageway === 'opposite' ? this.laneAvailable(lane, progressM) : Math.abs(offset) + def.widthM * .5 + .1 <= sample.width * .5;
     if (!fits || lane.carriageway !== 'opposite' && metadata.laneClosures?.covers(progressM, 330) || progressM < def.lengthM || progressM > this.route.length - def.lengthM || state.ground.length >= MAX_GROUND) return null;
-    const vehicle = createVehicleState(def, { x: sample.x + Math.cos(sample.heading) * offset, y: sample.y + ROAD_SURFACE_RISE_M + def.cogHeightM + levelBeside(this.route, progressM, offset, sample.heading, sample.width), z: sample.z - Math.sin(sample.heading) * offset });
+    const vehicle = createVehicleState(def, { x: sample.x + Math.cos(sample.heading) * offset, y: sample.y + ROAD_SURFACE_RISE_M + def.cogHeightM + levelBeside(this.route, progressM, offset, sample.heading, sample.width, lane.direction), z: sample.z - Math.sin(sample.heading) * offset });
     vehicle.heading = angle(sample.heading + (lane.direction < 0 ? Math.PI : 0));vehicle.rotation = roadRotation(vehicle.heading, sample.grade * lane.direction);
     vehicle.speedMps = Math.max(0,Math.min(speedMps,def.stockTopSpeedMps));
     const idealGear = def.gearRatios.findIndex(ratio => vehicle.speedMps / def.wheelRadiusM * ratio * def.finalDrive * 60 / (2 * Math.PI) < def.redlineRpm * .8);
@@ -248,7 +251,7 @@ export class WorldActorManager {
     const actor: WorldGroundActor = { id,kind:police?'police':'civilian',model,vehicle,progressM,lane:lane.id,laneOffsetM:offset,direction:lane.direction,targetSpeedMps:traffic?.desiredSpeedMps??lane.speedLimitMps,
       initialTargetSpeedMps:traffic?.desiredSpeedMps??lane.speedLimitMps,active:true,headwayS:police?1.25:1.8,maxAccelerationMps2:traffic?.maxAccelerationMps2??2.5,transportFarPose:false,
       status:police?'patrolling':'cruising',bornS:state.elapsedS,emergencyLights:false,lightPhaseS:0,damageRecorded:traffic?.damage??0,lastImpactS:0,history:[],
-      ...(lane.carriageway==='opposite'?{laneLimitsM:this.laneLimits(lane,progressM,def.widthM)}:{}), ...(parkedOffsetM!==undefined?{parked:true,...(unitHash(id+state.rng)<.45?{boardingS:1.8}:{})}:{}) };
+      ...(lane.carriageway==='opposite'||share>0?{laneLimitsM:this.laneLimits({...lane,carriageway:'opposite'},progressM,def.widthM)}:{}), ...(parkedOffsetM!==undefined?{parked:true,...(unitHash(id+state.rng)<.45?{boardingS:1.8}:{})}:{}) };
     const player = this.coordinator.physics.state;
     const overlaps = (other:VehicleState) => { const d=getVehicleDefinition(other.definitionId);return distance(vehicle.position,other.position)<Math.hypot(def.lengthM,def.widthM)*.5+Math.hypot(d.lengthM,d.widthM)*.5+1; };
     if (parkedOffsetM === undefined && this.coordinator.obstacles.some(other => runsInto(other, { progressM, laneOffsetM: offset, speedMps: vehicle.speedMps * lane.direction }))) { state.rejectedSpawns++; return null; }
@@ -292,7 +295,7 @@ export class WorldActorManager {
     state.nextDispatchS=state.elapsedS+(called?timing.nextS*guided*Math.max(1,patrolIntervalM(context.playerProgressM)/8000):1);
     const pick=random(state),park=random(state)<.5,responders=police.filter(actor=>actor.status==='responding');
     const model=responseModel({called:called&&level!=='relaxed',quarryMps:speed,heat:level==='relentless'?100:campaign.pursuit.heat,roadGrip:context.environment?.grip??1,riders:responders.filter(actor=>actor.model==='police-motorcycle').length,units:requested,pick,kind:called?random(state):1});
-    // On a divided highway every unit uses this carriageway. Ambient patrols, and responses to a
+    // On a divided highway responders use this carriageway. Ambient patrols, and responses to a
     // player faster than a patrol car, enter ahead and are caught up with; others close from behind.
     const lanes=this.lanes(context.routeMetadata),divided=isDividedLaneGraph(lanes),def=getVehicleDefinition(MODEL_IDS[model]);
     // Nobody can see the player: more units only help further along the road, where the player was heading.
@@ -303,8 +306,10 @@ export class WorldActorManager {
     for(const offset of offsets){
       const progress=context.playerProgressM+offset;if(progress<20||progress>Math.min(this.route.length,context.routeMetadata.availableLengthM)-20)continue;
       // Called units join the player's own direction; an ambient patrol on a two-way road may be oncoming.
-      const lane=divided?lanes.filter(item=>item.direction===1).sort((a,b)=>a.id-b.id)[0]:lanes.find(item=>item.direction===(offset<0||called&&this.route.twoWayAt(progress)||!this.route.undividedAt(progress)?1:-1));if(!lane)continue;
-      const point=this.route.sample(progress);if(distance(point,this.coordinator.physics.state.position)<this.options.visibleRadiusM+100)continue;
+      // A patrol can also approach on the surveyed westbound road.
+      const oncoming=offset>0&&!(called&&this.route.twoWayAt(progress))&&(this.route.undividedAt(progress)||!called&&westboundProfile(this.route.id,progress));
+      const lane=divided?lanes.filter(item=>item.direction===1).sort((a,b)=>a.id-b.id)[0]:lanes.find(item=>item.direction===(oncoming?-1:1));if(!lane)continue;
+      const point=trafficRoad(this.route,progress,lane.direction);if(distance(point,this.coordinator.physics.state.position)<this.options.visibleRadiusM+100)continue;
       const spot=park&&!called&&lane.direction===1&&offset>0&&!context.routeMetadata.laneClosures?.covers(progress,180)?speedCheckOffset(this.route,progress,def.widthM):undefined;
       const actor=this.createGround(state,model,`police-${state.serial+1}`,lane,progress,context.routeMetadata,spot!==undefined?0:called?this.arrivalMps(progress,offset,speed,lane.speedLimitMps,def.stockTopSpeedMps):lane.speedLimitMps,undefined,spot);
       if(actor){if(!called)state.patrolDueM=context.playerProgressM+patrolIntervalM(progress)*(.7+.6*random(state));state.serial++;actor.targetSpeedMps=spot===undefined?actor.initialTargetSpeedMps:0;actor.status=called?'responding':'patrolling';actor.emergencyLights=called;return;}
@@ -400,7 +405,7 @@ export class WorldActorManager {
         if(actor.emergencyLights&&actor.parked){delete actor.parked;actor.pullingOut=true;}
         const rival=actor.quarryId===undefined?undefined:this.otherDriver(campaign,state,actor.quarryId);
         if(actor.status==='responding'&&actor.direction>0)this.pursue(actor,state,rival?{id:rival.id,progressM:rival.progressM,lateralM:this.coordinator.obstacles.find(item=>item.id===rival.id)?.laneOffsetM??0,speedMps:Math.max(0,rival.speedMps),inSight:true}:player,rival?{role:'tail',rank:0}:roles.get(actor.id)??{role:'support',rank:2},separation,closures);
-        else this.patrol(actor,closures,snapshot);
+        else this.patrol(actor,closures,snapshot,context.routeMetadata);
         if(campaign.pursuit.stage==='caught')actor.targetSpeedMps=0;
       }
       // Ordinary traffic looks at its lane thirty times a second, a quarter of the cars at each step.
@@ -410,10 +415,10 @@ export class WorldActorManager {
         // The player has come from a divided highway onto a two-way road, or back: the lanes are other ones now. A car on
         // the new kind of road takes its direction's lane there; one still on the old kind drives on as it was.
         lane=this.lanes(context.routeMetadata).find(item=>item.direction===actor.direction&&item.carriageway!=='opposite');
-        if(!lane||divided===this.route.twoWayAt(actor.progressM))continue;
+        if(!lane||divided===twoWayGraph(this.route, actor.progressM))continue;
         actor.lane=lane.id;
       }
-      if((divided||this.route.twoWayAt(actor.progressM))&&actor.kind==='civilian'){
+      if((divided||twoWayGraph(this.route, actor.progressM))&&actor.kind==='civilian'){
         // Keep to the same lane through tapers, where the carriageway width (and the other carriageway's position) changes.
         const def=getVehicleDefinition(actor.vehicle.definitionId),ahead=clamp(actor.progressM+actor.direction*25,0,this.route.length);
         // Realistic lane use on a divided highway: pass a slower vehicle on the left when the lane is clear, move back
@@ -469,7 +474,7 @@ export class WorldActorManager {
       if(this.registered.has(traffic.id))continue;
       const lane=this.lanes(context.routeMetadata).find(item=>item.id===traffic.lane&&item.direction===traffic.direction);if(!lane||!this.laneAvailable(lane,traffic.progressM))continue;
       // Later traffic is converted once, out of view. Existing saved world actors never reconstruct their pose.
-      if(!opening&&distance(this.route.sample(traffic.progressM),this.coordinator.physics.state.position)<this.options.visibleRadiusM+50)continue;
+      if(!opening&&distance(trafficRoad(this.route,traffic.progressM,lane.direction),this.coordinator.physics.state.position)<this.options.visibleRadiusM+50)continue;
       this.createGround(state,traffic.kind,traffic.id,lane,traffic.progressM,context.routeMetadata,traffic.speedMps,traffic);
     }
   }
@@ -477,7 +482,7 @@ export class WorldActorManager {
    * chooses a lane and a speed request; the shared tyre model, its own power and grip decide what it achieves. */
   private pursue(actor:WorldGroundActor,state:WorldActorsState,quarry:Quarry,part:{role:PoliceRole;rank:number},separationM:number,closures?:LaneClosures):void{
     const def=getVehicleDefinition(actor.vehicle.definitionId),speed=Math.max(0,actor.vehicle.speedMps),gap=quarry.progressM-actor.progressM,rider=actor.model==='police-motorcycle';
-    const width=this.route.sample(actor.progressM).width,shared=closures?.sharedLaneM(actor.progressM,actor.laneOffsetM,true),centres=shared!==undefined?[shared]:this.route.twoWayAt(actor.progressM)?twoWayLaneCentres(width).ours:carriagewayLayout(width).laneCentresM;
+    const width=this.route.sample(actor.progressM).width,shared=closures?.sharedLaneM(actor.progressM,actor.laneOffsetM,true),centres=shared!==undefined?[shared]:this.route.twoWayAt(actor.progressM)?twoWayLaneCentres(width, eastHasExtra(this.route, actor.progressM)).ours:carriagewayLayout(width).laneCentresM;
     const obstacles=this.coordinator.obstacles,lateral=obstacles.find(item=>item.id===actor.id)?.laneOffsetM??actor.laneOffsetM;
     const quarryState=quarry.id==='player'?this.coordinator.physics.state:this.coordinator.states.get(quarry.id);
     const bumpers=(def.lengthM+(quarryState?getVehicleDefinition(quarryState.definitionId).lengthM:4.9))/2;
@@ -530,13 +535,22 @@ export class WorldActorManager {
     }
   }
   /** Ordinary driving for a unit with nothing to do: patrol pace in the slow lane, or standing on the shoulder. */
-  private patrol(actor:WorldGroundActor,closures:LaneClosures|undefined,snapshot:readonly RouteFollowerObstacle[]):void{
+  private patrol(actor:WorldGroundActor,closures:LaneClosures|undefined,snapshot:readonly RouteFollowerObstacle[],metadata:RouteMetadata):void{
     const def=getVehicleDefinition(actor.vehicle.definitionId),width=this.route.sample(actor.progressM).width,near=this.route.twoWayAt(actor.progressM);
     actor.headwayS=1.25;actor.maxAccelerationMps2=2.5;actor.maxThrottle=.75;for(const key of ['cornerGripFraction','cornerLimitG','brakeGripFraction','previewMaxM'] as const)delete actor[key];
     if(actor.parked||actor.boardingS){if(!actor.parked)delete actor.boardingS;actor.targetSpeedMps=0;actor.laneLimitsM=this.laneLimits(undefined,actor.progressM,def.widthM,true);return;}
     actor.targetSpeedMps=actor.initialTargetSpeedMps;
+    // A westbound patrol can enter a divided span after spawning on shared pavement.
+    if(actor.direction<0&&twoWayGraph(this.route,actor.progressM)){
+      const lane=this.lanes(metadata).find(item=>item.direction<0),ahead=Math.max(0,actor.progressM-25);
+      if(lane){
+        actor.laneOffsetM=this.laneOffset(lane,metadata,ahead);
+        actor.laneLimitsM=this.route.dividedShare(ahead)>0?this.laneLimits({...lane,carriageway:'opposite'},ahead,def.widthM):undefined;
+        return;
+      }
+    }
     if(actor.direction<0||!(near||this.route.hasOppositeCarriageway(actor.progressM))){delete actor.laneLimitsM;return;}
-    const centre=this.pastClosure(actor,near?twoWayLaneCentres(width).ours[0]!:carriagewayLayout(width).laneCentresM[0]!,closures,snapshot);
+    const centre=this.pastClosure(actor,near?twoWayLaneCentres(width, eastHasExtra(this.route, actor.progressM)).ours[0]!:carriagewayLayout(width).laneCentresM[0]!,closures,snapshot);
     actor.laneOffsetM=easeLateral(actor.laneOffsetM,centre,actor.vehicle.speedMps,VEHICLE_FIXED_DT);
     if(Math.abs(actor.laneOffsetM-centre)<.3||closures?.sharedLaneM(actor.progressM,actor.laneOffsetM)!==undefined)delete actor.laneLimitsM;else actor.laneLimitsM=this.laneLimits(undefined,actor.progressM,def.widthM,true);
   }
@@ -577,7 +591,7 @@ export class WorldActorManager {
   private giveWay(actor:WorldGroundActor,base:number,aheadM:number,widthM:number,sirens:readonly WorldGroundActor[]):void{
     const coming=sirens.some(unit=>{const notice=yieldNoticeM(actor.id,unit.vehicle.speedMps);const back=(actor.progressM-unit.progressM)*actor.direction;return unit.direction===actor.direction?back>-14&&back<notice:back<0&&back>-notice;});
     if(!coming&&!actor.yieldM){delete actor.yieldM;delete actor.laneLimitsM;actor.targetSpeedMps=actor.initialTargetSpeedMps;return;}
-    const width=this.route.sample(aheadM).width,twoWay=this.route.twoWayAt(actor.progressM),centres=twoWay?twoWayLaneCentres(width).ours:carriagewayLayout(width).laneCentresM;
+    const width=this.route.sample(aheadM).width,twoWay=this.route.twoWayAt(actor.progressM),centres=twoWay?twoWayLaneCentres(width, eastHasExtra(this.route, aheadM)).ours:carriagewayLayout(width).laneCentresM;
     // Works in the driver's own frame: positive is towards their right-hand edge.
     const side=actor.direction,edge=(twoWay?undividedSection(width):crossSection(width)).pavedRightM;
     const clearTo=(offset:number)=>!this.coordinator.obstacles.some(other=>other.id!==actor.id&&Math.abs(other.laneOffsetM-offset)<(other.widthM+widthM)/2+.4&&other.progressM-actor.progressM<16&&other.progressM-actor.progressM>-14-Math.max(0,other.speedMps-actor.vehicle.speedMps)*2.5);
@@ -693,20 +707,23 @@ export class WorldActorManager {
       if(!unseen)this.coasters.delete(actor.id);
       else if(actor.kind==='civilian'&&actor.status!=='disabled'&&!actor.vehicle.destroyed)this.coastUnseen(actor,obstacles,context,dt);
       else {
-        const vehicle=actor.vehicle,oldHeading=vehicle.heading,oldRoad=this.route.sample(actor.progressM),oldHeight=vehicle.position.y;
+        const vehicle=actor.vehicle,oldHeading=vehicle.heading,oldRoad=trafficRoad(this.route,actor.progressM,actor.direction),oldHeight=vehicle.position.y;
         const oldRotation=vehicle.rotation?{...vehicle.rotation}:roadRotation(vehicle.heading,oldRoad.grade*actor.direction);
         const unpromotedNear=distance(vehicle.position,this.coordinator.physics.state.position)<this.coordinator.options.promotionRadiusM&&!(actor.kind==='civilian'&&drawingApart(actor.progressM-context.playerProgressM,vehicle.speedMps*actor.direction-this.coordinator.physics.state.speedMps));
         const control=routeFollowingControl(vehicle,this.route,{progressM:actor.progressM,laneOffsetM:actor.laneOffsetM,direction:actor.direction,targetSpeedMps:actor.status==='disabled'||(unpromotedNear&&!(actor.kind==='police'&&actor.status==='responding'))?0:actor.targetSpeedMps,endM:Math.min(this.route.length,context.routeMetadata.availableLengthM),through:actor.kind==='civilian',headwayS:actor.headwayS,stopM:actor.stopM,maxAccelerationMps2:actor.maxAccelerationMps2,maxThrottle:actor.maxThrottle,laneLimitsM:actor.laneLimitsM,cornerGripFraction:actor.cornerGripFraction,cornerLimitG:actor.cornerLimitG,brakeGripFraction:actor.brakeGripFraction,previewMaxM:actor.previewMaxM,grip:context.environment?.grip,obstacles:obstacles.filter(other=>other.id!==actor.id)});
         stepVehicle(vehicle,{...control.input,nitro:false},{...context.environment,gradeRad:Math.atan(oldRoad.grade*actor.direction)},dt);
-        const projected=this.route.project(vehicle.position.x,vehicle.position.z,actor.progressM,Math.max(60,Math.abs(vehicle.speedMps))).chainage;
+        const projected=trafficProjection(this.route,vehicle,actor.progressM,Math.max(60,Math.abs(vehicle.speedMps)),actor.direction).chainage;
         const plausible=plausibleProgressStep(this.route,previous,Math.abs(actor.laneOffsetM)+1,vehicle.speedMps,dt);
         actor.progressM=Math.abs(projected-previous)<=plausible?projected:previous;
-        const newRoad=this.route.sample(actor.progressM),gradeChange=Math.atan(newRoad.grade*actor.direction)-Math.atan(oldRoad.grade*actor.direction);
+        const newRoad=trafficRoad(this.route,actor.progressM,actor.direction),gradeChange=Math.atan(newRoad.grade*actor.direction)-Math.atan(oldRoad.grade*actor.direction);
         // Far motion is constrained to the continuous source road profile. Move
         // by the actual road-height delta, retaining the exact migrated clearance
         // offset; do not snap to a stock chassis height or alter an unseen X/Z pose.
         // Level ground beside the road rises or falls with the road's direction, as the frame leans.
-        if(actor.progressM===projected)vehicle.position.y=oldHeight+newRoad.y-oldRoad.y+actor.laneOffsetM*(levelAcross(this.route,actor.progressM,newRoad.heading)-levelAcross(this.route,actor.progressM,oldRoad.heading));
+        if(actor.progressM===projected&&actor.direction<0){
+          const beside=(s:number,road:typeof oldRoad)=>road.y+levelBeside(this.route,s,actor.laneOffsetM,road.heading,road.width,-1);
+          vehicle.position.y=oldHeight+beside(projected,newRoad)-beside(previous,oldRoad);
+        }else if(actor.progressM===projected)vehicle.position.y=oldHeight+newRoad.y-oldRoad.y+actor.laneOffsetM*(levelAcross(this.route,actor.progressM,newRoad.heading)-levelAcross(this.route,actor.progressM,oldRoad.heading));
         vehicle.rotation=gradeRotation(turnRotation(oldRotation,angle(vehicle.heading-oldHeading)),vehicle.heading,gradeChange);
         const q=vehicle.rotation,up={x:2*(q.x*q.y-q.w*q.z),y:1-2*(q.x*q.x+q.z*q.z),z:2*(q.y*q.z+q.w*q.x)},angular=vehicle.angularVelocity??{x:0,y:0,z:0},oldYaw=angular.x*up.x+angular.y*up.y+angular.z*up.z;
         vehicle.angularVelocity={x:angular.x+up.x*(vehicle.yawRate-oldYaw),y:angular.y+up.y*(vehicle.yawRate-oldYaw),z:angular.z+up.z*(vehicle.yawRate-oldYaw)};
@@ -737,7 +754,7 @@ export class WorldActorManager {
   /** Ordinary traffic out of sight moves along its lane, as it does in sight with nobody near (far-traffic.ts). */
   private coastUnseen(actor:WorldGroundActor,obstacles:readonly RouteFollowerObstacle[],context:PhysicalAgentContext,dt:number):void{
     const vehicle=actor.vehicle;let coaster=this.coasters.get(actor.id);
-    if(!coaster){const at=this.route.project(vehicle.position.x,vehicle.position.z,actor.progressM,60);this.coasters.set(actor.id,coaster=new Coaster(vehicle,this.route,at.chainage,actor.direction,context.elapsedS+(actor.id.charCodeAt(actor.id.length-1)%6)/30,roadRotation));}
+    if(!coaster){const at=trafficProjection(this.route,vehicle,actor.progressM,60,actor.direction);this.coasters.set(actor.id,coaster=new Coaster(vehicle,this.route,at.chainage,actor.direction,context.elapsedS+(actor.id.charCodeAt(actor.id.length-1)%6)/30,roadRotation));}
     coaster.look(vehicle,context.elapsedS,Math.min(actor.maxAccelerationMps2??1.5,2.5),()=>{
       const near=distance(vehicle.position,this.coordinator.physics.state.position)<this.coordinator.options.promotionRadiusM&&!drawingApart(actor.progressM-context.playerProgressM,vehicle.speedMps*actor.direction-this.coordinator.physics.state.speedMps);
       // Past roadworks it looks along the open lane it is on its way to, or it would never leave the cones that stopped it.

@@ -13,6 +13,7 @@ import { besideQueue, clearLane, openCarriageway, shoulderLine } from './scene-l
  * the car back on the road, as the reset key does. It stops for fuel or a charge at the modelled stations when it has
  * to, as a player would (autopilot-pit.ts); that stop uses the lanes and the rivals' route follower.
  */
+import { eastHasExtra } from '../world/lane-survey';
 import { CLOSURE_DRIVING, type LaneClosures } from './lane-closures';
 import { routeFollowingControl, type RouteFollowerControl, type RouteFollowerObstacle } from './physical-agents';
 import { FlatOutDriver, standing, type FlatOutStep } from './flat-out';
@@ -121,10 +122,10 @@ export interface AutopilotLane { offsetM: number; oncoming: boolean }
 export function autopilotLanes(route: WorldRoute, chainageM: number, divided: boolean): AutopilotLane[] {
   const width = route.sample(chainageM).width;
   if (route.undividedAt(chainageM)) {
-    const lanes = twoWayLaneCentres(width), own = lanes.ours.map(offsetM => ({ offsetM, oncoming: false })), passing = lanes.theirs.at(-1);
+    const lanes = twoWayLaneCentres(width, eastHasExtra(route, chainageM)), own = lanes.ours.map(offsetM => ({ offsetM, oncoming: false })), passing = lanes.theirs.at(-1);
     return passing === undefined ? own : [...own, { offsetM: passing, oncoming: true }];
   }
-  if (route.twoWayAt(chainageM) || divided) return carriagewayLayout(width).laneCentresM.map(offsetM => ({ offsetM, oncoming: false }));
+  if (route.twoWayAt(chainageM) || divided || route.hasOppositeCarriageway(chainageM)) return carriagewayLayout(width).laneCentresM.map(offsetM => ({ offsetM, oncoming: false }));
   return [{ offsetM: Math.min(2.2, width * .23), oncoming: false }];
 }
 
@@ -338,7 +339,7 @@ export class Autopilot {
 
     // Room beside the car for running wide in a bend: to the road edge (on a two-way road, the centre line unless it is
     // passing) or to the near side of a car alongside or close ahead in that space.
-    const goalM = goal, centre = route.undividedAt(context.progressM) && !lanes[lane.index]!.oncoming ? twoWayLaneCentres(here.width).centreLineM : null;
+    const goalM = goal, centre = route.undividedAt(context.progressM) && !lanes[lane.index]!.oncoming ? twoWayLaneCentres(here.width, eastHasExtra(route, context.progressM)).centreLineM : null;
     let leftM = centre ?? -here.width / 2, rightM = laneLimitsM ? section.pavedRightM : here.width / 2;
     for (const other of others) {
       const gap = other.progressM - context.progressM;
@@ -355,7 +356,7 @@ export class Autopilot {
     // Switched on among the cones, or pushed in there: out to the open lane, slowly and when it is free.
     const leave = closures?.leave({ id: 'player', progressM: context.progressM, laneOffsetM: lateral, widthM: def.widthM, lengthM: def.lengthM, speedMps: speed }, others, CLOSURE_DRIVING.standOffM);
     // Waiting its turn at a shared lane: in its own lane, so whoever comes through has room. Caught out while passing somebody, it stops early and creeps over.
-    const waiting = waitM !== undefined && waitM - context.progressM < 320 && route.twoWayAt(context.progressM), ownM = waiting ? twoWayLaneCentres(here.width).ours.reduce((best, m) => Math.abs(m - lateral) < Math.abs(best - lateral) ? m : best) : 0;
+    const waiting = waitM !== undefined && waitM - context.progressM < 320 && route.twoWayAt(context.progressM), ownM = waiting ? twoWayLaneCentres(here.width, eastHasExtra(route, context.progressM)).ours.reduce((best, m) => Math.abs(m - lateral) < Math.abs(best - lateral) ? m : best) : 0;
     const over = waiting && Math.abs(lateral - ownM) > 1, beside = over && others.some(o => o.standOffM === undefined && overlaps(o, ownM) && Math.abs(o.progressM - context.progressM) < halfLengths(o) + 2);
     const control = waiting && !leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: beside ? lateral : ownM, endM: context.endM, grip: context.grip, obstacles: others.filter(o => o.standOffM === undefined),
       targetSpeedMps: over && !beside && context.progressM < waitM ? Math.max(3, Math.min(sceneMps, Math.sqrt(10 * Math.max(0, waitM - 15 - context.progressM)))) : sceneMps })

@@ -15,6 +15,7 @@
  * sign in a gore stands in the painted nose of the ramp the game draws. Everything here is a pure
  * function of the route, so neighbouring streamed tiles agree on every sign.
  */
+import { eastHasExtra } from './lane-survey';
 import { atYard } from './fuel-stations';
 import { FINISH_LINE_M, ROAD_BEYOND_ROUTE_ID } from './road-beyond';
 import type { WorldRoute } from './route';
@@ -301,7 +302,7 @@ function deckSpans(route: WorldRoute): Array<readonly [number, number]> {
 export function section(route: WorldRoute, s: number) {
   const { width } = route.sample(s);
   if (route.undividedAt(s)) {
-    const c = undividedSection(width), lanes = twoWayLaneCentres(width);
+    const c = undividedSection(width), lanes = twoWayLaneCentres(width, eastHasExtra(route, s));
     return { divided: false, right: c.pavedRightM, left: c.pavedLeftM, laneLeft: lanes.centreLineM, laneRight: c.rightEdgeM, theirLeft: c.leftEdgeM, theirRight: lanes.centreLineM, median: null, lanes: lanes.ours.length };
   }
   const c = crossSection(width);
@@ -455,7 +456,9 @@ const spacingClass = (c: Candidate): keyof typeof SPACING_M => c.mount !== 'grou
 /** Every sign of one section of the highway, sorted by chainage. Routes without sign data carry none. */
 export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
   let signs = plansCache.get(route);
-  if (!signs) plansCache.set(route, signs = placeRoadSigns(route, signPlaces(route.id)));
+  // Precomputed offsets belong to the eased, surveyed carriageways. A
+  // stand-alone NRN corridor can have wider shoulders at the same station.
+  if (!signs) plansCache.set(route, signs = placeRoadSigns(route, route.data.eased ? signPlaces(route.id) : undefined));
   return signs;
 }
 /** Finding a free spot for each sign looks at every ramp of a section, so the places come from a file (scripts/road-places.mjs); `made` takes them down while they are worked out. */

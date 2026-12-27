@@ -10,6 +10,8 @@
 import { BARRIER_MEDIAN_GAP_M, oppositeCarriageway, type OppositeCarriageway } from './carriageway';
 import type { MedianSection, MedianSectionKind, RoadsideSection } from './corridor-spec';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { WEST } from './generated/westbound';
+import { westboundProfile } from './westbound';
 import { sectionChainage, sectionRouteIds } from './route-sections';
 
 export interface MedianProfile {
@@ -64,10 +66,17 @@ export function roadsideOpen(corridor: Corridor, chainage: number): boolean {
 /** Median of a route at a chainage (the default concrete barrier off the Hope drive). */
 // A joined race route (src/world/route-sections.ts) looks up the section under the chainage.
 export function medianAt(routeId: string, chainage: number): MedianProfile {
+  const west = westboundProfile(routeId, chainage);
+  if (west) {
+    const { gapM } = west;
+    return gapM < NARROW_MEDIAN_M ? { ...DEFAULT, gapM }
+      : { gapM, kind: 'grass', barrier: 'none', swaleDepthM: Math.min(MAX_SWALE_DEPTH_M, (gapM / 2 - .3) * SWALE_SLOPE) };
+  }
   const at = sectionChainage(routeId, chainage);
   return at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, at.chainage) : DEFAULT;
 }
 export function maximumMedianGap(routeId: string): number {
+  if (sectionRouteIds(routeId).includes(WEST.routeId)) return 150; // max surveyed centre spacing 146 m
   return sectionRouteIds(routeId).includes(HOPE_HIGHWAY_1_CORRIDOR.routeId) ? HOPE_MAX_MEDIAN_GAP_M : BARRIER_MEDIAN_GAP_M;
 }
 export function outsideOpenAt(routeId: string, chainage: number): boolean {
@@ -76,5 +85,5 @@ export function outsideOpenAt(routeId: string, chainage: number): boolean {
 }
 /** The other direction's carriageway of a route at a chainage, across that chainage's median. */
 export function oppositeAt(route: { readonly id: string }, chainage: number, widthM: number): OppositeCarriageway {
-  return oppositeCarriageway(widthM, medianAt(route.id, chainage).gapM);
+  return westboundProfile(route.id, chainage, widthM) ?? oppositeCarriageway(widthM, medianAt(route.id, chainage).gapM);
 }
