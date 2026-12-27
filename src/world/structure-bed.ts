@@ -1,3 +1,5 @@
+import {refine,type Bed} from './refine-ground';
+import {pack4} from '../trials/pack-4';
 import {SurfaceSampler,type IndexedSurface} from './surface-sampler';
 /** Reveal a concrete face at its true elevation. Never lower a deck or the
  * terrain far beneath it. Sample once per shared vertex before decimation. */
@@ -12,4 +14,12 @@ export function cutStructureBed(p:Float32Array,concrete:IndexedSurface){
     cuts++;
   }
   return cuts;
+}
+
+export function seatConcrete(tile:Bed,concrete:IndexedSurface){
+  if(pack4.review==='a'&&concrete.indices.length){
+    const slab=new SurfaceSampler([concrete],12);
+    refine(tile,4,(x,z,len)=>len>1&&slab.sampleHeight(x-tile.anchor.x,z-tile.anchor.z)!==undefined?.5:0,6000);
+  }
+  return cutStructureBed(tile.mesh.positions,concrete);
 }

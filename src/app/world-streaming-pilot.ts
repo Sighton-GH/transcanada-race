@@ -1,5 +1,5 @@
 import {measureWater} from '../world/water-outline';
-import {cutStructureBed} from "../world/structure-bed";
+import {seatConcrete} from "../world/structure-bed";
 import {junction} from "../world/junction";
 import { inlandWater, clearStructures } from './inland-water';
 import { pavedGround } from '../world/paved-ground';
@@ -378,7 +378,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   let structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
   if (extra?.structure.indices.length) structure = joinSurfaces(structure, extra.structure);
   if (structure.positions.length > 24000) structure = compactSurface(structure);
-  cutStructureBed(terrain.mesh.positions,structure);
+  seatConcrete(terrain,structure);
   const rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],

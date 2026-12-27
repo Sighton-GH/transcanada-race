@@ -305,7 +305,7 @@ function house(d: Draw) {
   const gabled = small || mobile || town || d.r(22) < (rects.length === 1 ? .62 : .4);
   rects.forEach((q, i) => {
     const gable = (gabled || i > 0 && d.r(23 + i) < .6) && q.hl > q.hw * .8, skin: Skin = d.r(24) < .25 && !small ? { clad: CLAD.board, tint: pickOf(WOOD, d.r(25)) } : wall;
-    d.pitched(q, eave, slope, rects.length>1 ? 0 : small || mobile ? .25 : .55, roof, trim, gable ? skin : null);
+    d.pitched(q, eave, pack4.review==='a'&&i?slope*(1-.07*i):slope, rects.length>1 ? 0 : small || mobile ? .25 : .55, roof, trim, gable ? skin : null);
   });
   // Whatever the rectangles leave over is closed at the eave.
   if (shape.fill < .985) d.main.cap(d.b.ring, triangulateFootprint(d.b.ring), eave + .02, d.anchor.x, d.anchor.z, roof.clad, roof.tint);
@@ -498,7 +498,7 @@ function church(d: Draw) {
   d.footing(null);
   const end = d.best(e => -Math.abs(e.length - 2 * shape.halfWidthM) + 3 * d.facing(e));
   for (const e of d.edges) d.wall(e, d.floor, eave, wall, e === end && e.length > 3 ? { layer: OPENING.door, lit: LIT.never, u0: 0, u1: Math.max(1, Math.round(e.length / 4)), v0: 0, v1: (eave - d.floor) / 2.9 } : e.length > 3 ? { ...d.bays(e, 3.6, OPENING.church, 1, LIT.rooms), v0: 0, v1: 1 } : undefined, 0, e.length, .85, .85);
-  const rects = coveringRectangles(d.b.ring, shape, 3); rects.forEach((q, i) => d.pitched(q, eave, slope, rects.length>1 ? 0 : .45, roof, TRIM_LIGHT, i ? null : wall));
+  const rects = coveringRectangles(d.b.ring, shape, 3); rects.forEach((q, i) => d.pitched(q, eave, pack4.review==='a'&&i?slope*(1-.07*i):slope, rects.length>1 ? 0 : .45, roof, TRIM_LIGHT, i ? null : wall));
   if (shape.fill < .985) d.main.cap(d.b.ring, triangulateFootprint(d.b.ring), eave, d.anchor.x, d.anchor.z, roof.clad, roof.tint);
   // A small belfry and spire near the entrance end.
   const body = rects[0]!, side = (end.nx * body.ux + end.nz * body.uz) >= 0 ? 1 : -1, l = side * Math.max(0, body.hl - 2.2), x = body.cx + body.ux * l - d.anchor.x, z = body.cz + body.uz * l - d.anchor.z, y = d.top + 1.6;

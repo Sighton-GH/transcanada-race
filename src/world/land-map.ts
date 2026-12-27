@@ -368,7 +368,7 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
   // A railway crosses water on its own bridge (land-rails.ts), not on a bed of stones.
   if (any) for (let k = 0; k < wet.length; k++) if (wet[k] && ballast[k]) detail[k * 4] = 0;
   if (any) for (let k = 0; k < wet.length; k++) detail[k * 4 + 1] = code(wet[k] ? away[k]! : -away[k]!);
-  if (size === 1) for (const cell of near) for (const line of cell.brooks) alongLine(line, x0, z0, dstep, dpx, line.half + range, (at, d) => { const v = code(line.half - d); if (v > detail[at * 4 + 1]!) detail[at * 4 + 1] = v; });
+  if (size === 1&&pack4.review==='now') for (const cell of near) for (const line of cell.brooks) alongLine(line, x0, z0, dstep, dpx, line.half + range, (at, d) => { const v = code(line.half - d); if (v > detail[at * 4 + 1]!) detail[at * 4 + 1] = v; });
   // Hide only brook paint inside the road formation. Preserve polygon water
   // under actual bridges, including the colour pass below.
   if(size===1)for(let k=2;k<highway.length;k+=2){
