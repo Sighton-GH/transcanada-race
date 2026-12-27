@@ -1,3 +1,4 @@
+import {advanceHitches} from "../vehicles/traffic-rigs";
 import {trials} from '../trials/pack-2';
 import type { VehicleState } from '../vehicles';
 import { getVehicleDefinition, GRAVITY } from '../vehicles';
@@ -241,6 +242,7 @@ export class Coaster {
     state.angularVelocity = { x: 0, y: state.yawRate, z: 0 };
     state.speedMps = v; state.lateralSpeedMps = 0; state.verticalSpeedMps = 0; state.accelerationMps2 = this.accelerationMps2; state.lateralAccelerationMps2 = 0;
     const def = getVehicleDefinition(state.definitionId), spin = v / def.wheelRadiusM;
+    advanceHitches(def,state,dt);
     // Fuel for the work of holding or gaining speed on this slope, by the same efficiencies as with full physics (dynamics.ts).
     const pull = Math.max(0, .5 * 1.225 * def.dragAreaM2 * v * v + def.massKg * (GRAVITY * (.012 + at.grade * this.direction) + this.accelerationMps2)), burnt = Math.min(state.fuelL, (pull * v / .91 / .32 / 34_000_000 + .00055) * dt);
     state.fuelL -= burnt; state.fuelUsedL += burnt;

@@ -14,12 +14,13 @@ export function captureVehiclePresentation(vehicle: VehicleState): ReplayVehicle
  */
 export function briefRecord(recorded: ReplayVehicle, vehicle: VehicleState): ReplayVehicle {
   const { wheels, ...parts } = vehicle.damage, whole = Object.values(parts).every(share => !share) && Object.values(wheels).every(share => !share);
-  const brief: ReplayVehicle = { ...recorded, braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; return brief;
+  const brief: ReplayVehicle = { ...recorded, ...(vehicle.hitches?{hitches:vehicle.hitches.slice()}:{}), braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; return brief;
 }
 
 /** Recorded state or deterministic legacy defaults; never the live paused car. */
 export function replayVehicleState(record: ReplayVehicle): VehicleState {
   const vehicle = createVehicleState(record.carId, { x: record.x, y: record.y, z: record.z });
+  if(record.hitches)vehicle.hitches=record.hitches.slice();
   vehicle.heading = record.heading; vehicle.speedMps = record.speedMps; vehicle.steeringAngleRad = record.steer;
   vehicle.damage.body = record.damage; if (record.paint) vehicle.cosmetics.paint = record.paint;
   if (record.presentation) {

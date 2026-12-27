@@ -184,6 +184,7 @@ export interface SupportTruckState {
   wheels?: number[]; yawRad?: number; rolledM?: number;
 }
 export interface VehicleState {
+  hitches?:number[];
   definitionId: string;
   position: Vec3;
   /** Present after authoritative 3D integration; retained by checkpoints. */

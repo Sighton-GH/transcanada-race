@@ -7,8 +7,8 @@ import { CarKit } from './car-kit';
 import { poseMotorcycle } from './police-motorcycle';
 import { type CarVisual, headlampGlow, signalGlow, poseWheels } from './car';
 
-export function poseRig(def: VehicleDefinition, carriers: TransformNode[], steer: number) {
-  for (const [i, p] of segments(def, steer).entries()) {
+export function poseRig(def: VehicleDefinition, carriers: TransformNode[], steer: number,hitches?:readonly number[]) {
+  for (const [i, p] of segments(def, steer,hitches).entries()) {
     const node = carriers[i]!;
     node.position.set(p.x, -def.cogHeightM, p.z);
     node.rotation.y = p.angle;
@@ -227,7 +227,7 @@ export function createRig(scene: Scene, def: VehicleDefinition, detail: number):
     update(state: VehicleState, brake = false) {
       if (bike) poseMotorcycle(def, carriers[0]!, wheels, state);
       else {
-        poseRig(def, carriers, state.steeringAngleRad);
+        poseRig(def, carriers, state.steeringAngleRad,state.hitches);
         poseWheels(def, wheels, state);
         for (const w of wheels) w.steer.position.y += def.cogHeightM;
       }

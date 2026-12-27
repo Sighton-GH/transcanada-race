@@ -6,7 +6,7 @@ import {cutWall} from '../world/wall-cut';
 import {strikeWall,clearWalls,onBreach,breach,type Surface} from "../world/roadside-damage";
 import {ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
 import {trials} from '../trials/pack-2';
-import {isRig,segments} from '../vehicles/traffic-rigs';
+import {isRig,segments,advanceHitches} from '../vehicles/traffic-rigs';
 import { patchGrip } from '../vehicles/contact-patch';
 import { immersion, WaterSheets } from './water-contact';
 import {hitByTree} from './tree-landing';
@@ -427,7 +427,7 @@ export class PhysicsWorld {
     const round = def.heightM * FLOOR_ROUND, runner = () => RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - round, round).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(FLOOR_GROUPS);
     // The ordinary suspension still carries one mass. A separate contact
     // box follows each coupled unit instead of a straight box across the bend.
-    const colliders = !player && isRig(def.id) ? segments(def,state.steeringAngleRad).map(part =>
+    const colliders = !player && isRig(def.id) ? segments(def,state.steeringAngleRad,state.hitches).map(part =>
       listen(RAPIER.ColliderDesc.cuboid(def.widthM*.49,def.heightM*.405,part.length*.5)
         .setTranslation(part.x,def.heightM*.585-def.cogHeightM,part.z)
         .setRotation({x:0,y:Math.sin(part.angle/2),z:0,w:Math.cos(part.angle/2)}).setCollisionGroups(CAR_GROUPS))) : [
@@ -726,7 +726,8 @@ export class PhysicsWorld {
       externalMotion: { position: add(p, this.origin), heading: Math.atan2(forward.x, forward.z), speedMps: localVelocity.z, lateralSpeedMps: localVelocity.x, yawRate: localAngular.y },
     }, dt);
     if (agent && isRig(def.id) && agent.colliders.length>1) {
-      for (const [i,part] of segments(def,state.steeringAngleRad).entries()) {
+      advanceHitches(def,state,dt);
+      for (const [i,part] of segments(def,state.steeringAngleRad,state.hitches).entries()) {
         const shape=agent.colliders[i]!;
         shape.setTranslationWrtParent({x:part.x,y:def.heightM*.585-def.cogHeightM,z:part.z});
         shape.setRotationWrtParent({x:0,y:Math.sin(part.angle/2),z:0,w:Math.cos(part.angle/2)});

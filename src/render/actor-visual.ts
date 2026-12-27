@@ -280,7 +280,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
    if(brake!==brakes){brakes=brake;tailLamps();}
    if(rider){poseMotorcycle(def,nodes[0]!,wheels,state);return;}
-   if(coupled)poseRig(def,nodes,state.steeringAngleRad);
+   if(coupled)poseRig(def,nodes,state.steeringAngleRad,state.hitches);
    poseWheels(def,wheels,state);
    if(coupled)for(const w of wheels)w.steer.position.y+=def.cogHeightM;
    if(!road){

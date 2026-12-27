@@ -88,7 +88,7 @@ export interface Segment {
  * unit starts exactly at the tail of the one ahead. The pivot nearest the
  * centre is offset to keep the combination centred over the lane. No separate
  * mass or reverse/jackknife dynamics. Steering is available in old replays. */
-export function segments(def: VehicleDefinition, steer: number): Segment[] {
+export function segments(def: VehicleDefinition, steer: number,joints?:readonly number[]): Segment[] {
   if (!isRig(def.id)) return [];
   const lengths = units[def.id],
     half = def.lengthM / 2;
@@ -99,7 +99,7 @@ export function segments(def: VehicleDefinition, steer: number): Segment[] {
     at = half;
   const parts: Segment[] = [];
   for (const length of lengths) {
-    const angle = (at - length / 2) * k,
+    const angle = joints?.[parts.length*2]??((at - length / 2) * k),
       dx = (Math.sin(angle) * length) / 2,
       dz = (Math.cos(angle) * length) / 2;
     parts.push({ x: x - dx, z: z - dz, angle, length });
@@ -111,4 +111,34 @@ export function segments(def: VehicleDefinition, steer: number): Segment[] {
   const shift = mid.x - mid.z * Math.tan(mid.angle);
   for (const p of parts) p.x -= shift;
   return parts;
+}
+
+import type {VehicleState} from './types';
+import {trials} from '../trials/pack-2';
+/** Articulated single-track model. Each trailing axle sees the velocity
+ * at the preceding drawbar. Tyre force and yaw inertia bound its response. */
+export function advanceHitches(def:VehicleDefinition,state:VehicleState,dt:number){
+ if(trials.haul==='now'||!isRig(def.id))return;
+ const sizes=units[def.id];
+ if(sizes.length<2)return;
+ const joints=state.hitches??=new Array(sizes.length*2).fill(0);
+ const speed=state.speedMps;
+ let prior=0,rate=state.yawRate;
+ joints[0]=0;joints[1]=rate;
+ for(let i=1;i<sizes.length;i++){
+  const k=i*2,reach=.78*sizes[i],mass=def.massKg*sizes[i]/def.lengthM;
+  const inertia=mass*reach*reach/3;
+  const delta=prior-joints[k];
+  const slip=speed*Math.sin(delta)-joints[k+1]*reach;
+  const force=Math.max(-mass*5,Math.min(mass*5,slip*mass*2));
+  const omega=joints[k+1]+dt*force*reach/inertia;
+  const limit=Math.min(.62,3.1/sizes[i]);
+  const angle=joints[k]+dt*(omega-state.yawRate);
+  joints[k]=Math.max(prior-limit,Math.min(prior+limit,angle));
+  joints[k+1]=angle===joints[k]?omega:rate;
+  prior=joints[k];rate=joints[k+1];
+ }
+}
+export function validHitches(value:unknown){
+ return value===undefined||Array.isArray(value)&&(value.length===4||value.length===6)&&value.every(n=>Number.isFinite(n)&&Math.abs(n)<100);
 }
