@@ -7,9 +7,9 @@ import type { WorldRoute } from './route';
 const steel: Rgb = [74, 81, 84],
   timber: Rgb = [140, 98, 62],
   cream: Rgb = [210, 207, 192];
-// Shuswap lies on a high fill. Its approach apron runs all the way to
+// These pullouts are on high fills. Their approach aprons run all the way to
 // the pavement clearance boundary, inside the usual tree setback.
-export const shoulderLots = [808134096];
+export const shoulderLots = [299549073, 584166717, 808134096];
 export const stripHalfWidth = (id: number) =>
   id === 1318053109 || id === 661378865 ? 4 : id === 1591453340 || id === 262313439 ? 2.1 : 2.5;
 

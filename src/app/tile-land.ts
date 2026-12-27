@@ -2,7 +2,7 @@ import { landmarkViews } from '../world/land-notices';
 import { LANES } from '../world/land-sites';
 import { highwaySide } from '../world/road-links';
 import { levelAcross } from '../world/race-vertical';
-import { servicePavement, shoulderLots } from '../world/land-stops';
+import { servicePavement, shoulderLots, stripHalfWidth } from '../world/land-stops';
 /** Grows the mapped land on a tile's finished ground (src/world/land-scatter.ts), clear of its road, ramps, buildings and stations. */
 import type { SolidTrunk } from './tree-colliders';
 import type { SurfaceMesh } from '../render/world';
@@ -392,4 +392,57 @@ function gradeStops(
     const y = road.y + levelAcross(route, s, road.heading) * lateral - anchor.y - 0.08;
     positions[i + 1]! += (y - positions[i + 1]!) * w;
   }
+}
+
+/** Break only outside guardrails where a mapped service strip meets the
+ * shoulder. The highway generator still owns the taper and solid end caps.
+ * A strip that stays tangent to the shoulder needs clearance along that run. */
+export function stopOpenings(route: WorldRoute, bounds: ReturnType<typeof boundsAlong>) {
+  const spans: { side: 0 | 1; fromM: number; toM: number }[] = [];
+  for (const [id, side] of [
+    [299549073, -1],
+    [584166717, 1],
+  ] as const) {
+    const points = LANES[id]!;
+    const local = ([lat, lon, height]: number[]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! });
+    let a = local(points[0]!);
+    if (a.x < bounds.x0 || a.x > bounds.x1 || a.z < bounds.z0 || a.z > bounds.z1) continue;
+    const margin = stripHalfWidth(id) + 1;
+    for (const point of points.slice(1)) {
+      const b = local(point),
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        steps = Math.ceil(Math.hypot(dx, dz) / 2);
+      for (let i = 0; i < steps; i++) {
+        const q = route.project(a.x + (dx * i) / steps, a.z + (dz * i) / steps);
+        if (q.lateral * side <= 0) continue;
+        if (
+          q.distance > 45 ||
+          q.sample.structure === 'bridge' ||
+          q.sample.structure === 'tunnel' ||
+          (side < 0 && route.hasOppositeCarriageway(q.chainage))
+        )
+          continue;
+        const edge = highwaySide(route, q.chainage, side);
+        if (Math.abs(q.lateral - edge.verge) > margin) continue;
+        // The barrier nose projects 4 m beyond the last intact row.
+        const fromM = Math.max(0, q.chainage - 6),
+          toM = Math.min(route.length, q.chainage + 6);
+        if (
+          [fromM, toM].some((s) => {
+            const { structure } = route.sample(s);
+            return structure === 'bridge' || structure === 'tunnel';
+          })
+        )
+          continue;
+        const previous = spans.at(-1);
+        if (previous && previous.side === (side > 0 ? 1 : 0) && previous.toM >= fromM && previous.fromM <= toM) {
+          previous.fromM = Math.min(previous.fromM, fromM);
+          previous.toM = Math.max(previous.toM, toM);
+        } else spans.push({ side: side > 0 ? 1 : 0, fromM, toM });
+      }
+      a = b;
+    }
+  }
+  return spans;
 }
