@@ -48,3 +48,6 @@ it('repairs blank facade attributes',()=>{
  const n=new Int8Array(4),t=new Uint8Array(4)
  guardFacade(n,t);expect(n[1]).toBe(127);expect(t[3]).toBeGreaterThan(0)
 })
+import {pinchPixels} from '../src/render/driving-touches'
+it('spreading fingers zooms in',()=>expect(pinchPixels(50,80)).toBeLessThan(0))
+it('ignores crossing fingers',()=>expect(pinchPixels(2,0)).toBe(0))
