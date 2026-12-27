@@ -246,7 +246,18 @@ export function buildThings(input: ThingsInput): LandThings {
         if(Y===undefined||input.taken(X,Z)||!input.clearing(X,Z,0,2)||use.at(X,Z)!==kind)continue;
         const r=.15+hash(a,b,105+j)*.6,localX=X-anchor.x,localZ=Z-anchor.z;
         out.begin(localX,localZ,true,false);
-        out.line({x:localX-r*.55,y:Y-r*.35,z:localZ},{x:localX+r*.55,y:Y+r*.12,z:localZ+r*.3},r*.65,[132,127,116]);
+        const pale=input.region==='rockies'||input.region==='selkirk',tone=hash(a,b,j+125)*26;
+        const base=pale?148:input.region==='dry-thompson'?136:102;
+        const ring=(scale:number,h:number)=>Array.from({length:5},(_,k)=>{
+          const angle=k*2*Math.PI/5+hash(a,b,j)*6,rr=r*scale*(.7+.45*hash(a+k,b,j+21));
+          return [localX+rr*Math.cos(angle),Y+h*r,localZ+.72*rr*Math.sin(angle)] as const;
+        });
+        const bottom=ring(1,-.85),top=ring(.62,.48);
+        for(let k=0;k<5;k++){
+          const next=(k+1)%5;
+          out.face([bottom[k],top[k],top[next],bottom[next]],[base+tone,base+tone-6,base+tone-(pale?5:17)]);
+        }
+        out.face(top.reverse(),[base+tone+12,base+tone+8,base+tone]);
       }
     }
   for (const cell of cells) {

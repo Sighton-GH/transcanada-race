@@ -1,3 +1,4 @@
+import {wash,gullyDepth} from "../world/habitat";
 import {channelDatum} from '../world/channel';
 import {cutPavement} from '../world/pavement-cut';
 import {trials} from "../trials/pack-3";
@@ -25,6 +26,22 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
   buildings:readonly PlacedBuilding[],from:number,to:number){
   const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);
+  if(trials.slopes!=='now'){
+    const mask=clearingBeside(route,near);
+    const rough=new SurfaceSampler([{positions:p.slice(),indices}],32);
+    for(let i=0;i<p.length;i+=3){
+      const x=p[i]+anchor.x,z=p[i+2]+anchor.z,kind=use.at(x,z);
+      if(![LAND.none,LAND.bare,LAND.scrub,LAND.grassland,LAND.rock,LAND.wood,LAND.coniferWood].some(k=>kind===k))continue;
+      if(!wash(x,z))continue;
+      const {beyond,chainage,lateral}=near(x,z);
+      if(beyond<22||beyond>150||!mask(x,z,0,18)||nearBuilding(buildings,x,z,18)||
+        use.waterWithin(x,z,12)||onStationGround(route,chainage,lateral,12))continue;
+      const hit=rough.sample(p[i],p[i+2]),region=use.region(x,z);
+      if(!hit||!region)continue;
+      const slope=Math.sqrt(Math.max(0,1-hit.normal.y**2));
+      p[i+1]-=gullyDepth(region,x,z,slope)*Math.min(1,(beyond-22)/15,(150-beyond)/22);
+    }
+  }
   const bed=protect?new SurfaceSampler([{positions:p.slice(),indices}],24):null;
   const near=roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
   const free=clearingBeside(route,near),course=courseAt(route.id);

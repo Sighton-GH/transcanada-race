@@ -10,3 +10,15 @@ export function habitat(region:Region,slope:number,high:number,wet:boolean){
     scree:slope>(mountain?.35:canyon?.45:.78)&&!wet};
 }
 export const groups=[[[0,0],[2,1],[-1,2]],[[0,0],[-3,1],[1,-2],[2,-2]],[[0,0],[1,1]]] as const;
+
+// Smooth channels in section space so adjoining tiles evaluate the same field.
+export function wash(x:number,z:number){
+  const v=.042*x+.019*z+.68*Math.sin(.032*z)+.43*Math.sin(.018*x-.05*z);
+  return Math.max(0,1-Math.abs(Math.sin(v))*5)**2;
+}
+export function gullyDepth(region:Region,x:number,z:number,slope:number){
+  const steep=Math.min(1,Math.max(0,(slope-.15)/.42));
+  const erodible=region==='dry-thompson'?1.2:region==='canyon'||region==='thompson-canyon'?.72:
+    region==='rockies'||region==='selkirk'?.55:.26;
+  return wash(x,z)*steep*erodible;
+}

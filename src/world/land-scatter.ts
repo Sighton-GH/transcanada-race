@@ -1,5 +1,5 @@
 import {trials} from "../trials/pack-3";
-import {habitat,groups} from "./habitat";
+import {habitat,groups,wash} from "./habitat";
 /**
  * What grows on the land beyond the first trees: the mapped woods as clumps, a card for every planted
  * roadside tree (drawn where the detailed trees end), rows of corn, berries, vines and orchards, hedges
@@ -153,6 +153,17 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
         share = 0; const field = use.field(x, z); if (field && field.edgeM < 13 && hash(field.id, 41) < .38) { const at = ground(x, z); if (at && !input.taken(x, z)) { if (hash(field.id, 43) < .5) lone = .8; else cards.turning(x - anchor.x, at.height - .15, z - anchor.z, 13, 3 + 2 * pick, CARD.hedge, CARD_MODE.always, shadeAt(x, z), CARD_LEAF.broadleaf); } } break;
       }
       default: share = 0;
+    }
+    if(trials.slopes!=='now'&&away<=150&&share>0){
+      const sample=ground(x,z);
+      if(!sample)continue;
+      const wet=use.waterWithin(x,z,24),steep=Math.sqrt(Math.max(0,1-sample.normal.y**2));
+      const h=habitat(region,steep,sample.height+anchor.y,wet);
+      const grove=trials.slopes==='b'?hash(Math.floor(a/3),Math.floor(b/3),41):.5;
+      const slide=steep>.35&&wash(x,z)>.2;
+      share*=slide?.035:Math.min(1.25,(.45+grove)*(.28+h.cover*1.3));
+      if(wet&&kind!==LAND.coniferWood)leafy=hash(a,b,42)<.8;
+      if(h.sage)lone=Math.max(lone,.05);
     }
     if (share > 0 && pick < share) clump = leafy ? forest.leafy[Math.floor(hash(a, b, 6) * forest.leafy.length)]! : forest.conifer[Math.floor(hash(a, b, 6) * forest.conifer.length)]!;
     if (clump < 0 && !(lone && hash(a, b, 7) < lone)) continue;

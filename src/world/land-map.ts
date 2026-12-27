@@ -296,6 +296,11 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
     } else if (kind === LAND.grassland || kind === LAND.scrub) { mixTo(rgb, kind === LAND.scrub ? SAGE : STRAW, dry); turnSeason(rgb, dry > .5 ? 'dryGrass' : 'grass', season, region); }
     else if (kind === LAND.residential) { if (fine > .72) mixTo(rgb, [118, 112, 104], .5); else if (fine < .24) mixTo(rgb, [62, 82, 42], .6); mixTo(rgb, STRAW, dry * .3); turnSeason(rgb, 'grass', season, region); } else if (kind === LAND.wetland) { mixTo(rgb, [70, 78, 52], Math.max(0, .8 - broad) * .9); turnSeason(rgb, 'marsh', season, region); } else if (kind === LAND.broadleafWood) turnSeason(rgb, 'leafyWood', season, region); else if (kind === LAND.wood) turnSeason(rgb, 'wood', season, region);
     else if (kind === LAND.lawn || kind === LAND.civic || kind === LAND.pitch || kind === LAND.airfield) turnSeason(rgb, 'grass', season, region);
+    if(kind===LAND.grassland||kind===LAND.scrub){
+      const patch=reliefNoise(x+44,z-20,5);
+      const alpine=region==="rockies"||region==="selkirk",wet=region==="monashee"||region==="shuswap";
+      mixTo(rgb,alpine?[151,146,129]:wet?[51,84,51]:dry>.4?[173,140,92]:[69,106,53],.48*Math.max(0,(patch-.28)*1.38));
+    }
     const shade = 1 + ((broad - .5) * .9 + (fine - .5) * .7) * paint.mottle * 1.6;
     colour[o] = Math.min(255, Math.max(0, rgb[0]! * shade)); colour[o + 1] = Math.min(255, Math.max(0, rgb[1]! * shade)); colour[o + 2] = Math.min(255, Math.max(0, rgb[2]! * shade)); colour[o + 3] = Math.round(paint.cover * 255);
   }
