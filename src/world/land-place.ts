@@ -12,9 +12,11 @@ export function landPlace(section: number, toSection: RigidFrameTransform): Land
   const { matrix: m, translation: t } = toSection;
   return { section, m: [m[0], m[1], m[2], t.x, m[6], m[7], m[8], t.z] };
 }
-/** A place of the race frame in the plan of the section. */
-export function onLand({ m }: LandPlace, x: number, y: number, z: number): { x: number; z: number } {
-  return { x: m[0]! * x + m[1]! * y + m[2]! * z + m[3]!, z: m[4]! * x + m[5]! * y + m[6]! * z + m[7]! };
+/** A place of the race frame in the plan of the section. A caller following the camera can keep its output. */
+export function onLand({ m }: LandPlace, x: number, y: number, z: number, out = { x: 0, z: 0 }): { x: number; z: number } {
+  out.x = m[0]! * x + m[1]! * y + m[2]! * z + m[3]!;
+  out.z = m[4]! * x + m[5]! * y + m[6]! * z + m[7]!;
+  return out;
 }
 /** Three numbers a vertex: its place on the ground map in fine squares, and the section. */
 export function landCoordinates(positions: ArrayLike<number>, anchor: Readonly<Vec3>, place: LandPlace): Float32Array {

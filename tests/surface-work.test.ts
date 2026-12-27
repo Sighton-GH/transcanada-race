@@ -7,10 +7,49 @@ import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { MaterialPluginBase } from '@babylonjs/core/Materials/materialPluginBase';
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Scene } from '@babylonjs/core/scene';
+import { LandGround, type LandPainter } from '../src/render/land-ground';
 import { SurfaceArt, groundSeason, landRegion, lookLike, type SurfaceKind } from '../src/render/look/surface-look';
+import { onLand } from '../src/world/land-place';
 
 const engine = new NullEngine(), scene = new Scene(engine);
 afterAll(() => { scene.dispose(); engine.dispose(); });
+
+describe('ground planning', () => {
+  it('reuses the requested projection output with the same coordinates, including height and negative offsets', () => {
+    const place = { section: 1, m: [.96, .01, -.18, -5627.123, -.026, .12, .94, 102.75] }, out = { x: 0, z: 0 };
+    for (const x of [-500000, -128.01, 0, 127.99, 910234.123]) {
+      const y = 123.6, z = x * -.537, point = onLand(place, x, y, z);
+      expect(point).toEqual({ x: .96 * x + .01 * y - .18 * z - 5627.123, z: -.026 * x + .12 * y + .94 * z + 102.75 });
+      expect(onLand(place, x, y, z, out)).toBe(out);
+      expect(point).toEqual(out);
+      expect(point).not.toBe(out);
+    }
+  });
+  it('replans on crossing a section’s 128 m boundary or receiving a worker response, not every frame', () => {
+    const replies: (() => void)[] = [];
+    const painter: LandPainter = { ask(request, done) { replies.push(() => done({ id: request.id, levels: null })); }, dispose() {} };
+    const land = new LandGround(scene, 'small', () => painter);
+    const first = { section: 1, m: [1, 0, 0, 0, 0, 0, 1, 0] };
+    land.know(first);
+    const move = (x: number) => { land.update({ x, z: 20 }); return Reflect.get(land, 'turn'); };
+    expect(move(0)).toBe(1);
+    for (let x = 1; x < 128; x++) expect(move(x)).toBe(1);
+    expect(move(128)).toBe(2);
+    land.know(first);
+    expect(move(128)).toBe(2);
+    land.know({ section: 2, m: [1, 0, 0, -257, 0, 0, 1, 0] });
+    // scripts/speed-drive/check.mjs projects the drive onto these same section transforms.
+    const places = Reflect.get(land, 'places') as Map<number, typeof first>;
+    expect([...places.values()].map(p => [p.section, onLand(p, 128, 0, 20).x])).toEqual([[1, 128], [2, -129]]);
+    expect(move(128)).toBe(3);
+    expect(move(129)).toBe(4);
+    expect(replies).toHaveLength(3);
+    replies.shift()!();
+    expect(move(129)).toBe(5);
+    expect(replies).toHaveLength(3);
+    land.dispose();
+  });
+});
 
 function counter(useUbo = true) {
   const writes: string[] = [], textures: string[] = [];
