@@ -10,3 +10,10 @@ it('removes the middle of a struck wall and preserves an unrelated plane',()=>{
  expect(cut.faces.length).toBeGreaterThan(6);
  expect(cutWall(p,idx,origin,{...hole,z:10})).toBeUndefined();
 });
+import {facing} from '../src/world/roadside-damage';
+import {CLAD,OPENING} from '../src/world/facade-layers';
+it('uses the facade data for solid and glazed bays',()=>{
+ expect(facing(CLAD.brick,0)).toBe('brick');
+ expect(facing(CLAD.brick,OPENING.curtain)).toBe('glass');
+ expect(facing(CLAD.metal,OPENING.barnDoor)).toBe('shed');
+});
