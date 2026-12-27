@@ -1,5 +1,5 @@
 # Pack 1 • 295e8ffd • G02/G03 • code only
-No measurements or runtime checks. Query ?try=garbage:a,upload:b etc. Defaults now unless noted. See src/trials/pack-1.ts and tests/pack-1*. Job 10 excluded. Jobs 2–9,11–12 not started until listed below.
+No measurements or runtime checks. Query ?try=garbage:a,upload:b etc. Defaults now unless noted. See src/trials/pack-1.ts and tests/pack-1*. Job 10 excluded. All requested jobs have code. Follow-up entries supersede earlier limitations where noted.
 1 partial — game.ts, renderer.ts. a scratch, b single packed pose, c HUD cadence. Check stalled timer and rAF stepping first. Physics and replay allocations remain, no end-to-end packed transport.
 2 partial — world-streaming-pilot and tile-workshop/host. a deadlines, b worker collision transfers, c smaller staged colliders. Check worker memory, cancellation and boundary seams. Single GPU uploads and material compilation remain atomic.
 3 partial — draw-candidates/static-groups. Existing Babylon WebGPU fast bundles retained. a spatial cells, b material, c frozen sphere cache for main pass only. Check origin jumps and visibility. No new pass recording in shadows or mirrors.
@@ -16,10 +16,4 @@ No measurements or runtime checks. Query ?try=garbage:a,upload:b etc. Defaults n
 3 and 4 follow-up — static-groups/world, mirrors, pass-lists, sun-shadows, forest, canopy and tile workshop. Group bounds now use actual tile IDs and live mirror/cascade planes with Babylon per-draw bundles. No custom combined GPU command buffers. Tree footprint bake on worker terrain plus radial silhouette width easing. Check low-sun shape, sparse vertices and tile edges.
 5 and 6 follow-up — road-history, post, renderer, forest-shaders, forest, look/water. sharp:b custom WGSL full-size resolve at up to 82% input, vegetation previous-time deformation and sheet current motion. Relies on Babylon for rigid motion, no special wheel or rain pass. Check prepass bindings, mirror jitter, cuts and GPU limits first. Auto also compiles loaded materials and repeats main probes. Adjacent complete pipeline preparation still unproven.
 
-Check 15 failed
-src/render/renderer.ts(235,91): error TS2551: Property 'getVerticesDataKinds' does not exist on type 'AbstractMesh'. Did you mean 'getVerticesData'?
-npm notice
-npm notice New major version of npm available! 11.19.1 -> 12.2.3
-npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
-npm notice To update run: npm install -g npm@12.2.3
-npm notice
+Handoff — fixed check 15 by restricting layout inspection to Mesh. Added Auto retry delay, vegetation boundary changes, portrait gear and takeover clearance, and tests/pack-1-touch.test.ts. Start with G08 touch and G16 presentation. No runtime or measured acceptance claimed. Preserve external sound work.
