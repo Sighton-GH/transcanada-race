@@ -1,3 +1,4 @@
+import { roadsideStops } from './land-stops';
 import type {PostRange} from './roadside-damage';
 /**
  * What is built on the land beyond the first row: the farther buildings of towns and farms, silos and
@@ -145,6 +146,7 @@ export class ThingBuilder {
 }
 
 export interface ThingsInput {
+  route?: import("./route").WorldRoute;
   cells: readonly OpenCell[]; use: LandUse; region: Region; sampler: Pick<SurfaceSampler, 'sample' | 'sampleHeight'>; anchor: Readonly<Vec3>;
   bounds: { x0: number; z0: number; x1: number; z1: number };
   /** Distance beyond the verge of the nearest road. */
@@ -260,6 +262,7 @@ export function buildThings(input: ThingsInput): LandThings {
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
+  if (input.route) roadsideStops(input.route, input, out, lamps);
   input.own?.(out);
   return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), rails, animals: placeAnimals(input, ground) };
 }
