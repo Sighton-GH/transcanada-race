@@ -17,3 +17,9 @@ it('uses the facade data for solid and glazed bays',()=>{
  expect(facing(CLAD.brick,OPENING.curtain)).toBe('glass');
  expect(facing(CLAD.metal,OPENING.barnDoor)).toBe('shed');
 });
+import {shell} from '../src/world/wall-cut';
+it('cuts the front of a shed without losing the other walls',()=>{
+ const s=shell(3,2,2);
+ const c=cutWall(s.points,s.faces,{x:0,y:0,z:0},{x:0,y:0,z:2,nx:0,nz:1,width:1.3,height:1.5,depth:0})!;
+ expect(c.faces.length).toBeGreaterThan(24);
+});

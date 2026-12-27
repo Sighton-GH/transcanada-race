@@ -36,3 +36,11 @@ Use cinema:a to skip wreck slow motion. No pushes. Older type errors were correc
 11 • render/people and scripts/people/sites.py. Two-link knees, pedal cranks, facial and jacket details, cheaper distant rims. Section checkpoints resume atomically. Mount Drive before running to retain across Colab sessions. Review scale and stride transitions.
 1 • traffic e reuses directional bend values across driver previews. Tests compare both ways on all manifest legs. Keep speed measurement for the drive session.
 2 and 4 • physics-world weights impact material. tree-colliders keeps downed trees during radius recycling, scene-body parks colliders on the visible tipped pose. Check repeated wake, park and tile reload.
+7 • wall-cut, roadside-damage, physics-world, land-solids, wall-scars and land-things draw count. Distant boxes convert to cut shells after an impact. Mixed post buffers retain overlay damage to preserve post updates. Verify pitched anchors and pool reuse.
+Type check 32 (at checkpoint)
+src/render/wall-scars.ts(15,25): error TS2448: Block-scoped variable 'positions' used before its declaration.
+src/render/wall-scars.ts(15,25): error TS2454: Variable 'positions' is used before being assigned.
+src/render/wall-scars.ts(17,5): error TS2448: Block-scoped variable 'positions' used before its declaration.
+src/render/wall-scars.ts(17,5): error TS2588: Cannot assign to 'positions' because it is a constant.
+src/render/wall-scars.ts(19,39): error TS2448: Block-scoped variable 'positions' used before its declaration.
+src/render/wall-scars.ts(23,32): error TS2448: Block-scoped variable 'positions' used before its declaration.
