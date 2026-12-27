@@ -19,6 +19,7 @@ import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import type {Scene} from '@babylonjs/core/scene';
 import {FOLIAGE_SPECIES,paintFoliageVariant} from './coastal-foliage';
 import {LAND_COVER,LAND_NOISE_PX,LAND_PLACE,landLookUniforms,hillNoisePixels,LAND_LOOK_UNIFORMS,type LandState} from './land-shader';
+import {sortedOffsets} from './look/blade-order';
 import {TREE_LINE_M} from '../world/land-cover';
 
 /** Trees stand from here outwards, metres from the pavement: the planted ones thin out just inside it. */
@@ -134,7 +135,7 @@ export class HillForest {
   sheet.drawImage(canvas as never,i*CELL_PX,0);this.sheet.update();
  }
  private *plant(grounds:readonly Ground[],key:string,done:(stand:Stand)=>void):Generator<void,void,void>{
-  const {kind}=this,trees:number[]=[];let work=0,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  const {kind}=this,trees:number[]=[];let work=0;const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   let anchor:Vector3|null=null;
   for(const {mesh} of grounds){
    const p=mesh.getVerticesData(VertexBuffer.PositionKind),n=mesh.getVerticesData(VertexBuffer.NormalKind),place=mesh.getVerticesData(LAND_PLACE),cover=mesh.getVerticesData(LAND_COVER),t=mesh.getIndices();if(!p||!n||!place||!cover||!t)continue;
@@ -154,24 +155,34 @@ export class HillForest {
      const leafy=here.leafy>rand(),dry=point.place[1]!,rockies=point.place[3]!,wet=point.place[2]!,pick=rand();
      const drawn=kind.group?SHEET.length+(leafy?1:0):leafy?rockies+dry+wet*.4>rand()?5:4:dry>.5?pick<.55?3:0:rockies>rand()?2:wet>.5?pick<.4?2:pick<.7?1:0:pick<.5?0:1;
      const tall=(leafy?11+9*rand():dry>.5?12+13*rand():14+18*rand()*(1-rockies*.35))*(.55+.45*Math.min(1,here.trees*1.3));
-     trees.push(x,y,z,tall,drawn,rand(),point.place[0]!,dry,wet,rockies,rand(),at(n,3,0),at(n,3,1),at(n,3,2));min=[Math.min(min[0]!,x),Math.min(min[1]!,y),Math.min(min[2]!,z)];max=[Math.max(max[0]!,x),Math.max(max[1]!,y),Math.max(max[2]!,z)];
+     trees.push(x,y,z,tall,drawn,rand(),point.place[0]!,dry,wet,rockies,rand(),at(n,3,0),at(n,3,1),at(n,3,2));
+     min[0]=Math.min(min[0]!,x);min[1]=Math.min(min[1]!,y);min[2]=Math.min(min[2]!,z);
+     max[0]=Math.max(max[0]!,x);max[1]=Math.max(max[1]!,y);max[2]=Math.max(max[2]!,z);
     }
-    if((work+=count+1)>400){work=0;yield;}
+    if((work+=count+1)>192){work=0;yield;}
    }
   }
   const count=trees.length/14;if(!count||!anchor)return;
   // Shuffled, so that a lighter level draws the first part and still has a whole forest.
-  const order=Array.from({length:count},(_,i)=>i).sort((a,b)=>trees[a*14+10]!-trees[b*14+10]!);yield;
+  const order=new Uint32Array(count);
+  for(let i=0;i<count;i++)order[i]=i*14+10;
+  yield;
+  sortedOffsets(trees,order,new Uint32Array(count),new Uint32Array(4*256));
+  yield;
   const widths=SHEET.map(key=>FOLIAGE_SPECIES.find(s=>s.key===key)!.cardWidthM/21);
-  const positions=new Float32Array(count*12),normals=new Float32Array(count*12),uvs=new Float32Array(count*8),place=new Float32Array(count*16),card=new Float32Array(count*16),indices=new Uint32Array(count*6);
+  const positions=new Float32Array(count*12),normals=new Float32Array(count*12),uvs=new Float32Array(count*8),place=new Float32Array(count*16),card=new Float32Array(count*16),indices=count<16384?new Uint16Array(count*6):new Uint32Array(count*6);
   for(let k=0;k<count;k++){
-   const o=order[k]!*14,tall=trees[o+3]!,column=trees[o+4]!,shade=trees[o+5]!,half=kind.group?kind.group*(.8+.4*shade)/2:widths[column]!*tall*(.9+.25*shade)/2,turn=shade*13%1>.5;
+   const o=order[k]!-10,tall=trees[o+3]!,column=trees[o+4]!,shade=trees[o+5]!,half=kind.group?kind.group*(.8+.4*shade)/2:widths[column]!*tall*(.9+.25*shade)/2,turn=shade*13%1>.5;
    for(let c=0;c<4;c++){
     const v=k*4+c,right=c===1||c===2,top=c>1;positions[v*3]=trees[o]!;positions[v*3+1]=trees[o+1]!-.6;positions[v*3+2]=trees[o+2]!;for(let j=0;j<3;j++)normals[v*3+j]=trees[o+11+j]!;
-    uvs[v*2]=(column+(right!==turn?.985:.015))/COLUMNS;uvs[v*2+1]=top?.995:.005;for(let j=0;j<4;j++)place[v*4+j]=trees[o+6+j]!;card.set([right?half:-half,top?tall*1.03:0,shade,column===4||column===5||column===COLUMNS-1?1:0],v*4);
+    uvs[v*2]=(column+(right!==turn?.985:.015))/COLUMNS;uvs[v*2+1]=top?.995:.005;for(let j=0;j<4;j++)place[v*4+j]=trees[o+6+j]!;
+    card[v*4]=right?half:-half;card[v*4+1]=top?tall*1.03:0;card[v*4+2]=shade;card[v*4+3]=column===4||column===5||column===COLUMNS-1?1:0;
    }
-   indices.set([k*4,k*4+1,k*4+2,k*4,k*4+2,k*4+3],k*6);if(k%4000===3999)yield;
+   const j=k*6;
+   indices[j]=indices[j+3]=k*4;indices[j+1]=k*4+1;indices[j+2]=indices[j+4]=k*4+2;indices[j+5]=k*4+3;
+   if(k%512===511)yield;
   }
+  yield;
   const mesh=new Mesh(`hill-forest-${key}`,this.scene),data=new VertexData();data.positions=positions;data.normals=normals;data.uvs=uvs;data.indices=indices;data.applyToMesh(mesh,false);
   mesh.setVerticesData(LAND_PLACE,place,false,4);mesh.setVerticesData(CARD,card,false,4);mesh.material=this.material;mesh.parent=grounds[0]!.mesh.parent;mesh.position.copyFrom(anchor);mesh.isPickable=false;mesh.receiveShadows=false;if(kind.layerMask!==undefined)mesh.layerMask=kind.layerMask;
   const wide=12+kind.group/2;mesh.setBoundingInfo(new BoundingInfo(new Vector3(min[0]!-wide,min[1]!-2,min[2]!-wide),new Vector3(max[0]!+wide,max[1]!+40,max[2]!+wide)));

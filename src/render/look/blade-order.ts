@@ -26,32 +26,37 @@ export class BladeOrder {
     a[i++]=own;a[i++]=cos;a[i++]=sin;a[i++]=tall;a[i++]=x;
     a[i++]=y;a[i++]=z;a[i++]=turn;a[i++]=shade;a[i]=patch;
   }
-  /** The generator's own numbers are unsigned words divided by 2^32. Stable byte passes keep
-   * exactly the same ties as comparison sorting, without a callback for every pair of clumps. */
   sorted(){
-    const a=this.values,n=this.length,order=this.order.subarray(0,n),b=this.buckets;
-    if(n<128)return order.sort((i,j)=>a[i]-a[j]);
-    b.fill(0);
-    for(let i=0;i<n;i++){
-      const key=a[order[i]]*4294967296;
-      // Also accept arbitrary density values without rounding them into the generator's range.
-      if((key>>>0)!==key)return order.sort((i,j)=>a[i]-a[j]);
-      b[key&255]++;b[256+((key>>>8)&255)]++;b[512+((key>>>16)&255)]++;b[768+(key>>>24)]++;
-    }
-    if(this.scratch.length<n)this.scratch=new Uint32Array(this.order.length);
-    let from=this.order,to=this.scratch;
-    for(let shift=0;shift<32;shift+=8){
-      const base=shift*32;
-      let next=0;
-      for(let j=base;j<base+256;j++){
-        const count=b[j];b[j]=next;next+=count;
-      }
-      for(let i=0;i<n;i++){
-        const k=from[i],byte=(a[k]*4294967296>>>shift)&255;
-        to[b[base+byte]++]=k;
-      }
-      const swap=from;from=to;to=swap;
-    }
-    return order;
+    if(this.scratch.length<this.length)this.scratch=new Uint32Array(this.order.length);
+    return sortedOffsets(this.values,this.order.subarray(0,this.length),this.scratch,this.buckets);
   }
+}
+
+/** Return offsets into the source in ascending order of their random values.
+ * Both hill and verge generators make unsigned words divided by 2^32. Stable
+ * byte passes preserve the original order of equal values. */
+export function sortedOffsets(a:ArrayLike<number>,order:Uint32Array,scratch:Uint32Array,b:Uint32Array):Uint32Array{
+  const n=order.length;
+  if(n<128)return order.sort((i,j)=>a[i]-a[j]);
+  b.fill(0);
+  for(let i=0;i<n;i++){
+    const key=a[order[i]]*4294967296;
+    // Also accept arbitrary density values without rounding them into the generator's range.
+    if((key>>>0)!==key)return order.sort((i,j)=>a[i]-a[j]);
+    b[key&255]++;b[256+((key>>>8)&255)]++;b[512+((key>>>16)&255)]++;b[768+(key>>>24)]++;
+  }
+  let from=order,to=scratch;
+  for(let shift=0;shift<32;shift+=8){
+    const base=shift*32;
+    let next=0;
+    for(let j=base;j<base+256;j++){
+      const count=b[j];b[j]=next;next+=count;
+    }
+    for(let i=0;i<n;i++){
+      const k=from[i],byte=(a[k]*4294967296>>>shift)&255;
+      to[b[base+byte]++]=k;
+    }
+    const swap=from;from=to;to=swap;
+  }
+  return order;
 }
