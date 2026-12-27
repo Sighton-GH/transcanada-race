@@ -22,7 +22,9 @@ export function roadsideStops(
     if (first.x < bounds.x0 || first.x > bounds.x1 || first.z < bounds.z0 || first.z > bounds.z1) continue;
     const ring = site.ring.map(point);
     const { cx, cz, ux, uz, halfLengthM: l, halfWidthM: w } = footprintShape(ring);
-    if (sampler.sampleHeight(cx - anchor.x, cz - anchor.z) === undefined) continue;
+    // A long rest lot can straddle a tile boundary. A bank beyond the middle
+    // may be the only level part. Test the candidate footprint on this tile.
+    if (!ring.some((p) => sampler.sampleHeight(p.x - anchor.x, p.z - anchor.z) !== undefined)) continue;
     const height = (x: number, z: number) => sampler.sampleHeight(x - anchor.x, z - anchor.z);
     const lane = LANES[site.way]?.map(point) ?? [];
     const half = site.kind === 'scale' ? 2.1 : 4;
@@ -68,7 +70,7 @@ export function roadsideStops(
     const local = (a: number, b: number) => ({ x: cx + a * ux - b * uz, z: cz + a * uz + b * ux });
     const occupied: { a: number; b: number; length: number; width: number }[] = [];
     // Find a level bay from the outside in. Reserve the middle for circulation.
-    function fit(length: number, width: number, draw: (box: Box) => void) {
+    function fit(length: number, width: number, draw: (box: Box, axle: Axle) => void) {
       for (let b = w - width / 2; b >= width / 2 + 2; b -= 3)
         for (const side of [1, -1])
           for (let a = 0; a <= l - length / 2; a += 5)
@@ -106,26 +108,49 @@ export function roadsideStops(
               if (!clear) continue;
               occupied.push({ a: u, b: v, length, width });
               out.begin(x - anchor.x, z - anchor.z, true);
-              draw((along, across, up, len, wide, high, rgb, face = FACE.plain, gable = 0) => {
-                const p = local(u + along, v + across);
-                out.box(
-                  p.x - anchor.x,
-                  y + up,
-                  p.z - anchor.z,
-                  len,
-                  wide,
-                  high,
-                  angle,
-                  rgb,
-                  gable ? steel : rgb,
-                  face,
-                  0.47,
-                  gable,
-                  up === 0 ? 0.35 : 0,
-                );
-                if (face === FACE.lamp) lamps.push(p.x - anchor.x, y + up, p.z - anchor.z, 0);
-              });
-              return;
+              draw(
+                (along, across, up, len, wide, high, rgb, face = FACE.plain, gable = 0) => {
+                  const p = local(u + along, v + across);
+                  out.box(
+                    p.x - anchor.x,
+                    y + up,
+                    p.z - anchor.z,
+                    len,
+                    wide,
+                    high,
+                    angle,
+                    rgb,
+                    gable ? steel : rgb,
+                    face,
+                    0.47,
+                    gable,
+                    up === 0 ? 0.35 : 0,
+                  );
+                  if (face === FACE.lamp) lamps.push(p.x - anchor.x, y + up, p.z - anchor.z, 0);
+                },
+                (along) => {
+                  const rubber: Rgb = [38, 39, 40];
+                  for (const side of [-1, 1]) {
+                    const ring = (d: number, r: number) =>
+                      Array.from({ length: 8 }, (_, k) => {
+                        const a = (k * Math.PI) / 4,
+                          p = local(u + along + r * Math.cos(a), v + side * d);
+                        return [p.x - anchor.x, y + 0.51 + r * Math.sin(a), p.z - anchor.z] as const;
+                      });
+                    const outer = ring(1.27, 0.52),
+                      inner = ring(0.78, 0.52),
+                      rim = ring(1.29, 0.27);
+                    for (let k = 0; k < 8; k++) {
+                      const n = (k + 1) % 8;
+                      const tread = [inner[k]!, inner[n]!, outer[n]!, outer[k]!];
+                      out.face(side > 0 ? tread : tread.reverse(), rubber);
+                    }
+                    out.face(side > 0 ? outer : outer.reverse(), rubber);
+                    out.face(side > 0 ? rim : rim.reverse(), [156, 159, 163]);
+                  }
+                },
+              );
+              return true;
             }
     }
     if (site.kind === 'rest' || site.kind === 'scale') {
@@ -148,7 +173,10 @@ export function roadsideStops(
         }
       });
     }
-    if (site.kind !== 'view') fit(20, 3.6, truck);
+    if (site.kind !== 'view') {
+      const twin = site.kind === 'check' || site.way % 3 === 0;
+      if (!twin || !fit(26, 3.6, (box, axle) => truck(box, axle, true))) fit(20, 3.6, truck);
+    }
     if (site.kind === 'rest' || site.kind === 'view')
       fit(4, 3, (box) => {
         for (const s of [-1, 1]) {
@@ -160,7 +188,7 @@ export function roadsideStops(
         box(1.6, 0, 0, 0.65, 0.65, 1, [52, 77, 65]);
         box(1.6, 0, 1, 0.74, 0.74, 0.15, steel);
       });
-    fit(2, 2, (box) => {
+    fit(1.8, 1, (box) => {
       box(0, 0, 0, 0.14, 0.14, 6, steel);
       box(0.35, 0, 6, 0.95, 0.42, 0.16, steel);
       box(0.48, 0, 5.91, 0.56, 0.32, 0.09, [255, 228, 184], FACE.lamp);
@@ -178,13 +206,34 @@ type Box = (
   face?: number,
   gable?: number,
 ) => void;
-function truck(box: Box) {
-  box(-2.4, 0, 1.15, 14, 2.56, 2.92, cream, FACE.ribbed);
-  box(2, 0, 0.6, 14, 2.25, 0.55, steel);
-  box(6.35, 0, 1.15, 3.1, 2.45, 2.34, [142, 46, 36]);
-  box(7.36, 0, 2.22, 1.15, 2.49, 0.85, [47, 64, 72], FACE.glass);
-  box(8.6, 0, 1.15, 1.5, 2.24, 1, [142, 46, 36]);
-  for (const a of [-8, -6.65, 3.1, 4.45, 8.28]) for (const b of [-1, 1]) box(a, b, 0, 1, 0.52, 1.08, [38, 39, 40]);
+type Axle = (along: number) => void;
+/** Static parking models. A B-train has a shorter lead trailer with its own
+ * fifth wheel projecting behind the last axle. Dimensions in metres, estimated. */
+function truck(box: Box, axle: Axle, twin = false) {
+  const cab = twin ? 3 : 0,
+    paint: Rgb = twin ? [42, 89, 121] : [142, 46, 36];
+  box(cab + 2, 0, 0.6, 14, 2.25, 0.55, steel);
+  box(cab + 6.35, 0, 1.15, 3.1, 2.45, 2.34, paint);
+  box(cab + 7.36, 0, 2.22, 1.15, 2.49, 0.85, [47, 64, 72], FACE.glass);
+  box(cab + 8.6, 0, 1.15, 1.5, 2.24, 1, paint);
+  for (const a of [3.1, 4.45, 8.28]) axle(cab + a);
+  function trailer(start: number, end: number) {
+    const mid = (start + end) / 2;
+    box(mid, 0, 1.15, end - start, 2.56, 2.92, cream, FACE.ribbed);
+    box(mid, 0, 0.79, end - start, 1.4, 0.36, steel);
+    for (const s of [-1, 1]) {
+      box(start - 0.035, s * 0.48, 1.22, 0.07, 0.045, 2.7, steel);
+      box(start - 0.04, s * 0.94, 0.97, 0.08, 0.3, 0.14, [170, 31, 22]);
+    }
+    axle(start + 1.4);
+    axle(start + 2.75);
+  }
+  if (twin) {
+    trailer(-12.45, -2.8);
+    trailer(-2.05, 7.6);
+    box(-2.6, 0, 0.76, 1.5, 1.16, 0.25, steel);
+    axle(2.05);
+  } else trailer(-9.4, 4.6);
 }
 
 /** The service lanes are missing from some planting masks. Clear only their
