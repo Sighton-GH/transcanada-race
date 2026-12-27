@@ -49,7 +49,7 @@ The highway audit checks lane runs and both directions against the stored
 extract. It cannot certify real-world elevation or newer construction.
 
 Three corners at side-road mouths reach into the last metre of the mouth: the
-highway's edge stands up to 33 cm over steep ones at km 226.5 and 540.5, and a bridge
+highway's edge stands 33 to 35 cm over steep ones at km 226.5 and 540.4, and a bridge
 rail ends 1.35 m beside the lane at km 396.1. Two were there before the line
 moved. The clearance check looks at every metre and can step over them.
 

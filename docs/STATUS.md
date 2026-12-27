@@ -46,7 +46,9 @@ A car also drove every ramp and side road, in 15 parts with `TCR_RAMP_DRIVE`. On
 
 The real road's ramps and roads that are not in the game: `docs/LEFT-OUT.md`.
 
-Not checked: a real browser, a graphics card, a phone, frame rate.
+What ran on d24e3811 (only docs changed after it): 2,837 tests pass, none fail, 86 long route checks are skipped as usual. Types, lint, build, both audits and the checks of generated files pass; `farterrain:check` needs downloaded tiles and was not run. The whole 943.9 km was driven by physics in eight parts without an impact. The lanes, buildings and signs of the whole route were scanned: nothing stands on the road. Three small corners at side-road mouths stay (`docs/KNOWN-ISSUES.md`).
+
+Not checked: a real browser, a graphics card, a phone, frame rate. Next step: the browser checks in `docs/HANDOVER.md`, then `main`.
 
 ## Police, crashes, land leftovers and long checks, 27 December 2026
 
