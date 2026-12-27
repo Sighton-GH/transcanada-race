@@ -38,13 +38,13 @@
     },
     "overrides": 158,
     "waterRows": 5614,
-    "buildings": 2479,
+    "buildings": 2473,
     "buildingUses": {
       "apartments": 27,
       "canopy": 11,
       "church": 14,
       "civic": 17,
-      "commercial": 249,
+      "commercial": 244,
       "garage": 71,
       "hotel": 5,
       "house": 602,
@@ -55,14 +55,14 @@
       "shed": 1,
       "tank": 1,
       "terrace": 21,
-      "unknown": 1342
+      "unknown": 1341
     },
     "buildingHeights": {
       "lidar": 0,
-      "height": 1197,
+      "height": 1192,
       "levels": 8,
       "type": 333,
-      "default": 941
+      "default": 940
     }
   },
   "rawChunks": [

@@ -364,13 +364,14 @@ export function roadsideBuildings(config, elements, projector, extras = [], land
     else if (use && !(same.useAreaM2 > footprint(record.pts).areaM2)) { same.use = use; same.useAreaM2 = footprint(record.pts).areaM2; }
   }
   const strip = r => ({ use: r.use ?? '', land: landAt(r.centre.lon, r.centre.lat) ?? '', id: r.id, chainage: r.chainage, lateral: r.lateral, heightM: r.heightM, heightSource: r.heightSource, kind: r.kind, ring: r.ring });
-  const accepted=[];
-  return [...preferred,...osm,...others].sort((a,b)=>a.chainage-b.chainage||a.id.localeCompare(b.id)).filter(r=>{
-    const shape=outline(r.pts.map(p=>({x:p.lon,z:p.lat})));
-    while(accepted.length&&accepted[0].s<r.chainage-500)accepted.shift();
-    if(accepted.some(q=>duplicates(q.shape,shape)))return false;
-    accepted.push({shape,s:r.chainage});return true;
-  }).map(strip);
+  // One building per place. Where two outlines cover each other, the better source stays, then the larger outline.
+  const near = new Map(), kept = [], byArea = list => list.map(r => ({ r, areaM2: footprint(r.pts).areaM2 })).sort((a, b) => b.areaM2 - a.areaM2 || a.r.id.localeCompare(b.r.id)).map(q => q.r);
+  for (const r of [preferred, osm, others].flatMap(byArea)) {
+    const shape = outline(r.pts.map(p => ({ x: p.lon, z: p.lat }))), slot = Math.floor(r.chainage / 250);
+    if ([slot - 1, slot, slot + 1].some(k => (near.get(k) ?? []).some(q => duplicates(q, shape)))) continue;
+    let list = near.get(slot); if (!list) near.set(slot, list = []); list.push(shape); kept.push(r);
+  }
+  return kept.sort((a, b) => a.chainage - b.chainage || a.id.localeCompare(b.id)).map(strip);
 }
 
 function pointsOf(elements, test, projector, radius) {

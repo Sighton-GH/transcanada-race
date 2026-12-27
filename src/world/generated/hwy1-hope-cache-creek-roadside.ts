@@ -12,14 +12,14 @@ export const HWY1_HOPE_CACHE_CREEK_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T22:08:36Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-hope-cache-creek-94f2c356dbe4c369.json",
-  "sha256": "94f2c356dbe4c36978fbf88ea63a8a05c65dcdaadeb3ac0dbfbfcf720d2f27ad",
-  "bytes": 597266
+  "url": "/world/osm-roadside/hwy1-hope-cache-creek-e0bfe614706c5372.json",
+  "sha256": "e0bfe614706c5372a4b79d42b74a573f9b3e358475b8374312c589aafbbe5d40",
+  "bytes": 595888
  },
  "counts": {
   "overrides": 193,
   "waterRows": 10514,
-  "buildings": 2042
+  "buildings": 2035
  },
  "overrides": [
   {

@@ -12,14 +12,14 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T21:45:23Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hope-highway-1-e98d0735b94f2783.json",
-  "sha256": "e98d0735b94f2783b79a325ccebf8a7f1c9d9b99e00d32ced738b580ff181441",
-  "bytes": 3748332
+  "url": "/world/osm-roadside/hope-highway-1-8ef39790295f0d4c.json",
+  "sha256": "8ef39790295f0d4ccaac606e4582e40b9f1c39b8252feae5c01d60c35c3cd3ce",
+  "bytes": 3690589
  },
  "counts": {
   "overrides": 463,
   "waterRows": 3364,
-  "buildings": 13960
+  "buildings": 13718
  },
  "overrides": [
   {

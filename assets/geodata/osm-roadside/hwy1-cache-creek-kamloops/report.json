@@ -38,14 +38,14 @@
     },
     "overrides": 74,
     "waterRows": 808,
-    "buildings": 1406,
+    "buildings": 1405,
     "buildingUses": {
       "apartments": 158,
       "barn": 1,
       "canopy": 8,
       "church": 2,
       "civic": 9,
-      "commercial": 101,
+      "commercial": 100,
       "garage": 13,
       "hotel": 13,
       "house": 305,
@@ -57,7 +57,7 @@
     },
     "buildingHeights": {
       "lidar": 0,
-      "height": 520,
+      "height": 519,
       "levels": 5,
       "type": 188,
       "default": 693

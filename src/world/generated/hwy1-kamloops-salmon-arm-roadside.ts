@@ -12,14 +12,14 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T22:26:48Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-kamloops-salmon-arm-e0fe8b2b5983f457.json",
-  "sha256": "e0fe8b2b5983f457fd1a81d3f975673302307f9a5a458d69cab68eb53013ac4c",
-  "bytes": 581930
+  "url": "/world/osm-roadside/hwy1-kamloops-salmon-arm-348237c5aad0fbc8.json",
+  "sha256": "348237c5aad0fbc8980fad3bd51b7afa0e9c1a18eb95a72e708039cd4e712387",
+  "bytes": 580261
  },
  "counts": {
   "overrides": 158,
   "waterRows": 5614,
-  "buildings": 2479
+  "buildings": 2473
  },
  "overrides": [
   {

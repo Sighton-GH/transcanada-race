@@ -12,14 +12,14 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T22:18:41Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-cache-creek-kamloops-a984324f488fdfdd.json",
-  "sha256": "a984324f488fdfddf522eddf0421e38249bb93eba9fe1fa1d3f2888bf2118fb1",
-  "bytes": 319694
+  "url": "/world/osm-roadside/hwy1-cache-creek-kamloops-8f270719b46939ba.json",
+  "sha256": "8f270719b46939ba4dcdafdf9c668aa5edd095002c0630d1c01f5aaa229fd766",
+  "bytes": 319219
  },
  "counts": {
   "overrides": 74,
   "waterRows": 808,
-  "buildings": 1406
+  "buildings": 1405
  },
  "overrides": [
   {
