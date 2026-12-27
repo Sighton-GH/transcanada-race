@@ -1,5 +1,7 @@
 # Highway 1 structure review
 
+**Joined with the mapped line.** The builders below were run again on it. Kilometres in this report and in `plans/highway-structures/structures.csv` are on the older line. The two Salmon Arm bridges near 50.6935, −119.3277 that this report lists as too far away now lie on the road and match the map. Three deck runs of the road package were on roads the line has left, and are gone. The closed linings that the line branch drew at km 728–731 gave way to the open galleries, whose roofs cover both directions there.
+
 G03 geography and G15/G16 visual and performance work. This is an intermediate candidate based on acff39f. Code through 91d0775. The accompanying structures.csv lists 710 projected entries, including planned spans, conditional wall runs and deferred crossings. Coordinates are centres on this road, not survey monuments. No route packages, road elevations, lane counts, ramp layouts or mapped road files changed.
 
 ## Rebuild after moving a route
