@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 /**
  * Crash visuals (G06/G12), kept browser-light: three small source meshes (spark, debris, smoke
  * puff) drawn as pooled instances, so a burst costs three draw calls at most. Particles move on
@@ -36,11 +37,22 @@ export class CrashEffects{
  private readonly picture:RawTexture;
  /** Where it is seen from: puffs right before the eye are left out, and none hang inside the car. */eye:Vector3|null=null;
  private smokeDebt=0;
+ private wet:Mesh[]=[];
+ private spillClock=0;
+ private drop=0;
  private disposed=false;
  constructor(scene:Scene){
   const material=(name:string,colour:Color3,emissive:Color3,alpha=1)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=colour;m.emissiveColor=emissive;m.specularColor=Color3.Black();m.alpha=alpha;if(alpha<1)m.backFaceCulling=false;this.materials.push(m);return m;};
   const make=(kind:Kind,mesh:Mesh,mat:StandardMaterial)=>{mesh.material=mat;mesh.isPickable=false;mesh.setEnabled(false);mesh.metadata={crashEffect:kind};this.sources.push(mesh);
    for(let i=0;i<CRASH_POOL[kind];i++){const instance=mesh.createInstance(`crash-${kind}-${i}`);instance.isPickable=false;instance.setEnabled(false);instance.rotationQuaternion=Quaternion.Identity();this.pools[kind].push({mesh:instance,velocity:Vector3.Zero(),spin:Vector3.Zero(),ageS:0,lifeS:1,active:false,size:1,shade:.5,thick:0});if(kind==='smoke'){instance.billboardMode=Mesh.BILLBOARDMODE_ALL;instance.instancedBuffers.color=new Color4(1,1,1,0);}}};
+  if(trials.shape!=='now'){
+   const coolant=material('coolant',new Color3(.055,.16,.13),new Color3(.005,.018,.01),.78);
+   coolant.specularColor.set(.6,.75,.71);
+   for(let i=0;i<12;i++){
+    const patch=MeshBuilder.CreateCylinder('coolant-patch',{height:.006,diameter:1,tessellation:12},scene);
+    patch.material=coolant;patch.isPickable=false;patch.setEnabled(false);this.wet.push(patch);
+   }
+  }
   make('spark',MeshBuilder.CreateBox('crash-spark',{width:.025,height:.025,depth:.16},scene),material('crash-spark-glow',new Color3(1,.62,.18),new Color3(1,.55,.12)));
   make('debris',MeshBuilder.CreateBox('crash-debris',{width:.14,height:.035,depth:.1},scene),material('crash-debris',new Color3(.09,.1,.11),new Color3(.01,.01,.012)));
   const puff=MeshBuilder.CreatePlane('crash-smoke',{size:1},scene),haze=material('crash-smoke',new Color3(.95,.95,.95),new Color3(.06,.06,.065));
@@ -75,7 +87,7 @@ export class CrashEffects{
   if(b.severity>.35)for(let i=0;i<Math.round(2+4*b.severity);i++)this.launch('smoke',contact.add(new Vector3(0,.3,0)),new Vector3((this.random()-.5)*1.2,.8+this.random(),(this.random()-.5)*1.2),1.6+this.random(),.5+b.severity*.4,.85,.30);
  }
  /** Keep particles in place when the renderer moves its floating origin. */
- shift(delta:Vector3){for(const pool of Object.values(this.pools))for(const p of pool)if(p.active)p.mesh.position.subtractInPlace(delta);}
+ shift(delta:Vector3){for(const patch of this.wet)patch.position.subtractInPlace(delta);for(const pool of Object.values(this.pools))for(const p of pool)if(p.active)p.mesh.position.subtractInPlace(delta);}
  /**
   * Advance particles; emit bonnet smoke from a damaged or overheating engine. `bonnet` is the
   * render-space point above the engine (null hides the smoke source, e.g. in the cockpit view).
@@ -93,6 +105,20 @@ export class CrashEffects{
    if(kind==='debris'&&p.velocity.lengthSquared()<.01)p.spin.scaleInPlace(.9);
   }
   if(!state||!bonnet)return;
+  if(this.wet.length){
+   if(state.damage.cooling<.15){
+    for(const patch of this.wet)if(patch.isEnabled())patch.setEnabled(false);
+    this.spillClock=0;
+   }else if(Number.isFinite(groundY)&&Math.abs(state.speedMps)<5){
+    this.spillClock+=step*state.damage.cooling;
+    if(this.spillClock>.25){
+     this.spillClock-=.25;
+     const patch=this.wet[this.drop++%this.wet.length],size=.12+.5*state.damage.cooling;
+     patch.position.set(bonnet.x+.15*this.random(),groundY+.012,bonnet.z+.13*this.random());
+     patch.scaling.set(size,1,size*.61);patch.rotation.y=state.heading+this.random();patch.setEnabled(true);
+    }
+   }
+  }
   const rate=smokeRate(state);if(rate<=0)return;
   // At speed the air tears it into a thin quick stream: more puffs, each gone sooner and lifted over the screen.
   const speed=Math.abs(state.speedMps),quick=1+speed/14;this.smokeDebt+=rate*step*Math.min(3.2,quick);
@@ -100,7 +126,7 @@ export class CrashEffects{
   const wreck=state.destroyed?1:Math.min(1,rate/7.5),shade=state.destroyed?.16:.95-.32*wreck,along=state.speedMps*.62,ahead=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading));
   while(this.smokeDebt>=1){this.smokeDebt-=1;this.launch('smoke',bonnet.add(new Vector3((this.random()-.5)*.5,.05,(this.random()-.5)*.4)).subtract(ahead.scale(state.speedMps*step*this.random())),new Vector3((this.random()-.5)*.5,1+this.random()*.7+speed*.10,(this.random()-.5)*.5).add(ahead.scale(along)),(2+this.random()*1.6)/Math.min(3,quick),.42+Math.min(.4,rate*.04),shade*(.85+this.random()*.3),.24+.30*wreck);}
  }
- dispose(){if(this.disposed)return;this.disposed=true;for(const pool of Object.values(this.pools))for(const p of pool)p.mesh.dispose();for(const s of this.sources)s.dispose();for(const m of this.materials)m.dispose();this.picture.dispose();}
+ dispose(){if(this.disposed)return;this.disposed=true;for(const patch of this.wet)patch.dispose();for(const pool of Object.values(this.pools))for(const p of pool)p.mesh.dispose();for(const s of this.sources)s.dispose();for(const m of this.materials)m.dispose();this.picture.dispose();}
 }
 /** A soft round cloud with uneven edges, white with its shape in the alpha. */
 function puffPicture(scene:Scene):RawTexture{
@@ -114,7 +140,8 @@ const TMP_Q=new Quaternion();
 export function smokeRate(state:Readonly<Pick<VehicleState,'damage'|'temperatureC'|'destroyed'>>):number{
  if(state.destroyed)return 9;
  const engine=Math.max(0,state.damage.powertrain-.3)/.7,cooling=Math.max(0,state.damage.cooling-.45)/.55,heat=Math.max(0,state.temperatureC-118)/30;
- const level=Math.min(1,Math.max(engine,cooling*.8,heat));
+ const steam=trials.shape!=='now'?Math.max(0,state.damage.cooling-.18)*Math.min(1,Math.max(0,(state.temperatureC-65)/35)):0;
+ const level=Math.min(1,Math.max(engine,cooling*.8,heat,steam));
  return level>0?1.5+level*6:0;
 }
 

@@ -10,6 +10,8 @@ import type { Vec3 } from '../vehicles';
 export function tippedHeight(h:number,z:number,angle:number){
  return Math.abs(Math.cos(angle))*h+Math.abs(Math.sin(angle))*z;
 }
+// Layout objects can be replaced on section eviction. Keep stable keys per physics session.
+const saved=new WeakMap<PhysicsWorld,Map<string,NonNullable<ReturnType<typeof displaced.get>>>>();
 export const MAX_MOVING = 24;
 /** How far a woken prop's box goes on below the road. */
 const BELOW_ROAD_M = 2;
@@ -17,6 +19,7 @@ const BELOW_ROAD_M = 2;
 /** Exchange a fixture for an equivalent sleeping mass just before contact.
  * Constrain it to the road plane, sampling the grade as it slides. */
 export class SceneBody {
+  private key:string;
   private fixed?: Collider;
   private body?: RigidBody;
   private readonly mass: number;
@@ -32,8 +35,11 @@ export class SceneBody {
   constructor(private physics: PhysicsWorld, private route: WorldRoute, private item: SceneItem,
     readonly at: Vec3, private half: Vec3, angle: number) {
     this.start = {...at}; this.heading = this.angle = angle; this.mass = sceneMass(item.model);
-    const old=trials.props!=='now'&&displaced.get(item);
+    this.key=item.s+'/'+item.seed+'/'+item.model.kind;
+    const old=trials.props!=='now'&&saved.get(physics)?.get(this.key);
+    if(!old&&trials.props!=='now')displaced.delete(item);
     if(old){
+      displaced.set(item,old);
       this.at.x+=old.x;this.at.y+=old.y;this.at.z+=old.z;
       this.angle+=old.yaw;this.tip=old.tip??0;this.crush=old.crush;
     }
@@ -126,7 +132,8 @@ export class SceneBody {
     this.at.x = pos.x+origin.x; this.at.z = pos.z+origin.z;
     const p = this.route.project(this.at.x,this.at.z,this.item.s,180);
     if(this.free){
-      this.at.y=pos.y+origin.y;
+      const pinned=trials.props==='c'&&(this.item.model.kind==='sign'||this.item.model.kind==='signal');
+      this.at.y=pos.y+origin.y+(pinned?this.half.y:0);
       this.tip=Math.atan2(2*(q.w*q.x-q.y*q.z),1-2*(q.x*q.x+q.z*q.z));
     }else{
     this.at.y = this.start.y+p.sample.y-this.route.sample(this.item.s).y;
@@ -141,6 +148,11 @@ export class SceneBody {
     this.previousSpeed = speed;
     const yaw = this.angle-this.heading;
     displaced.set(this.item,{x:this.at.x-this.start.x,y:this.at.y-this.start.y,z:this.at.z-this.start.z,yaw,crush:this.crush,tip:this.tip,lift:this.lift});
+    if(trials.props!=='now'){
+      let records=saved.get(this.physics);
+      if(!records)saved.set(this.physics,records=new Map());
+      records.set(this.key,displaced.get(this.item)!);
+    }
     if(this.mass<100)return;
     let obstacles = debris.get(this.route);
     if (!obstacles) debris.set(this.route,obstacles=new Map());
