@@ -16,6 +16,7 @@
  * build matching pieces. src/world/road-link-meshes.ts makes the surfaces.
  */
 import { crossSection, openingSection, undividedSection } from './carriageway';
+import { oppositeAt } from './medians';
 import { westboundProfile, westRise } from './westbound';
 import { OPPOSITE_CROSSFALL, VERGE_M } from './corridor-grading';
 import { coveredSpans, TWIN_PORTAL_TOP_M } from './highway-structures';
@@ -32,6 +33,7 @@ import { flatM } from './flat';
 export type LinkCarriageway = 'with' | 'against';
 export type LinkKind = 'ramp' | 'road' | 'path' | 'rail';
 export interface RoadLinkSpec {
+  median?: boolean;
   id: string;
   kind: LinkKind;
   name?: string;
@@ -98,10 +100,12 @@ export interface LinkRow {
   bridge: boolean;
   /** Runs beside the through lanes: before the gore's nose, where the two pavements touch. */
   beside: boolean;
+  median?: boolean;
   /** The edge lies on another road (a mouth, a merge) or on the highway: no paint and no verge. */
   hideLeft: boolean; hideRight: boolean; hideAll: boolean;
 }
 export interface HighwayEnd {
+  median?: boolean;
   carriageway: LinkCarriageway;
   /** Chainages of the taper's start, the full-width lane's start, the gore and the nose. */
   taperM: number; parallelM: number; goreM: number; noseM: number;
@@ -469,6 +473,16 @@ function makeRoom(route: WorldRoute, points: PathPoint[], half: number, keepStar
   });
 }
 
+/** Inner shoulders are measured from the two carriageways' own centre lines. */
+export function innerEdge(route: WorldRoute, s: number, direction: 1 | -1): HighwaySide {
+  const f = frameAt(route, s), c = crossSection(f.width);
+  if (direction === 1) return { line: c.leftEdgeM, paved: c.pavedLeftM, verge: c.vergeLeftM, height: f.y + ROAD_SURFACE_RISE_M };
+  const west = westboundProfile(route.id, s, f.width), o = west ?? oppositeAt(route, s, f.width);
+  const w = west ? crossSection(west.width) : c;
+  return { line: o.centreM - w.leftEdgeM, paved: o.pavedInnerM, verge: o.centreM - w.vergeLeftM,
+    height: f.y + SHOULDER_SURFACE_RISE_M + (west ? westRise(route, s, west) : 0) };
+}
+
 interface Draft { spec: RoadLinkSpec; path: PathPoint[]; us: number[]; scale: number; rows: LinkRow[]; leaves?: HighwayEnd; joins?: HighwayEnd; bridges: Array<[number, number]> }
 
 /** A road may climb this steeply for its open end to lie on the land. */
@@ -497,10 +511,22 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
   /** Takes the part beside the highway off the path's start and puts the painted taper, lane and gore there. Works on a path that starts at the highway. */
   const attach = (points: PathPoint[], carriageway: LinkCarriageway, parallel: number): { points: PathPoint[]; end: HighwayEnd; added: number } => {
     const side = carriageway === 'with' ? 1 : -1 as 1 | -1;
-    const outward = (p: PathPoint) => side * (p.d - highwaySide(route, p.s, side).line) - half;
+    const edge = spec.median ? innerEdge : highwaySide, outwardSign = spec.median ? -side : side;
+    const outward = (p: PathPoint) => outwardSign * (p.d - edge(route, p.s, side).line) - half;
     let gore = points.findIndex((p, i) => outward(p) > .25 && points.slice(i, i + 12).every(q => outward(q) > 0));
     if (gore < 0) gore = Math.min(points.length - 2, 10);
     const rest = points.slice(gore), first = rest[0]!, away = Math.sign(rest[Math.min(rest.length - 1, 12)]!.s - first.s) || 1;
+    if (spec.median) {
+      // Reserve half the gap for the other direction, including room for
+      // a separator. Shorten only the parallel stretch, keeping the taper.
+      for (let d = 0; d <= parallel + TAPER_M; d += ROW_M) {
+        const s = Math.max(0, Math.min(route.length, first.s - away*d));
+        const east = innerEdge(route, s, 1), west = innerEdge(route, s, -1);
+        const edge = side > 0 ? east : west;
+        const room = (east.paved - west.paved) / 2 - .7 + Math.abs(edge.paved-edge.line) - LEFT_SHOULDER_M;
+        if (room < 2*half) parallel = Math.max(0, Math.min(parallel, d - TAPER_M*(1-Math.max(0,room)/(2*half))));
+      }
+    }
     // Nor beyond the section's own end, where its taper would be cut off square.
     parallel = Math.max(0, Math.min(parallel, (away > 0 ? first.s : route.length - first.s) - TAPER_M - 1));
     // No lane starts or ends inside a tunnel.
@@ -509,16 +535,16 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
     // Ease the first stretch out from the edge line, so the ramp lane leaves it at a shallow angle.
     const taperAt = Math.max(0, Math.min(route.length, first.s - away * (parallel + TAPER_M))), laneAt = first.s - away * parallel, before: PathPoint[] = [];
     for (let d = parallel + TAPER_M; d > .5; d -= Math.min(ROW_M, d)) {
-      const s = Math.max(0, Math.min(route.length, first.s - away * d)), f = frameAt(route, s), at = highwaySide(route, s, side).line + side * half;
+      const s = Math.max(0, Math.min(route.length, first.s - away * d)), f = frameAt(route, s), at = edge(route, s, side).line + outwardSign * half;
       before.push({ x: f.x + f.nx * at, z: f.z + f.nz * at, ground: f.y, s, d: at });
     }
-    return { points: [...before, ...rest], added: gore, end: { carriageway, taperM: taperAt, parallelM: laneAt, goreM: first.s, noseM: first.s } };
+    return { points: [...before, ...rest], added: gore, end: { carriageway, median: spec.median, taperM: taperAt, parallelM: laneAt, goreM: first.s, noseM: first.s } };
   };
   let buried = false;
   if (spec.leaves) { const a = attach(path, spec.leaves, spec.parallelM ?? EXIT_LANE_M); path = a.points; ends.leaves = a.end; lead.start = 1; }
   if (spec.joins) { const a = attach([...path].reverse(), spec.joins, spec.parallelM ?? ENTRY_LANE_M); path = a.points.reverse(); ends.joins = a.end; lead.end = 1; }
   if (buried) return null;
-  path = makeRoom(route, path, half + (isRamp ? RIGHT_SHOULDER_M : spec.kind === 'road' ? ROAD_SHOULDER_M : 0),
+  if (!spec.median) path = makeRoom(route, path, half + (isRamp ? RIGHT_SHOULDER_M : spec.kind === 'road' ? ROAD_SHOULDER_M : 0),
     ends.leaves ? leadM(path, ends.leaves, true) : spec.startsOn ? 8 : spec.meets === 'start' ? 5 : -40, ends.joins ? leadM(path, ends.joins, false) : spec.endsOn ? 8 : spec.meets === 'end' ? 5 : -40);
   // Even rows again; keep the chainage of each.
   const us = [0]; for (let i = 1; i < path.length; i++) us.push(us[i - 1]! + flatM(path[i]!.x - path[i - 1]!.x, path[i]!.z - path[i - 1]!.z));
@@ -540,7 +566,7 @@ function draft(route: WorldRoute, group: RoadLinkGroup, spec: RoadLinkSpec): Dra
     const p = centre[k]!, a = centre[Math.max(0, k - 1)]!, b = centre[Math.min(count, k + 1)]!, l = flatM(b.x - a.x, b.z - a.z) || 1, tx = (b.x - a.x) / l, tz = (b.z - a.z) / l;
     const shoulders = isRamp ? [LEFT_SHOULDER_M, RIGHT_SHOULDER_M] : spec.kind === 'road' ? [ROAD_SHOULDER_M, ROAD_SHOULDER_M] : [.3, .3];
     const w = spec.kind === 'path' ? 1.6 : spec.kind === 'rail' ? 2.6 : half;
-    rows.push({ u: at[k]!, x: p.x, z: p.z, nx: tz, nz: -tx, y: p.ground, tilt: 0, left: -w - shoulders[0]!, right: w + shoulders[1]!, laneLeft: -w, laneRight: w, s: p.s, bridge: false, beside: false, hideLeft: false, hideRight: false, hideAll: false });
+    rows.push({ ...(spec.median ? { median: true } : {}), u: at[k]!, x: p.x, z: p.z, nx: tz, nz: -tx, y: p.ground, tilt: 0, left: -w - shoulders[0]!, right: w + shoulders[1]!, laneLeft: -w, laneRight: w, s: p.s, bridge: false, beside: false, hideLeft: false, hideRight: false, hideAll: false });
   }
   if (corner) for (const row of rows) {
     // Square to the highway the two corners are quarter circles; at a slant they shrink, so that neither runs out along the lanes.
@@ -579,17 +605,24 @@ function total2(spec: RoadLinkSpec): number { let n = 0; for (let i = 1; i < spe
 /** The rows beside the through lanes: square to the highway, from its paved edge outward, with the taper's narrowing lane. */
 function besideHighway(route: WorldRoute, rows: LinkRow[], centre: readonly PathPoint[], end: HighwayEnd, atStart: boolean, half: number): void {
   const side = end.carriageway === 'with' ? 1 : -1 as 1 | -1, n = rows.length, order = Array.from({ length: n }, (_, k) => atStart ? k : n - 1 - k), away = Math.sign(end.goreM - end.taperM) || 1;
-  // Travel runs with the chainage on the 'with' carriageway; the link's right is outward on both.
+  // Keep normals pointing to the driver's right on both carriageways.
+  const edgeAt = end.median ? innerEdge : highwaySide, outSign = end.median ? -side : side;
   let nose = -1;
   for (const [i, k] of order.entries()) {
-    const row = rows[k]!, p = centre[k]!, f = frameAt(route, p.s), edge = highwaySide(route, p.s, side), out = side * (p.d - edge.line);
-    const paved = side * (edge.paved - edge.line), inside = out - half, gone = (p.s - end.goreM) * away;
+    const row = rows[k]!, p = centre[k]!, f = frameAt(route, p.s), edge = edgeAt(route, p.s, side), out = outSign * (p.d - edge.line);
+    const paved = outSign * (edge.paved - edge.line), inside = out - half, gone = (p.s - end.goreM) * away;
     if (inside - LEFT_SHOULDER_M - paved > NOSE_GAP_M || i > n * .8) { nose = i; end.noseM = p.s; break; }
     const share = Math.max(0, Math.min(1, (p.s - end.taperM) / (end.parallelM - end.taperM || 1)));
     // The origin moves onto the highway's edge line; offsets run outward from it.
     row.x = f.x + f.nx * edge.line; row.z = f.z + f.nz * edge.line; row.nx = f.nx * side; row.nz = f.nz * side;
     row.laneLeft = gone < 0 ? 0 : Math.max(0, inside); row.laneRight = gone < 0 ? 2 * half * share : Math.max(2 * half, inside + 2 * half);
     row.left = paved; row.right = Math.max(paved, row.laneRight + RIGHT_SHOULDER_M); row.beside = true; row.hideLeft = true;
+    if (end.median) {
+      row.median = true;
+      row.hideLeft = false; row.hideRight = true;
+      row.left = -Math.max(paved, row.laneRight + LEFT_SHOULDER_M); row.right = -paved;
+      [row.laneLeft, row.laneRight] = [-row.laneRight, -row.laneLeft];
+    }
     row.s = p.s;
   }
   // Past the nose the cross-sections turn from square to the highway to square to the ramp.
@@ -608,6 +641,9 @@ function besideHighway(route: WorldRoute, rows: LinkRow[], centre: readonly Path
 
 /** Spans of a link that lie across the highway, verge to verge. */
 function highwayCrossings(route: WorldRoute, d: Draft): Array<{ from: number; to: number; s: number }> {
+  // Median ramps terminate between the two roads. Crossing the median
+  // midpoint doesn't constitute a crossing of the highway.
+  if (d.spec.median) return [];
   const out: Array<{ from: number; to: number; s: number; sides: Set<number> }> = [];
   let open: typeof out[number] | null = null;
   d.path.forEach((p, k) => {
@@ -626,6 +662,7 @@ function onHighway(route: WorldRoute, row: LinkRow, inside = .05, edge: 'paved' 
   const f = frameAt(route, row.s), a = highwaySide(route, row.s, 1), b = highwaySide(route, row.s, -1), n = Math.max(2, Math.ceil((row.right - row.left) / 1.2));
   for (let k = 0; k <= n; k++) {
     const o = row.left + (row.right - row.left) * k / n, lateral = (row.x + row.nx * o - f.x) * f.nx + (row.z + row.nz * o - f.z) * f.nz;
+    if (row.median && lateral < innerEdge(route, row.s, 1)[edge] + inside && lateral > innerEdge(route, row.s, -1)[edge] - inside) continue;
     if (lateral < a[edge] - inside && lateral > b[edge] + inside) return lateral > (a.paved + b.paved) / 2 ? a : b;
   }
   return null;
@@ -726,7 +763,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       else rules.push({ from: c.from, to: c.to, max: low - HIGHWAY_DECK_M - LINK_CLEARANCE_M });
     }
     // Ends at the highway keep its own height until the nose.
-    d.rows.forEach((row, k) => { if (row.beside) { const y = highwaySide(route, row.s, (row.nx * frameAt(route, row.s).nx + row.nz * frameAt(route, row.s).nz) > 0 ? 1 : -1).height; rules.push({ from: d.us[k]!, to: d.us[k]!, min: y, max: y }); } });
+    d.rows.forEach((row, k) => { if (row.beside) { const y = (row.median ? innerEdge : highwaySide)(route, row.s, (row.nx * frameAt(route, row.s).nx + row.nz * frameAt(route, row.s).nz) > 0 ? 1 : -1).height; rules.push({ from: d.us[k]!, to: d.us[k]!, min: y, max: y }); } });
     // Other roads already in place: meet them at a shared end, clear them at a crossing.
     for (const [id, u] of [[d.spec.startsOn, 0], [d.spec.endsOn, end]] as const) {
       const host = id ? done.get(id) : undefined; if (!host) continue;
@@ -751,7 +788,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     for (const e of drafts) {
       if (e === d || done.has(e.spec.id)) continue;
       const atStart = e.spec.startsOn === d.spec.id, end = atStart ? e.joins : e.spec.endsOn === d.spec.id ? e.leaves : undefined; if (!end) continue;
-      const p = e.path[atStart ? 0 : e.path.length - 1]!, free = e.rows.filter(r => !r.beside).length * ROW_M, side = end.carriageway === 'with' ? 1 : -1 as 1 | -1, y = highwaySide(route, end.noseM, side).height, give = Math.max(.3, (free - 12) * MAX_GRADE.ramp * .9);
+      const p = e.path[atStart ? 0 : e.path.length - 1]!, free = e.rows.filter(r => !r.beside).length * ROW_M, side = end.carriageway === 'with' ? 1 : -1 as 1 | -1, y = (end.median ? innerEdge : highwaySide)(route, end.noseM, side).height, give = Math.max(.3, (free - 12) * MAX_GRADE.ramp * .9);
       let best = Infinity, u = 0; d.path.forEach((q, k) => { const l = flatM(q.x - p.x, q.z - p.z); if (l < best) { best = l; u = d.us[k]!; } });
       if (best < 20) reachable.push({ from: u, to: u, min: y - give, max: y + give });
     }
@@ -846,8 +883,8 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     d.rows.forEach((row, k) => {
       row.y = solved.y[k]!;
       row.bridge = d.bridges.some(([a, b]) => row.u >= a - .01 && row.u <= b + .01);
-      if (row.beside) row.tilt = -.01;
-      if (row.beside) row.y += .01 * row.left; // the edge height is that of the paved edge
+      if (row.beside) row.tilt = row.median ? .01 : -.01;
+      if (row.beside) row.y -= row.tilt * (row.median ? row.right : row.left); // the edge height is that of the paved edge
     });
     if (d.spec.meets) lieAlong(route, d.rows, d.spec.meets);
     const ss = d.rows.map(r => r.s), plan: LinkPlan = { spec: d.spec, rows: d.rows, ...(d.leaves ? { leaves: d.leaves } : {}), ...(d.joins ? { joins: d.joins } : {}), grade: solved.grade, fromM: Math.min(...ss), toM: Math.max(...ss) };
@@ -878,6 +915,23 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     const { rows } = plan, own = rows.map(row => row.y), alone = rows.map(row => !row.beside && !row.hideAll && !onHighway(route, row, -1) && ![row.left - 1, (row.left + row.right) / 2, row.right + 1].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .5, plan).some(hit => Math.abs(hit.y - row.y) < 6.5)));
     const round = roundCrests(rows.map(row => row.u), own, [...limits.get(plan)!, ...rows.flatMap((row, i): HeightRule[] => alone[i] ? [] : [{ from: row.u, to: row.u, max: row.y }])], MAX_GRADE[plan.spec.kind]);
     rows.forEach((row, i) => { row.y = round.y[i]!; }); (plan as { grade: number }).grade = Math.max(plan.grade, round.grade);
+    // A ramp may follow the edge of its host for several rows. The wide
+    // shoulder buffer above can hold even the first independent row still.
+    // At the end of that overlap check the actual pavement on both sides.
+    if (plan.spec.kind !== 'ramp' || !(plan.spec.startsOn || plan.spec.endsOn)) continue;
+    const abrupt = rows.some((r, i) => {
+      const a = rows[i - 1], b = rows[i + 1];
+      return a && b && r.u - a.u >= 1 && b.u - r.u >= 1
+        && (r.y - a.y) / (r.u - a.u) - (b.y - r.y) / (b.u - r.u) > .1;
+    });
+    if (abrupt) {
+      const free = rows.map((r, i) => !r.bridge && (alone[i] || !r.beside && !r.hideAll && !onHighway(route, r, -1)
+        && ![r.left, (r.left + r.right) / 2, r.right].some(o => index.at(r.x + r.nx * o, r.z + r.nz * o, .3, plan).length)));
+      const held = rows.flatMap((r, i): HeightRule[] => free[i] ? [] : [{ from: r.u, to: r.u, max: r.y }]);
+      const eased = roundCrests(rows.map(r => r.u), round.y, [...limits.get(plan)!, ...held], .12);
+      rows.forEach((r, i) => { r.y = eased.y[i]!; });
+      (plan as { grade: number }).grade = Math.max(plan.grade, eased.grade);
+    }
   }
   // A clearance constraint can force a steep ramp. Ease the first
   // change of grade out of the parallel lane over the next few rows.
@@ -1224,7 +1278,7 @@ export function lowerRoadBeside(route: WorldRoute, s: number, side: 1 | -1): num
 export function linkEdgeBreaks(route: WorldRoute, from: number, to: number): Array<{ mirrored: boolean; fromM: number; toM: number }> {
   return linkPlans(route, from, to).flatMap(plan => plan.links.flatMap(link => [
     ...[link.leaves, link.joins].filter((e): e is HighwayEnd => !!e)
-      .map(e => { const end = e === link.joins ? e.noseM : e.goreM; return { mirrored: e.carriageway === 'against', fromM: Math.min(e.taperM, end), toM: Math.max(e.taperM, end) }; }),
+      .map(e => { const end = e === link.joins ? e.noseM : e.goreM; return { ...(e.median ? { median: true } : {}), mirrored: e.carriageway === 'against', fromM: Math.min(e.taperM, end), toM: Math.max(e.taperM, end) }; }),
     // Nor does it run across the mouth of a road that meets the highway on the level.
     ...(link.spec.meets ? [mouthOf(route, link)] : []),
   ]));
@@ -1261,12 +1315,14 @@ export function gorePlaces(route: WorldRoute, plan: GroupPlan): LinkNose[] {
   for (const link of plan.links) {
     const end = link.leaves, exit = link.spec.exit ?? plan.spec.exit;
     if (!end || !exit) continue;
-    const side = end.carriageway === 'with' ? 1 : -1;
+    const side = end.carriageway === 'with' ? 1 : -1, toward = end.median ? -side : side;
     for (const row of link.rows) {
       if (row.beside || (row.s - end.noseM) * side < 0) continue;
-      const f = frameAt(route, row.s), inner = side * ((row.x + row.nx * row.left - f.x) * f.nx + (row.z + row.nz * row.left - f.z) * f.nz), paved = side * highwaySide(route, row.s, side).paved;
+      const f = frameAt(route, row.s), offset = end.median ? row.right : row.left,
+        inner = toward * ((row.x + row.nx * offset - f.x) * f.nx + (row.z + row.nz * offset - f.z) * f.nz),
+        paved = toward * (end.median ? innerEdge : highwaySide)(route, row.s, side).paved;
       if (inner - paved < GORE_SIGN_ROOM_M) continue;
-      out.push([exit, row.s, side * (inner + paved) / 2, side < 0]);
+      out.push([exit, row.s, toward * (inner + paved) / 2, side < 0]);
       break;
     }
   }

@@ -52,7 +52,14 @@ const onOldLine = (route: WorldRoute, s: number) => (OLD_LINE[route.id] ?? []).s
 
 interface P { lat: number; lon: number; h: number; x: number; z: number; s: number; d: number; node: number }
 interface Way { id: number; tags: Readonly<Record<string, string>>; kind: LinkKind; main: boolean; oneway: boolean; lanes: number; layer: number; bridge: boolean; name: string; cls: string; p: P[] }
-interface Chain { id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
+// Source way IDs of approaches that finish between the carriageways.
+// Other left branches cross a live carriageway or need more separation.
+const MEDIAN_APPROACHES = new Set([
+  185020536, 381640212, 1577617084, // 156 Street
+  230872991, 230872992, 358211350, 358211351, // 202 Street
+  41230940, 1324481042, // km 146
+]);
+interface Chain { median?: boolean; id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'track']);
 const PATHS = new Set(['cycleway', 'footway', 'path', 'pedestrian', 'bridleway']);
@@ -207,7 +214,13 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
         // A road that the map takes under the highway gets a bridge over it, long enough for its width and slant.
         const f = route.sample(s), dx = c.p[i]!.x - c.p[i - 1]!.x, dz = c.p[i]!.z - c.p[i - 1]!.z, across = Math.abs(dx * Math.cos(f.heading) - dz * Math.sin(f.heading)) / (Math.hypot(dx, dz) || 1);
         const half = Math.max(13, (c.lanes * LANE_M / 2 + 1.2) / Math.max(.5, across) + Math.min(14, 9 * Math.sqrt(1 - across * across) / Math.max(.5, across)) + 5);
-        if ((c.kind === 'road' || c.kind === 'ramp') && (m.bridge || c.level < m.layer) && s > 60 && s < route.length - 60) bridges.push([Math.round(s - half), Math.round(s + half)]); else shut.push(u);
+        // The path's crossing way carries the tunnel tag. Wildlife crossings have
+        // separate structures and must not open a second gap beneath the road.
+        // At Rotary Trail West the added parapet stands in the westbound
+        // pavement, 0.75 m high at km 555.729. Keep the fill until it fits.
+        const tunnel = c.kind === 'path' && c.ways.some(w => w.tags.tunnel === 'yes' && w.id !== 135469482)
+          && !/wildlife/i.test(c.name);
+        if ((c.kind === 'road' || c.kind === 'ramp' || tunnel) && (m.bridge || c.level < m.layer) && s > 60 && s < route.length - 60) bridges.push([Math.round(s - half), Math.round(s + half)]); else shut.push(u);
       }
     }
     if (!shut.length) { open.push(c); continue; }
@@ -237,13 +250,16 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   /** Metres of a road outside the drawn pavement. */
   const clear = (p: readonly P[]) => { const out = p.map(q => { const d = q.d + sideShift(route, edges, q); return Math.max(0, highwaySide(route, q.s, -1).paved - 1 - d, d - highwaySide(route, q.s, 1).paved - 1); }); return p.reduce((n, q, i) => i ? n + (out[i]! && out[i - 1]! ? dist(p[i - 1]!, q) : Math.min(dist(p[i - 1]!, q), out[i]! + out[i - 1]!)) : 0, 0); };
   const usable = open.filter(c => {
-    // Ramps on the median side (the HOV lanes' own exits) have no place to leave from yet.
+    // Retain the approach direction at a median junction.
+    // Other sites still need independent width and crossing checks.
     for (const [where, i, k] of [[c.leaves, 0, 1], [c.joins, c.p.length - 1, -1]] as const) {
       if (!where) continue;
       const side = where === 'with' ? 1 : -1, m = mainNodes.get(c.p[i]!.node)!, us = distances(c.p), base = us[i]!;
       const probe = c.p.filter((_, n) => { const u = (us[n]! - base) * k; return u > 40 && u < 260; });
       const line = m.way.p[m.at]!.d, inward = probe.filter(q => side * (q.d - line) < -2).length;
-      if (probe.length && inward > probe.length * .6) { notes.push(`left-hand ramp ${c.name || c.id} at km ${km(c.p[i]!.s)} is left out`); return false; }
+      if (probe.length && inward > probe.length * .6) {
+        if (c.ways.some(w => MEDIAN_APPROACHES.has(w.id))) { c.median = true; continue; }
+        notes.push(`left-hand ramp ${c.name || c.id} at km ${km(c.p[i]!.s)} is left out`); return false; }
     }
     // A piece between the two carriageways, or one that never leaves the highway as drawn, is part of its pavement.
     if (c.kind === 'road' && (mainNodes.has(c.p[0]!.node) || mainNodes.has(c.p.at(-1)!.node)) && clear(c.p) < (mainNodes.has(c.p[0]!.node) && mainNodes.has(c.p.at(-1)!.node) ? 12 : 2)) return false;
@@ -265,6 +281,11 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   // A road that meets the highway at a junction on the level stops at its edge; a one-way road that runs into it there would be a merge from the left, which the drawn highway has no place for.
   for (const c of [...usable]) if (c.kind === 'road') for (const [q, end] of [[c.p[0]!, 'start'], [c.p.at(-1)!, 'end']] as const) {
     const m = mainNodes.get(q.node); if (!m || q.s <= 0 || q.s >= route.length) continue;
+    // Highway 5 branches from the eastbound lanes onto the mapped Yellowhead flyover.
+    // Cutting it back to a level junction loses the run-up to the first span.
+    if (end === 'start' && c.oneway && c.ways.some(w => w.id === 30574887)) {
+      c.kind = 'ramp'; c.leaves = 'with'; continue;
+    }
     if (!c.oneway) { c.meets = end; continue; }
     const side = (carriagewayOf(m.way) ?? 'with') === 'with' ? 1 : -1, probe = c.p.filter(v => dist(v, q) > 40 && dist(v, q) < 200), line = m.way.p[m.at]!.d;
     if (probe.length && probe.filter(v => side * (v.d - line) < -2).length > probe.length * .6 && usable.includes(c)) { notes.push(`${c.name || c.id} at km ${km(q.s)} left out: it runs into the highway from its middle`); usable.splice(usable.indexOf(c), 1); }
@@ -581,7 +602,7 @@ function specOf(c: Chain): RoadLinkSpec {
   // Points a line needs: within 25 cm sideways and 40 cm in height of the mapped one, never more than 120 m apart.
   const p = thin(c.p);
   return {
-    id: c.id, kind: c.kind, ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
+    id: c.id, kind: c.kind, ...(c.median ? { median: true } : {}), ...(c.name ? { name: c.name } : {}), lanes: c.lanes, oneway: c.oneway, level: c.level,
     points: p.map(q => [Math.round(q.lat * 1e6) / 1e6, Math.round(q.lon * 1e6) / 1e6, r1(q.h)] as const),
     ...(c.leaves ? { leaves: c.leaves, ...(c.exit ? { exit: c.exit } : {}) } : {}), ...(c.joins ? { joins: c.joins } : {}), ...(c.meets ? { meets: c.meets } : {}), ...(c.startsOn ? { startsOn: c.startsOn } : {}), ...(c.endsOn ? { endsOn: c.endsOn } : {}),
     ...(c.kind === 'road' && c.ways.every(w => PLAIN.has(w.cls)) ? { plain: true as const } : {}),

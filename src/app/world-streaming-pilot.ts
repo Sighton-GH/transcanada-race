@@ -328,6 +328,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   mark?.('ground:end');
   yield;
   const graded = yield* corridorGradingSteps({ route, anchor, interval: [tile.startChainage, tile.endChainage], clearSpans: clearSpans(crossings), undivided, opposite, runsOn: !!beside.joins?.after,
+    medianPavement: medianPavement(route, interval, anchor),
     openings: roadsideOpenings(route, plans, interval), walled: (chainage, side) => lowerRoadBeside(route, chainage, side ? 1 : -1) !== undefined,
     roadBelow: (x, z, chainage) => linkPavementAt(route, x + anchor.x, z + anchor.z, chainage, .8).some(h => h.y < route.sample(chainage).y - 3),
     terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices, uvs: [...terrain.uvs] },
@@ -401,6 +402,18 @@ function joinSurfaces(a: { positions: Float32Array; indices: Uint32Array; uvs: r
   const indices = new Uint32Array(a.indices.length + b.indices.length);
   indices.set(a.indices); indices.set(Array.from(b.indices, i => i + base), a.indices.length);
   return { positions, indices, uvs: [...a.uvs, ...b.uvs] };
+}
+
+/** Press the median below a descending ramp and keep the barriers off it. */
+function medianPavement(route: WorldRoute, interval: readonly [number, number], anchor: {x:number;y:number;z:number}) {
+  const ramps = linkPlans(route, interval[0] - 30, interval[1] + 30).flatMap(p => p.links.filter(l => l.spec.median));
+  if (!ramps.length) return undefined;
+  return (s: number, x: number, z: number, margin: number) => {
+    if (!ramps.some(r => s >= r.fromM - margin && s <= r.toM + margin)) return undefined;
+    const hits = linkPavementAt(route, x + anchor.x, z + anchor.z, s, margin).filter(h => h.plan.spec.median);
+    if (hits.length) return Math.min(...hits.map(h => h.y)) - anchor.y;
+    return undefined;
+  };
 }
 
 /** Where the highway's own verge and guardrail give way to a ramp or side road near a tile. */

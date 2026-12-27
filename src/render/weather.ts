@@ -16,13 +16,14 @@ import {Color3} from '@babylonjs/core/Maths/math.color';
 import type {Scene} from '@babylonjs/core/scene';
 import type {WeatherState} from '../race/types';
 import type {QualityProfile} from './quality';
+import {SceneLight} from './look/scene-light';
 import {toGlsl,toWgsl} from './look/shader-dialect';
 
 /** Everything repeats within this many metres, so a shift of the floating origin moves nothing. Every box below divides it. */
 const REPEAT_M=1024;
 /** Cards a level of detail draws at full rain or snow: near drops, the curtain behind them, bursts on the ground, puffs of spray a car. */
 export const WEATHER_LEVELS:readonly {readonly near:number;readonly far:number;readonly burst:number;readonly puffs:number;readonly cars:number}[]=[
- {near:80,far:0,burst:0,puffs:0,cars:0},{near:260,far:140,burst:0,puffs:6,cars:1},{near:700,far:500,burst:120,puffs:10,cars:3},{near:1500,far:1300,burst:350,puffs:16,cars:5},{near:2600,far:2600,burst:700,puffs:22,cars:8},{near:4200,far:4500,burst:1200,puffs:28,cars:12},
+ {near:80,far:0,burst:0,puffs:0,cars:0},{near:260,far:140,burst:0,puffs:0,cars:0},{near:700,far:500,burst:120,puffs:10,cars:3},{near:1500,far:1300,burst:350,puffs:16,cars:5},{near:2600,far:2600,burst:700,puffs:22,cars:8},{near:4200,far:4500,burst:1200,puffs:28,cars:12},
 ];
 const MOST=WEATHER_LEVELS.at(-1)!,CARDS=MOST.near+MOST.far+MOST.burst+MOST.puffs*MOST.cars;
 /** What stirs the weather besides the wind: how fast the camera moves, the ground under the player and the light in the air. */
@@ -93,7 +94,7 @@ const VERTEX=`
   float rise=(dot(vec2(fallGround.x-flat3.x,fallGround.z-flat3.z),fallHowGround.xz))/max(.2,fallHowGround.y);
   dropAt=vec3(flat3.x,fallGround.y+rise+.012+life*.03,flat3.z);dropWide=.012+.035*life;dropLong=.008+.02*life*(1.-life)*4.;dropShow=fallHow.w*(1.-life)*(1.-smoothstep(9.,15.,length(away)));dropSoft=.6;
  }else{
-  dropAt=dropPuff.xyz;dropWide=abs(dropPuff.w);dropLong=dropWide*.8;dropShow=dropSeed.x;dropSoft=1.;
+  dropAt=dropPuff.xyz;dropWide=abs(dropPuff.w);dropLong=dropWide*.8;dropShow=fract(dropSeed.w*8.);dropSoft=1.;
  }
  vec3 dropView=normalize(dropEye-dropAt);
  vec3 dropRight=cross(dropAxis,dropView);float dropTurn=length(dropRight);
@@ -102,7 +103,7 @@ const VERTEX=`
  vec3 dropUp=dropAxis;if(dropSoft>.55){dropUp=normalize(cross(dropView,dropRight));}
  worldPos=vec4(dropAt+dropRight*(dropX*dropWide)+dropUp*(dropY*dropLong),1.);
  if(dropShow<.004){worldPos=vec4(dropEye-dropView*0.+vec3(0.,-9000.,0.),1.);}
- outFlake=vec4(dropX,dropY,dropShow,dropKind);
+ outScatter=dropSeed.xyz;outFlake=vec4(dropX,dropY,dropShow,dropKind);
 }
 `;
 const FRAGMENT=`
@@ -113,6 +114,7 @@ const FRAGMENT=`
  float tone=mix(1.25,1.,snow);if(flake.w>1.5){tone=1.05;}
  // At the rim of a card, a sample can lie just outside it.
  rainAlpha=clamp(body,0.,1.)*flake.z;rainColour=fallLight.xyz*tone;
+ if(flake.w>2.5){rainColour=min(scatterLight,vec3(.55));}
 }
 `;
 /** The shader's parts, for the tests. */
@@ -125,14 +127,14 @@ class WeatherPlugin extends MaterialPluginBase {
  override getUniforms(){const names=[...UNIFORMS,'fallHowGround'],text=names.map(n=>`uniform vec4 ${n};`).join('\n')+'\n';return {ubo:names.map(name=>({name,size:4,type:'vec4'})),vertex:text,fragment:text};}
  override bindForSubMesh(u:UniformBuffer):void{for(const [name,v] of Object.entries(this.state))u.updateFloat4(name,...v);}
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
-  const wgsl=language===1,names=[...UNIFORMS,'fallHowGround'],carry=wgsl?'\nvarying flake: vec4f;\n':'\nvarying vec4 flake;\n';
+  const wgsl=language===1,names=[...UNIFORMS,'fallHowGround'],carry=wgsl?'\nvarying flake: vec4f;varying scatterLight: vec3f;\n':'\nvarying vec4 flake;varying vec3 scatterLight;\n';
   if(shaderType==='vertex'){
    const source=VERTEX.replaceAll('eyeToken',wgsl?'scene.vEyePosition':'vEyePosition');
    return {CUSTOM_VERTEX_DEFINITIONS:carry+(wgsl?'attribute dropSeed: vec4f;\nattribute dropPuff: vec4f;\n':'attribute vec4 dropSeed;\nattribute vec4 dropPuff;\n'),
-    CUSTOM_VERTEX_UPDATE_WORLDPOS:(wgsl?toWgsl(source,{uniforms:names,attributes:['dropSeed','dropPuff']}):toGlsl(source)).replaceAll('outFlake',wgsl?'vertexOutputs.flake':'flake')};
+    CUSTOM_VERTEX_UPDATE_WORLDPOS:(wgsl?toWgsl(source,{uniforms:names,attributes:['dropSeed','dropPuff']}):toGlsl(source)).replaceAll('outScatter',wgsl?'vertexOutputs.scatterLight':'scatterLight').replaceAll('outFlake',wgsl?'vertexOutputs.flake':'flake')};
   }
   if(shaderType!=='fragment')return null;
-  const text=wgsl?toWgsl(FRAGMENT,{uniforms:names,varyings:['flake']}):toGlsl(FRAGMENT);
+  const text=wgsl?toWgsl(FRAGMENT,{uniforms:names,varyings:['flake','scatterLight']}):toGlsl(FRAGMENT);
   return {CUSTOM_FRAGMENT_DEFINITIONS:carry+(wgsl?'var<private> rainAlpha: f32;var<private> rainColour: vec3f;\n':'float rainAlpha;vec3 rainColour;\n'),
    CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:`${text}\ncolor=${wgsl?'vec4f':'vec4'}(pow(rainColour,${wgsl?'vec3f':'vec3'}(.4545)),rainAlpha);\n`};
  }
@@ -167,7 +169,7 @@ export class WeatherVisual {
  setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
  update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
   const snow=weather.kind==='snow',{intensity}=weather,falling=(snow||weather.kind==='rain')&&intensity>.01;
-  const spray=!snow&&scene&&scene.wetness>.25&&scene.spray.length?sprayCars(scene,eye,this.level.cars):[],visible=falling||spray.length>0;
+  const spray=!snow&&scene&&this.level.cars>0&&scene.wetness>.25&&scene.spray.length?sprayCars(scene,eye,this.level.cars):[],visible=falling||spray.length>0;
   if(visible!==this.mesh.isEnabled())this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
   const {near,far,burst}=this.level,v=scene?.velocity??{x:0,y:0,z:0},pace=fallShare(snow,Math.hypot(v.x,v.y,v.z)),share=falling?Math.min(1,.18+.82*intensity):0,wrap=(v:number)=>((v%REPEAT_M)+REPEAT_M)%REPEAT_M,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
   s.fallEye=[wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0];
@@ -188,18 +190,25 @@ export class WeatherVisual {
  /** Fine water hanging behind the wheels: puffs that grow, slow down and thin out. */
  private throwSpray(cars:WeatherScene['spray'],time:number,scene:WeatherScene|undefined,eye:Vector3,wind:number):number{
   const {puffs}=this.level;let n=0;if(!cars.length||!scene)return 0;
+  const light=SceneLight.find(this.mesh.getScene());
   for(const c of cars){
    const water=Math.min(1,(c.speed-9)/24)*Math.min(1,(scene.wetness-.25)*1.8);
-   // Keep a compact sheet at the tyres even with only three cards per wheel.
+   // Break up the wake without changing the random offset during a card’s life.
    const rate=1.6+Math.min(1,c.speed/45),reach=Math.min(14,c.speed*.34),density=Math.min(1,12/puffs)**.65;
    for(let i=0;i<puffs;i++){
     const phase=time*rate+i/puffs,turn=Math.floor(phase),life=phase-turn,side=i%2?1:-1;
-    const wild=Math.sin(turn*7.3+i*3.7),back=.35+life*life*reach,size=.34+life*(1.65+.2*wild);
-    const across=side*((c.halfTrack??.72)+life*(.85+.26*wild)),drift=wind*life*life/rate;
+    const wild=Math.sin(turn*7.3+i*3.7),back=.35+life*life*reach,size=.25+life*(1.23+.35*wild);
+    const across=side*((c.halfTrack??.72)+life*(.85+.58*wild)),drift=wind*life*life/rate;
     const x=c.x-c.fx*back+c.fz*across+.45*drift,y=c.y-c.fy*back+.17+life*(.63+.45*water+.16*wild),z=c.z-c.fz*back-c.fx*across+.2*drift;
     const distance2=(eye.x-x)**2+(eye.y-y)**2+(eye.z-z)**2;
-    const alpha=water*density*Math.min(1,life*12)*(1-life)*Math.max(0,Math.min(1,(distance2-2)/12));
-    for(let k=0;k<4;k++){const o=(n*4+k)*4;this.puffs[o]=x;this.puffs[o+1]=y;this.puffs[o+2]=z;this.puffs[o+3]=size;this.puffSeeds[o]=alpha;}
+    const alpha=(.32+.18*wild)*water*density*Math.min(1,life*12)*(1-life)*Math.max(0,Math.min(1,(distance2-2)/12));
+    // RGB in the unused seed channels. Alpha occupies the fraction
+    // below the two corner bits, and is bounded by .5.
+    const start=n*16;
+    for(let j=0;j<3;j++)this.puffSeeds[start+j]=scene.light[j]!*.29;
+    light?.scatterAt(x,y,z,this.puffSeeds,start);
+    for(let k=0;k<4;k++){const o=start+k*4;this.puffs[o]=x;this.puffs[o+1]=y;this.puffs[o+2]=z;this.puffs[o+3]=size;for(let j=0;j<3;j++)this.puffSeeds[o+j]=this.puffSeeds[start+j]!;
+     this.puffSeeds[o+3]=3+(k+alpha)/8;}
     n++;
    }
   }

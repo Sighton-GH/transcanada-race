@@ -1,7 +1,7 @@
 /** GEO-08, VIS-21: a lane beside the highway keeps the highway's height, and no mapped ramp of the whole race has a sudden slope. */
 import { describe, expect, it } from 'vitest';
 import { frameAt } from '../src/world/interchanges';
-import { highwaySide, linkPlans, roundCrests, type LinkPlan } from '../src/world/road-links';
+import { highwaySide, innerEdge, linkPlans, roundCrests, type LinkPlan } from '../src/world/road-links';
 import type { WorldRoute } from '../src/world/route';
 import { raceWorld } from './support/ground-tiles';
 
@@ -23,7 +23,8 @@ describe('heights of every mapped link', () => {
     const links = await everyLink((route, link, offsetM) => {
       for (const row of link.rows) {
         if (!row.beside) continue; lanes++;
-        const f = frameAt(route, row.s), edge = highwaySide(route, row.s, row.nx * f.nx + row.nz * f.nz > 0 ? 1 : -1).height;
+        const f = frameAt(route, row.s), edge = (link.spec.median ? innerEdge : highwaySide)(route, row.s, row.nx * f.nx + row.nz * f.nz > 0 ? 1 : -1).height;
+        if (link.spec.median) expect(row.y + row.tilt * row.right).toBeCloseTo(edge, 3);
         if (Math.abs(row.y - edge) > .3) off.push(`${link.spec.id} at ${(row.s + offsetM).toFixed(0)}: ${(row.y - edge).toFixed(2)}`);
       }
     });

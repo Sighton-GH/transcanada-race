@@ -25,6 +25,18 @@ export function bankGeometry(tiles: Iterable<Strip>, x: number, z: number, depth
       // Close the exposed cross-sections at a gap without spanning the gap.
       const close = () => {
         if (last > firstRow) {
+          // Pull each crest back along its own strip. The closing triangles
+          // now slope up from the buried edge, even on a two-row island.
+          for (const end of [firstRow,last]) {
+            const step = (end === firstRow ? 1 : -1) * profile.length * 3;
+            for (let j=1; j<profile.length-1; j++) {
+              const at = (end+j)*3;
+              for (let k=0; k<3; k++) {
+                const delta = positions[at+k+step]! - positions[at+k]!;
+                positions[at+k] = positions[at+k]! + delta * (last-firstRow === profile.length && end === last ? .5 : 1/3);
+              }
+            }
+          }
           for (let j=1; j<profile.length-1; j++) {
             const a = side ? firstRow : last, b = side ? last : firstRow;
             indices.push(a,a+j+1,a+j, b,b+j,b+j+1);
@@ -38,10 +50,10 @@ export function bankGeometry(tiles: Iterable<Strip>, x: number, z: number, depth
         const width = Math.hypot(dx, dz), distance = Math.hypot(a-x, c-z);
         if (!(width > .65 && width < 1.6 && Math.abs(dy) < .8 && distance < reach)) { close(); continue; }
         const start = positions.length / 3, drift = Math.sin(a*.57 + c*.39), rough = Math.sin(a*1.13 - c*.72);
-        const rise = depth * Math.min(1, (reach-distance)/32) * (.49 + .1*drift + .06*rough) * width;
+        const rise = depth * Math.min(1, (reach-distance)/32) * (.74 + .12*drift + .07*rough) * Math.sqrt(width);
         for (const t of profile) {
           const crown = Math.max(0, 1 - Math.abs(t-.45) / (t < .45 ? .45 : .55));
-          const lift = rise * Math.pow(crown, .72) * (1 + .15*rough*(t-.45));
+          const lift = rise * Math.pow(crown, .58) * (1 + .15*rough*(t-.45));
           positions.push(a-x+dx*t, b+dy*t+lift-.045, c-z+dz*t);
           uvs.push(t, row*6);
         }
@@ -77,7 +89,7 @@ export class Snowbanks {
   }
   invalidate(): void { this.dirty = true; }
   update(tiles: Iterable<Strip>, x: number, z: number, cover: number, detail: number): void {
-    const depth = Math.round(Math.max(0, cover-.15)/.85*12)/12;
+    const depth = Math.round(Math.sqrt(Math.max(0, cover-.1)/.9)*12)/12;
     const mesh = this.mesh;
     if (!depth) {
       if (this.depth) mesh.setEnabled(false);

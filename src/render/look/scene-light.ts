@@ -130,6 +130,30 @@ export class SceneLight {
   }
   this.townGlow=Math.min(1,overhead*.14);
  }
+ /** Incident lamp light at a spray card, using the packed positions and
+  * cone limits already sent to the road shader. No per-pixel lamp loop. */
+ scatterAt(x:number,y:number,z:number,out:Float32Array,offset:number):void{
+  const d=this.data;
+  for(let i=0;i<this.lampCount;i++){
+   const a=cell(0,i),b=cell(1,i),c=cell(2,i);
+   const dx=x-d[a]!,dy=y-d[a+1]!,dz=z-d[a+2]!,r=d[a+3]!,dist=dx*dx+dy*dy+dz*dz;
+   if(dist>=r*r)continue;
+   let power=(1-dist/(r*r))**2/(1+dist);
+   const kind=d[cell(3,i)]!;
+   if(kind){
+    const len=Math.sqrt(Math.max(.000001,dist));
+    const along=(dx*d[b]!+dy*d[b+1]!+dz*d[b+2]!)/len;
+    const cone=Math.min(1,(along-d[b+3]!)/Math.max(.001,d[c+3]!-d[b+3]!));
+    if(cone<=0)continue;
+    power*=(cone*cone*(3-2*cone))**2;
+    if(kind===2){
+     const rise=dy/len-d[b+1]!;
+     power*=(rise>0?.05:1)/(1+(Math.min(0,rise)/.026)**2);
+    }
+   }
+   for(let k=0;k<3;k++)out[offset+k]=out[offset+k]!+d[c+k]!*power*.16;
+  }
+ }
  get lamps():number{return this.lampCount;}
  /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */
  upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny)this.texture.update(this.data);this.sentAny=this.lampCount+this.tunnelCount>0;}

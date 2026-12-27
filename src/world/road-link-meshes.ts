@@ -269,7 +269,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     let list = reaches[side];
     if (!list) {
       const near = rows.map((_, i) => { for (let k = -20; k <= 20; k++) if (i + k > 0 && i + k < rows.length && mine(i + k)) return true; return false; });
-      const found = rows.map((r, i) => near[i] && !r.bridge && !r.hideAll && r.right - r.left >= .05 && !(r.beside && side < 0) && roomBeside(route, link, r, side > 0 ? r.right : r.left, side, groundAt).below !== undefined ? bankBeside(route, link, r, side > 0 ? r.right : r.left, side, groundAt) : null);
+      const found = rows.map((r, i) => near[i] && !r.bridge && !r.hideAll && r.right - r.left >= .05 && !(r.beside && (r.median ? side > 0 : side < 0)) && roomBeside(route, link, r, side > 0 ? r.right : r.left, side, groundAt).below !== undefined ? bankBeside(route, link, r, side > 0 ? r.right : r.left, side, groundAt) : null);
       const reach = found.map(b => b?.reach ?? WALL_VERGE_M);
       for (let i = 1; i < rows.length; i++) reach[i] = Math.min(reach[i]!, reach[i - 1]! + (rows[i]!.u - rows[i - 1]!.u) * .7);
       for (let i = rows.length - 2; i >= 0; i--) reach[i] = Math.min(reach[i]!, reach[i + 1]! + (rows[i + 1]!.u - rows[i]!.u) * .7);
@@ -285,7 +285,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   const winged = wingsOf(route, link), heldAt = (row: LinkRow, side: 1 | -1) => { const i = places.get(row)!; return !!winged[side][i] || !!winged[side][i + 1]; };
   /** A verge beside a pavement edge, unless another road or the highway is there. */
   const verge = (row: LinkRow, side: 1 | -1): number[] | null => {
-    if (row.bridge || row.hideAll || (row.beside && side < 0) || heldAt(row, side)) return null;
+    if (row.bridge || row.hideAll || (row.beside && (row.median ? side > 0 : side < 0)) || heldAt(row, side)) return null;
     const o = side > 0 ? row.right : row.left, edge = linkPoint(row, o), out: [number, number] = [row.nx * side, row.nz * side], { room, below } = roomBeside(route, link, row, o, side, groundAt);
     if (room < .1 && below === undefined) return null;
     const bank = below === undefined ? null : bankOf(row, side);
@@ -297,7 +297,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   const join = (a: number[] | null, b: number[] | null) => { if (a && b) for (let k = 1; k < a.length; k++) { skirts.up(a[k - 1]!, b[k - 1]!, a[k]!); skirts.up(a[k]!, b[k - 1]!, b[k]!); } };
   /** Where a verge stops against another pavement it narrows to nothing over the next row, so its end never stands open. */
   const thin = (row: LinkRow, side: 1 | -1): number[] | null => {
-    if (row.bridge || (row.beside && side < 0)) return null;
+    if (row.bridge || (row.beside && (row.median ? side > 0 : side < 0))) return null;
     const edge = linkPoint(row, side > 0 ? row.right : row.left);
     const verge = vergeProfile(edge, [row.nx * side, row.nz * side], groundAt, .06);
     // At a twin tunnel a steep verge can cut through a ramp above the portal.
@@ -312,7 +312,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     if (!needed || row.right - row.left < .05) { prev = null; continue; }
     // A row goes where the road between its neighbours is as good as straight.
     if (prev && i - last < 2 && i + 1 < rows.length && mine(i) && mine(i + 1) && rows.slice(last + 1, i + 1).every(r => plain(rows[last]!, r, rows[i + 1]!))) continue;
-    const under = row.beside ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), grainAt(row, row.left - under), along(row)), r: road.vertex(linkPoint(row, row.right), grainAt(row, row.right), along(row)), left: verge(row, -1), right: verge(row, 1) };
+    const under = row.beside && !row.median ? .15 : 0, overlap = row.beside && row.median ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), grainAt(row, row.left - under), along(row)), r: road.vertex(linkPoint(row, row.right + overlap, overlap ? -.015 : 0), grainAt(row, row.right + overlap), along(row)), left: verge(row, -1), right: verge(row, 1) };
     if (prev && mine(i)) {
       road.up(prev.l, prev.r, now.r); road.up(prev.l, now.r, now.l);
       for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) { if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side)); if (a && !b) closed(a, 1, rows[last]!); if (b && !a) closed(b, -1, row); }
@@ -321,12 +321,12 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
   }
   const beams = new Beams(structure);
   for (const side of [-1, 1] as const) {
-    const low = (row: LinkRow) => row.bridge || heldAt(row, side) || row.hideAll || row.right - row.left < .05 || (row.beside && side < 0) || bankOf(row, side) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
+    const low = (row: LinkRow) => row.bridge || heldAt(row, side) || row.hideAll || row.right - row.left < .05 || (row.beside && (row.median ? side > 0 : side < 0)) || bankOf(row, side) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
     const on = (i: number) => i > 0 && mine(i) || i + 1 < rows.length && mine(i + 1), below = rows.map((row, i) => on(i) ? low(row) : undefined);
     // One wall instead of a row of stumps: short gaps close, single rows go.
     for (let i = 1; i < rows.length; i++) if (below[i] === undefined && below[i - 1] !== undefined) {
       let j = i; while (j < rows.length && j - i < 4 && below[j] === undefined && on(j)) j++;
-      if (j < rows.length && below[j] !== undefined) for (let k = i; k < j; k++) { const row = rows[k]!; if (!row.bridge && !heldAt(row, side) && !row.hideAll && !(row.beside && side < 0)) below[k] = below[i - 1]! + (below[j]! - below[i - 1]!) * (k - i + 1) / (j - i + 1); }
+      if (j < rows.length && below[j] !== undefined) for (let k = i; k < j; k++) { const row = rows[k]!; if (!row.bridge && !heldAt(row, side) && !row.hideAll && !(row.beside && (row.median ? side > 0 : side < 0))) below[k] = below[i - 1]! + (below[j]! - below[i - 1]!) * (k - i + 1) / (j - i + 1); }
     }
     for (let i = 1; i < rows.length; i++) {
       const from = below[i - 1], to = below[i], a = rows[i - 1]!, row = rows[i]!;
@@ -420,7 +420,7 @@ export function wingsOf(route: WorldRoute, link: LinkPlan): Record<1 | -1, reado
 /** Whether another road goes on from this edge at its own level, or the highway's own pavement. */
 function edgeBlocked(route: WorldRoute, link: LinkPlan, r: LinkRow, side: 1 | -1): boolean {
   const e = side > 0 ? r.right : r.left;
-  return r.beside && side < 0 || r.hideAll || linkPavementAt(route, r.x + r.nx * (e + side * .3), r.z + r.nz * (e + side * .3), r.s, .15).some(h => h.plan !== link && Math.abs(h.y - r.y) < 1.6);
+  return r.beside && (r.median ? side > 0 : side < 0) || r.hideAll || linkPavementAt(route, r.x + r.nx * (e + side * .3), r.z + r.nz * (e + side * .3), r.s, .15).some(h => h.plan !== link && Math.abs(h.y - r.y) < 1.6);
 }
 
 /** Whether the middle row of three says nothing the other two do not: both edges within 2 cm of straight, and the same kind of road. */
@@ -443,7 +443,7 @@ function roomBeside(route: WorldRoute, link: LinkPlan, row: LinkRow, o: number, 
   for (const d of [0, .15, .6, 1.2, 1.9, VERGE_M]) {
     const x = row.x + row.nx * (o + side * d), z = row.z + row.nz * (o + side * d), lateral = (x - f.x) * f.nx + (z - f.z) * f.nz;
     const beside = linkPavementAt(route, x, z, row.s).filter(h => h.plan !== link && !h.row.bridge).map(h => h.y);
-    if (!onBridge && lateral < r.verge - .01 && lateral > l.verge + .01 && Math.abs((x - f.x) * f.tx + (z - f.z) * f.tz) < 8) beside.push((lateral > 0 ? r : l).height);
+    if (!onBridge && (!row.median || lateral > crossSection(f.width).vergeLeftM || lateral < oppositeAt(route, row.s, f.width).pavedInnerM + MEDIAN_VERGE_M) && lateral < r.verge - .01 && lateral > l.verge + .01 && Math.abs((x - f.x) * f.tx + (z - f.z) * f.tz) < 8) beside.push((lateral > 0 ? r : l).height);
     if (beside.some(h => Math.abs(h - y) < WALL_DROP_M || h > y && h - y < 2)) break;
     const low = beside.filter(h => h < y && h > y - 16);
     if (low.length) return { room: free, below: Math.max(...low) };
@@ -665,10 +665,10 @@ function paintLink(link: LinkPlan, mine: (i: number) => boolean, anchor: Readonl
       const away = Math.sign(end.goreM - end.taperM) || 1, past = (r: LinkRow, m: number) => (r.s - m) * away;
       line('white', () => 0, r => r.beside && past(r, end.taperM) >= 0 && past(r, end === link.joins ? end.noseM : end.goreM) <= 0, .1, [DASH_M, DOTTED_PERIOD_M]);
       if (end === link.joins) continue;
-      line('white', r => r.laneLeft, r => r.beside && past(r, end.goreM) >= -.1, .1);
+      line('white', r => r.median ? r.laneRight : r.laneLeft, r => r.beside && past(r, end.goreM) >= -.1, .1);
       gore(link, end, mine, anchor, out);
     }
-    line('yellow', r => r.laneLeft, r => seen(r) && !r.hideLeft && !r.beside);
+    line('yellow', r => r.laneLeft, r => seen(r) && !r.hideLeft && (!r.beside || !!r.median));
     for (let k = 1; k < lanes; k++) line('white', r => r.laneLeft + LINK_LANE_M * k, r => seen(r) && r.laneRight - r.laneLeft > LINK_LANE_M * lanes - .3, .05, [DASH_M, DASH_PERIOD_M]);
   } else {
     line('white', r => r.laneLeft, r => seen(r) && !r.hideLeft);
@@ -683,8 +683,8 @@ function gore(link: LinkPlan, end: { goreM: number; noseM: number; taperM: numbe
   const rows = link.rows, away = Math.sign(end.goreM - end.taperM) || 1;
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1]!, b = rows[i]!, m = Math.floor(Math.abs(b.s - end.goreM) / 9);
-    if (!mine(i) || !a.beside || !b.beside || (a.s - end.goreM) * away < 0 || (b.s - end.goreM) * away < 0 || Math.min(a.laneLeft, b.laneLeft) < 1 || m === Math.floor(Math.abs(a.s - end.goreM) / 9)) continue;
-    const p = linkPoint(a, .3, PAINT_LIFT_M), q = linkPoint(b, b.laneLeft - .3, PAINT_LIFT_M), dx = q[0] - p[0], dz = q[2] - p[2], l = flatM(dx, dz) || 1, nx = dz / l * .2, nz = -dx / l * .2;
+    if (!mine(i) || !a.beside || !b.beside || (a.s - end.goreM) * away < 0 || (b.s - end.goreM) * away < 0 || Math.min(a.median ? -a.laneRight : a.laneLeft, b.median ? -b.laneRight : b.laneLeft) < 1 || m === Math.floor(Math.abs(a.s - end.goreM) / 9)) continue;
+    const p = linkPoint(a, a.median ? -.3 : .3, PAINT_LIFT_M), q = linkPoint(b, b.median ? b.laneRight + .3 : b.laneLeft - .3, PAINT_LIFT_M), dx = q[0] - p[0], dz = q[2] - p[2], l = flatM(dx, dz) || 1, nx = dz / l * .2, nz = -dx / l * .2;
     const at = (c: P3, s: number): P3 => [c[0] + nx * s - anchor.x, c[1] - anchor.y, c[2] + nz * s - anchor.z];
     out.push({ colour: 'white', rows: [{ left: at(p, -1), right: at(p, 1), v: 0 }, { left: at(q, -1), right: at(q, 1), v: l }] });
   }

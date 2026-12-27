@@ -3,7 +3,7 @@ import type { MarkingDrape } from './marking-drape';
 import { appendRibbon, drapeRibbon, type MarkingLine, type RibbonRow, type Strip } from './road-markings';
 
 /** A stretch of a carriageway's solid edge line replaced by interchange paint (see edgeLineBreaks). */
-export interface EdgeBreak { mirrored: boolean; fromM: number; toM: number }
+export interface EdgeBreak { median?: boolean; mirrored: boolean; fromM: number; toM: number }
 
 const mix = (a: readonly number[], b: readonly number[], t: number): [number, number, number] => [a[0]! + (b[0]! - a[0]!) * t, a[1]! + (b[1]! - a[1]!) * t, a[2]! + (b[2]! - a[2]!) * t];
 const rowAt = (a: RibbonRow, b: RibbonRow, v: number): RibbonRow => {
@@ -19,7 +19,7 @@ const rowAt = (a: RibbonRow, b: RibbonRow, v: number): RibbonRow => {
 export function breakEdgeLines(lines: readonly MarkingLine[], breaks: readonly EdgeBreak[]): MarkingLine[] {
   if (!breaks.length) return [...lines];
   return lines.flatMap(line => {
-    const spans = line.kind === 'edge' ? breaks.filter(b => b.mirrored === (line.mirrored || !!line.far)) : [];
+    const spans = line.kind === 'edge' || line.kind === 'median' ? breaks.filter(b => !!b.median === (line.kind === 'median') && b.mirrored === (line.mirrored || !!line.far)) : [];
     if (!spans.length || line.rows.length < 2) return [line];
     const inside = (v: number) => spans.some(s => v > s.fromM && v < s.toM);
     const pieces: MarkingLine[] = [];
