@@ -10,7 +10,7 @@ Add cinema:a to skip wreck slow motion. Earlier checkpoint notes are historical.
 |---|---|---|
 | 1 Traffic | ai/far-traffic, physical-agents, world-actors, world/carriageway. a exact memo, b table, c 15 Hz, d 10 Hz with table, e adds bend cache | Implemented. Measure 60 vehicles against 1.5 ms and compare lane tapers. |
 | 2 Contact | app/physics-world, barrier-run, vehicles/contact, damage. contact a friction, b rounded and joined, c damped. damage a energy, b impulse | Implemented trials. Check repeat hits and 10°/30° transitions. Joined mesh covers mixed road walls. Independent solids can still have seams. |
-| 3 Damage | render/car, damage-shape, crash-effects, vehicles/garage-damage, race/replay, app/game and crash-sequence. shape a corners, b grid | Partial. Check saves and garage after repair. Loose parts are visual, with limited travel relative to the vehicle. |
+| 3 Damage | render/car, damage-shape, crash-effects, vehicles/garage-damage, race/replay, app/game and crash-sequence. shape a corners, b grid | Implemented. Check saves and garage after repair. Player wheels and bumpers use independent bodies within 600 m of the physics origin. Saved poses resume asleep. Other vehicles use visual releases. |
 | 4 Props | scene-body, scene-impact, road-scenes, tree-landing, tree-colliders, land-solids. a bodies, b supported tipping, c pinned signs and tree hinges | Implemented trials. Check tile eviction and slopes. Hinge and support approximations need contact checks. |
 | 5 Rescue | ai/incident, pursuit, physical-agents, world-actors, car-winch, vehicle fleet. rescue a | Implemented. Check response in blocked lanes, hit-and-run, visibility and tow tension. A scene expires at 155 s even when access fails. |
 | 6 Pursuit | ai/police-driving, roadblock, world-actors, pursuit, car-strip, road-models, road-vehicles. a coordinated, b local | Implemented. Heat 75/85/95 calls van, tactical and armoured units. Strip at 80 lasts up to 65 s. Check escape gap and tyre repair. |
@@ -22,3 +22,4 @@ Add cinema:a to skip wreck slow motion. Earlier checkpoint notes are historical.
 
 Shared hooks for other packs are in renderer, world, land-things, road-scenes, instrument-panel, world-streaming-pilot, carriageway and the people script. Keep these when merging. No existing tests were edited. Check tests/pack-legs.test.ts first. It walks the route manifest in both directions. Performance, allocation behaviour, visible clearance and runtime compatibility have not been measured.
 The archive includes all checkpoints, source, original brief, and standalone Colab script.
+Checkpoint 34 adds optional debris records. Check world origin shifts and loading a wreck.
