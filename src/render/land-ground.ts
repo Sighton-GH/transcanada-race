@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 /**
  * Draws the ground map (src/world/land-map.ts) on the ground: fields, woods, lawns, lots, streets,
  * ballast and water become the colour of the ground that is already there. A material plugin mixes it
@@ -184,18 +185,18 @@ class LandPlugin extends MaterialPluginBase {
 }
 
 /** Puts one picture into a layer of a texture array, with the smaller versions the worker made. */
-function uploadLayer(engine: AbstractEngine, texture: RawTexture2DArray, layer: number, levels: readonly Uint8Array[], px: number): void {
+function uploadLayer(engine: AbstractEngine, texture: RawTexture2DArray, layer: number, levels: readonly Uint8Array[], px: number, first=0, end=levels.length): void {
   const internal = texture.getInternalTexture(); if (!internal) return;
   const page = engine as unknown as { _gl?: WebGL2RenderingContext; _bindTextureDirectly(target: number, texture: unknown, force?: boolean): boolean; _unpackFlipY?(flip: boolean): void;
     _textureHelper?: { updateTexture(data: Uint8Array, texture: unknown, width: number, height: number, layers: number, format: string, face: number, mip: number, invertY: boolean, premultiply: boolean, x: number, y: number): void } };
   const gl = page._gl;
   if (gl && typeof gl.texSubImage3D === 'function') {
     page._bindTextureDirectly(gl.TEXTURE_2D_ARRAY, internal, true); page._unpackFlipY?.(false);
-    levels.forEach((level, mip) => { const size = Math.max(1, px >> mip); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, mip, 0, 0, layer, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, level); });
+    for(let mip=first;mip<end;mip++){ const level=levels[mip];const size = Math.max(1, px >> mip); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, mip, 0, 0, layer, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, level); }
     page._bindTextureDirectly(gl.TEXTURE_2D_ARRAY, null, true);
   } else if (page._textureHelper) {
     const { format } = (internal as unknown as { _hardwareTexture: { format: string } })._hardwareTexture;
-    levels.forEach((level, mip) => { const size = Math.max(1, px >> mip); page._textureHelper!.updateTexture(level, internal, size, size, 1, format, layer, mip, false, false, 0, 0); });
+    for(let mip=first;mip<end;mip++){ const level=levels[mip];const size = Math.max(1, px >> mip); page._textureHelper!.updateTexture(level, internal, size, size, 1, format, layer, mip, false, false, 0, 0); }
   }
 }
 
@@ -229,7 +230,7 @@ export class LandGround {
   private readonly free = Array.from({ length: SLOTS }, (_, slot) => SLOTS - 1 - slot);
   private readonly table = new Uint8Array(TABLE * TABLE * SECTIONS * 4);
   private readonly maps: { colour: RawTexture2DArray; detail: RawTexture2DArray; table: RawTexture };
-  private readonly painted: { square: Square; levels: NonNullable<PaintedSquare['levels']> }[] = [];
+  private readonly painted: { next?:number; square: Square; levels: NonNullable<PaintedSquare['levels']> }[] = [];
   /** The drive check reads these as LandPlace values too. Keep their usual section keys and projection matrix. */
   private readonly places = new Map<number, LandPlace & { x: number; z: number; i: number; j: number }>();
   private readonly tintPosition = { x: 0, z: 0 };
@@ -279,7 +280,22 @@ export class LandGround {
     if (this.disposed) return;
     this.corners.step(clock);
     // One a frame, and three when many wait: at the start of a drive, or after a jump along the road.
-    for (let left = this.painted.length > 5 ? 3 : 1; left && this.painted.length; left--) { const { square, levels } = this.painted.shift()!; if (this.squares.get(square.key) === square) this.show(square, levels); }
+    if(trials.upload==='a'&&this.painted.length){
+      const until=performance.now()+1.25
+      const engine=this.scene.getEngine(),px=MAP_PX[this.px]
+      do{
+        const entry=this.painted[0],{square,levels}=entry
+        if(this.squares.get(square.key)!==square){this.painted.shift();continue}
+        // Refreshes have a visible layer. Replace those atomically to avoid mixed seasons.
+        if(square.state==='ready'){this.show(square,levels);this.painted.shift();break}
+        const i=entry.next??0,colour=i<levels.colour.length,mip=colour?i:i-levels.colour.length
+        if(i<levels.colour.length+levels.detail.length){
+          uploadLayer(engine,colour?this.maps.colour:this.maps.detail,square.slot,
+            colour?levels.colour:levels.detail,colour?px.colour:px.detail,mip,mip+1)
+          entry.next=i+1
+        }else{this.publishSquare(square,levels);this.painted.shift()}
+      }while(this.painted.length&&performance.now()<until)
+    }else for (let left = this.painted.length > 5 ? 3 : 1; left && this.painted.length; left--) { const { square, levels } = this.painted.shift()!; if (this.squares.get(square.key) === square) this.show(square, levels); }
     let moved = false;
     for (const at of this.places.values()) {
       onLand(at, focus.x, focus.y ?? 0, focus.z, at);
@@ -356,6 +372,9 @@ export class LandGround {
   private show(square: Square, levels: NonNullable<PaintedSquare['levels']>): void {
     const engine = this.scene.getEngine(), { colour, detail } = MAP_PX[this.px];
     uploadLayer(engine, this.maps.colour, square.slot, levels.colour, colour); uploadLayer(engine, this.maps.detail, square.slot, levels.detail, detail);
+    this.publishSquare(square,levels)
+  }
+  private publishSquare(square:Square,levels:NonNullable<PaintedSquare['levels']>){
     square.state = 'ready'; this.write(square, square.slot + 1); this.version++;
     this.corners.square(square.slot, square.section, square.i, square.j, square.size, keepSquare(levels, square.size, MAP_PX[this.px].baked, MAP_PX[this.px].baked ? 1.1 : BAKED_LIGHT));
   }
