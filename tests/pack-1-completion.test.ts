@@ -7,3 +7,9 @@ it('packs an absolute heading-only pose into caller storage',()=>{
  expect(out[4]).toBeCloseTo(1)
  expect(out[6]).toBeCloseTo(0)
 })
+
+import {rehearsalOrder} from '../src/render/level-preparation'
+it('warms neighbours first within device limits',()=>{
+ const profiles=[2048,4096,1024,512,512,0].map(shadows=>({shadows}))
+ expect(rehearsalOrder(3,1,profiles,2048)).toEqual([4,2,5])
+})
