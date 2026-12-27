@@ -373,8 +373,17 @@ export class WorldRoute {
     if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
     if (this.given) { const at = this.sample(chainage); out.x = at.x; out.y = at.y; out.z = at.z; out.width = at.width; return; }
     const s = Math.max(this.stationAt(0), Math.min(chainage, this.length)), n = this.stations.numbers, a = this.stationBefore(s) * STATION, b = a + STATION;
-    const t = (s - n[a + STATION_CHAINAGE]!) / (n[b + STATION_CHAINAGE]! - n[a + STATION_CHAINAGE]!), at = (k: number) => n[a + k]! + (n[b + k]! - n[a + k]!) * t;
-    out.x = at(STATION_X); out.y = at(STATION_Y); out.z = at(STATION_Z); out.width = at(STATION_WIDTH);
+    const t = (s - n[a + STATION_CHAINAGE]!) / (n[b + STATION_CHAINAGE]! - n[a + STATION_CHAINAGE]!);
+    // Written out: a function for the four of them makes a new object for each number.
+    out.x = n[a + STATION_X]! + (n[b + STATION_X]! - n[a + STATION_X]!) * t; out.y = n[a + STATION_Y]! + (n[b + STATION_Y]! - n[a + STATION_Y]!) * t;
+    out.z = n[a + STATION_Z]! + (n[b + STATION_Z]! - n[a + STATION_Z]!) * t; out.width = n[a + STATION_WIDTH]! + (n[b + STATION_WIDTH]! - n[a + STATION_WIDTH]!) * t;
+  }
+  /** The direction at a chainage, exactly as `sample` has it. */
+  headingAt(chainage: number): number {
+    if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
+    if (this.given) return this.sample(chainage).heading;
+    const n = this.stations.numbers, a = this.stationBefore(Math.max(this.stationAt(0), Math.min(chainage, this.length))) * STATION, b = a + STATION;
+    return Math.atan2(n[b + STATION_X]! - n[a + STATION_X]!, n[b + STATION_Z]! - n[a + STATION_Z]!);
   }
   private blockBounds: Float64Array | null = null;
   /** In order, the blocks of PROJECT_BLOCK segments that can hold the road's nearest point to x, z. */
