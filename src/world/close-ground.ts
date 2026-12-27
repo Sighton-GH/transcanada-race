@@ -13,6 +13,7 @@ export function ditch(d:number){
 }
 type Near=(x:number,z:number)=>{chainage:number;beyond:number};
 export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:number,near:Near,free:(x:number,z:number)=>boolean){
+  const ledges=[0,.22,.28,.19,-.08,-.13,.04,.13];
   const mode=pack4.ground as keyof typeof budget;
   if(!Object.hasOwn(budget,mode))return;
   const tier='abcdef'.indexOf(pack4.density);
@@ -21,6 +22,7 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
   refine(tile,6,(x,z,len,slope,ax,az,bx,bz)=>{
     const d=near(x,z).beyond;
     if(d>60+len/2||d< -len/2)return 0;
+    if(mode==="c")return slope>.32&&len>2?.5:0;
     if(mode==="b")return len>Math.max(1,(2+d*.14)/(1+Math.min(2,slope*2)))?.5:0;
     if(mode==='a'){
       const l=near(ax,az).beyond,r=near(bx,bz).beyond;
@@ -44,6 +46,7 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
     const fade=Math.min(1,(60-d)/8),phase=x*.7+z*.31;
     let offset=ditch(d)*(dry?.65:1);
     if(h>d*.38&&d>5){
+      if(mode==="c")offset+=ledges[Math.floor((h+Math.sin(s*.3))*2)&7];
       const pitch=hard?5:3.2;
       const layer=h/pitch+.06*Math.sin(phase);
       const bench=Math.max(0,1-Math.abs(layer-Math.round(layer))*6);

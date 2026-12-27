@@ -34,7 +34,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   const near=roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
   if(pack4.ground!=="now"){
     const clear=clearingBeside(route,near);
-    closeGround(tile,route,use,from,to,near,(x,z)=>clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
+    closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
   }
   const map=pack4.water==='now'?undefined:outline(use);
   if(map&&bankGrid(tile,map,(x,z)=>near(x,z).beyond,pack4.water))
