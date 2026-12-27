@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 import type {AbstractMesh} from '@babylonjs/core/Meshes/abstractMesh'
 import type {Plane} from '@babylonjs/core/Maths/math.plane'
 
@@ -27,7 +28,7 @@ export class StaticGroups {
   for(const mesh of meshes){
    if(!mesh.isWorldMatrixFrozen||!mesh.name.startsWith('streamed-')||mesh.hasThinInstances)continue
    const p=mesh.getBoundingInfo().boundingSphere.centerWorld
-   const key=tileGroup(p.x,p.z)
+   const key=trials.record==='b'?(mesh.material?.uniqueId??-1):tileGroup(p.x,p.z)
    let group=this.groups.get(key)
    if(!group)this.groups.set(key,group=new Group())
    group.add(mesh);this.members.set(mesh,group)
