@@ -55,6 +55,8 @@ The seven structure builders read the mapped line (`scripts/hwy1/corrected-route
 The kilometres in `plans/highway-structures/` are those of the older line, up to
 186 m off. The wildlife crossings near km 902.7 and 907.6 are earth decks over
 both roads, without the arched portals of the other four.
+The Yellowhead Flyover at km 447.5 in Kamloops is left out: its straight, modelled
+approach would stand across a mapped ramp. It needs the mapped line of Highway 5.
 
 ## Golden eastbound alignment (G02, G03)
 
