@@ -22,8 +22,8 @@ import { linkPath, model, nearest, pursue } from './support/link-driver';
 import { raceWorldFetch } from './support/race-world-fetch';
 
 const range = (process.env.TCR_RAMP_DRIVE ?? '').split('-').map(Number), whole = range.length === 2 && range.every(Number.isFinite), out = process.env.TCR_RAMP_DRIVE_OUT;
-/** Joined chainages whose nearest interchange is driven in the normal run: Willingdon's loops, 264 Street's crossover, Kamloops, Golden. */
-const SAMPLE = [29800, 73100];
+/** Joined chainages whose links are driven in the normal run: an overpass in Burnaby, 264 Street, and the two roads under Spences Bridge. */
+const SAMPLE = [29800, 73100, 315040];
 const SPEED_MPS = 13;
 
 function pilotSections(race: RaceWorld): PilotSection[] {

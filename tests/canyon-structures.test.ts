@@ -6,6 +6,7 @@ import { compile, output, phaseFour } from '../scripts/canyon-structures.mjs';
 import { roads } from '../scripts/east-structures.mjs';
 import { canyon } from '../src/world/generated/canyon-structures';
 import { buildCanyon } from '../src/world/canyon';
+import { linkOpenings } from '../src/world/road-links';
 import { MeshBuilder } from '../src/world/interchanges';
 import { buildStructureTile } from '../src/world/highway-structures';
 import { raceWorld } from './support/ground-tiles';
@@ -94,4 +95,23 @@ it('keeps cut and ditch surfaces facing up with no collapsed triangles at the to
   }
   // Room for extra bends when the new road arrives. Previously 18k vertices.
   expect((concrete.positions.length+steel.positions.length+p.length)/3).toBeLessThan(15000);
+});
+
+it('keeps the viaduct handrail out of the mouth of a side road',async()=>{
+  const route=(await raceWorld()).sections.at(-1)!.world.route;
+  const mouths=canyon.decks.flatMap(deck=>linkOpenings(route,deck.from,deck.to).filter(o=>o.toM>deck.from&&o.fromM<deck.to));
+  expect(mouths.length).toBeGreaterThan(0);
+  const anchor=route.sample(canyon.decks[0]!.from), steel=new MeshBuilder(anchor);
+  buildCanyon(route,0,route.length,new MeshBuilder(anchor),steel,new MeshBuilder(anchor));
+  // The handrail is the only steel between knee and roof height over the deck's edge. Its triangles are long: look at each from end to end.
+  const inMouth:number[]=[], rail:number[]=[], {positions:p,indices}=steel;
+  for(let i=0;i<indices.length;i+=3){
+    const corners=[0,1,2].map(k=>{ const v=indices[i+k]!*3; return {at:route.project(p[v]!+anchor.x,p[v+2]!+anchor.z), y:p[v+1]!+anchor.y}; });
+    if(!corners.every(c=>c.y-c.at.sample.y>.5&&c.y-c.at.sample.y<1.5)) continue;
+    const from=Math.min(...corners.map(c=>c.at.chainage)), to=Math.max(...corners.map(c=>c.at.chainage)), side=corners[0]!.at.lateral>0?1:0;
+    rail.push(from);
+    if(mouths.some(o=>o.side===side&&to>o.fromM+.2&&from<o.toM-.2)) inMouth.push(from);
+  }
+  expect(rail.length).toBeGreaterThan(100);
+  expect(inMouth).toEqual([]);
 });

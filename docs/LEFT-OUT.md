@@ -40,3 +40,9 @@ km 4.4 path p54; km 14.7 path p11; km 86.5 ramp r103; km 93.1 path p104; km 168.
 - 164 separate turning lanes at crossings on the level.
 - 52 footpaths along the side of a road's own bridge.
 - 38 roads and ramps end about 380 m from the highway, though in reality they go on.
+
+## Drawn, but rougher than the real road (23)
+
+At 47 km/h a car lifts two or more wheels for a moment here, because the road tips over in one edge: what crosses under it, or the road it runs into, leaves no room to round it. The car stays on the road.
+
+km 8.2 ramp r1; km 21.3 Trans-Canada Highway; km 21.9 Lillooet Road; km 25.4 Cassiar Connector; km 25.4 ramp r367; km 44.1 ramp r319; km 46.7 ramp r310; km 46.8 ramp r303; km 49.8 160 Street; km 275.1 McIntyre Road; km 314.4 ramp r21; km 405.1 road c75.1; km 441.9 ramp r15; km 442.2 Princeton-Kamloops Highway; km 540.8 ramp r173; km 584.6 ramp r7; km 615.7 road c208; km 655.9 ramp r0; km 668.3 road c57.1; km 753.7 road c82.1; km 802.7 Highway 1 Frontage Road; km 939.6 ramp r17; km 943.7 ramp r10.

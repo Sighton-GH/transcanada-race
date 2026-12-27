@@ -2,6 +2,7 @@ import { canyon, canyonRoute } from './generated/canyon-structures';
 import { frameAt, type MeshBuilder, type Vec } from './interchanges';
 import { crossSection } from './carriageway';
 import { oppositeAt } from './medians';
+import { linkOpenings } from './road-links';
 import type { WorldRoute } from './route';
 
 export function canyonDeck(id: string, s: number) {
@@ -81,16 +82,28 @@ function simplify(ss:number[], rows:Section[], left:number, right:number) {
   return keep;
 }
 
+/** What is left of a stretch of road outside its openings. */
+function between(from:number,to:number,openings:readonly {fromM:number;toM:number}[]) {
+  let runs:Array<readonly [number,number]>=[[from,to]];
+  for(const o of openings) runs=runs.flatMap(([a,b])=>o.toM<=a||o.fromM>=b?[[a,b] as const]:[[a,o.fromM] as const,[o.toM,b] as const].filter(([c,d])=>d-c>.5));
+  return runs;
+}
+
 export function buildCanyon(route: WorldRoute, start:number, end:number, concrete:MeshBuilder, steel:MeshBuilder, earth:MeshBuilder) {
   if(route.id!==canyonRoute || end<=start) return;
   for(const deck of canyon.decks) {
     if(deck.from>=end || deck.to<=start) continue;
     const girder = deck.name==='SHEEP' || deck.span===23 ? concrete : steel;
     const ss=stations(deck.from,deck.to,start,end,8);
+    const openings=linkOpenings(route,deck.from,deck.to);
     for(const side of [-1,1]) {
       const rows=simplify(ss,ss.map(s=>roadside(route,s,side)),-1.1,.17);
       sweep(girder,rows,side,rectangle(-1.1,-.7,-(deck.span===23?2.1:3.4),-1.6));
-      sweep(steel,rows,side,rectangle(.03,.17,1.02,1.14));
+      // The handrail ends where the barrier under it does: at the mouth of a road that comes in from the side.
+      for(const [from,to] of between(ss[0]!,ss.at(-1)!,openings.filter(o=>o.side===(side>0?1:0)))) {
+        const own=stations(deck.from,deck.to,from,to,8);
+        sweep(steel,simplify(own,own.map(s=>roadside(route,s,side)),-1.1,.17),side,rectangle(.03,.17,1.02,1.14));
+      }
     }
   }
   for(const wall of canyon.walls) {

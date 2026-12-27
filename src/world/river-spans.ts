@@ -16,6 +16,11 @@ export function member(mesh: MeshBuilder, a: Vec, b: Vec, size: number): void {
   mesh.box(c, { top: true, bottom: true });
 }
 
+/** Panels at each end of a truss that stand on shallow girders: there the bank, or a road that
+ * passes under the bridge (Colvin Road at Spences Bridge), comes closer to the deck than a truss
+ * is deep. The lengths follow the ground, not a drawing of the bridge. */
+const SHORE_PANELS: Readonly<Record<string, readonly [number, number]>> = { REVELSTOKE: [5, 5], ALEXANDRA: [4, 4], 'SPENCES NEW': [6, 8] };
+
 /** Fascia girders and trusses follow the same frames as the deck. Keep
  * through-truss bracing above truck clearance, outside the parapets. */
 export function buildRiverSpans(route:WorldRoute,start:number,end:number,concrete:MeshBuilder,steel:MeshBuilder) {
@@ -24,17 +29,17 @@ export function buildRiverSpans(route:WorldRoute,start:number,end:number,concret
     const count=Math.ceil((d.to-d.from)/10), pitch=(d.to-d.from)/count;
     // DriveBC camera 586 looks east at the open approach and inclined
     // end posts. Approach lengths and truss height are visual estimates.
-    const approach=d.name==='REVELSTOKE'?5:0;
+    const [near,far]=SHORE_PANELS[d.name]??[0,0];
     for(let i=0;i<count;i++){
       const s=d.from+i*pitch;
       if(s<start || s>=end) continue;
       const t=s+pitch;
-      const through=d.kind==='through' && i>=approach && i<count-approach;
-      const entering=through && i===approach, leaving=through && i===count-approach-1;
+      const truss=d.kind!=='girder' && i>=near && i<count-far, through=truss && d.kind==='through';
+      const entering=through && i===near, leaving=through && i===count-far-1;
       const top=through?12:-1.6, base=through?-.8:-9;
       for(const side of [-1,1]){
         const a=roadside(route,s,side), b=roadside(route,t,side);
-        if(d.kind==='girder' || (d.kind==='through' && !through)){
+        if(!truss){
           const depth=d.name==='Park'?4.8:d.name==='R.W. BRUHN'?3.6:3;
           strip(d.name==='DONALD'?concrete:steel,a,b,-1.2,-.7,-depth,-1.65);
           strip(steel,a,b,-1.45,-.45,-depth,-depth+.16);
@@ -52,7 +57,7 @@ export function buildRiverSpans(route:WorldRoute,start:number,end:number,concret
           member(steel,a(x,entering?base:top),b(x,leaving?base:top),.48);
           if(!entering) member(steel,a(x,base),a(x,top),.38);
           if(!entering && !leaving) member(steel,a(x,i%2?top:base),b(x,i%2?base:top),.34);
-          if(!through && i===count-1) member(steel,b(x,base),b(x,top),.38);
+          if(!through && i===count-far-1) member(steel,b(x,base),b(x,top),.38);
         }
       }
       if(through && !entering) member(steel,roadside(route,s,-1)(.85,top),roadside(route,s,1)(.85,top),.45);
