@@ -10,7 +10,7 @@ it('G03/G19 compiles a mapped interchange into links the game can draw', () => {
   const point = ([s, d]: readonly [number, number]): [number, number, number] => { const p = route.sample(s), g = route.frame.toGlobal({ x: p.x + Math.cos(p.heading) * d, y: 0, z: p.z - Math.sin(p.heading) * d }); return [g.lat, g.lon, p.y]; };
   const node = (at: readonly [number, number]) => { const key = at.join(); let id = ids.get(key); if (!id) ids.set(key, id = ids.size + 1); return id; };
   const way = (at: Array<readonly [number, number]>, tags: Record<string, string>) => ways.push({ id: ways.length + 1, tags, nodes: at.map(node), points: at.map(point) });
-  const E = 8, W = -14, X = 65430, along = (from: number, to: number, d: number, step = 100) => Array.from({ length: Math.round(Math.abs(to - from) / step) + 1 }, (_, i) => [from + Math.sign(to - from) * i * step, d] as const);
+  const E = 8, W = -14, X = 65430, along = (from: number, to: number, d: number, step = 20) => Array.from({ length: Math.round(Math.abs(to - from) / step) + 1 }, (_, i) => [from + Math.sign(to - from) * i * step, d] as const);
   const motorway = { highway: 'motorway', ref: '1', oneway: 'yes', lanes: '2' }, ramp = { highway: 'motorway_link', oneway: 'yes' };
   way(along(64400, 65400, E), motorway); way(along(65400, 66600, E), motorway);
   way(along(66600, 65500, W), motorway); way(along(65500, 64400, W), motorway);
