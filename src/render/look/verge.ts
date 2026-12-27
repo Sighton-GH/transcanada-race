@@ -261,27 +261,26 @@ export class Verge {
    }
   }
   const n=out.length/STRIDE;if(!n)return null;
-  const x0=out[0]!,y0=out[1]!,z0=out[2]!,position=new Float32Array(n*12),sizeOf=new Float32Array(n*16),dress=new Float32Array(n*16),tone=new Float32Array(n*16),indices=n*4<65536?new Uint16Array(n*6):new Uint32Array(n*6),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  const x0=out[0]!,y0=out[1]!,z0=out[2]!,spot=new Float32Array(n*4),sizeOf=new Float32Array(n*4),dress=new Float32Array(n*4),tone=new Float32Array(n*4),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<n;i++){
    const k=i*STRIDE,x=out[k]!,y=out[k+1]!,z=out[k+2]!,w=out[k+3]!,h=out[k+4]!,tile=out[k+5]!,number=out[k+6]!,warm=out[k+7]!,turn=out[k+8]!,px=x-x0,py=y-y0-.03,pz=z-z0;
    const grass=tile<=TILE.straw,colour=grass?tuftColour(this.tintAt(own,x,y,z,out[k+9]!),tile===TILE.green?0:tile===TILE.mixed?.45:.8):null;
    const shade=.5*(tile===TILE.stalks?.85:.95)*(.8+.4*number),altitude=Math.min(1,Math.max(0,(y+t.ground.seaOffsetM)/4000));
-   for(let c=0;c<4;c++){
-    const j=i*4+c,v=j*3,o=j*4;
-    position[v]=px;position[v+1]=py;position[v+2]=pz;
-    sizeOf[o]=w;sizeOf[o+1]=h;sizeOf[o+2]=(number<.5?-1:1)*(tile+1);sizeOf[o+3]=c+Math.min(.99,number);
-    if(colour){dress[o]=colour[0];dress[o+1]=colour[1];dress[o+2]=colour[2];dress[o+3]=colour[3];}
-    else{dress[o]=spring?.6:fall?.62:.52;dress[o+1]=spring?.78:fall?.56:.6;dress[o+2]=fall?.22:.2;dress[o+3]=spring?.35:fall?.4:.12;}
-    tone[o]=shade;tone[o+1]=.35+.3*warm;tone[o+2]=turn;tone[o+3]=altitude;
-   }
-   const u=i*6,v=i*4;
-   indices[u]=indices[u+3]=v;indices[u+1]=v+1;indices[u+2]=indices[u+4]=v+2;indices[u+5]=v+3;
+   const o=i*4;
+   spot[o]=px;spot[o+1]=py;spot[o+2]=pz;spot[o+3]=1;
+   sizeOf[o]=w;sizeOf[o+1]=h;sizeOf[o+2]=(number<.5?-1:1)*(tile+1);sizeOf[o+3]=Math.min(.99,number);
+   if(colour){dress[o]=colour[0];dress[o+1]=colour[1];dress[o+2]=colour[2];dress[o+3]=colour[3];}
+   else{dress[o]=spring?.6:fall?.62:.52;dress[o+1]=spring?.78:fall?.56:.6;dress[o+2]=fall?.22:.2;dress[o+3]=spring?.35:fall?.4:.12;}
+   tone[o]=shade;tone[o+1]=.35+.3*warm;tone[o+2]=turn;tone[o+3]=altitude;
    min[0]=Math.min(min[0],px-1);min[1]=Math.min(min[1],py-1);min[2]=Math.min(min[2],pz-1);
    max[0]=Math.max(max[0],px+1.4);max[1]=Math.max(max[1],py+1.4);max[2]=Math.max(max[2],pz+1.4);
   }
-  const mesh=new Mesh('verge-grass',this.scene),engine=this.scene.getEngine();mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.material;mesh.isPickable=false;mesh.receiveShadows=true;mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);
-  for(const [kind,data] of [['treeSize',sizeOf],['treeLook',dress],['treeTone',tone]] as const)mesh.setVerticesBuffer(new VertexBuffer(engine,data,kind,false,false,4));
-  mesh.setIndices(indices);mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max)));mesh.metadata=this.grownOn(x0,y0,z0);this.built+=n;mesh.onDisposeObservable.addOnce(()=>{this.built-=n;});return mesh;
+  const mesh=new Mesh('verge-grass',this.scene),engine=this.scene.getEngine();mesh.parent=this.parent;mesh.position.set(x0,y0,z0);mesh.material=this.material;mesh.isPickable=false;mesh.receiveShadows=true;
+  // The four corners share a tuft's foot, size and colour. Draw a single quad with one record per card.
+  mesh.setVerticesData(VertexBuffer.PositionKind,Float32Array.of(0,0,0,1,0,0,2,0,0,3,0,0),false,3);
+  for(const [kind,data] of [['treeSpot',spot],['treeSize',sizeOf],['treeLook',dress],['treeTone',tone]] as const)mesh.setVerticesBuffer(new VertexBuffer(engine,data,kind,false,false,4,true));
+  mesh.setIndices(Uint16Array.of(0,1,2,0,2,3));mesh.overridenInstanceCount=n;
+  mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max),mesh.computeWorldMatrix(true)));mesh.metadata=this.grownOn(x0,y0,z0);this.built+=n;mesh.onDisposeObservable.addOnce(()=>{this.built-=n;});return mesh;
  }
  dispose():void{for(const id of [...this.tiles.keys()])this.removeTile(id);for(const t of this.sheets)t.dispose();this.material.dispose();this.bladeMaterial.dispose();}
 }
