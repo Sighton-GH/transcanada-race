@@ -6,6 +6,7 @@ import {geodesicDistance} from '../../src/world/geodesy.ts';
 import {HIGHWAY_1_LEGS} from '../../src/race/generated/highway-1-legs.ts';
 import {build} from 'esbuild';
 import {packageGround} from './ground.mjs';
+import {packColumn,packRuns} from '../../src/world/packed-rows.ts';
 const helpers=await build({entryPoints:['src/world/route.ts'],bundle:true,write:false,format:'esm',platform:'node',target:'node24'});
 const {prepareHopeCorridor}=await import('data:text/javascript;base64,'+Buffer.from(helpers.outputFiles[0].contents).toString('base64'));
 const read = file => JSON.parse(readFileSync(file,'utf8'));
@@ -203,9 +204,27 @@ for(const [start,end,ids,options={}] of read('scripts/hwy1/alignments.json')){
   if(list.some(p=>p.first+p.rows.length>first))throw Error('Overlapping spans');
   list.push({first,from,to,rows});
 }
+// Written as short strings (src/world/packed-rows.ts): 0.9 MB of plain numbers otherwise, in the page and in its worker.
+const packed=Object.fromEntries(Object.entries(patches).map(([id,list])=>[id,list.map(({first,from,to,rows})=>{
+  const column=k=>rows.map(r=>r[k]);
+  return {first,from,to,lat:packColumn(column(0),2),lon:packColumn(column(1),2),ways:packRuns(column(2)),structures:packRuns(column(3)),...(rows[0].length>4?{rise:packColumn(column(4),2)}:{})};
+})]));
 const file='src/world/generated/alignments.ts';
-const content='// scripts/hwy1/alignments.mjs · © OpenStreetMap contributors (ODbL 1.0)\n'+
-  'export const alignments: Record<string, {first:number;from:number;to:number;rows:number[][]}[]> = JSON.parse(\''+JSON.stringify(patches)+'\');\n';
+const content=`// scripts/hwy1/alignments.mjs · © OpenStreetMap contributors (ODbL 1.0)
+import { unpackColumn, unpackRuns } from '../packed-rows.ts';
+interface Packed { first: number; from: number; to: number; lat: string; lon: string; ways: [number, number][]; structures: [number, number][]; rise?: string }
+/** Station rows [change of latitude and longitude in 1e-7 degrees, OSM way, 1 bridge or 2 tunnel, change of height in mm], read when first asked for. */
+export interface AlignmentPatch { first: number; from: number; to: number; readonly rows: number[][] }
+const patch = ({ first, from, to, lat, lon, ways, structures, rise }: Packed): AlignmentPatch => {
+  let rows: number[][] | undefined;
+  return { first, from, to, get rows() {
+    if (rows) return rows;
+    const columns = [unpackColumn(lat, 2), unpackColumn(lon, 2), unpackRuns(ways), unpackRuns(structures), ...(rise ? [unpackColumn(rise, 2)] : [])];
+    return rows = columns[0]!.map((_, i) => columns.map(c => c[i]!));
+  } };
+};
+export const alignments: Record<string, AlignmentPatch[]> = Object.fromEntries(Object.entries(JSON.parse('${JSON.stringify(packed)}') as Record<string, Packed[]>).map(([id, list]) => [id, list.map(patch)]));
+`;
 if(process.argv.includes('--check')){
   if(readFileSync(file,'utf8')!==content)throw Error('Rebuild '+file);
 }else writeFileSync(file,content);

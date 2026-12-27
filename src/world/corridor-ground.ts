@@ -140,7 +140,7 @@ const mix = (a: EdgePair, b: EdgePair, t: number): EdgePair => ({ lx: a.lx + (b.
 type Kind = 'road' | 'bridge' | 'tunnel';
 /** The highway: both carriageways and the median as one formation, decks on bridges, cover over tunnels. */
 function addHighway(bodies: GroundBodies, rows: readonly CorridorRow[], anchor: Vec3, tunnels: ReadonlyArray<readonly [number, number]>): void {
-  interface Section { s: number; east?: EdgePair; west?: EdgePair; edges: EdgePair; median: EdgePair | null; sag: number; bridge: boolean }
+  interface Section { s: number; east?: EdgePair; west?: EdgePair; edges: EdgePair; median: EdgePair | null; sag: number; bridge: boolean; apart: boolean }
   const sections: Section[] = [];
   for (const row of rows) {
     const last = sections.at(-1), next = row.chainage;
@@ -150,10 +150,10 @@ function addHighway(bodies: GroundBodies, rows: readonly CorridorRow[], anchor: 
     const right: Vec = [row.right[0] + anchor.x, row.right[1] + anchor.y, row.right[2] + anchor.z];
     // At different levels the plane joining the two outside verges can
     // rise through the lower deck. Cap each pavement at its own grade.
-    const split = o && Math.abs(o.innerY - row.left[1]) > .001
+    const split = o && (o.apart || Math.abs(o.innerY - row.left[1]) > .001)
       ? { east: pair(at(0, row.left[1]), right), west: pair(at(o.edge, o.edgeY), at(o.verge, o.innerY - .02)) } : {};
-    sections.push({ ...split, s: next, bridge: row.bridge, edges: pair(o ? at(o.edge, o.edgeY) : at(0, row.left[1]), right),
-      median: o && o.median.swaleDepthM > 0 ? pair(at(o.verge, o.innerY), at(0, row.left[1])) : null, sag: o?.median.swaleDepthM ?? 0 });
+    sections.push({ ...split, s: next, bridge: row.bridge, apart: !!o?.apart, edges: pair(o ? at(o.edge, o.edgeY) : at(0, row.left[1]), right),
+      median: o && !o.apart && o.median.swaleDepthM > 0 ? pair(at(o.verge, o.innerY), at(0, row.left[1])) : null, sag: o?.median.swaleDepthM ?? 0 });
   }
   const kindAt = (s: number): Kind => tunnels.some(([a, b]) => s > a && s < b) ? 'tunnel' : 'road';
   let chain: EdgePair[] = [], kind: Kind | null = null, flatStart = false;
@@ -162,9 +162,17 @@ function addHighway(bodies: GroundBodies, rows: readonly CorridorRow[], anchor: 
     if (chain.length > 1 && kind === 'bridge') bodies.chain(chain, DECK, BRIDGE_DECK_M + .6);
     chain = [];
   };
+  // Two roads apart: a formation each, and the land between them left alone.
+  const both = (a: Section, b: Section): boolean => (a.apart || b.apart) && !tunnels.some(([p, q]) => p < b.s && q > a.s) && !!a.east && !!b.east && !!a.west && !!b.west;
   for (let i = 1; i < sections.length; i++) {
     const a = sections[i - 1]!, b = sections[i]!;
     if (b.s - a.s > 40) { flush(false); kind = null; continue; }
+    if (both(a, b)) {
+      // It begins and ends flush with the shared formation before and after it.
+      flush(false); kind = null;
+      for (const [p, q] of [[a.east!, b.east!], [a.west!, b.west!]] as const) bodies.chain([p, q], a.bridge || b.bridge ? DECK : SUPPORT | CAP, a.bridge || b.bridge ? BRIDGE_DECK_M + .6 : 0);
+      continue;
+    }
     // Cut the stretch at tunnel portals; the road runs on PORTAL_ROAD_M into the tunnel on its own level.
     const cuts = [a.s, ...tunnels.flatMap(([p, q]) => [p + PORTAL_ROAD_M, q - PORTAL_ROAD_M]).filter(s => s > a.s && s < b.s).sort((x, y) => x - y), b.s];
     for (let k = 1; k < cuts.length; k++) {

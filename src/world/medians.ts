@@ -10,8 +10,7 @@
 import { BARRIER_MEDIAN_GAP_M, oppositeCarriageway, type OppositeCarriageway } from './carriageway';
 import type { MedianSection, MedianSectionKind, RoadsideSection } from './corridor-spec';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
-import { WEST } from './generated/westbound';
-import { westboundProfile } from './westbound';
+import { westboundProfile, widestWestboundGap } from './westbound';
 import { sectionChainage, sectionRouteIds } from './route-sections';
 
 export interface MedianProfile {
@@ -28,6 +27,9 @@ export interface MedianProfile {
 
 /** Below this width the median is a concrete barrier on the inside verge, as before. */
 export const NARROW_MEDIAN_M = 2.2;
+/** Where the corridor file lists the concrete barrier, it stands beside our lanes up to this width;
+ * a wider median there is open grass. */
+export const CONCRETE_MEDIAN_M = 12;
 /** A grass median slopes in at about 1:7 from each verge, no deeper than this. */
 export const MAX_SWALE_DEPTH_M = .9;
 export const SWALE_SLOPE = 1 / 7;
@@ -67,17 +69,20 @@ export function roadsideOpen(corridor: Corridor, chainage: number): boolean {
 // A joined race route (src/world/route-sections.ts) looks up the section under the chainage.
 export function medianAt(routeId: string, chainage: number): MedianProfile {
   const west = westboundProfile(routeId, chainage);
-  if (west) {
-    const { gapM } = west;
-    return gapM < NARROW_MEDIAN_M ? { ...DEFAULT, gapM }
-      : { gapM, kind: 'grass', barrier: 'none', swaleDepthM: Math.min(MAX_SWALE_DEPTH_M, (gapM / 2 - .3) * SWALE_SLOPE) };
-  }
   const at = sectionChainage(routeId, chainage);
+  if (west) {
+    // The map gives the width; what stands in the median is still the corridor file's.
+    const { gapM } = west, listed = at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, at.chainage) : null;
+    if (gapM < NARROW_MEDIAN_M || listed?.kind === 'concrete-barrier' && gapM < CONCRETE_MEDIAN_M) return { ...DEFAULT, gapM };
+    const kind = listed && listed.kind !== 'concrete-barrier' ? listed.kind : 'grass';
+    const barrier = kind === 'w-beam' ? 'w-beam' : listed?.barrier === 'cable' ? 'cable' : 'none';
+    return { gapM, kind, barrier, swaleDepthM: Math.min(MAX_SWALE_DEPTH_M, (gapM / 2 - .3) * SWALE_SLOPE) };
+  }
   return at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, at.chainage) : DEFAULT;
 }
 export function maximumMedianGap(routeId: string): number {
-  if (sectionRouteIds(routeId).includes(WEST.routeId)) return 150; // max surveyed centre spacing 146 m
-  return sectionRouteIds(routeId).includes(HOPE_HIGHWAY_1_CORRIDOR.routeId) ? HOPE_MAX_MEDIAN_GAP_M : BARRIER_MEDIAN_GAP_M;
+  const ids = sectionRouteIds(routeId);
+  return Math.max(BARRIER_MEDIAN_GAP_M, ...ids.map(widestWestboundGap), ids.includes(HOPE_HIGHWAY_1_CORRIDOR.routeId) ? HOPE_MAX_MEDIAN_GAP_M : 0);
 }
 export function outsideOpenAt(routeId: string, chainage: number): boolean {
   const at = sectionChainage(routeId, chainage);
