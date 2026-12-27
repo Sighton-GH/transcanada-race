@@ -285,10 +285,11 @@ export class GameRenderer {
    // Both the driver and the mirrors need these layouts. A mirror clips
    // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
-   let card:Mesh|undefined,wideCard:Mesh|undefined,animal:Mesh|undefined,releaseGround:(()=>void)|undefined,restoreGlass:(()=>void)|undefined;
+   let card:Mesh|undefined,wideCard:Mesh|undefined,animal:Mesh|undefined,releaseGround:(()=>void)|undefined,releaseWorks:(()=>void)|undefined,restoreGlass:(()=>void)|undefined;
    try{
    if(this.mode!=='menu'){
     if(this.atmosphere?.farTerrain&&this.activeProfile().detail<2)releaseGround=rehearseGround(this.scene,this.activeProfile().farView?this.atmosphere.farTerrain.occluderMaterial:undefined);
+    if(this.api==='WebGPU')releaseWorks=this.roadScenes?.rehearse?.();
     animal=this.world?.rehearseAnimals?.();
     if(this.windscreen&&this.activeProfile().detail>=2)restoreGlass=this.windscreen.rehearse();
    }
@@ -315,7 +316,7 @@ export class GameRenderer {
      }finally{releaseTerrain();verge?.dispose();glass?.dispose();}
     }
    }
-   }finally{releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
+   }finally{releaseWorks?.();releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence

@@ -302,3 +302,17 @@ it.each(['chase','cockpit'] as const)('keeps a live %s drag through idle crash u
  look.hold();crash.startTotalled('violent-crash');frame();
  expect(look.active).toBe(false);
 });
+
+it('rehearses roadworks with receiving signs and instanced lamps and releases every probe',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ const context=new Proxy({}, {get:(_,key)=>key==='measureText'?()=>({width:10}):()=>undefined,set:()=>true});
+ engine.createCanvas=(width,height)=>({width,height,getContext:()=>context,remove(){}}) as unknown as ReturnType<NullEngine['createCanvas']>;
+ const works=new RoadScenesVisual(scene,null as unknown as WorldRoute);
+ try{
+  const release=works.rehearse();
+  expect(scene.getMeshByName('warm-faces')?.receiveShadows).toBe(true);
+  expect(scene.getMeshByName('warm-core')?.hasThinInstances).toBe(true);
+  expect(scene.getMeshByName('warm-glow')?.alwaysSelectAsActiveMesh).toBe(true);
+  release();expect(scene.meshes.filter(m=>m.name.startsWith('warm-'))).toHaveLength(0);
+ }finally{works.dispose();scene.dispose();engine.dispose();}
+});
