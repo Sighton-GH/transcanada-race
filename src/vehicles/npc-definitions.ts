@@ -67,3 +67,15 @@ export const NPC_VEHICLES: readonly VehicleDefinition[] = [
     dragAreaM2: .4, fuelCapacityL: 26, stockTopSpeedMps: 290 / 3.6, boostedEnvelopeMps: 300 / 3.6,
     springRateNPerM: 20000, dampingNsPerM: 1700, suspensionTravelM: .18, tyreGrip: 1.15, corneringStiffnessNPerRad: 26000, maxBrakeForceN: 4600, maxSteerRad: .5, baseColor: '#d8e0dc' }),
 ];
+
+function response(id:string,source:string,name:string,massKg:number,limit:number):VehicleDefinition{
+ const v=NPC_VEHICLES.find(d=>d.id===source)!,ratio=massKg/v.massKg;
+ return {...v,id,name,description:name,reference:reference(name),massKg,emergencyRole:'police',
+   baseColor:'#1c3343',stockTopSpeedMps:limit,boostedEnvelopeMps:limit,
+   springRateNPerM:v.springRateNPerM*ratio,dampingNsPerM:v.dampingNsPerM*ratio,maxBrakeForceN:v.maxBrakeForceN*ratio};
+}
+export const RESPONSE_FLEET=[
+ response('police-van','traffic-van','Response van',3800,32),
+ response('police-swat','traffic-truck','Tactical carrier',12500,25),
+ response('police-armoured','traffic-truck','Armoured carrier',19200,21)
+];

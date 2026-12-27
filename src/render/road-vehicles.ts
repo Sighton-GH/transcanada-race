@@ -48,6 +48,13 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  if(!simple){glass.alpha=ROAD_GLASS_ALPHA;glass.backFaceCulling=false;}
  const built=chosen.kind==='car'?buildRoadCar(kit,def,chosen,m):buildRoadHeavy(kit,def,chosen,m),apart=new Set<Mesh>([built.body,...(built.glass&&!simple?[built.glass]:[])]);
  const blue=police?mat('waypoint-blue','#123f7c',.1,.2):null,red=police?mat('waypoint-red','#7c1510',.1,.2):null;
+ if(police&&chosen.kind!=='car'){
+  for(const side of [-1,1]){
+   apart.add(kit.box('beacon',[.54,.14,.25],[side*.28,def.heightM+.065,0],side<0?blue!:red!));
+   kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);
+   if(def.id==='police-armoured')for(let i=0;i<5;i++)kit.box('armour',[.055,.84,1.2],[side*def.widthM*.499,def.heightM*.73,i*1.32-4],gloss,{round:.04});
+  }
+ }
  if(police&&chosen.kind==='car')for(const lamp of dressPolice(kit,def,chosen,built,{...m,stripe:mat('livery','#1f6f8c',.2,.35),blue:blue!,red:red!}))apart.add(lamp);
  const frame=frameOf(meshes.filter(mesh=>mesh.parent===root&&mesh!==built.glass).map(mesh=>{const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,box=mesh.getBoundingInfo().boundingBox;return mesh.position.lengthSquared()?[...box.minimum.add(mesh.position).asArray(),...box.maximum.add(mesh.position).asArray()]:p;}),def);
  const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);

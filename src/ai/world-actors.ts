@@ -1,4 +1,5 @@
 import {arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
+import {reinforcement,stripMask,type Strip} from './roadblock';
 import {containSpeed} from './police-driving';
 import {trials} from '../trials/pack-2';
 import {canTurn,advanceTurn} from './turnaround';
@@ -35,7 +36,7 @@ export type { HelicopterState } from './helicopter';
 /** A driver giving way to a siren does not move over while a faster car is this many seconds from passing. */
 const PASSING_S=5;
 import { models, type Variant } from '../vehicles/traffic-rigs';
-export type WorldActorModel = Variant | 'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
+export type WorldActorModel = Variant | 'police-van'|'police-swat'|'police-armoured'|'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
 export interface WorldActorHistory {
   timeS: number; id: string; kind: 'spawn' | 'dispatch' | 'withdrawing' | 'disabled' | 'impact' | 'retired' | 'spawn-blocked' | 'aircraft'; detail: string;
 }
@@ -80,7 +81,7 @@ export interface WorldActorOptions {
   visibleRadiusM?: number; spawnRadiusM?: number; retirementRadiusM?: number;
   terrainHeightAt?: (x: number, z: number) => number | undefined;
 }
-const MODEL_IDS: Record<WorldActorModel, string> = { ...models, sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric', 'police-interceptor': 'police-interceptor', 'police-motorcycle': 'police-motorcycle' };
+const MODEL_IDS: Record<WorldActorModel, string> = { ...models,'police-van':'police-van','police-swat':'police-swat','police-armoured':'police-armoured',sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric', 'police-interceptor': 'police-interceptor', 'police-motorcycle': 'police-motorcycle' };
 const MAX_GROUND = 102;
 /** Sideways speed of a civilian's lane change: about three seconds across a 3.6 m lane. */
 const TRAFFIC_LANE_CHANGE_MPS = 1.2;
@@ -306,7 +307,8 @@ export class WorldActorManager {
     }
     state.nextDispatchS=state.elapsedS+(called?timing.nextS*guided*Math.max(1,patrolIntervalM(context.playerProgressM)/8000):1);
     const pick=random(state),park=random(state)<.5,responders=police.filter(actor=>actor.status==='responding');
-    const model=responseModel({called:called&&level!=='relaxed',quarryMps:speed,heat:level==='relentless'?100:campaign.pursuit.heat,roadGrip:context.environment?.grip??1,riders:responders.filter(actor=>actor.model==='police-motorcycle').length,units:requested,pick,kind:called?random(state):1});
+    const heavy=trials.police!=='now'&&called&&level!=='relaxed'&&responders.length>=2&&!responders.some(a=>a.vehicle.definitionId==='police-van'||a.vehicle.definitionId==='police-swat'||a.vehicle.definitionId==='police-armoured')?reinforcement(campaign.pursuit.heat):undefined;
+    const model=heavy??responseModel({called:called&&level!=='relaxed',quarryMps:speed,heat:level==='relentless'?100:campaign.pursuit.heat,roadGrip:context.environment?.grip??1,riders:responders.filter(actor=>actor.model==='police-motorcycle').length,units:requested,pick,kind:called?random(state):1});
     // On a divided highway responders use this carriageway. Ambient patrols, and responses to a
     // player faster than a patrol car, enter ahead and are caught up with; others close from behind.
     const lanes=this.lanes(context.routeMetadata),divided=isDividedLaneGraph(lanes),def=getVehicleDefinition(MODEL_IDS[model]);
@@ -316,10 +318,11 @@ export class WorldActorManager {
     const signs=aheadFirst?(lost||!called&&speed>25?[1,1,1,1]:[1,-1,1,-1]):[-1,1,-1,1];
     const offsets=signs.map((sign,index)=>sign*(this.options.spawnRadiusM+index*85));
     for(const offset of offsets){
+      if(heavy&&offset<0)continue;
       const progress=context.playerProgressM+offset;if(progress<20||progress>Math.min(this.route.length,context.routeMetadata.availableLengthM)-20)continue;
       // Called units join the player's own direction; an ambient patrol on a two-way road may be oncoming.
       // A patrol can also approach on the surveyed westbound road. One that is to stand on the shoulder and watch comes on our side.
-      const oncoming=offset>0&&!(called&&this.route.twoWayAt(progress))&&(this.route.undividedAt(progress)||!called&&!park&&westboundProfile(this.route.id,progress));
+      const oncoming=!heavy&&offset>0&&!(called&&this.route.twoWayAt(progress))&&(this.route.undividedAt(progress)||!called&&!park&&westboundProfile(this.route.id,progress));
       const lane=divided?lanes.filter(item=>item.direction===1).sort((a,b)=>a.id-b.id)[0]:lanes.find(item=>item.direction===(oncoming?-1:1));if(!lane)continue;
       const point=trafficRoad(this.route,progress,lane.direction);if(distance(point,this.coordinator.physics.state.position)<this.options.visibleRadiusM+100)continue;
       const spot=park&&!called&&lane.direction===1&&offset>0&&!context.routeMetadata.laneClosures?.covers(progress,180)?speedCheckOffset(this.route,progress,def.widthM):undefined;
@@ -542,6 +545,14 @@ export class WorldActorManager {
     actor.targetSpeedMps=chaseSpeedMps({role:part.role,rank:part.rank,gapM:gap,bumpersM:bumpers,speedMps:speed,quarryMps:quarry.speedMps,topMps:def.stockTopSpeedMps,patrolMps:actor.initialTargetSpeedMps,inSight:quarry.inSight,leadS:this.airGuidance?10:7});
     if(trials.police!=='now'&&quarry.inSight&&quarry.id==='player'&&!rider&&shared===undefined){
       actor.targetSpeedMps=containSpeed(part.role,gap,quarry.speedMps,bumpers,actor.targetSpeedMps);
+    }
+    if(def.bodyStyle==='van'||def.bodyStyle==='truck'){
+      actor.targetSpeedMps=Math.min(actor.targetSpeedMps,def.stockTopSpeedMps);
+      if(gap<0&&gap>-250&&centres.length>1&&!closures?.covers(actor.progressM,100)){
+        actor.targetSpeedMps=Math.min(actor.targetSpeedMps,Math.max(0,(-gap-20)*.12));
+        actor.laneOffsetM=easeLateral(actor.laneOffsetM,centres[0]!,speed,VEHICLE_FIXED_DT);
+        return;
+      }
     }
     if(actor.pullingOut){
       const lane=centres[0]!;

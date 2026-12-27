@@ -83,6 +83,8 @@ const PURSUIT:readonly RoadModel[]=[
 ];
 /** Every model of a class of ordinary vehicle. The first is what the class was always drawn as. */
 export function roadModels(def:VehicleDefinition):readonly RoadModel[]{
+ if(def.emergencyRole==="police"&&def.bodyStyle==="van")return VANS;
+ if(def.emergencyRole==="police"&&def.bodyStyle==="truck")return TRUCKS;
  if(def.id==='police-interceptor')return PURSUIT;if(def.id==='police-electric')return ELECTRIC;if(def.emergencyRole==='police')return POLICE;
  return def.bodyStyle==='estate'?ESTATES:def.bodyStyle==='van'?VANS:def.bodyStyle==='truck'?TRUCKS:SEDANS;
 }
