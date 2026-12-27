@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { InstancedMesh } from '@babylonjs/core/Meshes/instancedMesh';
 import type { AbstractMesh } from '@babylonjs/core/Meshes/abstractMesh';
@@ -21,7 +22,9 @@ export function drawLoadedMaterials(meshes: readonly AbstractMesh[], draw: () =>
       if (seen.has(key)) continue;
       if (!mesh.isEnabled()) {
         // The particle pools are loaded but normally dormant until the first impact.
-        if (!mesh.isAnInstance || !(mesh as InstancedMesh).sourceMesh.metadata?.crashEffect) continue;
+        if ((!mesh.isAnInstance || !(mesh as InstancedMesh).sourceMesh.metadata?.crashEffect)
+          && !(trials.auto==='a' && /lamp|glow|verge|facade|glass|wire|mountain|forest/i.test(mesh.material.name))) continue;
+        if(mesh.isEnabled(false))continue;
         activated.push(mesh);
         mesh.setEnabled(true);
       }

@@ -334,14 +334,16 @@ export class GameRenderer {
    let card:Mesh|undefined,wideCard:Mesh|undefined,animal:Mesh|undefined,releaseGround:(()=>void)|undefined,releaseWorks:(()=>void)|undefined,restoreGlass:(()=>void)|undefined;
    try{
    if(this.mode!=='menu'){
-    if(this.atmosphere?.farTerrain&&this.activeProfile().detail<2)releaseGround=rehearseGround(this.scene,this.activeProfile().farView?this.atmosphere.farTerrain.occluderMaterial:undefined);
+    if(this.atmosphere?.farTerrain&&(trials.auto==='a'||this.activeProfile().detail<2))releaseGround=rehearseGround(this.scene,this.activeProfile().farView?this.atmosphere.farTerrain.occluderMaterial:undefined);
     if(this.api==='WebGPU')releaseWorks=this.roadScenes?.rehearse?.();
     animal=this.world?.rehearseAnimals?.();
     if(this.windscreen&&this.activeProfile().detail>=2)restoreGlass=this.windscreen.rehearse();
    }
    card=forest?.rehearseCard?.(false);
    if(this.api==='WebGPU')wideCard=forest?.rehearseCard?.(true);
-   this.drawFrame();startupMark?.('warmup:first-draw');
+   if(trials.auto==='a')drawLoadedMaterials(this.scene.meshes,()=>this.drawFrame())
+   else this.drawFrame()
+   startupMark?.('warmup:first-draw');
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
    try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
    assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
