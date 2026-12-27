@@ -6,7 +6,7 @@ import {writeFileSync} from 'node:fs';
 import {outline,duplicates} from '../src/world/outline.mjs';
 import {parseArgs} from 'node:util';
 const {values:{leg,trial='',from='0',to='Infinity'}}=parseArgs({options:{trial:{type:'string'},leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
-const selected=packages.find(p=>p.id===leg||p.routeId===leg);
+const selected=packages.find(p=>p.id===leg||p.routeId===leg||p.world.split('/').at(-2)===leg);
 Object.assign(m.trials,m.select('?try='+trial));
 const race=await m.loadRaceWorld(fetcher);
 async function inspect(sec){

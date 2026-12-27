@@ -14,3 +14,26 @@ export function widenSpans(rows:{bridge?:boolean}[]){
   const spans=rows.map(r=>!!r.bridge);
   rows.forEach((r,i)=>{if(spans[i-1]||spans[i+1])r.bridge=true;});
 }
+
+// Move an exposed span outward through the last obstruction in the return.
+// Use an immutable obstacle mask. The only change is bank becoming deck,
+// so two approaching spans merge and the scan always terminates.
+export function clearReturns(rows:{u:number;bridge:boolean;beside:boolean;hideAll:boolean}[],blocked:(i:number)=>boolean){
+  const mask=new Map<number,boolean>();
+  for(const step of [1,-1]){
+    for(let i=step>0?0:rows.length-1;rows[i];i+=step){
+      const edge=rows[i];
+      if(!edge.bridge||rows[i+step]?.bridge)continue;
+      let last=i;
+      for(let j=i;rows[j]&&Math.abs(rows[j].u-edge.u)<=12;j+=step){
+        if(j!==i&&(rows[j].bridge||rows[j].beside||rows[j].hideAll))break;
+        if(!mask.has(j))mask.set(j,blocked(j));
+        if(mask.get(j))last=j;
+      }
+      if(last===i&&!mask.get(i))continue;
+      const after=rows[last+step];
+      if(after&&!after.hideAll&&!after.beside)last+=step;
+      for(let j=i+step;j!==last+step;j+=step)rows[j].bridge=true;
+    }
+  }
+}

@@ -70,7 +70,9 @@ export function linkGroundChains(plan: GroupPlan): GroundChain[] {
       const held = trials.ends==="now" && !row.bridge && bridge[i]! < RETURN_M - RETURN_BURIED_M;
       if (i > 0 && open && (row.bridge !== open.deck || held !== open.held)) {
         // The row between the two belongs to both; an embankment ends at its own last row.
-        if (open.held || open.deck) open.rows.push(pair(row)); const last = open.rows.at(-1), from: GroundChain = open; open = null;
+        if(trials.ends!=="now"&&row.bridge&&!open.deck)open.rows.push(pair(row));
+        if (open.held || (open.deck && trials.ends==="now")) open.rows.push(pair(row)); const last = open.rows.at(-1), from: GroundChain = open; open = null;
+        if(trials.ends!=="now"&&from.deck&&!row.bridge&&last)out.push(open={rows:[last],deck:false,held:false,drop:0});
         if (held && !from.deck && last) out.push(open = { rows: [last], deck: false, held, drop: 0 });
       }
       if (!open) out.push(open = { rows: [], deck: row.bridge, held, drop: row.bridge ? LINK_DECK_M[link.spec.kind] + .6 : 0 });
@@ -562,7 +564,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     // Return walls carry the parapet on over the earth behind the abutment.
     const near = !on && rows.some((r, k) => r.bridge && Math.abs(r.u - (a.u + b.u) / 2) < RETURN_M && k !== i && k !== i - 1);
     if (!on && !near && a.bridge === b.bridge) continue;
-    const solid=trials.ends==="b" && !on && winged[1][i] && winged[-1][i];
+    const solid=(trials.ends==="b"||trials.ends==="c") && !on && winged[1][i] && winged[-1][i];
     if(solid)slab("return",a,b,[a.left-PARAPET_WIDTH_M,a.right+PARAPET_WIDTH_M],[b.left-PARAPET_WIDTH_M,b.right+PARAPET_WIDTH_M],
       (r,o)=>Math.min(top(r,o)-deck,(groundAt(r.x+r.nx*o,r.z+r.nz*o)??r.y-4)-.7-WATER_BED_M),
       (r,o)=>top(r,o)-.05);
