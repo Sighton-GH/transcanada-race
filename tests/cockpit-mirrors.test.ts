@@ -621,3 +621,24 @@ it('clips only the discarded Minimum WebGL passes and restores the camera even i
  expect(scene.activeCamera).toBe(active);expect(mirror.material.reflectionTexture).toBeNull();
  mirrors.dispose();
 });
+
+it('G16 prioritises the centre over tiny side panes and refreshes both after a subtle head turn or suspension',()=>{
+ const scene=fixture(),root=new TransformNode('car',scene);
+ const camera=scene.activeCamera=new FreeCamera('driver',Vector3.Zero(),scene);
+ const side=makeMirror(scene,root,'side-mirror-surface'),middle=makeMirror(scene,root,'rear-view-mirror');
+ side.mesh.position.set(-.15,0,1);middle.mesh.position.set(.15,0,1);
+ const mirrors=new CockpitMirrors(scene,[side.surface,middle.surface],root);
+ const counts=[0,0];
+ for(const [i,pane] of [side,middle].entries()){
+  (pane.material.reflectionTexture as MirrorTexture).onAfterRenderObservable.add(()=>{counts[i]=counts[i]!+1;});
+ }
+ const frame=()=>{mirrors.update(camera.position,128);scene.render();};
+ frame();frame();frame();counts.fill(0);
+ for(let i=0;i<4;i++)frame();
+ expect(counts).toEqual([2,4]);
+ for(let i=0;i<2;i++){camera.rotation.y+=.0001;frame();}
+ expect(counts).toEqual([4,6]);
+ for(let i=0;i<2;i++){mirrors.suspend();frame();}
+ expect(counts).toEqual([6,8]);
+ mirrors.dispose();
+});

@@ -90,6 +90,16 @@ class EyeMirrorTexture extends MirrorTexture {
   requested = false;
   defer = false;
   private drawnFrame = -2;
+  private drawnCamera: Camera | null = null;
+  private readonly drawnView = Matrix.Identity();
+  private screenWidth = 0;
+  private screenHeight = 0;
+  smallSide = false;
+
+  invalidate(): void {
+    this.drawnFrame = -2;
+    this.drawnCamera = null;
+  }
   private readonly drawnEye = Vector3.Zero();
   private readonly drawnNormal = Vector3.Zero();
   private shadowsOutside = true;
@@ -174,6 +184,8 @@ class EyeMirrorTexture extends MirrorTexture {
   override render(useCameraPostProcess?: boolean, dumpForDebug?: boolean): void {
     super.render(useCameraPostProcess, dumpForDebug);
     this.drawnFrame = this.surface.alwaysSelectAsActiveMesh ? -2 : this.getScene()!.getFrameId();
+    this.drawnCamera = this.getScene()!.activeCamera;
+    this.drawnView.copyFrom(this.viewMatrix);
     this.drawnEye.copyFrom(this.eye);
     this.drawnNormal.copyFrom(this.mirrorPlane.normal);
   }
@@ -185,11 +197,16 @@ class EyeMirrorTexture extends MirrorTexture {
     // Only reuse a completed picture from the immediately preceding frame. Head turns,
     // camera cuts, a new texture and the discarded pipeline warm-up need fresh pixels.
     // So does a frame that took long: by then the traffic behind has visibly moved.
-    if (this.defer && scene && camera && scene.getEngine().getDeltaTime() < REUSE_UNDER_MS && this.drawnFrame === scene.getFrameId() - 1 &&
+    if (this.defer && scene && camera && camera === this.drawnCamera && scene.getEngine().getDeltaTime() < REUSE_UNDER_MS && this.drawnFrame === scene.getFrameId() - 1 &&
       !this.surface.alwaysSelectAsActiveMesh && Vector3.DistanceSquared(this.eye, this.drawnEye) < 25 * 25 &&
       Vector3.Dot(this.mirrorPlane.normal, this.drawnNormal) > .9998) {
       this.setEyeView(camera);
-      if (this.fitCrop(camera.getProjectionMatrix(), true)) return false;
+      // A small turn can still fit the previous crop. Check orientation
+      // independently of the translation caused by driving.
+      const a = this.viewMatrix.m, b = this.drawnView.m;
+      let turned = false;
+      for (let i = 0; i < 12; i++) if (Math.abs(a[i]! - b[i]!) > 1e-6) { turned = true; break; }
+      if (!turned && this.fitCrop(camera.getProjectionMatrix(), true)) return false;
     }
     return super._shouldRender();
   }
@@ -264,6 +281,11 @@ class EyeMirrorTexture extends MirrorTexture {
     const scene = this.getScene(), engine = scene?.getEngine(), crop = this.crop, step = (n: number) => Math.max(MIN_RESOLUTION, Math.min(widest, Math.ceil(n / RESOLUTION_STEP) * RESOLUTION_STEP));
     const seen = !!engine && crop.right - crop.left < 1.9, acrossPx = seen ? (crop.right - crop.left) / 2 * engine.getRenderWidth() : widest;
     const highPx = seen ? acrossPx * (crop.top - crop.bottom) * engine.getRenderHeight() / ((crop.right - crop.left) * engine.getRenderWidth()) : widest;
+    const screenWidth = engine?.getRenderWidth() ?? 0, screenHeight = engine?.getRenderHeight() ?? 0;
+    if (this.screenWidth !== screenWidth || this.screenHeight !== screenHeight) this.invalidate();
+    this.screenWidth = screenWidth;
+    this.screenHeight = screenHeight;
+    this.smallSide = seen && this.surface.name === 'side-mirror-surface' && acrossPx * highPx < 160 * 90;
     const width = step(acrossPx), height = step(highPx * Math.min(1, widest / acrossPx));
     if (this.getRenderWidth() !== width || this.getRenderHeight() !== height) {
       this.drawnFrame = -2;
@@ -362,9 +384,12 @@ export class CockpitMirrors {
         // passenger mirror never takes a turn from the two the driver can see.
         let count = 0;
         for (const { texture } of this.entries) if (texture.requested) count++;
+        const small = this.entries.every(({ surface, texture }) =>
+          !texture.requested || surface.mesh.name === 'rear-view-mirror' || texture.smallSide);
         let slot = scene.getFrameId();
-        for (const { texture } of this.entries) {
-          texture.defer = count > 1 && texture.requested && slot++ % 2 === 0;
+        for (const { surface, texture } of this.entries) {
+          const middle = surface.mesh.name === 'rear-view-mirror';
+          texture.defer = count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
           texture.requested = false;
           texture.clearAdmission();
         }
@@ -399,6 +424,7 @@ export class CockpitMirrors {
   suspend(): void {
     for (const { texture, material, originalReflection } of this.entries) {
       texture.clearAdmission();
+      texture.invalidate();
       texture.defer = false;
       material.reflectionTexture = originalReflection;
     }
