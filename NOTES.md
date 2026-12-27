@@ -14,3 +14,12 @@ No measurements or runtime checks. Query ?try=garbage:a,upload:b etc. Defaults n
 1 follow-up — drive-presentation, renderer, game, timing, interface. reuse:a camera, b interpolated wheel/pose views, c both. recovery:a deadline, b retains two steps. Check retained references and reset handling. Fixed double throttling for garbage:c and exposed ROAD in touch trials.
 2 and 7 follow-up — upload-pool, renderer/world, streaming pilot, land-ground, mesh-geometry, tile workshop and render buffers. upload:a stages individual prepared GPU partitions and new land mips. Existing visible seasons refresh atomically. Worker prepares sky colours. Check cancellation and resident memory, individual partitions and facade uploads remain atomic. Section tests use synthetic inputs.
 3 and 4 follow-up — static-groups/world, mirrors, pass-lists, sun-shadows, forest, canopy and tile workshop. Group bounds now use actual tile IDs and live mirror/cascade planes with Babylon per-draw bundles. No custom combined GPU command buffers. Tree footprint bake on worker terrain plus radial silhouette width easing. Check low-sun shape, sparse vertices and tile edges.
+5 and 6 follow-up — road-history, post, renderer, forest-shaders, forest, look/water. sharp:b custom WGSL full-size resolve at up to 82% input, vegetation previous-time deformation and sheet current motion. Relies on Babylon for rigid motion, no special wheel or rain pass. Check prepass bindings, mirror jitter, cuts and GPU limits first. Auto also compiles loaded materials and repeats main probes. Adjacent complete pipeline preparation still unproven.
+
+Check 15 failed
+src/render/renderer.ts(235,91): error TS2551: Property 'getVerticesDataKinds' does not exist on type 'AbstractMesh'. Did you mean 'getVerticesData'?
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice
