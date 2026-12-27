@@ -30,3 +30,24 @@ for(const seed of [7,29,71])it('keeps seeded crossings, tunnel and channel separ
   const river=lowChannel(hill);
   expect(river.every((h,i)=>!i||h<=river[i-1])).toBe(true);
 });
+
+import {inspectLink} from '../scripts/audit-links';
+for(const seed of [31,73,151])it('audits clean and broken approaches on generated leg '+seed,()=>{
+  const deck=10+seed%9;
+  const leg=['road','ramp','road'].map((kind,k)=>({
+    kind,rows:Array.from({length:48},(_,i)=>({
+      u:5*i,y:(seed%5+k)*.03*i,bridge:i>=deck&&i<=deck+6,
+    })),
+    wings:{[-1]:Array<boolean>(48).fill(true),1:Array<boolean>(48).fill(true)},
+  }));
+  function inspect(){
+    const faults:string[]=[];
+    for(const {kind,rows,wings} of leg)inspectLink(kind,rows,wings,(_,fault)=>faults.push(fault));
+    return faults;
+  }
+  expect(inspect()).toEqual([]);
+  leg[0].wings[-1][deck]=false;
+  leg[1].rows[4].y+=2;
+  leg[2].rows[36].bridge=true;
+  expect(inspect()).toEqual(expect.arrayContaining(['missing wing -1','grade','isolated deck','launch 100 forward']));
+});

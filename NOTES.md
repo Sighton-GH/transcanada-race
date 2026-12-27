@@ -18,3 +18,5 @@ Backup 15 had an undefined shoulder in the structure installer. Backup 16 limits
 Backup 20 referenced the road locator before initialization. Backup 21 initializes it before erosion.
 
 25 — Road trial e projects elevations into clearance intervals while fixing bridge and junction stations. Compare rejection counts with d. Fixed now selection and invalid-choice fixture. scripts/road-links derives output names from the route manifest. Check generated names before merging.
+
+26 — scripts/audit-links shares the CLI road and bridge checks with seeded, multi-link leg tests. Verify generated faults and installed mesh reporting separately. All ten jobs have code and test fixtures. Integration still needs regeneration, tests, audits, visuals and driving.

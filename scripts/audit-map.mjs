@@ -21,17 +21,7 @@ async function inspect(sec){
       const r=rows[i],f=m.frameAt(route,r.s);
       report(r.s,(r.x-f.x)*f.nx+(r.z-f.z)*f.nz,kind,size,cause,link.spec.id);
     }
-    if(['road','ramp'].includes(link.spec.kind)){
-      for(const f of m.profileFaults(rows))emit(f.i,f.kind,f.size,'height constraints');
-      for(const reverse of [true,false])for(const speed of [50,100,200]){
-        const {station,worst}=m.launch(rows,speed,reverse);
-        if(worst>(speed===200?2:.3))emit(station,'launch '+speed+(reverse?' reverse':' forward'),worst,'crest or entry step');
-      }
-    }
-    for(const side of [-1,1])for(const i of m.brokenReturns(rows,wings[side]))
-      emit(i,'missing wing '+side,rows[i].u-rows[i-1].u,'blocked footing');
-    for(let i=1;i<rows.length-1;i++)if(rows[i].bridge&&!rows[i-1].bridge&&!rows[i+1].bridge)
-      emit(i,'isolated deck',1,'span shorter than a station');
+    m.inspectLink(link.spec.kind,rows,wings,emit);
   }
   const source=m.OSM_ROADSIDE_BY_ROUTE[route.id];
   if(source){
