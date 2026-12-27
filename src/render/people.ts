@@ -1,3 +1,5 @@
+import {trials} from "../trials/pack-2";
+export function plantedFoot(phase:number){return phase<=.5?.305-1.22*phase:-.305+.61*(.5-.5*Math.cos((phase-.5)*2*Math.PI));}
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
@@ -10,7 +12,11 @@ import {stationsForRoute,stationSection} from '../world/fuel-stations';
 import {FORECOURT_RISE_M} from '../world/station-ground';
 import type {Vec3} from '../world/geodesy';
 
-interface Path { a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
+export function approachFoot(current:number,wanted:number,speed:number,dt:number){
+ const reach=Math.max(0,dt)*speed;
+ return current+Math.min(reach,Math.max(-reach,wanted-current));
+}
+interface Path { motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
 const groups=new WeakMap<Scene,Set<Path[]>>();
 function paths(scene:Scene){
  let set=groups.get(scene);if(!set){set=new Set();groups.set(scene,set);}return set;
@@ -45,7 +51,13 @@ export function clearOfCars(x:number,z:number,cars:readonly SceneCar[]){
  return true;
 }
 
-const MAX=768;
+// Intersect two circles around the hip and foot. Keep the knee forward
+// of the straight line at heel strike and release it during swing.
+export function kneeOffset(rise:number,reach:number){
+ const run=Math.max(.001,Math.hypot(rise,reach));
+ return Math.sqrt(Math.max(0,.47*.47-run*run*.25))/run;
+}
+const MAX=1152;
 const coats=[0x942f1e,0x164d60,0xdd8022,0x30244d,0x297353,0x872746];
 const skin=[0xd99666,0x713c24,0xb67343,0xf4bb91];
 /** All body parts, packs and bicycles share one instanced draw. */
@@ -85,7 +97,7 @@ export class People {
   let shown=0;
   const visit=(list:Path[])=>{
    for(const p of list){
-    if(shown>=(level?12:2)||this.count>MAX-70)return;
+    if(shown>=(level?12:2)||this.count>MAX-102)return;
     const {a,b,seed,work,cycle}=p;
     if(!work&&(seed>density||cycle&&winter))continue;
     if(Math.abs(a.x-eyeX)>265||Math.abs(a.z-eyeZ)>265)continue;
@@ -93,12 +105,15 @@ export class People {
     if(len<1)continue;
     const speed=view.reducedMotion?0:cycle?3.2:1.14+seed*.24;
     const span=len/speed,elapsed=view.timeS+seed*71;
-    const forward=!speed||Math.floor(elapsed/(span+1.8))%2===0;
+    let forward=!speed||Math.floor(elapsed/(span+1.8))%2===0;
     const d=speed?Math.min(len,elapsed%(span+1.8)*speed):len*.5;
     let along=forward?d:len-d;
     // Wait on the verge when a car is approaching a minor street crossing.
     // On a normal path back away along the already checked strip only.
-    let retreat=0;
+    let retreat=0,blocked=false;
+    const motion=p.motion,dt=motion?view.timeS-motion.time:0;
+    const track=trials.people==='a'&&speed&&motion&&dt>=0&&dt<.6;
+    if(track&&p.crossing)along=approachFoot(motion!.at,motion!.forward?len:0,speed,dt);
     for(const car of view.cars){
      if(Math.abs(car.speedMps)<3)continue;
      const rx=a.x+dx*along/len-car.x,rz=a.z+dz*along/len-car.z;
@@ -106,17 +121,50 @@ export class People {
      const ahead=(rx*Math.sin(car.heading)+rz*Math.cos(car.heading))*Math.sign(car.speedMps);
      if(ahead<0||Math.abs(rx*Math.cos(car.heading)-rz*Math.sin(car.heading))>car.halfWidthM+6)continue;
      const closing=Math.max(0,Math.min(1,2-ahead/Math.abs(car.speedMps)));
-     if(p.crossing&&closing>0){along=forward?0:len;break;}
+     if(p.crossing&&closing>0){
+       blocked=true;
+       along=track?(motion!.at<len*.5?0:len):forward?0:len;
+       break;
+     }
      if(!cycle&&closing>retreat){
       const side=rx*dx+rz*dz>0?1:-1;
       along=Math.max(0,Math.min(len,along+side*(closing-retreat)*1.35));
       retreat=closing;
      }
     }
+    let gait=d===len||!speed||along===0||along===len?0:forward?along:len-along;
+    if(trials.people==='a'&&speed){
+     if(!track)p.motion={time:view.timeS,at:along,forward,walk:gait,pause:0};
+     else if(motion){
+      const previous=motion.at;
+      if(p.crossing){
+       if(blocked){
+        motion.forward=along===len;
+        motion.pause=.55;
+       }else if(motion.pause>0){
+        motion.pause=Math.max(0,motion.pause-dt);
+        along=previous;
+        if(!motion.pause)motion.forward=previous<len*.5;
+       }else if(previous===(motion.forward?len:0)){
+        motion.pause=1.8;
+        along=previous;
+       }
+      }
+      along=approachFoot(previous,along,blocked?2.3:speed,dt);
+      const travel=along-previous;
+      if(Math.abs(travel)>.00001){
+       motion.forward=travel>0;
+       motion.walk+=Math.abs(travel);
+      }
+      forward=motion.forward;
+      motion.time=view.timeS;motion.at=along;
+      gait=motion.walk;
+     }
+    }
     const t=along/len,x=a.x+dx*t,z=a.z+dz*t,y=a.y+(b.y-a.y)*t;
     const range=(x-eyeX)**2+(z-eyeZ)**2;
     if(range>(level?250:95)**2||!clearOfCars(x,z,view.cars))continue;
-    this.figure(x-view.origin.x,y-view.origin.y,z-view.origin.z,(forward?1:-1)*dx/len,(forward?1:-1)*dz/len,p,d===len||!speed||along===0||along===len?0:forward?along:len-along,range>95**2,winter||wet>.25);
+    this.figure(x-view.origin.x,y-view.origin.y,z-view.origin.z,(forward?1:-1)*dx/len,(forward?1:-1)*dz/len,p,gait,range>95**2,winter||wet>.25);
     shown++;
    }
   };
@@ -141,26 +189,64 @@ export class People {
    r[b]=(colour>>16)/255;r[b+1]=(colour>>8&255)/255;r[b+2]=(colour&255)/255;r[b+3]=1;
   };
   const pram=!work&&!cycle&&scale>.8&&n%9===4,dog=!work&&!cycle&&n%9===2;
-  const lean=cycle?.28:!work&&n%5===0?.075:0,bob=d&&!cycle?.025*Math.sin(d*10):0;
+  const detail=trials.people==="a"&&!far;
+  const lean=cycle?.28:!work&&n%5===0?.075:0,bob=detail&&d&&!cycle?.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0;
+  if(detail){
+   // Hip band, padded lower jacket, raised collar, chin and ears.
+   link(0,.845,0,.929+bob,.015,.375,dark,.258);
+   link(0,.912,.012,1.16+bob,lean*.52,.407,coat,.287);
+   link(0,1.353+bob,lean,1.476+bob,lean-.014,.265,coat,.216);
+   link(0,1.54+bob,lean+.058,1.61+bob,lean+.078,.114,face,.112);
+   link(0,1.594+bob,lean+.114,1.63+bob,lean+.141,.035,face,.035);
+   for(const sign of [-1,1]){
+    link(sign*.088,1.59+bob,lean+.012,1.65+bob,lean+.016,.032,face,.039);
+    link(sign*.035,1.634+bob,lean+.121,1.647+bob,lean+.121,.024,dark,.014);
+    link(sign*.116,1.04+bob,lean*.48+.113,1.07+bob,lean*.48+.12,.114,dark,.019);
+   }
+   link(0,.78,0,1.01,lean*.4,.36,dark,.26);
+   link(0,.86,0,1.39+bob,lean,.39,coat,.26);
+   link(0,1.51+bob,lean,1.75+bob,lean+.03,.177,face,.21);
+   link(0,.93,.13,1.36+bob,lean+.125,.015,0xabb5c0);
+   for(const sign of [-1,1]){
+    link(sign*.178,1.25+bob,lean*.85,1.43+bob,lean,.145,coat,.22);
+    if(n%3===0)link(sign*.132,1.0,.097,1.41+bob,lean+.075,.041,0x513c29);
+   }
+   if(cold||cycle||work)link(0,1.66+bob,lean+.045,1.68+bob,lean+.184,.18,work?0xffd034:coat,.036);
+  }else{
   link(0,.74,0,1.52+bob,lean,(cold?.52:.44)+(n%3)*.024,coat,.32);
   link(0,1.39+bob,lean,1.76+bob,lean+.04,.235,face,.26);
+  }
   if(!far){
    link(0,1.16+bob,lean*.76,1.46+bob,lean,.54,coat,.30);
    link(0,1.38+bob,lean,1.55+bob,lean,.17,face);
-   link(0,1.57+bob,lean,1.79+bob,lean,.26,work?0xffd034:cycle?0xbadc23:cold?coat:n%5?0x36251b:0xaca693,.29);
+   link(0,detail?1.64+bob:1.57+bob,lean,1.79+bob,lean,detail?.20:.26,work?0xffd034:cycle?0xbadc23:cold?coat:n%5?0x36251b:0xaca693,.29);
    if(cold&&!cycle&&!work)link(0,1.35+bob,lean,1.5+bob,lean,.35,coats[(n+2)%coats.length]!, .34);
    if(work)link(0,1.06,0,1.15,0,.55,0xf5ee83,.36);
    else if(n%3===0)link(0,.92,-.22,1.41,lean-.19,.36,0x453021,.19);
   }
   for(const side of [-1,1]){
-   const phase=d?((d/(1.22*scale)+(side>0?.5:0))%1):.25;
-   const stride=cycle?.16*Math.cos(phase*6.283):.305-1.22*Math.min(phase,1-phase);
+   const phase=d?((d/((cycle&&detail?3.35:1.22)*scale)+(side>0?.5:0))%1):.25;
+   const stride=cycle?.16*Math.cos(phase*6.283):detail?plantedFoot(phase):.305-1.22*Math.min(phase,1-phase);
    const foot=cycle?.32+.15*Math.sin(phase*6.283):.06+(phase>.5?-.14*Math.sin(phase*6.283):0);
-   const knee=cycle?.34:stride*.5+.065;
+   const knee=cycle?.34:detail?stride*.5+.07+Math.max(0,foot-.06)*.72:stride*.5+.065;
    if(far)link(side*.105,foot,stride,.94,0,.18,dark);
    else{
+    if(detail){
+     const hip=cycle?.875:.916+bob,back=cycle?-.096:0;
+     const reach=stride-back,rise=hip-foot,bend=kneeOffset(rise,reach);
+     const joint=(hip+foot)*.5+reach*bend,front=(stride+back)*.5+rise*bend;
+     link(side*.101,joint-.045,front,hip+.054,back,.164,dark,.18);
+     link(side*.101,foot,stride,joint+.049,front,.115,dark,.131);
+     link(side*.101,joint-.049,front,joint+.062,front,.132,dark);
+     link(side*.101,foot-.038,stride-.057,foot-.038,stride+.172,.105,0xb7a797,.033);
+     if(cycle){
+      link(side*.086,.32,0,foot-.04,stride,.022,0xb5c1cc);
+      link(side*.099,foot-.052,stride-.06,foot-.052,stride+.07,.119,dark,.021);
+     }
+    }else{
     link(side*.105,.42,knee,.95,0,.19,dark);
     link(side*.105,foot-.035,stride,.56,knee,.142,dark);
+    }
     link(side*.105,foot,stride-.06,foot,stride+.19,.113,0x211919);
     const hand=cycle?.54:pram?.45:dog&&side===1?.2:-stride*.8;
     const height=pram||cycle?.97:.81;
@@ -177,8 +263,9 @@ export class People {
     if(dog)for(const f of [.51,.86])link(.21+side*.08,.01,f+side*stride*.3,.38,f,.071,0x814524);
    }
    if(cycle){
-    for(let j=0;j<14;j++){
-     const a=j*Math.PI/7,b=a+Math.PI/7;
+    const spokes=far&&trials.people==='a'?8:14;
+    for(let j=0;j<spokes;j++){
+     const a=j*2*Math.PI/spokes,b=a+2*Math.PI/spokes;
      link(0,.34+.32*Math.sin(a),side*.52+.32*Math.cos(a),.34+.32*Math.sin(b),side*.52+.32*Math.cos(b),.055,dark);
     }
     link(0,.34,side*.52,.77,0,.065,0xc63212);link(0,.33,side*.52,.32,0,.055,dark);
@@ -193,6 +280,15 @@ export class People {
    link(.21,.32,.37,.34,.98,.23,0x814524);
    link(.21,.34,.86,.57,1.02,.24,0x9f6735);
    link(.21,.37,.48,.56,.29,.05,0x814524);
+  }
+  if(detail&&cycle){
+   link(0,.32,0,.81,-.13,.045,coat);link(0,.77,-.14,.76,.50,.041,coat);
+   link(0,.31,0,.76,.50,.042,coat);link(0,.81,-.25,.83,.04,.14,dark,.048);
+   link(0,.91,.55,.97,.54,.47,dark,.035);
+   for(const hub of [-.52,.52])for(let j=0;j<4;j++){
+    const a=j*Math.PI/4-d/(.32*scale),v=.31*Math.sin(a),u=.31*Math.cos(a);
+    link(0,.34-v,hub-u,.34+v,hub+u,.012,0xb4bfce);
+   }
   }
   if(cycle)link(0,.32,.52,.94,.55,.055,dark);
  }

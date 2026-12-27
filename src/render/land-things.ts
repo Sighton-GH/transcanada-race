@@ -1,3 +1,4 @@
+import {wallScars,postBuffers} from "./wall-scars";
 import {redrawPosts} from '../world/roadside-damage';
 /**
  * Draws what is built on the land beyond the first row (src/world/land-things.ts): every house, shed,
@@ -117,7 +118,7 @@ export class LandThingsMaterial {
     const { small, firm, total, terminal, lines } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, wide = lines && reach > 0 ? mesh.getBoundingInfo().boundingSphere.radius : 0, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
     mesh.isVisible = reach > 0 || firm > 0; for (const part of mesh.subMeshes) {
       // A part that draws only some of its triangles needs bounds of its own: without them blended things, wires and thin posts, stop the picture.
-      part.indexCount = reach > 0 ? total : firm; part.setBoundingInfo(mesh.getBoundingInfo());
+      part.indexCount = reach > 0 ? mesh.getTotalIndices() : Math.min(firm,mesh.getTotalIndices()); part.setBoundingInfo(mesh.getBoundingInfo());
     }
     mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach + wide, near), null);
   }
@@ -135,8 +136,9 @@ export class LandThingsMaterial {
         this.scene.onBeforeRenderObservable.addOnce(()=>{
           queued=false;
           if(mesh.isDisposed())return;
-          mesh.updateVerticesData(VertexBuffer.PositionKind,part.positions,true);
-          mesh.getVertexBuffer(VertexBuffer.NormalKind)?.update(part.normals);
+          const updated=postBuffers(mesh,part);
+          mesh.updateVerticesData(VertexBuffer.PositionKind,updated.positions,true);
+          mesh.getVertexBuffer(VertexBuffer.NormalKind)?.update(updated.normals);
         });
       };
       redrawPosts.set(part,draw);
@@ -146,6 +148,7 @@ export class LandThingsMaterial {
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.colours, 'thingColour', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'thingCoords', { updatable: false, size: 4 }));
     mesh.setIndices(part.indices, part.positions.length / 3);
+    wallScars(mesh,part);
     mesh.material = part.fine ? this.fine : this.material; mesh.isPickable = false; mesh.receiveShadows = false; mesh.useVertexColors = false;
     return mesh;
   }

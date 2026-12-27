@@ -124,6 +124,10 @@ export interface VehicleInput {
   cruiseToggle?: boolean;
 }
 export interface DamageState {
+  flats?:Partial<Record<WheelId,number>>;
+  dents?: number[];
+  /** World position and orientation for four wheels and two bumpers. */
+  loose?: number[];
   /** Fraction of durability used. Absent in legacy saves. */
   loss?: number;
   structure: number;
@@ -183,6 +187,9 @@ export interface SupportTruckState {
   wheels?: number[]; yawRad?: number; rolledM?: number;
 }
 export interface VehicleState {
+  hitches?:number[];
+  /** Relative centre and rotation, world velocities and four spring deflections per trailer. */
+  trailerPoses?:number[];
   definitionId: string;
   position: Vec3;
   /** Present after authoritative 3D integration; retained by checkpoints. */

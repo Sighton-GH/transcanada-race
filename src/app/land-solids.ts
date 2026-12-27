@@ -1,3 +1,6 @@
+import {shell,cutWall} from '../world/wall-cut';
+import {onBreach} from '../world/roadside-damage';
+import {trials} from '../trials/pack-2';
 /**
  * Makes the land beside the road solid near the cars (src/world/solid-land.ts): fixed cylinders and boxes from a pool,
  * switched on around the player and, closer, around the other vehicles, and switched off behind them. A tile arrives with
@@ -11,7 +14,7 @@ import { itemsAround, THING_STRIDE, TREE_STRIDE, trunkOf, type SolidLand } from 
 import { changedTrees, landFalls, type Fall } from '../world/tree-fall';
 import type { Vec3, VehicleState } from '../vehicles';
 import { TREE_COLLISION_GROUPS, type SolidTrunk } from './tree-colliders';
-import { fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
+import { swing,unpin,fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
 
 /** A vehicle as seen from above, in the route's frame. */
 export interface PlanOfCar { readonly x: number; readonly z: number; readonly heading: number; readonly halfLengthM: number; readonly halfWidthM: number }
@@ -28,6 +31,7 @@ interface Solid { /** In the route's frame. */ readonly at: Vec3; readonly halfH
 export interface LandSolidStats { readonly tiles: number; readonly active: number; readonly peakActive: number; readonly created: number; readonly refreshes: number }
 
 export class LandSolidField {
+  private savedFalls=new Map<string,Map<number,Fall>>();
   private readonly tiles = new Map<string, Tile>();
   private readonly active = new Map<number, { solid: Solid; collider: Collider }>();
   private readonly trees = new Map<number, SolidTrunk>();
@@ -49,12 +53,27 @@ export class LandSolidField {
   addTile(id: string, forest: Float32Array | undefined, land: SolidLand): void {
     this.removeTile(id); const trees = forest ?? new Float32Array(0);
     this.tiles.set(id, { number: this.nextTile++, forest: trees, forestCount: Math.floor(trees.length / TREE_STRIDE), land }); this.centre = null;
+    const records=this.savedFalls.get(id);
+    if(records){
+      const tile=this.tiles.get(id)!;
+      for(const [i,fall] of records){
+        const tree=this.read(tile,i)?.tree;if(!tree)continue;
+        this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
+        const list=i<tile.forestCount?tile.forest:tile.land.close;
+        let map=landFalls.get(list);if(!map)landFalls.set(list,map=new Map());
+        map.set(i<tile.forestCount?i:i-tile.forestCount,fall);
+      }
+      changedTrees();
+    }
   }
   removeTile(id: string): void {
     const tile = this.tiles.get(id); if (!tile) return;
     this.tiles.delete(id); this.centre = null;
     for (const key of [...this.active.keys()]) if (Math.floor(key / TILE) === tile.number) this.release(key);
-    for (const [key, tree] of this.felled) if (Math.floor(key / TILE) === tile.number) { this.felled.delete(key); this.down.delete(tree); }
+    for (const [key, tree] of this.felled) if (Math.floor(key / TILE) === tile.number) { if(trials.props!=='now'){
+      let records=this.savedFalls.get(id);if(!records)this.savedFalls.set(id,records=new Map());
+      records.set(key%TILE,this.down.get(tree)!);
+    } this.felled.delete(key); this.down.delete(tree); }
     const forestChanged = landFalls.delete(tile.forest);
     if (landFalls.delete(tile.land.close) || forestChanged) changedTrees();
   }
@@ -105,7 +124,12 @@ export class LandSolidField {
   }
   advance(dt: number, ground?: Parameters<typeof restingAngle>[2], sweep?: (tree: SolidTrunk, fall: Fall) => void): void {
     for (const [key, tree] of this.felled) {
-      const fall = this.down.get(tree)!; if (!fallOn(tree, fall, dt, ground)) continue;
+      const fall = this.down.get(tree)!;
+      if(trials.props==='c'){
+        if(this.active.has(key))swing(this.world,this.origin,tree,fall,dt);
+        continue;
+      }
+      if (!fallOn(tree, fall, dt, ground)) continue;
       sweep?.(tree, fall); const entry = this.active.get(key); if (entry && fall.angle >= fall.rest!) layDown(entry.collider, tree, fall, this.origin);
     }
   }
@@ -133,7 +157,7 @@ export class LandSolidField {
   }
   get stats(): LandSolidStats { return { tiles: this.tiles.size, active: this.active.size, peakActive: this.peakActive, created: this.created, refreshes: this.refreshes }; }
   /** Forgets every collider without touching the (already freed) world. */
-  dispose(): void { for (const tile of this.tiles.values()) { landFalls.delete(tile.forest); landFalls.delete(tile.land.close); } changedTrees(); this.felled.clear(); this.down.clear(); this.tiles.clear(); this.active.clear(); this.trees.clear(); this.round.length = this.square.length = 0; }
+  dispose(): void { for(const stop of this.unwatch.values())stop();this.unwatch.clear();for (const tile of this.tiles.values()) { landFalls.delete(tile.forest); landFalls.delete(tile.land.close); } changedTrees(); this.felled.clear(); this.down.clear(); this.tiles.clear(); this.active.clear(); this.trees.clear(); this.round.length = this.square.length = 0; }
 
   private read(tile: Tile, item: number): Solid | null {
     if (item >= THINGS) {
@@ -145,6 +169,7 @@ export class LandSolidField {
     return { at: { x, y: y + (trunk.upM - BELOW_GROUND_M) / 2, z }, halfHeight: (trunk.upM + BELOW_GROUND_M) / 2, halfLength: 0, halfWidth: trunk.radiusM, turn: 0, tree: { x, y, z, radiusM: trunk.radiusM, heightM: trunk.upM, fullHeightM: trunk.tallM, speciesIndex: trunk.species } };
   }
   private local({ at }: Solid): Vec3 { return { x: at.x - this.origin.x, y: at.y - this.origin.y, z: at.z - this.origin.z }; }
+  private unwatch=new Map<Collider,()=>void>();
   private acquire(key: number, solid: Solid): void {
     const round = !solid.halfLength, at = this.local(solid), turn = turnOf(solid);
     let collider = (round ? this.round : this.square).pop();
@@ -155,10 +180,30 @@ export class LandSolidField {
       const desc = round ? RAPIER.ColliderDesc.cylinder(solid.halfHeight, solid.halfWidth) : RAPIER.ColliderDesc.cuboid(solid.halfLength, solid.halfHeight, solid.halfWidth);
       collider = this.world.createCollider(desc.setTranslation(at.x, at.y, at.z).setRotation(turn).setFriction(.55).setRestitution(.08).setCollisionGroups(TREE_COLLISION_GROUPS)); this.created++;
     }
+    if(trials.walls!=='now'&&solid.halfLength>=1.3&&solid.halfWidth>=1.2&&solid.halfHeight>=1.3){
+      const shape=collider;
+      let mesh:ReturnType<typeof shell>|undefined;
+      const stop=onBreach(h=>{
+        const a=solid.at,dx=h.x-a.x,dz=h.z-a.z,cos=Math.cos(solid.turn),sin=Math.sin(solid.turn);
+        const x=dx*cos+dz*sin,z=dz*cos-dx*sin;
+        if(Math.abs(x)>solid.halfLength+.5||Math.abs(z)>solid.halfWidth+.5||Math.abs(h.y-a.y)>solid.halfHeight+.5)return;
+        const source=mesh??shell(solid.halfLength,solid.halfHeight,solid.halfWidth);
+        const result=cutWall(source.points,source.faces,{x:0,y:0,z:0},{...h,x,y:h.y-a.y,z,nx:h.nx*cos+h.nz*sin,nz:h.nz*cos-h.nx*sin});
+        if(!result||!result.faces.length)return;
+        mesh=result;shape.setShape(new RAPIER.TriMesh(result.points,result.faces));
+      },solid.at);
+      this.unwatch.set(shape,()=>{
+        stop();
+        if(mesh)shape.setShape(new RAPIER.Cuboid(solid.halfLength,solid.halfHeight,solid.halfWidth));
+      });
+    }
     this.active.set(key, { solid, collider }); this.lie(key, solid, collider); if (solid.tree) this.trees.set(collider.handle, solid.tree);
   }
   private release(key: number): void {
+    const trunk=this.felled.get(key);
+    if(trunk)unpin(this.world,this.down.get(trunk));
     const entry = this.active.get(key); if (!entry) return;
+    this.unwatch.get(entry.collider)?.();this.unwatch.delete(entry.collider);
     this.active.delete(key); this.trees.delete(entry.collider.handle); entry.collider.setEnabled(false); (entry.solid.halfLength ? this.square : this.round).push(entry.collider);
   }
 }

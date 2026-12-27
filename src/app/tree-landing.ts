@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 import {frameSupports,postBends} from '../world/roadside-damage';
 import {applyCollision,getVehicleDefinition,type Vec3,type VehicleState} from '../vehicles';
 import type {SolidTrunk} from './tree-colliders';
@@ -77,10 +78,19 @@ export function fell(car:VehicleState,body:RigidBody,tree:SolidTrunk){
   return {tree,fall,deltaVMps:speed-left,harmMps};
 }
 /** One step of a fall. False once the trunk lies still. */
+const angular=new WeakMap<Fall,number>();
+export function hingeSpeed(angle:number,omega:number,length:number,dt:number){
+ return Math.max(0,omega+dt*(14.715*Math.sin(angle)/Math.max(.4,length)-.24*omega));
+}
 export function fallOn(tree:SolidTrunk,f:Fall,dt:number,ground?:Ground){
   const rest=f.rest??=ground?restingAngle(tree,f,ground):Math.PI/2;
   if(f.angle>=rest)return false;
-  changedTrees();f.seconds+=dt;f.angle=rest*Math.min(1,f.seconds/Math.sqrt((tree.fullHeightM??tree.heightM)/9.81))**1.65;
+  changedTrees();f.seconds+=dt;
+  if(trials.props==='c'){
+    const speed=hingeSpeed(f.angle,angular.get(f)??.76,tree.fullHeightM??tree.heightM,dt);
+    angular.set(f,speed);f.angle=Math.min(rest,f.angle+speed*dt);return true;
+  }
+  f.angle=rest*Math.min(1,f.seconds/Math.sqrt((tree.fullHeightM??tree.heightM)/9.81))**1.65;
   return true;
 }
 /** Lays the trunk's cylinder along the ground. */
@@ -89,4 +99,45 @@ export function layDown(collider:Collider,tree:SolidTrunk,f:Fall,origin:Readonly
   collider.setHalfHeight(half);collider.setRotation({x:f.dz*Math.sin(f.angle/2),y:0,z:-f.dx*Math.sin(f.angle/2),w:Math.cos(f.angle/2)});
   collider.setTranslation({x:tree.x+half*f.dx*Math.sin(f.angle)-origin.x,y:tree.y+tree.radiusM+half*Math.cos(f.angle)-origin.y,z:tree.z+half*f.dz*Math.sin(f.angle)-origin.z});
   collider.setEnabled(true);
+}
+
+import RAPIER,{type World} from '@dimforge/rapier3d-compat';
+const joints=new WeakMap<Fall,{root:RigidBody;beam:RigidBody;axis:Vec3}>();
+export function unpin(world:World,f?:Fall){
+ if(!f)return;
+ const pair=joints.get(f);
+ if(!pair)return;
+ world.removeRigidBody(pair.beam);world.removeRigidBody(pair.root);joints.delete(f);
+}
+export function hingeAxis(dx:number,dz:number){
+ const length=Math.hypot(dx,dz);
+ return length>0?{x:dz/length,y:0,z:-dx/length}:{x:1,y:0,z:0};
+}
+/** The base and the falling member share an anchor. Both follow origin
+ * shifts through the world's body iterator. Contacts determine where it stops. */
+export function swing(world:World,origin:Readonly<Vec3>,tree:SolidTrunk,f:Fall,dt:number){
+ let pair=joints.get(f);
+ const axis=pair?.axis??hingeAxis(f.dx,f.dz);
+ if(!pair){
+  const r=tree.radiusM,h=(tree.fullHeightM??tree.heightM)*(postBends.has(tree)?.5:.38);
+  const x=tree.x-origin.x,y=tree.y+r-origin.y,z=tree.z-origin.z;
+  const root=world.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(x,y,z));
+  const sin=Math.sin(f.angle/2);
+  const beam=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(x,y,z)
+   .setRotation({x:axis.x*sin,y:0,z:axis.z*sin,w:Math.cos(f.angle/2)}).setAngularDamping(.3).setCcdEnabled(true));
+  world.createCollider(RAPIER.ColliderDesc.cylinder(h,r).setTranslation(0,h,0)
+   .setDensity(postBends.has(tree)?330:650).setFriction(.75).setCollisionGroups(0x0040ffff),beam);
+  const zero={x:0,y:0,z:0};
+  const joint=RAPIER.JointData.revolute(zero,zero,axis);
+  joint.limitsEnabled=true;joint.limits=[0,Math.PI*.85];
+  world.createImpulseJoint(joint,root,beam,true);
+  const rate=angular.get(f)??.76;
+  beam.setAngvel({x:axis.x*rate,y:0,z:axis.z*rate},true);
+  joints.set(f,pair={root,beam,axis});
+ }
+ const q=pair.beam.rotation(),w=pair.beam.angvel();
+ const angle=Math.atan2(2*q.w*(q.x*axis.x+q.z*axis.z),1-2*(q.x*q.x+q.z*q.z));
+ angular.set(f,w.x*axis.x+w.z*axis.z);
+ f.seconds+=dt;
+ if(Math.abs(angle-f.angle)>.00001){f.angle=Math.max(0,angle);changedTrees();}
 }

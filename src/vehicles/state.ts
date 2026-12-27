@@ -1,3 +1,5 @@
+import {validFlats} from "../vehicles/puncture";
+import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
 import { getVehicleDefinition } from './definitions';
 import { createDamageState } from './damage';
 import { createServiceState, validSupportTruck } from './service';
@@ -32,6 +34,7 @@ export function validateVehicleState(value: unknown): value is VehicleState {
   const s = value as VehicleState;
   let def: VehicleDefinition;
   try { def = getVehicleDefinition(s.definitionId); } catch { return false; }
+  if(!validTrailerPoses(s.trailerPoses,s.definitionId)||!validHitches(s.hitches))return false;
   if (!s.position || !s.damage || !s.damage.wheels || !s.wheels || !s.assists || !s.tuning || !s.cosmetics || !s.service) return false;
   const numbers = [s.position.x, s.position.y, s.position.z, s.heading, s.speedMps, s.lateralSpeedMps, s.yawRate,
     s.accelerationMps2, s.lateralAccelerationMps2, s.steeringAngleRad, s.engineRpm, s.shiftCooldownS, s.turboSpool,
@@ -41,6 +44,9 @@ export function validateVehicleState(value: unknown): value is VehicleState {
   if (!Number.isInteger(s.gear) || s.gear < 1 || s.gear > def.gearRatios.length) return false;
   if (s.fuelL < 0 || s.fuelL > def.fuelCapacityL + 0.001 || s.batteryKwh < 0 || s.batteryKwh > def.batteryCapacityKwh + 0.001 || s.nitro < 0 || s.nitro > 100) return false;
   if (Math.abs(s.speedMps) > 300 || Math.abs(s.lateralSpeedMps) > 300 || Math.abs(s.yawRate) > 100) return false;
+  if(!validFlats(s.damage))return false;
+  if(s.damage.loose!==undefined&&(!Array.isArray(s.damage.loose)||s.damage.loose.length!==42||!s.damage.loose.every(Number.isFinite)))return false;
+  if(s.damage.dents!==undefined&&(!Array.isArray(s.damage.dents)||s.damage.dents.length!==46||!s.damage.dents.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))return false;
   if (s.damage.loss !== undefined && (!Number.isFinite(s.damage.loss) || s.damage.loss < 0 || s.damage.loss > 1 || (s.damage.loss === 1 && !s.destroyed))) return false;
   for (const value of [s.damage.structure, s.damage.body, s.damage.powertrain, s.damage.cooling, s.damage.brakes, s.damage.aero, s.damage.suspension, ...Object.values(s.damage.wheels)]) {
     if (!Number.isFinite(value) || value < 0 || value > 1) return false;

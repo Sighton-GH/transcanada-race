@@ -1,3 +1,5 @@
+import {advanceHitches} from "../vehicles/traffic-rigs";
+import {trials} from '../trials/pack-2';
 import type { VehicleState } from '../vehicles';
 import { getVehicleDefinition, GRAVITY } from '../vehicles';
 import { OPPOSITE_CROSSFALL } from '../world/corridor-grading';
@@ -37,7 +39,48 @@ export function levelBeside(route: WorldRoute, progressM: number, offsetM: numbe
   return offsetM * levelAcross(route, progressM, heading) - (twoWayGraph(route, progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
 }
 
-export function trafficRoad(route: WorldRoute, s: number, direction: 1 | -1): RouteSample {
+// Preserve the current road window even during exact projections on a taper.
+const windows=new WeakMap<WorldRoute,RouteSample[]>();
+const stations=new WeakMap<WorldRoute,Map<number,RouteSample>>();
+function station(route:WorldRoute,s:number){
+ if(s>=0&&s<=route.length&&s%2===0){
+  let cells=windows.get(route);
+  if(!cells)windows.set(route,cells=new Array(8192));
+  const slot=(s/2)&8191,hit=cells[slot];
+  if(hit?.chainage===s)return hit;
+  return cells[slot]=solveRoad(route,s,-1);
+ }
+ let table=stations.get(route);
+ if(!table) stations.set(route,table=new Map());
+ let road=table.get(s);
+ if(!road){
+  if(table.size>=4096)table.clear();
+  table.set(s,road=solveRoad(route,s,-1));
+ }
+ return road;
+}
+export function trafficRoad(route:WorldRoute,s:number,direction:1|-1):RouteSample{
+ if(direction===1||trials.traffic==='now')return solveRoad(route,s,direction);
+ if(trials.traffic!=='b'&&trials.traffic!=='d'&&trials.traffic!=='e'&&trials.traffic!=='f')return station(route,s);
+ return tableRoad(route,s);
+}
+export function tableRoad(route:WorldRoute,s:number){
+ const start=Math.floor(s/2)*2,end=Math.min(start+2,route.length);
+ if(start===s||s<=0||s>=route.length)return station(route,s);
+ const a=station(route,start),b=station(route,end);
+ if(a.structure!==b.structure||a.width!==b.width||a.sourceId!==b.sourceId)return station(route,s);
+ const t=(s-start)/(end-start);
+ return {...a,chainage:s,heading:a.heading+turnOf(b.heading-a.heading)*t,
+ x:a.x+(b.x-a.x)*t,
+ y:a.y+(b.y-a.y)*t,
+ z:a.z+(b.z-a.z)*t,
+ lat:a.lat+(b.lat-a.lat)*t,
+ lon:a.lon+(b.lon-a.lon)*t,
+ height:a.height+(b.height-a.height)*t,
+ grade:a.grade+(b.grade-a.grade)*t,
+ };
+}
+function solveRoad(route: WorldRoute, s: number, direction: 1 | -1): RouteSample {
   const east = route.sample(s), west = direction < 0 && westboundAt(route, s);
   if (!west) return east;
   const { x, y, z, heading, grade, width } = west, centre = oppositeCarriageway(width).centreM;
@@ -106,7 +149,35 @@ function easedRoad(route: WorldRoute, progressM: number, direction: 1 | -1): Roa
 const LOOK_S = .2, BRAKE = 6;
 /** Most it moves across for each metre along, and how fast it swings its nose to do so (rad/s): a slow car turns no more sharply than a fast one. */
 const SIDE_SHARE = .25, SWING = .16;
+export function blendRoad(out:Road,a:Road,b:Road,t:number){
+ const u=1-t;
+ out.x=a.x*u+b.x*t;out.y=a.y*u+b.y*t;out.z=a.z*u+b.z*t;
+ out.grade=a.grade*u+b.grade*t;out.width=a.width*u+b.width*t;
+ out.heading=a.heading+turnOf(b.heading-a.heading)*t;
+ out.bend=a.bend*u+b.bend*t;
+ out.scale=(a.scale??1)*u+(b.scale??1)*t;
+ return out;
+}
 export class Coaster {
+  private startAt=NaN;
+  private endAt=NaN;
+  private startRoad?:Road;
+  private endRoad?:Road;
+  private readonly between:Road={x:0,y:0,z:0,grade:0,width:0,heading:0,bend:0};
+  private glide(speed:number){
+    const s=this.progressM,dir=this.direction;
+    if(!this.endRoad||(s-this.endAt)*dir>0){
+      this.startAt=this.endRoad?this.endAt:s;
+      this.startRoad=this.endRoad??easedRoad(this.route,s,dir);
+      this.endAt=clamp(this.startAt+dir*Math.max(.25,(speed+.5)/(this.stretchM*(trials.traffic==='c'?15:10))),0,this.route.length);
+      this.endRoad=easedRoad(this.route,this.endAt,dir);
+      if((s-this.endAt)*dir>0){
+        this.endAt=s;this.endRoad=easedRoad(this.route,s,dir);
+      }
+    }
+    if(this.endAt===this.startAt)return this.endRoad;
+    return blendRoad(this.between,this.startRoad!,this.endRoad,(s-this.startAt)/(this.endAt-this.startAt));
+  }
   private lateralM = 0;
   private heightM: number;
   private tilt: Rotation;
@@ -147,7 +218,7 @@ export class Coaster {
   /** Asks for the speed to aim at a few times a second (`target`), as the driver of a car with a body would have it. */
   look(state: VehicleState, elapsedS: number, mostMps2: number, target: () => number): void {
     if (elapsedS < this.lookAtS) return;
-    this.lookAtS = elapsedS + LOOK_S; this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
+    this.lookAtS = elapsedS + (trials.traffic==="c"?1/15:(trials.traffic==="d"||trials.traffic==="e"||trials.traffic==="f")?.1:LOOK_S); this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
   }
   /** `crossing`: on its way between a two-way road and its own carriageway beyond the median, which takes it 11 m across in 100 m. */
   move(state: VehicleState, laneOffsetM: number, dt: number, crossing = false): number {
@@ -155,7 +226,7 @@ export class Coaster {
     this.sideMps += clamp(wish - this.sideMps, -push, push);
     this.sideMps = clamp(this.sideMps, -SIDE_SHARE * v, SIDE_SHARE * v);
     this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction / this.stretchM, 0, this.route.length);
-    const at = easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
+    const at = trials.traffic==='c'||(trials.traffic==='d'||trials.traffic==='e'||trials.traffic==='f')?this.glide(v):easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
     this.stretchM = this.stretch(at);
     if (Math.abs(this.rollLeft) > 1e-6) {
       const roll = clamp(this.rollLeft, -.07 * dt, .07 * dt);
@@ -171,6 +242,10 @@ export class Coaster {
     state.angularVelocity = { x: 0, y: state.yawRate, z: 0 };
     state.speedMps = v; state.lateralSpeedMps = 0; state.verticalSpeedMps = 0; state.accelerationMps2 = this.accelerationMps2; state.lateralAccelerationMps2 = 0;
     const def = getVehicleDefinition(state.definitionId), spin = v / def.wheelRadiusM;
+    // Once a route driver moves the combination, absolute velocities from
+    // the last physical frame are obsolete. Keep the live articulation.
+    if(trials.haul==='a'&&state.trailerPoses)delete state.trailerPoses;
+    advanceHitches(def,state,dt);
     // Fuel for the work of holding or gaining speed on this slope, by the same efficiencies as with full physics (dynamics.ts).
     const pull = Math.max(0, .5 * 1.225 * def.dragAreaM2 * v * v + def.massKg * (GRAVITY * (.012 + at.grade * this.direction) + this.accelerationMps2)), burnt = Math.min(state.fuelL, (pull * v / .91 / .32 / 34_000_000 + .00055) * dt);
     state.fuelL -= burnt; state.fuelUsedL += burnt;
@@ -186,17 +261,54 @@ export class Coaster {
  * grade, tyre contact and obstacle checks still use the exact position.
  * Keep each direction separate and evict old stations on long drives. */
 const previewRoads = new WeakMap<WorldRoute, [RouteSample[], RouteSample[]]>();
-export function trafficPreview(route: WorldRoute, direction: 1 | -1) {
+type Reader=(s:number)=>RouteSample;
+const readers=new WeakMap<WorldRoute,Partial<Record<1|-1,Reader>>>();
+export function trafficPreview(route: WorldRoute, direction: 1 | -1):Reader {
+  let cached=readers.get(route);
+  if(!cached)readers.set(route,cached={});
+  const existing=cached[direction];
+  if(existing)return existing;
   let pair = previewRoads.get(route);
   if (!pair) {
     pair = [[], []];
     previewRoads.set(route, pair);
   }
   const samples = pair[direction === 1 ? 0 : 1];
-  return (s: number) => {
+  return cached[direction]=(s: number) => {
     const station = Math.round(s * 2), slot = station & 16383;
     const point = samples[slot];
     if (point && point.chainage === station / 2) return point;
     return samples[slot] = trafficRoad(route, station / 2, direction);
   };
+}
+
+// Half-metre knots match the follower's existing preview. Keep signed bend,
+// not target speed, as tyre grip and payload still belong to this driver.
+export class BendWindow{
+ private tags=new Float64Array(16384).fill(NaN);
+ private bends=new Float64Array(16384);
+ private grades=new Float64Array(16384);
+ vertical(s:number){
+  const k=Math.round(s*2),slot=k&16383;
+  if(this.tags[slot]!==k)this.at(s);
+  return this.grades[slot];
+ }
+ private sample;
+ constructor(route:WorldRoute,dir:1|-1){this.sample=trafficPreview(route,dir)}
+ at(s:number){
+  const k=Math.round(s*2),slot=k&16383;
+  if(this.tags[slot]!==k){
+   const a=this.sample(k*.5-5),b=this.sample(k*.5+5);
+   this.bends[slot]=turnOf(b.heading-a.heading)/Math.max(.1,Math.abs(b.chainage-a.chainage));
+   this.grades[slot]=(b.grade-a.grade)/Math.max(.1,Math.abs(b.chainage-a.chainage));
+   this.tags[slot]=k;
+  }
+  return this.bends[slot];
+ }
+}
+const previews=new WeakMap<WorldRoute,[BendWindow,BendWindow]>();
+export function bendWindow(route:WorldRoute,direction:1|-1){
+ let pair=previews.get(route);
+ if(!pair)previews.set(route,pair=[new BendWindow(route,1),new BendWindow(route,-1)]);
+ return pair[direction===1?0:1];
 }

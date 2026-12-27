@@ -1,4 +1,5 @@
 import {roadAudio} from '../audio/surroundings';
+import {parkDamage} from "../vehicles/garage-damage";
 import {migrateCanyonSave,migrateCanyonReplay} from '../world/canyon-migration';
 import {roadDownload} from '../ui/road-download';
 import {Recorder} from '../diagnostics/recorder';
@@ -1090,7 +1091,7 @@ export class TransCanadaGame {
    else if(this.saved&&this.campaign.elapsedS-this.saved.campaign.elapsedS>5)kept='The car cannot be saved where it stands. Continue goes back to your last save.';
   }
   this.endAutopilot();
-  this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);await this.audio.pause();this.endCrash();this.restoreReplayVisual();this.mode='menu';this.driveTab.set(false);this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
+  this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);await this.audio.pause();this.endCrash();this.restoreReplayVisual();parkDamage(this.vehicle);this.mode='menu';this.driveTab.set(false);this.replay=null;this.replayPlaying=false;this.ui.closeModal();this.ui.setMode('menu');this.renderer.setReplayFrame(null);
   if(this.savedApi!==this.settings.api||this.rendererNeedsRecovery){
    await this.rebuildRenderer();
   }

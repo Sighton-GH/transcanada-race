@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 /**
  * Crash presentation state (G06/G12), kept headless so it can be tested without a GPU.
  *
@@ -79,7 +80,7 @@ export class CrashSequence {
   /** Starts the totalled sequence (once). */
   startTotalled(cause: TotalledCause): void {
     if (this.totalledS >= 0) return;
-    this.totalledS = 0; this.cause = cause; this.stepCount = 0;
+    this.totalledS = trials.cinema==="a"?TOTALLED_SLOW_MOTION_S:0; this.cause = cause; this.stepCount = 0;
     this.shakeAmplitude = Math.max(this.shakeAmplitude, 0.6); this.shakeTimeS = 0;
   }
 

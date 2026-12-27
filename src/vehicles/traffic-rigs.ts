@@ -88,7 +88,7 @@ export interface Segment {
  * unit starts exactly at the tail of the one ahead. The pivot nearest the
  * centre is offset to keep the combination centred over the lane. No separate
  * mass or reverse/jackknife dynamics. Steering is available in old replays. */
-export function segments(def: VehicleDefinition, steer: number): Segment[] {
+export function segments(def: VehicleDefinition, steer: number,joints?:readonly number[],parts:Segment[]=[],poses?:readonly number[]): Segment[] {
   if (!isRig(def.id)) return [];
   const lengths = units[def.id],
     half = def.lengthM / 2;
@@ -97,18 +97,74 @@ export function segments(def: VehicleDefinition, steer: number): Segment[] {
   let x = 0,
     z = half,
     at = half;
-  const parts: Segment[] = [];
+  let index=0;
   for (const length of lengths) {
-    const angle = (at - length / 2) * k,
+    const angle = joints?.[index*2]??((at - length / 2) * k),
       dx = (Math.sin(angle) * length) / 2,
       dz = (Math.cos(angle) * length) / 2;
-    parts.push({ x: x - dx, z: z - dz, angle, length });
+    const part=parts[index++]??(parts[index-1]={x:0,z:0,angle:0,length});
+    part.x=x-dx;part.z=z-dz;part.angle=angle;part.length=length;
     x -= 2 * dx;
     z -= 2 * dz;
     at -= length;
   }
-  const mid = parts.find((p) => Math.abs(p.z) <= p.length / 2)!;
+  parts.length=index;
+  if(poses?.length===(index-1)*17){
+    for(let i=1;i<index;i++){
+      const k=(i-1)*17;
+      parts[i].x=poses[k];parts[i].z=poses[k+2];
+    }
+    return parts;
+  }
+  let mid=parts[0];
+  for(const p of parts)if(Math.abs(p.z)<=p.length/2){mid=p;break;}
   const shift = mid.x - mid.z * Math.tan(mid.angle);
   for (const p of parts) p.x -= shift;
   return parts;
+}
+
+import type {VehicleState} from './types';
+import {trials} from '../trials/pack-2';
+/** Articulated single-track model. Each trailing axle sees the velocity
+ * at the preceding drawbar. Tyre force and yaw inertia bound its response. */
+export function advanceHitches(def:VehicleDefinition,state:VehicleState,dt:number){
+ if(trials.haul==='now'||!isRig(def.id))return;
+ const sizes=units[def.id];
+ if(sizes.length<2)return;
+ const joints=state.hitches??=new Array(sizes.length*2).fill(0);
+ const speed=state.speedMps;
+ let prior=0,rate=state.yawRate;
+ joints[0]=0;joints[1]=rate;
+ for(let i=1;i<sizes.length;i++){
+  const k=i*2,reach=.78*sizes[i],mass=def.massKg*sizes[i]/def.lengthM;
+  const inertia=mass*reach*reach/3;
+  const delta=prior-joints[k];
+  const slip=speed*Math.sin(delta)-joints[k+1]*reach;
+  const force=Math.max(-mass*5,Math.min(mass*5,slip*mass*2));
+  const omega=joints[k+1]+dt*force*reach/inertia;
+  const limit=Math.min(.62,3.1/sizes[i]);
+  const angle=joints[k]+dt*(omega-state.yawRate);
+  joints[k]=Math.max(prior-limit,Math.min(prior+limit,angle));
+  joints[k+1]=angle===joints[k]?omega:rate;
+  prior=joints[k];rate=joints[k+1];
+ }
+}
+export function validHitches(value:unknown){
+ return value===undefined||Array.isArray(value)&&(value.length===4||value.length===6)&&value.every(n=>Number.isFinite(n)&&Math.abs(n)<100);
+}
+
+export function validTrailerPoses(value:unknown,id:string){
+ if(value===undefined)return true;
+ if(!isRig(id)||!Array.isArray(value)||value.length!==(units[id].length-1)*17)return false;
+ for(let k=0;k<value.length;k+=17){
+  for(let i=0;i<17;i++)if(!Number.isFinite(value[k+i])||Math.abs(value[k+i])>(i<3?45:i<13?400:1))return false;
+  if(Math.abs(Math.hypot(value[k+3],value[k+4],value[k+5],value[k+6])-1)>.005)return false;
+ }
+ return true;
+}
+/** Relative up vector projected onto the tractor's up vector. */
+export function trailerLean(poses?:readonly number[]){
+ let lean=0;
+ if(poses)for(let k=0;k<poses.length;k+=17)lean=Math.max(lean,2*(poses[k+3]**2+poses[k+5]**2));
+ return lean;
 }

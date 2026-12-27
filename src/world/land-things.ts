@@ -38,7 +38,9 @@ export const LINE_PARTS: ReadonlySet<string> = new Set(['p', 'pf', 'y', 'yf']);
 export const FADES = { none: 0, pole: 1, tall: 2 } as const;
 
 /** One part of a tile, ready for the graphics card. */
+type WallRecord={start:number;material:import('./roadside-damage').Surface};
 export interface LandThingPart {
+  readonly walls?:WallRecord[];
   readonly posts?:PostRange[];
   /** Wires that go with the poles that hold them. */
   readonly wires?: WireRange[];
@@ -75,7 +77,7 @@ export interface LandThings {
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
 /** `indices` is the list that faces go into now: `firm` or `loose`. */
-interface Growing { posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
+interface Growing { walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
 const growing = (): Growing => { const loose: number[] = []; return { positions: [], normals: [], colours: [], coords: [], firm: [], loose, indices: loose }; };
 
 type Corner3 = readonly [number, number, number];
@@ -124,11 +126,16 @@ export class ThingBuilder {
     }
     this.face([...rings[0]!].reverse(), colour(0, 0)); this.face(rings.at(-1)!, colour(rings.length - 2, 0));
   }
+  private nextWall?:WallRecord['material'];
+  wall(material:WallRecord['material']){this.nextWall=material;}
   /** A box standing on the ground, its long side along `angle`, sunk `sink` into a slope; walls of a kind and a roof. */
   box(x: number, y: number, z: number, long: number, wide: number, high: number, angle: number, wall: Rgb, roof: Rgb, kind: number, seed: number, gable = 0, sink = 2, overhang = 0): void {
     const c = Math.cos(angle), s = Math.sin(angle), l = long / 2, w = wide / 2, at = (a: number, b: number, h: number) => [x + a * c - b * s, y + h, z + a * s + b * c] as const, rings = [[l, -w], [l, w], [-l, w], [-l, -w]] as const;
+    const material=this.nextWall;
+    this.nextWall=undefined;
     let along = 0;
     for (let k = 0; k < 4; k++) {
+      if(material)(this.at.walls??=[]).push({start:this.at.positions.length,material});
       const [a0, b0] = rings[k]!, [a1, b1] = rings[(k + 1) % 4]!, length = Math.hypot(a1 - a0, b1 - b0), end = k === 0 || k === 2;
       // Seen from outside, right to left is the way round.
       this.face([at(a1, b1, -sink), at(a0, b0, -sink), at(a0, b0, high), at(a1, b1, high)], wall, kind, [[along + length, -sink], [along, -sink], [along, high], [along + length, high]], seed, high);
@@ -175,7 +182,7 @@ export class ThingBuilder {
     return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp,board});};
   }
   finish(): LandThingPart[] {
-    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
+    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, walls:p.walls, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
   }
 }
 
@@ -305,6 +312,11 @@ export function buildThings(input: ThingsInput): LandThings {
       const { falls, rises } = slope(x, z, l, w, angle), base = (sink: number) => Math.max(sink, falls + .6), box = (high: number) => { if (firm) out.solid(X, y, Z, l / 2, w / 2, Math.max(high, rises + 1.6), base(1.5), angle); return high; };
       const style = homeStyle(cell.data.region, colour, roof);
       const farm = kind === 2 || (kind === 0 && (at === LAND.farmyard || at === LAND.field || at === LAND.pasture) && l > 11), works = kind === 6 || (kind === 0 && (at === LAND.industrial || at === LAND.commercial || at === LAND.railyard)) || l * w > 900;
+      // Assign the physical skin with the model. Palette changes and
+      // subsequent lighting never change the resistance of a wall.
+      if(kind!==4)out.wall(kind===3?'glass':farm?(roof>.35?'metal':'shed'):
+        kind===5?'concrete':works?(l*w>900?'metal':'brick'):
+        l*w<45?'shed':seed<.5?'wood':seed<.84?'stucco':'brick');
       if (kind === 3) out.box(X, y, Z, l, w, box(given || 3), angle, [206, 218, 220], [214, 226, 228], FACE.glass, seed, Math.min(2, w * .12), base(1.5));
       else if (kind === 4) { const high = given || Math.min(18, 5 + w); if (firm) out.solid(X, y, Z, 0, Math.max(1.5, w / 2), high, base(1.5)); out.drum(X, y, Z, Math.max(1.5, w / 2), high, pick(BARN_ROOFS, colour), [176, 180, 182], w * .12, 10, -base(1.5)); }
       else if (farm) out.box(X, y, Z, l, w, box(Math.min(given || 4 + 1.6 * seed, 9)), angle, style.barn ?? pick(BARN_WALLS, colour), pick(BARN_ROOFS, roof), roof > .35 ? FACE.ribbed : FACE.plain, seed, Math.min(5, w * .24), base(2), .4);
@@ -369,6 +381,7 @@ function fillStreets({ cells, use, bounds, beyondVerge, taken, anchor }: ThingsI
       if (beyondVerge(x, z) < FILL_FROM_M || taken(x, z)) continue; const y = ground(x, z); if (y === undefined) continue;
       held.add(key(x, z)); const X = x - anchor.x, Z = z - anchor.z, long = 11 + 5 * hash(Math.round(x), Math.round(z), 221), wide = 8.5 + 2.5 * seed, high = seed < .5 ? 3 : 5.7, turn = Math.atan2(p.dz, p.dx), firm = beyondVerge(x, z) < CAR_REACH_M, { falls, rises } = slope(x, z, long, wide, turn), sink = Math.max(2.5, falls + .6); out.begin(X, Z, false, firm);
       if (firm) out.solid(X, y, Z, long / 2, wide / 2, Math.max(high, rises + 1.6), sink, turn);
+      out.wall('wood');
       out.box(X, y, Z, long, wide, high, turn, pick(HOUSE_WALLS, hash(Math.round(x), Math.round(z), 223)), pick(HOUSE_ROOFS, hash(Math.round(x), Math.round(z), 227)), FACE.house, seed, 2.3, sink, .5);
     }
   });

@@ -1,3 +1,4 @@
+import {roadDebris} from './car-debris';
 import {helmetShell} from './race-helmet';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
@@ -113,9 +114,10 @@ export function createMotorcycleVisual(scene:Scene,def:VehicleDefinition,level=5
   wheels.push({steer,spin,front:isFront});
  }
  batchRigMeshes(meshes,new Set<Mesh>(flashing));
+ const debris=roadDebris(root,kit,def,wheels,paint);
  return {root,wheels,paint,lamps,meshes,carriers:[lean],cockpitEye:new Vector3(0,1.5-def.cogHeightM,.05),
   update(state,brake=false){
-   paint.albedoColor=Color3.FromHexString(state.cosmetics.paint);lamps.emissiveColor.set(brake?2:.65,.018,.008);poseMotorcycle(def,lean,wheels,state);
+   paint.albedoColor=Color3.FromHexString(state.cosmetics.paint);lamps.emissiveColor.set(brake?2:.65,.018,.008);poseMotorcycle(def,lean,wheels,state);debris?.(state);
   },
   setLights(lights){headlamp.emissiveColor.set(...headlampGlow(.55+.45*lights.beam));},
   setEmergency(active,time,reducedMotion){const glow=emergencyGlow(active,time,reducedMotion);blue.emissiveColor.set(...glow.blue);red.emissiveColor.set(...glow.red);},

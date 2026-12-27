@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { DamageState, WheelId } from '../vehicles';
 
@@ -7,12 +8,12 @@ import type { DamageState, WheelId } from '../vehicles';
  * severity on the wheels of the struck side and 12% on the others, so the corner pattern tells
  * which end or side took the blows. The shapes are stylised, not a crash-structure simulation.
  */
-export interface DamageZones { front: number; rear: number; left: number; right: number; body: number }
+export interface DamageZones { dents?: number[]; corners?:number[]; front: number; rear: number; left: number; right: number; body: number }
 const SPILL = 0.12;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 export function damageZones(damage: DamageState): DamageZones {
-  const w = damage.wheels;
+  const w = damage.flats?{...damage.wheels,...damage.flats}:damage.wheels;
   const zone = (a: number, b: number, c: number, d: number) => clamp01(Math.min(a, b) - SPILL * Math.max(c, d));
   // Bodywork damage scales the zone so wheel wear alone (no crash) never crumples panels.
   const body = clamp01(damage.body);
@@ -23,6 +24,8 @@ export function damageZones(damage: DamageState): DamageZones {
     left: zone(w.frontLeft, w.rearLeft, w.frontRight, w.rearRight) * scale,
     right: zone(w.frontRight, w.rearRight, w.frontLeft, w.rearLeft) * scale,
     body,
+    ...(trials.shape==='a'?{corners:[w.rearLeft,w.rearRight,w.frontLeft,w.frontRight],dents:damage.dents}:
+        trials.shape==='b'?{dents:damage.dents}:{}),
   };
 }
 
@@ -53,6 +56,18 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
   for (let i = 0; i < base.length; i += 3) {
     let x = base[i]!, y = base[i + 1]!, z = base[i + 2]!;
     const bx = x, bz = z, zr = bz / l, xr = bx / (w * 0.5), up = (y - frame.minY) / height;
+    if(zones.corners){
+      const corner=zones.corners[(zr>0?2:0)+(xr>0?1:0)];
+      const fold=corner*clamp01(Math.abs(xr))*clamp01(Math.abs(zr)*2);
+      x-=Math.sign(xr)*fold*.09;
+      z-=Math.sign(zr)*fold*.14;
+      y+=fold*.045*Math.sin(zr*60);
+    }
+    if(zones.dents&&trials.shape==="b"){
+      const dent=dentAt(zones.dents,xr,2*zr);
+      x-=xr*.16*dent; z-=zr*.52*dent; y+=dent*.04*Math.sin(x*15+z*8);
+    }
+    if(zones.dents)y-=zones.dents[45]*.24*up**4;
     // Original uniform dents (kept so no damage level looks cleaner than before).
     const end = Math.max(0, (Math.abs(bz) / l - 0.34) / 0.16), sideDent = Math.max(0, 1 - Math.abs(zr) / 0.2) * Math.max(0, (Math.abs(xr) - 0.82) / 0.18);
     x -= Math.sign(bx) * damage * sideDent * 0.025; z -= Math.sign(bz) * damage * end * end * 0.065; y -= damage * end * 0.022;
@@ -114,4 +129,11 @@ export function looseBumperPose(pivot: TransformNode, sign: 1 | -1, amount: numb
   if (hang <= 0) return;
   const tip = sign > 0 ? frame.maxZ : frame.minZ, endZ = tip - sign * pushedIn(frame.widthM * .31, tip, sign, amount, frame) * .92;
   pivot.position.set(frame.widthM * .31, frame.minY + .14 + .02 * (1 - hang), endZ + sign * .015); pivot.rotation.set(sign * .12 * hang, 0, .24 * hang);
+}
+
+export function dentAt(grid:readonly number[],x:number,z:number){
+ const u=clamp01((x+1)/2)*4,v=clamp01((z+1)/2)*8;
+ const i=Math.min(3,Math.floor(u)),j=Math.min(7,Math.floor(v)),n=i+j*5;
+ return ((1-u+i)*grid[n]+(u-i)*grid[n+1])*(1-v+j)+
+        ((1-u+i)*grid[n+5]+(u-i)*grid[n+6])*(v-j);
 }

@@ -1,8 +1,11 @@
-import {poseRig} from './road-rigs';
+import {RESPONSE_FLEET,SERVICE_FLEET} from "../vehicles/npc-definitions";
+import {trials} from "../trials/pack-2";
+import {poseRig,springWheels} from './road-rigs';
 import {isRig} from '../vehicles/traffic-rigs';
 import { finishes } from './look/car-film';
 import {bindDriver} from './driver-motion';
 import {RIVAL_MARKS} from './rival-gear';
+import {CreateBox} from '@babylonjs/core/Meshes/Builders/boxBuilder';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {Bone} from '@babylonjs/core/Bones/bone';
@@ -57,6 +60,7 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
   parts:[],finishes:[],columns:new Map(),positions:new Float32Array(0),normals:new Float32Array(0),nodeOf:new Float32Array(0),min:new Vector3(Infinity,Infinity,Infinity),max:new Vector3(-Infinity,-Infinity,-Infinity),frame:null};
  root.computeWorldMatrix(true);const toRoot=Matrix.Invert(root.getWorldMatrix()),positions:number[]=[],normals:number[]=[],nodeOf:number[]=[],at=new Vector3();
  for(const mesh of meshes){
+  if(mesh.name.startsWith('released-panel'))continue;
   const material=mesh.material as PBRMaterial,name=plainName(material.name),p=mesh.getVerticesData(VertexBuffer.PositionKind)!,n=mesh.getVerticesData(VertexBuffer.NormalKind)!,order=mesh.getIndices()!;
   let column=result.columns.get(name);
   if(column===undefined){column=result.finishes.length;if(column>=PALETTE_COLUMNS)throw new Error(`Too many finishes on ${id}`);result.finishes.push(finishOf(material));result.columns.set(name,column);}
@@ -113,7 +117,7 @@ export function gatherAircraft(id:string,root:TransformNode,meshes:readonly Mesh
 
 /** Builds the shapes of every ordinary vehicle ahead of time, one after another with a pause between, so that none is built on the frame it first appears in. */
 export async function prepareActors(scene:Scene,defs:readonly VehicleDefinition[],level:number):Promise<void>{
- for(const def of defs)for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
+ for(const def of [...defs,...(trials.police==='now'?[]:RESPONSE_FLEET),...(trials.rescue==='now'?[]:SERVICE_FLEET)])for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
 }
 
 /** Frames between two turns of the wheels at each detail level (0 beyond TRIM_PARTS_M, 2 near by). */
@@ -215,7 +219,7 @@ export class CarSkin implements FarSource{
  private reshaped():void{this.mesh.updateVerticesData(VertexBuffer.PositionKind,this.positions,false);this.mesh.updateVerticesData(VertexBuffer.NormalKind,this.normals,false);this.version++;}
  /** Every part but the lamps as the wheels stand now, in the car's own frame, for the one-mesh car drawn far away. */
  appendFar(positions:number[],normals:number[],colors:number[],indices:number[]):void{
-  const {shape,palette}=this,at=new Vector3(),pose=[Matrix.Identity(),...this.nodes.map(node=>Matrix.Compose(node.scaling,Quaternion.FromEulerVector(node.rotation),node.position))];
+  const {shape,palette}=this,at=new Vector3(),pose=[Matrix.Identity(),...this.nodes.map(node=>Matrix.Compose(node.scaling,node.rotationQuaternion??Quaternion.FromEulerVector(node.rotation),node.position))];
   shape.nodes.forEach((node,i)=>{if(node.parent)pose[i+1]=pose[i+1]!.multiply(pose[node.parent]!);});
   for(const part of shape.parts){
    if(part.size===0||part.far||part.stripe&&!this.striped)continue;
@@ -259,6 +263,57 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  let paint='',wheelColour='',metallic=-1,brakes:boolean|null=null,wetness=0,crumple='';
  const road=isRoadVehicle(def),rider=def.bodyStyle==='motorcycle',painted=skin.column(rider?'road-paint':'paint'),lamps=skin.column(rider?'road-tail-lights':'brake-light'),alloy=road?-1:skin.column('wheel-alloy');
  const bumpers:LooseBumper[]=[];
+ const detached=Array.from({length:6},()=>new Quaternion()),local=new Quaternion(),inv=new Quaternion(),delta=new Vector3();
+ const panels:Mesh[]=[];
+ const spindles=wheels.map(w=>w.steer.position.clone());
+ let loose=false;
+ function restore(){
+  if(!loose)return;
+  for(let i=0;i<wheels.length;i++){
+   const node=wheels[i].steer;
+   node.position.copyFrom(spindles[i]);node.rotationQuaternion=null;
+  }
+  for(const panel of panels)panel.setEnabled(false);
+  for(const b of bumpers)b.pivot.rotationQuaternion=null;
+  loose=false;
+ }
+ function fragments(s:VehicleState){
+  const a=s.damage.loose;if(!a)return;
+  loose=true;
+  const r=s.rotation,p=s.position;
+  if(r)inv.set(-r.x,-r.y,-r.z,r.w);
+  else Quaternion.RotationYawPitchRollToRef(-s.heading,0,0,inv);
+  let used=0;
+  const pose=(node:TransformNode,i:number)=>{
+   const k=i*7;
+   if(Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])<.5||used&(1<<i))return false;
+   used|=1<<i;
+   delta.set(a[k]-p.x,a[k+1]-p.y,a[k+2]-p.z);
+   delta.rotateByQuaternionToRef(inv,node.position);
+   local.set(a[k+3],a[k+4],a[k+5],a[k+6]);
+   inv.multiplyToRef(local,detached[i]);
+   const parent=node.parent as TransformNode;
+   if(parent&&parent!==root){
+    const t=parent.rotation;
+    if(parent.rotationQuaternion)parent.rotationQuaternion.conjugateToRef(local);
+    else {Quaternion.RotationYawPitchRollToRef(t.y,t.x,t.z,local);local.conjugateInPlace();}
+    node.position.subtractToRef(parent.position,delta);delta.rotateByQuaternionToRef(local,node.position);
+    local.multiplyToRef(detached[i],detached[i]);
+   }
+   node.rotationQuaternion=detached[i];return true;
+  };
+  for(const w of wheels)if(pose(w.steer,(w.front?0:2)+(rider||w.steer.position.x<=0?0:1)))w.spin.rotation.x=0;
+  if(rider)return;
+  for(let i=0;i<2;i++){
+   if(bumpers[i]){pose(bumpers[i].pivot,4+i);continue;}
+   if(shape.torn)continue;
+   if(!panels[i]){
+    const m=CreateBox('loose-guard',{width:def.widthM*.92,height:.24,depth:.21},scene);
+    skin.dress(m,painted);m.parent=root;m.isPickable=false;meshes.push(m);panels[i]=m;
+   }
+   panels[i].setEnabled(pose(panels[i],4+i));
+  }
+ }
  /** Only a badly hit car has one hanging off. */
  const tearBumpers=()=>{if(bumpers.length||!shape.torn)return;for(const end of ['front','rear'] as const)bumpers.push(new LooseBumper(scene,root,end,shape.torn[end],(mesh,part)=>{skin.dress(mesh,part==='bumper'?painted:skin.column('dark-opening'));meshes.push(mesh);}));};
  /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
@@ -277,20 +332,22 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    skin.film(state);const c=state.cosmetics;
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
    if(brake!==brakes){brakes=brake;tailLamps();}
-   if(rider){poseMotorcycle(def,nodes[0]!,wheels,state);return;}
-   if(coupled)poseRig(def,nodes,state.steeringAngleRad);
+   restore();
+   if(rider){poseMotorcycle(def,nodes[0]!,wheels,state);fragments(state);return;}
+   if(coupled)poseRig(def,nodes,state.steeringAngleRad,state.hitches,state.trailerPoses);
    poseWheels(def,wheels,state);
-   if(coupled)for(const w of wheels)w.steer.position.y+=def.cogHeightM;
+   if(coupled)springWheels(def,nodes,wheels,state.trailerPoses);
    if(!road){
     if(c.wheelColor!==wheelColour){wheelColour=c.wheelColor;skin.colour(alloy,wheelColour);}
     if(c.metallic!==metallic){metallic=c.metallic;shine();}
     skin.stripes(c.stripe);
    }
-   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');
-   if(key===crumple||crumple===''&&key==='0:0:0:0:0')return;crumple=key;skin.bend(zones);
+   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');
+   if(key===crumple||crumple===''&&key==='0:0:0:0:0'){fragments(state);return;}crumple=key;skin.bend(zones);
    worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();tailLamps();headLamps();crack('front',front>CRACKS_FROM);crack('rear',rear>CRACKS_FROM);
    if(looseBumper(zones.front)>0||looseBumper(zones.rear)>0)tearBumpers();
    for(const bumper of bumpers)bumper.pose(zones,shape.frame!);
+   fragments(state);
   },
   ...(rider?{setLights(lights:CarLights){showTail(lights.tail);if(def.id==='traffic-bike'){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));}skin.glow(skin.column('headlight'),...headlampGlow(.55+.45*lights.beam));}}:{setWeather(weather:CarWeather){skin.rain(weather);const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
    setLights(lights:CarLights){
@@ -298,7 +355,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
     if(road){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));if(skin.has('marker'))skin.glow(skin.column('marker'),...markerGlow(lights.beam>.5));}
     else skin.glow(skin.column('signal'),...signalGlow(lights.left||lights.right));
    }}),
-  ...(def.emergencyRole==='police'?{setEmergency(active:boolean,timeS:number,reducedMotion:boolean){const {blue,red}=emergencyGlow(active,timeS,reducedMotion);skin.glow(skin.column('waypoint-blue'),...blue);skin.glow(skin.column('waypoint-red'),...red);}}:{}),
+  ...(def.emergencyRole==='police'||def.id.startsWith('aid-')?{setEmergency(active:boolean,timeS:number,reducedMotion:boolean){const {blue,red}=emergencyGlow(active,timeS,reducedMotion);skin.glow(skin.column('waypoint-blue'),...blue);skin.glow(skin.column('waypoint-red'),...red);}}:{}),
   dispose(){skin.dispose();root.dispose(false);},
  };
 }

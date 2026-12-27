@@ -1,3 +1,6 @@
+import {rim} from "../vehicles/puncture";
+import {cabinLight} from './cabin-style';
+import {trials} from "../trials/pack-2";
 import { drawPanel, panelWarning } from './instrument-panel';
 import {recessBlade} from './side-duct';
 import {bindDriver,driverNodes} from './driver-motion';
@@ -35,6 +38,7 @@ export interface CarMirrorSurface{mesh:Mesh;normal:Vector3;up:Vector3;}
 export interface CarLights{clock?:string;beam:number;left:boolean;right:boolean;/** Share of their glow the tail lamps show (1 where left out): see `tailShare` in vehicle-lights.ts. */tail?:number;}
 export const LIGHTS_BY_DAY:CarLights={beam:0,left:false,right:false};
 export interface CarVisual{
+ illuminate?:ReturnType<typeof cabinLight>;
  root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean;/** Which of the four sprung corners it follows, when that is not its own place in the list. */as?:number}[];paint:PBRMaterial;lamps:PBRMaterial;
  cockpitEye:Vector3;meshes:Mesh[];/** Shapes of what shows where a bumper hangs off. */torn?:TornShapes;/** Room its bodywork takes up, for traffic that is bent to its damage. */frame?:BodyFrame;/** What parts move with besides the wheels, each after what carries it: a motorcycle's lean. */carriers?:TransformNode[];steeringWheel?:TransformNode;mirrorSurfaces?:CarMirrorSurface[];
  update:(state:VehicleState,brake?:boolean,reducedMotion?:boolean)=>void;setWeather?:(weather:CarWeather)=>void;/** Headlamps and signals (docs: the light they throw is the road shader's). */setLights?:(lights:CarLights)=>void;/** The camera is at the driver's eyes: clear glass, and no driver in the way. */setInside?:(inside:boolean)=>void;/** Opens the fuel or charging cover on the car's left (-1) or right (1) by 0 to 1; 0 closes both. */setFiller?:(side:-1|0|1,open:number)=>void;
@@ -57,7 +61,8 @@ export const paintRoughness=(metallic:number,wetness:number)=>.28-Math.max(0,met
 export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],state:VehicleState,bent=true):void{
  for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,id=WHEEL_IDS[wheel.as??i]!,ws=state.wheels[id],share=wheel.front?def.frontWeightFraction:1-def.frontWeightFraction;
   wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-def.massKg*9.80665*share/(2*def.springRateNPerM);
-  const tilt=bent?wheelTilt(id,state.damage.wheels[id]):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
+  if(trials.shape!=="now"||trials.police!=="now")wheel.steer.scaling.y=1-.18*Math.max(0,(state.damage.wheels[id]-.72)/.28);
+  const tilt=bent?wheelTilt(id,rim(state.damage,id)):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */
 export const DRIVER_FINISH=/^(suit|helmet|visor|piping)(-\d+)?$/;
@@ -115,7 +120,12 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  // Aimed as a driver sets them: from the driver's eye each shows the road behind, the outer ones a little to their own side. Facing straight back they showed the sky.
  const eye=new Vector3(design.driverX,eyeHeight(h)-cog,design.driverX===0?-.015:0);
  const aimMirror=(surface:Mesh,at:Vector3,behind:Vector3,standOffM=0)=>{const normal=eye.subtract(at).normalize().add(behind.normalize()).normalize();surface.position.copyFrom(at).addInPlace(normal.scale(standOffM));surface.rotation.set(Math.asin(normal.y),Math.atan2(-normal.x,-normal.z),0);protectedMeshes.add(surface);mirrorSurfaces.push({mesh:surface,normal,up:Vector3.Up()});};
+ const startMirror=meshes.length;
  const mirrorAt=buildMirrors(kit,shape,finishes);
+ const housings=trials.shape==='now'?[]:meshes.slice(startMirror).map(mesh=>{
+   protectedMeshes.add(mesh);
+   return {mesh,left:mesh.getBoundingInfo().boundingBox.center.x+mesh.position.x<0};
+ });
  for(const side of [-1,1] as const){const silver=mat('mirror-silver','#e2e8ea',1,.02),surface=kit.add(roundedPane(scene,'side-mirror-surface',.182,.094),silver);aimMirror(surface,mirrorAt[side],new Vector3(side*.1,-.03,-1),.022);}
  const wheels:CarVisual['wheels']=buildWheels(kit,def,design,{rubber,alloy,steel,caliper});
  let steeringWheel:TransformNode|undefined,screen:DynamicTexture|undefined,lastScreenKey='',lastScreenS=-Infinity;const wipers:TransformNode[]=[];
@@ -148,17 +158,77 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const frame=frameOf([bodyData.positions],def);
  const torn:TornShapes={front:tornShapes(kit,shape,'front',frame),rear:tornShapes(kit,shape,'rear',frame)};
  const bumpers=(['front','rear'] as const).map(end=>new LooseBumper(scene,root,end,torn[end],(mesh,part)=>{mesh.material=part==='bumper'?paint:dark;meshes.push(mesh);}));
+ const released=new Float64Array(6).fill(-1);
+ const partTurns=Array.from({length:6},()=>new Quaternion());
+ const attached=wheels.map(w=>w.steer.position.clone());
+ const inverseCar=new Quaternion(),fragment=new Quaternion(),offset=new Vector3();
+ let vehicle:VehicleState;
+ const release=(part:TransformNode,index:number,amount:number,clock:number,side:number)=>{
+   if(amount<.86){if(released[index]>=0&&index<4)part.setEnabled(true);released[index]=-1;return;}
+   const a=vehicle.damage.loose,k=index*7;
+   if(a&&Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])>.5){
+     released[index]=clock;
+     const p=vehicle.position,r=vehicle.rotation;
+     offset.set(a[k]-p.x,a[k+1]-p.y,a[k+2]-p.z);
+     part.setEnabled(offset.lengthSquared()<360000);
+     if(r)inverseCar.set(-r.x,-r.y,-r.z,r.w);
+     else Quaternion.RotationYawPitchRollToRef(-vehicle.heading,0,0,inverseCar);
+     offset.rotateByQuaternionToRef(inverseCar,part.position);
+     fragment.set(a[k+3],a[k+4],a[k+5],a[k+6]);
+     inverseCar.multiplyToRef(fragment,part.rotationQuaternion=partTurns[index]);
+     if(index<4)wheels[index].spin.rotation.x=0;
+     return;
+   }
+   if(released[index]<0)released[index]=clock;
+   const t=Math.max(0,clock-released[index]);
+   part.setEnabled(t<1.6);
+   if(index<4){
+    part.position.x=side*(def.trackM*.5+1.6*t);
+    part.position.y=def.wheelRadiusM-def.cogHeightM+Math.max(0,2*t-4.905*t*t);
+    part.rotation.z=side*Math.min(1.45,t*2);
+   }else{
+    part.position.y=frame.minY+.07+Math.max(0,1.8*t-4.905*t*t);
+    part.position.z=side*(def.lengthM*.5+t*2);
+    part.rotation.x=side*t*3;
+   }
+ };
  let previousShape='';/** Bends the parts made here; until another copy takes over. */
  let bend:((zones:DamageZones)=>void)|null=null;
  let hit:DamageZones={front:0,rear:0,left:0,right:0,body:0},worn=0,lit=0,tail=1;
  const dull=()=>{setRoughness(paint,paintRoughness(previousMetal,wetness)+.30*worn);paint.clearCoat.intensity=.95-.62*worn;paint.clearCoat.roughness=paintCoatRoughness(wetness)+.25*worn;};
  /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
  const crack=(end:'front'|'rear',shown:boolean)=>{const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(made||!shown){made?.setEnabled(shown);return;}const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines)kit.surface(name,lines,plate);};
- const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key===previousShape)return;previousShape=key;bend?.(zones);hit=zones;worn=scuffed(zones);dull();crack('front',zones.front>CRACKS_FROM);crack('rear',zones.rear>CRACKS_FROM);
+ const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');if(key===previousShape)return;previousShape=key;bend?.(zones);hit=zones;worn=scuffed(zones);dull();crack('front',zones.front>CRACKS_FROM);crack('rear',zones.rear>CRACKS_FROM);
+  for(const part of housings)part.mesh.setEnabled((part.left?zones.left:zones.right)<.72);
+  if(trials.shape!=="now")for(const mirror of mirrorSurfaces){
+    if(mirror.mesh.name==="side-mirror-surface"){
+      const severity=mirror.mesh.position.x<0?zones.left:zones.right;
+      mirror.mesh.setEnabled(severity<.72);mirror.mesh.scaling.x=1-.48*severity;
+    }
+  }
   for(const {side,open} of fillers)open.position.copyFrom(carFiller(def,side,damage).position);
   for(const bumper of bumpers)bumper.pose(zones,frame);};
  const update=(state:VehicleState,brake=false,reducedMotion=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
-  poseWheels(def,wheels,state);if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);{updateDamage(state.damage);const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear)*tail;lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};
+  vehicle=state;
+  for(let i=0;i<6;i++)if(released[i]>=0){
+    const node=i<4?wheels[i].steer:bumpers[i-4].pivot;
+    node.rotationQuaternion=null;
+    if(i<4)node.position.copyFrom(attached[i]);
+  }
+  poseWheels(def,wheels,state);
+  if(trials.shape!=='now'){
+    for(let i=0;i<Math.min(4,wheels.length);i++){
+     const node=wheels[i].steer;
+     if(released[i]>=0)node.position.x=(i%2?1:-1)*def.trackM*.5;
+     release(node,i,Math.min(rim(state.damage,WHEEL_IDS[i]),state.damage.structure*1.4),state.elapsedS,i%2?1:-1);
+    }
+  }
+  if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);{updateDamage(state.damage);
+   if(trials.shape!=='now'){
+    release(bumpers[0].pivot,4,hit.front,state.elapsedS,1);
+    release(bumpers[1].pivot,5,hit.rear,state.elapsedS,-1);
+   }
+   const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear)*tail;lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};
  const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);dull();const angle=weather.wiperActive?WIPER_REST+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.72:WIPER_REST;for(const arm of wipers)arm.rotation.z=angle;};
  if(!detailed)for(const mesh of meshes)if(mesh.name.startsWith('helmet-panel-'))protectedMeshes.add(mesh);
  const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
@@ -174,6 +244,6 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const crew=meshes.filter(mesh=>mesh.parent?.name!=='grip'&&mesh.parent?.name!=='forearm'&&DRIVER_FINISH.test(mesh.material!.name));
  const setInside=(inside:boolean)=>{indoors=inside;for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
  const setLights=(lights:CarLights)=>{panelLights=lights;lit=lights.beam;tail=lights.tail??1;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
- let disposed=false;return{root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
+ let disposed=false;return{illuminate:detailed&&trials.cabin==='a'?cabinLight(leather,fittings,carbon,glass):undefined,root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

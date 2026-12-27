@@ -1,4 +1,14 @@
-import {isRig,segments} from '../vehicles/traffic-rigs';
+import {rim} from "../vehicles/puncture";
+import {damageZones} from '../render/damage-shape';
+import type {FacadeMesh} from "../world/facade-mesh";
+import {cladding} from "../world/roadside-damage";
+import {cableForce,recoveryAngle} from '../ai/incident';
+import {weldWalls,type WallPiece} from './barrier-run';
+import {cutWall} from '../world/wall-cut';
+import {strikeWall,clearWalls,onBreach,breach,type Surface} from "../world/roadside-damage";
+import {WallLoad,ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
+import {trials} from '../trials/pack-2';
+import {units,isRig,segments,advanceHitches,type Segment} from '../vehicles/traffic-rigs';
 import { patchGrip } from '../vehicles/contact-patch';
 import { immersion, WaterSheets } from './water-contact';
 import {hitByTree} from './tree-landing';
@@ -66,7 +76,7 @@ function groundParts({ positions: p, indices }: SurfaceMesh, terrain: boolean): 
     if (up < size * WALL_UP || lip) steep.push(i); else flat++;
   }
   if (!steep.length) return flat ? { ground: indices, steep: null } : null;
-  if (!terrain && flat < steep.length) return null;
+  if (!terrain && trials.contact!=='b' && flat < steep.length) return null;
   const walls = new Uint32Array(steep.length * 3), ground = new Uint32Array(indices.length - steep.length * 3); let g = 0, w = 0, next = 0;
   for (let i = 0; i < indices.length; i += 3) { const wall = steep[next] === i; if (wall) next++; for (let k = 0; k < 3; k++) if (wall) walls[w++] = indices[i + k]!; else ground[g++] = indices[i + k]!; }
   return { ground, steep: walls };
@@ -109,6 +119,7 @@ export interface VehicleAgentHandle {
   readonly body: RigidBody;
 }
 interface AgentRecord extends VehicleAgentHandle {
+  train?:TrailerTrain;
   immersionS?: number;
   colliders: Collider[];
   input: VehicleInput;
@@ -189,6 +200,43 @@ export class PhysicsWorld {
   /** Surfaces built ahead of time: in the world but switched off, until enableSurface. */
   private staged = new Map<Collider, { extent: SurfaceExtent; terrain: boolean }>();
   /** The steep faces of a surface, solid with it. */
+  private buildingCleanup=new Map<Collider,()=>void>();
+  private readonly wallHits=new Map<string,{p:Vec3;n:Vec3;load:WallLoad;surface:Collider;peak:number}>();
+  private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
+  registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
+    // Destructible facades retain their own collider identity for panel cuts.
+    if(this.walls.delete(c)){
+      c.setShape(new RAPIER.TriMesh(s.positions,Uint32Array.from(s.indices),RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES));
+      c.setCollisionGroups(SOLID_GROUPS);
+      if(c.isEnabled())this.joinWalls();
+    }
+    if(trials.walls==='now')return;
+    this.skins.set(c,{parts,anchor});
+    let points:ArrayLike<number>=s.positions,faces:ArrayLike<number>=s.indices;
+    const stop=onBreach(h=>{
+      const cut=cutWall(points,faces,anchor,h);
+      if(!cut)return;
+      points=cut.points;faces=cut.faces;
+      if(!cut.faces.length){c.setEnabled(false);return;}
+      c.setShape(new RAPIER.TriMesh(cut.points,cut.faces));
+      this.queryNeedsRefresh=true;
+    },anchor);
+    this.buildingCleanup.set(c,stop);
+  }
+  private walls=new Map<Collider,WallPiece>();
+  private joined?:Collider;
+  private wallsDirty=false;
+  private joinWalls(){this.wallsDirty=true;}
+  private flushWalls(){
+    this.wallsDirty=false;
+    const field=this.walls;
+    const mesh=weldWalls((function*(){for(const [base,piece] of field)if(base.isEnabled())yield piece;})(),this.origin);
+    const next=mesh.faces.length?this.world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.points,mesh.faces,
+      RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES|RAPIER.TriMeshFlags.DELETE_DEGENERATE_TRIANGLES)
+      .setCollisionGroups(STEEP_GROUPS).setFriction(.08).setRestitution(0)):undefined;
+    if(this.joined)this.world.removeCollider(this.joined,true);
+    this.joined=next;this.queryNeedsRefresh=true;
+  }
   private steep = new Map<Collider, Collider>();
   private obstacles = new Map<Collider, number>();
   private fixtures = new Set<Collider>();
@@ -196,6 +244,7 @@ export class PhysicsWorld {
   private readonly extents = new Map<Collider, SurfaceExtent>();
   private lowest: number | null | undefined;
   private events: RAPIER.EventQueue;
+  private loads=new Map<string,ContactLoad>();
   private lastContactAt = new Map<string, number>();
   private agents = new Map<string, AgentRecord>();
   /** Changes whenever a vehicle gains or loses its body. */
@@ -275,8 +324,14 @@ export class PhysicsWorld {
   private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean, terrain: boolean): { collider: Collider; extent: SurfaceExtent } {
     const found = groundParts(surface, terrain), parts = found?.ground.length ? found : null, solid = (indices: SurfaceMesh['indices'], flags?: RAPIER.TriMeshFlags, groups = parts ? GROUND_GROUPS : SOLID_GROUPS) => this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, indices as Uint32Array, flags)
       .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled).setCollisionGroups(groups));
-    const collider = parts ? solid(parts.ground, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES) : solid(surface.indices);
-    if (parts?.steep) this.steep.set(collider, solid(parts.steep, undefined, STEEP_GROUPS));
+    const collider = parts ? solid(parts.ground, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES) : solid(surface.indices,trials.contact==="b"?RAPIER.TriMeshFlags.MERGE_DUPLICATE_VERTICES|RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES:undefined);
+    if (found?.steep&&!terrain&&trials.contact==='b'){
+      // A wall-only piece keeps a streaming handle but just the welded
+      // surface participates in contacts, even across staged tile boundaries.
+      if(!parts)collider.setCollisionGroups(0);
+      this.walls.set(collider,{positions:surface.positions,indices:found.steep,anchor:{...anchor}});
+      if(enabled)this.joinWalls();
+    }else if (parts?.steep) this.steep.set(collider, solid(parts.steep, undefined, STEEP_GROUPS));
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
     for (let i = 0; i < p.length; i += 3) {
       const x = p[i]! + anchor.x, y = p[i + 1]! + anchor.y, z = p[i + 2]! + anchor.z;
@@ -303,12 +358,15 @@ export class PhysicsWorld {
     if (!staged) throw new Error('Only a staged surface can be enabled');
     this.staged.delete(collider);
     collider.setEnabled(true); this.steep.get(collider)?.setEnabled(true);
+    if(this.walls.has(collider))this.joinWalls();
     if (staged.terrain) this.terrainTops.set(collider, staged.extent);
     this.surfaces.set(collider, staged.extent.lowest); this.extents.set(collider, staged.extent); this.lowest = undefined; this.queryNeedsRefresh = true;
   }
   removeSurface(collider: Collider): void {
+    this.buildingCleanup.get(collider)?.();this.buildingCleanup.delete(collider);
     this.terrainTops.delete(collider); this.extents.delete(collider); this.lowest = undefined;
     if (this.surfaces.delete(collider) || this.staged.delete(collider)) {
+      if(this.walls.delete(collider)&&collider.isEnabled())this.joinWalls();
       const steep = this.steep.get(collider); if (steep) { this.steep.delete(collider); this.world.removeCollider(steep, true); }
       this.world.removeCollider(collider, true);
     }
@@ -345,7 +403,65 @@ export class PhysicsWorld {
   }
 
   /** Explicit paused relocation only; release the player before removing its road. */
+  private readonly rigParts:Segment[]=[];
+  private readonly rigLocal={x:0,y:0,z:0};
+  private readonly rigTurn={x:0,y:0,z:0,w:1};
+  private readonly debris=new Map<RigidBody,Map<number,RigidBody>>();
+  private clearFragments(chassis:RigidBody){
+    const parts=this.debris.get(chassis);
+    if(parts)for(const body of parts.values())this.world.removeRigidBody(body);
+    this.debris.delete(chassis);
+  }
+  private moveFragments(state:VehicleState,chassis:RigidBody):void {
+    const d=state.damage;
+    let fragments=this.debris.get(chassis);
+    if(!d.loose&&d.structure<.61&&d.body<.53){
+      if(fragments)this.clearFragments(chassis);
+      return;
+    }
+    if(!fragments)this.debris.set(chassis,fragments=new Map());
+    const def=getVehicleDefinition(state.definitionId),q=chassis.rotation(),zones=damageZones(d);
+    for(let i=0;i<6;i++){
+      const wheel=i<4,k=i*7,side=wheel?(i%2?1:-1):(i===4?1:-1);
+      const bike=def.bodyStyle==='motorcycle';
+      const damage=bike&&i<4?Math.max(rim(d,WHEEL_IDS[i&2]),rim(d,WHEEL_IDS[(i&2)+1])):wheel?rim(d,WHEEL_IDS[i]):0;
+      const hit=bike&&(i>=4||i%2)?0:wheel?Math.min(damage,d.structure*1.4):i===4?zones.front:zones.rear;
+      let body=fragments.get(i);
+      if(hit<.86){
+        if(body){this.world.removeRigidBody(body);fragments.delete(i);}
+        d.loose?.fill(0,k,k+7);
+        continue;
+      }
+      const a=d.loose??=Array(42).fill(0);
+      if(!body){
+        const saved=Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])>.5;
+        const p=saved?sub({x:a[k],y:a[k+1],z:a[k+2]},this.origin):add(chassis.translation(),rotate(q,{
+          x:wheel?side*(def.widthM*.5+.19):0,y:def.wheelRadiusM-def.cogHeightM+.1,
+          z:wheel?(i<2?1:-1)*def.wheelbaseM*.5:side*(def.lengthM*.5+.22)}));
+        if(Math.hypot(p.x,p.z)>600)continue;
+        body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z)
+          .setRotation(saved?{x:a[k+3],y:a[k+4],z:a[k+5],w:a[k+6]}:q).setCcdEnabled(true).setAngularDamping(.45));
+        const shape=wheel?RAPIER.ColliderDesc.cylinder(.115,def.wheelRadiusM)
+          .setRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2}):RAPIER.ColliderDesc.cuboid(def.widthM*.46,.12,.105);
+        this.world.createCollider(shape.setMass(wheel?19:9).setCollisionGroups(0x0040ffff).setFriction(.7).setRestitution(.18),body);
+        if(saved)body.sleep();
+        else{
+          body.setLinvel(add(chassis.velocityAtPoint(p),rotate(q,{x:wheel?side*2:0,y:1.6,z:wheel?0:side*2})),true);
+          body.setAngvel(rotate(q,{x:wheel?state.speedMps/def.wheelRadiusM:3,y:side,z:side*2}),true);
+        }
+        fragments.set(i,body);
+      }
+      const p=body.translation(),r=body.rotation();
+      if(Math.hypot(p.x,p.z)>600||p.y<chassis.translation().y-100){
+        this.world.removeRigidBody(body);fragments.delete(i);continue;
+      }
+      a[k]=p.x+this.origin.x;a[k+1]=p.y+this.origin.y;a[k+2]=p.z+this.origin.z;
+      a[k+3]=r.x;a[k+4]=r.y;a[k+5]=r.z;a[k+6]=r.w;
+    }
+  }
+
   releaseVehicle(): void {
+    if(this.playerBody)this.clearFragments(this.playerBody);
     this.assertLive();
     if (!this.playerBody) return;
     this.world.removeRigidBody(this.playerBody); this.bodyRevision++;
@@ -361,7 +477,7 @@ export class PhysicsWorld {
     this.releaseVehicle();
     const actor = this.createActor(state, true);
     this.state = state; this.playerBody = actor.body; this.bodyRevision++; this.chassisColliders = actor.colliders;
-    this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
+    this.submerged = 0; this.wet = false; this.splash = null; this.wallHits.clear(); this.loads.clear(); this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
     this.events.clear(); this.world.propagateModifiedBodyPositionsToColliders();
   }
 
@@ -377,29 +493,31 @@ export class PhysicsWorld {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z)
       .setRotation(q).setCcdEnabled(true).setCanSleep(false).setLinearDamping(0).setAngularDamping(0.12)
       .setAdditionalMassProperties(def.massKg, { x: 0, y: 0, z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 }));
-    const listen = (shape: RAPIER.ColliderDesc, friction = .35) => this.world.createCollider(shape.setMass(0).setFriction(friction).setRestitution(0.05)
-      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.massKg * 20), body);
+    const listen = (shape: RAPIER.ColliderDesc, friction = .35) => this.world.createCollider((trials.contact==='a'?shape.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min):shape).setMass(0).setFriction(trials.contact==='a'?.04:friction).setRestitution(0.05)
+      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.massKg * (trials.damage==="now"?20:3)), body);
     // The ground is touched with two long runners, as low, as wide and as long as the body. The corners of a box dug into every
     // seam and edge of the ground that they met, and the car stopped dead; a round one slides over them and up. The other cars keep to the road and to the box, which costs the solver a third less.
     // The rounded floor slides on earth. Giving it the body box friction
     // snags during suspension compression, even at a mesh partition.
     const round = def.heightM * FLOOR_ROUND, runner = () => RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - round, round).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(FLOOR_GROUPS);
-    // The ordinary suspension still carries one mass. A separate contact
-    // box follows each coupled unit instead of a straight box across the bend.
-    const colliders = !player && isRig(def.id) ? segments(def,state.steeringAngleRad).map(part =>
+    // Allocate the contact shapes first. TrailerTrain takes ownership of the trailing units.
+    const colliders = !player && isRig(def.id) ? segments(def,state.steeringAngleRad,state.hitches).map(part =>
       listen(RAPIER.ColliderDesc.cuboid(def.widthM*.49,def.heightM*.405,part.length*.5)
         .setTranslation(part.x,def.heightM*.585-def.cogHeightM,part.z)
         .setRotation({x:0,y:Math.sin(part.angle/2),z:0,w:Math.cos(part.angle/2)}).setCollisionGroups(CAR_GROUPS))) : [
-      listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.455, def.heightM * 0.20, def.lengthM * 0.46).setTranslation(0, def.heightM * 0.40 - def.cogHeightM, 0).setCollisionGroups(player ? BODY_GROUPS : CAR_GROUPS)),
+      listen((trials.contact==="b"?RAPIER.ColliderDesc.roundCuboid(def.widthM*.455-.14,def.heightM*.20-.14,def.lengthM*.46-.14,.14):RAPIER.ColliderDesc.cuboid(def.widthM * 0.455, def.heightM * 0.20, def.lengthM * 0.46)).setTranslation(0, def.heightM * 0.40 - def.cogHeightM, 0).setCollisionGroups(player ? BODY_GROUPS : CAR_GROUPS)),
       listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.28, def.heightM * 0.22, def.lengthM * 0.17).setTranslation(0, def.heightM * 0.76 - def.cogHeightM, -0.03).setCollisionGroups(player ? PLAYER_CAR_GROUPS : CAR_GROUPS)),
       ...(player ? [-1, 1] : []).map(side => listen(RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - def.heightM * BELT_ROUND, def.heightM * BELT_ROUND).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(BELT_GROUPS)
         .setTranslation(side * (def.widthM * 0.455 - def.heightM * BELT_ROUND), def.heightM * BELT_AT - def.cogHeightM, 0), .12)),
       ...(player ? [-1, 1] : []).map(side => listen(runner().setTranslation(side * (def.widthM * 0.455 - round), def.heightM * 0.20 + round - def.cogHeightM, 0), .12)),
     ];
+    const train=trials.haul==='a'&&!player&&isRig(def.id)&&units[def.id].length>1?
+      new TrailerTrain(this.world,body,state,units[def.id],colliders):undefined;
     body.recomputeMassPropertiesFromColliders();
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
     body.setAngvel(state.angularVelocity ?? { x: 0, y: state.yawRate, z: 0 }, true);
-    return { state, body, colliders, input: { ...IDLE_INPUT }, environment: {}, rolledOverS: 0, roll: new RolloverWatch(), ground: {}, groundStep: 0 };
+    train?.place();
+    return { train,state, body, colliders, input: { ...IDLE_INPUT }, environment: {}, rolledOverS: 0, roll: new RolloverWatch(), ground: {}, groundStep: 0 };
   }
 
   addAgent(id: string, state: VehicleState): VehicleAgentHandle {
@@ -412,6 +530,66 @@ export class PhysicsWorld {
     const actor = this.createActor(structuredClone(state));
     this.agents.set(id, actor); this.bodyRevision++; this.queryNeedsRefresh = true;
     return { state: actor.state, body: actor.body };
+  }
+  private readonly pulls=new WeakMap<RigidBody,{time:number;x:number;z:number;heading:number;blocked:number}>();
+  // A roadside recovery anchor operates when a truck cannot reach a queue.
+  // Apply at the centre to avoid a second rollover during sideways recovery.
+  pullToShoulder(id:string,anchor:Vec3){
+    const actor=this.agents.get(id);
+    if(!actor||actor.coasting)return false;
+    const body=actor.body,d=sub(anchor,actor.state.position);
+    d.y=0;
+    const span=length(d);
+    if(span<.15)return true;
+    const at=actor.state.position,now=actor.state.elapsedS;
+    let plan=this.pulls.get(body);
+    if(!plan){
+      plan={time:-Infinity,x:at.x,z:at.z,heading:0,blocked:0};
+      this.pulls.set(body,plan);
+    }
+    const def=getVehicleDefinition(actor.state.definitionId);
+    if(now-plan.time>=1.2){
+      const progress=Math.hypot(at.x-plan.x,at.z-plan.z);
+      if(Number.isFinite(plan.time)&&progress<.28)plan.blocked++;
+      else if(progress>.9)plan.blocked=0;
+      plan.x=at.x;plan.z=at.z;plan.time=now;
+      const p=body.translation(),rightX=Math.cos(actor.state.heading),rightZ=-Math.sin(actor.state.heading);
+      let best=-Infinity;const previousHeading=plan.heading;
+      for(let j=0;j<=8;j++){
+        const angle=recoveryAngle(j),c=Math.cos(angle),s=Math.sin(angle);
+        const dir={x:(d.x*c+d.z*s)/span,y:0,z:(d.z*c-d.x*s)/span};
+        const lateral=dir.x*rightX+dir.z*rightZ;
+        const extent=(Math.abs(lateral)*def.widthM+Math.sqrt(Math.max(0,1-lateral*lateral))*def.lengthM)*.5;
+        const reach=extent+Math.min(5,span+1);
+        let free=reach;
+        for(const shift of [-.35,0,.35]){
+          const ray=new RAPIER.Ray({x:p.x+dir.z*def.widthM*shift,y:p.y,z:p.z-dir.x*def.widthM*shift},dir);
+          const hit=this.world.castRay(ray,reach,true,undefined,CAR_GROUPS,undefined,body,
+            collider=>!collider.isSensor()&&collider.collisionGroups()!==GROUND_GROUPS&&
+              !actor.colliders.includes(collider));
+          if(hit)free=Math.min(free,hit.timeOfImpact);
+        }
+        const previous=plan.blocked>0&&Math.abs(angle-previousHeading)<.3;
+        const score=Math.min(2,free-extent)+c-(previous?2:0);
+        if(score>best){best=score;plan.heading=angle;}
+      }
+    }
+    const cos=Math.cos(plan.heading),sin=Math.sin(plan.heading);
+    const axis={x:(d.x*cos+d.z*sin)/span,y:0,z:(d.z*cos-d.x*sin)/span};
+    anchor.x=at.x+axis.x*span;anchor.z=at.z+axis.z*span;
+    const speed=dot(axis,body.linvel());
+    const acceleration=Math.min(13,Math.max(-6,(Math.min(2,span)-speed)*7));
+    body.applyImpulse(scale(axis,body.mass()*acceleration/120),true);
+    return true;
+  }
+  pullCable(truck:string,wreck:string,slack:number){
+    const a=this.agents.get(truck),b=this.agents.get(wreck);
+    if(!a||!b||a.coasting||b.coasting)return;
+    const d=sub(a.body.translation(),b.body.translation()),span=length(d);
+    if(span<=slack)return;
+    const axis=scale(d,1/span),closing=dot(sub(b.body.linvel(),a.body.linvel()),axis);
+    const push=scale(axis,cableForce(span,slack,closing,b.body.mass())/120);
+    b.body.applyImpulse(push,true);a.body.applyImpulse(scale(push,-1),true);
   }
   getAgent(id: string): VehicleAgentHandle | undefined {
     const actor = this.agents.get(id); return actor ? { state: actor.state, body: actor.body, sunk: (actor.immersionS ?? 0) >= 5 } : undefined;
@@ -426,6 +604,11 @@ export class PhysicsWorld {
    */
   coastAgent(id: string): void {
     const actor = this.agents.get(id); if (!actor || actor.coasting) return;
+    if(actor.train){
+      for(const u of actor.train.units)u.body.setEnabled(false);
+      delete actor.state.trailerPoses;
+    }
+    this.clearFragments(actor.body);
     actor.coasting = true; actor.body.setEnabled(false);
   }
   isCoasting(id: string): boolean { return !!this.agents.get(id)?.coasting; }
@@ -436,11 +619,14 @@ export class PhysicsWorld {
     body.setTranslation(sub(state.position, this.origin), true); body.setRotation(q, true);
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
     body.setAngvel(state.angularVelocity ?? { x: 0, y: state.yawRate, z: 0 }, true);
+    actor.train?.place();
   }
   removeAgent(id: string): VehicleState | null {
     const actor = this.agents.get(id); if (!actor) return null;
     if (!actor.coasting) this.syncActor(actor.state, actor.body);
+    this.clearFragments(actor.body);
     const preserved = structuredClone(actor.state);
+    if(actor.train)for(const u of actor.train.units)this.world.removeRigidBody(u.body);
     this.world.removeRigidBody(actor.body); this.agents.delete(id); this.bodyRevision++; this.queryNeedsRefresh = true;
     for (const key of this.lastContactAt.keys()) if (key.startsWith(`${id}:`)) this.lastContactAt.delete(key);
     return preserved;
@@ -480,7 +666,7 @@ export class PhysicsWorld {
     const x = at.x + this.origin.x, y = at.y + this.origin.y, z = at.z + this.origin.z, near: Collider[] = [];
     // Half a metre of margin: the collider's own coordinates are 32-bit.
     const reach = reachM + .5;
-    for (const [collider, e] of this.extents) if (x > e.minX - reach && x < e.maxX + reach && z > e.minZ - reach && z < e.maxZ + reach && y > e.lowest - reach && y < e.top + reach) near.push(collider);
+    for (const [collider, e] of this.extents) if (collider.collisionGroups()!==0 && x > e.minX - reach && x < e.maxX + reach && z > e.minZ - reach && z < e.maxZ + reach && y > e.lowest - reach && y < e.top + reach) near.push(collider);
     return near;
   }
 
@@ -533,6 +719,7 @@ export class PhysicsWorld {
   step(input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT, inTunnel = false): VehicleTelemetry {
     this.assertLive();
     if (Math.abs(dt - VEHICLE_FIXED_DT) > 1e-10) throw new Error('PhysicsWorld requires a fixed 120 Hz step');
+    if(this.wallsDirty)this.flushWalls();
     const at = this.body.translation();
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     this.trees.updateAgentPosts(this.agents.values());
@@ -565,7 +752,10 @@ export class PhysicsWorld {
     this.preStepVelocity.clear();
     this.preStepVelocity.set(this.body.handle, { ...this.body.linvel() });
     for (const actor of this.agents.values()) if (!actor.coasting) this.preStepVelocity.set(actor.body.handle, { ...actor.body.linvel() });
-    this.world.timestep = dt; this.stepSolver(); this.queryNeedsRefresh = false;
+    this.world.timestep = dt;
+    for(const actor of this.agents.values())if(!actor.coasting&&actor.train)
+      for(const u of actor.train.units)this.preStepVelocity.set(u.body.handle,u.body.linvel());
+    this.stepSolver(); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
     if (!inTunnel && this.terrainTops.size) this.supportTerrain();
     const up = rotate(this.body.rotation(), { x: 0, y: 1, z: 0 });
@@ -580,6 +770,7 @@ export class PhysicsWorld {
     // A car resting on its roof or side is put back on the road by the game, not written off.
     if (this.rolledOverS > 2) { this.playerRolledOver = true; this.rolledOverS = 0; }
     this.syncState();
+    if(trials.shape!=="now")this.moveFragments(this.state,this.body);
     for (const actor of this.agents.values()) {
       if (actor.coasting) continue;
       const actorUp = rotate(actor.body.rotation(), { x: 0, y: 1, z: 0 });
@@ -588,6 +779,8 @@ export class PhysicsWorld {
       if (actorRollSpeed !== null) applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true, rollOverSpeedMps: actorRollSpeed });
       if (actor.rolledOverS > 2) { applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true }); actor.rolledOverS = 0; }
       this.syncActor(actor.state, actor.body);
+      actor.train?.capture();
+      if(trials.shape!=="now")this.moveFragments(actor.state,actor.body);
     }
     return telemetry;
   }
@@ -617,15 +810,25 @@ export class PhysicsWorld {
     const localAngular = rotate(inv, spin);
     // The body's mass sits at its origin (createActor), so a point's velocity and a force's moment are worked out here: every
     // vector handed to Rapier is an object of its own there, made and thrown away, some forty a car a step.
+    const train=agent?.train;
+    const com=train?body.worldCom():p;
     const down = scale(up, -1), reach = def.wheelRadiusM + def.suspensionTravelM;
     const wheelContacts: Partial<Record<WheelId, WheelContact>> = {};
     const hits = new Map<WheelId, { point: Vec3; normal: Vec3 }>(); let onDeck = false, paved = 0, beneath: Collider[] | null = null;
     for (const id of WHEEL_IDS) {
+      if(trials.shape!=='now'&&state.damage.loose){
+        const k=(def.bodyStyle==='motorcycle'?WHEEL_IDS.indexOf(id)&2:WHEEL_IDS.indexOf(id))*7;
+        const a=state.damage.loose;
+        if(Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])>.5){
+          wheelContacts[id]={grounded:false,compressionM:0,compressionVelocityMps:0};
+          continue;
+        }
+      }
       const front = id.startsWith('front'), left = id.endsWith('Left');
       const staticLoad = def.massKg * GRAVITY * (front ? def.frontWeightFraction : 1 - def.frontWeightFraction) / 2;
       const mount = { x: (left ? -1 : 1) * def.trackM / 2,
         y: def.wheelRadiusM - def.cogHeightM + def.suspensionTravelM - staticLoad / def.springRateNPerM,
-        z: def.wheelbaseM * (front ? 1 - def.frontWeightFraction : -def.frontWeightFraction) };
+        z: (train?.nose??0)+(train?.base??def.wheelbaseM) * (front ? 1 - def.frontWeightFraction : -def.frontWeightFraction) };
       const mountWorld = add(p, rotate(q, mount));
       const ray = new RAPIER.Ray(mountWorld, down);
       // Newly inserted/rebased colliders have not reached Rapier's broad phase yet.
@@ -646,7 +849,7 @@ export class PhysicsWorld {
       if (hit && dot(hit.normal, up) > 0.2) {
         let compression = Math.max(0, Math.min(def.suspensionTravelM, reach - hit.timeOfImpact));
         const point = add(mountWorld, scale(up, -hit.timeOfImpact));
-        const wheelVelocity = add(velocity, cross(spin, sub(mountWorld, p)));
+        const wheelVelocity = add(velocity, cross(spin, sub(mountWorld, com)));
         const groundBody = hit.collider.parent();
         const groundVelocity = groundBody ? groundBody.velocityAtPoint(point) : { x: 0, y: 0, z: 0 };
         const ground = this.terrainTops.has(hit.collider);
@@ -670,17 +873,23 @@ export class PhysicsWorld {
     }
     if (agent) {
       agent.groundStep++;
-      if (paved === 4 !== !!agent.onRoad) { agent.onRoad = paved === 4; for (const collider of agent.colliders) collider.setCollisionGroups(agent.onRoad ? ON_ROAD_GROUPS : CAR_GROUPS); }
+      if (paved === 4 !== !!agent.onRoad) { agent.onRoad = paved === 4; for (const collider of agent.colliders) collider.setCollisionGroups(agent.onRoad&&trials.contact!=='b' ? ON_ROAD_GROUPS : CAR_GROUPS); }
     } else this.onDeck = onDeck;
     const telemetry = stepVehicle(state, input, {
       ...environment, gradeRad: Math.asin(Math.max(-1, Math.min(1, dot(forward, this.gravityUp)))), integrateMotion: false, wheelContacts,
       externalMotion: { position: add(p, this.origin), heading: Math.atan2(forward.x, forward.z), speedMps: localVelocity.z, lateralSpeedMps: localVelocity.x, yawRate: localAngular.y },
     }, dt);
-    if (agent && isRig(def.id) && agent.colliders.length>1) {
-      for (const [i,part] of segments(def,state.steeringAngleRad).entries()) {
-        const shape=agent.colliders[i]!;
-        shape.setTranslationWrtParent({x:part.x,y:def.heightM*.585-def.cogHeightM,z:part.z});
-        shape.setRotationWrtParent({x:0,y:Math.sin(part.angle/2),z:0,w:Math.cos(part.angle/2)});
+    if(train)train.suspend(input,environment.grip??1);
+    else if (agent && isRig(def.id) && agent.colliders.length>1) {
+      advanceHitches(def,state,dt);
+      const pieces=segments(def,state.steeringAngleRad,state.hitches,this.rigParts);
+      for(let i=0;i<pieces.length;i++){
+        const shape=agent.colliders[i]!,part=pieces[i];
+        const p=this.rigLocal,q=this.rigTurn;
+        p.x=part.x;p.y=def.heightM*.585-def.cogHeightM;p.z=part.z;
+        q.y=Math.sin(part.angle/2);q.w=Math.cos(part.angle/2);
+        shape.setTranslationWrtParent(p);
+        shape.setRotationWrtParent(q);
       }
     }
     body.resetForces(true); body.resetTorques(true);
@@ -732,14 +941,16 @@ export class PhysicsWorld {
       const tangentForward = tangent(forward, hit.normal), tangentRight = normalized(cross(hit.normal, tangentForward));
       // stepVehicle projects the axial suspension force into this actual normal
       // load. Support and tyre forces share one orthonormal contact frame.
-      const force = add(add(scale(tangentForward, wheel.forceLocalN.z), scale(tangentRight, wheel.forceLocalN.x)), scale(hit.normal, wheel.forceLocalN.y));
+      const share=train?.share??1;
+      const drive=train&&input.brake>.01?share:1;
+      const force = add(add(scale(tangentForward, wheel.forceLocalN.z*drive), scale(tangentRight, wheel.forceLocalN.x*share)), scale(hit.normal, wheel.forceLocalN.y*share));
       // The same push either way: handed over wheel by wheel for the player's car, summed first for the many others.
-      if (agent) { total = add(total, force); moment = add(moment, cross(sub(hit.point, p), force)); } else body.addForceAtPoint(force, hit.point, true);
+      if (agent) { total = add(total, force); moment = add(moment, cross(sub(hit.point, com), force)); } else body.addForceAtPoint(force, hit.point, true);
       lateralYawTorque += wheel.positionLocalM.z * wheel.forceLocalN.x;
     }
     // Gravity is applied by Rapier. Tire forces already include drive, brake, roll and engine braking.
     body.addForce(total, true);
-    body.addTorque(add(moment, scale(up, telemetry.yawTorqueNm - lateralYawTorque)), true);
+    body.addTorque(add(moment, scale(up, (telemetry.yawTorqueNm - lateralYawTorque)*(train?.share??1))), true);
     return telemetry;
   }
 
@@ -748,6 +959,7 @@ export class PhysicsWorld {
     this.assertLive();
     if (![delta.x, delta.y, delta.z].every(Number.isFinite)) throw new Error('Invalid origin shift');
     this.origin.x += delta.x; this.origin.y += delta.y; this.origin.z += delta.z;
+    if(this.joined)this.joined.setTranslation(sub(this.joined.translation(),delta));
     this.world.forEachRigidBody(body => body.setTranslation(sub(body.translation(), delta), true));
     for (const collider of [...this.surfaces.keys(), ...this.staged.keys(), ...this.steep.values(), ...this.obstacles.keys(), ...this.fixtures]) collider.setTranslation(sub(collider.translation(), delta));
     this.trees.rebase(); this.land.rebase();
@@ -772,7 +984,7 @@ export class PhysicsWorld {
       if (!owners) {
         owners = new Map();
         for (const collider of this.chassisColliders) owners.set(collider.handle, { id: 'player', state: this.state, body: this.body });
-        for (const [id, actor] of this.agents) for (const collider of actor.colliders) owners.set(collider.handle, { id, state: actor.state, body: actor.body });
+        for (const [id, actor] of this.agents) for (const collider of actor.colliders) owners.set(collider.handle, { id, state: actor.state, body: collider.parent()??actor.body });
       }
       const one = event.collider1(), two = event.collider2();
       // Rapier reports the pair's force as acting on collider2 (it points from collider1 towards
@@ -781,11 +993,12 @@ export class PhysicsWorld {
       // booked as a rear impact (measured in tests/damage-limp.test.ts).
       for (const [handle, other, sign] of [[one, two, -1], [two, one, 1]]) {
         const actor = owners.get(handle); if (!actor) continue;
-        const key = `${actor.id}:${other}`;
+        const key = trials.damage==='now'?`${actor.id}:${other}`:`${actor.id}:${owners.get(other)?.id??other}`;
         const before = this.preStepVelocity.get(actor.body.handle), after = actor.body.linvel();
         const chassisChange = before ? Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) : Infinity;
-        const deltaV = Math.min(event.totalForceMagnitude() * dt / getVehicleDefinition(actor.state.definitionId).massKg, chassisChange);
-        if (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2) continue;
+        const deltaV = Math.min(event.totalForceMagnitude() * dt / Math.max(1,actor.body.mass()), chassisChange);
+        const custom=trials.walls!=='now'||trials.shape!=='now'||trials.damage!=='now'||trials.contact!=='now';
+        if (!custom && (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2)) continue;
         const localForce = rotate(inverse(actor.body.rotation()), scale(event.totalForce(), sign));
         const side: CollisionEvent['side'] = Math.abs(localForce.y) > Math.max(Math.abs(localForce.x), Math.abs(localForce.z)) ? 'bottom' : Math.abs(localForce.x) > Math.abs(localForce.z) ? (localForce.x > 0 ? 'left' : 'right') : (localForce.z < 0 ? 'front' : 'rear');
         // Ground contact: the chassis touching the road, shoulder, verge or an embankment while
@@ -794,27 +1007,213 @@ export class PhysicsWorld {
         const touched = this.world.getCollider(other), ground = this.surfaces.has(touched) || [...this.steep.values()].includes(touched);
         const worldForce = scale(event.totalForce(), sign), magnitude = Math.max(1e-6, length(worldForce));
         if (ground && worldForce.y / magnitude > .55 && deltaV < 12) continue;
-        const totalled = applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
+        let pendingCause:ReturnType<typeof applyCollision>=null;
+        let report=deltaV,increment:number|undefined;
+        if(custom && before && (!ground||worldForce.y/magnitude<=.55)){
+          const target=owners.get(other), v=target && this.preStepVelocity.get(target.body.handle);
+          const relative=v?sub(before,v):before;
+          let axis=scale(worldForce,1/magnitude), depth=0, point=actor.body.translation();
+          const shell=this.world.getCollider(handle);
+          this.world.contactPair(shell,touched,m=>{
+            if(m.numSolverContacts()){
+              const n=m.normal();
+              axis=dot(n,worldForce)<0?scale(n,-1):n;
+              depth=Math.max(0,-m.solverContactDist(0));
+              point=m.solverContactPoint(0)??point;
+            }
+          });
+          const normal=Math.max(0,-dot(relative,axis)),slide=Math.sqrt(Math.max(0,dot(relative,relative)-normal*normal));
+          const axial=Math.min(deltaV,Math.abs(dot(sub(after,before),axis)));
+          if(!target&&trials.walls!=='now'&&!touched.parent()?.isDynamic()&&axial>.001&&Math.abs(axis.y)<.32){
+            const p=add(point,this.origin);
+            const patch=key+'/'+Math.round(p.x/2)+'/'+Math.round(p.y/2)+'/'+Math.round(p.z/2);
+            let hit=this.wallHits.get(patch);
+            if(!hit)this.wallHits.set(patch,hit={p,n:axis,load:new WallLoad(this.state.elapsedS),surface:touched,peak:axial});
+            if(axial>hit.peak){hit.p=p;hit.n=axis;hit.peak=axial;}
+            hit.load.add(this.state.elapsedS,axial);
+          }
+          const material=target?.body?Math.min(1.3,.65+target.body.mass()/(actor.body.mass()+target.body.mass())):this.skins.has(touched)?1.17:this.trees.trunkOf(other)||this.land.treeOf(other)?1.05:Math.min(1.4,.65+touched.friction());
+          if(trials.contact==='a')shell.setFriction(material*(.025+.25*incidence(normal,slide)));
+          if(trials.contact==='c'&&depth>0){
+            const closing=-dot(sub(actor.body.velocityAtPoint(point),touched.parent()?.velocityAtPoint(point)??{x:0,y:0,z:0}),axis);
+            const push=crushImpulse(depth,closing,actor.body.mass(),dt);
+            if(push>0&&(!target||sign===-1)){
+              const body=touched.parent(),j=body?.isDynamic()?push*body.mass()/(body.mass()+actor.body.mass()):push;
+              actor.body.applyImpulseAtPoint(scale(axis,j),point,true);
+              if(body?.isDynamic())body.applyImpulseAtPoint(scale(axis,-j),point,true);
+            }
+          }
+          if(trials.shape!=='now'&&deltaV>.015){
+            const local=rotate(inverse(actor.body.rotation()),sub(point,actor.body.translation()));
+            const def=getVehicleDefinition(actor.state.definitionId);
+            const cell=Math.max(0,Math.min(4,Math.round(2+4*local.x/def.widthM)))+
+              5*Math.max(0,Math.min(8,Math.round(4+8*local.z/def.lengthM)));
+            const grid=actor.state.damage.dents??=Array(46).fill(0);
+            const index=local.y+def.cogHeightM>def.heightM*.84?45:cell;
+            grid[index]=Math.min(1,grid[index]+deltaV/22);
+          }
+          if(trials.damage!=='now'){
+            const zone=key+'/'+side;
+            let load=this.loads.get(zone);
+            if(!load)this.loads.set(zone,load=new ContactLoad());
+            // Reject tangential tyre acceleration and solver position corrections.
+            increment=load.add(this.state.elapsedS,axial,normal,slide,material,trials.damage==='b');
+            report=load.sum;
+            if(!increment)continue;
+            const cause=applyCollision(actor.state,{deltaVMps:report,side,increment});
+            if(!cause&&(report<1.5||load.lastReport>0)){
+              if(actor.id==='player'&&load.lastReport>0)this.peakImpactDeltaVMps=Math.max(this.peakImpactDeltaVMps,report);
+              continue;
+            }
+            load.lastReport=report;
+            if(cause) pendingCause=cause;
+          }
+        }
+        if(increment===undefined&&custom&&(deltaV<1.5||actor.state.elapsedS-(this.lastContactAt.get(key)??-Infinity)<.2))continue;
+        const totalled = increment!==undefined?pendingCause:applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {
           const trunk = this.trees.trunkOf(other) ?? this.land.treeOf(other);
-          this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);
+          this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, report);
           const counterpart = owners.get(other);
           const incoming = counterpart ? this.preStepVelocity.get(counterpart.body.handle) : undefined;
           const atFault = !!before && side !== 'bottom' && droveIntoContact(before, incoming, worldForce);
-          this.lastImpact = { atFault, deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
+          this.lastImpact = { atFault, deltaVMps: report, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
           if (trunk) { this.treeImpactCount++; this.lastImpact.tree = { x: trunk.x, y: trunk.y, z: trunk.z, speciesIndex: trunk.speciesIndex }; }
         }
       }
     });
+    for(const [key,hit] of this.wallHits){
+      if(!hit.load.ready(this.state.elapsedS))continue;
+      this.wallHits.delete(key);
+      const dv=hit.load.sum;
+      if(dv<1.5)continue;
+      const skin=this.skins.get(hit.surface),run=Math.hypot(hit.n.x,hit.n.z);
+      if(run<.1)continue;
+      const normal={x:hit.n.x/run,y:0,z:hit.n.z/run};
+      const material=skin?cladding(skin.parts,skin.anchor,hit.p,normal):undefined;
+      if(material)breach({...hit.p,nx:normal.x,nz:normal.z,dv},material);
+      strikeWall(hit.p,normal,dv,material);
+    }
     this.events.drainCollisionEvents(() => { /* drained every step; damage uses actual contact impulses */ });
+    for(const [key,load] of this.loads)if(this.state.elapsedS-load.time>.1)this.loads.delete(key);
     for (const [key, time] of this.lastContactAt) if (this.state.elapsedS - time > 2) this.lastContactAt.delete(key);
   }
 
   dispose(): void {
+    for(const stop of this.buildingCleanup.values())stop();
+    this.buildingCleanup.clear();clearWalls();
     if (this.disposed) return;
-    this.events.free(); this.world.free(); this.trees.dispose(); this.land.dispose(); this.disposed = true; this.playerBody = null;
-    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
+    this.events.free(); this.trees.dispose(); this.land.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
+    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.walls.clear();this.debris.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
+}
+
+type Unit={body:RigidBody;length:number;mass:number;springs:number[]};
+function product(a:Rotation,b:Rotation):Rotation{
+ return {x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
+  z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z};
+}
+/** The vehicle reference stays at the combination midpoint for route and
+ * obstacle queries. Only the tractor mass sits forward of that reference.
+ * Trailer origins are at their own centres of mass. */
+class TrailerTrain {
+ readonly units:Unit[]=[];
+ readonly nose:number;
+ readonly share:number;
+ readonly base:number;
+ private readonly def;
+ private readonly ray=new RAPIER.Ray({x:0,y:0,z:0},{x:0,y:-1,z:0});
+ constructor(private world:World,private tractor:RigidBody,private state:VehicleState,
+   sizes:readonly number[],colliders:Collider[]){
+  const def=this.def=getVehicleDefinition(state.definitionId);
+  this.nose=(def.lengthM-sizes[0])/2;
+  this.base=sizes[0]*.61;
+  this.share=sizes[0]/def.lengthM;
+  const mass=def.massKg*this.share,h=def.heightM,w=def.widthM,l=sizes[0];
+  tractor.setAdditionalMassProperties(mass,{x:0,y:0,z:this.nose},
+   {x:mass*(h*h+l*l)/12,y:mass*(w*w+l*l)/12,z:mass*(h*h+w*w)/12},{x:0,y:0,z:0,w:1},true);
+  colliders[0].setTranslationWrtParent({x:0,y:h*.585-def.cogHeightM,z:this.nose});
+  let prior=tractor,tail=this.nose-l/2;
+  for(let i=1;i<sizes.length;i++){
+   const length=sizes[i],mass=def.massKg*length/def.lengthM;
+   const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true).setAngularDamping(.32)
+    .setAdditionalMassProperties(mass,{x:0,y:0,z:0},{x:mass*(h*h+length*length)/12,y:mass*(w*w+length*length)/12,z:mass*(w*w+h*h)/12},{x:0,y:0,z:0,w:1}));
+   world.removeCollider(colliders[i],false);
+   colliders[i]=world.createCollider(RAPIER.ColliderDesc.roundCuboid(w*.49-.08,h*.405-.08,length*.5-.09,.08)
+    .setTranslation(0,h*.585-def.cogHeightM,0).setMass(0).setFriction(.36).setCollisionGroups(CAR_GROUPS)
+    .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(mass*3),body);
+   body.recomputeMassPropertiesFromColliders();
+   const joint=world.createImpulseJoint(RAPIER.JointData.spherical({x:0,y:0,z:tail},{x:0,y:0,z:length/2}),prior,body,true);
+   joint.setContactsEnabled(false);
+   this.units.push({body,mass,length,springs:[0,0,0,0]});
+   prior=body;tail=-length/2;
+  }
+ }
+ place(){
+  const t=this.tractor,q=t.rotation(),s=this.state,a=s.trailerPoses;
+  let pivot=add(t.translation(),rotate(q,{x:0,y:0,z:this.nose*2-this.def.lengthM/2}));
+  for(let i=0;i<this.units.length;i++){
+   const {body,length}=this.units[i],k=i*17,angle=(s.hitches?.[2*i+2]??0)/2;
+   const saved=a&&a.length===this.units.length*17;
+   const turn=product(q,saved?{x:a[k+3],y:a[k+4],z:a[k+5],w:a[k+6]}:{x:0,y:Math.sin(angle),z:0,w:Math.cos(angle)});
+   const reach=rotate(turn,{x:0,y:0,z:length/2}),at=sub(pivot,reach);
+   body.setEnabled(true);body.setTranslation(at,true);body.setRotation(turn,true);
+   if(saved)body.setLinvel({x:a[k+7],y:a[k+8],z:a[k+9]},true);
+   const rate=t.angvel();
+   const yaw=s.hitches?.[i*2+3]??rate.y;
+   body.setAngvel(saved?{x:a[k+10],y:a[k+11],z:a[k+12]}:{x:rate.x,y:yaw,z:rate.z},true);
+   if(!saved){
+     // A coasting trailer follows the preceding coupling, not the
+     // tractor's angular velocity extrapolated over the full train.
+     const parent=i?this.units[i-1].body:t;
+     const speed=parent.velocityAtPoint(pivot);
+     body.setLinvel(sub(speed,cross(body.angvel(),reach)),true);
+   }
+   pivot=sub(at,reach);
+  }
+ }
+ suspend(input:VehicleInput,grip:number){
+  const d=this.def;
+  for(const u of this.units){
+   const b=u.body,p=b.translation(),q=b.rotation(),up=rotate(q,{x:0,y:1,z:0}),forward=rotate(q,{x:0,y:0,z:1});
+   b.resetForces(true);b.resetTorques(true);
+   this.ray.dir=scale(up,-1);
+   for(let i=0;i<4;i++){
+    const z=-u.length/2+(d.lengthM<15?(i<2?3.32:2.44):(i<2?2.39:1.14));
+    const start=this.ray.origin=add(p,rotate(q,{x:(i%2?1:-1)*d.widthM*.41,y:.32,z}));
+    const rest=d.cogHeightM+.32;
+    const hit=this.world.castRayAndGetNormal(this.ray,rest+.26,true,undefined,WHEEL_RAY_GROUPS,undefined,b,
+      c=>!c.parent()?.isDynamic());
+    u.springs[i]=-.26;
+    if(!hit||dot(hit.normal,up)<.25)continue;
+    const travel=u.springs[i]=Math.min(.26,rest-hit.timeOfImpact);
+    const at=add(start,scale(this.ray.dir,hit.timeOfImpact)),v=b.velocityAtPoint(at);
+    // Each bogie carries its share of the static load. The hitch takes
+    // the remaining tongue weight, including that from the next unit.
+    const load=u.mass*.25*Math.max(0,Math.min(38,6.6+travel*115-dot(v,hit.normal)*14));
+    const f=tangent(forward,hit.normal),right=cross(hit.normal,f);
+    const brake=input.handbrake||this.state.destroyed?1:input.brake;
+    const fx=-u.mass*dot(v,right)*1.65,fz=-u.mass*Math.max(-2.2,Math.min(2.2,dot(v,f)*2))*brake;
+    const factor=Math.min(1,load*grip/Math.max(.001,Math.hypot(fx,fz)));
+    b.addForceAtPoint(add(scale(hit.normal,load),add(scale(right,fx*factor),scale(f,fz*factor))),at,true);
+   }
+  }
+ }
+ capture(){
+  const s=this.state,t=this.tractor,p=t.translation(),inv=inverse(t.rotation()),n=this.units.length;
+  const a=s.trailerPoses?.length===n*17?s.trailerPoses:(s.trailerPoses=new Array(n*17).fill(0));
+  const joints=s.hitches?.length===2*n+2?s.hitches:(s.hitches=new Array(2*n+2).fill(0));
+  joints[0]=0;joints[1]=s.yawRate;
+  for(let i=0;i<n;i++){
+   const u=this.units[i],b=u.body,k=i*17,r=product(inv,b.rotation()),local=rotate(inv,sub(b.translation(),p)),v=b.linvel(),w=b.angvel();
+   a[k]=local.x;a[k+1]=local.y;a[k+2]=local.z;
+   a[k+3]=r.x;a[k+4]=r.y;a[k+5]=r.z;a[k+6]=r.w;
+   a[k+7]=v.x;a[k+8]=v.y;a[k+9]=v.z;a[k+10]=w.x;a[k+11]=w.y;a[k+12]=w.z;
+   for(let j=0;j<4;j++)a[k+13+j]=u.springs[j];
+   joints[2*i+2]=Math.atan2(2*(r.w*r.y+r.x*r.z),1-2*(r.x*r.x+r.y*r.y));
+   joints[2*i+3]=w.y;
+  }
+ }
 }
