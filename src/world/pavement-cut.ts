@@ -19,7 +19,7 @@ function intersect(poly:Vertex[],plane:Plane,keep:boolean){
 }
 // Subtract convex prisms bounded by pavement triangles and a thin band
 // around their actual sloping planes. Preserve UVs and grade on cut edges.
-export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{input:Uint8Array;output:number[]}):TileSurface{
+export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{input:Uint8Array;output:number[]},union=false):TileSurface{
   if(!source.indices.length)return source;
   const grid=new Map<number,Plane[][]>();
   function cells(t:Vertex[],visit:(key:number)=>void){
@@ -27,7 +27,8 @@ export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{in
     for(let x=Math.min(...xs);x<=Math.max(...xs);x++)
       for(let z=Math.min(...zs);z<=Math.max(...zs);z++)visit(x*65536+z);
   }
-  for(const m of hosts)for(let i=0;i<m.indices.length;i+=3){
+  const rank=new Map<Plane[],number>();
+  for(const m of union?[...hosts,source]:hosts)for(let i=0;i<m.indices.length;i+=3){
     const t=[0,1,2].map(k=>vertex(m,m.indices[i+k])),[a,b,c]=t;
     const area=edge(a,b)(c);
     if(Math.abs(area)<1e-7)continue;
@@ -35,6 +36,7 @@ export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{in
     const above=(p:Vertex)=>p[1]-(planes[0](p)*c[1]+planes[1](p)*a[1]+planes[2](p)*b[1])/area;
     const clip:Plane[]=planes.map(f=>p=>f(p)*Math.sign(area));
     clip.push(p=>(water?1000:band)-above(p),p=>band+above(p));
+    if(m===source)rank.set(clip,i);
     cells(t,key=>{let entries=grid.get(key);if(!entries)grid.set(key,entries=[]);entries.push(clip);});
   }
   const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
@@ -54,6 +56,7 @@ export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{in
     cells(tri,key=>grid.get(key)?.forEach(c=>candidates.add(c)));
     let pieces=[tri];
     for(const planes of candidates){
+      if((rank.get(planes)??-1)>=i)continue;
       if(!pieces.length)break;
       const next:Vertex[][]=[];
       for(const poly of pieces){
@@ -71,9 +74,16 @@ export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{in
       }
       pieces=next;
     }
-    for(const poly of pieces)for(let k=2;k<poly.length;k++){
+    for(const poly of pieces){
+      // Centre fans keep every boundary segment, even collinear lane constraints.
+      if(union&&poly.length>3){
+        const centre=poly[0].map((_,j)=>poly.reduce((a,b)=>a+b[j],0)/poly.length) as Vertex;
+        poly.push(poly[0]);poly.unshift(centre);
+      }
+      for(let k=2;k<poly.length;k++){
       if(Math.abs(edge(poly[0],poly[k-1])(poly[k]))<1e-7)continue;
       emit(poly[0]);emit(poly[k-1]);emit(poly[k]);
+      }
     }
   }
   return {positions:Float32Array.from(positions),indices:Uint32Array.from(indices),uvs};

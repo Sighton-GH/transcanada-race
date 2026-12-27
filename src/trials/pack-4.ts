@@ -1,4 +1,5 @@
 export const choices = {
+  junction:{default:'now',now:'Trim highway contacts only',a:'Union lane faces with constrained boundaries',b:'Rank and weld contacts',c:'Subdivide junction approaches before welding'},
   water:{default:'now',now:'Terrain corners',a:'Adaptive outline grid',b:'Distance ribbons for narrow channels and polygon fills',c:'Insert bank vertices before terrain clipping'},
 } as const;
 export function selectPack4(query:string){
