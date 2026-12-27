@@ -286,15 +286,22 @@ export class GameRenderer {
   return this.desiredTier===this.autoTier||this.levels.request(this.desiredDetail,true)
  }
  lowDetail=false
+ private rehearsalTier?:number
+ private profileCache?:{tier:number;quality:Settings['quality'];distance:number;profile:ReturnType<typeof profileFor>}
  private activeProfile(settings:Settings=this.settings){
-  const tier=trials.auto==='a'&&this.plannedTier>=0?this.autoTier:this.adaptive.tier
-  return atRenderDistance(settings.quality==='Auto'?autoProfile(tier):profileFor(settings.quality),settings.renderDistanceM);}
+  const tier=this.rehearsalTier??(trials.auto==='a'&&this.plannedTier>=0?this.autoTier:this.adaptive.tier)
+  const {quality,renderDistanceM:distance}=settings,cached=this.profileCache
+  if(cached&&cached.tier===tier&&cached.quality===quality&&cached.distance===distance)return cached.profile
+  const profile=atRenderDistance(quality==='Auto'?autoProfile(tier):profileFor(quality),distance)
+  this.profileCache={tier,quality,distance,profile}
+  return profile
+ }
  /** How far the land and road are drawn now: the road is loaded ahead to match. */
  get viewDistanceM():number{return this.activeProfile().viewDistance;}
  /** Share of the traffic this graphics level is meant to carry. */
  get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(trials.auto==='a'?this.autoTier:this.adaptive.tier));}
  /** `driving`: Auto changes its level in the middle of a drive, which must not hold the game up. */
- setQuality(settings:Settings,driving=false,rehearsal?:number){this.settings=settings;this.autoTier=rehearsal??this.adaptive.tier;const profile=rehearsal===undefined?this.activeProfile(settings):atRenderDistance(autoProfile(rehearsal),settings.renderDistanceM);this.lowDetail=profile.detail<=1;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();
+ setQuality(settings:Settings,driving=false,rehearsal?:number){this.settings=settings;this.rehearsalTier=rehearsal;this.autoTier=rehearsal??this.adaptive.tier;const profile=this.activeProfile(settings);this.lowDetail=profile.detail<=1;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();
   if(driving)this.reshapeCarsLater(profile.detail);else this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);this.roadScenes.setDetail(profile.detail<2?0:profile.detail<4?1:2);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);this.atmosphere.setQuality(profile);this.waterPicture.setQuality(profile.detail,this.atmosphere.farPicture);this.post.setLevel(profile.post,profile.samples,profile.detail);this.applyScale(scale);
