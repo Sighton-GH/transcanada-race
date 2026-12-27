@@ -128,6 +128,13 @@ export function roadsideStops(
               if (!clear) continue;
               occupied.push({ a: u, b: v, length, width });
               out.begin(x - anchor.x, z - anchor.z, true);
+              if(site.kind==='scale'||site.kind==='rest'){
+                const corners=([[-1,-1],[1,-1],[1,1],[-1,1]] as const).map(([a,b])=>{
+                  const p=local(u+a*length/2,v+b*width/2);
+                  return [p.x-anchor.x,(height(p.x,p.z)??y)+.045,p.z-anchor.z] as const;
+                });
+                out.face(corners,[95,94,91]);
+              }
               draw(
                 (along, across, up, len, wide, high, rgb, face = FACE.plain, gable = 0) => {
                   const p = local(u + along, v + across);
@@ -263,6 +270,14 @@ function truck(box: Box, axle: Axle, twin = false) {
  * same clearance applies to parked cars, lamp posts, trees and scatter. */
 export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']) {
   const strips: ((x: number, z: number) => boolean)[] = [];
+  for(const site of SITES){
+    const ring=site.ring.map(([lat,lon,height])=>route.frame.toLocal({lat,lon,height}));
+    const {cx,cz,ux,uz,halfLengthM,halfWidthM}=footprintShape(ring);
+    const margin=site.kind==='scale'?8:3,r=Math.hypot(halfLengthM+margin,halfWidthM+margin);
+    if(cx+r<bounds.x0||cx-r>bounds.x1||cz+r<bounds.z0||cz-r>bounds.z1)continue;
+    strips.push((x,z)=>Math.abs((x-cx)*ux+(z-cz)*uz)<halfLengthM+margin&&
+      Math.abs((z-cz)*ux-(x-cx)*uz)<halfWidthM+margin);
+  }
   for (const [id, points] of Object.entries(LANES)) {
     const first = points[0]!;
     const start = route.frame.toLocal({ lat: first[0]!, lon: first[1]!, height: first[2]! });

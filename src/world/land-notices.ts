@@ -1,4 +1,5 @@
 import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
+export const summitArches=[[-1.35,2.05,5.4,0],[1.95,1.18,3.45,.8]] as const;
 
 /** © OpenStreetMap contributors, ODbL 1.0. OSM map API nodes and way 30689315.
  * Positions are surveyed map points. Heights for frame projection, architectural
@@ -37,7 +38,7 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
     const { x, y, z } = at,
       X = x + anchor.x,
       Z = z + anchor.z,
-      radius = kind === 'washroom' ? 2.6 : kind === 'summit' ? 2.3 : 1.65;
+      radius = kind === 'washroom' ? 2.6 : kind === 'summit' ? 4.1 : 1.65;
     if (
       input.use.waterWithin(X, Z, radius) ||
       input.built(X, Z) ||
@@ -114,10 +115,15 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
         box(s * 0.92, 1.45, 2.18, 1, 0.08, 0.21, [202, 219, 214]);
       }
     } else if (kind === 'summit') {
-      box(0, 0, 0, 4, 1.7, 0.4, stone);
-      for (let j = -2; j <= 2; j++) box(j * 0.72, 0, 0.4, 0.7, 1.02, 3.1 - Math.abs(j) * 0.64, stone);
-      box(0, 0.535, 1.12, 1.45, 0.09, 1.15, [74, 71, 51]);
-      for (let i = 0; i < 5; i++) box(0, 0.59, 1.31 + i * 0.17, 1 - i * 0.06, 0.02, 0.035, [188, 158, 91]);
+      // Two freestanding curved ribs. Local a runs across the road-facing elevation.
+      for(const [centre,span,rise,depth] of summitArches){
+        const at=(t:number)=>{
+          const a=centre+span*Math.cos(t), b=depth+.3*Math.sin(t);
+          return {x:x+a*d.z+b*d.x,y:y-.22+(rise+.22)*Math.sin(t),z:z-a*d.x+b*d.z};
+        };
+        for(let j=0;j<24;j++)out.line(at(Math.PI*j/24),at(Math.PI*(j+1)/24),.43,stone);
+        for(const sign of [-1,1])box(centre+sign*span,depth,0,.9,1.3,.38,stone);
+      }
     } else if (kind === 'garden') {
       out.drum(x, y, z, 1.42, 0.44, stone, [70, 104, 55], 0, 12, -0.3);
       box(0, 0, 0.43, 0.72, 0.44, 1.08, stone);
