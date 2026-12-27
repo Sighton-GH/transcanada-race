@@ -1,3 +1,4 @@
+import {Snowbanks} from './snowbanks';
 import {BladeOrder} from './blade-order';
 /**
  * The unmown grass beside the road: tufts, seed heads, weeds and flowers on upright cards, grown a stretch at a time
@@ -118,8 +119,11 @@ const across=(list:readonly number[],from:number,to:number,u:number)=>list[from]
 const patchAt=(x:number,z:number)=>.75+.35*Math.sin(x*.21+z*.13)*Math.sin(z*.17-x*.09);
 const hash=(a:number,b:number,c:number)=>{let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1274126177);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0);};
 export class Verge {
+ readonly banks:Snowbanks;
+ snowDepth=0;
  readonly material:StandardMaterial;readonly bladeMaterial:StandardMaterial;private bladesAt:{x:number;z:number}|null=null;private bladesBuilt=0;private readonly clump=clumpShape();private readonly tiles=new Map<string,Strips>();private detail=0;private look:SceneryLook='summer';private at:{x:number;z:number}|null=null;private readonly sheets:Texture[]=[];private built=0;
  constructor(private readonly scene:Scene,private readonly parent:TransformNode,private readonly state:ForestState){
+  this.banks=new Snowbanks(parent);
   const plain=(name:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.White();m.specularColor=Color3.Black();m.backFaceCulling=false;m.transparencyMode=Material.MATERIAL_OPAQUE;return m;};
   new ForestPlugin(this.material=plain('verge-grass'),'verge',state);smoothEdges(this.material,state);new ForestPlugin(this.bladeMaterial=plain('verge-blades'),'blade',state);
  }
@@ -147,10 +151,11 @@ export class Verge {
   this.removeTile(id);const rows=points.length/(VERGE_STRIPS*VERGE_COLUMNS*3);if(!Number.isInteger(rows)||rows<2)return;
   const bounds={left:Infinity,right:-Infinity,bottom:Infinity,top:-Infinity};
   const centres=stripCentres(points,rows,CHUNK_ROWS,bounds),bladeCentres=stripCentres(points,rows,BLADE_ROWS,bounds);
+  this.banks.invalidate();
   this.tiles.set(id,{points,rows,ground,straw:landRegion({lon:ground.lon,lat:ground.lat,heightM}).straw,centres,bladeCentres,bounds,chunks:new Map(),blades:new Map()});this.at=this.bladesAt=null;
  }
  private clear(t:Strips):void{clearStretches(t.chunks);clearStretches(t.blades);}
- removeTile(id:string):void{const t=this.tiles.get(id);if(!t)return;this.clear(t);this.tiles.delete(id);}
+ removeTile(id:string):void{const t=this.tiles.get(id);if(!t)return;this.clear(t);this.tiles.delete(id);this.banks.invalidate();}
  setDetail(detail:number):void{
   const next=Math.min(VERGE_LEVELS.length-1,Math.max(0,Math.round(detail)));if(next===this.detail)return;this.detail=next;this.state.vergeReachM=VERGE_LEVELS[next]!.reachM;this.state.bladeReachM=BLADE_LEVELS[next]!.reachM;for(const t of this.tiles.values())this.clear(t);this.at=this.bladesAt=null;
   if(VERGE_LEVELS[next]!.reachM>0&&!this.sheets.length){
@@ -161,8 +166,10 @@ export class Verge {
  setLook(look:SceneryLook):void{if(look===this.look)return;this.look=look;for(const t of this.tiles.values())this.clear(t);this.at=this.bladesAt=null;}
  /** Grows what came near and drops what fell behind; at most a few stretches a frame. `x`,`z`: the camera in the route's frame. */
  update(x:number,z:number):void{
+  if(this.snowDepth>.15||this.banks.mesh.isEnabled())this.banks.update(this.tiles.values(),x,z,this.snowDepth,this.detail);
+  const {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;
   this.followLand();this.updateBlades(x,z);
-  const {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
+  if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
   const near=(reachM+32)**2,far=(reachM+66)**2,missing:{t:Strips;i:number;d:number}[]=[];
   for(const t of this.tiles.values()){
    if(!withinReach(t.bounds,x,z,reachM+66)){if(t.chunks.size)clearStretches(t.chunks);continue;}
@@ -294,5 +301,5 @@ export class Verge {
   mesh.setIndices(Uint16Array.of(0,1,2,0,2,3));mesh.overridenInstanceCount=n;
   mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max),mesh.computeWorldMatrix(true)));mesh.metadata=this.grownOn(x0,y0,z0);this.built+=n;mesh.onDisposeObservable.addOnce(()=>{this.built-=n;});return mesh;
  }
- dispose():void{for(const id of [...this.tiles.keys()])this.removeTile(id);for(const t of this.sheets)t.dispose();this.material.dispose();this.bladeMaterial.dispose();}
+ dispose():void{this.banks.mesh.dispose();for(const id of [...this.tiles.keys()])this.removeTile(id);for(const t of this.sheets)t.dispose();this.material.dispose();this.bladeMaterial.dispose();}
 }
