@@ -1,3 +1,4 @@
+import {damageZones} from '../render/damage-shape';
 import type {FacadeMesh} from "../world/facade-mesh";
 import {cladding} from "../world/roadside-damage";
 import {cableForce} from '../ai/incident';
@@ -386,7 +387,51 @@ export class PhysicsWorld {
   }
 
   /** Explicit paused relocation only; release the player before removing its road. */
+  private readonly fragments=new Map<number,RigidBody>();
+  private moveFragments():void {
+    const state=this.state,d=state.damage;
+    if(!d.loose&&!this.fragments.size&&d.structure<.61&&d.body<.53)return;
+    const def=getVehicleDefinition(state.definitionId),q=this.body.rotation(),zones=damageZones(d);
+    for(let i=0;i<6;i++){
+      const wheel=i<4,k=i*7,side=wheel?(i%2?1:-1):(i===4?1:-1);
+      const hit=wheel?Math.min(d.wheels[WHEEL_IDS[i]],d.structure*1.4):i===4?zones.front:zones.rear;
+      let body=this.fragments.get(i);
+      if(hit<.86){
+        if(body){this.world.removeRigidBody(body);this.fragments.delete(i);}
+        d.loose?.fill(0,k,k+7);
+        continue;
+      }
+      const a=d.loose??=Array(42).fill(0);
+      if(!body){
+        const saved=Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])>.5;
+        const p=saved?sub({x:a[k],y:a[k+1],z:a[k+2]},this.origin):add(this.body.translation(),rotate(q,{
+          x:wheel?side*(def.widthM*.5+.19):0,y:def.wheelRadiusM-def.cogHeightM+.1,
+          z:wheel?(i<2?1:-1)*def.wheelbaseM*.5:side*(def.lengthM*.5+.22)}));
+        if(Math.hypot(p.x,p.z)>600)continue;
+        body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z)
+          .setRotation(saved?{x:a[k+3],y:a[k+4],z:a[k+5],w:a[k+6]}:q).setCcdEnabled(true).setAngularDamping(.45));
+        const shape=wheel?RAPIER.ColliderDesc.cylinder(.115,def.wheelRadiusM)
+          .setRotation({x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2}):RAPIER.ColliderDesc.cuboid(def.widthM*.46,.12,.105);
+        this.world.createCollider(shape.setMass(wheel?19:9).setCollisionGroups(0x0040ffff).setFriction(.7).setRestitution(.18),body);
+        if(saved)body.sleep();
+        else{
+          body.setLinvel(add(this.body.velocityAtPoint(p),rotate(q,{x:wheel?side*2:0,y:1.6,z:wheel?0:side*2})),true);
+          body.setAngvel(rotate(q,{x:wheel?state.speedMps/def.wheelRadiusM:3,y:side,z:side*2}),true);
+        }
+        this.fragments.set(i,body);
+      }
+      const p=body.translation(),r=body.rotation();
+      if(Math.hypot(p.x,p.z)>600||p.y<this.body.translation().y-100){
+        this.world.removeRigidBody(body);this.fragments.delete(i);continue;
+      }
+      a[k]=p.x+this.origin.x;a[k+1]=p.y+this.origin.y;a[k+2]=p.z+this.origin.z;
+      a[k+3]=r.x;a[k+4]=r.y;a[k+5]=r.z;a[k+6]=r.w;
+    }
+  }
+
   releaseVehicle(): void {
+    for(const body of this.fragments.values())this.world.removeRigidBody(body);
+    this.fragments.clear();
     this.assertLive();
     if (!this.playerBody) return;
     this.world.removeRigidBody(this.playerBody); this.bodyRevision++;
@@ -630,6 +675,7 @@ export class PhysicsWorld {
     // A car resting on its roof or side is put back on the road by the game, not written off.
     if (this.rolledOverS > 2) { this.playerRolledOver = true; this.rolledOverS = 0; }
     this.syncState();
+    if(trials.shape!=="now")this.moveFragments();
     for (const actor of this.agents.values()) {
       if (actor.coasting) continue;
       const actorUp = rotate(actor.body.rotation(), { x: 0, y: 1, z: 0 });

@@ -125,6 +125,8 @@ export interface VehicleInput {
 }
 export interface DamageState {
   dents?: number[];
+  /** World position and orientation for four wheels and two bumpers. */
+  loose?: number[];
   /** Fraction of durability used. Absent in legacy saves. */
   loss?: number;
   structure: number;

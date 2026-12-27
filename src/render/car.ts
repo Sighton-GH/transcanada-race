@@ -158,8 +158,25 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const torn:TornShapes={front:tornShapes(kit,shape,'front',frame),rear:tornShapes(kit,shape,'rear',frame)};
  const bumpers=(['front','rear'] as const).map(end=>new LooseBumper(scene,root,end,torn[end],(mesh,part)=>{mesh.material=part==='bumper'?paint:dark;meshes.push(mesh);}));
  const released=new Float64Array(6).fill(-1);
+ const attached=wheels.map(w=>w.steer.position.clone());
+ const inverseCar=new Quaternion(),fragment=new Quaternion(),offset=new Vector3();
+ let vehicle:VehicleState;
  const release=(part:TransformNode,index:number,amount:number,clock:number,side:number)=>{
    if(amount<.86){if(released[index]>=0&&index<4)part.setEnabled(true);released[index]=-1;return;}
+   const a=vehicle.damage.loose,k=index*7;
+   if(a&&Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])>.5){
+     released[index]=clock;
+     const p=vehicle.position,r=vehicle.rotation;
+     offset.set(a[k]-p.x,a[k+1]-p.y,a[k+2]-p.z);
+     part.setEnabled(offset.lengthSquared()<360000);
+     if(r)inverseCar.set(-r.x,-r.y,-r.z,r.w);
+     else Quaternion.RotationYawPitchRollToRef(-vehicle.heading,0,0,inverseCar);
+     offset.rotateByQuaternionToRef(inverseCar,part.position);
+     fragment.set(a[k+3],a[k+4],a[k+5],a[k+6]);
+     inverseCar.multiplyToRef(fragment,part.rotationQuaternion??=new Quaternion());
+     if(index<4)wheels[index].spin.rotation.x=0;
+     return;
+   }
    if(released[index]<0)released[index]=clock;
    const t=Math.max(0,clock-released[index]);
    part.setEnabled(t<1.6);
@@ -190,6 +207,12 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   for(const {side,open} of fillers)open.position.copyFrom(carFiller(def,side,damage).position);
   for(const bumper of bumpers)bumper.pose(zones,frame);};
  const update=(state:VehicleState,brake=false,reducedMotion=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
+  vehicle=state;
+  for(let i=0;i<6;i++)if(released[i]>=0){
+    const node=i<4?wheels[i].steer:bumpers[i-4].pivot;
+    node.rotationQuaternion=null;
+    if(i<4)node.position.copyFrom(attached[i]);
+  }
   poseWheels(def,wheels,state);
   if(trials.shape!=='now'){
     for(let i=0;i<Math.min(4,wheels.length);i++){
