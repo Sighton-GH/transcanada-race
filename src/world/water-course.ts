@@ -49,6 +49,7 @@ export function courseAt(id:string){
       }
       i=end;
     }
+    if(trials.rivers==="b")network(segments.map(([,a,b])=>[a,b]));
     segments.forEach(([kind,a,b])=>{
       const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
       const reach={kind,a,dx,dz,length,dh:b.height-a.height,dw:b.width-a.width};
