@@ -1,3 +1,5 @@
+import {createRig} from './road-rigs';
+import {isRig} from '../vehicles/traffic-rigs';
 import {bindDriver,driverNodes} from './driver-motion';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
@@ -32,6 +34,7 @@ const SHELLS=['#dce2e1','#862f28','#267294','#ae913e','#454b52'],COATS=['#2b3a4a
  */
 export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=0,level=5):CarVisual{
  if(!def.bodyStyle||def.bodyStyle==='hypercar')throw new Error('An ordinary body definition is required');
+ if(isRig(def.id)||def.id==='traffic-bike')return createRig(scene,def,level);
  if(def.bodyStyle==='motorcycle')return createMotorcycleVisual(scene,def,level);
  const root=new TransformNode(def.id+'-rig',scene),simple=level<2,kit=new CarKit(scene,root,def.cogHeightM,simple?0:1),{meshes}=kit,mat=kit.material.bind(kit),chosen=roadModels(def)[model]??roadModels(def)[0]!;
  const coat=(m:PBRMaterial,strength:number,rough:number)=>{m.clearCoat.isEnabled=true;m.clearCoat.intensity=strength;m.clearCoat.roughness=rough;return m;};

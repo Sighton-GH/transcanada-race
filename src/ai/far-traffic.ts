@@ -108,8 +108,22 @@ const LOOK_S = .2, BRAKE = 6;
 const SIDE_SHARE = .25, SWING = .16;
 export class Coaster {
   private lateralM = 0;
-  private readonly heightM: number;
-  private readonly tilt: Rotation;
+  private heightM: number;
+  private tilt: Rotation;
+  private rollLeft = 0;
+  private liftLeft = 0;
+  /** Bring distant cars onto the installed surface before the suspension takes
+   * over. The simplified route profile can differ from the streamed road. */
+  followDeck(state: VehicleState, surface: (x: number, z: number, y: number) => number | undefined): void {
+    const { x, y, z } = state.position, def = getVehicleDefinition(state.definitionId);
+    const h = y - def.cogHeightM, dx = Math.cos(state.heading) * def.trackM / 2, dz = -Math.sin(state.heading) * def.trackM / 2;
+    const a = surface(x - dx, z - dz, h), b = surface(x + dx, z + dz, h);
+    if (a === undefined || b === undefined || Math.abs(b - a) > .18 * def.trackM) return;
+    const q = this.tilt;
+    const roll = Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.z * q.z + q.x * q.x));
+    this.rollLeft = Math.atan((b - a) / def.trackM) - roll;
+    this.liftLeft = (a + b) / 2 - h;
+  }
   private accelerationMps2 = 0;
   private sideMps = 0;
   private stretchM: number;
@@ -143,6 +157,13 @@ export class Coaster {
     this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction / this.stretchM, 0, this.route.length);
     const at = easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
     this.stretchM = this.stretch(at);
+    if (Math.abs(this.rollLeft) > 1e-6) {
+      const roll = clamp(this.rollLeft, -.07 * dt, .07 * dt);
+      this.tilt = times(this.tilt, { x: 0, y: 0, z: Math.sin(roll / 2), w: Math.cos(roll / 2) });
+      this.rollLeft -= roll;
+    }
+    const lift = clamp(this.liftLeft, -.5 * dt, .5 * dt);
+    this.heightM += lift; this.liftLeft -= lift;
     const old = state.heading, turned = times({ x: 0, y: Math.sin(yaw), z: 0, w: Math.cos(yaw) }, times(this.roadAt(at), this.tilt)), q = turned;
     state.position = { x: at.x + cos * this.lateralM, y: at.y + levelBeside(this.route, this.progressM, this.lateralM, at.heading, at.width, this.direction) + this.heightM, z: at.z - sin * this.lateralM };
     state.rotation = q; state.heading = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
@@ -154,7 +175,28 @@ export class Coaster {
     const pull = Math.max(0, .5 * 1.225 * def.dragAreaM2 * v * v + def.massKg * (GRAVITY * (.012 + at.grade * this.direction) + this.accelerationMps2)), burnt = Math.min(state.fuelL, (pull * v / .91 / .32 / 34_000_000 + .00055) * dt);
     state.fuelL -= burnt; state.fuelUsedL += burnt;
     for (const wheel of Object.values(state.wheels)) { wheel.angularSpeedRad = spin; wheel.angleRad = (wheel.angleRad + spin * dt) % (Math.PI * 2); wheel.slipRatio = 0; wheel.slipAngleRad = 0; }
-    state.steeringAngleRad = 0; state.distanceM += v * dt; state.elapsedS += dt;
+    state.steeringAngleRad = def.lengthM > 12 || def.id==='traffic-bike'
+      ? clamp(Math.atan(at.bend * this.direction * def.wheelbaseM),-def.maxSteerRad,def.maxSteerRad) : 0; state.distanceM += v * dt; state.elapsedS += dt;
     return this.progressM;
   }
+}
+
+/** The bend preview reads two bearings six metres farther on at each step.
+ * Use half-metre stations for this speed estimate only. The steering target,
+ * grade, tyre contact and obstacle checks still use the exact position.
+ * Keep each direction separate and evict old stations on long drives. */
+const previewRoads = new WeakMap<WorldRoute, [RouteSample[], RouteSample[]]>();
+export function trafficPreview(route: WorldRoute, direction: 1 | -1) {
+  let pair = previewRoads.get(route);
+  if (!pair) {
+    pair = [[], []];
+    previewRoads.set(route, pair);
+  }
+  const samples = pair[direction === 1 ? 0 : 1];
+  return (s: number) => {
+    const station = Math.round(s * 2), slot = station & 16383;
+    const point = samples[slot];
+    if (point && point.chainage === station / 2) return point;
+    return samples[slot] = trafficRoad(route, station / 2, direction);
+  };
 }

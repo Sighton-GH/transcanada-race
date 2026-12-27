@@ -50,7 +50,7 @@ import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
 import { ferryBasin } from '../world/ferry-terminal';
 import { edgeAprons } from '../world/edge-aprons';
-import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
+import { boundsAlong, stopOpenings, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
@@ -406,6 +406,7 @@ function joinSurfaces(a: { positions: Float32Array; indices: Uint32Array; uvs: r
 /** Where the highway's own verge and guardrail give way to a ramp or side road near a tile. */
 function roadsideOpenings(route: WorldRoute, plans: ReturnType<typeof interchangePlans>, interval: readonly [number, number]): ((chainage: number, side: 0 | 1) => boolean) | undefined {
   const modelled = plans.length ? rampOpeningAt(route, plans) : undefined, spans = linkOpenings(route, interval[0] - 300, interval[1] + 300);
+  spans.push(...stopOpenings(route, boundsAlong(route, interval, 500)));
   return spans.length ? (chainage, side) => (modelled?.(chainage, side) ?? false) || spans.some(s => s.side === side && chainage >= s.fromM && chainage <= s.toM) : modelled;
 }
 

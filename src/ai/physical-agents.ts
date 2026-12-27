@@ -10,7 +10,7 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
-import { Coaster, crossesOver, levelBeside, needsPhysics, noWayAcross, trafficProjection, trafficRoad, twoWayGraph } from './far-traffic';
+import { Coaster, crossesOver, levelBeside, needsPhysics, noWayAcross, trafficProjection, trafficPreview, trafficRoad, twoWayGraph } from './far-traffic';
 import type { NearCar } from './far-traffic';
 import { BEHIND_M, drawingApart, leavingSpeedMps, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -208,12 +208,22 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   };
   const brakeAcceleration = Math.max(1.1, GRAVITY * grip * (plan.brakeGripFraction ?? .36));
   let target = Math.max(0, Math.min(plan.targetSpeedMps, plan.topSpeedMps ?? def.stockTopSpeedMps));
+  // Wheel power against rolling and climbing resistance. Use the same cap on
+  // coasting trucks and physical ones. A downhill never raises the speed limit.
+  if (def.id.startsWith('traffic-') && (def.bodyStyle === 'truck' || def.lengthM > 10)) {
+    const grade = Math.max(0, direction * (here.grade + next.grade) / 2);
+    target = Math.min(target, .82 * def.peakPowerW / (def.massKg * 9.81 * (.014 + grade)));
+  }
   let maxCurvature = Math.abs(pursuitCurvature);
   // Preview curvature over the actual stopping distance; a bend beyond the steering lookahead still requires braking.
   const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, Math.max(45, plan.previewMaxM ?? 220));
+  const bends = def.id.startsWith('traffic-') && !path && plan.sagLimitG === undefined && plan.crestLimitG === undefined
+    ? trafficPreview(route, direction) : undefined;
   for (let distance = 0; distance <= preview; distance += 6) {
     const s = clamp(plan.progressM + direction * distance, 0, plan.endM);
-    const a = trafficRoad(route, clamp(s - 5, 0, plan.endM), direction), b = trafficRoad(route, clamp(s + 5, 0, plan.endM), direction);
+    const cached = s >= 5.25 && s <= plan.endM - 5.25 && bends;
+    const a = cached ? cached(s - 5) : trafficRoad(route, clamp(s - 5, 0, plan.endM), direction);
+    const b = cached ? cached(s + 5) : trafficRoad(route, clamp(s + 5, 0, plan.endM), direction);
     const signed = path ? path.curvatureAt(s) : angle(b.heading - a.heading) / Math.max(.1, Math.abs(b.chainage - a.chainage));
     const curvature = Math.abs(signed);
     maxCurvature = Math.max(maxCurvature, curvature);
@@ -700,9 +710,13 @@ export class PhysicalAgentCoordinator {
       const coaster = this.coasters.get(binding.id);
       if (coaster) {
         const other = binding.other!;
-        coaster.look(binding.vehicle, context.elapsedS, Math.min(other.maxAccelerationMps2 ?? 1.5, 2.5), () => routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
+        coaster.look(binding.vehicle, context.elapsedS, Math.min(other.maxAccelerationMps2 ?? 1.5, 2.5), () => {
+          if (other.kind === 'civilian' && Math.abs(binding.progressM - playerProjection.chainage) < 900)
+            coaster.followDeck(binding.vehicle, (x, z, y) => this.physics.roadHeightAt(x, z, y));
+          return routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
           direction: binding.direction, targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
-          cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles: obstacles.filter(item => item.id !== binding.id) }).targetSpeedMps);
+          cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles: obstacles.filter(item => item.id !== binding.id) }).targetSpeedMps;
+        });
         continue;
       }
       if (!this.physical.has(binding.id)) { this.baselines.set(binding.id, this.pose(binding.vehicle, binding.progressM)); continue; }

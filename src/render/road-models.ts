@@ -1,3 +1,4 @@
+import {isRig} from '../vehicles/traffic-rigs';
 import {BASE_DESIGN,type CarDesign,type Line} from './car-design';
 import type {VehicleDefinition} from '../vehicles/types';
 
@@ -85,9 +86,13 @@ export function roadModels(def:VehicleDefinition):readonly RoadModel[]{
  if(def.id==='police-interceptor')return PURSUIT;if(def.id==='police-electric')return ELECTRIC;if(def.emergencyRole==='police')return POLICE;
  return def.bodyStyle==='estate'?ESTATES:def.bodyStyle==='van'?VANS:def.bodyStyle==='truck'?TRUCKS:SEDANS;
 }
-/** Which model one vehicle is, from its name alone: the same in a replay, after a load and on every computer. */
-export function roadModelOf(def:VehicleDefinition,id:string):number{
+/** Which model one vehicle is, from its name and the drive’s season: the same in a replay, after a load and on every computer. */
+export function roadModelOf(def:VehicleDefinition,id:string,season?:string):number{
+ if(isRig(def.id)||def.id==='traffic-bike')return 0;
  const models=roadModels(def);if(models.length<2)return 0;
  let h=2166136261;for(let i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),16777619);h^=h>>>15;h=Math.imul(h,2246822519);h^=h>>>13;
- let pick=(h>>>0)/4294967296*models.reduce((sum,m)=>sum+m.share,0);for(let i=0;i<models.length;i++){pick-=models[i]!.share;if(pick<0)return i;}return 0;
+ // Full-length combinations now have their own registered dimensions. Keep
+ // legacy template indices addressable for existing tools and saved fixtures.
+ const weight=(m:RoadModel)=>season&&m.id.startsWith('semi-')?0:m.share*((m.id==='camper'||m.id==='motorhome')?(season==='summer'?1.75:season==='winter'?.25:1):1);
+ let pick=(h>>>0)/4294967296*models.reduce((sum,m)=>sum+weight(m),0);for(let i=0;i<models.length;i++){pick-=weight(models[i]!);if(pick<0)return i;}return 0;
 }

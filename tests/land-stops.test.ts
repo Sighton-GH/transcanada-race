@@ -1,0 +1,66 @@
+import { stopOpenings } from '../src/app/tile-land';
+import { raceWorld } from './support/ground-tiles';
+import { expect, it } from 'vitest';
+import { LocalFrame } from '../src/world/geodesy';
+import { LANES, SITES } from '../src/world/land-sites';
+import { roadsideStops } from '../src/world/land-stops';
+import { ThingBuilder } from '../src/world/land-things';
+import { LandUse } from '../src/world/land-use';
+
+it('fits the mapped lots on a level test surface, respecting excluded pavement and water', () => {
+  const use = new LandUse(new Map());
+  for (const site of SITES) {
+    const [lat, lon, height] = site.ring[0]!;
+    const frame = new LocalFrame({ lat: lat!, lon: lon!, height: height! });
+    const run = (wet: boolean, paved: boolean) => {
+      const out = new ThingBuilder(),
+        lamps: number[] = [];
+      use.waterWithin = () => wet;
+      roadsideStops(
+        { frame },
+        {
+          anchor: { x: 0, y: 0, z: 0 },
+          bounds: { x0: -1, x1: 1, z0: -1, z1: 1 },
+          use,
+          sampler: { sampleHeight: () => 0, sample: () => undefined },
+          built: () => false,
+          beyondVerge: () => 30,
+          clearing: (x, z) => (paved ? null : { x, z }),
+        },
+        out,
+        lamps,
+      );
+      expect(out.standing.length).toBe(0);
+      return out.finish();
+    };
+    expect(run(false, false).length, String(site.way)).toBeGreaterThan(0);
+    expect(run(true, false)).toEqual([]);
+    expect(run(false, true)).toEqual([]);
+  }
+});
+
+it('opens only the entry and exit on the mapped side of both highway pullouts', async () => {
+  const { route } = await raceWorld();
+  expect(Object.keys(LANES).length).toBe(SITES.length);
+  for (const site of SITES) expect(LANES[site.way]?.length).toBeGreaterThan(1);
+  const spans = stopOpenings(route, { x0: -Infinity, x1: Infinity, z0: -Infinity, z1: Infinity });
+  expect(spans).toHaveLength(4);
+  for (const [id, side] of [
+    [299549073, 0],
+    [584166717, 1],
+  ] as const) {
+    const line = LANES[id]!;
+    const pair = spans.filter((span) => span.side === side).sort((a, b) => a.fromM - b.fromM);
+    expect(pair).toHaveLength(2);
+    expect(pair[0]!.toM).toBeLessThan(pair[1]!.fromM);
+    for (const [lat, lon, height] of [line[0]!, line.at(-1)!]) {
+      const p = route.frame.toLocal({ lat: lat!, lon: lon!, height: height! });
+      const s = route.project(p.x, p.z).chainage;
+      expect(pair.some(({ fromM, toM }) => Math.abs((fromM + toM) / 2 - s) < 90)).toBe(true);
+    }
+    for (const { fromM, toM } of pair) {
+      expect(toM - fromM).toBeLessThan(40);
+      for (let s = fromM; s <= toM; s++) expect(['bridge', 'tunnel']).not.toContain(route.sample(s).structure);
+    }
+  }
+}, 90000);
