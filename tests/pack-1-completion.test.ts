@@ -42,3 +42,22 @@ it('serializes encoder jobs and falls back if a worker fails',async()=>{
   expect((await second)?.byteLength).toBe(10)
  }finally{vi.unstubAllGlobals()}
 })
+
+import {BundleGroups} from '../src/render/grouped-bundles'
+import type {Mesh} from '@babylonjs/core/Meshes/mesh'
+it('bridges interleaved tiles while respecting dynamic draw barriers',()=>{
+ const draws:number[]=[]
+ const device={createRenderBundleEncoder(_options:object){return {draw(n:number){draws.push(n)},finish(){return {}}}}}
+ const list={_listLength:1,_list:[{bundles:[] as object[]}],run(_pass:object){},close(){}}
+ const groups=new BundleGroups(device,list,false)
+ function make(tile:string,n:number){
+  const m={isWorldMatrixFrozen:true,_draw(){const enc=device.createRenderBundleEncoder({colorFormats:['rgba8unorm']});enc.draw(n);return enc.finish()}}
+  groups.track(m as unknown as Mesh,tile);return m._draw()
+ }
+ const barrier={},batch=[make('A',1),make('B',2),make('A',3),barrier,make('A',4)]
+ draws.length=0;list._list[0].bundles=batch;list.run({})
+ expect(draws).toEqual([1,2,3])
+ expect(batch.length).toBe(3)
+ expect(batch[1]).toBe(barrier)
+ groups.dispose()
+})
