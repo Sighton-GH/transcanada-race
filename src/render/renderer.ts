@@ -1,7 +1,7 @@
 import {uploadPartitions} from './upload-pool'
 import {bundleStats} from './grouped-bundles'
 import {LampPose} from './lamp-pose'
-import {LevelPreparation} from './level-preparation'
+import {LevelPreparation,rehearsalOrder} from './level-preparation'
 import {trials} from '../trials/pack-1'
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
 import {roomShare} from '../world/land-hours';
@@ -277,8 +277,8 @@ export class GameRenderer {
   if(trials.auto==='now')return true
   if(this.plannedTier!==this.autoTier){
    this.plannedTier=this.autoTier
-   this.levels.request(autoProfile(this.autoTier-1).detail)
-   this.levels.request(autoProfile(this.autoTier+1).detail)
+   if(this.autoTier>this.adaptive.bestTier)this.levels.request(autoProfile(this.autoTier-1).detail)
+   if(this.autoTier+1<AUTO_TIERS.length)this.levels.request(autoProfile(this.autoTier+1).detail)
   }
   if(this.desiredTier!==this.adaptive.tier){
    this.desiredTier=this.adaptive.tier;this.desiredDetail=autoProfile(this.desiredTier).detail
@@ -385,15 +385,34 @@ export class GameRenderer {
    if(trials.auto==='a'&&this.settings.quality==='Auto'&&this.mode!=='menu'){
     const start=this.adaptive.tier
     try{
-     for(const tier of [start+1,start-1]){
-      if(!AUTO_TIERS[tier])continue
+     const order=rehearsalOrder(start,this.adaptive.bestTier,AUTO_TIERS,this.engine.getCaps().maxTextureSize)
+     for(const tier of order){
+      if(tier<start&&this.memoryWatch.short(performance.now()/1000))continue
       await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
       assertLive()
       this.setQuality(this.settings,false,tier)
-      this.drawFrame()
-      await this.scene.whenReadyAsync(true)
-      assertLive()
-      drawLoadedMaterials(this.scene.meshes,()=>this.drawFrame())
+      const profile=AUTO_TIERS[tier]!,detail=profile.detail,verge=this.world.forest.verge
+      const cleanup:(()=>void)[]=[]
+      try{
+       const blade=prepareVerge(this.scene,verge,detail)
+       if(blade)cleanup.push(()=>blade.dispose())
+       const cards=prepareVergeCards(this.scene,verge,detail)
+       if(cards)cleanup.push(()=>cards.dispose())
+       const glass=trafficGlassSample(this.scene)
+       if(glass)cleanup.push(()=>glass.dispose())
+       cleanup.push(prepareFarTerrain(this.scene,this.atmosphere.farTerrain))
+       cleanup.push(rehearseGround(this.scene,profile.farView?this.atmosphere.farTerrain.occluderMaterial:undefined))
+       const draw=()=>drawLoadedMaterials(this.scene.meshes,()=>this.drawFrame())
+       draw()
+       await this.scene.whenReadyAsync(true)
+       assertLive()
+       draw()
+       if(this.player.mirrorSurfaces?.length){
+        const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root)
+        this.drawCockpitPasses(mirrors,profile.mirrorSize)
+        this.preparedPasses.delete(mirrors)
+       }
+      }finally{for(let i=cleanup.length-1;i>=0;i--)cleanup[i]!()}
      }
     }finally{
      if(!this.disposed){this.setQuality(this.settings);this.applyVisualUpdates(restoredActorBudget);this.post.resetHistory()}
