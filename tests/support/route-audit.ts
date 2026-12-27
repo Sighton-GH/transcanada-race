@@ -33,6 +33,9 @@ export async function auditRoute(from: number, to: number): Promise<RouteAudit> 
     hint = (tile.interval[0] + tile.interval[1]) / 2; const { x: ax, y: ay, z: az } = tile.anchor, ground0 = tile.ground;
     for (const part of ground0?.things?.parts ?? []) {
       const { positions: p, colours: c, normals: n, coords, indices } = part;
+      // Where lines end: one that stands on the end of another, as a cable on the pipe it comes out of, does not float.
+      const ends = new Map<string, number>(), endAt = (v: number) => [0, 1, 2].map(i => Math.round(p[v * 3 + i]! * 50)).join();
+      for (let t = 0; t + 2 < indices.length; t += 3) { const v = indices[t]!; if (c[v * 4 + 3] === FACE.line && coords[v * 4] === -1 && indices[t + 1] === v + 1 && indices[t + 2] === v + 2) for (const at of [endAt(v), endAt(v + 2)]) ends.set(at, (ends.get(at) ?? 0) + 1); }
       for (let t = 0; t + 2 < indices.length; t += 3) {
         const [a, b, d] = [indices[t]!, indices[t + 1]!, indices[t + 2]!], kind = c[a * 4 + 3]!, colour = `${c[a * 4]},${c[a * 4 + 1]},${c[a * 4 + 2]}`;
         if (kind === FACE.track || kind === FACE.lamp) continue;
@@ -43,7 +46,8 @@ export async function auditRoute(from: number, to: number): Promise<RouteAudit> 
           if (up) {
             things++; const foot = Math.min(y0, y1), high = Math.abs(y1 - y0), name = colour === WOOD ? 'pole' : colour === POST ? 'fence post' : colour === STEEL ? 'pylon' : colour === LAMP ? high > 11 ? 'highway lamp' : 'street lamp' : 'post';
             if (inTheWay(x0, foot, z0, high) !== undefined) report(`${name} on the pavement`, x0, z0, `${high.toFixed(1)} m high`, 4);
-            const y = ground.sample(x0, z0, foot - 30, foot + high)?.height; if (y !== undefined && colour !== STEEL) { if (foot - y > .6) report(`${name} floats`, x0, z0, `${(foot - y).toFixed(1)} m over the ground`); else if (y - foot > 1.8) report(`${name} is buried`, x0, z0, `${(y - foot).toFixed(1)} m deep`); }
+            // A leaning one, such as a guy wire, has its foot beside its top.
+            const [fx, fz] = y1 < y0 ? [x1, z1] : [x0, z0], carried = ends.get(endAt(y1 < y0 ? d : a))! > 1, y = ground.sample(fx, fz, foot - 30, foot + high)?.height; if (y !== undefined && colour !== STEEL && !carried) { if (foot - y > .6) report(`${name} floats`, x0, z0, `${(foot - y).toFixed(1)} m over the ground`); else if (y - foot > 1.8) report(`${name} is buried`, x0, z0, `${(y - foot).toFixed(1)} m deep`); }
           } else { const m = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let k = 0; k <= m; k++) { const x = x0 + (x1 - x0) * k / m, y = y0 + (y1 - y0) * k / m, z = z0 + (z1 - z0) * k / m; if (inTheWay(x, y, z, 0) !== undefined) { report('wire or rail across the pavement', x, z, `colour ${colour}`); break; } } }
           continue;
         }

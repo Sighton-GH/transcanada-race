@@ -15,7 +15,8 @@ Lines are planned whole now (`src/world/line-plan.ts`). Poles grow or get one mo
 ground, last poles have a guy wire, and about twenty spans of 18,700 go under the ground at a deck or a wide junction.
 A wooden pole breaks when a car hits it from about 50 km/h, and its wires go down with it on both sides, into the next
 tile too (`hangWires`, `src/world/roadside-damage.ts`). `tests/line-ends.test.ts` follows every wire on every section
-that the route lists; `tests/line-wires.test.ts` holds the single cases. Not seen on a real graphics card.
+that the route lists; `tests/line-wires.test.ts` holds the single cases. Poles, lamps and fence panels that a car knocks
+over lie down whole now; they were pressed flat before and could not be seen from the side (`bend`, same file). Not seen on a real graphics card.
 
 ## Vancouver to Hope on its real line, and a road of its own for the other direction (G02, G03)
 
