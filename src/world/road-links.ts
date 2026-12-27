@@ -892,6 +892,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (!moved) break;
     }
   }
+  const moved = new Set<LinkPlan>();
   // A one-way loop can return to its own first cross-section. The
   // spatial index intentionally returns only one hit per road, so walk
   // its remote segments directly and match their grade across the overlap.
@@ -908,6 +909,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
         // The next junction already shares this road's original grade.
         // Return to it before either edge touches the joining pavement.
         let reach = 45;
+        moved.add(loop);
         for (const r of rows) {
           const d = Math.abs(r.u - tip.u);
           if (d <= ROW_M || d >= reach) continue;
@@ -924,21 +926,23 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       }
     }
   }
-  // A road can have been raised or lowered after the ones that begin or end on it were laid: those come along, and run out to their own height.
   for (const plan of links) {
-    if (plan.spec.kind === 'path' || plan.spec.kind === 'rail') continue;
-    const hosts = links.filter(h => h !== plan && (h.spec.id === plan.spec.startsOn || h.spec.id === plan.spec.endsOn)), off = (row: LinkRow) => {
-      const o = (row.left + row.right) / 2, hit = index.at(row.x + row.nx * o, row.z + row.nz * o, .1, plan).find(h => hosts.includes(h.plan)); return hit && !row.beside ? Math.abs(hit.y - .025 - row.y - row.tilt * o) : 0;
-    };
-    if (hosts.length && Math.max(off(plan.rows[0]!), off(plan.rows.at(-1)!)) > .1) meet(route, plan, index, hosts);
-    // The last row before a steep road's edge is as high as that edge: a straight line from below it would end in a ledge.
-    for (const [id, first, step] of [[plan.spec.startsOn, 0, 1], [plan.spec.endsOn, plan.rows.length - 1, -1]] as const) {
-      const host = hosts.find(h => h.spec.id === id), { rows } = plan; if (!host || plan.spec.meets) continue;
-      const middle = (r: LinkRow) => (r.left + r.right) / 2, on = (r: LinkRow) => index.at(r.x + r.nx * middle(r), r.z + r.nz * middle(r), .1, plan).some(h => h.plan === host);
-      let k = first; while (rows[k] && on(rows[k]!)) k += step;
+    if (plan.spec.kind === 'path' || plan.spec.kind === 'rail' || plan.spec.meets) continue;
+    const { rows } = plan, middle = (r: LinkRow) => (r.left + r.right) / 2, over = (r: LinkRow, margin: number) => index.at(r.x + r.nx * middle(r), r.z + r.nz * middle(r), margin, plan);
+    for (const [id, first, step] of [[plan.spec.startsOn, 0, 1], [plan.spec.endsOn, rows.length - 1, -1]] as const) {
+      const host = links.find(h => h !== plan && h.spec.id === id); if (!host) continue;
+      // A roundabout can have been levelled after the ramps that begin or end on it were laid: those come along, and run out to their own height.
+      const end = rows[first]!, lies = over(end, .1).find(h => h.plan === host);
+      if (moved.has(host) && lies && Math.abs(lies.y - .025 - end.y - end.tilt * middle(end)) > .25) meet(route, plan, index, [host]);
+      // A straight line from below up to a steep road's edge ends in a ledge: the last row before it is as high as that edge, but no higher than the row on it.
+      let k = first; while (rows[k] && over(rows[k]!, .1).some(h => h.plan === host)) k += step;
       const row = rows[k]; if (k === first || !row || row.beside || row.bridge) continue;
-      const o = middle(row), edge = index.near(row.x + row.nx * o, row.z + row.nz * o, ROW_M).find(h => h.plan === host), dy = edge ? edge.y - .025 - row.y - row.tilt * o : 0; if (Math.abs(dy) < .2 || Math.abs(dy) > 1) continue;
-      for (let i = k; rows[i] && !rows[i]!.beside && !rows[i]!.bridge; i += step) { const share = 1 - smooth(Math.abs(rows[i]!.u - row.u) / 40); if (share <= 0) break; rows[i]!.y += dy * share; }
+      const o = middle(row), edge = index.near(row.x + row.nx * o, row.z + row.nz * o, ROW_M).find(h => h.plan === host), on = rows[k - step]!, dy = edge ? Math.min(edge.y - .025, on.y + on.tilt * middle(on)) - row.y - row.tilt * o : 0; if (dy < .38 || dy > 1) continue;
+      // Only on pavement of its own: another road on the way has been levelled with it already. One that begins or ends on it follows.
+      const follows = (g: LinkPlan) => (g.spec.startsOn === plan.spec.id || g.spec.endsOn === plan.spec.id) && links.indexOf(g) > links.indexOf(plan);
+      let reach = 0; for (let i = k; rows[i] && !rows[i]!.beside && !rows[i]!.bridge && over(rows[i]!, .3).every(h => h.plan === host || follows(h.plan)); i += step) reach = Math.abs(rows[i]!.u - row.u);
+      reach = Math.min(40, reach); if (reach < 25) continue;
+      for (let i = k; rows[i]; i += step) { const share = 1 - smooth(Math.abs(rows[i]!.u - row.u) / reach); if (share <= 0) break; rows[i]!.y += dy * share; }
     }
   }
   // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below.

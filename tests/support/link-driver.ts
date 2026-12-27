@@ -11,7 +11,7 @@ export const model = getVehicleDefinition('atlas-v16');
 export function linkPath(route: WorldRoute, link: LinkPlan): P3[] {
   const points: P3[] = [], { spec } = link;
   const main = (from: number, toward: number, side: 1 | -1) => Array.from({ length: 50 }, (_, i): P3 => { const s = Math.max(0, Math.min(route.length, from + toward * i * 2)), f = frameAt(route, s), e = highwaySide(route, s, side), lane = e.line - side * 1.85;
-    if (side > 0 || !route.undivided || !route.hasOppositeCarriageway(s)) return [f.x + f.nx * lane, e.height, f.z + f.nz * lane];
+    if (side > 0 || !route.hasOppositeCarriageway(s) || route.dividedShare(s) >= 1) return [f.x + f.nx * lane, e.height, f.z + f.nz * lane];
     // Where a two-way road opens into two, the other direction's lane drifts out to its own road, whose inside is the higher one.
     const d = -1.85 + (lane + 1.85) * route.dividedShare(s);
     return [f.x + f.nx * d, e.height + OPPOSITE_CROSSFALL * Math.max(0, d - e.paved), f.z + f.nz * d]; });
