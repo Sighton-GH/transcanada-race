@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 import {frameSupports,postBends} from '../world/roadside-damage';
 import { fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
 import { changedTrees, falls, type Fall, type BreakableTree } from '../world/tree-fall';
@@ -79,10 +80,20 @@ export class TreeColliderField {
   constructor(private readonly world: World, private readonly origin: Readonly<Vec3>, readonly radiusM = 180, readonly refreshM = 20) {}
 
   /** Trunks of one streamed tile (replaces an earlier list for the same tile). */
+  private savedFalls=new Map<string,Map<number,Fall>>();
   addTile(id: string, trunks: readonly SolidTrunk[]): void {
     this.removeTile(id);
     const list = trunks.filter(t => [t.x, t.y, t.z, t.radiusM, t.heightM].every(Number.isFinite) && t.radiusM > 0 && t.heightM > 0);
     this.tiles.set(id, list);
+    const saved=this.savedFalls.get(id);
+    if(saved)for(const [i,f] of saved){
+      const t=list[i];if(!t)continue;
+      this.down.set(t,f);
+      if(postBends.has(t)){
+        for(const other of frameSupports.get(t)??[t])this.broken.add(other);
+        postBends.get(t)?.(f);
+      }else falls.set(t.source??t,f);
+    }
     for (const trunk of list) {
       const key = cellKey(Math.floor(trunk.x / CELL_M), Math.floor(trunk.z / CELL_M));
       const cell = this.cells.get(key);
@@ -97,6 +108,14 @@ export class TreeColliderField {
     if (!list) return;
     this.tiles.delete(id);
     const gone = new Set(list);
+    if(trials.props!=='now'){
+      const saved=new Map<number,Fall>();
+      for(let i=0;i<list.length;i++){
+        const t=list[i],f=this.down.get(t);if(!f)continue;
+        saved.set(i,f);this.down.delete(t);falls.delete(t.source??t);
+      }
+      this.savedFalls.set(id,saved);
+    }
     for (const trunk of list) {
       const key = cellKey(Math.floor(trunk.x / CELL_M), Math.floor(trunk.z / CELL_M));
       const cell = this.cells.get(key);

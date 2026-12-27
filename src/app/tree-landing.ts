@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 import {frameSupports,postBends} from '../world/roadside-damage';
 import {applyCollision,getVehicleDefinition,type Vec3,type VehicleState} from '../vehicles';
 import type {SolidTrunk} from './tree-colliders';
@@ -77,10 +78,19 @@ export function fell(car:VehicleState,body:RigidBody,tree:SolidTrunk){
   return {tree,fall,deltaVMps:speed-left,harmMps};
 }
 /** One step of a fall. False once the trunk lies still. */
+const angular=new WeakMap<Fall,number>();
+export function hingeSpeed(angle:number,omega:number,length:number,dt:number){
+ return Math.max(0,omega+dt*(14.715*Math.sin(angle)/Math.max(.4,length)-.24*omega));
+}
 export function fallOn(tree:SolidTrunk,f:Fall,dt:number,ground?:Ground){
   const rest=f.rest??=ground?restingAngle(tree,f,ground):Math.PI/2;
   if(f.angle>=rest)return false;
-  changedTrees();f.seconds+=dt;f.angle=rest*Math.min(1,f.seconds/Math.sqrt((tree.fullHeightM??tree.heightM)/9.81))**1.65;
+  changedTrees();f.seconds+=dt;
+  if(trials.props==='c'){
+    const speed=hingeSpeed(f.angle,angular.get(f)??.76,tree.fullHeightM??tree.heightM,dt);
+    angular.set(f,speed);f.angle=Math.min(rest,f.angle+speed*dt);return true;
+  }
+  f.angle=rest*Math.min(1,f.seconds/Math.sqrt((tree.fullHeightM??tree.heightM)/9.81))**1.65;
   return true;
 }
 /** Lays the trunk's cylinder along the ground. */

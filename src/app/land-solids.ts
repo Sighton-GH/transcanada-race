@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 /**
  * Makes the land beside the road solid near the cars (src/world/solid-land.ts): fixed cylinders and boxes from a pool,
  * switched on around the player and, closer, around the other vehicles, and switched off behind them. A tile arrives with
@@ -28,6 +29,7 @@ interface Solid { /** In the route's frame. */ readonly at: Vec3; readonly halfH
 export interface LandSolidStats { readonly tiles: number; readonly active: number; readonly peakActive: number; readonly created: number; readonly refreshes: number }
 
 export class LandSolidField {
+  private savedFalls=new Map<string,Map<number,Fall>>();
   private readonly tiles = new Map<string, Tile>();
   private readonly active = new Map<number, { solid: Solid; collider: Collider }>();
   private readonly trees = new Map<number, SolidTrunk>();
@@ -49,12 +51,27 @@ export class LandSolidField {
   addTile(id: string, forest: Float32Array | undefined, land: SolidLand): void {
     this.removeTile(id); const trees = forest ?? new Float32Array(0);
     this.tiles.set(id, { number: this.nextTile++, forest: trees, forestCount: Math.floor(trees.length / TREE_STRIDE), land }); this.centre = null;
+    const records=this.savedFalls.get(id);
+    if(records){
+      const tile=this.tiles.get(id)!;
+      for(const [i,fall] of records){
+        const tree=this.read(tile,i)?.tree;if(!tree)continue;
+        this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
+        const list=i<tile.forestCount?tile.forest:tile.land.close;
+        let map=landFalls.get(list);if(!map)landFalls.set(list,map=new Map());
+        map.set(i<tile.forestCount?i:i-tile.forestCount,fall);
+      }
+      changedTrees();
+    }
   }
   removeTile(id: string): void {
     const tile = this.tiles.get(id); if (!tile) return;
     this.tiles.delete(id); this.centre = null;
     for (const key of [...this.active.keys()]) if (Math.floor(key / TILE) === tile.number) this.release(key);
-    for (const [key, tree] of this.felled) if (Math.floor(key / TILE) === tile.number) { this.felled.delete(key); this.down.delete(tree); }
+    for (const [key, tree] of this.felled) if (Math.floor(key / TILE) === tile.number) { if(trials.props!=='now'){
+      let records=this.savedFalls.get(id);if(!records)this.savedFalls.set(id,records=new Map());
+      records.set(key%TILE,this.down.get(tree)!);
+    } this.felled.delete(key); this.down.delete(tree); }
     const forestChanged = landFalls.delete(tile.forest);
     if (landFalls.delete(tile.land.close) || forestChanged) changedTrees();
   }
