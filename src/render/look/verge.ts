@@ -45,11 +45,21 @@ const likeLand=(out:number)=>LIKE_LAND[0]+(LIKE_LAND[1]-LIKE_LAND[0])*Math.min(1
 /** Weeds and flowers stand up from all sides from this level of detail, on so many cards. */
 const PLANTS_FROM_DETAIL=3,PLANT_CARDS=3;
 const TILE={green:0,mixed:1,straw:2,weeds:3,daisies:4,lupins:5,clover:6,stalks:7} as const;
+/** Draw a whole stretch from one plant community. A median or a recently cut
+ * verge has no flowering heads. Above the passes the growing season starts later. */
+export function vergeBloom(lon:number,straw:number,look:SceneryLook,patch:number):number{
+ if(look!=='spring'&&look!=='summer')return 0;
+ if(straw>.8)return 0;
+ const spring=look==='spring';
+ const chance=lon < -122.7 ? .12 : lon < -121.25 ? .28 : lon < -119.75 ? .08 :
+  lon < -118.75 ? .31 : lon < -117.12 ? (spring?.08:.23) : (spring?0:.16);
+ return patch<chance?1:0;
+}
 /** Shares of the cards for a place and a season. `straw` is 0 (lush) to 1 (dry grassland). */
-export function vergeMix(straw:number,look:SceneryLook):readonly (readonly [number,number])[]{
+export function vergeMix(straw:number,look:SceneryLook,bloom=1):readonly (readonly [number,number])[]{
  const cold=look==='winter'||look==='christmas',fall=look==='autumn',spring=look==='spring',dry=Math.min(1,Math.max(0,straw+(cold?.45:fall?.15:spring?-.2:0))),wet=1-dry;
- return [[TILE.green,.9*wet*wet+.06*wet],[TILE.mixed,.2*wet*(.2+dry)+.02],[TILE.straw,.9*dry*dry*dry+.01],[TILE.weeds,cold?0:spring?.003:.01],[TILE.stalks,cold||fall?.05:spring?.002+.006*dry:.004+.012*dry],[TILE.clover,cold?0:.2*wet],
-  [TILE.daisies,cold||fall?0:.05*wet*(spring?1.5:1)],[TILE.lupins,cold||fall?0:.035*wet*(spring?2.2:.8)]];
+ return [[TILE.green,.9*wet*wet+.06*wet],[TILE.mixed,.2*wet*(.2+dry)+.02],[TILE.straw,.9*dry*dry*dry+.01],[TILE.weeds,cold?0:.012+.025*dry],[TILE.stalks,cold||fall?.05:spring?.002+.006*dry:.004+.012*dry],[TILE.clover,cold||fall?0:.05*wet*bloom],
+  [TILE.daisies,cold||fall?0:.024*wet*bloom*(spring?1.5:1)],[TILE.lupins,cold||fall?0:.012*wet*bloom*(spring?2.2:.8)]];
 }
 /** One clump, a metre high and lying round its own middle: five points a blade, which the shader bends outward. The same for every clump; each is turned and sized.
  * The list of triangles holds first the blades as one triangle each, for further off, then as three. */
@@ -212,7 +222,7 @@ export class Verge {
    const land=n?[a,b,d,e].map(i=>this.land?.colourAt(p[i]!,p[i+1]!,p[i+2]!)??null):[],[la,lb,ld,le]=land,painted=!!(la&&lb&&ld&&le);
    for(let k=0;k<n;k++){
     const u=rand(),v=rand();if(rand()*most>across(BLADE_SPREAD,lane,next,u))continue;
-    const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v,x=at(0),y=at(1)-.02,z=at(2),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),tall=across(BLADE_TALL,lane,next,u)*patch*(.65+.7*rand());
+    const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v,x=at(0),y=at(1)-.02,z=at(2),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),tall=across(BLADE_TALL,lane,next,u)*(strip===2?.55:1)*patch*(.65+.7*rand());
     // Out on the slope it stands in patches with bare ground between.
     if(patch<.55+.4*(lane-2)/VERGE_COLUMNS*rand()*1.6)continue;
     const shade=.5*(.74+.26*rand()+.14*patch);let red=colour[0],green=colour[1],blue=colour[2],straw=colour[3];
@@ -245,7 +255,9 @@ export class Verge {
  }
  private grownOn(x:number,y:number,z:number):GrownOn{return {spot:[x,y,z],tint:this.land?.colourAt(x,y,z)??null};}
  private grow(t:Strips,index:number):Mesh|null{
-  const chunks=t.centres.length/2/VERGE_STRIPS,strip=Math.floor(index/chunks),first=(index%chunks)*CHUNK_ROWS,{points:p,rows}=t,level=VERGE_LEVELS[this.detail]!,mix=vergeMix(t.straw,this.look),total=mix.reduce((a,m)=>a+m[1],0),spring=this.look==='spring',fall=this.look==='autumn';
+  const chunks=t.centres.length/2/VERGE_STRIPS,strip=Math.floor(index/chunks),first=(index%chunks)*CHUNK_ROWS,{points:p,rows}=t,level=VERGE_LEVELS[this.detail]!,patch=hash(index,strip+11,Math.round(p[0]||1))/4294967296;
+  const bloom=strip===2?0:vergeBloom(t.ground.lon,t.straw,this.look,patch);
+  const mix=vergeMix(t.straw,this.look,bloom),total=mix.reduce((a,m)=>a+m[1],0),spring=this.look==='spring',fall=this.look==='autumn';
   const out:number[]=[],solid=this.detail>=PLANTS_FROM_DETAIL,own=bladeColour(t.straw,this.look),STRIDE=10;let seed=hash(index,strip,Math.round(p[0]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
   for(let r=first;r<Math.min(rows-1,first+CHUNK_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
    const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if([a,b,d,e].some(i=>Number.isNaN(p[i]!)))continue;
@@ -254,7 +266,7 @@ export class Verge {
     const u=rand(),v=rand();if(rand()*most>across(SPREAD,lane,next,u))continue;
     const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v;
     let pick=rand()*total,tile=0;for(const [i,w] of mix){if((pick-=w)<0){tile=i;break;}}
-    const size=(.85+.55*rand())*(.8+.25*Math.min(4,lane)),tall=across(TALL,lane,next,u)*(tile===TILE.clover?.75:1)*(.7+.55*rand()),x=at(0),y=at(1),z=at(2),far=strip===2?0:(c+u)/(VERGE_COLUMNS-1);
+    const size=(.85+.55*rand())*(.8+.25*Math.min(4,lane)),tall=across(TALL,lane,next,u)*(strip===2?.55:1)*(tile===TILE.clover?.75:1)*(.7+.55*rand()),x=at(0),y=at(1),z=at(2),far=strip===2?0:(c+u)/(VERGE_COLUMNS-1);
     if(patchAt(x,z)<.5+.3*far)continue;
     // A weed or a flower is a plant with leaves and stalks all round: three cards through one another, which stay as one walks past. Grass turns its card to the eye.
     const own=rand(),warm=rand(),turn=rand()*Math.PI;for(let card=0;card<(tile>TILE.straw&&solid?PLANT_CARDS:1);card++)out.push(x,y,z,size,tall*size*.95,tile,(own+card*.37)%1,warm,tile>TILE.straw&&solid?2+(turn+card*Math.PI/PLANT_CARDS)%Math.PI:.55,far);

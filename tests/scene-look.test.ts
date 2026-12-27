@@ -18,7 +18,7 @@ import { WINDSCREEN_PARTS } from '../src/render/look/windscreen-rain';
 import { WEATHER_LEVELS, WEATHER_PARTS, WeatherVisual } from '../src/render/weather';
 import { FOREST_LEVELS, treeDress } from '../src/render/look/forest';
 import { shadeOpen } from '../src/render/look/sun-shadows';
-import { VERGE_LEVELS, vergeMix } from '../src/render/look/verge';
+import { VERGE_LEVELS, vergeBloom, vergeMix } from '../src/render/look/verge';
 import { SnowCover } from '../src/render/snow-cover';
 import { snowLineM } from '../src/world/snow-line';
 import { QUALITY } from '../src/render/quality';
@@ -151,6 +151,13 @@ describe('seasons and snow', () => {
     snow.setLook('winter'); expect(snow.amount).toBe(0); snow.setHeight(snowLineM('winter', -117.5), new Vector3(0, 50, 0), 1300, Vector3.Up()); expect(over(50)).toBeGreaterThan(1);
     snow.setHeight(snowLineM('winter', -123), new Vector3(0, 50, 0), 20, Vector3.Up()); expect(over(50)).toBeLessThan(-1); expect(over(1500)).toBeGreaterThan(.5);
     snow.setFallen(.6); expect(snow.amount).toBeCloseTo(.6); snow.setLook('christmas'); expect(snow.amount).toBe(1); snow.setHeight(-Infinity, Vector3.Zero(), 0, Vector3.Up()); expect(plane().every(Number.isFinite)).toBe(true);
+  });
+  it('leaves dry and mown stretches flowerless and delays alpine flowers (G23)', () => {
+    expect(vergeBloom(-120.5, .95, 'summer', 0)).toBe(0);
+    expect(vergeBloom(-116, .4, 'spring', .02)).toBe(0);
+    expect(vergeBloom(-116, .4, 'summer', .02)).toBe(1);
+    expect(vergeBloom(-122, .3, 'summer', .8)).toBe(0);
+    expect(vergeMix(.3, 'spring', 0).filter(([tile]) => [4, 5, 6].includes(tile)).every(([, weight]) => !weight)).toBe(true);
   });
   it('grows green grass on the coast, straw inland, flowers in spring and none in winter', () => {
     const share = (straw: number, look: Parameters<typeof vergeMix>[1], tile: number) => { const mix = vergeMix(straw, look), all = mix.reduce((a, m) => a + m[1], 0); return mix.filter(m => m[0] === tile).reduce((a, m) => a + m[1], 0) / all; };
