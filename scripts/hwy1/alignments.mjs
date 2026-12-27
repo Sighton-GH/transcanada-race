@@ -163,6 +163,38 @@ function rounded(line,{id,sigma}) {
   measure(out);
   return out;
 }
+/** Decks and bores of a line that moved to the other carriageway, a number a station. The map's own tags first.
+ * Where it draws the crossing road or path as the tunnel instead, the package's deck there stays. A covered
+ * stretch holds both directions between shared portals, so it keeps the package's limits. */
+function structures(base,curve) {
+  const kinds=curve.map(p=>p.structure),under=[],south=Math.min(...curve.map(p=>p.lat))-.001,north=Math.max(...curve.map(p=>p.lat))+.001;
+  for(const {tags,points} of ways.values())if((tags.tunnel&&tags.tunnel!=='no'||Number(tags.layer)<0)&&points[0][0]>south&&points[0][0]<north)
+    for(let i=1;i<points.length;i++)under.push([points[i-1],points[i]]);
+  const cross=(a,b,[c,d])=>{
+    const side=(p,q,lat,lon)=>(q.lon-p.lon)*(lat-p.lat)-(q.lat-p.lat)*(lon-p.lon),e={lat:c[0],lon:c[1]},f={lat:d[0],lon:d[1]};
+    return side(a,b,c[0],c[1])*side(a,b,d[0],d[1])<0&&side(e,f,a.lat,a.lon)*side(e,f,b.lat,b.lon)<0;
+  };
+  for(let i=0;i<base.length;i++){
+    const kind=base[i].structure;
+    if(kind==='road')continue;
+    let j=i;while(j+1<base.length&&base[j+1].structure===kind)j++;
+    const code=kind==='tunnel'?2:1;
+    // So do the two great bridges, whose trusses, towers and cables are built from the same limits (src/world/highway-structures.ts).
+    if(code===2||!i||base[j].chainage-base[i].chainage>1000){
+      for(let k=i;k<=j;k++)kinds[k]=code;
+      for(let k=i-1;kinds[k]===code;k--)kinds[k]=0;
+      for(let k=j+1;kinds[k]===code;k++)kinds[k]=0;
+    } else {
+      const lo=Math.max(0,i-2),hi=Math.min(base.length-2,j+1);
+      for(let k=lo;k<=hi;k++)if(!kinds[k]&&!kinds[k+1]&&under.some(u=>cross(curve[k],curve[k+1],u))){
+        for(let n=Math.min(i,k);n<=Math.max(j,k+1);n++)kinds[n]=1;
+        break;
+      }
+    }
+    i=j;
+  }
+  return kinds;
+}
 const patches={};
 for(const [start,end,ids,options={}] of read('scripts/hwy1/alignments.json')){
   const {routeId,joinOffsetM}=HIGHWAY_1_LEGS.legs.findLast(l=>l.joinOffsetM<=start*1000);
@@ -187,6 +219,7 @@ for(const [start,end,ids,options={}] of read('scripts/hwy1/alignments.json')){
   const length=measure(curve);
   console.log(start,end,'length change', (length-len).toFixed(2),'m',((length/len-1)*100).toFixed(3)+'%');
   if(Math.abs(length/len-1)>.017)throw Error('Review stationing at '+start);
+  const kinds=options.abreast&&structures(base,curve);
   const lift=options.abreast?rises(packageGround(root,data.origin),base,curve.map((q,i)=>({...q,chainage:base[i].chainage})),len):undefined;
   const rows=base.map((p,i)=>{
     // Abreast of the old line every station already has its own point on the curve.
@@ -197,7 +230,7 @@ for(const [start,end,ids,options={}] of read('scripts/hwy1/alignments.json')){
     // the NRN span schedule. westbound.mjs surveys each bore separately.
     const km=(joinOffsetM+p.chainage)/1000;
     const shared=km>=882 && km<=935 && (p.structure==='tunnel'||tag.structure===2);
-    const structure=shared ? (p.structure==='tunnel'?2:0) : tag.structure;
+    const structure=shared ? (p.structure==='tunnel'?2:0) : kinds?kinds[i]:tag.structure;
     return [Math.round((q.lat-p.lat)*1e7),Math.round((q.lon-p.lon)*1e7),tag.id,structure,...(lift?[Math.round(lift(p.chainage-from)*1e3)]:[])];
   });
   const list=patches[routeId]??=[];
