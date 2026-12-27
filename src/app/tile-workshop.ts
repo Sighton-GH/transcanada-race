@@ -1,3 +1,4 @@
+import {cacheKey,recall,remember} from './tile-workshop-cache';
 import {Pair} from './tile-workshop-pool';
 import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
@@ -60,7 +61,7 @@ export class TileWorkshop {
   /** Tiles the page prepared itself, by the request that told the worker. */
   private readonly standing = new Map<string, number>();
   readonly counts = { read: 0, prepared: 0, here: 0 };
-  constructor(private readonly port: WorkshopPort, lengthM: number) {
+  constructor(private readonly port: WorkshopPort, private readonly lengthM: number) {
     port.onmessage = event => {
       const reply = event.data;
       if(reply.type==='piece'){
@@ -70,7 +71,7 @@ export class TileWorkshop {
       }
       if(reply.type==='done'&&'surfaces' in reply.tile){
         const list=this.partial.get(reply.id);
-        if(list)reply.tile.surfaces=list.concat(reply.tile.surfaces);
+        if(list)reply.tile.surfaces=list.concat((reply.tile as WorkshopTile).surfaces);
         Object.assign(this.timings,reply.tile.timings);
       }
       if (reply.type === 'ready') { if (this.state === 'opening') this.state = 'ready'; } else if (reply.type === 'broken') this.fail(reply.message);
@@ -102,12 +103,21 @@ export class TileWorkshop {
   }
   /** The tile's finished surfaces, or null to prepare it on the page. Call `release` once when the tile goes. */
   async prepare(tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<(WorkshopTile & { release(): void }) | null> {
+    const key=pack4.tiles==='c'?cacheKey(tileId,this.lengthM,paint):undefined;
+    if(key){
+      const hit=await recall(key);
+      if(hit&&!signal.aborted&&this.ready){
+        this.stand(tileId);
+        return {...hit,release:()=>this.leave(tileId)};
+      }
+    }
     const reply = await this.ask('prepare', tileId, signal, paint).catch((error: unknown) => {
       if (signal.aborted) throw error;
       console.warn(`Tile ${tileId} could not be prepared in the worker; the page prepares it`, error);
       return null;
     });
     if (reply?.type !== 'done') { this.counts.here++; return null; }
+    if(key)void remember(key,reply.tile as WorkshopTile);
     this.counts.prepared++;
     const { id } = reply;
     return { ...(reply.tile as WorkshopTile), release: () => { if (this.state === 'ready') this.port.postMessage({ type: 'release', id }); } };

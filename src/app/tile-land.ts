@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {gradeLots} from '../world/lot-grade';
 import { landmarkViews } from '../world/land-notices';
@@ -70,6 +71,32 @@ export const LAND_REACH_M = 1000;
 export function roadside(route: WorldRoute, fromM: number, toM: number) {
   const stations = Array.from({ length: Math.max(2, Math.ceil((toM - fromM) / 20) + 1) }, (_, k, n = Math.max(2, Math.ceil((toM - fromM) / 20) + 1)) => stationAt(route, fromM + (toM - fromM) * k / (n - 1)));
   const found: Beside = { chainage: 0, lateral: 0, beyond: Infinity };
+  if(pack4.tiles!=='now'&&stations.length<1000){
+    // Each 64 m square keeps all candidates within its diagonal of
+    // the closest centre sample. Triangle inequality excludes the rest.
+    const grid=new Map<number,Uint16Array>(),scratch=new Uint16Array(stations.length);
+    return (x:number,z:number)=>{
+      const i=Math.floor(x/64),j=Math.floor(z/64),key=i*1048576+j;
+      let ids=grid.get(key);
+      if(!ids){
+        const X=i*64+32,Z=j*64+32;
+        let nearest=Infinity,n=0;
+        for(const p of stations)nearest=Math.min(nearest,(p.x-X)**2+(p.z-Z)**2);
+        const limit=(Math.sqrt(nearest)+91)**2;
+        for(let k=0;k<stations.length;k++){
+          const p=stations[k];
+          if((p.x-X)**2+(p.z-Z)**2<=limit)scratch[n++]=k;
+        }
+        ids=scratch.slice(0,n);grid.set(key,ids);
+      }
+      let best=Infinity,at=stations[0];
+      for(let k=0;k<ids.length;k++){
+        const p=stations[ids[k]],d=(p.x-x)**2+(p.z-z)**2;
+        if(d<best){best=d;at=p;}
+      }
+      return besideStation(at,x,z,best,found);
+    };
+  }
   return (x: number, z: number) => {
     let best = Infinity, at = stations[0]!;
     for (const station of stations) { const d = (x - station.x) ** 2 + (z - station.z) ** 2; if (d < best) { best = d; at = station; } }
