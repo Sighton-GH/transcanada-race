@@ -1,3 +1,4 @@
+import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
@@ -77,7 +78,7 @@ import {waterOn} from './look/water';
 import {WaterLevels} from './water-levels';
 /** Extra visuals that ride on a streamed road tile: interchange ramp paint (see src/world/interchanges.ts), and the highway's own pavement to drape the main-line paint on. */
 export interface SurfaceOverlays {paintSurface?:SurfaceMesh;paint?:readonly InterchangePaint[];edgeBreaks?:readonly EdgeBreak[];}
-export interface SurfaceMesh {positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;
+export interface SurfaceMesh {inland?:import("../app/inland-water").Sheet;positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;
  /** Terrain tiles: the roadside trees placed on this tile by the streaming installer, shared with their trunk colliders. */
  trees?:readonly PlacedTree[];
  /** Terrain tiles: the rest of the forest, drawn only (src/render/look/forest-fill.ts, FILL_STRIDE numbers a tree, route frame). */
@@ -176,6 +177,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // the camera cull distant bends instead of submitting the entire highway.
  const unbindScannedMesh=(mesh:Mesh)=>{for(let i=scannedMeshBindings.length-1;i>=0;i--)if(scannedMeshBindings[i]!.mesh===mesh)scannedMeshBindings.splice(i,1);};
  // Retain the source vertex of each corner across atlas pages and spatial splits.
+ const beds=new WeakSet<Float32Array>();
  const signSources=new WeakMap<Mesh,number[]>();
  function installPartitions(name:string,partitions:readonly RenderPartition[],material:PBRMaterial|StandardMaterial,surface?:ScannedSurface,reclaim?:Array<()=>void>){
   return partitions.map(chunk=>{
@@ -185,7 +187,13 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    try{
     data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
     if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
-    data.applyToMesh(mesh);if(chunk.land)mesh.setVerticesData(LAND_ATTRIBUTE,chunk.land,false,3);mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land)waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land);mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
+    data.applyToMesh(mesh);if(chunk.land){
+     // The CPU lookup retains integer section numbers. A quarter step on the GPU
+     // marks real beds without another material, varying or draw-time uniform.
+     const coords=beds.has(chunk.land)?chunk.land.slice():chunk.land;
+     if(coords!==chunk.land)for(let i=2;i<coords.length;i+=3)coords[i]!+=.25;
+     mesh.setVerticesData(LAND_ATTRIBUTE,coords,false,3);
+    }mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land&&!beds.has(chunk.land))waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land,beds.has(chunk.land));mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
    }catch(error){
     if(!reclaim){unbindScannedMesh(mesh);mesh.dispose(false,false);}
     throw error;
@@ -377,7 +385,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   });
  };
  /** The tile worker works out where the ground lies on the ground map; tiles prepared on the page get it here. */
- const onLandMap=(surface:SurfaceMesh,anchor:Readonly<Vec3>|undefined,parts:readonly RenderPartition[]):readonly RenderPartition[]=>surface.land&&land&&anchor?parts.map(part=>part.land?part:{...part,land:landCoordinates(part.positions,anchor,surface.land!)}):parts;
+ const onLandMap=(surface:SurfaceMesh,anchor:Readonly<Vec3>|undefined,parts:readonly RenderPartition[]):readonly RenderPartition[]=>surface.land&&land&&anchor?parts.map(part=>{
+  const coords=part.land??landCoordinates(part.positions,anchor,surface.land!);
+  if(surface.inland)beds.add(coords);
+  return part.land?part:{...part,land:coords};
+ }):parts;
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
  // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
  const still=new Set<Mesh>();
@@ -413,9 +425,22 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      return made;
     });
    }else installed=spatialSurface(`streamed-${kind}-${id}`,surface.positions,surface.indices,uvs,streamedScanned[kind].material,[],streamedScanned[kind],reclaim,onLandMap(surface,anchor,partitions??surface.prepared?.surface??partitionStreamedSurface(kind,surface.positions,surface.indices,uvs)));
+   if(surface.inland){
+    const {positions,indices,flow}=surface.inland,finish=waterSurfaces.clear;
+    const current=flow.slice();
+    // The sheet has no texture UVs. Pack a 0..32 quarter-metre shore
+    // distance above the signed +/- 6 m/s current in 16-unit intervals.
+    for(let i=0;i<current.length;i+=2)current[i]!+=100000+16*surface.inland.shore[i/2]!;
+    for(const mesh of spatialSurface('inland-'+id,positions,indices,current,finish.material,[],finish,reclaim)){
+     if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
+     mesh.useVertexColors=false;
+     waterLevels?.addSheet(mesh);
+    }
+   }
    if(kind==='terrain'&&cards&&surface.cards)for(const part of surface.cards){const mesh=cards.mesh(`land-cards-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});}
    if(kind==='terrain'&&things&&surface.things)for(const part of surface.things.parts){const mesh=things.tilePart(`land-things-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});}
    if(kind==='terrain'&&surface.things?.lamps.length&&anchor){lamps.addStreetLamps(id,{heads:surface.things.lamps,anchor});reclaim.push(()=>lamps.removeStreetLamps(id));}
+   if(kind==='terrain'&&surface.things?.walks?.length&&anchor)reclaim.push(addWalks(scene,surface.things.walks,anchor,surface.things.crossings,surface.things.cycles));
    if(kind==='terrain'&&trains&&animals&&surface.things&&anchor)reclaim.push(trains.add(surface.things.rails,anchor),animals.add(surface.things.animals,anchor));
    if(kind==='terrain'&&streamTrees){
     if(!surface.interval||!anchor)throw new Error('Missing Hope terrain interval or anchor');
@@ -507,7 +532,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
   snowLook=look;
  };
- return {rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
+ return {rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
   signAtlas.flush(warming?Infinity:2);
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z},snow.amount);if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);

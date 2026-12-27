@@ -1,3 +1,4 @@
+import {CarFilm} from './look/car-film';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
@@ -36,7 +37,7 @@ export class CarPalette{
    texture.name=`car-finishes-${sheet}`;texture.gammaSpace=false;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;return[sheet,texture];
   })) as Record<Sheet,RawTexture>;
   const material=(name:string)=>{
-   const m=new PBRMaterial(name,scene);m.albedoColor=Color3.White();m.metallic=1;m.roughness=1;m.albedoTexture=this.textures.albedo;
+   const m=new PBRMaterial(name,scene);m.albedoColor=Color3.White();m.metallic=1;m.roughness=1;m.albedoTexture=this.textures.albedo;new CarFilm(m);
    m.metallicTexture=this.textures.surface;m.useRoughnessFromMetallicTextureAlpha=false;m.useRoughnessFromMetallicTextureGreen=true;m.useMetallnessFromMetallicTextureBlue=true;
    m.emissiveColor=Color3.White();m.emissiveTexture=this.textures.glow;this.textures.glow.level=BRIGHTEST;return m;
   };
@@ -74,6 +75,7 @@ export const GLASS_FROM_OUTSIDE=.49,GLASS_FROM_INSIDE=.05;
 export const ROAD_GLASS_ALPHA=.62;
 /** The canopy glass of the racing cars: dark, see-through and shining. */
 export function dressCarGlass(glass:PBRMaterial):void{
+ new CarFilm(glass,true);
  glass.albedoColor=Color3.FromHexString('#06090b');glass.metallic=0;glass.roughness=.06;
  glass.alpha=GLASS_FROM_OUTSIDE;glass.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;glass.backFaceCulling=false;glass.needDepthPrePass=true;glass.indexOfRefraction=1.48;glass.clearCoat.isEnabled=true;glass.clearCoat.intensity=1;glass.clearCoat.roughness=.03;
 }

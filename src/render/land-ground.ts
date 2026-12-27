@@ -99,6 +99,9 @@ ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,
 landShore=depth;
 landCover*=1.-steep;landMetres=metres;landPixel=perPixel;
 #endif
+if(fract(${at}.z)>.125&&fract(${at}.z)<.375){
+ landColour=mix(landColour,${V3}(.36,.33,.27),landWater);landWater=0.;landShore=-99.;
+}
 // Keep water and pavement colours intact. Rain dulls the green excess in mapped grass.
 ${f}soaked=${state}.w*(1.-max(landWater,landPaved))*smoothstep(.015,.12,landColour.g-landColour.b);
 landColour=mix(landColour,${V3}(dot(landColour,${V3}(.26,.43,.11))),.42*soaked);

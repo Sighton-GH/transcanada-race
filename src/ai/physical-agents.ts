@@ -677,7 +677,7 @@ export class PhysicalAgentCoordinator {
       // Ordinary traffic the player has left behind makes room for what is coming, as soon as it is out of sight.
       const away = separation > this.options.demotionRadiusM || (separation > this.options.visibleRadiusM + 40 || this.farBehind(handle.state.position)) && this.outOfTraffic(binding, context.playerProgressM) || uncovered, atRest = Math.abs(handle.state.speedMps) < .5 && Math.abs(handle.state.lateralSpeedMps) < .5 && Math.abs(handle.state.verticalSpeedMps ?? 0) < .5;
       // The road under it was unloaded, or it left the mapped ground: it would fall for the rest of the drive.
-      const fallen = !settled && handle.state.position.y < trafficRoad(this.route, binding.progressM, binding.direction).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
+      const fallen = handle.sunk || !settled && handle.state.position.y < trafficRoad(this.route, binding.progressM, binding.direction).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
       if (away && (settled || handle.state.destroyed && atRest) || fallen) {
         const preserved = this.physics.removeAgent(id)!; this.coasters.delete(id);
         // A rival that slid off out of sight gets back on the road there, stopped, instead of driving on beside it.

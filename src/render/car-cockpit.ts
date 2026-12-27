@@ -28,17 +28,26 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  kit.grid('binnacle-hood',m.leather,4,14,(u,v)=>{const k=2*u-1;return kit.local(driverX+k*(width/2+.034),top+.086-.020*k**4-.004*v,.545+.115*v);},()=>Vector3.Up());
  kit.grid('binnacle-hood-lining',m.cabin,2,14,(u,v)=>{const k=2*u-1;return kit.local(driverX+k*(width/2+.034),top+.080-.020*k**4-.004*v,.545+.115*v);},()=>Vector3.Down());
  // Air vents: rounded frames with vanes.
- const vents=central?[-.50,.50]:[-wide*.86,.01,wide*.50,wide*.86];
+ const race=central||def.id==='longbow-gt';
+ const vents=race?[-.50,.50]:[-wide*.86,.01,wide*.50,wide*.86];
  for(const x of vents){if(Math.abs(x-driverX)<.23)continue;const y=top-.046-.05*(x/wide)**4,z=.600+.05*(x/wide)**2;kit.box('vent-frame',[.125,.044,.018],[x,y,z],m.trim,{round:.012});kit.box('vent-well',[.112,.031,.010],[x,y,z-.007],m.cabin,{round:.004});for(let i=-1;i<=1;i++)kit.box('vent-vane',[.108,.0022,.010],[x,y+i*.0085,z-.012],m.carbon,{turn:[.35,0,0]});}
  // Middle: a sloping console with a touch pad, two knobs, a start button and a lit strip each side.
  const cx=central?.29:0,cw=central?.13:.20;
- kit.grid('centre-console',m.cabin,10,6,(u,v)=>{const z=.70-1.02*v,y=v<.30?top-.13-(.24*(v/.30)**1.2):.505-.10*((v-.30)/.70)**2,x=(2*u-1),k=1-x**6*.0;return kit.local(cx+x*cw/2,y-.012*x*x*k,z);},()=>new Vector3(0,1,-.6));
+ kit.grid('centre-console',race?m.carbon:m.cabin,10,6,(u,v)=>{const z=.70-1.02*v,y=v<.30?top-.13-(.24*(v/.30)**1.2):.505-.10*((v-.30)/.70)**2,x=(2*u-1),k=1-x**6*.0;return kit.local(cx+x*cw/2,y-.012*x*x*k,z);},()=>new Vector3(0,1,-.6));
  for(const side of [-1,1]){kit.grid('console-side',m.cabin,1,10,(u,v)=>{const t=u,z=.70-1.02*t,y=t<.30?top-.13-(.24*(t/.30)**1.2):.505-.10*((t-.30)/.70)**2;return kit.local(cx+side*cw/2,v===0?.17:y-.012,z);},()=>new Vector3(side,0,0));
   kit.tube('console-trim',Array.from({length:9},(_,i)=>{const t=i/8,z=.69-1.0*t,y=t<.30?top-.13-(.24*(t/.30)**1.2):.505-.10*((t-.30)/.70)**2;return kit.local(cx+side*cw/2,y-.004,z);}),.0035,m.trim,undefined,5);}
+ if(race){
+  // A bare switch panel with guarded toggles in place of the road-car tablet.
+  for(let i=-1;i<=1;i++){
+   kit.box('switch-guard',[.029,.043,.022],[cx+.041*i,top-.204,.585],i?m.trim:m.accent,{turn:[.62,0,0]});
+   kit.box('toggle',[.009,.023,.023],[cx+.041*i,top-.198,.566],m.cabin,{turn:[.3,0,0]});
+  }
+ }else{
  kit.box('console-screen',[cw*.82,.135,.008],[cx,top-.215,.594],m.carbon,{round:.004,turn:[.62,0,0]});
  for(let i=0;i<4;i++)kit.box('console-screen-line',[cw*.60*(1-i*.17),.0045,.002],[cx-cw*.07*i*.5,top-.180-i*.022,.578-.0+i*.0165],m.ambient,{turn:[.62,0,0]});
  for(const x of [-.05,.05])kit.cylinder('console-knob',.034,.022,[cx+x*(cw/.20),.520,.24],m.trim,{sides:18});kit.cylinder('start-button',.036,.012,[cx,.512,.15],m.accent,{sides:18});
  for(const x of [-.045,0,.045])kit.box('gear-switch',[.030,.010,.040],[cx+x*(cw/.20),.500,.05],m.carbon,{round:.004});
+ }
  // Door panels: an arm rest, a pull and a line of light.
  for(const side of [-1,1]){
   const inner=(z:number)=>shape.belt(z)-.045;

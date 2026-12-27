@@ -28,3 +28,11 @@ No complete G19 acceptance is claimed. This register distinguishes original game
 Primary permission and asset records: [Poly Haven asset licence](https://polyhaven.com/license), [public API terms](https://github.com/Poly-Haven/Public-API/blob/master/ToS.md), [Clean Asphalt](https://polyhaven.com/a/clean_asphalt), [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01), [Gravel Ground 01](https://polyhaven.com/a/gravel_ground_01). The asset pages specify physical widths of 2.1 m, 2 m and 3 m respectively. These maps are generic surface scans; they do not establish Canadian land-cover, highway-width or location-specific appearance accuracy.
 
 `tools/art/acquire_materials.py` uses the official public API with a project-identifying User-Agent, verifies the published file sizes and MD5, retains downloaded bytes unchanged, and emits content-hashed local paths. Acquisition is an offline authoring step. The shipped game has no live Poly Haven API, paid subscription, access key or external texture request. Credits are included in the game. The packed ARM texture is read as linear occlusion/red, roughness/green and metalness/blue; diffuse is sRGB, and normal maps are linear. Published physical width is preserved by UV conversion. GPU rendering, visual acceptance and complete regional art remain separate open checks.
+
+### Inland water courses
+
+`src/world/generated/water-courses.ts` is a derived database of longitudinal profiles, not a new survey. Contains © OpenStreetMap contributors, licensed under the Open Database License 1.0 (https://www.openstreetmap.org/copyright). Terrain and geodetic inputs are the distributed highway packages with the source credits and terms in DATA-PROVENANCE.md. Rebuild from the repository root with `python3 scripts/water/profiles.py` (Python 3.11, NumPy, SciPy, pyproj and Shapely 2.1). No outside imagery, models or audio are included.
+
+### Optional pedestrian sites
+
+`scripts/people/sites.py` can rebuild `src/world/generated/people-sites.ts` in a checkout with Overpass access. The offline build has no downloaded sites. When populated this is a derived database of public map features © OpenStreetMap contributors under ODbL 1.0 (https://www.openstreetmap.org/copyright). The cache keeps only site types and points in section coordinates.

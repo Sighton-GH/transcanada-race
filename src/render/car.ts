@@ -1,3 +1,4 @@
+import { drawPanel, panelWarning } from './instrument-panel';
 import {recessBlade} from './side-duct';
 import {bindDriver,driverNodes} from './driver-motion';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
@@ -28,10 +29,10 @@ import {LooseBumper,tornShapes,type TornShapes} from './loose-bumper';
 import {buildWheels} from './car-wheels';
 import {carFiller,FILLER_RADIUS_M} from './car-filler';
 import {WHEEL_IDS,type VehicleDefinition,type VehicleState} from '../vehicles/types';
-export interface CarWeather{wetness:number;wiperActive:boolean;timeS:number;}
+export interface CarWeather{rain?:number;wetness:number;wiperActive:boolean;timeS:number;}
 export interface CarMirrorSurface{mesh:Mesh;normal:Vector3;up:Vector3;}
 /** What a car's lamps show beside its brakes: dipped beam 0 to 1 (by day only the thin running lights), the turn signals and the running lights at the back. */
-export interface CarLights{beam:number;left:boolean;right:boolean;/** Share of their glow the tail lamps show (1 where left out): see `tailShare` in vehicle-lights.ts. */tail?:number;}
+export interface CarLights{clock?:string;beam:number;left:boolean;right:boolean;/** Share of their glow the tail lamps show (1 where left out): see `tailShare` in vehicle-lights.ts. */tail?:number;}
 export const LIGHTS_BY_DAY:CarLights={beam:0,left:false,right:false};
 export interface CarVisual{
  root:TransformNode;wheels:{steer:TransformNode;spin:TransformNode;front:boolean;/** Which of the four sprung corners it follows, when that is not its own place in the list. */as?:number}[];paint:PBRMaterial;lamps:PBRMaterial;
@@ -78,10 +79,10 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const coat=(m:PBRMaterial,strength:number,rough:number)=>{m.clearCoat.isEnabled=true;m.clearCoat.intensity=strength;m.clearCoat.roughness=rough;return m;};
  const paint=coat(mat('paint',def.baseColor,.7,.21),.95,.11),gloss=coat(mat('gloss-black','#07090b',.1,.22),1,.06),lens=coat(mat('lamp-cover','#0b0f14',.25,.16),1,.04);
  const carbon=mat('carbon','#101214',0,.55),dark=mat('dark-opening','#050607',0,.9),rubber=mat('rubber','#101113',0,.86),alloy=mat('wheel-alloy','#929b9e',.9,.25),steel=mat('brake-steel','#697579',.95,.4),glass=mat('glass','#1c3038',0,.075),trim=mat('brushed-trim','#9aa5a8',.88,.28),caliper=mat('caliper',design.accent,.25,.38),lamps=mat('brake-light','#5c0b0a',.1,.2),white=mat('led','#c8d4d6',.12,.17),beam=mat('headlight','#dfe6e8',.35,.12),signal=mat('signal','#a8560f',.1,.2),stripeMat=mat('stripe','#e4e5dc',.2,.26),plate=mat('plate','#e4e6e1',0,.5);
- const cabin=mat('cabin','#0d0f11',0,.86),leather=mat('leather','#141618',0,.66),suit=mat('suit','#20262c',0,.8),helmet=mat('helmet','#30353a',.16,.42),piping=mat('piping','#d58146',.34,.36),visor=mat('visor','#e29730',.64,.10),ambient=mat('ambient',design.accent,0,.5);
+ const cabin=mat('cabin','#0d0f11',0,.86),leather=mat('leather',def.id==='monarch-ss'?'#301e19':def.propulsion==='electric'?'#132427':'#141618',0,.73),suit=mat('suit','#20262c',0,.8),helmet=mat('helmet','#30353a',.16,.42),piping=mat('piping','#d58146',.34,.36),visor=mat('visor','#e29730',.64,.10),ambient=mat('ambient',design.accent,0,.5);
  ambient.emissiveColor=Color3.FromHexString(design.accent).scale(.35);
  dressCarGlass(glass);lamps.emissiveColor.set(...RUNNING_GLOW);white.emissiveColor.set(...DAY_GLOW);beam.emissiveColor.set(...BEAM_GLOW[0]);signal.emissiveColor.set(...SIGNAL_GLOW[0]);
- const finishes={paint,gloss,carbon,dark,trim,steel,lens,led:white,beam,tail:lamps,signal,plate,ink:dark},fittings=mat('cabin-metal','#565c60',.35,.46),inside={cabin,leather,accent:caliper,trim:fittings,carbon,suit,piping,helmet,visor,ambient};
+ const finishes={paint,gloss,carbon,dark,trim,steel,lens,led:white,beam,tail:lamps,signal,plate,ink:dark},fittings=mat('cabin-metal','#727779',.78,.34),inside={cabin,leather,accent:caliper,trim:fittings,carbon,suit,piping,helmet,visor,ambient};
  const bodyData=shape.build([BODY_PLAIN,BODY_NEAR,BODY_FINE][grade]!),body=kit.surface('sculpted-body',design.side==='blade'?recessBlade(bodyData,shape.axles[1]+wheelArchRadius(def,false),cog):bodyData,paint,root,true);protectedMeshes.add(body);body.metadata={design:design.name,source:'original-authoring',units:'metres',wheelArchRadiusM:wheelArchRadius(def)};
  kit.onSkin(bodyData);
  // Wheel wells: a dark drum behind each opening with room for the wheel to rise and steer, up against the skin where that is lower.
@@ -137,8 +138,12 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
    kit.tube('windshield-wiper-arm',[new Vector3(0,0,0),new Vector3(0,.24,-.006),new Vector3(0,.30,0)],.0045,carbon,arm);kit.box('windshield-wiper-blade',[.010,.40,.012],[0,.27,.004],carbon,{parent:arm});kit.cylinder('wiper-spindle',.022,.02,[0,0,0],carbon,{parent:arm,sides:10,turn:[Math.PI/2,0,0]});wipers.push(arm);}
  }
  const cockpitEye=eye;let previousPaint='',previousWheel='',previousMetal=-1,previousStripe=false,wetness=0,indoors=false;
- const updateScreen=(state:VehicleState)=>{if(!screen)return;const speed=Math.round(Math.abs(state.speedMps)*3.6),rpm=Math.round(state.engineRpm/25)*25,energy=def.propulsion==='electric'?Math.round(state.batteryKwh/def.batteryCapacityKwh*100):Math.round(state.fuelL/def.fuelCapacityL*100),nitro=Math.round(state.nitro),key=[speed,rpm,state.gear,energy,nitro,state.limiterEnabled,state.cruiseActive].join(':');if(key===lastScreenKey)return;if(state.elapsedS>lastScreenS&&state.elapsedS-lastScreenS<(indoors?1/15:SCREEN_FROM_OUTSIDE_S))return;lastScreenKey=key;lastScreenS=state.elapsedS;
-  const ctx=screen.getContext();ctx.fillStyle='#081216';ctx.fillRect(0,0,512,256);ctx.fillStyle='#e4f2ef';ctx.font='bold 104px sans-serif';ctx.fillText(String(speed).padStart(3,'0'),20,128);ctx.font='24px sans-serif';ctx.fillStyle='#9aaeb4';ctx.fillText('km/h',215,128);ctx.fillStyle=design.accent;ctx.font='bold 68px sans-serif';ctx.fillText(state.gear===0?'N':String(state.gear),405,108);ctx.font='bold 30px sans-serif';ctx.fillText((def.propulsion==='electric'?'MOTOR':'RPM')+' '+Math.round(rpm),24,182);ctx.fillStyle='#25383e';ctx.fillRect(24,193,462,12);ctx.fillStyle=rpm/def.redlineRpm>.88?'#ed8d60':design.accent;ctx.fillRect(24,193,clamp(rpm/def.redlineRpm,0,1)*462,12);ctx.font='bold 28px sans-serif';ctx.fillStyle='#bdcdcf';ctx.fillText((def.propulsion==='electric'?'CHARGE':'FUEL')+' '+energy+'%',24,239);ctx.fillText('N2O '+nitro+'%',230,239);ctx.fillText(state.cruiseActive?'CRUISE':state.limiterEnabled?'LIMIT':'',384,239);screen.update();};
+ let panelLights:CarLights=LIGHTS_BY_DAY;
+ const updateScreen=(state:VehicleState)=>{if(!screen)return;const speed=Math.round(Math.abs(state.speedMps)*3.6),rpm=Math.round(state.engineRpm/25)*25,energy=def.propulsion==='electric'?Math.round(state.batteryKwh/def.batteryCapacityKwh*100):Math.round(state.fuelL/def.fuelCapacityL*100),nitro=Math.round(state.nitro),temperature=Math.round(state.temperatureC??20),
+  gear=state.speedMps<-.5?'R':state.gear===0?'N':String(state.gear),warning=panelWarning(state,energy),
+  {clock='--:--',left,right}=panelLights,key=[speed,rpm,gear,energy,nitro,temperature,clock,warning,left,right].join(':');if(key===lastScreenKey)return;if(state.elapsedS>lastScreenS&&state.elapsedS-lastScreenS<(indoors?1/15:SCREEN_FROM_OUTSIDE_S))return;lastScreenKey=key;lastScreenS=state.elapsedS;
+  drawPanel(screen,def,design.accent,speed,gear,rpm,energy,nitro,temperature,clock,warning,left,right);
+ };
  // Damage shape (damage-shape.ts): directional crumple, side dents, torn bumpers, bent wheels.
  const frame=frameOf([bodyData.positions],def);
  const torn:TornShapes={front:tornShapes(kit,shape,'front',frame),rear:tornShapes(kit,shape,'rear',frame)};
@@ -166,9 +171,9 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  }
  bend=bodyBender(root,meshes,body,frame,protectedMeshes);
  if(screen)updateScreen({speedMps:0,engineRpm:def.idleRpm,batteryKwh:def.batteryCapacityKwh,fuelL:def.fuelCapacityL,nitro:100,gear:1,elapsedS:0,limiterEnabled:false,cruiseActive:false} as VehicleState);
- const crew=meshes.filter(mesh=>DRIVER_FINISH.test(mesh.material!.name));
+ const crew=meshes.filter(mesh=>mesh.parent?.name!=='grip'&&mesh.parent?.name!=='forearm'&&DRIVER_FINISH.test(mesh.material!.name));
  const setInside=(inside:boolean)=>{indoors=inside;for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
- const setLights=(lights:CarLights)=>{lit=lights.beam;tail=lights.tail??1;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
+ const setLights=(lights:CarLights)=>{panelLights=lights;lit=lights.beam;tail=lights.tail??1;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
  let disposed=false;return{root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

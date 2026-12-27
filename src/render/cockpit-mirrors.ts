@@ -286,7 +286,13 @@ class EyeMirrorTexture extends MirrorTexture {
     this.screenWidth = screenWidth;
     this.screenHeight = screenHeight;
     this.smallSide = seen && this.surface.name === 'side-mirror-surface' && acrossPx * highPx < 160 * 90;
-    const width = step(acrossPx), height = step(highPx * Math.min(1, widest / acrossPx));
+    // Seat travel can cross the same bucket boundary twice a frame. Keep
+    // one spare bucket on shrink. Growth and a lower quality cap are immediate.
+    const stable = (n: number, current: number) => {
+      const target = step(n);
+      return current <= widest && target < current && current-target <= RESOLUTION_STEP ? current : target;
+    };
+    const width = stable(acrossPx,this.getRenderWidth()), height = stable(highPx * Math.min(1, widest / acrossPx),this.getRenderHeight());
     if (this.getRenderWidth() !== width || this.getRenderHeight() !== height) {
       this.drawnFrame = -2;
       this.resize({ width, height });

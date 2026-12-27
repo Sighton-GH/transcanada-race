@@ -1,4 +1,6 @@
 import {isRig,segments} from '../vehicles/traffic-rigs';
+import { patchGrip } from '../vehicles/contact-patch';
+import { immersion, WaterSheets } from './water-contact';
 import {hitByTree} from './tree-landing';
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import { solidPart } from './surface-pieces';
@@ -102,10 +104,12 @@ function warmRapierSolver(): void {
 }
 
 export interface VehicleAgentHandle {
+  readonly sunk?: boolean;
   readonly state: VehicleState;
   readonly body: RigidBody;
 }
 interface AgentRecord extends VehicleAgentHandle {
+  immersionS?: number;
   colliders: Collider[];
   input: VehicleInput;
   environment: VehicleEnvironment;
@@ -153,6 +157,12 @@ function boxExtent(center: Vec3, half: Vec3): SurfaceExtent {
   return { lowest: center.y - half.y, top: center.y + half.y, minX: center.x - reach, maxX: center.x + reach, minZ: center.z - reach, maxZ: center.z + reach };
 }
 export class PhysicsWorld {
+  readonly water = new WaterSheets();
+  private submerged = 0;
+  private wet = false;
+  get inWater() { return this.wet; }
+  splash: { position: Vec3; depthM: number; speedMps: number } | null = null;
+  get sunk() { return this.submerged >= 5; }
   readonly world: World;
   private playerBody: RigidBody | null = null;
   get body(): RigidBody {
@@ -169,6 +179,7 @@ export class PhysicsWorld {
   peakImpactDeltaVMps = 0;
   private queryNeedsRefresh = true;
   private chassisColliders: Collider[] = [];
+  readonly shoulders = new WeakSet<Collider>();
   private terrainTops = new Map<Collider, SurfaceExtent>();
   /** The player's wheels stood on something other than terrain (a road deck, a bridge) in the last step. */
   private onDeck = false;
@@ -348,7 +359,7 @@ export class PhysicsWorld {
     this.releaseVehicle();
     const actor = this.createActor(state, true);
     this.state = state; this.playerBody = actor.body; this.bodyRevision++; this.chassisColliders = actor.colliders;
-    this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
+    this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
     this.events.clear(); this.world.propagateModifiedBodyPositionsToColliders();
   }
 
@@ -401,7 +412,7 @@ export class PhysicsWorld {
     return { state: actor.state, body: actor.body };
   }
   getAgent(id: string): VehicleAgentHandle | undefined {
-    const actor = this.agents.get(id); return actor ? { state: actor.state, body: actor.body } : undefined;
+    const actor = this.agents.get(id); return actor ? { state: actor.state, body: actor.body, sunk: (actor.immersionS ?? 0) >= 5 } : undefined;
   }
   setAgentInput(id: string, input: VehicleInput, environment: VehicleEnvironment = {}): void {
     const actor = this.agents.get(id); if (!actor) throw new Error(`Unknown physical agent: ${id}`);
@@ -524,7 +535,7 @@ export class PhysicsWorld {
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     this.trees.updateAgentPosts(this.agents.values());
     if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
-    const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt);
+    const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt, undefined, inTunnel);
     for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);
     for(const field of [this.trees,this.land])if(field.down.size)field.advance(dt,(x,z,y)=>this.roadHeightAt(x,z,y,3),(tree,fall)=>{
       const hit=hitByTree(tree,fall,this.state);
@@ -595,7 +606,7 @@ export class PhysicsWorld {
     const w = this.world;
     w.physicsPipeline.step(w.gravity, w.integrationParameters, w.islands, w.broadPhase, w.narrowPhase, w.bodies, w.colliders, w.softBodies, w.impulseJoints, w.multibodyJoints, w.ccdSolver, this.events);
   }
-  private applyVehicleForces(state: VehicleState, body: RigidBody, input: VehicleInput, environment: VehicleEnvironment, dt: number, agent?: AgentRecord): VehicleTelemetry {
+  private applyVehicleForces(state: VehicleState, body: RigidBody, input: VehicleInput, environment: VehicleEnvironment, dt: number, agent?: AgentRecord, tunnel = false): VehicleTelemetry {
     const def = helpedDefinition(getVehicleDefinition(state.definitionId), environment.autodriveHelp);
     const p = body.translation(), q = body.rotation(), inv = inverse(q);
     const up = rotate(q, { x: 0, y: 1, z: 0 });
@@ -631,15 +642,27 @@ export class PhysicsWorld {
       }
       if (hit) hit.normal = normalized(hit.normal);
       if (hit && dot(hit.normal, up) > 0.2) {
-        const compression = Math.max(0, Math.min(def.suspensionTravelM, reach - hit.timeOfImpact));
+        let compression = Math.max(0, Math.min(def.suspensionTravelM, reach - hit.timeOfImpact));
         const point = add(mountWorld, scale(up, -hit.timeOfImpact));
         const wheelVelocity = add(velocity, cross(spin, sub(mountWorld, p)));
         const groundBody = hit.collider.parent();
         const groundVelocity = groundBody ? groundBody.velocityAtPoint(point) : { x: 0, y: 0, z: 0 };
-        wheelContacts[id] = { grounded: true, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
+        const ground = this.terrainTops.has(hit.collider);
+        const shoulder = !ground && this.shoulders.has(hit.collider);
+        const edge = environment.roadEdge, x = point.x+this.origin.x, z = point.z+this.origin.z;
+        const strip = !!edge && Math.abs(Math.abs((x-edge.x)*edge.cos-(z-edge.z)*edge.sin)-edge.half+.2)<.16;
+        const speed = Math.abs(localVelocity.z);
+        const wet = environment.precipitation?.kind === 'rain' && !tunnel ? environment.precipitation.wetness : 0;
+        const gripScale = patchGrip(ground,shoulder,strip,wet,speed,x,z);
+        if (speed > 1 && (strip || shoulder || ground)) {
+          const bump = strip && edge ? .005*Math.cos(8*((z-edge.z)*edge.cos+(x-edge.x)*edge.sin+edge.at))
+            : (ground?.008:.004)*Math.sin(2.3*x+1.1*z)*Math.cos(.83*x-2*z);
+          compression = Math.max(0,Math.min(def.suspensionTravelM,compression+bump*Math.min(1,speed/6)));
+        }
+        wheelContacts[id] = { grounded: true, gripScale, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
           compressionVelocityMps: suspensionCompressionVelocity(up, hit.normal, hit.timeOfImpact, wheelVelocity, groundVelocity, spin) };
 
-        hits.set(id, { point, normal: hit.normal }); onDeck ||= !this.terrainTops.has(hit.collider); if (this.surfaces.has(hit.collider) && !this.terrainTops.has(hit.collider)) paved++;
+        hits.set(id, { point, normal: hit.normal }); onDeck ||= !ground; if (agent && !ground && this.surfaces.has(hit.collider)) paved++;
       } else wheelContacts[id] = { grounded: false, compressionM: 0, compressionVelocityMps: 0 };
     }
     if (agent) {
@@ -659,6 +682,42 @@ export class PhysicsWorld {
     }
     body.resetForces(true); body.resetTorques(true);
     let lateralYawTorque = 0, total = add(scale(forward, -telemetry.dragForceN), scale(up, -telemetry.downforceN)), moment = { x: 0, y: 0, z: 0 };
+    if (!agent || !onDeck || agent.immersionS) {
+      const point = { ...state.position, y: state.position.y - def.cogHeightM };
+      let depth = onDeck || tunnel ? 0 : this.water.depth(point);
+      let currentX = this.water.vx, currentZ = this.water.vz;
+      if (!onDeck && !tunnel && depth < .18) {
+        for (const hit of hits.values()) {
+          const wheel = this.water.depth(add(hit.point,this.origin));
+          // A deep plunge starts when the chassis enters, not at the leading tyre.
+          if (wheel < .65 && Math.min(.17,wheel) > depth) {
+            depth = Math.min(.17,wheel);
+            currentX = this.water.vx;
+            currentZ = this.water.vz;
+          }
+        }
+      }
+      const elapsed = agent ? agent.immersionS ?? 0 : this.submerged;
+      const immersed = depth > (elapsed ? .18 : .65) ? elapsed + dt : 0;
+      const speed = Math.hypot(velocity.x, velocity.z);
+      if (agent) agent.immersionS = immersed;
+      else {
+        this.submerged = immersed;
+        this.splash = depth > 0 && !this.wet && speed > 1 ? { position: point, depthM: depth, speedMps: speed } : null;
+        this.wet = depth > 0;
+      }
+      if (depth > 0) {
+        const { drag, buoyancy } = immersion(depth, speed, immersed);
+        const relative = {x:velocity.x-currentX,y:velocity.y,z:velocity.z-currentZ};
+        total = add(total, scale(relative, -def.massKg * drag));
+        // Centre of buoyancy is aft of the CG on nose-heavy cars.
+        if (immersed > 0) {
+          const arm = (def.frontWeightFraction-.5)*def.wheelbaseM;
+          moment = scale(cross(up,forward),def.massKg*(arm*GRAVITY*buoyancy-localAngular.x*.93));
+        }
+        total = add(total, scale(this.gravityUp, def.massKg * GRAVITY * buoyancy));
+      }
+    }
     for (const wheel of telemetry.wheelForces) {
       const hit = hits.get(wheel.id);
       if (!hit || !wheel.grounded) continue;
@@ -752,7 +811,7 @@ export class PhysicsWorld {
   dispose(): void {
     if (this.disposed) return;
     this.events.free(); this.world.free(); this.trees.dispose(); this.land.dispose(); this.disposed = true; this.playerBody = null;
-    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.lastContactAt.clear(); this.agents.clear();
+    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
 }

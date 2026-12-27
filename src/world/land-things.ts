@@ -2,6 +2,7 @@ import { roadsideMemorials } from './land-notices';
 import { frontage, homeStyle } from './land-homes';
 import { landmarkRoofs } from './land-landmarks';
 import { roadsideStops } from './land-stops';
+import {walkways} from "./people-paths";
 import type {PostRange} from './roadside-damage';
 /**
  * What is built on the land beyond the first row: the farther buildings of towns and farms, silos and
@@ -24,7 +25,7 @@ import type { SurfaceSampler } from './surface-sampler';
 import { CAR_REACH_M } from './solid-land';
 
 /** What the material draws on a face. */
-export const FACE = { plain: 0, /** Windows of a house. */ house: 1, /** A shop or a shed: few windows, a door. */ works: 2, /** Flats and offices: rows of windows. */ flats: 3, /** The light of a street lamp. */ lamp: 4, glass: 5, /** A line drawn at least a pixel wide: wires and poles. */ line: 6, /** Rails and sleepers, across and along. */ track: 7, /** Pressed steel with upright ribs, streaked by weather: containers, freight cars, sheds. */ ribbed: 8 } as const;
+export const FACE = { plain: 0, /** Windows of a house. */ house: 1, /** A shop or a shed: few windows, a door. */ works: 2, /** Flats and offices: rows of windows. */ flats: 3, /** The light of a street lamp. */ lamp: 4, glass: 5, /** A line drawn at least a pixel wide: wires and poles. */ line: 6, /** Rails and sleepers, across and along. */ track: 7, /** Pressed steel with upright ribs, streaked by weather: containers, freight cars, sheds. */ ribbed: 8, parked: 9 } as const;
 
 /** One part of a tile, ready for the graphics card. */
 export interface LandThingPart {
@@ -55,6 +56,9 @@ export interface LandThings {
   readonly rails: readonly RailPiece[];
   /** Animals that live here, ANIMAL_STRIDE numbers each (src/world/wildlife.ts). */
   readonly animals: Float32Array;
+  readonly walks?: Float32Array;
+  readonly crossings?: readonly number[];
+  readonly cycles?: readonly number[];
 }
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
@@ -114,10 +118,10 @@ export class ThingBuilder {
       if (gable && end) this.face([at(a1, b1, high), at(a0, b0, high), at((a0 + a1) / 2, 0, high + gable)], wall);
       along += length;
     }
-    if (!gable) { this.face([at(l, w, high), at(l, -w, high), at(-l, -w, high), at(-l, w, high)], roof); return; }
+    if (!gable) { this.face([at(l, w, high), at(l, -w, high), at(-l, -w, high), at(-l, w, high)], roof, kind === FACE.parked ? FACE.parked : FACE.plain); return; }
     const o = overhang, drop = gable * o / w, L = l + o;
-    this.face([at(L, 0, high + gable), at(L, -w - o, high - drop), at(-L, -w - o, high - drop), at(-L, 0, high + gable)], roof);
-    this.face([at(-L, 0, high + gable), at(-L, w + o, high - drop), at(L, w + o, high - drop), at(L, 0, high + gable)], roof);
+    this.face([at(L, 0, high + gable), at(L, -w - o, high - drop), at(-L, -w - o, high - drop), at(-L, 0, high + gable)], roof, kind === FACE.parked ? FACE.parked : FACE.plain);
+    this.face([at(-L, 0, high + gable), at(-L, w + o, high - drop), at(L, w + o, high - drop), at(L, 0, high + gable)], roof, kind === FACE.parked ? FACE.parked : FACE.plain);
   }
   /** A standing cylinder with a low cone or a flat top. */
   drum(x: number, y: number, z: number, radius: number, high: number, wall: Rgb, top: Rgb, cap: number, sides = 10, foot = -1.5): void {
@@ -151,6 +155,7 @@ export class ThingBuilder {
 export interface ThingsInput {
   route?: import("./route").WorldRoute;
   buildings?: readonly import('./roadside-buildings').PlacedBuilding[];
+  routeId?: string;
   cells: readonly OpenCell[]; use: LandUse; region: Region; sampler: Pick<SurfaceSampler, 'sample' | 'sampleHeight'>; anchor: Readonly<Vec3>;
   bounds: { x0: number; z0: number; x1: number; z1: number };
   /** Distance beyond the verge of the nearest road. */
@@ -274,7 +279,8 @@ export function buildThings(input: ThingsInput): LandThings {
   if (input.route) roadsideStops(input.route, input, out, lamps);
   if (input.route) roadsideMemorials(input, out);
   input.own?.(out);
-  return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), rails, animals: placeAnimals(input, ground) };
+  const crossings:number[]=[],cycles:number[]=[];
+  return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), rails, walks: walkways(input,crossings,cycles), crossings, cycles, animals: placeAnimals(input, ground) };
 }
 
 /** Whether a building's walls stand clear of every road: one that the drawn road runs through is left out. */
@@ -331,7 +337,7 @@ function parkAndStack({ use, bounds, beyondVerge, taken, clearing, anchor }: Thi
     const x = (a + .5) * LANE_M, z = (b + .5) * CAR_STEP_M; if (use.at(x, z) !== LAND.parking || hash(a, b, 91) > .5) continue;
     const away = beyondVerge(x, z); if (away < 9 || away > SMALL_REACH_M || taken(x, z) || !clearing(x, z, 0, 2)) continue; const y = ground(x, z); if (y === undefined) continue;
     const X = x - anchor.x, Z = z - anchor.z, paint = pick(CAR_PAINTS, hash(a, b, 93)), tall = hash(a, b, 95) < .4, angle = (a & 1 ? 0 : Math.PI) + (hash(a, b, 97) - .5) * .06, long = tall ? 4.8 : 4.4; cars++; out.begin(X, Z, true, true); out.solid(X, y, Z, long / 2, .9, tall ? 1.6 : 1.3, .3, angle);
-    out.box(X, y + .32, Z, long, 1.82, tall ? .78 : .56, angle, paint, paint, FACE.plain, 0, 0, .1); out.box(X - Math.cos(angle) * .25, y + (tall ? 1.1 : .88), Z - Math.sin(angle) * .25, long * (tall ? .66 : .52), 1.6, tall ? .62 : .5, angle, [34, 40, 46], paint, FACE.plain, 0, 0, 0);
+    out.box(X, y + .32, Z, long, 1.82, tall ? .78 : .56, angle, paint, paint, FACE.parked, 0, 0, .1); out.box(X - Math.cos(angle) * .25, y + (tall ? 1.1 : .88), Z - Math.sin(angle) * .25, long * (tall ? .66 : .52), 1.6, tall ? .62 : .5, angle, [34, 40, 46], paint, FACE.parked, 0, 0, 0);
   }
   for (let a = Math.floor(bounds.x0 / BALE_STEP_M); a <= bounds.x1 / BALE_STEP_M && bales < MOST_BALES; a++) for (let b = Math.floor(bounds.z0 / BALE_STEP_M); b <= bounds.z1 / BALE_STEP_M && bales < MOST_BALES; b++) {
     const x = (a + .2 + .6 * hash(a, b, 101)) * BALE_STEP_M, z = (b + .2 + .6 * hash(a, b, 103)) * BALE_STEP_M, field = use.field(x, z); if (field?.crop !== 'cut-hay' || field.edgeM < 9 || hash(field.id, 105) < .4 || hash(a, b, 107) > .55) continue;

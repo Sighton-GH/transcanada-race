@@ -1,5 +1,6 @@
 import {poseRig} from './road-rigs';
 import {isRig} from '../vehicles/traffic-rigs';
+import { finishes } from './look/car-film';
 import {bindDriver} from './driver-motion';
 import {RIVAL_MARKS} from './rival-gear';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
@@ -73,7 +74,7 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
   // A small wheel is still structural. Without its dish the tyre is a hollow ring.
   const wheelFace=mesh.name==="road-wheel"||mesh.name==="wheel-back"||mesh.name==="road-tyre";
   const size=partSize(mesh),stripe=name==='stripe',body=mesh.name==='sculpted-body',still=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1);
-  result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:wheelFace?1:name==='piping'?2:!isRoadVehicle(def)&&(DRIVER_FINISH.test(name)||parent.name==='rival-rim')?1:size==='large'?1:size==='trim'?2:3,indices,far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name),
+  result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:wheelFace?1:name==='piping'?2:!isRoadVehicle(def)&&(DRIVER_FINISH.test(name)||parent.name==='rival-rim')?1:size==='large'?1:size==='trim'?2:3,indices,far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name)&&parent.name!=='grip'&&parent.name!=='forearm',
    bends:def.bodyStyle==='motorcycle'||node||stripe||mesh.name==='side-mirror-surface'?null:body?'skin':still?'vertices':'whole',origin:mesh.position.clone()});
  }
  result.parts.sort((a,b)=>a.size-b.size);
@@ -154,6 +155,8 @@ export class CarSkin implements FarSource{
   const palette=this.palette=CarPalette.of(scene),row=this.row=palette.take();shape.finishes.forEach((finish,column)=>palette.set(row,column,finish));
   const mesh=this.mesh=new Mesh(name,scene),uvs=new Float32Array(shape.positions.length/3*2);
   for(const part of shape.parts){const [u,v]=CarPalette.uv(row,part.column);for(let i=part.start;i<part.start+part.count;i++){uvs[i*2]=u;uvs[i*2+1]=v;}}
+  const column=shape.columns.get('paint')??shape.columns.get('road-paint');
+  if(column!==undefined)finishes.set(mesh,{u:CarPalette.uv(row,column)[0],speed:0,rain:0,time:0});
   this.positions=shape.positions;this.normals=shape.normals;
   mesh.setVerticesData(VertexBuffer.PositionKind,shape.positions,false);mesh.setVerticesData(VertexBuffer.NormalKind,shape.normals,false);mesh.setVerticesData(VertexBuffer.UVKind,uvs,false);
   // One node a vertex, all of its weight: a number each instead of four.
@@ -184,6 +187,8 @@ export class CarSkin implements FarSource{
  stripes(on:boolean):void{if(on===this.striped)return;this.striped=on;this.version++;this.order();}
  has(name:string):boolean{return this.shape.columns.has(name);}
  column(name:string):number{const column=this.shape.columns.get(name);if(column===undefined)throw new Error(`No finish ${name} on ${this.mesh.name}`);return column;}
+ film(state:VehicleState){const s=finishes.get(this.mesh);if(s){s.film=state.film;s.speed=Math.abs(state.speedMps);}}
+ rain(weather:CarWeather){const s=finishes.get(this.mesh);if(s){s.rain=weather.rain??0;s.time=weather.timeS*.04;}}
  colour(column:number,hex:string):void{const c=Color3.FromHexString(hex);this.palette.colour(this.row,column,c.r,c.g,c.b);}
  surface(column:number,metallic:number,roughness:number):void{this.palette.surface(this.row,column,metallic,roughness);}
  coat(column:number,strength:number,roughness:number):void{this.palette.coat(this.row,column,strength,roughness);}
@@ -250,7 +255,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  const wheels=shape.wheelNodes.map(({steer,spin,front,as})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front,...(as===undefined?{}:{as})}));
  const skin=new CarSkin(scene,shape,root,nodes,def.id+'-skin'),meshes=[skin.mesh];
  // At Medium the glass of ordinary vehicles is dark and solid: a second draw for each of them is for the levels above.
- if(shape.glass&&(level>2||!isRoadVehicle(def))){const glass=new Mesh('swept-glazing',scene);shape.glass.applyToMesh(glass);glass.material=CarPalette.of(scene).glass;glass.parent=root;glass.receiveShadows=true;glass.isPickable=false;keepGlassDepthPass(glass);meshes.push(glass);if(isRoadVehicle(def)){skin.glass=glass;skin.refresh();}}
+ if(shape.glass&&(level>2||!isRoadVehicle(def))){const glass=new Mesh('swept-glazing',scene);shape.glass.applyToMesh(glass);glass.material=CarPalette.of(scene).glass;const film=finishes.get(skin.mesh);if(film)finishes.set(glass,film);glass.parent=root;glass.receiveShadows=true;glass.isPickable=false;keepGlassDepthPass(glass);meshes.push(glass);if(isRoadVehicle(def)){skin.glass=glass;skin.refresh();}}
  let paint='',wheelColour='',metallic=-1,brakes:boolean|null=null,wetness=0,crumple='';
  const road=isRoadVehicle(def),rider=def.bodyStyle==='motorcycle',painted=skin.column(rider?'road-paint':'paint'),lamps=skin.column(rider?'road-tail-lights':'brake-light'),alloy=road?-1:skin.column('wheel-alloy');
  const bumpers:LooseBumper[]=[];
@@ -269,7 +274,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  return{root,meshes,wheels,skin,
   update(state:VehicleState,brake=false,reducedMotion=false){
    poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
-   const c=state.cosmetics;
+   skin.film(state);const c=state.cosmetics;
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
    if(brake!==brakes){brakes=brake;tailLamps();}
    if(rider){poseMotorcycle(def,nodes[0]!,wheels,state);return;}
@@ -287,7 +292,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    if(looseBumper(zones.front)>0||looseBumper(zones.rear)>0)tearBumpers();
    for(const bumper of bumpers)bumper.pose(zones,shape.frame!);
   },
-  ...(rider?{setLights(lights:CarLights){showTail(lights.tail);if(def.id==='traffic-bike'){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));}skin.glow(skin.column('headlight'),...headlampGlow(.55+.45*lights.beam));}}:{setWeather(weather:CarWeather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
+  ...(rider?{setLights(lights:CarLights){showTail(lights.tail);if(def.id==='traffic-bike'){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));}skin.glow(skin.column('headlight'),...headlampGlow(.55+.45*lights.beam));}}:{setWeather(weather:CarWeather){skin.rain(weather);const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
    setLights(lights:CarLights){
     beam=lights.beam;headLamps();showTail(lights.tail);
     if(road){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));if(skin.has('marker'))skin.glow(skin.column('marker'),...markerGlow(lights.beam>.5));}
@@ -311,11 +316,13 @@ export function createPlayerVisual(scene:Scene,def:VehicleDefinition,level=5):Ca
  // The lights, paint and wheels keep the materials that rig.update changes, and their finishes are copied from there.
  const kept=new Map<string,PBRMaterial>();for(const mesh of solid)kept.set(plainName(mesh.material!.name),mesh.material as PBRMaterial);
  const [painted,fitted]=skins,follows=([[painted,'paint'],[fitted,'wheel-alloy'],[fitted,'brake-light'],[fitted,'headlight'],[fitted,'signal'],[fitted,'led']] as const).map(([skin,name])=>({skin,column:skin.column(name),material:kept.get(name)!}));
+ const film=finishes.get(painted.mesh);
+ if(film)for(const mesh of rig.meshes)if(mesh.name==='swept-glazing')finishes.set(mesh,film);
  const copy=()=>{for(const {skin,column,material} of follows)skin.copy(column,material);};
  rig.handOverBody!(zones=>{for(const skin of skins)skin.bend(zones);});
  for(const mesh of solid)mesh.dispose();
  // The simple levels leave out what only a driver looks at.
  const indoors=rig.meshes.filter(mesh=>mesh.name==='rear-view-mirror'||mesh.name==='live-display');
  const meshes=[...skins.map(skin=>skin.mesh),...rig.meshes.filter(mesh=>!solid.includes(mesh))];copy();
- return{...rig,meshes,update(state,brake,reducedMotion){rig.update(state,brake,reducedMotion);fitted.stripes(state.cosmetics.stripe);copy();for(const mesh of rig.meshes)if(/^(cracked|torn)-/.test(mesh.name)&&!meshes.includes(mesh))meshes.push(mesh);},setWeather(weather){rig.setWeather!(weather);copy();},setLights(lights){rig.setLights!(lights);copy();},setInside(inside){rig.setInside!(inside);for(const skin of skins)skin.crew(!inside);if(level<2)for(const mesh of indoors)mesh.isVisible=inside;},dispose(){for(const skin of skins)skin.dispose();rig.dispose();}};
+ return{...rig,meshes,update(state,brake,reducedMotion){painted.film(state);rig.update(state,brake,reducedMotion);fitted.stripes(state.cosmetics.stripe);copy();for(const mesh of rig.meshes)if(/^(cracked|torn)-/.test(mesh.name)&&!meshes.includes(mesh))meshes.push(mesh);},setWeather(weather){painted.rain(weather);rig.setWeather!(weather);copy();},setLights(lights){rig.setLights!(lights);copy();},setInside(inside){rig.setInside!(inside);for(const skin of skins)skin.crew(!inside);if(level<2)for(const mesh of indoors)mesh.isVisible=inside;},dispose(){for(const skin of skins)skin.dispose();rig.dispose();}};
 }

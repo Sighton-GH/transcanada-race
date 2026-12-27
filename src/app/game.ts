@@ -518,7 +518,7 @@ export class TransCanadaGame {
   const truckPartner=advanceSupportTruck(this.vehicle,this.route,p.chainage,p.lateral,this.physicalAgents.obstacles,dt,(x,z,y)=>this.physics.roadHeightAt(x,z,y));
   this.physics.truck.update(this.vehicle);
   const grip=weatherGrip(this.campaign.weather);
-  const agentContext={autopilot:this.autopilotOn,startHold:!raceStarted(this.campaign),playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
+  const agentContext={autopilot:this.autopilotOn,startHold:!raceStarted(this.campaign),playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,precipitation:this.campaign.weather,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
    ...(this.route.endsAtHope?{roadChainageAt:this.observedRoadStation}:{}),
    ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number,joining?:boolean)=>this.roadUnder(state,progressM,grip,joining)}:{})} satisfies PhysicalAgentContext;
   // The road under everyone is checked and asked for every fourth step (33 ms), and at once when a car gains or loses its body: the
@@ -559,7 +559,13 @@ export class TransCanadaGame {
   this.holdOnMap(p.distance,dt);
   const offRoad=!this.onRoad(p),budget=serviceBudget(this.vehicle,campaignWallet(this.campaign));this.upkeep.before(this.vehicle);
   this.sceneSolids?.simulate(this.physicalAgents.states);
-  const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip*(offRoad?.8:1),rough:offRoad,gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner&&{...truckPartner,...budget}:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation,...budget}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
+  const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip,rough:offRoad,roadEdge:Math.abs(p.distance-p.sample.width/2)<3?{x:p.sample.x,z:p.sample.z,half:p.sample.width/2,sin:Math.sin(p.sample.heading),cos:Math.cos(p.sample.heading),at:p.chainage}:undefined,gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner&&{...truckPartner,...budget}:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation,...budget}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
+  this.renderer.inWater=this.physics.inWater;
+  if(this.vehicle.brakeTemperatureC<510)this.brakeWarning=false;
+  if(!this.brakeWarning&&this.vehicle.brakeTemperatureC>=600){
+   this.brakeWarning=true;
+   this.ui.toast('Brakes hot. Ease off and use a lower gear.');
+  }
   {const news=this.upkeep.after(this.vehicle,campaignWallet(this.campaign));if(news&&!(this.autopilotOn&&this.repairing===this.vehicle))this.ui.toast(news);this.ui.bill=this.upkeep.bill;this.ui.atStation=atStation;}
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   // HUD: smoothed so a single slipping step does not flash GRIP LIMIT.
@@ -585,7 +591,7 @@ export class TransCanadaGame {
   const belowFloor=this.movingHandoff ? this.physics.belowStreamedFloor(this.vehicle.position.y)
    : this.vehicle.position.y<this.terrain.waterLevelLocal-3;
   const energy=consumedEnergyMj(this.vehicle);
-  const recovery=this.vehicle.destroyed?null:this.resetRequested?'Back on the road.':belowFloor?'No terrain beneath the car. Back on the road.':this.physics.playerRolledOver?'The car was righted and put back on the road.':null;
+  const recovery=this.vehicle.destroyed?null:this.resetRequested?'Back on the road.':this.physics.sunk?'Car submerged. Back on the road.':belowFloor?'No terrain beneath the car. Back on the road.':this.physics.playerRolledOver?'The car was righted and put back on the road.':null;
   this.resetRequested=false;
   // Recovery still consumes a fixed tick. A reset cannot cross a checkpoint or finish line.
   const recovered=!!recovery&&this.campaign.status==='racing'&&this.recoverToRoad(projected);
@@ -869,6 +875,7 @@ export class TransCanadaGame {
  }
  private isAtStation(position:ReturnType<WorldRoute['project']>){if(this.fuelStop.stations.length)return !!this.fuelStop.station(this.vehicle,position);return position.distance<=position.sample.width/2+8&&Math.abs(this.vehicle.speedMps)<.5&&(this.routeMetadata.servicePointsM??[]).some(point=>Math.abs(position.chainage-point)<25);}
  /** Between the road's edges, and at its height: thrown high over it, or down beside a bridge, the car is not on it. */
+ private brakeWarning=false;
  private onRoad(at:ReturnType<WorldRoute['project']>):boolean{
   return at.distance<=at.sample.width/2+ROADSIDE_M&&Math.abs(this.vehicle.position.y-at.sample.y-getVehicleDefinition(this.vehicle.definitionId).cogHeightM)<ON_ROAD_HEIGHT_M;
  }

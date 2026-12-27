@@ -134,11 +134,11 @@ export class SceneWater {
   [at(.03,1),at(.03,-1),at(.32,1),at(.32,-1),at(1,0)].forEach((d,i)=>{const c=skyRadiance(d,sun,turbidity,overcast);this.sky[i]=c.map((v,k)=>Math.min(6,v*light)*(1-veil)+haze[k]!*veil) as Rgb;});
   const long=Math.hypot(sunward.x,sunward.z)||1;this.side={x:sunward.x/long,z:sunward.z/long};
  }
- private at={lat:0,lon:0};
+ private windMps=6;private at={lat:0,lon:0};
  /** Where the drive is now, and what the day is like there. `height` gives the land's height about it, where that is known. */
- look(lat:number,lon:number,seaM:number,up:Vec3Like,winter:number,rain:number,light:{readonly sun:Readonly<Rgb3>;readonly sky:Readonly<Rgb3>;readonly haze:Readonly<Rgb3>},white:number,height:(lat:number,lon:number)=>number|null):void{
+ look(lat:number,lon:number,seaM:number,up:Vec3Like,winter:number,rain:number,light:{readonly sun:Readonly<Rgb3>;readonly sky:Readonly<Rgb3>;readonly haze:Readonly<Rgb3>},white:number,height:(lat:number,lon:number)=>number|null,windMps=6):void{
   if(Math.abs(lat-this.at.lat)+Math.abs(lon-this.at.lon)>.006){this.at={lat,lon};this.place=waterAt(lat,lon);this.rim=rimAt(lat,lon,seaM,height);}
-  this.up=up;this.winter=winter;this.rain=rain;
+  this.up=up;this.winter=winter;this.rain=rain;this.windMps=windMps;
   for(let k=0;k<3;k++)this.rimColour[k]=(HILLS[k]!*(1-white)+.42*white)*(light.sky[k]!+light.sun[k]!*.32)*.8+light.haze[k]!*.14;
   this.stamp++;
  }
@@ -148,8 +148,9 @@ export class SceneWater {
  /** While the picture itself is drawn no water may read it. */
  hidePicture(hidden:boolean):void{if(this.hidden===hidden)return;this.hidden=hidden;this.stamp++;}
  bind(u:UniformBuffer):void{
-  const {up,place:p,rain,winter}=this,set=(name:typeof UNIFORMS[number],c:Rgb,w:number)=>u.updateFloat4(name,c[0],c[1],c[2],w),most=Math.max(...p.body),v=this.hidden||!this.picture?null:this.view;
-  u.updateFloat4('wtUp',up.x,up.y,up.z,this.detail);u.updateFloat4('wtWind',.857,.514,p.calm+.02*rain,p.windy+.02*rain);set('wtBody',p.body,p.lap);
+  const {up,place:p,rain,winter,windMps}=this,set=(name:typeof UNIFORMS[number],c:Rgb,w:number)=>u.updateFloat4(name,c[0],c[1],c[2],w),most=Math.max(...p.body),v=this.hidden||!this.picture?null:this.view;
+  u.updateFloat4('wtUp',up.x,up.y,up.z,this.detail);const breeze=Math.min(1.65,.16+.14*Math.abs(windMps)),side=windMps<0?-1:1;
+  u.updateFloat4('wtWind',.857*side,.514*side,p.calm*breeze+.02*rain,p.windy*breeze+.02*rain);set('wtBody',p.body,p.lap);
   // Of the bed's light the water keeps what is not its own colour: red goes first.
   set('wtClear',p.body.map(c=>(1.35-.95*c/most)/p.clear) as Rgb,.22);u.updateFloat4('wtIce',p.ice*winter,rain,0,0);/* Long waves need room to grow: a third of them on a river, all on the sea. */u.updateFloat4('wtSunSide',this.side.x,this.side.z,.2+.3*p.lap,0);
   (['wtLowSun','wtLowFar','wtMidSun','wtMidFar','wtZenith'] as const).forEach((name,i)=>set(name,this.sky[i]!,0));set('wtRim',this.rimColour,this.rim);
@@ -212,13 +213,17 @@ export const WATER_FINISH=`
   vec2 down=vec2(dot(place,wtWind.xy),dot(place,vec2(-wtWind.y,wtWind.x)));float b=tex2Lod(wtWaves,down/vec2(910.,97.)+vec2(time*-.004,.0),wideLevel+2.6).z;
   gust=smoothstep(.36,.66,a*.6+b*.4);strength=mix(wtWind.z,wtWind.w,gust);
   vec2 turned=vec2(place.x*.8-place.y*.6,place.x*.6+place.y*.8);vec2 tx=vec2(wtDx.x*.8-wtDx.y*.6,wtDx.x*.6+wtDx.y*.8);vec2 ty=vec2(wtDy.x*.8-wtDy.y*.6,wtDy.x*.6+wtDy.y*.8);
-  vec3 one=wtWaveAt(place+vec2(time*-2.9,time*-1.1),wtDx,wtDy,${TILES[0]},wtSunSide.z);
+  vec3 one=wtWaveAt(place+wtWind.xy*(-time*(2.1+wtIce.y*1.6)),wtDx,wtDy,${TILES[0]},wtSunSide.z);
   vec3 two=wtWaveAt(turned+vec2(time*-1.7,time*.5),tx,ty,${TILES[1]},.52);
   vec2 other=vec2(turned.y,-turned.x);vec3 three=vec3(0.,0.,.3364);vec3 four=vec3(0.,0.,.2209);
   if(wtUp.w>2.5||away<140.){three=wtWaveAt(other+vec2(time*-.4,time*1.),vec2(tx.y,-tx.x),vec2(ty.y,-ty.x),${TILES[2]},.58);}
   if(wtUp.w>2.5&&away<110.){four=wtWaveAt(place+vec2(time*-.5,time*.35),wtDx,wtDy,${TILES[3]},.47);}
   vec2 back=two.xy+vec2(-three.y,three.x);
   lean=one.xy+vec2(back.x*.8+back.y*.6,back.y*.8-back.x*.6)+four.xy;lost=one.z+two.z+three.z+four.z;
+ }
+ if(rich<.5){
+  float fade=1.-smoothstep(.5,3.,grain);
+  lean=vec2(sin(dot(place,vec2(1.57079633,.78539816))-time*2.3),sin(dot(place,vec2(-.39269908,2.35619449))-time*1.6))*fade*.75;
  }
  // Waves run out over a shallow bed.
  float shoal=.35+.65*smoothstep(0.,6.,wtShore);strength=strength*shoal;lean=lean*strength;float rough2=lost*strength*strength*.5+.00004+.0035*wtIce.y;
@@ -278,6 +283,7 @@ class WaterPlugin extends MaterialPluginBase {
  private get plain():boolean{return this.kind==='corner'||this.kind==='sheet'&&!(this._material instanceof PBRMaterial);}
  override getClassName():string{return this.name+(this.plain?'-plain':'');}
  override isCompatible(language:number):boolean{return language===0||language===1;}
+ override getAttributes(attributes:string[]):void{if(this.kind==='sheet'&&!attributes.includes('uv'))attributes.push('uv');}
  override getSamplers(samplers:string[]):void{if(!this.plain)samplers.push('wtWaves','wtPicture');}
  override getActiveTextures(textures:BaseTexture[]):void{if(!this.plain)textures.push(this.water.waves,this.water.mirrors);}
  override isReadyForSubMesh():boolean{return this.plain||this.water.waves.isReady();}
@@ -288,12 +294,16 @@ class WaterPlugin extends MaterialPluginBase {
   if(!this.plain){u.setTexture('wtWaves',water.waves);u.setTexture('wtPicture',water.mirrors);}
  }
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
+  const sheet=this.kind==='sheet',varying=language===1?'\nvarying vCurrent: vec3f;\n':'\nvarying highp vec3 vCurrent;\n';
+  if(sheet&&shaderType==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:varying+'#ifndef UV1\n'+(language===1?'attribute uv: vec2f;':'attribute vec2 uv;')+'\n#endif\n',CUSTOM_VERTEX_MAIN_END:language===1?
+   '\nvertexOutputs.vCurrent=vec3f(0.,0.,8.);\nif(vertexInputs.uv.x>99990.){let bank=floor((vertexInputs.uv.x-99992.)/16.);vertexOutputs.vCurrent=vec3f(vertexInputs.uv-vec2f(100000.+bank*16.,0.),bank*.25);}\n':
+   '\nvCurrent=vec3(0.,0.,8.);\nif(uv.x>99990.){float bank=floor((uv.x-99992.)/16.);vCurrent=vec3(uv-vec2(100000.+bank*16.,0.),bank*.25);}\n'};
   if(shaderType!=='fragment')return null;
   const {kind,plain}=this,wgsl=language===1,pbr=this._material instanceof PBRMaterial,out=pbr?'finalColor':'color',[share,shore]=MASK[kind],v4=wgsl?'vec4f':'vec4';
   const write=(source:string)=>{const lean=plain?withoutPictures(source):source;return wgsl?toWgsl(lean,{uniforms:[...UNIFORMS,...LIGHT_UNIFORMS]}):toGlsl(lean);};
   const samplers=plain?'':wgsl?'var wtWavesSampler: sampler;var wtWaves: texture_2d<f32>;var wtPictureSampler: sampler;var wtPicture: texture_2d<f32>;\n':'uniform highp sampler2D wtWaves;uniform highp sampler2D wtPicture;\n';
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:'\n'+samplers+globals({wtDx:'vec2',wtDy:'vec2',wtShade:'float',wtShore:'float'},wgsl)+write(WATER_FUNCTIONS),
+   CUSTOM_FRAGMENT_DEFINITIONS:(sheet?varying:'\n')+samplers+globals({wtDx:'vec2',wtDy:'vec2',wtShade:'float',wtShore:'float'},wgsl)+write(WATER_FUNCTIONS),
    CUSTOM_FRAGMENT_MAIN_BEGIN:write('\nwtDx=dFdx(slAt.xz);wtDy=dFdy(slAt.xz);\n'),
    CUSTOM_FRAGMENT_BEFORE_FOG:write(`${kind==='corner'?'\n#ifdef WATER_HERE':''}
 if(${share}>.003){
@@ -303,7 +313,24 @@ wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 #endif
 // The map tells the shore's distance only near it. From 8 m out the water counts as deep, so that it matches the water no map covers.
 wtShore=clamp(${shore},0.,8.);
-{${WATER_FINISH}}
+{
+${sheet?'vec3 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;':''}
+${WATER_FINISH}
+${sheet?`
+ float swift=length(current);
+ if(swift>.08){
+  // Re-seed two trains half a cycle apart. No time-dependent stretching
+  // where the current turns, even several hours into a replay.
+  float phase=fract(time*.25);
+  vec2 front=place-current*(phase*4.);
+  vec2 rear=place-current*(fract(phase+.5)*4.);
+  float crestA=sin(front.x*2.6+sin(front.y*3.1))+sin(front.y*2.9-front.x);
+  float crestB=sin(rear.x*2.6+sin(rear.y*3.1))+sin(rear.y*2.9-rear.x);
+  float riffle=.5*mix(crestA,crestB,abs(phase*2.-1.))*(1.-smoothstep(.4,1.8,grain));
+  float churn=smoothstep(1.65,4.6,swift)*smoothstep(.32,.99,riffle);
+  slColour=mix(slColour*(1.+.14*riffle),light*.75,churn*.74*(1.-smoothstep(.3,2.,grain)));
+ }`:''}
+}
 {${HAZE}}
 ${out}=${v4}(mix(${out}.xyz,slColour,min(1.,${share})),${out}.w);
 }
