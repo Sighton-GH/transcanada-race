@@ -44,3 +44,4 @@ Pass 38 — reused post-solver rotation and velocity reads, removed interpolatio
 6 update — added synthetic stream layouts for ground, wires, facades and hill forest when the starting road lacks those meshes. Both index widths are drawn during loading.
 7 update — light:b now rasterizes triangle interiors and wall edges and tracks the three closest vehicle footprints on road and ground. Verify vertical clearance on bridges.
 8 update — guard invalid facade UVs and negative or nonfinite light before the final engine clamp. Route checks now inspect layer ranges and source coordinates. The specific reported locations still need visual confirmation.
+11 update — production builds generate compressed maps using the vendored WASM and pinned Sharp dependency. TCR_PACK_ART=off skips conversion. Originals remain available. This code-only handoff has no generated sidecars.
