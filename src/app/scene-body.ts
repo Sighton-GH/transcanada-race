@@ -40,7 +40,7 @@ export class SceneBody {
     this.park();
   }
   private get free(){
-    return trials.props==='a'||trials.props==='c'&&this.mass<100&&this.item.model.kind!=='sign';
+    return trials.props==='a'||trials.props==='c'&&(this.mass<100||this.item.model.kind==='sign'||this.item.model.kind==='signal');
   }
   private park() {
     this.fixed = this.physics.addFixture(this.at,this.half,this.angle);
@@ -80,6 +80,13 @@ export class SceneBody {
       hit.setMass(this.mass);hit.setCollisionGroups(0x0040_ffff);
     }
     const kind=this.item.model.kind;
+    if(trials.props==="c"&&(kind==="sign"||kind==="signal")){
+      this.body.setEnabledTranslations(false,false,false,false);
+      this.body.setEnabledRotations(true,false,false,false);
+      hit.setHalfExtents(this.half);hit.setTranslationWrtParent({x:0,y:this.half.y,z:0});
+      this.body.setTranslation({x:p.x,y:p.y-this.half.y,z:p.z},false);
+      hit.setMass(this.mass);hit.setCollisionGroups(0x0040_ffff);
+    }
     if(['police','work-pickup','car','ambulance','fire-engine','tow-truck','crashed-truck','crash-truck','dump-truck'].includes(kind)){
       this.physics.sceneVehicles.set(hit.handle,(kind==='police'?'police-':'')+'scene-'+this.item.seed);
     }
