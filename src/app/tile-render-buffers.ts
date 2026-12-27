@@ -1,15 +1,21 @@
 /** Render buffers of a prepared surface, built off the page and uploaded as they are (render/world.ts). */
+import {bakeSky} from '../render/openness'
 import { groundNormals, packPartition, partitionStreamedSurface } from '../render/mesh-geometry';
 import { landCoordinates } from '../world/land-place';
 import type { WorkshopSurface } from './tile-workshop';
 
-export function prepareRenderBuffers(surface: WorkshopSurface): void {
+export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c'): void {
   const { kind, mesh, uvs, anchor } = surface, { land } = mesh;
   // Sign faces are cut by their atlas page, which only the renderer knows.
   if (kind === 'sign') return;
   const cover = mesh.groundCover && Object.keys(mesh.groundCover).length ? mesh.groundCover : undefined, normals = cover ? groundNormals(mesh.positions, mesh.indices) : undefined;
   const build = (indices: ArrayLike<number>) => partitionStreamedSurface(kind, mesh.positions, indices, uvs, [], normals).map(part => ({ ...packPartition(part), ...(land ? { land: landCoordinates(part.positions, anchor, land) } : {}) }));
   mesh.prepared = cover ? { cover: Object.fromEntries(Object.entries(cover).map(([key, indices]) => [key, build(indices)])) } : { surface: build(mesh.indices) };
+  if(light&&/^(terrain|road|shoulder|structure)/.test(kind)){
+    for(const parts of mesh.prepared.cover?Object.values(mesh.prepared.cover):[mesh.prepared.surface??[]]){
+      for(const part of parts)if(!part.colors.length){part.colors=bakeSky(part,light==='b');part.skyBaked=true}
+    }
+  }
   // The renderer reads only the prepared parts; keep the names, which choose the materials.
   if (cover) mesh.groundCover = Object.fromEntries(Object.keys(cover).map(key => [key, []]));
 }
