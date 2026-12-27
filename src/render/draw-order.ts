@@ -13,14 +13,22 @@ export interface DrawPlace {farOccluder?:boolean;drawnLate?:number}
  * order stays as it was: a finer sort would only switch between materials more often.
  */
 export function drawOrder(scene:Scene):(a:{getMesh():AbstractMesh},b:{getMesh():AbstractMesh})=>number{
- const known=new Map<number,number>();let frame=-1,x=0,y=0,z=0;
+ // Reuse the record between passes. Old streamed tiles must be collectable
+ // without a traversal or a growing table of their unique IDs.
+ const known=new WeakMap<AbstractMesh,{frame:number;band:number}>();let frame=-1,x=0,y=0,z=0;
  const place=(mesh:AbstractMesh):number=>{
-  const now=scene.getRenderId();if(now!==frame){frame=now;known.clear();const eye=scene.activeCamera?.globalPosition;x=eye?.x??0;y=eye?.y??0;z=eye?.z??0;}
-  let at=known.get(mesh.uniqueId);if(at!==undefined)return at;
+  const now=scene.getRenderId();if(now!==frame){frame=now;const eye=scene.activeCamera?.globalPosition;x=eye?.x??0;y=eye?.y??0;z=eye?.z??0;}
+  const cached=known.get(mesh);if(cached?.frame===frame)return cached.band;
+  let at:number;
   const own=mesh.metadata as DrawPlace|null;
   if(own?.farOccluder)at=0;else if(own?.drawnLate)at=9+own.drawnLate;
-  else{const ball=mesh.getBoundingInfo().boundingSphere,c=ball.centerWorld,off=Math.hypot(c.x-x,c.y-y,c.z-z)-ball.radiusWorld;at=1+BANDS_M.filter(m=>off>m).length;}
-  known.set(mesh.uniqueId,at);return at;
+  else{
+   const ball=mesh.getBoundingInfo().boundingSphere,c=ball.centerWorld,r=ball.radiusWorld;
+   const dx=c.x-x,dy=c.y-y,dz=c.z-z,dist2=dx*dx+dy*dy+dz*dz;
+   at=dist2>(BANDS_M[1]+r)**2?3:dist2>(BANDS_M[0]+r)**2?2:1;
+  }
+  if(cached){cached.frame=frame;cached.band=at;}else known.set(mesh,{frame,band:at});
+  return at;
  };
  return (a,b)=>place(a.getMesh())-place(b.getMesh());
 }
