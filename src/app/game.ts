@@ -209,7 +209,7 @@ export class TransCanadaGame {
    return result;
   },()=>this.simulationInterrupted(),ms=>this.drivePresentation.drop(ms));
   this.input=new InputController(this.settings,a=>void this.keyAction(a).catch(error=>this.fail(error)),why=>this.lostFocus(why));
-  this.touch=new TouchControls(document.querySelector<HTMLElement>('#hud')!,{command:command=>void (command==='station-service'||command==='fullscreen'?this.action(command):this.keyAction(command)).catch(error=>this.fail(error)),settings:()=>this.settings,cruising:()=>this.vehicle.cruiseActive,watching:()=>this.autopilotOn},startsWithTouch());
+  this.touch=new TouchControls(document.querySelector<HTMLElement>('#hud')!,{mark:()=>this.logbook.markProblem(),command:command=>void (command==='station-service'||command==='fullscreen'?this.action(command):this.keyAction(command)).catch(error=>this.fail(error)),settings:()=>this.settings,cruising:()=>this.vehicle.cruiseActive,watching:()=>this.autopilotOn},startsWithTouch());
   this.input.touch=this.touch;
   // A phone call or another app can stop the sound under a running drive; the next touch brings it back.
   document.addEventListener('pointerup',()=>{if(this.mode==='driving'&&!this.campaign.paused&&this.audio.context&&this.audio.context.state!=='running')void this.unlockAudioGesture();},{signal:this.abort.signal});
@@ -222,7 +222,7 @@ export class TransCanadaGame {
   document.documentElement.style.setProperty('--text-scale',String(this.settings.textScale));
   document.addEventListener('change',e=>void this.change(e).catch(err=>this.ui.toast(String(err))),{signal:this.abort.signal});
   document.addEventListener('input',e=>{const t=e.target as HTMLInputElement;if(t.matches('[data-setting],[data-tune],[data-cosmetic],#replay-cursor'))void this.change(e).catch(err=>this.ui.toast(String(err)));},{signal:this.abort.signal});
-  document.addEventListener('keydown',e=>{if(!this.remapping)return;e.preventDefault();e.stopImmediatePropagation();if(this.profileBusy)return;if(e.code==='Escape'){this.remapping=null;this.showControls();return;}const action=this.remapping,conflict=Object.entries(this.settings.bindings).find(([a,c])=>a!==action&&c===e.code);if(conflict){this.ui.toast(`That key is assigned to ${conflict[0]}. Choose another.`);return;}const arrow=arrowAlternateConflict(action,e.code);if(arrow){this.ui.toast(`${keyLabel(e.code)} always works as ${({throttle:'accelerate',brake:'brake',left:'steer left',right:'steer right'} as Record<string,string>)[arrow]} too. Choose another key.`);return;}const proposed=validateSettings({...this.settings,bindings:{...this.settings.bindings,[action]:e.code}});if(proposed.bindings[action]!==e.code){this.ui.toast('Use a letter, number, arrow, Shift, Space, + or −.');return;}this.settings=proposed;this.remapping=null;this.applySettings();this.showControls();},{capture:true,signal:this.abort.signal});
+  document.addEventListener('keydown',e=>{if(!this.remapping)return;e.preventDefault();e.stopImmediatePropagation();if(this.profileBusy)return;if(e.code==='Escape'){this.remapping=null;this.showControls();return;}this.assignKey(this.remapping,e.code);},{capture:true,signal:this.abort.signal});
  }
  async initialize(){this.ready=false;
   const startupPrefix=this.useStreamingPilot?'tcr-pilot-startup:':'tcr-startup:';
@@ -1278,7 +1278,13 @@ export class TransCanadaGame {
   const copy=structuredClone(saved);apply(copy.campaign);
   try{await this.persist(copy);}catch(error){this.ui.toast(`The change is on, but could not be saved. ${error instanceof Error?error.message:String(error)}`);}
  }
+ private assignKey(action:Action,code:string){const conflict=Object.entries(this.settings.bindings).find(([a,c])=>a!==action&&c===code);if(conflict){this.ui.toast(`That key is assigned to ${conflict[0]}. Choose another.`);return;}const arrow=arrowAlternateConflict(action,code);if(arrow){this.ui.toast(`${keyLabel(code)} always works as ${({throttle:'accelerate',brake:'brake',left:'steer left',right:'steer right'} as Record<string,string>)[arrow]} too. Choose another key.`);return;}const proposed=validateSettings({...this.settings,bindings:{...this.settings.bindings,[action]:code}});if(proposed.bindings[action]!==code){this.ui.toast('Use a letter, number, arrow, Shift, Space, + or −.');return;}this.settings=proposed;this.remapping=null;this.applySettings();this.showControls();}
  private async change(event:Event){if(this.profileBusy)return;const target=event.target as HTMLInputElement|HTMLSelectElement;if(!target)return;
+  if(target instanceof HTMLSelectElement&&target.dataset.touchBinding){
+   const action=target.dataset.touchBinding as Action
+   if(Object.hasOwn(DEFAULT_BINDINGS,action)){this.assignKey(action,target.value);target.value=this.settings.bindings[action]}
+   return
+  }
   if(target.id==='record-log'){this.logbook.toggle((target as HTMLInputElement).checked);return;}
   if(target.id==='pause-autopilot-speed'){this.setAutopilotSpeed(Number(target.value));target.value=this.settings.autopilotKmh?String(this.settings.autopilotKmh):'';return;}
   if(target.id==='pause-speed'&&this.mode==='paused'){
