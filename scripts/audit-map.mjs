@@ -55,6 +55,7 @@ const sections=race.sections.filter(s=>(!leg||selected?.routeId===s.world.route.
 if(!sections.length||Number(from)>Number(to))throw Error('Empty audit selection');
 const faults=[];
 for(const section of sections)faults.push(...await inspect(section));
+writeFileSync('audit-water.json',JSON.stringify(Object.fromEntries(m.coverage),null,2));
 writeFileSync('audit-map.json',JSON.stringify(faults,null,2));
 for(const f of faults)console.log(f.km.toFixed(3),f.side,f.fault,f.size,f.cause,f.leg,f.id);
 if(faults.length)process.exitCode=1;

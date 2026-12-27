@@ -1,3 +1,5 @@
+import {sheetArea} from "../src/world/channel";
+export const coverage=new Map<string,{mapped:number;drawn:number;missing:number}>();
 import type {PilotSection} from "../src/app/world-streaming-pilot";
 import type {DrawnTile} from "../tests/support/ground-tiles";
 import type {RaceWorld} from "../src/world/race-world";
@@ -77,6 +79,10 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   const {route}=race,{anchor,ground}=tile;
   if(!ground)throw Error('Missing ground '+tile.id);
   const mid=(tile.interval[0]+tile.interval[1])/2;
+  const mapped=ground.mappedWaterM2??0,w=ground.inland,drawn=w?sheetArea(w.positions,w.indices):0;
+  const missing=mapped?Math.max(0,1-drawn/mapped):0;
+  coverage.set(tile.id,{mapped,drawn,missing});
+  if(missing>.03)report(mid,0,"water deficit",missing,w?"bank or structure clipping":"no surviving water surface",tile.id);
   function fault(x:number,z:number,name:string,value:number,cause:string){
     const p=route.project(x,z,mid,3500);
     report(p.chainage,p.lateral,name,value,cause,tile.id);

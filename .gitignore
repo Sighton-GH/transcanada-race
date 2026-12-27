@@ -16,3 +16,4 @@ assets/geodata/.*.part
 __pycache__/
 *.pyc
 /audit-map.json
+/audit-water.json

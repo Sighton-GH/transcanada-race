@@ -35,3 +35,19 @@ export function lowChannel(h:number[]){
   }
   return result;
 }
+
+// Clip noisy high banks without selecting the single lowest DEM outlier.
+export function channelDatum(level:number|undefined,samples:number[],fallback:number){
+  const sorted=samples.filter(Number.isFinite).sort((a,b)=>a-b);
+  const low=sorted[Math.floor(.2*sorted.length)]??fallback;
+  if(level===undefined||!Number.isFinite(level)||level>low+5||level<low-18)return low;
+  return level;
+}
+export function sheetArea(p:ArrayLike<number>,i:ArrayLike<number>){
+  let total=0;
+  for(let k=0;k<i.length;k+=3){
+    const a=i[k]*3,b=i[k+1]*3,c=i[k+2]*3;
+    total+=Math.abs((p[b]-p[a])*(p[c+2]-p[a+2])-(p[c]-p[a])*(p[b+2]-p[a+2]))*.5;
+  }
+  return total;
+}

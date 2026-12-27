@@ -44,10 +44,10 @@ export interface WaterPlace {
 const WATERS:readonly (readonly [lat:number,lon:number,water:WaterPlace])[]=[
  [49.37,-123.27,{body:[.009,.027,.03],clear:4,calm:.05,windy:.15,lap:1,ice:0}],     // Howe Sound
  [49.295,-123.03,{body:[.015,.034,.032],clear:3,calm:.05,windy:.13,lap:.8,ice:0}],  // Burrard Inlet
- [49.22,-122.81,{body:[.072,.076,.05],clear:.5,calm:.035,windy:.1,lap:.2,ice:0}],   // the Fraser at Port Mann
- [49.17,-121.95,{body:[.07,.077,.051],clear:.5,calm:.04,windy:.1,lap:.15,ice:0}],
- [49.38,-121.45,{body:[.066,.078,.054],clear:.6,calm:.045,windy:.11,lap:.15,ice:0}],// Hope
- [49.87,-121.44,{body:[.07,.077,.053],clear:.5,calm:.06,windy:.13,lap:.15,ice:0}],  // the Fraser canyon
+ [49.22,-122.81,{body:[.109,.092,.061],clear:.5,calm:.035,windy:.1,lap:.2,ice:0}],   // the Fraser at Port Mann
+ [49.17,-121.95,{body:[.094,.084,.057],clear:.5,calm:.04,windy:.1,lap:.15,ice:0}],
+ [49.38,-121.45,{body:[.092,.081,.055],clear:.6,calm:.045,windy:.11,lap:.15,ice:0}],// Hope
+ [49.87,-121.44,{body:[.095,.081,.056],clear:.5,calm:.06,windy:.13,lap:.15,ice:0}],  // the Fraser canyon
  [50.23,-121.55,{body:[.05,.074,.055],clear:1,calm:.05,windy:.12,lap:.15,ice:0}],   // Lytton, where the clean Thompson joins
  [50.42,-121.33,{body:[.022,.058,.052],clear:2.2,calm:.05,windy:.12,lap:.15,ice:0}],
  [50.73,-121.28,{body:[.022,.058,.054],clear:2.2,calm:.045,windy:.11,lap:.15,ice:0}],
@@ -59,7 +59,7 @@ const WATERS:readonly (readonly [lat:number,lon:number,water:WaterPlace])[]=[
  [50.93,-118.47,{body:[.013,.042,.043],clear:3.4,calm:.025,windy:.09,lap:.4,ice:.85}],
  [51.0,-118.2,{body:[.036,.078,.07],clear:1.3,calm:.035,windy:.1,lap:.25,ice:.35}], // the Columbia at Revelstoke
  [51.3,-117.52,{body:[.055,.1,.092],clear:.9,calm:.05,windy:.11,lap:.1,ice:.6}],
- [51.3,-116.97,{body:[.082,.125,.112],clear:.6,calm:.045,windy:.1,lap:.1,ice:.6}],  // Golden: the Kicking Horse is grey-green with rock flour
+ [51.3,-116.97,{body:[.104,.153,.144],clear:.6,calm:.045,windy:.1,lap:.1,ice:.6}],  // Golden: the Kicking Horse is grey-green with rock flour
  [51.4,-116.49,{body:[.075,.135,.125],clear:.7,calm:.05,windy:.1,lap:.1,ice:.7}],
  [51.44,-116.35,{body:[.036,.12,.118],clear:1.8,calm:.024,windy:.08,lap:.3,ice:1}], // Wapta Lake
  [51.42,-116.18,{body:[.03,.12,.122],clear:2,calm:.024,windy:.08,lap:.3,ice:1}],    // Lake Louise and the Bow

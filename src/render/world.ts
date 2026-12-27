@@ -78,7 +78,7 @@ import {waterOn} from './look/water';
 import {WaterLevels} from './water-levels';
 /** Extra visuals that ride on a streamed road tile: interchange ramp paint (see src/world/interchanges.ts), and the highway's own pavement to drape the main-line paint on. */
 export interface SurfaceOverlays {paintSurface?:SurfaceMesh;paint?:readonly InterchangePaint[];edgeBreaks?:readonly EdgeBreak[];}
-export interface SurfaceMesh {inland?:import("../app/inland-water").Sheet;positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;
+export interface SurfaceMesh {mappedWaterM2?:number;inland?:import("../app/inland-water").Sheet;positions:Float32Array;indices:Uint32Array;interval?:readonly [number,number];overlays?:SurfaceOverlays;
  /** Terrain tiles: the roadside trees placed on this tile by the streaming installer, shared with their trunk colliders. */
  trees?:readonly PlacedTree[];
  /** Terrain tiles: the rest of the forest, drawn only (src/render/look/forest-fill.ts, FILL_STRIDE numbers a tree, route frame). */
