@@ -24,3 +24,4 @@ Handoff — fixed check 15 by restricting layout inspection to Mesh. Added Auto 
 4 continuation — verge and forest-shaders now use a separate low-density distant card layer for grass:c. All experimental grass paths cover Minimum and Low. Check shoulder transitions, seasonal tints and shader compatibility. Retains the original now density table.
 
 5 continuation — history-weight and road-history reject transient rain and spray. Inspect wet road reflections and trailing lights.
+6 continuation — auto:a rehearses neighbouring quality levels during loading. Check memory peaks, return to initial tier and subsequent live changes.
