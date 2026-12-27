@@ -1,4 +1,7 @@
-import { servicePavement } from '../world/land-stops';
+import { LANES } from '../world/land-sites';
+import { highwaySide } from '../world/road-links';
+import { levelAcross } from '../world/race-vertical';
+import { servicePavement, shoulderLots } from '../world/land-stops';
 /** Grows the mapped land on a tile's finished ground (src/world/land-scatter.ts), clear of its road, ramps, buildings and stations. */
 import type { SolidTrunk } from './tree-colliders';
 import type { SurfaceMesh } from '../render/world';
@@ -92,6 +95,7 @@ export function lowerWater(route: WorldRoute, terrain: { mesh: SurfaceMesh; anch
     const share = (wet - 3) / 6 * (bridge ? 1 : Math.min(1, Math.max(0, (beyond - 2) / 16)));
     if (share > 0) { positions[i + 1]! -= WATER_BED_M * share; lowered++; }
   }
+  gradeStops(route, terrain, use, interval, near);
   return lowered;
 }
 
@@ -280,8 +284,12 @@ function ownGround(route: WorldRoute, { mesh, anchor }: { mesh: SurfaceMesh; anc
 }
 /** Takes away the trees that were planted past a join. */
 export function clearPastJoins(route: WorldRoute, terrain: { mesh: SurfaceMesh }, trunks: SolidTrunk[], interval: readonly [number, number], joins: SectionJoins): SolidTrunk[] {
-  const past = pastJoins(route, roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), joins); if (!past) return trunks;
-  terrain.mesh = { ...terrain.mesh, trees: terrain.mesh.trees?.filter(tree => !past(tree.x, tree.z)) }; return trunks.filter(trunk => !past(trunk.x, trunk.z));
+  const past = pastJoins(route, roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), joins);
+  const bounds = boundsAlong(route, interval, LAND_REACH_M);
+  const strip = servicePavement(route, bounds);
+  if (!past && !strip) return trunks;
+  const excluded = (x: number, z: number) => past?.(x, z) || strip?.(x, z);
+  terrain.mesh = { ...terrain.mesh, trees: terrain.mesh.trees?.filter(tree => !excluded(tree.x, tree.z)) }; return trunks.filter(trunk => !excluded(trunk.x, trunk.z));
 }
 
 export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}): void {
@@ -289,6 +297,7 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
   const sampler = ownGround(route, terrain, near, joins), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const sea = seaLevel(route, interval[0]);
   const service = servicePavement(route, bounds), forest = terrain.mesh.forest;
+  if (service && terrain.mesh.trees) terrain.mesh.trees = terrain.mesh.trees.filter(t => !service(t.x, t.z));
   if (service && forest) {
     const clear: number[] = [];
     for (let i=0; i<forest.length; i+=5) if (!service(forest[i]!,forest[i+2]!)) clear.push(forest[i]!,forest[i+1]!,forest[i+2]!,forest[i+3]!,forest[i+4]!);
@@ -299,7 +308,7 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     const { chainage, lateral } = near(x, z);
     return nearBuilding(buildings, x, z, margin) || (banks ? nearRampPavement(route, chainage, lateral, 3) : insideInterchangeArea(route, chainage, lateral, 14)) || onStationGround(route, chainage, lateral, 10) || nearHighwayStructure(route, x, z, 12);
   };
-  terrain.mesh.things = buildThings({ route, buildings, cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: (low => (x: number, y: number, z: number) => low(x, y + terrain.anchor.y, z))(lowWireBeside(route, near)), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildings, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
+  terrain.mesh.things = buildThings({ route, ...(service ? { serviceLane: service } : {}), buildings, cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: (low => (x: number, y: number, z: number) => low(x, y + terrain.anchor.y, z))(lowWireBeside(route, near)), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildings, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
     toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
     highwayLamps: highwayLamps(route, interval), highwayPoles: highwayPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM),
     ...(interval[0] < 1 && raceOffsetM < 1 ? { own: (out: ThingBuilder) => buildFerryTerminal(route, terrain.anchor, out) } : {}) });
@@ -316,4 +325,65 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
   // In the section's frame, and indexed by place when the tile has been moved to where it stands (world-streaming-pilot.ts).
   const { solids } = terrain.mesh.things, { anchor } = terrain;
   terrain.mesh.solids = { close: Float32Array.from(close), things: moveThings(solids, (x, y, z) => ({ x: x + anchor.x, y: y + anchor.y, z: z + anchor.z })) };
+}
+
+/** Shape the ground under service lanes against the local highway grade.
+ * Never move a highway vertex or grade a stream bank, ramp or station. */
+function gradeStops(
+  route: WorldRoute,
+  terrain: { mesh: SurfaceMesh; anchor: Vec3 },
+  use: LandUse,
+  interval: readonly [number, number],
+  near: ReturnType<typeof roadside>,
+) {
+  const {
+    anchor,
+    mesh: { positions },
+  } = terrain;
+  const bounds = boundsAlong(route, interval, 650);
+  const work = new Map<number, number>();
+  for (const id of shoulderLots) {
+    const path = LANES[id]!;
+    const local = ([lat, lon, height]: number[]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! });
+    const first = local(path[0]!);
+    if (first.x < bounds.x0 || first.x > bounds.x1 || first.z < bounds.z0 || first.z > bounds.z1) continue;
+    let a = first;
+    for (const point of path.slice(1)) {
+      const b = local(point),
+        dx = b.x - a.x,
+        dz = b.z - a.z,
+        len = dx * dx + dz * dz;
+      for (let i = 0; i < positions.length; i += 3) {
+        const x = positions[i]! + anchor.x - a.x,
+          z = positions[i + 2]! + anchor.z - a.z;
+        if (Math.abs(x) > Math.abs(dx) + 22 || Math.abs(z) > Math.abs(dz) + 22) continue;
+        const t = Math.max(0, Math.min(1, (x * dx + z * dz) / len)),
+          r = Math.hypot(x - t * dx, z - t * dz);
+        if (r < 22) work.set(i, Math.min(work.get(i) ?? Infinity, r));
+      }
+      a = b;
+    }
+  }
+  for (const [i, r] of work) {
+    const x = positions[i]! + anchor.x,
+      z = positions[i + 2]! + anchor.z;
+    const { chainage: s, lateral } = near(x, z);
+    if (
+      s < 0 ||
+      s > route.length ||
+      use.waterWithin(x, z, 3) ||
+      onInterchangePavement(route, s, lateral) ||
+      onStationGround(route, s, lateral, 5)
+    )
+      continue;
+    const road = route.sample(s);
+    if (road.structure === 'bridge' || road.structure === 'tunnel') continue;
+    const side = lateral < 0 ? -1 : 1;
+    const edge = highwaySide(route, s, side);
+    const offset = (lateral - edge.verge) * side;
+    if (offset < 0.25) continue;
+    const w = Math.min(1, (22 - r) / 8);
+    const y = road.y + levelAcross(route, s, road.heading) * lateral - anchor.y - 0.08;
+    positions[i + 1]! += (y - positions[i + 1]!) * w;
+  }
 }

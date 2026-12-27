@@ -159,6 +159,7 @@ export interface ThingsInput {
   toRoad(x: number, z: number): { x: number; z: number };
   /** On a ramp, a station or a mapped building of the first row. */
   taken(x: number, z: number): boolean;
+  serviceLane?: (x: number, z: number) => boolean;
   /** Where a post may stand that the map or a rule puts here: clear of every pavement a car drives on (src/world/clear-of-pavement.ts). */
   clearing: Clearing;
   /** Whether a wire at a height above the anchor would hang in the way on a road. */
@@ -205,6 +206,7 @@ export function buildThings(input: ThingsInput): LandThings {
     return { falls, rises };
   };
   const lamp = (x: number, y: number, z: number, high: number, tx: number, tz: number, reach: number, highway: boolean) => {
+    if (input.serviceLane?.(x, z)) return;
     // Beside a bridge or a high road the head could hang into the traffic there.
     if (input.lowWire(x + tx * (reach + .5), y + high - .3, z + tz * (reach + .5))) return;
     const X = x - anchor.x, Z = z - anchor.z, top = y + high, hx = X + tx * reach, hz = Z + tz * reach; out.begin(X, Z, true, true);

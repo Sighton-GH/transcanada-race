@@ -57,8 +57,18 @@ it.each(Object.entries(LANES))(
     );
     try {
       pilot.resetCoverage();
+      // Castle Mountain spans two tiles. Request the entire approach before
+      // the low-speed drive, including the next tile across the seam.
+      const acrossSeam = id === '299532565';
       expect(
-        (await pilot.prepareCoverage({ chainage, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 6 })).ready,
+        (
+          await pilot.prepareCoverage({
+            chainage,
+            velocityMps: acrossSeam ? 36 : 0,
+            latencySeconds: acrossSeam ? 10 : 0,
+            brakingDecelerationMps2: 6,
+          })
+        ).ready,
       ).toBe(true);
       expect(Number.isFinite(y)).toBe(true);
       vehicle.position.y = y + model.cogHeightM + 0.05;

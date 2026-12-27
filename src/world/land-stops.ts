@@ -7,8 +7,9 @@ import type { WorldRoute } from './route';
 const steel: Rgb = [74, 81, 84],
   timber: Rgb = [140, 98, 62],
   cream: Rgb = [210, 207, 192];
-/** Accessories only. Access lanes and their contact surface belong to the mapped roads.
- * Fit the furniture to the lot, never move the lot relative to a sign or highway. */
+// Shuswap lies on a high fill. Its approach apron runs all the way to
+// the pavement clearance boundary, inside the usual tree setback.
+export const shoulderLots = [808134096];
 export const stripHalfWidth = (id: number) =>
   id === 1318053109 || id === 661378865 ? 4 : id === 1591453340 || id === 262313439 ? 2.1 : 2.5;
 
@@ -47,7 +48,7 @@ export function roadsideStops(
         if (
           h === undefined ||
           use.waterWithin(x, z, 1) ||
-          input.beyondVerge(x, z) < 0 ||
+          (input.beyondVerge(x, z) < 0 && !shoulderLots.includes(site.way)) ||
           input.built(x, z) ||
           !input.clearing(x, z, 0, 0)
         )
@@ -258,7 +259,8 @@ function truck(box: Box, axle: Axle, twin = false) {
 }
 
 /** The service lanes are missing from some planting masks. Clear only their
- * mapped widths, both in the forest buffer and in the scatter pass. */
+ * mapped widths plus the half diagonal of a 4.8 x 1.8 m parked car. The
+ * same clearance applies to parked cars, lamp posts, trees and scatter. */
 export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']) {
   const strips: ((x: number, z: number) => boolean)[] = [];
   for (const [id, points] of Object.entries(LANES)) {
@@ -267,14 +269,23 @@ export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']
     if (start.x < bounds.x0 || start.x > bounds.x1 || start.z < bounds.z0 || start.z > bounds.z1) continue;
     const local = points.map(([lat, lon, height]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! }));
 
-    const half = stripHalfWidth(Number(id));
+    const half = stripHalfWidth(Number(id)) + 2.6;
+    const xs = local.map((p) => p.x),
+      zs = local.map((p) => p.z);
+    const west = Math.min(...xs) - half,
+      east = Math.max(...xs) + half,
+      south = Math.min(...zs) - half,
+      north = Math.max(...zs) + half;
+    const segments: ((x: number, z: number) => boolean)[] = [];
+    strips.push((x, z) => x >= west && x <= east && z >= south && z <= north && segments.some((hit) => hit(x, z)));
     for (let i = 1; i < local.length; i++) {
       const p = local[i - 1]!,
         q = local[i]!,
         dx = q.x - p.x,
         dz = q.z - p.z,
         len2 = dx * dx + dz * dz;
-      strips.push((x, z) => {
+      if (!len2) continue;
+      segments.push((x, z) => {
         const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / len2));
         return (x - p.x - t * dx) ** 2 + (z - p.z - t * dz) ** 2 < half * half;
       });
