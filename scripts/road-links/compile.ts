@@ -214,7 +214,10 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
         // A road that the map takes under the highway gets a bridge over it, long enough for its width and slant.
         const f = route.sample(s), dx = c.p[i]!.x - c.p[i - 1]!.x, dz = c.p[i]!.z - c.p[i - 1]!.z, across = Math.abs(dx * Math.cos(f.heading) - dz * Math.sin(f.heading)) / (Math.hypot(dx, dz) || 1);
         const half = Math.max(13, (c.lanes * LANE_M / 2 + 1.2) / Math.max(.5, across) + Math.min(14, 9 * Math.sqrt(1 - across * across) / Math.max(.5, across)) + 5);
-        if ((c.kind === 'road' || c.kind === 'ramp') && (m.bridge || c.level < m.layer) && s > 60 && s < route.length - 60) bridges.push([Math.round(s - half), Math.round(s + half)]); else shut.push(u);
+        // The path's crossing way carries the tunnel tag. Wildlife crossings have
+        // separate structures and must not open a second gap beneath the road.
+        const tunnel = c.kind === 'path' && c.ways.some(w => w.tags.tunnel === 'yes') && !/wildlife/i.test(c.name);
+        if ((c.kind === 'road' || c.kind === 'ramp' || tunnel) && (m.bridge || c.level < m.layer) && s > 60 && s < route.length - 60) bridges.push([Math.round(s - half), Math.round(s + half)]); else shut.push(u);
       }
     }
     if (!shut.length) { open.push(c); continue; }

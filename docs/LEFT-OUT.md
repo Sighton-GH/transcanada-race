@@ -33,9 +33,12 @@ km 140.9 road c497.0; km 141.0 road c497.1; km 197.2 road c188.0; km 197.2 road 
 
 km 7.7 ramp r2; km 9.2 ramp r57; km 10.7 ramp r42; km 17.1 ramp r355; km 24.3 ramp r72; km 26.4 ramp r130; km 42.1 ramp r432; km 440.8 ramp r22; km 443.0 ramp r28; km 828.6 ramp r51, ramp r52.
 
-### A path or road that passes under the highway where the game has no opening (16)
+### A path or road that passes under the highway where the game has no opening (2)
 
-km 4.4 path p54; km 14.7 path p11; km 86.5 ramp r103; km 93.1 path p104; km 168.5 path p90; km 436.8 path p10; km 451.8 path p7; km 458.0 Dallas Trail; km 498.7 path p8; km 555.8 Rotary Trail West; km 556.6 path p4; km 660.4 path p1; km 873.6 Wildlife Tunnel; km 890.8 path p4; km 900.9 path p9; km 902.2 path p8.
+The builder now opens the deck over 14 mapped foot tunnels at km 4.4, 14.7, 93.1, 168.5, 436.8, 451.8, 458.0, 498.7, 555.8, 556.6, 660.4, 890.8, 900.9 and 902.2. These crossings have both a tunnel tag and a lower layer. The highway stays on its existing line.
+
+- km 86.5 ramp r103 has the same mapped layer as the highway and no bridge at the crossing. The extract does not establish a safe lower approach.
+- km 873.6 Wildlife Tunnel needs a check against the separately modelled wildlife structures. The footpath builder excludes them.
 
 ### Smaller things
 
