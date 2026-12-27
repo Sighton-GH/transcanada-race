@@ -277,7 +277,7 @@ export class PhysicsWorld {
   private createSurface(surface: SurfaceMesh, anchor: Readonly<Vec3>, enabled: boolean, terrain: boolean): { collider: Collider; extent: SurfaceExtent } {
     const found = groundParts(surface, terrain), parts = found?.ground.length ? found : null, solid = (indices: SurfaceMesh['indices'], flags?: RAPIER.TriMeshFlags, groups = parts ? GROUND_GROUPS : SOLID_GROUPS) => this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, indices as Uint32Array, flags)
       .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled).setCollisionGroups(groups));
-    const collider = parts ? solid(parts.ground, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES) : solid(surface.indices);
+    const collider = parts ? solid(parts.ground, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES) : solid(surface.indices,trials.contact==="b"?RAPIER.TriMeshFlags.MERGE_DUPLICATE_VERTICES|RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES:undefined);
     if (parts?.steep) this.steep.set(collider, solid(parts.steep, undefined, STEEP_GROUPS));
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
     for (let i = 0; i < p.length; i += 3) {
@@ -798,7 +798,7 @@ export class PhysicsWorld {
         if (ground && worldForce.y / magnitude > .55 && deltaV < 12) continue;
         let pendingCause:ReturnType<typeof applyCollision>=null;
         let report=deltaV,increment:number|undefined;
-        if(custom && before && !ground){
+        if(custom && before && (!ground||worldForce.y/magnitude<=.55)){
           const target=owners.get(other), v=target && this.preStepVelocity.get(target.body.handle);
           const relative=v?sub(before,v):before;
           let axis=scale(worldForce,1/magnitude), depth=0, point=actor.body.translation();
@@ -818,7 +818,11 @@ export class PhysicsWorld {
           if(trials.contact==='c'&&depth>0){
             const closing=-dot(sub(actor.body.velocityAtPoint(point),touched.parent()?.velocityAtPoint(point)??{x:0,y:0,z:0}),axis);
             const push=crushImpulse(depth,closing,actor.body.mass(),dt);
-            if(push>0&&!target)actor.body.applyImpulseAtPoint(scale(axis,push),point,true);
+            if(push>0&&(!target||sign===-1)){
+              const body=touched.parent(),j=body?.isDynamic()?push*body.mass()/(body.mass()+actor.body.mass()):push;
+              actor.body.applyImpulseAtPoint(scale(axis,j),point,true);
+              if(body?.isDynamic())body.applyImpulseAtPoint(scale(axis,-j),point,true);
+            }
           }
           if(trials.shape!=='now'&&deltaV>.015){
             const local=rotate(inverse(actor.body.rotation()),sub(point,actor.body.translation()));
@@ -846,7 +850,7 @@ export class PhysicsWorld {
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {
           const trunk = this.trees.trunkOf(other) ?? this.land.treeOf(other);
-          this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaV);
+          this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, report);
           const counterpart = owners.get(other);
           const incoming = counterpart ? this.preStepVelocity.get(counterpart.body.handle) : undefined;
           const atFault = !!before && side !== 'bottom' && droveIntoContact(before, incoming, worldForce);
