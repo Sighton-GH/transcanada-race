@@ -22,6 +22,12 @@ export class WaterLevels {
  private readonly grounds=new Map<Mesh,Ground>();private lastS=-1;private level:number|null=null;
  /** The sea: a point on it and its vertical, in the route's frame. */sea:{readonly at:Vec3Like;readonly up:Vec3Like}|null=null;
  constructor(private readonly shores:ShoreLookup){}
+ addSheet(mesh:Mesh):void{
+  const p=mesh.getVerticesData('position')!,o=mesh.position,points:number[]=[];
+  for(let i=0;i<p.length;i+=3*Math.ceil(p.length/(3*KEPT)))points.push(p[i]!+o.x,p[i+1]!+o.y,p[i+2]!+o.z);
+  this.grounds.set(mesh,{mesh,coords:[],positions:[],points:Float32Array.from(points),seen:Infinity});
+  mesh.onDisposeObservable.addOnce(()=>{this.grounds.delete(mesh);});
+ }
  /** A piece of ground that carries land coordinates (three numbers a corner). */
  add(mesh:Mesh,coords:ArrayLike<number>,positions:ArrayLike<number>):void{this.grounds.set(mesh,{mesh,coords,positions,points:new Float32Array(0),seen:-1});mesh.onDisposeObservable.addOnce(()=>{this.grounds.delete(mesh);});}
  private pending:{ground:Ground;revision:number;cursor:number;found:number[]}|null=null;
@@ -51,12 +57,12 @@ export class WaterLevels {
   // map changes do not keep the newest visible shore waiting forever.
   if(this.pending&&this.grounds.get(this.pending.ground.mesh)!==this.pending.ground)this.pending=null;
   if(this.pending)this.read(this.pending.ground);
-  else for(const g of this.grounds.values())if(g.seen!==this.shores.revision){this.read(g);break;}
+  else for(const g of this.grounds.values())if(g.seen!==Infinity&&g.seen!==this.shores.revision){this.read(g);break;}
   if(this.lastS>=0&&timeS>=this.lastS&&timeS-this.lastS<EVERY_S)return this.level;this.lastS=timeS;
   const {heights,weights}=this,top=eye.x*up.x+eye.y*up.y+eye.z*up.z;heights.length=weights.length=0;let total=0;
   for(const g of this.grounds.values()){if(!g.mesh.isEnabled())continue;const p=g.points;for(let i=0;i<p.length;i+=3){
    const x=p[i]!-eye.x,y=p[i+1]!-eye.y,z=p[i+2]!-eye.z,far=Math.hypot(x,y,z);if(far>REACH_M||x*ahead.x+y*ahead.y+z*ahead.z<far*.3)continue;
-   const h=p[i]!*up.x+p[i+1]!*up.y+p[i+2]!*up.z;if(h>top-.6)continue;const w=1/(far+60);heights.push(h);weights.push(w);total+=w;}}
+   const h=p[i]!*up.x+p[i+1]!*up.y+p[i+2]!*up.z;if(h>top-.6)continue;const w=(g.seen===Infinity?12:1)/(far+60);heights.push(h);weights.push(w);total+=w;}}
   if(heights.length<3)return this.level=null;
   const order=heights.map((_,i)=>i).sort((a,b)=>heights[a]!-heights[b]!);let sum=0,found=heights[order[0]!]!;for(const i of order){sum+=weights[i]!;found=heights[i]!;if(sum>=total/2)break;}
   // A small correction is walked, a different lake is gone to.

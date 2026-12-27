@@ -157,6 +157,15 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
   for (const lease of leases) {
     const { anchor, d } = place(lease.anchor);
     movePositions(lease.mesh.positions, d);
+    if (lease.mesh.inland) {
+      const { positions, flow } = lease.mesh.inland;
+      movePositions(positions, d);
+      for (let i = 0; i < flow.length; i += 2) {
+        const x = flow[i]!, z = flow[i + 1]!;
+        flow[i] = m[0] * x + m[2] * z;
+        flow[i + 1] = m[6] * x + m[8] * z;
+      }
+    }
     for (const part of lease.mesh.cards ?? []) movePositions(part.positions, d);
     for (const part of lease.mesh.things?.parts ?? []) { movePositions(part.positions, d); turnNormals(part.normals); }
     for (const line of lease.mesh.things?.rails ?? []) movePositions(line.points, d);

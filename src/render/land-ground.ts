@@ -99,6 +99,9 @@ ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,
 landShore=depth;
 landCover*=1.-steep;landMetres=metres;landPixel=perPixel;
 #endif
+if(fract(${at}.z)>.125&&fract(${at}.z)<.375){
+ landColour=mix(landColour,${V3}(.36,.33,.27),landWater);landWater=0.;landShore=-99.;
+}
 }}}
 `;
 }

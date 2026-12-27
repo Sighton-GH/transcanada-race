@@ -57,7 +57,9 @@ export class LandCorners {
   constructor(private readonly lookup: LandLookup) {}
   get pending(): number { return this.waiting.size; }
   /** A piece of ground that carries land coordinates (three numbers a corner). */
-  add(mesh: Mesh, coords: Float32Array): void {
+  private readonly beds = new WeakSet<Mesh>();
+  add(mesh: Mesh, coords: Float32Array, bed = false): void {
+    if (bed) this.beds.add(mesh);
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
     for (let k = 0; k < coords.length; k += 3) { x0 = Math.min(x0, coords[k]!); x1 = Math.max(x1, coords[k]!); z0 = Math.min(z0, coords[k + 1]!); z1 = Math.max(z1, coords[k + 1]!); }
     const ground: Ground = { mesh, coords, box: [x0, x1, z0, z1], tint: null, buffer: null, next: 0 };
@@ -111,6 +113,12 @@ export class LandCorners {
     if (!this.waiting.size) this.left = 0;
   }
   private store(ground: Ground): void {
+    if (this.beds.has(ground.mesh)) {
+      const tint = ground.tint!;
+      for (let i = 3; i < tint.length; i += 4) if (tint[i]! >= WET_FROM) {
+        tint[i-3] = 91; tint[i-2] = 84; tint[i-1] = 70; tint[i] = Math.floor(COVER_SHARE*255);
+      }
+    }
     holdsWater(ground.mesh, hasWater(ground.tint!));
     if (ground.buffer) { ground.buffer.update(ground.tint!); return; }
     ground.buffer = new VertexBuffer(ground.mesh.getEngine(), ground.tint!, CORNER_ATTRIBUTE, true, false, 4, false, 0, 4, Constants.UNSIGNED_BYTE, true, true);

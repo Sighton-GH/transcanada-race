@@ -97,15 +97,15 @@ export class GameRenderer {
  inWater=false;
  private clockMinute=-Infinity;
  private panelTime='--:--';
- private readonly headOffset=Vector3.Zero();
+ private headOffset?:Vector3;
  private cockpitPoint(state:VehicleState,eye:Vector3,dt:number){
   if(!this.settings.cameraShake||this.settings.reducedMotion||this.replayFrame){
-   this.headOffset.setAll(0);return eye;
+   this.headOffset?.setAll(0);return eye;
   }
   const w=state.wheels,def=getVehicleDefinition(state.definitionId);
   const travel=(w.frontLeft.compressionM+w.frontRight.compressionM+w.rearLeft.compressionM+w.rearRight.compressionM)*.25;
   const bound=(v:number)=>Math.min(.035,Math.max(-.035,v));
-  const follow=1-Math.exp(-12*dt),o=this.headOffset;
+  const follow=1-Math.exp(-12*dt),o=this.headOffset??=Vector3.Zero();
   o.x+=(bound(-state.lateralAccelerationMps2*.0025)-o.x)*follow;
   o.y+=(bound((travel-def.massKg*9.81/(4*def.springRateNPerM))*.3)-o.y)*follow;
   o.z+=(bound(-state.accelerationMps2*.003)-o.z)*follow;
@@ -376,7 +376,7 @@ export class GameRenderer {
     // Their shadows need a shader of their own, since they are drawn with turning wheels.
     for(const car of cars)this.shadow?.isReady(car.skin.mesh.subMeshes[0]!,false,false);
    }finally{for(const car of cars)car.dispose();helicopter.dispose();}
-   await this.roadScenes.prewarm();await this.people.prewarm();
+   await this.roadScenes.prewarm();await this.people?.prewarm();
   })();return this.actorCompilation;
  }
  private drawFrame(){
@@ -473,7 +473,7 @@ export class GameRenderer {
   player.setLights?.({...lightsOf(state,beam,this.seaTime),tail,clock:this.panelTime});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming);
   const profile=this.activeProfile();this.scene.fogMode=Scene.FOGMODE_NONE;this.light.edgePerM=this.atmosphere.farEnabled?0:1.75/profile.viewDistance;
   {const forest=this.world.forest,eye=this.scene.activeCamera?.globalPosition;if(forest&&eye){const p=this.route.sample(campaign.progressM),w=weather;forest.setLook(look,p.lon,p.lat);const art=SurfaceArt.of(this.scene),up=this.up??Vector3.Up();art.region=landRegion({lon:p.lon,lat:p.lat,heightM:p.height+17});art.up={x:up.x,y:up.y,z:up.z};
-   {const water=SceneWater.of(this.scene),air=this.atmosphere;water.look(p.lat,p.lon,p.height+17,up,look==='winter'||look==='christmas'?1:0,w.kind==='rain'?w.intensity:0,this.light,this.whiteness,(lat,lon)=>air.landHeight(lat,lon));}
+   {const water=SceneWater.of(this.scene),air=this.atmosphere;water.look(p.lat,p.lon,p.height+17,up,look==='winter'||look==='christmas'?1:0,w.kind==='rain'?w.intensity:0,this.light,this.whiteness,(lat,lon)=>air.landHeight(lat,lon),campaign.weather.windMps);}
    // Snow lies down to the season's own line, and settles while it snows (the weather keeps how wet or white the road has become).
    const fallen=w.kind==='snow'?Math.min(.92,w.wetness*1.1+w.intensity*1.3):0;forest.setUp(up);this.world.snow.setHeight(snowLineM(look,p.lon,p.lat),pos,p.height+17,up);this.world.snow.setFallen(fallen);this.whiteness=Math.max(fallen,snowCover(look,p.height+17,p.lon,.5,0,p.lat));forest.setSnowfall(fallen);
    forest.update(eye,this.origin,pos,this.mode==='chase'||this.mode==='watch'||this.mode==='menu',campaign.elapsedS,Math.min(1,.3+w.intensity*(w.kind==='clear'?.2:.6)),this.sunward);}}
@@ -520,7 +520,7 @@ export class GameRenderer {
    cars.push({x:p.x+this.origin.x,y:p.y+this.origin.y,z:p.z+this.origin.z,heading:0,speedMps:0,halfLengthM:12,halfWidthM:2});
   }
   const season=sceneryLook(campaign),sky=drawnWeather(campaign);
-  this.people.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');
+  this.people?.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');
   cars.length=physicalCount;
   this.roadScenes.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt:dt>0&&dt<=.25?dt:0,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars,...(this.replayFrame?{}:{signals:this.sceneSignals})},this.shadow,this.warming);
  }

@@ -1,3 +1,4 @@
+import { inlandWater, clearStructures } from './inland-water';
 import {pruneRoads} from '../world/road-cache';
 import {settleVerges} from '../world/verge-clearance';
 import {roadsidePosts,signPosts} from '../world/roadside-damage';
@@ -50,7 +51,7 @@ import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
 import { ferryBasin } from '../world/ferry-terminal';
 import { edgeAprons } from '../world/edge-aprons';
-import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
+import { boundsAlong, LAND_REACH_M, growLand, terraceBuildings, growWoods, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
@@ -807,6 +808,7 @@ export class WorldStreamingPilot {
             commitAttempted = true;
             const visualTarget = rendererRef.current;
             for (const lease of leases) {
+              if (lease.mesh.inland && physics.water) cleanups.push(physics.water.add(lease.mesh.inland, lease.anchor));
               if (lease.kind.startsWith('water-') && physics.water) cleanups.push(physics.water.add(lease.mesh, lease.anchor));
               const ready = ahead.get(lease);
               if (ready) {
@@ -969,16 +971,16 @@ export class WorldStreamingPilot {
             assertActive(signal);
             assertActive(context.signal);
             if (ground && use) {
-              // Rivers lie in the mapped ground; the level ribbons that follow the road (canyon-scenery.ts) would flood the towns beside it.
-              // The level sheets under the coast's bridges cover the shores too, so only the sea keeps its own: the map draws no sea.
+              // Clip inland sheets to the final bed below. Only the sea lacks mapped shores.
               if (use.cells.length) leases = leases.filter(lease => !lease.kind.startsWith('water-') || lease.kind === 'water-sea');
-              lowerWater(ownRoute, ground, use, [local.startChainage, local.endChainage]);
+
               if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'));
             }
             if (ground) levelStationGround(ownRoute, ground, [local.startChainage, local.endChainage]);
             if (ground) thinTileGround(ground);
             if (ground && hasRoadLinks(ownRoute)) closeVergeEnds(ground, leases.filter(l => l.kind === 'road' || l.kind === 'shoulder').map(l => l.mesh));
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
+            if (ground && use?.cells.length) inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage);
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');
               await yieldForPresentation(context.signal);
@@ -998,6 +1000,7 @@ export class WorldStreamingPilot {
             const joinBend = before ? sectionJoinBend(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
             if (joinBend && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinBend);
             trunks = moveIntoFrame(leases, trunks, ownFrame.transformTo(context.frame));
+            if (ground?.mesh.inland) clearStructures(ground, leases);
             if (ground) ground.mesh.land = landPlace(sections!.indexOf(section) + 1, context.frame.transformTo(ownFrame));
             if (ground && madeGround) madeGround.placed = { positions: ground.mesh.positions, indices: ground.mesh.indices, anchor: ground.anchor };
             if (before && road && local.startChainage <= section.startM - section.offsetM + 1e-6) {
