@@ -1,3 +1,4 @@
+import {Pair} from './tile-workshop-pool';
 import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {events} from '../diagnostics/events';
@@ -70,7 +71,10 @@ export class TileWorkshop {
     const memoryGb = typeof navigator === 'undefined' ? undefined : (navigator as { deviceMemory?: number }).deviceMemory;
     if (typeof Worker === 'undefined' || (memoryGb !== undefined && memoryGb < 3)) return null;
     try {
-      return new TileWorkshop(new Worker(new URL('./tile-workshop.worker.ts', import.meta.url), { type: 'module', name: 'road tiles' }) as unknown as WorkshopPort, lengthM);
+      const spawn=()=>new Worker(new URL('./tile-workshop.worker.ts', import.meta.url), { type: 'module', name: 'road tiles' }) as unknown as WorkshopPort;
+      const first=spawn();
+      if(pack4.tiles==='a'){try{return new TileWorkshop(new Pair([first,spawn()]),lengthM);}catch{first.terminate();throw new Error('Worker pair unavailable');}}
+      return new TileWorkshop(first,lengthM);
     } catch (error) { console.warn('Road tiles are prepared on the page: no worker', error); return null; }
   }
   get ready(): boolean { return this.state === 'ready'; }
