@@ -26,7 +26,7 @@ import {BRAKE_GLOW,createCarVisual,daylightGlow,DRIVER_FINISH,ROAD_DAYLIGHT,head
 import {crackLines,CRACKS_FROM,lampsLeft,scuffed} from './broken-parts';
 import {CarPalette,PALETTE_COLUMNS,type Finish} from './car-palette';
 import {frameOf} from './body-bend';
-import {damageZones,deformBody,looseBumper,raiseParts,type BodyFrame} from './damage-shape';
+import {damageZones,deformBody,looseBumper,mirrorGone,raiseParts,tucked,type BodyFrame} from './damage-shape';
 import {LooseBumper,type TornShapes} from './loose-bumper';
 import type {FarSource} from './distant-car';
 import {keepGlassDepthPass} from './glass-prepass';
@@ -43,7 +43,7 @@ interface Node{name:string;parent:number;position:Vector3;}
 type Indices=Uint16Array|Uint32Array;
 interface Part{name:string;column:number;node:number;start:number;count:number;/** 0 lamps, 1 always drawn, 2 trim, 3 small. */size:0|1|2|3;indices:Indices;
  /** Drawn only from some way off: 1 solid dark glass in place of the see-through glass and who sits behind it, 2 the whole vehicle in simpler shapes. */far:0|1|2;/** Body stripes are drawn only on cars that have them. */stripe:boolean;/** The driver, whom the driver's own eyes do not see. */crew:boolean;
- /** Bends with the bodywork: vertex by vertex, or (when it has a place of its own) as a whole. */bends:'skin'|'vertices'|'whole'|null;origin:Vector3;}
+ /** Bends with the bodywork: vertex by vertex, or (when it has a place of its own) as a whole. */bends:'skin'|'vertices'|'whole'|/** A mirror's glass: stays, or goes with the mirror. */'mirror'|null;origin:Vector3;}
 interface Template{coated:boolean;nodes:Node[];parts:Part[];finishes:Finish[];columns:Map<string,number>;positions:Float32Array;normals:Float32Array;nodeOf:Float32Array;min:Vector3;max:Vector3;frame:BodyFrame|null;order?:SkinOrder;}
 interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean;as?:number}[];glass:VertexData|null;/** What shows where a bumper hangs off, at each end. */torn:TornShapes|null;/** The cracked screens, made when one first breaks. */cracks:Partial<Record<'front'|'rear',VertexData|null>>;}
 /** Built once for each kind of car: making its surfaces takes tens of milliseconds, which used to fall on the frame a car appeared in. */
@@ -82,7 +82,7 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
   const wheelFace=mesh.name==="road-wheel"||mesh.name==="wheel-back"||mesh.name==="road-tyre";
   const size=partSize(mesh),stripe=name==='stripe',body=mesh.name==='sculpted-body',still=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1);
   result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:wheelFace?1:name==='piping'?2:!isRoadVehicle(def)&&(DRIVER_FINISH.test(name)||parent.name==='rival-rim')?1:size==='large'?1:size==='trim'?2:3,indices,far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name)&&parent.name!=='grip'&&parent.name!=='forearm',
-   bends:def.bodyStyle==='motorcycle'||node||stripe||mesh.name==='side-mirror-surface'?null:body?'skin':still?'vertices':'whole',origin:mesh.position.clone()});
+   bends:def.bodyStyle==='motorcycle'||node||stripe?null:mesh.name==='side-mirror-surface'?'mirror':body?'skin':still?'vertices':'whole',origin:mesh.position.clone()});
  }
  result.parts.sort((a,b)=>a.size-b.size);
  result.positions=Float32Array.from(positions);result.normals=Float32Array.from(normals);result.nodeOf=Float32Array.from(nodeOf);
@@ -214,6 +214,7 @@ export class CarSkin implements FarSource{
   for(const part of shape.parts){
    if(!part.bends)continue;
    const from=part.start*3,to=from+part.count*3,base=shape.positions.subarray(from,to);
+   if(part.bends==='mirror'){const o=part.origin,p=mirrorGone(zones,o.x)?tucked(frame,o.x,o.z):null;for(let i=0;i<base.length;i+=3)for(let k=0;k<3;k++)this.positions[from+i+k]=base[i+k]!+(p?p[k]!-(k===0?o.x:k===1?o.y:o.z):0);continue;}
    if(part.bends==='whole'){const o=part.origin,p=deformBody([o.x,o.y,o.z],out,frame,zones);for(let i=0;i<base.length;i+=3)for(let k=0;k<3;k++)this.positions[from+i+k]=base[i+k]!+p[k]!-(k===0?o.x:k===1?o.y:o.z);continue;}
    deformBody(base,out,frame,zones);if(part.bends==='vertices')raiseParts(out,shape.normals.subarray(from,to),base,frame,zones);this.positions.set(out,from);
    if(part.bends==='skin'&&sound)this.normals.set(shape.normals.subarray(from,to),from);else if(part.bends==='skin'){const normals:number[]=[];VertexData.ComputeNormals(out,part.indices.map(i=>i-part.start),normals);this.normals.set(normals,from);}

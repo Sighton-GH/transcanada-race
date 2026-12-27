@@ -1,5 +1,15 @@
 # Development status
 
+## Crashes by angle and material (G06, G08)
+
+A brush along a barrier scratches the side and leaves the car its way; the steeper the hit, the more it does
+([how](DAMAGE.md#how-a-hit-is-judged)). Measured with six cars at 50 to 330 km/h on concrete, rails, cables and walls:
+up to 10 degrees a car loses 4.7% of its speed on average and none turns round, where 5 degrees at 330 km/h used to cost
+256 km/h and a spin. Buildings are damaged by what they are made of. Things that are knocked over stay where they fall
+and slow the car by their weight. The Kestrel stops from 100 km/h in 30.9 m (37.5 before) and the Meridian reaches
+100 km/h in 3.4 s (3.9). Four kinds of dashboards, walkers with knees that bend. Of the versions tried
+(`src/trials/pack-2.ts`) only the chosen one of each is left. Not seen on a real graphics card.
+
 ## Power lines that end on something (G08, G29)
 
 No wire ends in the air any more. Counted on the real tiles of all 943.9 km: 2,677 loose wire ends at about 1,500

@@ -209,11 +209,7 @@ function joinSmallPartitions(parts:PartitionLists[]):PartitionLists[] {
 
 /** Batch material-compatible geometry inside a rig node. Wheels keep their own
  * steer/spin nodes and all vertices retain the exact original world transform. */
-/** Where the vertices of a batched part are now. */
-export interface BatchedPart {readonly mesh:Mesh;readonly start:number;readonly count:number}
-/** Joins the parts that share a parent and a material. Tells where each of `asked` went. */
-export function batchRigMeshes(meshes:Mesh[],protectedMeshes:ReadonlySet<Mesh>=new Set(),asked:readonly Mesh[]=[]):Map<Mesh,BatchedPart> {
- const places=new Map<Mesh,BatchedPart>();
+export function batchRigMeshes(meshes:Mesh[],protectedMeshes:ReadonlySet<Mesh>=new Set()):void {
  const groups=new Map<string,Mesh[]>();
  for(const mesh of meshes){
   if(protectedMeshes.has(mesh)||!mesh.parent||!mesh.material)continue;
@@ -225,13 +221,11 @@ export function batchRigMeshes(meshes:Mesh[],protectedMeshes:ReadonlySet<Mesh>=n
   if(group.length<2)continue;
   const parent=group[0]!.parent as TransformNode,material=group[0]!.material;
   parent.computeWorldMatrix(true);const inverse=parent.getWorldMatrix().clone().invert();
-  let start=0;const spans=group.map(mesh=>{const count=mesh.getTotalVertices(),span={start,count};start+=count;return span;});
   const merged=Mesh.MergeMeshes(group,true,true,undefined,false,false);
   if(!merged)throw new Error('Could not batch authored rig geometry');
   merged.name=`batched-${parent.name}-${material!.name}`;
   merged.bakeTransformIntoVertices(inverse);merged.parent=parent;merged.material=material;merged.receiveShadows=true;
-  group.forEach((mesh,i)=>{removed.add(mesh);if(asked.includes(mesh))places.set(mesh,{mesh:merged,...spans[i]!});});added.push(merged);
+  for(const mesh of group)removed.add(mesh);added.push(merged);
  }
  const retained=meshes.filter(mesh=>!removed.has(mesh));meshes.splice(0,meshes.length,...retained,...added);
- return places;
 }

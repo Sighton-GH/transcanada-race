@@ -27,6 +27,11 @@ export function damageZones(damage: DamageState): DamageZones {
   };
 }
 
+const TUCKED_ACROSS = .38, TUCKED_UP = .3;
+/** A hard blow on a side takes its mirror off. */
+export const mirrorGone = (zones: Readonly<Pick<DamageZones, 'left' | 'right'>>, x: number): boolean => (x < 0 ? zones.left : zones.right) >= .72;
+/** Where the glass of a mirror goes that is gone: inside the door, out of sight. */
+export const tucked = (frame: Readonly<BodyFrame>, x: number, z: number): [number, number, number] => [Math.sign(x) * frame.widthM * TUCKED_ACROSS, frame.minY + (frame.maxY - frame.minY) * TUCKED_UP, z];
 /** Largest crumple of the nose or tail, metres (a heavy frontal hit shortens the car by this). */
 export const MAX_CRUMPLE_M = 0.38;
 /** Largest inward door/side-panel dent, metres. */
@@ -51,6 +56,7 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
   const l = frame.lengthM, w = frame.widthM, height = Math.max(1e-3, frame.maxY - frame.minY);
   out.length = base.length;
   const damage = zones.body;
+  const outside = w * .5 + .02;
   for (let i = 0; i < base.length; i += 3) {
     let x = base[i]!, y = base[i + 1]!, z = base[i + 2]!;
     const bx = x, bz = z, zr = bz / l, xr = bx / (w * 0.5), up = (y - frame.minY) / height;
@@ -59,6 +65,8 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
       x-=xr*.16*dent; z-=zr*.52*dent; y+=dent*.04*Math.sin(x*15+z*8);
     }
     if(zones.dents)y-=zones.dents[45]*.24*up**4;
+    // A mirror that was struck off: what stood out beside the door is folded away inside it.
+    if (Math.abs(bx) > outside && up > .4 && mirrorGone(zones, bx)) { out[i] = Math.sign(bx) * w * TUCKED_ACROSS; out[i + 1] = frame.minY + height * TUCKED_UP; out[i + 2] = bz; continue; }
     // Original uniform dents (kept so no damage level looks cleaner than before).
     const end = Math.max(0, (Math.abs(bz) / l - 0.34) / 0.16), sideDent = Math.max(0, 1 - Math.abs(zr) / 0.2) * Math.max(0, (Math.abs(xr) - 0.82) / 0.18);
     x -= Math.sign(bx) * damage * sideDent * 0.025; z -= Math.sign(bz) * damage * end * end * 0.065; y -= damage * end * 0.022;

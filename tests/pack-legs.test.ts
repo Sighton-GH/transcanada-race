@@ -14,7 +14,6 @@ for(const leg of manifest.legs)it(leg.id+' samples both directions and every com
  for(let s=0;s<road.length;s+=1000){
   expect(tableRoad(road,s)).toEqual(trafficRoad(road,s,-1));
   for(const dir of [-1,1] as const){
-   const at=trafficRoad(road,s,dir);
    if(s>6&&s<road.length-6){
     const sample=trafficPreview(road,dir),angle=sample(s+5).heading-sample(s-5).heading;
     expect(bendWindow(road,dir).at(s)).toBeCloseTo(Math.atan2(Math.sin(angle),Math.cos(angle))/10,10);

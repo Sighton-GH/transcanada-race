@@ -13,7 +13,7 @@ export function roadDebris(root:TransformNode,kit:CarKit,def:VehicleDefinition,w
  }
  const trim=kit.meshes.filter(m=>/bumper|rear-guard/.test(m.name));
  if(!bike)for(let i=4;i<6;i++){
-  const bar=kit.box('released-panel',[def.widthM*.92,.24,.21],[0,0,0],paint,{round:.035});
+  const bar=kit.box('released-panel',[def.widthM*.92,.24,.21],[0,.35,(i===4?1:-1)*(def.lengthM*.5-.12)],paint,{round:.035});
   bar.setEnabled(false);slots.set(i,bar);
  }
  const home=Array.from(slots,([i,node])=>({i,node,parent:node.parent,p:node.position.clone(),q:new Quaternion(),away:false}));
