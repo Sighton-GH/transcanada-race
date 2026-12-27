@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { SceneBody } from '../src/app/scene-body';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { createVehicleState, IDLE_INPUT, VEHICLES } from '../src/vehicles';
-import { displaced, debris, yielding } from '../src/world/scene-impact';
+import { displaced, debris, sceneMass, yielding } from '../src/world/scene-impact';
 import { solidHalfM, type SceneItem, type SceneModel } from '../src/world/road-scene-layout';
 import type { WorldRoute } from '../src/world/route';
 
@@ -139,3 +139,24 @@ it.skipIf(!process.env.HIT_TABLE)('measures matched prop and tree impacts at fou
   }
  }
 },60000);
+
+it.each([['light',cars[0]!],['heavy',cars.at(-1)!]] as const)('a %s car loses the speed its weight and the thing it hits call for, whatever the speed',async(_,car)=>{
+ const things:SceneModel[]=[targets[0]!,{kind:'car',body:'sedan',hit:'roof',paint:0,crush:0},targets[1]!,targets[2]!];
+ for(const model of things){
+  let harmed=0;
+  for(const kmh of [100,200,300,350,390,400,420]){
+   const state=createVehicleState(car,{x:0,y:car.cogHeightM+.05,z:0});state.speedMps=kmh/3.6;
+   const world=await PhysicsWorld.create(flat,null,state),[x,y,z]=solidHalfM(model)!,item:SceneItem={model,s:10,lateralM:0,turnRad:0,seed:42},body=new SceneBody(world,route,item,{x:0,y,z:10},{x,y,z},0);
+   try{
+    let after=0;for(let i=0;i<60;i++){if(!body.moving&&body.close(state.position))body.wake();world.step(IDLE_INPUT);body.step(true);if(world.impactCount&&++after===12)break;}
+    const what=`${model.kind} at ${kmh} km/h`,shared=kmh*car.massKg/(car.massKg+sceneMass(model));
+    expect(after,what).toBe(12);
+    // Between a dead stop against what it moves and passing it a little of the bounce. Once a car hit a tick late was pressed into the road and stood still, nearly unharmed.
+    expect(state.speedMps*3.6,what).toBeGreaterThan(shared*.8-kmh*.06-6);expect(state.speedMps*3.6,what).toBeLessThan(shared+kmh*.06);
+    expect(state.position.y,what).toBeGreaterThan(car.cogHeightM-.2);
+    expect(state.damage.structure,what).toBeGreaterThanOrEqual(harmed-.001);harmed=state.damage.structure;
+   }finally{body.dispose();world.dispose();}
+  }
+  expect(harmed,model.kind).toBeGreaterThan(.2);
+ }
+});

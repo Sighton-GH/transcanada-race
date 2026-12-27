@@ -212,7 +212,7 @@ export class TreeColliderField {
           }
           // A bumper can meet two adjacent posts on the same tick. Leave
           // neither as a second, rigid impact for the contact solver.
-          if(impact)impact.deltaVMps+=hit.deltaVMps;else impact=hit;
+          if(impact){impact.deltaVMps+=hit.deltaVMps;impact.harmMps+=hit.harmMps;}else impact=hit;
         }
       }
     return impact;

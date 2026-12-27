@@ -54,6 +54,8 @@ export function meetsTrunk(car:VehicleState,speed:number,dt:number,tree:SolidTru
   return front>=0&&front<=def.lengthM*.46+tree.radiusM+speed*dt&&side<=def.widthM*.455+tree.radiusM&&y>=tree.y&&y<=tree.y+tree.heightM+1;
 }
 /** Breaks a trunk where the car has the energy for it, and takes that energy from the car. */
+/** Share of the work of breaking a trunk that goes into the car, as a speed. */
+const TREE_HARM=.55;
 export function fell(car:VehicleState,body:RigidBody,tree:SolidTrunk){
   const v=body.linvel(),speed=Math.hypot(v.x,v.z),kg=getVehicleDefinition(car.definitionId).massKg;
   let left=afterTree(tree,kg,speed);
@@ -69,7 +71,10 @@ export function fell(car:VehicleState,body:RigidBody,tree:SolidTrunk){
   if(left===null)return;
   const fall:Fall={dx:v.x/speed,dz:v.z/speed,seconds:0,angle:0};
   body.setLinvel({x:fall.dx*left,y:v.y,z:fall.dz*left},true);
-  return {tree,fall,deltaVMps:speed-left};
+  // What broke the trunk also bent the car. Past the speed at which a tree gives way it takes ever less speed off the car,
+  // but no less work, so the harm goes by that: a share of the speed at which a wall would have taken as much.
+  const harmMps=postBends.has(tree)?speed-left:Math.max(speed-left,TREE_HARM*Math.sqrt(speed**2-left**2));
+  return {tree,fall,deltaVMps:speed-left,harmMps};
 }
 /** One step of a fall. False once the trunk lies still. */
 export function fallOn(tree:SolidTrunk,f:Fall,dt:number,ground?:Ground){

@@ -526,12 +526,12 @@ export class PhysicsWorld {
     });
     for(const a of this.agents.values())if(!a.coasting){
       const strike=this.trees.strike(a.state,a.body,dt)??this.land.strike(a.state,a.body,dt);
-      if(strike)applyCollision(a.state,{deltaVMps:strike.deltaVMps,side:'front'});
+      if(strike)applyCollision(a.state,{deltaVMps:strike.harmMps,side:'front'});
     }
     const broken=this.trees.strike(this.state,this.body,dt)??this.land.strike(this.state,this.body,dt);
     if(broken){
-      const {tree,deltaVMps}=broken,side='front';
-      const totalled=applyCollision(this.state,{deltaVMps,side});
+      const {tree,deltaVMps,harmMps}=broken,side='front';
+      const totalled=applyCollision(this.state,{deltaVMps:harmMps,side});
       this.lastImpact={deltaVMps,side,tree,elapsedS:this.state.elapsedS,position:{...this.state.position},otherActorId:null,...(totalled?{totalled}:{})};
       this.impactCount++;this.treeImpactCount++;this.peakImpactDeltaVMps=Math.max(deltaVMps,this.peakImpactDeltaVMps);
     }
