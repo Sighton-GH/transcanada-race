@@ -110,7 +110,7 @@ class FacadePlugin extends MaterialPluginBase {
 
 export interface FacadeSurface extends ScannedSurface {
   /** Sun height (sine of its elevation) and season: rooms light up at dusk, roofs whiten in winter and at Christmas. */
-  setAmbience(sunY: number, season: string): void;
+  setAmbience(sunY: number, season: string, rooms?: number): void;
   /** How much of the ground here is under snow in winter, 0..1 (src/world/snow-line.ts). */
   setSnow(share: number): void;
 }
@@ -130,7 +130,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   return {
     material, minimumMaterial, textures: [cladding, openings],
     setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
-    setAmbience: (sunY, season) => { const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = .1 + .42 * night;
+    setAmbience: (sunY, season, rooms = .52) => { const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = rooms * night;
       // The eye opens nearly tenfold after dark (look/exposure.ts): a lit room stays yellow, not white.
       state.glow = night * (.5 - .37 * night); state.snow = season === 'christmas' ? 1 : season === 'winter' ? here : 0; },
     setSnow: share => { here = share; },

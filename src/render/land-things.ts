@@ -103,7 +103,7 @@ export class LandThingsMaterial {
     this.material = make('land-things'); this.fine = make('land-wires'); this.fine.transparencyMode = Material.MATERIAL_ALPHABLEND; this.fine.disableDepthWrite = true;
   }
   /** Sun height (sine of its elevation): windows and lamps come on at dusk. */
-  setAmbience(sunY: number): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = .08 + .44 * this.state.night; this.state.sky = skyShare(sunY); }
+  setAmbience(sunY: number, rooms = .52): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = rooms * this.state.night; this.state.sky = skyShare(sunY); }
   /**
    * How far the large things show, and the small ones (cars, bales, lamps, poles, fences); 0 for none.
    * What stops a car shows near the camera all the same: of a part that is not drawn otherwise, that alone.

@@ -1,3 +1,4 @@
+import { frontage, homeStyle } from './land-homes';
 import { landmarkRoofs } from './land-landmarks';
 import { roadsideStops } from './land-stops';
 import type {PostRange} from './roadside-damage';
@@ -226,13 +227,14 @@ export function buildThings(input: ThingsInput): LandThings {
       const y = ground(x, z); if (y === undefined || !freeOfRoads(x, z, long * LAND_STEP_M, wide * LAND_STEP_M, turn / 100, input.clearing)) continue;
       const seed = hash(u, v, 71), l = long * LAND_STEP_M, w = Math.max(2.5, wide * LAND_STEP_M), angle = turn / 100, X = x - anchor.x, Z = z - anchor.z, given = tall / 10, colour = hash(u, v, 73), roof = hash(u, v, 79), at = use.at(x, z), firm = input.beyondVerge(x, z) < CAR_REACH_M; out.begin(X, Z, false, firm);
       const { falls, rises } = slope(x, z, l, w, angle), base = (sink: number) => Math.max(sink, falls + .6), box = (high: number) => { if (firm) out.solid(X, y, Z, l / 2, w / 2, Math.max(high, rises + 1.6), base(1.5), angle); return high; };
+      const style = homeStyle(cell.data.region, colour, roof);
       const farm = kind === 2 || (kind === 0 && (at === LAND.farmyard || at === LAND.field || at === LAND.pasture) && l > 11), works = kind === 6 || (kind === 0 && (at === LAND.industrial || at === LAND.commercial || at === LAND.railyard)) || l * w > 900;
       if (kind === 3) out.box(X, y, Z, l, w, box(given || 3), angle, [206, 218, 220], [214, 226, 228], FACE.glass, seed, Math.min(2, w * .12), base(1.5));
       else if (kind === 4) { const high = given || Math.min(18, 5 + w); if (firm) out.solid(X, y, Z, 0, Math.max(1.5, w / 2), high, base(1.5)); out.drum(X, y, Z, Math.max(1.5, w / 2), high, pick(BARN_ROOFS, colour), [176, 180, 182], w * .12, 10, -base(1.5)); }
-      else if (farm) out.box(X, y, Z, l, w, box(Math.min(given || 4 + 1.6 * seed, 9)), angle, pick(BARN_WALLS, colour), pick(BARN_ROOFS, roof), roof > .35 ? FACE.ribbed : FACE.plain, seed, Math.min(5, w * .24), base(2), .4);
+      else if (farm) out.box(X, y, Z, l, w, box(Math.min(given || 4 + 1.6 * seed, 9)), angle, style.barn ?? pick(BARN_WALLS, colour), pick(BARN_ROOFS, roof), roof > .35 ? FACE.ribbed : FACE.plain, seed, Math.min(5, w * .24), base(2), .4);
       else if (kind === 5) out.box(X, y, Z, l, w, box(given || 9 + 6 * seed), angle, pick(HOUSE_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.flats, seed, 0, base(3));
       else if (works) out.box(X, y, Z, l, w, box(given || (l * w > 900 ? 7.5 + 2 * seed : 5 + 1.5 * seed)), angle, pick(WORKS_WALLS, colour), pick(FLAT_ROOFS, roof), FACE.works, seed, 0, base(3));
-      else out.box(X, y, Z, l, w, box(Math.min(given || (l * w < 45 ? 2.5 : seed < .55 ? 3 : 5.6), 12)), angle, pick(HOUSE_WALLS, colour), pick(HOUSE_ROOFS, roof), l * w < 45 ? FACE.plain : FACE.house, seed, Math.min(3.4, w * .24), base(2.2), .5);
+      else out.box(X, y, Z, l, w, box(Math.min(given || (l * w < 45 ? 2.5 : seed < .55 ? 3 : 5.6), 12)), angle, style.wall ?? pick(HOUSE_WALLS, colour), style.roof ?? pick(HOUSE_ROOFS, roof), l * w < 45 ? FACE.plain : FACE.house, seed, Math.min(4.2, w * style.pitch), base(2.2), .5);
     }
     // ---- Single things ------------------------------------------------------------------------
     for (const [kind, u, v, tall, across] of cell.data.things) {
@@ -264,6 +266,7 @@ export function buildThings(input: ThingsInput): LandThings {
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
+  frontage(input, out);
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps);
   input.own?.(out);
