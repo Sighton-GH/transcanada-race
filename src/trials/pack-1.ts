@@ -18,9 +18,10 @@ export const choices = {
 type Key = keyof typeof choices
 type Choice = 'now' | 'a' | 'b' | 'c'
 // now preserves the existing path. Experimental paths opt in pending profiling.
-export function selectTrials(query: string) {
+export function selectTrials(query: string,touch=false) {
   const result = Object.create(null) as Record<Key, Choice>
   for (const key of Object.keys(choices) as Key[]) result[key] = 'now'
+  if(touch)result.phone='b'
   for (const entry of (new URLSearchParams(query).get('try') ?? '').split(',')) {
     const [name, pick, extra] = entry.split(':')
     const key = name as Key
@@ -30,4 +31,4 @@ export function selectTrials(query: string) {
   }
   return Object.freeze(result)
 }
-export const trials = selectTrials(typeof location === 'undefined' ? '' : location.search)
+export const trials = selectTrials(typeof location === 'undefined' ? '' : location.search,typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)

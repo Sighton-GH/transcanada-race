@@ -69,3 +69,10 @@ it('keeps even the last window variant inside the atlas',()=>{
  guardFacade(new Int8Array(4),new Uint8Array(4),codes)
  expect([...codes]).toEqual([9,0,19,49])
 })
+
+import {selectTrials} from '../src/trials/pack-1'
+it('offers the inline gauges on touch while retaining the explicit original layout',()=>{
+ expect(selectTrials('',true).phone).toBe('b')
+ expect(selectTrials('?try=phone:now',true).phone).toBe('now')
+ expect(selectTrials('',false).phone).toBe('now')
+})

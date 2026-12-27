@@ -7,6 +7,7 @@
  * handbrake. A finger may slide from one pedal to the next. Lifting, a cancelled touch, a lost
  * capture and "no fingers left on the screen" all let go, so no input can stay held.
  */
+import {trials} from '../trials/pack-1'
 import type {Action,Settings} from './settings';
 
 /** What the fingers ask for now. `steer` is the pad's analog position (-1..1, before the response curve). */
@@ -52,7 +53,7 @@ const MORE:readonly [TouchCommand|'hold',string,boolean?][]=[
   ['cruise','Cruise'],['limiter','Speed limiter',true],['targetDown','Limit −10',true],['targetUp','Limit +10',true],
   ['hold','Hold brake'],['performance','Performance'],['photo','Photo'],['fullscreen','Full screen'],
 ];
-const markup=()=>`<div class="touch-sheet" id="touch-more" role="group" aria-label="More driving actions" hidden>${MORE.map(([id,label])=>`<button type="button" data-touch="${id}">${label}</button>`).join('')}</div>
+const markup=()=>`<div class="touch-sheet" id="touch-more" role="group" aria-label="More driving actions" hidden>${trials.phone==='now'?'':'<div id="touch-wallet"></div>'}${MORE.map(([id,label])=>`<button type="button" data-touch="${id}">${label}</button>`).join('')}</div>
  <div class="touch-top"><button type="button" data-touch="reset" aria-label="Back on the road">${ICONS.reset}</button><button type="button" data-touch="camera" aria-label="Change camera">${ICONS.camera}</button><button type="button" data-touch="more" aria-label="More actions" aria-expanded="false" aria-controls="touch-more">${ICONS.more}</button><button type="button" data-touch="pause" aria-label="Pause">${ICONS.pause}</button></div>
  <button type="button" class="touch-take-control" data-touch="autopilot">Take control</button>
  <div class="touch-gears"><button type="button" data-touch="gearDown" aria-label="Shift down">−<small>GEAR</small></button><button type="button" data-touch="gearUp" aria-label="Shift up">+<small>GEAR</small></button></div>
