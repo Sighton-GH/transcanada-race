@@ -1,4 +1,4 @@
-import {clearReturns,widenSpans} from "./bridge-return";
+import {blockedBay,clearReturns,widenSpans} from "./bridge-return";
 import {trials} from "../trials/pack-3";
 import {fitProfile} from "./link-profile";
 /**
@@ -1048,17 +1048,26 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     const reach = rows.map((row, i) => !row.hideAll && row.right - row.left > .05 && [row, rows[i - 1], rows[i + 1]].some(r => r && r.beside === row.beside && under(r)));
     rows.forEach((row, i) => { if (reach[i]) row.bridge = true; });
     if(trials.ends==="a")widenSpans(rows);
-    if(trials.ends==='c')clearReturns(rows,i=>{
-      const r=rows[i],f=frameAt(route,r.s);
-      const l=highwaySide(route,r.s,-1),h=highwaySide(route,r.s,1);
-      const samples=Math.ceil(r.right-r.left+2);
-      for(let j=0;j<=samples;j++){
-        const o=r.left-1+(r.right-r.left+2)*j/samples;
-        const x=r.x+r.nx*o,z=r.z+r.nz*o,d=(x-f.x)*f.nx+(z-f.z)*f.nz;
-        if(d>l.verge-.6&&d<h.verge+.6&&f.y<r.y-3)return true;
-        if(index.at(x,z,1,plan).some(hit=>hit.y<r.y-LINK_DECK_M[plan.spec.kind]))return true;
-      }
-      return false;
+    if(trials.ends==='c'||trials.ends==='d')clearReturns(rows,i=>{
+      const probe=(k:number,t:number)=>{
+        const a=rows[i],b=rows[k],lerp=(x:number,y:number)=>x+(y-x)*t;
+        const r=t===0?a:{
+          x:lerp(a.x,b.x),y:lerp(a.y,b.y),z:lerp(a.z,b.z),s:lerp(a.s,b.s),
+          nx:lerp(a.nx,b.nx),nz:lerp(a.nz,b.nz),
+          left:lerp(a.left,b.left),right:lerp(a.right,b.right),
+        };
+        const f=frameAt(route,r.s);
+        const l=highwaySide(route,r.s,-1),h=highwaySide(route,r.s,1);
+        const samples=Math.ceil(r.right-r.left+2);
+        for(let j=0;j<=samples;j++){
+          const o=r.left-1+(r.right-r.left+2)*j/samples;
+          const x=r.x+r.nx*o,z=r.z+r.nz*o,d=(x-f.x)*f.nx+(z-f.z)*f.nz;
+          if(d>l.verge-.6&&d<h.verge+.6&&f.y<r.y-3)return true;
+          if(index.at(x,z,1,plan).some(hit=>hit.y<r.y-LINK_DECK_M[plan.spec.kind]))return true;
+        }
+        return false;
+      };
+      return trials.ends==='d'?blockedBay(rows,i,probe):probe(i,0);
     });
   }
   // Edge lines of a road stop at the mouths of the roads that end on it.

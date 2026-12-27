@@ -22,3 +22,5 @@ Backup 20 referenced the road locator before initialization. Backup 21 initializ
 26 — scripts/audit-links shares the CLI road and bridge checks with seeded, multi-link leg tests. Verify generated faults and installed mesh reporting separately. All ten jobs have code and test fixtures. Integration still needs regeneration, tests, audits, visuals and driving.
 
 27 — roads:f propagates allowable elevations forward and backward before fitting. Compare feasible road counts with e on short connections. Files link-profile, road-links, trials and link-profile tests.
+
+28 — ends:d checks both half bays of each return at one metre spacing. Review skew roads and parapet clearance. Files bridge-return, road-links, road-link-meshes, trials and bridge-return tests.

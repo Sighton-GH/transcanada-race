@@ -426,7 +426,7 @@ export function wingsOf(route: WorldRoute, link: LinkPlan): Record<1 | -1, reado
     const a = rows[i - 1]; if (!a || a.bridge && b.bridge) return false;
     if (a.bridge === b.bridge && !rows.some((r, k) => r.bridge && Math.abs(r.u - (a.u + b.u) / 2) < RETURN_M && k !== i && k !== i - 1)) return false;
     // The full-width body also carries the side face above an obstruction.
-    if(trials.ends==="b"||trials.ends==="c")return true;
+    if(solidEnds())return true;
     const e = (r: LinkRow) => side > 0 ? r.right : r.left, o = .25 * side;
     if (edgeBlocked(route, link, a, side) || edgeBlocked(route, link, b, side)) return false;
     return ![a, b, null].some(q => { const x = q ? q.x + q.nx * (e(q) + o) : (a.x + b.x + a.nx * (e(a) + o) + b.nx * (e(b) + o)) / 2, z = q ? q.z + q.nz * (e(q) + o) : (a.z + b.z + a.nz * (e(a) + o) + b.nz * (e(b) + o)) / 2; return highwayUnder(route, x, z, a) || away(x, z, .4, a.s).some(h => (h.plan !== link || elsewhere(h.row, a)) && h.y < a.y - 2); });
@@ -582,13 +582,13 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
   for (let i = 1; i < rows.length; i++) {
     if (!mine(i)) continue;
     const a = rows[i - 1]!, b = rows[i]!, on = a.bridge && b.bridge;
-    if (on && trials.ends!=='b' && trials.ends!=='c') slab('deck', a, b, [a.left - PARAPET_WIDTH_M, a.right + PARAPET_WIDTH_M], [b.left - PARAPET_WIDTH_M, b.right + PARAPET_WIDTH_M], (r, o) => top(r, o) - deck, (r, o) => top(r, o) - .05, { top: true });
+    if (on && !solidEnds()) slab('deck', a, b, [a.left - PARAPET_WIDTH_M, a.right + PARAPET_WIDTH_M], [b.left - PARAPET_WIDTH_M, b.right + PARAPET_WIDTH_M], (r, o) => top(r, o) - deck, (r, o) => top(r, o) - .05, { top: true });
     // Return walls carry the parapet on over the earth behind the abutment.
     const near = !on && rows.some((r, k) => r.bridge && Math.abs(r.u - (a.u + b.u) / 2) < RETURN_M && k !== i && k !== i - 1);
     if (!on && !near && a.bridge === b.bridge) continue;
     // Consecutive sections share both corners at every station. A short
     // suspended return over a lower lane uses the same soffit as the deck.
-    const solid=trials.ends==="b"||trials.ends==="c";
+    const solid=solidEnds();
     if(solid){
       const edge=(r:LinkRow):[number,number]=>[r.left-PARAPET_WIDTH_M,r.right+PARAPET_WIDTH_M];
       slab("body",a,b,edge(a),edge(b),(r,o)=>top(r,o)-depth(r),(r,o)=>top(r,o)-.035);
@@ -621,7 +621,7 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
         const x = row.x + row.nx * o - tx * .6, z = row.z + row.nz * o - tz * .6;
         obstructed = highwayUnder(route, x, z, row) || others(x, z, 1, row.s, row).some(h => h.y < row.y - deck);
       }
-      if (obstructed||trials.ends==='b'||trials.ends==='c') continue;
+      if (obstructed||solidEnds()) continue;
       const foot = Math.min(...[row.left - 1, row.left, (row.left + row.right) / 2, row.right, row.right + 1].flatMap(o => [-.6, .3, 1, 1.9].map(d => groundAt(row.x + row.nx * o + tx * d, row.z + row.nz * o + tz * d) ?? row.y - 6))) - .8;
       if (row.y - deck - foot > .4) slab(`abutment${k}`, back, row, [row.left - 1, row.right + 1], [row.left - 1, row.right + 1], () => foot - WATER_BED_M, (r, o) => top(r, o) - deck + .02);
     }
@@ -763,3 +763,5 @@ function guardPath(route:WorldRoute,link:LinkPlan,mine:(i:number)=>boolean,out:M
     }
   });
 }
+
+function solidEnds(){return trials.ends==='b'||trials.ends==='c'||trials.ends==='d';}

@@ -20,3 +20,9 @@ it('extends through two separate obstacles',()=>{
  clearReturns(rows,i=>i===2||i===9);
  expect(rows.filter(r=>r.bridge).length).toBe(10);
 });
+import {blockedBay} from '../src/world/bridge-return';
+it('finds a crossing halfway between two clean stations',()=>{
+ const rows=span();
+ const blocked=(i:number)=>blockedBay(rows,i,(j,t)=>Math.abs(rows[i].u+(rows[j].u-rows[i].u)*t-7.5)<.4);
+ expect(rows.map((_,i)=>blocked(i))).toEqual([false,true,true,false,false,false]);
+});

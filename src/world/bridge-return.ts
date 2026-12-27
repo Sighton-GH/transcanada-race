@@ -37,3 +37,15 @@ export function clearReturns(rows:{u:number;bridge:boolean;beside:boolean;hideAl
     }
   }
 }
+
+// Test the two half bays belonging to a station. Include their midpoints
+// on both sides so a diagonal lower road between stations cannot slip through.
+export function blockedBay(rows:readonly {u:number}[],i:number,probe:(j:number,t:number)=>boolean){
+  if(probe(i,0))return true;
+  for(const j of [i-1,i+1]){
+    if(!rows[j])continue;
+    const n=Math.max(1,Math.ceil(Math.abs(rows[i].u-rows[j].u)/2));
+    for(let k=1;k<=n;k++)if(probe(j,k/(2*n)))return true;
+  }
+  return false;
+}
