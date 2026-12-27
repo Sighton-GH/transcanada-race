@@ -1,3 +1,4 @@
+import { servicePavement } from '../world/land-stops';
 /** Grows the mapped land on a tile's finished ground (src/world/land-scatter.ts), clear of its road, ramps, buildings and stations. */
 import type { SolidTrunk } from './tree-colliders';
 import type { SurfaceMesh } from '../render/world';
@@ -287,7 +288,14 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
   const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
   const sampler = ownGround(route, terrain, near, joins), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const sea = seaLevel(route, interval[0]);
+  const service = servicePavement(route, bounds), forest = terrain.mesh.forest;
+  if (service && forest) {
+    const clear: number[] = [];
+    for (let i=0; i<forest.length; i+=5) if (!service(forest[i]!,forest[i+2]!)) clear.push(forest[i]!,forest[i+1]!,forest[i+2]!,forest[i+3]!,forest[i+4]!);
+    terrain.mesh = { ...terrain.mesh, forest: Float32Array.from(clear) };
+  }
   const taken = (x: number, z: number, margin = 6, banks = false) => {
+    if (service?.(x,z)) return true;
     const { chainage, lateral } = near(x, z);
     return nearBuilding(buildings, x, z, margin) || (banks ? nearRampPavement(route, chainage, lateral, 3) : insideInterchangeArea(route, chainage, lateral, 14)) || onStationGround(route, chainage, lateral, 10) || nearHighwayStructure(route, x, z, 12);
   };

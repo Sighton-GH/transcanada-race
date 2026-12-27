@@ -186,3 +186,27 @@ function truck(box: Box) {
   box(8.6, 0, 1.15, 1.5, 2.24, 1, [142, 46, 36]);
   for (const a of [-8, -6.65, 3.1, 4.45, 8.28]) for (const b of [-1, 1]) box(a, b, 0, 1, 0.52, 1.08, [38, 39, 40]);
 }
+
+/** The service lanes are missing from some planting masks. Clear only their
+ * mapped widths, both in the forest buffer and in the scatter pass. */
+export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']) {
+  const strips: ((x: number, z: number) => boolean)[] = [];
+  for (const [id, points] of Object.entries(LANES)) {
+    const local = points.map(([lat, lon, height]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! }));
+    const start = local[0]!;
+    if (start.x < bounds.x0 || start.x > bounds.x1 || start.z < bounds.z0 || start.z > bounds.z1) continue;
+    const half = id === '1591453340' ? 2.1 : 4;
+    for (let i = 1; i < local.length; i++) {
+      const p = local[i - 1]!,
+        q = local[i]!,
+        dx = q.x - p.x,
+        dz = q.z - p.z,
+        len2 = dx * dx + dz * dz;
+      strips.push((x, z) => {
+        const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / len2));
+        return (x - p.x - t * dx) ** 2 + (z - p.z - t * dz) ** 2 < half * half;
+      });
+    }
+  }
+  return strips.length ? (x: number, z: number) => strips.some((hit) => hit(x, z)) : undefined;
+}
