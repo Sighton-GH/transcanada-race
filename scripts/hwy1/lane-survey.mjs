@@ -77,7 +77,8 @@ function survey(leg) {
     // The survey excludes exit-only lanes and includes the Langley HOV extension.
     const count=checked?.lanes || n || Math.round((a.width-1.8)/3.6);
     const extra=!divided && n===3 && forward+backward===3 && (east.dir>0?backward:forward)===2;
-    const opposite=divided && west ? Number(west.tags.lanes) || count : count;
+    // Where the corridor survey was checked by hand it speaks for both directions: the map counts exit lanes too.
+    const opposite=divided && west && !checked ? Number(west.tags.lanes) || count : count;
     samples.push({divided, count, opposite, extra});
   }
   const runs=(key)=>{
@@ -88,9 +89,10 @@ function survey(leg) {
     }
     return spans;
   };
+  // West of Hope the ramps draw their own speed-change lanes: leave the map's short third lanes there out.
   // A pair of 100 m median openings must fit on each split road. Suppress
   // isolated intersection islands and short fragments between adjoining ways.
-  for(const [key,m] of [['divided',200],['count',90],['opposite',90]]) {
+  for(const [key,m] of [['divided',200],['count',90],['opposite',data.id===hope.routeId?500:90]]) {
     const spans=runs(key);
     spans.forEach(({a,b},i)=>{
       if ((b-a)*STEP>=m) return;

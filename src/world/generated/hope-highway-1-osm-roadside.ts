@@ -12,14 +12,14 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T21:45:23Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hope-highway-1-00dc53f5edabccd0.json",
-  "sha256": "00dc53f5edabccd04fba203ecc3c33e4f8045d7f3bd6ab3ab7a12d16aa3bcacb",
-  "bytes": 3814409
+  "url": "/world/osm-roadside/hope-highway-1-e98d0735b94f2783.json",
+  "sha256": "e98d0735b94f2783b79a325ccebf8a7f1c9d9b99e00d32ced738b580ff181441",
+  "bytes": 3748332
  },
  "counts": {
-  "overrides": 468,
-  "waterRows": 3628,
-  "buildings": 14211
+  "overrides": 463,
+  "waterRows": 3364,
+  "buildings": 13960
  },
  "overrides": [
   {
@@ -79,13 +79,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 14400,
-   "toM": 14500,
-   "side": -1,
-   "profile": "open-grass",
-   "osmClass": "grass"
-  },
-  {
    "fromM": 14500,
    "toM": 15000,
    "side": -1,
@@ -108,13 +101,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 15700,
-   "toM": 16000,
+   "toM": 16100,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 16000,
+   "fromM": 16100,
    "toM": 16300,
    "side": -1,
    "profile": "open-grass",
@@ -185,20 +178,20 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 23000,
-   "toM": 23300,
+   "toM": 23400,
    "side": -1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 23300,
-   "toM": 23900,
+   "fromM": 23400,
+   "toM": 24000,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 23900,
+   "fromM": 24000,
    "toM": 24100,
    "side": -1,
    "profile": "riparian-woodland",
@@ -234,20 +227,20 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 26400,
-   "toM": 28100,
+   "toM": 28000,
    "side": -1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 28100,
-   "toM": 28300,
+   "fromM": 28000,
+   "toM": 28200,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 28300,
+   "fromM": 28200,
    "toM": 29100,
    "side": -1,
    "profile": "paved-lots",
@@ -290,17 +283,10 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 31900,
-   "toM": 32000,
-   "side": -1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
-   "fromM": 32000,
    "toM": 32100,
    "side": -1,
-   "profile": "riparian-woodland",
-   "osmClass": "forest"
+   "profile": "urban-mixed-belt",
+   "osmClass": "scrub"
   },
   {
    "fromM": 32100,
@@ -332,6 +318,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 37200,
+   "toM": 37300,
+   "side": -1,
+   "profile": "riparian-woodland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 37500,
    "toM": 37800,
    "side": -1,
    "profile": "riparian-woodland",
@@ -353,13 +346,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 38300,
-   "toM": 38700,
+   "toM": 38600,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 38700,
+   "fromM": 38600,
    "toM": 38900,
    "side": -1,
    "profile": "paved-lots",
@@ -381,20 +374,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 40300,
-   "toM": 42400,
-   "side": -1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
-   "fromM": 42500,
-   "toM": 42600,
-   "side": -1,
-   "profile": "riparian-woodland",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 42600,
    "toM": 42900,
    "side": -1,
    "profile": "paved-lots",
@@ -465,20 +444,20 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 46800,
-   "toM": 47300,
+   "toM": 47000,
    "side": -1,
    "profile": "riparian-woodland",
    "osmClass": "forest"
   },
   {
    "fromM": 47400,
-   "toM": 47800,
+   "toM": 47700,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 47800,
+   "fromM": 47700,
    "toM": 47900,
    "side": -1,
    "profile": "urban-mixed-belt",
@@ -541,13 +520,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "residential"
   },
   {
-   "fromM": 51800,
-   "toM": 51900,
-   "side": -1,
-   "profile": "built-up-belt",
-   "osmClass": "residential"
-  },
-  {
    "fromM": 51900,
    "toM": 52100,
    "side": -1,
@@ -556,7 +528,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 52100,
-   "toM": 53000,
+   "toM": 52900,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
@@ -584,13 +556,20 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 54700,
-   "toM": 54800,
+   "toM": 56400,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 56400,
+   "toM": 56600,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 54800,
+   "fromM": 56600,
    "toM": 57900,
    "side": -1,
    "profile": "paved-lots",
@@ -598,13 +577,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 57900,
-   "toM": 58000,
-   "side": -1,
-   "profile": "built-up-belt",
-   "osmClass": "residential"
-  },
-  {
-   "fromM": 58000,
    "toM": 58100,
    "side": -1,
    "profile": "valley-mixed-forest",
@@ -632,7 +604,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "built"
   },
   {
-   "fromM": 58600,
+   "fromM": 58700,
    "toM": 58800,
    "side": -1,
    "profile": "built-up-belt",
@@ -647,7 +619,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 59400,
-   "toM": 59600,
+   "toM": 59700,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
@@ -682,13 +654,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 61100,
-   "toM": 61700,
+   "toM": 61600,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 61700,
+   "fromM": 61600,
    "toM": 61800,
    "side": -1,
    "profile": "open-grass",
@@ -696,7 +668,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 62200,
-   "toM": 63200,
+   "toM": 63100,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
@@ -717,13 +689,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 63900,
-   "toM": 64000,
+   "toM": 64100,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 64000,
+   "fromM": 64100,
    "toM": 65100,
    "side": -1,
    "profile": "built-up-belt",
@@ -737,8 +709,8 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "grass"
   },
   {
-   "fromM": 65800,
-   "toM": 66300,
+   "fromM": 65900,
+   "toM": 66200,
    "side": -1,
    "profile": "rural-woodlot",
    "osmClass": "scrub"
@@ -751,7 +723,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "farmland"
   },
   {
-   "fromM": 66700,
+   "fromM": 66800,
    "toM": 66900,
    "side": -1,
    "profile": "valley-mixed-forest",
@@ -759,13 +731,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 66900,
-   "toM": 67200,
+   "toM": 67300,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
-   "fromM": 67500,
+   "fromM": 67600,
    "toM": 68300,
    "side": -1,
    "profile": "open-farmland",
@@ -780,34 +752,34 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 68500,
-   "toM": 68700,
+   "toM": 68600,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
    "fromM": 69300,
-   "toM": 69500,
+   "toM": 69700,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
    "fromM": 69700,
-   "toM": 70200,
+   "toM": 69900,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 72200,
+   "fromM": 72400,
    "toM": 72600,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 72700,
+   "fromM": 72600,
    "toM": 73100,
    "side": -1,
    "profile": "open-grass",
@@ -829,13 +801,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 76000,
-   "toM": 76100,
-   "side": -1,
-   "profile": "built-up-belt",
-   "osmClass": "residential"
-  },
-  {
-   "fromM": 76100,
    "toM": 76200,
    "side": -1,
    "profile": "valley-mixed-forest",
@@ -878,6 +843,34 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 78600,
+   "toM": 78800,
+   "side": -1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 78800,
+   "toM": 79000,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 79000,
+   "toM": 79100,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 79100,
+   "toM": 79200,
+   "side": -1,
+   "profile": "rural-woodlot",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 79200,
    "toM": 79500,
    "side": -1,
    "profile": "open-farmland",
@@ -892,13 +885,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 79700,
-   "toM": 79800,
-   "side": -1,
-   "profile": "open-grass",
-   "osmClass": "grass"
-  },
-  {
-   "fromM": 79800,
    "toM": 81100,
    "side": -1,
    "profile": "open-farmland",
@@ -913,20 +899,27 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 81400,
-   "toM": 81700,
+   "toM": 81600,
    "side": -1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 81700,
+   "fromM": 81600,
    "toM": 82800,
    "side": -1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 82800,
+   "fromM": 83000,
+   "toM": 83400,
+   "side": -1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 83400,
    "toM": 83600,
    "side": -1,
    "profile": "built-up-belt",
@@ -934,48 +927,62 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 83600,
-   "toM": 84400,
+   "toM": 84000,
    "side": -1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 84400,
-   "toM": 85000,
+   "fromM": 84200,
+   "toM": 84300,
+   "side": -1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 84300,
+   "toM": 84800,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
+   "fromM": 84800,
+   "toM": 85000,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
    "fromM": 85000,
-   "toM": 85200,
+   "toM": 85300,
    "side": -1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 85200,
-   "toM": 85800,
+   "fromM": 85300,
+   "toM": 85700,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 85800,
-   "toM": 86000,
+   "fromM": 85700,
+   "toM": 85900,
    "side": -1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 86000,
-   "toM": 86100,
+   "fromM": 85900,
+   "toM": 86000,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 86100,
+   "fromM": 86000,
    "toM": 86200,
    "side": -1,
    "profile": "paved-lots",
@@ -1018,13 +1025,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 89600,
-   "toM": 89700,
+   "toM": 89800,
    "side": -1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 89700,
+   "fromM": 89800,
    "toM": 89900,
    "side": -1,
    "profile": "paved-lots",
@@ -1123,13 +1130,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 97500,
-   "toM": 97700,
+   "toM": 97600,
    "side": -1,
    "profile": "rural-woodlot",
    "osmClass": "scrub"
   },
   {
-   "fromM": 97700,
+   "fromM": 97600,
    "toM": 98100,
    "side": -1,
    "profile": "open-farmland",
@@ -1151,20 +1158,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 98800,
-   "toM": 99000,
+   "toM": 99100,
    "side": -1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 99000,
-   "toM": 99200,
-   "side": -1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 99200,
+   "fromM": 99100,
    "toM": 99300,
    "side": -1,
    "profile": "open-grass",
@@ -1179,13 +1179,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 99400,
-   "toM": 99500,
-   "side": -1,
-   "profile": "rural-woodlot",
-   "osmClass": "scrub"
-  },
-  {
-   "fromM": 99500,
    "toM": 100200,
    "side": -1,
    "profile": "paved-lots",
@@ -1193,20 +1186,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 100200,
-   "toM": 100600,
+   "toM": 100500,
    "side": -1,
    "profile": "open-prairie",
    "osmClass": "farmland"
   },
   {
-   "fromM": 100800,
-   "toM": 103000,
-   "side": -1,
-   "profile": "open-prairie",
-   "osmClass": "farmland"
-  },
-  {
-   "fromM": 103200,
+   "fromM": 100900,
    "toM": 103900,
    "side": -1,
    "profile": "open-prairie",
@@ -1214,7 +1200,28 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 104200,
-   "toM": 106200,
+   "toM": 104900,
+   "side": -1,
+   "profile": "open-prairie",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 105200,
+   "toM": 105800,
+   "side": -1,
+   "profile": "open-prairie",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 105900,
+   "toM": 106000,
+   "side": -1,
+   "profile": "open-prairie",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 106000,
+   "toM": 106100,
    "side": -1,
    "profile": "open-prairie",
    "osmClass": "farmland"
@@ -1242,13 +1249,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 109800,
-   "toM": 110400,
+   "toM": 110500,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
-   "fromM": 111200,
+   "fromM": 111300,
    "toM": 112300,
    "side": -1,
    "profile": "paved-lots",
@@ -1326,20 +1333,20 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 124100,
-   "toM": 127000,
+   "toM": 126900,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
    "fromM": 127200,
-   "toM": 130900,
+   "toM": 130800,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
-   "fromM": 130900,
+   "fromM": 130800,
    "toM": 131200,
    "side": -1,
    "profile": "valley-mixed-forest",
@@ -1368,7 +1375,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 133300,
-   "toM": 133500,
+   "toM": 133600,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
@@ -1416,56 +1423,42 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 136900,
-   "toM": 137100,
-   "side": -1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 137800,
+   "fromM": 138000,
    "toM": 138400,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
-   "fromM": 138500,
-   "toM": 138600,
-   "side": -1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 138600,
-   "toM": 139000,
-   "side": -1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
-   "fromM": 139100,
+   "fromM": 139400,
    "toM": 139700,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 140300,
-   "toM": 140600,
+   "fromM": 140200,
+   "toM": 141000,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 140600,
-   "toM": 141900,
+   "fromM": 141000,
+   "toM": 141700,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 141900,
+   "fromM": 141700,
+   "toM": 142600,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 142900,
    "toM": 143600,
    "side": -1,
    "profile": "valley-mixed-forest",
@@ -1473,34 +1466,55 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 143600,
-   "toM": 144000,
+   "toM": 143900,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
    "fromM": 145300,
-   "toM": 145700,
+   "toM": 145900,
    "side": -1,
-   "profile": "open-water",
-   "osmClass": "water"
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
   },
   {
-   "fromM": 145700,
-   "toM": 147300,
+   "fromM": 146100,
+   "toM": 146900,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
    "fromM": 147300,
-   "toM": 149000,
+   "toM": 147900,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 147900,
+   "toM": 148100,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 149500,
+   "fromM": 148100,
+   "toM": 148300,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 148300,
+   "toM": 148400,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 149700,
    "toM": 150000,
    "side": -1,
    "profile": "open-water",
@@ -1515,13 +1529,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 150200,
-   "toM": 150800,
+   "toM": 150700,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 150800,
+   "fromM": 150700,
    "toM": 150900,
    "side": -1,
    "profile": "valley-mixed-forest",
@@ -1542,13 +1556,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 152400,
-   "toM": 152600,
-   "side": -1,
-   "profile": "open-water",
-   "osmClass": "water"
-  },
-  {
    "fromM": 152800,
    "toM": 152900,
    "side": -1,
@@ -1563,28 +1570,21 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "scrub"
   },
   {
-   "fromM": 153100,
-   "toM": 153400,
-   "side": -1,
-   "profile": "open-water",
-   "osmClass": "water"
-  },
-  {
    "fromM": 153600,
-   "toM": 153900,
+   "toM": 154000,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 153900,
-   "toM": 154800,
+   "fromM": 154000,
+   "toM": 154700,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 154800,
+   "fromM": 154700,
    "toM": 155000,
    "side": -1,
    "profile": "valley-mixed-forest",
@@ -1598,36 +1598,15 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "farmland"
   },
   {
-   "fromM": 156200,
-   "toM": 156400,
-   "side": -1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 158300,
-   "toM": 158900,
-   "side": -1,
-   "profile": "open-farmland",
-   "osmClass": "farmland"
-  },
-  {
-   "fromM": 159100,
-   "toM": 159400,
-   "side": -1,
-   "profile": "open-farmland",
-   "osmClass": "farmland"
-  },
-  {
    "fromM": 159800,
-   "toM": 160100,
+   "toM": 160000,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
    "fromM": 160100,
-   "toM": 163900,
+   "toM": 163800,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
@@ -1641,62 +1620,76 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 164900,
-   "toM": 165100,
+   "toM": 165000,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
+  },
+  {
+   "fromM": 165000,
+   "toM": 165100,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
   },
   {
    "fromM": 165500,
-   "toM": 166300,
+   "toM": 166200,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
-   "fromM": 166300,
-   "toM": 166500,
-   "side": -1,
-   "profile": "valley-clearings",
-   "osmClass": "residential"
-  },
-  {
-   "fromM": 166500,
+   "fromM": 166200,
    "toM": 166600,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 166600,
-   "toM": 166700,
-   "side": -1,
-   "profile": "open-farmland",
-   "osmClass": "farmland"
-  },
-  {
-   "fromM": 167300,
-   "toM": 167500,
-   "side": -1,
-   "profile": "valley-clearings",
-   "osmClass": "grass"
-  },
-  {
-   "fromM": 167900,
-   "toM": 168400,
+   "fromM": 167800,
+   "toM": 168300,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
    "fromM": 168700,
-   "toM": 169700,
+   "toM": 169200,
    "side": -1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 169700,
+   "fromM": 169400,
+   "toM": 169600,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 169600,
+   "toM": 169900,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 169900,
+   "toM": 170000,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 170400,
+   "toM": 170500,
+   "side": -1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 170500,
    "toM": 171365,
    "side": -1,
    "profile": "open-water",
@@ -1725,13 +1718,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 1500,
-   "toM": 2200,
+   "toM": 2300,
    "side": 1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 2200,
+   "fromM": 2300,
    "toM": 2400,
    "side": 1,
    "profile": "open-grass",
@@ -1795,6 +1788,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 14100,
+   "toM": 14200,
+   "side": 1,
+   "profile": "coastal-conifer-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 14200,
    "toM": 14500,
    "side": 1,
    "profile": "open-grass",
@@ -1921,17 +1921,24 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 25500,
-   "toM": 26300,
+   "toM": 26200,
    "side": 1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 26300,
-   "toM": 26900,
+   "fromM": 26200,
+   "toM": 26800,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
+  },
+  {
+   "fromM": 26800,
+   "toM": 26900,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
   },
   {
    "fromM": 26900,
@@ -2012,20 +2019,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 32100,
-   "toM": 32400,
+   "toM": 32300,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 32400,
-   "toM": 32600,
-   "side": 1,
-   "profile": "riparian-woodland",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 32600,
+   "fromM": 32300,
    "toM": 32800,
    "side": 1,
    "profile": "paved-lots",
@@ -2040,27 +2040,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 33400,
-   "toM": 34100,
-   "side": 1,
-   "profile": "built-up-belt",
-   "osmClass": "residential"
-  },
-  {
-   "fromM": 34100,
-   "toM": 34200,
-   "side": 1,
-   "profile": "open-grass",
-   "osmClass": "grass"
-  },
-  {
-   "fromM": 34200,
-   "toM": 34300,
-   "side": 1,
-   "profile": "riparian-woodland",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 34300,
    "toM": 34900,
    "side": 1,
    "profile": "built-up-belt",
@@ -2095,7 +2074,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 37500,
+   "fromM": 37400,
    "toM": 37600,
    "side": 1,
    "profile": "paved-lots",
@@ -2110,27 +2089,34 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 39100,
-   "toM": 39700,
+   "toM": 39800,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 39700,
-   "toM": 39800,
-   "side": 1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
    "fromM": 39800,
-   "toM": 40000,
+   "toM": 40100,
    "side": 1,
    "profile": "riparian-woodland",
    "osmClass": "forest"
   },
   {
-   "fromM": 40000,
+   "fromM": 40200,
+   "toM": 40600,
+   "side": 1,
+   "profile": "urban-mixed-belt",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 40600,
+   "toM": 41200,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 41200,
    "toM": 41300,
    "side": 1,
    "profile": "urban-mixed-belt",
@@ -2145,20 +2131,34 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 41900,
-   "toM": 42600,
+   "toM": 42000,
    "side": 1,
    "profile": "urban-mixed-belt",
    "osmClass": "scrub"
   },
   {
-   "fromM": 42600,
-   "toM": 42700,
+   "fromM": 42000,
+   "toM": 42300,
    "side": 1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 43400,
+   "fromM": 42300,
+   "toM": 42500,
+   "side": 1,
+   "profile": "urban-mixed-belt",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 42500,
+   "toM": 42800,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 43300,
    "toM": 43700,
    "side": 1,
    "profile": "paved-lots",
@@ -2229,31 +2229,24 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 48000,
-   "toM": 48300,
+   "toM": 48200,
    "side": 1,
    "profile": "urban-mixed-belt",
    "osmClass": "scrub"
   },
   {
-   "fromM": 48300,
-   "toM": 48600,
+   "fromM": 48200,
+   "toM": 48500,
    "side": 1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 48600,
-   "toM": 48700,
+   "fromM": 48500,
+   "toM": 48900,
    "side": 1,
    "profile": "built-up-belt",
    "osmClass": "residential"
-  },
-  {
-   "fromM": 48700,
-   "toM": 48900,
-   "side": 1,
-   "profile": "riparian-woodland",
-   "osmClass": "forest"
   },
   {
    "fromM": 49100,
@@ -2298,7 +2291,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "residential"
   },
   {
-   "fromM": 55000,
+   "fromM": 54900,
    "toM": 55100,
    "side": 1,
    "profile": "built-up-belt",
@@ -2354,14 +2347,14 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "grass"
   },
   {
-   "fromM": 57700,
-   "toM": 58100,
+   "fromM": 57500,
+   "toM": 58000,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 58100,
+   "fromM": 58000,
    "toM": 58300,
    "side": 1,
    "profile": "rural-woodlot",
@@ -2382,6 +2375,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
+   "fromM": 58900,
+   "toM": 59000,
+   "side": 1,
+   "profile": "riparian-woodland",
+   "osmClass": "wetland"
+  },
+  {
    "fromM": 59100,
    "toM": 59200,
    "side": 1,
@@ -2397,13 +2397,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 59300,
-   "toM": 59600,
-   "side": 1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 59600,
    "toM": 61200,
    "side": 1,
    "profile": "built-up-belt",
@@ -2417,8 +2410,15 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 64200,
-   "toM": 64500,
+   "fromM": 63900,
+   "toM": 64000,
+   "side": 1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 64000,
+   "toM": 64100,
    "side": 1,
    "profile": "paved-lots",
    "osmClass": "built"
@@ -2446,27 +2446,27 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 66000,
-   "toM": 66300,
+   "toM": 66400,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 66600,
-   "toM": 66700,
-   "side": 1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 66700,
+   "fromM": 66400,
    "toM": 66800,
    "side": 1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
-   "fromM": 68300,
+   "fromM": 67500,
+   "toM": 67700,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
+   "fromM": 68200,
    "toM": 68400,
    "side": 1,
    "profile": "built-up-belt",
@@ -2495,13 +2495,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 72400,
-   "toM": 72500,
+   "toM": 72600,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 72500,
+   "fromM": 72600,
    "toM": 72700,
    "side": 1,
    "profile": "open-farmland",
@@ -2516,27 +2516,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 75900,
-   "toM": 76500,
-   "side": 1,
-   "profile": "open-farmland",
-   "osmClass": "farmland"
-  },
-  {
-   "fromM": 76500,
-   "toM": 76800,
-   "side": 1,
-   "profile": "open-grass",
-   "osmClass": "grass"
-  },
-  {
-   "fromM": 76800,
-   "toM": 76900,
-   "side": 1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
-   "fromM": 76900,
    "toM": 77200,
    "side": 1,
    "profile": "open-farmland",
@@ -2593,20 +2572,20 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 78700,
-   "toM": 79700,
+   "toM": 79000,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 79700,
-   "toM": 79900,
+   "fromM": 79000,
+   "toM": 79200,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 79900,
+   "fromM": 79200,
    "toM": 80000,
    "side": 1,
    "profile": "valley-mixed-forest",
@@ -2642,13 +2621,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 80900,
-   "toM": 81200,
+   "toM": 81300,
    "side": 1,
    "profile": "rural-woodlot",
    "osmClass": "scrub"
   },
   {
-   "fromM": 81200,
+   "fromM": 81300,
    "toM": 81700,
    "side": 1,
    "profile": "valley-mixed-forest",
@@ -2656,10 +2635,17 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 81700,
-   "toM": 82100,
+   "toM": 82000,
    "side": 1,
    "profile": "rural-woodlot",
    "osmClass": "scrub"
+  },
+  {
+   "fromM": 82000,
+   "toM": 82100,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
   },
   {
    "fromM": 82100,
@@ -2670,41 +2656,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 82300,
-   "toM": 82500,
+   "toM": 82400,
    "side": 1,
    "profile": "rural-woodlot",
    "osmClass": "scrub"
   },
   {
-   "fromM": 82500,
-   "toM": 82600,
-   "side": 1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
-   "fromM": 82800,
-   "toM": 83100,
-   "side": 1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
-   "fromM": 83300,
-   "toM": 83800,
-   "side": 1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
-   "fromM": 83800,
-   "toM": 84000,
-   "side": 1,
-   "profile": "rural-woodlot",
-   "osmClass": "scrub"
-  },
-  {
-   "fromM": 84000,
+   "fromM": 82400,
    "toM": 85000,
    "side": 1,
    "profile": "paved-lots",
@@ -2712,10 +2670,17 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 85000,
-   "toM": 85600,
+   "toM": 85300,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
+  },
+  {
+   "fromM": 85300,
+   "toM": 85600,
+   "side": 1,
+   "profile": "built-up-belt",
+   "osmClass": "residential"
   },
   {
    "fromM": 85600,
@@ -2747,13 +2712,6 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 89500,
-   "toM": 89600,
-   "side": 1,
-   "profile": "paved-lots",
-   "osmClass": "built"
-  },
-  {
-   "fromM": 89800,
    "toM": 90300,
    "side": 1,
    "profile": "paved-lots",
@@ -2774,6 +2732,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "grass"
   },
   {
+   "fromM": 91200,
+   "toM": 91300,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
    "fromM": 91300,
    "toM": 91400,
    "side": 1,
@@ -2782,20 +2747,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 91400,
-   "toM": 91900,
+   "toM": 91800,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 91900,
-   "toM": 93000,
-   "side": 1,
-   "profile": "open-farmland",
-   "osmClass": "farmland"
-  },
-  {
-   "fromM": 93200,
+   "fromM": 91800,
    "toM": 93900,
    "side": 1,
    "profile": "open-farmland",
@@ -2823,14 +2781,14 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "farmland"
   },
   {
-   "fromM": 97100,
-   "toM": 97300,
+   "fromM": 97000,
+   "toM": 97400,
    "side": 1,
    "profile": "rural-woodlot",
    "osmClass": "scrub"
   },
   {
-   "fromM": 97300,
+   "fromM": 97400,
    "toM": 97500,
    "side": 1,
    "profile": "open-farmland",
@@ -2838,27 +2796,27 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 97500,
-   "toM": 97700,
+   "toM": 97800,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 97700,
-   "toM": 98100,
+   "fromM": 97800,
+   "toM": 98200,
    "side": 1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
    "fromM": 98600,
-   "toM": 98800,
+   "toM": 98700,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 98800,
+   "fromM": 98700,
    "toM": 100000,
    "side": 1,
    "profile": "open-farmland",
@@ -2879,28 +2837,7 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "built"
   },
   {
-   "fromM": 100800,
-   "toM": 101800,
-   "side": 1,
-   "profile": "open-prairie",
-   "osmClass": "farmland"
-  },
-  {
-   "fromM": 102000,
-   "toM": 103700,
-   "side": 1,
-   "profile": "open-prairie",
-   "osmClass": "farmland"
-  },
-  {
-   "fromM": 104300,
-   "toM": 105500,
-   "side": 1,
-   "profile": "open-prairie",
-   "osmClass": "farmland"
-  },
-  {
-   "fromM": 105700,
+   "fromM": 100500,
    "toM": 105900,
    "side": 1,
    "profile": "open-prairie",
@@ -2922,10 +2859,17 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 108500,
-   "toM": 109400,
+   "toM": 109300,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
+  },
+  {
+   "fromM": 109300,
+   "toM": 109700,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
   },
   {
    "fromM": 109900,
@@ -2950,13 +2894,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 115700,
-   "toM": 116000,
+   "toM": 115900,
    "side": 1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 116000,
+   "fromM": 115900,
    "toM": 116100,
    "side": 1,
    "profile": "open-grass",
@@ -3069,13 +3013,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 135000,
-   "toM": 135500,
+   "toM": 135400,
    "side": 1,
    "profile": "valley-clearings",
    "osmClass": "grass"
   },
   {
-   "fromM": 135600,
+   "fromM": 135400,
    "toM": 135700,
    "side": 1,
    "profile": "valley-mixed-forest",
@@ -3096,28 +3040,49 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
+   "fromM": 138100,
+   "toM": 138400,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
    "fromM": 138400,
-   "toM": 139600,
+   "toM": 139700,
    "side": 1,
    "profile": "valley-clearings",
    "osmClass": "grass"
   },
   {
-   "fromM": 140000,
-   "toM": 141000,
+   "fromM": 139700,
+   "toM": 139800,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
+  },
+  {
+   "fromM": 140000,
+   "toM": 140800,
+   "side": 1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 140900,
+   "toM": 141800,
+   "side": 1,
+   "profile": "valley-clearings",
+   "osmClass": "scrub"
   },
   {
    "fromM": 142000,
-   "toM": 142600,
+   "toM": 142700,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 143100,
+   "fromM": 142900,
    "toM": 143600,
    "side": 1,
    "profile": "valley-mixed-forest",
@@ -3131,35 +3096,21 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 144600,
-   "toM": 144800,
+   "fromM": 144500,
+   "toM": 145600,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 145100,
-   "toM": 145900,
-   "side": 1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 146400,
-   "toM": 147000,
-   "side": 1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 148200,
+   "fromM": 146300,
    "toM": 148500,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 149400,
+   "fromM": 149100,
    "toM": 153200,
    "side": 1,
    "profile": "valley-mixed-forest",
@@ -3194,6 +3145,13 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "farmland"
   },
   {
+   "fromM": 156400,
+   "toM": 156500,
+   "side": 1,
+   "profile": "open-farmland",
+   "osmClass": "farmland"
+  },
+  {
    "fromM": 156500,
    "toM": 157200,
    "side": 1,
@@ -3201,18 +3159,39 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
+   "fromM": 158500,
+   "toM": 158800,
+   "side": 1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
    "fromM": 159100,
-   "toM": 159300,
+   "toM": 159200,
+   "side": 1,
+   "profile": "valley-mixed-forest",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 159200,
+   "toM": 159500,
    "side": 1,
    "profile": "valley-clearings",
    "osmClass": "grass"
   },
   {
-   "fromM": 159900,
+   "fromM": 159700,
    "toM": 160200,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
+  },
+  {
+   "fromM": 160600,
+   "toM": 160700,
+   "side": 1,
+   "profile": "valley-clearings",
+   "osmClass": "grass"
   },
   {
    "fromM": 160700,
@@ -3222,71 +3201,57 @@ export const HOPE_HIGHWAY_1_OSM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 161300,
-   "toM": 161500,
-   "side": 1,
-   "profile": "valley-mixed-forest",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 161800,
+   "fromM": 161100,
    "toM": 163800,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 164400,
-   "toM": 164600,
+   "fromM": 164300,
+   "toM": 165300,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
    "fromM": 165600,
-   "toM": 167300,
+   "toM": 167200,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 167300,
+   "fromM": 167200,
    "toM": 167500,
    "side": 1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 167700,
-   "toM": 167800,
-   "side": 1,
-   "profile": "valley-clearings",
-   "osmClass": "residential"
-  },
-  {
-   "fromM": 167800,
-   "toM": 168100,
+   "fromM": 167600,
+   "toM": 168000,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 168100,
-   "toM": 168900,
+   "fromM": 168000,
+   "toM": 168800,
    "side": 1,
    "profile": "valley-clearings",
    "osmClass": "residential"
   },
   {
-   "fromM": 169200,
+   "fromM": 169100,
    "toM": 169700,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 170100,
-   "toM": 170400,
+   "fromM": 170000,
+   "toM": 170300,
    "side": 1,
    "profile": "valley-mixed-forest",
    "osmClass": "forest"

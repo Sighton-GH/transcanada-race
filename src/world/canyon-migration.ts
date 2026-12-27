@@ -7,19 +7,18 @@ import type { GameSnapshot } from '../storage/save';
 import type { VehicleState } from '../vehicles/types';
 import type { ReplayData } from '../race/replay';
 import type { Vec3, Quaternion } from './geodesy';
-import { WorldRoute } from './route';
-import { easeCentreline } from './centreline-easing';
-import { JOIN_TURN_M } from './route-sections';
+import { easeLine, prepareHopeCorridor, WorldRoute } from './route';
+import { HOPE_ROUTE_ID } from './highway-lanes';
 
 const previous = new WeakMap<WorldRoute, WorldRoute>();
 
-// Only reconstruct the old alignment when reading an unversioned canyon pose.
-function oldRoad(route: WorldRoute, source: WorldRoute) {
+/** The road as it lay before the line was moved onto the map. Only built when an unversioned pose is read. */
+export function oldRoad(route: WorldRoute, source: WorldRoute) {
   let old = previous.get(source);
   if (!old) {
-    const data = source.data;
-    const { points } = easeCentreline(data.points, data.origin, { denseStartM: JOIN_TURN_M + 10 });
-    old = new WorldRoute({ ...data, points, eased: true, origin: route.data.origin });
+    const data = { ...source.data, points: source.data.points.map(p => ({ ...p })) };
+    if (data.id === HOPE_ROUTE_ID) prepareHopeCorridor(data, false);
+    old = new WorldRoute({ ...data, points: easeLine(data).points, eased: true, origin: route.data.origin });
     previous.set(source, old);
   }
   return old;

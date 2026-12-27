@@ -62,7 +62,8 @@ describe('Hope corridor preparation', () => {
     const data = JSON.parse(readFileSync(hopeRoute, 'utf8')) as RoutePackage;
     const source = structuredClone(data);
     applyHopeLaneSections(source.points);
-    const report = prepareHopeCorridor(data);
+    // The rounding alone, before the line moves on to the mapped eastbound carriageway.
+    const report = prepareHopeCorridor(data, false);
     const route = new WorldRoute(data);
     // The one sideways jog in the NRN line: an 8 m zig-zag between two bridge decks at km 24.7.
     expect(report.jogs).toEqual([{ fromChainage: expect.closeTo(24693.5, 0), toChainage: expect.closeTo(24710, 0) }]);
@@ -90,5 +91,26 @@ describe('Hope corridor preparation', () => {
     const before = sharpBends(new WorldRoute(source)), after = sharpBends(route);
     expect(before).toBeGreaterThan(400);
     expect(after).toBeLessThan(before / 8);
+  }, 60_000);
+
+  it('moves the stations from Vancouver to Hope on to the eastbound carriageway and keeps their chainage', async () => {
+    const { prepareHopeCorridor } = await import('../src/world/route');
+    const load = () => JSON.parse(readFileSync(hopeRoute, 'utf8')) as RoutePackage;
+    const before = load(), after = load();
+    prepareHopeCorridor(before, false); prepareHopeCorridor(after);
+    const old = new WorldRoute(before), route = new WorldRoute(after);
+    after.points.forEach((p, i) => {
+      const q = before.points[i]!, moved = geodesicDistance(p, q);
+      expect(p.chainage).toBe(q.chainage);
+      // The start, the first leg to the Cassiar Tunnel and the finish on Water Avenue stay where they were.
+      if (p.chainage < 24_100 || p.chainage > 170_500) expect(moved, String(p.chainage)).toBe(0);
+      expect(Math.abs(p.height - q.height), String(p.chainage)).toBeLessThan(20);
+    });
+    // The other carriageway lies on the left: the road moved right, by a median and more.
+    for (let s = 28_000; s < 169_000; s += 1000) {
+      const p = route.sample(s), at = old.project(p.x, p.z, s, 400);
+      expect(at.lateral, String(s)).toBeGreaterThan(6);
+    }
+    expect(route.length).toBe(old.length);
   }, 60_000);
 });

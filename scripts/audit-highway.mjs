@@ -45,7 +45,8 @@ const is1 = (t) =>
   (t.ref ?? '').split(/[;,/]/).some((r) => /^(TCH |BC |AB )?1$/.test(r.trim()));
 // The through movement at the BC 5 merge is classified as two motorway links.
 // Two BC 97C-only ways carry the shared through road at Campbell Hill Drive.
-const connectors = new Set([402743065, 379462010, 479260234, 479260238]);
+// The race leaves Highway 1 at Hope on the exit to Water Avenue (Highway 3).
+const connectors = new Set([402743065, 379462010, 479260234, 479260238, 30689324, 479250320]);
 const ways = data.ways.filter((w) => is1(w.tags) || connectors.has(w.id));
 console.log('main ways', ways.length);
 const cells = new Map(),
@@ -123,7 +124,7 @@ for (const sec of await sections(m)) {
     const eastTag = same?.w.tags[same.dir > 0 ? 'lanes:forward' : 'lanes:backward'];
     rows.push({
       opening: o === 0, way: same?.w.id, count, eastTag, east: divided ? count : split.ours.length,
-      ...(wg ? {westD, westLanes, westCount:m.carriagewayLayout(other.width).lanes, westWidth:other.width, wg, rise:wg.height-g.height} : {}),
+      ...(wg ? {westD, westLanes, westCount:m.carriagewayLayout(other.width).lanes, westWidth:other.width, westBlend:other.blend, westTight:other.gapM < 1.11, wg, rise:wg.height-g.height} : {}),
       km: Math.round(o + s) / 1000,
       g,
       d: same?.d ?? 999,
@@ -173,15 +174,14 @@ if (process.argv.includes('--check')) {
 // lanes on the first leg. OSM supplies the rest of the reference.
 if (process.argv.includes('--check')) {
   const {laneSections} = JSON.parse(readFileSync(join(ROOT,'tools/corridor/hope-highway-1.json'),'utf8'));
-  const expected = r => (r.opening && laneSections.find(t => r.km*1000 >= t.fromM && r.km*1000 < t.toM)?.lanes) || Number(r.lanes);
+  const checked = r => r.opening && laneSections.find(t => r.km*1000 >= t.fromM && r.km*1000 < t.toM)?.lanes;
+  const expected = r => checked(r) || Number(r.lanes);
   const west = rows.filter(r=>r.wg);
-  if (rows.length !== 18885 || west.length !== 1060 || !west.some(r=>r.rise < -5) || !west.some(r=>r.rise > 1))
+  if (rows.length !== 18885 || west.length !== 7874 || !west.some(r=>r.rise < -5) || !west.some(r=>r.rise > 1))
     throw Error('Missing highway stations or independent westbound grade');
   for(const [i,r] of rows.entries()){
     const fail = reason => {throw Error(reason+' at '+JSON.stringify(r))};
-    // First leg still follows the old opposing line. Keep the exception
-    // bounded to the observed extent. The two packages overlap at Hope.
-    if (!(r.d <= (r.opening && r.km>=24.8 && r.km<=170.4 ? 186 : 12))) fail('Eastbound drift');
+    if (!(r.d <= 12)) fail('Eastbound drift');
     if (r.opening && r.km>=170.05) continue; // Water Avenue finish and handoff
     if (r.und === r.one) fail('Divided road mismatch');
     // A two-lane width change needs 360 m of taper plus sampling tolerance.
@@ -191,11 +191,14 @@ if (process.argv.includes('--check')) {
     // Way 159417409 has lanes=2 but the directional tags sum to three.
     if(r.und && r.way!==159417409 && r.eastTag && Number(r.eastTag)!==r.east &&
        near.every(q=>q.lanes===r.lanes&&q.eastTag===r.eastTag)) fail('Passing direction');
-    if(Boolean(r.wg)!==(r.km>=882&&r.km<935)) fail('Westbound extent');
+    if(r.wg && r.und) fail('Westbound extent');
     if(!r.wg) continue;
-    if(!(r.westD <= (r.km<882.2 || r.km>934.8 ? 7 : 3) && Math.abs(r.rise)<10 && r.gap>0))
+    // Each stretch ties in over 200 m. Where the map's two lines are closer than two
+    // pavements and a barrier are wide, the drawn roads stand beside each other instead.
+    if(!(r.westD <= (r.westBlend<1 || r.westTight ? 14 : 3) && Math.abs(r.rise)<21))
       fail('Opposing line or grade');
-    if(r.westLanes && r.westCount!==Number(r.westLanes) && near.every(q=>q.westLanes===r.westLanes))
+    const west = q => checked(q) || Number(q.westLanes);
+    if(r.westLanes && r.westBlend===1 && r.westCount!==west(r) && near.every(q=>q.westLanes===r.westLanes && west(q)===west(r) && q.westBlend===1))
       fail('Westbound lane count');
   }
   console.log('Checked',rows.length,'highway samples and',west.length,'westbound samples');

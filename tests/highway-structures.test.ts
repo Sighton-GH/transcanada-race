@@ -15,7 +15,7 @@ import type { WorldRoute } from '../src/world/route';
 import { THIN_LINE_U } from '../src/world/thin-members';
 import { buildStructureTile, coveredSpans, nearHighwayStructure, OVERPASS_CLEARANCE_M, overpassPlans, signatureBridgesFor, TUNNEL_CEILING_M, twinPortalBoxes, twinTunnelCover } from '../src/world/highway-structures';
 // @ts-expect-error JavaScript build script without types
-import { buildStructures, moduleSource, OUTPUT, ROUTE, SOURCE } from '../scripts/highway-structures.mjs';
+import { hopeStructures, moduleSource, OUTPUT, SOURCE } from '../scripts/highway-structures.mjs';
 import { HOPE_ROUTE_ID } from '../src/world/highway-lanes';
 import { registerRoadLinks } from '../src/world/road-link-data';
 
@@ -36,12 +36,12 @@ async function hope(): Promise<WorldRoute> {
 
 describe('generated structure list', () => {
   it('is up to date with the inventory source and the route', () => {
-    const source = JSON.parse(gunzipSync(readFileSync(SOURCE)).toString()), route = JSON.parse(readFileSync(ROUTE, 'utf8'));
-    expect(readFileSync(OUTPUT, 'utf8')).toBe(moduleSource(buildStructures(source, route)));
+    const source = JSON.parse(gunzipSync(readFileSync(SOURCE)).toString());
+    expect(readFileSync(OUTPUT, 'utf8')).toBe(moduleSource(hopeStructures(source)));
   });
   it('finds the overpasses and the Cassiar Tunnel on the Horseshoe Bay to Hope route', () => {
-    const source = JSON.parse(gunzipSync(readFileSync(SOURCE)).toString()), route = JSON.parse(readFileSync(ROUTE, 'utf8'));
-    const { overpasses, tunnels } = buildStructures(source, route);
+    const source = JSON.parse(gunzipSync(readFileSync(SOURCE)).toString());
+    const { overpasses, tunnels } = hopeStructures(source);
     expect(overpasses.length).toBeGreaterThan(80);
     expect(tunnels).toHaveLength(1);
     expect(tunnels[0].name).toBe('Cassiar Tun');
