@@ -20,3 +20,16 @@ export class ContactLoad{
   return (.045+.955*this.weight)*load+Math.min(slide,60)*dv*.000018;
  }
 }
+
+/** The solver can spread one wall strike over multiple steps. Flush once
+ * contact goes quiet, or early for a penetrating hit or a sustained scrape. */
+export class WallLoad {
+ first:number;
+ last:number;
+ sum=0;
+ constructor(time:number){this.first=this.last=time;}
+ add(now:number,axial:number){
+  this.last=now;this.sum+=Math.max(0,axial);
+ }
+ ready(now:number){return this.sum>=12||now-this.last>.075||now-this.first>=.18}
+}

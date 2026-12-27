@@ -5,7 +5,7 @@ import {cableForce,recoveryAngle} from '../ai/incident';
 import {weldWalls,type WallPiece} from './barrier-run';
 import {cutWall} from '../world/wall-cut';
 import {strikeWall,clearWalls,onBreach,breach,type Surface} from "../world/roadside-damage";
-import {ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
+import {WallLoad,ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
 import {trials} from '../trials/pack-2';
 import {units,isRig,segments,advanceHitches,type Segment} from '../vehicles/traffic-rigs';
 import { patchGrip } from '../vehicles/contact-patch';
@@ -198,7 +198,7 @@ export class PhysicsWorld {
   private staged = new Map<Collider, { extent: SurfaceExtent; terrain: boolean }>();
   /** The steep faces of a surface, solid with it. */
   private buildingCleanup=new Map<Collider,()=>void>();
-  private wallHits:{p:Vec3;n:Vec3;dv:number;material?:Surface}[]=[];
+  private readonly wallHits=new Map<string,{p:Vec3;n:Vec3;load:WallLoad;surface:Collider;peak:number}>();
   private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
     // Destructible facades retain their own collider identity for panel cuts.
@@ -474,7 +474,7 @@ export class PhysicsWorld {
     this.releaseVehicle();
     const actor = this.createActor(state, true);
     this.state = state; this.playerBody = actor.body; this.bodyRevision++; this.chassisColliders = actor.colliders;
-    this.submerged = 0; this.wet = false; this.splash = null; this.loads.clear(); this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
+    this.submerged = 0; this.wet = false; this.splash = null; this.wallHits.clear(); this.loads.clear(); this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
     this.events.clear(); this.world.propagateModifiedBodyPositionsToColliders();
   }
 
@@ -1019,11 +1019,14 @@ export class PhysicsWorld {
             }
           });
           const normal=Math.max(0,-dot(relative,axis)),slide=Math.sqrt(Math.max(0,dot(relative,relative)-normal*normal));
-          if(!target&&trials.walls!=='now'&&!touched.parent()?.isDynamic()){
+          const axial=Math.min(deltaV,Math.abs(dot(sub(after,before),axis)));
+          if(!target&&trials.walls!=='now'&&!touched.parent()?.isDynamic()&&axial>.001&&Math.abs(axis.y)<.32){
             const p=add(point,this.origin);
-            if(!this.buildingCleanup.has(touched)&&deltaV>1.5&&Math.abs(axis.y)<.32)this.wallHits.push({p,n:axis,dv:deltaV});
-            if(this.buildingCleanup.has(touched)&&deltaV>1.5&&Math.abs(axis.y)<.32)
-              this.wallHits.push({p,n:axis,dv:deltaV,material:cladding(this.skins.get(touched)!.parts,this.skins.get(touched)!.anchor,p,axis)});
+            const patch=key+'/'+Math.round(p.x/2)+'/'+Math.round(p.y/2)+'/'+Math.round(p.z/2);
+            let hit=this.wallHits.get(patch);
+            if(!hit)this.wallHits.set(patch,hit={p,n:axis,load:new WallLoad(this.state.elapsedS),surface:touched,peak:axial});
+            if(axial>hit.peak){hit.p=p;hit.n=axis;hit.peak=axial;}
+            hit.load.add(this.state.elapsedS,axial);
           }
           const material=target?.body?Math.min(1.3,.65+target.body.mass()/(actor.body.mass()+target.body.mass())):this.skins.has(touched)?1.17:this.trees.trunkOf(other)||this.land.treeOf(other)?1.05:Math.min(1.4,.65+touched.friction());
           if(trials.contact==='a')shell.setFriction(material*(.025+.25*incidence(normal,slide)));
@@ -1046,10 +1049,10 @@ export class PhysicsWorld {
             grid[index]=Math.min(1,grid[index]+deltaV/22);
           }
           if(trials.damage!=='now'){
-            let load=this.loads.get(key);
-            if(!load)this.loads.set(key,load=new ContactLoad());
+            const zone=key+'/'+side;
+            let load=this.loads.get(zone);
+            if(!load)this.loads.set(zone,load=new ContactLoad());
             // Reject tangential tyre acceleration and solver position corrections.
-            const axial=Math.min(deltaV,Math.abs(dot(sub(after,before),axis)));
             increment=load.add(this.state.elapsedS,axial,normal,slide,material,trials.damage==='b');
             report=load.sum;
             if(!increment)continue;
@@ -1076,13 +1079,18 @@ export class PhysicsWorld {
         }
       }
     });
-    for(const hit of this.wallHits){
-      if(!hit.material){strikeWall(hit.p,hit.n,hit.dv);continue;}
-      const run=Math.hypot(hit.n.x,hit.n.z);
-      breach({...hit.p,nx:hit.n.x/run,nz:hit.n.z/run,dv:hit.dv},hit.material);
-      strikeWall(hit.p,hit.n,hit.dv,hit.material);
+    for(const [key,hit] of this.wallHits){
+      if(!hit.load.ready(this.state.elapsedS))continue;
+      this.wallHits.delete(key);
+      const dv=hit.load.sum;
+      if(dv<1.5)continue;
+      const skin=this.skins.get(hit.surface),run=Math.hypot(hit.n.x,hit.n.z);
+      if(run<.1)continue;
+      const normal={x:hit.n.x/run,y:0,z:hit.n.z/run};
+      const material=skin?cladding(skin.parts,skin.anchor,hit.p,normal):undefined;
+      if(material)breach({...hit.p,nx:normal.x,nz:normal.z,dv},material);
+      strikeWall(hit.p,normal,dv,material);
     }
-    this.wallHits.length=0;
     this.events.drainCollisionEvents(() => { /* drained every step; damage uses actual contact impulses */ });
     for(const [key,load] of this.loads)if(this.state.elapsedS-load.time>.1)this.loads.delete(key);
     for (const [key, time] of this.lastContactAt) if (this.state.elapsedS - time > 2) this.lastContactAt.delete(key);
