@@ -1,7 +1,7 @@
 // now preserves the original simulation for unmarked sessions and old recordings.
 // Each list describes a, b, c ... in order. Select once with ?try=traffic:b,damage:a
 export const options = {
- traffic:['exact station memo','two metre road table','15 Hz distant guidance','10 Hz interpolated road plus shared station table','10 Hz glide with cached signed bends'],
+ traffic:['exact station memo','two metre road table','15 Hz distant guidance','10 Hz interpolated road plus shared station table','10 Hz glide with cached signed bends','10 Hz with cached signed bends and vertical curvature'],
  contact:['angle-sensitive friction','rounded hulls','damped crush skin'],
  damage:['normal energy','material impulse'], shape:['corner zones','contact grid'],
  props:['dynamic debris','supported tipping','hinged posts'],

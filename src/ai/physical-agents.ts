@@ -223,7 +223,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   let maxCurvature = Math.abs(pursuitCurvature);
   // Preview curvature over the actual stopping distance; a bend beyond the steering lookahead still requires braking.
   const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, Math.max(45, plan.previewMaxM ?? 220));
-  const fastBends=trials.traffic==="e"&&def.id.startsWith("traffic-")&&!path&&plan.sagLimitG===undefined&&plan.crestLimitG===undefined?bendWindow(route,direction):undefined;
+  const fastBends=def.id.startsWith("traffic-")&&!path&&(trials.traffic==="f"||trials.traffic==="e"&&plan.sagLimitG===undefined&&plan.crestLimitG===undefined)?bendWindow(route,direction):undefined;
   const bends = !fastBends&&def.id.startsWith('traffic-') && !path && plan.sagLimitG === undefined && plan.crestLimitG === undefined
     ? trafficPreview(route, direction) : undefined;
   for (let distance = 0; distance <= preview; distance += 6) {
@@ -250,7 +250,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     }
     if (plan.sagLimitG !== undefined || plan.crestLimitG !== undefined) {
       // The change of grade per metre is the vertical curvature: positive in a dip whichever way the car travels.
-      const vertical = (b.grade - a.grade) / Math.max(.1, Math.abs(b.chainage - a.chainage)), limit = vertical > 0 ? plan.sagLimitG : plan.crestLimitG;
+      const vertical = knot?fastBends!.vertical(s):(b.grade - a.grade) / Math.max(.1, Math.abs(b.chainage - a.chainage)), limit = vertical > 0 ? plan.sagLimitG : plan.crestLimitG;
       if (limit !== undefined && Math.abs(vertical) > 1e-5) {
         const verticalSpeed = Math.sqrt(GRAVITY * Math.max(.05, limit) / Math.abs(vertical));
         target = Math.min(target, Math.sqrt(verticalSpeed * verticalSpeed + 2 * brakeAcceleration * Math.max(0, distance - 9)));
