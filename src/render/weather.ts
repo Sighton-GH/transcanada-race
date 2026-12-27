@@ -32,7 +32,8 @@ export interface WeatherScene {
  readonly ground:Readonly<{x:number;y:number;z:number}>;readonly groundUp:Readonly<{x:number;y:number;z:number}>;
  readonly light:readonly [number,number,number];readonly wetness:number;
  /** Cars throwing spray: the middle of the rear axle at the road, the way it drives and its speed (m/s). */
- readonly spray:readonly {readonly x:number;readonly y:number;readonly z:number;readonly fx:number;readonly fy:number;readonly fz:number;readonly speed:number}[]}
+ readonly view?:Readonly<{x:number;y:number;z:number}>|undefined;
+ readonly spray:readonly {readonly player?:boolean;readonly halfTrack?:number;readonly x:number;readonly y:number;readonly z:number;readonly fx:number;readonly fy:number;readonly fz:number;readonly speed:number}[]}
 /**
  * What falls may never stand in front of the road. A flake that crossed the picture as far as a camera would smear it was a
  * white bar a metre long at 330 km/h, and hundreds of them shot out of the point the car drives to. An eye follows what it
@@ -107,7 +108,7 @@ const VERTEX=`
 const FRAGMENT=`
 {
  vec2 at=vec2(flake.x,flake.y);float r=length(at);float body=0.;float snow=fallHow.x;
- if(flake.w>2.5){body=pow(max(0.,1.-r),1.6)*.5;}else if(flake.w>1.5){body=(1.-smoothstep(.55,1.,r))*.55;}else{
+ if(flake.w>2.5){body=(1.-smoothstep(.0,1.,r))*.63;}else if(flake.w>1.5){body=(1.-smoothstep(.55,1.,r))*.55;}else{
   float streak=(1.-abs(at.x))*(1.-abs(at.y)*abs(at.y));body=mix(streak,1.-smoothstep(.3,1.,r),snow);}
  float tone=mix(1.25,1.,snow);if(flake.w>1.5){tone=1.05;}
  // At the rim of a card, a sample can lie just outside it.
@@ -136,6 +137,17 @@ class WeatherPlugin extends MaterialPluginBase {
    CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:`${text}\ncolor=${wgsl?'vec4f':'vec4'}(pow(rainColour,${wgsl?'vec3f':'vec3'}(.4545)),rainAlpha);\n`};
  }
 }
+/** Give the one Low wake to a close car in front when following traffic. */
+export function sprayCars(scene:WeatherScene,eye:Vector3,limit:number){
+ const {view}=scene;
+ const rank=(c:WeatherScene['spray'][number])=>(c.x-eye.x)**2+(c.y-eye.y)**2+(c.z-eye.z)**2+(c.player?900:0);
+ return scene.spray.filter(c=>{
+  if(c.speed<=9)return false;
+  if(!view)return true;
+  const x=c.x-eye.x,y=c.y-eye.y,z=c.z-eye.z,d2=x*x+y*y+z*z;
+  return d2<10000&&x*view.x+y*view.y+z*view.z>.45*Math.sqrt(d2);
+ }).sort((a,b)=>rank(a)-rank(b)).slice(0,limit);
+}
 export class WeatherVisual {
  private readonly mesh:Mesh;private readonly material:StandardMaterial;private readonly state:State={fallEye:[0,0,0,0],fallWind:[0,0,0,0],fallHow:[0,0,0,0],fallLight:[.6,.65,.7,0],fallGround:[0,0,0,0],fallRise:[0,0,0,0],fallHowGround:[0,1,0,0]};
  private readonly seeds:Float32Array;private readonly puffs=new Float32Array(MOST.puffs*MOST.cars*16);private readonly puffSeeds:Float32Array;private active=0;private level=WEATHER_LEVELS[2]!;private readonly from={near:0,far:MOST.near,burst:MOST.near+MOST.far,puff:MOST.near+MOST.far+MOST.burst};
@@ -155,8 +167,8 @@ export class WeatherVisual {
  setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
  update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
   const snow=weather.kind==='snow',{intensity}=weather,falling=(snow||weather.kind==='rain')&&intensity>.01;
-  const spray=!snow&&scene&&scene.wetness>.25?scene.spray.filter(c=>c.speed>9).slice(0,this.level.cars):[],visible=falling||spray.length>0;
-  this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
+  const spray=!snow&&scene&&scene.wetness>.25&&scene.spray.length?sprayCars(scene,eye,this.level.cars):[],visible=falling||spray.length>0;
+  if(visible!==this.mesh.isEnabled())this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
   const {near,far,burst}=this.level,v=scene?.velocity??{x:0,y:0,z:0},pace=fallShare(snow,Math.hypot(v.x,v.y,v.z)),share=falling?Math.min(1,.18+.82*intensity):0,wrap=(v:number)=>((v%REPEAT_M)+REPEAT_M)%REPEAT_M,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
   s.fallEye=[wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0];
   // The pattern of the falling drops comes round every 1,024 s, before the numbers get too large to place a drop finely.
@@ -164,7 +176,7 @@ export class WeatherVisual {
   s.fallHow=[snow?1:0,(snow?.85:.5)*(falling?pace.strength:0),(snow?.7:.26)*(falling?pace.strength:0),snow?0:.5*share];s.fallLight=[l[0],l[1],l[2],0];
   const g=scene?.ground??{x:0,y:-1e4,z:0},up=scene?.groundUp??{x:0,y:1,z:0};s.fallGround=[g.x,g.y,g.z,0];s.fallHowGround=[up.x,up.y,up.z,0];s.fallRise=[v.x,v.y,v.z,0];
   // The first cards of each kind are drawn; the rest of the kind is skipped by its own piece of the index list.
-  const parts:[number,number][]=[[this.from.near,Math.round(near*share*pace.count)],[this.from.far,Math.round(far*share*pace.count)],[this.from.burst,snow?0:Math.round(burst*share)],[this.from.puff,this.throwSpray(spray,time,scene)]];
+  const parts:[number,number][]=[[this.from.near,Math.round(near*share*pace.count)],[this.from.far,Math.round(far*share*pace.count)],[this.from.burst,snow?0:Math.round(burst*share)],[this.from.puff,this.throwSpray(spray,time,scene,eye,weather.windMps)]];
   this.active=parts.reduce((n,p)=>n+p[1],0);this.pick(parts);
  }
  private drawn='';
@@ -174,14 +186,20 @@ export class WeatherVisual {
   this.mesh.setIndices(index,CARDS*4,true);
  }
  /** Fine water hanging behind the wheels: puffs that grow, slow down and thin out. */
- private throwSpray(cars:WeatherScene['spray'],time:number,scene:WeatherScene|undefined):number{
+ private throwSpray(cars:WeatherScene['spray'],time:number,scene:WeatherScene|undefined,eye:Vector3,wind:number):number{
   const {puffs}=this.level;let n=0;if(!cars.length||!scene)return 0;
   for(const c of cars){
-   const flat=Math.min(1,(c.speed-9)/35)*Math.min(1,(scene.wetness-.2)*1.6);
+   const water=Math.min(1,(c.speed-9)/24)*Math.min(1,(scene.wetness-.25)*1.8);
+   // Keep a compact sheet at the tyres even with only three cards per wheel.
+   const rate=1.6+Math.min(1,c.speed/45),reach=Math.min(14,c.speed*.34),density=Math.min(1,12/puffs)**.65;
    for(let i=0;i<puffs;i++){
-    const life=(time*1.9+i/puffs)%1,side=i%2?1:-1,turn=Math.floor(time*1.9+i/puffs),wild=Math.sin((turn*7.3+i*3.7)*12.9)*.5,back=.4+life*Math.min(17,c.speed*.42),size=.28+life*1.75+wild*.3;
-    const across=side*(.72+.35*life)+wild*.5,x=c.x-c.fx*back+c.fz*across,y=c.y-c.fy*back+.22+life*(.95+wild*.5),z=c.z-c.fz*back-c.fx*across;
-    for(let k=0;k<4;k++){const o=(n*4+k)*4;this.puffs[o]=x;this.puffs[o+1]=y;this.puffs[o+2]=z;this.puffs[o+3]=size;this.puffSeeds[o]=flat*(1-life)**1.4*Math.min(1,life*9)*.5;}
+    const phase=time*rate+i/puffs,turn=Math.floor(phase),life=phase-turn,side=i%2?1:-1;
+    const wild=Math.sin(turn*7.3+i*3.7),back=.35+life*life*reach,size=.34+life*(1.65+.2*wild);
+    const across=side*((c.halfTrack??.72)+life*(.85+.26*wild)),drift=wind*life*life/rate;
+    const x=c.x-c.fx*back+c.fz*across+.45*drift,y=c.y-c.fy*back+.17+life*(.63+.45*water+.16*wild),z=c.z-c.fz*back-c.fx*across+.2*drift;
+    const distance2=(eye.x-x)**2+(eye.y-y)**2+(eye.z-z)**2;
+    const alpha=water*density*Math.min(1,life*12)*(1-life)*Math.max(0,Math.min(1,(distance2-2)/12));
+    for(let k=0;k<4;k++){const o=(n*4+k)*4;this.puffs[o]=x;this.puffs[o+1]=y;this.puffs[o+2]=z;this.puffs[o+3]=size;this.puffSeeds[o]=alpha;}
     n++;
    }
   }

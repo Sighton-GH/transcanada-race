@@ -5,7 +5,7 @@ import { Scene } from '@babylonjs/core/scene';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { QUALITY } from '../src/render/quality';
 import { createWeather } from '../src/race/weather';
-import { FALL, fallCard, fallShare, WEATHER_LEVELS, WEATHER_PARTS, WeatherVisual, type WeatherScene } from '../src/render/weather';
+import { sprayCars, FALL, fallCard, fallShare, WEATHER_LEVELS, WEATHER_PARTS, WeatherVisual, type WeatherScene } from '../src/render/weather';
 
 const FOV = .8, WIDE = 16 / 9, noise = (i: number, k: number) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 /**
@@ -47,4 +47,12 @@ describe('falling snow and rain', () => {
     const scene = (mps: number): WeatherScene => ({ origin: { x: 0, y: 0, z: 0 }, velocity: { x: 0, y: 0, z: mps }, ground: { x: 0, y: 0, z: 0 }, groundUp: { x: 0, y: 1, z: 0 }, light: [.5, .5, .5], wetness: 0, spray: [] });
     visual.update(weather, 3, Vector3.Zero(), scene(0)); const still = visual.count; visual.update(weather, 3, Vector3.Zero(), scene(92)); expect(visual.count).toBeLessThan(still * .4); expect(visual.count).toBeGreaterThan(0);
   });
+});
+
+it('spends the Low wake on nearby traffic ahead and otherwise keeps the player wake', () => {
+  const origin = { x: 0, y: 0, z: 0 }, car = { ...origin, z: 5, fx: 0, fy: 0, fz: 1, speed: 30, player: true };
+  const lead = { ...car, player: false, z: 22 }, behind = { ...lead, z: -3 }, far = { ...lead, z: 60 };
+  const scene: WeatherScene = { origin, ground: origin, groundUp: { ...origin, y: 1 }, velocity: origin, light: [1, 1, 1], wetness: .9, view: { ...origin, z: 1 }, spray: [car, behind, far, lead] };
+  expect(sprayCars(scene, Vector3.Zero(), 1)).toEqual([lead]);
+  expect(sprayCars({ ...scene, spray: [behind, far, car, { ...lead, speed: 8 }] }, Vector3.Zero(), 1)).toEqual([car]);
 });
