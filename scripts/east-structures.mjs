@@ -1,3 +1,4 @@
+import {legsFile} from './route-input.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
@@ -12,11 +13,11 @@ export const output = 'src/world/generated/east-structures.ts';
 const read = path => JSON.parse(readFileSync(path));
 /** The legs beyond Hope on the mapped line, which is where the game draws the road. */
 export function routes() {
-  return read('tools/legs/highway-1-legs.json').legs.slice(1).map(({ world }) =>
+  return read(legsFile).legs.slice(1).map(({ world }) =>
     correctedRoute(read(world + '/' + basename(read(world + '/route-manifest.json').route.url))));
 }
 export function inventory() { return JSON.parse(gunzipSync(readFileSync(source))); }
-export function roads() { return JSON.parse(gunzipSync(readFileSync('tools/road-links/highway-1-roads.json.gz'))).ways; }
+export function roads() { return JSON.parse(gunzipSync(readFileSync(config.roads))).ways; }
 
 export function compile() {
   const data = inventory(), ways = roads();

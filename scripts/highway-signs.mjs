@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {legsFile,legName} from './route-input.mjs';
 /**
  * Real road signs of Highway 1, from BC's landmark inventory to the game's chainages.
  *
@@ -32,7 +33,7 @@ export function chainageOf(anchors, km) {
 
 export function buildSigns() {
   const data = json('tools/signs/highway-1-signs.json'), { segments: anchors } = json('tools/signs/highway-1-anchors.json'), alberta = json('tools/signs/alberta-highway-1-signs.json');
-  const legs = json('tools/legs/highway-1-legs.json').legs, joins = joinOffsets();
+  const legs = json(legsFile).legs, joins = joinOffsets();
   const routes = new Map(legs.map((leg, i) => [leg.routeId, { from: joins[i], to: joins[i + 1] ?? Infinity, place: restation(packagedRoute(leg)), signs: [], exits: [], avalanche: [] }]));
   const put = (chainage, list, value) => {
     for (const route of routes.values()) if (chainage >= route.from && chainage < route.to) { route[list].push({ s: Math.round(route.place(chainage - route.from)), ...value }); return; }
@@ -67,7 +68,7 @@ function packagedRoute(leg) {
 }
 
 function joinOffsets() {
-  const text = readFileSync(join(ROOT, 'src/race/generated/highway-1-legs.ts'), 'utf8');
+  const text = readFileSync(join(ROOT, 'src/race/generated/'+legName+'.ts'), 'utf8');
   return [...text.matchAll(/"joinOffsetM": ([\d.]+)/g)].map(m => Number(m[1]));
 }
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {legsFile} from './route-input.mjs';
 /**
  * Works out what the game would otherwise work out from every ramp of a section while driving:
  * where each road sign stands, which overpasses the mapped roads replace, how far those roads run from the highway and
@@ -24,7 +25,7 @@ async function game() {
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 async function work() {
-  const m = await game(), legs = JSON.parse(readFileSync(join(ROOT, 'tools/legs/highway-1-legs.json'), 'utf8')).legs.map(l => ({ prefix: l.servedAt, folder: join(ROOT, l.world) })).sort((a, b) => b.prefix.length - a.prefix.length);
+  const m = await game(), legs = JSON.parse(readFileSync(join(ROOT, legsFile), 'utf8')).legs.map(l => ({ prefix: l.servedAt, folder: join(ROOT, l.world) })).sort((a, b) => b.prefix.length - a.prefix.length);
   const fetcher = async input => { const path = String(input), leg = legs.find(l => path.startsWith(l.prefix)); return new globalThis.Response(Uint8Array.from(readFileSync(join(leg.folder, path.slice(leg.prefix.length))))); };
   globalThis.fetch = fetcher;
   const parts = [];

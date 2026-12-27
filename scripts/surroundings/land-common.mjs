@@ -10,10 +10,8 @@ import { LocalFrame } from '../../src/world/geodesy.ts';
 import { ROOT, loadJson } from '../osm/roadside-common.mjs';
 
 /** The sections of the race, their packages and their short names. */
-export const SECTIONS = [
-  ['hope', 'hope-drive'], ['hope-cache-creek', 'hwy1-hope-cache-creek'], ['cache-creek-kamloops', 'hwy1-cache-creek-kamloops'], ['kamloops-salmon-arm', 'hwy1-kamloops-salmon-arm'],
-  ['salmon-arm-revelstoke', 'hwy1-salmon-arm-revelstoke'], ['revelstoke-golden', 'hwy1-revelstoke-golden'], ['golden-banff', 'hwy1-golden-banff'],
-].map(([id, folder]) => ({ id, folder, world: `assets/geodata/${folder}/world` }));
+import {sections as SECTIONS} from '../route-input.mjs';
+export {SECTIONS};
 
 /** An item of the extract: `outlines` are lists of [lat, lon]; `roles` has 'i' for an inner outline. */
 function unpackItem([id, tags, outlines, roles = '', lost = 0]) {

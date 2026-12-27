@@ -1,3 +1,4 @@
+import {joinedId} from './generated/region-ends';
 /**
  * The race road as one route: every section's world package (src/race/legs.ts), joined in road
  * order into a single WorldRoute in one shared local frame (RACE_FRAME_ORIGIN), so the drive
@@ -27,7 +28,7 @@ import { stallLimited, withRetries } from './steady-fetch';
 import { TerrainGrid } from './terrain';
 
 /** Id of the joined race route (and of its saves and replays). */
-export const RACE_ROUTE_ID = 'hwy1-horseshoe-bay-race-v1';
+export const RACE_ROUTE_ID = joinedId;
 
 export interface RaceWorldSection extends RaceSection {
   /** The section's own package (its route stays in the package's own frame). */

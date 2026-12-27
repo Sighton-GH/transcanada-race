@@ -14,7 +14,7 @@
  * finish, and the finish of the section before it becomes a place checkpoint.
  */
 import type { Geodetic } from '../world/geodesy';
-import { HIGHWAY_1_LEGS } from './generated/highway-1-legs';
+import { ACTIVE_LEGS as HIGHWAY_1_LEGS } from './generated/active-route';
 
 export interface LegPlace {
   id: string; name: string; area: string;

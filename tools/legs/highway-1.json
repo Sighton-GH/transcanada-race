@@ -1,0 +1,16 @@
+{
+  "routeId": "hwy1-horseshoe-bay-race-v1",
+  "legsFile": "tools/legs/highway-1-legs.json",
+  "roads": "tools/road-links/highway-1-roads.json.gz",
+  "wide": ["kamloops-salmon-arm","salmon-arm-revelstoke","revelstoke-golden","golden-banff"],
+  "regionEndsKm": [22.9,52,134,171.3,262,338,500,592,655,765,822],
+  "roadside": [
+    "tools/osm/hope-highway-1-roadside.json",
+    "tools/osm/hwy1-hope-cache-creek-roadside.json",
+    "tools/osm/hwy1-cache-creek-kamloops-roadside.json",
+    "tools/osm/hwy1-kamloops-salmon-arm-roadside.json",
+    "tools/osm/hwy1-salmon-arm-revelstoke-roadside.json",
+    "tools/osm/hwy1-revelstoke-golden-roadside.json",
+    "tools/osm/hwy1-golden-banff-roadside.json"
+  ]
+}

@@ -1,3 +1,4 @@
+import {regionEndsKm} from './generated/region-ends.ts';
 /**
  * What can lie on the land beside the highway, and what each kind is painted as. Shared by the
  * offline compiler (scripts/surroundings/build-surroundings.mjs) and the game, so the numbers in a
@@ -14,7 +15,7 @@ export type LandClass = typeof LAND[keyof typeof LAND];
 export const REGIONS = ['north-shore', 'metro', 'valley', 'valley-east', 'canyon', 'thompson-canyon', 'dry-thompson', 'shuswap', 'monashee', 'selkirk', 'columbia', 'rockies'] as const;
 export type Region = typeof REGIONS[number];
 /** Where each region ends, in kilometres of the whole race (docs/SURROUNDINGS.md says why). */
-const REGION_ENDS_KM: readonly number[] = [22.9, 52, 134, 171.3, 262, 338, 500, 592, 655, 765, 822, Infinity];
+const REGION_ENDS_KM: readonly number[] = [...regionEndsKm, Infinity];
 export function regionAt(raceM: number): Region { return REGIONS[REGION_ENDS_KM.findIndex(km => raceM / 1000 < km)]!; }
 
 /** What grows on a field. */

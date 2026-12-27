@@ -21,9 +21,9 @@ export const ATTRIBUTION = 'Land, water, streets, railways and buildings beyond 
 /** How far from the road each kind is kept, metres. */
 const REACH = { land: 1500, building: 1000, street: 1300, minorStreet: 1000, rail: 1800, power: 1500, minorLine: 700, barrier: 220, thing: 1500 };
 /** The mountain sections draw their ground out to the valley walls. */
-const WIDE = new Set(['kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff']);
-/** Joined race chainage of each section's start (src/race/generated/highway-1-legs.ts). */
-const START_M = Object.fromEntries([...readFileSync(resolve(ROOT, 'src/race/generated/highway-1-legs.ts'), 'utf8').matchAll(/"servedAt": "\/world\/(?:legs\/([a-z-]+)\/)?",[\s\S]*?"joinOffsetM": ([\d.]+)/g)].map(m => [m[1] ?? 'hope', Number(m[2])]));
+import {config,offsets} from '../route-input.mjs';
+const WIDE=new Set(config.wide??[]);
+const START_M=offsets();
 if (SECTIONS.some(section => START_M[section.id] === undefined)) throw new Error('A road section has no place in the race');
 
 /** Land worked in fields: its record also says the crop, the bearing of its sides (hundredths of a radian), a number of its own and its size in hectares. */
