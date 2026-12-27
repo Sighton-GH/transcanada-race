@@ -101,27 +101,31 @@ num rule=wild*mix(1.,shade,clime.x)*openings;
 num mapped=mix(clamp(wooded+(clump.x-.5)*.5,0.,1.),clamp(wooded,0.,1.),.5);
 num top=smoothstep(treeLine-140.,treeLine+240.,sea+(stand.x-.5)*300.+(clump.x-.5)*160.);
 num firm=mix(.33,.12,top*dot(region,vec4(.75,.45,.9,1.)));num rocky=smoothstep(firm,firm+.13,steep-.07*known*clamp(wooded,0.,1.));
-num trees=smoothstep(.3,.6,mix(rule,mapped,known)*thin*(1.-rocky)+(crown.y-.5)*.22);
+// Narrow openings on steep ground. Follow the long axis of the slope,
+ // with a ragged margin of scree. Leave the flat valley floor alone.
+num chuteField=mix(broad.w,stand.w,smoothstep(.25,.75,abs(facing.z)/max(.01,abs(facing.x)+abs(facing.z))));
+num chute=smoothstep(.105,.27,steep)*smoothstep(.76,.93,chuteField+.09*clump.x)*smoothstep(treeLine-1050.,treeLine-430.,sea);
+num trees=smoothstep(.24,.63,mix(rule,mapped,known)*thin*(1.-rocky)*(1.-chute)+(crown.y-.5)*.15);
 num leafy=smoothstep(.6,.74,broad.y*.45+stand.y*.55)*(1.-smoothstep(-150.,250.,sea-dot(region,vec4(420.,900.,850.,1650.))))*mix(1.,.45,clime.x)*(1.-smoothstep(.14,.25,1.-level)*.5);
 tri conifer=(u_landConifer.xyz*coast+u_landConifer2.xyz*clime.x+u_landConifer3.xyz*clime.y+u_landConifer4.xyz*clime.z)*(.72+.56*stand.x);
 num larch=u_landLeaf2.w*clime.z*smoothstep(treeLine-420.,treeLine-140.,sea)*smoothstep(.45,.6,stand.y);
 tri leaves=mix(u_landLeaf.xyz,u_landLeaf2.xyz,smoothstep(.35,.65,crown.x*.5+clump.y*.5));
 tri canopy=mix(mix(conifer,vec3(.34,.21,.05),larch*.8),leaves*(.8+.4*crown.y),clamp(leafy,0.,1.));
-num lit=(.5+.8*crown.z)*(.66+.52*clump.z)*(.8+.3*stand.z);
+num lit=mix((.58+.65*crown.z)*(.72+.43*clump.z),.81+.24*stand.x,smoothstep(650.,3400.,away))*(.87+.26*stand.z);
 num under=1.-smoothstep(120.,190.,min(beside,away*1.4));tri litter=mix(vec3(.066,.066,.034),vec3(.046,.066,.028),smoothstep(.35,.65,clump.y*.5+fine.y*.5))*(.5+.8*fine.x);
 tri grass=mix(u_landGrass.xyz,u_landDryGrass.xyz,clime.x*(1.-smoothstep(900.,1500.,sea)));
 num high=smoothstep(treeLine-250.,treeLine+150.,sea);
 num growth=.62+.34*clump.x+.22*crown.y+.24*fine.x;tri turf=mix(grass,u_landAlpine.xyz,high)*growth;hillGrain=.35+.64*growth;
 turfTown
-tri sheer=abs(facing);num side=sheer.x/max(sheer.x+sheer.z,.001);num bedLift=sea+dot(at,vec2(.11,-.07))*0.;
+tri sheer=abs(facing);num side=sheer.x/max(sheer.x+sheer.z,.001);num bedLift=sea+(broad.y-.5)*52.+(stand.y-.5)*7.;
 quad beds=mix(tex(vec2(at.x,bedLift)/512.),tex(vec2(at.y,bedLift+90.)/512.),side);quad grit=mix(tex(vec2(at.x,sea)/128.),tex(vec2(at.y,sea)/128.),side);
 num layered=clime.z*.85+clime.y*.4+clime.x*.35+.12;
 num face=mix(beds.x*.5+grit.x*.32,beds.w*.52+grit.w*.3,layered)+fine.x*.18;
-tri stone=(vec3(.135,.122,.104)*coast+vec3(.16,.125,.09)*clime.x+vec3(.15,.14,.124)*clime.y+vec3(.225,.21,.185)*clime.z)*(.42+1.02*face);
+tri stone=(vec3(.135,.122,.104)*coast+vec3(.16,.125,.09)*clime.x+vec3(.15,.14,.124)*clime.y+vec3(.225,.21,.185)*clime.z)*(.34+1.14*face)*(1.-.23*smoothstep(.62,.91,beds.y));
 num loose=smoothstep(.13,.2,1.-level)*(1.-rocky)*smoothstep(treeLine-520.,treeLine-120.,sea+(clump.x-.5)*300.);
 tri scree=stone*.35+(vec3(.16,.158,.15)*(1.-clime.z)+vec3(.24,.232,.218)*clime.z)*(.55+.3*crown.x);
-tri bareLand=mix(mix(turf,scree,clamp(loose+top*dot(region,vec4(.55,.25,.65,.95)),0.,1.)),stone,rocky);
-num snowLine=dot(region,u_landSnow);num lies=clamp((sea-snowLine)/${n(SNOW_FADE_M)}+.5+(stand.x*.5+clump.y*.5-.5)*.7,0.,1.);
+tri bareLand=mix(mix(turf,scree,clamp(loose+chute+top*dot(region,vec4(.55,.25,.65,.95)),0.,1.)),stone,rocky);
+num snowLine=dot(region,u_landSnow);num lies=clamp((sea-snowLine)/${n(SNOW_FADE_M)}+.5+(stand.x*.5+clump.y*.5-.5)*.7+.36*chute-.15*sunny,0.,1.);
 num hold=1.-smoothstep(.4,.62,steep);num snow=lies*lies*(3.-2.*lies);
 num glacier=smoothstep(.35,.65,ice+(clump.x-.5)*.4);
 tri white=vec3(.8,.83,.88)*(.93+.07*crown.x);tri blueIce=mix(vec3(.5,.62,.7),vec3(.74,.79,.84),beds.x);
@@ -134,7 +138,7 @@ num coastRate=max(abs(dx(ice))/max(.001,length(dx(at))),abs(dy(ice))/max(.001,le
 hillShore=clamp((-ice-.5)/max(.001,coastRate),0.,8.);
 hillWater=smoothstep(.42,.58,-ice)*(1.-smoothstep(.02,.06,1.-level)*.9);
 hillSnow=snow*hold;hillColour=land;
-landRelief=(mix(face*(4.+7.*top)+grit.x*(1.4+1.6*top)+fine.x*.4,mix(clump.z*7.+crown.z*4.5,fine.x*.35,under),trees)*(1.-snow*hold*.7*(1.-trees))+stand.x*10.*(1.-hillWater))*(1.-hillWater);
+landRelief=(mix(face*(4.+7.*top)+grit.x*(1.4+1.6*top)+fine.x*.4,mix(clump.z*4.+crown.z*2.,fine.x*.35,under),trees)*(1.-snow*hold*.7*(1.-trees))+stand.x*10.*(1.-hillWater))*(1.-hillWater);
 `;
 /** Turns the lighting to the relief of crowns and rock; further off each pixel holds many of them and it fades by itself. */
 const RELIEF=`

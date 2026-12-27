@@ -256,7 +256,7 @@ export const HAZE=`
  float slLow=(slEyeAt.y+slAt.y)*.5-slPlace.z;
  // Clear air takes blue light out of the way and throws it back in, red hardly: a near ridge turns blue, a far one pale. Fog and dust are grey.
  float slThick=0.;if(slGlare.w>0.){slThick=slGlare.w*exp(-max(0.,slLow)/420.);}
- vec3 slDepth=vec3(slFar*slThick+slFar*slFar*slGround.w*slGround.w)+vec3(.7,1.,1.55)*(slFar*slHaze.w*exp(-max(0.,slLow)/1400.));
+ vec3 slDepth=vec3(slFar*slThick+slFar*slFar*slGround.w*slGround.w)+vec3(.7,1.,1.55)*(slFar*slHaze.w*exp(-max(0.,slLow)/1850.));
  float slToward=max(0.,dot(slRayDir,slSun.xyz));float slGlow=slToward*slToward;slGlow=slGlow*slGlow;
  vec3 slAir=(slHaze.xyz+slGlare.xyz*(slGlow*slGlow*.75+slGlow*.25))*(.12+.88*slOpen);
  // Without a far view (slGround.w) hills fade into the sky behind them, which is not the horizon's colour higher up: pink hills stood before a dark sky at dusk.
