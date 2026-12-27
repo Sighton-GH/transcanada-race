@@ -54,3 +54,8 @@ it('ignores crossing fingers',()=>expect(pinchPixels(2,0)).toBe(0))
 import {packedUrl} from '../src/render/packed-texture'
 it('avoids probing missing art',()=>expect(packedUrl('x.jpg',[])).toBe('x.jpg'))
 it('uses a published sidecar',()=>expect(packedUrl('x.jpg',['x.jpg'])).toBe('x.jpg.ktx2'))
+import {QUALITY} from '../src/render/quality'
+it('limits small mirror policy to the two lightest fixed profiles',()=>{
+ for(const profile of Object.values(QUALITY))expect(profile.mirrorSize<=192).toBe(profile.detail<=1)
+})
+it('allows independent low-tier and upload policies',()=>expect(selectTrials('?try=low:c,upload:a')).toMatchObject({low:'c',upload:'a'}))
