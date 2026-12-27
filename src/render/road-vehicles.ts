@@ -60,7 +60,7 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
    poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
    if(state.cosmetics.paint!==colour){colour=state.cosmetics.paint;paint.albedoColor=Color3.FromHexString(colour);}
    poseWheels(def,wheels,state);
-   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');if(key!==shape&&(shape!==''||key!=='0:0:0:0:0')){shape=key;bend(zones);worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();}
+   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');if(key!==shape&&(shape!==''||key!=='0:0:0:0:0')){shape=key;bend(zones);worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();}
    const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(rear);tail.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(front)));led.emissiveColor.set(...daylightGlow(ROAD_DAYLIGHT*lampsLeft(front)));
   },
   setWeather(weather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},

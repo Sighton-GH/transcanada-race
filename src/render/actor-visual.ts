@@ -286,7 +286,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
     if(c.metallic!==metallic){metallic=c.metallic;shine();}
     skin.stripes(c.stripe);
    }
-   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':');
+   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');
    if(key===crumple||crumple===''&&key==='0:0:0:0:0')return;crumple=key;skin.bend(zones);
    worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();tailLamps();headLamps();crack('front',front>CRACKS_FROM);crack('rear',rear>CRACKS_FROM);
    if(looseBumper(zones.front)>0||looseBumper(zones.rear)>0)tearBumpers();

@@ -63,6 +63,10 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
       z-=Math.sign(zr)*fold*.14;
       y+=fold*.045*Math.sin(zr*60);
     }
+    if(zones.dents&&trials.shape==="b"){
+      const dent=dentAt(zones.dents,xr,2*zr);
+      x-=xr*.16*dent; z-=zr*.52*dent; y+=dent*.04*Math.sin(x*15+z*8);
+    }
     if(zones.dents)y-=zones.dents[45]*.24*up**4;
     // Original uniform dents (kept so no damage level looks cleaner than before).
     const end = Math.max(0, (Math.abs(bz) / l - 0.34) / 0.16), sideDent = Math.max(0, 1 - Math.abs(zr) / 0.2) * Math.max(0, (Math.abs(xr) - 0.82) / 0.18);
@@ -125,4 +129,11 @@ export function looseBumperPose(pivot: TransformNode, sign: 1 | -1, amount: numb
   if (hang <= 0) return;
   const tip = sign > 0 ? frame.maxZ : frame.minZ, endZ = tip - sign * pushedIn(frame.widthM * .31, tip, sign, amount, frame) * .92;
   pivot.position.set(frame.widthM * .31, frame.minY + .14 + .02 * (1 - hang), endZ + sign * .015); pivot.rotation.set(sign * .12 * hang, 0, .24 * hang);
+}
+
+export function dentAt(grid:readonly number[],x:number,z:number){
+ const u=clamp01((x+1)/2)*4,v=clamp01((z+1)/2)*8;
+ const i=Math.min(3,Math.floor(u)),j=Math.min(7,Math.floor(v)),n=i+j*5;
+ return ((1-u+i)*grid[n]+(u-i)*grid[n+1])*(1-v+j)+
+        ((1-u+i)*grid[n+5]+(u-i)*grid[n+6])*(v-j);
 }
