@@ -12,3 +12,9 @@ Start at 295e8ffd. All switches default to now for compatibility. Use a fresh pa
 10 partial • cabin a, car-cockpit and cabin-style, instrument-panel glyph fix always on. Verify clearances and fonts at seat size. Existing materials and scene lighting retained. Dynamic lamp sweep, twin dial graphics and timing still to check.
 11 partial • people a in render/people. Check walk reversals, clothing and bicycle alignment. scripts/people/sites.py (pack 3 exception) embeds compact windows for every leg to avoid large downloads. Paste into one Colab cell. Mount Drive first for cross-session resume. Run again to resume. Downloads people-sites.ts on completion. No map requests made here.
 1 follow-up • traffic c now glides between 15 Hz samples, d pairs 10 Hz guidance with station table. Added heading-wrap checks and save validation for jobs 3 and 5.
+6 follow-up • police a/b. Heat 75/85/95 calls van, tactical or armoured truck. At 80 strip in first of multiple lanes for 65 s with 90 s cooldown. ai/world-actors, roadblock, vehicles registry, road-models, road-vehicles, car-strip and three renderer hook lines. Verify lighting, road heights and civilian avoidance. Uses wheel damage for punctures. Only player tyres triggered.
+Type check 13 (at checkpoint)
+src/ai/world-actors.ts(1073,42): error TS2339: Property 'station' does not exist on type 'Vec3'.
+src/ai/world-actors.ts(1073,62): error TS2339: Property 'offset' does not exist on type 'Vec3'.
+src/ai/world-actors.ts(1073,88): error TS2339: Property 'heading' does not exist on type 'Vec3'.
+src/ai/world-actors.ts(1073,113): error TS2339: Property 'expires' does not exist on type 'Vec3'.
