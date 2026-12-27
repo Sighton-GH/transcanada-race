@@ -60,6 +60,9 @@ Branch `gaps-police-land`, on the joined highway line and structures (8bc08ef). 
 
 New checks: `tests/whole-route.test.ts`, `tests/browser/levels.spec.ts`, `scripts/live-check.mjs`, and two workflows for GitHub, weekly and daily (`docs/plans/tests-and-checks.md`). No browser was available where this was made: no browser check has run on it.
 - **On the joined road, Vancouver to Banff.** Autodrive threw an error before eight divided stretches with one lane each way (`src/ai/flat-out-line.ts`). A side road's wall stood across half the bridge at km 583.86. McCallum Road dropped off its overpass at 22% and had a 2 m step in its roundabout. All fixed, each with a test over the whole route; see `docs/plans/roads-left.md`.
+- **Old saves on the moved road.** The rivals stayed where the road used to be, up to 44 m from it, and ran into one another and into traffic on the way back. Oncoming cars between Abbotsford and Hope came back 9 to 13 m off their lanes, because the wide grass median was taken for a narrow one. Both start on the road now (`src/world/canyon-migration.ts`, `tests/old-save-lanes.test.ts`).
+- **Police lanes.** A unit with a clear lane no longer turns in behind a slower car to reach a lane beyond it (`pickLane` in `src/ai/police-driving.ts`, `tests/police-lanes.test.ts`).
+- **Test drives** no longer count waiting for the road as driving (`drive` in `tests/support/real-game.ts`), so the same drive gives the same figures on a slow and a fast computer.
 
 ## Roads, land and police joined, 26 December 2026
 

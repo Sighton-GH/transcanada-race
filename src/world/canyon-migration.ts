@@ -85,6 +85,7 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
   for (const item of [save, save.recovery]) {
     if (!item || item.canyonVersion === 2) continue;
     move(route, item.campaign.progressM, item.vehicle.position, item.vehicle, true, item.canyonVersion);
+    for (const rival of item.campaign.rivals) move(route, rival.progressM, rival.vehicle.position, rival.vehicle, false, item.canyonVersion);
     for (const actor of item.campaign.worldActors?.ground ?? []) {
       move(route, actor.progressM, actor.vehicle.position, actor.vehicle, false, item.canyonVersion, actor);
     }
