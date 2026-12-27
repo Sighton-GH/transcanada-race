@@ -1,3 +1,5 @@
+import {trials} from "../trials/pack-3";
+import {habitat} from "./habitat";
 import {nearBuilding} from "./roadside-buildings";
 import { roadsideMemorials } from './land-notices';
 import { frontage, homeStyle } from './land-homes';
@@ -228,6 +230,23 @@ export function buildThings(input: ThingsInput): LandThings {
     put(at.x, foot, at.z); return true;
   };
 
+  // Cache the terrain sample for each cluster centre. Every fragment gets its own footing.
+  if(trials.slopes!=='now')for(let a=Math.ceil(bounds.x0/13);a<bounds.x1/13;a++)
+    for(let b=Math.ceil(bounds.z0/13);b<bounds.z1/13;b++){
+      const x=a*13+hash(a,b,90)*9,z=b*13+hash(a,b,92)*9,kind=use.at(x,z);
+      if(kind!==LAND.rock&&kind!==LAND.bare&&kind!==LAND.scrub&&kind!==LAND.none)continue;
+      const d=input.beyondVerge(x,z);
+      if(d<12||d>150||!inside(x,z)||input.taken(x,z))continue;
+      const hit=sampler.sample(x-anchor.x,z-anchor.z);
+      if(!hit||!habitat(use.region(x,z)??input.region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),hit.height+anchor.y,use.waterWithin(x,z,6)).scree)continue;
+      for(let j=0;j<4;j++){
+        const X=x+hash(a,b,93+j)*4,Z=z+hash(a,b,99+j)*4,Y=ground(X,Z);
+        if(Y===undefined||input.taken(X,Z)||!input.clearing(X,Z,0,2)||use.at(X,Z)!==kind)continue;
+        const r=.15+hash(a,b,105+j)*.6,localX=X-anchor.x,localZ=Z-anchor.z;
+        out.begin(localX,localZ,true,false);
+        out.line({x:localX-r*.55,y:Y-r*.35,z:localZ},{x:localX+r*.55,y:Y+r*.12,z:localZ+r*.3},r*.65,[132,127,116]);
+      }
+    }
   for (const cell of cells) {
     const ox = cell.x, oz = cell.z;
     // ---- Buildings ----------------------------------------------------------------------------
