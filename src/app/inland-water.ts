@@ -1,3 +1,4 @@
+import {closeGround} from '../world/close-ground';
 import {pack4} from '../trials/pack-4';
 import {outline,bankGrid} from '../world/water-outline';
 import {groundCoverGroups} from '../world/ground-cover';
@@ -31,6 +32,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   buildings:readonly PlacedBuilding[],from:number,to:number){
   const {mesh,anchor}=tile;
   const near=roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
+  if(pack4.ground!=="now"){
+    const clear=clearingBeside(route,near);
+    closeGround(tile,route,use,from,to,near,(x,z)=>clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
+  }
   const map=pack4.water==='now'?undefined:outline(use);
   if(map&&bankGrid(tile,map,(x,z)=>near(x,z).beyond,pack4.water))
     mesh.groundCover=groundCoverGroups(sceneryFor(route.id),route,mesh.positions,mesh.indices,anchor,[from,to]);

@@ -1,4 +1,6 @@
 export const choices = {
+  ground:{default:'now',now:'Existing terrain',a:'Stitched ditch and crest strips',b:'Grade adaptive triangles',c:'Repeated rock ledges'},
+  density:{default:'now',now:'Medium geometry budget',a:'Minimum',b:'Low',c:'Medium',d:'High',e:'Ultra',f:'Extreme'},
   junction:{default:'now',now:'Trim highway contacts only',a:'Union lane faces with constrained boundaries',b:'Rank and weld contacts',c:'Subdivide junction approaches before welding'},
   water:{default:'now',now:'Terrain corners',a:'Adaptive outline grid',b:'Distance ribbons for narrow channels and polygon fills',c:'Insert bank vertices before terrain clipping'},
 } as const;
