@@ -1,3 +1,4 @@
+import {duplicates,outline} from "./outline.mjs";
 import {trials} from "../trials/pack-3";
 import {habitat} from "./habitat";
 import {nearBuilding} from "./roadside-buildings";
@@ -200,6 +201,7 @@ const LAMP_REACH_M = 13;
 const PYLON_FOOT_M = 7, PYLON_REACH_M = 40;
 
 export function buildThings(input: ThingsInput): LandThings {
+  const footprints=(input.buildings??[]).map(b=>outline(b.ring));
   const { cells, use, sampler, anchor, bounds } = input, out = new ThingBuilder(), lamps: number[] = [], mappedLamps: number[] = [], rails: RailPiece[] = [];
   const pick = <T>(list: readonly T[], u: number): T => list[Math.min(list.length - 1, Math.floor(u * list.length))]!;
   const inside = (x: number, z: number) => x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1;
@@ -254,6 +256,13 @@ export function buildThings(input: ThingsInput): LandThings {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
       if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
       const y = ground(x, z); if (y === undefined || !freeOfRoads(x, z, long * LAND_STEP_M, wide * LAND_STEP_M, turn / 100, input.clearing)) continue;
+      const cos=Math.cos(turn/100),sin=Math.sin(turn/100);
+      const footprint=outline([[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,b])=>{
+        const dx=a*long*LAND_STEP_M/2,dz=b*Math.max(2.5,wide*LAND_STEP_M)/2;
+        return {x:x+dx*cos-dz*sin,z:z+dx*sin+dz*cos};
+      }));
+      if(footprints.some(f=>duplicates(footprint,f)))continue;
+      footprints.push(footprint);
       const seed = hash(u, v, 71), l = long * LAND_STEP_M, w = Math.max(2.5, wide * LAND_STEP_M), angle = turn / 100, X = x - anchor.x, Z = z - anchor.z, given = tall / 10, colour = hash(u, v, 73), roof = hash(u, v, 79), at = use.at(x, z), firm = input.beyondVerge(x, z) < CAR_REACH_M; out.begin(X, Z, false, firm);
       const { falls, rises } = slope(x, z, l, w, angle), base = (sink: number) => Math.max(sink, falls + .6), box = (high: number) => { if (firm) out.solid(X, y, Z, l / 2, w / 2, Math.max(high, rises + 1.6), base(1.5), angle); return high; };
       const style = homeStyle(cell.data.region, colour, roof);
