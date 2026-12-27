@@ -19,7 +19,7 @@ import { skyShare } from './land-cards';
 /** At least this far from the camera a thing that stops a car is drawn, metres. */
 const FIRM_SEEN_M = 150;
 export const THING_ATTRIBUTES = ['thingColour', 'thingCoords'] as const;
-interface ThingState { /** 0 by day to 1 after dark. */ night: number; rooms: number; pixel: number; /** Share of the open sky's light at noon. */ sky: number }
+interface ThingState { /** 0 by day to 1 after dark. */ night: number; parkedSnow: number; pixel: number; /** Share of the open sky's light at noon. */ sky: number }
 
 const vertexCode = (wgsl: boolean) => {
   const inn = wgsl ? 'vertexInputs.' : '', out = wgsl ? 'vertexOutputs.' : '', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', f = wgsl ? 'let ' : 'float ', v3 = wgsl ? 'let ' : 'vec3 ', V3 = wgsl ? 'vec3f' : 'vec3', V4 = wgsl ? 'vec4f' : 'vec4', state = wgsl ? 'uniforms.thingState' : 'thingState';
@@ -40,11 +40,12 @@ ${v2}edge=clamp((size*.5-q)/soft+${V2}(.5),${V2}(0.),${V2}(1.));${f}pick=thingHa
 ${f}there=step(.5,at.y)*step(at.y+cell.y*.35,high+.4)*step(select_(kind<2.5&&kind>1.5,.45,.16),pick)*edge.x*edge.y;
 ${f}far=1.-smoothstep(.5,1.6,blur/cell.x*1.6);${f}pane=mix(size.x*size.y*.8*step(.5,at.y),there,far);
 thingColour_=mix(thingColour_,mix(${V3}(.2,.24,.28),${V3}(.42,.5,.58),fract(pick*7.)),pane*.9);
-${f}lit=step(fract(pick*13.3),${state}.y);${v3}lamp=mix(${V3}(1.,.72,.42),${V3}(1.,.9,.74),fract(pick*5.7));
-thingGlow=lamp*${state}.x*mix(${state}.y*size.x*size.y*.9,there*lit*(.55+.6*fract(pick*3.1)),far);
+${f}lit=step(fract(pick*13.3),(.08+.44*${state}.x));${v3}lamp=mix(${V3}(1.,.72,.42),${V3}(1.,.9,.74),fract(pick*5.7));
+thingGlow=lamp*${state}.x*mix((.08+.44*${state}.x)*size.x*size.y*.9,there*lit*(.55+.6*fract(pick*3.1)),far);
 thingColour_*=.94+.06*step(.5,fract(at.y*1.6+.2)+blur);
 }else if(kind>3.5&&kind<4.5){thingGlow=${V3}(1.6,1.28,.86)*${state}.x;}
 else if(kind>4.5&&kind<5.5){${f}bar=smoothstep(.46,.49,abs(fract(at.x/2.4)-.5))*(1.-smoothstep(.2,.9,blur));thingColour_=mix(thingColour_,${V3}(.93),bar*.7);thingGlow=${V3}(.9,.62,.42)*${state}.x*.32*step(.55,seed);}
+else if(kind>8.5){thingColour_=mix(thingColour_,${V3}(.84,.87,.91),${state}.y*(1.-.4*step(.01,high)*(1.-smoothstep(.1,.7,at.y))));}
 else if(kind>7.5){${f}rib=.5+.5*cos(at.x*18.5);${f}clear=1.-smoothstep(.05,.22,blur);${f}panel=thingHash(${V2}(floor(at.x/2.44),seed*7.));${f}streak=thingHash(${V2}(floor(at.x*2.7),seed*31.))*.6+thingHash(${V2}(floor(at.x*9.),seed*13.))*.4*clear+.2*(1.-clear);
 ${f}foot=1.-clamp(at.y/max(high,1.),0.,1.);thingColour_*=(1.-.3*rib*rib*clear-.1*(1.-clear))*(.9+.16*panel);thingColour_=mix(thingColour_,thingColour_*.55+${V3}(.05,.038,.028),clamp(streak*streak*.75*(.35+.65*foot)+foot*foot*.28,0.,.8));}
 else if(kind>6.5){${f}across=abs(at.x);${f}near=1.-smoothstep(.12,.7,blur);
@@ -75,7 +76,7 @@ class LandThingPlugin extends MaterialPluginBase {
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
   override getAttributes(attributes: string[]): void { attributes.push(...THING_ATTRIBUTES); }
   override getUniforms() { return { ubo: [{ name: 'thingState', size: 4, type: 'vec4' }], vertex: 'uniform vec4 thingState;\n', fragment: 'uniform vec4 thingState;\n' }; }
-  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.rooms, this.state.pixel, this.state.sky); }
+  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.parkedSnow, this.state.pixel, this.state.sky); }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
     const wgsl = shaderLanguage === 1, varyings = wgsl ? 'varying vThing: vec4f;varying vThingColour: vec4f;\n' : 'varying vec4 vThing;varying vec4 vThingColour;\n';
     if (shaderType === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: (wgsl ? 'attribute thingColour: vec4f;attribute thingCoords: vec4f;\n' : 'attribute vec4 thingColour;attribute vec4 thingCoords;\n') + varyings, CUSTOM_VERTEX_UPDATE_WORLDPOS: vertexCode(wgsl) };
@@ -93,7 +94,7 @@ export class LandThingsMaterial {
   readonly material: StandardMaterial;
   /** For wires and thin steel: they are blended by how much of a pixel they fill. */
   private readonly fine: StandardMaterial;
-  private readonly state: ThingState = { night: 0, rooms: .1, pixel: .0006, sky: 1 };
+  private readonly state: ThingState = { night: 0, parkedSnow: 0, pixel: .0006, sky: 1 };
   private smallM = 700;
   private farM = 5000;
   /** Every mesh of the land with its part. */
@@ -103,7 +104,7 @@ export class LandThingsMaterial {
     this.material = make('land-things'); this.fine = make('land-wires'); this.fine.transparencyMode = Material.MATERIAL_ALPHABLEND; this.fine.disableDepthWrite = true;
   }
   /** Sun height (sine of its elevation): windows and lamps come on at dusk. */
-  setAmbience(sunY: number): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.rooms = .08 + .44 * this.state.night; this.state.sky = skyShare(sunY); }
+  setAmbience(sunY: number, snow = 0): void { this.state.night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); this.state.parkedSnow = Math.min(1,snow*2.5); this.state.sky = skyShare(sunY); }
   /**
    * How far the large things show, and the small ones (cars, bales, lamps, poles, fences); 0 for none.
    * What stops a car shows near the camera all the same: of a part that is not drawn otherwise, that alone.
