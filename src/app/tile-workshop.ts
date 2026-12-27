@@ -25,7 +25,7 @@ export interface PlannedPaint { interval: readonly [number, number]; lines: read
 
 export type WorkshopRequest =
   | { type: 'open'; lengthM: number }
-  | { type: 'read' | 'prepare'; id: number; tileId: string; split?: boolean; light?: 'a'|'b'|'c'; paint?: PlannedPaint }
+  | { type: 'read' | 'prepare'; id: number; tileId: string; trees?:boolean; split?: boolean; light?: 'a'|'b'|'c'; paint?: PlannedPaint }
   /** A tile the page prepared itself: the worker makes it too, for the ground of the tiles beside it. No answer. */
   | { type: 'stand'; id: number; tileId: string }
   /** Stop caring about a request: a tile it prepared, or is preparing, is let go. */
@@ -131,7 +131,7 @@ export class TileWorkshop {
           reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
         } else resolve(reply);
       } });
-      this.port.postMessage({ type, id, tileId, ...(type==='prepare'&&trials.light!=='now'?{light:trials.light}:{}), ...(type==='prepare'&&trials.upload==='b'?{split:true}:{}), ...(paint ? { paint } : {}) });
+      this.port.postMessage({ type, id, tileId, ...(type==='prepare'&&(trials.shadows==='b'||trials.shadows==='c')?{trees:true}:{}), ...(type==='prepare'&&trials.light!=='now'?{light:trials.light}:{}), ...(type==='prepare'&&trials.upload==='b'?{split:true}:{}), ...(paint ? { paint } : {}) });
     });
   }
   private fail(message: string): void {
