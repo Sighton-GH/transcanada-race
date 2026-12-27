@@ -1,3 +1,6 @@
+import {trials} from '../trials/pack-2';
+import {haulLimit,trailerMargin} from './haul';
+import {isRig} from '../vehicles/traffic-rigs';
 import {turnInput,type Turn} from './turnaround';
 import { fallenTrees } from './fallen-trees';
 import { eastHasExtra } from '../world/lane-survey';
@@ -376,6 +379,7 @@ export class PhysicalAgentCoordinator {
   private unseen = new Set<string>();
   private preparedObstacles: readonly RouteFollowerObstacle[] = [];
   /** Ordinary traffic that moves along its lane without a body for now (far-traffic.ts). */
+  private readonly stalled=new WeakMap<VehicleState,number>();
   private readonly coasters = new Map<string, Coaster>();
   get coasting(): number { return this.coasters.size; }
   /** Roadworks and crash scenes of this drive, from the route metadata of the last tick. */
@@ -678,11 +682,23 @@ export class PhysicalAgentCoordinator {
       const away = separation > this.options.demotionRadiusM || (separation > this.options.visibleRadiusM + 40 || this.farBehind(handle.state.position)) && this.outOfTraffic(binding, context.playerProgressM) || uncovered, atRest = Math.abs(handle.state.speedMps) < .5 && Math.abs(handle.state.lateralSpeedMps) < .5 && Math.abs(handle.state.verticalSpeedMps ?? 0) < .5;
       // The road under it was unloaded, or it left the mapped ground: it would fall for the rest of the drive.
       const fallen = handle.sunk || !settled && handle.state.position.y < trafficRoad(this.route, binding.progressM, binding.direction).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
-      if (away && (settled || handle.state.destroyed && atRest) || fallen) {
+      let recover=false;
+      if(trials.haul==='a'&&isRig(handle.state.definitionId)&&!handle.state.destroyed){
+        const rig=handle.state,q=rig.rotation;
+        const stopped=Math.abs(rig.speedMps)<.35&&Math.abs(rig.verticalSpeedMps??0)<.3;
+        const since=this.stalled.get(rig)??context.elapsedS;
+        if(stopped)this.stalled.set(rig,since);else this.stalled.delete(rig);
+        const tipped=q&&q.x*q.x+q.z*q.z>.28;
+        recover=stopped&&separation>this.options.visibleRadiusM&&
+          context.elapsedS-since>(tipped?6:60)&&!this.closures?.covers(binding.progressM,80)&&
+          !bindings.some(o=>o.id!==id&&Math.abs(o.progressM-binding.progressM)<45);
+        if(recover)this.stalled.delete(rig);
+      }
+      if (recover||away && (settled || handle.state.destroyed && atRest) || fallen) {
         const preserved = this.physics.removeAgent(id)!; this.coasters.delete(id);
         // A rival that slid off out of sight gets back on the road there, stopped, instead of driving on beside it.
         const at = this.projection(preserved, binding.progressM, binding.direction), beside = !!binding.rival && !preserved.destroyed && Math.abs(at.lateral) > at.sample.width / 2 + 3;
-        if (fallen || beside) this.backOnRoad(preserved, binding.progressM, binding.direction, binding.laneOffsetM);
+        if (recover||fallen || beside) this.backOnRoad(preserved, binding.progressM, binding.direction, binding.laneOffsetM);
         this.assign(binding, preserved); this.physical.delete(id); this.rivalIds.delete(id); this.unseen.add(id);
         this.baselines.set(id, this.pose(preserved, binding.progressM)); this.counts.demotions++;
         this.event(binding, 'demoted', context.elapsedS, separation);
@@ -724,6 +740,12 @@ export class PhysicalAgentCoordinator {
       // The same pace as far-off rivals (rival-pace.ts), bends included; the route follower adds gaps and its own steering.
       const grip = context.environment?.grip ?? 1, shape = this.shape = context.routeMetadata.curvatureAt, style = rival ? styleOf(rival) : null;
       let target = rival ? rivalOpenRoadMps(rival, context.routeMetadata, end, grip) : binding.other!.targetSpeedMps;
+      const guarded=trials.haul==='a'&&isRig(def.id);
+      if(guarded){
+        const ahead=clamp(binding.progressM+binding.direction*Math.max(12,state.speedMps*1.4),0,end);
+        target=Math.min(target,haulLimit(this.route,ahead,binding.direction,def.lengthM,grip));
+        if(this.closures?.covers(binding.progressM,def.lengthM+40))target=Math.min(target,11);
+      }
       const lane = rival ? this.rivalLanes.get(rival.id) : undefined;
       if (rival && this.closures) target = Math.min(target, this.closures.limitMps(binding.progressM, 1, 'rival'), this.closures.queueMps(binding.progressM, state.speedMps, binding.id, obstacles, 'rival'));
       const turnM = rival && this.closures?.stopM(binding.progressM, 1, state.speedMps, lane?.offsetM ?? binding.laneOffsetM, true, obstacles.find(o => o.id === binding.id)?.laneOffsetM);
@@ -743,7 +765,11 @@ export class PhysicalAgentCoordinator {
       if (stop) target = Math.min(target, stop.speedMps);
       const laneOffsetM = leave?.laneM ?? stop?.offset ?? wantedM; if (leave) target = Math.min(target, leave.free ? CLOSURE_DRIVING.leaveMps : 0);
       if (lane?.strayed) target = Math.min(target, Math.abs(lane.offsetM) > this.route.sample(binding.progressM).width / 2 - def.widthM / 2 ? STRAYED_MPS : target * .85);
-      const laneLimitsM = stop ? [0, stop.offset] as [number,number] : stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
+      let laneLimitsM = stop ? [0, stop.offset] as [number,number] : stopSample ? [section(stopSample.width).leftEdgeM + def.widthM / 2 + .2, section(stopSample.width).pavedRightM - def.widthM / 2 - .3] as [number, number] : binding.other?.laneLimitsM;
+      if(guarded&&laneLimitsM){
+        const margin=Math.min((laneLimitsM[1]-laneLimitsM[0])*.5,trailerMargin(state.steeringAngleRad,def.wheelbaseM,def.lengthM));
+        laneLimitsM=[laneLimitsM[0]+margin,laneLimitsM[1]-margin];
+      }
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         direction: binding.direction, targetSpeedMps: target, endM: end, through: !rival, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : undefined,
