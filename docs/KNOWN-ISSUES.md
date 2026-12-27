@@ -154,6 +154,8 @@ Known limits:
   runs at 30 to 35 frames a second at Minimum. The traffic is what costs it most. Fewer cars would raise it and were not
   taken out: a fifth of the traffic gives about 50;
 - after Automatic has stepped down in a drive, the player's own car keeps its full shape until the next drive;
+- when Automatic changes its level in a drive, the new level's shaders are built there and then, which can hold the picture up. It remembers
+  the level it settled on, so this is mostly the first drive on a computer. Every level chosen by hand builds all of them before the start;
 - on a 144 Hz screen Automatic gives a lighter picture for the chosen frame rate only where the graphics card holds it
   back, or where the processor misses it by less than a quarter; a level set by hand is never changed;
 - `npm run test:browser` could not be run for this pass.

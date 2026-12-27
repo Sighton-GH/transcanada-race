@@ -76,6 +76,16 @@ The roads and surroundings work went live at 50f8f4f: 2,529 tests, 13 browser te
 
 Speed is in `docs/plans/144-fps.md`. The driver's seat got about 30% dearer. What is open is in `docs/HANDOVER.md`.
 
+## No shader built in the middle of a drive, 27 December 2026 (G16)
+
+Six commits of the speed work are joined and eight are left out. The warm-up now also draws, while the clock stands still: wet and dry ground, the depth of the mountains, animals, wet glass, roadworks, the grass cards of a mirror, an ordinary car in a mirror, and what is only shown within a range, such as a fuel stop. The first of each used to build a shader in the drive.
+
+Ten drives with `shaders=1` (`scripts/speed-drive/README.md`), from km 30 to 920, on every level, by day and night, in rain, fog and snow: before, two passed; now nine do. The tenth is Automatic when it changes its level (KNOWN-ISSUES, WEAK-1224). Checked with the stand-in card on WebGPU only.
+
+Frame times did not change: over six alternating runs in the driver's seat at km 60 on Extreme, 99.2 ms before and 97.1 ms after in the middle frame, with a spread of 15 ms or more on both sides.
+
+Left out, because three alternating runs each showed no gain beyond that spread: trimmed tree shadows, tree culling by crown, shared land samples for grass, distant cars drawn in pairs, spaced wheel poses, reflected grass by mirror size, kept lane layouts, and shared grass staging. The last one was slower outside the car (61.2 against 50.6 ms).
+
 ## Look and speed joined, 27 December 2026
 
 `codex/look-and-speed` (3ca295a) joined with 137cf18. The 85 failures of its own full run came from a slow computer: on four CPUs every test passes on both sides. With one CPU for five workers `main` fails 64 tests and the joined version 63, 60 of them the same, all on time limits or what follows from one.

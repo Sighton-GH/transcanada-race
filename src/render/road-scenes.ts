@@ -447,14 +447,34 @@ export class RoadScenesVisual {
   standUp(): void { for (const visual of this.shown.values()) visual.standUp(); }
   private remove(id: string, visual: SceneVisual, shadow?: ShadowCasters | null): void { for (const mesh of visual.meshes) if (this.casting.delete(mesh)) shadow?.removeShadowCaster(mesh, false); visual.dispose(shadow); this.shown.delete(id); }
   clear(shadow?: ShadowCasters | null): void { for (const [id, visual] of this.shown) this.remove(id, visual, shadow); this.lit = []; this.noLights(); }
-  /** Compiles every shader a scene uses, before the first drive. */
-  async prewarm(): Promise<void> {
+  private probes(): Mesh[] {
     const kit = this.kit, s = new Shapes(0); s.use('orange').box(1, 1, 1, 0, 0, 0); const probe = (name: string, material: Material, instanced: boolean, colored: boolean) => {
-      const mesh = material === kit.solid || material === kit.coarse || material === kit.flat ? shapeMesh(name, s, this.scene, material, null, kit.worn) : quadMesh(name, this.scene, material, null); if (material === kit.faces || material === kit.boards) mesh.setVerticesData('color', new Float32Array(16).fill(1));
+      const mesh = material === kit.solid || material === kit.coarse || material === kit.flat ? shapeMesh(name, s, this.scene, material, null, kit.worn) : quadMesh(name, this.scene, material, null); if (material === kit.faces || material === kit.boards) {
+        mesh.setVerticesData('color', new Float32Array(16).fill(1));
+        mesh.hasVertexAlpha = false;
+        mesh.receiveShadows = true;
+      }
+      // Piled roadwork parts use 32-bit indices even on a short stretch.
+      if (!instanced) mesh.setIndices(new Uint32Array(mesh.getIndices()!));
       if (instanced) { mesh.thinInstanceSetBuffer('matrix', new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), 16, true); if (colored) mesh.thinInstanceSetBuffer('color', new Float32Array([1, 1, 1, 1]), 4, true); } mesh.setEnabled(false); return mesh;
     };
     const stains = probe('warm-stains', kit.flat, false, false); stains.hasVertexAlpha = true;
     const meshes = [probe('warm-solid', kit.solid, false, false), probe('warm-loose', kit.solid, true, false), ...(kit.worn ? [probe('warm-coarse', kit.coarse, false, false)] : []), probe('warm-flat', kit.flat, false, false), stains, probe('warm-faces', kit.faces, false, false), probe('warm-boards', kit.boards, false, false), probe('warm-core', kit.core, true, true), probe('warm-glow', kit.glow, true, true), probe('warm-pool', kit.pool, true, true)];
+    return meshes;
+  }
+  /** Force compilation alone does not create WebGPU target pipelines.
+   * Keep the same layouts alive through the discarded main and mirror passes. */
+  rehearse(): () => void {
+    const meshes = this.probes();
+    for (const mesh of meshes) {
+      mesh.position.y = -1e6;
+      mesh.alwaysSelectAsActiveMesh = true;
+      mesh.setEnabled(true);
+    }
+    return () => { for (const mesh of meshes) mesh.dispose(); };
+  }
+  async prewarm(): Promise<void> {
+    const meshes = this.probes();
     try { for (const mesh of meshes) await mesh.material!.forceCompilationAsync(mesh, { useInstances: mesh.hasThinInstances }); } finally { for (const mesh of meshes) mesh.dispose(); }
   }
   dispose(): void { this.clearObservers(); this.clear(); this.materials?.dispose(); this.materials = null; }

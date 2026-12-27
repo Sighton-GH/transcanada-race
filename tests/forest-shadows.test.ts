@@ -48,3 +48,17 @@ it('keeps shadow buffers across moving selections and draws just the active silh
     vi.restoreAllMocks(); forest.dispose(); scene.dispose(); engine.dispose();
   }
 });
+
+it('bounds live and pending tree sheets during rapid detail changes',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ const forest=new Forest(scene,new TransformNode('root',scene),async()=>new ArrayBuffer(0));
+ try{
+  for(let i=0;i<30;i++){
+   forest.setDetail(i%2?2:5);
+   expect(forest['sheets'].size).toBeLessThanOrEqual(9);
+   expect(forest['pendingSheets'].size).toBeLessThanOrEqual(4);
+  }
+  forest.dispose();
+  expect(forest['sheets'].size+forest['pendingSheets'].size).toBe(0);
+ }finally{scene.dispose();engine.dispose();}
+});

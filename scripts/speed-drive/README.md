@@ -55,3 +55,13 @@ SIZE=2560x1440 node scripts/speed-drive/drive.mjs /tmp/drive quality=Extreme km=
 ```
 
 The optional `work=20` waits until the recorded timing interval ends, installs counting hooks and follows 20 more drawn frames. The `WORK` JSON includes positions in metres, individual frames and per-pass means per presented frame. Passes that did not run contribute zero. `offered` counts the scene or explicit target list before filtering and `checked` counts the candidates handed to Babylon after filtering. A procedural shore list starts empty. Triangle counts include instances, both colour and depth, before raster clipping. The engine draw counter must agree on every frame. These counts describe submissions, without claiming GPU times or visible pixel counts.
+
+## Shader checks from resume (G15, G16)
+
+Use `shaders=1` with WebGPU to include the initial camera change, untimed settling and any counted frames in the shader check. It fails on shader modules, synchronous or asynchronous render pipelines and interrupted measurements. It works separately from `check=1`, which also tests streaming at high speed.
+
+```sh
+SIZE=2560x1440 node scripts/speed-drive/drive.mjs /tmp/drive km=60 quality=High season=winter weather=snow hour=1 view=cockpit cam=5 s=15 shaders=1
+```
+
+Repeat for Minimum, Low, Medium, High, Ultra, Extreme and Auto, with clear, rain, fog and snow, spring, summer, autumn, winter and Christmas, during day, twilight and night. The game may convert rain to snow. The null adapter cannot check browser driver compilation.

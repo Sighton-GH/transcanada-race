@@ -621,3 +621,49 @@ it('clips only the discarded Minimum WebGL passes and restores the camera even i
  expect(scene.activeCamera).toBe(active);expect(mirror.material.reflectionTexture).toBeNull();
  mirrors.dispose();
 });
+
+it('G16 prioritises the centre over tiny side panes and refreshes both after a subtle head turn or suspension',()=>{
+ const scene=fixture(),root=new TransformNode('car',scene);
+ const camera=scene.activeCamera=new FreeCamera('driver',Vector3.Zero(),scene);
+ const side=makeMirror(scene,root,'side-mirror-surface'),middle=makeMirror(scene,root,'rear-view-mirror');
+ side.mesh.position.set(-.15,0,1);middle.mesh.position.set(.15,0,1);
+ const mirrors=new CockpitMirrors(scene,[side.surface,middle.surface],root);
+ const counts=[0,0];
+ for(const [i,pane] of [side,middle].entries()){
+  (pane.material.reflectionTexture as MirrorTexture).onAfterRenderObservable.add(()=>{counts[i]=counts[i]!+1;});
+ }
+ const frame=()=>{mirrors.update(camera.position,128);scene.render();};
+ frame();frame();frame();counts.fill(0);
+ for(let i=0;i<4;i++)frame();
+ expect(counts).toEqual([2,4]);
+ for(let i=0;i<2;i++){camera.rotation.y+=.0001;frame();}
+ expect(counts).toEqual([4,6]);
+ for(let i=0;i<2;i++){mirrors.suspend();frame();}
+ expect(counts).toEqual([6,8]);
+ mirrors.dispose();
+});
+
+it('warms distinct vertex pulling and attribute layouts even for a single material',()=>{
+ const scene=fixture(),material=new StandardMaterial('shared',scene);
+ const meshes=['ordinary','wide','coloured','duplicate'].map(name=>{
+  const mesh=MeshBuilder.CreateBox(name,{},scene);mesh.material=material;return mesh;
+ });
+ const wide=meshes[1]!,coloured=meshes[2]!;
+ wide.setIndices(new Uint32Array(wide.getIndices()!));
+ // NullEngine does not infer the GPU buffer format from the typed array.
+ wide.geometry!.getIndexBuffer()!.is32Bits=true;
+ coloured.setVerticesData('color',new Float32Array(coloured.getTotalVertices()*4).fill(1));
+ expect(wide.geometry!.getIndexBuffer()!.is32Bits).toBe(true);
+ drawLoadedMaterials(meshes,()=>{
+  expect(meshes.map(mesh=>mesh.alwaysSelectAsActiveMesh)).toEqual([true,true,true,false]);
+ });
+ expect(meshes.every(mesh=>!mesh.alwaysSelectAsActiveMesh)).toBe(true);
+});
+
+it('prepares wet windscreen glass before rain and returns it to the dry state',async()=>{
+ const {WindscreenRain}=await import('../src/render/look/windscreen-rain');
+ const scene=fixture(),glass=new WindscreenRain(scene),mesh=scene.getMeshByName('windscreen-rain')!;
+ expect(mesh.isEnabled()).toBe(false);
+ const restore=glass.rehearse();expect(mesh.isEnabled()).toBe(true);
+ restore();expect(mesh.isEnabled()).toBe(false);glass.dispose();
+});

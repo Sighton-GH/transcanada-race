@@ -210,7 +210,7 @@ function startPainter(): LandPainter {
   } catch (error) { console.warn('The land beside the road is painted on the page: no worker', error); }
   return {
     ask(request, done) { waiting.set(request.id, done); pending.set(request.id, request); if (worker) worker.postMessage(request); else onPage(request); },
-    dispose() { stopped = true; worker?.terminate(); worker = null; },
+    dispose() { stopped = true; worker?.terminate(); worker = null; waiting.clear(); pending.clear(); here = null; },
   };
 }
 
@@ -296,6 +296,14 @@ export class LandGround {
     }
     wanted.sort((a, b) => a.distance - b.distance); wanted.length = Math.min(wanted.length, SLOTS);
     const keep = new Set(wanted.map(w => w.square.key));
+    // Blank replies return their slot immediately. A drive through unmapped
+    // areas may never need makeRoom, so reclaim their keys when we move.
+    if (moved) for (const [key, square] of this.squares) {
+      if (square.state === 'blank' && !keep.has(key)) {
+        this.squares.delete(key);
+        this.stale.delete(key);
+      }
+    }
     this.missing = false;
     for (const { square } of wanted) {
       const again = this.stale.has(square.key) && square.state === 'ready';
@@ -338,7 +346,6 @@ export class LandGround {
     for (const square of this.squares.values()) if (square.slot >= 0 && square.state === 'ready' && !keep.has(square.key) && (!oldest || square.wanted < oldest.wanted)) oldest = square;
     if (!oldest) return;
     this.squares.delete(oldest.key); this.stale.delete(oldest.key); this.free.push(oldest.slot); this.write(oldest, 0); this.corners.square(oldest.slot, oldest.section, oldest.i, oldest.j, oldest.size, null); this.version++;
-    for (const [key, square] of this.squares) if (square.state === 'blank' && !keep.has(key)) this.squares.delete(key);
   }
   private show(square: Square, levels: NonNullable<PaintedSquare['levels']>): void {
     const engine = this.scene.getEngine(), { colour, detail } = MAP_PX[this.px];

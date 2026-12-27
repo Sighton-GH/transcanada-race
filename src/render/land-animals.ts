@@ -25,6 +25,14 @@ export class LandAnimals {
   winter = false;
   drawn = 0;
   constructor(private readonly material: LandThingsMaterial, private readonly root: TransformNode) {}
+  /** Match the actual instance attributes even if the first tile has no animals. */
+  rehearse(): Mesh | undefined {
+    if (!this.reachM) return;
+    const mesh = this.material.mesh('animal-rehearsal', buildAnimal('goose', 'graze'));
+    mesh.alwaysSelectAsActiveMesh = true;
+    mesh.thinInstanceSetBuffer('matrix', Float32Array.of(1,0,0,0, 0,1,0,0, 0,0,1,0, 0,-1e6,0,1), 16, false);
+    return mesh;
+  }
   setDistance(reachM: number): void { this.reachM = reachM; }
   add(spots: Float32Array, anchor: Readonly<Vec3>): () => void {
     const herd: Resident[] = [];

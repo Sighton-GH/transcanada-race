@@ -79,3 +79,19 @@ describe('the land on the Minimum level', () => {
     next.mesh.dispose();
   });
 });
+
+it('prepares wet and dry shore draws without changing or disposing the driving geometry',async()=>{
+ const {rehearseGround}=await import('../src/render/prepare-passes');
+ const material=new StandardMaterial('shore',scene);waterOn(scene,'corner',material);
+ const {mesh}=ground([[.1,.2],[.3,.4],[.6,.7]]);mesh.material=material;
+ const before=scene.meshes.length,release=rehearseGround(scene,material);
+ const probes=scene.meshes.slice(before).filter(m=>m.name==='shore-rehearsal'&&m.material===material);
+ const plugin=material.pluginManager!.getPlugin('Water-corner')!;
+ expect(probes.map(probe=>{
+  const defines={WATER_HERE:false};plugin.prepareDefines(defines as never,scene,probe);
+  return defines.WATER_HERE;
+ })).toEqual([false,true]);
+ expect(scene.meshes.at(-1)?.metadata.farOccluder).toBe(true);
+ release();expect(scene.meshes).toHaveLength(before);expect(mesh.getTotalVertices()).toBe(3);
+ mesh.dispose();material.dispose();
+});

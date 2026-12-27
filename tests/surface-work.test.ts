@@ -133,3 +133,16 @@ describe('surface bindings', () => {
     expect(draw.bind(plugin).writes).toEqual(['lookTile']);
   });
 });
+
+it('forgets blank land replies outside the working set even when the texture still has free slots',()=>{
+ const land=new LandGround(scene,'small',()=>({
+  ask(request,done){done({id:request.id,levels:null});},dispose(){}
+ }));
+ try{
+  land.know({section:1,m:[1,0,0,0,0,0,1,0]});
+  land.update({x:0,z:20});
+  expect(land.diagnostics.squares).toBeGreaterThan(0);
+  land.update({x:1e7,z:20});
+  expect(land.diagnostics.squares).toBe(0);
+ }finally{land.dispose();}
+});
