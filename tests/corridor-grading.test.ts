@@ -7,6 +7,7 @@ import { PhysicsWorld } from '../src/app/physics-world';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
 import { createVehicleState, getVehicleDefinition, steeringAssistFactor, VEHICLE_FIXED_DT } from '../src/vehicles';
 import { crossSection } from '../src/world/carriageway';
+import { westboundProfile, westRise } from '../src/world/westbound';
 import { oppositeAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
 import { BARRIER_HEIGHT_M, gradeCorridor, VERGE_FOOT_M } from '../src/world/corridor-grading';
@@ -160,6 +161,8 @@ it('builds the other direction\'s carriageway beyond the median barrier, with gr
     for (let chainage = 40; chainage < 2400; chainage += 53) {
       if (!route.hasOppositeCarriageway(chainage)) continue;
       const s = route.sample(chainage), o = oppositeAt(route, chainage, s.width), nx = Math.cos(s.heading), nz = -Math.sin(s.heading);
+      // Its own height where it is a road of its own.
+      const west = westboundProfile(route.id, chainage, s.width), ownY = s.y + (west ? westRise(route, chainage, west) : 0);
       // Mid-lane of the oncoming carriageway: paved, at about our road's height.
       const lane = o.centreM, x = s.x + nx * lane, z = s.z + nz * lane;
       const ys = roads.map(r => heightAt(r, x, z)).filter((y): y is number => y !== null);
@@ -168,8 +171,8 @@ it('builds the other direction\'s carriageway beyond the median barrier, with gr
       // From above, a road that crosses over hides the pavement under it.
       if (ys.length && !level.length) continue;
       checked++;
-      if (level.length) { paved++; expect(Math.abs(Math.max(...level) - s.y)).toBeLessThan(1.5); }
-      for (const t of terrain) { const y = heightAt(t, x, z); if (y !== null) expect(y).toBeLessThan(s.y - FORMATION_M + .05); }
+      if (level.length) { paved++; expect(Math.abs(Math.max(...level) - ownY)).toBeLessThan(west ? .5 : 1.5); }
+      for (const t of terrain) { const y = heightAt(t, x, z); if (y !== null) expect(y).toBeLessThan(ownY - FORMATION_M + .05); }
       expect(o.centreM).toBeLessThan(crossSection(s.width).vergeLeftM);
       expect(o.vergeOuterM).toBeLessThan(o.pavedOuterM);
     }

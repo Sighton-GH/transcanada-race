@@ -5,6 +5,7 @@ import { RACE_FRAME_ORIGIN } from '../src/race/legs';
 import { frameLeanDeg, levelAcross, localVerticalAt } from '../src/world/race-vertical';
 import { loadRaceWorld } from '../src/world/race-world';
 import { oppositeAt } from '../src/world/medians';
+import { westboundAt } from '../src/world/westbound';
 import { raceMetadata } from '../src/app/race-route';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { PhysicalAgentCoordinator } from '../src/ai/physical-agents';
@@ -54,8 +55,9 @@ describe('G02/G19 one frame over the whole race route', () => {
       const coordinator = new PhysicalAgentCoordinator(physics, route), manager = new WorldActorManager(coordinator, route, { terrainHeightAt: () => 0 }); manager.beforePhysics(campaign, { playerProgressM: playerM, elapsedS: 0, routeMetadata: lanes });
       const actor = campaign.worldActors!.ground.find(a => a.id === agent.id)!, def = getVehicleDefinition(actor.vehicle.definitionId), road = route.sample(actor.progressM), { up } = localVerticalAt(route.frame, road);
       const d = { x: actor.vehicle.position.x - road.x, y: actor.vehicle.position.y - road.y, z: actor.vehicle.position.z - road.z }, above = d.x * up.x + d.y * up.y + d.z * up.z - .12 - def.cogHeightM;
-      // Level with our own surface, less the crossfall that drains it outwards.
-      expect(Math.hypot(d.x, d.z)).toBeGreaterThan(Math.abs(oppositeAt(route, actor.progressM, road.width).pavedInnerM)); expect(above).toBeLessThan(.02); expect(above).toBeGreaterThan(-.45);
+      // Level with its own surface (ours, where the other direction has no mapped road of its own), less the crossfall that drains it outwards.
+      expect(Math.hypot(d.x, d.z)).toBeGreaterThan(Math.abs(oppositeAt(route, actor.progressM, road.width).pavedInnerM));
+      const west = westboundAt(route, actor.progressM), level = above - (west ? (west.x - road.x) * up.x + (west.y - road.y) * up.y + (west.z - road.z) * up.z : 0); expect(level).toBeLessThan(.02); expect(level).toBeGreaterThan(-.45);
       physics.dispose();
     }
   }, 60_000);
