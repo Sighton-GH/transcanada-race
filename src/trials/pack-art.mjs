@@ -1,5 +1,5 @@
 // Offline preparation from repository originals. Requires ImageMagick and Basis Universal.
-// Put Babylon's matching self-hosted KTX2 decoder distribution in public/art/ktx2 first.
+// Decoder distribution is pinned to Babylon 9.38.1 under public/art/ktx2.
 import {readFileSync,writeFileSync,mkdtempSync,unlinkSync,rmdirSync,statSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {tmpdir} from 'node:os'
@@ -14,7 +14,14 @@ for(const source of ['material-assets','generated/trees']){
  for(const [url] of text.matchAll(/\/art\/[\w/-]+-(?:diffuse|colour)-[a-f0-9]+\.(?:jpg|webp|png)/g)){
   const original='public'+url
   execFileSync('magick',[original,'-strip','PNG32:'+input])
-  execFileSync('basisu',['-ktx2','-uastc','-ktx2_no_zstandard','-mipmap','-file',input,'-output_file',output])
+  // Material textures are read bottom-up, tree sheets top-down. Compressed GPU blocks
+  // bypass the ordinary image upload flip. Keep alpha coverage for cutout sheets.
+  const encode=mode=>execFileSync('basisu',['-ktx2',...mode,...(source==='material-assets'?['-y_flip']:[]),'-mipmap','-file',input,'-output_file',output])
+  encode(['-uastc','-ktx2_no_zstandard'])
+  if(statSync(output).size>remaining+statSync(original).size){
+   unlinkSync(output)
+   encode(['-q','240'])
+  }
   const bytes=readFileSync(output),extra=Math.max(0,bytes.length-statSync(original).size)
   if(extra<=remaining){
    writeFileSync(original+'.ktx2',bytes);urls.push(url);remaining-=extra
