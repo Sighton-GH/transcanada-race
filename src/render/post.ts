@@ -1,4 +1,5 @@
 import {trials} from '../trials/pack-1'
+import {RoadHistory} from './road-history'
 import {currentShare} from './history-weight'
 import {TAARenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline'
 import {isMobileDevice} from '../app/device'
@@ -30,7 +31,7 @@ export function applyGrade(scene:Scene){
  */
 function thisDesktop(){return typeof navigator!=='undefined'&&!isMobileDevice()}
 export class PostEffects {
- private temporal:TAARenderingPipeline|null=null
+ private temporal:TAARenderingPipeline|RoadHistory|null=null
  private readonly desktop=thisDesktop()
  private eligible=false
  private pipeline:DefaultRenderingPipeline|null=null;private shade:ContactShade|null=null;private level=-1;private samples:1|4=1;private pairs=0;
@@ -46,9 +47,11 @@ export class PostEffects {
   if(level<=0){applyGrade(this.scene);this.applyScale();return;}
   // The shade reads the scene itself, so it comes first and does the multisampling.
   const multisampled=samples>1&&this.webgl2;if(pairs){this.shade=new ContactShade(this.scene,this.cameras(),multisampled?samples:1,this.scale);this.shade.pairs=pairs;}
-  if(this.eligible&&(trials.sharp==='a'||trials.sharp==='b')){
+  if(this.eligible&&trials.sharp==='b'&&this.scene.getEngine().getCaps().textureHalfFloatRender&&this.scene.enablePrePassRenderer()){
+   this.temporal=new RoadHistory(this.scene,this.cameras());this.previous=null
+  }else if(this.eligible&&trials.sharp==='a'){
    const taa=new TAARenderingPipeline('road-history',this.scene,this.cameras())
-   if(taa.isSupported){taa.samples=8;taa.factor=.24;taa.clampHistory=true;if(trials.sharp==='b'){taa.reprojectHistory=true;taa.disableOnCameraMove=false}
+   if(taa.isSupported){taa.samples=8;taa.factor=.24;taa.clampHistory=true;
     this.temporal=taa;this.previous=null}
    else taa.dispose()
   }
@@ -79,7 +82,9 @@ export class PostEffects {
  resetHistory(){this.previous=null}
  private applyScale(){
   this.resetHistory()
-  if(this.scale===1){this.upscaler?.dispose();this.upscaler=null;}
+  const custom=this.temporal instanceof RoadHistory
+  if(this.temporal instanceof RoadHistory)this.temporal.setScale(this.scale)
+  if(this.scale===1||custom){this.upscaler?.dispose();this.upscaler=null;}
   else if(this.upscaler)this.upscaler.scaleFactor=1/this.scale;
   else{
    // It comes last, because it needs the finished, tone-mapped and anti-aliased picture. With no other
@@ -90,7 +95,8 @@ export class PostEffects {
   if(this.upscaler&&this.eligible&&trials.sharp==='c')this.upscaler.sharpnessStops=Math.max(.08,.24-(1-this.scale)*.45)
   this.shade?.setScale(this.scale);const p=this.pipeline;if(!p)return;
   // Everything before the upscaler works on the small picture. Babylon sizes these passes as a share of the screen.
-  const resize=(pass:PostProcess|undefined,share:number)=>{if(pass)(pass as unknown as {_options:number})._options=share*this.scale;};
+  const outputScale=custom?1:this.scale
+  const resize=(pass:PostProcess|undefined,share:number)=>{if(pass)(pass as unknown as {_options:number})._options=share*outputScale;};
   resize(p.imageProcessing,1);resize(p.fxaa,1);
   const bloom=p.bloomEnabled?(p as unknown as {bloom:{_effects:PostProcess[]}}).bloom._effects:[];
   bloom.forEach((pass,i)=>resize(pass,i===0?1:p.bloomScale));
@@ -104,6 +110,7 @@ export class PostEffects {
  }
  get enabled(){return !!this.pipeline;}
  /** Whether the picture is being upscaled. */
- get upscaling(){return !!this.upscaler;}
+ get upscaling(){return !!this.upscaler||this.temporal instanceof RoadHistory&&this.scale<1;}
+ get reconstructs(){return this.temporal instanceof RoadHistory}
  dispose(){this.temporal?.dispose();this.temporal=null;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;this.shade?.dispose();this.shade=null;}
 }

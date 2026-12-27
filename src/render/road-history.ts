@@ -1,0 +1,115 @@
+import type {Scene} from '@babylonjs/core/scene'
+import type {Camera} from '@babylonjs/core/Cameras/camera'
+import type {RenderTargetWrapper} from '@babylonjs/core/Engines/renderTargetWrapper'
+import {ShaderStore} from '@babylonjs/core/Engines/shaderStore'
+import {ShaderLanguage} from '@babylonjs/core/Materials/shaderLanguage'
+import {ThinTAAPostProcess} from '@babylonjs/core/PostProcesses/thinTAAPostProcess'
+import {PostProcess} from '@babylonjs/core/PostProcesses/postProcess'
+import {PassPostProcess} from '@babylonjs/core/PostProcesses/passPostProcess'
+
+// A smaller jittered input and two display-sized histories. Clip history to the
+// local colour distribution. Reject occlusions and unstable specular highlights.
+const resolve=`
+varying vUV: vec2f;
+var textureSampler: texture_2d<f32>;
+var textureSamplerSampler: sampler;
+var previousSampler: texture_2d<f32>;
+var previousSamplerSampler: sampler;
+var motionSampler: texture_2d<f32>;
+uniform currentWeight: f32;
+@fragment
+fn main(input: FragmentInputs)->FragmentOutputs {
+ let uv=input.vUV;
+ let dims=vec2i(textureDimensions(textureSampler));
+ let centre=vec2i(uv*vec2f(dims));
+ let now=textureSample(textureSampler,textureSamplerSampler,uv);
+ let motionSize=vec2i(textureDimensions(motionSampler));
+ let coord=clamp(vec2i(uv*vec2f(motionSize)),vec2i(0),motionSize-vec2i(1));
+ let velocity=textureLoad(motionSampler,coord,0).xy;
+ let oldUV=uv+velocity;
+ let old=textureSample(previousSampler,previousSamplerSampler,clamp(oldUV,vec2f(0.),vec2f(1.)));
+ var sum=vec3f(0.);var square=vec3f(0.);
+ var low=now.rgb;var high=now.rgb;
+ for(var j=-1;j<=1;j+=1){
+  for(var i=-1;i<=1;i+=1){
+   let tap=clamp(centre+vec2i(i,j),vec2i(0),dims-vec2i(1));
+   let c=textureLoad(textureSampler,tap,0).rgb;
+   sum+=c;square+=c*c;low=min(low,c);high=max(high,c);
+  }
+ }
+ let mean=sum/9.;
+ let sigma=sqrt(max(square/9.-mean*mean,vec3f(0.)));
+ let history=clamp(old.rgb,max(low,mean-sigma*1.25),min(high,mean+sigma*1.25));
+ let reactive=length(history-old.rgb)/(.04+length(now.rgb));
+ let weight=clamp(uniforms.currentWeight+.42*reactive+min(.4,length(velocity)*6.),0.,1.);
+ let sharp=clamp(now.rgb+.18*(now.rgb-mean),low,high);
+ let valid=all(oldUV>=vec2f(0.))&&all(oldUV<=vec2f(1.))&&uniforms.currentWeight<1.;
+ fragmentOutputs.color=vec4f(select(sharp,mix(history,sharp,weight),valid),now.a);
+}`
+
+export class RoadHistory {
+ factor=1
+ private readonly resolve:PostProcess
+ private readonly present:PassPostProcess
+ private readonly jitter:ThinTAAPostProcess
+ private front!:RenderTargetWrapper
+ private back!:RenderTargetWrapper
+ private valid=false
+ private last:Camera|null=null
+ constructor(private scene:Scene,private cameras:Camera[]){
+  const engine=scene.getEngine()
+  ShaderStore.ShadersStoreWGSL.roadResolvePixelShader=resolve
+  this.jitter=new ThinTAAPostProcess('road-jitter',scene)
+  this.jitter.reprojectHistory=true
+  this.jitter.disableOnCameraMove=false
+  this.allocate()
+  const pass=this.resolve=new PostProcess('road-resolve','roadResolve',{
+   engine,size:1,textureType:2,samplingMode:2,shaderLanguage:ShaderLanguage.WGSL,
+   uniforms:['currentWeight'],samplers:['previousSampler','motionSampler']
+  })
+  pass._prePassEffectConfiguration={name:'road-motion',enabled:true,texturesRequired:[11]}
+  this.present=new PassPostProcess('road-present',1,null,2,engine)
+  this.present.autoClear=false
+  this.present.inputTexture=this.front
+  pass.onActivateObservable.add(()=>{
+   if(this.front.width!==engine.getRenderWidth(true)||this.front.height!==engine.getRenderHeight(true))this.allocate()
+   if(this.last!==scene.activeCamera){this.valid=false;this.last=scene.activeCamera}
+   this.jitter.camera=this.last
+   this.jitter.textureWidth=Math.max(1,pass.width);this.jitter.textureHeight=Math.max(1,pass.height)
+   this.jitter._updateJitter()
+   this.present.inputTexture=this.front
+  })
+  pass.onApplyObservable.add(effect=>{
+   const pre=scene.prePassRenderer,index=pre?.getIndex(11)??-1
+   const motion=index>=0?pre?.getRenderTarget().textures[index]:null
+   if(motion)effect.setTexture('motionSampler',motion)
+   else effect._bindTexture('motionSampler',this.back.texture)
+   effect._bindTexture('previousSampler',this.back.texture)
+   effect.setFloat('currentWeight',this.valid&&motion?this.factor:1)
+  })
+  pass.onAfterRenderObservable.add(()=>{
+   const last=this.back;this.back=this.front;this.front=last;this.valid=true
+  })
+  for(const camera of cameras){camera.attachPostProcess(pass);camera.attachPostProcess(this.present)}
+ }
+ private allocate(){
+  const engine=this.scene.getEngine()
+  const size={width:engine.getRenderWidth(true),height:engine.getRenderHeight(true)}
+  const options={generateMipMaps:false,generateDepthBuffer:false,type:2,samplingMode:2}
+  this.front?.dispose();this.back?.dispose()
+  this.front=engine.createRenderTargetTexture(size,options)
+  this.back=engine.createRenderTargetTexture(size,options)
+  this.valid=false
+ }
+ setScale(scale:number){
+  const pass=this.resolve as unknown as {_options:number}
+  if(pass._options!==scale){pass._options=scale;this.valid=false}
+ }
+ dispose(){
+  for(const camera of this.cameras){
+   camera.detachPostProcess(this.resolve);camera.detachPostProcess(this.present)
+  }
+  this.resolve.dispose();this.present.dispose();this.jitter.dispose()
+  this.front.dispose();this.back.dispose()
+ }
+}
