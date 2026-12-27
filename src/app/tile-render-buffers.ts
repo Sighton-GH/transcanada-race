@@ -1,3 +1,4 @@
+import {uploadChunks} from '../render/upload-chunks'
 /** Render buffers of a prepared surface, built off the page and uploaded as they are (render/world.ts). */
 import {Canopy} from '../render/canopy'
 import {bakeSky,type SkyGrid} from '../render/openness'
@@ -5,7 +6,7 @@ import { groundNormals, packPartition, partitionStreamedSurface } from '../rende
 import { landCoordinates } from '../world/land-place';
 import type { WorkshopSurface } from './tile-workshop';
 
-export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c',trees=false,grid?:SkyGrid): void {
+export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c',trees=false,grid?:SkyGrid,chunks=false): void {
   const { kind, mesh, uvs, anchor } = surface, { land } = mesh;
   // Sign faces are cut by their atlas page, which only the renderer knows.
   if (kind === 'sign') return;
@@ -30,6 +31,11 @@ export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c'
         part.skyBaked=true
       }
     }
+  }
+  if(chunks){
+    const prepared=mesh.prepared
+    if(prepared.surface)prepared.surface=prepared.surface.flatMap(part=>uploadChunks(part))
+    if(prepared.cover)for(const key of Object.keys(prepared.cover))prepared.cover[key]=prepared.cover[key].flatMap(part=>uploadChunks(part))
   }
   // The renderer reads only the prepared parts; keep the names, which choose the materials.
   if (cover) mesh.groundCover = Object.fromEntries(Object.keys(cover).map(key => [key, []]));

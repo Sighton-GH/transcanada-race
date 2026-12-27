@@ -83,3 +83,12 @@ it('fills the sky grid inside a large roof away from all vertices',()=>{
  expect(grid.blockage(28,0,28)).toBe(1)
  expect(grid.blockage(28,10,28)).toBe(0)
 })
+
+import {uploadChunks} from '../src/render/upload-chunks'
+it('preserves winding and land coordinates across an upload split',()=>{
+ const chunks=uploadChunks({key:'test',positions:[0,0,0,1,0,0,0,0,1,1,0,1],
+  indices:[0,1,2,2,1,3],normals:[],uvs:[],colors:[],sourceVertices:[5,6,7,8],
+  land:Float32Array.of(0,0,1,1,0,1,0,1,1,1,1,1)},3)
+ expect(chunks.map(c=>c.sourceVertices)).toEqual([[5,6,7],[7,6,8]])
+ expect(Array.from(chunks[1].land!)).toEqual([0,1,1,1,0,1,1,1,1])
+})

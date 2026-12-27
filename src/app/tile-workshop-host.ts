@@ -91,7 +91,7 @@ export class TileWorkshopHost {
     const { id, tileId } = request, controller = new AbortController();
     this.running.set(id, controller);
     const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
-      : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal, request.paint, request.type==="prepare" && request.split,request.light,request.trees)));
+      : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal, request.paint, request.type==="prepare" && request.split,request.light,request.trees,request.chunks)));
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
       this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
@@ -142,7 +142,7 @@ export class TileWorkshopHost {
     this.prepared.set(id, installed);
     return capture;
   }
-  private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint, split=false,light?:'a'|'b'|'c',trees=false): Promise<WorkshopTile> {
+  private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint, split=false,light?:'a'|'b'|'c',trees=false,chunks=false): Promise<WorkshopTile> {
     const capture = await this.install(id, tileId, signal);
     const facades = capture.surfaces.some(surface => 'facades' in surface.mesh);
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins.
@@ -151,7 +151,7 @@ export class TileWorkshopHost {
     if(grid)for(const surface of surfaces){
       if(/^(terrain|road|structure|building|roof|bridge|wall)/.test(surface.kind))grid.surface(surface.mesh.positions,surface.mesh.indices,surface.anchor)
     }
-    for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface,light,trees,grid);
+    for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface,light,trees,grid,chunks);
     if(split) for(const surface of surfaces) if(surface.solid){
       const solid=solidPart(surface.mesh,surface.uvs)
       surface.pieces=solid ? Array.from(surfacePieces(solid,900)) : []
