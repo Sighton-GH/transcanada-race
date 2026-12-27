@@ -11,3 +11,6 @@ for(const size of [640,900]) it('keeps triangle counts in '+size+' chunks',()=>{
  const parts=Array.from(surfacePieces({positions:new Float32Array(9),indices:new Uint32Array(3003)},size))
  expect(parts.map(p=>p.indices.length)).toEqual([size*3,(1001-size)*3])
 })
+import {tileGroup} from '../src/render/static-groups'
+it('separates negative cells',()=>expect(tileGroup(-1,0)).not.toBe(tileGroup(0,0)))
+it('keeps nearby objects together',()=>expect(tileGroup(0,10)).toBe(tileGroup(511,511)))
