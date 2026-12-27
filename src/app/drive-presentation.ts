@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 import type { VehicleState } from '../vehicles';
 
 type PosedState = Pick<VehicleState, 'position' | 'heading' | 'rotation'>;
@@ -16,7 +17,30 @@ const LAG_RECOVERY = 0.03;
 const PLAYER = '';
 
 /** The last KEPT fixed-step poses of one body, in one array so recording allocates nothing. */
+const pooled=trials.reuse==='b'||trials.reuse==='c'||trials.garbage==='b'
+const wheelKeys=['frontLeft','frontRight','rearLeft','rearRight'] as const
 class PoseTrack {
+  private readonly rotation={x:0,y:0,z:0,w:1}
+  private readonly pose={position:{x:0,y:0,z:0},heading:0,rotation:undefined as VehicleState['rotation']}
+  private visual?:VehicleState
+  private source?:VehicleState
+  private readonly wheels={} as VehicleState['wheels']
+  // Only transient renderer views are borrowed. The underlying simulation and replay own their data.
+  view(state:VehicleState,pose:PosedState,back:number){
+    if(!this.visual||this.source!==state){
+      this.source=state
+      this.visual={...state}
+      for(const key of wheelKeys)this.wheels[key]={...state.wheels[key]}
+    }
+    const view=Object.assign(this.visual,state)
+    for(const key of wheelKeys){
+      const wheel=Object.assign(this.wheels[key],state.wheels[key])
+      if(back&&wheel.angularSpeedRad)wheel.angleRad-=wheel.angularSpeedRad*back
+    }
+    view.position=pose.position;view.heading=pose.heading;view.rotation=pose.rotation??state.rotation
+    view.wheels=this.wheels
+    return view
+  }
   private readonly data = new Float64Array(KEPT * STRIDE);
   private head = 0;
   count = 0;
@@ -51,14 +75,24 @@ class PoseTrack {
     const heading = d[a + 4]! + Math.atan2(Math.sin(turn), Math.cos(turn)) * t;
     let rotation: VehicleState['rotation'];
     if (!Number.isNaN(d[b + 5]!)) {
-      if (Number.isNaN(d[a + 5]!)) rotation = { x: d[b + 5]!, y: d[b + 6]!, z: d[b + 7]!, w: d[b + 8]! };
+      if (Number.isNaN(d[a + 5]!)) {
+        const q=pooled?this.rotation:{x:0,y:0,z:0,w:1}
+        q.x=d[b+5];q.y=d[b+6];q.z=d[b+7];q.w=d[b+8];rotation=q
+      }
       else {
         // q and -q represent the same orientation. Blend along the short arc.
         const sign = d[a + 5]! * d[b + 5]! + d[a + 6]! * d[b + 6]! + d[a + 7]! * d[b + 7]! + d[a + 8]! * d[b + 8]! < 0 ? -1 : 1;
         const part = (k: number) => d[a + k]! + (sign * d[b + k]! - d[a + k]!) * t;
         const x = part(5), y = part(6), z = part(7), w = part(8), norm = Math.hypot(x, y, z, w) || 1;
-        rotation = { x: x / norm, y: y / norm, z: z / norm, w: w / norm };
+        const q=pooled?this.rotation:{x:0,y:0,z:0,w:1}
+        q.x=x/norm;q.y=y/norm;q.z=z/norm;q.w=w/norm;rotation=q
       }
+    }
+    if(pooled){
+      const p=this.pose
+      p.position.x=mix(1);p.position.y=mix(2);p.position.z=mix(3)
+      p.heading=heading;p.rotation=rotation
+      return p
     }
     return { position: { x: mix(1), y: mix(2), z: mix(3) }, heading, rotation };
   }
@@ -146,7 +180,9 @@ export class DrivePresentation {
     const pose = track.sample(this.shown);
     if (!pose) return state;
     // The wheels turn with the body: wind the spin back by the same delay.
-    const back = Math.max(0, track.latest - this.shown) / 1000, wheels = { ...state.wheels };
+    const back = Math.max(0, track.latest - this.shown) / 1000
+    if(pooled)return track.view(state,pose,back)
+    const wheels = { ...state.wheels };
     if (back) for (const key of Object.keys(wheels) as (keyof typeof wheels)[]) {
       const wheel = wheels[key];
       if (wheel.angularSpeedRad) wheels[key] = { ...wheel, angleRad: wheel.angleRad - wheel.angularSpeedRad * back };
