@@ -12,7 +12,11 @@ import {stationsForRoute,stationSection} from '../world/fuel-stations';
 import {FORECOURT_RISE_M} from '../world/station-ground';
 import type {Vec3} from '../world/geodesy';
 
-interface Path { a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
+export function approachFoot(current:number,wanted:number,speed:number,dt:number){
+ const reach=Math.max(0,dt)*speed;
+ return current+Math.min(reach,Math.max(-reach,wanted-current));
+}
+interface Path { motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
 const groups=new WeakMap<Scene,Set<Path[]>>();
 function paths(scene:Scene){
  let set=groups.get(scene);if(!set){set=new Set();groups.set(scene,set);}return set;
@@ -101,12 +105,15 @@ export class People {
     if(len<1)continue;
     const speed=view.reducedMotion?0:cycle?3.2:1.14+seed*.24;
     const span=len/speed,elapsed=view.timeS+seed*71;
-    const forward=!speed||Math.floor(elapsed/(span+1.8))%2===0;
+    let forward=!speed||Math.floor(elapsed/(span+1.8))%2===0;
     const d=speed?Math.min(len,elapsed%(span+1.8)*speed):len*.5;
     let along=forward?d:len-d;
     // Wait on the verge when a car is approaching a minor street crossing.
     // On a normal path back away along the already checked strip only.
-    let retreat=0;
+    let retreat=0,blocked=false;
+    const motion=p.motion,dt=motion?view.timeS-motion.time:0;
+    const track=trials.people==='a'&&speed&&motion&&dt>=0&&dt<.6;
+    if(track&&p.crossing)along=approachFoot(motion!.at,motion!.forward?len:0,speed,dt);
     for(const car of view.cars){
      if(Math.abs(car.speedMps)<3)continue;
      const rx=a.x+dx*along/len-car.x,rz=a.z+dz*along/len-car.z;
@@ -114,17 +121,50 @@ export class People {
      const ahead=(rx*Math.sin(car.heading)+rz*Math.cos(car.heading))*Math.sign(car.speedMps);
      if(ahead<0||Math.abs(rx*Math.cos(car.heading)-rz*Math.sin(car.heading))>car.halfWidthM+6)continue;
      const closing=Math.max(0,Math.min(1,2-ahead/Math.abs(car.speedMps)));
-     if(p.crossing&&closing>0){along=forward?0:len;break;}
+     if(p.crossing&&closing>0){
+       blocked=true;
+       along=track?(motion!.at<len*.5?0:len):forward?0:len;
+       break;
+     }
      if(!cycle&&closing>retreat){
       const side=rx*dx+rz*dz>0?1:-1;
       along=Math.max(0,Math.min(len,along+side*(closing-retreat)*1.35));
       retreat=closing;
      }
     }
+    let gait=d===len||!speed||along===0||along===len?0:forward?along:len-along;
+    if(trials.people==='a'&&speed){
+     if(!track)p.motion={time:view.timeS,at:along,forward,walk:gait,pause:0};
+     else if(motion){
+      const previous=motion.at;
+      if(p.crossing){
+       if(blocked){
+        motion.forward=along===len;
+        motion.pause=.55;
+       }else if(motion.pause>0){
+        motion.pause=Math.max(0,motion.pause-dt);
+        along=previous;
+        if(!motion.pause)motion.forward=previous<len*.5;
+       }else if(previous===(motion.forward?len:0)){
+        motion.pause=1.8;
+        along=previous;
+       }
+      }
+      along=approachFoot(previous,along,blocked?2.3:speed,dt);
+      const travel=along-previous;
+      if(Math.abs(travel)>.00001){
+       motion.forward=travel>0;
+       motion.walk+=Math.abs(travel);
+      }
+      forward=motion.forward;
+      motion.time=view.timeS;motion.at=along;
+      gait=motion.walk;
+     }
+    }
     const t=along/len,x=a.x+dx*t,z=a.z+dz*t,y=a.y+(b.y-a.y)*t;
     const range=(x-eyeX)**2+(z-eyeZ)**2;
     if(range>(level?250:95)**2||!clearOfCars(x,z,view.cars))continue;
-    this.figure(x-view.origin.x,y-view.origin.y,z-view.origin.z,(forward?1:-1)*dx/len,(forward?1:-1)*dz/len,p,d===len||!speed||along===0||along===len?0:forward?along:len-along,range>95**2,winter||wet>.25);
+    this.figure(x-view.origin.x,y-view.origin.y,z-view.origin.z,(forward?1:-1)*dx/len,(forward?1:-1)*dz/len,p,gait,range>95**2,winter||wet>.25);
     shown++;
    }
   };
