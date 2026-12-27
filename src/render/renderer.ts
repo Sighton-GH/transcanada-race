@@ -1,3 +1,4 @@
+import {uploadPartitions} from './upload-pool'
 import {LevelPreparation} from './level-preparation'
 import {trials} from '../trials/pack-1'
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
@@ -196,6 +197,9 @@ export class GameRenderer {
   return this.world.prepareStreamedRoadMarkings(surface,anchor);
  }
  /** As installStreamedSurface, but hidden until `show` (WorldVisual.stageStreamedSurface). */
+ uploadParts(mesh:SurfaceMesh,kind:string,pace:()=>Promise<void>){
+  return uploadPartitions(this.scene,mesh,kind,pace)
+ }
  stageStreamedSurface(...surface:Parameters<GameRenderer['installStreamedSurface']>):{show():void;dispose():void}{
   const previousLength=this.world.roadMeshes.length,staged=this.world.stageStreamedSurface(...surface);
   return surface[1]==='road'?{show:staged.show,dispose:this.withoutRoadShadows(previousLength,staged.dispose)}:staged;

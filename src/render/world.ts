@@ -3,6 +3,7 @@ import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
+import {adoptBuffers} from './upload-pool'
 import {bakeSky} from './openness'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
@@ -188,9 +189,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
     data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;const lit=trials.light!=='now'&&/^streamed-(terrain|road|shoulder|building|structure)/.test(name)&&!chunk.colors.length
-    data.colors=lit?bakeSky(chunk,trials.light==='b'):chunk.colors;
+    const adopted=trials.upload==='a'&&adoptBuffers(chunk,mesh)
+    if(!adopted)data.colors=lit?bakeSky(chunk,trials.light==='b'):chunk.colors;
     if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
-    data.applyToMesh(mesh);if(chunk.land){
+    if(!adopted)data.applyToMesh(mesh);if(chunk.land){
      // The CPU lookup retains integer section numbers. A quarter step on the GPU
      // marks real beds without another material, varying or draw-time uniform.
      const coords=beds.has(chunk.land)?chunk.land.slice():chunk.land;
