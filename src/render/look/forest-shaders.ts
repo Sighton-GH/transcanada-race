@@ -275,7 +275,7 @@ ${CULL('near')}
  // A bough is a row of fingers: light on their backs, dark between them and near the stem, where the bough above covers it.
  float trBough=trLeafy*step(.5,trPart.w);float trRib=smoothstep(.42,.9,tex2Lod(treeShape,trUv,3.4).z);float trOut=fract(trUv.x*${nearColumns}.);
  trPaint=trPaint*mix(1.,mix((.58+.7*trRib)*mix(.62,1.22,smoothstep(.08,.8,trOut)),.96,trAsPicture*.6),trBough);
-${dress(`float trPile=trRib*.5+trOut*.22+.42*slNoise(trUv*vec2(150.,76.)+vec2(trPart.z*17.));trSnow=mix(trSnow,smoothstep(1.27-trTone.w*.86,1.5-trTone.w*.86,trPile+trLight*.5)*(.32+.56*trTop),trBough);`)}
+${dress(`float trPile=trRib*.6+trOut*.2+.3*slNoise(trUv*vec2(58.,30.)+vec2(trPart.z*17.));float trLies=smoothstep(1.05-trTone.w*.86,1.6-trTone.w*.86,trPile+trLight*.5);trSnow=mix(trSnow,mix(trLies,.9*smoothstep(.1,.8,trTone.w),clamp(.2+trLevel*.2,0.,.65))*(.32+.6*trTop),trBough);`)}
  vec2 trThere=normalize(slAt.xz-slEyeAt.xz+vec2(.0001,0.));
  if(trLeafy>.5){
   normalW=normalize(normalW+vec3(trThere.y,0.,-trThere.x)*(trShape.x*.4)+vec3(0.,trRidge*.25,0.));slLeaf=.6;
