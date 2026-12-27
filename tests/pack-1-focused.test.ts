@@ -5,3 +5,10 @@ it('overwrites both fall factors in caller storage',()=>{
  expect(fallShare(false,0,scratch)).toBe(scratch)
  expect(scratch).toEqual({count:1,strength:1})
 })
+
+import {absentLayout} from '../src/render/prepare-passes'
+it('seeds the packed card layout separately from paint and signs',()=>{
+ expect(absentLayout('land-cards')).toBe('cards')
+ expect(absentLayout('carriageway-white-lines')).toBe('paint')
+ expect(absentLayout('road-sign-faces-0')).toBe('paint')
+})

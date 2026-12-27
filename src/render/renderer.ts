@@ -264,16 +264,21 @@ export class GameRenderer {
   const seen=new Set<string>()
   for(const mesh of this.scene.meshes.slice()){
    const material=mesh.material
-   if(!(mesh instanceof Mesh)||!material||!mesh.subMeshes?.length||!/terrain|verge|lamp|glow|wire|facade|forest|glass|mountain|coastal-earth/i.test(mesh.name+' '+material.name))continue
-   const key=material.uniqueId+'/'+mesh.hasThinInstances+'/'+mesh.receiveShadows+'/'+mesh.getVerticesDataKinds().join(',')
+   if(!(mesh instanceof Mesh)||!material||!mesh.subMeshes?.length||!/terrain|verge|lamp|glow|wire|facade|forest|glass|marking|carriageway|sign-|land-cards|land-things|weather-falling|mountain|coastal-earth/i.test(mesh.name+' '+material.name))continue
+   const key=material.uniqueId+'/'+mesh.hasInstances+'/'+mesh.useVertexColors+'/'+mesh.hasVertexAlpha+'/'+mesh.hasThinInstances+'/'+mesh.receiveShadows+'/'+mesh.getVerticesDataKinds().join(',')
    if(seen.has(key))continue
    seen.add(key)
    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
    if(this.disposed)return
    if(mesh.isDisposed()||mesh.material!==material)continue
-   await material.forceCompilationAsync(mesh,{useInstances:mesh.hasThinInstances})
+   const instances=mesh.hasThinInstances||mesh.hasInstances
+   // Consult the current pass and its material defines before compiling again.
+   if(material.storeEffectOnSubMeshes&&mesh.subMeshes.every(part=>part.effect?.isReady()&&material.isReadyForSubMesh(mesh,part,instances)))continue
+   await material.forceCompilationAsync(mesh,{useInstances:instances})
   }
  })
+ private shadowDetail=-1
+ private shadowSize=-1
  private plannedTier=-1
  private desiredDetail=-1
  private desiredTier=-1
@@ -310,6 +315,12 @@ export class GameRenderer {
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);this.atmosphere.setQuality(profile);this.waterPicture.setQuality(profile.detail,this.atmosphere.farPicture);this.post.setLevel(profile.post,profile.samples,profile.detail);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
+  if(trials.auto==='a'&&driving&&this.shadowDetail===profile.detail&&this.shadowSize===profile.shadows){
+   this.engine.resize()
+   return
+  }
+  this.shadowDetail=profile.detail
+  this.shadowSize=profile.shadows
   this.shadow?.dispose();this.shadow=null;this.roadScenes.resetShadows();for(const detail of this.npcDetail.values())detail.resetShadows();this.shadow=createSunShadows(this.sun,profile.detail,profile.shadows);this.world.casters.use(this.shadow);if(this.shadow){for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
  }
  /** Below full resolution the picture is upscaled (post.ts) instead of stretched by the browser, except on Minimum, which has no anti-aliasing for it to work on. */

@@ -33,7 +33,10 @@ export class LevelPreparation {
  private pump(){
   if(this.stopped||this.busy!==-1||!this.waiting.length)return
   const next=this.busy=this.waiting.shift()!
-  this.prepare(next).then(()=>this.ready.add(next),error=>{
+  let work:Promise<void>
+  try{work=this.prepare(next)}catch(error){work=Promise.reject(error)}
+  work.then(()=>{if(!this.stopped){this.retryAt.delete(next);this.ready.add(next)}},error=>{
+   if(this.stopped)return
    this.retryAt.set(next,performance.now()+15000)
    console.warn('Auto preparation failed, keeping current quality',error)
   }).finally(()=>{this.busy=-1;this.pump()})
