@@ -62,7 +62,7 @@ type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
 const PREPARATION_SLICE_MS = trials.upload==='a'?1.35:20;
 /** Time one frame gives to creating the colliders and buffers of a tile that is ready. */
-const STAGING_SLICE_MS = trials.upload==='a'?1.35:4;
+const STAGING_SLICE_MS = trials.upload!=='now'?1.35:4;
 /** A package that runs on past the next section's start keeps this much road past the join (half a 12 m mesh row). */
 const JOIN_OVERLAP_M = 6;
 /** Runtime earthworks for the estimated source corridor (see corridor-grading.ts). */
@@ -802,7 +802,7 @@ export class WorldStreamingPilot {
               const target = rendererRef.current, colliders: PhysicsSurface[] = [], entry: { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void } = { colliders, target };
               ahead.set(lease, entry);
               const solid = lease.pieces || lease.visualOnly ? null : solidPart(lease.mesh, lease.uvs);
-              for (const part of lease.pieces ?? (solid ? surfacePieces(solid) : [])) {
+              for (const part of lease.pieces ?? (solid ? surfacePieces(solid,trials.upload==='c'?640:undefined) : [])) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
                 colliders.push(collider); cleanups.push(() => physics.removeSurface(collider));
