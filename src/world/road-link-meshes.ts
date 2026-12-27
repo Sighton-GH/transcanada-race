@@ -593,8 +593,10 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     // suspended return over a lower lane uses the same soffit as the deck.
     const solid=solidEnds();
     if(solid){
-      const edge=(r:LinkRow):[number,number]=>[r.left-PARAPET_WIDTH_M,r.right+PARAPET_WIDTH_M];
-      slab("body",a,b,edge(a),edge(b),(r,o)=>top(r,o)-depth(r),(r,o)=>top(r,o)-.035);
+      // Where another road goes on at this level, the body ends at the pavement and stays under that road.
+      const edge=(r:LinkRow):[number,number]=>[r.left-(edgeBlocked(route,link,r,-1)?0:PARAPET_WIDTH_M),r.right+(edgeBlocked(route,link,r,1)?0:PARAPET_WIDTH_M)];
+      const under=(r:LinkRow,o:number)=>{const [x,y,z]=linkPoint(r,o);return Math.min(y-.035,...others(x,z,1.2,r.s,r).filter(h=>h.y<y&&h.y>y-1.6).map(h=>h.y-.06));};
+      slab("body",a,b,edge(a),edge(b),(r,o)=>top(r,o)-depth(r),under);
     }
     for (const side of [-1, 1] as const) {
       const e = (r: LinkRow) => side > 0 ? r.right : r.left; if (edgeBlocked(route, link, a, side) || edgeBlocked(route, link, b, side)) continue;

@@ -1090,7 +1090,10 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
         }
         return {low,high};
       }):undefined;
+      // Where it touches another road or ramp, both keep the height they agreed on.
+      const touches=trials.roads==='g'?rows.map(r=>[r.left,0,r.right].some(d=>index.at(r.x+r.nx*d,r.z+r.nz*d,1,plan).some(h=>Math.abs(h.y-r.y)<3))):undefined;
       const fixed=rows.map((r,i)=>{
+        if(touches?.[i])return true;
         const mouth=spec.meets==='start'?r.u:spec.meets==='end'?last-r.u:Infinity;
         if(mouth<=8 && !r.bridge && !r.beside){
           const tip=rows[spec.meets==='start'?0:rows.length-1];
@@ -1136,7 +1139,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           }
         }
       }
-      const y=trials.roads==='g'?easiestProfile(rows,before,target,fixed,limits.get(plan)!):fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
+      const y=trials.roads==='g'?easiestProfile(rows,before,target,fixed,limits.get(plan)!,touches!):fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
       if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;
       rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});
@@ -1455,10 +1458,10 @@ export function medianConflict(route:WorldRoute,link:LinkPlan){
 function free(rows: readonly LinkRow[], i: number): boolean { const r = rows[i]!; return !r.bridge && !r.beside && !r.hideAll && Math.min(r.u, rows.at(-1)!.u - r.u) > 4; }
 
 /** The best ride a road can have between its fixed heights and clearances. The profile it had is one of the candidates, so no road gets worse and none is dropped. */
-function easiestProfile(rows: readonly LinkRow[], before: readonly number[], target: readonly number[], fixed: readonly boolean[], rules: readonly { from: number; to: number; min?: number; max?: number }[]): number[] {
+function easiestProfile(rows: readonly LinkRow[], before: readonly number[], target: readonly number[], fixed: readonly boolean[], rules: readonly { from: number; to: number; min?: number; max?: number }[], touches: readonly boolean[]): number[] {
   const ruled = (r: LinkRow) => rules.filter(rule => r.u >= rule.from - .1 && r.u <= rule.to + .1);
   // A deck may rise a little to round off its ends; it never drops towards what it crosses.
-  const pinned = rows.map((r, i) => fixed[i]! && !(r.bridge && !r.beside && !r.hideAll && i > 0 && i < rows.length - 1) && !(ruled(r).length && !r.beside && !r.hideAll && i > 0 && i < rows.length - 1));
+  const pinned = rows.map((r, i) => touches[i]! || fixed[i]! && !(r.bridge && !r.beside && !r.hideAll && i > 0 && i < rows.length - 1) && !(ruled(r).length && !r.beside && !r.hideAll && i > 0 && i < rows.length - 1));
   const bounds = rows.map((r, i) => {
     let low = r.bridge ? r.y : -Infinity, high = r.bridge ? r.y + 1.5 : Infinity;
     if (!pinned[i]) for (const rule of ruled(r)) { low = Math.max(low, Math.min(r.y, rule.min ?? -Infinity)); high = Math.min(high, Math.max(r.y, rule.max ?? Infinity)); }
@@ -1471,7 +1474,7 @@ function easiestProfile(rows: readonly LinkRow[], before: readonly number[], tar
   offer(levelled);
   // Once from the levelled mouths, and once from the heights as they were, in case levelling made the kink.
   for (const heights of [levelled, before]) {
-    const from = rows.map((r, i) => ({ u: r.u, y: heights[i]! })), held = heights === before ? pinned.map((p, i) => p && !free(rows, i)) : pinned;
+    const from = rows.map((r, i) => ({ u: r.u, y: heights[i]! })), held = heights === before ? pinned.map((p, i) => p && (touches[i]! || !free(rows, i))) : pinned;
     for (const aim of [target, heights]) for (const stiff of [1e3, 1e4, 1e5, 1e6, 1e7]) offer(bendProfile(from, aim, held, bounds, stiff));
   }
   return best;

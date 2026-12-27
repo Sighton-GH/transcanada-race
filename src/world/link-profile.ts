@@ -141,5 +141,5 @@ export function rideCost(rows:readonly Row[],ground:readonly number[],speedKmh=1
     const g=(rows[i]!.y-rows[i-1]!.y)/d;steep=Math.max(steep,Math.abs(g)-.12);earth+=Math.abs(rows[i]!.y-ground[i]!)*d;
     const h=i>1?rows[i-1]!.u-rows[i-2]!.u:0;if(h>=.5)bend=Math.max(bend,Math.abs(g-(rows[i-1]!.y-rows[i-2]!.y)/h)/((h+d)/2)*5-.02);
   }
-  return 10*Math.max(launch(rows,speedKmh).worst,launch(rows,speedKmh,true).worst)+30*Math.max(0,steep)+20*Math.max(0,bend)+.05*earth/Math.max(1,rows.at(-1)!.u);
+  return 300*Math.max(0,steep-.07)+10*Math.max(launch(rows,speedKmh).worst,launch(rows,speedKmh,true).worst)+30*Math.max(0,steep)+20*Math.max(0,bend)+.05*earth/Math.max(1,rows.at(-1)!.u);
 }
