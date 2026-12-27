@@ -467,6 +467,17 @@ export class Forest {
  }
  /** The model fetch is outside Babylon's texture readiness tracking. */
  nearReady?:Promise<void>;
+ /** The first close trees can arrive before any hillside cards. Both use
+  * farMaterial, whereas planted trees have a different shader. Provide
+  * one zero-area card for all passes if there is no live example. */
+ rehearseCard():Mesh|undefined{
+  if(this.scene.meshes.some(m=>m.material===this.farMaterial&&m.isVisible&&m.isEnabled()&&m.subMeshes?.length))return;
+  const batch=this.batch('forest-card-rehearsal'),cards=cardStorage(1);
+  cards.box.min.fill(0);cards.box.max.fill(0);
+  batch.count=1;batch.mesh.alwaysSelectAsActiveMesh=true;
+  this.install(batch,cards,true);
+  return batch.mesh;
+ }
  /** Exercise the actual instanced material before starting in open country.
   * A later choice can take ownership of this mesh during loading. */
  rehearseNear(){

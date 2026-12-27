@@ -279,12 +279,15 @@ export class GameRenderer {
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
+   // Both the driver and the mirrors need these layouts. A mirror clips
+   // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
+   let card:Mesh|undefined;
    try{
+   card=forest?.rehearseCard?.();
    this.drawFrame();startupMark?.('warmup:first-draw');
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
    try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
-   }finally{release?.();}
    assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
    if(this.mode!=='menu'&&this.player.mirrorSurfaces?.length){
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
@@ -298,6 +301,7 @@ export class GameRenderer {
      }
     }
    }
+   }finally{card?.dispose();release?.();}
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
