@@ -81,7 +81,7 @@ it('goes round the corners of a surveyed road without a step, at its own speed, 
 it('keeps oncoming traffic on its own carriageway where a two-way road is divided for a while', async () => {
   const { game } = await started(); let beyond = 0, crossed = 0; const wrong = new Set<string>(), hurt = new Set<string>(), sideOf = new Map<string, number>();
   // The divided stretches west and east of Kamloops, and Golden: into one, and out of one.
-  for (const [km, speed] of [[436, 25], [488.8, 25], [801.9, 25]] as const) {
+  for (const [km, speed] of [[432.89, 25], [540.5, 25], [801.9, 25]] as const) {
     await placeAt(game, km * 1000, { speed, rivalGapM: 9000, seed: 7 }); game.promoteGrid(); driver(game, speed, () => 1.8, undefined, true); sideOf.clear();
     await drive(game, 120 * 30, i => {
       if (i % 12) return;

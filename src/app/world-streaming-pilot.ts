@@ -15,7 +15,7 @@ import { corridorGradingSteps, corridorStrips, fitUv, reshapeCarriageway, routeU
 import { corridorGroundSteps, groundAcross, roadAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildLinkTile } from '../world/road-link-meshes';
-import { linkEdgeBreaks, linkOpenings, linkPavementAt, linkPlans, lowerRoadBeside } from '../world/road-links';
+import { hasRoadLinks, linkEdgeBreaks, linkOpenings, linkPavementAt, linkPlans, lowerRoadBeside } from '../world/road-links';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
 import { riverSurfacesForTile, sceneryFor } from '../world/canyon-scenery';
@@ -42,6 +42,7 @@ import { JOIN_BLEND_M, joinOffset } from '../world/route-sections';
 import { sectionJoinBend } from '../world/race-world';
 import { groundCoverGroups } from '../world/ground-cover';
 import { thinTileGround } from '../world/ground-thinning';
+import { closeVergeEnds } from '../world/verge-ends';
 import { landPlace } from '../world/land-place';
 import { LandCells } from '../world/land-cells';
 import { stallLimited, withoutWaiting } from '../world/steady-fetch';
@@ -971,6 +972,7 @@ export class WorldStreamingPilot {
             }
             if (ground) levelStationGround(ownRoute, ground, [local.startChainage, local.endChainage]);
             if (ground) thinTileGround(ground);
+            if (ground && hasRoadLinks(ownRoute)) closeVergeEnds(ground, leases.filter(l => l.kind === 'road' || l.kind === 'shoulder').map(l => l.mesh));
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');

@@ -64,13 +64,15 @@ export function trafficProjection(route: WorldRoute, state: VehicleState, previo
 const OWN = { aheadM: 200, behindM: 120, meetS: 2 }, ACROSS = { aheadM: 80, behindM: 60, meetS: .8 };
 /** It gets its body back at once, but gives it up only this much farther out. */
 const SPARE = 1.2;
+/** How far past the end of a divided stretch it may still be on its way into its lane, metres. A drift of its lane elsewhere, as beside a passing lane, is no crossing. */
+const COMES_OUT_M = [20, 60, 100, 150, 200];
 /** An oncoming vehicle where a two-way road opens into a divided one, or within 40 m of there, or not yet in its lane beyond. The road drawn there has no way across for it. */
 export function crossesOver(route: WorldRoute, progressM: number, direction: 1 | -1, asideM: number): boolean {
   if (direction > 0 || !twoWayGraph(route, progressM)) return false;
   const share = route.dividedShare(progressM);
   // A tunnel on the way has no bore drawn for it.
   if (share > 0 && ![0, 40].every(m => route.hasOppositeCarriageway(Math.max(0, progressM - m)) || route.undividedAt(Math.max(0, progressM - m)))) return true;
-  return share > 0 && (share < 1 || asideM > .4) || share === 0 && (asideM > .4 || route.dividedShare(Math.max(0, progressM - 40)) > 0) || share === 1 && route.dividedShare(Math.max(0, progressM - 40)) < 1;
+  return share > 0 && (share < 1 || asideM > .4) || share === 0 && (asideM > .4 && COMES_OUT_M.some(m => route.dividedShare(Math.min(route.length, progressM + m)) > 0) || route.dividedShare(Math.max(0, progressM - 40)) > 0) || share === 1 && route.dividedShare(Math.max(0, progressM - 40)) < 1;
 }
 export interface NearCar { progressM: number; lateralM: number; speedMps: number }
 /** True if the player, or a racer or police car on its road, is or soon will be near enough to touch it or look closely. */
