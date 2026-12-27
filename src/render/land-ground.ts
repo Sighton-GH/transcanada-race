@@ -93,12 +93,15 @@ ${f}close=1.-smoothstep(.03,.1,perPixel);landColour=mix(landColour,petal,step(1.
 ${f}inside=(edge.x*2.-1.)*${EDGE_RANGE_M}.*size;${f}soft=max(perPixel,.35*size);${f}paved=clamp(inside/soft+.5,0.,1.)*landFlat;
 ${f}tone=edge.z;${wgsl ? 'var ' : 'vec3 '}pavement=mix(${V3}(.285,.285,.29),${V3}(.56,.52,.46),tone)*(.9+.2*grain);
 ${f}rubble=smoothstep(.45,.62,tone)*(1.-smoothstep(.72,.9,tone));pavement=mix(pavement,${V3}(.4,.375,.35)*(.72+.56*grain),rubble);
-landColour=mix(landColour*(.93+.14*grain),pavement,paved);landCover=max(landCover,paved);landPaved=paved;
+landColour=mix(landColour*(.82+.36*grain),pavement,paved);landCover=max(landCover,paved);landPaved=paved;
 ${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;steep*=smoothstep(2.,6.,depth);landWater=clamp(depth/clamp(perPixel,.5*size,${2 * EDGE_RANGE_M}.*size)+.5,0.,1.)*(1.-paved)*(1.-steep);
 ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,1.5);landColour=mix(landColour,landColour*.62+${V3}(.1,.09,.06),bank*.8);landCover=max(landCover,max(landWater,bank*.8));
 landShore=depth;
 landCover*=1.-steep;landMetres=metres;landPixel=perPixel;
 #endif
+// Keep water and pavement colours intact. Rain dulls the green excess in mapped grass.
+${f}soaked=${state}.w*(1.-max(landWater,landPaved))*smoothstep(.015,.12,landColour.g-landColour.b);
+landColour=mix(landColour,${V3}(dot(landColour,${V3}(.26,.43,.11))),.42*soaked);
 }}}
 `;
 }

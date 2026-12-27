@@ -146,6 +146,9 @@ export const LAND_LOOK=`
  }
  // Tussocks and low bushes seen from further off, each with its own shade.
  vec4 tuft=tex2(lookNoise,turned/9.);vec4 broad=tex2(lookNoise,turned/131.+vec2(.4,.2));float remote=smoothstep(35.,150.,away);small=mix(small,broad,remote*.85);lump=mix(lump,tex2(lookNoise,turned/419.+vec2(.7,.1)),remote*.6);float clump=smoothstep(.36,.7,mix(tuft.x*.62+small.x*.42,broad.x*.6+lump.w*.28+wide.w*.16,remote));lkAlbedo=lkAlbedo*mix(1.28,.5,clump*(.55+.45*smoothstep(6.,45.,away)-.35*remote));
+ // Break up the green between clumps. The same gaps expose mineral soil and chips below.
+ float gaps=smoothstep(.53,.74,tuft.y*.45+small.z*.3+lump.y*.25)*(1.-.6*clump);
+ lkAlbedo=mix(lkAlbedo,vec3(.13,.091,.055)*(.6+.7*tuft.z),gaps*.72);
  // Forest floor: needles, moss and earth.
  float floorShare=lookNature.y*smoothstep(.34,.6,lump.x*.6+wide.y*.5);vec3 duff=mix(vec3(.105,.07,.042),vec3(.062,.075,.026),smoothstep(.4,.7,small.y))*(.55+.9*small.z);lkAlbedo=mix(lkAlbedo,duff,floorShare);
  if(lookNature.z>.01){
@@ -172,7 +175,7 @@ export const LAND_LOOK=`
   }
  }
  // Where the slope lies between, the higher stones come through first and grass fills the hollows; a crease in the land draws no line.
- float slope=smoothstep(.185,.34,steep);float bare=smoothstep(.15,.85,slope+((mass-.5)*.5+(face.x-.5)*.35*close)*4.*slope*(1.-slope));float loose=smoothstep(.13,.225,steep)*(1.-bare)*(.35+.65*smoothstep(.4,.6,lump.x));
+ float slope=smoothstep(.185,.34,steep);float bare=smoothstep(.15,.85,slope+((mass-.5)*.5+(face.x-.5)*.35*close)*4.*slope*(1.-slope));float loose=max(gaps*.48,smoothstep(.13,.225,steep))*(1.-bare)*(.35+.65*smoothstep(.4,.6,lump.x));
  vec2 debris=place/2.6;vec2 debrisX=dFdx(debris);vec2 debrisY=dFdy(debris);
  if(loose>0.){
   vec3 chips=vec3(.545);
@@ -190,12 +193,13 @@ export const LAND_LOOK=`
  // A slope is never one plane: hummocks, hollows and old slides turn it a little to and from the light, so no edge of the ground's grid shows.
  float sloped=smoothstep(.012,.07,1.-abs(dot(n,lookUp.xyz)));vec2 across2=fwidth(place);float grain2=max(across2.x,across2.y);lkTilt=vec2(0.);
  if(sloped>.01){vec3 broad=lkSwell(place,64.);vec2 bent=place+vec2(broad.x*31.,-broad.x*23.);lkTilt=broad.yz*5.*(1.-smoothstep(8.,22.,grain2))+lkSwell(bent,16.).yz*1.9*(1.-smoothstep(1.6,5.,grain2))+lkSwell(bent.yx,8.).zy*.6*(1.-smoothstep(.7,2.4,grain2));lkTilt=lkTilt*sloped;}
- lkHeight=(face.x*.5+mass*1.6)*smoothstep(.14,.34,lean)*.55*(1.-smoothstep(10.,60.,away));
+ // Centimetres of thatch and root relief, fading before the clumps become subpixel.
+ lkHeight=(.035*clump+.012*lkGrain)*(1.-bare)*(1.-smoothstep(5.,28.,away))+(face.x*.5+mass*1.6)*smoothstep(.14,.34,lean)*.55*(1.-smoothstep(10.,60.,away));
  // Thin soil shows in patches that run up and down with the hummocks, more of it the steeper the ground.
- float thin=smoothstep(.5,.78,small.z*.3+lump.y*.34+tuft.x*.2+wide.w*.2)*(.25+.75*smoothstep(.03,.16,lean));lkWild=clamp(max(max(bare,loose*.75),thin*.7),0.,1.);
+ float thin=smoothstep(.5,.78,small.z*.3+lump.y*.34+tuft.x*.2+wide.w*.2)*(.25+.75*smoothstep(.03,.16,lean));lkWild=clamp(max(max(bare,loose*.75),max(thin*.7,gaps*.75)),0.,1.);
  lkAlbedo=mix(lkAlbedo,mix(vec3(.15,.118,.08),vec3(.2,.165,.1),small.y)*(.45+.75*lkGrain),thin*.45*(1.-canopy)*(1.-bare)*(1.-loose));
  if(slBore.w>.5){lkAlbedo=vec3(.12,.115,.105)*(.55+.5*lump.x);lkHeight=0.;lkWild=1.;}
- float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,mix(.66,.5,bare),wet);lkRough=mix(lkRough,mix(.72,.42,bare),wet);
+ float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(vec3(1.),mix(vec3(.68,.55,.7),vec3(.5),bare),wet);lkRough=mix(lkRough,mix(.72,.42,bare),wet);
 }
 `;
 export const STONE_LOOK=`
@@ -302,7 +306,7 @@ float lane=floor((at.x-1.82)/3.7);float inLane=fract((at.x-1.82)/3.7)*3.7-1.85;f
  // On simple ground there is no meadow texture to supply green blades.
  // Keep humid regions green and retain the dry end of the regional blend.
  float straw=clamp(lookNature.x*lookNature.x+(lump.w-.5)*.5,0.,1.);float steep=1.-abs(dot(n,lookUp.xyz))+(lump.y-.5)*.12-lookNature.w*.075-lookNature.y*.03;float bare=smoothstep(.16,.32,steep);
- lkGrain=(.62+.62*lump.x)*(.3+.7*slLumaToken);vec3 tone=mix(vec3(.043,.115,.025),vec3(.27,.215,.108),straw)*(.9*lkGrain);tone=mix(tone,vec3(.09,.066,.038),lookNature.y*smoothstep(.4,.6,lump.z)*.7);
+ lkGrain=(.46+.91*lump.x)*(.3+.7*slLumaToken);vec3 tone=mix(vec3(.055,.096,.032),vec3(.27,.215,.108),straw)*(.9*lkGrain);tone=mix(tone,vec3(.09,.066,.038),lookNature.y*smoothstep(.4,.6,lump.z)*.7);
  tone=mix(tone,vec3(.3,.16,.05),lookNature.z*smoothstep(.45,.75,lump.w)*.4);
  vec3 spread=fwidth(slAt);float grain=max(spread.x,max(spread.y,spread.z));
  vec3 stone=lookRock3.xyz*(.5+.9*lump.x)*.27;if(bare>.02){vec2 face=place;if(abs(n.x)>abs(n.z)){if(abs(n.x)>.45){face=vec2(place.y,-slAt.y);}}else{if(abs(n.z)>.45){face=vec2(place.x,-slAt.y);}}

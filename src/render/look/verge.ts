@@ -34,9 +34,9 @@ const CLUMP_BLADES=15,CLUMP_M=.27;
 /** From here on a blade is one triangle instead of three: no bend can be seen in it. */
 const BLADE_PLAIN_M=11;
 /** Share of the clumps at each point across, from the gravel outward, and how high the grass stands there, metres. It thins out and gets shorter up the slope, and nowhere ends. */
-const BLADE_SPREAD=[1.1,1.1,.95,.68,.46,.34,.24,.16,.08,0] as const,BLADE_TALL=[.22,.3,.44,.56,.62,.58,.5,.44,.38,.32] as const;
+const BLADE_SPREAD=[1.1,1.1,.95,.68,.46,.34,.24,.16,.08,0] as const,BLADE_TALL=[.1,.16,.24,.36,.48,.51,.46,.38,.32,.29] as const;
 /** The same for the tufts on cards. */
-const SPREAD=[1.4,1.25,.9,.58,.38,.28,.2,.13,.07,0] as const,TALL=[.32,.42,.62,.76,.85,.82,.74,.66,.58,.5] as const;
+const SPREAD=[1.4,1.25,.9,.58,.38,.28,.2,.13,.07,0] as const,TALL=[.14,.21,.31,.46,.61,.7,.66,.58,.5,.42] as const;
 /** The grass of a grass median, which is the same from edge to edge. */
 const MEDIAN_POINT=2;
 /** How much of its colour the grass takes from the land it stands on, at the gravel and out on the slope (land-ground.ts `colourAt`). */
@@ -215,7 +215,7 @@ export class Verge {
     const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v,x=at(0),y=at(1)-.02,z=at(2),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),tall=across(BLADE_TALL,lane,next,u)*patch*(.65+.7*rand());
     // Out on the slope it stands in patches with bare ground between.
     if(patch<.55+.4*(lane-2)/VERGE_COLUMNS*rand()*1.6)continue;
-    const shade=.5*(.88+.24*rand());let red=colour[0],green=colour[1],blue=colour[2],straw=colour[3];
+    const shade=.5*(.74+.26*rand()+.14*patch);let red=colour[0],green=colour[1],blue=colour[2],straw=colour[3];
     if(painted){
      const like=likeLand(strip===2?0:(c+u)/(VERGE_COLUMNS-1)),wa=(1-u)*(1-v),wb=u*(1-v),wd=(1-u)*v,we=u*v;
      red+=(la[0]*wa+lb[0]*wb+ld[0]*wd+le[0]*we-red)*like;green+=(la[1]*wa+lb[1]*wb+ld[1]*wd+le[1]*we-green)*like;blue+=(la[2]*wa+lb[2]*wb+ld[2]*wd+le[2]*we-blue)*like;straw*=1-.7*like;
