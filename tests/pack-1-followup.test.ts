@@ -21,3 +21,19 @@ it('can cancel in the middle of a facade without orphaning a mesh',async()=>{
   expect(scene.meshes.length).toBe(0)
  }finally{scene.dispose();engine.dispose()}
 })
+import {BundleGroups} from '../src/render/grouped-bundles'
+import type {Mesh} from '@babylonjs/core/Meshes/mesh'
+it('groups only adjacent static draws and rebuilds after invalidation',()=>{
+ const device={createRenderBundleEncoder(_options:object){return {draw(){},finish(){return {}}}}}
+ const list={_listLength:1,_list:[{bundles:[] as object[]}],run(_pass:object){},close(){}}
+ const groups=new BundleGroups(device,list,false)
+ const make=(tile:string)=>{
+  const m={isWorldMatrixFrozen:true,_draw(){const enc=device.createRenderBundleEncoder({colorFormats:['rgba8unorm']});enc.draw();return enc.finish()}}
+  groups.track(m as unknown as Mesh,tile);return m._draw()
+ }
+ const a=make('a'),b=make('a'),c=make('c')
+ const run=()=>{list._list[0].bundles=[a,b,c];list.run({});return list._list[0].bundles}
+ const initial=run()
+ expect(initial.length).toBe(2);expect(run()[0]).toBe(initial[0])
+ groups.invalidate();expect(run()[0]).not.toBe(initial[0]);groups.dispose()
+})
