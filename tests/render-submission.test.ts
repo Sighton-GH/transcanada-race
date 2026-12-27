@@ -119,7 +119,7 @@ describe('renderer admission covers cosmetic uploads', () => {
     const weather = { ...h.campaign.weather, kind, target: kind, intensity, wetness, fog: kind === 'fog' ? .72 : 0 };
     h.renderer.update(h.state, { ...h.campaign, elapsedS, weather }, 1 / 60);
     expect(h.renderer.render(16)).toBe(true);
-    expect(h.playerSetWeather).toHaveBeenCalledExactlyOnceWith({ wetness, wiperActive, timeS: elapsedS });
+    expect(h.playerSetWeather).toHaveBeenCalledExactlyOnceWith({ rain: kind === 'rain' ? weather.intensity : 0, wetness, wiperActive, timeS: elapsedS });
   });
 
   it('uses recorded replay time for car weather and defers every weather upload rejected by the frame queue', () => {
@@ -137,7 +137,7 @@ describe('renderer admission covers cosmetic uploads', () => {
     expect(h.playerUpdate).not.toHaveBeenCalled(); expect(h.playerSetWeather).not.toHaveBeenCalled();
     h.signal(true);
     expect(h.renderer.render(32)).toBe(true);
-    expect(h.playerSetWeather).toHaveBeenCalledExactlyOnceWith({ wetness: weather.wetness, wiperActive: true, timeS: recordedTimeS });
+    expect(h.playerSetWeather).toHaveBeenCalledExactlyOnceWith({ rain: weather.intensity, wetness: weather.wetness, wiperActive: true, timeS: recordedTimeS });
   });
 
   it('preserves a requested photo through deferral and requests image encoding only after an admitted draw', () => {
