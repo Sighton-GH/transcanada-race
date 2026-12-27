@@ -97,6 +97,8 @@ describe('forest on the land', () => {
     const plant = () => { const forest = new HillForest(scene, new LandState()); (forest as unknown as { painted: number }).painted = 99; (forest as unknown as { paint(): void }).paint = () => {}; forest.setShare(1); const clear = forest.add([{ mesh: ground }], 'a'); for (let i = 0; i < 200 && !forest.meshes.length; i++) forest.update(20); return { forest, clear, foot: [...forest.meshes[0]!.getVerticesData('position')!] }; };
     const a = plant(), b = plant(), trees = a.foot.length / 12;
     expect(trees).toBeGreaterThan(4000); expect(trees).toBeLessThan(9000); expect(a.foot).toEqual(b.foot);
+    // The wide index also for a small stand: WebGPU makes a shader for each width, and it would come in the middle of a drive.
+    expect(a.forest.meshes[0]!.getIndices()).toBeInstanceOf(Uint32Array);
     for (let i = 0; i < a.foot.length; i += 12) { expect(a.foot[i]!).toBeGreaterThan(HILL_TREES_FROM_M - 1); expect(Math.abs(a.foot[i + 1]! + .6 - a.foot[i]! * .4)).toBeLessThan(.01); }
     b.forest.show('a', false); expect(b.forest.meshes[0]!.isEnabled()).toBe(false); b.forest.setShare(.4); expect(b.forest.meshes[0]!.isEnabled()).toBe(false); b.forest.show('a', true); expect(b.forest.meshes[0]!.isEnabled()).toBe(true);
     a.forest.setShare(.4); expect(a.forest.meshes[0]!.subMeshes[0]!.indexCount / 6).toBeCloseTo(trees * .4, -1);
