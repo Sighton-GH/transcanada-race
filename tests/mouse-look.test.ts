@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MOUSE_LOOK, MouseLook, followMouse } from '../src/render/mouse-look';
+import { DRIVE_ZOOM, MOUSE_LOOK, MouseLook, followMouse } from '../src/render/mouse-look';
 
 const run = (look: MouseLook, seconds: number, speed: number, reduced = false) => { for (let t = 0; t < seconds; t += 1 / 60) look.update(1 / 60, speed, reduced); };
 
@@ -59,5 +59,29 @@ describe('looking around with the mouse while driving', () => {
     canvas.send('pointerdown', 0); seat = null; canvas.send('pointermove', 90); expect(look.holding).toBe(false); expect(look.yaw).toBe(0);
     canvas.send('pointerdown', 0); expect(look.holding).toBe(false);
     seat = true; stop(); canvas.send('pointerdown', 0); canvas.send('pointermove', 90); expect(look.active).toBe(false);
+  });
+
+  it('zooms with the wheel in each view by itself, within limits, and keeps it when the look goes back', () => {
+    const look = new MouseLook(); look.scroll(200, false); run(look, 2, 30);
+    expect(look.zoom.outside).toBeCloseTo(Math.exp(200 * DRIVE_ZOOM.perPx)); expect(look.zoom.seat).toBe(1); expect(look.active).toBe(false);
+    look.reset(); run(look, 1, 30); expect(look.zoom.outside).toBeGreaterThan(1.2);
+    for (let n = 0; n < 40; n++) look.scroll(9999, false);
+    run(look, 2, 30); expect(look.zoom.outside).toBe(DRIVE_ZOOM.outside.far);
+    // On the way in it stops once at the normal view.
+    const seen: number[] = []; for (let n = 0; n < 40; n++) { look.scroll(-100, false); run(look, 2, 30); seen.push(look.zoom.outside); }
+    expect(seen.filter(zoom => zoom === 1)).toHaveLength(1); expect(look.zoom.outside).toBe(DRIVE_ZOOM.outside.near);
+    for (let n = 0; n < 40; n++) look.scroll(-100, true);
+    run(look, 2, 0); expect(look.zoom.seat).toBe(DRIVE_ZOOM.seat.near);
+    look.scroll(NaN, true); expect(look.zoom.seat).toBe(DRIVE_ZOOM.seat.near);
+  });
+
+  it('takes the wheel only in a driving view, and keeps the page from scrolling then', () => {
+    const canvas = new Canvas(), look = new MouseLook(); let seat: boolean | null = null;
+    const wheel = (deltaY: number, deltaMode = 0) => { const event = Object.assign(new Event('wheel', { cancelable: true }), { deltaY, deltaMode }); canvas.dispatchEvent(event); run(look, 2, 30); return event.defaultPrevented; };
+    const stop = followMouse(canvas as unknown as HTMLElement, look, () => seat);
+    expect(wheel(100)).toBe(false); expect(look.zoom).toEqual({ outside: 1, seat: 1 });
+    seat = false; expect(wheel(3, 1)).toBe(true); expect(look.zoom.outside).toBeCloseTo(Math.exp(99 * DRIVE_ZOOM.perPx)); expect(look.zoom.seat).toBe(1);
+    seat = true; expect(wheel(-100)).toBe(true); expect(look.zoom.seat).toBeCloseTo(Math.exp(-.1));
+    stop(); expect(wheel(-100)).toBe(false);
   });
 });

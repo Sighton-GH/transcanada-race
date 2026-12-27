@@ -65,6 +65,7 @@ Every key can be changed under **Controls**. The arrow keys always drive too.
 | P | Photo mode | Esc | Pause |
 
 - **Mouse:** hold the left button and drag to look around, from outside or from the driver's seat. The view swings back to the road 1.5 seconds after you let go, once the car is moving.
+- **Zoom while driving:** scroll to bring the camera nearer or farther, or to narrow the view from the driver's seat. Each view keeps its zoom, and stops at the normal one on the way.
 - **Zoom:** scroll or pinch in autopilot, photo mode and replays. The farthest view is 5% of the current render distance, from 75 m on Minimum to 500 m on Extreme. A manual render distance takes precedence.
 - **If the drive stops by itself:** the pause menu says why, as far as it is known. Copy details gives the facts to send on.
 - **Controller:** left stick steers, right trigger accelerates, left trigger brakes, A is nitro and B is the handbrake. In menus, the D-pad or left stick moves, A selects, B goes back, and Start pauses and resumes.
