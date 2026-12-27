@@ -114,7 +114,7 @@ export const ROAD_LOOK=`
   if(s1<.3){float s2=lkHash(vec2(skid+.5,lane+13.));float back=at.y-(skid+.1+.4*s2)*110.;float long2=9.+32.*s2;float on=smoothstep(0.,2.,back)*(1.-smoothstep(long2*.6,long2,back));float drift=back*(s2-.5)*.02;
    float mark=lkLine(abs(abs(inLane-drift)-.78),.1,across)*on*(.5+.5*fine.y);tone=tone*(1.-.5*mark);}
  }
- lkAlbedo=tone*(.45+.55*detail);lkRough=rough;lkFlat=0.;
+ lkAlbedo=tone*(.45+.55*detail);lkRough=rough;lkFlat=0.;lkGrain=wheel;lkWild=fine.y;
  float wet=slSun.w*slOpen;
  if(wet>.01){
   float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=clamp(wet*1.25-.25*(1.-low),0.,1.);
@@ -301,7 +301,7 @@ export const LITE_LOOKS:Readonly<Record<SurfaceKind,string>>={
  vec2 at=slPavementToken*3.;float away=length(slAt-slEyeAt);vec4 lump=tex2(lookNoise,(slAt.xz+slPlace.xy)/64.);
 float lane=floor((at.x-1.82)/3.7);float inLane=fract((at.x-1.82)/3.7)*3.7-1.85;float pave=lkHash(vec2(lane*3.1,floor(at.y/210.)+11.));
  float wheel=(abs(inLane)-.9)/.34;float worn=max(0.,1.-wheel*wheel);
- lkAlbedo=mix(vec3(.082,.083,.085),vec3(.165,.16,.15),pave*.7+.25*lump.x)*(1.+.1*worn)*(.5+.5*slLumaToken);lkRough=.92;lkFlat=0.;
+ lkAlbedo=mix(vec3(.082,.083,.085),vec3(.165,.16,.15),pave*.7+.25*lump.x)*(1.+.1*worn)*(.5+.5*slLumaToken);lkRough=.92;lkFlat=0.;lkGrain=worn;lkWild=lump.y;
  float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.45,wet);float pooled=smoothstep(.45,.72,lump.x*.75+worn*.24);
  lkRough=mix(lkRough,.36-.29*pooled,wet);lkFlat=wet*(.45+.5*pooled);
 }
@@ -351,6 +351,19 @@ const GROUND=[...NOISE,['lookMeadow','meadow'],['lookLeaves','leaves'],['lookRoc
 function pictures(kind:SurfaceKind,pbr:boolean){
  return kind==='land'?(pbr?GROUND:STONES):kind==='stone'&&pbr?STONES:NOISE;
 }
+// SnowCover has already mixed snow over the pavement by BEFORE_LIGHTS.
+// Retain a broken, dirty fraction of that layer between the existing wheel paths.
+// lkGrain holds wear here and lkWild carries variation from the road scan.
+const PLOUGHED=`
+if(snowShare>0.){
+ float shoulder=1.-smoothstep(.28,1.6,lkPave.x*3.);
+ float slush=smoothstep(.32,.75,lkWild*.67+snowTone*.33);
+ float residue=mix((1.-smoothstep(.08,.72,lkGrain))*(.12+.49*slush),.56+.31*slush,shoulder);
+ lkAlbedo=mix(lkAlbedo,coveredToken*vec3(.87,.83,.77),residue);
+ snowShare=snowShare*residue;
+ storeToken
+}
+`;
 class SurfacePlugin extends MaterialPluginBase {
  private readonly bindings:readonly (readonly [string,BaseTexture])[];
  private readonly pbr:boolean;
@@ -410,10 +423,13 @@ class SurfacePlugin extends MaterialPluginBase {
   const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
   const samplers=pictures(kind,pbr).map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
   const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
-  if(!pbr)return {...code,CUSTOM_FRAGMENT_UPDATE_DIFFUSE:look+`\nslPainted=1.;baseColor=${wgsl?'vec4f':'vec4'}(sqrt(max(lkAlbedo,${v3}(0.))),baseColor.a);diffuseColor=${v3}(1.);\n`};
+  // Also used in isolated material previews with no SnowCover plugin.
+  const plough=kind==='road'&&this._material.pluginManager?.getPlugin('SnowCover-road')
+   ?write(PLOUGHED.replace('coveredToken',pbr?'surfaceAlbedo':'(baseColor.xyz*baseColor.xyz)').replace('storeToken',pbr?'surfaceAlbedo=lkAlbedo;':'baseColor=vec4(sqrt(max(lkAlbedo,vec3(0.))),baseColor.a);')):'';
+  if(!pbr)return {...code,CUSTOM_FRAGMENT_BEFORE_LIGHTS:plough,CUSTOM_FRAGMENT_UPDATE_DIFFUSE:look+`\nslPainted=1.;baseColor=${wgsl?'vec4f':'vec4'}(sqrt(max(lkAlbedo,${v3}(0.))),baseColor.a);diffuseColor=${v3}(1.);\n`};
   // Land is one surface to the eye, but its parts carry different scans, and the shade in those scans (.48 to .89) drew each part's triangles: one shade for all.
   return {...code,CUSTOM_FRAGMENT_UPDATE_ALBEDO:look+'\nsurfaceAlbedo=lkAlbedo;\n',CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS:'\nmetallicRoughness.g=lkRough;metallicRoughness.r=0.;\n'+(kind==='land'?`#ifdef AOSTOREINMETALMAPRED\noutParams.ambientOcclusionColor=${v3}(.66);\n#endif\n`:''),
-   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nnormalW=normalize(mix(normalW,normalize(${wgsl?'fragmentInputs.vNormalW':'vNormalW'}),lkFlat));\n`+(kind==='land'?write(`if(lookLevel.x>1.5){${RELIEF}}`):'')};
+   CUSTOM_FRAGMENT_BEFORE_LIGHTS:plough+`\nnormalW=normalize(mix(normalW,normalize(${wgsl?'fragmentInputs.vNormalW':'vNormalW'}),lkFlat));\n`+(kind==='land'?write(`if(lookLevel.x>1.5){${RELIEF}}`):'')};
  }
 }
 /** Gives materials their look. Call once for each, before they are first drawn. */
