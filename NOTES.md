@@ -24,3 +24,4 @@ Use cinema:a to skip wreck slow motion. No pushes. Older type errors were correc
 ## Continuation from checkpoint 17
 1 • ai/far-traffic, physical-agents, world-actors. Exact two-metre nodes use their own 16 km window. Shared obstacles avoid driver-specific filtered lists. Small world/carriageway cache change for pack 3. Profile 60 actors externally.
 2 • physics-world and barrier-run. Trial b joins mixed road mesh walls across active tiles at 2 mm resolution. Separate terrain and standalone solids remain independent. Check streaming cost and grazing hits. New damage uses normal velocity change and one report per contact.
+3 • vehicles/garage-damage and small game/renderer hooks retain the last parked body per model separately from race state. car.ts hides broken mirror assemblies and releases wheels and bumpers. Cosmetic motion is relative to the chassis. Check garage switching and replay seeking.
