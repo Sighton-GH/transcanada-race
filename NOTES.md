@@ -37,3 +37,4 @@ Checkpoint 53 restores the velocity of each trailer from its own coupling after 
 Checkpoint 54 isolates longitudinal brake response from cornering grip. The Meridian launch estimate assumes additional dry rear traction with the assist on. Confirm reference times and stopping distances in the integration session.
 Checkpoint 55 gives each cabin its own instrument layout and adds a tyre warning to the existing panel update cadence.
 Checkpoint 56 bounds pedestrian retreat, tracks foot phase by distance and pauses at crossings. Colab verifies cached rows before resuming and rebuilds damaged sections from intact tiles.
+Checkpoint 57 preserves salvage through secondary impacts, keeps retracting screens aligned across origin shifts and adds visual cone tapers behind stopped response units.
