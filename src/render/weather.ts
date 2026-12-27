@@ -167,6 +167,7 @@ function uniform4(out:State[string],x:number,y:number,z:number,w:number){
 }
 const noSpray:WeatherScene['spray']=[]
 export class WeatherVisual {
+ private readonly puffTurns=new Int32Array(MOST.puffs*MOST.cars)
  private readonly selected:Sprayer[]=[]
  private readonly scores:number[]=[]
  private readonly pace={count:0,strength:0}
@@ -211,7 +212,7 @@ export class WeatherVisual {
    this.active+=count
    if(count!==this.lastCounts[i]){this.lastCounts[i]=count;changed=true}
   }
-  motion?.update(eye,s,parts,this.seeds,this.puffs)
+  motion?.update(eye,s,parts,this.seeds,this.puffs,this.puffTurns)
   if(!changed)return
   const index=new Uint32Array(this.active*6);let at=0;
   for(const [from,count] of parts)for(let i=0;i<count;i++){const b=(from+i)*4;index[at++]=b;index[at++]=b+1;index[at++]=b+2;index[at++]=b;index[at++]=b+2;index[at++]=b+3;}
@@ -234,6 +235,7 @@ export class WeatherVisual {
     const alpha=(.32+.18*wild)*water*density*Math.min(1,life*12)*(1-life)*Math.max(0,Math.min(1,(distance2-2)/12));
     // RGB in the unused seed channels. Alpha occupies the fraction
     // below the two corner bits, and is bounded by .5.
+    this.puffTurns[n]=turn
     const start=n*16;
     for(let j=0;j<3;j++)this.puffSeeds[start+j]=scene.light[j]!*.29;
     light?.scatterAt(x,y,z,this.puffSeeds,start);

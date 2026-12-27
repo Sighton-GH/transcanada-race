@@ -72,11 +72,17 @@ fn main(input: FragmentInputs)->FragmentOutputs {
    }
   }
  }
+ // Divergent geometry motion near a silhouette makes history unreliable.
+ var spread=0.;
  var sum=vec3f(0.);var square=vec3f(0.);
  var low=now.rgb;var high=now.rgb;
  for(var j=-1;j<=1;j+=1){
   for(var i=-1;i<=1;i+=1){
    let tap=clamp(centre+vec2i(i,j),vec2i(0),dims-vec2i(1));
+   if(abs(i)+abs(j)==1){
+    let neighbor=clamp(coord+vec2i(i,j),vec2i(0),motionSize-vec2i(1));
+    spread=max(spread,length((textureLoad(motionSampler,neighbor,0).xy-velocity)*vec2f(motionSize)));
+   }
    let c=textureLoad(textureSampler,tap,0).rgb;
    sum+=c;square+=c*c;low=min(low,c);high=max(high,c);
   }
@@ -86,9 +92,12 @@ fn main(input: FragmentInputs)->FragmentOutputs {
  let history=clamp(old.rgb,max(low,mean-sigma*1.25),min(high,mean+sigma*1.25));
  let reactive=length(history-old.rgb)/(.04+length(now.rgb));
  let transient=smoothstep(.045,.28,length(now.rgb-old.rgb));
- let weight=clamp(uniforms.particles*transient*.72+uniforms.currentWeight+.42*reactive+min(.4,length(velocity+residual)*6.),0.,1.);
+ let edgeRisk=smoothstep(.75,4.,spread);
+ let mismatch=length(old.rgb-now.rgb)/(.04+length(sigma));
+ let reject=edgeRisk*smoothstep(.5,2.,mismatch);
+ let weight=clamp(reject+uniforms.particles*transient*.72+uniforms.currentWeight+.42*reactive+min(.4,length(velocity+residual)*6.),0.,1.);
  let sharp=clamp(now.rgb+.18*(now.rgb-mean),low,high);
- let valid=all(oldUV>=vec2f(0.))&&all(oldUV<=vec2f(1.))&&uniforms.currentWeight<1.;
+ let valid=reject<.99&&all(oldUV+residual>=stepUV*.5)&&all(oldUV+residual<=vec2f(1.)-stepUV*.5)&&uniforms.currentWeight<1.;
  fragmentOutputs.color=vec4f(select(sharp,mix(history,sharp,weight),valid),now.a);
 }`
 
