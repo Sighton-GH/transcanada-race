@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
 import {roomShare} from '../world/land-hours';
 import {People} from './people';
@@ -426,8 +427,12 @@ export class GameRenderer {
   if(this.mode==='watch'||this.mode==='photo'||this.mode==='replay')this.fitZoom(this.mode,dt);
   // Keep the CPU camera current for input and spatial audio even when the GPU
   // is busy. Mesh/texture uploads are deferred until a draw is admitted.
-  const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation;player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);
-  const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
+  const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation;if(trials.garbage==='a'){
+   const dest=player.root.rotationQuaternion??=new Quaternion()
+   if(pose)dest.set(pose.x,pose.y,pose.z,pose.w)
+   else Quaternion.FromEulerAnglesToRef(0,state.heading,0,dest)
+  }else player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);
+  const forward=(trials.garbage==='a'?this.forwardScratch:new Vector3()).set(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
   if(this.mode==='menu'){
    if(!this.settings.reducedMotion)this.menuMotionS+=dt;
    const roadAhead=this.route.sample(campaign.progressM+MENU_CAMERA.roadLookaheadM);
@@ -452,6 +457,9 @@ export class GameRenderer {
   const from=this.camera.position.clone();this.camera.position.subtractInPlace(centre).applyRotationQuaternionInPlace(turn).addInPlace(centre);this.chaseOffset.addInPlace(this.camera.position).subtractInPlace(from);
   target.subtractInPlace(centre).applyRotationQuaternionInPlace(turn).addInPlace(centre);
  }
+ private readonly liveScratch=new Set<string>()
+ private readonly turnsScratch=new Map<string,'none'|'left'|'right'>()
+ private readonly forwardScratch=new Vector3()
  private applyVisualUpdates(restoredActorBudget?:RestoredVisualBudget){
   if(!this.pendingVisualUpdate||this.disposed)return;
   const {state,campaign}=this.pendingVisualUpdate;this.pendingVisualUpdate=null;
@@ -493,9 +501,10 @@ export class GameRenderer {
   // A low sun grazes the ground, where a shadow map's own steps would show as dots.
   if(this.shadow)this.shadow.normalBias=.02+.09*Math.max(0,1-Math.max(0,this.lightHeight)/.7);
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);
-    const live=new Set<string>();
+    const live=trials.garbage==='a'?this.liveScratch:new Set<string>();live.clear();
   const present=this.replayFrame?null:this.presenter;
-  /** Which way each ordinary driver signals; a recording does not hold it. */const turns=new Map(this.replayFrame?[]:campaign.traffic.agents.map(agent=>[agent.id,agent.indicator] as const));
+  /** Which way each ordinary driver signals; a recording does not hold it. */const turns=trials.garbage==='a'?this.turnsScratch:new Map<string,'none'|'left'|'right'>();
+  turns.clear();if(!this.replayFrame)for(const agent of campaign.traffic.agents)turns.set(agent.id,agent.indicator);
   const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState,fromSave=false)=>{live.add(id);if(present&&vehicle&&!fromSave){vehicle=present.present(id,vehicle);position=vehicle.position;heading=vehicle.heading;}if(fromSave){this.preparedActorRunId=campaign.runId;this.preparedActorIds.add(id);}else this.preparedActorIds.delete(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){this.dropNpc(id,visual);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=createActorVisual(this.scene,definition,this.carDetail,roadModelOf(definition,id,campaign.season),id);this.npc.set(id,visual);this.npcDetail.set(id,new ActorDetail(visual.meshes,definition.bodyStyle&&definition.bodyStyle!=='hypercar'?null:new DistantCar(visual.root,visual.meshes,visual.skin),visual.skin,this.carReach));}visual.root.setEnabled(true);visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);const q=vehicle?.rotation;visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5,this.settings.reducedMotion);visual.setWeather?.(carWeather);if(vehicle)visual.setLights?.({...lightsOf(vehicle,beam,this.seaTime,turns.get(id)),tail});this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
   if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
   else {

@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 import {migrateCanyonSave,migrateCanyonReplay} from '../world/canyon-migration';
 import {roadDownload} from '../ui/road-download';
 import {Recorder} from '../diagnostics/recorder';
@@ -646,7 +647,7 @@ export class TransCanadaGame {
    // Step up to the present before drawing it: a timer alone runs out of phase with the display, so some frames had no new step to show.
    // The graphics device has taken no frame for a while: the car waits for the picture rather than driving unseen.
    if(this.presentationLive()&&performance.now()-this.lastDrawnMs>MAX_UNSEEN_MS)this.clock.hold(performance.now());
-   if(this.presentationLive()){const at=performance.now(),slice=simulationSliceMs(frameMs);this.clock.advance(at,()=>performance.now()-at>=slice);this.simulationRate.sample(at,this.clock.totalSteps);}timed(WORK.step);
+   if(this.presentationLive()){const at=performance.now(),slice=trials.garbage!=='now'&&frameMs>75?3:simulationSliceMs(frameMs);this.clock.advance(at,()=>performance.now()-at>=slice);this.simulationRate.sample(at,this.clock.totalSteps);}timed(WORK.step);
    if(trace){const end=performance.now();trace.clockMs+=end-measuredAt;measuredAt=end;}
    if(this.mode==='replay'&&this.replay){if(this.replayPlaying){this.replayTime=Math.min(this.replay.frames.at(-1)!.timeS,this.replayTime+dt);if(this.replayTime>=this.replay.frames.at(-1)!.timeS){this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));}}this.renderReplay(dt);}else{if(this.mode==='driving'){const view=this.crash.view(this.campaign.paused?0:dt);this.renderer.setCrash(view,this.crash.drainBursts());this.ui.crashBanner(view.message);}
     const live=this.presentationLive(),visual=live?this.drivePresentation.sample(now,this.clock.stepSeconds,this.vehicle):this.vehicle;this.renderer.setPresenter(live?this.drivePresentation:null);
@@ -779,7 +780,7 @@ export class TransCanadaGame {
     const nowMs=performance.now();if(!this.presentationSeenFresh(nowMs,'timer-presentation-age'))return;
     if(nowMs-this.lastDrawnMs>MAX_UNSEEN_MS){this.clock.hold(nowMs);return;}
     // Leave the remaining elapsed time queued so a long catch-up cannot monopolize presentation.
-    this.clock.advance(nowMs,()=>performance.now()-nowMs>=SIMULATION_SLICE_MS);
+    this.clock.advance(nowMs,()=>performance.now()-nowMs>=(trials.garbage==='now'?SIMULATION_SLICE_MS:3));
    }catch(error){this.fail(error);}
    finally{const finishedMs=performance.now();this.stopLog.did(WORK.step,callbackStarted,finishedMs);this.processorBusy.add(finishedMs-callbackStarted);if(this.diagnosticEnabled||this.logbook.active)this.pendingSimulationCpuMs+=finishedMs-callbackStarted;
     if(this.diagnosticEnabled){
