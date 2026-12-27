@@ -18,7 +18,7 @@ it('leaves pedestrian openings narrower than a vehicle',()=>{
  }
 });
 it('selects original geometry in every switch',()=>{
- expect(Object.values(select('?try=roads:now,ends:now,rivers:now,seams:now,slopes:now'))).toEqual(Array(5).fill('now'));
+ expect(Object.values(select('?try=lots:now,roads:now,ends:now,rivers:now,seams:now,slopes:now'))).toEqual(Array(6).fill('now'));
 });
 it('allows fill above a clearance floor and rejects contradictory bounds',()=>{
  const bounds=rows.map(()=>({low:.4,high:1}));

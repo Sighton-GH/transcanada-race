@@ -111,6 +111,8 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
     const p=route.project(x,z,mid,3500);
     report(p.chainage,p.lateral,name,value,cause,tile.id);
   }
+  const lot=ground.lotSlope;
+  if(lot&&lot.grade>.10)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
   const others=tiles.filter(t=>t!==tile&&t.interval[0]<tile.interval[1]+1200&&t.interval[1]>tile.interval[0]-1200);
   const solid=checkTile(route,tile,others,()=>240);
   for(const key of ['onPavement','passable'] as const)for(const f of solid[key])

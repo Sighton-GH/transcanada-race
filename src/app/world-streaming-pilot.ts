@@ -1001,7 +1001,7 @@ export class WorldStreamingPilot {
               // Clip inland sheets to the final bed below. Only the sea lacks mapped shores.
               if (use.cells.length) leases = leases.filter(lease => !lease.kind.startsWith('water-') || lease.kind === 'water-sea');
 
-              if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'));
+              terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'),use);
             }
             if (ground) levelStationGround(ownRoute, ground, [local.startChainage, local.endChainage]);
             if (ground) thinTileGround(ground);
