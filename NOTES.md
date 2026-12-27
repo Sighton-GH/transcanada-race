@@ -21,3 +21,12 @@ Handoff — fixed check 15 by restricting layout inspection to Mesh. Added Auto 
 1 continuation — LampPose scratch buffers, streaming handoff, direct wheel loads and recovery event accounting. Shared pack 2 exception in src/app/physics-world.ts removes two snapshot copies and duplicate rollover velocity reads only. Rapier still allocates returned vectors. Compare crash/replay traces and wet-night traffic.
 2 continuation — upload:a stages individual facade and geometry attributes and asks for material readiness before publication. Check GPU reset and aborted installation. One driver call, final scene attachment and first render of a pipeline can still overrun.
 3 continuation — grouped-bundles captures consecutive static commands on Babylon 9.38 WebGPU for tile or material groups across passes. Reuse requires identical ordered source bundles. Check bundleGroups counters, disposal, fog and graphics recovery. Private engine hooks are version-sensitive and opt-in.
+4 continuation — verge and forest-shaders now use a separate low-density distant card layer for grass:c. All experimental grass paths cover Minimum and Low. Check shoulder transitions, seasonal tints and shader compatibility. Retains the original now density table.
+
+Check 21 failed
+src/render/look/verge.ts(249,223): error TS2304: Cannot find name 'distant'.
+npm notice
+npm notice New major version of npm available! 11.19.1 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

@@ -37,3 +37,12 @@ it('groups only adjacent static draws and rebuilds after invalidation',()=>{
  expect(initial.length).toBe(2);expect(run()[0]).toBe(initial[0])
  groups.invalidate();expect(run()[0]).not.toBe(initial[0]);groups.dispose()
 })
+import {vi} from 'vitest'
+it('the sparse path has card coverage at every quality level',async()=>{
+ vi.resetModules()
+ vi.stubGlobal('location',{search:'?try=grass:c'})
+ try{
+  const {VERGE_LEVELS}=await import('../src/render/look/verge')
+  expect(VERGE_LEVELS.every(t=>t.reachM>0&&t.perM2>0)).toBe(true)
+ }finally{vi.unstubAllGlobals();vi.resetModules()}
+})
