@@ -1,4 +1,3 @@
-/* global structuredClone */
 // © OpenStreetMap contributors, ODbL 1.0. Compile the westbound carriageway of
 // every divided stretch offline. A station is a cut normal to the driven (eased)
 // eastbound road. See docs/WESTBOUND.md.
