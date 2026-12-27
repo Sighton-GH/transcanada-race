@@ -1,3 +1,4 @@
+import {attach,type Slice} from './tile-workshop-pieces';
 import {cacheKey,recall,remember} from './tile-workshop-cache';
 import {Pair} from './tile-workshop-pool';
 import {pack4} from '../trials/pack-4';
@@ -36,6 +37,7 @@ export type WorkshopRequest =
 export type WorkshopReply =
   | { type: 'ready' }
   | { type: 'broken'; message: string }
+  | {type:'slice';id:number;index:number;slice:Slice}
   | {type:'piece';id:number;surface:WorkshopSurface}
   | { type: 'done'; id: number; tile: NationalTileData | WorkshopTile }
   | { type: 'failed'; id: number; name: string; message: string };
@@ -64,6 +66,11 @@ export class TileWorkshop {
   constructor(private readonly port: WorkshopPort, private readonly lengthM: number) {
     port.onmessage = event => {
       const reply = event.data;
+      if(reply.type==='slice'){
+        const target=this.partial.get(reply.id)?.[reply.index];
+        if(target)attach(target,reply.slice);
+        return;
+      }
       if(reply.type==='piece'){
         if(!this.waiting.has(reply.id))return;
         const list=this.partial.get(reply.id)??[];

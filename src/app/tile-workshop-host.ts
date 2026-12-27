@@ -1,3 +1,4 @@
+import {slices,type Slice} from './tile-workshop-pieces';
 import {TileTimer} from './tile-workshop-timing';
 import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
@@ -154,6 +155,7 @@ export class TileWorkshopHost {
     const facades = capture.surfaces.some(surface => 'facades' in surface.mesh);
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins.
     const surfaces:WorkshopSurface[]=[];
+    const later:{index:number;parts:Slice[]}[]=[];
     const split=pack4.tiles==='b';
     for(let pass=0;pass<(split?2:1);pass++){
       for(const original of capture.surfaces){
@@ -162,12 +164,25 @@ export class TileWorkshopHost {
         const surface=structuredClone(original);
         if(!facades||(surface.kind!=='building'&&surface.kind!=='roof'))prepareRenderBuffers(surface);
         if(split){
+          later.push({index:later.length,parts:Array.from(slices(surface.mesh))});
           this.post({type:'piece',id,surface},[...buffersOf(surface)]);
           await new Promise<void>(resolve=>setTimeout(resolve,0));
         }else surfaces.push(surface);
         timer.mark('buffers/'+original.kind);
       }
     }
+    let bytes=0;
+    for(const {index,parts} of later)for(const slice of parts){
+      if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+      const buffers=[...buffersOf(slice)];
+      for(const buffer of buffers)bytes+=buffer.byteLength;
+      this.post({type:'slice',id,index,slice},buffers);
+      if(bytes>=512*1024){
+        await new Promise<void>(resolve=>setTimeout(resolve,0));
+        bytes=0;
+      }
+    }
+    timer.mark('render transfer');
     const road = capture.surfaces.find(surface => surface.kind === 'road'), interval = road?.mesh.interval;
     const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
     timer.mark("paint");
