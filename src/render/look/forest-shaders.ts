@@ -158,7 +158,7 @@ export const CHANGE={from:.82,spread:.08,over:.04} as const,CHANGE_ENDS=CHANGE.f
 /** Drops what is not drawn: the other form of the tree near the change-over, and trees between an outside camera and the car. */
 const CULL=(form:ForestForm)=>`
  float trDither=fract(52.9829189*fract(dot(pixelToken,vec2(.06711056,.00583715))));
- ${trials.grass==='now'?'':form==='verge'?'if(trDither<smoothstep(.48,.7,trSide.w/max(1.,treeState.w))){discard;}':form==='blade'?'if(trDither<smoothstep(.64,.82,trSide.w)){discard;}':'if(treeEdge.w>0.&&trDither<smoothstep(.72,1.,length(slAt-slEyeAt)/treeEdge.w)){discard;}'}
+ ${trials.grass==='now'?'':form==='verge'?'if(trDither<smoothstep(.48,.7,trSide.w/max(1.,treeState.w))){discard;}'+(trials.grass==='c'?'if(trPart.z<.87&&trDither<smoothstep(.72,1.,trSide.w/max(1.,treeState.w-95.))){discard;}':''):form==='blade'?'if(trDither<smoothstep(.64,.82,trSide.w)){discard;}':'if(treeEdge.w>0.&&trDither<smoothstep(.72,1.,length(slAt-slEyeAt)/treeEdge.w)){discard;}'}
  // The picture comes in before the model goes, so that neither is ever half there against the sky; each tree changes at a distance of its own, quickly, so few are ever between the two.
  float trTurn=treeState.x*(${CHANGE.from}+${CHANGE.spread}*trPart.z${form==='near'?`+${CHANGE.over}`:''});float trShare=smoothstep(trTurn,trTurn+treeState.x*${CHANGE.over},trSide.w);
  ${form==='far'?'if(treeState.x>1.&&trDither>=trShare){discard;}':form==='near'?'if(trDither<trShare){discard;}':''}

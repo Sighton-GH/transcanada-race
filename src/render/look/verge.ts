@@ -181,6 +181,7 @@ export class Verge {
    reachM+=Math.hypot(this.leadX,this.leadZ)
   }
   this.followLand();this.updateBlades(x,z);
+  if(trials.grass==='b')this.state.vergeReachM=reachM
   if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
   const near=(reachM+32)**2,far=(reachM+66)**2,missing:{t:Strips;i:number;d:number}[]=[];
   for(const t of this.tiles.values()){
