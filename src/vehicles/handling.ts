@@ -37,3 +37,18 @@ export class SeatMotion{
   }
  }
 }
+
+/** The longitudinal axis of the friction ellipse may differ from
+ * cornering grip. Use normalized utilisation for the remaining side force. */
+export function lateralReserve(side:number,longitudinal:number,used:number){
+ if(longitudinal<=0)return 0;
+ const ratio=Math.min(1,Math.abs(used)/longitudinal);
+ return side*Math.sqrt(1-ratio*ratio);
+}
+/** Warm launch compound on the driven rear wheels. Fade the advantage
+ * with water, steering demand, speed and a depleted hybrid reserve. */
+export function launchTraction(speed:number,grip:number,steer:number,charge:number){
+ const dry=Math.max(0,Math.min(1,(grip-.65)/.35));
+ const straight=Math.max(0,1-Math.abs(steer)*5);
+ return 1+(launchFactor(speed)-1)*dry*straight*Math.min(1,Math.max(0,charge/.12));
+}

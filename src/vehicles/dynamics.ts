@@ -1,4 +1,4 @@
-import {brakeSplit,sensitive,tyreScale,tuned,launchFactor,springScale} from "./handling";
+import {lateralReserve,launchTraction,brakeSplit,sensitive,tyreScale,tuned,launchFactor,springScale} from "./handling";
 import { collectFilm } from './road-film';
 import { helpedDefinition } from './autodrive-help';
 import { getVehicleDefinition } from './definitions';
@@ -207,7 +207,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const totalLoad = frontLoad + rearLoad;
   const tyreWear = (state.wheels.frontLeft.wear + state.wheels.frontRight.wear + state.wheels.rearLeft.wear + state.wheels.rearRight.wear) / 4;
   const brakeBoost=tuned&&def.id==="kestrel-918"?1+.21*brake:1;
-  const tyreGrip = brakeBoost * def.tyreGrip * roadGrip * compoundGrip(tuning.tyreCompound, roadGrip) * (1 - tyreWear * 0.3) * limp.grip;
+  const tyreGrip = def.tyreGrip * roadGrip * compoundGrip(tuning.tyreCompound, roadGrip) * (1 - tyreWear * 0.3) * limp.grip;
   const a = def.wheelbaseM * (1 - def.frontWeightFraction);
   const b = def.wheelbaseM * def.frontWeightFraction;
   const direction = speed < 0 ? -1 : 1;
@@ -226,15 +226,18 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   };
   const frontMax = axleGrip(0, 1);
   const rearMax = axleGrip(2, 3) * (input.handbrake ? 0.5 : 1);
+  const launch=tuned&&def.id==='meridian-h'&&!reverse&&brake<.01&&throttle>.01&&state.assists.traction
+    ?launchTraction(speed,roadGrip,state.steeringAngleRad,state.batteryKwh/def.batteryCapacityKwh):1;
+  const frontAxis=frontMax*brakeBoost,rearAxis=rearMax*brakeBoost*launch;
   const drivenLoad = def.drivetrain === 'awd' ? totalLoad : rearLoad;
-  const driveGrip = tyreGrip * drivenLoad;
+  const driveGrip = tyreGrip * drivenLoad*launch;
   const wheelSpin = requestedDrive > driveGrip * 1.03;
   if (state.assists.traction) {
     // Reserve the lateral demand on each supported axle before requesting drive.
     const frontLateralDemand = tyreLateralForce(frontStiffness, frontSlip, frontMax, FRONT_SLIDING_GRIP_RATIO) * lowSpeedFactor;
     const rearLateralDemand = tyreLateralForce(rearStiffness, rearSlip, rearMax) * lowSpeedFactor;
     const frontDriveBudget = Math.sqrt(Math.max(0, frontMax ** 2 - frontLateralDemand ** 2));
-    const rearDriveBudget = Math.sqrt(Math.max(0, rearMax ** 2 - rearLateralDemand ** 2));
+    const rearDriveBudget = launch*Math.sqrt(Math.max(0, rearMax ** 2 - rearLateralDemand ** 2));
     const combinedDriveBudget = def.drivetrain === 'awd' ? Math.min(
       frontLoad > 0 ? frontDriveBudget * totalLoad / frontLoad : Infinity,
       rearLoad > 0 ? rearDriveBudget * totalLoad / rearLoad : Infinity,
@@ -248,8 +251,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   // The balance divides the foot brake; the handbrake works the rear wheels only.
   const distribution=tuned&&def.id==="kestrel-918"&&state.assists.abs?brakeSplit(.96*frontMax,.9*rearMax,tuning.brakeBias):tuning.brakeBias;
   const frontBrakeShare = demandedBrake > 0 ? footBrake * distribution / demandedBrake : tuning.brakeBias;
-  const brakeLock = demandedBrake > tyreGrip * totalLoad && !state.assists.abs;
-  const brakingForce = Math.min(demandedBrake, tyreGrip * totalLoad * (brakeLock ? 0.72 : 1));
+  const brakeLock = demandedBrake > brakeBoost*tyreGrip * totalLoad && !state.assists.abs;
+  const brakingForce = Math.min(demandedBrake, brakeBoost*tyreGrip * totalLoad * (brakeLock ? 0.72 : 1));
   const rolling = 0.012 * (normalLoads[0]! + normalLoads[1]! + normalLoads[2]! + normalLoads[3]!) * Math.tanh(speed / 0.4) * (1 + state.damage.suspension);
   // Static brake hold and stop crossing are resolved as forces, including grades.
   const brakeSigned = clamp(requestedDrive - drag - rolling - def.massKg * GRAVITY * Math.sin(grade) + def.massKg * speed / dt, -brakingForce, brakingForce);
@@ -268,8 +271,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   // With ABS, leave grip for lateral control as the rear unloads under braking.
   // The handbrake still allows intentional rear slip.
   const assistedStop = state.assists.abs && !input.handbrake && brake > .05;
-  const frontLimit = assistedStop ? .96 * frontMax : frontMax;
-  const rearLimit = assistedStop ? .90 * rearMax : rearMax;
+  const frontLimit = assistedStop ? .96 * frontAxis : frontAxis;
+  const rearLimit = assistedStop ? .90 * rearAxis : rearAxis;
   const axleFx = {
     front: clamp(requestedAxleFx.front, -frontLimit, frontLimit),
     rear: clamp(requestedAxleFx.rear, -rearLimit, rearLimit),
@@ -281,8 +284,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const deliveredDrive = frontDrive * frontDelivery + rearDrive * rearDelivery;
   const deliveredBrakeSigned = brakeSigned * (frontBrakeShare * frontDelivery + (1 - frontBrakeShare) * rearDelivery);
   const deliveredRolling = rolling * (frontShare * frontDelivery + rearShare * rearDelivery);
-  const frontLateralBudget = Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2));
-  const rearLateralBudget = Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2));
+  const frontLateralBudget = brakeBoost!==1?lateralReserve(frontMax,frontAxis,axleFx.front):Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2));
+  const rearLateralBudget = brakeBoost!==1||launch!==1?lateralReserve(rearMax,rearAxis,axleFx.rear):Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2));
   // Tyres that hardly roll still resist sliding sideways, whatever the pedals: without this a car stopped
   // across a hill slid down it as on ice. Only the steering's share fades out as the front wheels stop rolling.
   const hold = 1 - lowSpeedFactor;
