@@ -61,7 +61,7 @@ function station(route:WorldRoute,s:number){
 }
 export function trafficRoad(route:WorldRoute,s:number,direction:1|-1):RouteSample{
  if(direction===1||trials.traffic==='now')return solveRoad(route,s,direction);
- if(trials.traffic!=='b'&&trials.traffic!=='d')return station(route,s);
+ if(trials.traffic!=='b'&&trials.traffic!=='d'&&trials.traffic!=='e')return station(route,s);
  return tableRoad(route,s);
 }
 export function tableRoad(route:WorldRoute,s:number){
@@ -218,7 +218,7 @@ export class Coaster {
   /** Asks for the speed to aim at a few times a second (`target`), as the driver of a car with a body would have it. */
   look(state: VehicleState, elapsedS: number, mostMps2: number, target: () => number): void {
     if (elapsedS < this.lookAtS) return;
-    this.lookAtS = elapsedS + (trials.traffic==="c"?1/15:trials.traffic==="d"?.1:LOOK_S); this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
+    this.lookAtS = elapsedS + (trials.traffic==="c"?1/15:(trials.traffic==="d"||trials.traffic==="e")?.1:LOOK_S); this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
   }
   /** `crossing`: on its way between a two-way road and its own carriageway beyond the median, which takes it 11 m across in 100 m. */
   move(state: VehicleState, laneOffsetM: number, dt: number, crossing = false): number {
@@ -226,7 +226,7 @@ export class Coaster {
     this.sideMps += clamp(wish - this.sideMps, -push, push);
     this.sideMps = clamp(this.sideMps, -SIDE_SHARE * v, SIDE_SHARE * v);
     this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction / this.stretchM, 0, this.route.length);
-    const at = trials.traffic==='c'||trials.traffic==='d'?this.glide(v):easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
+    const at = trials.traffic==='c'||(trials.traffic==='d'||trials.traffic==='e')?this.glide(v):easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
     this.stretchM = this.stretch(at);
     if (Math.abs(this.rollLeft) > 1e-6) {
       const roll = clamp(this.rollLeft, -.07 * dt, .07 * dt);
@@ -271,4 +271,28 @@ export function trafficPreview(route: WorldRoute, direction: 1 | -1) {
     if (point && point.chainage === station / 2) return point;
     return samples[slot] = trafficRoad(route, station / 2, direction);
   };
+}
+
+// Half-metre knots match the follower's existing preview. Keep signed bend,
+// not target speed, as tyre grip and payload still belong to this driver.
+export class BendWindow{
+ private tags=new Float64Array(16384).fill(NaN);
+ private bends=new Float64Array(16384);
+ private sample;
+ constructor(route:WorldRoute,dir:1|-1){this.sample=trafficPreview(route,dir)}
+ at(s:number){
+  const k=Math.round(s*2),slot=k&16383;
+  if(this.tags[slot]!==k){
+   const a=this.sample(k*.5-5),b=this.sample(k*.5+5);
+   this.bends[slot]=turnOf(b.heading-a.heading)/Math.max(.1,Math.abs(b.chainage-a.chainage));
+   this.tags[slot]=k;
+  }
+  return this.bends[slot];
+ }
+}
+const previews=new WeakMap<WorldRoute,[BendWindow,BendWindow]>();
+export function bendWindow(route:WorldRoute,direction:1|-1){
+ let pair=previews.get(route);
+ if(!pair)previews.set(route,pair=[new BendWindow(route,1),new BendWindow(route,-1)]);
+ return pair[direction===1?0:1];
 }

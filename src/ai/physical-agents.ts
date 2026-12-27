@@ -13,7 +13,7 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
-import { Coaster, crossesOver, levelBeside, needsPhysics, noWayAcross, trafficProjection, trafficPreview, trafficRoad, twoWayGraph } from './far-traffic';
+import { bendWindow, Coaster, crossesOver, levelBeside, needsPhysics, noWayAcross, trafficProjection, trafficPreview, trafficRoad, twoWayGraph } from './far-traffic';
 import type { NearCar } from './far-traffic';
 import { BEHIND_M, drawingApart, leavingSpeedMps, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -223,14 +223,16 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   let maxCurvature = Math.abs(pursuitCurvature);
   // Preview curvature over the actual stopping distance; a bend beyond the steering lookahead still requires braking.
   const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, Math.max(45, plan.previewMaxM ?? 220));
-  const bends = def.id.startsWith('traffic-') && !path && plan.sagLimitG === undefined && plan.crestLimitG === undefined
+  const fastBends=trials.traffic==="e"&&def.id.startsWith("traffic-")&&!path&&plan.sagLimitG===undefined&&plan.crestLimitG===undefined?bendWindow(route,direction):undefined;
+  const bends = !fastBends&&def.id.startsWith('traffic-') && !path && plan.sagLimitG === undefined && plan.crestLimitG === undefined
     ? trafficPreview(route, direction) : undefined;
   for (let distance = 0; distance <= preview; distance += 6) {
     const s = clamp(plan.progressM + direction * distance, 0, plan.endM);
+    const knot=fastBends&&s>=5.25&&s<=plan.endM-5.25;
     const cached = s >= 5.25 && s <= plan.endM - 5.25 && bends;
-    const a = cached ? cached(s - 5) : trafficRoad(route, clamp(s - 5, 0, plan.endM), direction);
-    const b = cached ? cached(s + 5) : trafficRoad(route, clamp(s + 5, 0, plan.endM), direction);
-    const signed = path ? path.curvatureAt(s) : angle(b.heading - a.heading) / Math.max(.1, Math.abs(b.chainage - a.chainage));
+    const a = knot?here:cached ? cached(s - 5) : trafficRoad(route, clamp(s - 5, 0, plan.endM), direction);
+    const b = knot?here:cached ? cached(s + 5) : trafficRoad(route, clamp(s + 5, 0, plan.endM), direction);
+    const signed = knot?fastBends!.at(s):path ? path.curvatureAt(s) : angle(b.heading - a.heading) / Math.max(.1, Math.abs(b.chainage - a.chainage));
     const curvature = Math.abs(signed);
     maxCurvature = Math.max(maxCurvature, curvature);
     if (curvature > 1e-5) {
