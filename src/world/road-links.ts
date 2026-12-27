@@ -1091,7 +1091,8 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
         return {low,high};
       }):undefined;
       // Where it touches another road or ramp, both keep the height they agreed on.
-      const touches=trials.roads==='g'?rows.map(r=>[r.left,0,r.right].some(d=>index.at(r.x+r.nx*d,r.z+r.nz*d,1,plan).some(h=>Math.abs(h.y-r.y)<3))):undefined;
+      const met=trials.roads==='g'?rows.map(r=>[r.left,0,r.right].flatMap(d=>index.at(r.x+r.nx*d,r.z+r.nz*d,1,plan).map(h=>h.y))):undefined;
+      const touches=met?.map((heights,i)=>heights.some(y=>Math.abs(y-rows[i]!.y)<3));
       const fixed=rows.map((r,i)=>{
         if(touches?.[i])return true;
         const mouth=spec.meets==='start'?r.u:spec.meets==='end'?last-r.u:Infinity;
@@ -1139,7 +1140,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           }
         }
       }
-      const y=trials.roads==='g'?easiestProfile(rows,before,target,fixed,[...limits.get(plan)!,...crossingRules(rows,(x,z)=>index.at(x,z,1,plan).map(h=>h.y))],touches!):fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
+      const y=trials.roads==='g'?easiestProfile(rows,before,target,fixed,[...limits.get(plan)!,...crossingRules(rows,met!)],touches!):fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
       if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;
       rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});
@@ -1455,9 +1456,9 @@ export function medianConflict(route:WorldRoute,link:LinkPlan){
 }
 
 /** The room a road leaves to every other one it passes over or under: no less than a truck needs, or what it had. */
-function crossingRules(rows: readonly LinkRow[], heights: (x: number, z: number) => number[]): { from: number; to: number; min?: number; max?: number }[] {
+function crossingRules(rows: readonly LinkRow[], met: readonly number[][]): { from: number; to: number; min?: number; max?: number }[] {
   const room = LINK_CLEARANCE_M + LINK_DECK_M.road;
-  return rows.flatMap(r => [r.left, 0, r.right].flatMap(o => heights(r.x + r.nx * o, r.z + r.nz * o)).filter(y => Math.abs(y - r.y) >= 3)
+  return rows.flatMap((r, i) => met[i]!.filter(y => Math.abs(y - r.y) >= 3)
     .map(y => y > r.y ? { from: r.u - 8, to: r.u + 8, max: y - room } : { from: r.u - 8, to: r.u + 8, min: y + room }));
 }
 
@@ -1479,6 +1480,8 @@ function easiestProfile(rows: readonly LinkRow[], before: readonly number[], tar
   let best = [...before], least = cost(before);
   const offer = (y: number[]) => { const c = cost(y); if (c < least) { least = c; best = y; } };
   offer(levelled);
+  // Good enough already: nothing leaves the ground, no slope or bend past the limits.
+  if (least < .02 * 5) return best;
   // Once from the levelled mouths, and once from the heights as they were, in case levelling made the kink.
   for (const heights of [levelled, before]) {
     const from = rows.map((r, i) => ({ u: r.u, y: heights[i]! })), held = heights === before ? pinned.map((p, i) => p && (touches[i]! || !free(rows, i))) : pinned;

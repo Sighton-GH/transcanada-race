@@ -105,8 +105,8 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
     if(height===undefined||!Number.isFinite(height)||!protect&&(height-original>5||height-original< -18))continue;
     let level=y+height-original;
     const deck=route.sample(chainage).structure==='bridge';
-    const blocked=protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,SETBACK_M)||onStationGround(route,chainage,lateral,SETBACK_M));
-    if(!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?SETBACK_M:5))continue;
+    const blocked=protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,18)||onStationGround(route,chainage,lateral,SETBACK_M));
+    if(!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?18:5))continue;
     if(blocked&&level<=y){
       // The bed under an existing bridge is immutable inside the setback.
       if(!deck||y+.12>route.sample(chainage).y-2)continue;
@@ -157,7 +157,7 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
       }
       // A creek narrower than the ground's own triangles would break up into scraps at its outline: there the bank's slope decides, as before.
       const wideM=lo*Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!);
-      if(wideM>NARROW_M)t=Math.min(lo,w.depth/(w.depth+Math.max(0,bank)));
+      if(wideM>NARROW_M||nearBuilding(buildings,anchor.x+p[a]!+t*(p[b]!-p[a]!),anchor.z+p[a+2]!+t*(p[b+2]!-p[a+2]!),4))t=Math.min(lo,w.depth/(w.depth+Math.max(0,bank)));
     }
     const edgeY=a===b?w.y:Math.min(w.y,p[a+1]!+(p[b+1]!-p[a+1]!)*t);
     const id=vertices.length/3;

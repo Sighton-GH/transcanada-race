@@ -68,7 +68,7 @@ export function fitProfile(rows:readonly Row[], target:number[], fixed:boolean[]
 export function launch(rows:readonly Row[],speedKmh:number,reverse=false){
   const count=rows.length,order=(i:number)=>reverse?count-1-i:i;
   const row=(i:number)=>rows[order(i)],distance=(i:number)=>Math.abs(row(i).u-row(0).u);
-  const step=.01,dx=speedKmh/3.6*step;
+  const step=.02,dx=speedKmh/3.6*step;
   let i=1,worst=0,station=0;
   if(count<2||!(dx>0))return {worst,station};
   let y=row(0).y,ground=y,vy=0;
