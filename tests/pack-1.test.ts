@@ -38,3 +38,13 @@ for(const grid of [true,false])it('leaves exposed high points brighter, grid '+g
  const c=bakeSky({positions:[0,0,0,1,8,0,1,0,1],indices:[0,1,2],normals:[],uvs:[],colors:[],key:''},grid)
  expect(c[0]).toBeLessThan(c[4]);expect(c[3]).toBe(1)
 })
+import {smooth} from '../src/render/look/cloud-noise'
+import {guardFacade} from '../src/render/facades'
+it('wraps an elongated lattice separately in each direction',()=>{
+ const data=Float32Array.from({length:256},(_,i)=>i)
+ expect(smooth(data,16,-.25,3,2)).toBeCloseTo(smooth(data,16,1.75,19,2))
+})
+it('repairs blank facade attributes',()=>{
+ const n=new Int8Array(4),t=new Uint8Array(4)
+ guardFacade(n,t);expect(n[1]).toBe(127);expect(t[3]).toBeGreaterThan(0)
+})

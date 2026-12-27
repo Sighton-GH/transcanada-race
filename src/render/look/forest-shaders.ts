@@ -140,7 +140,7 @@ export const BLADE_VERTEX=`
  float trStand=smoothstep(treeSpot.x-.12,treeSpot.x,trKeep)*(1.-smoothstep(.82+.1*trOwn,1.,trShare))*(1.-.45*trSnowed)*step(trSnowed*1.01,trOwn);
  ${trials.grass==='now'?'':'trStand=step(.001,trStand);'}
  float trTurn=bladeAt.w*6.2832-treeSpot.z;vec3 trAcross=vec3(cos(trTurn),0.,sin(trTurn));
- float trLift=(worldPos.y-trFoot.y)*trStand;float trGust=sin(treeState.y*1.6+trFoot.x*.35+trFoot.z*.22)+.6*sin(treeState.y*3.3+trFoot.x*.9-trFoot.z*.7+trOwn*6.);
+ float trLift=(worldPos.y-trFoot.y)*trStand*(.78+.22*fract(bladeAt.z*29.7+treeSpot.x));float trGust=sin(treeState.y*1.6+trFoot.x*.35+trFoot.z*.22)+.6*sin(treeState.y*3.3+trFoot.x*.9-trFoot.z*.7+trOwn*6.);
  // It hangs over outward, more toward the tip, and the wind goes through all of them alike.
  float trBow=bladeAt.y*trLift*(.18+.6*fract(trOwn*13.7));float trBend=trGust*.16*treeState.z*bladeAt.y*trLift;
  float trWide=${BLADE_HALF_M}*(1.+trFar*.22)*(1.-bladeAt.y*.3)*step(.01,trStand);
