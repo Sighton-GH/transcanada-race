@@ -1,3 +1,4 @@
+/* global structuredClone */
 /**
  * The road as the game lays it. The packages keep their first line and their stations; the mapped line is laid over
  * them when a package loads (easeCorridor in src/world/route.ts). A script that places something on the map beside the
