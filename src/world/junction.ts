@@ -1,3 +1,4 @@
+import {refine} from './refine-ground';
 import {SurfaceSampler} from './surface-sampler';
 import {pack4} from '../trials/pack-4';
 import type {TileSurface} from './interchanges';
@@ -6,6 +7,11 @@ import type {IndexedSurface} from './surface-sampler';
 
 export function junction(source:TileSurface,hosts:IndexedSurface[],mode=pack4.junction){
   if(mode==='now')return cutPavement(source,hosts);
+  if(mode==="c"){
+    const host=new SurfaceSampler(hosts,12),tile={mesh:{...source},uvs:source.uvs,anchor:{x:0,y:0,z:0}};
+    refine(tile,5,(x,z,len)=>len>.8&&(host.sampleHeight(x,z)!==undefined||host.sampleHeight(x+len*.5,z)!==undefined||host.sampleHeight(x-len*.5,z)!==undefined)?.5:0,16000);
+    source={...tile.mesh,uvs:tile.uvs};
+  }
   const result=cutPavement(source,hosts,.32,undefined,true);
   if(mode!=="a")weld(result,hosts);
   return result;

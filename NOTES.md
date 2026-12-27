@@ -1,3 +1,4 @@
 # Pack 4 • G06 G08 G16 G22 G24 G29
 Code only. No tests, builds, drives or audits run. Defaults stay at now pending integration. Use ?try=water:b,junction:a. Jobs after the last entry are unstarted.
 1 partial — water a adaptive grid, b buffered course ribbons, c bank splits. water-outline, refine-ground, inland-water, trials/pack-4, workshop pair, shared world-streaming-pilot audit hook, tests/pack4-water. Check VITE_WATER_AUDIT=1, boundary heights and protected decks first. Uses refined bed topology for clipping. Culvert water is buried, dedicated pipe geometry and bank appearance need review.
+2 partial — junction a constrained fans, b ranked weld, c adaptive contact grid. junction, pavement-cut, shared world-streaming-pilot, tests/pack4-junction. Inspect skew gores, paint and sub-5 cm slivers. Existing independent curb and marking plans remain.
