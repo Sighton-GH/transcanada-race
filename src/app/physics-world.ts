@@ -196,7 +196,7 @@ export class PhysicsWorld {
   private staged = new Map<Collider, { extent: SurfaceExtent; terrain: boolean }>();
   /** The steep faces of a surface, solid with it. */
   private buildingCleanup=new Map<Collider,()=>void>();
-  private wallHits:{p:Vec3;n:Vec3;dv:number;material:Surface}[]=[];
+  private wallHits:{p:Vec3;n:Vec3;dv:number;material?:Surface}[]=[];
   private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
     if(trials.walls==='now')return;
@@ -864,7 +864,7 @@ export class PhysicsWorld {
           const normal=Math.max(0,-dot(relative,axis)),slide=Math.sqrt(Math.max(0,dot(relative,relative)-normal*normal));
           if(!target&&trials.walls!=='now'&&!touched.parent()?.isDynamic()){
             const p=add(point,this.origin);
-            strikeWall(p,axis,deltaV);
+            if(!this.buildingCleanup.has(touched)&&deltaV>1.5&&Math.abs(axis.y)<.32)this.wallHits.push({p,n:axis,dv:deltaV});
             if(this.buildingCleanup.has(touched)&&deltaV>1.5&&Math.abs(axis.y)<.32)
               this.wallHits.push({p,n:axis,dv:deltaV,material:cladding(this.skins.get(touched)!.parts,this.skins.get(touched)!.anchor,p,axis)});
           }
@@ -920,6 +920,7 @@ export class PhysicsWorld {
       }
     });
     for(const hit of this.wallHits){
+      if(!hit.material){strikeWall(hit.p,hit.n,hit.dv);continue;}
       const run=Math.hypot(hit.n.x,hit.n.z);
       breach({...hit.p,nx:hit.n.x/run,nz:hit.n.z/run,dv:hit.dv},hit.material);
     }

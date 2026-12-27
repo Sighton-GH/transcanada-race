@@ -69,3 +69,12 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
  }
  return {points,faces:Uint32Array.from(faces),extra};
 }
+
+/** A struck box becomes a shell in collider coordinates. Keep its roof
+ * and all unstruck faces. The pooled cuboid is restored when released. */
+export function shell(x:number,y:number,z:number){
+ return {
+  points:Float32Array.from([-x,-y,-z,x,-y,-z,x,-y,z,-x,-y,z,-x,y,-z,x,y,-z,x,y,z,-x,y,z]),
+  faces:Uint32Array.from([0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0,4,7,6,4,6,5])
+ };
+}

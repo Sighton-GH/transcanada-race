@@ -1,3 +1,5 @@
+import {shell,cutWall} from '../world/wall-cut';
+import {onBreach} from '../world/roadside-damage';
 import {trials} from '../trials/pack-2';
 /**
  * Makes the land beside the road solid near the cars (src/world/solid-land.ts): fixed cylinders and boxes from a pool,
@@ -150,7 +152,7 @@ export class LandSolidField {
   }
   get stats(): LandSolidStats { return { tiles: this.tiles.size, active: this.active.size, peakActive: this.peakActive, created: this.created, refreshes: this.refreshes }; }
   /** Forgets every collider without touching the (already freed) world. */
-  dispose(): void { for (const tile of this.tiles.values()) { landFalls.delete(tile.forest); landFalls.delete(tile.land.close); } changedTrees(); this.felled.clear(); this.down.clear(); this.tiles.clear(); this.active.clear(); this.trees.clear(); this.round.length = this.square.length = 0; }
+  dispose(): void { for(const stop of this.unwatch.values())stop();this.unwatch.clear();for (const tile of this.tiles.values()) { landFalls.delete(tile.forest); landFalls.delete(tile.land.close); } changedTrees(); this.felled.clear(); this.down.clear(); this.tiles.clear(); this.active.clear(); this.trees.clear(); this.round.length = this.square.length = 0; }
 
   private read(tile: Tile, item: number): Solid | null {
     if (item >= THINGS) {
@@ -162,6 +164,7 @@ export class LandSolidField {
     return { at: { x, y: y + (trunk.upM - BELOW_GROUND_M) / 2, z }, halfHeight: (trunk.upM + BELOW_GROUND_M) / 2, halfLength: 0, halfWidth: trunk.radiusM, turn: 0, tree: { x, y, z, radiusM: trunk.radiusM, heightM: trunk.upM, fullHeightM: trunk.tallM, speciesIndex: trunk.species } };
   }
   private local({ at }: Solid): Vec3 { return { x: at.x - this.origin.x, y: at.y - this.origin.y, z: at.z - this.origin.z }; }
+  private unwatch=new Map<Collider,()=>void>();
   private acquire(key: number, solid: Solid): void {
     const round = !solid.halfLength, at = this.local(solid), turn = turnOf(solid);
     let collider = (round ? this.round : this.square).pop();
@@ -172,10 +175,28 @@ export class LandSolidField {
       const desc = round ? RAPIER.ColliderDesc.cylinder(solid.halfHeight, solid.halfWidth) : RAPIER.ColliderDesc.cuboid(solid.halfLength, solid.halfHeight, solid.halfWidth);
       collider = this.world.createCollider(desc.setTranslation(at.x, at.y, at.z).setRotation(turn).setFriction(.55).setRestitution(.08).setCollisionGroups(TREE_COLLISION_GROUPS)); this.created++;
     }
+    if(trials.walls!=='now'&&solid.halfLength>=1.3&&solid.halfWidth>=1.2&&solid.halfHeight>=1.3){
+      const shape=collider;
+      let mesh:ReturnType<typeof shell>|undefined;
+      const stop=onBreach(h=>{
+        const a=solid.at,dx=h.x-a.x,dz=h.z-a.z,cos=Math.cos(solid.turn),sin=Math.sin(solid.turn);
+        const x=dx*cos+dz*sin,z=dz*cos-dx*sin;
+        if(Math.abs(x)>solid.halfLength+.5||Math.abs(z)>solid.halfWidth+.5||Math.abs(h.y-a.y)>solid.halfHeight+.5)return;
+        const source=mesh??shell(solid.halfLength,solid.halfHeight,solid.halfWidth);
+        const result=cutWall(source.points,source.faces,{x:0,y:0,z:0},{...h,x,y:h.y-a.y,z,nx:h.nx*cos+h.nz*sin,nz:h.nz*cos-h.nx*sin});
+        if(!result||!result.faces.length)return;
+        mesh=result;shape.setShape(new RAPIER.TriMesh(result.points,result.faces));
+      },solid.at);
+      this.unwatch.set(shape,()=>{
+        stop();
+        if(mesh)shape.setShape(new RAPIER.Cuboid(solid.halfLength,solid.halfHeight,solid.halfWidth));
+      });
+    }
     this.active.set(key, { solid, collider }); this.lie(key, solid, collider); if (solid.tree) this.trees.set(collider.handle, solid.tree);
   }
   private release(key: number): void {
     const entry = this.active.get(key); if (!entry) return;
+    this.unwatch.get(entry.collider)?.();this.unwatch.delete(entry.collider);
     this.active.delete(key); this.trees.delete(entry.collider.handle); entry.collider.setEnabled(false); (entry.solid.halfLength ? this.square : this.round).push(entry.collider);
   }
 }

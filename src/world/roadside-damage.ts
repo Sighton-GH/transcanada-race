@@ -150,6 +150,7 @@ function stamp(part:LandThingPart,a:Readonly<Vec3>,h:Scar){
   if(lo>0||hi<0||y<bottom||y>top||top-bottom<2)continue;
   const material=face===FACE.glass?'glass':face===FACE.ribbed?'metal':face===FACE.works?'shed':
     face===FACE.flats?'concrete':part.colours[k]>part.colours[k+1]*1.35?'brick':face===FACE.house?'wood':'stucco';
+  breach({...h,nx,nz},material);
   draw(x-d*nx,y,z-d*nz,nx,nz,wallDepth(material,h.dv),material);
   break;
  }
