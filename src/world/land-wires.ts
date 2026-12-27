@@ -38,11 +38,11 @@ export interface HighwayPole { readonly x: number; readonly z: number; /** Heigh
 /** A pole or pylon that stands. Heights are the section's own, not a tile's. */
 export interface Standing { readonly site: Pick<Site, 'id' | 'kind' | 'kilovolts' | 'dx' | 'dz'>; readonly x: number; readonly z: number; readonly foot: number; top: number }
 /** What one tile stands and hangs of the lines. `null`: nothing can stand there. */
-export interface LineSheet { readonly route: string; readonly poles: Map<string, Standing | null>; readonly spans: Set<string> }
+export interface LineSheet { readonly route: string; readonly poles: Map<string, Standing | null>; readonly spans: Set<string>; /** Spans that no height and no pole between could clear: their wires go under the ground, or are missing between pylons. */ readonly below: { readonly p: Standing; readonly q: Standing }[] }
 /** The sheets of the tiles that are prepared and not yet released. */
 export class LineBook {
   private readonly sheets = new Map<string, LineSheet>();
-  open(tile: string, route: string): LineSheet { const sheet: LineSheet = { route, poles: new Map(), spans: new Set() }; this.sheets.delete(tile); this.sheets.set(tile, sheet); return sheet; }
+  open(tile: string, route: string): LineSheet { const sheet: LineSheet = { route, poles: new Map(), spans: new Set(), below: [] }; this.sheets.delete(tile); this.sheets.set(tile, sheet); return sheet; }
   /** A tile that was prepared again keeps its newer sheet. */
   close(tile: string, sheet?: LineSheet): void { if (!sheet || this.sheets.get(tile) === sheet) this.sheets.delete(tile); }
   sheet(tile: string): LineSheet | undefined { return this.sheets.get(tile); }
@@ -94,7 +94,8 @@ export function buildLines(input: ThingsInput, out: ThingBuilder, ground: Ground
     if (made === undefined && site.x > bounds.x0 && site.x < bounds.x1 && site.z > bounds.z0 && site.z < bounds.z1) {
       const large = site.kind === 'pylon', here = height(site.x, site.z), at = here === undefined ? null : site.ruled && !large ? clearing(site.x, site.z, 0) : clearing(site.x, site.z, large ? PYLON_MOVE_M : POLE_MOVE_M, large ? PYLON_FOOT_M : undefined), y = at && (at.x !== site.x || at.z !== site.z) ? height(at.x, at.z) : here;
       if (y !== undefined) {
-        const away = at ? beyondVerge(at.x, at.z) : 0;
+        // The highway's own line stands on the outer edge of the verge, any other beyond it.
+        const away = at ? site.topY === undefined ? beyondVerge(at.x, at.z) : Infinity : 0;
         if (!at || away <= (large ? 3 : 0) || site.ruled && (taken(at.x, at.z) || use.at(at.x, at.z) === LAND.water)) made = null;
         else { made = { site, x: at.x, z: at.z, foot: y, top: y + (site.topY === undefined ? site.high : Math.min(17, Math.max(10, site.topY + anchor.y - y))) }; own.add(made); }
         sheet.poles.set(site.id, made);
@@ -184,6 +185,7 @@ export function buildLines(input: ThingsInput, out: ThingBuilder, ground: Ground
     if (lift(p, q, () => 0) === 0) { spans.push({ id, p, q }); hangs(p, q); return; }
     const mid = depth < 4 ? between(p, q, `${id}:${depth}`) : null;
     if (mid) { settle(`${id}a`, p, mid, depth + 1); settle(`${id}b`, mid, q, depth + 1); return; }
+    sheet.below.push({ p, q });
     for (const s of [p, q]) if (own.has(s)) { if (s.site.kind !== 'pylon') stopped.set(s, 'ground'); } else if (s.site.kind !== 'pylon') down(out, s, s === p ? q : p, anchor);
   };
   for (const { id, p, q } of wanted) settle(id, p, q, 0);

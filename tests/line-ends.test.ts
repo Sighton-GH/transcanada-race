@@ -9,8 +9,14 @@ describe('power lines end on poles, never in the air (G29)', () => {
   it('on every section that the route lists', async () => {
     const race = await raceWorld();
     for (const section of race.sections) {
-      const audit = new WireAuditor(); let stretches = 0;
-      for await (const { id, parts, anchor, ground } of lineStretches(race, [section])) { stretches++; audit.look(id, parts, anchor, ground); }
+      const audit = new WireAuditor(), stand = { highway: [0, 0], other: [0, 0] } as Record<string, [number, number]>; let stretches = 0, spans = 0, below = 0;
+      for await (const { id, parts, anchor, ground, sheet } of lineStretches(race, [section])) {
+        stretches++; audit.look(id, parts, anchor, ground); spans += sheet.spans.size; below += sheet.below.length;
+        for (const [name, pole] of sheet.poles) stand[name.startsWith('h') ? 'highway' : 'other']![pole ? 0 : 1]++;
+      }
+      // No loose end is easily had by leaving the line out: most of what is planned has to stand, beside the highway too, and to hang.
+      for (const [which, [up, out]] of Object.entries(stand)) if (up + out > 20) expect(up / (up + out), `${section.world.route.id}, ${which}: poles that stand`).toBeGreaterThan(.7);
+      expect(below, `${section.world.route.id}: spans under the ground`).toBeLessThan(3 + spans * .01);
       const { loose, wires } = audit.finish(); expect(stretches).toBeGreaterThan(0); expect(places(loose), section.world.route.id).toEqual([]); expect(wires, section.world.route.id).toBeGreaterThan(0);
     }
   }, 300_000);

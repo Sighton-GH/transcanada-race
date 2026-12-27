@@ -1,5 +1,22 @@
 # Development status
 
+## Power lines that end on something (G08, G29)
+
+No wire ends in the air any more. Counted on the real tiles of all 943.9 km: 2,677 loose wire ends at about 1,500
+places before (625 of them within 150 m of the road), 0 after. What was wrong was in the code that builds the lines, not
+in single places, so a section added later gets it right too ([how](SURROUNDINGS.md#power-lines)):
+
+- the map's lines were cut at the edge of every land cell and at every tile, and the two sides did not agree;
+- a pole that found no room was left out, and its wires were not;
+- a span that was too long, or low over a road, was left out;
+- wires and their poles were not drawn to the same distance.
+
+Lines are planned whole now (`src/world/line-plan.ts`). Poles grow or get one more between them to clear roads and
+ground, last poles have a guy wire, and about twenty spans of 18,700 go under the ground at a deck or a wide junction.
+A wooden pole breaks when a car hits it from about 50 km/h, and its wires go down with it on both sides, into the next
+tile too (`hangWires`, `src/world/roadside-damage.ts`). `tests/line-ends.test.ts` follows every wire on every section
+that the route lists; `tests/line-wires.test.ts` holds the single cases. Not seen on a real graphics card.
+
 ## Vancouver to Hope on its real line, and a road of its own for the other direction (G02, G03)
 
 Km 24.1–170.5 moved from the westbound to the mapped eastbound road. The 50 m

@@ -70,7 +70,7 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 - **Near and far.** The poles of a tile and their wires are drawn as one part each, and the wires fade out in the shader before the first pole that holds them does.
 - **Knocked over.** A wire keeps its length and follows the poles that hold it, on both sides and into the next tile (`hangWires` in `src/world/roadside-damage.ts`).
 
-**The check.** `tests/line-ends.test.ts` takes the sections from the route's own list and follows every wire from end to end, on a made-up ground in about a minute, and on the real tiles where sections meet. `TCR_WIRES=0:959000` looks at the real tiles of the whole route. Run it after any new land data or section.
+**The check.** `tests/line-ends.test.ts` takes the sections from the route's own list and follows every wire from end to end, on a made-up ground in about a minute, and on the real tiles where sections meet. It also counts the poles that stand against those planned, beside the highway apart, so that a line that is left out is found too. `TCR_WIRES=0:959000` looks at the real tiles of the whole route. Run it after any new land data or section.
 
 ## What stops a car
 
