@@ -6,3 +6,9 @@ it('limits ramp extent to the crossing segment',()=>{
  expect(crossDistance(p,[0],4,0)).toBe(0);
  expect(crossDistance(p,[0],11,4)).toBe(5);
 });
+import {medianWidth} from '../src/world/street-detail';
+import {LAND} from '../src/world/land-classes';
+it('requires pavement beyond a grass island',()=>{
+ expect(medianWidth(5,x=>x<5||x>=11?LAND.street:LAND.lawn)).toBe(6);
+ expect(medianWidth(5,x=>x<5?LAND.street:LAND.lawn)).toBe(0);
+});

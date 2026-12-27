@@ -1,7 +1,7 @@
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
 import {pack4} from '../trials/pack-4';
-import {crossDistance,curbHeight,pedestrianDetails,aprons} from './street-detail';
+import {crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians} from './street-detail';
 import {townAt} from "./town-look";
 import {duplicates,outline} from "./outline.mjs";
 import {trials} from "../trials/pack-3";
@@ -346,7 +346,7 @@ export function buildThings(input: ThingsInput): LandThings {
   rearYards(input,out);
   const crossings:number[]=[],cycles:number[]=[],walks=walkways(input,crossings,cycles);
   townWalks(input,out,ground,walks,crossings);
-  if(pack4.streets==='a'){pedestrianDetails(input,out,walks,crossings);aprons(input,out);}
+  if(pack4.streets==='a'){pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);}
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps);
   if (input.route) roadsideMemorials(input, out);

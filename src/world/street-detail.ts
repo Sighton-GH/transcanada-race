@@ -1,3 +1,5 @@
+import {walk} from './line-plan';
+import {STREETS} from './land-classes';
 import type {ThingsInput,ThingBuilder,Rgb} from './land-things';
 import {LAND} from './land-classes';
 const white:Rgb=[220,218,197],steel:Rgb=[79,84,85],red:Rgb=[181,42,31];
@@ -38,7 +40,9 @@ export function pedestrianDetails(input:ThingsInput,out:ThingBuilder,walks:Float
       mark(lane,sign*2.6,Math.abs(lane),.17);
       mark(lane,sign*6,.09,1.1);
       for(let k=0;k<5;k++)mark(lane,sign*(4.65+.13*k),.09+k*.095,.07);
-      mark(lane*.38,sign*8,.33,.33,[67,65,62]);
+      const lid=at(lane*.38,sign*8),grade=sampler.sampleHeight(lid.x,lid.z);
+      if(grade!==undefined&&use.at(lid.x+anchor.x,lid.z+anchor.z)===LAND.street)
+        out.drum(lid.x,grade,lid.z,.33,.031,steel,[67,65,62],0,12,-.025);
       mark(lane*1.4,sign*9,.42,1.23,[86,85,81]);
       const p=at(sign*(half-2),sign*2.4),X=p.x+anchor.x,Z=p.z+anchor.z;
       const y=sampler.sampleHeight(p.x,p.z);
@@ -89,4 +93,37 @@ export function aprons(input:ThingsInput,out:ThingBuilder){
       }
     }
   }
+}
+
+/** The mapped grass must have street on both sides before it can form a median. */
+export function medianWidth(half:number,cover:(d:number)=>number){
+  if(cover(half-1)!==LAND.street)return 0;
+  for(let d=half+1;d<=half+10;d++){
+    const k=cover(d);
+    if(k===LAND.street)return d-half>=4?d-half:0;
+    if(k!==LAND.grassland&&k!==LAND.lawn)return 0;
+  }
+  return 0;
+}
+export function plantedMedians(input:ThingsInput,out:ThingBuilder){
+  const {use,bounds,anchor,sampler}=input;
+  for(const cell of input.cells)cell.streets.forEach((line,i)=>{
+    if(cell.data.streets[i][0]!==STREETS.major||line.x1<bounds.x0||line.x0>bounds.x1||line.z1<bounds.z0||line.z0>bounds.z1)return;
+    for(const p of walk(line,4,2)){
+      if(input.beyondVerge(p.x,p.z)<10||input.beyondVerge(p.x,p.z)>125)continue;
+      // One canonical normal prevents a mirrored second row on the other road.
+      const side=p.dz>0||p.dz===0&&p.dx<0?1:-1;
+      const dx=side*p.dz,dz=-side*p.dx;
+      const width=medianWidth(line.half,d=>use.at(p.x+d*dx,p.z+d*dz));
+      if(!width)continue;
+      const x=p.x+(line.half+width/2)*dx,z=p.z+(line.half+width/2)*dz;
+      if(input.built(x,z)||!input.clearing(x,z,0,1))continue;
+      const X=x-anchor.x,Z=z-anchor.z,hit=sampler.sample(X,Z);
+      if(!hit||hit.normal.y<.998)continue;
+      out.begin(X,Z,true);
+      const angle=Math.atan2(p.dz,p.dx);
+      out.box(X,hit.height,Z,3.94,width-1.3,.105,angle,[142,139,128],[91,110,63],0,0,0,.23);
+      for(const edge of [-1,1])out.box(X+edge*dx*(width/2-.68),hit.height,Z+edge*dz*(width/2-.68),3.95,.17,.14,angle,[133,131,123],[160,157,145],0,0,0,.2);
+    }
+  });
 }
