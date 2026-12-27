@@ -59,18 +59,19 @@ html.touch .hud .touch-controls{display:block;position:absolute;inset:0;pointer-
 .touch-gears small{display:block;font-size:calc(10px*var(--text-scale,1));letter-spacing:.08em}
 
 /* Watch mode: the autopilot has the pedals, so fingers are free to orbit and pinch the camera. */
-.touch-take-control{display:none;position:absolute;right:var(--edge-r);bottom:var(--edge-b);min-height:52px;padding:0 24px;border-radius:14px;background:var(--accent);font-size:calc(15px*var(--text-scale,1))}
+.touch-take-control{display:none;position:absolute;right:var(--edge-r);bottom:var(--edge-b);width:min(160px*var(--text-scale,1),2*var(--pedal-w) + var(--gap));height:52px;padding:0 10px;border-radius:14px;background:var(--accent);font-size:calc(15px*var(--text-scale,1))}
 .touch-controls .touch-take-control{color:var(--on-accent)}
 html.touch .hud.watching .touch-take-control{display:block}
 html.touch .hud.watching :is(.touch-steer,.touch-pedals,.touch-arrows,.touch-gears){display:none}
 html.touch .hud .hud-help,html.touch .hud .hud-top,html.touch .hud .hud-bottom{display:contents}
-html.touch .hud .watch-banner{position:absolute;left:var(--edge-l);bottom:var(--edge-b);max-width:var(--pad-w);justify-content:flex-start;padding:6px 14px;font-size:calc(13px*var(--text-scale,1));border-radius:12px}
+html.touch .hud .watch-banner{position:absolute;left:var(--edge-l);bottom:var(--edge-b);width:var(--pad-w);display:block;text-align:center;padding:6px 8px;font-size:calc(13px*var(--text-scale,1));border-radius:12px}
 html.touch .watch-banner strong{font-size:calc(13px*var(--text-scale,1))}
 html.touch .watch-banner span,html.touch .photo-tools span{display:none}
 html.touch .watch-speed button{min-width:44px;min-height:44px;touch-action:manipulation}
 html.touch .watch-banner::after{content:'Drag to look around · Pinch to zoom · Two fingers to move';color:#d5dadb}
 /* Fingers set the autopilot's speed here; the words about the camera leave them the room on a phone. */
-html.touch .watch-speed{pointer-events:auto}
+html.touch .watch-speed{justify-content:center;pointer-events:auto}
+html.touch .watch-speed output{min-width:0;width:calc(84px*var(--text-scale,1));white-space:nowrap}
 @media (max-height:599px) and (min-aspect-ratio:1/1),(max-width:699px) and (max-aspect-ratio:1/1){
   html.touch .watch-banner::after{content:none}
 }
@@ -176,7 +177,7 @@ html.touch .segments button{min-height:44px}
 /* Held upright: hands at the bottom, the speed above them, the road in between. */
 @media (max-aspect-ratio:1/1){
   html.touch .touch-arrows>div{width:calc((100vw - var(--edge-l) - var(--edge-r) - 2*var(--pedal-w) - 2*var(--gap) - 14px)/2);max-width:120px}
-  html.touch .hud .watch-banner{left:12px;right:12px;margin:0 auto;bottom:calc(var(--edge-b) + 66px);max-width:420px}
+  html.touch .hud .watch-banner{bottom:calc(var(--edge-b) + 66px);width:min(420px,100vw - var(--edge-l) - var(--edge-r))}
   html.touch .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 32px)}
 }
 /* A phone upright: the instruments are one low strip across the screen, on top of the controls: the speed over the money, the gauges beside them. */
@@ -201,8 +202,9 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .speed{font-size:calc(34px*var(--text-scale,1))}
   html.touch .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 28px)}
   html.touch .touch-gears button{height:44px}
-  html.touch .hud.watching .telemetry{bottom:calc(var(--edge-b) + 128px)}
 }
+/* The autopilot's own line stands between the instruments and the button that takes over. */
+@media (max-aspect-ratio:1/1){html.touch .hud.watching .telemetry{bottom:calc(var(--edge-b) + 72px + 86px*var(--text-scale,1))}}
 /* Small phones upright. */
 @media (max-width:380px){html.touch{--pedal-w:76px}}
 /* The smallest: the race goes under the place, on one line, and the buttons stay clear of the map. */
