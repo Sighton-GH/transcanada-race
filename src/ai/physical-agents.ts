@@ -80,6 +80,7 @@ export interface RouteFollowerObstacle {
   standOffM?: number;
 }
 export interface RouteFollowerPlan {
+  visibilityM?:number;
   progressM: number; laneOffsetM: number; direction?: 1 | -1; targetSpeedMps: number;
   /** Traffic goes on past either end of the route instead of stopping there: onto the ferry at Horseshoe Bay, and east from Banff. */
   through?: boolean;
@@ -265,6 +266,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     const distance = (other.progressM - plan.progressM) * direction;
     // Before pathOffset: reading the racing line far from the car makes it solve that stretch again on every step.
     if (distance <= 0 || distance > 3000) continue;
+    if(plan.visibilityM!==undefined&&other.standOffM===undefined&&distance>plan.visibilityM+(def.lengthM+other.lengthM)/2)continue;
     const clearM = (def.widthM + other.widthM) / 2 + .25;
     // On a path, a car ahead slows it only where the path reaches that car, or where the car itself is heading when it
     // gets there (it can stray from its path in a tight bend), within about a second and a half.
@@ -771,6 +773,7 @@ export class PhysicalAgentCoordinator {
         laneLimitsM=[laneLimitsM[0]+margin,laneLimitsM[1]-margin];
       }
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
+        visibilityM: trials.rescue==='a'&&binding.other?.kind==='civilian'?driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
         direction: binding.direction, targetSpeedMps: target, endM: end, through: !rival, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : undefined,
         ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample && !stop ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
@@ -875,4 +878,10 @@ export class PhysicalAgentCoordinator {
     this.preparedObstacles = [];
     this.physical.clear(); this.rivalIds.clear(); this.rivalLanes.clear(); this.rivalWaitsM.clear(); this.pullOvers.clear(); this.baselines.clear(); this.knownRivals.clear(); this.generic.clear(); this.lastEvent.clear(); this.unseen.clear();
   }
+}
+
+export function driverSight(kind:string|undefined,intensity:number,seed:number){
+ const clear=260+(seed%9)*8;
+ const low=kind==='fog'?40:kind==='snow'?58:kind==='rain'?95:clear;
+ return clear+(low-clear)*clamp(intensity,0,1);
 }

@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 import type { OffenceKind, PlayerTelemetry, PursuitDifficulty, PursuitState, WantedState } from '../race/types';
 import { clamp } from '../race/random';
 /**
@@ -105,12 +106,12 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
   const severity = player.impactAtFault === false ? 0 : clamp(player.collisionSeverity ?? 0, 0, 1);
   if (witnessed && severity >= COLLISION_MIN_SEVERITY && wanted.collisionCooldownS === 0 && (player.collisionWith === 'vehicle' || player.collisionWith === 'police')) {
     if (player.collisionWith === 'police') offence(wanted, 'ramming-police', 2); else if (severity >= .55) offence(wanted, 'ramming', 2); else offence(wanted, 'collision');
-    if (severity >= .55) wanted.crashM = player.progressM;
+    if (severity >= (trials.rescue==='a'?.12:.55)) wanted.crashM = player.progressM;
     wanted.collisionCooldownS = COLLISION_COOLDOWN_S;
   } else if (wanted.crashM !== undefined) {
     if (speed < 2) delete wanted.crashM;
     else if (Math.abs(player.progressM - wanted.crashM) > 100 && !wanted.collisionCooldownS) {
-      if (witnessed) offence(wanted, 'hit-run', 3);
+      if (witnessed||trials.rescue==='a') offence(wanted, 'hit-run', 3);
       delete wanted.crashM;
     }
   } else if (witnessed && player.drivingEvent && !wanted.collisionCooldownS) offence(wanted, player.drivingEvent);
@@ -121,6 +122,13 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
   // units never find you at all (none could be dispatched, say) ends after UNFOUND_ESCAPE_S.
   if (chased && !seen) {
     wanted.unseenS += dt;
+    if(trials.police!=='now'&&wanted.spotted){
+      const interval=tuning.escapeS/4;
+      if(Math.floor(wanted.unseenS/interval)>Math.floor((wanted.unseenS-dt)/interval)){
+        wanted.offences=Math.max(0,wanted.offences-tuning.offencesPerUnit);
+        state.heat=Math.max(0,state.heat-20);
+      }
+    }
     if (!state.activeUnits && wanted.unseenS >= (wanted.spotted ? tuning.escapeS : UNFOUND_ESCAPE_S)) {
       wanted.offences = Math.min(wanted.offences, Math.max(0, tuning.offenceThreshold - 2));
       state.heat = Math.min(state.heat, 20); state.quietS = Math.max(state.quietS, 15);
