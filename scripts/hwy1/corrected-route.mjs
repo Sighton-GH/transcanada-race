@@ -17,7 +17,7 @@ const CANYON_ROUTE = 'hwy1-golden-banff-dev-v1';
 
 /** A package's route with the mapped line in place of its own, at the same stations. The route given is left alone. */
 export function correctedRoute(route) {
-  if (route.id === HOPE_ROUTE) { const moved = structuredClone(route); prepareHopeCorridor(moved); return moved; }
+  if (route.id === HOPE_ROUTE) { const moved = globalThis.structuredClone(route); prepareHopeCorridor(moved); return moved; }
   const points = route.points.map(p => ({ ...p }));
   if (route.id === CANYON_ROUTE) for (let i = 1; i < canyon.length - 1; i++) {
     const [lat, lon, , , , bridge] = canyon[i];

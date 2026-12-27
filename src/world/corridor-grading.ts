@@ -4,7 +4,7 @@ import { canyonDeck } from './canyon';
 import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
 import { atYard } from './fuel-stations';
-import { medianAt, outsideOpenAt, type MedianProfile } from './medians';
+import { APART_M, medianAt, outsideOpenAt, type MedianProfile } from './medians';
 import { ROAD_SURFACE_RISE_M, roadRows, rowPoint, type RoadMeshSample } from './road-surface';
 import { SHOULDER_SURFACE_RISE_M } from './interchanges';
 import { railRunSteps, type RailRow } from './median-rails';
@@ -54,8 +54,6 @@ export function routeUndivided(route: Pick<WorldRoute, 'undivided' | 'data' | 'u
   return route.undivided && route.data.dividedSpans?.length ? chainage => route.undividedAt(chainage) : route.undivided;
 }
 export const undividedTest = (undivided: Undivided | undefined) => typeof undivided === 'function' ? undivided : () => undivided === true;
-/** From this median width (verge to verge) on, the two directions are two roads with natural land between them. */
-export const APART_M = 36;
 /** Share of the divided cross-section at a chainage (WorldRoute.dividedShare where the leg is divided in places). */
 export const sectionShare = (route: WorldRoute, undivided: Undivided | undefined): ((chainage: number) => number) =>
 {

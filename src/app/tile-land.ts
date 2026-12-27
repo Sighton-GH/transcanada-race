@@ -22,6 +22,7 @@ import type { LandUse } from '../world/land-use';
 import { insideRing } from '../world/building-kinds';
 import type { OsmRoadside } from '../world/osm-roadside';
 import { footprintOf, nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
+import { landBetween } from '../world/medians';
 import { westboundAt } from '../world/westbound';
 import type { WorldRoute } from '../world/route';
 import { planeCoordinates, waterCrossingsFor, waterPlane } from '../world/water-crossings';
@@ -62,7 +63,7 @@ export const LAND_REACH_M = 1000;
 export function roadside(route: WorldRoute, fromM: number, toM: number) {
   const stations = Array.from({ length: Math.max(2, Math.ceil((toM - fromM) / 20) + 1) }, (_, k, n = Math.max(2, Math.ceil((toM - fromM) / 20) + 1)) => {
     const s = fromM + (toM - fromM) * k / (n - 1), p = route.sample(s);
-    return { s, x: p.x, z: p.z, sin: Math.sin(p.heading), cos: Math.cos(p.heading), right: vergeEdgeM(route, s, p.width, 1), left: vergeEdgeM(route, s, p.width, -1), width: p.width };
+    return { s, x: p.x, z: p.z, sin: Math.sin(p.heading), cos: Math.cos(p.heading), right: vergeEdgeM(route, s, p.width, 1), left: vergeEdgeM(route, s, p.width, -1), width: p.width, between: landBetween(route, s, p.width) };
   });
   const found = { chainage: 0, lateral: 0, beyond: Infinity };
   return (x: number, z: number) => {
@@ -72,6 +73,7 @@ export function roadside(route: WorldRoute, fromM: number, toM: number) {
     // Off the end of the stretch the straight distance counts.
     const across = Math.sign(lateral || 1) * (Math.abs(along) > 25 ? Math.sqrt(best) : Math.abs(lateral));
     found.chainage = at.s + Math.max(-20, Math.min(20, along)); found.lateral = across; found.beyond = Math.abs(across) - (across < 0 ? at.left : at.right);
+    if (at.between && across < 0 && found.beyond < 0) found.beyond = Math.max(found.beyond, Math.min(-across - at.between[0], at.between[1] + across));
     return found;
   };
 }

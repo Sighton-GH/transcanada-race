@@ -223,7 +223,7 @@ for (const leg of json('tools/legs/highway-1-legs.json').legs) {
   const data = read(read('route-manifest.json').route.url);
   let old;
   if (routeId === HOPE) {
-    const before = structuredClone(data);
+    const before = globalThis.structuredClone(data);
     prepareHopeCorridor(before, false);
     easeCorridor(before);
     old = new WorldRoute(before);

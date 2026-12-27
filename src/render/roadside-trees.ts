@@ -13,7 +13,7 @@
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {WorldRoute} from '../world/route';
 import type {Vec3} from '../world/geodesy';
-import {oppositeAt} from '../world/medians';
+import {landBetween,oppositeAt} from '../world/medians';
 import {insideInterchangeArea} from '../world/interchanges';
 import {nearHighwayStructure,wildlifeOverpasses} from '../world/highway-structures';
 import {onStationGround} from '../world/fuel-stations';
@@ -172,7 +172,7 @@ export function placeTree(route:WorldRoute,spec:VegetationSpec,sampler:SurfaceSa
  const nearest=route.project(x,z,tree.station,350),side=nearest.lateral<0?-1:1;
  if(waterSpanAt(spec,nearest.chainage,nearest.lateral)||osm?.waterAt(nearest.chainage,nearest.lateral))return 'water';
  const reach=vergeEdgeM(route,nearest.chainage,nearest.sample.width,side);
- if(nearest.distance<reach)return 'pavement';
+ if(nearest.distance<reach){const between=side<0?landBetween(route,nearest.chainage,nearest.sample.width):undefined;if(!between||nearest.distance<between[0]||nearest.distance>between[1])return 'pavement';}
  if(insideInterchangeArea(route,nearest.chainage,nearest.lateral,4))return 'interchange';
  // Fuel stops: no tree through the canopy, the shop or the forecourt (crowns reach a few metres out).
  if(onStationGround(route,nearest.chainage,nearest.lateral,3))return 'station';
