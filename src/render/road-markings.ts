@@ -277,6 +277,9 @@ export function clipToPavement(line: MarkingLine, drape: Lay): MarkingLine[] {
   return pieces;
 }
 
+/** The rows of our road lie 12 m apart; the other direction's paint has them no further apart than this, metres. */
+const WIDEST_ROW_M = 12.2;
+
 /**
  * Both carriageways' lines over `rows`: this direction's everywhere, and the modelled
  * other direction's (mirrored across the median barrier) where the route has one.
@@ -293,9 +296,13 @@ export function carriagewayMarkingLines(rows: readonly RoadMeshSample[], hasOppo
   around?: readonly RoadMeshSample[], medianGapM?: (chainage: number) => number, share?: (chainage: number) => number, hov?: HovLines, west?: WestPaint): MarkingLine[] {
   // The median between the inside paved edges: the concrete barrier's, or a wider grass median (src/world/medians.ts).
   const mirror = (row: RoadMeshSample) => (west?.(row.chainage) ?? oppositeCarriageway(row.width, medianGapM?.(row.chainage))).centreM / 2;
-  const other = (run: readonly RoadMeshSample[]) => west ? run.map(row => {
-    const p = west(row.chainage);
-    return p ? { ...row, width: p.width } : row;
+  const wide = (row: RoadMeshSample) => { const p = west!(row.chainage); return p ? { ...row, width: p.width } : row; };
+  // Round the outside of a bend a road of its own runs further than ours between two rows: one more between them keeps its paint in the bend.
+  const outside = (row: RoadMeshSample) => edgePoint(row, 2 * mirror(row) - carriagewayLayout(row.width).rightEdgeM);
+  const other = (run: readonly RoadMeshSample[]) => west ? run.map(wide).flatMap((b, i, rows) => {
+    const a = rows[i - 1]; if (!a) return [b];
+    const p = outside(a), q = outside(b), parts = Math.ceil(Math.hypot(q[0] - p[0], q[2] - p[2]) / WIDEST_ROW_M);
+    return [...Array.from({ length: Math.max(0, parts - 1) }, (_, k) => wide(lerpRow(a, b, (k + 1) / parts))), b];
   }) : run;
   const opposite = drape && around
     ? oppositeRuns(around, hasOpposite, 1).flatMap(run => markingLines(other(run), mirror, drape, share, hov)).flatMap(line => clipToPavement(line, drape))

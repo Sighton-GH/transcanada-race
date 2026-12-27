@@ -20,6 +20,8 @@ const TREE_M = 3, WALL_HIGH_M = 1.1, WALL_M2 = 1.2;
 /** Free ground between a post and the road, metres. */
 const POST_ROOM_M = .4;
 const WALL_ROOM_M = .3;
+/** The lowest car of the game is about this high. */
+const CAR_HIGH_M = 1.1;
 /** The game's hedges give way: their leaf colour and that of their tops. */
 const HEDGES = new Set(['62,84,44', '84,108,58']);
 export interface Fault { readonly what: string; readonly km: number; readonly lateralM: number }
@@ -77,11 +79,11 @@ export function checkTile(route: WorldRoute, tile: DrawnTile, beside: readonly D
     if (area < WALL_M2 || Math.max(...ys) - Math.min(...ys) < WALL_HIGH_M) continue;
     // The wall's foot is under its middle, by the way up of its land.
     const middleY = (ys[0]! + ys[1]! + ys[2]!) / 3, wallX = (p[0][0] + p[1][0] + p[2][0]) / 3 - part.normals[first * 4]! / 127 * .06, wallZ = (p[0][2] + p[1][2] + p[2][2]) / 3 - part.normals[first * 4 + 2]! / 127 * .06, under = terrain.sampleHeight(wallX, wallZ) ?? middleY, x = wallX + (under - middleY) * up.x / up.y, z = wallZ + (under - middleY) * up.z / up.y, floor = terrain.sampleHeight(x, z);
-    // One that hangs over the ground, such as a bridge beam, is asked at its own foot or middle.
+    // One that hangs over the ground, such as a bridge beam, has to be solid itself somewhere at the height of a car's body.
     // Gables, arms and lamp heads are over a car's roof.
     if (floor === undefined || Math.min(...ys) > floor + 2 || Math.max(...ys) < floor + .6) continue; out.walls++;
-    const low = Math.min(...ys), stopsAt = (at: number) => stops(wallX + (at - middleY) * up.x / up.y + anchor.x, wallZ + (at - middleY) * up.z / up.y + anchor.z, at + anchor.y, WALL_ROOM_M);
-    if (!(low > floor + .5 ? stopsAt(low + .1) || stopsAt(middleY) : stopsAt(floor + .6))) fault(out.passable, 'wall', x + anchor.x, z + anchor.z);
+    const low = Math.min(...ys), top = Math.min(Math.max(...ys), Math.max(floor + CAR_HIGH_M, low + .4)), heights = low > floor + .5 ? Array.from({ length: Math.max(1, Math.ceil((top - low - .1) / .2)) }, (_, k) => low + .1 + k * .2) : [floor + .6];
+    if (!heights.some(at => stops(wallX + (at - middleY) * up.x / up.y + anchor.x, wallZ + (at - middleY) * up.z / up.y + anchor.z, at + anchor.y, WALL_ROOM_M))) fault(out.passable, 'wall', x + anchor.x, z + anchor.z);
   }
   // ---- What is solid stands off the pavement of this tile and of those beside it. A post may stand on the gravel beside it.
   const paved = (what: string, x: number, y: number, z: number, up: number) => { for (const { kind, at, sampler } of pavement) if ((kind === 'road' || what !== 'post') && sampler.sample(x - at.x, z - at.z, y - 1 - at.y, y + up - at.y)) { fault(out.onPavement, `${what} on ${kind}`, x, z); return; } };
