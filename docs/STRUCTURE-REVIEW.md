@@ -1,6 +1,6 @@
 # Highway 1 structure review
 
-G03 geography and G15/G16 visual and performance work. This is an intermediate candidate based on acff39f. Code through c28bd35. The accompanying structures.csv lists 710 projected entries, including planned spans, conditional wall runs and deferred crossings. Coordinates are centres on this road, not survey monuments. No route packages, road elevations, lane counts, ramp layouts or mapped road files changed.
+G03 geography and G15/G16 visual and performance work. This is an intermediate candidate based on acff39f. Code through 91d0775. The accompanying structures.csv lists 710 projected entries, including planned spans, conditional wall runs and deferred crossings. Coordinates are centres on this road, not survey monuments. No route packages, road elevations, lane counts, ramp layouts or mapped road files changed.
 
 ## Rebuild after moving a route
 
@@ -51,9 +51,9 @@ Park and Yoho have braced girders. Bruhn follows the [BC replacement](https://ww
 
 ## Evidence and next checks
 
-The latest build at c28bd35 passed all 28 checks across 12 structure test files, the production build, budget and requirements audits. The first verification exposed a scenery exclusion issue at walls, fixed in c449fff. A standalone single-worker `npm run verify` on c28bd35 passed type checking and lint, then recorded 2,522 passes, 79 framework skips and two failures in drawn-game.test.ts. The garage exceeded 60 seconds and the following chase could not find a control. Both failures repeated in isolation on the candidate and on the unchanged acff39f baseline. See proof/drawn-base.log and proof/verify-final.log. Chromium highway-map timed out twice waiting for the game startup API under software rendering. No existing tests or time limits were changed.
+The updated code passed 37 focused tests in 17 files, production build, budget and requirements audits and the Chromium highway-map smoke test. Standalone single-worker `npm run verify` passed type checking and lint. Vitest recorded 2,531 passes, 79 framework skips and two failures in drawn-game.test.ts. The garage exceeded 60 seconds and the following chase could not find a control. Both failures also reproduced on unchanged acff39f. No existing tests or limits were changed.
 
-The unmodified Rapier test drove from 0 to 943,886 m with zero impacts and four grounded wheels at each of six joins. Peak distance from the centreline was 0.534 m. This was a single car on the nominal line. The drive started while the last edits to Phase 4, skew decks, the Revelstoke truss and western galleries were in progress. Six runs on c28bd35 finished with zero impacts at km 48.8–50.1, 64.4–64.9, 655.3–656.0, 701.7–703.9, 808.2–813.5 and 816.55–817.5. The drive does not prove all-lane traffic, camera clearance or solidity of every surface.
+The previous full-route Rapier drive covered 943.886 km with zero impacts and four wheels grounded at all six joins. The updated code passed new Rapier probes of 5 m clearance in both directions at eastern spans and chase-camera clearance at 180 km/h through all eight galleries. These check generated solids, not moving traffic. The full-route drive and paired pictures predate the final geometry simplification.
 
 The independent audit checks 309 OSM ways in both directions. It documents 25 exceptions by way ID, 19 unmatched game bridge runs and two approach overlaps. Synthetic removals, duplicates and displacements must fail. This tests mapped coverage and positions. It cannot establish solidity, clearance or completeness of the source map.
 
@@ -61,17 +61,24 @@ The independent audit checks 309 OSM ways in both directions. It documents 25 ex
 
 The paired software views compare acff39f and c28bd35. Bighorn shows a girder deck and uphill cut, with much less valley depth and ditch definition than the project drone view. Park has a deep fascia and flared pier heads where the ground allows over 15 m of clearance. The game terrain limits how much of the real span is visible. [DriveBC’s west-facing Jack McDonald view](https://www.drivebc.ca/images/1161.jpg) puts the open bays on the right eastbound. The real roof slopes more steeply and columns are closer together. The other seven openings use the overall Canadian MRDEM slope, least certain at the third and fifth sheds. No imagery is redistributed.
 
-## Performance sample
+## Updated performance results
 
-Paired cockpit runs while the long drive ran separately. Both builds used the same three CPU cores at the shed and km 60, with unrestricted CPU affinity for Phase 4. Extreme at 2560 × 1440, WebGPU null backend, four seconds of warm-up, ten draw-count frames and eight requested seconds of timing. Times are CPU script milliseconds per frame. Memory columns give maximum sampled MB during each short run. Counts and time depend on the streamed tiles and traffic reached. Compare as diagnostics only. No 144 Hz or hardware claim follows from this sample.
+Phase 4 geometry fell from 18,356 to 12,232 vertices and from 25,346 to 21,970 triangles across three streamed tiles. Straight sections retain a 2.5 cm sampled error bound. Nearby pieces share a draw within a 600 m box and 4,096 triangles, with cables kept separate. The paused cockpit passes now prepare distant terrain, forest, verge blades and traffic glazing.
 
-| Start km | Build | Frames | p50 ms | p95 ms | Draws/frame | Buffer MB | Texture MB | Heap MB | Shader events | Pipeline events |
-|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 808.5 | base | 26 | 266.4 | 568.5 | 329 | 54 | 1245 | 329 | 6 | 3 |
-| 808.5 | candidate | 28 | 262.4 | 473.8 | 378 | 58 | 1245 | 346 | 4 | 2 |
-| 701.78 | base | 30 | 260.6 | 429.5 | 461 | 74 | 1245 | 358 | 0 | 0 |
-| 701.78 | candidate | 32 | 247.9 | 441.2 | 444 | 77 | 1245 | 372 | 2 | 1 |
-| 60 | base | 28 | 293.7 | 521.7 | 626 | 96 | 1258 | 478 | 0 | 0 |
-| 60 | candidate | 32 | 260.7 | 511.5 | 627 | 97 | 1258 | 403 | 0 | 0 |
+The three updated short samples recorded zero shader or pipeline builds. The longer drive from km 808.25 to 813.86 recorded **six shader modules and five pipelines** for roadside scene 47 near the end. Its solid objects, lamps, signs, glows and stains still need real draw calls in the paused preparation pass. No structure material appeared in that trace. See proof/iteration/extended-808.25.txt.
 
-These are the completed samples. Short interrupted Phase 4 runs, including two baseline pauses and one candidate pause, are in the evidence alongside earlier exploratory runs. The retry at km 808.5 added 49 draw calls per frame and 4 MB of sampled peak buffers. Both builds recorded mid-drive shader and pipeline events. Review batching, distance simplification and shader preparation on hardware.
+Extreme cockpit on a 2560 × 1440 display, 3200 × 1800 internal resolution, WebGPU null backend. CPU times are frame callback milliseconds. Draws and submitted triangles are ten-frame averages across passes. Memory is the sampled peak. The earlier bundle requested 14–18 seconds and the updated and base runs requested 18 seconds after four seconds of warmup and the draw sample. Different streaming progress affects these short measurements.
+
+| Start km | Build | Frames | CPU p50 ms | CPU p95 ms | Draws | Concrete + steel draws | k triangles | Buffer MB | Texture MB | Heap MB | Shaders | Pipelines |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 808.5 | acff39f | 94 | 177.5 | 342.8 | 337 | 0 | 5401 | 74 | 1246 | 400 | 6 | 3 |
+| 808.5 | 1485cf4 | 75 | 172.1 | 411.5 | 378 | 24.0 | 4982 | 71 | 1246 | 364 | 8 | 4 |
+| 808.5 | 91d0775 | 95 | 174.1 | 320.0 | 372 | 19.8 | 5323 | 80 | 1246 | 384 | 0 | 0 |
+| 701.78 | acff39f | 86 | 200.6 | 350.0 | 466 | 0 | 4892 | 110 | 1246 | 405 | 6 | 3 |
+| 701.78 | 1485cf4 | 72 | 213.2 | 406.7 | 475 | 9.0 | 4917 | 104 | 1245 | 415 | 6 | 3 |
+| 701.78 | 91d0775 | 84 | 201.5 | 349.8 | 443 | 8.9 | 4428 | 89 | 1245 | 383 | 0 | 0 |
+| 60 | acff39f | 85 | 192.6 | 322.2 | 632 | 4.0 | 3259 | 117 | 1258 | 443 | 0 | 0 |
+| 60 | 1485cf4 | 85 | 197.3 | 341.0 | 634 | 4.0 | 3238 | 122 | 1258 | 437 | 0 | 0 |
+| 60 | 91d0775 | 85 | 203.3 | 331.6 | 626 | 4.0 | 3173 | 115 | 1258 | 462 | 0 | 0 |
+
+Phase 4 draws fell from 378 to 372, still 35 above acff39f. CPU median rose 2 ms versus the previous bundle and peak buffers rose 9 MB. The samples do not establish a frame-rate improvement. Nearby trees accounted for 3.87 million of 5.32 million submitted triangles, concrete and steel for about 32,000. Profile vegetation and repeated passes on the RTX 5060 first. The 144 Hz target needs 6.94 ms per frame and remains unverified. The accompanying performance-plan.md details options for WebGPU, Rust/Wasm and a custom renderer.
