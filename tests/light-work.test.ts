@@ -101,3 +101,22 @@ describe('shared lighting shaders', () => {
     expect(fragment(new PBRMaterial('carriageway-lines', scene)).CUSTOM_FRAGMENT_MAIN_BEGIN).toContain('slRetro=.35;');
   });
 });
+
+it('scatters the incident lamp colour only within its beam and reach (G15)', () => {
+  const light = SceneLight.of(fixture());
+  light.setLamps([{ kind: 'head', x: 0, y: 1, z: 0, dx: 0, dy: 0, dz: 1,
+    range: 20, inner: .12, outer: 1.12, colour: [10, 5, 0] }]);
+  const sample = (z: number) => {
+    const rgb = new Float32Array(3);
+    light.scatterAt(0, 1, z, rgb, 0);
+    return Array.from(rgb);
+  };
+  const lit = sample(4);
+  expect(lit[0]).toBeGreaterThan(0);
+  expect(lit[0]).toBeCloseTo(2 * lit[1]!);
+  expect(lit[2]).toBe(0);
+  expect(sample(-4)).toEqual([0, 0, 0]);
+  expect(sample(21)).toEqual([0, 0, 0]);
+  light.setLamps([]);
+  expect(sample(4)).toEqual([0, 0, 0]);
+});

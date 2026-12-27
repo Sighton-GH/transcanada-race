@@ -180,6 +180,15 @@ describe('atmosphere on the renderer scene', () => {
     fixtures.push({ scene, engine, atmosphere });
     return { scene, atmosphere };
   }
+  it('keeps shadow fill on an overcast night across quality levels (G13)', () => {
+    for (const quality of [QUALITY.Low, QUALITY.High, QUALITY.Extreme]) {
+      const { atmosphere } = fixture();
+      atmosphere.setQuality(quality);
+      atmosphere.update({ sun: sunAt(-25), overcast: 1, fog: 0, rain: 1, timeS: 0, season: 'summer' });
+      expect(atmosphere.skyLight[1]).toBeGreaterThan(.004);
+      expect(atmosphere.skyLight[1]).toBeLessThan(.012);
+    }
+  });
   it('keeps unlit surfaces dark under clear and rainy midnight skies (G13, G23)', () => {
     const { atmosphere } = fixture();
     for (const overcast of [0, 1]) {

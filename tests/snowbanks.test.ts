@@ -41,3 +41,16 @@ it('reuses a single rebased mesh and hides it on thaw or tile removal',()=>{
     expect(mesh.isEnabled()).toBe(false);
   }finally{scene.dispose();engine.dispose();}
 });
+
+it('buries both ends of each two-row bank without losing the crest (G23)',()=>{
+  for(const detail of [1,3,5]){
+    const {positions}=bankGeometry(tiles,500000,0,1,detail);
+    let height=0;
+    for(let i=0;i<positions.length;i+=3){
+      const y=positions[i+1]!,z=positions[i+2]!;
+      if(z%6===0)expect(y).toBeLessThan(0);
+      height=Math.max(height,y);
+    }
+    expect(height).toBeGreaterThan(.5);
+  }
+});
