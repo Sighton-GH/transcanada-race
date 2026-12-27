@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 import { inlandWater, clearStructures } from './inland-water';
 import {pruneRoads} from '../world/road-cache';
 import {settleVerges} from '../world/verge-clearance';
@@ -59,9 +60,9 @@ export type { PilotSection } from './race-section-tiles';
 type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'planStreamedRoadMarkings' | 'prepareStreamedRoadMarkings' | 'stageStreamedSurface'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
-const PREPARATION_SLICE_MS = 20;
+const PREPARATION_SLICE_MS = trials.upload==='a'?1.35:20;
 /** Time one frame gives to creating the colliders and buffers of a tile that is ready. */
-const STAGING_SLICE_MS = 4;
+const STAGING_SLICE_MS = trials.upload==='a'?1.35:4;
 /** A package that runs on past the next section's start keeps this much road past the join (half a 12 m mesh row). */
 const JOIN_OVERLAP_M = 6;
 /** Runtime earthworks for the estimated source corridor (see corridor-grading.ts). */
