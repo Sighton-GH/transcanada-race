@@ -102,7 +102,7 @@ export function layDown(collider:Collider,tree:SolidTrunk,f:Fall,origin:Readonly
 }
 
 import RAPIER,{type World} from '@dimforge/rapier3d-compat';
-const joints=new WeakMap<Fall,{root:RigidBody;beam:RigidBody}>();
+const joints=new WeakMap<Fall,{root:RigidBody;beam:RigidBody;axis:Vec3}>();
 export function unpin(world:World,f?:Fall){
  if(!f)return;
  const pair=joints.get(f);
@@ -117,7 +117,7 @@ export function hingeAxis(dx:number,dz:number){
  * shifts through the world's body iterator. Contacts determine where it stops. */
 export function swing(world:World,origin:Readonly<Vec3>,tree:SolidTrunk,f:Fall,dt:number){
  let pair=joints.get(f);
- const axis=hingeAxis(f.dx,f.dz);
+ const axis=pair?.axis??hingeAxis(f.dx,f.dz);
  if(!pair){
   const r=tree.radiusM,h=(tree.fullHeightM??tree.heightM)*(postBends.has(tree)?.5:.38);
   const x=tree.x-origin.x,y=tree.y+r-origin.y,z=tree.z-origin.z;
@@ -133,7 +133,7 @@ export function swing(world:World,origin:Readonly<Vec3>,tree:SolidTrunk,f:Fall,d
   world.createImpulseJoint(joint,root,beam,true);
   const rate=angular.get(f)??.76;
   beam.setAngvel({x:axis.x*rate,y:0,z:axis.z*rate},true);
-  joints.set(f,pair={root,beam});
+  joints.set(f,pair={root,beam,axis});
  }
  const q=pair.beam.rotation(),w=pair.beam.angvel();
  const angle=Math.atan2(2*q.w*(q.x*axis.x+q.z*axis.z),1-2*(q.x*q.x+q.z*q.z));

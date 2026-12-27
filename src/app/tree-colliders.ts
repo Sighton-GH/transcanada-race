@@ -242,7 +242,7 @@ export class TreeColliderField {
   }
   advance(dt:number,ground?:Parameters<typeof restingAngle>[2],sweep?:(t:SolidTrunk,f:Fall)=>void){
     for(const [tree,f] of this.down){
-      if(trials.props==='c'&&(this.active.has(tree)||this.broken.has(tree))){
+      if(trials.props==='c'&&this.active.has(tree)){
         swing(this.world,this.origin,tree,f,dt);
         postBends.get(tree)?.(f);
         continue;
