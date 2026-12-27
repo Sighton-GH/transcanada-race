@@ -21,6 +21,7 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
   refine(tile,6,(x,z,len,slope,ax,az,bx,bz)=>{
     const d=near(x,z).beyond;
     if(d>60+len/2||d< -len/2)return 0;
+    if(mode==="b")return len>Math.max(1,(2+d*.14)/(1+Math.min(2,slope*2)))?.5:0;
     if(mode==='a'){
       const l=near(ax,az).beyond,r=near(bx,bz).beyond;
       for(const edge of [5.8,2.7,3.8,1.2,12,24,42,60]){
