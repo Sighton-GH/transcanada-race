@@ -392,7 +392,7 @@ export class WorldActorManager {
     for(const actor of [...state.ground]) {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
       if(trials.rescue==='a'&&actor.crew){
-        const {time,station,slot}=actor.crew,age=state.elapsedS-time;
+        const {time,slot}=actor.crew,age=state.elapsedS-time;
         const job=state.ground.find(t=>t.id===actor.crew?.job);
         if(actor.vehicle.destroyed){
           if(job?.incident)job.incident.sent&=~(1<<slot);
@@ -440,7 +440,7 @@ export class WorldActorManager {
         const space=clearance(offset,actor.direction,def.widthM,def.lengthM,v.heading-road.heading,centre);
         const hooked=state.ground.some(a=>a.crew?.hooked&&a.crew.job===actor.id);
         actor.emergencyLights=true;
-        incident.clear=space>=0&&Math.hypot(v.speedMps,v.lateralSpeedMps)<1&&(hooked||!!incident.anchor||age>22);
+        incident.clear=!incident.recovery?.work&&space>=0&&Math.hypot(v.speedMps,v.lateralSpeedMps)<1&&(hooked||!!incident.anchor||age>22);
         if(incident.clear){
           actor.targetSpeedMps=0;
           if(separation>this.options.visibleRadiusM){
@@ -448,7 +448,7 @@ export class WorldActorManager {
           }
           continue;
         }
-        // A blocked approach triggers another recovery method, never deletion.
+        // Blocked road access triggers a winch, then protected on-site salvage.
         if(age>(hooked?85:55)||incident.anchor||incident.recovery){
           const work=recoveryStep(incident,space,VEHICLE_FIXED_DT);
           if(work>0){
