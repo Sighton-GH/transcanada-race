@@ -44,6 +44,21 @@ def request(box,endpoint):
     return data['elements']
 
 
+def restored(path):
+    if not path.is_file():
+        return None
+    try:
+        rows=json.loads(path.read_text())
+        if isinstance(rows,list) and all(isinstance(row,list) and len(row)==5
+                and isinstance(row[0],str) and all(isinstance(v,(int,float)) and math.isfinite(v)
+                for v in row[1:]) for row in rows):
+            return rows
+    except (OSError,ValueError):
+        pass
+    print('Rebuilding incomplete cache',path.name,flush=True)
+    return None
+
+
 def section(leg,endpoint,cache):
     root=Path(leg.get('world','.'))
     origin=leg.get('origin') or json.loads(next(root.glob('terrain-*.json')).read_text())['origin']
@@ -62,7 +77,8 @@ def section(leg,endpoint,cache):
     out=set()
     for key,points in tiles.items():
         name=cache/(leg['id']+'-'+str(key)+'.json')
-        if not name.exists():
+        rows=restored(name)
+        if rows is None:
             y=[p['lat'] for p in points];x=[p['lon'] for p in points]
             box=leg.get('boxes',{}).get(key) or ','.join(f'{n:.5f}' for n in (min(y)-.004,min(x)-.006,max(y)+.004,max(x)+.006))
             rows=[]
@@ -94,7 +110,7 @@ def section(leg,endpoint,cache):
             temp=name.with_suffix('.tmp')
             temp.write_text(json.dumps(rows))
             temp.replace(name)
-        out.update(map(tuple,json.loads(name.read_text())))
+        out.update(map(tuple,rows))
     return sorted(out)
 
 
@@ -112,12 +128,13 @@ if __name__=='__main__':
     sites={}
     for leg in legs:
         checkpoint=cache/(leg['id']+'.section')
-        if not args.offline and checkpoint.exists():
-            sites[leg['routeId']]=json.loads(checkpoint.read_text())
+        previous=restored(checkpoint)
+        if not args.offline and previous is not None:
+            sites[leg['routeId']]=previous
             print(leg['id'],'restored',flush=True)
             continue
         rows=sorted({tuple(row) for f in cache.glob(leg['id']+'-*.json') if f.stem.rsplit('-',1)[0]==leg['id']
-                     for row in json.loads(f.read_text())}) if args.offline else section(leg,args.endpoint,cache)
+                     for row in (restored(f) or [])}) if args.offline else section(leg,args.endpoint,cache)
         sites[leg['routeId']]=rows
         if not args.offline:
             tmp=checkpoint.with_suffix('.pending')
