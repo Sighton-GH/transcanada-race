@@ -657,7 +657,7 @@ export class PhysicsWorld {
     if (!agent) {
       const point = { ...state.position, y: state.position.y - def.cogHeightM };
       const depth = onDeck || tunnel ? 0 : this.water.depth(point);
-      this.submerged = depth > (this.submerged ? .45 : .65) ? this.submerged + dt : 0;
+      this.submerged = depth > (this.submerged ? .18 : .65) ? this.submerged + dt : 0;
       const speed = Math.hypot(velocity.x, velocity.z);
       this.splash = depth > 0 && !this.wet && speed > 1 ? { position: point, depthM: depth, speedMps: speed } : null;
       this.wet = depth > 0;
