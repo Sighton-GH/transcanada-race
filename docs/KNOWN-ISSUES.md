@@ -31,6 +31,18 @@ crossings and the shared structure schedule before extending that pilot.
 The highway audit checks stable lane runs and the pilot against the stored
 extract. It cannot certify real-world elevation or newer construction.
 
+Three corners at side-road mouths reach into the last metre of the mouth: the
+highway's edge stands up to 33 cm over steep ones at km 226.5 and 540.5, and a bridge
+rail ends 1.35 m beside the lane at km 396.1. Two were there before the line
+moved. The clearance check looks at every metre and can step over them.
+
+## Structures on the mapped line (G03)
+
+The seven structure builders read the mapped line (`scripts/hwy1/corrected-route.mjs`).
+The kilometres in `plans/highway-structures/` are those of the older line, up to
+186 m off. The wildlife crossings near km 902.7 and 907.6 are earth decks over
+both roads, without the arched portals of the other four.
+
 ## Golden eastbound alignment (G02, G03)
 
 The loaded line changes at km 806.286–822.733. Deck heights and ground shaping are modelled. The opposing carriageway is still mirrored. The Yoho approach continues the correction to km 829.65. Its existing elevation profile is modelled. Full-route visual, save, driving and release checks remain open.
@@ -365,8 +377,7 @@ hardware, and drive into a pier and an abutment. Still open:
 - Sign posts and pedestals are rigid. Nothing breaks away.
 - Fuel-station forecourts and pump islands are not solid. You drive over
   them on the terrain.
-- Light poles and open-sided snow sheds are not modelled. Roadside
-  buildings stand from Horseshoe Bay into the Fraser Canyon only (docs/OSM-ROADSIDE.md).
+- Buildings stand from Horseshoe Bay into the Fraser Canyon only (docs/OSM-ROADSIDE.md).
 - The 7.9 km dev excerpt (legacy surfaces) has no bridge structure at all.
   The production build does not use it.
 
@@ -597,8 +608,8 @@ Since 22 December 2026 they are part of the one race stage (RACE-ROUTE.md), with
 checkpoints and fuel stops; still no story chapter. Ramps and crossroads are the mapped ones (MAPPED-ROADS-AND-LAND.md). Buildings and mapped land use
 come from OpenStreetMap (docs/OSM-ROADSIDE.md); coverage is thin past Salmon Arm (811 buildings to Banff), and about half of the OpenStreetMap buildings use a default height. The NRN edition predates recent
 four-laning at Chase, around Revelstoke and in Kicking Horse Canyon. The Golden eastbound correction below km 822.733 replaces the Phase 4 line. The opposite carriageway is still mirrored.
-Snowsheds at Rogers Pass are drawn as tunnels (closed on both sides), not as open-sided
-sheds. Tree line, snow line, river widths and lake levels are modelled; lakes beside nearly
+The eight snow sheds of Rogers Pass are open on the valley side. Which side is open was seen on one
+of them only; the other seven follow the slope of the terrain. Tree line, snow line, river widths and lake levels are modelled; lakes beside nearly
 level road (much of the Shuswap shore) have no water surface. The five new tree cards were
 not seen in a browser (no WebGL or canvas in the cloud session); only the headless drives
 and unit tests checked these sections. Far terrain makes each tile about 35% larger
