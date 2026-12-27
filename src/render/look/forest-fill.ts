@@ -9,7 +9,8 @@
 import {profileKeyAt} from '../../world/roadside-vegetation';
 import {forestMix,FOREST_HEIGHT_M,FOREST_SPECIES,habitOf,pickFrom,type ForestMix} from '../../world/forest-mix';
 import type {VegetationProfile} from '../../world/vegetation-spec';
-import {placeTree,type TilePlanting} from '../roadside-trees';
+import {placeTree,vergeEdgeM,type TilePlanting} from '../roadside-trees';
+import {landBetween} from '../../world/medians';
 
 /** Numbers a tree: x, y (ground), z in the route's frame, height in metres, and species plus a random share (0..1) of the tree's own. */
 export const FILL_STRIDE=5;
@@ -68,6 +69,9 @@ export function fillTileForest(options:FillOptions):Float32Array{
   };
   const share=CELL_M/1000;
   if(c.forest){plant(Math.round(FILL_PER_KM.front*c.forest*share),FILL_FROM_M,FRONT_TO_M,1,h=>h!=='shrub',c.wet?.18:.24,.62);plant(Math.round(FILL_PER_KM.forest*c.forest*share),FRONT_TO_M,FILL_TO_M,1.1,h=>h!=='shrub',c.wet?.2:.28,1.35);plant(Math.round(FILL_PER_KM.brush*c.forest*share),0,38,1.1,h=>h!=='dead',.3,1,true);}
+  // Where the two directions are two roads, the forest stands between them too.
+  const between=side<0&&c.forest?landBetween(route,middle,road.width):undefined;
+  if(between&&between[1]-between[0]>12){const edge=vergeEdgeM(route,middle,road.width,-1),wide=between[1]-between[0];plant(Math.round(FILL_PER_KM.front*c.forest*share*wide/(FRONT_TO_M-FILL_FROM_M)),between[0]+4-edge,between[1]-4-edge,1,h=>h!=='shrub',c.wet?.18:.24,.62);}
   if(c.sage)plant(Math.round(FILL_PER_KM.sage*c.sage*share),0,BRUSH_TO_M,1.35,h=>h==='shrub',.33,1);
  }
  const list=order.map((u,i)=>[u,i] as const).sort((a,b)=>a[0]-b[0]),sorted=new Float32Array(out.length);

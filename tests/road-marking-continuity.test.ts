@@ -18,6 +18,7 @@ import { MarkingDrape } from '../src/render/marking-drape';
 import { breakEdgeLines } from '../src/render/interchange-markings';
 import { edgeLineBreaks } from '../src/world/interchanges';
 import { carriagewayMarkingLines, LANE_DASH_M, LANE_DASH_PERIOD_M, MARKING_LIFT_M, tileMarkingSamples, tileMarkingSurround, type MarkingLine } from '../src/render/road-markings';
+import { westboundProfile } from '../src/world/westbound';
 import { medianAt } from '../src/world/medians';
 import { loadWorld } from '../src/world/load-world';
 import { buildRoadGeometry } from '../src/world/road-surface';
@@ -59,7 +60,7 @@ beforeAll(async () => {
       // The same call world.ts makes for each installed road tile: the highway's paint drapes
       // on the highway's own pavement (paintSurface), not on interchange ramps or crossroads.
       const own = mesh.overlays?.paintSurface ?? mesh;
-      const lines = breakEdgeLines(carriagewayMarkingLines(tileMarkingSamples(samples, interval, at), chainage => route.hasOppositeCarriageway(chainage), new MarkingDrape([own]), tileMarkingSurround(samples, interval, at), chainage => medianAt(route.id, chainage).gapM), mesh.overlays?.edgeBreaks ?? []);
+      const lines = breakEdgeLines(carriagewayMarkingLines(tileMarkingSamples(samples, interval, at), chainage => route.hasOppositeCarriageway(chainage), new MarkingDrape([own]), tileMarkingSurround(samples, interval, at), chainage => medianAt(route.id, chainage).gapM, undefined, undefined, chainage => westboundProfile(route.id, chainage)), mesh.overlays?.edgeBreaks ?? []);
       tiles.push({ id, interval, anchor: at, pavement: new SurfaceSampler([own], 16), lines });
       return () => {};
     },
@@ -148,7 +149,10 @@ describe('Hope route road markings, every streamed tile', () => {
       for (let i = 1; i < line.rows.length; i++) {
         const a = line.rows[i - 1]!, b = line.rows[i]!;
         assert(b.v > a.v, 'Paint rows must advance');
-        assert(Math.hypot(b.left[0] - a.left[0], b.left[2] - a.left[2]) < 12.5, 'Paint row gap must be below 12.5 m');
+        // Twelve metres of our road and what rounding adds; round the outside of a bend the other direction's own road runs further.
+        const gap = Math.hypot(b.left[0] - a.left[0], b.left[2] - a.left[2]); let most = 12.5;
+        if (gap >= most && line.mirrored) { const p = world(tile, a.left), here = route.project(p.x, p.z, a.v, 200), turn = Math.abs(route.sample(b.v + 12).heading - route.sample(a.v - 12).heading); most += Math.abs(here.lateral) * Math.min(turn, .1); }
+        assert(gap < most, `Paint row gap of ${gap.toFixed(2)} m must be below ${most.toFixed(2)} m`);
       }
       const list = pieces.get(key(line)) ?? [];
       list.push({ from: Math.max(0, first.v), to: last.v, start: centre(first), end: centre(last), tile });

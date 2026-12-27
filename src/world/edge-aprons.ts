@@ -29,8 +29,9 @@ function tooSteep(a: Corner, b: Corner, c: Corner): boolean {
 /** How high above an edge the top of a wall beside it may stand. */
 const WALL_TOP_M = [.3, 1.8] as const;
 
-/** Slopes for the open edges of the pavement and of the ground itself, down to what lies beside them. No car leaves the road over one of the `walls`, and a slope there would come out through it. */
-export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurface, walls: readonly ApronSurface[] = []): ApronSurface {
+/** Slopes for the open edges of the pavement and of the ground itself, down to what lies beside them. No car leaves the road over one of the `walls`, and a slope there would come out through it.
+ * `goesOn`: whether the road runs on past a point, on the next tile; a slope there would lie under its pavement. */
+export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurface, walls: readonly ApronSurface[] = [], goesOn?: (x: number, z: number) => boolean): ApronSurface {
   const sheets = [...pavement, ground];
   const corners: Corner[] = [], byPlace = new Map<string | number, number>();
   // Link incident edges by their lower vertex. A short adjacency list avoids
@@ -72,6 +73,7 @@ export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurfa
     const a = start[i]!, b = end[i]!, inside = corners[face[i]!]!, inX = inside.x, inZ = inside.z;
     const p = corners[a]!, q = corners[b]!, dx = q.x - p.x, dz = q.z - p.z, long = Math.hypot(dx, dz); if (long < .02) continue;
     const s = (inX - p.x) * dz - (inZ - p.z) * dx > 0 ? -1 : 1, ox = s * dz / long, oz = -s * dx / long;
+    if (goesOn?.((p.x + q.x) / 2 + ox * LOOK_M, (p.z + q.z) / 2 + oz * LOOK_M)) continue;
     edges.push({ a, b, ox, oz }); for (const c of [p, q]) { c.ox += ox; c.oz += oz; }
   }
   const all = new SurfaceSampler(sheets, 16), paved = new SurfaceSampler(pavement, 16);

@@ -363,7 +363,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   mark?.('highway-structures:end');
   yield;
   const berth = tile.startChainage === 0 ? ferryBasin(route, anchor, terrain.mesh.positions) : undefined;
-  addAprons([road, shoulder], terrain, interchangeStructure ? [interchangeStructure] : []);
+  addAprons([road, shoulder], terrain, interchangeStructure ? [interchangeStructure] : [], runsOn(route, anchor, interval));
   mark?.('aprons:end');
   yield;
   // Bridge concrete (main-line decks, piers and abutments; interchange decks, piers and
@@ -503,9 +503,17 @@ function compactSurface(surface: { positions: Float32Array; indices: Uint32Array
   return { positions: Float32Array.from(points), indices: next, uvs: texture };
 }
 
+/** Whether a point just past a tile's end lies on our own pavement, which the next tile carries on. */
+function runsOn(route: WorldRoute, anchor: Readonly<{ x: number; z: number }>, [from, to]: readonly [number, number]): (x: number, z: number) => boolean {
+  const ends = [from, to].filter(s => s > 1 && s < route.length - 1).map(s => { const p = route.sample(s); return { s, p, sin: Math.sin(p.heading), cos: Math.cos(p.heading), half: p.width / 2 + 1 }; });
+  return (x, z) => ends.some(({ p, sin, cos, half, s }) => {
+    const dx = x + anchor.x - p.x, dz = z + anchor.z - p.z, along = (dx * sin + dz * cos) * (s === to ? 1 : -1);
+    return along > 0 && along < 1.5 && Math.abs(dx * cos - dz * sin) < half;
+  });
+}
 /** Slopes the ground up to every open edge that is left beside the pavement (src/world/edge-aprons.ts). */
-function addAprons(sheets: readonly PilotSurfaceLease[], terrain: PilotSurfaceLease, walls: Parameters<typeof edgeAprons>[2]): void {
-  const aprons = edgeAprons(sheets.map(lease => lease.mesh), terrain.mesh, walls); if (!aprons.indices.length) return;
+function addAprons(sheets: readonly PilotSurfaceLease[], terrain: PilotSurfaceLease, walls: Parameters<typeof edgeAprons>[2], goesOn: Parameters<typeof edgeAprons>[3]): void {
+  const aprons = edgeAprons(sheets.map(lease => lease.mesh), terrain.mesh, walls, goesOn); if (!aprons.indices.length) return;
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), uvs: number[] = [];
   for (let i = 0; i < aprons.positions.length; i += 3) uvs.push(...uvAt(aprons.positions[i]!, aprons.positions[i + 2]!));
   let joined = joinSurfaces({ positions: terrain.mesh.positions, indices: Uint32Array.from(terrain.mesh.indices), uvs: terrain.uvs }, { ...aprons, uvs });

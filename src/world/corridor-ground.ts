@@ -22,7 +22,7 @@
 import { openingSection, UNDIVIDED_VERGE_M } from './carriageway';
 import { oppositeAt } from './medians';
 import { corridorRow, routeUndivided, sectionShare, type CorridorRow, type CorridorRowInput, DECK_DEPTH_M as BRIDGE_DECK_M } from './corridor-grading';
-import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, GroundBodies, SUPPORT } from './ground-bodies';
+import { BOX, CAP, COVER, DECK, type EdgePair, FLAT_END, FLAT_START, LEVEL, GroundBodies, SUPPORT } from './ground-bodies';
 import { ABUTMENT_FILL_M, crossroadCentreY, CROSSROAD_CROWN, interchangePlans, rampPoint, rampRow, SHOULDER_SURFACE_RISE_M, type Vec } from './interchanges';
 import { approachSurface, coveredSpans, overpassApproaches, overpassPlans, OVERPASS_EDGE_M, type OverpassApproach, twinPortalBoxes, twinTunnelCover } from './highway-structures';
 import { linkGroundChains } from './road-link-meshes';
@@ -149,7 +149,7 @@ function addHighway(bodies: GroundBodies, rows: readonly CorridorRow[], anchor: 
     const at = (d: number, y: number): Vec => [row.left[0] + row.outLeft[0] * d + anchor.x, y + anchor.y, row.left[2] + row.outLeft[1] * d + anchor.z], o = row.opposite;
     const right: Vec = [row.right[0] + anchor.x, row.right[1] + anchor.y, row.right[2] + anchor.z];
     // At different levels the plane joining the two outside verges can
-    // rise through the lower deck. Cap each pavement at its own grade.
+    // rise through the lower deck. Each pavement has the ground under it at its own grade.
     const split = o && (o.apart || Math.abs(o.innerY - row.left[1]) > .001)
       ? { east: pair(at(0, row.left[1]), right), west: pair(at(o.edge, o.edgeY), at(o.verge, o.innerY - .02)) } : {};
     sections.push({ ...split, s: next, bridge: row.bridge, apart: !!o?.apart, edges: pair(o ? at(o.edge, o.edgeY) : at(0, row.left[1]), right),
@@ -182,8 +182,9 @@ function addHighway(bodies: GroundBodies, rows: readonly CorridorRow[], anchor: 
       chain.push(p1);
     }
     if (a.east && b.east && a.west && b.west && !a.bridge && !b.bridge && kindAt((a.s + b.s) / 2) === 'road') {
-      bodies.chain([a.east, b.east], CAP | FLAT_START | FLAT_END);
-      bodies.chain([a.west, b.west], CAP | FLAT_START | FLAT_END);
+      // The ground's own edge can lie a little past the first and last section.
+      const flat = (i > 1 ? FLAT_START : 0) | (i < sections.length - 1 ? FLAT_END : 0);
+      for (const [p, q] of [[a.east, b.east], [a.west, b.west]] as const) bodies.chain([p, q], SUPPORT | CAP | LEVEL | flat, .02);
     }
     if (a.median && b.median && !a.bridge && !b.bridge && kindAt((a.s + b.s) / 2) === 'road') bodies.chain([a.median, b.median], SUPPORT | CAP | FLAT_START | FLAT_END, Math.min(a.sag, b.sag) + .02);
   }

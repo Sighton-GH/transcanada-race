@@ -22,6 +22,8 @@ export const FLAT_START = 16;
 export const FLAT_END = 32;
 /** A tunnel portal's box: the hillside meets it at the top of its walls. */
 export const BOX = 64;
+/** One of two directions at different levels: no cell under its pavement reaches up to the other one's ground (the median between is a surface of its own). */
+export const LEVEL = 128;
 
 /** Depth of the formation below the pavement. */
 export const FORMATION_M = .35;
@@ -121,7 +123,7 @@ export class GroundBodies {
       if (flags & DECK) { const c = y + Math.max(0, d - 2); r.cap = Math.min(r.cap, c); if (d <= 1) r.hardCap = Math.min(r.hardCap, c); continue; }
       if (flags & COVER) { if (over <= 0 && d <= 3) r.cover = Math.max(r.cover, y); r.support = Math.max(r.support, y - Math.max(0, d - .5) / 1.5); continue; }
       const formation = y - FORMATION_M;
-      if (flags & CAP) { r.cap = Math.min(r.cap, formation + cutRise(d)); r.low = Math.min(r.low, formation + wallRise(d)); }
+      if (flags & CAP) { r.cap = Math.min(r.cap, formation + cutRise(d)); r.low = Math.min(r.low, formation + (flags & LEVEL ? Math.max(0, d - BENCH_M) * 1.2 : wallRise(d))); }
       if (flags & SUPPORT) {
         // The end of an embankment (at a bridge) falls at 1:1.5 toward the span, and round its corners in a cone from the one slope to the other.
         const side = fillFall(d), front = over > 0 ? over / (over + Math.max(0, beside)) : 0;

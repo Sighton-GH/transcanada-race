@@ -28,6 +28,7 @@ import { overpassPlans } from './highway-structures';
 import { linkCrossingsOver, linkNoses } from './road-links';
 import { signPlaces, type SignPlace } from './road-places';
 import { medianAt, oppositeAt } from './medians';
+import { westboundProfile } from './westbound';
 import type { SurveyedSign } from './surveyed-signs';
 
 export interface RouteShield { network: 'tch' | 'bc'; number: string; direction?: 'N' | 'S' | 'E' | 'W' }
@@ -307,8 +308,9 @@ export function section(route: WorldRoute, s: number) {
   }
   const c = crossSection(width);
   if (!route.hasOppositeCarriageway(s)) return { divided: true, right: c.pavedRightM, left: c.pavedLeftM, laneLeft: c.leftEdgeM, laneRight: c.rightEdgeM, theirLeft: c.leftEdgeM, theirRight: c.leftEdgeM, median: { centre: c.pavedLeftM - .9, gap: 1.1 }, lanes: c.lanes };
-  const o = oppositeAt(route, s, width);
-  return { divided: true, right: c.pavedRightM, left: o.pavedOuterM, laneLeft: c.leftEdgeM, laneRight: c.rightEdgeM, theirLeft: o.centreM - c.rightEdgeM, theirRight: o.centreM - c.leftEdgeM,
+  // The other direction's own road can have more or fewer lanes than ours beside it.
+  const o = oppositeAt(route, s, width), t = crossSection(westboundProfile(route.id, s, width)?.width ?? width);
+  return { divided: true, right: c.pavedRightM, left: o.pavedOuterM, laneLeft: c.leftEdgeM, laneRight: c.rightEdgeM, theirLeft: o.centreM - t.rightEdgeM, theirRight: o.centreM - t.leftEdgeM,
     median: { centre: (c.pavedLeftM + o.pavedInnerM) / 2, gap: medianAt(route.id, s).gapM }, lanes: c.lanes };
 }
 

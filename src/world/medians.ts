@@ -7,7 +7,7 @@
  * changes it gradually over `medianTaperM` beyond each end, where the next section does not
  * touch it, so the other direction's carriageway eases out and back in instead of stepping.
  */
-import { BARRIER_MEDIAN_GAP_M, oppositeCarriageway, type OppositeCarriageway } from './carriageway';
+import { BARRIER_MEDIAN_GAP_M, crossSection, oppositeCarriageway, type OppositeCarriageway } from './carriageway';
 import type { MedianSection, MedianSectionKind, RoadsideSection } from './corridor-spec';
 import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
 import { westboundProfile, widestWestboundGap } from './westbound';
@@ -79,6 +79,17 @@ export function medianAt(routeId: string, chainage: number): MedianProfile {
     return { gapM, kind, barrier, swaleDepthM: Math.min(MAX_SWALE_DEPTH_M, (gapM / 2 - .3) * SWALE_SLOPE) };
   }
   return at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, at.chainage) : DEFAULT;
+}
+/** From this median width (verge to verge) on, the two directions are two roads with natural land between them. */
+export const APART_M = 36;
+/** The land between two such roads, as distances to the left of ours, from six metres off the one's verge to six metres off the other's. */
+export function landBetween(route: { readonly id: string; hasOppositeCarriageway(chainage: number): boolean }, chainage: number, widthM: number): readonly [number, number] | undefined {
+  const west = route.hasOppositeCarriageway(chainage) ? westboundProfile(route.id, chainage, widthM) : undefined;
+  return west && west.gapM > APART_M ? [6 - crossSection(widthM).vergeLeftM, -west.pavedInnerM - 6] : undefined;
+}
+/** The median's width as the game drew it before the other direction had its own mapped road: for old saves and replays. */
+export function mirroredMedianGap(routeId: string, chainage: number): number {
+  return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, chainage).gapM : BARRIER_MEDIAN_GAP_M;
 }
 export function maximumMedianGap(routeId: string): number {
   const ids = sectionRouteIds(routeId);

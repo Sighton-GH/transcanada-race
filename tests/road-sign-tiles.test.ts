@@ -68,7 +68,8 @@ it('installs sign faces and solid sign metal on real tiles, off the pavement', {
     // Posts and poles: their feet are off the road and shoulder pavement (gore signs stand in the painted gore).
     const pavement = (['road', 'shoulder'] as const).map(k => new SurfaceSampler([e[k]!], 32)), a = e.anchor!;
     const goreIds = new Set(expected.filter(s => s.art.kind === 'exit-gore').map(s => s.id));
-    const gores = expected.filter(s => goreIds.has(s.id)).map(s => route.sample(s.chainage));
+    // Where they stand themselves: one of the other direction can be a whole median away from our road.
+    const gores = expected.filter(s => goreIds.has(s.id)).map(s => { const p = route.sample(s.chainage); return { x: p.x + Math.cos(p.heading) * s.lateral, z: p.z - Math.sin(p.heading) * s.lateral }; });
     let feet = 0;
     const bad: unknown[] = [];
     for (let v = 0; v < metal.positions.length / 3; v++) {
@@ -76,7 +77,7 @@ it('installs sign faces and solid sign metal on real tiles, off the pavement', {
       const ground = new SurfaceSampler([e.terrain!], 32).sample(x, z)?.height;
       if (ground === undefined || y > ground + .1) continue; // only feet, below the ground
       feet++;
-      if (gores.some(g => Math.hypot(g.x - (x + a.x), g.z - (z + a.z)) < 40)) continue;
+      if (gores.some(g => Math.hypot(g.x - (x + a.x), g.z - (z + a.z)) < 3)) continue;
       for (const p of pavement) { const hit = p.sample(x, z); if (hit && hit.height > y - 1 && hit.height < y + 3) bad.push({ tile: tile.id, x: x + a.x, z: z + a.z }); }
     }
     expect(feet).toBeGreaterThan(0);

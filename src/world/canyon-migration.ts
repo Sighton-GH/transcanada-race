@@ -1,5 +1,6 @@
 import { carriagewayLayout, oppositeCarriageway } from './carriageway';
 import { levelAcross } from './race-vertical';
+import { mirroredMedianGap } from './medians';
 import { westboundAt, westboundProfile } from './westbound';
 import type { WorldGroundActor } from '../ai/world-actors';
 import { alignments } from './generated/alignments';
@@ -46,10 +47,11 @@ function move(
   const s = player ? local : projected.chainage;
   const a = old.sample(s), west = nearWest && westboundAt(route, section.offsetM + s);
   let b = route.sample(section.offsetM + s);
+  const before = oppositeCarriageway(a.width, mirroredMedianGap(section.route.id, s));
   // Saved actors have a direction. Replays have only a pose, so use the old
   // median to identify the oncoming cars. Preserve lean and distance off lane.
-  if (west && traffic && (traffic === 'replay' ? projected.lateral < oppositeCarriageway(a.width).pavedInnerM : traffic.direction < 0)) {
-    const before = oppositeCarriageway(a.width), after = oppositeCarriageway(west.width);
+  if (west && traffic && (traffic === 'replay' ? projected.lateral < before.pavedInnerM : traffic.direction < 0)) {
+    const after = oppositeCarriageway(west.width);
     const lane = before.centreM - carriagewayLayout(a.width).laneCentresM[0]!;
     const slow = carriagewayLayout(west.width).laneCentresM[0]!;
     a.x += Math.cos(a.heading) * lane;

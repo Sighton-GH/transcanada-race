@@ -1,10 +1,25 @@
-# A westbound road for the Bow Valley, km 882–935
+# A westbound road of its own, Vancouver to Banff
 
 G02 and G03. The race still measures progress along the eastbound line.
-One station can now have two positions, two widths, two tangents and two
+One station can have two positions, two widths, two tangents and two
 road heights. The westbound sample faces increasing station, so a vehicle
 heading west faces its tangent plus π. No race checkpoint, joined section
 offset, save field or replay timestamp moves.
+
+It began as a pilot at km 882–935. It now covers nearly every divided
+kilometre that OpenStreetMap draws as two one-way roads: 24 stretches,
+394 km of the 405 km where the game's road is divided.
+
+## Where the road is still mirrored
+
+Nothing is invented where the map has no second road, so these keep the
+mirrored carriageway:
+
+- km 0–2 at Horseshoe Bay (the start keeps its checked geometry) and past
+  km 169.6 at Hope (the race leaves on the exit to Water Avenue)
+- 1.6 km of the divided stretch before Kamloops, where the map is broken up
+- divided stretches shorter than 500 m, and the first 100 m where a two-way
+  road opens into a divided one
 
 ## How to reproduce it
 
@@ -17,31 +32,36 @@ npm run road-links:build
 npx vitest run tests/westbound.test.ts tests/traffic-westbound.test.ts
 ```
 
-The first command uses the checked-in Golden–Banff package, joined leg
-offset and [mapped roads extract](DATA-PROVENANCE.md) at
+The first command uses the checked-in packages of all seven legs and the
+[mapped roads extract](DATA-PROVENANCE.md) at
 `tools/road-links/highway-1-roads.json.gz` (© OpenStreetMap contributors,
 [ODbL 1.0](https://www.openstreetmap.org/copyright)). No network is needed.
-It writes `src/world/generated/westbound.ts`. The four numbers per cut
-are centre separation in cm, height difference in cm, mapped structure
-(0 ordinary, 1 bridge, 2 tunnel), and eastbound width in cm. Structure
-limits are rounded to the nearest 10 m sample. Rebuild links last because
-their joins depend on the outside verge and road level.
+It writes `src/world/generated/westbound.ts`: per stretch, packed columns
+(`src/world/packed-rows.ts`) of centre separation in cm, height difference
+in cm, mapped structure (0 ordinary, 1 bridge, 2 tunnel) and eastbound width
+in cm, one a cut. The limits of bridges and tunnels are found to the metre.
+Rebuild links after it, because their joins depend on the outside verge and
+road level, and then the mapped land (`scripts/surroundings/fit-land.mjs build`).
 
 ## What the numbers mean
 
-* At 5,301 stations, 10 m apart, intersect the normal to the eased eastbound
-  road with both directions of one-way Highway 1. Use the nearest reverse
-  segment on the left with a compatible bearing. This picks up 46 westbound
-  ways. Fail on a missing pair. Smooth the separation with a 15 m Gaussian.
-  The two centres reach 145.92 m apart at km 928.13. At close approaches,
-  reserve room for both paved shoulders and a barrier. Ease back to the
-  existing section over 200 m inside each end.
-* The extract carries terrain samples. Actual deck elevations are unknown.
-  Subtract terrain on the two roads at the same station, clip outliers,
-  smooth over 65 m, limit the difference according to median width and
-  constrain its change to about 2 cm per metre. Meet the common level
-  at covered crossings, then round the vertical curves over 25 m. Add
-  that modelled difference (−9 to +2.63 m) to the eastbound road datum.
+* Every 10 m, intersect the normal to the eased eastbound road with both
+  directions of one-way Highway 1. Use the nearest reverse segment on the
+  left with a compatible bearing, up to 200 m away. A hole of at most 100 m
+  in the map is bridged on a straight line; a longer one, or a jump to
+  another line, ends the stretch. Smooth the separation with a 15 m Gaussian.
+  The two centres reach 186 m apart near km 146 and 146 m at km 928.13. At
+  close approaches, reserve room for both paved shoulders and a barrier. Ease
+  back to the mirrored section over 200 m inside each end.
+* Heights are modelled: no open source gives deck levels. From Vancouver to
+  Hope the package was surveyed along the westbound road, so that road keeps
+  the package's own profile. Elsewhere, where the two roads are over 60 m
+  apart, the package's 30 m ground gives the difference; closer together, the
+  smaller of that ground's difference and the map extract's, and none where
+  the two disagree on which side is higher. Smooth over 65 m, limit it by the
+  median's width (20 m at most) and its change to 2 cm per metre. Meet the
+  common level at covered crossings, then round the vertical curves over 25 m.
+  The result is −20 to +4.5 m, added to the eastbound road datum.
   Convert to the active local frame and apply 2% crossfall away from the
   median. This retains the driven profile's underlying grades, including
   steep terrain near the eastern end. The differential limit applies only
@@ -53,44 +73,32 @@ their joins depend on the outside verge and road level.
   barrier choice, verge, pavement and paint use the same cut. Pavement
   tessellation still uses the eastbound station rows. The mapped structure
   flag belongs to the westbound line. The companion structure renderer
-  still draws paired decks and covers on its existing span schedule.
-  A distinct westbound structure mesh at every displaced portal remains
-  outside this road change.
+  still draws paired decks and covers on the eastbound span schedule: 12 of
+  the 102 mapped westbound bridges begin or end elsewhere, one (km 38.19) has
+  no eastbound partner and is drawn on fill, and the short eastbound bridge at
+  km 137.46 has a westbound deck the map does not show.
+* From 36 m between the inside verges the two directions are two roads: each
+  has its own banks and verges, and the land between them is left alone.
+  Twin decks more than 8 m apart have an abutment each.
+* The median's width is the map's. What stands in it comes from the corridor
+  file from Vancouver to Hope (cable, grass or concrete; a listed concrete
+  barrier is drawn up to a 12 m median). Elsewhere it is grass from 2.2 m.
 
-## Extending the design beyond the pilot
+## What is left
 
-1. Partition at divided-road boundaries, package seams, forks and grade
-   separations. Match connected, directed OSM ways using route reference,
-   travel bearing, continuity, layer and crossing order. Record ambiguous
-   matches for manual review. Keep shared pavement on two-way stretches.
-2. Use normal cuts only where each cut meets the selected line once and
-   advances monotonically. On hairpins and long independent grades, store
-   the second polyline in its own arc length with a monotone lookup between
-   race station and westbound distance. Anchor it at matched junctions,
-   structures and merges. Reject folds, gaps, reversed intervals and shoulders
-   that overlap. Move vehicles by distance along their own line.
-3. Fit both vertical profiles to licensed open elevation and deck controls.
-   Keep each span's approach grades, parapets, deck thickness and crossing
-   clearance in the same station system. Model separate cuts and fills
-   with untouched terrain between widely separated formations. Give the
-   structure renderer independent abutment and portal stations.
-4. Reproject attached signs, fuel entrances, lights, trees, road scenes
-   and crossings by geographical position and direction. Keep race
-   progress and lane-relative offsets stable. For old physical positions,
-   project on the previous road first, then transfer the offset and heading
-   relative to the new tangent. Test save and replay loads at both merges.
-5. Enable one section per commit after checking direction-specific map
-   residuals, lane changes, grades, crossing clearances, mesh seams,
-   collision and actor handoffs. Compare driver and overhead views and
-   drive both approaches before extending coverage. The pilot adds no
-   westbound geometry elsewhere.
+1. Give the structure renderer the westbound road's own bridge and portal
+   limits, from `mappedPilotSpan`.
+2. Fit both vertical profiles to surveyed deck levels, once an open source
+   has them.
+3. Store the second road in its own arc length on hairpins. No divided
+   stretch needs it today: every normal cuts both lines once.
 
-### Directional crossing data
+## Directional crossing data
 
 `mappedPilotSpan(route, s, side)` supplies the way ID, kind and limits for
 each direction in local or race metres. The generated tables measure from
-the pilot start. Each limit falls between successive 10 m cuts. All six
-pairs of mapped covered ways constrain the vertical fit. Only four shared
+the start of their stretch, to the metre. All six pairs of mapped covered
+ways in the Bow Valley constrain the vertical fit. Only four shared
 wildlife roofs are in the NRN structure schedule. The two additional pairs
 at km 902.675–902.735 and 907.615–907.675 need independent portal geometry
 from the structures work. Treating an eastbound tunnel tag as a shared roof

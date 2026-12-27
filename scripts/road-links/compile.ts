@@ -201,9 +201,11 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     const us = distances(c.p), shut: number[] = [];
     for (const m of lines) for (const u of crossingsOf(c.p, us, m.p)) {
       const over = c.bridges.some(([a, b]) => u >= a - 2 && u <= b + 2) || !m.bridge && c.level > m.layer; let i = 1; while (i < us.length - 1 && us[i]! < u) i++;
-      if (!over && ![-10, -5, 0, 5, 10].some(d => { const at = route.sample(Math.max(0, Math.min(route.length, c.p[i]!.s + d))).structure; return at === 'bridge' || at === 'tunnel'; })) {
+      // Where it passes, between two points of the map that can lie 40 m apart.
+      const q = c.p[i - 1]!, n = c.p[i]!, t = (u - us[i - 1]!) / Math.max(.001, us[i]! - us[i - 1]!), s = route.project(q.x + (n.x - q.x) * t, q.z + (n.z - q.z) * t, n.s, 200).chainage;
+      if (!over && ![-10, -5, 0, 5, 10].some(d => { const at = route.sample(Math.max(0, Math.min(route.length, s + d))).structure; return at === 'bridge' || at === 'tunnel'; })) {
         // A road that the map takes under the highway gets a bridge over it, long enough for its width and slant.
-        const s = c.p[i]!.s, f = route.sample(s), dx = c.p[i]!.x - c.p[i - 1]!.x, dz = c.p[i]!.z - c.p[i - 1]!.z, across = Math.abs(dx * Math.cos(f.heading) - dz * Math.sin(f.heading)) / (Math.hypot(dx, dz) || 1);
+        const f = route.sample(s), dx = c.p[i]!.x - c.p[i - 1]!.x, dz = c.p[i]!.z - c.p[i - 1]!.z, across = Math.abs(dx * Math.cos(f.heading) - dz * Math.sin(f.heading)) / (Math.hypot(dx, dz) || 1);
         const half = Math.max(13, (c.lanes * LANE_M / 2 + 1.2) / Math.max(.5, across) + Math.min(14, 9 * Math.sqrt(1 - across * across) / Math.max(.5, across)) + 5);
         if ((c.kind === 'road' || c.kind === 'ramp') && (m.bridge || c.level < m.layer) && s > 60 && s < route.length - 60) bridges.push([Math.round(s - half), Math.round(s + half)]); else shut.push(u);
       }

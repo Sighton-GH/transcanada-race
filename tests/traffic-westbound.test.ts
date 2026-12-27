@@ -7,15 +7,21 @@ import { WorldActorManager, validateWorldActors } from '../src/ai/world-actors';
 import type { PhysicsWorld } from '../src/app/physics-world';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, getVehicleDefinition } from '../src/vehicles';
-import { migrateCanyonReplay, migrateCanyonSave } from '../src/world/canyon-migration';
+import { migrateCanyonReplay, migrateCanyonSave, oldRoad } from '../src/world/canyon-migration';
 import { easeCentreline } from '../src/world/centreline-easing';
 import { JOIN_TURN_M } from '../src/world/route-sections';
 import type { ReplayData } from '../src/race/replay';
 import { carriagewayLayout, crossSection, oppositeCarriageway } from '../src/world/carriageway';
 import { carriagewayEdge } from '../src/world/interchanges';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
-import { easeCorridor, WorldRoute, type RoutePackage } from '../src/world/route';
+import { easeCorridor, prepareHopeCorridor, WorldRoute, type RoutePackage } from '../src/world/route';
+import { HOPE_HIGHWAY_1_CORRIDOR } from '../src/world/generated/hope-highway-1';
+import { medianProfile } from '../src/world/medians';
+import { levelAcross } from '../src/world/race-vertical';
+import { SurfaceSampler } from '../src/world/surface-sampler';
 import { westboundAt } from '../src/world/westbound';
+import { drawnTiles } from './support/ground-tiles';
+import { placed } from './support/link-clearance';
 
 const root = 'assets/geodata/hwy1-golden-banff/world/';
 const file = JSON.parse(readFileSync(root + 'route-manifest.json', 'utf8')).route.url.split('/').pop();
@@ -23,6 +29,7 @@ const data: RoutePackage = JSON.parse(readFileSync(root + file, 'utf8'));
 const source = new WorldRoute(data);
 easeCorridor(data);
 const route = new WorldRoute(data, source);
+const fall = (s: number) => .02 + levelAcross(route, s, westboundAt(route, s)!.heading);
 const level = (h: number) => ({ x: 0, y: Math.sin(h / 2), z: 0, w: Math.cos(h / 2) });
 
 it('keeps oncoming vehicles in their own slow lane, with its heading and elevation, through physics handoffs', () => {
@@ -36,7 +43,8 @@ it('keeps oncoming vehicles in their own slow lane, with its heading and elevati
   expect(Math.abs(offset)).toBeLessThan(40);
   const state = createVehicleState('traffic-sedan', {
     x: west.x - Math.cos(west.heading) * slow,
-    y: west.y + .65 - .02 * slow,
+    // Level lies at a slant in the frame away from its origin, and the pavement falls 2% from there.
+    y: west.y + .65 - fall(s) * slow,
     z: west.z + Math.sin(west.heading) * slow,
   });
   state.speedMps = 25;
@@ -57,7 +65,7 @@ it('keeps oncoming vehicles in their own slow lane, with its heading and elevati
   const there = westboundAt(route, end)!;
   expect(state.position.x).toBeCloseTo(there.x - Math.cos(there.heading) * slow, 3);
   expect(state.position.z).toBeCloseTo(there.z + Math.sin(there.heading) * slow, 3);
-  expect(state.position.y).toBeCloseTo(there.y + .65 - .02 * slow, 3);
+  expect(state.position.y).toBeCloseTo(there.y + .65 - fall(end) * slow, 3);
 });
 
 it('ties the outside edge of a crossing to westbound pavement, with the original frames where one road carries both directions', () => {
@@ -85,7 +93,7 @@ it('spawns an oncoming civilian with a valid persistent lane and the measured se
   const slow = carriagewayLayout(west.width).laneCentresM[0]!;
   expect(state.position.x).toBeCloseTo(west.x - Math.cos(west.heading) * slow, 4);
   expect(state.position.z).toBeCloseTo(west.z + Math.sin(west.heading) * slow, 4);
-  expect(state.position.y).toBeCloseTo(west.y + ROAD_SURFACE_RISE_M - .02 * slow + getVehicleDefinition(state.definitionId).cogHeightM, 4);
+  expect(state.position.y).toBeCloseTo(west.y + ROAD_SURFACE_RISE_M - fall(s) * slow + getVehicleDefinition(state.definitionId).cogHeightM, 4);
 });
 
 it('moves legacy traffic and recorded patrols from the former mirrored road only once', () => {
@@ -113,3 +121,35 @@ it('moves legacy traffic and recorded patrols from the former mirrored road only
     expect(actor.laneOffsetM).toBeCloseTo(oppositeCarriageway(west.width).centreM - carriagewayLayout(west.width).laneCentresM[0]!, 2);
   }
 });
+
+it('moves an old drive between Vancouver and Hope, and the traffic round it, onto the two mapped roads', () => {
+  const file = 'assets/geodata/hope-drive/world/route-b49a78331277f987.json';
+  const packaged = new WorldRoute(JSON.parse(readFileSync(file, 'utf8')) as RoutePackage), moved = JSON.parse(readFileSync(file, 'utf8')) as RoutePackage;
+  prepareHopeCorridor(moved); easeCorridor(moved);
+  const road = new WorldRoute(moved, packaged), before = oldRoad(road, packaged);
+  // A concrete median, a grass one 14 m wide, and the split near Laidlaw.
+  for (const s of [60000, 125000, 145000]) {
+    const was = before.sample(s), old = oppositeCarriageway(was.width, medianProfile(HOPE_HIGHWAY_1_CORRIDOR, s).gapM);
+    const at = (lane: number) => ({ x: was.x + Math.cos(was.heading) * lane, y: was.y + .5, z: was.z - Math.sin(was.heading) * lane });
+    const mine = createVehicleState('atlas-v16', at(1.8)), lane = old.centreM - carriagewayLayout(was.width).laneCentresM[0]!;
+    const traffic = createVehicleState('traffic-sedan', at(lane)), campaign = createCampaign({ carId: 'atlas-v16', mode: 'free-drive' });
+    campaign.progressM = s; campaign.worldActors = { ground: [{ vehicle: traffic, progressM: s, direction: -1, laneOffsetM: lane }] } as unknown as typeof campaign.worldActors;
+    migrateCanyonSave(road, { schemaVersion: 1, releaseId: 'legacy', datasetId: road.id, routeHash: 'test', vehicle: mine, campaign, settingsRef: 'settings:v1', globalPosition: road.frame.toGlobal(mine.position) });
+    const here = road.project(mine.position.x, mine.position.z, s, 200), there = westboundAt(road, s)!;
+    expect(here.lateral, `${s}`).toBeCloseTo(1.8, 1); expect(Math.abs(here.chainage - s), `${s}`).toBeLessThan(2);
+    expect(mine.position.y - here.sample.y, `${s}`).toBeCloseTo(.5, 1);
+    expect(Math.hypot(traffic.position.x - there.x, traffic.position.z - there.z), `${s}`).toBeCloseTo(carriagewayLayout(there.width).laneCentresM[0]!, 0);
+  }
+});
+
+it('rides on the pavement that is drawn for the other direction, on both sides of its road, hundreds of kilometres from the frame\'s origin', async () => {
+  const places = [45_900, 125_000, 499_000, 896_000], { race, tiles } = await drawnTiles(places.map(s => [s - 5, s + 5] as const)), road = race.route;
+  const pavement = new SurfaceSampler(tiles.flatMap(t => t.surfaces.filter(s => s.kind === 'road').map(s => ({ positions: placed(s.positions, t.anchor), indices: s.indices }))), 8);
+  for (const s of places) {
+    const at = trafficRoad(road, s, -1), section = trafficSection(road, s, road.sample(s).width);
+    for (const lateral of [section.pavedInnerM - 1, section.centreM, section.pavedOuterM + 1]) {
+      const y = at.y + levelBeside(road, s, lateral, at.heading, at.width, -1), drawn = pavement.sample(at.x + Math.cos(at.heading) * lateral, at.z - Math.sin(at.heading) * lateral, y - 2, y + 2)?.height;
+      expect(drawn, `${s} at ${lateral}`).toBeDefined(); expect(Math.abs(drawn! - y - ROAD_SURFACE_RISE_M), `${s} at ${lateral}`).toBeLessThan(.12);
+    }
+  }
+}, 120_000);
