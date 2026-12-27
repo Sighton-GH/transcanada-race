@@ -4,5 +4,3 @@ Start at 295e8ffd. All switches default to now for compatibility. Use a fresh pa
 2 partial • physics-world, vehicles/contact and damage. contact a/b/c, damage a/b. Check split impulses and shallow wall yaw. Rounded hull only, barrier joints remain. Damper applies to remaining closure on fixed objects. Friction adapts after first tick.
 3 partial • fixed 02 nullability. shape a/b, cinema a. vehicles/types, physics-world, damage-shape, car, actor-visual and road-vehicles cache keys, crash-sequence. Verify mesh refresh and save round trip. Existing scuffs, glazing, wheels and bumpers reused. Detached parts, leaks and full garage coverage outstanding.
 4 partial • 03 key fixed. props a/b/c in scene-body. Check masks, height, pitch and reload. Layout object identity required. Free roll cannot be drawn by existing yaw/tip renderer. Hinges approximate, tree colliders unchanged.
-Type check 04 (at checkpoint)
-src/app/scene-body.ts(136,52): error TS2531: Object is possibly 'null'.

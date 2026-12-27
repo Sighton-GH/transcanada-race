@@ -133,7 +133,7 @@ export class SceneBody {
     b.setTranslation({...pos,y:this.at.y-origin.y},false);
     if(trials.props!=="now"&&this.tip){
       const hit=b.collider(0);this.fit(hit);
-      hit.setTranslationWrtParent({x:0,y:this.lift+hit.halfExtents().y-this.half.y,z:Math.sin(this.tip)*this.half.y});
+      hit.setTranslationWrtParent({x:0,y:this.lift+tippedHeight(this.half.y,this.half.z,this.tip)-this.half.y,z:Math.sin(this.tip)*this.half.y});
     }
     }
     this.angle = 2*Math.atan2(q.y,q.w);
