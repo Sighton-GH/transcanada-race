@@ -21,7 +21,7 @@ interface MusicGraph {
 const MUSIC_LOOKAHEAD_S=.16;
 /**
  * Original procedural synthesis and composition (G32, D36, D44). No external samples, real
- * emergency recordings or autoplay. The player engine is two phase-locked PeriodicWave layers
+ * emergency recordings or autoplay. The player engine is two independently drifting PeriodicWave layers
  * (on and off load) through an exhaust-tone low-pass, with intake grit amplitude-modulated at the
  * firing frequency, turbo air, blow-off, overrun pops and a torque dip on shifts. Tyres only squeal
  * past the grip peak. The soundtrack is the arrangement in ./music.ts played on a fixed voice pool.
