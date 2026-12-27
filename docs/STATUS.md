@@ -44,6 +44,7 @@ Branch `gaps-police-land`, on the joined highway line and structures (8bc08ef). 
 - **The drawing tool** used for pictures without a browser never painted the ground within about 100 m of the road. The old findings about two colours of water at km 399.6 and 655.6, and zigzag ground at km 804.5 and 900, came from it and not from the game.
 
 New checks: `tests/whole-route.test.ts`, `tests/browser/levels.spec.ts`, `scripts/live-check.mjs`, and two workflows for GitHub, weekly and daily (`docs/plans/tests-and-checks.md`). No browser was available where this was made: no browser check has run on it.
+- **On the joined road, Vancouver to Banff.** Autodrive threw an error before eight divided stretches with one lane each way (`src/ai/flat-out-line.ts`). A side road's wall stood across half the bridge at km 583.86. McCallum Road dropped off its overpass at 22% and had a 2 m step in its roundabout. All fixed, each with a test over the whole route; see `docs/plans/roads-left.md`.
 
 ## Roads, land and police joined, 26 December 2026
 

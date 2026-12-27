@@ -116,7 +116,7 @@ async function compileAll(log = () => {}) {
     const stepsOnto = (plan, l) => { const others = plan.links.filter(o => o !== l), all = m.groupIndex({ ...plan, links: others }); return l.rows.some(r => all.at(r.x, r.z, 3).some(h => h.plan.spec.kind !== 'path' && h.plan.spec.kind !== 'rail' && Math.abs(h.y - r.y) > .35 && Math.abs(h.y - r.y) < 3)); };
     for (const g of groups) {
       let plan = m.planGroup(route, g);
-      const steep = plan.links.filter(l => l.spec.kind === 'ramp' && l.grade > .2 && l.rows.filter(row => !row.beside).length * 5 < 160).map(l => l.spec.id);
+      const steep = plan.links.filter(l => l.spec.kind === 'ramp' && (l.grade > .2 || l.grade > .16 && stepsOnto(plan, l)) && l.rows.filter(row => !row.beside).length * 5 < 160).map(l => l.spec.id);
       if (steep.length) { g.links = g.links.filter(l => !steep.includes(l.id)); report.notes.push(`${steep.length} short ramps at km ${(g.fromM / 1000).toFixed(1)} are left out: too steep at the drawn heights`); plan = m.planGroup(route, g); }
       // So does a short road that would have to be a stair to reach the highway: it stays painted on the ground.
       const stairs = plan.links.filter(l => l.spec.meets && l.grade > .22 || l.spec.plain && !l.spec.meets && !l.spec.bridges && (l.grade > .2 || stepsOnto(plan, l))).map(l => l.spec.id);

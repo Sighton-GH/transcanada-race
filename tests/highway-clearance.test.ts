@@ -4,7 +4,7 @@ import { highwayClearance } from './support/highway-clearance';
 
 /** Places where a mapped road, path or ramp comes close. `TCR_HIGHWAY=from-to` (km) looks at any other stretch. */
 const RANGES: ReadonlyArray<readonly [string, number, number]> = [
-  ['Horseshoe Bay', 0, 2400], ['Port Mann Bridge and Clow Greenway', 45600, 49000], ['202 Street', 58700, 59300], ['Hope', 169400, 170900], ['Kamloops', 435800, 436900], ['Big Eddy Road at Revelstoke', 655000, 655400], ['Banff', 943000, 943900],
+  ['Horseshoe Bay', 0, 2400], ['Port Mann Bridge and Clow Greenway', 45600, 49000], ['202 Street', 58700, 59300], ['Hope', 169400, 170900], ['Kamloops', 435800, 436900], ['Old Spallumcheen Road', 583700, 584000], ['Big Eddy Road at Revelstoke', 655000, 655400], ['Banff', 943000, 943900],
 ];
 describe('the highway', () => {
   for (const [name, from, to] of RANGES) it(`has nothing in its lanes: ${name}`, async () => {

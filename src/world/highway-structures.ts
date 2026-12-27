@@ -104,7 +104,7 @@ export const replacedOverpasses = (route: WorldRoute): number[] => overpassCandi
 /** Whether mapped ramps or roads already lie where an overpass and its approaches would. */
 function onMappedRoads(route: WorldRoute, p: OverpassPlan): boolean {
   let hits = 0;
-  for (let q = p.r0 - 60; q < p.r1 + 60; q += 3) for (const w of [-p.half, 0, p.half]) if (linkPavementAt(route, p.ox + p.ux * q + p.vx * w, p.oz + p.uz * q + p.vz * w, p.spec.chainageM).length) hits++;
+  for (let q = p.r0 - MAX_APPROACH_M; q < p.r1 + MAX_APPROACH_M; q += 3) for (const w of [-p.half, 0, p.half]) if (linkPavementAt(route, p.ox + p.ux * q + p.vx * w, p.oz + p.uz * q + p.vz * w, p.spec.chainageM).length) hits++;
   return hits > 8;
 }
 
