@@ -1,6 +1,6 @@
 import {measureWater} from '../world/water-outline';
 import {seatConcrete} from "../world/structure-bed";
-import {junction} from "../world/junction";
+import {junction,junctionPaint} from "../world/junction";
 import { inlandWater, clearStructures } from './inland-water';
 import { pavedGround } from '../world/paved-ground';
 import {pruneRoads} from '../world/road-cache';
@@ -470,7 +470,7 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
   append(terrain, pieces.skirts, skirtUvs);
-  road.mesh.overlays = { ...(paint !== road.mesh ? { paintSurface: paint } : {}), paint: pieces.paint, edgeBreaks: plans?.length ? edgeLineBreaks(route, plans) : linkEdgeBreaks(route, interval[0], interval[1]) };
+  road.mesh.overlays = { ...(paint !== road.mesh ? { paintSurface: paint } : {}), paint: junctionPaint(pieces.paint,road.mesh), edgeBreaks: plans?.length ? edgeLineBreaks(route, plans) : linkEdgeBreaks(route, interval[0], interval[1]) };
   // Draped paint, at most three vertices a source row (interchange-markings.ts; measured 1.8 to 2.1): its rows as
   // objects, the strips built from them and the buffers drawn. Paint is not solid, so it has no collision copy.
   const paintRows = pieces.paint.reduce((sum, line) => sum + line.rows.length, 0), strips = surfaceAccounting(paintRows * 3 * 3, paintRows * 6, paintRows * 3 * 2);

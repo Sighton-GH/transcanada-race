@@ -5,3 +5,9 @@ for(const mode of ['a','b','c']){
   it(mode+' trims duplicate asphalt',()=>expect(junction(tri(),[tri()],mode).indices.length).toBe(0));
   it(mode+' retains grade separation',()=>expect(junction(tri(6),[tri()],mode).indices.length).toBeGreaterThan(0));
 }
+import {junctionPaint} from '../src/world/junction';
+it('cuts a gore through the supported part of a long segment',()=>{
+ const clipped=junctionPaint([{colour:'white',rows:[-1,5].map(v=>({left:[v,0,1],right:[v,0,1.1],v}))}],tri(),'a');
+ expect(clipped[0].rows[0].v).toBeCloseTo(0,2);
+ expect(clipped[0].rows.at(-1)?.v).toBeCloseTo(2.9,2);
+});
