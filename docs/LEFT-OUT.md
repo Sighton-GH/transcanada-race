@@ -33,11 +33,12 @@ km 140.9 road c497.0; km 141.0 road c497.1; km 197.2 road c188.0; km 197.2 road 
 
 km 7.7 ramp r2; km 9.2 ramp r57; km 10.7 ramp r42; km 17.1 ramp r355; km 24.3 ramp r72; km 26.4 ramp r130; km 42.1 ramp r432; km 440.8 ramp r22; km 443.0 ramp r28; km 828.6 ramp r51, ramp r52.
 
-### A path or road that passes under the highway where the game has no opening (2)
+### A path or road that passes under the highway where the game has no opening (3)
 
-The builder now opens the deck over 14 mapped foot tunnels at km 4.4, 14.7, 93.1, 168.5, 436.8, 451.8, 458.0, 498.7, 555.8, 556.6, 660.4, 890.8, 900.9 and 902.2. These crossings have both a tunnel tag and a lower layer. The highway stays on its existing line.
+The builder now opens the deck over 13 mapped foot tunnels at km 4.4, 14.7, 93.1, 168.5, 436.8, 451.8, 458.0, 498.7, 556.6, 660.4, 890.8, 900.9 and 902.2. These crossings have both a tunnel tag and a lower layer. The highway stays on its existing line.
 
 - km 86.5 ramp r103 has the same mapped layer as the highway and no bridge at the crossing. The extract does not establish a safe lower approach.
+- km 555.8 Rotary Trail West left a 0.75 m obstruction in the westbound pavement during the surface audit. The opening is withheld.
 - km 873.6 Wildlife Tunnel needs a check against the separately modelled wildlife structures. The footpath builder excludes them.
 
 ### Smaller things

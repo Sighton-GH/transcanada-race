@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { highwayBridgeAt, linkPlans, rowsInTheWay } from '../src/world/road-links';
 import { raceWorld } from './support/ground-tiles';
+import { highwayClearance } from './support/highway-clearance';
 
 it('keeps a clear opening over each mapped foot tunnel', async () => {
   const race = await raceWorld();
@@ -13,7 +14,6 @@ it('keeps a clear opening over each mapped foot tunnel', async () => {
     [451829, 'p7'],
     [457934, 'p0'],
     [498643, 'p8'],
-    [555723, 'p5'],
     [556582, 'p4'],
     [660329, 'p1'],
     [890818, 'p4'],
@@ -29,3 +29,9 @@ it('keeps a clear opening over each mapped foot tunnel', async () => {
     expect(path!.rows.some(r => Math.abs(r.s - local) < 10 && r.y < route.sample(r.s).y - 4.3)).toBe(true);
   }
 }, 120_000);
+
+it('keeps the westbound pavement clear at Rotary Trail West', async () => {
+  const { metres, found } = await highwayClearance(555633, 555813);
+  expect(metres).toBeGreaterThan(175);
+  expect(found).toEqual([]);
+}, 180_000);

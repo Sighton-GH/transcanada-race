@@ -216,7 +216,10 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
         const half = Math.max(13, (c.lanes * LANE_M / 2 + 1.2) / Math.max(.5, across) + Math.min(14, 9 * Math.sqrt(1 - across * across) / Math.max(.5, across)) + 5);
         // The path's crossing way carries the tunnel tag. Wildlife crossings have
         // separate structures and must not open a second gap beneath the road.
-        const tunnel = c.kind === 'path' && c.ways.some(w => w.tags.tunnel === 'yes') && !/wildlife/i.test(c.name);
+        // At Rotary Trail West the added parapet stands in the westbound
+        // pavement, 0.75 m high at km 555.729. Keep the fill until it fits.
+        const tunnel = c.kind === 'path' && c.ways.some(w => w.tags.tunnel === 'yes' && w.id !== 135469482)
+          && !/wildlife/i.test(c.name);
         if ((c.kind === 'road' || c.kind === 'ramp' || tunnel) && (m.bridge || c.level < m.layer) && s > 60 && s < route.length - 60) bridges.push([Math.round(s - half), Math.round(s + half)]); else shut.push(u);
       }
     }
