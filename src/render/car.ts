@@ -1,3 +1,4 @@
+import {trials} from "../trials/pack-2";
 import { drawPanel, panelWarning } from './instrument-panel';
 import {recessBlade} from './side-duct';
 import {bindDriver,driverNodes} from './driver-motion';
@@ -57,6 +58,7 @@ export const paintRoughness=(metallic:number,wetness:number)=>.28-Math.max(0,met
 export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],state:VehicleState,bent=true):void{
  for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,id=WHEEL_IDS[wheel.as??i]!,ws=state.wheels[id],share=wheel.front?def.frontWeightFraction:1-def.frontWeightFraction;
   wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-def.massKg*9.80665*share/(2*def.springRateNPerM);
+  if(trials.shape!=="now"||trials.police!=="now")wheel.steer.scaling.y=1-.18*Math.max(0,(state.damage.wheels[id]-.72)/.28);
   const tilt=bent?wheelTilt(id,state.damage.wheels[id]):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */
@@ -155,6 +157,12 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
  const crack=(end:'front'|'rear',shown:boolean)=>{const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(made||!shown){made?.setEnabled(shown);return;}const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines)kit.surface(name,lines,plate);};
  const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');if(key===previousShape)return;previousShape=key;bend?.(zones);hit=zones;worn=scuffed(zones);dull();crack('front',zones.front>CRACKS_FROM);crack('rear',zones.rear>CRACKS_FROM);
+  if(trials.shape!=="now")for(const mirror of mirrorSurfaces){
+    if(mirror.mesh.name==="side-mirror-surface"){
+      const severity=mirror.mesh.position.x<0?zones.left:zones.right;
+      mirror.mesh.setEnabled(severity<.72);mirror.mesh.scaling.x=1-.48*severity;
+    }
+  }
   for(const {side,open} of fillers)open.position.copyFrom(carFiller(def,side,damage).position);
   for(const bumper of bumpers)bumper.pose(zones,frame);};
  const update=(state:VehicleState,brake=false,reducedMotion=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
