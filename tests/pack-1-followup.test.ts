@@ -35,6 +35,9 @@ it('groups only adjacent static draws and rebuilds after invalidation',()=>{
  const run=()=>{list._list[0].bundles=[a,b,c];list.run({});return list._list[0].bundles}
  const initial=run()
  expect(initial.length).toBe(2);expect(run()[0]).toBe(initial[0])
+ const d=make("a")
+ list._list[0].bundles=[a,d];list.run({})
+ expect(run()[0]).toBe(initial[0])
  groups.invalidate();expect(run()[0]).not.toBe(initial[0]);groups.dispose()
 })
 import {vi} from 'vitest'

@@ -28,3 +28,4 @@ Code and test cases only. No runtime checks, image processing, measurements or b
 1 · Reused weather frame, view, uniform and fall data. Stable bounded spray selection replaces filter, sort and slice.
 
 2 · Added cancellation points between roadside parts, vegetation layers and individual paint partitions. Removed duplicate street lamp registration. Windscreen now uses the shared weather lighting tuple.
+3 · Cache alternating visible draw lists by exact bundle sequence. Retain groups on additions, restore draw hooks on disposal and detect backend changes. Babylon private draw and list access remains necessary on 9.38.
