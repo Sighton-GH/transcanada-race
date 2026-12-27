@@ -59,3 +59,14 @@ it('limits small mirror policy to the two lightest fixed profiles',()=>{
  for(const profile of Object.values(QUALITY))expect(profile.mirrorSize<=192).toBe(profile.detail<=1)
 })
 it('allows independent low-tier and upload policies',()=>expect(selectTrials('?try=low:c,upload:a')).toMatchObject({low:'c',upload:'a'}))
+import {DrivePresentation} from '../src/app/drive-presentation'
+import {createVehicleState} from '../src/vehicles'
+it('keeps presented wheels separate from physics',()=>{
+ const state=createVehicleState('atlas-v16'),view=new DrivePresentation()
+ state.wheels.frontLeft.angularSpeedRad=10
+ view.reset(0,state);view.record(state,1/120)
+ const shown=view.sample(8,1/120,state)
+ expect(shown.wheels.frontLeft).not.toBe(state.wheels.frontLeft)
+ expect(shown.wheels.frontLeft.angleRad).toBeLessThan(state.wheels.frontLeft.angleRad)
+})
+it('can combine scratch and recovery options',()=>expect(selectTrials('?try=reuse:c,recovery:b')).toMatchObject({reuse:'c',recovery:'b'}))
