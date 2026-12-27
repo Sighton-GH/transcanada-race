@@ -712,7 +712,7 @@ export class WorldStreamingPilot {
     /** Prepares tiles off the page once the first road is in (tile-workshop.ts). */
     startWorkshop?: () => TileWorkshop | null): Promise<WorldStreamingPilot | WorkshopParts> {
     assertActive(signal);
-    physics.pavedGround = pavedGround(route);
+    if (!adopt) physics.pavedGround = pavedGround(route);
     let coordinator: NationalStreamingCoordinator | null = null;
     const abortStartup = () => {
       if (!coordinator) return;
