@@ -8,11 +8,31 @@ import type { MaterialPluginBase } from '@babylonjs/core/Materials/materialPlugi
 import { Texture } from '@babylonjs/core/Materials/Textures/texture';
 import { Scene } from '@babylonjs/core/scene';
 import { LandGround, type LandPainter } from '../src/render/land-ground';
-import { SurfaceArt, groundSeason, landRegion, lookLike, type SurfaceKind } from '../src/render/look/surface-look';
+import { LAND_LOOK, SurfaceArt, groundSeason, landRegion, lookLike, type SurfaceKind } from '../src/render/look/surface-look';
 import { onLand } from '../src/world/land-place';
 
 const engine = new NullEngine(), scene = new Scene(engine);
 afterAll(() => { scene.dispose(); engine.dispose(); });
+
+it('samples the detailed ground only where the blends can use it, with explicit gradients in both APIs', () => {
+  // The near flat summer path was 18 lookups, even where none of the rock could show.
+  const counts = (code: string, name: string) => (code.match(new RegExp('tex2(?:Grad)?\\(' + name + ',', 'g')) ?? []).length;
+  expect(counts(LAND_LOOK, 'lookNoise')).toBe(9);
+  expect(counts(LAND_LOOK, 'lookMeadow')).toBe(2);
+  expect(counts(LAND_LOOK, 'lookRock')).toBe(7);
+  expect(LAND_LOOK).toMatch(/if\(close>0\.\)\{[^{}]*tex2Grad\(lookMeadow,[^{}]*tex2Grad\(lookMeadow,/);
+  const ledge = LAND_LOOK.slice(LAND_LOOK.indexOf('if(steep>.185||(lean>.14&&away<60.))'), LAND_LOOK.indexOf('float slope='));
+  expect(counts(ledge, 'lookRock')).toBe(6);
+  expect(counts(ledge.slice(ledge.indexOf('if(away<320.)')), 'lookRock')).toBe(3);
+  expect(LAND_LOOK).toMatch(/if\(loose>0\.\)\{[^{}]*if\(close>0\.\)\{[^{}]*tex2Grad\(lookRock,/);
+  expect(LAND_LOOK).toMatch(/if\(bare>0\.\)\{[^{}]*tex2Grad\(lookNoise,[^{}]*tex2Grad\(lookNoise,/);
+  const material = new PBRMaterial('terrain', scene);
+  lookLike(scene, 'land', material);
+  for (const api of [0, 1]) {
+    const source = material.pluginManager!.getPlugin('Surface-land')!.getCustomCode('fragment', api)!.CUSTOM_FRAGMENT_UPDATE_ALBEDO!;
+    expect(source.match(/texture(?:Sample)?Grad\(look/g)).toHaveLength(11);
+  }
+});
 
 describe('ground planning', () => {
   it('reuses the requested projection output with the same coordinates, including height and negative offsets', () => {

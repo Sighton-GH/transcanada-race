@@ -131,8 +131,15 @@ export const LAND_LOOK=`
  vec3 tone=mix(vec3(.07,.1,.026),vec3(.27,.215,.108),straw)*(.78+.44*huge.x);
  tone=mix(tone,vec3(.1,.115,.03),smoothstep(.55,.8,lump.x)*.5*(1.-straw));tone=mix(tone,vec3(.13,.085,.045),smoothstep(.62,.85,wide.z*.5+lump.z*.5)*.55);
  float close=1.-smoothstep(25.,190.,away);
- vec2 turned=vec2(place.x*.819-place.y*.574,place.x*.574+place.y*.819);vec3 a=slToLinear(tex2(lookMeadow,place/3.).xyz);vec3 b=slToLinear(tex2(lookMeadow,turned/4.7).xyz);
- vec3 blades=mix(a,b,smoothstep(.35,.65,lump.x))/vec3(.08,.081,.0292);lkAlbedo=tone*mix(vec3(1.),blades,close*.85);lkRough=.97;lkFlat=1.;lkHeight=0.;
+ vec2 turned=vec2(place.x*.819-place.y*.574,place.x*.574+place.y*.819);
+ // Work out texture gradients before branching, while neighbouring pixels still agree on which picture they read.
+ vec2 grass=place/3.;vec2 grassX=dFdx(grass);vec2 grassY=dFdy(grass);
+ vec2 other=turned/4.7;vec2 otherX=dFdx(other);vec2 otherY=dFdy(other);
+ lkAlbedo=tone;lkRough=.97;lkFlat=1.;lkHeight=0.;
+ if(close>0.){
+  vec3 a=slToLinear(tex2Grad(lookMeadow,grass,grassX,grassY).xyz);vec3 b=slToLinear(tex2Grad(lookMeadow,other,otherX,otherY).xyz);
+  vec3 blades=mix(a,b,smoothstep(.35,.65,lump.x))/vec3(.08,.081,.0292);lkAlbedo=tone*mix(vec3(1.),blades,close*.85);
+ }
  // Tussocks and low bushes seen from further off, each with its own shade.
  vec4 tuft=tex2(lookNoise,turned/9.);vec4 broad=tex2(lookNoise,turned/131.+vec2(.4,.2));float remote=smoothstep(35.,150.,away);small=mix(small,broad,remote*.85);lump=mix(lump,tex2(lookNoise,turned/419.+vec2(.7,.1)),remote*.6);float clump=smoothstep(.36,.7,mix(tuft.x*.62+small.x*.42,broad.x*.6+lump.w*.28+wide.w*.16,remote));lkAlbedo=lkAlbedo*mix(1.28,.5,clump*(.55+.45*smoothstep(6.,45.,away)-.35*remote));
  // Forest floor: needles, moss and earth.
@@ -147,15 +154,35 @@ export const LAND_LOOK=`
  float canopy=lookNature.w*smoothstep(260.,620.,away);vec3 crowns=vec3(.03,.045,.019)*(.45+1.1*small.y*(.5+lump.x));lkAlbedo=mix(lkAlbedo,crowns,canopy);
  // Rock and scree by slope, ragged at the edge. Where it is wet enough for forest, soil and trees hold on to steeper ground.
  float lean=1.-abs(dot(n,lookUp.xyz))-lookNature.w*.075-lookNature.y*.03;float steep=lean+(lump.y-.5)*.15+(small.x-.5)*.12+(tuft.y-.5)*.07+(wide.x-.5)*.06;
- vec3 w=n*n;w=w*w;w=w/(w.x+w.y+w.z);vec3 world=vec3(place.x,slAt.y,place.y);
- vec3 face=tex2(lookRock,vec2(world.z,-world.y)/8.).xyz*w.x+tex2(lookRock,world.xz/8.).xyz*w.y+tex2(lookRock,vec2(world.x,-world.y)/8.).xyz*w.z;
- float mass=.5;if(lookLevel.x>1.5){mass=tex2(lookRock,vec2(world.z,-world.y)/37.).x*w.x+tex2(lookRock,world.xz/37.).x*w.y+tex2(lookRock,vec2(world.x,-world.y)/37.).x*w.z;mass=mix(mass,.18+.64*(lump.z*.45+wide.z*.55),smoothstep(70.,320.,away));}
+ vec3 world=vec3(place.x,-slAt.y,place.y);
+ vec3 wall=world/8.;vec3 wallX=dFdx(wall);vec3 wallY=dFdy(wall);
+ vec3 cliff=world/37.;vec3 cliffX=dFdx(cliff);vec3 cliffY=dFdy(cliff);
+ vec3 face=vec3(0.);float mass=.18+.64*(lump.z*.45+wide.z*.55);
+ // A face can affect either the colour or the height. Keep both projections until their respective blends reach zero.
+ if(steep>.185||(lean>.14&&away<60.)){
+  vec3 w=n*n;w=w*w;w=w/(w.x+w.y+w.z);
+  face=tex2Grad(lookRock,wall.zy,wallX.zy,wallY.zy).xyz*w.x+tex2Grad(lookRock,wall.xz,wallX.xz,wallY.xz).xyz*w.y+tex2Grad(lookRock,wall.xy,wallX.xy,wallY.xy).xyz*w.z;
+  if(away<320.){
+   float relief=tex2Grad(lookRock,cliff.zy,cliffX.zy,cliffY.zy).x*w.x+tex2Grad(lookRock,cliff.xz,cliffX.xz,cliffY.xz).x*w.y+tex2Grad(lookRock,cliff.xy,cliffX.xy,cliffY.xy).x*w.z;
+   mass=mix(relief,mass,smoothstep(70.,320.,away));
+  }
+ }
  // Where the slope lies between, the higher stones come through first and grass fills the hollows; a crease in the land draws no line.
  float slope=smoothstep(.185,.34,steep);float bare=smoothstep(.15,.85,slope+((mass-.5)*.5+(face.x-.5)*.35*close)*4.*slope*(1.-slope));float loose=smoothstep(.13,.225,steep)*(1.-bare)*(.35+.65*smoothstep(.4,.6,lump.x));
- float layer=tex2(lookNoise,vec2((world.x+world.z)/190.,world.y/64.)).x;float pillar=tex2(lookNoise,vec2((world.x-world.z)/47.,world.y/210.)).y;
- vec3 stone=slToLinear(mix(vec3(.545),face,mix(.1,1.,close)))*lookRock3.xyz*(.25+1.2*mass)*(.5+.55*layer+.5*pillar);vec3 moss=mix(stone,vec3(.055,.07,.024),smoothstep(.5,.75,small.y*.5+lump.x*.5)*(1.-lookNature.x)*.75*(1.-smoothstep(.1,.5,steep-.2)));
- vec3 scree=slToLinear(mix(vec3(.545),tex2(lookRock,world.xz/2.6).xyz,close))*lookRock3.xyz*(.55+.7*small.y);
- lkAlbedo=mix(lkAlbedo,scree*.85,loose*(1.-canopy*.8));lkAlbedo=mix(lkAlbedo,moss,bare);lkRough=mix(lkRough,.9,bare);
+ vec2 debris=place/2.6;vec2 debrisX=dFdx(debris);vec2 debrisY=dFdy(debris);
+ if(loose>0.){
+  vec3 chips=vec3(.545);
+  if(close>0.){chips=mix(chips,tex2Grad(lookRock,debris,debrisX,debrisY).xyz,close);}
+  vec3 scree=slToLinear(chips)*lookRock3.xyz*(.55+.7*small.y);
+  lkAlbedo=mix(lkAlbedo,scree*.85,loose*(1.-canopy*.8));
+ }
+ vec2 bed=vec2((world.x+world.z)/190.,slAt.y/64.);vec2 bedX=dFdx(bed);vec2 bedY=dFdy(bed);
+ vec2 vein=vec2((world.x-world.z)/47.,slAt.y/210.);vec2 veinX=dFdx(vein);vec2 veinY=dFdy(vein);
+ if(bare>0.){
+  float layer=tex2Grad(lookNoise,bed,bedX,bedY).x;float pillar=tex2Grad(lookNoise,vein,veinX,veinY).y;
+  vec3 stone=slToLinear(mix(vec3(.545),face,mix(.1,1.,close)))*lookRock3.xyz*(.25+1.2*mass)*(.5+.55*layer+.5*pillar);vec3 moss=mix(stone,vec3(.055,.07,.024),smoothstep(.5,.75,small.y*.5+lump.x*.5)*(1.-lookNature.x)*.75*(1.-smoothstep(.1,.5,steep-.2)));
+  lkAlbedo=mix(lkAlbedo,moss,bare);lkRough=mix(lkRough,.9,bare);
+ }
  // A slope is never one plane: hummocks, hollows and old slides turn it a little to and from the light, so no edge of the ground's grid shows.
  float sloped=smoothstep(.012,.07,1.-abs(dot(n,lookUp.xyz)));vec2 across2=fwidth(place);float grain2=max(across2.x,across2.y);lkTilt=vec2(0.);
  if(sloped>.01){vec3 broad=lkSwell(place,64.);vec2 bent=place+vec2(broad.x*31.,-broad.x*23.);lkTilt=broad.yz*5.*(1.-smoothstep(8.,22.,grain2))+lkSwell(bent,16.).yz*1.9*(1.-smoothstep(1.6,5.,grain2))+lkSwell(bent.yx,8.).zy*.6*(1.-smoothstep(.7,2.4,grain2));lkTilt=lkTilt*sloped;}
