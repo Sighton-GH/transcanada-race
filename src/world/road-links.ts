@@ -1071,6 +1071,12 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           index.at(r.x,r.z,1,plan).some(h=>Math.abs(h.y-r.y)<3));
       });
       const target=rows.map((r,i)=>draft.path[i]!.ground+.25);
+      if(trials.roads==="b")rows.forEach((r,i)=>{
+        let sum=0,total=0;
+        for(let j=i;j>=0&&r.u-rows[j].u<54;j--){const w=Math.exp(-(((r.u-rows[j].u)/18)**2));sum+=w*draft.path[j].ground;total+=w;}
+        for(let j=i+1;j<rows.length&&rows[j].u-r.u<54;j++){const w=Math.exp(-(((r.u-rows[j].u)/18)**2));sum+=w*draft.path[j].ground;total+=w;}
+        target[i]=sum/total+.25;
+      });
       const y=fitProfile(rows,target,fixed,trials.roads);
       if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;
