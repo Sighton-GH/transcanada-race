@@ -24,3 +24,9 @@ Shared hooks for other packs are in renderer, world, land-things, road-scenes, i
 The archive includes all checkpoints, source, original brief, and standalone Colab script.
 Checkpoint 37 reuses rig and fragment transforms. Tests are included for the next session, including pose snapshots, wall and post geometry, and articulated clearance.
 Checkpoint 43 also updates the shared actor-visual renderer for independent debris, including batched traffic and police.
+
+Checkpoint 46 includes the follow-up work on jobs 2, 3, 4, 5, 7 and 8. The selected comparison URL above enables all six changes. Shared edits also include land-things material records, both traffic renderers, replay presentation and the winch renderer. No new external assets.
+
+Known check conflict — tests/pack-incident.test.ts from an earlier checkpoint expects a stopped responder to accelerate at 110 s. The clearance rule supersedes that expectation. See tests/pack-access.test.ts. Leave the old check for integration review.
+
+Review the comparison on a narrow shoulder where the anchor may be obstructed. The recovery code keeps trying until the wreck clears. The anchor is a simulated roadside winch. Distant wall skins are procedural assignments. Trailer masses use length shares, suspension and friction use estimated constants, and distant vehicles leave live physics while coasting. No runtime or performance guarantees.
