@@ -92,6 +92,7 @@ const AUTO_CAR_REACH=[.25,.5,1] as const;
 const carTier=(detail:number)=>detail<2?0:detail<3?1:2;
 export type CameraMode='chase'|'cockpit'|'photo'|'menu'|'replay'|'watch';
 export class GameRenderer {
+ inWater=false;
  readonly scene:Scene;readonly camera:FreeCamera;readonly orbit:ArcRotateCamera;readonly world:WorldVisual;
  /** Sun, sky, haze and lamps, shared by every material (look/scene-light.ts). */readonly light:SceneLight;private readonly eye=new EyeAdaptation();private lastExposureS=0;
  /** The hill between the car and a low sun, and how far the light gets past it now (look/valley-shade.ts). */private hill:ReturnType<typeof hillTowards>=null;private valley:SunReach=[...OPEN_SUN];
@@ -479,7 +480,7 @@ export class GameRenderer {
   {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   this.lightLamps(state,profile.detail);
   {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,sheltered=this.route.sample(campaign.progressM).structure==='tunnel',a=this.atmosphere,near=(k:number)=>a.haze[k]!*.75+a.skyLight[k]!*.3;
-   this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,{origin:this.origin,velocity:{x:f[0]*v,y:f[1]*v,z:f[2]*v},ground:{x:pos.x-up.x*low,y:pos.y-up.y*low,z:pos.z-up.z*low},groundUp:up,light:[near(0),near(1),near(2)],wetness:sheltered?0:weather.wetness,spray:this.sprayers});
+   this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,{origin:this.origin,velocity:{x:f[0]*v,y:f[1]*v,z:f[2]*v},ground:{x:pos.x-up.x*low,y:pos.y-up.y*low,z:pos.z-up.z*low},groundUp:up,light:[near(0),near(1),near(2)],wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.inWater?this.sprayers.slice(0,1):this.sprayers});
    this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,[near(0),near(1),near(2)]);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}
  }
@@ -498,7 +499,7 @@ export class GameRenderer {
    // By dry day no other car lights or sprays anything: their axes would be worked out for nothing.
    if(!player&&beaconS===undefined&&(this.brightness.headlights<=.02&&this.light.wetness<=.02||Math.hypot(root.position.x-eye.x,root.position.z-eye.z)>reachM))return;
    const def=getVehicleDefinition(v.definitionId),turn=root.rotationQuaternion??Quaternion.FromEulerAngles(root.rotation.x,root.rotation.y,root.rotation.z),axis=(x:number,y:number,z:number)=>{const a=new Vector3(x,y,z).applyRotationQuaternion(turn);return [a.x,a.y,a.z] as const;},up=axis(0,1,0),p=root.position,low=def.cogHeightM;
-   const ahead=axis(0,0,1);if(player)this.playerForward=ahead;this.sprayers.push({x:p.x-up[0]*low-ahead[0]*def.lengthM*.32,y:p.y-up[1]*low-ahead[1]*def.lengthM*.32,z:p.z-up[2]*low-ahead[2]*def.lengthM*.32,fx:ahead[0],fy:ahead[1],fz:ahead[2],speed:Math.abs(v.speedMps)});
+   const ahead=axis(0,0,1);if(player)this.playerForward=ahead;this.sprayers.push({x:p.x-up[0]*low-ahead[0]*def.lengthM*.32,y:p.y-up[1]*low-ahead[1]*def.lengthM*.32,z:p.z-up[2]*low-ahead[2]*def.lengthM*.32,fx:ahead[0],fy:ahead[1],fz:ahead[2],speed:Math.abs(v.speedMps)+(player&&this.inWater?14:0)});
    const places=lampPlaces(def);
    cars.push({x:p.x-up[0]*low,y:p.y-up[1]*low,z:p.z-up[2]*low,forward:ahead,right:axis(1,0,0),up,halfLengthM:def.lengthM/2,halfWidthM:def.widthM/2,head:{across:places.head[1].x,up:places.head[1].y+low},tail:{across:places.tail[1].x,up:places.tail[1].y+low},wrecked:!!v.destroyed,braking:v.accelerationMps2<(player?-.8:-.5),player,beaconS});
   };

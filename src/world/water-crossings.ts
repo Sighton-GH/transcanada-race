@@ -13,7 +13,7 @@ export const WATER_PLANE_PAD_M = 300;
 export const RIVERBED_DEPTH_M = 1.2;
 /** Terrain this close to the road outside a bridge is never carved (embankments stay). */
 export const ROAD_KEEP_CLEAR_M = 40;
-const GRID_STEP_M = 120;
+const GRID_STEP_M = 90;
 const EARTH_RADIUS_M = 6371008.8;
 
 /** The water crossings of a route, from its corridor data file (none for other routes). */

@@ -1,3 +1,4 @@
+import { riverProfile } from "./water-profile";
 /**
  * Runtime side of the canyon scenery files (tools/scenery/*.json, see scenery-spec.ts):
  * which ground zone covers a chainage, the river level beside the road, and the river water
@@ -68,7 +69,7 @@ export interface RiverLevel { run: RiverRun; heightM: number; channelM: number }
 export function riverLevelAt(spec: ScenerySpec, chainage: number): RiverLevel | null {
   const index = spec.rivers.findIndex(r => chainage >= r.fromM && chainage <= r.toM);
   if (index < 0) return null;
-  const run = spec.rivers[index]!, stations = spec.riverLevels[index]!.stations;
+  const run = spec.rivers[index]!, stations = riverProfile(spec.riverLevels[index]!.stations);
   if (!stations.length) return null;
   const step = spec.riverStationM, first = stations[0]![0];
   const k = Math.max(0, Math.min(stations.length - 1, Math.floor((chainage - first) / step)));

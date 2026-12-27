@@ -807,6 +807,7 @@ export class WorldStreamingPilot {
             commitAttempted = true;
             const visualTarget = rendererRef.current;
             for (const lease of leases) {
+              if (lease.kind.startsWith('water-') && physics.water) cleanups.push(physics.water.add(lease.mesh, lease.anchor));
               const ready = ahead.get(lease);
               if (ready) {
                 for (const collider of ready.colliders) physics.enableSurface(collider);

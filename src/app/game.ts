@@ -560,6 +560,7 @@ export class TransCanadaGame {
   const offRoad=!this.onRoad(p),budget=serviceBudget(this.vehicle,campaignWallet(this.campaign));this.upkeep.before(this.vehicle);
   this.sceneSolids?.simulate(this.physicalAgents.states);
   const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip*(offRoad?.8:1),rough:offRoad,gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner&&{...truckPartner,...budget}:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation,...budget}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
+  this.renderer.inWater=this.physics.inWater;
   {const news=this.upkeep.after(this.vehicle,campaignWallet(this.campaign));if(news&&!(this.autopilotOn&&this.repairing===this.vehicle))this.ui.toast(news);this.ui.bill=this.upkeep.bill;this.ui.atStation=atStation;}
   this.physicalAgents.finish(this.campaign.rivals,agentContext);
   // HUD: smoothed so a single slipping step does not flash GRIP LIMIT.
@@ -585,7 +586,7 @@ export class TransCanadaGame {
   const belowFloor=this.movingHandoff ? this.physics.belowStreamedFloor(this.vehicle.position.y)
    : this.vehicle.position.y<this.terrain.waterLevelLocal-3;
   const energy=consumedEnergyMj(this.vehicle);
-  const recovery=this.vehicle.destroyed?null:this.resetRequested?'Back on the road.':belowFloor?'No terrain beneath the car. Back on the road.':this.physics.playerRolledOver?'The car was righted and put back on the road.':null;
+  const recovery=this.vehicle.destroyed?null:this.resetRequested?'Back on the road.':this.physics.sunk?'Car submerged. Back on the road.':belowFloor?'No terrain beneath the car. Back on the road.':this.physics.playerRolledOver?'The car was righted and put back on the road.':null;
   this.resetRequested=false;
   // Recovery still consumes a fixed tick. A reset cannot cross a checkpoint or finish line.
   const recovered=!!recovery&&this.campaign.status==='racing'&&this.recoverToRoad(projected);

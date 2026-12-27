@@ -212,13 +212,17 @@ export const WATER_FINISH=`
   vec2 down=vec2(dot(place,wtWind.xy),dot(place,vec2(-wtWind.y,wtWind.x)));float b=tex2Lod(wtWaves,down/vec2(910.,97.)+vec2(time*-.004,.0),wideLevel+2.6).z;
   gust=smoothstep(.36,.66,a*.6+b*.4);strength=mix(wtWind.z,wtWind.w,gust);
   vec2 turned=vec2(place.x*.8-place.y*.6,place.x*.6+place.y*.8);vec2 tx=vec2(wtDx.x*.8-wtDx.y*.6,wtDx.x*.6+wtDx.y*.8);vec2 ty=vec2(wtDy.x*.8-wtDy.y*.6,wtDy.x*.6+wtDy.y*.8);
-  vec3 one=wtWaveAt(place+vec2(time*-2.9,time*-1.1),wtDx,wtDy,${TILES[0]},wtSunSide.z);
+  vec3 one=wtWaveAt(place+wtWind.xy*(-time*(2.1+wtIce.y*1.6)),wtDx,wtDy,${TILES[0]},wtSunSide.z);
   vec3 two=wtWaveAt(turned+vec2(time*-1.7,time*.5),tx,ty,${TILES[1]},.52);
   vec2 other=vec2(turned.y,-turned.x);vec3 three=vec3(0.,0.,.3364);vec3 four=vec3(0.,0.,.2209);
   if(wtUp.w>2.5||away<140.){three=wtWaveAt(other+vec2(time*-.4,time*1.),vec2(tx.y,-tx.x),vec2(ty.y,-ty.x),${TILES[2]},.58);}
   if(wtUp.w>2.5&&away<110.){four=wtWaveAt(place+vec2(time*-.5,time*.35),wtDx,wtDy,${TILES[3]},.47);}
   vec2 back=two.xy+vec2(-three.y,three.x);
   lean=one.xy+vec2(back.x*.8+back.y*.6,back.y*.8-back.x*.6)+four.xy;lost=one.z+two.z+three.z+four.z;
+ }
+ if(rich<.5){
+  float fade=1.-smoothstep(.5,3.,grain);
+  lean=vec2(sin(dot(place,vec2(1.57079633,.78539816))-time*2.3),sin(dot(place,vec2(-.39269908,2.35619449))-time*1.6))*fade*.75;
  }
  // Waves run out over a shallow bed.
  float shoal=.35+.65*smoothstep(0.,6.,wtShore);strength=strength*shoal;lean=lean*strength;float rough2=lost*strength*strength*.5+.00004+.0035*wtIce.y;
