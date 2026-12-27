@@ -160,3 +160,23 @@ export class Coaster {
     return this.progressM;
   }
 }
+
+/** The bend preview reads two bearings six metres farther on at each step.
+ * Use half-metre stations for this speed estimate only. The steering target,
+ * grade, tyre contact and obstacle checks still use the exact position.
+ * Keep each direction separate and evict old stations on long drives. */
+const previewRoads = new WeakMap<WorldRoute, [RouteSample[], RouteSample[]]>();
+export function trafficPreview(route: WorldRoute, direction: 1 | -1) {
+  let pair = previewRoads.get(route);
+  if (!pair) {
+    pair = [[], []];
+    previewRoads.set(route, pair);
+  }
+  const samples = pair[direction === 1 ? 0 : 1];
+  return (s: number) => {
+    const station = Math.round(s * 2), slot = station & 16383;
+    const point = samples[slot];
+    if (point && point.chainage === station / 2) return point;
+    return samples[slot] = trafficRoad(route, station / 2, direction);
+  };
+}

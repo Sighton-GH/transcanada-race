@@ -14,3 +14,18 @@ it('adds night and mountain freight and favours summer campers with stable ids',
     ).length;
   expect(count('summer')).toBeGreaterThan(count('winter'));
 });
+
+import { trafficPreview } from '../src/ai/far-traffic';
+import type { WorldRoute } from '../src/world/route';
+
+it('reuses civilian preview stations without aliasing routes, directions or distant bends', () => {
+  let reads = 0;
+  const route = { sample: (chainage: number) => ({ chainage, heading: ++reads }) } as unknown as WorldRoute;
+  const east = trafficPreview(route, 1);
+  expect(east(101.24)).toBe(east(100.8));
+  expect(east(101.26).chainage).toBe(101.5);
+  expect(trafficPreview(route, -1)(101)).not.toBe(east(101));
+  expect(trafficPreview({ ...route } as WorldRoute, 1)(101)).not.toBe(east(101));
+  expect(east(101 + 8192).chainage).toBe(8293);
+  expect(east(101).chainage).toBe(101);
+});
