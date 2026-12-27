@@ -1,3 +1,4 @@
+import {waterAudit} from "../src/app/inland-water";
 import {sheetArea} from "../src/world/channel";
 export const coverage=new Map<string,{mapped:number;drawn:number;missing:number}>();
 import type {PilotSection} from "../src/app/world-streaming-pilot";
@@ -143,6 +144,7 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
     fault(anchor.x+f.at[0],anchor.z+f.at[2],'coplanar area',f.areaM2,f.names.join(' / '));
 }
 export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:Report){
+  waterAudit.on=true;
   const reader=await collector(race),seen=new Set<string>();
   try{
     for(let start=from;start<=to;start+=8000){

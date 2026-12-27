@@ -16,8 +16,11 @@ import type { WorldRoute } from '../world/route';
 import { courseAt } from '../world/water-course';
 import { roadside } from './tile-land';
 
+/** Switched on by the map check only: measuring the mapped water costs time. */
+export const waterAudit={on:false};
 /** Ground this close to pavement or a building is never lowered. */
 const SETBACK_M=8;
+const NARROW_M=10;
 export interface Sheet {
   positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array;
 }
@@ -123,16 +126,21 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
     if(!blocked)p[i+1]=level-anchor.y-depth;
     else wet.get(i)!.depth=level-y;
   }
-  // Linear shoreline estimate at mixed triangles. Use the pre-clearance
-  // mask, so a protected bank still counts toward the reported deficit.
-  let area=0;
-  for(let k=0;k<indices.length;k+=3){
-    const a=indices[k],b=indices[k+1],c=indices[k+2];
-    const n=mapped[a]+mapped[b]+mapped[c];
-    if(!n)continue;
-    area+=Math.abs((p[b*3]-p[a*3])*(p[c*3+2]-p[a*3+2])-(p[c*3]-p[a*3])*(p[b*3+2]-p[a*3+2]))*[0,.125,.375,.5][n];
+  if(waterAudit.on){
+    // Every 3 m of ground, asked of the map itself: a creek narrower than a triangle counts too.
+    let area=0;
+    for(let k=0;k<indices.length;k+=3){
+      const [a,b,c]=[indices[k]!*3,indices[k+1]!*3,indices[k+2]!*3];
+      const size=Math.abs((p[b]!-p[a]!)*(p[c+2]!-p[a+2]!)-(p[c]!-p[a]!)*(p[b+2]!-p[a+2]!))*.5, n=Math.max(1,Math.min(24,Math.ceil(Math.sqrt(2*size)/3)));
+      let hit=0;
+      for(let i=0;i<n;i++)for(let j=0;j<2*(n-i)-1;j++){
+        const u=(i+(j%2?2/3:1/3))/n, v=(Math.floor(j/2)+(j%2?2/3:1/3))/n, x=anchor.x+p[a]!+u*(p[b]!-p[a]!)+v*(p[c]!-p[a]!), z=anchor.z+p[a+2]!+u*(p[b+2]!-p[a+2]!)+v*(p[c+2]!-p[a+2]!);
+        if(use.at(x,z)===LAND.water&&near(x,z).beyond>2)hit++;
+      }
+      area+=size*hit/(n*n);
+    }
+    mesh.mappedWaterM2=area;
   }
-  mesh.mappedWaterM2=area;
   if(!wet.size)return;
   const vertices:number[]=[],faces:number[]=[],flow:number[]=[],shore:number[]=[],ids=new Map<number,number>();
   const vertex=(a:number,b:number,w:Wet)=>{
@@ -147,7 +155,9 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
         const f=(lo+hi)*.5;
         if(use.at(anchor.x+p[a]+f*(p[b]-p[a]),anchor.z+p[a+2]+f*(p[b+2]-p[a+2]))===LAND.water)lo=f;else hi=f;
       }
-      t=Math.min(lo,w.depth/(w.depth+Math.max(0,bank)));
+      // A creek narrower than the ground's own triangles would break up into scraps at its outline: there the bank's slope decides, as before.
+      const wideM=lo*Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!);
+      if(wideM>NARROW_M)t=Math.min(lo,w.depth/(w.depth+Math.max(0,bank)));
     }
     const edgeY=a===b?w.y:Math.min(w.y,p[a+1]!+(p[b+1]!-p[a+1]!)*t);
     const id=vertices.length/3;
