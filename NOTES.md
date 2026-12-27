@@ -19,3 +19,4 @@ Code and test cases only. No runtime checks, image processing, measurements or b
 
 Coordinate two small Pack 2 overlaps in src/app/physics-world.ts (snapshot copies and rollover reads) and src/render/actor-visual.ts (wheel palette). No Pack 3 generator edits. Prioritize G08 touch and G16 presentation, then graphics trials individually.
 1 update — garbage:b now carries independent actor transforms from presentation to the renderer. Reused aircraft membership and sun/light scratch.
+2 update — upload:a refreshes both land arrays in 128 KiB strips using one spare slot. Pending shader checks yield and have a four-second fallback to normal engine readiness.
