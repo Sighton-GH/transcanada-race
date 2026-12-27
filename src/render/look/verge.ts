@@ -170,6 +170,7 @@ export class Verge {
  update(x:number,z:number):void{
   if(this.snowDepth>.15||this.banks.mesh.isEnabled())this.banks.update(this.tiles.values(),x,z,this.snowDepth,this.detail);
   let {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;
+  if(trials.grass==='c'){reachM+=95;this.state.vergeReachM=reachM}
   if(trials.grass==='b'){
    const now=performance.now(),dt=(now-this.stamp)/1000,dx=x-this.sampleX,dz=z-this.sampleZ
    if(this.stamp>=0&&dt>0&&dt<.3&&Math.hypot(dx,dz)<140*dt){
