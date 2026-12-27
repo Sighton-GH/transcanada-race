@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {outline,duplicates} from "../../src/world/outline.mjs";
 /**
  * Compiles saved OpenStreetMap Overpass responses (scripts/osm/fetch-roadside.mjs) into what the
  * game reads beside the Hope drive, or beside any route with its own config (tools/osm/*.json,
@@ -363,7 +364,13 @@ export function roadsideBuildings(config, elements, projector, extras = [], land
     else if (use && !(same.useAreaM2 > footprint(record.pts).areaM2)) { same.use = use; same.useAreaM2 = footprint(record.pts).areaM2; }
   }
   const strip = r => ({ use: r.use ?? '', land: landAt(r.centre.lon, r.centre.lat) ?? '', id: r.id, chainage: r.chainage, lateral: r.lateral, heightM: r.heightM, heightSource: r.heightSource, kind: r.kind, ring: r.ring });
-  return [...preferred, ...others, ...osm].map(strip).sort((a, b) => a.chainage - b.chainage || a.id.localeCompare(b.id));
+  const accepted=[];
+  return [...preferred,...osm,...others].sort((a,b)=>a.chainage-b.chainage||a.id.localeCompare(b.id)).filter(r=>{
+    const shape=outline(r.pts.map(p=>({x:p.lon,z:p.lat})));
+    while(accepted.length&&accepted[0].s<r.chainage-500)accepted.shift();
+    if(accepted.some(q=>duplicates(q.shape,shape)))return false;
+    accepted.push({shape,s:r.chainage});return true;
+  }).map(strip);
 }
 
 function pointsOf(elements, test, projector, radius) {

@@ -95,7 +95,7 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
     if (link.spec.kind === 'ramp') stats.ramps++; else stats.crossroads++;
     pavement(route, link, mine, road, skirts, structure, groundAt);
     bridge(route, plan, link, mine, structure, groundAt);
-    paintLink(link, mine, anchor, paint);
+    paintLink(route,link, mine, anchor, paint);
     stats.rampRows += rows.length;
   }
   highwayWalls(route, input.interval, structure);
@@ -313,7 +313,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     if (!needed || row.right - row.left < .05) { prev = null; continue; }
     // A row goes where the road between its neighbours is as good as straight.
     if (prev && i - last < 2 && i + 1 < rows.length && mine(i) && mine(i + 1) && rows.slice(last + 1, i + 1).every(r => plain(rows[last]!, r, rows[i + 1]!))) continue;
-    const under = row.beside && !row.median ? .15 : 0, overlap = row.beside && row.median ? .15 : 0, now = { l: road.vertex(linkPoint(row, row.left - under, under ? -.015 : 0), grainAt(row, row.left - under), along(row)), r: road.vertex(linkPoint(row, row.right + overlap, overlap ? -.015 : 0), grainAt(row, row.right + overlap), along(row)), left: verge(row, -1), right: verge(row, 1) };
+    const now={l:road.vertex(linkPoint(row,row.left),grainAt(row,row.left),along(row)),r:road.vertex(linkPoint(row,row.right),grainAt(row,row.right),along(row)),left:verge(row,-1),right:verge(row,1)};
     if (prev && mine(i)) {
       road.up(prev.l, prev.r, now.r); road.up(prev.l, now.r, now.l);
       for (const [side, a, b] of [[-1, prev.left, now.left], [1, prev.right, now.right]] as const) { if (a || b) join(a ?? thin(rows[last]!, side), b ?? thin(row, side)); if (a && !b) closed(a, 1, rows[last]!); if (b && !a) closed(b, -1, row); }
@@ -633,7 +633,7 @@ function bulge(p: P3, q: P3, a: LinkRow, b: LinkRow, t: number): [number, number
   return [out * (-a.nz * l - dx) + into * (-b.nz * l - dx), out * (a.nx * l - dz) + into * (b.nx * l - dz)];
 }
 
-function paintLink(link: LinkPlan, mine: (i: number) => boolean, anchor: Readonly<{ x: number; y: number; z: number }>, out: InterchangePaint[]): void {
+function paintLink(route:WorldRoute,link: LinkPlan, mine: (i: number) => boolean, anchor: Readonly<{ x: number; y: number; z: number }>, out: InterchangePaint[]): void {
   const rows = link.rows, { kind, lanes, oneway } = link.spec;
   if (kind === 'rail' || kind === 'path' || link.spec.plain) return;
   /** A line at an offset per row, broken where `show` is false; `dash` gives [paint, period] in metres along the link. */
@@ -646,7 +646,8 @@ function paintLink(link: LinkPlan, mine: (i: number) => boolean, anchor: Readonl
     };
     for (let i = 1; i < rows.length; i++) {
       const a = rows[i - 1]!, b = rows[i]!;
-      if (!mine(i) || !show(a) || !show(b)) { flush(); continue; }
+      const covered=(r:LinkRow)=>!r.beside&&onHighway(route,r.x+r.nx*offset(r),r.y+r.tilt*offset(r),r.z+r.nz*offset(r),r.s);
+      if (covered(a)||covered(b)||!mine(i) || !show(a) || !show(b)) { flush(); continue; }
       if (!dash) { if (!run.length) put(a, b, a.u); if (bends(a, b)) for (const t of [.25, .5, .75]) put(a, b, a.u + (b.u - a.u) * t); put(a, b, b.u); continue; }
       for (let k = Math.floor(a.u / dash[1]); k * dash[1] < b.u; k++) {
         const from = Math.max(a.u, k * dash[1]), to = Math.min(b.u, k * dash[1] + dash[0]);
