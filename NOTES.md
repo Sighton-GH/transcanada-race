@@ -36,3 +36,5 @@ Coordinate two small Pack 2 overlaps in src/app/physics-world.ts (snapshot copie
 11 update — textures:a now encodes missing sidecars on demand using a local Basis WASM worker and optional CacheStorage. No offline images generated.
 
 1 and 6 update — reused road-scene bounds, weather uniforms, draw ranges and resolved quality profiles. Rehearsal now uses the matching resolution policy.
+
+Pass 38 — reused post-solver rotation and velocity reads, removed interpolation closures, and fixed stale pose fallback. Shared Pack 2 edit in physics-world retains owned state snapshots.
