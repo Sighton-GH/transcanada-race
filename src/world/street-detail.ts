@@ -45,6 +45,7 @@ export function pedestrianDetails(input:ThingsInput,out:ThingBuilder,walks:Float
       if(y===undefined||!input.clearing(X,Z,0,1)||input.built(X,Z)||use.at(X,Z)===LAND.street)continue;
       const angle=Math.atan2(dz,dx),signal=half>=8;
       out.begin(p.x,p.z,true,true);
+      const record=out.post(undefined,true);
       out.solid(p.x,y,p.z,0,.11,signal?3.7:2.7);
       out.line({...p,y:y-.24},{...p,y:y+2.7},.068,steel);
       const box=(h:number,l:number,w:number,t:number,c:Rgb,offset=0)=>{
@@ -57,6 +58,7 @@ export function pedestrianDetails(input:ThingsInput,out:ThingBuilder,walks:Float
         box(2,.68,.07,.68,red);
         box(2.3,.5,.02,.081,white,.045);
       }
+      record();
     }
   }
 }
