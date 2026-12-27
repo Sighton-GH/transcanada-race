@@ -171,10 +171,21 @@ export function onBreach(receive:Receiver,anchor:Readonly<Vec3>){
  for(const o of openings)if(nearby(anchor,o))receive(o);
  return ()=>{receivers.delete(receive)};
 }
+export function canCutAgain(priorDepth:number,open:boolean){
+ return priorDepth>0&&open;
+}
 export function breach(h:Scar,material:Surface){
  const depth=wallDepth(material,h.dv);
- if(depth<=0||openings.some(o=>Math.hypot(o.x-h.x,o.y-h.y,o.z-h.z)<.6))return;
+ if(depth<=0)return;
  const open=trials.walls==='b'&&depth>.24;
+ // Keep the original cut in the history. Replaying the same sequence of
+ // cuts on a fresh tile reproduces the edges of the enlarged opening.
+ for(let i=openings.length-1;i>=0;i--){
+  const o=openings[i];
+  if(o.nx*h.nx+o.nz*h.nz<.9||Math.hypot(o.x-h.x,o.y-h.y,o.z-h.z)>=.6)continue;
+  if(!canCutAgain(o.depth,open))return;
+  break;
+ }
  const old=material==="wood"?1.25:material==="brick"?.75:1;
  const hole={...h,width:open?1.4+depth:(.2+depth)*old,height:open?1.6+depth:(.16+depth*.65)/old,depth:open?0:.38*depth};
  openings.push(hole);

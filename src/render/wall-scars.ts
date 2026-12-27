@@ -2,7 +2,7 @@ import {cutWall} from '../world/wall-cut';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
-import {bindWall} from '../world/roadside-damage';
+import {canCutAgain,bindWall} from '../world/roadside-damage';
 import type {LandThingPart} from '../world/land-things';
 import {trials} from '../trials/pack-2';
 const expanded=new WeakMap<Mesh,{positions:Float32Array;normals:Int8Array}>();
@@ -17,8 +17,18 @@ export function wallScars(parent:Mesh,part:LandThingPart){
  if(trials.walls==='now'||part.small||part.fine)return;
  let wallPositions=part.positions,indices0:Uint16Array|Uint32Array=part.indices;
  let colours=part.colours,normals0=part.normals,coords=part.coords;
+ const patches:{x:number;y:number;z:number;nx:number;nz:number;depth:number;mark?:Mesh}[]=[];
  const release=bindWall(part,(x,y,z,nx,nz,d,material)=>{
   const open=trials.walls==='b'&&d>.24;
+  for(let i=patches.length-1;i>=0;i--){
+    const prior=patches[i];
+    if(prior.nx*nx+prior.nz*nz<.9||Math.hypot(prior.x-x,prior.y-y,prior.z-z)>=.6)continue;
+    if(!canCutAgain(prior.depth,open))return;
+    prior.mark?.dispose();
+    break;
+  }
+  const patch={x,y,z,nx,nz,depth:open?0:d,mark:undefined as Mesh|undefined};
+  patches.push(patch);
   {
    const scale=material==='wood'?1.25:material==='brick'?.75:1;
    const result=cutWall(wallPositions,indices0,{x:0,y:0,z:0},{x,y,z,nx,nz,width:open?1.4+d:(.2+d)*scale,height:open?1.6+d:(.16+d*.65)/scale,depth:open?0:.38*d},[normals0,colours,coords],
@@ -43,7 +53,7 @@ export function wallScars(parent:Mesh,part:LandThingPart){
    }
   }
   const mesh=new Mesh('wall fracture',parent.getScene()),data=new VertexData();
-  mesh.parent=parent;mesh.isPickable=false;
+  patch.mark=mesh;mesh.parent=parent;mesh.isPickable=false;
   const positions:number[]=[],indices:number[]=[],colors:number[]=[];
   const radius=.16+d*.86;
   const panel=trials.walls==="b"&&d>.22;
