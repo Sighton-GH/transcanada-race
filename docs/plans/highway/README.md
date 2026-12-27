@@ -1,14 +1,20 @@
 # Plan: the real highway line and its structures
 
-**The first part is here, the rest is coming.** Two Codex sessions work from main `acff39f`, and the owner hands over their files:
+**Done on 27 December 2026, in the joined update.** The line follows the mapped eastbound road from km 24.1 to Banff, the other direction has a road of its own on 394 of 405 divided kilometres ([WESTBOUND.md](../../WESTBOUND.md)), and the structures stand on both ([STRUCTURE-REVIEW.md](../../STRUCTURE-REVIEW.md)).
 
-| File | Holds | State |
-|---|---|---|
-| Branch `codex/highway-line`, 5601692 | km 806.3 to 822.7 on the mapped eastbound road, Kicking Horse Canyon Phase 4 with it | On GitHub, **not joined, not to go to main as it is** |
-| `highway-line.bundle` | The rest of the line, built on that commit | To come. It replaces the branch's tip |
-| `highway-structures.bundle` | Bridges, tunnels, snow sheds, walls, placed by latitude and longitude | To come |
+Still open:
 
-The briefs those sessions work from are `PROMPT-highway-line.md` and `PROMPT-highway-structures.md`.
+- Heights are modelled, not surveyed. Rock cuts are softer than the real ones.
+- Both decks of a bridge begin and end together: 12 of 102 mapped westbound bridges differ.
+- What is left out, with the reason for each: [LEFT-OUT.md](../../LEFT-OUT.md).
+
+## If the line moves again
+
+1. Rebuild in this order, with `node scripts/NAME.mjs build`: highway-structures, east-structures, canyon-structures, pass-structures, river-structures, canyon-tunnels, highway-walls. Then `npm run road-links:build`.
+2. Everything placed by kilometre must be carried over: signs, fuel stops, towns, trees, limits, checkpoints, road scenes, tests with fixed kilometres, and **old saves and replays, which must still open on the road** (`tests/old-saves*.test.ts`).
+3. Check the whole route in parts: `TCR_HIGHWAY`, `TCR_LINKS`, `TCR_RAMP_DRIVE`, `TCR_SOLID_ROUTE`, `TCR_RACE_BUILDING_CLEARANCE`, `TCR_SIGN_CLEARANCE` and `TCR_RACE_DRIVE`; each test file says how.
+
+The page below is how it was planned.
 
 ## The first part, as its author reports it
 

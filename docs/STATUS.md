@@ -30,6 +30,21 @@ From acff39f, km 806.286–822.733 uses the stored OSM eastbound line and seven 
 
 **PRE-RELEASE — implementation in progress. No release gate is certified.**
 
+## The joined update, 27 December 2026
+
+Everything open on 26 December in one branch on 137cf18: the real line from Vancouver to Banff, the other direction's own road, structures, look and speed, gap fixes, faster tests. What joining it found and fixed, each with a test:
+
+- **A crack across the road at two of the six section joins** (km 448.4 and 559.0), where two wheels had nothing under them for a moment. `main` has it too (`src/world/corridor-grading.ts`).
+- **Snow sheds in Rogers Pass** are open galleries over both roads, no longer closed tunnels over one.
+- **The ferry, its pier and its piles** in Horseshoe Bay stop a car. On `main` a car drives through them (`src/world/ferry-terminal.ts`).
+- **A save was refused** while a police car came the other way on a two-way road. `main` has it too (`src/ai/world-actors.ts`).
+- **Ledges and walls on ramps:** half-metre steps where a ramp meets a roundabout or a steep road, a bridge wall across its own loop ramp at km 53.0, a flyover's bank across a ramp at km 447.7.
+- **Paint** of the other direction has a row every 12 m also round the outside of a bend.
+
+The real road's ramps and roads that are not in the game: `docs/LEFT-OUT.md`.
+
+Not checked: a real browser, a graphics card, a phone, frame rate.
+
 ## Police, crashes, land leftovers and long checks, 27 December 2026
 
 Branch `gaps-police-land`, on the joined highway line and structures (8bc08ef). Every row of `docs/plans/police-and-crashes-left.md` was driven and is a test now; that page has the table. Found and fixed:

@@ -1,0 +1,42 @@
+# What the real road has and the game leaves out
+
+Read from the log of `npm run road-links:build` on 27 December 2026; run it again for the newest list. The kilometre is where the
+group of roads begins, so a place can lie up to about a kilometre on. Numbers such as r42 or c765 are the ids of that build.
+
+## Structures
+
+- **Yellowhead Flyover, km 447.5 (Kamloops).** Its straight, modelled approach would stand across a mapped ramp. It needs the mapped line of Highway 5.
+- **Wildlife crossings, km 902.7 and 907.6.** They are there, as earth decks over both roads, but without the arched portals of the other four.
+- **The bridge at km 38.19** is drawn on fill in the other direction, because both decks begin and end on the eastbound limits.
+
+## Roads, ramps and paths
+
+### Ramps on the median side, such as those of the HOV lanes: the game joins ramps on the outside only (46)
+
+km 1.7 ramp r178; km 29.1 ramp r336; km 29.2 ramp r299; km 38.8 ramp r325; km 38.8 ramp r345; km 48.4 ramp r323; km 49.3 ramp r324; km 49.3 ramp r405; km 58.6 ramp r326; km 58.6 ramp r327; km 59.5 ramp r351; km 59.7 ramp r350; km 145.6 ramp r196; km 145.7 ramp r193; km 146.3 ramp r192; km 170.4 ramp r137; km 414.5 ramp r62; km 414.7 ramp r63; km 459.1 ramp r119; km 459.2 ramp r120; km 476.9 ramp r138; km 477.1 ramp r139; km 479.0 ramp r154; km 481.8 ramp r152; km 482.0 ramp r151; km 489.1 ramp r155; km 498.4 ramp r183; km 530.7 ramp r157; km 531.1 ramp r156; km 585.5 ramp r23; km 585.5 ramp r28; km 607.1 ramp r41; km 607.3 ramp r43; km 607.8 ramp r42; km 607.8 ramp r44; km 613.2 ramp r40; km 613.4 ramp r49; km 614.4 ramp r48; km 614.6 ramp r47; km 721.5 ramp r16; km 762.9 ramp r42; km 763.2 ramp r41; km 803.4 ramp r29; km 803.6 ramp r30; km 803.9 ramp r28; km 804.1 ramp r31.
+
+### It runs into the highway from between the lanes (20)
+
+km 169.8 Crowsnest Highway; km 217.5 road c182.1; km 217.6 road c182.0; km 221.4 Bradley Hill Southbound Pull-out; km 221.5 Bradley Hill Southbound Pull-out; km 224.4 Hell's Gate Fishways Parking Lot; km 224.7 Hell's Gate Fishways Parking Lot; km 225.3 Hell's Gate Airtram Parking; km 227.6 road c199.1; km 227.7 road c199.0; km 265.0 road c238; km 278.9 road c91; km 747.7 road c40.1; km 747.8 road c40.0; km 748.1 Autoroute Transcanadienne; km 748.3 Autoroute Transcanadienne; km 847.0 road c21.1; km 847.3 road c21.0; km 866.0 road c34.1; km 866.3 road c34.0.
+
+### The highway as drawn leaves no room over or under it (21)
+
+km 0.7 road c645; km 1.4 Sea-to-Sky Highway, ramp r436; km 22.2 ramp r376; km 24.3 Cassiar Connector, path p25; km 24.3 ramp r435, path p16; km 42.1 ramp r315; km 48.3 ramp r404, path p47; km 48.8 Clow Greenway; km 48.8 path p48; km 48.9 Clow Greenway; km 57.5 ramp r287; km 59.0 path p41; km 59.0 path p86; km 91.5 ramp r93; km 103.8 ramp r281; km 295.6 road c131.1; km 447.1 Yellowhead Highway; km 528.7 ramp r146; km 762.7 ramp r40; km 791.4 road c30.0; km 823.6 road c65.1.
+
+### It would climb too steeply between the highway and the land (29)
+
+km 140.9 road c497.0; km 141.0 road c497.1; km 197.2 road c188.0; km 197.2 road c188.1; km 213.9 road c193.1; km 216.9 Tikwslus Heritage Trail Parking Lot; km 225.1 Hell's Gate Airtram Parking; km 226.4 road c198.0; km 239.4 road c256; km 248.1 road c68; km 268.4 Susana Road; km 284.0 road c211; km 286.7 road c167; km 295.6 road c131.0; km 361.3 Cambell Hill Drive West; km 407.6 road c61.0; km 411.2 Kamloops Lake Rest Area; km 413.8 Six Mile Hill Road; km 447.1 Yellowhead Highway; km 520.1 Garroway Road; km 541.9 road c301; km 579.5 Shuswap Lake Rest Area; km 650.8 Pine Road; km 697.8 road c88; km 735.0 road c35.0; km 735.1 road c35.1; km 766.9 road c44.0; km 777.9 road c127; km 797.4 road c29.1.
+
+### A short ramp that would be too steep, or a ledge on the road it runs into (10)
+
+km 7.7 ramp r2; km 9.2 ramp r57; km 10.7 ramp r42; km 17.1 ramp r355; km 24.3 ramp r72; km 26.4 ramp r130; km 42.1 ramp r432; km 440.8 ramp r22; km 443.0 ramp r28; km 828.6 ramp r51, ramp r52.
+
+### A path or road that passes under the highway where the game has no opening (16)
+
+km 4.4 path p54; km 14.7 path p11; km 86.5 ramp r103; km 93.1 path p104; km 168.5 path p90; km 436.8 path p10; km 451.8 path p7; km 458.0 Dallas Trail; km 498.7 path p8; km 555.8 Rotary Trail West; km 556.6 path p4; km 660.4 path p1; km 873.6 Wildlife Tunnel; km 890.8 path p4; km 900.9 path p9; km 902.2 path p8.
+
+### Smaller things
+
+- 164 separate turning lanes at crossings on the level.
+- 52 footpaths along the side of a road's own bridge.
+- 38 roads and ramps end about 380 m from the highway, though in reality they go on.

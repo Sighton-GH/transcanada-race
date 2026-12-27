@@ -1,4 +1,4 @@
-# Handover, 26 December 2026
+# Handover, 27 December 2026
 
 Start here. Then read `AGENTS.md`, the newest entries of `docs/STATUS.md`, and the plan for the work you pick up. `CODEX-HANDOVER.md`, `ACTIVE-WORK.md` and the dated audits are history.
 
@@ -37,13 +37,14 @@ Put live on 25 and 26 December, oldest first:
 | acff39f | Faster driver's seat |
 | 50f8f4f | Roads and surroundings, ferry terminal |
 | 2c1d21b | Solid and falling trees, signs and posts that fall, water, light, the police rework, restarts at a standstill |
+| The commit after 137cf18 | The joined update of 27 December, see `docs/STATUS.md`. On the site once it has passed every browser check |
 
 ## Branches
 
 | Branch | What is in it | Do |
 |---|---|---|
 | `main` | Everything finished | Work from here |
-| `codex/highway-line` 5601692 | First part of the real highway line, km 806 to 823, on acff39f. Its full test run failed | **Finish.** A bigger bundle will replace its tip. `docs/plans/highway/` |
+| `codex/highway-line` 5601692 | First part of the real highway line | Finished and in the joined update. Drop |
 | `codex/land-joined` | Trees, water, light and police joined with the roads | In `main`. Codex builds on it, so keep it until its bundle is in |
 | `codex/roads-and-surroundings` 3a3ed98, `codex/land-and-police` 575be22, `land` 25a12dc | The sources of the last two updates, on f7cb7c7 | In `main`. Drop |
 | `codex/speed-and-camera`, `codex/race-and-freeplay`, `codex/speed`, `codex/mouse-camera`, `joined-game-2026-12-25` | Earlier steps of the same work | In `main`. Drop |
@@ -53,25 +54,20 @@ Put live on 25 and 26 December, oldest first:
 
 "Drop" means it can be deleted. Ask the owner before you delete one.
 
-## Coming from Codex
+## The joined update of 27 December
 
-The owner hands these over when they are done. Join them one at a time, each on a branch from the newest `main`, each through the full check.
+One branch, `joined-update`, on `main` at 137cf18. It holds the real highway line from Vancouver to Banff, the other direction's own road, the bridges, tunnels, snow sheds and walls on that line, the look and speed work, the gap fixes and faster tests. `docs/STATUS.md` says what was run. **It was made where no browser can be started:** the browser tests and the play, snow and diagnostics steps of `scripts/release-check/run.sh` have to pass before it goes to `main`.
 
-1. `look-and-speed.bundle`: speed and looks together, built on `codex/land-joined`.
-2. `highway-line.bundle`: the rest of the real line, on 5601692. It moves kilometres.
-3. `highway-structures.bundle`: bridges, tunnels and walls, on acff39f. After the line, never before.
-
-To take one: `git bundle verify FILE`, `git fetch FILE HEAD`, merge, rebuild the generated files, then the full check. Read its report as claims, not as proof.
+What the real road has and the game still leaves out: `docs/LEFT-OUT.md`.
 
 ## Open work, in order
 
-1. The three bundles above. [Highway plan](plans/highway/README.md)
-2. [144 frames a second on Extreme](plans/144-fps.md), then [the driver's seat](plans/drivers-seat.md)
-3. Branch `gaps-police-land`, on the joined highway line and structures (8bc08ef): police, crashes, land leftovers, long checks, and the roads list east of km 170, done, newest entry in `docs/STATUS.md`. After it is on `main`, start "Weekly long checks" and "Live site against main" once by hand on GitHub and read what they show.
+1. Take the joined update through the browser checks and onto `main`. Then start "Weekly long checks" and "Live site against main" once by hand on GitHub and read what they show: neither has run yet. [Checks beyond the ones on every push](plans/tests-and-checks.md)
+2. [144 frames a second on Extreme](plans/144-fps.md), then [the driver's seat](plans/drivers-seat.md). Both need measurements on a real graphics card.
+3. [What the game leaves out of the real road](LEFT-OUT.md), and the open points in [the highway plan](plans/highway/README.md)
 4. [Trees, water, lake edges, signs](plans/land-left.md): mostly a look on a real graphics card
 5. [Roads and surroundings](plans/roads-left.md): done from Vancouver to Banff; one footpath is 4 cm off
-6. [Checks beyond the ones on every push](plans/tests-and-checks.md): written, to be proven on GitHub
-7. [Ideas](plans/ideas.md): **none is chosen. Ask first**
+6. [Ideas](plans/ideas.md): **none is chosen. Ask first**
 
 ## Build, test, release
 
