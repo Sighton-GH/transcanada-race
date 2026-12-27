@@ -218,7 +218,7 @@ export class WorldActorManager {
   private laneLimits(lane: TrafficLane | undefined, progressM: number, widthM: number, shoulder = false): [number, number] | undefined {
     const width = this.route.sample(progressM).width;
     if (lane?.carriageway === 'opposite') { const o = trafficSection(this.route, progressM, width); // Where that carriageway drifts in, so do its limits; there is no median to keep off there.
-      const share = twoWayGraph(this.route, progressM) ? 1 : this.route.dividedShare(progressM), slip = share < 1 ? (o.pavedInnerM - twoWayLaneCentres(width, eastHasExtra(this.route, progressM)).centreLineM) * (1 - share) : 0;
+      const share = this.route.dividedShare(progressM), slip = share < 1 ? (o.pavedInnerM - twoWayLaneCentres(width, eastHasExtra(this.route, progressM)).centreLineM) * (1 - share) : 0;
       return [o.pavedOuterM - slip + widthM / 2 + .3, o.pavedInnerM - slip - widthM / 2 - .3]; }
     if (!shoulder) return undefined;
     if (this.route.twoWayAt(progressM)) {
