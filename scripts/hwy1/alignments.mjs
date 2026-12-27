@@ -166,7 +166,7 @@ function rounded(line,{id,sigma}) {
 /** Decks and bores of a line that moved to the other carriageway, a number a station. The map's own tags first.
  * Where it draws the crossing road or path as the tunnel instead, the package's deck there stays. A covered
  * stretch holds both directions between shared portals, so it keeps the package's limits. */
-function structures(base,curve) {
+function structures(base,curve,ids) {
   const kinds=curve.map(p=>p.structure),under=[],south=Math.min(...curve.map(p=>p.lat))-.001,north=Math.max(...curve.map(p=>p.lat))+.001;
   for(const {tags,points} of ways.values())if((tags.tunnel&&tags.tunnel!=='no'||Number(tags.layer)<0)&&points[0][0]>south&&points[0][0]<north)
     for(let i=1;i<points.length;i++)under.push([points[i-1],points[i]]);
@@ -174,6 +174,18 @@ function structures(base,curve) {
     const side=(p,q,lat,lon)=>(q.lon-p.lon)*(lat-p.lat)-(q.lat-p.lat)*(lon-p.lon),e={lat:c[0],lon:c[1]},f={lat:d[0],lon:d[1]};
     return side(a,b,c[0],c[1])*side(a,b,d[0],d[1])<0&&side(e,f,a.lat,a.lon)*side(e,f,b.lat,b.lon)<0;
   };
+  // What passes under the other direction's deck alone, by the station of ours beside it: both decks are built from the same limits.
+  const own=new Set(ids.map(Math.abs)),decks=[],through=[];
+  for(const [id,{tags,points}] of ways)if(points[0][0]>south&&points[0][0]<north){
+    const into=tags.highway==='motorway'?tags.bridge==='yes'&&!own.has(id)?decks:null:(tags.highway&&tags.highway!=='motorway_link'&&tags.highway!=='proposed'||tags.railway)&&(!tags.bridge||tags.bridge==='no')?through:null;
+    if(into)for(let i=1;i<points.length;i++)into.push([points[i-1],points[i]]);
+  }
+  const flat=(a,b)=>Math.hypot((a.lon-b[1])*Math.cos(a.lat*Math.PI/180),a.lat-b[0])*111195;
+  const beneath=decks.flatMap(([a,b])=>through.filter(u=>Math.abs(u[0][0]-a[0])<.01&&cross({lat:a[0],lon:a[1]},{lat:b[0],lon:b[1]},u)).map(([c,d])=>{
+    const x=b[1]-a[1],y=b[0]-a[0],u=d[1]-c[1],v=d[0]-c[0],t=((c[1]-a[1])*v-(c[0]-a[0])*u)/(x*v-y*u),at=[a[0]+y*t,a[1]+x*t];
+    let k=0,best=Infinity;curve.forEach((p,n)=>{const m=flat(p,at);if(m<best){best=m;k=n;}});
+    return best<80?k:-1;
+  }));
   for(let i=0;i<base.length;i++){
     const kind=base[i].structure;
     if(kind==='road')continue;
@@ -189,6 +201,11 @@ function structures(base,curve) {
       for(let k=lo;k<=hi;k++)if(!kinds[k]&&!kinds[k+1]&&under.some(u=>cross(curve[k],curve[k+1],u))){
         for(let n=Math.min(i,k);n<=Math.max(j,k+1);n++)kinds[n]=1;
         break;
+      }
+      for(const k of beneath)if(k>=i&&k<=j&&!kinds[k]){
+        const next=[...kinds.keys()].filter(n=>kinds[n]===1&&n>=i&&n<=j).sort((a,b)=>Math.abs(a-k)-Math.abs(b-k))[0];
+        console.log(`deck reaches back over what passes under the other direction at ${base[k].chainage.toFixed(0)} m`);
+        for(let n=Math.max(i,Math.min(k-1,next??i));n<=Math.min(j,Math.max(k+1,next??j));n++)kinds[n]=1;
       }
     }
     i=j;
@@ -219,7 +236,7 @@ for(const [start,end,ids,options={}] of read('scripts/hwy1/alignments.json')){
   const length=measure(curve);
   console.log(start,end,'length change', (length-len).toFixed(2),'m',((length/len-1)*100).toFixed(3)+'%');
   if(Math.abs(length/len-1)>.017)throw Error('Review stationing at '+start);
-  const kinds=options.abreast&&structures(base,curve);
+  const kinds=options.abreast&&structures(base,curve,ids);
   const lift=options.abreast?rises(packageGround(root,data.origin),base,curve.map((q,i)=>({...q,chainage:base[i].chainage})),len):undefined;
   const rows=base.map((p,i)=>{
     // Abreast of the old line every station already has its own point on the curve.
