@@ -261,7 +261,9 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
         if (c.ways.some(w => MEDIAN_APPROACHES.has(w.id))) { c.median = true; continue; }
         // Sample the whole alignment, including gaps between sparse source nodes.
         const clearance=c.lanes*LINK_LANE_M/2+1.5;
-        const fits=c.oneway&&c.kind==='ramp'&&probe.length>=2&&c.p.every((q,j)=>{
+        // One that ends between the two directions with nothing to join leads nowhere.
+        const far=c.p[c.p.length-1-i]!.node,leads=mainNodes.has(far)||open.some(o=>o!==c&&o.p.some(q=>q.node===far));
+        const fits=leads&&c.oneway&&c.kind==='ramp'&&probe.length>=2&&c.p.every((q,j)=>{
           const p=c.p[Math.max(0,j-1)],steps=Math.max(1,Math.ceil(dist(p,q)/3));
           for(let n=0;n<=steps;n++){
             const s=p.s+(q.s-p.s)*n/steps,d=p.d+(q.d-p.d)*n/steps;

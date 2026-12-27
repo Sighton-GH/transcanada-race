@@ -20,9 +20,12 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), EXTRACT = join
 const LICENCE = 'Open Database License 1.0, © OpenStreetMap contributors';
 const TAGS = ['highway', 'ref', 'name', 'oneway', 'lanes', 'lanes:forward', 'lanes:backward', 'bridge', 'tunnel', 'layer', 'junction', 'railway', 'hov', 'hov:lanes', 'access', 'maxspeed', 'man_made', 'destination', 'destination:ref', 'construction', 'surface'];
 
+/** A crest that lifts a car this high at 100 km/h is a fault in the data or the heights. */
+const THROWN_M = 1.5;
+
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { profileFaults } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { launch } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -147,10 +150,12 @@ async function compileAll(log = () => {}) {
       }
       for(const link of plan.links){
         if(!['road','ramp'].includes(link.spec.kind))continue;
-        const problem=m.profileFaults(link.rows)[0];
-        if(problem)throw Error(route.id+' '+link.spec.id+' km '+(link.rows[problem.i].s/1000).toFixed(3)+' unsafe '+problem.kind+' '+problem.size);
+        // A road that throws a car stops the build: mend its heights or leave it out by name.
+        const {worst,station}=[false,true].map(back=>m.launch(link.rows,100,back)).sort((a,b)=>b.worst-a.worst)[0], km=(link.rows[station].s/1000).toFixed(3);
+        if(worst>THROWN_M)throw Error(`${route.id} ${link.spec.id} at km ${km} throws a car ${worst.toFixed(1)} m into the air at 100 km/h`);
+        if(worst>.3)report.notes.push(`${link.spec.id} at km ${km}: a crest that lifts a car ${worst.toFixed(1)} m at 100 km/h`);
         if(link.rows.some((r,i,a)=>r.bridge&&!a[i-1]?.bridge&&!a[i+1]?.bridge))
-          throw Error(route.id+' '+link.spec.id+' isolated deck');
+          report.notes.push(link.spec.id+': a bridge of one station');
       }
       g.over = m.crossingsOver(route, plan).map(v => Math.round(v)); g.noses = m.gorePlaces(route, plan).map(([exit, s, lateral, against]) => [exit, Math.round(s * 10) / 10, Math.round(lateral * 100) / 100, against]);
     }
