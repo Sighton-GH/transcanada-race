@@ -75,7 +75,7 @@ function groundParts({ positions: p, indices }: SurfaceMesh, terrain: boolean): 
     if (up < size * WALL_UP || lip) steep.push(i); else flat++;
   }
   if (!steep.length) return flat ? { ground: indices, steep: null } : null;
-  if (!terrain && flat < steep.length) return null;
+  if (!terrain && trials.contact!=='b' && flat < steep.length) return null;
   const walls = new Uint32Array(steep.length * 3), ground = new Uint32Array(indices.length - steep.length * 3); let g = 0, w = 0, next = 0;
   for (let i = 0; i < indices.length; i += 3) { const wall = steep[next] === i; if (wall) next++; for (let k = 0; k < 3; k++) if (wall) walls[w++] = indices[i + k]!; else ground[g++] = indices[i + k]!; }
   return { ground, steep: walls };
@@ -200,6 +200,12 @@ export class PhysicsWorld {
   private wallHits:{p:Vec3;n:Vec3;dv:number;material?:Surface}[]=[];
   private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
+    // Destructible facades retain their own collider identity for panel cuts.
+    if(this.walls.delete(c)){
+      c.setShape(new RAPIER.TriMesh(s.positions,Uint32Array.from(s.indices),RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES));
+      c.setCollisionGroups(SOLID_GROUPS);
+      if(c.isEnabled())this.joinWalls();
+    }
     if(trials.walls==='now')return;
     this.skins.set(c,{parts,anchor});
     let points:ArrayLike<number>=s.positions,faces:ArrayLike<number>=s.indices;
@@ -312,8 +318,11 @@ export class PhysicsWorld {
     const found = groundParts(surface, terrain), parts = found?.ground.length ? found : null, solid = (indices: SurfaceMesh['indices'], flags?: RAPIER.TriMeshFlags, groups = parts ? GROUND_GROUPS : SOLID_GROUPS) => this.world.createCollider(RAPIER.ColliderDesc.trimesh(surface.positions, indices as Uint32Array, flags)
       .setTranslation(anchor.x - this.origin.x, anchor.y - this.origin.y, anchor.z - this.origin.z).setFriction(0.6).setRestitution(0).setEnabled(enabled).setCollisionGroups(groups));
     const collider = parts ? solid(parts.ground, RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES) : solid(surface.indices,trials.contact==="b"?RAPIER.TriMeshFlags.MERGE_DUPLICATE_VERTICES|RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES:undefined);
-    if (parts?.steep&&!terrain&&trials.contact==='b'){
-      this.walls.set(collider,{positions:surface.positions,indices:parts.steep,anchor:{...anchor}});
+    if (found?.steep&&!terrain&&trials.contact==='b'){
+      // A wall-only piece keeps a streaming handle but just the welded
+      // surface participates in contacts, even across staged tile boundaries.
+      if(!parts)collider.setCollisionGroups(0);
+      this.walls.set(collider,{positions:surface.positions,indices:found.steep,anchor:{...anchor}});
       if(enabled)this.joinWalls();
     }else if (parts?.steep) this.steep.set(collider, solid(parts.steep, undefined, STEEP_GROUPS));
     const extent: SurfaceExtent = { lowest: Infinity, top: -Infinity, minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity }, p = surface.positions;
