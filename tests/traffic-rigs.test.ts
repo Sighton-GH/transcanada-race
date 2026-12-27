@@ -98,7 +98,7 @@ it('uses a Rapier contact box for every moving unit including the last trailer',
       expect(h.body.numColliders()).toBe(parts.length);
       for (const [j, p] of parts.entries()) {
         const col = h.body.collider(j);
-        expect(col.halfExtents().z).toBeCloseTo(p.length / 2, 4);
+        expect(col.halfExtents()?.z).toBeCloseTo(p.length / 2, 4);
         expect(col.translationWrtParent()!.x).toBeCloseTo(p.x, 4);
         expect(col.rotationWrtParent()!.y).toBeCloseTo(Math.sin(p.angle / 2), 4);
       }
@@ -107,3 +107,99 @@ it('uses a Rapier contact box for every moving unit including the last trailer',
     world.dispose();
   }
 });
+
+import { createCampaign } from '../src/race/campaign';
+import { decodeSave, encodeSave } from '../src/storage/save';
+import { decodeReplayFile, encodeReplayFile } from '../src/race/replay-file';
+import type { ReplayData } from '../src/race/replay';
+import { VEHICLES } from '../src/vehicles';
+import { routeFollowingControl } from '../src/ai/physical-agents';
+import { raceWorld } from './support/ground-tiles';
+
+it('round trips civilian sizes and models through a v1 save and a compressed replay', async () => {
+  const carId = VEHICLES[0]!.id;
+  const campaign = createCampaign({ carId, vehicleIds: VEHICLES.map((v) => v.id), seed: 107 });
+  const test = createTraffic(104);
+  for (let i = 0; i < 1000; i++) {
+    test.agents.length = 0;
+    const a = trySpawnTraffic(test, DEFAULT_TRAFFIC_LANES[0]!, 1000 + i * 10, {
+      playerProgressM: 0,
+      routeLengthM: 25000,
+      availableLengthM: 25000,
+      season: i % 2 ? 'summer' : 'winter',
+      snow: i % 2 === 0,
+    })!;
+    if (Object.hasOwn(models, a.kind) && !campaign.traffic.agents.some((o) => o.kind === a.kind))
+      campaign.traffic.agents.push(a);
+  }
+  campaign.traffic.serial = test.serial;
+  expect(campaign.traffic.agents).toHaveLength(CIVILIAN_VARIANTS.length);
+  const body = await encodeSave({
+    schemaVersion: 1,
+    releaseId: 'r',
+    datasetId: 'fixture',
+    routeHash: 'h',
+    campaign,
+    vehicle: createVehicleState(carId),
+    globalPosition: { lat: 49, lon: -123, height: 5 },
+    settingsRef: 's',
+  });
+  expect((await decodeSave(body)).campaign.traffic.agents).toEqual(campaign.traffic.agents);
+  const p = { id: 'player', carId, x: 0, y: 0.5, z: 0, heading: 0, speedMps: 12, steer: 0.067, damage: 0, wheelAngle: 1 };
+  const data: ReplayData = {
+    version: 1,
+    datasetId: 'fixture',
+    routeHash: 'h',
+    capacity: 1800,
+    sampleHz: 10,
+    frames: [0, 0.1].map((timeS) => ({
+      timeS,
+      worldUtcMs: campaign.worldUtcMs + timeS * 1000,
+      progressM: timeS * 12,
+      weather: campaign.weather,
+      events: [],
+      vehicles: [
+        p,
+        ...campaign.traffic.agents.map((a) => ({
+          ...p,
+          id: a.id,
+          carId: 'traffic-' + a.kind,
+          actorKind: 'civilian' as const,
+          model: a.kind,
+          z: a.progressM,
+        })),
+      ],
+    })),
+  };
+  expect(await decodeReplayFile(await encodeReplayFile(data), 'fixture', 'h')).toEqual(data);
+});
+
+it('measures the bumper gap to a stopped rival, patrol and roadwork barrier on a canyon approach', async () => {
+  const { route } = await raceWorld();
+  const s = 225000,
+    at = route.sample(s);
+  for (const d of CIVILIAN_VARIANTS) {
+    const v = createVehicleState(d, {
+      x: at.x + 1.8 * Math.cos(at.heading),
+      y: at.y + d.cogHeightM,
+      z: at.z - 1.8 * Math.sin(at.heading),
+    });
+    v.heading = at.heading;
+    v.speedMps = 18;
+    for (const [id, lengthM, standOffM] of [
+      ['rival', 4.9, 0],
+      ['police', 5, 0],
+      ['cones', 3, 7],
+    ] as const) {
+      const result = routeFollowingControl(v, route, {
+        progressM: s,
+        laneOffsetM: 1.8,
+        targetSpeedMps: 22,
+        endM: route.length,
+        obstacles: [{ id, progressM: s + 25, laneOffsetM: 1.8, direction: 1, speedMps: 0, lengthM, widthM: 2, standOffM }],
+      });
+      expect(result.nearestGapM).toBeCloseTo(25 - (d.lengthM + lengthM) / 2 - standOffM, 4);
+      expect(result.input.brake).toBeGreaterThan(0);
+    }
+  }
+}, 90000);
