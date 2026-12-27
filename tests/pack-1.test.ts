@@ -17,3 +17,6 @@ it('keeps nearby objects together',()=>expect(tileGroup(0,10)).toBe(tileGroup(51
 import {VERGE_LEVELS,BLADE_LEVELS} from '../src/render/look/verge'
 it('covers blades with taller cards',()=>VERGE_LEVELS.forEach((v,i)=>expect(v.reachM).toBeGreaterThanOrEqual(BLADE_LEVELS[i].reachM)))
 it('can layer both shade paths with a speed lead',()=>expect(selectTrials('?try=grass:b,shadows:c')).toMatchObject({grass:'b',shadows:'c'}))
+import {currentShare} from '../src/render/history-weight'
+it('rejects origin jumps',()=>expect(currentShare(120,.01,false)).toBe(1))
+it('weights fast motion more',()=>expect(currentShare(1,.01,false)).toBeGreaterThan(currentShare(0,.01,false)))
