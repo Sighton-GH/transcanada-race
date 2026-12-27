@@ -1,3 +1,5 @@
+import {trials} from "../trials/pack-3";
+import {fitProfile} from "./link-profile";
 /**
  * Real ramps, crossroads and overpasses: every road that leaves, joins, crosses over or passes
  * under Highway 1, along its mapped line (loops, flyovers and skewed crossings included). The
@@ -1049,6 +1051,38 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   for (const plan of links) for (const row of plan.rows) for (const side of ['left', 'right'] as const) {
     const o = side === 'left' ? row.laneLeft : row.laneRight, x = row.x + row.nx * o, z = row.z + row.nz * o, y = row.y + row.tilt * o;
     if (index.at(x, z, 0, plan).some(hit => Math.abs(hit.y - y) < SAME_LEVEL_M && (hit.lane || rank(hit.plan.spec) < rank(plan.spec)))) { if (side === 'left') row.hideLeft = true; else row.hideRight = true; }
+  }
+  if(trials.roads!=='now'){
+    const removed=new Set<string>();
+    for(const plan of links){
+      const {rows,spec}=plan;
+      if(spec.kind==='rail')continue;
+      if(spec.kind==='path'){removed.add(spec.id);continue;}
+      const last=rows.at(-1)!.u, draft=byId.get(spec.id)!;
+      const fixed=rows.map((r,i)=>{
+        const mouth=spec.meets==='start'?r.u:spec.meets==='end'?last-r.u:Infinity;
+        if(mouth<=8 && !r.bridge && !r.beside){
+          const tip=rows[spec.meets==='start'?0:rows.length-1];
+          r.y=tip.y+route.sample(r.s).y-route.sample(tip.s).y;
+          return true;
+        }
+        return !!(r.beside||r.bridge||r.hideAll||i===0&&spec.startsOn||i===rows.length-1&&spec.endsOn||
+          limits.get(plan)!.some(rule=>r.u>=rule.from-.1&&r.u<=rule.to+.1)||
+          index.at(r.x,r.z,1,plan).some(h=>Math.abs(h.y-r.y)<3));
+      });
+      const target=rows.map((r,i)=>draft.path[i]!.ground+.25);
+      const y=fitProfile(rows,target,fixed,trials.roads);
+      if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
+      plan.grade=0;
+      rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});
+    }
+    for(let changed=true;changed;){
+      changed=false;
+      for(const {spec} of links)if(!removed.has(spec.id)&&(removed.has(spec.startsOn??'')||removed.has(spec.endsOn??''))){
+        removed.add(spec.id);changed=true;console.warn(route.id,spec.id,'Missing host');
+      }
+    }
+    for(let i=links.length-1;i>=0;i--)if(removed.has(links[i].spec.id))links.splice(i,1);
   }
   return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
 }
