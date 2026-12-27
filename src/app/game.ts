@@ -518,7 +518,7 @@ export class TransCanadaGame {
   const truckPartner=advanceSupportTruck(this.vehicle,this.route,p.chainage,p.lateral,this.physicalAgents.obstacles,dt,(x,z,y)=>this.physics.roadHeightAt(x,z,y));
   this.physics.truck.update(this.vehicle);
   const grip=weatherGrip(this.campaign.weather);
-  const agentContext={autopilot:this.autopilotOn,startHold:!raceStarted(this.campaign),playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
+  const agentContext={autopilot:this.autopilotOn,startHold:!raceStarted(this.campaign),playerProgressM:this.campaign.progressM,elapsedS:this.campaign.elapsedS,routeMetadata:this.routeMetadata,environment:{grip,precipitation:this.campaign.weather,ambientTemperatureC:this.campaign.weather.temperatureC,windForwardMps:this.campaign.weather.windMps*.3},
    ...(this.route.endsAtHope?{roadChainageAt:this.observedRoadStation}:{}),
    ...(this.movingHandoff?{hasPromotionCoverage:(state:Readonly<VehicleState>,progressM:number,joining?:boolean)=>this.roadUnder(state,progressM,grip,joining)}:{})} satisfies PhysicalAgentContext;
   // The road under everyone is checked and asked for every fourth step (33 ms), and at once when a car gains or loses its body: the

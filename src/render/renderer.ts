@@ -463,7 +463,7 @@ export class GameRenderer {
    // A frame drawn between restoring a drive and preparing it takes the leap first, and only a slice of the new sky: preparing owes the rest.
    if(leapt)this.skyOwed=true;
    if(this.skyOwed&&this.warming&&this.scene.environmentTexture){this.skyOwed=false;this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));}else this.refreshEnvironment(false);}
-  this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
+  this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={rain:weather.kind==='rain'?weather.intensity:0,wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
   const beam=this.brightness.headlights,tail=this.tailShare();
   if(this.mode==='cockpit'&&this.clockMinute!==Math.floor(now/60000)){
    this.clockMinute=Math.floor(now/60000);this.panelTime=localClock(now,this.route.sample(campaign.progressM).lon).text;
@@ -501,7 +501,7 @@ export class GameRenderer {
   this.lightLamps(state,profile.detail);
   {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,sheltered=this.route.sample(campaign.progressM).structure==='tunnel',a=this.atmosphere,near=(k:number)=>a.haze[k]!*.75+a.skyLight[k]!*.3;
    this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,{origin:this.origin,velocity:{x:f[0]*v,y:f[1]*v,z:f[2]*v},ground:{x:pos.x-up.x*low,y:pos.y-up.y*low,z:pos.z-up.z*low},groundUp:up,light:[near(0),near(1),near(2)],wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.inWater?this.sprayers.slice(0,1):this.sprayers});
-   this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,[near(0),near(1),near(2)]);}
+   this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,[near(0),near(1),near(2)],this.mode==='cockpit'&&profile.detail>=2?state.film?.dirt:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}
  }
  private drawRoadScenes(state:VehicleState,campaign:CampaignState){

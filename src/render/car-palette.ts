@@ -1,3 +1,4 @@
+import {CarFilm} from './look/car-film';
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {Texture} from '@babylonjs/core/Materials/Textures/texture';
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture';
@@ -36,7 +37,7 @@ export class CarPalette{
    texture.name=`car-finishes-${sheet}`;texture.gammaSpace=false;texture.wrapU=texture.wrapV=Texture.CLAMP_ADDRESSMODE;return[sheet,texture];
   })) as Record<Sheet,RawTexture>;
   const material=(name:string)=>{
-   const m=new PBRMaterial(name,scene);m.albedoColor=Color3.White();m.metallic=1;m.roughness=1;m.albedoTexture=this.textures.albedo;
+   const m=new PBRMaterial(name,scene);m.albedoColor=Color3.White();m.metallic=1;m.roughness=1;m.albedoTexture=this.textures.albedo;new CarFilm(m);
    m.metallicTexture=this.textures.surface;m.useRoughnessFromMetallicTextureAlpha=false;m.useRoughnessFromMetallicTextureGreen=true;m.useMetallnessFromMetallicTextureBlue=true;
    m.emissiveColor=Color3.White();m.emissiveTexture=this.textures.glow;this.textures.glow.level=BRIGHTEST;return m;
   };

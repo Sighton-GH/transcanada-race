@@ -29,7 +29,7 @@ import {LooseBumper,tornShapes,type TornShapes} from './loose-bumper';
 import {buildWheels} from './car-wheels';
 import {carFiller,FILLER_RADIUS_M} from './car-filler';
 import {WHEEL_IDS,type VehicleDefinition,type VehicleState} from '../vehicles/types';
-export interface CarWeather{wetness:number;wiperActive:boolean;timeS:number;}
+export interface CarWeather{rain?:number;wetness:number;wiperActive:boolean;timeS:number;}
 export interface CarMirrorSurface{mesh:Mesh;normal:Vector3;up:Vector3;}
 /** What a car's lamps show beside its brakes: dipped beam 0 to 1 (by day only the thin running lights), the turn signals and the running lights at the back. */
 export interface CarLights{clock?:string;beam:number;left:boolean;right:boolean;/** Share of their glow the tail lamps show (1 where left out): see `tailShare` in vehicle-lights.ts. */tail?:number;}

@@ -212,6 +212,7 @@ export interface VehicleState {
   brakeTemperatureC: number;
   damage: DamageState;
   /** Absent in older saves: as new. */
+  film?: import('./road-film').RoadFilm;
   wear?: VehicleWear;
   destroyed: boolean;
   cruiseActive: boolean;
@@ -239,6 +240,7 @@ export interface WheelContact {
   grip?: number;
 }
 export interface VehicleEnvironment {
+  precipitation?: {kind:string; intensity:number; wetness:number};
   /** Share (0 to 1) of the extra grip, downforce and spring rate that only the autopilot gets (autodrive-help.ts). */
   autodriveHelp?: number;
   grip?: number;

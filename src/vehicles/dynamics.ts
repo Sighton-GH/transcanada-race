@@ -1,3 +1,4 @@
+import { collectFilm } from './road-film';
 import { helpedDefinition } from './autodrive-help';
 import { getVehicleDefinition } from './definitions';
 import { redlineTorqueFactor, torqueRatioAtRpm } from './powertrain';
@@ -377,6 +378,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   stepWear(state, { distanceM: distance, speedMps: absSpeed, load: shaftPower / def.peakPowerW, revs: rpm / def.redlineRpm, nitro: nitroPermitted,
     frontUse: Math.sqrt(axleFx.front * axleFx.front + frontLat * frontLat) / Math.max(1, frontMax), rearUse: Math.sqrt(axleFx.rear * axleFx.rear + rearLat * rearLat) / Math.max(1, rearMax),
     brakeJPerKg: (brakingWorkW - regenPower) * dt / def.massKg, springTravelM, rough: Boolean(environment.rough) });
+  collectFilm(state, environment, distance, dt);
   stepService(state, environment, dt);
   return { longitudinalForceN: longitudinalForce, lateralForceN: lateralForce, yawTorqueNm: yawTorque,
     driveForceN: deliveredDrive, brakeForceN: Math.abs(deliveredBrakeSigned), dragForceN: drag, downforceN: downforce,

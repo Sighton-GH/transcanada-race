@@ -45,6 +45,7 @@ export function validateVehicleState(value: unknown): value is VehicleState {
   for (const value of [s.damage.structure, s.damage.body, s.damage.powertrain, s.damage.cooling, s.damage.brakes, s.damage.aero, s.damage.suspension, ...Object.values(s.damage.wheels)]) {
     if (!Number.isFinite(value) || value < 0 || value > 1) return false;
   }
+  if (s.film !== undefined && (!s.film || ![s.film.dirt,s.film.snow,s.film.bonnet].every(n=>Number.isFinite(n)&&n>=0&&n<=1))) return false;
   if (s.wear !== undefined && (!s.wear || ![s.wear.engine, s.wear.brakes, s.wear.suspension].every(n => Number.isFinite(n) && n >= 0 && n <= 1))) return false;
   for (const id of WHEEL_IDS) {
     const w = s.wheels[id];
