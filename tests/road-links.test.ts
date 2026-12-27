@@ -6,6 +6,7 @@ import { registerRoadLinks } from '../src/world/road-link-data';
 import { buildLinkTile } from '../src/world/road-link-meshes';
 import { highwaySide, linkCrossingsOver, linkEdgeBreaks, linkNoses, linkOpenings, linkPlans, linkPoint, LINK_CLEARANCE_M, onLinkPavement, type GroupPlan, type LinkPlan } from '../src/world/road-links';
 import { frameAt, insideInterchangeArea, interchangePlans } from '../src/world/interchanges';
+import { westboundProfile } from '../src/world/westbound';
 import { SurfaceSampler } from '../src/world/surface-sampler';
 import { madeUpLinks } from './support/made-up-links';
 
@@ -97,8 +98,14 @@ describe('mapped ramps and crossroads', () => {
     expect(parts.reduce((n, t) => n + area(t.road), 0)).toBeCloseTo(area(whole.road), -1);
     for (const m of [whole.road, whole.skirts, whole.structure]) { expect(m.positions.every(Number.isFinite)).toBe(true); expect(m.indices.length).toBeGreaterThan(0); }
     // The deck is there to drive on over the highway.
-    const c = linkCrossingsOver(route)[0]!, f = route.sample(c), hit = new SurfaceSampler([whole.road], 32).sample(f.x - anchor.x, f.z - anchor.z);
-    expect(hit!.height + anchor.y - f.y).toBeGreaterThan(6);
+    const c = linkCrossingsOver(route)[0]!, deck = new SurfaceSampler([whole.road], 32), crossing = plan.links.find(l => l.rows.some(r => r.s === c && r.bridge))!;
+    // Over both directions, which are mapped 45 m apart here.
+    for (const middle of [0, westboundProfile(route.id, c)!.centreM]) {
+      const lateral = (r: LinkPlan['rows'][number]) => { const f = frameAt(route, r.s); return (r.x - f.x) * f.nx + (r.z - f.z) * f.nz; };
+      const over = crossing.rows.filter(r => r.bridge && !r.beside).reduce((a, r) => Math.abs(lateral(r) - middle) < Math.abs(lateral(a) - middle) ? r : a), hit = deck.sample(over.x - anchor.x, over.z - anchor.z);
+      expect(Math.abs(lateral(over) - middle)).toBeLessThan(5);
+      expect(hit!.height + anchor.y - route.sample(over.s).y).toBeGreaterThan(6);
+    }
     expect(whole.paint.length).toBeGreaterThan(8);
   });
 });
