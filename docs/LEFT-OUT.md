@@ -47,8 +47,10 @@ The builder now opens the deck over 13 mapped foot tunnels at km 4.4, 14.7, 93.1
 - 52 footpaths along the side of a road's own bridge.
 - 38 roads and ramps end about 380 m from the highway, though in reality they go on.
 
-## Drawn, but rougher than the real road (23)
+## Drawn, but rougher than the real road (21)
 
-At 47 km/h a car lifts two or more wheels for a moment here, because the road tips over in one edge: what crosses under it, or the road it runs into, leaves no room to round it. The car stays on the road.
+The 47 km/h drive still needs attention at these sites. At a sharp edge two or more wheels can lift. The space to round the grade is constrained by crossing decks and the adjoining pavement. At km 314.4 the gentler approach on r21 still left only one wheel down in the test.
 
-km 8.2 ramp r1; km 21.3 Trans-Canada Highway; km 21.9 Lillooet Road; km 25.4 Cassiar Connector; km 25.4 ramp r367; km 44.1 ramp r319; km 46.7 ramp r310; km 46.8 ramp r303; km 49.8 160 Street; km 275.1 McIntyre Road; km 314.4 ramp r21; km 405.1 road c75.1; km 441.9 ramp r15; km 442.2 Princeton-Kamloops Highway; km 540.8 ramp r173; km 584.6 ramp r7; km 615.7 road c208; km 655.9 ramp r0; km 668.3 road c57.1; km 753.7 road c82.1; km 802.7 Highway 1 Frontage Road; km 939.6 ramp r17; km 943.7 ramp r10.
+On r1 at km 8.2 the revised approach kept at least three wheels down (one still lifts). At km 939.6 r17 kept all four wheels down. Both passed the physics drive.
+
+km 21.3 Trans-Canada Highway; km 21.9 Lillooet Road; km 25.4 Cassiar Connector; km 25.4 ramp r367; km 44.1 ramp r319; km 46.7 ramp r310; km 46.8 ramp r303; km 49.8 160 Street; km 275.1 McIntyre Road; km 314.4 ramp r21; km 405.1 road c75.1; km 441.9 ramp r15; km 442.2 Princeton-Kamloops Highway; km 540.8 ramp r173; km 584.6 ramp r7; km 615.7 road c208; km 655.9 ramp r0; km 668.3 road c57.1; km 753.7 road c82.1; km 802.7 Highway 1 Frontage Road; km 943.7 ramp r10.

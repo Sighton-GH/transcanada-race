@@ -915,6 +915,23 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     const { rows } = plan, own = rows.map(row => row.y), alone = rows.map(row => !row.beside && !row.hideAll && !onHighway(route, row, -1) && ![row.left - 1, (row.left + row.right) / 2, row.right + 1].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .5, plan).some(hit => Math.abs(hit.y - row.y) < 6.5)));
     const round = roundCrests(rows.map(row => row.u), own, [...limits.get(plan)!, ...rows.flatMap((row, i): HeightRule[] => alone[i] ? [] : [{ from: row.u, to: row.u, max: row.y }])], MAX_GRADE[plan.spec.kind]);
     rows.forEach((row, i) => { row.y = round.y[i]!; }); (plan as { grade: number }).grade = Math.max(plan.grade, round.grade);
+    // A ramp may follow the edge of its host for several rows. The wide
+    // shoulder buffer above can hold even the first independent row still.
+    // At the end of that overlap check the actual pavement on both sides.
+    if (plan.spec.kind !== 'ramp' || !(plan.spec.startsOn || plan.spec.endsOn)) continue;
+    const abrupt = rows.some((r, i) => {
+      const a = rows[i - 1], b = rows[i + 1];
+      return a && b && r.u - a.u >= 1 && b.u - r.u >= 1
+        && (r.y - a.y) / (r.u - a.u) - (b.y - r.y) / (b.u - r.u) > .1;
+    });
+    if (abrupt) {
+      const free = rows.map((r, i) => !r.bridge && (alone[i] || !r.beside && !r.hideAll && !onHighway(route, r, -1)
+        && ![r.left, (r.left + r.right) / 2, r.right].some(o => index.at(r.x + r.nx * o, r.z + r.nz * o, .3, plan).length)));
+      const held = rows.flatMap((r, i): HeightRule[] => free[i] ? [] : [{ from: r.u, to: r.u, max: r.y }]);
+      const eased = roundCrests(rows.map(r => r.u), round.y, [...limits.get(plan)!, ...held], .12);
+      rows.forEach((r, i) => { r.y = eased.y[i]!; });
+      (plan as { grade: number }).grade = Math.max(plan.grade, eased.grade);
+    }
   }
   // A clearance constraint can force a steep ramp. Ease the first
   // change of grade out of the parallel lane over the next few rows.
