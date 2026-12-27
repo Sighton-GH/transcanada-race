@@ -91,6 +91,7 @@ it('includes the forest card layout on the far pass only when its atlas has been
   if (!(card instanceof Mesh)) throw new Error('Missing forest warmup sample');
   expect(card.getVerticesDataKinds().sort()).toEqual(['position', 'normal', 'uv', LAND_PLACE, 'hillCard'].sort());
   expect(card.alwaysSelectAsActiveMesh).toBe(true);
+  expect(card.getIndices()).toBeInstanceOf(Uint32Array);
   expect(target.renderList).toContain(card);
   const draws: string[] = [];
   land.forest.material.onBindObservable.add(() => draws.push(scene.activeCamera!.name));
