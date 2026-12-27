@@ -33,3 +33,4 @@ Code and test cases only. No runtime checks, image processing, measurements or b
 6 · Added card, sign and marking layouts, check ready pass effects before compilation, retain same-size shadows at the same detail during Auto driving, and recover from synchronous preparation errors.
 
 7 · Six moving contacts in light b. Smooth cell interpolation and a four-tile cache for adjoining intervals on the same worker. First-loaded tiles do not depend on future neighbours.
+8 · Bounded opening indices, normal lengths, texture coordinates and composed wall lighting in both shader languages. Feathered vegetation clearance near the car and guarded zero-length LOD ramps.
