@@ -2,9 +2,9 @@ import type { Settings } from '../app/settings';
 import { SpatialAudioMixer } from './spatial-mixer';
 import type { SpatialAudioScene } from './spatial';
 import { impactSound, type ImpactSide } from './impact';
-import { engineCycleHz, engineMix, engineSpectrum, firingHz, motorSpectrum, tyreMix, type HarmonicSpectrum } from './timbre';
+import { presence, smoothstep, engineCycleHz, engineMix, engineSpectrum, firingHz, motorSpectrum, tyreMix, type HarmonicSpectrum } from './timbre';
 import { midiHz, musicEvents, musicIntensityTarget, musicTempo, STEPS_PER_BAR, type MusicEvent } from './music';
-export interface AudioFrame { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;tunnel:boolean;timeS?:number }
+export interface AudioFrame { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;tunnel:boolean;timeS?:number;hybrid?:boolean;singleSpeed?:boolean;crackle?:boolean }
 type Bus='engine'|'vehicles'|'environment'|'siren'|'music'|'ui';
 type Voice={source:OscillatorNode|AudioBufferSourceNode;gain:GainNode;filter?:BiquadFilterNode};
 interface MusicGraph {
@@ -36,6 +36,8 @@ export class GameAudio {
   private engineMixGain!:GainNode;private engineTone!:BiquadFilterNode;private engineCabin!:BiquadFilterNode;private environmentCabin!:BiquadFilterNode;
   private intakeDepth!:GainNode;private intakeModulator!:OscillatorNode;private squealDepth!:GainNode;
   private waves=new Map<string,PeriodicWave>();private waveKey='';
+  private previousSpeed=0;private settled=0;private lastControl=-1;
+  private body!:BiquadFilterNode;
   private previousThrottle=0;private previousTurbo=0;private popSeed=40503;
   // Soundtrack state.
   private music:MusicGraph|null=null;private musicStep=0;private musicNext=0;private musicLevel=0;private musicIntensity=0;private musicHeat=0;private lastUpdate:number|null=null;private padFlip=0;private arpFlip=0;
@@ -60,7 +62,7 @@ export class GameAudio {
       this.compressor.threshold.value=-6;this.compressor.knee.value=8;this.compressor.ratio.value=3;this.compressor.attack.value=.02;this.compressor.release.value=.3;
       this.master.connect(this.compressor);this.compressor.connect(c.destination);
       for(const bus of ['engine','vehicles','environment','siren','music','ui'] as const){const gain=this.node(c.createGain());gain.gain.value=0;gain.connect(this.master);this.buses[bus]=gain;}
-      this.noiseBuffer=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const data=this.noiseBuffer.getChannelData(0);let seed=7021;
+      this.noiseBuffer=c.createBuffer(1,c.sampleRate*13,c.sampleRate);const data=this.noiseBuffer.getChannelData(0);let seed=7021;
       for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
       this.spatial=new SpatialAudioMixer(c,this.buses.vehicles!,this.buses.siren!,this.noiseBuffer);
       this.buildEngine(c);this.buildEnvironment(c);this.buildMusic(c);
@@ -75,14 +77,24 @@ export class GameAudio {
     const bus=this.buses.engine!;
     this.engineCabin=this.filter('lowpass',16000,.5,bus);
     // Keep sub-audible crank orders at idle out of the speakers; lift the exhaust body a little.
-    const rumble=this.filter('highpass',32,.7,this.engineCabin),body=this.filter('peaking',140,.8,rumble);body.gain.value=4;
+    const rumble=this.filter('highpass',32,.7,this.engineCabin),body=this.body=this.filter('peaking',110,.68,rumble);body.gain.value=1.5;
     this.engineMixGain=this.node(c.createGain());this.engineMixGain.gain.value=1;this.engineMixGain.connect(body);
     this.engineTone=this.filter('lowpass',900,.7,this.engineMixGain);
     this.osc('engineOn','sine',30,this.engineTone);this.osc('engineOff','sine',30,this.engineTone);this.osc('electric','sine',300,this.engineTone);
+    // Independent, band-limited irregularity on the audio clock. These
+    // are cents of detune, not an additive low frequency sound.
+    for(const [i,name] of ['engineOn','engineOff','electric'].entries()){
+      const voice=this.voices[name]!.source as OscillatorNode;
+      const depth=this.node(c.createGain());depth.gain.value=[590,880,215][i]!;
+      depth.connect(voice.detune);
+      const wobble=this.filter('lowpass',i===1?17:8,.45,depth);
+      const noise=this.source(c.createBufferSource());noise.buffer=this.noiseBuffer;noise.loop=true;
+      noise.playbackRate.value=.83+i*.1337;noise.connect(wobble);noise.start(0,2.4*i);
+    }
     this.noise('intake','bandpass',600,this.engineMixGain,1.2);
     this.intakeModulator=this.source(c.createOscillator());this.intakeModulator.type='sine';this.intakeModulator.frequency.value=60;
     this.intakeDepth=this.node(c.createGain());this.intakeDepth.gain.value=0;this.intakeModulator.connect(this.intakeDepth);this.intakeDepth.connect(this.voices.intake!.gain.gain);this.intakeModulator.start();
-    this.noise('turbo','bandpass',2600,this.engineMixGain,9);this.noise('bov','highpass',2200,this.engineMixGain,.7);this.noise('pop','lowpass',1600,this.engineMixGain,1.5);this.noise('boost','highpass',2800,this.engineMixGain,.5);
+    this.noise('turbo','bandpass',2600,this.engineMixGain,1.1);this.noise('bov','bandpass',2200,this.engineMixGain,.7);this.noise('pop','lowpass',1600,this.engineMixGain,1.5);this.noise('boost','highpass',2800,this.engineMixGain,.5);
     // Tyres and the gear-change clunk sit on the engine/tyres bus but outside the shift dip.
     this.osc('squeal','triangle',900,this.engineCabin);
     const vibrato=this.source(c.createOscillator());vibrato.type='sine';vibrato.frequency.value=6.3;this.squealDepth=this.node(c.createGain());this.squealDepth.gain.value=0;vibrato.connect(this.squealDepth);this.squealDepth.connect((this.voices.squeal!.source as OscillatorNode).frequency);vibrato.start();
@@ -94,7 +106,9 @@ export class GameAudio {
     this.noise('wind','bandpass',400,this.environmentCabin,.6);this.noise('road','lowpass',300,this.environmentCabin,.7);this.noise('rain','lowpass',2500,this.environmentCabin,.5);
   }
   private buildMusic(c:AudioContext):void{
-    const bus=this.buses.music!,envelope=(gain:GainNode)=>{gain.gain.value=0;this.envelopes.push(gain.gain);return gain;};
+    // Fixed mix trim before the user's independent music slider.
+    const bus=this.node(c.createGain());bus.gain.value=.29;bus.connect(this.buses.music!);
+    const envelope=(gain:GainNode)=>{gain.gain.value=0;this.envelopes.push(gain.gain);return gain;};
     const gainTo=(destination:AudioNode)=>{const gain=envelope(this.node(c.createGain()));gain.connect(destination);return gain;};
     const oscTo=(type:OscillatorType,destination:AudioNode)=>{const source=this.source(c.createOscillator());source.type=type;source.frequency.value=110;source.connect(destination);source.start();return source;};
     // Echo shared by arpeggio and lead: a dotted-eighth feel at the base tempo.
@@ -118,7 +132,7 @@ export class GameAudio {
     const c=this.context!,source=this.source(c.createOscillator()),gain=this.node(c.createGain());source.type=type;source.frequency.value=hz;gain.gain.value=0;source.connect(gain);gain.connect(destination);source.start();this.voices[name]={source,gain};
   }
   private noise(name:string,type:BiquadFilterType,hz:number,destination:AudioNode,q=.5):void{
-    const c=this.context!,source=this.source(c.createBufferSource()),filter=this.node(c.createBiquadFilter()),gain=this.node(c.createGain());source.buffer=this.noiseBuffer;source.loop=true;filter.type=type;filter.frequency.value=hz;filter.Q.value=q;gain.gain.value=0;source.connect(filter);filter.connect(gain);gain.connect(destination);source.start(0,Object.keys(this.voices).length*.097%1.9);this.voices[name]={source,gain,filter};
+    const c=this.context!,source=this.source(c.createBufferSource()),filter=this.node(c.createBiquadFilter()),gain=this.node(c.createGain());source.buffer=this.noiseBuffer;source.loop=true;source.playbackRate.value=.913+.01731*Object.keys(this.voices).length;filter.type=type;filter.frequency.value=hz;filter.Q.value=q;gain.gain.value=0;source.connect(filter);filter.connect(gain);gain.connect(destination);source.start(0,Object.keys(this.voices).length*.097%1.9);this.voices[name]={source,gain,filter};
   }
   private busValue(parameter:AudioParam,value:number):void{
     const time=this.context!.currentTime;parameter.cancelScheduledValues(time);parameter.setValueAtTime(parameter.value,time);parameter.linearRampToValueAtTime(value,time+.012);
@@ -147,23 +161,45 @@ export class GameAudio {
   update(frame:AudioFrame,scene?:SpatialAudioScene):void{
     if(!this.context||!this.running||this.context.state!=='running')return;
     const c=this.context,time=c.currentTime,s=this.settings,reduced=s.reducedAudio,inside=frame.cockpit?.6:1,speedMps=Math.abs(frame.speedMps),speed=Math.min(1.5,speedMps/90),rpm=Math.max(300,frame.rpm),load=Math.max(0,Math.min(1,frame.throttle));
-    // Engine: two phase-locked layers crossfaded by load, an exhaust tone that opens with load and RPM.
+    const dt=Math.max(0,Math.min(.2,time-this.lastControl));
+    if(scene?.cut||this.lastControl<0){
+      this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.settled=0;
+    }
+    const stable=Math.abs(speedMps-this.previousSpeed)<.55*dt+.001&&Math.abs(load-this.previousThrottle)<.05;
+    this.settled+=((stable?1:0)-this.settled)*(1-Math.exp(-dt/(stable?2.1:.09)));
+    this.previousSpeed=speedMps;this.lastControl=time;
     this.engineWaves(frame.cylinders);
     const mix=engineMix(rpm,frame.redline,load,frame.cylinders),cycle=engineCycleHz(rpm),fire=firingHz(rpm,frame.cylinders),combustion=!frame.electric;
-    this.frequency('engineOn',cycle,.03);this.frequency('engineOff',cycle,.03);
-    this.gain('engineOn',combustion?mix.level*mix.onLoad*.46*inside:0,.05);this.gain('engineOff',combustion?mix.level*mix.offLoad*.37*inside:0,.07);
-    this.engineTone.frequency.setTargetAtTime(combustion?mix.toneHz:5200,time,.05);
-    const intake=combustion?(.008+.028*mix.intake)*inside:0;this.gain('intake',intake,.05);this.intakeDepth.gain.setTargetAtTime(intake*.9,time,.05);this.intakeModulator.frequency.setTargetAtTime(Math.min(2000,fire),time,.03);
-    this.voices.intake!.filter!.frequency.setTargetAtTime(Math.min(4200,Math.max(350,fire*3.2)),time,.05);
-    this.frequency('electric',120+rpm*.075);this.gain('electric',frame.electric?(.025+.055*load)*inside:0);
-    // Turbo: a quiet airy whistle that follows spool, and a blow-off when the throttle closes on boost.
+    const drive=presence(speedMps,load,this.settled),level=combustion?mix.level*drive*inside:0;
+    this.frequency('engineOn',cycle,.033);this.frequency('engineOff',cycle,.036);
+    this.gain('engineOn',level*mix.onLoad*.4,.055);this.gain('engineOff',level*mix.offLoad*.33,.09);
+    this.engineTone.frequency.setTargetAtTime(combustion?mix.toneHz*.77:2400,time,.065);
+    this.body.frequency.setTargetAtTime(85+Math.min(105,fire*.36)+load*24,time,.12);
+    const intake=combustion?(.009+.092*mix.intake)*inside*(.4+drive):0;
+    this.gain('intake',intake,.05);this.intakeDepth.gain.setTargetAtTime(intake*.72,time,.05);
+    this.intakeModulator.frequency.setTargetAtTime(Math.min(1800,fire),time,.03);
+    this.voices.intake!.filter!.frequency.setTargetAtTime(Math.min(2400,320+fire*2.8),time,.06);
+    this.frequency('electric',73+rpm*.049);
+    const motor=(frame.electric?1:frame.hybrid?.34:0)*smoothstep(0,4,speedMps);
+    this.gain('electric',motor*(.0015+.044*drive*load)*inside,.09);
     const turbo=combustion?Math.max(0,Math.min(1,frame.turbo)):0;
-    this.voices.turbo!.filter!.frequency.setTargetAtTime(1700+turbo*2300,time,.08);this.gain('turbo',turbo*(.25+.75*load)*(reduced?.012:.028)*inside,.08);
+    const surge=Math.min(1,Math.max(0,turbo-this.previousTurbo)/Math.max(.01,dt));
+    this.voices.turbo!.filter!.frequency.setTargetAtTime(780+turbo*970,time,.08);
+    this.gain('turbo',turbo*(.08+surge)*(reduced?.009:.021)*inside,.085);
     const lifted=this.previousThrottle>.45&&load<.12;
-    if(lifted&&this.previousTurbo>.45&&combustion){const parameter=this.voices.bov!.gain.gain,filter=this.voices.bov!.filter!.frequency;filter.cancelScheduledValues(time);filter.setValueAtTime(2600,time);filter.setTargetAtTime(1100,time,.12);parameter.cancelScheduledValues(time);parameter.setTargetAtTime(this.previousTurbo*(reduced?.02:.055)*inside,time,.008);parameter.setTargetAtTime(0,time+.06,.11);}
-    // Overrun: a few soft exhaust pops when the throttle snaps shut at high RPM.
-    if(lifted&&combustion&&mix.rpmFraction>.45&&!reduced){const parameter=this.voices.pop!.gain.gain,filter=this.voices.pop!.filter!.frequency;let at=time+.05+this.random()*.08;parameter.cancelScheduledValues(time);
-      for(let i=0;i<3+Math.floor(this.random()*4)&&at<time+1.1;i++){filter.setValueAtTime(900+this.random()*1800,at);parameter.setTargetAtTime((.05+this.random()*.07)*inside,at,.0012);parameter.setTargetAtTime(0,at+.004,.014);at+=.07+this.random()*.22;}}
+    if(lifted&&this.previousTurbo>.45&&combustion){
+      const air=this.voices.bov!,gain=air.gain.gain,filter=air.filter!.frequency;
+      filter.cancelScheduledValues(time);filter.setTargetAtTime(1400+this.random()*700,time,.009);
+      filter.setTargetAtTime(570+this.random()*270,time+.023,.07);
+      gain.cancelScheduledValues(time);gain.setTargetAtTime(this.previousTurbo*(reduced?.016:.038)*inside,time,.009);
+      gain.setTargetAtTime(0,time+.03+this.random()*.044,.06);
+    }
+    if(lifted&&frame.crackle&&combustion&&mix.rpmFraction>.45&&!reduced){
+      const gain=this.voices.pop!.gain.gain,filter=this.voices.pop!.filter!.frequency;
+      const at=time+.055+this.random()*.11;
+      filter.setTargetAtTime(430+this.random()*560,at,.003);
+      gain.setTargetAtTime((.022+this.random()*.026)*inside,at,.002);gain.setTargetAtTime(0,at+.007,.012);
+    }
     this.previousThrottle=load;this.previousTurbo=turbo;
     // Tyres: silent through normal grip, a tonal squeal past the grip peak with a little scrub under it.
     const tyre=tyreMix(frame.slip,speedMps);
@@ -171,15 +207,16 @@ export class GameAudio {
     this.gain('squeal',tyre.squeal**1.5*(reduced?.018:.042),reduced?.13:.07);
     this.voices.tyres!.filter!.frequency.setTargetAtTime(tyre.pitchHz*1.35,time,.1);this.gain('tyres',tyre.scrub*(reduced?.025:.05),reduced?.13:.06);
     // Environment: wind rises steeply with speed, road roar is low and steady, the cabin muffles both.
-    const cabinHz=frame.cockpit?2400:16000;this.engineCabin.frequency.setTargetAtTime(frame.cockpit?3200:16000,time,.1);this.environmentCabin.frequency.setTargetAtTime(cabinHz,time,.1);
+    const cabinHz=frame.cockpit?2400:16000;this.engineCabin.frequency.setTargetAtTime(frame.cockpit?1550:16000,time,.1);this.environmentCabin.frequency.setTargetAtTime(cabinHz,time,.1);
     this.voices.wind!.filter!.frequency.setTargetAtTime(220+speed*950,time,.12);this.gain('wind',Math.min(1,speed)**2*.2*(frame.cockpit?.45:1),.12);
     this.voices.road!.filter!.frequency.setTargetAtTime(160+speed*520,time,.12);this.gain('road',Math.sqrt(Math.min(1,speed*1.5))*.09,.1);
     this.gain('rain',frame.rain*.12*inside);this.gain('boost',frame.nitro?(reduced?.022:.05):0,reduced?.16:.06);
     // Siren/rotor audio is exclusively positional actor audio. Heat alone never creates a phantom source.
-    if(scene?.cut){this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;}
+
     if(scene)this.spatial!.update(scene,{reducedEffects:reduced});else this.spatial!.silence();
-    if(this.previousGear!==null&&frame.gear!==this.previousGear){
-      const parameter=this.voices.shift!.gain.gain;parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);parameter.linearRampToValueAtTime(reduced?.015:.045,time+.006);parameter.linearRampToValueAtTime(0,time+.10);
+    if(combustion&&!frame.singleSpeed&&this.previousGear!==null&&frame.gear!==this.previousGear){
+      this.voices.shift!.filter!.frequency.setTargetAtTime(100+70*this.random(),time,.003);
+      const parameter=this.voices.shift!.gain.gain;parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);parameter.linearRampToValueAtTime((reduced?.017:.033)*inside*(.7+.3*this.random()),time+.006);parameter.linearRampToValueAtTime(0,time+.06+.05*this.random());
       const dip=this.engineMixGain.gain;dip.cancelScheduledValues(time);dip.setTargetAtTime(reduced?.6:.4,time,.012);dip.setTargetAtTime(1,time+.075,.05);
     }
     this.previousGear=frame.gear;
@@ -247,7 +284,7 @@ export class GameAudio {
     return true;
   }
   async pause():Promise<void>{
-    this.generation++;this.wantRunning=false;this.running=false;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.musicNext=0;this.lastUpdate=null;
+    this.generation++;this.wantRunning=false;this.running=false;this.lastControl=-1;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.musicNext=0;this.lastUpdate=null;
     if(!this.context)return;const time=this.context.currentTime;
     this.master.gain.cancelScheduledValues(time);this.master.gain.setValueAtTime(0,time);
     for(const parameter of [...Object.values(this.voices).map(voice=>voice.gain.gain),...this.envelopes]){parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);}

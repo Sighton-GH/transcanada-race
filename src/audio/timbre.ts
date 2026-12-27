@@ -52,9 +52,20 @@ export function engineSpectrum(cylinders: number, load: EngineLoad): HarmonicSpe
   const real = new Float32Array(size), imag = new Float32Array(size);
   // Spread the phases so the summed wave has no sharp peak (lower crest factor, no clipping click).
   // Both load layers share one phase set so they add coherently while they crossfade.
-  const phases = seeded(104729 * n);
+  const phases = seeded(104729 * n),arrivals=collector(n);
   for (let h = 1; h < size; h++) {
-    const phase = phases() * Math.PI * 2;
+    // Sum the individual cylinders as complex pressure pulses. Preserve
+    // crank noise between strong orders instead of assigning random phase
+    // to every exhaust harmonic.
+    let x=0,y=0;
+    for(let i=0;i<n;i++){
+      const angle=-2*Math.PI*h*(i+arrivals[i]!)/n;
+      const weight=n===8&&[1,2,4,7].includes(i)?.68:1;
+      x+=weight*Math.cos(angle);y+=weight*Math.sin(angle);
+    }
+    const strength=Math.hypot(x,y)/n;
+    const phase=strength>.06?Math.atan2(y,x):phases()*Math.PI*2;
+    amplitude[h]=Math.max(amplitude[h]!,strength*.68/(1+h/n)**rolloff);
     real[h] = amplitude[h]! * Math.cos(phase); imag[h] = amplitude[h]! * Math.sin(phase);
   }
   return { real, imag };
@@ -99,4 +110,23 @@ export function tyreMix(slip: number, speedMps: number): TyreMix {
   const s = Math.abs(Number.isFinite(slip) ? slip : 0), moving = smoothstep(.5, 4, Math.abs(speedMps));
   const squeal = smoothstep(.09, .3, s) * moving;
   return { squeal, scrub: smoothstep(.05, .22, s) * moving, pitchHz: 820 + 380 * smoothstep(.09, .45, s) };
+}
+
+/** Pressure envelopes along one 720 degree cycle. The catalogue gives cylinder
+ * count, not headers. Model alternating banks for the sixteen and a cross-plane
+ * eight with adjacent firings in the same bank. Arrival times are fractions
+ * of a firing interval, including unequal collector paths. */
+export function collector(cylinders:number):readonly number[]{
+  if(cylinders===8)return [0,.13,.07,.02,.11,.04,.09,.15];
+  if(cylinders===16)return [0,.08,.02,.10,.04,.09,.01,.12,.01,.09,.03,.11,.05,.10,.02,.13];
+  if(cylinders===6)return [0,.03,.01,.04,.02,.05];
+  if(cylinders===2)return [0,.21];
+  return Array.from({length:cylinders},(_,i)=>i%2*.055);
+}
+
+/** At road speed a light, steady pedal should leave space for tyre noise.
+ * Respond quickly to a demand for torque, then let a held note recede. */
+export function presence(speed:number,load:number,steady:number):number{
+  const moving=smoothstep(3,19,speed),pull=smoothstep(.2,.85,load);
+  return (.38*(1-moving)+moving*.026+pull*(.35+.24*moving))*(1-.69*steady*pull);
 }
