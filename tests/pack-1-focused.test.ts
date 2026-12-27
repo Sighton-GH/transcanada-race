@@ -22,3 +22,10 @@ it('borrows adjacent roof cells only during the current bake',()=>{
  left.detach()
  expect(left.smoothBlockage(7,0,4)).toBe(0)
 })
+
+import {guardFacade} from '../src/render/facades'
+it('normalizes truncated normals without changing the spare component',()=>{
+ const n=Int8Array.of(3,4,0,11)
+ guardFacade(n,new Uint8Array(4))
+ expect(Array.from(n)).toEqual([76,102,0,11])
+})

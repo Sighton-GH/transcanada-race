@@ -37,7 +37,7 @@ const GLSL_MAIN = `
 {vec4 codes=floor(vFacadeCodes*255.+.5);vec4 clad=texture(facadeCladding,vec3(vFacadeCoords.xy,codes.x));
 float grime=texture(facadeCladding,vec3(vFacadeCoords.xy*.37,${CLAD.grime}.)).r-.5;
 float litClass=floor(codes.w/16.),variants=codes.w-16.*litClass;vec3 cell=vec3(floor(vFacadeCoords.zw)+1.,codes.z+1.);
-float pick=facadeHash(cell),first=codes.y+floor(pick*variants*.999);vec4 part=texture(facadeOpenings,vec3(vFacadeCoords.zw,first));
+float pick=facadeHash(cell),first=codes.y+floor(pick*variants*.999);first=clamp(first,0.,${OPENING_LAYERS-1}.);vec4 part=texture(facadeOpenings,vec3(vFacadeCoords.zw,first));
 float cover=min(1.,part.a*1.99),glass=clamp(part.a*2.-1.,0.,1.);
 float darkFrames=codes.y<7.&&codes.z>178.?.34:1.;part.rgb*=mix(darkFrames,1.,glass);
 vec3 wall=clad.rgb*mix(vec3(.9),vFacadeTint.rgb,clad.a)*(1.+grime*.34);
@@ -62,7 +62,7 @@ const WGSL_MAIN = `
 let clad=textureSample(facadeCladding,facadeCladdingSampler,coords.xy,i32(codes.x));
 let grime=textureSample(facadeCladding,facadeCladdingSampler,coords.xy*.37,${CLAD.grime}).r-.5;
 let litClass=floor(codes.w/16.);let variants=codes.w-16.*litClass;let cell=vec3f(floor(coords.zw)+1.,codes.z+1.);
-let first=codes.y+floor(facadeHash(cell)*variants*.999);var part=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw,i32(first));
+let first=codes.y+floor(facadeHash(cell)*variants*.999);var part=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw,i32(clamp(first,0.,${OPENING_LAYERS-1}.)));
 let cover=min(1.,part.a*1.99);let glass=clamp(part.a*2.-1.,0.,1.);
 let darkFrames=select(1.,.34,codes.y<7.&&codes.z>178.);part=vec4f(part.rgb*mix(darkFrames,1.,glass),part.a);
 let wall=clad.rgb*mix(vec3f(.9),wallTint.rgb,clad.a)*(1.+grime*.34);
@@ -108,6 +108,9 @@ class FacadePlugin extends MaterialPluginBase {
     {
      var wallResult=${target}.rgb;
      let power=dot(wallResult,vec3f(.2126,.7152,.0722));
+     if(!(dot(facadeAlbedo,facadeAlbedo)<64.)){facadeAlbedo=vec3f(.22);}
+     if(!(dot(facadeGlow,facadeGlow)<65504.)){facadeGlow=vec3f(0.);}
+     if(!(dot(wallResult,wallResult)<4.29e9)){wallResult=vec3f(0.);}
      if(!(power>=0. && power<65504.)){wallResult=vec3f(0.);}
      let skyFloor=max(facadeAlbedo,vec3f(.09))*(uniforms.facadeState.w*.055);
      ${target}=vec4f(max(wallResult,skyFloor)+facadeGlow,${target}.a);
@@ -116,6 +119,9 @@ class FacadePlugin extends MaterialPluginBase {
     {
      vec3 wallResult=${target}.rgb;
      float power=dot(wallResult,vec3(.2126,.7152,.0722));
+     if(!(dot(facadeAlbedo,facadeAlbedo)<64.)){facadeAlbedo=vec3(.22);}
+     if(!(dot(facadeGlow,facadeGlow)<65504.)){facadeGlow=vec3(0.);}
+     if(!(dot(wallResult,wallResult)<4.29e9)){wallResult=vec3(0.);}
      if(!(power>=0. && power<65504.)){wallResult=vec3(0.);}
      vec3 skyFloor=max(facadeAlbedo,vec3(.09))*(facadeState.w*.055);
      ${target}.rgb=max(wallResult,skyFloor)+facadeGlow;
@@ -192,7 +198,12 @@ export function guardFacade(normals:Int8Array,tints:Uint8Array,codes?:Uint8Array
         codes[i+3]=49 // blank opening, never lit
       }
     }
-    if(!(normals[i]||normals[i+1]||normals[i+2])) normals[i+1]=127
+    const length2=normals[i]**2+normals[i+1]**2+normals[i+2]**2
+    if(!length2)normals[i+1]=127
+    else if(length2<126**2||length2>128**2){
+      const scale=127/Math.sqrt(length2)
+      for(let j=i;j<i+3;j++)normals[j]=Math.round(normals[j]*scale)
+    }
     if(!(tints[i]||tints[i+1]||tints[i+2]))tints[i]=tints[i+1]=tints[i+2]=155
     if(!tints[i+3])tints[i+3]=180
     else if(tints[i+3]<32)tints[i+3]=32
@@ -212,7 +223,7 @@ export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
 
 const pendingFacades=new WeakMap<FacadeMesh,Mesh>()
 function* uploadFacade(mesh:Mesh,part:FacadeMesh){
-  for(let i=0;i<part.coords.length;i++)if(!Number.isFinite(part.coords[i]))part.coords[i]=0
+  for(let i=0;i<part.coords.length;i++)if(!(Math.abs(part.coords[i])<1e7))part.coords[i]=0
   recoverFacadeNormals(part)
   guardFacade(part.normals,part.tints,part.codes)
   const engine=mesh.getScene().getEngine()

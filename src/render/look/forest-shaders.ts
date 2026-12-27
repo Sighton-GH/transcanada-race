@@ -166,15 +166,16 @@ const CULL=(form:ForestForm)=>`
  }else{if(trDither<trBand){discard;}}
  `:'if(trDither<smoothstep(.48,.7,trSide.w/max(1.,treeState.w))){discard;}'):form==='blade'?'if(trDither<smoothstep(.64,.82,trSide.w)){discard;}':'if(treeEdge.w>0.&&trDither<smoothstep(.72,1.,length(slAt-slEyeAt)/treeEdge.w)){discard;}'}
  // The picture comes in before the model goes, so that neither is ever half there against the sky; each tree changes at a distance of its own, quickly, so few are ever between the two.
- float trTurn=treeState.x*(${CHANGE.from}+${CHANGE.spread}*trPart.z${form==='near'?`+${CHANGE.over}`:''});float trShare=smoothstep(trTurn,trTurn+treeState.x*${CHANGE.over},trSide.w);
+ float trTurn=treeState.x*(${CHANGE.from}+${CHANGE.spread}*trPart.z${form==='near'?`+${CHANGE.over}`:''});float trShare=smoothstep(trTurn,trTurn+max(.01,treeState.x*${CHANGE.over}),trSide.w);
  ${form==='far'?'if(treeState.x>1.&&trDither>=trShare){discard;}':form==='near'?'if(trDither<trShare){discard;}':''}
  trClear=1.;
  if(treeCar.w>0.){
   vec3 trTo=treeCar.xyz-slEyeAt;float trReach=max(.1,dot(trTo,trTo));float trAlong=dot(slAt-slEyeAt,trTo)/trReach;
-  if(trAlong<.93){float trOff=length(slAt-slEyeAt-trTo*clamp(trAlong,0.,1.));${trials.grass==='now'?'if(trDither<treeCar.w*(1.-smoothstep(1.3,3.4,trOff))){discard;}':`
+  if(trAlong<${trials.grass==='now'?'.93':'1.'}){float trOff=length(slAt-slEyeAt-trTo*clamp(trAlong,0.,1.));${trials.grass==='now'?'if(trDither<treeCar.w*(1.-smoothstep(1.3,3.4,trOff))){discard;}':`
    float trRadius=2.45*treeCar.w;
-   trClear=smoothstep(trRadius-.15,trRadius+.15,trOff);
-   if(trClear<.01||(treeEdge.x<.5&&trClear<.5)){discard;}`}}
+   float trFeather=max(.18,.16*trRadius);
+   trClear=mix(smoothstep(trRadius-trFeather,trRadius+trFeather,trOff),1.,smoothstep(.86,1.,trAlong));
+   if(trClear<.01||(treeEdge.x<.5&&trClear<=trDither)){discard;}`}}
  }
 `;
 /** Cuts the leaves out of their card. With several samples a pixel the edge is as soft as a pixel is wide, not a stair. */
