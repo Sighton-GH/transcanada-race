@@ -27,3 +27,12 @@ it('allows fill above a clearance floor and rejects contradictory bounds',()=>{
  bounds[1].high=.3;
  expect(solve()).toBeNull();
 });
+import {gradeEnvelope} from '../src/world/link-profile';
+it('carries both anchors across irregular sampling',()=>{
+ const line=[0,2,9].map(u=>({u,y:0}));
+ const limits=line.map(()=>({low:-Infinity,high:Infinity}));
+ const solve=()=>gradeEnvelope(line,[true,false,true],limits);
+ expect(solve()![1].high).toBeCloseTo(.238);
+ line[2].y=1.2;
+ expect(solve()).toBeNull();
+});

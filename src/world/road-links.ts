@@ -1073,7 +1073,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if(spec.kind==='rail')continue;
       if(spec.kind==='path')continue;
       const last=rows.at(-1)!.u, draft=byId.get(spec.id)!;
-      const bounds=trials.roads==='e'?rows.map(r=>{
+      const bounds=trials.roads==='e'||trials.roads==='f'?rows.map(r=>{
         let low=-Infinity,high=Infinity;
         for(const rule of limits.get(plan)!)if(r.u>=rule.from-.1&&r.u<=rule.to+.1){
           low=Math.max(low,rule.min??-Infinity);
@@ -1127,7 +1127,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
           }
         }
       }
-      const y=fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,target,fixed,"c",bounds);
+      const y=fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
       if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;
       rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});

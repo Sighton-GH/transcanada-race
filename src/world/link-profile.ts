@@ -17,6 +17,11 @@ export function profileFaults(rows:readonly Row[]) {
 // Project each violated linear inequality onto its boundary. Fixed stations
 // have zero mobility, so clearance and junction anchors never drift.
 export function fitProfile(rows:readonly Row[], target:number[], fixed:boolean[], mode:string, bounds?:readonly {low:number;high:number}[]) {
+  if(mode==='f'&&bounds){
+    const ranges=gradeEnvelope(rows,fixed,bounds);
+    if(!ranges)return null;
+    bounds=ranges;
+  }
   const n=rows.length, y=rows.map((r,i)=>fixed[i]||mode==="c"?r.y:target[i]);
   if(bounds)for(let i=0;i<n;i++){
     const {low,high}=bounds[i];
@@ -77,4 +82,23 @@ export function launch(rows:readonly Row[],speedKmh:number,reverse=false){
     ground=next;
   }
   return {worst,station};
+}
+
+// Propagate the grade envelope in both directions before rounding crests.
+// A short locked approach can rule out a distant elevation before iteration.
+export function gradeEnvelope(rows:readonly Row[],fixed:boolean[],limits:readonly {low:number;high:number}[]){
+  const ranges=rows.map(({y},i)=>({
+    low:Math.max(limits[i].low,fixed[i]?y:-Infinity),
+    high:Math.min(limits[i].high,fixed[i]?y:Infinity),
+  }));
+  for(const step of [1,-1]){
+    for(let i=step===1?1:rows.length-2;rows[i]&&rows[i-step];i+=step){
+      const rise=.119*step*(rows[i].u-rows[i-step].u);
+      if(!(rise>0))return null;
+      const range=ranges[i],previous=ranges[i-step];
+      range.low=Math.max(range.low,previous.low-rise);
+      range.high=Math.min(range.high,previous.high+rise);
+    }
+  }
+  return ranges.some(r=>r.low>r.high)?null:ranges;
 }
