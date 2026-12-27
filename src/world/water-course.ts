@@ -30,13 +30,14 @@ export function visitCourses(id:string, visit:Visit) {
   }
 }
 
-interface Reach {kind:number;a:Station;dx:number;dz:number;dh:number;dw:number;length:number}
+interface Reach {lowA?:number;lowB?:number;kind:number;a:Station;dx:number;dz:number;dh:number;dw:number;length:number}
 const key=(x:number,z:number)=>x*65536+z;
 const cache=new Map<string,Map<number,Reach[]>>();
 export function courseAt(id:string){
   let cells=cache.get(id);
   if(!cells){
     const index=new Map<number,Reach[]>();
+    const fallback=new WeakMap<Station,number>();
     const segments:[number,Station,Station][]=[];
     visitCourses(id,(kind,a,b)=>segments.push([kind,a,b]));
     for(let i=0;i<segments.length;){
@@ -45,15 +46,15 @@ export function courseAt(id:string){
       if(segments[i][0]&&trials.rivers!=="now"){
         const stations=[segments[i][1],...segments.slice(i,end).map(e=>e[2])];
         const levels=lowChannel(stations.map(s=>s.height));
-        stations.forEach((s,k)=>s.height=levels[k]);
+        stations.forEach((s,k)=>{if(trials.rivers==="c")fallback.set(s,levels[k]);else s.height=levels[k];});
       }
       i=end;
     }
     if(trials.rivers==="b")network(segments.map(([,a,b])=>[a,b]));
     segments.forEach(([kind,a,b])=>{
       const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
-      const reach={kind,a,dx,dz,length,dh:b.height-a.height,dw:b.width-a.width};
-      const r=Math.min(2500,Math.max(36,a.width*1.6,b.width*1.6));
+      const reach={kind,lowA:fallback.get(a),lowB:fallback.get(b),a,dx,dz,length,dh:b.height-a.height,dw:b.width-a.width};
+      const r=Math.min(2500,Math.max(trials.rivers==="now"?36:96,a.width*1.6,b.width*1.6));
       for(let i=Math.floor((Math.min(a.x,b.x)-r)/128);i<=Math.floor((Math.max(a.x,b.x)+r)/128);i++)
         for(let j=Math.floor((Math.min(a.z,b.z)-r)/128);j<=Math.floor((Math.max(a.z,b.z)+r)/128);j++){
           const k=key(i,j),bucket=index.get(k);
@@ -67,16 +68,17 @@ export function courseAt(id:string){
   return (x:number,z:number,ground?:number)=>{
     let best=Infinity, result;
     const bucket=cells.get(key(Math.floor(x/128),Math.floor(z/128)));
-    if(bucket)for(const {kind,a,dx,dz,length,dh,dw} of bucket){
+    if(bucket)for(const {kind,lowA,lowB,a,dx,dz,length,dh,dw} of bucket){
       const u=x-a.x,v=z-a.z;
       const t=length?Math.max(0,Math.min(1,(u*dx+v*dz)/(length*length))):0;
       const width=Math.max(1,a.width+t*dw), d2=(u-dx*t)**2+(v-dz*t)**2;
-      const height=a.height+dh*t;
+      let height=a.height+dh*t;
+      if(ground!==undefined&&lowA!==undefined&&lowB!==undefined&&(height>ground+5||height<ground-18))height=lowA+t*(lowB-lowA);
       // Tributaries, islands and parallel channels can share a search cell.
       // Penalise a different valley floor, never bend a profile to agree.
       const mismatch=ground===undefined?0:Math.max(0,Math.abs(height-ground)-5);
       const score=d2/(width+8)+(kind===2?1:0)+mismatch*mismatch*3;
-      if(score>=best||d2>(width*1.8+32)**2)continue;
+      if(score>=best||d2>(width*1.8+(trials.rivers==="now"?32:90))**2)continue;
       best=score;
       const speed=kind&&length?Math.min(6,.38+Math.sqrt(Math.max(0,-dh/length)*Math.min(65,width))*6)/length:0;
       result={height,vx:dx*speed,vz:dz*speed,width,kind};
