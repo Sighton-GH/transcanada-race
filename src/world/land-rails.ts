@@ -16,7 +16,7 @@ export interface RailPiece {
   readonly along: Float32Array;
 }
 /** Top of the rails above the ground. */
-const RAIL_TOP_M = .5, STEP_M = 12;
+const RAIL_TOP_M = .5, STEP_M = 6;
 /** Beside the highway's railway bridges the track swings onto the bridge over this length, and climbs no steeper than this. */
 const RUN_ON_M = 60, RAIL_GRADE = .025;
 const BALLAST: Rgb = [124, 116, 108], GIRDER: Rgb = [92, 84, 80], PIER: Rgb = [150, 146, 138];
@@ -34,7 +34,7 @@ export function layTracks({ cells, bounds, anchor, beyondVerge, railDeck }: Thin
     const add = (p: { x: number; z: number; dx: number; dz: number; s: number }, y: number) => run.push({ x: p.x - anchor.x, y, z: p.z - anchor.z, dx: p.dx, dz: p.dz, s: p.s });
     const finish = () => {
       if (run.length > 1) {
-        layRun(out, run, !!bridge, (x, z) => railDeck(x + anchor.x, z + anchor.z), beyondVerge(run[run.length >> 1]!.x + anchor.x, run[run.length >> 1]!.z + anchor.z) < CAR_REACH_M);
+        layRun(out, run, !!bridge, (x,z)=>ground(x+anchor.x,z+anchor.z), (x, z) => railDeck(x + anchor.x, z + anchor.z), beyondVerge(run[run.length >> 1]!.x + anchor.x, run[run.length >> 1]!.z + anchor.z) < CAR_REACH_M);
         const points = new Float32Array(run.length * 3), along = new Float32Array(run.length); run.forEach((p, k) => { points[k * 3] = p.x; points[k * 3 + 1] = p.y + RAIL_TOP_M; points[k * 3 + 2] = p.z; along[k] = number === undefined ? p.s : from + (to - from) * p.s / length; });
         rails.push({ main: !siding, line: number ?? -1, points, along });
       }
@@ -50,12 +50,12 @@ export function layTracks({ cells, bounds, anchor, beyondVerge, railDeck }: Thin
   });
 }
 
-function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, railDeck: RailDeck, near: boolean): void {
+function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, ground:Ground, railDeck: RailDeck, near: boolean): void {
   const raw = run.map(p => p.y), n = run.length; let deepest = 0;
   for (let k = 0; k < n; k++) {
     // The window closes toward the ends, so that the next tile, which does the same, meets it.
     const reach = Math.min(5, k, n - 1 - k); let sum = 0; for (let j = k - reach; j <= k + reach; j++) sum += raw[j]!;
-    run[k]!.y = bridge ? raw[0]! + (raw[n - 1]! - raw[0]!) * k / (n - 1) : Math.max(sum / (2 * reach + 1), raw[k]! - .6); deepest = Math.max(deepest, run[k]!.y - raw[k]!);
+    run[k]!.y = bridge ? raw[0]! + (raw[n - 1]! - raw[0]!) * k / (n - 1) : ballastLevel(raw[k]!,sum / (2 * reach + 1)); deepest = Math.max(deepest, run[k]!.y - raw[k]!);
   }
   // Over the highway the track lies on the bridge that is drawn there, not on the ground: it runs onto it from both sides.
   const decks = run.map(p => railDeck(p.x, p.z)), held = run.map(() => false);
@@ -67,6 +67,9 @@ function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, railDeck:
   const middle = run[n >> 1]!; out.begin(middle.x, middle.z, false);
   const row = (off: number, up: number) => run.map(p => [p.x + p.dz * off, p.y + up, p.z - p.dx * off] as Corner), along = run.map(p => p.s), join = (a: Corner[], b: Corner[]) => a.map((p, k) => [p, b[k]!] as const);
   const over = bridge && deepest > 2.5, foot = over ? .1 : -.35, l0 = row(over ? -1.9 : -2.7, foot), l1 = row(-1.5, .34), r1 = row(1.5, .34), r0 = row(over ? 1.9 : 2.7, foot);
+  if(!over)for(const edge of [l0,r0])edge.forEach((v,k)=>{
+    if(!held[k])v[1]=Math.min(v[1],(ground(v[0],v[2])??raw[k])-.15);
+  });
   out.strip(join(l0, l1), BALLAST, FACE.track, [-2.7, -1.5], along); out.strip(join(l1, r1), BALLAST, FACE.track, [-1.5, 1.5], along); out.strip(join(r1, r0), BALLAST, FACE.track, [1.5, 2.7], along);
   if (!over) return;
   // A steel girder on concrete piers, as most of the railway bridges along the highway are. They stop a car; the track lets it through.
@@ -78,4 +81,9 @@ function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, railDeck:
     if (near) out.solid((a.x + b.x) / 2, (a.y + b.y) / 2 - 2.3, (a.z + b.z) / 2, length / 2, 1.3, 2.4, 1.4, angle);
     if (k % 3 === 0 && k < n - 1 && b.y - raw[k]! > 3) { out.box(b.x, raw[k]!, b.z, 1.8, 4.2, b.y - raw[k]! - 2.3, angle, PIER, PIER, FACE.plain, 0, 0, 3); if (near) out.solid(b.x, raw[k]!, b.z, .9, 2.1, b.y - raw[k]! - 2.3, 3, angle); }
   }
+}
+
+/** The ballast shoulder is 35 cm deep. Leave at least 10 cm embedded. */
+export function ballastLevel(ground:number,smoothed:number){
+  return Math.max(ground-.24,Math.min(ground+.25,smoothed));
 }

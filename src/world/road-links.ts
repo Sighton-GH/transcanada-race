@@ -1,3 +1,6 @@
+import {blockedBay,clearReturns,widenSpans} from "./bridge-return";
+import {trials} from "../trials/pack-3";
+import {bendProfile,fitProfile,rideCost} from "./link-profile";
 /**
  * Real ramps, crossroads and overpasses: every road that leaves, joins, crosses over or passes
  * under Highway 1, along its mapped line (loops, flyovers and skewed crossings included). The
@@ -1044,11 +1047,107 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     const { rows } = plan, under = (row: LinkRow) => [row.left - .4, (row.left + row.right) / 2, row.right + .4].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .3, plan).some(h => h.y < row.y - 2.6 && !(h.row.beside && tunnelTopAt(route, row.s) !== undefined)));
     const reach = rows.map((row, i) => !row.hideAll && row.right - row.left > .05 && [row, rows[i - 1], rows[i + 1]].some(r => r && r.beside === row.beside && under(r)));
     rows.forEach((row, i) => { if (reach[i]) row.bridge = true; });
+    if(trials.ends==="a")widenSpans(rows);
+    if(trials.ends==='c'||trials.ends==='d')clearReturns(rows,i=>{
+      const probe=(k:number,t:number)=>{
+        const a=rows[i],b=rows[k],lerp=(x:number,y:number)=>x+(y-x)*t;
+        const r=t===0?a:{
+          x:lerp(a.x,b.x),y:lerp(a.y,b.y),z:lerp(a.z,b.z),s:lerp(a.s,b.s),
+          nx:lerp(a.nx,b.nx),nz:lerp(a.nz,b.nz),
+          left:lerp(a.left,b.left),right:lerp(a.right,b.right),
+        };
+        const f=frameAt(route,r.s);
+        const l=highwaySide(route,r.s,-1),h=highwaySide(route,r.s,1);
+        const samples=Math.ceil(r.right-r.left+2);
+        for(let j=0;j<=samples;j++){
+          const o=r.left-1+(r.right-r.left+2)*j/samples;
+          const x=r.x+r.nx*o,z=r.z+r.nz*o,d=(x-f.x)*f.nx+(z-f.z)*f.nz;
+          if(d>l.verge-.6&&d<h.verge+.6&&f.y<r.y-3)return true;
+          if(index.at(x,z,1,plan).some(hit=>hit.y<r.y-LINK_DECK_M[plan.spec.kind]))return true;
+        }
+        return false;
+      };
+      return trials.ends==='d'?blockedBay(rows,i,probe):probe(i,0);
+    });
   }
   // Edge lines of a road stop at the mouths of the roads that end on it.
   for (const plan of links) for (const row of plan.rows) for (const side of ['left', 'right'] as const) {
     const o = side === 'left' ? row.laneLeft : row.laneRight, x = row.x + row.nx * o, z = row.z + row.nz * o, y = row.y + row.tilt * o;
     if (index.at(x, z, 0, plan).some(hit => Math.abs(hit.y - y) < SAME_LEVEL_M && (hit.lane || rank(hit.plan.spec) < rank(plan.spec)))) { if (side === 'left') row.hideLeft = true; else row.hideRight = true; }
+  }
+  if(trials.roads!=='now'){
+    const removed=new Set<string>();
+    for(const plan of links){
+      const {rows,spec}=plan, before=rows.map(r=>r.y);
+      if(spec.kind==='rail')continue;
+      if(spec.kind==='path')continue;
+      const last=rows.at(-1)!.u, draft=byId.get(spec.id)!;
+      const bounds=trials.roads==='e'||trials.roads==='f'?rows.map(r=>{
+        let low=-Infinity,high=Infinity;
+        for(const rule of limits.get(plan)!)if(r.u>=rule.from-.1&&r.u<=rule.to+.1){
+          low=Math.max(low,rule.min??-Infinity);
+          high=Math.min(high,rule.max??Infinity);
+        }
+        return {low,high};
+      }):undefined;
+      const fixed=rows.map((r,i)=>{
+        const mouth=spec.meets==='start'?r.u:spec.meets==='end'?last-r.u:Infinity;
+        if(mouth<=8 && !r.bridge && !r.beside){
+          const tip=rows[spec.meets==='start'?0:rows.length-1];
+          r.y=tip.y+(route.sample(r.s).y-route.sample(tip.s).y);
+          return true;
+        }
+        return !!(r.beside||r.bridge||r.hideAll||i===0&&spec.startsOn||i===rows.length-1&&spec.endsOn||
+          !bounds&&limits.get(plan)!.some(rule=>r.u>=rule.from-.1&&r.u<=rule.to+.1)||
+          index.at(r.x,r.z,1,plan).some(h=>Math.abs(h.y-r.y)<3));
+      });
+      // Pin the first full station after a parallel acceleration lane.
+      // Its height follows the carriageway tangent, including descending ramps.
+      for(const step of [1,-1]){
+        let i=step===1?0:rows.length-1;
+        if(!rows[i].beside)continue;
+        while(rows[i+step]?.beside)i+=step;
+        const start=rows[i],before=rows[i-step];
+        if(!before)continue;
+        const grade=(start.y-before.y)/(start.u-before.u||1);
+        for(let k=i+step;rows[k]&&Math.abs(rows[k].u-start.u)<=9;k+=step){
+          if(fixed[k])break;
+          rows[k].y=start.y+grade*(rows[k].u-start.u);
+          fixed[k]=true;
+        }
+      }
+      const target=rows.map((r,i)=>draft.path[i]!.ground+.25);
+      if(trials.roads==="b")rows.forEach((r,i)=>{
+        let sum=0,total=0;
+        for(let j=i;j>=0&&r.u-rows[j].u<54;j--){const w=Math.exp(-(((r.u-rows[j].u)/18)**2));sum+=w*draft.path[j].ground;total+=w;}
+        for(let j=i+1;j<rows.length&&rows[j].u-r.u<54;j++){const w=Math.exp(-(((r.u-rows[j].u)/18)**2));sum+=w*draft.path[j].ground;total+=w;}
+        target[i]=sum/total+.25;
+      });
+      if(trials.roads==='d'||trials.roads==='g'||bounds){
+        // Minimise bending first, with a weak earthwork penalty, before
+        // projection. Use actual station spacing at the ends and corners.
+        const source=target.slice();
+        for(let pass=0;pass<40;pass++){
+          for(let j=1;j<rows.length-1;j++){
+            const k=pass%2?rows.length-1-j:j;
+            if(fixed[k]){target[k]=rows[k].y;continue;}
+            const t=(rows[k].u-rows[k-1].u)/(rows[k+1].u-rows[k-1].u);
+            target[k]=.96*((1-t)*target[k-1]+t*target[k+1])+.04*source[k];
+          }
+        }
+      }
+      const y=trials.roads==='g'?easiestProfile(rows,before,target,fixed,limits.get(plan)!):fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
+      if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
+      plan.grade=0;
+      rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});
+    }
+    for(let changed=true;changed;){
+      changed=false;
+      for(const {spec} of links)if(!removed.has(spec.id)&&(removed.has(spec.startsOn??'')||removed.has(spec.endsOn??''))){
+        removed.add(spec.id);changed=true;console.warn(route.id,spec.id,'Missing host');
+      }
+    }
+    for(let i=links.length-1;i>=0;i--)if(removed.has(links[i].spec.id))links.splice(i,1);
   }
   return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
 }
@@ -1293,9 +1392,9 @@ const MOUTH_ROUND_M = 1.5;
 
 
 /** Chainages where a link passes over the highway. */
-export function linkCrossingsOver(route: WorldRoute): number[] { return roadLinkGroups(route).flatMap(group => group.over ?? planned(route, group).flatMap(plan => crossingsOver(route, plan))); }
+export function linkCrossingsOver(route: WorldRoute): number[] { return roadLinkGroups(route).flatMap(group => (trials.roads==='now'?group.over:undefined) ?? planned(route, group).flatMap(plan => crossingsOver(route, plan))); }
 /** Where a gore sign fits between the highway and each exit ramp, past the nose. */
-export function linkNoses(route: WorldRoute): LinkNose[] { return roadLinkGroups(route).flatMap(group => group.noses ?? planned(route, group).flatMap(plan => gorePlaces(route, plan))); }
+export function linkNoses(route: WorldRoute): LinkNose[] { return roadLinkGroups(route).flatMap(group => (trials.roads==='now'?group.noses:undefined) ?? planned(route, group).flatMap(plan => gorePlaces(route, plan))); }
 const planned = (route: WorldRoute, group: RoadLinkGroup) => linkPlans(route, group.fromM, group.toM).filter(plan => plan.spec === group);
 
 export function crossingsOver(route: WorldRoute, plan: GroupPlan): number[] {
@@ -1327,4 +1426,53 @@ export function gorePlaces(route: WorldRoute, plan: GroupPlan): LinkNose[] {
     }
   }
   return out;
+}
+
+/** Check both shoulders on the final alignment. The taper moves the road
+ * centre, so testing only the original OSM polyline misses the first rows. */
+export function medianConflict(route:WorldRoute,link:LinkPlan){
+  const end=link.leaves??link.joins;
+  if(!link.spec.median||!end)return;
+  const side=end.carriageway==='with'?1:-1;
+  for(let i=1;i<link.rows.length;i++){
+    const a=link.rows[i-1],b=link.rows[i];
+    const n=Math.max(1,Math.ceil((b.u-a.u)/2));
+    for(let j=0;j<=n;j++){
+      const t=j/n,s=a.s+(b.s-a.s)*t;
+      if(!route.hasOppositeCarriageway(s))return {s,reason:'no opposing carriageway geometry'};
+      const f=frameAt(route,s),opposite=innerEdge(route,s,side===1?-1:1);
+      for(const e of ['left','right'] as const){
+        const p=linkPoint(a,a[e]),q=linkPoint(b,b[e]);
+        const x=p[0]+(q[0]-p[0])*t,z=p[2]+(q[2]-p[2])*t;
+        const gap=side*((x-f.x)*f.nx+(z-f.z)*f.nz-opposite.paved);
+        if(gap<.7)return {s,reason:'opposing shoulder clearance '+gap.toFixed(2)+' m'};
+      }
+    }
+  }
+}
+
+/** A station that only the levelling of a mouth holds: past the first few metres, on plain ground. */
+function free(rows: readonly LinkRow[], i: number): boolean { const r = rows[i]!; return !r.bridge && !r.beside && !r.hideAll && Math.min(r.u, rows.at(-1)!.u - r.u) > 4; }
+
+/** The best ride a road can have between its fixed heights and clearances. The profile it had is one of the candidates, so no road gets worse and none is dropped. */
+function easiestProfile(rows: readonly LinkRow[], before: readonly number[], target: readonly number[], fixed: readonly boolean[], rules: readonly { from: number; to: number; min?: number; max?: number }[]): number[] {
+  const ruled = (r: LinkRow) => rules.filter(rule => r.u >= rule.from - .1 && r.u <= rule.to + .1);
+  // A deck may rise a little to round off its ends; it never drops towards what it crosses.
+  const pinned = rows.map((r, i) => fixed[i]! && !(r.bridge && !r.beside && !r.hideAll && i > 0 && i < rows.length - 1) && !(ruled(r).length && !r.beside && !r.hideAll && i > 0 && i < rows.length - 1));
+  const bounds = rows.map((r, i) => {
+    let low = r.bridge ? r.y : -Infinity, high = r.bridge ? r.y + 1.5 : Infinity;
+    if (!pinned[i]) for (const rule of ruled(r)) { low = Math.max(low, Math.min(r.y, rule.min ?? -Infinity)); high = Math.min(high, Math.max(r.y, rule.max ?? Infinity)); }
+    return low > high ? { low: r.y, high: r.y } : { low, high };
+  });
+  const cost = (y: readonly number[]) => rideCost(rows.map((r, i) => ({ u: r.u, y: y[i]! })), target);
+  const levelled = rows.map(r => r.y);
+  let best = [...before], least = cost(before);
+  const offer = (y: number[]) => { const c = cost(y); if (c < least) { least = c; best = y; } };
+  offer(levelled);
+  // Once from the levelled mouths, and once from the heights as they were, in case levelling made the kink.
+  for (const heights of [levelled, before]) {
+    const from = rows.map((r, i) => ({ u: r.u, y: heights[i]! })), held = heights === before ? pinned.map((p, i) => p && !free(rows, i)) : pinned;
+    for (const aim of [target, heights]) for (const stiff of [1e3, 1e4, 1e5, 1e6, 1e7]) offer(bendProfile(from, aim, held, bounds, stiff));
+  }
+  return best;
 }

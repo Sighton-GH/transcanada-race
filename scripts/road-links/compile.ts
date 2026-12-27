@@ -3,7 +3,7 @@
  * the crossroads its ramps meet, and whatever passes over or under Highway 1.
  * Used by scripts/road-links.mjs. Works on plain way records, so tests can feed it made-up maps.
  */
-import { highwaySide, sideShift, LINK_LANE_M, type LinkCarriageway, type LinkKind, type RoadLinkGroup, type RoadLinkSpec } from '../../src/world/road-links';
+import { innerEdge, highwaySide, sideShift, LINK_LANE_M, type LinkCarriageway, type LinkKind, type RoadLinkGroup, type RoadLinkSpec } from '../../src/world/road-links';
 import type { WorldRoute } from '../../src/world/route';
 
 export interface MappedWay {
@@ -259,6 +259,19 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       const line = m.way.p[m.at]!.d, inward = probe.filter(q => side * (q.d - line) < -2).length;
       if (probe.length && inward > probe.length * .6) {
         if (c.ways.some(w => MEDIAN_APPROACHES.has(w.id))) { c.median = true; continue; }
+        // Sample the whole alignment, including gaps between sparse source nodes.
+        const clearance=c.lanes*LINK_LANE_M/2+1.5;
+        const fits=c.oneway&&c.kind==='ramp'&&probe.length>=2&&c.p.every((q,j)=>{
+          const p=c.p[Math.max(0,j-1)],steps=Math.max(1,Math.ceil(dist(p,q)/3));
+          for(let n=0;n<=steps;n++){
+            const s=p.s+(q.s-p.s)*n/steps,d=p.d+(q.d-p.d)*n/steps;
+            const fitted=d+sideShift(route,edges,{s,d});
+            const opposite=innerEdge(route,s,side===1?-1:1).paved;
+            if(side*(fitted-opposite)<clearance)return false;
+          }
+          return true;
+        });
+        if(fits){c.median=true;continue;}
         notes.push(`left-hand ramp ${c.name || c.id} at km ${km(c.p[i]!.s)} is left out`); return false; }
     }
     // A piece between the two carriageways, or one that never leaves the highway as drawn, is part of its pavement.

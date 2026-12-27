@@ -296,6 +296,11 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
     } else if (kind === LAND.grassland || kind === LAND.scrub) { mixTo(rgb, kind === LAND.scrub ? SAGE : STRAW, dry); turnSeason(rgb, dry > .5 ? 'dryGrass' : 'grass', season, region); }
     else if (kind === LAND.residential) { if (fine > .72) mixTo(rgb, [118, 112, 104], .5); else if (fine < .24) mixTo(rgb, [62, 82, 42], .6); mixTo(rgb, STRAW, dry * .3); turnSeason(rgb, 'grass', season, region); } else if (kind === LAND.wetland) { mixTo(rgb, [70, 78, 52], Math.max(0, .8 - broad) * .9); turnSeason(rgb, 'marsh', season, region); } else if (kind === LAND.broadleafWood) turnSeason(rgb, 'leafyWood', season, region); else if (kind === LAND.wood) turnSeason(rgb, 'wood', season, region);
     else if (kind === LAND.lawn || kind === LAND.civic || kind === LAND.pitch || kind === LAND.airfield) turnSeason(rgb, 'grass', season, region);
+    if(kind===LAND.grassland||kind===LAND.scrub){
+      const patch=reliefNoise(x+44,z-20,5);
+      const alpine=region==="rockies"||region==="selkirk",wet=region==="monashee"||region==="shuswap";
+      mixTo(rgb,alpine?[151,146,129]:wet?[51,84,51]:dry>.4?[173,140,92]:[69,106,53],.48*Math.max(0,(patch-.28)*1.38));
+    }
     const shade = 1 + ((broad - .5) * .9 + (fine - .5) * .7) * paint.mottle * 1.6;
     colour[o] = Math.min(255, Math.max(0, rgb[0]! * shade)); colour[o + 1] = Math.min(255, Math.max(0, rgb[1]! * shade)); colour[o + 2] = Math.min(255, Math.max(0, rgb[2]! * shade)); colour[o + 3] = Math.round(paint.cover * 255);
   }
@@ -352,6 +357,15 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
   if (any) for (let k = 0; k < wet.length; k++) if (wet[k] && ballast[k]) detail[k * 4] = 0;
   if (any) for (let k = 0; k < wet.length; k++) detail[k * 4 + 1] = code(wet[k] ? away[k]! : -away[k]!);
   if (size === 1) for (const cell of near) for (const line of cell.brooks) alongLine(line, x0, z0, dstep, dpx, line.half + range, (at, d) => { const v = code(line.half - d); if (v > detail[at * 4 + 1]!) detail[at * 4 + 1] = v; });
+  // Hide only brook paint inside the road formation. Preserve polygon water
+  // under actual bridges, including the colour pass below.
+  if(size===1)for(let k=2;k<highway.length;k+=2){
+    const ax=highway[k-2],az=highway[k-1],bx=highway[k],bz=highway[k+1];
+    if(Math.hypot(bx-ax,bz-az)>60)continue;
+    segment(ax,az,bx,bz,x0,z0,dstep,dpx,VERGE_M+range,(at,d)=>{
+      if(!wet[at])detail[at*4+1]=Math.min(detail[at*4+1],code(d-VERGE_M));
+    });
+  }
   // Under brooks and the first metres of a shore the colour layer still holds the land: give it the water's.
   for (let r = 0; r < cpx; r++) for (let q = 0; q < cpx; q++) {
     const o = (r * cpx + q) * 4, d = (Math.floor((r + .5) * dpx / cpx) * dpx + Math.floor((q + .5) * dpx / cpx)) * 4;

@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-3';
 import {postBends} from '../world/roadside-damage';
 /**
  * The worker's side of the tile workshop (tile-workshop.ts). It opens the same streaming installer as the page,
@@ -66,6 +67,7 @@ export class TileWorkshopHost {
 
   receive(request: WorkshopRequest): void {
     if (request.type === 'open') {
+      if(request.pack3)Object.assign(trials,request.pack3);
       this.opened = this.open(request.lengthM);
       // Ready once the tiles that stand on the page are known here: the next one joins its ground to theirs.
       this.opened.then(async () => { while (this.standing) await this.queue; this.post({ type: 'ready' }, []); }).catch((error: unknown) => { this.post({ type: 'broken', message: String(error) }, []); });

@@ -1,3 +1,8 @@
+import {townAt} from "./town-look";
+import {duplicates,outline} from "./outline.mjs";
+import {trials} from "../trials/pack-3";
+import {habitat} from "./habitat";
+import {nearBuilding} from "./roadside-buildings";
 import { roadsideMemorials } from './land-notices';
 import { frontage, homeStyle } from './land-homes';
 import { landmarkRoofs } from './land-landmarks';
@@ -223,6 +228,7 @@ export const STREET_LAMP_STEP_M = 48;
 const LAMP_REACH_M = 13;
 
 export function buildThings(input: ThingsInput): LandThings {
+  const footprints=(input.buildings??[]).map(b=>outline(b.ring));
   const { cells, use, sampler, anchor, bounds } = input, out = new ThingBuilder(), lamps: number[] = [], mappedLamps: number[] = [], rails: RailPiece[] = [];
   const pick = <T>(list: readonly T[], u: number): T => list[Math.min(list.length - 1, Math.floor(u * list.length))]!;
   const inside = (x: number, z: number) => x >= bounds.x0 && x < bounds.x1 && z >= bounds.z0 && z < bounds.z1;
@@ -253,12 +259,48 @@ export function buildThings(input: ThingsInput): LandThings {
     put(at.x, foot, at.z); return true;
   };
 
+  // Cache the terrain sample for each cluster centre. Every fragment gets its own footing.
+  if(trials.slopes!=='now')for(let a=Math.ceil(bounds.x0/13);a<bounds.x1/13;a++)
+    for(let b=Math.ceil(bounds.z0/13);b<bounds.z1/13;b++){
+      const x=a*13+hash(a,b,90)*9,z=b*13+hash(a,b,92)*9,kind=use.at(x,z);
+      if(kind!==LAND.rock&&kind!==LAND.bare&&kind!==LAND.scrub&&kind!==LAND.none)continue;
+      const d=input.beyondVerge(x,z);
+      if(d<12||d>150||!inside(x,z)||input.taken(x,z))continue;
+      const hit=sampler.sample(x-anchor.x,z-anchor.z);
+      if(!hit||!habitat(use.region(x,z)??input.region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),hit.height+anchor.y,use.waterWithin(x,z,6)).scree)continue;
+      for(let j=0;j<4;j++){
+        const X=x+hash(a,b,93+j)*4,Z=z+hash(a,b,99+j)*4,Y=ground(X,Z);
+        if(Y===undefined||input.taken(X,Z)||!input.clearing(X,Z,0,2)||use.at(X,Z)!==kind)continue;
+        const r=.15+hash(a,b,105+j)*.6,localX=X-anchor.x,localZ=Z-anchor.z;
+        out.begin(localX,localZ,true,false);
+        const pale=input.region==='rockies'||input.region==='selkirk',tone=hash(a,b,j+125)*26;
+        const base=pale?148:input.region==='dry-thompson'?136:102;
+        const ring=(scale:number,h:number)=>Array.from({length:5},(_,k)=>{
+          const angle=k*2*Math.PI/5+hash(a,b,j)*6,rr=r*scale*(.7+.45*hash(a+k,b,j+21));
+          return [localX+rr*Math.cos(angle),Y+h*r,localZ+.72*rr*Math.sin(angle)] as const;
+        });
+        const bottom=ring(1,-.85),top=ring(.62,.48);
+        for(let k=0;k<5;k++){
+          const next=(k+1)%5;
+          out.face([bottom[k],top[k],top[next],bottom[next]],[base+tone,base+tone-6,base+tone-(pale?5:17)]);
+        }
+        out.face(top.reverse(),[base+tone+12,base+tone+8,base+tone]);
+      }
+    }
   for (const cell of cells) {
     const ox = cell.x, oz = cell.z;
     // ---- Buildings ----------------------------------------------------------------------------
     for (const [u, v, long, wide, turn, tall, kind] of cell.data.buildings) {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
+      if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
       const y = ground(x, z); if (y === undefined || !freeOfRoads(x, z, long * LAND_STEP_M, wide * LAND_STEP_M, turn / 100, input.clearing)) continue;
+      const cos=Math.cos(turn/100),sin=Math.sin(turn/100);
+      const footprint=outline([[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,b])=>{
+        const dx=a*long*LAND_STEP_M/2,dz=b*Math.max(2.5,wide*LAND_STEP_M)/2;
+        return {x:x+dx*cos-dz*sin,z:z+dx*sin+dz*cos};
+      }));
+      if(footprints.some(f=>duplicates(footprint,f)))continue;
+      footprints.push(footprint);
       const seed = hash(u, v, 71), l = long * LAND_STEP_M, w = Math.max(2.5, wide * LAND_STEP_M), angle = turn / 100, X = x - anchor.x, Z = z - anchor.z, given = tall / 10, colour = hash(u, v, 73), roof = hash(u, v, 79), at = use.at(x, z), firm = input.beyondVerge(x, z) < CAR_REACH_M; out.begin(X, Z, false, firm);
       const { falls, rises } = slope(x, z, l, w, angle), base = (sink: number) => Math.max(sink, falls + .6), box = (high: number) => { if (firm) out.solid(X, y, Z, l / 2, w / 2, Math.max(high, rises + 1.6), base(1.5), angle); return high; };
       const style = homeStyle(cell.data.region, colour, roof);
@@ -273,6 +315,7 @@ export function buildThings(input: ThingsInput): LandThings {
     // ---- Single things ------------------------------------------------------------------------
     for (const [kind, u, v, tall, across] of cell.data.things) {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
+      if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
       const away = input.beyondVerge(x, z), y = ground(x, z); if (y === undefined || away < (kind === THINGS.lamp ? -9 : 6) || (kind !== THINGS.lamp && input.taken(x, z))) continue;
       const X = x - anchor.x, Z = z - anchor.z, high = tall / 10, size = across / 10, seed = hash(u, v, 83);
       if (kind === THINGS.lamp && away < 7) { if (beside(x, y, z, high || 12, (px, py, pz) => { const to = input.toRoad(px, pz); lamp(px, py, pz, high || 12, to.x, to.z, 2.6, true); })) mappedLamps.push(x, z); continue; }
@@ -290,10 +333,12 @@ export function buildThings(input: ThingsInput): LandThings {
   streetLamps(input, ground, (x, y, z, high, tx, tz) => { beside(x, y, z, high, (px, py, pz) => { lamp(px, py, pz, high, tx, tz, 1.8, false); }); });
   buildLines(input, out, ground);
   barriers(input, out, ground); roadFences(input, out, ground);
+  culverts(input,out,ground);
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
   frontage(input, out);
+  townWalks(input,out,ground);
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps);
   if (input.route) roadsideMemorials(input, out);
@@ -333,11 +378,13 @@ function fillStreets({ cells, use, bounds, beyondVerge, taken, anchor }: ThingsI
  * Lamps along streets: where the map marks a street lit, and, where it says nothing, along the main
  * streets of built-up land (docs/SURROUNDINGS.md). They take turns on both sides.
  */
-function streetLamps({ cells, use, bounds, beyondVerge, built }: ThingsInput, ground: (x: number, z: number) => number | undefined, lamp: (x: number, y: number, z: number, high: number, tx: number, tz: number) => void): void {
+function streetLamps({ route,cells, use, bounds, beyondVerge, built }: ThingsInput, ground: (x: number, z: number) => number | undefined, lamp: (x: number, y: number, z: number, high: number, tx: number, tz: number) => void): void {
   for (const cell of cells) cell.streets.forEach((street, s) => {
     const [kind, , , , lit] = cell.data.streets[s]!; if (!lit && kind !== STREETS.major && kind !== STREETS.minor) return;
     if (street.x1 < bounds.x0 || street.x0 > bounds.x1 || street.z1 < bounds.z0 || street.z0 > bounds.z1) return;
-    for (const p of walk(street, STREET_LAMP_STEP_M * (kind === STREETS.minor ? 1.3 : 1), 14)) {
+    const location=route?.frame.toGlobal({x:street.x[0],y:0,z:street.z[0]});
+    const spacing=location?townAt(location.lat,location.lon)?.lamp:undefined;
+    for (const p of walk(street, (spacing??STREET_LAMP_STEP_M) * (kind === STREETS.minor ? 1.3 : 1), 14)) {
       const side = p.n & 1 ? 1 : -1, off = street.half + 1.1, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off;
       if (x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096) continue;
       const away = beyondVerge(x, z); if (away < 3 || away > SMALL_REACH_M) continue;
@@ -369,4 +416,77 @@ function bale(out: ThingBuilder, x: number, y: number, z: number, angle: number,
   const c = Math.cos(angle), s = Math.sin(angle), R = .72, W = .62, sides = 8, at = (t: number, w: number): [number, number, number] => [x + c * Math.cos(t) * R - s * w, y + R * .94 + Math.sin(t) * R, z + s * Math.cos(t) * R + c * w], end: [number, number, number][] = [], other: [number, number, number][] = [], face: Rgb = [rgb[0] * .88, rgb[1] * .86, rgb[2] * .8];
   for (let k = 0; k < sides; k++) { const a = k / sides * Math.PI * 2, b = (k + 1) / sides * Math.PI * 2; out.face([at(a, -W), at(a, W), at(b, W), at(b, -W)], rgb); end.push(at(-a, W)); other.push(at(a, -W)); }
   out.face(end, face); out.face(other, face);
+}
+// Terminate narrow mapped streams at the edge of the protected bank.
+function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=>number|undefined){
+  const done=new Set<string>();
+  for(const cell of input.cells)for(const line of cell.brooks){
+    if(line.half>4)continue;
+    let before;
+    for(const q of walk(line,3,0)){
+      const open=input.beyondVerge(q.x,q.z)>=18;
+      const prev=before;before={...q,open};
+      if(!prev||prev.open===open)continue;
+      const p=open?q:prev,sign=open?1:-1,dx=q.dx*sign,dz=q.dz*sign;
+      const y=ground(p.x,p.z);
+      if(y===undefined||input.built(p.x,p.z)||!input.clearing(p.x,p.z,0,2))continue;
+      const key=Math.round(p.x/5)+','+Math.round(p.z/5);
+      if(done.has(key))continue;
+      done.add(key);
+      const x=p.x-input.anchor.x,z=p.z-input.anchor.z,r=Math.min(1.15,line.half*.55);
+      out.begin(x,z,true);
+      const at=(k:number,t:number,rad:number)=>{
+        const angle=k*Math.PI/8,d=Math.cos(angle)*rad;
+        return [x+t*dx-d*dz,y+r*.56+Math.sin(angle)*rad,z+t*dz+d*dx] as const;
+      };
+      for(let i=0;i<16;i++){
+        const j=i+1;
+        out.face([at(i,0,r),at(j,0,r),at(j,-2,r),at(i,-2,r)],[128,127,119]);
+        out.face([at(i,0,r),at(i,0,.78*r),at(j,0,.78*r),at(j,0,r)],[162,162,154]);
+        out.face([at(i,0,.78*r),at(i,-.6,.78*r),at(j,-.6,.78*r),at(j,0,.78*r)],[71,72,70]);
+      }
+      out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);
+    }
+  }
+}
+/** Street furniture shares its spacing with the first row of mapped shops.
+ * The terrain sample and clearance are checked on both kerbs, at each bay. */
+function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=>number|undefined){
+  if(!input.route)return;
+  const {anchor,use,route}=input;
+  for(const cell of input.cells)for(const street of cell.streets){
+    if(street.half<2||street.half>9)continue;
+    if(street.x1<input.bounds.x0||street.z1<input.bounds.z0||street.x0>input.bounds.x1||street.z0>input.bounds.z1)continue;
+    for(const side of [-1,1]){
+      let last:readonly [readonly [number,number,number],readonly [number,number,number]]|undefined;
+      for(const p of walk(street,4,0)){
+        const old=last;last=undefined;
+        if(p.x<cell.x||p.z<cell.z||p.x>=cell.x+4096||p.z>=cell.z+4096||!Number.isFinite(p.dx))continue;
+        const y=ground(p.x,p.z);
+        if(y===undefined||input.beyondVerge(p.x,p.z)>155)continue;
+        const place=route.frame.toGlobal({x:p.x,y:y+anchor.y,z:p.z}),town=townAt(place.lat,place.lon);
+        if(!town)continue;
+        const dx=p.dz*side,dz=-p.dx*side,far=street.half+7;
+        const kind=use.at(p.x+dx*far,p.z+dz*far);
+        if(kind!==LAND.commercial&&kind!==LAND.residential&&kind!==LAND.civic&&kind!==LAND.parking)continue;
+        const corner=(d:number)=>{
+          const x=p.x+dx*(street.half+d),z=p.z+dz*(street.half+d),h=ground(x,z);
+          if(h===undefined||Math.abs(h-y)>.55||input.built(x,z)||use.waterWithin(x,z,1)||!input.clearing(x,z,0,1))return;
+          return [x-anchor.x,h+.09,z-anchor.z] as const;
+        };
+        const a=corner(.12),b=corner(town.walk);
+        if(!a||!b)continue;
+        last=[a,b];
+        if(!old||Math.abs(old[0][1]-a[1])>.45||Math.hypot(old[1][0]-b[0],old[1][2]-b[2])>5.5)continue;
+        out.begin(a[0],a[2],true);
+        const face=[old[0],a,b,old[1]];
+        out.face(side>0?face:face.reverse(),[163,160,149]);
+        if(kind===LAND.parking&&p.n%2===0){
+          const end=corner(town.walk+4.6);
+          if(end&&use.at(end[0]+anchor.x,end[2]+anchor.z)===LAND.parking)
+            out.line({x:b[0],y:b[1],z:b[2]},{x:end[0],y:end[1],z:end[2]},.045,[205,203,178]);
+        }
+      }
+    }
+  }
 }

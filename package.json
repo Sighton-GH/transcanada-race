@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Full-scale Canadian browser racing simulation — pre-release development",
   "scripts": {
+    "audit:map": "node scripts/audit-map.mjs",
     "dev": "vite --host 127.0.0.1",
     "build": "npm run typecheck && node scripts/build.mjs",
     "build:horseshoe": "npm run typecheck && TCR_ROAD=horseshoe node scripts/build.mjs",

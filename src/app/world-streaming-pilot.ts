@@ -1,3 +1,5 @@
+import {cutStructureBed} from "../world/structure-bed";
+import {cutPavement} from "../world/pavement-cut";
 import { inlandWater, clearStructures } from './inland-water';
 import { pavedGround } from '../world/paved-ground';
 import {pruneRoads} from '../world/road-cache';
@@ -375,6 +377,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   let structure = interchangeStructure ? joinSurfaces(graded.structure, interchangeStructure) : graded.structure;
   if (extra?.structure.indices.length) structure = joinSurfaces(structure, extra.structure);
   if (structure.positions.length > 24000) structure = compactSurface(structure);
+  cutStructureBed(terrain.mesh.positions,structure);
   const rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
   const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],
@@ -461,7 +464,8 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
       highway.sample(x, z + .6, y - 4.5, y - .03) ?? highway.sample(x, z - .6, y - 4.5, y - .03);
     if (h && y > h.height + .003) bank[i + 1] = h.height - .085;
   }
-  append(road, pieces.road, pieces.road.uvs);
+  const cut=cutPavement(pieces.road,[road.mesh,shoulder.mesh]);
+  append(road,cut,cut.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
   append(terrain, pieces.skirts, skirtUvs);
@@ -494,7 +498,8 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
     lease.uvs = [...lease.uvs, ...uvs];
     lease.accountedBytes += surfaceAccounting(extra.positions.length, extra.indices.length, uvs.length).totalBytes;
   };
-  append(road, pieces.road, pieces.road.uvs);
+  const cut=cutPavement(pieces.road,[road.mesh]);
+  append(road,cut,cut.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < pieces.ground.positions.length; i += 3) groundUvs.push(...uvAt(pieces.ground.positions[i]!, pieces.ground.positions[i + 2]!));
   append(terrain, pieces.ground, groundUvs);
@@ -1003,7 +1008,7 @@ export class WorldStreamingPilot {
               // Clip inland sheets to the final bed below. Only the sea lacks mapped shores.
               if (use.cells.length) leases = leases.filter(lease => !lease.kind.startsWith('water-') || lease.kind === 'water-sea');
 
-              if (osm) terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'));
+              terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'),use);
             }
             if (ground) levelStationGround(ownRoute, ground, [local.startChainage, local.endChainage]);
             if (ground) thinTileGround(ground);
