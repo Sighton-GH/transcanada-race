@@ -282,9 +282,10 @@ export class GameRenderer {
    // Both the driver and the mirrors need these layouts. A mirror clips
    // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
-   let card:Mesh|undefined;
+   let card:Mesh|undefined,wideCard:Mesh|undefined;
    try{
-   card=forest?.rehearseCard?.();
+   card=forest?.rehearseCard?.(false);
+   if(this.api==='WebGPU')wideCard=forest?.rehearseCard?.(true);
    this.drawFrame();startupMark?.('warmup:first-draw');
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
    try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
@@ -301,7 +302,7 @@ export class GameRenderer {
      }
     }
    }
-   }finally{card?.dispose();release?.();}
+   }finally{wideCard?.dispose();card?.dispose();release?.();}
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence

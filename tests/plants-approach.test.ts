@@ -150,15 +150,18 @@ it('warms the instanced shader even on an empty opening tile',async()=>{
  forest.dispose();
 });
 
-it('supplies a far card for the first close trees only if the opening has none',()=>{
+it('warms both forest index widths even when the opening is treeless',()=>{
  const scene=new Scene(new NullEngine());scenes.push(scene);
  const forest=new Forest(scene,new TransformNode('root',scene));
- const mesh=forest.rehearseCard()!;
+ const mesh=forest.rehearseCard(false);
  expect(mesh.material).toBe(forest.farMaterial);
  expect(mesh.alwaysSelectAsActiveMesh).toBe(true);
  expect(mesh.getTotalIndices()).toBe(6);
  expect(mesh.getVerticesData('treeSize')).toEqual(new Float32Array(16));
- expect(forest.rehearseCard()).toBeUndefined();
+ const wide=forest.rehearseCard(true);
+ expect(mesh.getIndices()).toBeInstanceOf(Uint16Array);
+ expect(wide.getIndices()).toBeInstanceOf(Uint32Array);
+ wide.dispose();
  mesh.dispose();
  forest.dispose();
 });

@@ -467,12 +467,12 @@ export class Forest {
  }
  /** The model fetch is outside Babylon's texture readiness tracking. */
  nearReady?:Promise<void>;
- /** The first close trees can arrive before any hillside cards. Both use
-  * farMaterial, whereas planted trees have a different shader. Provide
-  * one zero-area card for all passes if there is no live example. */
- rehearseCard():Mesh|undefined{
-  if(this.scene.meshes.some(m=>m.material===this.farMaterial&&m.isVisible&&m.isEnabled()&&m.subMeshes?.length))return;
+ /** Babylon's WebGPU vertex pulling compiles separate shaders for 16- and
+  * 32-bit indices. A small forest tile cannot warm the close tree buffer.
+  * Draw a zero-area quad of each width even when the opening is treeless. */
+ rehearseCard(wide:boolean):Mesh{
   const batch=this.batch('forest-card-rehearsal'),cards=cardStorage(1);
+  if(wide)cards.indices=new Uint32Array(cards.indices);
   cards.box.min.fill(0);cards.box.max.fill(0);
   batch.count=1;batch.mesh.alwaysSelectAsActiveMesh=true;
   this.install(batch,cards,true);
