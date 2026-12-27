@@ -1,3 +1,4 @@
+import {beginGroupPass,outsideMirror} from './static-groups'
 import {trials} from '../trials/pack-1'
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Material } from '@babylonjs/core/Materials/material';
@@ -131,6 +132,7 @@ class EyeMirrorTexture extends MirrorTexture {
       const planes = scene.frustumPlanes;
       const camera = scene._isInIntermediateRendering() ? this.cameraForLOD ?? scene.activeCamera : null;
       if (!candidates) return visible;
+      const groupPass=beginGroupPass()
       const ready = shared.collect(candidates, length, scene, camera);
       // Bound a sphere's diameter in mirror texels. For a visible point, |x/w|
       // and |y/w| are at most one. Across the sphere the numerator can change
@@ -147,7 +149,7 @@ class EyeMirrorTexture extends MirrorTexture {
         const mesh = planes && source.alwaysSelectAsActiveMesh ? mirrorTrees(source, this, this.mirroredEye, planes) : source;
         if (!mesh?.isVisible) continue;
         if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
-          if (planes && !mesh.isInFrustum(planes)) continue;
+          if (planes && ((trials.record!=='now'&&outsideMirror(mesh,groupPass,planes))||!mesh.isInFrustum(planes))) continue;
           const bounds = mesh.getBoundingInfo();
           // Distant roadside parts such as bollards can be kilometres behind us.
           // Keep all nearby traffic, instance batches and anything even a quarter texel wide.
