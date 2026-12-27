@@ -48,7 +48,7 @@ float snow=facadeState.z*smoothstep(.35,.7,vNormalW.y);facadeAlbedo=mix(facadeAl
 facadeGlass=glass*(1.-snow);
 float on=facadeHash(cell+7.),lit=litClass<.5?step(on,facadeState.y):litClass<1.5?step(on,.82):0.;
 vec3 lamp=mix(vec3(1.,.74,.44),vec3(1.,.9,.74),fract(on*7.3));if(fract(on*13.7)>.9)lamp=vec3(.62,.76,1.);
-facadeGlow=facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+(abs(litClass-2.)<.5?cover*part.rgb*part.rgb*mix(.75,1.5,glass):vec3(0.)));}
+facadeGlow=.045*facadeState.w*max(facadeAlbedo,vec3(.08))+facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+(abs(litClass-2.)<.5?cover*part.rgb*part.rgb*mix(.75,1.5,glass):vec3(0.)));}
 `;
 const WGSL_DEFINITIONS = `
 varying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;
@@ -71,11 +71,11 @@ let snow=uniforms.facadeState.z*smoothstep(.35,.7,fragmentInputs.vNormalW.y);fac
 facadeGlass=glass*(1.-snow);
 let on=facadeHash(cell+7.);let lit=select(select(0.,step(on,.82),litClass<1.5),step(on,uniforms.facadeState.y),litClass<.5);
 let lamp=select(mix(vec3f(1.,.74,.44),vec3f(1.,.9,.74),fract(on*7.3)),vec3f(.62,.76,1.),fract(on*13.7)>.9);
-facadeGlow=uniforms.facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+select(vec3f(0.),cover*part.rgb*part.rgb*mix(.75,1.5,glass),abs(litClass-2.)<.5));}
+facadeGlow=.045*uniforms.facadeState.w*max(facadeAlbedo,vec3f(.08))+uniforms.facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+select(vec3f(0.),cover*part.rgb*part.rgb*mix(.75,1.5,glass),abs(litClass-2.)<.5));}
 `;
 
 /** Shared state of both materials: how dark it is, how many rooms are lit, snow on the roofs. */
-interface FacadeState { glow: number; rooms: number; snow: number }
+interface FacadeState { day:number; glow: number; rooms: number; snow: number }
 
 class FacadePlugin extends MaterialPluginBase {
   constructor(material: Material, private readonly cladding: BaseTexture, private readonly openings: BaseTexture, private readonly state: FacadeState) { super(material, 'BuildingFacade', 200, undefined, true, true); }
@@ -88,7 +88,7 @@ class FacadePlugin extends MaterialPluginBase {
   override isReadyForSubMesh(): boolean { return this.cladding.isReady() && this.openings.isReady(); }
   override getUniforms() { return { ubo: [{ name: 'facadeState', size: 4, type: 'vec4' }], fragment: 'uniform vec4 facadeState;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer): void {
-    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, 0);
+    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, this.state.day);
     uniforms.setTexture('facadeCladding', this.cladding); uniforms.setTexture('facadeOpenings', this.openings);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -122,7 +122,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   };
   const cladding = array('building-cladding', paintCladding(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE), openings = array('building-openings', paintOpenings(layerPx), Constants.TEXTURE_WRAP_ADDRESSMODE);
   let here = 1;
-  const state: FacadeState = { glow: 0, rooms: 0, snow: 0 }, material = new PBRMaterial('building-facades', scene), minimumMaterial = new StandardMaterial('building-facades-minimum-lit-diffuse', scene);
+  const state: FacadeState = { day:0, glow: 0, rooms: 0, snow: 0 }, material = new PBRMaterial('building-facades', scene), minimumMaterial = new StandardMaterial('building-facades-minimum-lit-diffuse', scene);
   material.albedoColor = Color3.White(); material.metallic = 0; material.roughness = .9; material.enableSpecularAntiAliasing = false;
   minimumMaterial.diffuseColor = Color3.White(); minimumMaterial.specularColor = Color3.Black(); lightPlainly(minimumMaterial);
   for (const m of [material, minimumMaterial]) new FacadePlugin(m, cladding, openings, state);
@@ -130,7 +130,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
   return {
     material, minimumMaterial, textures: [cladding, openings],
     setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
-    setAmbience: (sunY, season, rooms = .52) => { const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.rooms = rooms * night;
+    setAmbience: (sunY, season, rooms = .52) => { const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.day = Number.isFinite(sunY) ? 1-night : 0; state.rooms = rooms * night;
       // The eye opens nearly tenfold after dark (look/exposure.ts): a lit room stays yellow, not white.
       state.glow = night * (.5 - .37 * night); state.snow = season === 'christmas' ? 1 : season === 'winter' ? here : 0; },
     setSnow: share => { here = share; },
@@ -141,8 +141,16 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
 /** Distance from the camera to a cell's centre beyond which its small parts are not drawn. */
 export const FACADE_DETAIL_RANGES_M: readonly number[] = [0, 420, 700, 1000, 1400, 2000];
 
+export function guardFacade(normals:Int8Array,tints:Uint8Array){
+  for(let i=0;i<normals.length;i+=4){
+    if(!(normals[i]||normals[i+1]||normals[i+2])) normals[i+1]=127
+    if(!(tints[i]||tints[i+1]||tints[i+2]))tints[i]=tints[i+1]=tints[i+2]=155
+    if(!tints[i+3])tints[i+3]=180
+  }
+}
 /** Uploads one cell's buffers as they are. */
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
+  guardFacade(part.normals,part.tints)
   const mesh = new Mesh(name, scene), engine = scene.getEngine();
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
