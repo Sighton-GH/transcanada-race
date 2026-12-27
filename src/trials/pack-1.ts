@@ -4,7 +4,7 @@ export const choices = {
   recovery: ['three millisecond deadline','retain just two fixed steps after a hitch'],
   garbage: ['reuse frame scratch', 'packed vehicle transforms', '15 Hz telemetry'],
   upload: ['deadline queue', 'worker transfers', 'split colliders'],
-  record: ['tile bounds', 'material bounds', 'frozen visibility cache'],
+  record: ['ordered tile bundles', 'ordered material bundles', 'frozen visibility cache'],
   grass: ['coverage fade', 'speed lead', 'far cards'],
   shadows: ['fade', 'canopy shade', 'both'],
   sharp: ['Babylon TAA', 'full-size motion-compensated resolve', 'adaptive sharpening'],

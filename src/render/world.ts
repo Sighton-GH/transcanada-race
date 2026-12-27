@@ -3,6 +3,7 @@ import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
+import {watchStaticMesh,invalidateBundles} from './grouped-bundles'
 import {identifyTile,refreshPassGroups} from './static-groups'
 import {adoptBuffers} from './upload-pool'
 import {bakeSky} from './openness'
@@ -509,7 +510,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    throw error;
   }
   const fixed=scene.meshes.slice(first).filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&mesh.parent===root);
-  for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);if(trials.record!=='now')identifyTile(mesh,id)}
+  for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);if(trials.record!=='now'){identifyTile(mesh,id)
+    if(/^(road|terrain|shoulder|structure|building|barrier|rail)$/.test(kind))watchStaticMesh(mesh,id)
+   }}
   groupsDirty=true
   let disposed=false;
   const dispose=()=>{
@@ -543,7 +546,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  return {rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{
    if(groupLook!==look||groupSun!==(sunY>0)){groupsDirty=true;groupLook=look;groupSun=sunY>0}
    buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
-   if(groupsDirty){refreshPassGroups(still);groupsDirty=false}
+   if(groupsDirty){invalidateBundles(scene);refreshPassGroups(still);groupsDirty=false}
   signAtlas.flush(warming?Infinity:2);
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z},snow.amount);if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);
