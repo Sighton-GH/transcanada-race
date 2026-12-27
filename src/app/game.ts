@@ -188,7 +188,7 @@ export class TransCanadaGame {
  private repairRefused=false;
  /** Pays for fuel and charge, and watches the wear (service-bill.ts). */
  private readonly upkeep=new CarUpkeep();
- private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotRepairs=false;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();private wantedSeen:{campaign:CampaignState|null;serial:number}={campaign:null,serial:0};
+ private routeMetadata!:RouteMetadata;private nitroDriver:NitroDriverInput={};private driveGripLimited=0;private fuelStop=new FuelStop([]);private lastImpact=0;private lastScrapeS=0;private lastEnergy=0;private lastDistance=0;private remapping:Action|null=null;private lastAutoSaveS=0;private resetRequested=false;private readonly direction=new DriveDirection();private readonly autopilot=new Autopilot();private autopilotOn=false;private autopilotLimiter:boolean|null=null;private autopilotRepairs=false;private autopilotLast:AutopilotStep|null=null;private readonly crash=new CrashSequence();private readonly countdown=new StartCountdown();private wantedSeen:{campaign:CampaignState|null;serial:number}={campaign:null,serial:0};
  private touch!:TouchControls;private readonly wakeLock=new DriveWakeLock();private readonly mobile=isMobileDevice();
  private lifecycle=0;private transitionBusy=false;private profileBusy=false;private fatal=false;private rendererNeedsRecovery=false;private drivingCamera:'chase'|'cockpit'='chase';private pauseReason='Your journey is paused.';private simulationTimer:number|null=null;private pendingSimulationCpuMs=0;private stallFrameTrace:FrameTrace[]|null=null;private stallContext:StallContext|null=null;private lastPresentationRafMs:number|null=null;private lastPresentationSeenMs:number|null=null;
  private readonly abort=new AbortController();private metrics:number[]=[];private errorCount=0;private savedApi:Settings['api'];
@@ -590,6 +590,8 @@ export class TransCanadaGame {
   if(this.logbook.active){this.logbook.lateral=projected.lateral;this.logbook.width=projected.sample.width;}
   const pulledIn=this.fuelStop.update(this.vehicle,projected,dt);if(pulledIn){this.audio.playUI('service');this.ui.toast(pulledIn);}this.ui.stationHint=(this.autopilotOn?this.autopilotLast?.energyNote:null)??this.fuelStop.hint(this.vehicle,projected.chainage);
   if(impact&&this.physics.lastImpact){const hit=this.physics.lastImpact;this.impactSound(hit);this.crash.impact(hit.deltaVMps,hit.side,hit.position,this.vehicle.heading);}
+  const rub=this.physics.scrape;
+  if(rub&&rub.elapsedS>this.lastScrapeS+.065||rub&&rub.elapsedS<this.lastScrapeS){this.lastScrapeS=rub.elapsedS;this.crash.scrape(rub.at,rub.side,rub.slideMps,rub.pushMps2,this.vehicle.heading);this.audio.playScrape(rub.slideMps,rub.pushMps2,this.renderer.cameraMode==='cockpit');}
   // Keep GPU/physics floats local without changing global saved metre coordinates.
   let ox=this.vehicle.position.x-this.physics.origin.x,oz=this.vehicle.position.z-this.physics.origin.z;
   if(this.useStreamingPilot&&this.streamingPilot){
@@ -1058,7 +1060,7 @@ export class TransCanadaGame {
   }
   const checkpoint=retry?withoutRecovery(snapshot):checkpointFromSave(snapshot);
   this.sceneSolids?.clear();
-  this.physics.trees.resetPosts();
+  this.physics.mendSurroundings();
   this.checkpointDue=false;this.unfinished=null;
   if(!mayUseAutopilot(snapshot.campaign))this.endAutopilot();
   this.lifecycle++;this.stopSimulation();this.clearTransientInput();this.input.setEnabled(false);
@@ -1149,7 +1151,7 @@ export class TransCanadaGame {
   try{switch(action){
    case 'new':if(this.mode==='driving')this.pause();this.ui.startOptions(this.vehicle);await this.readOtherSave();if(await this.driveTab.another())this.ui.otherTabNotice();break;
    case 'begin':{const val=(id:string)=>(document.querySelector('#'+id) as HTMLSelectElement).value;const police=val('start-difficulty'),freeplay=val('start-mode')==='free-drive';if(!freeplay)this.endAutopilot();const options:CampaignOptions={...(freeplay?{police:police!=='off',rivals:val('start-rivals')==='on'}:{}),weatherModel:'regional',canonicalChainageOffsetM:this.route.data.nationalChainageOffsetMetres,carId:this.vehicle.definitionId,mode:val('start-mode') as CampaignOptions['mode'],season:val('start-season') as CampaignOptions['season'],difficulty:police==='off'?undefined:police as CampaignOptions['difficulty'],initialWeather:val('start-weather') as CampaignOptions['initialWeather'],scenery:val('start-scenery')==='christmas'?'christmas':undefined,timeOfDay:val('start-time') as CampaignOptions['timeOfDay'],seed:crypto.getRandomValues(new Uint32Array(1))[0],vehicleIds:VEHICLES.map(v=>v.id)};const month={spring:3,summer:6,autumn:9,winter:11}[options.season!];options.startUtcMs=options.scenery==='christmas'?CHRISTMAS_START_UTC_MS:Date.UTC(2026,month,15,18);this.worldActors.reset();this.physicalAgents.clear(this.campaign.rivals);this.crash.reset();this.ui.crashBanner(null);this.spawnVehicle(options.carId);this.setSpeedLimit(val('start-speed'));if(this.autopilotOn)this.setLimiterAside();
-    this.physics.trees.resetPosts();
+    this.physics.mendSurroundings();
     this.campaign=createCampaign(options);setPaused(this.campaign,true);if(this.race)this.campaign.roadScenes=newScenePlan(this.campaign.seed);this.routeMetadata=this.raceRouteMetadata(0);if(this.campaign.rivals.length)lineUpField(this.campaign,this.route,this.campaign.progressM);
     this.performanceMode=false;this.drivingCamera='chase';this.clearTransientInput();this.recorder.clear();this.replay=null;this.replayPlaying=false;this.renderer.setReplayFrame(null);this.lastDistance=0;this.lastEnergy=0;this.checkpointDue=false;this.unfinished=null;this.audioScenes?.reset();this.lastAudioCaption='';this.nextAudioCaptionS=0;
     const finish=async()=>{
@@ -1318,7 +1320,7 @@ export class TransCanadaGame {
    if(this.mode==='menu'){await this.readOtherSave();if(this.ui.modal==='saves')this.ui.saves();throw new Error('Not imported yet: another tab has saved a drive since. Continue journey opens that one. To replace it, import the file again.');}
    this.otherSave=true;this.showPause();throw new Error('Not imported: another tab has saved a drive since. Choose first which one to keep.');}if(this.movingHandoff)await this.restore(snapshot,false,undefined,()=>this.keepImported(snapshot));else{await this.keepImported(snapshot);await this.restore(snapshot);}if(!this.unfinished)this.ui.toast('Imported saved drive.');}catch(error){if(this.movingHandoff&&!this.ready)this.fail(error);else throw error;}finally{this.transitionBusy=false;target.value='';}}
  }
- private applySettings(){this.crash.setReducedMotion(this.settings.reducedMotion||!this.settings.cameraShake);if(!saveSettings(this.settings))this.ui.toast('Browser settings storage is unavailable. These preferences apply for this session.');this.ui.updateBindings(this.settings);this.audio.updateSettings(this.settings);this.input.updateSettings(this.settings);this.touch.configure(this.settings);this.syncAssists();if(this.renderer)this.renderer.setQuality(this.settings);document.documentElement.style.setProperty('--text-scale',String(this.settings.textScale));}
+ private applySettings(){this.crash.slowMotion=this.settings.wreckSlowMotion;this.crash.setReducedMotion(this.settings.reducedMotion||!this.settings.cameraShake);if(!saveSettings(this.settings))this.ui.toast('Browser settings storage is unavailable. These preferences apply for this session.');this.ui.updateBindings(this.settings);this.audio.updateSettings(this.settings);this.input.updateSettings(this.settings);this.touch.configure(this.settings);this.syncAssists();if(this.renderer)this.renderer.setQuality(this.settings);document.documentElement.style.setProperty('--text-scale',String(this.settings.textScale));}
  private fail(error:unknown){if(this.fatal)return;
   // A lost device can surface as an error from the frame being drawn before the browser's own event arrives.
   if(this.ready&&GRAPHICS_INTERRUPTED.test(error instanceof Error?error.message:String(error))){console.warn(error);this.graphicsLost(error);return;}

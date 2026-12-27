@@ -1,5 +1,6 @@
 import type {Vec3} from './geodesy';
-export interface Opening extends Vec3 {nx:number;nz:number;width:number;height:number;depth:number}
+/** A hole in a wall: half its width and height, and how deep it goes. `open` once the wall gave way, not only dented. */
+export interface Opening extends Vec3 {nx:number;nz:number;width:number;height:number;depth:number;open?:boolean}
 type Corner=number[];
 function clip(poly:Corner[],axis:number,sign:number,limit:number){
  const out:Corner[]=[];
@@ -49,9 +50,8 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
   if(poly.length<3){faces.push(a,b,c);continue;}
   changed=true;
   for(const fragment of fragments)emit(fragment,0);
-  // Render a shadowed recess behind the opening. The collision mesh
-  // receives no shader channels and stays open for cars and debris.
-  const inset=depth||(channels.length?2.8:0);
+  // What is seen is what cars meet: a recess with a back, so nothing drives through a building.
+  const inset=depth;
   if(inset>0){
    emit(poly,inset);
    for(let i=0;i<poly.length;i++){

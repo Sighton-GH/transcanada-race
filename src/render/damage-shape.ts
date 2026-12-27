@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-2';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { DamageState, WheelId } from '../vehicles';
 
@@ -8,7 +7,7 @@ import type { DamageState, WheelId } from '../vehicles';
  * severity on the wheels of the struck side and 12% on the others, so the corner pattern tells
  * which end or side took the blows. The shapes are stylised, not a crash-structure simulation.
  */
-export interface DamageZones { dents?: number[]; corners?:number[]; front: number; rear: number; left: number; right: number; body: number }
+export interface DamageZones { /** Where the car was struck (damage.ts, dentBody). */dents?: number[]; front: number; rear: number; left: number; right: number; body: number }
 const SPILL = 0.12;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -24,8 +23,7 @@ export function damageZones(damage: DamageState): DamageZones {
     left: zone(w.frontLeft, w.rearLeft, w.frontRight, w.rearRight) * scale,
     right: zone(w.frontRight, w.rearRight, w.frontLeft, w.rearLeft) * scale,
     body,
-    ...(trials.shape==='a'?{corners:[w.rearLeft,w.rearRight,w.frontLeft,w.frontRight],dents:damage.dents}:
-        trials.shape==='b'?{dents:damage.dents}:{}),
+    dents: damage.dents,
   };
 }
 
@@ -56,14 +54,7 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
   for (let i = 0; i < base.length; i += 3) {
     let x = base[i]!, y = base[i + 1]!, z = base[i + 2]!;
     const bx = x, bz = z, zr = bz / l, xr = bx / (w * 0.5), up = (y - frame.minY) / height;
-    if(zones.corners){
-      const corner=zones.corners[(zr>0?2:0)+(xr>0?1:0)];
-      const fold=corner*clamp01(Math.abs(xr))*clamp01(Math.abs(zr)*2);
-      x-=Math.sign(xr)*fold*.09;
-      z-=Math.sign(zr)*fold*.14;
-      y+=fold*.045*Math.sin(zr*60);
-    }
-    if(zones.dents&&trials.shape==="b"){
+    if(zones.dents){
       const dent=dentAt(zones.dents,xr,2*zr);
       x-=xr*.16*dent; z-=zr*.52*dent; y+=dent*.04*Math.sin(x*15+z*8);
     }

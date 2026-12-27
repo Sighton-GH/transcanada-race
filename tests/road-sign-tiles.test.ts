@@ -52,9 +52,9 @@ it('installs sign faces and solid sign metal on real tiles, off the pavement', {
     expect(faces.signPanels?.map(p => p.id).sort()).toEqual(expected.map(s => s.id).sort());
     expect(collided).not.toContain(faces);
     const fixed=solidPart(metal,[]);
-    if(metal.gantries!.length){
+    if(metal.solid!.length){
       expect(collided).toContain(metal);
-      expect(fixed?.indices).toEqual(metal.gantries);
+      expect(fixed?.indices).toEqual(metal.solid);
     }else{
       expect(collided).not.toContain(metal);
       expect(fixed).toBeNull();

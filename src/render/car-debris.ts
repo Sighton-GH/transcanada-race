@@ -3,10 +3,8 @@ import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {VehicleState,VehicleDefinition} from '../vehicles/types';
 import type {CarVisual} from './car';
 import type {CarKit} from './car-kit';
-import {trials} from '../trials/pack-2';
 
 export function roadDebris(root:TransformNode,kit:CarKit,def:VehicleDefinition,wheels:CarVisual['wheels'],paint:CarVisual['paint']){
- if(trials.shape==='now')return;
  const bike=def.bodyStyle==='motorcycle'||wheels.length===2;
  const slots=new Map<number,TransformNode>();
  for(const w of wheels){

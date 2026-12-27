@@ -223,4 +223,14 @@ describe('crash visuals', () => {
     expect(bumper().isEnabled()).toBe(false);
     visual.dispose();
   });
+  it('a mirror that is struck off leaves its side, and the other stays', () => {
+    const visual = createCarVisual(nullScene(), VEHICLES[0]!, false), drawn = (left: boolean) => visual.meshes.reduce((sum, m) => {
+      const p = m.getVerticesData('position'), i = m.getIndices(); if (!p || !i || m.name === 'side-mirror-surface' || !m.isEnabled()) return sum; const w = m.computeWorldMatrix(true).m, half = VEHICLES[0]!.widthM * .5 + .03; let area = 0;
+      for (let k = 0; k < i.length; k += 3) { const [a, b, c] = [0, 1, 2].map(j => { const v = i[k + j]! * 3; return [0, 1, 2].map(n => p[v]! * w[n]! + p[v + 1]! * w[4 + n]! + p[v + 2]! * w[8 + n]! + w[12 + n]!); }) as [number[], number[], number[]]; if ([a, b, c].some(q => q[1]! < .1 || (left ? q[0]! > -half : q[0]! < half))) continue; area += Math.hypot(...[0, 1, 2].map(n => (b[(n + 1) % 3]! - a[(n + 1) % 3]!) * (c[(n + 2) % 3]! - a[(n + 2) % 3]!) - (b[(n + 2) % 3]! - a[(n + 2) % 3]!) * (c[(n + 1) % 3]! - a[(n + 1) % 3]!))) / 2; }
+      return sum + area; }, 0);
+    const clean = createVehicleState(carId), hit = createVehicleState(carId); hit.damage.body = 1; hit.damage.wheels.frontLeft = hit.damage.wheels.rearLeft = .85;
+    visual.update(clean); const left = drawn(true), right = drawn(false); expect(left).toBeGreaterThan(.02); expect(right).toBeGreaterThan(.02);
+    visual.update(hit); expect(drawn(true)).toBeLessThan(left * .1); expect(drawn(false)).toBeGreaterThan(right * .5);
+    visual.update(clean); expect(drawn(true)).toBeGreaterThan(left * .95); visual.dispose();
+  });
 });

@@ -24,6 +24,13 @@ export function impactSound(deltaVMps: number, side: ImpactSide, options: { cock
   return { gain: Math.min(.5, gain), lowpassHz: Math.max(120, Math.min(5000, lowpassHz)), attackS: .004, decayS: .12 + .45 * severity };
 }
 
+/** Steel rubbing along a wall, by the speed along it and how hard the car is pushed on it. */
+export function scrapeSound(slideMps: number, pushMps2: number, options: { cockpit: boolean; reducedAudio: boolean }): Pick<ImpactSound, 'gain' | 'lowpassHz'> | null {
+  if (!(slideMps > 3) || !(pushMps2 > 0)) return null;
+  const level = Math.min(1, slideMps / 45) * Math.min(1, Math.sqrt(pushMps2 / 30));
+  return { gain: .16 * level * (options.cockpit ? .8 : 1) * (options.reducedAudio ? .45 : 1), lowpassHz: (900 + 1900 * Math.min(1, slideMps / 45)) * (options.cockpit ? .5 : 1) };
+}
+
 export function impactCaption(side: ImpactSide): string {
   return side === 'bottom' ? 'Underbody impact' : side === 'front' ? 'Impact at the front' : side === 'rear' ? 'Impact at the rear' : `Impact on the ${side}`;
 }

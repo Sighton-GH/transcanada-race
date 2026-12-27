@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-2';
 export function styleFor(id:string){
  switch(id){
   case 'atlas-v16':case 'monarch-ss':return 'classic';
@@ -7,7 +6,6 @@ export function styleFor(id:string){
   default:return 'tour';
  }
 }
-export function cabinStyle(id:string){return trials.cabin==='a'?styleFor(id):'now'}
 
 import type {Lamp} from './look/scene-light';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';

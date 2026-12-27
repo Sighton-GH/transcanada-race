@@ -1,6 +1,5 @@
 import {rim} from "../vehicles/puncture";
 import {cabinLight} from './cabin-style';
-import {trials} from "../trials/pack-2";
 import { drawPanel, panelWarning } from './instrument-panel';
 import {recessBlade} from './side-duct';
 import {bindDriver,driverNodes} from './driver-motion';
@@ -61,7 +60,7 @@ export const paintRoughness=(metallic:number,wetness:number)=>.28-Math.max(0,met
 export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],state:VehicleState,bent=true):void{
  for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,id=WHEEL_IDS[wheel.as??i]!,ws=state.wheels[id],share=wheel.front?def.frontWeightFraction:1-def.frontWeightFraction;
   wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-def.massKg*9.80665*share/(2*def.springRateNPerM);
-  if(trials.shape!=="now"||trials.police!=="now")wheel.steer.scaling.y=1-.18*Math.max(0,(state.damage.wheels[id]-.72)/.28);
+  wheel.steer.scaling.y=1-.18*Math.max(0,(state.damage.wheels[id]-.72)/.28);
   const tilt=bent?wheelTilt(id,rim(state.damage,id)):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */
@@ -122,10 +121,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const aimMirror=(surface:Mesh,at:Vector3,behind:Vector3,standOffM=0)=>{const normal=eye.subtract(at).normalize().add(behind.normalize()).normalize();surface.position.copyFrom(at).addInPlace(normal.scale(standOffM));surface.rotation.set(Math.asin(normal.y),Math.atan2(-normal.x,-normal.z),0);protectedMeshes.add(surface);mirrorSurfaces.push({mesh:surface,normal,up:Vector3.Up()});};
  const startMirror=meshes.length;
  const mirrorAt=buildMirrors(kit,shape,finishes);
- const housings=trials.shape==='now'?[]:meshes.slice(startMirror).map(mesh=>{
-   protectedMeshes.add(mesh);
-   return {mesh,left:mesh.getBoundingInfo().boundingBox.center.x+mesh.position.x<0};
- });
+ const housings=meshes.slice(startMirror).map(mesh=>({mesh,left:mesh.getBoundingInfo().boundingBox.center.x+mesh.position.x<0}));
  for(const side of [-1,1] as const){const silver=mat('mirror-silver','#e2e8ea',1,.02),surface=kit.add(roundedPane(scene,'side-mirror-surface',.182,.094),silver);aimMirror(surface,mirrorAt[side],new Vector3(side*.1,-.03,-1),.022);}
  const wheels:CarVisual['wheels']=buildWheels(kit,def,design,{rubber,alloy,steel,caliper});
  let steeringWheel:TransformNode|undefined,screen:DynamicTexture|undefined,lastScreenKey='',lastScreenS=-Infinity;const wipers:TransformNode[]=[];
@@ -185,7 +181,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
    if(index<4){
     part.position.x=side*(def.trackM*.5+1.6*t);
     part.position.y=def.wheelRadiusM-def.cogHeightM+Math.max(0,2*t-4.905*t*t);
-    part.rotation.z=side*Math.min(1.45,t*2);
+    part.rotation.z=side*Math.min(1.45,.16+t*2);
    }else{
     part.position.y=frame.minY+.07+Math.max(0,1.8*t-4.905*t*t);
     part.position.z=side*(def.lengthM*.5+t*2);
@@ -199,8 +195,8 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
  const crack=(end:'front'|'rear',shown:boolean)=>{const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(made||!shown){made?.setEnabled(shown);return;}const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines)kit.surface(name,lines,plate);};
  const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');if(key===previousShape)return;previousShape=key;bend?.(zones);hit=zones;worn=scuffed(zones);dull();crack('front',zones.front>CRACKS_FROM);crack('rear',zones.rear>CRACKS_FROM);
-  for(const part of housings)part.mesh.setEnabled((part.left?zones.left:zones.right)<.72);
-  if(trials.shape!=="now")for(const mirror of mirrorSurfaces){
+  tearMirror(true,zones.left>=.72);tearMirror(false,zones.right>=.72);
+  for(const mirror of mirrorSurfaces){
     if(mirror.mesh.name==="side-mirror-surface"){
       const severity=mirror.mesh.position.x<0?zones.left:zones.right;
       mirror.mesh.setEnabled(severity<.72);mirror.mesh.scaling.x=1-.48*severity;
@@ -216,7 +212,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
     if(i<4)node.position.copyFrom(attached[i]);
   }
   poseWheels(def,wheels,state);
-  if(trials.shape!=='now'){
+  {
     for(let i=0;i<Math.min(4,wheels.length);i++){
      const node=wheels[i].steer;
      if(released[i]>=0)node.position.x=(i%2?1:-1)*def.trackM*.5;
@@ -224,7 +220,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
     }
   }
   if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);{updateDamage(state.damage);
-   if(trials.shape!=='now'){
+   {
     release(bumpers[0].pivot,4,hit.front,state.elapsedS,1);
     release(bumpers[1].pivot,5,hit.rear,state.elapsedS,-1);
    }
@@ -232,7 +228,18 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);dull();const angle=weather.wiperActive?WIPER_REST+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.72:WIPER_REST;for(const arm of wipers)arm.rotation.z=angle;};
  if(!detailed)for(const mesh of meshes)if(mesh.name.startsWith('helmet-panel-'))protectedMeshes.add(mesh);
  const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
- batchRigMeshes(meshes,protectedMeshes);
+ const batched=batchRigMeshes(meshes,protectedMeshes,housings.map(part=>part.mesh));
+ /** A mirror that was struck off. Its housing is drawn with the rest of the car, so its corners fold into one point. */
+ const mirrorGone={left:false,right:false},mirrorWas=new Map<Mesh,Float32Array>();
+ const tearMirror=(left:boolean,gone:boolean)=>{
+  const side=left?'left':'right';if(mirrorGone[side]===gone)return;mirrorGone[side]=gone;
+  for(const part of housings)if(part.left===left){
+   const {mesh,start,count}=batched.get(part.mesh)??{mesh:part.mesh,start:0,count:part.mesh.getTotalVertices()},all=mesh.getVerticesData(VertexBuffer.PositionKind);if(!all)continue;
+   const from=start*3,was=mirrorWas.get(part.mesh)??Float32Array.from(all.slice(from,from+count*3));mirrorWas.set(part.mesh,was);
+   for(let i=0;i<was.length;i++)all[from+i]=was[gone?i%3:i]!;
+   mesh.setVerticesData(VertexBuffer.PositionKind,all,mesh.isVertexBufferUpdatable(VertexBuffer.PositionKind));
+  }
+ };
  // Vinyl panels share a material, parent and visibility switch.
  const stripes=meshes.filter(mesh=>mesh.material===stripeMat);
  for(const vinyl of stripes){
@@ -244,6 +251,6 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const crew=meshes.filter(mesh=>mesh.parent?.name!=='grip'&&mesh.parent?.name!=='forearm'&&DRIVER_FINISH.test(mesh.material!.name));
  const setInside=(inside:boolean)=>{indoors=inside;for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
  const setLights=(lights:CarLights)=>{panelLights=lights;lit=lights.beam;tail=lights.tail??1;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
- let disposed=false;return{illuminate:detailed&&trials.cabin==='a'?cabinLight(leather,fittings,carbon,glass):undefined,root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
+ let disposed=false;return{illuminate:detailed?cabinLight(leather,fittings,carbon,glass):undefined,root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

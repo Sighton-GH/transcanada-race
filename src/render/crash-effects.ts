@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-2';
 /**
  * Crash visuals (G06/G12), kept browser-light: three small source meshes (spark, debris, smoke
  * puff) drawn as pooled instances, so a burst costs three draw calls at most. Particles move on
@@ -45,7 +44,7 @@ export class CrashEffects{
   const material=(name:string,colour:Color3,emissive:Color3,alpha=1)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=colour;m.emissiveColor=emissive;m.specularColor=Color3.Black();m.alpha=alpha;if(alpha<1)m.backFaceCulling=false;this.materials.push(m);return m;};
   const make=(kind:Kind,mesh:Mesh,mat:StandardMaterial)=>{mesh.material=mat;mesh.isPickable=false;mesh.setEnabled(false);mesh.metadata={crashEffect:kind};this.sources.push(mesh);
    for(let i=0;i<CRASH_POOL[kind];i++){const instance=mesh.createInstance(`crash-${kind}-${i}`);instance.isPickable=false;instance.setEnabled(false);instance.rotationQuaternion=Quaternion.Identity();this.pools[kind].push({mesh:instance,velocity:Vector3.Zero(),spin:Vector3.Zero(),ageS:0,lifeS:1,active:false,size:1,shade:.5,thick:0});if(kind==='smoke'){instance.billboardMode=Mesh.BILLBOARDMODE_ALL;instance.instancedBuffers.color=new Color4(1,1,1,0);}}};
-  if(trials.shape!=='now'){
+  {
    const coolant=material('coolant',new Color3(.055,.16,.13),new Color3(.005,.018,.01),.78);
    coolant.specularColor.set(.6,.75,.71);
    for(let i=0;i<12;i++){
@@ -80,6 +79,11 @@ export class CrashEffects{
   const forward=new Vector3(Math.sin(heading),0,Math.cos(heading)),right=new Vector3(Math.cos(heading),0,-Math.sin(heading));
   const outward=b.side==='front'?forward:b.side==='rear'?forward.scale(-1):b.side==='left'?right.scale(-1):b.side==='right'?right:Vector3.Down();
   const contact=at.add(outward.scale(b.side==='bottom'?.3:1.9)).add(new Vector3(0,b.side==='bottom'?-.2:.35,0));
+  if(b.scrapeMps){
+   // Torn-off steel flies on along the wall, slower than the car, so it trails behind.
+   for(let i=0;i<b.sparks;i++)this.launch('spark',at,forward.scale(b.scrapeMps*(.35+.45*this.random())).subtract(outward.scale(.5+2*this.random())).add(new Vector3(0,.6+2.6*this.random(),0)),.3+.4*this.random(),1);
+   return;
+  }
   const speed=3+9*b.severity;
   const spray=(spread:number,up:number)=>outward.scale(.4+this.random()*.8).add(right.scale((this.random()-.5)*spread)).add(forward.scale((this.random()-.5)*spread)).add(new Vector3(0,up*this.random(),0)).normalize();
   for(let i=0;i<b.sparks;i++)this.launch('spark',contact,spray(2.2,1.6).scale(speed*(.6+this.random()*.7)),.35+this.random()*.45,1);
@@ -140,7 +144,7 @@ const TMP_Q=new Quaternion();
 export function smokeRate(state:Readonly<Pick<VehicleState,'damage'|'temperatureC'|'destroyed'>>):number{
  if(state.destroyed)return 9;
  const engine=Math.max(0,state.damage.powertrain-.3)/.7,cooling=Math.max(0,state.damage.cooling-.45)/.55,heat=Math.max(0,state.temperatureC-118)/30;
- const steam=trials.shape!=='now'?Math.max(0,state.damage.cooling-.18)*Math.min(1,Math.max(0,(state.temperatureC-65)/35)):0;
+ const steam=Math.max(0,state.damage.cooling-.18)*Math.min(1,Math.max(0,(state.temperatureC-65)/35));
  const level=Math.min(1,Math.max(engine,cooling*.8,heat,steam));
  return level>0?1.5+level*6:0;
 }

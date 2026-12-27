@@ -24,6 +24,7 @@ export interface Settings {
   /** How far the land and road are drawn, in metres; 0 is automatic (quality.ts). Picture only. */
   renderDistanceM: number;
   fov: number; cameraShake: boolean;
+  /** Slow motion while the car is wrecked for good. */ wreckSlowMotion: boolean;
   reducedMotion: boolean; textScale: number; targetFps: number; master: number; engine: number; environment: number;
   music: number; siren: number; vehicles: number; ui: number; muted: boolean; reducedAudio: boolean; audioCaptions: boolean; musicEnabled: boolean; deadzone: number; invertSteering: boolean;
   abs: boolean; traction: boolean; stability: boolean; automatic: boolean; steeringHelp: boolean;
@@ -37,7 +38,7 @@ export interface Settings {
 }
 export function defaultSettings(): Settings {
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return {version:1,quality:'Auto',api:'auto',renderScale:1,renderDistanceM:0,fov:65,cameraShake:!reduced,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,autopilotKmh:0,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
+  return {version:1,quality:'Auto',api:'auto',renderScale:1,renderDistanceM:0,fov:65,cameraShake:!reduced,wreckSlowMotion:true,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,autopilotKmh:0,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
 }
 export function validateSettings(input: unknown): Settings {
   const out=defaultSettings();
@@ -49,7 +50,7 @@ export function validateSettings(input: unknown): Settings {
   if(['pad','buttons'].includes(v.touchSteering as string)) out.touchSteering=v.touchSteering as TouchSteering;
   const bounds: Record<string,[number,number]>={renderScale:[0.5,1.5],fov:[45,95],textScale:[0.85,1.4],targetFps:[0,144],master:[0,1],engine:[0,1],environment:[0,1],music:[0,1],siren:[0,1],vehicles:[0,1],ui:[0,1],deadzone:[0,0.4],touchSensitivity:[0.5,2]};
   for(const [key,[min,max]] of Object.entries(bounds)) if(typeof v[key]==='number'&&Number.isFinite(v[key])) (out as unknown as Record<string,unknown>)[key]=Math.min(max,Math.max(min,v[key] as number));
-  for(const key of ['cameraShake','reducedMotion','muted','reducedAudio','audioCaptions','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp','cornerAssist'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
+  for(const key of ['cameraShake','wreckSlowMotion','reducedMotion','muted','reducedAudio','audioCaptions','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp','cornerAssist'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
   // 0 is automatic; anything set by hand stays within what can be drawn.
   if(typeof v.renderDistanceM==='number'&&v.renderDistanceM>0&&Number.isFinite(v.renderDistanceM))out.renderDistanceM=Math.min(RENDER_DISTANCE_M.max,Math.max(RENDER_DISTANCE_M.min,Math.round(v.renderDistanceM)));
   if(typeof v.autopilotKmh==='number')out.autopilotKmh=autopilotSpeed(v.autopilotKmh);

@@ -125,3 +125,11 @@ it('keeps a distant warning among four Minimum voices in traffic',async()=>{
  expect(audio.diagnostics().spatialIds).toContain('warning');
  await audio.dispose();
 });
+it('rubs along a barrier as long as it is told so, louder with speed, and never over a crash',async()=>{
+  const {impactSound,scrapeSound}=await import('../src/audio/impact');
+  const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext()),o={cockpit:false,reducedAudio:false};
+  expect(scrapeSound(1,20,o)).toBeNull();expect(scrapeSound(40,20,o)!.gain).toBeGreaterThan(scrapeSound(15,20,o)!.gain);expect(scrapeSound(90,500,o)!.gain).toBeLessThan(impactSound(20,'front',o)!.gain);
+  await audio.unlock();const after=(t:number)=>c.nodes.flatMap(n=>n.kind==='gain'?n.gain.events.filter(e=>e.kind==='target'&&e.time>=t):[]);
+  c.currentTime=5;audio.playScrape(30,20,false);expect(after(5).at(-1)).toMatchObject({value:0});expect(after(5).length).toBe(2);
+  c.currentTime=6;audio.playImpact(20,'left',false);audio.playScrape(30,20,false);expect(after(6)).toHaveLength(0);await audio.dispose();
+ });

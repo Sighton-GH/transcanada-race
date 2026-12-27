@@ -1,18 +1,9 @@
-import {trials} from '../trials/pack-2';
-export const tuned=trials.handling==='a'||trials.handling==='c';
+/** What the hybrid's electric motors add at a launch, over the car's own figures. */
 export function launchFactor(speed:number){
  const t=Math.min(1,Math.max(0,Math.abs(speed)/32));
  return 1+.32*(1-t*t*(3-2*t));
 }
-export function springScale(mass:number){
- return Math.min(1.04,Math.max(.91,1-(mass-1300)/8000));
-}
-export const sensitive=trials.handling==='b'||trials.handling==='c';
-export function tyreScale(load:number,staticN:number){
- // Sublinear force growth under transfer. A lifted wheel still carries no force.
- return Math.max(.85,Math.min(1.1,(Math.max(.25,load/staticN))**-.105));
-}
-
+/** Share of the foot brake for the front axle, by the grip each axle has while the weight moves forward. */
 export function brakeSplit(front:number,rear:number,bias:number){
  if(front+rear<=0)return bias;
  return Math.max(.42,Math.min(.84,.85*front/(front+rear)+.15*bias));

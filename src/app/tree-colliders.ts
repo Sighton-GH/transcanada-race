@@ -1,6 +1,5 @@
-import {trials} from '../trials/pack-2';
 import {frameSupports,postBends} from '../world/roadside-damage';
-import { swing,unpin,fallOn, fell, layDown, meetsTrunk, type restingAngle } from './tree-landing';
+import { fallOn, fell, layDown, meetsTrunk, type InTheWay, type restingAngle } from './tree-landing';
 import { changedTrees, falls, type Fall, type BreakableTree } from '../world/tree-fall';
 import type { VehicleState } from '../vehicles';
 import type { RigidBody } from '@dimforge/rapier3d-compat';
@@ -29,6 +28,12 @@ export interface SolidTrunk extends BreakableTree {
   readonly speciesIndex: number;
 }
 
+/**
+ * Barriers, buildings and girders are thin walls, solid from both sides and drawn with both windings. Without these flags a car that slid
+ * along one caught the joint between two of its pieces, lost a third of its speed there and was thrown round. Each face counts once
+ * (or every joint has four faces and looks like a corner), and a contact at a joint is turned to the way the wall faces.
+ */
+export const SMOOTH_WALL = RAPIER.TriMeshFlags.FIX_INTERNAL_EDGES_TWO_SIDED | RAPIER.TriMeshFlags.DELETE_DUPLICATE_TRIANGLES | RAPIER.TriMeshFlags.DELETE_DEGENERATE_TRIANGLES;
 /** Rapier interaction groups: memberships in the high 16 bits, filter in the low 16 bits. */
 export const TREE_COLLISION_GROUPS = 0x0002_ffff;
 /** What a car drives on; its steep faces; what stands in the way. */
@@ -41,6 +46,8 @@ export const CAR_GROUPS = 0x0081_ffff;
 export const PLAYER_CAR_GROUPS = 0x0181_ffff, TRUCK_GROUPS = 0x0200_0100;
 /** What lies on the road in roadworks and crash scenes. It rests on no ground of its own (scene-body.ts holds it to the road), and untouched props may overlap: only a car or a sliding one moves them. A fixture is seen by the wheels too, until it moves. */
 export const PROP_RESTING_GROUPS = 0x0020_00c0, PROP_SLIDING_GROUPS = 0x0040_00e0, PROP_FIXTURE_GROUPS = 0x0021_00c1;
+/** The same once it was struck: a body like any other, on the ground and against everything. */
+export const PROP_LOOSE_GROUPS = 0x0040_ffff;
 /** Wheel rays see the ground and every default collider, but not trees or faces too steep to stand on. */
 export const WHEEL_RAY_GROUPS = 0x0001_0005;
 /** The trunk collider starts this far below the ground point, so slopes leave no gap under it. */
@@ -79,8 +86,9 @@ export class TreeColliderField {
    */
   constructor(private readonly world: World, private readonly origin: Readonly<Vec3>, readonly radiusM = 180, readonly refreshM = 20) {}
 
+  /** What was knocked down on tiles that are gone: it lies there again when they come back in the same drive. */
+  private readonly savedFalls=new Map<string,Map<number,Fall>>();
   /** Trunks of one streamed tile (replaces an earlier list for the same tile). */
-  private savedFalls=new Map<string,Map<number,Fall>>();
   addTile(id: string, trunks: readonly SolidTrunk[]): void {
     this.removeTile(id);
     const list = trunks.filter(t => [t.x, t.y, t.z, t.radiusM, t.heightM].every(Number.isFinite) && t.radiusM > 0 && t.heightM > 0);
@@ -109,15 +117,9 @@ export class TreeColliderField {
     if (!list) return;
     this.tiles.delete(id);
     const gone = new Set(list);
-    if(trials.props!=='now'){
-      const saved=new Map<number,Fall>();
-      for(let i=0;i<list.length;i++){
-        const t=list[i],f=this.down.get(t);if(!f)continue;
-        unpin(this.world,f);saved.set(i,f);this.down.delete(t);falls.delete(t.source??t);
-      }
-      if(saved.size){this.savedFalls.set(id,saved);changedTrees();}
-      else this.savedFalls.delete(id);
-    }
+    const saved=new Map<number,Fall>();
+    list.forEach((t,i)=>{const f=this.down.get(t);if(!f)return;saved.set(i,f);this.down.delete(t);falls.delete(t.source??t);});
+    if(saved.size){this.savedFalls.set(id,saved);changedTrees();}else this.savedFalls.delete(id);
     for (const trunk of list) {
       const key = cellKey(Math.floor(trunk.x / CELL_M), Math.floor(trunk.z / CELL_M));
       const cell = this.cells.get(key);
@@ -202,11 +204,15 @@ export class TreeColliderField {
   private readonly broken=new Set<SolidTrunk>();
   private restorePost(t:SolidTrunk){
     if(!this.broken.delete(t))return;
-    unpin(this.world,this.down.get(t));if(this.down.delete(t))postBends.get(t)?.();
+    if(this.down.delete(t))postBends.get(t)?.();
     this.active.get(t)?.setEnabled(true);
   }
-  resetPosts(){
+  /** Everything that was knocked down stands again, also on tiles that are away: a new drive, or one taken up from a save. */
+  standAgain(){
     for(const t of this.broken)this.restorePost(t);
+    for(const t of this.down.keys())falls.delete(t.source??t);
+    this.down.clear();this.savedFalls.clear();this.dirty=true;changedTrees();
+    for(const [trunk,collider] of this.active){collider.setEnabled(true);collider.setRotation({x:0,y:0,z:0,w:1});collider.setTranslation(this.localCentre(trunk));}
   }
   readonly down = new Map<SolidTrunk,Fall>();
 
@@ -240,14 +246,9 @@ export class TreeColliderField {
       }
     return impact;
   }
-  advance(dt:number,ground?:Parameters<typeof restingAngle>[2],sweep?:(t:SolidTrunk,f:Fall)=>void){
+  advance(dt:number,ground?:Parameters<typeof restingAngle>[2],sweep?:(t:SolidTrunk,f:Fall)=>void,inTheWay?:InTheWay){
     for(const [tree,f] of this.down){
-      if(trials.props==='c'&&this.active.has(tree)){
-        swing(this.world,this.origin,tree,f,dt);
-        postBends.get(tree)?.(f);
-        continue;
-      }
-      if(trials.props==='c'||!fallOn(tree,f,dt,ground))continue;
+      if(!fallOn(tree,f,dt,ground,inTheWay))continue;
       if(this.broken.has(tree)){postBends.get(tree)?.(f);continue;}
       sweep?.(tree,f);
       if(f.angle>=f.rest!)this.land(tree,f);
@@ -259,7 +260,7 @@ export class TreeColliderField {
   rebase(): void {
     for (const [trunk, collider] of this.active) {
       const f=this.down.get(trunk);
-      if(trials.props!=="c"&&!this.broken.has(trunk) && f && f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);else collider.setTranslation(this.localCentre(trunk));
+      if(!this.broken.has(trunk) && f && f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);else collider.setTranslation(this.localCentre(trunk));
     }
   }
 
@@ -296,23 +297,17 @@ export class TreeColliderField {
     if(this.broken.has(trunk))collider.setEnabled(false);
     this.active.set(trunk, collider);
     const f=this.down.get(trunk);
-    if(trials.props!=='now'&&f&&!this.broken.has(trunk)){
-      if(trials.props!=="c"&&f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);
+    if(f&&!this.broken.has(trunk)){
+      if(f.angle>=(f.rest??Math.PI/2))this.land(trunk,f);
       else collider.setEnabled(false);
     }
     this.byHandle.set(collider.handle, trunk);
   }
 
   private release(trunk: SolidTrunk): void {
-    unpin(this.world,this.down.get(trunk));
     const collider = this.active.get(trunk);
     if (!collider) return;
-    if(trials.props!=='now'){
-      collider.setRotation({x:0,y:0,z:0,w:1});
-    }else if(!this.broken.has(trunk)&&this.down.delete(trunk)){
-      postBends.get(trunk)?.();
-      changedTrees();falls.delete(trunk.source??trunk);collider.setRotation({x:0,y:0,z:0,w:1});
-    }
+    collider.setRotation({x:0,y:0,z:0,w:1});
     this.active.delete(trunk);
     this.byHandle.delete(collider.handle);
     collider.setEnabled(false);

@@ -3,7 +3,7 @@ import {axleDelay,rolling,scrub,type RoadSound} from './road';
 import type { Settings } from '../app/settings';
 import { SpatialAudioMixer } from './spatial-mixer';
 import type { SpatialAudioScene } from './spatial';
-import { impactSound, type ImpactSide } from './impact';
+import { impactSound,scrapeSound, type ImpactSide } from './impact';
 import { presence, smoothstep, engineCycleHz, engineMix, engineSpectrum, firingHz, motorSpectrum, type HarmonicSpectrum } from './timbre';
 import { midiHz, musicEvents, musicIntensityTarget, musicTempo, STEPS_PER_BAR, type MusicEvent } from './music';
 export interface AudioFrame extends Surroundings { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;timeS?:number;hybrid?:boolean;singleSpeed?:boolean;crackle?:boolean;road?:RoadSound }
@@ -353,13 +353,23 @@ export class GameAudio {
     voice.gain.gain.cancelScheduledValues(time);voice.gain.gain.setValueAtTime(0,time);voice.gain.gain.linearRampToValueAtTime(level,time+.006);if(start)voice.gain.gain.setValueAtTime(level,time+length*.6);voice.gain.gain.linearRampToValueAtTime(0,time+length);
   }
   /** One-shot collision burst from the physics contact's velocity change (G32.06). */
+  private impactUntil=0;
   playImpact(deltaVMps:number,side:ImpactSide,cockpit:boolean):boolean{
     if(!this.context||!this.running||this.context.state!=='running')return false;
     const sound=impactSound(deltaVMps,side,{cockpit,reducedAudio:this.settings.reducedAudio});if(!sound)return false;
     const time=this.context.currentTime,voice=this.voices.impact!,parameter=voice.gain.gain;
+    this.impactUntil=time+sound.attackS+sound.decayS;
     voice.filter!.frequency.cancelScheduledValues(time);voice.filter!.frequency.setValueAtTime(sound.lowpassHz,time);voice.filter!.frequency.linearRampToValueAtTime(Math.max(120,sound.lowpassHz*.35),time+sound.decayS);
     parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);parameter.linearRampToValueAtTime(sound.gain,time+sound.attackS);parameter.linearRampToValueAtTime(0,time+sound.attackS+sound.decayS);
     return true;
+  }
+  /** Called again and again while the car rubs along something: it swells, and dies away a moment after the last call. Never over a crash that still sounds. */
+  playScrape(slideMps:number,pushMps2:number,cockpit:boolean):void{
+    if(!this.context||!this.running||this.context.state!=='running'||this.context.currentTime<this.impactUntil)return;
+    const sound=scrapeSound(slideMps,pushMps2,{cockpit,reducedAudio:this.settings.reducedAudio});if(!sound)return;
+    const time=this.context.currentTime,voice=this.voices.impact!,parameter=voice.gain.gain;
+    voice.filter!.frequency.cancelScheduledValues(time);voice.filter!.frequency.setTargetAtTime(sound.lowpassHz,time,.05);
+    parameter.cancelScheduledValues(time);parameter.setTargetAtTime(sound.gain,time,.04);parameter.setTargetAtTime(0,time+.12,.09);
   }
   async pause():Promise<void>{
     this.generation++;this.wantRunning=false;this.running=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.musicNext=0;this.lastUpdate=null;
