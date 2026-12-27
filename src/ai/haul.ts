@@ -19,20 +19,22 @@ export function mergeClearance(relativeSpeed:number,halfLength:number,grip:numbe
  return halfLength+6+closing*2.4+closing*closing/(2*6*Math.max(.2,grip));
 }
 
-import {segments} from '../vehicles/traffic-rigs';
+import {segments,type Segment} from '../vehicles/traffic-rigs';
 import type {VehicleDefinition,VehicleState} from '../vehicles/types';
 
 /** Lane limits already include half a straight vehicle's width. Only add
  * the extra reach at each coupling and bumper, in the local road frame. */
+const sweptParts:Segment[]=[];
 export function sweptLane(route:WorldRoute,s:number,dir:1|-1,def:VehicleDefinition,state:VehicleState,
-    wanted:number,bounds:readonly [number,number]){
+    wanted:number,bounds:readonly [number,number],out={aim:0,outside:0,shortfall:0}){
  const here=trafficRoad(route,s,dir),p=state.position;
  const lateral=(p.x-here.x)*Math.cos(here.heading)-(p.z-here.z)*Math.sin(here.heading);
  const c=Math.cos(state.heading),sn=Math.sin(state.heading);
  const left=Math.min(...bounds),right=Math.max(...bounds);
  let min=0,max=0;
- for(const part of segments(def,state.steeringAngleRad,state.hitches)){
-  for(const span of [-part.length/2,part.length/2]){
+ for(const part of segments(def,state.steeringAngleRad,state.hitches,sweptParts)){
+  for(let sign=-1;sign<=1;sign+=2){
+   const span=sign*part.length/2;
    const x=part.x+span*Math.sin(part.angle),z=part.z+span*Math.cos(part.angle);
    const at=trafficRoad(route,Math.min(route.length,Math.max(0,s+dir*z)),dir);
    const centre=(p.x+c*x+sn*z-at.x)*Math.cos(at.heading)-(p.z-sn*x+c*z-at.z)*Math.sin(at.heading);
@@ -44,5 +46,6 @@ export function sweptLane(route:WorldRoute,s:number,dir:1|-1,def:VehicleDefiniti
  const low=left-min,high=right-max;
  const aim=low>high?(low+high)/2:Math.min(high,Math.max(low,wanted));
  const outside=Math.max(0,low-lateral,lateral-high);
- return {aim:Math.min(right,Math.max(left,aim)),outside,shortfall:Math.max(0,low-high)};
+ out.aim=Math.min(right,Math.max(left,aim));out.outside=outside;out.shortfall=Math.max(0,low-high);
+ return out;
 }

@@ -386,6 +386,8 @@ export class PhysicalAgentCoordinator {
   private unseen = new Set<string>();
   private preparedObstacles: readonly RouteFollowerObstacle[] = [];
   /** Ordinary traffic that moves along its lane without a body for now (far-traffic.ts). */
+  private readonly swept={aim:0,outside:0,shortfall:0};
+  private readonly rigBounds:[number,number]=[0,0];
   private readonly stalled=new WeakMap<VehicleState,number>();
   private readonly coasters = new Map<string, Coaster>();
   get coasting(): number { return this.coasters.size; }
@@ -782,15 +784,17 @@ export class PhysicalAgentCoordinator {
         const width=trafficRoad(this.route,binding.progressM,binding.direction).width;
         const edge=Math.max(0,(width-def.widthM)*.5-.2);
         const centre=this.route.twoWayAt(binding.progressM)?Math.min(edge,def.widthM*.5+.12):-edge;
-        const fallback:[number,number]=binding.direction>0?[centre,edge]:[-edge,-centre];
-        const [a,b]=laneLimitsM??fallback;
-        const sweep=sweptLane(this.route,binding.progressM,binding.direction,def,state,laneOffsetM,[a,b]);
+        const bounds=this.rigBounds;
+        bounds[0]=laneLimitsM?.[0]??(binding.direction>0?centre:-edge);
+        bounds[1]=laneLimitsM?.[1]??(binding.direction>0?edge:-centre);
+        const a=bounds[0],b=bounds[1];
+        const sweep=sweptLane(this.route,binding.progressM,binding.direction,def,state,laneOffsetM,bounds,this.swept);
         const margin=Math.min(Math.abs(b-a)*.5,trailerMargin(state.steeringAngleRad,def.wheelbaseM,def.lengthM));
-        laneLimitsM=[Math.min(a,b)+margin,Math.max(a,b)-margin];
+        bounds[0]=Math.min(a,b)+margin;bounds[1]=Math.max(a,b)-margin;laneLimitsM=bounds;
         laneOffsetM=sweep.aim;
         if(sweep.outside>.12||sweep.shortfall>.05){
           // Leave enough steering authority to unwind the rear unit.
-          laneLimitsM=[Math.min(a,b),Math.max(a,b)];
+          bounds[0]=Math.min(a,b);bounds[1]=Math.max(a,b);
           target=Math.min(target,Math.max(3,12/(1+sweep.outside*2+sweep.shortfall)));
         }
         const q=state.rotation;

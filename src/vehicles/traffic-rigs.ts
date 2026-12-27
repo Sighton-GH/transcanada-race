@@ -88,7 +88,7 @@ export interface Segment {
  * unit starts exactly at the tail of the one ahead. The pivot nearest the
  * centre is offset to keep the combination centred over the lane. No separate
  * mass or reverse/jackknife dynamics. Steering is available in old replays. */
-export function segments(def: VehicleDefinition, steer: number,joints?:readonly number[]): Segment[] {
+export function segments(def: VehicleDefinition, steer: number,joints?:readonly number[],parts:Segment[]=[]): Segment[] {
   if (!isRig(def.id)) return [];
   const lengths = units[def.id],
     half = def.lengthM / 2;
@@ -97,17 +97,20 @@ export function segments(def: VehicleDefinition, steer: number,joints?:readonly 
   let x = 0,
     z = half,
     at = half;
-  const parts: Segment[] = [];
+  let index=0;
   for (const length of lengths) {
-    const angle = joints?.[parts.length*2]??((at - length / 2) * k),
+    const angle = joints?.[index*2]??((at - length / 2) * k),
       dx = (Math.sin(angle) * length) / 2,
       dz = (Math.cos(angle) * length) / 2;
-    parts.push({ x: x - dx, z: z - dz, angle, length });
+    const part=parts[index++]??(parts[index-1]={x:0,z:0,angle:0,length});
+    part.x=x-dx;part.z=z-dz;part.angle=angle;part.length=length;
     x -= 2 * dx;
     z -= 2 * dz;
     at -= length;
   }
-  const mid = parts.find((p) => Math.abs(p.z) <= p.length / 2)!;
+  parts.length=index;
+  let mid=parts[0];
+  for(const p of parts)if(Math.abs(p.z)<=p.length/2){mid=p;break;}
   const shift = mid.x - mid.z * Math.tan(mid.angle);
   for (const p of parts) p.x -= shift;
   return parts;

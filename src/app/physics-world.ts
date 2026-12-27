@@ -7,7 +7,7 @@ import {cutWall} from '../world/wall-cut';
 import {strikeWall,clearWalls,onBreach,breach,type Surface} from "../world/roadside-damage";
 import {ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
 import {trials} from '../trials/pack-2';
-import {isRig,segments,advanceHitches} from '../vehicles/traffic-rigs';
+import {isRig,segments,advanceHitches,type Segment} from '../vehicles/traffic-rigs';
 import { patchGrip } from '../vehicles/contact-patch';
 import { immersion, WaterSheets } from './water-contact';
 import {hitByTree} from './tree-landing';
@@ -387,6 +387,9 @@ export class PhysicsWorld {
   }
 
   /** Explicit paused relocation only; release the player before removing its road. */
+  private readonly rigParts:Segment[]=[];
+  private readonly rigLocal={x:0,y:0,z:0};
+  private readonly rigTurn={x:0,y:0,z:0,w:1};
   private readonly fragments=new Map<number,RigidBody>();
   private moveFragments():void {
     const state=this.state,d=state.damage;
@@ -773,10 +776,14 @@ export class PhysicsWorld {
     }, dt);
     if (agent && isRig(def.id) && agent.colliders.length>1) {
       advanceHitches(def,state,dt);
-      for (const [i,part] of segments(def,state.steeringAngleRad,state.hitches).entries()) {
-        const shape=agent.colliders[i]!;
-        shape.setTranslationWrtParent({x:part.x,y:def.heightM*.585-def.cogHeightM,z:part.z});
-        shape.setRotationWrtParent({x:0,y:Math.sin(part.angle/2),z:0,w:Math.cos(part.angle/2)});
+      const pieces=segments(def,state.steeringAngleRad,state.hitches,this.rigParts);
+      for(let i=0;i<pieces.length;i++){
+        const shape=agent.colliders[i]!,part=pieces[i];
+        const p=this.rigLocal,q=this.rigTurn;
+        p.x=part.x;p.y=def.heightM*.585-def.cogHeightM;p.z=part.z;
+        q.y=Math.sin(part.angle/2);q.w=Math.cos(part.angle/2);
+        shape.setTranslationWrtParent(p);
+        shape.setRotationWrtParent(q);
       }
     }
     body.resetForces(true); body.resetTorques(true);

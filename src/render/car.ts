@@ -158,6 +158,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const torn:TornShapes={front:tornShapes(kit,shape,'front',frame),rear:tornShapes(kit,shape,'rear',frame)};
  const bumpers=(['front','rear'] as const).map(end=>new LooseBumper(scene,root,end,torn[end],(mesh,part)=>{mesh.material=part==='bumper'?paint:dark;meshes.push(mesh);}));
  const released=new Float64Array(6).fill(-1);
+ const partTurns=Array.from({length:6},()=>new Quaternion());
  const attached=wheels.map(w=>w.steer.position.clone());
  const inverseCar=new Quaternion(),fragment=new Quaternion(),offset=new Vector3();
  let vehicle:VehicleState;
@@ -173,7 +174,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
      else Quaternion.RotationYawPitchRollToRef(-vehicle.heading,0,0,inverseCar);
      offset.rotateByQuaternionToRef(inverseCar,part.position);
      fragment.set(a[k+3],a[k+4],a[k+5],a[k+6]);
-     inverseCar.multiplyToRef(fragment,part.rotationQuaternion??=new Quaternion());
+     inverseCar.multiplyToRef(fragment,part.rotationQuaternion=partTurns[index]);
      if(index<4)wheels[index].spin.rotation.x=0;
      return;
    }

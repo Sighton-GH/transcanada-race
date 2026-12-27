@@ -2,13 +2,16 @@ import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
 import type { VehicleDefinition, VehicleState } from '../vehicles/types';
-import { segments } from '../vehicles/traffic-rigs';
+import { segments,type Segment } from '../vehicles/traffic-rigs';
 import { CarKit } from './car-kit';
 import { poseMotorcycle } from './police-motorcycle';
 import { type CarVisual, headlampGlow, signalGlow, poseWheels } from './car';
 
+const poseParts:Segment[]=[];
 export function poseRig(def: VehicleDefinition, carriers: TransformNode[], steer: number,hitches?:readonly number[]) {
-  for (const [i, p] of segments(def, steer,hitches).entries()) {
+  const parts=segments(def,steer,hitches,poseParts);
+  for(let i=0;i<parts.length;i++){
+    const p=parts[i];
     const node = carriers[i]!;
     node.position.set(p.x, -def.cogHeightM, p.z);
     node.rotation.y = p.angle;
