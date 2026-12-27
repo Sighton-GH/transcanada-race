@@ -710,9 +710,13 @@ export class PhysicalAgentCoordinator {
       const coaster = this.coasters.get(binding.id);
       if (coaster) {
         const other = binding.other!;
-        coaster.look(binding.vehicle, context.elapsedS, Math.min(other.maxAccelerationMps2 ?? 1.5, 2.5), () => routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
+        coaster.look(binding.vehicle, context.elapsedS, Math.min(other.maxAccelerationMps2 ?? 1.5, 2.5), () => {
+          if (other.kind === 'civilian' && Math.abs(binding.progressM - playerProjection.chainage) < 900)
+            coaster.followDeck(binding.vehicle, (x, z, y) => this.physics.roadHeightAt(x, z, y));
+          return routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
           direction: binding.direction, targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
-          cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles: obstacles.filter(item => item.id !== binding.id) }).targetSpeedMps);
+          cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles: obstacles.filter(item => item.id !== binding.id) }).targetSpeedMps;
+        });
         continue;
       }
       if (!this.physical.has(binding.id)) { this.baselines.set(binding.id, this.pose(binding.vehicle, binding.progressM)); continue; }

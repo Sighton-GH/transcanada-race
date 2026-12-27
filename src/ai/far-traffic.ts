@@ -110,8 +110,22 @@ const LOOK_S = .2, BRAKE = 6;
 const SIDE_SHARE = .25, SWING = .16;
 export class Coaster {
   private lateralM = 0;
-  private readonly heightM: number;
-  private readonly tilt: Rotation;
+  private heightM: number;
+  private tilt: Rotation;
+  private rollLeft = 0;
+  private liftLeft = 0;
+  /** Bring distant cars onto the installed surface before the suspension takes
+   * over. The simplified route profile can differ from the streamed road. */
+  followDeck(state: VehicleState, surface: (x: number, z: number, y: number) => number | undefined): void {
+    const { x, y, z } = state.position, def = getVehicleDefinition(state.definitionId);
+    const h = y - def.cogHeightM, dx = Math.cos(state.heading) * def.trackM / 2, dz = -Math.sin(state.heading) * def.trackM / 2;
+    const a = surface(x - dx, z - dz, h), b = surface(x + dx, z + dz, h);
+    if (a === undefined || b === undefined || Math.abs(b - a) > .18 * def.trackM) return;
+    const q = this.tilt;
+    const roll = Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.z * q.z + q.x * q.x));
+    this.rollLeft = Math.atan((b - a) / def.trackM) - roll;
+    this.liftLeft = (a + b) / 2 - h;
+  }
   private accelerationMps2 = 0;
   private sideMps = 0;
   private stretchM: number;
@@ -145,6 +159,13 @@ export class Coaster {
     this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction / this.stretchM, 0, this.route.length);
     const at = easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
     this.stretchM = this.stretch(at);
+    if (Math.abs(this.rollLeft) > 1e-6) {
+      const roll = clamp(this.rollLeft, -.07 * dt, .07 * dt);
+      this.tilt = times(this.tilt, { x: 0, y: 0, z: Math.sin(roll / 2), w: Math.cos(roll / 2) });
+      this.rollLeft -= roll;
+    }
+    const lift = clamp(this.liftLeft, -.5 * dt, .5 * dt);
+    this.heightM += lift; this.liftLeft -= lift;
     const old = state.heading, turned = times({ x: 0, y: Math.sin(yaw), z: 0, w: Math.cos(yaw) }, times(this.roadAt(at), this.tilt)), q = turned;
     state.position = { x: at.x + cos * this.lateralM, y: at.y + levelBeside(this.route, this.progressM, this.lateralM, at.heading, at.width, this.direction) + this.heightM, z: at.z - sin * this.lateralM };
     state.rotation = q; state.heading = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
