@@ -28,6 +28,7 @@ import { TREE_SHEET, TREE_TABLE } from '../src/render/generated/trees';
 import { WATER_FINISH, WATER_FUNCTIONS, withoutPictures } from '../src/render/look/water';
 import { treePixels } from '../src/render/look/tree-pictures';
 import { fightingFaces, type Face } from './support/fighting-faces';
+import { oppositeAt } from '../src/world/medians';
 import { raceWorld } from './support/ground-tiles';
 
 const emptyScene = () => new Scene(new NullEngine());
@@ -74,9 +75,12 @@ describe('tunnels', () => {
     expect(tunnelPieces(road(-117.5))[0]!.lining).toBe('shed'); const city = tunnelPieces(road(-123, true)); expect(city.every(p => p.lining === 'tiled')).toBe(true); expect(new Set(city.map(p => Math.round(p.ax))).size).toBe(2);
   });
   it('are all there on the whole race road: the Cassiar Tunnel with its two bores too, and no wildlife overpass', async () => {
-    const { route } = await raceWorld(), pieces = tunnelPieces(route), under = (km: number) => { const p = route.sample(km * 1000); return tunnelLightAt(pieces, p.x, p.y + 1, p.z); };
+    const { route } = await raceWorld(), pieces = tunnelPieces(route), under = (km: number, aside = 0) => { const p = route.sample(km * 1000); return tunnelLightAt(pieces, p.x + Math.cos(p.heading) * aside, p.y + 1, p.z - Math.sin(p.heading) * aside); };
     expect([...new Set(pieces.map(p => p.lining))]).toEqual(['tiled', 'canyon', 'shed']);
-    for (const km of [25.3, 25.6, 196, 218.2, 702.7, 730.3]) { expect(under(km).open, `km ${km}`).toBeLessThan(.02); expect(under(km).lamps, `km ${km}`).toBeGreaterThan(.2); }
+    for (const km of [25.3, 25.6, 196, 218.2, 702.7]) { expect(under(km).open, `km ${km}`).toBeLessThan(.02); expect(under(km).lamps, `km ${km}`).toBeGreaterThan(.2); }
+    // This gallery covers both roads of the divided highway: the far one, along the hill, is as dark as a tunnel, and ours stands beside the open bays.
+    const far = oppositeAt(route, 730300, route.sample(730300).width).centreM, hill = under(730.3, far - 2), ours = under(730.3);
+    expect(hill.open).toBeLessThan(.02); expect(hill.lamps).toBeGreaterThan(.2); expect(ours.open).toBeGreaterThan(.1); expect(ours.open).toBeLessThan(.3); expect(ours.lamps).toBeGreaterThan(.2);
     for (const km of [24.9, 26, 45, 891.96, 929.35]) expect(under(km), `km ${km}`).toEqual({ open: 1, lamps: 0 });
   });
   it('shut out the sky a little way in and light the road with their own lamps', () => {
