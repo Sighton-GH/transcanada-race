@@ -320,6 +320,8 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
  */
 export interface PhysicalRouteActor {
   turn?: Turn;
+  /** Backing up along its lane to here. */
+  backToM?: number;
   id: string; kind: 'civilian' | 'police'; vehicle: VehicleState; progressM: number;
   laneOffsetM: number; direction: 1 | -1; targetSpeedMps: number;
   crew?:{hooked?:boolean}; incident?:{time:number};active: boolean; headwayS?: number; stopM?: number; maxAccelerationMps2?: number;
@@ -653,6 +655,8 @@ export class PhysicalAgentCoordinator {
   }
 
   /** Gives each civilian vehicle its body back when somebody comes near, and has those with nobody near move along their lane without one. */
+  /** Things lying on the road that drivers steer round, such as a spike strip; the owner fills it before each tick. */
+  readonly laid: RouteFollowerObstacle[] = [];
   private places=new Map<string,RouteFollowerObstacle>();
   private shareOut(bindings: readonly ActorBinding[], obstacles: readonly RouteFollowerObstacle[], elapsedS: number): void {
     const place=this.places;
@@ -727,10 +731,11 @@ export class PhysicalAgentCoordinator {
       { id: 'player', progressM: playerProjection.chainage, laneOffsetM: playerProjection.lateral,
         direction: Math.cos(angle(this.physics.state.heading - playerProjection.sample.heading)) >= 0 ? 1 : -1,
         speedMps: Math.max(0, this.physics.state.speedMps), lengthM: playerDef.lengthM, widthM: playerDef.widthM },
-      ...bindings.filter(b => b.active).map(b => { const d = getVehicleDefinition(b.vehicle.definitionId); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM, b.direction).lateral; return {
+      ...bindings.filter(b => b.active).map(b => { const d = footprint(this.route, b.vehicle, b.progressM); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM, b.direction).lateral; return {
         id: b.id, progressM: b.progressM, laneOffsetM: lateralM, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
         ...(b.rival ? { movingToM: this.movingToM(b.id) } : {}),
       }; }),
+      ...this.laid,
       ...this.closures?.obstacles(playerProjection.chainage) ?? [],
       ...(this.physics.trees?.down?.size ? fallenTrees(this.route,playerProjection.chainage,this.physics.trees.down) : []),
       ...(this.physics.land?.down.size ? fallenTrees(this.route,playerProjection.chainage,this.physics.land.down) : []),
@@ -809,13 +814,13 @@ export class PhysicalAgentCoordinator {
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
         visibilityM: trials.rescue==='a'&&binding.other?.kind==='civilian'?driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
         direction: binding.direction, targetSpeedMps: target, endM: end, through: !rival, grip: context.environment?.grip,
-        maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : undefined,
+        maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : binding.other?.kind === 'police' ? 5 * grip : undefined,
         ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample && !stop ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
         stopM: leave ? undefined : rival && (turnM !== undefined || this.rivalWaitsM.has(rival.id)) ? Math.min(turnM ?? Infinity, this.rivalWaitsM.get(rival.id) ?? Infinity, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,
         cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles,selfId:binding.id,skipClosures:!!leave });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       if (rival && target > 0) control.input.nitro = rivalNitro(rival, control.targetSpeedMps, control.input.throttle ?? 0) && control.curvaturePerM * state.speedMps * state.speedMps < NITRO_BEND_G * GRAVITY;
-      this.physics.setAgentInput(binding.id, binding.other?.turn ? turnInput(binding.other.turn,state.speedMps) : control.input, { ...context.environment, service });
+      this.physics.setAgentInput(binding.id, binding.other?.turn ? turnInput(binding.other.turn,state.speedMps) : binding.other?.backToM !== undefined ? backUpInput(this.route, state, binding.progressM, binding.laneOffsetM, binding.other.backToM) : control.input, { ...context.environment, service });
     }
     this.pendingStepAt = this.physics.state.elapsedS;
   }
@@ -918,4 +923,18 @@ export function driverSight(kind:string|undefined,intensity:number,seed:number){
  const clear=260+(seed%9)*8;
  const low=kind==='fog'?40:kind==='snow'?58:kind==='rain'?95:clear;
  return clear+(low-clear)*clamp(intensity,0,1);
+}
+
+/** Room a vehicle takes up along and across the road: one that stands crosswise, after a crash or at a blockade, is as wide as it is long. */
+export function footprint(route: WorldRoute, vehicle: VehicleState, progressM: number): { lengthM: number; widthM: number } {
+  const def = getVehicleDefinition(vehicle.definitionId); if (Math.abs(vehicle.speedMps) > 3) return def;
+  const turn = vehicle.heading - route.sample(progressM).heading, along = Math.abs(Math.cos(turn)), across = Math.abs(Math.sin(turn)); if (across < .12) return def;
+  return { lengthM: def.lengthM * along + def.widthM * across, widthM: def.widthM * along + def.lengthM * across };
+}
+/** Reverse gear, back along the lane at a walking to jogging pace, stopping at `toM`. The steering turns the tail, so it works the other way round. */
+export function backUpInput(route: WorldRoute, state: VehicleState, progressM: number, laneOffsetM: number, toM: number): VehicleInput {
+  const road = route.sample(progressM), lateral = (state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading);
+  const back = -state.speedMps, left = progressM - toM, wanted = Math.min(8.5, Math.sqrt(2 * 1.2 * Math.max(0, left)));
+  const steer = clamp(2.2 * (angle(state.heading - road.heading) - clamp((lateral - laneOffsetM) * .09, -.14, .14)), -1, 1);
+  return back > wanted + .4 || left < .3 || state.speedMps > .3 ? { throttle: 0, brake: .7, steer, reverse: true } : { throttle: clamp((wanted - back) * .6, 0, .8), brake: 0, steer, reverse: true };
 }

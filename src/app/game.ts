@@ -41,7 +41,7 @@ import {HOPE_DRIVE_SAVE_STORE,RACE_SAVE_STORE,adoptRouteHash,migrateHopeSave,rac
 import {raceSectionAt} from '../race/legs';
 import {loadRaceWorld,type RaceWorld} from '../world/race-world';
 import {WorldStreamingPilot} from './world-streaming-pilot';
-import {VIEW_STEP_M,hopePreviewPrefetch,viewPrefetch,driveCoverage,fullDriveCoverage,keepFittingBodies,keepsHandoffCoverage,limitPrefetchToPlayer,stoppingCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
+import {VIEW_STEP_M,hopePreviewPrefetch,viewPrefetch,driveCoverage,fullDriveCoverage,keepFittingBodies,keepsHandoffCoverage,limitPrefetchToPlayer,bodyCollisionSpan,sweptCollisionSpan} from './swept-collision-span';
 import {carriagewayLayout,ROADSIDE_M} from '../world/carriageway';
 import {isPassingFailure,type NationalDemand,type NationalOccupiedSpan,type NationalReadiness} from '../world/national-streaming';
 import {consumedEnergyMj} from '../vehicles/energy';
@@ -381,7 +381,7 @@ export class TransCanadaGame {
   for(const [id,state] of this.physicalAgents.states){
    if(this.handoffReleased.has(id))continue
    const body={id,state,projection:this.actorHandoffProjection(state,this.physicalAgents.getPhysicalProgress(id))}
-   if(!pilot||keepsHandoffCoverage(own,body,()=>pilot.hasInstalledCollision(stoppingCollisionSpan(this.route,state,body.projection,grip,1))))bodies.push(body)
+   if(!pilot||keepsHandoffCoverage(own,body,()=>pilot.hasInstalledCollision(bodyCollisionSpan(this.route,body,own,grip,1))))bodies.push(body)
   }
   return bodies
  }
@@ -391,7 +391,7 @@ export class TransCanadaGame {
    const footprint=sweptCollisionSpan(this.route,state,projection);
    // Only the player's own road can stop the drive; any other car that lost its road is handed to the far integrator.
    if(!pilot.hasInstalledCollision(footprint)){if(id==='player')return false;continue;}
-   const stop=stoppingCollisionSpan(this.route,state,projection,grip,1);
+   const stop=bodyCollisionSpan(this.route,{state,projection},bodies[0]!,grip,1);
    spans.push(pilot.hasInstalledCollision(stop)?stop:footprint);
   }
   pilot.setOccupiedCollisionSpans(spans);
@@ -515,10 +515,14 @@ export class TransCanadaGame {
  private readonly roadUnderCars=new Map<Readonly<VehicleState>,boolean>();
  /** The road a car needs to have a body. One that is `joining` needs what it covers in the next seconds as well. */
  private roadUnder(state:Readonly<VehicleState>,progressM:number,grip:number,joining=false):boolean{
-  if(joining)return this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,JOINING_ROAD_S));
+  if(joining)return this.streamingPilot!.hasInstalledCollision(this.roadFor(state,progressM,grip,JOINING_ROAD_S));
   let has=this.roadUnderCars.get(state);
-  if(has===undefined)this.roadUnderCars.set(state,has=this.streamingPilot!.hasInstalledCollision(stoppingCollisionSpan(this.route,state,this.actorHandoffProjection(state,progressM),grip,1)));
+  if(has===undefined)this.roadUnderCars.set(state,has=this.streamingPilot!.hasInstalledCollision(this.roadFor(state,progressM,grip,1)));
   return has;
+ }
+ private roadFor(state:Readonly<VehicleState>,progressM:number,grip:number,reactionS:number){
+  const at=this.route.project(this.vehicle.position.x,this.vehicle.position.z,this.campaign.progressM,350);
+  return bodyCollisionSpan(this.route,{state,projection:this.actorHandoffProjection(state,progressM)},{state:this.vehicle,projection:at},grip,reactionS);
  }
  private handoffPlanIn=0;private handoffPlanFor=-1;
  private step(dt:number){if(this.mode!=='driving'||!this.ready)return;
