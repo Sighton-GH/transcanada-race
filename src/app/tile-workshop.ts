@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 import {events} from '../diagnostics/events';
 /**
  * Prepares road tiles in a Web Worker: download, checks, decoding, earthworks, buildings, signs, trees and the
@@ -16,7 +17,7 @@ import type { NationalTileData } from '../world/national-data';
 import type { SolidTrunk } from './tree-colliders';
 
 /** One surface of a prepared tile, as the installer would have given it to the physics world and the renderer. */
-export interface WorkshopSurface { kind: string; mesh: SurfaceMesh; uvs: readonly number[]; anchor: Vec3; solid: boolean }
+export interface WorkshopSurface { pieces?: SurfaceMesh[]; kind: string; mesh: SurfaceMesh; uvs: readonly number[]; anchor: Vec3; solid: boolean }
 export interface WorkshopTile { surfaces: WorkshopSurface[]; trunks: SolidTrunk[]; /** The road's paint, when the request planned it. */ roadMarkings?: PreparedRoadMarkings }
 
 /** The main line's lines over a tile, planned by the page in route coordinates and laid on the tile's pavement by the worker (render/pavement-paint.ts). */
@@ -24,7 +25,7 @@ export interface PlannedPaint { interval: readonly [number, number]; lines: read
 
 export type WorkshopRequest =
   | { type: 'open'; lengthM: number }
-  | { type: 'read' | 'prepare'; id: number; tileId: string; paint?: PlannedPaint }
+  | { type: 'read' | 'prepare'; id: number; tileId: string; split?: boolean; paint?: PlannedPaint }
   /** A tile the page prepared itself: the worker makes it too, for the ground of the tiles beside it. No answer. */
   | { type: 'stand'; id: number; tileId: string }
   /** Stop caring about a request: a tile it prepared, or is preparing, is let go. */
@@ -130,7 +131,7 @@ export class TileWorkshop {
           reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
         } else resolve(reply);
       } });
-      this.port.postMessage({ type, id, tileId, ...(paint ? { paint } : {}) });
+      this.port.postMessage({ type, id, tileId, ...(type==='prepare'&&trials.upload==='b'?{split:true}:{}), ...(paint ? { paint } : {}) });
     });
   }
   private fail(message: string): void {

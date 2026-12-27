@@ -16,6 +16,7 @@ import { matchJoinWidths, RACE_ROUTE_ID } from '../world/race-world';
 import type { WorldRoute } from '../world/route';
 import type { PhysicsWorld } from './physics-world';
 import type { PilotSection } from './race-section-tiles';
+import {solidPart,surfacePieces} from './surface-pieces'
 import type { PlannedPaint, WorkshopReply, WorkshopRequest, WorkshopSurface, WorkshopTile } from './tile-workshop';
 import { prepareRenderBuffers } from './tile-render-buffers';
 import type { SolidTrunk } from './tree-colliders';
@@ -89,7 +90,7 @@ export class TileWorkshopHost {
     const { id, tileId } = request, controller = new AbortController();
     this.running.set(id, controller);
     const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
-      : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal, request.paint)));
+      : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal, request.paint, request.type==="prepare" && request.split)));
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
       this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
@@ -140,12 +141,16 @@ export class TileWorkshopHost {
     this.prepared.set(id, installed);
     return capture;
   }
-  private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<WorkshopTile> {
+  private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint, split=false): Promise<WorkshopTile> {
     const capture = await this.install(id, tileId, signal);
     const facades = capture.surfaces.some(surface => 'facades' in surface.mesh);
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins.
     const surfaces = capture.surfaces.map(surface => structuredClone(surface));
     for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface);
+    if(split) for(const surface of surfaces) if(surface.solid){
+      const solid=solidPart(surface.mesh,surface.uvs)
+      surface.pieces=solid ? Array.from(surfacePieces(solid,900)) : []
+    }
     const road = capture.surfaces.find(surface => surface.kind === 'road'), interval = road?.mesh.interval;
     const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
     return { surfaces, trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };

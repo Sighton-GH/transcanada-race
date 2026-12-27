@@ -78,6 +78,7 @@ export interface PilotGrading {
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
 type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof' | 'sign' | 'sign-metal';
 interface PilotSurfaceLease {
+  pieces?: SurfaceMesh[];
   groundCoordinates?: number;
   tileId: string;
   kind: PilotSurfaceKind | RuntimeSurfaceKind;
@@ -800,14 +801,15 @@ export class WorldStreamingPilot {
             for (const lease of [...leases].sort((a, b) => Number(a.kind === 'terrain') - Number(b.kind === 'terrain'))) {
               const target = rendererRef.current, colliders: PhysicsSurface[] = [], entry: { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void } = { colliders, target };
               ahead.set(lease, entry);
-              const solid = lease.visualOnly ? null : solidPart(lease.mesh, lease.uvs);
-              if (solid) for (const part of surfacePieces(solid)) {
+              const solid = lease.pieces || lease.visualOnly ? null : solidPart(lease.mesh, lease.uvs);
+              for (const part of lease.pieces ?? (solid ? surfacePieces(solid) : [])) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
                 colliders.push(collider); cleanups.push(() => physics.removeSurface(collider));
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 await pace();
               }
+              lease.pieces=undefined;
               if (!target?.stageStreamedSurface) continue;
               if (lease.kind === 'road') roadMarkings ??= await paintHere(target, lease, pace);
               await pace();
@@ -915,7 +917,7 @@ export class WorldStreamingPilot {
           const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;
           const made = await workshop?.prepare(tile.id, context.signal, lines && { interval, lines });
           if (made) {
-            const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
+            const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid, pieces }): PilotSurfaceLease => ({ pieces, tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
               accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
             try { assertActive(signal); assertActive(context.signal); } catch (error) { made.release(); throw error; }
             return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0) + (made.roadMarkings ? markingBytes(made.roadMarkings) : 0), context, undefined, made.roadMarkings, made.release);
