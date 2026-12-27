@@ -7,20 +7,20 @@ import type {LandThingPart} from '../world/land-things';
 import {trials} from '../trials/pack-2';
 export function wallScars(parent:Mesh,part:LandThingPart){
  if(trials.walls==='now'||part.small||part.fine)return;
- let positions=part.positions,indices0:Uint16Array|Uint32Array=part.indices;
+ let wallPositions=part.positions,indices0:Uint16Array|Uint32Array=part.indices;
  let colours=part.colours,normals0=part.normals,coords=part.coords;
  const release=bindWall(part,(x,y,z,nx,nz,d,material)=>{
   const open=trials.walls==='b'&&d>.24;
   if(!part.posts?.length){
-   const result=cutWall(positions,indices0,{x:0,y:0,z:0},{x,y,z,nx,nz,width:open?1.4+d:.2+d,height:open?1.6+d:.16+d*.65,depth:open?0:.38*d},[normals0,colours,coords]);
+   const result=cutWall(wallPositions,indices0,{x:0,y:0,z:0},{x,y,z,nx,nz,width:open?1.4+d:.2+d,height:open?1.6+d:.16+d*.65,depth:open?0:.38*d},[normals0,colours,coords]);
    if(result){
-    positions=result.points;indices0=result.faces;normals0=Int8Array.from(result.extra[0]);colours=Uint8Array.from(result.extra[1]);coords=result.extra[2];
+    wallPositions=result.points;indices0=result.faces;normals0=Int8Array.from(result.extra[0]);colours=Uint8Array.from(result.extra[1]);coords=result.extra[2];
     const engine=parent.getScene().getEngine();
-    parent.setVerticesData('position',positions);
+    parent.setVerticesData('position',wallPositions);
     parent.setVerticesBuffer(new VertexBuffer(engine,normals0,'normal',{size:4,normalized:true,type:VertexBuffer.BYTE}));
     parent.setVerticesBuffer(new VertexBuffer(engine,colours,'thingColour',{size:4,normalized:true,type:VertexBuffer.UNSIGNED_BYTE}));
     parent.setVerticesData('thingCoords',coords,false,4);
-    parent.setIndices(indices0,positions.length/3);
+    parent.setIndices(indices0,wallPositions.length/3);
     if(open)return;
    }
   }

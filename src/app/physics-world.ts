@@ -934,7 +934,7 @@ export class PhysicsWorld {
     for(const stop of this.buildingCleanup.values())stop();
     this.buildingCleanup.clear();clearWalls();
     if (this.disposed) return;
-    this.events.free(); this.world.free(); this.trees.dispose(); this.land.dispose(); this.disposed = true; this.playerBody = null;
+    this.events.free(); this.trees.dispose(); this.land.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
     this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.walls.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
