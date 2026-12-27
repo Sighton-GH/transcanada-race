@@ -1,3 +1,4 @@
+import {walkways} from "./people-paths";
 import type {PostRange} from './roadside-damage';
 /**
  * What is built on the land beyond the first row: the farther buildings of towns and farms, silos and
@@ -51,6 +52,7 @@ export interface LandThings {
   readonly rails: readonly RailPiece[];
   /** Animals that live here, ANIMAL_STRIDE numbers each (src/world/wildlife.ts). */
   readonly animals: Float32Array;
+  readonly walks?: Float32Array;
 }
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
@@ -261,7 +263,7 @@ export function buildThings(input: ThingsInput): LandThings {
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
   input.own?.(out);
-  return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), rails, animals: placeAnimals(input, ground) };
+  return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), rails, walks: walkways(input), animals: placeAnimals(input, ground) };
 }
 
 /** Whether a building's walls stand clear of every road: one that the drawn road runs through is left out. */

@@ -1,3 +1,4 @@
+import {People} from './people';
 import { localClock } from '../world/time-zones';
 import {prepareVerge} from './prepare-verge';
 import {prepareFarTerrain} from './prepare-far-terrain';
@@ -124,6 +125,7 @@ export class GameRenderer {
  private sky:Mesh;private readonly atmosphere:Atmosphere;/** What rivers and lakes mirror (water-picture.ts). */private readonly waterPicture:WaterPicture;private readonly post:PostEffects;private lightSun={x:.4,y:.6,z:.2};/** Unit vector toward the sun in the route frame. */private readonly sunward=new Vector3(.4,.8,.2);private seaTime=0;private observer:ResizeObserver;private supportTruck:SupportTruckVisual;private captureRequested=false;
  private lastLightTime=-Infinity;private litLook:SceneryLook|null=null;private weatherRain=0;
  /** Roadworks and crash scenes; `sceneSignals` tells what the portable signals at one show (src/ai/lane-closures.ts). */
+ private readonly people:People;
  readonly roadScenes:RoadScenesVisual;sceneSignals:((scene:RoadScene)=>{ours:boolean;theirs:boolean})|undefined;private lastSceneTime=0;
  private weather:WeatherVisual;private replayFrame:ReplayFrame|null=null;private visualStates=new Map<string,VehicleState>();
  private physicalStates:ReadonlyMap<string,VehicleState>=new Map();private origin=Vector3.Zero();private reflectionSize=64;
@@ -166,7 +168,7 @@ export class GameRenderer {
   this.adaptive.startAt(this.mobile?MOBILE_AUTO:{startTier:guessTier({graphics:this.autoDevice,...deviceMemory(),pixels:engine.getRenderWidth()*engine.getRenderHeight()}),bestTier:0});this.adaptive.floor=this.autoFloor();
   {const settled=recallAuto(this.autoDevice);if(settled)this.adaptive.resume(settled);}
   this.load=new FrameLoad(this.frameQueue?null:gpuDone(engine),context);const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.waterPicture=new WaterPicture(scene,this.world.root,this.world.waterLevels);this.weather=new WeatherVisual(scene);this.playerDefinition=def;this.carTier=carTier(profile.detail);this.carDetail=this.carDetailWanted=profile.detail;this.playerSimple=!this.carTier;this.carReach=this.carTier===1?.5:1;this.player=createPlayerVisual(scene,def,profile.detail);this.crashEffects=new CrashEffects(scene);this.tunnels=new Tunnels(route);this.nightLights=this.world.lamps;this.windscreen=new WindscreenRain(scene);
-  this.supportTruck=new SupportTruckVisual(scene);this.roadScenes=new RoadScenesVisual(scene,route,this.world.snow);
+  this.supportTruck=new SupportTruckVisual(scene);this.roadScenes=new RoadScenesVisual(scene,route,this.world.snow);this.people=new People(scene,route);
   this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.stopLook=followMouse(canvas,this.look,()=>this.mode==='cockpit'||(this.mode==='chase'?false:null));this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();this.applyFov();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy',freshCanvas?:()=>HTMLCanvasElement):Promise<GameRenderer>{
@@ -374,7 +376,7 @@ export class GameRenderer {
     // Their shadows need a shader of their own, since they are drawn with turning wheels.
     for(const car of cars)this.shadow?.isReady(car.skin.mesh.subMeshes[0]!,false,false);
    }finally{for(const car of cars)car.dispose();helicopter.dispose();}
-   await this.roadScenes.prewarm();
+   await this.roadScenes.prewarm();await this.people.prewarm();
   })();return this.actorCompilation;
  }
  private drawFrame(){
@@ -509,6 +511,17 @@ export class GameRenderer {
   const cars:SceneCar[]=[],add=(id:string,x:number,y:number,z:number,heading:number,speedMps:number)=>{const def=getVehicleDefinition(id);cars.push({x,y,z,heading,speedMps,halfLengthM:def.lengthM/2,halfWidthM:def.widthM/2});};
   add(state.definitionId,state.position.x,state.position.y,state.position.z,state.heading,state.speedMps);
   if(this.replayFrame){for(const v of this.replayFrame.vehicles)if(v.id!=='player')add(v.carId,v.x,v.y,v.z,v.heading,v.speedMps);}else for(const v of this.physicalStates.values())add(v.definitionId,v.position.x,v.position.y,v.position.z,v.heading,v.speedMps);
+  const physicalCount=cars.length;
+  const truck=state.service.truck;
+  if(truck)cars.push({x:truck.x,y:truck.y,z:truck.z,heading:truck.heading,speedMps:truck.speedMps,halfLengthM:7,halfWidthM:1.6});
+  if(!this.replayFrame)for(const [id,visual] of this.npc){
+   if(this.physicalStates.has(id)||!visual.root.isEnabled())continue;
+   const p=visual.root.position;
+   cars.push({x:p.x+this.origin.x,y:p.y+this.origin.y,z:p.z+this.origin.z,heading:0,speedMps:0,halfLengthM:12,halfWidthM:2});
+  }
+  const season=sceneryLook(campaign),sky=drawnWeather(campaign);
+  this.people.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');
+  cars.length=physicalCount;
   this.roadScenes.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt:dt>0&&dt<=.25?dt:0,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars,...(this.replayFrame?{}:{signals:this.sceneSignals})},this.shadow,this.warming);
  }
  private tailShare(){const picture=this.scene.imageProcessingConfiguration;return tailShare(picture.exposure,picture.applyByPostProcess);}

@@ -160,6 +160,7 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
     for (const part of lease.mesh.cards ?? []) movePositions(part.positions, d);
     for (const part of lease.mesh.things?.parts ?? []) { movePositions(part.positions, d); turnNormals(part.normals); }
     for (const line of lease.mesh.things?.rails ?? []) movePositions(line.points, d);
+    if (lease.mesh.things?.walks) movePositions(lease.mesh.things.walks,d);
     if (lease.mesh.things) { moveLamps(lease.mesh.things.lamps, d); moveAnimals(lease.mesh.things.animals, d); }
     for (const part of lease.mesh.facades ?? []) if (!moved.has(part.positions)) { movePositions(part.positions, d); turnNormals(part.normals); }
     const overlays = lease.mesh.overlays;
@@ -260,6 +261,7 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
       for (const part of things.parts) bend(part.positions, a);
       for (const line of things.rails) bend(line.points, a);
       bend(things.lamps, a, 4);
+      if(things.walks) bend(things.walks,a);
       if (!done.has(things.animals)) { done.add(things.animals); for (let i = 0; i < things.animals.length; i += ANIMAL_STRIDE) bend(things.animals.subarray(i + 2, i + ANIMAL_STRIDE), a); }
     }
     { const to = (x: number, y: number, z: number) => { const d = offsetAt(x, z); return d ? { x: x + d.x, y: y + d.y, z: z + d.z } : { x, y, z }; }, { forest, verge, solids } = lease.mesh;
