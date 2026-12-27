@@ -868,7 +868,7 @@ export class PhysicsWorld {
             if(this.buildingCleanup.has(touched)&&deltaV>1.5&&Math.abs(axis.y)<.32)
               this.wallHits.push({p,n:axis,dv:deltaV,material:cladding(this.skins.get(touched)!.parts,this.skins.get(touched)!.anchor,p,axis)});
           }
-          const material=Math.min(1.4,.65+touched.friction());
+          const material=target?.body?Math.min(1.3,.65+target.body.mass()/(actor.body.mass()+target.body.mass())):this.skins.has(touched)?1.17:this.trees.trunkOf(other)||this.land.treeOf(other)?1.05:Math.min(1.4,.65+touched.friction());
           if(trials.contact==='a')shell.setFriction(material*(.025+.25*incidence(normal,slide)));
           if(trials.contact==='c'&&depth>0){
             const closing=-dot(sub(actor.body.velocityAtPoint(point),touched.parent()?.velocityAtPoint(point)??{x:0,y:0,z:0}),axis);
