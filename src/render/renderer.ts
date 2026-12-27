@@ -434,7 +434,9 @@ export class GameRenderer {
    // The eye takes in the road ahead: its own headlights at night, the lamps in a tunnel.
    const onGround=outside*bore.open*(1+1.7*this.whiteness)+bore.lamps+this.brightness.headlights*.05,wanted=eyeExposure(onGround),dt=campaign.elapsedS-this.lastExposureS;this.lastExposureS=campaign.elapsedS;
    setExposure(this.scene.imageProcessingConfiguration,this.eye.step(wanted,dt<0||campaign.paused?99:dt));
-   if(leapt&&this.warming&&this.scene.environmentTexture)this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));else this.refreshEnvironment(false);}
+   // A frame drawn between restoring a drive and preparing it takes the leap first, and only a slice of the new sky: preparing owes the rest.
+   if(leapt)this.skyOwed=true;
+   if(this.skyOwed&&this.warming&&this.scene.environmentTexture){this.skyOwed=false;this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));}else this.refreshEnvironment(false);}
   this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
   const beam=this.brightness.headlights,tail=this.tailShare();
   player.setLights?.({...lightsOf(state,beam,this.seaTime),tail});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming);
@@ -502,6 +504,7 @@ export class GameRenderer {
   this.light.setLamps(this.nightLights.update({eye,origin:this.origin,headlights:this.brightness.headlights,tail:this.tailShare(),street:this.brightness.street,daylight:this.daylight*this.shelter,cars,beam,works:this.roadScenes.lamps(),detail,fromInside:this.mode==='cockpit'}));this.light.upload();
  }
  private dropNpc(id:string,visual:ActorVisual){this.npcDetail.get(id)?.stopCasting(this.shadow);this.npcDetail.delete(id);visual.dispose();this.npc.delete(id);}
+ /** The time of day leapt and the reflections have not been worked out whole since. */private skyOwed=false;
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
  render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}

@@ -273,6 +273,20 @@ it('takes one sky slice on a live frame after the lighting clock is invalidated'
  expect(sky.environment).toHaveBeenCalledWith(64,false);
 });
 
+it('has the whole new sky in the reflections before a restored drive is shown, also when a frame was drawn in between',async()=>{
+ vi.useFakeTimers();
+ try{
+  const h=fixture(),sky=Reflect.get(h.renderer,'atmosphere');Reflect.set(h.renderer,'reflectionSize',128);
+  h.scene.environmentTexture=new BaseTexture(h.scene);
+  // Day in the menu, then a drive at night.
+  h.renderer.update(h.state,h.campaign,1/60);expect(h.renderer.render(16)).toBe(true);
+  h.campaign.worldUtcMs+=12*3600e3;h.renderer.update(h.state,h.campaign,0);expect(h.renderer.render(16)).toBe(true);
+  expect(sky.leapEnvironment).not.toHaveBeenCalled();
+  h.renderer.update(h.state,h.campaign,0);const ready=h.renderer.warmup();await vi.runAllTimersAsync();await ready;
+  expect(sky.leapEnvironment).toHaveBeenCalledOnce();expect(sky.leapEnvironment).toHaveBeenCalledWith(64);
+ }finally{vi.useRealTimers();}
+});
+
 it.each(['chase','cockpit'] as const)('keeps a live %s drag through idle crash updates and cancels it on impact', mode=>{
  const h=fixture(),look=Reflect.get(h.renderer,'look') as MouseLook,crash=new CrashSequence();
  crash.setReducedMotion(true);
