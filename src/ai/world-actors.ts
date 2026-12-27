@@ -70,6 +70,8 @@ export interface WorldActorsState {
   ground: WorldGroundActor[]; helicopter: HelicopterState | null;
   retired: number; rejectedSpawns: number; history: WorldActorHistory[];
   /** Where the police last had the player, kept while units are called. */
+  strip?:Strip;
+  nextStripS?:number;
   contact?: PoliceContact;
   /** Whether units were called on the last tick; the first call after a quiet spell takes time to be answered. */
   called?: boolean;
@@ -363,6 +365,23 @@ export class WorldActorManager {
     // While somebody has eyes on the player the position is current; afterwards it is the last one carried forward.
     const player:Quarry=estimate&&!estimate.fresh?{id:'player',progressM:clamp(estimate.progressM,0,this.route.length),lateralM:estimate.lateralM,speedMps:estimate.speedMps,inSight:false}
       :{id:'player',progressM:projection.chainage,lateralM:projection.lateral,speedMps:Math.max(0,body.speedMps),inSight:true};
+    if(trials.police!=='now'){
+      if(!called||state.strip&&state.elapsedS>state.strip.expires)delete state.strip;
+      if(called&&!state.strip&&player.inSight&&campaign.pursuit.heat>=80&&
+        campaign.pursuit.difficulty!=='relaxed'&&state.elapsedS>=(state.nextStripS??0)){
+        state.nextStripS=state.elapsedS+4;
+        const station=player.progressM+this.options.spawnRadiusM;
+        if(station<context.routeMetadata.availableLengthM-50&&!this.route.twoWayAt(station)&&!context.routeMetadata.laneClosures?.covers(station,200)){
+          const road=this.route.sample(station),lanes=carriagewayLayout(road.width).laneCentresM,offset=lanes[0]!;
+          if(lanes.length>=2&&distance(road,body.position)>this.options.visibleRadiusM+100){
+            state.strip={station,offset,heading:road.heading,x:road.x+offset*Math.cos(road.heading),
+              z:road.z-offset*Math.sin(road.heading),y:road.y+ROAD_SURFACE_RISE_M+levelBeside(this.route,station,offset,road.heading,road.width,1),
+              expires:state.elapsedS+65};
+            state.nextStripS=state.elapsedS+90;
+          }
+        }
+      }
+    }
     const roles=assignRoles(state.ground.filter(actor=>actor.kind==='police'&&actor.status==='responding'&&actor.direction>0&&actor.quarryId===undefined&&!actor.vehicle.destroyed).map(actor=>({id:actor.id,gapM:player.progressM-actor.progressM,rider:actor.model==='police-motorcycle'})),player.inSight&&campaign.pursuit.difficulty!=='relaxed'&&campaign.pursuit.heat>=50,player.inSight&&campaign.pursuit.difficulty==='relentless'&&(this.airGuidance||campaign.pursuit.heat>=75));
     const sirens=state.ground.filter(actor=>actor.kind==='police'&&actor.emergencyLights&&actor.status==='responding'&&this.coordinator.states.has(actor.id));
     // Other road users as the route followers see them, for civilians deciding whether a lane is clear.
@@ -497,6 +516,17 @@ export class WorldActorManager {
         // There is no way round the queue in the one open lane: a siren comes up behind it at a pace it can lose in time.
         const queue=racing&&actor.direction>0?closures.queueMps(actor.progressM,speed,actor.id,snapshot,'police'):Infinity;
         actor.targetSpeedMps=Math.min(actor.targetSpeedMps,easy,queue,closures.limitMps(actor.progressM,actor.direction,racing?'police':'civilian'));
+      }
+    }
+    if(trials.police!=='now'&&state.strip){
+      const trap=state.strip;
+      for(const a of state.ground){
+        const ahead=trap.station-a.progressM;
+        if(a.direction<0||ahead<0||ahead>210||Math.abs(a.laneOffsetM-trap.offset)>2||a.status==='disabled')continue;
+        const next=carriagewayLayout(this.route.sample(a.progressM).width).laneCentresM[1];
+        if(next!==undefined&&!snapshot.some(o=>o.id!==a.id&&Math.abs(o.progressM-a.progressM)<28&&Math.abs(o.laneOffsetM-next)<2.3))
+          a.laneOffsetM=easeLateral(a.laneOffsetM,next,a.vehicle.speedMps,VEHICLE_FIXED_DT);
+        else a.targetSpeedMps=Math.min(a.targetSpeedMps,Math.sqrt(Math.max(0,ahead-5)*7));
       }
     }
     this.takeOver(campaign,state,context,false);
@@ -775,6 +805,15 @@ export class WorldActorManager {
       if (actor.kind === 'civilian') retireTrafficAgent(campaign.traffic, actor.id);
     }
     const obstacles=this.obstacleSnapshot(campaign,context);this.playerPlace={progressM:obstacles[0]!.progressM,lateralM:obstacles[0]!.laneOffsetM};
+    if(trials.police!=='now'&&state.strip&&this.beforeM<=state.strip.station&&this.playerPlace.progressM>=state.strip.station){
+      const v=this.coordinator.physics.state,w=v.damage.wheels;
+      if(Math.abs(v.position.y-state.strip.y)<3){
+        const mask=stripMask(this.playerPlace.lateralM-state.strip.offset,getVehicleDefinition(v.definitionId).trackM);
+        if(mask&1)w.frontLeft=w.rearLeft=1;
+        if(mask&2)w.frontRight=w.rearRight=1;
+      }
+      delete state.strip;
+    }
     for(const actor of this.registered.values()) {
       const previous=this.previousProgress.get(actor.id)??actor.progressM;
       const unseen=!this.coordinator.states.has(actor.id);
@@ -1029,6 +1068,11 @@ export function validateWorldActors(value: unknown): asserts value is WorldActor
   if(value.called!==undefined&&typeof value.called!=='boolean')throw new Error('Invalid police call state');
   if(value.contact!==undefined){const contact=value.contact;if(!object(contact)||!number(contact.progressM)||!number(contact.lateralM,-1e6,1e6)||!number(contact.speedMps,0,500)||!number(contact.ageS))throw new Error('Invalid police contact');}
   const ids=new Set<string>();
+  if(value.strip!==undefined){
+    const s=value.strip;
+    if(!object(s)||!vector(s)||!number(s.station)||!number(s.offset,-40,40)||!number(s.heading,-7,7)||!number(s.expires))throw new Error('Invalid strip');
+  }
+  if(value.nextStripS!==undefined&&!number(value.nextStripS))throw new Error('Invalid strip timer');
   for(const actor of value.ground){
     if(!object(actor)||!id(actor.id)||ids.has(actor.id)||!['civilian','police'].includes(actor.kind as string)||!Object.hasOwn(MODEL_IDS,String(actor.model)))throw new Error('Invalid persistent ground actor identity');
     ids.add(actor.id);
