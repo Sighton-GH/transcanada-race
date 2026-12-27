@@ -1,6 +1,6 @@
 import {pruneRoads} from '../world/road-cache';
 import {settleVerges} from '../world/verge-clearance';
-import {roadsidePosts,signPosts} from '../world/roadside-damage';
+import {hangWires,roadsidePosts,signPosts} from '../world/roadside-damage';
 import { fillTileForest } from '../render/look/forest-fill';
 import { vergeStrips } from '../render/look/verge-strips';
 import { NationalStreamingCoordinator } from '../world/national-streaming';
@@ -50,6 +50,7 @@ import { LandUseMap, type LandUse } from '../world/land-use';
 import { levelStationGround } from '../world/station-ground';
 import { ferryBasin } from '../world/ferry-terminal';
 import { edgeAprons } from '../world/edge-aprons';
+import { LineBook, type LineSheet } from '../world/land-wires';
 import { boundsAlong, stopOpenings, LAND_REACH_M, growLand, terraceBuildings, growWoods, lowerWater, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
@@ -745,6 +746,8 @@ export class WorldStreamingPilot {
       const committedSurfaces: PilotSurfaceLease[] = [];
       /** Ground of the tiles prepared so far and not yet released, for the tiles beside them. */
       const groundOfTiles = new Map<string, GroundNeighbour>();
+      /** The power lines of the same tiles: a line goes on from one into the next. */
+      const lineBook = new LineBook();
       const committedTileIds = new Set<string>();
       const counts: InstallationCounts = { peakInstalledTiles: 0 };
       const meshOrigins = new Map<string, Geodetic>();
@@ -754,8 +757,9 @@ export class WorldStreamingPilot {
       const sectionRoadside = new Map((sections ?? []).map(section => [section, roadsideFor(section.route, section.fetch)] as const));
       const sectionLand = new Map((sections ?? []).map(section => [section, new LandUseMap(new LandCells(section.route.id, stallLimited(section.fetch, SCENERY_WAIT_MS)))] as const));
       let workshop: TileWorkshop | null = null;
-      const releaseGround = (id:string, ground: GroundNeighbour | undefined) => () => {
+      const releaseGround = (id:string, ground: GroundNeighbour | undefined, lineSheet: LineSheet | undefined) => () => {
         if (ground && groundOfTiles.get(id) === ground) groundOfTiles.delete(id);
+        lineBook.close(id, lineSheet);
         workshop?.leave(id);
       };
       /** The last step of an installation: everything a prepared tile puts into the world, held back until its commit. */
@@ -863,6 +867,7 @@ export class WorldStreamingPilot {
             // Fakes in tests may stand in for the physics world without trees.
             const treeField = (physics as Partial<PhysicsWorld>).trees;
             const posts:SolidTrunk[]=leases.flatMap(l=>l.mesh.things?roadsidePosts(l.mesh.things,l.anchor):[]);
+            for(const l of leases)if(l.mesh.things)cleanups.push(hangWires(l.mesh.things));
             const faces=leases.find(l=>l.kind==='sign'), metal=leases.find(l=>l.kind==='sign-metal');
             if(faces && metal?.mesh.signFrames)posts.push(...signPosts(faces.mesh.positions,metal.mesh.positions,metal.mesh.signFrames,metal.anchor));
             if (treeField && (trunks.length||posts.length)) {
@@ -1008,7 +1013,7 @@ export class WorldStreamingPilot {
             if (ground && use) {
               const woods = growWoods(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins);
               ground.mesh = { ...ground.mesh, trees: [...(ground.mesh.trees ?? []), ...woods] };
-              growLand(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins);
+              growLand(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins, { book: lineBook, sheet: lineBook.open(tile.id, ownRoute.id) });
             }
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).
@@ -1091,7 +1096,7 @@ export class WorldStreamingPilot {
           }
           workshop?.stand(tile.id);
           return stageTile(tile, descriptor, leases, trunks, residentBytes, context, railPartitions, roadMarkings,
-            releaseGround(tile.id, madeGround));
+            releaseGround(tile.id, madeGround, lineBook.sheet(tile.id)));
         },
       };
       if (adopt) {

@@ -2,7 +2,7 @@ import { roadsideMemorials } from './land-notices';
 import { frontage, homeStyle } from './land-homes';
 import { landmarkRoofs } from './land-landmarks';
 import { roadsideStops } from './land-stops';
-import type {PostRange} from './roadside-damage';
+import type {PostRange, WireRange} from './roadside-damage';
 /**
  * What is built on the land beyond the first row: the farther buildings of towns and farms, silos and
  * tanks, power lines, street lamps, parked cars, bales and railway track. Built in the tile worker as
@@ -14,7 +14,7 @@ import type { Vec3 } from './geodesy';
 import { LAND, STREETS, THINGS, type Region } from './land-classes';
 import { landHash as hash, LAND_STEP_M, type OpenCell } from './land-map';
 import type { LandUse } from './land-use';
-import { DISTRIBUTION_KV, poleLines, powerLine, walk, type HighwayPole } from './land-wires';
+import { buildLines, walk, type HighwayPole, type LineBook, type LineSheet } from './land-wires';
 import type { Clearing, LowWire, RailDeck } from './clear-of-pavement';
 import { barriers, roadFences, type RoadFencePoint } from './land-barriers';
 import { layStreetBridges } from './land-bridges';
@@ -26,9 +26,16 @@ import { CAR_REACH_M } from './solid-land';
 /** What the material draws on a face. */
 export const FACE = { plain: 0, /** Windows of a house. */ house: 1, /** A shop or a shed: few windows, a door. */ works: 2, /** Flats and offices: rows of windows. */ flats: 3, /** The light of a street lamp. */ lamp: 4, glass: 5, /** A line drawn at least a pixel wide: wires and poles. */ line: 6, /** Rails and sleepers, across and along. */ track: 7, /** Pressed steel with upright ribs, streaked by weather: containers, freight cars, sheds. */ ribbed: 8 } as const;
 
+/** The parts of ThingBuilder.lineParts: poles, their wires, and the same of what is seen from afar. */
+export const LINE_PARTS: ReadonlySet<string> = new Set(['p', 'pf', 'y', 'yf']);
+/** Which wires fade out before the poles that hold them do: those of wooden poles, and those of tall poles and pylons. Any other line stays. */
+export const FADES = { none: 0, pole: 1, tall: 2 } as const;
+
 /** One part of a tile, ready for the graphics card. */
 export interface LandThingPart {
   readonly posts?:PostRange[];
+  /** Wires that go with the poles that hold them. */
+  readonly wires?: WireRange[];
   readonly key: string;
   /** Large things show to the end of the ground, small ones (cars, bales, lamps) only nearer. */
   readonly small: boolean;
@@ -59,7 +66,7 @@ export interface LandThings {
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
 /** `indices` is the list that faces go into now: `firm` or `loose`. */
-interface Growing { posts?: PostRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
+interface Growing { posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
 const growing = (): Growing => { const loose: number[] = []; return { positions: [], normals: [], colours: [], coords: [], firm: [], loose, indices: loose }; };
 
 type Corner3 = readonly [number, number, number];
@@ -75,12 +82,17 @@ export class ThingBuilder {
     this.at = this.part(small ? 's' : 'l', x, z, small ? SMALL_PART_M : LARGE_PART_M); this.fine = this.part(small ? 'sf' : 'lf', x, z, FINE_PART_M);
     for (const part of [this.at, this.fine]) part.indices = firm ? part.firm : part.loose;
   }
+  /** Poles and their wires: one part of each for the whole tile, so that they show and go together (src/render/land-things.ts). `tall` for what is seen from afar. */
+  lineParts(tall: boolean, firm: boolean): void {
+    this.at = this.part(tall ? 'y' : 'p', 0, 0, Infinity); this.fine = this.part(tall ? 'yf' : 'pf', 0, 0, Infinity);
+    for (const part of [this.at, this.fine]) part.indices = firm ? part.firm : part.loose;
+  }
   private readonly solids: number[] = [];
   /** What a car runs into: a post of a radius (`halfLong` 0) or a box along `angle`, from `down` under the ground to `up` above it. */
   solid(x: number, y: number, z: number, halfLong: number, halfWide: number, up: number, down = 1, angle = 0): void { this.solids.push(x, y, z, halfLong, halfWide, up, down, angle); }
   get standing(): Float32Array { return Float32Array.from(this.solids); }
   private part(kind: string, x: number, z: number, size: number): Growing {
-    const key = `${kind}${Math.floor(x / size)},${Math.floor(z / size)}`; let part = this.parts.get(key);
+    const key = size === Infinity ? kind : `${kind}${Math.floor(x / size)},${Math.floor(z / size)}`; let part = this.parts.get(key);
     if (!part) this.parts.set(key, part = growing()); return part;
   }
   vertex(x: number, y: number, z: number, nx: number, ny: number, nz: number, rgb: Rgb, face: number, u = 0, v = 0, seed = 0, size = 0): number {
@@ -129,22 +141,32 @@ export class ThingBuilder {
     }
   }
   /** A line from a to b, drawn as wide as it is or a little under a pixel, whichever is more. Fine ones then fade by as much as they were widened. */
-  line(a: Vec3, b: Vec3, half: number, rgb: Rgb, fine = false): void {
+  line(a: Vec3, b: Vec3, half: number, rgb: Rgb, fine = false, fades = 0): void {
     const solid = this.at; if (fine) this.at = this.fine;
     const n = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) || 1, dx = (b.x - a.x) / n, dy = (b.y - a.y) / n, dz = (b.z - a.z) / n;
-    const p = this.vertex(a.x, a.y, a.z, dx, dy, dz, rgb, FACE.line, -1, half); this.vertex(a.x, a.y, a.z, dx, dy, dz, rgb, FACE.line, 1, half); this.vertex(b.x, b.y, b.z, dx, dy, dz, rgb, FACE.line, 1, half); this.vertex(b.x, b.y, b.z, dx, dy, dz, rgb, FACE.line, -1, half);
+    const p = this.vertex(a.x, a.y, a.z, dx, dy, dz, rgb, FACE.line, -1, half, fades); this.vertex(a.x, a.y, a.z, dx, dy, dz, rgb, FACE.line, 1, half, fades); this.vertex(b.x, b.y, b.z, dx, dy, dz, rgb, FACE.line, 1, half, fades); this.vertex(b.x, b.y, b.z, dx, dy, dz, rgb, FACE.line, -1, half, fades);
     this.at.indices.push(p, p + 1, p + 2, p, p + 2, p + 3); this.at = solid;
   }
   strip(rows: readonly (readonly [readonly [number, number, number], readonly [number, number, number]])[], rgb: Rgb, kind: number, us: readonly [number, number], along: readonly number[]): void {
     let last = -1;
     rows.forEach(([l, r], k) => { const n = this.vertex(l[0], l[1], l[2], 0, 1, 0, rgb, kind, us[0], along[k]!); this.vertex(r[0], r[1], r[2], 0, 1, 0, rgb, kind, us[1], along[k]!); if (last >= 0) this.at.indices.push(last, n, last + 1, last + 1, n, n + 1); last = n; });
   }
+  /** Goes before the names of the poles, for the plans of two sections may use the same ones. */
+  named = '';
+  /** One wire hanging `sag` in the middle, tied to the poles at its ends. It fades out before they do (`FADES`). */
+  wire(a: Vec3, b: Vec3, sag: number, steps: number, half: number, rgb: Rgb, ties: Pick<WireRange, 'from' | 'to' | 'fromUp' | 'toUp'>, fades: number): void {
+    const start = this.fine.positions.length; let from = a;
+    for (let i = 1; i <= steps; i++) { const t = i / steps, to = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t - 4 * sag * t * (1 - t), z: a.z + (b.z - a.z) * t }; this.line(from, to, half, rgb, true, fades); from = to; }
+    if (ties.from || ties.to) (this.fine.wires ??= []).push({ ...ties, from: ties.from && this.named + ties.from, to: ties.to && this.named + ties.to, start, end: this.fine.positions.length });
+  }
+  /** What is drawn until the end is called is one wooden pole that a car can knock over. Its first line is its trunk. */
+  pole(id: string): () => void { const part = this.at, start = part.positions.length; return () => { (part.posts ??= []).push({ start, end: part.positions.length, pole: this.named + id }); }; }
   post(lamp?:number,board=false){
     const part=lamp===undefined&&!board?this.fine:this.at,start=part.positions.length;
     return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp,board});};
   }
   finish(): LandThingPart[] {
-    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, posts: p.posts, firm: p.firm.length, small: key.startsWith('s'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
+    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
   }
 }
 
@@ -168,6 +190,12 @@ export interface ThingsInput {
   railDeck: RailDeck;
   /** In the way of a building, a fuel station or a bridge. */
   built(x: number, z: number): boolean;
+  /** The same questions asked of the whole road, not of the stretch beside this tile: two tiles that share a line get one answer. */
+  plan?: { beyondVerge(x: number, z: number): number; clearing: Clearing; lowWire: LowWire };
+  /** What the tiles beside this one stand and hang of the lines that cross into it. */
+  lines?: { readonly book: LineBook; readonly sheet: LineSheet };
+  /** On the land of the next section of the race road, which plans and draws its own. */
+  past?: ((x: number, z: number) => boolean) | undefined;
   /** Places of the highway's own lamps: x and z in plan, and the way to the road. */
   highwayLamps: readonly { x: number; z: number; toRoadX: number; toRoadZ: number }[];
   /** Poles of the lines that follow the highway, in order; the first and last may belong to the tiles beside this one. */
@@ -188,8 +216,6 @@ const SMALL_REACH_M = 330;
 export const STREET_LAMP_STEP_M = 48;
 /** A lamp in the way moves at most this far, off a ramp of two lanes and its shoulders. */
 const LAMP_REACH_M = 13;
-/** Half the width of a large pylon at its foot, with room beside it. */
-const PYLON_FOOT_M = 7, PYLON_REACH_M = 40;
 
 export function buildThings(input: ThingsInput): LandThings {
   const { cells, use, sampler, anchor, bounds } = input, out = new ThingBuilder(), lamps: number[] = [], mappedLamps: number[] = [], rails: RailPiece[] = [];
@@ -252,19 +278,12 @@ export function buildThings(input: ThingsInput): LandThings {
       else if (kind === THINGS.waterTower) { out.drum(X, y, Z, post(1.6), 22, STEEL, STEEL, 0, 8, foot); out.drum(X, y + 22, Z, 6, 8, [206, 214, 218], [190, 198, 202], 3, 14, 0); } else if (kind === THINGS.chimney) out.drum(X, y, Z, post(Math.max(1, size / 2 || 1.6)), high || 38, [168, 158, 148], [120, 112, 104], .2, 9, foot);
       else if (kind === THINGS.mast) { const top = high || 34 + 26 * seed; post(.95); for (const [a, b] of [[0, 1], [.87, -.5], [-.87, -.5]] as const) out.line({ x: X + a * 1.1, y, z: Z + b * 1.1 }, { x: X + a * .3, y: y + top, z: Z + b * .3 }, .06, seed < .4 ? [168, 60, 52] : POLE); out.box(X, y + top - 4, Z, 1.6, 1.6, 2.4, 0, [206, 206, 204], [206, 206, 204], FACE.plain, 0, 0, 0); }
     }
-    // ---- Power lines --------------------------------------------------------------------------
-    for (const [kilovolts, flat] of cell.data.power) {
-      if (kilovolts < DISTRIBUTION_KV) continue; // wooden poles: poleLines
-      const points: { x: number; z: number; y: number | undefined }[] = []; let a = 0, b = 0;
-      for (let k = 0; k < flat.length; k += 2) { a += flat[k]!; b += flat[k + 1]!; const x = ox + a * LAND_STEP_M, z = oz + b * LAND_STEP_M, at = kilovolts >= 110 ? input.clearing(x, z, PYLON_REACH_M, PYLON_FOOT_M) ?? { x, z } : input.clearing(x, z, 10) ?? { x, z }; points.push({ ...at, y: ground(at.x, at.z) }); }
-      powerLine(out, points, kilovolts, anchor, ground, (x, z) => x >= ox && x < ox + 4096 && z >= oz && z < oz + 4096 && input.beyondVerge(x, z) > 3, input.lowWire);
-    }
   }
   fillStreets(input, out, ground, slope, pick);
   // Where the map gives the highway's lamps, the game adds none of its own between them.
   for (const { x, z, toRoadX, toRoadZ } of input.highwayLamps) { let given = false; for (let k = 0; k < mappedLamps.length && !given; k += 2) given = Math.hypot(mappedLamps[k]! - x, mappedLamps[k + 1]! - z) < 75; if (given) continue; const y = ground(x, z); if (y !== undefined && !input.built(x, z)) beside(x, y, z, 12, (px, py, pz) => { lamp(px, py, pz, 12, toRoadX, toRoadZ, 2.6, true); }); }
   streetLamps(input, ground, (x, y, z, high, tx, tz) => { beside(x, y, z, high, (px, py, pz) => { lamp(px, py, pz, high, tx, tz, 1.8, false); }); });
-  poleLines(input, out, ground);
+  buildLines(input, out, ground);
   barriers(input, out, ground); roadFences(input, out, ground);
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);

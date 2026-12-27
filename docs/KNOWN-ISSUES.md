@@ -184,6 +184,7 @@ Known limits:
 Drawn in software only (STATUS.md, 23 December). To check by hand: frame rate at each graphics level, a long drive on Ultra (memory), WebGPU, and wires and fences in motion. Known limits:
 
 - which side of the two-lane road the wooden poles follow is a guess, apart from four stretches (SURROUNDINGS.md);
+- where two sections of the road meet, a street's line ends on both sides, with guys; three lines on pylons, 700 m and more from the road, miss the span over that border;
 - the map is thinner in the mountains, so some farms and sheds are missing there;
 - the crop of a field is a guess by region unless the map names it;
 - trains and animals are pictures: a car passes through them, and trains do not stop at level crossings;
