@@ -11,6 +11,7 @@ export function tippedHeight(h:number,z:number,angle:number){
  return Math.abs(Math.cos(angle))*h+Math.abs(Math.sin(angle))*z;
 }
 // Layout objects can be replaced on section eviction. Keep stable keys per physics session.
+const motions=new WeakMap<PhysicsWorld,Map<string,{velocity:Vec3;spin:Vec3}>>();
 const saved=new WeakMap<PhysicsWorld,Map<string,NonNullable<ReturnType<typeof displaced.get>>>>();
 export const MAX_MOVING = 24;
 /** How far a woken prop's box goes on below the road. */
@@ -45,6 +46,13 @@ export class SceneBody {
       this.angle+=old.yaw;this.tip=old.tip??0;this.crush=old.crush;
     }
     this.park();
+    const motion=motions.get(physics)?.get(this.key);
+    if(old&&motion){
+      this.wake();
+      this.body?.setLinvel(motion.velocity,true);
+      this.body?.setAngvel(motion.spin,true);
+      motions.get(physics)?.delete(this.key);
+    }
   }
   private get free(){
     return trials.props!=='now';
@@ -198,6 +206,13 @@ export class SceneBody {
       speedMps:0,widthM:2*(this.half.x*c+this.half.z*s),lengthM:2*(this.half.x*s+this.half.z*c),standOffM:3});
   }
   dispose() {
+    if(this.free&&this.body&&!this.body.isSleeping()){
+      // Capture the last solver pose even if streaming runs before step().
+      this.step(true);
+      let records=motions.get(this.physics);
+      if(!records)motions.set(this.physics,records=new Map());
+      records.set(this.key,{velocity:this.body.linvel(),spin:this.body.angvel()});
+    }
     if (this.fixed) this.physics.removeFixture(this.fixed);
     if (this.body) this.removeBody(this.body);
     if(trials.props==='now')displaced.delete(this.item);
