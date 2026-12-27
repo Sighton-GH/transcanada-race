@@ -414,6 +414,71 @@ describe('cockpit planar mirrors', () => {
     mirrors.dispose();
   });
 
+  it('G16 shares eligibility for two panes, but checks each crop and refreshes standalone renders', () => {
+    const scene = fixture(), root = new TransformNode('player', scene);
+    const camera = new FreeCamera('driver', Vector3.Zero(), scene);
+    scene.activeCamera = camera;
+    const panes = [-.15, .15].map((x, index) => {
+      const pane = makeMirror(scene, root, 'pane-' + index);
+      pane.mesh.position.set(x, 0, 1);
+      return pane;
+    });
+    const far = MeshBuilder.CreateBox('far-layer', { size: 10 }, scene);
+    far.layerMask = 0x20000000;
+    far.position.z = -20;
+    const range = MeshBuilder.CreateBox('small-detail', { size: 10 }, scene);
+    range.layerMask = far.layerMask;
+    range.position.z = -20;
+    range.addLODLevel(10, null);
+    range.freezeWorldMatrix();
+    const occluder = MeshBuilder.CreateBox('land-depth', { size: 10 }, scene);
+    occluder.metadata = { farOccluder: true };
+    const mirrors = new CockpitMirrors(scene, panes.map(pane => pane.surface), root);
+    const enabled = vi.spyOn(far, 'isEnabled'), clipped = vi.spyOn(far, 'isInFrustum');
+    const cropped = vi.spyOn(range, 'isInFrustum');
+    const passes: boolean[] = [];
+    let checked = 0, frusta = 0, ranged = 0;
+    const textures = panes.map(({ material }) => {
+      const texture = material.reflectionTexture as MirrorTexture;
+      const select = texture.getCustomRenderList!;
+      texture.getCustomRenderList = (...args) => {
+        enabled.mockClear(); clipped.mockClear(); cropped.mockClear();
+        const list = select(...args)!;
+        checked += enabled.mock.calls.length;
+        frusta += clipped.mock.calls.length;
+        ranged += cropped.mock.calls.length;
+        passes.push(list.includes(far));
+        return list;
+      };
+      return texture;
+    });
+    mirrors.update(camera.position, 128);
+    scene.render();
+    expect(passes).toEqual([true, true]);
+    expect(checked).toBe(1);
+    expect(frusta).toBe(2);
+    expect(ranged).toBe(0);
+    expect(textures[0]!.renderList).not.toContain(occluder);
+    far.position.x = 200;
+    textures[0]!.render();
+    far.position.x = 0;
+    textures[0]!.render();
+    expect(passes.slice(-2)).toEqual([false, true]);
+    mirrors.dispose();
+  });
+
+  it('leaves out a shape that only casts a shadow, as the trees have one: in the mirror it stood as a white tree', () => {
+    const scene = fixture(), root = new TransformNode('player', scene), camera = new FreeCamera('driver', Vector3.Zero(), scene);
+    scene.activeCamera = camera;
+    const pane = makeMirror(scene, root, 'pane'), tree = MeshBuilder.CreateBox('tree', { size: 10 }, scene), caster = MeshBuilder.CreateBox('forest-shadows', { size: 10 }, scene);
+    pane.mesh.position.z = 1; tree.position.z = caster.position.z = -20; caster.visibility = 0;
+    const mirrors = new CockpitMirrors(scene, [pane.surface], root), texture = pane.material.reflectionTexture as MirrorTexture, select = texture.getCustomRenderList!;
+    let drawn: readonly unknown[] = []; texture.getCustomRenderList = (...args) => drawn = [...select(...args)!];
+    mirrors.update(camera.position, 128); scene.render();
+    expect(drawn).toContain(tree); expect(drawn).not.toContain(caster);
+    mirrors.dispose();
+  });
+
   it('keeps nearby lights and distant silhouettes while rejecting subpixel roadside detail', () => {
     const scene = fixture(), root = new TransformNode('player', scene);
     const camera = new FreeCamera('driver', Vector3.Zero(), scene);

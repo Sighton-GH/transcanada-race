@@ -31,10 +31,11 @@ export interface ActorVisual extends Pick<CarVisual,'root'|'meshes'|'wheels'|'up
 
 /** What a run of vertices moves with: the car itself (0) or one of its nodes (1 and up). */
 interface Node{name:string;parent:number;position:Vector3;}
-interface Part{name:string;column:number;node:number;start:number;count:number;/** 0 lamps, 1 always drawn, 2 trim, 3 small. */size:0|1|2|3;indices:Uint32Array;
+type Indices=Uint16Array|Uint32Array;
+interface Part{name:string;column:number;node:number;start:number;count:number;/** 0 lamps, 1 always drawn, 2 trim, 3 small. */size:0|1|2|3;indices:Indices;
  /** Drawn only from some way off: 1 solid dark glass in place of the see-through glass and who sits behind it, 2 the whole vehicle in simpler shapes. */far:0|1|2;/** Body stripes are drawn only on cars that have them. */stripe:boolean;/** The driver, whom the driver's own eyes do not see. */crew:boolean;
  /** Bends with the bodywork: vertex by vertex, or (when it has a place of its own) as a whole. */bends:'skin'|'vertices'|'whole'|null;origin:Vector3;}
-interface Template{coated:boolean;nodes:Node[];parts:Part[];finishes:Finish[];columns:Map<string,number>;positions:Float32Array;normals:Float32Array;nodeOf:Float32Array;min:Vector3;max:Vector3;frame:BodyFrame|null;}
+interface Template{coated:boolean;nodes:Node[];parts:Part[];finishes:Finish[];columns:Map<string,number>;positions:Float32Array;normals:Float32Array;nodeOf:Float32Array;min:Vector3;max:Vector3;frame:BodyFrame|null;order?:SkinOrder;}
 interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean;as?:number}[];glass:VertexData|null;/** What shows where a bumper hangs off, at each end. */torn:TornShapes|null;/** The cracked screens, made when one first breaks. */cracks:Partial<Record<'front'|'rear',VertexData|null>>;}
 /** Built once for each kind of car: making its surfaces takes tens of milliseconds, which used to fall on the frame a car appeared in. */
 const templates=new Map<string,ActorTemplate>();
@@ -65,16 +66,18 @@ function gather(id:string,root:TransformNode,meshes:readonly Mesh[],nodes:readon
    Vector3.TransformNormalFromFloatsToRef(n[i]!,n[i+1]!,n[i+2]!,facing,at);at.normalize();normals.push(at.x,at.y,at.z);nodeOf.push(node);
   }
   // A part seen from both sides has its faces twice, turned over, with the same normals: as it is lit without culling.
-  const count=p.length/3,indices:number[]=[];
-  for(let side=0;side<sides;side++)for(let i=0;i<order.length;i+=3){const flip=turned!==side>0,first=start+side*count;indices.push(first+order[i]!,first+order[i+(flip?2:1)]!,first+order[i+(flip?1:2)]!);}
+  const count=p.length/3,indices=new Uint32Array(order.length*sides);
+  for(let side=0;side<sides;side++)for(let i=0;i<order.length;i+=3){const flip=turned!==side>0,first=start+side*count,at=side*order.length+i;indices[at]=first+order[i]!;indices[at+1]=first+order[i+(flip?2:1)]!;indices[at+2]=first+order[i+(flip?1:2)]!;}
   // A small wheel is still structural. Without its dish the tyre is a hollow ring.
   const wheelFace=mesh.name==="road-wheel"||mesh.name==="wheel-back"||mesh.name==="road-tyre";
   const size=partSize(mesh),stripe=name==='stripe',body=mesh.name==='sculpted-body',still=mesh.position.lengthSquared()===0&&!mesh.rotationQuaternion&&mesh.rotation.lengthSquared()===0&&mesh.scaling.equalsToFloats(1,1,1);
-  result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:wheelFace?1:name==='piping'?2:!isRoadVehicle(def)&&(DRIVER_FINISH.test(name)||parent.name==='rival-rim')?1:size==='large'?1:size==='trim'?2:3,indices:Uint32Array.from(indices),far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name),
+  result.parts.push({name:mesh.name,column,node,start,count:count*sides,size:LAMPS.test(name)?0:wheelFace?1:name==='piping'?2:!isRoadVehicle(def)&&(DRIVER_FINISH.test(name)||parent.name==='rival-rim')?1:size==='large'?1:size==='trim'?2:3,indices,far:simple.has(mesh)?2:mesh.name==='far-glazing'?1:0,stripe,crew:DRIVER_FINISH.test(name),
    bends:def.bodyStyle==='motorcycle'||node||stripe||mesh.name==='side-mirror-surface'?null:body?'skin':still?'vertices':'whole',origin:mesh.position.clone()});
  }
  result.parts.sort((a,b)=>a.size-b.size);
- result.positions=Float32Array.from(positions);result.normals=Float32Array.from(normals);result.nodeOf=Float32Array.from(nodeOf);return result;
+ result.positions=Float32Array.from(positions);result.normals=Float32Array.from(normals);result.nodeOf=Float32Array.from(nodeOf);
+ skinOrder(result,false,true);
+ return result;
 }
 const bodyFrame=(def:VehicleDefinition,body:Mesh):BodyFrame=>frameOf([body.getVerticesData(VertexBuffer.PositionKind)!],def);
 function template(scene:Scene,def:VehicleDefinition,level:number,model:number):ActorTemplate{
@@ -112,6 +115,32 @@ export async function prepareActors(scene:Scene,defs:readonly VehicleDefinition[
 
 /** Frames between two turns of the wheels at each detail level (0 beyond TRIM_PARTS_M, 2 near by). */
 const WHEELS_EVERY:Readonly<Record<DetailLevel,number>>={0:4,1:2,2:1};
+interface SkinOrder {indices:Indices;plain:number;far:number;ends:number[]}
+/** One index list per shape for ordinary traffic. Each part keeps a view into
+ * it for damage and distant copies. A stripe or a hidden driver changes only
+ * the affected car's draw, leaving that shared list intact. */
+function skinOrder(shape:Template,striped:boolean,crewed:boolean):SkinOrder{
+ const standard=!striped&&crewed;
+ if(standard&&shape.order)return shape.order;
+ const included=(part:Part)=>part.far||(!part.stripe||striped)&&(!part.crew||crewed);
+ let count=0;
+ for(const part of shape.parts)if(included(part))count+=part.indices.length;
+ const indices=shape.nodeOf.length<=65535?new Uint16Array(count):new Uint32Array(count);
+ let at=0;
+ const append=(part:Part)=>{
+  const first=at;indices.set(part.indices,at);at+=part.indices.length;
+  if(standard)part.indices=indices.subarray(first,at);
+ };
+ for(const part of shape.parts)if(part.far===2)append(part);
+ const plain=at;
+ for(const part of shape.parts)if(part.far===1)append(part);
+ const far=at,ends=[at,at,at,at];
+ for(const part of shape.parts)if(!part.far&&included(part)){append(part);ends[part.size]=at;}
+ for(let i=1;i<4;i++)ends[i]=Math.max(ends[i]!,ends[i-1]!);
+ const order={indices,plain,far,ends};
+ if(standard)shape.order=order;
+ return order;
+}
 /** All the solid parts of one car in one mesh: its wheels turn, steer and ride on their own, and what is too small to see is left out by the length of the draw. */
 export class CarSkin implements FarSource{
  readonly mesh:Mesh;readonly row:number;
@@ -139,11 +168,8 @@ export class CarSkin implements FarSource{
  /** The wheels' vertices are kept round their own hubs, so the box comes from the whole car, with room for steered and bent wheels and its springs. Babylon measures again whenever the draw order or the positions are replaced. */
  private bound():void{const {min,max}=this.shape;this.mesh.setBoundingInfo(new BoundingInfo(min.subtractFromFloats(.25,.2,.15),max.add(new Vector3(.25,.2,.15))));}
  private order():void{
-  const indices:number[]=[],ends=[0,0,0,0];
-  for(const far of [2,1])for(const part of this.shape.parts){if(part.far===far)for(const i of part.indices)indices.push(i);if(far===2)this.plain=indices.length;}
-  this.far=indices.length;ends.fill(this.far);
-  for(const part of this.shape.parts){if(part.far||part.stripe&&!this.striped||part.crew&&!this.crewed)continue;for(const i of part.indices)indices.push(i);ends[part.size]=indices.length;}
-  for(let i=1;i<4;i++)ends[i]=Math.max(ends[i]!,ends[i-1]!);
+  const {indices,plain,far,ends}=skinOrder(this.shape,this.striped,this.crewed);
+  this.plain=plain;this.far=far;
   this.mesh.setIndices(indices,null,true);this.lamps=ends[0]!;this.lengths.splice(0,3,ends[1]!,ends[2]!,ends[3]!);this.length();this.bound();
  }
  private length():void{const part=this.mesh.subMeshes[0]!,start=this.onlyLamps||this.level===2&&(this.glass||this.far===this.plain)?this.far:this.level===1?this.plain:0,end=this.onlyLamps?this.lamps:this.level===0&&this.plain?this.plain:this.lengths[this.level]!;part.indexStart=start;part.indexCount=end-start;this.mesh.isVisible=end>start;if(this.glass)this.glass.isVisible=!this.far||this.level===2;}

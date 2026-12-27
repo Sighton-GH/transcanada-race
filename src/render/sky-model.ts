@@ -35,38 +35,56 @@ export function daylight(sunY:number):number{return Math.min(1,Math.max(0,(sunY+
  * Below the horizon the sky keeps its horizon colour, darkened toward the ground.
  */
 export function skyRadiance(dir:Vec3Like,sun:Vec3Like,turbidity=1,overcast=0):Rgb{
- const up=Math.max(0.002,dir.y),cos=dir.x*sun.x+dir.y*sun.y+dir.z*sun.z;
- const light=sunTransmittance(sun.y,turbidity),k=MIE*turbidity,mass=airMass(up);
- const pr=rayleighPhase(cos),pm=miePhase(cos);
- const out:Rgb=[0,0,0];
+ return skySampler(sun,turbidity,overcast)(dir);
+}
+
+const TINT:Rgb=[.92,1,1.12],OZONE:Rgb=[.25,.12,0],ZENITH:Rgb=[.012,.028,.07];
+const TWILIGHT:Rgb=[.02,.025,.05],NIGHT:Rgb=[.0025,.0035,.008],OVERCAST:Rgb=[.98,.99,1.02];
+
+/**
+ * Many rays through one sky. Solar transmission, daylight and the scattering coefficients are
+ * common to every ray. A whole row of the sky table also shares one elevation and optical depth.
+ * Keep the order of the products and sums so the reflection cube rounds to the same half floats.
+ */
+export function skySampler(sun:Vec3Like,turbidity=1,overcast=0){
+ const {x,y,z}=sun,light=sunTransmittance(y,turbidity),k=MIE*turbidity,day=daylight(y);
  // Multiple scattering whitens the light that lights the sky while the sun is up; the
  // single-scattering colour is kept for the glow around the sun and for low suns.
- const luma=light[0]*0.3+light[1]*0.55+light[2]*0.15,white=Math.min(1,Math.max(0,(sun.y-0.05)/0.3))*0.85;
+ const luma=light[0]*.3+light[1]*.55+light[2]*.15,white=Math.min(1,Math.max(0,(y-.05)/.3))*.85;
+ const lowSun=Math.min(1,Math.max(0,(y+.08)/.12))*(1-Math.min(1,Math.max(0,(y-.15)/.25)));
+ const twilight=Math.max(0,Math.min(1,(y+.18)/.18))*(1-day),clear=(1-overcast)**2.5;
+ const beta:Rgb=[0,0,0],ray:Rgb=[0,0,0],mie:Rgb=[0,0,0],optical:Rgb=[0,0,0];
  for(let i=0;i<3;i++){
-  const beta=RAYLEIGH[i]!+k,sky=light[i]!+(luma-light[i]!)*white;
-  // In-scattered light along the view ray, saturating with optical depth.
-  out[i]=(sky*RAYLEIGH[i]!*pr+light[i]!*k*pm)/beta*(1-Math.exp(-beta*mass*1.6))*9*[0.92,1,1.12][i]!;
+  beta[i]=RAYLEIGH[i]!+k;
+  ray[i]=(light[i]!+(luma-light[i]!)*white)*RAYLEIGH[i]!;
+  mie[i]=light[i]!*k;
  }
- // Ozone (Chappuis band) and multiple scattering keep the zenith blue while the sun is low.
- const lowSun=Math.min(1,Math.max(0,(sun.y+0.08)/0.12))*(1-Math.min(1,Math.max(0,(sun.y-0.15)/0.25)));
- for(let i=0;i<3;i++)out[i]=out[i]!*(1-lowSun*[0.25,0.12,0][i]!)+lowSun*[0.012,0.028,0.07][i]!*Math.sqrt(up);
- // Twilight: a faint blue-violet glow remains just after sunset, then the night sky.
- const twilight=Math.max(0,Math.min(1,(sun.y+0.18)/0.18))*(1-daylight(sun.y));
- const night:Rgb=[0.0025,0.0035,0.008];
- for(let i=0;i<3;i++)out[i]=out[i]!*daylight(sun.y)+night[i]!+twilight*[0.02,0.025,0.05][i]!*(1-up);
- if(dir.y<0){const t=Math.min(1,-dir.y*6);for(let i=0;i<3;i++)out[i]=out[i]!*(1-t*0.55);}
- if(overcast>0){
-  // Overcast: a flat grey dome, brighter toward the zenith, keeping the day's brightness.
-  const grey=(0.32+0.28*up)*Math.max(0.03,daylight(sun.y))*(0.9+0.1*light[0]!);
-  const clear=(1-overcast)**2.5;for(let i=0;i<3;i++)out[i]=out[i]!*clear+grey*[0.98,0.99,1.02][i]!*(1-clear);
- }
- return out;
+ let height=-1,root=0,grey=0;
+ return (dir:Vec3Like,out:Rgb=[0,0,0]):Rgb=>{
+  const up=Math.max(.002,dir.y),cos=dir.x*x+dir.y*y+dir.z*z;
+  if(up!==height){
+   height=up;root=Math.sqrt(up);const mass=airMass(up);
+   for(let i=0;i<3;i++)optical[i]=1-Math.exp(-beta[i]!*mass*1.6);
+   grey=(.32+.28*up)*Math.max(.03,day)*(.9+.1*light[0]);
+  }
+  const pr=rayleighPhase(cos),pm=miePhase(cos);
+  for(let i=0;i<3;i++){
+   const scattered=(ray[i]!*pr+mie[i]!*pm)/beta[i]!*optical[i]!*9*TINT[i]!;
+   // Ozone and multiple scattering keep the zenith blue at sunset, above a twilight band.
+   const blue=scattered*(1-lowSun*OZONE[i]!)+lowSun*ZENITH[i]!*root;
+   let c=blue*day+NIGHT[i]!+twilight*TWILIGHT[i]!*(1-up);
+   if(dir.y<0)c*=1-Math.min(1,-dir.y*6)*.55;
+   if(overcast>0)c=c*clear+grey*OVERCAST[i]!*(1-clear);
+   out[i]=c;
+  }
+  return out;
+ };
 }
 
 /** Average horizon colour all around (the colour distant land fades into). */
 export function horizonHaze(sun:Vec3Like,turbidity=1,overcast=0):Rgb{
- const out:Rgb=[0,0,0];const n=12;
- for(let i=0;i<n;i++){const a=i/n*Math.PI*2,c=skyRadiance({x:Math.cos(a)*0.9995,y:0.03,z:Math.sin(a)*0.9995},sun,turbidity,overcast);for(let j=0;j<3;j++)out[j]=out[j]!+c[j]!/n;}
+ const out:Rgb=[0,0,0],c:Rgb=[0,0,0],sample=skySampler(sun,turbidity,overcast),n=12;
+ for(let i=0;i<n;i++){const a=i/n*Math.PI*2;sample({x:Math.cos(a)*.9995,y:.03,z:Math.sin(a)*.9995},c);for(let j=0;j<3;j++)out[j]=out[j]!+c[j]!/n;}
  return out;
 }
 

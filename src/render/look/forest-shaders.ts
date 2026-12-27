@@ -45,7 +45,7 @@ const VARYINGS={trUv:'vec2',trLook:'vec4',trTone:'vec4',trSide:'vec4',trPart:'ve
 const ATTRIBUTES:Readonly<Record<ForestForm,Readonly<Record<string,string>>>>={
  // Width, height, picture (1-based, negative: mirrored), and corner (0..3) plus the tree's own number (0..1).
  far:{treeSize:'vec4',treeLook:'vec4',treeTone:'vec4'},
- verge:{treeSize:'vec4',treeLook:'vec4',treeTone:'vec4'},
+ verge:{treeSpot:'vec4',treeSize:'vec4',treeLook:'vec4',treeTone:'vec4'},
  // Place on the picture, and on each tree: bough picture, own number, height, 1 where it only stands near the camera. `treePart`: leaf or bark, shade, sway, bark kind.
  near:{treeAt:'vec2',treePart:'vec4',treeSpot:'vec4',treeLook:'vec4',treeTone:'vec4'},
  // On each blade: side (-1..1), height up the blade (0..1), its own number and the way it is turned (0..1). On each clump: own number and height, metres; its colour; `treeTone` as above.
@@ -63,9 +63,9 @@ const DIM=Math.pow(1/TREE_SHEET.gain,1/2.2).toFixed(4);
 /** Grass cards: four pictures across and two down (tools/art/ground/pack_ground.py). */
 const VERGE_COLUMNS=4,VERGE_ROWS=2;
 /** Vertex stage of the far card. `treeTone`: own light, warmth, crowding, height above sea / 4000 m. */
-const cardVertex=(columns:number,rows:number,sway:string,reach:string)=>`
+const cardVertex=(columns:number,rows:number,sway:string,reach:string,instanced=false)=>`
 {
- vec3 trFoot=worldPos.xyz;float trCorner=floor(treeSize.w);float trOwn=fract(treeSize.w);
+ ${instanced?'vec3 trFoot=(finalWorld*treeSpot).xyz;float trCorner=positionUpdated.x;float trOwn=fract(treeSize.w+trCorner);':'vec3 trFoot=worldPos.xyz;float trCorner=floor(treeSize.w);float trOwn=fract(treeSize.w);'}
  float trX=-1.;if(trCorner>.5&&trCorner<2.5){trX=1.;}
  float trUp=0.;if(trCorner>1.5){trUp=1.;}
  vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;vec3 trRight=vec3(trAway.y,0.,-trAway.x);
@@ -95,7 +95,7 @@ const LEANING=`float trTall=treeSize.y;float trLies=0.;vec3 trStem=vec3(treeSnow
 /** A card of less than no width belongs to such a tree. */
 export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('trTall')).replace(' float trMirror=',` ${LEANING}float trMirror=`).replace('trUp*treeSize.y;\n float trRise','trUp*trTall;\n float trRise').replace('trFoot+trRight*(','trFoot+trWide*(').replace('vec3(treeSnow.z,1.,treeSnow.w)*trRise','trStem*trRise').replace('vec4(trRight.x*trMirror,trRight.z*trMirror','vec4(trWide.x*trMirror,trWide.z*trMirror').replace('vec4(1.,1.,trOwn,0.)','vec4(1.,1.,trOwn,trLies)').replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*trTall*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
  /** Each tuft sinks into the ground at a distance of its own: taken out dot by dot, the last of them stood on the slope like netting. Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
- VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.').replace('vec3 trRight=vec3(trAway.y,0.,-trAway.x);','vec3 trRight=vec3(trAway.y,0.,-trAway.x);if(treeTone.z>1.5){trRight=vec3(cos(treeTone.z),0.,sin(treeTone.z));}')
+ VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.',true).replace('vec3 trRight=vec3(trAway.y,0.,-trAway.x);','vec3 trRight=vec3(trAway.y,0.,-trAway.x);if(treeTone.z>1.5){trRight=vec3(cos(treeTone.z),0.,sin(treeTone.z));}')
  .replace('vec4(treeTone.xy,treeTone.z,','vec4(treeTone.xy,min(treeTone.z,.55),').replace('outTrPart=vec4(1.,1.,trOwn,0.);','outTrPart=vec4(1.,1.,trOwn,1.-step(2.5,trTile));')
  .replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trGoes=treeState.w*(.6+.3*trOwn);trShown=trShown*(1.-smoothstep(trGoes,trGoes+treeState.w*.1,trFar));float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
 export const NEAR_VERTEX=`

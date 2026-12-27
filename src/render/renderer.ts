@@ -211,7 +211,16 @@ export class GameRenderer {
  private autoFloor(){const floor=adaptiveFloor(devicePixelRatio,this.maxPixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
  /** The chosen field of view, opened up on a screen taller than wide (quality.ts). */
  private applyFov(){const {clientWidth,clientHeight}=this.canvas;this.camera.fov=verticalFov(this.settings.fov,clientHeight>0?clientWidth/clientHeight:1);}
- setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.playerDefinition=def;{const {detail}=this.activeProfile();this.playerSimple=!carTier(detail);this.player=createPlayerVisual(this.scene,def,detail);}this.setQuality(this.settings);}
+ setCar(def:VehicleDefinition){
+  // A garage or replay switch changes the car only. Babylon removes its old
+  // meshes from the shadow map on disposal. Keep the map and all other passes.
+  this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.playerDefinition=def;
+  const {detail}=this.activeProfile();this.playerSimple=!carTier(detail);
+  this.player=createPlayerVisual(this.scene,def,detail);
+  // Settle any delayed Auto change just as at a quality change outside a drive.
+  this.reshapeCars(detail);
+  if(this.shadow)for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);
+ }
  /** The two lowest graphics levels draw every car from simpler shapes: when the level crosses that line, the cars are made again. */
  private reshapeCars(detail:number){
   this.carDetailWanted=detail;const tier=carTier(detail);
@@ -273,12 +282,16 @@ export class GameRenderer {
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
+   // Both the driver and the mirrors need these layouts. A mirror clips
+   // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
+   let card:Mesh|undefined,wideCard:Mesh|undefined;
    try{
+   card=forest?.rehearseCard?.(false);
+   if(this.api==='WebGPU')wideCard=forest?.rehearseCard?.(true);
    this.drawFrame();startupMark?.('warmup:first-draw');
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
    try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
-   }finally{release?.();}
    assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
    if(this.mode!=='menu'&&this.player.mirrorSurfaces?.length){
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
@@ -297,6 +310,7 @@ export class GameRenderer {
      }finally{releaseTerrain();verge?.dispose();glass?.dispose();}
     }
    }
+   }finally{wideCard?.dispose();card?.dispose();release?.();}
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
@@ -346,8 +360,9 @@ export class GameRenderer {
   })();return this.actorCompilation;
  }
  private drawFrame(){
-  // The rehearsal can draw directly, without a visual update in between.
-  if(this.world?.forest)this.world.forest.singleView=!this.warming&&(this.mode==='chase'||this.mode==='watch');
+  // Mirrors select their own trees. The rehearsal needs the whole set and
+  // can draw directly, without a visual update in between.
+  if(this.world?.forest)this.world.forest.singleView=!this.warming&&(this.mode==='chase'||this.mode==='watch'||this.mode==='cockpit');
   const start=performance.now();this.engine._drawCalls.fetchNewFrame();this.engine.beginFrame();try{this.scene.render();}finally{this.engine.endFrame();this.drawTrace.push({mode:this.mode,cpuMs:performance.now()-start,atMs:performance.now()});if(this.drawTrace.length>64)this.drawTrace.shift();}}
  async profile(assertPaused:()=>void){
   assertPaused();if(this.profiling||this.warming)throw new Error('Renderer is already preparing another operation.');this.profiling=true;
@@ -427,7 +442,9 @@ export class GameRenderer {
    // The eye takes in the road ahead: its own headlights at night, the lamps in a tunnel.
    const onGround=outside*bore.open*(1+1.7*this.whiteness)+bore.lamps+this.brightness.headlights*.05,wanted=eyeExposure(onGround),dt=campaign.elapsedS-this.lastExposureS;this.lastExposureS=campaign.elapsedS;
    setExposure(this.scene.imageProcessingConfiguration,this.eye.step(wanted,dt<0||campaign.paused?99:dt));
-   if(leapt&&this.warming&&this.scene.environmentTexture)this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));else this.refreshEnvironment(false);}
+   // A frame drawn between restoring a drive and preparing it takes the leap first, and only a slice of the new sky: preparing owes the rest.
+   if(leapt)this.skyOwed=true;
+   if(this.skyOwed&&this.warming&&this.scene.environmentTexture){this.skyOwed=false;this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));}else this.refreshEnvironment(false);}
   this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
   const beam=this.brightness.headlights,tail=this.tailShare();
   player.setLights?.({...lightsOf(state,beam,this.seaTime),tail});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming);
@@ -495,6 +512,7 @@ export class GameRenderer {
   this.light.setLamps(this.nightLights.update({eye,origin:this.origin,headlights:this.brightness.headlights,tail:this.tailShare(),street:this.brightness.street,daylight:this.daylight*this.shelter,cars,beam,works:this.roadScenes.lamps(),detail,fromInside:this.mode==='cockpit'}));this.light.upload();
  }
  private dropNpc(id:string,visual:ActorVisual){this.npcDetail.get(id)?.stopCasting(this.shadow);this.npcDetail.delete(id);visual.dispose();this.npc.delete(id);}
+ /** The time of day leapt and the reflections have not been worked out whole since. */private skyOwed=false;
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
  render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}

@@ -157,6 +157,22 @@ describe('renderer admission covers cosmetic uploads', () => {
     expect(h.uploadCount()).toBe(0); expect(h.draw).not.toHaveBeenCalled(); expect(h.gl.deleteSync).toHaveBeenCalledOnce();
   });
 
+  it('retains the forest examples through both mirror draws and releases them before the race', async () => {
+    const h = fixture(), card = new Mesh('card', h.scene), release = vi.fn();
+    const drawCockpitPasses = vi.fn(() => {
+      expect(card.isDisposed()).toBe(false);
+      expect(release).not.toHaveBeenCalled();
+    });
+    Object.assign(Reflect.get(h.renderer, 'world'), { forest: { rehearseNear: () => release, rehearseCard: () => card } });
+    Object.assign(Reflect.get(h.renderer, 'player'), { mirrorSurfaces: [{}] });
+    Object.assign(h.renderer, { mirrors: {}, preparedPasses: new WeakMap(), drawCockpitPasses, applyVisualUpdates: vi.fn() });
+    const ready = h.renderer.warmup();
+    await vi.runAllTimersAsync(); await ready;
+    expect(drawCockpitPasses).toHaveBeenCalledTimes(2);
+    expect(card.isDisposed()).toBe(true);
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it('keeps a restored rig through a frame without a physical body and reuses it on promotion', async () => {
     const h = fixture(), rival = h.campaign.rivals[0]!;
     rival.status = 'racing';
@@ -255,6 +271,20 @@ it('takes one sky slice on a live frame after the lighting clock is invalidated'
  expect(sky.leapEnvironment).not.toHaveBeenCalled();
  expect(sky.environment).toHaveBeenCalledOnce();
  expect(sky.environment).toHaveBeenCalledWith(64,false);
+});
+
+it('has the whole new sky in the reflections before a restored drive is shown, also when a frame was drawn in between',async()=>{
+ vi.useFakeTimers();
+ try{
+  const h=fixture(),sky=Reflect.get(h.renderer,'atmosphere');Reflect.set(h.renderer,'reflectionSize',128);
+  h.scene.environmentTexture=new BaseTexture(h.scene);
+  // Day in the menu, then a drive at night.
+  h.renderer.update(h.state,h.campaign,1/60);expect(h.renderer.render(16)).toBe(true);
+  h.campaign.worldUtcMs+=12*3600e3;h.renderer.update(h.state,h.campaign,0);expect(h.renderer.render(16)).toBe(true);
+  expect(sky.leapEnvironment).not.toHaveBeenCalled();
+  h.renderer.update(h.state,h.campaign,0);const ready=h.renderer.warmup();await vi.runAllTimersAsync();await ready;
+  expect(sky.leapEnvironment).toHaveBeenCalledOnce();expect(sky.leapEnvironment).toHaveBeenCalledWith(64);
+ }finally{vi.useRealTimers();}
 });
 
 it.each(['chase','cockpit'] as const)('keeps a live %s drag through idle crash updates and cancels it on impact', mode=>{

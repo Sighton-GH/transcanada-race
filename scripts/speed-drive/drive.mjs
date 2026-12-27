@@ -68,4 +68,9 @@ log('road km,kmh,ahead,tiles,bufMB,texMB,heapMB,cars');log(road.filter((_,i)=>i%
 if(arg.out)writeFileSync(arg.out,JSON.stringify({F,EV,road,start,mark,off}));
 if(arg.list)log(EV.filter(e=>new RegExp(arg.list).test(e[1])).map(e=>((e[0]-start)/1000).toFixed(2)+' '+e[1]+' '+e[2]).join('\n'));
 if(check)log('work check',check(EV));
+if(arg.work){
+ const {countFrames}=await import('./work.mjs');
+ const counts=await countFrames(game,Number(arg.work));
+ log('WORK '+JSON.stringify(counts));
+}
 process.exit(0);
