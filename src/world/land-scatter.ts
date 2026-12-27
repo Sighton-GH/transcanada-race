@@ -245,6 +245,14 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
   const { use, anchor, bounds } = input;
   // Each bush shows one of the four on its picture, or two side by side, either way round.
   const put = (x: number, z: number, width: number, height: number, layer: number, mode: number, leaf: number) => {
+    if(pack4.review==='a'){
+      const radius=width*.5+.35;
+      for(let i=0;i<8;i++){
+        const X=x+radius*Math.cos(i*Math.PI/4),Z=z+radius*Math.sin(i*Math.PI/4);
+        const surface=use.at(X,Z);
+        if(surface===LAND.parking||surface===LAND.street||surface===LAND.rail||input.bushTaken(X,Z))return;
+      }
+    }
     const cover=use.at(x,z);
     if(cover===LAND.street||cover===LAND.parking||cover===LAND.rail||cover===LAND.airfield)return;
     const at = ground(x, z); if (!at || use.waterWithin(x, z, 1.5) || input.room(x, z, at.height + anchor.y) <= 0 || input.bushTaken(x, z)) return;

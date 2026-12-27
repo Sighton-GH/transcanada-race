@@ -1,4 +1,5 @@
 export const choices = {
+  review:{default:'now',now:'Pack 3 defaults',a:'Stricter site, lot, cover, channel and taper rules'},
   tiles:{default:'now',now:'Single worker',a:'Two workers by tile identity',b:'Near surfaces before distant batches',c:'Versioned IndexedDB return trips'},
   farms:{default:'now',now:'Stored field bearings',a:'Polygon rows, irrigation rings and forest openings'},
   protection:{default:'now',now:'Existing structure profiles',a:'Capped rails, portal feet, netting and shed deflectors'},

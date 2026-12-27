@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 import {townAt} from "./town-look";
 import {outline,duplicates} from "./outline.mjs";
 /**

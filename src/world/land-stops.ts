@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 import { footprintShape, insideRing } from './building-kinds';
 import { LAND } from './land-classes';
 import { LANES, SITES } from './land-sites';
@@ -290,7 +291,7 @@ export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']
   for(const site of SITES){
     const ring=site.ring.map(([lat,lon,height])=>route.frame.toLocal({lat,lon,height}));
     const {cx,cz,ux,uz,halfLengthM,halfWidthM}=footprintShape(ring);
-    const margin=site.kind==='scale'?8:3,r=Math.hypot(halfLengthM+margin,halfWidthM+margin);
+    const margin=(site.kind==='scale'?8:3)+(pack4.review==='a'?clearanceM:0),r=Math.hypot(halfLengthM+margin,halfWidthM+margin);
     if(cx+r<bounds.x0||cx-r>bounds.x1||cz+r<bounds.z0||cz-r>bounds.z1)continue;
     strips.push((x,z)=>Math.abs((x-cx)*ux+(z-cz)*uz)<halfLengthM+margin&&
       Math.abs((z-cz)*ux-(x-cx)*uz)<halfWidthM+margin);
