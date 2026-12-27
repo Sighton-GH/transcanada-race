@@ -8,6 +8,7 @@ export interface PostRange {start:number;end:number;lamp?:number;board?:boolean}
 export const redrawPosts=new WeakMap<LandThingPart,()=>void>();
 export const postBends=new WeakMap<object,(fall?:Fall)=>void>();
 export function roadsidePosts(things:LandThings,anchor:Readonly<Vec3>){
+  if(trials.walls!=="now")for(const part of things.parts){live.set(part,anchor);for(const hit of hits)stamp(part,anchor,hit);}
   return things.parts.flatMap(part=>(part.posts??[]).map(({start,end,lamp,board})=>{
     const a=part.positions;
     // Opposite bottom corners of a board box, after all tile transforms.
@@ -109,4 +110,53 @@ export function signPosts(face:Float32Array,metal:Float32Array,frames:readonly S
     for(const post of posts){frameSupports.set(post,posts);postBends.set(post,bend);}
     return posts;
   });
+}
+
+import {trials} from '../trials/pack-2';
+export type Surface='wood'|'stucco'|'brick'|'concrete'|'metal'|'glass'|'shed';
+const compliance={wood:.8,stucco:.48,brick:.32,concrete:.065,metal:.53,glass:1.7,shed:1.2};
+export function wallDepth(material:Surface,dv:number){
+ return Math.min(1,Math.max(0,dv-1)*compliance[material]/16);
+}
+interface Scar extends Vec3 {nx:number;nz:number;dv:number}
+type Stamp=(x:number,y:number,z:number,nx:number,nz:number,d:number,kind:Surface)=>void;
+const live=new Map<LandThingPart,Readonly<Vec3>>();
+const painters=new WeakMap<LandThingPart,Stamp>();
+const hits:Scar[]=[];
+export function clearWalls(){hits.length=0;live.clear()}
+export function bindWall(part:LandThingPart,paint:Stamp){
+ painters.set(part,paint);
+ const anchor=live.get(part);
+ if(anchor)for(const h of hits)stamp(part,anchor,h);
+ return ()=>{painters.delete(part);live.delete(part)};
+}
+function stamp(part:LandThingPart,a:Readonly<Vec3>,h:Scar){
+ const draw=painters.get(part);
+ if(!draw||part.small||part.fine)return;
+ const x=h.x-a.x,y=h.y-a.y,z=h.z-a.z,p=part.positions;
+ // Match the contacted vertical face, including wide walls whose corners are far away.
+ for(let j=0;j+11<p.length;j+=12){
+  const k=j/3*4,face=part.colours[k+3];
+  if(face>3&&face!==FACE.glass&&face!==FACE.ribbed)continue;
+  const nx=part.normals[k]/127,nz=part.normals[k+2]/127;
+  if(nx*h.nx+nz*h.nz<.86)continue;
+  const d=(x-p[j])*nx+(z-p[j+2])*nz;
+  if(Math.abs(d)>.45)continue;
+  let lo=Infinity,hi=-Infinity,bottom=Infinity,top=-Infinity;
+  for(let i=j;i<j+12;i+=3){
+   const u=(p[i]-x)*nz-(p[i+2]-z)*nx;
+   lo=Math.min(lo,u);hi=Math.max(hi,u);bottom=Math.min(bottom,p[i+1]);top=Math.max(top,p[i+1]);
+  }
+  if(lo>0||hi<0||y<bottom||y>top||top-bottom<2)continue;
+  const material=face===FACE.glass?'glass':face===FACE.ribbed?'metal':face===FACE.works?'shed':
+    face===FACE.flats?'concrete':part.colours[k]>part.colours[k+1]*1.35?'brick':face===FACE.house?'wood':'stucco';
+  draw(x-d*nx,y,z-d*nz,nx,nz,wallDepth(material,h.dv),material);
+  break;
+ }
+}
+export function strikeWall(p:Vec3,n:Vec3,dv:number){
+ if(trials.walls==='now'||dv<1.5||Math.abs(n.y)>.45)return;
+ const h={...p,nx:n.x,nz:n.z,dv};
+ hits.push(h);
+ for(const [part,a] of live)if(Math.abs(a.x-p.x)<2500&&Math.abs(a.z-p.z)<2500)stamp(part,a,h);
 }

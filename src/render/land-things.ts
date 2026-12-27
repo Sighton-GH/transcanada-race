@@ -1,3 +1,4 @@
+import {wallScars} from "./wall-scars";
 import {redrawPosts} from '../world/roadside-damage';
 /**
  * Draws what is built on the land beyond the first row (src/world/land-things.ts): every house, shed,
@@ -144,6 +145,7 @@ export class LandThingsMaterial {
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.colours, 'thingColour', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'thingCoords', { updatable: false, size: 4 }));
     mesh.setIndices(part.indices, part.positions.length / 3);
+    wallScars(mesh,part);
     mesh.material = part.fine ? this.fine : this.material; mesh.isPickable = false; mesh.receiveShadows = false; mesh.useVertexColors = false;
     return mesh;
   }

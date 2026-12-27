@@ -1,3 +1,4 @@
+import {strikeWall,clearWalls} from "../world/roadside-damage";
 import {ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
 import {trials} from '../trials/pack-2';
 import {isRig,segments} from '../vehicles/traffic-rigs';
@@ -785,7 +786,7 @@ export class PhysicsWorld {
         const before = this.preStepVelocity.get(actor.body.handle), after = actor.body.linvel();
         const chassisChange = before ? Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) : Infinity;
         const deltaV = Math.min(event.totalForceMagnitude() * dt / getVehicleDefinition(actor.state.definitionId).massKg, chassisChange);
-        const custom=trials.shape!=='now'||trials.damage!=='now'||trials.contact!=='now';
+        const custom=trials.walls!=='now'||trials.shape!=='now'||trials.damage!=='now'||trials.contact!=='now';
         if (!custom && (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2)) continue;
         const localForce = rotate(inverse(actor.body.rotation()), scale(event.totalForce(), sign));
         const side: CollisionEvent['side'] = Math.abs(localForce.y) > Math.max(Math.abs(localForce.x), Math.abs(localForce.z)) ? 'bottom' : Math.abs(localForce.x) > Math.abs(localForce.z) ? (localForce.x > 0 ? 'left' : 'right') : (localForce.z < 0 ? 'front' : 'rear');
@@ -811,6 +812,7 @@ export class PhysicsWorld {
             }
           });
           const normal=Math.max(0,-dot(relative,axis)),slide=Math.sqrt(Math.max(0,dot(relative,relative)-normal*normal));
+          if(!target&&trials.walls!=='now'&&!touched.parent()?.isDynamic())strikeWall(add(point,this.origin),axis,deltaV);
           const material=Math.min(1.4,.65+touched.friction());
           if(trials.contact==='a')shell.setFriction(material*(.025+.25*incidence(normal,slide)));
           if(trials.contact==='c'&&depth>0){
@@ -859,6 +861,7 @@ export class PhysicsWorld {
   }
 
   dispose(): void {
+    clearWalls();
     if (this.disposed) return;
     this.events.free(); this.world.free(); this.trees.dispose(); this.land.dispose(); this.disposed = true; this.playerBody = null;
     this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
