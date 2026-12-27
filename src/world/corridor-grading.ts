@@ -1,3 +1,5 @@
+import {paveRows,pavingEdges} from './lane-paving';
+import {trials} from '../trials/pack-3';
 import { westboundProfile, westRise } from './westbound';
 import { rivers } from './generated/river-structures';
 import { canyonDeck } from './canyon';
@@ -331,8 +333,9 @@ export function corridorStrips(input: { route: WorldRoute; anchor: Readonly<{ x:
     return { positions: out, indices, uvs };
   };
   const share = sectionShare(route, input.undivided), section = (row: RoadMeshSample) => openingSection(row.width, share(row.chainage));
+  const asphalt=strip(input.road, row => { const c = section(row); return [c.pavedLeftM, c.pavedRightM]; }, (across, along) => [across / 3, along / 3]);
   return {
-    road: strip(input.road, row => { const c = section(row); return [c.pavedLeftM, c.pavedRightM]; }, (across, along) => [across / 3, along / 3]),
+    road: trials.seams==='now'?asphalt:paveRows(asphalt,rows.map(row=>pavingEdges(row.width,share(row.chainage)))),
     // Gravel is laid in ground coordinates: along the road, a narrow verge would show one streak of the texture for ever.
     shoulder: strip(input.shoulder, row => { const c = section(row); return [c.vergeLeftM, c.vergeRightM]; }, (_, __, p) => [p[0], p[2]]),
   };
@@ -613,6 +616,8 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     }
     oi.push(n, n + 2, n + 1, n + 1, n + 2, n + 3);
   }
+  const oppositeEdges:number[][]=[];
+  const oppositeStart=op.length/3,oppositeIndex=oi.length;
   let previousRow: Row | undefined; const pictureFrom = Math.floor((rows[0]?.chainage ?? 0) / 3) * 3; // Counted from near the tile's start, as on our side: float32 cannot hold 1/60 of a metre at 600 km.
   for (let i = 0; i < rows.length; i++) {
     if (i % 128 === 0) yield;
@@ -620,6 +625,10 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     const o = row.opposite;
     if (!o) { previousRow = undefined; continue; }
     stats.oppositeRows++;
+    if(trials.seams!=='now'){
+      const w=route.sample(row.chainage).width;
+      oppositeEdges.push(pavingEdges(westboundProfile(route.id,row.chainage,w)?.width??w,1));
+    }
     const width = o.outer - o.inner, n = op.length / 3;
     op.push(...at(row, o.inner, o.innerY), ...at(row, o.outer, o.outerY));
     ou.push(0, (row.chainage - pictureFrom) / 3, width / 3, (row.chainage - pictureFrom) / 3);
@@ -648,6 +657,14 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     indices: Uint32Array.from([...kept, ...bi]),
     uvs: [...out.uvs, ...bu],
   };
+  if(trials.seams!=='now'&&oppositeEdges.length){
+    const part=paveRows({positions:Float32Array.from(op.slice(3*oppositeStart)),
+      indices:Uint32Array.from(oi.slice(oppositeIndex),v=>v-oppositeStart),uvs:ou.slice(2*oppositeStart)},oppositeEdges,true);
+    op.length=3*oppositeStart;ou.length=2*oppositeStart;oi.length=oppositeIndex;
+    for(const value of part.positions)op.push(value);
+    for(const value of part.uvs)ou.push(value);
+    for(const value of part.indices)oi.push(value+oppositeStart);
+  }
   const opposite: GradedSurface = { positions: Float32Array.from([...op, ...dp]), indices: Uint32Array.from([...oi, ...di.map(i => i + op.length / 3)]), uvs: [...ou, ...du] };
   // 5. Bridge structure: a deck fascia and soffit under every bridge row, piers (a cap beam and a
   // column under each carriageway) at regular spacing, kept out of main navigation spans, and an
