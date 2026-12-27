@@ -2,7 +2,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- drives private parts of the game */
 import { beforeEach, expect, it, vi } from 'vitest';
 import { DEFAULT_BINDINGS, type Action } from '../src/app/settings';
-import { createVehicleState } from '../src/vehicles';
+import { createVehicleState, getVehicleDefinition, restoreDamage } from '../src/vehicles';
 import { drive, driver, placeAt, realGame, rendererStub } from './support/real-game';
 
 // G08: every key, pressed on the page as a player does, does its work in the real drive: the key, the input, the game
@@ -71,6 +71,18 @@ it('has tried every key that a player can press', () => {
   // The autopilot has its own drives (autopilot*.test.ts, road-scenes-game.test.ts).
   expect((Object.keys(DEFAULT_BINDINGS) as Action[]).filter(action => !TRIED[action])).toEqual(['autopilot']);
 });
+
+it('sets the speed of the autopilot with the two speed keys, on the banner and in Pause, and leaves the limiter alone', async () => {
+  await alone(30); restoreDamage(car()); car().fuelL = getVehicleDefinition(car().definitionId).fuelCapacityL; // nothing to stop or slow down for
+  const limit = car().limiterTargetMps, shown = () => document.querySelector('#autopilot-speed')!.textContent;
+  game.setAutopilotSpeed(0); await game.action('autopilot'); expect(game.autopilotOn).toBe(true); expect(shown()).toBe('Flat out');
+  await tap('targetDown'); expect(game.settings.autopilotKmh).toBe(100); expect(shown()).toBe('100 km/h');
+  await game.action('autopilot-slower'); expect(game.settings.autopilotKmh).toBe(90); await game.action('autopilot-faster'); await tap('targetUp'); expect(game.settings.autopilotKmh).toBe(110);
+  await drive(game, 1200); expect(car().speedMps * 3.6).toBeGreaterThan(100); expect(car().speedMps * 3.6).toBeLessThan(114);
+  await game.action('pause'); const field = document.querySelector<HTMLInputElement>('#pause-autopilot-speed')!; expect(field.value).toBe('110');
+  field.value = ''; await game.change({ target: field }); expect(game.settings.autopilotKmh).toBe(0); expect(shown()).toBe('Flat out');
+  await game.action('resume'); await game.action('autopilot'); expect(game.autopilotOn).toBe(false); expect(car().limiterTargetMps).toBe(limit);
+}, 60_000);
 
 it('refuels from the truck that the Support key calls, on the move, and takes the money', async () => {
   await alone(22); driver(game, 22, () => 5.4, undefined, true); car().fuelL = 12; game.campaign.wallet.credits = 5000;

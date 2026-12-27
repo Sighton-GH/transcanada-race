@@ -10,6 +10,7 @@
  * TCR_SCENES=1 adds the roadworks and crash scenes of the drive (TCR_SEED).
  * TCR_FUEL=1 uses the real tank and the refuelling truck; otherwise the tank is kept full. TCR_WEATHER names the first weather; TCR_HELP=0 leaves out the autopilot's extra grip; TCR_HANDBACK=same or slow
  * hands the car to a player every 20 s. TCR_GRIP holds the road's grip (1 dry, .65 soaked, .3 snow).
+ * TCR_SPEED=100 is the speed the player set for the autopilot (AutopilotContext.maxMps).
  * TCR_LIMIT=250 holds the car to that many km/h with its own speed limiter, to stay among the rivals. TCR_POLICE=1 lets the
  * police see and stop it (TCR_STOP_S: it pulls up after so many seconds). TCR_RIVALS=1 starts the rivals round the car where the span starts past the grid.
  */
@@ -161,7 +162,7 @@ async function drive(race: RaceWorld, roadChainageAt: ChainageAt, id: string, fr
     const handBack = process.env.TCR_HANDBACK, watching = !handBack || ticks * dt % 27 < 20;
     if (watching !== wasWatching) { if (!watching) { handBacks++; handBackMps.push(Math.round(vehicle.speedMps * 3.6)); playerLaneM = Math.max(-p.sample.width / 2 + 1.2, Math.min(p.sample.width / 2 - 1.2, p.lateral)); } (watching ? autopilot : player).reset(); vehicle.assists.steering = !watching && handBack === 'slow'; wasWatching = watching; }
     help = process.env.TCR_HELP === '0' ? 0 : handBack ? nextAutodriveHelp(help, watching, dt) : 1;
-    let step = (watching ? autopilot : player).step(vehicle, route, { progressM: campaign.progressM, endM: route.length, elapsedS: campaign.elapsedS, grip, obstacles: coordinator.obstacles, autodriveHelp: help, divided: isDividedLaneGraph(metadata.trafficLanes), laneClosures: base.laneClosures, stations: process.env.TCR_FUEL ? stations : [], supportTruck: true, ...(process.env.TCR_POLICE && manager ? { police: manager.policeView(campaign) } : {}) }, dt);
+    let step = (watching ? autopilot : player).step(vehicle, route, { progressM: campaign.progressM, endM: route.length, elapsedS: campaign.elapsedS, grip, obstacles: coordinator.obstacles, autodriveHelp: help, divided: isDividedLaneGraph(metadata.trafficLanes), laneClosures: base.laneClosures, stations: process.env.TCR_FUEL ? stations : [], supportTruck: true, ...(process.env.TCR_SPEED ? { maxMps: Number(process.env.TCR_SPEED) / 3.6 } : {}), ...(process.env.TCR_POLICE && manager ? { police: manager.policeView(campaign) } : {}) }, dt);
     if (step.cancelService) cancelService(vehicle, 'broke off'); if (step.notice) police.log.push(`   ${campaign.elapsedS.toFixed(0)}s ${step.notice}`); lowestEnergy = Math.min(lowestEnergy, energyLeft(vehicle).fraction);
     if (process.env.TCR_PARK) step = { ...step, recover: false, input: { throttle: 0, brake: 1, steer: 0, performanceMode: false } };
     if (process.env.TCR_SLOW) {

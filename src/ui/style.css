@@ -307,6 +307,10 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
 .hud-help{position:absolute;bottom:22px;left:calc(var(--side) + var(--map-w) + 20px);width:calc(100vw - 2*var(--side) - var(--map-w) - var(--dials-w) - 40px);display:flex;flex-direction:column;align-items:center;gap:9px}
 .watch-banner{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 14px;padding:5px 14px;font-size:.98rem;background:var(--glass);border-radius:16px}
 .watch-banner strong{font-size:.92rem;font-weight:700;letter-spacing:.03em;color:var(--accent)}
+/* The speed it holds: less, what it is, more. */
+.watch-speed{display:flex;align-items:center;gap:4px;font-size:.92rem}
+.watch-speed output{min-width:5.2em;text-align:center;font-weight:600}
+.watch-speed button{min-width:30px;min-height:30px;padding:0 8px;font-size:1.1rem;line-height:1;border-radius:8px}
 .watch-more{display:none;flex-basis:100%;text-align:center;color:#d5dadb;font-size:.92rem}
 .awake .watch-more{display:block}
 .drive-keys{display:flex;flex-wrap:wrap;justify-content:center;gap:5px 18px;padding:7px 16px;font-size:1rem;background:var(--glass);border-radius:8px}

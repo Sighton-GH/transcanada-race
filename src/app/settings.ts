@@ -7,6 +7,17 @@ const BINDABLE=/^(Key[A-Z]|Digit\d|Arrow(Up|Down|Left|Right)|Shift(Left|Right)|S
 /** Given to an action whose own key is taken: letters away from the driving hand first, then every other one, digits and brackets. There are more than actions. */
 const SPARE_KEYS=[...new Set(['KeyH','KeyB','KeyG','KeyX','KeyZ','KeyN','KeyM','KeyJ','KeyK','KeyU','KeyI','KeyO','KeyY',...[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map(letter=>`Key${letter}`),...[...'1234567890'].map(digit=>`Digit${digit}`),'BracketLeft','BracketRight'])];
 export const QUALITY_NAMES: QualityName[] = ['Minimum','Low','Medium','High','Ultra','Extreme','Auto','Custom'];
+/** Speeds the autopilot can be held to, in km/h: the slowest one, the fastest any car reaches, and one step of the keys. */
+export const AUTOPILOT_KMH={min:30,max:530,step:10} as const;
+/** A speed for the autopilot within those; anything that is no speed, or 0, is as fast as it can (0). */
+export function autopilotSpeed(kmh:number):number{return Number.isFinite(kmh)&&kmh>0?Math.min(AUTOPILOT_KMH.max,Math.max(AUTOPILOT_KMH.min,Math.round(kmh))):0;}
+/** One step up or down. Down from "as fast as it can" starts at the speed it drives now; up past `topKmh` is "as fast as it can" again. */
+export function stepAutopilotSpeed(set:number,up:boolean,nowKmh:number,topKmh:number):number{
+  const {step}=AUTOPILOT_KMH;
+  if(!set)return up?0:autopilotSpeed(Math.max(1,Math.ceil(Math.min(nowKmh,topKmh)/step-1)*step));
+  const next=up?(Math.floor(set/step)+1)*step:(Math.ceil(set/step)-1)*step;
+  return next>=topKmh?0:autopilotSpeed(Math.max(1,next));
+}
 export type TouchSteering = 'pad'|'buttons';
 export interface Settings {
   version: 1; quality: QualityName; api: 'auto'|'webgl2'|'webgpu'; renderScale: number;
@@ -18,13 +29,15 @@ export interface Settings {
   abs: boolean; traction: boolean; stability: boolean; automatic: boolean; steeringHelp: boolean;
   /** Flat-out corner assist (src/ai/corner-assist.ts): with the gas held, the car eases off just enough for the bend ahead. */
   cornerAssist: boolean;
+  /** The speed the autopilot holds where the road allows it, in km/h; 0 is as fast as it can. */
+  autopilotKmh: number;
   /** On-screen steering (touch-controls.ts): a pad the thumb slides on, or left and right buttons. */
   touchSteering: TouchSteering; touchSensitivity: number;
   bindings: Record<Action,string>;
 }
 export function defaultSettings(): Settings {
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return {version:1,quality:'Auto',api:'auto',renderScale:1,renderDistanceM:0,fov:65,cameraShake:!reduced,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
+  return {version:1,quality:'Auto',api:'auto',renderScale:1,renderDistanceM:0,fov:65,cameraShake:!reduced,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,autopilotKmh:0,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
 }
 export function validateSettings(input: unknown): Settings {
   const out=defaultSettings();
@@ -39,6 +52,7 @@ export function validateSettings(input: unknown): Settings {
   for(const key of ['cameraShake','reducedMotion','muted','reducedAudio','audioCaptions','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp','cornerAssist'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
   // 0 is automatic; anything set by hand stays within what can be drawn.
   if(typeof v.renderDistanceM==='number'&&v.renderDistanceM>0&&Number.isFinite(v.renderDistanceM))out.renderDistanceM=Math.min(RENDER_DISTANCE_M.max,Math.max(RENDER_DISTANCE_M.min,Math.round(v.renderDistanceM)));
+  if(typeof v.autopilotKmh==='number')out.autopilotKmh=autopilotSpeed(v.autopilotKmh);
   if(v.bindings && typeof v.bindings==='object'){
     const saved=v.bindings as Record<string,unknown>,actions=Object.keys(DEFAULT_BINDINGS) as Action[],used=new Set<string>(),merged:Partial<Record<Action,string>>={};
     const give=(action:Action,code:unknown)=>{if(typeof code!=='string'||!BINDABLE.test(code)||used.has(code))return;merged[action]=code;used.add(code);};

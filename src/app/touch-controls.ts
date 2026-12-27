@@ -37,7 +37,7 @@ type Group='steer'|'arrows'|'pedals';
 interface Finger {hold:Hold;group:Group;centreX:number;value:number;target:HTMLElement;touch:boolean;}
 const GROUP:Record<Hold,Group>={steer:'steer',left:'arrows',right:'arrows',throttle:'pedals',brake:'pedals',nitro:'pedals',handbrake:'pedals'};
 export type TouchCommand=Exclude<Action,'throttle'|'brake'|'left'|'right'|'nitro'|'handbrake'|'brakeOnly'>|'station-service'|'fullscreen';
-export interface TouchHandlers {command(command:TouchCommand):void;settings():Settings;/** Cruise control is on: + and − set its speed, not the limiter's. */cruising?():boolean;}
+export interface TouchHandlers {command(command:TouchCommand):void;settings():Settings;/** Cruise control is on: + and − set its speed, not the limiter's. */cruising?():boolean;/** The autopilot is driving: they set its speed. */watching?():boolean;}
 
 const icon=(path:string)=>`<svg viewBox="0 0 24 24" aria-hidden="true">${path}</svg>`;
 const ICONS={
@@ -127,7 +127,7 @@ export class TouchControls {
   private setSheet(open:boolean):void{
     this.sheet.hidden=!open;this.moreButton.setAttribute('aria-expanded',String(open));
     if(!open)return;
-    const what=this.handlers.cruising?.()?'Cruise':'Limit';
+    const what=this.handlers.watching?.()?'Autopilot':this.handlers.cruising?.()?'Cruise':'Limit';
     this.sheet.querySelector('[data-touch="targetDown"]')!.textContent=`${what} −10`;this.sheet.querySelector('[data-touch="targetUp"]')!.textContent=`${what} +10`;
     // The HUD keeps the repair price; the button shows the same words.
     const price=this.hud.querySelector('#repair-text')?.textContent;if(price)this.sheet.querySelector('[data-touch="repair"]')!.textContent=price;

@@ -11,7 +11,7 @@ TransCanada Race is a free 3D racing game that runs in the browser. It follows t
 - **The road:** seven joined stretches through Hope, the Fraser Canyon, Cache Creek, Kamloops, Salmon Arm, Revelstoke, Rogers Pass, Golden and Lake Louise. The route comes from Canada's National Road Network and the hills from public elevation data. There is a checkpoint every 10 km and at the named places, and the drive is saved in the browser. ([Race route](docs/RACE-ROUTE.md))
 - **The race:** 16 cars on the grid, highway traffic, fuel and charging stops you pay for, damage, wear and repairs, seasons and weather, a Christmas scenery choice with snow and lights along the whole route, and a fictional police response with three difficulty levels.
 - **Ten original cars**, combustion, hybrid and electric, with paint and tuning in the garage.
-- **Freeplay autopilot** that drives flat out while you watch from outside or from the driver's seat, plus photo mode and replays.
+- **Freeplay autopilot** that drives flat out, or at the speed you set, while you watch from outside or from the driver's seat, plus photo mode and replays.
 
 The road beyond Banff and the ending planned for the full Trans-Canada are not built.
 

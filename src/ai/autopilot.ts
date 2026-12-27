@@ -99,6 +99,8 @@ export const FLAT_OUT = {
   edgeMarginM: .9, lineSpacingM: 12,
   /** The lane logic takes over for a fuel stop at this speed, this far before the place where the car pulls in. */
   laneMps: 30, laneLeadM: 300,
+  /** Told to hold this speed or less (AutopilotContext.maxMps), it keeps to the lanes and overtakes as traffic does, instead of using the whole road. */
+  calmMps: 130 / 3.6,
   /** Facing more than this far from the way to the line while slow: turn round. */
   turnRoundRad: 1.75,
   /** Seconds not moving with the pedal down before backing out. */
@@ -154,6 +156,8 @@ export interface AutopilotContext {
   money?: AutopilotMoney;
   /** Roadworks and crash scenes of this drive. */
   laneClosures?: LaneClosures;
+  /** The speed the player set for it; without it, it drives as fast as it can. */
+  maxMps?: number;
 }
 export interface AutopilotStep {
   input: VehicleInput;
@@ -287,9 +291,9 @@ export class Autopilot {
     const askStation = this.pit.update(state, route, context.progressM, lateral, context.elapsedS, dt);
     const pitting = this.pit.station !== null;
     // A station stop or the refuelling truck: the flat-out driver slows down first, then the lane logic takes over (slow lane, truck's pace).
-    const stopping = pitting || refuelling, slowToMps = !stopping ? Infinity : Math.min(refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity,
-      this.pit.phase === 'approach' ? Math.sqrt(FLAT_OUT.laneMps ** 2 + 2 * brakeMps2 * Math.max(0, this.pit.station!.chainageM - context.progressM - PIT_PLAN.pullInFromM - FLAT_OUT.laneLeadM)) : pitting ? 0 : Infinity);
-    this.inLane = stopping && (this.inLane || speed <= FLAT_OUT.laneMps + 4 && slowToMps <= FLAT_OUT.laneMps + 4);
+    const stopping = pitting || refuelling, heldMps = context.maxMps ?? Infinity, calm = !stopping && heldMps <= FLAT_OUT.calmMps + .01, slowToMps = !stopping ? heldMps : Math.min(heldMps, Math.min(refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity,
+      this.pit.phase === 'approach' ? Math.sqrt(FLAT_OUT.laneMps ** 2 + 2 * brakeMps2 * Math.max(0, this.pit.station!.chainageM - context.progressM - PIT_PLAN.pullInFromM - FLAT_OUT.laneLeadM)) : pitting ? 0 : Infinity));
+    this.inLane = stopping && (this.inLane || speed <= FLAT_OUT.laneMps + 4 && slowToMps <= FLAT_OUT.laneMps + 4) || calm && (this.inLane || speed <= heldMps + 4);
     const laneDriving = this.inLane;
     // Past roadworks and crashes: its pace there, and a stop at the line while somebody is still coming through a shared lane.
     const waitM = closures?.stopM(context.progressM, 1, speed, lateral, true);
@@ -307,7 +311,7 @@ export class Autopilot {
       lane.index = index; lane.offsetM = clamp(lateral, -here.width / 2, here.width / 2); lane.passing = false; lane.heldUntilS = Math.max(lane.heldUntilS, context.elapsedS + 1);
     } else this.driver.reset();
     let changeMps: number = pace.laneChangeMps;
-    if (laneDriving && !lane.passing) {
+    if (laneDriving && !calm && !lane.passing) {
       // Pulling in: no passing, and over to the slow lane as soon as it is clear.
       if (lane.index > 0 && context.elapsedS >= lane.heldUntilS && clear(lane.index - 1, 30, 0)) { lane.index--; lane.heldUntilS = context.elapsedS + 2; }
     } else if (lane.passing) {
@@ -363,7 +367,7 @@ export class Autopilot {
       : leave ? routeFollowingControl(state, route, { progressM: context.progressM, laneOffsetM: leave.laneM, targetSpeedMps: leave.free ? CLOSURE_DRIVING.leaveMps : 0, endM: context.endM, grip: context.grip, obstacles: others.filter(other => other.standOffM === undefined) })
       : !laneDriving ? this.flatOut(state, route, context, lateral, others, Math.min(slowToMps, sceneMps),bypass) : routeFollowingControl(state, route, {
       progressM: context.progressM, laneOffsetM: lane.offsetM, laneLimitsM, stopM,
-      targetSpeedMps: Math.min(waitingToMerge ? PIT_PLAN.shoulderMps : this.merging ? PIT_PLAN.mergeMps : Infinity, refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity, pullInMps, sceneMps, def.boostedEnvelopeMps), topSpeedMps: def.boostedEnvelopeMps,
+      targetSpeedMps: Math.min(waitingToMerge ? PIT_PLAN.shoulderMps : this.merging ? PIT_PLAN.mergeMps : Infinity, refuelling ? SUPPORT_TRUCK.adviseSpeedMps : Infinity, pullInMps, sceneMps, heldMps, def.boostedEnvelopeMps), topSpeedMps: def.boostedEnvelopeMps,
       endM: context.endM, grip: context.grip, maxThrottle: pace.maxThrottle, headwayS: pace.headwayS,
       cornerGripFraction: pace.cornerGripFraction, cornerLimitG: pace.cornerLimitG, cornerTaper: pace.cornerTaper, brakeGripFraction: pace.brakeGripFraction, previewMaxM: pace.previewMaxM,
       sagLimitG: pace.sagLimitG, crestLimitG: pace.crestLimitG, lookaheadMaxM: pace.lookaheadMaxM,
@@ -373,7 +377,7 @@ export class Autopilot {
     this.lastTargetMps = control.targetSpeedMps;
     const room = control.targetSpeedMps - speed;
     const pedalDown = control.input.throttle > .5 && control.input.brake < .02 && Math.abs(control.input.steer) < pace.nitroMaxSteer && state.temperatureC < pace.nitroMaxTemperatureC && !state.destroyed;
-    this.nitro = pedalDown && !pitting && !refuelling && (this.nitro ? room > 1 && state.nitro > pace.nitroKeep : room > pace.nitroStartMarginMps && state.nitro >= pace.nitroMinimum && state.nitroCooldownS === 0);
+    this.nitro = pedalDown && !calm && !pitting && !refuelling && (this.nitro ? room > 1 && state.nitro > pace.nitroKeep : room > pace.nitroStartMarginMps && state.nitro >= pace.nitroMinimum && state.nitroCooldownS === 0);
 
     const headingError = Math.abs(wrap(here.heading - state.heading));
     const offRoad = Math.abs(lateral) > here.width / 2 + 4;

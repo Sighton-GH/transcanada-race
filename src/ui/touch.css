@@ -67,6 +67,7 @@ html.touch .hud .hud-help,html.touch .hud .hud-top,html.touch .hud .hud-bottom{d
 html.touch .hud .watch-banner{position:absolute;left:var(--edge-l);bottom:var(--edge-b);max-width:var(--pad-w);justify-content:flex-start;padding:6px 14px;font-size:calc(13px*var(--text-scale,1));border-radius:12px}
 html.touch .watch-banner strong{font-size:calc(13px*var(--text-scale,1))}
 html.touch .watch-banner span,html.touch .photo-tools span{display:none}
+html.touch .watch-speed button{min-width:44px;min-height:44px;touch-action:manipulation}
 html.touch .watch-banner::after{content:'Drag to look around · Pinch to zoom · Two fingers to move';color:#d5dadb}
 html.touch .photo-tools>div::after{content:'Drag to orbit · Pinch to zoom · Your drive is paused';font-size:calc(13px*var(--text-scale,1));color:var(--muted)}
 html.touch .photo-tools{left:var(--edge-l);right:var(--edge-r);bottom:var(--edge-b);transform:none;width:auto;flex-wrap:wrap;gap:10px 16px;padding:12px 16px}
