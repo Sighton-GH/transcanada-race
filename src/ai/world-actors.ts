@@ -306,8 +306,8 @@ export class WorldActorManager {
     for(const offset of offsets){
       const progress=context.playerProgressM+offset;if(progress<20||progress>Math.min(this.route.length,context.routeMetadata.availableLengthM)-20)continue;
       // Called units join the player's own direction; an ambient patrol on a two-way road may be oncoming.
-      // A patrol can also approach on the surveyed westbound road.
-      const oncoming=offset>0&&!(called&&this.route.twoWayAt(progress))&&(this.route.undividedAt(progress)||!called&&westboundProfile(this.route.id,progress));
+      // A patrol can also approach on the surveyed westbound road. One that is to stand on the shoulder and watch comes on our side.
+      const oncoming=offset>0&&!(called&&this.route.twoWayAt(progress))&&(this.route.undividedAt(progress)||!called&&!park&&westboundProfile(this.route.id,progress));
       const lane=divided?lanes.filter(item=>item.direction===1).sort((a,b)=>a.id-b.id)[0]:lanes.find(item=>item.direction===(oncoming?-1:1));if(!lane)continue;
       const point=trafficRoad(this.route,progress,lane.direction);if(distance(point,this.coordinator.physics.state.position)<this.options.visibleRadiusM+100)continue;
       const spot=park&&!called&&lane.direction===1&&offset>0&&!context.routeMetadata.laneClosures?.covers(progress,180)?speedCheckOffset(this.route,progress,def.widthM):undefined;
