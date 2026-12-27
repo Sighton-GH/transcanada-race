@@ -38,8 +38,17 @@ export function levelBeside(route: WorldRoute, progressM: number, offsetM: numbe
   return offsetM * levelAcross(route, progressM, heading) - (twoWayGraph(route, progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
 }
 
+// Preserve the current road window even during exact projections on a taper.
+const windows=new WeakMap<WorldRoute,RouteSample[]>();
 const stations=new WeakMap<WorldRoute,Map<number,RouteSample>>();
 function station(route:WorldRoute,s:number){
+ if(s>=0&&s<=route.length&&s%2===0){
+  let cells=windows.get(route);
+  if(!cells)windows.set(route,cells=new Array(8192));
+  const slot=(s/2)&8191,hit=cells[slot];
+  if(hit?.chainage===s)return hit;
+  return cells[slot]=solveRoad(route,s,-1);
+ }
  let table=stations.get(route);
  if(!table) stations.set(route,table=new Map());
  let road=table.get(s);

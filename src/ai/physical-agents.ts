@@ -80,6 +80,8 @@ export interface RouteFollowerObstacle {
   standOffM?: number;
 }
 export interface RouteFollowerPlan {
+  selfId?:string;
+  skipClosures?:boolean;
   visibilityM?:number;
   progressM: number; laneOffsetM: number; direction?: 1 | -1; targetSpeedMps: number;
   /** Traffic goes on past either end of the route instead of stopping there: onto the ferry at Horseshoe Bay, and east from Banff. */
@@ -263,6 +265,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   const lateralRate = speed * Math.sin(angle(state.heading + Math.atan2(state.lateralSpeedMps, Math.max(6, speed)) - here.heading));
   let nearestGap = Infinity;
   for (const other of plan.obstacles ?? []) {
+    if(other.id===plan.selfId||plan.skipClosures&&other.standOffM!==undefined)continue;
     const distance = (other.progressM - plan.progressM) * direction;
     // Before pathOffset: reading the racing line far from the car makes it solve that stretch again on every step.
     if (distance <= 0 || distance > 3000) continue;
@@ -645,8 +648,12 @@ export class PhysicalAgentCoordinator {
   }
 
   /** Gives each civilian vehicle its body back when somebody comes near, and has those with nobody near move along their lane without one. */
+  private places=new Map<string,RouteFollowerObstacle>();
   private shareOut(bindings: readonly ActorBinding[], obstacles: readonly RouteFollowerObstacle[], elapsedS: number): void {
-    const place = new Map(obstacles.map(item => [item.id, item])), at = place.get('player')!, player: NearCar = { progressM: at.progressM, lateralM: at.laneOffsetM, speedMps: this.physics.state.speedMps * at.direction };
+    const place=this.places;
+    place.clear();
+    for(const item of obstacles)place.set(item.id,item);
+    const at = place.get('player')!, player: NearCar = { progressM: at.progressM, lateralM: at.laneOffsetM, speedMps: this.physics.state.speedMps * at.direction };
     const others: NearCar[] = bindings.filter(b => b.active && b.other?.kind !== 'civilian' && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
     for (const binding of bindings) {
       const state = binding.vehicle, coaster = this.coasters.get(binding.id), here = place.get(binding.id);
@@ -733,7 +740,7 @@ export class PhysicalAgentCoordinator {
             coaster.followDeck(binding.vehicle, (x, z, y) => this.physics.roadHeightAt(x, z, y));
           return routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
           direction: binding.direction, targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
-          cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles: obstacles.filter(item => item.id !== binding.id) }).targetSpeedMps;
+          cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles,selfId:binding.id }).targetSpeedMps;
         });
         continue;
       }
@@ -778,7 +785,7 @@ export class PhysicalAgentCoordinator {
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : undefined,
         ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample && !stop ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
         stopM: leave ? undefined : rival && (turnM !== undefined || this.rivalWaitsM.has(rival.id)) ? Math.min(turnM ?? Infinity, this.rivalWaitsM.get(rival.id) ?? Infinity, rival.nextServiceM ?? Infinity) : rival?.nextServiceM ?? binding.other?.stopM, maxAccelerationMps2: binding.other?.maxAccelerationMps2,
-        cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles: obstacles.filter(other => other.id !== binding.id && !(leave && other.standOffM !== undefined)) });
+        cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles,selfId:binding.id,skipClosures:!!leave });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       if (rival && target > 0) control.input.nitro = rivalNitro(rival, control.targetSpeedMps, control.input.throttle ?? 0) && control.curvaturePerM * state.speedMps * state.speedMps < NITRO_BEND_G * GRAVITY;
       this.physics.setAgentInput(binding.id, binding.other?.turn ? turnInput(binding.other.turn,state.speedMps) : control.input, { ...context.environment, service });

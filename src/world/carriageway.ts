@@ -108,7 +108,10 @@ function laneCount(widthM: number, most: number, least = 2): { count: number; fr
 export function carriagewayLayout(widthM: number): Readonly<CarriagewayLayout> {
   // Every driver asks several times a step, nearly always for the same few widths.
   let known = layouts.get(widthM);
-  if (!known) { if (layouts.size >= 1024) layouts.clear(); layouts.set(widthM, known = layOut(widthM)); }
+  if (!known) { if(layouts.size>=4096){
+    // Evict in rotation so a new taper does not flush all common lane widths.
+    for(let n=0;n<64;n++)layouts.delete(layouts.keys().next().value!);
+  } layouts.set(widthM, known = layOut(widthM)); }
   return known;
 }
 const layouts = new Map<number, Readonly<CarriagewayLayout>>();
