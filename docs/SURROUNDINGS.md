@@ -51,6 +51,7 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 
 - **Which crop grows on a field** the map does not name: by region (`REGION_CROPS`), after the farming regions of the Province: blueberries, corn, hay, raspberries and vegetables in the Fraser Valley; alfalfa and hay on irrigated benches from Lytton to Chase; hay, corn and orchards in the Shuswap. Large mapped blocks are divided into fields of about 200 by 400 m.
 - **Wooden poles.** Along streets with houses or farms, one every 42 m. Along the two-lane highway, where four or more buildings stand near each other, one every 48 m on their side (`HIGHWAY_POLES`). The side is a guess, apart from km 190.4 to 192.2 (left), 234.6 to 236.9, 309 to 311 and 313.4 to 316.9 (right), which were seen in Street View.
+- **Where lines end.** The map leaves poles and whole ends out, so the game adds them by rule ([Power lines](#power-lines)): poles in long gaps, taller poles beside a road, guy wires, pipes down a pole.
 - **Street lamps** at interchanges, on city highways and in towns, every 56 m, unless the map has lamps there (`HIGHWAY_LAMPS`).
 - **Houses, sheds, bales and parked cars** where the map shows a built-up area without its buildings.
 - **Trees on the banks** of the highway in the towns, and forest where the map leaves mountain land blank. They stand ten metres and more beyond the verge. Thin woods and steep slopes are drawn tree by tree, closed forest far off as pictures of several trees. None stands in water (`tests/land-rivers.test.ts`, six crossings).
@@ -58,15 +59,28 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 - **Trains.** They run on the mapped main lines, about 21 km apart on each, at 54 to 79 km/h. Their colours and timetable are the game's own and no railway's name or livery is used. Where a train is follows from the clock of the drive, so nothing is saved.
 - **Animals.** Which live where: deer and coyotes everywhere, bighorn sheep in the Thompson canyon and Banff, elk from Golden east, bears and goats in the Selkirks and Rockies, cattle and horses on pasture, geese on the valley's fields. In wooded country they stand at the edge of the trees, where the road sees them, and in Banff behind the game fence. Mountain goats keep to steep ground. They run from a car that comes near. They are never on the road, and cannot be hit.
 
+## Power lines
+
+`src/world/line-plan.ts` plans, `src/world/land-wires.ts` builds. No wire ends in the air, on any section, also one that is added later:
+
+- **The plan** says which pole follows on which. It uses the land cells, the streets and the whole route's own line, never a tile's ground, so two tiles plan the same poles under the same names. The compiler cuts the map's lines 24 m past the edge of a land cell; the plan joins them again. Lines along streets go on from street to street, and one that stops beside another line's pole hangs on it.
+- **A span** hangs between two poles that stand. Where a line crosses from tile to tile, the tile that is prepared second builds the whole span, because only then are both heights known. `LineBook` keeps what each prepared tile stands and hangs.
+- **In the way.** Over a road and its ramps wires hang at least 5 m high, over the ground 4.4 m. For that the poles grow, by at most 7 m, or one more stands between them. Where neither helps (a high deck, a wide junction) the wires go down a pipe on each side and under the ground.
+- **At the end** a wooden pole has a guy wire with a yellow guard, or a pipe where the ground behind it is a road, water or a building. A line on pylons ends on a pylon.
+- **Near and far.** The poles of a tile and their wires are drawn as one part each, and the wires fade out in the shader before the first pole that holds them does.
+- **Knocked over.** A wire keeps its length and follows the poles that hold it, on both sides and into the next tile (`hangWires` in `src/world/roadside-damage.ts`).
+
+**The check.** `tests/line-ends.test.ts` takes the sections from the route's own list and follows every wire from end to end, on a made-up ground in about a minute, and on the real tiles where sections meet. It also counts the poles that stand against those planned, beside the highway apart, so that a line that is left out is found too. `TCR_WIRES=0:959000` looks at the real tiles of the whole route. Run it after any new land data or section.
+
 ## What stops a car
 
 What looks solid is solid, at every graphics level alike, as far as a car can get from the road (`src/app/map-edge.ts`, `CAR_REACH_M`):
 
 - every tree of 3 m and more: the planted ones ([ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md)), the whole forest behind them, lone trees, and the trees that a picture of several stands for;
 - every building and shed, silos, tanks, water towers, chimneys and masts, down to the ground on a slope;
-- lamps, wooden poles, the legs of pylons, the girders and piers of railway bridges, the street bridges over rivers with their decks and parapets (`src/world/land-bridges.ts`), the trees of an orchard, parked cars, bales, board fences, noise walls and retaining walls.
+- lamps, the legs of pylons, the girders and piers of railway bridges, the street bridges over rivers with their decks and parapets (`src/world/land-bridges.ts`), the trees of an orchard, parked cars, bales, board fences, noise walls and retaining walls.
 
-These give way on purpose: wire, chain-link and rail fences, hedges, crops, sagebrush, trees under 3 m, animals and trains. Nothing solid stands on pavement: whatever has a foot asks for free ground first (`src/world/clear-of-pavement.ts`).
+A wooden pole stops a slow car and breaks from about 50 km/h, as a lamp does; its wires go down with it. These give way on purpose: wire, chain-link and rail fences, hedges, crops, sagebrush, trees under 3 m, animals and trains. Nothing solid stands on pavement: whatever has a foot asks for free ground first (`src/world/clear-of-pavement.ts`).
 
 **How it works.** The tile worker makes the numbers with the tile (`src/world/solid-land.ts`): the shape of each thing, and an index of 24 m squares. The page builds nothing when a tile arrives. `LandSolidField` (`src/app/land-solids.ts`) keeps a pool of cylinders and boxes switched on within 45 m of the player and 14 m of any other vehicle within 180 m, and looks again every 8 m or tenth of a second. They are in the trees' collision group, which the wheels' rays skip: something to hit, never ground to stand on. A vehicle that already stands in something, as in a save from before, can drive out of it.
 

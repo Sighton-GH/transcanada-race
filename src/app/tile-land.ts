@@ -21,7 +21,7 @@ import { treeKinds } from '../world/land-species';
 import { buildFerryTerminal } from '../world/ferry-terminal';
 import { buildThings, type ThingBuilder } from '../world/land-things';
 import type { RoadFencePoint } from '../world/land-barriers';
-import type { HighwayPole } from '../world/land-wires';
+import type { HighwayPole, LineBook, LineSheet } from '../world/land-wires';
 import { HIGHWAY_LAMPS, HIGHWAY_POLES } from '../world/generated/land-cells';
 import type { LandUse } from '../world/land-use';
 import { insideRing } from '../world/building-kinds';
@@ -66,21 +66,51 @@ export const LAND_REACH_M = 1000;
 
 /** Distance beyond the verge of the nearest road of a stretch, with where that is. Fast: one pass over its stations. */
 export function roadside(route: WorldRoute, fromM: number, toM: number) {
-  const stations = Array.from({ length: Math.max(2, Math.ceil((toM - fromM) / 20) + 1) }, (_, k, n = Math.max(2, Math.ceil((toM - fromM) / 20) + 1)) => {
-    const s = fromM + (toM - fromM) * k / (n - 1), p = route.sample(s);
-    return { s, x: p.x, z: p.z, sin: Math.sin(p.heading), cos: Math.cos(p.heading), right: vergeEdgeM(route, s, p.width, 1), left: vergeEdgeM(route, s, p.width, -1), width: p.width, between: landBetween(route, s, p.width) };
-  });
-  const found = { chainage: 0, lateral: 0, beyond: Infinity };
+  const stations = Array.from({ length: Math.max(2, Math.ceil((toM - fromM) / 20) + 1) }, (_, k, n = Math.max(2, Math.ceil((toM - fromM) / 20) + 1)) => stationAt(route, fromM + (toM - fromM) * k / (n - 1)));
+  const found: Beside = { chainage: 0, lateral: 0, beyond: Infinity };
   return (x: number, z: number) => {
     let best = Infinity, at = stations[0]!;
     for (const station of stations) { const d = (x - station.x) ** 2 + (z - station.z) ** 2; if (d < best) { best = d; at = station; } }
-    const dx = x - at.x, dz = z - at.z, along = dx * at.sin + dz * at.cos, lateral = dx * at.cos - dz * at.sin;
-    // Off the end of the stretch the straight distance counts.
-    const across = Math.sign(lateral || 1) * (Math.abs(along) > 25 ? Math.sqrt(best) : Math.abs(lateral));
-    found.chainage = at.s + Math.max(-20, Math.min(20, along)); found.lateral = across; found.beyond = Math.abs(across) - (across < 0 ? at.left : at.right);
-    if (at.between && across < 0 && found.beyond < 0) found.beyond = Math.max(found.beyond, Math.min(-across - at.between[0], at.between[1] + across));
-    return found;
+    return besideStation(at, x, z, best, found);
   };
+}
+type Station = ReturnType<typeof stationAt>;
+interface Beside { chainage: number; lateral: number; beyond: number }
+function stationAt(route: WorldRoute, s: number) {
+  const p = route.sample(s);
+  return { s, x: p.x, z: p.z, sin: Math.sin(p.heading), cos: Math.cos(p.heading), right: vergeEdgeM(route, s, p.width, 1), left: vergeEdgeM(route, s, p.width, -1), width: p.width, between: landBetween(route, s, p.width) };
+}
+function besideStation(at: Station, x: number, z: number, best: number, found: Beside): Beside {
+  const dx = x - at.x, dz = z - at.z, along = dx * at.sin + dz * at.cos, lateral = dx * at.cos - dz * at.sin;
+  // Off the end of the stretch the straight distance counts.
+  const across = Math.sign(lateral || 1) * (Math.abs(along) > 25 ? Math.sqrt(best) : Math.abs(lateral));
+  found.chainage = at.s + Math.max(-20, Math.min(20, along)); found.lateral = across; found.beyond = Math.abs(across) - (across < 0 ? at.left : at.right);
+  if (at.between && across < 0 && found.beyond < 0) found.beyond = Math.max(found.beyond, Math.min(-across - at.between[0], at.between[1] + across));
+  return found;
+}
+
+const ROAD_STEP_M = 20, ROAD_CELL_M = 240, ROAD_FAR_CELLS = 8;
+const wholeRoads = new WeakMap<WorldRoute, (x: number, z: number) => Beside>();
+/**
+ * The same as `roadside`, asked of the whole route: whichever tile asks, a place gets one answer. The power lines go by it,
+ * which cross from tile to tile (src/world/line-plan.ts). Beyond ROAD_FAR_CELLS cells no road counts.
+ */
+export function besideRoute(route: WorldRoute): (x: number, z: number) => Beside {
+  let ask = wholeRoads.get(route); if (ask) return ask;
+  const cells = new Map<number, number[]>(), cell = (i: number, j: number) => (i + 0x8000) * 0x10000 + j + 0x8000, n = Math.max(1, Math.ceil(route.length / ROAD_STEP_M)), xs = new Float64Array(n + 1), zs = new Float64Array(n + 1), stations = new Map<number, Station>(), found: Beside = { chainage: 0, lateral: 0, beyond: Infinity };
+  for (let k = 0; k <= n; k++) { const p = route.sample(route.length * k / n), key = cell(Math.floor(p.x / ROAD_CELL_M), Math.floor(p.z / ROAD_CELL_M)), list = cells.get(key); xs[k] = p.x; zs[k] = p.z; if (list) list.push(k); else cells.set(key, [k]); }
+  ask = (x, z) => {
+    const i = Math.floor(x / ROAD_CELL_M), j = Math.floor(z / ROAD_CELL_M); let best = Infinity, at = -1;
+    for (let r = 0; r <= ROAD_FAR_CELLS; r++) {
+      // Whatever lies in this ring is at least so far away.
+      if (r > 1 && best <= ((r - 1) * ROAD_CELL_M) ** 2) break;
+      for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b += Math.abs(a) === r ? 1 : 2 * r || 1) { const list = cells.get(cell(i + a, j + b)); if (list) for (const k of list) { const d = (x - xs[k]!) ** 2 + (z - zs[k]!) ** 2; if (d < best) { best = d; at = k; } } }
+    }
+    if (at < 0) { found.chainage = 0; found.lateral = found.beyond = Infinity; return found; }
+    let station = stations.get(at); if (!station) stations.set(at, station = stationAt(route, route.length * at / n));
+    return besideStation(station, x, z, best, found);
+  };
+  wholeRoads.set(route, ask); return ask;
 }
 
 /**
@@ -236,14 +266,18 @@ export function highwayLamps(route: WorldRoute, [fromM, toM]: readonly [number, 
   return out;
 }
 
-const HIGHWAY_POLE_STEP_M = 48;
+const HIGHWAY_POLE_STEP_M = 48, HIGHWAY_POLE_GAP_M = 300;
+/** The lines along the highway are planned this far past a tile, so that the next one plans the same ends. */
+const LINE_PLAN_M = 900;
 /** The poles of the lines that follow the highway, with one more at each end: the wires go on into the next tile. */
 export function highwayPoles(route: WorldRoute, [fromM, toM]: readonly [number, number], anchor: Vec3): HighwayPole[] {
   const out: HighwayPole[] = [];
   for (const [a, b, side] of HIGHWAY_POLES[route.id] ?? []) {
-    let first = true;
+    let first = true, last = -Infinity;
     for (let n = Math.max(Math.ceil(a / HIGHWAY_POLE_STEP_M), Math.floor(fromM / HIGHWAY_POLE_STEP_M) - 1); n * HIGHWAY_POLE_STEP_M < Math.min(b, toM + 2 * HIGHWAY_POLE_STEP_M, route.length); n++) {
-      const s = n * HIGHWAY_POLE_STEP_M, p = route.sample(s); if (p.structure === 'tunnel' || p.structure === 'bridge' || route.hasOppositeCarriageway(s)) { first = true; continue; }
+      // A short bridge has the line go on beside it, from bank to bank.
+      const s = n * HIGHWAY_POLE_STEP_M, p = route.sample(s); if (p.structure === 'tunnel' || p.structure === 'bridge' || route.hasOppositeCarriageway(s)) continue;
+      first ||= s - last > HIGHWAY_POLE_GAP_M; last = s;
       const c = Math.cos(p.heading), sn = Math.sin(p.heading), off = side * (vergeEdgeM(route, s, p.width, side) - .8);
       out.push({ x: p.x + c * off, z: p.z - sn * off, roadY: p.y - anchor.y, dx: sn, dz: c, own: s >= fromM && s < toM, first }); first = false;
     }
@@ -299,7 +333,22 @@ export function clearPastJoins(route: WorldRoute, terrain: { mesh: SurfaceMesh }
   terrain.mesh = { ...terrain.mesh, trees: terrain.mesh.trees?.filter(tree => !excluded(tree.x, tree.z)) }; return trunks.filter(trunk => !excluded(trunk.x, trunk.z));
 }
 
-export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}): void {
+/** On a ramp, a fuel station, a building or a structure of the highway, or within a margin of one. */
+export function takenBeside(route: WorldRoute, near: ReturnType<typeof roadside>, buildings: readonly PlacedBuilding[]): (x: number, z: number, margin?: number, banks?: boolean) => boolean {
+  return (x, z, margin = 6, banks = false) => {
+    const { chainage, lateral } = near(x, z);
+    return nearBuilding(buildings, x, z, margin) || (banks ? nearRampPavement(route, chainage, lateral, 3) : insideInterchangeArea(route, chainage, lateral, 14)) || onStationGround(route, chainage, lateral, 10) || nearHighwayStructure(route, x, z, 12);
+  };
+}
+const aboveAnchor = (low: ReturnType<typeof lowWireBeside>, anchor: Readonly<Vec3>) => (x: number, y: number, z: number) => low(x, y + anchor.y, z);
+/** What the power lines ask of the road: the same answers for every tile. */
+export function wholeRoad(route: WorldRoute, anchor: Readonly<Vec3>) {
+  const whole = besideRoute(route); return { beyondVerge: (x: number, z: number) => whole(x, z).beyond, clearing: clearingBeside(route, whole), lowWire: aboveAnchor(lowWireBeside(route, whole), anchor) };
+}
+/** The poles along the highway for the plan of a tile's lines. */
+export const plannedPoles = (route: WorldRoute, [fromM, toM]: readonly [number, number], anchor: Vec3): HighwayPole[] => highwayPoles(route, [fromM - LINE_PLAN_M, toM + LINE_PLAN_M], anchor);
+
+export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}, lines?: { readonly book: LineBook; readonly sheet: LineSheet }): void {
   const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
   const sampler = ownGround(route, terrain, near, joins), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const sea = seaLevel(route, interval[0]);
@@ -311,14 +360,10 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     for (let i=0; i<forest.length; i+=5) if (!excluded(forest[i]!,forest[i+2]!)) clear.push(forest[i]!,forest[i+1]!,forest[i+2]!,forest[i+3]!,forest[i+4]!);
     terrain.mesh = { ...terrain.mesh, forest: Float32Array.from(clear) };
   }
-  const taken = (x: number, z: number, margin = 6, banks = false) => {
-    if (excluded?.(x,z)) return true;
-    const { chainage, lateral } = near(x, z);
-    return nearBuilding(buildings, x, z, margin) || (banks ? nearRampPavement(route, chainage, lateral, 3) : insideInterchangeArea(route, chainage, lateral, 14)) || onStationGround(route, chainage, lateral, 10) || nearHighwayStructure(route, x, z, 12);
-  };
-  terrain.mesh.things = buildThings({ route, routeId: route.id, ...(service ? { serviceLane: service } : {}), buildings, cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: (low => (x: number, y: number, z: number) => low(x, y + terrain.anchor.y, z))(lowWireBeside(route, near)), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildings, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
+  const free = takenBeside(route, near, buildings), taken = (x: number, z: number, margin = 6, banks = false) => !!excluded?.(x, z) || free(x, z, margin, banks);
+  terrain.mesh.things = buildThings({ route, routeId: route.id, ...(lines ? { lines } : {}), past: pastJoins(route, near, joins), plan: wholeRoad(route, terrain.anchor), ...(service ? { serviceLane: service } : {}), buildings, cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: aboveAnchor(lowWireBeside(route, near), terrain.anchor), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildings, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
     toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
-    highwayLamps: highwayLamps(route, interval), highwayPoles: highwayPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM),
+    highwayLamps: highwayLamps(route, interval), highwayPoles: plannedPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM),
     ...(interval[0] < 1 && raceOffsetM < 1 ? { own: (out: ThingBuilder) => buildFerryTerminal(route, terrain.anchor, out) } : {}) });
   const close: number[] = [];
   terrain.mesh.cards = scatterLand({

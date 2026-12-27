@@ -13,19 +13,21 @@ import { VertexBuffer } from '@babylonjs/core/Buffers/buffer';
 import { Mesh } from '@babylonjs/core/Meshes/mesh';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
-import type { LandThingPart } from '../world/land-things';
+import { FADES, LINE_PARTS, type LandThingPart } from '../world/land-things';
 import { skyShare } from './land-cards';
 
 /** At least this far from the camera a thing that stops a car is drawn, metres. */
 const FIRM_SEEN_M = 150;
 export const THING_ATTRIBUTES = ['thingColour', 'thingCoords'] as const;
-interface ThingState { /** 0 by day to 1 after dark. */ night: number; /** Share of the rooms that are lit now. */ rooms: number; parkedSnow: number; pixel: number; /** Share of the open sky's light at noon. */ sky: number }
+interface ThingState { /** 0 by day to 1 after dark. */ night: number; /** Share of the rooms that are lit now. */ rooms: number; parkedSnow: number; pixel: number; /** Share of the open sky's light at noon. */ sky: number; /** How far the wires of wooden poles show, and those of tall poles and pylons. */ wiresM: number; tallWiresM: number }
 
 const vertexCode = (wgsl: boolean) => {
-  const inn = wgsl ? 'vertexInputs.' : '', out = wgsl ? 'vertexOutputs.' : '', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', f = wgsl ? 'let ' : 'float ', v3 = wgsl ? 'let ' : 'vec3 ', V3 = wgsl ? 'vec3f' : 'vec3', V4 = wgsl ? 'vec4f' : 'vec4', state = wgsl ? 'uniforms.thingState' : 'thingState';
+  const inn = wgsl ? 'vertexInputs.' : '', out = wgsl ? 'vertexOutputs.' : '', eye = wgsl ? 'scene.vEyePosition.xyz' : 'vEyePosition.xyz', f = wgsl ? 'let ' : 'float ', v3 = wgsl ? 'let ' : 'vec3 ', V3 = wgsl ? 'vec3f' : 'vec3', V4 = wgsl ? 'vec4f' : 'vec4', state = wgsl ? 'uniforms.thingState' : 'thingState', reach = wgsl ? 'uniforms.thingReach' : 'thingReach', change = wgsl ? 'var ' : 'float ';
+  // A wire is gone before the first pole that could hold it is: the poles of a part show at least as far (LandThingsMaterial.range).
   return `
 {${wgsl ? 'var ' : 'float '}seen=1.;${f}kind=floor(${inn}thingColour.a*255.+.5);if(kind>5.5&&kind<6.5){${v3}toEye=${eye}-worldPos.xyz;${v3}side=normalize(cross(${out}vNormalW,toEye)+${V3}(.00001,0.,0.));
-${f}half_=max(${inn}thingCoords.y,length(toEye)*${state}.z);worldPos=${V4}(worldPos.xyz+side*${inn}thingCoords.x*half_,worldPos.w);${out}vNormalW=normalize(toEye*.6/max(length(toEye),.01)+${V3}(0.,.55,0.));seen=clamp(${inn}thingCoords.y/half_*2.4,0.,1.);}
+${f}half_=max(${inn}thingCoords.y,length(toEye)*${state}.z);worldPos=${V4}(worldPos.xyz+side*${inn}thingCoords.x*half_,worldPos.w);${out}vNormalW=normalize(toEye*.6/max(length(toEye),.01)+${V3}(0.,.55,0.));seen=clamp(${inn}thingCoords.y/half_*2.4,0.,1.);
+${f}fades=${inn}thingCoords.z;if(fades>${FADES.none}.5){${change}ends=${reach}.x;if(fades>${FADES.pole}.5){ends=${reach}.y;}seen*=1.-smoothstep(ends*.7,ends,length(toEye));}}
 ${out}vThing=${inn}thingCoords;if(kind>5.5&&kind<6.5){${out}vThing.w=seen;}${out}vThingColour=${inn}thingColour;}
 `;
 };
@@ -75,8 +77,8 @@ class LandThingPlugin extends MaterialPluginBase {
   override getClassName(): string { return 'LandThingPlugin'; }
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
   override getAttributes(attributes: string[]): void { attributes.push(...THING_ATTRIBUTES); }
-  override getUniforms() { return { ubo: [{ name: 'thingState', size: 4, type: 'vec4' }, { name: 'thingSnow', size: 1, type: 'float' }], vertex: 'uniform vec4 thingState;\n', fragment: 'uniform vec4 thingState;\nuniform float thingSnow;\n' }; }
-  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.rooms, this.state.pixel, this.state.sky); uniforms.updateFloat('thingSnow', this.state.parkedSnow); }
+  override getUniforms() { return { ubo: [{ name: 'thingState', size: 4, type: 'vec4' }, { name: 'thingReach', size: 4, type: 'vec4' }, { name: 'thingSnow', size: 1, type: 'float' }], vertex: 'uniform vec4 thingState;uniform vec4 thingReach;\n', fragment: 'uniform vec4 thingState;\nuniform float thingSnow;\n' }; }
+  override bindForSubMesh(uniforms: UniformBuffer): void { uniforms.updateFloat4('thingState', this.state.night, this.state.rooms, this.state.pixel, this.state.sky); uniforms.updateFloat4('thingReach', this.state.wiresM, this.state.tallWiresM, 0, 0); uniforms.updateFloat('thingSnow', this.state.parkedSnow); }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
     const wgsl = shaderLanguage === 1, varyings = wgsl ? 'varying vThing: vec4f;varying vThingColour: vec4f;\n' : 'varying vec4 vThing;varying vec4 vThingColour;\n';
     if (shaderType === 'vertex') return { CUSTOM_VERTEX_DEFINITIONS: (wgsl ? 'attribute thingColour: vec4f;attribute thingCoords: vec4f;\n' : 'attribute vec4 thingColour;attribute vec4 thingCoords;\n') + varyings, CUSTOM_VERTEX_UPDATE_WORLDPOS: vertexCode(wgsl) };
@@ -94,11 +96,11 @@ export class LandThingsMaterial {
   readonly material: StandardMaterial;
   /** For wires and thin steel: they are blended by how much of a pixel they fill. */
   private readonly fine: StandardMaterial;
-  private readonly state: ThingState = { night: 0, rooms: .1, parkedSnow: 0, pixel: .0006, sky: 1 };
+  private readonly state: ThingState = { night: 0, rooms: .1, parkedSnow: 0, pixel: .0006, sky: 1, wiresM: 700, tallWiresM: 5000 };
   private smallM = 700;
   private farM = 5000;
   /** Every mesh of the land with its part. */
-  private readonly meshes = new Map<Mesh, Pick<LandThingPart, 'small' | 'firm'> & { readonly total: number; readonly terminal: boolean }>();
+  private readonly meshes = new Map<Mesh, Pick<LandThingPart, 'small' | 'firm'> & { readonly total: number; readonly terminal: boolean; /** Poles or their wires, one part for the whole tile. */ readonly lines: boolean }>();
   constructor(private readonly scene: Scene) {
     const make = (name: string) => { const material = new StandardMaterial(name, scene); material.diffuseColor = Color3.White(); material.specularColor = new Color3(.05, .05, .05); material.specularPower = 40; material.backFaceCulling = false; material.twoSidedLighting = false; new LandThingPlugin(material, this.state); return material; };
     this.material = make('land-things'); this.fine = make('land-wires'); this.fine.transparencyMode = Material.MATERIAL_ALPHABLEND; this.fine.disableDepthWrite = true;
@@ -109,21 +111,21 @@ export class LandThingsMaterial {
    * How far the large things show, and the small ones (cars, bales, lamps, poles, fences); 0 for none.
    * What stops a car shows near the camera all the same: of a part that is not drawn otherwise, that alone.
    */
-  setDistance(farM: number, smallM: number): void { this.farM = farM; this.smallM = smallM; for (const mesh of this.meshes.keys()) this.range(mesh); }
+  setDistance(farM: number, smallM: number): void { this.farM = farM; this.smallM = smallM; this.state.wiresM = Math.max(1, smallM); this.state.tallWiresM = Math.max(1, farM); for (const mesh of this.meshes.keys()) this.range(mesh); }
   private range(mesh: Mesh): void {
     // Distances are measured to the middle of a part, so its near things need as much more as it is wide.
-    const { small, firm, total, terminal } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
+    const { small, firm, total, terminal, lines } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, wide = lines && reach > 0 ? mesh.getBoundingInfo().boundingSphere.radius : 0, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
     mesh.isVisible = reach > 0 || firm > 0; for (const part of mesh.subMeshes) {
       // A part that draws only some of its triangles needs bounds of its own: without them blended things, wires and thin posts, stop the picture.
       part.indexCount = reach > 0 ? total : firm; part.setBoundingInfo(mesh.getBoundingInfo());
     }
-    mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach, near), null);
+    mesh.removeLODLevel(null as unknown as Mesh); mesh.addLODLevel(Math.max(1, reach + wide, near), null);
   }
   mesh(name: string, part: LandThingPart): Mesh {
     const mesh = new Mesh(name, this.scene), engine = this.scene.getEngine();
-    mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: !!part.posts, size: 3 }));
-    const lines=part.posts?.some(post=>!post.board)??false;
-    if(part.posts){
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: !!(part.posts || part.wires?.length), size: 3 }));
+    const moves=!!(part.posts||part.wires?.length);
+    if(moves){
       // Several posts can fall in the same physics tick, with several
       // ticks per frame. Upload the final pose and refit bounds once.
       let queued=false;
@@ -134,13 +136,13 @@ export class LandThingsMaterial {
           queued=false;
           if(mesh.isDisposed())return;
           mesh.updateVerticesData(VertexBuffer.PositionKind,part.positions,true);
-          if(lines)mesh.getVertexBuffer(VertexBuffer.NormalKind)?.update(part.normals);
+          mesh.getVertexBuffer(VertexBuffer.NormalKind)?.update(part.normals);
         });
       };
       redrawPosts.set(part,draw);
       mesh.onDisposeObservable.addOnce(()=>{if(redrawPosts.get(part)===draw)redrawPosts.delete(part);});
     }
-    mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: lines, size: 4, type: VertexBuffer.BYTE, normalized: true }));
+    mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: moves, size: 4, type: VertexBuffer.BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.colours, 'thingColour', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
     mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'thingCoords', { updatable: false, size: 4 }));
     mesh.setIndices(part.indices, part.positions.length / 3);
@@ -148,6 +150,6 @@ export class LandThingsMaterial {
     return mesh;
   }
   /** A part of a tile: it shows as far as the graphics level says. */
-  tilePart(name: string, part: LandThingPart): Mesh { const mesh = this.mesh(name, part); this.meshes.set(mesh, { small: part.small, firm: part.firm, total: part.indices.length, terminal: part.key.startsWith('terminal') }); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh; }
+  tilePart(name: string, part: LandThingPart): Mesh { const mesh = this.mesh(name, part); this.meshes.set(mesh, { small: part.small, firm: part.firm, total: part.indices.length, terminal: part.key.startsWith('terminal'), lines: LINE_PARTS.has(part.key) }); this.range(mesh); mesh.onDisposeObservable.addOnce(() => { this.meshes.delete(mesh); }); return mesh; }
   dispose(): void { this.material.dispose(); this.fine.dispose(); }
 }
