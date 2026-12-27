@@ -26,3 +26,4 @@ Handoff — fixed check 15 by restricting layout inspection to Mesh. Added Auto 
 5 continuation — history-weight and road-history reject transient rain and spray. Inspect wet road reflections and trailing lights.
 6 continuation — auto:a rehearses neighbouring quality levels during loading. Check memory peaks, return to initial tier and subsequent live changes.
 7 continuation — light:b now shares horizon samples across roofs, road and land in the worker. Check boundaries.
+8 continuation — guarded facade atlas bounds and invalid ambience inputs. Varied nearby bough normals. Check day and night images.
