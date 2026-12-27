@@ -302,6 +302,7 @@ export function buildThings(input: ThingsInput): LandThings {
   streetLamps(input, ground, (x, y, z, high, tx, tz) => { beside(x, y, z, high, (px, py, pz) => { lamp(px, py, pz, high, tx, tz, 1.8, false); }); });
   poleLines(input, out, ground);
   barriers(input, out, ground); roadFences(input, out, ground);
+  culverts(input,out,ground);
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
@@ -381,4 +382,36 @@ function bale(out: ThingBuilder, x: number, y: number, z: number, angle: number,
   const c = Math.cos(angle), s = Math.sin(angle), R = .72, W = .62, sides = 8, at = (t: number, w: number): [number, number, number] => [x + c * Math.cos(t) * R - s * w, y + R * .94 + Math.sin(t) * R, z + s * Math.cos(t) * R + c * w], end: [number, number, number][] = [], other: [number, number, number][] = [], face: Rgb = [rgb[0] * .88, rgb[1] * .86, rgb[2] * .8];
   for (let k = 0; k < sides; k++) { const a = k / sides * Math.PI * 2, b = (k + 1) / sides * Math.PI * 2; out.face([at(a, -W), at(a, W), at(b, W), at(b, -W)], rgb); end.push(at(-a, W)); other.push(at(a, -W)); }
   out.face(end, face); out.face(other, face);
+}
+// Terminate narrow mapped streams at the edge of the protected bank.
+function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=>number|undefined){
+  const done=new Set<string>();
+  for(const cell of input.cells)for(const line of cell.brooks){
+    if(line.half>4)continue;
+    let before;
+    for(const q of walk(line,3,0)){
+      const open=input.beyondVerge(q.x,q.z)>=18;
+      const prev=before;before={...q,open};
+      if(!prev||prev.open===open)continue;
+      const p=open?q:prev,sign=open?1:-1,dx=q.dx*sign,dz=q.dz*sign;
+      const y=ground(p.x,p.z);
+      if(y===undefined||input.built(p.x,p.z)||!input.clearing(p.x,p.z,0,2))continue;
+      const key=Math.round(p.x/5)+','+Math.round(p.z/5);
+      if(done.has(key))continue;
+      done.add(key);
+      const x=p.x-input.anchor.x,z=p.z-input.anchor.z,r=Math.min(1.15,line.half*.55);
+      out.begin(x,z,true);
+      const at=(k:number,t:number,rad:number)=>{
+        const angle=k*Math.PI/8,d=Math.cos(angle)*rad;
+        return [x+t*dx-d*dz,y+r*.56+Math.sin(angle)*rad,z+t*dz+d*dx] as const;
+      };
+      for(let i=0;i<16;i++){
+        const j=i+1;
+        out.face([at(i,0,r),at(j,0,r),at(j,-2,r),at(i,-2,r)],[128,127,119]);
+        out.face([at(i,0,r),at(i,0,.78*r),at(j,0,.78*r),at(j,0,r)],[162,162,154]);
+        out.face([at(i,0,.78*r),at(i,-.6,.78*r),at(j,-.6,.78*r),at(j,0,.78*r)],[71,72,70]);
+      }
+      out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);
+    }
+  }
 }
