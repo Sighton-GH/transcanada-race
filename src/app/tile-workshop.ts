@@ -20,7 +20,7 @@ import type { SolidTrunk } from './tree-colliders';
 
 /** One surface of a prepared tile, as the installer would have given it to the physics world and the renderer. */
 export interface WorkshopSurface { kind: string; mesh: SurfaceMesh; uvs: readonly number[]; anchor: Vec3; solid: boolean }
-export interface WorkshopTile { surfaces: WorkshopSurface[]; trunks: SolidTrunk[]; /** The road's paint, when the request planned it. */ roadMarkings?: PreparedRoadMarkings }
+export interface WorkshopTile { timings?:Record<string,number>; surfaces: WorkshopSurface[]; trunks: SolidTrunk[]; /** The road's paint, when the request planned it. */ roadMarkings?: PreparedRoadMarkings }
 
 /** The main line's lines over a tile, planned by the page in route coordinates and laid on the tile's pavement by the worker (render/pavement-paint.ts). */
 export interface PlannedPaint { interval: readonly [number, number]; lines: readonly MarkingLine[] }
@@ -35,6 +35,7 @@ export type WorkshopRequest =
 export type WorkshopReply =
   | { type: 'ready' }
   | { type: 'broken'; message: string }
+  | {type:'piece';id:number;surface:WorkshopSurface}
   | { type: 'done'; id: number; tile: NationalTileData | WorkshopTile }
   | { type: 'failed'; id: number; name: string; message: string };
 
@@ -51,6 +52,8 @@ interface Waiting { settle(reply: WorkshopReply | null): void }
 const SILENT_MS = 30_000;
 
 export class TileWorkshop {
+  private readonly partial=new Map<number,WorkshopSurface[]>();
+  readonly timings:Record<string,number>={};
   private state: 'opening' | 'ready' | 'broken' = 'opening';
   private readonly waiting = new Map<number, Waiting>();
   private nextId = 1;
@@ -60,6 +63,16 @@ export class TileWorkshop {
   constructor(private readonly port: WorkshopPort, lengthM: number) {
     port.onmessage = event => {
       const reply = event.data;
+      if(reply.type==='piece'){
+        if(!this.waiting.has(reply.id))return;
+        const list=this.partial.get(reply.id)??[];
+        list.push(reply.surface);this.partial.set(reply.id,list);return;
+      }
+      if(reply.type==='done'&&'surfaces' in reply.tile){
+        const list=this.partial.get(reply.id);
+        if(list)reply.tile.surfaces=list.concat(reply.tile.surfaces);
+        Object.assign(this.timings,reply.tile.timings);
+      }
       if (reply.type === 'ready') { if (this.state === 'opening') this.state = 'ready'; } else if (reply.type === 'broken') this.fail(reply.message);
       else this.waiting.get(reply.id)?.settle(reply);
     };
@@ -120,7 +133,7 @@ export class TileWorkshop {
     const started=performance.now();
     events.record?.(type,tileId);
     return new Promise((resolve, reject) => {
-      const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel); this.waiting.delete(id); };
+      const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel); this.waiting.delete(id);this.partial.delete(id); };
       const cancel = () => {
         finish();
         this.port.postMessage({ type: 'release', id });

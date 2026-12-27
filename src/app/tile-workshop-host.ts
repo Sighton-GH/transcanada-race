@@ -1,3 +1,4 @@
+import {TileTimer} from './tile-workshop-timing';
 import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {postBends} from '../world/roadside-damage';
@@ -130,12 +131,14 @@ export class TileWorkshopHost {
     return tile;
   }
   /** Prepares a tile and keeps it as installed until its request is released; returns what it would have installed. */
-  private async install(id: number, tileId: string, signal: AbortSignal) {
+  private async install(id: number, tileId: string, signal: AbortSignal,timer?:TileTimer) {
     const parts = await this.opened!;
     const abandon = () => { if (signal.aborted) throw new DOMException('Tile preparation cancelled', 'AbortError'); };
     abandon();
     const tile = this.tiles.get(tileId) ?? await this.read(tileId, signal);
+    timer?.mark("read");
     const stage = await parts.installer.prepare(tile, { frame: parts.frame, generation: 0, signal, maximumResidentBytes: Number.MAX_SAFE_INTEGER });
+    timer?.mark("geometry");
     const capture = this.capture = { surfaces: [] as WorkshopSurface[], solids: new Set<SurfaceMesh>(), trunks: [] as SolidTrunk[] };
     let installed: NationalInstalledTile;
     try { installed = stage.commit(); } catch (error) { stage.discard(); throw error; } finally { this.capture = null; }
@@ -145,13 +148,29 @@ export class TileWorkshopHost {
     return capture;
   }
   private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<WorkshopTile> {
-    const capture = await this.install(id, tileId, signal);
+    const timer=new TileTimer();
+    const capture = await this.install(id, tileId, signal,timer);
+    timer.mark('commit');
     const facades = capture.surfaces.some(surface => 'facades' in surface.mesh);
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins.
-    const surfaces = capture.surfaces.map(surface => structuredClone(surface));
-    for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface);
+    const surfaces:WorkshopSurface[]=[];
+    const split=pack4.tiles==='b';
+    for(let pass=0;pass<(split?2:1);pass++){
+      for(const original of capture.surfaces){
+        if(split&&Number(!original.solid)!==pass)continue;
+        if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+        const surface=structuredClone(original);
+        if(!facades||(surface.kind!=='building'&&surface.kind!=='roof'))prepareRenderBuffers(surface);
+        if(split){
+          this.post({type:'piece',id,surface},[...buffersOf(surface)]);
+          await new Promise<void>(resolve=>setTimeout(resolve,0));
+        }else surfaces.push(surface);
+        timer.mark('buffers/'+original.kind);
+      }
+    }
     const road = capture.surfaces.find(surface => surface.kind === 'road'), interval = road?.mesh.interval;
     const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
-    return { surfaces, trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };
+    timer.mark("paint");
+    return { timings:timer.times,surfaces, trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };
   }
 }
