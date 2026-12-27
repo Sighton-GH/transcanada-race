@@ -18,3 +18,4 @@ Code and test cases only. No runtime checks, image processing, measurements or b
 | 12 implemented candidates | low:a visibility, b mirror reuse, c map cadence and marker pool. draw-candidates, cockpit-mirrors, interface, map-markers | Compare Minimum and Low at km 17 and 443. Top three CPU costs unconfirmed. |
 
 Coordinate two small Pack 2 overlaps in src/app/physics-world.ts (snapshot copies and rollover reads) and src/render/actor-visual.ts (wheel palette). No Pack 3 generator edits. Prioritize G08 touch and G16 presentation, then graphics trials individually.
+1 update — garbage:b now carries independent actor transforms from presentation to the renderer. Reused aircraft membership and sun/light scratch.
