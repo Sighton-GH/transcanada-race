@@ -6,7 +6,7 @@ import type { SpatialAudioScene } from './spatial';
 import { impactSound,scrapeSound, type ImpactSide } from './impact';
 import { presence, smoothstep, engineCycleHz, engineMix, engineSpectrum, firingHz, motorSpectrum, type HarmonicSpectrum } from './timbre';
 import { midiHz, musicEvents, musicIntensityTarget, musicTempo, STEPS_PER_BAR, type MusicEvent } from './music';
-export interface AudioFrame extends Surroundings { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;timeS?:number;hybrid?:boolean;singleSpeed?:boolean;crackle?:boolean;road?:RoadSound }
+export interface AudioFrame extends Surroundings { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;timeS?:number;hybrid?:boolean;singleSpeed?:boolean;crackle?:boolean;road?:RoadSound;/** The car rubs along a wall or a barrier: how fast, and how hard it is pushed on it. */scrape?:{slideMps:number;pushMps2:number}|null }
 type Bus='engine'|'vehicles'|'environment'|'siren'|'music'|'ui';
 type Voice={source:OscillatorNode|AudioBufferSourceNode;gain:GainNode;filter?:BiquadFilterNode};
 interface MusicGraph {
@@ -180,6 +180,7 @@ export class GameAudio {
   update(frame:AudioFrame,scene?:SpatialAudioScene):void{
     if(!this.context||!this.running||this.context.state!=='running')return;
     const c=this.context,time=c.currentTime,s=this.settings,reduced=s.reducedAudio,inside=frame.cockpit?.6:1,speedMps=Math.abs(frame.speedMps),speed=Math.min(1.5,speedMps/90),rpm=Math.max(300,frame.rpm),load=Math.max(0,Math.min(1,frame.throttle));
+    if(frame.scrape)this.rub(frame.scrape,frame.cockpit);
     const dt=Math.max(0,Math.min(.2,time-this.lastControl));
     if(scene?.cut||this.lastControl<0){
       this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.settled=0;
@@ -363,9 +364,9 @@ export class GameAudio {
     parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);parameter.linearRampToValueAtTime(sound.gain,time+sound.attackS);parameter.linearRampToValueAtTime(0,time+sound.attackS+sound.decayS);
     return true;
   }
-  /** Called again and again while the car rubs along something: it swells, and dies away a moment after the last call. Never over a crash that still sounds. */
-  playScrape(slideMps:number,pushMps2:number,cockpit:boolean):void{
-    if(!this.context||!this.running||this.context.state!=='running'||this.context.currentTime<this.impactUntil)return;
+  /** Frame after frame while the car rubs along something: it swells, and dies away a moment after the last. Never over a crash that still sounds. */
+  private rub({slideMps,pushMps2}:{slideMps:number;pushMps2:number},cockpit:boolean):void{
+    if(!this.context||this.context.currentTime<this.impactUntil)return;
     const sound=scrapeSound(slideMps,pushMps2,{cockpit,reducedAudio:this.settings.reducedAudio});if(!sound)return;
     const time=this.context.currentTime,voice=this.voices.impact!,parameter=voice.gain.gain;
     voice.filter!.frequency.cancelScheduledValues(time);voice.filter!.frequency.setTargetAtTime(sound.lowpassHz,time,.05);

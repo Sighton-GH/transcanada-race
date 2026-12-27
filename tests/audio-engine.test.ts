@@ -129,7 +129,8 @@ it('rubs along a barrier as long as it is told so, louder with speed, and never 
   const {impactSound,scrapeSound}=await import('../src/audio/impact');
   const c=new ContextDouble(),audio=new GameAudio(defaultSettings(),()=>c.asContext()),o={cockpit:false,reducedAudio:false};
   expect(scrapeSound(1,20,o)).toBeNull();expect(scrapeSound(40,20,o)!.gain).toBeGreaterThan(scrapeSound(15,20,o)!.gain);expect(scrapeSound(90,500,o)!.gain).toBeLessThan(impactSound(20,'front',o)!.gain);
-  await audio.unlock();const after=(t:number)=>c.nodes.flatMap(n=>n.kind==='gain'?n.gain.events.filter(e=>e.kind==='target'&&e.time>=t):[]);
-  c.currentTime=5;audio.playScrape(30,20,false);expect(after(5).at(-1)).toMatchObject({value:0});expect(after(5).length).toBe(2);
-  c.currentTime=6;audio.playImpact(20,'left',false);audio.playScrape(30,20,false);expect(after(6)).toHaveLength(0);await audio.dispose();
- });
+  const scrape={slideMps:30,pushMps2:20},gain=scrapeSound(30,20,o)!.gain,rubs=()=>c.nodes.flatMap(n=>n.kind==='gain'?n.gain.events.filter(e=>e.kind==='target'&&e.value===gain):[]).length;
+  await audio.unlock();c.currentTime=5;audio.update(frame);expect(rubs()).toBe(0);audio.update({...frame,scrape});expect(rubs()).toBe(1);
+  c.currentTime=6;audio.playImpact(20,'left',false);audio.update({...frame,scrape});expect(rubs()).toBe(1);
+  c.currentTime=8;audio.update({...frame,scrape});expect(rubs()).toBe(2);await audio.dispose();
+});

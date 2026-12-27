@@ -1,3 +1,4 @@
+import { SeatMotion } from '../src/vehicles/handling';
 import { afterEach, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
@@ -30,7 +31,7 @@ it('G15/G16 changes garage cars without replacing the scene passes or retaining 
   for (const mesh of shadowParts(player.meshes)) shadow.addShadowCaster(mesh, false);
   const mirrors = { dispose: vi.fn() }, setQuality = vi.fn();
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
-  Object.assign(renderer, {
+  Object.assign(renderer, { seatMotion: new SeatMotion(),
     scene, shadow, player, mirrors, setQuality, carTier: 2, npcDetail: new Map(),
     settings: { ...defaultSettings(), quality: 'High' },
   });
