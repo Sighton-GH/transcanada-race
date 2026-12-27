@@ -16,7 +16,7 @@ export function spatialMix(listener:AudioListenerPose,source:Pick<SpatialAudioSo
   if(!finite(listener.position)||!finite(listener.velocity)||!Number.isFinite(listener.heading)||!finite(source.position)||!finite(source.velocity))throw new Error('Nonfinite positional audio input');
   const dx=source.position.x-listener.position.x,dy=source.position.y-listener.position.y,dz=source.position.z-listener.position.z;
   const distanceM=Math.hypot(dx,dy,dz),horizontal=Math.hypot(dx,dz),inverse=1/Math.max(.5,distanceM);
-  const reference=source.kind==='helicopter'?45:source.siren?28:16;
+  const reference=source.kind==='helicopter'?45:source.siren?48:16;
   const maxDistance=source.kind==='helicopter'?1100:source.siren?700:420;
   const fade=clamp((maxDistance-distanceM)/60,0,1);
   const attenuation=fade/(1+(distanceM/reference)**2)*(source.occluded ? .28 : 1)*(listener.cockpit ? .62 : 1);
@@ -39,5 +39,8 @@ export function selectSpatialSources(scene:SpatialAudioScene,previousIds:Readonl
     candidates.push({source,mix,score:mix.attenuation*priority*(previousIds.has(source.id)?1.15:1)});
   }
   candidates.sort((a,b)=>b.score-a.score||a.source.id.localeCompare(b.source.id));
+  // Keep one warning audible even in dense traffic.
+  const warning=candidates.findIndex(item=>item.source.siren&&item.mix.distanceM<260);
+  if(maximum&&warning>=maximum)candidates[maximum-1]=candidates[warning]!;
   return candidates.slice(0,maximum).map(({source,mix})=>({source,mix}));
 }

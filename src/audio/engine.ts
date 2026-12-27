@@ -67,7 +67,7 @@ export class GameAudio {
       for(const bus of ['engine','vehicles','environment','siren','music','ui'] as const){const gain=this.node(c.createGain());gain.gain.value=0;gain.connect(this.master);this.buses[bus]=gain;}
       this.noiseBuffer=c.createBuffer(1,c.sampleRate*13,c.sampleRate);const data=this.noiseBuffer.getChannelData(0);let seed=7021;
       for(let i=0;i<data.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;data[i]=seed/2147483648-1;}
-      this.spatial=new SpatialAudioMixer(c,this.buses.vehicles!,this.buses.siren!,this.noiseBuffer);
+      this.spatial=new SpatialAudioMixer(c,this.buses.vehicles!,this.buses.siren!,this.noiseBuffer,this.economy);
       this.buildEngine(c);this.buildEnvironment(c);this.buildMusic(c);
       this.osc('ui','sine',550,this.buses.ui!);
       this.applyVolumes();
@@ -176,6 +176,7 @@ export class GameAudio {
     (this.voices.electric!.source as OscillatorNode).setPeriodicWave(this.wave('motor',motorSpectrum));
   }
   private random():number{this.popSeed=(Math.imul(this.popSeed,1664525)+1013904223)>>>0;return this.popSeed/4294967296;}
+  private get economy(){return this.settings.quality==='Minimum'||this.settings.quality==='Low';}
   update(frame:AudioFrame,scene?:SpatialAudioScene):void{
     if(!this.context||!this.running||this.context.state!=='running')return;
     const c=this.context,time=c.currentTime,s=this.settings,reduced=s.reducedAudio,inside=frame.cockpit?.6:1,speedMps=Math.abs(frame.speedMps),speed=Math.min(1.5,speedMps/90),rpm=Math.max(300,frame.rpm),load=Math.max(0,Math.min(1,frame.throttle));
@@ -234,6 +235,8 @@ export class GameAudio {
     this.gain('wind',Math.min(1,speed)**1.7*.15*(frame.cockpit?.46:1),.12);
     this.voices.road!.filter!.frequency.setTargetAtTime(road.hz,time,.12);
     this.gain('road',road.level*inside,.1);
+    (this.voices.road!.source as AudioBufferSourceNode).playbackRate.setTargetAtTime(1.21+.027*Math.sin(time*.81),time,.2);
+    (this.voices.wind!.source as AudioBufferSourceNode).playbackRate.setTargetAtTime(1.18+.039*Math.sin(time*.63),time,.2);
     this.gain('spray',road.spray*inside,.1);
     this.voices.spray!.filter!.frequency.setTargetAtTime(frame.road?.gravel?980:1900,time,.08);
     this.voices.rain!.filter!.frequency.setTargetAtTime(frame.cockpit?810:2600,time,.12);
@@ -251,7 +254,7 @@ export class GameAudio {
     this.bridge=frame.road?.bridge;
     // Schedule across the next frame, including multiple ridges at high speed.
     if(road.strip>0){
-      const period=.42/speedMps;
+      const period=.42/Math.min(200,speedMps);
       this.stripPhase=Math.max(time,this.stripPhase);
       while(this.stripPhase<time+Math.min(dt,.06)){
         joint.setTargetAtTime(.09*grip*road.strip,this.stripPhase,.001);
@@ -261,7 +264,7 @@ export class GameAudio {
     }
     // Siren/rotor audio is exclusively positional actor audio. Heat alone never creates a phantom source.
 
-    if(scene)this.spatial!.update(scene,{reducedEffects:reduced});else this.spatial!.silence();
+    if(scene)this.spatial!.update(scene,{reducedEffects:reduced,economy:this.economy});else this.spatial!.silence();
     if(combustion&&!frame.singleSpeed&&this.previousGear!==null&&frame.gear!==this.previousGear){
       this.voices.shift!.filter!.frequency.setTargetAtTime(100+70*this.random(),time,.003);
       const parameter=this.voices.shift!.gain.gain;parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);parameter.linearRampToValueAtTime((reduced?.017:.033)*inside*(.7+.3*this.random()),time+.006);parameter.linearRampToValueAtTime(0,time+.06+.05*this.random());
