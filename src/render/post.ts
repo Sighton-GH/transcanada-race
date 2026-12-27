@@ -1,3 +1,6 @@
+import {trials} from '../trials/pack-1'
+import {TAARenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline'
+import {isMobileDevice} from '../app/device'
 import {DefaultRenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
 import '@babylonjs/core/PostProcesses/RenderPipeline/postProcessRenderPipelineManagerSceneComponent';
 import {FSR1RenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/fsr1RenderingPipeline';
@@ -24,19 +27,31 @@ export function applyGrade(scene:Scene){
  * Post-processing by quality level: 0 none (the grade runs in the materials), 1 FXAA,
  * 2 FXAA and bloom (the sun, its glints and lamps glow), 3 a finer, wider bloom. Multisampling (`samples`) takes the place of FXAA.
  */
+function thisDesktop(){return typeof navigator!=='undefined'&&!isMobileDevice()}
 export class PostEffects {
+ private temporal:TAARenderingPipeline|null=null
+ private readonly desktop=thisDesktop()
+ private eligible=false
  private pipeline:DefaultRenderingPipeline|null=null;private shade:ContactShade|null=null;private level=-1;private samples:1|4=1;private pairs=0;
  private upscaler:FSR1RenderingPipeline|null=null;private scale=1;private glare=2;private tall=1;
  constructor(private readonly scene:Scene,private readonly cameras:()=>Camera[],private readonly webgl2:boolean){applyGrade(scene);}
  /** `detail`: the look level, which the shade where things meet goes by (look/contact-shade.ts). */
  setLevel(level:number,samples:1|4=level>=3?4:1,detail=0){
+  const eligible=this.desktop&&this.scene.getEngine().isWebGPU&&detail>0&&level>0
+  const changed=eligible!==this.eligible;this.eligible=eligible
+  if(eligible&&trials.sharp==='a')samples=1
   const pairs=level>0&&this.scene.getEngine().getCaps().textureHalfFloatRender?SHADE_PAIRS[Math.max(0,Math.min(SHADE_PAIRS.length-1,Math.round(detail)))]!:0;if(this.shade&&pairs)this.shade.pairs=pairs;
-  if(level===this.level&&samples===this.samples&&!pairs===!this.pairs){this.pairs=pairs;return;}this.pairs=pairs;this.level=level;this.samples=samples;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;this.shade?.dispose();this.shade=null;const light=SceneLight.find(this.scene);if(light)light.distances=pairs?DISTANCE_SCALE:0;
+  if(!changed&&level===this.level&&samples===this.samples&&!pairs===!this.pairs){this.pairs=pairs;return;}this.pairs=pairs;this.temporal?.dispose();this.temporal=null;this.level=level;this.samples=samples;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;this.shade?.dispose();this.shade=null;const light=SceneLight.find(this.scene);if(light)light.distances=pairs?DISTANCE_SCALE:0;
   if(level<=0){applyGrade(this.scene);this.applyScale();return;}
   // The shade reads the scene itself, so it comes first and does the multisampling.
   const multisampled=samples>1&&this.webgl2;if(pairs){this.shade=new ContactShade(this.scene,this.cameras(),multisampled?samples:1,this.scale);this.shade.pairs=pairs;}
+  if(this.eligible&&trials.sharp==='a'){
+   const taa=new TAARenderingPipeline('road-history',this.scene,this.cameras())
+   if(taa.isSupported){taa.samples=8;taa.factor=.24;taa.clampHistory=true;this.temporal=taa}
+   else taa.dispose()
+  }
   const p=new DefaultRenderingPipeline('tcr-post',true,this.scene,this.cameras());
-  p.imageProcessingEnabled=true;p.fxaaEnabled=!multisampled;if(multisampled&&!pairs)p.samples=samples;
+  p.imageProcessingEnabled=true;p.fxaaEnabled=!this.temporal&&!multisampled;if(multisampled&&!pairs)p.samples=samples;
   installGlare();p.bloomEnabled=level>=2;p.bloomThreshold=glareSetting(this.glare);p.bloomWeight=level>=3?0.32:0.25;p.bloomKernel=level>=3?96:64;p.bloomScale=level>=3?0.5:0.35;
   this.pipeline=p;applyGrade(this.scene);this.applyScale();
  }
@@ -75,5 +90,5 @@ export class PostEffects {
  get enabled(){return !!this.pipeline;}
  /** Whether the picture is being upscaled. */
  get upscaling(){return !!this.upscaler;}
- dispose(){this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;this.shade?.dispose();this.shade=null;}
+ dispose(){this.temporal?.dispose();this.temporal=null;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;this.shade?.dispose();this.shade=null;}
 }
