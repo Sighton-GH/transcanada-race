@@ -428,7 +428,7 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
     if(line.half>4)continue;
     let before;
     for(const q of walk(line,3,0)){
-      const open=input.beyondVerge(q.x,q.z)>=18;
+      const open=input.beyondVerge(q.x,q.z)>=(pack4.water==='now'?18:8);
       const prev=before;before={...q,open};
       if(!prev||prev.open===open)continue;
       const p=open?q:prev,sign=open?1:-1,dx=q.dx*sign,dz=q.dz*sign;
@@ -449,7 +449,15 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
         out.face([at(i,0,r),at(i,0,.78*r),at(j,0,.78*r),at(j,0,r)],[162,162,154]);
         out.face([at(i,0,.78*r),at(i,-.6,.78*r),at(j,-.6,.78*r),at(j,0,.78*r)],[71,72,70]);
       }
-      out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);
+      if(pack4.water==='now')out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);
+      else{
+        let run=2;
+        while(run<60&&input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8)run++;
+        for(let k=0;k<16;k++){
+          out.face([at(k,-.6,.78*r),at(k,-run,.78*r),at(k+1,-run,.78*r),at(k+1,-.6,.78*r)],[48,51,49]);
+          out.face([at(k,-2,r),at(k+1,-2,r),at(k+1,-run,r),at(k,-run,r)],[95,94,87]);
+        }
+      }
     }
   }
 }
@@ -494,10 +502,10 @@ function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)
             const bus=p.n%33===3,bin=!bus&&p.n%2===0,h=bus?2.6:bin?1:.74;
             const tint:Rgb=bus?[33,83,128]:bin?[58,81,72]:[192,62,31];
             const [x,y,z]=b,angle=Math.atan2(p.dz,p.dx);
-            out.begin(x,z,true,true);out.solid(x,y,z,0,bin?.31:.16,h);
+            out.begin(x,z,true,true);const record=out.post(undefined,true);out.solid(x,y,z,0,bin?.31:.16,h);
             out.box(x,y,z,bin?.58:.17,bin?.55:.17,h,angle,tint,tint,0,0,0,.23);
             out.box(x,y+h-.2,z,bus?.45:.62,bus?.08:bin?.6:.13,bus?.54:.15,angle,tint,tint,0,0,0,0);
-            out.begin(x,z,true);
+            record();out.begin(x,z,true);
           }
         }
         if(kind===LAND.parking&&p.n%2===0){

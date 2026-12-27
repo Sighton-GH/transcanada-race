@@ -137,7 +137,12 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
     wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
-    if(!blocked)p[i+1]=level-anchor.y-depth;
+    if(!blocked&&!culvert&&pack4.water==='e'&&inside<2&&reach&&reach.kind){
+      const bar=Math.max(0,Math.sin(x*.24+z*.12)*Math.cos(z*.38-x*.16));
+      const rise=Math.max(0,bar-.58)*1.75;
+      p[i+1]=level-anchor.y-Math.max(.09,Math.min(depth,.62))+rise;
+    }
+    else if(!blocked&&!culvert)p[i+1]=level-anchor.y-depth;
     else if(culvert)wet.get(i)!.depth=.35;
     else wet.get(i)!.depth=level-y;
   }
@@ -172,7 +177,9 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
         if((reach?.width??4)>=20)return;
         y=Math.min(y,road.y-1.1);
       }else if(!free(x,z,0,1,{foot:y,top:y}))return;
-      return {y,vx:reach?.vx??0,vz:reach?.vz??0};
+      const pulse=pack4.water==='e'?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
+      const gain=Math.min(pulse,7.4/Math.max(.01,Math.hypot(reach?.vx??0,reach?.vz??0)));
+      return {y,vx:(reach?.vx??0)*gain,vz:(reach?.vz??0)*gain};
     },pack4.water==='e'?2:pack4.water==='b'?6:3);
     if(sheet){mesh.inland=sheet;return;}
   }
