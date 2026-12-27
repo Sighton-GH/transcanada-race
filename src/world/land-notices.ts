@@ -117,11 +117,23 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
     } else if (kind === 'summit') {
       // Two freestanding curved ribs. Local a runs across the road-facing elevation.
       for(const [centre,span,rise,depth] of summitArches){
-        const at=(t:number)=>{
-          const a=centre+span*Math.cos(t), b=depth+.3*Math.sin(t);
-          return {x:x+a*d.z+b*d.x,y:y-.22+(rise+.22)*Math.sin(t),z:z-a*d.x+b*d.z};
+        // Elliptical voussoirs with an actual underside and two full faces.
+        // The tangent normal gives a uniform rib thickness around the crown.
+        const corner=(k:number,outer:number,face:number)=>{
+          const t=Math.PI*k/32,c=Math.cos(t),s=Math.sin(t),h=rise+.22;
+          const length=Math.hypot(h*c,span*s);
+          const a=centre+span*c+.39*outer*h*c/length,b=depth+.48*face;
+          return [x+a*d.z+b*d.x,y-.22+h*s+.39*outer*span*s/length,z-a*d.x+b*d.z] as const;
         };
-        for(let j=0;j<24;j++)out.line(at(Math.PI*j/24),at(Math.PI*(j+1)/24),.43,stone);
+        for(let k=0;k<32;k++){
+          const j=k+1;
+          for(const face of [-1,1]){
+            const panel=[corner(k,-1,face),corner(k,1,face),corner(j,1,face),corner(j,-1,face)];
+            out.face(face===1?panel:panel.reverse(),stone);
+            const edge=[corner(k,face,-1),corner(j,face,-1),corner(j,face,1),corner(k,face,1)];
+            out.face(face===1?edge:edge.reverse(),face===1?stone:[105,103,98]);
+          }
+        }
         for(const sign of [-1,1])box(centre+sign*span,depth,0,.9,1.3,.38,stone);
       }
     } else if (kind === 'garden') {

@@ -86,6 +86,23 @@ export function roadsideStops(
     });
     const angle = Math.atan2(uz, ux);
     const local = (a: number, b: number) => ({ x: cx + a * ux - b * uz, z: cz + a * uz + b * ux });
+    // Service lanes have their own surface. Fill only the unoccupied
+    // apron, clipped by the real lot perimeter and sampled on the bank.
+    if(site.kind==='scale'){
+      const step=1.25;
+      const seat=(a:number,b:number)=>{
+        const {x,z}=local(a,b),y=height(x,z);
+        if(y===undefined||!insideRing(ring,x,z)||runs.some(run=>run(x,z))||
+           !input.clearing(x,z,0,.8)||use.waterWithin(x,z,1))return;
+        return [x-anchor.x,y+.041,z-anchor.z] as const;
+      };
+      out.begin(cx-anchor.x,cz-anchor.z,true);
+      for(let a=-l;a<l;a+=step)for(let b=-w;b<w;b+=step){
+        const p=seat(a,b),q=seat(a,b+step),r=seat(a+step,b+step),s=seat(a+step,b);
+        if(!p||!q||!r||!s)continue;
+        if([q,r,s].every(v=>Math.abs(v[1]-p[1])<.25))out.face([p,q,r,s],[96,95,93]);
+      }
+    }
     const occupied: { a: number; b: number; length: number; width: number }[] = [];
     // Find a level bay from the outside in. Reserve the middle for circulation.
     function fit(length: number, width: number, draw: (box: Box, axle: Axle) => void) {
@@ -128,12 +145,12 @@ export function roadsideStops(
               if (!clear) continue;
               occupied.push({ a: u, b: v, length, width });
               out.begin(x - anchor.x, z - anchor.z, true);
-              if(site.kind==='scale'||site.kind==='rest'){
+              if(site.kind==='rest'){
                 const corners=([[-1,-1],[1,-1],[1,1],[-1,1]] as const).map(([a,b])=>{
                   const p=local(u+a*length/2,v+b*width/2);
                   return [p.x-anchor.x,(height(p.x,p.z)??y)+.045,p.z-anchor.z] as const;
                 });
-                out.face(corners,[95,94,91]);
+                out.face(corners.reverse(),[95,94,91]);
               }
               draw(
                 (along, across, up, len, wide, high, rgb, face = FACE.plain, gable = 0) => {
