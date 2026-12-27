@@ -1079,6 +1079,19 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
         for(let j=i+1;j<rows.length&&rows[j].u-r.u<54;j++){const w=Math.exp(-(((r.u-rows[j].u)/18)**2));sum+=w*draft.path[j].ground;total+=w;}
         target[i]=sum/total+.25;
       });
+      if(trials.roads==='d'){
+        // Minimise bending first, with a weak earthwork penalty, before
+        // projection. Use actual station spacing at the ends and corners.
+        const source=target.slice();
+        for(let pass=0;pass<40;pass++){
+          for(let j=1;j<rows.length-1;j++){
+            const k=pass%2?rows.length-1-j:j;
+            if(fixed[k]){target[k]=rows[k].y;continue;}
+            const t=(rows[k].u-rows[k-1].u)/(rows[k+1].u-rows[k-1].u);
+            target[k]=.96*((1-t)*target[k-1]+t*target[k+1])+.04*source[k];
+          }
+        }
+      }
       const y=fitProfile(rows,target,fixed,trials.roads);
       if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;

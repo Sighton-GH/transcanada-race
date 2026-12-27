@@ -199,7 +199,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
 const shadeAt = (x: number, z: number) => Math.round(255 * (.62 + .38 * hash(Math.round(x), Math.round(z), 17)));
 
 const TOWNS: ReadonlySet<Region> = new Set(['north-shore', 'metro', 'valley', 'valley-east']);
-const LOW_STEP_M = 8.5, LOW_REACH_M = trials.slopes==="now"?92:150;
+const LOW_STEP_M = 8.5, LOW_REACH_M = 92;
 /** What the land beside the road is thick with: sagebrush in the dry country, brush and ferns under the trees, and willows along the brooks. */
 function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number, z: number) => { height: number } | undefined): void {
   const { use, anchor, bounds } = input;
@@ -214,7 +214,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
   for (let a = Math.floor(bounds.x0 / LOW_STEP_M); a <= bounds.x1 / LOW_STEP_M; a++) for (let b = Math.floor(bounds.z0 / LOW_STEP_M); b <= bounds.z1 / LOW_STEP_M; b++) {
     const x = (a + hash(a, b, 51)) * LOW_STEP_M, z = (b + hash(a, b, 52)) * LOW_STEP_M, kind = use.at(x, z), wood = kind === LAND.wood || kind === LAND.coniferWood || kind === LAND.broadleafWood;
     if (!wood && kind !== LAND.none && kind !== LAND.scrub && kind !== LAND.grassland) continue;
-    const away = input.beyondVerge(x, z); if (away === null || away < 3 || away > LOW_REACH_M) continue;
+    const away = input.beyondVerge(x, z); if (away === null || away < 3 || away > (trials.slopes==="now"?LOW_REACH_M:150)) continue;
     const region = use.region(x, z) ?? input.region, dry = region === 'thompson-canyon' || region === 'dry-thompson', u = hash(a, b, 53), patch = hash(Math.floor(a / 6), Math.floor(b / 6), 54);
     if(trials.slopes!=='now'){
       const hit=input.sampler.sample(x-anchor.x,z-anchor.z);
