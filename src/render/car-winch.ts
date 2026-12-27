@@ -15,6 +15,12 @@ export function winches(scene:Scene){
  return (actors:WorldActorScene|undefined,origin:Vec3)=>{
   let used=0;
   if(actors)for(const truck of actors.ground.values()){
+   if(truck.incident?.anchor&&!truck.incident.clear&&used<cables.length){
+     const a=truck.incident.anchor,b=truck.vehicle.position,m=cables[used++];
+     m.position.set((a.x+b.x)*.5-origin.x,b.y-origin.y-.25,(a.z+b.z)*.5-origin.z);
+     m.rotation.set(0,Math.atan2(b.x-a.x,b.z-a.z),0);
+     m.scaling.z=Math.hypot(b.x-a.x,b.z-a.z);m.setEnabled(true);
+   }
    if(!truck.crew?.hooked||!truck.crew.job||used===cables.length)continue;
    const wreck=actors.ground.get(truck.crew.job);if(!wreck)continue;
    const a=truck.vehicle.position,b=wreck.vehicle.position,m=cables[used++];

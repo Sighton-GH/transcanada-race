@@ -522,6 +522,20 @@ export class PhysicsWorld {
     this.agents.set(id, actor); this.bodyRevision++; this.queryNeedsRefresh = true;
     return { state: actor.state, body: actor.body };
   }
+  // A roadside recovery anchor operates when a truck cannot reach a queue.
+  // Apply at the centre to avoid a second rollover during sideways recovery.
+  pullToShoulder(id:string,anchor:Vec3){
+    const actor=this.agents.get(id);
+    if(!actor||actor.coasting)return false;
+    const body=actor.body,d=sub(anchor,actor.state.position);
+    d.y=0;
+    const span=length(d);
+    if(span<.15)return true;
+    const axis=scale(d,1/span),speed=dot(axis,body.linvel());
+    const acceleration=Math.min(13,Math.max(-6,(Math.min(2,span)-speed)*7));
+    body.applyImpulse(scale(axis,body.mass()*acceleration/120),true);
+    return true;
+  }
   pullCable(truck:string,wreck:string,slack:number){
     const a=this.agents.get(truck),b=this.agents.get(wreck);
     if(!a||!b||a.coasting||b.coasting)return;
