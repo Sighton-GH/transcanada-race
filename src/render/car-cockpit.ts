@@ -1,3 +1,4 @@
+import {cabinStyle} from './cabin-style';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -14,8 +15,10 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  const top=Math.min(eye-.165,shape.topAt(wide,.75)+.03),columns=grade===2?44:20;
  // The dash as a wrapped roll: from the foot of the windscreen back over the top, round its edge and down to the knees.
  const profile:readonly (readonly [z:number,y:number])[]=[[front-.02,-.035],[front-.14,-.012],[.78,0],[.66,-.004],[.612,-.016],[.592,-.040],[.598,-.072],[.640,-.105],[.655,-.140],[.655,-.215],[.70,-.30],[.80,-.36]];
- const hood=(x:number)=>Math.exp(-(((x-driverX)/.235)**4));
- kit.grid('wrapped-dash',m.leather,profile.length-1,columns,(u,v)=>{const row=Math.round(v*(profile.length-1)),x=(2*u-1)*wide,[z,y]=profile[row]!;
+ const style=cabinStyle(def.id);
+ const hood=(x:number)=>style==='wide'||style==='race'?0:style==='classic'?
+   1.6*Math.exp(-(((Math.abs(x-driverX)-.095)/.105)**4)):Math.exp(-(((x-driverX)/.235)**4));
+ kit.grid('wrapped-dash',style==='race'?m.carbon:m.leather,profile.length-1,columns,(u,v)=>{const row=Math.round(v*(profile.length-1)),x=(2*u-1)*wide,[z,y]=profile[row]!;
   // The windscreen's foot is bowed: the dash follows it, so that no gap shows between the two.
   if(row<2){const z1=front-.012+design.canopy.bow*(1-Math.min(1,Math.abs(x)/wide)**2)*(1-row*.35)-row*.06,deck=shape.topAt(Math.abs(x),z1)-.004-.045*(x/wide)**6,here=top-.05*(x/wide)**4;return kit.local(x,row?(here+deck)/2:deck,z1);}
   const over=y>-.05&&z<.9&&z>.58?.022*hood(x):0,curve=-.05*(x/wide)**4;return kit.local(x,top+y+over+curve,z+.05*(x/wide)**2);},(_u,v)=>v<.4?new Vector3(0,1,-.2):new Vector3(0,-.05,-1));
@@ -23,10 +26,25 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  const edge=(y:number,z:number)=>Array.from({length:grade===2?25:9},(_,i)=>{const x=(i/(grade===2?24:8)*2-1)*wide*.985;return kit.local(x,top+y+.022*hood(x)-.05*(x/wide)**4,z+.05*(x/wide)**2);});
  kit.tube('dash-stitching',edge(.0035,.664),.0016,m.accent,undefined,4);kit.tube('dash-light-line',edge(-.082,.588).map(p=>new Vector3(p.x,p.y-.016,p.z+.018)),.0028,m.ambient,undefined,4);
  // Display under a hood.
- const width=central?.36:.34,height=.128,at=kit.local(driverX,top+.010,.572);
+ const width=style==='wide'?.46:style==='race'?.265:style==='classic'?.39:central?.36:.34,
+ height=style==='wide'?.101:style==='race'?.114:.128,at=kit.local(driverX,top+.010,.572);
  kit.box('instrument-binnacle',[width+.030,height+.024,.050],[driverX,top+.010,.602],m.cabin,{round:.016,turn:[-.16,0,0]});
- kit.grid('binnacle-hood',m.leather,4,14,(u,v)=>{const k=2*u-1;return kit.local(driverX+k*(width/2+.034),top+.086-.020*k**4-.004*v,.545+.115*v);},()=>Vector3.Up());
- kit.grid('binnacle-hood-lining',m.cabin,2,14,(u,v)=>{const k=2*u-1;return kit.local(driverX+k*(width/2+.034),top+.080-.020*k**4-.004*v,.545+.115*v);},()=>Vector3.Down());
+ if(style!=='wide'&&style!=='race')kit.grid('binnacle-hood',m.leather,4,14,(u,v)=>{const k=2*u-1;return kit.local(driverX+k*(width/2+.034),top+.086-.020*k**4-.004*v,.545+.115*v);},()=>Vector3.Up());
+ if(style!=='wide'&&style!=='race')kit.grid('binnacle-hood-lining',m.cabin,2,14,(u,v)=>{const k=2*u-1;return kit.local(driverX+k*(width/2+.034),top+.080-.020*k**4-.004*v,.545+.115*v);},()=>Vector3.Down());
+ if(style==='race'){
+   kit.box('switch-plate',[.208,.05,.014],[driverX,top-.086,.569],m.carbon);
+   for(let i=-2;i<=2;i++)kit.box('toggle',[.012,.024,.013],[driverX+i*.037,top-.085,.554],i?m.trim:m.accent,{turn:[i%2?.45:-.45,0,0]});
+ }else if(style==='tour'){
+   kit.tube('brushed-inlay',edge(-.10,.589),.009,m.trim,undefined,6);
+   kit.tube('double-stitch',edge(.004,.673),.0014,m.accent,undefined,4);
+ }else if(style==='wide'){
+   kit.box('screen-plinth',[.32,.04,.026],[driverX,top-.055,.60],m.trim,{round:.01});
+ }else if(style==='classic'){
+   for(const side of [-1,1])kit.tube('gauge-cowl',Array.from({length:17},(_,i)=>{
+     const a=i*Math.PI/16;
+     return kit.local(driverX+side*.098+.093*Math.cos(a),top+.01+.072*Math.sin(a),.55);
+   }),.006,m.trim,undefined,6);
+ }
  // Air vents: rounded frames with vanes.
  const race=central||def.id==='longbow-gt';
  const vents=race?[-.50,.50]:[-wide*.86,.01,wide*.50,wide*.86];
@@ -66,7 +84,9 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  const columnPlace=Matrix.Compose(Vector3.One(),Quaternion.FromEulerVector(column.rotation),column.position),onColumn=(point:Vector3)=>Vector3.TransformCoordinates(point,columnPlace);
  const steeringWheel=new TransformNode('steering-wheel-input',kit.scene);steeringWheel.parent=column;
  // A rim flattened at the bottom, thicker where the hands go.
- const rim=(t:number)=>{const a=t*Math.PI*2,x=Math.sin(a)*.172,y=Math.max(-.128,Math.cos(a)*.160);return new Vector3(x,y,0);},n=48;
+ const rim=(t:number)=>{const a=t*Math.PI*2,x=Math.sin(a)*(style==='race'?.16:style==='tour'?.179:.172),
+ y=style==='classic'?.172*Math.cos(a):style==='wide'?Math.max(-.119,Math.min(.12,Math.cos(a)*.15)):
+ style==='race'?Math.max(-.097,Math.min(.097,Math.cos(a)*.16)):Math.max(style==='tour'?-.15:-.128,Math.cos(a)*.160);return new Vector3(x,y,0);},n=48;
  const ring=Array.from({length:n+1},(_,i)=>rim(i/n)),tube=(name:string,from:number,to:number,r:number,finish:PBRMaterial):Mesh=>kit.tube(name,ring.slice(Math.round(from*n),Math.round(to*n)+1),r,finish,steeringWheel,10);
  tube('steering-rim',0,1,.0128,m.leather);for(const [a,b] of [[.17,.33],[.67,.83]] as const)tube('steering-grip',a,b,.0162,m.leather);
  kit.tube('steering-mark',[rim(-.008+1),rim(1),rim(.008)].map((p,i)=>i===2?rim(.008):p),.0135,m.accent,steeringWheel,10);

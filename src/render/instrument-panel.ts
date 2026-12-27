@@ -49,6 +49,9 @@ export function drawPanel(texture: DynamicTexture, def: VehicleDefinition, accen
   c.fillStyle='#374447';c.fillRect(263,167,219,18);
   c.fillStyle=ratio>.88?alert:accent;c.fillRect(263,167,219*ratio,18);
   label((electric?'CHARGE ':'FUEL ')+energy+'%',17,237,30,energy<=10?alert:pale);
-  label('N₂O '+nitro+'%',300,237,30,accent);
+  // Small baseline shift works with system fonts lacking Unicode subscripts.
+  label('N',296,237,29,accent);
+  label('2',318,242,19,accent);
+  label('O '+nitro+'%',332,237,29,accent);
   texture.update();
 }
