@@ -1,6 +1,7 @@
 /** What stands in the highway's own lanes: every metre along, three lines to a lane, from a hand above the pavement to a car's roof. */
 import { frameAt } from '../../src/world/interchanges';
 import { twoWayLayout } from '../../src/world/carriageway';
+import { OPPOSITE_CROSSFALL } from '../../src/world/corridor-grading';
 import { highwaySide } from '../../src/world/road-links';
 import { section as lanesAt } from '../../src/world/road-signs';
 import { SurfaceSampler } from '../../src/world/surface-sampler';
@@ -22,8 +23,11 @@ export async function highwayClearance(from: number, to: number): Promise<{ metr
       const f = frameAt(route, s), on = race.route.sample(s + sec.offsetM), was = move.point(f), x = lanesAt(route, s); metres++;
       // Where the two directions part, theirs lie between the left half of the two-way road and their own carriageway.
       const two = twoWayLayout(f.width), share = route.undividedAt(s) ? 1 : route.dividedShare(s), drift = (d: number, from: number) => from + (d - from) * share;
+      // The other direction's own road falls away from us, so its inner lanes stand higher than the outside edge whose height is given.
+      const right = highwaySide(route, s, 1), left = highwaySide(route, s, -1), fall = route.hasOppositeCarriageway(s) ? OPPOSITE_CROSSFALL : 0;
+      const height = (d: number, side: number) => side > 0 ? right.height : left.height + fall * Math.max(0, d - left.paved);
       for (const [a, b, side] of [[x.laneLeft, x.laneRight, 1], [drift(x.theirLeft, two.leftEdgeM), drift(x.theirRight, two.centreLineM), -1]] as const) for (let d = Math.min(a, b) + .4; d <= Math.max(a, b) - .4; d += .4) {
-        const own = move.point({ x: f.x + f.nx * d, y: highwaySide(route, s, side).height, z: f.z + f.nz * d }), p = { x: own.x + on.x - was.x, y: own.y + on.y - was.y, z: own.z + on.z - was.z };
+        const own = move.point({ x: f.x + f.nx * d, y: height(d, side), z: f.z + f.nz * d }), p = { x: own.x + on.x - was.x, y: own.y + on.y - was.y, z: own.z + on.z - was.z };
         // The far lanes of a banked road stand a little higher than its edge.
         for (const [kind, sampler] of samplers) {
           const h = sampler.sample(p.x, p.z, p.y + (kind === 'road' ? .5 : .3), p.y + 3.2)?.height; if (h === undefined) continue;
