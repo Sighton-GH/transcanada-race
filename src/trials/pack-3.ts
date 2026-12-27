@@ -1,7 +1,7 @@
 // Replay playback interpolates recorded transforms without advancing physics.
 export const choices = {
   roads: {default:'d', now:'Original profile', a:'Bounded earthworks', b:'Gaussian terrain fit', c:'Relax existing profile',d:'Smooth earthwork fit before projection'},
-  ends: {default:'now', now:'Original returns', a:'Extend deck', b:'Solid approach',c:'Extend beyond blocked footing'},
+  ends: {default:'c', now:'Original returns', a:'Extend deck', b:'Solid approach',c:'Extend beyond blocked footing'},
   rivers: {default:'now', now:'Stored levels', a:'Low channel', b:'Connected channels', c:'Fill missing samples'},
   seams:{default:"now",now:"Single surface",a:"Split pavement into lane strips"},
   slopes: {default:'a', now:'Existing plants', a:'Habitat rules', b:'Repeated groves'},
