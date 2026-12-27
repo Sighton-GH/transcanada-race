@@ -5,6 +5,7 @@ import type { VehicleDefinition, VehicleState } from '../vehicles';
 export function panelWarning(s: VehicleState, energy: number) {
   if (s.brakeTemperatureC >= 600) return 'BRAKES';
   if (s.temperatureC >= 120) return 'HOT';
+  if (s.damage?.flats)return 'TYRE';
   if (energy <= 10) return 'LOW';
   return s.cruiseActive ? 'CRUISE' : s.limiterEnabled ? 'LIMIT' : '';
 }
@@ -23,7 +24,42 @@ export function drawPanel(texture: DynamicTexture, def: VehicleDefinition, accen
   label(temperature+'°C',386,34,30,temperature>=120?alert:pale);
   if(left)label('◀',125,35,34,'#72ff91');
   if(right)label('▶',339,35,34,'#72ff91');
-  if(cabinStyle(def.id)==='classic'&&c.arc){
+  const style=cabinStyle(def.id);
+  if(style==='race'){
+    // Shift lamps read from both sides toward the centre.
+    for(let i=0;i<18;i++){
+      const step=Math.min(i,17-i);
+      c.fillStyle=ratio<.5+step*.055?'#292d34':step<4?'#6ce096':step<7?'#ffd662':'#ff6051';
+      c.fillRect(16+i*27,49,22,14);
+    }
+    c.fillStyle=ratio>.95?'#862c21':'#23282f';c.fillRect(18,76,129,116);
+    label(gear,49,171,99,accent);
+    label(String(speed),172,153,88);
+    label('km/h',377,150,25,accent);
+    label(String(rpm)+' RPM',175,190,27);
+  }else if(style==='wide'){
+    // Narrow characters compensate for the shallow, panoramic panel.
+    c.fillStyle='#14515c';c.fillRect(16,48,480,3);
+    label(String(speed),28,150,103);
+    label('km/h',239,148,24,accent);
+    label(gear,397,143,66);
+    label('MOTOR',24,187,21,accent);
+    label(String(rpm),115,187,24);
+    for(let i=0;i<25;i++){
+      c.fillStyle=i+.5<=ratio*25?(i>21?alert:accent):'#24464e';
+      c.fillRect(224+10*i,181-i*.56,7,9+i*.56);
+    }
+  }else if(style==='tour'){
+    c.fillStyle='#90785a';c.fillRect(16,49,480,2);c.fillRect(16,196,480,2);
+    c.fillStyle='#243035';c.fillRect(326,62,2,121);
+    label(String(speed),26,149,92);
+    label('km/h',222,147,26,accent);
+    label('GEAR',374,83,19,'#dfc69d');
+    label(gear,377,162,72);
+    label((electric?'MOTOR ':'RPM ')+rpm,26,181,22);
+    c.fillStyle='#354044';c.fillRect(190,168,110,9);
+    c.fillStyle=ratio>.9?alert:'#dfc69d';c.fillRect(190,168,110*ratio,9);
+  }else if(style==='classic'&&c.arc){
     // Compensate for the wide instrument plane, with matching rim and needle aspect.
     for(let dial=0;dial<2;dial++){
       const x=dial?385:127,y=125,progress=dial?ratio:Math.min(1,speed/450);
