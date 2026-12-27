@@ -87,6 +87,7 @@ export class PostEffects {
    const u=new FSR1RenderingPipeline('tcr-upscale',this.scene,this.cameras());
    u.samples=this.pipeline?1:4;u.sharpnessStops=UPSCALE_SHARPNESS_STOPS;u.scaleFactor=1/this.scale;this.upscaler=u;
   }
+  if(this.upscaler&&this.eligible&&trials.sharp==='c')this.upscaler.sharpnessStops=Math.max(.08,.24-(1-this.scale)*.45)
   this.shade?.setScale(this.scale);const p=this.pipeline;if(!p)return;
   // Everything before the upscaler works on the small picture. Babylon sizes these passes as a share of the screen.
   const resize=(pass:PostProcess|undefined,share:number)=>{if(pass)(pass as unknown as {_options:number})._options=share*this.scale;};
