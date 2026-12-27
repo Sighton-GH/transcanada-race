@@ -35,3 +35,4 @@ Use cinema:a to skip wreck slow motion. No pushes. Older type errors were correc
 10 • car, cabin-style, instrument-panel, renderer lamp hook. Twin moving dials use the existing texture. Cabin light reads the existing culled lamp list and tunnel exposure. Compare seat frame time and check night readability.
 11 • render/people and scripts/people/sites.py. Two-link knees, pedal cranks, facial and jacket details, cheaper distant rims. Section checkpoints resume atomically. Mount Drive before running to retain across Colab sessions. Review scale and stride transitions.
 1 • traffic e reuses directional bend values across driver previews. Tests compare both ways on all manifest legs. Keep speed measurement for the drive session.
+2 and 4 • physics-world weights impact material. tree-colliders keeps downed trees during radius recycling, scene-body parks colliders on the visible tipped pose. Check repeated wake, park and tile reload.
