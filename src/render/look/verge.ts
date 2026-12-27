@@ -1,3 +1,4 @@
+import {trials} from '../../trials/pack-1'
 import {Snowbanks} from './snowbanks';
 import {BladeOrder} from './blade-order';
 /**
@@ -165,9 +166,19 @@ export class Verge {
  }
  setLook(look:SceneryLook):void{if(look===this.look)return;this.look=look;for(const t of this.tiles.values())this.clear(t);this.at=this.bladesAt=null;}
  /** Grows what came near and drops what fell behind; at most a few stretches a frame. `x`,`z`: the camera in the route's frame. */
+ private sampleX=0;private sampleZ=0;private stamp=-1;private leadX=0;private leadZ=0
  update(x:number,z:number):void{
   if(this.snowDepth>.15||this.banks.mesh.isEnabled())this.banks.update(this.tiles.values(),x,z,this.snowDepth,this.detail);
-  const {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;
+  let {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;
+  if(trials.grass==='b'){
+   const now=performance.now(),dt=(now-this.stamp)/1000,dx=x-this.sampleX,dz=z-this.sampleZ
+   if(this.stamp>=0&&dt>0&&dt<.3&&Math.hypot(dx,dz)<140*dt){
+    const k=1-Math.exp(-4*dt)
+    this.leadX+=(dx*.6/dt-this.leadX)*k;this.leadZ+=(dz*.6/dt-this.leadZ)*k
+   }else this.leadX=this.leadZ=0
+   this.sampleX=x;this.sampleZ=z;this.stamp=now
+   reachM+=Math.hypot(this.leadX,this.leadZ)
+  }
   this.followLand();this.updateBlades(x,z);
   if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
   const near=(reachM+32)**2,far=(reachM+66)**2,missing:{t:Strips;i:number;d:number}[]=[];
@@ -176,7 +187,7 @@ export class Verge {
    const n=t.centres.length/2;
    for(let i=0;i<n;i++){
     const dx=t.centres[i*2]!-x,dz=t.centres[i*2+1]!-z,d=dx*dx+dz*dz,have=t.chunks.has(i);
-    if(d<near&&!have)missing.push({t,i,d});
+    if(d<near&&!have)missing.push({t,i,d:(dx-this.leadX)**2+(dz-this.leadZ)**2});
     else if(d>far&&have){t.chunks.get(i)?.dispose();t.chunks.delete(i);}
    }
   }
