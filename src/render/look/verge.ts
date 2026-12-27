@@ -246,7 +246,7 @@ export class Verge {
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let r=first;r<Math.min(rows-1,first+BLADE_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
    const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if([a,b,d,e].some(i=>Number.isNaN(p[i]!)))continue;
-   const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(BLADE_SPREAD[lane]!,BLADE_SPREAD[next]!),want=area*(distant?.055:level.perM2)*most,n=Math.floor(want)+(rand()<want%1?1:0);
+   const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(BLADE_SPREAD[lane]!,BLADE_SPREAD[next]!),want=area*level.perM2*most,n=Math.floor(want)+(rand()<want%1?1:0);
    // The land's colour at the four corners: between them it changes evenly, so no clump looks it up for itself.
    const land=n?[a,b,d,e].map(i=>this.land?.colourAt(p[i]!,p[i+1]!,p[i+2]!)??null):[],[la,lb,ld,le]=land,painted=!!(la&&lb&&ld&&le);
    for(let k=0;k<n;k++){
