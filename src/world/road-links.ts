@@ -1348,9 +1348,9 @@ const MOUTH_ROUND_M = 1.5;
 
 
 /** Chainages where a link passes over the highway. */
-export function linkCrossingsOver(route: WorldRoute): number[] { return roadLinkGroups(route).flatMap(group => group.over ?? planned(route, group).flatMap(plan => crossingsOver(route, plan))); }
+export function linkCrossingsOver(route: WorldRoute): number[] { return roadLinkGroups(route).flatMap(group => (trials.roads==='now'?group.over:undefined) ?? planned(route, group).flatMap(plan => crossingsOver(route, plan))); }
 /** Where a gore sign fits between the highway and each exit ramp, past the nose. */
-export function linkNoses(route: WorldRoute): LinkNose[] { return roadLinkGroups(route).flatMap(group => group.noses ?? planned(route, group).flatMap(plan => gorePlaces(route, plan))); }
+export function linkNoses(route: WorldRoute): LinkNose[] { return roadLinkGroups(route).flatMap(group => (trials.roads==='now'?group.noses:undefined) ?? planned(route, group).flatMap(plan => gorePlaces(route, plan))); }
 const planned = (route: WorldRoute, group: RoadLinkGroup) => linkPlans(route, group.fromM, group.toM).filter(plan => plan.spec === group);
 
 export function crossingsOver(route: WorldRoute, plan: GroupPlan): number[] {

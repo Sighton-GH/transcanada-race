@@ -1,0 +1,7 @@
+import {readFileSync,writeFileSync} from 'node:fs';import {join} from 'node:path';import {createRequire} from 'node:module';
+const ROOT=process.cwd();const {build}=createRequire(join(ROOT,'package.json'))('esbuild');
+const r=await build({stdin:{contents:`export {profileFaults} from './src/world/link-profile';export {brokenReturns} from './src/world/bridge-return';export {OSM_ROADSIDE_BY_ROUTE} from './src/world/osm-roadside-routes';export {loadOsmRoadside} from './src/world/osm-roadside';export {loadRaceWorld} from './src/world/race-world.ts';export {innerEdge,linkPlans,linkPoint,highwaySide,linkPavementAt,LINK_DECK_M} from './src/world/road-links.ts';export {wingsOf} from './src/world/road-link-meshes.ts';export {overpassPlans} from './src/world/highway-structures.ts';export {frameAt} from './src/world/interchanges.ts';`,resolveDir:ROOT,loader:'ts'},absWorkingDir:ROOT,bundle:true,write:false,format:'esm',platform:'node',target:'node22',logLevel:'error'});
+const m=await import('data:text/javascript;base64,'+Buffer.from(r.outputFiles[0].contents).toString('base64'));
+const legs=JSON.parse(readFileSync('tools/legs/highway-1-legs.json','utf8')).legs.map(l=>({p:l.servedAt,f:l.world})).sort((a,b)=>b.p.length-a.p.length);
+const fetcher=async i=>{const p=String(i),l=legs.find(l=>p.startsWith(l.p));return new Response(Uint8Array.from(readFileSync(join(l.f,p.slice(l.p.length)))));};globalThis.fetch=fetcher;
+export {m,fetcher};

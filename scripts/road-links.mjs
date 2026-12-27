@@ -22,7 +22,7 @@ const TAGS = ['highway', 'ref', 'name', 'oneway', 'lanes', 'lanes:forward', 'lan
 
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export { profileFaults } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -129,6 +129,13 @@ async function compileAll(log = () => {}) {
         const bad = wrong.map(l => l.spec.id);
         g.links = g.links.filter(l => !bad.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (bad.includes(l[end])) delete l[end];
         report.notes.push(`${bad.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: no room over or under the highway as drawn`); plan = m.planGroup(route, g);
+      }
+      for(const link of plan.links){
+        if(!['road','ramp'].includes(link.spec.kind))continue;
+        const problem=m.profileFaults(link.rows)[0];
+        if(problem)throw Error(route.id+' '+link.spec.id+' km '+(link.rows[problem.i].s/1000).toFixed(3)+' unsafe '+problem.kind+' '+problem.size);
+        if(link.rows.some((r,i,a)=>r.bridge&&!a[i-1]?.bridge&&!a[i+1]?.bridge))
+          throw Error(route.id+' '+link.spec.id+' isolated deck');
       }
       g.over = m.crossingsOver(route, plan).map(v => Math.round(v)); g.noses = m.gorePlaces(route, plan).map(([exit, s, lateral, against]) => [exit, Math.round(s * 10) / 10, Math.round(lateral * 100) / 100, against]);
     }
