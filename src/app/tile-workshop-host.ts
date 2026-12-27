@@ -1,3 +1,4 @@
+import {SkyGrid} from '../render/openness'
 import {postBends} from '../world/roadside-damage';
 /**
  * The worker's side of the tile workshop (tile-workshop.ts). It opens the same streaming installer as the page,
@@ -146,7 +147,11 @@ export class TileWorkshopHost {
     const facades = capture.surfaces.some(surface => 'facades' in surface.mesh);
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins.
     const surfaces = capture.surfaces.map(surface => structuredClone(surface));
-    for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface,light,trees);
+    const grid=light==='b'?new SkyGrid():undefined
+    if(grid)for(const surface of surfaces){
+      if(/^(terrain|road|structure|building|roof|bridge|wall)/.test(surface.kind))grid.include(surface.mesh.positions,surface.anchor)
+    }
+    for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface,light,trees,grid);
     if(split) for(const surface of surfaces) if(surface.solid){
       const solid=solidPart(surface.mesh,surface.uvs)
       surface.pieces=solid ? Array.from(surfacePieces(solid,900)) : []

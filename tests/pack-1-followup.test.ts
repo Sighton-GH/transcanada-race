@@ -53,3 +53,12 @@ it('increases rejection for spray without changing dry frames',()=>{
  expect(particleResponse(0,2)).toBeGreaterThan(0)
  expect(particleResponse(.8,4)).toBe(1)
 })
+
+import {SkyGrid} from '../src/render/openness'
+it('shares a building horizon across partitions with different anchors',()=>{
+ const grid=new SkyGrid()
+ grid.include([-7,8,0,0,NaN,0],{x:16,y:3,z:0})
+ expect(grid.blockage(1,3,0)).toBeCloseTo(1/9)
+ expect(grid.blockage(1,11,0)).toBe(0)
+ expect(grid.blockage(-9,3,0)).toBe(0)
+})

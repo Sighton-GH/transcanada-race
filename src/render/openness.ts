@@ -1,7 +1,7 @@
 import type {RenderPartition} from './mesh-geometry'
 
 /** A local horizon estimate. No dependence on solar direction or season. */
-export function bakeSky(part:RenderPartition,grid:boolean){
+export function bakeSky(part:RenderPartition,grid:boolean,tile?:SkyGrid,anchor?:Point){
  const {positions:p,indices}=part,count=p.length/3
  const colors=new Float32Array(count*4).fill(1)
  const blocked=new Float32Array(count)
@@ -16,21 +16,10 @@ export function bakeSky(part:RenderPartition,grid:boolean){
   edge(a,b);edge(b,a);edge(b,c);edge(c,b);edge(a,c);edge(c,a)
  }
  if(grid){
-  // Eight metre cells, with a one-cell halo. Keep the highest occluder.
-  const heights=new Map<string,number>()
-  const key=(x:number,z:number)=>x+','+z
+  const heights=tile??new SkyGrid(),base=anchor??{x:0,y:0,z:0}
+  if(!tile)heights.include(p,base)
   for(let i=0;i<p.length;i+=3){
-   const id=key(Math.floor(p[i]/8),Math.floor(p[i+2]/8))
-   heights.set(id,Math.max(heights.get(id)??-Infinity,p[i+1]))
-  }
-  for(let i=0;i<p.length;i+=3){
-   const x=Math.floor(p[i]/8),z=Math.floor(p[i+2]/8)
-   let sum=0
-   for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
-    const rise=(heights.get(key(x+u,z+v))??p[i+1])-p[i+1]
-    sum+=Math.max(0,Math.min(1,rise/8))
-   }
-   blocked[i/3]=Math.max(blocked[i/3]*.6,sum/9)
+   blocked[i/3]=Math.max(blocked[i/3]*.6,heights.blockage(p[i]+base.x,p[i+1]+base.y,p[i+2]+base.z))
   }
  }
  for(let i=0;i<count;i++){
@@ -38,4 +27,28 @@ export function bakeSky(part:RenderPartition,grid:boolean){
   colors[4*i]=value;colors[4*i+1]=value;colors[4*i+2]=value+.018*blocked[i]
  }
  return colors
+}
+
+interface Point {x:number;y:number;z:number}
+/** Eight metre cells shared by all partitions and all local origins of one tile. */
+export class SkyGrid {
+ private heights=new Map<number,number>()
+ private cell(x:number,z:number){return x*16777216+z}
+ include(vertices:ArrayLike<number>,base:Point){
+  for(let i=0;i<vertices.length;i+=3){
+   const x=base.x+vertices[i],y=base.y+vertices[i+1],z=base.z+vertices[i+2]
+   if(!Number.isFinite(x+y+z))continue
+   const cell=this.cell(Math.floor(x/8),Math.floor(z/8))
+   if(y>(this.heights.get(cell)??-Infinity))this.heights.set(cell,y)
+  }
+ }
+ blockage(x:number,y:number,z:number){
+  const a=Math.floor(x/8),b=Math.floor(z/8)
+  let sum=0
+  for(let u=-1;u<=1;u++)for(let v=-1;v<=1;v++){
+   const rise=(this.heights.get(this.cell(a+u,b+v))??y)-y
+   sum+=Math.max(0,Math.min(1,rise/8))
+  }
+  return sum/9
+ }
 }
