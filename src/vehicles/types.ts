@@ -187,6 +187,8 @@ export interface SupportTruckState {
 }
 export interface VehicleState {
   hitches?:number[];
+  /** Relative centre and rotation, world velocities and four spring deflections per trailer. */
+  trailerPoses?:number[];
   definitionId: string;
   position: Vec3;
   /** Present after authoritative 3D integration; retained by checkpoints. */

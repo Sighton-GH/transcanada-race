@@ -428,7 +428,7 @@ export class PhysicalAgentCoordinator {
 
   /** Stands a car that fell out of the world on the road where it was last seen, stopped; its damage and resources stay. */
   private backOnRoad(state: VehicleState, progressM: number, direction: 1 | -1, lane: number): void {
-    delete state.hitches;
+    delete state.hitches;delete state.trailerPoses;
     const road = trafficRoad(this.route, progressM, direction), def = getVehicleDefinition(state.definitionId), limit = Math.max(0, road.width / 2 - def.widthM);
     const lateral = direction < 0 || trials.haul==="a"&&isRig(def.id) ? lane : clamp((state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading), -limit, limit);
     const height = direction < 0 ? ROAD_SURFACE_RISE_M + levelBeside(this.route, progressM, lateral, road.heading, road.width, direction) : 0;
