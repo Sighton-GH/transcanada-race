@@ -1157,8 +1157,17 @@ class TrailerTrain {
    const turn=product(q,saved?{x:a[k+3],y:a[k+4],z:a[k+5],w:a[k+6]}:{x:0,y:Math.sin(angle),z:0,w:Math.cos(angle)});
    const reach=rotate(turn,{x:0,y:0,z:length/2}),at=sub(pivot,reach);
    body.setEnabled(true);body.setTranslation(at,true);body.setRotation(turn,true);
-   body.setLinvel(saved?{x:a[k+7],y:a[k+8],z:a[k+9]}:t.velocityAtPoint(at),true);
-   body.setAngvel(saved?{x:a[k+10],y:a[k+11],z:a[k+12]}:t.angvel(),true);
+   if(saved)body.setLinvel({x:a[k+7],y:a[k+8],z:a[k+9]},true);
+   const rate=t.angvel();
+   const yaw=s.hitches?.[i*2+3]??rate.y;
+   body.setAngvel(saved?{x:a[k+10],y:a[k+11],z:a[k+12]}:{x:rate.x,y:yaw,z:rate.z},true);
+   if(!saved){
+     // A coasting trailer follows the preceding coupling, not the
+     // tractor's angular velocity extrapolated over the full train.
+     const parent=i?this.units[i-1].body:t;
+     const speed=parent.velocityAtPoint(pivot);
+     body.setLinvel(sub(speed,cross(body.angvel(),reach)),true);
+   }
    pivot=sub(at,reach);
   }
  }
