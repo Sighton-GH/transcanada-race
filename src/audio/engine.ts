@@ -1,10 +1,11 @@
+import {axleDelay,rolling,scrub,type RoadSound} from './road';
 import type { Settings } from '../app/settings';
 import { SpatialAudioMixer } from './spatial-mixer';
 import type { SpatialAudioScene } from './spatial';
 import { impactSound, type ImpactSide } from './impact';
-import { presence, smoothstep, engineCycleHz, engineMix, engineSpectrum, firingHz, motorSpectrum, tyreMix, type HarmonicSpectrum } from './timbre';
+import { presence, smoothstep, engineCycleHz, engineMix, engineSpectrum, firingHz, motorSpectrum, type HarmonicSpectrum } from './timbre';
 import { midiHz, musicEvents, musicIntensityTarget, musicTempo, STEPS_PER_BAR, type MusicEvent } from './music';
-export interface AudioFrame { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;tunnel:boolean;timeS?:number;hybrid?:boolean;singleSpeed?:boolean;crackle?:boolean }
+export interface AudioFrame { speedMps:number;rpm:number;redline:number;throttle:number;slip:number;nitro:boolean;electric:boolean;cylinders:number;turbo:number;gear:number;rain:number;pursuit:number;cockpit:boolean;tunnel:boolean;timeS?:number;hybrid?:boolean;singleSpeed?:boolean;crackle?:boolean;road?:RoadSound }
 type Bus='engine'|'vehicles'|'environment'|'siren'|'music'|'ui';
 type Voice={source:OscillatorNode|AudioBufferSourceNode;gain:GainNode;filter?:BiquadFilterNode};
 interface MusicGraph {
@@ -34,7 +35,7 @@ export class GameAudio {
   private noiseBuffer:AudioBuffer|null=null;private recordDestination:MediaStreamAudioDestinationNode|null=null;
   // Player engine graph.
   private engineMixGain!:GainNode;private engineTone!:BiquadFilterNode;private engineCabin!:BiquadFilterNode;private environmentCabin!:BiquadFilterNode;
-  private intakeDepth!:GainNode;private intakeModulator!:OscillatorNode;private squealDepth!:GainNode;
+  private intakeDepth!:GainNode;private intakeModulator!:OscillatorNode;private slipTime=0;private bridge?:boolean;private stripPhase=0;
   private waves=new Map<string,PeriodicWave>();private waveKey='';
   private previousSpeed=0;private settled=0;private lastControl=-1;
   private body!:BiquadFilterNode;
@@ -96,13 +97,15 @@ export class GameAudio {
     this.intakeDepth=this.node(c.createGain());this.intakeDepth.gain.value=0;this.intakeModulator.connect(this.intakeDepth);this.intakeDepth.connect(this.voices.intake!.gain.gain);this.intakeModulator.start();
     this.noise('turbo','bandpass',2600,this.engineMixGain,1.1);this.noise('bov','bandpass',2200,this.engineMixGain,.7);this.noise('pop','lowpass',1600,this.engineMixGain,1.5);this.noise('boost','highpass',2800,this.engineMixGain,.5);
     // Tyres and the gear-change clunk sit on the engine/tyres bus but outside the shift dip.
-    this.osc('squeal','triangle',900,this.engineCabin);
-    const vibrato=this.source(c.createOscillator());vibrato.type='sine';vibrato.frequency.value=6.3;this.squealDepth=this.node(c.createGain());this.squealDepth.gain.value=0;vibrato.connect(this.squealDepth);this.squealDepth.connect((this.voices.squeal!.source as OscillatorNode).frequency);vibrato.start();
-    this.noise('tyres','bandpass',1200,this.engineCabin,3);this.noise('shift','bandpass',140,bus,1);
+    this.noise('squeal','bandpass',920,this.engineCabin,4.8);
+    this.noise('tyres','bandpass',1200,this.engineCabin,1);
+    this.noise('shift','bandpass',140,this.engineCabin,1);
+    this.noise('joint','lowpass',310,this.engineCabin,1.3);
     this.noise('impact','lowpass',900,this.buses.vehicles!);
   }
   private buildEnvironment(c:AudioContext):void{
     void c;this.environmentCabin=this.filter('lowpass',16000,.5,this.buses.environment!);
+    this.noise('spray','bandpass',1700,this.environmentCabin,.75);
     this.noise('wind','bandpass',400,this.environmentCabin,.6);this.noise('road','lowpass',300,this.environmentCabin,.7);this.noise('rain','lowpass',2500,this.environmentCabin,.5);
   }
   private buildMusic(c:AudioContext):void{
@@ -201,16 +204,46 @@ export class GameAudio {
       gain.setTargetAtTime((.022+this.random()*.026)*inside,at,.002);gain.setTargetAtTime(0,at+.007,.012);
     }
     this.previousThrottle=load;this.previousTurbo=turbo;
-    // Tyres: silent through normal grip, a tonal squeal past the grip peak with a little scrub under it.
-    const tyre=tyreMix(frame.slip,speedMps);
-    this.frequency('squeal',tyre.pitchHz,.09);this.squealDepth.gain.setTargetAtTime(tyre.pitchHz*.018,time,.1);
-    this.gain('squeal',tyre.squeal**1.5*(reduced?.018:.042),reduced?.13:.07);
-    this.voices.tyres!.filter!.frequency.setTargetAtTime(tyre.pitchHz*1.35,time,.1);this.gain('tyres',tyre.scrub*(reduced?.025:.05),reduced?.13:.06);
-    // Environment: wind rises steeply with speed, road roar is low and steady, the cabin muffles both.
-    const cabinHz=frame.cockpit?2400:16000;this.engineCabin.frequency.setTargetAtTime(frame.cockpit?1550:16000,time,.1);this.environmentCabin.frequency.setTargetAtTime(cabinHz,time,.1);
-    this.voices.wind!.filter!.frequency.setTargetAtTime(220+speed*950,time,.12);this.gain('wind',Math.min(1,speed)**2*.2*(frame.cockpit?.45:1),.12);
-    this.voices.road!.filter!.frequency.setTargetAtTime(160+speed*520,time,.12);this.gain('road',Math.sqrt(Math.min(1,speed*1.5))*.09,.1);
-    this.gain('rain',frame.rain*.12*inside);this.gain('boost',frame.nitro?(reduced?.022:.05):0,reduced?.16:.06);
+    const tyre=scrub(frame.road?.slip,frame.slip,speedMps);
+    this.slipTime=tyre.squeal>.05?this.slipTime+dt:0;
+    const grip=inside*(reduced?.44:1)*(1-.65*(frame.road?.snow??0));
+    const pitch=tyre.pitchHz*(.88+this.random()*.17);
+    this.voices.squeal!.filter!.frequency.setTargetAtTime(pitch,time,.057);
+    this.gain('squeal',tyre.squeal**1.5*.085*grip*Math.exp(-this.slipTime*2.4),.05);
+    this.voices.tyres!.filter!.frequency.setTargetAtTime(tyre.pitchHz*.81,time,.1);
+    this.gain('tyres',tyre.scrub*grip*.045,reduced?.13:.06);
+    const road=rolling(speedMps,frame.rain,frame.road);
+    this.engineCabin.frequency.setTargetAtTime(frame.cockpit?1550:16000,time,.11);
+    this.environmentCabin.frequency.setTargetAtTime(frame.cockpit?1700:14500,time,.12);
+    this.voices.wind!.filter!.frequency.setTargetAtTime(230+speed*860,time,.12);
+    this.gain('wind',Math.min(1,speed)**1.7*.15*(frame.cockpit?.46:1),.12);
+    this.voices.road!.filter!.frequency.setTargetAtTime(road.hz,time,.12);
+    this.gain('road',road.level*inside,.1);
+    this.gain('spray',road.spray*inside,.1);
+    this.voices.spray!.filter!.frequency.setTargetAtTime(frame.road?.gravel?980:1900,time,.08);
+    this.voices.rain!.filter!.frequency.setTargetAtTime(frame.cockpit?810:2600,time,.12);
+    this.gain('rain',frame.rain*.071*inside);
+    this.gain('boost',frame.nitro?(reduced?.012:.025)*inside:0,reduced?.16:.06);
+    const joint=this.voices.joint!.gain.gain;
+    if(scene?.cut||dt===0){this.bridge=undefined;joint.cancelScheduledValues(time);joint.setTargetAtTime(0,time,.01);}
+    if(frame.road&&speedMps>1&&this.bridge!==undefined&&this.bridge!==frame.road.bridge){
+      const delay=axleDelay(frame.road.wheelbase,speedMps);
+      for(const t of [time,time+delay]){
+        joint.setTargetAtTime(.085*grip*frame.road.contact,t,.002);
+        joint.setTargetAtTime(0,t+.009,.022);
+      }
+    }
+    this.bridge=frame.road?.bridge;
+    // Schedule across the next frame, including multiple ridges at high speed.
+    if(road.strip>0){
+      const period=.42/speedMps;
+      this.stripPhase=Math.max(time,this.stripPhase);
+      while(this.stripPhase<time+Math.min(dt,.06)){
+        joint.setTargetAtTime(.09*grip*road.strip,this.stripPhase,.001);
+        joint.setTargetAtTime(0,this.stripPhase+period*.36,.002);
+        this.stripPhase+=period;
+      }
+    }
     // Siren/rotor audio is exclusively positional actor audio. Heat alone never creates a phantom source.
 
     if(scene)this.spatial!.update(scene,{reducedEffects:reduced});else this.spatial!.silence();
@@ -284,7 +317,7 @@ export class GameAudio {
     return true;
   }
   async pause():Promise<void>{
-    this.generation++;this.wantRunning=false;this.running=false;this.lastControl=-1;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.musicNext=0;this.lastUpdate=null;
+    this.generation++;this.wantRunning=false;this.running=false;this.lastControl=-1;this.bridge=undefined;this.previousGear=null;this.previousThrottle=0;this.previousTurbo=0;this.musicNext=0;this.lastUpdate=null;
     if(!this.context)return;const time=this.context.currentTime;
     this.master.gain.cancelScheduledValues(time);this.master.gain.setValueAtTime(0,time);
     for(const parameter of [...Object.values(this.voices).map(voice=>voice.gain.gain),...this.envelopes]){parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);}
