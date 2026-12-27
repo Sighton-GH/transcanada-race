@@ -70,13 +70,6 @@ it('keeps even the last window variant inside the atlas',()=>{
  expect([...codes]).toEqual([9,0,19,49])
 })
 
-import {selectTrials} from '../src/trials/pack-1'
-it('offers the inline gauges on touch while retaining the explicit original layout',()=>{
- expect(selectTrials('',true).phone).toBe('b')
- expect(selectTrials('?try=phone:now',true).phone).toBe('now')
- expect(selectTrials('',false).phone).toBe('now')
-})
-
 import {MapMarkers} from '../src/ui/map-markers'
 it('drops retired rivals and clears their colour on marker reuse',()=>{
  const cache=new MapMarkers()

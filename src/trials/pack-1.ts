@@ -11,17 +11,15 @@ export const choices = {
   auto: ['prepare neighbouring Auto models and loaded shaders'],
   light: ['vertex openness', 'tile grid', 'screen contact'],
   clouds: ['periodic lit clouds'],
-  phone: ['top bar', 'inline numbers', 'tap panel'],
   textures: ['Basis with source fallback'],
   low: ['visibility', 'mirror reuse', 'minimap cadence'],
 } as const
 type Key = keyof typeof choices
 type Choice = 'now' | 'a' | 'b' | 'c'
 // now preserves the existing path. Experimental paths opt in pending profiling.
-export function selectTrials(query: string,touch=false) {
+export function selectTrials(query: string) {
   const result = Object.create(null) as Record<Key, Choice>
   for (const key of Object.keys(choices) as Key[]) result[key] = 'now'
-  if(touch)result.phone='b'
   for (const entry of (new URLSearchParams(query).get('try') ?? '').split(',')) {
     const [name, pick, extra] = entry.split(':')
     const key = name as Key
@@ -31,4 +29,4 @@ export function selectTrials(query: string,touch=false) {
   }
   return Object.freeze(result)
 }
-export const trials = selectTrials(typeof location === 'undefined' ? '' : location.search,typeof navigator!=='undefined'&&navigator.maxTouchPoints>0)
+export const trials = selectTrials(typeof location === 'undefined' ? '' : location.search)

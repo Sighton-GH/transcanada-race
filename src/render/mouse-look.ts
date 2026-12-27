@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-1'
 import {drivingTouches} from './driving-touches'
 /**
  * Looking around with the mouse while driving: hold the left button and drag, as in watch mode. From outside
@@ -65,9 +64,9 @@ export class MouseLook {
   }
 }
 
-/** Lets a mouse or pen dragged over `canvas`, and its wheel, move `look` while `seat` says which driving view is on (null: none). Fingers have the touch controls. Returns the way to stop. */
+/** Lets a mouse or pen dragged over `canvas`, and its wheel, move `look` while `seat` says which driving view is on (null: none). One finger looks round and two zoom (driving-touches.ts); the touch controls lie over the canvas and keep theirs. Returns the way to stop. */
 export function followMouse(canvas: HTMLElement, look: MouseLook, seat: () => boolean | null): () => void {
-  const stopTouches=trials.phone==="now"?null:drivingTouches(canvas,look,seat)
+  const stopTouches=drivingTouches(canvas,look,seat);
   let pointer: number | null = null, x = 0, y = 0;
   const end = () => { pointer = null; look.release(); };
   const on: Record<string, (event: PointerEvent) => void> = {
@@ -93,5 +92,5 @@ export function followMouse(canvas: HTMLElement, look: MouseLook, seat: () => bo
   };
   for (const [type, listener] of Object.entries(on)) canvas.addEventListener(type, listener as EventListener);
   canvas.addEventListener('wheel', wheel, { passive: false });
-  return () => { stopTouches?.();end(); canvas.removeEventListener('wheel', wheel); for (const [type, listener] of Object.entries(on)) canvas.removeEventListener(type, listener as EventListener); };
+  return () => { stopTouches(); end(); canvas.removeEventListener('wheel', wheel); for (const [type, listener] of Object.entries(on)) canvas.removeEventListener(type, listener as EventListener); };
 }
