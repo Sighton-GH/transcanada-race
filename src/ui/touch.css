@@ -202,3 +202,33 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .sound-caption{grid-row:5}
   html.touch .hud .story{grid-row:6}
 }
+
+/* Keep control pointers on their buttons. Only the uncovered canvas receives look gestures. */
+html.touch:has(.hud[data-phone]:not([data-phone=now]):not([hidden])) canvas:not(.minimap){touch-action:none}
+html.touch .hud[data-phone]:not([data-phone=now]){
+ .telemetry-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0;font-size:12px}
+ .vehicle-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .money-gauge{flex:none;color:#b2ffcd;font-variant-numeric:tabular-nums}
+ .resources{gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .resources label{height:auto;display:grid;grid-template-columns:1fr auto;font-size:11px;line-height:15px}
+ .resources b{display:block;position:static;width:auto;font-size:11px;font-variant-numeric:tabular-nums}
+ .resources i{grid-column:1/-1;width:100%;margin:1px 0 0}
+ .speed-controls:has(>span:not([hidden])){display:flex;flex-wrap:wrap;gap:2px 6px;margin:4px 0 0;font-size:11px}
+ #hud-mode:not([hidden]){display:inline}
+ .watch-banner:not([hidden]){display:flex;flex-direction:column;gap:2px;padding:4px;max-width:min(210px,42vw);flex-wrap:nowrap}
+ .watch-speed{display:flex;justify-content:center;align-items:center;gap:2px;pointer-events:auto;font-size:12px}
+ .watch-speed output{min-width:0;width:6em}
+ .watch-banner::after{content:none}
+}
+html.touch .hud[data-phone=a] .telemetry-head{
+ position:fixed;top:calc(var(--edge-t) + 64px);left:50%;transform:translateX(-50%);
+ width:min(260px,70vw);padding:4px 10px;background:#10171deb;border-radius:8px
+}
+@media (orientation:portrait){
+ html.touch .hud[data-phone]:not([data-phone=now]) .telemetry{width:min(232px,calc(100vw - var(--edge-l) - var(--edge-r)));bottom:calc(var(--edge-b) + var(--pedal-h) + 30px)}
+ html.touch.manual-gears .hud[data-phone]:not([data-phone=now]) .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 206px)}
+ html.touch .hud.watching[data-phone]:not([data-phone=now]) .watch-banner{bottom:var(--edge-b);max-width:96vw}
+}
+@media (orientation:landscape) and (max-width:670px){
+ html.touch .hud[data-phone]:not([data-phone=now]) .telemetry{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--edge-b) + var(--pedal-h) + 5px);width:210px;padding:4px 8px}
+}

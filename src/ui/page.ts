@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-1'
 /** The page around the 3D picture: main menu, driving overlay, photo bar and the places dialogs and messages go. */
 import {VEHICLES} from '../vehicles';
 import {icon} from './icons';
@@ -17,7 +18,7 @@ const gauge=(id:string,label:string,value:string,fill:string)=>`<label id="${id}
  * The driving overlay keeps to the edges: where the car is and any message on the left, the race on the right,
  * the map and the instruments in the bottom corners. The keys along the bottom come up when the mouse moves.
  */
-const HUD=`<section id="hud" class="hud" hidden aria-label="Driving instruments">
+const HUD=`<section id="hud" class="hud" data-phone="${trials.phone}" hidden aria-label="Driving instruments">
   <div class="hud-top"><div class="hud-left"><div class="place-card"><div class="region"><p class="eyebrow">PACIFIC LAUNCH</p><h2>Horseshoe Bay</h2></div>
     <div class="objective" id="hud-objective"><small>OBJECTIVE</small><p id="objective-copy">Follow the mapped route east.</p></div>
     <div class="region-now"><span id="hud-clock">--:--</span><span class="weather" id="hud-weather">CLEAR</span></div></div>
