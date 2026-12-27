@@ -1,13 +1,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { inventory, routes } from './east-structures.mjs';
-import { ROUTE, SOURCE } from './highway-structures.mjs';
+import { hopeRoute, SOURCE } from './highway-structures.mjs';
 import { routeProjector } from './corridor-sections.mjs';
 
 export const output='src/world/generated/highway-walls.ts';
 export function compile(){
   const result={},east=inventory(), west=JSON.parse(gunzipSync(readFileSync(SOURCE)));
-  for (const [i,route] of [JSON.parse(readFileSync(ROUTE)),...routes()].entries()){
+  for (const [i,route] of [hopeRoute(),...routes()].entries()){
     const project=routeProjector(route,180), walls=[];
     for(const {properties:p,geometry:g} of (i?east:west).features){
       if(p.BMIS_STRUCTURE_TYPE!=='RWALL'||p.HIGHWAY_NUMBER!=='1') continue;

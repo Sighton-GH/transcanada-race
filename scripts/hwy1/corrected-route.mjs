@@ -6,11 +6,18 @@
 import { alignments } from '../../src/world/generated/alignments.ts';
 import { canyon } from '../../src/world/generated/canyon.ts';
 import { RouteLine, RouteProjector } from '../osm/roadside-common.mjs';
+import { build } from 'esbuild';
+
+// The first leg is smoothed before its line moves, and moves in height too: by the game's own code.
+const bundled = await build({ entryPoints: ['src/world/route.ts'], bundle: true, write: false, format: 'esm', platform: 'node', target: 'node24' });
+const { prepareHopeCorridor } = await import('data:text/javascript;base64,' + Buffer.from(bundled.outputFiles[0].contents).toString('base64'));
+const HOPE_ROUTE = 'nrn-bc-hope-offline-v1';
 
 const CANYON_ROUTE = 'hwy1-golden-banff-dev-v1';
 
 /** A package's route with the mapped line in place of its own, at the same stations. The route given is left alone. */
 export function correctedRoute(route) {
+  if (route.id === HOPE_ROUTE) { const moved = structuredClone(route); prepareHopeCorridor(moved); return moved; }
   const points = route.points.map(p => ({ ...p }));
   if (route.id === CANYON_ROUTE) for (let i = 1; i < canyon.length - 1; i++) {
     const [lat, lon, , , , bridge] = canyon[i];
@@ -25,6 +32,8 @@ export function correctedRoute(route) {
 
 /** Where a place that was found by its station on the package's own line lies on the mapped line. */
 export function restation(route) {
+  // From Vancouver to Hope every station stays beside its old place, and the exits were measured on the moved line.
+  if (route.id === HOPE_ROUTE) return station => station;
   const changed = [...(alignments[route.id] ?? []).map(p => [p.from, p.to]), ...(route.id === CANYON_ROUTE ? [[0, route.points[canyon.length - 1].chainage]] : [])];
   const old = new RouteLine(route), line = new RouteProjector(new RouteLine(correctedRoute(route)), 10);
   return station => {

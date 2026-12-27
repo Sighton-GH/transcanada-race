@@ -7,7 +7,8 @@ import { createVehicleState, getVehicleDefinition } from '../src/vehicles';
 import { BARRIER_MEDIAN_GAP_M, crossSection, oppositeCarriageway } from '../src/world/carriageway';
 import { HOPE_HIGHWAY_1_CORRIDOR } from '../src/world/generated/hope-highway-1';
 import { appendRailRun, CABLE_HEIGHTS_M, W_BEAM } from '../src/world/median-rails';
-import { medianAt, medianProfile, NARROW_MEDIAN_M, oppositeAt, outsideOpenAt } from '../src/world/medians';
+import { CONCRETE_MEDIAN_M, medianAt, medianProfile, NARROW_MEDIAN_M, oppositeAt, outsideOpenAt } from '../src/world/medians';
+import { westboundProfile } from '../src/world/westbound';
 import { loadWorld } from '../src/world/load-world';
 import type { WorldRoute } from '../src/world/route';
 import { loadJson, validateCorridor, type RouteFile } from '../scripts/corridor-sections.mjs';
@@ -18,19 +19,39 @@ const routeFile = loadJson(spec.routeFile) as RouteFile;
 
 describe('median sections of the Hope drive (tools/corridor/hope-highway-1.json)', () => {
   it('keeps the concrete barrier in Metro Vancouver, Surrey, Langley to 264 Street, Abbotsford and central Chilliwack', () => {
-    for (const km of [2, 10, 20, 30, 40, 45.5, 55, 60, 65, 70, 85, 90, 94, 116, 118, 119.5]) {
+    for (const km of [2, 20, 30, 40, 45.5, 50, 58, 84, 92, 95, 116, 118, 119.5]) {
       const m = medianAt(HOPE, km * 1000);
       expect(m, `km ${km}`).toMatchObject({ kind: 'concrete-barrier', barrier: 'concrete', swaleDepthM: 0 });
-      expect(m.gapM, `km ${km}`).toBe(BARRIER_MEDIAN_GAP_M);
+      expect(m.gapM, `km ${km}`).toBeLessThan(CONCRETE_MEDIAN_M);
+    }
+    // In between, the map has the two roads far apart: open grass, and never a wall along it.
+    for (const km of [10, 55, 60, 65, 70, 85, 90, 94]) {
+      const m = medianAt(HOPE, km * 1000);
+      expect(m, `km ${km}`).toMatchObject({ kind: 'grass', barrier: 'none' });
+      expect(m.gapM, `km ${km}`).toBeGreaterThan(CONCRETE_MEDIAN_M);
+    }
+  });
+
+  it('takes every width from the two mapped roads, and the barrier from the corridor file', () => {
+    for (let s = 2500; s < 169000; s += 250) {
+      const m = medianAt(HOPE, s), listed = medianProfile(HOPE_HIGHWAY_1_CORRIDOR, s);
+      expect(m.gapM, `${s}`).toBe(westboundProfile(HOPE, s)!.gapM);
+      if (m.gapM < NARROW_MEDIAN_M) expect(m.barrier, `${s}`).toBe('concrete');
+      else if (listed.kind === 'grass' && listed.gapM === 14) expect(m.barrier, `${s}`).toBe(listed.barrier);
     }
   });
 
   it('gives the Fraser Valley a sunken grass median: Aldergrove, Sumas Prairie to Hope', () => {
-    for (const km of [75, 80, 98, 100, 110, 114, 121, 125, 130, 140, 150, 160, 167]) {
+    for (const km of [75, 98, 100, 106, 136, 140, 150, 160, 167]) {
       const m = medianAt(HOPE, km * 1000);
-      expect(m.kind, `km ${km}`).toBe('grass');
       expect(m.gapM, `km ${km}`).toBeGreaterThanOrEqual(10);
       expect(m.swaleDepthM, `km ${km}`).toBeGreaterThan(.5);
+    }
+    // Narrower on the map between these, but still grass.
+    for (const km of [75, 80, 98, 100, 110, 114, 121, 125, 140, 150, 160, 167]) {
+      const m = medianAt(HOPE, km * 1000);
+      expect(m.kind, `km ${km}`).toBe('grass');
+      expect(m.swaleDepthM, `km ${km}`).toBeGreaterThan(.15);
       expect(m.barrier, `km ${km}`).not.toBe('concrete');
     }
     // Cable barrier where it was reported (east of Young Road to Annis Road) and on to Bridal Falls.
@@ -48,25 +69,26 @@ describe('median sections of the Hope drive (tools/corridor/hope-highway-1.json)
     }
   });
 
+  const listed = (s: number) => medianProfile(HOPE_HIGHWAY_1_CORRIDOR, s);
   it('eases the other carriageway out and back over the taper, with no step', () => {
     const taper = HOPE_HIGHWAY_1_CORRIDOR.medianTaperM!;
-    let previous = medianAt(HOPE, 0).gapM, widest = 0;
+    let previous = listed(0).gapM, widest = 0;
     for (let s = 0; s < 171000; s += 5) {
-      const gap = medianAt(HOPE, s).gapM;
+      const gap = listed(s).gapM;
       widest = Math.max(widest, Math.abs(gap - previous));
       previous = gap;
     }
     // 12.9 m over a 300 m taper: at most about 0.33 m sideways per 5 m (1:15), never a jump.
     expect(widest).toBeLessThan(5 * 1.6 * (14 - BARRIER_MEDIAN_GAP_M) / taper);
-    expect(medianAt(HOPE, 73900 - taper).gapM).toBe(BARRIER_MEDIAN_GAP_M);
-    expect(medianAt(HOPE, 73900).gapM).toBeCloseTo(14, 6);
+    expect(listed(73900 - taper).gapM).toBe(BARRIER_MEDIAN_GAP_M);
+    expect(listed(73900).gapM).toBeCloseTo(14, 6);
     // Touching sections (cable barrier starts at Young Road) keep the full width across the join.
-    for (const s of [138300, 138400, 138500]) expect(medianAt(HOPE, s).gapM, `${s}`).toBeCloseTo(14, 6);
+    for (const s of [138300, 138400, 138500]) expect(listed(s).gapM, `${s}`).toBeCloseTo(14, 6);
   });
 
   it('draws the narrowing median as the concrete barrier, never a gap without one', () => {
     for (let s = 73500; s <= 73900; s += 10) {
-      const m = medianAt(HOPE, s);
+      const m = listed(s);
       if (m.gapM < NARROW_MEDIAN_M) expect(m.barrier).toBe('concrete');
       else expect(m.swaleDepthM).toBeGreaterThan(0);
     }
@@ -76,8 +98,9 @@ describe('median sections of the Hope drive (tools/corridor/hope-highway-1.json)
     const w = 9.2, c = crossSection(w);
     expect(oppositeCarriageway(w).pavedInnerM).toBeCloseTo(c.pavedLeftM - BARRIER_MEDIAN_GAP_M, 9);
     const o = oppositeAt({ id: HOPE }, 125000, w);
-    expect(c.pavedLeftM - o.pavedInnerM).toBeCloseTo(14, 6);
-    expect(o.pavedInnerM - o.pavedOuterM).toBeCloseTo(c.pavedRightM - c.pavedLeftM, 9);
+    expect(c.pavedLeftM - o.pavedInnerM).toBeCloseTo(westboundProfile(HOPE, 125000, w)!.gapM, 6);
+    const own = crossSection(westboundProfile(HOPE, 125000, w)!.width);
+    expect(o.pavedInnerM - o.pavedOuterM).toBeCloseTo(own.pavedRightM - own.pavedLeftM, 9);
     // Other routes keep the barrier.
     expect(medianAt('some-other-route', 125000).gapM).toBe(BARRIER_MEDIAN_GAP_M);
   });
@@ -157,7 +180,7 @@ describe('graded Fraser Valley corridor (streamed Hope tiles)', () => {
         return () => {};
       },
     }, new AbortController().signal, undefined, 'handoff', world.chapterIndex, { waterLevelLocal: world.terrain.waterLevelLocal });
-    for (const s of [100000, 106300, 125000]) {
+    for (const s of [100000, 106300, 125000, 136000]) {
       pilot.resetCoverage();
       expect((await pilot.prepareCoverage({ chainage: s, velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 6 })).ready).toBe(true);
     }
@@ -195,7 +218,7 @@ describe('graded Fraser Valley corridor (streamed Hope tiles)', () => {
   });
 
   it('sinks a grass swale between the carriageways and puts the cable barrier in it', () => {
-    const at = 125000, s = route.sample(at), c = crossSection(s.width), o = oppositeAt(route, at, s.width);
+    const at = 136000, s = route.sample(at), c = crossSection(s.width), o = oppositeAt(route, at, s.width);
     const middle = (c.pavedLeftM + o.pavedInnerM) / 2;
     const ground = vertices('terrain', at - 60, at + 60).filter(v => Math.abs(v.lateral - middle) < 1.5);
     expect(ground.length).toBeGreaterThan(5);
@@ -205,7 +228,9 @@ describe('graded Fraser Valley corridor (streamed Hope tiles)', () => {
     expect(Math.min(...ground.map(v => v.dy))).toBeLessThan(vergeY - .7);
     const rail = vertices('rail', at - 60, at + 60);
     expect(rail.length).toBeGreaterThan(50);
-    for (const v of rail) expect(Math.abs(v.lateral - middle)).toBeLessThan(.2);
+    // The two roads drift apart slowly here, so the middle is measured at each post.
+    const middleAt = (s: number) => (c.pavedLeftM + oppositeAt(route, s, route.sample(s).width).pavedInnerM) / 2;
+    for (const v of rail) expect(Math.abs(v.lateral - middleAt(v.chainage))).toBeLessThan(.2);
     expect(vertices('rail', 99000, 101000).length).toBe(0);
     // The other direction's lanes lie beyond the grass.
     const roads = vertices('road', at - 60, at + 60);

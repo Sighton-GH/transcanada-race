@@ -36,7 +36,7 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
     {
       "id": "09454",
       "name": "EAGLERIDGE MEDIAN WALL (304)",
-      "from": 1607,
+      "from": 1609,
       "to": 1722,
       "side": -1,
       "above": false
@@ -60,8 +60,8 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
     {
       "id": "03615",
       "name": "CAULFIELD WB WALL",
-      "from": 3322,
-      "to": 3333,
+      "from": 3323,
+      "to": 3334,
       "side": 1,
       "above": true
     },
@@ -92,8 +92,8 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
     {
       "id": "03612",
       "name": "CYPRESS WALL",
-      "from": 8691,
-      "to": 9113,
+      "from": 8692,
+      "to": 9114,
       "side": -1,
       "above": true
     },
@@ -124,8 +124,8 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
     {
       "id": "03686",
       "name": "MATHERS AVE WALL",
-      "from": 11999,
-      "to": 12078,
+      "from": 12000,
+      "to": 12079,
       "side": 1,
       "above": false
     },
@@ -133,327 +133,327 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "id": "03609",
       "name": "TAYLOR WAY RAMP WALL",
       "from": 12788,
-      "to": 12894,
+      "to": 12895,
       "side": -1,
       "above": false
     },
     {
       "id": "03687",
       "name": "SPURAWAY VILLA WALL",
-      "from": 14026,
-      "to": 14077,
+      "from": 14027,
+      "to": 14078,
       "side": 1,
       "above": false
     },
     {
       "id": "03620",
       "name": "CAPILANO WB WALL",
-      "from": 14723,
-      "to": 14791,
+      "from": 14725,
+      "to": 14793,
       "side": -1,
       "above": true
     },
     {
       "id": "03689",
       "name": "EDGEMONT EB LOCK-BLOCK WALL",
-      "from": 15850,
-      "to": 15950,
+      "from": 15852,
+      "to": 15952,
       "side": 1,
       "above": true
     },
     {
       "id": "03690",
       "name": "EDGEMONT WALL",
-      "from": 15956,
-      "to": 16050,
+      "from": 15958,
+      "to": 16052,
       "side": 1,
       "above": false
     },
     {
       "id": "03604",
       "name": "WESTVIEW #2 WALL",
-      "from": 16418,
-      "to": 16585,
+      "from": 16421,
+      "to": 16587,
       "side": -1,
       "above": true
     },
     {
       "id": "03691",
       "name": "WESTVIEW EB WALL",
-      "from": 16424,
-      "to": 16512,
+      "from": 16426,
+      "to": 16514,
       "side": 1,
       "above": true
     },
     {
       "id": "03693",
       "name": "JONES PED U/P WALL",
-      "from": 16730,
-      "to": 16908,
+      "from": 16732,
+      "to": 16911,
       "side": 1,
       "above": false
     },
     {
       "id": "03602",
       "name": "LONSDALE #2 WALL",
-      "from": 17338,
-      "to": 17932,
+      "from": 17341,
+      "to": 17935,
       "side": -1,
       "above": true
     },
     {
       "id": "03696",
       "name": "LYNN VALLEY WALL",
-      "from": 19455,
-      "to": 19591,
+      "from": 19459,
+      "to": 19595,
       "side": 1,
       "above": false
     },
     {
       "id": "10141",
       "name": "KEITH RD UP EAST WALL 202",
-      "from": 21231,
-      "to": 21367,
+      "from": 21236,
+      "to": 21371,
       "side": 1,
       "above": true
     },
     {
       "id": "03837",
       "name": "2ND NARROWS WALL",
-      "from": 24134,
-      "to": 24289,
+      "from": 24141,
+      "to": 24295,
       "side": -1,
       "above": true
     },
     {
       "id": "03837",
       "name": "2ND NARROWS WALL",
-      "from": 24289,
-      "to": 24303,
+      "from": 24295,
+      "to": 24309,
       "side": -1,
       "above": true
     },
     {
       "id": "03817",
       "name": "SKEENA TUNNEL WALL",
-      "from": 24291,
-      "to": 24329,
+      "from": 24297,
+      "to": 24334,
       "side": 1,
       "above": false
     },
     {
       "id": "03832",
       "name": "CASSIAR TUNNEL WB #3 WALL",
-      "from": 25093,
-      "to": 25118,
+      "from": 25088,
+      "to": 25113,
       "side": -1,
       "above": true
     },
     {
       "id": "08358",
       "name": "H1 WB @ NAPIER LOCK W5014L",
-      "from": 25949,
-      "to": 26017,
+      "from": 25937,
+      "to": 26007,
       "side": 1,
       "above": false
     },
     {
       "id": "08358",
       "name": "H1 WB @ NAPIER LOCK W5014L",
-      "from": 26017,
-      "to": 26114,
+      "from": 26007,
+      "to": 26103,
       "side": 1,
       "above": false
     },
     {
       "id": "03827",
       "name": "CASSIAR TUNNEL EB #3 WALL",
-      "from": 26037,
-      "to": 26066,
+      "from": 26026,
+      "to": 26054,
       "side": 1,
       "above": true
     },
     {
       "id": "08358",
       "name": "H1 WB @ NAPIER SOIL W5014L",
-      "from": 26129,
-      "to": 26214,
+      "from": 26120,
+      "to": 26205,
       "side": 1,
       "above": false
     },
     {
       "id": "03838",
       "name": "HWY1 EB @ LOUGHEED W1027R",
-      "from": 27325,
-      "to": 27428,
+      "from": 27303,
+      "to": 27408,
       "side": -1,
       "above": true
     },
     {
       "id": "03854",
       "name": "BNR/BOUNDARY WALL W5059L",
-      "from": 27483,
-      "to": 27553,
+      "from": 27463,
+      "to": 27536,
       "side": 1,
       "above": true
     },
     {
       "id": "01666",
       "name": "BOUNDARY RD - WEST MSE WALL",
-      "from": 27744,
-      "to": 27778,
+      "from": 27731,
+      "to": 27765,
       "side": 1,
       "above": false
     },
     {
       "id": "01666",
       "name": "BOUNDARY RD - EAST MSE WALL",
-      "from": 27856,
-      "to": 27875,
+      "from": 27842,
+      "to": 27861,
       "side": 1,
       "above": false
     },
     {
       "id": "08367",
       "name": "GVH>HOV-EB RAMP F/O E MSE W13607",
-      "from": 28663,
-      "to": 28692,
+      "from": 28672,
+      "to": 28700,
       "side": -1,
       "above": true
     },
     {
       "id": "08367",
       "name": "HOV WB>GVH RAMP F/O E MSE W13607",
-      "from": 28687,
-      "to": 28708,
+      "from": 28694,
+      "to": 28714,
       "side": -1,
       "above": true
     },
     {
       "id": "08367",
       "name": "GVH>HOV-EB RAMP F/O E CIP W13607",
-      "from": 28697,
-      "to": 28710,
+      "from": 28704,
+      "to": 28717,
       "side": -1,
       "above": true
     },
     {
       "id": "08367",
       "name": "HOV WB>GVH RAMP F/O E CIP W13607",
-      "from": 28708,
-      "to": 28742,
+      "from": 28714,
+      "to": 28748,
       "side": -1,
       "above": true
     },
     {
       "id": "01678",
       "name": "BNSF #1 O/P - NW SIERRA WALL",
-      "from": 37700,
-      "to": 37754,
+      "from": 37704,
+      "to": 37757,
       "side": -1,
       "above": false
     },
     {
       "id": "01678",
       "name": "BNSF #1 O/P - SW SIERRA WALL",
-      "from": 37715,
-      "to": 37781,
+      "from": 37719,
+      "to": 37783,
       "side": 1,
       "above": false
     },
     {
       "id": "01678",
       "name": "BNSF #1 O/P - SE SIERRA WALL",
-      "from": 37893,
-      "to": 37936,
+      "from": 37894,
+      "to": 37935,
       "side": -1,
       "above": true
     },
     {
       "id": "08420",
       "name": "GOVT ST. SIERRA WALL W5133L",
-      "from": 37962,
-      "to": 38141,
+      "from": 37961,
+      "to": 38136,
       "side": -1,
       "above": true
     },
     {
       "id": "08421",
       "name": "GOVT ST. SIERRA WALL W5136L",
-      "from": 38309,
-      "to": 38377,
+      "from": 38303,
+      "to": 38371,
       "side": -1,
       "above": true
     },
     {
       "id": "01679",
       "name": "NORTH RD O/P -SW SIERRA WALL",
-      "from": 38839,
-      "to": 38880,
+      "from": 38828,
+      "to": 38870,
       "side": -1,
       "above": true
     },
     {
       "id": "08427",
       "name": "H1 WB E OF NORTH RD W5151L",
-      "from": 39172,
-      "to": 39339,
+      "from": 39165,
+      "to": 39333,
       "side": -1,
       "above": true
     },
     {
       "id": "08428",
       "name": "H1 EB E OF NORTH RD W1148R",
-      "from": 39364,
-      "to": 39515,
+      "from": 39358,
+      "to": 39510,
       "side": 1,
       "above": false
     },
     {
       "id": "08429",
       "name": "H1 WB W OF BRUNETTE W5151L",
-      "from": 39747,
-      "to": 39773,
+      "from": 39743,
+      "to": 39769,
       "side": -1,
       "above": true
     },
     {
       "id": "08430",
       "name": "BRUNETTE U/P N ABUT SOIL W24114L",
-      "from": 40241,
-      "to": 40324,
+      "from": 40242,
+      "to": 40325,
       "side": -1,
       "above": true
     },
     {
       "id": "08431",
       "name": "H1 WB E OF BRUNETTE CIP W24115R",
-      "from": 40339,
-      "to": 40362,
+      "from": 40340,
+      "to": 40364,
       "side": -1,
       "above": true
     },
     {
       "id": "08431",
       "name": "H1 WB E OF BRUNETTE MSE W24115R",
-      "from": 40446,
-      "to": 40521,
+      "from": 40448,
+      "to": 40523,
       "side": -1,
       "above": true
     },
     {
       "id": "08431",
       "name": "H1 WB E OF BRUNETTE LOCK W24115R",
-      "from": 40547,
-      "to": 40576,
+      "from": 40549,
+      "to": 40578,
       "side": -1,
       "above": true
     },
     {
       "id": "08434",
       "name": "PORT MANN S ABUT MSE WALL W1221C",
-      "from": 46649,
-      "to": 46684,
+      "from": 46651,
+      "to": 46686,
       "side": 1,
       "above": false
     },
@@ -461,7 +461,7 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "id": "08439",
       "name": "H1EB@112TH AVE PED CIP W1225L",
       "from": 46938,
-      "to": 46972,
+      "to": 46971,
       "side": -1,
       "above": true
     },
@@ -476,7 +476,7 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
     {
       "id": "08439",
       "name": "H1EB@112TH AVE PED W MSE W1225L",
-      "from": 46984,
+      "from": 46983,
       "to": 47019,
       "side": -1,
       "above": true
@@ -484,56 +484,56 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
     {
       "id": "08439",
       "name": "H1EB@112TH AVE PED SOIL W1225L",
-      "from": 47260,
-      "to": 47341,
+      "from": 47258,
+      "to": 47338,
       "side": -1,
       "above": true
     },
     {
       "id": "08439",
       "name": "H1EB@112TH AVE PED E MSE W1225L",
-      "from": 47362,
-      "to": 47374,
+      "from": 47359,
+      "to": 47371,
       "side": -1,
       "above": true
     },
     {
       "id": "08386",
       "name": "156ST EB SW WALL W1241R",
-      "from": 48432,
-      "to": 48841,
+      "from": 48425,
+      "to": 48843,
       "side": 1,
       "above": false
     },
     {
       "id": "08384",
       "name": "156ST WB ONRMP MSE W1241CL",
-      "from": 48635,
-      "to": 48800,
+      "from": 48630,
+      "to": 48797,
       "side": 1,
       "above": false
     },
     {
       "id": "08385",
       "name": "156ST EB OFFRMP MSE W1241CR",
-      "from": 48656,
-      "to": 48822,
+      "from": 48653,
+      "to": 48823,
       "side": -1,
       "above": false
     },
     {
       "id": "08384",
       "name": "156ST WB ONRMP PILE W1241CL",
-      "from": 48800,
-      "to": 48821,
+      "from": 48797,
+      "to": 48820,
       "side": 1,
       "above": false
     },
     {
       "id": "08385",
       "name": "156ST EB OFFRMP PILE W1241CR",
-      "from": 48822,
-      "to": 48837,
+      "from": 48823,
+      "to": 48838,
       "side": -1,
       "above": false
     },
@@ -541,47 +541,47 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "id": "08374",
       "name": "156ST WB OFFRMP PILE W1243CL",
       "from": 48861,
-      "to": 48884,
+      "to": 48885,
       "side": 1,
       "above": false
     },
     {
       "id": "08375",
       "name": "156ST EB ONRAMP PILE W1243CR",
-      "from": 48878,
-      "to": 48898,
+      "from": 48880,
+      "to": 48901,
       "side": -1,
       "above": false
     },
     {
       "id": "08374",
       "name": "156ST WB OFFRMP MSE W1243CL",
-      "from": 48884,
-      "to": 49049,
+      "from": 48885,
+      "to": 49059,
       "side": 1,
       "above": false
     },
     {
       "id": "08373",
       "name": "156ST WB NE WALL W1243L",
-      "from": 48889,
-      "to": 48950,
+      "from": 48891,
+      "to": 48955,
       "side": -1,
       "above": false
     },
     {
       "id": "08376",
       "name": "156ST EB SE WALL W1243R",
-      "from": 48898,
-      "to": 48934,
+      "from": 48901,
+      "to": 48937,
       "side": 1,
       "above": false
     },
     {
       "id": "08375",
       "name": "156ST EB ONRAMP MSE W1243CR",
-      "from": 48898,
-      "to": 49001,
+      "from": 48901,
+      "to": 49006,
       "side": -1,
       "above": false
     },
@@ -602,14 +602,6 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "above": true
     },
     {
-      "id": "03857",
-      "name": "CP RAIL WB #1 WALL",
-      "from": 64706,
-      "to": 64714,
-      "side": -1,
-      "above": true
-    },
-    {
       "id": "03921",
       "name": "NEVIN CREEK EB",
       "from": 132158,
@@ -621,7 +613,7 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "id": "03922",
       "name": "MINTER WALL WB",
       "from": 133748,
-      "to": 133810,
+      "to": 133809,
       "side": -1,
       "above": false
     },
@@ -629,15 +621,15 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
       "id": "03985",
       "name": "SAMUEL WALL",
       "from": 141709,
-      "to": 141819,
+      "to": 141818,
       "side": 1,
       "above": true
     },
     {
       "id": "03986",
       "name": "JACOB WALL",
-      "from": 142127,
-      "to": 142169,
+      "from": 142123,
+      "to": 142165,
       "side": 1,
       "above": true
     },
@@ -652,32 +644,32 @@ export const walls: Readonly<Record<string,readonly {id:string;name:string;from:
     {
       "id": "03988",
       "name": "LAIDLAW WALL",
-      "from": 147223,
-      "to": 147277,
+      "from": 147197,
+      "to": 147253,
       "side": -1,
       "above": false
     },
     {
       "id": "03989",
       "name": "KATIE WALL",
-      "from": 147382,
-      "to": 147421,
+      "from": 147362,
+      "to": 147402,
       "side": -1,
       "above": false
     },
     {
       "id": "03989",
       "name": "KATIE WALL",
-      "from": 147439,
-      "to": 147481,
+      "from": 147425,
+      "to": 147463,
       "side": -1,
       "above": true
     },
     {
       "id": "03988",
       "name": "LAIDLAW WALL",
-      "from": 147596,
-      "to": 147636,
+      "from": 147573,
+      "to": 147607,
       "side": -1,
       "above": true
     }

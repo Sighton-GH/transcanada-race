@@ -55,6 +55,8 @@ export interface RoutePackage {
   /** The centreline was eased into continuous curves at load (src/world/centreline-easing.ts): chainage stays the
    * package's, so it may differ from the measured length of a tight bend by up to EASED_SCALE_TOLERANCE. */
   eased?: boolean;
+  /** Stations were moved onto the mapped road (applyAlignments) and keep the package's chainage, with the same tolerance. */
+  moved?: boolean;
   /** Where a divided package hands over to a two-way road: its median closes over the MEDIAN_OPENING_M before this chainage. */
   undividedFromM?: number;
 }
@@ -137,7 +139,7 @@ export function validateRoute(data: RoutePackage): void {
       if (d <= 0 || measured <= 0) throw new Error('Non-monotonic route chainage');
       if (d > 500) throw new Error('Unvalidated road sample gap exceeds 500 metres');
       const join = data.sectionJoins?.includes(p.chainage), blending = data.sectionJoins?.some(at => p.chainage > at && p.chainage - at <= JOIN_BLEND_M + 15);
-      if (join ? Math.abs(d - measured) > MAX_SECTION_JOIN_STEP_M : Math.abs(d - measured) / measured > (blending ? MAX_JOIN_BLEND_SCALE : data.eased ? EASED_SCALE_TOLERANCE : 0.005)) throw new Error(`Route scale mismatch exceeds ${data.eased ? EASED_SCALE_TOLERANCE * 100 : .5}%`);
+      if (join ? Math.abs(d - measured) > MAX_SECTION_JOIN_STEP_M : Math.abs(d - measured) / measured > (blending ? MAX_JOIN_BLEND_SCALE : data.eased || data.moved ? EASED_SCALE_TOLERANCE : 0.005)) throw new Error(`Route scale mismatch exceeds ${data.eased || data.moved ? EASED_SCALE_TOLERANCE * 100 : .5}%`);
     }
     previous = p;
   }
@@ -479,15 +481,43 @@ export async function loadWorldManifest(fetcher: typeof fetch = fetch, developme
  * knot keep their exact source positions; bridges and cuts follow the rounded line because
  * their decks, grading and markings are all built from it.
  */
-export function prepareHopeCorridor(data: RoutePackage): SmoothingReport {
+export function prepareHopeCorridor(data: RoutePackage, aligned = true): SmoothingReport {
   applyHopeLaneSections(data.points);
   // Taper through the starting approach too, so it still meets the canonical start exactly.
   const approach = data.startApproach ?? [];
   taperWidths([...approach.slice(0, -1), ...data.points]);
   if (approach.length) approach[approach.length - 1]!.width = data.points[0]!.width;
-  return smoothCentreline(data.points, data.origin, {
+  const report = smoothCentreline(data.points, data.origin, {
     pinned: point => point.chainage === HOPE_SCORING_CHAINAGE_M,
   });
+  // From Vancouver to Hope the package follows the westbound carriageway: drive the eastbound one.
+  // Its table starts from the rounded line. `aligned` is off to build that table, and to find
+  // where a save made on the old line stood.
+  if (aligned) applyAlignments(data);
+  return report;
+}
+
+/** Moves a package's stations onto the mapped through road (scripts/hwy1/alignments.mjs), in place.
+ * Every station keeps its chainage. The fifth number, where there is one, is a change of height in mm. */
+function applyAlignments(data: RoutePackage): void {
+  for (const patch of alignments[data.id] ?? []) {
+    data.moved = true;
+    if (data.points[patch.first]?.chainage !== patch.from || data.points[patch.first + patch.rows.length - 1]?.chainage !== patch.to) {
+      throw Error('Rebuild Highway 1 alignments for ' + data.id);
+    }
+    patch.rows.forEach(([lat, lon, way, structure, rise], i) => {
+      const p = data.points[patch.first + i]!;
+      p.lat += lat! / 1e7; p.lon += lon! / 1e7; p.height += (rise ?? 0) / 1000;
+      p.sourceId = 'OSM:way:' + way;
+      p.structure = structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road';
+    });
+  }
+}
+
+/** The eased curves of a package's line as it stands, not put in place. */
+export function easeLine(data: RoutePackage) {
+  const hope = data.id === HOPE_ROUTE_ID;
+  return easeCentreline(data.points, data.origin, { denseStartM: hope ? 0 : JOIN_TURN_M + 10, pinned: point => hope && point.chainage === HOPE_SCORING_CHAINAGE_M });
 }
 
 /**
@@ -508,21 +538,12 @@ export function easeCorridor(data: RoutePackage): EasingReport {
     }
     taperWidths(data.points.slice(0, canyon.length));
   }
-  if (!data.eased) for (const patch of alignments[data.id] ?? []) {
-    if (data.points[patch.first]?.chainage !== patch.from || data.points[patch.first + patch.rows.length - 1]?.chainage !== patch.to) {
-      throw Error('Rebuild Highway 1 alignments for ' + data.id);
-    }
-    patch.rows.forEach(([lat, lon, way, structure], i) => {
-      const p = data.points[patch.first + i]!;
-      p.lat += lat! / 1e7; p.lon += lon! / 1e7;
-      p.sourceId = 'OSM:way:' + way;
-      p.structure = structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road';
-    });
-  }
+  // The Hope package was moved as its corners were rounded (prepareHopeCorridor).
+  if (!data.eased && data.id !== HOPE_ROUTE_ID) applyAlignments(data);
   // Smoothing preserves the package footprint. Fit the surveyed through
   // lanes only when building the streamed, eased road.
   if (!data.eased) applyLaneSurvey(data);
-  const { points, report } = easeCentreline(data.points, data.origin, { denseStartM: data.id === HOPE_ROUTE_ID ? 0 : JOIN_TURN_M + 10, pinned: point => data.id === HOPE_ROUTE_ID && point.chainage === HOPE_SCORING_CHAINAGE_M });
+  const { points, report } = easeLine(data);
   data.points = points;
   data.eased = true;
   return report;
@@ -532,15 +553,15 @@ export async function loadWorldRoute(fetcher: typeof fetch = fetch, manifest?: W
   const m = manifest ?? (await loadWorldManifest(fetcher, development));
   validateWorldManifest(m, development);
   const data = await fetchVerifiedJson<RoutePackage>(m.route, fetcher);
+  if (!!data.chapterFinish !== !!m.chapterIndex) throw new Error('Hope chapter requires both a finish and a streaming index');
+  if (data.chapterFinish && (data.productionReady !== true || data.collisionReady !== true || data.roadSurfaceVerified !== true)) {
+    throw new Error('Offline Hope alignment cannot supply playable coverage');
+  }
   // Packages whose tiles carry one row per route station (all of Highway 1); the older opening package is left alone.
   const streamed = data.meshStationSpacingM === 12, source = streamed ? new WorldRoute(data) : undefined;
   if (data.id === HOPE_ROUTE_ID) prepareHopeCorridor(data);
   if (streamed) easeCorridor(data);
   const route = new WorldRoute(data, source);
-  if (!!data.chapterFinish !== !!m.chapterIndex) throw new Error('Hope chapter requires both a finish and a streaming index');
-  if (data.chapterFinish && (data.productionReady !== true || data.collisionReady !== true || data.roadSurfaceVerified !== true)) {
-    throw new Error('Offline Hope alignment cannot supply playable coverage');
-  }
   if (route.id !== m.route.id) throw new Error('World route identity mismatch');
   if (Math.abs(route.length - m.totalLength) > 0.01 || route.fullRouteComplete !== m.fullRouteComplete) throw new Error('World manifest coverage mismatch');
   return route;

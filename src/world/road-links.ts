@@ -752,6 +752,8 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (best < 20) reachable.push({ from: u, to: u, min: y - give, max: y + give });
     }
     // Two roads that share pavement without one bridging the other are one surface there.
+    // Two ramps that run into the same street side by side keep together on a slightly steeper last stretch too.
+    let together = false;
     const shared: HeightRule[] = [], bridged = (id: string, u: number) => crossings.some(c => (c.a === d && c.b.spec.id === id && Math.abs(c.ua - u) < 24) || (c.b === d && c.a.spec.id === id && Math.abs(c.ub - u) < 24));
     d.rows.forEach((row, k) => {
       const wide = row.right - row.left; if (row.beside || wide < 3) return;
@@ -759,12 +761,18 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
         const u = d.us[k]!; if (h.plan.spec.id === d.spec.startsOn && u < HOST_END_M || h.plan.spec.id === d.spec.endsOn && u > end - HOST_END_M || h.plan.spec.kind === 'path' || h.plan.spec.kind === 'rail' || kind === 'path' || kind === 'rail' || alongside[k]?.longBridge && !h.row.bridge) continue;
         // One that begins or ends here meets this road, whatever crosses near by.
         if (bridged(h.plan.spec.id, u) && Math.min(h.row.u, h.plan.rows.at(-1)!.u - h.row.u) > 8) continue;
+        together ||= kind === 'ramp' && h.plan.spec.kind === 'ramp' && !!d.spec.endsOn && h.plan.spec.endsOn === d.spec.endsOn;
         if (!shared.some(r => r.from === u)) shared.push({ from: u, to: u, min: h.y - .02, max: h.y - .02 });
       }
     });
     if (shared.length) {
       const plain = solveHeights(d.us, d.path.map(p => p.ground + .25), [...rules, ...flush, ...reachable], MAX_GRADE[kind]), joined = solveHeights(d.us, d.path.map(p => p.ground + .25), [...rules, ...flush, ...reachable, ...shared], MAX_GRADE[kind]);
-      if (joined.grade <= Math.max(MAX_GRADE[kind] * (kind === 'road' ? 1.52 : 1.42), plain.grade * 1.1)) rules.push(...shared);
+      if (joined.grade <= Math.max(MAX_GRADE[kind] * (kind === 'road' ? 1.52 : together ? 1.6 : 1.42), plain.grade * 1.1)) rules.push(...shared);
+      // Too far above the road it meets to come down to it: the map left out a short bridge there.
+      else if (kind === 'ramp' && shared.every(r => plain.y[d.us.indexOf(r.from)]! > r.min! + SAME_LEVEL_M)) {
+        const over = shared.map(r => ({ from: r.from - 6, to: r.to + 6, min: r.min! + LINK_CLEARANCE_M + deck }));
+        if (solveHeights(d.us, d.path.map(p => p.ground + .25), [...rules, ...flush, ...reachable, ...over], MAX_GRADE[kind]).grade <= Math.max(MAX_GRADE[kind] * 1.42, plain.grade * 1.1)) { rules.push(...over); d.bridges.push([shared[0]!.from - 8, shared.at(-1)!.from + 8]); }
+      }
     }
     const ground = d.path.map(p => p.ground + .25);
     let beside = flush, solved = solveHeights(d.us, ground, [...rules, ...flush, ...reachable], MAX_GRADE[kind]);
@@ -986,7 +994,7 @@ function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex, hosts?: reado
     }
   }
   // So does the height: no step where the two pavements part.
-  const rows = plan.rows, RUN_M = 14, RUN_OUT = hosts ? .03 : .08;
+  const rows = plan.rows, RUN_M = 14, RUN_OUT = hosts ? .03 : .04;
   const shift = rows.map(() => 0);
   for (const k of met) {
     const off = middle(rows[k]!) - own[k]!; if (rows[k]!.beside || Math.abs(off) < .25) continue;

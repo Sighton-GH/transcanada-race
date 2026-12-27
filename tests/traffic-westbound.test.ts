@@ -60,12 +60,12 @@ it('keeps oncoming vehicles in their own slow lane, with its heading and elevati
   expect(state.position.y).toBeCloseTo(there.y + .65 - .02 * slow, 3);
 });
 
-it('ties the outside edge of a crossing to westbound pavement, with the original frames beyond the pilot', () => {
+it('ties the outside edge of a crossing to westbound pavement, with the original frames where one road carries both directions', () => {
   const s = 121844, west = westboundAt(route, s)!, edge = carriagewayEdge(route, s, 'against');
   const section = crossSection(west.width);
   expect(edge.line).toBeCloseTo(west.centreM - section.rightEdgeM, 2);
   expect(edge.height).toBeCloseTo(west.y + ROAD_SURFACE_RISE_M - .02 * section.pavedRightM, 2);
-  for (const outside of [75000, 129000]) expect(trafficRoad(route, outside, -1)).toEqual(route.sample(outside));
+  for (const outside of [30000, 60000]) expect(trafficRoad(route, outside, -1)).toEqual(route.sample(outside));
 });
 
 it('spawns an oncoming civilian with a valid persistent lane and the measured separation from the race road', () => {

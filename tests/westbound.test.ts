@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { carriagewayMarkingLines } from '../src/render/road-markings';
-import { crossSection, oppositeCarriageway } from '../src/world/carriageway';
+import { BARRIER_MEDIAN_GAP_M, crossSection, oppositeCarriageway } from '../src/world/carriageway';
+import { WEST } from '../src/world/generated/westbound';
+import { loadRaceWorld } from '../src/world/race-world';
+import { raceWorldFetch } from './support/race-world-fetch';
 import { corridorRow } from '../src/world/corridor-grading';
 import { medianAt, oppositeAt } from '../src/world/medians';
 import { ROAD_SURFACE_RISE_M, rowPoint } from '../src/world/road-surface';
@@ -19,27 +22,42 @@ easeCorridor(data);
 const route = new WorldRoute(data);
 const offsetM = HIGHWAY_1_LEGS.legs.find((l) => l.id === 'golden-banff')!.joinOffsetM;
 
-it('G02 keeps the westbound survey within the pilot in either station system', () => {
+it('G02 gives the Bow Valley a westbound survey in either station system, tied in at both ends', () => {
   registerJoinedRoute('test-west', [{ routeId: route.id, offsetM, startM: offsetM, endM: offsetM + route.length }]);
-  for (const station of [882000, 927800, 935000]) {
-    const s = station - offsetM;
+  const { first, last } = WEST[route.id]!.find((r) => r.first < 882000 - offsetM && r.last > 935000 - offsetM)!;
+  for (const s of [first, 928130 - offsetM, last]) {
     const p = westboundAt(route, s)!;
-    expect(westboundProfile('test-west', station)?.centreM).toBeCloseTo(p.centreM);
-    if (station === 927800) {
-      expect(p.centreM).toBeCloseTo(-120.73, 1);
-      expect(p.lift).toBeLessThan(-8);
-      const q = route.frame.toGlobal(p);
-      expect(q.lat).toBeCloseTo(51.17033, 4);
-      expect(q.lon).toBeCloseTo(-115.73045, 4);
-    } else {
+    expect(westboundProfile('test-west', s + offsetM)?.centreM).toBeCloseTo(p.centreM);
+    if (s === first || s === last) {
       expect(p.centreM).toBeCloseTo(oppositeCarriageway(route.sample(s).width).centreM);
       expect(p.lift).toBeCloseTo(0);
-      expect(westboundAt(route, s + (station === 882000 ? -1 : 1))).toBeUndefined();
-    }
+      expect(westboundAt(route, s + (s === first ? -1 : 1))).toBeUndefined();
+    } else expect(p.lift).toBeLessThan(-8);
   }
+  const p = westboundAt(route, 927800 - offsetM)!, q = route.frame.toGlobal(p);
+  expect(p.centreM).toBeCloseTo(-120.73, 1);
+  expect(q.lat).toBeCloseTo(51.17033, 4);
+  expect(q.lon).toBeCloseTo(-115.73045, 4);
   expect(westboundAt(route, 902700 - offsetM)?.structure).toBe('tunnel');
   expect(westboundAt(route, 933810 - offsetM)?.structure).toBe('bridge');
 });
+
+it('G02 lays both directions of every divided stretch on the map, from Vancouver to Banff', async () => {
+  const world = await loadRaceWorld(raceWorldFetch());
+  let own = 0, divided = 0;
+  for (const section of world.sections) {
+    const r = section.world.route, table = WEST[r.id] ?? [];
+    for (const stretch of table) for (let s = stretch.first + 200; s <= stretch.last - 200; s += 250) {
+      const p = westboundAt(r, s)!;
+      // To the left of our own, apart by both inside shoulders and a barrier at the least, facing the same way.
+      expect(p.gapM, `${r.id} ${s}`).toBeGreaterThanOrEqual(BARRIER_MEDIAN_GAP_M - 1e-9);
+      expect(Math.cos(p.heading - r.sample(s).heading), `${r.id} ${s}`).toBeGreaterThan(.7);
+      expect(Math.abs(p.grade), `${r.id} ${s}`).toBeLessThan(.13);
+    }
+    for (let s = 0; s < r.length; s += 100) if (r.hasOppositeCarriageway(s)) { divided++; if (westboundProfile(r.id, s)) own++; }
+  }
+  expect(own / divided).toBeGreaterThan(.95);
+}, 120_000);
 
 it('G03 ties pavement, paint and verge to the westbound width and height', () => {
   const s = 928130 - offsetM,
