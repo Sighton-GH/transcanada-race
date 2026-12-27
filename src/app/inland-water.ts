@@ -25,6 +25,7 @@ interface Wet {y:number;depth:number;vx:number;vz:number}
 export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;anchor:Vec3},use:LandUse,
   buildings:readonly PlacedBuilding[],from:number,to:number){
   const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
+  const near=roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);
   if(trials.slopes!=='now'){
     const mask=clearingBeside(route,near);
@@ -43,7 +44,6 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
     }
   }
   const bed=protect?new SurfaceSampler([{positions:p.slice(),indices}],24):null;
-  const near=roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
   const free=clearingBeside(route,near),course=courseAt(route.id);
   const scenery=sceneryFor(route.id);
   const crossings=waterCrossingsFor(route.id).filter(c=>c.tone!=='sea'&&c.fromM-c.halfWidthM<to+500&&c.toM+c.halfWidthM>from-500)

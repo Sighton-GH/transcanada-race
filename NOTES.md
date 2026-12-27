@@ -15,11 +15,4 @@ Backup 12 follow-up — launch estimate at three speeds in both directions, brid
 
 Backup 15 had an undefined shoulder in the structure installer. Backup 16 limits that call to the available road surface.
 
-Type check 20 failed
-
-```
-src/app/inland-water.ts(30,37): error TS2448: Block-scoped variable 'near' used before its declaration.
-src/app/inland-water.ts(30,37): error TS2454: Variable 'near' is used before being assigned.
-src/app/inland-water.ts(36,39): error TS2448: Block-scoped variable 'near' used before its declaration.
-src/app/inland-water.ts(36,39): error TS2454: Variable 'near' is used before being assigned.
-```
+Backup 20 referenced the road locator before initialization. Backup 21 initializes it before erosion.
