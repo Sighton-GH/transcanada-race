@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 /**
  * Draws placed buildings (src/world/roadside-buildings.ts) as houses, shops, barns and so on:
  * their real footprint walls with foundations, storeys of windows and doors, pitched or flat
@@ -79,13 +80,19 @@ export function coveringRectangles(ring: readonly P2[], shape: FootprintShape, m
 }
 
 /** One building being drawn into the tile's buffers. */
+export function entrance(layer:number){
+  return [7,8,9,11,14,15,17].includes(layer);
+}
 class Draw {
+  readonly trim:FacadeWriter;
+
   readonly edges: Edge[] = [];
   readonly shape: FootprintShape;
   readonly kind: BuildingKind;
   readonly floor: number; readonly base: number; readonly top: number;
   readonly seed: number;
-  constructor(readonly b: PlacedBuilding, readonly main: FacadeWriter, readonly detail: FacadeWriter, readonly anchor: Readonly<Vec3>) {
+  constructor(readonly b: PlacedBuilding, readonly main: FacadeWriter, readonly detail: FacadeWriter, readonly anchor: Readonly<Vec3>, trim:FacadeWriter) {
+    this.trim=trim;
     this.shape = b.shape ?? footprintShape(b.ring); this.kind = b.kind ?? 'house';
     this.base = b.baseY - anchor.y; this.top = b.topY - anchor.y; this.floor = Math.min((b.floorY ?? b.baseY + .7) - anchor.y, this.top - 2.2);
     this.seed = Math.floor(this.r(3) * 255);
@@ -106,6 +113,28 @@ class Draw {
     if (y1 - y0 < .01 || t1 - t0 < .01) return;
     const x0 = e.ax + e.ux * t0, z0 = e.az + e.uz * t0, x1 = e.ax + e.ux * t1, z1 = e.az + e.uz * t1;
     this.main.quad([x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0], e.nx, 0, e.nz, skin.clad, skin.tint, [e.from + t0, e.from + t1, e.from + t1, e.from + t0], [y0 - this.floor, y0 - this.floor, y1 - this.floor, y1 - this.floor], this.seed, open, low, high);
+    if(open&&pack4.buildings!=='now'&&open.layer<OPENING.soffitLight&&this.facing(e)>-.15)
+      this.reveal(e,t0,t1,y0,y1,open);
+  }
+  private reveal(e:Edge,a:number,b:number,y:number,top:number,o:Opening){
+    const cols=Math.max(1,Math.round(o.u1-o.u0)),rows=Math.max(1,Math.round(o.v1-o.v0));
+    const width=(b-a)/cols,height=(top-y)/rows;
+    if(width<1.1||height<1.6)return;
+    const door=entrance(o.layer),trim:Skin={clad:CLAD.plain,tint:door?TRIM_DARK:TRIM_LIGHT};
+    const block=(l:number,r:number,low:number,high:number,depth:number)=>{
+      this.ledge(this.trim,e,l,r,depth,low,high,trim);
+    };
+    for(let j=0;j<Math.min(5,rows);j++)for(let i=0;i<Math.min(24,cols);i++){
+      const left=a+width*i,right=left+width,base=y+j*height;
+      const inset=door?Math.max(.1,(width-1.15)/2):width*.19;
+      const l=left+inset,r=right-inset,low=base+(door?0:.27*height),high=base+height*.81;
+      block(l-.055,l,low,high,.115);block(r,r+.055,low,high,.115);
+      block(l-.055,r+.055,high,high+.074,.13);
+      block(l-.09,r+.09,low-.068,low,.21);
+      if(door&&j===0&&Math.abs(base-this.floor)<.1){
+        for(let k=0;k<3;k++)this.ledge(this.detail,e,l-.17,r+.17,.96-k*.29,base-.55,base-.33+.15*k,{clad:CLAD.concrete,tint:FOOTING});
+      }
+    }
   }
   /** A strip on a wall that goes on behind it: it stands PROUD_M out, since two faces in one plane would flicker through each other. */
   strip(e: Edge, y0: number, y1: number, tint: Tint) {
@@ -494,13 +523,20 @@ const DRAW: Readonly<Record<BuildingKind, (d: Draw) => void>> = { house, townhou
  * frame back.
  */
 export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): Generator<void, FacadeMesh[], void> {
-  const cells = new Map<string, { main: FacadeWriter; detail: FacadeWriter }>();
+  const cells = new Map<string, { main: FacadeWriter; trim:FacadeWriter; detail: FacadeWriter }>();
   for (const b of buildings) {
     const key = `${Math.floor(((b.bbox[0] + b.bbox[2]) / 2 - anchor.x) / FACADE_CELL_M)},${Math.floor(((b.bbox[1] + b.bbox[3]) / 2 - anchor.z) / FACADE_CELL_M)}`;
-    let cell = cells.get(key); if (!cell) cells.set(key, cell = { main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
-    const d = new Draw(b, cell.main, cell.detail, anchor);
-    if (d.edges.length > 2) DRAW[d.kind](d);
+    let cell = cells.get(key); if (!cell) cells.set(key, cell = { trim:new FacadeWriter('near-'+key,true), main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
+    const d = new Draw(b, cell.main, cell.detail, anchor,cell.trim);
+    if (d.edges.length > 2) {
+      DRAW[d.kind](d);
+      if(pack4.buildings!=='now'&&d.kind!=='tank'&&d.kind!=='canopy'){
+        const e=d.best(e=>e.length*(1+d.facing(e)));
+        d.ledge(d.trim,e,0,e.length,.16,d.top-.16,d.top-.04,{clad:CLAD.metal,tint:STEEL});
+        d.post(e,.12,.085,d.base,d.top-.1,STEEL,.052);
+      }
+    }
     yield;
   }
-  return [...cells.values()].flatMap(c => [c.main, c.detail]).filter(w => w.vertices > 0).map(w => w.finish());
+  return [...cells.values()].flatMap(c => [c.main, c.detail,c.trim]).filter(w => w.vertices > 0).map(w => w.finish());
 }
