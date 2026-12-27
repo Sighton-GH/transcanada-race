@@ -1,4 +1,5 @@
 import {uploadPartitions} from './upload-pool'
+import {LampPose} from './lamp-pose'
 import {LevelPreparation} from './level-preparation'
 import {trials} from '../trials/pack-1'
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
@@ -623,12 +624,24 @@ export class GameRenderer {
  }
  private tailShare(){const picture=this.scene.imageProcessingConfiguration;return tailShare(picture.exposure,picture.applyByPostProcess);}
  /** Collects the lamps of this frame: the player's car, the others, the helicopter's searchlight, street lights. */
+ private readonly lightSlots:LampPose[]=[]
+ private readonly activeLights:LitCar[]=[]
+ private readonly fallbackTurn=new Quaternion()
  private lightLamps(state:VehicleState,detail:number,wet:boolean){
   this.sprayers.length=0;
   const eye=this.scene.activeCamera?.globalPosition;if(!eye){this.light.upload();return;}
-  const reachM=LAMP_LEVELS[detail]?.glowM??900,cars:LitCar[]=[];const add=(root:TransformNode,v:VehicleState,player:boolean,beaconS?:number)=>{
+  const reachM=LAMP_LEVELS[detail]?.glowM??900,cars:LitCar[]=trials.garbage==='a'?this.activeLights:[];cars.length=0;const add=(root:TransformNode,v:VehicleState,player:boolean,beaconS?:number)=>{
    // By dry day no other car lights or sprays anything: their axes would be worked out for nothing.
    if(!player&&beaconS===undefined&&(this.brightness.headlights<=.02&&this.light.wetness<=.02||Math.hypot(root.position.x-eye.x,root.position.z-eye.z)>reachM))return;
+   if(trials.garbage==='a'){
+    const pose=this.lightSlots[cars.length]??=new LampPose()
+    pose.orient(root.rotationQuaternion??Quaternion.FromEulerAnglesToRef(root.rotation.x,root.rotation.y,root.rotation.z,this.fallbackTurn))
+    pose.place(getVehicleDefinition(v.definitionId),v,root.position,player,beaconS)
+    if(player)this.playerForward=pose.forward
+    const splash=player&&this.inWater,speed=Math.abs(v.speedMps)
+    if(splash||wet&&speed>9&&(!player||this.mode!=='cockpit'))this.sprayers.push(pose.sprayAt(speed+(splash?14:0)))
+    cars.push(pose);return
+   }
    const def=getVehicleDefinition(v.definitionId),turn=root.rotationQuaternion??Quaternion.FromEulerAngles(root.rotation.x,root.rotation.y,root.rotation.z),axis=(x:number,y:number,z:number)=>{const a=new Vector3(x,y,z).applyRotationQuaternion(turn);return [a.x,a.y,a.z] as const;},up=axis(0,1,0),p=root.position,low=def.cogHeightM;
    const ahead=axis(0,0,1);if(player)this.playerForward=ahead;const splash=player&&this.inWater;if(splash||wet&&Math.abs(v.speedMps)>9&&(!player||this.mode!=='cockpit'))this.sprayers.push({player,halfTrack:def.widthM*.39,x:p.x-up[0]*low-ahead[0]*def.lengthM*.32,y:p.y-up[1]*low-ahead[1]*def.lengthM*.32,z:p.z-up[2]*low-ahead[2]*def.lengthM*.32,fx:ahead[0],fy:ahead[1],fz:ahead[2],speed:Math.abs(v.speedMps)+(splash?14:0)});
    const places=lampPlaces(def);
