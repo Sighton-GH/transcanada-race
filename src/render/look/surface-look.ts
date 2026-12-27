@@ -34,20 +34,25 @@ const ZONE_LAND:Readonly<Record<ForestZone,LandRegion>>={
  grassland:{straw:1,litter:0,forest:0,rock:[1.12,.88,.64]},ponderosa:{straw:.92,litter:.08,forest:.22,rock:[1.05,.86,.66]},'douglas-fir':{straw:.72,litter:.25,forest:.75,rock:[.95,.85,.72]},
  'cedar-hemlock':{straw:.34,litter:.55,forest:1,rock:[.72,.72,.73]},'spruce-fir':{straw:.42,litter:.45,forest:.85,rock:[.82,.83,.85]},montane:{straw:.52,litter:.4,forest:.85,rock:[1.3,1.28,1.22]}};
 export function landRegion(place:ForestPlace):LandRegion{
- const out={straw:0,litter:0,forest:0,rock:[0,0,0] as [number,number,number]};
- for(const [zone,share] of Object.entries(forestZones(place)) as [ForestZone,number][]){const l=ZONE_LAND[zone];out.straw+=l.straw*share;out.litter+=l.litter*share;out.forest+=l.forest*share;for(let k=0;k<3;k++)out.rock[k]!+=l.rock[k]!*share;}
- return out;
+ const zones=forestZones(place);let straw=0,litter=0,forest=0,r=0,g=0,b=0;
+ for(const key in zones){
+  const zone=key as ForestZone,share=zones[zone]!,l=ZONE_LAND[zone];
+  if(share===1)return l;
+  straw+=l.straw*share;litter+=l.litter*share;forest+=l.forest*share;r+=l.rock[0]*share;g+=l.rock[1]*share;b+=l.rock[2]*share;
+ }
+ return {straw,litter,forest,rock:[r,g,b]};
 }
 /** The season's part, 0..1 each: straw added (or taken away), and leaves lying about. */
-export interface GroundSeason {straw:number;leaves:number}
+export interface GroundSeason {readonly straw:number;readonly leaves:number}
+const SUMMER={straw:0,leaves:0},AUTUMN={straw:.12,leaves:1},WINTER={straw:.42,leaves:.3},SPRING={straw:-.2,leaves:.05};
 export function groundSeason(look:string):GroundSeason{
- return look==='autumn'?{straw:.12,leaves:1}:look==='winter'||look==='christmas'?{straw:.42,leaves:.3}:look==='spring'?{straw:-.2,leaves:.05}:{straw:0,leaves:0};
+ return look==='autumn'?AUTUMN:look==='winter'||look==='christmas'?WINTER:look==='spring'?SPRING:SUMMER;
 }
 /** Pictures and numbers all these surfaces share. One per scene. */
 export class SurfaceArt {
  private static readonly byScene=new WeakMap<Scene,SurfaceArt>();
  static of(scene:Scene):SurfaceArt{let art=this.byScene.get(scene);if(!art)this.byScene.set(scene,art=new SurfaceArt(scene));return art;}
- readonly noise:RawTexture;readonly meadow:Texture;readonly leaves:Texture;readonly rock:Texture;season:GroundSeason={straw:0,leaves:0};
+ readonly noise:RawTexture;readonly meadow:Texture;readonly leaves:Texture;readonly rock:Texture;season:GroundSeason=SUMMER;
  region:LandRegion=ZONE_LAND.coast;/** Away from the centre of the earth, in scene axes: the frame leans a little far from its origin. */up={x:0,y:1,z:0};
  /** 0 (Minimum) to 5: how much is worked out (quality.ts `detail`). */
  detail=3;
@@ -297,27 +302,63 @@ const UNIFORMS=['lookNature','lookLevel','lookRock3','lookUp','lookTile'] as con
 /** Mean light of the scanned ground pictures: under it both of them, and every tint a stretch of ground was given, come to the same land. */
 const GROUND_SCAN='.245';
 const PREFIX='Surface-';
+const NOISE=[['lookNoise','noise']] as const;
+const STONES=[...NOISE,['lookRock','rock']] as const;
+const GROUND=[...NOISE,['lookMeadow','meadow'],['lookLeaves','leaves'],['lookRock','rock']] as const;
+// The shader and the bindings must agree. The two plain ground shaders never read meadow, litter or shoulder rock.
+function pictures(kind:SurfaceKind,pbr:boolean){
+ return kind==='land'?(pbr?GROUND:STONES):kind==='stone'&&pbr?STONES:NOISE;
+}
 class SurfacePlugin extends MaterialPluginBase {
- constructor(material:Material,kind:SurfaceKind,private readonly art:SurfaceArt){super(material,PREFIX+kind,120,undefined,true,true);}
- private get kind():SurfaceKind{return this.name.slice(PREFIX.length) as SurfaceKind;}
+ private readonly bindings:readonly (readonly [string,BaseTexture])[];
+ private readonly pbr:boolean;
+ constructor(material:Material,private readonly kind:SurfaceKind,private readonly art:SurfaceArt){
+  super(material,PREFIX+kind,120,undefined,true,true);
+  this.pbr=material instanceof PBRMaterial;
+  this.bindings=pictures(kind,this.pbr).map(([name,key])=>[name,art[key]]);
+ }
  override getClassName():string{return this.name;}
  override isCompatible(language:number):boolean{return language===0||language===1;}
- private get pictures():readonly (readonly [string,(a:SurfaceArt)=>BaseTexture])[]{return this.kind==='land'?[['lookNoise',a=>a.noise],['lookMeadow',a=>a.meadow],['lookLeaves',a=>a.leaves],['lookRock',a=>a.rock]]:this.kind==='stone'?[['lookNoise',a=>a.noise],['lookRock',a=>a.rock]]:[['lookNoise',a=>a.noise]];}
  /** The barrier has a colour and no picture, so its place along the road has to be asked for. */
  override prepareDefinesBeforeAttributes(defines:MaterialDefines):void{if(this.kind==='barrier')(defines as unknown as {_needUVs:boolean})._needUVs=true;}
- override getSamplers(samplers:string[]):void{samplers.push(...this.pictures.map(p=>p[0]));}
- override getActiveTextures(textures:BaseTexture[]):void{for(const [,of] of this.pictures)textures.push(of(this.art));}
- override isReadyForSubMesh():boolean{return this.pictures.every(([,of])=>of(this.art).isReady());}
+ override getSamplers(samplers:string[]):void{for(const pair of this.bindings)samplers.push(pair[0]);}
+ override getActiveTextures(textures:BaseTexture[]):void{for(const pair of this.bindings)textures.push(pair[1]);}
+ override isReadyForSubMesh():boolean{for(const pair of this.bindings)if(!pair[1].isReady())return false;return true;}
  override getUniforms(){return {ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('\n')+'\n'};}
+ private buffer?:UniformBuffer;
+ private region?:LandRegion;private season?:GroundSeason;
+ private upX=0;private upY=0;private upZ=0;
+ private detail=-1;private tileVersion=-1;
  override bindForSubMesh(u:UniformBuffer):void{
+  // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
+  const fresh=!u.useUbo||this.buffer!==u;
+  this.buffer=u;
+  const {season,detail,region,up}=this.art;
+  if(this.pbr&&(fresh||detail!==this.detail)){u.updateFloat4('lookLevel',detail,0,0,0);this.detail=detail;}
+  if(this.kind==='land'){
+   if(fresh||region!==this.region||season!==this.season){
+    u.updateFloat4('lookNature',Math.min(1,Math.max(0,region.straw+season.straw)),region.litter,season.leaves*(1-region.straw*.6),region.forest);
+    if(fresh||region!==this.region)u.updateFloat4('lookRock3',region.rock[0],region.rock[1],region.rock[2],0);
+    this.region=region;this.season=season;
+   }
+   if(fresh||up.x!==this.upX||up.y!==this.upY||up.z!==this.upZ){
+    u.updateFloat4('lookUp',up.x,up.y,up.z,0);this.upX=up.x;this.upY=up.y;this.upZ=up.z;
+   }
+  }
   // A graphics card passes sixteen things from the corners of a triangle to its pixels, and the shadows take most of them: the place on the
   // pavement is worked back from the place on the scanned texture instead of being a seventeenth.
-  if(this.kind==='road'&&this._material instanceof PBRMaterial){const m=(this._material.albedoTexture as Texture|null)?.getTextureMatrix().m;if(m)u.updateFloat4('lookTile',1/(m[0]||1),1/(m[5]||1),m[8]!,m[9]!);}
-  const {season,detail,region,up}=this.art;u.updateFloat4('lookNature',Math.min(1,Math.max(0,region.straw+season.straw)),region.litter,season.leaves*(1-region.straw*.6),region.forest);u.updateFloat4('lookLevel',detail,0,0,0);
-  u.updateFloat4('lookRock3',region.rock[0],region.rock[1],region.rock[2],0);u.updateFloat4('lookUp',up.x,up.y,up.z,0);for(const [name,of] of this.pictures)u.setTexture(name,of(this.art));
+  if(this.kind==='road'&&this._material instanceof PBRMaterial){
+   const tile=this._material.albedoTexture?.getTextureMatrix();
+   if(tile&&(fresh||tile.updateFlag!==this.tileVersion)){
+    const m=tile.m;u.updateFloat4('lookTile',1/(m[0]||1),1/(m[5]||1),m[8]!,m[9]!);this.tileVersion=tile.updateFlag;
+   }
+  }
+  // A different effect may be bound even when the UBO is unchanged.
+  for(const pair of this.bindings)u.setTexture(pair[0],pair[1]);
  }
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
-  const wgsl=language===1,{kind}=this,pbr=this._material instanceof PBRMaterial,own=kind==='barrier'||kind==='road'&&!pbr,uv=wgsl?'varying lkUv: vec2f;\n':'varying vec2 lkUv;\n';
+  // Babylon asks for code during super(), before the instance's own fields are set.
+  const wgsl=language===1,kind=this.name.slice(PREFIX.length) as SurfaceKind,pbr=this._material instanceof PBRMaterial,own=kind==='barrier'||kind==='road'&&!pbr,uv=wgsl?'varying lkUv: vec2f;\n':'varying vec2 lkUv;\n';
   if(shaderType==='vertex')return own?{CUSTOM_VERTEX_DEFINITIONS:'\n'+uv,CUSTOM_VERTEX_MAIN_END:`\n#ifdef UV1\n${wgsl?'vertexOutputs.lkUv=vertexInputs.uv;':'lkUv=uv;'}\n#endif\n`}:null;
   if(shaderType!=='fragment')return null;
   const v3=wgsl?'vec3f':'vec3',write=(s:string)=>(wgsl?toWgsl(s,{uniforms:[...UNIFORMS,...SHARED],varyings:['lkUv','vAlbedoUV','vMainUV1']}):toGlsl(s)).replaceAll('fwidth(',wgsl?'fwidth(':'fwidth(').replaceAll('normalToken',wgsl?'fragmentInputs.vNormalW':'vNormalW');
@@ -325,7 +366,7 @@ class SurfacePlugin extends MaterialPluginBase {
   const pave=own?'lkPave=lkUv;':kind==='road'?'\n#if defined(ALBEDO) && ALBEDODIRECTUV==0\nlkPave=(vAlbedoUV-lookTile.zw)*lookTile.xy;\n#elif defined(MAINUV1)\nlkPave=vMainUV1;\n#else\nlkPave=vec2(0.);\n#endif\n':'';
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
   const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
-  const samplers=this.pictures.map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
+  const samplers=pictures(kind,pbr).map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
   const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   if(!pbr)return {...code,CUSTOM_FRAGMENT_UPDATE_DIFFUSE:look+`\nslPainted=1.;baseColor=${wgsl?'vec4f':'vec4'}(sqrt(max(lkAlbedo,${v3}(0.))),baseColor.a);diffuseColor=${v3}(1.);\n`};
   // Land is one surface to the eye, but its parts carry different scans, and the shade in those scans (.48 to .89) drew each part's triangles: one shade for all.
