@@ -1,3 +1,4 @@
+import {rim} from "../vehicles/puncture";
 import {damageZones} from '../render/damage-shape';
 import type {FacadeMesh} from "../world/facade-mesh";
 import {cladding} from "../world/roadside-damage";
@@ -421,7 +422,7 @@ export class PhysicsWorld {
     for(let i=0;i<6;i++){
       const wheel=i<4,k=i*7,side=wheel?(i%2?1:-1):(i===4?1:-1);
       const bike=def.bodyStyle==='motorcycle';
-      const damage=bike&&i<4?Math.max(d.wheels[WHEEL_IDS[i&2]],d.wheels[WHEEL_IDS[(i&2)+1]]):d.wheels[WHEEL_IDS[i]];
+      const damage=bike&&i<4?Math.max(rim(d,WHEEL_IDS[i&2]),rim(d,WHEEL_IDS[(i&2)+1])):wheel?rim(d,WHEEL_IDS[i]):0;
       const hit=bike&&(i>=4||i%2)?0:wheel?Math.min(damage,d.structure*1.4):i===4?zones.front:zones.rear;
       let body=fragments.get(i);
       if(hit<.86){

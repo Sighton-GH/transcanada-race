@@ -34,7 +34,7 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): Tota
   const impact = event.increment!==undefined?event.increment*.42:Math.max(0, event.deltaVMps - 2.8) ** 2 / 2600;
   const roll = event.rollOver ? .06 + Math.min(.34, Math.max(0,event.rollOverSpeedMps ?? 0) / 150) : 0;
   d.loss = Math.min(1, damageScore(d) + impact + roll);
-  const add = (key: Exclude<keyof DamageState, 'wheels' | 'loss' | 'dents' | 'loose'>, amount: number) => { d[key] = Math.min(1, d[key] + amount); };
+  const add = (key: Exclude<keyof DamageState, 'wheels' | 'loss' | 'dents' | 'loose' | 'flats'>, amount: number) => { d[key] = Math.min(1, d[key] + amount); };
   add('structure', severity * 0.85 + (event.rollOver ? 0.06 : 0));
   add('body', severity * 1.2 + (event.rollOver ? 0.15 : 0));
   add('aero', severity * 0.8);
@@ -44,7 +44,9 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): Tota
   add('brakes', severity * 0.15);
   for (const wheel of WHEEL_IDS) {
     const hit = event.side === 'bottom' || (event.side === 'front' && wheel.startsWith('front')) || (event.side === 'rear' && wheel.startsWith('rear')) || (event.side === 'left' && wheel.endsWith('Left')) || (event.side === 'right' && wheel.endsWith('Right'));
-    d.wheels[wheel] = Math.min(1, d.wheels[wheel] + severity * (hit ? 1.0 : 0.12));
+    const increase=severity*(hit?1:.12);
+    if(d.flats?.[wheel]!==undefined)d.flats[wheel]=Math.min(1,d.flats[wheel]!+increase);
+    else d.wheels[wheel]=Math.min(1,d.wheels[wheel]+increase);
   }
   return updateTotalled(state, event);
 }

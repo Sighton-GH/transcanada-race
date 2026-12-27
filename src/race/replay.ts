@@ -1,3 +1,4 @@
+import {validFlats} from "../vehicles/puncture";
 import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
 import { HELICOPTER_LIMITS } from '../ai/helicopter';
 import type { Vec3, WheelId, VehicleCosmetics, DamageState, ServiceState } from '../vehicles/types';
@@ -217,6 +218,7 @@ function validateDamage(d: DamageState, vehicle: ReplayVehicle): void {
   for (const value of [d.body, d.structure, d.powertrain, d.cooling, d.brakes, d.aero, d.suspension, ...(['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const).map(key => d.wheels[key])]) {
     if (!Number.isFinite(value) || value < 0 || value > 1) throw new Error('Invalid replay component damage');
   }
+  if(!validFlats(d))throw new Error("Invalid replay punctures");
   if(d.loose!==undefined&&(!Array.isArray(d.loose)||d.loose.length!==42||!d.loose.every(Number.isFinite)))throw new Error("Invalid loose part poses");
   if(d.dents!==undefined&&(!Array.isArray(d.dents)||d.dents.length!==46||!d.dents.every(v=>Number.isFinite(v)&&v>=0&&v<=1)))throw new Error("Invalid replay contact grid");
   if (vehicle.damage !== d.body) throw new Error('Conflicting replay body damage');

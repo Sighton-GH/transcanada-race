@@ -1,3 +1,4 @@
+import {rim} from "../vehicles/puncture";
 import {cabinLight} from './cabin-style';
 import {trials} from "../trials/pack-2";
 import { drawPanel, panelWarning } from './instrument-panel';
@@ -61,7 +62,7 @@ export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],stat
  for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,id=WHEEL_IDS[wheel.as??i]!,ws=state.wheels[id],share=wheel.front?def.frontWeightFraction:1-def.frontWeightFraction;
   wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-def.massKg*9.80665*share/(2*def.springRateNPerM);
   if(trials.shape!=="now"||trials.police!=="now")wheel.steer.scaling.y=1-.18*Math.max(0,(state.damage.wheels[id]-.72)/.28);
-  const tilt=bent?wheelTilt(id,state.damage.wheels[id]):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
+  const tilt=bent?wheelTilt(id,rim(state.damage,id)):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */
 export const DRIVER_FINISH=/^(suit|helmet|visor|piping)(-\d+)?$/;
@@ -219,7 +220,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
     for(let i=0;i<Math.min(4,wheels.length);i++){
      const node=wheels[i].steer;
      if(released[i]>=0)node.position.x=(i%2?1:-1)*def.trackM*.5;
-     release(node,i,Math.min(state.damage.wheels[WHEEL_IDS[i]],state.damage.structure*1.4),state.elapsedS,i%2?1:-1);
+     release(node,i,Math.min(rim(state.damage,WHEEL_IDS[i]),state.damage.structure*1.4),state.elapsedS,i%2?1:-1);
     }
   }
   if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);{updateDamage(state.damage);

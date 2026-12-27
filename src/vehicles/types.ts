@@ -124,6 +124,7 @@ export interface VehicleInput {
   cruiseToggle?: boolean;
 }
 export interface DamageState {
+  flats?:Partial<Record<WheelId,number>>;
   dents?: number[];
   /** World position and orientation for four wheels and two bumpers. */
   loose?: number[];

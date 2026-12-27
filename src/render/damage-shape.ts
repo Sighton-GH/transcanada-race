@@ -13,7 +13,7 @@ const SPILL = 0.12;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 export function damageZones(damage: DamageState): DamageZones {
-  const w = damage.wheels;
+  const w = damage.flats?{...damage.wheels,...damage.flats}:damage.wheels;
   const zone = (a: number, b: number, c: number, d: number) => clamp01(Math.min(a, b) - SPILL * Math.max(c, d));
   // Bodywork damage scales the zone so wheel wear alone (no crash) never crumples panels.
   const body = clamp01(damage.body);

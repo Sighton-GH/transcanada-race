@@ -1,3 +1,4 @@
+import {puncture} from "../vehicles/puncture";
 export interface Strip {
  station:number; offset:number; x:number;y:number;z:number;heading:number;expires:number;
 }
@@ -24,7 +25,7 @@ export function crossStrip(strip:Strip,v:VehicleState,dt:number){
   const gap=along+z*u-x*r;
   if(Math.abs(gap-travel*.5)>.22+Math.abs(travel)*.5||Math.abs(side+x*u+z*r)>1.35)continue;
   const id=i===0?'frontLeft':i===1?'frontRight':i===2?'rearLeft':'rearRight';
-  if(v.wheels[id].grounded)v.damage.wheels[id]=1;
+  if(v.wheels[id].grounded)puncture(v.damage,id);
  }
 }
 

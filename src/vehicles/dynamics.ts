@@ -199,6 +199,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   for (let i = 0; i < WHEEL_IDS.length; i++) {
     const grip = environment.wheelContacts?.[WHEEL_IDS[i]!]?.gripScale;
     capacity[i] = normalLoads[i]! * (grip === 1 || grip === undefined ? 1 : clamp(finite(grip, 1), .1, 1));
+    if(state.damage.flats?.[WHEEL_IDS[i]]!==undefined)capacity[i]*=.42;
     if(sensitive)capacity[i]*=tyreScale(normalLoads[i]!,def.massKg*GRAVITY*.5*(i<2?def.frontWeightFraction:1-def.frontWeightFraction));
   }
   const frontLoad = (capacity[0] ?? 0) + (capacity[1] ?? 0);
@@ -333,7 +334,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     const forceShare = axleLoad > 0 ? (capacity[index] ?? 0) / axleLoad : 0;
     w.slipRatio = driven && wheelSpin ? (state.assists.traction ? 0.08 : 0.35) : brakeLock ? -0.95 : 0;
     w.slipAngleRad = front ? frontSlip : rearSlip;
-    w.angularSpeedRad = speed / def.wheelRadiusM * (1 + w.slipRatio);
+    w.angularSpeedRad = speed / (def.wheelRadiusM*(state.damage.flats?.[id]!==undefined?.82:1)) * (1 + w.slipRatio);
     w.angleRad = (w.angleRad + w.angularSpeedRad * dt) % (Math.PI * 2);
     const tyreWork = Math.abs(w.slipAngleRad) * absSpeed * 0.8 + Math.abs(w.slipRatio) * absSpeed * 0.3;
     w.temperatureC += (tyreWork - (w.temperatureC - ambient) * 0.06) * dt;
