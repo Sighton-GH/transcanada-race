@@ -33,3 +33,8 @@ it('cancels queued tiers on disposal',()=>{
  const q=new LevelPreparation(async level=>{calls.push(level)})
  q.stop();q.request(1);expect(calls).toEqual([])
 })
+import {bakeSky} from '../src/render/openness'
+for(const grid of [true,false])it('leaves exposed high points brighter, grid '+grid,()=>{
+ const c=bakeSky({positions:[0,0,0,1,8,0,1,0,1],indices:[0,1,2],normals:[],uvs:[],colors:[],key:''},grid)
+ expect(c[0]).toBeLessThan(c[4]);expect(c[3]).toBe(1)
+})
