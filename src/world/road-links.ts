@@ -1000,7 +1000,7 @@ function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex, hosts?: reado
     met.add(k);
     if (l && r && row.right - row.left > .05) { row.hideAll = true; row.tilt = (r.y - l.y) / (row.right - row.left); row.y = l.y - row.tilt * row.left - .025; }
     else {
-      if (c) { const slope = row.tilt; row.y = Math.min(row.y, c.y - slope * (row.left + row.right) / 2 - .025); }
+      if (c) { const on = c.y - row.tilt * (row.left + row.right) / 2 - .025; row.y = c.plan.spec.id === plan.spec.startsOn || c.plan.spec.id === plan.spec.endsOn ? on : Math.min(row.y, on); }
       // Half on the other road: that side takes its height, the other keeps its own.
       const on = l ?? r, width = row.right - row.left;
       if (on && !row.beside && width > 2) { const o = l ? row.left : row.right, far = l ? row.right : row.left, keep = row.y + row.tilt * far, tilt = Math.max(-.12, Math.min(.12, (on.y - .025 - keep) / (o - far))); row.tilt = tilt; row.y = on.y - .025 - tilt * o; }
