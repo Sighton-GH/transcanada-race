@@ -1,3 +1,4 @@
+import {roadDebris} from './car-debris';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Scene } from '@babylonjs/core/scene';
@@ -219,6 +220,7 @@ export function createRig(scene: Scene, def: VehicleDefinition, detail: number):
       }
     }
   }
+ const debris=roadDebris(root,kit,def,wheels,paint);
   return {
     root,
     wheels,
@@ -234,6 +236,7 @@ export function createRig(scene: Scene, def: VehicleDefinition, detail: number):
         poseWheels(def, wheels, state);
         for (const w of wheels) w.steer.position.y += def.cogHeightM;
       }
+      debris?.(state);
       lamps.emissiveColor.set(brake ? 2 : 0.65, 0.018, 0.008);
     },
     setLights(l) {

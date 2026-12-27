@@ -399,24 +399,36 @@ export class PhysicsWorld {
   private readonly rigParts:Segment[]=[];
   private readonly rigLocal={x:0,y:0,z:0};
   private readonly rigTurn={x:0,y:0,z:0,w:1};
-  private readonly fragments=new Map<number,RigidBody>();
-  private moveFragments():void {
-    const state=this.state,d=state.damage;
-    if(!d.loose&&!this.fragments.size&&d.structure<.61&&d.body<.53)return;
-    const def=getVehicleDefinition(state.definitionId),q=this.body.rotation(),zones=damageZones(d);
+  private readonly debris=new Map<RigidBody,Map<number,RigidBody>>();
+  private clearFragments(chassis:RigidBody){
+    const parts=this.debris.get(chassis);
+    if(parts)for(const body of parts.values())this.world.removeRigidBody(body);
+    this.debris.delete(chassis);
+  }
+  private moveFragments(state:VehicleState,chassis:RigidBody):void {
+    const d=state.damage;
+    let fragments=this.debris.get(chassis);
+    if(!d.loose&&d.structure<.61&&d.body<.53){
+      if(fragments)this.clearFragments(chassis);
+      return;
+    }
+    if(!fragments)this.debris.set(chassis,fragments=new Map());
+    const def=getVehicleDefinition(state.definitionId),q=chassis.rotation(),zones=damageZones(d);
     for(let i=0;i<6;i++){
       const wheel=i<4,k=i*7,side=wheel?(i%2?1:-1):(i===4?1:-1);
-      const hit=wheel?Math.min(d.wheels[WHEEL_IDS[i]],d.structure*1.4):i===4?zones.front:zones.rear;
-      let body=this.fragments.get(i);
+      const bike=def.bodyStyle==='motorcycle';
+      const damage=bike&&i<4?Math.max(d.wheels[WHEEL_IDS[i&2]],d.wheels[WHEEL_IDS[(i&2)+1]]):d.wheels[WHEEL_IDS[i]];
+      const hit=bike&&(i>=4||i%2)?0:wheel?Math.min(damage,d.structure*1.4):i===4?zones.front:zones.rear;
+      let body=fragments.get(i);
       if(hit<.86){
-        if(body){this.world.removeRigidBody(body);this.fragments.delete(i);}
+        if(body){this.world.removeRigidBody(body);fragments.delete(i);}
         d.loose?.fill(0,k,k+7);
         continue;
       }
       const a=d.loose??=Array(42).fill(0);
       if(!body){
         const saved=Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])>.5;
-        const p=saved?sub({x:a[k],y:a[k+1],z:a[k+2]},this.origin):add(this.body.translation(),rotate(q,{
+        const p=saved?sub({x:a[k],y:a[k+1],z:a[k+2]},this.origin):add(chassis.translation(),rotate(q,{
           x:wheel?side*(def.widthM*.5+.19):0,y:def.wheelRadiusM-def.cogHeightM+.1,
           z:wheel?(i<2?1:-1)*def.wheelbaseM*.5:side*(def.lengthM*.5+.22)}));
         if(Math.hypot(p.x,p.z)>600)continue;
@@ -427,14 +439,14 @@ export class PhysicsWorld {
         this.world.createCollider(shape.setMass(wheel?19:9).setCollisionGroups(0x0040ffff).setFriction(.7).setRestitution(.18),body);
         if(saved)body.sleep();
         else{
-          body.setLinvel(add(this.body.velocityAtPoint(p),rotate(q,{x:wheel?side*2:0,y:1.6,z:wheel?0:side*2})),true);
+          body.setLinvel(add(chassis.velocityAtPoint(p),rotate(q,{x:wheel?side*2:0,y:1.6,z:wheel?0:side*2})),true);
           body.setAngvel(rotate(q,{x:wheel?state.speedMps/def.wheelRadiusM:3,y:side,z:side*2}),true);
         }
-        this.fragments.set(i,body);
+        fragments.set(i,body);
       }
       const p=body.translation(),r=body.rotation();
-      if(Math.hypot(p.x,p.z)>600||p.y<this.body.translation().y-100){
-        this.world.removeRigidBody(body);this.fragments.delete(i);continue;
+      if(Math.hypot(p.x,p.z)>600||p.y<chassis.translation().y-100){
+        this.world.removeRigidBody(body);fragments.delete(i);continue;
       }
       a[k]=p.x+this.origin.x;a[k+1]=p.y+this.origin.y;a[k+2]=p.z+this.origin.z;
       a[k+3]=r.x;a[k+4]=r.y;a[k+5]=r.z;a[k+6]=r.w;
@@ -442,8 +454,7 @@ export class PhysicsWorld {
   }
 
   releaseVehicle(): void {
-    for(const body of this.fragments.values())this.world.removeRigidBody(body);
-    this.fragments.clear();
+    if(this.playerBody)this.clearFragments(this.playerBody);
     this.assertLive();
     if (!this.playerBody) return;
     this.world.removeRigidBody(this.playerBody); this.bodyRevision++;
@@ -547,6 +558,7 @@ export class PhysicsWorld {
   removeAgent(id: string): VehicleState | null {
     const actor = this.agents.get(id); if (!actor) return null;
     if (!actor.coasting) this.syncActor(actor.state, actor.body);
+    this.clearFragments(actor.body);
     const preserved = structuredClone(actor.state);
     this.world.removeRigidBody(actor.body); this.agents.delete(id); this.bodyRevision++; this.queryNeedsRefresh = true;
     for (const key of this.lastContactAt.keys()) if (key.startsWith(`${id}:`)) this.lastContactAt.delete(key);
@@ -687,7 +699,7 @@ export class PhysicsWorld {
     // A car resting on its roof or side is put back on the road by the game, not written off.
     if (this.rolledOverS > 2) { this.playerRolledOver = true; this.rolledOverS = 0; }
     this.syncState();
-    if(trials.shape!=="now")this.moveFragments();
+    if(trials.shape!=="now")this.moveFragments(this.state,this.body);
     for (const actor of this.agents.values()) {
       if (actor.coasting) continue;
       const actorUp = rotate(actor.body.rotation(), { x: 0, y: 1, z: 0 });
@@ -696,6 +708,7 @@ export class PhysicsWorld {
       if (actorRollSpeed !== null) applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true, rollOverSpeedMps: actorRollSpeed });
       if (actor.rolledOverS > 2) { applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true }); actor.rolledOverS = 0; }
       this.syncActor(actor.state, actor.body);
+      if(trials.shape!=="now")this.moveFragments(actor.state,actor.body);
     }
     return telemetry;
   }
@@ -729,6 +742,14 @@ export class PhysicsWorld {
     const wheelContacts: Partial<Record<WheelId, WheelContact>> = {};
     const hits = new Map<WheelId, { point: Vec3; normal: Vec3 }>(); let onDeck = false, paved = 0, beneath: Collider[] | null = null;
     for (const id of WHEEL_IDS) {
+      if(trials.shape!=='now'&&state.damage.loose){
+        const k=(def.bodyStyle==='motorcycle'?WHEEL_IDS.indexOf(id)&2:WHEEL_IDS.indexOf(id))*7;
+        const a=state.damage.loose;
+        if(Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])>.5){
+          wheelContacts[id]={grounded:false,compressionM:0,compressionVelocityMps:0};
+          continue;
+        }
+      }
       const front = id.startsWith('front'), left = id.endsWith('Left');
       const staticLoad = def.massKg * GRAVITY * (front ? def.frontWeightFraction : 1 - def.frontWeightFraction) / 2;
       const mount = { x: (left ? -1 : 1) * def.trackM / 2,
