@@ -49,7 +49,7 @@ float snow=facadeState.z*smoothstep(.35,.7,vNormalW.y);facadeAlbedo=mix(facadeAl
 facadeGlass=glass*(1.-snow);
 float on=facadeHash(cell+7.),lit=litClass<.5?step(on,facadeState.y):litClass<1.5?step(on,.82):0.;
 vec3 lamp=mix(vec3(1.,.74,.44),vec3(1.,.9,.74),fract(on*7.3));if(fract(on*13.7)>.9)lamp=vec3(.62,.76,1.);
-facadeGlow=.045*facadeState.w*max(facadeAlbedo,vec3(.08))+facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+(abs(litClass-2.)<.5?cover*part.rgb*part.rgb*mix(.75,1.5,glass):vec3(0.)));}
+facadeGlow=facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+(abs(litClass-2.)<.5?cover*part.rgb*part.rgb*mix(.75,1.5,glass):vec3(0.)));}
 `;
 const WGSL_DEFINITIONS = `
 varying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;
@@ -73,7 +73,7 @@ let snow=uniforms.facadeState.z*smoothstep(.35,.7,fragmentInputs.vNormalW.y);fac
 facadeGlass=glass*(1.-snow);
 let on=facadeHash(cell+7.);let lit=select(select(0.,step(on,.82),litClass<1.5),step(on,uniforms.facadeState.y),litClass<.5);
 let lamp=select(mix(vec3f(1.,.74,.44),vec3f(1.,.9,.74),fract(on*7.3)),vec3f(.62,.76,1.),fract(on*13.7)>.9);
-facadeGlow=.045*uniforms.facadeState.w*max(facadeAlbedo,vec3f(.08))+uniforms.facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+select(vec3f(0.),cover*part.rgb*part.rgb*mix(.75,1.5,glass),abs(litClass-2.)<.5));}
+facadeGlow=uniforms.facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+select(vec3f(0.),cover*part.rgb*part.rgb*mix(.75,1.5,glass),abs(litClass-2.)<.5));}
 `;
 
 /** Shared state of both materials: how dark it is, how many rooms are lit, snow on the roofs. */
@@ -100,13 +100,34 @@ class FacadePlugin extends MaterialPluginBase {
       : { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute vec4 ${a};`).join('') + '\nvarying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;\n', CUSTOM_VERTEX_MAIN_END: '\nvFacadeCoords=facadeCoords;vFacadeCodes=facadeCodes;vFacadeTint=facadeTint;\n' };
     if (shaderType !== 'fragment') return null;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? WGSL_DEFINITIONS : GLSL_DEFINITIONS, CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ? WGSL_MAIN : GLSL_MAIN };
+    // Babylon clamps negative final radiance *after* this hook. An additive
+    // floor alone can therefore still go to zero, and NaN survives addition.
+    // Check the composed lighting before adding the separate window emission.
+    const target=pbr?'finalColor':'color'
+    const finish=wgsl?`
+    {
+     var wallResult=${target}.rgb;
+     let power=dot(wallResult,vec3f(.2126,.7152,.0722));
+     if(!(power>=0. && power<65504.)){wallResult=vec3f(0.);}
+     let skyFloor=max(facadeAlbedo,vec3f(.09))*(uniforms.facadeState.w*.055);
+     ${target}=vec4f(max(wallResult,skyFloor)+facadeGlow,${target}.a);
+    }
+    `:`
+    {
+     vec3 wallResult=${target}.rgb;
+     float power=dot(wallResult,vec3(.2126,.7152,.0722));
+     if(!(power>=0. && power<65504.)){wallResult=vec3(0.);}
+     vec3 skyFloor=max(facadeAlbedo,vec3(.09))*(facadeState.w*.055);
+     ${target}.rgb=max(wallResult,skyFloor)+facadeGlow;
+    }
+    `
     if (pbr) return { ...common,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: wgsl ? '\nsurfaceAlbedo=toLinearSpaceVec3(facadeAlbedo);\n' : '\nsurfaceAlbedo=toLinearSpace(facadeAlbedo);\n',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.1,facadeGlass);\n',
-      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\nfinalColor=vec4f(finalColor.rgb+facadeGlow,finalColor.a);\n' : '\nfinalColor.rgb+=facadeGlow;\n' };
+      CUSTOM_FRAGMENT_BEFORE_FOG: finish };
     return { ...common,
       CUSTOM_FRAGMENT_UPDATE_DIFFUSE: wgsl ? '\nbaseColor=vec4f(facadeAlbedo,baseColor.a);\n' : '\nbaseColor.rgb=facadeAlbedo;\n',
-      CUSTOM_FRAGMENT_BEFORE_FOG: wgsl ? '\ncolor=vec4f(color.rgb+facadeGlow,color.a);\n' : '\ncolor.rgb+=facadeGlow;\n' };
+      CUSTOM_FRAGMENT_BEFORE_FOG: finish };
   }
 }
 
@@ -191,6 +212,7 @@ export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
 
 const pendingFacades=new WeakMap<FacadeMesh,Mesh>()
 function* uploadFacade(mesh:Mesh,part:FacadeMesh){
+  for(let i=0;i<part.coords.length;i++)if(!Number.isFinite(part.coords[i]))part.coords[i]=0
   recoverFacadeNormals(part)
   guardFacade(part.normals,part.tints,part.codes)
   const engine=mesh.getScene().getEngine()

@@ -4,7 +4,7 @@ import {WorldStreamingPilot} from '../src/app/world-streaming-pilot'
 import {RACE_SECTIONS} from '../src/race/legs'
 import {roadSignsFor} from '../src/world/road-signs'
 import {slotUvRect} from '../src/render/road-sign-atlas'
-import {guardFacade} from '../src/render/facades'
+import {guardFacade,recoverFacadeNormals} from '../src/render/facades'
 import {smooth} from '../src/render/look/cloud-noise'
 import {surfacePieces} from '../src/app/surface-pieces'
 import {Canopy} from '../src/render/canopy'
@@ -47,7 +47,11 @@ it('G02 G03 inspects render inputs across the joined race',async()=>{
    seen.add(key)
    for(const part of mesh.facades??[]){
     const normals=part.normals.slice(),tints=part.tints.slice()
-    guardFacade(normals,tints)
+    const codes=part.codes.slice()
+    recoverFacadeNormals({indices:part.indices,positions:part.positions,normals})
+    guardFacade(normals,tints,codes)
+    for(let k=0;k<part.coords.length;k++)if(!Number.isFinite(part.coords[k]))throw Error('Bad facade coordinate '+key+' '+part.key+' component '+k)
+    for(let k=0;k<codes.length;k+=4)if(codes[k]>=11||codes[k+1]+Math.max(1,codes[k+3]&15)>29)throw Error('Invalid facade layer '+key+' '+part.key)
     for(let i=0;i<normals.length;i+=4){
      if(!tints[i+3]||!(normals[i]||normals[i+1]||normals[i+2])||!(tints[i]||tints[i+1]||tints[i+2]))
        throw new Error('Blank facade '+key+' '+part.key+' vertex '+i/4)
