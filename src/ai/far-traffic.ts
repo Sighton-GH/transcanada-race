@@ -1,3 +1,4 @@
+import {trials} from '../trials/pack-2';
 import type { VehicleState } from '../vehicles';
 import { getVehicleDefinition, GRAVITY } from '../vehicles';
 import { OPPOSITE_CROSSFALL } from '../world/corridor-grading';
@@ -37,7 +38,24 @@ export function levelBeside(route: WorldRoute, progressM: number, offsetM: numbe
   return offsetM * levelAcross(route, progressM, heading) - (twoWayGraph(route, progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
 }
 
-export function trafficRoad(route: WorldRoute, s: number, direction: 1 | -1): RouteSample {
+const stations=new WeakMap<WorldRoute,Map<number,RouteSample>>();
+function station(route:WorldRoute,s:number){
+ let table=stations.get(route);
+ if(!table) stations.set(route,table=new Map());
+ let road=table.get(s);
+ if(!road){
+  if(table.size>=4096)table.clear();
+  table.set(s,road=solveRoad(route,s,-1));
+ }
+ return road;
+}
+export function trafficRoad(route:WorldRoute,s:number,direction:1|-1):RouteSample{
+ if(direction===1||trials.traffic==='now')return solveRoad(route,s,direction);
+ if(trials.traffic!=='b')return station(route,s);
+ return tableRoad(route,s);
+}
+function tableRoad(route:WorldRoute,s:number){return station(route,s)}
+function solveRoad(route: WorldRoute, s: number, direction: 1 | -1): RouteSample {
   const east = route.sample(s), west = direction < 0 && westboundAt(route, s);
   if (!west) return east;
   const { x, y, z, heading, grade, width } = west, centre = oppositeCarriageway(width).centreM;

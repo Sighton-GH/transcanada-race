@@ -1,0 +1,22 @@
+// now preserves the original simulation for unmarked sessions and old recordings.
+// Each list describes a, b, c ... in order. Select once with ?try=traffic:b,damage:a
+export const options = {
+ traffic:['exact station memo','two metre road table','15 Hz distant guidance'],
+ contact:['angle-sensitive friction','rounded hulls','damped crush skin'],
+ damage:['normal energy','material impulse'], shape:['corner zones','contact grid'],
+ props:['dynamic debris','supported tipping','hinged posts'],
+ police:['assigned slots','local slots'], walls:['dented patch','open panel'],
+ handling:['tuned values','load sensitivity','both'],
+ cinema:['skip slow motion'], rescue:['scene response'], haul:['trailer recovery'],
+ cabin:['trim by model'], people:['articulated walkers']
+} as const;
+export function selectTrials(search:string){
+ const result={} as Record<keyof typeof options,string>;
+ for(const name of Object.keys(options) as (keyof typeof options)[]) result[name]='now';
+ for(const entry of new URLSearchParams(search).get('try')?.split(',')??[]){
+  const [id,value]=entry.split(':'), name=id as keyof typeof options;
+  if(Object.hasOwn(options,name) && (value==='now'||'abcdef'.slice(0,options[name].length).split('').includes(value))) result[name]=value;
+ }
+ return result;
+}
+export const trials=selectTrials(typeof location==='undefined'?'':location.search);
