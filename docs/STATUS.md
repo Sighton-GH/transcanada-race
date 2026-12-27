@@ -1,12 +1,23 @@
 # Development status
 
+## Vancouver to Hope on its real line, and a road of its own for the other direction (G02, G03)
+
+Km 24.1–170.5 moved from the westbound to the mapped eastbound road. The 50 m
+audit there fell from 14–50 m off, and 185 m at worst near km 145, to a median
+of 0 m. Every station stays beside its old place (at most 149 m along), so
+saves, exits and stations keep their kilometres. The other direction has its
+own mapped line, height, median, banks and pavement on 394 of the 405 divided
+kilometres ([the design](WESTBOUND.md)). `node scripts/audit-highway.mjs
+--check` now checks both directions on the whole route, with no exception.
+Overpasses, retaining walls, mapped ramps, buildings, planting and land were
+placed again on the moved line. Mapped underpasses at km 24.4, 44.3, 151.0 and
+153.2 keep their decks, which the map tags on the crossing road.
+
 ## Highway alignment and lane survey (G02, G03)
 
 The 35 corrections after the Golden patch are listed in scripts/hwy1/alignments.json.
 The directed audit checks 18,885 stations, including 15,457 after the first
-section. The lane survey covers all seven legs. The westbound pilot is
-limited to km 882–935. See [the design](WESTBOUND.md). No change to the
-line from Vancouver to Hope. Run the audit with
+section. The lane survey covers all seven legs. Run the audit with
 `node scripts/audit-highway.mjs --check`, then `python3 scripts/audit-report.py`.
 
 ## Yoho approach (G02, G03)

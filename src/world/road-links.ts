@@ -780,7 +780,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     });
     if (shared.length) {
       const plain = solveHeights(d.us, d.path.map(p => p.ground + .25), [...rules, ...flush, ...reachable], MAX_GRADE[kind]), joined = solveHeights(d.us, d.path.map(p => p.ground + .25), [...rules, ...flush, ...reachable, ...shared], MAX_GRADE[kind]);
-      if (joined.grade <= Math.max(MAX_GRADE[kind] * (kind === 'road' ? 1.52 : together ? 1.6 : 1.42), plain.grade * 1.1)) rules.push(...shared);
+      if (joined.grade <= Math.max(MAX_GRADE[kind] * (kind === 'road' ? 1.52 : together ? 1.7 : 1.42), plain.grade * 1.1)) rules.push(...shared);
       // Too far above the road it meets to come down to it: the map left out a short bridge there.
       else if (kind === 'ramp' && shared.every(r => plain.y[d.us.indexOf(r.from)]! > r.min! + SAME_LEVEL_M)) {
         const over = shared.map(r => ({ from: r.from - 6, to: r.to + 6, min: r.min! + LINK_CLEARANCE_M + deck }));
@@ -995,12 +995,20 @@ function meet(route: WorldRoute, plan: LinkPlan, index: LinkIndex, hosts?: reado
   const middle = (row: LinkRow) => row.y + row.tilt * (row.left + row.right) / 2, own = plan.rows.map(middle), met = new Set<number>();
   for (const [k, row] of plan.rows.entries()) {
     const probe = (o: number) => index.at(row.x + row.nx * o, row.z + row.nz * o, .4, plan).filter(h => (!hosts || hosts.includes(h.plan)) && Math.abs(h.y - (row.y + row.tilt * o)) < SAME_LEVEL_M);
-    const l = probe(row.left)[0], r = probe(row.right)[0], c = probe((row.left + row.right) / 2)[0];
+    let l: Hit | undefined = probe(row.left)[0], r: Hit | undefined = probe(row.right)[0]; const c = probe((row.left + row.right) / 2)[0];
     if (!l && !r && !c) continue;
+    // A lane beside the highway stays at the highway's edge, whatever street runs into it.
+    if (row.beside && [l, r].some((h, side) => h && h.plan.spec.kind === 'road' && Math.abs(h.y - row.y - row.tilt * (side ? row.right : row.left)) > .1)) continue;
+    // Between two roads at different heights it keeps to the nearer one: no pavement leans from the one to the other.
+    if (l && r && l.plan !== r.plan && Math.abs(r.y - l.y) > .12 * (row.right - row.left)) { if (Math.abs(l.y - row.y - row.tilt * row.left) <= Math.abs(r.y - row.y - row.tilt * row.right)) r = undefined; else l = undefined; }
     met.add(k);
     if (l && r && row.right - row.left > .05) { row.hideAll = true; row.tilt = (r.y - l.y) / (row.right - row.left); row.y = l.y - row.tilt * row.left - .025; }
     else {
-      if (c) { const on = c.y - row.tilt * (row.left + row.right) / 2 - .025; row.y = c.plan.spec.id === plan.spec.startsOn || c.plan.spec.id === plan.spec.endsOn ? on : Math.min(row.y, on); }
+      if (c) {
+        // Onto the road it starts or ends on it comes up as well as down: that road would lie over its last metres.
+        const slope = row.tilt, y = c.y - slope * (row.left + row.right) / 2 - .025, host = c.plan.spec.id === plan.spec.startsOn && row.u < 25 || c.plan.spec.id === plan.spec.endsOn && row.u > plan.rows.at(-1)!.u - 25;
+        row.y = host ? y : Math.min(row.y, y);
+      }
       // Half on the other road: that side takes its height, the other keeps its own.
       const on = l ?? r, width = row.right - row.left;
       if (on && !row.beside && width > 2) { const o = l ? row.left : row.right, far = l ? row.right : row.left, keep = row.y + row.tilt * far, tilt = Math.max(-.12, Math.min(.12, (on.y - .025 - keep) / (o - far))); row.tilt = tilt; row.y = on.y - .025 - tilt * o; }

@@ -476,12 +476,10 @@ hash changes, and the published package stays available as `route.source`.
   and chainage is kept at every station. One digitising jog at km 24.693 to 24.710, where
   two vertices between bridge decks step 8 m sideways and back, is replaced by a smooth
   blend. The scoring point and the route ends are not moved.
-- **Other-direction carriageway (modelled).** Highway 1 is divided from Horseshoe Bay to
-  Hope, but the package has one centreline. The other direction is drawn as a mirror of
-  this one across the concrete median barrier, with the same lane count, paint and paved
-  shoulders. Across a grass median (`medianSections`) it moves out by the median width.
-  Where the real carriageways split apart or run at different heights this is not yet
-  modelled. It is not drawn in tunnels or past the finish.
+- **Both carriageways.** The package has one centreline, surveyed along the westbound road
+  from Vancouver to Hope. The game drives the mapped eastbound road there and draws the other
+  direction on its own mapped line (© OpenStreetMap contributors, ODbL 1.0), with the package's
+  own heights. Km 0–2 and the last kilometre at Hope keep a mirrored carriageway (modelled).
 - **Road paint (modelled).** Lines are 15 cm wide; lane lines are 3 m of paint every 12 m,
   phased on route chainage so they continue across tile joins. These are typical Canadian
   freeway values; no BC specification was retrieved to source them. Paint is draped on the
@@ -797,10 +795,16 @@ sequence checked in driving order. The generator projects the approach
 stations onto the mapped line, blends the ends over 200 m, measures the
 blended curve and distributes the change in length across the original
 stations. The old profile supplies modelled heights. Bridge and tunnel
-tags are sampled from the traversed ways. The 50 m audit checks the
+tags are sampled from the traversed ways. From Vancouver to Hope the line
+moves up to 185 m, so its heights change by the difference of the package's
+30 m ground (MRDEM) under the two lines, limited by how far apart they are.
+A crossing road tagged as a tunnel keeps the package's deck above it. The
+covered stretches and the two great bridges keep the package's limits.
+`scripts/hwy1/corrected-route.mjs` gives the moved line to the scripts that
+place buildings, planting, walls, structures and signs. The 50 m audit checks the
 loaded road with `node scripts/audit-highway.mjs --check`.
 
-### Through lanes and Bow Valley opposing pavement (G02/G03)
+### Through lanes and the opposing road (G02/G03)
 
 Run `node scripts/hwy1/lane-survey.mjs` after generating the alignments.
 It reads the same © OpenStreetMap contributors extract, licensed under
@@ -814,8 +818,8 @@ part of the adjacent road. Allow 180 m to taper each lane. Preserve the
 opening grid and the approach to the Water Avenue finish.
 
 Then run `node scripts/hwy1/westbound.mjs` and `npm run road-links:build`.
-See [the pilot design](WESTBOUND.md) for the paired terrain samples,
-transition treatment and expansion plan. Both lane and westbound
+See [the design](WESTBOUND.md) for the paired terrain samples and
+transition treatment. Both lane and westbound
 generators support `--check`. Heights are estimates, including at decks.
 
 ### Rogers Pass snow sheds

@@ -35,13 +35,17 @@ Extreme CPU frame time regressed on the null backend. Profile visual updates and
 - On a busy software renderer some streamed approaches pause at the 15-second road loading guard. Recheck under representative hardware load. No timeout was extended.
 ## Highway survey limitations (G02, G03)
 
-The opening leg still follows the opposite line in places. The established
+From Vancouver to Hope (km 24.1–170.5) the line moved to the mapped eastbound
+road. Its heights there follow the package's own 30 m ground from the old
+profile, at most 20 m apart from it, and are modelled. The established
 Water Avenue handoff conflicts with mapped division around km 170.1–171.35.
 Directional tags can be incomplete. Transitions, deck grades and terrain
 are modelled. Check geographic positions of station-based assets against
-the revised line. Only km 882–935 has a separate opposing profile. Validate
-crossings and the shared structure schedule before extending that pilot.
-The highway audit checks stable lane runs and the pilot against the stored
+the revised line. The opposing road has its own line and
+height on 394 of 405 divided km; WESTBOUND.md lists the rest. Both decks of a
+bridge still begin and end together, on the eastbound limits: 12 of 102
+mapped westbound bridges differ, and the one at km 38.19 is drawn on fill.
+The highway audit checks lane runs and both directions against the stored
 extract. It cannot certify real-world elevation or newer construction.
 
 Three corners at side-road mouths reach into the last metre of the mouth: the
@@ -58,7 +62,7 @@ both roads, without the arched portals of the other four.
 
 ## Golden eastbound alignment (G02, G03)
 
-The loaded line changes at km 806.286–822.733. Deck heights and ground shaping are modelled. The opposing carriageway is still mirrored. The Yoho approach continues the correction to km 829.65. Its existing elevation profile is modelled. Full-route visual, save, driving and release checks remain open.
+The loaded line changes at km 806.286–822.733. Deck heights and ground shaping are modelled. The Yoho approach continues the correction to km 829.65. Its existing elevation profile is modelled. Full-route visual, save, driving and release checks remain open.
 
 ## Release of 26 December: to check on a real computer
 
@@ -345,8 +349,6 @@ readable, the tones are audible, and the field leaves the grid cleanly.
 - 51 mapped links still tip over by 8 % of grade or more in one edge, close beside another road (the sharpest: c125 at km 533.33,
   c185 at km 550.76, r48 at km 24.95, r100 at km 91.59): a car at 50 km/h leaves the ground there for a moment. Steps of 0.5 m or more:
   r42 at km 11.11, McCallum Road at km 89.67, c206 at km 461.27. Lillooet Road (km 21.89) starts 2 m under the street it leaves.
-- The highway is one drawn line with a mirrored second carriageway; where the real ones are far apart, ramps on the
-  other side are shorter than mapped.
 - Mapped roads end a few hundred metres from the highway. Nobody drives on them yet, and there are no signals.
 - The snow line, tree lines and forest rules are modelled by region; a single logged slope or burn is not there.
   Town and farmland away from the road are colours and trees, not buildings.
@@ -372,13 +374,9 @@ GPU browser. Still open:
   them; real decks have a crown and follow the crossing road's grade. Their
   approaches fall at 5 % until they meet the ground, where real roads may run
   level on the ground of a highway cut.
-- In Vancouver and Burnaby the route follows the westbound line and the other
-  carriageway is mirrored to the left, while the real eastbound lanes lie
-  17 to 25 m to the right. Decks are long enough for the game's two
-  carriageways, not the real spacing.
-- Of the retaining walls (225 in the inventory near the route) only those beside mapped ramps and roads are drawn, where the heights need one.
 - The Port Mann towers stand in a 1.1 m median, as the game's median is; the
   real towers stand in a wider gap between the two decks.
+- Of the retaining walls (225 in the inventory near the route) only those beside mapped ramps and roads are drawn, where the heights need one.
 
 ## PLAYER-1220 — Bridge undersides and solid structures (fixes awaiting hardware check)
 
@@ -628,7 +626,7 @@ G19 · Four sections (495.6 km) extend the mapped road from Valleyview to Banff 
 Since 22 December 2026 they are part of the one race stage (RACE-ROUTE.md), with
 checkpoints and fuel stops; still no story chapter. Ramps and crossroads are the mapped ones (MAPPED-ROADS-AND-LAND.md). Buildings and mapped land use
 come from OpenStreetMap (docs/OSM-ROADSIDE.md); coverage is thin past Salmon Arm (811 buildings to Banff), and about half of the OpenStreetMap buildings use a default height. The NRN edition predates recent
-four-laning at Chase, around Revelstoke and in Kicking Horse Canyon. The Golden eastbound correction below km 822.733 replaces the Phase 4 line. The opposite carriageway is still mirrored.
+four-laning at Chase, around Revelstoke and in Kicking Horse Canyon. The Golden eastbound correction below km 822.733 replaces the Phase 4 line.
 The eight snow sheds of Rogers Pass are open on the valley side. Which side is open was seen on one
 of them only; the other seven follow the slope of the terrain. Tree line, snow line, river widths and lake levels are modelled; lakes beside nearly
 level road (much of the Shuswap shore) have no water surface. The five new tree cards were
@@ -642,9 +640,8 @@ G19 · Kamloops Lake and the Thompson River have no water surface: the lake is
 flat MRDEM ground beside the road at Savona (water crossings exist only on the
 Hope drive). On a few tight curves (inside of the Savona bridge curve at 35.3 km,
 right side near Columbia Street at 79.3 km) the shortened terrain leaves a gap
-where sky shows below the horizon. The divided section's median (barrier plus a
-mirrored opposite carriageway about 12.6 m from the centreline) is modelled; the
-real carriageways are 10 to 28 m apart. The near ground is still the shared green
+where sky shows below the horizon. On 1.6 km of the divided
+section the opposite carriageway is still mirrored, because the map is broken up there. The near ground is still the shared green
 material, not dry-belt grass.
 Speed limits, lane widths and the no-passing paint are modelled as on stage 1.
 
@@ -727,11 +724,8 @@ cover only 148 m on a GTX 745. Repeat the finish and measure sustained
 frame times across the full trip on target hardware before acceptance.
 
 - G03/G22/G23 · Corridor shape on the Hope drive is partly modelled.
-  The other direction's carriageway is a mirror across the median, so
-  places where the real carriageways separate or run at different heights
-  are wrong. Fraser Valley grass medians (`medianSections`) have a modelled
-  14 m width and modelled ends: no OSM geometry was available to measure
-  them, whether a cable barrier stands on Sumas Prairie and east of Bridal
+  Fraser Valley grass medians (`medianSections`) take their width from the
+  map; their ends are modelled. Whether a cable barrier stands on Sumas Prairie and east of Bridal
   Falls was not confirmed (none drawn), and the Aldergrove median is drawn
   as it was before the 2023-on widening (no berms, no construction). The
   93 m NRN bridge at km 120 (Young Road) keeps its concrete parapets but
