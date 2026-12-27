@@ -180,6 +180,8 @@ export class PhysicsWorld {
   private queryNeedsRefresh = true;
   private chassisColliders: Collider[] = [];
   readonly shoulders = new WeakSet<Collider>();
+  /** Pavement that belongs to the ground's mesh: rest stops and fuel stations (src/world/paved-ground.ts). */
+  pavedGround: ((x: number, z: number) => boolean) | null = null;
   private terrainTops = new Map<Collider, SurfaceExtent>();
   /** The player's wheels stood on something other than terrain (a road deck, a bridge) in the last step. */
   private onDeck = false;
@@ -653,10 +655,11 @@ export class PhysicsWorld {
         const strip = !!edge && Math.abs(Math.abs((x-edge.x)*edge.cos-(z-edge.z)*edge.sin)-edge.half+.2)<.16;
         const speed = Math.abs(localVelocity.z);
         const wet = environment.precipitation?.kind === 'rain' && !tunnel ? environment.precipitation.wetness : 0;
-        const gripScale = patchGrip(ground,shoulder,strip,wet,speed,x,z);
-        if (speed > 1 && (strip || shoulder || ground)) {
+        const bare = ground && !this.pavedGround?.(x, z);
+        const gripScale = patchGrip(bare,shoulder,strip,wet,speed,x,z);
+        if (speed > 1 && (strip || shoulder || bare)) {
           const bump = strip && edge ? .005*Math.cos(8*((z-edge.z)*edge.cos+(x-edge.x)*edge.sin+edge.at))
-            : (ground?.008:.004)*Math.sin(2.3*x+1.1*z)*Math.cos(.83*x-2*z);
+            : (bare?.008:.004)*Math.sin(2.3*x+1.1*z)*Math.cos(.83*x-2*z);
           compression = Math.max(0,Math.min(def.suspensionTravelM,compression+bump*Math.min(1,speed/6)));
         }
         wheelContacts[id] = { grounded: true, gripScale, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),

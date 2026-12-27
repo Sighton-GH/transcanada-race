@@ -261,7 +261,7 @@ function truck(box: Box, axle: Axle, twin = false) {
 /** The service lanes are missing from some planting masks. Clear only their
  * mapped widths plus the half diagonal of a 4.8 x 1.8 m parked car. The
  * same clearance applies to parked cars, lamp posts, trees and scatter. */
-export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']) {
+export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds'], clearanceM = 2.6) {
   const strips: ((x: number, z: number) => boolean)[] = [];
   for (const [id, points] of Object.entries(LANES)) {
     const first = points[0]!;
@@ -269,7 +269,7 @@ export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']
     if (start.x < bounds.x0 || start.x > bounds.x1 || start.z < bounds.z0 || start.z > bounds.z1) continue;
     const local = points.map(([lat, lon, height]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! }));
 
-    const half = stripHalfWidth(Number(id)) + 2.6;
+    const half = stripHalfWidth(Number(id)) + clearanceM;
     const xs = local.map((p) => p.x),
       zs = local.map((p) => p.z);
     const west = Math.min(...xs) - half,
