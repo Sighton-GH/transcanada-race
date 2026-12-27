@@ -22,6 +22,4 @@ Add cinema:a to skip wreck slow motion. Earlier checkpoint notes are historical.
 
 Shared hooks for other packs are in renderer, world, land-things, road-scenes, instrument-panel, world-streaming-pilot, carriageway and the people script. Keep these when merging. No existing tests were edited. Check tests/pack-legs.test.ts first. It walks the route manifest in both directions. Performance, allocation behaviour, visible clearance and runtime compatibility have not been measured.
 The archive includes all checkpoints, source, original brief, and standalone Colab script.
-Checkpoint 34 adds optional debris records. Check world origin shifts and loading a wreck.
-Checkpoint 35 keeps the interior backing visual so collision openings remain clear.
-Checkpoint 36 checks the swept width of each coupled unit for steering and speed control. Review constrained lanes first.
+Checkpoint 37 reuses rig and fragment transforms. Tests are included for the next session, including pose snapshots, wall and post geometry, and articulated clearance.
