@@ -11,14 +11,17 @@ const {config,legsFile,legName,routeSpec}=await import('./route-input.mjs');
 if(!/^[a-z][a-z0-9_-]*$/i.test(legName)||!routeSpec.legs.length)throw Error('Invalid leg list');
 for(const l of routeSpec.legs)if(!l.routeId||!l.world||!l.servedAt)throw Error('Missing package metadata for '+l.id);
 if(!config.regionEndsKm?.every((n,i,a)=>Number.isFinite(n)&&n>(a[i-1]??0)))throw Error('Expected increasing region boundaries');
+if(config.regions?.length!==config.regionEndsKm.length+1)throw Error('Supply a region for each distance band');
+const {writeRules,registry}=await import('./route-registry.mjs');
 const node=(script,...args)=>[process.execPath,'scripts/'+script+'.mjs',...args];
 const steps=[
   node('race-legs','build',legsFile),
   ['activate'],
   ...(config.roadside??[]).map(path=>node('osm/build-roadside','build',path)),
+  ['roadside'],
   node('surroundings/build-surroundings',...(config.extract?['--extract',config.extract]:[])),
   node('surroundings/fit-land','keep'),
-  node('road-links','build'),node('road-places','build'),
+  node('road-links','build'),['links'],node('road-places','build'),
   node('surroundings/fit-land','build'),
   ['python3','scripts/water/profiles.py'],
   [process.platform==='win32'?'npm.cmd':'npm','run','audit:map']
@@ -29,14 +32,16 @@ mkdirSync(dir,{recursive:true});
 const old=!values.restart&&existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null;
 const start=old?.digest===digest&&old.next<steps.length?old.next:0;
 function activate(){
+  writeRules();
   const symbol=legName.replace(/[^a-zA-Z0-9]+/g,'_').toUpperCase();
   writeFileSync('src/race/generated/active-route.ts',`export {${symbol} as ACTIVE_LEGS} from './${legName}';\n`);
-  writeFileSync('src/world/generated/region-ends.ts',`export const regionEndsKm:readonly number[]=${JSON.stringify(config.regionEndsKm)};\nexport const joinedId=${JSON.stringify(config.routeId??legName)};\n`);
+  writeFileSync('src/world/generated/region-ends.ts',`export const regionEndsKm:readonly number[]=${JSON.stringify(config.regionEndsKm)};\nexport const joinedId=${JSON.stringify(config.routeId??legName)};\nexport const regionNames:readonly string[]=${JSON.stringify(config.regions)};\n`);
 }
 for(let i=start;i<steps.length;i++){
   const [cmd,...args]=steps[i];
   console.log(i+1,steps.length,cmd,...args);
   if(cmd==='activate')activate();
+  else if(cmd==='links'||cmd==='roadside')registry(cmd);
   else execFileSync(cmd,args,{stdio:'inherit',env:process.env});
   writeFileSync(state+'.next',JSON.stringify({digest,next:i+1}));
   renameSync(state+'.next',state);

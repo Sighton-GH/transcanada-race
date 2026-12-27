@@ -1,3 +1,4 @@
+import rules from './active-rules';
 /**
  * Turns mapped roads into the links src/world/road-links.ts draws: every ramp of an interchange,
  * the crossroads its ramps meet, and whatever passes over or under Highway 1.
@@ -38,27 +39,14 @@ const TURN_LANE_M = 160;
 const UNDER_GAP_M = 24;
 const LANE_M = LINK_LANE_M;
 
-/**
- * Stretches where the drawn highway is the road as it was before the present one was built beside it, by route and
- * chainage (race km 169.6 to 170.5 in Hope, 435.1 to 436.3 in Kamloops, 498.6 to 500.7, 550.3 to 551.6 at Salmon Arm,
- * 760.6 to 761.6 and 777.3 to 779.1 west of Golden). Everything keeps its mapped place there, what meets the old road
- * meets the drawn one, and the new line is left out.
- */
-const OLD_LINE: Readonly<Record<string, ReadonlyArray<readonly [number, number]>>> = {
-  'nrn-bc-hope-offline-v1': [[169_600, 170_500]], 'hwy1-cache-creek-kamloops-dev-v1': [[71_000, 72_150]],
-  'hwy1-kamloops-salmon-arm-dev-v1': [[50_200, 52_350], [101_900, 103_200]], 'hwy1-revelstoke-golden-dev-v1': [[102_950, 103_950], [119_650, 121_450]],
-};
+const OLD_LINE:Readonly<Record<string,readonly number[][]>> = rules.historicAlignments;
 const onOldLine = (route: WorldRoute, s: number) => (OLD_LINE[route.id] ?? []).some(([a, b]) => s > a && s < b);
 
 interface P { lat: number; lon: number; h: number; x: number; z: number; s: number; d: number; node: number }
 interface Way { id: number; tags: Readonly<Record<string, string>>; kind: LinkKind; main: boolean; oneway: boolean; lanes: number; layer: number; bridge: boolean; name: string; cls: string; p: P[] }
 // Source way IDs of approaches that finish between the carriageways.
 // Other left branches cross a live carriageway or need more separation.
-const MEDIAN_APPROACHES = new Set([
-  185020536, 381640212, 1577617084, // 156 Street
-  230872991, 230872992, 358211350, 358211351, // 202 Street
-  41230940, 1324481042, // km 146
-]);
+const MEDIAN_APPROACHES=new Set<number>(rules.medianApproaches);
 interface Chain { median?: boolean; id: string; kind: LinkKind; ways: Way[]; p: P[]; oneway: boolean; lanes: number; name: string; bridges: Array<[number, number]>; level: number; leaves?: LinkCarriageway; joins?: LinkCarriageway; startsOn?: string; endsOn?: string; exit?: string; meets?: 'start' | 'end' }
 
 const ROADS = new Set(['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service', 'track']);
@@ -68,8 +56,8 @@ const dist = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.
 const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[s.length >> 1]! : 0; };
 const lengthOf = (p: readonly P[]) => p.reduce((n, q, i) => i ? n + dist(p[i - 1]!, q) : 0, 0);
 
-function isMain(tags: Readonly<Record<string, string>>): boolean {
-  return /^(motorway|trunk|primary)$/.test(tags.highway ?? '') && (tags.ref ?? '').split(/[;,/]/).some(r => /^(TCH |BC |AB )?1$/.test(r.trim()));
+export function isMain(tags: Readonly<Record<string, string>>,refs:readonly string[]=rules.mainRefs,classes:readonly string[]=rules.mainClasses): boolean {
+  return classes.includes(tags.highway ?? '') && (tags.ref ?? '').split(/[;,/]/).some(r => refs.includes(r.trim()));
 }
 function kindOf(tags: Readonly<Record<string, string>>): LinkKind | null {
   const h = tags.highway ?? '';
@@ -100,7 +88,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
   let hint = 0;
   for (const w of input.ways) {
     // Signed Highway 1 connectors through the BC 5 merge carry the main line.
-    const main = isMain(w.tags) || w.id === 402743065 || w.id === 379462010 || w.id === 479260234 || w.id === 479260238, kind = main ? 'road' : kindOf(w.tags);
+    const main = isMain(w.tags) || rules.mainWays.includes(w.id), kind = main ? 'road' : kindOf(w.tags);
     if (!kind || w.points.length < 2) continue;
     const raw = w.points.map(([lat, lon, h], i) => ({ lat, lon, h, node: w.nodes[i] ?? -1, ...flat(route, lat, lon) }));
     const first = coarse(route, raw[0]!); if (first === null) continue; hint = first;
@@ -218,7 +206,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
         // separate structures and must not open a second gap beneath the road.
         // At Rotary Trail West the added parapet stands in the westbound
         // pavement, 0.75 m high at km 555.729. Keep the fill until it fits.
-        const tunnel = c.kind === 'path' && c.ways.some(w => w.tags.tunnel === 'yes' && w.id !== 135469482)
+        const tunnel = c.kind === 'path' && c.ways.some(w => w.tags.tunnel === 'yes' && !rules.excludedTunnels.includes(w.id))
           && !/wildlife/i.test(c.name);
         if ((c.kind === 'road' || c.kind === 'ramp' || tunnel) && (m.bridge || c.level < m.layer) && s > 60 && s < route.length - 60) bridges.push([Math.round(s - half), Math.round(s + half)]); else shut.push(u);
       }
@@ -296,7 +284,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
     const m = mainNodes.get(q.node); if (!m || q.s <= 0 || q.s >= route.length) continue;
     // Highway 5 branches from the eastbound lanes onto the mapped Yellowhead flyover.
     // Cutting it back to a level junction loses the run-up to the first span.
-    if (end === 'start' && c.oneway && c.ways.some(w => w.id === 30574887)) {
+    if (end === 'start' && c.oneway && c.ways.some(w => rules.flyoverStarts.includes(w.id))) {
       c.kind = 'ramp'; c.leaves = 'with'; continue;
     }
     if (!c.oneway) { c.meets = end; continue; }

@@ -238,7 +238,7 @@ function offHighway(line, road) {
  * Stretches of the highway with street lamps: where the map marks it lit, and through the interchanges of
  * the towns and cities (docs/SURROUNDINGS.md), where the map says nothing either way.
  */
-const LIT_AT_INTERCHANGES = new Set(['north-shore', 'metro', 'valley', 'valley-east']);
+const LIT_AT_INTERCHANGES = new Set(config.litRegions??[]);
 function litStretches(extract, road, startM, inBox) {
   const marks = [], add = (a, b) => marks.push([Math.max(0, Math.round(a)), Math.min(Math.round(road.length), Math.round(b))]);
   for (const item of extract.groups.streets) {
@@ -246,7 +246,7 @@ function litStretches(extract, road, startM, inBox) {
     if ((!link && !(main && t.lit === 'yes')) || t.lit === 'no' || !inBox(item)) continue;
     const at = item.outlines[0].map(([a, b]) => road.place(a, b)).map(p => road.nearest(p[0], p[1], link ? 90 : 45)).filter(Boolean).map(n => n.station.s); if (!at.length) continue;
     const from = Math.min(...at), to = Math.max(...at);
-    if (main) { if (at.length > 1) add(from, to); } else if (LIT_AT_INTERCHANGES.has(regionAt(startM + from)) || (startM + from > 433000 && startM + from < 453000)) add(from - 120, to + 120);
+    if (main) { if (at.length > 1) add(from, to); } else if (LIT_AT_INTERCHANGES.has(regionAt(startM + from)) || (config.litIntervalsM??[]).some(([a,b])=>startM+from>a&&startM+from<b)) add(from - 120, to + 120);
   }
   const out = []; for (const [a, b] of marks.sort((p, q) => p[0] - q[0])) { const last = out.at(-1); if (last && a <= last[1] + 150) last[1] = Math.max(last[1], b); else out.push([a, b]); }
   return out.filter(([a, b]) => b - a > 60);

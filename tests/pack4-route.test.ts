@@ -25,3 +25,9 @@ it('retains the original first and last regions',()=>{
  expect(regionAt(0)).toBe('north-shore');
  expect(regionAt(943900)).toBe('rockies');
 });
+import {isMain} from '../scripts/road-links/compile';
+it('selects a different signed highway without inheriting provincial aliases',()=>{
+ expect(isMain({highway:'primary',ref:'FC 42;R9'},['FC 42'])).toBe(true);
+ expect(isMain({highway:'primary',ref:'BC 1'},['FC 42'])).toBe(false);
+ expect(isMain({highway:'motorway',ref:'TCH 1'})).toBe(true);
+});
