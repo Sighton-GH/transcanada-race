@@ -4,7 +4,7 @@ import { HELICOPTER_LIMITS } from '../ai/helicopter';
 import type { Vec3, WheelId, VehicleCosmetics, DamageState, ServiceState } from '../vehicles/types';
 import { getVehicleDefinition } from '../vehicles/definitions';
 import { SUPPORT_TRUCK, validSupportTruck } from '../vehicles/service';
-import type { WorldActorModel } from '../ai/world-actors';
+import { isActorModel, type WorldActorModel } from '../ai/actor-models';
 import type { WeatherState } from './types';
 import { assertJsonValue } from '../storage/save';
 import { clamp } from './random';
@@ -189,7 +189,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.braking !== undefined && typeof vehicle.braking !== 'boolean') throw new Error('Invalid replay brake lights');
     if (vehicle.hurt !== undefined) validateDamage(vehicle.hurt, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
-    if (vehicle.model !== undefined && !['sedan','estate','van','truck','bike','semi','logs','btrain','boat','trailer','plough','police-sedan','police-electric','police-interceptor','police-motorcycle'].includes(vehicle.model)) throw new Error('Invalid replay actor model');
+    if (vehicle.model !== undefined && !isActorModel(vehicle.model)) throw new Error('Invalid replay actor model');
     if ((vehicle.emergencyLights !== undefined && typeof vehicle.emergencyLights !== 'boolean') || (vehicle.lightPhaseS !== undefined && (!Number.isFinite(vehicle.lightPhaseS) || vehicle.lightPhaseS < 0 || vehicle.lightPhaseS > 1))) throw new Error('Invalid replay emergency lights');
     if (vehicle.wheels !== undefined) {
       if (!recordObject(vehicle.wheels)) throw new Error('Invalid replay wheels');

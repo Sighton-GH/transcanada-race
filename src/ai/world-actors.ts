@@ -35,8 +35,8 @@ import type { PoliceView } from './autopilot-pit';
 export type { HelicopterState } from './helicopter';
 /** A driver giving way to a siren does not move over while a faster car is this many seconds from passing. */
 const PASSING_S=5;
-import { models, type Variant } from '../vehicles/traffic-rigs';
-export type WorldActorModel = Variant | 'aid-ambulance'|'aid-fire'|'aid-tow'|'police-van'|'police-swat'|'police-armoured'|'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
+import { MODEL_IDS, type WorldActorModel } from './actor-models';
+export type { WorldActorModel } from './actor-models';
 export interface WorldActorHistory {
   timeS: number; id: string; kind: 'spawn' | 'dispatch' | 'withdrawing' | 'disabled' | 'impact' | 'retired' | 'spawn-blocked' | 'aircraft'; detail: string;
 }
@@ -83,7 +83,6 @@ export interface WorldActorOptions {
   visibleRadiusM?: number; spawnRadiusM?: number; retirementRadiusM?: number;
   terrainHeightAt?: (x: number, z: number) => number | undefined;
 }
-const MODEL_IDS: Record<WorldActorModel, string> = { ...models,'aid-ambulance':'aid-ambulance','aid-fire':'aid-fire','aid-tow':'aid-tow','police-van':'police-van','police-swat':'police-swat','police-armoured':'police-armoured',sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric', 'police-interceptor': 'police-interceptor', 'police-motorcycle': 'police-motorcycle' };
 const MAX_GROUND = 102;
 /** Sideways speed of a civilian's lane change: about three seconds across a 3.6 m lane. */
 const TRAFFIC_LANE_CHANGE_MPS = 1.2;
