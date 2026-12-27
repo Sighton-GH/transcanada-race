@@ -1,4 +1,5 @@
 export const choices = {
+  farms:{default:'now',now:'Stored field bearings',a:'Polygon rows, irrigation rings and forest openings'},
   protection:{default:'now',now:'Existing structure profiles',a:'Capped rails, portal feet, netting and shed deflectors'},
   buildings:{default:'now',now:'Painted openings',a:'Mesh frames and sills',b:'Instanced trim blocks',c:'Relief shading and entrance geometry'},
   streets:{default:'now',now:'Town walks and lamps',a:'Draped crossings and solid furniture'},

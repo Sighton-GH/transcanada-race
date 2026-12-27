@@ -1,3 +1,5 @@
+import {pack4} from '../trials/pack-4';
+import {longAxis,pivot} from './field-layout';
 /**
  * The ground map: what the land beside the highway looks like, painted square by square from the
  * land cells (land-cells.ts) and laid over the drawn ground by the ground's own material
@@ -145,15 +147,19 @@ const cropFor = (region: Region, u: number): Crop => { const list = Object.entri
 export function fieldAt(area: { readonly kind: number; readonly crop: string; readonly bearing: number; readonly seed: number; readonly hectares: number }, region: Region, x: number, z: number): Field {
   const { bearing, seed } = area;
   if (area.kind === LAND.orchard || area.kind === LAND.vineyard || area.kind === LAND.nursery) return { crop: area.kind === LAND.orchard ? 'orchard' : area.kind === LAND.vineyard ? 'vineyard' : 'nursery', bearing, edgeM: 99, id: seed };
-  const known = (CROPS as readonly string[]).includes(area.crop) ? area.crop as Crop : null, grass = area.kind === LAND.pasture;
-  if (area.hectares <= ONE_FIELD_HA) return { crop: known ?? (grass ? 'hay' : cropFor(region, hash(seed, 7))), bearing: hash(seed, 11) < .5 ? bearing : bearing + Math.PI / 2, edgeM: 99, id: seed };
+  const regional=pack4.farms!=='a'||area.crop||area.kind!==LAND.field?null:
+    region==='shuswap'&&hash(seed,17)<.32?'orchard':
+    region==='dry-thompson'?'hay':
+    (region==='valley'||region==='valley-east')&&hash(seed,18)<.41?'blueberry':null;
+  const known = regional??((CROPS as readonly string[]).includes(area.crop) ? area.crop as Crop : null), grass = area.kind === LAND.pasture;
+  if (area.hectares <= ONE_FIELD_HA) return { crop: known ?? (grass ? 'hay' : cropFor(region, hash(seed, 7))), bearing: pack4.farms==='a'||hash(seed, 11) < .5 ? bearing : bearing + Math.PI / 2, edgeM: 99, id: seed };
   const c = Math.cos(bearing), s = Math.sin(bearing), u = x * c + z * s, v = z * c - x * s, U = 400, V = 400;
   const i = Math.floor(u / U), j = Math.floor(v / V), pick = hash(i, j, seed + 3), a = u - i * U, b = v - j * V, cut = .38 + .24 * hash(i, j, seed + 5);
   let k = 0, edge = Math.min(a, U - a, b, V - b);
   if (pick > .18) { const at = V * cut; if (b > at) k = 1; edge = Math.min(edge, Math.abs(b - at)); }
   if (pick > .62) { const at = U * (1 - cut); if (a > at) k += 2; edge = Math.min(edge, Math.abs(a - at)); }
   const id = Math.floor(hash(i * 4 + k, j, seed) * 65536);
-  return { crop: known ?? (grass ? (hash(id, 1) < .3 ? 'cut-hay' : 'hay') : cropFor(region, hash(id, 7))), bearing: k & 1 ? bearing : bearing + Math.PI / 2, edgeM: edge, id };
+  return { crop: known ?? (grass ? (hash(id, 1) < .3 ? 'cut-hay' : 'hay') : cropFor(region, hash(id, 7))), bearing: pack4.farms!=='a'&&k & 1 ? bearing : bearing + Math.PI / 2, edgeM: edge, id };
 }
 
 interface Area { kind: number; crop: string; bearing: number; seed: number; hectares: number; /** Edges as x, z pairs in the frame of the section. */ edges: Float64Array; x0: number; x1: number; z0: number; z1: number }
@@ -170,7 +176,9 @@ export class OpenCell {
         let u = 0, v = 0, px = 0, pz = 0;
         for (let k = 0; k < flat.length; k += 2) { u += flat[k]!; v += flat[k + 1]!; const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (k) edges.push(px, pz, x, z); px = x; pz = z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       }
-      this.areas.push({ kind, crop, bearing: bearing / 100, seed, hectares, edges: Float64Array.from(edges), x0, x1, z0, z1 });
+      const boundary=Float64Array.from(edges);
+      const axis=pack4.farms==='a'?longAxis(boundary,bearing/100):bearing/100;
+      this.areas.push({ kind, crop, bearing: axis, seed, hectares, edges: boundary, x0, x1, z0, z1 });
     }
     const line = (flat: readonly number[], half: number, tone: number): Line => {
       const n = flat.length / 2, x = new Float64Array(n), z = new Float64Array(n); let u = 0, v = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -288,6 +296,10 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       mixTo(rgb, look.between, look.rows ? .42 : .3 * fine);
       if (kind === LAND.pasture) mixTo(rgb, STRAW, dry * (season === 'spring' ? .3 : .7));
       if (region !== 'metro' && region !== 'valley' && region !== 'valley-east' && season === 'winter') mixTo(rgb, [150, 134, 96], .5);
+      if(pack4.farms==='a'&&region==='dry-thompson'&&season!=='winter'){
+        const amount=pivot(x,z,area.x0,area.z0,area.x1,area.z1);
+        mixTo(rgb,season==='autumn'?[164,139,72]:[90,127,54],amount);
+      }
       // Mountain meadows are mapped like pasture, but nobody waters or feeds them.
       if (region === 'selkirk' || region === 'rockies' || region === 'monashee') mixTo(rgb, season === 'winter' ? [140, 126, 90] : season === 'autumn' ? [148, 130, 78] : [112, 118, 70], .65);
       for (let k = 0; k < 3; k++) rgb[k] = rgb[k]! * (.88 + .24 * tone);

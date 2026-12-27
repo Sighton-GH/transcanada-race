@@ -1,3 +1,5 @@
+import {pack4} from '../trials/pack-4';
+import {rowInside,forestGap} from './field-layout';
 import {townAt} from "./town-look";
 import {walk as walkStreet} from "./land-wires";
 import {trials} from "../trials/pack-3";
@@ -181,6 +183,12 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       const wet=use.waterWithin(x,z,24),steep=Math.sqrt(Math.max(0,1-sample.normal.y**2));
       const h=habitat(region,steep,sample.height+anchor.y,wet);
       const grove=trials.slopes==='c'?shelter(x,z,sample.normal.z,wet):trials.slopes==='b'?hash(Math.floor(a/3),Math.floor(b/3),41):.5;
+      if(pack4.farms==='a'){
+        const opening=forestGap(region,x,z,sample.height+anchor.y,steep,wash(x,z));
+        if(opening===1)share=0;
+        if(opening===2){share*=.035;leafy=true;}
+        if(opening===3){share*=.14;leafy=false;}
+      }
       const slide=steep>.35&&wash(x,z)>.2;
       share*=slide?.035:Math.min(1.25,(.45+grove)*(.28+h.cover*1.3));
       if(wet&&kind!==LAND.coniferWood)leafy=hash(a,b,42)<.8;
@@ -310,7 +318,9 @@ function plantRows(input: ScatterInput, cards: CardBuilder, ground: (x: number, 
     for (let v = Math.ceil(j * ROW_CARD_M / every) * every; v < (j + 1) * ROW_CARD_M; v += every) {
       const end = (u: number) => ({ x: u * c - v * s, z: u * s + v * c }), p = end(i * ROW_CARD_M), q = end((i + 1) * ROW_CARD_M);
       if (!same(p.x, p.z) || !same(q.x, q.z)) continue;
+      if(pack4.farms==='a'&&!rowInside(p.x,p.z,q.x,q.z,same))continue;
       const g = ground(p.x, p.z), h = ground(q.x, q.z); if (!g || !h || input.taken(mx, mz)) continue;
+      if(pack4.farms==='a'&&Math.abs(g.height-h.height)>ROW_CARD_M*.24)continue;
       const flip = hash(i, Math.round(v), 31), size = look.heightM * (.9 + .2 * hash(i, Math.round(v), 33));
       // The trees of an orchard stand in their row: what a car runs into, whatever the graphics level draws of the row.
       if (field.crop === 'orchard' && input.close) for (let t = 0; t < ORCHARD_TREES; t++) { const f = (t + .5) / ORCHARD_TREES; input.close.push(p.x + (q.x - p.x) * f, g.height + (h.height - g.height) * f + anchor.y, p.z + (q.z - p.z) * f, size, ORCHARD_TREE + .999 * hash(i * 3 + t, Math.round(v), 119)); }
