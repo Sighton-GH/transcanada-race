@@ -226,6 +226,20 @@ export class GameRenderer {
    if(this.disposed)return
    await prepareActors(this.scene,[def],detail)
   }
+  // Compile one representative layout per animation callback. The material
+  // remains live, so a moving sun and weather still update its uniforms.
+  const seen=new Set<string>()
+  for(const mesh of this.scene.meshes.slice()){
+   const material=mesh.material
+   if(!material||!mesh.subMeshes?.length||!/terrain|verge|lamp|glow|wire|facade|forest|glass|mountain|coastal-earth/i.test(mesh.name+' '+material.name))continue
+   const key=material.uniqueId+'/'+mesh.hasThinInstances+'/'+mesh.receiveShadows+'/'+mesh.getVerticesDataKinds().join(',')
+   if(seen.has(key))continue
+   seen.add(key)
+   await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+   if(this.disposed)return
+   if(mesh.isDisposed()||mesh.material!==material)continue
+   await material.forceCompilationAsync(mesh,{useInstances:mesh.hasThinInstances})
+  }
  })
  private plannedTier=-1
  private desiredDetail=-1
@@ -243,13 +257,15 @@ export class GameRenderer {
   return this.desiredTier===this.autoTier||this.levels.request(this.desiredDetail,true)
  }
  lowDetail=false
- private activeProfile(settings:Settings=this.settings){return atRenderDistance(settings.quality==='Auto'?autoProfile(this.adaptive.tier):profileFor(settings.quality),settings.renderDistanceM);}
+ private activeProfile(settings:Settings=this.settings){
+  const tier=trials.auto==='a'&&this.plannedTier>=0?this.autoTier:this.adaptive.tier
+  return atRenderDistance(settings.quality==='Auto'?autoProfile(tier):profileFor(settings.quality),settings.renderDistanceM);}
  /** How far the land and road are drawn now: the road is loaded ahead to match. */
  get viewDistanceM():number{return this.activeProfile().viewDistance;}
  /** Share of the traffic this graphics level is meant to carry. */
  get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(this.adaptive.tier));}
  /** `driving`: Auto changes its level in the middle of a drive, which must not hold the game up. */
- setQuality(settings:Settings,driving=false){this.settings=settings;const profile=this.activeProfile(settings);this.autoTier=this.adaptive.tier;this.lowDetail=profile.detail<=1;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();
+ setQuality(settings:Settings,driving=false){this.settings=settings;this.autoTier=this.adaptive.tier;const profile=this.activeProfile(settings);this.lowDetail=profile.detail<=1;const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();
   if(driving)this.reshapeCarsLater(profile.detail);else this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);this.roadScenes.setDetail(profile.detail<2?0:profile.detail<4?1:2);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);this.atmosphere.setQuality(profile);this.waterPicture.setQuality(profile.detail,this.atmosphere.farPicture);this.post.setLevel(profile.post,profile.samples,profile.detail);this.applyScale(scale);
@@ -306,7 +322,7 @@ export class GameRenderer {
   this.orbit.lowerRadiusLimit=mode==='watch'?WATCH_CAMERA.lowerRadiusLimitM:2.8;this.fitZoom(mode,0);
   if(mode!=='chase'||this.mode!=='chase')this.chase.reset();
   this.camera.minZ=mode==='cockpit'?NEAR_M.cockpit:NEAR_M.drive;this.orbit.minZ=mode==='menu'||mode==='photo'?NEAR_M.showroom:NEAR_M.orbit;
-  this.look.reset();this.mode=mode;this.applyFov();this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
+  this.post.resetHistory();this.look.reset();this.mode=mode;this.applyFov();this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
  }
  /** Watch mode's orbit angle and pan relative to the car (diagnostics), or null outside watch mode. */
  get watchView(){return this.mode==='watch'?this.watchRig.offsets:null;}
@@ -354,6 +370,15 @@ export class GameRenderer {
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
    try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
    assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
+   if(trials.auto==='a'&&this.mode!=='menu'){
+    const detail=this.activeProfile().detail,verge=this.world.forest.verge
+    const blade=prepareVerge(this.scene,verge,detail),cards=prepareVergeCards(this.scene,verge,detail)
+    const glass=trafficGlassSample(this.scene),releaseFar=prepareFarTerrain(this.scene,this.atmosphere.farTerrain)
+    try{
+     await this.scene.whenReadyAsync(true);assertLive()
+     drawLoadedMaterials(this.scene.meshes,()=>this.drawFrame())
+    }finally{releaseFar();blade?.dispose();cards?.dispose();glass?.dispose()}
+   }
    if(this.mode!=='menu'&&this.player.mirrorSurfaces?.length){
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
     const profile=this.activeProfile();
