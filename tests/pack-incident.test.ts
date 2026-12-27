@@ -13,3 +13,8 @@ it('reserves fire service for serious damage',()=>{
 it('loads aid without assigning police powers',()=>{
  for(const model of responders.slice(1))expect(getVehicleDefinition(model).emergencyRole).toBeUndefined();
 });
+import {cableForce} from '../src/ai/incident';
+it('limits cable tension and releases slack',()=>{
+ expect(cableForce(5,7,0,1000)).toBe(0);
+ expect(cableForce(20,7,0,22000)).toBe(65000);
+});
