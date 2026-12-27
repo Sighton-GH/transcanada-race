@@ -149,7 +149,7 @@ export class TileWorkshopHost {
     const surfaces = capture.surfaces.map(surface => structuredClone(surface));
     const grid=light==='b'?new SkyGrid():undefined
     if(grid)for(const surface of surfaces){
-      if(/^(terrain|road|structure|building|roof|bridge|wall)/.test(surface.kind))grid.include(surface.mesh.positions,surface.anchor)
+      if(/^(terrain|road|structure|building|roof|bridge|wall)/.test(surface.kind))grid.surface(surface.mesh.positions,surface.mesh.indices,surface.anchor)
     }
     for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface,light,trees,grid);
     if(split) for(const surface of surfaces) if(surface.solid){
