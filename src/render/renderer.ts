@@ -1,3 +1,5 @@
+import {prepareVerge} from './prepare-verge';
+import {prepareFarTerrain} from './prepare-far-terrain';
 import {Effect} from '@babylonjs/core/Materials/effect';
 import {trafficGlassSample} from './prepare-glass';
 import {drawLoadedMaterials} from './prepare-passes';
@@ -275,6 +277,8 @@ export class GameRenderer {
     const profile=this.activeProfile();
     if(this.preparedPasses.get(mirrors)!==profile.detail){
      const glass=trafficGlassSample(this.scene);
+     const verge=prepareVerge(this.scene,this.world.forest.verge,profile.detail);
+     const releaseTerrain=prepareFarTerrain(this.scene,this.atmosphere.farTerrain);
      try{
       this.drawCockpitPasses(mirrors,profile.mirrorSize);
       await this.scene.whenReadyAsync(true);assertLive();
@@ -282,7 +286,7 @@ export class GameRenderer {
        this.drawCockpitPasses(mirrors,profile.mirrorSize);
        this.preparedPasses.set(mirrors,profile.detail);
       }
-     }finally{glass?.dispose();}
+     }finally{releaseTerrain();verge?.dispose();glass?.dispose();}
     }
    }
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
