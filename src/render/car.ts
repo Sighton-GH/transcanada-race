@@ -141,7 +141,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  let panelLights:CarLights=LIGHTS_BY_DAY;
  const updateScreen=(state:VehicleState)=>{if(!screen)return;const speed=Math.round(Math.abs(state.speedMps)*3.6),rpm=Math.round(state.engineRpm/25)*25,energy=def.propulsion==='electric'?Math.round(state.batteryKwh/def.batteryCapacityKwh*100):Math.round(state.fuelL/def.fuelCapacityL*100),nitro=Math.round(state.nitro),temperature=Math.round(state.temperatureC??20),
   gear=state.speedMps<-.5?'R':state.gear===0?'N':String(state.gear),warning=panelWarning(state,energy),
-  {clock='--:--',left,right}=panelLights,key=[speed,rpm,gear,energy,nitro,temperature,clock,warning,left,right].join(':')+(zones.dents?.join(',')??'');if(key===lastScreenKey)return;if(state.elapsedS>lastScreenS&&state.elapsedS-lastScreenS<(indoors?1/15:SCREEN_FROM_OUTSIDE_S))return;lastScreenKey=key;lastScreenS=state.elapsedS;
+  {clock='--:--',left,right}=panelLights,key=[speed,rpm,gear,energy,nitro,temperature,clock,warning,left,right].join(':');if(key===lastScreenKey)return;if(state.elapsedS>lastScreenS&&state.elapsedS-lastScreenS<(indoors?1/15:SCREEN_FROM_OUTSIDE_S))return;lastScreenKey=key;lastScreenS=state.elapsedS;
   drawPanel(screen,def,design.accent,speed,gear,rpm,energy,nitro,temperature,clock,warning,left,right);
  };
  // Damage shape (damage-shape.ts): directional crumple, side dents, torn bumpers, bent wheels.
