@@ -43,6 +43,7 @@ float darkFrames=codes.y<7.&&codes.z>178.?.34:1.;part.rgb*=mix(darkFrames,1.,gla
 vec3 wall=clad.rgb*mix(vec3(.9),vFacadeTint.rgb,clad.a)*(1.+grime*.34);
 facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*vFacadeTint.a;
 // Weathered walls and gravel roofs send back half the light, not nearly all of it.
+if(!(dot(facadeAlbedo,facadeAlbedo)>.0001)){facadeAlbedo=max(vFacadeTint.rgb,vec3(.22))*.45;}
 facadeAlbedo*=1.-.36*smoothstep(.28,.75,dot(facadeAlbedo,vec3(.33)));
 float snow=facadeState.z*smoothstep(.35,.7,vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3(.9,.92,.95),snow*.92);
 facadeGlass=glass*(1.-snow);
@@ -66,6 +67,7 @@ let cover=min(1.,part.a*1.99);let glass=clamp(part.a*2.-1.,0.,1.);
 let darkFrames=select(1.,.34,codes.y<7.&&codes.z>178.);part=vec4f(part.rgb*mix(darkFrames,1.,glass),part.a);
 let wall=clad.rgb*mix(vec3f(.9),wallTint.rgb,clad.a)*(1.+grime*.34);
 facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*wallTint.a;
+if(!(dot(facadeAlbedo,facadeAlbedo)>.0001)){facadeAlbedo=max(wallTint.rgb,vec3f(.22))*.45;}
 facadeAlbedo=facadeAlbedo*(1.-.36*smoothstep(.28,.75,dot(facadeAlbedo,vec3f(.33))));
 let snow=uniforms.facadeState.z*smoothstep(.35,.7,fragmentInputs.vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3f(.9,.92,.95),snow*.92);
 facadeGlass=glass*(1.-snow);
@@ -141,6 +143,24 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
 /** Distance from the camera to a cell's centre beyond which its small parts are not drawn. */
 export const FACADE_DETAIL_RANGES_M: readonly number[] = [0, 420, 700, 1000, 1400, 2000];
 
+/** A corrupt normal must be rebuilt before normalization in either lighting path.
+ * FacadeWriter uses clockwise front faces, so reverse the geometric cross product. */
+export function recoverFacadeNormals({normals:n,positions:p,indices:ix}:Pick<FacadeMesh,'positions'|'normals'|'indices'>){
+ for(let k=0;k<ix.length;k+=3){
+  const a=ix[k],b=ix[k+1],c=ix[k+2]
+  if((n[a*4]||n[a*4+1]||n[a*4+2])&&(n[b*4]||n[b*4+1]||n[b*4+2])&&(n[c*4]||n[c*4+1]||n[c*4+2]))continue
+  const i=a*3,j=b*3,h=c*3
+  const x=p[j]-p[i],y=p[j+1]-p[i+1],z=p[j+2]-p[i+2]
+  const u=p[h]-p[i],v=p[h+1]-p[i+1],w=p[h+2]-p[i+2]
+  const nx=v*z-w*y,ny=w*x-u*z,nz=u*y-v*x,length=Math.hypot(nx,ny,nz)
+  if(!Number.isFinite(length)||length<1e-9)continue
+  for(let t=k;t<k+3;t++){
+   const offset=ix[t]*4
+   if(n[offset]||n[offset+1]||n[offset+2])continue
+   n[offset]=Math.round(nx*127/length);n[offset+1]=Math.round(ny*127/length);n[offset+2]=Math.round(nz*127/length)
+  }
+ }
+}
 export function guardFacade(normals:Int8Array,tints:Uint8Array,codes?:Uint8Array){
   for(let i=0;i<normals.length;i+=4){
     if(codes){
@@ -154,6 +174,7 @@ export function guardFacade(normals:Int8Array,tints:Uint8Array,codes?:Uint8Array
     if(!(normals[i]||normals[i+1]||normals[i+2])) normals[i+1]=127
     if(!(tints[i]||tints[i+1]||tints[i+2]))tints[i]=tints[i+1]=tints[i+2]=155
     if(!tints[i+3])tints[i+3]=180
+    else if(tints[i+3]<32)tints[i+3]=32
   }
 }
 /** Uploads one cell's buffers as they are. */
@@ -170,6 +191,7 @@ export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
 
 const pendingFacades=new WeakMap<FacadeMesh,Mesh>()
 function* uploadFacade(mesh:Mesh,part:FacadeMesh){
+  recoverFacadeNormals(part)
   guardFacade(part.normals,part.tints,part.codes)
   const engine=mesh.getScene().getEngine()
   yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
