@@ -51,3 +51,6 @@ it('repairs blank facade attributes',()=>{
 import {pinchPixels} from '../src/render/driving-touches'
 it('spreading fingers zooms in',()=>expect(pinchPixels(50,80)).toBeLessThan(0))
 it('ignores crossing fingers',()=>expect(pinchPixels(2,0)).toBe(0))
+import {packedUrl} from '../src/render/packed-texture'
+it('avoids probing missing art',()=>expect(packedUrl('x.jpg',[])).toBe('x.jpg'))
+it('uses a published sidecar',()=>expect(packedUrl('x.jpg',['x.jpg'])).toBe('x.jpg.ktx2'))
