@@ -208,6 +208,12 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   };
   const brakeAcceleration = Math.max(1.1, GRAVITY * grip * (plan.brakeGripFraction ?? .36));
   let target = Math.max(0, Math.min(plan.targetSpeedMps, plan.topSpeedMps ?? def.stockTopSpeedMps));
+  // Wheel power against rolling and climbing resistance. Use the same cap on
+  // coasting trucks and physical ones. A downhill never raises the speed limit.
+  if (def.id === 'traffic-truck') {
+    const grade = Math.max(0, direction * (here.grade + next.grade) / 2);
+    target = Math.min(target, .82 * def.peakPowerW / (def.massKg * 9.81 * (.014 + grade)));
+  }
   let maxCurvature = Math.abs(pursuitCurvature);
   // Preview curvature over the actual stopping distance; a bend beyond the steering lookahead still requires braking.
   const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, Math.max(45, plan.previewMaxM ?? 220));

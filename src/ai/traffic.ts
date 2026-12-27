@@ -93,7 +93,10 @@ function validateEnvironment(environment: TrafficEnvironment): void {
  * Desired speeds: cars mostly a little over the posted limit (96-112%, as free-flowing highway traffic runs), vans
  * near it, trucks at 90-98% of the limit and never over 105 km/h (heavy trucks in BC are commonly governed near there).
  */
-const MIX = [.42, .26, .12, .2] as const;
+// Engineering estimates. Keep the original daytime split outside mountain legs.
+export function freightShare({region, hour = 12}: Pick<TrafficEnvironment,'region'|'hour'>): number {
+  return .2 + (/mountains/i.test(region ?? '') ? .1 : 0) + (hour >= 22 || hour < 6 ? .12 : 0);
+}
 const TRUCK_MAX_MPS = 105 / 3.6;
 export function desiredTrafficSpeedMps(kind: TrafficAgent['kind'], limitMps: number, r: number): number {
   if (kind === 'truck') return Math.min(limitMps, TRUCK_MAX_MPS) * (.9 + r * .08);
@@ -104,8 +107,8 @@ export function desiredTrafficSpeedMps(kind: TrafficAgent['kind'], limitMps: num
 export const TRAFFIC_OVER_LIMIT = 1.15;
 export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progressM: number, environment: TrafficEnvironment): TrafficAgent | null {
   if (state.agents.length >= state.maxAgents || progressM < 0 || progressM > environment.availableLengthM || !Number.isFinite(progressM)) return null;
-  let pick = random(state), index = 0;
-  while (index < MIX.length - 1 && pick >= MIX[index]!) { pick -= MIX[index]!; index++; }
+  const pick = random(state), light = 1 - freightShare(environment);
+  const index = pick < light * .525 ? 0 : pick < light * .85 ? 1 : pick < light ? 2 : 3;
   const template = CLASSES[index]!;
   // Trucks and vans keep right: on a carriageway of several lanes they enter in its slow (right) lane.
   if (template.kind === 'truck' || template.kind === 'van') {

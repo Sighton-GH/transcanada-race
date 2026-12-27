@@ -143,6 +143,7 @@ export class WorldActorManager {
   private readonly coasters=new Map<string,Coaster>();
   private readonly laneDrift = new Map<string, number>();
   private readonly nextLaneDecisionS = new Map<string, number>();
+  private readonly proposedLane = new Map<string, number>();
   private readonly signalling = new Map<string, { side: 'left' | 'right'; untilS: number }>();
   nearbyPursuers = 0;
   /** The helicopter has the player in view: units then know where the player is, are sent sooner and work together ahead. */
@@ -613,6 +614,10 @@ export class WorldActorManager {
   private laneChoice(actor:WorldGroundActor,lane:TrafficLane,metadata:RouteMetadata,snapshot:readonly RouteFollowerObstacle[],elapsedS:number):TrafficLane{
     if((this.nextLaneDecisionS.get(actor.id)??0)>elapsedS)return lane;
     this.nextLaneDecisionS.set(actor.id,elapsedS+1);
+    // A proposal expires at the next look. Recheck both gaps before committing.
+    const proposed=this.proposedLane.get(actor.id);
+    this.proposedLane.delete(actor.id);
+    if(proposed!==undefined)this.signalling.delete(actor.id);
     // Coming up to a closed lane nobody changes lanes to pass, or back into the lane that ends.
     if(metadata.laneClosures?.covers(actor.progressM,1000))return this.laneAtOffset(actor,lane,metadata);
     const peers=this.lanes(metadata).filter(item=>item.direction===lane.direction&&item.carriageway===lane.carriageway).sort((a,b)=>a.id-b.id);
@@ -631,7 +636,12 @@ export class WorldActorManager {
       const gap=(other.progressM-actor.progressM)*direction;
       return gap>=0?gap>20+speed*.9+Math.max(0,speed-other.speedMps)*2.5:-gap>10+other.speedMps*.8+Math.max(0,other.speedMps-speed)*3;
     });
-    const change=(next:TrafficLane,side:'left'|'right',holdS:number)=>{this.nextLaneDecisionS.set(actor.id,elapsedS+holdS);this.signalling.set(actor.id,{side,untilS:elapsedS+3.5});return next;};
+    const change=(next:TrafficLane,side:'left'|'right',holdS:number)=>{
+      this.signalling.set(actor.id,{side,untilS:elapsedS+3.5});
+      if(proposed!==next.id){this.proposedLane.set(actor.id,next.id);return lane;}
+      this.nextLaneDecisionS.set(actor.id,elapsedS+holdS);
+      return next;
+    };
     const own=lead(offsetOf(lane));
     if(left&&own&&own.gapM<25+speed*2.5&&own.speedMps<wanted-2.5&&clear(offsetOf(left))){
       const there=lead(offsetOf(left));
@@ -908,7 +918,7 @@ export class WorldActorManager {
   private retire(state:WorldActorsState,actor:WorldGroundActor,detail='Actor departed outside the visible area; no visible vehicle was relocated.'):void {
     const preserved=this.coordinator.unregisterActor(actor.id);if(preserved)actor.vehicle=preserved;
     record(state,actor,'retired',detail);state.retired++;
-    state.ground=state.ground.filter(other=>other.id!==actor.id);this.registered.delete(actor.id);this.coasters.delete(actor.id);this.managedTrafficIds.delete(actor.id);this.visible.delete(actor.id);this.laneDrift.delete(actor.id);this.merging.delete(actor.id);this.nextLaneDecisionS.delete(actor.id);this.signalling.delete(actor.id);this.laneGoals.delete(actor.id);
+    state.ground=state.ground.filter(other=>other.id!==actor.id);this.registered.delete(actor.id);this.coasters.delete(actor.id);this.managedTrafficIds.delete(actor.id);this.visible.delete(actor.id);this.laneDrift.delete(actor.id);this.proposedLane.delete(actor.id);this.merging.delete(actor.id);this.nextLaneDecisionS.delete(actor.id);this.signalling.delete(actor.id);this.laneGoals.delete(actor.id);
   }
   synchronize(campaign:CampaignState):void {
     const state=this.attach(campaign);this.coordinator.synchronize(campaign.rivals);
@@ -922,7 +932,7 @@ export class WorldActorManager {
     for(const actor of this.registered.values()){const state=this.coordinator.unregisterActor(actor.id);if(state)actor.vehicle=state;}
     this.speedNotice=null;this.registered.clear();this.coasters.clear();this.previousProgress.clear();this.visible.clear();this.managedTrafficIds.clear();this.scene.helicopter=null;this.campaign=null;this.preparedAt=null;this.nearbyPursuers=0;this.airGuidance=false;this.observedRaceIncident=false;this.failingToStop=false;this.seenByPolice=false;this.witness='none';this.publicWitness=false;this.sight.clear();this.laneGoals.clear();this.groundCells.clear();this.lastLookAt=-1;
     // Kept by actor id and drive time: both start again, so an old decision would hold a car in its lane for hours.
-    this.laneDrift.clear();this.nextLaneDecisionS.clear();this.signalling.clear();
+    this.laneDrift.clear();this.nextLaneDecisionS.clear();this.signalling.clear();this.proposedLane.clear();
     this.merging.clear();this.nextTurnsS=-1;
   }
   /** What a driver on the road can tell about the police: the cars on the corner map, the helicopter and the wanted level. */
