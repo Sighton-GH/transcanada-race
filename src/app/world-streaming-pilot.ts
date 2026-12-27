@@ -57,7 +57,7 @@ import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
 
-type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'planStreamedRoadMarkings' | 'prepareStreamedRoadMarkings' | 'stageStreamedSurface' | 'uploadParts'>>;
+type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'planStreamedRoadMarkings' | 'prepareStreamedRoadMarkings' | 'stageStreamedSurface' | 'stagePrepared' | 'uploadParts'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
 const PREPARATION_SLICE_MS = trials.upload==='a'?1.35:20;
@@ -816,7 +816,9 @@ export class WorldStreamingPilot {
               startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
               const release=trials.upload==='a'&&(lease.mesh.prepared||lease.mesh.facades?.length)?await target.uploadParts?.(lease.mesh,lease.kind,pace):undefined
               let visual:ReturnType<NonNullable<PilotRenderer['stageStreamedSurface']>>
-              try{visual = target.stageStreamedSurface(tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor, lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined)
+              try{
+                const args:Parameters<GameRenderer['installStreamedSurface']>=[tile.id,lease.kind,lease.mesh,lease.uvs,lease.anchor,lease.kind==='rail'?railPartitions:undefined,lease.kind==='road'?roadMarkings:undefined]
+                visual=trials.upload==='a'&&target.stagePrepared?await target.stagePrepared(pace,...args):target.stageStreamedSurface(...args)
               }finally{release?.()}
               startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
               entry.show = visual.show; lease.visualDispose = visual.dispose;

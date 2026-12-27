@@ -201,6 +201,21 @@ export class GameRenderer {
  uploadParts(mesh:SurfaceMesh,kind:string,pace:()=>Promise<void>){
   return uploadPartitions(this.scene,mesh,kind,pace)
  }
+ async stagePrepared(pace:()=>Promise<void>,...surface:Parameters<GameRenderer['installStreamedSurface']>){
+  const start=this.scene.meshes.length
+  const staged=this.stageStreamedSurface(...surface)
+  try{
+   // Capture just this installation before yielding to any other scene work.
+   const meshes=this.scene.meshes.slice(start)
+   for(const mesh of meshes){
+    if(!mesh.material||!mesh.subMeshes?.length||mesh.isDisposed())continue
+    mesh.isReady(true)
+    await pace()
+    if(this.disposed)throw new Error('Graphics changed during tile preparation')
+   }
+   return staged
+  }catch(error){staged.dispose();throw error}
+ }
  stageStreamedSurface(...surface:Parameters<GameRenderer['installStreamedSurface']>):{show():void;dispose():void}{
   const previousLength=this.world.roadMeshes.length,staged=this.world.stageStreamedSurface(...surface);
   return surface[1]==='road'?{show:staged.show,dispose:this.withoutRoadShadows(previousLength,staged.dispose)}:staged;
