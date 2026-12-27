@@ -79,11 +79,19 @@ export function checkTile(route: WorldRoute, tile: DrawnTile, beside: readonly D
     if (area < WALL_M2 || Math.max(...ys) - Math.min(...ys) < WALL_HIGH_M) continue;
     // The wall's foot is under its middle, by the way up of its land.
     const middleY = (ys[0]! + ys[1]! + ys[2]!) / 3, wallX = (p[0][0] + p[1][0] + p[2][0]) / 3 - part.normals[first * 4]! / 127 * .06, wallZ = (p[0][2] + p[1][2] + p[2][2]) / 3 - part.normals[first * 4 + 2]! / 127 * .06, under = terrain.sampleHeight(wallX, wallZ) ?? middleY, x = wallX + (under - middleY) * up.x / up.y, z = wallZ + (under - middleY) * up.z / up.y, floor = terrain.sampleHeight(x, z);
-    // One that hangs over the ground, such as a bridge beam, has to be solid itself somewhere at the height of a car's body.
     // Gables, arms and lamp heads are over a car's roof.
     if (floor === undefined || Math.min(...ys) > floor + 2 || Math.max(...ys) < floor + .6) continue; out.walls++;
-    const low = Math.min(...ys), top = Math.min(Math.max(...ys), Math.max(floor + CAR_HIGH_M, low + .4)), heights = low > floor + .5 ? Array.from({ length: Math.max(1, Math.ceil((top - low - .1) / .2)) }, (_, k) => low + .1 + k * .2) : [floor + .6];
-    if (!heights.some(at => stops(wallX + (at - middleY) * up.x / up.y + anchor.x, wallZ + (at - middleY) * up.z / up.y + anchor.z, at + anchor.y, WALL_ROOM_M))) fault(out.passable, 'wall', x + anchor.x, z + anchor.z);
+    if (stops(x + anchor.x, z + anchor.z, floor + anchor.y + .6, WALL_ROOM_M)) continue;
+    // That place can lie off the face itself: under a beam that hangs over the ground, or over a bank that hides its foot. Then the face has to
+    // be solid all over, at the height of a car's body above the ground below each point, or along its lower edge if it starts higher.
+    // A face of which nothing stands 30 cm clear of the ground is buried.
+    const face: { x: number; y: number; z: number; up: number }[] = [], n = Math.min(24, Math.max(6, Math.ceil(Math.sqrt(area) * 2)));
+    for (let a = 0; a <= n; a++) for (let b = 0; b <= n - a; b++) {
+      const at = (k: 0 | 1 | 2) => (p[0][k] * a + p[1][k] * b + p[2][k] * (n - a - b)) / n - (k === 1 ? 0 : part.normals[first * 4 + k]! / 127 * .06), q = { x: at(0), y: at(1), z: at(2) };
+      face.push({ ...q, up: q.y - (terrain.sampleHeight(q.x, q.z) ?? floor) });
+    }
+    const lowest = Math.min(...face.map(q => Math.max(.3, q.up))), body = face.filter(q => q.up >= .3 && q.up <= Math.max(CAR_HIGH_M, lowest + .4));
+    if (!body.every(q => stops(q.x + anchor.x, q.z + anchor.z, q.y + anchor.y, WALL_ROOM_M))) fault(out.passable, 'wall', x + anchor.x, z + anchor.z);
   }
   // ---- What is solid stands off the pavement of this tile and of those beside it. A post may stand on the gravel beside it.
   const paved = (what: string, x: number, y: number, z: number, up: number) => { for (const { kind, at, sampler } of pavement) if ((kind === 'road' || what !== 'post') && sampler.sample(x - at.x, z - at.z, y - 1 - at.y, y + up - at.y)) { fault(out.onPavement, `${what} on ${kind}`, x, z); return; } };
