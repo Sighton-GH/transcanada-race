@@ -44,7 +44,7 @@ export function forestWork(input:ThingsInput,out:ThingBuilder){
     const y=hit.height,h=gap===2?.26+f*.29:2+7*f;
     out.begin(X,Z,true,true);
     out.solid(X,y,Z,0,.17,h);
-    out.drum(X,y,Z,.17,h,gap===2?[92,71,49]:[49,43,39],gap===2?[166,141,94]:[62,57,53],0,6,.36);
+    out.drum(X,y,Z,.17,h,gap===2?[92,71,49]:[49,43,39],gap===2?[166,141,94]:[62,57,53],0,6,-.36);
     if(gap===3)out.line({x:X,y:y+h*.6,z:Z},{x:X+.65,y:y+h*.74,z:Z-.3},.045,[56,46,40]);
   }
 }

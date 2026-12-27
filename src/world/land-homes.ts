@@ -1,3 +1,5 @@
+import {pack4} from '../trials/pack-4';
+import {LAND} from './land-classes';
 import type { Region } from './land-classes';
 import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
 
@@ -204,6 +206,48 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
             );
         }
       }
+    }
+  }
+}
+
+/** Only the rear of isolated homes. Reject the entire shed if a single
+ * corner falls into a neighbouring footprint or off the buildable pad. */
+export function rearYards(input:ThingsInput,out:ThingBuilder){
+  if(pack4.buildings==='now')return;
+  for(const b of input.buildings??[]){
+    const q=b.shape,f=b.facing;
+    if(!q||!f||b.kind!=='house'||q.fill<.9||input.beyondVerge(q.cx,q.cz)>95)continue;
+    const {ux,uz,cx,cz,halfWidthM:w,halfLengthM:l}=q;
+    const toward=ux*f.z-uz*f.x;
+    if(Math.abs(toward)<.72||l<4)continue;
+    const sign=-Math.sign(toward);
+    const spot=(a:number,d:number)=>{
+      const x=cx+ux*a-uz*(w+d)*sign,z=cz+uz*a+ux*(w+d)*sign;
+      const land=input.use.at(x,z);
+      if(land!==LAND.residential&&land!==LAND.lawn&&land!==LAND.farmyard)return;
+      if(input.built(x,z)||input.use.waterWithin(x,z,2)||!input.clearing(x,z,0,2))return;
+      const X=x-input.anchor.x,Z=z-input.anchor.z,y=input.sampler.sampleHeight(X,Z);
+      if(y!==undefined)return {x:X,y,z:Z};
+    };
+    const angle=Math.atan2(uz,ux),timber:Rgb=[123,97,73];
+    const shed=spot(l-2,5.5);
+    if(shed&&[-1.6,1.6].every(a=>[-1.3,1.3].every(d=>{
+      const hit=spot(l-2+a,5.5+d);
+      return hit&&Math.abs(hit.y-shed.y)<.28;
+    }))){
+      out.begin(shed.x,shed.z,true,true);
+      out.solid(shed.x,shed.y,shed.z,1.5,1.15,2.5,.45,angle);
+      out.box(shed.x,shed.y,shed.z,3,2.3,2.05,angle,timber,[78,79,76],0,0,.55,.45,.18);
+    }
+    for(let a=-l+.2;a+2<l;a+=2){
+      const p=spot(a,8),r=spot(a+2,8);
+      if(!p||!r||Math.abs(p.y-r.y)>.35)continue;
+      out.begin(p.x,p.z,true,true);
+      const done=out.post(undefined,true);
+      out.solid(p.x+ux,p.y,p.z+uz,1,.065,1.2,.45,angle);
+      out.box(p.x+ux,p.y,p.z+uz,1.98,.095,1.13,angle,timber,timber,0,0,0,.42);
+      out.box(p.x,p.y,p.z,.13,.14,1.24,angle,timber,timber,0,0,0,.4);
+      done();
     }
   }
 }

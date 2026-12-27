@@ -1,3 +1,4 @@
+import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
 import {pack4} from '../trials/pack-4';
 import {crossDistance,curbHeight,pedestrianDetails,aprons} from './street-detail';
@@ -342,6 +343,7 @@ export function buildThings(input: ThingsInput): LandThings {
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
   frontage(input, out);
+  rearYards(input,out);
   const crossings:number[]=[],cycles:number[]=[],walks=walkways(input,crossings,cycles);
   townWalks(input,out,ground,walks,crossings);
   if(pack4.streets==='a'){pedestrianDetails(input,out,walks,crossings);aprons(input,out);}
