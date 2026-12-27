@@ -1,5 +1,7 @@
 import { carriagewayLayout, oppositeCarriageway } from './carriageway';
 import { levelAcross } from './race-vertical';
+import { medianProfile } from './medians';
+import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
 import { westboundAt, westboundProfile } from './westbound';
 import type { WorldGroundActor } from '../ai/world-actors';
 import { alignments } from './generated/alignments';
@@ -22,6 +24,11 @@ export function oldRoad(route: WorldRoute, source: WorldRoute) {
     previous.set(source, old);
   }
   return old;
+}
+
+/** The other direction as those versions mirrored it across the median: wide open grass on parts of the way to Hope, a barrier elsewhere. */
+function mirrored(routeId: string, s: number, width: number) {
+  return oppositeCarriageway(width, routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, s).gapM : undefined);
 }
 
 function move(
@@ -48,8 +55,8 @@ function move(
   let b = route.sample(section.offsetM + s);
   // Saved actors have a direction. Replays have only a pose, so use the old
   // median to identify the oncoming cars. Preserve lean and distance off lane.
-  if (west && traffic && (traffic === 'replay' ? projected.lateral < oppositeCarriageway(a.width).pavedInnerM : traffic.direction < 0)) {
-    const before = oppositeCarriageway(a.width), after = oppositeCarriageway(west.width);
+  if (west && traffic && (traffic === 'replay' ? projected.lateral < mirrored(section.route.id, s, a.width).pavedInnerM : traffic.direction < 0)) {
+    const before = mirrored(section.route.id, s, a.width), after = oppositeCarriageway(west.width);
     const lane = before.centreM - carriagewayLayout(a.width).laneCentresM[0]!;
     const slow = carriagewayLayout(west.width).laneCentresM[0]!;
     a.x += Math.cos(a.heading) * lane;
@@ -83,6 +90,7 @@ export function migrateCanyonSave(route: WorldRoute, save: GameSnapshot<VehicleS
   for (const item of [save, save.recovery]) {
     if (!item || item.canyonVersion === 2) continue;
     move(route, item.campaign.progressM, item.vehicle.position, item.vehicle, true, item.canyonVersion);
+    for (const rival of item.campaign.rivals) move(route, rival.progressM, rival.vehicle.position, rival.vehicle, false, item.canyonVersion);
     for (const actor of item.campaign.worldActors?.ground ?? []) {
       move(route, actor.progressM, actor.vehicle.position, actor.vehicle, false, item.canyonVersion, actor);
     }
