@@ -806,6 +806,19 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (!d.bridges.some(([a, b]) => u > a - 1 && u < b + 1) && Math.abs(solved.y[k]! - ground[k]!) > .15) open.push({ from: u, to: u, min: ground[k]! - .15, max: ground[k]! + .05 });
     }
     if (open.length) { const down = solveHeights(d.us, ground, [...rules, ...beside, ...reachable, ...open], MAX_GRADE[kind]); if (down.grade <= Math.max(OPEN_GRADE, solved.grade * 1.05)) { solved = down; rules.push(...open); } }
+    // A loop whose end lies against its own side is one surface there, at whichever height keeps it gentlest.
+    if (kind === 'road') for (const from of [0, d.us.length - 1]) {
+      const pairs: Array<readonly [number, number]> = [];
+      for (let k = from, step = from ? -1 : 1; k >= 0 && k < d.rows.length && Math.abs(d.us[k]! - d.us[from]!) < 60; k += step) {
+        const row = d.rows[k]!; let best = -1, near = Infinity;
+        d.rows.forEach((r, j) => { const m = flatM(r.x - row.x, r.z - row.z); if (Math.abs(d.us[j]! - d.us[k]!) > 60 && m < near && m < (row.right - row.left + r.right - r.left) / 2 + .3) { near = m; best = j; } });
+        if (best < 0) break; pairs.push([k, best]);
+      }
+      if (!pairs.some(([k, j]) => Math.abs(solved.y[k]! - solved.y[j]!) > .1) || pairs.some(([k, j]) => Math.abs(solved.y[k]! - solved.y[j]!) > 4)) continue;
+      const tries = [0, .25, .5, .75, 1].map(t => { const level = pairs.flatMap(([k, j]): HeightRule[] => { const y = solved.y[k]! + (solved.y[j]! - solved.y[k]!) * t; return [k, j].map(i => ({ from: d.us[i]!, to: d.us[i]!, min: y - .02, max: y + .02 })); }); return { level, made: solveHeights(d.us, ground, [...rules, ...beside, ...reachable, ...level], MAX_GRADE[kind]) }; });
+      const best = tries.reduce((a, b) => b.made.grade < a.made.grade ? b : a);
+      if (best.made.grade <= Math.max(OPEN_GRADE, solved.grade * 1.05)) { solved = best.made; rules.push(...best.level); }
+    }
     // The outside of a skew ramp can hang over a lower street without
     // its centreline crossing that street. Give its slab the same clearance
     // as a mapped bridge, provided the approaches still fit.

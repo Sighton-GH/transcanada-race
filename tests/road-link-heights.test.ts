@@ -58,6 +58,20 @@ describe('heights of every mapped link', () => {
     expect(sharp).toEqual([]);
   }, 120_000);
 
+  it('brings a loop round to its own start at one height', async () => {
+    const steps: string[] = []; let loops = 0;
+    await everyLink((_route, link, offsetM) => {
+      if (link.spec.kind !== 'road') return; const { rows } = link;
+      for (const end of [0, rows.length - 1]) {
+        const a = rows[end]!, on = rows.filter(r => Math.abs(r.u - a.u) > 60 && Math.hypot(r.x - a.x, r.z - a.z) < a.right - a.left).sort((p, q) => Math.hypot(p.x - a.x, p.z - a.z) - Math.hypot(q.x - a.x, q.z - a.z))[0];
+        if (!on || Math.abs(on.y - a.y) > 4) continue; loops++; // Farther apart than that it passes over itself.
+        if (Math.abs(on.y - a.y) > .3) steps.push(`${link.spec.id} at ${(a.s + offsetM).toFixed(0)}: ${(on.y - a.y).toFixed(2)}`);
+      }
+    });
+    // Until 27 December 2026 McCallum Road's roundabout at km 89.7 had a step of 2 m where it closes.
+    expect(loops).toBeGreaterThan(5); expect(steps).toEqual([]);
+  }, 120_000);
+
   it('leaves a road on the ground under the Port Mann Bridge down there', async () => {
     let seen = 0; const up: string[] = [], original: number[] = [];
     await everyLink((route, link, offsetM) => {
