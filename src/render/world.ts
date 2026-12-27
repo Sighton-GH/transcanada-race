@@ -1,7 +1,9 @@
+import {trials} from '../trials/pack-1'
 import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
+import {bakeSky} from './openness'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Vector3,Matrix,Quaternion} from '@babylonjs/core/Maths/math.vector';
@@ -185,7 +187,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    let released=false;
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
-    data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
+    data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;const lit=trials.light!=='now'&&/^streamed-(terrain|road|shoulder|building|structure)/.test(name)&&!chunk.colors.length
+    data.colors=lit?bakeSky(chunk,false):chunk.colors;
     if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
     data.applyToMesh(mesh);if(chunk.land){
      // The CPU lookup retains integer section numbers. A quarter step on the GPU
@@ -193,7 +196,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      const coords=beds.has(chunk.land)?chunk.land.slice():chunk.land;
      if(coords!==chunk.land)for(let i=2;i<coords.length;i+=3)coords[i]!+=.25;
      mesh.setVerticesData(LAND_ATTRIBUTE,coords,false,3);
-    }mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land&&!beds.has(chunk.land))waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land,beds.has(chunk.land));mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
+    }mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land&&!beds.has(chunk.land))waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land,beds.has(chunk.land));mesh.receiveShadows=true;mesh.useVertexColors=lit;return mesh;
    }catch(error){
     if(!reclaim){unbindScannedMesh(mesh);mesh.dispose(false,false);}
     throw error;
