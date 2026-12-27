@@ -31,6 +31,12 @@ The roads and surroundings work went live at 50f8f4f: 2,529 tests, 13 browser te
 
 Speed is in `docs/plans/144-fps.md`. The driver's seat got about 30% dearer. What is open is in `docs/HANDOVER.md`.
 
+## Speed checkpoint, 27 December 2026
+
+G15, G16, G29 and VIS-21 remain open. Rendering changes through `0a34e22` start at `b2a1ef380cdc5409caa2627f36a6d0d49b92be03`. Type checking and focused tests passed. One isolated comparison at km 60 on Extreme with the WebGPU null backend measured median script time of 132.0 to 119.0 ms outside and 191.7 to 141.5 ms in the seat. The following 20 frames averaged 497 to 444 and 932 to 781 submitted draws respectively. The drives advanced different distances. This is preliminary server evidence, with no measurement of GPU time.
+
+The owner requested an early handoff before the appearance phase, three-run matrix, final verification and browser suite. The camera drive check failed. See KNOWN-ISSUES for the next steps.
+
 ## Driver's seat, 26 December 2026
 
 G15/G16, 9592101 to 0bed17a. At km 60 the seat with mirror passes disabled measured 55.9 ms of script per frame. Staggering visible mirrors, reusing current-frame LOD and excluding distant subpixel detail reduced mirror draws from 464 to 211 per frame (ten-frame samples). With two visible mirrors each normally refreshes every other frame. A single mirror refreshes every frame once settled.

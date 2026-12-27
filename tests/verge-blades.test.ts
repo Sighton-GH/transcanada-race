@@ -90,3 +90,41 @@ it('rebases the full blade envelope without recomputing per-instance bounds',()=
  parent.position.x-=2048;parent.computeWorldMatrix(true);mesh.computeWorldMatrix(true);
  expect(box.minimumWorld.x).toBeCloseTo(x-2048,2);
 });
+
+it('keeps live clumps 20 m ahead on both shoulders and the median at 400 km/h and 10 Hz (G16)',()=>{
+ const p=points();
+ for(let r=0;r<ROWS;r++)for(let c=0;c<VERGE_COLUMNS;c++){
+  p[(r*VERGE_COLUMNS+c)*3]-=12;
+  p.set([-5-c*.5,0,r*VERGE_ROW_M],((2*ROWS+r)*VERGE_COLUMNS+c)*3);
+ }
+ const {verge,stands}=field(5,p);
+ const coverage=(z:number)=>{
+  const count={left:0,right:0,median:0};
+  for(const mesh of stands()){
+   if(!mesh.isVisible)continue;
+   const m=matrices(mesh);
+   for(let i=0;i<mesh.thinInstanceCount*16;i+=16){
+    if(Math.abs(mesh.position.z+m[i+14]!-z-20)>1)continue;
+    const x=mesh.position.x+m[i+12]!;
+    count[x>0?'right':x<-15?'left':'median']++;
+   }
+  }
+  return count;
+ };
+ // Natural bare patches are possible. Compare to the same ground after
+ // letting it settle at each stop, including the active thin-instance limit.
+ const positions=Array.from({length:10},(_,i)=>60+(i+1)*400/3.6/10);
+ const driving=positions.map(z=>{
+  const before=new Set(stands());
+  verge.update(0,z);
+  expect(stands().filter(mesh=>!before.has(mesh)).length).toBeLessThanOrEqual(4);
+  return coverage(z);
+ });
+ for(const side of ['left','right','median'] as const)expect(driving.some(n=>n[side]>0)).toBe(true);
+ verge.update(0,900);
+ const parked=positions.map(z=>{
+  for(let i=0;i<80;i++)verge.update(0,z);
+  return coverage(z);
+ });
+ expect(driving).toEqual(parked);
+});

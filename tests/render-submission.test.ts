@@ -157,6 +157,22 @@ describe('renderer admission covers cosmetic uploads', () => {
     expect(h.uploadCount()).toBe(0); expect(h.draw).not.toHaveBeenCalled(); expect(h.gl.deleteSync).toHaveBeenCalledOnce();
   });
 
+  it('retains the forest examples through both mirror draws and releases them before the race', async () => {
+    const h = fixture(), card = new Mesh('card', h.scene), release = vi.fn();
+    const drawCockpitPasses = vi.fn(() => {
+      expect(card.isDisposed()).toBe(false);
+      expect(release).not.toHaveBeenCalled();
+    });
+    Object.assign(Reflect.get(h.renderer, 'world'), { forest: { rehearseNear: () => release, rehearseCard: () => card } });
+    Object.assign(Reflect.get(h.renderer, 'player'), { mirrorSurfaces: [{}] });
+    Object.assign(h.renderer, { mirrors: {}, preparedPasses: new WeakMap(), drawCockpitPasses, applyVisualUpdates: vi.fn() });
+    const ready = h.renderer.warmup();
+    await vi.runAllTimersAsync(); await ready;
+    expect(drawCockpitPasses).toHaveBeenCalledTimes(2);
+    expect(card.isDisposed()).toBe(true);
+    expect(release).toHaveBeenCalledOnce();
+  });
+
   it('keeps a restored rig through a frame without a physical body and reuses it on promotion', async () => {
     const h = fixture(), rival = h.campaign.rivals[0]!;
     rival.status = 'racing';

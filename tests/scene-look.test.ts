@@ -42,6 +42,16 @@ describe('one shader source for both graphics APIs', () => {
     expect(dialectProblems('float from=1.;')).toEqual(['from is a reserved word']); expect(dialectProblems('vec2 cast=a;')).toHaveLength(1);
     expect(dialectProblems('float a=b>0.?1.:2.;')).toHaveLength(1); expect(dialectProblems('if(a>1.)b=2.;')).toHaveLength(1); expect(dialectProblems('float a=1.,b=2.;')).toHaveLength(1);
   });
+  it('filters signed wheel and oil offsets without undefined powers or extra texture reads', () => {
+    for (const convert of [toGlsl, toWgsl]) {
+      const road = convert(ROAD_LOOK);
+      expect(road).not.toContain('pow(');
+      expect(road).toContain('trackOffset*trackOffset');
+      expect(road).toContain('oilOffset*oilOffset');
+      expect(convert(LITE_LOOKS.road)).toContain('pooled');
+    }
+    expect(LITE_LOOKS.road.match(/tex2\(/g)).toHaveLength(1);
+  });
   it('writes the same sum in both', () => {
     const part = 'float a=tex2(noise,at/8.).x;vec3 b=mix(vec3(1.),vec3(a),.5);for(int i=0;i<3;i++){if(a>.5){break;}}';
     expect(toGlsl(part)).toContain('float a=texture(noise,at/8.).x;'); const wgsl = toWgsl(part);

@@ -16,3 +16,30 @@ it('draws the far land’s depth first, then near before far, and the sea and th
  camera.position.z=900;camera.computeWorldMatrix();expect(order().slice(0,3)).toEqual(['far land','hill','barn']);
  scene.dispose();engine.dispose();
 });
+
+it('G16 reads each bound once per render and retains stable order on the band boundaries',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine),camera=new FreeCamera('eye',Vector3.Zero(),scene);
+ scene.activeCamera=camera;camera.computeWorldMatrix();
+ let reads=0;
+ const distances=[450,250.001,250,40.0001,40,39,2,84,216,300,421,969];
+ const meshes=distances.map((d,i)=>{
+  const mesh=MeshBuilder.CreateBox('mesh'+i,{size:Math.sqrt(3)},scene);
+  const radius=mesh.getBoundingInfo().boundingSphere.radius;
+  mesh.position.z=d+radius;mesh.computeWorldMatrix(true);
+  const read=mesh.getBoundingInfo.bind(mesh);
+  mesh.getBoundingInfo=()=>{reads++;return read();};
+  return {getMesh:()=>mesh,d,radius};
+ });
+ const order=drawOrder(scene);
+ for(const eye of [0,500,500,0]){
+  camera.position.z=eye;camera.computeWorldMatrix();scene.incrementRenderId();reads=0;
+  const band=({d,radius}:typeof meshes[number])=>{
+   const off=Math.abs(d+radius-eye)-radius;
+   return off>250?3:off>40?2:1;
+  };
+  const expected=meshes.slice().sort((a,b)=>band(a)-band(b)).map(x=>x.d);
+  for(let i=0;i<3;i++)expect(meshes.slice().sort(order).map(x=>x.d)).toEqual(expected);
+  expect(reads).toBe(meshes.length);
+ }
+ scene.dispose();engine.dispose();
+});

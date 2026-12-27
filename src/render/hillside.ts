@@ -23,20 +23,20 @@ export class HillsideLand {
  }
  /** Tells the hillside meshes of a tile what stands where (the map's part follows when it is read) and plants them. Returns what lets go of it. */
  add(meshes:readonly Mesh[],interval:readonly [number,number],key:string,planted:(mesh:Mesh)=>boolean=()=>true):()=>void{
-  let clear=()=>{},held=true;const parts=meshes.map(mesh=>this.describe(mesh,interval));
+  let clear=()=>{},held=true;const beside=hillsideDistance(this.route,interval);
+  const parts=meshes.map(mesh=>this.describe(mesh,beside));
   // Trees wait for the map, which knows woods from fields.
   void Promise.all(parts.map(p=>p.ready)).then(()=>{if(held)clear=this.forest.add(meshes.filter(planted).map(mesh=>({mesh})),key);});
   return ()=>{held=false;for(const p of parts)p.release();clear();};
  }
- private describe(mesh:Mesh,interval:readonly [number,number]):{ready:Promise<void>;release:()=>void}{
+ private describe(mesh:Mesh,beside:(x:number,z:number)=>number):{ready:Promise<void>;release:()=>void}{
   const positions=mesh.getVerticesData(VertexBuffer.PositionKind);if(!positions)return {ready:Promise.resolve(),release:()=>{}};
   const count=positions.length/3,place=new Float32Array(count*4),cover=new Float32Array(count*4),lat=new Float64Array(count),lon=new Float64Array(count),at=mesh.position,frame=this.route.frame;
-  const road:number[]=[];for(let s=Math.max(0,interval[0]-150);s<=Math.min(this.route.length,interval[1]+150);s+=10){const p=this.route.sample(s);road.push(p.x,p.z,p.width/2);}
-  const beside=(x:number,z:number)=>{let best=Infinity,half=0;for(let i=0;i<road.length;i+=3){const d=(road[i]!-x)**2+(road[i+1]!-z)**2;if(d<best){best=d;half=road[i+2]!;}}return Math.sqrt(best)-half;};
   const wanted=new Map<string,NonNullable<ReturnType<typeof mountainTileAt>>>();
   for(let v=0;v<count;v++){
    const x=positions[v*3]!+at.x,y=positions[v*3+1]!+at.y,z=positions[v*3+2]!+at.z,g=frame.toGlobal({x,y,z}),climate=farClimate(g.lon,g.lat);
-   place.set([Math.max(1,g.height-GEOID_M),climate.dry,climate.wet,climate.rockies],v*4);cover[v*4+3]=beside(x,z);lat[v]=g.lat;lon[v]=g.lon;
+   const j=v*4;place[j]=Math.max(1,g.height-GEOID_M);place[j+1]=climate.dry;place[j+2]=climate.wet;place[j+3]=climate.rockies;
+   cover[v*4+3]=beside(x,z);lat[v]=g.lat;lon[v]=g.lon;
    const tile=mountainTileAt(Math.floor(mountainColumn(g.lon))>>8,Math.floor(mountainRow(g.lat))>>8);if(tile)wanted.set(`${tile[0]}/${tile[1]}`,tile);
   }
   mesh.setVerticesData(LAND_PLACE,place,false,4);
@@ -50,4 +50,36 @@ export class HillsideLand {
  }
  setRoot(root:Readonly<{x:number;z:number}>){this.state.setRoot(root);}
  dispose(){this.forest.dispose();this.material.dispose();this.noise.dispose();}
+}
+
+/** Share one road survey across the tile. Nearby vertices usually have the same
+ * nearest sample. Reject whole runs only when their box cannot tie that sample. */
+export function hillsideDistance(route:Pick<WorldRoute,'length'|'sample'>,interval:readonly [number,number]){
+ const road:number[]=[],boxes:number[]=[];
+ const stride=3*8;
+ for(let s=Math.max(0,interval[0]-150);s<=Math.min(route.length,interval[1]+150);s+=10){
+  const {x,z,width}=route.sample(s);
+  if(road.length%stride===0)boxes.push(x,z,x,z);
+  else{
+   const j=boxes.length-4;
+   boxes[j]=Math.min(x,boxes[j]!);boxes[j+1]=Math.min(z,boxes[j+1]!);
+   boxes[j+2]=Math.max(x,boxes[j+2]!);boxes[j+3]=Math.max(z,boxes[j+3]!);
+  }
+  road.push(x,z,width/2);
+ }
+ let nearest=0;
+ return (x:number,z:number)=>{
+  if(!road.length)return Infinity;
+  let best=(road[nearest]!-x)**2+(road[nearest+1]!-z)**2;
+  for(let j=0,start=0;j<boxes.length;j+=4,start+=stride){
+   const dx=Math.max(boxes[j]!-x,0,x-boxes[j+2]!),dz=Math.max(boxes[j+1]!-z,0,z-boxes[j+3]!);
+   if(dx*dx+dz*dz>best)continue;
+   const end=Math.min(road.length,start+stride);
+   for(let i=start;i<end;i+=3){
+    const d=(road[i]!-x)**2+(road[i+1]!-z)**2;
+    if(d<best||(d===best&&i<nearest)){best=d;nearest=i;}
+   }
+  }
+  return Math.sqrt(best)-road[nearest+2]!;
+ };
 }

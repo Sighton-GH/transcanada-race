@@ -46,3 +46,12 @@ node scripts/speed-drive/drive.mjs /tmp/drive km=60 s=30 js=scripts/speed-drive/
 The first command checks the measured interval after the usual six seconds of settling. It fails on new shader modules or pipelines, including those on a switch. It checks per-frame limits on staged tile IDs, forest batches, grass stretches, sign page uploads and reflection slices. The car must reach 360 km/h. From that speed on, every drawn frame must have collision installed through 500 m, a resolved fine land square 250 m ahead, finished forest batches for trees near that point and the eligible blade strips around 20 m ahead. Bare ground needs no blades. This checks installed work. It cannot establish what the GPU displayed. Run on the stated route and profile, since other areas may have different materials.
 
 The second command samples forward projections of the furthest enabled tree, grass and building batch centres in metres, unfinished forest tiles, painted squares and cumulative instances visited by bounds refreshes. A furthest centre does not establish continuous coverage. Both probes add CPU work, so omit them when comparing frame times.
+
+## Submitted work after timing (G15, G16)
+
+```sh
+node --test scripts/speed-drive/work.test.mjs
+SIZE=2560x1440 node scripts/speed-drive/drive.mjs /tmp/drive quality=Extreme km=60 s=15 view=cockpit work=20
+```
+
+The optional `work=20` waits until the recorded timing interval ends, installs counting hooks and follows 20 more drawn frames. The `WORK` JSON includes positions in metres, individual frames and per-pass means per presented frame. Passes that did not run contribute zero. `offered` counts the scene or explicit target list before filtering and `checked` counts the candidates handed to Babylon after filtering. A procedural shore list starts empty. Triangle counts include instances, both colour and depth, before raster clipping. The engine draw counter must agree on every frame. These counts describe submissions, without claiming GPU times or visible pixel counts.
