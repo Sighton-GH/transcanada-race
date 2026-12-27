@@ -2,7 +2,7 @@ import {prepareVerge} from './prepare-verge';
 import {prepareFarTerrain} from './prepare-far-terrain';
 import {Effect} from '@babylonjs/core/Materials/effect';
 import {trafficGlassSample} from './prepare-glass';
-import {drawLoadedMaterials} from './prepare-passes';
+import {drawLoadedMaterials,rehearseGround} from './prepare-passes';
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {ActorDetail,shadowParts} from './actor-detail';
 import {RoadScenesVisual,type SceneCar} from './road-scenes';
@@ -285,8 +285,13 @@ export class GameRenderer {
    // Both the driver and the mirrors need these layouts. A mirror clips
    // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
-   let card:Mesh|undefined,wideCard:Mesh|undefined;
+   let card:Mesh|undefined,wideCard:Mesh|undefined,animal:Mesh|undefined,releaseGround:(()=>void)|undefined,restoreGlass:(()=>void)|undefined;
    try{
+   if(this.mode!=='menu'){
+    if(this.atmosphere?.farTerrain&&this.activeProfile().detail<2)releaseGround=rehearseGround(this.scene,this.activeProfile().farView?this.atmosphere.farTerrain.occluderMaterial:undefined);
+    animal=this.world?.rehearseAnimals?.();
+    if(this.windscreen&&this.activeProfile().detail>=2)restoreGlass=this.windscreen.rehearse();
+   }
    card=forest?.rehearseCard?.(false);
    if(this.api==='WebGPU')wideCard=forest?.rehearseCard?.(true);
    this.drawFrame();startupMark?.('warmup:first-draw');
@@ -310,7 +315,7 @@ export class GameRenderer {
      }finally{releaseTerrain();verge?.dispose();glass?.dispose();}
     }
    }
-   }finally{wideCard?.dispose();card?.dispose();release?.();}
+   }finally{releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
@@ -347,8 +352,11 @@ export class GameRenderer {
    this.camera.position.copyFrom(position);this.camera.rotation.copyFrom(rotation);
   }
  }
+ private actorProfile=-1;
  private prewarmActors(){
-  if(this.actorCompilation)return this.actorCompilation;
+  const detail=this.activeProfile().detail;
+  if(this.actorCompilation&&this.actorProfile===detail)return this.actorCompilation;
+  this.actorProfile=detail;
   this.actorCompilation=(async()=>{await prepareActors(this.scene,NPC_VEHICLES,this.activeProfile().detail);if(this.disposed)return;const cars=[...NPC_VEHICLES,getVehicleDefinition('atlas-v16')].map(def=>createActorVisual(this.scene,def,this.activeProfile().detail)),helicopter=new HelicopterVisual(this.scene,this.aircraftLight);
    try{for(const car of cars)car.root.setEnabled(false);helicopter.root.setEnabled(false);
     const meshes=[...cars.flatMap(car=>car.meshes),...helicopter.meshes],seen=new Set<string>();
@@ -357,7 +365,7 @@ export class GameRenderer {
     for(const car of cars)this.shadow?.isReady(car.skin.mesh.subMeshes[0]!,false,false);
    }finally{for(const car of cars)car.dispose();helicopter.dispose();}
    await this.roadScenes.prewarm();
-  })();return this.actorCompilation;
+  })().catch(error=>{this.actorCompilation=null;throw error;});return this.actorCompilation;
  }
  private drawFrame(){
   // Mirrors select their own trees. The rehearsal needs the whole set and

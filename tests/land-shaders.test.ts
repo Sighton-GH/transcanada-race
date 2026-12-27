@@ -121,3 +121,12 @@ it('bends line directions with the posts and uploads one final pose per frame', 
   mesh.dispose();
   material.dispose();
 });
+
+it('rehearses the animal layout before the first resident appears',()=>{
+ const material=new LandThingsMaterial(scene),root=new TransformNode('animals',scene);
+ const animals=new LandAnimals(material,root),mesh=animals.rehearse()!;
+ expect(mesh.hasThinInstances).toBe(true);expect(mesh.material).toBe(material.material);
+ expect(animals.drawn).toBe(0);
+ mesh.dispose();animals.setDistance(0);expect(animals.rehearse()).toBeUndefined();
+ animals.dispose();root.dispose();material.dispose();
+});

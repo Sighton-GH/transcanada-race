@@ -57,6 +57,12 @@ export class WindscreenRain {
   const m=this.material=new StandardMaterial('weather-windscreen',scene);m.disableLighting=true;m.emissiveColor=Color3.White();m.diffuseColor=Color3.Black();m.specularColor=Color3.Black();m.backFaceCulling=false;m.fogEnabled=false;m.alpha=.999;m.transparencyMode=Material.MATERIAL_ALPHABLEND;m.disableDepthWrite=true;new GlassPlugin(m,this.state);
   this.mesh=MeshBuilder.CreatePlane('windscreen-rain',{width:2.1,height:1.05},scene);this.mesh.material=m;this.mesh.isPickable=false;this.mesh.alwaysSelectAsActiveMesh=true;this.mesh.alphaIndex=6000;this.mesh.rotationQuaternion=Quaternion.Identity();this.mesh.setEnabled(false);
  }
+ /** The discarded cockpit pass also needs the wet glass pipeline in dry weather. */
+ rehearse():()=>void{
+  const enabled=this.mesh.isEnabled(false);
+  this.mesh.setEnabled(true);
+  return ()=>this.mesh.setEnabled(enabled);
+ }
  /** `wet` 0..1: how hard it rains on the glass; 0 hides it. `turn`: how the car stands. */
  update(wet:number,eye:Vector3,forward:readonly [number,number,number],turn:Quaternion|null,timeS:number,speed:number,light:readonly [number,number,number]):void{
   const on=wet>.02;this.mesh.setEnabled(on);if(!on)return;const s=this.state;s.wet=Math.min(1,.35+.65*wet);s.timeS=timeS;s.speed=Math.abs(speed);s.light=light;
