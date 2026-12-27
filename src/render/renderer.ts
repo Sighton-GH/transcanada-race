@@ -1,3 +1,4 @@
+import {winches} from "./car-winch";
 import {previewDamage} from "../vehicles/garage-damage";
 import {buildStrip} from "./car-strip";
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
@@ -150,6 +151,7 @@ export class GameRenderer {
  private readonly chase=new ChaseFollow();private readonly chaseOffset=Vector3.Zero();
  /** Where the other cars, the helicopter and the support truck are drawn in this frame (src/app/drive-presentation.ts); null draws them where they are. */private presenter:BodyPresenter|null=null;
  private menuMotionS=0;private menuOrbitRelease:OrbitPose|null=null;
+ private winch:ReturnType<typeof winches>;
  private strip:ReturnType<typeof buildStrip>;
  private constructor(engine:AbstractEngine,api:string,reason:string,readonly canvas:HTMLCanvasElement,readonly route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'){
   // The last patch of grass can leave a mirror before the next arrives. Keep
@@ -158,6 +160,7 @@ export class GameRenderer {
   engine.onBeforeShaderCompilationObservable.add(()=>{this.shadersCompiled++;});
   checkReadyNowAndThen();this.engine=engine;this.api=api;this.fallbackReason=reason;this.settings=settings;freeDecodedPictures(engine);this.scene=new Scene(engine);const scene=this.scene;this.light=SceneLight.of(scene);
   this.strip=buildStrip(this.scene);
+  this.winch=winches(this.scene);
   const context=api==='WebGL 2'?canvas.getContext('webgl2'):null;this.frameQueue=context?new WebGLFrameQueue(context):null;
   scene.clearColor=new Color4(.57,.7,.78,1);scene.ambientColor=new Color3(.24,.27,.3);scene.fogMode=Scene.FOGMODE_NONE;
   scene.imageProcessingConfiguration.toneMappingEnabled=true;scene.imageProcessingConfiguration.toneMappingType=1;scene.imageProcessingConfiguration.exposure=1.1;scene.imageProcessingConfiguration.contrast=1.12;
@@ -500,6 +503,7 @@ export class GameRenderer {
     const live=new Set<string>();
   const present=this.replayFrame?null:this.presenter;
   this.strip?.(this.replayFrame?undefined:campaign.worldActors?.strip,this.origin);
+  this.winch?.(this.replayFrame?undefined:this.worldActors,this.origin);
   /** Which way each ordinary driver signals; a recording does not hold it. */const turns=new Map(this.replayFrame?[]:campaign.traffic.agents.map(agent=>[agent.id,agent.indicator] as const));
   const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState,fromSave=false)=>{live.add(id);if(present&&vehicle&&!fromSave){vehicle=present.present(id,vehicle);position=vehicle.position;heading=vehicle.heading;}if(fromSave){this.preparedActorRunId=campaign.runId;this.preparedActorIds.add(id);}else this.preparedActorIds.delete(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){this.dropNpc(id,visual);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=createActorVisual(this.scene,definition,this.carDetail,roadModelOf(definition,id,campaign.season),id);this.npc.set(id,visual);this.npcDetail.set(id,new ActorDetail(visual.meshes,definition.bodyStyle&&definition.bodyStyle!=='hypercar'?null:new DistantCar(visual.root,visual.meshes,visual.skin),visual.skin,this.carReach));}visual.root.setEnabled(true);visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);const q=vehicle?.rotation;visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5,this.settings.reducedMotion);visual.setWeather?.(carWeather);if(vehicle)visual.setLights?.({...lightsOf(vehicle,beam,this.seaTime,turns.get(id)),tail});this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
   if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}

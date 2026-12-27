@@ -320,7 +320,7 @@ export interface PhysicalRouteActor {
   turn?: Turn;
   id: string; kind: 'civilian' | 'police'; vehicle: VehicleState; progressM: number;
   laneOffsetM: number; direction: 1 | -1; targetSpeedMps: number;
-  active: boolean; headwayS?: number; stopM?: number; maxAccelerationMps2?: number;
+  crew?:{hooked?:boolean}; incident?:{time:number};active: boolean; headwayS?: number; stopM?: number; maxAccelerationMps2?: number;
   /** Throttle ceiling for this driver (default .75); a responding pursuit unit uses its full power. */
   maxThrottle?: number;
   /** Lateral range of the lane target, e.g. the other carriageway or a paved shoulder; refreshed by the owner. */
@@ -661,7 +661,7 @@ export class PhysicalAgentCoordinator {
       const crossing = !state.destroyed && crossesOver(this.route, binding.progressM, binding.direction, coaster ? Math.abs(coaster.offsetM - binding.laneOffsetM) : 0);
       if (binding.other.kind !== 'civilian' && !crossing && !coaster) continue;
       const near = !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
-      const fit = !state.destroyed && (crossing || Math.abs(here.laneOffsetM - binding.laneOffsetM) < 1.2) && binding.progressM > 30 && binding.progressM < this.route.length - 30;
+      const fit = !binding.other.crew?.hooked&&!binding.other.incident&&!state.destroyed && (crossing || Math.abs(here.laneOffsetM - binding.laneOffsetM) < 1.2) && binding.progressM > 30 && binding.progressM < this.route.length - 30;
       if (coaster) { if (near || !fit) { this.coasters.delete(binding.id); this.physics.wakeAgent(binding.id); } continue; }
       // It has to stand squarely on its wheels, along the road, before it can be moved as it is.
       if (near || !fit || Math.abs(state.verticalSpeedMps ?? 0) > .12 || Math.abs(state.lateralSpeedMps) > .3 || state.speedMps < 0 || Object.values(state.wheels).some(w => !w.grounded)) continue;

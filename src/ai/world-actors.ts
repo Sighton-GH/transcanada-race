@@ -393,8 +393,26 @@ export class WorldActorManager {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
       if(trials.rescue==='a'&&actor.crew){
         const {time,station,slot}=actor.crew,age=state.elapsedS-time;
-        if(age>145||actor.vehicle.destroyed){this.retire(state,actor);continue;}
-        const gap=(station-actor.progressM)*actor.direction-12-slot*16;
+        if(age>175||actor.vehicle.destroyed||age>115&&separation>this.options.visibleRadiusM){this.retire(state,actor);continue;}
+        const tow=slot===3,job=tow&&state.ground.find(t=>t.id===actor.crew?.job);
+        const gap=(station-actor.progressM)*actor.direction-(tow?13:30+slot*16);
+        if(tow&&job&&age>60){
+          const v=actor.vehicle,w=job.vehicle;
+          const dx=v.position.x-w.position.x,dz=v.position.z-w.position.z;
+          const span=Math.hypot(dx,dz),slack=(getVehicleDefinition(v.definitionId).lengthM+getVehicleDefinition(w.definitionId).lengthM)*.5+1.5;
+          if(span<slack+11&&Math.abs(v.position.y-w.position.y)<3&&Math.abs(v.speedMps)<3)actor.crew.hooked=true;
+          if(actor.crew.hooked&&span<slack+16){
+            actor.targetSpeedMps=age>90?4:0;
+            actor.emergencyLights=true;
+            if(actor.laneLimitsM)actor.laneOffsetM=actor.laneLimitsM[actor.direction===1?1:0];
+            this.coordinator.physics.pullCable(actor.id,job.id,slack);
+            continue;
+          }
+          actor.crew.hooked=false;
+        }
+        if(!tow&&age>=57){
+          actor.targetSpeedMps=22;actor.emergencyLights=false;continue;
+        }
         actor.emergencyLights=age<105;
         actor.targetSpeedMps=Math.min(responseSpeed(gap,age),getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps);
         if(actor.laneLimitsM&&age<105&&gap<55)actor.laneOffsetM=easeLateral(actor.laneOffsetM,actor.laneLimitsM[actor.direction===1?1:0],Math.abs(actor.vehicle.speedMps),VEHICLE_FIXED_DT);
@@ -402,10 +420,13 @@ export class WorldActorManager {
       }
       if(trials.rescue==='a'&&actor.kind==='civilian'&&actor.incident){
         const incident=actor.incident,age=state.elapsedS-incident.time;
-        if(age>100){
+        if(age>155||age>100&&separation>this.options.visibleRadiusM){
           this.retire(state,actor);retireTrafficAgent(campaign.traffic,actor.id);continue;
         }
         actor.emergencyLights=true;
+        if(age>65&&state.ground.some(a=>a.crew?.hooked&&a.crew.job===actor.id)){
+          actor.targetSpeedMps=0;continue;
+        }
         actor.targetSpeedMps=age<3&&!actor.vehicle.destroyed?Math.min(7,Math.abs(actor.vehicle.speedMps)):0;
         const outside=actor.laneLimitsM?.[actor.direction===1?1:0]??actor.laneOffsetM;
         actor.laneOffsetM=easeLateral(actor.laneOffsetM,outside,Math.abs(actor.vehicle.speedMps),VEHICLE_FIXED_DT);
@@ -417,7 +438,7 @@ export class WorldActorManager {
             for(let slot=0;slot<responders.length;slot++){
               if((incident.sent&(1<<slot))||age<arrivalDelay(slot,actor.vehicle.damage.structure))continue;
               const unit=this.createGround(state,responders[slot],'aid-'+(++state.serial),lane,source,context.routeMetadata,24);
-              if(unit){unit.crew={time:incident.time,station:incident.station,slot};incident.sent|=1<<slot;}
+              if(unit){unit.crew={job:actor.id,time:incident.time,station:incident.station,slot};incident.sent|=1<<slot;}
               break;
             }
           }
@@ -1082,7 +1103,7 @@ export function validateWorldActors(value: unknown): asserts value is WorldActor
         Number(chase.untilS)-Number(chase.beganS)>221))throw new Error('Invalid chase');
     if(actor.restUntilS!==undefined&&!number(actor.restUntilS)||actor.noticed!==undefined&&!['incident','speeding'].includes(String(actor.noticed)))throw new Error('Invalid police reaction');
     if(actor.incident!==undefined){const v=actor.incident;if(!object(v)||!number(v.time)||!number(v.station)||!number(v.next)||!number(v.sent,0,15)||!Number.isInteger(v.sent))throw new Error("Invalid response record");}
-    if(actor.crew!==undefined){const v=actor.crew;if(!object(v)||!number(v.time)||!number(v.station)||!number(v.slot,0,3)||!Number.isInteger(v.slot))throw new Error("Invalid responder");}
+    if(actor.crew!==undefined){const v=actor.crew;if(!object(v)||v.job!==undefined&&!id(v.job)||v.hooked!==undefined&&typeof v.hooked!=='boolean'||!number(v.time)||!number(v.station)||!number(v.slot,0,3)||!Number.isInteger(v.slot))throw new Error("Invalid responder");}
     if(!validateVehicleState(actor.vehicle)||actor.vehicle.definitionId!==MODEL_IDS[actor.model as WorldActorModel]||!vector(actor.vehicle.position))throw new Error('Invalid persistent ground vehicle');
     if((actor.kind==='police')!==String(actor.model).startsWith('police-')||![1,-1].includes(Number(actor.direction))||!Number.isInteger(actor.lane))throw new Error('Invalid world actor role or lane');
     if(!['cruising','patrolling','responding','withdrawing','disabled'].includes(String(actor.status))||typeof actor.active!=='boolean'||typeof actor.emergencyLights!=='boolean'||actor.transportFarPose!==false||!history(actor.history,8))throw new Error('Invalid persistent ground actor state');

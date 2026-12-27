@@ -1,3 +1,4 @@
+import {cableForce} from '../ai/incident';
 import {weldWalls,type WallPiece} from './barrier-run';
 import {strikeWall,clearWalls} from "../world/roadside-damage";
 import {ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
@@ -431,6 +432,15 @@ export class PhysicsWorld {
     const actor = this.createActor(structuredClone(state));
     this.agents.set(id, actor); this.bodyRevision++; this.queryNeedsRefresh = true;
     return { state: actor.state, body: actor.body };
+  }
+  pullCable(truck:string,wreck:string,slack:number){
+    const a=this.agents.get(truck),b=this.agents.get(wreck);
+    if(!a||!b||a.coasting||b.coasting)return;
+    const d=sub(a.body.translation(),b.body.translation()),span=length(d);
+    if(span<=slack)return;
+    const axis=scale(d,1/span),closing=dot(sub(b.body.linvel(),a.body.linvel()),axis);
+    const push=scale(axis,cableForce(span,slack,closing,b.body.mass())/120);
+    b.body.applyImpulse(push,true);a.body.applyImpulse(scale(push,-1),true);
   }
   getAgent(id: string): VehicleAgentHandle | undefined {
     const actor = this.agents.get(id); return actor ? { state: actor.state, body: actor.body, sunk: (actor.immersionS ?? 0) >= 5 } : undefined;
