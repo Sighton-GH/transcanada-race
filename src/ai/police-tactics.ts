@@ -17,7 +17,7 @@ export type ResponseLevel = 0 | 1 | 2 | 3 | 4 | 5;
  * 4 police vans, blockades and spike strips. 5 SWAT trucks and armoured vehicles as well.
  */
 export function responseLevel(heat: number): ResponseLevel { let level = 0; for (const from of LEVEL_HEAT) if (heat >= from) level++; return level as ResponseLevel; }
-/** Units on the road at each level, 0 first; the record of crimes can call for more. */
+/** Units on the road at each level, 0 first. A long record of crimes can call for more at the lower levels, never for more than the last. */
 export const LEVEL_UNITS: Record<PursuitDifficulty, readonly number[]> = { relaxed: [0, 1, 2, 3, 4, 6], balanced: [0, 1, 2, 4, 6, 9], relentless: [0, 1, 3, 5, 8, 12] };
 /** Share of the usual wait before the next unit is sent. */
 export function dispatchPace(level: ResponseLevel): number { return 1 - .13 * Math.max(0, level - 1); }
@@ -34,25 +34,35 @@ export const TACTICS = {
 
 /** How many units slow down side by side in front. The first shares the player's lane, the next take the lanes beside it; one lane is always left. */
 export function blockingUnits(difficulty: PursuitDifficulty, level: ResponseLevel, lanes: number): number {
-  const most = difficulty === 'relaxed' ? level >= 2 ? 1 : 0 : difficulty === 'balanced' ? level >= 4 ? 2 : level >= 2 ? 1 : 0 : level >= 4 ? 3 : level >= 2 ? 2 : 1;
+  const most = difficulty === 'relaxed' ? level >= 4 ? 2 : level >= 2 ? 1 : 0 : difficulty === 'balanced' ? level >= 3 ? 2 : level >= 2 ? 1 : 0 : level >= 3 ? 3 : level >= 2 ? 2 : 1;
   return Math.min(most, Math.max(1, lanes - 1));
 }
-export interface TacticalUnit extends RankedUnit { heavy?: boolean }
+export interface TacticalUnit extends RankedUnit {
+  heavy?: boolean;
+  /** In the lane of the car it chases. */
+  inLane?: boolean;
+}
 /**
  * Who does what. Behind: the nearest on the tail, the next two beside the car, the others queued. When nobody is in front to slow it
- * down, the first of those beside it drives past to do so. In front: up to `block` units slow down together, the others wait further on.
+ * down and there are two or more behind, the nearest drives past to do so and the next takes the tail. In front: up to `block` units
+ * slow down together, led by the one in the car's own lane; the others wait further on.
  */
 export function assignParts(units: readonly TacticalUnit[], block: number, mayPass: boolean): Map<string, { role: PoliceRole; rank: number }> {
   const parts = new Map<string, { role: PoliceRole; rank: number }>(), byId = (a: RankedUnit, b: RankedUnit) => a.id < b.id ? -1 : 1;
   const behind = units.filter(u => u.gapM > 0).sort((a, b) => a.gapM - b.gapM || byId(a, b)), ahead = units.filter(u => u.gapM <= 0).sort((a, b) => b.gapM - a.gapM || byId(a, b));
-  let pacing = 0, near = false;
-  ahead.forEach((u, rank) => { const pace = !u.rider && pacing < block; if (pace && u.gapM > -320) near = true; parts.set(u.id, { role: pace ? 'pace' : 'hold', rank: pace ? pacing++ : rank }); });
-  let passing = !mayPass || block === 0 || near;
-  behind.forEach((u, rank) => {
-    // The one on the tail stays there: somebody has to be behind.
-    if (!passing && rank > 0 && !u.rider && !u.heavy && u.gapM < 260) { passing = true; parts.set(u.id, { role: 'overtake', rank }); }
-    else parts.set(u.id, { role: rank === 0 ? 'tail' : rank < 3 ? 'wing' : 'support', rank });
+  const pacers = ahead.filter(u => !u.rider), lead = pacers.find(u => u.inLane && u.gapM > -140) ?? pacers[0];
+  let pacing = 1, near = false;
+  ahead.forEach((u, rank) => {
+    const pace = !u.rider && block > 0 && (u === lead || pacing < block);
+    if (pace && u.gapM > -320) near = true;
+    parts.set(u.id, { role: pace ? 'pace' : 'hold', rank: u === lead ? 0 : pace ? pacing++ : rank });
   });
+  const past = mayPass && block > 0 && !near && behind.length > 1 ? behind.find(u => !u.rider && !u.heavy && u.gapM < 260) : undefined;
+  let rank = 0;
+  for (const u of behind) {
+    if (u === past) { parts.set(u.id, { role: 'overtake', rank: 0 }); continue; }
+    parts.set(u.id, { role: rank === 0 ? 'tail' : rank < 3 ? 'wing' : 'support', rank }); rank++;
+  }
   return parts;
 }
 
@@ -100,7 +110,8 @@ export function aheadMps(i: TacticInput & { guided: boolean }): { speedMps: numb
   // Level with it in another lane there is nothing to slow down: draw ahead first, then move across and start again.
   if (i.clear && i.rank === 0 && quarry > 10 && room < 32 && quarry < i.topMps - 4) return { speedMps: Math.min(i.topMps, quarry + 7) };
   const near = 22 + quarry * .8;
-  if (room > near && i.blockMps === undefined) return { speedMps: Math.min(i.topMps, quarry * .86) };
+  // The further ahead, the more slowly it goes, so that the car is not kept waiting for its block.
+  if (room > near && i.blockMps === undefined) return { speedMps: Math.min(i.topMps, quarry - clamp((room - near) * .16, quarry * .14, Math.max(quarry * .14, Math.min(quarry * .5, 12)))) };
   const block = Math.max(0, Math.min(i.blockMps ?? Math.min(i.speedMps, quarry), i.topMps) - TACTICS[i.difficulty].brakeMps2 * i.dt);
   // The driver behind can always stop in time: no slower than a car braking at half its grip could match in the room there is.
   const least = quarry - Math.sqrt(2 * 5 * clamp(i.grip, .3, 1) * Math.max(0, room - 3 - quarry * .2));

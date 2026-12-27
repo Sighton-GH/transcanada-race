@@ -74,10 +74,14 @@ function response(id:string,source:string,name:string,massKg:number,limit:number
    baseColor:'#1c3343',stockTopSpeedMps:limit,boostedEnvelopeMps:limit,
    springRateNPerM:v.springRateNPerM*ratio,dampingNsPerM:v.dampingNsPerM*ratio,maxBrakeForceN:v.maxBrakeForceN*ratio};
 }
+/** Shorter and lower than a freight truck, and much heavier than a car: they block a road and are not moved aside easily. */
+function heavyResponse(id:string,name:string,description:string,massKg:number,limit:number,body:Pick<VehicleDefinition,'lengthM'|'widthM'|'heightM'|'wheelbaseM'|'trackM'|'cogHeightM'|'frontWeightFraction'|'wheelRadiusM'>):VehicleDefinition{
+ return {...response(id,'traffic-truck',name,massKg,limit),description,...body};
+}
 export const RESPONSE_FLEET=[
  response('police-van','traffic-van','Response van',3800,32),
- response('police-swat','traffic-truck','Tactical carrier',12500,25),
- response('police-armoured','traffic-truck','Armoured carrier',19200,21)
+ heavyResponse('police-swat','Tactical truck','An original armoured crew truck for the highest response levels.',11500,27,{lengthM:7.4,widthM:2.5,heightM:3.05,wheelbaseM:4.3,trackM:2.04,cogHeightM:1.2,frontWeightFraction:.46,wheelRadiusM:.51}),
+ heavyResponse('police-armoured','Armoured carrier','An original six-wheeled armoured carrier with a low sloped hull and no weapons.',17500,23,{lengthM:6.9,widthM:2.7,heightM:2.6,wheelbaseM:3.9,trackM:2.24,cogHeightM:1.1,frontWeightFraction:.48,wheelRadiusM:.56})
 ];
 
 // Shared wheelbase and cab geometry keep the emergency fleet on the same contact model.

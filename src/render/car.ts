@@ -61,7 +61,7 @@ export const paintRoughness=(metallic:number,wetness:number)=>.28-Math.max(0,met
 export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],state:VehicleState,bent=true):void{
  for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,id=WHEEL_IDS[wheel.as??i]!,ws=state.wheels[id],share=wheel.front?def.frontWeightFraction:1-def.frontWeightFraction;
   wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-def.massKg*9.80665*share/(2*def.springRateNPerM);
-  if(trials.shape!=="now"||trials.police!=="now")wheel.steer.scaling.y=1-.18*Math.max(0,(state.damage.wheels[id]-.72)/.28);
+  if(trials.shape!=="now")wheel.steer.scaling.y=1-.18*Math.max(0,(state.damage.wheels[id]-.72)/.28);
   const tilt=bent?wheelTilt(id,rim(state.damage,id)):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */

@@ -29,6 +29,8 @@ export interface ReplayVehicle {
   braking?: boolean; hurt?: DamageState;
   velocity?: Vec3; sound?: ReplayVehicleSound;
   actorKind?: 'civilian' | 'police'; model?: WorldActorModel; emergencyLights?: boolean; lightPhaseS?: number;
+  /** Hazard lights: a driver at a crash scene. */
+  hazards?: boolean;
   wheels?: Partial<Record<WheelId, { angleRad: number; compressionM: number; angularSpeedRad: number }>>;
 }
 export interface ReplayAircraft {
@@ -44,6 +46,8 @@ export interface ReplayFrame {
   skyUtcMs?: number;
   /** Roadworks and crash scenes of the drive; absent in replays from before them. */
   roadScenes?: RoadScenePlan;
+  /** The spike strip on the road; absent where there is none and in replays from before it. */
+  strip?: { x: number; y: number; z: number; heading: number };
   vehicles: ReplayVehicle[]; aircraft?: ReplayAircraft[]; weather: WeatherState; events: string[];
 }
 export interface ReplayData {
@@ -157,6 +161,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (frame.skyUtcMs !== undefined && !within(frame.skyUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay time of day');
   if (frame.scenery !== undefined && frame.scenery !== 'christmas') throw new Error('Invalid replay scenery');
   if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
+  if (frame.strip !== undefined && (!recordObject(frame.strip) || !(['x', 'y', 'z', 'heading'] as const).every(key => within(frame.strip![key], -REPLAY_NUMERIC_LIMITS.positionM, REPLAY_NUMERIC_LIMITS.positionM)))) throw new Error('Invalid replay spike strip');
   if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !recordObject(frame.weather)) throw new Error('Invalid replay scene');
   for (const event of frame.events) if (typeof event !== 'string' || event.length > 1000) throw new Error('Invalid replay event');
   for (const kind of [frame.weather.kind, frame.weather.target]) if (!['clear', 'rain', 'fog', 'snow'].includes(kind)) throw new Error('Invalid replay weather');
@@ -187,6 +192,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
     if (vehicle.paint !== undefined && (typeof vehicle.paint !== 'string' || !/^#[a-fA-F0-9]{6}$/.test(vehicle.paint))) throw new Error('Invalid replay paint');
     if (vehicle.presentation !== undefined) validatePresentation(vehicle.presentation, vehicle);
     if (vehicle.braking !== undefined && typeof vehicle.braking !== 'boolean') throw new Error('Invalid replay brake lights');
+    if (vehicle.hazards !== undefined && typeof vehicle.hazards !== 'boolean') throw new Error('Invalid replay hazard lights');
     if (vehicle.hurt !== undefined) validateDamage(vehicle.hurt, vehicle);
     if (vehicle.actorKind !== undefined && !['civilian','police'].includes(vehicle.actorKind)) throw new Error('Invalid replay actor kind');
     if (vehicle.model !== undefined && !isActorModel(vehicle.model)) throw new Error('Invalid replay actor model');

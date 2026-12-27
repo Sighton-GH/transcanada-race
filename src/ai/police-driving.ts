@@ -91,7 +91,7 @@ export function pickLane(p: LanePick, others: readonly RouteFollowerObstacle[]):
   // Other units at about the same pace are not overtaken: their parts already give each its own place.
   const slowInLane = (lane: number) => near.some(o => {
     const ahead = o.progressM - p.progressM;
-    return o.id !== p.quarryId && !(o.id.startsWith('police-') && o.speedMps > p.speedMps - 6) && ahead > 0 && ahead < Math.min(p.horizonM, 25 + p.speedMps * 2.5 + Math.max(0, p.speedMps - o.speedMps) * 2) && o.speedMps < p.topMps - 3 && Math.abs(o.laneOffsetM - lane) < width(o) + .35;
+    return o.id !== p.quarryId && !(o.id.startsWith('police-') && o.speedMps > Math.max(3, p.speedMps - 6)) && ahead > 0 && ahead < Math.min(p.horizonM, 25 + p.speedMps * 2.5 + Math.max(0, p.speedMps - o.speedMps) * 2) && o.speedMps < p.topMps - 3 && Math.abs(o.laneOffsetM - lane) < width(o) + .35;
   });
   const acrossMps = laneChangeMps(p.speedMps), alongside = (lane: number) => near.some(o => {
     const between = Math.abs(o.laneOffsetM - lane) >= width(o) + .45;

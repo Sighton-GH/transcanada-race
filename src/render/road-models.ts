@@ -13,7 +13,7 @@ export interface RoadCar{
  wheel:'five'|'multi'|'steel'|'twin'|'petal';rows:1|2|3;top?:'camper'|'ladder';
 }
 /** What is built from boxes and hulls instead: trucks, coaches and motorhomes (road-heavy.ts). */
-export interface RoadHeavy{kind:'heavy';id:string;share:number;heightM:number;body:'box-truck'|'semi-box'|'semi-tank'|'semi-lumber'|'coach'|'motorhome'|'cabover-camper';}
+export interface RoadHeavy{kind:'heavy';id:string;share:number;heightM:number;body:'box-truck'|'semi-box'|'semi-tank'|'semi-lumber'|'coach'|'motorhome'|'cabover-camper'|'tactical'|'armoured';}
 export type RoadModel=RoadCar|RoadHeavy;
 
 const plan:Line=[[-.5,.84],[-.47,.92],[-.40,.975],[-.25,1],[.22,1],[.36,.985],[.44,.93],[.48,.86],[.5,.80]],sill:Line=[[-.5,.34],[-.46,.26],[-.38,.20],[.38,.19],[.46,.21],[.5,.27]];
@@ -81,10 +81,16 @@ const PURSUIT:readonly RoadModel[]=[
  car({id:'pursuit',share:1,heightM:1.42,eye:1.12,head:-.14,doors:[-.050,-.240],grille:'mesh',lamps:'slim',tails:'bar',wheel:'five',rows:1,
   design:{...base,crestAt:.90,square:3.1,flare:.022,plan:[[-.5,.88],[-.47,.95],[-.40,.99],[-.28,1],[-.08,.97],[.14,.97],[.29,1],[.40,.98],[.46,.90],[.5,.82]],sill:sill.map(([at,y])=>[at,y-.03] as const),...lines({bonnet:.80,nose:.55,cowl:.945,belt:.945,tail:.88,tailTop:1.05,cowlAt:.165,tailAt:-.39,waist:.64}),canopy:house({front:.170,header:.030,rearHeader:-.215,end:-.400,pillars:[-.050,-.225],sideEnd:-.290,belt:.835,rail:.585,foot:.685,back:.955,middle:.86,tail:.745})}}),
 ];
+/** Emergency vehicles have one shape each: no police truck is drawn as a coach, no tow truck as a motorhome. */
+const SERVICE:Readonly<Record<string,readonly RoadModel[]>>={
+ 'police-van':[VANS[0]!],'aid-ambulance':[VANS[0]!],
+ 'police-swat':[{kind:'heavy',id:'tactical',share:1,heightM:3.05,body:'tactical'}],
+ 'police-armoured':[{kind:'heavy',id:'armoured',share:1,heightM:2.6,body:'armoured'}],
+ 'aid-fire':[TRUCKS[0]!],'aid-tow':[TRUCKS[0]!],
+};
 /** Every model of a class of ordinary vehicle. The first is what the class was always drawn as. */
 export function roadModels(def:VehicleDefinition):readonly RoadModel[]{
- if(def.emergencyRole==="police"&&def.bodyStyle==="van")return VANS;
- if(def.emergencyRole==="police"&&def.bodyStyle==="truck")return TRUCKS;
+ const service=SERVICE[def.id];if(service)return service;
  if(def.id==='police-interceptor')return PURSUIT;if(def.id==='police-electric')return ELECTRIC;if(def.emergencyRole==='police')return POLICE;
  return def.bodyStyle==='estate'?ESTATES:def.bodyStyle==='van'?VANS:def.bodyStyle==='truck'?TRUCKS:SEDANS;
 }

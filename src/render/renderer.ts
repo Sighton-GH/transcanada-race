@@ -677,7 +677,7 @@ export class GameRenderer {
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);
     const live=trials.garbage!=='now'?this.liveScratch:new Set<string>();live.clear();
   const present=this.replayFrame?null:this.presenter;
-  this.strip?.(this.replayFrame?undefined:campaign.worldActors?.strip,this.origin);
+  this.strip?.(this.replayFrame?this.replayFrame.strip:campaign.worldActors?.strip,this.origin);
   this.winch?.(this.replayFrame?undefined:this.worldActors,this.origin);
   /** Which way each ordinary driver signals; a recording does not hold it. */const turns=trials.garbage!=='now'?this.turnsScratch:new Map<string,'none'|'left'|'right'>();
   turns.clear();if(!this.replayFrame)for(const agent of campaign.traffic.agents)turns.set(agent.id,agent.indicator);
@@ -693,7 +693,7 @@ export class GameRenderer {
      rot.set(q?.x??0,q?.y??Math.sin(heading/2),q?.z??0,q?.w??Math.cos(heading/2))
     }
    }else{visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);}if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5,this.settings.reducedMotion);visual.setWeather?.(carWeather);if(vehicle)visual.setLights?.({...lightsOf(vehicle,beam,this.seaTime,turns.get(id)),tail});this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
-  if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
+  if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);const shown=draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached);if(v.hazards){const flash=this.seaTime%.9<.45;shown.setLights?.({beam,tail,left:flash,right:flash});}shown.setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
   else {
    for(const r of campaign.rivals){const physical=this.physicalStates.get(r.id),source=rivalVisualSource(r,campaign.progressM,physical?Math.hypot(physical.position.x-state.position.x,physical.position.z-state.position.z):null,!!restoredActorBudget&&!!eligible?.has(r.id));if(source==='body'&&physical)draw(r.id,r.carId,physical.position,physical.heading,physical);else if(source==='saved')draw(r.id,r.carId,r.vehicle.position,r.vehicle.heading,r.vehicle,true);}
    for(const actor of this.worldActors.ground.values()){const v=actor.vehicle,rig=draw(actor.id,v.definitionId,v.position,v.heading,v);if(actor.kind==='police')this.roadScenes.speedObserver(actor.id,rig.root,actor.boardingS??0,v.definitionId);if(actor.incident||actor.crew){const flash=this.seaTime%.9<.45;rig.setLights?.({beam,tail,left:flash,right:flash});}rig.setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}

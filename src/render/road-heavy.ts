@@ -162,6 +162,35 @@ export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,
    kit.cylinder('rolled-awning',.12,3.0,[W+.03,2.66,-.75],m.white,{turn:[Math.PI/2,0,0],sides:simple?6:10});box('roof-unit',m.white,[.70,.18,.85],[0,3.0,-.8],.05);
    grille(.42,.74,.87,2.705,2,m.plastic);lamps({x:.62,y:.81,z:2.71,wide:.24,high:.16});box('camper-bumper',m.plastic,[1.76,.20,.12],[0,.52,2.68],.05);plate('front',[0,.53,2.745]);tails(rear,.84,.92,true);box('rear-bumper',m.plastic,[1.98,.16,.10],[0,.50,rear+.01],.03);plate('rear',[0,.80,rear-.01]);mirrors(W-.04,1.50,1.86);
    for(const z of [zf,r0])wellAt(z,W-.03);roll([[zf,0],[r0,1]],'steel',.235);markers(m.marker,[-.6,0,.6].map(x=>[x,2.86,1.90] as const));roof={y:2.0,z:1.2,half:.8};break;}
+  case 'tactical':{
+   // A bonneted armoured crew truck: one tall body with leaning sides, small thick windows and a step all round.
+   const back=-E+.06,arches=[{z:f0,y:R,r:R+.12},{z:r0,y:R,r:R+.12}];
+   const lower=hull('sculpted-body',m.paint,[{z:back,half:1.19,low:.62,top:1.72,round:.03,edge:true},{z:1.98,half:1.21,low:.60,top:1.72,round:.03,edge:true},{z:2.02,half:1.13,low:.62,top:1.70,round:.10,roof:1.02,edge:true},{z:3.25,half:1.08,low:.64,top:1.56,round:.12,roof:.94},{z:E-.16,half:1.0,low:.68,top:1.42,round:.14,roof:.84}],arches,true);body=lower.mesh;
+   const upper=hull('crew-body',m.paint,[{z:back,half:1.19,low:1.70,top:2.86,round:.06,roof:1.05,edge:true},{z:.92,half:1.21,low:1.70,top:2.90,round:.06,roof:1.07,edge:true}]);
+   house({back:.90,header:1.52,front:2.02,belt:1.71,top:2.80,half:1.18,roof:1.06,door:1.02,eye:2.28,head:1.28,x:-.50},m.paint,{wall:false,roofTo:.88,roofHigh:.10});
+   kit.onSkin(joinSurfaces([lower.data,upper.data]));
+   for(const [a,b] of [[-.10,.52],[-1.22,-.60],[-2.34,-1.72]] as const){both('port-frame',m.gloss,a-.05,b+.05,2.05,2.48,.010,1);both('side-windows',m.lens,a,b,2.10,2.43,.018,1);}
+   seams([[[1.86,1.68],[1.86,.80]],[[1.02,1.68],[1.02,.80]]]);handle(1.21,1.58,1.16);
+   kit.panel('rear-window',m.lens,'rear',[[-.62,2.08],[-.12,2.08],[-.12,2.45],[-.58,2.45]],.012,2,1);kit.panel('rear-window',m.lens,'rear',[[.12,2.08],[.62,2.08],[.58,2.45],[.12,2.45]],.012,2,1);kit.panel('rear-door-gap',m.dark,'rear',[[-.008,.75],[.008,.75],[.008,2.75],[-.008,2.75]],.012,1,1);
+   for(const s of [-1,1]){box('entry-step',m.plastic,[.30,.07,2.10],[s*1.17,.60,.15],.02);box('mudguard-lip',m.plastic,[.06,.07,1.30],[s*1.17,1.17,f0],.02);if(!simple)kit.tube('grab-rail',[kit.local(s*1.08,2.96,-3.0),kit.local(s*1.08,3.02,-2.9),kit.local(s*1.08,3.02,.5),kit.local(s*1.08,2.96,.6)],.022,m.plastic,kit.root,5);}
+   box('roof-hatch',m.gloss,[.86,.10,.86],[0,2.94,-1.35],.04);box('roof-unit',m.gloss,[.52,.16,.62],[.42,2.97,-2.6],.05);
+   grille(.50,.86,1.30,E-.155,4,m.plastic);lamps({x:.76,y:1.04,z:E-.15,wide:.26,high:.20});
+   // The heavy bumper with its push bars.
+   hull('push-bumper',m.plastic,[{z:E-.28,half:1.20,low:.46,top:.82,round:.05,edge:true},{z:E-.02,half:1.12,low:.48,top:.80,round:.06}]);for(const s of [-1,1])box('push-bar',m.plastic,[.10,.78,.09],[s*.42,1.05,E-.05],.03);box('push-bar',m.plastic,[.94,.09,.09],[0,1.38,E-.05],.03);box('push-bar',m.plastic,[.94,.09,.09],[0,1.02,E-.05],.03);
+   plate('front',[0,.64,E]);plate('rear',[-.70,.86,back-.005]);tails(back,.98,1.10,true);box('rear-bumper',m.plastic,[2.30,.20,.14],[0,.56,back+.02],.04);
+   mirrors(1.20,2.10,1.92);for(const z of [f0,r0])wellAt(z,1.20);axleTube(f0);axleTube(r0);roll([[f0,0],[r0,1]],'truck',.34);markers(m.marker,[-.7,0,.7].map(x=>[x,2.93,1.50] as const));roof={y:2.90,z:1.2,half:1.05};break;}
+  case 'armoured':{
+   // A six-wheeled carrier: a low hull that slopes on every side, slits for windows and a flat lookout on top. No weapons.
+   const middle=(f0+r0)/2,arches=[f0,middle,r0].map(z=>({z,y:R,r:R+.10}));
+   const upper=hull('sculpted-body',m.paint,[{z:-E+.05,half:1.16,low:.98,top:1.86,round:.03,roof:.82,edge:true},{z:-E+.42,half:1.32,low:.92,top:2.06,round:.03,roof:.92,edge:true},{z:1.42,half:1.32,low:.92,top:2.08,round:.03,roof:.94,edge:true},{z:2.62,half:1.24,low:.94,top:1.54,round:.03,roof:.98,edge:true},{z:E-.03,half:1.02,low:1.02,top:1.26,round:.03,roof:.90}],arches,true);body=upper.mesh;kit.onSkin(upper.data);
+   hull('belly',m.dark,[{z:-E+.30,half:.82,low:.58,top:1.10,round:.02,edge:true},{z:2.70,half:.82,low:.56,top:1.10,round:.02,edge:true},{z:E-.20,half:.76,low:.92,top:1.16,round:.02}]);
+   // Slits: two for the driver on the front slope, three each side.
+   const slope=Math.atan2(2.08-1.54,1.20);for(const s of [-1,1]){box('vision-frame',m.gloss,[.60,.05,.30],[s*.42,1.905,1.80],.02,[slope,0,0]);box('vision-block',m.lens,[.50,.05,.20],[s*.42,1.918,1.80],.02,[slope,0,0]);}
+   for(const [a,b] of [[.55,1.05],[-.70,-.20],[-1.95,-1.45]] as const){both('port-frame',m.gloss,a-.05,b+.05,1.56,1.80,.012,1);both('side-windows',m.lens,a,b,1.60,1.76,.020,1);}
+   kit.cylinder('lookout',1.24,.26,[0,2.20,-.35],m.paint,{sides:simple?10:20});kit.cylinder('lookout-hatch',.86,.07,[0,2.36,-.35],m.gloss,{sides:simple?10:20});for(let i=0;i<(simple?0:6);i++){const a=i/6*Math.PI*2;box('vision-block',m.lens,[.20,.09,.06],[Math.sin(a)*.60,2.27,-.35+Math.cos(a)*.60],.01,[0,a,0]);}
+   for(const s of [-1,1]){box('stowage',m.gloss,[.22,.26,1.10],[s*1.02,1.98,-2.35],.04);box('side-step',m.plastic,[.16,.06,.40],[s*1.24,.78,(f0+middle)/2],.02);if(!simple)kit.tube('tow-loop',[kit.local(s*.62,1.02,E-.05),kit.local(s*.62,.92,E+.03),kit.local(s*.62,.82,E-.06)],.028,m.trim,kit.root,5);}
+   lamps({x:.80,y:1.14,z:E-.02,wide:.24,high:.15});box('push-bumper',m.plastic,[2.16,.20,.18],[0,.90,E-.10],.05);plate('front',[0,.90,E]);tails(-E+.05,.92,1.16);kit.panel('rear-ramp',m.gloss,'rear',[[-.62,1.02],[.62,1.02],[.56,1.78],[-.56,1.78]],.012,1,1);plate('rear',[-.86,1.36,-E+.03]);
+   for(const z of [f0,middle,r0]){wellAt(z,1.30);axleTube(z);}roll([[f0,0],[r0,1],[middle,1]],'truck',.38);roof={y:2.08,z:.6,half:.92};break;}
  }
  /** An invented haulier's name along both sides of a load box. */
  function name(word:string,y:number,size:number,z:number){

@@ -13,7 +13,7 @@ import { getVehicleDefinition, GRAVITY, requestService, steeringAssistFactor, VE
 import { PEAK_SLIP_RATIO } from '../vehicles/dynamics';
 import type { Vec3, VehicleEnvironment, VehicleInput, VehicleState } from '../vehicles';
 import type { RouteProjection, WorldRoute } from '../world/route';
-import { bendWindow, Coaster, crossesOver, levelBeside, needsPhysics, noWayAcross, trafficProjection, trafficPreview, trafficRoad, twoWayGraph } from './far-traffic';
+import { bendWindow, Coaster, crossesOver, levelBeside, needsPhysics, noWayAcross, trafficProjection, trafficRoad, twoWayGraph } from './far-traffic';
 import type { NearCar } from './far-traffic';
 import { BEHIND_M, drawingApart, leavingSpeedMps, leftBehind } from './traffic';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -223,16 +223,14 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   let maxCurvature = Math.abs(pursuitCurvature);
   // Preview curvature over the actual stopping distance; a bend beyond the steering lookahead still requires braking.
   const preview = clamp(speed * speed / (2 * brakeAcceleration) + 35, 45, Math.max(45, plan.previewMaxM ?? 220));
-  const fastBends=def.id.startsWith("traffic-")&&!path&&(trials.traffic==="f"||trials.traffic==="e"&&plan.sagLimitG===undefined&&plan.crestLimitG===undefined)?bendWindow(route,direction):undefined;
-  const bends = !fastBends&&def.id.startsWith('traffic-') && !path && plan.sagLimitG === undefined && plan.crestLimitG === undefined
-    ? trafficPreview(route, direction) : undefined;
+  // Ordinary traffic reads bends and slopes from a table that all of it shares (far-traffic.ts).
+  const table = def.id.startsWith('traffic-') && !path ? bendWindow(route, direction) : undefined;
   for (let distance = 0; distance <= preview; distance += 6) {
     const s = clamp(plan.progressM + direction * distance, 0, plan.endM);
-    const knot=fastBends&&s>=5.25&&s<=plan.endM-5.25;
-    const cached = s >= 5.25 && s <= plan.endM - 5.25 && bends;
-    const a = knot?here:cached ? cached(s - 5) : trafficRoad(route, clamp(s - 5, 0, plan.endM), direction);
-    const b = knot?here:cached ? cached(s + 5) : trafficRoad(route, clamp(s + 5, 0, plan.endM), direction);
-    const signed = knot?fastBends!.at(s):path ? path.curvatureAt(s) : angle(b.heading - a.heading) / Math.max(.1, Math.abs(b.chainage - a.chainage));
+    const known = table && s >= 5.25 && s <= plan.endM - 5.25 ? table : undefined;
+    const a = known ? here : trafficRoad(route, clamp(s - 5, 0, plan.endM), direction);
+    const b = known ? here : trafficRoad(route, clamp(s + 5, 0, plan.endM), direction);
+    const signed = known ? known.at(s) : path ? path.curvatureAt(s) : angle(b.heading - a.heading) / Math.max(.1, Math.abs(b.chainage - a.chainage));
     const curvature = Math.abs(signed);
     maxCurvature = Math.max(maxCurvature, curvature);
     if (curvature > 1e-5) {
@@ -250,7 +248,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     }
     if (plan.sagLimitG !== undefined || plan.crestLimitG !== undefined) {
       // The change of grade per metre is the vertical curvature: positive in a dip whichever way the car travels.
-      const vertical = knot?fastBends!.vertical(s):(b.grade - a.grade) / Math.max(.1, Math.abs(b.chainage - a.chainage)), limit = vertical > 0 ? plan.sagLimitG : plan.crestLimitG;
+      const vertical = known ? known.vertical(s) : (b.grade - a.grade) / Math.max(.1, Math.abs(b.chainage - a.chainage)), limit = vertical > 0 ? plan.sagLimitG : plan.crestLimitG;
       if (limit !== undefined && Math.abs(vertical) > 1e-5) {
         const verticalSpeed = Math.sqrt(GRAVITY * Math.max(.05, limit) / Math.abs(vertical));
         target = Math.min(target, Math.sqrt(verticalSpeed * verticalSpeed + 2 * brakeAcceleration * Math.max(0, distance - 9)));
@@ -812,7 +810,7 @@ export class PhysicalAgentCoordinator {
         }
       }
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
-        visibilityM: trials.rescue==='a'&&binding.other?.kind==='civilian'?driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
+        visibilityM: binding.other?.kind==='civilian'?driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
         direction: binding.direction, targetSpeedMps: target, endM: end, through: !rival, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : binding.other?.kind === 'police' ? 5 * grip : undefined,
         ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample && !stop ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),

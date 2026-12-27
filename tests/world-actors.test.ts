@@ -117,7 +117,7 @@ describe('actual Rapier civilian and fictional pursuit actors',()=>{
  it('dispatches stable police identities beyond visibility, bounds the response count and keeps disabled visible vehicles resident',async()=>{
   const f=await setup(true);f.campaign.worldActors=createWorldActors(77);f.campaign.worldActors.nextDispatchS=0;f.campaign.pursuit.heat=100;f.campaign.pursuit.requestedGroundUnits=6;
   tick(f);const units=f.campaign.worldActors.ground.filter(actor=>actor.kind==='police');expect(units).toHaveLength(1);
-  expect(Math.hypot(units[0]!.vehicle.position.x-f.physics.state.position.x,units[0]!.vehicle.position.z-f.physics.state.position.z)).toBeGreaterThan(900);
+  expect(Math.hypot(units[0]!.vehicle.position.x-f.physics.state.position.x,units[0]!.vehicle.position.z-f.physics.state.position.z)).toBeGreaterThan(800); // Called units join from just beyond the 700 m of view, where the road is loaded.
   for(let i=0;i<120;i++)tick(f);expect(f.campaign.worldActors.ground.filter(actor=>actor.kind==='police')).toHaveLength(1);
   const actor=actorFixture(f.route,'police-disabled','police-sedan',2030);actor.vehicle.destroyed=true;actor.vehicle.damage.structure=1;f.campaign.worldActors.ground.push(actor);tick(f);
   expect(f.campaign.worldActors.ground.some(item=>item.id===actor.id)).toBe(true);expect(actor.status).toBe('disabled');expect(actor.targetSpeedMps).toBe(0);
