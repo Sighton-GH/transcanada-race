@@ -1070,7 +1070,7 @@ export function validateWorldActors(value: unknown): asserts value is WorldActor
   const ids=new Set<string>();
   if(value.strip!==undefined){
     const s=value.strip;
-    if(!object(s)||!vector(s)||!number(s.station)||!number(s.offset,-40,40)||!number(s.heading,-7,7)||!number(s.expires))throw new Error('Invalid strip');
+    if(!object(s)||!number(s.station)||!number(s.offset,-40,40)||!number(s.heading,-7,7)||!number(s.expires)||!vector(s))throw new Error('Invalid strip');
   }
   if(value.nextStripS!==undefined&&!number(value.nextStripS))throw new Error('Invalid strip timer');
   for(const actor of value.ground){
