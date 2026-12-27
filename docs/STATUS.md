@@ -40,6 +40,9 @@ Everything open on 26 December in one branch on 137cf18: the real line from Vanc
 - **A save was refused** while a police car came the other way on a two-way road. `main` has it too (`src/ai/world-actors.ts`).
 - **Ledges and walls on ramps:** half-metre steps where a ramp meets a roundabout or a steep road, a bridge wall across its own loop ramp at km 53.0, a flyover's bank across a ramp at km 447.7.
 - **Paint** of the other direction has a row every 12 m also round the outside of a bend.
+- **Bridge steel in the way.** The truss under Spences Bridge (km 315.0) hung down onto Colvin Road and the road beside it. It stands over the river now, with shallow girders at the banks (`src/world/river-spans.ts`), and so does the one at Alexandra Bridge. A viaduct's handrail at km 809.9 ended 4 m inside the mouth of a side road (`src/world/canyon.ts`).
+
+A car also drove every ramp and side road, in 15 parts with `TCR_RAMP_DRIVE`. On 23 of them it lifts wheels for a moment at 47 km/h; they are at the end of `docs/LEFT-OUT.md`. The other reports are the test driver swinging wide in tight bends.
 
 The real road's ramps and roads that are not in the game: `docs/LEFT-OUT.md`.
 
