@@ -458,7 +458,7 @@ export class GameRenderer {
    if(pose)dest.set(pose.x,pose.y,pose.z,pose.w)
    else Quaternion.FromEulerAnglesToRef(0,state.heading,0,dest)
   }else player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);
-  const forward=(trials.garbage==='a'?this.forwardScratch:new Vector3()).set(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
+  const forward=(trials.garbage==='a'||this.cameraScratch?this.forwardScratch:new Vector3()).set(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
   if(this.mode==='menu'){
    if(!this.settings.reducedMotion)this.menuMotionS+=dt;
    const roadAhead=this.route.sample(campaign.progressM+MENU_CAMERA.roadLookaheadM);
@@ -468,10 +468,10 @@ export class GameRenderer {
   }
   else if(this.mode==='watch')this.watchRig.follow(this.orbit,pos,state.heading,dt);
   else if(this.mode==='photo'||this.mode==='replay'){this.orbit.target.copyFrom(pos);this.orbit.target.y+=.2;}
-  else if(this.mode==='cockpit'){const seat=this.cockpitPoint(state,player.cockpitEye,dt),eye=Vector3.TransformCoordinates(seat,player.root.computeWorldMatrix(true));this.camera.position.copyFrom(eye);const jolt=this.crashView?.shake;if(jolt)this.camera.position.addInPlaceFromFloats(jolt.x*.35,jolt.y*.35,jolt.z*.35);const {yaw,pitch}=this.look,ahead=20*Math.cos(pitch);const look=Vector3.TransformCoordinates(seat.add(new Vector3(Math.sin(yaw)*ahead,-20*Math.sin(pitch),Math.cos(yaw)*ahead)),player.root.getWorldMatrix());this.camera.setTarget(look);}
-  else {const zoom=this.look.zoom.outside,desired=pos.subtract(forward.scale((8.2+Math.min(3,Math.abs(state.speedMps)*.025))*zoom)).add((this.up??Vector3.Up()).scale(3.1*zoom));this.camera.position.subtractInPlace(this.chaseOffset);this.chase.follow(this.camera.position,desired,dt);
+  else if(this.mode==='cockpit'){const seat=this.cockpitPoint(state,player.cockpitEye,dt),eye=Vector3.TransformCoordinatesToRef(seat,player.root.computeWorldMatrix(true),this.cameraScratch?this.seatWorld:new Vector3());this.camera.position.copyFrom(eye);const jolt=this.crashView?.shake;if(jolt)this.camera.position.addInPlaceFromFloats(jolt.x*.35,jolt.y*.35,jolt.z*.35);const {yaw,pitch}=this.look,ahead=20*Math.cos(pitch);const look=Vector3.TransformCoordinates(seat.add(new Vector3(Math.sin(yaw)*ahead,-20*Math.sin(pitch),Math.cos(yaw)*ahead)),player.root.getWorldMatrix());this.camera.setTarget(look);}
+  else {const zoom=this.look.zoom.outside,desired=this.cameraScratch?this.offsetPoint(pos,forward,-(8.2+Math.min(3,Math.abs(state.speedMps)*.025))*zoom,3.1*zoom,this.chaseDesired):pos.subtract(forward.scale((8.2+Math.min(3,Math.abs(state.speedMps)*.025))*zoom)).add((this.up??Vector3.Up()).scale(3.1*zoom));this.camera.position.subtractInPlace(this.chaseOffset);this.chase.follow(this.camera.position,desired,dt);
    // Road shake sits on top of the followed position (it is not fed back into it, which made it depend on the frame rate).
-   const shake=this.settings.cameraShake&&!this.settings.reducedMotion?Math.min(.06,Math.abs(state.speedMps)*.0005)*Math.sin(campaign.elapsedS*33):0;(this.up??Vector3.Up()).scaleToRef(shake,this.chaseOffset);this.camera.position.addInPlace(this.chaseOffset);const target=pos.add(forward.scale(8)).add((this.up??Vector3.Up()).scale(.9));if(this.look.active)this.lookAround(pos,forward,target);this.camera.setTarget(target);
+   const shake=this.settings.cameraShake&&!this.settings.reducedMotion?Math.min(.06,Math.abs(state.speedMps)*.0005)*Math.sin(campaign.elapsedS*33):0;(this.up??Vector3.Up()).scaleToRef(shake,this.chaseOffset);this.camera.position.addInPlace(this.chaseOffset);const target=this.cameraScratch?this.offsetPoint(pos,forward,8,.9,this.chaseTarget):pos.add(forward.scale(8)).add((this.up??Vector3.Up()).scale(.9));if(this.look.active)this.lookAround(pos,forward,target);this.camera.setTarget(target);
    const crash=this.crashView;if(crash?.orbit){const a=state.heading+Math.PI+crash.orbit.angleRad;this.camera.position.set(pos.x+Math.sin(a)*crash.orbit.distanceM,pos.y+crash.orbit.heightM,pos.z+Math.cos(a)*crash.orbit.distanceM);this.camera.setTarget(pos.add(new Vector3(0,.5,0)));}
    if(crash)this.camera.position.addInPlaceFromFloats(crash.shake.x,crash.shake.y,crash.shake.z);}
   if(this.crashEffects&&this.mode!=='menu'){const def=getVehicleDefinition(state.definitionId);this.crashEffects.eye=this.scene.activeCamera?.position??null;this.crashEffects.update(dt,state,Vector3.TransformCoordinates(bonnetLocal(def),player.root.computeWorldMatrix(true)),pos.y-def.cogHeightM);}
@@ -485,6 +485,15 @@ export class GameRenderer {
  }
  private readonly liveScratch=new Set<string>()
  private readonly turnsScratch=new Map<string,'none'|'left'|'right'>()
+ private readonly cameraScratch=trials.reuse==='a'||trials.reuse==='c'
+ private readonly normalUp=Vector3.Up()
+ private readonly chaseDesired=new Vector3()
+ private readonly chaseTarget=new Vector3()
+ private readonly seatWorld=new Vector3()
+ private offsetPoint(pos:Vector3,forward:Vector3,distance:number,height:number,out:Vector3){
+  const up=this.up??this.normalUp
+  return out.set(pos.x+forward.x*distance+up.x*height,pos.y+forward.y*distance+up.y*height,pos.z+forward.z*distance+up.z*height)
+ }
  private readonly forwardScratch=new Vector3()
  private readonly packedPose=new Float64Array(7)
  private applyVisualUpdates(restoredActorBudget?:RestoredVisualBudget){
