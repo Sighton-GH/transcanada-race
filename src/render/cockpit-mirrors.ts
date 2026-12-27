@@ -11,6 +11,8 @@ import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { Observer } from '@babylonjs/core/Misc/observable';
 import type { Scene } from '@babylonjs/core/scene';
 import type { CarMirrorSurface } from './car';
+import { beyondDrawRange } from './draw-candidates';
+import { mirrorTrees } from './look/forest';
 
 const MIN_RESOLUTION = 16;
 const MAX_RESOLUTION = 1024;
@@ -36,6 +38,44 @@ type ReflectionMaterial = Material & { reflectionTexture: BaseTexture | null };
 /** A frame longer than this shows no picture of the frame before in a mirror, milliseconds. */
 const REUSE_UNDER_MS = 100;
 
+/**
+ * The panes see different parts of the road, but use the same driver's camera
+ * for LOD. Check availability and update world bounds just once for that camera
+ * in a scene render. Explicit texture renders (including readiness probes) may
+ * move an object without advancing the frame and always rebuild the list.
+ */
+class MirrorCandidates {
+  private readonly ready: AbstractMesh[] = [];
+  private frame = -1;
+  private camera: Camera | null = null;
+
+  collect(source: readonly AbstractMesh[], length: number, scene: Scene, camera: Camera | null): AbstractMesh[] {
+    const frame = scene.getFrameId(), ready = this.ready;
+    if (camera && camera === this.camera && frame === this.frame) return ready;
+    this.frame = frame;
+    this.camera = camera;
+    ready.length = 0;
+    for (let i = 0; i < length; i++) {
+      const mesh = source[i];
+      if (!mesh || mesh.isBlocked || (!mesh.isVisible && !mesh.alwaysSelectAsActiveMesh) || !mesh.isEnabled() || !mesh.subMeshes?.length) continue;
+      if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
+        // The scene tests LOD before the forward frustum. A visit this frame
+        // already refreshed the transform even for a car behind the driver.
+        const lod = camera && mesh._internalAbstractMeshDataInfo._currentLOD.get(camera);
+        if (lod && lod[1] === frame) {
+          if (!lod[0]) continue;
+        } else {
+          // Far-layer meshes and off-screen frozen tiles can miss that visit.
+          if (!mesh.isWorldMatrixFrozen) mesh.computeWorldMatrix();
+          if (camera && beyondDrawRange(mesh, camera)) continue;
+        }
+      }
+      ready.push(mesh);
+    }
+    return ready;
+  }
+}
+
 class EyeMirrorTexture extends MirrorTexture {
   private readonly eye = Vector3.Zero();
   private readonly eyeDelta = Vector3.Zero();
@@ -60,7 +100,7 @@ class EyeMirrorTexture extends MirrorTexture {
   private readonly toTexture = Matrix.FromValues(.5, 0, 0, 0, 0, -.5, 0, 0, 0, 0, 0, 0, .5, .5, 1, 1);
   private readonly corner = Vector3.Zero();
 
-  constructor(name: string, scene: Scene, private readonly surface: AbstractMesh) {
+  constructor(name: string, scene: Scene, private readonly surface: AbstractMesh, shared: MirrorCandidates) {
     // Half-float: the picture is linear light where the film look is applied afterwards, and 8 bits would band in the dark.
     super(name, { width: INITIAL_RESOLUTION, height: INITIAL_RESOLUTION }, scene, true, scene.getEngine().getCaps().textureHalfFloatRender ? Constants.TEXTURETYPE_HALF_FLOAT : Constants.TEXTURETYPE_UNSIGNED_BYTE);
     this.samples = Math.min(4, scene.getEngine().getCaps().maxMSAASamples || 1);
@@ -77,7 +117,8 @@ class EyeMirrorTexture extends MirrorTexture {
       // An explicit Babylon render list bypasses scene frustum culling.
       const planes = scene.frustumPlanes;
       const camera = scene._isInIntermediateRendering() ? this.cameraForLOD ?? scene.activeCamera : null;
-      const frame = scene.getFrameId();
+      if (!candidates) return visible;
+      const ready = shared.collect(candidates, length, scene, camera);
       // Bound a sphere's diameter in mirror texels. For a visible point, |x/w|
       // and |y/w| are at most one. Across the sphere the numerator can change
       // by 2r times the projection scale plus the off-axis crop, and w by 2r.
@@ -86,19 +127,13 @@ class EyeMirrorTexture extends MirrorTexture {
         this.getRenderWidth() * (Math.abs(p[0]!) + Math.abs(p[8]!) + 1),
         this.getRenderHeight() * (Math.abs(p[5]!) + Math.abs(p[9]!) + 1),
       );
-      for (let index = 0; index < length; index++) {
-        const mesh = candidates![index];
-        // The far land's depth-only copy stands in for the far view, which a mirror draws itself.
-        if (!mesh || (mesh.metadata as { farOccluder?: boolean } | null)?.farOccluder || mesh.isBlocked || !mesh.isEnabled() || !mesh.isVisible || !mesh.subMeshes?.length) continue;
+      for (let index = 0; index < ready.length; index++) {
+        const source = ready[index]!;
+        // A tree behind the driver can be the only visible instance of its
+        // species here. Ask for this crop before applying forward visibility.
+        const mesh = planes && source.alwaysSelectAsActiveMesh ? mirrorTrees(source, this, this.mirroredEye, planes) : source;
+        if (!mesh?.isVisible) continue;
         if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
-          // Scene evaluates LOD after computing the world matrix, before testing
-          // the forward frustum. ObjectRenderer uses this same camera/frame pair.
-          // A null choice cannot draw. Unvisited meshes (including the far layer)
-          // and standalone renders still need their transforms computed here.
-          const lod = camera && mesh._internalAbstractMeshDataInfo._currentLOD.get(camera);
-          if (lod && lod[1] === frame) {
-            if (!lod[0]) continue;
-          } else mesh.computeWorldMatrix();
           if (planes && !mesh.isInFrustum(planes)) continue;
           const bounds = mesh.getBoundingInfo();
           // Distant roadside parts such as bollards can be kilometres behind us.
@@ -108,7 +143,14 @@ class EyeMirrorTexture extends MirrorTexture {
             const depth = c.x * view[2]! + c.y * view[6]! + c.z * view[10]! + view[14]!;
             if (depth - r > 1000 && depth - r > 4 * r * scale) continue;
           }
-          if (bounds.boundingBox.vectorsWorld.every(corner => this.mirrorPlane.signedDistanceTo(corner) > 1e-6)) continue;
+          // Only boxes centred behind the glass could lie wholly on the
+          // discarded side. Keep a box as soon as any corner crosses the plane.
+          const box = bounds.boundingBox, plane = this.mirrorPlane;
+          if (plane.signedDistanceTo(box.centerWorld) > 1e-6) {
+            let i = 0;
+            while (i < 8 && plane.signedDistanceTo(box.vectorsWorld[i]!) > 1e-6) i++;
+            if (i === 8) continue;
+          }
         }
         visible.push(mesh);
       }
@@ -265,6 +307,7 @@ export class CockpitMirrors {
   private readonly normal = Vector3.Zero();
   private readonly up = Vector3.Zero();
   private readonly scratch = Vector3.Zero();
+  private readonly zero = Vector3.Zero();
   private afterRenderObserver: Observer<Scene> | null = null;
   private scene: Scene | null;
   private playerRoot: TransformNode | null;
@@ -276,6 +319,7 @@ export class CockpitMirrors {
   constructor(scene: Scene, surfaces: readonly CarMirrorSurface[], playerRoot: TransformNode) {
     this.scene = scene;
     this.playerRoot = playerRoot;
+    const shared = new MirrorCandidates();
     const uniqueMeshes = new Set<AbstractMesh>();
     const uniqueMaterials = new Set<Material>();
     for (const surface of surfaces) {
@@ -295,7 +339,7 @@ export class CockpitMirrors {
         let texture: EyeMirrorTexture | null = null;
         try {
           const originalReflection = material.reflectionTexture ?? null;
-          texture = new EyeMirrorTexture(`cockpit-mirror-${surface.mesh.name}-${surface.mesh.uniqueId}`, scene, surface.mesh);
+          texture = new EyeMirrorTexture(`cockpit-mirror-${surface.mesh.name}-${surface.mesh.uniqueId}`, scene, surface.mesh, shared);
           // With the film look applied after the scene, what a mirror draws is linear light; read as display colours it came out almost black.
           texture.gammaSpace = !scene.imageProcessingConfiguration.applyByPostProcess;
           texture.renderList = [];
@@ -332,7 +376,8 @@ export class CockpitMirrors {
   private canRender(mesh: AbstractMesh): boolean {
     const playerRoot = this.playerRoot;
     if (!playerRoot || mesh === playerRoot || mesh.isDescendantOf(playerRoot) || this.mirrorMeshes.has(mesh)) return false;
-    if (hasMirrorReflection(mesh.material)) return false;
+    // A mirror draws the far land itself, never its depth-only stand-in.
+    if ((mesh.metadata as { farOccluder?: boolean } | null)?.farOccluder || hasMirrorReflection(mesh.material)) return false;
     return true;
   }
 
@@ -377,7 +422,7 @@ export class CockpitMirrors {
       const linear = this.scene!.imageProcessingConfiguration.applyByPostProcess;
       if (texture.gammaSpace === linear) { texture.gammaSpace = !linear; entry.material.markAsDirty(1); }
       const meshWorld = entry.surface.mesh.computeWorldMatrix(true);
-      Vector3.TransformCoordinatesToRef(Vector3.Zero(), meshWorld, this.center);
+      Vector3.TransformCoordinatesToRef(this.zero, meshWorld, this.center);
       Vector3.TransformNormalToRef(entry.surface.normal, this.rootNormalMatrix, this.normal);
       if (!validSurfaceVector(this.normal)) throw new Error(`Cockpit mirror surface ${entry.surface.mesh.name} has a degenerate world normal`);
       this.normal.normalize();

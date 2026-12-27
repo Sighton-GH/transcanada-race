@@ -38,6 +38,8 @@ const FINE_M = 1500, COARSE_M = 5200;
 const SLOTS = 34;
 /** Squares asked for and not yet painted at one time. */
 const WAITING = 3;
+const REACH = [[1, FINE_M], [COARSE, COARSE_M]] as const;
+const clock = () => performance.now();
 
 interface LandState { /** 1 in spring: flowers in the grass. */ spring: number; /** Dry country: balsamroot; elsewhere dandelions, daisies and lupins. */ dry: number; time: number; wet: number; /** 0 for the lightest drawing (weak graphics cards), 1 for all of it. */ rich: number }
 
@@ -222,9 +224,11 @@ export class LandGround {
   private readonly table = new Uint8Array(TABLE * TABLE * SECTIONS * 4);
   private readonly maps: { colour: RawTexture2DArray; detail: RawTexture2DArray; table: RawTexture };
   private readonly painted: { square: Square; levels: NonNullable<PaintedSquare['levels']> }[] = [];
-  private readonly places = new Map<number, LandPlace>();
+  /** The drive check reads these as LandPlace values too. Keep their usual section keys and projection matrix. */
+  private readonly places = new Map<number, LandPlace & { x: number; z: number; i: number; j: number }>();
+  private readonly tintPosition = { x: 0, z: 0 };
   private painter: LandPainter | null = null;
-  private nextId = 1; private turn = 0; private asked = 0; private lastPlan = ''; private disposed = false;
+  private nextId = 1; private turn = 0; private asked = 0; private disposed = false;
   /** The land on the Minimum level's ground. */
   readonly corners = new LandCorners({ coarse: COARSE, at: (section, i, j, coarse) => this.table[((wrap(j) + TABLE * (section - 1)) * TABLE + wrap(i)) * 4 + (coarse ? 1 : 0)]! });
   private readonly highways = new Map<number, Float32Array>();
@@ -243,12 +247,15 @@ export class LandGround {
   /** The same map on a hillside material that paints its own colour and lays its own snow (the interchanges' land-shader.ts). Its meshes need the land coordinates too. */
   onHill(material: Material): void { this.plugins.push(new LandPlugin(material, this.maps, this.state, MAP_PX[this.px], true)); waterOn(this.scene, 'hill', material); }
   /** Ground of a section is on screen: `place` says where in the section's plan a point of the race lies. */
-  know(place: LandPlace): void { this.places.set(place.section, place); }
+  know(place: LandPlace): void {
+    const previous = this.places.get(place.section);
+    this.places.set(place.section, { section: place.section, m: place.m, x: 0, z: 0, i: previous?.i ?? NaN, j: previous?.j ?? NaN });
+  }
   /** Goes up whenever a square is painted or given up. */
   version = 0;
   /** The painted colour (display values) at a place of the race's frame; null where the map is blank, not painted yet, or water. */
   colourAt(x: number, y: number, z: number): readonly [number, number, number] | null {
-    for (const place of this.places.values()) { const p = onLand(place, x, y, z), tint = this.corners.tintAt(place.section, p.x / SQUARE_M, p.z / SQUARE_M); if (tint) return tint; }
+    for (const place of this.places.values()) { const p = onLand(place, x, y, z, this.tintPosition), tint = this.corners.tintAt(place.section, p.x / SQUARE_M, p.z / SQUARE_M); if (tint) return tint; }
     return null;
   }
   setLook(look: SceneryLook, timeS: number, wetness: number, dryCountry = false): void {
@@ -264,18 +271,19 @@ export class LandGround {
   /** Keeps the squares round the car. `focus` is its place in the race's frame. */
   update(focus: { x: number; y?: number; z: number }): void {
     if (this.disposed) return;
-    this.corners.step();
+    this.corners.step(clock);
     // One a frame, and three when many wait: at the start of a drive, or after a jump along the road.
     for (let left = this.painted.length > 5 ? 3 : 1; left && this.painted.length; left--) { const { square, levels } = this.painted.shift()!; if (this.squares.get(square.key) === square) this.show(square, levels); }
-    let plan = ''; const at: { place: LandPlace; x: number; z: number }[] = [];
-    for (const place of this.places.values()) {
-      const p = onLand(place, focus.x, focus.y ?? 0, focus.z);
-      at.push({ place, ...p }); plan += `${place.section}:${Math.floor(p.x / 128)},${Math.floor(p.z / 128)};`;
+    let moved = false;
+    for (const at of this.places.values()) {
+      onLand(at, focus.x, focus.y ?? 0, focus.z, at);
+      const i = Math.floor(at.x / 128), j = Math.floor(at.z / 128);
+      if (i !== at.i || j !== at.j) { moved = true; at.i = i; at.j = j; }
     }
-    if (plan === this.lastPlan && (this.asked >= WAITING || !this.missing)) return;
-    this.lastPlan = plan; this.turn++;
+    if (!moved && (this.asked >= WAITING || !this.missing)) return;
+    this.turn++;
     const wanted: { square: Square; distance: number }[] = [];
-    for (const { place: { section }, x, z } of at) for (const [size, reach] of [[1, FINE_M], [COARSE, COARSE_M]] as const) {
+    for (const { section, x, z } of this.places.values()) for (const [size, reach] of REACH) {
       const side = SQUARE_M * size, away = (v: number, low: number) => Math.max(low - v, v - low - side, 0);
       for (let i = Math.floor((x - reach) / side); i <= Math.floor((x + reach) / side); i++) for (let j = Math.floor((z - reach) / side); j <= Math.floor((z + reach) / side); j++) {
         const distance = Math.hypot(away(x, i * side), away(z, j * side));

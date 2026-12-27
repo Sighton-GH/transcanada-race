@@ -291,7 +291,8 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   cards?.setTrees(all?Infinity:far-36);
  };
  const refreshTileTrees=()=>{
-  population=Array.from(tileTrees.values()).flat();if(!grownTrees)population=population.filter(tree=>!tree.grown);
+  population=[];
+  for(const trees of tileTrees.values())for(const tree of trees)if(grownTrees||!tree.grown)population.push(tree);
   selection=new VegetationSelection(population);
   selectTrees(treeFocus,true);
  };

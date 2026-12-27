@@ -208,7 +208,16 @@ export class GameRenderer {
  private autoFloor(){const floor=adaptiveFloor(devicePixelRatio,this.maxPixelRatio);return this.activeProfile().shadows>0?Math.min(floor,UPSCALED_FLOOR):floor;}
  /** The chosen field of view, opened up on a screen taller than wide (quality.ts). */
  private applyFov(){const {clientWidth,clientHeight}=this.canvas;this.camera.fov=verticalFov(this.settings.fov,clientHeight>0?clientWidth/clientHeight:1);}
- setCar(def:VehicleDefinition){this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.playerDefinition=def;{const {detail}=this.activeProfile();this.playerSimple=!carTier(detail);this.player=createPlayerVisual(this.scene,def,detail);}this.setQuality(this.settings);}
+ setCar(def:VehicleDefinition){
+  // A garage or replay switch changes the car only. Babylon removes its old
+  // meshes from the shadow map on disposal. Keep the map and all other passes.
+  this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.playerDefinition=def;
+  const {detail}=this.activeProfile();this.playerSimple=!carTier(detail);
+  this.player=createPlayerVisual(this.scene,def,detail);
+  // Settle any delayed Auto change just as at a quality change outside a drive.
+  this.reshapeCars(detail);
+  if(this.shadow)for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);
+ }
  /** The two lowest graphics levels draw every car from simpler shapes: when the level crosses that line, the cars are made again. */
  private reshapeCars(detail:number){
   this.carDetailWanted=detail;const tier=carTier(detail);
@@ -270,12 +279,16 @@ export class GameRenderer {
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
+   // Both the driver and the mirrors need these layouts. A mirror clips
+   // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
+   let card:Mesh|undefined,wideCard:Mesh|undefined;
    try{
+   card=forest?.rehearseCard?.(false);
+   if(this.api==='WebGPU')wideCard=forest?.rehearseCard?.(true);
    this.drawFrame();startupMark?.('warmup:first-draw');
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
    try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
-   }finally{release?.();}
    assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
    if(this.mode!=='menu'&&this.player.mirrorSurfaces?.length){
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
@@ -289,6 +302,7 @@ export class GameRenderer {
      }
     }
    }
+   }finally{wideCard?.dispose();card?.dispose();release?.();}
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
@@ -338,8 +352,9 @@ export class GameRenderer {
   })();return this.actorCompilation;
  }
  private drawFrame(){
-  // The rehearsal can draw directly, without a visual update in between.
-  if(this.world?.forest)this.world.forest.singleView=!this.warming&&(this.mode==='chase'||this.mode==='watch');
+  // Mirrors select their own trees. The rehearsal needs the whole set and
+  // can draw directly, without a visual update in between.
+  if(this.world?.forest)this.world.forest.singleView=!this.warming&&(this.mode==='chase'||this.mode==='watch'||this.mode==='cockpit');
   const start=performance.now();this.engine._drawCalls.fetchNewFrame();this.engine.beginFrame();try{this.scene.render();}finally{this.engine.endFrame();this.drawTrace.push({mode:this.mode,cpuMs:performance.now()-start,atMs:performance.now()});if(this.drawTrace.length>64)this.drawTrace.shift();}}
  async profile(assertPaused:()=>void){
   assertPaused();if(this.profiling||this.warming)throw new Error('Renderer is already preparing another operation.');this.profiling=true;

@@ -1,12 +1,13 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
 import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera';
 import { Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { airMass, daylight, horizonHaze, skyRadiance, sunLight, toDisplay } from '../src/render/sky-model';
+import * as skyModel from '../src/render/sky-model';
 import { FarTerrain, farClimate, farHeightAt, heightOffset, nearRoadIndex, occluderClearM, sampleLine, tilesNear, type FarGrid } from '../src/render/far-terrain';
 import { FAR_TERRAIN_TILES } from '../src/render/generated/far-terrain';
 import { Atmosphere, FAR_LAYER, NEAR_LAYERS } from '../src/render/atmosphere';
@@ -237,6 +238,28 @@ describe('atmosphere on the renderer scene', () => {
     camera.maxZ = QUALITY.Minimum.viewDistance * 1.1; scene.activeCamera = camera;
     atmosphere.setQuality(QUALITY.Minimum); scene.onBeforeRenderObservable.notifyObservers(scene);
     expect(atmosphere.sky.scaling.x).toBeGreaterThan(QUALITY.Minimum.viewDistance); expect(atmosphere.sky.scaling.x).toBeLessThan(camera.maxZ);
+  });
+  it('G16 measures unchanged light once while still moving clouds and updating land every frame', () => {
+    const { atmosphere } = fixture(), sun = sunAt(45);
+    const state = { sun, overcast: .25, rain: .2, fog: .05, timeS: 0, season: 'summer' as const, snow: 0, focus: { x: 0, z: 0 } };
+    const measured = vi.spyOn(skyModel, 'horizonHaze'), land = vi.spyOn(atmosphere.farTerrain, 'update'), clouds = vi.spyOn(atmosphere.dome, 'update');
+    try {
+      for (let frame = 0; frame < 60; frame++) {
+        state.focus.x = frame; state.timeS = frame / 60;
+        atmosphere.update({ ...state, sun: { ...sun } });
+      }
+      expect(measured).toHaveBeenCalledTimes(1);
+      expect(land).toHaveBeenCalledTimes(60); expect(clouds).toHaveBeenCalledTimes(60);
+      expect(clouds.mock.lastCall![0]).toMatchObject({ x: 59, timeS: 59 / 60 });
+      // Small changes affect the light even when they don't yet trigger a texture update.
+      const change = (patch: Partial<typeof state>) => { Object.assign(state, patch); atmosphere.update(state); };
+      change({ overcast: .251 }); change({ rain: .201 }); change({ fog: .051 }); change({ snow: .65 });
+      expect(measured).toHaveBeenCalledTimes(5);
+      change({ snow: .5 }); expect(measured).toHaveBeenCalledTimes(5);
+      change({ snow: .39 }); Object.assign(sun, sunAt(45.01)); change({});
+      expect(measured).toHaveBeenCalledTimes(7);
+      expect(atmosphere.sunColour).toEqual(sunLight(sun, 1 + state.fog * 2 + state.rain, state.overcast).colour);
+    } finally { measured.mockRestore(); land.mockRestore(); clouds.mockRestore(); }
   });
   it('follows the sun and the weather', () => {
     const { atmosphere } = fixture();

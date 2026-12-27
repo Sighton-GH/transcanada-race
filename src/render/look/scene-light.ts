@@ -59,6 +59,11 @@ const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
 const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
+function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
+ d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;
+}
+function writeLight(d:Float32Array,i:number,c:Rgb3,w:number):void{write4(d,i,c[0],c[1],c[2],w);}
+const cell=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
 
 /** Everything the plugin sends to the shaders. One per scene. */
 export class SceneLight {
@@ -108,26 +113,37 @@ export class SceneLight {
   return null;
  }
  setTunnels(pieces:readonly TunnelPiece[]):void{
-  const n=this.tunnelCount=Math.min(TUNNEL_CAPACITY,pieces.length),d=this.data,at=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
-  for(let i=0;i<n;i++){const p=pieces[i]!;d.set([p.ax,p.ay,p.az,p.halfWidthM],at(4,i));d.set([p.bx,p.by,p.bz,p.heightM],at(5,i));d.set([p.from,p.to,p.length,LININGS.indexOf(p.lining)+1],at(6,i));}
+  const n=this.tunnelCount=Math.min(TUNNEL_CAPACITY,pieces.length),d=this.data;
+  for(let i=0;i<n;i++){const p=pieces[i]!;write4(d,cell(4,i),p.ax,p.ay,p.az,p.halfWidthM);write4(d,cell(5,i),p.bx,p.by,p.bz,p.heightM);write4(d,cell(6,i),p.from,p.to,p.length,LININGS.indexOf(p.lining)+1);}
  }
  /** The lamps to draw this frame, nearest first (the caller keeps to its quality level's number). */
  setLamps(lamps:readonly Lamp[]):void{
-  const n=this.lampCount=Math.min(LAMP_CAPACITY,lamps.length),d=this.data,at=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
+  const n=this.lampCount=Math.min(LAMP_CAPACITY,lamps.length),d=this.data;
   for(let i=0;i<n;i++){
    const l=lamps[i]!,kind=l.kind==='point'?0:l.kind==='spot'?1:2;
-   d.set([l.x,l.y,l.z,l.range],at(0,i));d.set([l.dx??0,l.dy??-1,l.dz??0,Math.cos(l.outer??Math.PI/3)],at(1,i));
-   d.set([l.colour[0],l.colour[1],l.colour[2],Math.cos(l.inner??Math.PI/6)],at(2,i));d.set([kind,0,0,0],at(3,i));
+   write4(d,cell(0,i),l.x,l.y,l.z,l.range);write4(d,cell(1,i),l.dx??0,l.dy??-1,l.dz??0,Math.cos(l.outer??Math.PI/3));
+   writeLight(d,cell(2,i),l.colour,Math.cos(l.inner??Math.PI/6));write4(d,cell(3,i),kind,0,0,0);
   }
  }
  get lamps():number{return this.lampCount;}
  /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */
  upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny)this.texture.update(this.data);this.sentAny=this.lampCount+this.tunnelCount>0;}
  /** Counts the uploads: within one, a material needs the numbers only once. */stamp=0;private sentAny=true;
+ private readonly block=new Float32Array(UNIFORMS.length*4);private packed=-1;
  bind(u:UniformBuffer):void{
-  const s=this.sunward,set=(name:string,c:Rgb3,w:number)=>u.updateFloat4(name,c[0],c[1],c[2],w);
-  u.updateFloat4('slSun',s.x,s.y,s.z,this.wetness);set('slSunColour',this.sun,this.lampCount);set('slSky',this.sky,this.tunnelCount);set('slGround',this.ground,this.edgePerM);
-  set('slHaze',this.haze,this.hazePerM);set('slGlare',this.glare,this.fogPerM);u.updateFloat4('slPlace',this.originX,this.originZ,this.seaY,this.timeS);const r=this.reach;u.updateFloat4('slReach',r[0],r[1],r[2],r[3]);u.updateFloat4('slEyes',this.distances,this.cloudShade,this.cloudX,this.cloudZ);this.bindPicture(u);
+  // The plugin declares consecutive vec4s, with no padding between them in either API.
+  // Pack these once per scene update and let Babylon compare and copy them as one span per material.
+  const d=this.block;
+  if(this.packed!==this.stamp){
+   const s=this.sunward,r=this.reach;
+   write4(d,0,s.x,s.y,s.z,this.wetness);writeLight(d,4,this.sun,this.lampCount);writeLight(d,8,this.sky,this.tunnelCount);
+   writeLight(d,12,this.ground,this.edgePerM);writeLight(d,16,this.haze,this.hazePerM);writeLight(d,20,this.glare,this.fogPerM);
+   write4(d,24,this.originX,this.originZ,this.seaY,this.timeS);write4(d,28,r[0],r[1],r[2],r[3]);write4(d,32,this.distances,this.cloudShade,this.cloudX,this.cloudZ);
+   this.packed=this.stamp;
+  }
+  if(u.useUbo)u.updateUniform(UNIFORMS[0],d,d.length);
+  else for(let i=0;i<UNIFORMS.length;i++){const j=i*4;u.updateFloat4(UNIFORMS[i]!,d[j]!,d[j+1]!,d[j+2]!,d[j+3]!);}
+  this.bindPicture(u);
  }
  bindPicture(u:UniformBuffer):void{u.setTexture('slLamps',this.texture);}
 }
@@ -235,6 +251,10 @@ export const HAZE=`
 `;
 export const LIGHT_UNIFORMS:readonly string[]=UNIFORMS;
 const EYE='slEyeToken';
+// Babylon asks for all the code once per plugin installation and again for each injection point.
+// Share translations by the choices that affect the source, never by a mesh, scene or streamed tile name.
+const LIGHT_CODE=new Map<string,Record<string,string>>();
+const LIGHT_LAYOUT={ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('\n')+'\n'};
 
 class SceneLightPlugin extends MaterialPluginBase {
  constructor(material:Material){super(material,'SceneLight',90,{SLSOLID:false},true,true);}
@@ -244,27 +264,32 @@ class SceneLightPlugin extends MaterialPluginBase {
  override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
  override getSamplers(samplers:string[]):void{samplers.push('slLamps');}
  override getActiveTextures(textures:BaseTexture[]):void{const light=SceneLight.find(this._material.getScene());if(light)textures.push(light.texture);}
- override getUniforms(){return {ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('\n')+'\n'};}
+ override getUniforms(){return LIGHT_LAYOUT;}
  private sent=-1;private light:SceneLight|undefined;
  override bindForSubMesh(uniforms:UniformBuffer):void{const light=this.light??=SceneLight.find(this._material.getScene());if(!light)return;if(uniforms.useUbo&&this.sent===light.stamp){light.bindPicture(uniforms);return;}this.sent=light.stamp;light.bind(uniforms);}
  override getCustomCode(shaderType:string,shaderLanguage=0):{[pointName:string]:string}|null{
   if(shaderType!=='fragment')return null;
-  const wgsl=shaderLanguage===1,pbr=this._material instanceof PBRMaterial,write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
+  const wgsl=shaderLanguage===1,pbr=this._material instanceof PBRMaterial,{name}=this._material;
+  const retro=/line|marking|chevron|arrow/.test(name)?'.35':/sign|delineator|reflector/.test(name)?'.13':'0.';
+  const minimum=!pbr&&/minimum/.test(name),sign=!pbr&&/road-sign-faces/.test(name);
+  const water=!pbr&&/water/.test(name),road=!pbr&&!water&&/asphalt/.test(name);
+  const key=`${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
+  if(known)return known;
+  const write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
    .replaceAll(EYE,wgsl?'scene.vEyePosition.xyz':'vEyePosition.xyz').replaceAll('slPositionToken',wgsl?'fragmentInputs.vPositionW':'vPositionW');
-  const retro=/line|marking|chevron|arrow/.test(this._material.name)?'.35':/sign|delineator|reflector/.test(this._material.name)?'.13':'0.';
   // The Minimum level's materials share their colour with the full ones, where it is linear; other plain colours are as the display shows them.
-  const paint=/minimum/.test(this._material.name)?'if(slPainted>.5){slPaint=baseColor.xyz*baseColor.xyz*diffuseColor;}else{slPaint=slToLinear(baseColor.xyz)*diffuseColor;}':'slPaint=baseColor.xyz*diffuseColor;if(slPainted>.5){slPaint=slPaint*slPaint;}else{slPaint=slToLinear(slPaint);}';
+  const paint=minimum?'if(slPainted>.5){slPaint=baseColor.xyz*baseColor.xyz*diffuseColor;}else{slPaint=slToLinear(baseColor.xyz)*diffuseColor;}':'slPaint=baseColor.xyz*diffuseColor;if(slPainted>.5){slPaint=slPaint*slPaint;}else{slPaint=slToLinear(slPaint);}';
   // Road signs glow faintly in their own colours, as they do for a driver whose lamps reach that far; other glows are as given.
-  const glow=/road-sign-faces/.test(this._material.name)?'slColour=slColour+slPaint*.03;':'if(emissiveColor.x+emissiveColor.y+emissiveColor.z>0.){slColour=slColour+slToLinear(emissiveColor);}';
+  const glow=sign?'slColour=slColour+slPaint*.03;':'if(emissiveColor.x+emissiveColor.y+emissiveColor.z>0.){slColour=slColour+slToLinear(emissiveColor);}';
   // Plain water and wet ground mirror the sky: its haze where they are seen flat, its blue from above, the flatter the more.
-  const water=/water/.test(this._material.name),mirror=pbr||!water&&!/asphalt/.test(this._material.name)?'':`if(${water?'slOpen':'slSun.w*slOpen*slN.y'}>.02){float slBent=1.-clamp(dot(slN,slV),0.,1.);slColour=mix(slColour,mix(slSky.xyz,slHaze.xyz*.85,slBent)*slOpen,${water?'.03+.72*slBent*slBent*slBent':'slSun.w*slN.y*(.02+.55*slBent*slBent*slBent*slBent)'});}`;
+  const mirror=!water&&!road?'':`if(${water?'slOpen':'slSun.w*slOpen*slN.y'}>.02){float slBent=1.-clamp(dot(slN,slV),0.,1.);slColour=mix(slColour,mix(slSky.xyz,slHaze.xyz*.85,slBent)*slOpen,${water?'.03+.72*slBent*slBent*slBent':'slSun.w*slN.y*(.02+.55*slBent*slBent*slBent*slBent)'});}`;
   const declare=(wgsl?'\nvar slLamps: texture_2d<f32>;\n':'\nuniform highp sampler2D slLamps;\n')+globals({slAt:'vec3',slEyeAt:'vec3',slN:'vec3',slV:'vec3',slLampDiffuse:'vec3',slLampSpecular:'vec3',slF0:'vec3',slRough:'float',slOpen:'float',slShade:'float',slColour:'vec3',slLeaf:'float',slRetro:'float',slEmit:'vec3',slBore:'vec4',slBoreAxis:'vec3',slBoreSize:'vec3',slPaint:'vec3',slPainted:'float'},wgsl);
   const code:{[pointName:string]:string}={
    CUSTOM_FRAGMENT_DEFINITIONS:declare+write(LIGHT_FUNCTIONS),
    CUSTOM_FRAGMENT_MAIN_BEGIN:write(`\nslAt=slPositionToken;slEyeAt=${EYE};slOpen=1.;slBore=vec4(0.);if(slSky.w>.5){slOpen=slOpenAt(slAt);}slLampDiffuse=vec3(0.);slLampSpecular=vec3(0.);slF0=vec3(.04);slRough=1.;slShade=1.;slLeaf=0.;slEmit=vec3(0.);slPainted=0.;slRetro=${retro};\n`),
    CUSTOM_FRAGMENT_MAIN_END:write(`\n#ifdef SLSOLID\n// Leaves thin out at their edge by this very channel (alpha to coverage): there it stays what it is.\nif(slEyes.x>0.&&pictureToken.w>.97){pictureToken.w=1.+slEyes.x/max(.05,length(slAt-slEyeAt));}\n#endif\n`).replaceAll('pictureToken',wgsl?'fragmentOutputs.color':'gl_FragColor'),
   };
-  if(pbr)return {...code,
+  if(pbr)Object.assign(code,{
    CUSTOM_FRAGMENT_BEFORE_FINALCOLORCOMPOSITION:write(`
 #ifndef UNLIT
 slN=normalW;slV=viewDirectionW;slRough=clamp(roughness,.04,1.);slF0=clearFO;
@@ -300,9 +325,9 @@ finalClearCoatScaled=finalClearCoatScaled*(slSunIn*slGlint);
 #endif
 #endif
 `).replace('clearFO','reflectivityOut.colorReflectanceF0'),
-   CUSTOM_FRAGMENT_BEFORE_FOG:write(`\n{slColour=finalColor.xyz+slEmit;${HAZE}finalColor=vec4(slColour,finalColor.w);}\n`)};
+   CUSTOM_FRAGMENT_BEFORE_FOG:write(`\n{slColour=finalColor.xyz+slEmit;${HAZE}finalColor=vec4(slColour,finalColor.w);}\n`)});
   // The plain material: thrown away and lit again.
-  return {...code,CUSTOM_FRAGMENT_BEFORE_FOG:write(`
+  else Object.assign(code,{CUSTOM_FRAGMENT_BEFORE_FOG:write(`
 {
 #ifdef LIGHT0
 slN=normalize(normalW);slV=viewDirectionW;slShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
@@ -327,6 +352,7 @@ color=vec4(slColour,color.w);
 }
 `),
   // The colour stays linear: Babylon would turn it to display values and straight back, two of the dearest sums of the whole shader.
-  [wgsl?'!color=vec4f\\(toLinearSpaceVec3\\(color\\.rgb\\),color\\.a\\);':'!color\\.rgb=toLinearSpace\\(color\\.rgb\\);']:'/* the colour is linear already */'};
+  [wgsl?'!color=vec4f\\(toLinearSpaceVec3\\(color\\.rgb\\),color\\.a\\);':'!color\\.rgb=toLinearSpace\\(color\\.rgb\\);']:'/* the colour is linear already */'});
+  LIGHT_CODE.set(key,code);return code;
  }
 }

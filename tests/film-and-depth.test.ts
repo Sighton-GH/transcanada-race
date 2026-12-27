@@ -19,6 +19,13 @@ describe('the film curve', () => {
     // White paint in the noon sun is bright and not yet blank; what is three times as bright still differs from it.
     expect(filmTone(1.3)).toBeGreaterThan(.8); expect(filmTone(1.3)).toBeLessThan(.95); expect(filmTone(4) - filmTone(1.3)).toBeGreaterThan(.03);
   });
+  it('keeps middle grey stable and resolves successive stops of bright highlights on an eight-bit screen', () => {
+    const byte = (light: number) => Math.round(255 * filmTone(light));
+    expect(byte(.18)).toBe(99);
+    expect(byte(8) - byte(4)).toBeGreaterThanOrEqual(5);
+    expect(byte(16) - byte(8)).toBeGreaterThanOrEqual(3);
+    expect(byte(16)).toBeLessThan(255);
+  });
   it('makes greens calmer than other colours and none of them grey', () => { expect(LEAF_CALM).toBeGreaterThan(FILM_RICH); expect(LEAF_CALM - FILM_RICH).toBeLessThan(.15); });
   it('takes the place of the curve in both of Babylon\'s shaders', () => {
     expect(dialectProblems(FILM)).toEqual([]); for (const [source, wgsl] of [[imageProcessingFunctions.shader, false], [imageProcessingFunctionsWGSL.shader, true]] as const) { const film = filmInclude(source, wgsl); expect(film).toContain('slFilm('); expect(film).not.toMatch(/=ACESFitted\(/); }

@@ -121,3 +121,19 @@ describe('the land shader', () => {
     for (const channel of [0, 1, 3]) { let inside = 0, seam = 0; for (let y = 0; y < n; y++) { inside += Math.abs(p[(y * n + 100) * 4 + channel]! - p[(y * n + 101) * 4 + channel]!); seam += Math.abs(p[(y * n + n - 1) * 4 + channel]! - p[y * n * 4 + channel]!); } expect(seam).toBeLessThan(inside * 1.6); }
   });
 });
+
+it('G16 keeps the same shuffled hill tree prefix, including ties, without a comparison per pair', async () => {
+  const { sortedOffsets } = await import('../src/render/look/blade-order');
+  const trees: number[] = [], count = 8201;
+  let seed = 1337;
+  const offsets = Uint32Array.from({length: count}, (_, i) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const start = trees.length;
+    trees.push(1, 2, 3, 0, 1, -1, 0, 1, 0, 1, i % 11 ? seed / 4294967296 : .25, 0, 1, 0);
+    return start + 10;
+  });
+  const expected = offsets.slice().sort((a, b) => trees[a]! - trees[b]!);
+  const order = sortedOffsets(trees, offsets, new Uint32Array(count), new Uint32Array(1024));
+  expect(order).toBe(offsets);
+  expect(order).toEqual(expected);
+});
