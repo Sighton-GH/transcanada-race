@@ -88,3 +88,10 @@ it('drops retired rivals and clears their colour on marker reuse',()=>{
  expect(cache.visible[0]).toBe(first)
  expect(cache.visible).toEqual([{lon:0,lat:0,kind:'police'}])
 })
+
+import {fitsVelocityPalette} from '../src/render/history-weight'
+it('reserves space for previous wheel transforms and the identity bone',()=>{
+ expect(fitsVelocityPalette(15,256)).toBe(true)
+ expect(fitsVelocityPalette(16,256)).toBe(false)
+ expect(fitsVelocityPalette(500,16384)).toBe(false)
+})

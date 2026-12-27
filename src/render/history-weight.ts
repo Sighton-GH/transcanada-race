@@ -8,3 +8,9 @@ export function currentShare(deltaSquared:number,dt:number,cut:boolean){
 export function particleResponse(rain:number,sprayers:number){
  return Math.min(1,Math.max(0,rain)+(sprayers>0?.65:0))
 }
+
+/** Allow current and previous mat4 palettes, reserving space for material uniforms.
+ * Cap at 32 KiB even on devices reporting limits in components instead of vectors. */
+export function fitsVelocityPalette(bones:number,vectors:number){
+ return bones>0&&(bones+1)*8+128<=Math.min(2048,vectors)
+}
