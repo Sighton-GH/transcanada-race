@@ -552,13 +552,17 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     // Return walls carry the parapet on over the earth behind the abutment.
     const near = !on && rows.some((r, k) => r.bridge && Math.abs(r.u - (a.u + b.u) / 2) < RETURN_M && k !== i && k !== i - 1);
     if (!on && !near && a.bridge === b.bridge) continue;
+    const solid=trials.ends==="b" && !on && winged[1][i] && winged[-1][i];
+    if(solid)slab("return",a,b,[a.left-PARAPET_WIDTH_M,a.right+PARAPET_WIDTH_M],[b.left-PARAPET_WIDTH_M,b.right+PARAPET_WIDTH_M],
+      (r,o)=>Math.min(top(r,o)-deck,(groundAt(r.x+r.nx*o,r.z+r.nz*o)??r.y-4)-.7-WATER_BED_M),
+      (r,o)=>top(r,o)-.05);
     for (const side of [-1, 1] as const) {
       const e = (r: LinkRow) => side > 0 ? r.right : r.left; if (edgeBlocked(route, link, a, side) || edgeBlocked(route, link, b, side)) continue;
       const span = (r: LinkRow): [number, number] => side > 0 ? [r.right, r.right + PARAPET_WIDTH_M] : [r.left - PARAPET_WIDTH_M, r.left];
       slab(`parapet${side}`, a, b, span(a), span(b), (r, o) => top(r, o) - .1, (r, o) => top(r, o) + wall, { bottom: true });
       // Sink existing foundations below the deepest possible finished bed.
       // Mapped water lowers the terrain after these meshes have been built.
-      if (winged[side][i]) slab(`wing${side}`, a, b, span(a), span(b), r => { const other = r === a ? b : a, low = [0, .5].flatMap(t => [0, .45, 1.1, 1.9].map(d => { const o = e(r) + side * d, p = e(other) + side * d; return groundAt(r.x + r.nx * o + (other.x + other.nx * p - r.x - r.nx * o) * t, r.z + r.nz * o + (other.z + other.nz * p - r.z - r.nz * o) * t) ?? Infinity; })); const foot = Math.min(...low); return Math.min(foot === Infinity ? r.y - 4 : foot, r.y - .2) - .7 - WATER_BED_M; }, (r, o) => top(r, o) - .1);
+      if (!solid && winged[side][i]) slab(`wing${side}`, a, b, span(a), span(b), r => { const other = r === a ? b : a, low = [0, .5].flatMap(t => [0, .45, 1.1, 1.9].map(d => { const o = e(r) + side * d, p = e(other) + side * d; return groundAt(r.x + r.nx * o + (other.x + other.nx * p - r.x - r.nx * o) * t, r.z + r.nz * o + (other.z + other.nz * p - r.z - r.nz * o) * t) ?? Infinity; })); const foot = Math.min(...low); return Math.min(foot === Infinity ? r.y - 4 : foot, r.y - .2) - .7 - WATER_BED_M; }, (r, o) => top(r, o) - .1);
     }
   }
   // Abutments at each end of a bridge, piers between.
