@@ -115,7 +115,7 @@ export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'st
 /** Streamed surfaces that stand up from the ground and cast a shadow. */
 const CASTING_KINDS:ReadonlySet<StreamedSurfaceKind>=new Set(['barrier','rail','structure','building','sign','sign-metal']);
 export type {PreparedRoadMarkings} from './pavement-paint';
-export interface WorldVisual {rehearseAnimals?():Mesh|undefined;/** Scenery that casts shadows. */readonly casters:SceneryCasters;/** Trees (look/forest.ts); the renderer moves them with the camera. */readonly forest:Forest;/** Street lights and the lamps seen as glows (look/night-lights.ts). */readonly lamps:NightLights;root:TransformNode;readonly land:LandGround|null;/** How high the water near the camera stands. */readonly waterLevels:WaterLevels|null;/** Finishes the hillside forest at once instead of a little each frame. */finishPlanting():void;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;planStreamedRoadMarkings(interval:readonly [number,number],anchor:Readonly<Vec3>):MarkingLine[]|undefined;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;/** Lying snow: by height, and what a shower has left (snow-cover.ts). */readonly snow:SnowCover;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook,rooms?:number)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition,warming?:boolean)=>void;dispose:()=>void;}
+export interface WorldVisual {rehearseAnimals?():Mesh|undefined;/** Scenery that casts shadows. */readonly casters:SceneryCasters;/** Trees (look/forest.ts); the renderer moves them with the camera. */readonly forest:Forest;/** Street lights and the lamps seen as glows (look/night-lights.ts). */readonly lamps:NightLights;root:TransformNode;readonly land:LandGround|null;/** How high the water near the camera stands. */readonly waterLevels:WaterLevels|null;/** Finishes the hillside forest at once instead of a little each frame. */finishPlanting():void;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;planStreamedRoadMarkings(interval:readonly [number,number],anchor:Readonly<Vec3>):MarkingLine[]|undefined;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageParts(pace:()=>Promise<void>,...surface:Parameters<WorldVisual['installStreamedSurface']>):Promise<{meshes:Mesh[];show():void;dispose():void}>;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;/** Lying snow: by height, and what a shower has left (snow-cover.ts). */readonly snow:SnowCover;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook,rooms?:number)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition,warming?:boolean)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -402,11 +402,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
  const still=new Set<Mesh>();
  const originMoved=()=>{groupsDirty=true;snow.setRoot(root.position);hillside?.setRoot(root.position);root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
- const installStreamedSurface=(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings)=>{
+ function* installSteps(staged:Mesh[]|null,id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings){
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
   if(streamedInstallations.has(key))throw new Error(`Streamed surface is already installed: ${key}`);
-  const first=scene.meshes.length;
+  let first=scene.meshes.length;
   if(surface.positions.length%3!==0||surface.indices.length%3!==0||uvs.length!==(surface.positions.length/3)*2)throw new Error(`Streamed surface arrays are inconsistent: ${key}`);
   const reclaim:Array<()=>void>=[];
   let installed:Mesh[];const hills:Mesh[]=[];
@@ -416,23 +416,36 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    // down); ground kinds face up (mesh-geometry.ts partitionStreamedSurface).
    if(kind==='sign')installed=installSignFaces(id,surface,uvs,reclaim);
    else if(kind==='roof')installed=[]; // solid only: the walls' facades draw the roofs
-   else if(kind==='building')installed=(surface.facades??[]).map(part=>{
+   else if(kind==='building'){installed=[];for(const part of surface.facades??[]){
     const mesh=facadeMesh(scene,`streamed-building${part.detail?'-detail':''}-${id}-${part.key}`,part);mesh.parent=root;
     reclaim.push(()=>{facadeDetails.delete(mesh);ranges.delete(mesh);unbindScannedMesh(mesh);mesh.dispose(false,false);});
     bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}else ranges.add(mesh,'building');
-    return mesh;
-   });
+    installed.push(mesh)
+    if(staged){staged.push(mesh);mesh.setEnabled(false);yield;first=scene.meshes.length}
+   }}
    else if(kind==='terrain'&&hillside&&(surface.groundCover&&Object.keys(surface.groundCover).length||scenery&&surface.interval&&anchor)){
     const groups=surface.groundCover??groundCoverGroups(scenery,route,surface.positions,surface.indices,anchor!,surface.interval!);
     const normals=surface.prepared?.cover?undefined:groundNormals(surface.positions,surface.indices);
-    installed=Object.entries(groups).flatMap(([key,indices])=>{
+    installed=[];for(const [key,indices] of Object.entries(groups)){
      const hill=key===HILL||key===HILL_WIDE?hillside.material:null,cover=hill?undefined:key===COAST_GROUND?groundSurface:canyonGround[key];
      if(!hill&&!cover)throw new Error(`Unknown ground cover: ${key}`);
-     const made=spatialSurface(`streamed-terrain-${key}-${id}`,surface.positions,indices,uvs,hill??cover!.material,[],cover,reclaim,onLandMap(surface,anchor,surface.prepared?.cover?.[key]??partitionStreamedSurface(kind,surface.positions,indices,uvs,[],normals)));
+     const parts=onLandMap(surface,anchor,surface.prepared?.cover?.[key]??partitionStreamedSurface(kind,surface.positions,indices,uvs,[],normals))
+     for(const part of parts){
+      const made=installPartitions(`streamed-terrain-${key}-${id}`,[part],hill??cover!.material,cover,reclaim)
      if(hill)for(const mesh of made){hills.push(mesh);if(key===HILL_WIDE){wideHills.add(mesh);mesh.setEnabled(!farLand);reclaim.push(()=>{wideHills.delete(mesh);});}}
-     return made;
-    });
-   }else installed=spatialSurface(`streamed-${kind}-${id}`,surface.positions,surface.indices,uvs,streamedScanned[kind].material,[],streamedScanned[kind],reclaim,onLandMap(surface,anchor,partitions??surface.prepared?.surface??partitionStreamedSurface(kind,surface.positions,surface.indices,uvs)));
+      installed.push(...made)
+      if(staged){for(const mesh of made){staged.push(mesh);mesh.setEnabled(false)}yield;first=scene.meshes.length}
+     }
+    }
+   }else{
+    installed=[]
+    const parts=onLandMap(surface,anchor,partitions??surface.prepared?.surface??partitionStreamedSurface(kind,surface.positions,surface.indices,uvs))
+    for(const part of parts){
+     const [mesh]=installPartitions(`streamed-${kind}-${id}`,[part],streamedScanned[kind].material,streamedScanned[kind],reclaim)
+     installed.push(mesh!)
+     if(staged){staged.push(mesh!);mesh!.setEnabled(false);yield;first=scene.meshes.length}
+    }
+   }
    if(surface.inland){
     const {positions,indices,flow}=surface.inland,finish=waterSurfaces.clear;
     const current=flow.slice();
@@ -500,7 +513,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    if(kind==='building'&&surface.facades?.length)reclaim.push(lights.addBuildings(id,surface.facades,anchor??{x:0,y:0,z:0}));
    if(CASTING_KINDS.has(kind))for(const mesh of installed)if(!facadeDetails.has(mesh)){casters.add(mesh,kind==='barrier'||kind==='structure'?2:3);reclaim.push(()=>casters.remove(mesh));}
    for(const mesh of installed){
-    mesh.useVertexColors=false;
+    // Partition installation already selected the baked vertex colours.
     if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
     const ranged=kind==='building'?null:rangedKind(kind);if(ranged){ranges.add(mesh,ranged);reclaim.push(()=>ranges.delete(mesh));}
    }
@@ -509,7 +522,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    for(const release of reclaim.splice(0))release();
    throw error;
   }
-  const fixed=scene.meshes.slice(first).filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&mesh.parent===root);
+  const last=scene.meshes.slice(first)
+  const fixed=last.filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&mesh.parent===root);
+  if(staged)fixed.push(...staged)
+  if(staged)for(const mesh of last)if(mesh instanceof Mesh&&mesh.isEnabled(false)){mesh.setEnabled(false);staged.push(mesh)}
   for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);if(trials.record!=='now'){identifyTile(mesh,id)
     if(/^(road|terrain|shoulder|structure|building|barrier|rail)$/.test(kind))watchStaticMesh(mesh,id)
    }}
@@ -525,6 +541,26 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   if(kind==='road')roadMeshes.push(...installed);
   return dispose;
  };
+
+ const installStreamedSurface:WorldVisual['installStreamedSurface']=(...args)=>{
+  const steps=installSteps(null,...args)
+  let result=steps.next()
+  while(!result.done)result=steps.next()
+  return result.value
+ }
+ const stageParts:WorldVisual['stageParts']=async(pace,...args)=>{
+  const meshes:Mesh[]=[]
+  const steps=installSteps(meshes,...args)
+  let result=steps.next()
+  while(!result.done){
+   try{await pace();if(scene.isDisposed)throw Error('Tile scene disposed')}
+   catch(error){steps.throw(error);throw error}
+   result=steps.next()
+  }
+  return {meshes,dispose:result.value,show(){
+   for(const mesh of meshes)if(!mesh.isDisposed())mesh.setEnabled(!wideHills.has(mesh)||!farLand)
+  }}
+ }
  /** Creates a surface's meshes and buffers hidden, so the drawing of a new tile can be built over several frames; `show` puts them on screen. */
  const stageStreamedSurface=(...surface:Parameters<typeof installStreamedSurface>)=>{
   const first=scene.meshes.length,dispose=installStreamedSurface(...surface),made=scene.meshes.slice(first).filter(mesh=>mesh.isEnabled(false));
@@ -543,7 +579,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
   snowLook=look;
  };
- return {rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{
+ return {rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageParts,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{
    if(groupLook!==look||groupSun!==(sunY>0)){groupsDirty=true;groupLook=look;groupSun=sunY>0}
    buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
    if(groupsDirty){invalidateBundles(scene);refreshPassGroups(still);groupsDirty=false}

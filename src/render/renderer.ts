@@ -203,11 +203,11 @@ export class GameRenderer {
   return uploadPartitions(this.scene,mesh,kind,pace)
  }
  async stagePrepared(pace:()=>Promise<void>,...surface:Parameters<GameRenderer['installStreamedSurface']>){
-  const start=this.scene.meshes.length
-  const staged=this.stageStreamedSurface(...surface)
+  const previous=this.world.roadMeshes.length
+  const batch=await this.world.stageParts(pace,...surface)
+  const staged=surface[1]==='road'?{show:batch.show,dispose:this.withoutRoadShadows(previous,batch.dispose)}:batch
   try{
-   // Capture just this installation before yielding to any other scene work.
-   const meshes=this.scene.meshes.slice(start)
+   const meshes=batch.meshes.slice()
    // Start all compiles first. Poll just the unfinished meshes once per
    // presentation, with cancellation checks even when the slice is empty.
    let count=meshes.length
