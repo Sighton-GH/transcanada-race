@@ -561,14 +561,15 @@ export class PhysicsWorld {
     // correction and can read several times higher than the real change (a 60 km/h wall hit
     // reported 39 m/s), which would wrongly total cars at ordinary speeds.
     this.preStepVelocity.clear();
-    this.preStepVelocity.set(this.body.handle, { ...this.body.linvel() });
-    for (const actor of this.agents.values()) if (!actor.coasting) this.preStepVelocity.set(actor.body.handle, { ...actor.body.linvel() });
+    this.preStepVelocity.set(this.body.handle, this.body.linvel());
+    for (const actor of this.agents.values()) if (!actor.coasting) this.preStepVelocity.set(actor.body.handle, actor.body.linvel());
     this.world.timestep = dt; this.stepSolver(); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
     if (!inTunnel && this.terrainTops.size) this.supportTerrain();
     const up = rotate(this.body.rotation(), { x: 0, y: 1, z: 0 });
-    this.rolledOverS = up.y < 0.15 && length(this.body.linvel()) < 4 ? this.rolledOverS + dt : 0;
-    const rollSpeed = this.playerRoll.update(up.y, length(this.body.linvel()));
+    const speedNow=length(this.body.linvel());
+    this.rolledOverS = up.y < 0.15 && speedNow < 4 ? this.rolledOverS + dt : 0;
+    const rollSpeed = this.playerRoll.update(up.y, speedNow);
     if (rollSpeed !== null) {
       // Going over at speed can total the car (totalled.ts); a slow tip is righted by the game below.
       const totalled = applyCollision(this.state, { deltaVMps: 0, side: 'bottom', rollOver: true, rollOverSpeedMps: rollSpeed });
@@ -581,8 +582,9 @@ export class PhysicsWorld {
     for (const actor of this.agents.values()) {
       if (actor.coasting) continue;
       const actorUp = rotate(actor.body.rotation(), { x: 0, y: 1, z: 0 });
-      actor.rolledOverS = actorUp.y < 0.15 && length(actor.body.linvel()) < 4 ? actor.rolledOverS + dt : 0;
-      const actorRollSpeed = actor.roll.update(actorUp.y, length(actor.body.linvel()));
+      const actorSpeed=length(actor.body.linvel());
+      actor.rolledOverS = actorUp.y < 0.15 && actorSpeed < 4 ? actor.rolledOverS + dt : 0;
+      const actorRollSpeed = actor.roll.update(actorUp.y, actorSpeed);
       if (actorRollSpeed !== null) applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true, rollOverSpeedMps: actorRollSpeed });
       if (actor.rolledOverS > 2) { applyCollision(actor.state, { deltaVMps: 0, side: 'bottom', rollOver: true }); actor.rolledOverS = 0; }
       this.syncActor(actor.state, actor.body);
