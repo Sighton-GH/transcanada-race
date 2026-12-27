@@ -83,7 +83,11 @@ export const ROAD_LOOK=`
  float stretch=floor(at.y/210.+lkHash(vec2(lane+7.,3.))*2.);float pave=lkHash(vec2(lane*3.1+stretch*.7,stretch+11.));float age=.35+.65*lkHash(vec2(stretch*1.3+5.,lane*.5+2.));
  vec3 tone=mix(vec3(.078,.08,.083),vec3(.172,.167,.156),pave*.75+age*.25);
  tone=tone*(.8+.26*wide.x+.16*lump.x)*(.9+.2*fine.z);
- float wheel=exp(-pow((abs(inLane)-.9)/.34,2.));float oil=exp(-pow(inLane/.3,2.));
+ // A signed base to pow is undefined in GLSL. Fade narrow wear patterns
+ // to their lane averages when a pixel spans more than one wheel path.
+ float trackOffset=(abs(inLane)-.9)/.34;float oilOffset=inLane/.3;
+ float resolved=1.-smoothstep(.34,1.85,across);
+ float wheel=mix(.326,exp(-trackOffset*trackOffset),resolved);float oil=mix(.144,exp(-oilOffset*oilOffset),resolved);
  tone=tone*(1.+(wheel*.1-oil*.12)*(.4+.6*age));float rough=.92-.12*wheel*age;
  float edge=1.-smoothstep(.05,.7,at.x+(lump.y-.5)*.5);tone=mix(tone,vec3(.2,.17,.125),edge*.4);
  float detail=slLumaToken;
@@ -113,7 +117,7 @@ export const ROAD_LOOK=`
  lkAlbedo=tone*(.45+.55*detail);lkRough=rough;lkFlat=0.;
  float wet=slSun.w*slOpen;
  if(wet>.01){
-  float low=smoothstep(.42,.72,lump.x*.6+wide.y*.25+wheel*.24-oil*.08);float film=clamp(wet*1.25-.25*(1.-low),0.,1.);
+  float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=clamp(wet*1.25-.25*(1.-low),0.,1.);
   lkAlbedo=lkAlbedo*mix(1.,.4,film);lkRough=mix(mix(lkRough,.36,film),.07,film*low*wet);lkFlat=film*(.45+.5*low);
  }
 }
@@ -288,7 +292,8 @@ export const LITE_LOOKS:Readonly<Record<SurfaceKind,string>>={
 float lane=floor((at.x-1.82)/3.7);float inLane=fract((at.x-1.82)/3.7)*3.7-1.85;float pave=lkHash(vec2(lane*3.1,floor(at.y/210.)+11.));
  float wheel=(abs(inLane)-.9)/.34;float worn=max(0.,1.-wheel*wheel);
  lkAlbedo=mix(vec3(.082,.083,.085),vec3(.165,.16,.15),pave*.7+.25*lump.x)*(1.+.1*worn)*(.5+.5*slLumaToken);lkRough=.92;lkFlat=0.;
- float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.45,wet);lkRough=mix(lkRough,.22,wet);lkFlat=wet*.8;
+ float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.45,wet);float pooled=smoothstep(.45,.72,lump.x*.75+worn*.24);
+ lkRough=mix(lkRough,.36-.29*pooled,wet);lkFlat=wet*(.45+.5*pooled);
 }
 `,
  land:`
