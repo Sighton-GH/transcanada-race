@@ -188,7 +188,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
     data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;const lit=trials.light!=='now'&&/^streamed-(terrain|road|shoulder|building|structure)/.test(name)&&!chunk.colors.length
-    data.colors=lit?bakeSky(chunk,false):chunk.colors;
+    data.colors=lit?bakeSky(chunk,trials.light==='b'):chunk.colors;
     if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
     data.applyToMesh(mesh);if(chunk.land){
      // The CPU lookup retains integer section numbers. A quarter step on the GPU
