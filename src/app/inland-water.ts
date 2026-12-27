@@ -1,3 +1,4 @@
+import {trials} from "../trials/pack-3";
 import { SurfaceSampler } from '../world/surface-sampler';
 import type { SurfaceMesh } from '../render/world';
 import { planeCoordinates, waterCrossingsFor, waterPlane } from '../world/water-crossings';
@@ -59,9 +60,10 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
       if(canyon&&(!canyon.run.side||Math.sign(lateral)===canyon.run.side)&&
         Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6)height=canyon.heightM;
     }
-    if(height===undefined||height-original>5||height-original< -18)continue;
+    if(height===undefined||height-original>5||height-original<(trials.rivers==="now"?-18:-45))continue;
     const level=y+height-original;
-    if(!free(x,z,0,4,{foot:level,top:level})||onStationGround(route,chainage,lateral,6)||nearBuilding(buildings,x,z,5))continue;
+    const protect=trials.rivers!=="now";
+    if(!free(x,z,0,protect?18:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?18:6)||nearBuilding(buildings,x,z,protect?18:5))continue;
     let inside=0;
     for(const r of [5,13,28]){
       if(use.at(x+r,z)!==LAND.water||use.at(x-r,z)!==LAND.water||

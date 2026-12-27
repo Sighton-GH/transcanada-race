@@ -1,3 +1,5 @@
+import {trials} from "../trials/pack-3";
+import {lowChannel,network} from "./channel";
 import { COURSES } from './generated/water-courses';
 
 interface Station {x:number;z:number;height:number;width:number}
@@ -35,7 +37,19 @@ export function courseAt(id:string){
   let cells=cache.get(id);
   if(!cells){
     const index=new Map<number,Reach[]>();
-    visitCourses(id,(kind,a,b)=>{
+    const segments:[number,Station,Station][]=[];
+    visitCourses(id,(kind,a,b)=>segments.push([kind,a,b]));
+    for(let i=0;i<segments.length;){
+      let end=i+1;
+      while(end<segments.length&&segments[end][1]===segments[end-1][2])end++;
+      if(segments[i][0]&&trials.rivers!=="now"){
+        const stations=[segments[i][1],...segments.slice(i,end).map(e=>e[2])];
+        const levels=lowChannel(stations.map(s=>s.height));
+        stations.forEach((s,k)=>s.height=levels[k]);
+      }
+      i=end;
+    }
+    segments.forEach(([kind,a,b])=>{
       const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
       const reach={kind,a,dx,dz,length,dh:b.height-a.height,dw:b.width-a.width};
       const r=Math.min(2500,Math.max(36,a.width*1.6,b.width*1.6));

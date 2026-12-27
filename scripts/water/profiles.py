@@ -88,6 +88,10 @@ def profile(xy,h,width,still):
 def compile_leg(leg):
     o,r,p,q,areas,lines=load(leg)
     tree=cKDTree(p[:,:2]);road=cKDTree(q[:,:2])
+    # Mask pavement samples from either carriageway before fitting the bed.
+    outside=road.query(p[:,:2])[0]>=18
+    if outside.sum()<16:raise ValueError((leg["id"],"missing off-road terrain"))
+    p=p[outside];tree=cKDTree(p[:,:2])
     bodies=[]; skips=0
     def add(g,line,brook):
         nonlocal skips
