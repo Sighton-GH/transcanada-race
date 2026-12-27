@@ -170,7 +170,7 @@ export class HillForest {
   sortedOffsets(trees,order,new Uint32Array(count),new Uint32Array(4*256));
   yield;
   const widths=SHEET.map(key=>FOLIAGE_SPECIES.find(s=>s.key===key)!.cardWidthM/21);
-  const positions=new Float32Array(count*12),normals=new Float32Array(count*12),uvs=new Float32Array(count*8),place=new Float32Array(count*16),card=new Float32Array(count*16),indices=count<16384?new Uint16Array(count*6):new Uint32Array(count*6);
+  const positions=new Float32Array(count*12),normals=new Float32Array(count*12),uvs=new Float32Array(count*8),place=new Float32Array(count*16),card=new Float32Array(count*16),/* One width of index for every stand: WebGPU makes a shader for each width, and a second one came in the middle of a drive. */indices=new Uint32Array(count*6);
   for(let k=0;k<count;k++){
    const o=order[k]!-10,tall=trees[o+3]!,column=trees[o+4]!,shade=trees[o+5]!,half=kind.group?kind.group*(.8+.4*shade)/2:widths[column]!*tall*(.9+.25*shade)/2,turn=shade*13%1>.5;
    for(let c=0;c<4;c++){
