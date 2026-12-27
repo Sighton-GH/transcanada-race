@@ -97,11 +97,9 @@ interface Road { x: number; y: number; z: number; width: number; heading: number
 const turnOf = (n: number) => Math.atan2(Math.sin(n), Math.cos(n));
 function easedRoad(route: WorldRoute, progressM: number, direction: 1 | -1): Road {
   const at = trafficRoad(route, progressM, direction), from = Math.max(0, progressM - EASE_M), to = Math.min(route.length, progressM + EASE_M), a = trafficRoad(route, from, direction), b = trafficRoad(route, to, direction), far = Math.max(1e-6, to - from);
-  if (direction < 0 && westboundProfile(route.id, progressM)) {
-    const scale = ((b.x - a.x) * Math.sin(at.heading) + (b.z - a.z) * Math.cos(at.heading)) / far;
-    return { ...at, scale, bend: turnOf(b.heading - a.heading) / far };
-  }
-  return { x: at.x, y: at.y, z: at.z, width: at.width, heading: Math.atan2(b.x - a.x, b.z - a.z), grade: (b.y - a.y) / Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z)), bend: turnOf(b.heading - a.heading) / far };
+  const run = Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z)), road: Road = { x: at.x, y: at.y, z: at.z, width: at.width, heading: Math.atan2(b.x - a.x, b.z - a.z), grade: (b.y - a.y) / run, bend: turnOf(b.heading - a.heading) / far };
+  // The other direction's own road is longer or shorter than ours beside it.
+  return direction < 0 && westboundProfile(route.id, progressM) ? { ...road, scale: run / far } : road;
 }
 
 /** Seconds between two looks at the road and traffic ahead; hardest braking on the way (m/s2). */
