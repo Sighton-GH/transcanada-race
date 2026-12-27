@@ -14,3 +14,6 @@ for(const size of [640,900]) it('keeps triangle counts in '+size+' chunks',()=>{
 import {tileGroup} from '../src/render/static-groups'
 it('separates negative cells',()=>expect(tileGroup(-1,0)).not.toBe(tileGroup(0,0)))
 it('keeps nearby objects together',()=>expect(tileGroup(0,10)).toBe(tileGroup(511,511)))
+import {VERGE_LEVELS,BLADE_LEVELS} from '../src/render/look/verge'
+it('covers blades with taller cards',()=>VERGE_LEVELS.forEach((v,i)=>expect(v.reachM).toBeGreaterThanOrEqual(BLADE_LEVELS[i].reachM)))
+it('can layer both shade paths with a speed lead',()=>expect(selectTrials('?try=grass:b,shadows:c')).toMatchObject({grass:'b',shadows:'c'}))
