@@ -322,6 +322,7 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     ...(interval[0] < 1 && raceOffsetM < 1 ? { own: (out: ThingBuilder) => buildFerryTerminal(route, terrain.anchor, out) } : {}) });
   const close: number[] = [];
   terrain.mesh.cards = scatterLand({
+    route,
     close,
     use, region, sampler, anchor: terrain.anchor, bounds,
     beyondVerge: (x, z) => near(x, z).beyond,

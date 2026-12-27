@@ -1,3 +1,5 @@
+import {townAt} from "./town-look";
+import {walk as walkStreet} from "./land-wires";
 import {trials} from "../trials/pack-3";
 import {habitat,groups,wash} from "./habitat";
 /**
@@ -70,6 +72,7 @@ export class CardBuilder {
 /** A planted roadside tree, as src/render/roadside-trees.ts places it. */
 export interface PlantedTree { readonly x: number; readonly y: number; readonly z: number; readonly speciesIndex: number; readonly heightM: number; readonly species: string }
 export interface ScatterInput {
+  route?:import("./route").WorldRoute;
   use: LandUse; region: Region; sampler: Pick<SurfaceSampler, 'sample' | 'sampleHeight'>; anchor: Readonly<Vec3>;
   /** Corners of the tile's ground in the section's plan. */
   bounds: { x0: number; z0: number; x1: number; z1: number };
@@ -128,6 +131,24 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
   /** A tree that stands for itself near the camera. The first kinds of the forest are the planted ones, in the same order. */
   const stand = (x: number, y: number, z: number, species: number, height: number) => { input.close?.push(x, y + anchor.y, z, height, species + .999 * hash(Math.round(x * 4), Math.round(z * 4), 119)); };
   const within = (away: number | null) => !!input.close && away !== null && away < CAR_REACH_M;
+  if(input.route)for(const cell of use.cells)for(const line of cell.streets){
+    if(line.x1<bounds.x0||line.z1<bounds.z0||line.x0>bounds.x1||line.z0>bounds.z1||line.half<2)continue;
+    const ll=input.route.frame.toGlobal({x:line.x[0],y:0,z:line.z[0]}),town=townAt(ll.lat,ll.lon);
+    if(!town)continue;
+    for(const p of walkStreet(line,town.trees,7)){
+      const side=p.n%2?1:-1,d=(line.half+town.walk+2.6)*side;
+      const x=p.x+p.dz*d,z=p.z-p.dx*d,away=input.beyondVerge(x,z);
+      if(!away||away<12||away>150||input.taken(x,z)||use.waterWithin(x,z,2))continue;
+      const kind=use.at(x,z),hit=ground(x,z);
+      if(!hit||hit.normal.y<.93||![LAND.lawn,LAND.civic,LAND.residential,LAND.none].some(k=>kind===k))continue;
+      const height=Math.min(input.room(x,z,hit.height+anchor.y),5+4*hash(p.n,Math.floor(x),312));
+      if(height<4)continue;
+      const kinds=treeKinds(use.region(x,z)??input.region),list=town.pitched>.6&&p.n%3===0?kinds.conifer:kinds.leafy;
+      const species=list[p.n%list.length];
+      single(x-anchor.x,hit.height,z-anchor.z,species,height,within(away)?CARD_MODE.beyondClose:CARD_MODE.always,shadeAt(x,z));
+      if(within(away))stand(x,hit.height,z,species,height);
+    }
+  }
   // Every planted tree again, for where the detailed ones end.
   for (const tree of trees) if (tree.species !== 'big-sagebrush') single(tree.x - anchor.x, tree.y - anchor.y, tree.z - anchor.z, tree.speciesIndex, tree.heightM, CARD_MODE.beyondTrees, shadeAt(tree.x, tree.z));
 

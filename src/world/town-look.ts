@@ -11,7 +11,7 @@ export function townAt(lat:number,lon:number){
   let best=Infinity,result;
   for(const [name,y,x,r,bay,pitched,height] of towns){
     const d=((lat-y)*111)**2+((lon-x)*71)**2;
-    if(d<best&&d<r*r){best=d;result={name,bay,pitched,height};}
+    if(d<best&&d<r*r){best=d;result={name,bay,pitched,height,walk:1.25+Math.max(0,12-bay)*.16,yard:Math.max(3,bay*.52),lamp:24+bay*1.9,trees:9+bay*.72,occupied:Math.min(.95,height*.74)};}
   }
   return result;
 }

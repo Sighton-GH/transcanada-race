@@ -128,6 +128,7 @@ class Draw {
   /** An opening range of whole bays along an edge; `storey` keeps the choice of window different on each. */
   bays(e: { length: number; from: number }, widthM: number, layer: number, count = 1, lit: number = LIT.rooms, storey = 0, storeys = 1): Opening {
     const n = Math.max(1, Math.round(e.length / widthM)), u0 = Math.floor(e.from) % 61;
+    if(this.b.town&&lit===LIT.rooms&&this.r(910+Math.floor(e.from)+storey)>this.b.town.occupied)lit=LIT.never;
     return { layer, count, lit, u0, u1: u0 + n, v0: storey, v1: storey + storeys };
   }
   /** A box along a direction: sides, top and (unless hidden) underside. */

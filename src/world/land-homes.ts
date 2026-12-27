@@ -76,6 +76,15 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
       input.region === 'monashee' || input.region === 'selkirk' || input.region === 'columbia' || input.region === 'rockies';
     const ranch = input.region === 'dry-thompson' || input.region === 'thompson-canyon';
     const lodging = b.kind === 'hotel' || b.kind === 'motel';
+    if(b.town&&b.kind==='house'){
+      const d=b.town.yard;
+      for(const sign of [-1,1]){
+        const v=at(sign*(q.halfLengthM-.6),d);
+        if(!v||!input.clearing(v[0]+anchor.x,v[2]+anchor.z,0,2))continue;
+        out.begin(v[0],v[2],true);
+        out.box(v[0],v[1],v[2],1.65,.62,.69,angle,[70,89,49],[83,101,55],0,0,0,.32);
+      }
+    }
     // Keep the roofline and forecourt of a mapped canopy. A pair of bands
     // identifies its fascia without inventing a retailer or a fuel interaction.
     if (b.kind === 'canopy') {

@@ -1,3 +1,4 @@
+import {townAt} from "./town-look";
 import {duplicates,outline} from "./outline.mjs";
 import {trials} from "../trials/pack-3";
 import {habitat} from "./habitat";
@@ -318,6 +319,7 @@ export function buildThings(input: ThingsInput): LandThings {
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
   frontage(input, out);
+  townWalks(input,out,ground);
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps);
   if (input.route) roadsideMemorials(input, out);
@@ -357,11 +359,13 @@ function fillStreets({ cells, use, bounds, beyondVerge, taken, anchor }: ThingsI
  * Lamps along streets: where the map marks a street lit, and, where it says nothing, along the main
  * streets of built-up land (docs/SURROUNDINGS.md). They take turns on both sides.
  */
-function streetLamps({ cells, use, bounds, beyondVerge, built }: ThingsInput, ground: (x: number, z: number) => number | undefined, lamp: (x: number, y: number, z: number, high: number, tx: number, tz: number) => void): void {
+function streetLamps({ route,cells, use, bounds, beyondVerge, built }: ThingsInput, ground: (x: number, z: number) => number | undefined, lamp: (x: number, y: number, z: number, high: number, tx: number, tz: number) => void): void {
   for (const cell of cells) cell.streets.forEach((street, s) => {
     const [kind, , , , lit] = cell.data.streets[s]!; if (!lit && kind !== STREETS.major && kind !== STREETS.minor) return;
     if (street.x1 < bounds.x0 || street.x0 > bounds.x1 || street.z1 < bounds.z0 || street.z0 > bounds.z1) return;
-    for (const p of walk(street, STREET_LAMP_STEP_M * (kind === STREETS.minor ? 1.3 : 1), 14)) {
+    const location=route?.frame.toGlobal({x:street.x[0],y:0,z:street.z[0]});
+    const spacing=location?townAt(location.lat,location.lon)?.lamp:undefined;
+    for (const p of walk(street, (spacing??STREET_LAMP_STEP_M) * (kind === STREETS.minor ? 1.3 : 1), 14)) {
       const side = p.n & 1 ? 1 : -1, off = street.half + 1.1, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off;
       if (x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096) continue;
       const away = beyondVerge(x, z); if (away < 3 || away > SMALL_REACH_M) continue;
@@ -423,6 +427,47 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
         out.face([at(i,0,.78*r),at(i,-.6,.78*r),at(j,-.6,.78*r),at(j,0,.78*r)],[71,72,70]);
       }
       out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);
+    }
+  }
+}
+/** Street furniture shares its spacing with the first row of mapped shops.
+ * The terrain sample and clearance are checked on both kerbs, at each bay. */
+function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=>number|undefined){
+  if(!input.route)return;
+  const {anchor,use,route}=input;
+  for(const cell of input.cells)for(const street of cell.streets){
+    if(street.half<2||street.half>9)continue;
+    if(street.x1<input.bounds.x0||street.z1<input.bounds.z0||street.x0>input.bounds.x1||street.z0>input.bounds.z1)continue;
+    for(const side of [-1,1]){
+      let last:readonly [readonly [number,number,number],readonly [number,number,number]]|undefined;
+      for(const p of walk(street,4,0)){
+        const old=last;last=undefined;
+        if(p.x<cell.x||p.z<cell.z||p.x>=cell.x+4096||p.z>=cell.z+4096||!Number.isFinite(p.dx))continue;
+        const y=ground(p.x,p.z);
+        if(y===undefined||input.beyondVerge(p.x,p.z)>155)continue;
+        const place=route.frame.toGlobal({x:p.x,y:y+anchor.y,z:p.z}),town=townAt(place.lat,place.lon);
+        if(!town)continue;
+        const dx=p.dz*side,dz=-p.dx*side,far=street.half+7;
+        const kind=use.at(p.x+dx*far,p.z+dz*far);
+        if(kind!==LAND.commercial&&kind!==LAND.residential&&kind!==LAND.civic&&kind!==LAND.parking)continue;
+        const corner=(d:number)=>{
+          const x=p.x+dx*(street.half+d),z=p.z+dz*(street.half+d),h=ground(x,z);
+          if(h===undefined||Math.abs(h-y)>.55||input.built(x,z)||use.waterWithin(x,z,1)||!input.clearing(x,z,0,1))return;
+          return [x-anchor.x,h+.09,z-anchor.z] as const;
+        };
+        const a=corner(.12),b=corner(town.walk);
+        if(!a||!b)continue;
+        last=[a,b];
+        if(!old||Math.abs(old[0][1]-a[1])>.45||Math.hypot(old[1][0]-b[0],old[1][2]-b[2])>5.5)continue;
+        out.begin(a[0],a[2],true);
+        const face=[old[0],a,b,old[1]];
+        out.face(side>0?face:face.reverse(),[163,160,149]);
+        if(kind===LAND.parking&&p.n%2===0){
+          const end=corner(town.walk+4.6);
+          if(end&&use.at(end[0]+anchor.x,end[2]+anchor.z)===LAND.parking)
+            out.line({x:b[0],y:b[1],z:b[2]},{x:end[0],y:end[1],z:end[2]},.045,[205,203,178]);
+        }
+      }
     }
   }
 }
