@@ -168,9 +168,13 @@ const CULL=(form:ForestForm)=>`
  // The picture comes in before the model goes, so that neither is ever half there against the sky; each tree changes at a distance of its own, quickly, so few are ever between the two.
  float trTurn=treeState.x*(${CHANGE.from}+${CHANGE.spread}*trPart.z${form==='near'?`+${CHANGE.over}`:''});float trShare=smoothstep(trTurn,trTurn+treeState.x*${CHANGE.over},trSide.w);
  ${form==='far'?'if(treeState.x>1.&&trDither>=trShare){discard;}':form==='near'?'if(trDither<trShare){discard;}':''}
+ trClear=1.;
  if(treeCar.w>0.){
   vec3 trTo=treeCar.xyz-slEyeAt;float trReach=max(.1,dot(trTo,trTo));float trAlong=dot(slAt-slEyeAt,trTo)/trReach;
-  if(trAlong<.93){float trOff=length(slAt-slEyeAt-trTo*clamp(trAlong,0.,1.));if(trDither<treeCar.w*(1.-smoothstep(1.3,3.4,trOff))){discard;}}
+  if(trAlong<.93){float trOff=length(slAt-slEyeAt-trTo*clamp(trAlong,0.,1.));${trials.grass==='now'?'if(trDither<treeCar.w*(1.-smoothstep(1.3,3.4,trOff))){discard;}':`
+   float trRadius=2.45*treeCar.w;
+   trClear=smoothstep(trRadius-.15,trRadius+.15,trOff);
+   if(trClear<.01||(treeEdge.x<.5&&trClear<.5)){discard;}`}}
  }
 `;
 /** Cuts the leaves out of their card. With several samples a pixel the edge is as soft as a pixel is wide, not a stair. */
@@ -344,8 +348,8 @@ vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
   }
   if(shaderType!=='fragment')return null;
   const write=(s:string)=>(wgsl?toWgsl(s,{uniforms:FOREST_UNIFORMS,varyings:Object.keys(VARYINGS)}):toGlsl(s)).replaceAll('pixelToken',wgsl?'fragmentInputs.position.xy':'gl_FragCoord.xy').replaceAll('textureToken',wgsl?'textureDimensions(treeColour,0)':'textureSize(treeColour,0)');
-  return {CUSTOM_FRAGMENT_DEFINITIONS:'\n'+carry+(form==='blade'?'':wgsl?'var treeColourSampler: sampler;\nvar treeColour: texture_2d<f32>;\nvar treeShapeSampler: sampler;\nvar treeShape: texture_2d<f32>;\n':'uniform sampler2D treeColour;\nuniform sampler2D treeShape;\n')+globals({trEdge:'float'},wgsl)+(form==='near'?write(BARK_LOOK):''),
-   CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:wgsl?'\ncolor=vec4f(color.rgb,trEdge);\n':'\ncolor.a=trEdge;\n',
+  return {CUSTOM_FRAGMENT_DEFINITIONS:'\n'+carry+(form==='blade'?'':wgsl?'var treeColourSampler: sampler;\nvar treeColour: texture_2d<f32>;\nvar treeShapeSampler: sampler;\nvar treeShape: texture_2d<f32>;\n':'uniform sampler2D treeColour;\nuniform sampler2D treeShape;\n')+globals({trEdge:'float',trClear:'float'},wgsl)+(form==='near'?write(BARK_LOOK):''),
+   CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:wgsl?'\ncolor=vec4f(color.rgb,trEdge*trClear);\n':'\ncolor.a=trEdge*trClear;\n',
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:write(form==='far'?FAR_FRAGMENT:form==='near'?NEAR_FRAGMENT:form==='blade'?BLADE_FRAGMENT:VERGE_FRAGMENT)};
  }
 }
