@@ -1,3 +1,4 @@
+import { landmarkViews } from '../world/land-notices';
 import { LANES } from '../world/land-sites';
 import { highwaySide } from '../world/road-links';
 import { levelAcross } from '../world/race-vertical';
@@ -282,11 +283,15 @@ function ownGround(route: WorldRoute, { mesh, anchor }: { mesh: SurfaceMesh; anc
   const all = new SurfaceSampler([mesh], 48), past = pastJoins(route, near, joins); if (!past) return all;
   return { sample: (x, z) => past(x + anchor.x, z + anchor.z) ? undefined : all.sample(x, z), sampleHeight: (x, z) => past(x + anchor.x, z + anchor.z) ? undefined : all.sampleHeight(x, z) };
 }
+type Mask = ((x: number, z: number) => boolean) | undefined;
+function combinedMask(lanes: Mask, views: Mask) {
+  return views && lanes ? (x: number, z: number) => views(x, z) || lanes(x, z) : views ?? lanes;
+}
 /** Takes away the trees that were planted past a join. */
 export function clearPastJoins(route: WorldRoute, terrain: { mesh: SurfaceMesh }, trunks: SolidTrunk[], interval: readonly [number, number], joins: SectionJoins): SolidTrunk[] {
   const past = pastJoins(route, roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)), joins);
   const bounds = boundsAlong(route, interval, LAND_REACH_M);
-  const strip = servicePavement(route, bounds);
+  const strip = combinedMask(servicePavement(route, bounds), landmarkViews(route, bounds));
   if (!past && !strip) return trunks;
   const excluded = (x: number, z: number) => past?.(x, z) || strip?.(x, z);
   terrain.mesh = { ...terrain.mesh, trees: terrain.mesh.trees?.filter(tree => !excluded(tree.x, tree.z)) }; return trunks.filter(trunk => !excluded(trunk.x, trunk.z));
@@ -296,15 +301,16 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
   const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
   const sampler = ownGround(route, terrain, near, joins), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const sea = seaLevel(route, interval[0]);
-  const service = servicePavement(route, bounds), forest = terrain.mesh.forest;
-  if (service && terrain.mesh.trees) terrain.mesh.trees = terrain.mesh.trees.filter(t => !service(t.x, t.z));
-  if (service && forest) {
+  const service = servicePavement(route, bounds), views = landmarkViews(route, bounds), forest = terrain.mesh.forest;
+  const excluded = combinedMask(service, views);
+  if (excluded && terrain.mesh.trees) terrain.mesh.trees = terrain.mesh.trees.filter(t => !excluded(t.x, t.z));
+  if (excluded && forest) {
     const clear: number[] = [];
-    for (let i=0; i<forest.length; i+=5) if (!service(forest[i]!,forest[i+2]!)) clear.push(forest[i]!,forest[i+1]!,forest[i+2]!,forest[i+3]!,forest[i+4]!);
+    for (let i=0; i<forest.length; i+=5) if (!excluded(forest[i]!,forest[i+2]!)) clear.push(forest[i]!,forest[i+1]!,forest[i+2]!,forest[i+3]!,forest[i+4]!);
     terrain.mesh = { ...terrain.mesh, forest: Float32Array.from(clear) };
   }
   const taken = (x: number, z: number, margin = 6, banks = false) => {
-    if (service?.(x,z)) return true;
+    if (excluded?.(x,z)) return true;
     const { chainage, lateral } = near(x, z);
     return nearBuilding(buildings, x, z, margin) || (banks ? nearRampPavement(route, chainage, lateral, 3) : insideInterchangeArea(route, chainage, lateral, 14)) || onStationGround(route, chainage, lateral, 10) || nearHighwayStructure(route, x, z, 12);
   };

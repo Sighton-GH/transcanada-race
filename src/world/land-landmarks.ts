@@ -64,6 +64,46 @@ export function landmarkRoofs(buildings: readonly PlacedBuilding[], anchor: Vec3
     }
   }
   for (const b of buildings) {
+    if (b.id === 'n3b15ccf02de8' && b.facing && b.shape) {
+      // Hell's Gate upper station. Clad the road-facing walls of the
+      // existing NRCan footprint, keeping its walls and collision intact.
+      const red: Rgb = [164, 49, 35],
+        iron: Rgb = [52, 61, 59],
+        glass: Rgb = [85, 125, 137],
+        ivory: Rgb = [236, 222, 183];
+      for (const [i, p] of b.ring.entries()) {
+        const q = b.ring[(i + 1) % b.ring.length]!,
+          dx = q.x - p.x,
+          dz = q.z - p.z,
+          len = Math.hypot(dx, dz);
+        if (len < 4) continue;
+        const sign = (p.x - b.shape.cx) * -dz + (p.z - b.shape.cz) * dx > 0 ? 1 : -1;
+        const nx = (-sign * dz) / len,
+          nz = (sign * dx) / len;
+        if (nx * b.facing.x + nz * b.facing.z < 0.1) continue;
+        const x = (p.x + q.x) / 2 - anchor.x,
+          z = (p.z + q.z) / 2 - anchor.z,
+          y = b.topY - anchor.y;
+        out.begin(x, z, false);
+        const block = (u: number, d: number, h: number, w: number, t: number, r: number, c: Rgb) =>
+          out.box(x + u * nz + nx * d, y + h, z - u * nx + nz * d, w, t, r, Math.atan2(dz, dx), c, c, 0, 0, 0, 0);
+        block(0, 0.09, -3, len, 0.28, 2.5, red);
+        block(0, 0.18, -3.2, len, 0.36, 0.2, ivory);
+        block(0, 0.08, -7.2, len, 0.21, 4, iron);
+        const bays = Math.floor(len / 2);
+        for (let j = 0; j < bays; j++)
+          block(((j + 0.5) / bays - 0.5) * len, 0.21, -6.96, len / bays - 0.18, 0.1, 3.5, glass);
+        block(0, 0.37, -7.5, len, 0.9, 0.32, red);
+        if (len < 7) continue;
+        // A suspended car pictogram above the entrance.
+        block(0, 0.13, -13.5, 5.6, 0.35, 5.8, iron);
+        block(0, 0.34, -13.2, 5.1, 0.12, 5.2, ivory);
+        block(0, 0.45, -9, 4.6, 0.14, 0.14, iron);
+        block(0, 0.46, -10.4, 0.19, 0.16, 1.42, iron);
+        block(0, 0.48, -12.6, 3.2, 0.18, 2.4, red);
+        for (const side of [-1, 1]) block(side * 0.74, 0.6, -11.52, 1.29, 0.1, 1.06, iron);
+      }
+    }
     const gap = b.id === 'w165405168';
     if ((!gap && b.id !== 'w305885310') || !b.shape) continue;
     const roof: Rgb = gap ? [163, 43, 36] : [61, 85, 78];

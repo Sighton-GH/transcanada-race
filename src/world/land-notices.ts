@@ -14,6 +14,9 @@ const sites = [
   [6191849762, 51.179739, -117.764058, 875, 'washroom'],
   [12074331536, 51.4312408, -116.4042482, 1450, 'washroom'],
 ] as const;
+const upper = [49.7819646, -121.4467922, 242] as const,
+  lower = [49.7803618, -121.4505281, 125] as const,
+  carrier = 0.09;
 const stone: Rgb = [139, 136, 126],
   metal: Rgb = [64, 74, 69],
   cedar: Rgb = [122, 80, 56];
@@ -43,10 +46,9 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
     )
       continue;
     if (
+      kind !== 'view' &&
       [0, 1, 2, 3].some((k) => {
-        // The lookout board spans 1.82 m. Test its actual footing on the
-        // steep bank while keeping the larger setback from roads and water.
-        const footing = kind === 'view' ? 1 : radius,
+        const footing = radius,
           dx = footing * Math.cos((k * Math.PI) / 2),
           dz = footing * Math.sin((k * Math.PI) / 2);
         return Math.abs((sampler.sampleHeight(x + dx, z + dz) ?? Infinity) - y) > 0.48 || input.built(X + dx, Z + dz);
@@ -72,7 +74,40 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
         gable,
         up === 0 ? 0.5 : 0,
       );
-    if (kind === 'washroom') {
+    if (kind === 'view') {
+      // The mapped viewpoint is on the steep outer edge of the pullout.
+      // A timber platform reaches the bank. Each pier must find dry ground.
+      const s = route.project(X, Z).chainage;
+      const high = Math.max(0, route.sample(s).y - anchor.y - y);
+      if (high > 14) continue;
+      const feet = [];
+      for (const u of [-2.1, 2.1])
+        for (const v of [-1, 2, 5, 8, 10]) {
+          const a = x + u * d.z + v * d.x,
+            b = z - u * d.x + v * d.z;
+          const foot = sampler.sampleHeight(a, b);
+          if (
+            foot === undefined ||
+            foot > y + high + 0.45 ||
+            input.built(a + anchor.x, b + anchor.z) ||
+            input.use.waterWithin(a + anchor.x, b + anchor.z, 1) ||
+            !input.clearing(a + anchor.x, b + anchor.z, 0, 1)
+          )
+            continue;
+          feet.push({ u, v, base: foot - y });
+        }
+      if (feet.length !== 10) continue;
+      box(0, 4.5, high - 0.26, 4.6, 11.8, 0.26, cedar);
+      for (const { u, v, base } of feet) box(u, v, base - 0.5, 0.24, 0.24, high - base + 1.55, cedar);
+      for (const side of [-1, 1]) {
+        box(side * 2.1, 4.5, high + 0.98, 0.19, 11.4, 0.15, cedar);
+        box(side * 1.44, 0, high, 0.19, 0.19, 2.6, cedar);
+      }
+      box(0, 0, high + 0.87, 3.1, 0.21, 1.57, metal);
+      box(0, 0.13, high + 1, 2.86, 0.07, 1.28, [212, 198, 159]);
+      for (const side of [-1, 1]) box(side * 0.69, 0.18, high + 1.5, 1.19, 0.04, 0.63, [78, 111, 101]);
+      box(0, 0, high + 2.5, 3.7, 1, 0.16, cedar, 0.36);
+    } else if (kind === 'washroom') {
       box(0, 0, 0, 3.8, 2.8, 2.55, cedar, 0.85);
       for (const s of [-1, 1]) {
         box(s * 0.92, 1.42, 0.02, 0.93, 0.08, 2.05, metal);
@@ -90,13 +125,12 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
       for (const side of [-1, 1]) box(0.68 * side, 0, 0, 0.13, 0.13, 1.48, cedar);
       box(0, 0, 0.86, 1.82, 0.16, 0.8, metal);
       box(0, 0.09, 0.98, 1.6, 0.04, 0.54, [198, 184, 145]);
-      if (kind === 'view') for (const s of [-1, 1]) box(0.47 * s, 0.13, 1.23, 0.47, 0.03, 0.28, [78, 111, 101]);
     }
   }
   // Hell's Gate. Both terminals must be on the same tile. Only the suspended
   // ropes and carrier cross the river. Never hang them across a road at grade.
-  const a = place(49.7819646, -121.4467922, 242),
-    b = place(49.7803618, -121.4505281, 125);
+  const a = place(...upper),
+    b = place(...lower);
   if (!a || !b) return;
   const angle = Math.atan2(b.z - a.z, b.x - a.x);
   const along = (t: number, s: number) => ({
@@ -114,11 +148,54 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
     }
   }
   out.begin(a.x, a.z, false);
+  // Upper terminal headframe. Keep its roof above the ropes and the
+  // loading platform below the returning cabin.
+  for (const side of [-3.7, 3.7]) {
+    const post = along(0, side);
+    out.box(post.x, a.y, post.z, 0.64, 0.62, 22, angle, metal, metal, 0, 0, 0, 1);
+  }
+  out.box(a.x, a.y + 15.8, a.z, 8, 8, 0.6, angle, metal, metal, 0, 0, 0, 0);
+  out.box(a.x, a.y + 21.6, a.z, 9, 9, 0.65, angle, [159, 54, 39], [179, 60, 43], 0, 0, 1.4, 0);
   for (const s of [-1.7, 1.7]) {
     for (let i = 0; i < 20; i++) out.line(along(i / 20, s), along((i + 1) / 20, s), 0.061, metal, true);
-    const p = along(s < 0 ? 0.28 : 0.72, s);
+    const p = along(s < 0 ? carrier : 1 - carrier, s);
     out.box(p.x, p.y - 3.8, p.z, 3.1, 2.2, 1.2, angle, [170, 48, 35], metal, 0, 0, 0, 0);
     out.box(p.x, p.y - 2.6, p.z, 3, 2.15, 1.2, angle, [63, 88, 95], metal, 0, 0, 0.12, 0);
     out.line(p, { ...p, y: p.y - 1.4 }, 0.11, metal);
   }
+}
+
+// Keep generated trees out of a narrow view from the approach and the
+// shoulder. Real structures and the ground continue to occlude the view.
+export function landmarkViews(route: NonNullable<ThingsInput['route']>, bounds: ThingsInput['bounds']) {
+  const rays: ((x: number, z: number) => boolean)[] = [];
+  for (const [lat, lon, height, offsets] of [
+    [...upper],
+    // View toward the near carrier on the mapped cable.
+    [
+      upper[0] + (lower[0] - upper[0]) * carrier,
+      upper[1] + (lower[1] - upper[1]) * carrier,
+      upper[2] + (lower[2] - upper[2]) * carrier,
+      [-55, 45],
+    ],
+    [51.4313229, -116.4038311, 1450],
+    [51.290023, -117.5155146, 1313],
+    [49.341107, -121.5971536, 34.2],
+  ] as const) {
+    const p = route.frame.toLocal({ lat, lon, height });
+    if (p.x < bounds.x0 || p.x > bounds.x1 || p.z < bounds.z0 || p.z > bounds.z1) continue;
+    const s = route.project(p.x, p.z).chainage;
+    for (const offset of offsets ?? [-30, 0, 24]) {
+      const eye = route.sample(Math.max(0, Math.min(s + offset, route.length)));
+      const dx = eye.x - p.x,
+        dz = eye.z - p.z,
+        d2 = dx * dx + dz * dz;
+      if (d2 > 120 ** 2 || d2 < 1) continue;
+      rays.push((x, z) => {
+        const t = Math.min(1, Math.max(0, ((x - p.x) * dx + (z - p.z) * dz) / d2));
+        return (x - p.x - t * dx) ** 2 + (z - p.z - t * dz) ** 2 < 36;
+      });
+    }
+  }
+  return rays.length ? (x: number, z: number) => rays.some((hit) => hit(x, z)) : undefined;
 }
