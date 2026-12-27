@@ -12,3 +12,9 @@ export function haulLimit(route:WorldRoute,s:number,dir:1|-1,length:number,grip:
 export function trailerMargin(steer:number,base:number,length:number){
  return Math.min(.68,Math.abs(Math.tan(steer)/base)*length*length/8);
 }
+
+/** Time to pass a long vehicle's tail plus the closing car's stopping reserve. */
+export function mergeClearance(relativeSpeed:number,halfLength:number,grip:number){
+ const closing=Math.max(0,relativeSpeed);
+ return halfLength+6+closing*2.4+closing*closing/(2*6*Math.max(.2,grip));
+}

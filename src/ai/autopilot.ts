@@ -1,3 +1,5 @@
+import {mergeClearance} from './haul';
+import {trials} from '../trials/pack-2';
 import {VergePlanner,type VergeProbe,type Bypass} from './verge';
 import { besideQueue, clearLane, openCarriageway, shoulderLine } from './scene-line';
 /**
@@ -330,10 +332,16 @@ export class Autopilot {
     if (!lanes[lane.index]!.oncoming) lane.passing = false;
     // The stop: onto the shoulder beside the pumps from the slow lane, then back once the slow lane is clear behind.
     const stopOffsetM = this.pit.stopOffsetM(route, def.widthM), inSlowLane = lane.index === 0 && Math.abs(lane.offsetM - lanes[0]!.offsetM) < .5;
-    if (this.pit.phase === 'approach' && inSlowLane && station!.chainageM - context.progressM < PIT_PLAN.pullInFromM) this.toShoulder = true;
+    const spaceForStop=trials.haul==='now'||station===null||!others.some(other=>{
+      if(!overlaps(other,stopOffsetM)&&!(this.pit.phase==='leaving'&&overlaps(other,lanes[0]!.offsetM)))return false;
+      const gap=other.progressM-context.progressM;
+      const closing=(speed-other.direction*other.speedMps)*Math.sign(gap);
+      return Math.abs(gap)<mergeClearance(closing,halfLengths(other),context.grip??1);
+    });
+    if (this.pit.phase === 'approach' && spaceForStop && inSlowLane && station!.chainageM - context.progressM < PIT_PLAN.pullInFromM) this.toShoulder = true;
     // Kept out of the slow lane by traffic until too late: drive on and plan the next station, never stop in a lane.
     if (this.pit.phase === 'approach' && !this.toShoulder && station!.chainageM - context.progressM < PIT_PLAN.pullInFromM - PIT_PLAN.missAfterM) { this.pit.finish(); this.toShoulder = false; }
-    if (this.pit.phase === 'leaving' && !this.merging && clear(0, 20, 0)) this.merging = true;
+    if (this.pit.phase === 'leaving' && !this.merging && spaceForStop && clear(0, 20, 0)) this.merging = true;
     const onShoulder = station !== null && (this.toShoulder || this.pit.phase === 'stopped') && !this.merging;
     const goal = onShoulder ? stopOffsetM : lanes[lane.index]!.offsetM, step = changeMps * dt;
     lane.offsetM += clamp(goal - lane.offsetM, -step, step);
