@@ -1,0 +1,184 @@
+"""Offline compilation of the shipped OSM water and package elevation samples.
+Requires Python 3.11+, numpy, scipy, pyproj, shapely >=2.1. Run at repository root.
+"""
+from pathlib import Path
+import json,gzip,math,base64
+import numpy as np
+import shapely as sh
+from pyproj import Transformer
+from scipy.spatial import cKDTree
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import dijkstra,connected_components
+from scipy.optimize import isotonic_regression
+from scipy.ndimage import median_filter,gaussian_filter1d
+
+legs=json.load(open('tools/legs/highway-1-legs.json'))
+forward=Transformer.from_crs(4979,4978,always_xy=True)
+inverse=Transformer.from_crs(4978,4979,always_xy=True)
+def frame(p):
+    x,y,h=p['lon'],p['lat'],p['height']
+    a,b=np.radians([x,y])
+    return np.array(forward.transform(x,y,h)),np.array([[-np.sin(a),np.cos(a),0],[np.cos(a)*np.cos(b),np.sin(a)*np.cos(b),np.sin(b)],[-np.cos(a)*np.sin(b),-np.sin(a)*np.sin(b),np.cos(b)]])
+def parts(g):
+    if g.geom_type=='Polygon':
+        if g.area>2:yield g
+    elif hasattr(g,'geoms'):
+        for a in g.geoms:yield from parts(a)
+def points(flat,o):
+    return np.cumsum(np.reshape(flat,(-1,2)),axis=0)*.5+o
+def load(leg):
+    folder=Path(leg['world'])
+    origin,basis=frame(json.load(open(next(folder.glob('terrain-*.json'))))['origin'])
+    samples=[];roads=[]
+    for file in sorted((folder/'stream-pilot').glob('*.bin')):
+        tile=json.load(gzip.open(file))
+        t,m=frame(tile['pilotMeshOrigin'])
+        for item in tile['pilotSurfaces']:
+            if item['kind'] not in ['terrain','road']:continue
+            offset=np.reshape(item['positions'],(-1,3))@m
+            coords=offset@basis.T+(t-origin)@basis.T
+            height=inverse.transform(*(offset+t).T)[2]
+            (samples if item['kind']=='terrain' else roads).append(np.column_stack([coords[:,[0,2]],height]))
+    polygons=[];lines=[]
+    for file in sorted((folder/'land').glob('*.json')):
+        cell=json.load(open(file));o=np.array([cell['i'],cell['j']])*4096
+        for k,outlines,*_ in cell['land']:
+            if k!=1:continue
+            rings=[sh.Polygon(points(flat,o)).buffer(0) for flat in outlines if len(flat)>=6]
+            if rings:
+                g=rings[0]
+                for hole in rings[1:]:g=g.symmetric_difference(hole)
+                polygons.append(g)
+        for half,flat in cell['rivers']:
+            if len(flat)>=4:lines.append(sh.LineString(points(flat,o)))
+    return origin,basis,np.vstack(samples),np.vstack(roads),list(parts(sh.union_all(polygons,grid_size=.5))),lines
+def centre(g):
+    """Longest path through the interior Voronoi edges, not a road projection."""
+    if g.length<480:return None
+    step=max(4,min(55,g.area/g.length*.48))
+    ring=g.simplify(step*.18).segmentize(step)
+    vor=sh.voronoi_polygons(ring,only_edges=True)
+    edges=sh.get_parts(vor)
+    sh.prepare(g)
+    inside=edges[sh.contains(g,edges)]
+    if len(inside)<2:return None
+    coords,idx=np.unique(sh.get_coordinates(inside).round(2),axis=0,return_inverse=True)
+    a,b=idx.reshape(-1,2).T
+    lengths=np.linalg.norm(coords[b]-coords[a],axis=1)
+    graph=coo_matrix((lengths,(a,b)),shape=(len(coords),len(coords))).tocsr()
+    _,labels=connected_components(graph,directed=False)
+    i=np.flatnonzero(labels==np.bincount(labels).argmax())[0]
+    for _ in range(2):
+        dist,prev=dijkstra(graph,directed=False,indices=i,return_predecessors=True)
+        i=np.argmax(np.where(np.isfinite(dist),dist,-1))
+    if dist[i]<180:return None
+    path=[coords[i]]
+    while prev[i]>=0:
+        i=prev[i];path.append(coords[i])
+    return sh.LineString(path).simplify(5)
+
+def profile(xy,h,width,still):
+    # Robust station medians; remove isolated high banks before isotonic regression.
+    if still:return np.full(len(h),np.percentile(h,30))
+    h=median_filter(h,size=min(7,2*((len(h)-1)//2)+1),mode='nearest')
+    n=max(1,len(h)//6)
+    up=np.median(h[-n:])>np.median(h[:n])
+    return gaussian_filter1d(isotonic_regression(h,increasing=bool(up)).x,1.4,mode='nearest')
+
+def compile_leg(leg):
+    o,r,p,q,areas,lines=load(leg)
+    tree=cKDTree(p[:,:2]);road=cKDTree(q[:,:2])
+    bodies=[]; skips=0
+    def add(g,line,brook):
+        nonlocal skips
+        if line is None:
+            # Small pond. Place its reference inside the outline.
+            point=np.array(g.representative_point().coords)[0]
+            xy=np.array([point,point+[.25,0]])
+        else:
+            count=max(2,math.ceil(line.length/(44 if brook else 62))+1)
+            xy=sh.get_coordinates(sh.line_interpolate_point(line,np.linspace(0,line.length,count)))
+        if road.query(xy)[0].min()>2800 and (brook or g.area<1e6):skips+=1;return
+        width=np.full(len(xy),2.) if brook else np.maximum(3.,sh.distance(sh.points(xy),g.boundary))
+        dist,idx=tree.query(xy,k=7 if brook else 16)
+        h=np.percentile(p[idx,2],35 if brook else 20,axis=1)
+        ok=dist[:,0]<np.maximum(90,width*.9)
+        if ok.any():h=np.interp(np.arange(len(h)),np.flatnonzero(ok),h[ok])
+        basin=None
+        corridor=None
+        if not brook and g.area>25000:
+            # Use terrain inside the polygon even if the valley centre is
+            # outside the strip surveyed by this package.
+            x,z,X,Z=g.bounds
+            idx=tree.query_ball_point([(x+X)/2,(z+Z)/2],np.hypot(X-x,Z-z)*.5)
+            near=p[idx]
+            inside=near[sh.contains_xy(g,near[:,0],near[:,1])]
+            if len(inside)>12:
+                stations=cKDTree(xy).query(inside[:,:2])[1]
+                order=np.argsort(stations)
+                groups=np.split(inside[order,2],np.flatnonzero(np.diff(stations[order]))+1)
+                h=np.interp(np.arange(len(xy)),np.unique(stations),[np.percentile(group,23) for group in groups])
+                if len(inside)>100:
+                    # On wide impounded reaches a long unsampled arm can make
+                    # the cross-section sequence mostly bank elevations. Bound
+                    # its influence by the observed low-water stratum.
+                    low,mid=np.percentile(inside[:,2],[8,50])
+                    if np.median(width)>90 and mid-low<7 and np.percentile(h,50)>mid+9:
+                        corridor=(low-.3,mid)
+
+                    bins,counts=np.unique(np.round(inside[:,2]*2),return_counts=True)
+                    mode=bins[np.argmax(counts)]/2
+                    if max(counts)>.22*len(inside) and np.percentile(inside[:,2],10)>mode-2:
+                        basin=np.median(inside[np.abs(inside[:,2]-mode)<.5,2])
+        span=np.percentile(h,85)-np.percentile(h,15)
+        # Long narrow bodies with a measurable fall are channels. A broad
+        # connected basin keeps one level, including its arms and islands.
+        still=not brook and (line is None or span<1.3 or line.length<np.median(width)*8 or
+                (g.area/g.length>325 or (basin is not None and span<4)) or (np.percentile(width,80)>360 and span<9))
+        height=profile(xy,h,width,still)
+        if not brook and line is not None:
+            # Low, frequent readings are more reliable than isolated mountains
+            # sampled at the edge of a wide reservoir.
+            if still and len(h)>20:
+                bins=np.round(h*2)
+                mode=np.unique(bins,return_counts=True)
+                frequent=mode[0][np.argmax(mode[1])]
+                if max(mode[1])>len(h)*.12:height[:]=np.median(h[bins==frequent])
+        if still and basin is not None: height[:]=basin
+        if corridor is not None and not still:
+            lo,hi=corridor
+            # Retain the measured downstream direction with clipped samples.
+            height=profile(xy,np.clip(h,lo,hi),width,False)
+            if np.ptp(height)<.1:height[:]=lo
+        if height[0]<height[-1]:xy=xy[::-1];height=height[::-1];width=width[::-1]
+        if not brook and g.area>1e6:
+            print(leg['id'],round(g.area/1e6,1),round(g.area/g.length),len(xy),round(np.median(width)),round(span,2),'lake' if still else 'river',round(height[0],1),round(height[-1],1),flush=True)
+        bodies.append((xy,height,width,0 if still else 2 if brook else 1))
+    for g in sorted(areas,key=lambda a:-a.area):add(g,centre(g),False)
+    # Join clipped, repeated linework without joining tributaries at a fork.
+    merged=sh.line_merge(sh.union_all(lines,grid_size=.5))
+    for line in sh.get_parts(merged):
+        if line.length>1:add(None,line,True)
+    print(leg['id'],'profiles',len(bodies),sum(len(a) for a,*_ in bodies),'distant',skips,flush=True)
+    return bodies
+
+def encode(bodies):
+    out=bytearray()
+    def number(v):
+        v=2*int(v) if v>=0 else -2*int(v)-1
+        while v>=128:
+            out.append(128+v%128);v//=128
+        out.append(v)
+    for xy,h,width,kind in bodies:
+        number(3*len(h)+kind)
+        prev=np.zeros(4,dtype=int)
+        for point in np.rint(np.column_stack((xy*2,h*100,width))).astype(int):
+            for v in (point-prev):number(v)
+            prev=point
+    return base64.b64encode(out).decode('ascii')
+
+if __name__=='__main__':
+    data={leg['routeId']:encode(compile_leg(leg)) for leg in legs['legs']}
+    Path('src/world/generated/water-courses.ts').write_text(
+        '// Generated by python3 scripts/water/profiles.py. OSM contributors (ODbL), package elevation sources in docs/DATA-PROVENANCE.md.\n'
+        +'export const COURSES:Readonly<Record<string,string>>='+json.dumps(data,indent=2)+';\n')

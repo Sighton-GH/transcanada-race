@@ -1,0 +1,71 @@
+import { COURSES } from './generated/water-courses';
+
+interface Station {x:number;z:number;height:number;width:number}
+type Visit = (kind:number, a:Station, b:Station)=>void;
+
+/** Delta-coded section coordinates and ellipsoid heights. Direction is downstream. */
+export function visitCourses(id:string, visit:Visit) {
+  const data=atob(COURSES[id]??'');
+  let i=0;
+  function read(){
+    let n=0, shift=0, byte;
+    do {
+      byte=data.charCodeAt(i++);
+      n|=(byte&127)<<shift;
+      shift+=7;
+    } while(byte&128);
+    return (n>>>1)^-(n&1);
+  }
+  while(i<data.length){
+    const header=read();
+    let x=0,z=0,h=0,width=0, previous:Station|undefined;
+    for(let count=Math.floor(header/3);count>0;count--){
+      x+=read();z+=read();h+=read();width+=read();
+      const next={x:x/2,z:z/2,height:h/100,width};
+      if(previous)visit(header%3,previous,next);
+      previous=next;
+    }
+  }
+}
+
+interface Reach {kind:number;a:Station;dx:number;dz:number;dh:number;dw:number;length:number}
+const key=(x:number,z:number)=>x*65536+z;
+const cache=new Map<string,Map<number,Reach[]>>();
+export function courseAt(id:string){
+  let cells=cache.get(id);
+  if(!cells){
+    const index=new Map<number,Reach[]>();
+    visitCourses(id,(kind,a,b)=>{
+      const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
+      const reach={kind,a,dx,dz,length,dh:b.height-a.height,dw:b.width-a.width};
+      const r=Math.min(2500,Math.max(36,a.width*1.6,b.width*1.6));
+      for(let i=Math.floor((Math.min(a.x,b.x)-r)/128);i<=Math.floor((Math.max(a.x,b.x)+r)/128);i++)
+        for(let j=Math.floor((Math.min(a.z,b.z)-r)/128);j<=Math.floor((Math.max(a.z,b.z)+r)/128);j++){
+          const k=key(i,j),bucket=index.get(k);
+          if(bucket)bucket.push(reach);else index.set(k,[reach]);
+        }
+    });
+    if(cache.size>=2)cache.delete(cache.keys().next().value!);
+    cache.set(id,index);
+    cells=index;
+  }
+  return (x:number,z:number,ground?:number)=>{
+    let best=Infinity, result;
+    const bucket=cells.get(key(Math.floor(x/128),Math.floor(z/128)));
+    if(bucket)for(const {kind,a,dx,dz,length,dh,dw} of bucket){
+      const u=x-a.x,v=z-a.z;
+      const t=length?Math.max(0,Math.min(1,(u*dx+v*dz)/(length*length))):0;
+      const width=Math.max(1,a.width+t*dw), d2=(u-dx*t)**2+(v-dz*t)**2;
+      const height=a.height+dh*t;
+      // Tributaries, islands and parallel channels can share a search cell.
+      // Penalise a different valley floor, never bend a profile to agree.
+      const mismatch=ground===undefined?0:Math.max(0,Math.abs(height-ground)-5);
+      const score=d2/(width+8)+(kind===2?1:0)+mismatch*mismatch*3;
+      if(score>=best||d2>(width*1.8+32)**2)continue;
+      best=score;
+      const speed=kind&&length?Math.min(6,.38+Math.sqrt(Math.max(0,-dh/length)*Math.min(65,width))*6)/length:0;
+      result={height,vx:dx*speed,vz:dz*speed,width,kind};
+    }
+    return result;
+  };
+}
