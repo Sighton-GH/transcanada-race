@@ -1,11 +1,13 @@
 // Query format: ?try=grass:b,shadows:c. Overrides are immutable for this drive.
 export const choices = {
+  reuse: ['camera scratch','presentation buffers','both'],
+  recovery: ['three millisecond deadline','retain just two fixed steps after a hitch'],
   garbage: ['reuse frame scratch', 'packed vehicle transforms', '15 Hz telemetry'],
   upload: ['deadline queue', 'worker transfers', 'split colliders'],
   record: ['tile', 'material', 'visibility cache'],
   grass: ['coverage fade', 'speed lead', 'far cards'],
   shadows: ['fade', 'canopy shade', 'both'],
-  sharp: ['Babylon TAA', 'temporal resolve', 'adaptive sharpening'],
+  sharp: ['Babylon TAA', 'velocity reprojection and adaptive history', 'adaptive sharpening'],
   auto: ['prepare neighbours'],
   light: ['vertex openness', 'tile grid', 'screen contact'],
   clouds: ['periodic lit clouds'],
