@@ -12,14 +12,14 @@ export const HWY1_REVELSTOKE_GOLDEN_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T23:12:34Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-revelstoke-golden-9db33da48de5c076.json",
-  "sha256": "9db33da48de5c0765d385621aa89457d0ddb3f695e75cb61b1851cf4f075736e",
-  "bytes": 165971
+  "url": "/world/osm-roadside/hwy1-revelstoke-golden-16edc70f40532079.json",
+  "sha256": "16edc70f40532079f3128d881962b6dacb5dce8cd51084286d85eff2fb94f9b3",
+  "bytes": 166040
  },
  "counts": {
   "overrides": 114,
-  "waterRows": 6931,
-  "buildings": 142
+  "waterRows": 6951,
+  "buildings": 139
  },
  "overrides": [
   {
@@ -227,42 +227,28 @@ export const HWY1_REVELSTOKE_GOLDEN_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 83100,
-   "toM": 103200,
-   "side": -1,
-   "profile": "trench-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 103400,
-   "toM": 103600,
-   "side": -1,
-   "profile": "trench-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 103800,
-   "toM": 105300,
+   "toM": 105200,
    "side": -1,
    "profile": "trench-montane",
    "osmClass": "forest"
   },
   {
    "fromM": 105700,
-   "toM": 120300,
+   "toM": 119800,
    "side": -1,
    "profile": "trench-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 120300,
-   "toM": 120600,
+   "fromM": 119800,
+   "toM": 120000,
    "side": -1,
-   "profile": "paved-lots",
-   "osmClass": "built"
+   "profile": "open-water",
+   "osmClass": "water"
   },
   {
-   "fromM": 120600,
-   "toM": 120700,
+   "fromM": 120000,
+   "toM": 120100,
    "side": -1,
    "profile": "trench-montane",
    "osmClass": "forest"
@@ -584,13 +570,6 @@ export const HWY1_REVELSTOKE_GOLDEN_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 60300,
-   "toM": 63800,
-   "side": 1,
-   "profile": "subalpine-avalanche",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 64000,
    "toM": 67400,
    "side": 1,
    "profile": "subalpine-avalanche",
@@ -633,48 +612,62 @@ export const HWY1_REVELSTOKE_GOLDEN_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 81700,
-   "toM": 105300,
+   "toM": 103200,
+   "side": 1,
+   "profile": "trench-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 103400,
+   "toM": 105200,
    "side": 1,
    "profile": "trench-montane",
    "osmClass": "forest"
   },
   {
    "fromM": 105300,
-   "toM": 105500,
+   "toM": 105400,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 105500,
-   "toM": 119700,
+   "fromM": 105400,
+   "toM": 119900,
    "side": 1,
    "profile": "trench-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 119900,
-   "toM": 120000,
+   "fromM": 120000,
+   "toM": 120100,
    "side": 1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 120000,
-   "toM": 120300,
+   "fromM": 120100,
+   "toM": 120900,
    "side": 1,
    "profile": "trench-montane",
    "osmClass": "forest"
   },
   {
    "fromM": 121400,
-   "toM": 124700,
+   "toM": 123300,
    "side": 1,
    "profile": "trench-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 124900,
+   "fromM": 123300,
+   "toM": 123500,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 123500,
    "toM": 125700,
    "side": 1,
    "profile": "trench-montane",
@@ -688,7 +681,14 @@ export const HWY1_REVELSTOKE_GOLDEN_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "water"
   },
   {
-   "fromM": 128300,
+   "fromM": 128500,
+   "toM": 128600,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 128600,
    "toM": 129300,
    "side": 1,
    "profile": "open-water",

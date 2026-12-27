@@ -12,14 +12,14 @@ export const HWY1_SALMON_ARM_REVELSTOKE_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T22:50:08Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-salmon-arm-revelstoke-23fe51d089b34c9e.json",
-  "sha256": "23fe51d089b34c9e59b4ee1a1df1f9717b55e4b4b8558d867f9d357ac784267c",
-  "bytes": 150091
+  "url": "/world/osm-roadside/hwy1-salmon-arm-revelstoke-db3753e57204f23a.json",
+  "sha256": "db3753e57204f23a672173df32f63df1a4b9cc775eb2e046749fd9f61f91cd5c",
+  "bytes": 151017
  },
  "counts": {
   "overrides": 127,
-  "waterRows": 2805,
-  "buildings": 542
+  "waterRows": 2810,
+  "buildings": 547
  },
  "overrides": [
   {
@@ -136,13 +136,13 @@ export const HWY1_SALMON_ARM_REVELSTOKE_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 26800,
-   "toM": 27000,
+   "toM": 26900,
    "side": -1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 27000,
+   "fromM": 26900,
    "toM": 27500,
    "side": -1,
    "profile": "built-up-belt",
@@ -444,13 +444,13 @@ export const HWY1_SALMON_ARM_REVELSTOKE_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 84100,
-   "toM": 84600,
+   "toM": 84500,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 84600,
+   "fromM": 84500,
    "toM": 89700,
    "side": -1,
    "profile": "wet-belt-forest",
@@ -857,7 +857,7 @@ export const HWY1_SALMON_ARM_REVELSTOKE_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 94600,
-   "toM": 94900,
+   "toM": 94800,
    "side": 1,
    "profile": "paved-lots",
    "osmClass": "built"

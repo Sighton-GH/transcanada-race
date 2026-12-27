@@ -12,13 +12,13 @@ export const HWY1_HOPE_CACHE_CREEK_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T22:08:36Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-hope-cache-creek-f8a979a7d05cd5da.json",
-  "sha256": "f8a979a7d05cd5da4511fbdc168797f7ed0ed78d6563e358782a7d726e67d13d",
-  "bytes": 597168
+  "url": "/world/osm-roadside/hwy1-hope-cache-creek-94f2c356dbe4c369.json",
+  "sha256": "94f2c356dbe4c36978fbf88ea63a8a05c65dcdaadeb3ac0dbfbfcf720d2f27ad",
+  "bytes": 597266
  },
  "counts": {
   "overrides": 193,
-  "waterRows": 10510,
+  "waterRows": 10514,
   "buildings": 2042
  },
  "overrides": [
@@ -892,13 +892,13 @@ export const HWY1_HOPE_CACHE_CREEK_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 23000,
-   "toM": 23800,
+   "toM": 23700,
    "side": 1,
    "profile": "built-up-belt",
    "osmClass": "residential"
   },
   {
-   "fromM": 23800,
+   "fromM": 23700,
    "toM": 24100,
    "side": 1,
    "profile": "canyon-fir-slopes",

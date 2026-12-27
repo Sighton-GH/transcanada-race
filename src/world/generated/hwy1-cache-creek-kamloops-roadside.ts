@@ -12,14 +12,14 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T22:18:41Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-cache-creek-kamloops-6cfc15ac235cc4dc.json",
-  "sha256": "6cfc15ac235cc4dc059df62ec95b6a547eb087a2c6569f21d7760b003d96fa9b",
-  "bytes": 317997
+  "url": "/world/osm-roadside/hwy1-cache-creek-kamloops-a984324f488fdfdd.json",
+  "sha256": "a984324f488fdfddf522eddf0421e38249bb93eba9fe1fa1d3f2888bf2118fb1",
+  "bytes": 319694
  },
  "counts": {
-  "overrides": 72,
-  "waterRows": 783,
-  "buildings": 1399
+  "overrides": 74,
+  "waterRows": 808,
+  "buildings": 1406
  },
  "overrides": [
   {
@@ -142,11 +142,11 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 68500,
-   "toM": 68700,
+   "fromM": 71300,
+   "toM": 72200,
    "side": -1,
-   "profile": "open-water",
-   "osmClass": "water"
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
   },
   {
    "fromM": 74100,
@@ -185,13 +185,6 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 75800,
-   "toM": 76200,
-   "side": -1,
-   "profile": "built-up-belt",
-   "osmClass": "residential"
-  },
-  {
-   "fromM": 76400,
    "toM": 77000,
    "side": -1,
    "profile": "built-up-belt",
@@ -402,13 +395,13 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 67500,
-   "toM": 67700,
+   "toM": 67600,
    "side": 1,
    "profile": "open-grass",
    "osmClass": "grass"
   },
   {
-   "fromM": 67700,
+   "fromM": 67600,
    "toM": 68600,
    "side": 1,
    "profile": "paved-lots",
@@ -423,13 +416,13 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 69000,
-   "toM": 69300,
+   "toM": 69200,
    "side": 1,
    "profile": "kamloops-grass-hills",
    "osmClass": "scrub"
   },
   {
-   "fromM": 69300,
+   "fromM": 69200,
    "toM": 69600,
    "side": 1,
    "profile": "riparian-woodland",
@@ -437,27 +430,48 @@ export const HWY1_CACHE_CREEK_KAMLOOPS_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 69600,
-   "toM": 70500,
+   "toM": 70400,
    "side": 1,
    "profile": "kamloops-grass-hills",
    "osmClass": "scrub"
   },
   {
-   "fromM": 70500,
-   "toM": 70800,
+   "fromM": 70400,
+   "toM": 70700,
    "side": 1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 70800,
-   "toM": 72800,
+   "fromM": 70700,
+   "toM": 71400,
    "side": 1,
    "profile": "kamloops-grass-hills",
    "osmClass": "scrub"
   },
   {
-   "fromM": 72800,
+   "fromM": 71400,
+   "toM": 71600,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 71600,
+   "toM": 71800,
+   "side": 1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 71800,
+   "toM": 72900,
+   "side": 1,
+   "profile": "kamloops-grass-hills",
+   "osmClass": "scrub"
+  },
+  {
+   "fromM": 72900,
    "toM": 73200,
    "side": 1,
    "profile": "open-water",

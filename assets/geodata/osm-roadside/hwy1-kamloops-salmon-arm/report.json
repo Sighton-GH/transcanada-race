@@ -24,21 +24,21 @@
     ],
     "elements": 4772,
     "landAreas": 715,
-    "cellsClassified": 1398,
+    "cellsClassified": 1400,
     "cells": 2214,
     "cellsByClass": {
-      "water": 292,
+      "water": 288,
       "wetland": 2,
-      "built": 102,
-      "residential": 166,
-      "farmland": 80,
-      "grass": 29,
-      "scrub": 14,
-      "forest": 713
+      "built": 104,
+      "residential": 167,
+      "farmland": 74,
+      "grass": 30,
+      "scrub": 16,
+      "forest": 719
     },
-    "overrides": 154,
-    "waterRows": 5620,
-    "buildings": 2493,
+    "overrides": 158,
+    "waterRows": 5614,
+    "buildings": 2479,
     "buildingUses": {
       "apartments": 27,
       "canopy": 11,
@@ -47,7 +47,7 @@
       "commercial": 249,
       "garage": 71,
       "hotel": 5,
-      "house": 609,
+      "house": 602,
       "industrial": 11,
       "motel": 10,
       "office": 4,
@@ -55,14 +55,14 @@
       "shed": 1,
       "tank": 1,
       "terrace": 21,
-      "unknown": 1349
+      "unknown": 1342
     },
     "buildingHeights": {
       "lidar": 0,
       "height": 1197,
       "levels": 8,
-      "type": 340,
-      "default": 948
+      "type": 333,
+      "default": 941
     }
   },
   "rawChunks": [
@@ -307,22 +307,22 @@
     },
     {
       "osm": "way/176752077",
-      "chainageM": 36087,
-      "lateralM": -117,
+      "chainageM": 36082,
+      "lateralM": -145,
       "name": "Pritchard Station",
       "brand": "Canco"
     },
     {
       "osm": "way/231124416",
-      "chainageM": 48160,
-      "lateralM": 40,
+      "chainageM": 48157,
+      "lateralM": 42,
       "name": "Canco One Stop",
       "brand": "Canco"
     },
     {
       "osm": "way/545923185",
-      "chainageM": 52562,
-      "lateralM": -40,
+      "chainageM": 52580,
+      "lateralM": -47,
       "name": "Petro-Canada"
     },
     {
@@ -334,8 +334,8 @@
     },
     {
       "osm": "node/5276125721",
-      "chainageM": 63571,
-      "lateralM": -413,
+      "chainageM": 63574,
+      "lateralM": -411,
       "name": "Chevron",
       "brand": "Chevron"
     },
@@ -354,8 +354,8 @@
     },
     {
       "osm": "node/7243666219",
-      "chainageM": 91257,
-      "lateralM": -29,
+      "chainageM": 91252,
+      "lateralM": -36,
       "name": "Co-op",
       "brand": "Federated Co-operatives"
     },
@@ -368,35 +368,35 @@
     },
     {
       "osm": "way/545925326",
-      "chainageM": 105164,
-      "lateralM": 41,
+      "chainageM": 105122,
+      "lateralM": 35,
       "name": "Shell",
       "brand": "Shell"
     },
     {
       "osm": "way/545925328",
-      "chainageM": 105337,
-      "lateralM": -48,
+      "chainageM": 105300,
+      "lateralM": -45,
       "name": "Petro-Canada",
       "brand": "Petro-Canada"
     },
     {
       "osm": "way/545925319",
-      "chainageM": 105840,
-      "lateralM": -45,
+      "chainageM": 105808,
+      "lateralM": -46,
       "name": "Super Save"
     },
     {
       "osm": "way/545925330",
-      "chainageM": 106038,
+      "chainageM": 106010,
       "lateralM": 37,
       "name": "Co-op",
       "brand": "Federated Co-operatives"
     },
     {
       "osm": "way/238228545",
-      "chainageM": 106259,
-      "lateralM": -36,
+      "chainageM": 106233,
+      "lateralM": -33,
       "name": "Chevron",
       "brand": "Chevron"
     },
@@ -488,52 +488,57 @@
     },
     {
       "osm": "node/4262085497",
-      "chainageM": 35724,
-      "lateralM": 5,
+      "chainageM": 35722,
+      "lateralM": 0,
       "ref": "411"
     },
     {
       "osm": "node/4262085547",
-      "chainageM": 36540,
-      "lateralM": -7,
+      "chainageM": 36546,
+      "lateralM": -18,
       "ref": "411"
     },
     {
       "osm": "node/9859598179",
-      "chainageM": 50308,
-      "lateralM": 49
+      "chainageM": 50293,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/9859598070",
+      "chainageM": 51882,
+      "lateralM": -18
     },
     {
       "osm": "node/9859576895",
-      "chainageM": 53545,
-      "lateralM": 33,
+      "chainageM": 53558,
+      "lateralM": 0,
       "ref": "428"
     },
     {
       "osm": "node/2395301528",
-      "chainageM": 53567,
-      "lateralM": 11,
+      "chainageM": 53582,
+      "lateralM": -20,
       "ref": "428"
     },
     {
       "osm": "node/491936582",
-      "chainageM": 54859,
-      "lateralM": -2
+      "chainageM": 54865,
+      "lateralM": 0
     },
     {
       "osm": "node/1764856060",
-      "chainageM": 63926,
-      "lateralM": 14
+      "chainageM": 63924,
+      "lateralM": 0
     },
     {
       "osm": "node/1764856095",
-      "chainageM": 64023,
-      "lateralM": -5
+      "chainageM": 64021,
+      "lateralM": -12
     },
     {
       "osm": "node/2393205154",
       "chainageM": 78862,
-      "lateralM": -9
+      "lateralM": 0
     },
     {
       "osm": "node/1365540223",
@@ -572,8 +577,8 @@
     },
     {
       "osm": "node/1586429458",
-      "chainageM": 86092,
-      "lateralM": 1
+      "chainageM": 86091,
+      "lateralM": 0
     },
     {
       "osm": "node/1763655798",
@@ -582,41 +587,47 @@
     },
     {
       "osm": "node/1763655599",
-      "chainageM": 88555,
-      "lateralM": 8
+      "chainageM": 88554,
+      "lateralM": 0
     },
     {
       "osm": "node/1585317559",
-      "chainageM": 88648,
-      "lateralM": 2
+      "chainageM": 88644,
+      "lateralM": -12
     },
     {
       "osm": "node/9901976094",
-      "chainageM": 90976,
-      "lateralM": 1,
+      "chainageM": 90974,
+      "lateralM": -10,
       "ref": "465"
     },
     {
       "osm": "node/9898770825",
-      "chainageM": 91225,
-      "lateralM": 7,
+      "chainageM": 91221,
+      "lateralM": 0,
       "ref": "465"
     },
     {
       "osm": "node/4224345101",
-      "chainageM": 102078,
-      "lateralM": 6,
+      "chainageM": 102175,
+      "lateralM": 0,
+      "ref": "478"
+    },
+    {
+      "osm": "node/11909197437",
+      "chainageM": 102863,
+      "lateralM": -11,
       "ref": "478"
     },
     {
       "osm": "node/1583244544",
-      "chainageM": 107414,
+      "chainageM": 107404,
       "lateralM": -12
     },
     {
       "osm": "node/1582086319",
-      "chainageM": 107971,
-      "lateralM": -1
+      "chainageM": 107969,
+      "lateralM": 0
     },
     {
       "osm": "node/1595648767",

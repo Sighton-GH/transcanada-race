@@ -12,14 +12,14 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T23:21:44Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-golden-banff-ca5f52540f5ea586.json",
-  "sha256": "ca5f52540f5ea586750f9510c68741127aa0bbdeb19d55ca7bb90c9b270031e9",
-  "bytes": 180253
+  "url": "/world/osm-roadside/hwy1-golden-banff-425db84eecb63bf0.json",
+  "sha256": "425db84eecb63bf0fcb409eccb7eff9180e8cc754f331dd8e04ad9f5ba5b0012",
+  "bytes": 177411
  },
  "counts": {
-  "overrides": 133,
-  "waterRows": 6834,
-  "buildings": 127
+  "overrides": 130,
+  "waterRows": 6753,
+  "buildings": 123
  },
  "overrides": [
   {
@@ -31,20 +31,20 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 3000,
-   "toM": 4200,
+   "toM": 4100,
    "side": -1,
    "profile": "canyon-montane",
    "osmClass": "forest"
   },
   {
    "fromM": 4900,
-   "toM": 5800,
+   "toM": 5700,
    "side": -1,
    "profile": "canyon-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 8100,
+   "fromM": 8000,
    "toM": 8800,
    "side": -1,
    "profile": "canyon-montane",
@@ -58,28 +58,14 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "built"
   },
   {
+   "fromM": 9500,
+   "toM": 9700,
+   "side": -1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
    "fromM": 10800,
-   "toM": 17100,
-   "side": -1,
-   "profile": "canyon-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 17300,
-   "toM": 21800,
-   "side": -1,
-   "profile": "canyon-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 22000,
-   "toM": 22300,
-   "side": -1,
-   "profile": "canyon-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 22500,
    "toM": 23100,
    "side": -1,
    "profile": "canyon-montane",
@@ -276,20 +262,20 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 66900,
-   "toM": 69800,
+   "toM": 69500,
    "side": -1,
    "profile": "subalpine-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 69800,
-   "toM": 70000,
+   "fromM": 69500,
+   "toM": 70200,
    "side": -1,
    "profile": "subalpine-forest",
    "osmClass": "scrub"
   },
   {
-   "fromM": 70000,
+   "fromM": 70200,
    "toM": 71000,
    "side": -1,
    "profile": "subalpine-forest",
@@ -338,14 +324,14 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 77200,
-   "toM": 77700,
+   "fromM": 77100,
+   "toM": 78000,
    "side": -1,
    "profile": "subalpine-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 78300,
+   "fromM": 78200,
    "toM": 85100,
    "side": -1,
    "profile": "subalpine-forest",
@@ -360,20 +346,6 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 87500,
-   "toM": 89100,
-   "side": -1,
-   "profile": "bow-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 89100,
-   "toM": 89400,
-   "side": -1,
-   "profile": "open-water",
-   "osmClass": "water"
-  },
-  {
-   "fromM": 89400,
    "toM": 91500,
    "side": -1,
    "profile": "bow-montane",
@@ -381,13 +353,13 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 91500,
-   "toM": 91700,
+   "toM": 91800,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 91700,
+   "fromM": 91800,
    "toM": 100400,
    "side": -1,
    "profile": "bow-montane",
@@ -402,13 +374,6 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 100700,
-   "toM": 103300,
-   "side": -1,
-   "profile": "bow-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 103600,
    "toM": 105800,
    "side": -1,
    "profile": "bow-montane",
@@ -465,14 +430,14 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 123600,
-   "toM": 126200,
+   "toM": 127500,
    "side": -1,
    "profile": "bow-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 126500,
-   "toM": 127500,
+   "fromM": 127700,
+   "toM": 128200,
    "side": -1,
    "profile": "bow-montane",
    "osmClass": "forest"
@@ -486,34 +451,27 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 131800,
-   "toM": 133200,
-   "side": -1,
-   "profile": "bow-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 133200,
    "toM": 133300,
    "side": -1,
    "profile": "bow-montane",
-   "osmClass": "scrub"
+   "osmClass": "forest"
   },
   {
    "fromM": 133500,
-   "toM": 136600,
+   "toM": 135600,
    "side": -1,
    "profile": "bow-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 137300,
-   "toM": 137600,
+   "fromM": 135800,
+   "toM": 136700,
    "side": -1,
-   "profile": "open-grass",
-   "osmClass": "grass"
+   "profile": "bow-montane",
+   "osmClass": "forest"
   },
   {
-   "fromM": 137600,
+   "fromM": 137500,
    "toM": 137646,
    "side": -1,
    "profile": "bow-montane",
@@ -521,13 +479,6 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 200,
-   "toM": 900,
-   "side": 1,
-   "profile": "canyon-montane",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 1100,
    "toM": 1600,
    "side": 1,
    "profile": "canyon-montane",
@@ -541,35 +492,42 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 4600,
-   "toM": 4800,
+   "fromM": 4300,
+   "toM": 5800,
    "side": 1,
    "profile": "canyon-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 5000,
-   "toM": 6000,
+   "fromM": 6200,
+   "toM": 6900,
    "side": 1,
    "profile": "canyon-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 6300,
+   "fromM": 7100,
+   "toM": 10600,
+   "side": 1,
+   "profile": "canyon-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 10800,
    "toM": 11400,
    "side": 1,
    "profile": "canyon-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 11800,
+   "fromM": 12400,
    "toM": 13000,
    "side": 1,
    "profile": "canyon-montane",
    "osmClass": "forest"
   },
   {
-   "fromM": 13300,
+   "fromM": 13600,
    "toM": 16000,
    "side": 1,
    "profile": "canyon-montane",
@@ -787,27 +745,27 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 75300,
-   "toM": 75500,
+   "toM": 75600,
    "side": 1,
    "profile": "subalpine-forest",
    "osmClass": "scrub"
   },
   {
-   "fromM": 75500,
-   "toM": 76700,
+   "fromM": 75600,
+   "toM": 76600,
    "side": 1,
    "profile": "subalpine-forest",
    "osmClass": "forest"
   },
   {
-   "fromM": 76700,
+   "fromM": 76600,
    "toM": 77000,
    "side": 1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 77300,
+   "fromM": 77200,
    "toM": 77400,
    "side": 1,
    "profile": "paved-lots",
@@ -850,6 +808,13 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 85100,
+   "toM": 103300,
+   "side": 1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 103500,
    "toM": 128500,
    "side": 1,
    "profile": "bow-montane",
@@ -857,13 +822,13 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 128500,
-   "toM": 129000,
+   "toM": 128900,
    "side": 1,
    "profile": "riparian-woodland",
    "osmClass": "wetland"
   },
   {
-   "fromM": 129000,
+   "fromM": 128900,
    "toM": 129300,
    "side": 1,
    "profile": "bow-montane",
@@ -948,6 +913,20 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 137400,
+   "toM": 137500,
+   "side": 1,
+   "profile": "open-grass",
+   "osmClass": "grass"
+  },
+  {
+   "fromM": 137500,
+   "toM": 137600,
+   "side": 1,
+   "profile": "bow-montane",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 137600,
    "toM": 137646,
    "side": 1,
    "profile": "open-farmland",

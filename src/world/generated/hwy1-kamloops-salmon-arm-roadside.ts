@@ -12,14 +12,14 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T22:26:48Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-kamloops-salmon-arm-a4f85d94a6b7696c.json",
-  "sha256": "a4f85d94a6b7696c735f4467a002026529e65b41a55b01d396096b36630d09ba",
-  "bytes": 584508
+  "url": "/world/osm-roadside/hwy1-kamloops-salmon-arm-e0fe8b2b5983f457.json",
+  "sha256": "e0fe8b2b5983f457fd1a81d3f975673302307f9a5a458d69cab68eb53013ac4c",
+  "bytes": 581930
  },
  "counts": {
-  "overrides": 154,
-  "waterRows": 5620,
-  "buildings": 2493
+  "overrides": 158,
+  "waterRows": 5614,
+  "buildings": 2479
  },
  "overrides": [
   {
@@ -227,34 +227,48 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 40900,
-   "toM": 41200,
+   "toM": 41300,
    "side": -1,
    "profile": "ponderosa-parkland",
    "osmClass": "forest"
   },
   {
-   "fromM": 41200,
+   "fromM": 41300,
+   "toM": 43200,
+   "side": -1,
+   "profile": "open-water",
+   "osmClass": "water"
+  },
+  {
+   "fromM": 43200,
+   "toM": 43400,
+   "side": -1,
+   "profile": "idf-farmland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 43400,
    "toM": 49200,
    "side": -1,
    "profile": "open-water",
    "osmClass": "water"
   },
   {
-   "fromM": 49300,
-   "toM": 49900,
+   "fromM": 49200,
+   "toM": 49700,
    "side": -1,
    "profile": "idf-farmland",
    "osmClass": "forest"
   },
   {
-   "fromM": 51700,
+   "fromM": 52200,
    "toM": 52500,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
-   "fromM": 55000,
+   "fromM": 55100,
    "toM": 55600,
    "side": -1,
    "profile": "idf-farmland",
@@ -506,21 +520,21 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 97800,
-   "toM": 101700,
+   "fromM": 97900,
+   "toM": 101800,
    "side": -1,
    "profile": "shuswap-mixed",
    "osmClass": "forest"
   },
   {
-   "fromM": 103500,
-   "toM": 103800,
+   "fromM": 103400,
+   "toM": 103700,
    "side": -1,
    "profile": "paved-lots",
    "osmClass": "built"
   },
   {
-   "fromM": 103900,
+   "fromM": 103700,
    "toM": 104900,
    "side": -1,
    "profile": "town-planted",
@@ -535,13 +549,6 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 105300,
-   "toM": 105400,
-   "side": -1,
-   "profile": "town-planted",
-   "osmClass": "forest"
-  },
-  {
-   "fromM": 105400,
    "toM": 105500,
    "side": -1,
    "profile": "built-up-belt",
@@ -549,13 +556,13 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 105500,
-   "toM": 105700,
+   "toM": 105600,
    "side": -1,
    "profile": "open-farmland",
    "osmClass": "farmland"
   },
   {
-   "fromM": 105700,
+   "fromM": 105600,
    "toM": 106700,
    "side": -1,
    "profile": "paved-lots",
@@ -864,7 +871,21 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 49600,
-   "toM": 50000,
+   "toM": 49900,
+   "side": 1,
+   "profile": "idf-farmland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 50400,
+   "toM": 51000,
+   "side": 1,
+   "profile": "idf-farmland",
+   "osmClass": "forest"
+  },
+  {
+   "fromM": 51200,
+   "toM": 51400,
    "side": 1,
    "profile": "idf-farmland",
    "osmClass": "forest"
@@ -877,7 +898,7 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 54300,
+   "fromM": 54400,
    "toM": 69900,
    "side": 1,
    "profile": "idf-farmland",
@@ -976,7 +997,7 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
   },
   {
    "fromM": 85800,
-   "toM": 86100,
+   "toM": 86200,
    "side": 1,
    "profile": "shuswap-mixed",
    "osmClass": "forest"
@@ -989,7 +1010,7 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 90000,
+   "fromM": 90100,
    "toM": 90800,
    "side": 1,
    "profile": "shuswap-mixed",
@@ -1017,8 +1038,8 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "forest"
   },
   {
-   "fromM": 97100,
-   "toM": 101900,
+   "fromM": 97200,
+   "toM": 102000,
    "side": 1,
    "profile": "shuswap-mixed",
    "osmClass": "forest"
@@ -1031,14 +1052,21 @@ export const HWY1_KAMLOOPS_SALMON_ARM_ROADSIDE: OsmRoadsideIndex = {
    "osmClass": "farmland"
   },
   {
-   "fromM": 104500,
-   "toM": 104900,
+   "fromM": 104400,
+   "toM": 104800,
    "side": 1,
    "profile": "town-planted",
    "osmClass": "scrub"
   },
   {
-   "fromM": 104900,
+   "fromM": 104800,
+   "toM": 105100,
+   "side": 1,
+   "profile": "paved-lots",
+   "osmClass": "built"
+  },
+  {
+   "fromM": 105300,
    "toM": 106100,
    "side": 1,
    "profile": "paved-lots",

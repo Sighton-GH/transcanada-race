@@ -24,21 +24,21 @@
     ],
     "elements": 1344,
     "landAreas": 442,
-    "cellsClassified": 1619,
+    "cellsClassified": 1618,
     "cells": 1974,
     "cellsByClass": {
-      "water": 126,
+      "water": 125,
       "wetland": 16,
-      "built": 50,
-      "residential": 38,
+      "built": 48,
+      "residential": 39,
       "farmland": 45,
       "grass": 32,
       "scrub": 0,
-      "forest": 1312
+      "forest": 1313
     },
     "overrides": 127,
-    "waterRows": 2805,
-    "buildings": 542,
+    "waterRows": 2810,
+    "buildings": 547,
     "buildingUses": {
       "apartments": 3,
       "barn": 3,
@@ -49,18 +49,18 @@
       "hotel": 6,
       "house": 63,
       "industrial": 3,
-      "mobile": 38,
+      "mobile": 40,
       "motel": 5,
       "retail": 21,
       "shed": 5,
-      "unknown": 369
+      "unknown": 372
     },
     "buildingHeights": {
       "lidar": 0,
       "height": 0,
       "levels": 9,
       "type": 111,
-      "default": 422
+      "default": 427
     }
   },
   "rawChunks": [
@@ -221,22 +221,22 @@
   "fuelStations": [
     {
       "osm": "way/545331865",
-      "chainageM": 26449,
-      "lateralM": 116,
+      "chainageM": 26444,
+      "lateralM": 103,
       "name": "Shell",
       "brand": "Shell"
     },
     {
       "osm": "node/5270698641",
-      "chainageM": 27052,
+      "chainageM": 27053,
       "lateralM": 55,
       "name": "Chevron",
       "brand": "Chevron"
     },
     {
       "osm": "node/14424544408",
-      "chainageM": 27268,
-      "lateralM": -42,
+      "chainageM": 27269,
+      "lateralM": -44,
       "name": "Yellow"
     },
     {
@@ -311,8 +311,8 @@
   "motorwayJunctions": [
     {
       "osm": "node/1037544551",
-      "chainageM": 26327,
-      "lateralM": 7
+      "chainageM": 26323,
+      "lateralM": 0
     },
     {
       "osm": "node/1037662434",

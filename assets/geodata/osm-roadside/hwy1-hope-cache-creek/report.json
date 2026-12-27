@@ -45,7 +45,7 @@
       "forest": 1955
     },
     "overrides": 193,
-    "waterRows": 10510,
+    "waterRows": 10514,
     "buildings": 2042,
     "buildingUses": {
       "canopy": 4,
@@ -394,7 +394,7 @@
     },
     {
       "osm": "node/12965371229",
-      "chainageM": 23503,
+      "chainageM": 23505,
       "lateralM": 19,
       "name": "Canco"
     },

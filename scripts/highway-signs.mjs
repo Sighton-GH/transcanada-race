@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { restation } from './hwy1/corrected-route.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), OUT = join(ROOT, 'src/world/generated/highway-1-signs.ts');
 const json = path => JSON.parse(readFileSync(join(ROOT, path), 'utf8'));
@@ -32,9 +33,9 @@ export function chainageOf(anchors, km) {
 export function buildSigns() {
   const data = json('tools/signs/highway-1-signs.json'), { segments: anchors } = json('tools/signs/highway-1-anchors.json'), alberta = json('tools/signs/alberta-highway-1-signs.json');
   const legs = json('tools/legs/highway-1-legs.json').legs, joins = joinOffsets();
-  const routes = new Map(legs.map((leg, i) => [leg.routeId, { from: joins[i], to: joins[i + 1] ?? Infinity, signs: [], exits: [], avalanche: [] }]));
+  const routes = new Map(legs.map((leg, i) => [leg.routeId, { from: joins[i], to: joins[i + 1] ?? Infinity, place: restation(packagedRoute(leg)), signs: [], exits: [], avalanche: [] }]));
   const put = (chainage, list, value) => {
-    for (const route of routes.values()) if (chainage >= route.from && chainage < route.to) { route[list].push({ s: Math.round(chainage - route.from), ...value }); return; }
+    for (const route of routes.values()) if (chainage >= route.from && chainage < route.to) { route[list].push({ s: Math.round(route.place(chainage - route.from)), ...value }); return; }
     throw new Error(`No section holds ${chainage}`);
   };
   let last = -1;
@@ -53,9 +54,16 @@ export function buildSigns() {
       put(chainageOf(a, sign.km), 'signs', { side: against ? 'R' : sign.side, mount: sign.mount, faces: sign.faces, ...(against ? { against: true } : {}) });
     }
   }
-  for (const sign of alberta.signs) routes.get(alberta.routeId).signs.push({ s: sign.at, side: sign.side, mount: sign.mount, faces: sign.faces, modelled: true });
+  const alb = routes.get(alberta.routeId);
+  for (const sign of alberta.signs) alb.signs.push({ s: Math.round(alb.place(sign.at)), side: sign.side, mount: sign.mount, faces: sign.faces, modelled: true });
   for (const route of routes.values()) { route.signs.sort((x, y) => x.s - y.s); route.exits.sort((x, y) => x.s - y.s); route.avalanche.sort((x, y) => x.s - y.s); }
   return { source: data.source, routes };
+}
+
+/** A section's own road; the anchors were found on it. */
+function packagedRoute(leg) {
+  const manifest = json(`${leg.world}/route-manifest.json`);
+  return json(`${leg.world}/${manifest.route.url.slice('/world/'.length)}`);
 }
 
 function joinOffsets() {

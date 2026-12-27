@@ -24,43 +24,43 @@
     ],
     "elements": 3836,
     "landAreas": 696,
-    "cellsClassified": 536,
+    "cellsClassified": 544,
     "cells": 1686,
     "cellsByClass": {
       "water": 26,
-      "wetland": 4,
-      "built": 95,
-      "residential": 114,
+      "wetland": 5,
+      "built": 98,
+      "residential": 115,
       "farmland": 55,
       "grass": 79,
-      "scrub": 77,
+      "scrub": 80,
       "forest": 86
     },
-    "overrides": 72,
-    "waterRows": 783,
-    "buildings": 1399,
+    "overrides": 74,
+    "waterRows": 808,
+    "buildings": 1406,
     "buildingUses": {
       "apartments": 158,
       "barn": 1,
       "canopy": 8,
       "church": 2,
       "civic": 9,
-      "commercial": 97,
+      "commercial": 101,
       "garage": 13,
       "hotel": 13,
       "house": 305,
       "industrial": 20,
       "motel": 5,
-      "office": 11,
+      "office": 12,
       "retail": 40,
-      "unknown": 717
+      "unknown": 719
     },
     "buildingHeights": {
       "lidar": 0,
-      "height": 516,
-      "levels": 4,
+      "height": 520,
+      "levels": 5,
       "type": 188,
-      "default": 691
+      "default": 693
     }
   },
   "rawChunks": [
@@ -222,44 +222,44 @@
     },
     {
       "osm": "node/1470603504",
-      "chainageM": 75475,
-      "lateralM": 135,
+      "chainageM": 75499,
+      "lateralM": 134,
       "ref": "519357",
       "name": "Esso Cardlock",
       "brand": "Esso"
     },
     {
       "osm": "node/1470603502",
-      "chainageM": 75611,
-      "lateralM": 211,
+      "chainageM": 75631,
+      "lateralM": 212,
       "name": "Chevron Card-lock",
       "brand": "Chevron"
     },
     {
       "osm": "way/125581976",
-      "chainageM": 75697,
-      "lateralM": 95,
+      "chainageM": 75719,
+      "lateralM": 96,
       "name": "Petro Canada Truck Stop",
       "brand": "Petro-Canada"
     },
     {
       "osm": "way/368323452",
-      "chainageM": 76688,
-      "lateralM": 141,
+      "chainageM": 76701,
+      "lateralM": 139,
       "name": "Costco Gasoline",
       "brand": "Costco"
     },
     {
       "osm": "way/125582270",
-      "chainageM": 77092,
-      "lateralM": 126,
+      "chainageM": 77103,
+      "lateralM": 124,
       "name": "Chevron",
       "brand": "Chevron"
     },
     {
       "osm": "way/125582559",
-      "chainageM": 77234,
-      "lateralM": 211,
+      "chainageM": 77240,
+      "lateralM": 208,
       "name": "Shell",
       "brand": "Shell"
     },
@@ -315,44 +315,32 @@
       "lateralM": -5
     },
     {
-      "osm": "node/265696148",
-      "chainageM": 71726,
-      "lateralM": 30,
-      "ref": "362"
-    },
-    {
-      "osm": "node/265696092",
-      "chainageM": 71956,
-      "lateralM": -1,
-      "ref": "362"
-    },
-    {
       "osm": "node/302315592",
-      "chainageM": 74133,
-      "lateralM": -17
+      "chainageM": 74172,
+      "lateralM": -18
     },
     {
       "osm": "node/302455523",
-      "chainageM": 75176,
-      "lateralM": 1,
+      "chainageM": 75203,
+      "lateralM": 0,
       "ref": "366"
     },
     {
       "osm": "node/302455507",
-      "chainageM": 75917,
-      "lateralM": -20,
+      "chainageM": 75938,
+      "lateralM": -15,
       "ref": "366"
     },
     {
       "osm": "node/302319689",
-      "chainageM": 76765,
-      "lateralM": 1,
+      "chainageM": 76778,
+      "lateralM": 0,
       "ref": "367"
     },
     {
       "osm": "node/291464600",
-      "chainageM": 77775,
-      "lateralM": -4,
+      "chainageM": 77776,
+      "lateralM": -2,
       "ref": "368"
     },
     {

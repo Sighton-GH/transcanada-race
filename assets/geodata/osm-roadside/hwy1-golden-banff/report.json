@@ -24,39 +24,39 @@
     ],
     "elements": 1045,
     "landAreas": 649,
-    "cellsClassified": 2475,
+    "cellsClassified": 2482,
     "cells": 2754,
     "cellsByClass": {
       "water": 117,
       "wetland": 58,
-      "built": 9,
+      "built": 11,
       "residential": 0,
-      "farmland": 3,
-      "grass": 30,
-      "scrub": 61,
-      "forest": 2197
+      "farmland": 1,
+      "grass": 28,
+      "scrub": 64,
+      "forest": 2203
     },
-    "overrides": 133,
-    "waterRows": 6834,
-    "buildings": 127,
+    "overrides": 130,
+    "waterRows": 6753,
+    "buildings": 123,
     "buildingUses": {
       "canopy": 7,
       "civic": 3,
-      "commercial": 2,
-      "hotel": 5,
+      "commercial": 1,
+      "hotel": 4,
       "house": 31,
       "industrial": 1,
       "office": 2,
-      "retail": 5,
+      "retail": 4,
       "shed": 1,
-      "unknown": 70
+      "unknown": 69
     },
     "buildingHeights": {
       "lidar": 0,
       "height": 0,
       "levels": 3,
-      "type": 46,
-      "default": 78
+      "type": 44,
+      "default": 76
     }
   },
   "rawChunks": [
@@ -277,39 +277,44 @@
     },
     {
       "osm": "way/261437212",
-      "chainageM": 77979,
-      "lateralM": 145,
+      "chainageM": 77911,
+      "lateralM": 230,
       "name": "Shell",
       "brand": "Shell"
     },
     {
       "osm": "node/11938148739",
-      "chainageM": 78107,
-      "lateralM": 87
+      "chainageM": 78145,
+      "lateralM": 183
     },
     {
       "osm": "way/261437219",
-      "chainageM": 78131,
-      "lateralM": 100,
+      "chainageM": 78172,
+      "lateralM": 190,
       "name": "Petro-Canada",
       "brand": "Petro-Canada"
     },
     {
       "osm": "node/10926477671",
-      "chainageM": 134901,
-      "lateralM": 329
+      "chainageM": 134885,
+      "lateralM": 333
     }
   ],
   "motorwayJunctions": [
     {
       "osm": "node/29853995",
-      "chainageM": 14405,
-      "lateralM": -44
+      "chainageM": 14380,
+      "lateralM": -11
     },
     {
       "osm": "node/3531056640",
-      "chainageM": 22316,
-      "lateralM": -54
+      "chainageM": 22321,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/5638155623",
+      "chainageM": 22410,
+      "lateralM": -10
     },
     {
       "osm": "node/6253194138",
@@ -323,73 +328,68 @@
     },
     {
       "osm": "node/1528738756",
-      "chainageM": 75115,
-      "lateralM": -7
+      "chainageM": 75113,
+      "lateralM": 0
     },
     {
       "osm": "node/671605837",
-      "chainageM": 75783,
-      "lateralM": -32
-    },
-    {
-      "osm": "node/255993847",
-      "chainageM": 77620,
-      "lateralM": -8
-    },
-    {
-      "osm": "node/360133479",
-      "chainageM": 78015,
-      "lateralM": -6
-    },
-    {
-      "osm": "node/454093564",
-      "chainageM": 78558,
-      "lateralM": -31
-    },
-    {
-      "osm": "node/671630029",
-      "chainageM": 103056,
-      "lateralM": -13
-    },
-    {
-      "osm": "node/293054751",
-      "chainageM": 103902,
-      "lateralM": -36
-    },
-    {
-      "osm": "node/456690931",
-      "chainageM": 124489,
-      "lateralM": -7
-    },
-    {
-      "osm": "node/456690162",
-      "chainageM": 125961,
-      "lateralM": -45
-    },
-    {
-      "osm": "node/1886353570",
-      "chainageM": 127809,
-      "lateralM": -58
-    },
-    {
-      "osm": "node/252419906",
-      "chainageM": 127924,
-      "lateralM": -50
-    },
-    {
-      "osm": "node/252255102",
-      "chainageM": 133055,
-      "lateralM": -10
-    },
-    {
-      "osm": "node/745940364",
-      "chainageM": 133623,
+      "chainageM": 75776,
       "lateralM": -20
     },
     {
+      "osm": "node/255993847",
+      "chainageM": 77602,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/454093564",
+      "chainageM": 78562,
+      "lateralM": -21
+    },
+    {
+      "osm": "node/671630029",
+      "chainageM": 103059,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/293054751",
+      "chainageM": 103898,
+      "lateralM": -25
+    },
+    {
+      "osm": "node/456690931",
+      "chainageM": 124490,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/456690162",
+      "chainageM": 125949,
+      "lateralM": -26
+    },
+    {
+      "osm": "node/1886353570",
+      "chainageM": 127791,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/252419906",
+      "chainageM": 127898,
+      "lateralM": -25
+    },
+    {
+      "osm": "node/252255102",
+      "chainageM": 133058,
+      "lateralM": 0
+    },
+    {
+      "osm": "node/745940364",
+      "chainageM": 133614,
+      "lateralM": -9
+    },
+    {
       "osm": "node/26998424",
-      "chainageM": 136888,
-      "lateralM": -10
+      "chainageM": 136865,
+      "lateralM": 0
     }
   ],
   "note": "Fuel stations and motorway junctions are listed for review against tools/fuel and tools/corridor; this build does not move them."

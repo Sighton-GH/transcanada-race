@@ -23,6 +23,7 @@ import { gunzipSync } from 'node:zlib';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ASSET_SCHEMA, CONFIG_SCHEMA, DEFAULT_CONFIG, RAW_SCHEMA, ROOT, RouteLine, RouteProjector, loadJson, metresPerDegree, nad83csrsToWgs84 } from './roadside-common.mjs';
+import { correctedRoute } from '../hwy1/corrected-route.mjs';
 
 const DATUM_OPERATION = 'NAD83(CSRS) to WGS 84 (2), EPSG:1946, 1 m stated accuracy (scripts/osm/roadside-common.mjs)';
 
@@ -446,7 +447,7 @@ export function compile(config, route, raw, extras = []) {
 }
 
 function run(configPath, write) {
-  const config = loadJson(configPath), route = loadJson(config.routeFile), vegetation = loadJson(config.vegetationFile ?? 'tools/vegetation/hope-highway-1.json');
+  const config = loadJson(configPath), route = correctedRoute(loadJson(config.routeFile)), vegetation = loadJson(config.vegetationFile ?? 'tools/vegetation/hope-highway-1.json');
   const errors = validateConfig(config, route, vegetation);
   if (errors.length) throw new Error(`${configPath} is not valid:\n- ${errors.join('\n- ')}`);
   const out = compile(config, route, readRaw(config), readExtraBuildings(config));
