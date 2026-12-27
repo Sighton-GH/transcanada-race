@@ -1,4 +1,5 @@
 import {trials} from '../trials/pack-1'
+import {currentShare} from './history-weight'
 import {TAARenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/taaRenderingPipeline'
 import {isMobileDevice} from '../app/device'
 import {DefaultRenderingPipeline} from '@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline';
@@ -39,15 +40,16 @@ export class PostEffects {
  setLevel(level:number,samples:1|4=level>=3?4:1,detail=0){
   const eligible=this.desktop&&this.scene.getEngine().isWebGPU&&detail>0&&level>0
   const changed=eligible!==this.eligible;this.eligible=eligible
-  if(eligible&&trials.sharp==='a')samples=1
+  if(eligible&&(trials.sharp==='a'||trials.sharp==='b'))samples=1
   const pairs=level>0&&this.scene.getEngine().getCaps().textureHalfFloatRender?SHADE_PAIRS[Math.max(0,Math.min(SHADE_PAIRS.length-1,Math.round(detail)))]!:0;if(this.shade&&pairs)this.shade.pairs=pairs;
   if(!changed&&level===this.level&&samples===this.samples&&!pairs===!this.pairs){this.pairs=pairs;return;}this.pairs=pairs;this.temporal?.dispose();this.temporal=null;this.level=level;this.samples=samples;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;this.shade?.dispose();this.shade=null;const light=SceneLight.find(this.scene);if(light)light.distances=pairs?DISTANCE_SCALE:0;
   if(level<=0){applyGrade(this.scene);this.applyScale();return;}
   // The shade reads the scene itself, so it comes first and does the multisampling.
   const multisampled=samples>1&&this.webgl2;if(pairs){this.shade=new ContactShade(this.scene,this.cameras(),multisampled?samples:1,this.scale);this.shade.pairs=pairs;}
-  if(this.eligible&&trials.sharp==='a'){
+  if(this.eligible&&(trials.sharp==='a'||trials.sharp==='b')){
    const taa=new TAARenderingPipeline('road-history',this.scene,this.cameras())
-   if(taa.isSupported){taa.samples=8;taa.factor=.24;taa.clampHistory=true;this.temporal=taa}
+   if(taa.isSupported){taa.samples=8;taa.factor=.24;taa.clampHistory=true;if(trials.sharp==='b'){taa.reprojectHistory=true;taa.disableOnCameraMove=false}
+    this.temporal=taa;this.previous=null}
    else taa.dispose()
   }
   const p=new DefaultRenderingPipeline('tcr-post',true,this.scene,this.cameras());
@@ -64,7 +66,19 @@ export class PostEffects {
   if(!(scale>0&&scale<=1))throw new Error('Invalid upscaling');
   if(scale===this.scale)return;this.scale=scale;this.applyScale();
  }
+ private previous:Camera|null=null
+ private x=0;private y=0;private z=0;private fov=0
+ beginFrame(dt:number){
+  const camera=this.scene.activeCamera
+  if(!camera||!this.temporal||trials.sharp!=='b')return
+  const p=camera.position
+  this.temporal.factor=currentShare((p.x-this.x)**2+(p.y-this.y)**2+(p.z-this.z)**2,dt,
+    this.previous!==camera||Math.abs(camera.fov-this.fov)>.03)
+  this.previous=camera;this.x=p.x;this.y=p.y;this.z=p.z;this.fov=camera.fov
+ }
+ resetHistory(){this.previous=null}
  private applyScale(){
+  this.resetHistory()
   if(this.scale===1){this.upscaler?.dispose();this.upscaler=null;}
   else if(this.upscaler)this.upscaler.scaleFactor=1/this.scale;
   else{
