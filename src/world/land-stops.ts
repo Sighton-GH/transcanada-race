@@ -22,15 +22,14 @@ export function roadsideStops(
   const { anchor, bounds, use, sampler } = input;
   for (const site of SITES) {
     const point = (v: number[]) => route.frame.toLocal({ lat: v[0]!, lon: v[1]!, height: v[2]! });
-    const first = point(site.ring[0]!);
-    if (first.x < bounds.x0 || first.x > bounds.x1 || first.z < bounds.z0 || first.z > bounds.z1) continue;
-    const ring = site.ring.map(point);
+    const ring=site.ring.map(point),lane=LANES[site.way]?.map(point)??[];
+    if(!touchesStop(ring,bounds,8)&&!touchesStop(lane,bounds,8))continue;
     const { cx, cz, ux, uz, halfLengthM: l, halfWidthM: w } = footprintShape(ring);
     // A long rest lot can straddle a tile boundary. A bank beyond the middle
     // may be the only level part. Test the candidate footprint on this tile.
-    if (!ring.some((p) => sampler.sampleHeight(p.x - anchor.x, p.z - anchor.z) !== undefined)) continue;
+
     const height = (x: number, z: number) => sampler.sampleHeight(x - anchor.x, z - anchor.z);
-    const lane = LANES[site.way]?.map(point) ?? [];
+
     const half = stripHalfWidth(site.way);
     // Drape the mapped service strip on the existing physical ground, leaving the
     // highway mesh and collision unchanged. Subdivide where ground height varies.
@@ -103,6 +102,7 @@ export function roadsideStops(
         if([q,r,s].every(v=>Math.abs(v[1]-p[1])<.25))out.face([p,q,r,s],[96,95,93]);
       }
     }
+    if(!ring.some(p=>height(p.x,p.z)!==undefined)&&height(cx,cz)===undefined)continue;
     const occupied: { a: number; b: number; length: number; width: number }[] = [];
     // Find a level bay from the outside in. Reserve the middle for circulation.
     function fit(length: number, width: number, draw: (box: Box, axle: Axle) => void) {
@@ -296,9 +296,6 @@ export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']
       Math.abs((z-cz)*ux-(x-cx)*uz)<halfWidthM+margin);
   }
   for (const [id, points] of Object.entries(LANES)) {
-    const first = points[0]!;
-    const start = route.frame.toLocal({ lat: first[0]!, lon: first[1]!, height: first[2]! });
-    if (start.x < bounds.x0 || start.x > bounds.x1 || start.z < bounds.z0 || start.z > bounds.z1) continue;
     const local = points.map(([lat, lon, height]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! }));
 
     const half = stripHalfWidth(Number(id)) + 2.6;
@@ -308,6 +305,7 @@ export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']
       east = Math.max(...xs) + half,
       south = Math.min(...zs) - half,
       north = Math.max(...zs) + half;
+    if(east<bounds.x0||west>bounds.x1||north<bounds.z0||south>bounds.z1)continue;
     const segments: ((x: number, z: number) => boolean)[] = [];
     strips.push((x, z) => x >= west && x <= east && z >= south && z <= north && segments.some((hit) => hit(x, z)));
     for (let i = 1; i < local.length; i++) {
@@ -324,4 +322,10 @@ export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']
     }
   }
   return strips.length ? (x: number, z: number) => strips.some((hit) => hit(x, z)) : undefined;
+}
+
+// A lane may cross a tile even when both endpoints lie outside.
+export function touchesStop(points:readonly {x:number;z:number}[],bounds:ThingsInput['bounds'],pad:number){
+  return points.length>0&&!points.every(p=>p.x<bounds.x0-pad)&&!points.every(p=>p.x>bounds.x1+pad)&&
+    !points.every(p=>p.z<bounds.z0-pad)&&!points.every(p=>p.z>bounds.z1+pad);
 }

@@ -34,3 +34,5 @@ Backup 20 referenced the road locator before initialization. Backup 21 initializ
 32 — slopes:c plants along contours with wind and moisture exposure approximated by aspect and wetness. Check tree counts and cut slopes. Files habitat, land-scatter, trials and habitat tests.
 
 33 — towns:b varies street and building details with centre and frontage distance. towns:now skips local profiles. Review estimated catchments. Files town-look, roadside-buildings, trials, town and selector tests.
+
+34 — land-stops and tile-land use full service strip bounds for pavement, clearing, shoulder grading and openings. Added per-site clearing and tile crossing cases to summit tests. Check strip continuity and booth placement on tile edges.

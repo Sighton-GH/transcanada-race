@@ -4,7 +4,7 @@ import { landmarkViews } from '../world/land-notices';
 import { LANES } from '../world/land-sites';
 import { highwaySide } from '../world/road-links';
 import { levelAcross } from '../world/race-vertical';
-import { servicePavement, shoulderLots, stripHalfWidth } from '../world/land-stops';
+import { touchesStop, servicePavement, shoulderLots, stripHalfWidth } from '../world/land-stops';
 /** Grows the mapped land on a tile's finished ground (src/world/land-scatter.ts), clear of its road, ramps, buildings and stations. */
 import type { SolidTrunk } from './tree-colliders';
 import type { SurfaceMesh } from '../render/world';
@@ -363,7 +363,7 @@ function gradeStops(
     const path = LANES[id]!;
     const local = ([lat, lon, height]: number[]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! });
     const first = local(path[0]!);
-    if (first.x < bounds.x0 || first.x > bounds.x1 || first.z < bounds.z0 || first.z > bounds.z1) continue;
+    if (!touchesStop(path.map(local),bounds,22)) continue;
     let a = first;
     for (const point of path.slice(1)) {
       const b = local(point),
@@ -417,7 +417,7 @@ export function stopOpenings(route: WorldRoute, bounds: ReturnType<typeof bounds
     const points = LANES[id]!;
     const local = ([lat, lon, height]: number[]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! });
     let a = local(points[0]!);
-    if (a.x < bounds.x0 || a.x > bounds.x1 || a.z < bounds.z0 || a.z > bounds.z1) continue;
+    if (!touchesStop(points.map(local),bounds,stripHalfWidth(id)+1)) continue;
     const margin = stripHalfWidth(id) + 1;
     for (const point of points.slice(1)) {
       const b = local(point),
