@@ -1,7 +1,7 @@
 import {damageZones} from '../render/damage-shape';
 import type {FacadeMesh} from "../world/facade-mesh";
 import {cladding} from "../world/roadside-damage";
-import {cableForce} from '../ai/incident';
+import {cableForce,recoveryAngle} from '../ai/incident';
 import {weldWalls,type WallPiece} from './barrier-run';
 import {cutWall} from '../world/wall-cut';
 import {strikeWall,clearWalls,onBreach,breach,type Surface} from "../world/roadside-damage";
@@ -528,6 +528,7 @@ export class PhysicsWorld {
     this.agents.set(id, actor); this.bodyRevision++; this.queryNeedsRefresh = true;
     return { state: actor.state, body: actor.body };
   }
+  private readonly pulls=new WeakMap<RigidBody,{time:number;x:number;z:number;heading:number;blocked:number}>();
   // A roadside recovery anchor operates when a truck cannot reach a queue.
   // Apply at the centre to avoid a second rollover during sideways recovery.
   pullToShoulder(id:string,anchor:Vec3){
@@ -537,7 +538,43 @@ export class PhysicsWorld {
     d.y=0;
     const span=length(d);
     if(span<.15)return true;
-    const axis=scale(d,1/span),speed=dot(axis,body.linvel());
+    const at=actor.state.position,now=actor.state.elapsedS;
+    let plan=this.pulls.get(body);
+    if(!plan){
+      plan={time:-Infinity,x:at.x,z:at.z,heading:0,blocked:0};
+      this.pulls.set(body,plan);
+    }
+    const def=getVehicleDefinition(actor.state.definitionId);
+    if(now-plan.time>=1.2){
+      const progress=Math.hypot(at.x-plan.x,at.z-plan.z);
+      if(Number.isFinite(plan.time)&&progress<.28)plan.blocked++;
+      else if(progress>.9)plan.blocked=0;
+      plan.x=at.x;plan.z=at.z;plan.time=now;
+      const p=body.translation(),rightX=Math.cos(actor.state.heading),rightZ=-Math.sin(actor.state.heading);
+      let best=-Infinity;const previousHeading=plan.heading;
+      for(let j=0;j<=8;j++){
+        const angle=recoveryAngle(j),c=Math.cos(angle),s=Math.sin(angle);
+        const dir={x:(d.x*c+d.z*s)/span,y:0,z:(d.z*c-d.x*s)/span};
+        const lateral=dir.x*rightX+dir.z*rightZ;
+        const extent=(Math.abs(lateral)*def.widthM+Math.sqrt(Math.max(0,1-lateral*lateral))*def.lengthM)*.5;
+        const reach=extent+Math.min(5,span+1);
+        let free=reach;
+        for(const shift of [-.35,0,.35]){
+          const ray=new RAPIER.Ray({x:p.x+dir.z*def.widthM*shift,y:p.y,z:p.z-dir.x*def.widthM*shift},dir);
+          const hit=this.world.castRay(ray,reach,true,undefined,CAR_GROUPS,undefined,body,
+            collider=>!collider.isSensor()&&collider.collisionGroups()!==GROUND_GROUPS&&
+              !actor.colliders.includes(collider));
+          if(hit)free=Math.min(free,hit.timeOfImpact);
+        }
+        const previous=plan.blocked>0&&Math.abs(angle-previousHeading)<.3;
+        const score=Math.min(2,free-extent)+c-(previous?2:0);
+        if(score>best){best=score;plan.heading=angle;}
+      }
+    }
+    const cos=Math.cos(plan.heading),sin=Math.sin(plan.heading);
+    const axis={x:(d.x*cos+d.z*sin)/span,y:0,z:(d.z*cos-d.x*sin)/span};
+    anchor.x=at.x+axis.x*span;anchor.z=at.z+axis.z*span;
+    const speed=dot(axis,body.linvel());
     const acceleration=Math.min(13,Math.max(-6,(Math.min(2,span)-speed)*7));
     body.applyImpulse(scale(axis,body.mass()*acceleration/120),true);
     return true;

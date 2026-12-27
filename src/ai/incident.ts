@@ -21,3 +21,9 @@ export function clearance(offset:number,direction:number,width:number,length:num
 export function approachStation(s:number,direction:number,radius:number,attempt:number){
  return s-direction*radius*(1+(attempt%5)*.27);
 }
+
+/** Start across the shoulder, then probe along it in both directions. */
+export function recoveryAngle(index:number){
+ if(index===0)return 0;
+ return (index%2?1:-1)*Math.min(Math.PI/2,Math.ceil(index/2)*Math.PI/8);
+}
