@@ -5,7 +5,7 @@ export const choices = {
   ends: {default:'c', now:'Original returns', a:'Extend deck', b:'Solid approach',c:'Extend beyond blocked footing',d:'Sweep between stations for skew crossings'},
   rivers: {default:'b', now:'Stored levels', a:'Low channel', b:'Connected channels', c:'Fill missing samples',d:'Pool uphill runs before joining rivers'},
   seams:{default:"a",now:"Single surface",a:"Split pavement into lane strips"},
-  slopes: {default:'a', now:'Existing plants', a:'Habitat rules', b:'Repeated groves'},
+  slopes: {default:'a', now:'Existing plants', a:'Habitat rules', b:'Repeated groves',c:'Sheltered groves aligned with contours'},
 } as const;
 export function select(query:string) {
   const args = new URLSearchParams(query).get('try')?.split(',') ?? [];

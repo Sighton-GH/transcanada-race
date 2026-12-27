@@ -30,3 +30,5 @@ Backup 20 referenced the road locator before initialization. Backup 21 initializ
 30 — rivers:d uses median filtering and pooled downstream levels. Kept lakes out of river propagation and protected surveyed crossing levels from fallback. Check lake outlets and gorge transitions. Files channel, water-course, inland-water, trials and channel tests.
 
 31 — lots:b grades mapped paved edges to 4% where movable. Audit flags residuals over 10% before later mesh thinning. Compare lots:a pads and lots:now. Check protected road edges. Files lot-grade, tile-land, map-mesh, trials, lot and selector tests. Shared edits pass land use in world-streaming-pilot and optional slope metadata in render/world.
+
+32 — slopes:c plants along contours with wind and moisture exposure approximated by aspect and wetness. Check tree counts and cut slopes. Files habitat, land-scatter, trials and habitat tests.

@@ -1,7 +1,7 @@
 import {townAt} from "./town-look";
 import {walk as walkStreet} from "./land-wires";
 import {trials} from "../trials/pack-3";
-import {habitat,groups,wash} from "./habitat";
+import {habitat,groups,wash,shelter,contourOffset} from "./habitat";
 /**
  * What grows on the land beyond the first trees: the mapped woods as clumps, a card for every planted
  * roadside tree (drawn where the detailed trees end), rows of corn, berries, vines and orchards, hedges
@@ -180,7 +180,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       if(!sample)continue;
       const wet=use.waterWithin(x,z,24),steep=Math.sqrt(Math.max(0,1-sample.normal.y**2));
       const h=habitat(region,steep,sample.height+anchor.y,wet);
-      const grove=trials.slopes==='b'?hash(Math.floor(a/3),Math.floor(b/3),41):.5;
+      const grove=trials.slopes==='c'?shelter(x,z,sample.normal.z,wet):trials.slopes==='b'?hash(Math.floor(a/3),Math.floor(b/3),41):.5;
       const slide=steep>.35&&wash(x,z)>.2;
       share*=slide?.035:Math.min(1.25,(.45+grove)*(.28+h.cover*1.3));
       if(wet&&kind!==LAND.coniferWood)leafy=hash(a,b,42)<.8;
@@ -252,6 +252,20 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
       const hit=input.sampler.sample(x-anchor.x,z-anchor.z);
       if(!hit)continue;
       const h=habitat(region,Math.sqrt(Math.max(0,1-hit.normal.y**2)),hit.height+anchor.y,use.waterWithin(x,z,16));
+      if(trials.slopes==='c'){
+        const {x:nx,z:nz}=hit.normal;
+        const cover=shelter(x,z,nz,use.waterWithin(x,z,16));
+        if(h.scree||u>h.cover*(.12+.68*cover))continue;
+        const tuft=groups[Math.floor(hash(a,b,60)*groups.length)];
+        for(const [along,across] of tuft){
+          const [dx,dz]=contourOffset(nx,nz,along,across),X=x+dx,Z=z+dz;
+          const gap=input.beyondVerge(X,Z);
+          if(gap===null||gap<3||gap>150||use.at(X,Z)!==kind)continue;
+          const height=h.size*(.46+.55*cover)*(.7+.6*hash(a+along,b+across,62));
+          put(X,Z,1.55*height,height,h.sage?CARD.sage:CARD.hedge,CARD_MODE.low,h.sage?CARD_LEAF.evergreen:CARD_LEAF.broadleaf);
+        }
+        continue;
+      }
       if(u>h.cover*(.55+.65*patch))continue;
       const size=h.size*(.55+hash(a,b,55)),layer=h.sage?CARD.sage:CARD.hedge;
       if(trials.slopes==="b"){

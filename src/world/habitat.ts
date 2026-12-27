@@ -22,3 +22,15 @@ export function gullyDepth(region:Region,x:number,z:number,slope:number){
     region==='rockies'||region==='selkirk'?.55:.26;
   return wash(x,z)*steep*erodible;
 }
+
+// In this local frame north is +Z. North-facing gullies hold more moisture
+// than exposed southern faces. Keep the field continuous at tile edges.
+export function shelter(x:number,z:number,north:number,wet:boolean){
+  const patch=.16*Math.sin(.039*x+.071*z)+.12*Math.cos(.12*x-.063*z);
+  return Math.min(1,Math.max(0,.45+.34*north+patch+(wet?.24:0)+.18*wash(x,z)));
+}
+export function contourOffset(nx:number,nz:number,along:number,across:number){
+  const d=Math.hypot(nx,nz);
+  if(d<.05)return [along,across];
+  return [(-nz*along+.48*nx*across)/d,(nx*along+.48*nz*across)/d];
+}
