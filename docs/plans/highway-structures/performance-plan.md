@@ -1,0 +1,19 @@
+# Highway 1 performance plan
+
+**Keep the current engine for the next measurement.** At 144 Hz each presented frame has 6.94 ms. A WebGPU null device validates commands without drawing pixels, so these tests establish where the game submits work and when it creates shaders. They cannot establish the frame rate on an RTX 5060.
+
+## What to measure first
+
+Replay the same saved cockpit drive from km 808.5, 701.78 and 60 on an RTX 5060. Record browser and driver versions, CPU, temperatures, refresh rate and power mode. Use the 2560 × 1440 screen with Extreme at its default 1.25 scale. That renders 3200 × 1800 internally. Keep the weather, traffic seed, mirrors and camera fixed. Capture a cold start and three warmed runs each. Keep interrupted runs separately.
+
+Log median, p95 and p99 presented frame intervals, the share above 6.94 ms and the longest hitch. Time CPU submission and GPU passes separately with browser performance traces and WebGPU timestamp queries where supported. Check recorded shader and pipeline creations, memory growth over repeated sections, and tile readiness. On the GPU, split out the main scene, shadow cascades, each mirror, distant landscape and post-processing. Record samples with and without instrumentation to expose profiler overhead.
+
+## Ranked interventions
+
+1. **Reduce repeated vegetation work if the GPU dominates.** The updated Phase 4 ten-frame sample submitted about 5.32 million triangles per frame across passes. Nearby trees accounted for 3.87 million and grass blades for 0.61 million. Concrete and steel together accounted for about 32,000. Measure the GPU cost of each group. Try tighter per-pass cluster culling, projected-size tree impostors in small mirrors and simpler distant shadow casters. Compare matched pictures for popping, missing barriers and broken reflections. Keep the collision meshes unchanged.
+2. **Test the pixel cost separately.** Extreme renders 56.25% more pixels than native 1440p before multisampling. As a diagnostic, compare 1.25 and 1.0 scale at otherwise identical settings, then test mirror resolution and shadow cascades individually. If fill rate dominates, try temporal reconstruction and conservative motion-aware mirror updates as optional modes. Do not count reduced settings as passing Extreme.
+3. **If main-thread submission dominates, prototype a small WebGPU rendering path.** Start with static vegetation and concrete in one canyon tile. Compare persistent geometry buffers, indirect draws and reusable render bundles against Babylon's existing batches. Invalidate on changed sample count, bindings, shadows or device loss. Keep Babylon for UI, vehicles and fallback while measuring. Validate memory, startup time, rebase precision, camera changes and low-end rendering.
+4. **Use Rust/WebAssembly only where CPU profiles justify the boundary.** Compare the hottest pure loops in tile generation, mesh packing, culling or visibility against a typed-array JavaScript baseline. Pass contiguous buffers to a worker once per tile, use SIMD where supported and measure transfer cost, allocation, memory peaks and end-to-end frame impact. Rapier already runs in WebAssembly. Moving scene objects or individual draw calls across the JS/Wasm boundary would leave the GPU workload and shader builds in place.
+5. **Consider a custom engine only after a successful vertical slice.** Require evidence that the remaining bottleneck is engine overhead after steps 1–4. Benchmark the same Phase 4 and urban scenes against the same geometry, weather, traffic, cockpit and acceptance tests. Include WebGL2 fallback, mobile support, recovery from device loss and maintenance cost in the decision. A faster isolated demo would not establish a full-game gain.
+
+The current evidence supports targeted warmup and batching. Broader engine, vegetation and quality changes remain proposals outside the structure patch.

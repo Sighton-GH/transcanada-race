@@ -1265,5 +1265,35 @@ export const HOPE_HIGHWAY_1_STRUCTURES: HighwayStructureData = {
       "fromM": 25118,
       "toM": 25844
     }
+  ],
+  "signatures": [
+    {
+      "kind": "cable-stayed",
+      "name": "Port Mann Bridge",
+      "fromM": 44564,
+      "toM": 46624,
+      "towersM": [
+        45270,
+        45740
+      ],
+      "pylonAboveDeckM": 75,
+      "mainSpanM": 470,
+      "backSpanM": 190,
+      "cablesPerFan": 36
+    },
+    {
+      "kind": "deck-truss",
+      "name": "Ironworkers Memorial Second Narrows Crossing",
+      "fromM": 22865,
+      "toM": 24189,
+      "trussFromM": 22925,
+      "mainFromM": 23418,
+      "mainToM": 23753,
+      "armM": 140,
+      "panelM": 15,
+      "approachDepthM": 7,
+      "midDepthM": 9,
+      "pierDepthM": 34
+    }
   ]
 };

@@ -1,4 +1,6 @@
 import { westboundProfile, westRise } from './westbound';
+import { rivers } from './generated/river-structures';
+import { canyonDeck } from './canyon';
 import type { RouteSample, WorldRoute } from './route';
 import { openingSection, MEDIAN_BARRIER_WIDTH_M, MEDIAN_VERGE_M, oppositeCarriageway, UNDIVIDED_VERGE_M } from './carriageway';
 import { atYard } from './fuel-stations';
@@ -130,7 +132,7 @@ export function corridorRow(input: CorridorRowInput, a: [number, number, number]
   const span = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
   const ox = (b[0] - a[0]) / span, oz = (b[2] - a[2]) / span;
   const lined = input.undivided !== undefined && input.undivided !== false;
-  const row: CorridorRow = { chainage: at.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: at.sample.structure === 'bridge', tunnel: lined && !!tunnelSpanAt(tunnelSpans(route), at.chainage) };
+  const row: CorridorRow = { chainage: at.chainage, left: a, right: b, outLeft: [-ox, -oz], outRight: [ox, oz], bridge: at.sample.structure === 'bridge' || !!canyonDeck(route.id, at.chainage) || !!rivers[route.id]?.some(d => d.from <= at.chainage && at.chainage <= d.to), tunnel: lined && !!tunnelSpanAt(tunnelSpans(route), at.chainage) };
   if (input.opposite?.(at.chainage)) {
     const mapped = input.median ? undefined : westboundProfile(route.id, at.chainage, at.sample.width);
     const median = input.median?.(at.chainage) ?? medianAt(route.id, at.chainage);
@@ -688,7 +690,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     if (input.roadBelow && centres.some(c => [[0, 0], [2.6, 0], [-2.6, 0], [0, 2.2], [0, -2.2]].some(([across, along]) => input.roadBelow!(c[0] + row.outRight[0] * across! + tx * along!, c[2] + row.outRight[1] * across! + tz * along!, row.chainage)))) continue;
     // Taller bridges have longer spans and stouter piers.
     const clearance = deckY - Math.min(...(feet as number[]));
-    if (row.chainage - lastPier < Math.min(110, Math.max(PIER_SPACING_M, clearance * 1.8))) continue;
+    if (row.chainage - lastPier < (canyonDeck(route.id, row.chainage)?.span ?? Math.min(110, Math.max(PIER_SPACING_M, clearance * 1.8)))) continue;
     lastPier = row.chainage;
     stats.piers++;
     // Cap beam across each deck, 1.2 m deep and 1.6 m thick.
@@ -701,6 +703,10 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       quad(cap(l, capT, 0), cap(l, -capT, 0), cap(l, -capT, capD), cap(l, capT, capD), 0);
       quad(cap(r, -capT, 0), cap(r, capT, 0), cap(r, capT, capD), cap(r, -capT, capD), 0);
     }
+    // Park Bridge has flared concrete heads under the girders (BC project
+    // photo at kickinghorsecanyon.ca/previous-phases/). Model the taper on
+    // the existing checked column rather than placing another set of piers.
+    const flared = clearance > 15 && rivers[route.id]?.some(d => d.name === 'Park' && row.chainage >= d.from && row.chainage <= d.to);
     // A column under each carriageway, 2.2 m across and 1.4 m along, into the ground.
     for (let k = 0; k < centres.length; k++) {
       const c = centres[k]!, foot = feet[k]! - 3.5, top = deckY - capD, a = 1.1 + clearance * .03, t = .7 + clearance * .02;
@@ -708,7 +714,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       const ring = [[-a, -t], [a, -t], [a, t], [-a, t]] as const;
       for (let f = 0; f < 4; f++) {
         const [a0, t0] = ring[f]!, [a1, t1] = ring[(f + 1) % 4]!;
-        quad(corner(a0, t0, top), corner(a1, t1, top), corner(a1, t1, foot), corner(a0, t0, foot), 0);
+        const shoulder = flared ? top - 7 : top;
+        if (flared) {
+          const scale = Math.min(2, 4.8 / a);
+          quad(corner(a0 * scale, t0, top), corner(a1 * scale, t1, top), corner(a1, t1, shoulder), corner(a0, t0, shoulder), 0);
+        }
+        quad(corner(a0, t0, shoulder), corner(a1, t1, shoulder), corner(a1, t1, foot), corner(a0, t0, foot), 0);
       }
     }
   }

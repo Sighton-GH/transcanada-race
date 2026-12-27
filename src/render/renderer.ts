@@ -1,4 +1,7 @@
+import {prepareVerge} from './prepare-verge';
+import {prepareFarTerrain} from './prepare-far-terrain';
 import {Effect} from '@babylonjs/core/Materials/effect';
+import {trafficGlassSample} from './prepare-glass';
 import {drawLoadedMaterials} from './prepare-passes';
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {ActorDetail,shadowParts} from './actor-detail';
@@ -281,12 +284,17 @@ export class GameRenderer {
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
     const profile=this.activeProfile();
     if(this.preparedPasses.get(mirrors)!==profile.detail){
-     this.drawCockpitPasses(mirrors,profile.mirrorSize);
-     await this.scene.whenReadyAsync(true);assertLive();
-     if(this.mirrors===mirrors){
+     const glass=trafficGlassSample(this.scene);
+     const verge=prepareVerge(this.scene,this.world.forest.verge,profile.detail);
+     const releaseTerrain=prepareFarTerrain(this.scene,this.atmosphere.farTerrain);
+     try{
       this.drawCockpitPasses(mirrors,profile.mirrorSize);
-      this.preparedPasses.set(mirrors,profile.detail);
-     }
+      await this.scene.whenReadyAsync(true);assertLive();
+      if(this.mirrors===mirrors){
+       this.drawCockpitPasses(mirrors,profile.mirrorSize);
+       this.preparedPasses.set(mirrors,profile.detail);
+      }
+     }finally{releaseTerrain();verge?.dispose();glass?.dispose();}
     }
    }
    for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}

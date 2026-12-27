@@ -10,6 +10,11 @@
  * Each overpass is built whole by the tile that holds its crossing chainage; the tunnel is
  * built row by row by the tiles it passes through.
  */
+import { buildCanyon, roadside } from './canyon';
+import { buildRiverSpans, member } from './river-spans';
+import { buildSheds } from './snow-sheds';
+import { walls } from './generated/highway-walls';
+import { buildWalls } from './highway-walls';
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
 import { oppositeAt } from './medians';
@@ -22,6 +27,7 @@ import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
 import { hasRoadLinks, linkPavementAt, linkCrossingsOver } from './road-links';
 import { overpassesOnMappedRoads } from './road-places';
+import { eastDecks } from './generated/east-structures';
 import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
 
 export type OverpassKind = 'road' | 'pedestrian' | 'rail' | 'transit';
@@ -39,7 +45,7 @@ export interface OverpassSpec {
   note?: string;
 }
 export interface TunnelSpec { id: string; name: string; structureNumber: string; fromM: number; toM: number }
-export interface HighwayStructureData { routeId: string; licence: string; overpasses: readonly OverpassSpec[]; tunnels: readonly TunnelSpec[] }
+export interface HighwayStructureData { routeId: string; licence: string; overpasses: readonly OverpassSpec[]; tunnels: readonly TunnelSpec[]; signatures: readonly SignatureBridge[] }
 
 /** Clear height under an overpass, from the highest highway pavement beneath it (BC MoTI minimum is 5.0 m; 5.3 m modelled). */
 export const OVERPASS_CLEARANCE_M = 5.3;
@@ -69,7 +75,7 @@ export interface OverpassPlan {
   ox: number; oz: number; ux: number; uz: number; vx: number; vz: number; sin: number; cos: number;
   /** Deck between abutments, as distances r along the line; approach ends. */
   r0: number; r1: number; a0: number; a1: number;
-  half: number; topY: number; undersideY: number;
+  half: number; topY: number; undersideY: number; deckGrade: number;
   /** Piers (r along the line). */
   piers: number[];
   ground0: number; ground1: number;
@@ -80,7 +86,7 @@ const planCache = new WeakMap<WorldRoute, OverpassPlan[]>();
 export function overpassPlans(route: WorldRoute): OverpassPlan[] {
   const cached = planCache.get(route);
   if (cached) return cached;
-  const known = hasRoadLinks(route) ? overpassesOnMappedRoads(route.id) : undefined, plans = overpassCandidates(route).filter(p => known ? !known.includes(Math.round(p.spec.chainageM)) : !onMappedRoads(route, p));
+  const known = !eastDecks[route.id] && hasRoadLinks(route) ? overpassesOnMappedRoads(route.id) : undefined, plans = overpassCandidates(route).filter(p => known ? !known.includes(Math.round(p.spec.chainageM)) : !onMappedRoads(route, p));
   planCache.set(route, plans);
   return plans;
 }
@@ -88,7 +94,7 @@ export function overpassPlans(route: WorldRoute): OverpassPlan[] {
 /** The overpasses of the route's own data, but for those that a crossroads or a mapped road, ramp, path or railway with its own bridge replaces. */
 function overpassCandidates(route: WorldRoute): OverpassPlan[] {
   const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s), mapped = linkCrossingsOver(route);
-  return (data?.overpasses ?? []).filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
+  return (data?.overpasses ?? eastDecks[route.id] ?? []).filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
     && !crossroads.some(s => Math.abs(s - o.chainageM) < INTERCHANGE_CLEAR_M)
     && !mapped.some(s => Math.abs(s - o.chainageM) < LINK_CLEAR_M)).map(o => planOverpass(route, o));
 }
@@ -154,7 +160,12 @@ function planOverpass(route: WorldRoute, spec: OverpassSpec): OverpassPlan {
     const gap0 = sign > 0 ? cr : -cl, gap1 = near.length ? Math.min(...near) : NaN;
     if (gap1 - gap0 > 6) piers.push(sign * (gap0 + gap1) / 2 / sin);
   }
-  return { spec, kind, ox: f.x, oz: f.z, ux, uz, vx: -uz, vz: ux, sin, cos, r0, r1, a0: r0, a1: r1, half, topY, undersideY, piers, ground0: NaN, ground1: NaN };
+  // No surveyed road profile for these decks. Follow the component of the
+  // local grade parallel to the crossing. Limit the rise to 2% or 1.5 m.
+  const gradeLimit = Math.min(kind === 'rail' ? .01 : .02, 1.5 / (r1-r0));
+  const deckGrade = (kind === 'road' || kind === 'rail') && !/wildlife/i.test(spec.name)
+    ? Math.max(-gradeLimit, Math.min(gradeLimit, route.sample(spec.chainageM).grade * cos)) : 0;
+  return { spec, kind, deckGrade, ox: f.x, oz: f.z, ux, uz, vx: -uz, vz: ux, sin, cos, r0, r1, a0: r0, a1: r1, half, topY, undersideY, piers, ground0: NaN, ground1: NaN };
 }
 
 /** Covered spans (tunnels with a roof over both carriageways), snapped to the route's own tunnel stations. */
@@ -173,7 +184,9 @@ const TWIN_REACH_M = 32;
 export function insideTunnel(route: WorldRoute, chainage: number, distanceM: number, roadsideM: number, y: number): boolean {
   const road = route.sample(chainage);
   if (y > road.y + TUNNEL_CEILING_M) return false;
-  return distanceM <= road.width / 2 + roadsideM && !!tunnelSpanAt(tunnelSpans(route), chainage) || distanceM <= TWIN_REACH_M && !!tunnelSpanAt(coveredSpans(route), chainage);
+  // A snow shed's roof covers both directions of the divided road.
+  const reach = route.hasOppositeCarriageway(chainage) ? TWIN_REACH_M : road.width / 2 + roadsideM;
+  return distanceM <= reach && !!tunnelSpanAt(tunnelSpans(route), chainage) || distanceM <= TWIN_REACH_M && !!tunnelSpanAt(coveredSpans(route), chainage);
 }
 
 const wildlifeCache = new WeakMap<WorldRoute, Array<readonly [number, number]>>();
@@ -229,9 +242,13 @@ export interface StructureTileInput {
 export function buildStructureTile(input: StructureTileInput): StructureTile {
   const { route, anchor } = input, [start, end] = input.interval;
   const road = new MeshBuilder(anchor), ground = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), steel = new MeshBuilder(anchor);
+  buildCanyon(route, start, end, structure, steel, ground);
+  buildSheds(route, start, end, structure);
+  buildRiverSpans(route, start, end, structure, steel);
   const stats = { overpasses: 0, tunnelRows: 0, portals: 0 };
   const sampler = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
   const groundAt = (x: number, z: number) => { const h = sampler?.sampleHeight(x - anchor.x, z - anchor.z); return h === undefined ? undefined : h + anchor.y; };
+  if (sampler) buildWalls(route, start, end, structure, groundAt);
   for (const plan of overpassPlans(route)) {
     if (plan.spec.chainageM < start || plan.spec.chainageM >= end) continue;
     stats.overpasses++;
@@ -257,12 +274,15 @@ export interface OverpassApproach { before: number; after: number }
 export function overpassApproaches(plan: OverpassPlan, groundAt: GroundAt): OverpassApproach {
   const h = plan.half, shear = plan.cos / plan.sin;
   const along = (r: number) => Math.min(...[-h, 0, h].map(w => { const q = r + w * shear; return groundAt(plan.ox + plan.ux * q + plan.vx * w, plan.oz + plan.uz * q + plan.vz * w) ?? plan.undersideY - 6; }));
-  const run = (r: number, side: number) => { let t = 0; while (t < MAX_APPROACH_M && along(r + side * t) < plan.topY - APPROACH_GRADE * t - .3) t += 4; return t; };
+  const run = (r: number, side: number) => { let t = 0; while (t < MAX_APPROACH_M && along(r + side * t) < approachSurface(plan, r + side * t) - .3) t += 4; return t; };
   return { before: run(plan.r0, -1), after: run(plan.r1, 1) };
 }
 /** Pavement height along an overpass and its approaches. */
 export function approachSurface(plan: OverpassPlan, r: number): number {
-  return plan.topY - APPROACH_GRADE * Math.max(0, plan.r0 - r, r - plan.r1);
+  // The low end retains the full modelled clearance over the highest pavement.
+  const walk = Math.min(plan.r1, Math.max(plan.r0, r));
+  const lift = (walk - (plan.deckGrade < 0 ? plan.r1 : plan.r0)) * plan.deckGrade;
+  return plan.topY + lift - APPROACH_GRADE * Math.max(0, plan.r0 - r, r - plan.r1);
 }
 
 function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshBuilder, steel: MeshBuilder, groundAt: GroundAt, approach: OverpassApproach): void {
@@ -271,7 +291,8 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
   // further into the roadside at one corner than at the other.
   const shear = plan.cos / plan.sin;
   const at = (r: number, w: number, y: number): Vec => { const rr = r + w * shear; return [plan.ox + plan.ux * rr + plan.vx * w, y, plan.oz + plan.uz * rr + plan.vz * w]; };
-  const h = plan.half, top = plan.topY, under = plan.undersideY, kind = plan.kind;
+  const h = plan.half, under = plan.undersideY, kind = plan.kind;
+  const soffit = (r:number) => approachSurface(plan, Math.min(plan.r1,Math.max(plan.r0,r))) - DECK_DEPTH_M[kind];
   const groundAlong = (r: number) => Math.min(...[-h, 0, h].map(w => { const p = at(r, w, 0); return groundAt(p[0], p[2]) ?? plan.undersideY - 6; }));
   const surface = (r: number) => approachSurface(plan, r), a0 = plan.r0 - approach.before, a1 = plan.r1 + approach.after;
   const rows: number[] = [];
@@ -281,13 +302,22 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
   rows.push(wall0, wall1);
   const sorted = [...new Set(rows.map(r => Math.round(r * 100) / 100))].sort((a, b) => a - b);
   // The deck and approach tops are concrete, not part of the road surface: the highway's paint is draped on that.
-  const deckTop = structure;
+  const deckTop = /wildlife/i.test(plan.spec.name) ? ground : structure;
   const verge = (edge: Vec, out: [number, number]) => vergeProfile(edge, out, groundAt, VERGE_M).points.map(p => ground.vertex(p, p[0] / 600, p[2] / 600));
   const join = (a: number[] | null, b: number[] | null) => { if (a && b) for (let k = 1; k < a.length; k++) { ground.up(a[k - 1]!, b[k - 1]!, a[k]!); ground.up(a[k]!, b[k - 1]!, b[k]!); } };
-  let prev: [number, number] | null = null, prevVerges: [number[] | null, number[] | null] = [null, null];
+  let prev: number[] | null = null, prevVerges: [number[] | null, number[] | null] = [null, null];
   for (const r of sorted) {
-    const y = surface(r), ids: [number, number] = [deckTop.vertex(at(r, -h, y), -h / 3, r / 3), deckTop.vertex(at(r, h, y), h / 3, r / 3)];
-    if (prev) { deckTop.up(prev[0], prev[1], ids[1]); deckTop.up(prev[0], ids[1], ids[0]); }
+    const y = surface(r), ids = [deckTop.vertex(at(r, -h, y), -h / 3, r / 3)];
+    if (kind === 'road' && deckTop === structure) {
+      // Two per cent crown, feathered into the earth at the ends of the approaches.
+      const crown = .02 * h * Math.max(0, Math.min(1,(r-a0)/12,(a1-r)/12));
+      ids.push(deckTop.vertex(at(r,0,y+crown),0,r/3));
+    }
+    ids.push(deckTop.vertex(at(r, h, y), h / 3, r / 3));
+    if (prev) for (let i=1;i<ids.length;i++) {
+      deckTop.up(prev[i-1]!,prev[i]!,ids[i]!);
+      deckTop.up(prev[i-1]!,ids[i]!,ids[i-1]!);
+    }
     prev = ids;
     // Verges beside the approaches beyond the walls that hold the embankment at each abutment.
     const walled = r > wall0 + .01 && r < wall1 - .01;
@@ -306,7 +336,7 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
   };
   // Deck slab under the whole bridge (its top is the pavement above).
   const outer = h + PARAPET_WIDTH_M;
-  box(plan.r0, plan.r1, -outer, outer, () => under, () => top - .04, structure, { top: true });
+  box(plan.r0, plan.r1, -outer, outer, soffit, r => surface(r) - .04, structure, { top: true });
   // Parapets along the deck and the approaches; railings and fences in steel.
   for (const side of [-1, 1] as const) {
     const w0 = side * h, w1 = side * outer, wall = kind === 'pedestrian' ? .35 : kind === 'rail' ? 1.1 : PARAPET_M;
@@ -321,7 +351,7 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
   // Abutments: concrete from the footing to the deck, a little wider than it; piers between.
   for (const [r0, r1] of [[plan.r0 - 1.4, plan.r0], [plan.r1, plan.r1 + 1.4]] as const) {
     const foot = groundAlong((r0 + r1) / 2) - .8;
-    if (under - foot > .5) box(r0, r1, -outer - 1.5, outer + 1.5, () => foot, () => under);
+    if (soffit(r0) - foot > .5) box(r0, r1, -outer - 1.5, outer + 1.5, () => foot, soffit);
   }
   for (const [face, far] of [[plan.r0, wall0], [plan.r1, wall1]] as const) for (const side of [-1, 1] as const) for (let k = 0; k < 4; k++) {
     if (Math.abs(far - face) < .5) continue;
@@ -339,9 +369,9 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
     const foot = Math.min(groundAlong(r), under - OVERPASS_CLEARANCE_M) - .6;
     // Cap beam across the deck, and two or three columns under it (one for a narrow path), in a
     // line along the highway.
-    box(r - .4 / plan.sin, r + .4 / plan.sin, -outer, outer, () => under - 1, () => under + .01, structure, { top: true });
+    box(r - .4 / plan.sin, r + .4 / plan.sin, -outer, outer, q => soffit(q) - 1, q => soffit(q) + .01, structure, { top: true });
     const columns = outer > 8 ? [-outer + 1.6, 0, outer - 1.6] : outer > 3 ? [-outer + 1.2, outer - 1.2] : [0];
-    for (const w of columns) box(r - .35 / plan.sin, r + .35 / plan.sin, w - .45, w + .45, () => foot, () => under - .99, structure, { bottom: true });
+    for (const w of columns) box(r - .35 / plan.sin, r + .35 / plan.sin, w - .45, w + .45, () => foot, q => soffit(q) - .99, structure, { bottom: true });
   }
   if (kind === 'rail' || kind === 'transit') {
     // Ballast or plinths with rails along the deck, and catenary masts on a transit guideway.
@@ -439,12 +469,17 @@ function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: num
     const q = section(s), topY = roof(q) + PORTAL_PARAPET_M, left = q.outerL - TWIN_PORTAL_SIDE_M, right = q.outerR + TWIN_PORTAL_SIDE_M;
     const bores = [[q.innerR, q.outerR], [q.outerL, q.innerL]] as const;
     // Opening: vertical jambs to the springing, then a segmental arch to just under the ceiling.
+    // The Cassiar south facade has two scallops per bore. Keep the
+    // spring between them above the traffic envelope, without a lane pier.
+    const south = outward === 1 && route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId;
     const opening = (d: number): number | null => {
       for (const [l, r] of bores) {
         const lo = Math.min(l, r) + .25, hi = Math.max(l, r) - .25;
         if (d <= lo || d >= hi) continue;
         const u = (d - (lo + hi) / 2) / ((hi - lo) / 2), rise = TUNNEL_CEILING_M - .15 - PORTAL_SPRING_M;
-        return q.y + PORTAL_SPRING_M + rise * Math.sqrt(Math.max(0, 1 - u * u));
+        const v = south ? 2 * Math.abs(u) - 1 : u;
+        const spring = south ? 5.2 : PORTAL_SPRING_M;
+        return q.y + spring + (rise + PORTAL_SPRING_M - spring) * Math.sqrt(Math.max(0, 1 - v * v));
       }
       return null;
     };
@@ -495,6 +530,7 @@ function coversAndTowers(route: WorldRoute) {
   const spans = coveredSpans(route), towers = signatureBridgesFor(route).flatMap(b => b.kind === 'cable-stayed' ? b.towersM : []), marks: number[] = [];
   const mark = (s: number) => { const p = route.sample(Math.max(0, Math.min(route.length, s))); marks.push(p.x, p.z); };
   for (const [from, to] of spans) { for (let s = from; s < to; s += MARK_STEP_M) mark(s); mark(to); }
+  for (const w of walls[route.id] ?? []) for (let s = w.from; s <= w.to; s += MARK_STEP_M) mark(s);
   towers.forEach(mark); coversCache.set(route, known = { spans, towers, marks }); return known;
 }
 
@@ -516,6 +552,11 @@ export function nearHighwayStructure(route: WorldRoute, x: number, z: number, ma
   if (!beside) return false;
   const p = route.project(x, z);
   for (const [from, to] of spans) if (p.chainage > from - WING_LENGTH_M - margin && p.chainage < to + WING_LENGTH_M + margin && p.distance < 80) return true;
+  for (const w of walls[route.id] ?? []) {
+    if (p.chainage < w.from - margin || p.chainage > w.to + margin) continue;
+    const pos = roadside(route,p.chainage,w.side)(1.55,0);
+    if (Math.hypot(pos[0]-x,pos[2]-z) <= margin + .65) return true;
+  }
   return towers.some(t => Math.abs(p.chainage - t) < 10 + margin && p.distance < 30);
 }
 
@@ -531,6 +572,11 @@ export function footprintNearHighwayStructure(route: WorldRoute, points: readonl
   const spans = coveredSpans(route), towers = signatureBridgesFor(route).flatMap(b => b.kind === 'cable-stayed' ? b.towersM : []);
   for (const [from, to] of spans) if (centre.chainage + radius > from - WING_LENGTH_M - margin && centre.chainage - radius < to + WING_LENGTH_M + margin && centre.distance - radius < 80) return true;
   if (towers.some(t => Math.abs(centre.chainage - t) < radius + 10 + margin && centre.distance - radius < 30)) return true;
+  for (const w of walls[route.id] ?? []) {
+    if (centre.chainage + radius < w.from - margin || centre.chainage - radius > w.to + margin) continue;
+    const pos = roadside(route,Math.min(w.to,Math.max(w.from,centre.chainage)),w.side)(1.55,0);
+    if (Math.hypot(pos[0]-centre.x,pos[2]-centre.z) <= radius + margin + .65) return true;
+  }
   const near = overpassPlans(route).filter(plan => {
     const reach = Math.max(Math.abs(plan.r0), Math.abs(plan.r1)) + MAX_APPROACH_M + plan.half + SKIRT_M + margin + 40 + radius;
     return Math.abs(centre.x - plan.ox) < reach && Math.abs(centre.z - plan.oz) < reach;
@@ -554,31 +600,8 @@ export interface CableStayedSpec { kind: 'cable-stayed'; name: string; fromM: nu
 /** `trussFromM`: where the trusses begin, a whole number of panels past the start of the bridge: what comes before stands on its piers alone. */
 export interface DeckTrussSpec { kind: 'deck-truss'; name: string; fromM: number; toM: number; trussFromM: number; mainFromM: number; mainToM: number; armM: number; panelM: number; approachDepthM: number; midDepthM: number; pierDepthM: number }
 export type SignatureBridge = CableStayedSpec | DeckTrussSpec;
-const HOPE_SIGNATURE_BRIDGES: readonly SignatureBridge[] = [
-  // Port Mann Bridge (2012): 470 m cable-stayed main span between two towers about 75 m above the
-  // deck, 288 stay cables, about 850 m between the ends of the cables. The towers stand in the
-  // median with the cables fanning down to it (seen from the deck).
-  { kind: 'cable-stayed', name: 'Port Mann Bridge', fromM: 44564, toM: 46624, towersM: [45270, 45740], pylonAboveDeckM: 75, mainSpanM: 470, backSpanM: 190, cablesPerFan: 36 },
-  // Ironworkers Memorial Second Narrows Crossing: steel cantilever deck truss, 335 m main span,
-  // trusses under the deck, deepest over the main piers. Railway Street passes under its first 60 m, 9 m below
-  // the pavement: a truss there would hang to the street's guardrail height.
-  { kind: 'deck-truss', name: 'Ironworkers Memorial Second Narrows Crossing', fromM: 22865, toM: 24189, trussFromM: 22925, mainFromM: 23418, mainToM: 23753, armM: 140, panelM: 15, approachDepthM: 7, midDepthM: 9, pierDepthM: 34 },
-];
 export function signatureBridgesFor(route: Pick<WorldRoute, 'id'>): readonly SignatureBridge[] {
-  return route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId ? HOPE_SIGNATURE_BRIDGES : [];
-}
-
-/** A straight member between two points, square in section (steel or concrete). */
-function member(mesh: MeshBuilder, a: Vec, b: Vec, size: number): void {
-  const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], l = Math.hypot(dx, dy, dz) || 1;
-  // Two directions across the member.
-  let px = -dz, pz = dx; const py = 0, pl = Math.hypot(px, pz);
-  if (pl < 1e-6) { px = 1; pz = 0; } else { px /= pl; pz /= pl; }
-  const qx = (dy * pz - dz * py) / l, qy = (dz * px - dx * pz) / l, qz = (dx * py - dy * px) / l;
-  const h = size / 2, c: Vec[] = [];
-  for (const p of [a, b]) for (const [u, v] of [[-h, -h], [h, -h], [h, h], [-h, h]] as const) c.push([p[0] + px * u + qx * v, p[1] + py * u + qy * v, p[2] + pz * u + qz * v]);
-  // box() wants bottom four then top four: here the two ends.
-  mesh.box(c, { top: true, bottom: true });
+  return structuresFor(route)?.signatures ?? [];
 }
 
 /** A straight cable. Its faces share their corners, so that the drawing can keep it whole from far off (render/thin-lines.ts). */
