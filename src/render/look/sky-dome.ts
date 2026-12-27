@@ -69,17 +69,18 @@ vec3 skyClear(vec3 d){
 vec2 skySoft(vec2 uv,float level){float size=256.*exp2(-ceil(max(0.,level)));vec2 at=uv*size-vec2(.5);vec2 cell=floor(at);vec2 f=at-cell;f=f*f*(vec2(3.)-2.*f);return (cell+f+vec2(.5))/size;}
 float skyCloudAt(vec3 p,float h,float blur){
  vec2 at=(p.xz+skyPlace.xy);vec4 broad=tex2Lod(skyNoise,at/skyLow.x,max(0.,blur-2.2));
- vec4 lump=tex2Lod(skyNoise,skySoft(at/skyLow.y+vec2(h*.21,h*.14),blur),blur);
- vec4 other=tex2Lod(skyNoise,skySoft(vec2(at.x*.77+at.y*.64,at.y*.77-at.x*.64)/(skyLow.y*2.63)+vec2(h*.09,.4-h*.05),blur-1.4),max(0.,blur-1.4));
- float cover=broad.x+(lump.y*.55+other.y*.55-.47)*skyLow.z-(1.-skyCloud.x);
- float shape=cover*skyLow.w-h*h*.62-(1.-smoothstep(0.,.1,h))*.35;
+ vec4 lump=tex2Lod(skyNoise,skySoft(at/skyLow.y+vec2(h*.046,h*.027),blur),blur);
+ vec4 other=tex2Lod(skyNoise,skySoft(vec2(at.x*.77+at.y*.64,at.y*.77-at.x*.64)/(skyLow.y*2.63)+vec2(h*.018,.4-h*.021),blur-1.4),max(0.,blur-1.4));
+ // Keep cores aligned through the layer. Vary the edges, with less horizontal shear.
+ float cover=broad.x+(lump.y*.69+other.y*.41-.51)*skyLow.z-(1.-skyCloud.x);
+ float shape=cover*skyLow.w-h*h*.76-(1.-smoothstep(0.,.1,h))*.35;
  return shape;
 }
 // How far inside the cloud a point lies: 0 at its edge, 1 where it is as dense as it gets, and on past both.
 float skyDepth(vec3 p,float h,float blur){
  float shape=skyCloudAt(p,h,blur);
  if(shape<-.3){return (shape-.085)*3.2;}
- vec2 at=(p.xz+skyPlace.xy);vec4 fine=tex2Lod(skyNoise,at/1570.+vec2(h*.6,-h*.45),blur+2.2);
+ vec2 at=(p.xz+skyPlace.xy);vec4 fine=tex2Lod(skyNoise,at/1570.+vec2(h*.19,-h*.15),blur+1.55);
  return (shape-mix(.085,(1.-fine.y)*.17+(fine.z-.4)*.2,smoothstep(-.3,-.15,shape)))*3.2;
 }
 // Density of the whole step between two depths, worked out and not sampled: no step shows, so none has to be hidden with dots that crawl over the sky.
@@ -123,7 +124,7 @@ const MAIN=`
       reachUp=reachUp*1.9;
      }
      float block=shade*skyCloud.w;float sunlight=exp(-block)*.8+exp(-block*.2)*.34;
-     vec3 above=skyBaseLight.xyz*(.55+.6*h);
+     vec3 above=skyBaseLight.xyz*(.43+.77*h);
      vec3 colour=sunIn*sunlight*(1.-exp(-dens*6.))+skySunColour.xyz*(.14*exp(-block*.18)+.075)+above;
      float solid=1.-exp(-dens*stride*skyCloud.w*3.);
      lit=lit+colour*(solid*through);through=through*(1.-solid);
@@ -136,7 +137,7 @@ const MAIN=`
  if(skyMoon.w>.01&&d.y>.02&&skyCloud.y>.5){
   vec2 high=(d.xz/(d.y+.06))*8200.+skyPlace.xy*.6;float a=tex2Lod(skyNoise,high/61000.,0.).w;float b=tex2Lod(skyNoise,high/17000.+vec2(.3,.1),0.).z;
   float thin=smoothstep(.5,.95,a*.8+b*.3)*skyMoon.w*smoothstep(.02,.3,d.y);
-  sky=mix(sky,skySunColour.xyz*(.17+.5*skyPhase(toSun))+sky*.6,thin*.55);
+  sky=mix(sky,skySunColour.xyz*(.17+.5*skyPhase(toSun))+sky*.6,thin*.32);
  }
  skyOut=(sky+disc)*through+lit;
  // A shallow band of scattered street light, stronger beneath a cloud ceiling.
@@ -182,7 +183,7 @@ export class SkyDome {
   // Rain clouds hide the stars and the moon, also on the levels that draw no clouds.
   u.updateFloat4('skyEast',east.x,east.y,east.z,s.night*Math.min(1,Math.max(0,(.8-o)/.4)));u.updateFloat4('skyUp',up.x,up.y,up.z,s.night*(.38+.62*o)*(SceneLight.find(this.material.getScene())?.townGlow??0));u.updateFloat4('skyNorth',north.x,north.y,north.z,0);
   u.updateFloat4('skyCloud',cover,CLOUD_STEPS[this.level]!,CLOUD_SHADE_STEPS[this.level]!,.0052);
-  u.updateFloat4('skyPlace',s.x+s.timeS*9,s.z+s.timeS*3.5,0,s.timeS);u.updateFloat4('skyLow',30000,6300-o*1300,.55-o*.25,2.1);
+  u.updateFloat4('skyPlace',s.x+s.timeS*9,s.z+s.timeS*3.5,0,s.timeS);u.updateFloat4('skyLow',23500,5100-o*850,.66-o*.28,2.1);
   u.updateFloat4('skyBase',base,thick,Math.min(1/14000,s.hazePerM*1.1),0);
   u.updateFloat4('skyMoon',moon.x,moon.y,moon.z,(1-o)*.8);
   u.updateFloat4('skyFog',s.haze[0],s.haze[1],s.haze[2],s.fog??0);const dim=1-.5*s.night;u.updateFloat4('skyBaseLight',s.skyColour[0]*dim,s.skyColour[1]*dim,s.skyColour[2]*dim,0);
