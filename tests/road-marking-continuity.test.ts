@@ -9,6 +9,7 @@
  * below the pavement is hidden, which is what showed as gaps in the solid lines. Dashed
  * lane lines must keep the 3 m dash / 12 m period across tile joins.
  */
+import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -66,7 +67,8 @@ beforeAll(async () => {
   try {
     const ends = (JSON.parse(readFileSync(join(folder, 'stream-pilot', 'manifest.json'), 'utf8')) as { tiles: Array<{ startChainage: number; endChainage: number }> }).tiles;
     for (const tile of ends) {
-      pilot.resetCoverage();
+      // Walk forward with the same pilot. Adjacent demands share resident
+      // tiles, and the installer already records each road id only once.
       const ready = await pilot.prepareCoverage({ chainage: Math.min(route.length - 1, (tile.startChainage + tile.endChainage) / 2), velocityMps: 0, latencySeconds: 0, brakingDecelerationMps2: 6 });
       expect(ready.ready).toBe(true);
     }
@@ -97,8 +99,9 @@ function hiddenRuns(tile: Tile, line: MarkingLine, stepM = .25) {
       for (const s of [.08, .5, .92]) {
         const x = (a.left[0] + (b.left[0] - a.left[0]) * t) * (1 - s) + (a.right[0] + (b.right[0] - a.right[0]) * t) * s;
         const z = (a.left[2] + (b.left[2] - a.left[2]) * t) * (1 - s) + (a.right[2] + (b.right[2] - a.right[2]) * t) * s;
-        const top = paint.sampleHeight(x, z), ground = tile.pavement.sampleHeight(x, z);
+        const top = paint.sampleHeight(x, z);
         if (top === undefined) continue;
+        const ground = tile.pavement.sampleHeight(x, z);
         if (ground === undefined) { offPavement++; continue; }
         checked++;
         const clearance = top - ground;
@@ -143,9 +146,9 @@ describe('Hope route road markings, every streamed tile', () => {
       const centre = (row: typeof first) => world(tile, row.left.map((n, i) => (n + row.right[i]!) / 2));
       // Within a tile the strip is continuous by construction; check its rows only advance.
       for (let i = 1; i < line.rows.length; i++) {
-        expect(line.rows[i]!.v).toBeGreaterThan(line.rows[i - 1]!.v);
         const a = line.rows[i - 1]!, b = line.rows[i]!;
-        expect(Math.hypot(b.left[0] - a.left[0], b.left[2] - a.left[2])).toBeLessThan(12.5);
+        assert(b.v > a.v, 'Paint rows must advance');
+        assert(Math.hypot(b.left[0] - a.left[0], b.left[2] - a.left[2]) < 12.5, 'Paint row gap must be below 12.5 m');
       }
       const list = pieces.get(key(line)) ?? [];
       list.push({ from: Math.max(0, first.v), to: last.v, start: centre(first), end: centre(last), tile });
@@ -193,7 +196,7 @@ describe('Hope route road markings, every streamed tile', () => {
     let hidden = 0, pieces = 0;
     for (const tile of tiles) for (const line of tile.lines.filter(l => l.kind === 'dash')) {
       pieces++;
-      expect(line.rows.length).toBeGreaterThanOrEqual(2);
+      assert(line.rows.length >= 2, 'Each dash needs at least two rows');
       if (hiddenRuns(tile, line, .5).longest > .05) hidden++;
       const first = line.rows[0]!, last = line.rows.at(-1)!;
       const list = dashes.get(key(line)) ?? [];
@@ -215,7 +218,7 @@ describe('Hope route road markings, every streamed tile', () => {
       }
       for (const dash of merged) {
         const phase = ((dash.from % LANE_DASH_PERIOD_M) + LANE_DASH_PERIOD_M) % LANE_DASH_PERIOD_M;
-        expect(dash.to - dash.from).toBeLessThanOrEqual(LANE_DASH_M + 1e-3);
+        assert(dash.to - dash.from <= LANE_DASH_M + 1e-3, 'Dash exceeds the permitted length');
         if (Math.abs(dash.to - dash.from - LANE_DASH_M) < 1e-3 && (phase < 1e-3 || phase > LANE_DASH_PERIOD_M - 1e-3)) whole++; else odd++;
       }
     }

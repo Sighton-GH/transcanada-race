@@ -1,4 +1,5 @@
 /** Streams race-route tiles through the real installer, as the game does, and keeps every surface a tile draws. */
+import { afterAll } from 'vitest';
 import { WorldStreamingPilot, type PilotSection } from '../../src/app/world-streaming-pilot';
 import type { SurfaceMesh } from '../../src/render/world';
 import type { Vec3 } from '../../src/world/geodesy';
@@ -17,9 +18,10 @@ export function pilotSections(race: RaceWorld): PilotSection[] {
 let world: Promise<RaceWorld> | undefined;
 export const raceWorld = (): Promise<RaceWorld> => world ??= loadRaceWorld(raceWorldFetch());
 
-/** Every tile that touches one of the chainage ranges, with the tiles beside it, in road order. */
-export async function drawnTiles(ranges: ReadonlyArray<readonly [number, number]>, collided?: (surface: { positions: Float32Array; indices: Uint32Array }, terrain: boolean) => void): Promise<{ race: RaceWorld; tiles: DrawnTile[] }> {
-  const race = await raceWorld(), { route, manifest } = race, tiles = new Map<string, DrawnTile>(), began = new Map<string, number>(), took = new Map<string, number>();
+type CollisionObserver = (surface: { positions: Float32Array; indices: Uint32Array }, terrain: boolean) => void;
+
+async function collector(race: RaceWorld, collided?: CollisionObserver) {
+  const { route, manifest } = race, tiles = new Map<string, DrawnTile>(), began = new Map<string, number>(), took = new Map<string, number>();
   const physics = { addSurface: (mesh: SurfaceMesh, _anchor: Vec3, terrain: boolean) => { collided?.(mesh, terrain); return {}; }, removeSurface: () => {}, trees: { addTile: () => {}, removeTile: () => {} } } as unknown as Parameters<typeof WorldStreamingPilot.install>[3];
   const renderer = {
     useStreamedSurfaces() {},
@@ -39,6 +41,23 @@ export async function drawnTiles(ranges: ReadonlyArray<readonly [number, number]
     if (m[2] === 'end') took.set(m[1]!, performance.now() - began.get(m[1]!)!);
   };
   const pilot = await WorldStreamingPilot.install(route, manifest.route.sha256, manifest.terrain!.sha256, physics, renderer, new AbortController().signal, mark, 'handoff', undefined, { waterLevelLocal: race.terrain.waterLevelLocal }, undefined, pilotSections(race));
+  const launchEnd = Math.max(...Array.from(tiles.values(), t => t.interval[1]));
+  return { pilot, tiles, took, launchEnd, clear() { pilot.resetCoverage(); tiles.clear(); began.clear(); took.clear(); } };
+}
+
+// A serial reader can reuse the installer after releasing every surface.
+// Keep startup observations for near-start ranges and collision observers.
+let idle: Awaited<ReturnType<typeof collector>> | undefined;
+afterAll(() => { idle?.pilot.dispose(); idle = undefined; });
+
+/** Every tile that touches one of the chainage ranges, with the tiles beside it, in road order. */
+export async function drawnTiles(ranges: ReadonlyArray<readonly [number, number]>, collided?: CollisionObserver): Promise<{ race: RaceWorld; tiles: DrawnTile[] }> {
+  const race = await raceWorld(), { route } = race;
+  const reuse = !collided && idle && ranges.every(([a]) => a - 1100 > idle!.launchEnd) ? idle : undefined;
+  if (reuse) idle = undefined;
+  const reader = reuse ?? await collector(race, collided);
+  const { pilot, tiles, took } = reader;
+  let saved = false;
   try {
     for (const [from, to] of ranges) {
       pilot.resetCoverage();
@@ -48,8 +67,13 @@ export async function drawnTiles(ranges: ReadonlyArray<readonly [number, number]
         if (c >= last) break;
       }
     }
-  } finally { pilot.dispose(); }
-  for (const tile of tiles.values()) tile.prepareMs = took.get(tile.id) ?? 0;
-  const wanted = [...tiles.values()].filter(t => ranges.some(([a, b]) => t.interval[1] >= a - 1100 && t.interval[0] <= b + 1100));
-  return { race, tiles: wanted.sort((a, b) => a.interval[0] - b.interval[0]) };
+    for (const tile of tiles.values()) tile.prepareMs = took.get(tile.id) ?? 0;
+    const wanted = [...tiles.values()].filter(t => ranges.some(([a, b]) => t.interval[1] >= a - 1100 && t.interval[0] <= b + 1100));
+    if (!collided && !idle) {
+      reader.clear();
+      idle = reader;
+      saved = true;
+    }
+    return { race, tiles: wanted.sort((a, b) => a.interval[0] - b.interval[0]) };
+  } finally { if (!saved) pilot.dispose(); }
 }

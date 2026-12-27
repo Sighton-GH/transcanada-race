@@ -84,26 +84,31 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
       if (Math.abs(d) > 130 && !wide) continue;
       const x = p.x + rx * d, z = p.z + rz * d;
       result.probes++;
-      if (!heights(all, x, z, h).length) { result.uncovered++; note('uncovered', x, z, 0); continue; }
+      // Keep the terrain hits for the layer check. Other surfaces matter
+      // for coverage only when this point has no terrain.
+      const layers = heights(terrain, x, z, h);
+      if (!layers.length && !heights(pavement, x, z, g).length && !heights(other, x, z, g).length) { result.uncovered++; note('uncovered', x, z, 0); continue; }
       // The grass median is a finished strip over the formation, closed at both edges by pavement.
       if (d < 0 && d > -45 && route.hasOppositeCarriageway(s) && d > -MEDIAN_AUDIT_M(route, s)) continue;
-      const layers = heights(terrain, x, z, h).slice().sort((a, b) => b - a);
+      if (layers.length > 1) layers.sort((a, b) => b - a);
       if (layers.length > 1 && layers.some((y, k) => k > 0 && layers[k - 1]! - y > .1 && layers[k - 1]! - y < 6)
         && [[0, 0], [3.4, 0], [-3.4, 0], [0, 3.4], [0, -3.4]].every(([a, b]) => !heights(pavement, x + a!, z + b!, g).length && !heights(other, x + a!, z + b!, g).length)) { result.doubled++; note('doubled', x, z, layers[0]! - layers[1]!); }
     }
   }
   // Pavement: every triangle of the tile sampled about every metre.
-  const paved = soup(tile, 'pavement');
+  const paved = soup(tile, 'pavement'), joins = route.sections.map(section => route.sample(section.startM));
   for (let t = 0; t < paved.count; t++) {
     const o = t * 9, p = paved.p, ax = p[o]!, ay = p[o + 1]!, az = p[o + 2]!, bx = p[o + 3]! - ax, by = p[o + 4]! - ay, bz = p[o + 5]! - az, cx = p[o + 6]! - ax, cy = p[o + 7]! - ay, cz = p[o + 8]! - az;
     const n = Math.max(1, Math.ceil(Math.max(Math.hypot(bx, bz), Math.hypot(cx, cz), Math.hypot(bx - cx, bz - cz)) / 1.2));
     for (let i = 0; i < n; i++) for (let j = 0; j < n - i; j++) {
       const u = (i + 1 / 3) / n, v = (j + 1 / 3) / n, x = ax + bx * u + cx * v, z = az + bz * u + cz * v, y = ay + by * u + cy * v;
-      const top = heights(terrain, x, z, h).filter(q => q > y + .004 && q < y + 4.5);
+      let top = -Infinity;
+      for (const q of heights(terrain, x, z, h)) if (q > y + .004 && q < y + 4.5 && q > top) top = q;
+      if (top === -Infinity) continue;
       // The verge starts exactly at the edge: only pavement seen from above counts.
       // The strip that closes the seam between two sections reaches a metre under the gravel at both edges (race-section-tiles.ts joinApron).
-      if (top.length && route.sections.some(q => { const j = route.sample(q.startM); return Math.hypot(j.x - x, j.z - z) < 14 && Math.abs((x - j.x) * Math.cos(j.heading) - (z - j.z) * Math.sin(j.heading)) > j.width / 2; })) continue;
-      if (top.length && !heights(pavement, x, z, g).some(q => q >= Math.max(...top) - .004)) { result.overPavement++; note('over-pavement', x, z, Math.max(...top) - y); }
+      if (joins.some(j => Math.hypot(j.x - x, j.z - z) < 14 && Math.abs((x - j.x) * Math.cos(j.heading) - (z - j.z) * Math.sin(j.heading)) > j.width / 2)) continue;
+      if (!heights(pavement, x, z, g).some(q => q >= top - .004)) { result.overPavement++; note('over-pavement', x, z, top - y); }
     }
   }
   // Edges and shapes of the tile's own terrain.
@@ -133,7 +138,7 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
       if (heights(all, x + nx * .02, z + nz * .02, h).some(v => v > y - .15)) continue;
       // Under a road or a deck, or inside a tunnel's box, nobody can look at it.
       if (heights(pavement, x, z, g).some(v => v > y - .02) || heights(other, x + nx * .02, z + nz * .02, g).length) continue;
-      const below = Math.max(y - 99, ...heights(all, x + nx * .02, z + nz * .02, h).filter(v => v < y));
+      const below = Math.max(y - 99, ...h.filter(v => v < y));
       result.openEdgeM += l / parts; note('open-edge', x, z, y - below);
     }
   }

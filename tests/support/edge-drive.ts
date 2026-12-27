@@ -32,7 +32,7 @@ export async function driveOverEdges(from: number, to: number, everyM: number, w
   const result: EdgeDrive = { crossings: 0, walls: 0, caught: [] };
   /** How a car stands on the slope where it starts: under its four wheels, not level with its nose in the bank. */
   const heightsAlong = (x: number, z: number, fx: number, fz: number, near: number) => {
-    const at = (a: number, r: number) => soft.sample(x + fx * a + fz * r, z + fz * a - fx * r, near - 6, near + 6)?.height, front = at(1.5, 0), rear = at(-1.5, 0), right = at(0, .9), left = at(0, -.9); if (front === undefined || rear === undefined || right === undefined || left === undefined) return null;
+    const at = (a: number, r: number) => soft.sampleHeight(x + fx * a + fz * r, z + fz * a - fx * r, near - 6, near + 6), front = at(1.5, 0), rear = at(-1.5, 0), right = at(0, .9), left = at(0, -.9); if (front === undefined || rear === undefined || right === undefined || left === undefined) return null;
     const nose = (front - rear) / 3, roll = (right - left) / 1.8; if (Math.abs(nose) > .4 || Math.abs(roll) > .4) return null;
     const yaw = Math.atan2(fx, fz) / 2, pitch = -Math.atan(nose) / 2, bank = Math.atan(roll) / 2;
     // Yaw, then pitch about the car's own right, then roll about its own nose.
@@ -46,7 +46,7 @@ export async function driveOverEdges(from: number, to: number, everyM: number, w
       let clear = true;
       for (const track of [-1, 0, 1]) { const line: number[] = []; let h = y;
         for (const way of [-1, 1]) { h = y; const part: number[] = []; for (let d = 0; d <= (way < 0 ? before : after) + 3 && clear; d += .5) {
-          const px = x + dx * sign * d * way + dz * track, pz = z + dz * sign * d * way - dx * track, g = soft.sample(px, pz, h - 3, h + 1.2)?.height, w = wall.sample(px, pz, h - .5, h + 2.5)?.height;
+          const px = x + dx * sign * d * way + dz * track, pz = z + dz * sign * d * way - dx * track, g = soft.sampleHeight(px, pz, h - 3, h + 1.2), w = wall.sampleHeight(px, pz, h - .5, h + 2.5);
           if (g === undefined || w !== undefined && w > g + .1) { clear = false; break; } part.push(h = g); }
           line.push(...(way < 0 ? part.reverse() : part)); }
         for (let i = 2; i < line.length && clear; i++) if (line[i]! - line[i - 2]! > BANK_M || line[i - 2]! - line[i]! > BANK_M) clear = false; }
@@ -70,7 +70,7 @@ export async function driveOverEdges(from: number, to: number, everyM: number, w
   try {
     for (const section of race.sections) {
       const route = section.world.route, move = route.frame.transformTo(race.route.frame), own = [Math.max(from, section.startM + 30) - section.offsetM, Math.min(to, section.endM - 30) - section.offsetM] as const;
-      const go = (x: number, y: number, z: number, nx: number, nz: number, name: string) => { const p = move.point({ x, y, z }), q = move.point({ x: x + nx, y, z: z + nz }), g = soft.sample(p.x, p.z, p.y - 2, p.y + 1)?.height; if (g !== undefined) cross(p.x, g, p.z, q.x - p.x, q.z - p.z, name); };
+      const go = (x: number, y: number, z: number, nx: number, nz: number, name: string) => { const p = move.point({ x, y, z }), q = move.point({ x: x + nx, y, z: z + nz }), g = soft.sampleHeight(p.x, p.z, p.y - 2, p.y + 1); if (g !== undefined) cross(p.x, g, p.z, q.x - p.x, q.z - p.z, name); };
       for (let s = own[0]; s < own[1]; s += everyM) {
         const p = route.sample(s); if (p.structure === 'bridge' || p.structure === 'tunnel') continue;
         for (const side of [-1, 1] as const) { const o = highwaySide(route, s, side).paved, c = Math.cos(p.heading), n = -Math.sin(p.heading); go(p.x + c * o, p.y, p.z + n * o, c * side, n * side, `km ${((s + section.offsetM) / 1000).toFixed(3)} ${side < 0 ? 'left' : 'right'}`); }

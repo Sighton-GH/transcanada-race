@@ -26,7 +26,7 @@ export async function linkClearance(from: number, to: number, stepM = .5): Promi
       for (let i = 3; i < path.length - 3; i++) {
         const p = path[i]!, q = path[i + 1]!, l = Math.hypot(q.x - p.x, q.z - p.z) || 1, nx = (q.z - p.z) / l, nz = -(q.x - p.x) / l;
         for (const o of [-1, 0, 1]) {
-          const x = p.x + nx * o, z = p.z + nz * o, at = (s: SurfaceSampler) => s.sample(x, z, p.y - .6, p.y + 2)?.height, here = at(road);
+          const x = p.x + nx * o, z = p.z + nz * o, at = (s: SurfaceSampler) => s.sampleHeight(x, z, p.y - .6, p.y + 2), here = at(road);
           if (here !== undefined && Math.abs(here - p.y) > stepM) report('step', i, here - p.y);
           for (const [kind, s] of solid) { const h = at(s); if (h !== undefined && h > p.y + (kind === 'shoulder' ? .3 : .15)) report(kind, i, h - p.y); }
         }

@@ -14,6 +14,13 @@ const HANGS_M = .06;
 export interface Fault { link: string; km: number; what: 'heap' | 'hangs' | 'steep'; m: number; /** Where the wall stands: metres right of the highway, and above it. */ right: number; up: number }
 export interface Embankments { ends: number; walls: number; faults: Fault[] }
 
+// Each side spans only ten samples. Scan them without allocating subarrays.
+function low(h: readonly (number | undefined)[], start: number, end: number): number {
+  let min = Infinity;
+  for (let i = Math.max(0, start); i < end && i < h.length; i++) min = Math.min(min, h[i] ?? Infinity);
+  return min;
+}
+
 export async function embankments(from: number, to: number): Promise<Embankments> {
   const { race, tiles } = await drawnTiles([[from, to]]), faults: Fault[] = [], of = (kind: string) => tiles.flatMap((t: DrawnTile) => t.surfaces.filter(s => s.kind === kind).map(s => ({ positions: placed(s.positions, t.anchor), indices: s.indices })));
   const ground = new SurfaceSampler(of('terrain'), 8), feet = lowEdges(of('structure')); let ends = 0, walls = 0;
@@ -29,17 +36,17 @@ export async function embankments(from: number, to: number): Promise<Embankments
         // Just outside the wall, from 6 m before it to 6 m past it.
         const line: { p: { x: number; y: number; z: number }; r: LinkRow; on: boolean }[] = [], off = (r: LinkRow, d: number) => (side > 0 ? r.right : r.left) + side * d;
         for (let k = Math.max(1, i - 2); k <= Math.min(rows.length - 1, last + 2); k++) { const a = rows[k - 1]!, b = rows[k]!, n = Math.max(1, Math.round((b.u - a.u) / STEP_M)), p = at(a, off(a, .75)), q = at(b, off(b, .75)); for (let j = 0; j < n; j++) line.push({ p: { x: p.x + (q.x - p.x) * j / n, y: p.y + (q.y - p.y) * j / n, z: p.z + (q.z - p.z) * j / n }, r: b, on: k >= i && k <= last }); }
-        const h = line.map(({ p }) => ground.sample(p.x, p.z, -Infinity, p.y + .6)?.height), reach = Math.round(HEAP_REACH_M / STEP_M); let heap = 0, where = rows[i]!;
-        h.forEach((y, k) => { if (y === undefined || !line[k]!.on) return; const low = (a: number, b: number) => Math.min(...h.slice(Math.max(0, a), b).map(v => v ?? Infinity)), m = y - Math.max(low(k - reach, k), low(k + 1, k + reach + 1)); if (Number.isFinite(m) && m > heap) { heap = m; where = line[k]!.r; } });
+        const h = line.map(({ p }) => ground.sampleHeight(p.x, p.z, -Infinity, p.y + .6)), reach = Math.round(HEAP_REACH_M / STEP_M); let heap = 0, where = rows[i]!;
+        h.forEach((y, k) => { if (y === undefined || !line[k]!.on) return; const m = y - Math.max(low(h, k - reach, k), low(h, k + 1, k + reach + 1)); if (Number.isFinite(m) && m > heap) { heap = m; where = line[k]!.r; } });
         if (heap > HEAP_M) found('heap', where, heap);
-        let hangs = 0, there = rows[i]!; for (const { p, r, on } of line) { if (!on) continue; const y = ground.sample(p.x, p.z, -Infinity, p.y + .6)?.height, foot = feet(p.x, p.z, p.y); if (y !== undefined && foot !== undefined && foot - y > hangs) { hangs = foot - y; there = r; } }
+        let hangs = 0, there = rows[i]!; for (let k = 0; k < line.length; k++) { const { p, r, on } = line[k]!; if (!on) continue; const y = h[k], foot = feet(p.x, p.z, p.y); if (y !== undefined && foot !== undefined && foot - y > hangs) { hangs = foot - y; there = r; } }
         if (hangs > HANGS_M) found('hangs', there, hangs);
       }
       // In front of the abutments, across the road.
       for (let i = 1; i < rows.length; i++) {
         if (rows[i]!.bridge === rows[i - 1]!.bridge || !inside(rows[i]!)) continue; const into = rows[i]!.bridge ? 1 : -1, row = rows[into > 0 ? i : i - 1]!; ends++;
-        for (const t of [1, 2]) { const h: (number | undefined)[] = []; for (let o = row.left - 6; o <= row.right + 6; o += STEP_M) { const p = at(row, o, t * into); h.push(ground.sample(p.x, p.z, -Infinity, p.y - .3)?.height); }
-          const reach = Math.round(HEAP_REACH_M / STEP_M); let heap = 0; h.forEach((y, k) => { if (y === undefined) return; const low = (a: number, b: number) => Math.min(...h.slice(Math.max(0, a), b).map(v => v ?? Infinity)), m = y - Math.max(low(k - reach, k), low(k + 1, k + reach + 1)); if (Number.isFinite(m)) heap = Math.max(heap, m); });
+        for (const t of [1, 2]) { const h: (number | undefined)[] = []; for (let o = row.left - 6; o <= row.right + 6; o += STEP_M) { const p = at(row, o, t * into); h.push(ground.sampleHeight(p.x, p.z, -Infinity, p.y - .3)); }
+          const reach = Math.round(HEAP_REACH_M / STEP_M); let heap = 0; h.forEach((y, k) => { if (y === undefined) return; const m = y - Math.max(low(h, k - reach, k), low(h, k + 1, k + reach + 1)); if (Number.isFinite(m)) heap = Math.max(heap, m); });
           if (heap > HEAP_M) { found('heap', row, heap); break; } }
       }
     }

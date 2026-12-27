@@ -44,7 +44,7 @@ export async function highwayClearance(from: number, to: number): Promise<{ metr
         const own = move.point({ x: f.x + f.nx * d, y: height(d, side), z: f.z + f.nz * d }), p = { x: own.x + on.x - was.x, y: own.y + on.y - was.y, z: own.z + on.z - was.z };
         // The far lanes of a banked road stand a little higher than its edge.
         for (const [kind, sampler] of samplers) {
-          const h = sampler.sample(p.x, p.z, p.y + (kind === 'road' ? .5 : .3), p.y + 3.2)?.height; if (h === undefined) continue;
+          const h = sampler.sampleHeight(p.x, p.z, p.y + (kind === 'road' ? .5 : .3), p.y + 3.2); if (h === undefined) continue;
           const key = `${kind}:${Math.round(s / 20)}:${d > 0}`; if (seen.has(key)) continue; seen.add(key);
           found.push({ km: Math.round(s + sec.offsetM) / 1000, lateral: Math.round(d * 10) / 10, what: kind, heightM: Math.round((h - p.y) * 100) / 100 });
         }

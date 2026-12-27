@@ -24,9 +24,15 @@ export function driver(game: any, speed: number, offset: (m: number) => number, 
 }
 export function rendererStub(route?: any) {
   const f = () => vi.fn();
+  // The joined road has tens of thousands of stations. Menu-only games
+  // never ask for them. Keep the exact renderer lookup for the first query.
+  let lookup: ReturnType<typeof stations> | undefined;
+  const roadChainageAt = route
+    ? (point: Parameters<ReturnType<typeof stations>>[0]) => (lookup ??= stations(route))(point)
+    : vi.fn(() => undefined);
   return { profile: f(), warmup: vi.fn(async () => undefined), update: f(), render: f(), setReplayFrame: f(), setReplay: f(), setPhysicalStates: f(), setWorldActors: f(), setOrigin: f(), setVertical: f(), setCamera: f(), setCar: f(), setQuality: f(), setCrash: f(), dispose: f(), capturePhoto: f(), diagnostics: f(), resetWatchCamera: f(), setReplayVehicles: f(),
     useStreamedSurfaces: f(), installStreamedSurface: () => () => undefined, watchView: null, mouseLook: { yaw: 0, pitch: 0 }, viewHeading: 0, endMouseLook: f(), scene: null, fallbackReason: null,
-    world: { roadChainageAt: route ? stations(route) : vi.fn(() => undefined), solids: [] }, frameSubmissionDiagnostics: vi.fn(() => ({})), api: 'stub', cameraMode: 'chase' };
+    world: { roadChainageAt, solids: [] }, frameSubmissionDiagnostics: vi.fn(() => ({})), api: 'stub', cameraMode: 'chase' };
 }
 /** The renderer's own station lookup (src/render/world.ts): the paved strip, and nothing beside it. */
 function stations(route: any) { const g = buildRoadGeometry(route); return buildRoadChainageSampler({ positions: new Float32Array(g.positions), indices: new Uint32Array(g.indices) }, g.samples.map((s: any) => s.chainage)); }

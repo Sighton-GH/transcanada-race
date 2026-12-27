@@ -16,20 +16,44 @@ function shared(a:readonly P2[],b:readonly P2[]):number{
  * whatever the depth buffer.
  */
 export function fightingFaces(faces:Iterable<Face>,{nearM,leastM2,cellM}:{nearM:number;leastM2:number;cellM:number}):Fight[]{
- interface Seen {face:Face;n:number[];flat:P2[]}
+ interface Seen {
+  face:Face; n:number[]; flat:P2[]; last:number;
+  minX:number; maxX:number; minY:number; maxY:number;
+ }
  const cells=new Map<string,Seen[]>(),out:Fight[]=[];
+ let serial=0;
  for(const face of faces){
-  const a=face.corners[0]!,b=face.corners[1]!,c=face.corners[2]!,u=b.map((x,k)=>x-a[k]!),v=c.map((x,k)=>x-a[k]!);
-  let n=[u[1]!*v[2]!-u[2]!*v[1]!,u[2]!*v[0]!-u[0]!*v[2]!,u[0]!*v[1]!-u[1]!*v[0]!];const length=Math.hypot(...n);if(length<1e-7)continue;n=n.map(x=>x/length);
-  const drop=[0,1,2].reduce((s,k)=>Math.abs(n[k]!)>Math.abs(n[s]!)?k:s,0),flat=face.corners.map(p=>p.filter((_,k)=>k!==drop) as unknown as P2),own:Seen={face,n,flat},compared=new Set<Seen>();
-  const low=(k:0|1)=>Math.floor(Math.min(...flat.map(p=>p[k]))/cellM),high=(k:0|1)=>Math.floor(Math.max(...flat.map(p=>p[k]))/cellM);
-  for(let x=low(0);x<=high(0);x++)for(let y=low(1);y<=high(1);y++){
+  const a=face.corners[0]!,b=face.corners[1]!,c=face.corners[2]!;
+  const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=c[2]-a[2];
+  const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,length=Math.hypot(nx,ny,nz);
+  // length is twice the area. Even as the second triangle in a comparison,
+  // its projected area is at most length/2. Undoing the dominant-axis
+  // projection multiplies that by at most sqrt(3), strictly less than 2.
+  if(length<1e-7||length<leastM2)continue;
+  const n=[nx/length,ny/length,nz/length];
+  let drop=0;
+  if(Math.abs(n[1]!)>Math.abs(n[drop]!))drop=1;
+  if(Math.abs(n[2]!)>Math.abs(n[drop]!))drop=2;
+  const i=drop===0?1:0,j=drop===2?1:2;
+  const flat:P2[]=[[a[i],a[j]],[b[i],b[j]],[c[i],c[j]]];
+  const minX=Math.min(a[i],b[i],c[i]),maxX=Math.max(a[i],b[i],c[i]);
+  const minY=Math.min(a[j],b[j],c[j]),maxY=Math.max(a[j],b[j],c[j]);
+  const own:Seen={face,n,flat,minX,maxX,minY,maxY,last:0};
+  const x1=Math.floor(maxX/cellM),y0=Math.floor(minY/cellM),y1=Math.floor(maxY/cellM);
+  serial++;
+  for(let x=Math.floor(minX/cellM);x<=x1;x++)for(let y=y0;y<=y1;y++){
    const key=`${drop}:${x}:${y}`,list=cells.get(key);if(!list){cells.set(key,[own]);continue;}
    for(const other of list){
-    if(other.face.look===face.look||compared.has(other))continue;compared.add(other);
-    const turn=other.n.reduce((t,k,i)=>t+k*n[i]!,0);if(!(turn>.999||turn<-.999&&(face.bothSides||other.face.bothSides)))continue;
-    if(face.corners.some(p=>Math.abs(p.reduce((d,k,i)=>d+(k-other.face.corners[0]![i]!)*other.n[i]!,0))>nearM))continue;
-    const areaM2=shared(flat,other.flat)/Math.abs(n[drop]!);if(areaM2>leastM2)out.push({areaM2,names:[other.face.name,face.name],at:face.corners[0]!});
+    // A pair can occupy many cells. Compare it once, in encounter order.
+    if(other.last===serial||other.face.look===face.look)continue;
+    other.last=serial;
+    if(maxX<other.minX||minX>other.maxX||maxY<other.minY||minY>other.maxY)continue;
+    const m=other.n,turn=m[0]!*n[0]!+m[1]!*n[1]!+m[2]!*n[2]!;
+    if(!(turn>.999||turn<-.999&&(face.bothSides||other.face.bothSides)))continue;
+    const origin=other.face.corners[0]!;
+    if(face.corners.some(p=>Math.abs((p[0]-origin[0])*m[0]!+(p[1]-origin[1])*m[1]!+(p[2]-origin[2])*m[2]!)>nearM))continue;
+    const areaM2=shared(flat,other.flat)/Math.abs(n[drop]!);
+    if(areaM2>leastM2)out.push({areaM2,names:[other.face.name,face.name],at:a});
    }
    list.push(own);
   }

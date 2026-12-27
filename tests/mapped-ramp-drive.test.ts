@@ -32,15 +32,37 @@ function pilotSections(race: RaceWorld): PilotSection[] {
     grading: { waterLevelLocal: section.world.terrain.waterLevelLocal, ground: (x: number, z: number) => section.world.terrain.sampleHeight(x, z) } }));
 }
 
-async function drive(race: RaceWorld, path: readonly P3[], around: number) {
-  const { route, manifest } = race, start = path[0]!, next = path[4]!;
+// A fresh Rapier world drives each link. Release its entire coverage before
+// switching worlds so only the route installer survives between jobs.
+class RampInstaller {
+  private active!: PhysicsWorld;
+  private pilot: WorldStreamingPilot | undefined;
+  async attach(race: RaceWorld, physics: PhysicsWorld) {
+    this.active = physics;
+    if (this.pilot) return this.pilot;
+    const current = () => this.active, { route, manifest } = race;
+    const bridge: Pick<PhysicsWorld, 'addSurface' | 'removeSurface' | 'trees' | 'land'> = {
+      addSurface: (...args) => this.active.addSurface(...args),
+      removeSurface: (...args) => this.active.removeSurface(...args),
+      get trees() { return current().trees; },
+      get land() { return current().land; },
+    };
+    this.pilot = await WorldStreamingPilot.install(route, manifest.route.sha256, manifest.terrain!.sha256, bridge as PhysicsWorld, { useStreamedSurfaces() {}, installStreamedSurface() { return () => {}; } }, new AbortController().signal, undefined, 'handoff', undefined,
+      { waterLevelLocal: race.terrain.waterLevelLocal }, undefined, pilotSections(race));
+    this.pilot.resetCoverage();
+    return this.pilot;
+  }
+  release() { this.pilot?.resetCoverage(); }
+  dispose() { const pilot = this.pilot; this.pilot = undefined; pilot?.dispose(); }
+}
+
+async function drive(installer: RampInstaller, race: RaceWorld, path: readonly P3[], around: number) {
+  const { route } = race, start = path[0]!, next = path[4]!;
   const vehicle = createVehicleState(model, { x: start[0], y: start[1] + model.cogHeightM + .05, z: start[2] });
   vehicle.heading = Math.atan2(next[0] - start[0], next[2] - start[2]);
   const physics = await PhysicsWorld.create(null, null, vehicle);
-  const pilot = await WorldStreamingPilot.install(route, manifest.route.sha256, manifest.terrain!.sha256, physics, { useStreamedSurfaces() {}, installStreamedSurface() { return () => {}; } }, new AbortController().signal, undefined, 'handoff', undefined,
-    { waterLevelLocal: race.terrain.waterLevelLocal }, undefined, pilotSections(race));
-  pilot.resetCoverage();
   try {
+    const pilot = await installer.attach(race, physics);
     let projected = route.project(start[0], start[2], around, 900), at = 0, required = '', worstOff = 0, worstHeight = 0, minWheels = 4, where = '';
     const demanded = () => ({ ...streamingDemand(vehicle, projected, 1, 4), actorSpans: [stoppingCollisionSpan(route, vehicle, projected, 1, 5)] });
     if (!(await pilot.prepareCoverage(demanded())).ready) return 'no road under the start';
@@ -73,7 +95,12 @@ async function drive(race: RaceWorld, path: readonly P3[], around: number) {
     }
     void where;
     return null;
-  } finally { pilot.dispose(); physics.dispose(); }
+  } catch (error) {
+    installer.dispose();
+    throw error;
+  } finally {
+    try { installer.release(); } finally { physics.dispose(); }
+  }
 }
 
 it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leaving the pavement', { timeout: 4 * 3600_000 }, async () => {
@@ -93,12 +120,15 @@ it('G03/G19/G22 drives mapped ramps and crossroads of the race road without leav
     else for (const at of SAMPLE) if (at >= section.startM && at < section.endM) for (const link of linkPlans(route, at - section.offsetM - 50, at - section.offsetM + 50).flatMap(p => p.links)) add(link);
   }
   const failures: string[] = [];
-  for (const job of jobs) {
-    let problem: string | null;
-    try { problem = await drive(race, job.path, job.around); } catch (error) { problem = (error as Error).message.split('\n')[0]!; }
-    if (problem) failures.push(`${job.name}: ${problem}`);
-    if (out) { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, JSON.stringify({ range: whole ? range : 'sample', links: jobs.length, driven: jobs.indexOf(job) + 1, failures }, null, 1)); }
-  }
+  const installer = new RampInstaller();
+  try {
+    for (const job of jobs) {
+      let problem: string | null;
+      try { problem = await drive(installer, race, job.path, job.around); } catch (error) { problem = (error as Error).message.split('\n')[0]!; }
+      if (problem) failures.push(`${job.name}: ${problem}`);
+      if (out) { mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, JSON.stringify({ range: whole ? range : 'sample', links: jobs.length, driven: jobs.indexOf(job) + 1, failures }, null, 1)); }
+    }
+  } finally { installer.dispose(); }
   expect(jobs.length).toBeGreaterThan(0);
   expect(failures).toEqual([]);
 });
