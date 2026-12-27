@@ -222,7 +222,10 @@ export class PhysicsWorld {
   }
   private walls=new Map<Collider,WallPiece>();
   private joined?:Collider;
-  private joinWalls(){
+  private wallsDirty=false;
+  private joinWalls(){this.wallsDirty=true;}
+  private flushWalls(){
+    this.wallsDirty=false;
     const field=this.walls;
     const mesh=weldWalls((function*(){for(const [base,piece] of field)if(base.isEnabled())yield piece;})(),this.origin);
     const next=mesh.faces.length?this.world.createCollider(RAPIER.ColliderDesc.trimesh(mesh.points,mesh.faces,
@@ -623,7 +626,7 @@ export class PhysicsWorld {
     const x = at.x + this.origin.x, y = at.y + this.origin.y, z = at.z + this.origin.z, near: Collider[] = [];
     // Half a metre of margin: the collider's own coordinates are 32-bit.
     const reach = reachM + .5;
-    for (const [collider, e] of this.extents) if (x > e.minX - reach && x < e.maxX + reach && z > e.minZ - reach && z < e.maxZ + reach && y > e.lowest - reach && y < e.top + reach) near.push(collider);
+    for (const [collider, e] of this.extents) if (collider.collisionGroups()!==0 && x > e.minX - reach && x < e.maxX + reach && z > e.minZ - reach && z < e.maxZ + reach && y > e.lowest - reach && y < e.top + reach) near.push(collider);
     return near;
   }
 
@@ -676,6 +679,7 @@ export class PhysicsWorld {
   step(input: VehicleInput, environment: VehicleEnvironment = {}, dt = VEHICLE_FIXED_DT, inTunnel = false): VehicleTelemetry {
     this.assertLive();
     if (Math.abs(dt - VEHICLE_FIXED_DT) > 1e-10) throw new Error('PhysicsWorld requires a fixed 120 Hz step');
+    if(this.wallsDirty)this.flushWalls();
     const at = this.body.translation();
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     this.trees.updateAgentPosts(this.agents.values());
@@ -828,7 +832,7 @@ export class PhysicsWorld {
     }
     if (agent) {
       agent.groundStep++;
-      if (paved === 4 !== !!agent.onRoad) { agent.onRoad = paved === 4; for (const collider of agent.colliders) collider.setCollisionGroups(agent.onRoad ? ON_ROAD_GROUPS : CAR_GROUPS); }
+      if (paved === 4 !== !!agent.onRoad) { agent.onRoad = paved === 4; for (const collider of agent.colliders) collider.setCollisionGroups(agent.onRoad&&trials.contact!=='b' ? ON_ROAD_GROUPS : CAR_GROUPS); }
     } else this.onDeck = onDeck;
     const telemetry = stepVehicle(state, input, {
       ...environment, gradeRad: Math.asin(Math.max(-1, Math.min(1, dot(forward, this.gravityUp)))), integrateMotion: false, wheelContacts,
@@ -1052,7 +1056,7 @@ export class PhysicsWorld {
     this.buildingCleanup.clear();clearWalls();
     if (this.disposed) return;
     this.events.free(); this.trees.dispose(); this.land.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
-    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.walls.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
+    this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.walls.clear();this.debris.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
 }
