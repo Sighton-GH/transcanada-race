@@ -9,6 +9,7 @@ import { crossSection } from '../src/world/carriageway';
 import { LocalFrame, geodesicDistance } from '../src/world/geodesy';
 import { ROAD_SURFACE_RISE_M } from '../src/world/road-surface';
 import { WorldRoute, type RouteCoordinate } from '../src/world/route';
+import { raceWorld } from './support/ground-tiles';
 import { createVehicleState, getVehicleDefinition, VEHICLES, VEHICLE_FIXED_DT as dt } from '../src/vehicles';
 
 // G06 Physics, G08 Controls, G09 Opponents: watch mode's flat-out driver. Synthetic roads are test geometry only.
@@ -75,6 +76,14 @@ describe('flat-out line over the paved width', () => {
     const def = getVehicleDefinition('atlas-v16'), line = new FlatOutLine(road({ bare: true, turn: s => .002 * Math.sin(s / 200) }), def);
     for (let s = 50; s < 4900; s += 7) expect(Math.abs(line.offsetAt(s)) + def.widthM / 2).toBeLessThan(4.6);
   });
+  it('has a line over the whole route, also where a divided stretch has one lane each way', async () => {
+    const { route } = await raceWorld(), def = getVehicleDefinition('atlas-v16'), one: number[] = [], bad: number[] = [];
+    for (let s = 0; s < route.length; s += 8) if (!route.undividedAt(s) && crossSection(route.sample(s).width).lanes === 1) one.push(s);
+    expect(one.length).toBeGreaterThan(100);
+    // One such stretch spoils the line of the two kilometres before it, and the throttle with it.
+    for (const s of one.filter((m, i) => !i || m - one[i - 1]! > 100)) { const line = new FlatOutLine(route, def); for (let m = s - 1600; m < s + 400; m += 40) if (!Number.isFinite(line.offsetAt(m))) bad.push(m); }
+    expect(bad).toEqual([]);
+  }, 60_000);
   it('turns less than the road does', () => {
     const route = road({ turn: s => s > 1500 && s <= 1600 ? .004 : 0 }), line = new FlatOutLine(route, getVehicleDefinition('northstar-rs'));
     let sharpest = 0;
