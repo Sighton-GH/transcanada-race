@@ -9,6 +9,9 @@ const steel: Rgb = [74, 81, 84],
   cream: Rgb = [210, 207, 192];
 /** Accessories only. Access lanes and their contact surface belong to the mapped roads.
  * Fit the furniture to the lot, never move the lot relative to a sign or highway. */
+export const stripHalfWidth = (id: number) =>
+  id === 1318053109 || id === 661378865 ? 4 : id === 1591453340 || id === 262313439 ? 2.1 : 2.5;
+
 export function roadsideStops(
   route: Pick<WorldRoute, 'frame'>,
   input: Pick<ThingsInput, 'anchor' | 'bounds' | 'use' | 'sampler' | 'built' | 'beyondVerge' | 'clearing'>,
@@ -27,7 +30,7 @@ export function roadsideStops(
     if (!ring.some((p) => sampler.sampleHeight(p.x - anchor.x, p.z - anchor.z) !== undefined)) continue;
     const height = (x: number, z: number) => sampler.sampleHeight(x - anchor.x, z - anchor.z);
     const lane = LANES[site.way]?.map(point) ?? [];
-    const half = site.kind === 'scale' ? 2.1 : 4;
+    const half = stripHalfWidth(site.way);
     // Drape the mapped service strip on the existing physical ground, leaving the
     // highway mesh and collision unchanged. Subdivide where ground height varies.
     const runs = lane.slice(1).map((q, i) => {
@@ -58,8 +61,22 @@ export function roadsideStops(
           b = edge((k + 1) / n, -half),
           c = edge((k + 1) / n, half),
           d = edge(k / n, half);
-        if (a && b && c && d && Math.abs(a[1] - b[1]) < 0.5 && Math.abs(a[1] - d[1]) < 0.6)
-          out.face([a, b, c, d], site.kind === 'scale' ? [88, 88, 89] : [140, 128, 107]);
+        if (a && b && c && d && Math.abs(a[1] - b[1]) < 0.5 && Math.abs(a[1] - d[1]) < 0.6) {
+          // The metal deck centres on OSM weighbridge node 2679826794.
+          const deck = site.way === 262313439 && Math.hypot(a[0] + anchor.x - lane[8]!.x, a[2] + anchor.z - lane[8]!.z) < 9;
+          out.face([a, b, c, d], deck ? [156, 161, 159] : half < 4 ? [88, 88, 89] : [140, 128, 107]);
+          if (deck)
+            for (const [one, two] of [
+              [a, b],
+              [c, d],
+            ] as const)
+              out.line(
+                { x: one[0], y: one[1] + 0.035, z: one[2] },
+                { x: two[0], y: two[1] + 0.035, z: two[2] },
+                0.064,
+                [242, 186, 60],
+              );
+        }
       }
       return (x: number, z: number) => {
         const t = Math.max(0, Math.min(1, ((x - p.x) * dx + (z - p.z) * dz) / (len * len)));
@@ -153,7 +170,7 @@ export function roadsideStops(
               return true;
             }
     }
-    if (site.kind === 'rest' || site.kind === 'scale') {
+    if ((site.kind === 'rest' && site.way !== 392877755) || site.kind === 'scale') {
       const scale = site.kind === 'scale',
         len = scale ? 8 : 4;
       fit(len + 1, 5, (box) => {
@@ -173,7 +190,7 @@ export function roadsideStops(
         }
       });
     }
-    if (site.kind !== 'view') {
+    if (site.kind !== 'view' && site.way !== 262313439) {
       const twin = site.kind === 'check' || site.way % 3 === 0;
       if (!twin || !fit(26, 3.6, (box, axle) => truck(box, axle, true))) fit(20, 3.6, truck);
     }
@@ -241,10 +258,12 @@ function truck(box: Box, axle: Axle, twin = false) {
 export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']) {
   const strips: ((x: number, z: number) => boolean)[] = [];
   for (const [id, points] of Object.entries(LANES)) {
-    const local = points.map(([lat, lon, height]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! }));
-    const start = local[0]!;
+    const first = points[0]!;
+    const start = route.frame.toLocal({ lat: first[0]!, lon: first[1]!, height: first[2]! });
     if (start.x < bounds.x0 || start.x > bounds.x1 || start.z < bounds.z0 || start.z > bounds.z1) continue;
-    const half = id === '1591453340' ? 2.1 : 4;
+    const local = points.map(([lat, lon, height]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! }));
+
+    const half = stripHalfWidth(Number(id));
     for (let i = 1; i < local.length; i++) {
       const p = local[i - 1]!,
         q = local[i]!,

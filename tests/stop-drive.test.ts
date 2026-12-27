@@ -1,3 +1,4 @@
+import { stripHalfWidth } from '../src/world/land-stops';
 import { expect, it } from 'vitest';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { WorldStreamingPilot } from '../src/app/world-streaming-pilot';
@@ -65,7 +66,11 @@ it.each(Object.entries(LANES))(
       let at = 0,
         stopped = 0,
         worst = 0;
-      for (let tick = 0; tick < 120 * 95 && at < path.length - 5; tick++) {
+      for (
+        let tick = 0;
+        tick < 120 * (id === '1591453340' || id === '1318053109' ? 95 : path.length / 3 + 30) && at < path.length - 5;
+        tick++
+      ) {
         const stop = at >= path.length * 0.43 && stopped < 120;
         physics.step(stop ? { throttle: 0, brake: 1, steer: 0 } : pursue(vehicle, path, at, 5), { grip: 1, gradeRad: 0 });
         if (stop && Math.abs(vehicle.speedMps) < 0.25) stopped++;
@@ -76,7 +81,7 @@ it.each(Object.entries(LANES))(
       expect(at, summary).toBeGreaterThanOrEqual(path.length - 5);
       expect(stopped, summary).toBe(120);
       expect(physics.impactCount, summary).toBe(0);
-      expect(worst, summary).toBeLessThan(id === '1591453340' ? 2.1 : 4);
+      expect(worst, summary).toBeLessThan(stripHalfWidth(Number(id)));
     } finally {
       pilot.dispose();
       physics.dispose();
