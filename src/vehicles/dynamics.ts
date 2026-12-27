@@ -193,7 +193,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   for (let index = 0; index < WHEEL_IDS.length; index++) state.wheels[WHEEL_IDS[index]!].normalLoadN = normalLoads[index] ?? 0;
   // Keep vertical support independent of friction. Split the axle force by
   // available traction so a split surface gives Rapier a real yaw moment.
-  const capacity = normalLoads.map((load, i) => load * clamp(finite(environment.wheelContacts?.[WHEEL_IDS[i]!]?.gripScale, 1), .1, 1));
+  const capacity = axialLoads; // Support loads have already been copied to normalLoads.
+  for (let i = 0; i < WHEEL_IDS.length; i++) {
+    const grip = environment.wheelContacts?.[WHEEL_IDS[i]!]?.gripScale;
+    capacity[i] = normalLoads[i]! * (grip === 1 || grip === undefined ? 1 : clamp(finite(grip, 1), .1, 1));
+  }
   const frontLoad = (capacity[0] ?? 0) + (capacity[1] ?? 0);
   const rearLoad = (capacity[2] ?? 0) + (capacity[3] ?? 0);
   const totalLoad = frontLoad + rearLoad;

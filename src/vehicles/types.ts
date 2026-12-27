@@ -240,6 +240,7 @@ export interface WheelContact {
   grip?: number;
 }
 export interface VehicleEnvironment {
+  roadEdge?: { x:number; z:number; half:number; sin:number; cos:number; at:number };
   precipitation?: {kind:string; intensity:number; wetness:number};
   /** Share (0 to 1) of the extra grip, downforce and spring rate that only the autopilot gets (autodrive-help.ts). */
   autodriveHelp?: number;

@@ -27,3 +27,17 @@ it('keeps the flooding timer through the first bob but allows driving through sh
     } finally { world.dispose(); }
   }
 });
+
+it('recovers a submerged physical agent without arming the player recovery',async()=>{
+  const def=VEHICLES[0]!;
+  const player=createVehicleState(def,{x:0,y:def.cogHeightM,z:-15});
+  const world=await PhysicsWorld.create(null,flat(-50,0),player);
+  try {
+    world.addAgent('river-traffic',createVehicleState(def,{x:0,y:def.cogHeightM,z:15}));
+    world.water.add(flat(0,1.5),{x:0,y:0,z:0});
+    for(let i=0;i<625;i++)world.step({throttle:0,brake:1,steer:0});
+    expect(world.getAgent('river-traffic')?.sunk).toBe(true);
+    expect(world.sunk).toBe(false);
+    expect(world.splash).toBeNull();
+  }finally{world.dispose();}
+});

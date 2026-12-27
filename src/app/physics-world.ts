@@ -1,3 +1,4 @@
+import { patchGrip } from '../vehicles/contact-patch';
 import { immersion, WaterSheets } from './water-contact';
 import {hitByTree} from './tree-landing';
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
@@ -102,10 +103,12 @@ function warmRapierSolver(): void {
 }
 
 export interface VehicleAgentHandle {
+  readonly sunk?: boolean;
   readonly state: VehicleState;
   readonly body: RigidBody;
 }
 interface AgentRecord extends VehicleAgentHandle {
+  immersionS?: number;
   colliders: Collider[];
   input: VehicleInput;
   environment: VehicleEnvironment;
@@ -403,7 +406,7 @@ export class PhysicsWorld {
     return { state: actor.state, body: actor.body };
   }
   getAgent(id: string): VehicleAgentHandle | undefined {
-    const actor = this.agents.get(id); return actor ? { state: actor.state, body: actor.body } : undefined;
+    const actor = this.agents.get(id); return actor ? { state: actor.state, body: actor.body, sunk: (actor.immersionS ?? 0) >= 5 } : undefined;
   }
   setAgentInput(id: string, input: VehicleInput, environment: VehicleEnvironment = {}): void {
     const actor = this.agents.get(id); if (!actor) throw new Error(`Unknown physical agent: ${id}`);
@@ -633,15 +636,27 @@ export class PhysicsWorld {
       }
       if (hit) hit.normal = normalized(hit.normal);
       if (hit && dot(hit.normal, up) > 0.2) {
-        const compression = Math.max(0, Math.min(def.suspensionTravelM, reach - hit.timeOfImpact));
+        let compression = Math.max(0, Math.min(def.suspensionTravelM, reach - hit.timeOfImpact));
         const point = add(mountWorld, scale(up, -hit.timeOfImpact));
         const wheelVelocity = add(velocity, cross(spin, sub(mountWorld, p)));
         const groundBody = hit.collider.parent();
         const groundVelocity = groundBody ? groundBody.velocityAtPoint(point) : { x: 0, y: 0, z: 0 };
-        wheelContacts[id] = { grounded: true, gripScale: this.shoulders.has(hit.collider) ? .68 : this.terrainTops.has(hit.collider) ? .54 : 1, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
+        const ground = this.terrainTops.has(hit.collider);
+        const shoulder = !ground && this.shoulders.has(hit.collider);
+        const edge = environment.roadEdge, x = point.x+this.origin.x, z = point.z+this.origin.z;
+        const strip = !!edge && Math.abs(Math.abs((x-edge.x)*edge.cos-(z-edge.z)*edge.sin)-edge.half+.2)<.16;
+        const speed = Math.abs(localVelocity.z);
+        const wet = environment.precipitation?.kind === 'rain' && !tunnel ? environment.precipitation.wetness : 0;
+        const gripScale = patchGrip(ground,shoulder,strip,wet,speed,x,z);
+        if (speed > 1 && (strip || shoulder || ground)) {
+          const bump = strip && edge ? .005*Math.cos(8*((z-edge.z)*edge.cos+(x-edge.x)*edge.sin+edge.at))
+            : (ground?.008:.004)*Math.sin(2.3*x+1.1*z)*Math.cos(.83*x-2*z);
+          compression = Math.max(0,Math.min(def.suspensionTravelM,compression+bump*Math.min(1,speed/6)));
+        }
+        wheelContacts[id] = { grounded: true, gripScale, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
           compressionVelocityMps: suspensionCompressionVelocity(up, hit.normal, hit.timeOfImpact, wheelVelocity, groundVelocity, spin) };
 
-        hits.set(id, { point, normal: hit.normal }); onDeck ||= !this.terrainTops.has(hit.collider); if (this.surfaces.has(hit.collider) && !this.terrainTops.has(hit.collider)) paved++;
+        hits.set(id, { point, normal: hit.normal }); onDeck ||= !ground; if (agent && !ground && this.surfaces.has(hit.collider)) paved++;
       } else wheelContacts[id] = { grounded: false, compressionM: 0, compressionVelocityMps: 0 };
     }
     if (agent) {
@@ -654,16 +669,34 @@ export class PhysicsWorld {
     }, dt);
     body.resetForces(true); body.resetTorques(true);
     let lateralYawTorque = 0, total = add(scale(forward, -telemetry.dragForceN), scale(up, -telemetry.downforceN)), moment = { x: 0, y: 0, z: 0 };
-    if (!agent) {
+    if (!agent || !onDeck || agent.immersionS) {
       const point = { ...state.position, y: state.position.y - def.cogHeightM };
-      const depth = onDeck || tunnel ? 0 : this.water.depth(point);
-      this.submerged = depth > (this.submerged ? .18 : .65) ? this.submerged + dt : 0;
+      let depth = onDeck || tunnel ? 0 : this.water.depth(point);
+      if (!onDeck && !tunnel && depth < .18) {
+        for (const hit of hits.values()) {
+          const wheel = this.water.depth(add(hit.point,this.origin));
+          // A deep plunge starts when the chassis enters, not at the leading tyre.
+          if (wheel < .65) depth = Math.max(depth,Math.min(.17,wheel));
+        }
+      }
+      const elapsed = agent ? agent.immersionS ?? 0 : this.submerged;
+      const immersed = depth > (elapsed ? .18 : .65) ? elapsed + dt : 0;
       const speed = Math.hypot(velocity.x, velocity.z);
-      this.splash = depth > 0 && !this.wet && speed > 1 ? { position: point, depthM: depth, speedMps: speed } : null;
-      this.wet = depth > 0;
+      if (agent) agent.immersionS = immersed;
+      else {
+        this.submerged = immersed;
+        this.splash = depth > 0 && !this.wet && speed > 1 ? { position: point, depthM: depth, speedMps: speed } : null;
+        this.wet = depth > 0;
+      }
       if (depth > 0) {
-        const { drag, buoyancy } = immersion(depth, speed, this.submerged);
-        total = add(total, scale(velocity, -def.massKg * drag));
+        const { drag, buoyancy } = immersion(depth, speed, immersed);
+        const relative = {x:velocity.x-this.water.vx,y:velocity.y,z:velocity.z-this.water.vz};
+        total = add(total, scale(relative, -def.massKg * drag));
+        // Centre of buoyancy is aft of the CG on nose-heavy cars.
+        if (immersed > 0) {
+          const arm = (def.frontWeightFraction-.5)*def.wheelbaseM;
+          moment = scale(cross(up,forward),def.massKg*(arm*GRAVITY*buoyancy-localAngular.x*.93));
+        }
         total = add(total, scale(this.gravityUp, def.massKg * GRAVITY * buoyancy));
       }
     }
