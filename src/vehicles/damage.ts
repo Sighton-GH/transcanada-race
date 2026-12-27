@@ -9,6 +9,7 @@ export function createDamageState(): DamageState {
     suspension: 0, wheels: { frontLeft: 0, frontRight: 0, rearLeft: 0, rearRight: 0 } };
 }
 export interface CollisionEvent {
+  increment?:number;
   /** Magnitude of chassis velocity change attributable to the collision, not total travel speed. */
   deltaVMps: number;
   side: 'front' | 'rear' | 'left' | 'right' | 'bottom';
@@ -26,11 +27,11 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): Tota
   state.cruiseActive = false; state.cruiseIntegral = 0;
   cancelService(state, 'Service interrupted by collision');
   // Bumps below about 10 km/h of velocity change leave no structural mark.
-  const severity = Math.min(1, Math.max(0, event.deltaVMps - 2.8) ** 2 / 900);
+  const severity = event.increment ?? Math.min(1, Math.max(0, event.deltaVMps - 2.8) ** 2 / 900);
   if (severity <= 0 && !event.rollOver) return null;
   const d = state.damage;
   // A single durability pool pays for each hit, including rolls that do not stop the car.
-  const impact = Math.max(0, event.deltaVMps - 2.8) ** 2 / 2600;
+  const impact = event.increment!==undefined?event.increment*.42:Math.max(0, event.deltaVMps - 2.8) ** 2 / 2600;
   const roll = event.rollOver ? .06 + Math.min(.34, Math.max(0,event.rollOverSpeedMps ?? 0) / 150) : 0;
   d.loss = Math.min(1, damageScore(d) + impact + roll);
   const add = (key: Exclude<keyof DamageState, 'wheels' | 'loss'>, amount: number) => { d[key] = Math.min(1, d[key] + amount); };

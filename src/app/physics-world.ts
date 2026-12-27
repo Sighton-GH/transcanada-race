@@ -1,3 +1,5 @@
+import {ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
+import {trials} from '../trials/pack-2';
 import {isRig,segments} from '../vehicles/traffic-rigs';
 import { patchGrip } from '../vehicles/contact-patch';
 import { immersion, WaterSheets } from './water-contact';
@@ -194,6 +196,7 @@ export class PhysicsWorld {
   private readonly extents = new Map<Collider, SurfaceExtent>();
   private lowest: number | null | undefined;
   private events: RAPIER.EventQueue;
+  private loads=new Map<string,ContactLoad>();
   private lastContactAt = new Map<string, number>();
   private agents = new Map<string, AgentRecord>();
   /** Changes whenever a vehicle gains or loses its body. */
@@ -359,7 +362,7 @@ export class PhysicsWorld {
     this.releaseVehicle();
     const actor = this.createActor(state, true);
     this.state = state; this.playerBody = actor.body; this.bodyRevision++; this.chassisColliders = actor.colliders;
-    this.submerged = 0; this.wet = false; this.splash = null; this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
+    this.submerged = 0; this.wet = false; this.splash = null; this.loads.clear(); this.lastContactAt.clear(); this.lastImpact = null; this.rolledOverS = 0; this.playerRoll.reset(); this.playerRolledOver = false; this.queryNeedsRefresh = true; this.peakImpactDeltaVMps = 0;
     this.events.clear(); this.world.propagateModifiedBodyPositionsToColliders();
   }
 
@@ -375,8 +378,8 @@ export class PhysicsWorld {
     const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(p.x, p.y, p.z)
       .setRotation(q).setCcdEnabled(true).setCanSleep(false).setLinearDamping(0).setAngularDamping(0.12)
       .setAdditionalMassProperties(def.massKg, { x: 0, y: 0, z: 0 }, inertia, { x: 0, y: 0, z: 0, w: 1 }));
-    const listen = (shape: RAPIER.ColliderDesc, friction = .35) => this.world.createCollider(shape.setMass(0).setFriction(friction).setRestitution(0.05)
-      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.massKg * 20), body);
+    const listen = (shape: RAPIER.ColliderDesc, friction = .35) => this.world.createCollider((trials.contact==='a'?shape.setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min):shape).setMass(0).setFriction(trials.contact==='a'?.04:friction).setRestitution(0.05)
+      .setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS | RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS).setContactForceEventThreshold(def.massKg * (trials.damage==="now"?20:3)), body);
     // The ground is touched with two long runners, as low, as wide and as long as the body. The corners of a box dug into every
     // seam and edge of the ground that they met, and the car stopped dead; a round one slides over them and up. The other cars keep to the road and to the box, which costs the solver a third less.
     // The rounded floor slides on earth. Giving it the body box friction
@@ -782,7 +785,8 @@ export class PhysicsWorld {
         const before = this.preStepVelocity.get(actor.body.handle), after = actor.body.linvel();
         const chassisChange = before ? Math.hypot(after.x - before.x, after.y - before.y, after.z - before.z) : Infinity;
         const deltaV = Math.min(event.totalForceMagnitude() * dt / getVehicleDefinition(actor.state.definitionId).massKg, chassisChange);
-        if (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2) continue;
+        const custom=trials.damage!=='now'||trials.contact!=='now';
+        if (!custom && (deltaV < 1.5 || actor.state.elapsedS - (this.lastContactAt.get(key) ?? -Infinity) < 0.2)) continue;
         const localForce = rotate(inverse(actor.body.rotation()), scale(event.totalForce(), sign));
         const side: CollisionEvent['side'] = Math.abs(localForce.y) > Math.max(Math.abs(localForce.x), Math.abs(localForce.z)) ? 'bottom' : Math.abs(localForce.x) > Math.abs(localForce.z) ? (localForce.x > 0 ? 'left' : 'right') : (localForce.z < 0 ? 'front' : 'rear');
         // Ground contact: the chassis touching the road, shoulder, verge or an embankment while
@@ -791,7 +795,43 @@ export class PhysicsWorld {
         const touched = this.world.getCollider(other), ground = this.surfaces.has(touched) || [...this.steep.values()].includes(touched);
         const worldForce = scale(event.totalForce(), sign), magnitude = Math.max(1e-6, length(worldForce));
         if (ground && worldForce.y / magnitude > .55 && deltaV < 12) continue;
-        const totalled = applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
+        let pendingCause:ReturnType<typeof applyCollision>=null;
+        let report=deltaV,increment:number|undefined;
+        if(custom && before && !ground){
+          const target=owners.get(other), v=target && this.preStepVelocity.get(target.body.handle);
+          const relative=v?sub(before,v):before;
+          let axis=scale(worldForce,1/magnitude), depth=0, point=actor.body.translation();
+          const shell=this.world.getCollider(handle);
+          this.world.contactPair(shell,touched,m=>{
+            if(m.numSolverContacts()){
+              const n=m.normal();
+              axis=dot(n,worldForce)<0?scale(n,-1):n;
+              depth=Math.max(0,-m.solverContactDist(0));
+              point=m.solverContactPoint(0);
+            }
+          });
+          const normal=Math.max(0,-dot(relative,axis)),slide=Math.sqrt(Math.max(0,dot(relative,relative)-normal*normal));
+          const material=Math.min(1.4,.65+touched.friction());
+          if(trials.contact==='a')shell.setFriction(material*(.025+.25*incidence(normal,slide)));
+          if(trials.contact==='c'&&depth>0){
+            const closing=-dot(sub(actor.body.velocityAtPoint(point),touched.parent()?.velocityAtPoint(point)??{x:0,y:0,z:0}),axis);
+            const push=crushImpulse(depth,closing,actor.body.mass(),dt);
+            if(push>0&&!target)actor.body.applyImpulseAtPoint(scale(axis,push),point,true);
+          }
+          if(trials.damage!=='now'){
+            let load=this.loads.get(key);
+            if(!load)this.loads.set(key,load=new ContactLoad());
+            increment=load.add(this.state.elapsedS,deltaV,normal,slide,material,trials.damage==='b');
+            report=load.sum;
+            if(!increment)continue;
+            const cause=applyCollision(actor.state,{deltaVMps:report,side,increment});
+            if(!cause&&report-load.lastReport<1.5)continue;
+            load.lastReport=report;
+            if(cause) pendingCause=cause;
+          }
+        }
+        if(increment===undefined&&custom&&(deltaV<1.5||actor.state.elapsedS-(this.lastContactAt.get(key)??-Infinity)<.2))continue;
+        const totalled = increment!==undefined?pendingCause:applyCollision(actor.state, { deltaVMps: ground ? Math.max(0, deltaV - 2.5) : deltaV, side });
         this.lastContactAt.set(key, actor.state.elapsedS);
         if (actor.id === 'player') {
           const trunk = this.trees.trunkOf(other) ?? this.land.treeOf(other);
@@ -799,12 +839,13 @@ export class PhysicsWorld {
           const counterpart = owners.get(other);
           const incoming = counterpart ? this.preStepVelocity.get(counterpart.body.handle) : undefined;
           const atFault = !!before && side !== 'bottom' && droveIntoContact(before, incoming, worldForce);
-          this.lastImpact = { atFault, deltaVMps: deltaV, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
+          this.lastImpact = { atFault, deltaVMps: report, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: owners.get(other)?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
           if (trunk) { this.treeImpactCount++; this.lastImpact.tree = { x: trunk.x, y: trunk.y, z: trunk.z, speciesIndex: trunk.speciesIndex }; }
         }
       }
     });
     this.events.drainCollisionEvents(() => { /* drained every step; damage uses actual contact impulses */ });
+    for(const [key,load] of this.loads)if(this.state.elapsedS-load.time>.1)this.loads.delete(key);
     for (const [key, time] of this.lastContactAt) if (this.state.elapsedS - time > 2) this.lastContactAt.delete(key);
   }
 
