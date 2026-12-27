@@ -1,3 +1,5 @@
+import {poseRig} from './road-rigs';
+import {isRig} from '../vehicles/traffic-rigs';
 import {bindDriver} from './driver-motion';
 import {RIVAL_MARKS} from './rival-gear';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
@@ -85,7 +87,7 @@ function template(scene:Scene,def:VehicleDefinition,level:number,model:number):A
  const road=isRoadVehicle(def),rig=road?createRoadVehicleVisual(scene,def,model,level):createCarVisual(scene,def,false,level),nodes:TransformNode[]=[];
  // Far road meshes address the same wheel indices as their detailed peers.
  for(const wheel of rig.wheels)nodes.push(wheel.steer,wheel.spin);
- if(def.bodyStyle==='motorcycle')nodes.unshift(...rig.carriers??[]);
+ if(def.bodyStyle==='motorcycle'||isRig(def.id))nodes.unshift(...rig.carriers??[]);
  else nodes.push(...rig.carriers??[]);
  const glass=rig.meshes.find(mesh=>mesh.material!.needAlphaBlending()),body=rig.meshes.find(mesh=>mesh.name==='sculpted-body'),solid=rig.meshes.filter(mesh=>mesh!==glass);
  let dark:PBRMaterial|null=null;const plain=road&&glass?createRoadVehicleVisual(scene,def,model,0):null;
@@ -110,7 +112,7 @@ export function gatherAircraft(id:string,root:TransformNode,meshes:readonly Mesh
 
 /** Builds the shapes of every ordinary vehicle ahead of time, one after another with a pause between, so that none is built on the frame it first appears in. */
 export async function prepareActors(scene:Scene,defs:readonly VehicleDefinition[],level:number):Promise<void>{
- for(const def of defs)for(let model=0;model<(def.bodyStyle==='motorcycle'?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
+ for(const def of defs)for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
 }
 
 /** Frames between two turns of the wheels at each detail level (0 beyond TRIM_PARTS_M, 2 near by). */
@@ -166,7 +168,7 @@ export class CarSkin implements FarSource{
   this.order();
  }
  /** The wheels' vertices are kept round their own hubs, so the box comes from the whole car, with room for steered and bent wheels and its springs. Babylon measures again whenever the draw order or the positions are replaced. */
- private bound():void{const {min,max}=this.shape;this.mesh.setBoundingInfo(new BoundingInfo(min.subtractFromFloats(.25,.2,.15),max.add(new Vector3(.25,.2,.15))));}
+ private bound():void{const {min,max}=this.shape,room=this.nodes[0]?.name.startsWith("rig-section")?1.7:.25;this.mesh.setBoundingInfo(new BoundingInfo(min.subtractFromFloats(room,.2,.15),max.add(new Vector3(room,.2,.15))));}
  private order():void{
   const {indices,plain,far,ends}=skinOrder(this.shape,this.striped,this.crewed);
   this.plain=plain;this.far=far;
@@ -244,6 +246,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  const shape=rivalSkin(template(scene,def,level,isRoadVehicle(def)?model:0),id),root=new TransformNode(def.id+'-rig',scene),nodes:TransformNode[]=[];
  for(const node of shape.nodes){const made=new TransformNode(node.name,scene);made.parent=node.parent?nodes[node.parent-1]!:root;made.position.copyFrom(node.position);nodes.push(made);}
  const poseDriver=bindDriver(nodes);
+ const coupled=isRig(def.id);
  const wheels=shape.wheelNodes.map(({steer,spin,front,as})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front,...(as===undefined?{}:{as})}));
  const skin=new CarSkin(scene,shape,root,nodes,def.id+'-skin'),meshes=[skin.mesh];
  // At Medium the glass of ordinary vehicles is dark and solid: a second draw for each of them is for the levels above.
@@ -270,7 +273,9 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
    if(brake!==brakes){brakes=brake;tailLamps();}
    if(rider){poseMotorcycle(def,nodes[0]!,wheels,state);return;}
+   if(coupled)poseRig(def,nodes,state.steeringAngleRad);
    poseWheels(def,wheels,state);
+   if(coupled)for(const w of wheels)w.steer.position.y+=def.cogHeightM;
    if(!road){
     if(c.wheelColor!==wheelColour){wheelColour=c.wheelColor;skin.colour(alloy,wheelColour);}
     if(c.metallic!==metallic){metallic=c.metallic;shine();}
@@ -282,7 +287,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
    if(looseBumper(zones.front)>0||looseBumper(zones.rear)>0)tearBumpers();
    for(const bumper of bumpers)bumper.pose(zones,shape.frame!);
   },
-  ...(rider?{setLights(lights:CarLights){showTail(lights.tail);skin.glow(skin.column('headlight'),...headlampGlow(.55+.45*lights.beam));}}:{setWeather(weather:CarWeather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
+  ...(rider?{setLights(lights:CarLights){showTail(lights.tail);if(def.id==='traffic-bike'){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));}skin.glow(skin.column('headlight'),...headlampGlow(.55+.45*lights.beam));}}:{setWeather(weather:CarWeather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
    setLights(lights:CarLights){
     beam=lights.beam;headLamps();showTail(lights.tail);
     if(road){skin.glow(skin.column('signal-left'),...signalGlow(lights.left));skin.glow(skin.column('signal'),...signalGlow(lights.right));if(skin.has('marker'))skin.glow(skin.column('marker'),...markerGlow(lights.beam>.5));}

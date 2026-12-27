@@ -156,7 +156,8 @@ export class Coaster {
     const pull = Math.max(0, .5 * 1.225 * def.dragAreaM2 * v * v + def.massKg * (GRAVITY * (.012 + at.grade * this.direction) + this.accelerationMps2)), burnt = Math.min(state.fuelL, (pull * v / .91 / .32 / 34_000_000 + .00055) * dt);
     state.fuelL -= burnt; state.fuelUsedL += burnt;
     for (const wheel of Object.values(state.wheels)) { wheel.angularSpeedRad = spin; wheel.angleRad = (wheel.angleRad + spin * dt) % (Math.PI * 2); wheel.slipRatio = 0; wheel.slipAngleRad = 0; }
-    state.steeringAngleRad = 0; state.distanceM += v * dt; state.elapsedS += dt;
+    state.steeringAngleRad = def.lengthM > 12 || def.id==='traffic-bike'
+      ? clamp(Math.atan(at.bend * this.direction * def.wheelbaseM),-def.maxSteerRad,def.maxSteerRad) : 0; state.distanceM += v * dt; state.elapsedS += dt;
     return this.progressM;
   }
 }

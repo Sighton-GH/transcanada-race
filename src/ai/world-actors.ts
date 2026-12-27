@@ -31,7 +31,8 @@ import type { PoliceView } from './autopilot-pit';
 export type { HelicopterState } from './helicopter';
 /** A driver giving way to a siren does not move over while a faster car is this many seconds from passing. */
 const PASSING_S=5;
-export type WorldActorModel = 'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
+import { models, type Variant } from '../vehicles/traffic-rigs';
+export type WorldActorModel = Variant | 'sedan' | 'estate' | 'van' | 'truck' | 'police-sedan' | 'police-electric' | 'police-interceptor' | 'police-motorcycle';
 export interface WorldActorHistory {
   timeS: number; id: string; kind: 'spawn' | 'dispatch' | 'withdrawing' | 'disabled' | 'impact' | 'retired' | 'spawn-blocked' | 'aircraft'; detail: string;
 }
@@ -74,7 +75,7 @@ export interface WorldActorOptions {
   visibleRadiusM?: number; spawnRadiusM?: number; retirementRadiusM?: number;
   terrainHeightAt?: (x: number, z: number) => number | undefined;
 }
-const MODEL_IDS: Record<WorldActorModel, string> = { sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric', 'police-interceptor': 'police-interceptor', 'police-motorcycle': 'police-motorcycle' };
+const MODEL_IDS: Record<WorldActorModel, string> = { ...models, sedan: 'traffic-sedan', estate: 'traffic-estate', van: 'traffic-van', truck: 'traffic-truck', 'police-sedan': 'police-sedan', 'police-electric': 'police-electric', 'police-interceptor': 'police-interceptor', 'police-motorcycle': 'police-motorcycle' };
 const MAX_GROUND = 102;
 /** Sideways speed of a civilian's lane change: about three seconds across a 3.6 m lane. */
 const TRAFFIC_LANE_CHANGE_MPS = 1.2;
@@ -624,6 +625,7 @@ export class WorldActorManager {
     const index=peers.findIndex(item=>item.id===lane.id),left=peers[index+1],right=peers[index-1];
     if(!left&&!right)return lane;
     const speed=Math.max(0,actor.vehicle.speedMps),wanted=actor.initialTargetSpeedMps,direction=actor.direction;
+    const ownLength=getVehicleDefinition(actor.vehicle.definitionId).lengthM;
     const others=snapshot.filter(other=>other.id!==actor.id&&other.direction===direction);
     const offsetOf=(item:TrafficLane)=>this.laneOffset(item,metadata,actor.progressM);
     const inLane=(other:RouteFollowerObstacle,offset:number)=>Math.abs(other.laneOffsetM-offset)<(other.standOffM===undefined?1.9:other.widthM/2+1.2);
@@ -634,7 +636,8 @@ export class WorldActorManager {
     const clear=(offset:number)=>others.every(other=>{
       if(!inLane(other,offset))return true;
       const gap=(other.progressM-actor.progressM)*direction;
-      return gap>=0?gap>20+speed*.9+Math.max(0,speed-other.speedMps)*2.5:-gap>10+other.speedMps*.8+Math.max(0,other.speedMps-speed)*3;
+      const extra=Math.max(0,(ownLength+other.lengthM)/2-5);
+      return gap>=0?gap>extra+20+speed*.9+Math.max(0,speed-other.speedMps)*2.5:-gap>extra+10+other.speedMps*.8+Math.max(0,other.speedMps-speed)*3;
     });
     const change=(next:TrafficLane,side:'left'|'right',holdS:number)=>{
       this.signalling.set(actor.id,{side,untilS:elapsedS+3.5});
@@ -643,7 +646,7 @@ export class WorldActorManager {
       return next;
     };
     const own=lead(offsetOf(lane));
-    if(left&&own&&own.gapM<25+speed*2.5&&own.speedMps<wanted-2.5&&clear(offsetOf(left))){
+    if(ownLength<=12&&left&&own&&own.gapM<25+speed*2.5&&own.speedMps<wanted-2.5&&clear(offsetOf(left))){
       const there=lead(offsetOf(left));
       if(!there||there.speedMps>own.speedMps+2)return change(left,'left',6);
     }

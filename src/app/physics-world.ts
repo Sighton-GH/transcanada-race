@@ -1,3 +1,4 @@
+import {isRig,segments} from '../vehicles/traffic-rigs';
 import {hitByTree} from './tree-landing';
 import RAPIER, { type Collider, type RigidBody, type World } from '@dimforge/rapier3d-compat';
 import { solidPart } from './surface-pieces';
@@ -370,7 +371,12 @@ export class PhysicsWorld {
     // The rounded floor slides on earth. Giving it the body box friction
     // snags during suspension compression, even at a mesh partition.
     const round = def.heightM * FLOOR_ROUND, runner = () => RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - round, round).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(FLOOR_GROUPS);
-    const colliders = [
+    // The ordinary suspension still carries one mass. A separate contact
+    // box follows each coupled unit instead of a straight box across the bend.
+    const colliders = !player && isRig(def.id) ? segments(def,state.steeringAngleRad).map(part =>
+      listen(RAPIER.ColliderDesc.cuboid(def.widthM*.49,def.heightM*.405,part.length*.5)
+        .setTranslation(part.x,def.heightM*.585-def.cogHeightM,part.z)
+        .setRotation({x:0,y:Math.sin(part.angle/2),z:0,w:Math.cos(part.angle/2)}).setCollisionGroups(CAR_GROUPS))) : [
       listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.455, def.heightM * 0.20, def.lengthM * 0.46).setTranslation(0, def.heightM * 0.40 - def.cogHeightM, 0).setCollisionGroups(player ? BODY_GROUPS : CAR_GROUPS)),
       listen(RAPIER.ColliderDesc.cuboid(def.widthM * 0.28, def.heightM * 0.22, def.lengthM * 0.17).setTranslation(0, def.heightM * 0.76 - def.cogHeightM, -0.03).setCollisionGroups(player ? PLAYER_CAR_GROUPS : CAR_GROUPS)),
       ...(player ? [-1, 1] : []).map(side => listen(RAPIER.ColliderDesc.capsule(def.lengthM * 0.46 - def.heightM * BELT_ROUND, def.heightM * BELT_ROUND).setRotation({ x: Math.SQRT1_2, y: 0, z: 0, w: Math.SQRT1_2 }).setCollisionGroups(BELT_GROUPS)
@@ -644,6 +650,13 @@ export class PhysicsWorld {
       ...environment, gradeRad: Math.asin(Math.max(-1, Math.min(1, dot(forward, this.gravityUp)))), integrateMotion: false, wheelContacts,
       externalMotion: { position: add(p, this.origin), heading: Math.atan2(forward.x, forward.z), speedMps: localVelocity.z, lateralSpeedMps: localVelocity.x, yawRate: localAngular.y },
     }, dt);
+    if (agent && isRig(def.id) && agent.colliders.length>1) {
+      for (const [i,part] of segments(def,state.steeringAngleRad).entries()) {
+        const shape=agent.colliders[i]!;
+        shape.setTranslationWrtParent({x:part.x,y:def.heightM*.585-def.cogHeightM,z:part.z});
+        shape.setRotationWrtParent({x:0,y:Math.sin(part.angle/2),z:0,w:Math.cos(part.angle/2)});
+      }
+    }
     body.resetForces(true); body.resetTorques(true);
     let lateralYawTorque = 0, total = add(scale(forward, -telemetry.dragForceN), scale(up, -telemetry.downforceN)), moment = { x: 0, y: 0, z: 0 };
     for (const wheel of telemetry.wheelForces) {

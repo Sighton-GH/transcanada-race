@@ -444,7 +444,8 @@ export const VEHICLES: readonly VehicleDefinition[] = [
   }),
 ];
 
-const byId = new Map([...VEHICLES, ...NPC_VEHICLES].map(definition => [definition.id, definition]));
+import { CIVILIAN_VARIANTS } from './traffic-rigs';
+const byId = new Map([...VEHICLES, ...NPC_VEHICLES, ...CIVILIAN_VARIANTS].map(definition => [definition.id, definition]));
 export function getVehicleDefinition(id: string): VehicleDefinition {
   const result = byId.get(id);
   if (!result) throw new Error(`Unknown vehicle definition: ${id}`);

@@ -157,7 +157,7 @@ function validateCampaign(value: unknown): asserts value is CampaignState {
     for (const key of ['progressM', 'speedMps', 'fuelL', 'fuelUsedL', 'distanceM', 'lengthM', 'widthM', 'heightM', 'massKg', 'desiredSpeedMps', 'maxAccelerationMps2', 'comfortableBrakeMps2', 'stoppedS']) requireNumber(agent[key], `traffic ${key}`, 0);
     requireNumber(agent.damage, 'traffic damage', 0, 1); requireNumber(agent.accelerationMps2, 'traffic acceleration');
     requireNumber(agent.lane, 'traffic lane');
-    if (!['sedan', 'estate', 'van', 'truck'].includes(agent.kind as string) || !['none', 'left', 'right'].includes(agent.indicator as string) || typeof agent.brakeLights !== 'boolean' || !Array.isArray(agent.history) || agent.history.length > 8) throw new SaveError('invalid', 'Invalid civilian state');
+    if (!['sedan', 'estate', 'van', 'truck','bike','semi','logs','btrain','boat','trailer','plough'].includes(agent.kind as string) || !['none', 'left', 'right'].includes(agent.indicator as string) || typeof agent.brakeLights !== 'boolean' || !Array.isArray(agent.history) || agent.history.length > 8) throw new SaveError('invalid', 'Invalid civilian state');
   }
   if (!isRecord(value.pursuit) || !['relaxed', 'balanced', 'relentless'].includes(value.pursuit.difficulty as string)) throw new SaveError('invalid', 'Invalid pursuit difficulty');
   if (!['calm', 'noticed', 'active', 'escalated', 'intense', 'cooldown', 'caught'].includes(value.pursuit.stage as string)) throw new SaveError('invalid', 'Invalid pursuit state');

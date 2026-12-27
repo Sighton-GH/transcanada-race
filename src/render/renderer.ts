@@ -72,6 +72,7 @@ import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
 import {sceneryLook,type SceneryLook} from './scenery-look';
 import type {WorldActorScene} from '../ai/world-actors';
 import {NPC_VEHICLES} from '../vehicles/npc-definitions';
+import {CIVILIAN_VARIANTS} from '../vehicles/traffic-rigs';
 import {profileRendering} from './profile-rendering';
 import {waitForWebGLCompletion} from './webgl-completion';
 import {selectRestoredVisuals} from './restored-visuals';
@@ -236,7 +237,7 @@ export class GameRenderer {
  private reshapeCarsLater(detail:number){
   if(carTier(detail)===carTier(this.carDetailWanted))return;this.carDetailWanted=detail;
   if(carTier(detail)<this.carTier){this.reachOfCars(AUTO_CAR_REACH[carTier(detail)]!);return;}
-  void prepareActors(this.scene,NPC_VEHICLES,detail).then(()=>{if(!this.disposed&&this.carDetailWanted===detail)this.reshapeTraffic(detail);}).catch(error=>{console.warn('The cars keep their shapes',error);});
+  void prepareActors(this.scene,[...NPC_VEHICLES,...CIVILIAN_VARIANTS],detail).then(()=>{if(!this.disposed&&this.carDetailWanted===detail)this.reshapeTraffic(detail);}).catch(error=>{console.warn('The cars keep their shapes',error);});
  }
  private reachOfCars(reach:number){this.carReach=reach;for(const car of this.npcDetail.values())car.reach=reach;}
  private reshapeTraffic(detail:number){const tier=carTier(detail);this.carDetail=detail;this.reachOfCars(tier===1?.5:1);if(tier===this.carTier)return;this.carTier=tier;for(const [id,visual] of [...this.npc])this.dropNpc(id,visual);}
@@ -350,7 +351,7 @@ export class GameRenderer {
  }
  private prewarmActors(){
   if(this.actorCompilation)return this.actorCompilation;
-  this.actorCompilation=(async()=>{await prepareActors(this.scene,NPC_VEHICLES,this.activeProfile().detail);if(this.disposed)return;const cars=[...NPC_VEHICLES,getVehicleDefinition('atlas-v16')].map(def=>createActorVisual(this.scene,def,this.activeProfile().detail)),helicopter=new HelicopterVisual(this.scene,this.aircraftLight);
+  this.actorCompilation=(async()=>{await prepareActors(this.scene,[...NPC_VEHICLES,...CIVILIAN_VARIANTS],this.activeProfile().detail);if(this.disposed)return;const cars=[...NPC_VEHICLES,getVehicleDefinition('atlas-v16')].map(def=>createActorVisual(this.scene,def,this.activeProfile().detail)),helicopter=new HelicopterVisual(this.scene,this.aircraftLight);
    try{for(const car of cars)car.root.setEnabled(false);helicopter.root.setEnabled(false);
     const meshes=[...cars.flatMap(car=>car.meshes),...helicopter.meshes],seen=new Set<string>();
     for(const mesh of meshes){const material=mesh.material;if(!material)continue;const key=material.getClassName()+':'+material.name.replace(/-\d+$/,'');if(seen.has(key))continue;seen.add(key);await material.forceCompilationAsync(mesh);}

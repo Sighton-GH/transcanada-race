@@ -1,3 +1,4 @@
+import { CIVILIAN_VARIANTS, models, type Variant } from '../vehicles/traffic-rigs';
 import { hourShare } from './traffic-density';
 import { assertStep, clamp, nextRandom } from '../race/random';
 export interface TrafficLane {
@@ -8,7 +9,7 @@ export interface TrafficLane {
 export interface TrafficObstacle { progressM: number; lane: number; direction: 1 | -1; speedMps: number; lengthM: number }
 export interface TrafficHistory { timeS: number; kind: 'spawn' | 'collision' | 'stopped' | 'retired'; progressM: number }
 export interface TrafficAgent {
-  id: string; kind: 'sedan' | 'estate' | 'van' | 'truck';
+  id: string; kind: 'sedan' | 'estate' | 'van' | 'truck' | Variant;
   progressM: number; lane: number; direction: 1 | -1; speedMps: number; accelerationMps2: number;
   lengthM: number; widthM: number; heightM: number; massKg: number; colour: string;
   desiredSpeedMps: number; maxAccelerationMps2: number; comfortableBrakeMps2: number;
@@ -25,7 +26,7 @@ export interface TrafficState {
 }
 export interface TrafficEnvironment {
   playerProgressM: number; routeLengthM: number; availableLengthM: number;
-  lanes?: readonly TrafficLane[]; region?: string; hour?: number; grip?: number;
+  lanes?: readonly TrafficLane[]; region?: string; season?: string; snow?: boolean; hour?: number; grip?: number;
   visibleDistanceM?: number; obstacles?: readonly TrafficObstacle[];
   managedIds?: ReadonlySet<string>;
   /** The player's speed along the road, and vehicles per km each way here at midday (src/ai/traffic-density.ts). */
@@ -97,9 +98,31 @@ function validateEnvironment(environment: TrafficEnvironment): void {
 export function freightShare({region, hour = 12}: Pick<TrafficEnvironment,'region'|'hour'>): number {
   return .2 + (/mountains/i.test(region ?? '') ? .1 : 0) + (hour >= 22 || hour < 6 ? .12 : 0);
 }
+const freight=(k:TrafficAgent['kind'])=>k==='truck'||k==='semi'||k==='logs'||k==='btrain'||k==='plough';
+const tow=(k:TrafficAgent['kind'])=>k==='boat'||k==='trailer';
+const variants = Object.fromEntries((Object.keys(models) as Variant[]).map(kind=>{
+  const d=CIVILIAN_VARIANTS.find(def=>def.id===models[kind])!;
+  return [kind,{kind,lengthM:d.lengthM,widthM:d.widthM,heightM:d.heightM,massKg:d.massKg,acceleration:kind==='bike'?2.4:tow(kind)?1.2:.58,tankL:d.fuelCapacityL}];
+})) as Record<Variant,{kind:Variant;lengthM:number;widthM:number;heightM:number;massKg:number;acceleration:number;tankL:number}>;
+/** Split the existing random draw, preserving the saved RNG stream. */
+export function civilianVariant(index:number, fraction:number, env:TrafficEnvironment):Variant|undefined {
+  if(!env.season)return;
+  if(index===3){
+    if(env.snow && fraction<.16)return 'plough';
+    if(fraction<.32)return 'semi';
+    if(fraction<.43)return 'logs';
+    if(fraction<.55)return 'btrain';
+  }
+  if(env.snow||env.season==='winter')return;
+  if(index===0 && fraction<(env.season==='summer'?.084:.042))return 'bike';
+  if(index===2 && fraction<(env.season==='summer'?.34:.12))return fraction<(env.season==='summer'?.13:.04)?'boat':'trailer';
+  return;
+}
 const TRUCK_MAX_MPS = 105 / 3.6;
 export function desiredTrafficSpeedMps(kind: TrafficAgent['kind'], limitMps: number, r: number): number {
-  if (kind === 'truck') return Math.min(limitMps, TRUCK_MAX_MPS) * (.9 + r * .08);
+  if (kind === 'plough') return Math.min(limitMps, 60/3.6)*(.7+r*.27);
+  if (tow(kind)) return Math.min(limitMps, 98/3.6)*(.87+r*.12);
+  if (freight(kind)) return Math.min(limitMps, TRUCK_MAX_MPS) * (.9 + r * .08);
   if (kind === 'van') return limitMps * (.93 + r * .1);
   return limitMps * (.96 + r * .16);
 }
@@ -109,9 +132,11 @@ export function trySpawnTraffic(state: TrafficState, lane: TrafficLane, progress
   if (state.agents.length >= state.maxAgents || progressM < 0 || progressM > environment.availableLengthM || !Number.isFinite(progressM)) return null;
   const pick = random(state), light = 1 - freightShare(environment);
   const index = pick < light * .525 ? 0 : pick < light * .85 ? 1 : pick < light ? 2 : 3;
-  const template = CLASSES[index]!;
+  const fraction=index===3?(pick-light)/(1-light):index===2?(pick/light-.85)/.15:pick/(light*.525);
+  const variant=civilianVariant(index,fraction,environment);
+  const template = variant ? variants[variant] : CLASSES[index]!;
   // Trucks and vans keep right: on a carriageway of several lanes they enter in its slow (right) lane.
-  if (template.kind === 'truck' || template.kind === 'van') {
+  if (freight(template.kind) || tow(template.kind) || template.kind === 'van') {
     const slowest = (environment.lanes ?? DEFAULT_TRAFFIC_LANES).filter(l => l.direction === lane.direction && l.carriageway === lane.carriageway).sort((a, b) => a.id - b.id)[0];
     if (slowest) lane = slowest;
   }
@@ -248,7 +273,7 @@ export function stepTraffic(state: TrafficState, dt: number, environment: Traffi
     vehicle.accelerationMps2 = acceleration; vehicle.brakeLights = acceleration < -.4 || newSpeed < .2;
     vehicle.distanceM += distance; vehicle.stoppedS = newSpeed < .2 ? vehicle.stoppedS + dt : 0;
     const rollingN = vehicle.massKg * 9.80665 * .012;
-    const dragN = .5 * 1.225 * (vehicle.kind === 'truck' ? 5.5 : vehicle.kind === 'van' ? 1.2 : .67) * speed ** 2;
+    const dragN = .5 * 1.225 * (freight(vehicle.kind) ? 5.5 : tow(vehicle.kind) ? 2.1 : vehicle.kind === 'van' ? 1.2 : .67) * speed ** 2;
     const positiveWorkJ = Math.max(0, (vehicle.massKg * Math.max(0, acceleration) + rollingN + dragN) * distance);
     const fuel = Math.min(vehicle.fuelL, positiveWorkJ / (34_200_000 * .28) + dt * .00016);
     vehicle.fuelL -= fuel; vehicle.fuelUsedL += fuel;

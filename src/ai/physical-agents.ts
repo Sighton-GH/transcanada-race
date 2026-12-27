@@ -210,7 +210,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
   let target = Math.max(0, Math.min(plan.targetSpeedMps, plan.topSpeedMps ?? def.stockTopSpeedMps));
   // Wheel power against rolling and climbing resistance. Use the same cap on
   // coasting trucks and physical ones. A downhill never raises the speed limit.
-  if (def.id === 'traffic-truck') {
+  if (def.id.startsWith('traffic-') && (def.bodyStyle === 'truck' || def.lengthM > 10)) {
     const grade = Math.max(0, direction * (here.grade + next.grade) / 2);
     target = Math.min(target, .82 * def.peakPowerW / (def.massKg * 9.81 * (.014 + grade)));
   }
