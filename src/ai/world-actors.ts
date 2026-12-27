@@ -737,6 +737,10 @@ export class WorldActorManager {
     this.updatePresence(campaign,context,dt);
     if(hasPolice(campaign)){
       const p=obstacles[0]!,road=this.route.sample(p.progressM);
+      // On the other direction's side of the road the player is at fault for meeting what comes there, however slowly they went.
+      const hit=this.coordinator.physics.lastImpact;
+      if(hit?.otherActorId&&hit.elapsedS===this.coordinator.physics.state.elapsedS&&this.beforeMps>1&&this.route.twoWayAt(p.progressM)&&p.laneOffsetM<0&&
+         Math.cos(this.coordinator.physics.state.heading-road.heading)>0&&state.ground.some(actor=>actor.id===hit.otherActorId&&actor.direction<0))hit.atFault=true;
       this.drivingEvent=this.events.sample(state.elapsedS,obstacles,!!context.routeMetadata.laneClosures?.occupies(p.progressM,p.laneOffsetM),
         !context.autopilot&&(Math.abs(p.laneOffsetM)>road.width/2||this.route.twoWayAt(p.progressM)&&p.laneOffsetM<0));
       if(this.drivingEvent||this.coordinator.physics.lastImpact?.elapsedS===this.coordinator.physics.state.elapsedS&&this.coordinator.physics.lastImpact.atFault&&this.coordinator.physics.lastImpact.otherActorId)for(const actor of this.visible.values()){
