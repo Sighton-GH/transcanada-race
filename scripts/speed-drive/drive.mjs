@@ -1,5 +1,6 @@
 /* eslint-disable */
 // The real game in real time, no browser. node drive.mjs <build dir> km=300 s=60 quality=Extreme api=webgpu|webgl2 season= hour= weather= traffic=1 view=watch|chase|cockpit prof=file out=file
+import { shaderGuard } from './shader-guard.mjs';
 process.on('unhandledRejection',e=>console.error('REJ',e?.stack??e));
 import {Worker as NW} from 'node:worker_threads';import {pathToFileURL} from 'node:url';import {writeFileSync,existsSync,readFileSync} from 'node:fs';import {readFile} from 'node:fs/promises';import {join,resolve} from 'node:path';import inspector from 'node:inspector';import {PerformanceObserver} from 'node:perf_hooks';
 const dir=resolve(process.argv[2]),arg=Object.fromEntries(process.argv.slice(3).map(a=>a.split('=')));
@@ -15,7 +16,8 @@ Object.defineProperty(document,'visibilityState',{value:'visible',configurable:t
 const now=()=>performance.now();const beat=1000/HZ;let id=0,queue=new Map(),armed=false,lastDue=0,lastAt=now();const F=[];let rec=false,cur=null;
 const arm=()=>{if(armed)return;armed=true;const t=now(),due=Math.max(Math.floor(t/beat+1)*beat,lastDue+beat);lastDue=due;const go=()=>{const n=now();if(n<due-.3){n<due-2?setTimeout(go,due-n-1.5):setImmediate(go);return;}armed=false;const q=queue;queue=new Map();const t0=now();cur={at:t0,gap:t0-lastAt,late:t0-due,ev:[]};for(const f of q.values()){try{f(t0);}catch(e){console.error('raf',e);}}cur.ms=now()-t0;if(rec)F.push(cur);lastAt=t0;};setImmediate(go);};
 globalThis.requestAnimationFrame=f=>{queue.set(++id,f);arm();return id;};globalThis.cancelAnimationFrame=i=>{queue.delete(i);};
-const EV=[],ev=(k,d)=>{if(rec)EV.push([now(),k,d]);};
+let shaderCheck;
+const EV=[],ev=(k,d)=>{shaderCheck?.record(k,d);if(rec)EV.push([now(),k,d]);};
 new PerformanceObserver(l=>{for(const e of l.getEntries())if(rec)EV.push([e.startTime,'gc'+e.detail.kind,+e.duration.toFixed(1)]);}).observe({entryTypes:['gc']});
 // Graphics objects: what is made mid-drive, and how much of it is held.
 const mem={buf:0,tex:0,bufs:0,texs:0};const up={bytes:0,tex:0};
@@ -46,6 +48,10 @@ function save(){const def=S.getVehicleDefinition(arg.car??'atlas-v16'),at=s.km*1
 const wait=ms=>new Promise(q=>setTimeout(q,ms));
 const t1=now();const snap=await game.decodeSaveFile(await save());await game.restore(snap);log('restore',Math.round(now()-t1),game.mode,'paused',game.campaign.paused);
 if(game.campaign.paused||game.mode!=='driving')await game.resume(Promise.resolve(true),true);log('driving',Math.round(now()-t1),game.mode,game.campaign.paused);
+if(arg.shaders==='1'){
+ if(api!=='webgpu')throw new Error('The shader guard needs the WebGPU hooks');
+ shaderCheck=shaderGuard();
+}
 if(arg.view!=='chase'||arg.auto==='1')await game.setAutopilot(true);if(arg.view==='cockpit')await game.action('camera');
 await wait(Number(arg.warm??6)*1000);
 const off=Number(process.hrtime.bigint())/1e6-performance.now();if(arg.js){const A=Object.getPrototypeOf(async function(){}).constructor;await new A('game','r','log',readFileSync(arg.js,'utf8'))(game,r,log);}
@@ -73,4 +79,5 @@ if(arg.work){
  const counts=await countFrames(game,Number(arg.work));
  log('WORK '+JSON.stringify(counts));
 }
+if(shaderCheck){shaderCheck.verify(F.length,road.length,secs);log('shader check passed',s,quality);}
 process.exit(0);
