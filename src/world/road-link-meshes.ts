@@ -1,3 +1,4 @@
+import {trials} from "../trials/pack-3";
 /**
  * Surfaces of the real ramps, crossroads and overpasses (road-links.ts) that fall in one
  * streamed tile: pavement, verges, bridge concrete and paint. A stretch between two rows belongs
@@ -66,7 +67,7 @@ export function linkGroundChains(plan: GroupPlan): GroundChain[] {
   for (const link of plan.links) {
     let open: GroundChain | null = null; const bridge = fromBridge(link.rows);
     link.rows.forEach((row, i) => {
-      const held = !row.bridge && bridge[i]! < RETURN_M - RETURN_BURIED_M;
+      const held = trials.ends==="now" && !row.bridge && bridge[i]! < RETURN_M - RETURN_BURIED_M;
       if (i > 0 && open && (row.bridge !== open.deck || held !== open.held)) {
         // The row between the two belongs to both; an embankment ends at its own last row.
         if (open.held || open.deck) open.rows.push(pair(row)); const last = open.rows.at(-1), from: GroundChain = open; open = null;

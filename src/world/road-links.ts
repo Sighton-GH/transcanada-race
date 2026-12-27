@@ -1,3 +1,4 @@
+import {widenSpans} from "./bridge-return";
 import {trials} from "../trials/pack-3";
 import {fitProfile} from "./link-profile";
 /**
@@ -1046,6 +1047,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     const { rows } = plan, under = (row: LinkRow) => [row.left - .4, (row.left + row.right) / 2, row.right + .4].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .3, plan).some(h => h.y < row.y - 2.6 && !(h.row.beside && tunnelTopAt(route, row.s) !== undefined)));
     const reach = rows.map((row, i) => !row.hideAll && row.right - row.left > .05 && [row, rows[i - 1], rows[i + 1]].some(r => r && r.beside === row.beside && under(r)));
     rows.forEach((row, i) => { if (reach[i]) row.bridge = true; });
+    if(trials.ends==="a")widenSpans(rows);
   }
   // Edge lines of a road stop at the mouths of the roads that end on it.
   for (const plan of links) for (const row of plan.rows) for (const side of ['left', 'right'] as const) {
