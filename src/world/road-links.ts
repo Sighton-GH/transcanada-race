@@ -758,10 +758,14 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       if (e === d || done.has(e.spec.id) || e.spec.kind !== 'road') continue;
       for (const [id, atStart] of [[e.spec.startsOn, true], [e.spec.endsOn, false]] as const) {
         if (id !== d.spec.id) continue;
-        const total = e.us.at(-1)!, p = e.path[atStart ? 0 : e.path.length - 1]!, passes = highwayCrossings(route, e).filter(c => highwayBridgeAt(route, c.s) && !e.bridges.some(([a, b]) => b > c.from && a < c.to)); if (!passes.length) continue;
-        const pass = passes.reduce((a, b) => (atStart ? b.from < a.from : b.to > a.to) ? b : a), free = atStart ? pass.from : total - pass.to, under = Math.min(...[-25, 0, 25].map(o => route.sample(Math.max(0, Math.min(route.length, pass.s + o))).y)) + ROAD_SURFACE_RISE_M - HIGHWAY_DECK_M - LINK_CLEARANCE_M;
+        const total = e.us.at(-1)!, p = e.path[atStart ? 0 : e.path.length - 1]!, crossed = highwayCrossings(route, e);
         let best = Infinity, u = 0; d.path.forEach((q, k) => { const l = flatM(q.x - p.x, q.z - p.z); if (l < best) { best = l; u = d.us[k]!; } });
-        if (best < 14) reachable.push({ from: u, to: u, max: under + Math.max(1, (free - 8) * DIVE_GRADE) });
+        if (best >= 14) continue;
+        const over = (c: typeof crossed[number]) => !highwayBridgeAt(route, c.s) || e.bridges.some(([a, b]) => b > c.from && a < c.to), heights = (c: typeof crossed[number]) => [-25, 0, 25].map(o => route.sample(Math.max(0, Math.min(route.length, c.s + o))).y + ROAD_SURFACE_RISE_M), free = (c: typeof crossed[number]) => atStart ? c.from : total - c.to;
+        const next = crossed.reduce<typeof crossed[number] | undefined>((a, b) => !a || free(b) < free(a) ? b : a, undefined); if (!next) continue;
+        if (!over(next)) reachable.push({ from: u, to: u, max: Math.min(...heights(next)) - HIGHWAY_DECK_M - LINK_CLEARANCE_M + Math.max(1, (free(next) - 8) * DIVE_GRADE) });
+        // And as high as it takes for one that comes down from its bridge: the deck reaches 6 m past the verge, and the two lie side by side for some 20 m.
+        else reachable.push({ from: u, to: u, min: Math.max(...heights(next)) + LINK_CLEARANCE_M + LINK_DECK_M.road - Math.max(1, (free(next) - 26) * DIVE_GRADE) });
       }
     }
     // Two roads that share pavement without one bridging the other are one surface there.
