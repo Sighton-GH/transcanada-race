@@ -1,4 +1,4 @@
-import {photoControls} from './photo-options';
+import {arrivalPhoto,garageViews,photoControls} from './photo-options';
 import {trials as pack} from '../trials/pack-6';
 import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
@@ -319,7 +319,7 @@ export class GameUI {
   if(arrived&&pack.studio==='a'){
    const photo=document.createElement('canvas');photo.id='arrival-frame';photo.width=640;photo.height=Math.round(640*this.canvas.height/Math.max(1,this.canvas.width))
    photo.style.width='100%';photo.setAttribute('aria-label','Arrival photograph')
-   photo.getContext('2d')?.drawImage(this.canvas,0,0,640,photo.height)
+   photo.getContext('2d')?.drawImage(arrivalPhoto(this.canvas),0,0,640,photo.height)
    this.overlay.querySelector('.results')?.before(photo)
   }
   this.wireDetails();if(options.look?.scenery==='christmas'){this.syncScenery('pause');syncChoices(this.overlay);}
@@ -331,7 +331,10 @@ export class GameUI {
   this.showModal('garage','Garage',`${specs}<section class="car-grid" ${panel('cars')}>${cards}</section>
   <section ${panel('paint')}><label class="row"><span>Body colour</span><input type="color" data-cosmetic="paint" value="${esc(vehicle.cosmetics.paint)}"/></label>${rangeRow('data-cosmetic="metallic"','Metallic paint',0,1,.05,vehicle.cosmetics.metallic,vehicle.cosmetics.metallic.toFixed(2))}<label class="row"><span>Wheel colour</span><input type="color" data-cosmetic="wheelColor" value="${esc(vehicle.cosmetics.wheelColor)}"/></label><label class="row"><span>Racing stripe</span><input type="checkbox" data-cosmetic="stripe" ${vehicle.cosmetics.stripe?'checked':''}/></label></section>
   <section ${panel('tuning')}><label class="row"><span>Preset</span><select id="tuning-preset">${Object.keys(TUNING_PRESETS).map(p=>`<option value="${p}">${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}<option value="custom" selected>Current setup</option></select></label>${sliders}<label class="row"><span>Tyres</span><select data-tune="tyreCompound">${['road','sport','all-weather'].map(p=>`<option value="${p}" ${tun.tyreCompound===p?'selected':''}>${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}</select></label><button class="secondary" data-action="reset-tuning">Reset to stock</button></section>
-  <p class="fine-print">Figures follow the published ${esc(def.reference.trim)}; handling is estimated and nitro is fictional.</p>`,`<span class="footer-note">${esc(def.name)}</span><button class="primary" data-action="close">Use this car ${iconArrow}</button>`,true,tabBar(GARAGE_TABS,tab,'Garage sections'));}
+  <p class="fine-print">Figures follow the published ${esc(def.reference.trim)}; handling is estimated and nitro is fictional.</p>`,`<span class="footer-note">${esc(def.name)}</span><button class="primary" data-action="close">Use this car ${iconArrow}</button>`,true,tabBar(GARAGE_TABS,tab,'Garage sections'));
+  const details=this.overlay.querySelector<HTMLElement>('.car-details')
+  if(pack.studio==='a'&&details)garageViews(details)
+ }
  /** The power the car is tuned to, with the published figure beside it once they differ. */
  private powerFigure(vehicle:VehicleState):string{const stock=getVehicleDefinition(vehicle.definitionId).peakPowerW/1000,tuned=stock*vehicle.tuning.power;return `<small>${vehicle.tuning.power===1?'Power':`Power, stock ${Math.round(stock)}`}</small><b>${Math.round(tuned)} <span>kW</span></b>`;}
  garagePower(vehicle:VehicleState){const figure=this.overlay.querySelector('#garage-power');if(figure)figure.innerHTML=this.powerFigure(vehicle);}

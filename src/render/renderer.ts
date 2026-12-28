@@ -2,7 +2,7 @@ import {shadowWork} from './look/cascade-retention';
 import {deckHeight} from './look/cloud-field';
 import {crossSection as roadEdges,UNDIVIDED_SHOULDER_M} from '../world/carriageway';
 import {Showroom} from './showroom';
-import {photoOptions} from '../ui/photo-options';
+import {photoOptions,garageCamera,finishPhoto,clearArrival} from '../ui/photo-options';
 import {IdleMaterials} from './idle-materials';
 import {trials as pack} from '../trials/pack-6';
 import {ValleyProbes,dawnMist} from './look/daylight';
@@ -480,6 +480,7 @@ export class GameRenderer {
   if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
   if(this.showroom){
    if(!this.arrived&&campaign.status==='finished')this.arrivalPending=true
+   if(this.arrived&&campaign.status!=='finished')clearArrival(this.canvas)
    this.arrived=campaign.status==='finished'
    if(!this.arrived)this.arrivalPending=false
   }
@@ -494,6 +495,13 @@ export class GameRenderer {
     const turn=this.settings.reducedMotion?0:Math.sin(this.menuMotionS*.18)
     this.orbit.target.copyFrom(pos);this.orbit.target.y+=.36
     this.orbit.alpha=1.05-state.heading+turn*.86;this.orbit.beta=1.28;this.orbit.radius=6.75+turn*1.32
+   }
+   if(this.showroom&&this.garageView&&garageCamera.view!=='whole'){
+    const wheel=garageCamera.view==='wheel',car=this.playerDefinition
+    const right=wheel?car.trackM*.5:car.widthM*.36,ahead=wheel?car.wheelbaseM*.5:car.lengthM*.21
+    this.orbit.target.set(pos.x+forward.z*right+forward.x*ahead,pos.y-car.cogHeightM+(wheel?.35:car.heightM*.55),pos.z-forward.x*right+forward.z*ahead)
+    this.orbit.alpha=(wheel?.32:.86)-state.heading;this.orbit.beta=wheel?1.48:1.16
+    this.orbit.radius=wheel?2.8:3.55
    }
   }
   else if(this.mode==='watch')this.watchRig.follow(this.orbit,pos,state.heading,dt);
@@ -674,8 +682,8 @@ export class GameRenderer {
   if(this.showroom)this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
   if(pack.prepare==='a'&&this.settings.quality==='Auto')this.idleMaterials.step(this.scene,frameMs,1000/wantedFps,this.autoTier);this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
   if(this.showroom&&this.arrivalPending){
-   const shot=document.getElementById('arrival-frame')
-   if(shot instanceof HTMLCanvasElement)shot.getContext('2d')?.drawImage(this.canvas,0,0,shot.width,shot.height)
+   const photo=finishPhoto(this.canvas),shot=document.getElementById('arrival-frame')
+   if(shot instanceof HTMLCanvasElement)shot.getContext('2d')?.drawImage(photo,0,0,shot.width,shot.height)
    this.arrivalPending=false
   }
   this.frameQueue?.submittedFrame();if(this.settings.quality==='Auto')this.load.submitted(startedMs);if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob||this.disposed)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
