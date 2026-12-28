@@ -132,7 +132,7 @@ export interface NearCar { progressM: number; lateralM: number; speedMps: number
 /** True if the player, or a racer or police car on its road, is or soon will be near enough to touch it or look closely. */
 export function needsPhysics(car: { progressM: number; lateralM: number; alongMps: number; across: boolean; separationM: number }, player: NearCar, others: readonly NearCar[], coasting: boolean): boolean {
   const share = coasting ? 1 : SPARE, gap = car.progressM - player.progressM, near = car.across ? ACROSS : OWN;
-  if(dense==='b'||dense==='d'){
+  if(dense==='b'||dense==='d'||dense==='e'){
     const buffer=coasting?16:26;
     if(car.separationM<buffer || reachable(gap,player.speedMps-car.alongMps,buffer))return true;
     for(const o of others)if(reachable(car.progressM-o.progressM,o.speedMps-car.alongMps,buffer))return true;

@@ -663,13 +663,13 @@ export class PhysicalAgentCoordinator {
     place.clear();
     for(const item of obstacles)place.set(item.id,item);
     const at = place.get('player')!, player: NearCar = { progressM: at.progressM, lateralM: at.laneOffsetM, speedMps: this.physics.state.speedMps * at.direction };
-    const others: NearCar[] = bindings.filter(b => b.active && (b.other?.kind !== 'civilian' || ((dense==='b'||dense==='d') && (b.vehicle.destroyed||b.other.incident))) && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
+    const others: NearCar[] = bindings.filter(b => b.active && place.has(b.id) && (b.other?.kind !== 'civilian' || ((dense==='b'||dense==='d'||dense==='e') && (b.vehicle.destroyed||b.other.incident))) && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
     for (const binding of bindings) {
       const state = binding.vehicle, coaster = this.coasters.get(binding.id), here = place.get(binding.id);
       if (!binding.other || !here || !this.physical.has(binding.id)) continue;
-      if(dense==='a'||dense==='d'||dense==='c'){
+      if(!coaster&&(dense==='a'||dense==='d'||dense==='c'||dense==='e')){
         const s=binding.progressM,road=trafficRoad(this.route,s,binding.direction);
-        let free=!coaster && !state.destroyed && !binding.other.incident && binding.other.kind==='civilian'
+        let free=!state.destroyed && !binding.other.incident && binding.other.kind==='civilian'
           && Math.abs(here.laneOffsetM)+2<road.width/2 && !this.closures?.covers(s,35)
           && Math.abs(state.lateralSpeedMps)<.45 && Math.abs(state.verticalSpeedMps??0)<2;
         if(free)for(const o of obstacles)if(o.id!==binding.id && Math.abs(o.progressM-s)<18){free=false;break}
@@ -775,6 +775,7 @@ export class PhysicalAgentCoordinator {
         continue;
       }
       if (!this.physical.has(binding.id)) { this.baselines.set(binding.id, this.pose(binding.vehicle, binding.progressM)); continue; }
+      if(binding.vehicle.carriedBy)continue;
       const rival = binding.rival, state = binding.vehicle, def = getVehicleDefinition(state.definitionId);
       // The same pace as far-off rivals (rival-pace.ts), bends included; the route follower adds gaps and its own steering.
       const grip = context.environment?.grip ?? 1, shape = this.shape = context.routeMetadata.curvatureAt, style = rival ? styleOf(rival) : null;

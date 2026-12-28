@@ -145,6 +145,7 @@ interface AgentRecord extends VehicleAgentHandle {
   free?: boolean;
   tangent?: GroundPlane;
   skipped?: boolean;
+  phase?: number;
   lastForce?: Vec3;
   lastMoment?: Vec3;
   /** Moved along its lane by its driver (coastAgent): its body is out of the simulation, its state is written directly. */
@@ -548,6 +549,7 @@ export class PhysicsWorld {
     if (!validateVehicleState(state)) throw new Error('Invalid agent state');
     if (this.overlaps(state, this.state) || [...this.agents.values()].some(actor => this.overlaps(state, actor.state))) throw new Error('Physical agent spawn overlaps another vehicle');
     const actor = this.createActor(structuredClone(state));
+    actor.phase=id.charCodeAt(id.length-1)&1;
     this.agents.set(id, actor); this.bodyRevision++; this.queryNeedsRefresh = true;
     return { state: actor.state, body: actor.body };
   }
@@ -636,6 +638,9 @@ export class PhysicsWorld {
     const actor = this.agents.get(id); if (!actor?.coasting) return;
     const { state, body } = actor, q = state.rotation ?? { x: 0, y: Math.sin(state.heading / 2), z: 0, w: Math.cos(state.heading / 2) };
     delete actor.coasting; body.setEnabled(true);
+    actor.groundStep=0;actor.free=false;actor.skipped=false;
+    actor.lastForce=actor.lastMoment=undefined;
+    actor.tangent=undefined;
     body.setTranslation(sub(state.position, this.origin), true); body.setRotation(q, true);
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
     body.setAngvel(state.angularVelocity ?? { x: 0, y: state.yawRate, z: 0 }, true);
@@ -767,7 +772,7 @@ export class PhysicsWorld {
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt, undefined, inTunnel);
     for (const actor of this.agents.values()) if (!actor.coasting) {
       // Rapier holds the previous applied force until reset. Never skip a contact tick.
-      if(dense==='c' && actor.free && !actor.skipped && actor.lastForce && !this.queryNeedsRefresh){
+      if((dense==='c'||(dense==='e'&&((Math.round(this.state.elapsedS/dt)&1)===actor.phase))) && actor.free && !actor.skipped && actor.lastForce && !this.queryNeedsRefresh){
         actor.skipped=true;
         continue;
       }
@@ -1025,7 +1030,7 @@ export class PhysicsWorld {
     }
     // Gravity is applied by Rapier. Tire forces already include drive, brake, roll and engine braking.
     moment=add(moment,scale(up,(telemetry.yawTorqueNm-lateralYawTorque)*(train?.share??1)));
-    if(agent && dense==='c'){
+    if(agent && (dense==='c'||dense==='e')){
       const old=agent.lastForce, torque=agent.lastMoment;
       agent.lastForce=agent.free?total:undefined;
       agent.lastMoment=agent.free?moment:undefined;
