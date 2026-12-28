@@ -92,7 +92,7 @@ export class SpatialAudioMixer {
       const identityPhase=slot.phase;
       // A motorcycle's siren is higher and quicker than a car's, so the two can be told apart by ear.
       this.parameter(slot.siren.source.frequency,(source.cylinders===2?790+Math.sin(timeS*3.4+identityPhase)*150:620+Math.sin(timeS*2.3+identityPhase)*170)*mix.doppler,.055);
-      this.parameter(slot.siren.gain.gain,source.siren?.057*mix.attenuation*(options.reducedEffects?.45:1):0,options.reducedEffects?.2:.08);
+      this.parameter(slot.siren.gain.gain,source.siren?.039*mix.attenuation*(options.reducedEffects?.45:1):0,options.reducedEffects?.2:.08);
     }
   }
   private engineWave(cylinders:number):PeriodicWave {

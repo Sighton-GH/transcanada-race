@@ -1,3 +1,4 @@
+import {aheadAlert,dispatch} from '../ai/dispatch';
 import {MapMarkers} from './map-markers'
 import {trials} from '../trials/pack-1'
 import { policeMarker } from '../ai/speed-check';
@@ -223,6 +224,7 @@ export class GameUI {
   let lon:number,lat:number;try{({lon,lat}=route.frame.toGlobal(vehicle.position));}catch{return;}
   const data=map.mapData;if(data){const area=this.places.update(data,...map.mapXY(lon,lat),campaign.elapsedS);this.currentArea=this.places.current;if(area)this.placeSign(area);}
   const cache=economical?this.mapMarkers:null;cache?.reset();const markers:MinimapMarker[]=cache?.visible??[];
+  const alert=aheadAlert(campaign,vehicle.speedMps);if(alert){const p=route.sample(alert.station);if(cache)cache.add(p.lon,p.lat,'police');else markers.push({lon:p.lon,lat:p.lat,kind:'police'});}
   for(const rival of campaign.rivals)if(rival.status==='racing'||rival.status==='servicing'){const p=route.sample(rival.progressM);if(cache)cache.add(p.lon,p.lat,'rival',rival.colour);else markers.push({lon:p.lon,lat:p.lat,kind:'rival',colour:rival.colour});}
   for(const actor of this.mapTraffic?.()??[])if(policeMarker(actor)){try{const g=route.frame.toGlobal(actor.vehicle.position);if(cache)cache.add(g.lon,g.lat,'police');else markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
   const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(economical?1.5:2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);
@@ -453,7 +455,7 @@ export class GameUI {
  set('hud-limiter',vehicle.limiterEnabled?`LIMIT ${Math.round(vehicle.limiterTargetMps*3.6)}`:'LIMITER OFF');set('hud-cruise',vehicle.cruiseActive?`CRUISE ${Math.round(vehicle.cruiseTargetMps*3.6)}`:'CRUISE OFF');set('hud-mode',performanceMode?'PERFORMANCE':'ROAD');
   // Only what is on, and only trouble worth looking at: a calm drive shows none of these.
   this.toggle('#hud-limiter',vehicle.limiterEnabled);this.toggle('#hud-cruise',vehicle.cruiseActive);this.toggle('#hud-mode',performanceMode||(trials.phone!=='now'&&document.documentElement.classList.contains('touch')));
-  const calm=campaign.pursuit.stage==='calm'&&!campaign.pursuit.wanted?.offences;set('pursuit-status',pursuitStatusLabel(campaign.pursuit).replace('PURSUIT · PURSUIT','PURSUIT'));this.toggle('#pursuit-status',!calm);this.flag(this.node('#pursuit-status'),'chased',!['calm','noticed','cooldown'].includes(campaign.pursuit.stage));
+  const calm=campaign.pursuit.stage==='calm'&&!campaign.pursuit.wanted?.offences;set('pursuit-status',dispatch(campaign,vehicle.speedMps)||pursuitStatusLabel(campaign.pursuit).replace('PURSUIT · PURSUIT','PURSUIT'));this.toggle('#pursuit-status',!calm);this.flag(this.node('#pursuit-status'),'chased',!['calm','noticed','cooldown'].includes(campaign.pursuit.stage));
   this.toggle('#station-button',!!this.stationHint?.includes(' HERE'));this.flag(this.node('#drive-keys'),'done',campaign.elapsedS>DRIVE_KEYS_S);
   set('service-status',['idle','cancelled','complete'].includes(vehicle.service.phase)?(vehicle.service.cooldownS>0&&vehicle.service.reason?vehicle.service.reason:this.stationHint?this.stationHint+(fraction<.9?` · ${formatMoney(Math.ceil(fillCost(vehicle,false)))} TO FILL`:''):'SUPPORT READY'):vehicle.service.mode==='stationary'?(vehicle.service.phase==='transferring'?`${def.propulsion==='electric'?'CHARGING':'FILLING UP'} · ${Math.round(fraction*100)}%${this.bill?` · ${this.bill}`:''}`:'STATION · STAY STOPPED'):(supportTruckHud(vehicle,fraction)??'TRUCK · ON ITS WAY')+(this.bill?` · ${this.bill}`:''));this.toggle('#service-status',this.shown.get('#service-status')!=='SUPPORT READY');this.flag(this.node('#service-status'),'service-active',!['idle','cancelled','complete'].includes(vehicle.service.phase));
  const ranked=isRace(campaign);
