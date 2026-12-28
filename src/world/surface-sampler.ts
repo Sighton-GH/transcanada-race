@@ -3,8 +3,8 @@ import type { Vec3 } from './geodesy';
 export interface IndexedSurface { positions: ArrayLike<number>; indices: ArrayLike<number> }
 export interface SurfacePoint { height: number; normal: Vec3; surfaceIndex: number; triangleIndex: number; barycentric: readonly [number, number, number] }
 const MOST_SQUARES = 1 << 18;
-/** A question this close outside a triangle still counts as on it. */
-const BORDER_M = 1e-4;
+/** A question this close outside a triangle still counts as on it; more where the numbers are so large that a short float rounds further. */
+const BORDER_M = 1e-3, ROUNDING = 2.4e-7;
 /** Exact barycentric height on immutable, rendered triangle buffers; no raster-height substitute. */
 export class SurfaceSampler {
   /** Every triangle's surface and its place in that surface's indices, in reading order. */
@@ -13,13 +13,15 @@ export class SurfaceSampler {
   /** Triangles by square: those of square c are list[start[c]] to list[start[c + 1]]. Flat arrays, because a tile makes ten of these and thousands of small lists would each wait for the garbage collector. */
   private start = new Uint32Array(2);
   private list = new Uint32Array(0);
+  /** Each triangle's west, east, north and south side: most of a square's triangles are passed over by these alone. */
+  private readonly box: Float32Array;
   private cell: number; private x0 = 0; private z0 = 0; private wide = 0; private deep = 0;
   constructor(readonly surfaces: readonly IndexedSurface[], readonly cellSizeM = 128) {
     if (!Number.isFinite(cellSizeM) || cellSizeM < 1) throw new Error('Invalid surface sampler cell size');
     let count = 0;
     for (const { positions, indices } of surfaces) { if (positions.length % 3 || indices.length % 3) throw new Error('Invalid indexed surface'); count += indices.length / 3; }
-    this.cell = cellSizeM; this.surfaceOf = new Uint16Array(count); this.offsetOf = new Uint32Array(count); if (!count) return;
-    const box = new Float64Array(count * 4); let id = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    this.cell = cellSizeM; this.surfaceOf = new Uint16Array(count); this.offsetOf = new Uint32Array(count); const box = this.box = new Float32Array(count * 4); if (!count) return;
+    let id = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
     for (let k = 0; k < surfaces.length; k++) {
       const { positions, indices } = surfaces[k]!, size = positions.length / 3;
       for (let offset = 0; offset < indices.length; offset += 3, id++) {
@@ -33,9 +35,9 @@ export class SurfaceSampler {
     }
     // Squares about as wide as the triangles themselves, never wider than asked: a road's strip in squares of 128 m would hold
     // a thousand triangles for every question. A triangle on a square's border belongs to both, so the size changes no answer.
-    let spread = 0;
-    for (let o = 0; o < box.length; o += 4) { spread += Math.max(box[o + 1]! - box[o]!, box[o + 3]! - box[o + 2]!); box[o]! -= BORDER_M; box[o + 1]! += BORDER_M; box[o + 2]! -= BORDER_M; box[o + 3]! += BORDER_M; }
-    minX -= BORDER_M; minZ -= BORDER_M; maxX += BORDER_M; maxZ += BORDER_M; this.cell = Math.min(cellSizeM, Math.max(1, spread / count * 1.5));
+    let spread = 0; const border = Math.max(BORDER_M, Math.max(-minX, maxX, -minZ, maxZ) * ROUNDING);
+    for (let o = 0; o < box.length; o += 4) { spread += Math.max(box[o + 1]! - box[o]!, box[o + 3]! - box[o + 2]!); box[o]! -= border; box[o + 1]! += border; box[o + 2]! -= border; box[o + 3]! += border; }
+    minX -= 2 * border; minZ -= 2 * border; maxX += 2 * border; maxZ += 2 * border; this.cell = Math.min(cellSizeM, Math.max(1, spread / count * 1.5));
     // Squares grow where a surface is spread so wide that most of them would be empty, or so uneven that its large triangles would be in very many.
     for (;; this.cell *= 2) {
       const { cell } = this; this.x0 = Math.floor(minX / cell); this.z0 = Math.floor(minZ / cell); this.wide = Math.floor(maxX / cell) - this.x0 + 1; this.deep = Math.floor(maxZ / cell) - this.z0 + 1;
@@ -66,9 +68,10 @@ export class SurfaceSampler {
   private find(x: number, z: number, minHeight: number, maxHeight: number): number {
     if (!Number.isFinite(x) || !Number.isFinite(z)) return -1;
     const i = Math.floor(x / this.cell) - this.x0, j = Math.floor(z / this.cell) - this.z0; if (i < 0 || j < 0 || i >= this.wide || j >= this.deep) return -1;
-    const square = j * this.wide + i, end = this.start[square + 1]!; let found = -1;
+    const { list, box } = this, square = j * this.wide + i, end = this.start[square + 1]!; let found = -1;
     for (let k = this.start[square]!; k < end; k++) {
-      const id = this.list[k]!, { positions: p, indices } = this.surfaces[this.surfaceOf[id]!]!, offset = this.offsetOf[id]!;
+      const id = list[k]!, o = id * 4; if (x < box[o]! || x > box[o + 1]! || z < box[o + 2]! || z > box[o + 3]!) continue;
+      const { positions: p, indices } = this.surfaces[this.surfaceOf[id]!]!, offset = this.offsetOf[id]!;
       const a = indices[offset]! * 3, b = indices[offset + 1]! * 3, c = indices[offset + 2]! * 3;
       const denominator = (p[b + 2]! - p[c + 2]!) * (p[a]! - p[c]!) + (p[c]! - p[b]!) * (p[a + 2]! - p[c + 2]!);
       if (Math.abs(denominator) < 1e-10) continue;
