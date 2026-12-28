@@ -142,9 +142,11 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const {chainage,lateral}=near(x,z);
     if(onStationGround(route,chainage,lateral,SETBACK_M)||nearBuilding(buildings,x,z,12)||!free(x,z,0,SETBACK_M))return 0;
     let part=free(x,z,0,SETBACK_M+10)&&!nearBuilding(buildings,x,z,20)?1:.5;
-    for(const [r,left] of [[0,0],[5,0],[10,.35],[15,.7]] as const)for(let k=0;k<(r?8:1);k++){
+    for(const [r,left,track] of [[0,0,0],[5,0,0],[10,.35,0],[15,.7,0],[20,1,.35],[25,1,.7]] as const)if(track<part)for(let k=0;k<(r?8:1);k++){
       const kind=use.at(x+r*Math.cos(k*Math.PI/4),z+r*Math.sin(k*Math.PI/4));
-      if(left<part&&(kind===LAND.street||kind===LAND.rail||kind===LAND.railyard||kind===LAND.parking))part=left;
+      if(kind===LAND.street||kind===LAND.parking)part=Math.min(part,left);
+      // A railway lies on a level bench with a wall beside it.
+      else if(kind===LAND.rail||kind===LAND.railyard)part=Math.min(part,track);
     }
     return part;
   };
