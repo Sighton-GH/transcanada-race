@@ -50,3 +50,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 12 revisited • place a replaces short river, town, train and bird beds with a long noise stream and varied habitat calls. Check cuts and user volume controls. The shared canyon return affects driving buses including vehicle sounds. No horn-specific emitter.
 
 1 additional film a/b • look/film on all levels. Compare bright peaks behind shaded rock at noon. Also fixed surface shader declarations during Babylon plugin construction, cloud cache texture enumeration and mirror selection. Shared files outside render include app/game, app/inland-water and world/wildlife. No tests, builds, type checks or performance measurements.
+
+1 • bounce:a in daylight, scene-light, renderer and world. Weighted tile normals plus actual land tint now modulate reflected light. Canopy fallback for missing tiles. Compare a forest edge and exposed rock at sunset. Overrides light:b when combined.

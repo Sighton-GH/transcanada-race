@@ -24,3 +24,11 @@ it('keeps highlights ordered and below white',()=>{
   last=shown
  }
 })
+import {TerrainIrradiance,slopeGain} from '../src/render/look/daylight'
+it('favours slopes facing the sun',()=>expect(slopeGain(-8,0,.8,.6,0)).toBeGreaterThan(slopeGain(8,0,.8,.6,0)))
+it('drops sampled ground on tile release',()=>{
+ const map=new TerrainIrradiance(),out=new Float32Array(4)
+ const release=map.install(Float32Array.of(0,0,0,16,0,0,0,0,16),Uint32Array.of(0,1,2),{x:0,y:0,z:0})
+ const paint=()=>map.paint(out,0,4,4,{version:1,colourAt:()=>[.8,.2,.1]},{x:0,y:1,z:0})
+ paint();expect(out[0]).toBeGreaterThan(out[1]);release();out.fill(0);paint();expect(out[0]).toBe(0)
+})

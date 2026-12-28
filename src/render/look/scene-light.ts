@@ -1,4 +1,5 @@
-import {CanopyProbes} from './daylight'
+import type {LandGround} from "../land-ground";
+import {TerrainIrradiance,CanopyProbes} from './daylight'
 import {skyRadiance,type Vec3Like} from '../sky-model'
 import {trials as pack} from '../../trials/pack-6';
 /**
@@ -61,7 +62,7 @@ export const TUNNEL_LAMPS:Readonly<Record<TunnelLining,{readonly gapM:number;rea
 const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
-const probesOn=pack.light==='a'||pack.light==='d'
+const probesOn=pack.bounce==='a'||pack.light==='a'||pack.light==='d'
 const domeOn=pack.light==='c'||pack.light==='d'
 const ROWS=probesOn?8:7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
 function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
@@ -106,6 +107,10 @@ export class SceneLight {
  private changed=false
  private centreX=NaN
  private centreZ=NaN
+ readonly terrainLight=pack.bounce==='a'?new TerrainIrradiance():null
+ private terrainStamp=-1
+ private colourStamp=-1
+ private sunStamp=NaN
  private revision=-1
  // Rows 4–6 reserve columns 0–23 for tunnels. No new material inputs.
  directionalSky(sun:Vec3Like,turbidity:number,overcast:number){
@@ -117,15 +122,19 @@ export class SceneLight {
   }
   this.changed=true
  }
- windowAt(x:number,z:number,ox:number,oz:number){
+ windowAt(x:number,z:number,ox:number,oz:number,land:LandGround|null){
   if(!this.canopy)return
   const cx=(Math.floor(x/32)-3)*32,cz=(Math.floor(z/32)-3)*32
-  if(this.centreX===cx-ox&&this.centreZ===cz-oz&&this.revision===this.canopy.version)return
+  const sunKey=Math.round(this.sunward.y*100)*1000000+Math.round(this.sunward.x*100)*1000+Math.round(this.sunward.z*100)
+  const dirty=this.terrainLight&&(this.terrainStamp!==this.terrainLight.version||this.colourStamp!==(land?.version??0)||this.sunStamp!==sunKey)
+  if(!dirty&&this.centreX===cx-ox&&this.centreZ===cz-oz&&this.revision===this.canopy.version)return
+  this.terrainStamp=this.terrainLight?.version??0;this.colourStamp=land?.version??0;this.sunStamp=sunKey
   this.centreX=cx-ox;this.centreZ=cz-oz;this.revision=this.canopy.version
   write4(this.data,cell(6,36),cx-ox+16,cz-oz+16,0,0)
   for(let i=0;i<64;i++){
    const open=this.canopy.openness(cx+(i%8)*32,cz+Math.floor(i/8)*32)
    write4(this.data,cell(7,i),.056+.16*open,.091+.071*open,.038+.053*open,open)
+   this.terrainLight?.paint(this.data,cell(7,i),cx+(i%8)*32+16,cz+Math.floor(i/8)*32+16,land,this.sunward)
   }
   this.changed=true
  }
@@ -214,8 +223,8 @@ const UNLIT=/^(sky-|cloud-|sun-disc|far-terrain-occluder|scene-lamps|weather-|la
 /** Shared with the plugins that shade one kind of surface (road, water, leaves): how open to the sky a point is, and what the lamps give it. */
 const num=(l:TunnelLining)=>{const t=TUNNEL_LAMPS[l];return [t.gapM,t.heightM,t.side,t.power].map(v=>v.toFixed(3)).join(',');},tone=(l:TunnelLining)=>TUNNEL_LAMPS[l].colour.map(v=>v.toFixed(3)).join(',');
 function fillCode(albedo:string){
- if(pack.light==='now')return ''
- if(pack.light==='b')return `slLampDiffuse=slLampDiffuse+slOpen*slSunColour.xyz*${albedo}*(.12+.48*(1.-abs(slN.y)))*max(0.,dot(slN,slSun.xyz));`
+ if(pack.light==='now'&&!probesOn)return ''
+ if(pack.light==='b'&&!probesOn)return `slLampDiffuse=slLampDiffuse+slOpen*slSunColour.xyz*${albedo}*(.12+.48*(1.-abs(slN.y)))*max(0.,dot(slN,slSun.xyz));`
  return `
  vec3 slBounce=vec3(0.);
  float slExposure=1.;

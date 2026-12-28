@@ -61,3 +61,62 @@ export class CanopyProbes {
   return .26+.74*Math.exp(-(this.cells.get(probeKey(x,z))??0)/210)
  }
 }
+
+/** Incidence on the slope from two centred 16 m elevation differences.
+ * Divide by the level-ground reference only where the sun is high enough. */
+export function slopeGain(dx:number,dz:number,sx:number,sy:number,sz:number){
+ const up=Math.max(0,sy)
+ const incidence=Math.max(0,(16*sy-dx*sx-dz*sz)/Math.hypot(16,dx,dz))
+ return Math.min(1.85,(.22+incidence)/(.22+up))
+}
+export function diffuseReflectance(display:number){
+ return .025+.72*Math.min(1,Math.max(0,display))**2.2
+}
+
+interface SurfaceSum {x:number;y:number;z:number;height:number;count:number}
+interface TintSource {version:number;colourAt(x:number,y:number,z:number):readonly number[]|null}
+/** Area-weighted normals keep the same response when a bank is subdivided.
+ * Store per-install contributions so overlapping tiles can leave in any order. */
+export class TerrainIrradiance {
+ private cells=new Map<number,SurfaceSum>()
+ version=0
+ private sum(map:Map<number,SurfaceSum>,key:number){
+  let v=map.get(key)
+  if(!v){v={x:0,y:0,z:0,height:0,count:0};map.set(key,v)}
+  return v
+ }
+ install(p:Float32Array,indices:Uint32Array,anchor:{x:number;y:number;z:number}){
+  const tile=new Map<number,SurfaceSum>()
+  for(let i=0;i+2<indices.length;i+=3){
+   const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3
+   const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2]
+   const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2]
+   const ny=uz*vx-ux*vz,sign=Math.sign(ny)
+   if(!sign)continue
+   const x=anchor.x+(p[a]+p[b]+p[c])/3,z=anchor.z+(p[a+2]+p[b+2]+p[c+2])/3
+   const q=this.sum(tile,probeKey(x,z))
+   q.x+=sign*(uy*vz-uz*vy);q.y+=Math.abs(ny);q.z+=sign*(ux*vy-uy*vx)
+   q.height+=(anchor.y+(p[a+1]+p[b+1]+p[c+1])/3)*Math.abs(ny);q.count++
+  }
+  const merge=(factor:number)=>{
+   for(const [key,q] of tile){
+    const s=this.sum(this.cells,key)
+    s.x+=q.x*factor;s.y+=q.y*factor;s.z+=q.z*factor;s.height+=q.height*factor;s.count+=q.count*factor
+    if(!s.count)this.cells.delete(key)
+   }
+   this.version++
+  }
+  merge(1)
+  return ()=>{merge(-1);tile.clear()}
+ }
+ paint(out:Float32Array,at:number,x:number,z:number,land:TintSource|null,sun:{x:number;y:number;z:number}){
+  const q=this.cells.get(probeKey(x,z))
+  if(!q||q.y<.001)return
+  const gain=slopeGain(-16*q.x/q.y,-16*q.z/q.y,sun.x,sun.y,sun.z)
+  const rgb=land?.colourAt(x,q.height/q.y,z)
+  for(let k=0;k<3;k++){
+   const base=out[at+k]
+   out[at+k]=gain*(rgb?.length===3 ? .25*base+.75*diffuseReflectance(rgb[k]):base)
+  }
+ }
+}

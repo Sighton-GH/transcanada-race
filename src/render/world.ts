@@ -1,3 +1,4 @@
+import {SceneLight as TileLighting} from './look/scene-light';
 import {trials as packSix} from '../trials/pack-6';
 import {damageFacade} from "./car-wall-contact";
 import {addWalks} from './people';
@@ -464,6 +465,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      installed.push(mesh!)
      if(staged){staged.push(mesh!);mesh!.setEnabled(false);yield;first=scene.meshes.length}
     }
+   }
+   if(kind==='terrain'&&anchor&&packSix.bounce==='a'){
+    const probes=TileLighting.find(scene)?.terrainLight
+    if(probes)reclaim.push(probes.install(surface.positions,surface.indices,anchor))
    }
    if(surface.inland){
     const {positions,indices,flow}=surface.inland,finish=waterSurfaces.clear;
