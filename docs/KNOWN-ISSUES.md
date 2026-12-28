@@ -48,7 +48,6 @@ The list is `tools/audit/known-faults.json`; the check fails only on what is not
   stones in the asphalt near by (they must not shimmer), and white water on the Thompson near km 330.
 - The driving display has two other looks, `?try=hud:a` (quiet until something changes) and `?try=hud:b` (in the colour of the car).
 - Softer shadow edges further from what casts them are not in the game: the way Babylon does it drew no shadow at all here.
-- The far bank of the Fraser near km 214 and of the Thompson near km 330 has a ragged, curtain-like edge (land work).
 
 ## Making a route, 28 December 2026 (G16)
 
