@@ -13,7 +13,7 @@ export function settleVerges(terrain:IndexedSurface & {positions:Float32Array},f
     const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.25));
     let most=0;
     for(let k=0;k<=steps;k++){
-      const f=k/steps,h=y+dy*f,road=roads.sample(x+dx*f,z+dz*f,h-.32,h-.002)?.height;
+      const f=k/steps,h=y+dy*f,road=roads.sampleHeight(x+dx*f,z+dz*f,h-.32,h-.002);
       if(road!==undefined&&h-road>.002&&h-road<.32)most=Math.max(most,h-road+.035);
     }
     if(most){

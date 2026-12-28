@@ -107,6 +107,8 @@ export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:num
       }
       else if(map.hit(x,z)!==start)return .5;
     }
+    if(len<=3.5)return 0;
+    if(len>12)return .5;
     const away=distance(x,z);
     return len>(away>180?12:away>60?6:3.5)?.5:0;
   });
