@@ -124,11 +124,10 @@ export function segments(def: VehicleDefinition, steer: number,joints?:readonly 
 }
 
 import type {VehicleState} from './types';
-import {trials} from '../trials/pack-2';
 /** Articulated single-track model. Each trailing axle sees the velocity
  * at the preceding drawbar. Tyre force and yaw inertia bound its response. */
 export function advanceHitches(def:VehicleDefinition,state:VehicleState,dt:number){
- if(trials.haul==='now'||!isRig(def.id))return;
+ if(!isRig(def.id))return;
  const sizes=units[def.id];
  if(sizes.length<2)return;
  const joints=state.hitches??=new Array(sizes.length*2).fill(0);

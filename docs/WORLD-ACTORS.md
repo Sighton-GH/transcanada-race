@@ -44,7 +44,7 @@ No more vehicles come in than would find a body among the 31 (52 with twelve pro
 
 ## Far traffic without bodies
 
-`src/ai/far-traffic.ts`. A civilian vehicle that `needsPhysics` says nobody can touch or look at closely has its Rapier body switched off (`PhysicsWorld.coastAgent`) and a `Coaster` moves its state along the road: the same lane, headway, bend and stop rules (`routeFollowingControl`, asked five times a second), speed and place across the road worked out 120 times a second, and the height and tilt it had on its wheels kept to the millimetre. The road's direction and slope change in one step at each surveyed point, so the `Coaster` eases them over 8 m on either side, and drives its own lane's length in a bend rather than the middle's. `wakeAgent` puts the body back there at its speed. Fuel, distance and wheel turn go on. Unseen civilians without a place move the same way. Rivals, police, wrecks and cars off their lane always have bodies, with one exception: an oncoming vehicle going over to or from its own carriageway where a two-way road opens into a divided one (`crossesOver`).
+`src/ai/far-traffic.ts`. A civilian vehicle that `needsPhysics` says nobody can touch or look at closely has its Rapier body switched off (`PhysicsWorld.coastAgent`) and a `Coaster` moves its state along the road: the same lane, headway, bend and stop rules (`routeFollowingControl`, asked ten times a second), speed and place across the road worked out 120 times a second, and the height and tilt it had on its wheels kept to the millimetre. The road's direction and slope change in one step at each surveyed point, so the `Coaster` eases them over 8 m on either side, and drives its own lane's length in a bend rather than the middle's. It reads the road every two metres or so and glides between, within a centimetre, and never across a surveyed point, so its height stays exact. `wakeAgent` puts the body back there at its speed. Fuel, distance and wheel turn go on. Unseen civilians without a place move the same way. Rivals, police, wrecks and cars off their lane always have bodies, with one exception: an oncoming vehicle going over to or from its own carriageway where a two-way road opens into a divided one (`crossesOver`).
 
 ## Closed lanes
 
@@ -52,7 +52,7 @@ No more vehicles come in than would find a body among the 31 (52 with twelve pro
 
 ## Wanted level
 
-A moving patrol remembers speeding it saw, even when sight is lost during its reaction. Both moving and parked units use the limit at their position plus a tolerance of 3, 0.5 or 0 km/h (Relaxed, Balanced, Relentless). Reports from other drivers build a record more slowly. The first dispatch needs 4, 3 or 2 offences respectively. Each additional 3, 2 or 2 requests another unit without a difficulty cap. The physical and save budgets remain in force. The last responding unit leaving ends the active chase. The HUD counts responding units separately from requests.
+A moving patrol remembers speeding it saw, even when sight is lost during its reaction. Both moving and parked units use the limit at their position plus a tolerance of 3, 0.5 or 0 km/h (Relaxed, Balanced, Relentless). Reports from other drivers build a record more slowly. The first dispatch needs 4, 3 or 2 offences respectively. Each additional 3, 2 or 2 requests another unit, up to 6, 9 or 12. The physical and save budgets remain in force. The last responding unit leaving ends the active chase. The HUD counts responding units separately from requests.
 
 A witnessed impact caused by the player counts from 2 m/s change in speed, with three seconds between counts. At 13.75 m/s it counts as ramming. Leaving by over 100 m without stopping can add hit and run. Other reports cover wrong-way driving, evasion, a close merge that forces braking or a swerve, passing outside the road or in opposing lanes, entering a closure and sustained close following. For vehicle pairs the approach speeds along the contact normal before collision resolution determine responsibility. This is a physical approximation, particularly for side swipes. Older inputs without that information use contact side.
 
@@ -68,11 +68,34 @@ A witnessed impact caused by the player counts from 2 m/s change in speed, with 
 Later intervals scale up on open roads and down to 60% under helicopter guidance. Ambient patrol spacing averages 3 km in the city and town centres, 8 km in the valley and 32 km on open road before placement checks. Each unit has a seeded deadline within 10% of 60, 120 or 200 seconds. After first sight the search lasts up to 18, 28 or 45 seconds. Withdrawing units wait 20–35 seconds before responding again. Relaxed uses ordinary cars and earlier braking. Relentless asks for fast cars from the first call.
 
 - **Which car.** Patrol cars (230 to 245 km/h) for an ordinary chase; the interceptor (345 km/h, as fast as the slowest player car) once the player passes 187 km/h or the heat passes 50. A motorcycle (290 km/h) for one unit in three at most, and only with road grip of .65 or more.
-- **In front.** One unit slows in front once another is on the tail, two in different lanes and 32 m apart with the helicopter up or at heat 75, so there is always a way past. A unit moves into the player's lane only with four seconds in hand, more the faster the player comes. A fast car that is nearly there finds every unit, and every driver giving way to a siren, holding its place (`holdsLane`, `PASSING_S`).
+- **How they stop a car.** See the next section.
 - **Riders** follow and watch, may use the gaps between lanes, and never put themselves in front of a car.
 - **Lost.** A unit more than 900 m behind a car it cannot match drops out, and one further along takes over.
 
-Measured with the real route, roads and physics (Balanced, 90 to 140 s each): see STATUS.md, 23 December.
+## How they stop a car
+
+`src/ai/police-tactics.ts` holds the parts, speeds and values; `world-actors.ts` places the units. The **response level** (`responseLevel`, 1 to 5) follows the pressure of the chase, which the offences on record hold up. The status line shows it.
+
+| Level | From heat | What comes | Units: Relaxed, Balanced, Relentless |
+| --- | --- | --- | --- |
+| 1 | 25 | patrol cars | 1, 1, 1 |
+| 2 | 40 | more of them, motorcycles; one slows down in front | 2, 2, 3 |
+| 3 | 55 | fast cars, the helicopter; two in front (Relentless three) | 3, 4, 5 |
+| 4 | 70 | vans in blockades, spike strips | 4, 6, 8 |
+| 5 | 85 | tactical trucks and armoured carriers in blockades | 6, 9, 12 |
+
+While nobody sees the car the level comes down in steps, one every quarter of the escape time, to 1; at the end of it they give up.
+
+- **From both sides.** Units come by turns from behind and from further along the road, 830 m away or more and never in view. The first comes from behind.
+- **Behind** (`behindMps`): one on the tail, .4 to .8 s back, the next two beside the car, the others queued. With nobody in front and two or more behind, the nearest drives past to get there.
+- **In front** (`aheadMps`): a unit waits on the shoulder until the car is near (`meetM`), pulls out, lets it come up and then slows down with it (.9, 1.5 or 2.2 m/s²), never faster than the car behind could brake at half its grip. The one in the car's own lane leads; the next takes the lane beside it, 34, 26 or 17 m further on, which is the way through. No more than all lanes but one.
+- **Stopped.** Units in front back up to the car and shut it in; after 8 to 14 s it is caught.
+- **Blockades** stand 1 km ahead or 13 s of driving, on open, straight and level road that is loaded: a heavy vehicle in every lane but one, turned a little, and a patrol car on the shoulder. On a two-way road only their own side is shut. **Strips** are 2.7 m wide, lie across one lane and are pulled in once the car has passed. Heavy vehicles do not race: once passed they clear the road.
+- **Way out.** Another lane, the gap between two cars side by side, speed, or getting out of sight. Tests hold that no moment shuts the whole road.
+
+## Crash scenes
+
+`src/ai/incident.ts`. A driver whose car is damaged, or who feels a knock that changes the player's speed by 1.2 m/s, stops for it: hazard lights on, on to the shoulder at walking pace if the car still drives, where it stands if it does not. A patrol car comes first, an ambulance and a fire engine after harder crashes, a tow truck last. They stand behind it with cones and lights, for 20 s of work or more by the damage, and leave when the lane is clear. A wreck in the lane is winched to the shoulder; one that will not move is taken apart behind screens. When no crew can get there it ends after four minutes. A driver who follows fast and close, or comes round a bend in fog, may not stop in time and adds to it. The player who drives on for 100 m gets a hit and run on record, seen or not: the other driver reports it.
 
 ## Fictional pursuit causality
 

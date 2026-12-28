@@ -128,13 +128,14 @@ describe('G11 fictional police pursue the player along the road', () => {
 
   it('a unit in front drives on past roadworks instead of stopping in the one open lane', async () => {
     // As above, but once the unit is there the road is roadworks from end to end.
-    const f = await setup(2000, 62), cruise = 150 / 3.6, closures = new LaneClosures(f.route); let works = false, slowest = Infinity, there = 0; closures.covers = () => works; f.context.routeMetadata.laneClosures = closures;
+    const f = await setup(2000, 62), cruise = 150 / 3.6, closures = new LaneClosures(f.route); let works = false, slowest = Infinity, aimed = Infinity, there = 0; closures.covers = () => works; f.context.routeMetadata.laneClosures = closures;
     for (let i = 0; i < 120 * 150 && f.campaign.status !== 'restart-required'; i++) {
       tick(f, f.c.laneCentresM[0]!, cruise);
       const unit = police(f).find(a => a.status === 'responding' && a.progressM > f.campaign.progressM && a.progressM < f.campaign.progressM + 100 && f.coordinator.states.has(a.id)); if (!unit) continue;
-      works = true; there++; slowest = Math.min(slowest, unit.vehicle.speedMps);
+      works = true; there++; if (there > 120 * 8) { slowest = Math.min(slowest, unit.vehicle.speedMps); aimed = Math.min(aimed, unit.targetSpeedMps); } // It stood waiting on the shoulder, so it has eight seconds to get going.
     }
-    expect(there).toBeGreaterThan(120); expect(slowest).toBeGreaterThan(17); expect(f.campaign.status).not.toBe('restart-required');
+    expect(there).toBeGreaterThan(120 * 9); expect(aimed).toBeGreaterThan(17); expect(slowest).toBeGreaterThan(12); // One that has just gone past the player is still gathering speed.
+     expect(f.campaign.status).not.toBe('restart-required');
   }, 180_000);
 
   it('hands a physical actor that leaves the installed collision back to the far integrator', async () => {

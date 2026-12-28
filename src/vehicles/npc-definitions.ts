@@ -76,7 +76,7 @@ function response(id:string,source:string,name:string,massKg:number,limit:number
 }
 /** Shorter and lower than a freight truck, and much heavier than a car: they block a road and are not moved aside easily. */
 function heavyResponse(id:string,name:string,description:string,massKg:number,limit:number,body:Pick<VehicleDefinition,'lengthM'|'widthM'|'heightM'|'wheelbaseM'|'trackM'|'cogHeightM'|'frontWeightFraction'|'wheelRadiusM'>):VehicleDefinition{
- return {...response(id,'traffic-truck',name,massKg,limit),description,...body};
+ return {...response(id,'traffic-truck',name,massKg,limit),description,baseColor:'#111c25',...body};
 }
 export const RESPONSE_FLEET=[
  response('police-van','traffic-van','Response van',3800,32),

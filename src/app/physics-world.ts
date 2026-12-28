@@ -511,7 +511,7 @@ export class PhysicsWorld {
         .setTranslation(side * (def.widthM * 0.455 - def.heightM * BELT_ROUND), def.heightM * BELT_AT - def.cogHeightM, 0), .12)),
       ...(player ? [-1, 1] : []).map(side => listen(runner().setTranslation(side * (def.widthM * 0.455 - round), def.heightM * 0.20 + round - def.cogHeightM, 0), .12)),
     ];
-    const train=trials.haul==='a'&&!player&&isRig(def.id)&&units[def.id].length>1?
+    const train=!player&&isRig(def.id)&&units[def.id].length>1?
       new TrailerTrain(this.world,body,state,units[def.id],colliders):undefined;
     body.recomputeMassPropertiesFromColliders();
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
@@ -1114,7 +1114,7 @@ export class PhysicsWorld {
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
 }
 
-type Unit={body:RigidBody;length:number;mass:number;springs:number[]};
+type Unit={body:RigidBody;length:number;centreZ:number;mass:number;springs:number[]};
 function product(a:Rotation,b:Rotation):Rotation{
  return {x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,y:a.w*b.y-a.x*b.z+a.y*b.w+a.z*b.x,
   z:a.w*b.z+a.x*b.y-a.y*b.x+a.z*b.w,w:a.w*b.w-a.x*b.x-a.y*b.y-a.z*b.z};
@@ -1122,6 +1122,10 @@ function product(a:Rotation,b:Rotation):Rotation{
 /** The vehicle reference stays at the combination midpoint for route and
  * obstacle queries. Only the tractor mass sits forward of that reference.
  * Trailer origins are at their own centres of mass. */
+/** From the tail of a trailer to its wheels, metres, front pair first. */
+const bogie=(lengthM:number,wheel:number)=>lengthM<15?(wheel<2?3.32:2.44):(wheel<2?2.39:1.14);
+/** Share of its length that a trailer's centre of mass lies in front of its wheels. */
+const TONGUE_SHARE=.02;
 class TrailerTrain {
  readonly units:Unit[]=[];
  readonly nose:number;
@@ -1142,8 +1146,10 @@ class TrailerTrain {
   let prior=tractor,tail=this.nose-l/2;
   for(let i=1;i<sizes.length;i++){
    const length=sizes[i],mass=def.massKg*length/def.lengthM;
+   // Loaded so that its own axles carry most of it: a tongue that pressed any harder on the tail would lift the tractor's nose.
+   const centreZ=-length/2+(bogie(def.lengthM,0)+bogie(def.lengthM,2))/2+TONGUE_SHARE*length;
    const body=world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setCcdEnabled(true).setAngularDamping(.32)
-    .setAdditionalMassProperties(mass,{x:0,y:0,z:0},{x:mass*(h*h+length*length)/12,y:mass*(w*w+length*length)/12,z:mass*(w*w+h*h)/12},{x:0,y:0,z:0,w:1}));
+    .setAdditionalMassProperties(mass,{x:0,y:0,z:centreZ},{x:mass*(h*h+length*length)/12,y:mass*(w*w+length*length)/12,z:mass*(w*w+h*h)/12},{x:0,y:0,z:0,w:1}));
    world.removeCollider(colliders[i],false);
    colliders[i]=world.createCollider(RAPIER.ColliderDesc.roundCuboid(w*.49-.08,h*.405-.08,length*.5-.09,.08)
     .setTranslation(0,h*.585-def.cogHeightM,0).setMass(0).setFriction(.36).setCollisionGroups(CAR_GROUPS)
@@ -1151,7 +1157,7 @@ class TrailerTrain {
    body.recomputeMassPropertiesFromColliders();
    const joint=world.createImpulseJoint(RAPIER.JointData.spherical({x:0,y:0,z:tail},{x:0,y:0,z:length/2}),prior,body,true);
    joint.setContactsEnabled(false);
-   this.units.push({body,mass,length,springs:[0,0,0,0]});
+   this.units.push({body,mass,length,centreZ,springs:[0,0,0,0]});
    prior=body;tail=-length/2;
   }
  }
@@ -1173,7 +1179,7 @@ class TrailerTrain {
      // tractor's angular velocity extrapolated over the full train.
      const parent=i?this.units[i-1].body:t;
      const speed=parent.velocityAtPoint(pivot);
-     body.setLinvel(sub(speed,cross(body.angvel(),reach)),true);
+     body.setLinvel(sub(speed,cross(body.angvel(),rotate(turn,{x:0,y:0,z:length/2-this.units[i].centreZ}))),true);
    }
    pivot=sub(at,reach);
   }
@@ -1185,7 +1191,7 @@ class TrailerTrain {
    b.resetForces(true);b.resetTorques(true);
    this.ray.dir=scale(up,-1);
    for(let i=0;i<4;i++){
-    const z=-u.length/2+(d.lengthM<15?(i<2?3.32:2.44):(i<2?2.39:1.14));
+    const z=-u.length/2+bogie(d.lengthM,i);
     const start=this.ray.origin=add(p,rotate(q,{x:(i%2?1:-1)*d.widthM*.41,y:.32,z}));
     const rest=d.cogHeightM+.32;
     const hit=this.world.castRayAndGetNormal(this.ray,rest+.26,true,undefined,WHEEL_RAY_GROUPS,undefined,b,

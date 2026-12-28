@@ -94,13 +94,15 @@ it('uses a Rapier contact box for every moving unit including the last trailer',
       state.steeringAngleRad = 0.1;
       const h = world.addAgent(d.id, state);
       world.step({ steer: 0, throttle: 0, brake: 0 });
-      const parts = segments(d, h.state.steeringAngleRad);
-      expect(h.body.numColliders()).toBe(parts.length);
+      // Each trailer is a body of its own behind the tractor's now (it was one body with a box for each), coupled to the unit in front.
+      const parts = segments(d, 0), bodies = [h.body, ...((world as unknown as { agents: Map<string, { train?: { units: { body: typeof h.body }[] } }> }).agents.get(d.id)!.train?.units ?? []).map(u => u.body)];
+      expect(bodies.length).toBe(parts.length);
+      let couplingZ: number | undefined;
       for (const [j, p] of parts.entries()) {
-        const col = h.body.collider(j);
-        expect(col.halfExtents()?.z).toBeCloseTo(p.length / 2, 4);
-        expect(col.translationWrtParent()!.x).toBeCloseTo(p.x, 4);
-        expect(col.rotationWrtParent()!.y).toBeCloseTo(Math.sin(p.angle / 2), 4);
+        const box = bodies[j]!.collider(0), half = p.length / 2;
+        expect(bodies[j]!.numColliders()).toBe(1); expect(Math.abs(box.halfExtents()!.z - half)).toBeLessThan(.1);
+        const front = box.translation().z + half; if (couplingZ !== undefined) expect(front).toBeCloseTo(couplingZ, 1);
+        couplingZ = box.translation().z - half;
       }
     }
   } finally {
@@ -203,3 +205,24 @@ it('measures the bumper gap to a stopped rival, patrol and roadwork barrier on a
     }
   }
 }, 90000);
+
+it('carries its trailers level: a tongue never presses the tail down and lifts the nose', async () => {
+  for (const d of CIVILIAN_VARIANTS) {
+    if (!isRig(d.id)) continue;
+    const world = await PhysicsWorld.create(null, null, createVehicleState('atlas-v16', { x: 60, y: 1, z: 0 }));
+    try {
+      world.addBoxObstacle({ x: 0, y: -1, z: 0 }, { x: 100, y: 1, z: 2000 });
+      const state = createVehicleState(d, { x: 0, y: d.cogHeightM, z: 0 }); state.rotation = { x: 0, y: 0, z: 0, w: 1 }; state.speedMps = 20;
+      const h = world.addAgent(d.id, state), trailers = (world as unknown as { agents: Map<string, { train?: { units: { body: typeof h.body }[] } }> }).agents.get(d.id)!.train?.units ?? [];
+      let lean = 0, sunk = 0;
+      const drive = (seconds: number) => { for (let i = 0; i < seconds * 120; i++) {
+        world.setAgentInput(d.id, { throttle: .1, brake: 0, steer: 0 }, {}); world.step({ steer: 0, throttle: 0, brake: 1 });
+        for (const body of [h.body, ...trailers.map(u => u.body)]) { const q = body.rotation(); lean = Math.max(lean, Math.abs(Math.asin(2 * (q.w * q.x - q.y * q.z)))); sunk = Math.max(sunk, Math.abs(body.translation().y - d.cogHeightM)); }
+      } };
+      drive(3);
+      // And the same when it gets its body back after a while without one (far-traffic.ts).
+      world.coastAgent(d.id); h.state.position.z += 40; h.state.verticalSpeedMps = 0; world.wakeAgent(d.id); drive(2);
+      expect(lean, d.id).toBeLessThan(.018); expect(sunk, d.id).toBeLessThan(.16);
+    } finally { world.dispose(); }
+  }
+});

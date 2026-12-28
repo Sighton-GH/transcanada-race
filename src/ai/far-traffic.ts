@@ -1,5 +1,4 @@
 import {advanceHitches} from "../vehicles/traffic-rigs";
-import {trials} from '../trials/pack-2';
 import type { VehicleState } from '../vehicles';
 import { getVehicleDefinition, GRAVITY } from '../vehicles';
 import { OPPOSITE_CROSSFALL } from '../world/corridor-grading';
@@ -255,7 +254,7 @@ export class Coaster {
     const def = getVehicleDefinition(state.definitionId), spin = v / def.wheelRadiusM;
     // Once a route driver moves the combination, absolute velocities from
     // the last physical frame are obsolete. Keep the live articulation.
-    if(trials.haul==='a'&&state.trailerPoses)delete state.trailerPoses;
+    if(state.trailerPoses)delete state.trailerPoses;
     advanceHitches(def,state,dt);
     // Fuel for the work of holding or gaining speed on this slope, by the same efficiencies as with full physics (dynamics.ts).
     const pull = Math.max(0, .5 * 1.225 * def.dragAreaM2 * v * v + def.massKg * (GRAVITY * (.012 + at.grade * this.direction) + this.accelerationMps2)), burnt = Math.min(state.fuelL, (pull * v / .91 / .32 / 34_000_000 + .00055) * dt);

@@ -58,10 +58,11 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
    kit.box('medical-stripe',[.032,.27,def.lengthM*.76],[side*def.widthM*.5,def.heightM*.4,0],right);
   }
   if(def.id==='aid-tow')for(const side of [-1,1])kit.box('recovery-arm',[.12,.16,1.05],[side*.56,.48,-def.lengthM*.5],gloss,{turn:[-.24,0,0]});
+  // The police's own trucks carry their band and name on their sloped sides (road-heavy.ts), and their beacons on a lower roof.
+  const own=chosen.body==='tactical'||chosen.body==='armoured',[beaconY,beaconZ]=chosen.body==='tactical'?[2.965,.55]:chosen.body==='armoured'?[2.145,.95]:[def.heightM+.065,0];
   for(const side of [-1,1]){
-   apart.add(kit.box('beacon',[.54,.14,.25],[side*.28,def.heightM+.065,0],side<0?blue!:red!));
-   kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);
-   if(def.id==='police-armoured')for(let i=0;i<5;i++)kit.box('armour',[.055,.84,1.2],[side*def.widthM*.499,def.heightM*.73,i*1.32-4],gloss,{round:.04});
+   apart.add(kit.box('beacon',[.54,.14,.25],[side*.28,beaconY,beaconZ],side<0?blue!:red!));
+   if(!own)kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);
   }
  }
  if(police&&chosen.kind==='car')for(const lamp of dressPolice(kit,def,chosen,built,{...m,stripe:mat('livery','#1f6f8c',.2,.35),blue:blue!,red:red!}))apart.add(lamp);

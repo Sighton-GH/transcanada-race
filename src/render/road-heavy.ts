@@ -169,6 +169,7 @@ export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,
    const upper=hull('crew-body',m.paint,[{z:back,half:1.19,low:1.70,top:2.86,round:.06,roof:1.05,edge:true},{z:.92,half:1.21,low:1.70,top:2.90,round:.06,roof:1.07,edge:true}]);
    house({back:.90,header:1.52,front:2.02,belt:1.71,top:2.80,half:1.18,roof:1.06,door:1.02,eye:2.28,head:1.28,x:-.50},m.paint,{wall:false,roofTo:.88,roofHigh:.10});
    kit.onSkin(joinSurfaces([lower.data,upper.data]));
+   for(const s of [-1,1])box('response-band',m.white,[.02,.10,1.94-back-.06],[s*1.208,1.55,(1.94+back+.06)/2]);livery([-1.1,1.30],.20);
    for(const [a,b] of [[-.10,.52],[-1.22,-.60],[-2.34,-1.72]] as const){both('port-frame',m.gloss,a-.05,b+.05,2.05,2.48,.010,1);both('side-windows',m.lens,a,b,2.10,2.43,.018,1);}
    seams([[[1.86,1.68],[1.86,.80]],[[1.02,1.68],[1.02,.80]]]);handle(1.21,1.58,1.16);
    kit.panel('rear-window',m.lens,'rear',[[-.62,2.08],[-.12,2.08],[-.12,2.45],[-.58,2.45]],.012,2,1);kit.panel('rear-window',m.lens,'rear',[[.12,2.08],[.62,2.08],[.58,2.45],[.12,2.45]],.012,2,1);kit.panel('rear-door-gap',m.dark,'rear',[[-.008,.75],[.008,.75],[.008,2.75],[-.008,2.75]],.012,1,1);
@@ -186,12 +187,15 @@ export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,
    hull('belly',m.dark,[{z:-E+.30,half:.82,low:.58,top:1.10,round:.02,edge:true},{z:2.70,half:.82,low:.56,top:1.10,round:.02,edge:true},{z:E-.20,half:.76,low:.92,top:1.16,round:.02}]);
    // Slits: two for the driver on the front slope, three each side.
    const slope=Math.atan2(2.08-1.54,1.20);for(const s of [-1,1]){box('vision-frame',m.gloss,[.60,.05,.30],[s*.42,1.905,1.80],.02,[slope,0,0]);box('vision-block',m.lens,[.50,.05,.20],[s*.42,1.918,1.80],.02,[slope,0,0]);}
+   for(const s of [-1,1])box('response-band',m.white,[.02,.075,3.10],[s*1.012,1.90,-.17],undefined,[0,0,s*.345]);livery([-.35,1.22],.16);
    for(const [a,b] of [[.55,1.05],[-.70,-.20],[-1.95,-1.45]] as const){both('port-frame',m.gloss,a-.05,b+.05,1.56,1.80,.012,1);both('side-windows',m.lens,a,b,1.60,1.76,.020,1);}
    kit.cylinder('lookout',1.24,.26,[0,2.20,-.35],m.paint,{sides:simple?10:20});kit.cylinder('lookout-hatch',.86,.07,[0,2.36,-.35],m.gloss,{sides:simple?10:20});for(let i=0;i<(simple?0:6);i++){const a=i/6*Math.PI*2;box('vision-block',m.lens,[.20,.09,.06],[Math.sin(a)*.60,2.27,-.35+Math.cos(a)*.60],.01,[0,a,0]);}
    for(const s of [-1,1]){box('stowage',m.gloss,[.22,.26,1.10],[s*1.02,1.98,-2.35],.04);box('side-step',m.plastic,[.16,.06,.40],[s*1.24,.78,(f0+middle)/2],.02);if(!simple)kit.tube('tow-loop',[kit.local(s*.62,1.02,E-.05),kit.local(s*.62,.92,E+.03),kit.local(s*.62,.82,E-.06)],.028,m.trim,kit.root,5);}
    lamps({x:.80,y:1.14,z:E-.02,wide:.24,high:.15});box('push-bumper',m.plastic,[2.16,.20,.18],[0,.90,E-.10],.05);plate('front',[0,.90,E]);tails(-E+.05,.92,1.16);kit.panel('rear-ramp',m.gloss,'rear',[[-.62,1.02],[.62,1.02],[.56,1.78],[-.56,1.78]],.012,1,1);plate('rear',[-.86,1.36,-E+.03]);
    for(const z of [f0,middle,r0]){wellAt(z,1.30);axleTube(z);}roll([[f0,0],[r0,1],[middle,1]],'truck',.38);roof={y:2.08,z:.6,half:.92};break;}
  }
+ /** The invented force's name on both sides, as on its cars (police-dress.ts). */
+ function livery(at:Place,size:number){if(!simple)for(const side of ['left','right'] as const)kit.word('police-name',m.white,side,'ACA POLICE',at,size,.012,.16);}
  /** An invented haulier's name along both sides of a load box. */
  function name(word:string,y:number,size:number,z:number){
   if(simple)return;const half=1.294,wide=lettering(word,size,.17).width;

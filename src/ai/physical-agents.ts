@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-2';
 import {haulLimit,trailerMargin,sweptLane} from './haul';
 import {isRig,trailerLean} from '../vehicles/traffic-rigs';
 import {turnInput,type Turn} from './turnaround';
@@ -430,7 +429,7 @@ export class PhysicalAgentCoordinator {
   private backOnRoad(state: VehicleState, progressM: number, direction: 1 | -1, lane: number): void {
     delete state.hitches;delete state.trailerPoses;
     const road = trafficRoad(this.route, progressM, direction), def = getVehicleDefinition(state.definitionId), limit = Math.max(0, road.width / 2 - def.widthM);
-    const lateral = direction < 0 || trials.haul==="a"&&isRig(def.id) ? lane : clamp((state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading), -limit, limit);
+    const lateral = direction < 0 || isRig(def.id) ? lane : clamp((state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading), -limit, limit);
     const height = direction < 0 ? ROAD_SURFACE_RISE_M + levelBeside(this.route, progressM, lateral, road.heading, road.width, direction) : 0;
     state.position = { x: road.x + Math.cos(road.heading) * lateral, y: road.y + height + def.cogHeightM, z: road.z - Math.sin(road.heading) * lateral };
     state.heading = angle(road.heading + (direction < 0 ? Math.PI : 0)); state.rotation = roadRotation(state.heading, road.grade * direction); state.angularVelocity = { x: 0, y: 0, z: 0 };
@@ -668,7 +667,7 @@ export class PhysicalAgentCoordinator {
       const crossing = !state.destroyed && crossesOver(this.route, binding.progressM, binding.direction, coaster ? Math.abs(coaster.offsetM - binding.laneOffsetM) : 0);
       if (binding.other.kind !== 'civilian' && !crossing && !coaster) continue;
       const near = !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
-      const unstable=trials.haul==='a'&&isRig(state.definitionId)&&
+      const unstable=isRig(state.definitionId)&&
         (trailerLean(state.trailerPoses)>.04||Math.abs(state.verticalSpeedMps??0)>1.4);
       const fit = !unstable&&!binding.other.crew?.hooked&&!binding.other.incident&&!state.destroyed && (crossing || Math.abs(here.laneOffsetM - binding.laneOffsetM) < 1.2) && binding.progressM > 30 && binding.progressM < this.route.length - 30;
       if (coaster) { if (near || !fit) { this.coasters.delete(binding.id); this.physics.wakeAgent(binding.id); } continue; }
@@ -701,7 +700,7 @@ export class PhysicalAgentCoordinator {
       // The road under it was unloaded, or it left the mapped ground: it would fall for the rest of the drive.
       const fallen = handle.sunk || !settled && handle.state.position.y < trafficRoad(this.route, binding.progressM, binding.direction).y - FALLEN_M && (handle.state.verticalSpeedMps ?? 0) < -FALLEN_MPS;
       let recover=false;
-      if(trials.haul==='a'&&isRig(handle.state.definitionId)&&!handle.state.destroyed){
+      if(isRig(handle.state.definitionId)&&!handle.state.destroyed){
         const rig=handle.state,q=rig.rotation;
         const stopped=Math.abs(rig.speedMps)<.35&&Math.abs(rig.verticalSpeedMps??0)<.3;
         const since=this.stalled.get(rig)??context.elapsedS;
@@ -759,7 +758,7 @@ export class PhysicalAgentCoordinator {
       // The same pace as far-off rivals (rival-pace.ts), bends included; the route follower adds gaps and its own steering.
       const grip = context.environment?.grip ?? 1, shape = this.shape = context.routeMetadata.curvatureAt, style = rival ? styleOf(rival) : null;
       let target = rival ? rivalOpenRoadMps(rival, context.routeMetadata, end, grip) : binding.other!.targetSpeedMps;
-      const guarded=trials.haul==='a'&&isRig(def.id);
+      const guarded=isRig(def.id);
       if(guarded){
         const ahead=clamp(binding.progressM+binding.direction*Math.max(12,state.speedMps*1.4),0,end);
         target=Math.min(target,haulLimit(this.route,ahead,binding.direction,def.lengthM,grip));

@@ -352,6 +352,7 @@ export class WorldActorManager {
     }
     state.rejectedSpawns++;record(state,null,'spawn-blocked','No unobstructed out-of-view source road position was available.','police-dispatch');
   }
+  private readonly bodiless=new WeakMap<WorldGroundActor,number>();
   private grip=1;
   private nextTrapLookS=-1;
   /** Blockades and spike strips: well ahead and out of sight, on a straight and open piece of road, with a way past each. */
@@ -590,7 +591,10 @@ export class WorldActorManager {
       if(actor.kind==='civilian'&&actor.status!=='disabled'&&hasLeft(actor.progressM,actor.direction,this.route.length)){this.retire(state,actor,'Drove on past the end of the route.');retireTrafficAgent(campaign.traffic,actor.id);continue;}
       // It waited for a body as long as it was out of sight; the player is nearly there now, and it can no longer turn up.
       if(actor.kind==='civilian'&&separation<this.options.visibleRadiusM-40&&this.coordinator.isUnseen(actor.id)){this.retire(state,actor,'No place for this unseen vehicle before it would have come into view.');retireTrafficAgent(campaign.traffic,actor.id);continue;}
-      if(actor.kind==='police'&&separation<this.options.visibleRadiusM-20&&this.coordinator.isUnseen(actor.id)){this.retire(state,actor,'No road was loaded under this unseen unit before it would have come into view.');continue;}
+      if(actor.kind!=='police'||separation>=this.options.visibleRadiusM-20||!this.coordinator.isUnseen(actor.id))this.bodiless.delete(actor);
+      else if(!this.bodiless.has(actor))this.bodiless.set(actor,state.elapsedS);
+      // The road under a unit can be missing for a moment while it loads. Without one for longer it will not turn up, and another is sent.
+      else if(state.elapsedS-this.bodiless.get(actor)!>4){this.retire(state,actor,'No road was loaded under this unseen unit before it would have come into view.');continue;}
       if(actor.vehicle.destroyed||(actor.vehicle.fuelL<=0&&actor.vehicle.batteryKwh<=0&&Math.abs(actor.vehicle.speedMps)<.3)){
         if(actor.status!=='disabled')record(state,actor,'disabled','Vehicle remains in place after damage or depleted energy.');actor.status='disabled';actor.targetSpeedMps=0;actor.emergencyLights=false;
         delete actor.turn;
