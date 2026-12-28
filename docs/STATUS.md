@@ -1,5 +1,82 @@
 # Development status
 
+## Land between sections, side roads, ramps and rivers: what stayed of the pack 7 trials (G02, G03, G16, G29)
+
+Each way was compared with the game as it was, by the map check on the same stretches and by all 1,717 side roads and ramps. The best
+is the one way now; the switches and the rest are out of the code.
+
+| Part | Tried | In the game now |
+|---|---|---|
+| Land where two map sections meet | a to d | An own one. None of the four was better at all six joins. Both sections end on one line across the road, at one height, with one level of water (`section-meeting.ts`, `join-clip.ts`). The 8 m step in the Fraser at Hope is gone |
+| How side roads ride | a to d | None: each threw a car slightly more often. The cause was in the tool: it cut a side road off 40 to 130 m from the highway, so it had to come down to the land within that. It goes as far now as it needs to come down gently (`road-links/compile.ts`). Too steep: 36 places, was 64. Lifts a car at 100 km/h: 124, was 162; at 200 km/h: 76, was 125 |
+| Side roads over low land | a to c | b with c: a short deck over a deep hollow instead of a dam, flatter banks, a rail on a high bank, pipes for creeks under side roads |
+| Where a ramp or side road ends on another | a to c | The paint of b, which lies on the pavement as it is drawn. The welds changed nothing. The step itself is taken out by an own one: a road that ends too high or too low comes to the other's height over 9 m (`junction-plan.ts`) |
+| River banks | a to c | b: the sheet of water runs on under the bank and the picture ends it at the mapped shore. Water outside its shore, of the points within 3 m of it: 3%, was 11%, with no more triangles |
+| Canyon walls | a to d | None: under 1% of the picture changes from the driver's seat, and all four leave more gaps in the ground. The survey is too coarse there for finer triangles to show more |
+| Packed road pieces | a to d | None: no piece was ready sooner. Unpacking took the page 9 to 19 ms a piece instead of 3 |
+
+- **Every piece of a river takes its level from the river's course.** A piece whose ground looked as level as water used to take that instead, and the
+  next one did not: steps of 29 to 81 m in the water at km 193, 277, 495 and 877. With the river heights mended at their source that is not needed any more.
+- **The tool reads a river from its banks as the game does.** A river's bank is often mapped in many parts. `scripts/water/profiles.py` closed each part on
+  its own, which added false water (half squares of 8 km² beside the canyon) and tied rivers together: the Thompson lay up to 29 m too high above Lytton. It
+  fills them by the even-odd rule now, like `land-map.ts`. The Fraser and the Thompson fall all the way now, from km 319 to Hope. Where two rivers really share one outline, as the Kicking Horse and
+  the Columbia do at Golden, each is measured on its own down to where they meet. The game's own test for a wide river had the same weakness (`water-outline.ts`).
+- **A shore is cut once**, as coarse as it has to be to fit the piece's limit. It was tried up to six times before one fitted, 0.1 s each.
+- **The route tool can check itself**: `make:leg -- --route <route> --check` builds everything again in a copy and names every stored file that comes
+  out different. It found that the tool took land already fitted to the road for the map's own when the large map files are not at hand: every run moved
+  streets and houses a little further. Mended.
+- **The tests of the route tools had never run**: they were not named like the others.
+
+- **The land comes down to a river as a bank does.** The survey is too coarse for the canyons: the land ended beside the water as high as its cells stood, up to
+  32 m, and hung there like a ragged curtain (km 214). It falls to the water over the last 40 m now (`inland-water.ts`, `BANK_M`), and a creek that joins the river comes down with
+  it. Roads, houses and the bench of a railway keep their ground. `tests/river-banks.test.ts`.
+- **Two map sections share what they measured of a river.** At Golden each had read only its own half, and the water stood 19 m apart at the join.
+- **No holes beside a bend at a join** (km 364.6, 600 m from the road): where the road bends back, the two sections' cells never lie on each other, so both draw them there.
+
+## The whole map checked: water, land, side roads (G16, G29)
+
+`npm run audit:map` ran over all 944 km with everything joined, before and after this work, both times with the check as it is now but for two kinds that are new.
+
+- **Creeks and rivers have one level where two road pieces meet.** Where the map gives a creek no level, each piece took one from its own
+  ground, and the next piece from other ground. Towards the joint the level now comes from the ground that both share (`inland-water.ts`, `jointOf`).
+- **A river keeps its level where a canyon squeezes it** to under 40 m, and a creek that is mapped by its banks no longer takes the level of the river in
+  the valley.
+- **A lake on the hillside near Yale** lay at the level of the Fraser, in a pit 100 m deep beside the road. The river's profile had lost its channel there.
+- **Orchard trees stop a car again.** Where a row was cut short at the edge of a field, the solid trees stood beside those in the picture.
+- The check itself: a creek that lies in its bed up to a cliff's edge is a fall and not a sheet in the air; at the join of two sections only what is seen counts; and the slope of a parking lot is not measured on the bank of the road beside it.
+
+Number of places, and the sizes of all of them added up (metres, square metres, samples or, for slopes, parts of one):
+
+| Kind | Before | Now |
+|---|---|---|
+| coplanar area | 742, 501.4 | 916, 615.0 |
+| doubled | 346, 14,941.0 | 352, 9,893.0 |
+| grade | 60, 11.2 | 36, 6.8 |
+| grade change per 5m | 426, 51.7 | 376, 43.8 |
+| ground seam under water | 20, 223.6 | 6, 17.8 |
+| hanging water | 121, 1,518.9 | 91, 431.5 |
+| isolated deck | 1, 1.0 | 1, 1.0 |
+| launch 100 | 147, 76.0 | 124, 62.1 |
+| launch 200 | 112, 314.2 | 76, 214.5 |
+| launch 50 | 2, 0.6 | 2, 0.6 |
+| lot slope | 75, 15.8 | 76, 14.5 |
+| narrow pavement | 500, 6.2 | 527, 8.0 |
+| onPavement | 5, 5.0 | 5, 5.0 |
+| openEdgeM | 239, 7,143.8 | 252, 10,099.9 |
+| overPavement | 26, 1,578.0 | 35, 1,681.0 |
+| overlapping pavement | 315, 37,332.0 | 255, 14,024.0 |
+| pavement boundary mismatch | 373, 19.5 | 283, 13.6 |
+| uncovered | 0, 0.0 | 1, 3.0 |
+| uphill water | 0, 0.0 | 394, 1,370.6 |
+| water deficit | 420, 35.7 | 439, 35.6 |
+| water level seam | 30, 502.0 | 16, 9.7 |
+| water samples without level | 140, 38,042.0 | 122, 81,247.0 |
+
+Three kinds can't be compared. Open edges are looked for out to 760 m beside a section join now, 160 m before. Water that runs uphill was not looked for. Water without a
+level counts the lakes and rivers that nobody surveyed, 4 km and more from the road: they had a guessed level before, up to 1,000 m wrong.
+
+Water filled, by section: Horseshoe Bay to Hope 94.4%, Hope to Cache Creek 97.5%, Cache Creek to Kamloops 96.4%, Kamloops to Salmon Arm 98.0%, Salmon Arm to Revelstoke 98.4%, Revelstoke to Golden 91.8%, Golden to Banff 94.7%.
+
 ## Close to the road: ground, towns, houses, walls, farms (D37, G02, G03, G15, G29)
 
 Five looks came with trial versions. Each was drawn at the same places beside the game as it was, by day and at night, from
@@ -32,11 +109,12 @@ Times are of the tile worker on a four-core cloud machine, the mean of the same 
     triangles now, and a triangle is passed over by its sides first (`surface-sampler.ts`). The result is the same to the last bit.
   - The ground was cut for water again and again where a bank already had a point, up to a limit of 65,000 points a piece, and
     where the limit fell the rest got none. It is cut once, and only where a bank or a brook runs (`water-outline.ts`,
-    `refine-ground.ts`). A piece with a long shore gets a coarser bank, so that no ground has over 58,000 triangles with it; where two
-    pieces meet both cut alike. The parts of a cut triangle are turned so that no slivers are left. Two ways of cutting were compared
-    on the same places: this one has up to a fifth fewer triangles, takes 0.3 s a piece for the water instead of 0.5 s, and fills more of
-    the small creeks. Of the mapped water, 97.9 to 98.3% is filled on km 329 to 334 and 803 to 808, where it
-    was 86 to 91%; km 24 to 29 has 91% and km 61 to 65 85%, with small creeks between streets and ramps.
+    `refine-ground.ts`). A piece with a long shore gets a coarser bank, so
+    that banks do not bring its ground over 58,000 triangles (ground that is near that without them gets 8,000 more at most). Where two pieces
+    meet both cut alike. The parts of a cut triangle are turned so that no slivers are left. Two ways of cutting were compared on the
+    same places: this one has up to a fifth fewer triangles, takes 0.3 s a piece for the water instead of 0.5 s, and fills more of the
+    small creeks. Of the mapped water, 97.9 to 98.3% is filled on km 329 to 334 and 803 to 808, where it was 86 to 91%; km 24 to 29 has
+    91% and km 61 to 65 85%, with small creeks between streets and ramps.
   - A culvert's pipe stays under the ground also where that dips behind the mouth: one lay in the open at km 331.
 - **The pieces near Vancouver and at km 61 load again.** They were over the limit of 64 MB, and a drive had no road there.
 - **The longest hold when a piece reaches the page is 11 ms, from 33.** Its long plain lists of numbers came in one message.
@@ -61,9 +139,6 @@ name, service lanes and the highway's number written into the tools, and a resta
 The autopilot drove 9 km of it at up to 426 km/h, over the bridge, through the tunnel and the junction and down the hill: always
 0.28 to 0.56 m above the road, no damage. The map check still finds 8 small faults there; see
 [known issues](KNOWN-ISSUES.md#making-a-route-28-december-2026-g16).
-
-**Tests.** Types and lint are clean. The tests of the changed files pass (317). Of the whole suite, run in 15 parts, the first six
-have passed without a failure; the rest was still running at this commit. No browser test: none could be started there.
 
 ## Speed, picture and phone trials: what stayed (G02, G12, G15)
 

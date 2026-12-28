@@ -15,13 +15,28 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## What the whole map check still finds, 28 December 2026 (G16)
+
+The list is `tools/audit/known-faults.json`; the check fails only on what is not in it. The largest of each kind:
+
+- **Steps beside ramps.** Where a ramp's lane leaves the highway while it already climbs, a wedge of 5 to 10 m has a step beside the road, 16 to
+  28 cm high at 7 places (km 14.4, 15.5, 43.9, 54.7, 89.7, 442.2, 484.6). The ramp's height has to meet the road's before
+  `pavement-cut.ts` cuts it.
+- **Water at a cliff.** Creeks 2 m wide end in the air at the edge of a gorge or of a railway's bench at 31 places by more than 5 m (the largest: 82 m at km 225.8, 17 m at km 297.9, 16 m at km 733.5, 13 m at km 834.1).
+- **Water that runs uphill** in the sheet as it is drawn, mostly where a creek meets a river: 394 road pieces, the most 51 m.
+- **Where two sections of the map meet**, far from the road, the ground has steps of up to 20 m at 600 to 760 m from the road (km 364.5), and the check finds the edge of
+  one section's ground above the other's.
+- **Ground over the edge of the left pavement in the Kicking Horse Canyon** (km 808.5 to 812), 20 to 50 cm high and 2 to 5 m wide in places: on the hill side of the canyon's
+  bridges the ground is drawn twice, the cut slope and the land under it. Older than this work.
+- **Slivers and doubled edges in pavement** at nearly every junction: not visible, but they cost triangles.
+- **Lots steeper than 5%** at 76 places, at most 67% (km 429.5): the lot meets ground that belongs to a ramp.
+- **Small creeks near Vancouver** are filled to 85 to 91%; over all, the section from Horseshoe Bay to Hope is at 94.4%.
+
 ## Making a route, 28 December 2026 (G16)
 
 - On the made-up road the map check finds: 7.7% of the river's water missing beside its bridge, ground 6 to 8 cm over the shoulder at
   the junction's mouth, nine slivers of pavement there, a step of 1.75 cm across the shoulder where a junction's stretch begins and ends,
   and ground lying double at the tunnel's portal and once beside the side road. Highway 1 has the same kinds.
-- `tools/audit/known-faults.json` was written before the new water and junctions. Run the whole map check again once the open
-  land work is joined, and store the list then.
 - Vancouver's pieces take 4.0 to 6.8 s to lay on a four-core cloud machine. The first piece of each stretch pays for planning
   all its overpasses.
 

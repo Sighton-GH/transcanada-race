@@ -66,11 +66,17 @@ Branch `real-picture`, on `all-packs` 83cbee51. What stayed and what came out is
 the browser checks, then compare `?try=sharp:a` with the game as it is on a WebGPU computer with a real graphics card, turn it on
 or take it out with its code (`road-history.ts`, `history-weight.ts`, the velocity parts of the car, tree and water shaders).
 
+## 28 December: land, side roads, ramps and rivers after pack 7
+
+Branch `p7-land`, on `join-seven` a4846a4e with `p4-check` in it. What stayed of the trials, the whole map check before and after, and the river heights: the newest
+entries of `docs/STATUS.md`. What is still open: "What the whole map check still finds" in `docs/KNOWN-ISSUES.md`. Next: join it, run every test once, then the browser
+checks, then the ground that lies double above the bridges of the Kicking Horse Canyon (km 808.5 to 812).
+
 ## Laying the road, 28 December
 
-Branch `p4-tiles`, on `join-p4` 5d139e72. Numbers and what came out again: the newest entry of `docs/STATUS.md`. Making a route:
-`docs/ADDING-ROADS.md`. Next: join it with the open work on land and buildings, run `npm run audit:map` over the whole route and
-store its list in `tools/audit/known-faults.json`, then the browser checks.
+Branch `p4-tiles`, on `join-p4` 5d139e72. Numbers and what came out again: "Laying a piece of road" in `docs/STATUS.md`. Making a route:
+`docs/ADDING-ROADS.md`. It is joined, and the whole map was checked afterwards: branch `p4-check`, on `join-six` 0d4c68c5. Next: the
+browser checks, then the steps beside ramps in `docs/KNOWN-ISSUES.md`.
 
 ## Open work, in order
 

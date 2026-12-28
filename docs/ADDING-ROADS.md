@@ -23,6 +23,8 @@ places, land fitted to the road, water levels, map check. Good to know:
   land in the packages stays as it is and the command says so. A different file stops it.
 - **It goes on where it stopped** when the same command is run again. It starts over when a script, an input or the route file
   has changed, or when something else has replaced what it wrote. `--restart` starts over in any case.
+- **`--check`** builds the route again in a copy and names every stored file that comes out different. Nothing in the checkout changes.
+- **`--no-audit`** leaves out the map check at the end, which takes longest.
 - **`--reference <checkout>`** compares the packages with another checkout, file by file.
 - The last step is the map check. It ends with an error as long as it finds faults that are not in `tools/audit/known-faults.json`;
   the route is built all the same.
