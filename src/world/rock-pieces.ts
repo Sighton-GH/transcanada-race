@@ -5,6 +5,7 @@ import {SurfaceSampler} from './surface-sampler';
 import type {WorldRoute} from './route';
 import type {LandUse} from './land-use';
 import {LAND} from './land-classes';
+import {landHash} from './land-map';
 
 // Local axes follow the contour, up and outward. The broad bottom ring
 // extends into the bank and has no underside. Every side has corners of its own: rock breaks along edges.
@@ -25,13 +26,17 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
     for(const side of [-1,1]){
       if(left<BLOCK)break;
       const nx=tz*side,nz=-tx*side;
-      for(let d=road.width/2+6;d<road.width/2+56;d+=4){
+      // Bare rock is full of blocks, woods and meadows show one now and then, and never two in a row at one height.
+      const luck=landHash(Math.round(s/5),side,61);
+      for(let d=road.width/2+6+14*landHash(Math.round(s/5),side,62);d<road.width/2+56;d+=4){
         const X=road.x+nx*d,Z=road.z+nz*d,x=X-anchor.x,z=Z-anchor.z;
         const hit=bed.sample(x,z);
         if(!hit||hit.height+anchor.y<road.y+2||Math.abs(hit.normal.y)>.865||use.waterWithin(X,Z,4))continue;
         if(!free(X,Z)||!free(X-nx*2,Z-nz*2)||!free(X+tx*2,Z+tz*2)||!free(X-tx*2,Z-tz*2))continue;
-        const rock=use.at(X,Z)===LAND.rock,high=use.region(X,Z)==='rockies';
-        const shape=ledgeShapes[rock?0:high?1:2],own=Math.abs(Math.sin(s*12.9898+side*78.233+d)*43758.5453)%1,scale=(rock?1.55:1.08)*(.65+.7*own),long=1.3+1.5*((own*7.31)%1);
+        const kind=use.at(X,Z),rock=kind===LAND.rock||kind===LAND.bare;
+        if(luck>(rock?.7:.07))continue;
+        const high=use.region(X,Z)==='rockies';
+        const shape=ledgeShapes[rock?0:high?1:2],scale=(rock?1.55:1.08)*(.65+.7*landHash(Math.round(s/5),side,63)),long=1.3+1.5*landHash(Math.round(s/5),side,64);
         const foot:number[]=[];
         for(let j=0;j<12;j+=3){
           const a=shape[j]*long,b=shape[j+2]*scale;
