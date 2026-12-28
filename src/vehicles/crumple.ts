@@ -30,3 +30,12 @@ export function validCollapse(z?:Collapse){
  return !!z&&[z.left,z.right,z.front,z.rear,z.coolant].every(n=>Number.isFinite(n)&&n>=0&&n<=1)&&
  (z.airbagS===undefined||Number.isFinite(z.airbagS)&&z.airbagS>=0);
 }
+
+/** Fraction of wheel travel obstructed by the wing. Side damage affects only the struck wheel. */
+export function archLoad(z:Collapse,left:boolean,mode:'a'|'b'){
+ const side=left?z.left:z.right;
+ return Math.min(1,Math.max(0,(z.front-.31)/.29)+(mode==='b'?Math.max(0,side-.06)*6:0));
+}
+export function scrubForce(load:number,speed:number,capacity:number){
+ return -Math.tanh(speed*.85)*capacity*.68*load;
+}

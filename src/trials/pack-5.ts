@@ -22,3 +22,4 @@ export const field=pick('field',{now:'Independent approaches to police posts',a:
 export const radio=pick('radio',{now:'Police tones and radio noise',a:'Fleet sirens and filtered loudspeaker',b:'Quieter fleet with short dispatch bursts'},'b');
 export const retention=pick('retention',{now:'Last 96 falls in tile order',a:'Prefer the nearest streamed falls',b:'Protect visible falls and weight recent impacts'},'b');
 export const fragments=pick('fragments',{now:'Flat debris',a:'Ground-following chips and splinters',b:'Bouncing debris swept by all cars'},'b');
+export const arches=pick('arches',{now:'Wheel spin only',a:'Progressive tyre scrub inside the arch',b:'Independent wheel jam and steering pull from side crush'},'b');

@@ -1,3 +1,5 @@
+import {arches} from '../trials/pack-5';
+import {archLoad} from '../vehicles/crumple';
 import {releaseHands} from './driver-motion';
 import {seat} from '../trials/pack-5';
 import {rim} from "../vehicles/puncture";
@@ -62,7 +64,8 @@ export const paintRoughness=(metallic:number,wetness:number)=>.28-Math.max(0,met
 export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],state:VehicleState,bent=true):void{
  for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,id=WHEEL_IDS[wheel.as??i]!,ws=state.wheels[id],share=wheel.front?def.frontWeightFraction:1-def.frontWeightFraction;
   wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-def.massKg*9.80665*share/(2*def.springRateNPerM);
-  const tilt=bent?wheelTilt(id,rim(state.damage,id)):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
+  const jam=wheel.front&&state.collapse&&arches!=='now'?archLoad(state.collapse,id.endsWith('Left'),arches):0;
+  const tilt=bent?wheelTilt(id,rim(state.damage,id)):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0)+jam*(id.endsWith("Left")?-.15:.15);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */
 export const DRIVER_FINISH=/^(suit|helmet|visor|piping)(-\d+)?$/;
@@ -231,6 +234,7 @@ if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;pa
   {
     for(let i=0;i<Math.min(4,wheels.length);i++){
      const node=wheels[i].steer;
+     if(wheels[i].front&&released[i]<0&&arches!=='now')node.position.z=attached[i].z-Math.min(.24,(state.collapse?.front??0)*.4);
      if(released[i]>=0)node.position.x=(i%2?1:-1)*def.trackM*.5;
      release(node,i,Math.min(rim(state.damage,WHEEL_IDS[i]),state.damage.structure*1.4),state.elapsedS,i%2?1:-1);
     }

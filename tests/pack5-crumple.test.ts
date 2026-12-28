@@ -9,3 +9,15 @@ it.each(['a','b'] as const)('bounds the 330 km/h 30 degree contact in %s',mode=>
   expect(state.collapse!.left).toBeLessThanOrEqual(travel(def,'left'));expect(v).toBe(0);
  }
 });
+import {archLoad,scrubForce} from '../src/vehicles/crumple';
+it('jams the struck wheel independently in the asymmetric trial',()=>{
+ const z={front:.28,left:.2,right:0,rear:0,coolant:1};
+ expect(archLoad(z,true,'b')).toBeGreaterThan(.8);
+ expect(archLoad(z,false,'b')).toBe(0);
+ expect(archLoad(z,true,'a')).toBe(0);
+});
+it.each([-30,0,30])('scrub cannot add energy at %d m/s',speed=>{
+ const force=scrubForce(1,speed,5000);
+ expect(force*speed).toBeLessThanOrEqual(0);
+ expect(Math.abs(force)).toBeLessThanOrEqual(3400);
+});
