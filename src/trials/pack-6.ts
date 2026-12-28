@@ -8,7 +8,7 @@ export const choices = {
   place: ['habitat, roof, river, rail and covered-road acoustics'],
   studio: ['showroom, elevation profile and camera controls'],
   hud: ['quiet until something changes', 'paint matched instrument strip', 'high contrast instruments'],
-  prepare: ['idle material warmup and measured loading'],
+  prepare: ['idle material warmup and measured loading', 'idle lower-detail road kit and synthetic wire and concrete layouts'],
   textures: ['predict road direction and speed', 'bounded shared array pages', 'predict in bounded pages and reclaim out-of-view requests'],
   mirrors: ['trim and halve cadence', 'share rear projection', 'rotate independent projections across three frames'],
   water: ['moving shoals and rippled ice margins', 'current breaking over measured shoals'],

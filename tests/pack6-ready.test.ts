@@ -7,3 +7,7 @@ it('limits idle compilation',()=>{expect(prepareCandidate('land-wires')).toBe(tr
 it('recognizes the laid palette as well as the two concrete materials',()=>{
  for(const name of ['road-scene-laid','concrete-barrier','bridge-concrete'])expect(prepareCandidate(name)).toBe(true)
 })
+import {selectTrials} from '../src/trials/pack-6'
+it('can combine idle lower-tier preparation with independent mirror rotation',()=>{
+ expect(selectTrials('?try=prepare:b,mirrors:c,textures:c')).toMatchObject({prepare:'b',mirrors:'c',textures:'c'})
+})
