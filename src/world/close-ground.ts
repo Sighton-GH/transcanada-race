@@ -28,6 +28,8 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
   if(!terrain)return;
   const limit=Math.min(Math.floor(terrain*(to-from)/200),Math.max(0,Math.floor((MOST_GROUND-tile.mesh.indices.length/3)/2))),spend=segmentBudget(from,to,terrain);
   const {mesh,anchor}=tile,spec=sceneryFor(route.id),start=mesh.indices.length;
+  // The kinds of ground are told again at the end, so the cuts needn't carry the old ones along.
+  if(mesh.groundCover)delete mesh.groundCover;
   refine(tile,6,(x,z,len,slope,_ax,_az,_bx,_bz,count)=>{
     if(slope<=STEEP||len<=2)return 0;
     const {chainage,beyond:d}=near(x,z);

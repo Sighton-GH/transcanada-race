@@ -21,6 +21,7 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
   // An edge that needs no point now needs none later, so a triangle with three of them is done.
   let ids=new Map<number,number>(),done=new Uint8Array(f.length/3);
   const wide=start+limit+3*f.length;
+  let full=false;
   for(let k=0;k<passes;k++){
     const n=p.length/3,next:number[]=[],finished:number[]=[];
     if(countFaces)ids=new Map();
@@ -33,7 +34,7 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
       if(b<a)[a,b]=[b,a];
       const key=a*wide+b,known=ids.get(key);
       if(known!==undefined)return known;
-      if(p.length/3-start>=limit)return -1;
+      if(p.length/3-start>=limit){full=true;return -1;}
       const u=3*a,v=3*b,ax=p[u]+anchor.x,az=p[u+2]+anchor.z,bx=p[v]+anchor.x,bz=p[v+2]+anchor.z;
       const len=Math.hypot(ax-bx,az-bz),dy=p[v+1]-p[u+1];
       const t=len>.15?split((ax+bx)/2,(az+bz)/2,len,Math.abs(dy)/len,ax,az,bx,bz,costs.get(key)??2):0;
@@ -47,6 +48,7 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
     }
     const starts=new Uint32Array(f.length/3+1);
     for(let j=0;j<f.length;j+=3){
+      if(whole&&full)return undefined;
       starts[j/3]=next.length/3;
       let a=f[j],b=f[j+1],c=f[j+2];
       if(done[j/3]){finished.push(next.length/3);next.push(a,b,c);continue;}

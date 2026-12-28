@@ -104,11 +104,31 @@ export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:num
   joint:(x:number,z:number)=>boolean=()=>false){
   // A long shore gets a coarser bank instead of more corners.
   const room=Math.max(4000,Math.min(BANK_CORNERS,(GROUND_FACES-tile.mesh.indices.length/3)/2));
-  for(const coarse of [1,1.2,1.45,1.8,2.4,3.2]){
+  const edges=shoreEdges(tile,map,distance);
+  for(const [coarse,each] of COARSER){
+    // Not even tried where it can't be expected to fit: every try costs as much as the cut itself.
+    if(edges*each>room)continue;
     const made=shoreCut(tile,map,distance,joint,coarse,room);
     if(made!==undefined)return made;
   }
   return shoreCut(tile,map,distance,joint,4.5,room,false);
+}
+/** How much coarser a long shore may be cut, and the corners it then takes for every length of `shoreEdges` (measured over 24 pieces of the highway). */
+const COARSER=[[1,1.65],[1.2,1.38],[1.45,1.1],[1.8,.9],[2.4,.68],[3.2,.42]] as const;
+/** How much there is to cut: the ground's edges at a bank, each counted by how many of the wanted lengths it is. */
+function shoreEdges(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number){
+  const {positions:p,indices:f}=tile.mesh,o=tile.anchor;
+  let sum=0;
+  for(let i=0;i<f.length;i++){
+    const a=f[i]!*3,b=f[i%3===2?i-2:i+1]!*3;
+    // Every inner edge comes twice, once each way round.
+    if(a>b)continue;
+    const x=(p[a]!+p[b]!)/2+o.x,z=(p[a+2]!+p[b+2]!)/2+o.z,len=Math.hypot(p[a]!-p[b]!,p[a+2]!-p[b+2]!);
+    if(len<=1.5||!map.bank(x,z,len*.5))continue;
+    const away=distance(x,z);
+    sum+=len/(away>180?12:away>60?7:4);
+  }
+  return sum;
 }
 /** Cuts the ground at the banks. Only an edge that a bank or a brook can cross needs a corner of its own: open water is flat, and
  * dry ground has its shape already. */
