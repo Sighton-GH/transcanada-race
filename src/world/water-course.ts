@@ -65,10 +65,12 @@ export function courseAt(id:string){
     cache.set(id,index);
     cells=index;
   }
-  return (x:number,z:number,ground?:number)=>{
+  /** `bodies`: only rivers and lakes with an outline of their own, never the brook that joins one there. */
+  return (x:number,z:number,ground?:number,bodies=false)=>{
     let best=Infinity, result;
     const bucket=cells.get(key(Math.floor(x/128),Math.floor(z/128)));
     if(bucket)for(const {kind,lowA,lowB,a,dx,dz,length,dh,dw} of bucket){
+      if(bodies&&kind===2)continue;
       const u=x-a.x,v=z-a.z;
       const t=length?Math.max(0,Math.min(1,(u*dx+v*dz)/(length*length))):0;
       const width=Math.max(1,a.width+t*dw), d2=(u-dx*t)**2+(v-dz*t)**2;

@@ -24,7 +24,9 @@ export const waterAudit={on:false};
 const SETBACK_M=8;
 const NARROW_M=10;
 /** A brook further above its ground than this belongs to another valley. */
-const HANGING_M=3;
+const HANGING_M=1.5;
+/** And no brook is dug in deeper than this: down a slope it falls with its ground. */
+const DUG_M=3;
 const WIDE_M=40;
 /** A river course this far below the drawn ground is checked against the ground. */
 const SHEET_M=8;
@@ -84,8 +86,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     return {low,level:most-low<3};
   }
   const mainCourse=(x:number,z:number,ground:number)=>{
-    const reach=map.river(x,z)?course(x,z):undefined;
-    return reach&&reach.width>=WIDE_M*.6&&reach.height<ground+25&&reach.height>ground-160?reach:undefined;
+    const reach=map.river(x,z)?course(x,z,undefined,true):undefined;
+    return reach&&reach.height<ground+25&&reach.height>ground-160?reach:undefined;
   };
   // Asked for the whole tile, so that the river doesn't change its mind from one corner to the next.
   let sheets=0,asked=0;
@@ -124,7 +126,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
     const wide=!!main||(reach?.width??0)>=WIDE_M,over=(height??original)-original;
-    const astray=over>(wide?25:HANGING_M)||over< -(reach===main?160:wide?18:5);
+    const astray=wide&&(over>25||over< -(main?160:18));
     if(astray)height=undefined;
     let gorge=false;
     // A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches.
@@ -159,7 +161,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     if(!span&&!gorge){
       height??=original;
-      if(!wide)height=Math.max(original-5,Math.min(original+HANGING_M,height));
+      if(!wide)height=Math.max(original-DUG_M,Math.min(original+HANGING_M,height));
     }
     if(height===undefined||!Number.isFinite(height)||!protect&&(height-original>5||height-original< -18))continue;
     let level=y+height-original;

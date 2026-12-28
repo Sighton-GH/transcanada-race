@@ -82,13 +82,28 @@ def centre(g):
         i=prev[i];path.append(coords[i])
     return sh.LineString(path).simplify(5)
 
-def profile(xy,h,width,still):
-    # Robust station medians; remove isolated high banks before isotonic regression.
-    if still:return np.full(len(h),np.percentile(h,30))
+def downhill(h,trust,up):
+    """The line that only rises (or only falls) and lies closest to the readings. Distances count and not their squares, so a
+    stretch that was measured on the valley's side can't pull the river's level with it; readings that are too high, on a bank,
+    are likelier than readings that are too low."""
+    x=isotonic_regression(h,weights=trust,increasing=up).x
+    for _ in range(60):
+        r=h-x
+        x=isotonic_regression(h,weights=trust*np.where(r>0,.35,.65)/np.maximum(np.abs(r),.4),increasing=up).x
+    # A reading that is far off counts as wrong, not as more wrong: a side of the valley says nothing about the way a river runs.
+    r=np.clip(h-x,-12,12)
+    return x,float(np.sum(trust*np.where(r>0,.35*r,-.65*r)))
+
+def profile(xy,h,width,still,seen=None):
+    """Water levels at the stations of a line. `seen` tells which stations have ground of their own: the others only follow."""
+    seen=np.ones(len(h),bool) if seen is None or not seen.any() else seen
+    if still:return np.full(len(h),np.percentile(h[seen],30))
+    # Remove isolated high banks before the fit.
     h=median_filter(h,size=min(7,2*((len(h)-1)//2)+1),mode='nearest')
-    n=max(1,len(h)//6)
-    up=np.median(h[-n:])>np.median(h[:n])
-    return gaussian_filter1d(isotonic_regression(h,increasing=bool(up)).x,1.4,mode='nearest')
+    trust=np.where(seen,1.,1e-6)
+    # Which way a river runs is what all its readings say together, not what stands at its two ends.
+    rise,fall=downhill(h,trust,True),downhill(h,trust,False)
+    return gaussian_filter1d(rise[0] if rise[1]<=fall[1] else fall[0],1.4,mode='nearest')
 
 def compile_leg(leg):
     o,r,p,q,areas,lines=load(leg)
@@ -112,6 +127,7 @@ def compile_leg(leg):
         dist,idx=tree.query(xy,k=7 if brook else 16)
         h=np.percentile(p[idx,2],35 if brook else 20,axis=1)
         ok=dist[:,0]<np.maximum(90,width*.9)
+        seen=ok
         if ok.any():h=np.interp(np.arange(len(h)),np.flatnonzero(ok),h[ok])
         basin=None
         corridor=None
@@ -127,6 +143,7 @@ def compile_leg(leg):
                 order=np.argsort(stations)
                 groups=np.split(inside[order,2],np.flatnonzero(np.diff(stations[order]))+1)
                 h=np.interp(np.arange(len(xy)),np.unique(stations),[np.percentile(group,23) for group in groups])
+                seen=np.isin(np.arange(len(xy)),stations)
                 if len(inside)>100:
                     # On wide impounded reaches a long unsampled arm can make
                     # the cross-section sequence mostly bank elevations. Bound
@@ -144,7 +161,7 @@ def compile_leg(leg):
         # connected basin keeps one level, including its arms and islands.
         still=not brook and (line is None or span<1.3 or line.length<np.median(width)*8 or
                 (g.area/g.length>325 or (basin is not None and span<4)) or (np.percentile(width,80)>360 and span<9))
-        height=profile(xy,h,width,still)
+        height=profile(xy,h,width,still,seen)
         if not brook and line is not None:
             # Low, frequent readings are more reliable than isolated mountains
             # sampled at the edge of a wide reservoir.
@@ -157,7 +174,7 @@ def compile_leg(leg):
         if corridor is not None and not still:
             lo,hi=corridor
             # Retain the measured downstream direction with clipped samples.
-            height=profile(xy,np.clip(h,lo,hi),width,False)
+            height=profile(xy,np.clip(h,lo,hi),width,False,seen)
             if np.ptp(height)<.1:height[:]=lo
         if height[0]<height[-1]:xy=xy[::-1];height=height[::-1];width=width[::-1]
         if not brook and g.area>1e6:
