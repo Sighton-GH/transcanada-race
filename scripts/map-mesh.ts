@@ -11,7 +11,7 @@ import {checkTile} from '../tests/support/solid-check';
 import {auditGround} from '../tests/support/ground-audit';
 import {fightingFaces} from '../tests/support/fighting-faces';
 import {SurfaceSampler} from '../src/world/surface-sampler';
-import {FACE} from '../src/world/land-things';
+import {WireAuditor} from '../tests/support/wire-audit';
 import {THING_STRIDE} from '../src/world/solid-land';
 export function pilotSections(race: RaceWorld): PilotSection[] {
   return race.sections.map(section => ({ route: section.world.route, startM: section.startM, endM: section.endM, offsetM: section.offsetM,
@@ -70,30 +70,17 @@ function* triangles(tile:DrawnTile){
     for(const face of facadeTriangles(mesh,serial)){yield face;serial++;}
   }
   for(const {kind,positions:p,indices} of tile.surfaces){
-    if(!['structure','terrain','road','shoulder','building','roof','rail'].includes(kind))continue;
+    // Roofs are only solid: the facades draw them.
+    if(!['structure','terrain','road','shoulder','building','rail'].includes(kind))continue;
     for(let k=0;k<indices.length;k+=3){
       const corners:Point[]=[];
       for(let j=0;j<3;j++){
         const i=indices[k+j]*3;
         corners.push([p[i],p[i+1],p[i+2]]);
       }
-      yield {corners,look:kind==='road'||kind==='roof'?kind+'/'+serial++:kind,name:kind};
+      yield {corners,look:kind==='road'?kind+'/'+serial++:kind,name:kind};
     }
   }
-}
-function lines(tile:DrawnTile){
-  const segments:{a:Point;b:Point;wire:boolean}[]=[];
-  for(const part of tile.ground?.things?.parts??[]){
-    const p=part.positions;
-    const at=(i:number):Point=>[p[3*i]+tile.anchor.x,p[3*i+1]+tile.anchor.y,p[3*i+2]+tile.anchor.z];
-    for(let i=0;i<p.length/3;i++){
-      if(part.colours[4*i+3]!==FACE.line)continue;
-      const width=part.coords[4*i+1];
-      segments.push({a:at(i),b:at(i+2),wire:part.fine&&width<=.025});
-      i+=3;
-    }
-  }
-  return segments;
 }
 export function segmentDistance(p:Point,a:Point,b:Point){
   const d=b.map((v,i)=>v-a[i]);
@@ -122,24 +109,18 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   for(const key of ['overPavement','uncovered','doubled','openEdgeM'] as const)
     if(terrain[key]>.05)report(mid,0,key,terrain[key],terrain.worst.slice(0,2).join(' / ')||'ground join',tile.id);
   const surface=new SurfaceSampler(tile.surfaces.filter(s=>['terrain','road','shoulder','structure'].includes(s.kind)),16);
-  const things=ground.things?.solids??[];
+  // Put through the same frames as what is drawn, in the race's own coordinates.
+  const things=ground.solids?.things??[];
   for(let k=0;k<things.length;k+=THING_STRIDE){
-    const x=things[k],z=things[k+2],base=things[k+1]-things[k+6];
-    const level=surface.sampleHeight(x,z,-Infinity,base+.15);
-    if(level!==undefined&&base-level>.15)fault(x+anchor.x,z+anchor.z,'floating solid',base-level,'unsupported base');
+    // Sunk into the ground is right; it floats when nothing lies between its foot and its top.
+    const x=things[k]-anchor.x,z=things[k+2]-anchor.z,foot=things[k+1]-anchor.y,base=foot-things[k+6],top=foot+things[k+5];
+    if(surface.sampleHeight(x,z,base-.15,top+4)!==undefined)continue;
+    const level=surface.sampleHeight(x,z,-Infinity,base);
+    if(level!==undefined)fault(x+anchor.x,z+anchor.z,'floating solid',base-level,'unsupported base');
   }
-  const own=lines(tile),all=[...own,...others.flatMap(lines)];
-  const endpoints=new Map<string,typeof own>();
-  for(const seg of all)for(const p of [seg.a,seg.b]){
-    const key=p.map(v=>Math.round(v*10)).join('/');
-    const arr=endpoints.get(key)??[];arr.push(seg);endpoints.set(key,arr);
-  }
-  for(const seg of own)if(seg.wire)for(const p of [seg.a,seg.b]){
-    if(endpoints.get(p.map(v=>Math.round(v*10)).join('/'))!.length>1)continue;
-    let gap=Infinity;
-    for(const q of all)if(q!==seg&&!q.wire)gap=Math.min(gap,segmentDistance(p,q.a,q.b));
-    if(gap>.2)fault(p[0],p[2],'loose wire',Number.isFinite(gap)?gap:1,'missing post or adjacent span');
-  }
+  const wires=new WireAuditor();
+  for(const t of [tile,...others])wires.add(t);
+  for(const end of wires.finish().loose)if(end.tile===tile.id)fault(end.x,end.z,'loose wire',end.over??1,'missing post or adjacent span');
   for(const f of fightingFaces(triangles(tile),{nearM:.002,leastM2:.1,cellM:6}))
     fault(anchor.x+f.at[0],anchor.z+f.at[2],'coplanar area',f.areaM2,f.names.join(' / '));
 }
