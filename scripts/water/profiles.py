@@ -29,6 +29,18 @@ def parts(g):
         for a in g.geoms:yield from parts(a)
 def points(flat,o):
     return np.cumsum(np.reshape(flat,(-1,2)),axis=0)*.5+o
+def evenodd(lines):
+    """The area inside an outline by the even-odd rule, as the game fills it (land-map.ts). Its lines are the banks as they were
+    mapped: often each is only a part of the ring, so no line may be closed on its own."""
+    a=np.vstack([l[:-1] for l in lines]);b=np.vstack([l[1:] for l in lines])
+    faces=sh.get_parts(sh.polygonize([sh.unary_union([sh.LineString(l) for l in lines])]))
+    inside=[]
+    for face in faces:
+        at=face.representative_point();x,y=at.x,at.y
+        row=(a[:,1]>y)!=(b[:,1]>y);u,v=a[row],b[row]
+        cuts=u[:,0]+(v[:,0]-u[:,0])*(y-u[:,1])/(v[:,1]-u[:,1])
+        if len(cuts)%2==0 and (cuts<x).sum()%2:inside.append(face)
+    return sh.union_all(inside) if inside else None
 def load(leg):
     folder=Path(leg['world'])
     ground=json.load(open(folder/'route-manifest.json'))['terrain']['url'].rsplit('/',1)[-1]
@@ -48,11 +60,8 @@ def load(leg):
         cell=json.load(open(file));o=np.array([cell['i'],cell['j']])*4096
         for k,outlines,*_ in cell['land']:
             if k!=1:continue
-            rings=[sh.Polygon(points(flat,o)).buffer(0) for flat in outlines if len(flat)>=6]
-            if rings:
-                g=rings[0]
-                for hole in rings[1:]:g=g.symmetric_difference(hole)
-                polygons.append(g)
+            g=evenodd([points(flat,o) for flat in outlines if len(flat)>=4])
+            if g is not None:polygons.append(g)
         for half,flat in cell['rivers']:
             if len(flat)>=4:lines.append(sh.LineString(points(flat,o)))
     roads=np.fromfile(Path(road_dir)/(leg["routeId"]+".bin"),dtype="<f8").reshape(-1,2)
@@ -111,6 +120,32 @@ def profile(xy,h,width,still,seen=None):
     rise,fall=downhill(h,trust,True),downhill(h,trust,False)
     return gaussian_filter1d(rise[0] if rise[1]<=fall[1] else fall[0],1.4,mode='nearest')
 
+def settle(xy,height,width):
+    """A wide river nowhere falls faster than 12 m in a kilometre: above that the readings were of the valley's side."""
+    if np.median(width)<45:return height
+    height=height.copy();step=np.linalg.norm(np.diff(xy,axis=0),axis=1)
+    for i in range(len(height)-2,-1,-1):height[i]=min(height[i],height[i+1]+.012*step[i])
+    return height
+
+def fork(xy,h,seen):
+    """Where two rivers meet in one outline the longest line through it comes down the one and goes up the other: the station
+    of the meeting, or None. One direction for all of it would lay both rivers at the height of their middle reaches."""
+    n=len(h);short=max(48,n//8)
+    if n<2*short+12 or seen.sum()<40:return None
+    along=np.concatenate([[0],np.cumsum(np.linalg.norm(np.diff(xy,axis=0),axis=1))])
+    h=median_filter(h,size=7,mode='nearest');trust=np.where(seen,1.,1e-6)
+    one=min(downhill(h,trust,True)[1],downhill(h,trust,False)[1])
+    def cost(k):
+        down,up=downhill(h[:k],trust[:k],False),downhill(h[k:],trust[k:],True)
+        # Both have to be rivers: some of each was measured, and each falls towards the meeting.
+        falls=down[0][0]-down[0][-1],up[0][-1]-up[0][0]
+        if min(seen[:k].sum(),seen[k:].sum())<12 or min(falls)<3 or falls[0]>.02*along[k] or falls[1]>.02*(along[-1]-along[k]):return np.inf
+        return down[1]+up[1]
+    step=max(1,n//48)
+    coarse=range(short,n-short,step);best=min(coarse,key=cost)
+    best=min(range(max(short,best-step),min(n-short,best+step+1),max(1,step//6)),key=cost)
+    return best if cost(best)<.7*one else None
+
 def compile_leg(leg):
     o,r,p,q,areas,lines=load(leg)
     tree=cKDTree(p[:,:2]);road=cKDTree(q[:,:2])
@@ -119,6 +154,10 @@ def compile_leg(leg):
     if outside.sum()<16:raise ValueError((leg["id"],"missing off-road terrain"))
     p=p[outside];tree=cKDTree(p[:,:2])
     bodies=[]; skips=0
+    def keep(xy,height,width,kind):
+        """Every line runs downstream."""
+        if height[0]<height[-1]:xy=xy[::-1];height=height[::-1];width=width[::-1]
+        bodies.append((xy,settle(xy,height,width) if kind==1 else height.copy(),width,kind))
     def add(g,line,brook):
         nonlocal skips
         if line is None:
@@ -176,6 +215,15 @@ def compile_leg(leg):
         # connected basin keeps one level, including its arms and islands.
         still=not brook and (line is None or span<1.3 or line.length<np.median(width)*8 or
                 (g.area/g.length>325 or (basin is not None and span<4)) or (np.percentile(width,80)>360 and span<9))
+        meeting=None if brook or still or corridor is not None or g.area<2e5 else fork(xy,h,seen)
+        if meeting is not None:
+            print(leg['id'],round(g.area/1e6,1),'two rivers meet at station',meeting,'of',len(xy),flush=True)
+            for part in (slice(0,meeting+1),slice(meeting,None)):
+                keep(xy[part],profile(xy[part],h[part],width[part],False,seen[part]),width[part],1)
+            # Both arrive at one level.
+            (_,a,*_),(_,b,*_)=bodies[-2:]
+            low=min(a[-1],b[-1]);np.minimum.at(a,len(a)-1,low);np.minimum.at(b,len(b)-1,low)
+            return
         height=profile(xy,h,width,still,seen)
         if not brook and line is not None:
             # Low, frequent readings are more reliable than isolated mountains
@@ -191,10 +239,9 @@ def compile_leg(leg):
             # Retain the measured downstream direction with clipped samples.
             height=profile(xy,np.clip(h,lo,hi),width,False,seen)
             if np.ptp(height)<.1:height[:]=lo
-        if height[0]<height[-1]:xy=xy[::-1];height=height[::-1];width=width[::-1]
         if not brook and g.area>1e6:
             print(leg['id'],round(g.area/1e6,1),round(g.area/g.length),len(xy),round(np.median(width)),round(span,2),'lake' if still else 'river',round(height[0],1),round(height[-1],1),flush=True)
-        bodies.append((xy,height,width,0 if still else 2 if brook else 1))
+        keep(xy,height,width,0 if still else 2 if brook else 1)
     for g in sorted(areas,key=lambda a:-a.area):add(g,centre(g),False)
     # Join clipped, repeated linework without joining tributaries at a fork.
     merged=sh.line_merge(sh.union_all(lines,grid_size=.5))
