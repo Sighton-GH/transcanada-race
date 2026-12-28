@@ -28,3 +28,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 1 revisited • light a now samples canopy probes from tile contributions on both material paths. Corrected c selection, samples four sky directions. Added light d combining them. Shared lamp texture reserves an extra row for a/d. Check origin shifts, seams and forest sunset. Probe colour estimates vegetation from density.
 
 2 revisited • Lower winter cloud decks, seasonal aurora intensity and moving near-road cloud shadows. Check road contrast at coastal noon. Shadow field approximates cloud drift.
+
+3 revisited • hill-forest and limbs. Increase variation of grouped skyline crowns, add fallen wood in c. Inspect steep slopes for suspended branches. No independent fern asset.

@@ -1,3 +1,4 @@
+import {trials as pack} from '../trials/pack-6';
 /**
  * Trees on the hillsides beyond the planted ones: one upright card a tree that turns to the camera,
  * all the trees of a streamed tile in one draw. Where they stand is worked out from the same noise
@@ -31,7 +32,7 @@ const SHEET=['douglas-fir','western-hemlock','engelmann-spruce','ponderosa-pine'
 /** Far off a card holds a row of trees instead of one: `group` metres wide, from the last columns of the sheet (conifers, then leafy trees). */
 const GROUPS=[[0,2,1,0,2,1,2],[4,5,4,0,5,1]] as const,COLUMNS=SHEET.length+GROUPS.length;
 export interface ForestKind {/** Ground for one card at full detail, square metres. */readonly cardM2:number;/** Width of a row of trees, or 0 for single ones. */readonly group:number;/** Nearest to the pavement, metres. */readonly fromM:number;readonly layerMask?:number}
-export const HILL_TREES:ForestKind={cardM2:TREE_M2,group:0,fromM:HILL_TREES_FROM_M},FAR_TREES:ForestKind={cardM2:1900,group:44,fromM:830};
+export const HILL_TREES:ForestKind={cardM2:TREE_M2,group:0,fromM:HILL_TREES_FROM_M},FAR_TREES:ForestKind={cardM2:pack.forest==='now'?1900:1390,group:pack.forest==='now'?44:39,fromM:830};
 /** Per vertex: metres to the side and up from the tree's foot, its shade, and leafy (1) or not. */
 const CARD='hillCard';
 
@@ -127,7 +128,7 @@ export class HillForest {
   if(i>=SHEET.length){
    // A row: the trees already painted, side by side and overlapping.
    const row=GROUPS[i-SHEET.length]!,image=this.sheet.getContext().canvas;
-   row.forEach((from,k)=>{const tall=.72+.28*Math.abs(Math.sin(k*2.3+i)),w=CELL_PX/row.length*1.7,x=i*CELL_PX+Math.min(CELL_PX-w,Math.max(0,(k+.5)/row.length*CELL_PX-w/2));sheet.drawImage(image as never,from*CELL_PX+CELL_PX*.14,0,CELL_PX*.72,CELL_PX,x,CELL_PX*(1-tall),w,CELL_PX*tall);});
+   row.forEach((from,k)=>{const tall=pack.forest==='now'?.72+.28*Math.abs(Math.sin(k*2.3+i)):.51+.48*Math.abs(Math.sin(k*2.3+i)),w=CELL_PX/row.length*1.7,x=i*CELL_PX+Math.min(CELL_PX-w,Math.max(0,(k+.5)/row.length*CELL_PX-w/2));sheet.drawImage(image as never,from*CELL_PX+CELL_PX*.14,0,CELL_PX*.72,CELL_PX,x,CELL_PX*(1-tall),w,CELL_PX*tall);});
    this.sheet.update();return;
   }
   const canvas=typeof document==='undefined'?null:document.createElement('canvas'),ctx=canvas?.getContext('2d',{willReadFrequently:true});if(!canvas||!ctx)return;canvas.width=canvas.height=CELL_PX;
@@ -155,7 +156,9 @@ export class HillForest {
      const leafy=here.leafy>rand(),dry=point.place[1]!,rockies=point.place[3]!,wet=point.place[2]!,pick=rand();
      const drawn=kind.group?SHEET.length+(leafy?1:0):leafy?rockies+dry+wet*.4>rand()?5:4:dry>.5?pick<.55?3:0:rockies>rand()?2:wet>.5?pick<.4?2:pick<.7?1:0:pick<.5?0:1;
      const tall=(leafy?11+9*rand():dry>.5?12+13*rand():14+18*rand()*(1-rockies*.35))*(.55+.45*Math.min(1,here.trees*1.3));
-     trees.push(x,y,z,tall,drawn,rand(),point.place[0]!,dry,wet,rockies,rand(),at(n,3,0),at(n,3,1),at(n,3,2));
+     const crownTone=rand()
+     const crownHeight=pack.forest!=='now'&&kind.group?tall*(.86+.46*crownTone):tall
+     trees.push(x,y,z,crownHeight,drawn,crownTone,point.place[0]!,dry,wet,rockies,rand(),at(n,3,0),at(n,3,1),at(n,3,2));
      min[0]=Math.min(min[0]!,x);min[1]=Math.min(min[1]!,y);min[2]=Math.min(min[2]!,z);
      max[0]=Math.max(max[0]!,x);max[1]=Math.max(max[1]!,y);max[2]=Math.max(max[2]!,z);
     }
