@@ -736,7 +736,15 @@ export class PhysicsWorld {
     this.trees.updateAgentPosts(this.agents.values());
     if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt, undefined, inTunnel);
-    for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);
+    for (const actor of this.agents.values()) if (!actor.coasting) {
+      // Rapier holds the previous applied force until reset. Never skip a contact tick.
+      if(dense==='c' && actor.free && !actor.skipped && actor.lastForce && !this.queryNeedsRefresh){
+        actor.skipped=true;
+        continue;
+      }
+      this.applyVehicleForces(actor.state,actor.body,actor.input,actor.environment,actor.skipped?2*dt:dt,actor);
+      actor.skipped=false;
+    }
     for (const field of [this.trees, this.land]) if (field.down.size) field.advance(dt, (x, z, y) => this.roadHeightAt(x, z, y, 3), (tree, fall) => {
       const hit = hitByTree(tree, fall, this.state);
       if (hit) {
@@ -981,8 +989,18 @@ export class PhysicsWorld {
       lateralYawTorque += wheel.positionLocalM.z * wheel.forceLocalN.x;
     }
     // Gravity is applied by Rapier. Tire forces already include drive, brake, roll and engine braking.
-    body.addForce(total, true);
-    body.addTorque(add(moment, scale(up, (telemetry.yawTorqueNm - lateralYawTorque)*(train?.share??1))), true);
+    moment=add(moment,scale(up,(telemetry.yawTorqueNm-lateralYawTorque)*(train?.share??1)));
+    if(agent && dense==='c'){
+      const old=agent.lastForce, torque=agent.lastMoment;
+      agent.lastForce=agent.free?total:undefined;
+      agent.lastMoment=agent.free?moment:undefined;
+      if(agent.free && old && torque){
+        total=add(scale(total,.85),scale(old,.15));
+        moment=add(scale(moment,.85),scale(torque,.15));
+      }
+    }
+    body.addForce(total,true);
+    body.addTorque(moment,true);
     return telemetry;
   }
 
