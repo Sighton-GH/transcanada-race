@@ -26,6 +26,8 @@ const NARROW_M=10;
 /** A brook further above its ground than this belongs to another valley. */
 const HANGING_M=3;
 const WIDE_M=40;
+/** A river is still itself where a canyon squeezes it to this. */
+const NARROWS_M=15;
 /** How far around a point the ground of its channel is asked. */
 const REACH_M=96;
 /** The steepest side of a gorge, from the road down to the river. */
@@ -37,11 +39,12 @@ interface Wet {y:number;depth:number;vx:number;vz:number}
 
 /** The sides of the ground where the next road piece begins: they follow the squares the ground is made of, not a line across the road.
  * Tells how far off the nearest is, up to a limit. */
-function jointOf({mesh:{positions:p,indices:f},anchor}:{mesh:SurfaceMesh;anchor:Vec3},near:(x:number,z:number)=>{chainage:number},from:number,to:number){
+function jointOf({mesh:{positions:p,indices:f},anchor}:{mesh:SurfaceMesh;anchor:Vec3},near:(x:number,z:number)=>{chainage:number;beyond:number},from:number,to:number){
   const beside=new Uint8Array(p.length/3),n=p.length/3,open=new Map<number,number>(),lines=new Map<number,number[]>();
   for(let i=0;i<n;i++){
-    const at=near(p[3*i]!+anchor.x,p[3*i+2]!+anchor.z).chainage;
-    beside[i]=Math.min(Math.abs(at-from),Math.abs(at-to))<80?1:0;
+    // Far from the road the next piece can begin beside any of its stations, on the inside of a bend. Close to it the ground also ends at the pavement.
+    const {chainage:at,beyond}=near(p[3*i]!+anchor.x,p[3*i+2]!+anchor.z);
+    beside[i]=beyond>60||Math.min(Math.abs(at-from),Math.abs(at-to))<80?1:0;
   }
   for(let i=0;i<f.length;i+=3){
     const a=f[i]!,b=f[i+1]!,c=f[i+2]!;
@@ -129,12 +132,12 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // a brook up on a terrace must not take the level of the river in the valley below it.
     // In the outline of the river itself the river's course counts, however high a coarse cliff stands into it.
     const main=map.river(x,z)?course(x,z):undefined;
-    const reach=main&&main.width>=WIDE_M&&main.height<original+25&&main.height>original-160?main:course(x,z,original);
+    const reach=main&&main.width>=NARROWS_M&&main.height<original+25&&main.height>original-160?main:course(x,z,original);
     let height=reach?.height, wake=0;
     // A course whose own heights went wrong (a valley side measured instead of the river) says nothing about the level here.
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
-    const wide=(reach?.width??0)>=WIDE_M,over=(height??original)-original;
+    const wide=!!main&&reach===main||(reach?.width??0)>=WIDE_M,over=(height??original)-original;
     const astray=over>(wide?25:HANGING_M)||over< -(reach===main?160:wide?18:5);
     if(astray)height=undefined;
     let gorge=false;
