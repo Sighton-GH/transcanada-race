@@ -1,14 +1,34 @@
 export const photoOptions={lens:32,aim:.2,hours:0,focus:0}
+export function photoValue(key:keyof typeof photoOptions,n:number){
+ if(key==='focus'&&n===0)return 'Off'
+ return key==='lens'?n+' mm':(key==='hours'&&n>0?'+':'')+n.toFixed(1)+(key==='hours'?' h':' m')
+}
 export function photoControls(parent:HTMLElement,signal:AbortSignal){
+ const defaults={...photoOptions}
+ const fields:HTMLInputElement[]=[]
  for(const key of ['lens','aim','hours','focus'] as const){
   const label=document.createElement('label'),input=document.createElement('input')
   label.textContent=key==='focus'?'Focus (m, 0 off)':key==='lens'?'Lens (mm)':key==='aim'?'Aim height (m)':'Time shift (h)'
   input.type='range';input.min=key==='focus'?'0':key==='lens'?'16':key==='aim'?'-1':'-12'
   input.max=key==='focus'?'80':key==='lens'?'105':key==='aim'?'3':'12'
   input.step=key==='lens'?'1':'.1';input.value=String(photoOptions[key])
-  input.addEventListener('input',()=>{photoOptions[key]=input.valueAsNumber},{signal})
-  label.append(input);parent.append(label)
+  const value=document.createElement('output')
+  const refresh=()=>{
+   photoOptions[key]=input.valueAsNumber
+   value.value=photoValue(key,input.valueAsNumber)
+   input.setAttribute('aria-valuetext',value.value)
+  }
+  input.id='photo-'+key;label.htmlFor=input.id;value.htmlFor.add(input.id)
+  input.defaultValue=String(defaults[key]);fields.push(input)
+  input.addEventListener('input',refresh,{signal});refresh()
+  label.append(value,input);parent.append(label)
  }
+ const reset=document.createElement('button')
+ reset.type='button';reset.textContent='Reset lens and light'
+ reset.addEventListener('click',()=>{
+  for(const field of fields){field.value=field.defaultValue;field.dispatchEvent(new Event('input'))}
+ },{signal})
+ parent.append(reset)
 }
 
 export const garageCamera:{view:'whole'|'wheel'|'paint'}={view:'whole'}

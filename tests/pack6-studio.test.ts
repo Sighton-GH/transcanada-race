@@ -11,3 +11,9 @@ it('lights opposite aspects differently and keeps flat land neutral',()=>{
  expect(hillLight(0,0)).toBe(0)
 })
 it('opens with the whole vehicle visible',()=>expect(garageCamera.view).toBe('whole'))
+import {photoValue} from '../src/ui/photo-options'
+it('distinguishes disabled focus from a zero time offset',()=>{
+ expect(photoValue('focus',0)).toBe('Off')
+ expect(photoValue('hours',0)).toBe('0.0 h')
+ expect(photoValue('lens',85)).toBe('85 mm')
+})

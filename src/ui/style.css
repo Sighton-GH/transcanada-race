@@ -593,3 +593,11 @@ html.reduce-motion :is(.loading-line,.place-sign,.driving-shortcuts button){anim
 @media(prefers-reduced-motion:reduce){
  #app:not([data-hud="now"]) .hud * {transition:none!important;animation:none!important}
 }
+#app[data-studio="a"] #photo-tools label{grid-template-columns:1fr auto;color:#fff;font-weight:600}
+#app[data-studio="a"] #photo-tools output{color:#ffdf8c;font-variant-numeric:tabular-nums}
+#app[data-studio="a"] #photo-tools input{grid-column:1/-1;min-height:44px;accent-color:#ffd575}
+#app[data-studio="a"] :is(.car-details .tile,.map-towns button,#photo-tools button){min-height:44px;font-size:max(1rem,16px)}
+#app[data-studio="a"] .car-details [aria-pressed=true]{color:#10191d;background:#ffdf8c}
+#app[data-studio="a"] .map-picker svg:has(#profile-pin){cursor:crosshair;background:#0d1722}
+#app[data-studio="a"] :is(button,input,select):focus-visible{outline:3px solid #ffe179;outline-offset:3px}
+.reduce-motion #app[data-studio="a"] :is(.car-details,#photo-tools,.map-picker) *{transition:none!important;animation:none!important}

@@ -94,3 +94,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 9 • water:b uses current relative to shallow-water wave speed for whitewater and observed depth for bed visibility even away from shore. world, look/water. Compare rapids with deep channels and inspect low-quality aliasing.
 
 10 • prepare:b schedules one disabled layout per quiet interval for land-wires, bridge and barrier in both material families and the lower roadwork kit. Retains the alternate kit across tier changes. idle-materials, road-scenes, renderer. Compare first Auto drop, extra kit memory and WebGPU pipeline stalls. Compilation cannot guarantee target-specific readiness.
+
+11 • studio:a links the elevation profile, destination pin and accessible altitude readout. Adds photo values and reset, larger controls and focus treatment. ui/interface, photo-options and style. Compare keyboard, touch and pad at 320 px.

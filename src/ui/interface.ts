@@ -105,7 +105,7 @@ export class GameUI {
  constructor(private readonly action:UIAction){
   this.app=document.querySelector('#app')!;
   this.app.innerHTML=PAGE;
-  this.app.dataset.hud=pack.hud;
+  this.app.dataset.hud=pack.hud;this.app.dataset.studio=pack.studio;
   if(pack.studio==='a')photoControls(this.app.querySelector<HTMLElement>('#photo-tools')!,this.abort.signal);
   this.canvas=this.app.querySelector('#world')!;this.setupMinimap();this.menu=this.app.querySelector('#menu')!;this.hud=this.app.querySelector('#hud')!;this.overlay=this.app.querySelector('#overlay')!;this.toastElement=this.app.querySelector('#toast')!;
   this.app.addEventListener('click',e=>{const pressed=(e.target as Element).closest<HTMLButtonElement>('[data-choose],[data-tab]');if(pressed){if(pressed.dataset.tab)this.showTab(pressed.dataset.tab);else choose(this.overlay,pressed);return;}const b=(e.target as Element).closest<HTMLElement>('[data-action]');if(!b||b instanceof HTMLButtonElement&&b.disabled)return;e.preventDefault();if(b.dataset.action==='saves')this.saves();else this.action(b.dataset.action!,b.dataset.value);if(this.hud.contains(b))b.blur();},{signal:this.abort.signal});
@@ -357,19 +357,29 @@ export class GameUI {
   const carM=Math.min(lastM,car.progressM);
   const profile=pack.studio==='a'?Array.from({length:241},(_,i)=>i+','+(40-Math.min(39,Math.max(0,route.sample(finish.chainageM*i/240).height*.018)))).join(' '):'';
   this.showModal('map','Go to a place on the map',`<div class="map-picker"><div class="map-view"><canvas id="highway-map" role="img" aria-label="Map of the highway from ${esc(named[0]!.name)} to ${esc(finish.name)}. Press on the road to pick a place, drag to move the map, scroll or pinch to zoom."></canvas><div class="map-zoom"><button type="button" data-map="in" aria-label="Zoom in">+</button><button type="button" data-map="out" aria-label="Zoom out">−</button><button type="button" data-map="whole">Whole road</button></div></div>
-  ${profile?`<svg role="img" aria-label="Route elevation from start to finish" viewBox="0 0 240 42" preserveAspectRatio="none" style="width:100%;height:48px"><polygon points="0,42 ${profile} 240,42" fill="#477466"/><polyline points="${profile}" stroke="#baf5de" fill="none" stroke-width="1"/></svg>`:''}
+  ${profile?`<svg role="img" aria-label="Route elevation from start to finish" viewBox="0 0 240 42" preserveAspectRatio="none" style="width:100%;height:48px"><polygon points="0,42 ${profile} 240,42" fill="#477466"/><polyline points="${profile}" stroke="#baf5de" fill="none" stroke-width="1"/><path id="profile-pin" d="M0 0V42" stroke="#ffce63" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`:''}
   <label class="map-along"><span>Along the road</span><input id="map-place" aria-label="Along the road" data-first type="range" min="0" max="${Math.floor(lastM/1000)}" step="1" value="${Math.round(carM/1000)}"/></label>
   <div class="map-towns" role="group" aria-label="Towns and passes">${towns.map(town=>`<button type="button" data-town="${town.atM}">${esc(town.name)}</button>`).join('')}</div></div>`,`<p class="map-choice" aria-live="polite"><strong id="map-choice-place"></strong><span id="map-choice-km"></span></p><button class="primary" data-action="jump" id="map-go">Drive from here ${iconArrow}</button>`);
   const slider=this.overlay.querySelector<HTMLInputElement>('#map-place')!,go=this.overlay.querySelector<HTMLButtonElement>('#map-go')!;
   const show=(atM:number,fromSlider=false)=>{const near=nearestPlace(atM,race.sections),km=(m:number)=>(m/1000).toFixed(m%1000&&!fromSlider?1:0),off=Math.abs(near.atM-atM);
    this.overlay.querySelector('#map-choice-place')!.textContent=off<1500?near.name:`${Math.round(off/1000)} km ${near.atM>atM?'before':'after'} ${near.name}`;
-   this.overlay.querySelector('#map-choice-km')!.textContent=`km ${km(atM)}${rivals?' · everyone lines up there for a new start':''}`;
-   go.dataset.value=String(Math.round(atM));if(!fromSlider)slider.value=String(Math.round(atM/1000));slider.setAttribute('aria-valuetext',`Kilometre ${Math.round(atM/1000)}, ${this.overlay.querySelector('#map-choice-place')!.textContent}`);
+   if(profile)this.overlay.querySelector('#profile-pin')?.setAttribute('transform',`translate(${240*atM/Math.max(1,finish.chainageM)} 0)`)
+   const elevation=profile?' · '+Math.round(route.sample(atM).height)+' m elevation':''
+   this.overlay.querySelector('#map-choice-km')!.textContent=`km ${km(atM)}${elevation}${rivals?' · everyone lines up there for a new start':''}`;
+   go.dataset.value=String(Math.round(atM));if(!fromSlider)slider.value=String(Math.round(atM/1000));slider.setAttribute('aria-valuetext',`Kilometre ${Math.round(atM/1000)}, ${this.overlay.querySelector('#map-choice-place')!.textContent}${elevation}`);
    for(const button of this.overlay.querySelectorAll<HTMLElement>('[data-town]'))button.setAttribute('aria-pressed',String(Math.abs(Number(button.dataset.town)-atM)<1));};
   const canvas=this.overlay.querySelector<HTMLCanvasElement>('#highway-map')!;let map:HighwayMap|null=null;
   // Without a canvas to draw on, the slider and the towns still choose.
   if(typeof Path2D!=='undefined'&&canvas.getContext?.('2d')){map=this.highwayMap=new HighwayMap(canvas,{relief:terrain&&pack.studio==='a'?new MapRelief(terrain):undefined,points:route.points,finishM:finish.chainageM,carM,carHeading:car.heading,lastM,places:named,data:this.minimap?.mapData??null,picked:atM=>show(atM)});
    if(!this.minimap?.mapData)void this.mapLoad?.then(()=>{const data=this.minimap?.mapData;if(data&&this.highwayMap===map)map?.setData(data);});}
+  if(profile){
+   const graph=this.overlay.querySelector<SVGSVGElement>('.map-picker svg[viewBox="0 0 240 42"]')
+   graph?.addEventListener('click',e=>{
+    const bounds=graph.getBoundingClientRect()
+    const at=Math.max(0,Math.min(lastM,finish.chainageM*(e.clientX-bounds.left)/Math.max(1,bounds.width)))
+    map?.pick(at);show(at)
+   })
+  }
   slider.addEventListener('input',()=>{const atM=Number(slider.value)*1000;map?.pick(atM);show(atM,true);});
   this.overlay.querySelector('.map-picker')!.addEventListener('click',e=>{const button=(e.target as Element).closest<HTMLElement>('[data-map],[data-town]');if(!button)return;
    if(button.dataset.town!==undefined){const atM=Number(button.dataset.town);map?.pick(atM);show(atM);}else if(button.dataset.map==='whole')map?.wholeRoad();else map?.step(button.dataset.map==='in'?1:-1);});
