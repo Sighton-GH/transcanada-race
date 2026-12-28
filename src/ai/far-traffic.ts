@@ -1,3 +1,4 @@
+import {dense} from '../trials/pack-5';
 import {advanceHitches} from "../vehicles/traffic-rigs";
 import type { VehicleState } from '../vehicles';
 import { getVehicleDefinition, GRAVITY } from '../vehicles';
@@ -131,6 +132,12 @@ export interface NearCar { progressM: number; lateralM: number; speedMps: number
 /** True if the player, or a racer or police car on its road, is or soon will be near enough to touch it or look closely. */
 export function needsPhysics(car: { progressM: number; lateralM: number; alongMps: number; across: boolean; separationM: number }, player: NearCar, others: readonly NearCar[], coasting: boolean): boolean {
   const share = coasting ? 1 : SPARE, gap = car.progressM - player.progressM, near = car.across ? ACROSS : OWN;
+  if(dense==='b'||dense==='d'){
+    const buffer=coasting?16:26;
+    if(car.separationM<buffer || reachable(gap,player.speedMps-car.alongMps,buffer))return true;
+    for(const o of others)if(reachable(car.progressM-o.progressM,o.speedMps-car.alongMps,buffer))return true;
+    return false;
+  }
   if (car.separationM < (gap > 0 ? near.aheadM : near.behindM) * share) return true;
   const closing = gap > 0 ? player.speedMps - car.alongMps : car.alongMps - player.speedMps;
   if (closing > 0 && Math.abs(gap) < closing * near.meetS * share) return true;
@@ -321,4 +328,9 @@ export function bendWindow(route:WorldRoute,direction:1|-1){
  let pair=previews.get(route);
  if(!pair)previews.set(route,pair=[new BendWindow(route,1),new BendWindow(route,-1)]);
  return pair[direction===1?0:1];
+}
+
+// Include 3 m/s² of relative acceleration before the next encounter.
+export function reachable(gap:number,relative:number,buffer=16){
+  return Math.abs(gap)<=buffer+13.5+3*Math.max(0,Math.sign(gap)*relative);
 }

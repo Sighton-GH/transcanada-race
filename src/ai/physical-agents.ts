@@ -661,7 +661,7 @@ export class PhysicalAgentCoordinator {
     place.clear();
     for(const item of obstacles)place.set(item.id,item);
     const at = place.get('player')!, player: NearCar = { progressM: at.progressM, lateralM: at.laneOffsetM, speedMps: this.physics.state.speedMps * at.direction };
-    const others: NearCar[] = bindings.filter(b => b.active && b.other?.kind !== 'civilian' && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
+    const others: NearCar[] = bindings.filter(b => b.active && (b.other?.kind !== 'civilian' || ((dense==='b'||dense==='d') && (b.vehicle.destroyed||b.other.incident))) && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
     for (const binding of bindings) {
       const state = binding.vehicle, coaster = this.coasters.get(binding.id), here = place.get(binding.id);
       if (!binding.other || !here || !this.physical.has(binding.id)) continue;
