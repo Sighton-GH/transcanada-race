@@ -1,3 +1,4 @@
+import {stoneAtlas} from './rock-rings';
 import {pack7} from '../trials/pack-7';
 import {allocation,GROUND_BUDGET,segmentBudget} from './ground-budget';
 import {groundTier} from './ground-tier';
@@ -21,6 +22,7 @@ export const ledgeShapes=[
 export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:number,triangles:number,free:(x:number,z:number)=>boolean,spend:(s:number,cost:number)=>boolean=()=>true){
   const {anchor,mesh}=tile,bed=new SurfaceSampler([mesh],12),p=Array.from(mesh.positions),f=Array.from(mesh.indices),uv=Array.from(tile.uvs??[]);
   let left=triangles;
+  const occupied:{x:number;z:number;r:number}[]=[];
   for(let s=Math.ceil((from+2)/5)*5;s<to-2&&left>=BLOCK;s+=5){
     const road=route.sample(s),tx=Math.sin(road.heading),tz=Math.cos(road.heading);
     if(road.structure==='bridge'||road.structure==='tunnel')continue;
@@ -56,18 +58,34 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
             clear=false;break;
           }
         }
-        if(!clear||!spend(s,BLOCK))continue;
-        for(const quad of ledgeFaces){
+        if(!clear)continue;
+        const detailed=pack7.rock!=='now',radius=Math.hypot(long*1.25,scale);
+        if(detailed&&occupied.some(q=>(q.x-x)**2+(q.z-z)**2<(radius+q.r)**2))continue;
+        const seed=landHash(Math.round(s/5),side,91);
+        const form=!rock?6+Math.floor(seed*2):d<road.width/2+12?8+Math.floor(seed*2):(high?0:3)+Math.floor(seed*3);
+        let lod=detailed?Math.min(groundTier(),d<(pack7.rock==='b'?30:20)?2:d<44?1:0):0;
+        while(lod>0&&left<[10,18,34][lod])lod--;
+        const rings=detailed?stoneAtlas[form][lod]:[shape.slice(0,12),shape.slice(12)];
+        if(detailed&&rings.some(ring=>[0,3,6,9].some(j=>{
+          const u=X+tx*ring[j]*long-nx*ring[j+2]*scale,v=Z+tz*ring[j]*long-nz*ring[j+2]*scale;
+          return !free(u,v)||use.waterWithin(u,v,1);
+        })))continue;
+        const cost=8*(rings.length-1)+2;
+        if(!spend(s,cost))continue;
+        if(detailed)occupied.push({x,z,r:radius});
+        for(let layer=1;layer<rings.length;layer++)for(const quad of ledgeFaces){
+          if(quad===ledgeFaces[0]&&layer!==rings.length-1)continue;
           const base=p.length/3;
           for(const corner of quad){
-            const j=corner*3,a=shape[j]*long,b=shape[j+2]*scale;
+            const level=layer-(corner<4?1:0),j=corner%4*3,ring=rings[level];
+            const a=ring[j]*long,b=ring[j+2]*scale;
             const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
-            p.push(u,corner<4?foot[corner]:hit.height+shape[j+1]*scale,v);
+            p.push(u,!level?foot[corner]:hit.height+ring[j+1]*scale,v);
             uv.push(u/600,v/600);
           }
           for(const [m,n] of [[1,2],[2,3]])f.push(base,base+(side>0?m:n),base+(side>0?n:m));
         }
-        left-=BLOCK;break;
+        left-=cost;break;
       }
     }
   }
