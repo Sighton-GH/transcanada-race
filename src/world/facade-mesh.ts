@@ -82,5 +82,5 @@ export class FacadeWriter {
   }
 }
 export function facadeBytes(meshes: readonly FacadeMesh[]): number {
-  return meshes.reduce((sum, m) => sum + m.positions.byteLength + m.normals.byteLength + m.coords.byteLength + m.codes.byteLength + m.tints.byteLength + m.indices.byteLength, 0);
+  return meshes.reduce((sum, m) => sum + (m.instances?.byteLength??0) + (m.flat?facadeBytes([m.flat]):0) + m.positions.byteLength + m.normals.byteLength + m.coords.byteLength + m.codes.byteLength + m.tints.byteLength + m.indices.byteLength, 0);
 }

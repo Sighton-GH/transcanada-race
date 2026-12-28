@@ -37,7 +37,15 @@ export function outline(use:LandUse){
       if(grid.has(key(i,j)))return true;
     return false;
   };
-  return {hit,nearby};
+  function* samples(l:number,b:number,r:number,t:number){
+    for(const code of grid.keys()){
+      const i=Math.round(code/1048576),j=code-i*1048576;
+      for(let x=Math.max(i*32,Math.ceil(l/2)*2);x<i*32+32&&x<=r;x+=2)
+        for(let z=Math.max(j*32,Math.ceil(b/2)*2);z<j*32+32&&z<=t;z+=2)
+          if(hit(x,z))yield [x,z] as const;
+    }
+  }
+  return {hit,nearby,samples};
 }
 export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string){
   return refine(tile,7,(x,z,len,grade,ax,az,bx,bz)=>{
@@ -61,22 +69,38 @@ export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:num
 import {SurfaceSampler} from './surface-sampler';
 /** Enabled only by the offline audit. Count after clearance, including fully missing sheets. */
 export const coverage=new Map<string,{mapped:number;drawn:number}>();
-export function measureWater(id:string,tile:Bed,use:LandUse){
-  const {mesh,anchor}=tile,map=outline(use),bed=new SurfaceSampler([mesh],24);
-  const sheet=mesh.inland&&new SurfaceSampler([mesh.inland],24);
-  const count=coverage.get(id)??{mapped:0,drawn:0};
-  coverage.set(id,count);
+export const tileCoverage=new Map<string,{leg:string;mapped:number;drawn:number}>();
+export function measureWater(leg:string,tile:Bed,use:LandUse,id=leg,back?:import('./geodesy').RigidFrameTransform){
+  if(!coverage.size)tileCoverage.clear();
+  if(tileCoverage.has(id))return;
+  const {mesh,anchor}=tile,map=outline(use);
+  // Clearance happens in the joined race frame. Transform audit copies only.
+  const origin=back?.point(anchor)??anchor;
+  function local(part:{positions:Float32Array;indices:Uint32Array}){
+    if(!back)return part;
+    const m=back.matrix,p=part.positions.slice();
+    for(let i=0;i<p.length;i+=3){
+      const x=p[i],y=p[i+1],z=p[i+2];
+      p[i]=m[0]*x+m[1]*y+m[2]*z;p[i+1]=m[3]*x+m[4]*y+m[5]*z;p[i+2]=m[6]*x+m[7]*y+m[8]*z;
+    }
+    return {positions:p,indices:part.indices};
+  }
+  const ground=local(mesh),bed=new SurfaceSampler([ground],24);
+  const sheet=mesh.inland&&new SurfaceSampler([local(mesh.inland)],24);
+  const count={leg,mapped:0,drawn:0};
+  tileCoverage.set(id,count);
   let l=Infinity,r=-Infinity,b=Infinity,t=-Infinity;
-  const p=mesh.positions;
+  const p=ground.positions;
   for(let i=0;i<p.length;i+=3){
     l=Math.min(l,p[i]);r=Math.max(r,p[i]);b=Math.min(b,p[i+2]);t=Math.max(t,p[i+2]);
   }
-  for(let x=Math.ceil((l+anchor.x)/2)*2;x<=r+anchor.x;x+=2)
-    for(let z=Math.ceil((b+anchor.z)/2)*2;z<=t+anchor.z;z+=2){
-      if(!map.hit(x,z))continue;
-      const y=bed.sampleHeight(x-anchor.x,z-anchor.z);
-      if(y===undefined)continue;
-      count.mapped++;
-      if((sheet?.sampleHeight(x-anchor.x,z-anchor.z)??-Infinity)>=y-.02)count.drawn++;
-    }
+  for(const [x,z] of map.samples(l+origin.x,b+origin.z,r+origin.x,t+origin.z)){
+    const X=x-origin.x,Z=z-origin.z,y=bed.sampleHeight(X,Z);
+    if(y===undefined)continue;
+    count.mapped++;
+    if((sheet?.sampleHeight(X,Z)??-Infinity)>=y-.02)count.drawn++;
+  }
+  const sums=coverage.get(leg)??{mapped:0,drawn:0};
+  sums.mapped+=count.mapped;sums.drawn+=count.drawn;
+  coverage.set(leg,sums);
 }

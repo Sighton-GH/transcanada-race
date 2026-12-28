@@ -1049,7 +1049,7 @@ export class WorldStreamingPilot {
             if (joinBend && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinBend);
             trunks = moveIntoFrame(leases, trunks, ownFrame.transformTo(context.frame));
             if (ground?.mesh.inland) clearStructures(ground, leases);
-            if(ground&&use&&import.meta.env?.VITE_WATER_AUDIT)measureWater(ownRoute.id,ground,use);
+            if(ground&&use&&import.meta.env?.VITE_WATER_AUDIT)measureWater(ownRoute.id,ground,use,tile.id,context.frame.transformTo(ownFrame));
             if (ground) ground.mesh.land = landPlace(sections!.indexOf(section) + 1, context.frame.transformTo(ownFrame));
             if (ground && madeGround) madeGround.placed = { positions: ground.mesh.positions, indices: ground.mesh.indices, anchor: ground.anchor };
             if (before && road && local.startChainage <= section.startM - section.offsetM + 1e-6) {

@@ -125,7 +125,7 @@ class Draw {
   private reveal(e:Edge,a:number,b:number,y:number,top:number,o:Opening,skin:Skin,shade0:number,shade1:number){
     const cols=Math.max(1,Math.round(o.u1-o.u0)),rows=Math.max(1,Math.round(o.v1-o.v0));
     const width=(b-a)/cols,height=(top-y)/rows;
-    if(width<1.1||height<1.6||cols>24||rows>5)return false;
+    if(width<1.1||height<1.6)return false;
     const door=entrance(o.layer),trim:Skin={clad:CLAD.plain,tint:door?TRIM_DARK:TRIM_LIGHT};
     if(pack4.buildings==="c"&&!door)return;
     const block=(l:number,r:number,low:number,high:number,depth:number)=>{
@@ -139,7 +139,7 @@ class Draw {
       data.push(e.ux*(r-l),0,e.uz*(r-l),0,0,high-low,0,0,-e.uz*depth,0,e.ux*depth,0,
         e.ax+t*e.ux+e.nx*depth/2,low,e.az+t*e.uz+e.nz*depth/2,1);
     };
-    for(let j=0;j<Math.min(5,rows);j++)for(let i=0;i<Math.min(24,cols);i++){
+    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
       const left=a+width*i,right=left+width,base=y+j*height;
       const {margin,bottom,lintel,depth}=bayCut(width,height,o.layer);
       const l=left+margin,r=right-margin,low=base+bottom,high=base+lintel;

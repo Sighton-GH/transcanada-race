@@ -6,6 +6,16 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
   const {anchor,mesh}=tile,p=Array.from(mesh.positions),uv=Array.from(tile.uvs??[]);
   let f=Array.from(mesh.indices);
   const start=p.length/3;
+  // Ground cover lists are ordered subsequences of the source triangles.
+  // A split may belong to more than one material pass.
+  const cover=mesh.groundCover,keys=Object.keys(cover??{});
+  let labels=keys.map(key=>{
+    const faces=cover![key],bits=new Uint8Array(f.length/3);
+    for(let i=0,j=0;i<f.length&&j<faces.length;i+=3){
+      if(f[i]===faces[j]&&f[i+1]===faces[j+1]&&f[i+2]===faces[j+2]){bits[i/3]=1;j+=3;}
+    }
+    return bits;
+  });
   for(let k=0;k<passes;k++){
     const ids=new Map<number,number>(),n=p.length/3,next:number[]=[];
     function edge(a:number,b:number){
@@ -24,7 +34,9 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
       }
       return i;
     }
+    const starts=keys.length?new Uint32Array(f.length/3+1):null;
     for(let j=0;j<f.length;j+=3){
+      if(starts)starts[j/3]=next.length/3;
       let a=f[j],b=f[j+1],c=f[j+2],d=edge(a,b),e=edge(b,c),g=edge(c,a);
       if(d<0&&e<0&&g<0){next.push(a,b,c);continue;}
       if(d>=0&&e>=0&&g>=0){next.push(a,d,g,d,b,e,g,e,c,d,e,g);continue;}
@@ -33,10 +45,23 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
       if(e<0)next.push(d,b,c);else next.push(d,b,e,d,e,c);
     }
     if(n===p.length/3)break;
+    if(starts){
+      starts[f.length/3]=next.length/3;
+      labels=labels.map(old=>{
+        const bits=new Uint8Array(next.length/3);
+        for(let i=0;i<old.length;i++)if(old[i])bits.fill(1,starts[i],starts[i+1]);
+        return bits;
+      });
+    }
     f=next;
   }
   if(p.length/3===start)return false;
   mesh.positions=Float32Array.from(p);mesh.indices=Uint32Array.from(f);
+  if(keys.length)mesh.groundCover=Object.fromEntries(keys.map((key,i)=>{
+    const faces:number[]=[];
+    for(let k=0;k<f.length;k+=3)if(labels[i][k/3])faces.push(f[k],f[k+1],f[k+2]);
+    return [key,faces];
+  }));
   if(tile.uvs)tile.uvs=uv;
   return true;
 }

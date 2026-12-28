@@ -47,7 +47,18 @@ const sections=race.sections.filter(s=>(!leg||selected?.routeId===s.world.route.
 if(!sections.length||Number(from)>Number(to))throw Error('Empty audit selection');
 const faults=[];
 for(const section of sections)faults.push(...await inspect(section));
-writeFileSync('audit-water.json',JSON.stringify(Object.fromEntries(m.coverage),null,2));
+const legs=Object.fromEntries(sections.map(s=>[s.world.route.id,{mapped:0,drawn:0,tiles:0}]));
+for(const [id,{leg,mapped,drawn}] of m.samples){
+  if(!legs[leg]||!m.coverage.has(id))continue;
+  const row=legs[leg];row.mapped+=mapped;row.drawn+=drawn;row.tiles++;
+  Object.assign(m.coverage.get(id),{leg,mappedSamples:mapped,drawnSamples:drawn});
+}
+for(const [id,row] of Object.entries(legs)){
+  if(!row.tiles)throw Error('Missing two metre water audit for '+id);
+  row.fraction=row.mapped?row.drawn/row.mapped:null;
+  console.log(id,'2 m water coverage',row.drawn,'/',row.mapped,row.fraction);
+}
+writeFileSync('audit-water.json',JSON.stringify({stepM:2,legs,tiles:Object.fromEntries(m.coverage)},null,2));
 writeFileSync('audit-map.json',JSON.stringify(faults,null,2));
 for(const f of faults)console.log(f.km.toFixed(3),f.side,f.fault,f.size,f.cause,f.leg,f.id);
 if(faults.length)process.exitCode=1;

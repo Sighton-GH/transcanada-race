@@ -1,3 +1,4 @@
+import {tileCoverage as waterSamples} from '../src/world/water-outline';
 import {sheetArea} from "../src/world/channel";
 export const coverage=new Map<string,{mapped:number;drawn:number;missing:number}>();
 import type {PilotSection} from "../src/app/world-streaming-pilot";
@@ -51,15 +52,20 @@ type Point=[number,number,number];
 export function* facadeTriangles(mesh:Pick<SurfaceMesh,'facades'>,serial=0){
   for(const part of mesh.facades??[]){
     const {positions:p,indices:ix,codes}=part;
+    const instances=part.instances;
+    for(let j0=0;j0<(instances?.length??16);j0+=16){
     for(let k=0;k<ix.length;k+=3){
       const corners:Point[]=[];
       for(let j=k;j<k+3;j++){
         const i=ix[j]*3;
-        corners.push([p[i],p[i+1],p[i+2]]);
+        const x=p[i],y=p[i+1],z=p[i+2];
+        const axis=(k:number)=>instances![j0+k]*x+instances![j0+k+4]*y+instances![j0+k+8]*z+instances![j0+k+12];
+        corners.push(instances?[axis(0),axis(1),axis(2)]:[x,y,z]);
       }
       // Even identical cladding can have different texture origins.
       const name='facade '+part.key+' layer '+codes[ix[k]*4];
       yield {corners,name,look:'facade/'+serial++};
+    }
     }
   }
 }
@@ -104,7 +110,8 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   if(!ground)throw Error('Missing ground '+tile.id);
   const mid=(tile.interval[0]+tile.interval[1])/2;
   const mapped=ground.mappedWaterM2??0,w=ground.inland,drawn=w?sheetArea(w.positions,w.indices):0;
-  const missing=mapped?Math.max(0,1-drawn/mapped):0;
+  const exact=waterSamples.get(tile.id);
+  const missing=exact?.mapped?1-exact.drawn/exact.mapped:mapped?Math.max(0,1-drawn/mapped):0;
   coverage.set(tile.id,{mapped,drawn,missing});
   if(missing>.03)report(mid,0,"water deficit",missing,w?"bank or structure clipping":"no surviving water surface",tile.id);
   function fault(x:number,z:number,name:string,value:number,cause:string){
