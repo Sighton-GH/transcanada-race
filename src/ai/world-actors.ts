@@ -1,3 +1,5 @@
+import {driverProfile,mergeRoom} from './driver-profile';
+import {roadModelOf,roadModels} from '../render/road-models';
 import {queueLook} from './chain';
 import {warningDistance} from './police-tactics';
 import {orders} from '../trials/pack-5';
@@ -47,6 +49,8 @@ export interface WorldActorHistory {
 }
 export interface WorldGroundActor extends PhysicalRouteActor {
   queue?:boolean;
+  profile?:ReturnType<typeof driverProfile>;
+  departS?:number;
   incident?:Incident;
   crew?:Crew;
   model: WorldActorModel;
@@ -683,6 +687,14 @@ export class WorldActorManager {
         else this.patrol(actor,closures,snapshot,context.routeMetadata);
         if(campaign.pursuit.stage==='caught')actor.targetSpeedMps=0;
       }
+      if(actor.departS!==undefined&&actor.status==='cruising'){
+        actor.targetSpeedMps=0;
+        if(state.elapsedS<actor.departS)continue;
+        this.signalling.set(actor.id,{side:'left',untilS:state.elapsedS+3});
+        if(state.elapsedS<actor.departS+1.6||this.coordinator.obstacles.some(o=>o.id!==actor.id&&o.direction===1&&
+          !mergeRoom(Math.abs(o.progressM-actor.progressM),o.progressM<actor.progressM?o.speedMps:0,actor.profile?.care??.5)))continue;
+        this.laneDrift.set(actor.id,actor.laneOffsetM);delete actor.departS;
+      }
       // Ordinary traffic looks at its lane thirty times a second, a quarter of the cars at each step.
       if(actor.kind==='civilian'&&this.laneDrift.has(actor.id)&&(this.looks+looksAt(actor.id))%CIVILIAN_LOOK_STEPS)continue;
       let lane=this.lanes(context.routeMetadata).find(item=>item.id===actor.lane);
@@ -716,7 +728,17 @@ export class WorldActorManager {
           } else if(actor.status!=='disabled')actor.targetSpeedMps=actor.initialTargetSpeedMps;
         }
       }
-      if(actor.kind==='civilian'&&actor.status==='cruising')queueLook(actor,state.ground,this.route,campaign.weather,state.elapsedS);
+      if(actor.kind==='civilian'&&actor.status==='cruising'){
+        queueLook(actor,state.ground,this.route,campaign.weather,state.elapsedS);
+        if((actor.profile?.care??0)>.32)for(const o of this.coordinator.obstacles){
+          const gap=(o.progressM-actor.progressM)*actor.direction;
+          if(o.direction!==actor.direction||gap<6||gap>38)continue;
+          if(o.movingToM!==undefined&&Math.abs(o.movingToM-actor.laneOffsetM)<1.5)
+            actor.targetSpeedMps=Math.min(actor.targetSpeedMps,Math.max(3,o.speedMps-1.8));
+          if(o.speedMps<.6&&Math.abs(o.laneOffsetM-actor.laneOffsetM)<3.6)
+            actor.targetSpeedMps=Math.min(actor.targetSpeedMps,Math.sqrt(18+gap*7));
+        }
+      }
       if(closures&&lane.carriageway!=='opposite'){
         const racing=actor.status==='responding',speed=Math.max(0,actor.vehicle.speedMps),stop=actor.status==='disabled'?undefined:closures.stopM(actor.progressM,actor.direction,speed,actor.laneOffsetM,racing&&actor.direction>0,this.coordinator.obstacles.find(item=>item.id===actor.id)?.laneOffsetM);
         if(stop===undefined)delete actor.stopM;else actor.stopM=stop;
@@ -751,7 +773,19 @@ export class WorldActorManager {
       const lane=this.lanes(context.routeMetadata).find(item=>item.id===traffic.lane&&item.direction===traffic.direction);if(!lane||!this.laneAvailable(lane,traffic.progressM))continue;
       // Later traffic is converted once, out of view. Existing saved world actors never reconstruct their pose.
       if(!opening&&distance(trafficRoad(this.route,traffic.progressM,lane.direction),this.coordinator.physics.state.position)<this.options.visibleRadiusM+50)continue;
-      this.createGround(state,traffic.kind,traffic.id,lane,traffic.progressM,context.routeMetadata,traffic.speedMps,traffic);
+      const profile=driverProfile(campaign.seed,traffic.id);
+      const m=traffic.progressM,road=trafficRoad(this.route,m,lane.direction);
+      const park=profile.park&&lane.direction===1&&traffic.kind==='sedan'&&road.width>11&&
+        (context.routeMetadata.roadSpeedAt?.(m)??lane.speedLimitMps)<18&&
+        !context.routeMetadata.laneClosures?.covers(m,100)&&road.width/2-this.laneOffset(lane,context.routeMetadata,m)>3.6;
+      const actor=this.createGround(state,traffic.kind,traffic.id,lane,m,context.routeMetadata,park?0:traffic.speedMps,traffic,park?road.width/2-1.2:undefined);
+      if(actor){
+        actor.profile=profile;actor.headwayS=profile.headway;
+        const def=getVehicleDefinition(actor.vehicle.definitionId);
+        const style=roadModels(def)[roadModelOf(def,actor.id,campaign.season)]?.id;
+        actor.initialTargetSpeedMps*=profile.pace*(style==='coach'||style==='motorhome'||style==='camper'?.83:1);
+        if(park){delete actor.parked;delete actor.boardingS;actor.departS=state.elapsedS+5+12*profile.patience;actor.targetSpeedMps=0}
+      }
     }
   }
   /** Fictional pursuit driving for a unit on the player's carriageway (src/ai/police-driving.ts). It only
@@ -950,13 +984,13 @@ export class WorldActorManager {
       return next;
     };
     const own=lead(offsetOf(lane));
-    if(ownLength<=12&&left&&own&&own.gapM<25+speed*2.5&&own.speedMps<wanted-2.5&&clear(offsetOf(left))){
+    if(ownLength<=12&&left&&own&&own.gapM<25+speed*2.5&&own.speedMps<wanted-1-3*(actor.profile?.patience??.5)&&clear(offsetOf(left))){
       const there=lead(offsetOf(left));
-      if(!there||there.speedMps>own.speedMps+2)return change(left,'left',6);
+      if(!there||there.speedMps>own.speedMps+2)return change(left,'left',3+6*(actor.profile?.patience??.5));
     }
     if(right&&clear(offsetOf(right))){
       const there=lead(offsetOf(right));
-      if(!there||there.gapM>120||there.speedMps>=wanted-1)return change(right,'right',8);
+      if(!there||there.gapM>155-70*(actor.profile?.keepRight??.5)||there.speedMps>=wanted-1)return change(right,'right',8);
     }
     return lane;
   }
