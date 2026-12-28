@@ -317,6 +317,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
  * This does not substitute a hypercar for an ordinary van/truck: dedicated archetypes still need their own evidence/art.
  */
 export interface PhysicalRouteActor {
+  sightM?:number;
   turn?: Turn;
   /** Backing up along its lane to here. */
   backToM?: number;
@@ -758,7 +759,7 @@ export class PhysicalAgentCoordinator {
           if (other.kind === 'civilian' && Math.abs(binding.progressM - playerProjection.chainage) < 900)
             coaster.followDeck(binding.vehicle, (x, z, y) => this.physics.roadHeightAt(x, z, y));
           return routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
-          direction: binding.direction, targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
+          direction: binding.direction, visibilityM:other.sightM,targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
           cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles,selfId:binding.id }).targetSpeedMps;
         });
         continue;
@@ -819,7 +820,7 @@ export class PhysicalAgentCoordinator {
         }
       }
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
-        visibilityM: binding.other?.kind==='civilian'?driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
+        visibilityM: binding.other?.kind==='civilian'?binding.other.sightM??driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
         direction: binding.direction, targetSpeedMps: target, endM: end, through: !rival, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : binding.other?.kind === 'police' ? 5 * grip : undefined,
         ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample && !stop ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),

@@ -1,3 +1,4 @@
+import {queueLook} from './chain';
 import {warningDistance} from './police-tactics';
 import {orders} from '../trials/pack-5';
 import {tow as recoveryMode} from '../trials/pack-5';
@@ -45,6 +46,7 @@ export interface WorldActorHistory {
   timeS: number; id: string; kind: 'spawn' | 'dispatch' | 'withdrawing' | 'disabled' | 'impact' | 'retired' | 'spawn-blocked' | 'aircraft'; detail: string;
 }
 export interface WorldGroundActor extends PhysicalRouteActor {
+  queue?:boolean;
   incident?:Incident;
   crew?:Crew;
   model: WorldActorModel;
@@ -714,6 +716,7 @@ export class WorldActorManager {
           } else if(actor.status!=='disabled')actor.targetSpeedMps=actor.initialTargetSpeedMps;
         }
       }
+      if(actor.kind==='civilian'&&actor.status==='cruising')queueLook(actor,state.ground,this.route,campaign.weather,state.elapsedS);
       if(closures&&lane.carriageway!=='opposite'){
         const racing=actor.status==='responding',speed=Math.max(0,actor.vehicle.speedMps),stop=actor.status==='disabled'?undefined:closures.stopM(actor.progressM,actor.direction,speed,actor.laneOffsetM,racing&&actor.direction>0,this.coordinator.obstacles.find(item=>item.id===actor.id)?.laneOffsetM);
         if(stop===undefined)delete actor.stopM;else actor.stopM=stop;
