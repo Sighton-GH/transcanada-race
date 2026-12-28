@@ -8,7 +8,7 @@ export const choices = {
   ground:{default:'now',now:'Existing terrain',a:'Stitched ditch and crest strips',b:'Grade adaptive triangles',c:'Repeated rock ledges'},
   density:{default:'now',now:'Current graphics profile',a:'Minimum',b:'Low',c:'Medium',d:'High',e:'Ultra',f:'Extreme'},
   junction:{default:'now',now:'Trim highway contacts only',a:'Union lane faces with constrained boundaries',b:'Rank and weld contacts',c:'Subdivide junction approaches before welding'},
-  water:{default:'now',now:'Terrain corners',a:'Adaptive outline grid',b:'Distance ribbons for narrow channels and polygon fills',c:'Insert bank vertices before terrain clipping',d:'Scan exact rings and extrude course ribbons',e:'Pool riffles and expose gravel shoals on a two metre sheet',f:'Union lakes and buffered tributaries on a shared elevation datum',g:'Clip the unified sheet against individual terrain faces at tile seams'},
+  water:{default:'now',now:'Terrain corners',a:'Adaptive outline grid',b:'Distance ribbons for narrow channels and polygon fills',c:'Insert bank vertices before terrain clipping',d:'Scan exact rings and extrude course ribbons',e:'Pool riffles and expose gravel shoals on a two metre sheet',f:'Union lakes and buffered tributaries on a shared elevation datum',g:'Clip the unified sheet against individual terrain faces at tile seams',h:'Grade both approaches into a continuous multi-barrel culvert'},
 } as const;
 export function selectPack4(query:string){
   const out={} as Record<keyof typeof choices,string>;

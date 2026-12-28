@@ -54,3 +54,9 @@ it('captures a narrow tile between three outside water vertices',()=>{
    {x:-18,z:4},{x:-4,z:4},{x:-12,z:15});
  expect(area).toBeCloseTo(2);
 });
+import {mouth,coverLevel} from '../src/world/pipe-crossing';
+it('places a pipe mouth on the verge contour and grades its inlet',()=>{
+ expect(mouth({x:0,z:0},{x:10,z:0},x=>x).x).toBeCloseTo(8,3);
+ expect(coverLevel(10,10,6)).toBeCloseTo(8.45);
+ expect(coverLevel(10,10,12)).toBe(10);
+});

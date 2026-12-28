@@ -1,3 +1,4 @@
+import {coverLevel} from '../world/pipe-crossing';
 import {sourceSheet} from '../world/water-sheet';
 import {closeGround} from '../world/close-ground';
 import {pack4} from '../trials/pack-4';
@@ -122,8 +123,9 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     let level=y+height-original;
     const deck=route.sample(chainage).structure==='bridge';
     const blocked=protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,SETBACK_M)||onStationGround(route,chainage,lateral,SETBACK_M));
+    if(pack4.water==='h'&&!deck&&(reach?.width??4)<20)level=coverLevel(level,route.sample(chainage).y,beyond);
     const culvert=map&&!deck&&beyond<8&&(reach?.width??4)<20;
-    if(culvert)level=Math.min(level,route.sample(chainage).y-1.1);
+    if(culvert&&pack4.water!=='h')level=Math.min(level,route.sample(chainage).y-1.1);
     if(!culvert&&!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?SETBACK_M:5))continue;
     if(!culvert&&blocked&&level<=y){
       // The bed under an existing bridge is immutable inside the setback.
@@ -141,7 +143,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
     wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
-    if(!blocked&&!culvert&&['e','f','g'].includes(pack4.water)&&inside<2&&reach&&reach.kind){
+    if(!blocked&&!culvert&&['e','f','g','h'].includes(pack4.water)&&inside<2&&reach&&reach.kind){
       const bar=Math.max(0,Math.sin(x*.24+z*.12)*Math.cos(z*.38-x*.16));
       const rise=Math.max(0,bar-.58)*1.75;
       p[i+1]=level-anchor.y-Math.max(.09,Math.min(depth,.62))+rise;
@@ -160,7 +162,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     area+=Math.abs((p[b*3]-p[a*3])*(p[c*3+2]-p[a*3+2])-(p[c*3]-p[a*3])*(p[b*3+2]-p[a*3+2]))*[0,.125,.375,.5][n];
   }
   mesh.mappedWaterM2=area;
-  if(map&&['a','b','d','e','f','g'].includes(pack4.water)){
+  if(map&&['a','b','d','e','f','g','h'].includes(pack4.water)){
     const sheet=sourceSheet(tile,use,(x,z,ground)=>{
       const {chainage,lateral,beyond}=near(x,z);
       if(nearBuilding(buildings,x,z,2)||onStationGround(route,chainage,lateral,2))return;
@@ -180,14 +182,15 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       let y=reference+(datum??original-.12)-original;
       if(datum===undefined&&!raw)y=ground+.19;
       const road=route.sample(chainage);
+      if(pack4.water==='h'&&road.structure!=='bridge'&&(reach?.width??4)<20)y=coverLevel(y,road.y,beyond);
       if(beyond<8&&road.structure!=='bridge'){
         if((reach?.width??4)>=20)return;
-        y=Math.min(y,road.y-1.1);
+        if(pack4.water!=='h')y=Math.min(y,road.y-1.1);
       }else if(!free(x,z,0,1,{foot:y,top:y}))return;
-      const pulse=['e','f','g'].includes(pack4.water)?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
+      const pulse=['e','f','g','h'].includes(pack4.water)?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
       const gain=Math.min(pulse,7.4/Math.max(.01,Math.hypot(reach?.vx??0,reach?.vz??0)));
       return {y,vx:(reach?.vx??0)*gain,vz:(reach?.vz??0)*gain};
-    },['e','f','g'].includes(pack4.water)?2:pack4.water==='b'?6:3,pack4.water==='d'?undefined:(x,z)=>near(x,z).beyond,pack4.water==='g');
+    },['e','f','g','h'].includes(pack4.water)?2:pack4.water==='b'?6:3,pack4.water==='d'?undefined:(x,z)=>near(x,z).beyond,['g','h'].includes(pack4.water));
     if(sheet){mesh.inland=sheet;return;}
   }
   if(!wet.size)return;

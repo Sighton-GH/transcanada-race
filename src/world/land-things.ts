@@ -1,3 +1,4 @@
+import {pipes} from './pipe-crossing';
 import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
@@ -343,7 +344,7 @@ export function buildThings(input: ThingsInput): LandThings {
   streetLamps(input, ground, (x, y, z, high, tx, tz) => { beside(x, y, z, high, (px, py, pz) => { lamp(px, py, pz, high, tx, tz, 1.8, false); }); });
   buildLines(input, out, ground);
   barriers(input, out, ground); roadFences(input, out, ground);
-  culverts(input,out,ground);
+  if(pack4.water==='h')pipes(input,out,ground);else culverts(input,out,ground);
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
