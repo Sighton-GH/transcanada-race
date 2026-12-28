@@ -1,3 +1,4 @@
+import {raceForm,repairStop,wakeShare} from './racing-craft';
 import {dense} from '../trials/pack-5';
 import {haulLimit,trailerMargin,sweptLane} from './haul';
 import {isRig,trailerLean} from '../vehicles/traffic-rigs';
@@ -603,7 +604,7 @@ export class PhysicalAgentCoordinator {
     if (elapsedS < lane.decidedAtS || elapsedS - lane.decidedAtS >= LANE_LOOK_S - 1e-9) {
       lane.decidedAtS = elapsedS; this.rivalWaitsM.delete(binding.id);
       const here = this.route.sample(binding.progressM), lateralM = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
-      const waitM = chooseRacingLane(lane, { id: binding.id, progressM: binding.progressM, lateralM, speedMps: Math.max(0, state.speedMps), wantedMps: targetSpeedMps, lengthM: def.lengthM, widthM: def.widthM, elapsedS, closingMps2: styleOf(rival).closingMps2,
+      const waitM = chooseRacingLane(lane, { defend:rival.traits.caution<.86, id: binding.id, progressM: binding.progressM, lateralM, speedMps: Math.max(0, state.speedMps), wantedMps: targetSpeedMps, lengthM: def.lengthM, widthM: def.widthM, elapsedS, closingMps2: styleOf(rival).closingMps2,
         lanesM: centres, own: ours.length, closed: this.closures?.shut(binding.progressM, ours.length === 1 ? ours[0] : undefined), straightFor: (m, speedMps) => {
           // Nobody pulls out where the road turns away, nor into a bend or over a crest that needs the tyres for itself.
           const bend = this.shape, bendMax = PASS_BEND_G * GRAVITY / Math.max(1, speedMps * speedMps);
@@ -749,6 +750,15 @@ export class PhysicalAgentCoordinator {
       ...(this.physics.land?.down.size ? fallenTrees(this.route,playerProjection.chainage,this.physics.land.down) : []),
     ];
     this.preparedObstacles = obstacles;
+    for(const o of obstacles){
+      const v=o.id==='player'?this.physics.state:this.physical.get(o.id);
+      if(!v||o.id!=='player'&&!this.rivalIds.has(o.id))continue;
+      v.draft=0;
+      for(const leader of obstacles){
+        if(leader.direction!==o.direction||leader.speedMps<15)continue;
+        v.draft=Math.max(v.draft,wakeShare((leader.progressM-o.progressM)*o.direction,leader.laneOffsetM-o.laneOffsetM,v.speedMps));
+      }
+    }
     this.shareOut(bindings, obstacles, context.elapsedS);
     const end = Math.min(context.routeMetadata.lengthM, context.routeMetadata.availableLengthM, this.route.length);
     for (const binding of bindings) {
@@ -779,7 +789,13 @@ export class PhysicalAgentCoordinator {
       if (rival && this.closures) target = Math.min(target, this.closures.limitMps(binding.progressM, 1, 'rival'), this.closures.queueMps(binding.progressM, state.speedMps, binding.id, obstacles, 'rival'));
       const turnM = rival && this.closures?.stopM(binding.progressM, 1, state.speedMps, lane?.offsetM ?? binding.laneOffsetM, true, obstacles.find(o => o.id === binding.id)?.laneOffsetM);
       if (rival && shape) target = Math.min(target, rivalRoadLimitMps(rival, def, shape, binding.progressM, end, grip, !lane?.usesLine));
-      if (rival && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
+      const repairing=rival&&repairStop(rival,VEHICLE_FIXED_DT);
+      if(repairing)target=0;
+      if(rival){
+        const grade=this.route.sample(binding.progressM).grade;
+        target*=raceForm(rival,grip,grade)/raceForm(rival,grip,0);
+      }
+      if (rival && !repairing && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
         rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
       }
       if (rival && (context.startHold || rival.status === 'servicing' || rival.status === 'finished' || rival.status === 'failed')) target = 0;

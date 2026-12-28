@@ -156,7 +156,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const powertrainDrive = requestedDrive;
 
   const airSpeed = speed - finite(environment.windForwardMps, 0);
-  const dragArea = def.dragAreaM2 * (0.85 + 0.15 * tuning.aero) * (1 + state.damage.aero * 0.5);
+  const dragArea = (1-clamp(state.draft??0,0,.17))*def.dragAreaM2 * (0.85 + 0.15 * tuning.aero) * (1 + state.damage.aero * 0.5);
   const drag = 0.5 * rho * dragArea * airSpeed * Math.abs(airSpeed);
   const downforce = 0.5 * rho * def.downforceAreaM2 * tuning.aero * airSpeed * airSpeed * (1 - 0.65 * state.damage.aero);
   const weight = def.massKg * GRAVITY * Math.cos(grade);
