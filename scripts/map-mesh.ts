@@ -160,7 +160,8 @@ export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:
     for(let start=from;start<=to;start+=8000){
       reader.clear();
       const end=Math.min(race.route.length,start+8000+1800);
-      for(let s=Math.max(0,start-1800);;s=Math.min(end,s+900)){
+      // Steps shorter than any piece of road: the last one of a section can be a few hundred metres long.
+      for(let s=Math.max(0,start-1800);;s=Math.min(end,s+250)){
         const ready=await reader.pilot.prepareCoverage({chainage:s,velocityMps:0,latencySeconds:0,brakingDecelerationMps2:6});
         if(!ready.ready)throw Error('Missing streamed tile at '+s);
         if(s>=end)break;

@@ -9,7 +9,6 @@ export const choices = {
   canyon:{default:'now',now:'Pack 4 baseline',a:'Projected error with horizon rejection',b:'Layered bench and talus relief',c:'Reserve more terrain budget for cliff outcrops',d:'Horizon-ranked gully refinement and talus stacks'},
   bank:{default:'now',now:'Pack 4 baseline',a:'Refine the ground strip at the mapped bank',b:'Cut interpolated outline in fragment shader',c:'Strip within 100 m and shader beyond'},
   support:{default:'now',now:'Pack 4 baseline',a:'Retain confined fills and bridge deep hollows',b:'Earlier deck transition and flatter grass banks',c:'Mapped brook pipes and high bank barriers'},
-  land:{default:'now',now:'Pack 4 baseline',a:'Offline shared 16 m lattice with runtime fallback',b:'Sample both DEMs continuously',c:'Suppress secondary ownership at bends',d:'Clip both packages to shared survey transect'},
 } as const;
 export function select(query:string){
   const args=new URLSearchParams(query).get('try')?.split(',')??[];
