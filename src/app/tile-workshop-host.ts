@@ -169,6 +169,7 @@ export class TileWorkshopHost {
       this.post({type:'header',id,header,index:position},[]);
     };
     const split=pack4.tiles==='b';
+    const later:{index:number;slice:Slice}[]=[];
     for(let pass=0;pass<(split?2:1);pass++){
       for(const original of capture.surfaces){
         if(split&&Number(!original.solid)!==pass)continue;
@@ -176,9 +177,15 @@ export class TileWorkshopHost {
         const surface=structuredClone(original);
         if(!facades||(surface.kind!=='building'&&surface.kind!=='roof'))prepareRenderBuffers(surface);
         if(split){
+          surface.mesh.cardBytes=surface.mesh.cards?.reduce((sum,p)=>sum+p.positions.byteLength+p.shape.byteLength+p.kind.byteLength+p.indices.byteLength,0);
           const parts=Array.from(slices(surface.mesh));
           await send(surface,-1);
-          for(const slice of parts)await send(slice,index);
+          for(const slice of parts){
+            if(slice.kind!=='cards'){await send(slice,index);continue;}
+            const near=slice.items.filter(p=>!p.key.endsWith('/far'));
+            if(near.length)await send({kind:'cards',items:near},index);
+            for(const part of slice.items)if(part.key.endsWith('/far'))later.push({index,slice:{kind:'cards',items:[part]}});
+          }
           index++;
         }else surfaces.push(surface);
         timer.mark('buffers/'+original.kind);
@@ -188,6 +195,11 @@ export class TileWorkshopHost {
     const road = capture.surfaces.find(surface => surface.kind === 'road'), interval = road?.mesh.interval;
     const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
     timer.mark("paint");
-    return { timings:timer.times,surfaces, trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };
+    const tile={timings:timer.times,surfaces,trunks:capture.trunks,...(roadMarkings?{roadMarkings}:{})};
+    if(!later.length)return tile;
+    this.post({type:'near',id,tile},[...buffersOf(tile)]);
+    for(const {index,slice} of later)await send(slice,index);
+    timer.mark('distant transfer');
+    return {timings:timer.times,surfaces:[],trunks:[]};
   }
 }

@@ -235,7 +235,7 @@ function residentSurfaceBytes(mesh: SurfaceMesh, uvs: number): number {
   const parts = [...(mesh.prepared?.surface ?? []), ...Object.values(mesh.prepared?.cover ?? {}).flat()];
   const drawn = parts.reduce((sum, part) => sum + [part.positions, part.normals, part.uvs, part.colors, part.indices].reduce((bytes, list) => bytes + (ArrayBuffer.isView(list) ? list.byteLength : list.length * 8), 0), 0);
   const arrays = mesh.positions.byteLength + mesh.indices.byteLength;
-  return Math.ceil(arrays * 2 + uvs * 8 + drawn * 2 + mesh.indices.length / 3 * ACCOUNTING_COLLISION_BVH_BYTES_PER_TRIANGLE + ACCOUNTING_OBJECT_BYTES_PER_SURFACE);
+  return Math.ceil((mesh.cardBytes??mesh.cards?.reduce((sum,p)=>sum+p.positions.byteLength+p.shape.byteLength+p.kind.byteLength+p.indices.byteLength,0)??0)*2 + arrays * 2 + uvs * 8 + drawn * 2 + mesh.indices.length / 3 * ACCOUNTING_COLLISION_BVH_BYTES_PER_TRIANGLE + ACCOUNTING_OBJECT_BYTES_PER_SURFACE);
 }
 /** The road's paint: its numbers on the page, once more on the graphics device, and its meshes. */
 function markingBytes(paint: PreparedRoadMarkings): number {

@@ -38,3 +38,12 @@ it(' assigns a boundary sample to exactly one pass',()=>{
 it('invalidates a same-length return tile when the terrain changes',()=>{
  expect(cacheKey('a',10000,undefined,'route/first')).not.toBe(cacheKey('a',10000,undefined,'route/second'));
 });
+import {LateCards} from '../src/app/tile-workshop-late';
+it('replays early far batches and stops delivery when a tile is released',()=>{
+ const stream=new LateCards(),keys:string[]=[];
+ const part={key:'a/far',positions:new Float32Array(),indices:new Uint16Array(),shape:new Float32Array(),kind:new Uint8Array()};
+ stream.push(part);
+ const unsubscribe=stream.listen(p=>keys.push(p.key));
+ stream.push({...part,key:'b/far'});unsubscribe();stream.push(part);
+ expect(keys).toEqual(['a/far','b/far']);
+});

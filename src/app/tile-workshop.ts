@@ -1,3 +1,4 @@
+import {delayedCards,LateCards} from './tile-workshop-late';
 import {Receiver,type Packet} from './tile-workshop-stream';
 import {attach,type Slice} from './tile-workshop-pieces';
 import {cacheKey,recall,remember} from './tile-workshop-cache';
@@ -38,6 +39,7 @@ export type WorkshopRequest =
 export type WorkshopReply =
   | { type: 'ready' }
   | { type: 'broken'; message: string }
+  | {type:'near';id:number;tile:WorkshopTile}
   | {type:'block';id:number;packet:Packet}
   | {type:'header';id:number;header:unknown;index:number}
   | {type:'slice';id:number;index:number;slice:Slice}
@@ -58,6 +60,8 @@ interface Waiting { progress():void; settle(reply: WorkshopReply | null): void }
 const SILENT_MS = 30_000;
 
 export class TileWorkshop {
+  private readonly streaming=new Map<number,WorkshopSurface[]>();
+  private endStream(id:number){this.streaming.delete(id);this.receivers.delete(id);}
   private readonly receivers=new Map<number,Receiver>();
   private readonly partial=new Map<number,WorkshopSurface[]>();
   readonly timings:Record<string,number>={};
@@ -70,14 +74,34 @@ export class TileWorkshop {
   constructor(private readonly port: WorkshopPort, private readonly lengthM: number) {
     port.onmessage = event => {
       const reply = event.data;
+      if(reply.type==='near'){
+        const list=this.partial.get(reply.id);
+        if(!list||!this.waiting.has(reply.id))return;
+        for(const s of list)if(s.kind==='terrain')delayedCards.set(s.mesh,new LateCards());
+        this.streaming.set(reply.id,list);
+        reply.tile.surfaces=list;
+        Object.assign(this.timings,reply.tile.timings);
+        this.waiting.get(reply.id)?.settle({type:'done',id:reply.id,tile:reply.tile});
+        return;
+      }
+      if((reply.type==='done'||reply.type==='failed')&&this.streaming.has(reply.id)){
+        if(reply.type==='done'&&'surfaces' in reply.tile)Object.assign(this.timings,reply.tile.timings);
+        this.endStream(reply.id);return;
+      }
       if(reply.type==='block'||reply.type==='header'||reply.type==='slice'||reply.type==='piece')
         this.waiting.get(reply.id)?.progress();
       if(reply.type==='block'||reply.type==='header'){
-        if(!this.waiting.has(reply.id))return;
+        if(!this.waiting.has(reply.id)&&!this.streaming.has(reply.id))return;
         const reader=this.receivers.get(reply.id)??new Receiver();
         this.receivers.set(reply.id,reader);
         if(reply.type==='block')reader.append(reply.packet);
         else{
+          const late=this.streaming.get(reply.id);
+          if(late){
+            const slice=reader.finish<Slice>(reply.header);
+            if(slice.kind==='cards')for(const part of slice.items)delayedCards.get(late[reply.index].mesh)?.push(part);
+            return;
+          }
           const list=this.partial.get(reply.id)??[];
           if(reply.index<0)list.push(reader.finish<WorkshopSurface>(reply.header));
           else attach(list[reply.index],reader.finish<Slice>(reply.header));
@@ -148,7 +172,7 @@ export class TileWorkshop {
     if(key)void remember(key,reply.tile as WorkshopTile);
     this.counts.prepared++;
     const { id } = reply;
-    return { ...(reply.tile as WorkshopTile), release: () => { if (this.state === 'ready') this.port.postMessage({ type: 'release', id }); } };
+    return { ...(reply.tile as WorkshopTile), release: () => { this.endStream(id);if (this.state === 'ready') this.port.postMessage({ type: 'release', id }); } };
   }
   /** The page prepared this tile itself. Its ground is a neighbour the worker's next tiles have to meet. */
   stand(tileId: string): void {
@@ -200,13 +224,13 @@ export class TileWorkshop {
     if (this.state === 'broken') return;
     this.state = 'broken';
     console.warn(`The road tile worker stopped (${message}); tiles are prepared on the page`);
-    this.port.terminate();
+    this.streaming.clear();this.receivers.clear();this.port.terminate();
     for (const entry of [...this.waiting.values()]) entry.settle(null);
   }
   dispose(): void {
     if (this.state === 'broken') return;
     this.state = 'broken';
-    this.port.terminate();
+    this.streaming.clear();this.receivers.clear();this.port.terminate();
     for (const entry of [...this.waiting.values()]) entry.settle(null);
   }
 }
