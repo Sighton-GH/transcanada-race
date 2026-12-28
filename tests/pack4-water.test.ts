@@ -79,3 +79,10 @@ it('conserves channel area and linear heights through grid cuts',()=>{
  });
  expect(area).toBeCloseTo(12,8);
 });
+import {brookChains} from '../src/world/brook-chain';
+it('joins overlapping reversed creek margins without doubling the pipe',()=>{
+ const line=(...x:number[])=>({x:Float64Array.from(x),z:new Float64Array(x.length),half:1});
+ const runs=brookChains([line(-40,8),line(40,-8)]);
+ expect(runs.length).toBe(1);
+ expect([...runs[0].x]).toEqual([-40,-8,8,40]);
+});

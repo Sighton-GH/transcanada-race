@@ -1,3 +1,4 @@
+import {brookChains} from './brook-chain';
 import type {ThingsInput,ThingBuilder} from './land-things';
 import {walk} from './line-plan';
 type P={x:number;z:number};
@@ -18,10 +19,10 @@ export function pipes(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:numb
   const {anchor,route,interval}=input;
   if(!route||!interval)return;
   const done=new Set<string>();
-  for(const c of input.cells)for(const line of c.brooks){
+  for(const line of brookChains(input.cells.flatMap(c=>c.brooks))){
     if(line.half>=10)continue;
     let prev:P|undefined,run:P[]=[];
-    for(const p of walk(line,1.5,0)){
+    for(const p of [...walk(line,1.5,0),{x:line.x.at(-1)!,z:line.z.at(-1)!}]){
       const last=prev;prev=p;
       if(!last)continue;
       const a=input.beyondVerge(last.x,last.z),b=input.beyondVerge(p.x,p.z);
@@ -38,8 +39,16 @@ export function pipes(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:numb
       if(projected.chainage<interval[0]||projected.chainage>=interval[1]||projected.sample.structure==='bridge'||input.beyondVerge(mid.x,mid.z)>0)continue;
       const key=Math.round(mid.x/3)+','+Math.round(mid.z/3);
       if(done.has(key)||input.built(start.x,start.z)||input.built(end.x,end.z))continue;
-      const h=ground(start.x,start.z),H=ground(end.x,end.z);
-      if(h===undefined||H===undefined)continue;
+      const distance=[0];
+      for(let i=1;i<path.length;i++)distance.push(distance[i-1]+Math.hypot(path[i].x-path[i-1].x,path[i].z-path[i-1].z));
+      const length=distance.at(-1)!;
+      if(length<.1)continue;
+      // Continue the measured invert gradient to a mouth across the tile boundary.
+      const readings=path.map(p=>ground(p.x,p.z));
+      const first=readings.findIndex(y=>y!==undefined),last=readings.length-1-readings.slice().reverse().findIndex(y=>y!==undefined);
+      if(first<0)continue;
+      const slope=Math.max(-.12,Math.min(.12,(readings[last]!-readings[first]!)/Math.max(.01,distance[last]-distance[first])));
+      const h=readings[first]!-slope*distance[first],H=readings[last]!+slope*(length-distance[last]);
       done.add(key);
       const r=Math.min(1.15,Math.max(.38,line.half*.64)),count=Math.ceil(line.half/r);
       for(let lane=0;lane<count;lane++){
@@ -48,14 +57,15 @@ export function pipes(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:numb
           const m=path[i],u=path[Math.max(0,i-1)],v=path[Math.min(path.length-1,i+1)];
           const angle=k*Math.PI/8,L=Math.hypot(v.x-u.x,v.z-u.z)||1;
           const offset=(lane-(count-1)/2)*2.1*r+Math.cos(angle)*scale*r;
-          const bed=h+(H-h)*i/(path.length-1),y=Math.min(bed+.6*r,projected.sample.y-anchor.y-r-.32);
+          const bed=h+(H-h)*distance[i]/length,y=Math.min(bed+.6*r,projected.sample.y-anchor.y-r-.32);
           return [m.x-anchor.x-(v.z-u.z)*offset/L,y+Math.sin(angle)*scale*r,m.z-anchor.z+(v.x-u.x)*offset/L] as const;
         };
         for(let i=0;i<path.length;i++)for(let k=0;k<16;k++){
           const j=k+1;
           if(!i||i===path.length-1)out.face([at(i,k,1),at(i,j,1),at(i,j,.81),at(i,k,.81)],[156,153,141]);
           if(!i)continue;
-          for(const radius of [1,.81])out.face([at(i-1,k,radius),at(i,k,radius),at(i,j,radius),at(i-1,j,radius)],radius===1?[109,109,102]:[54,57,57]);
+          out.face([at(i-1,k,1),at(i,k,1),at(i,j,1),at(i-1,j,1)],[109,109,102]);
+          out.face([at(i-1,j,.81),at(i,j,.81),at(i,k,.81),at(i-1,k,.81)],[54,57,57]);
         }
       }
     }
