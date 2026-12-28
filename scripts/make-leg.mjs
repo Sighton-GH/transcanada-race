@@ -49,7 +49,7 @@ const steps=[
   ...(values.reference?[['parity',resolve(values.reference)]]:[]),
   [process.platform==='win32'?'npm.cmd':'npm','run','audit:map']
 ];
-const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps]));
+const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps.map(([cmd,...args])=>[cmd===process.execPath?'node':cmd,...args])]));
 for(const path of [import.meta.filename,'scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
   ...steps.filter(([cmd])=>cmd===process.execPath||cmd==='python3').map(([,path])=>path),
   ...(config.synthetic?[]:[config.inventory,config.roads,config.extract,config.roadsideExtract,config.forestExtract,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
@@ -58,8 +58,14 @@ for(const path of [import.meta.filename,'scripts/synthetic-leg.mjs','scripts/rou
 const digest=hash.digest('hex');
 const dir='node_modules/.cache/make-leg',state=dir+'/current.json';
 mkdirSync(dir,{recursive:true});
+// A step may be left out only while what the steps before it wrote still stands: another route or a clean checkout replaces it.
+const active=['src/race/generated/active-route.ts',`src/race/generated/${legName}.ts`,'scripts/road-links/active-rules.ts',
+  ...['region-ends','route-sites','active-inventory','active-roadside','active-links','land-cells'].map(name=>`src/world/generated/${name}.ts`)];
+const written=()=>{const all=createHash('sha256');for(const path of active)all.update(path).update(existsSync(path)?readFileSync(path):'');return all.digest('hex');};
 const old=!values.restart&&existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null;
-const start=old?.digest===digest&&old.next<steps.length?old.next:0;
+const same=old?.digest===digest&&old.next<steps.length,start=same&&old.written===written()?old.next:0;
+if(start)console.log('Going on at step',start+1,'of',steps.length);
+else if(same)console.log('What the earlier steps wrote has been replaced since: starting over');
 function activate(){
   writeRules();writeSites();writeInventory();
   const symbol=legName.replace(/[^a-zA-Z0-9]+/g,'_').toUpperCase();
@@ -78,7 +84,12 @@ for(let i=start;i<steps.length;i++){
   else if(cmd==='synthetic')(await import('./synthetic-leg.mjs')).writeSynthetic(routeSpec);
   else if(cmd==='activate')activate();
   else if(cmd==='links'||cmd==='roadside')registry(cmd);
-  else execFileSync(cmd,args,{stdio:'inherit',env:process.env});
-  writeFileSync(state+'.next',JSON.stringify({digest,next:i+1}));
+  else try{execFileSync(cmd,args,{stdio:'inherit',env:process.env});}catch(error){
+    if(!error.status)throw error;
+    console.error(args.includes('audit:map')?'The route is built, and the map check above found faults in it. They are listed in audit-map.json.'
+      :`Step ${i+1} of ${steps.length} stopped. Run the same command again once its cause is gone: it goes on from there.`);
+    process.exit(1);
+  }
+  writeFileSync(state+'.next',JSON.stringify({digest,next:i+1,written:written()}));
   renameSync(state+'.next',state);
 }
