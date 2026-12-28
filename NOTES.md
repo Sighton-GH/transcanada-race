@@ -78,3 +78,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 1 • light:b now derives a local terrain tangent from four actual elevation samples with streamed tint, no grid. Reuses it for 4 m, smooths changes and resets after large jumps. See daylight, renderer and scene-light. Compare two sides of a steep cut in late afternoon.
 
 2 • clouds:a/c show a coarse preview until the first complete sweep. Winter stratus and taller summer convection change depth. B stretches cold clouds into bands. cloud-cache and sky-dome. Inspect the first 30 frames, including a parked menu camera.
+
+3 • forest:d adds juvenile conifers under pine, spruce and larch with quality-dependent whorls. Bounds include every appended limb, fern and sapling. forest and ferns. Compare mountain forest against coastal understory. Slopes and repeats still need inspection.

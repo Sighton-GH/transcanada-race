@@ -16,3 +16,11 @@ it('budgets forked fern geometry under a single index slot',()=>{
   expect(fan.indices.every(i=>i<fan.position.length/3)).toBe(true)
  }
 })
+import {sapling} from '../src/render/look/ferns'
+it('folds five sprays around each sapling tier without breaking the prototype budget',()=>{
+ for(const tier of [2,3,4,5]){
+  const model=sapling(12,tier)
+  expect(model.position.length/3).toBe(8+(tier+1)*20)
+  expect(model.indices.every(i=>i<model.position.length/3)).toBe(true)
+ }
+})

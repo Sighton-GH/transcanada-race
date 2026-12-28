@@ -1,4 +1,4 @@
-import {fernFan} from './ferns';
+import {fernFan,sapling} from './ferns';
 import {SceneLight as ProbeLight} from './scene-light';
 import {stands} from './stand-shade';
 import {limbs,limbBudget} from './limbs';
@@ -519,7 +519,8 @@ export class Forest {
   if(!this.bytes)return undefined;const known=this.models[index];if(known)return known;
   const row=TREE_TABLE[index]!,[from,count]=row.vertices,view=new DataView(this.bytes);
   const extra=pack.forest==='d'&&count<65000&&/cedar|hemlock|alder|fir|maple/.test(row.key)?
-   fernFan(index,this.detail):(pack.forest==='b'||pack.forest==='c')&&count<65390?limbs(limbBudget[this.detail],row.heightM,row.widthM*.5,pack.forest==='c'):null;
+   fernFan(index,this.detail):pack.forest==='d'&&count<65000&&/pine|spruce|larch/.test(row.key)?
+   sapling(index,this.detail):(pack.forest==='b'||pack.forest==='c')&&count<65390?limbs(limbBudget[this.detail],row.heightM,row.widthM*.5,pack.forest==='c'):null;
   const total=count+(extra?.position.length??0)/3;
   const position=new Float32Array(total*3),normal=new Float32Array(total*3),at=new Float32Array(total*2),part=new Float32Array(total*4);
   let radius2=0,bottom=0,top=0;
@@ -532,7 +533,11 @@ export class Forest {
   const indices=new Uint16Array(row.indices[1]+(extra?.indices.length??0));
   indices.set(new Uint16Array(this.bytes.slice(row.indices[0],row.indices[0]+row.indices[1]*2)));
   if(extra){
-   radius2=Math.max(radius2,3);bottom=Math.min(bottom,-.09);
+   for(let i=0;i<extra.position.length;i+=3){
+    const p=extra.position
+    radius2=Math.max(radius2,p[i]**2+p[i+2]**2)
+    bottom=Math.min(bottom,p[i+1]);top=Math.max(top,p[i+1])
+   }
    position.set(extra.position,count*3);normal.set(extra.normal,count*3);part.set(extra.part,count*4);at.set(extra.at,count*2);
    indices.set(extra.indices.map(i=>i+count),row.indices[1]);
   }
