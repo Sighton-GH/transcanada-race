@@ -71,10 +71,10 @@ describe('wanted level: offences start a chase past a threshold', () => {
 });
 
 describe('wanted level: more offences, more police', () => {
-  it('adds a unit every offencesPerUnit offences past the threshold, without a difficulty cap', () => {
+  it('adds a unit every offencesPerUnit offences past the threshold, up to the units of the last response level', () => {
     expect([0, 2, 3, 4, 5, 6, 7, 9, 20].map(n => wantedUnits('balanced', n))).toEqual([0, 0, 1, 1, 2, 2, 3, 4, 9]);
-    expect([1, 2, 4, 6, 8, 10, 12, 30].map(n => wantedUnits('relentless', n))).toEqual([0, 1, 2, 3, 4, 5, 6, 15]);
-    expect([3, 4, 7, 30].map(n => wantedUnits('relaxed', n))).toEqual([0, 1, 2, 9]);
+    expect([1, 2, 4, 6, 8, 10, 12, 30].map(n => wantedUnits('relentless', n))).toEqual([0, 1, 2, 3, 4, 5, 6, 12]);
+    expect([3, 4, 7, 30].map(n => wantedUnits('relaxed', n))).toEqual([0, 1, 2, 6]);
     expect([1, 2, 3, 4, 6].map(wantedHeat)).toEqual([25, 40, 55, 70, 100]);
   });
 
