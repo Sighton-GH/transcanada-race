@@ -1,4 +1,3 @@
-import {trials as pack} from '../../trials/pack-6';
 /**
  * The lamps of the drive: headlights and tail lamps of every car, police beacons, the helicopter's searchlight, street
  * lights and the lights under a fuel stop's canopy. Each frame the ones that matter most to the picture go to SceneLight,
@@ -127,7 +126,7 @@ export class NightLights {
    /** `d` counts for the order, and at `end` a lamp is no longer asked for. */const lit:{d:number;end:number;lamp:Lamp}[]=[];
    if(s.detail>=POSTS_FROM)for(const {heads:p,anchor:a} of this.street.values())for(let i=0;i+3<p.length;i+=4){
     const x=p[i]!+a.x-s.origin.x,y=p[i+1]!+a.y-s.origin.y,z=p[i+2]!+a.z-s.origin.z,d=Math.hypot(x-eye.x,z-eye.z);if(d>level.glowM)continue;
-    if(pack.weather==='a'&&d<this.insectDistance){
+    if(d<this.insectDistance){
      this.insectDistance=d
      this.insectLight.x=x+s.origin.x;this.insectLight.y=y+s.origin.y;this.insectLight.z=z+s.origin.z
     }

@@ -581,7 +581,8 @@ export class GameRenderer {
   {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   const sheltered=roadHere.structure==='tunnel';
   this.gravelWake=false;let dustSide=0;
-  if(pack.weather==='a'&&!sheltered&&roadHere.structure!=='bridge'&&weather.kind==='clear'&&weather.wetness<.15&&(state.wheels.rearLeft.grounded||state.wheels.rearRight.grounded)){
+  // Dust behind a wheel that runs on the gravel beside the pavement.
+  if(!sheltered&&roadHere.structure!=='bridge'&&weather.kind==='clear'&&weather.wetness<.15&&(state.wheels.rearLeft.grounded||state.wheels.rearRight.grounded)){
    if(roadHere.width!==this.shoulderWidth){
     const edges=roadEdges(roadHere.width)
     this.shoulderWidth=roadHere.width;this.pavementLeft=edges.pavedLeftM;this.pavementRight=edges.pavedRightM
@@ -593,12 +594,12 @@ export class GameRenderer {
    const dust=shoulderContact(rear,half*Math.cos(state.heading-roadHere.heading),undivided?-edge:this.pavementLeft,undivided?edge:this.pavementRight,state.wheels.rearLeft.grounded,state.wheels.rearRight.grounded)
    this.gravelWake=dust!==0;dustSide=dust===1?-1:dust===2?1:0
   }
-  this.lightLamps(state,profile.detail,!sheltered&&(weather.kind==='snow'?pack.weather==='a':weather.wetness>.25));
+  this.lightLamps(state,profile.detail,!sheltered&&(weather.kind==='snow'||weather.wetness>.25));
   {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,a=this.atmosphere,near=(k:number)=>a.haze[k]!*.75+a.skyLight[k]!*.3,camera=this.scene.activeCamera
    const light:[number,number,number]=[near(0),near(1),near(2)];
    // Which way the camera looks only matters to the spray behind cars.
    const view=camera&&this.sprayers.length?camera.getDirection(Vector3.Forward()):undefined;
-   const frame={dustSide,lamp:this.nightLights.swarm,dust:this.gravelWake,season:look,night:a.night,sheltered,origin:this.origin,velocity:new Vector3(f[0]*v,f[1]*v,f[2]*v),ground:new Vector3(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low),groundUp:up,light,wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.sprayers,view};
+   const frame={dustSide,lamp:this.nightLights.swarm,dust:this.gravelWake,season:look==='autumn'&&SurfaceArt.of(this.scene).region.forest<.25?'':look,night:a.night,sheltered,origin:this.origin,velocity:new Vector3(f[0]*v,f[1]*v,f[2]*v),ground:new Vector3(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low),groundUp:up,light,wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.sprayers,view};
    this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,frame);
    this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,light,this.mode==='cockpit'&&profile.detail>=2?state.film?.dirt:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}

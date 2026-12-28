@@ -1,4 +1,3 @@
-import {trials as pack} from '../../trials/pack-6';
 /**
  * Rain on the windscreen, seen from the driver's seat: drops that gather, run up the glass with speed and go with every
  * pass of the wipers. One sheet across the driver's view, a little ahead of the eye, so the dash and the pillars hide it.
@@ -37,16 +36,10 @@ vec3 glassDrops(vec2 at,float grid,float wet,float seed){
  float outward=acos(1.-2.*travel)*.15915494;
  float age=min(fract(glassState.w-outward),fract(glassState.w+outward));
  float wet=glassState.x*mix(1.,.06+.94*smoothstep(.0,.57,age),reach);
- ${pack.weather==='a'?'at=at+vec2(.017*sin(time*1.36+at.y*6.)+.044*at.y*sign(at.x)*smoothstep(8.,38.,speed),0.);':''}
  float run=time*speed*.035;vec3 a=glassDrops(at,26.,wet,3.);vec3 b=glassDrops(at+vec2(.31,.17),54.,wet*.9,17.);vec3 c=glassDrops(vec2(at.x*1.7,at.y*.55-run),19.,wet*.55*smoothstep(6.,30.,speed),41.);
  vec3 drop=a;if(b.z>drop.z){drop=b;}if(c.z>drop.z){drop=c;}
  // A drop turns the view upside down: sky in its foot, dark road in its crown, a bright rim.
  float light=.5-drop.y*.62;float rim=smoothstep(.0,.35,drop.z);glassColour=glassLight.xyz*mix(.28,1.25,clamp(light,0.,1.));glassAlpha=rim*.36*step(.001,drop.z)*smoothstep(-.19,-.13,at.y);
- ${pack.weather==='a'?`
- float steam=glassState.x*(1.-.85*reach)*smoothstep(.16,.58,length(at*vec2(.85,1.6)))*.23;
- glassAlpha=max(glassAlpha,steam);
- glassColour=mix(glassColour,glassLight.xyz*.75,steam*3.);
- `:''}
  float dirt=glassLight.w*(1.-reach)*smoothstep(.32,.72,abs(at.x));
  glassColour=mix(glassColour,vec3(.32,.26,.17),dirt);glassAlpha=max(glassAlpha,dirt*.13);
 }
