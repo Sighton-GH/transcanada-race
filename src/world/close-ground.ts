@@ -42,7 +42,13 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
       const eye=route.sample(chainage),y=sight.sampleHeight(x-anchor.x,z-anchor.z);
       if(y===undefined)return 0;
       const rise=y+anchor.y-eye.y-1.6;
-      if(projectedError(len,slope,Math.hypot(d,rise),true)<3)return 0;
+      const error=projectedError(len,slope,Math.hypot(d,rise),true);
+      if(pack7.canyon==='d'){
+        const basin=sight.sampleHeight(x-anchor.x+len*.3,z-anchor.z-len*.3);
+        const ridge=sight.sampleHeight(x-anchor.x-len*.3,z-anchor.z+len*.3);
+        const curvature=basin===undefined||ridge===undefined?0:Math.abs(basin+ridge-2*y);
+        if(error+935*curvature/Math.max(20,d)<7)return 0;
+      }else if(error<3)return 0;
       for(const t of [.3,.6,.85]){
         const h=sight.sampleHeight(eye.x+(x-eye.x)*t-anchor.x,eye.z+(z-eye.z)*t-anchor.z);
         if(h!==undefined&&h+anchor.y>eye.y+1.6+t*rise+2)return 0;

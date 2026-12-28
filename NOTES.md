@@ -68,3 +68,7 @@ Water follow-up: shared station constraints at generation, no new geometry. Sign
 
 17 Bank follow-up. Cross-package course ties, signed shoreline cutoff, slope-driven foam. Check residual floor conflicts, ShaderMaterial translation and map limits.  
 NOTES.md,src/app/inland-water.ts,src/render/look/water.ts,src/world/water-course.ts,tests/pack7-water-joins.py
+Canyon d/rock c: support planes and up to two loose stones per ledge paid from existing cap.
+
+18 Rock c and canyon d. Crown-supported chips and curvature error share existing budgets. Fixed forest clearance predicate reported by TypeScript. Check support normals.  
+NOTES.md,src/trials/pack-7.ts,src/world/close-ground.ts,src/world/rock-pieces.ts,src/world/rock-rings.ts,tests/pack7-stone.test.ts

@@ -1,4 +1,4 @@
-import {stoneAtlas} from './rock-rings';
+import {stoneAtlas,restingChip,chipFaces} from './rock-rings';
 import {pack7} from '../trials/pack-7';
 import {allocation,GROUND_BUDGET,segmentBudget} from './ground-budget';
 import {groundTier} from './ground-tier';
@@ -59,7 +59,7 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
           }
         }
         if(!clear)continue;
-        const detailed=pack7.rock!=='now',radius=Math.hypot(long*1.25,scale);
+        const detailed=pack7.rock!=='now'||pack7.canyon==='d',radius=Math.hypot(long*1.25,scale);
         if(detailed&&occupied.some(q=>(q.x-x)**2+(q.z-z)**2<(radius+q.r)**2))continue;
         const seed=landHash(Math.round(s/5),side,91);
         const form=!rock?6+Math.floor(seed*2):d<road.width/2+12?8+Math.floor(seed*2):(high?0:3)+Math.floor(seed*3);
@@ -85,7 +85,28 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
           }
           for(const [m,n] of [[1,2],[2,3]])f.push(base,base+(side>0?m:n),base+(side>0?n:m));
         }
-        left-=cost;break;
+        left-=cost;
+        if((pack7.rock==='c'||pack7.canyon==='d')&&d<44&&Math.abs(hit.normal.y)>.4){
+          const top=rings.at(-1)!;
+          const crown=(i:number)=>{
+            const a=top[i*3]*long,b=top[i*3+2]*scale;
+            return [x+tx*a-nx*b,hit.height+top[i*3+1]*scale,z+tz*a-nz*b];
+          };
+          for(const tri of [[0,3,2],[0,2,1]]){
+            if(left<chipFaces.length)break;
+            const [a,b,c]=tri.map(crown);
+            if(Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])>.72)continue;
+            const chip=restingChip(a,b,c,scale*(.19+.24*seed));
+            if(chip.some(v=>!free(v[0]+anchor.x,v[2]+anchor.z))||!spend(s,chipFaces.length))continue;
+            for(const face of chipFaces){
+              const base=p.length/3;
+              for(const i of face){const q=chip[i];p.push(...q);uv.push(q[0]/600,q[2]/600);}
+              f.push(base,base+(side>0?1:2),base+(side>0?2:1));
+            }
+            left-=chipFaces.length;
+          }
+        }
+        break;
       }
     }
   }

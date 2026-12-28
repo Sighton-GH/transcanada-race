@@ -21,3 +21,11 @@ export function rockRings(form:number,lod:number){
  return rings;
 }
 export const stoneAtlas=stoneForms.map((_,i)=>[0,1,2].map(l=>rockRings(i,l)));
+/** A small chip wholly inside one triangular facet. With barycentric
+ * coordinates the three support points sit exactly on the drawn plane. */
+export function restingChip(a:number[],b:number[],c:number[],rise:number){
+ const mix=(u:number,v:number,h:number)=>a.map((x,i)=>x+u*(b[i]-x)+v*(c[i]-x)+(i===1?h:0));
+ return [mix(.12,.12,0),mix(.7,.14,0),mix(.19,.68,0),
+   mix(.21,.2,rise*.77),mix(.54,.22,rise),mix(.26,.49,rise*.85)];
+}
+export const chipFaces=[[3,4,5],[0,1,4],[0,4,3],[1,2,5],[1,5,4],[2,0,3],[2,3,5]];
