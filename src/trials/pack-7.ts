@@ -8,7 +8,7 @@ export const choices = {
   rock:{default:'now',now:'Pack 4 baseline',a:'Ten faceted lithologies with stepped crowns',b:'Dense near ledges with weathering'},
   canyon:{default:'now',now:'Pack 4 baseline',a:'Projected error with horizon rejection',b:'Layered bench and talus relief',c:'Reserve more terrain budget for cliff outcrops'},
   bank:{default:'now',now:'Pack 4 baseline',a:'Refine the ground strip at the mapped bank',b:'Cut interpolated outline in fragment shader',c:'Strip within 100 m and shader beyond'},
-  support:{default:'now',now:'Pack 4 baseline',a:'Retain confined fills and bridge deep hollows',b:'Earlier deck transition and flatter grass banks'},
+  support:{default:'now',now:'Pack 4 baseline',a:'Retain confined fills and bridge deep hollows',b:'Earlier deck transition and flatter grass banks',c:'Mapped brook pipes and high bank barriers'},
   ride:{default:'now',now:'Pack 4 baseline',a:'Projected network least squares',b:'Nonuniform smoothing spline at held crossings',c:'Repair only 125 m around excessive grade or bend',d:'Joint grade and curvature projection with shared moving junctions'},
   land:{default:'now',now:'Pack 4 baseline',a:'Offline shared 16 m lattice with runtime fallback',b:'Sample both DEMs continuously',c:'Suppress secondary ownership at bends',d:'Clip both packages to shared survey transect'},
 } as const;

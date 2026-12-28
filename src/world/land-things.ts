@@ -1,3 +1,4 @@
+import {linkPavementAt} from './road-links';
 import {parkVehicle} from './parking-shapes';
 import {pack7} from '../trials/pack-7';
 import {exposedRoots} from './rock-pieces';
@@ -459,18 +460,31 @@ function bale(out: ThingBuilder, x: number, y: number, z: number, angle: number,
 // Terminate narrow mapped streams at the edge of the protected bank.
 function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=>number|undefined){
   const done=new Set<string>();
+  let extra=8;
+  const sideRoad=(x:number,z:number)=>{
+    if(pack7.support!=='c'||!input.route||!input.interval||input.beyondVerge(x,z)<8)return false;
+    const [lo,hi]=input.interval,station=input.route.project(x,z,(lo+hi)/2,(hi-lo)/2+250).chainage;
+    return linkPavementAt(input.route,x,z,station,2).some(h=>!h.row.bridge&&h.plan.spec.kind!=='rail'&&h.plan.spec.kind!=='path');
+  };
   for(const cell of input.cells)for(const line of cell.brooks){
     if(line.half>4)continue;
     let before;
     for(const q of walk(line,3,0)){
-      const open=input.beyondVerge(q.x,q.z)>=8;
+      const open=input.beyondVerge(q.x,q.z)>=8&&!sideRoad(q.x,q.z);
       const prev=before;before={...q,open};
       if(!prev||prev.open===open)continue;
       const p=open?q:prev,sign=open?1:-1,dx=q.dx*sign,dz=q.dz*sign;
+      const inside=open?prev:q,side=input.beyondVerge(inside.x,inside.z)>=8;
+      if(side&&(extra<=0||input.past?.(p.x,p.z)||input.serviceLane?.(p.x,p.z)))continue;
       const y=ground(p.x,p.z);
       if(y===undefined||input.built(p.x,p.z)||!input.clearing(p.x,p.z,0,2))continue;
       const key=Math.round(p.x/5)+','+Math.round(p.z/5);
       if(done.has(key))continue;
+      if(side){
+        const under=ground(p.x-2*dx,p.z-2*dz);
+        if(under===undefined||under<y+Math.min(1.15,line.half*.55)*1.56+.1)continue;
+        extra--;
+      }
       done.add(key);
       const x=p.x-input.anchor.x,z=p.z-input.anchor.z,r=Math.min(1.15,line.half*.55);
       out.begin(x,z,true);
@@ -489,7 +503,7 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
       {
         // The pipe lies level, so on a slope it soon comes out of the ground: it ends while it is still covered.
         let run=0;
-        while(run<60&&input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8&&(ground(p.x-dx*(run+1),p.z-dz*(run+1))??-Infinity)>y+r*1.56+.1)run++;
+        while(run<60&&(side?sideRoad(p.x-dx*(run+1),p.z-dz*(run+1)):input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8)&&(ground(p.x-dx*(run+1),p.z-dz*(run+1))??-Infinity)>y+r*1.56+.1)run++;
         if(run<2){out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);continue;}
         for(let k=0;k<16;k++){
           out.face([at(k,-.6,.78*r),at(k,-run,.78*r),at(k+1,-run,.78*r),at(k+1,-.6,.78*r)],[48,51,49]);

@@ -60,3 +60,7 @@ Ride d uses shared constraints and nearest active pair projection. No new geomet
 
 15 Ride a/d now co-solve junction contacts across roads. Reject worse components, never delete their links. Check infeasible fixed contacts and stacked approaches.  
 NOTES.md,src/trials/pack-7.ts,src/world/network-profile.ts,src/world/road-links.ts,tests/pack7-ride.test.ts
+Support c: 8 extra pipe mouths at 160 triangles plus 30 guarded bays per tile ~.34 MB.
+
+16 Support c. Extend brook mouths to covered non-bridge link crossings and add capped high-bank parapets. Check short pipes, skew mouths and collision clearances.  
+NOTES.md,src/trials/pack-7.ts,src/world/land-things.ts,src/world/link-support.ts,src/world/road-link-meshes.ts,tests/pack7-support.test.ts

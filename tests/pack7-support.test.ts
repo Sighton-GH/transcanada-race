@@ -6,3 +6,8 @@ it('keeps landings on either side',()=>{
  bridgeHollows(rows,[9,0,0,9],'a');
  expect(rows.map(r=>r.bridge)).toEqual([false,true,true,false]);
 });
+import {needsBarrier} from '../src/world/link-support';
+it('reserves lane clearance for bank barriers',()=>{
+ expect(needsBarrier(3,4,.6,1)).toBe(true);
+ expect(needsBarrier(3,4,.1,1)).toBe(false);
+});

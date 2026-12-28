@@ -20,3 +20,6 @@ export function bridgeHollows(rows:{bridge:boolean;u:number;beside:boolean;hideA
    i=j;
  }
 }
+export function needsBarrier(dropA:number,dropB:number,shoulderA:number,shoulderB:number){
+ return Math.max(dropA,dropB)>2.1&&Math.min(dropA,dropB)>1.25&&Math.min(shoulderA,shoulderB)>.55;
+}
