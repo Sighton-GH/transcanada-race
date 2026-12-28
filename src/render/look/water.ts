@@ -322,6 +322,21 @@ vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
    CUSTOM_FRAGMENT_DEFINITIONS:(sheet?varying:'\n')+samplers+globals({wtDx:'vec2',wtDy:'vec2',wtShade:'float',wtShore:'float'},wgsl)+write(WATER_FUNCTIONS),
    CUSTOM_FRAGMENT_MAIN_BEGIN:write('\nwtDx=dFdx(slAt.xz);wtDy=dFdy(slAt.xz);\n'),
    CUSTOM_FRAGMENT_BEFORE_FOG:write(`${kind==='corner'?'\n#ifdef WATER_HERE':''}
+${!sheet&&pack.shore==='a'?`
+if(${shore}>-1.55&&${shore}<.32){
+ vec2 bedAt=(slAt.xz+slPlace.xy)*vec2(5.,7.);
+ vec2 bedCell=floor(bedAt);
+ float hue=fract(52.982*fract(dot(bedCell,vec2(.06711,.00584))));
+ vec2 stoneAt=fract(bedAt)-vec2(.5)+vec2(.17,-.14)*(hue-.5);
+ float roundness=length(stoneAt);
+ float exposed=smoothstep(-1.55,-.38,${shore})*(1.-smoothstep(.02,.32,${shore}));
+ float resolved=1.-smoothstep(.032,.16,max(length(wtDx),length(wtDy)));
+ float stone=(1.-smoothstep(.26,.44,roundness))*resolved;
+ float glint=1.-smoothstep(.03,.15,length(stoneAt-vec2(.12,.13)));
+ vec3 bankTone=${out}.xyz*(.59+stone*(.09+.43*hue+.58*glint));
+ ${out}=${v4}(mix(${out}.xyz,bankTone,exposed),${out}.w);
+}
+`:''}
 if(${share}>.003){
 wtShade=1.;
 #ifdef LIGHT0

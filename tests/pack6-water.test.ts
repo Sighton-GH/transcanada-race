@@ -8,3 +8,12 @@ it('keeps signed current separate from the optional bed field',()=>{
   expect(packed-bed*16).toBe(y);expect((bed-1)/16).toBe(depth)
  }
 })
+import {cutPavement} from '../src/world/pavement-cut'
+it('interpolates a sloping bed through a pavement cut',()=>{
+ const depthOut:number[]=[]
+ const sheet={positions:new Float32Array([0,0,0,4,0,0,0,0,4]),indices:new Uint32Array([0,1,2]),uvs:[0,0,0,0,0,0]}
+ const cut=cutPavement(sheet,[{positions:[0,0,0,2,0,0,0,0,2],indices:[0,1,2]}],.12,
+  {input:new Uint8Array(3),output:[],depth:new Float32Array([1,5,1]),depthOut})
+ expect(depthOut).toContain(3)
+ depthOut.forEach((d,i)=>expect(d).toBeCloseTo(cut.positions[i*3]+1))
+})

@@ -1,12 +1,12 @@
 import type {TileSurface} from './interchanges';
 
-type Vertex=[number,number,number,number,number,number];
+type Vertex=[number,number,number,number,number,number,number];
 type Plane=(p:Vertex)=>number;
 type Mesh={positions:ArrayLike<number>;indices:ArrayLike<number>};
 const edge=(a:Vertex,b:Vertex)=>(p:Vertex)=>(b[0]-a[0])*(p[2]-a[2])-(b[2]-a[2])*(p[0]-a[0]);
 function vertex(m:Mesh,i:number,uv?:number[]):Vertex{
   const p=m.positions;
-  return [p[i*3],p[i*3+1],p[i*3+2],uv?.[2*i]??0,uv?.[2*i+1]??0,0];
+  return [p[i*3],p[i*3+1],p[i*3+2],uv?.[2*i]??0,uv?.[2*i+1]??0,0,0];
 }
 function intersect(poly:Vertex[],plane:Plane,keep:boolean){
   const result:Vertex[]=[];
@@ -19,7 +19,7 @@ function intersect(poly:Vertex[],plane:Plane,keep:boolean){
 }
 // Subtract convex prisms bounded by pavement triangles and a thin band
 // around their actual sloping planes. Preserve UVs and grade on cut edges.
-export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{input:Uint8Array;output:number[]}):TileSurface{
+export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{input:Uint8Array;output:number[];depth?:Float32Array;depthOut?:number[]}):TileSurface{
   if(!source.indices.length)return source;
   const grid=new Map<number,Plane[][]>();
   function cells(t:Vertex[],visit:(key:number)=>void){
@@ -41,13 +41,13 @@ export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{in
   const copy=new Map<Vertex,number>(),original=new Map<number,Vertex>();
   function emit(v:Vertex){
     let index=copy.get(v);
-    if(index===undefined){index=positions.length/3;positions.push(v[0],v[1],v[2]);uvs.push(v[3],v[4]);water?.output.push(v[5]);copy.set(v,index);}
+    if(index===undefined){index=positions.length/3;positions.push(v[0],v[1],v[2]);uvs.push(v[3],v[4]);water?.output.push(v[5]);water?.depthOut?.push(v[6]);copy.set(v,index);}
     indices.push(index);
   }
   for(let i=0;i<source.indices.length;i+=3){
     const tri=[0,1,2].map(k=>{
       const id=source.indices[i+k];
-      if(!original.has(id)){const v=vertex(source,id,source.uvs);v[5]=water?.input[id]??0;original.set(id,v);}
+      if(!original.has(id)){const v=vertex(source,id,source.uvs);v[5]=water?.input[id]??0;v[6]=water?.depth?.[id]??0;original.set(id,v);}
       return original.get(id)!;
     });
     const candidates=new Set<Plane[]>();

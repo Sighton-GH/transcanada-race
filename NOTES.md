@@ -66,3 +66,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 7 • weather:a anchors insect orbits below the closest active streetlight, using previous frame world coordinates. Adds drifts on sloped object surfaces including roof and sign tops using snow-cover. Check lamp handover, origin shifts and sign legibility.
 
 8 • night:b keeps LED and sodium pools distinct and subtracts tile contributions on unload. C eases static lights at the live budget boundary. Compare urban junctions at night. Tied lamps can dim together. stand-shade, surface-look, night-lights.
+
+9 • shore:a darkens the exposed bank with filtered wet pebbles. Water a keeps generated depth through clips. Shared changes in src/world/pavement-cut and src/app/inland-water. Compare clipped streams and lakeshores on Low. Older sheets still use inferred depth.

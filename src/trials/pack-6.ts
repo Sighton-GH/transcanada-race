@@ -1,5 +1,6 @@
 // Query format: ?try=light:a. Overrides are immutable for this drive.
 export const choices = {
+  shore: ['wet rounded stones in the exposed bank strip'],
   joints: ['route bridge expansion strips'],
   verge: ['retain old grass until replacement is ready'],
   bounce: ['sample mapped terrain albedo and slope at probes'],
