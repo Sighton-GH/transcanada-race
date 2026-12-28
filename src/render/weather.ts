@@ -30,7 +30,7 @@ export const WEATHER_LEVELS:readonly {readonly near:number;readonly far:number;r
 const MOST=WEATHER_LEVELS.at(-1)!,CARDS=MOST.near+MOST.far+MOST.burst+MOST.puffs*MOST.cars;
 /** What stirs the weather besides the wind: how fast the camera moves, the ground under the player and the light in the air. */
 export interface WeatherScene {
- readonly season?:string;readonly night?:number;readonly sheltered?:boolean;
+ readonly dust?:boolean;readonly season?:string;readonly night?:number;readonly sheltered?:boolean;
  readonly origin:Readonly<{x:number;y:number;z:number}>;readonly velocity:Readonly<{x:number;y:number;z:number}>;
  /** Where the road is under the car, and the way it rises. */
  readonly ground:Readonly<{x:number;y:number;z:number}>;readonly groundUp:Readonly<{x:number;y:number;z:number}>;
@@ -164,7 +164,7 @@ export function sprayCars(scene:WeatherScene,eye:Vector3,limit:number,out:Spraye
  for(const c of scene.spray){
   if(c.speed<=9)continue
   const x=c.x-eye.x,y=c.y-eye.y,z=c.z-eye.z,d=x*x+y*y+z*z
-  if(view&&!(d<10000&&x*view.x+y*view.y+z*view.z>.45*Math.sqrt(d)))continue
+  if(view&&!scene.dust&&!(d<10000&&x*view.x+y*view.y+z*view.z>.45*Math.sqrt(d)))continue
   const score=d+(c.player?900:0)
   let i=out.length
   while(i>0&&scores[i-1]!>score){
@@ -204,9 +204,9 @@ export class WeatherVisual {
  setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
  update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
   const motion=dropMotion(this.mesh.getScene());motion?.start()
-  const ambient=pack.weather==='a'&&scene&&!scene.sheltered&&weather.kind==='clear'?airSeason(scene.season,scene.night??0):0;
+  const ambient=pack.weather==='a'&&scene&&!scene.dust&&!scene.sheltered&&weather.kind==='clear'?airSeason(scene.season,scene.night??0):0;
   const snow=weather.kind==='snow'||ambient>0,intensity=ambient?.05:weather.intensity,falling=(snow||weather.kind==='rain')&&intensity>.01;
-  const spray=(!snow||pack.weather==='a'&&!ambient)&&scene&&this.level.cars>0&&(scene.wetness>.25||snow&&!scene.sheltered)&&scene.spray.length?sprayCars(scene,eye,this.level.cars,this.selected,this.scores):noSpray,visible=falling||spray.length>0;
+  const spray=(!snow||pack.weather==='a'&&!ambient)&&scene&&this.level.cars>0&&(scene.wetness>.25||scene.dust||pack.weather==='a'&&snow&&!scene.sheltered)&&scene.spray.length?sprayCars(scene,eye,this.level.cars,this.selected,this.scores):noSpray,visible=falling||spray.length>0;
   if(visible!==this.mesh.isEnabled())this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
   const {near,far,burst}=this.level,v=scene?.velocity??{x:0,y:0,z:0},pace=fallShare(snow,Math.hypot(v.x,v.y,v.z),this.pace),share=falling?Math.min(1,.18+.82*intensity):0,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
   uniform4(s.fallEye,wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0);
@@ -238,9 +238,9 @@ export class WeatherVisual {
   const light=SceneLight.find(this.mesh.getScene());
   for(const c of cars){
    const wake=pack.weather==='a'?wakeScale(c.halfTrack??.72):1;
-   const water=Math.min(1,(c.speed-9)/24)*(snow?.9:Math.min(1,(scene.wetness-.25)*1.8));
+   const water=Math.min(1,(c.speed-9)/24)*(scene.dust?.76:snow?.9:Math.min(1,(scene.wetness-.25)*1.8));
    // Break up the wake without changing the random offset during a card’s life.
-   const rate=1.6+Math.min(1,c.speed/45),reach=Math.min(14,c.speed*.34),density=Math.min(1,12/puffs)**.65;
+   const rate=(scene.dust?.65:1.6)+Math.min(1,c.speed/45),reach=Math.min(14,c.speed*.34),density=Math.min(1,12/puffs)**.65;
    for(let i=0;i<puffs;i++){
     const phase=time*rate+i/puffs,turn=Math.floor(phase),life=phase-turn,side=i%2?1:-1;
     const wild=Math.sin(turn*7.3+i*3.7),back=.35+life*life*reach,size=(.25+life*(1.23+.35*wild))*wake;
@@ -252,7 +252,7 @@ export class WeatherVisual {
     // below the two corner bits, and is bounded by .5.
     this.puffTurns[n]=turn
     const start=n*16;
-    for(let j=0;j<3;j++)this.puffSeeds[start+j]=scene.light[j]!*.29;
+    for(let j=0;j<3;j++)this.puffSeeds[start+j]=scene.light[j]!*(scene.dust?(j===0?.62:j===1?.41:.19):.29);
     light?.scatterAt(x,y,z,this.puffSeeds,start);
     for(let k=0;k<4;k++){const o=start+k*4;this.puffs[o]=x;this.puffs[o+1]=y;this.puffs[o+2]=z;this.puffs[o+3]=size;for(let j=0;j<3;j++)this.puffSeeds[o+j]=this.puffSeeds[start+j]!;
      this.puffSeeds[o+3]=3+(k+alpha)/8;}
