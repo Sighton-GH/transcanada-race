@@ -85,12 +85,13 @@ describe('solid roadside trees', () => {
     expect(Math.hypot(world.state.speedMps, world.state.lateralSpeedMps)).toBeLessThan(5);
   });
 
-  it('bumps a tree at 15 km/h without real damage', async () => {
+  it('bumps a tree at 15 km/h: a light dent, no real damage', async () => {
     const world = await car(15 / 3.6);
     world.trees.addTile('t', [trunkFor(tree('western-red-cedar', 25, 0, 20))!]);
     const maxZ = drive(world, 5, 15 / 3.6);
     expect(maxZ).toBeLessThan(20);
-    expect(world.state.damage.structure).toBeLessThan(.005);
+    // Every real hit leaves something (there was a threshold below which none did).
+    expect(world.state.damage.structure).toBeGreaterThan(.005); expect(world.state.damage.structure).toBeLessThan(.02);
     expect(world.state.destroyed).toBe(false);
   });
 
@@ -134,7 +135,7 @@ describe('solid roadside trees', () => {
   });
 });
 
-it('breaks a young tree, spends energy and clears the fallen trunk beyond the active field',async()=>{
+it('breaks a young tree, spends energy and leaves the fallen trunk lying however far the car goes on',async()=>{
   const world=await car(28),trunk=trunkFor(tree('red-alder',10,0,12))!;
   world.trees.addTile('young',[trunk]);
   for(let i=0;i<90&&!world.treeImpactCount;i++)world.step(IDLE_INPUT);
@@ -143,8 +144,12 @@ it('breaks a young tree, spends energy and clears the fallen trunk beyond the ac
   expect(world.state.speedMps).toBeGreaterThan(10);
   for(let i=0;i<180;i++)world.step(IDLE_INPUT);
   expect(world.trees.down.get(trunk)?.angle).toBeCloseTo(Math.PI/2);
-  world.trees.update(0,500);
-  expect(world.trees.down.size).toBe(0);
+  // Gone out of reach, unloaded and loaded again in the same drive, it still lies there; a new drive starts with it standing.
+  world.trees.update(0,500);expect(world.trees.down.size).toBe(1);
+  world.trees.removeTile('young');expect(world.trees.down.size).toBe(0);
+  const again=trunkFor(tree('red-alder',10,0,12))!;world.trees.addTile('young',[again]);
+  expect(world.trees.down.get(again)?.angle).toBeCloseTo(Math.PI/2);
+  world.trees.standAgain();expect(world.trees.down.size).toBe(0);
 });
 
 it('bends a streamed lamp and its light together, resetting both on release',()=>{
@@ -221,10 +226,11 @@ for(const kind of ['small','large','lamp'])for(const kmh of [30,60,100,300]){
   w.trees.update(500,0);w.trees.update(0,0);
   expect(w.trees.nearTrunk(3,8,4)).toBe(false);
   expect(face).not.toEqual(original);
-  if(kmh===60)w.trees.removeTile('fixture');else w.trees.resetPosts();
+  // It stays down while its tile is away and comes back; a new drive puts it up again.
+  if(kmh===60){w.trees.removeTile('fixture');w.trees.addTile('fixture',posts);expect(w.trees.down.size).toBe(1);expect(face).not.toEqual(original);}
+  w.trees.standAgain();
   expect(face).toEqual(original);expect(metal).toEqual(back);
   expect(w.trees.down.size).toBe(0);
-  if(kmh===60)w.trees.addTile('fixture',posts);
   expect(w.trees.nearTrunk(0,8,1)).toBe(true);
  });
 }
@@ -238,7 +244,7 @@ it('promotes remote sign supports and restores a mid-fall panel',async()=>{
  for(let n=0;n<50;n++)w.step(IDLE_INPUT);
  expect(updates).toBeGreaterThan(0);
  expect(w.getAgent('patrol')!.state.damage.body).toBeGreaterThan(0);
- stop();w.trees.resetPosts();expect(face).toEqual(original);
+ stop();w.trees.standAgain();expect(face).toEqual(original);
 });
 it.each([['light','boreal-absolut'],['heavy','aurora-e']] as const)('felling a tree harms a %s car no less for coming faster, and a sapling hardly at all',async(_,carId)=>{
  const harm=async(kmh:number,radiusM:number,heightM:number)=>{

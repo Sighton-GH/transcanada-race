@@ -26,12 +26,12 @@ export const CABLE_POST = Object.freeze({ heightM: .85, sizeM: .09, spacingM: 5 
 export const W_BEAM = Object.freeze({ bottomM: .48, topM: .79, depthM: .2, spacingM: 2, postHeightM: .75, postSizeM: .15 });
 
 /** Appends one continuous run of rail along `rows` (sorted by chainage). */
-export function appendRailRun(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[]): void {
-  for (const _ of railRunSteps(kind, rows, positions, uvs, indices)) { /* Drain for synchronous callers. */ }
+export function appendRailRun(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[], solid?: number[]): void {
+  for (const _ of railRunSteps(kind, rows, positions, uvs, indices, solid)) { /* Drain for synchronous callers. */ }
 }
 
-/** Appends the same rail in bounded groups of posts and band sections. */
-export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[]): Generator<void, void> {
+/** Appends the same rail in bounded groups of posts and band sections. `solid` gets the faces that cars meet: a smooth wall as high and as wide as the rail, for a car's nose slips under the beam itself and stops dead at a post. */
+export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], positions: number[], uvs: number[], indices: number[], solid?: number[]): Generator<void, void> {
   if (rows.length < 2) return;
   const quad = (a: readonly number[], b: readonly number[], c: readonly number[], d: readonly number[], u0: number, u1: number) => {
     for (let winding = 0; winding < 2; winding++) {
@@ -69,6 +69,13 @@ export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], po
         quad(corner(x0, z0, height), corner(x1, z1, height), corner(x1, z1, -.3), corner(x0, z0, -.3), 0, height);
       }
     }
+  }
+  if (solid) {
+    const half = kind === 'cable' ? CABLE_POST.sizeM / 2 : W_BEAM.postSizeM / 2 + W_BEAM.depthM / 2 + .02, top = kind === 'cable' ? CABLE_POST.heightM : W_BEAM.topM, first = positions.length / 3;
+    for (const row of rows) { positions.push(...lift(row.base, row.across, -half, -.3), ...lift(row.base, row.across, -half, top), ...lift(row.base, row.across, half, top), ...lift(row.base, row.across, half, -.3)); uvs.push(0, row.chainage, 0, row.chainage, 0, row.chainage, 0, row.chainage); }
+    for (let i = 1; i < rows.length; i++) for (let f = 0; f < 3; f++) { const a = first + (i - 1) * 4 + f, b = a + 4; solid.push(a, b, a + 1, a + 1, b, b + 1); }
+    for (const end of [first, first + (rows.length - 1) * 4]) solid.push(end, end + 1, end + 2, end, end + 2, end + 3);
+    yield;
   }
   if (kind === 'cable') {
     yield* posts(CABLE_POST.spacingM, CABLE_POST.heightM, CABLE_POST.sizeM);

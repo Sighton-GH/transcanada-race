@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-2';
 /**
  * Crash presentation state (G06/G12), kept headless so it can be tested without a GPU.
  *
@@ -27,6 +26,8 @@ export interface CrashBurst {
   position: { x: number; y: number; z: number };
   /** The car's heading, so the burst flies out from the struck side. */
   heading: number;
+  /** Sliding along something at this many m/s: `position` is then the very place where it rubs. */
+  scrapeMps?: number;
   sparks: number;
   debris: number;
 }
@@ -58,6 +59,8 @@ export class CrashSequence {
   private cause: TotalledCause | null = null;
   private pending: CrashBurst[] = [];
   private stepCount = 0;
+  /** Off in the settings: a wreck goes straight to the still picture. */
+  slowMotion = true;
   constructor(private reducedMotion = false) {}
 
   setReducedMotion(value: boolean): void { this.reducedMotion = value; }
@@ -74,13 +77,19 @@ export class CrashSequence {
     return burst;
   }
 
+  /** The car rubs along a wall or a barrier: a few sparks where it touches, no jolt. Asked for some fifteen times a second. */
+  scrape(at: { x: number; y: number; z: number }, side: CrashSide, slideMps: number, pushMps2: number, heading: number): void {
+    const sparks = Math.min(5, Math.round(slideMps * pushMps2 / 90)); if (slideMps < 6 || !sparks || this.pending.length > 7) return;
+    this.pending.push({ severity: 0, side, position: { ...at }, heading, scrapeMps: slideMps, sparks, debris: 0 });
+  }
+
   /** Bursts not yet handed to the renderer. */
   drainBursts(): CrashBurst[] { const out = this.pending; this.pending = []; return out; }
 
   /** Starts the totalled sequence (once). */
   startTotalled(cause: TotalledCause): void {
     if (this.totalledS >= 0) return;
-    this.totalledS = trials.cinema==="a"?TOTALLED_SLOW_MOTION_S:0; this.cause = cause; this.stepCount = 0;
+    this.totalledS = this.slowMotion ? 0 : TOTALLED_SLOW_MOTION_S; this.cause = cause; this.stepCount = 0;
     this.shakeAmplitude = Math.max(this.shakeAmplitude, 0.6); this.shakeTimeS = 0;
   }
 

@@ -1,3 +1,4 @@
+import { SeatMotion } from '../src/vehicles/handling';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
 import { Scene } from '@babylonjs/core/scene';
@@ -112,7 +113,7 @@ function rendererFixture() {
   const canvas = { getContext: vi.fn(), toBlob: vi.fn(), width: 64, height: 64 } as unknown as HTMLCanvasElement;
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
   // The same field set as the menu camera fixture (tests/menu-camera.test.ts), plus the watch rig.
-  Object.assign(renderer, {
+  Object.assign(renderer, { seatMotion: new SeatMotion(),
     look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase', watchRig: new WatchCameraRig(),
     route: { sample: (chainage: number) => ({ x: 0, y: 0, z: chainage, lat: 49.37, lon: -123.27, height: 0, chainage, width: 8, sourceId: 'watch-camera-fixture', structure: 'road' as const, heading: 0, grade: 0 }) },

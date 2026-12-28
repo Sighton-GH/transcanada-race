@@ -1,3 +1,4 @@
+import { SeatMotion } from '../src/vehicles/handling';
 import {drawLoadedMaterials} from '../src/render/prepare-passes';
 import { SupportTruckVisual } from '../src/render/support-truck';
 import { RoadScenesVisual } from '../src/render/road-scenes';
@@ -95,7 +96,7 @@ function rendererFixture() {
     canSubmit: vi.fn(() => admitted), submittedFrame: vi.fn(), clear: vi.fn(), diagnostics: vi.fn(() => ({ inFlight: 0 })),
   };
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
-  Object.assign(renderer, {
+  Object.assign(renderer, { seatMotion: new SeatMotion(),
     look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas: { toBlob: vi.fn(), removeEventListener: vi.fn() }, api: 'WebGL 2', fallbackReason: '',
     settings: { ...defaultSettings(), quality: 'Minimum' }, mode: 'cockpit', route: { sample: () => ({ lat: 49.37, lon: -123.27, x: 0, y: 0, z: 0 }) }, origin: Vector3.Zero(),

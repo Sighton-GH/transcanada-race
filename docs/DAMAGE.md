@@ -27,8 +27,8 @@ over 15 m/s in 20 s (`tests/damage-limp.test.ts`).
 ## Totalled: the one damage reset
 
 The HUD durability bar runs from 100% to 0%. Its last sliver stays visible
-until the car is totalled. Impacts remove durability in proportion to the
-square of the collision velocity change above 2.8 m/s, divided by 2,600.
+until the car is totalled. What a crash takes off it is judged by its angle,
+its energy and what was hit (next section).
 A roll costs 6% plus a speed-dependent amount up to 34% more. Both count
 towards the same bar. A hard impact can still empty it in one hit. Damage to
 individual components affects handling and performance separately.
@@ -48,6 +48,35 @@ Impact measurement (`src/app/physics-world.ts`): the delta-v booked for a collis
 smaller of the contact-force estimate and the chassis' actual velocity change over the step.
 The force estimate alone read a 60 km/h wall hit as 39 m/s. The struck side is now correct (a
 front hit used to be booked as rear).
+
+## How a hit is judged
+
+`src/vehicles/contact.ts`, fed by `readImpacts` in `src/app/physics-world.ts`.
+
+- **The angle decides.** Speed into a thing makes the hit, speed along it only the scrape. Up to some 10 degrees a hit
+  counts as a scrape (4.5% of its strength), from some 30 degrees as a crash, smooth in between. At 100 km/h along a
+  barrier at 5 degrees the structure takes 0.1% and the car loses 9% of its speed; at 30 degrees 8% and 36%; head on 60%
+  and all of it. No car turns round below 30 degrees.
+- **Every real hit does damage.** There is no threshold any more. Damage is the change of speed squared over 1,150
+  (a third of a car's worth at 70 km/h head on); a slide adds a little wear for as long as it lasts.
+- **One crash counts once.** All that a car touches in one step shares the speed it really lost, and the steps of one
+  blow add up as one. A car touches a wall with several shapes and the solver takes several steps; each used to count.
+- **Where it was hit is where it shows.** `damage.dents` (saved, optional) is a grid of five by nine places and the roof.
+  The nearer wheels suffer more; a hit on the doors hardly reaches the engine. A mirror on a badly hit side is gone.
+- **Barriers are smooth.** Rails and cables collide as one face from the ground to their top, and joints between pieces
+  no longer catch a car (`SMOOTH_WALL`, `src/app/tree-colliders.ts`). `tests/barrier-crash.test.ts` drives every car into
+  every kind of barrier.
+- **Buildings give way by their material** (`src/world/roadside-damage.ts`): glass, shed doors, wood, sheet metal,
+  stucco, brick, concrete, from soft to hard. A light blow dents, a hard one breaks a hole as wide as the car and up to
+  1.5 m deep. The car goes into it and loses its speed over that depth, so the same hit costs it less than half of what
+  concrete does. The hole has a back, and is the same for the eye and for cars: nothing drives through a house.
+- **What falls stays.** Cones, signs, barriers and lights at road scenes become real bodies once they are hit and lie
+  where they stop, also after their piece of road was unloaded. Trees, poles and lamps fall away from the blow and lie on
+  the ground, or lean on the house or barrier they meet. A checkpoint, a loaded save or a new drive puts everything back
+  (`mendSurroundings`).
+- A scrape throws sparks from the place that rubs and sounds as long as it lasts.
+
+The slow motion of a wreck can be switched off in the settings.
 
 ## Money
 

@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-2';
 import type { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import type { DamageState, WheelId } from '../vehicles';
 
@@ -8,7 +7,7 @@ import type { DamageState, WheelId } from '../vehicles';
  * severity on the wheels of the struck side and 12% on the others, so the corner pattern tells
  * which end or side took the blows. The shapes are stylised, not a crash-structure simulation.
  */
-export interface DamageZones { dents?: number[]; corners?:number[]; front: number; rear: number; left: number; right: number; body: number }
+export interface DamageZones { /** Where the car was struck (damage.ts, dentBody). */dents?: number[]; front: number; rear: number; left: number; right: number; body: number }
 const SPILL = 0.12;
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
@@ -24,11 +23,17 @@ export function damageZones(damage: DamageState): DamageZones {
     left: zone(w.frontLeft, w.rearLeft, w.frontRight, w.rearRight) * scale,
     right: zone(w.frontRight, w.rearRight, w.frontLeft, w.rearLeft) * scale,
     body,
-    ...(trials.shape==='a'?{corners:[w.rearLeft,w.rearRight,w.frontLeft,w.frontRight],dents:damage.dents}:
-        trials.shape==='b'?{dents:damage.dents}:{}),
+    dents: damage.dents,
   };
 }
 
+const TUCKED_ACROSS = .38, TUCKED_UP = .3;
+/** A hard blow on a side takes its mirror off. */
+export const mirrorGone = (zones: Readonly<Pick<DamageZones, 'left' | 'right'>>, x: number): boolean => (x < 0 ? zones.left : zones.right) >= .72;
+/** Where the glass of a mirror goes that is gone: inside the door, out of sight. */
+export const tucked = (frame: Readonly<BodyFrame>, x: number, z: number): [number, number, number] => [Math.sign(x) * frame.widthM * TUCKED_ACROSS, frame.minY + (frame.maxY - frame.minY) * TUCKED_UP, z];
+/** The same as long as nothing changed that can be seen: a car that rubs along a barrier is not bent anew in every frame. */
+export const damageKey = (z: Readonly<DamageZones>): string => [z.body, z.front, z.rear, z.left, z.right].map(v => Math.round(v * 400)).join(':') + (z.dents?.map(v => Math.ceil(v * 60)).join(',') ?? '');
 /** Largest crumple of the nose or tail, metres (a heavy frontal hit shortens the car by this). */
 export const MAX_CRUMPLE_M = 0.38;
 /** Largest inward door/side-panel dent, metres. */
@@ -53,21 +58,17 @@ export function deformBody(base: ArrayLike<number>, out: number[], frame: BodyFr
   const l = frame.lengthM, w = frame.widthM, height = Math.max(1e-3, frame.maxY - frame.minY);
   out.length = base.length;
   const damage = zones.body;
+  const outside = w * .5 + .02;
   for (let i = 0; i < base.length; i += 3) {
     let x = base[i]!, y = base[i + 1]!, z = base[i + 2]!;
     const bx = x, bz = z, zr = bz / l, xr = bx / (w * 0.5), up = (y - frame.minY) / height;
-    if(zones.corners){
-      const corner=zones.corners[(zr>0?2:0)+(xr>0?1:0)];
-      const fold=corner*clamp01(Math.abs(xr))*clamp01(Math.abs(zr)*2);
-      x-=Math.sign(xr)*fold*.09;
-      z-=Math.sign(zr)*fold*.14;
-      y+=fold*.045*Math.sin(zr*60);
-    }
-    if(zones.dents&&trials.shape==="b"){
+    if(zones.dents){
       const dent=dentAt(zones.dents,xr,2*zr);
       x-=xr*.16*dent; z-=zr*.52*dent; y+=dent*.04*Math.sin(x*15+z*8);
     }
     if(zones.dents)y-=zones.dents[45]*.24*up**4;
+    // A mirror that was struck off: what stood out beside the door is folded away inside it.
+    if (Math.abs(bx) > outside && up > .4 && mirrorGone(zones, bx)) { out[i] = Math.sign(bx) * w * TUCKED_ACROSS; out[i + 1] = frame.minY + height * TUCKED_UP; out[i + 2] = bz; continue; }
     // Original uniform dents (kept so no damage level looks cleaner than before).
     const end = Math.max(0, (Math.abs(bz) / l - 0.34) / 0.16), sideDent = Math.max(0, 1 - Math.abs(zr) / 0.2) * Math.max(0, (Math.abs(xr) - 0.82) / 0.18);
     x -= Math.sign(bx) * damage * sideDent * 0.025; z -= Math.sign(bz) * damage * end * end * 0.065; y -= damage * end * 0.022;

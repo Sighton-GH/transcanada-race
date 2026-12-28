@@ -15,7 +15,7 @@ import { DEFAULT_BINDINGS, defaultSettings, validateSettings } from '../src/app/
 import { CrashEffects, CRASH_POOL, smokeRate } from '../src/render/crash-effects';
 import { damageZones, deformBody, looseBumper, wheelTilt, MAX_CRUMPLE_M } from '../src/render/damage-shape';
 import { createCarVisual } from '../src/render/car';
-import { VEHICLES, applyCollision, createVehicleState, type VehicleState } from '../src/vehicles';
+import { VEHICLES, applyCollision, createVehicleState, type VehicleState, dentBody, validateVehicleState } from '../src/vehicles';
 import type { PlayerTelemetry, RouteMetadata } from '../src/race/types';
 
 const route: RouteMetadata = { id: 'synthetic-unit-fixture', hash: 'fixture-sha', lengthM: 1_000_000, availableLengthM: 1_000_000, complete: true, progressIsContinuous: true, region: 'Coastal British Columbia' };
@@ -222,5 +222,31 @@ describe('crash visuals', () => {
     visual.update(clean);
     expect(bumper().isEnabled()).toBe(false);
     visual.dispose();
+  });
+  it('a mirror that is struck off leaves its side, and the other stays', () => {
+    const visual = createCarVisual(nullScene(), VEHICLES[0]!, false), drawn = (left: boolean) => visual.meshes.reduce((sum, m) => {
+      const p = m.getVerticesData('position'), i = m.getIndices(); if (!p || !i || m.name === 'side-mirror-surface' || !m.isEnabled()) return sum; const w = m.computeWorldMatrix(true).m, half = VEHICLES[0]!.widthM * .5 + .03; let area = 0;
+      for (let k = 0; k < i.length; k += 3) { const [a, b, c] = [0, 1, 2].map(j => { const v = i[k + j]! * 3; return [0, 1, 2].map(n => p[v]! * w[n]! + p[v + 1]! * w[4 + n]! + p[v + 2]! * w[8 + n]! + w[12 + n]!); }) as [number[], number[], number[]]; if ([a, b, c].some(q => q[1]! < .1 || (left ? q[0]! > -half : q[0]! < half))) continue; area += Math.hypot(...[0, 1, 2].map(n => (b[(n + 1) % 3]! - a[(n + 1) % 3]!) * (c[(n + 2) % 3]! - a[(n + 2) % 3]!) - (b[(n + 2) % 3]! - a[(n + 2) % 3]!) * (c[(n + 1) % 3]! - a[(n + 1) % 3]!))) / 2; }
+      return sum + area; }, 0);
+    const clean = createVehicleState(carId), hit = createVehicleState(carId); hit.damage.body = 1; hit.damage.wheels.frontLeft = hit.damage.wheels.rearLeft = .85;
+    visual.update(clean); const left = drawn(true), right = drawn(false); expect(left).toBeGreaterThan(.02); expect(right).toBeGreaterThan(.02);
+    visual.update(hit); expect(drawn(true)).toBeLessThan(left * .1); expect(drawn(false)).toBeGreaterThan(right * .5);
+    visual.update(clean); expect(drawn(true)).toBeGreaterThan(left * .95); visual.dispose();
+  });
+  it('scratches the side that rubbed, and only that one', () => {
+    const visual = createCarVisual(nullScene(), VEHICLES[0]!, false), state = createVehicleState(carId), marks = () => visual.meshes.filter(m => /^cracked-(left|right)-paint$/.test(m.name) && m.isEnabled()).map(m => m.name);
+    dentBody(state, { at: { x: 0, y: 0, z: 9 }, side: 'front', dv: 12, increment: .12 }); state.damage.body = .15; visual.update(state); expect(marks()).toEqual([]);
+    dentBody(state, { at: { x: .2, y: 0, z: .3 }, side: 'right', dv: 1, increment: .004 }); visual.update(state); expect(marks()).toEqual(['cracked-right-paint']);
+    const mesh = visual.meshes.find(m => m.name === 'cracked-right-paint')!, p = mesh.getVerticesData('position')!, few = p.length; for (let i = 0; i < p.length; i += 3) expect(p[i]!).toBeGreaterThan(VEHICLES[0]!.widthM * .3);
+    for (let i = 0; i < 20; i++) dentBody(state, { at: { x: .2, y: 0, z: .3 }, side: 'right', dv: 1, increment: .004 }); visual.update(state); expect(mesh.getVerticesData('position')!.length).toBeGreaterThan(few);
+    visual.update(createVehicleState(carId)); expect(marks()).toEqual([]); visual.dispose();
+  });
+  it('dents the end or the side that was hit, whatever the place read', () => {
+    const state = createVehicleState(carId), at = { x: .1, y: 0, z: 1 }; dentBody(state, { at, side: 'front', dv: 10, increment: .1 });
+    expect(state.damage.dents!.flatMap((v, i) => v ? [i] : [])).toEqual([40, 41, 42, 43, 44]);
+    const tree = createVehicleState(carId); dentBody(tree, { at, side: 'front', dv: 10, increment: .1, narrow: true }); expect(tree.damage.dents!.flatMap((v, i) => v ? [i] : [])).toEqual([41, 42, 43]);
+    const side = createVehicleState(carId); dentBody(side, { at, side: 'left', dv: 2, increment: .01 }); expect(side.damage.dents!.findIndex(v => v > 0) % 5).toBe(0);
+    const roof = createVehicleState(carId); dentBody(roof, { at, side: 'bottom', dv: 3, increment: .02 }); expect(roof.damage.dents!.findIndex(v => v > 0)).toBe(45);
+    expect(validateVehicleState(structuredClone(state))).toBe(true);
   });
 });

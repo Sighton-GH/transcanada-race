@@ -1,7 +1,4 @@
 import {expect,it} from 'vitest';
-import {defaults,selectTrials} from '../src/trials/pack-2';
-it('isolates experiments',()=>expect(selectTrials('?try=damage:b,grass:a').damage).toBe('b'));
-it('ignores unknown choices',()=>expect(selectTrials('?try=damage:z').damage).toBe(defaults.damage));
 import {blendRoad} from '../src/ai/far-traffic';
 it('glides through the heading wrap in both directions',()=>{
  const a={x:1,y:0,z:1,width:8,heading:3.13,bend:0,grade:0};

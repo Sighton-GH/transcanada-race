@@ -1,5 +1,4 @@
 import {trials as pack3} from '../trials/pack-3';
-import {trials as pack2} from '../trials/pack-2';
 import {trials} from '../trials/pack-1'
 import {events} from '../diagnostics/events';
 /**
@@ -26,7 +25,7 @@ export interface WorkshopTile { surfaces: WorkshopSurface[]; trunks: SolidTrunk[
 export interface PlannedPaint { interval: readonly [number, number]; lines: readonly MarkingLine[] }
 
 export type WorkshopRequest =
-  | { type: 'open'; lengthM: number; pack2?: typeof pack2; pack3?:typeof pack3 }
+  | { type: 'open'; lengthM: number; pack3?:typeof pack3 }
   | { type: 'read' | 'prepare'; id: number; tileId: string; chunks?:boolean; trees?:boolean; split?: boolean; light?: 'a'|'b'|'c'; paint?: PlannedPaint }
   /** A tile the page prepared itself: the worker makes it too, for the ground of the tiles beside it. No answer. */
   | { type: 'stand'; id: number; tileId: string }
@@ -64,7 +63,7 @@ export class TileWorkshop {
       else this.waiting.get(reply.id)?.settle(reply);
     };
     port.onerror = event => { this.fail(event.message || 'The worker stopped'); };
-    port.postMessage({ type: 'open', lengthM, pack2, pack3 });
+    port.postMessage({ type: 'open', lengthM, pack3 });
   }
   /** Null where workers are unavailable or the device has little memory to spare for a second copy of the road data. */
   static start(lengthM: number): TileWorkshop | null {

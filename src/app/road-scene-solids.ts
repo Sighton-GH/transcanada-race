@@ -1,6 +1,5 @@
-import {trials} from '../trials/pack-2';
 import {yielding} from '../world/scene-impact';
-import { SceneBody, MAX_MOVING } from './scene-body';
+import { forgetProps, SceneBody, MAX_MOVING } from './scene-body';
 import type { VehicleState } from '../vehicles';
 import type { PhysicsWorld } from './physics-world';
 import { roadScenes, type RoadScenePlan } from '../world/road-scenes';
@@ -29,27 +28,25 @@ export class RoadSceneSolids {
   simulate(cars: ReadonlyMap<string,VehicleState>) {
     if(!this.added.size)return;
     const sliding=this.sliding;sliding.length=0;
-    // A sleeping Rapier body need not be converted back to a static
-    // obstacle just because more than 24 objects surround the same crash.
-    const limit=trials.props==='now'?MAX_MOVING:Infinity;
     let moving=0;
     for(const scene of this.added.values())for(const prop of scene.colliders)if(prop.moving)moving++;
     for(const scene of this.added.values())for(const prop of scene.colliders){
       let near=prop.close(this.physics.state.position);
       if(!near)for(const car of cars.values())if(prop.close(car.position)){near=true;break;}
-      if(near&&!prop.moving&&moving<limit){prop.wake();if(prop.moving)moving++;}
+      if(near&&!prop.moving&&moving<MAX_MOVING){prop.wake();if(prop.moving)moving++;}
       prop.step(near);
       if(prop.sliding)sliding.push(prop);
     }
     // A struck object can travel far beyond all cars. Promote its next
     // neighbours before the solver runs, regardless of layout order.
-    if(!sliding.length||moving>=limit)return;
+    if(!sliding.length||moving>=MAX_MOVING)return;
     for(const scene of this.added.values())for(const prop of scene.colliders){
       if(prop.moving||!sliding.some(other=>prop.inReachOf(other)))continue;
       prop.wake();
-      if(prop.moving&&++moving>=limit)return;
+      if(prop.moving&&++moving>=MAX_MOVING)return;
     }
   }
   get count(): number { let n = 0; for (const item of this.added.values()) n += item.colliders.length; return n; }
-  clear(): void { for (const item of this.added.values()) for (const c of item.colliders) c.dispose(); this.added.clear(); this.checkedM = Infinity; }
+  /** Another drive: what was knocked over stands in its place again. */
+  clear(): void { for (const item of this.added.values()) for (const c of item.colliders) c.dispose(); forgetProps(this.physics); this.added.clear(); this.checkedM = Infinity; }
 }
