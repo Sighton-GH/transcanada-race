@@ -521,7 +521,8 @@ export class GameRenderer {
    light.hazePerM=a.air.hazePerM;light.fogPerM=a.air.fogPerM;if(pack.light!=='now'){
     light.fogPerM+=dawnMist(this.lightSun.y,roadHere.height);
     if(look==='summer')light.hazePerM+=.000048*(1-w.wetness);
-    if(pack.light==='a')light.fogPerM+=.00023*(1-this.probes.sample(roadHere.lat,roadHere.lon,this.heightProbe));
+    light.windowAt(state.position.x,state.position.z,this.origin.x,this.origin.z);
+    if(pack.light==='a'||pack.light==='d')light.fogPerM+=.00023*(1-this.probes.sample(roadHere.lat,roadHere.lon,this.heightProbe));
    }
    light.seaY=pos.y-40;{const drift=(v:number)=>((v%4096)+4096)%4096;light.cloudShade=this.activeProfile().detail>=2?a.cloudShade:0;light.cloudX=drift(this.origin.x+campaign.elapsedS*9);light.cloudZ=drift(this.origin.z+campaign.elapsedS*3.5);}light.wetness=w.wetness;light.timeS=campaign.elapsedS;light.originX=((this.origin.x%4096)+4096)%4096;light.originZ=((this.origin.z%4096)+4096)%4096;
    {const since=campaign.elapsedS-this.lastExposureS;this.valley=towardsReach(this.valley,a.farEnabled?sunReach(this.lightSun,this.hill,this.up??{x:0,y:1,z:0}):unseenReach(this.lightSun),leapt||!(since>=0)?1:1-Math.exp(-Math.min(1,since)*.8));light.reach=reachFrom(this.valley,pos);}

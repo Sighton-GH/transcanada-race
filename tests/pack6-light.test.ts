@@ -2,3 +2,17 @@ import {it,expect} from 'vitest'
 import {ValleyProbes,dawnMist} from '../src/render/look/daylight'
 it('leaves flat ground open',()=>expect(new ValleyProbes().sample(49,-121,()=>400)).toBe(1))
 it('thins fog above valleys',()=>expect(dawnMist(.06,900)).toBeLessThan(dawnMist(.06,0)))
+import {CanopyProbes} from '../src/render/look/daylight'
+import {RACE_LEGS} from '../src/race/legs'
+import {selectTrials} from '../src/trials/pack-6'
+it('admits combined daylight only where offered',()=>{
+ expect(selectTrials('?try=light:d,grass:d')).toMatchObject({light:'d',grass:'now'})
+})
+for(const leg of RACE_LEGS)it('undoes overlapping probe contributions at '+leg.id,()=>{
+ const grid=new CanopyProbes(),x=Math.round(leg.nationalChainageOffsetM),z=-Math.round(leg.lengthM)
+ const list=new Float32Array([x,0,z,20,1])
+ grid.add('first',list);const single=grid.openness(x,z)
+ grid.add('second',list);expect(grid.openness(x,z)).toBeLessThan(single)
+ grid.remove('first');expect(grid.openness(x,z)).toBe(single)
+ grid.remove('second');expect(grid.openness(x,z)).toBe(1)
+})

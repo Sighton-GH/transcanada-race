@@ -1,3 +1,4 @@
+import {SceneLight as SkyLighting} from './look/scene-light';
 import {trials as pack} from '../trials/pack-6';
 import '@babylonjs/core/Materials/Textures/baseTexture.polynomial';
 import {CubeMapToSphericalPolynomialTools} from '@babylonjs/core/Misc/HighDynamicRange/cubemapToSphericalPolynomial';
@@ -132,7 +133,7 @@ export class Atmosphere {
   if(this.sunDir.x!==sun.x||this.sunDir.y!==sun.y||this.sunDir.z!==sun.z||this.measuredOvercast!==overcast||this.measuredFog!==fog||this.measuredRain!==rain||snowy!==this.snowy){
    if(snowy!==this.snowy)this.lastEnv.set(0,-2,0);
    this.snowy=snowy;this.sunDir.set(sun.x,sun.y,sun.z);this.measuredOvercast=overcast;this.measuredFog=fog;this.measuredRain=rain;
-   this.measureLight(state,turbidity,overcast,snowy);
+   this.measureLight(state,turbidity,overcast,snowy);SkyLighting.find(this.scene)?.directionalSky(sun,turbidity,overcast);
   }
   this.dome.update({sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.density.hazePerM,x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,fog-.06)*2.6)});
   const water=SceneWater.find(this.scene);

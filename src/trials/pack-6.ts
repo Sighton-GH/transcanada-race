@@ -14,10 +14,10 @@ export const choices = {
   grass: ['wind combed meadow roughness', 'extend triangular blades', 'staggered lodging'],
   forest: ['two camera angles with relief', 'crossed tapered limbs', 'spiral branch clusters'],
   clouds: ['quarter dome march in 16 strips', 'two painted decks', 'slow sky atlas'],
-  light: ['height probes and warm bounce', 'slope and albedo bounce', 'directional dome fill'],
+  light: ['height probes and warm bounce', 'slope and albedo bounce', 'directional dome fill','directional sky plus canopy probes'],
 } as const
 type Key = keyof typeof choices
-type Choice = 'now' | 'a' | 'b' | 'c'
+type Choice = 'now' | 'a' | 'b' | 'c' | 'd'
 // now preserves the existing path. Experimental paths opt in pending profiling.
 export function selectTrials(query: string) {
   const result = Object.create(null) as Record<Key, Choice>
@@ -26,7 +26,7 @@ export function selectTrials(query: string) {
     const [name, pick, extra] = entry.split(':')
     const key = name as Key
     if (extra !== undefined || !Object.hasOwn(choices, key)) continue
-    if (pick === 'now' || (/^[abc]$/.test(pick) && pick.charCodeAt(0)-97 < choices[key].length))
+    if (pick === 'now' || (/^[abcd]$/.test(pick) && pick.charCodeAt(0)-97 < choices[key].length))
       result[key] = pick as Choice
   }
   return Object.freeze(result)

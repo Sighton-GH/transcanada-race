@@ -1,3 +1,5 @@
+import {CanopyProbes} from './daylight'
+import {skyRadiance,type Vec3Like} from '../sky-model'
 import {trials as pack} from '../../trials/pack-6';
 /**
  * The light every surface shares: sun, sky, haze, lamps and tunnels, worked out the same way in every material.
@@ -59,7 +61,9 @@ export const TUNNEL_LAMPS:Readonly<Record<TunnelLining,{readonly gapM:number;rea
 const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
-const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
+const probesOn=pack.light==='a'||pack.light==='d'
+const domeOn=pack.light==='c'||pack.light==='d'
+const ROWS=probesOn?8:7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
 function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
  d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;
 }
@@ -98,6 +102,33 @@ export class SceneLight {
  wetness=0;
  /** Position of the floating origin inside the pattern's repeat, and time. */
  originX=0;originZ=0;timeS=0;
+ readonly canopy=probesOn?new CanopyProbes():null
+ private changed=false
+ private centreX=NaN
+ private centreZ=NaN
+ private revision=-1
+ // Rows 4–6 reserve columns 0–23 for tunnels. No new material inputs.
+ directionalSky(sun:Vec3Like,turbidity:number,overcast:number){
+  if(!domeOn)return
+  for(let i=0;i<4;i++){
+   const a=i*Math.PI/2
+   const radiance=skyRadiance({x:Math.cos(a)*.8,y:.6,z:Math.sin(a)*.8},sun,turbidity,overcast)
+   writeLight(this.data,cell(6,32+i),radiance,1)
+  }
+  this.changed=true
+ }
+ windowAt(x:number,z:number,ox:number,oz:number){
+  if(!this.canopy)return
+  const cx=(Math.floor(x/32)-3)*32,cz=(Math.floor(z/32)-3)*32
+  if(this.centreX===cx-ox&&this.centreZ===cz-oz&&this.revision===this.canopy.version)return
+  this.centreX=cx-ox;this.centreZ=cz-oz;this.revision=this.canopy.version
+  write4(this.data,cell(6,36),cx-ox+16,cz-oz+16,0,0)
+  for(let i=0;i<64;i++){
+   const open=this.canopy.openness(cx+(i%8)*32,cz+Math.floor(i/8)*32)
+   write4(this.data,cell(7,i),.056+.16*open,.091+.071*open,.038+.053*open,open)
+  }
+  this.changed=true
+ }
  private lampCount=0;private tunnelCount=0;
  private readonly data=new Float32Array(LAMP_CAPACITY*ROWS*4);readonly texture:RawTexture;
  private constructor(scene:Scene){
@@ -157,7 +188,7 @@ export class SceneLight {
  }
  get lamps():number{return this.lampCount;}
  /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */
- upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny)this.texture.update(this.data);this.sentAny=this.lampCount+this.tunnelCount>0;}
+ upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny||this.changed)this.texture.update(this.data);this.changed=false;this.sentAny=this.lampCount+this.tunnelCount>0;}
  /** Counts the uploads: within one, a material needs the numbers only once. */stamp=0;private sentAny=true;
  private readonly block=new Float32Array(UNIFORMS.length*4);private packed=-1;
  bind(u:UniformBuffer):void{
@@ -182,6 +213,32 @@ const UNLIT=/^(sky-|cloud-|sun-disc|far-terrain-occluder|scene-lamps|weather-|la
 
 /** Shared with the plugins that shade one kind of surface (road, water, leaves): how open to the sky a point is, and what the lamps give it. */
 const num=(l:TunnelLining)=>{const t=TUNNEL_LAMPS[l];return [t.gapM,t.heightM,t.side,t.power].map(v=>v.toFixed(3)).join(',');},tone=(l:TunnelLining)=>TUNNEL_LAMPS[l].colour.map(v=>v.toFixed(3)).join(',');
+function fillCode(albedo:string){
+ if(pack.light==='now')return ''
+ if(pack.light==='b')return `slLampDiffuse=slLampDiffuse+slOpen*slSunColour.xyz*${albedo}*(.12+.48*(1.-abs(slN.y)))*max(0.,dot(slN,slSun.xyz));`
+ return `
+ vec3 slBounce=vec3(0.);
+ float slExposure=1.;
+ ${probesOn?`
+ vec2 slCell=(slAt.xz-texelAt(slLamps,36,6).xy)/32.;
+ vec2 slGrid=clamp(slCell,vec2(0.),vec2(6.999));
+ vec2 slBlend=fract(slGrid);
+ int slIndex=int(slGrid.x)+8*int(slGrid.y);
+ vec4 slLo=mix(texelAt(slLamps,slIndex,7),texelAt(slLamps,slIndex+1,7),slBlend.x);
+ vec4 slHi=mix(texelAt(slLamps,slIndex+8,7),texelAt(slLamps,slIndex+9,7),slBlend.x);
+ vec4 slSample=mix(slLo,slHi,slBlend.y);
+ float slLocal=1.-smoothstep(2.1,3.5,max(abs(slCell.x-3.5),abs(slCell.y-3.5)));
+ slExposure=mix(1.,slSample.w,slLocal);
+ slBounce=mix(slGround.xyz,slSample.xyz*(slSky.xyz+slSunColour.xyz*max(0.,slSun.y)),slLocal)*(.92-.55*slN.y);
+ `:''}
+ ${domeOn?`
+ vec3 slEast=mix(texelAt(slLamps,34,6).xyz,texelAt(slLamps,32,6).xyz,.5+.5*slN.x);
+ vec3 slNorth=mix(texelAt(slLamps,35,6).xyz,texelAt(slLamps,33,6).xyz,.5+.5*slN.z);
+ slBounce=slBounce+min(vec3(1.4),mix(slEast,slNorth,slN.z*slN.z))*(.38+.22*slN.y);
+ `:''}
+ slLampDiffuse=slLampDiffuse+slBounce*slOpen*slExposure;
+ `
+}
 export const LIGHT_FUNCTIONS=`
 float slOpenAt(vec3 p){
  float open=1.;slBore=vec4(0.);int n=int(slSky.w);
@@ -350,10 +407,7 @@ float slSunIn=slOpen*slSunReach(slAt);
 // The moon leaves a faint glint on lacquer, not a white spot, however far the eye has opened.
 float slGlint=.03+.97*clamp((slSunColour.y-.045)*4.,0.,1.);
 // Earth and grass in the shade are lit by the sunlit land around them too, or shadows on them close to black. Snow needs none of it: the sky fills its shadows.
-${pack.light==='now'?'':pack.light==='b'?
- pack.light==='c'? 'finalDiffuse=finalDiffuse+surfaceAlbedo*mix(slSky.xyz,slHaze.xyz,clamp(.5+.5*dot(slN,slSun.xyz),0.,1.))*(.5+.35*slN.y);':
- 'finalDiffuse=finalDiffuse+surfaceAlbedo*slSunColour.xyz*surfaceAlbedo*(.12+.48*(1.-abs(slN.y)))*max(0.,dot(slN,slSun.xyz));':
- 'finalDiffuse=finalDiffuse+surfaceAlbedo*slGround.xyz*vec3(1.6,1.12,.68)*(.92-.55*slN.y);'}
+${fillCode('surfaceAlbedo')}
 finalDiffuse=finalDiffuse*slSunIn+surfaceAlbedo*(slLampDiffuse+slSunColour.xyz*vec3(1.,.95,.84)*(.1*slOpen*smoothstep(.86,.95,slRough)*(1.-smoothstep(.2,.4,surfaceAlbedo.y))));
 #if defined(REFLECTION) && !defined(REFLECTIONMAP_PROJECTION)
 finalIrradiance=finalIrradiance*slOpen;finalRadianceScaled=finalRadianceScaled*mix(.06,1.,slOpen)*(1.-.6*smoothstep(.86,.95,slRough));
@@ -391,6 +445,7 @@ ${pack.road==='a'&&retro==='.35'?`
  `:''}
 ${LAMP_LOOP(false,road)}
 slLampDiffuse=slLampDiffuse+slBoreLight(slN);
+${fillCode('slPaint')}
 vec3 slSkyLight=mix(slGround.xyz,slSky.xyz,slN.y*.5+.5)*baseAmbientColor;
 // What stands upright looks at the bright foot of the sky; a crown has other trees there.
 if(slLeaf<.01){slSkyLight=slSkyLight+slHaze.xyz*(.3-.3*slN.y*slN.y);}

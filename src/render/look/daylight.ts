@@ -28,3 +28,36 @@ export class ValleyProbes {
  }
 }
 export const dawnMist=(sun:number,altitude:number)=>.00032*Math.exp(-((sun-.065)**2)/.009-Math.max(0,altitude)/550)
+
+// Eight by eight window of world-locked 32 m cells. Keep integer sums so
+// unloading a tile removes exactly its own contribution at a shared edge.
+export const probeKey=(x:number,z:number)=>Math.floor(x/32)*1048576+Math.floor(z/32)
+export class CanopyProbes {
+ private cells=new Map<number,number>()
+ private tiles=new Map<string,Map<number,number>>()
+ version=0
+ add(id:string,forest:Float32Array){
+  this.remove(id)
+  const tile=new Map<number,number>()
+  for(let i=0;i+4<forest.length;i+=5){
+   const key=probeKey(forest[i],forest[i+2]),h=Math.round(Math.max(0,forest[i+3]))
+   tile.set(key,(tile.get(key)??0)+h)
+  }
+  this.tiles.set(id,tile)
+  for(const [key,h] of tile)this.cells.set(key,(this.cells.get(key)??0)+h)
+  this.version++
+ }
+ remove(id:string){
+  const tile=this.tiles.get(id)
+  if(!tile)return
+  for(const [key,h] of tile){
+   const left=(this.cells.get(key)??0)-h
+   if(left>0)this.cells.set(key,left)
+   else this.cells.delete(key)
+  }
+  this.tiles.delete(id);this.version++
+ }
+ openness(x:number,z:number){
+  return .26+.74*Math.exp(-(this.cells.get(probeKey(x,z))??0)/210)
+ }
+}
