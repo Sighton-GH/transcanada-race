@@ -128,7 +128,7 @@ export const NEAR_VERTEX=`
 }
 `;
 /** Half the width of a blade of grass at its foot, metres; and the share of the blades that stand as far off as they are drawn. */
-const BLADE_HALF_M=.0042,BLADES_FAR=.3;
+const BLADE_HALF_M=.0042,BLADES_FAR=pack.grass==='b'?.52:.3;
 const smooth=(a:number,b:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};
 /** Share of the clumps still standing at `share` of their reach: they go in the order of their own number, so a list in that order can be cut short. */
 export const bladesAt=(share:number):number=>share>=1?0:Math.min(1,.12+1-(1-BLADES_FAR)*smooth(.08,.7,share));

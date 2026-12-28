@@ -1,3 +1,4 @@
+import {trials as pack} from '../../trials/pack-6';
 import {Snowbanks} from './snowbanks';
 import {BladeOrder} from './blade-order';
 /**
@@ -29,7 +30,7 @@ export const VERGE_LEVELS:readonly {readonly perM2:number;readonly reachM:number
 /** Rows of points in one stretch of grass (48 m), which is one draw. */
 const CHUNK_ROWS=8;
 /** Blades by level of detail: clumps a square metre by the road, and how far off they stand, metres. */
-export const BLADE_LEVELS:readonly {readonly perM2:number;readonly reachM:number}[]=[{perM2:0,reachM:0},{perM2:0,reachM:0},{perM2:4.5,reachM:20},{perM2:9,reachM:34},{perM2:12,reachM:44},{perM2:15,reachM:58}];
+export const BLADE_LEVELS:readonly {readonly perM2:number;readonly reachM:number}[]=[{perM2:0,reachM:0},{perM2:0,reachM:0},{perM2:4.5,reachM:20},{perM2:9,reachM:34},{perM2:12,reachM:44},{perM2:15,reachM:58}].map(level=>pack.grass==='b'?{...level,reachM:level.reachM*1.55}:level);
 /** Blades in a clump, and how wide a clump is, metres. */
 const CLUMP_BLADES=15,CLUMP_M=.27;
 /** From here on a blade is one triangle instead of three: no bend can be seen in it. */
