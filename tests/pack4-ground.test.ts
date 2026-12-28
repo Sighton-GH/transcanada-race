@@ -24,3 +24,11 @@ it('does not spend the next hundred metres on the first cut',()=>{
  expect(spend(110,100)).toBe(true);
  expect(spend(200,21)).toBe(false);
 });
+import {allocation} from '../src/world/ground-budget';
+it('bounds roots and terrain together on partial sections at all six levels',()=>{
+ for(const rates of Object.values(budget))for(const rate of rates){
+   const {roots,terrain}=allocation(rate);
+   expect(roots+terrain).toBe(rate);
+   expect(Math.floor(roots*.37)+Math.floor(terrain*.37)).toBeLessThanOrEqual(Math.floor(rate*.37));
+ }
+});

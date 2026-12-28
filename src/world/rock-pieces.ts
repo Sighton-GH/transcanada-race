@@ -1,3 +1,5 @@
+import {allocation,budget,segmentBudget} from './ground-budget';
+import {pack4,groundTier} from '../trials/pack-4';
 import type {Bed} from './refine-ground';
 import {SurfaceSampler} from './surface-sampler';
 import type {WorldRoute} from './route';
@@ -57,7 +59,10 @@ import type {ThingBuilder,ThingsInput} from './land-things';
 /** Sample along the downhill normal so roots end in the ground even
  * where the crest turns away from the road. */
 export function exposedRoots(input:ThingsInput,out:ThingBuilder){
-  const {bounds,anchor,use,sampler}=input;
+  const {bounds,anchor,use,sampler,route,interval}=input;
+  if(!route||!interval||pack4.ground==='now')return;
+  const tier=groundTier(),rates=budget[pack4.ground as keyof typeof budget];
+  const spend=segmentBudget(interval[0],interval[1],allocation(rates[tier<0?2:tier]).roots);
   for(let i=Math.ceil(bounds.x0/7);i*7<bounds.x1;i++)for(let j=Math.ceil(bounds.z0/7);j*7<bounds.z1;j++){
     const x=i*7,z=j*7,d=input.beyondVerge(x,z);
     if(d>55||d<6||input.taken(x,z)||use.waterWithin(x,z,2))continue;
@@ -68,6 +73,8 @@ export function exposedRoots(input:ThingsInput,out:ThingBuilder){
     const n=hit.normal,l=Math.hypot(n.x,n.z),u=n.x/l,v=n.z/l;
     const low=sampler.sampleHeight(X+u,Z+v);
     if(low===undefined||hit.height-low<.72)continue;
+    const s=route.project(x,z,(interval[0]+interval[1])/2,(interval[1]-interval[0])/2+60).chainage;
+    if(s<interval[0]||s>=interval[1])continue;
     out.begin(X,Z,true);
     for(const side of [-1,0,1]){
       let p={x:X,y:hit.height+.035,z:Z};
@@ -76,6 +83,7 @@ export function exposedRoots(input:ThingsInput,out:ThingBuilder){
         const xx=X+u*a-v*b,zz=Z+v*a+u*b,h=sampler.sampleHeight(xx,zz);
         if(h===undefined||Math.abs(p.y-h)>.85)break;
         const q={x:xx,y:h+(k===5?-.06:.041),z:zz};
+        if(!spend(s,2))break;
         out.line(p,q,.048-.006*k,[88,63,41],true);p=q;
       }
     }
