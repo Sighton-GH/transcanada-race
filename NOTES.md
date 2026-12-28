@@ -24,3 +24,7 @@ Rock a/b charge 10, 18 or 34 triangles against existing cap. No new draws.
 
 06 Partial rock a/b. Terrain collision triangles and shader wear. Check near shader coverage and contact, avoids overlap but no vertical pile packing.  
 NOTES.md,src/render/land-shader.ts,src/trials/pack-7.ts,tests/pack7-stone.test.ts
+Parking a/b 56–104 triangles per car, 42 detailed per tile, about .45 MB delta. Shared road-model constants exported in render.
+
+07 Partial parking a/b. Shared traffic profiles and solid records. Check wheels and crash handoff. No dynamic activation, boat or farm rigs yet.  
+NOTES.md,src/render/road-models.ts,src/trials/pack-7.ts,src/world/land-things.ts,src/world/parking-shapes.ts,tests/pack7-parking.test.ts

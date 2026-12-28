@@ -1,3 +1,5 @@
+import {parkVehicle} from './parking-shapes';
+import {pack7} from '../trials/pack-7';
 import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
@@ -431,7 +433,15 @@ function parkAndStack({ use, bounds, beyondVerge, taken, clearing, anchor }: Thi
   for (let a = Math.floor(bounds.x0 / LANE_M); a <= bounds.x1 / LANE_M && cars < MOST_CARS; a++) for (let b = Math.floor(bounds.z0 / CAR_STEP_M); b <= bounds.z1 / CAR_STEP_M && cars < MOST_CARS; b++) {
     const x = (a + .5) * LANE_M, z = (b + .5) * CAR_STEP_M; if (use.at(x, z) !== LAND.parking || hash(a, b, 91) > .5) continue;
     const away = beyondVerge(x, z); if (away < 9 || away > SMALL_REACH_M || taken(x, z) || !clearing(x, z, 0, 2)) continue; const y = ground(x, z); if (y === undefined) continue;
-    const X = x - anchor.x, Z = z - anchor.z, paint = pick(CAR_PAINTS, hash(a, b, 93)), tall = hash(a, b, 95) < .4, angle = (a & 1 ? 0 : Math.PI) + (hash(a, b, 97) - .5) * .06, long = tall ? 4.8 : 4.4; cars++; out.begin(X, Z, true, true); out.solid(X, y, Z, long / 2, .9, tall ? 1.6 : 1.3, .3, angle);
+    const X = x - anchor.x, Z = z - anchor.z, paint = pick(CAR_PAINTS, hash(a, b, 93)), tall = hash(a, b, 95) < .4, angle = (a & 1 ? 0 : Math.PI) + (hash(a, b, 97) - .5) * .06, long = tall ? 4.8 : 4.4; if(pack7.parking!=='now'){
+      if([-2.4,2.4].some(u=>[-1,1].some(v=>use.at(x+u,z+v)!==LAND.parking||taken(x+u,z+v)||Math.abs((ground(x+u,z+v)??Infinity)-y)>.23)))continue;
+      if(cars<42){
+        out.begin(X,Z,true,true);
+        parkVehicle(out,X,y,Z,angle+(hash(a,b,96)<.36?Math.PI:0),paint,hash(a,b,98),hash(a,b,99),pack7.parking==='b'&&away<60);
+        cars++;continue;
+      }
+    }
+    cars++; out.begin(X, Z, true, true); out.solid(X, y, Z, long / 2, .9, tall ? 1.6 : 1.3, .3, angle);
     out.box(X, y + .32, Z, long, 1.82, tall ? .78 : .56, angle, paint, paint, FACE.parked, 0, 0, .1); out.box(X - Math.cos(angle) * .25, y + (tall ? 1.1 : .88), Z - Math.sin(angle) * .25, long * (tall ? .66 : .52), 1.6, tall ? .62 : .5, angle, [34, 40, 46], paint, FACE.parked, 0, 0, 0);
   }
   for (let a = Math.floor(bounds.x0 / BALE_STEP_M); a <= bounds.x1 / BALE_STEP_M && bales < MOST_BALES; a++) for (let b = Math.floor(bounds.z0 / BALE_STEP_M); b <= bounds.z1 / BALE_STEP_M && bales < MOST_BALES; b++) {
