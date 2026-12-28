@@ -44,8 +44,8 @@ const steps=[
   ...(config.snowSheds?[node('pass-structures','build')]:[]),
   ...(config.roadside??[]).map(path=>node('osm/build-roadside','build',path)),
   ['roadside'],
-  ...(landStays?[]:[node('surroundings/build-surroundings',...(config.extract?['--extract',config.extract]:[]),...(config.roadsideExtract?['--roadside',config.roadsideExtract]:[]))]),
-  node('surroundings/fit-land','keep'),
+  // Only cells straight from the map are kept as mapped: those in the packages are fitted to the road already.
+  ...(landStays?[]:[node('surroundings/build-surroundings',...(config.extract?['--extract',config.extract]:[]),...(config.roadsideExtract?['--roadside',config.roadsideExtract]:[])),node('surroundings/fit-land','keep')]),
   node('road-links','build'),['links'],node('road-places','build'),
   node('surroundings/fit-land','build'),
   ['python3','scripts/water/profiles.py'],
