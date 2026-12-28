@@ -17,3 +17,7 @@ it('preserves the streetlight peak and tapers both axes equally',()=>{
  expect(poolIntensity(0,0)).toBe(255)
  expect(poolIntensity(8,0)).toBe(poolIntensity(0,-8))
 })
+import {selectTrials} from '../src/trials/pack-6'
+it('allows nearby pool and canopy windows to share the lamp texture',()=>{
+ expect(selectTrials('?try=night:d,bounce:a,road:c')).toMatchObject({night:'d',bounce:'a',road:'c'})
+})

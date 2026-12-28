@@ -28,6 +28,15 @@ class StandShade {
   }
   this.tiles.set(id,cells)
  }
+ writeWindow(out:Float32Array,offset:number,x:number,z:number,brightness:number){
+  let total=0
+  for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+   const k=4*cell(x+8*i,z+8*j),a=brightness*this.data[k]/255,b=brightness*this.data[k+1]/255
+   total+=a+b
+   out[offset++]=a*.94+b*.63;out[offset++]=a*.54+b*.77;out[offset++]=a*.2+b*.91;out[offset++]=0
+  }
+  return Math.min(1,total/18)
+ }
  lamps(id:string,heads:Float32Array,anchor:{x:number;z:number}){
   this.remove(id)
   const cells:number[]=[]

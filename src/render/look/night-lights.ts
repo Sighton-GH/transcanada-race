@@ -80,8 +80,8 @@ export class NightLights {
   this.mesh.material=m;this.mesh.isPickable=false;this.mesh.alwaysSelectAsActiveMesh=true;this.mesh.hasVertexAlpha=false;this.mesh.setEnabled(false);this.mesh.alphaIndex=5000;
   this.canopies=scene.meshes.filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&/^fuel-station-.*-canopy$/.test(mesh.name));
  }
- addStreetLamps(id:string,lamps:StreetLamps):void{this.street.set(id,lamps);if(pack.night==='b')streetPools(this.mesh.getScene()).lamps(id,lamps.heads,lamps.anchor);}
- removeStreetLamps(id:string):void{this.street.delete(id);if(pack.night==='b')streetPools(this.mesh.getScene()).remove(id);}
+ addStreetLamps(id:string,lamps:StreetLamps):void{this.street.set(id,lamps);if(pack.night==='b'||pack.night==='d')streetPools(this.mesh.getScene()).lamps(id,lamps.heads,lamps.anchor);}
+ removeStreetLamps(id:string):void{this.street.delete(id);if(pack.night==='b'||pack.night==='d')streetPools(this.mesh.getScene()).remove(id);}
  get glows():number{return this.drawn;}
  /** Works out the frame's lamps, draws their glows, and returns the lamps that throw light, nearest first. */
  private readonly insectLight={x:0,y:0,z:0}
@@ -97,7 +97,7 @@ export class NightLights {
     if(!this.high)break
    }
   }
-  if(pack.night==='b')streetPools(this.mesh.getScene()).brightness=s.street;
+  if(pack.night==='b'||pack.night==='d')streetPools(this.mesh.getScene()).brightness=s.street;
   const level=LAMP_LEVELS[Math.max(0,Math.min(LAMP_LEVELS.length-1,Math.round(s.detail)))]!,{eye}=s,lamps:Lamp[]=[],glows:Glow[]=[],away=(x:number,y:number,z:number)=>Math.hypot(x-eye.x,y-eye.y,z-eye.z);
   const at=(c:LitCar,ahead:number,across:number,up:number)=>({x:c.x+c.forward[0]*ahead+c.right[0]*across+c.up[0]*up,y:c.y+c.forward[1]*ahead+c.right[1]*across+c.up[1]*up,z:c.z+c.forward[2]*ahead+c.right[2]*across+c.up[2]*up});
   const cars=[...s.cars].sort((a,b)=>(a.player?-1:away(a.x,a.y,a.z))-(b.player?-1:away(b.x,b.y,b.z)));
@@ -134,7 +134,7 @@ export class NightLights {
      this.insectLight.x=x+s.origin.x;this.insectLight.y=y+s.origin.y;this.insectLight.z=z+s.origin.z
     }
     const colour=p[i+3]?LED:SODIUM;glows.push({x,y,z,size:Math.max(.7,d*.0055),colour:scale(colour,s.street*.85)});
-    if(pack.night!=='b'&&d<190)lit.push({d:p[i+3]?d:d*1.6,lamp:{x,y,z,kind:'spot',range:46,colour:scale(colour,STREET_POWER*s.street*(p[i+3]?1:.5)),dx:0,dy:-1,dz:0,inner:.75,outer:1.35}});
+    if(pack.night!=='b'&&pack.night!=='d'&&d<190)lit.push({d:p[i+3]?d:d*1.6,lamp:{x,y,z,kind:'spot',range:46,colour:scale(colour,STREET_POWER*s.street*(p[i+3]?1:.5)),dx:0,dy:-1,dz:0,inner:.75,outer:1.35}});
    }
    if(s.detail>=POSTS_FROM)for(const w of s.works??[]){
     if(!w.poolM||w.level<.04)continue;const d=away(w.x,w.y,w.z);if(d>190)continue;const colour=scale(w.color,WORKS_POWER*w.poolM*w.poolM*w.level*s.street);

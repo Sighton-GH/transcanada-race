@@ -687,6 +687,7 @@ export class GameRenderer {
   if(this.shadow)this.shadow.darkness=shadeOpen(this.daylight);
   const nearbyLamps=this.nightLights.update({eye,origin:this.origin,headlights:this.brightness.headlights,tail:this.tailShare(),street:this.brightness.street,daylight:this.daylight*this.shelter,cars,beam,works:this.roadScenes.lamps(),detail,fromInside:this.mode==='cockpit'});
   this.light.setLamps(nearbyLamps);
+  if(pack.night==='d')this.light.lightWindow(this.scene,eye.x,eye.z,this.origin.x,this.origin.z)
   this.player.illuminate?.(this.daylight*this.shelter,nearbyLamps,eye,state.heading);
   this.light.upload();
  }

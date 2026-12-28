@@ -1,3 +1,4 @@
+import {streetPools} from './stand-shade';
 import {TyreTrail} from './tyre-trail';
 import {cloudField} from './cloud-field';
 import type {LandGround} from "../land-ground";
@@ -66,7 +67,7 @@ const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
 const probesOn=pack.bounce==='a'||pack.light==='a'||pack.light==='d'
 const domeOn=pack.light==='c'||pack.light==='d'
-const ROWS=probesOn?8:7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
+const ROWS=pack.night==='d'?12:probesOn?8:7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
 function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
  d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;
 }
@@ -166,6 +167,13 @@ export class SceneLight {
  }
  /** Rough density of nearby overhead lamps, for light scattered back by low cloud. */
  townGlow=0;
+ lightWindow(scene:Scene,x:number,z:number,ox:number,oz:number){
+  const left=Math.floor((x+ox)/8)*8-56,top=Math.floor((z+oz)/8)*8-56
+  const pools=streetPools(scene)
+  write4(this.data,cell(6,37),left+4-ox,top+4-oz,0,0)
+  this.townGlow=Math.max(this.townGlow,pools.writeWindow(this.data,cell(8,0),left,top,pools.brightness))
+  this.changed=true
+ }
  /** The lamps to draw this frame, nearest first (the caller keeps to its quality level's number). */
  setLamps(lamps:readonly Lamp[]):void{
   let overhead=0;
@@ -337,7 +345,19 @@ vec4 slLampRay(int i,vec3 p){
 }
 `;
 /** Adds every lamp to `lampDiffuse` and `lampSpecular` at a point with normal n seen from v. */
+const poolTap=(k:string)=>`texelAt(slLamps,(${k})%64,8+(${k})/64).xyz`
 const LAMP_LOOP=(specular:boolean,wetRoad=false)=>`
+${pack.night==='d'?`
+ vec2 slBlock=(slAt.xz-texelAt(slLamps,37,6).xy)/8.;
+ float slLimit=max(abs(slBlock.x-7.5),abs(slBlock.y-7.5));
+ if(slLimit<7.49){
+  vec2 slWeight=fract(slBlock);
+  int slStart=int(slBlock.x)+16*int(slBlock.y);
+  vec3 slNearPool=mix(${poolTap('slStart')},${poolTap('slStart+1')},slWeight.x);
+  vec3 slFarPool=mix(${poolTap('slStart+16')},${poolTap('slStart+17')},slWeight.x);
+  slLampDiffuse=slLampDiffuse+mix(slNearPool,slFarPool,slWeight.y)*slOpen*(.18+.82*max(0.,slN.y))*(1.-smoothstep(5.,7.49,slLimit));
+ }
+`:''}
  int lampTotal=int(slSunColour.w);
  if(lampTotal>0){
  for(int i=0;i<${LAMP_CAPACITY};i++){
