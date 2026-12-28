@@ -214,7 +214,6 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
 /** Only the rear of isolated homes. Reject the entire shed if a single
  * corner falls into a neighbouring footprint or off the buildable pad. */
 export function rearYards(input:ThingsInput,out:ThingBuilder){
-  if(pack4.buildings==='now')return;
   for(const b of input.buildings??[]){
     const q=b.shape,f=b.facing;
     if(!q||!f||b.kind!=='house'||q.fill<.9||input.beyondVerge(q.cx,q.cz)>95)continue;

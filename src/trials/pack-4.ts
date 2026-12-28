@@ -3,7 +3,6 @@ export const choices = {
   tiles:{default:'now',now:'Single worker',a:'Two workers by tile identity',b:'Near surfaces before distant batches',c:'Versioned IndexedDB return trips'},
   farms:{default:'now',now:'Stored field bearings',a:'Polygon rows, irrigation rings and forest openings'},
   protection:{default:'now',now:'Existing structure profiles',a:'Capped rails, portal feet, netting and shed deflectors'},
-  buildings:{default:'now',now:'Painted openings',a:'Mesh frames and sills',b:'Instanced trim blocks',c:'Relief shading and entrance geometry'},
   streets:{default:'now',now:'Town walks and lamps',a:'Draped crossings and solid furniture'},
   ground:{default:'now',now:'Existing terrain',a:'Stitched ditch and crest strips',b:'Grade adaptive triangles',c:'Repeated rock ledges'},
   density:{default:'now',now:'Current graphics profile',a:'Minimum',b:'Low',c:'Medium',d:'High',e:'Ultra',f:'Extreme'},

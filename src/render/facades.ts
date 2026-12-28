@@ -1,5 +1,3 @@
-import {pack4} from '../trials/pack-4';
-import '@babylonjs/core/Meshes/thinInstanceMesh';
 /**
  * The one material every building is drawn with, and its meshes. Walls, roofs, windows, doors and
  * signs are layers of two texture arrays (facade-textures.ts); the geometry says which
@@ -29,19 +27,41 @@ import { paintCladding, paintOpenings, type LayerArray } from './facade-textures
 export const FACADE_LAYER_PX = 256, FACADE_LAYER_PX_MINIMUM = 128;
 export const FACADE_ATTRIBUTES = ['facadeCoords', 'facadeCodes', 'facadeTint'] as const;
 
+/** How far a window or a door stands back from the wall. */
+const REVEAL_M='.11';
+/**
+ * Windows and doors stand back in the wall without a triangle more: what is painted as glass is
+ * looked up where the line of sight meets it that much deeper, and where the wall comes in between,
+ * the side of the opening shows. The lintel's shade lies on the pane. Fades out where the depth would be under a pixel.
+ */
+const reveal=(wgsl:boolean)=>{
+  const f=wgsl?'let ':'float ',v2=wgsl?'let ':'vec2 ',v3=wgsl?'let ':'vec3 ',v4=wgsl?'let ':'vec4 ',V2=wgsl?'vec2f':'vec2',V3=wgsl?'vec3f':'vec3',V4=wgsl?'vec4f':'vec4';
+  const dx=wgsl?'dpdx':'dFdx',dy=wgsl?'dpdy':'dFdy',at=wgsl?'fragmentInputs.vPositionW':'vPositionW',eye=wgsl?'scene.vEyePosition.xyz':'vEyePosition.xyz',uv=wgsl?'coords.zw':'vFacadeCoords.zw';
+  const look=(where:string)=>wgsl?`textureSample(facadeOpenings,facadeOpeningsSampler,${where},i32(first))`:`texture(facadeOpenings,vec3(${where},first))`;
+  return `{${v3}px=${dx}(${at});${v3}py=${dy}(${at});${v2}ux=${dx}(${uv});${v2}uy=${dy}(${uv});${f}det=ux.x*uy.y-ux.y*uy.x;
+${f}turned=(step(0.,det)*2.-1.)/max(abs(det),1e-12);${v3}along=(px*uy.y-py*ux.y)*turned;${v3}up=(py*ux.x-px*uy.x)*turned;
+${v3}line=${at}-${eye};${v3}face=normalize(cross(px,py)+${V3}(0.,1e-12,0.));${f}away=length(line);
+${v3}ray=line*(${REVEAL_M}/max(abs(dot(line,face)),.2*away));
+${f}near=(1.-smoothstep(45.,110.,away))*step(1e-10,abs(det));
+${v2}deeper=clamp(${V2}(dot(ray,along)/max(dot(along,along),.01),dot(ray,up)/max(dot(up,up),.01)),${V2}(-.12),${V2}(.12))*near;
+${v4}pane=${look(`${uv}+deeper`)};${v4}above=${look(`${uv}+deeper+${V2}(.018,.05)*near`)};
+${f}open=smoothstep(.52,.8,part.a);${f}side=open*(1.-smoothstep(.52,.8,pane.a));
+${v3}behind=mix(pane.rgb*(1.-.5*near*(1.-smoothstep(.52,.8,above.a))),${V3}(.62,.6,.57)*(.5+.3*step(deeper.y,0.)),side);
+part=${V4}(mix(part.rgb,behind,open*near),mix(part.a,.5,side*near));}`;
+};
 const GLSL_DEFINITIONS = `
 varying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;
 uniform highp sampler2DArray facadeCladding;uniform highp sampler2DArray facadeOpenings;
 vec3 facadeAlbedo;float facadeGlass;vec3 facadeGlow;
 float facadeHash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 `;
-const GLSL_MAIN = `
+const GLSL_MAIN = (deep:boolean) => `
 {vec4 codes=floor(vFacadeCodes*255.+.5);vec4 clad=texture(facadeCladding,vec3(vFacadeCoords.xy,codes.x));
 float grime=texture(facadeCladding,vec3(vFacadeCoords.xy*.37,${CLAD.grime}.)).r-.5;
 float litClass=floor(codes.w/16.),variants=codes.w-16.*litClass;vec3 cell=vec3(floor(vFacadeCoords.zw)+1.,codes.z+1.);
 float pick=facadeHash(cell),first=codes.y+floor(pick*variants*.999);first=clamp(first,0.,${OPENING_LAYERS-1}.);vec4 part=texture(facadeOpenings,vec3(vFacadeCoords.zw,first));
+${deep?reveal(false):''}
 float cover=min(1.,part.a*1.99),glass=clamp(part.a*2.-1.,0.,1.);
-${pack4.buildings==='c'?'vec4 recess=texture(facadeOpenings,vec3(vFacadeCoords.zw+vec2(.031,.044),first));part.rgb*=1.-.47*glass*(1.-smoothstep(.52,.87,recess.a));':''}
 float darkFrames=codes.y<7.&&codes.z>178.?.34:1.;part.rgb*=mix(darkFrames,1.,glass);
 vec3 wall=clad.rgb*mix(vec3(.9),vFacadeTint.rgb,clad.a)*(1.+grime*.34);
 facadeAlbedo=mix(wall,part.rgb*(1.+grime*.12*(1.-glass)),cover)*vFacadeTint.a;
@@ -60,13 +80,13 @@ var facadeCladdingSampler: sampler;var facadeCladding: texture_2d_array<f32>;var
 var<private> facadeAlbedo: vec3f;var<private> facadeGlass: f32;var<private> facadeGlow: vec3f;
 fn facadeHash(q: vec3f)->f32 {var p=fract(q*vec3f(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
 `;
-const WGSL_MAIN = `
+const WGSL_MAIN = (deep:boolean) => `
 {let codes=floor(fragmentInputs.vFacadeCodes*255.+.5);let coords=fragmentInputs.vFacadeCoords;let wallTint=fragmentInputs.vFacadeTint;
 let clad=textureSample(facadeCladding,facadeCladdingSampler,coords.xy,i32(codes.x));
 let grime=textureSample(facadeCladding,facadeCladdingSampler,coords.xy*.37,${CLAD.grime}).r-.5;
 let litClass=floor(codes.w/16.);let variants=codes.w-16.*litClass;let cell=vec3f(floor(coords.zw)+1.,codes.z+1.);
 let first=clamp(codes.y+floor(facadeHash(cell)*variants*.999),0.,${OPENING_LAYERS-1}.);var part=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw,i32(first));
-${pack4.buildings==='c'?'let recess=textureSample(facadeOpenings,facadeOpeningsSampler,coords.zw+vec2f(.031,.044),i32(first));part=vec4f(part.rgb*(1.-.47*smoothstep(.52,.87,part.a)*(1.-smoothstep(.52,.87,recess.a))),part.a);':''}
+${deep?reveal(true):''}
 let cover=min(1.,part.a*1.99);let glass=clamp(part.a*2.-1.,0.,1.);
 let darkFrames=select(1.,.34,codes.y<7.&&codes.z>178.);part=vec4f(part.rgb*mix(darkFrames,1.,glass),part.a);
 let wall=clad.rgb*mix(vec3f(.9),wallTint.rgb,clad.a)*(1.+grime*.34);
@@ -87,38 +107,33 @@ class FacadePlugin extends MaterialPluginBase {
   constructor(material: Material, private readonly cladding: BaseTexture, private readonly openings: BaseTexture, private readonly state: FacadeState) { super(material, 'BuildingFacade', 200, undefined, true, true); }
   override getClassName(): string { return 'BuildingFacadePlugin'; }
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
-  override getAttributes(attributes: string[]): void { attributes.push(...FACADE_ATTRIBUTES);if(pack4.buildings!=='now')attributes.push('facadePlane'); }
+  override getAttributes(attributes: string[]): void { attributes.push(...FACADE_ATTRIBUTES); }
   override getSamplers(samplers: string[]): void { samplers.push('facadeCladding', 'facadeOpenings'); }
   override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.cladding, this.openings); }
   override hasTexture(texture: BaseTexture): boolean { return texture === this.cladding || texture === this.openings; }
   override isReadyForSubMesh(): boolean { return this.cladding.isReady() && this.openings.isReady(); }
-  override getUniforms() { return { ubo: [{ name: 'facadeState', size: 4, type: 'vec4' }, { name: 'facadeMorph', size: 4, type: 'vec4' }], vertex:'uniform vec4 facadeMorph;\n',fragment: 'uniform vec4 facadeState;uniform vec4 facadeMorph;\n' }; }
+  override getUniforms() { return { ubo: [{ name: 'facadeState', size: 4, type: 'vec4' }, { name: 'facadeFade', size: 4, type: 'vec4' }], fragment: 'uniform vec4 facadeState;uniform vec4 facadeFade;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer,scene:Scene,_engine:unknown,part:import('@babylonjs/core/Meshes/subMesh').SubMesh): void {
-    const mesh=part.getRenderingMesh(),range=mesh.metadata?.facadeRange;
+    // Small parts thin out over the last quarter of their reach: nothing springs into view.
+    const mesh=part.getRenderingMesh(),range=mesh.metadata?.facadeRange as number|undefined;
     let fade=0;
-    if((range||mesh.metadata?.flatten)&&scene.activeCamera&&pack4.buildings!=='now'){
+    if(range&&scene.activeCamera){
       const centre=mesh.getBoundingInfo().boundingSphere.centerWorld,eye=scene.activeCamera.globalPosition;
-      const d=Math.hypot(centre.x-eye.x,centre.y-eye.y,centre.z-eye.z);
-      const t=Math.max(0,Math.min(1,range?(d/range-.76)/.24:(d-100)/55));
-      fade=(range?1:-1)*t*t*(3-2*t);
+      const t=Math.max(0,Math.min(1,(Math.hypot(centre.x-eye.x,centre.y-eye.y,centre.z-eye.z)/range-.76)/.24));
+      fade=t*t*(3-2*t);
     }
-    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, this.state.day);uniforms.updateFloat4('facadeMorph',fade,0,0,0);
+    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, this.state.day);uniforms.updateFloat4('facadeFade',fade,0,0,0);
     uniforms.setTexture('facadeCladding', this.cladding); uniforms.setTexture('facadeOpenings', this.openings);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
     const wgsl = shaderLanguage === 1, pbr = this._material instanceof PBRMaterial;
-    const morph=pack4.buildings!=='now';
-    const plane=morph?(wgsl?'attribute facadePlane: vec3f;':'attribute vec3 facadePlane;'):'';
-    const blend=morph?(wgsl?
-      'positionUpdated=mix(positionUpdated,vertexInputs.facadePlane,max(0.,-uniforms.facadeMorph.x));':
-      'positionUpdated=mix(positionUpdated,facadePlane,max(0.,-facadeMorph.x));'):'';
     if (shaderType === 'vertex') return wgsl
-      ? { CUSTOM_VERTEX_UPDATE_POSITION:blend,CUSTOM_VERTEX_DEFINITIONS: plane+FACADE_ATTRIBUTES.map(a => `attribute ${a}: vec4f;`).join('') + '\nvarying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;\n', CUSTOM_VERTEX_MAIN_END: '\nvertexOutputs.vFacadeCoords=vertexInputs.facadeCoords;vertexOutputs.vFacadeCodes=vertexInputs.facadeCodes;vertexOutputs.vFacadeTint=vertexInputs.facadeTint;\n' }
-      : { CUSTOM_VERTEX_UPDATE_POSITION:blend,CUSTOM_VERTEX_DEFINITIONS: plane+FACADE_ATTRIBUTES.map(a => `attribute vec4 ${a};`).join('') + '\nvarying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;\n', CUSTOM_VERTEX_MAIN_END: '\nvFacadeCoords=facadeCoords;vFacadeCodes=facadeCodes;vFacadeTint=facadeTint;\n' };
+      ? { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute ${a}: vec4f;`).join('') + '\nvarying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;\n', CUSTOM_VERTEX_MAIN_END: '\nvertexOutputs.vFacadeCoords=vertexInputs.facadeCoords;vertexOutputs.vFacadeCodes=vertexInputs.facadeCodes;vertexOutputs.vFacadeTint=vertexInputs.facadeTint;\n' }
+      : { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute vec4 ${a};`).join('') + '\nvarying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;\n', CUSTOM_VERTEX_MAIN_END: '\nvFacadeCoords=facadeCoords;vFacadeCodes=facadeCodes;vFacadeTint=facadeTint;\n' };
     if (shaderType !== 'fragment') return null;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? WGSL_DEFINITIONS : GLSL_DEFINITIONS, CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ?
-      WGSL_MAIN+(!morph?'':'\nif(uniforms.facadeMorph.x>fract(dot(floor(fragmentInputs.position.xy),vec2f(.75488,.56984)))){discard;}\n') :
-      GLSL_MAIN+(!morph?'':'\nif(facadeMorph.x>fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984))))discard;\n') };
+      WGSL_MAIN(pbr)+(pbr?'\nif(uniforms.facadeFade.x>fract(dot(floor(fragmentInputs.position.xy),vec2f(.75488,.56984)))){discard;}\n':'') :
+      GLSL_MAIN(pbr)+(pbr?'\nif(facadeFade.x>fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984))))discard;\n':'') };
     // Babylon clamps negative final radiance *after* this hook. An additive
     // floor alone can therefore still go to zero, and NaN survives addition.
     // Check the composed lighting before adding the separate window emission.
@@ -232,7 +247,6 @@ export function guardFacade(normals:Int8Array,tints:Uint8Array,codes?:Uint8Array
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
   const mesh = new Mesh(name, scene)
   try{uploadFacade(mesh,part)}catch(error){mesh.dispose();throw error}
-  if(part.instances)mesh.thinInstanceSetBuffer('matrix',part.instances,16,true);
   mesh.receiveShadows = true; mesh.isPickable = false; mesh.useVertexColors = false;
   return mesh;
 }
@@ -244,8 +258,6 @@ function uploadFacade(mesh:Mesh,part:FacadeMesh){
   const engine=mesh.getScene().getEngine()
   const positions=new VertexBuffer(engine,part.positions,VertexBuffer.PositionKind,{updatable:false,size:3});
   mesh.setVerticesBuffer(positions);
-  if(part.plane)mesh.metadata={flatten:true};
-  if(pack4.buildings!=='now')mesh.setVerticesBuffer(new VertexBuffer(engine,part.plane??positions.getWrapperBuffer(),'facadePlane',{updatable:false,size:3,takeBufferOwnership:false}));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'facadeCoords', { updatable: false, size: 4 }));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));

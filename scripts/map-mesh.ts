@@ -54,20 +54,12 @@ type Point=[number,number,number];
 export function* facadeTriangles(mesh:Pick<SurfaceMesh,'facades'>,serial=0){
   for(const part of mesh.facades??[]){
     const {positions:p,indices:ix,codes}=part;
-    const instances=part.instances;
-    for(let j0=0;j0<(instances?.length??16);j0+=16){
     for(let k=0;k<ix.length;k+=3){
       const corners:Point[]=[];
-      for(let j=k;j<k+3;j++){
-        const i=ix[j]*3;
-        const x=p[i],y=p[i+1],z=p[i+2];
-        const axis=(k:number)=>instances![j0+k]*x+instances![j0+k+4]*y+instances![j0+k+8]*z+instances![j0+k+12];
-        corners.push(instances?[axis(0),axis(1),axis(2)]:[x,y,z]);
-      }
+      for(let j=k;j<k+3;j++){const i=ix[j]*3;corners.push([p[i],p[i+1],p[i+2]]);}
       // Even identical cladding can have different texture origins.
       const name='facade '+part.key+' layer '+codes[ix[k]*4];
       yield {corners,name,look:'facade/'+serial++};
-    }
     }
   }
 }
