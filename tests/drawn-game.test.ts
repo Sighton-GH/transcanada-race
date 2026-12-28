@@ -52,9 +52,10 @@ it.each([['Minimum'], ['Medium'], ['Extreme']])('draws every season, weather and
   setScenery(game.campaign, 'season');
 }, 90_000);
 
-it('draws every car in the garage, from outside and from the driver\'s seat', async () => {
+// In halves: sixteen cars in one go is most of a minute's work on a slow machine.
+it.each([['first half', 0], ['second half', 1]] as const)('draws every car in the garage, from outside and from the driver\'s seat: %s', async (_, part) => {
   if (game.mode === 'driving') await game.action('pause'); if (game.mode !== 'menu') await game.action('home'); level('High'); await game.action('garage');
-  for (const { id } of VEHICLES) {
+  for (const { id } of VEHICLES.filter((_, i) => Math.floor(i * 2 / VEHICLES.length) === part)) {
     await game.action('select-car', id); await made.draw(2); sound(id); expect(game.vehicle.definitionId).toBe(id);
     for (const view of ['chase', 'cockpit', 'photo'] as const) { game.renderer.setCamera(view); await made.draw(2); sound(`${id}, ${view}`); }
     game.renderer.setCamera('cockpit'); await made.draw(1); const o = game.physics.origin, eye = game.renderer.camera.globalPosition, v = game.vehicle.position; expect(Math.hypot(eye.x - v.x + o.x, eye.z - v.z + o.z), `${id}: eyes inside the car`).toBeLessThan(2.5); game.renderer.setCamera('menu');
