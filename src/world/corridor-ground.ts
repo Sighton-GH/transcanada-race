@@ -1,6 +1,5 @@
-import {clipSurvey} from './join-clip';
-import type {JoinField} from './join-field';
-import {pack7} from '../trials/pack-7';
+import { clipAtJoin, OVERLAP_M } from './join-clip';
+import type { SectionMeeting } from './section-meeting';
 /**
  * The ground of one streamed tile: a single closed surface that runs under every road, ramp,
  * crossroad and bridge and out past the far land's hold-down, with no holes, overlaps or loose
@@ -51,6 +50,8 @@ const roundedMax = (a: number, b: number, k: number) => Math.max(a, b) + (k > 0 
 const SHARED_DROP_M = .6;
 /** The same where another section's package goes on. */
 const SECTION_JOIN_M = 70;
+/** As far as this along the road from a join, the joined road says whose a place is. */
+const NEAR_JOIN_M = 1500;
 /** Distance over which a tile eases onto a standing neighbour's heights. */
 const JOIN_M = 44;
 
@@ -59,7 +60,7 @@ export type GroundBorder = ReadonlyMap<number, number>;
 /** What a prepared tile leaves for the tiles prepared beside it. */
 export interface GroundNeighbour { route: WorldRoute; interval: readonly [number, number]; heights: MeshHeights; border: GroundBorder;
   /** The tile's whole drawn ground where it stands in the world, for the first tile of another section. */
-  placed?: { positions: ArrayLike<number>; indices: ArrayLike<number>; anchor: Vec3 } }
+  placed?: { positions: ArrayLike<number>; indices: ArrayLike<number>; anchor: Vec3; /** Its water, which has dug its bed out of the ground. */ water?: { positions: Float32Array; indices: Uint32Array } } }
 
 export interface CorridorGroundInput extends Omit<CorridorRowInput, 'shoulder'> {
   /** The road's own shoulder strip as drawn (left/right vertex pairs, tile-anchored): the ground follows it. */
@@ -73,10 +74,11 @@ export interface CorridorGroundInput extends Omit<CorridorRowInput, 'shoulder'> 
   /** Final height of another section's ground beyond the join (section frame), where that is already there. */
   across?: { before?: (x: number, z: number) => number | undefined; after?: (x: number, z: number) => number | undefined };
   /** Pavement of the section beyond a join, in this section's frame: the ground keeps under it too. */
-  fields?: JoinField[];
   roadsAcross?: ReadonlyArray<readonly EdgePair[]>;
   /** The section goes on under another package before / after this tile: overlap it a little. */
   joins?: { before?: boolean; after?: boolean };
+  /** Which side of a join a place lies on and how high its land stands, as the tile on the other side has it too. */
+  meets?: { before?: SectionMeeting; after?: SectionMeeting };
 }
 export interface CorridorGround {
   positions: Float32Array; indices: Uint32Array;
@@ -260,11 +262,16 @@ export function roadAcross(route: WorldRoute, from: number, to: number, toOwn: {
  * of the one before it), so the heights are those the ground has to have before it. `within`
  * leaves out what the other section draws past its own end.
  */
-export function groundAcross(placed: NonNullable<GroundNeighbour['placed']>, toOwn: { point(p: Vec3): { x: number; y: number; z: number } }, within: (x: number, z: number) => boolean, bend: (x: number, z: number) => Vec3 | undefined = () => undefined): (x: number, z: number) => number | undefined {
-  const positions = new Float64Array(placed.positions.length), a = placed.anchor, origin = toOwn.point(a);
-  for (let i = 0; i < positions.length; i += 3) { const p = toOwn.point({ x: placed.positions[i]! + a.x, y: placed.positions[i + 1]! + a.y, z: placed.positions[i + 2]! + a.z }); positions[i] = p.x - origin.x; positions[i + 1] = p.y - origin.y; positions[i + 2] = p.z - origin.z; }
-  const heights = new MeshHeights({ positions, indices: placed.indices, anchor: origin });
-  return (x, z) => { const d = bend(x, z), px = x + (d?.x ?? 0), pz = z + (d?.z ?? 0), y = heights.at(px, pz); return y === undefined || !within(px, pz) ? undefined : y - (d?.y ?? 0); };
+export function groundAcross(placed: NonNullable<GroundNeighbour['placed']>, toOwn: { point(p: Vec3): { x: number; y: number; z: number } }, within: (x: number, z: number, y: number) => boolean, bend: (x: number, z: number) => Vec3 | undefined = () => undefined): (x: number, z: number) => number | undefined {
+  const a = placed.anchor, origin = toOwn.point(a);
+  const surface = ({ positions: from, indices }: { positions: ArrayLike<number>; indices: ArrayLike<number> }) => {
+    const positions = new Float64Array(from.length);
+    for (let i = 0; i < positions.length; i += 3) { const p = toOwn.point({ x: from[i]! + a.x, y: from[i + 1]! + a.y, z: from[i + 2]! + a.z }); positions[i] = p.x - origin.x; positions[i + 1] = p.y - origin.y; positions[i + 2] = p.z - origin.z; }
+    return new MeshHeights({ positions, indices, anchor: origin });
+  };
+  // Where water stands its level counts: the bed under it is dug by each tile for itself.
+  const ground = surface(placed), water = placed.water && surface(placed.water), heights = { at: (x: number, z: number) => { const y = ground.at(x, z), level = y === undefined ? undefined : water?.at(x, z); return level === undefined ? y : Math.max(y!, level); } };
+  return (x, z) => { const d = bend(x, z), px = x + (d?.x ?? 0), pz = z + (d?.z ?? 0), y = heights.at(px, pz); return y === undefined || !within(x, z, y - (d?.y ?? 0)) ? undefined : y - (d?.y ?? 0); };
 }
 
 /** The ground surface of a tile. A generator, so the browser can draw frames while it is built. */
@@ -387,19 +394,26 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // 0: another tile's, 1: ours, 2: drawn here too because its own tile may not be loaded.
   const owners = new Map<number, 0 | 1 | 2>();
   const joins = input.joins ?? {}, routeStart = start <= 1e-6, routeEnd = end >= route.length - 1e-3;
+  /** Whether any part of a cell lies on this side of a join; undefined where the nearest road decides as anywhere else. */
+  const reaches = (meeting: SectionMeeting, x: number, z: number, half: number): boolean | undefined => {
+    const past = meeting.past(x, z); if (Math.abs(past) > meeting.sharedM) return past > 0 ? false : undefined;
+    return [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].some(([a, b]) => { const at = meeting.line(x + a! * half, z + b! * half); return (at.near ? at.past : meeting.past(x + a! * half, z + b! * half)) < 8; });
+  };
   const ownerOf = (i: number, j: number, s: number): 0 | 1 | 2 => {
     const k = nodeKey(i, j, s), known = owners.get(k); if (known !== undefined) return known;
     const half = s * UNIT_M / 2, x = i * UNIT_M + half, z = j * UNIT_M + half; road.find(x, z);
     let owner: 0 | 1 | 2 = 0;
-    const c = road.chainage, over = pack7.land==="d"?half*2+36:half*2+8;
+    const c = road.chainage, over = half * 2 + 8;
     if (road.distance <= reach) {
       // An overpass and its approaches belong to the tile that builds them.
       const plan = plans.find(p => { const w = (x - p.ox) * p.vx + (z - p.oz) * p.vz, r = (x - p.ox) * p.ux + (z - p.oz) * p.uz - w * p.cos / p.sin; return Math.abs(w) < p.half + 12 && r > p.r0 - 150 && r < p.r1 + 150; });
+      const joined = [input.meets?.after && end - c < NEAR_JOIN_M ? reaches(input.meets.after, x, z, half) : undefined, input.meets?.before && c - start < NEAR_JOIN_M ? reaches(input.meets.before, x, z, half) : undefined].find(v => v !== undefined);
       if (plan) owner = plan.spec.chainageM >= start && plan.spec.chainageM < end ? 1 : 0;
+      else if (joined !== undefined) owner = joined ? 1 : 0;
       else if (c >= start && c < end) owner = 1;
       else if (c < start) owner = routeStart ? (start - c < (joins.before ? over : 400) ? 1 : 0) : joins.before && start - c < over ? 1 : 0;
       else owner = routeEnd ? (c - end < (joins.after ? over : 400) ? 1 : 0) : joins.after && c - end < over ? 1 : 0;
-      if (pack7.land!=="c" && !owner && !plan && (c < start - 2600 || c > end + 2600) && ownDistance(x, z) < GROUND_REACH_M && own.at(x, z) !== undefined) owner = 2;
+      if (!owner && !plan && (c < start - 2600 || c > end + 2600) && ownDistance(x, z) < GROUND_REACH_M && own.at(x, z) !== undefined) owner = 2;
     }
     owners.set(k, owner);
     return owner;
@@ -464,10 +478,11 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   yield;
   const count = vi.length, height = new Float64Array(count), cap = new Float64Array(count), firm = new Uint8Array(count), unknown = new Uint8Array(count);
   const bank = new Map<number,number>();
+  const shiftAt = (x: number, z: number) => { let by = 0; if (input.meets) { const c = road.find(x, z).chainage; if (input.meets.before && c - start < NEAR_JOIN_M) by += input.meets.before.shift(x, z); if (input.meets.after && end - c < NEAR_JOIN_M) by += input.meets.after.shift(x, z); } return by; };
   const stats = { cells: polygons.length, shared, raised: 0, lowered: 0, joined: 0 };
   for (let v = 0; v < count; v++) {
     if (v % 1024 === 0) yield;
-    const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, r = bodies.at(x, z), survey = natural.at(x, z)?.height, land = survey ?? (r.foot < Infinity ? r.foot : road.find(x, z).y - 2);
+    const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, r = bodies.at(x, z), drawn = natural.at(x, z)?.height, survey = drawn === undefined ? undefined : drawn + shiftAt(x, z), land = survey ?? (r.foot < Infinity ? r.foot : road.find(x, z).y - 2);
     // Far up a valley side, past everything surveyed, the ground stops.
     if (survey === undefined && road.find(x, z).distance > GROUND_REACH_M) unknown[v] = 1;
     if (r.foot < Infinity) { height[v] = Math.max(Math.min(r.foot, r.hardCap, r.low), Math.min(r.cover, r.hardCap)); firm[v] = 1; continue; }
@@ -527,7 +542,6 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // Two sections' surveys can differ by metres where they meet: the ground made second eases onto the first.
   for (const [across, edge, sign] of [[input.across?.before, start, 1], [input.across?.after, end, -1]] as const) {
     if (!across) continue;
-    if(input.fields?.length)continue;
     for (let v = 0; v < count; v++) {
       if (v % 1024 === 0) yield;
       const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, into = (road.find(x, z).chainage - edge) * sign;
@@ -539,15 +553,12 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       positions[v * 3 + 1] = firm[v] ? Math.min(positions[v * 3 + 1]!, h) : Math.min(h, cap[v]! - anchor.y);
     }
   }
-  for(const field of input.fields??[])for(let v=0;v<count;v++){
-    if(firm[v])continue;
-    const k=v*3+1,x=vi[v]*UNIT_M,z=vj[v]*UNIT_M;
-    if(road.find(x,z).distance>32)positions[k]=Math.min(cap[v],field(x,z,positions[k]+anchor.y))-anchor.y;
-  }
   // Past the join the ground sinks under the other section's, whichever is made first.
-  for (const [joined, edge, sign] of [[joins.before, start, 1], [joins.after, end, -1]] as const) if (joined) for (let v = 0; v < count; v++) {
-    const past = (edge - road.find(vi[v]! * UNIT_M, vj[v]! * UNIT_M).chainage) * sign;
-    if (past > 0 && past < 200 && !(pack7.land==="d"&&road.distance>=36&&road.distance<820)) positions[v * 3 + 1]! -= .05 + past * .12 + (road.distance < 40 ? .4 * smooth(past / 8) : 0);
+  for (const [joined, edge, sign, meeting] of [[joins.before, start, 1, input.meets?.before], [joins.after, end, -1, input.meets?.after]] as const) if (joined) for (let v = 0; v < count; v++) {
+    const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M; let past = (edge - road.find(x, z).chainage) * sign;
+    if (meeting && Math.abs(past) < NEAR_JOIN_M) past = meeting.past(x, z);
+    if (meeting && past > 0 && road.distance > OVERLAP_M + 8 && meeting.line(x, z).near) continue;
+    if (past > 0 && past < 200) positions[v * 3 + 1]! -= .05 + past * .12 + (road.distance < 40 ? .4 * smooth(past / 8) : 0);
   }
   for (let v = 0; v < count; v++) if (!touchesOwn[v]) positions[v * 3 + 1]! -= SHARED_DROP_M;
   const border = new Map<number, number>();
@@ -564,7 +575,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     if (Math.abs(y(a) - y(d)) <= Math.abs(y(b) - y(e))) indices.push(a, b, d, a, d, e); else indices.push(a, b, e, b, d, e);
   });
   let cut = boxes.length ? cutBoxes(positions, indices, boxes, anchor) : { positions, indices: Uint32Array.from(indices) };
-  if(pack7.land==="d")for(const field of input.fields??[])cut=clipSurvey(cut,anchor,field);
+  // Beside the road the two sections share one edge: the tile that comes second lays its own on the first one's.
+  for (const [meeting, across] of [[input.meets?.before, input.across?.before], [input.meets?.after, input.across?.after]] as const) if (meeting) cut = clipAtJoin(cut, anchor, meeting, across);
   return { ...cut, border, heights: own, approaches, stats };
 }
 

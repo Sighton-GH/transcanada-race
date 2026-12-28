@@ -1,3 +1,4 @@
+import type {SectionMeeting} from '../world/section-meeting';
 import {pack7} from '../trials/pack-7';
 import {refine} from '../world/refine-ground';
 import {bankCut} from '../world/river-bank';
@@ -88,7 +89,7 @@ const CELL_M=32;
 
 /** Build only after decimation. Shared terrain edges get the same bed/level intersection in either triangle. */
 export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3;uvs?:readonly number[]},use:LandUse,
-  buildings:readonly PlacedBuilding[],from:number,to:number){
+  buildings:readonly PlacedBuilding[],from:number,to:number,/** Where the road goes on in another section. */ meets:{before?:SectionMeeting;after?:SectionMeeting}={}){
   const {mesh,anchor}=tile;
   const near=besideRoute(route);
   const clear=clearingBeside(route,near),finishGround=closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
@@ -217,6 +218,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
         height=datum===undefined?undefined:shared(datum);
       }
     }
+    // Two sections know a river by their own readings, metres apart: they agree where they meet.
+    for(const meeting of [meets.before,meets.after])if(meeting)height=meeting.level(x,z,height,original,map.river(x,z));
     if(!span&&!gorge){
       height??=original;
       if(!wide)height=Math.max(original-DUG_M,Math.min(original+HANGING_M,height));
