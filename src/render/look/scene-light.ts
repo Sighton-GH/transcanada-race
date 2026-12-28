@@ -225,7 +225,7 @@ const UNLIT=/^(sky-|cloud-|sun-disc|far-terrain-occluder|scene-lamps|weather-|la
 const num=(l:TunnelLining)=>{const t=TUNNEL_LAMPS[l];return [t.gapM,t.heightM,t.side,t.power].map(v=>v.toFixed(3)).join(',');},tone=(l:TunnelLining)=>TUNNEL_LAMPS[l].colour.map(v=>v.toFixed(3)).join(',');
 function fillCode(albedo:string){
  if(pack.light==='now'&&!probesOn)return ''
- if(pack.light==='b'&&!probesOn)return `slLampDiffuse=slLampDiffuse+slOpen*slSunColour.xyz*${albedo}*(.12+.48*(1.-abs(slN.y)))*max(0.,dot(slN,slSun.xyz));`
+ if(pack.light==='b'&&!probesOn)return `slLampDiffuse=slLampDiffuse+slOpen*slGround.xyz*${albedo}*(.25+.75*(1.-slN.y));`
  return `
  vec3 slBounce=vec3(0.);
  float slExposure=1.;

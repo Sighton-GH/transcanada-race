@@ -6,7 +6,7 @@ import {CanopyProbes} from '../src/render/look/daylight'
 import {RACE_LEGS} from '../src/race/legs'
 import {selectTrials} from '../src/trials/pack-6'
 it('admits combined daylight only where offered',()=>{
- expect(selectTrials('?try=light:d,grass:d')).toMatchObject({light:'d',grass:'now'})
+ expect(selectTrials('?try=light:d,grass:e')).toMatchObject({light:'d',grass:'now'})
 })
 for(const leg of RACE_LEGS)it('undoes overlapping probe contributions at '+leg.id,()=>{
  const grid=new CanopyProbes(),x=Math.round(leg.nationalChainageOffsetM),z=-Math.round(leg.lengthM)
@@ -31,4 +31,13 @@ it('drops sampled ground on tile release',()=>{
  const release=map.install(Float32Array.of(0,0,0,16,0,0,0,0,16),Uint32Array.of(0,1,2),{x:0,y:0,z:0})
  const paint=()=>map.paint(out,0,4,4,{version:1,colourAt:()=>[.8,.2,.1]},{x:0,y:1,z:0})
  paint();expect(out[0]).toBeGreaterThan(out[1]);release();out.fill(0);paint();expect(out[0]).toBe(0)
+})
+import {GroundReturn} from '../src/render/look/daylight'
+it('keeps the tangent while parked and follows changing sun direction',()=>{
+ const ground=new GroundReturn()
+ let count=0
+ const at=(x:number)=>ground.update({x:0,y:0,z:0},50,-120,null,(_,lon)=>{count++;return lon*70000},
+  {x,y:.6,z:0},[0,0,0],[1,1,1],[0,0,0],1)[0]
+ expect(at(-.8)).toBeGreaterThan(at(.8))
+ expect(count).toBe(4)
 })

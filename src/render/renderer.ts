@@ -5,7 +5,7 @@ import {Showroom} from './showroom';
 import {photoOptions,garageCamera,finishPhoto,clearArrival} from '../ui/photo-options';
 import {IdleMaterials} from './idle-materials';
 import {trials as pack} from '../trials/pack-6';
-import {ValleyProbes,dawnMist} from './look/daylight';
+import {GroundReturn,ValleyProbes,dawnMist} from './look/daylight';
 import {SeatMotion} from "../vehicles/handling";
 import {winches} from "./car-winch";
 import {previewDamage} from "../vehicles/garage-damage";
@@ -544,6 +544,7 @@ export class GameRenderer {
 
     if(pack.light==='a'||pack.light==='d')light.fogPerM+=.00023*(1-this.probes.sample(roadHere.lat,roadHere.lon,this.heightProbe));
    }
+   if(pack.light==='b'&&!light.canopy)light.ground=this.groundReturn.update(state.position,roadHere.lat,roadHere.lon,this.world.land,this.heightProbe,this.sunward,a.skyLight,a.sunLight,a.groundLight,dt)
    if(light.canopy)light.windowAt(state.position.x,state.position.z,this.origin.x,this.origin.z,this.world.land);
    light.seaY=pos.y-40;{const drift=(v:number)=>((v%4096)+4096)%4096;light.cloudShade=pack.clouds!=='now'?a.cloudShade*(this.activeProfile().detail>=2?1.26:.82):this.activeProfile().detail>=2?a.cloudShade:0;light.cloudX=drift(this.origin.x+campaign.elapsedS*9);light.cloudZ=drift(this.origin.z+campaign.elapsedS*3.5);}if(pack.clouds==='d'){
     const h=deckHeight(overcast,look==='winter'||look==='christmas')/Math.max(.075,this.lightSun.y)
@@ -648,6 +649,7 @@ export class GameRenderer {
  private arrivalPending=false
  private arrived=false
  private probes=new ValleyProbes();
+ private readonly groundReturn=new GroundReturn()
  private heightProbe=(lat:number,lon:number)=>this.atmosphere.landHeight(lat,lon);
  private tailShare(){const picture=this.scene.imageProcessingConfiguration;return tailShare(picture.exposure,picture.applyByPostProcess);}
  /** Collects the lamps of this frame: the player's car, the others, the helicopter's searchlight, street lights. */

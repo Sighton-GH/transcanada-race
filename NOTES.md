@@ -74,3 +74,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 11 • studio:a adds terrain hillshade to Freeplay using the loaded grid only. Garage wheel and body camera buttons. Finish frame retained for late results. ui/map-relief, minimap, highway-map, photo-options, interface, app/game, renderer. Check map panning cost, portrait garage and WebGPU capture.
 
 12 • place:a adds approach-triggered train horns with a second canyon reflection and samples same-run water height change over 60 m instead of highway grade. audio/place and surroundings. Check mapped gradients, pause, galleries and volume. No player horn input.
+
+1 • light:b now derives a local terrain tangent from four actual elevation samples with streamed tint, no grid. Reuses it for 4 m, smooths changes and resets after large jumps. See daylight, renderer and scene-light. Compare two sides of a steep cut in late afternoon.

@@ -120,3 +120,34 @@ export class TerrainIrradiance {
   }
  }
 }
+
+// Grid-free alternative. Reuse one terrain tangent until the car travels
+// four metres. Re-evaluate incidence when the sun moves, even when parked.
+export class GroundReturn {
+ private x=Infinity
+ private z=Infinity
+ private dx=0
+ private dz=0
+ private colourVersion=-1
+ private tint=[.13,.125,.085]
+ readonly rgb:[number,number,number]=[0,0,0]
+ update(p:{x:number;y:number;z:number},lat:number,lon:number,land:TintSource|null,height:(lat:number,lon:number)=>number|null,
+  sun:{x:number;y:number;z:number},sky:readonly number[],beam:readonly number[],base:readonly number[],dt:number){
+  const distance=Math.hypot(this.x-p.x,this.z-p.z)
+  if(distance>=4||this.colourVersion!==(land?.version??0)){
+   const north=8/111132,east=north/Math.max(.2,Math.cos(lat*Math.PI/180))
+   const a=height(lat,lon-east),b=height(lat,lon+east),c=height(lat-north,lon),d=height(lat+north,lon)
+   this.dx=a===null||b===null?0:b-a;this.dz=c===null||d===null?0:d-c
+   this.x=p.x;this.z=p.z;this.colourVersion=land?.version??0
+   const colour=land?.colourAt(p.x,p.y,p.z)
+   for(let i=0;i<3;i++)this.tint[i]=colour?diffuseReflectance(colour[i]):i===2?.085:.13
+  }
+  const gain=slopeGain(this.dx,this.dz,sun.x,sun.y,sun.z)
+  const alpha=distance>45||dt<0?1:1-Math.exp(-dt*6)
+  for(let i=0;i<3;i++){
+   const bounced=this.tint[i]*(sky[i]+beam[i]*Math.max(0,sun.y)*gain)
+   this.rgb[i]+=alpha*(base[i]*.23+bounced*.77-this.rgb[i])
+  }
+  return this.rgb
+ }
+}
