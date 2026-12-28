@@ -44,6 +44,8 @@ export interface PlacedBuilding {
   readonly floorY?: number;
   /** Unit direction from the building to the highway. */
   readonly facing?: { readonly x: number; readonly z: number };
+  /** From its middle to the middle of the highway, metres. */
+  readonly roadM?: number;
 }
 
 export interface BuildingMesh { positions: Float32Array; indices: Uint32Array; uvs: number[] }
@@ -169,7 +171,7 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     const town=townAt(building.ring[0].lat,building.ring[0].lon,undefined,centre.distance);
     const heightFactor=town&&building.modelledHeight&&["apartment","hotel","office","retail"].includes(kind)?town.height:1;
     out.push({ service:building.service,fabric:building.fabric,wallMaterial:wallMaterial(kind,building.fabric),town,id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + heightFactor*plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
-      bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: Math.min(high + FLOOR_ABOVE_GROUND_M, low + HIGHEST_FOOTING_M) + anchor.y, facing: { x: dx / distance, z: dz / distance } });
+      bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: Math.min(high + FLOOR_ABOVE_GROUND_M, low + HIGHEST_FOOTING_M) + anchor.y, facing: { x: dx / distance, z: dz / distance }, roadM: distance });
   }
   // A roof on posts belongs to something: one that stands by itself in the grass is left out.
   return out.filter(b => {

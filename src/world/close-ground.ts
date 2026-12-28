@@ -6,7 +6,7 @@ import {groundCoverGroups} from './ground-cover';
 import type {WorldRoute} from './route';
 import type {LandUse} from './land-use';
 import {LAND} from './land-classes';
-import {GROUND_BUDGET,segmentBudget,allocation} from './ground-budget';
+import {GROUND_BUDGET,MOST_GROUND,segmentBudget,allocation} from './ground-budget';
 
 /** How far from the pavement the ground is worked on, and how steep it must be. */
 const REACH_M=60,STEEP=.32;
@@ -26,7 +26,7 @@ type Near=(x:number,z:number)=>{chainage:number;beyond:number};
 export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:number,near:Near,free:(x:number,z:number)=>boolean){
   const {terrain}=allocation(GROUND_BUDGET[groundTier()]!);
   if(!terrain)return;
-  const limit=Math.floor(terrain*(to-from)/200),spend=segmentBudget(from,to,terrain);
+  const limit=Math.min(Math.floor(terrain*(to-from)/200),Math.max(0,Math.floor((MOST_GROUND-tile.mesh.indices.length/3)/2))),spend=segmentBudget(from,to,terrain);
   const {mesh,anchor}=tile,spec=sceneryFor(route.id),start=mesh.indices.length;
   refine(tile,6,(x,z,len,slope,_ax,_az,_bx,_bz,count)=>{
     if(slope<=STEEP||len<=2)return 0;

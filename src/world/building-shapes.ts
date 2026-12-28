@@ -533,10 +533,12 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
   return [...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
 }
 
+/** Further from the highway than this nobody can see a downpipe, and a town has a thousand houses there. */
+const PIPES_M = 90;
 /** What every building wears: a downpipe at two corners of its front, and, at a school or a station that the map names, the roof over the door. */
 function fittings(d: Draw) {
   const e = d.best(e => e.length * (1 + d.facing(e)));
-  if (d.eave - d.base > 1.8 && e.length > 3) for (const t of [.14, e.length - .14]) d.post(e, t, .09, d.base, d.eave - .04, STEEL, .045);
+  if (d.eave - d.base > 1.8 && e.length > 3 && (d.b.roadM ?? 0) < PIPES_M) for (const t of [.14, e.length - .14]) d.post(e, t, .09, d.base, d.eave - .04, STEEL, .045);
   // An office front has a roof over its door already.
   if (!d.b.service || e.length <= 6 || DRAW[d.kind] === office) return;
   const school = d.b.service === 'school', half = Math.min(e.length * .44, school ? 3.6 : 5.5), reach = school ? 1.75 : 2.3, y = Math.min(d.eave - .4, d.floor + 3.1), tint: Tint = school ? [132, 71, 47] : [50, 79, 91];

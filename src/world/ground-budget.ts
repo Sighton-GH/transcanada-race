@@ -1,5 +1,7 @@
 /** Additional ground triangles per 100 m of highway on Minimum, Low, Medium, High, Ultra and Extreme. */
 export const GROUND_BUDGET:readonly number[]=[0,460,920,1600,2400,3200];
+/** A tile whose ground already has this many triangles, as among the ramps of Vancouver, gets no more for its banks. */
+export const MOST_GROUND=56_000;
 /** Counts what each hundred metres of highway may still spend. */
 export function segmentBudget(from:number,to:number,rate:number){
   const start=Math.floor(from/100),n=Math.max(1,Math.ceil(to/100)-start);
