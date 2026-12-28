@@ -76,3 +76,7 @@ Parking c: up to 4 rest-stop rigs per piece, ~900 triangles and .15 MB. Per-mode
 
 19 Parking c. Per-model batches, solid and vertex ranges, rest rigs and reversible motion adapter. Pack 5 must bind dynamics and GPU updates. Check truck and boat axle fit.  
 NOTES.md,src/trials/pack-7.ts,src/world/land-stops.ts,src/world/land-things.ts,src/world/parked-body.ts,tests/pack7-parking.test.ts
+Homes c: 4 templates per tile, 10 triangles each, 48 bytes of basis and 64 bytes GPU matrix per background house. Cap near extras at 64.
+
+20 Homes c. Four instanced background templates, regional roof slopes and dormers. Shared render/world skips damage on distant templates. Check bounds, lighting and transition when far from highway.  
+NOTES.md,src/app/world-streaming-pilot.ts,src/render/facades.ts,src/render/world.ts,src/trials/pack-7.ts,src/world/building-shapes.ts,src/world/facade-mesh.ts,src/world/roadside-buildings.ts,tests/pack7-homes.test.ts

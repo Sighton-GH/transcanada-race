@@ -28,6 +28,7 @@ export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 
 
 /** A building that passed the ground checks, in the route frame (metres). */
 export interface PlacedBuilding {
+  region7?:import("./land-classes").Region;
   roadDistance?:number; frontage?:{i:number;x:number;z:number;dx:number;dz:number;length:number};
   readonly service?:string;readonly fabric?:string;
   readonly wallMaterial?:ReturnType<typeof wallMaterial>;

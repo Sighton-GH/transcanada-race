@@ -255,6 +255,11 @@ function house(d: Draw) {
   const { shape, kind } = d, small = kind === 'garage' || kind === 'shed', town = kind === 'townhouse', mobile = kind === 'mobile';
   const wallClad: Clad = mobile ? CLAD.siding : kind === 'shed' ? CLAD.board : pickOf([CLAD.siding, CLAD.siding, CLAD.siding, CLAD.stucco, CLAD.stucco, CLAD.board], d.r(10));
   const wall: Skin = { clad: wallClad, tint: pickOf(wallClad === CLAD.stucco ? STUCCO : wallClad === CLAD.board ? WOOD : SIDING, d.r(11)) };
+  const alpine=d.close&&['rockies','monashee','selkirk','columbia'].includes(d.b.region7??'');
+  const coast=d.close&&['metro','north-shore'].includes(d.b.region7??'');
+  const vintage=d.r(704);
+  if(alpine){wall.clad=CLAD.board;wall.tint=pickOf(WOOD,vintage);}
+  if(coast&&vintage<.45)wall.clad=CLAD.stucco;
   const lower: Skin = !small && !mobile && d.r(12) < .3 ? pickOf<Skin>([{ clad: CLAD.brick, tint: pickOf(BRICK, d.r(13)) }, { clad: CLAD.stucco, tint: pickOf(STUCCO, d.r(13)) }, { clad: CLAD.board, tint: pickOf(WOOD, d.r(13)) }], d.r(14)) : wall;
   const metalRoof = mobile || d.r(15) < .16, roof: Skin = metalRoof ? { clad: CLAD.seam, tint: pickOf(SEAM, d.r(16)) } : { clad: CLAD.shingle, tint: pickOf(SHINGLE, d.r(16)) };
   const trim = d.r(17) < .72 ? TRIM_LIGHT : TRIM_DARK, tall = d.top - d.floor;
@@ -262,7 +267,7 @@ function house(d: Draw) {
   // A few newer houses have a shallow roof hidden behind a flat edge.
   const flatRoof = !small && !mobile && !town && d.r(18) < .07;
   const widest = Math.max(...rects.map(q => q.hw));
-  const wanted = mobile ? .2 : kind === 'shed' ? .35 : pickOf([.33, .42, .42, .5, .67], d.r(19)), rise = flatRoof ? 0 : Math.min(wanted * widest, Math.max(.5, tall - 2.35), 4.2), slope = rise / widest, eave = d.top - rise;
+  const wanted = mobile ? .2 : alpine?.69:coast&&vintage<.45?.29:kind === 'shed' ? .35 : pickOf([.33, .42, .42, .5, .67], d.r(19)), rise = flatRoof ? 0 : Math.min(wanted * widest, Math.max(.5, tall - 2.35), 4.2), slope = rise / widest, eave = d.top - rise;
   const storeys = Math.max(1, Math.round((eave - d.floor) / 2.75)), storey = (eave - d.floor) / storeys;
   // The street side of a house is not mapped: its id picks one of the long sides.
   const front = (d.b.frontage?d.edges[d.b.frontage.i]:undefined)??d.best(e => e.length * (.55 + .45 * (d.r(5) < .5 ? 1 : -1) * d.facing(e)) + (e.length < 3 ? -50 : 0));
@@ -310,6 +315,15 @@ function house(d: Draw) {
   // Whatever the rectangles leave over is closed at the eave.
   if (shape.fill < .985) d.main.cap(d.b.ring, triangulateFootprint(d.b.ring), eave + .02, d.anchor.x, d.anchor.z, roof.clad, roof.tint);
   const body = rects[0]!, X = body.cx - d.anchor.x, Z = body.cz - d.anchor.z;
+  if(d.close&&pack7.homes==='c'&&rise>1.6&&body.hw>3&&body.hl>4&&vintage>.45){
+    const side=body.ux*front.nz-body.uz*front.nx>0?1:-1;
+    const reach=body.hw*.66;
+    const dormer={cx:body.cx-body.uz*side*reach,cz:body.cz+body.ux*side*reach,ux:-body.uz,uz:body.ux,hl:body.hw*.25,hw:1.05};
+    const sill=eave+rise*.05;
+    d.box(d.detail,dormer.cx-d.anchor.x,dormer.cz-d.anchor.z,dormer.ux,dormer.uz,dormer.hl,dormer.hw,sill,sill+1.12,wall,
+      {top:null,open:d.bays({from:4,length:2},2,OPENING.house)});
+    d.pitched(dormer,sill+1.12,.48,.12,roof,trim,wall);
+  }
   if (town) for (let l = -body.hl + 3; l < body.hl - 1; l += 6) { // a cross gable over each unit
     const side = d.r(5) < .5 ? 1 : -1, depth = body.hw * .5;
     d.pitched({ cx: body.cx + body.ux * l - body.uz * side * depth, cz: body.cz + body.uz * l + body.ux * side * depth, ux: -body.uz, uz: body.ux, hl: depth + .02, hw: 2 }, eave, slope * 1.15, .3, roof, trim, wall);
@@ -534,7 +548,8 @@ const DRAW: Readonly<Record<BuildingKind, (d: Draw) => void>> = { house, townhou
  */
 export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): Generator<void, FacadeMesh[], void> {
   const cells = new Map<string, { main: FacadeWriter; detail: FacadeWriter }>();
-  let upgrades=96;
+  const groups=new Map<number,{points:number[];prototypeMesh:FacadeMesh}>();
+  let upgrades=64;
   for (const b of buildings) {
     const key = `${Math.floor(((b.bbox[0] + b.bbox[2]) / 2 - anchor.x) / FACADE_CELL_M)},${Math.floor(((b.bbox[1] + b.bbox[3]) / 2 - anchor.z) / FACADE_CELL_M)}`;
     let cell = cells.get(key); if (!cell) cells.set(key, cell = { main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
@@ -543,6 +558,20 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
       const distance=b.roadDistance??0;
       d.close=distance<=60&&!!b.frontage&&upgrades>0&&groundTier()>0;
       if(d.close)upgrades--;
+      if(pack7.homes==='c'&&distance>145&&d.shape.fill>.76&&d.kind!=='tank'&&d.kind!=='canopy'){
+        const q=d.shape,tall=d.top-d.base>10,bucket=(tall?2:0)+(d.r(11)<.5?0:1);
+        let group=groups.get(bucket);
+        if(!group){
+          const writer=new FacadeWriter('block-'+bucket,false);
+          d.box(writer,0,0,1,0,6,4,0,tall?16:6,
+            {clad:tall?CLAD.concrete:CLAD.siding,tint:SIDING[bucket%SIDING.length]},
+            {top:{clad:CLAD.shingle,tint:SHINGLE[bucket%SHINGLE.length]},open:d.bays({length:12,from:0},3,OPENING.house,1,LIT.rooms,0,tall?5:2)});
+          group={points:[],prototypeMesh:writer.finish()};groups.set(bucket,group);
+        }
+        const x=q.cx-anchor.x,z=q.cz-anchor.z,y=d.base,l=q.halfLengthM/6,w=q.halfWidthM/4;
+        group.points.push(x,y,z,x+q.ux*l,y,z+q.uz*l,x,y+(d.top-y)/(tall?16:6),z,x-q.uz*w,y,z+q.ux*w);
+        yield;continue;
+      }
       if(distance>(pack7.homes==='b'?130:250)&&d.shape.fill>.7&&d.kind!=='tank'&&d.kind!=='canopy'){
         const q=d.shape;
         d.box(d.main,q.cx-anchor.x,q.cz-anchor.z,q.ux,q.uz,q.halfLengthM,q.halfWidthM,d.base,d.top,
@@ -554,7 +583,12 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
     if (d.edges.length > 2) { DRAW[d.kind](d); if (groundTier() > 0 && d.kind !== 'tank' && d.kind !== 'canopy' && d.kind !== 'greenhouse') fittings(d); }
     yield;
   }
-  return [...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
+  const result=[...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
+  for(const {prototypeMesh,points} of groups.values()){
+    const part=new FacadeWriter(prototypeMesh.key,false).finish();
+    part.prototypeMesh=prototypeMesh;part.positions=Float32Array.from(points);result.push(part);
+  }
+  return result;
 }
 
 /** What every building wears: a downpipe at two corners of its front, and, at a school or a station that the map names, the roof over the door. */
