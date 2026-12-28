@@ -17,7 +17,7 @@ import {toGlsl,toWgsl} from './shader-dialect';
 
 /** Keep middle grey at 99/255. Sharing the numerator with the denominator makes
  * the curve approach white smoothly, preserving texture above the old cutoff of 7.4. */
-export const FILM_CURVE=[.08,.318] as const;
+export const FILM_CURVE=[.08,.316] as const;
 /** Strength taken from full greens, given to every colour, and how much deeper the shade is than the light over the middle. */
 export const LEAF_CALM=.18,FILM_RICH=.12,FILM_DEPTH=.37;
 const n=(v:number)=>v.toFixed(4);
