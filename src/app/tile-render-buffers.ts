@@ -1,5 +1,6 @@
 /** Render buffers of a prepared surface, built off the page and uploaded as they are (render/world.ts). */
 import {Canopy} from '../render/canopy'
+import {FILL_STRIDE} from '../render/look/forest-fill'
 import {bakeSky,type SkyGrid} from '../render/openness'
 import { groundNormals, packPartition, partitionStreamedSurface } from '../render/mesh-geometry';
 import { landCoordinates } from '../world/land-place';
@@ -17,8 +18,11 @@ export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c'
       for(const part of parts)if(!part.colors.length){part.colors=bakeSky(part,light==='b',grid,anchor);part.skyBaked=true}
     }
   }
-  if(trees&&kind==='terrain'&&mesh.trees?.length){
-    const canopy=new Canopy(mesh.trees)
+  if(trees&&kind==='terrain'&&(mesh.trees?.length||mesh.forest?.length)){
+    // The trees of the forest, a few numbers each, and those placed one by one.
+    const list=mesh.forest??[],stand=[...mesh.trees??[]] as {x:number;z:number;heightM:number}[]
+    for(let i=0;i+FILL_STRIDE<=list.length;i+=FILL_STRIDE)stand.push({x:list[i],z:list[i+2],heightM:list[i+3]})
+    const canopy=new Canopy(stand)
     for(const parts of mesh.prepared.cover?Object.values(mesh.prepared.cover):[mesh.prepared.surface??[]]){
       for(const part of parts){
         if(!part.colors.length)part.colors=new Float32Array(part.positions.length/3*4).fill(1)
