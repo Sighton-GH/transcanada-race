@@ -1,4 +1,3 @@
-import {pack7} from '../trials/pack-7';
 import { walls } from './generated/active-inventory';
 import { roadside,strip } from './canyon';
 import { linkPavementAt } from './road-links';
@@ -24,7 +23,7 @@ export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBui
         return h===undefined?height:Math.max(1.2,Math.min(12,h-p[1]));
       };
       const slope=(f:typeof a)=>{
-        if(!wall.above||pack7.carry==="now")return f;
+        if(!wall.above)return f;
         const shift=tie(f)-height;
         return (d:number,h:number)=>f(d,h>0?h+shift:h);
       };
