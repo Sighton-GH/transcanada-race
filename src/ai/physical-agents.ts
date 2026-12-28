@@ -398,6 +398,8 @@ export class PhysicalAgentCoordinator {
   /** Every active actor (and the player, id 'player') as the last prepare() saw them, for another route follower. */
   get obstacles(): readonly RouteFollowerObstacle[] { return this.preparedObstacles; }
   /** Without a body since it was last out of sight: not drawn, and it can only turn up out of sight. */
+  /** Whether this vehicle has a body that is led along the road instead of driven. */
+  coasts(id: string): boolean { return this.coasters.has(id); }
   isUnseen(id: string): boolean { return this.unseen.has(id); }
   getPhysicalProgress(id: string): number {
     const progressM = this.knownRivals.get(id)?.progressM ?? this.generic.get(id)?.progressM;

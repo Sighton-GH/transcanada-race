@@ -162,6 +162,8 @@ function runsInto(other: Pick<RouteFollowerObstacle, 'progressM' | 'laneOffsetM'
   const aheadM = (place.progressM - other.progressM) * other.direction, closingMps = other.speedMps - place.speedMps * other.direction;
   return aheadM > 0 && closingMps > 0 && aheadM < 15 + closingMps * APPEAR_CLEAR_S;
 }
+/** Steps for which a car whose measured place jumps is kept where it was. */
+const HELD_STEPS=12;
 /** Sets the lane limits, or takes them off. Actors are saved, and a save refuses a field that is there but `undefined`. */
 function keepLaneLimits(actor: WorldGroundActor, limits: [number, number] | undefined): void {
   if (limits) actor.laneLimitsM = limits; else delete actor.laneLimitsM;
@@ -376,6 +378,7 @@ export class WorldActorManager {
     }
     state.rejectedSpawns++;record(state,null,'spawn-blocked','No unobstructed out-of-view source road position was available.','police-dispatch');
   }
+  private readonly heldPlace=new WeakMap<WorldGroundActor,number>();
   private readonly bodiless=new WeakMap<WorldGroundActor,number>();
   private grip=1;
   private readonly walk=emptyWalk();
@@ -1232,7 +1235,13 @@ export class WorldActorManager {
         const q=vehicle.rotation,up={x:2*(q.x*q.y-q.w*q.z),y:1-2*(q.x*q.x+q.z*q.z),z:2*(q.y*q.z+q.w*q.x)},angular=vehicle.angularVelocity??{x:0,y:0,z:0},oldYaw=angular.x*up.x+angular.y*up.y+angular.z*up.z;
         vehicle.angularVelocity={x:angular.x+up.x*(vehicle.yawRate-oldYaw),y:angular.y+up.y*(vehicle.yawRate-oldYaw),z:angular.z+up.z*(vehicle.yawRate-oldYaw)};
       }
-      const plausible=plausibleProgressStep(this.route,previous,Math.abs(actor.laneOffsetM)+1,actor.vehicle.speedMps,dt);if(Math.abs(actor.progressM-previous)>plausible)actor.progressM=previous;
+      const plausible=plausibleProgressStep(this.route,previous,Math.abs(actor.laneOffsetM)+1,actor.vehicle.speedMps,dt);
+      // A step too long is a wrong reading, once or twice. Held for ever, it would leave the car's place in traffic behind while the car drives on;
+      // a car led along the road (far-traffic.ts) knows its place, which can shift by a little when that begins.
+      if(Math.abs(actor.progressM-previous)>plausible&&!this.coordinator.coasts(actor.id)){
+        const held=(this.heldPlace.get(actor)??0)+1;
+        if(held<=HELD_STEPS){this.heldPlace.set(actor,held);actor.progressM=previous;}else this.heldPlace.delete(actor);
+      }else this.heldPlace.delete(actor);
       actor.lightPhaseS=(actor.lightPhaseS+dt)%1;
       // A heavy vehicle that a car ran into hardly bends, but its driver has felt it.
       const felt=struck?.otherActorId===actor.id&&struck.deltaVMps>FELT_MPS,bent=actor.vehicle.damage.structure>actor.damageRecorded+.015;
