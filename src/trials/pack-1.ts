@@ -1,6 +1,5 @@
 // Query format: ?try=grass:b,shadows:c. Overrides are immutable for this drive.
 export const choices = {
-  upload: ['deadline queue', 'worker transfers', 'split colliders'],
   grass: ['coverage fade', 'speed lead', 'far cards'],
   shadows: ['fade', 'canopy shade', 'both'],
   sharp: ['Babylon TAA', 'full-size motion-compensated resolve', 'adaptive sharpening'],

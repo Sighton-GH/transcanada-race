@@ -4,7 +4,6 @@ import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
-import {adoptBuffers} from './upload-pool'
 import {bakeSky} from './openness'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
@@ -190,10 +189,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
     data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;const lit=trials.light!=='now'&&name.startsWith('streamed-terrain')&&!chunk.colors.length
-    const adopted=trials.upload==='a'&&adoptBuffers(chunk,mesh)
-    if(!adopted)data.colors=lit?bakeSky(chunk,trials.light==='b'):chunk.colors;
+    data.colors=lit?bakeSky(chunk,trials.light==='b'):chunk.colors;
     if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
-    if(!adopted)data.applyToMesh(mesh);if(chunk.land){
+    data.applyToMesh(mesh);if(chunk.land){
      // The CPU lookup retains integer section numbers. A quarter step on the GPU
      // marks real beds without another material, varying or draw-time uniform.
      const coords=beds.has(chunk.land)?chunk.land.slice():chunk.land;
@@ -550,7 +548,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
     const ranged=kind==='building'?null:rangedKind(kind);if(ranged){ranges.add(mesh,ranged);reclaim.push(()=>ranges.delete(mesh));}
    }
-   if(hills.length)reclaim.push(hillside!.add(hills,surface.interval!,id,mesh=>!surface.land&&!wideHills.has(mesh)));
+   if(hills.length){
+    if(staged)yield* pause()
+    reclaim.push(yield* hillside!.add(hills,surface.interval!,id,mesh=>!surface.land&&!wideHills.has(mesh)))
+    if(staged)first=scene.meshes.length
+   }
   }catch(error){
    for(const release of reclaim.splice(0))release();
    throw error;

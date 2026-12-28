@@ -12,6 +12,8 @@ import {createLandMaterial,createLandNoise,LAND_COVER,LAND_PLACE,LandState} from
 import {HillForest} from './hill-forest';
 import type {SceneryLook} from './scenery-look';
 
+/** Points of the ground described before the frame may have its turn. */
+const STEP_POINTS=400;
 /** The slopes of the streamed ground away from the road, with the same look as the far mountains (land-shader.ts). */
 export class HillsideLand {
  readonly material:StandardMaterial;readonly state=new LandState();readonly forest:HillForest;
@@ -21,19 +23,22 @@ export class HillsideLand {
   // It lies on the near ground where the two meet.
   this.material.zOffset=-1;this.material.zOffsetUnits=-2;this.forest=new HillForest(scene,this.state);
  }
- /** Tells the hillside meshes of a tile what stands where (the map's part follows when it is read) and plants them. Returns what lets go of it. */
- add(meshes:readonly Mesh[],interval:readonly [number,number],key:string,planted:(mesh:Mesh)=>boolean=()=>true):()=>void{
+ /** Tells the hillside meshes of a tile what stands where (the map's part follows when it is read) and plants them, a few hundred points at a step: a tile has tens of thousands. Returns what lets go of it. */
+ *add(meshes:readonly Mesh[],interval:readonly [number,number],key:string,planted:(mesh:Mesh)=>boolean=()=>true):Generator<void,()=>void>{
   let clear=()=>{},held=true;const beside=hillsideDistance(this.route,interval);
-  const parts=meshes.map(mesh=>this.describe(mesh,beside));
+  const parts:{ready:Promise<void>;release:()=>void}[]=[];
+  try{for(const mesh of meshes)parts.push(yield* this.describe(mesh,beside));}
+  catch(error){for(const p of parts)p.release();throw error;}
   // Trees wait for the map, which knows woods from fields.
   void Promise.all(parts.map(p=>p.ready)).then(()=>{if(held)clear=this.forest.add(meshes.filter(planted).map(mesh=>({mesh})),key);});
   return ()=>{held=false;for(const p of parts)p.release();clear();};
  }
- private describe(mesh:Mesh,beside:(x:number,z:number)=>number):{ready:Promise<void>;release:()=>void}{
+ private *describe(mesh:Mesh,beside:(x:number,z:number)=>number):Generator<void,{ready:Promise<void>;release:()=>void}>{
   const positions=mesh.getVerticesData(VertexBuffer.PositionKind);if(!positions)return {ready:Promise.resolve(),release:()=>{}};
   const count=positions.length/3,place=new Float32Array(count*4),cover=new Float32Array(count*4),lat=new Float64Array(count),lon=new Float64Array(count),at=mesh.position,frame=this.route.frame;
   const wanted=new Map<string,NonNullable<ReturnType<typeof mountainTileAt>>>();
   for(let v=0;v<count;v++){
+   if(v%STEP_POINTS===STEP_POINTS-1)yield;
    const x=positions[v*3]!+at.x,y=positions[v*3+1]!+at.y,z=positions[v*3+2]!+at.z,g=frame.toGlobal({x,y,z}),climate=farClimate(g.lon,g.lat);
    const j=v*4;place[j]=Math.max(1,g.height-GEOID_M);place[j+1]=climate.dry;place[j+2]=climate.wet;place[j+3]=climate.rockies;
    cover[v*4+3]=beside(x,z);lat[v]=g.lat;lon[v]=g.lon;

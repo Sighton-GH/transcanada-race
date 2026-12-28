@@ -212,40 +212,20 @@ export function guardFacade(normals:Int8Array,tints:Uint8Array,codes?:Uint8Array
 /** Uploads one cell's buffers as they are. */
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
   const mesh = new Mesh(name, scene)
-  const staged=pendingFacades.get(part)
-  try{
-    if(staged?.geometry && staged.getScene()===scene)staged.geometry.applyToMesh(mesh)
-    else for(const _ of uploadFacade(mesh,part)){/* synchronous recovery path */}
-  }catch(error){mesh.dispose();throw error}
+  try{uploadFacade(mesh,part)}catch(error){mesh.dispose();throw error}
   mesh.receiveShadows = true; mesh.isPickable = false; mesh.useVertexColors = false;
   return mesh;
 }
 
-const pendingFacades=new WeakMap<FacadeMesh,Mesh>()
-function* uploadFacade(mesh:Mesh,part:FacadeMesh){
+function uploadFacade(mesh:Mesh,part:FacadeMesh){
   for(let i=0;i<part.coords.length;i++)if(!(Math.abs(part.coords[i])<1e7))part.coords[i]=0
   recoverFacadeNormals(part)
   guardFacade(part.normals,part.tints,part.codes)
   const engine=mesh.getScene().getEngine()
-  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
-  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
-  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'facadeCoords', { updatable: false, size: 4 }));
-  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
-  yield;mesh.setVerticesBuffer(new VertexBuffer(engine, part.tints, 'facadeTint', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
-  yield;mesh.setIndices(part.indices, part.positions.length / 3);
-}
-export async function stageFacade(scene:Scene,part:FacadeMesh,pace:()=>Promise<void>){
- const mesh=new Mesh('pending-facade',scene)
- mesh.setEnabled(false)
- try{
-  for(const _ of uploadFacade(mesh,part)){
-   await pace()
-   if(scene.isDisposed||mesh.isDisposed())throw new Error('Facade upload interrupted by graphics reset')
-  }
-  pendingFacades.set(part,mesh)
-  return ()=>{
-   if(pendingFacades.get(part)===mesh)pendingFacades.delete(part)
-   mesh.dispose(false,false)
-  }
- }catch(error){mesh.dispose(false,false);throw error}
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'facadeCoords', { updatable: false, size: 4 }));
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
+  mesh.setVerticesBuffer(new VertexBuffer(engine, part.tints, 'facadeTint', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));
+  mesh.setIndices(part.indices, part.positions.length / 3);
 }

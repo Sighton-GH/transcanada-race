@@ -39,7 +39,7 @@ import {QUALITY} from '../src/render/quality'
 it('limits small mirror policy to the two lightest fixed profiles',()=>{
  for(const profile of Object.values(QUALITY))expect(profile.mirrorSize<=192).toBe(profile.detail<=1)
 })
-it('allows independent light and upload policies',()=>expect(selectTrials('?try=light:c,upload:a')).toMatchObject({light:'c',upload:'a'}))
+it('allows independent light and shadow policies',()=>expect(selectTrials('?try=light:c,shadows:a')).toMatchObject({light:'c',shadows:'a'}))
 import {DrivePresentation} from '../src/app/drive-presentation'
 import {createVehicleState} from '../src/vehicles'
 it('keeps presented wheels separate from physics',()=>{

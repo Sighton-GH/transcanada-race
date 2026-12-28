@@ -2,7 +2,6 @@ import {SeatMotion,tuned,sensitive} from "../vehicles/handling";
 import {winches} from "./car-winch";
 import {previewDamage} from "../vehicles/garage-damage";
 import {buildStrip} from "./car-strip";
-import {uploadPartitions} from './upload-pool'
 import {trials} from '../trials/pack-1'
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
 import {roomShare} from '../world/land-hours';
@@ -206,46 +205,22 @@ export class GameRenderer {
   return this.world.prepareStreamedRoadMarkings(surface,anchor);
  }
  /** As installStreamedSurface, but hidden until `show` (WorldVisual.stageStreamedSurface). */
- uploadParts(mesh:SurfaceMesh,kind:string,pace:()=>Promise<void>){
-  return uploadPartitions(this.scene,mesh,kind,pace)
- }
- async stagePrepared(pace:()=>Promise<void>,...surface:Parameters<GameRenderer['installStreamedSurface']>){
-  const previous=this.world.roadMeshes.length
-  const batch=await this.world.stageParts(pace,...surface)
-  const staged=surface[1]==='road'?{show:batch.show,dispose:this.withoutRoadShadows(previous,batch.dispose)}:batch
-  try{
-   const meshes=batch.meshes.slice()
-   // Start all compiles first. Poll just the unfinished meshes once per
-   // presentation, with cancellation checks even when the slice is empty.
-   let count=meshes.length
-   const until=performance.now()+4000
-   while(count){
-    let pending=0
-    for(let i=0;i<count;i++){
-     const mesh=meshes[i]!
-     if(!mesh.material||!mesh.subMeshes?.length||mesh.isDisposed())continue
-     if(!mesh.isReady(true))meshes[pending++]=mesh
-     await pace()
-     if(this.disposed)throw new Error('Graphics changed during tile preparation')
-    }
-    count=pending
-    if(!count||performance.now()>=until)break
-    await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-    await pace()
-   }
-   return staged
-  }catch(error){staged.dispose();throw error}
- }
  stageStreamedSurface(...surface:Parameters<GameRenderer['installStreamedSurface']>):{show():void;dispose():void}{
   const previousLength=this.world.roadMeshes.length,staged=this.world.stageStreamedSurface(...surface);
-  return surface[1]==='road'?{show:staged.show,dispose:this.withoutRoadShadows(previousLength,staged.dispose)}:staged;
+  return surface[1]==='road'?{show:staged.show,dispose:this.withoutRoadShadows(this.world.roadMeshes.slice(previousLength),staged.dispose)}:staged;
+ }
+ /** The same in steps: `pace` gives the frame its turn between them. Null when the graphics were replaced meanwhile. */
+ async stageSteps(pace:()=>Promise<void>,...surface:Parameters<GameRenderer['installStreamedSurface']>):Promise<{show():void;dispose():void}|null>{
+  let staged:Awaited<ReturnType<WorldVisual['stageParts']>>;
+  try{staged=await this.world.stageParts(pace,...surface);}catch(error){if(this.scene.isDisposed)return null;throw error;}
+  return surface[1]==='road'?{show:staged.show,dispose:this.withoutRoadShadows(staged.meshes,staged.dispose)}:staged;
  }
  installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Parameters<WorldVisual['installStreamedSurface']>[4],partitions?:Parameters<WorldVisual['installStreamedSurface']>[5],markings?:Parameters<WorldVisual['installStreamedSurface']>[6]):()=>void{
   const previousLength=this.world.roadMeshes.length,dispose=this.world.installStreamedSurface(id,kind,surface,uvs,anchor,partitions,markings);
-  return kind==='road'?this.withoutRoadShadows(previousLength,dispose):dispose;
+  return kind==='road'?this.withoutRoadShadows(this.world.roadMeshes.slice(previousLength),dispose):dispose;
  }
- private withoutRoadShadows(previousLength:number,dispose:()=>void):()=>void{
-  const installed=this.world.roadMeshes.slice(previousLength);
+ /** Road that is taken away takes its shadows along. */
+ private withoutRoadShadows(installed:readonly Mesh[],dispose:()=>void):()=>void{
   let active=true;
   return()=>{
    if(active){
