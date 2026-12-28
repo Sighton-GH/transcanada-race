@@ -3,7 +3,7 @@ import type {Scar} from '../world/roadside-damage';
 import type {Kept} from '../app/scene-body';
 export type Fallen=[string,number,Fall];
 export interface Surroundings {at:number;walls:Scar[];trees:Fallen[];land:Fallen[];props:[string,Kept][]}
-export function bounded<T extends {x:number;z:number}>(items:T[],eye:T|{x:number;z:number},limit=96){
+export function bounded<T extends {x:number;z:number}>(items:T[],eye:{x:number;z:number},limit=96){
  if(items.length<=limit)return items;
  const score=(v:T,i:number)=>{
   const d=Math.hypot(v.x-eye.x,v.z-eye.z);

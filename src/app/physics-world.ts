@@ -1,3 +1,7 @@
+import {memory} from '../trials/pack-5';
+import {bounded,compact,validSurroundings,type Surroundings} from '../race/surroundings';
+import {wallHistory} from '../world/roadside-damage';
+import {savedProps,restoreProps} from './scene-body';
 import {dense} from '../trials/pack-5';
 import {rim} from "../vehicles/puncture";
 import {damageZones} from '../render/damage-shape';
@@ -220,6 +224,22 @@ export class PhysicsWorld {
   private readonly breaking = new Map<RigidBody, { way: Vec3; slowing: number }>();
   private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
   /** All that crashes knocked down or broke is whole again: a new drive, or one taken up from a save. */
+  surroundings(at:number):Surroundings|undefined{
+    if(memory==='now')return;
+    const hits=wallHistory(),eye=this.state.position;
+    const walls=bounded(memory==='a'?hits:compact(hits),eye);
+    const props=savedProps(this);
+    const selected=new Set(bounded(props.map(p=>p[1].at),eye));
+    return {at,walls,trees:this.trees.saveFalls(),land:this.land.saveFalls(),props:props.filter(p=>selected.has(p[1].at))};
+  }
+  restoreSurroundings(s?:Surroundings){
+    this.mendSurroundings();
+    if(!s||!validSurroundings(s))return;
+    const data=structuredClone(s);
+    for(const h of data.walls)strikeWall({x:h.x,y:h.y,z:h.z},{x:h.nx,y:0,z:h.nz},h.dv,h.material);
+    this.trees.restoreFalls(data.trees);this.land.restoreFalls(data.land);
+    restoreProps(this,data.props);
+  }
   mendSurroundings(): void { this.trees.standAgain(); this.land.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
     this.skins.set(c,{parts,anchor});

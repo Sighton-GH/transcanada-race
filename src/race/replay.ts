@@ -1,3 +1,4 @@
+import {validSurroundings} from './surroundings';
 import {validFlats} from "../vehicles/puncture";
 import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
 import { HELICOPTER_LIMITS } from '../ai/helicopter';
@@ -38,6 +39,7 @@ export interface ReplayAircraft {
   phase: 'arriving' | 'tracking' | 'departing' | 'disabled'; searchlight: boolean; lineOfSight: boolean;
 }
 export interface ReplayFrame {
+  surroundings?:import("./surroundings").Surroundings;
   timeS: number; worldUtcMs: number; progressM: number; pursuitHeat?: number;
   season?: 'spring' | 'summer' | 'autumn' | 'winter';
   /** Christmas scenery; absent in replays from before it and in every other drive. */
@@ -160,6 +162,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (frame.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.season)) throw new Error('Invalid replay season');
   if (frame.skyUtcMs !== undefined && !within(frame.skyUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay time of day');
   if (frame.scenery !== undefined && frame.scenery !== 'christmas') throw new Error('Invalid replay scenery');
+  if(frame.surroundings!==undefined&&!validSurroundings(frame.surroundings))throw new Error('Invalid replay surroundings');
   if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
   if (frame.strip !== undefined && (!recordObject(frame.strip) || !(['x', 'y', 'z', 'heading'] as const).every(key => within(frame.strip![key], -REPLAY_NUMERIC_LIMITS.positionM, REPLAY_NUMERIC_LIMITS.positionM)))) throw new Error('Invalid replay spike strip');
   if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !recordObject(frame.weather)) throw new Error('Invalid replay scene');
@@ -298,11 +301,17 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
   const frames = data.frames;
   if (!frames.length) return null;
   if (timeS <= frames[0]!.timeS) return structuredClone(frames[0]!);
-  if (timeS >= frames[frames.length - 1]!.timeS) return structuredClone(frames[frames.length - 1]!);
+  if(timeS>=frames[frames.length-1]!.timeS){
+    const last=structuredClone(frames[frames.length-1]!);
+    for(let i=frames.length-2;!last.surroundings&&i>=0&&last.timeS-frames[i]!.timeS<=4;i--)last.surroundings=frames[i]!.surroundings;
+    return last;
+  }
   let low = 0; let high = frames.length - 1;
   while (high - low > 1) { const mid = (low + high) >> 1; if (frames[mid]!.timeS <= timeS) low = mid; else high = mid; }
   const a = frames[low]!; const b = frames[high]!; const t = (timeS - a.timeS) / (b.timeS - a.timeS);
-  const frame = structuredClone(a); frame.timeS = timeS; frame.worldUtcMs = lerp(a.worldUtcMs, b.worldUtcMs, t); frame.progressM = lerp(a.progressM, b.progressM, t);
+  const frame = structuredClone(a);
+  for(let i=low-1;!frame.surroundings&&i>=0&&timeS-frames[i]!.timeS<=4;i--)frame.surroundings=frames[i]!.surroundings;
+  frame.timeS = timeS; frame.worldUtcMs = lerp(a.worldUtcMs, b.worldUtcMs, t); frame.progressM = lerp(a.progressM, b.progressM, t);
   // A sun that moves on is drawn between frames; one that was set to another time in the pause menu jumps, as it did then.
   if (a.skyUtcMs !== undefined && b.skyUtcMs !== undefined && Math.abs(b.skyUtcMs - a.skyUtcMs) < 600000) frame.skyUtcMs = lerp(a.skyUtcMs, b.skyUtcMs, t);
   if (a.pursuitHeat !== undefined && b.pursuitHeat !== undefined) frame.pursuitHeat=lerp(a.pursuitHeat,b.pursuitHeat,t);
