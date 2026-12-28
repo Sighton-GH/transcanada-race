@@ -13,6 +13,20 @@ type Hit=((x:number,z:number)=>boolean)&{river?:boolean};
  * that is mapped by its banks. */
 const RIVER_M=250,RIVER_WIDE_M=20;
 const CELL=32,key=(i:number,j:number)=>i*1048576+j;
+/** Square metres inside an outline by the even-odd rule, from a row every few metres: its banks may be mapped in parts that run
+ * either way, so the usual sum along a ring says nothing. */
+function filledArea(a:{z0:number;z1:number},rows:ReadonlyMap<number,readonly number[]>){
+  const step=Math.max(2,Math.min(CELL/4,(a.z1-a.z0)/12)),cuts:number[]=[];let sum=0;
+  for(let z=a.z0+step/2;z<a.z1;z+=step){
+    const row=rows.get(Math.floor(z/CELL));if(!row)continue;
+    cuts.length=0;
+    for(let k=0;k<row.length;k+=4)if((row[k+1]!>z)!==(row[k+3]!>z))cuts.push(row[k]!+(row[k+2]!-row[k]!)*(z-row[k+1]!)/(row[k+3]!-row[k+1]!));
+    if(cuts.length%2)continue; // an outline with a part missing
+    cuts.sort((p,q)=>p-q);
+    for(let k=0;k<cuts.length;k+=2)sum+=cuts[k+1]!-cuts[k]!;
+  }
+  return sum*step;
+}
 /** The mapped water as it is drawn on the map: lakes and rivers by their banks, brooks by their middle and width. */
 export function outline(use:LandUse){
   const grid=new Map<number,Hit[]>(),
@@ -45,9 +59,9 @@ export function outline(use:LandUse){
         }
         line(e[k],e[k+1],e[k+2],e[k+3],0);
       }
-      let area=0,round=0;
-      for(let k=0;k<e.length;k+=4){area+=e[k]*e[k+3]-e[k+2]*e[k+1];round+=Math.hypot(e[k+2]-e[k],e[k+3]-e[k+1]);}
-      const river=Math.max(a.x1-a.x0,a.z1-a.z0)>=RIVER_M&&Math.abs(area)/round>=RIVER_WIDE_M;
+      let round=0;
+      for(let k=0;k<e.length;k+=4)round+=Math.hypot(e[k+2]-e[k],e[k+3]-e[k+1]);
+      const river=Math.max(a.x1-a.x0,a.z1-a.z0)>=RIVER_M&&filledArea(a,rows)*2/round>=RIVER_WIDE_M;
       add(a.x0,a.z0,a.x1,a.z1,j=>{
         const row=rows.get(j);if(!row)return;
         const own=Float64Array.from(row),hit:Hit=(x,z)=>insideWater(own,x,z);
