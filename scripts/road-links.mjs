@@ -103,7 +103,7 @@ function landOnLine(route, data) {
 async function compileAll(log = () => {}) {
   const data = JSON.parse(gunzipSync(readFileSync(EXTRACT))), m = await game(), files = new Map(), reports = [];
   for (const [i, section] of (await sections(m)).entries()) {
-    const route = section.world.route, land = i ? data.land[route.id] : landOnLine(route, data);
+    const route = section.world.route, land = config.correctGroundLegs?.includes(section.leg.id) ? landOnLine(route,data) : data.land[route.id];
     // The route's own heights less the land's, taken over 1 km and kept near the section's usual difference.
     const diff = land.map((h, k) => h === null || route.sample(k * 200).structure !== 'road' ? NaN : route.frame.toGlobal(route.sample(k * 200)).height - h), usual = middle(diff);
     const at = diff.map((_, k) => Math.max(usual - 12, Math.min(usual + 12, middle(diff.slice(Math.max(0, k - 2), k + 3)) || usual)));

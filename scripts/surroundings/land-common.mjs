@@ -10,7 +10,7 @@ import { LocalFrame } from '../../src/world/geodesy.ts';
 import { ROOT, loadJson } from '../osm/roadside-common.mjs';
 
 /** The sections of the race, their packages and their short names. */
-import {sections as SECTIONS} from '../route-input.mjs';
+import {config,sections as SECTIONS} from '../route-input.mjs';
 export {SECTIONS};
 
 /** An item of the extract: `outlines` are lists of [lat, lon]; `roles` has 'i' for an inner outline. */
@@ -62,9 +62,9 @@ export class SectionRoad {
   }
   /** Extra width of the other carriageway, for a point on its side of a divided highway (the Hope section). */
   otherSide(station, [x, z]) {
-    if (this.id !== 'hope') return 0;
+    const gap=config.oppositeOffsetsM?.[this.id];if(gap===undefined)return 0;
     const i = this.stations.indexOf(station), a = this.stations[Math.max(0, i - 1)], b = this.stations[Math.min(this.stations.length - 1, i + 1)];
-    return (x - station.x) * (b.z - a.z) - (z - station.z) * (b.x - a.x) < 0 ? station.w + 9 : 0;
+    return (x - station.x) * (b.z - a.z) - (z - station.z) * (b.x - a.x) < 0 ? station.w + gap : 0;
   }
   /** Nearest station within `reach` metres of a plan position, or null. */
   nearest(x, z, reach) {

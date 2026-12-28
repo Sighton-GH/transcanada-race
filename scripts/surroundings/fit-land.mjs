@@ -18,7 +18,7 @@ import { build as esbuild } from 'esbuild';
 import { ROOT } from '../osm/roadside-common.mjs';
 import { SECTIONS, clampOutline, clipLine } from './land-common.mjs';
 
-const MAPPED = resolve(ROOT, 'tools/surroundings/land-cells.json.gz'), INDEX = resolve(ROOT, 'src/world/generated/land-cells.ts'), ROADS = resolve(ROOT, config.roads);
+const MAPPED = resolve(ROOT, config.mappedCells??'tools/surroundings/land-cells.json.gz'), INDEX = resolve(ROOT, 'src/world/generated/land-cells.ts'), ROADS = resolve(ROOT, config.roads);
 const fileOf = (key, sha256) => `cell-${key.replace(',', '_').replaceAll('-', 'm')}-${sha256.slice(0, 12)}.json`;
 
 /** Keeps cells as mapped: { routeId: { 'i,j': cell } }. */

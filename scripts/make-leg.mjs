@@ -15,6 +15,7 @@ if(config.regions?.length!==config.regionEndsKm.length+1)throw Error('Supply a r
 const {writeRules,registry}=await import('./route-registry.mjs');
 const node=(script,...args)=>[process.execPath,'scripts/'+script+'.mjs',...args];
 const steps=[
+  ...(config.synthetic?[['synthetic']]:[]),
   node('race-legs','build',legsFile),
   ['activate'],
   ...(config.roadside??[]).map(path=>node('osm/build-roadside','build',path)),
@@ -26,7 +27,13 @@ const steps=[
   ['python3','scripts/water/profiles.py'],
   [process.platform==='win32'?'npm.cmd':'npm','run','audit:map']
 ];
-const digest=createHash('sha256').update(JSON.stringify([config,routeSpec,steps])).update(readFileSync(import.meta.filename)).digest('hex');
+const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps]));
+for(const path of [import.meta.filename,'scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
+  ...steps.filter(([cmd])=>cmd===process.execPath||cmd==='python3').map(([,path])=>path),
+  ...(config.synthetic?[]:[config.roads,config.extract,routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
+  if(path&&existsSync(path))hash.update(readFileSync(path));
+}
+const digest=hash.digest('hex');
 const dir='node_modules/.cache/make-leg',state=dir+'/current.json';
 mkdirSync(dir,{recursive:true});
 const old=!values.restart&&existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null;
@@ -40,7 +47,8 @@ function activate(){
 for(let i=start;i<steps.length;i++){
   const [cmd,...args]=steps[i];
   console.log(i+1,steps.length,cmd,...args);
-  if(cmd==='activate')activate();
+  if(cmd==='synthetic')(await import('./synthetic-leg.mjs')).writeSynthetic(routeSpec);
+  else if(cmd==='activate')activate();
   else if(cmd==='links'||cmd==='roadside')registry(cmd);
   else execFileSync(cmd,args,{stdio:'inherit',env:process.env});
   writeFileSync(state+'.next',JSON.stringify({digest,next:i+1}));

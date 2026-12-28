@@ -199,7 +199,7 @@ function compileSection(section, extract, trains) {
     const at = placed(item, REACH.building); if (!at) continue;
     const ring = thin(at[0], .4), [x0, x1, z0, z1] = boxOf([ring]), x = (x0 + x1) / 2, z = (z0 + z1) / 2, near = road.nearest(x, z, REACH.building);
     // Buildings within 240 m stand in the roadside file already (docs/OSM-ROADSIDE.md).
-    if (!near || near.distance < 232) continue;
+    if (!near || near.distance < (config.buildingCutoffM??12)) continue;
     const size = Math.abs(areaOf(ring)); if (size < 24 || size > 60000) continue;
     const cell = cellAt(Math.floor(x / CELL_M), Math.floor(z / CELL_M)); if (!cell) continue;
     const r = rectangle(ring), t = item.tags, b = t.building, levels = number(t['building:levels']), height = number(t.height) ?? (levels ? levels * 3.1 + 1.2 : 0);
@@ -259,7 +259,7 @@ const SEEN_POLES = [[190.4, 192.2, -1], [234.6, 236.9, 1], [309, 311, 1], [313.4
  * side with more of them. The map gives too few of these poles to place them from it. [from, to, side]
  */
 function poleStretches(section, extract, road, inBox) {
-  if (section.id === 'hope') return [];
+  if (config.skipPoleLegs?.includes(section.id)) return [];
   const homes = [];
   for (const item of extract.groups.buildings) {
     if (!inBox(item)) continue; const [lat, lon] = item.outlines[0][0], [x, z] = road.place(lat, lon), near = road.nearest(x, z, 260); if (!near) continue;
@@ -288,7 +288,7 @@ function rectangle(ring) {
 export function main(args = process.argv.slice(2)) {
   const at = args.indexOf('--extract'), path = at >= 0 ? args[at + 1] : existsSync(resolve(ROOT, 'assets/geodata/surroundings/tcr-surroundings.bin')) ? 'assets/geodata/surroundings/tcr-surroundings.bin' : null;
   const extract = path ? readExtract(path) : readRoadsideAnswers(), index = {}, lamps = {}, poles = {}, only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
-  if (path) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
+  if (path&&config.includeRoadsideAnswers) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
   const beside = args.indexOf('--roadside'); if (beside >= 0) { const more = readExtract(args[beside + 1]); Object.assign(extract.groups, { wires: more.groups.wires, barriers: more.groups.barriers }); const had = new Set(extract.groups.points.map(p => p.id)); for (const lamp of more.groups.lamps) if (!had.has(lamp.id)) extract.groups.points.push(lamp); }
   const trains = railLines(extract.groups.rail ?? []);
   for (const section of SECTIONS) {

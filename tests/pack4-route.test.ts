@@ -31,3 +31,24 @@ it('selects a different signed highway without inheriting provincial aliases',()
  expect(isMain({highway:'primary',ref:'BC 1'},['FC 42'])).toBe(false);
  expect(isMain({highway:'motorway',ref:'TCH 1'})).toBe(true);
 });
+import birch from '../tools/legs/birch.json';
+import {syntheticLeg} from '../scripts/synthetic-leg.mjs';
+import {gunzipSync} from 'node:zlib';
+import {parseNationalManifest,parseNationalTile,assertNationalSeam} from '../src/world/national-data';
+import {validateRoute,validateWorldManifest} from '../src/world/route';
+it('loads the alternate route through the package and seam validators',()=>{
+ const files=syntheticLeg(birch),world=birch.legs[0]!.world;
+ const read=(p:string)=>JSON.parse(files.get(world+'/'+p)!.toString());
+ validateWorldManifest(read('route-manifest.json'));
+ validateRoute(read('route.json'));
+ const manifest=parseNationalManifest(read('stream-pilot/manifest.json'));
+ expect(manifest.canonicalLengthMetres).toBe(10000);
+ let previous;
+ for(const d of manifest.tiles){
+   const t=parseNationalTile(JSON.parse(gunzipSync(files.get(world+'/'+d.path.slice(6))!).toString()),d,manifest);
+   if(previous)assertNationalSeam(previous,t);
+   previous=t;
+ }
+ const map=JSON.parse(files.get(birch.generator.extract)!.toString()).groups;
+ expect(map.water.length*map.streets.length*map.buildings.length).toBeGreaterThan(0);
+});
