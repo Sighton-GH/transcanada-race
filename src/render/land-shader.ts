@@ -122,7 +122,7 @@ quad beds=mix(tex(vec2(at.x,bedLift)/512.),tex(vec2(at.y,bedLift+90.)/512.),side
 num layered=clime.z*.85+clime.y*.4+clime.x*.35+.12;
 num face=mix(beds.x*.5+grit.x*.32,beds.w*.52+grit.w*.3,layered)+fine.x*.18;
 num damp=smoothstep(.55,.85,grit.y*.33+.67*beds.z);
-tri stone=(1.-.31*damp)*(vec3(.135,.122,.104)*coast+vec3(.16,.125,.09)*clime.x+vec3(.15,.14,.124)*clime.y+vec3(.225,.21,.185)*clime.z)*(.34+1.14*face)*(1.-.23*smoothstep(.62,.91,beds.y));
+Tri stone=(1.-.31*damp)*(vec3(.135,.122,.104)*coast+vec3(.16,.125,.09)*clime.x+vec3(.15,.14,.124)*clime.y+vec3(.225,.21,.185)*clime.z)*(.34+1.14*face)*(1.-.23*smoothstep(.62,.91,beds.y));
 // Joints and moss on it, near by.
 num fissureRock=1.-smoothstep(.012,.055,abs(fract(bedLift*.67+grit.x*.34)-.5));
 num mossRock=smoothstep(.53,.76,grit.z*.55+fine.x*.45)*damp;

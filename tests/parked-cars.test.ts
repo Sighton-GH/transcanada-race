@@ -66,8 +66,8 @@ describe('parked cars', () => {
         const entry = struckCars.get(car.id)!; expect(entry, `${kind} at ${kmh}`).toBeDefined(); const { longM, wideM, massKg } = PARKED_KINDS[kind]!;
         expect(entry.pose.z - car.z).toBeGreaterThan(kmh > 50 ? 2 : .2); expect(entry.pose.y).toBeGreaterThan(-.1);
         expect(state.speedMps * 3.6).toBeLessThan(kmh * (massKg > 1000 ? .85 : .97)); expect(state.speedMps).toBeGreaterThan(-.5);
-        // Never one in the other.
-        const { x, y, z, w } = entry.pose.turn, along = Math.abs(2 * (x * z + y * w)), apart = Math.abs(entry.pose.z - state.position.z), half = (wideM + (longM - wideM) * (1 - along)) / 2; expect(apart + .35).toBeGreaterThan(def.lengthM / 2 + Math.min(half, wideM / 2));
+        // Never one in the other, past what the player's own nose has folded in.
+        const { x, y, z, w } = entry.pose.turn, along = Math.abs(2 * (x * z + y * w)), apart = Math.abs(entry.pose.z - state.position.z), half = (wideM + (longM - wideM) * (1 - along)) / 2; expect(apart + .35).toBeGreaterThan(def.lengthM / 2 - (state.collapse?.front ?? 0) + Math.min(half, wideM / 2));
         if (kmh > 50) { expect(entry.hits).toBeGreaterThan(0); const { dents, body } = entry.damage; expect(dents).toHaveLength(46); expect(dents!.every(v => v >= 0 && v <= 1) && dents!.some(v => v > .05)).toBe(true); expect(body).toBeGreaterThan(.02); expect(body).toBeLessThanOrEqual(1); }
         // It stays there when its road is taken away and comes back, and stands in its bay again on another drive.
         const lay = { ...entry.pose }; world.parked.removeTile('t'); world.parked.addTile('t', [car], route); world.step(IDLE_INPUT); expect(Math.abs(struckCars.get(car.id)!.pose.z - lay.z), "one step on").toBeLessThan(.4);
