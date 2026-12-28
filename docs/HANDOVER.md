@@ -72,6 +72,11 @@ Branch `p7-land`, on `join-seven` a4846a4e with `p4-check` in it. What stayed of
 entries of `docs/STATUS.md`. What is still open: "What the whole map check still finds" in `docs/KNOWN-ISSUES.md`. Next: join it, run every test once, then the browser
 checks, then the ground that lies double above the bridges of the Kicking Horse Canyon (km 808.5 to 812).
 
+## 28 December: the last land round
+
+Branch `land-last`, on `join-ten` 8f4a6594. What changed is at the top of `docs/STATUS.md`. Next: run every test once, then the whole map check, look at what it calls new, and
+store the list with `npm run audit:map -- --accept` (about an hour on four cores); `tools/audit/known-faults.json` is still the one from before this round. Then the browser checks.
+
 ## Laying the road, 28 December
 
 Branch `p4-tiles`, on `join-p4` 5d139e72. Numbers and what came out again: "Laying a piece of road" in `docs/STATUS.md`. Making a route:

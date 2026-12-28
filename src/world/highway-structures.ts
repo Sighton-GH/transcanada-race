@@ -257,7 +257,7 @@ export interface StructureTileInput {
 export function buildStructureTile(input: StructureTileInput): StructureTile {
   const { route, anchor } = input, [start, end] = input.interval;
   const road = new MeshBuilder(anchor), ground = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), steel = new MeshBuilder(anchor);
-  buildCanyon(route, start, end, structure, steel, ground);
+  buildCanyon(route, start, end, structure, steel);
   buildSheds(route, start, end, structure);
   buildRiverSpans(route, start, end, structure, steel);
   const stats = { overpasses: 0, tunnelRows: 0, portals: 0 };

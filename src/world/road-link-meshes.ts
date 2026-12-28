@@ -508,7 +508,8 @@ function bankBeside(route: WorldRoute, link: LinkPlan, row: LinkRow, o: number, 
     if (ground === undefined || lateral < r.verge + .4 && lateral > l.verge - .4 || linkPavementAt(route, x, z, row.s, .4).some(h => h.plan !== link && h.y < y + 1)) break;
     const choice=supportFor(y-ground,d);
     if(choice==="grass"||choice==="riprap"&&d>=BANK_REACH_M-.5)return {reach:d,foot:ground};
-    if(choice!=="grade")continue;
+    // As high as a deck would stand and no deck there, since the hollow is too long for one: a bank, as steep as it has to be.
+    if(choice!=="grade"&&choice!=="deck")continue;
     BANKS.forEach((slope, k) => { if (!found[k] && ground >= y - d / slope) found[k] = { reach: d, foot: Math.min(ground, groundAt(x + row.nx * side * .4, z + row.nz * side * .4) ?? ground) }; });
     if (found[0]) break;
   }

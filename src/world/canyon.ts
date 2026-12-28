@@ -5,6 +5,13 @@ import { oppositeAt } from './medians';
 import { linkOpenings } from './road-links';
 import type { WorldRoute } from './route';
 
+/** So far from its ends a rock cut has its whole height, metres. */
+const CUT_END_M = 55;
+/** The rock cut on the left of the road, if there is one: the width of its ditch and how much of it stands here. The ground itself is shaped to it (corridor-ground.ts). */
+export function canyonCut(id: string, s: number): { ditch: number; share: number } | undefined {
+  const cut = id === canyonRoute ? canyon.faces.find(f => f.from < s && s < f.to) : undefined;
+  return cut && { ditch: cut.ditch, share: Math.min(1, (s - cut.from) / CUT_END_M, (cut.to - s) / CUT_END_M) };
+}
 export function canyonDeck(id: string, s: number) {
   return id === canyonRoute ? canyon.decks.find(d => d.from <= s && s <= d.to) : undefined;
 }
@@ -89,7 +96,7 @@ function between(from:number,to:number,openings:readonly {fromM:number;toM:numbe
   return runs;
 }
 
-export function buildCanyon(route: WorldRoute, start:number, end:number, concrete:MeshBuilder, steel:MeshBuilder, earth:MeshBuilder) {
+export function buildCanyon(route: WorldRoute, start:number, end:number, concrete:MeshBuilder, steel:MeshBuilder) {
   if(route.id!==canyonRoute || end<=start) return;
   for(const deck of canyon.decks) {
     if(deck.from>=end || deck.to<=start) continue;
@@ -121,22 +128,6 @@ export function buildCanyon(route: WorldRoute, start:number, end:number, concret
     const d=cut.ditch;
     const ss=stations(cut.from,cut.to,start,end,6);
     const rows=ss.map(s=>roadside(route,s,-1));
-    // Each of the three strips shares vertices along its length. Split
-    // normals at the ditch bottom and toe so both creases stay sharp.
-    for(let i=0;i<ss.length;i++) {
-      const row=rows[i]!, s=ss[i]!;
-      const height=cut.height*Math.min(1,(s-cut.from)/55,(cut.to-s)/55);
-      const crest=row(d+height*.45,height*(.93+.07*Math.cos((s-cut.from)*.19)));
-      const bottom=row(d/2,-1.4), toe=row(d,0);
-      for(const point of [row(0,-.2),bottom,bottom,toe,toe,crest]) earth.vertex(point);
-      if(i===0) continue;
-      const prev=earth.positions.length/3-12;
-      for(const k of [prev,prev+2,prev+4]) {
-        // The cut tapers down to its toe at each end, leaving a triangle.
-        if(k!==prev+4 || s<cut.to) earth.indices.push(k,k+7,k+6);
-        if(k!==prev+4 || ss[i-1]!>cut.from) earth.indices.push(k,k+1,k+7);
-      }
-    }
     const rails=simplify(ss,rows,d-1,d);
     sweep(concrete,rails,-1,rectangle(d-1,d,-1.5,1.1));
     // Simple rails stand in for the fine mesh. Each post belongs to its starting tile.

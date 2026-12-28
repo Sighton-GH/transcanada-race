@@ -31,20 +31,38 @@ const GORGE_M=220;
 const HANGING_M=1.5;
 /** Steeper than this a river is a cascade: it falls with its ground, like a brook. Its level is known only every few hundred metres. */
 const CASCADE=.04;
+/** The bank over a river is no water: so far above its level a place in its outline is the brink of the gorge, where the river itself lies beside it. */
+const PERCHED_M=6;
 /** And no brook is dug in deeper than this: down a slope it falls with its ground. */
 const DUG_M=3;
+/** The level of a river may stand so far above the coarse ground in its outline: less, the narrower it is, for only a wide one has a bed that the coarse ground doesn't show, and less, the steeper it is, since a level is known only every few hundred metres. */
+const standsOver=({grade,width}:{grade:number;width:number})=>3+22*Math.max(0,1-grade/CASCADE)*Math.min(1,width/WIDE_M)**2;
 const WIDE_M=40;
+/** The deepest water and the longest side of a piece of ground that a brook still falls over. */
+const FALL_DEPTH_M=5.5,FALL_SIDE_M=24;
 /** A river course this far below the drawn ground is checked against the ground. */
 /** How far around a point the ground of its channel is asked. */
 const REACH_M=96;
 /** Beside a river the land rises from the water at most this steeply (metres per metre) over the first metres, and is as it was at BANK_M. */
 const BANK_RISE=.7,BANK_FOOT_M=.35,BANK_FULL_M=12,BANK_M=40;
+/** A bank as high as a gorge is deep can't come down in that distance: from the first metres on it rises at most this steeply, as far as HIGH_BANK_M. */
+const GORGE_RISE=1.4,HIGH_BANK_M=95;
+/** A railway beside a river runs on a bench so far over the water, a little more for each metre from it: not on top of the coarse land's cliff. Past TRACK_FAR_M it stays with its land. */
+const TRACK_UP_M=9,TRACK_RISE=.35,TRACK_NEAR_M=15,TRACK_FAR_M=50;
+/** Banks lower than this keep their land and their railway. */
+const HIGH_M=20;
+/** The highest the land may stand over a river, so far from its shore. */
+const gorgeSide=(d:number)=>BANK_FOOT_M+BANK_RISE*Math.min(d,BANK_FULL_M)+GORGE_RISE*Math.max(0,d-BANK_FULL_M);
+const trackBench=(d:number)=>{
+  const low=TRACK_UP_M+TRACK_RISE*d,t=Math.max(0,Math.min(1,(d-TRACK_NEAR_M)/(TRACK_FAR_M-TRACK_NEAR_M)));
+  return low+Math.max(0,gorgeSide(d)-low)*t*t*(3-2*t);
+};
 /** The steepest side of a gorge, from the road down to the river. */
 const STEEPEST=2;
 export interface Sheet {
   positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array; depthM?:Float32Array;
 }
-interface Wet {y:number;depth:number;vx:number;vz:number}
+interface Wet {y:number;depth:number;vx:number;vz:number;/** On the ground high above the river whose outline it lies in. */ perched?:boolean}
 
 /** The sides of the ground where the next road piece begins: they follow the squares the ground is made of, not a line across the road.
  * Tells how far off the nearest is, up to a limit. */
@@ -124,7 +142,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     .map(c=>waterPlane(c,route,route.frame));
   const mainCourse=(x:number,z:number,ground:number)=>{
     const reach=map.river(x,z)?course(x,z,undefined,true):undefined;
-    return reach&&reach.grade<=CASCADE&&reach.height<ground+25&&reach.height>ground-GORGE_M?reach:undefined;
+    return reach&&reach.grade<=CASCADE&&reach.height<ground+standsOver(reach)&&reach.height>ground-GORGE_M?reach:undefined;
   };
   /** A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches. */
   const gauged=(x:number,z:number,height:number|undefined)=>{
@@ -137,8 +155,42 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     return {height,wake:0};
   };
+  const onTrack=(x:number,z:number)=>{const kind=use.at(x,z);return kind===LAND.rail||kind===LAND.railyard;};
+  /** How far a railway close by runs along the river, 1, rather than towards it, 0: to a bridge it comes at the height of its land. */
+  const beside=(x:number,z:number)=>{
+    const r=24,at:[number,number][]=[];
+    for(let k=0;k<24;k++){const X=x+r*Math.cos(k*Math.PI/12),Z=z+r*Math.sin(k*Math.PI/12);if(onTrack(X,Z))at.push([X,Z]);}
+    let far=0,turn=1;
+    for(const a of at)for(const b of at){
+      const l=Math.hypot(a[0]-b[0],a[1]-b[1]);
+      if(l<=far)continue;
+      far=l;turn=Math.abs((map.river(...a)?0:map.shore(...a,HIGH_BANK_M)??HIGH_BANK_M)-(map.river(...b)?0:map.shore(...b,HIGH_BANK_M)??HIGH_BANK_M))/l;
+    }
+    // Its line leaves the circle on two sides, or it ends here.
+    return far<r?0:Math.max(0,Math.min(1,(.75-turn)/.35));
+  };
+  /** How far down the land may come beside a railway that keeps its height to a bridge: it stands on a spur with sides like the gorge's own, not on a needle. */
+  const spur=(x:number,z:number)=>{
+    for(let r=0;r<=HIGH_BANK_M/2;r+=6)for(let k=0;k<(r?Math.min(24,2*r):1);k++){
+      const turn=2*Math.PI*k/Math.min(24,2*r||1),X=x+r*Math.cos(turn),Z=z+r*Math.sin(turn);
+      if(onTrack(X,Z)){const along=beside(X,Z);return along>=1?Infinity:GORGE_RISE*r/(1-along);}
+    }
+    return Infinity;
+  };
+  /** How near the bench of a railway is, 0 to 1, and how far from the shore its middle lies there. */
+  const track=(x:number,z:number)=>{
+    let near=0,sum=0,count=0;
+    for(const [r,share] of [[0,1],[5,1],[10,.5]] as const){
+      for(let k=0;k<(r?8:1);k++){
+        const X=x+r*Math.cos(k*Math.PI/4),Z=z+r*Math.sin(k*Math.PI/4);
+        if(!onTrack(X,Z))continue;
+        sum+=map.shore(X,Z,HIGH_BANK_M)??0;count++;near=Math.max(near,share);
+      }
+    }
+    return {near,far:count?sum/count:0};
+  };
   /** How freely the land may be shaped at a place: 0 beside a road, a railway or a building, 1 well away from them. */
-  const room=(x:number,z:number)=>{
+  const room=(x:number,z:number,tracks=true)=>{
     const {chainage,lateral}=near(x,z);
     if(onStationGround(route,chainage,lateral,SETBACK_M)||nearBuilding(buildings,x,z,12)||!free(x,z,0,SETBACK_M))return 0;
     let part=free(x,z,0,SETBACK_M+10)&&!nearBuilding(buildings,x,z,20)?1:.5;
@@ -146,24 +198,32 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       const kind=use.at(x+r*Math.cos(k*Math.PI/4),z+r*Math.sin(k*Math.PI/4));
       if(kind===LAND.street||kind===LAND.parking)part=Math.min(part,left);
       // A railway lies on a level bench with a wall beside it.
-      else if(kind===LAND.rail||kind===LAND.railyard)part=Math.min(part,track);
+      else if(tracks&&(kind===LAND.rail||kind===LAND.railyard))part=Math.min(part,track);
     }
     return part;
   };
   // Coarse land ends beside a river as high as it stands there: it comes down to the water over the last metres, as a bank does.
   // A brook that joins it comes down with the land. Only the place itself is asked, so two road pieces agree along their seam.
   for(let i=0;i<p.length;i+=3){
-    const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z,d=map.shore(x,z,BANK_M);
+    const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z,d=map.shore(x,z,HIGH_BANK_M);
     if(d===undefined||map.river(x,z))continue;
     const river=course(x,z,undefined,true);
     if(!river||river.kind===2||river.grade>CASCADE)continue;
     const y=p[i+1]!+anchor.y,original=route.frame.toGlobal({x,y,z}).height;
     let level=gauged(x,z,river.height).height!;
     for(const meeting of [meets.before,meets.after])if(meeting)level=meeting.level(x,z,level,original,true)!;
-    const over=original-level-BANK_FOOT_M-d*BANK_RISE;
-    if(over<=0||original-level>GORGE_M)continue;
+    const high=original-level,over=high-BANK_FOOT_M-d*BANK_RISE;
+    if(over<=0||high>GORGE_M)continue;
     const t=Math.max(0,(d-BANK_FULL_M)/(BANK_M-BANK_FULL_M));
-    p[i+1]!-=over*(1-t*t*(3-2*t))*room(x,z);
+    let down=d<BANK_M?over*(1-t*t*(3-2*t))*room(x,z):0;
+    // A cliff over a river deep in its gorge gives way whole, with the railway on it.
+    const share=Math.min(1,(high-HIGH_M)/10);
+    if(share>0){
+      const {far,near:close}=track(x,z),side=gorgeSide(d),limit=close?side+(trackBench(far)-side)*close:side;
+      down=Math.max(down,(high-limit)*share*room(x,z,false));
+      if(down>1)down=Math.min(down,spur(x,z));
+    }
+    p[i+1]!-=down;
   }
   for(let i=0;i<p.length;i+=3){
     const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
@@ -191,7 +251,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
     const wide=!!main||(reach?.width??0)>=WIDE_M&&reach!.grade<=CASCADE,over=(height??original)-original;
-    const astray=wide&&(over>25||over< -(main?GORGE_M:18));
+    const astray=wide&&(over>(reach?standsOver(reach):25)||over< -(main?GORGE_M:18));
     if(astray)height=undefined;
     let gorge=false;
     const {height:measured,wake}=gauged(x,z,height);
@@ -236,7 +296,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     if(!culvert&&!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?18:5))continue;
     if(!culvert&&blocked&&level<=y){
       // The bed under an existing bridge is immutable inside the setback.
-      if(!deck||y+.12>route.sample(chainage).y-2)continue;
+      // High over the river it is the bridge's own bank, and no water comes down over that.
+      if(!deck||y+.12>route.sample(chainage).y-2||y-level>PERCHED_M)continue;
       level=y+.12;
     }
     let inside=0;
@@ -250,7 +311,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const flow=Math.min(1.28,surge*(.62+.17*inside+.19*Math.sin(x*.14+z*.21)));
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
-    wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
+    wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn,perched:!!reach&&reach.kind!==2&&!gorge&&reach.height<height-PERCHED_M});
     if(!blocked&&!culvert)p[i+1]=level-anchor.y-depth;
     else if(culvert)wet.get(i)!.depth=.35;
     else wet.get(i)!.depth=level-y;
@@ -315,21 +376,28 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const ux=p[b]!-p[a]!,uy=p[b+1]!-p[a+1]!,uz=p[b+2]!-p[a+2]!,vx=p[c]!-p[a]!,vy=p[c+1]!-p[a+1]!,vz=p[c+2]!-p[a+2]!;
     return Math.abs(uz*vx-ux*vz)<.09*Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx);
   };
-  // Where a brook comes over a cliff to a river far below, no sheet of water hangs between the two.
+  // A brook that comes over a cliff falls down its face, as the ground there does. Between levels that don't lie on their ground no water hangs.
   const falling=(...corners:number[])=>{
-    let low=Infinity,high=-Infinity,l=0;
+    let low=Infinity,high=-Infinity,l=0,deep=0;
     corners.forEach((c,k)=>{
       const w=wet.get(c),d=corners[(k+1)%3]!;
-      if(w){low=Math.min(low,w.y);high=Math.max(high,w.y);}
+      if(w){low=Math.min(low,w.y);high=Math.max(high,w.y);deep=Math.max(deep,w.y-p[c+1]!);}
       l=Math.max(l,Math.hypot(p[c]!-p[d]!,p[c+2]!-p[d+2]!));
     });
-    return high-low>Math.max(3,.6*l);
+    return high-low>Math.max(3,.6*l)?deep>FALL_DEPTH_M||l>FALL_SIDE_M?'none':'fall':undefined;
   };
+  // The brink of a gorge lies in the river's outline too where the land is coarse. The river itself is below it, and doesn't come down over it.
+  for(let i=0;i<indices.length;i+=3){
+    const corners=[0,1,2].map(k=>indices[i+k]!*3),known=corners.map(c=>wet.get(c));
+    if(!known.some(w=>w?.perched)||!known.some(w=>w&&!w.perched)||!falling(...corners))continue;
+    const low=Math.min(...known.map(w=>w?.y??Infinity));
+    corners.forEach((c,k)=>{if(known[k]?.perched&&known[k]!.y>low+3)wet.delete(c);});
+  }
   const poly:number[]=[];
   for(let i=0;i<indices.length;i+=3){
     if(!wet.has(indices[i]!*3)&&!wet.has(indices[i+1]!*3)&&!wet.has(indices[i+2]!*3))continue;
     if(upright(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3))continue;
-    if(falling(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3))continue;
+    if(falling(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3)==='none')continue;
     poly.length=0;
     for(let k=0;k<3;k++){
       const a=indices[i+k]!*3,b=indices[i+(k+1)%3]!*3,A=wet.get(a),B=wet.get(b);
@@ -338,8 +406,37 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     for(let k=2;k<poly.length;k++)faces.push(poly[0]!,poly[k-1]!,poly[k]!);
   }
+  downhill(vertices,faces,flow);
   finishGround?.();
   if(faces.length)mesh.inland={positions:Float32Array.from(vertices),indices:Uint32Array.from(faces),flow:Float32Array.from(flow),shore:Uint8Array.from(shore),depthM:Float32Array.from(depthM)};
+}
+
+/** Where the sheet falls steeply its water runs down it, whichever way the mapped course goes there: from the first slope on more and more, wholly from the second on. */
+const SLOPES=[.15,.45] as const;
+/** Water moves so fast on a slope, and so much faster for each metre it drops per metre, up to one, metres per second. */
+const FALL_MS=1.5,FALLS_MS=2.5;
+export function downhill(p:ArrayLike<number>,faces:ArrayLike<number>,flow:number[]){
+  const way=new Map<number,[number,number]>();
+  for(let i=0;i<faces.length;i+=3){
+    const [a,b,c]=[faces[i]!*3,faces[i+1]!*3,faces[i+2]!*3];
+    const ux=p[b]!-p[a]!,uy=p[b+1]!-p[a+1]!,uz=p[b+2]!-p[a+2]!,vx=p[c]!-p[a]!,vy=p[c+1]!-p[a+1]!,vz=p[c+2]!-p[a+2]!;
+    // The normal's level part points down the slope once it points up; its length is the slope times the area seen from above.
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+    if(ny<0){nx=-nx;ny=-ny;nz=-nz;}
+    if(ny<1e-4||Math.hypot(nx,nz)<SLOPES[0]*ny)continue;
+    for(let j=0;j<3;j++){const v=faces[i+j]!,sum=way.get(v)??[0,0];sum[0]+=nx;sum[1]+=nz;way.set(v,sum);}
+  }
+  const area=new Map<number,number>();
+  for(let i=0;i<faces.length;i+=3){
+    const [a,b,c]=[faces[i]!*3,faces[i+1]!*3,faces[i+2]!*3],seen=Math.abs((p[b]!-p[a]!)*(p[c+2]!-p[a+2]!)-(p[c]!-p[a]!)*(p[b+2]!-p[a+2]!));
+    for(let j=0;j<3;j++)area.set(faces[i+j]!,(area.get(faces[i+j]!)??0)+seen);
+  }
+  for(const [v,[x,z]] of way){
+    const l=Math.hypot(x,z),steep=l/area.get(v)!,share=Math.min(1,(steep-SLOPES[0])/(SLOPES[1]-SLOPES[0]));
+    if(share<=0)continue;
+    const fast=Math.max(FALL_MS+FALLS_MS*Math.min(1,steep),Math.hypot(flow[2*v]!,flow[2*v+1]!));
+    flow[2*v]=flow[2*v]!*(1-share)+x/l*fast*share;flow[2*v+1]=flow[2*v+1]!*(1-share)+z/l*fast*share;
+  }
 }
 
 /** Check the actual transported meshes too. Some verge triangles span tens of metres

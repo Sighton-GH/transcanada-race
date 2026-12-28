@@ -151,10 +151,11 @@ class Draw {
     return { layer, count, lit, u0, u1: u0 + n, v0: storey, v1: storey + storeys };
   }
   /** A box along a direction: sides, top and (unless hidden) underside. */
-  box(w: FacadeWriter, cx: number, cz: number, ux: number, uz: number, hl: number, hw: number, y0: number, y1: number, skin: Skin, options: { top?: Skin | null; bottom?: Skin | null; open?: Opening; sides?: boolean } = {}) {
+  box(w: FacadeWriter, cx: number, cz: number, ux: number, uz: number, hl: number, hw: number, y0: number, y1: number, skin: Skin, options: { top?: Skin | null; bottom?: Skin | null; open?: Opening; sides?: boolean; /** One side that nothing shows: 0 to 3, as `normals` has them. */ hidden?: number } = {}) {
     const c = [[-hl, -hw], [hl, -hw], [hl, hw], [-hl, hw]].map(([l, q]) => [cx + ux * l! - uz * q!, cz + uz * l! + ux * q!] as const);
     const normals = [[uz, -ux], [ux, uz], [-uz, ux], [-ux, -uz]] as const;
     if (options.sides !== false) for (let i = 0; i < 4; i++) {
+      if (i === options.hidden) continue;
       const a = c[i]!, b = c[(i + 1) % 4]!, length = i % 2 ? 2 * hw : 2 * hl, [nx, nz] = normals[i]!;
       w.quad([a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]], nx, 0, nz, skin.clad, skin.tint, [0, length, length, 0], [0, 0, y1 - y0, y1 - y0], this.seed, options.open, .9, 1);
     }
@@ -230,9 +231,9 @@ class Draw {
       { layer: OPENING.signs + Math.floor(i / SIGNS_PER_LAYER), lit: LIT.always, u0: 0, u1: 1, v0: (row + .02) / SIGNS_PER_LAYER, v1: (row + .98) / SIGNS_PER_LAYER });
   }
   /** Something fixed along a wall: an awning, sign band or balcony. */
-  ledge(w: FacadeWriter, e: Edge, t0: number, t1: number, out: number, y0: number, y1: number, skin: Skin, bottom: Skin | null = { clad: CLAD.plain, tint: TRIM_DARK }) {
+  ledge(w: FacadeWriter, e: Edge, t0: number, t1: number, out: number, y0: number, y1: number, skin: Skin, bottom: Skin | null = { clad: CLAD.plain, tint: TRIM_DARK }, /** Its back lies in a wall: of several there none would win. */ inWall = false) {
     const c = (t0 + t1) / 2;
-    this.box(w, e.ax + e.ux * c + e.nx * out / 2, e.az + e.uz * c + e.nz * out / 2, e.ux, e.uz, (t1 - t0) / 2, out / 2, y0, y1, skin, { bottom });
+    this.box(w, e.ax + e.ux * c + e.nx * out / 2, e.az + e.uz * c + e.nz * out / 2, e.ux, e.uz, (t1 - t0) / 2, out / 2, y0, y1, skin, { bottom, ...(inWall ? { hidden: 2 } : {}) });
   }
   /** Whether something `out` metres deep has room on this wall: clear of the building's own other wings and of what was `placed` before it. */
   room(e: Edge, t0: number, t1: number, out: number, placed: Edge[]): boolean {
@@ -286,14 +287,14 @@ function house(d: Draw) {
         const doorAt = t; put(Math.min(3, e.length - t), OPENING.door);
         if(d.close&&t-doorAt>1.6){
           const concrete={clad:CLAD.concrete,tint:FOOTING};
-          for(let j=0;j<3;j++)d.ledge(d.detail,e,doorAt+.17,t-.17,1.63-j*.34,d.floor-.51+j*.16,d.floor-.35+j*.16,concrete,null);
-          if(e.length-t>3.1)d.ledge(d.detail,e,t+.4,t+2.8,.54,d.floor+.63,d.floor+2.08,{clad:CLAD.plain,tint:[65,87,94]});
+          for(let j=0;j<3;j++)d.ledge(d.detail,e,doorAt+.17,t-.17,1.63-j*.34,j?d.floor-.51+j*.16:Math.min(d.base,d.floor-.51),d.floor-.35+j*.16,concrete,null,true);
+          if(e.length-t>3.1)d.ledge(d.detail,e,t+.4,t+2.8,.54,d.floor+.63,d.floor+2.08,{clad:CLAD.plain,tint:[65,87,94]},undefined,true);
         }
         // A porch roof on two posts over the door.
         if (e.length > 6 && storey > 2.3 && !mobile) {
           const t1 = Math.min(e.length, doorAt + 3.1), y = d.floor + Math.min(2.5, storey - .15);
           d.ledge(d.detail, e, doorAt, t1, 1.45, y, y + .22, { clad: CLAD.plain, tint: trim }); for (const q of [doorAt + .15, t1 - .15]) d.post(e, q, 1.32, d.base, y, trim);
-          d.ledge(d.detail, e, doorAt, t1, d.close?.59:1.45, d.base, d.floor - .02, { clad: CLAD.concrete, tint: FOOTING }, null);
+          d.ledge(d.detail, e, doorAt, t1, d.close?.59:1.45, d.base, d.floor - .02, { clad: CLAD.concrete, tint: FOOTING }, null, true);
         }
       }
     }
