@@ -12,3 +12,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 5 Partial • shadows a/b/c in stand-shade, forest, surface-look, sun-shadows, contact-shade. Check forest dusk across origin changes and sampler limits. Far slices alternate culling only, depth is still redrawn. Screen rays use fixed orientation.
 
 6 Partial • road a in surface-look and scene-light. Compare wet winter highway near and grazing. Adds aggregate, sand, ice, worn markings, grooves and drainage to existing patches and slush. Joints follow concrete coordinates, no bridge metadata or actual drying history.
+
+7 Partial • weather a in weather, renderer, windscreen-rain. Follow truck on snowy pass, compare autumn and summer night. Insects use nearby air, not individual lamps. Gravel dust and extra roof deposits pending.

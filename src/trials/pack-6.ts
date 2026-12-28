@@ -1,5 +1,6 @@
 // Query format: ?try=light:a. Overrides are immutable for this drive.
 export const choices = {
+  weather: ['gusts, spray, snow wake, leaves, insects and glass mist'],
   road: ['aggregate, worn paint, drying lines and winter glaze'],
   shadows: ['tile canopy shade', 'near depth rays', 'rotate far caster selection'],
   grass: ['wind combed meadow roughness', 'extend triangular blades', 'staggered lodging'],
