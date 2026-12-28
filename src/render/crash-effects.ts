@@ -1,3 +1,4 @@
+import {seat} from '../trials/pack-5';
 /**
  * Crash visuals (G06/G12), kept browser-light: three small source meshes (spark, debris, smoke
  * puff) drawn as pooled instances, so a burst costs three draw calls at most. Particles move on
@@ -109,15 +110,16 @@ export class CrashEffects{
    if(kind==='debris'&&p.velocity.lengthSquared()<.01)p.spin.scaleInPlace(.9);
   }
   if(!state||!bonnet)return;
+  const leak=vapour==='now'?state.damage.cooling:radiatorLeak(state);
   if(this.wet.length){
-   if(state.damage.cooling<.15){
+   if(leak<.15&&state.damage.cooling<.15&&!state.collapse){
     for(const patch of this.wet)if(patch.isEnabled())patch.setEnabled(false);
     this.spillClock=0;
-   }else if(Number.isFinite(groundY)&&Math.abs(state.speedMps)<5){
-    this.spillClock+=step*state.damage.cooling;
+   }else if(leak>=.15&&Number.isFinite(groundY)&&Math.abs(state.speedMps)<5){
+    this.spillClock+=step*leak;
     if(this.spillClock>.25){
      this.spillClock-=.25;
-     const patch=this.wet[this.drop++%this.wet.length],size=.12+.5*state.damage.cooling;
+     const patch=this.wet[this.drop++%this.wet.length],size=.12+.5*leak;
      patch.position.set(bonnet.x+.15*this.random(),groundY+.012,bonnet.z+.13*this.random());
      patch.scaling.set(size,1,size*.61);patch.rotation.y=state.heading+this.random();patch.setEnabled(true);
     }
@@ -127,8 +129,11 @@ export class CrashEffects{
   // At speed the air tears it into a thin quick stream: more puffs, each gone sooner and lifted over the screen.
   const speed=Math.abs(state.speedMps),quick=1+speed/14;this.smokeDebt+=rate*step*Math.min(3.2,quick);
   // Thin grey vapour from a hot engine, dark and thick from a wreck. It leaves with most of the car's speed and trails behind as the air holds it.
-  const wreck=state.destroyed?1:Math.min(1,rate/7.5),shade=state.destroyed?.16:.95-.32*wreck,along=state.speedMps*.62,ahead=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading));
-  while(this.smokeDebt>=1){this.smokeDebt-=1;this.launch('smoke',bonnet.add(new Vector3((this.random()-.5)*.5,.05,(this.random()-.5)*.4)).subtract(ahead.scale(state.speedMps*step*this.random())),new Vector3((this.random()-.5)*.5,1+this.random()*.7+speed*.10,(this.random()-.5)*.5).add(ahead.scale(along)),(2+this.random()*1.6)/Math.min(3,quick),.42+Math.min(.4,rate*.04),shade*(.85+this.random()*.3),.24+.30*wreck);}
+  const white=vapour!=='now'&&leak>.05&&!state.destroyed&&state.damage.powertrain<.42;
+  const vent=white&&vapour==='b'&&state.collapse?Math.min(.52,Math.max(-.52,(state.collapse.right-state.collapse.left)*3)):0;
+  const wreck=state.destroyed?1:Math.min(1,rate/7.5),shade=white?.98:state.destroyed?.16:.95-.32*wreck,along=state.speedMps*.62,ahead=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading));
+  if(vent){bonnet.x+=ahead.z*vent;bonnet.z-=ahead.x*vent}
+  while(this.smokeDebt>=1){this.smokeDebt-=1;this.launch('smoke',bonnet.add(new Vector3((this.random()-.5)*.5,.05,(this.random()-.5)*.4)).subtract(ahead.scale(state.speedMps*step*this.random())),new Vector3((this.random()-.5)*.5,1+this.random()*.7+speed*.10,(this.random()-.5)*.5).add(ahead.scale(along)),(2+this.random()*1.6)/Math.min(3,quick),.42+Math.min(.4,rate*.04),shade*(.85+this.random()*.3),white?(vapour==="b"?.14:.22):.24+.30*wreck);}
  }
  dispose(){if(this.disposed)return;this.disposed=true;for(const patch of this.wet)patch.dispose();for(const pool of Object.values(this.pools))for(const p of pool)p.mesh.dispose();for(const s of this.sources)s.dispose();for(const m of this.materials)m.dispose();this.picture.dispose();}
 }
@@ -140,12 +145,19 @@ function puffPicture(scene:Scene):RawTexture{
 }
 const TMP_Q=new Quaternion();
 
+import {vapour} from '../trials/pack-5';
+export function radiatorLeak(state:Readonly<Pick<VehicleState,'collapse'|'damage'>>){
+ const z=state.collapse;
+ if(!z)return state.damage.cooling;
+ return Math.max(state.damage.cooling,Math.min(1,Math.max(0,z.front-.18)*2))*Math.min(1,z.coolant*12);
+}
 /** Smoke puffs per second from the bonnet: a damaged engine or one in heat limp mode smokes. */
-export function smokeRate(state:Readonly<Pick<VehicleState,'damage'|'temperatureC'|'destroyed'>>):number{
+export function smokeRate(state:Readonly<Pick<VehicleState,'damage'|'temperatureC'|'destroyed'|'collapse'>>):number{
  if(state.destroyed)return 9;
  const engine=Math.max(0,state.damage.powertrain-.3)/.7,cooling=Math.max(0,state.damage.cooling-.45)/.55,heat=Math.max(0,state.temperatureC-118)/30;
- const steam=Math.max(0,state.damage.cooling-.18)*Math.min(1,Math.max(0,(state.temperatureC-65)/35));
- const level=Math.min(1,Math.max(engine,cooling*.8,heat,steam));
+ const escaping=seat!=='now'&&state.collapse&&state.collapse.coolant>0?Math.min(.8,state.collapse.front*1.25):0;
+ const steam=(vapour==='now'?Math.max(escaping,state.damage.cooling-.18):Math.max(0,radiatorLeak(state)-.05))*Math.min(1,Math.max(0,(state.temperatureC-65)/35));
+ const level=Math.min(1,Math.max(engine,vapour!=="now"&&state.collapse?.coolant===0?0:cooling*.8,heat,steam));
  return level>0?1.5+level*6:0;
 }
 

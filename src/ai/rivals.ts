@@ -1,3 +1,4 @@
+import {repairNeed,raceForm,repairStop,wakeShare} from './racing-craft';
 import type { RivalState, RivalTraits, RouteMetadata } from '../race/types';
 import { clamp } from '../race/random';
 import { INTERVAL_CHECKPOINT_M } from '../race/checkpoints';
@@ -52,6 +53,7 @@ const FUEL_LOW = .25;
 export function plannedStop(rival: Readonly<RivalState>, stations: readonly number[] | undefined, endM: number): number | null {
   const index = stations?.findIndex(m => m >= rival.progressM && m < endM) ?? -1;
   // Just filled up: a stretch longer than the tank must not hold it at the pumps for ever.
+  if(index>=0&&repairNeed(rival,endM-rival.progressM)&&stations![index]!-rival.progressM<2400)return stations![index]!;
   if (index < 0 || rival.energy > .9) return null;
   const next = stations![index]!;
   if (rival.energy < FUEL_LOW) return next;
@@ -65,7 +67,7 @@ export function rivalOpenRoadMps(rival: Readonly<RivalState>, route: Pick<RouteM
   const def = getVehicleDefinition(rival.carId), driven = rival.vehicle.distanceM;
   const next = rival.nextServiceM ?? route.servicePointsM?.find(m => m > rival.progressM + 3000 && m < endM) ?? endM;
   const fuel = driven > 3000 ? rivalFuelPace(rival.energy, rival.energyUsed / driven, Math.max(0, next - rival.progressM)) : 1;
-  return rivalCruiseSpeedMps(def, rival.traits, grip, rival.vehicle.damage.powertrain) * rivalForm(rival.id, styleOf(rival), rival.progressM) * fuel;
+  return rivalCruiseSpeedMps(def, rival.traits, grip, rival.vehicle.damage.powertrain) * rivalForm(rival.id, styleOf(rival), rival.progressM) * fuel * raceForm(rival,grip,0);
 }
 /** Whether a rival uses its nitro now, by the rule a player's nitro obeys: some room to speed up, a cool engine, and not run dry. */
 export function rivalNitro(rival: Readonly<RivalState>, targetMps: number, throttle: number): boolean {
@@ -112,7 +114,9 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       let target = pace;
       if (rival.nextServiceM !== null) target = Math.min(target, Math.sqrt(Math.max(0, 2 * 3 * (rival.nextServiceM - rival.progressM - .2))));
       target = Math.min(target, Math.sqrt(Math.max(0, 2 * 3 * (end - rival.progressM - .05))));
-      if (rival.nextServiceM !== null && rival.nextServiceM - rival.progressM < .75 && Math.abs(vehicle.speedMps) < .4 && rival.status !== 'servicing') {
+      const repairing=repairStop(rival,step);
+      if(repairing)target=0;
+      if (!repairing && rival.nextServiceM !== null && rival.nextServiceM - rival.progressM < .75 && Math.abs(vehicle.speedMps) < .4 && rival.status !== 'servicing') {
         if (requestService(vehicle, 'stationary')) {
           rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
         }
@@ -123,6 +127,9 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       const brake = clamp(-error * .35, 0, 1);
       const beforeDistance = vehicle.distanceM;
       const resource = def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const;
+      vehicle.draft=0;
+      for(const ahead of rivals)if(ahead.lane===rival.lane&&ahead.status==='racing')
+        vehicle.draft=Math.max(vehicle.draft,wakeShare(ahead.progressM-rival.progressM,0,vehicle.speedMps));
       stepVehicle(vehicle, { throttle, brake, steer: 0, performanceMode: true, nitro: rivalNitro(rival, target, throttle) }, {
         grip,
         service: rival.status === 'servicing' ? { partnerPresent: true, resource, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined,

@@ -10,7 +10,8 @@ import {GroundReturn,ValleyProbes,dawnMist} from './look/daylight';
 import {SeatMotion} from "../vehicles/handling";
 import {winches} from "./car-winch";
 import {previewDamage} from "../vehicles/garage-damage";
-import {buildStrip} from "./car-strip";
+import {roadWarnings,buildStrip} from "./car-strip";
+import {cargoLayer,rubbleLayer} from './scene-rubble';
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
 import {roomShare} from '../world/land-hours';
 import {People} from './people';
@@ -144,6 +145,7 @@ export class GameRenderer {
  private lastLightTime=-Infinity;private litLook:SceneryLook|null=null;private weatherRain=0;
  /** Roadworks and crash scenes; `sceneSignals` tells what the portable signals at one show (src/ai/lane-closures.ts). */
  private readonly people:People;
+ private readonly cargo:ReturnType<typeof cargoLayer>;private readonly chips:ReturnType<typeof rubbleLayer>;private readonly dust:ReturnType<typeof rubbleLayer>;
  readonly roadScenes:RoadScenesVisual;sceneSignals:((scene:RoadScene)=>{ours:boolean;theirs:boolean})|undefined;private lastSceneTime=0;
  private weather:WeatherVisual;private replayFrame:ReplayFrame|null=null;private visualStates=new Map<string,VehicleState>();
  private physicalStates:ReadonlyMap<string,VehicleState>=new Map();private origin=Vector3.Zero();private reflectionSize=64;
@@ -166,6 +168,7 @@ export class GameRenderer {
  /** Where the other cars, the helicopter and the support truck are drawn in this frame (src/app/drive-presentation.ts); null draws them where they are. */private presenter:BodyPresenter|null=null;
  private menuMotionS=0;private menuOrbitRelease:OrbitPose|null=null;
  private winch:ReturnType<typeof winches>;
+ private warningRoad:ReturnType<typeof roadWarnings>;
  private strip:ReturnType<typeof buildStrip>;
  private constructor(engine:AbstractEngine,api:string,reason:string,readonly canvas:HTMLCanvasElement,readonly route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'){
   // The last patch of grass can leave a mirror before the next arrives. Keep
@@ -173,6 +176,7 @@ export class GameRenderer {
   Effect.PersistentMode=true;
   engine.onBeforeShaderCompilationObservable.add(()=>{this.shadersCompiled++;});
   checkReadyNowAndThen();this.engine=engine;this.api=api;this.fallbackReason=reason;this.settings=settings;freeDecodedPictures(engine);this.scene=new Scene(engine);const scene=this.scene;this.light=SceneLight.of(scene);
+  this.warningRoad=roadWarnings(this.scene);
   this.strip=buildStrip(this.scene);
   this.winch=winches(this.scene);
   const context=api==='WebGL 2'?canvas.getContext('webgl2'):null;this.frameQueue=context?new WebGLFrameQueue(context):null;
@@ -193,6 +197,7 @@ export class GameRenderer {
   this.load=new FrameLoad(this.frameQueue?null:gpuDone(engine),context);const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.waterPicture=new WaterPicture(scene,this.world.root,this.world.waterLevels);this.weather=new WeatherVisual(scene);this.playerDefinition=def;this.carTier=carTier(profile.detail);this.carDetail=this.carDetailWanted=profile.detail;this.playerSimple=!this.carTier;this.carReach=this.carTier===1?.5:1;this.player=createPlayerVisual(scene,def,profile.detail);this.crashEffects=new CrashEffects(scene);this.tunnels=new Tunnels(route);this.nightLights=this.world.lamps;this.windscreen=new WindscreenRain(scene);
   this.supportTruck=new SupportTruckVisual(scene);this.roadScenes=new RoadScenesVisual(scene,route,this.world.snow);this.people=new People(scene,route);
   if(pack.studio==='a')this.showroom=new Showroom(scene);
+  this.cargo=cargoLayer(scene);this.chips=rubbleLayer(scene);this.dust=rubbleLayer(scene,true);
   this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.stopLook=followMouse(canvas,this.look,()=>this.mode==='cockpit'||(this.mode==='chase'?false:null));this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();this.applyFov();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy',freshCanvas?:()=>HTMLCanvasElement):Promise<GameRenderer>{
@@ -593,6 +598,7 @@ export class GameRenderer {
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);
     const live=new Set<string>();
   const present=this.replayFrame?null:this.presenter;
+  this.warningRoad?.(campaign,this.route,state.speedMps,this.origin,!this.replayFrame);
   this.strip?.(this.replayFrame?this.replayFrame.strip:campaign.worldActors?.strip,this.origin);
   this.winch?.(this.replayFrame?undefined:this.worldActors,this.origin);
   /** Which way each ordinary driver signals; a recording does not hold it. */const turns=new Map(this.replayFrame?[]:campaign.traffic.agents.map(agent=>[agent.id,agent.indicator] as const));
@@ -601,7 +607,7 @@ export class GameRenderer {
   if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);const shown=draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached);if(v.hazards){const flash=this.seaTime%.9<.45;shown.setLights?.({beam,tail,left:flash,right:flash});}shown.setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
   else {
    for(const r of campaign.rivals){const physical=this.physicalStates.get(r.id),source=rivalVisualSource(r,campaign.progressM,physical?Math.hypot(physical.position.x-state.position.x,physical.position.z-state.position.z):null,!!restoredActorBudget&&!!eligible?.has(r.id));if(source==='body'&&physical)draw(r.id,r.carId,physical.position,physical.heading,physical);else if(source==='saved')draw(r.id,r.carId,r.vehicle.position,r.vehicle.heading,r.vehicle,true);}
-   for(const actor of this.worldActors.ground.values()){const v=actor.vehicle,rig=draw(actor.id,v.definitionId,v.position,v.heading,v);if(actor.kind==='police')this.roadScenes.speedObserver(actor.id,rig.root,actor.boardingS??0,v.definitionId);if(actor.incident||actor.crew){const flash=this.seaTime%.9<.45;rig.setLights?.({beam,tail,left:flash,right:flash});}rig.setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}
+   for(const actor of this.worldActors.ground.values()){const v=actor.vehicle,rig=draw(actor.id,v.definitionId,v.position,v.heading,v);if(actor.kind==='police')this.roadScenes.speedObserver(actor.id,rig.root,actor.boardingS??0,v.definitionId);if(actor.incident||actor.crew||actor.queue){const flash=this.seaTime%.9<.45;rig.setLights?.({beam,tail,left:flash,right:flash});}rig.setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}
    if(restoredActorBudget)for(const actor of campaign.worldActors?.ground??[]){const v=actor.vehicle;if(!live.has(actor.id)&&eligible?.has(actor.id))draw(actor.id,v.definitionId,v.position,v.heading,v,true).setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}
   }
   const flying=this.replayFrame?(this.replayFrame.aircraft??[]):this.worldActors.helicopter?[this.worldActors.helicopter]:[],airIds=new Set<string>();
@@ -652,6 +658,8 @@ export class GameRenderer {
    cars.push({x:p.x+this.origin.x,y:p.y+this.origin.y,z:p.z+this.origin.z,heading:0,speedMps:0,halfLengthM:12,halfWidthM:2});
   }
   const season=sceneryLook(campaign),sky=drawnWeather(campaign);
+  this.cargo?.(this.origin,this.replayFrame?this.replayFrame.cargo??EMPTY_LOADS:undefined);this.chips?.(this.origin,this.activeProfile().detail);this.dust?.(this.origin,this.activeProfile().detail);
+  if(this.people)this.people.responders=this.replayFrame?undefined:this.worldActors.ground;
   this.people?.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');
   cars.length=physicalCount;
   this.roadScenes.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt:dt>0&&dt<=.25?dt:0,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars,...(this.replayFrame?{}:{signals:this.sceneSignals})},this.shadow,this.warming);
@@ -715,3 +723,4 @@ export class GameRenderer {
  diagnostics(){return {idleWarmup:this.idleMaterials.stats,cascadeWork:shadowWork(this.shadow),api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
  dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.stopLook();this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.windscreen?.dispose();this.post.dispose();this.waterPicture?.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
 }
+const EMPTY_LOADS=[] as const;

@@ -1,5 +1,6 @@
 import {PlaceSound} from './place';
 import {trials as pack} from '../trials/pack-6';
+import {ResponseRadio} from './response-radio';
 import type {Surroundings} from './surroundings';
 import {axleDelay,rolling,scrub,type RoadSound} from './road';
 import type { Settings } from '../app/settings';
@@ -29,6 +30,7 @@ const MUSIC_LOOKAHEAD_S=.16;
  * past the grip peak. The soundtrack is the arrangement in ./music.ts played on a fixed voice pool.
  */
 export class GameAudio {
+  private radio=new ResponseRadio(); response(c:import("../race/types").CampaignState,v:import("../vehicles").VehicleState){this.radio.update(this.context,this.buses.siren,this.noiseBuffer,c,v)}
   context:AudioContext|null=null;
   private master!:GainNode;private compressor!:DynamicsCompressorNode;
   private readonly nodes=new Set<AudioNode>();private readonly sources=new Set<AudioScheduledSourceNode>();

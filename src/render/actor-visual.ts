@@ -1,3 +1,4 @@
+import {poseEquipment} from './road-vehicles';
 import {RESPONSE_FLEET,SERVICE_FLEET} from "../vehicles/npc-definitions";
 import {poseRig,springWheels} from './road-rigs';
 import {trials} from '../trials/pack-1'
@@ -260,6 +261,7 @@ function rivalSkin(shape:ActorTemplate,id:string):ActorTemplate{
 export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,model=0,id=''):ActorVisual{
  const shape=rivalSkin(template(scene,def,level,isRoadVehicle(def)?model:0),id),root=new TransformNode(def.id+'-rig',scene),nodes:TransformNode[]=[];
  for(const node of shape.nodes){const made=new TransformNode(node.name,scene);made.parent=node.parent?nodes[node.parent-1]!:root;made.position.copyFrom(node.position);nodes.push(made);}
+ const gear=nodes.filter(n=>/^(exit-door|rescue-door|tilting-bed|wheel-yoke)$/.test(n.name));
  const poseDriver=bindDriver(nodes);
  const coupled=isRig(def.id);
  const wheels=shape.wheelNodes.map(({steer,spin,front,as})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front,...(as===undefined?{}:{as})}));
@@ -342,6 +344,8 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  return{root,meshes,wheels,skin,
   update(state:VehicleState,brake=false,reducedMotion=false){
    poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
+   if(road)skin.crew(!state.outside);
+   if(gear.length)poseEquipment(gear,state,def);
    skin.film(state);const c=state.cosmetics;
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
    if(brake!==brakes){brakes=brake;tailLamps();}
@@ -375,7 +379,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
 const CAR_LAMPS=[RUNNING_GLOW,BRAKE_GLOW] as const,RIDER_LAMPS=[[.65,.018,.008],[2,.018,.008]] as const;
 
 /** Parts that stay as they are: see-through, reflecting or lit by a picture of their own, or only there when the filler is open. */
-const APART=/^(swept-glazing|side-mirror-surface|rear-view-mirror|live-display|energy-service-(opening|collar|cover))$/;
+const APART=/^(driver-cushion|swept-glazing|side-mirror-surface|rear-view-mirror|live-display|energy-service-(opening|collar|cover))$/;
 /** The player's own car, with its cockpit: createCarVisual with its solid parts in two meshes, one under clear coat and one not, in place of about thirty. */
 export function createPlayerVisual(scene:Scene,def:VehicleDefinition,level=5):CarVisual{
  const rig=createCarVisual(scene,def,true,level),solid=rig.meshes.filter(mesh=>!APART.test(mesh.name));

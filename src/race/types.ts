@@ -26,6 +26,7 @@ export interface RivalState {
   finishTimeS: number | null; history: HistoryEntry[]; vehicle: VehicleState;
 }
 export interface PursuitState {
+  citation?:{until:number;label:string;amount:number};
   activeUnits?: number;
   difficulty: PursuitDifficulty; heat: number;
   stage: 'calm' | 'noticed' | 'active' | 'escalated' | 'intense' | 'cooldown' | 'caught';
@@ -90,6 +91,7 @@ export interface CampaignStats {
 }
 export interface CheckpointEvent { id: string; progressM: number; elapsedS: number; kind: 'interval' | 'chapter' | 'place' | 'finale' }
 export interface CampaignState {
+  surroundings?:import("./surroundings").Surroundings;
   checkpointHold?: boolean;
   schemaVersion: 1; runId: string; carId: string; mode: 'campaign' | 'free-drive'; seed: number;
   season: Season; startUtcMs: number; elapsedS: number; worldUtcMs: number;

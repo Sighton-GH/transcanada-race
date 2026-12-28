@@ -4,7 +4,7 @@ export interface BreakableTree {
   radiusM:number; heightM:number; fullHeightM?:number; speciesIndex:number;
   source?:object;
 }
-export interface Fall { rest?:number; dx:number; dz:number; seconds:number; angle:number }
+export interface Fall { atX?:number; atZ?:number; rest?:number; dx:number; dz:number; seconds:number; angle:number }
 export const falls=new WeakMap<object,Fall>();
 /** The same for the forest beyond the planted trees: by the list of its tile (solid-land.ts), then by number in it. */
 export const landFalls=new Map<Float32Array,Map<number,Fall>>();

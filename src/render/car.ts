@@ -1,3 +1,7 @@
+import {arches} from '../trials/pack-5';
+import {archLoad} from '../vehicles/crumple';
+import {releaseHands} from './driver-motion';
+import {seat} from '../trials/pack-5';
 import {rim} from "../vehicles/puncture";
 import {cabinLight} from './cabin-style';
 import { drawPanel, panelWarning } from './instrument-panel';
@@ -60,7 +64,8 @@ export const paintRoughness=(metallic:number,wetness:number)=>.28-Math.max(0,met
 export function poseWheels(def:VehicleDefinition,wheels:CarVisual['wheels'],state:VehicleState,bent=true):void{
  for(let i=0;i<wheels.length;i++){const wheel=wheels[i]!,id=WHEEL_IDS[wheel.as??i]!,ws=state.wheels[id],share=wheel.front?def.frontWeightFraction:1-def.frontWeightFraction;
   wheel.steer.position.y=def.wheelRadiusM-def.cogHeightM+ws.compressionM-def.massKg*9.80665*share/(2*def.springRateNPerM);
-  const tilt=bent?wheelTilt(id,rim(state.damage,id)):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
+  const jam=wheel.front&&state.collapse&&arches!=='now'?archLoad(state.collapse,id.endsWith('Left'),arches):0;
+  const tilt=bent?wheelTilt(id,rim(state.damage,id)):null;wheel.steer.rotation.y=(wheel.front?state.steeringAngleRad:0)+(tilt?.toeRad??0)+jam*(id.endsWith("Left")?-.15:.15);wheel.steer.rotation.z=tilt?.camberRad??0;wheel.spin.rotation.x=ws.angleRad;}
 }
 /** Finishes only the driver wears: left out while the camera is at the driver's eyes. */
 export const DRIVER_FINISH=/^(suit|helmet|visor|piping)(-\d+)?$/;
@@ -191,7 +196,11 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  let hit:DamageZones={front:0,rear:0,left:0,right:0,body:0},worn=0,lit=0,tail=1;
  const dull=()=>{setRoughness(paint,paintRoughness(previousMetal,wetness)+.30*worn);paint.clearCoat.intensity=.95-.62*worn;paint.clearCoat.roughness=paintCoatRoughness(wetness)+.25*worn;};
  /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
- const crack=(end:'front'|'rear',shown:boolean)=>{const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(made||!shown){made?.setEnabled(shown);return;}const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines)kit.surface(name,lines,plate);};
+ const crack=(end:'front'|'rear',shown:boolean)=>{const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(made||!shown){made?.setEnabled(shown);return;}const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines){
+  const ink=seat==='now'?plate:kit.material(name+'-ink','#d4e4ec',.02,.5);
+  if(seat!=='now')ink.backFaceCulling=false;
+  kit.surface(name,lines,ink);
+ }};
  /** Streaks of bare metal on a side that something rubbed along. */
  let scratches:Scratches|null=null;
  const scratch=(side:-1|1,zones:DamageZones)=>{
@@ -203,7 +212,18 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   for(const glass of sideGlass){const gone=mirrorGone(zones,glass.at.x);if(detailed)glass.mesh.setEnabled(!gone);else if(gone)glass.mesh.position.fromArray(tucked(frame,glass.at.x,glass.at.z));else glass.mesh.position.copyFrom(glass.at);}
   for(const {side,open} of fillers)open.position.copyFrom(carFiller(def,side,damage).position);
   for(const bumper of bumpers)bumper.pose(zones,frame);};
- const update=(state:VehicleState,brake=false,reducedMotion=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
+ const bag=steeringWheel?kit.oval('driver-cushion',[.46,.44,.28],[0,0,-.14],fittings,{parent:steeringWheel,segments:12}):undefined;
+ bag?.setEnabled(false);
+ const update=(state:VehicleState,brake=false,reducedMotion=false)=>{
+  if(bag){
+   const at=state.collapse?.airbagS,age=at===undefined?-1:state.elapsedS-at;
+   bag.setEnabled(age>=0);
+   if(age>=0){
+    const inflate=Math.min(1,age*25),sag=Math.min(1,Math.max(0,age-.25));
+    bag.scaling.set(.46*inflate,.44*inflate,.28*inflate*(1-.72*sag));bag.position.y=-.17*sag;
+   }
+  }
+if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
   vehicle=state;
   for(let i=0;i<6;i++)if(released[i]>=0){
     const node=i<4?wheels[i].steer:bumpers[i-4].pivot;
@@ -214,11 +234,13 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   {
     for(let i=0;i<Math.min(4,wheels.length);i++){
      const node=wheels[i].steer;
+     if(wheels[i].front&&released[i]<0&&arches!=='now')node.position.z=attached[i].z-Math.min(.24,(state.collapse?.front??0)*.4);
      if(released[i]>=0)node.position.x=(i%2?1:-1)*def.trackM*.5;
      release(node,i,Math.min(rim(state.damage,WHEEL_IDS[i]),state.damage.structure*1.4),state.elapsedS,i%2?1:-1);
     }
   }
-  if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);{updateDamage(state.damage);
+  if(steeringWheel)steeringWheel.rotation.z=-state.steeringAngleRad*10.5;poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion,
+   seat==='now'||state.collapse?.airbagS===undefined?0:releaseHands(state.elapsedS-state.collapse.airbagS));{updateDamage(state.damage);
    {
     release(bumpers[0].pivot,4,hit.front,state.elapsedS,1);
     release(bumpers[1].pivot,5,hit.rear,state.elapsedS,-1);
@@ -226,6 +248,7 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
    const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(hit.rear)*tail;lamps.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));white.emissiveColor.set(...daylightGlow(lampsLeft(hit.front)));}updateScreen(state);};
  const setWeather=(weather:CarWeather)=>{wetness=clamp(weather.wetness,0,1);dull();const angle=weather.wiperActive?WIPER_REST+(Math.sin(weather.timeS*Math.PI*2*.68-Math.PI/2)+1)*.72:WIPER_REST;for(const arm of wipers)arm.rotation.z=angle;};
  if(!detailed)for(const mesh of meshes)if(mesh.name.startsWith('helmet-panel-'))protectedMeshes.add(mesh);
+ if(bag)protectedMeshes.add(bag);
  const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
  batchRigMeshes(meshes,protectedMeshes);
  // Vinyl panels share a material, parent and visibility switch.

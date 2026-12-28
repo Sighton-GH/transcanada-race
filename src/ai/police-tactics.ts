@@ -35,7 +35,7 @@ export const TACTICS = {
 /** How many units slow down side by side in front. The first shares the player's lane, the next take the lanes beside it; one lane is always left. */
 export function blockingUnits(difficulty: PursuitDifficulty, level: ResponseLevel, lanes: number): number {
   const most = difficulty === 'relaxed' ? level >= 4 ? 2 : level >= 2 ? 1 : 0 : difficulty === 'balanced' ? level >= 3 ? 2 : level >= 2 ? 1 : 0 : level >= 3 ? 3 : level >= 2 ? 2 : 1;
-  return Math.min(most, Math.max(1, lanes - 1));
+  return Math.min(orders!=='now'&&level?Math.max(1,most):most, Math.max(1, lanes - 1));
 }
 export interface TacticalUnit extends RankedUnit {
   heavy?: boolean;
@@ -57,7 +57,7 @@ export function assignParts(units: readonly TacticalUnit[], block: number, mayPa
     if (pace && u.gapM > -320) near = true;
     parts.set(u.id, { role: pace ? 'pace' : 'hold', rank: u === lead ? 0 : pace ? pacing++ : rank });
   });
-  const past = mayPass && block > 0 && !near && behind.length > 1 ? behind.find(u => !u.rider && !u.heavy && u.gapM < 260) : undefined;
+  const past = mayPass && block > 0 && !near && behind.length > (orders==='now'?1:0) ? behind.find(u => !u.rider && !u.heavy && u.gapM < 260) : undefined;
   let rank = 0;
   for (const u of behind) {
     if (u === past) { parts.set(u.id, { role: 'overtake', rank: 0 }); continue; }
@@ -99,10 +99,11 @@ export function behindMps(i: TacticInput): number {
   return Math.min(closing, Math.sqrt(Math.max(0, 2 * 7 * grip * room + quarry * quarry * 7 / 8)));
 }
 /** How far ahead a waiting unit starts to gather speed, so that the car comes up behind it at a small difference in speed instead of flying past. */
-export function meetM(quarryMps: number, guided: boolean): number { return 60 + quarryMps * (guided ? 1.2 : .7) + .075 * quarryMps * quarryMps; }
+export function meetM(quarryMps: number, guided: boolean): number { return orders!=='now'?Math.max(48,quarryMps*(guided?3.6:3)+quarryMps*quarryMps/9):60 + quarryMps * (guided ? 1.2 : .7) + .075 * quarryMps * quarryMps; }
 /** Speed for a unit in front. It never drives away from the car: far off it waits on the shoulder, then it lets the car come up, and slows down with it to a stop. */
 export function aheadMps(i: TacticInput & { guided: boolean }): { speedMps: number; blockMps?: number; waits?: boolean } {
   const ahead = -i.gapM, quarry = i.quarryMps;
+  if(i.rider&&orders!=='now')return {speedMps:Math.min(i.topMps,quarry+3)};
   if (quarry < 1.5) return { speedMps: 0, blockMps: 0 };
   const stagger = i.role === 'pace' ? i.rank * TACTICS[i.difficulty].stagger : 0, room = ahead - i.bumpersM - stagger, meet = meetM(quarry, i.guided) + stagger;
   if (!i.inSight || ahead > meet) return { speedMps: 0, waits: true };
@@ -135,3 +136,17 @@ export function crosswiseRad(lengthM: number, widthM: number, roomM: number): nu
   return low;
 }
 export function isHeavy(model: string): boolean { return model === 'police-van' || model === 'police-swat' || model === 'police-armoured'; }
+
+import {orders} from '../trials/pack-5';
+export function warningDistance(speed:number,grip:number){
+ const v=Math.max(0,speed);
+ return 70+v*2.5+v*v/(10*clamp(grip,.18,1));
+}
+export function disposition(total:number){
+ return total>=8?'Arrest':total>=3?'Traffic ticket':'Roadside fine';
+}
+
+export function fieldSpeed(distance:number,grip:number,hold:boolean){
+ const room=Math.max(0,distance-(hold?25:12));
+ return Math.sqrt((hold?0:81)+2*3.8*clamp(grip,.18,1)*room);
+}

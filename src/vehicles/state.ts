@@ -1,3 +1,4 @@
+import {validCollapse} from '../vehicles/crumple';
 import {validFlats} from "../vehicles/puncture";
 import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
 import { getVehicleDefinition } from './definitions';
@@ -32,6 +33,10 @@ export function createVehicleState(definition: VehicleDefinition | string, posit
 export function validateVehicleState(value: unknown): value is VehicleState {
   if (typeof value !== 'object' || value === null) return false;
   const s = value as VehicleState;
+  if(!validCollapse(s.collapse))return false;
+  for(const n of [s.rearOpen,s.doorAngle,s.draft,s.loading])if(n!==undefined&&(!Number.isFinite(n)||n<0||n>1))return false;
+  if(s.crewTime!==undefined&&(!Number.isFinite(s.crewTime)||s.crewTime<0))return false;
+  if(s.carriedBy!==undefined&&typeof s.carriedBy!=='string')return false;
   let def: VehicleDefinition;
   try { def = getVehicleDefinition(s.definitionId); } catch { return false; }
   if(!validTrailerPoses(s.trailerPoses,s.definitionId)||!validHitches(s.hitches))return false;

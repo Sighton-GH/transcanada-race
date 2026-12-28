@@ -8,7 +8,7 @@ import type { Vec3 } from '../vehicles';
 
 interface Turn { x: number; y: number; z: number; w: number }
 /** Where a struck thing was when its piece of road was last taken away, and how it moved: it is there again when the road comes back in the same drive. */
-interface Kept { at: Vec3; turn: Turn; crush: number; velocity?: Vec3; spin?: Vec3 }
+export interface Kept { at: Vec3; turn: Turn; crush: number; velocity?: Vec3; spin?: Vec3 }
 const kept = new WeakMap<PhysicsWorld, Map<string, Kept>>();
 export const forgetProps = (physics: PhysicsWorld): void => void kept.delete(physics);
 
@@ -123,3 +123,5 @@ export class SceneBody {
     debris.get(this.route)?.delete(this.item);
   }
 }
+export const savedProps=(physics:PhysicsWorld)=>[...(kept.get(physics)??new Map<string,Kept>())];
+export function restoreProps(physics:PhysicsWorld,items:[string,Kept][]){kept.set(physics,new Map(items))}

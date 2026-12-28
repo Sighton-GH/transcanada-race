@@ -33,6 +33,7 @@ export interface RacingLaneState { index: number; offsetM: number; heldUntilS: n
  */
 export interface ClosedStretch { fromM: number; toM: number; leftM: number; rightM: number }
 export interface RacingLaneView {
+  defend?:boolean;
   id: string; progressM: number; lateralM: number; speedMps: number;
   /** Speed it would hold here with an empty road. */
   wantedMps: number;
@@ -107,6 +108,8 @@ export function chooseRacingLane(lane: RacingLaneState, view: RacingLaneView, ob
       const there = pace(index), wantsRight = index < lane.index;
       // Moving back to the slow lane can wait for the bend to end: across the outside of one it would run wide.
       if (wantsRight && !view.straightFor(speed * 2.5, speed)) continue;
+      // Hold the current line when challenged. Never swerve in front of a passer.
+      if(wantsRight&&view.defend&&others.some(o=>o.direction===1&&o.progressM<view.progressM&&view.progressM-o.progressM<36&&o.speedMps>speed))continue;
       if (wantsRight ? there >= now - R.keepRightMps && there >= bestPace - R.keepRightMps : there > bestPace + R.gainMps) { best = index; bestPace = there; }
     }
     if (best !== lane.index) { lane.index = best; lane.heldUntilS = view.elapsedS + R.holdS; return null; }

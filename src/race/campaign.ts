@@ -1,3 +1,4 @@
+import {settleStop} from './citation';
 import { createTraffic, fillRoad, stepTraffic, type TrafficEnvironment } from '../ai/traffic';
 import { createRivals, stepRivals } from '../ai/rivals';
 import { createPursuit, createWanted, stepPursuit } from '../ai/pursuit';
@@ -131,6 +132,7 @@ export function stepCampaign(state: CampaignState, dt: number, player: PlayerTel
   stepRivals(state.rivals, dt, state.elapsedS, route, weatherGrip(state.weather), route.physicalRivalIds, state.traffic.agents);
   stepTraffic(state.traffic, dt, { ...trafficEnvironment(state, route, player.speedMps), obstacles: player.onRoad === false ? [] : [{ progressM: state.progressM, speedMps: Math.max(0, player.speedMps), lane: player.lane ?? 0, direction: 1, lengthM: 4.8 }] });
   stepPursuit(state.pursuit, dt, state.elapsedS, player, hasPolice(state), route.roadSpeedMps);
+  if(!player.totalled)settleStop(state);
   // The only damage rule that stops a run is a totalled car (src/vehicles/totalled.ts); any
   // other damage is limp-on. Being caught by the fictional race response is a separate rule.
   if (player.totalled === true || state.pursuit.stage === 'caught') {

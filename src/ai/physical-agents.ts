@@ -1,3 +1,5 @@
+import {raceForm,repairStop,wakeShare} from './racing-craft';
+import {dense} from '../trials/pack-5';
 import {haulLimit,trailerMargin,sweptLane} from './haul';
 import {isRig,trailerLean} from '../vehicles/traffic-rigs';
 import {turnInput,type Turn} from './turnaround';
@@ -316,6 +318,7 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
  * This does not substitute a hypercar for an ordinary van/truck: dedicated archetypes still need their own evidence/art.
  */
 export interface PhysicalRouteActor {
+  sightM?:number;
   turn?: Turn;
   /** Backing up along its lane to here. */
   backToM?: number;
@@ -601,7 +604,7 @@ export class PhysicalAgentCoordinator {
     if (elapsedS < lane.decidedAtS || elapsedS - lane.decidedAtS >= LANE_LOOK_S - 1e-9) {
       lane.decidedAtS = elapsedS; this.rivalWaitsM.delete(binding.id);
       const here = this.route.sample(binding.progressM), lateralM = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
-      const waitM = chooseRacingLane(lane, { id: binding.id, progressM: binding.progressM, lateralM, speedMps: Math.max(0, state.speedMps), wantedMps: targetSpeedMps, lengthM: def.lengthM, widthM: def.widthM, elapsedS, closingMps2: styleOf(rival).closingMps2,
+      const waitM = chooseRacingLane(lane, { defend:rival.traits.caution<.86, id: binding.id, progressM: binding.progressM, lateralM, speedMps: Math.max(0, state.speedMps), wantedMps: targetSpeedMps, lengthM: def.lengthM, widthM: def.widthM, elapsedS, closingMps2: styleOf(rival).closingMps2,
         lanesM: centres, own: ours.length, closed: this.closures?.shut(binding.progressM, ours.length === 1 ? ours[0] : undefined), straightFor: (m, speedMps) => {
           // Nobody pulls out where the road turns away, nor into a bend or over a crest that needs the tyres for itself.
           const bend = this.shape, bendMax = PASS_BEND_G * GRAVITY / Math.max(1, speedMps * speedMps);
@@ -654,19 +657,51 @@ export class PhysicalAgentCoordinator {
   /** Gives each civilian vehicle its body back when somebody comes near, and has those with nobody near move along their lane without one. */
   /** Things lying on the road that drivers steer round, such as a spike strip; the owner fills it before each tick. */
   readonly laid: RouteFollowerObstacle[] = [];
+  private readonly hazards:NearCar[]=[];
+  private readonly hazardPool:NearCar[]=[];
+  private readonly playerMotion:NearCar={progressM:0,lateralM:0,speedMps:0};
   private places=new Map<string,RouteFollowerObstacle>();
   private shareOut(bindings: readonly ActorBinding[], obstacles: readonly RouteFollowerObstacle[], elapsedS: number): void {
     const place=this.places;
     place.clear();
     for(const item of obstacles)place.set(item.id,item);
-    const at = place.get('player')!, player: NearCar = { progressM: at.progressM, lateralM: at.laneOffsetM, speedMps: this.physics.state.speedMps * at.direction };
-    const others: NearCar[] = bindings.filter(b => b.active && b.other?.kind !== 'civilian' && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
+    const at=place.get('player')!,player=this.playerMotion,others=this.hazards;
+    player.progressM=at.progressM;player.lateralM=at.laneOffsetM;
+    player.speedMps=this.physics.state.speedMps*at.direction;
+    others.length=0;
+    for(const b of bindings){
+      if(!b.active||!this.physical.has(b.id))continue;
+      if(b.other?.kind==='civilian'&&!((dense==='b'||dense==='d'||dense==='e'||dense==='f')&&(b.vehicle.destroyed||b.other.incident)))continue;
+      const o=place.get(b.id);if(!o)continue;
+      const h=this.hazardPool[others.length]??={progressM:0,lateralM:0,speedMps:0};
+      h.progressM=b.progressM;h.speedMps=b.vehicle.speedMps*b.direction;h.lateralM=o.laneOffsetM;
+      others.push(h);
+    }
     for (const binding of bindings) {
       const state = binding.vehicle, coaster = this.coasters.get(binding.id), here = place.get(binding.id);
       if (!binding.other || !here || !this.physical.has(binding.id)) continue;
+      if(!coaster&&(dense==='a'||dense==='d'||dense==='c'||dense==='e'||dense==='f')){
+        const s=binding.progressM,road=trafficRoad(this.route,s,binding.direction);
+        let free=!state.destroyed && !binding.other.incident && binding.other.kind==='civilian'
+          && Math.abs(here.laneOffsetM)+2<road.width/2 && !this.closures?.covers(s,35)
+          && Math.abs(state.lateralSpeedMps)<.45 && Math.abs(state.verticalSpeedMps??0)<2;
+        if(free)for(const o of obstacles)if(o.id!==binding.id && Math.abs(o.progressM-s)<18){free=false;break}
+        const bank=free?levelBeside(this.route,s,1,road.heading,road.width,binding.direction)-levelBeside(this.route,s,0,road.heading,road.width,binding.direction):0;
+        this.physics.trafficSurface(binding.id,free,road.x,road.y+ROAD_SURFACE_RISE_M,road.z,road.heading,road.grade,bank);
+      }
       const crossing = !state.destroyed && crossesOver(this.route, binding.progressM, binding.direction, coaster ? Math.abs(coaster.offsetM - binding.laneOffsetM) : 0);
       if (binding.other.kind !== 'civilian' && !crossing && !coaster) continue;
-      const near = !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
+      let encounter=false;
+      if(dense==='f')for(const o of obstacles){
+        if(o.id===binding.id||o.direction!==binding.direction)continue;
+        const gap=(o.progressM-binding.progressM)*binding.direction;
+        if(Math.abs(gap)>85||Math.abs(here.laneOffsetM-o.laneOffsetM)>3.7)continue;
+        if(catching(gap,state.speedMps-o.speedMps,(here.lengthM+o.lengthM)*.5,!!coaster)){
+          encounter=true;break;
+        }
+      }
+      const emergency=horizontalDistance(state.position,this.physics.state.position)<(here.lengthM+at.lengthM)*.5+6;
+      const near = emergency || encounter || !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
       const unstable=isRig(state.definitionId)&&
         (trailerLean(state.trailerPoses)>.04||Math.abs(state.verticalSpeedMps??0)>1.4);
       const fit = !unstable&&!binding.other.crew?.hooked&&!binding.other.incident&&!state.destroyed && (crossing || Math.abs(here.laneOffsetM - binding.laneOffsetM) < 1.2) && binding.progressM > 30 && binding.progressM < this.route.length - 30;
@@ -728,7 +763,7 @@ export class PhysicalAgentCoordinator {
       { id: 'player', progressM: playerProjection.chainage, laneOffsetM: playerProjection.lateral,
         direction: Math.cos(angle(this.physics.state.heading - playerProjection.sample.heading)) >= 0 ? 1 : -1,
         speedMps: Math.max(0, this.physics.state.speedMps), lengthM: playerDef.lengthM, widthM: playerDef.widthM },
-      ...bindings.filter(b => b.active).map(b => { const d = footprint(this.route, b.vehicle, b.progressM); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM, b.direction).lateral; return {
+      ...bindings.filter(b => b.active && !b.vehicle.carriedBy).map(b => { const d = footprint(this.route, b.vehicle, b.progressM); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM, b.direction).lateral; return {
         id: b.id, progressM: b.progressM, laneOffsetM: lateralM, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
         ...(b.rival ? { movingToM: this.movingToM(b.id) } : {}),
       }; }),
@@ -738,6 +773,15 @@ export class PhysicalAgentCoordinator {
       ...(this.physics.land?.down.size ? fallenTrees(this.route,playerProjection.chainage,this.physics.land.down) : []),
     ];
     this.preparedObstacles = obstacles;
+    for(const o of obstacles){
+      const v=o.id==='player'?this.physics.state:this.physical.get(o.id);
+      if(!v||o.id!=='player'&&!this.rivalIds.has(o.id))continue;
+      v.draft=0;
+      for(const leader of obstacles){
+        if(leader.direction!==o.direction||leader.speedMps<15)continue;
+        v.draft=Math.max(v.draft,wakeShare((leader.progressM-o.progressM)*o.direction,leader.laneOffsetM-o.laneOffsetM,v.speedMps));
+      }
+    }
     this.shareOut(bindings, obstacles, context.elapsedS);
     const end = Math.min(context.routeMetadata.lengthM, context.routeMetadata.availableLengthM, this.route.length);
     for (const binding of bindings) {
@@ -745,15 +789,16 @@ export class PhysicalAgentCoordinator {
       if (coaster) {
         const other = binding.other!;
         coaster.look(binding.vehicle, context.elapsedS, Math.min(other.maxAccelerationMps2 ?? 1.5, 2.5), () => {
-          if (other.kind === 'civilian' && Math.abs(binding.progressM - playerProjection.chainage) < 900)
+          if (other.kind === "civilian" && Math.abs(binding.progressM - playerProjection.chainage) < (dense==="f"?Math.max(150,Math.abs(other.vehicle.speedMps*other.direction-this.physics.state.speedMps)*4+60):900))
             coaster.followDeck(binding.vehicle, (x, z, y) => this.physics.roadHeightAt(x, z, y));
           return routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
-          direction: binding.direction, targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
+          direction: binding.direction, visibilityM:other.sightM,targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
           cornerGripFraction: other.cornerGripFraction, cornerLimitG: other.cornerLimitG, brakeGripFraction: other.brakeGripFraction, previewMaxM: other.previewMaxM, obstacles,selfId:binding.id }).targetSpeedMps;
         });
         continue;
       }
       if (!this.physical.has(binding.id)) { this.baselines.set(binding.id, this.pose(binding.vehicle, binding.progressM)); continue; }
+      if(binding.vehicle.carriedBy)continue;
       const rival = binding.rival, state = binding.vehicle, def = getVehicleDefinition(state.definitionId);
       // The same pace as far-off rivals (rival-pace.ts), bends included; the route follower adds gaps and its own steering.
       const grip = context.environment?.grip ?? 1, shape = this.shape = context.routeMetadata.curvatureAt, style = rival ? styleOf(rival) : null;
@@ -768,7 +813,13 @@ export class PhysicalAgentCoordinator {
       if (rival && this.closures) target = Math.min(target, this.closures.limitMps(binding.progressM, 1, 'rival'), this.closures.queueMps(binding.progressM, state.speedMps, binding.id, obstacles, 'rival'));
       const turnM = rival && this.closures?.stopM(binding.progressM, 1, state.speedMps, lane?.offsetM ?? binding.laneOffsetM, true, obstacles.find(o => o.id === binding.id)?.laneOffsetM);
       if (rival && shape) target = Math.min(target, rivalRoadLimitMps(rival, def, shape, binding.progressM, end, grip, !lane?.usesLine));
-      if (rival && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
+      const repairing=rival&&repairStop(rival,VEHICLE_FIXED_DT);
+      if(repairing)target=0;
+      if(rival){
+        const grade=this.route.sample(binding.progressM).grade;
+        target*=raceForm(rival,grip,grade)/raceForm(rival,grip,0);
+      }
+      if (rival && !repairing && rival.nextServiceM !== null && Math.abs(rival.nextServiceM - rival.progressM) < .75 && Math.abs(state.speedMps) < .4 && rival.status !== 'servicing' && requestService(state, 'stationary')) {
         rival.status = 'servicing'; addRivalHistory(rival, 'service-start', 'Entered an authored stationary service point.');
       }
       if (rival && (context.startHold || rival.status === 'servicing' || rival.status === 'finished' || rival.status === 'failed')) target = 0;
@@ -809,7 +860,7 @@ export class PhysicalAgentCoordinator {
         }
       }
       const control = routeFollowingControl(state, this.route, { progressM: binding.progressM, laneOffsetM,
-        visibilityM: binding.other?.kind==='civilian'?driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
+        visibilityM: binding.other?.kind==='civilian'?binding.other.sightM??driverSight(context.environment?.precipitation?.kind,context.environment?.precipitation?.intensity??0,binding.id.charCodeAt(binding.id.length-1)):undefined,
         direction: binding.direction, targetSpeedMps: target, endM: end, through: !rival, grip: context.environment?.grip,
         maxThrottle: style?.throttle ?? binding.other?.maxThrottle ?? .75, laneLimitsM, headwayS: style?.headwayS ?? binding.other?.headwayS ?? 1.6, closingBrakeMps2: style ? style.closingMps2 * grip : binding.other?.kind === 'police' ? 5 * grip : undefined,
         ...(style ? { leastBrakeShare: .4, cornerTaper: { ...CORNER_TAPER, limitG: style.fastCornerG } } : {}), ...(style && !stopSample && !stop ? { path: this.lanePath(laneOffsetM, leave ? 0 : lane?.line ?? 0, shape), preview: this.previewOf(state.definitionId) } : {}),
@@ -934,4 +985,8 @@ export function backUpInput(route: WorldRoute, state: VehicleState, progressM: n
   const back = -state.speedMps, left = progressM - toM, wanted = Math.min(8.5, Math.sqrt(2 * 1.2 * Math.max(0, left)));
   const steer = clamp(2.2 * (angle(state.heading - road.heading) - clamp((lateral - laneOffsetM) * .09, -.14, .14)), -1, 1);
   return back > wanted + .4 || left < .3 || state.speedMps > .3 ? { throttle: 0, brake: .7, steer, reverse: true } : { throttle: clamp((wanted - back) * .6, 0, .8), brake: 0, steer, reverse: true };
+}
+
+export function catching(gap:number,relative:number,halfLengths:number,coasting:boolean){
+ return Math.abs(gap)<halfLengths+(coasting?4:8)+1.8*Math.max(0,relative*Math.sign(gap));
 }

@@ -1,3 +1,4 @@
+import {dense} from '../trials/pack-5';
 import {advanceHitches} from "../vehicles/traffic-rigs";
 import type { VehicleState } from '../vehicles';
 import { getVehicleDefinition, GRAVITY } from '../vehicles';
@@ -140,6 +141,17 @@ export interface NearCar { progressM: number; lateralM: number; speedMps: number
 /** True if the player, or a racer or police car on its road, is or soon will be near enough to touch it or look closely. */
 export function needsPhysics(car: { progressM: number; lateralM: number; alongMps: number; across: boolean; separationM: number }, player: NearCar, others: readonly NearCar[], coasting: boolean): boolean {
   const share = coasting ? 1 : SPARE, gap = car.progressM - player.progressM, near = car.across ? ACROSS : OWN;
+  if(dense==='b'||dense==='d'||dense==='e'||dense==='f'){
+    const buffer=coasting?16:26;
+    if(dense==='f'&&car.across&&Math.abs(car.lateralM-player.lateralM)>15&&car.separationM>65){
+      // A median separates the player, but a wreck or chase can still be on this side.
+      for(const o of others)if(Math.abs(o.lateralM-car.lateralM)<10&&reachable(car.progressM-o.progressM,o.speedMps-car.alongMps,buffer))return true;
+      return false;
+    }
+    if(car.separationM<buffer || reachable(gap,player.speedMps-car.alongMps,buffer))return true;
+    for(const o of others)if(reachable(car.progressM-o.progressM,o.speedMps-car.alongMps,buffer))return true;
+    return false;
+  }
   if (car.separationM < (gap > 0 ? near.aheadM : near.behindM) * share) return true;
   const closing = gap > 0 ? player.speedMps - car.alongMps : car.alongMps - player.speedMps;
   if (closing > 0 && Math.abs(gap) < closing * near.meetS * share) return true;
@@ -255,10 +267,14 @@ export class Coaster {
     const lift = clamp(this.liftLeft, -.5 * dt, .5 * dt);
     this.heightM += lift; this.liftLeft -= lift;
     const old = state.heading, turned = times({ x: 0, y: Math.sin(yaw), z: 0, w: Math.cos(yaw) }, times(this.roadAt(at), this.tilt)), q = turned;
-    state.position = { x: at.x + cos * this.lateralM, y: at.y + levelBeside(this.route, this.progressM, this.lateralM, at.heading, at.width, this.direction) + this.heightM, z: at.z - sin * this.lateralM };
+    const pos=state.position;
+    pos.x=at.x+cos*this.lateralM;
+    pos.y=at.y+levelBeside(this.route,this.progressM,this.lateralM,at.heading,at.width,this.direction)+this.heightM;
+    pos.z=at.z-sin*this.lateralM;
     state.rotation = q; state.heading = Math.atan2(2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y));
     const turn = state.heading - old; state.yawRate += (Math.atan2(Math.sin(turn), Math.cos(turn)) / dt - state.yawRate) * Math.min(1, dt * 4);
-    state.angularVelocity = { x: 0, y: state.yawRate, z: 0 };
+    const omega=state.angularVelocity??={x:0,y:0,z:0};
+    omega.x=0;omega.y=state.yawRate;omega.z=0;
     state.speedMps = v; state.lateralSpeedMps = 0; state.verticalSpeedMps = 0; state.accelerationMps2 = this.accelerationMps2; state.lateralAccelerationMps2 = 0;
     const def = getVehicleDefinition(state.definitionId), spin = v / def.wheelRadiusM;
     // Once a route driver moves the combination, absolute velocities from
@@ -330,4 +346,9 @@ export function bendWindow(route:WorldRoute,direction:1|-1){
  let pair=previews.get(route);
  if(!pair)previews.set(route,pair=[new BendWindow(route,1),new BendWindow(route,-1)]);
  return pair[direction===1?0:1];
+}
+
+// Include 3 m/s² of relative acceleration before the next encounter.
+export function reachable(gap:number,relative:number,buffer=16){
+  return Math.abs(gap)<=buffer+13.5+3*Math.max(0,Math.sign(gap)*relative);
 }

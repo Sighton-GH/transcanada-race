@@ -187,6 +187,14 @@ export interface SupportTruckState {
   wheels?: number[]; yawRad?: number; rolledM?: number;
 }
 export interface VehicleState {
+  crewTime?:number;
+  doorAngle?:number;
+  outside?:boolean;
+  draft?:number;
+  collapse?:import('./crumple').Collapse;
+  loading?: number;
+  rearOpen?: number;
+  carriedBy?: string;
   hitches?:number[];
   /** Relative centre and rotation, world velocities and four spring deflections per trailer. */
   trailerPoses?:number[];
