@@ -14,3 +14,11 @@ export function threatened(x:number,z:number,cars:readonly {x:number;z:number;he
  }
  return false;
 }
+export function doorSwing(t:number,length:number){
+ const end=2*length/1.22+19;
+ const phase=Math.min(t,end+1-t);
+ return Math.max(0,Math.min(1,(phase-.18)*2.2,(2.3-phase)*1.6));
+}
+export function stretcherSlide(t:number,length:number){
+ return Math.max(0,Math.min(1,(t-length/1.22-12)/4));
+}

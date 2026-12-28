@@ -70,8 +70,12 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  const frame=frameOf(meshes.filter(mesh=>mesh.parent===root&&mesh!==built.glass).map(mesh=>{const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,box=mesh.getBoundingInfo().boundingBox;return mesh.position.lengthSquared()?[...box.minimum.add(mesh.position).asArray(),...box.maximum.add(mesh.position).asArray()]:p;}),def);
  const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
  for(const m of meshes)if(/bumper/.test(m.name))apart.add(m);
- const gear=meshes.filter(x=>/^(rescue-door|tilting-bed|wheel-yoke)$/.test(x.name));
- const moving=gear.map(part=>{
+ if(!simple){
+  const cab=def.id.startsWith('aid-')?def.lengthM/2-1.34:def.lengthM*.12;
+  kit.box('exit-door',[.06,.66,1.04],[-def.widthM*.5,def.id.startsWith('aid-')?1.39:.78,cab],paint);
+ }
+ const gear=meshes.filter(x=>/^(exit-door|rescue-door|tilting-bed|wheel-yoke)$/.test(x.name));
+ const moving=(simple?[]:gear).map(part=>{
   apart.add(part);
   const pivot=new TransformNode(part.name,scene);
   pivot.parent=root;pivot.position.copyFrom(part.position);part.position.setAll(0);part.parent=pivot;
@@ -101,7 +105,12 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
 export function poseEquipment(gear:readonly TransformNode[],state:import('../vehicles').VehicleState,def:VehicleDefinition){
    for(const part of gear){
     const t=state.loading??0;
-    if(part.name==='rescue-door'){
+    if(part.name==='exit-door'){
+     const angle=(state.doorAngle??0)*1.12;
+     part.scaling.setAll(angle>.01?1:.00001);
+     part.rotation.y=angle;part.position.x=-def.widthM/2-.52*Math.sin(angle);
+     part.position.z=(def.id.startsWith('aid-')?def.lengthM/2-1.34:def.lengthM*.12)+.52*(1-Math.cos(angle));
+    }else if(part.name==='rescue-door'){
      const side=Math.sign(part.position.x),angle=(state.rearOpen??0)*1.68;
      part.rotation.y=-side*angle;
      part.position.x=side*def.widthM*(2-Math.cos(angle))/4;

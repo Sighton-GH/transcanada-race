@@ -1,3 +1,5 @@
+import {doorSwing,excursion} from './crew-motion';
+import {movement} from '../trials/pack-5';
 import {driverProfile,mergeRoom} from './driver-profile';
 import {roadModelOf,roadModels} from '../render/road-models';
 import {queueLook} from './chain';
@@ -489,6 +491,15 @@ export class WorldActorManager {
     this.looks++;
     for(const actor of [...state.ground]) {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
+      const car=actor.vehicle;
+      if(movement!=='now'&&(actor.crew||actor.incident||actor.post||actor.kind==='police'&&actor.emergencyLights)&&
+        !actor.incident?.clear&&!car.carriedBy&&Math.abs(car.speedMps)<.35&&!actor.boardingS){
+        const length=getVehicleDefinition(car.definitionId).lengthM+2;
+        const t=car.crewTime=(car.crewTime??0)+VEHICLE_FIXED_DT;
+        car.doorAngle=doorSwing(t,length);car.outside=excursion(t,length)>0;
+      }else if(car.crewTime!==undefined){
+        delete car.crewTime;delete car.doorAngle;delete car.outside;
+      }
       if(actor.crew){
         const {time,slot}=actor.crew,age=state.elapsedS-time;
         this.limitToShoulder(actor,context);

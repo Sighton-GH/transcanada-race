@@ -17,9 +17,9 @@ export function approachFoot(current:number,wanted:number,speed:number,dt:number
 }
 import type {WorldActorScene} from '../ai/world-actors';
 import {getVehicleDefinition} from '../vehicles';
-import {excursion,springPose,threatened} from '../ai/crew-motion';
+import {excursion,springPose,threatened,stretcherSlide} from '../ai/crew-motion';
 import {movement} from '../trials/pack-5';
-interface Path { role?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
+interface Path { role?:number; load?:number; hose?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
 const groups=new WeakMap<Scene,Set<Path[]>>();
 function paths(scene:Scene){
  let set=groups.get(scene);if(!set){set=new Set();groups.set(scene,set);}return set;
@@ -175,7 +175,7 @@ export class People {
   };
   if(movement!=='now'&&this.responders)for(const actor of this.responders.values()){
    const v=actor.vehicle,role=actor.crew?.slot??(actor.incident?4:0);
-   if(!actor.crew&&!actor.incident&&!(actor.kind==='police'&&actor.emergencyLights))continue;
+   if(v.crewTime===undefined)continue;
    if(Math.abs(v.speedMps)>.35||v.carriedBy||actor.incident?.clear){this.team.delete(actor);continue}
    if(this.count>900)break;
    const range=Math.hypot(v.position.x-eyeX,v.position.z-eyeZ);
@@ -186,9 +186,10 @@ export class People {
     this.team.set(actor,p);
    }
    const def=getVehicleDefinition(v.definitionId),s=Math.sin(v.heading),c=Math.cos(v.heading);
-   const t=view.timeS-p.since,len=def.lengthM+2,walk=excursion(t,len);
+   const t=v.crewTime,len=def.lengthM+2,walk=excursion(t,len);
    if(walk<=0)continue;
-   const along=def.lengthM*.33-walk*len,side=actor.direction;
+   const along=def.lengthM*.33-walk*len,side=-1;
+   p.load=stretcherSlide(t,len);p.hose=walk*len;
    const x0=v.position.x+s*along,z0=v.position.z+c*along;
    let lateral=side*(def.widthM/2+.77);
    const danger=threatened(x0+c*lateral,z0-s*lateral,view.cars);
@@ -197,7 +198,7 @@ export class People {
    const x=x0+c*lateral,z=z0-s*lateral;
    if(threatened(x,z,view.cars))continue;
    p.wave=Math.sin(5*t);
-   const target=walk===1?1:0;
+   const target=walk===1?(role===1?Math.min(1,(1-p.load)*3):role===4?Math.min(1,p.load*2):1):0;
    p.action=movement==='b'?target:springPose(p.action??0,target,view.dt);
    const face=t>len/1.22+19?1:-1;
    this.figure(x-view.origin.x,v.position.y-def.cogHeightM-view.origin.y,z-view.origin.z,s*face,c*face,p,
@@ -236,15 +237,18 @@ export class People {
     link(.85,.02,i*1.8,.18,i*1.8,.07,0xff2607);
    }
    if(p.role===2){
-    link(.16,.09,-d,.09,.5,.095,0xc24b19);
+    link(.16,.09,-(p.hose??d),.09,.5,.095,0xc24b19);
     link(.16,.09,.5,.85,.43,.09,0xbf7637);
     for(let i=0;i<7;i++)link(.12+.12*Math.sin(i),.86-i*.12,.45+i*.21,.78-i*.12,.66+i*.21,.06+i*.035,0xeaf7ff);
    }
+   if(p.role===3)link(.22,.67,.21,.91,.3,.065,0xb0babc);
    if(p.role===4)link(.21,1.48,.08,1.65,.08,.072,dark);
   }
-  if(p.role===1&&!far){
-   link(.58,.89,-.85,.89,1.05,.64,0xffbe44,.13);
-   for(const end of [-.7,.89])link(.58,.06,end,.87,end,.068,0x9daebb);
+  if(p.role===1&&!far&&(p.load??0)<1){
+   const slide=p.load??0,rail=-.68-slide*.98,base=.86+slide*.3,draw=slide*3;
+   link(rail,base,-.85-draw,base,1.05-draw,.64,0xffbe44,.13);
+   link(rail,base+.1,-.8-draw,base+.1,.99-draw,.6,0xe4eeee,.15);
+   for(const end of [-.7,.89])link(rail,.06+slide,end-draw,base,end-draw,.068,0x9daebb);
   }
   const pram=!work&&!cycle&&scale>.8&&n%9===4,dog=!work&&!cycle&&n%9===2;
   const detail=!far;

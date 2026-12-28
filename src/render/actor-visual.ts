@@ -261,7 +261,7 @@ function rivalSkin(shape:ActorTemplate,id:string):ActorTemplate{
 export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,model=0,id=''):ActorVisual{
  const shape=rivalSkin(template(scene,def,level,isRoadVehicle(def)?model:0),id),root=new TransformNode(def.id+'-rig',scene),nodes:TransformNode[]=[];
  for(const node of shape.nodes){const made=new TransformNode(node.name,scene);made.parent=node.parent?nodes[node.parent-1]!:root;made.position.copyFrom(node.position);nodes.push(made);}
- const gear=nodes.filter(n=>/^(rescue-door|tilting-bed|wheel-yoke)$/.test(n.name));
+ const gear=nodes.filter(n=>/^(exit-door|rescue-door|tilting-bed|wheel-yoke)$/.test(n.name));
  const poseDriver=bindDriver(nodes);
  const coupled=isRig(def.id);
  const wheels=shape.wheelNodes.map(({steer,spin,front,as})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front,...(as===undefined?{}:{as})}));
@@ -344,6 +344,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  return{root,meshes,wheels,skin,
   update(state:VehicleState,brake=false,reducedMotion=false){
    poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
+   if(road)skin.crew(!state.outside);
    if(gear.length)poseEquipment(gear,state,def);
    skin.film(state);const c=state.cosmetics;
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
