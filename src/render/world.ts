@@ -1,4 +1,3 @@
-import {SceneLight as TileLighting} from './look/scene-light';
 import {trials as packSix} from '../trials/pack-6';
 import {damageFacade} from "./car-wall-contact";
 import {weatherConcrete} from './land-concrete';
@@ -306,7 +305,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const selected=selection.update(treeFocus,treeBudget)??(reset?[]:null);
   if(selected===null)return;
   drawnTrees=selected.map(id=>population[id]!);
-  // All of them, or those within the budget: then the last ones rise from the ground a little before the edge, for the choice holds while the car goes 25 m.
+  // All of them, or those within the budget: then the last ones come in a little before the edge, for the choice holds while the car goes 25 m.
   let far=0;const all=drawnTrees.length>=population.length;if(!all)for(const t of drawnTrees)far=Math.max(far,(t.x-focus.x)**2+(t.z-focus.z)**2);far=Math.sqrt(far);
   forest.setPlanted(drawnTrees.map(tree=>tree.drawn).filter((tree):tree is ForestTree=>!!tree),all?0:Math.max(40,far-36));lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   // Cards stand in for the trees beyond the farthest detailed one; where all are drawn, none does: the same tree stood there twice, in two shapes.
@@ -474,10 +473,6 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      installed.push(mesh!)
      if(staged){staged.push(mesh!);mesh!.setEnabled(false);yield;first=scene.meshes.length}
     }
-   }
-   if(kind==='terrain'&&anchor&&packSix.bounce==='a'){
-    const probes=TileLighting.find(scene)?.terrainLight
-    if(probes)reclaim.push(probes.install(surface.positions,surface.indices,anchor))
    }
    if(surface.inland){
     const {positions,indices,flow}=surface.inland,finish=waterSurfaces.clear;

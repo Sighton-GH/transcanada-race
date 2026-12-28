@@ -1,4 +1,3 @@
-import {trials as pack} from '../../trials/pack-6';
 import {Snowbanks} from './snowbanks';
 import {BladeOrder} from './blade-order';
 /**
@@ -30,7 +29,7 @@ export const VERGE_LEVELS:readonly {readonly perM2:number;readonly reachM:number
 /** Rows of points in one stretch of grass (48 m), which is one draw. */
 const CHUNK_ROWS=8;
 /** Blades by level of detail: clumps a square metre by the road, and how far off they stand, metres. */
-export const BLADE_LEVELS:readonly {readonly perM2:number;readonly reachM:number}[]=[{perM2:0,reachM:0},{perM2:0,reachM:0},{perM2:4.5,reachM:20},{perM2:9,reachM:34},{perM2:12,reachM:44},{perM2:15,reachM:58}].map(level=>pack.grass==='b'?{...level,reachM:level.reachM*1.55}:level);
+export const BLADE_LEVELS:readonly {readonly perM2:number;readonly reachM:number}[]=[{perM2:0,reachM:0},{perM2:0,reachM:0},{perM2:4.5,reachM:20},{perM2:9,reachM:34},{perM2:12,reachM:44},{perM2:15,reachM:58}];
 /** Blades in a clump, and how wide a clump is, metres. */
 const CLUMP_BLADES=15,CLUMP_M=.27;
 /** From here on a blade is one triangle instead of three: no bend can be seen in it. */
@@ -126,8 +125,14 @@ function roll(state:Uint32Array):number{
 const SEED=new Uint32Array(1),rand=()=>roll(SEED);
 /** A coordinate of a point inside the four corners a, b, d and e of a piece of verge. */
 const inside=(p:Float32Array,a:number,b:number,d:number,e:number,u:number,v:number)=>(p[a]!*(1-u)+p[b]!*u)*(1-v)+(p[d]!*(1-u)+p[e]!*u)*v;
-export function bladeBudget(moved:number,early:boolean){
- return Math.min(4,Math.max(early?3:1,Math.ceil(moved*VERGE_STRIPS/(BLADE_ROWS*VERGE_ROW_M))))
+/** Stretches of blades to grow in one frame, by how far the camera went since the last. */
+export const bladeBudget=(movedM:number):number=>Math.min(4,Math.max(2,Math.ceil(movedM*VERGE_STRIPS/(BLADE_ROWS*VERGE_ROW_M))));
+/** How far along the way the camera goes stretches are grown early, metres: before they come within reach, never at once inside it. */
+const LEAD_M=30;
+/** Squared distance to the way the camera takes next, `x`,`z` from the camera and `dx`,`dz` its direction (nothing while it stands). */
+export function stripDistance(x:number,z:number,dx:number,dz:number):number{
+ const ahead=Math.min(LEAD_M,Math.max(0,x*dx+z*dz));
+ return (x-dx*ahead)**2+(z-dz*ahead)**2;
 }
 export class Verge {
  readonly banks:Snowbanks;
@@ -141,27 +146,19 @@ export class Verge {
  get count():number{return this.built;}
  /** The land under the grass, whose colour it takes: set by the world. */
  land:LandTint|null=null;private landSeen=-1;
- /** Grass grown before its land was painted, or before the season's paint came, is grown again. */
- private readonly repaint=new WeakSet<Mesh>()
- private invalidate(t:Strips){
-  if(pack.verge==='now'||!VERGE_LEVELS[this.detail]?.reachM){this.clear(t);return}
-  for(const set of [t.chunks,t.blades])for(const [i,m] of set){
-   if(m)this.repaint.add(m)
-   else set.delete(i)
-  }
+ /** Grass to be grown again: before its land was painted, or for another season or level. It stands until what takes its place is there, so no verge is ever bare. */
+ private readonly stale=new WeakSet<Mesh>();
+ private invalidate(t:Strips):void{
+  if(!VERGE_LEVELS[this.detail]!.reachM){this.clear(t);return;}
+  for(const set of [t.chunks,t.blades])for(const [i,m] of set){if(m)this.stale.add(m);else set.delete(i);}
  }
- private replace(set:Map<number,Mesh|null>,i:number,made:Mesh|null){
-  const previous=set.get(i)
-  set.set(i,made)
-  previous?.dispose()
- }
+ private replace(set:Map<number,Mesh|null>,i:number,made:Mesh|null):void{const previous=set.get(i);set.set(i,made);previous?.dispose();}
+ private isStale(set:Map<number,Mesh|null>,i:number):boolean{const m=set.get(i);return !!m&&this.stale.has(m);}
  private followLand():void{
   const {land}=this;if(!land||land.version===this.landSeen)return;this.landSeen=land.version;
   for(const t of this.tiles.values())for(const set of [t.chunks,t.blades])for(const [i,mesh] of set){
    if(!mesh)continue;const {spot,tint}=mesh.metadata as GrownOn,now=land.colourAt(...spot);if(now===tint||now&&tint&&now.every((c,k)=>Math.abs(c-tint[k]!)<.03))continue;
-   if(pack.verge!=='now')this.repaint.add(mesh)
-   else{mesh.dispose();set.delete(i)}
-   this.at=this.bladesAt=null;
+   this.stale.add(mesh);this.at=this.bladesAt=null;
   }
  }
  /** Colour of the grass at a place and how much of it is straw: the season's, and up the slope more and more that of the land it stands on. `out`: 0 at the gravel, 1 at the last point. */
@@ -190,25 +187,15 @@ export class Verge {
   }
  }
  setLook(look:SceneryLook):void{if(look===this.look)return;this.look=look;for(const t of this.tiles.values())this.invalidate(t);this.at=this.bladesAt=null;}
- /** Populate closest strips while the renderer is still behind its loading
-  * screen. The normal per-frame budgets resume for the outer margin. */
- prime(x:number,z:number){
-  if(!BLADE_LEVELS[this.detail]?.reachM)return
-  for(let i=0;i<8;i++){
-   this.update(x,z)
-   if(this.at&&this.bladesAt)break
-  }
- }
+ /** Grows all that is within reach at once, for the loading screen: the first picture has its grass. */
+ prime(x:number,z:number):void{for(let i=0;i<160&&!(this.at&&(this.bladesAt||!BLADE_LEVELS[this.detail]!.reachM));i++)this.update(x,z);}
  /** Grows what came near and drops what fell behind; at most a few stretches a frame. `x`,`z`: the camera in the route's frame. */
  update(x:number,z:number):void{
   if(this.snowDepth>.15||this.banks.mesh.isEnabled())this.banks.update(this.tiles.values(),x,z,this.snowDepth,this.detail);
   const {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;
-  if(pack.grass==='d'&&this.lastEye){
-   const dx=x-this.lastEye.x,dz=z-this.lastEye.z,moved=Math.hypot(dx,dz)
-   if(moved>.05){
-    const k=moved>45?0:Math.min(1,moved*.45)
-    this.leadX=k*dx/moved;this.leadZ=k*dz/moved
-   }
+  if(this.lastEye){
+   const dx=x-this.lastEye.x,dz=z-this.lastEye.z,moved=Math.hypot(dx,dz);
+   if(moved>.05){const k=moved>45?0:Math.min(1,moved*.45)/moved;this.leadX=k*dx;this.leadZ=k*dz;}
   }
   this.followLand();this.updateBlades(x,z);
   if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
@@ -218,8 +205,7 @@ export class Verge {
    const n=t.centres.length/2;
    for(let i=0;i<n;i++){
     const dx=t.centres[i*2]!-x,dz=t.centres[i*2+1]!-z,d=dx*dx+dz*dz,have=t.chunks.has(i);
-    const score=pack.grass==='d'?stripDistance(dx,dz,this.leadX,this.leadZ):d;
-    if(score<near&&(!have||this.repaint.has(t.chunks.get(i)!)))missing.push({t,i,d});
+    if((!have||this.isStale(t.chunks,i))&&stripDistance(dx,dz,this.leadX,this.leadZ)<near)missing.push({t,i,d});
     else if(d>far&&have){t.chunks.get(i)?.dispose();t.chunks.delete(i);}
    }
   }
@@ -227,6 +213,7 @@ export class Verge {
   const grown=missing.sort((a,b)=>a.d-b.d).splice(0,3);for(const {t,i} of grown)this.replace(t.chunks,i,this.grow(t,i));
   if(!missing.length)this.at={x,z};else this.at=null;
  }
+ /** The way the camera goes, as long as it goes fast enough: up to 1. */
  private leadX=0;private leadZ=0;
  private lastEye:{x:number;z:number}|null=null;
  private updateBlades(x:number,z:number):void{
@@ -239,18 +226,16 @@ export class Verge {
     const dx=centres[i*2]!-x,dz=centres[i*2+1]!-z,d=dx*dx+dz*dz;
     if(Number.isNaN(d))continue;
     const stood=t.blades.get(i);
-    if(stood===undefined||stood&&this.repaint.has(stood)&&d<(reachM+17)**2){
-     const score=pack.grass==='d'?stripDistance(dx,dz,this.leadX*.5,this.leadZ*.5):d
-     if(score<(reachM+17)**2)missing.push({t,i,s:Math.floor(i/n),c:i%n,d});
+    if(stood===undefined||this.isStale(t.blades,i)&&d<(reachM+17)**2){
+     if(stripDistance(dx,dz,this.leadX*.5,this.leadZ*.5)<(reachM+17)**2)missing.push({t,i,s:Math.floor(i/n),c:i%n,d});
     }else if(d>(reachM+34)**2){stood?.dispose();t.blades.delete(i);}
     else if(stood)this.thinBlades(stood,x,z,reachM);
    }
   }
   // A 12 m advance can expose three more strips. Limit catch-up after teleports.
   const moved=this.lastEye?Math.hypot(x-this.lastEye.x,z-this.lastEye.z):0;
-  if(this.lastEye){this.lastEye.x=x;this.lastEye.z=z}
-  else this.lastEye={x,z};
-  const budget=bladeBudget(moved,pack.grass==='d'||pack.verge==='b');
+  if(this.lastEye){this.lastEye.x=x;this.lastEye.z=z;}else this.lastEye={x,z};
+  const budget=bladeBudget(moved);
   missing.sort((a,b)=>a.d-b.d);
   for(let i=0;i<Math.min(missing.length,budget);i++){
    const first=missing[i]!,made=this.growBlades(first.t,first.s,first.c*BLADE_ROWS);
@@ -349,8 +334,3 @@ export class Verge {
  dispose():void{this.banks.mesh.dispose();for(const id of [...this.tiles.keys()])this.removeTile(id);for(const t of this.sheets)t.dispose();this.material.dispose();this.bladeMaterial.dispose();}
 }
 
-/** Squared distance to the next 30 m of travel. Never delay a nearby strip. */
-export function stripDistance(x:number,z:number,dx:number,dz:number){
- const ahead=Math.min(30,Math.max(0,x*dx+z*dz))
- return (x-dx*ahead)**2+(z-dz*ahead)**2
-}

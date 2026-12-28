@@ -4,9 +4,8 @@ import {deckHeight} from './look/cloud-field';
 import {crossSection as roadEdges,UNDIVIDED_SHOULDER_M} from '../world/carriageway';
 import {Showroom} from './showroom';
 import {photoOptions,garageCamera,finishPhoto,clearArrival} from '../ui/photo-options';
-import {IdleMaterials} from './idle-materials';
 import {trials as pack} from '../trials/pack-6';
-import {GroundReturn,ValleyProbes,dawnMist} from './look/daylight';
+import {GroundReturn,dawnMist} from './look/daylight';
 import {SeatMotion} from "../vehicles/handling";
 import {winches} from "./car-winch";
 import {previewDamage} from "../vehicles/garage-damage";
@@ -157,7 +156,6 @@ export class GameRenderer {
  private crashEffects:CrashEffects|null=null;private crashView:CrashView|null=null;
  private readonly preparationAbort=new AbortController();
  private mirrors:CockpitMirrors|null=null;
- private idleMaterials=new IdleMaterials();
  private warmupTask:Promise<void>|null=null;private warming=false;private profiling=false;private resizePending=false;private traceHead=0;private drawTrace:{mode:CameraMode;cpuMs:number;atMs:number}[]=[];
  /** Phones and tablets: fewer pixels and a lighter Auto start (quality.ts). */
  private readonly mobile=isMobileDevice();private readonly maxPixelRatio=this.mobile?MOBILE_PIXEL_RATIO:MAX_PIXEL_RATIO;
@@ -345,10 +343,7 @@ export class GameRenderer {
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
-   if(pack.verge==='b'&&forest){
-    const p=this.player.root.position
-    forest.verge.prime(p.x+this.origin.x,p.z+this.origin.z)
-   }
+   if(forest){const p=this.player.root.position;forest.verge.prime(p.x+this.origin.x,p.z+this.origin.z);}
    // Both the driver and the mirrors need these layouts. A mirror clips
    // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
@@ -364,12 +359,8 @@ export class GameRenderer {
    if(this.api==='WebGPU')wideCard=forest?.rehearseCard?.(true);
    this.drawFrame();startupMark?.('warmup:first-draw');
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
-   // Start asset preparation while the driver finishes the first view. Keep
-   // the same readiness gates, including the final frame and GPU fence.
-   const early=pack.prepare==='a'?this.prewarmActors():undefined;
-   const ready=this.scene.whenReadyAsync(true).then(()=>{assertLive();startupMark?.('warmup:scene-ready')});
-   try{if(early)await Promise.all([ready,early]);else await ready;}finally{stopObserving();}
-   assertLive();if(!early)await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
+   try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
+   assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
    if(this.mode!=='menu'&&this.player.mirrorSurfaces?.length){
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
     const profile=this.activeProfile();
@@ -544,14 +535,8 @@ export class GameRenderer {
    a.update({sun:this.lightSun,overcast,fog:w.fog,rain:w.kind==='rain'?w.intensity:0,timeS:campaign.elapsedS,season:look,focus:{x:state.position.x,z:state.position.z},snow:this.whiteness,fallen:this.world.snow.amount});
    const top=Math.max(...a.sunLight,1e-5);this.sun.intensity=top*Math.PI;this.sun.diffuse.set(a.sunLight[0]/top,a.sunLight[1]/top,a.sunLight[2]/top);this.sun.specular.copyFrom(this.sun.diffuse);
    const light=this.light;light.sunward.x=this.sunward.x;light.sunward.y=this.sunward.y;light.sunward.z=this.sunward.z;light.sun=a.sunLight;light.sky=a.skyLight;light.ground=a.groundLight;light.haze=a.haze;light.glare=a.glare;
-   light.hazePerM=a.air.hazePerM;light.fogPerM=a.air.fogPerM;if(pack.light!=='now'){
-    light.fogPerM+=dawnMist(this.lightSun.y,roadHere.height);
-    if(look==='summer')light.hazePerM+=.000048*(1-w.wetness);
-
-    if(pack.light==='a'||pack.light==='d')light.fogPerM+=.00023*(1-this.probes.sample(roadHere.lat,roadHere.lon,this.heightProbe));
-   }
-   if(pack.light==='b'&&!light.canopy)light.ground=this.groundReturn.update(state.position,roadHere.lat,roadHere.lon,this.world.land,this.heightProbe,this.sunward,a.skyLight,a.sunLight,a.groundLight,Math.max(0,campaign.elapsedS-this.lastExposureS))
-   if(light.canopy)light.windowAt(state.position.x,state.position.z,this.origin.x,this.origin.z,this.world.land);
+   light.hazePerM=a.air.hazePerM;light.fogPerM=a.air.fogPerM;light.fogPerM+=dawnMist(this.lightSun.y,roadHere.height);if(look==='summer')light.hazePerM+=.000048*(1-w.wetness);
+   light.ground=this.groundReturn.update(state.position,roadHere.lat,roadHere.lon,this.world.land,this.heightProbe,this.sunward,a.skyLight,a.sunLight,a.groundLight,Math.max(0,campaign.elapsedS-this.lastExposureS));
    light.seaY=pos.y-40;{const drift=(v:number)=>((v%4096)+4096)%4096;light.cloudShade=pack.clouds!=='now'?a.cloudShade*(this.activeProfile().detail>=2?1.26:.82):this.activeProfile().detail>=2?a.cloudShade:0;light.cloudX=drift(this.origin.x+campaign.elapsedS*9);light.cloudZ=drift(this.origin.z+campaign.elapsedS*3.5);}if(pack.clouds==='d'){
     const h=deckHeight(overcast,look==='winter'||look==='christmas')/Math.max(.075,this.lightSun.y)
     light.cloudX+=h*this.lightSun.x;light.cloudZ+=h*this.lightSun.z
@@ -662,7 +647,6 @@ export class GameRenderer {
  private gravelWake=false;
  private arrivalPending=false
  private arrived=false
- private probes=new ValleyProbes();
  private readonly groundReturn=new GroundReturn()
  private heightProbe=(lat:number,lon:number)=>this.atmosphere.landHeight(lat,lon);
  private tailShare(){const picture=this.scene.imageProcessingConfiguration;return tailShare(picture.exposure,picture.applyByPostProcess);}
@@ -697,7 +681,7 @@ export class GameRenderer {
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
  render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
   if(this.showroom)this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
-  if(pack.prepare!=='now'&&this.settings.quality==='Auto')this.idleMaterials.step(this.scene,frameMs,1000/wantedFps,this.autoTier,pack.prepare==='b'?this.roadScenes:undefined);this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
+  this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
   if(this.showroom&&this.arrivalPending){
    const photo=finishPhoto(this.canvas),shot=document.getElementById('arrival-frame')
    if(shot instanceof HTMLCanvasElement)shot.getContext('2d')?.drawImage(photo,0,0,shot.width,shot.height)
@@ -712,6 +696,6 @@ export class GameRenderer {
  frameSubmissionDiagnostics(){return {frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
  /** Collision bodies within drawing range of the player that have no visible car (should be 0). */
  undrawnBodies(){if(this.replayFrame)return 0;const p=this.player.root.position;let missing=0;for(const [id,state]of this.physicalStates){const dx=state.position.x-this.origin.x-p.x,dz=state.position.z-this.origin.z-p.z;if(Math.hypot(dx,dz)<=RIVAL_DRAW_RANGE_M-5&&!this.npc.get(id)?.root.isEnabled())missing++;}return missing;}
- diagnostics(){return {idleWarmup:this.idleMaterials.stats,cascadeWork:shadowWork(this.shadow),api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
+ diagnostics(){return {cascadeWork:shadowWork(this.shadow),api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
  dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.stopLook();this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.windscreen?.dispose();this.post.dispose();this.waterPicture?.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
 }

@@ -1,5 +1,3 @@
-import {PlaceSound} from './place';
-import {trials as pack} from '../trials/pack-6';
 import type {Surroundings} from './surroundings';
 import {axleDelay,rolling,scrub,type RoadSound} from './road';
 import type { Settings } from '../app/settings';
@@ -107,10 +105,8 @@ export class GameAudio {
     this.noise('joint','lowpass',310,this.engineCabin,1.3);
     this.noise('impact','lowpass',900,this.buses.vehicles!);
   }
-  private place?:PlaceSound;
   private buildEnvironment(c:AudioContext):void{
     this.environmentCabin=this.filter('lowpass',16000,.5,this.buses.environment!);
-    if(pack.place!=='now')this.place=new PlaceSound(c,this.environmentCabin,pack.place==='b');
     // Only the driving buses excite the shared space. The return follows
     // their user gains, and the master still controls the whole result.
     this.room=this.node(c.createDelay(.24));this.room.delayTime.value=.045;
@@ -283,17 +279,13 @@ export class GameAudio {
     this.scheduleMusic(frame,time);
   }
   private surroundings(f:AudioFrame,time:number,inside:number,cut:boolean){
-    this.place?.update(f,time,this.settings.reducedAudio,cut);
     const hall=f.tunnel?Math.min(1,(f.tunnelLengthM??120)/250):0;
     const width=Math.max(4,Math.min(24,f.tunnelWidthM??10));
     const share=f.gallery?.54:1;
-    const delay=f.tunnel?(width*1.65+hall*16)/343:this.place&&f.wall?.205:f.underpass?.056:.039;
+    const delay=f.tunnel?(width*1.65+hall*16)/343:.039;
     this.room.delayTime.setTargetAtTime(delay,time,.12);
-    this.bounce.gain.setTargetAtTime(f.tunnel?(.19+.34*hall)*share:this.place&&f.wall?.21:f.underpass?.15:0,time,.085);
-    this.wet.gain.setTargetAtTime(f.tunnel?(.25+.18*hall)*share:f.wall?.105:f.underpass?.19:0,time,.065);
-    // The trial has its own long stream and habitat calls. Keep the existing
-    // driving buses and their acoustic return, without doubling the beds.
-    if(this.place)return;
+    this.bounce.gain.setTargetAtTime(f.tunnel?(.19+.34*hall)*share:0,time,.085);
+    this.wet.gain.setTargetAtTime(f.tunnel?(.25+.18*hall)*share:f.wall?.105:0,time,.065);
     const outside=f.tunnel?0:inside;
     this.gain('river',.022*(f.river??0)*outside,.18);
     this.gain('town',.018*(f.town??0)*outside,.28);
@@ -387,7 +379,7 @@ export class GameAudio {
     for(const parameter of [...Object.values(this.voices).map(voice=>voice.gain.gain),...this.envelopes]){parameter.cancelScheduledValues(time);parameter.setValueAtTime(0,time);}
     this.engineMixGain.gain.cancelScheduledValues(time);this.engineMixGain.gain.setValueAtTime(1,time);this.intakeDepth.gain.cancelScheduledValues(time);this.intakeDepth.gain.setValueAtTime(0,time);
     for(const g of [this.bounce,this.wet]){g.gain.cancelScheduledValues(time);g.gain.setValueAtTime(0,time);}
-    this.place?.silence(time);this.spatial?.silence();if(this.context.state!=='closed'&&this.context.state!=='suspended')await this.context.suspend();
+    this.spatial?.silence();if(this.context.state!=='closed'&&this.context.state!=='suspended')await this.context.suspend();
   }
   /** A real post-mix stream for browser waveform evidence; creating it never starts sound. */
   captureStream():MediaStream|null{
@@ -396,7 +388,7 @@ export class GameAudio {
   get nodeCount():number{return this.nodes.size+(this.spatial?.nodeCount??0);}
   diagnostics(){return{nodes:this.nodeCount,spatialIds:this.spatial?.assignedIds??[],state:this.context?.state??'locked',running:this.running,muted:this.settings.muted,musicLevel:this.musicLevel};}
   private releaseNodes():void{
-    this.place?.dispose();this.place=undefined;this.spatial?.dispose();this.spatial=null;
+    this.spatial?.dispose();this.spatial=null;
     for(const source of this.sources){try{source.stop();}catch{/* already stopped */}}
     for(const node of this.nodes)node.disconnect();this.nodes.clear();this.sources.clear();this.voices={};this.buses={};this.noiseBuffer=null;this.music=null;this.envelopes.length=0;this.waves.clear();this.waveKey='';
     for(const track of this.recordDestination?.stream.getTracks()??[])track.stop();this.recordDestination=null;

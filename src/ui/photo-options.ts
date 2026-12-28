@@ -18,7 +18,7 @@ export function photoControls(parent:HTMLElement,signal:AbortSignal){
    value.value=photoValue(key,input.valueAsNumber)
    input.setAttribute('aria-valuetext',value.value)
   }
-  input.id='photo-'+key;label.htmlFor=input.id;value.htmlFor.add(input.id)
+  input.id='photo-'+key;label.htmlFor=input.id;value.setAttribute('for',input.id)
   input.defaultValue=String(defaults[key]);fields.push(input)
   input.addEventListener('input',refresh,{signal});refresh()
   label.append(value,input);parent.append(label)
