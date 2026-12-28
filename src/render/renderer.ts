@@ -124,9 +124,6 @@ export class GameRenderer {
  /** Sun, sky, haze and lamps, shared by every material (look/scene-light.ts). */readonly light:SceneLight;private readonly eye=new EyeAdaptation();private lastExposureS=0;
  /** The hill between the car and a low sun, and how far the light gets past it now (look/valley-shade.ts). */private hill:ReturnType<typeof hillTowards>=null;private valley:SunReach=[...OPEN_SUN];
  /** Lamps of cars, streets and tunnels (look/night-lights.ts, look/tunnels.ts), and the tunnel the car is in or near. */private readonly nightLights:NightLights;private readonly tunnels:Tunnels;private bores:readonly TunnelPiece[]=[];private brightness={headlights:0,street:0};/** How open to the sky the car is. */private shelter=1;/** Height (sine) of the sun, or of the moon once it is down. */private lightHeight=.5;/** Light on open ground now. */private daylight=3;private windscreen?:WindscreenRain;/** Share of the ground about the car that is under snow, which throws the light back. */private whiteness=0;private playerForward:readonly [number,number,number]=[0,0,1];private readonly sprayers:{player:boolean;halfTrack:number;x:number;y:number;z:number;fx:number;fy:number;fz:number;speed:number}[]=[];
- private readonly weatherView=new Vector3()
- private readonly weatherForward=Vector3.Forward()
- private readonly weatherFrame={origin:new Vector3(),velocity:new Vector3(),ground:new Vector3(),groundUp:new Vector3(),light:[0,0,0] as [number,number,number],wetness:0,spray:this.sprayers,view:undefined as Vector3|undefined}
 
  readonly engine:AbstractEngine;readonly api:string;readonly fallbackReason:string;
  player:CarVisual;private shadow:ShadowGenerator|null=null;private sun:DirectionalLight;private hemi:HemisphericLight;/** Local east-up-north at the player in the route frame (src/world/race-vertical.ts), and its up axis; unset until setVertical (the frame's own axes). */private vertical?:Quaternion;private up?:Vector3;
@@ -331,7 +328,7 @@ export class GameRenderer {
   this.orbit.lowerRadiusLimit=mode==='watch'?WATCH_CAMERA.lowerRadiusLimitM:2.8;this.fitZoom(mode,0);
   if(mode!=='chase'||this.mode!=='chase')this.chase.reset();
   this.camera.minZ=mode==='cockpit'?NEAR_M.cockpit:NEAR_M.drive;this.orbit.minZ=mode==='menu'||mode==='photo'?NEAR_M.showroom:NEAR_M.orbit;
-  this.post?.resetHistory();this.look.reset();this.mode=mode;this.applyFov();this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
+  this.look.reset();this.mode=mode;this.applyFov();this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
  }
  /** Watch mode's orbit angle and pan relative to the car (diagnostics), or null outside watch mode. */
  get watchView(){return this.mode==='watch'?this.watchRig.offsets:null;}
@@ -480,7 +477,7 @@ export class GameRenderer {
  get crashParticles(){return this.crashEffects?.counts??{spark:0,debris:0,smoke:0};}
  /** The route frame's axes turn away from the local east-up-north far from its origin (src/world/race-vertical.ts): the cameras, sky, clouds, sun and sky light follow the local axes at the player. `rotation` turns the local axes onto the frame's. */
  setVertical(rotation:{x:number;y:number;z:number;w:number}){if(![rotation.x,rotation.y,rotation.z,rotation.w].every(Number.isFinite))throw new Error('Invalid vertical');this.vertical=new Quaternion(rotation.x,rotation.y,rotation.z,rotation.w).normalize();this.up=Vector3.Up().applyRotationQuaternion(this.vertical);this.camera.upVector.copyFrom(this.up);this.orbit.upVector=this.up.clone();this.hemi.direction.copyFrom(this.up);this.atmosphere.setOrientation(this.vertical);this.lastLightTime=-Infinity;}
- setOrigin(origin:{x:number;y:number;z:number}){this.post.resetHistory();const delta=new Vector3(origin.x,origin.y,origin.z).subtract(this.origin);this.crashEffects?.shift(delta);this.origin.set(origin.x,origin.y,origin.z);this.world.root.position.copyFrom(this.origin.negate());this.world.originMoved();this.camera.position.subtractInPlace(delta);this.orbit.target.subtractInPlace(delta);this.watchRig.shift(delta);this.chase.shift(delta);
+ setOrigin(origin:{x:number;y:number;z:number}){const delta=new Vector3(origin.x,origin.y,origin.z).subtract(this.origin);this.crashEffects?.shift(delta);this.origin.set(origin.x,origin.y,origin.z);this.world.root.position.copyFrom(this.origin.negate());this.world.originMoved();this.camera.position.subtractInPlace(delta);this.orbit.target.subtractInPlace(delta);this.watchRig.shift(delta);this.chase.shift(delta);
   // The sun's shadow frustum is placed beside the car about once a second; after a shift it must move with it at once.
   this.lastLightTime=-Infinity;}
  update(state:VehicleState,campaign:CampaignState,dt:number,rotation?:{x:number;y:number;z:number;w:number}){
@@ -517,9 +514,6 @@ export class GameRenderer {
   const from=this.camera.position.clone();this.camera.position.subtractInPlace(centre).applyRotationQuaternionInPlace(turn).addInPlace(centre);this.chaseOffset.addInPlace(this.camera.position).subtractInPlace(from);
   target.subtractInPlace(centre).applyRotationQuaternionInPlace(turn).addInPlace(centre);
  }
- private readonly liveScratch=new Set<string>()
- private readonly turnsScratch=new Map<string,'none'|'left'|'right'>()
- private readonly airScratch=new Set<string>()
  private applyVisualUpdates(restoredActorBudget?:RestoredVisualBudget){
   if(!this.pendingVisualUpdate||this.disposed)return;
   const {state,campaign}=this.pendingVisualUpdate;this.pendingVisualUpdate=null;
@@ -561,12 +555,11 @@ export class GameRenderer {
   // A low sun grazes the ground, where a shadow map's own steps would show as dots.
   if(this.shadow)this.shadow.normalBias=.02+.09*Math.max(0,1-Math.max(0,this.lightHeight)/.7);
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);
-    const live=this.liveScratch;live.clear();
+    const live=new Set<string>();
   const present=this.replayFrame?null:this.presenter;
   this.strip?.(this.replayFrame?undefined:campaign.worldActors?.strip,this.origin);
   this.winch?.(this.replayFrame?undefined:this.worldActors,this.origin);
-  /** Which way each ordinary driver signals; a recording does not hold it. */const turns=this.turnsScratch;
-  turns.clear();if(!this.replayFrame)for(const agent of campaign.traffic.agents)turns.set(agent.id,agent.indicator);
+  /** Which way each ordinary driver signals; a recording does not hold it. */const turns=new Map(this.replayFrame?[]:campaign.traffic.agents.map(agent=>[agent.id,agent.indicator] as const));
   const draw=(id:string,carId:string,position:{x:number;y:number;z:number},heading:number,vehicle?:VehicleState,fromSave=false)=>{live.add(id);if(present&&vehicle&&!fromSave){vehicle=present.present(id,vehicle);position=vehicle.position;heading=vehicle.heading;}if(fromSave){this.preparedActorRunId=campaign.runId;this.preparedActorIds.add(id);}else this.preparedActorIds.delete(id);let visual=this.npc.get(id);if(visual&&visual.root.name!==carId+'-rig'){this.dropNpc(id,visual);visual=undefined;}if(!visual){const definition=getVehicleDefinition(carId);visual=createActorVisual(this.scene,definition,this.carDetail,roadModelOf(definition,id,campaign.season),id);this.npc.set(id,visual);this.npcDetail.set(id,new ActorDetail(visual.meshes,definition.bodyStyle&&definition.bodyStyle!=='hypercar'?null:new DistantCar(visual.root,visual.meshes,visual.skin),visual.skin,this.carReach));}visual.root.setEnabled(true);const q=vehicle?.rotation;
    visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5,this.settings.reducedMotion);visual.setWeather?.(carWeather);if(vehicle)visual.setLights?.({...lightsOf(vehicle,beam,this.seaTime,turns.get(id)),tail});this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
   if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
@@ -575,7 +568,7 @@ export class GameRenderer {
    for(const actor of this.worldActors.ground.values()){const v=actor.vehicle,rig=draw(actor.id,v.definitionId,v.position,v.heading,v);if(actor.kind==='police')this.roadScenes.speedObserver(actor.id,rig.root,actor.boardingS??0,v.definitionId);if(actor.incident||actor.crew){const flash=this.seaTime%.9<.45;rig.setLights?.({beam,tail,left:flash,right:flash});}rig.setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}
    if(restoredActorBudget)for(const actor of campaign.worldActors?.ground??[]){const v=actor.vehicle;if(!live.has(actor.id)&&eligible?.has(actor.id))draw(actor.id,v.definitionId,v.position,v.heading,v,true).setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}
   }
-  const flying=this.replayFrame?(this.replayFrame.aircraft??[]):this.worldActors.helicopter?[this.worldActors.helicopter]:[],airIds=this.airScratch;airIds.clear();
+  const flying=this.replayFrame?(this.replayFrame.aircraft??[]):this.worldActors.helicopter?[this.worldActors.helicopter]:[],airIds=new Set<string>();
   this.aircraftLight.intensity=0;
   for(const flight of flying){airIds.add(flight.id);let visual=this.aircraft.get(flight.id);if(!visual){visual=new HelicopterVisual(this.scene,this.aircraftLight);this.aircraft.set(flight.id,visual);for(const mesh of visual.meshes)this.shadow?.addShadowCaster(mesh);}const shown=present?.presentPose('air:'+flight.id);visual.update(shown?{...flight,position:{x:shown.x,y:shown.y,z:shown.z},heading:shown.heading}:flight,this.origin,state.position,1-daylight(this.lightSun.y));}
   for(const [id,visual]of this.aircraft)if(!airIds.has(id)){visual.dispose();this.aircraft.delete(id);}
@@ -587,39 +580,27 @@ export class GameRenderer {
   {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   const sheltered=roadHere.structure==='tunnel';
   this.lightLamps(state,profile.detail,!sheltered&&weather.kind!=='snow'&&weather.wetness>.25);
-  {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,a=this.atmosphere,frame=this.weatherFrame,camera=this.scene.activeCamera
-   frame.origin.set(this.origin.x,this.origin.y,this.origin.z)
-   frame.velocity.set(f[0]*v,f[1]*v,f[2]*v)
-   frame.ground.set(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low)
-   frame.groundUp.set(up.x,up.y,up.z)
-   for(let k=0;k<3;k++)frame.light[k]=a.haze[k]!*.75+a.skyLight[k]!*.3
-   frame.wetness=sheltered?0:this.inWater?1:weather.wetness
-   frame.view=undefined
-   if(camera&&this.sprayers.length){camera.getDirectionToRef(this.weatherForward,this.weatherView);frame.view=this.weatherView}
+  {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,a=this.atmosphere,near=(k:number)=>a.haze[k]!*.75+a.skyLight[k]!*.3,camera=this.scene.activeCamera
+   const light:[number,number,number]=[near(0),near(1),near(2)];
+   // Which way the camera looks only matters to the spray behind cars.
+   const view=camera&&this.sprayers.length?camera.getDirection(Vector3.Forward()):undefined;
+   const frame={origin:this.origin,velocity:new Vector3(f[0]*v,f[1]*v,f[2]*v),ground:new Vector3(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low),groundUp:up,light,wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.sprayers,view};
    this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,frame);
-   this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,frame.light,this.mode==='cockpit'&&profile.detail>=2?state.film?.dirt:0);}
+   this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,light,this.mode==='cockpit'&&profile.detail>=2?state.film?.dirt:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}
- }
- private readonly sceneCars:SceneCar[]=[]
- private readonly sceneSlots:SceneCar[]=[]
- private addSceneCar(x:number,y:number,z:number,heading:number,speedMps:number,halfLengthM:number,halfWidthM:number){
-  const slot=this.sceneSlots[this.sceneCars.length]??={x,y,z,heading,speedMps,halfLengthM,halfWidthM}
-  slot.x=x;slot.y=y;slot.z=z;slot.heading=heading;slot.speedMps=speedMps
-  slot.halfLengthM=halfLengthM;slot.halfWidthM=halfWidthM
-  this.sceneCars.push(slot)
  }
  private drawRoadScenes(state:VehicleState,campaign:CampaignState){
   const camera=this.scene.activeCamera?.position??this.player.root.position,timeS=this.seaTime,dt=timeS-this.lastSceneTime;this.lastSceneTime=timeS;if(dt<0||dt>2)this.roadScenes.standUp();
-  const cars:SceneCar[]=this.sceneCars;cars.length=0;const add=(id:string,x:number,y:number,z:number,heading:number,speedMps:number)=>{const def=getVehicleDefinition(id);this.addSceneCar(x,y,z,heading,speedMps,def.lengthM/2,def.widthM/2);};
+  const cars:SceneCar[]=[],add=(id:string,x:number,y:number,z:number,heading:number,speedMps:number)=>{const def=getVehicleDefinition(id);cars.push({x,y,z,heading,speedMps,halfLengthM:def.lengthM/2,halfWidthM:def.widthM/2});};
   add(state.definitionId,state.position.x,state.position.y,state.position.z,state.heading,state.speedMps);
   if(this.replayFrame){for(const v of this.replayFrame.vehicles)if(v.id!=='player')add(v.carId,v.x,v.y,v.z,v.heading,v.speedMps);}else for(const v of this.physicalStates.values())add(v.definitionId,v.position.x,v.position.y,v.position.z,v.heading,v.speedMps);
   const physicalCount=cars.length;
   const truck=state.service.truck;
-  if(truck)this.addSceneCar(truck.x,truck.y,truck.z,truck.heading,truck.speedMps,7,1.6);
+  if(truck)cars.push({x:truck.x,y:truck.y,z:truck.z,heading:truck.heading,speedMps:truck.speedMps,halfLengthM:7,halfWidthM:1.6});
   if(!this.replayFrame)for(const [id,visual] of this.npc){
    if(this.physicalStates.has(id)||!visual.root.isEnabled())continue;
    const p=visual.root.position;
-   this.addSceneCar(p.x+this.origin.x,p.y+this.origin.y,p.z+this.origin.z,0,0,12,2);
+   cars.push({x:p.x+this.origin.x,y:p.y+this.origin.y,z:p.z+this.origin.z,heading:0,speedMps:0,halfLengthM:12,halfWidthM:2});
   }
   const season=sceneryLook(campaign),sky=drawnWeather(campaign);
   this.people?.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');

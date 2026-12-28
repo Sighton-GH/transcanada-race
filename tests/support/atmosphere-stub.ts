@@ -10,7 +10,7 @@ export function atmosphereStub() {
     eye: { step: vi.fn((wanted: number) => wanted) }, lastExposureS: 0,
     tunnels: { near: () => [] }, nightLights: { update: vi.fn(() => []) }, bores: [], brightness: { headlights: 0, street: 0 }, shelter: 1, whiteness: 0, playerForward: [0, 0, 1], sprayers: [],
     waterPicture: { rehearsing: false, dispose: vi.fn(), setQuality: vi.fn() },
-    post: { setLight: vi.fn(), setLevel: vi.fn(), dispose: vi.fn(), enabled: false },
+    post: { setLight: vi.fn(), setLevel: vi.fn(), beginFrame: vi.fn(), resetHistory: vi.fn(), dispose: vi.fn(), enabled: false },
     lightSun: { x: 0.4, y: 0.6, z: 0.2 }, lightHeight: 0.6, daylight: 3, hill: null, valley: [0, 0, 0, 1],
     sun: { direction: Vector3.Zero(), position: Vector3.Zero(), intensity: 0, diffuse: new Color3(1, 1, 1), specular: new Color3(1, 1, 1) },
     hemi: { intensity: 0, diffuse: new Color3(1, 1, 1), groundColor: new Color3(0, 0, 0) },
