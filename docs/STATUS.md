@@ -8,6 +8,8 @@
 - **Windows smaller than about two pixels** are taken in blocks of 1, 2, 4 … of about a pixel, each lit or dark by its first window, with the light such a
   block gives on average. Single lights with dark ones between stay, they keep their place as the wall comes nearer, and they don't change with each
   part of a pixel the picture moves. Buildings by the road had that flicker too.
+- **The glow of a town on the night sky** went off within a second where the street lights stop, at km 26.4 for one. It follows them over some 14 s now
+  (`SceneLight.setLamps`).
 - Tested by running the shader's own text (`tests/support/run-shader.ts`), and drawn at km 26 to 27 at night, on a drive and in rain.
 
 ## Land between sections, side roads, ramps and rivers: what stayed of the pack 7 trials (G02, G03, G16, G29)

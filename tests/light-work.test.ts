@@ -120,3 +120,15 @@ it('scatters the incident lamp colour only within its beam and reach (G15)', () 
   light.setLamps([]);
   expect(sample(4)).toEqual([0, 0, 0]);
 });
+
+it('keeps the glow of a town on the night sky through a gap in its street lights, and lets it go slowly', () => {
+  const engine = new NullEngine(), scene = new Scene(engine), light = SceneLight.of(scene);
+  const street = Array.from({ length: 9 }, (_, i) => ({ kind: 'spot' as const, x: i * 30, y: 9, z: 6, dx: 0, dy: -1, dz: 0, range: 30, colour: [1, .8, .5] as [number, number, number] }));
+  light.setLamps(street); expect(light.townGlow).toBe(1);
+  // Half a kilometre without a lamp at 100 km/h, a sixtieth of a second at a time.
+  let before = 1, most = 0; for (let i = 0; i < 18 * 60; i++) { light.setLamps([], 1 / 60); most = Math.max(most, before - light.townGlow); before = light.townGlow; if (i === 119) expect(before).toBeGreaterThan(.8); }
+  expect(most).toBeLessThan(.002); expect(before).toBeLessThan(.4);
+  light.setLamps(street, 0); expect(light.townGlow).toBe(before);
+  light.setLamps([]); expect(light.townGlow).toBe(0);
+  engine.dispose();
+});

@@ -65,6 +65,8 @@ function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):voi
 function writeLight(d:Float32Array,i:number,c:Rgb3,w:number):void{write4(d,i,c[0],c[1],c[2],w);}
 const cell=(row:number,i:number)=>(row*LAMP_CAPACITY+i)*4;
 
+/** How slowly the glow of a town comes up on the night sky and goes from it, seconds. */
+export const TOWN_FADE_S=14;
 /** Everything the plugin sends to the shaders. One per scene. */
 export class SceneLight {
  private static readonly byScene=new WeakMap<Scene,SceneLight>();
@@ -116,10 +118,10 @@ export class SceneLight {
   const n=this.tunnelCount=Math.min(TUNNEL_CAPACITY,pieces.length),d=this.data;
   for(let i=0;i<n;i++){const p=pieces[i]!;write4(d,cell(4,i),p.ax,p.ay,p.az,p.halfWidthM);write4(d,cell(5,i),p.bx,p.by,p.bz,p.heightM);write4(d,cell(6,i),p.from,p.to,p.length,p.openSide===1?4:LININGS.indexOf(p.lining)+1);}
  }
- /** Rough density of nearby overhead lamps, for light scattered back by low cloud. */
+ /** Rough density of nearby overhead lamps, for light scattered back by low cloud. That is the light of a whole town: a gap in the street lights does not take it off the sky. */
  townGlow=0;
  /** The lamps to draw this frame, nearest first (the caller keeps to its quality level's number). */
- setLamps(lamps:readonly Lamp[]):void{
+ setLamps(lamps:readonly Lamp[],/** Since the last ones; as long as it likes to be after a leap. */ seconds=Infinity):void{
   let overhead=0;
   const n=this.lampCount=Math.min(LAMP_CAPACITY,lamps.length),d=this.data;
   for(let i=0;i<n;i++){
@@ -128,7 +130,7 @@ export class SceneLight {
    write4(d,cell(0,i),l.x,l.y,l.z,l.range);write4(d,cell(1,i),l.dx??0,l.dy??-1,l.dz??0,Math.cos(l.outer??Math.PI/3));
    writeLight(d,cell(2,i),l.colour,Math.cos(l.inner??Math.PI/6));write4(d,cell(3,i),kind,0,0,0);
   }
-  this.townGlow=Math.min(1,overhead*.14);
+  this.townGlow+=(Math.min(1,overhead*.14)-this.townGlow)*(1-Math.exp(-Math.max(0,seconds)/TOWN_FADE_S));
  }
  /** Incident lamp light at a spray card, using the packed positions and
   * cone limits already sent to the road shader. No per-pixel lamp loop. */

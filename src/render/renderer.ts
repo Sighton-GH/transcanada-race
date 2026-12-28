@@ -539,7 +539,7 @@ export class GameRenderer {
    const outside=a.sunLight[1]*Math.max(0,this.lightSun.y)*reachAt(light.reach,pos)+a.skyLight[1];this.bores=this.tunnels.near(state.position,this.origin);light.setTunnels(this.bores);
    const bore=tunnelLightAt(this.bores,pos.x,pos.y,pos.z),murk=w.kind==='clear'?0:Math.max(w.fog,w.intensity*.8);this.shelter=bore.open;this.daylight=outside;this.post.setLight(a.sunLight,a.skyLight,bore.open);this.brightness.headlights=headlightNeed(outside,murk,bore.open);this.brightness.street=streetNeed(outside);
    // The eye takes in the road ahead: its own headlights at night, the lamps in a tunnel.
-   const onGround=outside*bore.open*(1+1.7*this.whiteness)+bore.lamps+this.brightness.headlights*.05,wanted=eyeExposure(onGround),dt=campaign.elapsedS-this.lastExposureS;this.lastExposureS=campaign.elapsedS;
+   const onGround=outside*bore.open*(1+1.7*this.whiteness)+bore.lamps+this.brightness.headlights*.05,wanted=eyeExposure(onGround),dt=campaign.elapsedS-this.lastExposureS;this.lastExposureS=campaign.elapsedS;this.lampStepS=leapt||!(dt>=0&&dt<5)?Infinity:dt;
    setExposure(this.scene.imageProcessingConfiguration,this.eye.step(wanted,dt<0||campaign.paused?99:dt));
    // A frame drawn between restoring a drive and preparing it takes the leap first, and only a slice of the new sky: preparing owes the rest.
    if(leapt)this.skyOwed=true;
@@ -639,6 +639,8 @@ export class GameRenderer {
  private readonly groundReturn=new GroundReturn()
  private heightProbe=(lat:number,lon:number)=>this.atmosphere.landHeight(lat,lon);
  private tailShare(){const picture=this.scene.imageProcessingConfiguration;return tailShare(picture.exposure,picture.applyByPostProcess);}
+ /** Time since the lamps before, for what follows them slowly; endless after a leap. */
+ private lampStepS=Infinity;
  /** Collects the lamps of this frame: the player's car, the others, the helicopter's searchlight, street lights. */
  private lightLamps(state:VehicleState,detail:number,wet:boolean){
   this.sprayers.length=0;
@@ -659,7 +661,7 @@ export class GameRenderer {
   const a=this.aircraftLight,beam=a.intensity>0?{x:a.position.x,y:a.position.y,z:a.position.z,dx:a.direction.x,dy:a.direction.y,dz:a.direction.z,angle:a.angle/2,power:325*a.intensity}:null;
   if(this.shadow)this.shadow.darkness=shadeOpen(this.daylight);
   const nearbyLamps=this.nightLights.update({eye,origin:this.origin,headlights:this.brightness.headlights,tail:this.tailShare(),street:this.brightness.street,daylight:this.daylight*this.shelter,cars,beam,works:this.roadScenes.lamps(),detail,fromInside:this.mode==='cockpit'});
-  this.light.setLamps(nearbyLamps);
+  this.light.setLamps(nearbyLamps,this.lampStepS);
   this.player.illuminate?.(this.daylight*this.shelter,nearbyLamps,eye,state.heading);
   this.light.upload();
  }
