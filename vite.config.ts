@@ -29,6 +29,11 @@ export default defineConfig({
   worker: { format: 'es', plugins: () => [workerWithoutDrawing] },
   server: { host: '127.0.0.1' },
   preview: { port: 4173, host: '127.0.0.1' },
-  build: { target: 'es2022', chunkSizeWarningLimit: 700, sourcemap: true, outDir: process.env.TCR_BROWSER_DIST ?? 'dist', rollupOptions: { input: ['index.html', 'about.html'] } },
+  build: { target: 'es2022', chunkSizeWarningLimit: 700, sourcemap: true, outDir: process.env.TCR_BROWSER_DIST ?? 'dist', rollupOptions: {
+    input: ['index.html', 'about.html'],
+    // The physics engine keeps a file of its own: it changes far less often than the game, and one file with its source
+    // map would pass the host's limit for a single file.
+    output: { manualChunks: id => id.includes('@dimforge/rapier3d-compat') ? 'physics-engine' : undefined },
+  } },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 20000, setupFiles: ['tests/support/headless-textures.ts'], maxWorkers: 4, environment: 'node' },
 });
