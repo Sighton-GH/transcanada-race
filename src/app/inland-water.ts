@@ -23,6 +23,8 @@ export const waterAudit={on:false};
 /** Ground this close to pavement or a building is never lowered. */
 const SETBACK_M=8;
 const NARROW_M=10;
+/** A river lies at most this far below the coarse ground drawn into its own outline. */
+const GORGE_M=220;
 /** A brook further above its ground than this belongs to another valley. */
 const HANGING_M=1.5;
 /** And no brook is dug in deeper than this: down a slope it falls with its ground. */
@@ -87,7 +89,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   }
   const mainCourse=(x:number,z:number,ground:number)=>{
     const reach=map.river(x,z)?course(x,z,undefined,true):undefined;
-    return reach&&reach.height<ground+25&&reach.height>ground-160?reach:undefined;
+    return reach&&reach.height<ground+25&&reach.height>ground-GORGE_M?reach:undefined;
   };
   // Asked for the whole tile, so that the river doesn't change its mind from one corner to the next.
   let sheets=0,asked=0;
@@ -126,7 +128,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
     const wide=!!main||(reach?.width??0)>=WIDE_M,over=(height??original)-original;
-    const astray=wide&&(over>25||over< -(main?160:18));
+    const astray=wide&&(over>25||over< -(main?GORGE_M:18));
     if(astray)height=undefined;
     let gorge=false;
     // A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches.
@@ -139,8 +141,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       if(!distance&&Math.abs(v)<40)wake=1-Math.abs(v)/40;
       break;
     }
-    // In a deep gorge the middle of the river may lie beyond the DEM strip.
-    if(scenery&&(height===undefined||Math.abs(height-original)>8&&!wide)){
+    // In a deep gorge the middle of the river may lie beyond the DEM strip. A brook on the gorge's wall is not that river.
+    if(scenery&&(reach?.kind!==2||map.river(x,z))&&(height===undefined||Math.abs(height-original)>8&&!wide)){
       const canyon=riverLevelAt(scenery,chainage);
       if(canyon&&(!canyon.run.side||Math.sign(lateral)===canyon.run.side)&&
         Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6){height=canyon.heightM;gorge=true;}
