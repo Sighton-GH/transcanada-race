@@ -1,5 +1,7 @@
 // Query format: ?try=light:a. Overrides are immutable for this drive.
 export const choices = {
+  studio: ['showroom, elevation profile and camera controls'],
+  hud: ['quiet until something changes', 'paint matched instrument strip', 'high contrast instruments'],
   prepare: ['idle material warmup and measured loading'],
   textures: ['predict road direction and speed', 'bounded shared array pages'],
   mirrors: ['trim and halve cadence', 'share rear projection'],

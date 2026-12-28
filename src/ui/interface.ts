@@ -1,3 +1,4 @@
+import {photoControls} from './photo-options';
 import {trials as pack} from '../trials/pack-6';
 import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
@@ -102,6 +103,8 @@ export class GameUI {
  constructor(private readonly action:UIAction){
   this.app=document.querySelector('#app')!;
   this.app.innerHTML=PAGE;
+  this.app.dataset.hud=pack.hud;
+  if(pack.studio==='a')photoControls(this.app.querySelector<HTMLElement>('#photo-tools')!,this.abort.signal);
   this.canvas=this.app.querySelector('#world')!;this.setupMinimap();this.menu=this.app.querySelector('#menu')!;this.hud=this.app.querySelector('#hud')!;this.overlay=this.app.querySelector('#overlay')!;this.toastElement=this.app.querySelector('#toast')!;
   this.app.addEventListener('click',e=>{const pressed=(e.target as Element).closest<HTMLButtonElement>('[data-choose],[data-tab]');if(pressed){if(pressed.dataset.tab)this.showTab(pressed.dataset.tab);else choose(this.overlay,pressed);return;}const b=(e.target as Element).closest<HTMLElement>('[data-action]');if(!b||b instanceof HTMLButtonElement&&b.disabled)return;e.preventDefault();if(b.dataset.action==='saves')this.saves();else this.action(b.dataset.action!,b.dataset.value);if(this.hud.contains(b))b.blur();},{signal:this.abort.signal});
   // The arrow keys move between buttons and links; fields keep them for their own values.
@@ -312,6 +315,12 @@ export class GameUI {
   <h3>Game</h3><div class="tiles">${tile('settings','Settings','settings')}${tile('controls','Controls','keys')}${tile('fullscreen',document.fullscreenElement?'Leave full screen':'Full screen','screen')}${tile('save-log','Save diagnostics file','save')}${home?'':menu}</div>${canResume?'':resume}</div>
   ${canSave||arrived?'':`<p class="fine-print">Save drive needs the car on the road with its wheels on the ground.</p>`}${canRestore||arrived?'':'<p class="fine-print">This drive has no checkpoint to go back to yet.</p>'}${canResume?this.speedLimitField('pause-speed',options.vehicle):''}${canResume&&!options.race?`<label class="field speed-limit"><span>Autopilot speed</span><input id="pause-autopilot-speed" type="number" min="${AUTOPILOT_KMH.min}" max="${AUTOPILOT_KMH.max}" step="1" inputmode="numeric" placeholder="Flat out" value="${options.autopilotKmh||''}"><small>km/h. Up to 130 it keeps to its lane; empty is as fast as it can</small></label>`:''}
   <h3>Files</h3><div class="tiles file-actions"><button class="tile" data-action="export">${icon('save')}Export save</button><label class="tile file-control">${icon('open')}Import save<input type="file" id="import-save" accept="application/json,.json"/></label><label class="tile file-control">${icon('open')}Import replay<input type="file" id="import-replay" accept=".tcrreplay,.json,application/json,application/octet-stream"/></label></div><p class="fine-print">Saves stay in this browser. Export a copy before you clear browser data.</p>`,'',canResume);
+  if(arrived&&pack.studio==='a'){
+   const photo=document.createElement('canvas');photo.width=640;photo.height=Math.round(640*this.canvas.height/Math.max(1,this.canvas.width))
+   photo.style.width='100%';photo.setAttribute('aria-label','Arrival photograph')
+   photo.getContext('2d')?.drawImage(this.canvas,0,0,640,photo.height)
+   this.overlay.querySelector('.results')?.before(photo)
+  }
   this.wireDetails();if(options.look?.scenery==='christmas'){this.syncScenery('pause');syncChoices(this.overlay);}
  }
  garage(vehicle:VehicleState){const def=getVehicleDefinition(vehicle.definitionId),tun=vehicle.tuning,tab=this.tabs.garage!,panel=(id:string)=>`data-panel="${id}" ${id===tab?'':'hidden'}`;
@@ -341,7 +350,9 @@ export class GameUI {
   const race=this.race,route=this.route;if(!race||!route)return;
   const finish=raceFinish(race.sections),lastM=finish.chainageM-JUMP_FINISH_ROOM_M,towns=[{name:race.sections[0]!.leg.from,atM:0},...racePlaces(race.sections).map(place=>({name:place.name,atM:place.startM}))],named=[...towns,{name:finish.name,atM:finish.chainageM}];
   const carM=Math.min(lastM,car.progressM);
+  const profile=pack.studio==='a'?Array.from({length:241},(_,i)=>i+','+(40-Math.min(39,Math.max(0,route.sample(finish.chainageM*i/240).height*.018)))).join(' '):'';
   this.showModal('map','Go to a place on the map',`<div class="map-picker"><div class="map-view"><canvas id="highway-map" role="img" aria-label="Map of the highway from ${esc(named[0]!.name)} to ${esc(finish.name)}. Press on the road to pick a place, drag to move the map, scroll or pinch to zoom."></canvas><div class="map-zoom"><button type="button" data-map="in" aria-label="Zoom in">+</button><button type="button" data-map="out" aria-label="Zoom out">−</button><button type="button" data-map="whole">Whole road</button></div></div>
+  ${profile?`<svg role="img" aria-label="Route elevation from start to finish" viewBox="0 0 240 42" preserveAspectRatio="none" style="width:100%;height:48px"><polygon points="0,42 ${profile} 240,42" fill="#477466"/><polyline points="${profile}" stroke="#baf5de" fill="none" stroke-width="1"/></svg>`:''}
   <label class="map-along"><span>Along the road</span><input id="map-place" aria-label="Along the road" data-first type="range" min="0" max="${Math.floor(lastM/1000)}" step="1" value="${Math.round(carM/1000)}"/></label>
   <div class="map-towns" role="group" aria-label="Towns and passes">${towns.map(town=>`<button type="button" data-town="${town.atM}">${esc(town.name)}</button>`).join('')}</div></div>`,`<p class="map-choice" aria-live="polite"><strong id="map-choice-place"></strong><span id="map-choice-km"></span></p><button class="primary" data-action="jump" id="map-go">Drive from here ${iconArrow}</button>`);
   const slider=this.overlay.querySelector<HTMLInputElement>('#map-place')!,go=this.overlay.querySelector<HTMLButtonElement>('#map-go')!;
