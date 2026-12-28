@@ -82,3 +82,35 @@ it('G16: a bank is cut into the ground once, and only where it runs', () => {
   // 400 m of bank with a point every 3.5 m or so, and a few beside each to get there.
   expect(onBank).toBeGreaterThan(80); expect(added).toBeLessThan(900);
 });
+it('G16: a piece with too much shore gets a coarser bank everywhere but at the joint, whole triangles and no slivers', () => {
+  const n = 120, size = 10, make = () => {
+    const positions: number[] = [], indices: number[] = [];
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) positions.push(i * size, 0, j * size);
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j; indices.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }
+    return { mesh: { positions: Float32Array.from(positions), indices: Uint32Array.from(indices), groundCover: { grass: indices.filter((_, k) => Math.floor(k / 3) % 2 === 0) } }, anchor: { x: 0, y: 0, z: 0 } };
+  };
+  // Ditches 80 m apart: `short` leaves only the first few of them.
+  const world = (to: number) => ({
+    hit: (x: number, z: number) => x < to && ((x + z * .3) % 80 + 80) % 80 < 9, nearby: () => true,
+    bank: (x: number, z: number, r: number) => { if (x - r > to) return false; const d = (((x + z * .3) % 80) + 80) % 80; return Math.min(d, Math.abs(d - 9), 80 - d) <= r; },
+  }) as unknown as ReturnType<typeof outline>;
+  const joint = (_x: number, z: number) => z < .01, along = (tile: ReturnType<typeof make>) => {
+    const out: number[] = []; for (let k = 0; k < tile.mesh.positions.length; k += 3) if (tile.mesh.positions[k + 2]! < 1e-6 && tile.mesh.positions[k]! < 200) out.push(tile.mesh.positions[k]!);
+    return out.sort((a, b) => a - b);
+  };
+  const long = make(), short = make(); bankGrid(long, world(1e9), () => 10, 'c', joint); bankGrid(short, world(220), () => 10, 'c', joint);
+  expect(long.mesh.positions.length / 3 - 121 * 121).toBeGreaterThan(4_000); expect(long.mesh.indices.length / 3).toBeLessThan(60_000);
+  expect(along(long).length).toBeGreaterThan(30); expect(along(long)).toEqual(along(short));
+  const p = long.mesh.positions, area = (list: ArrayLike<number>) => {
+    let sum = 0, slivers = 0;
+    for (let k = 0; k < list.length; k += 3) {
+      const [a, b, c] = [list[k]! * 3, list[k + 1]! * 3, list[k + 2]! * 3], twice = (p[b]! - p[a]!) * (p[c + 2]! - p[a + 2]!) - (p[b + 2]! - p[a + 2]!) * (p[c]! - p[a]!);
+      const side = Math.max(...[[a, b], [b, c], [c, a]].map(([u, v]) => Math.hypot(p[u!]! - p[v!]!, p[u! + 2]! - p[v! + 2]!)));
+      expect(twice).toBeLessThan(0); sum -= twice / 2; if (side > 8 && -twice / side < .05) slivers++;
+    }
+    return { sum, slivers };
+  };
+  const all = area(long.mesh.indices); expect(all.sum).toBeCloseTo((n * size) ** 2, -1); expect(all.slivers).toBe(0);
+  // Half of every square was grass, and still is.
+  expect(area(long.mesh.groundCover!.grass!).sum).toBeCloseTo((n * size) ** 2 / 2, -1);
+});
