@@ -5,8 +5,6 @@ export const choices = {
   homes:{default:'now',now:'Pack 4 baseline',a:'Street-facing steps and bays plus simple background',b:'Add carports and simplify from 130 m',c:'Regional street fronts and thin-instance background shells'},
   parking:{default:'now',now:'Pack 4 baseline',a:'Traffic hulls with six-sided tyres',b:'Finer traffic silhouettes and winter covers',c:'Group by model with movable ranges and rest-stop rigs'},
   rock:{default:'now',now:'Pack 4 baseline',a:'Ten faceted lithologies with stepped crowns',b:'Dense near ledges with weathering',c:'Stack stones on measured crown triangles'},
-  canyon:{default:'now',now:'Pack 4 baseline',a:'Projected error with horizon rejection',b:'Layered bench and talus relief',c:'Reserve more terrain budget for cliff outcrops',d:'Horizon-ranked gully refinement and talus stacks'},
-  bank:{default:'now',now:'Pack 4 baseline',a:'Refine the ground strip at the mapped bank',b:'Cut interpolated outline in fragment shader',c:'Strip within 100 m and shader beyond'},
 } as const;
 export function select(query:string){
   const args=new URLSearchParams(query).get('try')?.split(',')??[];

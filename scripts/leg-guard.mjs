@@ -38,7 +38,7 @@ export function checkLegs(legs,route){
    mkdirSync(join(dir,'node_modules'));
    for(const name of readdirSync('node_modules'))if(name!=='.cache')
      symlinkSync(resolve('node_modules',name),join(dir,'node_modules',name),'junction');
-   execFileSync(process.execPath,['scripts/make-leg.mjs','--route',relative(root,resolve(route)),'--restart'],{cwd:dir,stdio:'inherit'});
+   execFileSync(process.execPath,['scripts/make-leg.mjs','--route',relative(root,resolve(route)),'--restart','--no-audit'],{cwd:dir,stdio:'inherit'});
    const changed=differences(before,snapshot(dir));
    if(changed.length)throw Error('Generated files differ: '+changed.join(', '));
  }finally{rmSync(dir,{recursive:true,force:true});}

@@ -1,4 +1,3 @@
-import {pack7} from '../../trials/pack-7';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * The one water of the game. Rivers, lakes and the sea are drawn by four kinds of material: the level sheets of the
@@ -355,20 +354,16 @@ wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 wtShore=clamp(${shore},0.,8.);
 {
 ${sheet?'vec4 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;':''}
-${sheet&&pack7.bank!=='now'?'if(wtShore<0.){discard;}':''}
+${sheet?'if(wtShore<0.){discard;}':''}
 ${sheet&&pack.water!=='now'?WATER_FINISH.replace('float depth=max(0.,wtShore)*wtClear.w;', 'float depth=max(0.,wtShore)*wtClear.w;if(field.w>=0.){depth=field.w;}').replace('smoothstep(0.,8.,wtShore)','smoothstep(0.,8.,depth)'):WATER_FINISH}
 ${sheet?`
- ${pack7.bank!=='now'?`
  float gravelNoise=.5+.5*sin(place.x*7.3+sin(place.y*9.))*sin(place.y*5.7);
  float bankWet=(1.-smoothstep(.05,1.4,wtShore))*(1.-smoothstep(.3,1.5,grain));
  slColour=mix(slColour,light*mix(vec3(.12,.09,.06),vec3(.38,.35,.29),gravelNoise),bankWet*.62);
- `:''}
  float swift=length(current);
- ${pack7.bank!=='now'?`
  float aeration=smoothstep(3.1,6.4,swift)*(1.-smoothstep(.4,2.3,grain));
  float froth=.5+.25*sin(place.x*3.+time*2.)+.25*sin(place.y*5.-time*3.);
  slColour=mix(slColour,light*.88,aeration*(.22+.55*froth));
- `:''}
  if(swift>.08){
   // Re-seed two trains half a cycle apart. No time-dependent stretching
   // where the current turns, even several hours into a replay.

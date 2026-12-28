@@ -1,4 +1,3 @@
-import {pack7} from '../trials/pack-7';
 import {riverProfile} from './river-bank';
 import {trials} from "../trials/pack-3";
 import {lowChannel,network,poolChannel} from "./channel";
@@ -50,11 +49,9 @@ export function courseAt(id:string){
         const levels=(trials.rivers==='d'?poolChannel:lowChannel)(stations.map(s=>s.height));
         stations.forEach((s,k)=>{if(trials.rivers==="c")fallback.set(s,levels[k]);else s.height=levels[k];});
       }
-      if(pack7.bank!=="now"){
-        const points=[segments[i][1],...segments.slice(i,end).map(e=>e[2])];
-        const y=riverProfile(poolChannel(points.map(p=>p.height)),!segments[i][0]);
-        points.forEach((p,k)=>p.height=y[k]);
-      }
+      const points=[segments[i][1],...segments.slice(i,end).map(e=>e[2])];
+      const y=riverProfile(poolChannel(points.map(p=>p.height)),!segments[i][0]);
+      points.forEach((p,k)=>p.height=y[k]);
       i=end;
     }
     if(trials.rivers==="b"||trials.rivers==="d")network(segments.filter(([kind])=>kind!==0).map(([,a,b])=>[a,b]));

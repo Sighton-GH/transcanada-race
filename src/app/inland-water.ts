@@ -1,5 +1,4 @@
 import type {SectionMeeting} from '../world/section-meeting';
-import {pack7} from '../trials/pack-7';
 import {refine} from '../world/refine-ground';
 import {bankCut} from '../world/river-bank';
 import {closeGround} from '../world/close-ground';
@@ -96,10 +95,6 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   // The parts of a split triangle keep its ground.
   const joint=jointOf(tile,near,from,to);
   bankGrid(tile,map,(x,z)=>near(x,z).beyond,(x,z)=>joint(x,z,.05)<.05);
-  if(pack7.bank==="a"||pack7.bank==="c")refine(tile,2,(x,z,len,_s,ax,az,bx,bz)=>{
-    if(len<1.2||pack7.bank==="c"&&near(x,z).beyond>100||joint(x,z,len)<len*.5)return 0;
-    return bankCut(map.hit,ax,az,bx-ax,bz-az);
-  },1200,true);
   const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
   const water=map.hit;
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);
@@ -217,8 +212,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       inside++;
     }
     const depth=Math.max(level-y,Math.min(.38+(reach?.width??30)*.17,[.42,1.4,2.9,5.2][inside]!));
-    const surge=pack7.bank!=="now"&&reach?.kind?Math.min(1.2,.48+Math.sqrt(reach.grade)*3.5):1;
-    const flow=Math.min(pack7.bank==="now"?1.35:1.28,surge*(.62+.17*inside+.19*Math.sin(x*.14+z*.21)));
+    const surge=reach?.kind?Math.min(1.2,.48+Math.sqrt(reach.grade)*3.5):1;
+    const flow=Math.min(1.28,surge*(.62+.17*inside+.19*Math.sin(x*.14+z*.21)));
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
     wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
@@ -259,7 +254,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       const wideM=lo*Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!);
       if(wideM>NARROW_M||nearBuilding(buildings,anchor.x+p[a]!+t*(p[b]!-p[a]!),anchor.z+p[a+2]!+t*(p[b+2]!-p[a+2]!),4))t=Math.min(lo,w.depth/(w.depth+Math.max(0,bank)));
     }
-    const shaderEdge=a!==b&&!mapped[b/3]&&(pack7.bank==="b"||pack7.bank==="c"&&near(anchor.x+p[a],anchor.z+p[a+2]).beyond>100);
+    // The sheet runs on past the mapped outline, and the picture ends it there: a clean shore over coarse ground.
+    const shaderEdge=a!==b&&!mapped[b/3];
     let edgeCode=0;
     if(shaderEdge){
       const cut=bankCut(water,anchor.x+p[a],anchor.z+p[a+2],p[b]-p[a],p[b+2]-p[a+2]);
@@ -277,7 +273,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     vertices.push(p[a]!+(p[b]!-p[a]!)*t,edgeY,p[a+2]!+(p[b+2]!-p[a+2]!)*t);
     flow.push(w.vx*(1-t),w.vz*(1-t));
     depthM.push(a===b?Math.max(0,w.depth):0);
-    shore.push(a===b?Math.max(pack7.bank==="now"?0:1,Math.min(32,Math.round(w.depth*12))):edgeCode);
+    shore.push(a===b?Math.max(1,Math.min(32,Math.round(w.depth*12))):edgeCode);
     return id;
   };
   // The hem that hangs from a tile's edge is ground too, but nothing lies on it: water there would hang as a curtain.

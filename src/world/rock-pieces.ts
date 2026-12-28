@@ -31,13 +31,13 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
       const nx=tz*side,nz=-tx*side;
       // Bare rock is full of blocks, woods and meadows show one now and then, and never two in a row at one height.
       const luck=landHash(Math.round(s/5),side,61);
-      for(let d=road.width/2+6+14*landHash(Math.round(s/5),side,62);d<road.width/2+(pack7.canyon==="c"?125:56);d+=4){
+      for(let d=road.width/2+6+14*landHash(Math.round(s/5),side,62);d<road.width/2+56;d+=4){
         const X=road.x+nx*d,Z=road.z+nz*d,x=X-anchor.x,z=Z-anchor.z;
         const hit=bed.sample(x,z);
         if(!hit||hit.height+anchor.y<road.y+2||Math.abs(hit.normal.y)>.865||use.waterWithin(X,Z,4))continue;
         if(!free(X,Z)||!free(X-nx*2,Z-nz*2)||!free(X+tx*2,Z+tz*2)||!free(X-tx*2,Z-tz*2))continue;
         const kind=use.at(X,Z),rock=kind===LAND.rock||kind===LAND.bare;
-        if(luck>(rock?(pack7.canyon==="c"?.94:.7):.07))continue;
+        if(luck>(rock?.7:.07))continue;
         const high=use.region(X,Z)==='rockies';
         const shape=ledgeShapes[rock?0:high?1:2],scale=(rock?1.55:1.08)*(.65+.7*landHash(Math.round(s/5),side,63)),long=1.3+1.5*landHash(Math.round(s/5),side,64);
         const foot:number[]=[];
@@ -59,7 +59,7 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
           }
         }
         if(!clear)continue;
-        const detailed=pack7.rock!=='now'||pack7.canyon==='d',radius=Math.hypot(long*1.25,scale);
+        const detailed=pack7.rock!=='now',radius=Math.hypot(long*1.25,scale);
         if(detailed&&occupied.some(q=>(q.x-x)**2+(q.z-z)**2<(radius+q.r)**2))continue;
         const seed=landHash(Math.round(s/5),side,91);
         const form=!rock?6+Math.floor(seed*2):d<road.width/2+12?8+Math.floor(seed*2):(high?0:3)+Math.floor(seed*3);
@@ -86,7 +86,7 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
           for(const [m,n] of [[1,2],[2,3]])f.push(base,base+(side>0?m:n),base+(side>0?n:m));
         }
         left-=cost;
-        if((pack7.rock==='c'||pack7.canyon==='d')&&d<44&&Math.abs(hit.normal.y)>.4){
+        if(pack7.rock==='c'&&d<44&&Math.abs(hit.normal.y)>.4){
           const top=rings.at(-1)!;
           const crown=(i:number)=>{
             const a=top[i*3]*long,b=top[i*3+2]*scale;

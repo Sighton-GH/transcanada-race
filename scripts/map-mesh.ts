@@ -113,18 +113,21 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
         report(mid,0,'parked range',1,range.model,tile.id);
     }
   }
-  if(pack7.bank!=='now'&&w){
-    let max=0;
+  if(w){
+    // Past the shore the sheet runs on under the bank, unseen (codes over 64).
+    const open=(i:number)=>w.shore[i]!>0&&w.shore[i]!<=64;
+    let max=0,at=0;
     for(let k=0;k<w.indices.length;k++){
       const i=w.indices[k],j=w.indices[k%3===2?k-2:k+1];
-      if(!w.shore[i]||!w.shore[j])continue;
+      if(!open(i)||!open(j))continue;
       const dx=w.positions[j*3]-w.positions[i*3],dz=w.positions[j*3+2]-w.positions[i*3+2];
       const d=Math.hypot(dx,dz);
       if(d<.1)continue;
       const along=(dx*w.flow[2*i]+dz*w.flow[2*i+1])/d;
-      if(along>.5)max=Math.max(max,w.positions[3*j+1]-w.positions[3*i+1]);
+      const rise=w.positions[3*j+1]-w.positions[3*i+1];
+      if(along>.5&&rise>max){max=rise;at=i;}
     }
-    if(max>.3)report(mid,0,'uphill water',max,'flow and sheet heights disagree',tile.id);
+    if(max>.3)fault(anchor.x+w.positions[3*at],anchor.z+w.positions[3*at+2],'uphill water',max,'flow and sheet heights disagree');
   }
   const lot=ground.lotSlope;
   if(lot&&lot.grade>.05)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
