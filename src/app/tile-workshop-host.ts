@@ -1,6 +1,6 @@
 import {slices,type Slice} from './tile-workshop-pieces';
 import {TileTimer} from './tile-workshop-timing';
-import {pack4} from '../trials/pack-4';
+import {pack4,setGroundTier} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {postBends} from '../world/roadside-damage';
 /**
@@ -95,7 +95,7 @@ export class TileWorkshopHost {
     const { id, tileId } = request, controller = new AbortController();
     this.running.set(id, controller);
     const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
-      : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal, request.paint)));
+      : (this.queue = this.queue.then(() => {setGroundTier(request.detail??2);return this.prepare(id, tileId, controller.signal, request.paint);}));
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
       this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {

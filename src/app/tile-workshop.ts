@@ -1,7 +1,7 @@
 import {attach,type Slice} from './tile-workshop-pieces';
 import {cacheKey,recall,remember} from './tile-workshop-cache';
 import {Pair} from './tile-workshop-pool';
-import {pack4} from '../trials/pack-4';
+import {pack4,groundTier} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {events} from '../diagnostics/events';
 /**
@@ -29,7 +29,7 @@ export interface PlannedPaint { interval: readonly [number, number]; lines: read
 
 export type WorkshopRequest =
   | { type: 'open'; lengthM: number; pack3?:typeof trials; pack4?:typeof pack4 }
-  | { type: 'read' | 'prepare'; id: number; tileId: string; paint?: PlannedPaint }
+  | { type: 'read' | 'prepare'; id: number; tileId: string; paint?: PlannedPaint; detail?:number }
   /** A tile the page prepared itself: the worker makes it too, for the ground of the tiles beside it. No answer. */
   | { type: 'stand'; id: number; tileId: string }
   /** Stop caring about a request: a tile it prepared, or is preparing, is let go. */
@@ -166,7 +166,7 @@ export class TileWorkshop {
           reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
         } else resolve(reply);
       } });
-      this.port.postMessage({ type, id, tileId, ...(paint ? { paint } : {}) });
+      this.port.postMessage({ type, id, tileId, detail:groundTier(), ...(paint ? { paint } : {}) });
     });
   }
   private fail(message: string): void {

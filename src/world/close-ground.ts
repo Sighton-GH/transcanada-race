@@ -1,4 +1,5 @@
-import {pack4} from '../trials/pack-4';
+import {outcrops} from './rock-pieces';
+import {pack4,groundTier} from '../trials/pack-4';
 import {refine,type Bed} from './refine-ground';
 import {sceneryFor,zoneAt} from './canyon-scenery';
 import {groundCoverGroups} from './ground-cover';
@@ -16,9 +17,21 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
   const ledges=[0,.22,.28,.19,-.08,-.13,.04,.13];
   const mode=pack4.ground as keyof typeof budget;
   if(!Object.hasOwn(budget,mode))return;
-  const tier='abcdef'.indexOf(pack4.density);
+  const tier=groundTier();
   const limit=Math.floor(budget[mode][tier<0?2:tier]*(to-from)/200);
   const {mesh,anchor}=tile,spec=sceneryFor(route.id);
+  const coarse:number[]=[],start=mesh.indices.length;
+  if(mode==='a'){
+    // Work on a separate strip, retaining the original vertex ids at its seam.
+    const fine:number[]=[],p=mesh.positions,f=mesh.indices;
+    const distances=new Float32Array(p.length/3);
+    for(let k=0;k<distances.length;k++)distances[k]=near(p[3*k]+anchor.x,p[3*k+2]+anchor.z).beyond;
+    for(let k=0;k<f.length;k+=3){
+      const a=f[k],b=f[k+1],c=f[k+2];
+      (Math.min(distances[a],distances[b],distances[c])<60?fine:coarse).push(a,b,c);
+    }
+    mesh.indices=Uint32Array.from(fine);
+  }
   refine(tile,6,(x,z,len,slope,ax,az,bx,bz)=>{
     const d=near(x,z).beyond;
     if(d>60+len/2||d< -len/2)return 0;
@@ -26,6 +39,7 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
     if(mode==="b")return len>Math.max(1,(2+d*.14)/(1+Math.min(2,slope*2)))?.5:0;
     if(mode==='a'){
       const l=near(ax,az).beyond,r=near(bx,bz).beyond;
+      if(l>=60&&r>=60)return 0;
       for(const edge of [5.8,2.7,3.8,1.2,12,24,42,60]){
         const t=(edge-l)/(r-l);
         if(t>.08&&t<.92&&len>1)return t;
@@ -33,7 +47,8 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
       return len>(d<10?2.5:8)?.5:0;
     }
     return 0;
-  },limit);
+  },mode==='c'?Math.floor(limit*.55):limit);
+  if(coarse.length)mesh.indices=Uint32Array.from([...mesh.indices,...coarse]);
   const p=mesh.positions;
   for(let i=0;i<p.length;i+=3){
     const x=p[i]+anchor.x,z=p[i+2]+anchor.z,{chainage:s,beyond:d}=near(x,z);
@@ -55,5 +70,6 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
     }else if(h< -2)offset+=.08*Math.sin(phase)*Math.min(1,d/12);
     p[i+1]+=fade*offset;
   }
-  mesh.groundCover=groundCoverGroups(spec,route,p,mesh.indices,anchor,[from,to]);
+  if(mode==='c')outcrops(tile,route,use,from,to,2*limit-(mesh.indices.length-start)/3,free);
+  mesh.groundCover=groundCoverGroups(spec,route,mesh.positions,mesh.indices,anchor,[from,to]);
 }

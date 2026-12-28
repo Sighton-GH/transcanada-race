@@ -6,7 +6,7 @@ export const choices = {
   buildings:{default:'now',now:'Painted openings',a:'Mesh frames and sills',b:'Instanced trim blocks',c:'Relief shading and entrance geometry'},
   streets:{default:'now',now:'Town walks and lamps',a:'Draped crossings and solid furniture'},
   ground:{default:'now',now:'Existing terrain',a:'Stitched ditch and crest strips',b:'Grade adaptive triangles',c:'Repeated rock ledges'},
-  density:{default:'now',now:'Medium geometry budget',a:'Minimum',b:'Low',c:'Medium',d:'High',e:'Ultra',f:'Extreme'},
+  density:{default:'now',now:'Current graphics profile',a:'Minimum',b:'Low',c:'Medium',d:'High',e:'Ultra',f:'Extreme'},
   junction:{default:'now',now:'Trim highway contacts only',a:'Union lane faces with constrained boundaries',b:'Rank and weld contacts',c:'Subdivide junction approaches before welding'},
   water:{default:'now',now:'Terrain corners',a:'Adaptive outline grid',b:'Distance ribbons for narrow channels and polygon fills',c:'Insert bank vertices before terrain clipping',d:'Scan exact rings and extrude course ribbons',e:'Pool riffles and expose gravel shoals on a two metre sheet',f:'Union lakes and buffered tributaries on a shared elevation datum'},
 } as const;
@@ -20,3 +20,12 @@ export function selectPack4(query:string){
   return out;
 }
 export const pack4=selectPack4(globalThis.location?.search??'');
+
+let automaticTier=2;
+export function setGroundTier(detail:number){
+  automaticTier=Math.max(0,Math.min(5,Math.trunc(detail)));
+}
+export function groundTier(){
+  const forced='abcdef'.indexOf(pack4.density);
+  return forced<0?automaticTier:forced;
+}

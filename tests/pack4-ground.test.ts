@@ -6,3 +6,13 @@ it('grades both banks to a flat invert',()=>{
   expect(ditch(6)).toBe(0);
 });
 it('orders all six budgets',()=>{for(const a of Object.values(budget))expect(a).toEqual([...a].sort((x,y)=>x-y));});
+import {ledgeShapes} from '../src/world/rock-pieces';
+import {setGroundTier,groundTier,pack4} from '../src/trials/pack-4';
+it('keeps a buried ring below every ledge',()=>{
+ for(const shape of ledgeShapes)for(let i=1;i<12;i+=3)expect(shape[i]).toBeLessThan(shape[i+12]);
+});
+it('tracks graphics changes unless overridden',()=>{
+ const prev=pack4.density,old=groundTier();
+ try{pack4.density='now';setGroundTier(5);expect(groundTier()).toBe(5);pack4.density='b';expect(groundTier()).toBe(1);}
+ finally{pack4.density=prev;setGroundTier(old);}
+});
