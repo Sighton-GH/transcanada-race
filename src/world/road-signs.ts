@@ -83,78 +83,8 @@ export interface PlacedSign {
 
 /** An exit as signed for eastbound traffic. `km` is the crossroad's distance from Horseshoe Bay. */
 export interface SignedExit { exit: string; km: number; lines: readonly string[]; shields?: readonly RouteShield[] }
-const bc = (number: string, direction?: RouteShield['direction']): RouteShield => ({ network: 'bc', number, ...(direction ? { direction } : {}) });
-
-/**
- * Eastbound exits from Horseshoe Bay to Hope (exit 0, at the start line, and the westbound-only,
- * HOV-only and transit-only exits are left out). Legends are this game's short forms.
- */
-export const HOPE_EASTBOUND_EXITS: readonly SignedExit[] = [
-  { exit: '2', km: 1.84, lines: ['Eagleridge Dr'] },
-  { exit: '3', km: 2.21, shields: [bc('99', 'N')], lines: ['Squamish', 'Whistler'] },
-  { exit: '4', km: 4.29, lines: ['Woodgreen Dr', 'Headland Dr'] },
-  { exit: '7', km: 6.95, lines: ['Westmount Rd'] },
-  { exit: '8', km: 8.54, lines: ['Cypress Bowl Rd'] },
-  { exit: '10', km: 9.94, lines: ['22 St'] },
-  { exit: '11', km: 11.46, lines: ['15 St'] },
-  { exit: '13', km: 13.15, shields: [bc('99', 'S')], lines: ['Taylor Way', 'Vancouver'] },
-  { exit: '14', km: 14.59, lines: ['Capilano Rd', 'Grouse Mountain'] },
-  { exit: '17', km: 16.75, lines: ['Westview Dr'] },
-  { exit: '18', km: 17.92, lines: ['Lonsdale Ave'] },
-  { exit: '19', km: 19.40, lines: ['Lynn Valley Rd'] },
-  { exit: '21', km: 21.37, lines: ['Mountain Hwy'] },
-  { exit: '22', km: 22.17, lines: ['Mt Seymour Pkwy', 'Lillooet Rd'] },
-  { exit: '23', km: 22.88, lines: ['Main St', 'Dollarton Hwy'] },
-  { exit: '25', km: 25.03, lines: ['McGill St'] },
-  { exit: '26', km: 26.32, lines: ['Hastings St'] },
-  { exit: '27', km: 27.06, lines: ['1 Ave', 'Rupert St'] },
-  { exit: '28', km: 28.02, lines: ['Boundary Rd'] },
-  { exit: '29', km: 29.64, lines: ['Willingdon Ave'] },
-  { exit: '32', km: 32.26, lines: ['Sprott St'] },
-  { exit: '33', km: 33.11, lines: ['Kensington Ave', 'Canada Way'] },
-  { exit: '37', km: 37.38, lines: ['Gaglardi Way', 'SFU'] },
-  { exit: '40', km: 40.55, lines: ['Brunette Ave', 'New Westminster'] },
-  { exit: '44', km: 43.68, shields: [bc('7')], lines: ['Lougheed Hwy', 'Coquitlam'] },
-  { exit: '48', km: 48.26, lines: ['152 St', 'Surrey City Centre'] },
-  { exit: '50', km: 50.10, lines: ['160 St', '104 Ave'] },
-  { exit: '53', km: 53.47, shields: [bc('15', 'S'), bc('17', 'W')], lines: ['176 St', 'USA · Delta'] },
-  { exit: '57', km: 56.79, lines: ['192 St'] },
-  { exit: '58', km: 58.62, lines: ['200 St', 'Langley City Centre'] },
-  { exit: '61', km: 62.12, lines: ['216 St'] },
-  { exit: '66', km: 65.73, shields: [bc('10', 'W')], lines: ['232 St', 'Fort Langley'] },
-  { exit: '73', km: 73.25, shields: [bc('13', 'S')], lines: ['264 St', 'Aldergrove'] },
-  { exit: '83', km: 82.89, lines: ['Mt Lehman Rd', 'Fraser Hwy'] },
-  { exit: '87', km: 86.65, lines: ['Clearbrook Rd'] },
-  { exit: '90', km: 90.21, lines: ['McCallum Rd'] },
-  { exit: '92', km: 92.96, shields: [bc('11')], lines: ['Sumas Way', 'Mission · USA'] },
-  { exit: '95', km: 95.51, lines: ['Whatcom Rd'] },
-  { exit: '99', km: 98.98, lines: ['Cole Rd'] },
-  { exit: '104', km: 104.52, lines: ['No 3 Rd', 'Yarrow · Cultus Lake'] },
-  { exit: '109', km: 110.16, lines: ['Yale Rd W', 'Chilliwack'] },
-  { exit: '116', km: 116.05, lines: ['Lickman Rd'] },
-  { exit: '118', km: 118.19, lines: ['Evans Rd'] },
-  { exit: '119', km: 119.36, lines: ['Vedder Rd', 'Sardis'] },
-  { exit: '123', km: 122.79, lines: ['Prest Rd', 'Rosedale'] },
-  { exit: '129', km: 129.21, lines: ['Annis Rd'] },
-  { exit: '135', km: 135.29, shields: [bc('9', 'N')], lines: ['Agassiz', 'Harrison Hot Springs'] },
-  { exit: '138', km: 138.07, lines: ['Popkum Rd', 'Bridal Falls'] },
-  { exit: '146', km: 146.35, lines: ['Herrling Island'] },
-  { exit: '151', km: 151.54, lines: ['Peters Rd'] },
-  { exit: '153', km: 153.72, lines: ['Laidlaw Rd', 'Jones Lake'] },
-  { exit: '160', km: 160.09, lines: ['Hunter Creek Rd', 'St Elmo Rd'] },
-  { exit: '165', km: 164.76, lines: ['Flood-Hope Rd', 'Hope'] },
-  { exit: '168', km: 167.98, lines: ['Flood-Hope Rd'] },
-  { exit: '170', km: 170.36, shields: [{ network: 'tch', number: '1', direction: 'N' }], lines: ['Hope', 'Cache Creek'] },
-];
-
-/**
- * Kilometre of the exit list against route chainage, from features both share. Between anchors
- * the offset is interpolated (it grows from about 225 m on the North Shore to 300 m east of the
- * Port Mann bridge, where the list and the NRN centreline measure the long bridges differently).
- */
-const KM_ANCHORS: readonly (readonly [number, number])[] = [
-  [0, 0], [23.09, 22865], [24.42, 24196], [25.39, 25120], [26.13, 25844], [44.89, 44564], [46.91, 46631], [65.73, 65430], [171, 170700],
-];
+import {HOPE_EASTBOUND_EXITS,HOPE_SPEED_ZONES,KM_ANCHORS,OVERHEAD_UNTIL_M,defaultSpeed} from './generated/active-inventory';
+export {HOPE_EASTBOUND_EXITS,HOPE_SPEED_ZONES};
 export function chainageOfKm(km: number): number {
   const a = KM_ANCHORS;
   if (km <= a[0]![0]) return a[0]![1];
@@ -166,23 +96,15 @@ export function chainageOfKm(km: number): number {
   return cl + (km - kl) * 1000;
 }
 
-/** Posted limits for eastbound traffic on the Hope drive: [from chainage, km/h, status]. */
-export const HOPE_SPEED_ZONES: readonly (readonly [number, number, SignStatus])[] = [
-  [100, 60, 'sourced'], [580, 80, 'sourced'], [5300, 90, 'sourced'], // Horseshoe Bay and West Vancouver (inventory)
-  [13900, 80, 'sourced'], // North Shore 80 km/h zone (news reports)
-  [20880, 70, 'sourced'], // the Cut, down to the Ironworkers bridge (inventory)
-  [24300, 90, 'modelled'], // Vancouver and Burnaby, after the Ironworkers bridge
-  [48740, 100, 'sourced'], // Surrey to Hope (inventory)
-];
 export function postedSpeedKmh(chainage: number): number {
-  let kmh = HOPE_SPEED_ZONES[0]![1];
+  let kmh:number = HOPE_SPEED_ZONES[0]?.[1]??defaultSpeed;
   for (const [from, limit] of HOPE_SPEED_ZONES) if (chainage >= from) kmh = limit;
   return kmh;
 }
 /** Posted limit on any section, from its signs. */
 export function postedSpeedAt(routeId: string, chainage: number): number {
-  if (routeId === HOPE_ROUTE_ID) return postedSpeedKmh(chainage);
-  let kmh = 90;
+  if (routeId === HOPE_ROUTE_ID&&HOPE_SPEED_ZONES.length) return postedSpeedKmh(chainage);
+  let kmh:number = defaultSpeed;
   for (const sign of surveySigns[routeId]?.signs ?? []) {
     if (sign.s > chainage) break;
     const face = sign.faces[0]!;
@@ -192,7 +114,7 @@ export function postedSpeedAt(routeId: string, chainage: number): number {
 }
 
 /** Overhead signs carry the exits of the multi-lane metro freeway up to here. */
-const OVERHEAD_UNTIL_M = 62500;
+
 /** Lateral clear distance from the paved edge to a ground sign's nearest edge. */
 export const SIGN_EDGE_CLEARANCE_M = 2.5;
 const GROUND_CLEARANCE_M = 2;
@@ -356,7 +278,7 @@ function spotFor(route: WorldRoute, s: number, c: Candidate, width: number): Spo
 /** Exits eastbound traffic meets on a route, with a legend where the exit list has one. */
 function exitsOf(route: WorldRoute): Array<{ exit: string; gore: number; lines?: readonly string[]; shields?: readonly RouteShield[] }> {
   const data = surveySigns[route.id];
-  if (route.id !== HOPE_ROUTE_ID) return (data?.exits ?? []).map(([gore, exit]) => ({ exit, gore }));
+  if (route.id !== HOPE_ROUTE_ID||!HOPE_EASTBOUND_EXITS.length) return (data?.exits ?? []).map(([gore, exit]) => ({ exit, gore }));
   const plans = interchangePlans(route);
   return HOPE_EASTBOUND_EXITS.map(e => {
     const plan = plans.find(p => exitListNumber(p.spec.exit) === e.exit), ramp = plan && offRamp(plan), near = data?.exits.find(([, exit]) => exitListNumber(exit) === e.exit);

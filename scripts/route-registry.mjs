@@ -43,13 +43,20 @@ export function writeInventory(){
    opposite:{status:'modelled',note:'',exclusions:[]},checked:'',licences:[]};
  const structures=inventory.structures??{routeId:'',licence:'',overpasses:[],tunnels:[],signatures:[]};
  for(const id of [corridor.routeId,structures.routeId,...(inventory.stations??[]).map(s=>s.routeId),
-   ...Object.keys(inventory.water??{}),...Object.keys(inventory.walls??{})]){
+   ...Object.keys(inventory.scenery??{}),...Object.keys(inventory.vegetation??{}),...Object.keys(inventory.water??{}),...Object.keys(inventory.walls??{})]){
    if(id&&!legs.has(id))throw Error('Inventory references unknown route '+id);
  }
  const source=[];
  const add=(key,type,value)=>source.push('export const '+key+':'+type+'='+JSON.stringify(value)+';');
  if(module)source.push("export * from './"+module+"';");
  else{
+   add('ROUTE_SCENERY',"Readonly<Record<string,import('../scenery-spec').ScenerySpec>>",inventory.scenery??{});
+   add('HWY1_LEG_VEGETATION',"Readonly<Record<string,import('../vegetation-spec').VegetationSpec>>",inventory.vegetation??{});
+   add('HOPE_SPEED_ZONES',"readonly (readonly [number,number,import('../road-signs').SignStatus])[]",inventory.speedZones??[]);
+   add('HOPE_EASTBOUND_EXITS',"readonly import('../road-signs').SignedExit[]",inventory.exits??[]);
+   add('KM_ANCHORS','readonly (readonly [number,number])[]',inventory.anchors?.length?inventory.anchors:[[0,0]]);
+   add('OVERHEAD_UNTIL_M','number',inventory.overheadUntilM??0);
+   add('defaultSpeed','number',inventory.defaultSpeed??90);
    add('corridorData',"import('../corridor-spec').CorridorSpec",corridor);
    add('structureData',"import('../highway-structures').HighwayStructureData",structures);
    add('SPECS',"readonly import('../fuel-stations').FuelStationSpec[]",inventory.stations??[]);

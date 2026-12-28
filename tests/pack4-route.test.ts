@@ -65,3 +65,11 @@ it('selects inventories by route without inheriting stops or crossings',()=>{
  expect(stationsForRoute('unlisted-route')).toEqual([]);
  expect(waterCrossingsFor('unlisted-route')).toEqual([]);
 });
+import {ROUTE_SCENERY,HWY1_LEG_VEGETATION,KM_ANCHORS,defaultSpeed} from '../src/world/generated/active-inventory';
+import {chainageOfKm,postedSpeedAt} from '../src/world/road-signs';
+it('indexes route inventories and maps every declared distance anchor',()=>{
+ for(const group of [ROUTE_SCENERY,HWY1_LEG_VEGETATION])
+   for(const [id,data] of Object.entries(group))expect(data.routeId).toBe(id);
+ for(const [km,s] of KM_ANCHORS)expect(chainageOfKm(km)).toBeCloseTo(s);
+ expect(postedSpeedAt('outside-corridor',10)).toBe(defaultSpeed);
+});

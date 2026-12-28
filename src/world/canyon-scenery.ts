@@ -10,24 +10,12 @@ import { riverProfile } from "./water-profile";
  * the shoulder and never reaches across the road except under a bridge (side 0). Visual only.
  */
 import type { LocalFrame, Vec3 } from './geodesy';
-import { HWY1_HOPE_CACHE_CREEK_SCENERY } from './generated/hwy1-hope-cache-creek-scenery';
-import { HWY1_CACHE_CREEK_KAMLOOPS_SCENERY } from './generated/hwy1-cache-creek-kamloops-scenery';
-import { HWY1_KAMLOOPS_SALMON_ARM_SCENERY } from './generated/hwy1-kamloops-salmon-arm-scenery';
-import { HWY1_SALMON_ARM_REVELSTOKE_SCENERY } from './generated/hwy1-salmon-arm-revelstoke-scenery';
-import { HWY1_REVELSTOKE_GOLDEN_SCENERY } from './generated/hwy1-revelstoke-golden-scenery';
-import { HWY1_GOLDEN_BANFF_SCENERY } from './generated/hwy1-golden-banff-scenery';
 import type { WorldRoute } from './route';
 import type { GroundZone, RiverRun, RiverTone, ScenerySpec } from './scenery-spec';
 
 /** Scenery of the Highway 1 legs beyond Hope, by route id. */
-export const ROUTE_SCENERY: Readonly<Record<string, ScenerySpec>> = {
-  [HWY1_HOPE_CACHE_CREEK_SCENERY.routeId]: HWY1_HOPE_CACHE_CREEK_SCENERY,
-  [HWY1_CACHE_CREEK_KAMLOOPS_SCENERY.routeId]: HWY1_CACHE_CREEK_KAMLOOPS_SCENERY,
-  [HWY1_KAMLOOPS_SALMON_ARM_SCENERY.routeId]: HWY1_KAMLOOPS_SALMON_ARM_SCENERY,
-  [HWY1_SALMON_ARM_REVELSTOKE_SCENERY.routeId]: HWY1_SALMON_ARM_REVELSTOKE_SCENERY,
-  [HWY1_REVELSTOKE_GOLDEN_SCENERY.routeId]: HWY1_REVELSTOKE_GOLDEN_SCENERY,
-  [HWY1_GOLDEN_BANFF_SCENERY.routeId]: HWY1_GOLDEN_BANFF_SCENERY,
-};
+import {ROUTE_SCENERY} from './generated/active-inventory';
+export {ROUTE_SCENERY};
 export function sceneryFor(routeId: string): ScenerySpec | undefined { return ROUTE_SCENERY[routeId]; }
 
 /** Ribbon rows along the road, metres. */
