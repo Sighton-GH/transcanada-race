@@ -594,6 +594,6 @@ html.reduce-motion :is(.loading-line,.place-sign,.driving-shortcuts button){anim
 #app #photo-tools output{color:#ffdf8c;font-variant-numeric:tabular-nums}
 #app #photo-tools input{grid-column:1/-1;min-height:44px;accent-color:#ffd575}
 #app :is(.car-details .tile,.map-towns button,#photo-tools button){min-height:44px;font-size:max(1rem,16px)}
-#app .car-details [aria-pressed=true]{color:#10191d;background:#ffdf8c}
+#app .car-details [aria-current=true]{color:#10191d;background:#ffdf8c}
 #app .map-picker svg:has(#profile-pin){cursor:crosshair;background:#0d1722}
 .reduce-motion #app :is(.car-details,#photo-tools,.map-picker) *{transition:none!important;animation:none!important}
