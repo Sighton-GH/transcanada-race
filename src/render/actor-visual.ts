@@ -23,10 +23,10 @@ import type {Scene} from '@babylonjs/core/scene';
 import type {VehicleDefinition,VehicleState} from '../vehicles/types';
 import {partSize,type DetailLevel} from './actor-detail';
 import {BRAKE_GLOW,createCarVisual,daylightGlow,DRIVER_FINISH,ROAD_DAYLIGHT,headlampGlow,signalGlow,paintRoughness,paintCoatRoughness,poseWheels,RUNNING_GLOW,type CarLights,type CarVisual,type CarWeather} from './car';
-import {crackLines,CRACKS_FROM,lampsLeft,scuffed} from './broken-parts';
+import {crackLines,CRACKS_FROM,lampsLeft,scuffed,Scratches,setShape} from './broken-parts';
 import {CarPalette,PALETTE_COLUMNS,type Finish} from './car-palette';
 import {frameOf} from './body-bend';
-import {damageZones,deformBody,looseBumper,mirrorGone,raiseParts,tucked,type BodyFrame} from './damage-shape';
+import {damageKey,damageZones,deformBody,looseBumper,mirrorGone,raiseParts,tucked,type BodyFrame} from './damage-shape';
 import {LooseBumper,type TornShapes} from './loose-bumper';
 import type {FarSource} from './distant-car';
 import {keepGlassDepthPass} from './glass-prepass';
@@ -45,7 +45,7 @@ interface Part{name:string;column:number;node:number;start:number;count:number;/
  /** Drawn only from some way off: 1 solid dark glass in place of the see-through glass and who sits behind it, 2 the whole vehicle in simpler shapes. */far:0|1|2;/** Body stripes are drawn only on cars that have them. */stripe:boolean;/** The driver, whom the driver's own eyes do not see. */crew:boolean;
  /** Bends with the bodywork: vertex by vertex, or (when it has a place of its own) as a whole. */bends:'skin'|'vertices'|'whole'|/** A mirror's glass: stays, or goes with the mirror. */'mirror'|null;origin:Vector3;}
 interface Template{coated:boolean;nodes:Node[];parts:Part[];finishes:Finish[];columns:Map<string,number>;positions:Float32Array;normals:Float32Array;nodeOf:Float32Array;min:Vector3;max:Vector3;frame:BodyFrame|null;order?:SkinOrder;}
-interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean;as?:number}[];glass:VertexData|null;/** What shows where a bumper hangs off, at each end. */torn:TornShapes|null;/** The cracked screens, made when one first breaks. */cracks:Partial<Record<'front'|'rear',VertexData|null>>;}
+interface ActorTemplate extends Template{wheelNodes:{steer:number;spin:number;front:boolean;as?:number}[];glass:VertexData|null;/** What shows where a bumper hangs off, at each end. */torn:TornShapes|null;/** The cracked screens, made when one first breaks. */cracks:Partial<Record<'front'|'rear',VertexData|null>>;scratches?:Scratches;}
 /** Built once for each kind of car: making its surfaces takes tens of milliseconds, which used to fall on the frame a car appeared in. */
 const templates=new Map<string,ActorTemplate>();
 const isRoadVehicle=(def:VehicleDefinition)=>!!def.bodyStyle&&def.bodyStyle!=='hypercar';
@@ -329,6 +329,13 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
   let data=shape.cracks[end];if(data===undefined){const lines=crackLines({positions:shape.glass.positions!,indices:shape.glass.indices!},end,def.id.length*7919+def.id.charCodeAt(0));data=null;if(lines){data=new VertexData();data.positions=lines.positions;data.indices=lines.indices;const normals:number[]=[];VertexData.ComputeNormals(lines.positions,lines.indices,normals);data.normals=normals;}shape.cracks[end]=data;}
   if(!data)return;const mesh=new Mesh(name,scene);data.applyToMesh(mesh);skin.dress(mesh,skin.column('plate'));mesh.parent=root;mesh.isPickable=false;meshes.push(mesh);
  };
+ /** Streaks of bare metal on a side that something rubbed along. */
+ const scratch=(side:-1|1,zones:ReturnType<typeof damageZones>)=>{
+  const name=`cracked-${side<0?'left':'right'}-paint`,made=meshes.find(mesh=>mesh.name===name),part=shape.parts.find(p=>p.name==='sculpted-body');
+  const data=zones.dents&&shape.frame&&part?(shape.scratches??=new Scratches(shape.positions.subarray(part.start*3,(part.start+part.count)*3),Array.from(part.indices,i=>i-part.start),shape.frame,def.id.length*104729+def.id.charCodeAt(1))).on(side,zones):null;
+  if(!data){made?.setEnabled(false);return;}if(made){made.setEnabled(true);setShape(made,data);return;}
+  const mesh=new Mesh(name,scene);setShape(mesh,data);skin.dress(mesh,skin.column('plate'));mesh.parent=root;mesh.isPickable=false;meshes.push(mesh);
+ };
  let worn=0,front=0,rear=0,beam=0,tail=1;
  const shine=()=>{skin.surface(painted,Math.max(0,metallic),paintRoughness(metallic,wetness)+.30*worn);skin.coat(painted,.95-.62*worn,paintCoatRoughness(wetness)+.25*worn);};if(road)metallic=ROAD_PAINT_METAL;
  const tailLamps=()=>{const [r,g,b]=(rider?RIDER_LAMPS:CAR_LAMPS)[brakes?1:0]!,left=lampsLeft(rear)*tail;skin.glow(lamps,r*left,g*left,b*left);},headLamps=()=>{const left=lampsLeft(front);skin.glow(skin.column('headlight'),...headlampGlow(beam,left));if(skin.has('led'))skin.glow(skin.column('led'),...daylightGlow(road?ROAD_DAYLIGHT*left:left));};
@@ -349,9 +356,9 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
     if(c.metallic!==metallic){metallic=c.metallic;shine();}
     skin.stripes(c.stripe);
    }
-   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');
+   const zones=damageZones(state.damage),key=damageKey(zones);
    if(key===crumple||crumple===''&&key==='0:0:0:0:0'){fragments(state);return;}crumple=key;skin.bend(zones);
-   worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();tailLamps();headLamps();crack('front',front>CRACKS_FROM);crack('rear',rear>CRACKS_FROM);
+   worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();tailLamps();headLamps();crack('front',front>CRACKS_FROM);crack('rear',rear>CRACKS_FROM);scratch(-1,zones);scratch(1,zones);
    if(looseBumper(zones.front)>0||looseBumper(zones.rear)>0)tearBumpers();
    for(const bumper of bumpers)bumper.pose(zones,shape.frame!);
    fragments(state);

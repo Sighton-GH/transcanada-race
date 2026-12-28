@@ -15,7 +15,7 @@ import {DynamicTexture} from '@babylonjs/core/Materials/Textures/dynamicTexture'
 import type {Scene} from '@babylonjs/core/scene';
 import {dressCarGlass,GLASS_FROM_INSIDE,GLASS_FROM_OUTSIDE} from './car-palette';
 import {bodyBender,frameOf} from './body-bend';
-import {damageZones,mirrorGone,tucked,wheelTilt,type BodyFrame,type DamageZones} from './damage-shape';
+import {damageKey,damageZones,mirrorGone,tucked,wheelTilt,type BodyFrame,type DamageZones} from './damage-shape';
 import {batchRigMeshes} from './mesh-geometry';
 import {setRoughness} from './material-uniforms';
 import {carDesign,wheelArchRadius} from './car-design';
@@ -24,7 +24,7 @@ import {buildCanopy} from './car-canopy';
 import {buildDriver,buildSeats,buildTub,eyeHeight} from './car-cabin';
 import {buildCockpit} from './car-cockpit';
 import {buildMirrors,dressFront,dressRear,dressSides,dressTop} from './car-dress';
-import {crackLines,CRACKS_FROM,lampsLeft,scuffed} from './broken-parts';
+import {crackLines,CRACKS_FROM,lampsLeft,scuffed,Scratches,setShape} from './broken-parts';
 import {CarKit} from './car-kit';
 import {surfaceMesh} from './car-surfaces';
 import {LooseBumper,tornShapes,type TornShapes} from './loose-bumper';
@@ -192,7 +192,14 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
  const dull=()=>{setRoughness(paint,paintRoughness(previousMetal,wetness)+.30*worn);paint.clearCoat.intensity=.95-.62*worn;paint.clearCoat.roughness=paintCoatRoughness(wetness)+.25*worn;};
  /** Cracks in the screen at an end that was hit hard, gone again once it is repaired. */
  const crack=(end:'front'|'rear',shown:boolean)=>{const name=`cracked-${end}-screen`,made=meshes.find(mesh=>mesh.name===name);if(made||!shown){made?.setEnabled(shown);return;}const lines=crackLines({positions:glazing.getVerticesData(VertexBuffer.PositionKind)!,indices:glazing.getIndices()!},end,def.id.length*7919+def.id.charCodeAt(0));if(lines)kit.surface(name,lines,plate);};
- const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');if(key===previousShape)return;previousShape=key;bend?.(zones);hit=zones;worn=scuffed(zones);dull();crack('front',zones.front>CRACKS_FROM);crack('rear',zones.rear>CRACKS_FROM);
+ /** Streaks of bare metal on a side that something rubbed along. */
+ let scratches:Scratches|null=null;
+ const scratch=(side:-1|1,zones:DamageZones)=>{
+  const name=`cracked-${side<0?'left':'right'}-paint`,made=meshes.find(mesh=>mesh.name===name);if(!zones.dents){made?.setEnabled(false);return;}
+  const data=(scratches??=new Scratches(bodyData.positions,bodyData.indices,frame,def.id.length*104729+def.id.charCodeAt(1))).on(side,zones);if(!data){made?.setEnabled(false);return;}
+  if(made){made.setEnabled(true);setShape(made,data);}else kit.surface(name,data,plate);
+ };
+ const updateDamage=(damage:VehicleState['damage'])=>{const zones=damageZones(damage),key=damageKey(zones);if(key===previousShape)return;previousShape=key;bend?.(zones);hit=zones;worn=scuffed(zones);dull();crack('front',zones.front>CRACKS_FROM);crack('rear',zones.rear>CRACKS_FROM);scratch(-1,zones);scratch(1,zones);
   for(const glass of sideGlass){const gone=mirrorGone(zones,glass.at.x);if(detailed)glass.mesh.setEnabled(!gone);else if(gone)glass.mesh.position.fromArray(tucked(frame,glass.at.x,glass.at.z));else glass.mesh.position.copyFrom(glass.at);}
   for(const {side,open} of fillers)open.position.copyFrom(carFiller(def,side,damage).position);
   for(const bumper of bumpers)bumper.pose(zones,frame);};

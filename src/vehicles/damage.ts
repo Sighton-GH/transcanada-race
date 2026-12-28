@@ -58,12 +58,27 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): Tota
 }
 /** Places where the body can be pushed in: five across by nine along, and the roof. */
 export const DENT_ACROSS = 5, DENT_ALONG = 9, DENT_ROOF = DENT_ACROSS * DENT_ALONG;
-/** Marks the body where it was hit: `at` from the car's centre of mass, `dv` the change of speed into the thing, `increment` its damage. */
-export function dentBody(state: VehicleState, at: Readonly<Vec3>, dv: number, increment: number): void {
+/** Where a blow marks the body. */
+export interface Dent {
+  /** From the car's centre of mass. */
+  at: Readonly<Vec3>;
+  /** The side that was hit; 'bottom' for something that comes down on the roof, or a road under a car on its back. */
+  side: CollisionEvent['side'];
+  /** Change of speed into the thing, m/s, and the damage it did. */
+  dv: number; increment: number;
+  /** A tree or a post goes in at one place, a wall or another car over the whole width. */
+  narrow?: boolean;
+}
+/** Marks the body where it was hit. */
+export function dentBody(state: VehicleState, { at, side, dv, increment, narrow }: Dent): void {
+  const depth = dv * .004 + Math.min(1, increment * 2.4); if (depth < 1e-4) return;
   const def = getVehicleDefinition(state.definitionId), cell = (v: number, count: number) => Math.max(0, Math.min(count - 1, Math.round((v + .5) * (count - 1))));
-  const depth = dv * .004 + Math.min(1, increment * 1.6); if (depth < 1e-4) return;
-  const grid = state.damage.dents ??= Array<number>(DENT_ROOF + 1).fill(0), i = at.y + def.cogHeightM > def.heightM * .84 ? DENT_ROOF : cell(at.x / def.widthM, DENT_ACROSS) + DENT_ACROSS * cell(at.z / def.lengthM, DENT_ALONG);
-  grid[i] = Math.min(1, grid[i]! + depth);
+  const grid = state.damage.dents ??= Array<number>(DENT_ROOF + 1).fill(0), press = (i: number, by: number) => { grid[i] = Math.min(1, grid[i]! + by); };
+  if (side === 'bottom') { press(DENT_ROOF, depth); return; }
+  // The place that touched can read well inside the car, for what was hit went that deep in this step: the side it came from is known.
+  const across = side === 'left' ? 0 : side === 'right' ? DENT_ACROSS - 1 : cell(at.x / def.widthM, DENT_ACROSS), along = side === 'rear' ? 0 : side === 'front' ? DENT_ALONG - 1 : cell(at.z / def.lengthM, DENT_ALONG);
+  if (side === 'left' || side === 'right') { press(across + DENT_ACROSS * along, depth); return; }
+  for (let x = 0; x < DENT_ACROSS; x++) { const share = Math.max(0, 1 - Math.abs(x - across) * (narrow ? .6 : .2)); if (share) press(x + DENT_ACROSS * along, depth * share); }
 }
 /** Free station repair of crash damage: requires an actual station and a stopped vehicle. Worn parts stay worn (wear.ts). */
 export function repairVehicle(state: VehicleState, atStation: boolean): boolean {

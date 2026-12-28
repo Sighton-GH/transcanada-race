@@ -677,7 +677,7 @@ export class PhysicsWorld {
   private breakThrough(state: VehicleState, body: RigidBody, dt: number) {
     const broken = this.trees.strike(state, body, dt) ?? this.land.strike(state, body, dt); if (!broken) return;
     const { tree, deltaVMps, harmMps } = broken, increment = blowDamage(harmMps), at = rotate(inverse(body.rotation()), { x: tree.x - state.position.x, y: 0, z: tree.z - state.position.z }), def = getVehicleDefinition(state.definitionId);
-    dentBody(state, { x: at.x, y: 0, z: def.lengthM / 2 }, harmMps, increment);
+    dentBody(state, { at, side: 'front', dv: harmMps, increment, narrow: true });
     return { tree, deltaVMps, totalled: applyCollision(state, { deltaVMps: harmMps, side: 'front', increment }) };
   }
   /** The first building or wall in the way of a fall. */
@@ -1013,6 +1013,8 @@ export class PhysicsWorld {
       const side: CollisionEvent['side'] = Math.abs(local.y) > Math.max(Math.abs(local.x), Math.abs(local.z)) ? 'bottom' : Math.abs(local.x) > Math.abs(local.z) ? (local.x > 0 ? 'left' : 'right') : (local.z < 0 ? 'front' : 'rear');
       // The floor on the road, the verge or a bank, held up by it, is driving and no crash. Only a very hard landing counts.
       if (push.y > .55 && this.isGround(touched)) {
+        // On its back or its side: the road presses the roof in.
+        if (side === 'bottom' && local.y < 0 && deltaV > .5) dentBody(state, { at: { x: 0, y: 0, z: 0 }, side, dv: deltaV, increment: blowDamage(deltaV) });
         if (deltaV < 12 || now - (this.landedAt.get(actor.id) ?? -Infinity) < .2) continue;
         this.landedAt.set(actor.id, now); this.tell(touch, deltaV, side, before, applyCollision(state, { deltaVMps: deltaV - 2.5, side })); continue;
       }
@@ -1034,7 +1036,7 @@ export class PhysicsWorld {
       let crash = this.crashes.get(key); if (!crash) this.crashes.set(key, crash = new Crash());
       const increment = crash.add(now, axial, closing, slide, material ? wallHardness(material) : this.hardness(body, touched, other, target));
       const at = point && rotate(inverse(body.rotation()), sub(point, body.translation()));
-      if (at) dentBody(state, at, axial, increment);
+      if (at && (side !== 'bottom' || local.y < 0)) dentBody(state, { at, side, dv: axial, increment, narrow: !!(this.trees.trunkOf(other) || this.land.treeOf(other)) });
       if (actor.id === 'player' && side !== 'bottom' && slide > 3) this.scrape = { at: add(point ?? body.translation(), this.origin), slideMps: slide, pushMps2: axial / dt, side, elapsedS: now };
       const totalled = applyCollision(state, { deltaVMps: crash.sum, side, increment, along: at ? at.z / getVehicleDefinition(state.definitionId).lengthM : 0 });
       if (crash.report(axial, now) || totalled) { this.untold.delete(crash); this.tell(touch, crash.sum, side, before, totalled); } else if (actor.id === 'player') this.untold.set(crash, [touch, crash.sum, side, before, null]);

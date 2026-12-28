@@ -32,6 +32,8 @@ const TUCKED_ACROSS = .38, TUCKED_UP = .3;
 export const mirrorGone = (zones: Readonly<Pick<DamageZones, 'left' | 'right'>>, x: number): boolean => (x < 0 ? zones.left : zones.right) >= .72;
 /** Where the glass of a mirror goes that is gone: inside the door, out of sight. */
 export const tucked = (frame: Readonly<BodyFrame>, x: number, z: number): [number, number, number] => [Math.sign(x) * frame.widthM * TUCKED_ACROSS, frame.minY + (frame.maxY - frame.minY) * TUCKED_UP, z];
+/** The same as long as nothing changed that can be seen: a car that rubs along a barrier is not bent anew in every frame. */
+export const damageKey = (z: Readonly<DamageZones>): string => [z.body, z.front, z.rear, z.left, z.right].map(v => Math.round(v * 400)).join(':') + (z.dents?.map(v => Math.ceil(v * 60)).join(',') ?? '');
 /** Largest crumple of the nose or tail, metres (a heavy frontal hit shortens the car by this). */
 export const MAX_CRUMPLE_M = 0.38;
 /** Largest inward door/side-panel dent, metres. */
