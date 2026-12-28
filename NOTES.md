@@ -82,3 +82,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 3 • forest:d adds juvenile conifers under pine, spruce and larch with quality-dependent whorls. Bounds include every appended limb, fern and sapling. forest and ferns. Compare mountain forest against coastal understory. Slopes and repeats still need inspection.
 
 4 • verge:b fills up to 24 closest card and blade strips before first draw and retains old strips during replacement. Renderer and verge. Check the first moving frame and loading duration. Late tiles still arrive asynchronously.
+
+5 • shadows:a now samples projected stand cover along the solar direction and follows the active quality reach when fading out of real shadows. surface-look, renderer. Check low sun moving through a stand, particularly after Auto switches.

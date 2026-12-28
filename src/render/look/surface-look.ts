@@ -68,6 +68,7 @@ export class TrackFilm {
  }
 }
 export class SurfaceArt {
+ shadowReach=0
  readonly bridges=new BridgeJoints()
  readonly tracks=new TrackFilm()
  private static readonly byScene=new WeakMap<Scene,SurfaceArt>();
@@ -228,8 +229,12 @@ export const LAND_LOOK=`
   lkAlbedo=mix(lkAlbedo,leafy*.8,cover*mix(.35,.95,close));
  }
  ${pack.shadows==='a'?`
- float crown=tex2Lod(lookStand,place/4096.,0.).x;
- lkAlbedo=lkAlbedo*(1.-.46*crown*smoothstep(35.,175.,away)*(.65+.35*max(0.,slSun.y)));
+ vec2 slopeShade=slSun.xz*(8./max(.24,slSun.y));
+ float crown=tex2Lod(lookStand,place/4096.,0.).x*.34
+  +tex2Lod(lookStand,(place+slopeShade*.54)/4096.,0.).x*.4
+  +tex2Lod(lookStand,(place+slopeShade)/4096.,0.).x*.26;
+ float beyond=smoothstep(lookPools.y*.68,lookPools.y+12.,away);
+ lkAlbedo=lkAlbedo*(1.-.49*crown*beyond*smoothstep(-.08,.32,slSun.y));
  `:''}
  // Closed forest far off, where single trees are no longer drawn.
  lkGrain=clamp(dot(lkAlbedo,vec3(.3,.59,.11))/max(.004,dot(tone,vec3(.3,.59,.11))),.35,2.2);
@@ -469,7 +474,8 @@ class SurfacePlugin extends MaterialPluginBase {
  private cold=false;private detail=-1;private tileVersion=-1;
  override bindForSubMesh(u:UniformBuffer):void{
   // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
-  if(pack.night==='b'&&(this.kind==='road'||this.kind==='land'))u.updateFloat4('lookPools',streetPools(this._material.getScene()).brightness,0,0,0);
+  if((pack.night==='b'||pack.shadows==='a')&&(this.kind==='road'||this.kind==='land'))
+   u.updateFloat4('lookPools',pack.night==='b'?streetPools(this._material.getScene()).brightness:0,this.art.shadowReach,0,0);
   if(pack.joints==='a'&&this.kind==='road'){
    u.updateFloat4('lookBridgeA',...this.art.bridges.a)
    u.updateFloat4('lookBridgeB',...this.art.bridges.b)

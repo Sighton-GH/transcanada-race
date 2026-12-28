@@ -18,3 +18,7 @@ it('forces a full refresh after a cut or bad projection',()=>{
  b[12]=NaN
  expect(stableProjection(a,b)).toBe(false)
 })
+import {SHADOW_LEVELS} from '../src/render/look/sun-shadows'
+it('leaves room for the stand handover in each enabled cascade set',()=>{
+ for(const level of SHADOW_LEVELS)if(level)expect(level.reachM*.68).toBeLessThan(level.reachM+12)
+})
