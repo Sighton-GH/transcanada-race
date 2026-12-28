@@ -12,3 +12,14 @@ it.each(RACE_LEGS)('keeps stopping distance on $id',leg=>{
   expect(warningDistance(v,leg.road==='two-way'?.4:.6)).toBeGreaterThan(v*2+v*v/10);
  }
 });
+import {radiatorLeak} from '../src/render/crash-effects';
+it('vents while damaged, runs dry, then resets on repair',()=>{
+ const state={damage:{cooling:0},collapse:{front:.6,coolant:.5}} as VehicleState;
+ expect(radiatorLeak(state)).toBeGreaterThan(.7);
+ expect(panelWarning(state,60)).toBe('WHEEL');
+ state.collapse!.coolant=0;
+ expect(radiatorLeak(state)).toBe(0);
+ expect(panelWarning(state,60)).toBe('COOLANT');
+ delete state.collapse;
+ expect(panelWarning(state,60)).toBe('');
+});

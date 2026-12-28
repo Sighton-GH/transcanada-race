@@ -26,3 +26,4 @@ export const arches=pick('arches',{now:'Wheel spin only',a:'Progressive tyre scr
 export const tailbacks=pick('tailbacks',{now:'Immediate queue response',a:'One opposing slowdown and paced restart',b:'Truck spacing, staggered restart and cautious passing'},'b');
 export const courtesy=pick('courtesy',{now:'Original lane-change decisions',a:'Signal before lane drops and yield to rescue units',b:'Longer merge preview and cooperative gap opening'},'b');
 export const strategy=pick('strategy',{now:'Fixed repair threshold and periodic error',a:'Mechanical triage and irregular mistakes',b:'Driver-dependent repair gamble near the finish'},'b');
+export const vapour=pick('vapour',{now:'Mixed grey smoke',a:'White radiator steam until the system empties',b:'Side-biased venting, reduced opacity and early leak warnings'},'b');

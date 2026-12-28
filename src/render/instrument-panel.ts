@@ -1,3 +1,4 @@
+import {vapour} from '../trials/pack-5';
 import {styleFor} from './cabin-style';
 import type { DynamicTexture } from '@babylonjs/core/Materials/Textures/dynamicTexture';
 import type { VehicleDefinition, VehicleState } from '../vehicles';
@@ -6,6 +7,10 @@ export function panelWarning(s: VehicleState, energy: number) {
   if (s.brakeTemperatureC >= 600) return 'BRAKES';
   if (s.temperatureC >= 120) return 'HOT';
   if ((s.collapse?.coolant??1)<.45)return 'COOLANT';
+  if(vapour==='b'&&s.collapse){
+    if(s.collapse.front>.5||Math.max(s.collapse.left,s.collapse.right)>.17)return 'WHEEL';
+    if(s.collapse.front>.18&&s.collapse.coolant<.98)return 'LEAK';
+  }
   if (s.damage?.flats)return 'TYRE';
   if (energy <= 10) return 'LOW';
   return s.cruiseActive ? 'CRUISE' : s.limiterEnabled ? 'LIMIT' : '';
