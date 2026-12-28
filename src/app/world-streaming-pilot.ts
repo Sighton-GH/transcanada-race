@@ -1,3 +1,5 @@
+import {joinField} from '../world/join-field';
+import {pack7} from '../trials/pack-7';
 import {clearCover} from '../world/cover-clearance';
 import {tileClocks} from './tile-workshop-timing';
 import {stitchPlan} from '../world/junction-plan';
@@ -269,6 +271,7 @@ interface GroundBeside {
   joins?: { before?: boolean; after?: boolean }; fromM?: number; toM?: number;
   /** Height of that section's ground, in this tile's own frame, where it is already installed. */
   across?: CorridorGroundInput['across'];
+  fields?: CorridorGroundInput['fields'];
   roadsAcross?: CorridorGroundInput['roadsAcross'];
 }
 function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, route: WorldRoute, grading?: PilotGrading, mark?: (phase: string) => void, beside: GroundBeside = {}): Generator<void, PilotSurfaceLease[]> {
@@ -326,7 +329,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   // One closed surface under and around everything (corridor-ground.ts), in place of the package's strip.
   const groundInterval: readonly [number, number] = [Math.max(interval[0], beside.fromM ?? -Infinity), Math.min(interval[1], beside.toM ?? Infinity)];
   const made = yield* corridorGroundSteps({ route, anchor, interval: groundInterval, opposite, undivided, shoulder: shoulder.mesh.positions, natural: terrain.mesh, coarse: grading.ground,
-    neighbours: beside.neighbours, joins: beside.joins, across: beside.across, roadsAcross: beside.roadsAcross,
+    fields: beside.fields, neighbours: beside.neighbours, joins: beside.joins, across: beside.across, roadsAcross: beside.roadsAcross,
     carve: positions => { carveRiverbeds(positions, anchor, crossings, route, frame, interval); } });
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < made.positions.length; i += 3) groundUvs.push(...uvAt(made.positions[i]!, made.positions[i + 2]!));
@@ -967,6 +970,7 @@ export class WorldStreamingPilot {
             beside.fromM = section_.startM - section_.offsetM;
             if (next) beside.toM = section_.endM - section_.offsetM;
             beside.joins = { before: !!previous && tile.startChainage <= section_.startM + 1e-6, after: !!next && tile.endChainage >= section_.endM - 1e-6 };
+            if(pack7.land!=="now") beside.fields=[...(beside.joins.before?[joinField(previous!,section_,section_,pack7.land)]:[]),...(beside.joins.after?[joinField(section_,next!,section_,pack7.land)]:[])];
             // The start of a section is bent onto the end of the one before it (blendIntoJoin).
             const bend = (from: PilotSection, to: PilotSection) => { const join = sectionJoinBend(from.route, to.startM - from.offsetM, to.route, to.startM - to.offsetM); return (p: { x: number; z: number }, chainage: number, lateral = 0, heading = 0) => joinOffset(join, p, chainage, lateral, heading); };
             const moved = (p: Vec3, d: Vec3): Vec3 => ({ x: p.x + d.x, y: p.y + d.y, z: p.z + d.z });

@@ -1,3 +1,4 @@
+import {pack7} from '../trials/pack-7';
 /**
  * The ground of one streamed tile: a single closed surface that runs under every road, ramp,
  * crossroad and bridge and out past the far land's hold-down, with no holes, overlaps or loose
@@ -70,6 +71,7 @@ export interface CorridorGroundInput extends Omit<CorridorRowInput, 'shoulder'> 
   /** Final height of another section's ground beyond the join (section frame), where that is already there. */
   across?: { before?: (x: number, z: number) => number | undefined; after?: (x: number, z: number) => number | undefined };
   /** Pavement of the section beyond a join, in this section's frame: the ground keeps under it too. */
+  fields?: Array<(x:number,z:number,y:number)=>number>;
   roadsAcross?: ReadonlyArray<readonly EdgePair[]>;
   /** The section goes on under another package before / after this tile: overlap it a little. */
   joins?: { before?: boolean; after?: boolean };
@@ -387,7 +389,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     const k = nodeKey(i, j, s), known = owners.get(k); if (known !== undefined) return known;
     const half = s * UNIT_M / 2, x = i * UNIT_M + half, z = j * UNIT_M + half; road.find(x, z);
     let owner: 0 | 1 | 2 = 0;
-    const c = road.chainage, over = half * 2 + 8;
+    const c = road.chainage, over = pack7.land==="c"?0:half * 2 + 8;
     if (road.distance <= reach) {
       // An overpass and its approaches belong to the tile that builds them.
       const plan = plans.find(p => { const w = (x - p.ox) * p.vx + (z - p.oz) * p.vz, r = (x - p.ox) * p.ux + (z - p.oz) * p.uz - w * p.cos / p.sin; return Math.abs(w) < p.half + 12 && r > p.r0 - 150 && r < p.r1 + 150; });
@@ -395,7 +397,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       else if (c >= start && c < end) owner = 1;
       else if (c < start) owner = routeStart ? (start - c < (joins.before ? over : 400) ? 1 : 0) : joins.before && start - c < over ? 1 : 0;
       else owner = routeEnd ? (c - end < (joins.after ? over : 400) ? 1 : 0) : joins.after && c - end < over ? 1 : 0;
-      if (!owner && !plan && (c < start - 2600 || c > end + 2600) && ownDistance(x, z) < GROUND_REACH_M && own.at(x, z) !== undefined) owner = 2;
+      if (pack7.land!=="c" && !owner && !plan && (c < start - 2600 || c > end + 2600) && ownDistance(x, z) < GROUND_REACH_M && own.at(x, z) !== undefined) owner = 2;
     }
     owners.set(k, owner);
     return owner;
@@ -523,6 +525,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // Two sections' surveys can differ by metres where they meet: the ground made second eases onto the first.
   for (const [across, edge, sign] of [[input.across?.before, start, 1], [input.across?.after, end, -1]] as const) {
     if (!across) continue;
+    if(input.fields?.length)continue;
     for (let v = 0; v < count; v++) {
       if (v % 1024 === 0) yield;
       const x = vi[v]! * UNIT_M, z = vj[v]! * UNIT_M, into = (road.find(x, z).chainage - edge) * sign;
@@ -533,6 +536,11 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       const h = positions[v * 3 + 1]! + (near.y - anchor.y - positions[v * 3 + 1]!) * smooth(1 - near.distance / SECTION_JOIN_M);
       positions[v * 3 + 1] = firm[v] ? Math.min(positions[v * 3 + 1]!, h) : Math.min(h, cap[v]! - anchor.y);
     }
+  }
+  for(const field of input.fields??[])for(let v=0;v<count;v++){
+    if(firm[v])continue;
+    const k=v*3+1,x=vi[v]*UNIT_M,z=vj[v]*UNIT_M;
+    if(road.find(x,z).distance>32)positions[k]=Math.min(cap[v],field(x,z,positions[k]+anchor.y))-anchor.y;
   }
   // Past the join the ground sinks under the other section's, whichever is made first.
   for (const [joined, edge, sign] of [[joins.before, start, 1], [joins.after, end, -1]] as const) if (joined) for (let v = 0; v < count; v++) {

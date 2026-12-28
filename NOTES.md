@@ -1,0 +1,6 @@
+# Pack 7 • G02 G03 G15 G29
+Unmeasured trials. No tests or builds run. Entries absent below are not started. Costs are design estimates per km, not measurements. Check worker parity and audit every route leg first. Keep now for comparison.
+Land a/b/c 0 extra faces, lattice up to 0.15 MB per join, clipping budget 2000 faces.
+
+01 Partial land a/b/c. Shared datum and owner cells. Check holes on bends and near roads. Offline bake and common triangulation remain. Pilot passes fields.  
+NOTES.md,src/app/world-streaming-pilot.ts,src/world/corridor-ground.ts,src/world/join-field.ts,tests/pack7-land.test.ts
