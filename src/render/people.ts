@@ -15,7 +15,11 @@ export function approachFoot(current:number,wanted:number,speed:number,dt:number
  const reach=Math.max(0,dt)*speed;
  return current+Math.min(reach,Math.max(-reach,wanted-current));
 }
-interface Path { motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
+import type {WorldActorScene} from '../ai/world-actors';
+import {getVehicleDefinition} from '../vehicles';
+import {excursion,springPose,threatened} from '../ai/crew-motion';
+import {movement} from '../trials/pack-5';
+interface Path { role?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
 const groups=new WeakMap<Scene,Set<Path[]>>();
 function paths(scene:Scene){
  let set=groups.get(scene);if(!set){set=new Set();groups.set(scene,set);}return set;
@@ -56,11 +60,13 @@ export function kneeOffset(rise:number,reach:number){
  const run=Math.max(.001,Math.hypot(rise,reach));
  return Math.sqrt(Math.max(0,.47*.47-run*run*.25))/run;
 }
-const MAX=1152;
+const MAX=2200;
 const coats=[0x942f1e,0x164d60,0xdd8022,0x30244d,0x297353,0x872746];
 const skin=[0xd99666,0x713c24,0xb67343,0xf4bb91];
 /** All body parts, packs and bicycles share one instanced draw. */
 export class People {
+ responders?:WorldActorScene['ground'];
+ private readonly team=new WeakMap<object,Path & {since:number;avoid:number}>();
  private readonly matrix=new Float32Array(MAX*16);
  private readonly colour=new Float32Array(MAX*4);
  private readonly mesh;
@@ -167,6 +173,36 @@ export class People {
     shown++;
    }
   };
+  if(movement!=='now'&&this.responders)for(const actor of this.responders.values()){
+   const v=actor.vehicle,role=actor.crew?.slot??(actor.incident?4:0);
+   if(!actor.crew&&!actor.incident&&!(actor.kind==='police'&&actor.emergencyLights))continue;
+   if(Math.abs(v.speedMps)>.35||v.carriedBy||actor.incident?.clear){this.team.delete(actor);continue}
+   if(this.count>900)break;
+   const range=Math.hypot(v.position.x-eyeX,v.position.z-eyeZ);
+   if(range>210)continue;
+   let p=this.team.get(actor);
+   if(!p){
+    p={...path(v.position,v.position,true),role,since:view.timeS,avoid:0};
+    this.team.set(actor,p);
+   }
+   const def=getVehicleDefinition(v.definitionId),s=Math.sin(v.heading),c=Math.cos(v.heading);
+   const t=view.timeS-p.since,len=def.lengthM+2,walk=excursion(t,len);
+   if(walk<=0)continue;
+   const along=def.lengthM*.33-walk*len,side=actor.direction;
+   const x0=v.position.x+s*along,z0=v.position.z+c*along;
+   let lateral=side*(def.widthM/2+.77);
+   const danger=threatened(x0+c*lateral,z0-s*lateral,view.cars);
+   p.avoid=approachFoot(p.avoid,danger?2.6:0,danger?7:1,view.dt);
+   lateral+=side*p.avoid;
+   const x=x0+c*lateral,z=z0-s*lateral;
+   if(threatened(x,z,view.cars))continue;
+   p.wave=Math.sin(5*t);
+   const target=walk===1?1:0;
+   p.action=movement==='b'?target:springPose(p.action??0,target,view.dt);
+   const face=t>len/1.22+19?1:-1;
+   this.figure(x-view.origin.x,v.position.y-def.cogHeightM-view.origin.y,z-view.origin.z,s*face,c*face,p,
+    walk===1?0:walk*len,range>70,false);
+  }
   visit(this.works);visit(this.local);
   for(const list of this.groups){if(shown>=(level?12:2))break;visit(list);}
   if(this.mesh.isEnabled()!==!!this.count)this.mesh.setEnabled(!!this.count);
@@ -176,9 +212,15 @@ export class People {
  }
  private figure(x:number,y:number,z:number,s:number,c:number,p:Path,d:number,far:boolean,cold:boolean){
   const {seed,work,cycle}=p,n=Math.floor(seed*137),scale=!work&&!cycle&&n%11===0?.74:.89+.17*(n%7)/6;
-  const coat=work?0xff6814:coats[n%coats.length]!,face=skin[n%4]!,dark=0x142132;
+  const action=p.action??0;
+  const coat=p.role===0?0x193c60:p.role===1?0x39a994:p.role===2?0xe7b528:p.role===4?0x627388:work?0xff6814:coats[n%coats.length]!,face=skin[n%4]!,dark=0x142132;
   // Local forward is +z. A link is an ellipsoid between two joints in the sagittal plane.
   const link=(side:number,h:number,f:number,H:number,F:number,width:number,colour:number,depth=width)=>{
+   if(this.count>=MAX)return;
+   if(p.role===1||p.role===4){
+    const drop=action*.4;
+    h-=drop*Math.min(1,h/.8);H-=drop*Math.min(1,H/.8);
+   }
    const i=this.count++,a=i*16,b=i*4,m=this.matrix,r=this.colour;
    const v=H-h,w=F-f,l=Math.hypot(v,w)||1,k=scale*depth/l;
    m[a]=c*width*scale;m[a+2]=-s*width*scale;
@@ -187,6 +229,23 @@ export class People {
    m[a+12]=x+scale*(side*c+(f+F)*.5*s);m[a+13]=y+scale*(h+H)*.5;m[a+14]=z+scale*(-side*s+(f+F)*.5*c);m[a+15]=1;
    r[b]=(colour>>16)/255;r[b+1]=(colour>>8&255)/255;r[b+2]=(colour&255)/255;r[b+3]=1;
   };
+  if(action>.1&&!far){
+   if(p.role===0)for(let i=0;i<4;i++){
+    link(.58,0,i*1.8,.46,i*1.8,.21,0xff5a11);
+    link(.58,.31,i*1.8,.38,i*1.8,.16,0xffedce);
+    link(.85,.02,i*1.8,.18,i*1.8,.07,0xff2607);
+   }
+   if(p.role===2){
+    link(.16,.09,-d,.09,.5,.095,0xc24b19);
+    link(.16,.09,.5,.85,.43,.09,0xbf7637);
+    for(let i=0;i<7;i++)link(.12+.12*Math.sin(i),.86-i*.12,.45+i*.21,.78-i*.12,.66+i*.21,.06+i*.035,0xeaf7ff);
+   }
+   if(p.role===4)link(.21,1.48,.08,1.65,.08,.072,dark);
+  }
+  if(p.role===1&&!far){
+   link(.58,.89,-.85,.89,1.05,.64,0xffbe44,.13);
+   for(const end of [-.7,.89])link(.58,.06,end,.87,end,.068,0x9daebb);
+  }
   const pram=!work&&!cycle&&scale>.8&&n%9===4,dog=!work&&!cycle&&n%9===2;
   const detail=!far;
   const lean=cycle?.28:!work&&n%5===0?.075:0,/* Lowest with both feet down, highest over a straight leg. */bob=detail&&d&&!cycle?-.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0;
@@ -225,7 +284,7 @@ export class People {
   }
   for(const side of [-1,1]){
    const phase=d?((d/((cycle&&detail?3.35:1.22)*scale)+(side>0?.5:0))%1):.25;
-   const stride=cycle?.16*Math.cos(phase*6.283):detail?plantedFoot(phase):.305-1.22*Math.min(phase,1-phase);
+   const stride=cycle?.16*Math.cos(phase*6.283):detail?p.role!==undefined&&movement==='a'?.26*Math.cos(phase*6.283):plantedFoot(phase):.305-1.22*Math.min(phase,1-phase);
    const foot=cycle?.32+.15*Math.sin(phase*6.283):.06+(phase>.5?-.14*Math.sin(phase*6.283):0);
    const knee=cycle?.34:detail?stride*.5+.07+Math.max(0,foot-.06)*.72:stride*.5+.065;
    if(far)link(side*.105,foot,stride,.94,0,.18,dark);
@@ -248,7 +307,7 @@ export class People {
     }
     link(side*.105,foot,stride-.06,foot,stride+.19,.113,0x211919);
     const hand=cycle?.54:pram?.45:dog&&side===1?.2:-stride*.8;
-    const height=pram||cycle?.97:.81;
+    const height=p.role===0&&side===1?.81+action*(.72+.25*(p.wave??0)):p.role===4&&side===1?.81+action*.77:pram||cycle?.97:.81;
     link(side*.211,1.01,hand*.3-.055,1.42+bob,lean,.154,coat);
     link(side*.211,height-.03,hand,1.13,hand*.3-.055,.124,coat);
     link(side*.211,height-.08,hand,height+.07,hand,.093,face);
