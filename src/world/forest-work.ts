@@ -61,11 +61,15 @@ function farmWorks(input:ThingsInput,out:ThingBuilder){
     if(y!==undefined)return {x,y,z};
   }
   const owns=(x:number,z:number)=>x>=b.x0&&x<b.x1&&z>=b.z0&&z<b.z1;
+  const pivots=new Set<number>();
   for(const c of cells)for(const a of c.areas){
     if(a.kind!==LAND.field&&a.kind!==LAND.pasture)continue;
     if(a.x1<b.x0||a.x0>b.x1||a.z1<b.z0||a.z0>b.z1)continue;
     if(dry){
-      const x=(a.x0+a.x1)/2,z=(a.z0+a.z1)/2,r=Math.min(a.x1-a.x0,a.z1-a.z0)*.46;
+      const [x0,z0,x1,z1]=a.extent??[a.x0,a.z0,a.x1,a.z1];
+      const x=(x0+x1)/2,z=(z0+z1)/2,r=Math.min(x1-x0,z1-z0)*.46;
+      if(pivots.has(a.seed)||x<a.x0||x>a.x1||z<a.z0||z>a.z1)continue;
+      pivots.add(a.seed);
       if(r<42||!owns(x,z))continue;
       const pipe=[165,164,144] as const;
       const n=Math.ceil(r/14);

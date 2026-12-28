@@ -27,3 +27,10 @@ it('buries both toes while keeping a wet invert between the banks',()=>{
    expect(channelHeight(sign*.57,4,4)).toBeGreaterThan(channelHeight(sign*.32,4,4.12));
  }
 });
+import {fieldStage} from '../src/world/land-map';
+it('follows crop-specific quarters across the same land cells',()=>{
+ expect(fieldStage('orchard','spring',.1)).toBe('bloom');
+ expect(fieldStage('hay','summer',.1)).toBe('windrow');
+ expect(fieldStage('cranberry','autumn',.1)).toBe('flood');
+ expect(fieldStage('alfalfa','winter',.1)).toBe('dormant');
+});

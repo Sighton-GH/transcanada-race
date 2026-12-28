@@ -53,3 +53,4 @@ Code only. No tests, builds, drives or audits run. Defaults stay at now pending 
 51 Job 4 — street-detail, surroundings generator, land-map, render/land-things, pack4-streets. Keep ramp-side objects, handle signed offsets and optional green and amber durations. Check newly generated cells and legacy tuples.
 52 Job 5 — build-roadside, osm-roadside, facades, pack4-buildings. Preserve measured hints independently by area, ease both transitions, alias unchanged wall positions. Inspect shader swap and shared buffer disposal.
 53 Job 6 — highway-structures and pack4-protection. Add closed mesh returns and buried posts at both wildlife approaches. Inspect nearby road clearances. Leave tunnels and bridge ends intact.
+54 Job 7 — land-map, forest-work, build-surroundings, pack4-fields. Optional original bounds support one pivot and consistent bearing. Add crop-specific seasonal colour and windrows. Check fitted land retains original bounds.

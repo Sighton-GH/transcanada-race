@@ -135,7 +135,7 @@ function compileSection(section, extract, trains) {
     const lines = placed(item, landReach); if (!lines) continue;
     const size = Math.abs(lines.reduce((sum, l, k) => sum + (item.roles[k] === 'i' ? -1 : 1) * Math.abs(areaOf(l)), 0));
     if (size < 60) continue;
-    land.push({ eventYear:event?Number(year??1):0, kind, size: item.roles ? Math.max(size, (b => (b[1] - b[0]) * (b[3] - b[2]) * .3)(boxOf(lines))) : size, lines: lines.map(l => thin(l, kind === LAND.water ? .8 : 1.2)), ...(event?{farm:[event,0,hashId(item.id),age||0]}:FARMED.has(kind) ? { farm: [namedCrop(item.tags), Math.round(mainBearing(lines) * 100), hashId(item.id), Math.round(size / 1000) / 10] } : {}), id: item.id });
+    land.push({ eventYear:event?Number(year??1):0, kind, size: item.roles ? Math.max(size, (b => (b[1] - b[0]) * (b[3] - b[2]) * .3)(boxOf(lines))) : size, lines: lines.map(l => thin(l, kind === LAND.water ? .8 : 1.2)), ...(event?{farm:[event,0,hashId(item.id),age||0]}:FARMED.has(kind) ? { farm: [namedCrop(item.tags), Math.round(mainBearing(lines) * 100), hashId(item.id), Math.round(size / 1000) / 10, ...boxOf(lines).map(Math.round)] } : {}), id: item.id });
   }
   // Large areas first, what lies on them after; water last of all.
   land.sort((a, b) => Number(a.kind === LAND.water) - Number(b.kind === LAND.water) || a.eventYear-b.eventYear || b.size - a.size || (a.id < b.id ? -1 : 1));

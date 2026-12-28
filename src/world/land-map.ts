@@ -33,7 +33,7 @@ export const EDGE_RANGE_M = 8;
 export interface LandCell {
   readonly schema: 'tcr-land-cell/1'; readonly i: number; readonly j: number; readonly region: Region;
   /** Areas, large ones first and water last: [class, outlines, crop, bearing, number, hectares]. */
-  readonly land: readonly (readonly [number, readonly (readonly number[])[], string?, number?, number?, number?])[];
+  readonly land: readonly (readonly [number, readonly (readonly number[])[], string?, number?, number?, number?,number?,number?,number?,number?])[];
   /** [kind, half width in decimetres, gravel, points, 1 where it has street lamps]. */
   readonly streets: readonly (readonly [number, number, number, readonly number[], number?])[];
   /** [siding, bridge, points], and for tracks that trains run on: the line's number and the metres along it of the first and last point. */
@@ -162,7 +162,7 @@ export function fieldAt(area: { readonly kind: number; readonly crop: string; re
   return { crop: known ?? (grass ? (hash(id, 1) < .3 ? 'cut-hay' : 'hay') : cropFor(region, hash(id, 7))), bearing: pack4.farms==='a'||(k & 1) ? bearing : bearing + Math.PI / 2, edgeM: edge, id };
 }
 
-interface Area { kind: number; crop: string; bearing: number; seed: number; hectares: number; /** Edges as x, z pairs in the frame of the section. */ edges: Float64Array; x0: number; x1: number; z0: number; z1: number }
+interface Area { extent?:readonly [number,number,number,number]; kind: number; crop: string; bearing: number; seed: number; hectares: number; /** Edges as x, z pairs in the frame of the section. */ edges: Float64Array; x0: number; x1: number; z0: number; z1: number }
 interface Line { x: Float64Array; z: Float64Array; half: number; tone: number; x0: number; x1: number; z0: number; z1: number }
 /** A land cell ready to paint from: outlines in the section's own plan. */
 export class OpenCell {
@@ -170,15 +170,16 @@ export class OpenCell {
   readonly region: Region; readonly x: number; readonly z: number;
   constructor(readonly data: LandCell) {
     const ox = this.x = data.i * LAND_CELL_M, oz = this.z = data.j * LAND_CELL_M; this.region = data.region;
-    for (const [kind, outlines, crop = '', bearing = 0, seed = 0, hectares = 0] of data.land) {
+    for (const [kind, outlines, crop = '', bearing = 0, seed = 0, hectares = 0,left,right,bottom,top] of data.land) {
       const edges: number[] = []; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
       for (const flat of outlines) {
         let u = 0, v = 0, px = 0, pz = 0;
         for (let k = 0; k < flat.length; k += 2) { u += flat[k]!; v += flat[k + 1]!; const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (k) edges.push(px, pz, x, z); px = x; pz = z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
       }
       const boundary=Float64Array.from(edges);
-      const axis=pack4.farms==='a'?longAxis(boundary,bearing/100):bearing/100;
-      this.areas.push({ kind, crop, bearing: axis, seed, hectares, edges: boundary, x0, x1, z0, z1 });
+      const extent=left!==undefined&&right!==undefined&&bottom!==undefined&&top!==undefined?[left,bottom,right,top] as const:undefined;
+      const axis=pack4.farms==='a'&&!extent?longAxis(boundary,bearing/100):bearing/100;
+      this.areas.push({ ...(extent?{extent}:{}), kind, crop, bearing: axis, seed, hectares, edges: boundary, x0, x1, z0, z1 });
     }
     const line = (flat: readonly number[], half: number, tone: number): Line => {
       const n = flat.length / 2, x = new Float64Array(n), z = new Float64Array(n); let u = 0, v = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -301,8 +302,18 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       if (kind === LAND.pasture) mixTo(rgb, STRAW, dry * (season === 'spring' ? .3 : .7));
       if (region !== 'metro' && region !== 'valley' && region !== 'valley-east' && season === 'winter') mixTo(rgb, [150, 134, 96], .5);
       if(pack4.farms==='a'&&region==='dry-thompson'&&season!=='winter'){
-        const amount=pivot(x,z,area.x0,area.z0,area.x1,area.z1);
+        const amount=area.extent?pivot(x,z,...area.extent):pivot(x,z,area.x0,area.z0,area.x1,area.z1);
         mixTo(rgb,season==='autumn'?[164,139,72]:[90,127,54],amount);
+      }
+      if(pack4.farms==='a'){
+        const stage=fieldStage(field.crop,season,tone);
+        const v=z*Math.cos(field.bearing)-x*Math.sin(field.bearing);
+        const stripe=.5+.5*Math.cos(v*1.4+field.id%13);
+        if(stage==='windrow')mixTo(rgb,STRAW,.18+.46*stripe**4);
+        else if(stage==='bloom')mixTo(rgb,[213,185,174],.18+.19*stripe);
+        else if(stage==='flood')mixTo(rgb,[104,63,67],.4+.24*fine);
+        else if(stage==='stubble')mixTo(rgb,[155,132,86],.23+.34*stripe);
+        else if(stage==='dormant')mixTo(rgb,[106,92,77],.15+.28*stripe);
       }
       // Mountain meadows are mapped like pasture, but nobody waters or feeds them.
       if (region === 'selkirk' || region === 'rockies' || region === 'monashee') mixTo(rgb, season === 'winter' ? [140, 126, 90] : season === 'autumn' ? [148, 130, 78] : [112, 118, 70], .65);
@@ -425,4 +436,13 @@ export function disturbance(event:string,age:number){
   if(event==='burn')return age>=24?-1:3;
   if(event==='cut')return age>=16?-1:2;
   return 0;
+}
+
+export function fieldStage(crop:Crop,season:LandSeason,seed:number){
+ if(season==='winter')return 'dormant';
+ if(season==='spring'&&(crop==='orchard'||crop==='blueberry'))return 'bloom';
+ if(season==='autumn'&&crop==='cranberry')return 'flood';
+ if(season==='summer'&&(crop==='cut-hay'||crop==='alfalfa'||crop==='hay'&&seed<.48))return 'windrow';
+ if(season==='autumn'&&(crop==='grain'||crop==='hay'||crop==='cut-hay'))return 'stubble';
+ return 'growing';
 }
