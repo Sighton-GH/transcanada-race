@@ -7,7 +7,7 @@ export function pick<T extends string>(name:string, choices:Record<T,string>, in
   }
   return initial;
 }
-export const dense=pick('dense',{now:'Alternating wheel rays',a:'Route tangent with ray calibration',b:'Three second reach',c:'60 Hz free running forces',d:'Road tangent and reach',e:'Reach and tangent with staggered half-rate forces'},'d');
+export const dense=pick('dense',{now:'Alternating wheel rays',a:'Route tangent with ray calibration',b:'Three second reach',c:'60 Hz free running forces',d:'Road tangent and reach',e:'Reach and tangent with staggered half-rate forces',f:'Predict merging traffic and follow the local deck'},'d');
 export const tow=pick('tow',{now:'Cable to shoulder',a:'Slide bed winch',b:'Front axle lift'},'a');
 export const movement=pick('movement',{now:'Seated crews',a:'Damped pose transitions',b:'Distance locked feet',c:'Spring torso and planted feet'},'c');
 export const orders=pick('orders',{now:'Existing pursuit',a:'Obey pull-over order',b:'Hold throttle to continue'},'a');

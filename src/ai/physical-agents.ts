@@ -663,11 +663,11 @@ export class PhysicalAgentCoordinator {
     place.clear();
     for(const item of obstacles)place.set(item.id,item);
     const at = place.get('player')!, player: NearCar = { progressM: at.progressM, lateralM: at.laneOffsetM, speedMps: this.physics.state.speedMps * at.direction };
-    const others: NearCar[] = bindings.filter(b => b.active && place.has(b.id) && (b.other?.kind !== 'civilian' || ((dense==='b'||dense==='d'||dense==='e') && (b.vehicle.destroyed||b.other.incident))) && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
+    const others: NearCar[] = bindings.filter(b => b.active && place.has(b.id) && (b.other?.kind !== 'civilian' || ((dense==='b'||dense==='d'||dense==='e'||dense==='f') && (b.vehicle.destroyed||b.other.incident))) && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
     for (const binding of bindings) {
       const state = binding.vehicle, coaster = this.coasters.get(binding.id), here = place.get(binding.id);
       if (!binding.other || !here || !this.physical.has(binding.id)) continue;
-      if(!coaster&&(dense==='a'||dense==='d'||dense==='c'||dense==='e')){
+      if(!coaster&&(dense==='a'||dense==='d'||dense==='c'||dense==='e'||dense==='f')){
         const s=binding.progressM,road=trafficRoad(this.route,s,binding.direction);
         let free=!state.destroyed && !binding.other.incident && binding.other.kind==='civilian'
           && Math.abs(here.laneOffsetM)+2<road.width/2 && !this.closures?.covers(s,35)
@@ -678,7 +678,16 @@ export class PhysicalAgentCoordinator {
       }
       const crossing = !state.destroyed && crossesOver(this.route, binding.progressM, binding.direction, coaster ? Math.abs(coaster.offsetM - binding.laneOffsetM) : 0);
       if (binding.other.kind !== 'civilian' && !crossing && !coaster) continue;
-      const near = !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
+      let encounter=false;
+      if(dense==='f')for(const o of obstacles){
+        if(o.id===binding.id||o.direction!==binding.direction)continue;
+        const gap=(o.progressM-binding.progressM)*binding.direction;
+        if(Math.abs(gap)>85||Math.abs(here.laneOffsetM-o.laneOffsetM)>3.7)continue;
+        if(catching(gap,state.speedMps-o.speedMps,(here.lengthM+o.lengthM)*.5,!!coaster)){
+          encounter=true;break;
+        }
+      }
+      const near = encounter || !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
       const unstable=isRig(state.definitionId)&&
         (trailerLean(state.trailerPoses)>.04||Math.abs(state.verticalSpeedMps??0)>1.4);
       const fit = !unstable&&!binding.other.crew?.hooked&&!binding.other.incident&&!state.destroyed && (crossing || Math.abs(here.laneOffsetM - binding.laneOffsetM) < 1.2) && binding.progressM > 30 && binding.progressM < this.route.length - 30;
@@ -766,7 +775,7 @@ export class PhysicalAgentCoordinator {
       if (coaster) {
         const other = binding.other!;
         coaster.look(binding.vehicle, context.elapsedS, Math.min(other.maxAccelerationMps2 ?? 1.5, 2.5), () => {
-          if (other.kind === 'civilian' && Math.abs(binding.progressM - playerProjection.chainage) < 900)
+          if (other.kind === "civilian" && Math.abs(binding.progressM - playerProjection.chainage) < (dense==="f"?Math.max(150,Math.abs(other.vehicle.speedMps*other.direction-this.physics.state.speedMps)*4+60):900))
             coaster.followDeck(binding.vehicle, (x, z, y) => this.physics.roadHeightAt(x, z, y));
           return routeFollowingControl(binding.vehicle, this.route, { progressM: binding.progressM, laneOffsetM: coaster.offsetM,
           direction: binding.direction, visibilityM:other.sightM,targetSpeedMps: other.targetSpeedMps, endM: end, through: true, grip: context.environment?.grip, headwayS: other.headwayS ?? 1.6, laneLimitsM: other.laneLimitsM, stopM: other.stopM, maxAccelerationMps2: other.maxAccelerationMps2,
@@ -962,4 +971,8 @@ export function backUpInput(route: WorldRoute, state: VehicleState, progressM: n
   const back = -state.speedMps, left = progressM - toM, wanted = Math.min(8.5, Math.sqrt(2 * 1.2 * Math.max(0, left)));
   const steer = clamp(2.2 * (angle(state.heading - road.heading) - clamp((lateral - laneOffsetM) * .09, -.14, .14)), -1, 1);
   return back > wanted + .4 || left < .3 || state.speedMps > .3 ? { throttle: 0, brake: .7, steer, reverse: true } : { throttle: clamp((wanted - back) * .6, 0, .8), brake: 0, steer, reverse: true };
+}
+
+export function catching(gap:number,relative:number,halfLengths:number,coasting:boolean){
+ return Math.abs(gap)<halfLengths+(coasting?4:8)+1.8*Math.max(0,relative*Math.sign(gap));
 }

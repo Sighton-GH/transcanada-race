@@ -7,3 +7,13 @@ it.each([40,110,200,330])('wakes oncoming traffic at %d',speed=>{
  expect(reachable(-3*v,v)).toBe(false);
 });
 it('isolates trial names',()=>expect(pick('dense',{now:'',a:''},'now','other:a,dense:z')).toBe('now'));
+import {catching} from '../src/ai/physical-agents';
+it.each([40,110,200,330])('restores full bodies before merging at %d',speed=>{
+ const closing=speed/3.6;
+ expect(catching(1.6*closing,closing,6,true)).toBe(true);
+ expect(catching(-1.6*closing,closing,6,true)).toBe(false);
+});
+it('holds a body longer than it takes to wake it',()=>{
+ expect(catching(11,0,5,true)).toBe(false);
+ expect(catching(11,0,5,false)).toBe(true);
+});
