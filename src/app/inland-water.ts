@@ -85,7 +85,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   }
   const mainCourse=(x:number,z:number,ground:number)=>{
     const reach=map.river(x,z)?course(x,z):undefined;
-    return reach&&reach.width>=WIDE_M&&reach.height<ground+25&&reach.height>ground-160?reach:undefined;
+    return reach&&reach.width>=WIDE_M*.6&&reach.height<ground+25&&reach.height>ground-160?reach:undefined;
   };
   // Asked for the whole tile, so that the river doesn't change its mind from one corner to the next.
   let sheets=0,asked=0;
@@ -123,7 +123,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // A course whose own heights went wrong (a valley side measured instead of the river) says nothing about the level here.
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
-    const wide=(reach?.width??0)>=WIDE_M,over=(height??original)-original;
+    const wide=!!main||(reach?.width??0)>=WIDE_M,over=(height??original)-original;
     const astray=over>(wide?25:HANGING_M)||over< -(reach===main?160:wide?18:5);
     if(astray)height=undefined;
     let gorge=false;

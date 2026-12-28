@@ -63,6 +63,7 @@ types, portal shape, where the towers and trusses are). No geometry was traced f
 - **Second Narrows**: two Warren deck trusses under the outer deck edges, 15 m panels,
   deepening over the main piers.
 
+- **The wall beside a ramp** runs on to the first row of the bridge's own side wall (`tests/wall-and-river.test.ts`, km 0.80).
 - **Walls, rails and sheds** close to the road: retaining walls have a footing and a joint every 5 m, and a catch fence
   where they hold back more than 4 m; steel mesh hangs on the cuts above them; median rails and ropes end at a post and are
   closed at the end; snow sheds have a parapet, a gutter and footed columns. Cast concrete shows its seams and runs of rain

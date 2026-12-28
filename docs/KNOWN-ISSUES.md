@@ -29,6 +29,9 @@ there are no money fines, offences bring the police instead.
 
 - Drawn in software only. The depth of windows, the seams of concrete and the cracked rock need a look on a real graphics card, moving.
 - The map data holds no hydrants, bins, stop signs, signals or crossings yet. All of them are placed by rule until it is built again with them.
+- The water courses hold false heights: the Thompson reads 176.4 m from km 281 to 322, the Fraser 42.1 m from km 198 to 216. The build of the
+  courses follows a river the wrong way when one end has a false height, and then carries the lowest one along. The game goes round it at the
+  Thompson; the courses need to be built again. In the Fraser canyon the river still lies too deep, with torn banks (km 214, 223.5).
 - Blocks of rock have ten triangles each. From two metres away they look plain.
 
 ## Speed and picture trials, 28 December 2026 (G02, G12, G15)
