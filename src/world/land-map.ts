@@ -135,7 +135,7 @@ const hash = (a: number, b: number, c = 0): number => { let h = Math.imul(a | 0,
 export const landHash = hash;
 
 /** One field: what grows there, which way its rows run and how far a point lies from its edge. */
-export interface Field { crop: Crop; bearing: number; edgeM: number; id: number }
+export interface Field { boundary?:Float64Array; crop: Crop; bearing: number; edgeM: number; id: number }
 /** Largest piece of farmland that is one field, hectares. */
 const ONE_FIELD_HA = 9;
 const cropFor = (region: Region, u: number): Crop => { const list = Object.entries(REGION_CROPS[region]) as [Crop, number][]; let t = u * list.reduce((s, [, w]) => s + w, 0); for (const [crop, w] of list) if ((t -= w) < 0) return crop; return list[0]![0]; };
@@ -159,7 +159,7 @@ export function fieldAt(area: { readonly kind: number; readonly crop: string; re
   if (pick > .18) { const at = V * cut; if (b > at) k = 1; edge = Math.min(edge, Math.abs(b - at)); }
   if (pick > .62) { const at = U * (1 - cut); if (a > at) k += 2; edge = Math.min(edge, Math.abs(a - at)); }
   const id = Math.floor(hash(i * 4 + k, j, seed) * 65536);
-  return { crop: known ?? (grass ? (hash(id, 1) < .3 ? 'cut-hay' : 'hay') : cropFor(region, hash(id, 7))), bearing: pack4.farms!=='a'&&k & 1 ? bearing : bearing + Math.PI / 2, edgeM: edge, id };
+  return { crop: known ?? (grass ? (hash(id, 1) < .3 ? 'cut-hay' : 'hay') : cropFor(region, hash(id, 7))), bearing: pack4.farms==='a'||(k & 1) ? bearing : bearing + Math.PI / 2, edgeM: edge, id };
 }
 
 interface Area { kind: number; crop: string; bearing: number; seed: number; hectares: number; /** Edges as x, z pairs in the frame of the section. */ edges: Float64Array; x0: number; x1: number; z0: number; z1: number }
@@ -257,7 +257,7 @@ export function useOfSquare(cells: readonly OpenCell[], i: number, j: number): L
   for (const cell of near) { stamp(cell.brooks, LAND.water, 1.5); stamp(cell.streets, LAND.street, 2.5); stamp(cell.rails, LAND.rail, 3); }
   return { classes, region: near[0]?.region ?? null, field: (x, z) => {
     const at = Math.floor((z - z0) / step) * CLASS_PX + Math.floor((x - x0) / step), { area, region } = areas[owner[at] ?? 0]!;
-    return area.kind === LAND.field || area.kind === LAND.pasture || area.kind === LAND.orchard || area.kind === LAND.vineyard || area.kind === LAND.nursery ? fieldAt(area, region, x, z) : null;
+    return area.kind === LAND.field || area.kind === LAND.pasture || area.kind === LAND.orchard || area.kind === LAND.vineyard || area.kind === LAND.nursery ? (pack4.farms==='a'?{...fieldAt(area,region,x,z),boundary:area.edges}:fieldAt(area,region,x,z)) : null;
   } };
 }
 

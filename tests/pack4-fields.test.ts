@@ -4,3 +4,13 @@ it('stops at an internal ditch',()=>expect(rowInside(0,0,20,0,x=>x<6||x>9)).toBe
 it('chooses the long side',()=>expect(longAxis(new Float64Array([0,0,2,0,2,0,2,8]),0)).toBeCloseTo(Math.PI/2));
 it('keeps field corners dry',()=>expect(pivot(1,1,0,0,200,200)).toBe(0));
 it('opens steep alpine washes',()=>expect(forestGap('rockies',1,1,1200,.6,.9)).toBe(1));
+import {cropSpans} from '../src/world/field-layout';
+it('splits a row at a sub-texel hole and trims both field ends',()=>{
+ const edges=new Float64Array([1,-1,1,1,5,-1,5,1,5.15,-1,5.15,1,9,-1,9,1]);
+ const spans=cropSpans(0,0,10,0,edges,()=>true);
+ expect(spans).toHaveLength(4);
+ expect(spans[0]).toBeGreaterThan(.1);
+ expect(spans[1]).toBeLessThan(.5);
+ expect(spans[2]).toBeGreaterThan(.515);
+ expect(spans[3]).toBeLessThan(.9);
+});
