@@ -7,6 +7,8 @@ const bucket=(x:number,z:number)=>x*1048576+z;
 const width=.05;
 /** A step at a joint lower than this is left to the snap alone; a higher one is spread over the pavement behind it. */
 const EVEN_M=.02,SPREAD_M=9;
+/** A traffic island has no pavement so close over or under its curb. */
+const CURB_CLEAR_M=1.2;
 /** Where a road meets another at a step, its own pavement comes up or down to it over some metres instead of at once. */
 function spread(lifted:ReadonlyMap<Corner,number>,refs:Corner[],faces:ArrayLike<number>,pinned:ReadonlySet<Corner>){
   const beside=new Map<Corner,Set<Corner>>();
@@ -116,7 +118,9 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
       }
   }
   // An edge that itself still has to move waits its turn.
-  const lifted=new Map<Corner,number>();
+  // The road that it ends on stays as it is: raised along, it would go on standing over the other as far as before.
+  const lifted=new Map<Corner,number>(),hosts=new Set<Corner>();
+  for(const {a,b} of targets.values()){hosts.add(a);hosts.add(b);}
   for(let pass=0;pass<6&&targets.size;pass++)for(const [c,{a,b,t}] of targets){
     if(pass<5&&(targets.has(a)||targets.has(b)))continue;
     const y=a.y+t*(b.y-a.y);
@@ -124,7 +128,7 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
     c.x=a.x+t*(b.x-a.x);c.y=y;c.z=a.z+t*(b.z-a.z);
     pinned.add(c);targets.delete(c);
   }
-  if(lifted.size)spread(lifted,side,faces,pinned);
+  if(lifted.size)spread(lifted,side,faces,new Set([...pinned,...[...hosts].filter(c=>!lifted.has(c))]));
   for(let i=0;i<faces.length;i+=3){
     for(let j=0;j<3;j++){
       const a=side[faces[i+j]],b=side[faces[i+(j+1)%3]],c=side[faces[i+(j+2)%3]];
@@ -221,7 +225,8 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
       const a=loop[i],b=loop[(i+1)%loop.length],dx=b.x-a.x,dz=b.z-a.z,L=Math.hypot(dx,dz);
       if(L<.16)continue;
       const u=-.16*dz/L,v=.16*dx/L;
-      if(top.sampleHeight((a.x+b.x)/2+u,(a.z+b.z)/2+v,a.y-.3,a.y+.3)!==undefined)continue;
+      // Nor where another road lies on the inner side, a step lower or higher: the curb would stand in its lane.
+      if([.15,.5,.85].some(t=>{const y=a.y+t*(b.y-a.y);return top.sampleHeight(a.x+t*dx+u,a.z+t*dz+v,y-CURB_CLEAR_M,y+CURB_CLEAR_M)!==undefined;}))continue;
       const at=(c:Corner,t:number,h:number):Vec=>[c.x+u*t,c.y+h,c.z+v*t];
       builder.box([at(a,0,-.25),at(b,0,-.25),at(b,1,-.25),at(a,1,-.25),at(a,0,.12),at(b,0,.12),at(b,1,.12),at(a,1,.12)]);
     }
