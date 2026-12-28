@@ -1,13 +1,13 @@
 import { carriagewayWidthForLanes } from './carriageway';
-import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { corridorData } from './generated/active-inventory';
 
 export type { LaneSection } from './corridor-spec';
 
-export const HOPE_ROUTE_ID = HOPE_HIGHWAY_1_CORRIDOR.routeId;
+export const HOPE_ROUTE_ID = corridorData.routeId;
 /** Highway 1 is never narrower than two full lanes each way between Horseshoe Bay and Hope. */
-export const MIN_DIVIDED_LANES = HOPE_HIGHWAY_1_CORRIDOR.minLanesEachWay;
+export const MIN_DIVIDED_LANES = corridorData.minLanesEachWay;
 /** Lane additions and drops are spread over this length, like a painted taper. */
-export const LANE_TAPER_M = HOPE_HIGHWAY_1_CORRIDOR.laneTaperM;
+export const LANE_TAPER_M = corridorData.laneTaperM;
 
 /**
  * Sections where the National Road Network width under-counts Highway 1's lanes each way,
@@ -16,11 +16,11 @@ export const LANE_TAPER_M = HOPE_HIGHWAY_1_CORRIDOR.laneTaperM;
  * lanes (Upper Levels, Fraser Valley) or three (Horseshoe Bay, Ironworkers bridge,
  * Abbotsford) each way. Chainages are metres along nrn-bc-hope-offline-v1.
  */
-export const HOPE_LANE_SECTIONS = HOPE_HIGHWAY_1_CORRIDOR.laneSections;
+export const HOPE_LANE_SECTIONS = corridorData.laneSections;
 
 /** True where the corridor file leaves out the other direction's carriageway. */
 export function hopeOppositeExcluded(chainage: number): boolean {
-  return HOPE_HIGHWAY_1_CORRIDOR.opposite.exclusions.some(e => chainage >= e.fromM && chainage <= e.toM);
+  return corridorData.opposite.exclusions.some(e => chainage >= e.fromM && chainage <= e.toM);
 }
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));

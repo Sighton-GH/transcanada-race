@@ -1,7 +1,7 @@
 import {sites} from './generated/protection-sites';
-import {HIGHWAY_1_SIGNS} from './generated/highway-1-signs';
+import {surveySigns} from './generated/active-inventory';
 import {pack4} from '../trials/pack-4';
-import { walls } from './generated/highway-walls';
+import { walls } from './generated/active-inventory';
 import { roadside,strip } from './canyon';
 import { linkPavementAt } from './road-links';
 import type { MeshBuilder } from './interchanges';
@@ -48,7 +48,7 @@ export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBui
 /** Modelled catch works on the rising side of an inventoried avalanche path.
  * A failed terrain probe drops that bay rather than hanging it in the air. */
 function snowDefences(route:WorldRoute,start:number,end:number,mesh:MeshBuilder,ground:(x:number,z:number)=>number|undefined){
-  const paths=mergePaths(HIGHWAY_1_SIGNS[route.id]?.avalanchePaths??[],sites[route.id]??[]);
+  const paths=mergePaths(surveySigns[route.id]?.avalanchePaths??[],sites[route.id]??[]);
   for(const [centre,width] of paths){
     const half=Math.max(6,Math.ceil(width/24)),spacing=width/(2*half);
     if(centre+half*spacing<start||centre-half*spacing>end)continue;

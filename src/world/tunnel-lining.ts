@@ -11,7 +11,7 @@ import { fraserRoute, portals } from './generated/canyon-tunnels';
  * inside the hillside. Lining faces have both windings, so they collide from either side.
  */
 import { UNDIVIDED_SHOULDER_M } from './carriageway';
-import { passRoute, sheds } from './generated/pass-structures';
+import { passRoute, sheds } from './generated/active-inventory';
 
 export const TUNNEL_WALL_M = 4.6;
 export const TUNNEL_CROWN_M = 7.2;

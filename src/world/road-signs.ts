@@ -22,8 +22,8 @@ import type { WorldRoute } from './route';
 import { crossSection, twoWayLaneCentres, undividedSection } from './carriageway';
 import { HOPE_ROUTE_ID } from './highway-lanes';
 import { insideInterchangeArea, interchangePlans, onInterchangePavement, rampRow, type InterchangePlan, type RampPlan } from './interchanges';
-import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
-import { HIGHWAY_1_SIGNS } from './generated/highway-1-signs';
+import { corridorData } from './generated/active-inventory';
+import { surveySigns } from './generated/active-inventory';
 import { overpassPlans } from './highway-structures';
 import { linkCrossingsOver, linkNoses, linkPavementAt } from './road-links';
 import { signPlaces, type SignPlace } from './road-places';
@@ -183,7 +183,7 @@ export function postedSpeedKmh(chainage: number): number {
 export function postedSpeedAt(routeId: string, chainage: number): number {
   if (routeId === HOPE_ROUTE_ID) return postedSpeedKmh(chainage);
   let kmh = 90;
-  for (const sign of HIGHWAY_1_SIGNS[routeId]?.signs ?? []) {
+  for (const sign of surveySigns[routeId]?.signs ?? []) {
     if (sign.s > chainage) break;
     const face = sign.faces[0]!;
     if (face.kind === 'speed' && !sign.against) kmh = face.kmh;
@@ -355,7 +355,7 @@ function spotFor(route: WorldRoute, s: number, c: Candidate, width: number): Spo
 
 /** Exits eastbound traffic meets on a route, with a legend where the exit list has one. */
 function exitsOf(route: WorldRoute): Array<{ exit: string; gore: number; lines?: readonly string[]; shields?: readonly RouteShield[] }> {
-  const data = HIGHWAY_1_SIGNS[route.id];
+  const data = surveySigns[route.id];
   if (route.id !== HOPE_ROUTE_ID) return (data?.exits ?? []).map(([gore, exit]) => ({ exit, gore }));
   const plans = interchangePlans(route);
   return HOPE_EASTBOUND_EXITS.map(e => {
@@ -366,7 +366,7 @@ function exitsOf(route: WorldRoute): Array<{ exit: string; gore: number; lines?:
 
 /** The game's own additions, tried after every surveyed sign and only where nothing surveyed says the same nearby. */
 function modelledSigns(route: WorldRoute, surveyed: readonly Candidate[]): Candidate[] {
-  const out: Candidate[] = [], data = HIGHWAY_1_SIGNS[route.id]!, end = route.length;
+  const out: Candidate[] = [], data = surveySigns[route.id]!, end = route.length;
   const add = (c: Omit<Candidate, 'status' | 'side' | 'mount' | 'moveM'> & Partial<Candidate>) => out.push({ status: 'modelled', side: 'R', mount: 'ground', moveM: 200, ...c });
   const near = (from: number, to: number, test: (face: SignArt) => boolean, against = false) => surveyed.some(c => c.chainage >= from && c.chainage <= to && !!c.against === against && c.faces.some(test));
   const about = (kinds: readonly Kind[], exit: string) => (f: SignArt) => kinds.includes(f.kind) && 'exit' in f && f.exit.split('-').some(e => exitListNumber(e) === exitListNumber(exit));
@@ -417,7 +417,7 @@ function modelledSigns(route: WorldRoute, surveyed: readonly Candidate[]): Candi
     lanes = now;
   }
   // HOV lane: a diamond sign over the median where it starts and about every 1.5 km, and its end.
-  if (route.id === HOPE_ROUTE_ID) for (const hov of HOPE_HIGHWAY_1_CORRIDOR.hovSections ?? []) {
+  if (route.id === HOPE_ROUTE_ID) for (const hov of corridorData.hovSections ?? []) {
     const people = `${hov.occupants}+ PERSONS`;
     for (let s = hov.fromM + 60; s < hov.toM - 400; s += 1500) add({ tag: `hov-${Math.round(s)}`, faces: [{ kind: 'hov', lines: [s < hov.fromM + 100 ? 'LANE BEGINS' : 'LANE', people] }], chainage: s, side: 'M', moveM: 300 });
     add({ tag: 'hov-ends', faces: [{ kind: 'hov', lines: ['LANE', 'ENDS'] }], chainage: hov.toM, side: 'M', moveM: 200 });
@@ -465,7 +465,7 @@ export function roadSignsFor(route: WorldRoute): readonly PlacedSign[] {
 }
 /** Finding a free spot for each sign looks at every ramp of a section, so the places come from a file (scripts/road-places.mjs); `made` takes them down while they are worked out. */
 export function placeRoadSigns(route: WorldRoute, places?: ReadonlyMap<string, SignPlace>, made?: Map<string, SignPlace>): PlacedSign[] {
-  const out: PlacedSign[] = [], data = HIGHWAY_1_SIGNS[route.id];
+  const out: PlacedSign[] = [], data = surveySigns[route.id];
   if (data && route.stationCount > 1) {
     const surveyed: Candidate[] = data.signs.flatMap((sign, i): Candidate[] => {
       const base = { tag: `sign-${Math.round(sign.s)}-${i}`, faces: sign.faces, chainage: sign.s, status: sign.modelled ? 'modelled' as const : 'sourced' as const, mount: sign.mount, moveM: 420, ...(sign.against ? { against: true } : {}) };
@@ -535,7 +535,7 @@ export function roadSignsIn(route: WorldRoute, from: number, to: number): Placed
 }
 
 /** Whether a route, or any section of a joined one, carries its own signs. */
-export function carriesRoadSigns(routeIds: readonly string[]): boolean { return routeIds.some(id => !!HIGHWAY_1_SIGNS[id]); }
+export function carriesRoadSigns(routeIds: readonly string[]): boolean { return routeIds.some(id => !!surveySigns[id]); }
 
 /** Drivers read a sign from this far back; what grows between there and the panel is kept cut. */
 const SIGHT_M = 110;

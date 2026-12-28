@@ -1,7 +1,7 @@
 import {pack4} from '../trials/pack-4';
 import type { MeshBuilder } from './interchanges';
 import type { WorldRoute } from './route';
-import { passRoute, sheds } from './generated/pass-structures';
+import { passRoute, sheds } from './generated/active-inventory';
 import { roadside, strip } from './canyon';
 
 /** The wall follows the uphill shoulder. The valley side has a header over

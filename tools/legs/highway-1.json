@@ -1,4 +1,5 @@
 {
+  "inventoryModule":"original-inventory",
   "routeId": "hwy1-horseshoe-bay-race-v1",
   "legsFile": "tools/legs/highway-1-legs.json",
   "sitesModule":"highway-1-sites",

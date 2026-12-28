@@ -1,6 +1,6 @@
 import type { WaterCrossing, WaterTone } from './corridor-spec';
 import type { LocalFrame, Vec3 } from './geodesy';
-import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { corridorData,otherWater } from './generated/active-inventory';
 import { HOPE_ROUTE_ID } from './highway-lanes';
 import type { WorldRoute } from './route';
 
@@ -18,7 +18,7 @@ const EARTH_RADIUS_M = 6371008.8;
 
 /** The water crossings of a route, from its corridor data file (none for other routes). */
 export function waterCrossingsFor(routeId: string): readonly WaterCrossing[] {
-  return routeId === HOPE_ROUTE_ID ? HOPE_HIGHWAY_1_CORRIDOR.waterCrossings : [];
+  return routeId === HOPE_ROUTE_ID ? corridorData.waterCrossings : otherWater[routeId]??[];
 }
 
 /** A crossing's level water surface in game coordinates: a plane through `origin` with unit

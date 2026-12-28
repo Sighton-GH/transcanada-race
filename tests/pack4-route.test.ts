@@ -56,3 +56,12 @@ import {differences} from '../scripts/route-parity.mjs';
 it('reports changed, added and missing packages independently',()=>{
  expect(differences({a:'1',b:'2',c:'3'},{a:'1',b:'1',d:'4'})).toEqual(['b','c','d']);
 });
+import {SPECS,otherWater} from '../src/world/generated/active-inventory';
+import {waterCrossingsFor} from '../src/world/water-crossings';
+import {stationsForRoute} from '../src/world/fuel-stations';
+it('selects inventories by route without inheriting stops or crossings',()=>{
+ for(const [id,water] of Object.entries(otherWater))expect(waterCrossingsFor(id)).toEqual(water);
+ for(const data of SPECS)expect(stationsForRoute(data.routeId)).toEqual(data.stations);
+ expect(stationsForRoute('unlisted-route')).toEqual([]);
+ expect(waterCrossingsFor('unlisted-route')).toEqual([]);
+});

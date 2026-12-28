@@ -183,7 +183,7 @@ const hotel = [
 ];
 
 import {roadside} from './canyon';
-import {walls} from './generated/highway-walls';
+import {walls} from './generated/active-inventory';
 import {pack4} from '../trials/pack-4';
 export function netSpan(a:Vec3,b:Vec3){
   const run=Math.hypot(a.x-b.x,a.z-b.z);

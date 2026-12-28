@@ -15,7 +15,7 @@ import {pack4} from '../trials/pack-4';
 import { buildCanyon, roadside } from './canyon';
 import { buildRiverSpans, member } from './river-spans';
 import { buildSheds } from './snow-sheds';
-import { walls } from './generated/highway-walls';
+import { walls } from './generated/active-inventory';
 import { buildWalls } from './highway-walls';
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
@@ -29,8 +29,8 @@ import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
 import { hasRoadLinks, linkPavementAt, linkCrossingsOver } from './road-links';
 import { overpassesOnMappedRoads } from './road-places';
-import { eastDecks } from './generated/east-structures';
-import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
+import { eastDecks } from './generated/active-inventory';
+import { structureData } from './generated/active-inventory';
 
 export type OverpassKind = 'road' | 'pedestrian' | 'rail' | 'transit';
 export interface OverpassSpec {
@@ -68,7 +68,7 @@ const INTERCHANGE_CLEAR_M = 260;
 const LINK_CLEAR_M = 70;
 
 export function structuresFor(route: Pick<WorldRoute, 'id'>): HighwayStructureData | null {
-  return route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId ? HOPE_HIGHWAY_1_STRUCTURES : null;
+  return route.id === structureData.routeId ? structureData : null;
 }
 
 export interface OverpassPlan {
@@ -485,7 +485,7 @@ function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: num
     // Opening: vertical jambs to the springing, then a segmental arch to just under the ceiling.
     // The Cassiar south facade has two scallops per bore. Keep the
     // spring between them above the traffic envelope, without a lane pier.
-    const south = outward === 1 && route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId;
+    const south = outward === 1 && route.id === structureData.routeId;
     const opening = (d: number): number | null => {
       for (const [l, r] of bores) {
         const lo = Math.min(l, r) + .25, hi = Math.max(l, r) - .25;

@@ -9,7 +9,7 @@
  */
 import { BARRIER_MEDIAN_GAP_M, crossSection, oppositeCarriageway, type OppositeCarriageway } from './carriageway';
 import type { MedianSection, MedianSectionKind, RoadsideSection } from './corridor-spec';
-import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { corridorData } from './generated/active-inventory';
 import { westboundProfile, widestWestboundGap } from './westbound';
 import { sectionChainage, sectionRouteIds } from './route-sections';
 
@@ -35,7 +35,7 @@ export const MAX_SWALE_DEPTH_M = .9;
 export const SWALE_SLOPE = 1 / 7;
 const DEFAULT: MedianProfile = Object.freeze({ gapM: BARRIER_MEDIAN_GAP_M, kind: 'concrete-barrier', barrier: 'concrete', swaleDepthM: 0 });
 const HOPE_MAX_MEDIAN_GAP_M = Math.max(BARRIER_MEDIAN_GAP_M,
-  ...(HOPE_HIGHWAY_1_CORRIDOR.medianSections ?? []).map(section => section.widthM));
+  ...(corridorData.medianSections ?? []).map(section => section.widthM));
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const smooth = (x: number) => { const t = clamp01(x); return t * t * (3 - 2 * t); };
@@ -72,13 +72,13 @@ export function medianAt(routeId: string, chainage: number): MedianProfile {
   const at = sectionChainage(routeId, chainage);
   if (west) {
     // The map gives the width; what stands in the median is still the corridor file's.
-    const { gapM } = west, listed = at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, at.chainage) : null;
+    const { gapM } = west, listed = at.routeId === corridorData.routeId ? medianProfile(corridorData, at.chainage) : null;
     if (gapM < NARROW_MEDIAN_M || listed?.kind === 'concrete-barrier' && gapM < CONCRETE_MEDIAN_M) return { ...DEFAULT, gapM };
     const kind = listed && listed.kind !== 'concrete-barrier' ? listed.kind : 'grass';
     const barrier = kind === 'w-beam' ? 'w-beam' : listed?.barrier === 'cable' ? 'cable' : 'none';
     return { gapM, kind, barrier, swaleDepthM: Math.min(MAX_SWALE_DEPTH_M, (gapM / 2 - .3) * SWALE_SLOPE) };
   }
-  return at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, at.chainage) : DEFAULT;
+  return at.routeId === corridorData.routeId ? medianProfile(corridorData, at.chainage) : DEFAULT;
 }
 /** From this median width (verge to verge) on, the two directions are two roads with natural land between them. */
 export const APART_M = 36;
@@ -89,15 +89,15 @@ export function landBetween(route: { readonly id: string; hasOppositeCarriageway
 }
 /** The median's width as the game drew it before the other direction had its own mapped road: for old saves and replays. */
 export function mirroredMedianGap(routeId: string, chainage: number): number {
-  return routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId ? medianProfile(HOPE_HIGHWAY_1_CORRIDOR, chainage).gapM : BARRIER_MEDIAN_GAP_M;
+  return routeId === corridorData.routeId ? medianProfile(corridorData, chainage).gapM : BARRIER_MEDIAN_GAP_M;
 }
 export function maximumMedianGap(routeId: string): number {
   const ids = sectionRouteIds(routeId);
-  return Math.max(BARRIER_MEDIAN_GAP_M, ...ids.map(widestWestboundGap), ids.includes(HOPE_HIGHWAY_1_CORRIDOR.routeId) ? HOPE_MAX_MEDIAN_GAP_M : 0);
+  return Math.max(BARRIER_MEDIAN_GAP_M, ...ids.map(widestWestboundGap), ids.includes(corridorData.routeId) ? HOPE_MAX_MEDIAN_GAP_M : 0);
 }
 export function outsideOpenAt(routeId: string, chainage: number): boolean {
   const at = sectionChainage(routeId, chainage);
-  return at.routeId === HOPE_HIGHWAY_1_CORRIDOR.routeId && roadsideOpen(HOPE_HIGHWAY_1_CORRIDOR, at.chainage);
+  return at.routeId === corridorData.routeId && roadsideOpen(corridorData, at.chainage);
 }
 /** The other direction's carriageway of a route at a chainage, across that chainage's median. */
 export function oppositeAt(route: { readonly id: string }, chainage: number, widthM: number): OppositeCarriageway {

@@ -12,7 +12,16 @@ if(!/^[a-z][a-z0-9_-]*$/i.test(legName)||!routeSpec.legs.length)throw Error('Inv
 for(const l of routeSpec.legs)if(!l.routeId||!l.world||!l.servedAt)throw Error('Missing package metadata for '+l.id);
 if(!config.regionEndsKm?.every((n,i,a)=>Number.isFinite(n)&&n>(a[i-1]??0)))throw Error('Expected increasing region boundaries');
 if(config.regions?.length!==config.regionEndsKm.length+1)throw Error('Supply a region for each distance band');
-const {writeRules,registry,writeSites}=await import('./route-registry.mjs');
+for(const key of ['id','routeId','world','servedAt']){
+  const values=new Set();
+  for(const leg of routeSpec.legs){
+    if(!leg[key]||values.has(leg[key]))throw Error('Missing or duplicate '+key+' on '+leg.id);
+    values.add(leg[key]);
+  }
+}
+const {roadModule}=await import('./route-input.mjs');
+if(new Set(routeSpec.legs.map(roadModule)).size!==routeSpec.legs.length)throw Error('Duplicate road module. Set roadModule on each leg.');
+const {writeRules,registry,writeSites,writeInventory}=await import('./route-registry.mjs');
 const node=(script,...args)=>[process.execPath,'scripts/'+script+'.mjs',...args];
 const steps=[
   ...(config.synthetic?[['synthetic']]:[]),
@@ -35,7 +44,7 @@ const steps=[
 const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps]));
 for(const path of [import.meta.filename,'scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
   ...steps.filter(([cmd])=>cmd===process.execPath||cmd==='python3').map(([,path])=>path),
-  ...(config.synthetic?[]:[config.roads,config.extract,config.forestExtract,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
+  ...(config.synthetic?[]:[config.inventory,config.roads,config.extract,config.forestExtract,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
   if(path&&existsSync(path))hash.update(readFileSync(path));
 }
 const digest=hash.digest('hex');
@@ -44,7 +53,7 @@ mkdirSync(dir,{recursive:true});
 const old=!values.restart&&existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null;
 const start=old?.digest===digest&&old.next<steps.length?old.next:0;
 function activate(){
-  writeRules();writeSites();
+  writeRules();writeSites();writeInventory();
   const symbol=legName.replace(/[^a-zA-Z0-9]+/g,'_').toUpperCase();
   writeFileSync('src/race/generated/active-route.ts',`export {${symbol} as ACTIVE_LEGS} from './${legName}';\n`);
   writeFileSync('src/world/generated/region-ends.ts',`export const regionEndsKm:readonly number[]=${JSON.stringify(config.regionEndsKm)};\nexport const joinedId=${JSON.stringify(config.routeId??legName)};\nexport const regionNames:readonly string[]=${JSON.stringify(config.regions)};\n`);

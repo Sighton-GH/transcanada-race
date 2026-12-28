@@ -23,7 +23,7 @@ import { ROAD_SURFACE_RISE_M } from './road-surface';
 import { SurfaceSampler } from './surface-sampler';
 import type { InterchangeDefaults, InterchangeSpec, RampCarriageway, RampSpec } from './corridor-spec';
 import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
-import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { corridorData } from './generated/active-inventory';
 import { roadLinkData } from './road-link-data';
 import { linkPavementAt } from './road-links';
 import { flatM } from './flat';
@@ -161,7 +161,7 @@ export function interchangePlans(route: WorldRoute, specs?: readonly Interchange
     const cached = planCache.get(route);
     if (cached) return cached;
   }
-  const corridor = HOPE_HIGHWAY_1_CORRIDOR;
+  const corridor = corridorData;
   const list = specs ?? (route.id === corridor.routeId && !roadLinkData(route.id) ? corridor.interchanges ?? [] : []);
   const d = defaults ?? corridor.interchangeDefaults;
   const plans = d ? list.filter(spec => spec.chainageM > 0 && spec.chainageM < route.length).map(spec => planInterchange(route, spec, d)) : [];
