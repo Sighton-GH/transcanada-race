@@ -65,12 +65,13 @@ export function sportsGrounds(input: ThingsInput, out: ThingBuilder): void {
     };
     // A ground is whole or it isn't there: half a goal line by a ditch, or bases in a hedge, look like a mistake.
     if (!samples(ground).every(([u, v]) => place(u, v))) continue;
-    const paint = (u: number, v: number, U: number, V: number, half: number, rgb: Rgb) => {
-      const n = Math.max(1, Math.ceil(Math.hypot(U - u, V - v) / 5)), l = Math.hypot(U - u, V - v) || 1, du = (V - v) / l * half, dv = -(U - u) / l * half;
-      for (let k = 0; k < n; k++) { const at = (t: number, side: number) => place(u + (U - u) * t + du * side, v + (V - v) * t + dv * side, .04), q = [at(k / n, -1), at((k + 1) / n, -1), at((k + 1) / n, 1), at(k / n, 1)]; if (q.every(p => p)) out.face(up(q as Corner[]), rgb); }
+    const bar = (p: Corner, q: Corner, high: number, half: number, rgb: Rgb) => out.line({ x: p[0], y: p[1] + high, z: p[2] }, { x: q[0], y: q[1] + high, z: q[2] }, half, rgb, true);
+    // As lines and not as strips: a hand's breadth of paint is less than a pixel from the highway, and would flicker.
+    const paint = (u: number, v: number, U: number, V: number, half: number) => {
+      const n = Math.max(1, Math.ceil(Math.hypot(U - u, V - v) / 5));
+      for (let k = 0; k < n; k++) { const p = place(u + (U - u) * k / n, v + (V - v) * k / n), q = place(u + (U - u) * (k + 1) / n, v + (V - v) * (k + 1) / n); if (p && q) bar(p, q, .05, half, WHITE); }
     };
     const post = (p: Corner, high: number, half: number, rgb: Rgb) => { out.begin(p[0], p[2], true, true); const done = out.post(undefined, true); out.solid(p[0], p[1], p[2], 0, half, high); out.box(p[0], p[1], p[2], half * 2, half * 2, high, ground.turn, rgb, rgb, 0, 0, 0, .3); done(); };
-    const bar = (p: Corner, q: Corner, high: number, half: number, rgb: Rgb) => out.line({ x: p[0], y: p[1] + high, z: p[2] }, { x: q[0], y: q[1] + high, z: q[2] }, half, rgb, true);
     const near = away < LINES_M;
     if (ground.kind === 'diamond') {
       // The dirt between the bases, home plate and first and third a quarter turn apart.
@@ -81,7 +82,7 @@ export function sportsGrounds(input: ThingsInput, out: ThingBuilder): void {
           // Grass grows inside the bases.
           if (j > 1 && j < 4 && i > 0 && i < n - 1) continue; if (q.every(p => p)) out.face(up((j === 1 ? q.slice(1) : q) as Corner[]), DIRT);
         }
-        for (const side of [-1, 1]) paint(1, side, Math.min(ground.long * .42, 32), side * Math.min(ground.long * .42, 32), .06, WHITE);
+        for (const side of [-1, 1]) paint(1, side, Math.min(ground.long * .42, 32), side * Math.min(ground.long * .42, 32), .06);
       }
       // The fence behind the batter: three panels.
       const fence = [[-3.2, -6.4], [-6, -2.6], [-6, 2.6], [-3.2, 6.4]].map(([u, v]) => place(u!, v!));
@@ -91,7 +92,7 @@ export function sportsGrounds(input: ThingsInput, out: ThingBuilder): void {
     const L = ground.long / 2, W = ground.wide / 2;
     if (ground.kind === 'field') {
       const l = L - Math.min(5, L * .08), w = W - Math.min(4, W * .08);
-      if (near) { out.begin(ground.x - anchor.x, ground.z - anchor.z, false); for (const e of [-1, 1]) { paint(-l, e * w, l, e * w, .06, WHITE); paint(e * l, -w, e * l, w, .06, WHITE); const box = Math.min(20, w * .8), deep = Math.min(16.5, l * .32); paint(e * (l - deep), -box, e * (l - deep), box, .06, WHITE); for (const f of [-1, 1]) paint(e * (l - deep), f * box, e * l, f * box, .06, WHITE); } paint(0, -w, 0, w, .06, WHITE); }
+      if (near) { out.begin(ground.x - anchor.x, ground.z - anchor.z, false); for (const e of [-1, 1]) { paint(-l, e * w, l, e * w, .06); paint(e * l, -w, e * l, w, .06); const box = Math.min(20, w * .8), deep = Math.min(16.5, l * .32); paint(e * (l - deep), -box, e * (l - deep), box, .06); for (const f of [-1, 1]) paint(e * (l - deep), f * box, e * l, f * box, .06); } paint(0, -w, 0, w, .06); }
       const half = ground.long > 80 ? 3.66 : 2.5, high = ground.long > 80 ? 2.44 : 2;
       for (const e of [-1, 1]) {
         const [p, q, r, t] = [place(e * l, -half), place(e * l, half), place(e * (l + 1.8), -half), place(e * (l + 1.8), half)]; if (!p || !q) continue;
@@ -100,7 +101,7 @@ export function sportsGrounds(input: ThingsInput, out: ThingBuilder): void {
       }
     } else {
       const slim = ground.long / ground.wide > 1.7 && ground.long < 42;
-      if (near) { out.begin(ground.x - anchor.x, ground.z - anchor.z, false); const l = Math.min(L * .84, 14), w = Math.min(W * .74, 7.5); for (const e of [-1, 1]) { paint(-l, e * w, l, e * w, .04, WHITE); paint(e * l, -w, e * l, w, .04, WHITE); } if (!slim) paint(0, -w, 0, w, .04, WHITE); }
+      if (near) { out.begin(ground.x - anchor.x, ground.z - anchor.z, false); const l = Math.min(L * .84, 14), w = Math.min(W * .74, 7.5); for (const e of [-1, 1]) { paint(-l, e * w, l, e * w, .04); paint(e * l, -w, e * l, w, .04); } if (!slim) paint(0, -w, 0, w, .04); }
       if (slim) { const w = Math.min(W * .8, 6.4), p = place(0, -w), q = place(0, w); if (p && q) { post(p, 1.07, .045, STEEL); post(q, 1.07, .045, STEEL); out.begin(p[0], p[2], true); for (let h = .15; h < 1.1; h += .13) bar(p, q, h, h > .99 ? .03 : .008, h > .99 ? WHITE : STEEL); } }
       else for (const e of [-1, 1]) { const p = place(e * Math.min(L * .9, 14.4), 0), q = place(e * Math.min(L * .9 - .9, 13.4), 0); if (!p || !q) continue; post(p, 3.4, .07, STEEL); out.begin(q[0], q[2], true); out.box(q[0], q[1] + 2.9, q[2], .05, 1.8, 1.05, ground.turn, WHITE, WHITE, 0, 0, 0, 0); out.box(q[0] - c * e * .3, q[1] + 3.05, q[2] - s * e * .3, .45, .45, .03, ground.turn, RED, RED, 0, 0, 0, 0); }
     }

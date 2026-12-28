@@ -46,7 +46,7 @@ class ParkedPlugin extends MaterialPluginBase {
     return type === 'fragment' ? {
       CUSTOM_FRAGMENT_DEFINITIONS: varying,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: `\n{${f}parkedIsPaint=step(.84,${at}vParkedTone.a);surfaceAlbedo=mix(${at}vParkedTone.rgb*${at}vParkedTone.rgb,${at}vParkedPaint.rgb,parkedIsPaint);${f}parkedDust=${at}vParkedPaint.a*(.35+.65*clamp(${at}vNormalW.y,0.,1.));surfaceAlbedo=mix(surfaceAlbedo,${wgsl ? 'vec3f' : 'vec3'}(.17,.15,.12),parkedDust*(.25+.75*parkedIsPaint));}\n`,
-      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `\n{${f}parkedFinish=${at}vParkedTone.a*3.;metallicRoughness.r=step(.5,parkedFinish)*(1.-step(1.5,parkedFinish))*.75+step(2.5,parkedFinish)*.25;metallicRoughness.g=mix(mix(.85,.34,step(.5,parkedFinish)),.16,step(1.5,parkedFinish))+step(2.5,parkedFinish)*(.14+.5*${at}vParkedPaint.a);}\n`,
+      CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: `\n{${f}parkedFinish=${at}vParkedTone.a*3.;metallicRoughness.r=step(.5,parkedFinish)*(1.-step(1.5,parkedFinish))*.6+step(2.5,parkedFinish)*.25;metallicRoughness.g=mix(mix(.85,.52,step(.5,parkedFinish)),.16,step(1.5,parkedFinish))+step(2.5,parkedFinish)*(.14+.5*${at}vParkedPaint.a);}\n`,
     } : null;
   }
 }
