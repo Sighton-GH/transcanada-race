@@ -117,9 +117,27 @@ export const ROAD_LOOK=`
    float mark=lkLine(abs(abs(inLane-drift)-.78),.1,across)*on*(.5+.5*fine.y);tone=tone*(1.-.5*mark);}
  }
  lkAlbedo=tone*(.45+.55*detail);lkRough=rough;lkFlat=0.;lkGrain=wheel;lkWild=fine.y;
+ ${pack.road==='a'?`
+ vec2 stonePos=at*vec2(68.,59.);
+ float stone=lkHash(floor(stonePos)+vec2(87.,13.));
+ float resolveStone=1.-smoothstep(.003,.026,max(across,ahead));
+ float grit=1.-smoothstep(.22,.5,length(fract(stonePos)-vec2(.5)));
+ lkAlbedo=lkAlbedo*(1.+resolveStone*grit*(stone-.5)*.92);
+ float sand=smoothstep(.44,.77,fine.z*.55+lump.y*.45)*(1.-wheel)*lookLevel.y;
+ lkAlbedo=mix(lkAlbedo,vec3(.25,.17,.079),sand*.48);
+ lkRough=clamp(lkRough-.13*wheel+.05*sand,.35,.99);
+ `:''}
  float wet=slSun.w*slOpen;
  if(wet>.01){
   float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=smoothstep(.035,.88,wet)*(.73+.27*low);
+  ${pack.road==='a'?`
+  float drained=wheel*(1.-smoothstep(.52,1.,wet));
+  film=film*(1.-.81*drained);
+  float glaze=lookLevel.y*smoothstep(.22,.81,wet)*smoothstep(.32,.64,lump.z*.6+wide.x*.4);
+  low=max(low*(1.-drained),glaze);
+  film=max(film,glaze);
+  lkAlbedo=mix(lkAlbedo,vec3(.024,.029,.038),glaze*.71);
+  `:''}
   lkAlbedo=lkAlbedo*mix(1.,.4,film);lkRough=mix(mix(lkRough,.32,film),.135,film*low*wet);lkFlat=film*(.62+.34*low);
  }
 }
@@ -294,6 +312,11 @@ const concrete=(run:string,joints:string)=>`
  vec4 broad=tex2(lookNoise,wall/vec2(23.,19.));vec4 streak=tex2(lookNoise,wall/vec2(1.7,14.));vec4 pit=tex2(lookNoise,wall/2.3);
  float dirt=smoothstep(.45,.95,streak.x*.6+broad.x*.5);lkAlbedo=slScanToken*(.78+.2*broad.x+.12*pit.z);
  lkAlbedo=mix(lkAlbedo,lkAlbedo*vec3(.6,.58,.53),dirt*.6);lkRough=.93;lkFlat=0.;
+ ${pack.road==='a'?`
+ float groove=sin(wall.x*187.)*(1.-smoothstep(.004,.038,fwidth(wall.x)));
+ float join=lkLine(abs(fract(wall.y/12.)-.5)*12.,.034,max(.001,fwidth(wall.y)));
+ lkAlbedo=lkAlbedo*(1.+(.11*groove-.54*join)*smoothstep(.76,.95,abs(n.y)));
+ `:''}
 ${joints}
  float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.6,wet);lkRough=mix(lkRough,.42,wet);
 ${BORE_LOOK}
@@ -399,13 +422,13 @@ class SurfacePlugin extends MaterialPluginBase {
  private buffer?:UniformBuffer;
  private region?:LandRegion;private season?:GroundSeason;
  private upX=0;private upY=0;private upZ=0;
- private detail=-1;private tileVersion=-1;
+ private cold=false;private detail=-1;private tileVersion=-1;
  override bindForSubMesh(u:UniformBuffer):void{
   // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
   const fresh=!u.useUbo||this.buffer!==u;
   this.buffer=u;
   const {season,detail,region,up}=this.art;
-  if(this.pbr&&(fresh||detail!==this.detail)){u.updateFloat4('lookLevel',detail,0,0,0);this.detail=detail;}
+  if(this.pbr&&(fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),0,0);this.detail=detail;}
   if(this.kind==='land'){
    if(fresh||region!==this.region||season!==this.season){
     u.updateFloat4('lookNature',Math.min(1,Math.max(0,region.straw+season.straw)),region.litter,season.leaves*(1-region.straw*.6),region.forest);

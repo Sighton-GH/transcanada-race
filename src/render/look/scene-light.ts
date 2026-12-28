@@ -381,6 +381,13 @@ finalClearCoatScaled=finalClearCoatScaled*(slSunIn*slGlint);
 slN=normalize(normalW);slV=viewDirectionW;slShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 // Our own ground writes its colour as a square root, which is far quicker to undo than the display's curve.
 ${paint}
+${pack.road==='a'&&retro==='.35'?`
+ vec2 wearAt=slAt.xz+slPlace.xy;
+ float wear=slNoise(wearAt*.48)*.7+slNoise(wearAt*9.)*.3;
+ float chip=smoothstep(.51,.69,wear)*(1.-smoothstep(16.,104.,length(slAt-slEyeAt)));
+ slPaint=mix(slPaint,vec3(.085,.081,.079),chip*.9);
+ slRetro=slRetro*(1.-chip);
+ `:''}
 ${LAMP_LOOP(false,road)}
 slLampDiffuse=slLampDiffuse+slBoreLight(slN);
 vec3 slSkyLight=mix(slGround.xyz,slSky.xyz,slN.y*.5+.5)*baseAmbientColor;
