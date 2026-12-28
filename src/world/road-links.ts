@@ -1,3 +1,4 @@
+import {refineMouth} from './curved-mouth';
 import {bridgeHollows} from './link-support';
 import {pack7} from '../trials/pack-7';
 import {solveNetwork,type Contact} from './network-profile';
@@ -1215,6 +1216,10 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   }
   if(pack7.support!=="now")for(const p of links)if(p.spec.kind==="road"||p.spec.kind==="ramp")
     bridgeHollows(p.rows,byId.get(p.spec.id)!.path.map(q=>q.ground),pack7.support);
+  if(pack7.mouth==="c"){
+    let budget=48;
+    for(const p of links)if(p.spec.kind==="ramp")budget-=refineMouth(p.rows,budget);
+  }
   return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
 }
 

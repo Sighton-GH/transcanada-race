@@ -48,7 +48,7 @@ export function junctionPaint(lines:InterchangePaint[],pavement:IndexedSurface){
     }
     flush();
   }
-  if(pack7.mouth==="b"){
+  if((pack7.mouth==="b"||pack7.mouth==="c")){
     const drape=(p:Vec):Vec=>[p[0],(sheet.sampleHeight(p[0],p[2],p[1]-.46,p[1]+.35)??p[1]-.016)+.016,p[2]];
     return out.map(line=>({...line,rows:line.rows.map(r=>({...r,left:drape(r.left),right:drape(r.right)}))}));
   }

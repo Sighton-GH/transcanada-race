@@ -89,7 +89,7 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
   const { route, anchor } = input, [start, end] = input.interval;
   const plans = linkPlans(route, start, end);
   const road = new MeshBuilder(anchor), skirts = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), paint: InterchangePaint[] = [];
-  const allowance={rails:30};
+  const allowance={rails:30,tabs:96};
   const stats = { ramps: 0, crossroads: 0, rampRows: 0 };
   const settled = input.terrain?.positions instanceof Float32Array && input.groundCoordinates ? settle(route, input.interval, anchor, input.terrain.positions, input.terrain.indices, input.groundCoordinates) : null;
   const ground = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
@@ -268,7 +268,7 @@ function clearOf(route: WorldRoute, paved: Paved, surface: { positions: Float32A
 
 type GroundAt = (x: number, z: number) => number | undefined;
 
-function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt,allowance:{rails:number}): void {
+function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt,allowance:{rails:number;tabs:number}): void {
   const rows = link.rows, along = grainAlong(link);
   let prev: { strips:number[]; left: number[] | null; right: number[] | null } | null = null;
   const banks = new Map<number[], P3[]>(), places = new Map(rows.map((row, i) => [row, i])), reaches: Partial<Record<1 | -1, Array<{ reach: number; foot: number } | null>>> = {};
@@ -421,6 +421,24 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       join(last, c); last = c;
     }
     join(last, verge(row, 1));
+  }
+  // Narrow raised rumble bars in the outer shoulder, never across a
+  // joining lane. Phase measured from link origin, including partial rows.
+  if(pack7.mouth==='c'&&link.spec.kind==='ramp'){
+    for(let i=1;i<rows.length&&allowance.tabs;i++){
+      const a=rows[i-1],b=rows[i];
+      if(!mine(i)||a.hideRight||b.hideRight||a.hideAll||b.hideAll||a.bridge||b.bridge||
+         Math.min(a.right-a.laneRight,b.right-b.laneRight)<.94||roadBeyond(route,link,a,1)||roadBeyond(route,link,b,1))continue;
+      const at=(u:number,o:number,h:number):P3=>{
+        const v=(u-a.u)/(b.u-a.u),p=linkPoint(a,a.laneRight+o,h),q=linkPoint(b,b.laneRight+o,h);
+        return [p[0]+v*(q[0]-p[0]),p[1]+v*(q[1]-p[1]),p[2]+v*(q[2]-p[2])];
+      };
+      for(let u=Math.ceil(a.u/.62)*.62;u+.12<=b.u&&allowance.tabs;u+=.62){
+        const ring=(h:number)=>[at(u,.36,h),at(u+.12,.36,h),at(u+.12,.72,h),at(u,.72,h)];
+        structure.box([...ring(-.018),...ring(.009)],{bottom:true});
+        allowance.tabs--;
+      }
+    }
   }
   // At a bridge the verge ends in the ground beside the abutment.
   for (let i = 1; i < rows.length; i++) if (mine(i) && rows[i]!.bridge !== rows[i - 1]!.bridge) {
@@ -770,7 +788,7 @@ function gore(link: LinkPlan, end: { goreM: number; noseM: number; taperM: numbe
     const p = linkPoint(a, a.median ? -.3 : .3, PAINT_LIFT_M), q = linkPoint(b, b.median ? b.laneRight + .3 : b.laneLeft - .3, PAINT_LIFT_M), dx = q[0] - p[0], dz = q[2] - p[2], l = flatM(dx, dz) || 1, nx = dz / l * .2, nz = -dx / l * .2;
     const at = (c: P3, s: number): P3 => [c[0] + nx * s - anchor.x, c[1] - anchor.y, c[2] + nz * s - anchor.z];
     out.push({ colour: 'white', rows: [{ left: at(p, -1), right: at(p, 1), v: 0 }, { left: at(q, -1), right: at(q, 1), v: l }] });
-    if(pack7.mouth==="b"&&out.length<256){
+    if((pack7.mouth==="b"||pack7.mouth==="c")&&out.length<256){
       const tip=linkPoint(b,b.median?-.3:.3,PAINT_LIFT_M);
       const centre:P3=[(p[0]+tip[0])/2,(p[1]+tip[1])/2,(p[2]+tip[2])/2];
       const far=linkPoint(a,a.median?a.laneRight+.3:a.laneLeft-.3,PAINT_LIFT_M);

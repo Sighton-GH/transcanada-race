@@ -80,3 +80,7 @@ Homes c: 4 templates per tile, 10 triangles each, 48 bytes of basis and 64 bytes
 
 20 Homes c. Four instanced background templates, regional roof slopes and dormers. Shared render/world skips damage on distant templates. Check bounds, lighting and transition when far from highway.  
 NOTES.md,src/app/world-streaming-pilot.ts,src/render/facades.ts,src/render/world.ts,src/trials/pack-7.ts,src/world/building-shapes.ts,src/world/facade-mesh.ts,src/world/roadside-buildings.ts,tests/pack7-homes.test.ts
+Mouth c: 48 extra ramp cross-sections/group, max 96 rumble tabs/tile. ~1600 faces or .3 MB.
+
+21 Mouth c. Refine curved rows and use maximum-altitude cuts, drape, chevrons and capped rumble bars. Check slivers and shared boundaries. TypeScript clean through 20.  
+NOTES.md,src/trials/pack-7.ts,src/world/curved-mouth.ts,src/world/junction.ts,src/world/pavement-cut.ts,src/world/road-link-meshes.ts,src/world/road-links.ts,tests/pack7-mouth.test.ts
