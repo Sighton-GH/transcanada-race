@@ -1,6 +1,5 @@
 import {cutStructureBed} from "../world/structure-bed";
 import {cutPavement} from "../world/pavement-cut";
-import {trials} from '../trials/pack-1'
 import { inlandWater, clearStructures } from './inland-water';
 import { pavedGround } from '../world/paved-ground';
 import {pruneRoads} from '../world/road-cache';

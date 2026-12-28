@@ -1,6 +1,5 @@
 import {roadAudio} from '../audio/surroundings';
 import {parkDamage} from "../vehicles/garage-damage";
-import {trials} from '../trials/pack-1'
 import {migrateCanyonSave,migrateCanyonReplay} from '../world/canyon-migration';
 import {roadDownload} from '../ui/road-download';
 import {Recorder} from '../diagnostics/recorder';
