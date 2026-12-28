@@ -104,6 +104,3 @@ export function roadModelOf(def:VehicleDefinition,id:string,season?:string):numb
  const weight=(m:RoadModel)=>season&&m.id.startsWith('semi-')?0:m.share*((m.id==='camper'||m.id==='motorhome')?(season==='summer'?1.75:season==='winter'?.25:1):1);
  let pick=(h>>>0)/4294967296*models.reduce((sum,m)=>sum+weight(m),0);for(let i=0;i<models.length;i++){pick-=weight(models[i]!);if(pick<0)return i;}return 0;
 }
-
-/** Pure design lines shared with worker-built parking meshes. */
-export const parkingModels=[...SEDANS,...ESTATES,...VANS].filter((m):m is RoadCar=>m.kind==='car');

@@ -19,6 +19,7 @@ import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleIn
 import { TruckBody } from './truck-body';
 import { BELT_GROUPS, BODY_GROUPS, CAR_GROUPS, FLOOR_GROUPS, GROUND_GROUPS, ON_ROAD_GROUPS, PLAYER_CAR_GROUPS, SOLID_GROUPS, STEEP_GROUPS, TreeColliderField, WHEEL_RAY_GROUPS, SMOOTH_WALL } from './tree-colliders';
 import { LandSolidField, type PlanOfCar } from './land-solids';
+import { ParkedField } from './parked-solids';
 
 /** Compare motion into the contact plane. A stationary car cannot ram anyone.
  * For a side swipe, use only lateral approach to avoid counting tyre friction. */
@@ -214,7 +215,7 @@ export class PhysicsWorld {
   private readonly breaking = new Map<RigidBody, { way: Vec3; slowing: number }>();
   private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
   /** All that crashes knocked down or broke is whole again: a new drive, or one taken up from a save. */
-  mendSurroundings(): void { this.trees.standAgain(); this.land.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
+  mendSurroundings(): void { this.trees.standAgain(); this.land.standAgain(); this.parked.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
     this.skins.set(c,{parts,anchor});
     let points:ArrayLike<number>=s.positions,faces:ArrayLike<number>=s.indices;
@@ -257,6 +258,8 @@ export class PhysicsWorld {
   readonly trees: TreeColliderField;
   /** The rest of the forest, farther buildings and other things on the land beside the road (land-solids.ts). */
   readonly land: LandSolidField;
+  /** The cars on the parking lots. */
+  readonly parked: ParkedField;
   /** The refuelling truck beside the player (truck-body.ts). */
   readonly truck: TruckBody;
   /** Player impacts against tree trunks. */
@@ -280,6 +283,7 @@ export class PhysicsWorld {
     this.events = new RAPIER.EventQueue(true);
     this.trees = new TreeColliderField(this.world, this.origin);
     this.land = new LandSolidField(this.world, this.origin);
+    this.parked = new ParkedField(this);
     this.truck = new TruckBody(this.world, this.origin);
   }
 
@@ -709,7 +713,11 @@ export class PhysicsWorld {
   }
 
   /** The player's car and the vehicles around it, as seen from above: what beside the road has to be solid. */
-  private carsNear(): PlanOfCar[] {
+  private readonly places: Vec3[] = [];
+  /** The middles of the player's car and of every other that moves by itself. */
+  get vehiclePlaces(): readonly Vec3[] { const all = this.places; all.length = 0; all.push(this.state.position); for (const actor of this.agents.values()) if (!actor.coasting) all.push(actor.state.position); return all; }
+  /** The vehicles seen from above, the player's first. */
+  carsNear(): PlanOfCar[] {
     const plan = (state: VehicleState): PlanOfCar => { const def = getVehicleDefinition(state.definitionId); return { x: state.position.x, z: state.position.z, heading: state.heading, halfLengthM: def.lengthM * .46, halfWidthM: def.widthM * .455 }; };
     const cars = [plan(this.state)], { x, z } = cars[0]!;
     for (const actor of this.agents.values()) if (!actor.coasting && Math.hypot(actor.state.position.x - x, actor.state.position.z - z) < this.trees.radiusM) cars.push(plan(actor.state));
@@ -729,6 +737,7 @@ export class PhysicsWorld {
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     this.trees.updateAgentPosts(this.agents.values());
     if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
+    this.parked.simulate();
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt, undefined, inTunnel);
     for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);
     for (const field of [this.trees, this.land]) if (field.down.size) field.advance(dt, (x, z, y) => this.roadHeightAt(x, z, y, 3), (tree, fall) => {
@@ -1099,7 +1108,7 @@ export class PhysicsWorld {
     for(const stop of this.buildingCleanup.values())stop();
     this.buildingCleanup.clear();clearWalls();
     if (this.disposed) return;
-    this.events.free(); this.trees.dispose(); this.land.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
+    this.events.free(); this.trees.dispose(); this.land.dispose(); this.parked.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
     this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.debris.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.crashes.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }

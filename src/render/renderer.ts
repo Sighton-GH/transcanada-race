@@ -357,7 +357,7 @@ export class GameRenderer {
    if(this.mode!=='menu'){
     if(this.atmosphere?.farTerrain&&this.activeProfile().detail<2)releaseGround=rehearseGround(this.scene,this.activeProfile().farView?this.atmosphere.farTerrain.occluderMaterial:undefined);
     if(this.api==='WebGPU')releaseWorks=this.roadScenes?.rehearse?.();
-    animal=this.world?.rehearseAnimals?.();
+    animal=this.world?.rehearseAnimals?.();this.world?.parked?.rehearse();
     if(this.windscreen&&this.activeProfile().detail>=2)restoreGlass=this.windscreen.rehearse();
    }
    card=forest?.rehearseCard?.(false);
@@ -579,6 +579,7 @@ export class GameRenderer {
    this.clockMinute=Math.floor(now/60000);this.panelTime=localClock(now,this.route.sample(campaign.progressM).lon).text;
   }
   player.setLights?.({...lightsOf(state,beam,this.seaTime),tail,clock:this.panelTime});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming);
+  {const eye=this.scene.activeCamera?.globalPosition;this.world.parked?.update(eye?{x:eye.x+this.origin.x,y:eye.y+this.origin.y,z:eye.z+this.origin.z}:state.position,this.replayFrame?.timeS??campaign.elapsedS,this.settings.reducedMotion);}
   if(pack.joints==='a')SurfaceArt.of(this.scene).bridges.update(this.route,campaign.progressM,this.origin);
   if(pack.road==='b')SurfaceArt.of(this.scene).tracks.step(this.seaTime,this.weatherRain,weather.wetness,state.speedMps);
   const profile=this.activeProfile();this.scene.fogMode=Scene.FOGMODE_NONE;this.light.edgePerM=this.atmosphere.farEnabled?0:1.75/profile.viewDistance;

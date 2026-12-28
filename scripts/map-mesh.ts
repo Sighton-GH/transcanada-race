@@ -106,13 +106,6 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
     const p=route.project(x,z,mid,3500);
     report(p.chainage,p.lateral,name,value,cause,tile.id);
   }
-  if(pack7.parking!=='now'&&ground.things){
-    for(const part of ground.things.parts)for(const range of part.parked??[]){
-      if(range.start<0||range.end>part.positions.length||range.end<=range.start||
-        range.firstSolid<0||(range.firstSolid+range.solidCount)*THING_STRIDE>ground.things.solids.length)
-        report(mid,0,'parked range',1,range.model,tile.id);
-    }
-  }
   if(pack7.bank!=='now'&&w){
     let max=0;
     for(let k=0;k<w.indices.length;k++){

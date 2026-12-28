@@ -1,6 +1,7 @@
 import {frontage} from '../world/frontage';
 import {joinField} from '../world/join-field';
 import {pack7} from '../trials/pack-7';
+import { parkedCars } from '../world/parked-cars';
 import {clearCover} from '../world/cover-clearance';
 import {tileClocks} from './tile-workshop-timing';
 import {stitchPlan} from '../world/junction-plan';
@@ -916,8 +917,10 @@ export class WorldStreamingPilot {
             }
             const landField = (physics as Partial<PhysicsWorld>).land, ground = leases.find(lease => lease.kind === 'terrain')?.mesh;
             if (landField && ground?.solidLand) {
-              landField.addTile(tile.id, ground.forest, ground.solidLand);
+              const cars = ground.things?.parked?.length ? parkedCars(tile.id, ground.things.parked, ground.solidLand.things, ground.solidLand.up) : [];
+              landField.addTile(tile.id, ground.forest, ground.solidLand, new Set(cars.map(car => car.solid)));
               cleanups.push(() => landField.removeTile(tile.id));
+              if (cars.length) { const field = (physics as Partial<PhysicsWorld>).parked; field?.addTile(tile.id, cars, route); cleanups.push(() => field?.removeTile(tile.id)); }
             }
             committedSurfaces.push(...leases);
             meshOrigins.set(tile.id, tile.pilotMeshOrigin!);
