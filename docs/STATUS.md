@@ -1,5 +1,50 @@
 # Development status
 
+## Laying a piece of road, and the command that makes a route (G16)
+
+Times are of the tile worker on a four-core cloud machine, the mean of the same twelve pieces near km 25, 61, 330 and 805.
+
+- **Nothing on the land was drawn in WebGPU** with the new street furniture: its shader used a word that WGSL keeps for itself
+  (`active`), and the game stopped at the first drive. Fixed; the pipelines were built again with validation.
+- **A piece took 4.4 s with the new water and junctions, and takes 2.8 s now**, about what it took before they came in (2.7 s).
+  Without them it is 2.0 s today.
+  - Asking a surface for its height went through all triangles in squares of 128 m or 8 m. The squares are as wide as the
+    triangles now, and a triangle is passed over by its sides first (`surface-sampler.ts`). The result is the same to the last bit.
+  - The ground was cut for water again and again where a bank already had a point, up to a limit of 65,000 points a piece, and
+    where the limit fell the rest got none. It is cut once, and only where a bank or a brook runs (`water-outline.ts`,
+    `refine-ground.ts`). A piece with a long shore gets a coarser bank, so that no ground has over 58,000 triangles with it; where two
+    pieces meet both cut alike. The parts of a cut triangle are turned so that no slivers are left. Two ways of cutting were compared
+    on the same places: this one has up to a fifth fewer triangles, takes 0.3 s a piece for the water instead of 0.5 s, and fills more of
+    the small creeks. Of the mapped water, 97.9 to 98.3% is filled on km 329 to 334 and 803 to 808, where it
+    was 86 to 91%; km 24 to 29 has 91% and km 61 to 65 85%, with small creeks between streets and ramps.
+  - A culvert's pipe stays under the ground also where that dips behind the mouth: one lay in the open at km 331.
+- **The pieces near Vancouver and at km 61 load again.** They were over the limit of 64 MB, and a drive had no road there.
+- **The longest hold when a piece reaches the page is 11 ms, from 33.** Its long plain lists of numbers came in one message.
+  Every part is a message of its own now, and the lists travel as typed arrays (`tile-parcels.ts`).
+
+Tried and taken out again:
+
+| Trial | Why it is out |
+|---|---|
+| Two tile workers | Four pieces ready after 13 to 14 s, as with one (13 to 16 s), and 0.5 to 0.7 GB more memory |
+| Near surfaces first, far cards later | No sooner; its one gain, the shorter hold, comes from the change above |
+| Finished pieces kept in IndexedDB | No sooner in a drive ahead. A return trip gets a piece in 2.3 s without it, long before the car is there |
+| Stricter rules for buildings, lots, concrete beds, channels, lane tapers and scales (`review:a`) | On 11 stretches of the map check they removed 4 faults and added 7 |
+
+One part of the stricter rules stays, for everyone: bushes keep clear of every pavement, also when they turn to the camera.
+
+**`npm run make:leg`** makes a whole route with one command ([how](ADDING-ROADS.md)). For Highway 1, ramps, places, signs,
+structures and water levels come out as they are in the repository. Field outlines, the kinds of 95 buildings and 279 leftover bits
+of the highway that the land still drew as a street were out of date; they are stored as the tools make them now. For the made-up
+road it ran from start to end after five faults were fixed: a river that never reached the land, a terrain file looked up by
+name, service lanes and the highway's number written into the tools, and a restart that trusted files somebody else had replaced.
+The autopilot drove 9 km of it at up to 426 km/h, over the bridge, through the tunnel and the junction and down the hill: always
+0.28 to 0.56 m above the road, no damage. The map check still finds 8 small faults there; see
+[known issues](KNOWN-ISSUES.md#making-a-route-28-december-2026-g16).
+
+**Tests.** Types and lint are clean. The tests of the changed files pass (317). Of the whole suite, run in 15 parts, the first six
+have passed without a failure; the rest was still running at this commit. No browser test: none could be started there.
+
 ## Speed, picture and phone trials: what stayed (G02, G12, G15)
 
 Every trial of the speed and picture round was driven or drawn against the game as it was, at km 60 to 62 on Extreme and in

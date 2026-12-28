@@ -66,6 +66,12 @@ Branch `real-picture`, on `all-packs` 83cbee51. What stayed and what came out is
 the browser checks, then compare `?try=sharp:a` with the game as it is on a WebGPU computer with a real graphics card, turn it on
 or take it out with its code (`road-history.ts`, `history-weight.ts`, the velocity parts of the car, tree and water shaders).
 
+## Laying the road, 28 December
+
+Branch `p4-tiles`, on `join-p4` 5d139e72. Numbers and what came out again: the newest entry of `docs/STATUS.md`. Making a route:
+`docs/ADDING-ROADS.md`. Next: join it with the open work on land and buildings, run `npm run audit:map` over the whole route and
+store its list in `tools/audit/known-faults.json`, then the browser checks.
+
 ## Open work, in order
 
 1. Take the joined update through the browser checks and onto `main`. Then start "Weekly long checks" and "Live site against main" once by hand on GitHub and read what they show: neither has run yet. [Checks beyond the ones on every push](plans/tests-and-checks.md)

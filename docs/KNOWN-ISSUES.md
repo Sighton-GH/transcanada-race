@@ -15,6 +15,16 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## Making a route, 28 December 2026 (G16)
+
+- On the made-up road the map check finds: 7.7% of the river's water missing beside its bridge, ground 6 to 8 cm over the shoulder at
+  the junction's mouth, nine slivers of pavement there, a step of 1.75 cm across the shoulder where a junction's stretch begins and ends,
+  and ground lying double at the tunnel's portal and once beside the side road. Highway 1 has the same kinds.
+- `tools/audit/known-faults.json` was written before the new water and junctions. Run the whole map check again once the open
+  land work is joined, and store the list then.
+- Vancouver's pieces take 4.0 to 6.8 s to lay on a four-core cloud machine. The first piece of each stretch pays for planning
+  all its overpasses.
+
 ## Speed and picture trials, 28 December 2026 (G02, G12, G15)
 
 - `?try=sharp:a` (WebGPU, desktop) waits for a comparison on a real graphics card: speed, and trails behind what moves.
