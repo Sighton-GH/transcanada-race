@@ -16,3 +16,9 @@ it('works on river stretches flowing in either direction',()=>{
  expect(waterDrop(-3,60)).toBe(waterDrop(3,60))
  expect(waterDrop(0,60)).toBe(0)
 })
+import {bankPan} from '../src/audio/place'
+it('narrows river direction in the cabin and bounds distant banks',()=>{
+ expect(bankPan(-1,false)).toBeLessThan(bankPan(-1,true))
+ expect(bankPan(3,false)).toEqual(bankPan(1,false))
+ expect(bankPan(0,false)).toBe(0)
+})

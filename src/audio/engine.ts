@@ -110,7 +110,7 @@ export class GameAudio {
   private place?:PlaceSound;
   private buildEnvironment(c:AudioContext):void{
     this.environmentCabin=this.filter('lowpass',16000,.5,this.buses.environment!);
-    if(pack.place==='a')this.place=new PlaceSound(c,this.environmentCabin);
+    if(pack.place!=='now')this.place=new PlaceSound(c,this.environmentCabin,pack.place==='b');
     // Only the driving buses excite the shared space. The return follows
     // their user gains, and the master still controls the whole result.
     this.room=this.node(c.createDelay(.24));this.room.delayTime.value=.045;

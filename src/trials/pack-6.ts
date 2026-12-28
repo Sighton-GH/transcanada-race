@@ -5,7 +5,7 @@ export const choices = {
   verge: ['retain old grass until replacement is ready', 'prime nearby strips during scene warmup and retain replacements'],
   bounce: ['sample mapped terrain albedo and slope at probes'],
   film: ['soft highlight rolloff and lifted toe', 'strong midtone separation'],
-  place: ['habitat, roof, river, rail and covered-road acoustics'],
+  place: ['habitat, roof, river, rail and covered-road acoustics', 'stereo roadside habitats and riverbank direction'],
   studio: ['showroom, elevation profile and camera controls'],
   hud: ['quiet until something changes', 'paint matched instrument strip', 'high contrast instruments'],
   prepare: ['idle material warmup and measured loading', 'idle lower-detail road kit and synthetic wire and concrete layouts'],

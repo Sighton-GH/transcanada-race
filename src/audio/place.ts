@@ -6,6 +6,7 @@ export function canopyHz(kind:string){
  if(/aspen|wood|forest/.test(kind))return 1640
  return 0
 }
+export const bankPan=(side:number,cockpit:boolean)=>Math.min(1,Math.max(-1,side))*(cockpit?.32:.68)
 export const roofPulse=(t:number)=>.62+.22*Math.sin(71.3*t)+.16*Math.sin(43.1*t+Math.sin(9*t))
 type Listening=Surroundings & {rain:number;cockpit:boolean;speedMps:number}
 
@@ -41,7 +42,9 @@ export class PlaceSound {
   this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0
   return this.seed/4294967296
  }
- constructor(c:AudioContext,out:AudioNode){
+ private readonly panners:StereoPannerNode[]=[]
+ private bank?:StereoPannerNode
+ constructor(c:AudioContext,out:AudioNode,private stereo=false){
   const buffer=c.createBuffer(1,12000*73,12000),data=buffer.getChannelData(0)
   let seed=0x710fe3
   for(let i=0;i<data.length;i++){
@@ -49,10 +52,16 @@ export class PlaceSound {
    data[i]=seed/2147483648
   }
   this.source=c.createBufferSource();this.source.buffer=buffer;this.source.loop=true
-  for(const hz of [800,3400,1370,235,110]){
+  for(const hz of stereo?[800,3400,1370,235,110,940]:[800,3400,1370,235,110]){
    const filter=c.createBiquadFilter(),gain=c.createGain()
    filter.type='bandpass';filter.frequency.value=hz;filter.Q.value=hz<300?3:.88
-   gain.gain.value=0;this.source.connect(filter);filter.connect(gain);gain.connect(out)
+   gain.gain.value=0;this.source.connect(filter);filter.connect(gain)
+   if(stereo&&(hz===800||hz===940||hz===3400)){
+    const pan=c.createStereoPanner()
+    if(hz===3400)this.bank=pan
+    pan.pan.value=hz===3400?0:hz===800?-.59:.59
+    gain.connect(pan);pan.connect(out);this.panners.push(pan)
+   }else gain.connect(out)
    this.filters.push(filter);this.gains.push(gain)
   }
   this.source.start()
@@ -93,7 +102,13 @@ export class PlaceSound {
   const gust=.63+.24*Math.sin(.63*t+Math.sin(t*.17))+.12*Math.sin(2.87*t)
   const hz=f.canopy??0,wind=Math.min(1,(f.wind??0)/13)
   this.filters[0].frequency.setTargetAtTime(Math.max(80,hz)*(.7+.6*gust),t,.14)
-  this.gains[0].gain.setTargetAtTime(hz?level*wind*gust*.037:0,t,.24)
+  this.gains[0].gain.setTargetAtTime(hz?level*wind*gust*(this.stereo?.023:.037):0,t,.24)
+  if(this.stereo){
+   const right=f.canopyRight??0,breeze=.64+.21*Math.sin(t*.53+.63)+.14*Math.sin(t*2.36)
+   this.filters[5].frequency.setTargetAtTime(Math.max(80,right)*(.7+.6*breeze),t,.15)
+   this.gains[5].gain.setTargetAtTime(right?level*wind*breeze*.023:0,t,.23)
+   this.bank?.pan.setTargetAtTime(bankPan(f.riverSide??0,f.cockpit),t,.32)
+  }
   this.gains[1].gain.setTargetAtTime(level*(f.river??0)*(.008+.024*(f.drop??0))*(.74+gust*.41),t,.18)
   this.gains[2].gain.setTargetAtTime(f.cockpit?level*f.rain*roofPulse(t)*.062:0,t,.022)
   this.gains[3].gain.setTargetAtTime(level*(f.town??0)*(.012+.008*Math.sin(.91*t)),t,.31)
@@ -128,6 +143,7 @@ export class PlaceSound {
   this.horn.disconnect()
   this.call.stop();this.call.disconnect();this.bird.disconnect()
   this.source.stop();this.source.disconnect()
+  for(const node of this.panners)node.disconnect()
   for(const node of this.filters)node.disconnect()
   for(const node of this.gains)node.disconnect()
  }
