@@ -2,7 +2,7 @@ import {waterAudit} from "../src/app/inland-water";
 import {inspectSurfaces} from './audit-surfaces';
 import {tileCoverage as waterSamples} from '../src/world/water-outline';
 import {sheetArea} from "../src/world/channel";
-export const coverage=new Map<string,{mapped:number;drawn:number;missing:number}>();
+export const coverage=new Map<string,{triangles:number;mapped:number;drawn:number;missing:number}>();
 import type {PilotSection} from "../src/app/world-streaming-pilot";
 import type {DrawnTile} from "../tests/support/ground-tiles";
 import type {RaceWorld} from "../src/world/race-world";
@@ -101,7 +101,7 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   const mapped=ground.mappedWaterM2??0,w=ground.inland,drawn=w?sheetArea(w.positions,w.indices):0;
   const exact=waterSamples.get(tile.id);
   const missing=exact?.mapped?1-exact.drawn/exact.mapped:mapped?Math.max(0,1-drawn/mapped):0;
-  coverage.set(tile.id,{mapped,drawn,missing});
+  coverage.set(tile.id,{triangles:(w?.indices.length??0)/3,mapped,drawn,missing});
   if(missing>0)report(mid,0,"water deficit",missing,w?"bank or structure clipping":"no surviving water surface",tile.id);
   function fault(x:number,z:number,name:string,value:number,cause:string){
     const p=route.project(x,z,mid,3500);

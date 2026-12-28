@@ -8,7 +8,7 @@ import { ThingBuilder } from '../src/world/land-things';
 import { LandUse } from '../src/world/land-use';
 
 it('fits the mapped lots on a level test surface, respecting excluded pavement and water', () => {
-  const use = new LandUse(new Map());
+  const use = new LandUse(new Map()); let solids = 0;
   for (const site of SITES) {
     const [lat, lon, height] = site.ring[0]!;
     const frame = new LocalFrame({ lat: lat!, lon: lon!, height: height! });
@@ -30,13 +30,16 @@ it('fits the mapped lots on a level test surface, respecting excluded pavement a
         out,
         lamps,
       );
-      expect(out.standing.length).toBe(0);
+      // What is as big as a bin stops a car: eight numbers each, standing on this level ground.
+      const solid = out.standing; expect(solid.length % 8).toBe(0); solids = Math.max(solids, solid.length / 8);
       return out.finish();
     };
     expect(run(false, false).length, String(site.way)).toBeGreaterThan(0);
     expect(run(true, false)).toEqual([]);
     expect(run(false, true)).toEqual([]);
   }
+  // A parked truck: its frame, cab, bonnet and trailers.
+  expect(solids).toBeGreaterThan(4);
 });
 
 it('opens only the entry and exit on the mapped side of both highway pullouts', async () => {

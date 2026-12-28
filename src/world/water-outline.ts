@@ -60,8 +60,13 @@ export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:num
       }
       if(map.hit(x,z)!==start)return .5;
     }
-    const far=distance(x,z)>180;
-    if(len>(far?10:3))return .5;
+    const away=distance(x,z);
+    if(mode==="c"){
+      // The bank needs the detail, and most of all beside the road. Open water is flat: large triangles do.
+      const r=len*.5+1, open=[[r,0],[-r,0],[0,r],[0,-r]].every(([dx,dz])=>map.hit(x+dx!,z+dz!));
+      return len>(open?away>180?40:16:away>180?12:away>60?6:3.5)?.5:0;
+    }
+    if(len>(away>180?10:3))return .5;
     return 0;
   });
 }
