@@ -187,6 +187,7 @@ export interface SupportTruckState {
   wheels?: number[]; yawRad?: number; rolledM?: number;
 }
 export interface VehicleState {
+  collapse?:import('./crumple').Collapse;
   loading?: number;
   rearOpen?: number;
   carriedBy?: string;

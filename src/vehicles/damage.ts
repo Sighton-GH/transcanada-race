@@ -93,6 +93,7 @@ export function restoreDamage(state: VehicleState): boolean {
   if (state.destroyed) return false;
   delete state.film;
   state.damage = createDamageState();
+  delete state.collapse;
   for (const id of WHEEL_IDS) state.wheels[id].temperatureC = 25;
   state.temperatureC = Math.min(state.temperatureC, 90);
   return true;

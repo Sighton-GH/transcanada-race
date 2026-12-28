@@ -1,3 +1,5 @@
+import {absorb} from '../vehicles/crumple';
+import {crush} from '../trials/pack-5';
 import {rubble,sweep} from '../world/scene-rubble';
 import {memory} from '../trials/pack-5';
 import {bounded,compact,validSurroundings,type Surroundings} from '../race/surroundings';
@@ -529,6 +531,7 @@ export class PhysicsWorld {
     ];
     const train=!player&&isRig(def.id)&&units[def.id].length>1?
       new TrailerTrain(this.world,body,state,units[def.id],colliders):undefined;
+    if(state.collapse&&!isRig(def.id))this.shorten(body,state);
     body.recomputeMassPropertiesFromColliders();
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
     body.setAngvel(state.angularVelocity ?? { x: 0, y: state.yawRate, z: 0 }, true);
@@ -1051,6 +1054,13 @@ export class PhysicsWorld {
     state.rotation = { ...q }; state.verticalSpeedMps = v.y; state.angularVelocity = { ...spin };
   }
 
+  private shorten(body:RigidBody,state:VehicleState){
+    const z=state.collapse!,def=getVehicleDefinition(state.definitionId),box=body.collider(0);
+    const halfW=def.widthM*.455-(z.left+z.right)/2,halfL=def.lengthM*.46-(z.front+z.rear)/2;
+    box.setHalfExtents({x:halfW-CORNER_M,y:def.heightM*.2-CORNER_M,z:halfL-CORNER_M});
+    box.setTranslationWrtParent({x:(z.left-z.right)/2,y:def.heightM*.4-def.cogHeightM,z:(z.rear-z.front)/2});
+  }
+
   private readImpacts(dt: number): void {
     // Most steps bring no such event: who owns which collider is looked up only when one does.
     let owners: Map<number, Owner> | null = null; const touches = this.touches; touches.length = 0;
@@ -1102,14 +1112,30 @@ export class PhysicsWorld {
       const broke = material && closing > slide && this.breakIn(body, touched, point!, axis, closing, material, before);
       if (wall && !broke && axial > .001) this.pressWall(key, touched, point, axis, axial);
       let crash = this.crashes.get(key); if (!crash) this.crashes.set(key, crash = new Crash());
-      const increment = crash.add(now, axial, closing, slide, material ? wallHardness(material) : this.hardness(body, touched, other, target));
+      let returned=0;
+      if(crush!=='now'&&side!=='bottom'&&!broke&&!isRig(state.definitionId)&&touch.handle===body.collider(0).handle&&axial>1.8){
+        const def=getVehicleDefinition(state.definitionId);
+        const spare=absorb(state,def,side,Math.min(axial,closing),dt,crush);
+        if(state.collapse)this.shorten(body,state);
+        // Dynamic pairs retain Rapier's equal and opposite impulses. Only a fixed
+        // surface can give back travel without also changing the other body.
+        if(wall&&spare>0){
+          returned=spare;
+          body.applyImpulse(scale(axis,-body.mass()*returned),true);
+          if(slide>closing&&slide>30){
+            const spin=body.angvel(),q=body.rotation(),localSpin=rotate(inverse(q),spin);
+            localSpin.z*=.58;body.setAngvel(rotate(q,localSpin),true);
+          }
+        }
+      }
+      const increment = crash.add(now, axial-returned, closing, slide, material ? wallHardness(material) : this.hardness(body, touched, other, target));
       const at = point && rotate(inverse(body.rotation()), sub(point, body.translation()));
       if (at && (side !== 'bottom' || local.y < 0)) dentBody(state, { at, side, dv: axial, increment, narrow: !!(this.trees.trunkOf(other) || this.land.treeOf(other)) });
       if (actor.id === 'player' && side !== 'bottom' && slide > 3) this.scrape = { at: add(point ?? body.translation(), this.origin), slideMps: slide, pushMps2: axial / dt, side, elapsedS: now };
       const totalled = applyCollision(state, { deltaVMps: crash.sum, side, increment, along: at ? at.z / getVehicleDefinition(state.definitionId).lengthM : 0 });
       // Who drove into whom shows in the speeds at the first touch, before the blow evens them out, and is told with the crash.
       const atFault = !!this.untold.get(crash)?.[3] || side !== 'bottom' && droveIntoContact(before, target && this.preStepVelocity.get(target.body.handle), force);
-      if (crash.report(axial, now) || totalled) { this.untold.delete(crash); this.tell(touch, crash.sum, side, atFault, totalled); } else if (actor.id === 'player') this.untold.set(crash, [touch, crash.sum, side, atFault, null]);
+      if (crash.report(axial-returned, now) || totalled) { this.untold.delete(crash); this.tell(touch, crash.sum, side, atFault, totalled); } else if (actor.id === 'player') this.untold.set(crash, [touch, crash.sum, side, atFault, null]);
     }
     for (const [crash, news] of this.untold) if (crash.last < this.state.elapsedS) { this.untold.delete(crash); if (crash.report(0, crash.last)) this.tell(...news); }
     for(const [key,hit] of this.wallHits){
