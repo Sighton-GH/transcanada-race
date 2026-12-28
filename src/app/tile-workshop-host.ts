@@ -1,5 +1,6 @@
 import {slices,type Slice} from './tile-workshop-pieces';
-import {TileTimer} from './tile-workshop-timing';
+import {encodePacket} from './tile-workshop-stream';
+import {TileTimer,tileClocks} from './tile-workshop-timing';
 import {pack4,setGroundTier} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {postBends} from '../world/roadside-damage';
@@ -150,12 +151,23 @@ export class TileWorkshopHost {
   }
   private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<WorkshopTile> {
     const timer=new TileTimer();
-    const capture = await this.install(id, tileId, signal,timer);
+    tileClocks.set(signal,timer);
+    const capture = await this.install(id, tileId, signal,timer).finally(()=>tileClocks.delete(signal));
     timer.mark('commit');
     const facades = capture.surfaces.some(surface => 'facades' in surface.mesh);
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins.
     const surfaces:WorkshopSurface[]=[];
-    const later:{index:number;parts:Slice[]}[]=[];
+    let index=0,bytes=0;
+    const send=async(value:WorkshopSurface|Slice,position:number)=>{
+      const {blocks,header}=encodePacket(value);
+      for(const packet of blocks()){
+        if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+        bytes+=packet.bytes.byteLength;
+        this.post({type:'block',id,packet},[packet.bytes.buffer as ArrayBuffer]);
+        if(bytes>=256*1024){bytes=0;await new Promise<void>(r=>setTimeout(r,0));}
+      }
+      this.post({type:'header',id,header,index:position},[]);
+    };
     const split=pack4.tiles==='b';
     for(let pass=0;pass<(split?2:1);pass++){
       for(const original of capture.surfaces){
@@ -164,22 +176,12 @@ export class TileWorkshopHost {
         const surface=structuredClone(original);
         if(!facades||(surface.kind!=='building'&&surface.kind!=='roof'))prepareRenderBuffers(surface);
         if(split){
-          later.push({index:later.length,parts:Array.from(slices(surface.mesh))});
-          this.post({type:'piece',id,surface},[...buffersOf(surface)]);
-          await new Promise<void>(resolve=>setTimeout(resolve,0));
+          const parts=Array.from(slices(surface.mesh));
+          await send(surface,-1);
+          for(const slice of parts)await send(slice,index);
+          index++;
         }else surfaces.push(surface);
         timer.mark('buffers/'+original.kind);
-      }
-    }
-    let bytes=0;
-    for(const {index,parts} of later)for(const slice of parts){
-      if(signal.aborted)throw new DOMException('Cancelled','AbortError');
-      const buffers=[...buffersOf(slice)];
-      for(const buffer of buffers)bytes+=buffer.byteLength;
-      this.post({type:'slice',id,index,slice},buffers);
-      if(bytes>=512*1024){
-        await new Promise<void>(resolve=>setTimeout(resolve,0));
-        bytes=0;
       }
     }
     timer.mark('render transfer');

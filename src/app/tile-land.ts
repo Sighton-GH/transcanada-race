@@ -1,3 +1,4 @@
+import {tileClocks} from './tile-workshop-timing';
 import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {gradeLots} from '../world/lot-grade';
@@ -383,7 +384,14 @@ export function wholeRoad(route: WorldRoute, anchor: Readonly<Vec3>) {
 /** The poles along the highway for the plan of a tile's lines. */
 export const plannedPoles = (route: WorldRoute, [fromM, toM]: readonly [number, number], anchor: Vec3): HighwayPole[] => highwayPoles(route, [fromM - LINE_PLAN_M, toM + LINE_PLAN_M], anchor);
 
-export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}, lines?: { readonly book: LineBook; readonly sheet: LineSheet }): void {
+export function growLand(...args:Parameters<typeof landSteps>){for(const _ of landSteps(...args)){/* synchronous caller */}}
+export async function growLandPasses(...args:Parameters<typeof landSteps>){
+  for(const _ of landSteps(...args)){
+    await new Promise<void>(resolve=>setTimeout(resolve,0));
+    args[8]?.throwIfAborted();
+  }
+}
+function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}, lines?: { readonly book: LineBook; readonly sheet: LineSheet },signal?:AbortSignal):Generator<void> {
   const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
   const sampler = ownGround(route, terrain, near, joins), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const sea = seaLevel(route, interval[0]);
@@ -401,7 +409,9 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     highwayLamps: highwayLamps(route, interval), highwayPoles: plannedPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM),
     ...(interval[0] < 1 && raceOffsetM < 1 ? { own: (out: ThingBuilder) => buildFerryTerminal(route, terrain.anchor, out) } : {}) });
   const close: number[] = [];
-  terrain.mesh.cards = scatterLand({
+  const clock=signal&&tileClocks.get(signal);
+  clock?.mark('furniture');
+  const scatter:import('../world/land-scatter').ScatterInput={
     route,
     close,
     use, region, sampler, anchor: terrain.anchor, bounds,
@@ -410,7 +420,16 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     bushTaken: (x, z) => taken(x, z, 3, true),
     room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY, sea?.(x, z)); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
-  });
+  };
+  if(pack4.tiles==='b'){
+    const nearCards=scatterLand({...scatter,pass:'near'});
+    terrain.mesh.cards=nearCards;
+    clock?.mark('cards/near');
+    yield;
+    const far=scatterLand({...scatter,pass:'far'});
+    terrain.mesh.cards=nearCards.concat(far);
+    clock?.mark('cards/far');
+  }else{terrain.mesh.cards=scatterLand(scatter);clock?.mark('cards');}
   // In the section's frame, and indexed by place when the tile has been moved to where it stands (world-streaming-pilot.ts).
   const { solids } = terrain.mesh.things, { anchor } = terrain;
   terrain.mesh.solids = { close: Float32Array.from(close), things: moveThings(solids, (x, y, z) => ({ x: x + anchor.x, y: y + anchor.y, z: z + anchor.z })) };

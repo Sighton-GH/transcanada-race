@@ -44,36 +44,55 @@ export interface LandCardPart {
 }
 /** Side of a part, metres: small enough to be left out when it is behind the car. */
 const PART_M = 1600;
+type ScratchCards={positions:number[];shape:number[];kind:number[]};
+const spare:ScratchCards[]=[];
 export class CardBuilder {
-  private readonly parts = new Map<string, { positions: number[]; shape: number[]; kind: number[] }>();
+  constructor(private readonly pass=''){}
+  private readonly parts = new Map<number,ScratchCards>();
   count = 0;
   private part(x: number, z: number) {
-    const key = `${Math.floor(x / PART_M)},${Math.floor(z / PART_M)}`; let part = this.parts.get(key);
-    if (!part) this.parts.set(key, part = { positions: [], shape: [], kind: [] });
+    const key = Math.floor(x/PART_M)*65536+Math.floor(z/PART_M)+32768; let part = this.parts.get(key);
+    if (!part) this.parts.set(key, part = (pack4.tiles!=='now'?spare.pop():undefined)??{ positions: [], shape: [], kind: [] });
     this.count++; return part;
   }
   /** A card that turns to the camera. `u0`..`u1` choose a part of the layer. */
   turning(x: number, y: number, z: number, width: number, height: number, layer: number, mode: number, shade: number, leaf: number, u0 = 0, u1 = 1): void {
     const { positions, shape, kind } = this.part(x, z), half = width / 2;
-    for (const [side, up] of [[-1, 0], [1, 0], [1, 1], [-1, 1]] as const) { positions.push(x, y, z); shape.push(side * half, up * height, side < 0 ? u0 : u1, up); kind.push(layer, mode, shade, leaf); }
+    for(let i=0;i<4;i++){const side=i===0||i===3?-1:1,up=i>>1; positions.push(x, y, z); shape.push(side * half, up * height, side < 0 ? u0 : u1, up); kind.push(layer, mode, shade, leaf); }
   }
   /** A card that stands along a line on the ground. */
   row(a: Vec3, b: Vec3, height: number, layer: number, shade: number, u0: number, u1: number): void {
     const { positions, shape, kind } = this.part(a.x, a.z);
-    for (const [p, up, u] of [[a, 0, u0], [b, 0, u1], [b, 1, u1], [a, 1, u0]] as const) { positions.push(p.x, p.y, p.z); shape.push(0, up * height, u, up); kind.push(layer, CARD_MODE.row, shade, CARD_LEAF.crop); }
+    for(let i=0;i<4;i++){const p=i===0||i===3?a:b,up=i>>1,u=p===a?u0:u1; positions.push(p.x, p.y, p.z); shape.push(0, up * height, u, up); kind.push(layer, CARD_MODE.row, shade, CARD_LEAF.crop); }
   }
   finish(): LandCardPart[] {
-    return [...this.parts].map(([key, { positions, shape, kind }]) => {
+    const result=[...this.parts].map(([id, part]) => {
+      const {positions,shape,kind}=part,i=Math.floor(id/65536),key=i+","+(id-i*65536-32768)+(this.pass?"/"+this.pass:"");
       const cards = positions.length / 12, indices = cards * 4 <= 65535 ? new Uint16Array(cards * 6) : new Uint32Array(cards * 6);
-      for (let c = 0; c < cards; c++) indices.set([c * 4, c * 4 + 1, c * 4 + 2, c * 4, c * 4 + 2, c * 4 + 3], c * 6);
-      return { key, positions: Float32Array.from(positions), shape: Float32Array.from(shape), kind: Uint8Array.from(kind), indices };
+      for(let c=0,w=0;c<cards;c++){
+        const i=c*4;
+        indices[w++]=i;indices[w++]=i+1;indices[w++]=i+2;
+        indices[w++]=i;indices[w++]=i+2;indices[w++]=i+3;
+      }
+      const output={key,positions:Float32Array.from(positions),shape:Float32Array.from(shape),kind:Uint8Array.from(kind),indices};
+      if(pack4.tiles!=='now'&&cards<=2048&&spare.length<24){
+        positions.length=shape.length=kind.length=0;
+        spare.push(part);
+      }
+      return output;
     });
+    if(pack4.tiles!=='now')this.parts.clear();
+    return result;
   }
 }
 
 /** A planted roadside tree, as src/render/roadside-trees.ts places it. */
 export interface PlantedTree { readonly x: number; readonly y: number; readonly z: number; readonly speciesIndex: number; readonly heightM: number; readonly species: string }
+export function inPass(pass:'near'|'far'|undefined,d:number){
+  return !pass||(pass==='near')===(d<=120);
+}
 export interface ScatterInput {
+  pass?:'near'|'far';
   route?:import("./route").WorldRoute;
   use: LandUse; region: Region; sampler: Pick<SurfaceSampler, 'sample' | 'sampleHeight'>; anchor: Readonly<Vec3>;
   /** Corners of the tile's ground in the section's plan. */
@@ -124,7 +143,7 @@ const ROW_CARD_M = 14;
 const ORCHARD_TREES = 3, ORCHARD_TREE = FOREST_SPECIES.indexOf('bigleaf-maple');
 
 export function scatterLand(input: ScatterInput): LandCardPart[] {
-  const { use, sampler, anchor, bounds, trees } = input, cards = new CardBuilder();
+  const { use, sampler, anchor, bounds, trees } = input, cards = new CardBuilder(input.pass);
   const ground = (x: number, z: number) => sampler.sample(x - anchor.x, z - anchor.z);
   const single = (x: number, y: number, z: number, species: number, height: number, mode: number, shade: number) => {
     const q = species % 4, w = input.cardWidthM(species) * height / 20.3;
@@ -140,7 +159,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     for(const p of walkStreet(line,town.trees,7)){
       const side=p.n%2?1:-1,d=(line.half+town.walk+2.6)*side;
       const x=p.x+p.dz*d,z=p.z-p.dx*d,away=input.beyondVerge(x,z);
-      if(!away||away<12||away>150||input.taken(x,z)||use.waterWithin(x,z,2))continue;
+      if(!away||!inPass(input.pass,away)||away<12||away>150||input.taken(x,z)||use.waterWithin(x,z,2))continue;
       const kind=use.at(x,z),hit=ground(x,z);
       if(!hit||hit.normal.y<.93||![LAND.lawn,LAND.civic,LAND.residential,LAND.none].some(k=>kind===k))continue;
       const height=Math.min(input.room(x,z,hit.height+anchor.y),5+4*hash(p.n,Math.floor(x),312));
@@ -152,11 +171,11 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
     }
   }
   // Every planted tree again, for where the detailed ones end.
-  for (const tree of trees) if (tree.species !== 'big-sagebrush') single(tree.x - anchor.x, tree.y - anchor.y, tree.z - anchor.z, tree.speciesIndex, tree.heightM, CARD_MODE.beyondTrees, shadeAt(tree.x, tree.z));
+  for (const tree of trees) if (tree.species !== 'big-sagebrush'&&(!input.pass||inPass(input.pass,input.beyondVerge(tree.x,tree.z)??Infinity))) single(tree.x - anchor.x, tree.y - anchor.y, tree.z - anchor.z, tree.speciesIndex, tree.heightM, CARD_MODE.beyondTrees, shadeAt(tree.x, tree.z));
 
   for (let a = Math.floor(bounds.x0 / WOOD_STEP_M); a <= bounds.x1 / WOOD_STEP_M; a++) for (let b = Math.floor(bounds.z0 / WOOD_STEP_M); b <= bounds.z1 / WOOD_STEP_M; b++) {
     const x = (a + .1 + .8 * hash(a, b, 1)) * WOOD_STEP_M, z = (b + .1 + .8 * hash(a, b, 2)) * WOOD_STEP_M, away = input.beyondVerge(x, z);
-    if (away === null || away < 10 || away > REACH_M) continue;
+    if (away === null || !inPass(input.pass,away) || away < 10 || away > REACH_M) continue;
     const kind = use.at(x, z), region = use.region(x, z) ?? input.region, forest = FOREST[region], pick = hash(a, b, 3), dry = region === 'thompson-canyon' || region === 'dry-thompson';
     let clump = -1, leafy = false, share = 1, lone = 0, narrow = 1;
     switch (kind) {
@@ -262,7 +281,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
   for (let a = Math.floor(bounds.x0 / LOW_STEP_M); a <= bounds.x1 / LOW_STEP_M; a++) for (let b = Math.floor(bounds.z0 / LOW_STEP_M); b <= bounds.z1 / LOW_STEP_M; b++) {
     const x = (a + hash(a, b, 51)) * LOW_STEP_M, z = (b + hash(a, b, 52)) * LOW_STEP_M, kind = use.at(x, z), wood = kind === LAND.wood || kind === LAND.coniferWood || kind === LAND.broadleafWood;
     if (!wood && kind !== LAND.none && kind !== LAND.scrub && kind !== LAND.grassland) continue;
-    const away = input.beyondVerge(x, z); if (away === null || away < 3 || away > (trials.slopes==="now"?LOW_REACH_M:150)) continue;
+    const away = input.beyondVerge(x, z); if (away === null || !inPass(input.pass,away) || away < 3 || away > (trials.slopes==="now"?LOW_REACH_M:150)) continue;
     const region = use.region(x, z) ?? input.region, dry = region === 'thompson-canyon' || region === 'dry-thompson', u = hash(a, b, 53), patch = hash(Math.floor(a / 6), Math.floor(b / 6), 54);
     if(trials.slopes!=='now'){
       const hit=input.sampler.sample(x-anchor.x,z-anchor.z);
@@ -303,7 +322,7 @@ function underGrowth(input: ScatterInput, cards: CardBuilder, ground: (x: number
     for (const p of walk(brook, 8, 4)) {
       const u = hash(Math.round(p.x), Math.round(p.z), 57), side = p.n & 1 ? 1 : -1, off = brook.half + .8 + 1.6 * u, x = p.x + p.dz * side * off, z = p.z - p.dx * side * off; if (u < .25 || x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096) continue;
       const kind = use.at(x, z); if (kind === LAND.street || kind === LAND.rail || kind === LAND.parking || use.waterWithin(x, z, TREE_SHORE_M)) continue;
-      const away = input.beyondVerge(x, z); if (away === null || away < 5 || away > 380) continue;
+      const away = input.beyondVerge(x, z); if (away === null || !inPass(input.pass,away) || away < 5 || away > 380) continue;
       put(x, z, 2 + 2.6 * u, 1.4 + 2.2 * u, CARD.hedge, CARD_MODE.always, CARD_LEAF.broadleaf);
     }
   }
@@ -319,7 +338,7 @@ function plantRows(input: ScatterInput, cards: CardBuilder, ground: (x: number, 
     const c = Math.cos(field.bearing), s = Math.sin(field.bearing), i = Math.floor((px * c + pz * s) / ROW_CARD_M), j = Math.floor((pz * c - px * s) / ROW_CARD_M), key = `${field.id}:${i}:${j}`;
     if (done.has(key)) continue; done.add(key);
     const mx = (i + .5) * ROW_CARD_M * c - (j + .5) * ROW_CARD_M * s, mz = (i + .5) * ROW_CARD_M * s + (j + .5) * ROW_CARD_M * c, away = input.beyondVerge(mx, mz);
-    if (away === null || away < 6 || away > ROW_REACH_M) continue;
+    if (away === null || !inPass(input.pass,away) || away < 6 || away > ROW_REACH_M) continue;
     // A field on the map can reach under a river; nothing is sown there.
     const same = (x: number, z: number): Field | null => { const f = use.field(x, z); return f && f.id === field.id && f.edgeM > 2.5 && use.at(x, z) !== LAND.water ? f : null; };
     const every = look.stepM * (away > 70 ? 2 : 1);

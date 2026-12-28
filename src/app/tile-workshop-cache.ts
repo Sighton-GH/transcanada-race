@@ -2,7 +2,7 @@ import {pack4,groundTier} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import type {WorkshopTile,PlannedPaint} from './tile-workshop';
 export function cacheKey(id:string,length:number,paint?:PlannedPaint){
-  return JSON.stringify(['pack4-v1',length,id,trials,pack4,groundTier(),paint]);
+  return JSON.stringify(['pack4-v22',length,id,trials,pack4,groundTier(),paint]);
 }
 let database:Promise<IDBDatabase>|undefined;
 function open(){

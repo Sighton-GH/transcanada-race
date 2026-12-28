@@ -18,3 +18,20 @@ it('preserves material partition order on reassembly',()=>{
  for(const part of parts)attach(surface,part);
  expect(surface.mesh.prepared?.cover?.rock.map(p=>p.key)).toEqual(['a','b']);
 });
+import {Receiver,BLOCK_BYTES,encodePacket} from '../src/app/tile-workshop-stream';
+import {inPass} from '../src/world/land-scatter';
+it('reassembles a large mesh with aliased subviews',()=>{
+ const base=new Float32Array(BLOCK_BYTES+5),tail=base.subarray(-2);
+ tail[0]=7;
+ const sender=encodePacket({base,tail}),receiver=new Receiver();
+ for(const block of sender.blocks()){
+   expect(block.bytes.length).toBeLessThanOrEqual(BLOCK_BYTES);
+   receiver.append(block);
+ }
+ const copy=receiver.finish<{base:Float32Array;tail:Float32Array}>(sender.header);
+ expect(copy.tail.buffer).toBe(copy.base.buffer);
+ expect(copy.tail[0]).toBe(7);
+});
+it(' assigns a boundary sample to exactly one pass',()=>{
+ for(const d of [0,119.9,120,120.1,800])expect(inPass('near',d)).not.toBe(inPass('far',d));
+});

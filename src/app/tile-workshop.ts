@@ -1,3 +1,4 @@
+import {Receiver,type Packet} from './tile-workshop-stream';
 import {attach,type Slice} from './tile-workshop-pieces';
 import {cacheKey,recall,remember} from './tile-workshop-cache';
 import {Pair} from './tile-workshop-pool';
@@ -37,6 +38,8 @@ export type WorkshopRequest =
 export type WorkshopReply =
   | { type: 'ready' }
   | { type: 'broken'; message: string }
+  | {type:'block';id:number;packet:Packet}
+  | {type:'header';id:number;header:unknown;index:number}
   | {type:'slice';id:number;index:number;slice:Slice}
   | {type:'piece';id:number;surface:WorkshopSurface}
   | { type: 'done'; id: number; tile: NationalTileData | WorkshopTile }
@@ -55,6 +58,7 @@ interface Waiting { settle(reply: WorkshopReply | null): void }
 const SILENT_MS = 30_000;
 
 export class TileWorkshop {
+  private readonly receivers=new Map<number,Receiver>();
   private readonly partial=new Map<number,WorkshopSurface[]>();
   readonly timings:Record<string,number>={};
   private state: 'opening' | 'ready' | 'broken' = 'opening';
@@ -66,6 +70,19 @@ export class TileWorkshop {
   constructor(private readonly port: WorkshopPort, private readonly lengthM: number) {
     port.onmessage = event => {
       const reply = event.data;
+      if(reply.type==='block'||reply.type==='header'){
+        if(!this.waiting.has(reply.id))return;
+        const reader=this.receivers.get(reply.id)??new Receiver();
+        this.receivers.set(reply.id,reader);
+        if(reply.type==='block')reader.append(reply.packet);
+        else{
+          const list=this.partial.get(reply.id)??[];
+          if(reply.index<0)list.push(reader.finish<WorkshopSurface>(reply.header));
+          else attach(list[reply.index],reader.finish<Slice>(reply.header));
+          this.partial.set(reply.id,list);
+        }
+        return;
+      }
       if(reply.type==='slice'){
         const target=this.partial.get(reply.id)?.[reply.index];
         if(target)attach(target,reply.slice);
@@ -150,7 +167,7 @@ export class TileWorkshop {
     const started=performance.now();
     events.record?.(type,tileId);
     return new Promise((resolve, reject) => {
-      const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel); this.waiting.delete(id);this.partial.delete(id); };
+      const finish = () => { clearTimeout(timer); signal.removeEventListener('abort', cancel); this.waiting.delete(id);this.partial.delete(id);this.receivers.delete(id); };
       const cancel = () => {
         finish();
         this.port.postMessage({ type: 'release', id });

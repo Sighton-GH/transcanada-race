@@ -1,3 +1,4 @@
+import {tileClocks} from './tile-workshop-timing';
 import {stitchPlan} from '../world/junction-plan';
 import {measureWater} from '../world/water-outline';
 import {seatConcrete} from "../world/structure-bed";
@@ -57,7 +58,7 @@ import { levelStationGround } from '../world/station-ground';
 import { ferryBasin } from '../world/ferry-terminal';
 import { edgeAprons } from '../world/edge-aprons';
 import { LineBook, type LineSheet } from '../world/land-wires';
-import { boundsAlong, stopOpenings, LAND_REACH_M, growLand, terraceBuildings, growWoods, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
+import { boundsAlong, stopOpenings, LAND_REACH_M, growLandPasses, terraceBuildings, growWoods, standsOnLand, bareGround, clearPastJoins, type SectionJoins } from './tile-land';
 import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
@@ -939,7 +940,10 @@ export class WorldStreamingPilot {
           if (readHere && !localTiles.has(tile)) tile = await readHere(descriptor, manifest, '', { signal: context.signal });
           startupMark?.(`tile:${tile.id}:mesh:begin`);
           if (chapterIndex) checkChapterTile(tile, route);
-          const markPreparation = startupMark ? (phase: string) => startupMark(`tile:${tile.id}:mesh:${phase}`) : undefined;
+          const clock=tileClocks.get(context.signal);
+          const markPreparation = startupMark||clock ? (phase: string) => {
+            clock?.mark(phase);startupMark?.(`tile:${tile.id}:mesh:${phase}`);
+          } : undefined;
           // A joined race route prepares each tile as its own package would, in its package's frame.
           const own = sectionTiles ? localTiles.get(tile) : undefined;
           if (sectionTiles && !own) throw new Error(`Race route tile was not read from its section: ${tile.id}`);
@@ -1014,11 +1018,15 @@ export class WorldStreamingPilot {
 
               terraceBuildings(ownRoute, ground, osm, [local.startChainage, local.endChainage], leases.find(lease => lease.kind === 'road'),use);
             }
+            clock?.mark('terraces');
             if (ground) levelStationGround(ownRoute, ground, [local.startChainage, local.endChainage]);
             if (ground) thinTileGround(ground);
             if (ground && hasRoadLinks(ownRoute)) closeVergeEnds(ground, leases.filter(l => l.kind === 'road' || l.kind === 'shoulder').map(l => l.mesh));
+            clock?.mark('verges');
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
+            clock?.mark('facades');
             if (ground && use?.cells.length) inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage,section.grading?.ground);
+            clock?.mark('water');
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');
               await yieldForPresentation(context.signal);
@@ -1026,12 +1034,14 @@ export class WorldStreamingPilot {
             }
             placeTerrainSigns(ownRoute, leases);
             trunks = plantTerrainTrees(ownRoute, leases, ownGrading, osm, buildings, true, use);
+            clock?.mark('trees');
             const joins: SectionJoins = { ...(beside.joins?.before ? { before: section.startM - section.offsetM } : {}), ...(beside.joins?.after ? { after: section.endM - section.offsetM } : {}) };
             if (ground) trunks = clearPastJoins(ownRoute, ground, trunks, [local.startChainage, local.endChainage], joins);
             if (ground && use) {
               const woods = growWoods(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins);
               ground.mesh = { ...ground.mesh, trees: [...(ground.mesh.trees ?? []), ...woods] };
-              growLand(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins, { book: lineBook, sheet: lineBook.open(tile.id, ownRoute.id) });
+            clock?.mark('woods');
+              await growLandPasses(ownRoute, ground, use, buildings, [local.startChainage, local.endChainage], section.offsetM, joins, { book: lineBook, sheet: lineBook.open(tile.id, ownRoute.id) },context.signal);
             }
             const index = sections!.indexOf(section), before = sections![index - 1], road = leases.find(lease => lease.kind === 'road');
             // The start of a section is bent onto the end of the one before it (src/world/route-sections.ts).

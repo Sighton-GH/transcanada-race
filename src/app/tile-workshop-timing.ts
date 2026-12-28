@@ -8,3 +8,5 @@ export class TileTimer{
     this.last=now;
   }
 }
+/** A request can overlap another installer while waiting for input. */
+export const tileClocks=new WeakMap<AbortSignal,TileTimer>();
