@@ -1,3 +1,4 @@
+import {cloudField} from './cloud-field';
 import {CloudCache} from './cloud-cache';
 import {trials as pack} from '../../trials/pack-6';
 /**
@@ -62,6 +63,7 @@ class SkyPlugin extends MaterialPluginBase {
  }
 }
 const FUNCTIONS=`
+${pack.clouds==='d'?cloudField:''}
 float skyHash(vec3 p){vec3 q=fract(p*vec3(.1031,.1030,.0973));vec3 r=q+dot(q,q.yzx+33.33);return fract((r.x+r.y)*r.z);}
 vec3 skyClear(vec3 d){
  float height=sqrt(max(0.,d.y));vec2 flat2=normalize(d.xz+vec2(.00001,0.));vec2 sun2=normalize(skySun.xz+vec2(.00001,0.));
@@ -104,10 +106,26 @@ const MAIN=`
  vec3 disc=skySunColour.xyz*(smoothstep(.99996,.999985,toSun)*18.+pow(max(0.,toSun),900.)*.55+pow(max(0.,toSun),60.)*.05);
  float through=1.;vec3 lit=vec3(0.);
  ${cached?`
- vec2 atlas=tex2Lod(skyCache,vec2(.5+atan(d.z,d.x+.000001)/6.283185,clamp(d.y,0.,1.)),0.).xy;
+ vec4 samples6=tex2Lod(skyCache,vec2(.5+atan(d.z,d.x+.000001)/6.283185,clamp(d.y,0.,1.)),0.);
+ vec2 atlas=mix(samples6.zw,samples6.xy,skyPlace.z);
  float veil=smoothstep(.0,.12,d.y);
  through=1.-atlas.x*veil;
  lit=(skyBaseLight.xyz*(atlas.x*.25+atlas.y)+skySunColour.xyz*atlas.y*(.38+skyPhase(toSun)))*veil;
+ `:pack.clouds==='d'?`
+ vec2 path=d.xz/max(.075,d.y);
+ vec2 floorAt=skyPlace.xy+path*skyBase.x;
+ float edge=smoothstep(.0,.14,d.y);
+ for(int step6=0;step6<4;step6++){
+  float h=float(step6)/4.;
+  vec2 tap=floorAt+path*h*skyBase.y;
+  float mass=p6Deck(tap);
+  float shadow=p6Deck(tap+skySun.xz*175.);
+  float shape=smoothstep(.03,.94,mass+skyCloud.x*.43-.36*h*h);
+  float take=through*shape*edge*(.61-.18*h);
+  float beam=(1.-shadow)*.43+h*.32;
+  lit=lit+take*(skyBaseLight.xyz*(.32+.83*h)+skySunColour.xyz*(.045+beam*(.34+skyPhase(toSun))));
+  through=through-take;
+ }
  `:pack.clouds==='b'?`
  for(int layer=0;layer<2;layer++){
   float l=float(layer);
@@ -214,7 +232,7 @@ export class SkyDome {
   // Rain clouds hide the stars and the moon, also on the levels that draw no clouds.
   u.updateFloat4('skyEast',east.x,east.y,east.z,s.night*Math.min(1,Math.max(0,(.8-o)/.4)));u.updateFloat4('skyUp',up.x,up.y,up.z,s.night*(.38+.62*o)*(SceneLight.find(this.material.getScene())?.townGlow??0));u.updateFloat4('skyNorth',north.x,north.y,north.z,0);
   u.updateFloat4('skyCloud',cover,CLOUD_STEPS[this.level]!,CLOUD_SHADE_STEPS[this.level]!,.0052);
-  u.updateFloat4('skyPlace',s.x+s.timeS*9,s.z+s.timeS*3.5,0,s.timeS);u.updateFloat4('skyLow',23500,6150-o*1050,.53-o*.23,2.1);
+  u.updateFloat4('skyPlace',s.x+s.timeS*9,s.z+s.timeS*3.5,this.cache?.blend??0,s.timeS);u.updateFloat4('skyLow',23500,6150-o*1050,.53-o*.23,2.1);
   u.updateFloat4('skyBase',base,thick,Math.min(1/14000,s.hazePerM*1.1),0);
   u.updateFloat4('skyMoon',moon.x,moon.y,moon.z,(1-o)*.8);
   u.updateFloat4('skyFog',s.haze[0],s.haze[1],s.haze[2],s.fog??0);const dim=1-.5*s.night;u.updateFloat4('skyBaseLight',s.skyColour[0]*dim,s.skyColour[1]*dim,s.skyColour[2]*dim,0);

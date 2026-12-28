@@ -1,3 +1,4 @@
+import {deckHeight} from './look/cloud-field';
 import {crossSection as roadEdges,UNDIVIDED_SHOULDER_M} from '../world/carriageway';
 import {Showroom} from './showroom';
 import {photoOptions} from '../ui/photo-options';
@@ -535,7 +536,12 @@ export class GameRenderer {
     if(pack.light==='a'||pack.light==='d')light.fogPerM+=.00023*(1-this.probes.sample(roadHere.lat,roadHere.lon,this.heightProbe));
    }
    if(light.canopy)light.windowAt(state.position.x,state.position.z,this.origin.x,this.origin.z,this.world.land);
-   light.seaY=pos.y-40;{const drift=(v:number)=>((v%4096)+4096)%4096;light.cloudShade=pack.clouds!=='now'?a.cloudShade*(this.activeProfile().detail>=2?1.26:.82):this.activeProfile().detail>=2?a.cloudShade:0;light.cloudX=drift(this.origin.x+campaign.elapsedS*9);light.cloudZ=drift(this.origin.z+campaign.elapsedS*3.5);}light.wetness=w.wetness;light.timeS=campaign.elapsedS;light.originX=((this.origin.x%4096)+4096)%4096;light.originZ=((this.origin.z%4096)+4096)%4096;
+   light.seaY=pos.y-40;{const drift=(v:number)=>((v%4096)+4096)%4096;light.cloudShade=pack.clouds!=='now'?a.cloudShade*(this.activeProfile().detail>=2?1.26:.82):this.activeProfile().detail>=2?a.cloudShade:0;light.cloudX=drift(this.origin.x+campaign.elapsedS*9);light.cloudZ=drift(this.origin.z+campaign.elapsedS*3.5);}if(pack.clouds==='d'){
+    const h=deckHeight(overcast,look==='winter'||look==='christmas')/Math.max(.075,this.lightSun.y)
+    light.cloudX+=h*this.lightSun.x;light.cloudZ+=h*this.lightSun.z
+    light.cloudShade=(1-a.night)*(.4+.31*overcast)*(1-overcast*.87)
+   }
+   light.wetness=w.wetness;light.timeS=campaign.elapsedS;light.originX=((this.origin.x%4096)+4096)%4096;light.originZ=((this.origin.z%4096)+4096)%4096;
    {const since=campaign.elapsedS-this.lastExposureS;this.valley=towardsReach(this.valley,a.farEnabled?sunReach(this.lightSun,this.hill,this.up??{x:0,y:1,z:0}):unseenReach(this.lightSun),leapt||!(since>=0)?1:1-Math.exp(-Math.min(1,since)*.8));light.reach=reachFrom(this.valley,pos);}
    const outside=a.sunLight[1]*Math.max(0,this.lightSun.y)*reachAt(light.reach,pos)+a.skyLight[1];this.bores=this.tunnels.near(state.position,this.origin);light.setTunnels(this.bores);
    const bore=tunnelLightAt(this.bores,pos.x,pos.y,pos.z),murk=w.kind==='clear'?0:Math.max(w.fog,w.intensity*.8);this.shelter=bore.open;this.daylight=outside;this.post.setLight(a.sunLight,a.skyLight,bore.open);this.brightness.headlights=headlightNeed(outside,murk,bore.open);this.brightness.street=streetNeed(outside);

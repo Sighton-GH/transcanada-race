@@ -52,3 +52,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 1 additional film a/b • look/film on all levels. Compare bright peaks behind shaded rock at noon. Also fixed surface shader declarations during Babylon plugin construction, cloud cache texture enumeration and mirror selection. Shared files outside render include app/game, app/inland-water and world/wildlife. No tests, builds, type checks or performance measurements.
 
 1 • bounce:a in daylight, scene-light, renderer and world. Weighted tile normals plus actual land tint now modulate reflected light. Canopy fallback for missing tiles. Compare a forest edge and exposed rock at sunset. Overrides light:b when combined.
+
+2 • clouds:d shares the same periodic density field and solar projection across dome and receivers. A/C now crossfade complete sweeps, freeze sunlight during each sweep and avoid the initial synchronous march. Check first 16 frames, horizon and 4 km repetition. cloud-field, sky-dome, scene-light, cloud-cache, renderer.

@@ -13,6 +13,10 @@ export function billow(x:number,z:number,y:number){
 export class CloudCache {
  private bytes=new Uint8Array(W*H*4)
  readonly texture:RawTexture
+ blend=0
+ private fadeStart=0
+ private sx=0
+ private sz=0
  private row=0
  private originX=0
  private originZ=0
@@ -24,14 +28,16 @@ export class CloudCache {
   this.texture.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE
  }
  update(s:SkyState,slow:boolean){
+  this.blend=this.lastReady?Math.min(1,Math.abs(s.timeS-this.fadeStart)/(slow?1.75:.15)):0
   if(this.row===0){
    if(Math.abs(s.timeS-this.last)<(slow?2:.16))return
+   this.sx=s.sun.x;this.sz=s.sun.z
    this.last=s.timeS;this.originX=(s.x+s.timeS*9)/820;this.originZ=(s.z+s.timeS*3.5)/820;this.cover=s.overcast
    const cold=s.season==='winter'||s.season==='christmas'
    this.base=(cold?1.37:1.87)-.68*this.cover
    if(cold)this.cover+=.12
   }
-  const end=this.lastReady?this.row+8:H
+  const end=this.row+8
   for(;this.row<end;this.row++){
    const up=(this.row+.5)/H,slope=Math.sqrt(1-up*up)/(up+.065)
    for(let i=0;i<W;i++){
@@ -42,14 +48,16 @@ export class CloudCache {
      const h=(j+.5)/n,r=this.base+h*.84,u=this.originX+x*r,v=this.originZ+z*r
      const density=billow(u,v,h)+this.cover*.43-.53
      const hit=pass*Math.min(1,Math.max(0,density)*(slow?4:2))
-     light+=hit*Math.max(.08,.21+h*.66+.7*(density+.53-this.cover*.43-billow(u+s.sun.x*.32,v+s.sun.z*.32,h+.18)))
+     light+=hit*Math.max(.08,.21+h*.66+.7*(density+.53-this.cover*.43-billow(u+this.sx*.32,v+this.sz*.32,h+.18)))
      pass-=hit
     }
     const k=4*(this.row*W+i)
-    this.bytes[k]=255*(1-pass);this.bytes[k+1]=Math.min(255,light*255);this.bytes[k+3]=255
+    this.bytes[k+2]=this.bytes[k];this.bytes[k+3]=this.bytes[k+1]
+    this.bytes[k]=255*(1-pass);this.bytes[k+1]=Math.min(255,light*255)
+    if(!this.lastReady){this.bytes[k+2]=this.bytes[k];this.bytes[k+3]=this.bytes[k+1]}
    }
   }
-  if(this.row===H){this.texture.update(this.bytes);this.row=0;this.lastReady=true}
+  if(this.row===H){this.texture.update(this.bytes);this.row=0;this.blend=0;this.fadeStart=s.timeS;this.lastReady=true}
  }
  private lastReady=false
 }
