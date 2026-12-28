@@ -35,9 +35,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   buildings:readonly PlacedBuilding[],from:number,to:number,raw?:(x:number,z:number)=>number|undefined){
   const {mesh,anchor}=tile;
   const near=pack4.water!=="now"?besideRoute(route):roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
+  let finishGround:ReturnType<typeof closeGround>;
   if(pack4.ground!=="now"){
     const clear=clearingBeside(route,near);
-    closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
+    finishGround=closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
   }
   const map=pack4.water==='now'?undefined:outline(use);
   if(map&&bankGrid(tile,map,(x,z)=>near(x,z).beyond,pack4.water))
@@ -228,9 +229,9 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       const gain=Math.min(pulse,7.4/Math.max(.01,Math.hypot(reach?.vx??0,reach?.vz??0)));
       return {y,vx:(reach?.vx??0)*gain,vz:(reach?.vz??0)*gain};
     },['e','f','g','h','i','j'].includes(pack4.water)?2:pack4.water==='b'?6:3,pack4.water==='d'?undefined:(x,z)=>near(x,z).beyond,['g','h','i','j'].includes(pack4.water),!!grid,partial);
-    if(sheet){mesh.inland=sheet;return;}
+    if(sheet){mesh.inland=sheet;finishGround?.();return;}
   }
-  if(!wet.size)return;
+  if(!wet.size){finishGround?.();return;}
   const vertices:number[]=[],faces:number[]=[],flow:number[]=[],shore:number[]=[],ids=new Map<number,number>();
   const vertex=(a:number,b:number,w:Wet)=>{
     const key=a*p.length+b,existing=ids.get(key);
@@ -265,6 +266,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     for(let k=2;k<poly.length;k++)faces.push(poly[0]!,poly[k-1]!,poly[k]!);
   }
+  finishGround?.();
   if(faces.length)mesh.inland={positions:Float32Array.from(vertices),indices:Uint32Array.from(faces),flow:Float32Array.from(flow),shore:Uint8Array.from(shore)};
 }
 

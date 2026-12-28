@@ -73,6 +73,10 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
     }else if(h< -2)offset+=.08*Math.sin(phase)*Math.min(1,d/12);
     p[i+1]+=fade*offset;
   }
-  if(mode==='c')outcrops(tile,route,use,from,to,2*limit-(mesh.indices.length-start)/3,free,spend);
+  const left=2*limit-(mesh.indices.length-start)/3;
+  if(mode==='c'&&left>=12)return ()=>{
+    outcrops(tile,route,use,from,to,left,free,spend);
+    mesh.groundCover=groundCoverGroups(spec,route,mesh.positions,mesh.indices,anchor,[from,to]);
+  };
   mesh.groundCover=groundCoverGroups(spec,route,mesh.positions,mesh.indices,anchor,[from,to]);
 }

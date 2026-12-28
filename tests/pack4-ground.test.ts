@@ -32,3 +32,11 @@ it('bounds roots and terrain together on partial sections at all six levels',()=
    expect(Math.floor(roots*.37)+Math.floor(terrain*.37)).toBeLessThanOrEqual(Math.floor(rate*.37));
  }
 });
+import {ledgeFaces} from '../src/world/rock-pieces';
+it('uses opposite directions at every closed ledge edge',()=>{
+ const directed=new Set<number>();
+ for(let j=0;j<ledgeFaces.length;j+=3)for(let k=0;k<3;k++)
+   directed.add(8*ledgeFaces[j+k]+ledgeFaces[j+(k+1)%3]);
+ expect(directed.size).toBe(36);
+ for(const e of directed)expect(directed.has(8*(e%8)+(e>>3))).toBe(true);
+});

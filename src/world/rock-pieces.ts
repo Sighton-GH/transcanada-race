@@ -8,7 +8,7 @@ import {LAND} from './land-classes';
 
 // Local axes follow the contour, up and outward. The broad bottom ring
 // extends into the bank. All pieces use the same eight-corner index buffer.
-const faces=[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
+export const ledgeFaces=[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
 export const ledgeShapes=[
  [-1,-1,-1,1,-1,-1,.83,-1,.86,-.92,-1,1,-.92,.65,-.9,.78,.88,-1,.72,.68,.77,-.82,.57,.86],
  [-1,-1,-1,.94,-1,-1,1,-1,.78,-.76,-1,.92,-.7,.93,-1,.9,.98,-.94,.66,.55,.47,-.83,.4,.57],
@@ -38,14 +38,24 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
           if(h===undefined||!free(u+anchor.x,v+anchor.z)||Math.abs(h-hit.height)>4)break;
           foot.push(Math.min(h-.35,hit.height-1.2*scale));
         }
-        if(foot.length!==4||!spend(s,12))continue;
+        if(foot.length!==4)continue;
+        // No overhanging crown inside a clearance mask or mapped channel.
+        let clear=true;
+        for(let j=12;j<shape.length;j+=3){
+          const a=shape[j]*1.9,b=shape[j+2]*scale;
+          const u=X+tx*a-nx*b,v=Z+tz*a-nz*b;
+          if(!free(u,v)||use.waterWithin(u,v,1)||foot[(j-12)/3]>=hit.height+shape[j+1]*scale-.15){
+            clear=false;break;
+          }
+        }
+        if(!clear||!spend(s,ledgeFaces.length/3))continue;
         for(let j=0;j<shape.length;j+=3){
           const a=shape[j]*1.9,b=shape[j+2]*scale;
           const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
           p.push(u,j<12?foot[j/3]:hit.height+shape[j+1]*scale,v);
           uv.push(u/600,v/600);
         }
-        for(let j=0;j<faces.length;j+=3)f.push(base+faces[j],base+faces[j+(side>0?1:2)],base+faces[j+(side>0?2:1)]);
+        for(let j=0;j<ledgeFaces.length;j+=3)f.push(base+ledgeFaces[j],base+ledgeFaces[j+(side>0?1:2)],base+ledgeFaces[j+(side>0?2:1)]);
         left-=12;break;
       }
     }

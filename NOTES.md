@@ -49,3 +49,4 @@ Code only. No tests, builds, drives or audits run. Defaults stay at now pending 
 47 Job 10 — review:a — lot-planes, lot-grade, osm-roadside, structure-bed, map-mesh, pack4-review. Prefer detailed measured records across hairpins. Check 5% face slopes, slab margins and interval gaps. Type check clean. No audits executed.
 48 Job 1 — water:j — water-sheet, inland-water, water-outline, land-things, pack-4 and pack4-water. Keep usable portions at blocked margins, probe neighbouring DEM nodes and interpolate graded heights. Inspect confluences, road cover and cost.
 49 Job 2 — junction-plan, shared world-streaming-pilot and pack4-junction. Close sub-5 cm offsets on exposed host edges before face subdivision. Check ramp and deck UV splits and vertical separation.
+50 Job 3 — close-ground, rock-pieces, inland-water and pack4-ground. Delay ledge insertion until terrain processing finishes. Check closed edges and terrain collision on both sides.
