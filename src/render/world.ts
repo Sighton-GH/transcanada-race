@@ -1,3 +1,4 @@
+import {weatherConcrete} from './land-concrete';
 import {setGroundTier} from '../trials/pack-4';
 import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
@@ -134,6 +135,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const hillside=surfaceMode==='streamed'?new HillsideLand(scene,route):null;
   // Its outer part is left to the far mountains wherever those are drawn.
   const wideHills=new Set<Mesh>();let farLand=profile.farView>0&&profile.farTerrainStep>0;
+ weatherConcrete(barrierSurface);weatherConcrete(structureSurface);
   const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,thinSteel,structureSurface,buildings,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  // What each surface is made of up close: worn lanes, long grass, streaked concrete (look/surface-look.ts).
  const surfaceArt=SurfaceArt.of(scene),looks=(kind:Parameters<typeof lookLike>[1],...surfaces:readonly ScannedSurface[])=>{for(const surface of surfaces)lookLike(scene,kind,surface.material,surface.minimumMaterial);};

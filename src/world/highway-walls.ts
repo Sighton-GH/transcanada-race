@@ -32,6 +32,9 @@ export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBui
         if(wall.above&&height>4){
           // A supported catch fence over tall cuts. Tie the net back to the cap.
           strip(mesh,a,joint,1.33,1.45,top+.16,top+2.6);
+          const terminal=roadside(route,Math.max(s,t-.085),wall.side);
+          strip(mesh,terminal,b,1.33,1.45,top+.16,top+2.6);
+          strip(mesh,a,b,1.325,1.46,top+2.52,top+2.62);
           for(let k=1;k<=6;k++)strip(mesh,a,b,1.37,1.405,top+.16+k*.39,top+.195+k*.39);
           for(let u=s+.5;u<t;u+=.5)
             strip(mesh,roadside(route,u,wall.side),roadside(route,Math.min(t,u+.034),wall.side),1.37,1.405,top+.17,top+2.53);
@@ -70,6 +73,9 @@ function snowDefences(route:WorldRoute,start:number,end:number,mesh:MeshBuilder,
               return [p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f,p[2]+(q[2]-p[2])*f] as [number,number,number];
             };
             strip(mesh,A,endPost,d-.12,d+.12,-1,3.25);
+            const foot=roadside(route,Math.max(s,t-.17),side);
+            const footY=foot(d,0),level=ground(footY[0],footY[2])??z;
+            strip(mesh,(x,h)=>foot(x,level-footY[1]+h),B,d-.12,d+.12,-1,3.25);
             for(let j=0;j<6;j++)strip(mesh,A,B,d-.2,d-.08,.3+j*.5,.56+j*.5);
           }
         }

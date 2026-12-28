@@ -17,3 +17,10 @@ it('tapers the dam into both banks',()=>{
  expect(damHeight(-6)).toEqual(damHeight(6));
  expect(damHeight(5)).toBeLessThan(damHeight(4));
 });
+import {netSpan} from '../src/world/land-landmarks';
+it('ends rock mesh at missing terrain and sharp drops',()=>{
+ const p={x:0,y:0,z:0};
+ expect(netSpan(p,{x:1,y:1,z:1})).toBe(true);
+ expect(netSpan(p,{x:1,y:5,z:0})).toBe(false);
+ expect(netSpan(p,{x:4,y:1,z:0})).toBe(false);
+});

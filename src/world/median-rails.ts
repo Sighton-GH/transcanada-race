@@ -61,7 +61,14 @@ export function* railRunSteps(kind: MedianRailKind, rows: readonly RailRow[], po
   function* posts(spacing: number, height: number, size: number) {
     const first = Math.ceil(rows[0]!.chainage / spacing) * spacing;
     let j = 1, count = 0;
-    for (let s = first; s <= rows.at(-1)!.chainage; s += spacing) {
+    const start=rows[0]!.chainage,end=rows.at(-1)!.chainage;
+    const stations:number[]=[];
+    for(let s=first;s<=end;s+=spacing)stations.push(s);
+    if(pack4.protection==='a'){
+      if(!stations.length||stations[0]-start>size)stations.unshift(start);
+      if(end-stations.at(-1)!>size)stations.push(end);
+    }
+    for (const s of stations) {
       if (++count % 64 === 0) yield;
       while (j < rows.length - 1 && rows[j]!.chainage < s) j++;
       const p = rows[j - 1]!, q = rows[j]!, t = Math.max(0, Math.min(1, (s - p.chainage) / Math.max(1e-6, q.chainage - p.chainage)));

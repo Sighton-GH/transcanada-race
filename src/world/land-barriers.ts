@@ -80,6 +80,7 @@ function panel(out: ThingBuilder, kind: number, p: { x: number; y: number; z: nu
   else if (kind === BARRIERS.hedge) wall(1.1, LEAF, [84, 108, 58]);
   else wall(kind === BARRIERS.retainingWall ? .4 : .24, CONCRETE, [166, 164, 158]);
   if(pack4.protection==='a'&&kind===BARRIERS.noiseWall){
+    out.box(p.x,p.y,p.z,.4,.4,high+.12,angle,CAP,CAP,FACE.plain,0,0,.65);
     rail(high+.035,.075,CAP);
     for(let y=.6;y<high;y+=.6)rail(y,.115,BRICK);
   }
