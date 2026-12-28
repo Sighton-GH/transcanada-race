@@ -17,3 +17,10 @@ it('interpolates a sloping bed through a pavement cut',()=>{
  expect(depthOut).toContain(3)
  depthOut.forEach((d,i)=>expect(d).toBeCloseTo(cut.positions[i*3]+1))
 })
+import {SHOAL_FOAM} from '../src/render/look/water'
+import {toWgsl} from '../src/render/look/shader-dialect'
+it('keeps shoal foam available on the low path without a sampler',()=>{
+ const code=toWgsl(withoutPictures(SHOAL_FOAM),{uniforms:['wtIce']})
+ expect(code).toContain('inverseSqrt(')
+ expect(code).not.toContain('textureSample')
+})

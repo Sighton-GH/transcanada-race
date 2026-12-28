@@ -205,6 +205,14 @@ const TILES=[4096/71,819.2/43,819.2/149,4096/2700].map(v=>v.toFixed(5));
  * Works a water pixel out into `slColour`, haze and all. `wtShare`: how much of the pixel is water; `wtShore`: metres to
  * the shore (far more where that is not known); `wtDx`, `wtDy`: how far the next pixels lie over the ground.
  */
+export const SHOAL_FOAM=`  // Froude number, velocity relative to the local shallow-water wave
+  // speed. The crest stays pinned to the bed as foam advects downstream.
+  float froude=swift*inversesqrt(max(.38,9.81*depth));
+  float shallow=smoothstep(.36,1.12,froude)*smoothstep(.06,.21,depth);
+  float ridge=sin(dot(place,current/max(.08,swift))*5.1+sin(place.x*3.2+place.y*1.7));
+  float foam=shallow*smoothstep(-.11,.79,.28*ridge+.72*riffle+.22);
+  slColour=mix(slColour,light*vec3(.76,.86,.87),foam*(1.-wtIce.x)*(1.-smoothstep(.11,.52,grain)));
+`
 export const WATER_FINISH=`
  vec3 up=wtUp.xyz;vec3 toEye=slEyeAt-slAt;float away=max(.01,length(toEye));vec3 v=toEye/away;vec2 place=slAt.xz+slPlace.xy;float time=slPlace.w;
  float rich=step(1.5,wtUp.w);float grain=max(length(wtDx),length(wtDy));
@@ -346,7 +354,7 @@ wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 wtShore=clamp(${shore},0.,8.);
 {
 ${sheet?'vec4 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;':''}
-${sheet&&pack.water==='a'?WATER_FINISH.replace('float depth=max(0.,wtShore)*wtClear.w;', 'float depth=max(0.,wtShore)*wtClear.w;if(field.w>=0.){depth=field.w;}'):WATER_FINISH}
+${sheet&&pack.water!=='now'?WATER_FINISH.replace('float depth=max(0.,wtShore)*wtClear.w;', 'float depth=max(0.,wtShore)*wtClear.w;if(field.w>=0.){depth=field.w;}').replace('smoothstep(0.,8.,wtShore)','smoothstep(0.,8.,depth)'):WATER_FINISH}
 ${sheet?`
  float swift=length(current);
  if(swift>.08){
@@ -362,6 +370,8 @@ ${sheet?`
   float whiteCap=smoothstep(.54,1.8,swift)*bankFade*smoothstep(.25,.84,riffle+.32*pebbles);
   slColour=mix(slColour,light*vec3(.75,.86,.88),whiteCap*(1.-wtIce.x)*(1.-smoothstep(.13,.46,grain)));
   `:''}
+  ${pack.water==='b'?`
+${SHOAL_FOAM}  `:''}
   float churn=smoothstep(1.65,4.6,swift)*smoothstep(.32,.99,riffle);
   slColour=mix(slColour*(1.+.14*riffle),light*.75,churn*.74*(1.-smoothstep(.3,2.,grain)));
  }`:''}

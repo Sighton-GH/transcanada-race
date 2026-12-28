@@ -11,7 +11,7 @@ export const choices = {
   prepare: ['idle material warmup and measured loading'],
   textures: ['predict road direction and speed', 'bounded shared array pages', 'predict in bounded pages and reclaim out-of-view requests'],
   mirrors: ['trim and halve cadence', 'share rear projection', 'rotate independent projections across three frames'],
-  water: ['moving shoals and rippled ice margins'],
+  water: ['moving shoals and rippled ice margins', 'current breaking over measured shoals'],
   night: ['distribute lamps by cell', 'bake street pools at tile load', 'fade street lighting toward first excluded lamp', 'baked lamp window shared by all lit materials'],
   weather: ['gusts, spray, snow wake, leaves, insects and glass mist'],
   road: ['aggregate, worn paint, drying lines and winter glaze','time-dependent wheel film with gravel margins', 'swept rear axle drying with rainfall recovery'],
