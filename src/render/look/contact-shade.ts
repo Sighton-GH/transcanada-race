@@ -54,7 +54,8 @@ vec2 shadeAt(vec2 uv){
   float hit=0.;
   for(int j=1;j<9;j++){
    float span=float(j)*.26;
-   vec2 ray=vec2(.47*shadeView.y/shadeView.x,.88)*span/metres;
+   vec2 ray=vec2(shadeSize.z*shadeView.y/shadeView.x,shadeSize.w)*span/metres;
+   if(abs(ray.x)>min(uv.x,1.-uv.x)||abs(ray.y)>min(uv.y,1.-uv.y)){break;}
    float fwd=shadeNear(uv+ray);
    float back=shadeNear(uv-ray);
    float delta=z-2./max(.00001,fwd+back);
@@ -118,7 +119,11 @@ export class ContactShade {
   const camera=this.scene.activeCamera,light=SceneLight.find(this.scene),tall=Math.tan((camera?.fov??.8)/2),wide=tall*this.scene.getEngine().getAspectRatio(camera!);
   effect.setFloat4('shadeView',wide,tall,SHADE_REACH_M,DISTANCE_SCALE);
   const open=light?light.sun[1]*Math.max(.15,light.sunward.y)+light.sky[1]:1;
-  effect.setFloat4('shadeHow',Math.max(1,this.pairs),this.strength,light?light.hazePerM+light.fogPerM:0,open);effect.setFloat4('shadeSize',width,height,0,0);
+  effect.setFloat4('shadeHow',Math.max(1,this.pairs),this.strength,light?light.hazePerM+light.fogPerM:0,open);
+  const m=camera?.getViewMatrix().m,s=light?.sunward;
+  const dx=m&&s?m[0]*s.x+m[4]*s.y+m[8]*s.z:0,dy=m&&s?m[1]*s.x+m[5]*s.y+m[9]*s.z:0;
+  const length=Math.max(.16,Math.hypot(dx,dy));
+  effect.setFloat4('shadeSize',width,height,dx/length,dy/length);
  }
  /** The share of the screen the scene is drawn at. */
  setScale(scale:number):void{this.scale=scale;this.passes.forEach((pass,i)=>{(pass as unknown as {_options:number})._options=this.scale*(i?SHARE:1);});}

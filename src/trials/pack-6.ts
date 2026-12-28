@@ -13,7 +13,7 @@ export const choices = {
   night: ['distribute lamps by cell', 'bake street pools at tile load'],
   weather: ['gusts, spray, snow wake, leaves, insects and glass mist'],
   road: ['aggregate, worn paint, drying lines and winter glaze','time-dependent wheel film with gravel margins'],
-  shadows: ['tile canopy shade', 'near depth rays', 'rotate far caster selection','height-dependent contact hardening'],
+  shadows: ['tile canopy shade', 'near depth rays', 'retain alternating stable far shadow layers','height-dependent contact hardening'],
   grass: ['wind combed meadow roughness', 'extend triangular blades', 'staggered lodging','prepare strips early along travel direction'],
   forest: ['two camera angles with relief', 'crossed tapered limbs', 'spiral branch clusters', 'procedural fern fans below wet forest trees'],
   clouds: ['quarter dome march in 16 strips', 'two painted decks', 'slow sky atlas', 'shared projected cloud field for dome and moving shadows'],

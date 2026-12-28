@@ -58,3 +58,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 3 • forest:d generates fern fans under moisture-loving tree models. Forest:a now blends both atlas angles and relief. ferns, forest, forest-shaders. Inspect coastal stands while turning, especially near steep ground. Geometry follows prototype budgets.
 
 4 • verge:a retains cards/blades through tint, season and quality transitions, replaces within existing strip budgets. Combine with grass:d. Check cold starts, return trips and Auto tier changes. Minimum and Low still release disabled vegetation.
+
+5 • shadows:b follows projected sunlight. C retains alternating far depth layers and matrices on stable frames. See cascade-retention, contact-shade, sun-shadows, renderer cascadeWork. Babylon internal hooks are version sensitive. Inspect camera cuts, WebGPU and edges.

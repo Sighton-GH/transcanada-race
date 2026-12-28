@@ -1,3 +1,4 @@
+import {retainOuterSlices} from './cascade-retention';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * The sun's shadows: cars, trees, buildings, bridges, barriers and signs cast them, in slices that get coarser with
@@ -41,15 +42,11 @@ const SLICE_MARGIN_M=5;
 /** Draws in each slice only what can throw a shadow into it: the engine would draw the whole list in every one of them. */
 export function drawSliceBySlice(g:CascadedShadowGenerator):void{
  const map=g.getShadowMap();if(!map)return;
- const cached=new WeakMap<AbstractMesh,number[]>();
+ if(pack.shadows==='c')retainOuterSlices(g);
  leaveOut(map,(mesh,slice)=>{
-  const stagger=pack.shadows==='c'&&slice>=2;
-  const frame=stagger?mesh.getScene().getFrameId():0;
-  let history=stagger?cached.get(mesh):undefined;
-  if(stagger&&history&&history[slice]!==undefined&&frame%2!==slice%2)return history[slice]>0;
   const low=g.getCascadeMinExtents(slice),high=g.getCascadeMaxExtents(slice),view=g.getCascadeViewMatrix(slice);
   const keep=!low||!high||!view||reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high);
-  if(stagger){if(!history){history=[];cached.set(mesh,history)}history[slice]=Number(keep)}
+
   return keep;
  });
 }
