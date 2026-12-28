@@ -1,3 +1,9 @@
+import {trials as pack} from '../trials/pack-6';
+
+export function aheadCost(distance:number,x:number,z:number,vx:number,vz:number){
+ const along=(x*vx+z*vz)/Math.max(1,Math.hypot(x,z))
+ return distance<125?distance:Math.max(125,distance-Math.min(340,Math.max(-100,along*5)))
+}
 /**
  * Draws the ground map (src/world/land-map.ts) on the ground: fields, woods, lawns, lots, streets,
  * ballast and water become the colour of the ground that is already there. A material plugin mixes it
@@ -231,7 +237,7 @@ export class LandGround {
   private readonly maps: { colour: RawTexture2DArray; detail: RawTexture2DArray; table: RawTexture };
   private readonly painted: { square: Square; levels: NonNullable<PaintedSquare['levels']> }[] = [];
   /** The drive check reads these as LandPlace values too. Keep their usual section keys and projection matrix. */
-  private readonly places = new Map<number, LandPlace & { x: number; z: number; i: number; j: number }>();
+  private readonly places = new Map<number, LandPlace & { x: number; z: number; i: number; j: number; vx:number; vz:number; tick:number }>();
   private readonly tintPosition = { x: 0, z: 0 };
   private painter: LandPainter | null = null;
   private nextId = 1; private turn = 0; private asked = 0; private disposed = false;
@@ -255,7 +261,7 @@ export class LandGround {
   /** Ground of a section is on screen: `place` says where in the section's plan a point of the race lies. */
   know(place: LandPlace): void {
     const previous = this.places.get(place.section);
-    this.places.set(place.section, { section: place.section, m: place.m, x: 0, z: 0, i: previous?.i ?? NaN, j: previous?.j ?? NaN });
+    this.places.set(place.section, { section: place.section, m: place.m, x: 0, z: 0, vx:0,vz:0,tick:0,i: previous?.i ?? NaN, j: previous?.j ?? NaN });
   }
   /** Goes up whenever a square is painted or given up. */
   version = 0;
@@ -282,14 +288,23 @@ export class LandGround {
     for (let left = this.painted.length > 5 ? 3 : 1; left && this.painted.length; left--) { const { square, levels } = this.painted.shift()!; if (this.squares.get(square.key) === square) this.show(square, levels); }
     let moved = false;
     for (const at of this.places.values()) {
+      const oldX=at.x,oldZ=at.z;
       onLand(at, focus.x, focus.y ?? 0, focus.z, at);
+      if(pack.textures==='a'){
+        const tick=performance.now(),dt=(tick-at.tick)*.001
+        if(at.tick&&dt>0&&dt<.4){
+          const f=1-Math.exp(-dt*4)
+          at.vx+=f*((at.x-oldX)/dt-at.vx);at.vz+=f*((at.z-oldZ)/dt-at.vz)
+        }else at.vx=at.vz=0
+        at.tick=tick
+      }
       const i = Math.floor(at.x / 128), j = Math.floor(at.z / 128);
       if (i !== at.i || j !== at.j) { moved = true; at.i = i; at.j = j; }
     }
     if (!moved && (this.asked >= WAITING || !this.missing)) return;
     this.turn++;
     const wanted: { square: Square; distance: number }[] = [];
-    for (const { section, x, z } of this.places.values()) for (const [size, reach] of REACH) {
+    for (const { section, x, z,vx,vz } of this.places.values()) for (const [size, reach] of REACH) {
       const side = SQUARE_M * size, away = (v: number, low: number) => Math.max(low - v, v - low - side, 0);
       for (let i = Math.floor((x - reach) / side); i <= Math.floor((x + reach) / side); i++) for (let j = Math.floor((z - reach) / side); j <= Math.floor((z + reach) / side); j++) {
         const distance = Math.hypot(away(x, i * side), away(z, j * side));
@@ -297,7 +312,7 @@ export class LandGround {
         const key = `${section}:${size}:${i}:${j}`;
         let square = this.squares.get(key);
         square ??= { key, section, size, i, j, slot: -1, state: 'asked', wanted: 0 };
-        square.wanted = this.turn; wanted.push({ square, distance: distance + (size > 1 ? 400 : 0) });
+        square.wanted = this.turn; wanted.push({ square, distance: (pack.textures==='a'?aheadCost(distance,(i+.5)*side-x,(j+.5)*side-z,vx,vz):distance) + (size > 1 ? 400 : 0) });
       }
     }
     wanted.sort((a, b) => a.distance - b.distance); wanted.length = Math.min(wanted.length, SLOTS);
