@@ -5,6 +5,7 @@ import {assignment,crewWalk,emptyWalk,doorSwing,excursion} from './crew-motion';
 import {movement} from '../trials/pack-5';
 import {driverProfile,mergeRoom} from './driver-profile';
 import {roadModelOf,roadModels} from '../render/road-models';
+import {tailbacks} from '../trials/pack-5';
 import {queueLook} from './chain';
 import {warningDistance} from './police-tactics';
 import {orders} from '../trials/pack-5';
@@ -55,6 +56,7 @@ export interface WorldActorHistory {
 }
 export interface WorldGroundActor extends PhysicalRouteActor {
   queue?:boolean;
+  queueReleaseS?:number;
   profile?:ReturnType<typeof driverProfile>;
   departS?:number;
   incident?:Incident;
@@ -771,6 +773,7 @@ export class WorldActorManager {
       // Ordinary traffic looks at its lane thirty times a second, a quarter of the cars at each step.
       if(actor.kind==='civilian'&&this.laneDrift.has(actor.id)&&(this.looks+looksAt(actor.id))%CIVILIAN_LOOK_STEPS)continue;
       let lane=this.lanes(context.routeMetadata).find(item=>item.id===actor.lane);
+      if(tailbacks!=='now'&&actor.kind==='civilian'&&actor.status==='cruising')actor.targetSpeedMps=actor.initialTargetSpeedMps;
       if(!lane||lane.direction!==actor.direction){
         // The player has come from a divided highway onto a two-way road, or back: the lanes are other ones now. A car on
         // the new kind of road takes its direction's lane there; one still on the old kind drives on as it was.

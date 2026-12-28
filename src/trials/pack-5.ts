@@ -23,3 +23,4 @@ export const radio=pick('radio',{now:'Police tones and radio noise',a:'Fleet sir
 export const retention=pick('retention',{now:'Last 96 falls in tile order',a:'Prefer the nearest streamed falls',b:'Protect visible falls and weight recent impacts'},'b');
 export const fragments=pick('fragments',{now:'Flat debris',a:'Ground-following chips and splinters',b:'Bouncing debris swept by all cars'},'b');
 export const arches=pick('arches',{now:'Wheel spin only',a:'Progressive tyre scrub inside the arch',b:'Independent wheel jam and steering pull from side crush'},'b');
+export const tailbacks=pick('tailbacks',{now:'Immediate queue response',a:'One opposing slowdown and paced restart',b:'Truck spacing, staggered restart and cautious passing'},'b');
