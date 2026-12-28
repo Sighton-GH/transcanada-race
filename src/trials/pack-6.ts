@@ -11,7 +11,7 @@ export const choices = {
   weather: ['gusts, spray, snow wake, leaves, insects and glass mist'],
   road: ['aggregate, worn paint, drying lines and winter glaze'],
   shadows: ['tile canopy shade', 'near depth rays', 'rotate far caster selection'],
-  grass: ['wind combed meadow roughness', 'extend triangular blades', 'staggered lodging'],
+  grass: ['wind combed meadow roughness', 'extend triangular blades', 'staggered lodging','prepare strips early along travel direction'],
   forest: ['two camera angles with relief', 'crossed tapered limbs', 'spiral branch clusters'],
   clouds: ['quarter dome march in 16 strips', 'two painted decks', 'slow sky atlas'],
   light: ['height probes and warm bounce', 'slope and albedo bounce', 'directional dome fill','directional sky plus canopy probes'],

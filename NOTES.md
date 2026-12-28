@@ -30,3 +30,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 2 revisited • Lower winter cloud decks, seasonal aurora intensity and moving near-road cloud shadows. Check road contrast at coastal noon. Shadow field approximates cloud drift.
 
 3 revisited • hill-forest and limbs. Increase variation of grouped skyline crowns, add fallen wood in c. Inspect steep slopes for suspended branches. No independent fern asset.
+
+4 revisited • grass d in verge. Prepares up to 30 m ahead inside existing eviction margin. Compare fast starts and reversals, watch strip build cost.

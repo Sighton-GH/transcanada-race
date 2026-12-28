@@ -176,6 +176,13 @@ export class Verge {
  update(x:number,z:number):void{
   if(this.snowDepth>.15||this.banks.mesh.isEnabled())this.banks.update(this.tiles.values(),x,z,this.snowDepth,this.detail);
   const {reachM}=VERGE_LEVELS[this.detail]!;if(!reachM)return;
+  if(pack.grass==='d'&&this.lastEye){
+   const dx=x-this.lastEye.x,dz=z-this.lastEye.z,moved=Math.hypot(dx,dz)
+   if(moved>.05){
+    const k=moved>45?0:Math.min(1,moved*.45)
+    this.leadX=k*dx/moved;this.leadZ=k*dz/moved
+   }
+  }
   this.followLand();this.updateBlades(x,z);
   if(this.at&&Math.hypot(x-this.at.x,z-this.at.z)<4)return;
   const near=(reachM+32)**2,far=(reachM+66)**2,missing:{t:Strips;i:number;d:number}[]=[];
@@ -184,7 +191,8 @@ export class Verge {
    const n=t.centres.length/2;
    for(let i=0;i<n;i++){
     const dx=t.centres[i*2]!-x,dz=t.centres[i*2+1]!-z,d=dx*dx+dz*dz,have=t.chunks.has(i);
-    if(d<near&&!have)missing.push({t,i,d});
+    const score=pack.grass==='d'?stripDistance(dx,dz,this.leadX,this.leadZ):d;
+    if(score<near&&!have)missing.push({t,i,d});
     else if(d>far&&have){t.chunks.get(i)?.dispose();t.chunks.delete(i);}
    }
   }
@@ -192,6 +200,7 @@ export class Verge {
   const grown=missing.sort((a,b)=>a.d-b.d).splice(0,3);for(const {t,i} of grown)t.chunks.set(i,this.grow(t,i));
   if(!missing.length)this.at={x,z};
  }
+ private leadX=0;private leadZ=0;
  private lastEye:{x:number;z:number}|null=null;
  private updateBlades(x:number,z:number):void{
   const {reachM}=BLADE_LEVELS[this.detail]!;if(!reachM)return;if(this.bladesAt&&Math.hypot(x-this.bladesAt.x,z-this.bladesAt.z)<2)return;
@@ -204,7 +213,8 @@ export class Verge {
     if(Number.isNaN(d))continue;
     const stood=t.blades.get(i);
     if(stood===undefined){
-     if(d<(reachM+17)**2)missing.push({t,i,s:Math.floor(i/n),c:i%n,d});
+     const score=pack.grass==='d'?stripDistance(dx,dz,this.leadX*.5,this.leadZ*.5):d
+     if(score<(reachM+17)**2)missing.push({t,i,s:Math.floor(i/n),c:i%n,d});
     }else if(d>(reachM+34)**2){stood?.dispose();t.blades.delete(i);}
     else if(stood)this.thinBlades(stood,x,z,reachM);
    }
@@ -212,7 +222,7 @@ export class Verge {
   // A 12 m advance can expose three more strips. Limit catch-up after teleports.
   const moved=this.lastEye?Math.hypot(x-this.lastEye.x,z-this.lastEye.z):0;
   this.lastEye={x,z};
-  const budget=Math.min(4,Math.max(1,Math.ceil(moved*VERGE_STRIPS/(BLADE_ROWS*VERGE_ROW_M))));
+  const budget=Math.min(4,Math.max(pack.grass==='d'?3:1,Math.ceil(moved*VERGE_STRIPS/(BLADE_ROWS*VERGE_ROW_M))));
   missing.sort((a,b)=>a.d-b.d);
   for(let i=0;i<Math.min(missing.length,budget);i++){
    const first=missing[i]!,made=this.growBlades(first.t,first.s,first.c*BLADE_ROWS);
@@ -309,4 +319,10 @@ export class Verge {
   mesh.setBoundingInfo(new BoundingInfo(Vector3.FromArray(min),Vector3.FromArray(max),mesh.computeWorldMatrix(true)));mesh.metadata=this.grownOn(x0,y0,z0);this.built+=n;mesh.onDisposeObservable.addOnce(()=>{this.built-=n;});return mesh;
  }
  dispose():void{this.banks.mesh.dispose();for(const id of [...this.tiles.keys()])this.removeTile(id);for(const t of this.sheets)t.dispose();this.material.dispose();this.bladeMaterial.dispose();}
+}
+
+/** Squared distance to the next 30 m of travel. Never delay a nearby strip. */
+export function stripDistance(x:number,z:number,dx:number,dz:number){
+ const ahead=Math.min(30,Math.max(0,x*dx+z*dz))
+ return (x-dx*ahead)**2+(z-dz*ahead)**2
 }
