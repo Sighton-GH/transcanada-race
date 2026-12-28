@@ -60,3 +60,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 4 • verge:a retains cards/blades through tint, season and quality transitions, replaces within existing strip budgets. Combine with grass:d. Check cold starts, return trips and Auto tier changes. Minimum and Low still release disabled vegetation.
 
 5 • shadows:b follows projected sunlight. C retains alternating far depth layers and matrices on stable frames. See cascade-retention, contact-shade, sun-shadows, renderer cascadeWork. Babylon internal hooks are version sensitive. Inspect camera cuts, WebGPU and edges.
+
+6 • joints:a can combine with road a/b. Uses nearest two route bridge transitions for rubber and steel seams. bridge-joints, renderer, surface-look. Check short decks and parallel carriageways within 12 m. High detail PBR only.

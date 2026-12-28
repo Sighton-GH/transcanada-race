@@ -558,6 +558,7 @@ export class GameRenderer {
    this.clockMinute=Math.floor(now/60000);this.panelTime=localClock(now,this.route.sample(campaign.progressM).lon).text;
   }
   player.setLights?.({...lightsOf(state,beam,this.seaTime),tail,clock:this.panelTime});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming);
+  if(pack.joints==='a')SurfaceArt.of(this.scene).bridges.update(this.route,campaign.progressM,this.origin);
   if(pack.road==='b')SurfaceArt.of(this.scene).tracks.step(this.seaTime,this.weatherRain,weather.wetness,state.speedMps);
   const profile=this.activeProfile();this.scene.fogMode=Scene.FOGMODE_NONE;this.light.edgePerM=this.atmosphere.farEnabled?0:1.75/profile.viewDistance;
   {const forest=this.world.forest,eye=this.scene.activeCamera?.globalPosition;if(forest&&eye){const p=roadHere,w=weather;forest.setLook(look,p.lon,p.lat);const art=SurfaceArt.of(this.scene),up=this.up??Vector3.Up();art.region=landRegion({lon:p.lon,lat:p.lat,heightM:p.height+17});art.up={x:up.x,y:up.y,z:up.z};

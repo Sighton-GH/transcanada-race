@@ -9,3 +9,9 @@ it('resets film across replay cuts',()=>{
  expect(film.step(21,0,1,30)).toBeLessThan(1)
  expect(film.step(2,0,.73,30)).toBe(.73)
 })
+import {expansionStations} from '../src/render/look/bridge-joints'
+it('joins the ends of a short deck without seams at intermediate stations',()=>{
+ const ends=expansionStations({stationAt:i=>i*4,stationCount:7,stationFrom:()=>0,
+ stationStructure:i=>i>=2&&i<5?'bridge':'road'},18)
+ expect(ends).toEqual([20,8])
+})

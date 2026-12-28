@@ -1,3 +1,4 @@
+import {BridgeJoints} from './bridge-joints';
 import {stands,streetPools} from './stand-shade';
 import {trials as pack} from '../../trials/pack-6';
 /**
@@ -67,6 +68,7 @@ export class TrackFilm {
  }
 }
 export class SurfaceArt {
+ readonly bridges=new BridgeJoints()
  readonly tracks=new TrackFilm()
  private static readonly byScene=new WeakMap<Scene,SurfaceArt>();
  static of(scene:Scene):SurfaceArt{let art=this.byScene.get(scene);if(!art)this.byScene.set(scene,art=new SurfaceArt(scene));return art;}
@@ -148,6 +150,25 @@ export const ROAD_LOOK=`
  lkAlbedo=mix(lkAlbedo,vec3(.22,.195,.142)*(.49+fine.z),edgeGravel*.84);
  lkRough=mix(lkRough,.98,edgeGravel);
  `:''}
+ ${pack.joints==='a'?`
+ vec2 offsetA=slAt.xz-lookBridgeA.xy;
+ float alongA=abs(dot(offsetA,lookBridgeA.zw));
+ float sideA=abs(dot(offsetA,vec2(lookBridgeA.w,-lookBridgeA.z)));
+ float maskA=step(.5,dot(lookBridgeA.zw,lookBridgeA.zw))*(1.-smoothstep(10.,12.,sideA));
+ float rubberA=maskA*lkLine(alongA,.042,ahead);
+ float steelA=maskA*lkLine(abs(alongA-.066),.018,ahead);
+ lkAlbedo=mix(mix(lkAlbedo,vec3(.017),rubberA),vec3(.29,.26,.21),steelA);
+ lkRough=mix(lkRough,.26,steelA);
+
+ vec2 offsetB=slAt.xz-lookBridgeB.xy;
+ float alongB=abs(dot(offsetB,lookBridgeB.zw));
+ float sideB=abs(dot(offsetB,vec2(lookBridgeB.w,-lookBridgeB.z)));
+ float maskB=step(.5,dot(lookBridgeB.zw,lookBridgeB.zw))*(1.-smoothstep(10.,12.,sideB));
+ float rubberB=maskB*lkLine(alongB,.042,ahead);
+ float steelB=maskB*lkLine(abs(alongB-.066),.018,ahead);
+ lkAlbedo=mix(mix(lkAlbedo,vec3(.017),rubberB),vec3(.29,.26,.21),steelB);
+ lkRough=mix(lkRough,.26,steelB);
+`:''}
  float wet=slSun.w*slOpen;
  ${pack.road==='b'?'wet=mix(wet,lookLevel.z*slOpen,wheel);':''}
  if(wet>.01){
@@ -399,7 +420,7 @@ ${BORE_LOOK}
 ${BORE_LOOK}
 }
 `};
-const UNIFORMS=['lookPools','lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
+const UNIFORMS=['lookBridgeA','lookBridgeB','lookPools','lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
 /** Mean light of the scanned ground pictures: under it both of them, and every tint a stretch of ground was given, come to the same land. */
 const GROUND_SCAN='.245';
 const PREFIX='Surface-';
@@ -449,6 +470,10 @@ class SurfacePlugin extends MaterialPluginBase {
  override bindForSubMesh(u:UniformBuffer):void{
   // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
   if(pack.night==='b'&&(this.kind==='road'||this.kind==='land'))u.updateFloat4('lookPools',streetPools(this._material.getScene()).brightness,0,0,0);
+  if(pack.joints==='a'&&this.kind==='road'){
+   u.updateFloat4('lookBridgeA',...this.art.bridges.a)
+   u.updateFloat4('lookBridgeB',...this.art.bridges.b)
+  }
   const fresh=!u.useUbo||this.buffer!==u;
   this.buffer=u;
   const {season,detail,region,up}=this.art;
