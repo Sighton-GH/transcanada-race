@@ -1,5 +1,15 @@
 # Development status
 
+## Lit windows of far buildings at night
+
+- **Towers far off glowed as pale slabs.** The buildings beyond the first row (`land-things.ts`) lit their rooms by a rule of their own that did not know
+  how far the eye opens after dark: about eight times too bright beside those by the road. Where a window was smaller than a pixel, the whole wall shone
+  with the mean of them, brighter than a lit window near by. Both take their light from one rule now (`facade-rooms.ts`), so new towns get it too.
+- **Windows smaller than about two pixels** are taken in blocks of 1, 2, 4 … of about a pixel, each lit or dark by its first window, with the light such a
+  block gives on average. Single lights with dark ones between stay, they keep their place as the wall comes nearer, and they don't change with each
+  part of a pixel the picture moves. Buildings by the road had that flicker too.
+- Tested by running the shader's own text (`tests/support/run-shader.ts`), and drawn at km 26 to 27 at night, on a drive and in rain.
+
 ## Land between sections, side roads, ramps and rivers: what stayed of the pack 7 trials (G02, G03, G16, G29)
 
 Each way was compared with the game as it was, by the map check on the same stretches and by all 1,717 side roads and ramps. The best

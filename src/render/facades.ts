@@ -22,6 +22,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { FacadeMesh } from '../world/facade-mesh';
 import { CLAD, CLAD_LAYERS, OPENING_LAYERS } from '../world/facade-layers';
 import type { ScannedSurface } from './surface-materials';
+import {roomGlow,roomsDefinitions} from './facade-rooms';
 import { paintCladding, paintOpenings, type LayerArray } from './facade-textures';
 
 /** Edge length of a layer: 1.2 cm a texel on a wall, half that detail when the drive starts on Minimum. */
@@ -55,7 +56,7 @@ varying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;
 uniform highp sampler2DArray facadeCladding;uniform highp sampler2DArray facadeOpenings;
 vec3 facadeAlbedo;float facadeGlass;vec3 facadeGlow;
 float facadeHash(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
-`;
+${roomsDefinitions(false)}`;
 const GLSL_MAIN = (deep:boolean) => `
 {vec4 codes=floor(vFacadeCodes*255.+.5);vec4 clad=texture(facadeCladding,vec3(vFacadeCoords.xy,codes.x));
 float grime=texture(facadeCladding,vec3(vFacadeCoords.xy*.37,${CLAD.grime}.)).r-.5;
@@ -71,16 +72,18 @@ if(!(dot(facadeAlbedo,facadeAlbedo)>.0001)){facadeAlbedo=max(vFacadeTint.rgb,vec
 facadeAlbedo*=1.-.36*smoothstep(.28,.75,dot(facadeAlbedo,vec3(.33)));
 float snow=facadeState.z*smoothstep(.35,.7,vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3(.9,.92,.95),snow*.92);
 facadeGlass=glass*(1.-snow);
-float on=facadeHash(cell+7.),lit=litClass<.5?step(on,facadeState.y):litClass<1.5?step(on,.82):0.;
-vec3 lamp=mix(vec3(1.,.74,.44),vec3(1.,.9,.74),fract(on*7.3));if(fract(on*13.7)>.9)lamp=vec3(.62,.76,1.);
-facadeGlow=facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+(abs(litClass-2.)<.5?cover*part.rgb*part.rgb*mix(.75,1.5,glass):vec3(0.)));}
+float on=facadeHash(cell+7.),share=litClass<.5?facadeState.y:litClass<1.5?.82:-1.;
+vec2 pixel=fwidth(vFacadeCoords.zw);float farRooms=facadeState.x>0.&&share>0.?facadeFarness(pixel):0.;
+vec3 rooms=facadeRoomLamp(on)*facadeRoomLight(on,share)*glass*(.3+1.25*part.rgb);
+if(farRooms>0.){rooms=mix(rooms,facadeFarRooms(vFacadeCoords.zw,pixel,codes.z,share)*facadeBayLight(codes.y,variants),farRooms);}
+facadeGlow=facadeState.x*(rooms+(abs(litClass-2.)<.5?cover*part.rgb*part.rgb*mix(.75,1.5,glass):vec3(0.)));}
 `;
 const WGSL_DEFINITIONS = `
 varying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;
 var facadeCladdingSampler: sampler;var facadeCladding: texture_2d_array<f32>;var facadeOpeningsSampler: sampler;var facadeOpenings: texture_2d_array<f32>;
 var<private> facadeAlbedo: vec3f;var<private> facadeGlass: f32;var<private> facadeGlow: vec3f;
 fn facadeHash(q: vec3f)->f32 {var p=fract(q*vec3f(.1031,.1030,.0973));p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
-`;
+${roomsDefinitions(true)}`;
 const WGSL_MAIN = (deep:boolean) => `
 {let codes=floor(fragmentInputs.vFacadeCodes*255.+.5);let coords=fragmentInputs.vFacadeCoords;let wallTint=fragmentInputs.vFacadeTint;
 let clad=textureSample(facadeCladding,facadeCladdingSampler,coords.xy,i32(codes.x));
@@ -96,9 +99,11 @@ if(!(dot(facadeAlbedo,facadeAlbedo)>.0001)){facadeAlbedo=max(wallTint.rgb,vec3f(
 facadeAlbedo=facadeAlbedo*(1.-.36*smoothstep(.28,.75,dot(facadeAlbedo,vec3f(.33))));
 let snow=uniforms.facadeState.z*smoothstep(.35,.7,fragmentInputs.vNormalW.y);facadeAlbedo=mix(facadeAlbedo,vec3f(.9,.92,.95),snow*.92);
 facadeGlass=glass*(1.-snow);
-let on=facadeHash(cell+7.);let lit=select(select(0.,step(on,.82),litClass<1.5),step(on,uniforms.facadeState.y),litClass<.5);
-let lamp=select(mix(vec3f(1.,.74,.44),vec3f(1.,.9,.74),fract(on*7.3)),vec3f(.62,.76,1.),fract(on*13.7)>.9);
-facadeGlow=uniforms.facadeState.x*(lit*glass*lamp*(.3+1.25*part.rgb)*(.55+.6*fract(on*3.1))+select(vec3f(0.),cover*part.rgb*part.rgb*mix(.75,1.5,glass),abs(litClass-2.)<.5));}
+let on=facadeHash(cell+7.);let share=select(select(-1.,.82,litClass<1.5),uniforms.facadeState.y,litClass<.5);
+let pixel=fwidth(coords.zw);let farRooms=select(0.,facadeFarness(pixel),uniforms.facadeState.x>0.&&share>0.);
+var rooms=facadeRoomLamp(on)*facadeRoomLight(on,share)*glass*(.3+1.25*part.rgb);
+if(farRooms>0.){rooms=mix(rooms,facadeFarRooms(coords.zw,pixel,codes.z,share)*facadeBayLight(codes.y,variants),farRooms);}
+facadeGlow=uniforms.facadeState.x*(rooms+select(vec3f(0.),cover*part.rgb*part.rgb*mix(.75,1.5,glass),abs(litClass-2.)<.5));}
 `;
 
 /** Shared state of both materials: how dark it is, how many rooms are lit, snow on the roofs. */
@@ -195,8 +200,7 @@ export function facadeSurface(scene: Scene, layerPx = FACADE_LAYER_PX): FacadeSu
     material, minimumMaterial, textures: [cladding, openings],
     setDetail: (_normalMaps, anisotropy) => { cladding.anisotropicFilteringLevel = anisotropy; openings.anisotropicFilteringLevel = anisotropy; },
     setAmbience: (sunY, season, rooms = .52) => { if(!Number.isFinite(sunY))return;const night = Math.min(1, Math.max(0, (.09 - sunY) / .16)); state.day = Number.isFinite(sunY) ? 1-night : 0; state.rooms = (Number.isFinite(rooms)?rooms:.52) * night;
-      // The eye opens nearly tenfold after dark (look/exposure.ts): a lit room stays yellow, not white.
-      state.glow = night * (.5 - .37 * night); state.snow = season === 'christmas' ? 1 : season === 'winter' ? here : 0; },
+      state.glow = roomGlow(night); state.snow = season === 'christmas' ? 1 : season === 'winter' ? here : 0; },
     setSnow: share => { if(Number.isFinite(share))here = Math.min(1,Math.max(0,share)); },
     dispose: () => { if (disposed) return; disposed = true; material.dispose(); minimumMaterial.dispose(); cladding.dispose(); openings.dispose(); },
   };
