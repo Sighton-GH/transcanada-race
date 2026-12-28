@@ -56,7 +56,7 @@ export function wallScars(parent:Mesh,part:LandThingPart){
     }
     if(part.posts)expanded.set(parent,{positions:wallPositions,normals:normals0});
     upload();
-    if(open)return;
+    // Keep a separate fracture edge around the cut.
    }
   }
   const mesh=new Mesh('wall fracture',parent.getScene()),data=new VertexData();
@@ -67,6 +67,48 @@ export function wallScars(parent:Mesh,part:LandThingPart){
    positions.push(x+nz*u+nx*depth,y+v,z-nx*u+nz*depth);
    colors.push(shade,shade*.86,shade*.73,1);
   }
+  function strip(a:number,b:number,u:number,v:number,w:number,shade:number,out=.035,end=out){
+   const l=Math.hypot(u-a,v-b)||1,dx=w*(v-b)/l,dy=w*(a-u)/l,i=positions.length/3;
+   vertex(a-dx,b-dy,out,shade);vertex(a+dx,b+dy,out,shade*.68);
+   vertex(u+dx,v+dy,end,shade);vertex(u-dx,v-dy,end,shade*.82);
+   indices.push(i,i+1,i+2,i,i+2,i+3,i+2,i+1,i,i+3,i+2,i);
+  }
+  if(open||material==='glass'){
+   const w=cut.width/2,h=cut.height/2;
+   if(open){
+    strip(-w,-h,w,-h,.012,.14,0,-cut.depth);
+    const i=positions.length/3;
+    vertex(-w,-h,0,.19);vertex(w,-h,0,.19);vertex(w,-h,-cut.depth,.04);vertex(-w,-h,-cut.depth,.04);
+    indices.push(i,i+1,i+2,i,i+2,i+3,i+2,i+1,i,i+3,i+2,i);
+    strip(-w,0,w,0,h,.034,-cut.depth+.015);
+   }
+   for(const side of [-1,1]){
+    const a=w*side;
+    for(let i=0;i<12;i++){
+     const b=h*(i/6-1),lip=side*(.035+.12*Math.abs(Math.sin(i*31+x)));
+     switch(material){
+      case 'brick':
+       strip(a+(i%2)*.11*side,b,a-lip,b,h/13,.45,.06);break;
+      case 'wood':case 'shed':
+       strip(a,b,a-lip*1.6,b+.07*Math.cos(i),.029,.52,.04,.18);
+       strip(a,b+.04,a-lip,b+.09,.038,.79,-.025,-.08);
+       if(i===0)strip(a,-h,a-.15*side,h,.046,.29,-.04,.1);break;
+      case 'metal':
+       strip(a,b,a-lip*1.4,b+.08,.075,.37,.03,.3*Math.sin(i));break;
+      case 'glass':case 'stucco':{
+       const r=.12+.19*Math.abs(Math.sin(i*9)),up=.22*Math.sin(i*7);
+       strip(a,b,a+r*side,b+up,.008,.04);strip(a+r*side,b+up,a+side*(r+.11),b+up*.53,.004,.08);
+       if(material==='glass')strip(a+.12*side,b,a+.16*side,b+h/6,.005,.76);
+       else strip(a,b,a-lip,b+.14,.007,.21);
+       break;
+      }
+      case 'concrete':
+       strip(a,b,a-lip,b+.03,.043,.35);
+       if(i%4===0)strip(a,b,a-lip*2,b-.12,.014,.18,.04,.13);break;
+     }
+    }
+   }
+  }else{
   vertex(0,0,.012,.035);
   for(let i=0;i<16;i++){
    const a=i*Math.PI/8,r=radius*(.8+.2*Math.sin(i*57));
@@ -76,6 +118,7 @@ export function wallScars(parent:Mesh,part:LandThingPart){
    vertex(u*1.5,v*1.5,.009,.025);
    const b=1+i*3,c=1+(i+1)%16*3;
    indices.push(0,b,c,b,b+1,c,c,b+1,c+1,b+1,b+2,c+1);
+  }
   }
   data.positions=positions;data.indices=indices;data.colors=colors;
   const normals:number[]=[];VertexData.ComputeNormals(positions,indices,normals);data.normals=normals;
