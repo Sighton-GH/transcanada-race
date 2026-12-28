@@ -18,3 +18,7 @@ it('drops loading thresholds to floor grade and keeps domestic sills up',()=>{
  expect(window.bottom).toBeGreaterThan(0);
  expect(door.margin).toBeLessThan(window.margin);
 });
+it('prefers the measured wall substrate to the use class',()=>{
+ expect(wallMaterial('house','brick')).toBe('brick');
+ expect(wallMaterial('warehouse','reinforcedconcrete')).toBe('concrete');
+});

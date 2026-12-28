@@ -118,6 +118,10 @@ class Draw {
   wall(e: Edge, y0: number, y1: number, skin: Skin, open?: Opening, t0 = 0, t1 = e.length, low = 1, high = 1) {
     if (y1 - y0 < .01 || t1 - t0 < .01) return;
     const x0 = e.ax + e.ux * t0, z0 = e.az + e.uz * t0, x1 = e.ax + e.ux * t1, z1 = e.az + e.uz * t1;
+    if(this.b.fabric&&pack4.buildings!=='now'&&skin.clad!==CLAD.plain&&this.b.wallMaterial){
+      const clad={wood:CLAD.board,brick:CLAD.brick,concrete:CLAD.concrete,metal:CLAD.metal,glass:CLAD.plain}[this.b.wallMaterial];
+      skin={clad,tint:this.b.wallMaterial==='glass'?[84,107,122]:skin.tint};
+    }
     const cut=open&&pack4.buildings!=='now'&&open.layer<OPENING.soffitLight&&this.facing(e)>-.15
       &&(pack4.buildings!=='c'||entrance(open.layer))&&this.reveal(e,t0,t1,y0,y1,open,skin,low,high);
     (cut?this.flatWall:this.main).quad([x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0], e.nx, 0, e.nz, skin.clad, skin.tint, [e.from + t0, e.from + t1, e.from + t1, e.from + t0], [y0 - this.floor, y0 - this.floor, y1 - this.floor, y1 - this.floor], this.seed, open, low, high);
@@ -128,6 +132,7 @@ class Draw {
     if(width<1.1||height<1.6)return false;
     const door=entrance(o.layer),trim:Skin={clad:CLAD.plain,tint:door?TRIM_DARK:TRIM_LIGHT};
     if(pack4.buildings==="c"&&!door)return;
+    const first=this.close.vertices;
     const block=(l:number,r:number,low:number,high:number,depth:number)=>{
       if(pack4.buildings!=='b'){this.ledge(this.trim,e,l,r,depth,low,high,trim);return;}
       let data=blocks.get(this.trim);
@@ -169,6 +174,7 @@ class Draw {
         for(let k=0;k<3;k++)this.ledge(this.detail,e,l-.17,r+.17,.96-k*.29,base-.55,base-.33+.15*k,{clad:CLAD.concrete,tint:FOOTING});
       }
     }
+    this.close.flattenFrom(first,e.ax,e.az,e.nx,e.nz);
     return true;
   }
   /** A strip on a wall that goes on behind it: it stands PROUD_M out, since two faces in one plane would flicker through each other. */
@@ -570,6 +576,16 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
         const e=d.best(e=>e.length*(1+d.facing(e)));
         d.ledge(d.detail,e,0,e.length,.16,d.top-.16,d.top-.04,{clad:CLAD.metal,tint:STEEL});
         d.post(e,.12,.085,d.base,d.top-.1,STEEL,.052);
+        if(b.service&&e.length>6){
+          const school=b.service==='school',centre=e.length/2,w=Math.min(e.length*.44,school?3.6:5.5);
+          const reach=school?1.75:2.3,y=Math.min(d.top-.82,d.floor+3.1);
+          d.ledge(d.detail,e,centre-w,centre+w,reach,y,y+.24,{clad:CLAD.metal,tint:school?[132,71,47]:[50,79,91]});
+          for(const side of [-1,1]){
+            d.post(e,centre+side*(w-.24),reach-.2,d.base,y,STEEL,.11);
+            if(school)d.post(e,centre+side*(w-.56),reach-.2,d.base,y,STEEL,.065);
+          }
+          d.sign(e,centre,y-.35,Math.min(3,w),school?'ELM SCHOOL':'CEDAR STOP',reach);
+        }
       }
     }
     yield;

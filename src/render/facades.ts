@@ -85,28 +85,33 @@ class FacadePlugin extends MaterialPluginBase {
   constructor(material: Material, private readonly cladding: BaseTexture, private readonly openings: BaseTexture, private readonly state: FacadeState) { super(material, 'BuildingFacade', 200, undefined, true, true); }
   override getClassName(): string { return 'BuildingFacadePlugin'; }
   override isCompatible(shaderLanguage: number): boolean { return shaderLanguage === 0 || shaderLanguage === 1; }
-  override getAttributes(attributes: string[]): void { attributes.push(...FACADE_ATTRIBUTES); }
+  override getAttributes(attributes: string[]): void { attributes.push(...FACADE_ATTRIBUTES);if(pack4.buildings!=='now')attributes.push('facadePlane'); }
   override getSamplers(samplers: string[]): void { samplers.push('facadeCladding', 'facadeOpenings'); }
   override getActiveTextures(textures: BaseTexture[]): void { textures.push(this.cladding, this.openings); }
   override hasTexture(texture: BaseTexture): boolean { return texture === this.cladding || texture === this.openings; }
   override isReadyForSubMesh(): boolean { return this.cladding.isReady() && this.openings.isReady(); }
-  override getUniforms() { return { ubo: [{ name: 'facadeState', size: 4, type: 'vec4' }], fragment: 'uniform vec4 facadeState;\n' }; }
+  override getUniforms() { return { ubo: [{ name: 'facadeState', size: 4, type: 'vec4' }], vertex:'uniform vec4 facadeState;\n',fragment: 'uniform vec4 facadeState;\n' }; }
   override bindForSubMesh(uniforms: UniformBuffer,scene:Scene,_engine:unknown,part:import('@babylonjs/core/Meshes/subMesh').SubMesh): void {
     const mesh=part.getRenderingMesh(),range=mesh.metadata?.facadeRange;
     let fade=0;
-    if(range&&scene.activeCamera&&pack4.buildings!=='now'){
+    if((range||mesh.metadata?.flatten)&&scene.activeCamera&&pack4.buildings!=='now'){
       const centre=mesh.getBoundingInfo().boundingSphere.centerWorld,eye=scene.activeCamera.globalPosition;
       const d=Math.hypot(centre.x-eye.x,centre.y-eye.y,centre.z-eye.z);
-      fade=Math.max(0,Math.min(1,(d/range-.76)/.24));
+      fade=range?Math.max(0,Math.min(1,(d/range-.76)/.24)):-Math.max(0,Math.min(1,(d-100)/55));
     }
     uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, fade);
     uniforms.setTexture('facadeCladding', this.cladding); uniforms.setTexture('facadeOpenings', this.openings);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
     const wgsl = shaderLanguage === 1, pbr = this._material instanceof PBRMaterial;
+    const morph=pack4.buildings!=='now';
+    const plane=morph?(wgsl?'attribute facadePlane: vec3f;':'attribute vec3 facadePlane;'):'';
+    const blend=morph?(wgsl?
+      'positionUpdated=mix(positionUpdated,vertexInputs.facadePlane,max(0.,-uniforms.facadeState.w));':
+      'positionUpdated=mix(positionUpdated,facadePlane,max(0.,-facadeState.w));'):'';
     if (shaderType === 'vertex') return wgsl
-      ? { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute ${a}: vec4f;`).join('') + '\nvarying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;\n', CUSTOM_VERTEX_MAIN_END: '\nvertexOutputs.vFacadeCoords=vertexInputs.facadeCoords;vertexOutputs.vFacadeCodes=vertexInputs.facadeCodes;vertexOutputs.vFacadeTint=vertexInputs.facadeTint;\n' }
-      : { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute vec4 ${a};`).join('') + '\nvarying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;\n', CUSTOM_VERTEX_MAIN_END: '\nvFacadeCoords=facadeCoords;vFacadeCodes=facadeCodes;vFacadeTint=facadeTint;\n' };
+      ? { CUSTOM_VERTEX_UPDATE_POSITION:blend,CUSTOM_VERTEX_DEFINITIONS: plane+FACADE_ATTRIBUTES.map(a => `attribute ${a}: vec4f;`).join('') + '\nvarying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;\n', CUSTOM_VERTEX_MAIN_END: '\nvertexOutputs.vFacadeCoords=vertexInputs.facadeCoords;vertexOutputs.vFacadeCodes=vertexInputs.facadeCodes;vertexOutputs.vFacadeTint=vertexInputs.facadeTint;\n' }
+      : { CUSTOM_VERTEX_UPDATE_POSITION:blend,CUSTOM_VERTEX_DEFINITIONS: plane+FACADE_ATTRIBUTES.map(a => `attribute vec4 ${a};`).join('') + '\nvarying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;\n', CUSTOM_VERTEX_MAIN_END: '\nvFacadeCoords=facadeCoords;vFacadeCodes=facadeCodes;vFacadeTint=facadeTint;\n' };
     if (shaderType !== 'fragment') return null;
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? WGSL_DEFINITIONS : GLSL_DEFINITIONS, CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ?
       WGSL_MAIN+'\nif(uniforms.facadeState.w>fract(dot(floor(fragmentInputs.position.xy),vec2f(.75488,.56984)))){discard;}\n' :
@@ -158,6 +163,8 @@ export const FACADE_DETAIL_RANGES_M: readonly number[] = [0, 420, 700, 1000, 140
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
   const mesh = new Mesh(name, scene), engine = scene.getEngine();
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
+  if(part.plane)mesh.metadata={flatten:true};
+  if(pack4.buildings!=='now')mesh.setVerticesBuffer(new VertexBuffer(engine,part.plane??part.positions,'facadePlane',{updatable:false,size:3}));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'facadeCoords', { updatable: false, size: 4 }));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));

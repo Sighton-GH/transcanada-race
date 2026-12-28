@@ -56,6 +56,7 @@ export interface OsmBuilding {
   readonly chainage: number;
   readonly heightM: number;
   /** What its OpenStreetMap tags say it is (src/world/building-kinds.ts BUILDING_USES), '' when they do not. */
+  readonly fabric?:string;readonly service?:string;
   readonly use?: string;
   /** Mapped land use class at its centroid ('residential', 'built', 'farmland'...), '' when unmapped. */
   readonly land?: string;
@@ -88,7 +89,7 @@ export function validateOsmRoadside(data: OsmRoadsideData, routeId: string): voi
   for (const [id, at, height, ring, hint] of data.buildings) {
     if (typeof id !== 'string' || !(at >= chainage) || !(height > 0 && height <= MAX_BUILDING_HEIGHT_M)) throw new Error(`Roadside building ${id} is malformed`);
     if (!Array.isArray(ring) || ring.length < 6 || ring.length % 2 || !ring.every(Number.isFinite)) throw new Error(`Roadside building ${id} has a malformed footprint`);
-    if (hint !== undefined && (typeof hint !== 'string' || !/^[a-z]*\/[a-z]*\/m?$/.test(hint))) throw new Error(`Roadside building ${id} has malformed hints`);
+    if (hint !== undefined && (typeof hint !== 'string' || !/^[a-z]*\/[a-z]*\/m?(?:\/[a-z]*\/[a-z]*)?$/.test(hint))) throw new Error(`Roadside building ${id} has malformed hints`);
     chainage = at;
   }
 }
@@ -115,9 +116,9 @@ export class OsmRoadside {
     while (lo < hi) { const mid = (lo + hi) >>> 1; if (list[mid]! < fromM) lo = mid + 1; else hi = mid; }
     const out: OsmBuilding[] = [];
     for (let i = lo; i < list.length && list[i]! < toM; i++) {
-      const [id, chainage, heightM, flat, hint] = this.data.buildings[i]!, ring = [], [use = '', land = '', modelled = ''] = hint?.split('/') ?? [];
+      const [id, chainage, heightM, flat, hint] = this.data.buildings[i]!, ring = [], [use = '', land = '', modelled = '',fabric='',service=''] = hint?.split('/') ?? [];
       for (let k = 0; k < flat.length; k += 2) ring.push({ lon: flat[k]!, lat: flat[k + 1]! });
-      out.push({ id, chainage, heightM, ring, use, land, modelledHeight: modelled === 'm' });
+      out.push({ id, chainage, heightM, ring, use, land,...(fabric?{fabric}:{}),...(service?{service}:{}), modelledHeight: modelled === 'm' });
     }
     return out;
   }

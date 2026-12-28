@@ -172,6 +172,7 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
     if (lease.mesh.things?.walks) movePositions(lease.mesh.things.walks,d);
     if (lease.mesh.things) { moveLamps(lease.mesh.things.lamps, d); moveAnimals(lease.mesh.things.animals, d); }
     for (const part of lease.mesh.facades ?? []) {
+      if(part.plane)movePositions(part.plane,d);
       if(part.flat&&!moved.has(part.flat.positions)){
         movePositions(part.flat.positions,d);turnNormals(part.flat.normals);
       }
@@ -269,6 +270,7 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
     const a = lease.anchor;
     bend(lease.mesh.positions, a);
     for (const part of lease.mesh.facades ?? []){
+      if(part.plane)bend(part.plane,a);
       if(part.flat)bend(part.flat.positions,a);
       if(part.instances)bend(part.instances.subarray(12),a,16);
       else bend(part.positions,a);
