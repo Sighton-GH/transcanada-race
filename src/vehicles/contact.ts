@@ -25,6 +25,8 @@ const BLOW_S = .15;
 export const REPORT_MPS = 1.5;
 
 /** One crash of one car with one other thing. */
+/** A nose that crumples takes up to a tenth of a second: the crash is told once, with nearly all of it. */
+const TELL_S = .11;
 export class Crash {
   last = -Infinity;
   /** Change of speed by the blow so far, m/s. */
@@ -34,7 +36,8 @@ export class Crash {
   add(now: number, dv: number, normal: number, slide: number, material = 1): number {
     const gap = now - this.last;
     if (gap > APART_S || gap < 0) { this.sum = this.weight = this.hardest = this.reported = 0; this.crossed = Infinity; }
-    else this.sum *= Math.exp(-gap / BLOW_S);
+    // While the nose gives way, over a tenth of a second, it is all one blow; leaning on a thing afterwards is not.
+    else if (dv < 1 || dv < .2 * this.hardest || gap > .02) this.sum *= Math.exp(-gap / BLOW_S);
     this.last = now;
     // What the car still did while it was pushed off the wall is no new angle.
     if (dv > .25 * this.hardest) this.weight = Math.max(this.weight, incidence(normal, slide));
@@ -46,7 +49,7 @@ export class Crash {
   /** Whether this step is the one to tell the game of the crash: its worst is over, or it goes on for long. Told again only of a much harder blow. */
   report(dv: number, now: number): boolean {
     // A step that brings no contact at all (`dv` 0) ends it too: a blow is often over in one.
-    if (this.sum < Math.max(REPORT_MPS, this.reported * 1.6 + 2) || dv > .35 * this.hardest && now - this.crossed < .025) return false;
+    if (this.sum < Math.max(REPORT_MPS, this.reported * 1.6 + 2) || dv > .35 * this.hardest && now - this.crossed < TELL_S) return false;
     this.reported = this.sum; return true;
   }
 }

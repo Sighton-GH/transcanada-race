@@ -1163,7 +1163,8 @@ export class PhysicsWorld {
       const atFault = !!this.untold.get(crash)?.[3] || side !== 'bottom' && droveIntoContact(before, target && this.preStepVelocity.get(target.body.handle), force);
       if (crash.report(axial-returned, now) || totalled) { this.untold.delete(crash); this.tell(touch, crash.sum, side, atFault, totalled); } else if (actor.id === 'player') this.untold.set(crash, [touch, crash.sum, side, atFault, null]);
     }
-    for (const [crash, news] of this.untold) if (crash.last < this.state.elapsedS) { this.untold.delete(crash); if (crash.report(0, crash.last)) this.tell(...news); }
+    // A crumpling nose touches every other step: over is what has been quiet for a moment.
+    for (const [crash, news] of this.untold) if (crash.last < this.state.elapsedS - .02) { this.untold.delete(crash); if (crash.report(0, crash.last)) this.tell(...news); }
     for(const [key,hit] of this.wallHits){
       if(!hit.load.ready(this.state.elapsedS))continue;
       this.wallHits.delete(key);

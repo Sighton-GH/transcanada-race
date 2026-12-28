@@ -34,7 +34,7 @@ export function validCollapse(z?:Collapse){
 /** Fraction of wheel travel obstructed by the wing. Side damage affects only the struck wheel. */
 export function archLoad(z:Collapse,left:boolean){
  const side=left?z.left:z.right;
- return Math.min(1,Math.max(0,(z.front-.31)/.29)+Math.max(0,side-.06)*3);
+ return Math.min(1,Math.max(0,(z.front-.42)/.4)+Math.max(0,side-.06)*3);
 }
 export function scrubForce(load:number,speed:number,capacity:number){
  return -Math.tanh(speed*.85)*capacity*.68*load;
