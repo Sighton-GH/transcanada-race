@@ -1,4 +1,4 @@
-import {raceForm,repairStop,wakeShare} from './racing-craft';
+import {repairNeed,raceForm,repairStop,wakeShare} from './racing-craft';
 import type { RivalState, RivalTraits, RouteMetadata } from '../race/types';
 import { clamp } from '../race/random';
 import { INTERVAL_CHECKPOINT_M } from '../race/checkpoints';
@@ -53,7 +53,7 @@ const FUEL_LOW = .25;
 export function plannedStop(rival: Readonly<RivalState>, stations: readonly number[] | undefined, endM: number): number | null {
   const index = stations?.findIndex(m => m >= rival.progressM && m < endM) ?? -1;
   // Just filled up: a stretch longer than the tank must not hold it at the pumps for ever.
-  if(index>=0&&rival.vehicle.damage.structure>=.34&&stations![index]!-rival.progressM<2400)return stations![index]!;
+  if(index>=0&&repairNeed(rival,endM-rival.progressM)&&stations![index]!-rival.progressM<2400)return stations![index]!;
   if (index < 0 || rival.energy > .9) return null;
   const next = stations![index]!;
   if (rival.energy < FUEL_LOW) return next;

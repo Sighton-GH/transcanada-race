@@ -25,3 +25,4 @@ export const fragments=pick('fragments',{now:'Flat debris',a:'Ground-following c
 export const arches=pick('arches',{now:'Wheel spin only',a:'Progressive tyre scrub inside the arch',b:'Independent wheel jam and steering pull from side crush'},'b');
 export const tailbacks=pick('tailbacks',{now:'Immediate queue response',a:'One opposing slowdown and paced restart',b:'Truck spacing, staggered restart and cautious passing'},'b');
 export const courtesy=pick('courtesy',{now:'Original lane-change decisions',a:'Signal before lane drops and yield to rescue units',b:'Longer merge preview and cooperative gap opening'},'b');
+export const strategy=pick('strategy',{now:'Fixed repair threshold and periodic error',a:'Mechanical triage and irregular mistakes',b:'Driver-dependent repair gamble near the finish'},'b');
