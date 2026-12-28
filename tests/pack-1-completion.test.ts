@@ -1,12 +1,4 @@
 import {expect,it} from 'vitest'
-import {packTransform} from '../src/app/drive-presentation'
-it('packs an absolute heading-only pose into caller storage',()=>{
- const out=new Float64Array(7)
- expect(packTransform(out,{position:{x:650001,y:3,z:-20},heading:Math.PI})).toBe(out)
- expect(out[0]).toBe(650001)
- expect(out[4]).toBeCloseTo(1)
- expect(out[6]).toBeCloseTo(0)
-})
 
 import {rehearsalOrder} from '../src/render/level-preparation'
 it('warms neighbours first within device limits',()=>{
@@ -22,45 +14,6 @@ it('recovers a vertical wall instead of substituting roof lighting',()=>{
  expect(normals[10]).toBe(-127)
 })
 
-import {vi} from 'vitest'
-import {encodeArt} from '../src/render/texture-worker'
-it('serializes encoder jobs and falls back if a worker fails',async()=>{
- const requests:string[]=[]
- class WorkerStub {
-  onmessage!:(e:{data:ArrayBuffer|null})=>void
-  postMessage(job:{source:string}){
-   requests.push(job.source)
-   queueMicrotask(()=>this.onmessage({data:job.source==='first'?null:new ArrayBuffer(10)}))
-  }
-  terminate(){}
- }
- vi.stubGlobal('Worker',WorkerStub)
- try{
-  const first=encodeArt('first',true),second=encodeArt('second',false)
-  expect(requests).toEqual(['first'])
-  expect(await first).toBeNull()
-  expect((await second)?.byteLength).toBe(10)
- }finally{vi.unstubAllGlobals()}
-})
-
-import {BundleGroups} from '../src/render/grouped-bundles'
-import type {Mesh} from '@babylonjs/core/Meshes/mesh'
-it('bridges interleaved tiles while respecting dynamic draw barriers',()=>{
- const draws:number[]=[]
- const device={createRenderBundleEncoder(_options:object){return {draw(n:number){draws.push(n)},finish(){return {}}}}}
- const list={_listLength:1,_list:[{bundles:[] as object[]}],run(_pass:object){},close(){}}
- const groups=new BundleGroups(device,list,false)
- function make(tile:string,n:number){
-  const m={isWorldMatrixFrozen:true,_draw(){const enc=device.createRenderBundleEncoder({colorFormats:['rgba8unorm']});enc.draw(n);return enc.finish()}}
-  groups.track(m as unknown as Mesh,tile);return m._draw()
- }
- const barrier={},batch=[make('A',1),make('B',2),make('A',3),barrier,make('A',4)]
- draws.length=0;list._list[0].bundles=batch;list.run({})
- expect(draws).toEqual([1,2,3])
- expect(batch.length).toBe(3)
- expect(batch[1]).toBe(barrier)
- groups.dispose()
-})
 
 import {wrapDrop} from '../src/render/drop-motion'
 it('preserves weather coordinates across a 1024 metre origin wrap',()=>{

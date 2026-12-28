@@ -29,29 +29,4 @@ it('normalizes truncated normals without changing the spare component',()=>{
  guardFacade(n,new Uint8Array(4))
  expect(Array.from(n)).toEqual([76,102,0,11])
 })
-import {BundleGroups} from '../src/render/grouped-bundles'
-import type {Mesh} from '@babylonjs/core/Meshes/mesh'
-it('retains alternate pass variants until explicit invalidation',()=>{
- const device={createRenderBundleEncoder(_options:object){return {draw(){},finish(){return {}}}}}
- const list={_listLength:1,_list:[{bundles:[] as object[]}],run(_pass:object){},close(){}}
- const groups=new BundleGroups(device,list,false)
- const make=(tile:string)=>{
-  const m={isWorldMatrixFrozen:true,_draw(){const enc=device.createRenderBundleEncoder({colorFormats:['rgba8unorm']});enc.draw();return enc.finish()}}
-  groups.track(m as unknown as Mesh,tile);return m._draw()
- }
- const a=make('a'),b=make('a'),c=make('c')
- const run=()=>{list._list[0].bundles=[a,b,c];list.run({});return list._list[0].bundles}
- const initial=run()
- expect(initial.length).toBe(2);expect(run()[0]).toBe(initial[0])
- const d=make("a")
- list._list[0].bundles=[a,d];list.run({})
- expect(run()[0]).toBe(initial[0])
- groups.invalidate();expect(run()[0]).not.toBe(initial[0]);groups.dispose()
-})
 
-import {encodeArt} from '../src/render/texture-worker'
-it('does not start work for an aborted texture',async()=>{
- const controller=new AbortController()
- controller.abort()
- expect(await encodeArt('/art/trees/unused.png',false,controller.signal)).toBeNull()
-})

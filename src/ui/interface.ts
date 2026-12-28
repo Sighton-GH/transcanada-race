@@ -1,5 +1,3 @@
-import {MapMarkers} from './map-markers'
-import {trials} from '../trials/pack-1'
 import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
 import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
@@ -216,16 +214,15 @@ export class GameUI {
   this.mapLoad=loadMinimapData(HIGHWAY_1_MAP).then(data=>{this.minimap?.setData(data);this.lastMap=0;}).catch(()=>{/* the map keeps the race road without towns */});
  }
  /** Draws the corner map (up to 30 times a second, less often where drawing it takes long: it gets a twelfth of the time at most) and shows the sign on entering a municipality. */
- private readonly mapMarkers=new MapMarkers()
- private updateMap(vehicle:VehicleState,campaign:CampaignState,now:number,economical=false){
-  const map=this.minimap,route=this.route;if(!map||!route||now-this.lastMap<(economical?Math.max(100,this.mapEveryMs):this.mapEveryMs))return;
+ private updateMap(vehicle:VehicleState,campaign:CampaignState,now:number){
+  const map=this.minimap,route=this.route;if(!map||!route||now-this.lastMap<this.mapEveryMs)return;
   const dt=this.lastMap?Math.min(.25,(now-this.lastMap)/1000):0;this.lastMap=now;const began=performance.now();
   let lon:number,lat:number;try{({lon,lat}=route.frame.toGlobal(vehicle.position));}catch{return;}
   const data=map.mapData;if(data){const area=this.places.update(data,...map.mapXY(lon,lat),campaign.elapsedS);this.currentArea=this.places.current;if(area)this.placeSign(area);}
-  const cache=economical?this.mapMarkers:null;cache?.reset();const markers:MinimapMarker[]=cache?.visible??[];
-  for(const rival of campaign.rivals)if(rival.status==='racing'||rival.status==='servicing'){const p=route.sample(rival.progressM);if(cache)cache.add(p.lon,p.lat,'rival',rival.colour);else markers.push({lon:p.lon,lat:p.lat,kind:'rival',colour:rival.colour});}
-  for(const actor of this.mapTraffic?.()??[])if(policeMarker(actor)){try{const g=route.frame.toGlobal(actor.vehicle.position);if(cache)cache.add(g.lon,g.lat,'police');else markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
-  const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(economical?1.5:2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);
+  const markers:MinimapMarker[]=[];
+  for(const rival of campaign.rivals)if(rival.status==='racing'||rival.status==='servicing'){const p=route.sample(rival.progressM);markers.push({lon:p.lon,lat:p.lat,kind:'rival',colour:rival.colour});}
+  for(const actor of this.mapTraffic?.()??[])if(policeMarker(actor)){try{const g=route.frame.toGlobal(actor.vehicle.position);markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
+  const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);
   if(w&&h&&(canvas.width!==w||canvas.height!==h)){canvas.width=w;canvas.height=h;}
   map.draw({lon,lat,heading:vehicle.heading,speedMps:vehicle.speedMps,progressM:campaign.progressM,markers,zoom:this.mapZoom,dt},dpr,this.currentArea);
   // One slow drawing (a pause of the browser's own) must not hold the map back: the rate follows slowly.
@@ -428,7 +425,7 @@ export class GameUI {
    ?`<p>The game draws its road with WebGL 2 or WebGPU, and neither started here. Your saved drive is safe. Try these, then press Retry:</p><ol class="fixes"><li>Turn on <b>hardware acceleration</b> (also called graphics acceleration) in the browser’s settings, then restart the browser.</li><li>Update the browser, or open the game in a current Chrome, Edge, Firefox or Safari.</li><li>Update the computer’s graphics driver.</li></ol>${detail}`
    :`<p>${connection?'Your saved drive is safe. Check your connection and try again. If it keeps happening, update your browser or choose a lower graphics quality.':'Your saved drive is safe. Retry opens the game again, and Continue journey goes on from your last save. If it happens again, copy the details below.'}</p>${detail}${this.stopDetails(details)}`,`<button class="primary" data-action="retry" data-first>Retry</button>`);this.wireDetails();
  }
- hudUpdate(vehicle:VehicleState,campaign:CampaignState,performanceMode:boolean,now:number,reverse=false,nitroDriver:NitroDriverInput={},repairing=false,economical=false){this.updateMap(vehicle,campaign,now,economical);if(trials.garbage!=='c'&&now-this.lastHud<80)return;this.lastHud=now;this.progressM=campaign.progressM;if(this.awake&&performance.now()>this.awakeUntil){this.awake=false;this.hud.classList.remove('awake');}
+ hudUpdate(vehicle:VehicleState,campaign:CampaignState,performanceMode:boolean,now:number,reverse=false,nitroDriver:NitroDriverInput={},repairing=false){this.updateMap(vehicle,campaign,now);if(now-this.lastHud<80)return;this.lastHud=now;this.progressM=campaign.progressM;if(this.awake&&performance.now()>this.awakeUntil){this.awake=false;this.hud.classList.remove('awake');}
  this.flag(this.hud,'settled',campaign.elapsedS>DRIVE_KEYS_S);this.flag(this.hud,'seat',this.cameraMode?.()==='cockpit');
  const set=(id:string,value:string)=>this.text('#'+id,value);const def=getVehicleDefinition(vehicle.definitionId),fraction=def.propulsion==='electric'?vehicle.batteryKwh/def.batteryCapacityKwh:vehicle.fuelL/def.fuelCapacityL,condition=durabilityPercent(vehicle);
  const bar=this.node('#durability-bar');
@@ -444,11 +441,7 @@ export class GameUI {
  set('repair-text',vehicle.destroyed?'Totalled':repairing?'Stop repair':broken&&this.atStation?'Repair free':cost>0?`Repair ${repairPriceText(vehicle,this.atStation)}`:'Repair');const repairButton=this.node('#repair-button');this.flag(repairButton,'repair-short',cost>0&&credits<1);this.flag(repairButton,'repair-due',(broken||worn.wear>=WEAR_WARN[0])&&(credits>=1||this.atStation));
  // The most worn part and what is left of it.
  const left=Math.round((1-worn.wear)*100);set('wear-label',worn.wear<.1?'PARTS':worn.part==='suspension'?'SPRINGS':worn.part.toUpperCase());set('wear-value',`${left}%`);this.flag(this.node('#wear-bar'),'critical',worn.wear>=WEAR_WARN[1]);
- if(trials.garbage==='c'){
-  this.bar('#energy-fill',fraction);this.bar('#nitro-fill',vehicle.nitro/100)
-  this.bar('#condition-fill',condition/100);this.bar('#wear-fill',left/100)
-  this.bar('#rpm-fill',vehicle.engineRpm/def.redlineRpm)
- }else for(const [id,value] of [['energy-fill',fraction],['nitro-fill',vehicle.nitro/100],['condition-fill',condition/100],['wear-fill',left/100],['rpm-fill',vehicle.engineRpm/def.redlineRpm]] as const)this.bar('#'+id,value);
+ for(const [id,value] of [['energy-fill',fraction],['nitro-fill',vehicle.nitro/100],['condition-fill',condition/100],['wear-fill',left/100],['rpm-fill',vehicle.engineRpm/def.redlineRpm]] as const)this.bar('#'+id,value);
  set('hud-limiter',vehicle.limiterEnabled?`LIMIT ${Math.round(vehicle.limiterTargetMps*3.6)}`:'LIMITER OFF');set('hud-cruise',vehicle.cruiseActive?`CRUISE ${Math.round(vehicle.cruiseTargetMps*3.6)}`:'CRUISE OFF');set('hud-mode',performanceMode?'PERFORMANCE':'ROAD');
   // Only what is on, and only trouble worth looking at: a calm drive shows none of these.
   this.toggle('#hud-limiter',vehicle.limiterEnabled);this.toggle('#hud-cruise',vehicle.cruiseActive);this.toggle('#hud-mode',performanceMode);

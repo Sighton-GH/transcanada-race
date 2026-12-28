@@ -115,7 +115,7 @@ export class LandThingsMaterial {
   setDistance(farM: number, smallM: number): void { this.farM = farM; this.smallM = smallM; this.state.wiresM = Math.max(1, smallM); this.state.tallWiresM = Math.max(1, farM); for (const mesh of this.meshes.keys()) this.range(mesh); }
   private range(mesh: Mesh): void {
     // Distances are measured to the middle of a part, so its near things need as much more as it is wide.
-    const { small, firm, total, terminal, lines } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, wide = lines && reach > 0 ? mesh.getBoundingInfo().boundingSphere.radius : 0, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
+    const { small, firm, terminal, lines } = this.meshes.get(mesh)!, reach = terminal ? Math.max(650, this.farM) : small ? this.smallM : this.farM, wide = lines && reach > 0 ? mesh.getBoundingInfo().boundingSphere.radius : 0, near = firm ? mesh.getBoundingInfo().boundingSphere.radius + FIRM_SEEN_M : 0;
     mesh.isVisible = reach > 0 || firm > 0; for (const part of mesh.subMeshes) {
       // A part that draws only some of its triangles needs bounds of its own: without them blended things, wires and thin posts, stop the picture.
       part.indexCount = reach > 0 ? mesh.getTotalIndices() : Math.min(firm,mesh.getTotalIndices()); part.setBoundingInfo(mesh.getBoundingInfo());

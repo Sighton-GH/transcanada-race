@@ -39,7 +39,7 @@ export async function uploadPartitions(scene:Scene,surface:SurfaceMesh,kind:stri
     if(scene.isDisposed)throw new Error('Tile upload cancelled on graphics reset')
     const mesh=new Mesh('pending-surface',scene)
     staged.push(mesh);mesh.setEnabled(false)
-    const colors=trials.light!=='now'&&/^(terrain|road|shoulder|structure)/.test(kind)&&!part.colors.length
+    const colors=trials.light!=='now'&&kind==='terrain'&&!part.colors.length
       ?bakeSky(part,trials.light==='b'):part.colors
     // Each attribute is one driver submission. Yield between them even within one partition.
     mesh.setVerticesData('position',part.positions,false,3);await pace()

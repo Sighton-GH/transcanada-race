@@ -26,7 +26,6 @@ import type {SceneryLook} from '../scenery-look';
 import {snowLineM} from '../../world/snow-line';
 import {drawnSpecies,forestMix,formOf,FOREST_SPECIES,habitOf,type ForestMix,type ForestSpecies} from '../../world/forest-mix';
 import type {TreeSpecies} from '../../world/vegetation-spec';
-import {artTexture} from '../packed-texture'
 import {trials} from '../../trials/pack-1'
 import {TREE_FILES,TREE_SHEET,TREE_TABLE} from '../generated/trees';
 import {CHANGE_ENDS,ForestPlugin,LYING_RISE,nearReachOf,smoothEdges,type ForestState} from './forest-shaders';
@@ -463,13 +462,13 @@ export class Forest {
     // A quick switch back can reuse the active sheet. Never install a
     // superseded load, even when the user has selected its size again.
     if(old?.name===key)continue;
-    const t:Texture=artTexture(TREE_FILES[key].url,this.scene,false,()=>{
+    const t:Texture=new Texture(TREE_FILES[key].url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE,()=>{
      if(this.disposed||this.pendingSheets.get(slot)!==t)return;
      this.pendingSheets.delete(slot);
      this.state[slot]=t;
      if(old){this.sheets.delete(old as Texture);old.dispose();}
     });
-    t.name=key;t.anisotropicFilteringLevel=trials.textures==='a'?Math.min(8,this.scene.getEngine().getCaps().maxAnisotropy):4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;
+    t.name=key;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;
     this.pendingSheets.set(slot,t);this.sheets.add(t);if(first)this.state[slot]=t;
    }
   };

@@ -1,4 +1,3 @@
-import {packedBuild} from './src/trials/build-art.mjs'
 import { defineConfig } from 'vitest/config';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -25,7 +24,7 @@ const workerWithoutDrawing: Plugin = {
   },
 };
 export default defineConfig({
-  plugins: [siteMetadata(),packedBuild()],
+  plugins: [siteMetadata()],
   worker: { format: 'es', plugins: () => [workerWithoutDrawing] },
   server: { host: '127.0.0.1' },
   preview: { port: 4173, host: '127.0.0.1' },

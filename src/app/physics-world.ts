@@ -5,7 +5,7 @@ import {cladding} from "../world/roadside-damage";
 import {cableForce,recoveryAngle} from '../ai/incident';
 import {weldWalls,type WallPiece} from './barrier-run';
 import {cutWall} from '../world/wall-cut';
-import {strikeWall,clearWalls,onBreach,breach,type Surface} from "../world/roadside-damage";
+import {strikeWall,clearWalls,onBreach,breach} from "../world/roadside-damage";
 import {WallLoad,ContactLoad,crushImpulse,incidence} from '../vehicles/contact';
 import {trials} from '../trials/pack-2';
 import {units,isRig,segments,advanceHitches,type Segment} from '../vehicles/traffic-rigs';

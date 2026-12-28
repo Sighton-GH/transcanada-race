@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-1'
 /** Fixed SI timestep. A suspension is a pause, never a giant physics step. */
 export type StallSource = 'simulation-clock' | 'timer-presentation-age' | 'raf-presentation-age' | 'raf-interval';
 /**
@@ -106,8 +105,7 @@ export class FixedClock {
       this.reportStall(previousMs, nowMs);
       return 0;
     }
-    if (trials.recovery==='b' && elapsed>.075) this.drop(nowMs,2000*this.stepSeconds)
-    else if (elapsed * 1000 > MAX_CATCH_UP_MS) this.drop(nowMs);
+    if (elapsed * 1000 > MAX_CATCH_UP_MS) this.drop(nowMs);
     else {
       this.lastMs = nowMs;
       const wasBehind = this.accumulator + 1e-10 >= this.stepSeconds;

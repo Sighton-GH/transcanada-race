@@ -146,14 +146,14 @@ function seedLayouts(scene:Scene,probes:Mesh[]){
      }else if(kind==='ground'){
       mesh.setVerticesData('landCoords',new Float32Array(9),false,3)
       mesh.setVerticesBuffer(new VertexBuffer(engine,new Uint8Array(12).fill(255),'landTint',{size:4,type:VertexBuffer.UNSIGNED_BYTE,normalized:true}))
-      if(trials.light!=='now')mesh.setVerticesData('color',new Float32Array(12).fill(1),false,4)
+      if(trials.light!=='now'&&material.name.startsWith('coastal-earth'))mesh.setVerticesData('color',new Float32Array(12).fill(1),false,4)
      }
     }
    }
    mesh.setIndices(indices,3)
    mesh.material=material;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true
    mesh.receiveShadows=kind==='ground'||kind==='facade'
-   mesh.useVertexColors=kind==='ground'&&trials.light!=='now'
+   mesh.useVertexColors=trials.light!=='now'&&material.name.startsWith('coastal-earth')
    mesh.position.y=-100000
   }
  }

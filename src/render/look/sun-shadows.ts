@@ -1,4 +1,3 @@
-import {beginGroupPass,shadowGroup} from '../static-groups'
 import {trials} from '../../trials/pack-1'
 /**
  * The sun's shadows: cars, trees, buildings, bridges, barriers and signs cast them, in slices that get coarser with
@@ -38,19 +37,10 @@ const SLICE_MARGIN_M=5;
 /** Draws in each slice only what can throw a shadow into it: the engine would draw the whole list in every one of them. */
 export function drawSliceBySlice(g:CascadedShadowGenerator):void{
  const map=g.getShadowMap();if(!map)return;
- let pass=0
  leaveOut(map,(mesh,slice)=>{
   const low=g.getCascadeMinExtents(slice),high=g.getCascadeMaxExtents(slice),view=g.getCascadeViewMatrix(slice);
-  if(!low||!high||!view)return true
-  if(trials.record!=='now'){
-   const group=shadowGroup(mesh)
-   if(group){
-    if(group.pass!==pass){group.visible=reachesSlice(group,view.m,low,high);group.pass=pass}
-    if(!group.visible)return false
-   }
-  }
-  return reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high)
- },()=>{pass=beginGroupPass()});
+  return !low||!high||!view||reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high);
+ });
 }
 /** Whether a ball lies in the slice's square as the sun sees it. What stands on the sun's side of the slice counts too: its shadow falls in. */
 export function reachesSlice(ball:{readonly centerWorld:Readonly<XYZ>;readonly radiusWorld:number},view:ArrayLike<number>,low:Readonly<XYZ>,high:Readonly<XYZ>):boolean{

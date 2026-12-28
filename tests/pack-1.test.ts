@@ -1,19 +1,16 @@
 import {it, expect} from 'vitest'
 import {selectTrials} from '../src/trials/pack-1'
 it('ignores unknown experiments and invalid choices',()=>{
- expect(selectTrials('?try=__proto__:a,garbage:d').garbage).toBe('now')
+ expect(selectTrials('?try=__proto__:a,grass:d').grass).toBe('now')
 })
 it('allows independent overrides and rollback',()=>{
- expect(selectTrials('?try=grass:b,garbage:a,garbage:now')).toMatchObject({grass:'b',garbage:'now'})
+ expect(selectTrials('?try=grass:b,shadows:a,shadows:now')).toMatchObject({grass:'b',shadows:'now'})
 })
 import {surfacePieces} from '../src/app/surface-pieces'
 for(const size of [640,900]) it('keeps triangle counts in '+size+' chunks',()=>{
  const parts=Array.from(surfacePieces({positions:new Float32Array(9),indices:new Uint32Array(3003)},size))
  expect(parts.map(p=>p.indices.length)).toEqual([size*3,(1001-size)*3])
 })
-import {tileGroup} from '../src/render/static-groups'
-it('separates negative cells',()=>expect(tileGroup(-1,0)).not.toBe(tileGroup(0,0)))
-it('keeps nearby objects together',()=>expect(tileGroup(0,10)).toBe(tileGroup(511,511)))
 import {VERGE_LEVELS,BLADE_LEVELS} from '../src/render/look/verge'
 it('covers blades with taller cards',()=>VERGE_LEVELS.forEach((v,i)=>expect(v.reachM).toBeGreaterThanOrEqual(BLADE_LEVELS[i].reachM)))
 it('can layer both shade paths with a speed lead',()=>expect(selectTrials('?try=grass:b,shadows:c')).toMatchObject({grass:'b',shadows:'c'}))
@@ -51,9 +48,6 @@ it('repairs blank facade attributes',()=>{
 import {pinchPixels} from '../src/render/driving-touches'
 it('spreading fingers zooms in',()=>expect(pinchPixels(50,80)).toBeLessThan(0))
 it('ignores crossing fingers',()=>expect(pinchPixels(2,0)).toBe(0))
-import {packedUrl} from '../src/render/packed-texture'
-it('avoids probing missing art',()=>expect(packedUrl('x.jpg',[])).toBe('x.jpg'))
-it('uses a published sidecar',()=>expect(packedUrl('x.jpg',['x.jpg'])).toBe('x.jpg.ktx2'))
 import {QUALITY} from '../src/render/quality'
 it('limits small mirror policy to the two lightest fixed profiles',()=>{
  for(const profile of Object.values(QUALITY))expect(profile.mirrorSize<=192).toBe(profile.detail<=1)

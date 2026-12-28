@@ -1,18 +1,12 @@
 // Query format: ?try=grass:b,shadows:c. Overrides are immutable for this drive.
 export const choices = {
-  reuse: ['camera scratch','presentation buffers','both'],
-  recovery: ['three millisecond deadline','retain just two fixed steps after a hitch'],
-  garbage: ['reuse frame scratch', 'packed vehicle transforms', '15 Hz telemetry'],
   upload: ['deadline queue', 'worker transfers', 'split colliders'],
-  record: ['ordered tile bundles', 'ordered material bundles', 'frozen visibility cache'],
   grass: ['coverage fade', 'speed lead', 'far cards'],
   shadows: ['fade', 'canopy shade', 'both'],
   sharp: ['Babylon TAA', 'full-size motion-compensated resolve', 'adaptive sharpening'],
   auto: ['prepare neighbouring Auto models and loaded shaders'],
   light: ['vertex openness', 'tile grid', 'screen contact'],
   clouds: ['periodic lit clouds'],
-  textures: ['Basis with source fallback'],
-  low: ['visibility', 'mirror reuse', 'minimap cadence'],
 } as const
 type Key = keyof typeof choices
 type Choice = 'now' | 'a' | 'b' | 'c'

@@ -13,7 +13,7 @@ export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c'
   const cover = mesh.groundCover && Object.keys(mesh.groundCover).length ? mesh.groundCover : undefined, normals = cover ? groundNormals(mesh.positions, mesh.indices) : undefined;
   const build = (indices: ArrayLike<number>) => partitionStreamedSurface(kind, mesh.positions, indices, uvs, [], normals).map(part => ({ ...packPartition(part), ...(land ? { land: landCoordinates(part.positions, anchor, land) } : {}) }));
   mesh.prepared = cover ? { cover: Object.fromEntries(Object.entries(cover).map(([key, indices]) => [key, build(indices)])) } : { surface: build(mesh.indices) };
-  if(light&&/^(terrain|road|shoulder|structure)/.test(kind)){
+  if(light&&kind==='terrain'){
     for(const parts of mesh.prepared.cover?Object.values(mesh.prepared.cover):[mesh.prepared.surface??[]]){
       for(const part of parts)if(!part.colors.length){part.colors=bakeSky(part,light==='b',grid,anchor);part.skyBaked=true}
     }
