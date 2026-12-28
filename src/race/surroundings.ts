@@ -1,42 +1,42 @@
-import type {Fall} from '../world/tree-fall';
-import type {Scar} from '../world/roadside-damage';
-import type {Kept} from '../app/scene-body';
-export type Fallen=[string,number,Fall];
-import {validCargo,type CargoPose} from '../world/scene-loads';
-export interface Surroundings {cargo?:CargoPose[];at:number;walls:Scar[];trees:Fallen[];land:Fallen[];props:[string,Kept][]}
-export function bounded<T extends {x:number;z:number}>(items:T[],eye:{x:number;z:number},limit=96){
- if(items.length<=limit)return items;
- const score=(v:T,i:number)=>{
-  const d=Math.hypot(v.x-eye.x,v.z-eye.z);
-  return (d<800?1e9:0)+i*100-Math.min(d,50000);
- };
- return items.map((v,i)=>({v,i,s:score(v,i)})).sort((a,b)=>b.s-a.s).slice(0,limit).sort((a,b)=>a.i-b.i).map(a=>a.v);
-}
-export function compact(hits:Scar[]){
- const cells=new Map<string,Scar>();
- for(const h of hits){
-  const key=[Math.round(h.x),Math.round(h.y),Math.round(h.z),h.material,Math.round(h.nx),Math.round(h.nz)].join('/');
-  if((cells.get(key)?.dv??0)<h.dv)cells.set(key,h);
- }
- return [...cells.values()];
-}
-export function validSurroundings(s:Surroundings){
- const finite=(v:number)=>Number.isFinite(v)&&Math.abs(v)<1e7;
- const point=(p:{x:number;y:number;z:number})=>p&&finite(p.x)&&finite(p.y)&&finite(p.z);
- if(!s||!validCargo(s.cargo)||!finite(s.at)||![s.trees,s.land,s.props,s.walls].every(a=>Array.isArray(a)&&a.length<=96))return false;
- return s.walls.every(h=>point(h)&&finite(h.dv)&&finite(h.nx)&&finite(h.nz)&&(!h.material||['wood','brick','glass','concrete','metal','stucco','shed'].includes(h.material)))&&
- [s.trees,s.land].every(a=>a.every(r=>Array.isArray(r)&&typeof r[0]==='string'&&Number.isSafeInteger(r[1])&&r[2]&&[r[2].dx,r[2].dz,r[2].angle,r[2].seconds,r[2].atX??0,r[2].atZ??0,r[2].rest??0].every(finite)))&&
- s.props.every(r=>Array.isArray(r)&&typeof r[0]==='string'&&r[1]&&point(r[1].at)&&point(r[1].turn)&&finite(r[1].turn.w)&&finite(r[1].crush)&&(!r[1].velocity||point(r[1].velocity))&&(!r[1].spin||point(r[1].spin)));
-}
+import type { Kept } from '../app/scene-body';
+import type { Scar } from '../world/roadside-damage';
+import { validCargo, type CargoPose } from '../world/scene-loads';
+import type { Fall } from '../world/tree-fall';
 
-import {retention} from '../trials/pack-5';
-export function keepFalls(list:Fallen[],eye:{x:number;z:number}){
- if(retention==='now'||list.length<=96)return list.slice(-96);
- const ranked=list.map((item,i)=>{
-  const f=item[2],d=f.atX===undefined||f.atZ===undefined?50000:Math.hypot(f.atX-eye.x,f.atZ-eye.z);
-  const age=retention==='b'?i*40:0;
-  return {item,i,score:(d<800?1e8:0)+age-Math.min(50000,d)};
- });
- ranked.sort((a,b)=>b.score-a.score);
- return ranked.slice(0,96).sort((a,b)=>a.i-b.i).map(r=>r.item);
+/** What crashes did to the surroundings, small enough for a save and a replay: the hardest blow at each place of a wall, and where each fallen or
+ * struck thing lies. Loading strikes and fells the same things again. */
+export interface Surroundings { cargo?: CargoPose[]; at: number; walls: Scar[]; trees: Fallen[]; land: Fallen[]; props: [string, Kept][] }
+/** Tile, number in it, and how it fell. */
+export type Fallen = [string, number, Fall];
+type Place = { x: number; z: number };
+/** So many of each kind are kept, and all within this distance of the car first: nothing in sight mends itself. */
+export const MOST_KEPT = 96;
+const IN_SIGHT_M = 800, UNKNOWN_M = 50_000;
+
+/** Drops the farthest, then the least (`weight`, in metres of distance) and oldest; the order stays. */
+export function keepNear<T>(items: T[], eye: Place, place: (item: T) => Partial<Place>, weight: (item: T) => number = () => 0, most = MOST_KEPT): T[] {
+  if (items.length <= most) return items;
+  const rank = items.map((item, i) => { const { x, z } = place(item), away = x === undefined || z === undefined ? UNKNOWN_M : Math.min(UNKNOWN_M, Math.hypot(x - eye.x, z - eye.z)); return { item, i, score: (away < IN_SIGHT_M ? 1e9 : 0) - away + weight(item) + i * 4 }; });
+  return rank.sort((a, b) => b.score - a.score).slice(0, most).sort((a, b) => a.i - b.i).map(r => r.item);
+}
+export const keepFalls = (list: Fallen[], eye: Place): Fallen[] => keepNear(list, eye, ([, , fall]) => ({ x: fall.atX, z: fall.atZ }));
+/** A wall shows its hardest blow at a place, so the lighter ones there need no keeping. A hole outlasts scratches. */
+export function keepScars(hits: readonly Scar[], eye: Place): Scar[] {
+  const places = new Map<string, Scar>();
+  for (const hit of hits) {
+    const key = [hit.x, hit.y, hit.z, hit.nx, hit.nz].map(Math.round).join('/') + (hit.material ?? '');
+    if ((places.get(key)?.dv ?? 0) < hit.dv) places.set(key, hit);
+  }
+  return keepNear([...places.values()], eye, hit => hit, hit => hit.dv * 40);
+}
+export const keepProps = (props: [string, Kept][], eye: Place): [string, Kept][] => keepNear(props, eye, ([, kept]) => kept.at);
+
+const MATERIALS = ['wood', 'brick', 'glass', 'concrete', 'metal', 'stucco', 'shed'];
+export function validSurroundings(s: Surroundings): boolean {
+  const finite = (v: unknown) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e7;
+  const point = (p: { x: number; y: number; z: number } | undefined) => !!p && finite(p.x) && finite(p.y) && finite(p.z);
+  if (!s || !finite(s.at) || !validCargo(s.cargo) || ![s.trees, s.land, s.props, s.walls].every(list => Array.isArray(list) && list.length <= MOST_KEPT)) return false;
+  return s.walls.every(h => point(h) && finite(h.dv) && finite(h.nx) && finite(h.nz) && (h.material === undefined || MATERIALS.includes(h.material)))
+    && [...s.trees, ...s.land].every(r => Array.isArray(r) && typeof r[0] === 'string' && Number.isSafeInteger(r[1]) && !!r[2] && [r[2].dx, r[2].dz, r[2].angle, r[2].seconds, r[2].atX ?? 0, r[2].atZ ?? 0, r[2].rest ?? 0].every(finite))
+    && s.props.every(r => Array.isArray(r) && typeof r[0] === 'string' && !!r[1] && point(r[1].at) && point(r[1].turn) && finite(r[1].turn.w) && finite(r[1].crush) && (!r[1].velocity || point(r[1].velocity)) && (!r[1].spin || point(r[1].spin)));
 }

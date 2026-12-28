@@ -20,7 +20,6 @@ import {batchRigMeshes} from './mesh-geometry';
 import {createMotorcycleVisual} from './police-motorcycle';
 import {dressPolice} from './police-dress';
 import {buildRoadCar,type RoadMaterials} from './road-car';
-import {tow} from '../trials/pack-5';
 import {buildRoadHeavy} from './road-heavy';
 import {roadModels} from './road-models';
 
@@ -55,15 +54,11 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
    for(const x of [-.32,.32])kit.box('ladder-rail',[.06,.09,5.5],[x,def.heightM+.085,-1.5],gloss);
    for(let i=0;i<14;i++)kit.box('ladder-rung',[.64,.05,.05],[0,def.heightM+.08,-4+i*.38],led);
   }
-  if(tow==='now'&&def.id==='aid-ambulance')for(const side of [-1,1]){
-   kit.box('medical-stripe',[.032,.27,def.lengthM*.76],[side*def.widthM*.5,def.heightM*.4,0],right);
-  }
-  if(tow==='now'&&def.id==='aid-tow')for(const side of [-1,1])kit.box('recovery-arm',[.12,.16,1.05],[side*.56,.48,-def.lengthM*.5],gloss,{turn:[-.24,0,0]});
   // The police's own trucks carry their band and name on their sloped sides (road-heavy.ts), and their beacons on a lower roof.
   const own=chosen.body==='tactical'||chosen.body==='armoured',[beaconY,beaconZ]=chosen.body==='tactical'?[2.965,.55]:chosen.body==='armoured'?[2.145,.95]:[def.heightM+.065,0];
   for(const side of [-1,1]){
    apart.add(kit.box('beacon',[.54,.14,.25],[side*.28,beaconY,beaconZ],side<0?blue!:red!));
-   if(!own&&(tow==="now"||!def.id.startsWith("aid-")))kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);
+   if(!own&&!def.id.startsWith('aid-'))kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);
   }
  }
  if(police&&chosen.kind==='car')for(const lamp of dressPolice(kit,def,chosen,built,{...m,stripe:mat('livery','#1f6f8c',.2,.35),blue:blue!,red:red!}))apart.add(lamp);
@@ -74,7 +69,7 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
   const cab=def.id.startsWith('aid-')?def.lengthM/2-1.34:def.lengthM*.12;
   kit.box('exit-door',[.06,.66,1.04],[-def.widthM*.5,def.id.startsWith('aid-')?1.39:.78,cab],paint);
  }
- const gear=meshes.filter(x=>/^(exit-door|rescue-door|tilting-bed|wheel-yoke)$/.test(x.name));
+ const gear=meshes.filter(x=>/^(exit-door|rescue-door|tilting-bed)$/.test(x.name));
  const moving=(simple?[]:gear).map(part=>{
   apart.add(part);
   const pivot=new TransformNode(part.name,scene);
@@ -115,8 +110,7 @@ export function poseEquipment(gear:readonly TransformNode[],state:import('../veh
      part.rotation.y=-side*angle;
      part.position.x=side*def.widthM*(2-Math.cos(angle))/4;
      part.position.z=-def.lengthM/2-Math.sin(angle)*def.widthM/4;
-    }else if(part.name==='wheel-yoke')part.position.y=.23-def.cogHeightM+.54*Math.max(0,(t-.72)/.28);
-    else if(tow==='a'){
+    }else{
      const tilt=Math.min(1,t*4,Math.max(0,(1-t)/.28));
      part.rotation.x=-.29*tilt;
      part.position.z=-1.16-1.3*tilt;

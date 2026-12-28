@@ -127,9 +127,9 @@ export function stepRivals(rivals: RivalState[], dt: number, elapsedS: number, r
       const brake = clamp(-error * .35, 0, 1);
       const beforeDistance = vehicle.distanceM;
       const resource = def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const;
-      vehicle.draft=0;
-      for(const ahead of rivals)if(ahead.lane===rival.lane&&ahead.status==='racing')
-        vehicle.draft=Math.max(vehicle.draft,wakeShare(ahead.progressM-rival.progressM,0,vehicle.speedMps));
+      let share=0;
+      for(const ahead of rivals)if(ahead.lane===rival.lane&&ahead.status==='racing')share=Math.max(share,wakeShare(ahead.progressM-rival.progressM,0,vehicle.speedMps));
+      if(share)vehicle.draft=share;else delete vehicle.draft;
       stepVehicle(vehicle, { throttle, brake, steer: 0, performanceMode: true, nitro: rivalNitro(rival, target, throttle) }, {
         grip,
         service: rival.status === 'servicing' ? { partnerPresent: true, resource, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined,

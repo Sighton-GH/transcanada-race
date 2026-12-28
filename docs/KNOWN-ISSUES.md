@@ -15,6 +15,16 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## Crashes, crews and traffic, 28 December 2026 (G06, G08, G11, G17)
+
+- **Dense traffic is still too heavy**: 2.5 to 3.6 ms a step with 60 cars on a cloud machine (2.9 to 4.0 before, side by side); the goal is 1.5 ms.
+- Two cars that hit each other still push within one step; only a car against something solid crumples over several.
+- A slow driver who keeps weaving needs almost two minutes to be caught at 60 km/h.
+- A wreck half in a lane holds drivers up: at worst 68 s in the runs measured, while the medics work in the road. In two runs of eight the wreck still
+  stood after four minutes; in one of them a long truck had pulled over between the crews and held the tow truck up.
+- To check by hand: the pull of a bent wheel, how hard a crash feels, the crews and the stretcher up close, the tilting bed,
+  the siren and radio, and a roadblock with rivals around you.
+
 ## Light, plants, weather and garage, 28 December 2026 (G02, G12, G15, G17, G27)
 
 - Drawn in software only. To look at on a real graphics card, moving: how trees and grass come in at the end of their reach, the

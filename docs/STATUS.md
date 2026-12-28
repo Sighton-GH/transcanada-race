@@ -1,5 +1,28 @@
 # Development status
 
+## Crashes that take effect, crews that finish their work, police for slow drivers (G06, G08, G11, G17, D39)
+
+About thirty parts came with trial versions. Each was compared in the same real drives and chases on a four-core cloud machine, and the
+game has one way of each now. Nobody has driven it by hand yet.
+
+| Part | In the game now | Measured |
+|---|---|---|
+| A car's crush zone | the nose gives way over several steps | 50 km/h into concrete: 175 g in one step before, 40 g over 8 steps now. 100 km/h at 20 degrees leaves 66 km/h (73 before), at 45 degrees 16 (22 before). 330 km/h at 30 degrees no longer rolls the car |
+| Bent arches | rub, and pull the car gently | about 1 m aside in 3 s (6 m in the version tried) |
+| Walls, trees, cones, lost loads | stay as they were left, in a save and in a replay | |
+| Police orders | the tactics of 27 December, with a call-out within two seconds for a slow car | 60 km/h: first car there after 30 s, passes after 45 s, caught after 111 s at the latest. Before, nobody slowed it |
+| Rivals at a roadblock | brake and take the open lane at 50 km/h | 280 to 400 km/h before |
+| Rescue | police, ambulance with two medics and a stretcher, fire engine, then a flat-bed truck | in six runs of eight at km 45 the wreck is gone after 163 to 224 s, in two it still stood after 250 s, help is there after 60 to 90 s (`tests/crash-scene-game.test.ts`) |
+| Dense traffic | six versions tried, none kept | 13% faster at best at km 17, 0% at km 45. The road's shape is looked up once for each car and step instead: 6% of a step, 15% before. With 60 cars the median step is 3.6 and 2.5 ms at km 17 and 45, from 4.0 and 2.9 |
+| What drivers see | remembered for a fraction of a second | 7% less work, the same braking |
+| Rivals' judgement | careful drivers repair early, others gamble near the finish | same pace over 150 km |
+
+Mended on the way: a distant oncoming car's place on the road could stay behind for good, so that others queued for a car that had gone
+and drifted across the median (`tests/traffic-place-game.test.ts`). Drivers no longer pull in for a siren behind a car that stands there; they stop
+with room behind a wreck half in their lane, turn out with the wheel hard over and back up a little when stuck (`tests/turn-out.test.ts`). The road that cars, police
+and crews wait for behind a standing player loads. A crash that crumples the nose is one blow for damage and sound, told within 0.11 s.
+Tried and out: money fines at a stop, a cable and a wheel-lift truck, merging at the end of a lane (the freeway never has fewer than two).
+
 ## Nothing grows or jumps in; light, plants, weather, night and garage (G02, G12, G13, G15, G17, G23, G27, G32)
 
 Twenty looks came with trial versions. Each was drawn at the same places beside the game as it was. The best of each is in the

@@ -1,4 +1,3 @@
-import {fragments} from '../trials/pack-5';
 import {rubble} from '../world/scene-rubble';
 import type {Scene} from '@babylonjs/core/scene';
 import type {Vec3} from '../vehicles';
@@ -20,8 +19,8 @@ export function rubbleLayer(scene:Scene,dust=false){
   for(let i=rubble.length-1;i>=0&&count<(detail<2?16:detail<4?48:96);i--){
    const r=rubble[i],t=r.time;
    if(dust&&(t>=3||r.kind==='glass'))continue;
-   const k=count*16,j=count*4,glass=r.kind==='glass',a=(fragments==="now"?i:r.seed)*31,c=Math.cos(a),s=Math.sin(a);
-   const thin=!dust&&fragments!=="now"&&(r.kind==="wood"||r.kind==="metal");
+   const k=count*16,j=count*4,glass=r.kind==='glass',a=r.seed*31,c=Math.cos(a),s=Math.sin(a);
+   const thin=!dust&&(r.kind==="wood"||r.kind==="metal");
    const size=thin?.46:dust?.22+t*.36:glass?.06:.12+(i%5)*.035;
    const h=thin?.035:dust?size:glass?.014:size*.48;
    matrices[k]=c*size;matrices[k+2]=s*size;matrices[k+5]=h;

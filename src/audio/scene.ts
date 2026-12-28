@@ -46,7 +46,7 @@ export class AudioSceneBuilder {
     const sources:SpatialAudioSource[]=[];
     for(const [id,state]of physical){
       const actor=actors.ground.get(id),body=this.physics.getAgent(id)?.body;
-      sources.push(source(id,state.definitionId,state.position,body?.linvel()??vehicleAudioVelocity(state),vehicleSound(state),emergencyTone(state.definitionId,!!actor?.emergencyLights)));
+      sources.push(source(id,state.definitionId,state.position,body?.linvel()??vehicleAudioVelocity(state),vehicleSound(state),emergencyTone(state.definitionId,!!actor?.emergencyLights&&!(actor.crew&&Math.abs(state.speedMps)<2))));
     }
     if(actors.helicopter&&actors.helicopter.rotorSpeedRadS>.1)sources.push(aircraftSource(actors.helicopter));
     return this.build(timeS,listener,sources,'live');

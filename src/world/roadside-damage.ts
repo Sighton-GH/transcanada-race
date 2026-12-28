@@ -234,7 +234,7 @@ export function materialAt(h:Readonly<Vec3&{nx:number;nz:number}>):Surface|undef
 /** A blow on a wall: kept for every tile that shows this wall, now or later. The hole, if it made one. */
 export function strikeWall(p:Vec3,n:Vec3,dv:number,material?:Surface):Opening|undefined{
  if(dv<1.5||Math.abs(n.y)>.45)return;
- const h:Scar={...p,nx:n.x,nz:n.z,dv,material};
+ const h:Scar={x:p.x,y:p.y,z:p.z,nx:n.x,nz:n.z,dv,...(material?{material}:{})};
  hits.push(h);
  if(dv>4)scatter(p,n,material??"concrete",dv);
  let open=material&&breach(h,material);

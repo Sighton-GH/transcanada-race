@@ -35,7 +35,7 @@ export const TACTICS = {
 /** How many units slow down side by side in front. The first shares the player's lane, the next take the lanes beside it; one lane is always left. */
 export function blockingUnits(difficulty: PursuitDifficulty, level: ResponseLevel, lanes: number): number {
   const most = difficulty === 'relaxed' ? level >= 4 ? 2 : level >= 2 ? 1 : 0 : difficulty === 'balanced' ? level >= 3 ? 2 : level >= 2 ? 1 : 0 : level >= 3 ? 3 : level >= 2 ? 2 : 1;
-  return Math.min(orders!=='now'&&level?Math.max(1,most):most, Math.max(1, lanes - 1));
+  return Math.min(most, Math.max(1, lanes - 1));
 }
 export interface TacticalUnit extends RankedUnit {
   heavy?: boolean;
@@ -47,17 +47,18 @@ export interface TacticalUnit extends RankedUnit {
  * down and there are two or more behind, the nearest drives past to do so and the next takes the tail. In front: up to `block` units
  * slow down together, led by the one in the car's own lane; the others wait further on.
  */
-export function assignParts(units: readonly TacticalUnit[], block: number, mayPass: boolean): Map<string, { role: PoliceRole; rank: number }> {
+export function assignParts(units: readonly TacticalUnit[], block: number, mayPass: boolean, quarryMps = 45): Map<string, { role: PoliceRole; rank: number }> {
   const parts = new Map<string, { role: PoliceRole; rank: number }>(), byId = (a: RankedUnit, b: RankedUnit) => a.id < b.id ? -1 : 1;
   const behind = units.filter(u => u.gapM > 0).sort((a, b) => a.gapM - b.gapM || byId(a, b)), ahead = units.filter(u => u.gapM <= 0).sort((a, b) => b.gapM - a.gapM || byId(a, b));
   const pacers = ahead.filter(u => !u.rider), lead = pacers.find(u => u.inLane && u.gapM > -140) ?? pacers[0];
   let pacing = 1, near = false;
   ahead.forEach((u, rank) => {
     const pace = !u.rider && block > 0 && (u === lead || pacing < block);
-    if (pace && u.gapM > -320) near = true;
+    // One that the car reaches within some seconds is there in time; nobody needs to pass for it.
+    if (pace && u.gapM > -clamp(quarryMps * 8, 100, 320)) near = true;
     parts.set(u.id, { role: pace ? 'pace' : 'hold', rank: u === lead ? 0 : pace ? pacing++ : rank });
   });
-  const past = mayPass && block > 0 && !near && behind.length > (orders==='now'?1:0) ? behind.find(u => !u.rider && !u.heavy && u.gapM < 260) : undefined;
+  const past = mayPass && block > 0 && !near && behind.length > 1 ? behind.find(u => !u.rider && !u.heavy && u.gapM < 260) : undefined;
   let rank = 0;
   for (const u of behind) {
     if (u === past) { parts.set(u.id, { role: 'overtake', rank: 0 }); continue; }
@@ -99,11 +100,10 @@ export function behindMps(i: TacticInput): number {
   return Math.min(closing, Math.sqrt(Math.max(0, 2 * 7 * grip * room + quarry * quarry * 7 / 8)));
 }
 /** How far ahead a waiting unit starts to gather speed, so that the car comes up behind it at a small difference in speed instead of flying past. */
-export function meetM(quarryMps: number, guided: boolean): number { return orders!=='now'?Math.max(48,quarryMps*(guided?3.6:3)+quarryMps*quarryMps/9):60 + quarryMps * (guided ? 1.2 : .7) + .075 * quarryMps * quarryMps; }
+export function meetM(quarryMps: number, guided: boolean): number { return 60 + quarryMps * (guided ? 1.2 : .7) + .075 * quarryMps * quarryMps; }
 /** Speed for a unit in front. It never drives away from the car: far off it waits on the shoulder, then it lets the car come up, and slows down with it to a stop. */
 export function aheadMps(i: TacticInput & { guided: boolean }): { speedMps: number; blockMps?: number; waits?: boolean } {
   const ahead = -i.gapM, quarry = i.quarryMps;
-  if(i.rider&&orders!=='now')return {speedMps:Math.min(i.topMps,quarry+3)};
   if (quarry < 1.5) return { speedMps: 0, blockMps: 0 };
   const stagger = i.role === 'pace' ? i.rank * TACTICS[i.difficulty].stagger : 0, room = ahead - i.bumpersM - stagger, meet = meetM(quarry, i.guided) + stagger;
   if (!i.inSight || ahead > meet) return { speedMps: 0, waits: true };
@@ -137,16 +137,9 @@ export function crosswiseRad(lengthM: number, widthM: number, roomM: number): nu
 }
 export function isHeavy(model: string): boolean { return model === 'police-van' || model === 'police-swat' || model === 'police-armoured'; }
 
-import {orders} from '../trials/pack-5';
-export function warningDistance(speed:number,grip:number){
- const v=Math.max(0,speed);
- return 70+v*2.5+v*v/(10*clamp(grip,.18,1));
-}
-export function disposition(total:number){
- return total>=8?'Arrest':total>=3?'Traffic ticket':'Roadside fine';
-}
-
-export function fieldSpeed(distance:number,grip:number,hold:boolean){
- const room=Math.max(0,distance-(hold?25:12));
- return Math.sqrt((hold?0:81)+2*3.8*clamp(grip,.18,1)*room);
+/** Metres a driver needs from first seeing a blockade or a strip to standing still before it, on a road with this grip. */
+export function warningDistance(speedMps: number, grip: number): number { const v = Math.max(0, speedMps); return 70 + v * 2.5 + v * v / (10 * clamp(grip, .18, 1)); }
+/** Speed of a racer on the way to the open lane of a blockade: slow enough to stop behind whoever is still in it (`hold`), else through it at 50 km/h. */
+export function fieldSpeed(distanceM: number, grip: number, hold: boolean): number {
+  return Math.sqrt((hold ? 0 : 196) + 2 * 3.8 * clamp(grip, .18, 1) * Math.max(0, distanceM - (hold ? 25 : 12)));
 }

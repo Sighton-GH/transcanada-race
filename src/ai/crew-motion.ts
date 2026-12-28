@@ -51,9 +51,9 @@ export function crewWalk(out:Walk,path:Assignment,t:number,width:number,length:n
 export const emptyWalk=():Walk=>({x:0,z:0,height:0,distance:0,working:false,load:0,patient:false,back:false});
 
 /** Clearance measured from exit. The rear doors stay available while the stretcher is being secured. */
-export function clearanceTime(path:Assignment,width:number,length:number,mode:'a'|'b'){
+export function clearanceTime(path:Assignment,width:number,length:number){
  const side=-width/2-1.05,door=length*.33,tail=-length/2-1.75;
  const out=Math.hypot(path.across-side,path.along-door);
  const back=Math.hypot(path.across-side,path.along-tail);
- return 1+out/1.22+9+(mode==='a'?Math.min(4,back/1.22):back/1.22+4);
+ return 1+out/1.22+9+back/1.22+4;
 }
