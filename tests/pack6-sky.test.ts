@@ -1,0 +1,4 @@
+import {it,expect} from 'vitest'
+import {billow} from '../src/render/look/cloud-cache'
+it('anchors mass to the same position',()=>expect(billow(2,4,.4)).toBe(billow(2,4,.4)))
+it('breaks vertical symmetry',()=>expect(billow(2,4,.2)).not.toBe(billow(2,4,.9)))
