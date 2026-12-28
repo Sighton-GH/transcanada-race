@@ -108,6 +108,17 @@ const MAIN=`
  float veil=smoothstep(.0,.12,d.y);
  through=1.-atlas.x*veil;
  lit=(skyBaseLight.xyz*(atlas.x*.25+atlas.y)+skySunColour.xyz*atlas.y*(.38+skyPhase(toSun)))*veil;
+ `:pack.clouds==='b'?`
+ for(int layer=0;layer<2;layer++){
+  float l=float(layer);
+  vec2 wind=skyPlace.xy*(1.-l*.36);
+  vec2 uv=(wind+d.xz*(1200.+l*2700.)/(max(.01,d.y)+.045))/(9100.+l*6100.);
+  float mass=tex2Lod(skyNoise,uv,0.).x+.34*tex2Lod(skyNoise,uv*3.41,0.).y+.14*tex2Lod(skyNoise,uv*9.7,0.).z;
+  float thick=smoothstep(.78,.99,mass+skyCloud.x*.4)*smoothstep(.0,.09,d.y);
+  float top=clamp(.5+4.*(mass-.24-tex2Lod(skyNoise,uv+skySun.xz*.036,0.).x),.0,1.);
+  lit=lit+through*thick*(skyBaseLight.xyz*(.22+.75*top)+skySunColour.xyz*(.04+top*.45));
+  through=through*(1.-thick);
+ }
  `:`
  if(d.y>-.012&&skyCloud.x>.01&&skyCloud.y>.5){
   float up=max(d.y,.0008);float near=skyRise(skyBase.x,up);float far=min(skyRise(skyBase.x+skyBase.y,up),near+22000.);
@@ -148,6 +159,14 @@ const MAIN=`
   sky=mix(sky,skySunColour.xyz*(.17+.5*skyPhase(toSun))+sky*.6,thin*.32);
  }
  skyOut=(sky+disc)*through+lit;
+ ${pack.clouds==='now'?'':`
+ float ribbon=.31+.095*sin(d.x*11.+skyPlace.w*.045)+.028*sin(d.x*41.);
+ float glow=exp(-abs(d.y-ribbon)*17.)*smoothstep(.4,.86,d.z)*night*through;
+ skyOut=skyOut+vec3(.008,.096,.067)*glow*smoothstep(.94,.998,sin(skyPlace.w*.002-1.));
+ float shower=tex2Lod(skyNoise,d.xz*1.3+skyPlace.xy*.00001,1.).x;
+ float rainBand=smoothstep(.54,.8,shower)*smoothstep(.61,.9,skyCloud.x)*(1.-smoothstep(.04,.31,abs(d.y)));
+ skyOut=mix(skyOut,skyFog.xyz*.48,rainBand*.77)+skySunColour.xyz*pow(max(0.,toSun),9.)*through*shower*.24;
+ `}
  // A shallow band of scattered street light, stronger beneath a cloud ceiling.
  skyOut=skyOut+vec3(.006,.0036,.002)*skyUp.w*(1.-smoothstep(0.,.34,d.y));
  // Fog hides the sky too, thinning a little overhead.
