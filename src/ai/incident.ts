@@ -6,7 +6,7 @@ export function responseSpeed(distance:number){
  return Math.min(32,Math.sqrt(6*Math.max(0,distance-2)));
 }
 export interface Incident {recovery?:Recovery;/** Seconds that a crew has stood at the scene. */ worked?:number;time:number; station:number; sent:number; next:number; clear?:boolean; anchor?:{x:number;y:number;z:number}}
-export interface Crew { pickup?:Pickup; job?:string; hooked?:boolean;time:number; station:number; slot:number}
+export interface Crew { route?:import('./crew-motion').Assignment; pickup?:Pickup; job?:string; hooked?:boolean;time:number; station:number; slot:number}
 
 /** A car that still drives rolls on to the shoulder, at most this fast and for this long, and waits there with its hazard lights on. */
 export const PULL_OVER={speedMps:7,seconds:20,mostDamage:.45} as const;

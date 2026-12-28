@@ -19,7 +19,9 @@ import type {WorldActorScene} from '../ai/world-actors';
 import {getVehicleDefinition} from '../vehicles';
 import {excursion,springPose,threatened,stretcherSlide} from '../ai/crew-motion';
 import {movement} from '../trials/pack-5';
-interface Path { role?:number; load?:number; hose?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
+import {rescue} from '../trials/pack-5';
+import {crewWalk,emptyWalk} from '../ai/crew-motion';
+interface Path { patient?:boolean;partner?:boolean; role?:number; load?:number; hose?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
 const groups=new WeakMap<Scene,Set<Path[]>>();
 function paths(scene:Scene){
  let set=groups.get(scene);if(!set){set=new Set();groups.set(scene,set);}return set;
@@ -66,6 +68,7 @@ const skin=[0xd99666,0x713c24,0xb67343,0xf4bb91];
 /** All body parts, packs and bicycles share one instanced draw. */
 export class People {
  responders?:WorldActorScene['ground'];
+ private readonly walk=emptyWalk();
  private readonly team=new WeakMap<object,Path & {since:number;avoid:number}>();
  private readonly matrix=new Float32Array(MAX*16);
  private readonly colour=new Float32Array(MAX*4);
@@ -188,6 +191,30 @@ export class People {
    }
    const def=getVehicleDefinition(v.definitionId),s=Math.sin(v.heading),c=Math.cos(v.heading);
    const t=v.crewTime,len=def.lengthM+2,walk=excursion(t,len);
+   const mission=rescue!=='now'&&actor.crew?.route;
+   if(mission){
+    const leg=this.walk;
+    const end=crewWalk(leg,mission,t,def.widthM,def.lengthM);
+    if(t<=1||t>=end)continue;
+    const y=v.position.y-def.cogHeightM+leg.height-view.origin.y;
+    let x=v.position.x+c*leg.x+s*leg.z,z=v.position.z-s*leg.x+c*leg.z;
+    const danger=threatened(x,z,view.cars);
+    p.avoid=approachFoot(p.avoid,danger?3.2:0,danger?8:1.5,view.dt);
+    x-=c*p.avoid;z+=s*p.avoid;
+    if(threatened(x,z,view.cars))continue;
+    p.load=leg.load;p.patient=leg.patient;p.hose=leg.distance||mission.length-def.lengthM-2;
+    p.action=movement==='b'?Number(leg.working):springPose(p.action??0,Number(leg.working),view.dt);
+    p.wave=Math.sin(5*t);p.partner=false;
+    const sign=leg.back&&leg.load<1?-1:1;
+    this.figure(x-view.origin.x,y,z-view.origin.z,s*sign,c*sign,p,leg.distance,range>70,false);
+    if(rescue==='b'&&role===1&&leg.load<1){
+     const px=x-c*1.32*sign,pz=z+s*1.32*sign;
+     if(!threatened(px,pz,view.cars)){
+      p.partner=true;this.figure(px-view.origin.x,y,pz-view.origin.z,s*sign,c*sign,p,leg.distance,range>70,false);
+     }
+    }
+    continue;
+   }
    if(walk<=0)continue;
    const along=def.lengthM*.33-walk*len,side=-1;
    p.load=stretcherSlide(t,len);p.hose=walk*len;
@@ -256,10 +283,15 @@ export class People {
    if(p.role===3)link(.22,.67,.21,.91,.3,.065,0xb0babc);
    if(p.role===4)link(.21,1.48,.08,1.65,.08,.072,dark);
   }
-  if(p.role===1&&!far&&(p.load??0)<1){
-   const slide=p.load??0,rail=-.68-slide*.98,base=.86+slide*.3,draw=slide*3;
+  if(p.role===1&&!p.partner&&!far&&(p.load??0)<1){
+   const slide=p.load??0,rail=-.68-slide*1.45,base=.86+slide*.3,draw=slide*3;
    link(rail,base,-.85-draw,base,1.05-draw,.64,0xffbe44,.13);
    link(rail,base+.1,-.8-draw,base+.1,.99-draw,.6,0xe4eeee,.15);
+   if(p.patient){
+    link(rail,base+.26,-.54-draw,base+.25,.84-draw,.52,0x88b4c6,.3);
+    link(rail,base+.26,-.8-draw,base+.26,-.53-draw,.21,face,.22);
+    link(rail,base+.35,-.77-draw,base+.36,-.63-draw,.11,0xf5f7ed,.05);
+   }
    for(const end of [-.7,.89])link(rail,.06+slide,end-draw,base,end-draw,.068,0x9daebb);
   }
   const pram=!work&&!cycle&&scale>.8&&n%9===4,dog=!work&&!cycle&&n%9===2;

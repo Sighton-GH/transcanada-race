@@ -9,3 +9,14 @@ it('opens only for departure and return',()=>{
  expect(doorSwing(2*8/1.22+19,8)).toBe(1);
 });
 it('loads before reboarding',()=>expect(stretcherSlide(25,8)).toBe(1));
+import {assignment,crewWalk,emptyWalk} from '../src/ai/crew-motion';
+it('collects and loads the patient before boarding',()=>{
+ const job=assignment(1,1,24,0,2.4,7),p=emptyWalk();
+ const end=crewWalk(p,job,0,2.4,7);
+ let carried=false;
+ for(let t=1;t<end;t+=.2){
+  crewWalk(p,job,t,2.4,7);
+  expect(p.x).toBeLessThan(-1.6);carried||=p.patient;
+ }
+ expect(carried).toBe(true);expect(p.load).toBe(1);
+});

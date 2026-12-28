@@ -1,4 +1,5 @@
-import {doorSwing,excursion} from './crew-motion';
+import {rescue} from '../trials/pack-5';
+import {assignment,crewWalk,emptyWalk,doorSwing,excursion} from './crew-motion';
 import {movement} from '../trials/pack-5';
 import {driverProfile,mergeRoom} from './driver-profile';
 import {roadModelOf,roadModels} from '../render/road-models';
@@ -367,6 +368,7 @@ export class WorldActorManager {
   }
   private readonly bodiless=new WeakMap<WorldGroundActor,number>();
   private grip=1;
+  private readonly walk=emptyWalk();
   private readonly loadPoint={x:0,z:0};
   private nextTrapLookS=-1;
   /** Blockades and spike strips: well ahead and out of sight, on a straight and open piece of road, with a way past each. */
@@ -507,6 +509,21 @@ export class WorldActorManager {
         const job=state.ground.find(t=>t.id===actor.crew?.job);
         actor.vehicle.rearOpen=job?.incident&&!job.incident.clear&&Math.abs(actor.vehicle.speedMps)<.35?
           Math.min(1,(actor.vehicle.rearOpen??0)+VEHICLE_FIXED_DT):Math.max(0,(actor.vehicle.rearOpen??0)-VEHICLE_FIXED_DT);
+        if(rescue!=='now'&&slot<3&&car.crewTime!==undefined&&!car.destroyed){
+          const def=getVehicleDefinition(car.definitionId),time=car.crewTime;
+          if(!actor.crew.route&&time<1&&job?.incident&&!job.incident.clear&&Math.abs(job.progressM-actor.progressM)<85){
+            const at=job.vehicle.position,base=car.position;
+            actor.crew.route=assignment(at.x-base.x,at.y-base.y+def.cogHeightM-getVehicleDefinition(job.vehicle.definitionId).cogHeightM,
+              at.z-base.z,car.heading,def.widthM,def.lengthM);
+          }
+          if(actor.crew.route){
+            const end=crewWalk(this.walk,actor.crew.route,time,def.widthM,def.lengthM);
+            car.outside=time>1&&time<end;
+            car.doorAngle=doorSwing(Math.min(time,end+1-time),1000);
+            car.rearOpen=Math.max(0,Math.min(1,(end-time-1)*1.2,time-.25));
+            if(time<end+1.1){actor.targetSpeedMps=0;actor.emergencyLights=true;continue}
+          }
+        }
         if(actor.vehicle.destroyed){
           if(job?.vehicle.carriedBy===actor.id){
             delete job.vehicle.carriedBy;
@@ -574,7 +591,7 @@ export class WorldActorManager {
           continue;
         }
         const tow=slot===3;
-        const gap=(job.progressM-actor.progressM)*actor.direction-(tow?10:30+slot*16);
+        const gap=(job.progressM-actor.progressM)*actor.direction-(tow?10:rescue==='now'?30+slot*16:slot===1?20:slot===2?33:46);
         if(tow&&age>22&&!job.incident.recovery?.work){
           const v=actor.vehicle,w=job.vehicle;
           const dx=v.position.x-w.position.x,dz=v.position.z-w.position.z;
