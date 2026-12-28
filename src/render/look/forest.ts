@@ -1,5 +1,4 @@
 import {fernFan,sapling} from './ferns';
-import {stands} from './stand-shade';
 import {limbs,limbBudget} from './limbs';
 import {trials as pack} from '../../trials/pack-6';
 import {treeBounds,withinReach,type TreeBounds} from './tree-bounds';
@@ -453,8 +452,8 @@ export class Forest {
  get standing():readonly ForestTree[]{return this.plantedTrees;}
  /** The planted trees now drawn (world.ts chooses them by the tree budget), and how far they reach around the camera until the next choice, metres (0: all of them are drawn). */
  setPlanted(trees:readonly ForestTree[],reachM=0):void{this.plantedTrees=trees;this.state.plantedReachM=reachM;this.fill(this.planted,trees);this.at=null;}
- addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);if(pack.shadows==='a')stands(this.scene).plot(id,list);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
- removeTile(id:string):void{if(pack.shadows==='a')stands(this.scene).remove(id);this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;this.trim(tile,0);this.tiles.delete(id);this.at=null;}
+ addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
+ removeTile(id:string):void{this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;this.trim(tile,0);this.tiles.delete(id);this.at=null;}
  private get wantedParts():number{return Math.round(FOREST_LEVELS[this.detail]!.fill*FILL_PARTS);}
  /** Makes missing parts of the forest, for a few milliseconds a frame. */
  private growFill():void{

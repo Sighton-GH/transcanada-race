@@ -1,4 +1,3 @@
-import {retainOuterSlices} from './cascade-retention';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * The sun's shadows: cars, trees, buildings, bridges, barriers and signs cast them, in slices that get coarser with
@@ -42,12 +41,9 @@ const SLICE_MARGIN_M=5;
 /** Draws in each slice only what can throw a shadow into it: the engine would draw the whole list in every one of them. */
 export function drawSliceBySlice(g:CascadedShadowGenerator):void{
  const map=g.getShadowMap();if(!map)return;
- if(pack.shadows==='c')retainOuterSlices(g);
  leaveOut(map,(mesh,slice)=>{
   const low=g.getCascadeMinExtents(slice),high=g.getCascadeMaxExtents(slice),view=g.getCascadeViewMatrix(slice);
-  const keep=!low||!high||!view||reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high);
-
-  return keep;
+  return !low||!high||!view||reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high);
  });
 }
 /** Whether a ball lies in the slice's square as the sun sees it. What stands on the sun's side of the slice counts too: its shadow falls in. */

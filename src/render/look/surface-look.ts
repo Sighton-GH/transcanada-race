@@ -1,5 +1,4 @@
 import {BridgeJoints} from './bridge-joints';
-import {stands} from './stand-shade';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * What the road and the ground are made of, up close. The scanned pictures give the grain; this gives what a highway
@@ -52,25 +51,8 @@ export function groundSeason(look:string):GroundSeason{
  return look==='autumn'?AUTUMN:look==='winter'||look==='christmas'?WINTER:look==='spring'?SPRING:SUMMER;
 }
 /** Pictures and numbers all these surfaces share. One per scene. */
-export class TrackFilm {
- private last=NaN
- value=0
- step(time:number,rain:number,wet:number,speed:number){
-  const dt=time-this.last;this.last=time
-  if(!(dt>=0&&dt<3))this.value=wet
-  else{
-   const refill=Math.max(0,Math.min(1,rain*2))
-   const target=wet*(.16+.84*refill)
-   const rate=target>this.value?.8:.009+Math.min(55,Math.abs(speed))*.0014
-   this.value=Math.min(wet,this.value+(target-this.value)*(1-Math.exp(-rate*dt)))
-  }
-  return this.value
- }
-}
 export class SurfaceArt {
- shadowReach=0
  readonly bridges=new BridgeJoints()
- readonly tracks=new TrackFilm()
  private static readonly byScene=new WeakMap<Scene,SurfaceArt>();
  static of(scene:Scene):SurfaceArt{let art=this.byScene.get(scene);if(!art)this.byScene.set(scene,art=new SurfaceArt(scene));return art;}
  readonly noise:RawTexture;readonly meadow:Texture;readonly leaves:Texture;readonly rock:Texture;season:GroundSeason=SUMMER;
@@ -146,11 +128,6 @@ export const ROAD_LOOK=`
  lkAlbedo=mix(lkAlbedo,vec3(.25,.17,.079),sand*.48);
  lkRough=clamp(lkRough-.13*wheel+.05*sand,.35,.99);
  `:''}
- ${pack.road==='b'?`
- float edgeGravel=1.-smoothstep(.02,.59+across,abs(at.x)-.13*fine.x);
- lkAlbedo=mix(lkAlbedo,vec3(.22,.195,.142)*(.49+fine.z),edgeGravel*.84);
- lkRough=mix(lkRough,.98,edgeGravel);
- `:''}
  ${pack.joints==='a'?`
  vec2 offsetA=slAt.xz-lookBridgeA.xy;
  float alongA=abs(dot(offsetA,lookBridgeA.zw));
@@ -171,22 +148,6 @@ export const ROAD_LOOK=`
  lkRough=mix(lkRough,.26,steelB);
 `:''}
  float wet=slSun.w*slOpen;
- ${pack.road==='c'?`
- if(wet>.01&&length(slAt-slEyeAt)<100.){
-  float swept=0.;
-  for(int track=0;track<12;track++){
-   vec4 axle=texelAt(slLamps,32+track*2,5);
-   vec4 life=texelAt(slLamps,33+track*2,5);
-   vec2 localAt=slAt.xz-axle.xy;
-   float lateral=abs(dot(localAt,vec2(axle.w,-axle.z)))-life.y;
-   float alongTrack=dot(localAt,axle.zw);
-   float cap=alongTrack-clamp(alongTrack,0.,life.x);
-   swept=max(swept,life.z*lkLine(length(vec2(lateral,cap)),.156,max(across,ahead)));
-  }
-  wet=wet*(1.-.81*swept);
- }
- `:''}
- ${pack.road==='b'?'wet=mix(wet,lookLevel.z*slOpen,wheel);':''}
  if(wet>.01){
   float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=smoothstep(.035,.88,wet)*(.73+.27*low);
   ${pack.road==='a'?`
@@ -225,14 +186,6 @@ export const LAND_LOOK=`
  }
  // Tussocks and low bushes seen from further off, each with its own shade.
  vec4 tuft=tex2(lookNoise,turned/9.);vec4 broad=tex2(lookNoise,turned/131.+vec2(.4,.2));float remote=smoothstep(35.,150.,away);small=mix(small,broad,remote*.85);lump=mix(lump,tex2(lookNoise,turned/419.+vec2(.7,.1)),remote*.6);float clump=smoothstep(.36,.7,mix(tuft.x*.62+small.x*.42,broad.x*.6+lump.w*.28+wide.w*.16,remote));lkAlbedo=lkAlbedo*mix(1.28,.5,clump*(.55+.45*smoothstep(6.,45.,away)-.35*remote));
- ${pack.grass==='a'?`
- float sweep=sin(slAt.x*.35+slAt.z*.22+slPlace.w*1.6);
- float tuftMask=smoothstep(.35,.66,tuft.x*.6+small.z*.4+sweep*.045);
- vec3 strawColour=mix(vec3(.084,.194,.026),vec3(.27,.205,.075),straw);
- float stand=tuftMask*smoothstep(10.,48.,away)*(.9-.65*remote);
- lkAlbedo=mix(lkAlbedo,strawColour*(.62+.65*clump+sweep*.11),stand*.68);
- lkRough=mix(lkRough,.74+.18*tuft.y,stand);
- `:''}
  // Break up the green between clumps. The same gaps expose mineral soil and chips below.
  float gaps=smoothstep(.53,.74,tuft.y*.45+small.z*.3+lump.y*.25)*(1.-.6*clump);
  lkAlbedo=mix(lkAlbedo,vec3(.13,.091,.055)*(.6+.7*tuft.z),gaps*.72);
@@ -243,14 +196,6 @@ export const LAND_LOOK=`
   float cover=max(fallen.w*step(.25,drift),more.w*step(.55,drift))*clamp(drift*1.6,0.,1.)*(1.-straw*.4);vec3 leafy=slToLinear(mix(more.xyz,fallen.xyz,fallen.w));
   lkAlbedo=mix(lkAlbedo,leafy*.8,cover*mix(.35,.95,close));
  }
- ${pack.shadows==='a'?`
- vec2 slopeShade=slSun.xz*(8./max(.24,slSun.y));
- float crown=tex2Lod(lookStand,place/4096.,0.).x*.34
-  +tex2Lod(lookStand,(place+slopeShade*.54)/4096.,0.).x*.4
-  +tex2Lod(lookStand,(place+slopeShade)/4096.,0.).x*.26;
- float beyond=smoothstep(lookPools.y*.68,lookPools.y+12.,away);
- lkAlbedo=lkAlbedo*(1.-.49*crown*beyond*smoothstep(-.08,.32,slSun.y));
- `:''}
  // Closed forest far off, where single trees are no longer drawn.
  lkGrain=clamp(dot(lkAlbedo,vec3(.3,.59,.11))/max(.004,dot(tone,vec3(.3,.59,.11))),.35,2.2);
  float canopy=lookNature.w*smoothstep(260.,620.,away);vec3 crowns=vec3(.03,.045,.019)*(.45+1.1*small.y*(.5+lump.x));lkAlbedo=mix(lkAlbedo,crowns,canopy);
@@ -443,7 +388,7 @@ ${BORE_LOOK}
 ${BORE_LOOK}
 }
 `};
-const UNIFORMS=['lookBridgeA','lookBridgeB','lookPools','lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
+const UNIFORMS=['lookBridgeA','lookBridgeB','lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
 /** Mean light of the scanned ground pictures: under it both of them, and every tint a stretch of ground was given, come to the same land. */
 const GROUND_SCAN='.245';
 const PREFIX='Surface-';
@@ -474,7 +419,6 @@ class SurfacePlugin extends MaterialPluginBase {
   super(material,PREFIX+kind,120,undefined,true,true);
   this.pbr=material instanceof PBRMaterial;
   const slots:[string,BaseTexture][]=pictures(kind,this.pbr).map(([name,key])=>[name,art[key]]);
-  if(kind==='land'&&pack.shadows==='a')slots.push(['lookStand',stands(material.getScene()).map]);
   this.bindings=slots;
  }
  override getClassName():string{return this.name;}
@@ -491,8 +435,6 @@ class SurfacePlugin extends MaterialPluginBase {
  private cold=false;private detail=-1;private tileVersion=-1;
  override bindForSubMesh(u:UniformBuffer):void{
   // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
-  if(pack.shadows==='a'&&(this.kind==='road'||this.kind==='land'))
-   u.updateFloat4('lookPools',0,this.art.shadowReach,0,0);
   if(pack.joints==='a'&&this.kind==='road'){
    u.updateFloat4('lookBridgeA',...this.art.bridges.a)
    u.updateFloat4('lookBridgeB',...this.art.bridges.b)
@@ -500,7 +442,7 @@ class SurfacePlugin extends MaterialPluginBase {
   const fresh=!u.useUbo||this.buffer!==u;
   this.buffer=u;
   const {season,detail,region,up}=this.art;
-  if(this.pbr&&(pack.road==='b'&&this.kind==='road'||fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),this.art.tracks.value,0);this.detail=detail;}
+  if(this.pbr&&(fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),0,0);this.detail=detail;}
   if(this.kind==='land'){
    if(fresh||region!==this.region||season!==this.season){
     u.updateFloat4('lookNature',Math.min(1,Math.max(0,region.straw+season.straw)),region.litter,season.leaves*(1-region.straw*.6),region.forest);
@@ -534,7 +476,6 @@ class SurfacePlugin extends MaterialPluginBase {
   const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
   // The base constructor asks for shader hooks before bindings exist.
   const names:string[]=pictures(kind,pbr).map(([name])=>name);
-  if(kind==='land'&&pack.shadows==='a')names.push('lookStand');
   const samplers=names.map(name=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
   const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkRocky:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   // Also used in isolated material previews with no SnowCover plugin.

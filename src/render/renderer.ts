@@ -1,5 +1,4 @@
 import {shoulderContact} from './weather';
-import {shadowWork} from './look/cascade-retention';
 import {crossSection as roadEdges,UNDIVIDED_SHOULDER_M} from '../world/carriageway';
 import {Showroom} from './showroom';
 import {photoOptions,garageCamera,finishPhoto,clearArrival} from '../ui/photo-options';
@@ -259,7 +258,7 @@ export class GameRenderer {
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);this.atmosphere.setQuality(profile);this.waterPicture.setQuality(profile.detail,this.atmosphere.farPicture);this.post.setLevel(profile.post,profile.samples,profile.detail);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
-  this.shadow?.dispose();this.shadow=null;this.roadScenes.resetShadows();for(const detail of this.npcDetail.values())detail.resetShadows();this.shadow=createSunShadows(this.sun,profile.detail,profile.shadows);if(pack.shadows==='a')SurfaceArt.of(this.scene).shadowReach=this.shadow?(SHADOW_LEVELS[Math.round(profile.detail)]?.reachM??0):0;
+  this.shadow?.dispose();this.shadow=null;this.roadScenes.resetShadows();for(const detail of this.npcDetail.values())detail.resetShadows();this.shadow=createSunShadows(this.sun,profile.detail,profile.shadows);
   this.world.casters.use(this.shadow);if(this.shadow){for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
  }
  /** Below full resolution the picture is upscaled (post.ts) instead of stretched by the browser, except on Minimum, which has no anti-aliasing for it to work on. */
@@ -542,19 +541,12 @@ export class GameRenderer {
    if(leapt)this.skyOwed=true;
    if(this.skyOwed&&this.warming&&this.scene.environmentTexture){this.skyOwed=false;this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));}else this.refreshEnvironment(false);}
   this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={rain:weather.kind==='rain'?weather.intensity:0,wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
-  if(this.light.trail){
-   const axle=this.playerDefinition.wheelbaseM*.5,forward={x:Math.sin(state.heading),z:Math.cos(state.heading)}
-   this.light.trail.record(state.position.x-forward.x*axle,state.position.z-forward.z*axle,this.seaTime,
-    this.playerDefinition.trackM,carWeather.rain,weather.wetness>.01&&state.wheels.rearLeft.grounded&&state.wheels.rearRight.grounded)
-   this.light.updateTrail(this.origin.x,this.origin.z)
-  }
   const beam=this.brightness.headlights,tail=this.tailShare();
   if(this.mode==='cockpit'&&this.clockMinute!==Math.floor(now/60000)){
    this.clockMinute=Math.floor(now/60000);this.panelTime=localClock(now,this.route.sample(campaign.progressM).lon).text;
   }
   player.setLights?.({...lightsOf(state,beam,this.seaTime),tail,clock:this.panelTime});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming);
   if(pack.joints==='a')SurfaceArt.of(this.scene).bridges.update(this.route,campaign.progressM,this.origin);
-  if(pack.road==='b')SurfaceArt.of(this.scene).tracks.step(this.seaTime,this.weatherRain,weather.wetness,state.speedMps);
   const profile=this.activeProfile();this.scene.fogMode=Scene.FOGMODE_NONE;this.light.edgePerM=this.atmosphere.farEnabled?0:1.75/profile.viewDistance;
   {const forest=this.world.forest,eye=this.scene.activeCamera?.globalPosition;if(forest&&eye){const p=roadHere,w=weather;forest.setLook(look,p.lon,p.lat);const art=SurfaceArt.of(this.scene),up=this.up??Vector3.Up();art.region=landRegion({lon:p.lon,lat:p.lat,heightM:p.height+17});art.up={x:up.x,y:up.y,z:up.z};
    {const water=SceneWater.of(this.scene),air=this.atmosphere;water.look(p.lat,p.lon,p.height+17,up,look==='winter'||look==='christmas'?1:0,w.kind==='rain'?w.intensity:0,this.light,this.whiteness,(lat,lon)=>air.landHeight(lat,lon),campaign.weather.windMps);}
@@ -684,6 +676,6 @@ export class GameRenderer {
  frameSubmissionDiagnostics(){return {frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
  /** Collision bodies within drawing range of the player that have no visible car (should be 0). */
  undrawnBodies(){if(this.replayFrame)return 0;const p=this.player.root.position;let missing=0;for(const [id,state]of this.physicalStates){const dx=state.position.x-this.origin.x-p.x,dz=state.position.z-this.origin.z-p.z;if(Math.hypot(dx,dz)<=RIVAL_DRAW_RANGE_M-5&&!this.npc.get(id)?.root.isEnabled())missing++;}return missing;}
- diagnostics(){return {cascadeWork:shadowWork(this.shadow),api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
+ diagnostics(){return {api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
  dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.stopLook();this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.windscreen?.dispose();this.post.dispose();this.waterPicture?.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
 }

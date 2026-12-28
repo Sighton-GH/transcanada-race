@@ -47,7 +47,7 @@ export interface NightState {
 const lit=(need:number)=>need**3;
 const HEAD:Rgb3=[1,.95,.86],TAIL:Rgb3=[1,.035,.02],SODIUM:Rgb3=[1,.72,.42],LED:Rgb3=[1,.9,.76],BLUE:Rgb3=[.08,.2,1],RED:Rgb3=[1,.04,.03];
 /** Strength of a low beam in the middle of it, of a street light and of one under a fuel stop's canopy: light on a surface times the distance squared. */
-const HEAD_POWER=510,STREET_POWER=30,CANOPY_POWER=26;
+const HEAD_POWER=510,STREET_POWER=44,CANOPY_POWER=26;
 /** Street lamps are drawn from this level of detail up (land-reach.ts); below it their light would hang in the air. */
 const POSTS_FROM=2;
 /** Strength of a road scene's lamp for each square metre of its pool. */

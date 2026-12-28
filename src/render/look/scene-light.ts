@@ -1,4 +1,3 @@
-import {TyreTrail} from './tyre-trail';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * The light every surface shares: sun, sky, haze, lamps and tunnels, worked out the same way in every material.
@@ -99,12 +98,6 @@ export class SceneLight {
  wetness=0;
  /** Position of the floating origin inside the pattern's repeat, and time. */
  originX=0;originZ=0;timeS=0;
- private changed=false
- readonly trail=pack.road==='c'?new TyreTrail():null
- updateTrail(ox:number,oz:number){
-  this.trail?.pack(this.data,cell(5,32),ox,oz)
-  this.changed=true
- }
  private lampCount=0;private tunnelCount=0;
  private readonly data=new Float32Array(LAMP_CAPACITY*ROWS*4);readonly texture:RawTexture;
  private constructor(scene:Scene){
@@ -164,7 +157,7 @@ export class SceneLight {
  }
  get lamps():number{return this.lampCount;}
  /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */
- upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny||this.changed)this.texture.update(this.data);this.changed=false;this.sentAny=this.lampCount+this.tunnelCount>0;}
+ upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny)this.texture.update(this.data);this.sentAny=this.lampCount+this.tunnelCount>0;}
  /** Counts the uploads: within one, a material needs the numbers only once. */stamp=0;private sentAny=true;
  private readonly block=new Float32Array(UNIFORMS.length*4);private packed=-1;
  bind(u:UniformBuffer):void{
