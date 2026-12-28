@@ -95,3 +95,7 @@ NOTES.md,src/app/tile-parcels.ts,src/app/tile-workshop-share.ts,src/trials/pack-
 
 24 Parcels d. Wired per-part transfer, weak topology sharing, cancellation and failed-install disposal. Check release while transferring. Supersedes 23.  
 NOTES.md,src/app/tile-parcels.ts,src/app/tile-workshop-host.ts
+Generator follow-up zero runtime cost. Audit observes all trial switches and expands instanced shells.
+
+25 Generator and audit follow-up. Actual package fixtures, trial forwarding, instanced facade audit, 820 m land inspection, parked ranges and uphill water. No generated outputs or baselines changed.  
+NOTES.md,scripts/audit-links.ts,scripts/map-mesh.ts
