@@ -68,3 +68,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 8 • night:b keeps LED and sodium pools distinct and subtracts tile contributions on unload. C eases static lights at the live budget boundary. Compare urban junctions at night. Tied lamps can dim together. stand-shade, surface-look, night-lights.
 
 9 • shore:a darkens the exposed bank with filtered wet pebbles. Water a keeps generated depth through clips. Shared changes in src/world/pavement-cut and src/app/inland-water. Compare clipped streams and lakeshores on Low. Older sheets still use inferred depth.
+
+10 • mirrors:c rotates independent views for up to three frames. textures:c combines velocity and capped land pages, recovers stale requests. prepare:a distinguishes vertex layouts including road-scene-laid and reports idleWarmup. Check mirror turns, stale worker replies and Auto drops. Still needs resident variants. Shared land-ground.ts.
