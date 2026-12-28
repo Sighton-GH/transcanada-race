@@ -3,7 +3,7 @@ import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
 import {pack4,groundTier} from '../trials/pack-4';
-import {mappedAmenity,mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians,sidewalkFurniture} from './street-detail';
+import {mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians,sidewalkFurniture} from './street-detail';
 import {townAt} from "./town-look";
 import {duplicates,outline} from "./outline.mjs";
 import {trials} from "../trials/pack-3";

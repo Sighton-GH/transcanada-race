@@ -41,6 +41,8 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 
 `src/render/land-reach.ts` holds these. They follow a render distance set by hand.
 
+What is worked out with a tile goes by the level too (`groundTier`, sent to the tile worker). Rock cuts get 0, 460, 920, 1600, 2400 or 3200 more triangles per 100 m of highway from Minimum to Extreme (`src/world/ground-budget.ts`). Minimum also goes without driveways, curbs, back yards, field drains, ruts, hydrants and downpipes, and without the depth of windows and the seams of concrete, so it costs what it did before them. A tile keeps what it was made with until it is made again.
+
 ## Mapped
 
 - **Land use and water.** About 29,000 areas within 1.5 km. Rivers and lakes lie 2 m below their banks and go through under bridges. The sea is not in the map: at the Second Narrows the game's own sheet of water stays. Of the 157 bridges of the highway, 133 cross something that the map shows: water, a railway, a street or a track. The other 24 are interchange decks and the wildlife crossings of Banff.
@@ -49,7 +51,10 @@ The painted ground adds no mesh and no draw call: a material plugin mixes it int
 
 ## Modelled, not mapped
 
-- **Which crop grows on a field** the map does not name: by region (`REGION_CROPS`), after the farming regions of the Province: blueberries, corn, hay, raspberries and vegetables in the Fraser Valley; alfalfa and hay on irrigated benches from Lytton to Chase; hay, corn and orchards in the Shuswap. Large mapped blocks are divided into fields of about 200 by 400 m.
+- **Which crop grows on a field** the map does not name: by region (`REGION_CROPS`), after the farming regions of the Province: blueberries, corn, hay, raspberries and vegetables in the Fraser Valley; alfalfa and hay on irrigated benches from Lytton to Chase; hay, corn and orchards in the Shuswap. Large mapped blocks are divided into fields of about 200 by 400 m. Rows run along the longest side of a field and end at its edge, also round a hole in it. Drains lie along them in the Fraser Valley, wheeled sprinklers stand on their green circles in the dry country, and the colours follow the farm year: windrows, bloom, flooded beds, stubble (`src/world/field-layout.ts`, `forest-work.ts`).
+- **Rock cuts and banks** within 60 m of the pavement (`src/world/close-ground.ts`, `rock-pieces.ts`). Steep ground gets smaller triangles, steps and benches; blocks stand out of it, many on bare rock, few in woods. Where the map has bare ground or rock, the ground map keeps a share of its own (`ROCKY_COVER`), and on a slope the drawing lets the cracked rock through there instead of a flat grey. Neither side splits the edge between two tiles, so no crack opens when they were made at different levels.
+- **Worked forest.** Openings, stumps and burnt stems on part of the wooded land from the Shuswap east, and ruts on mapped forest tracks. Where they lie is inferred, never a claim about a real fire or a real cut.
+- **Towns.** A driveway from a house to its street where the ground runs evenly, with nothing growing on it; curbs that drop at crossings, crosswalks, planted medians; a hydrant every 130 m, a bin or bus stop on main streets where the map gives none (`src/world/street-detail.ts`). The aisles of a parking lot get none of these.
 - **Wooden poles.** Along streets with houses or farms, one every 42 m. Along the two-lane highway, where four or more buildings stand near each other, one every 48 m on their side (`HIGHWAY_POLES`). The side is a guess, apart from km 190.4 to 192.2 (left), 234.6 to 236.9, 309 to 311 and 313.4 to 316.9 (right), which were seen in Street View.
 - **Where lines end.** The map leaves poles and whole ends out, so the game adds them by rule ([Power lines](#power-lines)): poles in long gaps, taller poles beside a road, guy wires, pipes down a pole.
 - **Street lamps** at interchanges, on city highways and in towns, every 56 m, unless the map has lamps there (`HIGHWAY_LAMPS`).
@@ -78,6 +83,7 @@ What looks solid is solid, at every graphics level alike, as far as a car can ge
 
 - every tree of 3 m and more: the planted ones ([ROADSIDE-VEGETATION.md](ROADSIDE-VEGETATION.md)), the whole forest behind them, lone trees, and the trees that a picture of several stands for;
 - every building and shed, silos, tanks, water towers, chimneys and masts, down to the ground on a slope;
+- hydrants, bins, bus stops, stop signs and signals, back-yard sheds, stumps, and the blocks of rock in a cut;
 - lamps, the legs of pylons, the girders and piers of railway bridges, the street bridges over rivers with their decks and parapets (`src/world/land-bridges.ts`), the trees of an orchard, parked cars, bales, board fences, noise walls and retaining walls.
 
 A wooden pole stops a slow car and breaks from about 50 km/h, as a lamp does; its wires go down with it. These give way on purpose: wire, chain-link and rail fences, hedges, crops, sagebrush, trees under 3 m, animals and trains. Nothing solid stands on pavement: whatever has a foot asks for free ground first (`src/world/clear-of-pavement.ts`).

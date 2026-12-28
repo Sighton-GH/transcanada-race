@@ -1,5 +1,4 @@
-import {streetAxis} from './street-detail';import {THINGS} from './land-classes';import {LAND_STEP_M} from './land-map';import {pack4} from '../trials/pack-4';
-import {PEOPLE_SITES} from './generated/people-sites';
+import {streetAxis} from './street-detail';import {THINGS} from './land-classes';import {LAND_STEP_M} from './land-map';import {PEOPLE_SITES} from './generated/people-sites';
 import {LAND,STREETS} from './land-classes';
 import type {ThingsInput} from './land-things';
 import {walk} from './land-wires';

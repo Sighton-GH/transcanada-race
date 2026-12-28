@@ -15,6 +15,12 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## Close to the road, 28 December 2026 (D37, G02, G15, G29)
+
+- Drawn in software only. The depth of windows, the seams of concrete and the cracked rock need a look on a real graphics card, moving.
+- The map data holds no hydrants, bins, stop signs, signals or crossings yet. All of them are placed by rule until it is built again with them.
+- Blocks of rock have ten triangles each. From two metres away they look plain.
+
 ## Speed and picture trials, 28 December 2026 (G02, G12, G15)
 
 - `?try=sharp:a` (WebGPU, desktop) waits for a comparison on a real graphics card: speed, and trails behind what moves.
