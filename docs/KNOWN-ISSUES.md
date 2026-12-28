@@ -228,7 +228,6 @@ early enough. Known limits:
   way out is seen in time at 200 km/h and more, has to be tried by hand. The values are in `TACTICS` (`src/ai/police-tactics.ts`).
 - **At 60 km/h** and one or two units nobody slows the car within a minute: units in front stand about 1 km off at first.
 - **Dense traffic** costs 4.3 ms a step with 60 cars and 40 bodies on a cloud machine; the goal is 1.5 ms. Most of it is Rapier and the wheel rays.
-- **Autodrive started among cones** (`tests/road-scenes-game.test.ts`) stays stuck behind a cone that has a body (props `c`); it gets out with props `now`. The cone should give way.
 - **Police off:** ambulance and tow truck still come to a crash, a patrol car does not, so there are no cones round the scene.
 - A tow truck and a fire engine are the box truck with parts added, not shapes of their own.
 
