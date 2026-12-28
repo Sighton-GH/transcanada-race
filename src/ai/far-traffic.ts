@@ -1,4 +1,3 @@
-import {dense} from '../trials/pack-5';
 import {advanceHitches} from "../vehicles/traffic-rigs";
 import type { VehicleState } from '../vehicles';
 import { getVehicleDefinition, GRAVITY } from '../vehicles';
@@ -6,8 +5,8 @@ import { OPPOSITE_CROSSFALL } from '../world/corridor-grading';
 import { oppositeAt } from '../world/medians';
 import { levelAcross } from '../world/race-vertical';
 import type { RouteProjection, RouteSample, WorldRoute } from '../world/route';
-import { oppositeCarriageway } from '../world/carriageway';
-import { westboundAt, westboundProfile } from '../world/westbound';
+import { carriagewayLayout, oppositeCarriageway } from '../world/carriageway';
+import { hasOwnWestbound, westboundAt, westboundProfile } from '../world/westbound';
 
 /**
  * Ordinary traffic away from everybody moves along its lane without a body, wheels or springs, at about a thirtieth of the
@@ -35,7 +34,7 @@ export function trafficSection(route: WorldRoute, s: number, width: number) {
 
 /** Height of the paved surface at an offset, relative to the traffic frame. */
 export function levelBeside(route: WorldRoute, progressM: number, offsetM: number, heading: number, widthM: number, direction: 1 | -1 = 1): number {
-  if (direction < 0 && westboundProfile(route.id, progressM)) return offsetM * (OPPOSITE_CROSSFALL + levelAcross(route, progressM, heading));
+  if (direction < 0 && hasOwnWestbound(route.id, progressM)) return offsetM * (OPPOSITE_CROSSFALL + levelAcross(route, progressM, heading));
   return offsetM * levelAcross(route, progressM, heading) - (twoWayGraph(route, progressM) ? Math.min(1, 2 * route.dividedShare(progressM)) : 1) * (route.undividedAt(progressM) ? 0 : OPPOSITE_CROSSFALL * Math.max(0, oppositeAt(route, progressM, widthM).pavedInnerM - offsetM));
 }
 
@@ -63,20 +62,24 @@ export function trafficRoad(route:WorldRoute,s:number,direction:1|-1):RouteSampl
  if(direction===1)return solveRoad(route,s,direction);
  return tableRoad(route,s);
 }
-/** By cell: twice its start when the road between is straight, one more when a surveyed point lies inside, where the slope can change. */
-const surveyed=new WeakMap<WorldRoute,Float64Array>();
-function crossesPoint(route:WorldRoute,start:number,end:number):boolean{
- let cells=surveyed.get(route);if(!cells)surveyed.set(route,cells=new Float64Array(8192).fill(-1));
- const slot=(start/2)&8191,key=start*2,known=cells[slot]!;
- if(known===key||known===key+1)return known!==key;
- const next=route.stationFrom(start+1e-6),inside=next<route.stationCount&&route.stationAt(next)<end-1e-6;
- cells[slot]=key+(inside?1:0);return inside;
+/** By cell of two metres: the surveyed points inside it, where the slope can change. The road between two of them, or an end of the cell, is straight. */
+const surveyed=new WeakMap<WorldRoute,{start:number;points:number[]}[]>();
+function pointsIn(route:WorldRoute,start:number,end:number):readonly number[]{
+ let cells=surveyed.get(route);if(!cells)surveyed.set(route,cells=[]);
+ const slot=(start/2)&8191,known=cells[slot];
+ if(known?.start===start)return known.points;
+ const points:number[]=[];
+ for(let i=route.stationFrom(start+1e-6);i<route.stationCount;i++){const at=route.stationAt(i);if(at>=end-1e-6)break;points.push(at);}
+ cells[slot]={start,points};return points;
 }
 export function tableRoad(route:WorldRoute,s:number){
- const start=Math.floor(s/2)*2,end=Math.min(start+2,route.length);
- if(start===s||s<=0||s>=route.length||crossesPoint(route,start,end))return station(route,s);
+ let start=Math.floor(s/2)*2,end=Math.min(start+2,route.length);
+ if(start===s||s<=0||s>=route.length)return station(route,s);
+ for(const at of pointsIn(route,start,end)){if(at<=s)start=at;else{end=at;break;}}
+ if(end-start<1e-6)return station(route,s);
  const a=station(route,start),b=station(route,end);
- if(a.structure!==b.structure||a.width!==b.width||a.sourceId!==b.sourceId)return station(route,s);
+ // On a taper the width and the middle of the lanes change evenly too, as long as there are as many lanes.
+ if(a.structure!==b.structure||a.sourceId!==b.sourceId||a.width!==b.width&&(Math.abs(oppositeCentre(a.width)-oppositeCentre(b.width))>.1||carriagewayLayout(a.width).lanes!==carriagewayLayout(b.width).lanes))return station(route,s);
  const t=(s-start)/(end-start);
  return {...a,chainage:s,heading:a.heading+turnOf(b.heading-a.heading)*t,
  x:a.x+(b.x-a.x)*t,
@@ -85,6 +88,7 @@ export function tableRoad(route:WorldRoute,s:number){
  lat:a.lat+(b.lat-a.lat)*t,
  lon:a.lon+(b.lon-a.lon)*t,
  height:a.height+(b.height-a.height)*t,
+ width:a.width+(b.width-a.width)*t,
  grade:a.grade+(b.grade-a.grade)*t,
  };
 }
@@ -109,7 +113,7 @@ function oppositeCentre(widthM: number): number {
  * can make the closest eastbound station tens of metres away from its actual station. */
 export function trafficProjection(route: WorldRoute, state: VehicleState, previous: number, radius: number, direction: 1 | -1): RouteProjection {
   const { x, z } = state.position;
-  if (direction > 0 || !westboundProfile(route.id, previous)) return route.project(x, z, previous, radius);
+  if (direction > 0 || !hasOwnWestbound(route.id, previous)) return route.project(x, z, previous, radius);
   let s = previous;
   for (let i = 0; ; i++) {
     const sample = trafficRoad(route, s, direction), dx = x - sample.x, dz = z - sample.z;
@@ -141,17 +145,6 @@ export interface NearCar { progressM: number; lateralM: number; speedMps: number
 /** True if the player, or a racer or police car on its road, is or soon will be near enough to touch it or look closely. */
 export function needsPhysics(car: { progressM: number; lateralM: number; alongMps: number; across: boolean; separationM: number }, player: NearCar, others: readonly NearCar[], coasting: boolean): boolean {
   const share = coasting ? 1 : SPARE, gap = car.progressM - player.progressM, near = car.across ? ACROSS : OWN;
-  if(dense==='b'||dense==='d'||dense==='e'||dense==='f'){
-    const buffer=coasting?16:26;
-    if(dense==='f'&&car.across&&Math.abs(car.lateralM-player.lateralM)>15&&car.separationM>65){
-      // A median separates the player, but a wreck or chase can still be on this side.
-      for(const o of others)if(Math.abs(o.lateralM-car.lateralM)<10&&reachable(car.progressM-o.progressM,o.speedMps-car.alongMps,buffer))return true;
-      return false;
-    }
-    if(car.separationM<buffer || reachable(gap,player.speedMps-car.alongMps,buffer))return true;
-    for(const o of others)if(reachable(car.progressM-o.progressM,o.speedMps-car.alongMps,buffer))return true;
-    return false;
-  }
   if (car.separationM < (gap > 0 ? near.aheadM : near.behindM) * share) return true;
   const closing = gap > 0 ? player.speedMps - car.alongMps : car.alongMps - player.speedMps;
   if (closing > 0 && Math.abs(gap) < closing * near.meetS * share) return true;
@@ -170,7 +163,7 @@ function easedRoad(route: WorldRoute, progressM: number, direction: 1 | -1): Roa
   const at = trafficRoad(route, progressM, direction), from = Math.max(0, progressM - EASE_M), to = Math.min(route.length, progressM + EASE_M), a = trafficRoad(route, from, direction), b = trafficRoad(route, to, direction), far = Math.max(1e-6, to - from);
   const run = Math.max(1e-6, Math.hypot(b.x - a.x, b.z - a.z)), road: Road = { x: at.x, y: at.y, z: at.z, width: at.width, heading: Math.atan2(b.x - a.x, b.z - a.z), grade: (b.y - a.y) / run, bend: turnOf(b.heading - a.heading) / far };
   // The other direction's own road is longer or shorter than ours beside it.
-  return direction < 0 && westboundProfile(route.id, progressM) ? { ...road, scale: run / far } : road;
+  return direction < 0 && hasOwnWestbound(route.id, progressM) ? { ...road, scale: run / far } : road;
 }
 
 /** Seconds between two looks at the road and traffic ahead; hardest braking on the way (m/s2). */
@@ -346,9 +339,4 @@ export function bendWindow(route:WorldRoute,direction:1|-1){
  let pair=previews.get(route);
  if(!pair)previews.set(route,pair=[new BendWindow(route,1),new BendWindow(route,-1)]);
  return pair[direction===1?0:1];
-}
-
-// Include 3 m/s² of relative acceleration before the next encounter.
-export function reachable(gap:number,relative:number,buffer=16){
-  return Math.abs(gap)<=buffer+13.5+3*Math.max(0,Math.sign(gap)*relative);
 }

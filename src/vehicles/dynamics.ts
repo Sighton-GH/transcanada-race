@@ -1,4 +1,3 @@
-import {arches} from '../trials/pack-5';
 import {archLoad,scrubForce} from '../vehicles/crumple';
 import {leak} from './crumple';
 import {lateralReserve,launchTraction,brakeSplit,launchFactor} from "./handling";
@@ -217,9 +216,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const direction = speed < 0 ? -1 : 1;
   const safeSpeed = Math.max(3, absSpeed);
   const crushed=state.collapse;
-  const pinchLeft=crushed&&arches!=='now'?archLoad(crushed,true,arches):0;
-  const pinchRight=crushed&&arches!=='now'?archLoad(crushed,false,arches):0;
-  const toe=(pinchRight-pinchLeft)*.075;
+  const pinchLeft=crushed?archLoad(crushed,true):0;
+  const pinchRight=crushed?archLoad(crushed,false):0;
+  const toe=(pinchRight-pinchLeft)*.02;
   const frontSlip = (state.steeringAngleRad+toe) * direction - Math.atan2(state.lateralSpeedMps + a * state.yawRate, safeSpeed);
   const rearSlip = -Math.atan2(state.lateralSpeedMps - b * state.yawRate, safeSpeed);
   const stiffness = def.corneringStiffnessNPerRad * limp.cornering;
@@ -352,12 +351,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     w.slipAngleRad = front ? frontSlip : rearSlip;
     w.angularSpeedRad = speed / (def.wheelRadiusM*(state.damage.flats?.[id]!==undefined?.82:1)) * (1 + w.slipRatio);
     if(front&&crushed){
-      if(arches==='now'){if(crushed.front>.51)w.angularSpeedRad*=.12}
-      else {
-        const pinch=left?pinchLeft:pinchRight;
-        w.angularSpeedRad*=1-.88*pinch;
-        w.slipRatio=(1+w.slipRatio)*(1-.88*pinch)-1;
-      }
+      const pinch=left?pinchLeft:pinchRight;
+      w.angularSpeedRad*=1-.88*pinch;
+      w.slipRatio=(1+w.slipRatio)*(1-.88*pinch)-1;
     }
     w.angleRad = (w.angleRad + w.angularSpeedRad * dt) % (Math.PI * 2);
     const tyreWork = Math.abs(w.slipAngleRad) * absSpeed * 0.8 + Math.abs(w.slipRatio) * absSpeed * 0.3;

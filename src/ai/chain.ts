@@ -5,8 +5,9 @@ import type {WeatherState} from '../race/types';
 export function usableSight(fog:number,wet:number,speed:number,delay:number){
  return Math.max(12,350-275*fog-80*wet-speed*delay);
 }
-import {sight as policy,tailbacks} from '../trials/pack-5';
+import {tailbacks} from '../trials/pack-5';
 interface View {route:WorldRoute; m:number; direction:number; clear:number; time:number}
+/** What a driver could see of the road ahead at the last look: good for the next few metres, a twelfth of that distance at most. */
 const views=new WeakMap<WorldGroundActor,View>();
 export function scanRoad(route:WorldRoute,m:number,d:number,limit:number){
  const road=route.sample(m);
@@ -20,11 +21,10 @@ export function scanRoad(route:WorldRoute,m:number,d:number,limit:number){
 }
 export function sightAt(a:WorldGroundActor,route:WorldRoute,limit:number,time:number){
  const m=a.progressM,d=a.direction;
- if(policy==='now')return scanRoad(route,m,d,limit);
  let view=views.get(a);
  if(view&&view.route===route&&view.direction===d){
   const distance=(m-view.m)*d;
-  const refresh=policy==='a'?4:Math.min(15,view.clear*.08);
+  const refresh=Math.min(15,view.clear*.08);
   if(distance>=0&&distance<refresh&&time>=view.time&&time-view.time<.65)
     return Math.min(limit,view.clear-distance);
  }
