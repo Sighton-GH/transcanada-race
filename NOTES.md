@@ -40,3 +40,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 7 revisited • weather a reuses rear spray cards for dry shoulder dust. Compare chase camera on divided and undivided roads, inspect tunnel and bridge exclusions. Player only.
 
 8 revisited • automatic low beam by nearby vehicles and streetlights, plus deer and elk eye retroreflection. Small optional face addition in shared src/world/wildlife.ts and render/land-animals.ts. Check across all poses at dusk. Also fixes job 7 dust to use rear wheel grounded flags.
+
+9 revisited • src/app/inland-water preserves optional generated depth, render/world packs it alongside signed flow for water a. Existing vec3 becomes vec4 on the same slot. Clipped and older sheets omit depth and use shore estimate. Check worker transfer and UV precision.

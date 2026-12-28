@@ -22,7 +22,7 @@ export const waterAudit={on:false};
 const SETBACK_M=8;
 const NARROW_M=10;
 export interface Sheet {
-  positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array;
+  positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array; depthM?:Float32Array;
 }
 interface Wet {y:number;depth:number;vx:number;vz:number}
 
@@ -142,7 +142,7 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
     mesh.mappedWaterM2=area;
   }
   if(!wet.size)return;
-  const vertices:number[]=[],faces:number[]=[],flow:number[]=[],shore:number[]=[],ids=new Map<number,number>();
+  const vertices:number[]=[],faces:number[]=[],flow:number[]=[],shore:number[]=[],depthM:number[]=[],ids=new Map<number,number>();
   const vertex=(a:number,b:number,w:Wet)=>{
     const key=a*p.length+b,existing=ids.get(key);
     if(existing!==undefined)return existing;
@@ -164,6 +164,7 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
     ids.set(key,id);
     vertices.push(p[a]!+(p[b]!-p[a]!)*t,edgeY,p[a+2]!+(p[b+2]!-p[a+2]!)*t);
     flow.push(w.vx*(1-t),w.vz*(1-t));
+    depthM.push(a===b?Math.max(0,w.depth):0);
     shore.push(a===b?Math.min(32,Math.round(w.depth*12)):0);
     return id;
   };
@@ -178,7 +179,7 @@ export function inlandWater(route:WorldRoute, {mesh,anchor}:{mesh:SurfaceMesh;an
     }
     for(let k=2;k<poly.length;k++)faces.push(poly[0]!,poly[k-1]!,poly[k]!);
   }
-  if(faces.length)mesh.inland={positions:Float32Array.from(vertices),indices:Uint32Array.from(faces),flow:Float32Array.from(flow),shore:Uint8Array.from(shore)};
+  if(faces.length)mesh.inland={positions:Float32Array.from(vertices),indices:Uint32Array.from(faces),flow:Float32Array.from(flow),shore:Uint8Array.from(shore),depthM:Float32Array.from(depthM)};
 }
 
 /** Check the actual transported meshes too. Some verge triangles span tens of metres

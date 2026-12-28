@@ -304,16 +304,16 @@ class WaterPlugin extends MaterialPluginBase {
   if(!this.plain){u.setTexture('wtWaves',water.waves);u.setTexture('wtPicture',water.mirrors);}
  }
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
-  const sheet=this.kind==='sheet',varying=language===1?'\nvarying vCurrent: vec3f;\n':'\nvarying highp vec3 vCurrent;\n';
+  const sheet=this.kind==='sheet',varying=language===1?'\nvarying vCurrent: vec4f;\n':'\nvarying highp vec4 vCurrent;\n';
   if(sheet&&shaderType==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:varying+'#ifndef UV1\n'+(language===1?'attribute uv: vec2f;':'attribute vec2 uv;')+'\n#endif\n',CUSTOM_VERTEX_MAIN_END:language===1?
-   '\nvertexOutputs.vCurrent=vec3f(0.,0.,8.);\nif(vertexInputs.uv.x>99990.){let bank=floor((vertexInputs.uv.x-99992.)/16.);vertexOutputs.vCurrent=vec3f(vertexInputs.uv-vec2f(100000.+bank*16.,0.),bank*.25);}\n'+(trials.sharp==='a'?`
+   '\nvertexOutputs.vCurrent=vec4f(0.,0.,8.,-1.);\nif(vertexInputs.uv.x>99990.){let bank=floor((vertexInputs.uv.x-99992.)/16.);let bed=floor((vertexInputs.uv.y+8.)/16.);vertexOutputs.vCurrent=vec4f(vertexInputs.uv-vec2f(100000.+bank*16.,bed*16.),bank*.25,(bed-1.)*.0625);}\n'+(trials.sharp==='a'?`
 #if defined(PREPASS) && defined(PREPASS_VELOCITY_LINEAR)
 let wtMotion=vertexOutputs.vCurrent.xy*uniforms.wtIce.z*(1.-uniforms.wtIce.x);
 vertexOutputs.vPreviousPosition=scene.previousViewProjection*(worldPos-vec4f(wtMotion.x,0.,wtMotion.y,0.));
 vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
 #endif
 `:''):
-   '\nvCurrent=vec3(0.,0.,8.);\nif(uv.x>99990.){float bank=floor((uv.x-99992.)/16.);vCurrent=vec3(uv-vec2(100000.+bank*16.,0.),bank*.25);}\n'};
+   '\nvCurrent=vec4(0.,0.,8.,-1.);\nif(uv.x>99990.){float bank=floor((uv.x-99992.)/16.);float bed=floor((uv.y+8.)/16.);vCurrent=vec4(uv-vec2(100000.+bank*16.,bed*16.),bank*.25,(bed-1.)*.0625);}\n'};
   if(shaderType!=='fragment')return null;
   const {kind,plain}=this,wgsl=language===1,pbr=this._material instanceof PBRMaterial,out=pbr?'finalColor':'color',[share,shore]=MASK[kind],v4=wgsl?'vec4f':'vec4';
   const write=(source:string)=>{const lean=plain?withoutPictures(source):source;return wgsl?toWgsl(lean,{uniforms:[...UNIFORMS,...LIGHT_UNIFORMS]}):toGlsl(lean);};
@@ -330,8 +330,8 @@ wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 // The map tells the shore's distance only near it. From 8 m out the water counts as deep, so that it matches the water no map covers.
 wtShore=clamp(${shore},0.,8.);
 {
-${sheet?'vec3 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;':''}
-${WATER_FINISH}
+${sheet?'vec4 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;':''}
+${sheet&&pack.water==='a'?WATER_FINISH.replace('float depth=max(0.,wtShore)*wtClear.w;', 'float depth=max(0.,wtShore)*wtClear.w;if(field.w>=0.){depth=field.w;}'):WATER_FINISH}
 ${sheet?`
  float swift=length(current);
  if(swift>.08){
