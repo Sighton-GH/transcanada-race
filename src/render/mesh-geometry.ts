@@ -9,7 +9,7 @@ export function visualIndices(source: ArrayLike<number>): number[] {
  for(let i=0;i<source.length;i+=3)result.push(source[i]!,source[i+2]!,source[i+1]!);
  return result;
 }
-export interface RenderPartition {skyBaked?:boolean;sourceVertices?:number[];key:string;positions:number[]|Float32Array;indices:number[]|Uint16Array|Uint32Array;normals:number[]|Float32Array;uvs:number[]|Float32Array;colors:number[]|Float32Array;
+export interface RenderPartition {sourceVertices?:number[];key:string;positions:number[]|Float32Array;indices:number[]|Uint16Array|Uint32Array;normals:number[]|Float32Array;uvs:number[]|Float32Array;colors:number[]|Float32Array;
  /** Ground only: where each vertex lies on the ground map (src/world/land-place.ts). */
  land?:Float32Array;}
 export interface PartitionLists {sourceVertices?:number[];key:string;positions:number[];indices:number[];normals:number[];uvs:number[];colors:number[];}

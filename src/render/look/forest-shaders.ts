@@ -83,7 +83,7 @@ const cardVertex=(columns:number,rows:number,sway:string,reach:string,instanced=
 /** Planted trees rise out of the ground over the last share of the way they are drawn. */
 export const PLANTED_RISE=.84;
 /** How far a tree that only stands near the camera has risen out of the ground, 0..1. */
-const RISEN=(which:string)=>`float trGrown=1.;if(${which}){trGrown=1.-smoothstep(treeEdge.z*${CLOSE_RISE},treeEdge.z,trFar);}if(treeEdge.w>0.){trGrown=trGrown*(1.-smoothstep(treeEdge.w*${PLANTED_RISE},treeEdge.w,trFar));}${trials.grass==='now'?'':'trGrown=step(.001,trGrown);'}`;
+const RISEN=(which:string)=>`float trGrown=1.;if(${which}){trGrown=1.-smoothstep(treeEdge.z*${CLOSE_RISE},treeEdge.z,trFar);}if(treeEdge.w>0.){trGrown=trGrown*(1.-smoothstep(treeEdge.w*${PLANTED_RISE},treeEdge.w,trFar));}`;
 /** A tree that falls or lies says so in its height (leaningHeight): its picture turns about its own trunk toward the camera, so it is never seen edge on. */
 /** A tree that lies rests on its boughs: its trunk is this share of the crown's width off the ground. */
 export const LYING_RISE=.2;
@@ -98,8 +98,8 @@ const LEANING=`float trTall=treeSize.y;float trLies=0.;vec3 trStem=vec3(treeSnow
 export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('trTall')).replace(' float trMirror=',` ${LEANING}float trMirror=`).replace('trUp*treeSize.y;\n float trRise','trUp*trTall;\n float trRise').replace('trFoot+trRight*(','trFoot+trWide*(').replace('vec3(treeSnow.z,1.,treeSnow.w)*trRise','trStem*trRise').replace('vec4(trRight.x*trMirror,trRight.z*trMirror','vec4(trWide.x*trMirror,trWide.z*trMirror').replace('vec4(1.,1.,trOwn,0.)','vec4(1.,1.,trOwn,trLies)').replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*trTall*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
  /** Each tuft sinks into the ground at a distance of its own: taken out dot by dot, the last of them stood on the slope like netting. Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
  VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.',true).replace('vec3 trRight=vec3(trAway.y,0.,-trAway.x);','vec3 trRight=vec3(trAway.y,0.,-trAway.x);if(treeTone.z>1.5){trRight=vec3(cos(treeTone.z),0.,sin(treeTone.z));}')
- .replace('vec4(treeTone.xy,treeTone.z,','vec4(treeTone.xy,min(treeTone.z,.55),').replace('outTrPart=vec4(1.,1.,trOwn,0.);','outTrPart=vec4(1.,step(1.5,treeSize.w),trOwn,1.-step(2.5,trTile));')
- .replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trGoes=treeState.w*(.6+.3*trOwn);trShown=trShown*(1.-smoothstep(trGoes,trGoes+treeState.w*.1,trFar));'+(trials.grass==='now'?'':trials.grass==='c'?'trShown=step(outTrTone.w*1.01,trOwn);if(treeSize.w<1.5&&trTile<2.5){trShown=trShown*step(treeEdge.y*(.3+.35*trOwn),trFar);}':'trShown=step(.001,trShown);')+'float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
+ .replace('vec4(treeTone.xy,treeTone.z,','vec4(treeTone.xy,min(treeTone.z,.55),').replace('outTrPart=vec4(1.,1.,trOwn,0.);','outTrPart=vec4(1.,1.,trOwn,1.-step(2.5,trTile));')
+ .replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trGoes=treeState.w*(.6+.3*trOwn);trShown=trShown*(1.-smoothstep(trGoes,trGoes+treeState.w*.1,trFar));float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
 export const NEAR_VERTEX=`
 {
  vec3 trFoot=finalWorld[3].xyz;vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;
@@ -139,7 +139,6 @@ export const BLADE_VERTEX=`
  float trOwn=fract(treeSpot.x+bladeAt.z*7.31);float trShare=clamp(trFar/trReach,0.,1.);float trKeep=mix(1.,${BLADES_FAR},smoothstep(.08,.7,trShare));
  float trSnowed=clamp((treeTone.w*4000.-treeSnow.x)/300.+.75+(trOwn-.5)*.35+treeSnow.y*9.,0.,1.);
  float trStand=smoothstep(treeSpot.x-.12,treeSpot.x,trKeep)*(1.-smoothstep(.82+.1*trOwn,1.,trShare))*(1.-.45*trSnowed)*step(trSnowed*1.01,trOwn);
- ${trials.grass==='now'?'':'trStand=step(.001,trStand);'}
  float trTurn=bladeAt.w*6.2832-treeSpot.z;vec3 trAcross=vec3(cos(trTurn),0.,sin(trTurn));
  float trLift=(worldPos.y-trFoot.y)*trStand*(.78+.22*fract(bladeAt.z*29.7+treeSpot.x));float trGust=sin(treeState.y*1.6+trFoot.x*.35+trFoot.z*.22)+.6*sin(treeState.y*3.3+trFoot.x*.9-trFoot.z*.7+trOwn*6.);
  // It hangs over outward, more toward the tip, and the wind goes through all of them alike.
@@ -158,24 +157,12 @@ export const CHANGE={from:.82,spread:.08,over:.04} as const,CHANGE_ENDS=CHANGE.f
 /** Drops what is not drawn: the other form of the tree near the change-over, and trees between an outside camera and the car. */
 const CULL=(form:ForestForm)=>`
  float trDither=fract(52.9829189*fract(dot(pixelToken,vec2(.06711056,.00583715))));
- ${trials.grass==='now'?'':form==='verge'?(trials.grass==='c'?`
- float trRange=max(1.,treeState.w);
- float trBand=smoothstep(trRange*.55,trRange*.94,trSide.w);
- if(trPart.y>.5){
-  if(trDither>=trBand||trDither<smoothstep(trRange+32.,trRange+95.,trSide.w)){discard;}
- }else{if(trDither<trBand){discard;}}
- `:'if(trDither<smoothstep(.48,.7,trSide.w/max(1.,treeState.w))){discard;}'):form==='blade'?'if(trDither<smoothstep(.64,.82,trSide.w)){discard;}':'if(treeEdge.w>0.&&trDither<smoothstep(.72,1.,length(slAt-slEyeAt)/treeEdge.w)){discard;}'}
  // The picture comes in before the model goes, so that neither is ever half there against the sky; each tree changes at a distance of its own, quickly, so few are ever between the two.
  float trTurn=treeState.x*(${CHANGE.from}+${CHANGE.spread}*trPart.z${form==='near'?`+${CHANGE.over}`:''});float trShare=smoothstep(trTurn,trTurn+max(.01,treeState.x*${CHANGE.over}),trSide.w);
  ${form==='far'?'if(treeState.x>1.&&trDither>=trShare){discard;}':form==='near'?'if(trDither<trShare){discard;}':''}
- trClear=1.;
  if(treeCar.w>0.){
   vec3 trTo=treeCar.xyz-slEyeAt;float trReach=max(.1,dot(trTo,trTo));float trAlong=dot(slAt-slEyeAt,trTo)/trReach;
-  if(trAlong<${trials.grass==='now'?'.93':'1.'}){float trOff=length(slAt-slEyeAt-trTo*clamp(trAlong,0.,1.));${trials.grass==='now'?'if(trDither<treeCar.w*(1.-smoothstep(1.3,3.4,trOff))){discard;}':`
-   float trRadius=2.45*treeCar.w;
-   float trFeather=max(.18,.16*trRadius);
-   trClear=mix(smoothstep(trRadius-trFeather,trRadius+trFeather,trOff),1.,smoothstep(.86,1.,trAlong));
-   if(trClear<.01||(treeEdge.x<.5&&trClear<=trDither)){discard;}`}}
+  if(trAlong<.93){float trOff=length(slAt-slEyeAt-trTo*clamp(trAlong,0.,1.));if(trDither<treeCar.w*(1.-smoothstep(1.3,3.4,trOff))){discard;}}
  }
 `;
 /** Cuts the leaves out of their card. With several samples a pixel the edge is as soft as a pixel is wide, not a stair. */
@@ -322,7 +309,7 @@ export class ForestPlugin extends MaterialPluginBase {
  override getUniforms(){const text=FOREST_UNIFORMS.map(n=>`uniform vec4 ${n};`).join('\n')+'\n';return {ubo:FOREST_UNIFORMS.map(name=>({name,size:4,type:'vec4'})),vertex:text,fragment:text};}
  override bindForSubMesh(u:UniformBuffer):void{
   const s=this.state,[colour,shape]=this.sheets;u.updateFloat4('treeState',s.nearReachM,s.timeS%3600,s.windy,s.vergeReachM);u.updateFloat4('treeSnow',Math.max(-1e4,s.snowLineM),s.snowAll,s.lean.x,s.lean.z);u.updateFloat4('treeCar',s.car.x,s.car.y,s.car.z,s.clear);u.updateFloat4('treeEdge',s.smooth?1:0,s.bladeReachM,Math.max(1,s.closeReachM),this.planted?s.plantedReachM:0);
-  if(trials.sharp==='b')u.updateFloat4('treePrevious',s.previousEyeX??0,s.previousTime??0,s.previousEyeZ??0,0)
+  if(trials.sharp==='a')u.updateFloat4('treePrevious',s.previousEyeX??0,s.previousTime??0,s.previousEyeZ??0,0)
   if(colour)u.setTexture('treeColour',colour);if(shape)u.setTexture('treeShape',shape);
  }
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
@@ -332,7 +319,7 @@ export class ForestPlugin extends MaterialPluginBase {
    const vertex=(wgsl?toWgsl(source,{uniforms:FOREST_UNIFORMS,attributes:Object.keys(inputs)}):toGlsl(source)).replace(/\boutTr(\w+)/g,wgsl?'vertexOutputs.tr$1':'tr$1')
    // Re-evaluate the same deformation with the preceding time and view.
    // Each generated vertex body is scoped, so the second evaluation replaces every varying.
-   const motion=wgsl&&trials.sharp==='b'
+   const motion=wgsl&&trials.sharp==='a'
    return {CUSTOM_VERTEX_DEFINITIONS:'\n'+carry+Object.entries(inputs).map(([n,t])=>wgsl?`attribute ${n}: ${types[t]};`:`attribute ${t} ${n};`).join('\n')+'\n',
     CUSTOM_VERTEX_UPDATE_WORLDPOS:motion?`
 #if defined(PREPASS) && defined(PREPASS_VELOCITY_LINEAR)
@@ -349,8 +336,8 @@ vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
   }
   if(shaderType!=='fragment')return null;
   const write=(s:string)=>(wgsl?toWgsl(s,{uniforms:FOREST_UNIFORMS,varyings:Object.keys(VARYINGS)}):toGlsl(s)).replaceAll('pixelToken',wgsl?'fragmentInputs.position.xy':'gl_FragCoord.xy').replaceAll('textureToken',wgsl?'textureDimensions(treeColour,0)':'textureSize(treeColour,0)');
-  return {CUSTOM_FRAGMENT_DEFINITIONS:'\n'+carry+(form==='blade'?'':wgsl?'var treeColourSampler: sampler;\nvar treeColour: texture_2d<f32>;\nvar treeShapeSampler: sampler;\nvar treeShape: texture_2d<f32>;\n':'uniform sampler2D treeColour;\nuniform sampler2D treeShape;\n')+globals({trEdge:'float',trClear:'float'},wgsl)+(form==='near'?write(BARK_LOOK):''),
-   CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:wgsl?'\ncolor=vec4f(color.rgb,trEdge*trClear);\n':'\ncolor.a=trEdge*trClear;\n',
+  return {CUSTOM_FRAGMENT_DEFINITIONS:'\n'+carry+(form==='blade'?'':wgsl?'var treeColourSampler: sampler;\nvar treeColour: texture_2d<f32>;\nvar treeShapeSampler: sampler;\nvar treeShape: texture_2d<f32>;\n':'uniform sampler2D treeColour;\nuniform sampler2D treeShape;\n')+globals({trEdge:'float'},wgsl)+(form==='near'?write(BARK_LOOK):''),
+   CUSTOM_FRAGMENT_BEFORE_FRAGCOLOR:wgsl?'\ncolor=vec4f(color.rgb,trEdge);\n':'\ncolor.a=trEdge;\n',
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:write(form==='far'?FAR_FRAGMENT:form==='near'?NEAR_FRAGMENT:form==='blade'?BLADE_FRAGMENT:VERGE_FRAGMENT)};
  }
 }

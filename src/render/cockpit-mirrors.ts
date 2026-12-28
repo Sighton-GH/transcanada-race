@@ -1,5 +1,3 @@
-import {beginGroupPass,outsideMirror} from './static-groups'
-import {trials} from '../trials/pack-1'
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
@@ -132,7 +130,6 @@ class EyeMirrorTexture extends MirrorTexture {
       const planes = scene.frustumPlanes;
       const camera = scene._isInIntermediateRendering() ? this.cameraForLOD ?? scene.activeCamera : null;
       if (!candidates) return visible;
-      const groupPass=beginGroupPass()
       const ready = shared.collect(candidates, length, scene, camera);
       // Bound a sphere's diameter in mirror texels. For a visible point, |x/w|
       // and |y/w| are at most one. Across the sphere the numerator can change
@@ -149,7 +146,7 @@ class EyeMirrorTexture extends MirrorTexture {
         const mesh = planes && source.alwaysSelectAsActiveMesh ? mirrorTrees(source, this, this.mirroredEye, planes) : source;
         if (!mesh?.isVisible) continue;
         if (!mesh.infiniteDistance && !mesh.alwaysSelectAsActiveMesh) {
-          if (planes && ((trials.record!=='now'&&outsideMirror(mesh,groupPass,planes))||!mesh.isInFrustum(planes))) continue;
+          if (planes && !mesh.isInFrustum(planes)) continue;
           const bounds = mesh.getBoundingInfo();
           // Distant roadside parts such as bollards can be kilometres behind us.
           // Keep all nearby traffic, instance batches and anything even a quarter texel wide.
@@ -332,7 +329,6 @@ function hasMirrorReflection(material: Material | null): boolean {
 }
 
 export class CockpitMirrors {
-  private economical=false
   private readonly entries: MirrorEntry[] = [];
   private readonly mirrorMeshes = new Set<AbstractMesh>();
   private readonly inverseRoot = Matrix.Zero();
@@ -399,7 +395,7 @@ export class CockpitMirrors {
         let slot = scene.getFrameId();
         for (const { surface, texture } of this.entries) {
           const middle = surface.mesh.name === 'rear-view-mirror';
-          texture.defer = (this.economical||count > 1) && texture.requested && (this.economical||!(small && middle)) && slot++ % 2 === 0;
+          texture.defer = count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
           texture.requested = false;
           texture.clearAdmission();
         }
@@ -442,7 +438,6 @@ export class CockpitMirrors {
 
   /** `size` is the most pixels a mirror's picture may have across (quality.ts). */
   update(eye: Vector3, size: number): void {
-    this.economical=trials.low==='b'&&size<=192
     const playerRoot = this.playerRoot;
     if (this.disposed || !playerRoot) return;
     if (!finiteVector(eye)) throw new TypeError('Cockpit mirror eye must be finite world coordinates');

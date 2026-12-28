@@ -169,7 +169,7 @@ export class CarSkin implements FarSource{
   mesh.setVerticesData(VertexBuffer.MatricesIndicesKind,shape.nodeOf,false,1);mesh.setVerticesData(VertexBuffer.MatricesWeightsKind,new Float32Array(shape.nodeOf.length).fill(1),false,1);mesh.numBoneInfluencers=1;
   const skeleton=this.skeleton=new Skeleton(name,name,scene),bones=[new Bone('car',skeleton,null,Matrix.Identity())];
   // Babylon stores previous skinned wheel transforms only for uniform palettes.
-  if(trials.sharp==='b'&&scene.getEngine().isWebGPU&&!isMobileDevice()&&fitsVelocityPalette(nodes.length+1,scene.getEngine().getCaps().maxVertexUniformVectors))
+  if(trials.sharp==='a'&&scene.getEngine().isWebGPU&&!isMobileDevice()&&fitsVelocityPalette(nodes.length+1,scene.getEngine().getCaps().maxVertexUniformVectors))
    skeleton.useTextureToStoreBoneMatrices=false
   nodes.forEach((node,i)=>{const parent=shape.nodes[i]!.parent,bone=new Bone(node.name,skeleton,parent?bones[parent]!:null,Matrix.Identity());bone.linkTransformNode(node);bones.push(bone);});
   // Farther off the wheels are turned every second frame, then every fourth: they are a few points of light across there, and working them out took as long as the rest of the car.

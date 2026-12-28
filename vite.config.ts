@@ -1,4 +1,3 @@
-import {packedBuild} from './src/trials/build-art.mjs'
 import { defineConfig } from 'vitest/config';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -25,7 +24,7 @@ const workerWithoutDrawing: Plugin = {
   },
 };
 export default defineConfig({
-  plugins: [siteMetadata(),packedBuild()],
+  plugins: [siteMetadata()],
   worker: { format: 'es', plugins: () => [workerWithoutDrawing] },
   server: { host: '127.0.0.1' },
   preview: { port: 4173, host: '127.0.0.1' },
@@ -33,7 +32,8 @@ export default defineConfig({
     input: ['index.html', 'about.html'],
     // The physics engine keeps a file of its own: it changes far less often than the game, and one file with its source
     // map would pass the host's limit for a single file.
-    output: { manualChunks: id => id.includes('@dimforge/rapier3d-compat') ? 'physics-engine' : undefined },
+    // The maps name file and line; the sources themselves are public.
+    output: { sourcemapExcludeSources: true, manualChunks: id => id.includes('@dimforge/rapier3d-compat') ? 'physics-engine' : undefined },
   } },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 20000, setupFiles: ['tests/support/headless-textures.ts'], maxWorkers: 4, environment: 'node' },
 });

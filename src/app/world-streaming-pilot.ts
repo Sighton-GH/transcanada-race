@@ -1,6 +1,5 @@
 import {cutStructureBed} from "../world/structure-bed";
 import {cutPavement} from "../world/pavement-cut";
-import {trials} from '../trials/pack-1'
 import { inlandWater, clearStructures } from './inland-water';
 import { pavedGround } from '../world/paved-ground';
 import {pruneRoads} from '../world/road-cache';
@@ -61,12 +60,12 @@ import type { TileWorkshop } from './tile-workshop';
 import { solidPart, surfacePieces } from './surface-pieces';
 export type { PilotSection } from './race-section-tiles';
 
-type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'planStreamedRoadMarkings' | 'prepareStreamedRoadMarkings' | 'stageStreamedSurface' | 'stagePrepared' | 'uploadParts'>>;
+type PilotRenderer = Pick<GameRenderer, 'useStreamedSurfaces' | 'installStreamedSurface'> & Partial<Pick<GameRenderer, 'planStreamedRoadMarkings' | 'prepareStreamedRoadMarkings' | 'stageStreamedSurface' | 'stageSteps'>>;
 type PhysicsSurface = ReturnType<PhysicsWorld['addSurface']>;
 type PilotCoverageMode = 'fixed' | 'handoff';
-const PREPARATION_SLICE_MS = trials.upload==='a'?1.35:20;
+const PREPARATION_SLICE_MS = 20;
 /** Time one frame gives to creating the colliders and buffers of a tile that is ready. */
-const STAGING_SLICE_MS = trials.upload!=='now'?1.35:4;
+const STAGING_SLICE_MS = 4;
 /** A package that runs on past the next section's start keeps this much road past the join (half a 12 m mesh row). */
 const JOIN_OVERLAP_M = 6;
 /** Runtime earthworks for the estimated source corridor (see corridor-grading.ts). */
@@ -82,7 +81,6 @@ export interface PilotGrading {
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
 type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof' | 'sign' | 'sign-metal';
 interface PilotSurfaceLease {
-  pieces?: SurfaceMesh[];
   groundCoordinates?: number;
   tileId: string;
   kind: PilotSurfaceKind | RuntimeSurfaceKind;
@@ -813,8 +811,8 @@ export class WorldStreamingPilot {
             for (const lease of [...leases].sort((a, b) => Number(a.kind === 'terrain') - Number(b.kind === 'terrain'))) {
               const target = rendererRef.current, colliders: PhysicsSurface[] = [], entry: { colliders: PhysicsSurface[]; target: PilotRenderer | null; show?: () => void } = { colliders, target };
               ahead.set(lease, entry);
-              const solid = lease.pieces || lease.visualOnly ? null : solidPart(lease.mesh, lease.uvs);
-              for (const part of lease.pieces ?? (solid ? surfacePieces(solid,trials.upload==='c'?640:undefined) : [])) {
+              const solid = lease.visualOnly ? null : solidPart(lease.mesh, lease.uvs);
+              if (solid) for (const part of surfacePieces(solid)) {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:begin`);
                 const collider = physics.stageSurface(part, lease.anchor, lease.kind === 'terrain');
                 if(lease.kind==='building')physics.registerBuilding?.(collider,part,lease.anchor,lease.mesh.facades);
@@ -822,18 +820,16 @@ export class WorldStreamingPilot {
                 startupMark?.(`tile:${tile.id}:${lease.kind}:collision:end`);
                 await pace();
               }
-              lease.pieces=undefined;
               if (!target?.stageStreamedSurface) continue;
               if (lease.kind === 'road') roadMarkings ??= await paintHere(target, lease, pace);
               await pace();
               startupMark?.(`tile:${tile.id}:${lease.kind}:visual:begin`);
-              const release=trials.upload==='a'&&(lease.mesh.prepared||lease.mesh.facades?.length)?await target.uploadParts?.(lease.mesh,lease.kind,pace):undefined
-              let visual:ReturnType<NonNullable<PilotRenderer['stageStreamedSurface']>>
-              try{
-                const args:Parameters<GameRenderer['installStreamedSurface']>=[tile.id,lease.kind,lease.mesh,lease.uvs,lease.anchor,lease.kind==='rail'?railPartitions:undefined,lease.kind==='road'?roadMarkings:undefined]
-                visual=trials.upload==='a'&&target.stagePrepared?await target.stagePrepared(pace,...args):target.stageStreamedSurface(...args)
-              }finally{release?.()}
+              const args: Parameters<GameRenderer['installStreamedSurface']> = [tile.id, lease.kind, lease.mesh, lease.uvs, lease.anchor, lease.kind === 'rail' ? railPartitions : undefined, lease.kind === 'road' ? roadMarkings : undefined];
+              // Piece by piece, with a turn for the frame between them: the ground of a tile in one go held it up for 20 to 40 ms.
+              const visual = target.stageSteps ? await target.stageSteps(pace, ...args) : target.stageStreamedSurface(...args);
               startupMark?.(`tile:${tile.id}:${lease.kind}:visual:end`);
+              // The renderer was replaced meanwhile: its successor draws the tile at the commit.
+              if (!visual) { assertActive(context.signal); continue; }
               entry.show = visual.show; lease.visualDispose = visual.dispose;
               cleanups.push(() => { if (!lease.visualDispose) return; lease.visualDispose(); lease.visualDispose = null; });
               await pace();
@@ -937,7 +933,7 @@ export class WorldStreamingPilot {
           const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;
           const made = await workshop?.prepare(tile.id, context.signal, lines && { interval, lines });
           if (made) {
-            const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid, pieces }): PilotSurfaceLease => ({ pieces, tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
+            const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
               accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
             try { assertActive(signal); assertActive(context.signal); } catch (error) { made.release(); throw error; }
             return stageTile(tile, descriptor, leases, made.trunks, leases.reduce((sum, lease) => sum + lease.accountedBytes, 0) + (made.roadMarkings ? markingBytes(made.roadMarkings) : 0), context, undefined, made.roadMarkings, made.release);

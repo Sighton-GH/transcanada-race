@@ -90,9 +90,18 @@ export function tableRoad(route:WorldRoute,s:number){
 function solveRoad(route: WorldRoute, s: number, direction: 1 | -1): RouteSample {
   const east = route.sample(s), west = direction < 0 && westboundAt(route, s);
   if (!west) return east;
-  const { x, y, z, heading, grade, width } = west, centre = oppositeCarriageway(width).centreM;
-  return { ...east, width, grade, heading, x: x - centre * Math.cos(heading), z: z + centre * Math.sin(heading),
-    y: y - centre * (OPPOSITE_CROSSFALL + levelAcross(route, s, heading)) };
+  const { x, y, z, heading, grade, width } = west, centre = oppositeCentre(width);
+  // `east` is ours alone, so it can carry the answer.
+  east.width = width; east.grade = grade; east.heading = heading; east.x = x - centre * Math.cos(heading); east.z = z + centre * Math.sin(heading);
+  east.y = y - centre * (OPPOSITE_CROSSFALL + levelAcross(route, s, heading));
+  return east;
+}
+/** The middle of the opposite carriageway by width: a few widths, asked for again and again. */
+const oppositeCentres = new Map<number, number>();
+function oppositeCentre(widthM: number): number {
+  let centre = oppositeCentres.get(widthM);
+  if (centre === undefined) { if (oppositeCentres.size >= 2048) oppositeCentres.clear(); oppositeCentres.set(widthM, centre = oppositeCarriageway(widthM).centreM); }
+  return centre;
 }
 
 /** Project an oncoming body onto its own tangent. A curve in the other carriageway

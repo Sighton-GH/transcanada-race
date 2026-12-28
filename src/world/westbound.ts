@@ -1,10 +1,10 @@
-import { BARRIER_MEDIAN_GAP_M, crossSection } from './carriageway';
+import { BARRIER_MEDIAN_GAP_M, crossSection, type CrossSection } from './carriageway';
 import { WEST, WEST_STEP_M, type WestStretch } from './generated/westbound';
 import { westWidth } from './lane-survey';
 import { levelAcross } from './race-vertical';
 import { ROAD_SURFACE_RISE_M } from './road-surface';
 import type { WorldRoute } from './route';
-import { joinBlendWeight, sectionChainage } from './route-sections';
+import { joinBlendWeight, sectionChainage, sectionRefAt } from './route-sections';
 
 /** The stretch under a station, the last one found kept. Drivers, paint and ground ask for the same few again and again. */
 let lastId = '', lastStretch: WestStretch | undefined;
@@ -15,73 +15,104 @@ export function westStretchAt(routeId: string, chainage: number): WestStretch | 
   return found;
 }
 
+/** How far a carriageway of a width reaches from its middle, metres. Few widths come up, and each is asked for again and again. */
+const reaches = new Map<number, CrossSection>();
+function reach(widthM: number): CrossSection {
+  let found = reaches.get(widthM);
+  if (!found) {
+    if (reaches.size >= 2048) reaches.clear();
+    reaches.set(widthM, (found = crossSection(widthM)));
+  }
+  return found;
+}
+/** The value `t` of the way from one row to the next of a column in whole centimetres, metres. */
+const metresAt = (column: readonly number[], i: number, t: number) => (column[i]! * (1 - t) + column[i + 1]! * t) / 100;
+
+interface WestProfile {
+  width: number;
+  centreM: number;
+  gapM: number;
+  blend: number;
+  lift: number;
+  pavedInnerM: number;
+  pavedOuterM: number;
+  vergeOuterM: number;
+  structure: 'bridge' | 'tunnel' | 'road';
+}
+const blankProfile = (): WestProfile => ({
+  width: 0, centreM: 0, gapM: 0, blend: 0, lift: 0, pavedInnerM: 0, pavedOuterM: 0, vergeOuterM: 0, structure: 'road',
+});
+
+/** Puts the profile of `westboundProfile` into `out`, and says whether there is one. */
+function readProfile(id: string, s: number, eastWidth: number | undefined, out: WestProfile): boolean {
+  const section = sectionRefAt(id, s), chainage = section ? s - section.offsetM : s;
+  const stretch = westStretchAt(section ? section.routeId : id, chainage);
+  if (!stretch) return false;
+  const station = (chainage - stretch.first) / WEST_STEP_M;
+  const i = Math.min(Math.floor(station), stretch.apart.length - 2);
+  const t = station - i;
+  const blend = 1 - joinBlendWeight(Math.min(chainage - stretch.first, stretch.last - chainage), 200);
+  const own = eastWidth ?? metresAt(stretch.width, i, t);
+  const width = own + blend * (westWidth({ id }, s, own) - own);
+  const east = reach(own),
+    west = reach(width);
+  // The paired paved shoulders and barrier must fit even at close approaches.
+  const gapM =
+    BARRIER_MEDIAN_GAP_M + blend * Math.max(0, metresAt(stretch.apart, i, t) + east.pavedLeftM + west.pavedLeftM - BARRIER_MEDIAN_GAP_M);
+  const centreM = east.pavedLeftM + west.pavedLeftM - gapM;
+  const structure = stretch.structure[Math.round(station)];
+  out.width = width;
+  out.centreM = centreM;
+  out.gapM = gapM;
+  out.blend = blend;
+  out.lift = metresAt(stretch.lift, i, t) * blend;
+  out.pavedInnerM = centreM - west.pavedLeftM;
+  out.pavedOuterM = centreM - west.pavedRightM;
+  out.vergeOuterM = centreM - west.vergeRightM;
+  out.structure = structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road';
+  return true;
+}
+
 /** Rows are normal cuts across two distinct OSM lines. Distances in the
  * generated table are whole centimetres. Each stretch ties in to the
  * mirrored road within its own ends, on a section driven alone too. */
-export function westboundProfile(id: string, s: number, eastWidth?: number) {
-  const at = sectionChainage(id, s), stretch = westStretchAt(at.routeId, at.chainage);
-  if (!stretch) return;
-  const station = (at.chainage - stretch.first) / WEST_STEP_M;
-  const i = Math.min(Math.floor(station), stretch.apart.length - 2);
-  const t = station - i;
-  const metres = (column: readonly number[]) => (column[i]! * (1 - t) + column[i + 1]! * t) / 100;
-  const blend = 1 - joinBlendWeight(Math.min(at.chainage - stretch.first, stretch.last - at.chainage), 200);
-  const own = eastWidth ?? metres(stretch.width);
-  const width = own + blend * (westWidth({ id }, s, own) - own);
-  const east = crossSection(own),
-    west = crossSection(width);
-  // The paired paved shoulders and barrier must fit even at close approaches.
-  const gapM =
-    BARRIER_MEDIAN_GAP_M + blend * Math.max(0, metres(stretch.apart) + east.pavedLeftM + west.pavedLeftM - BARRIER_MEDIAN_GAP_M);
-  const centreM = east.pavedLeftM + west.pavedLeftM - gapM;
-  const structure = stretch.structure[Math.round(station)];
-  return {
-    width,
-    centreM,
-    gapM,
-    blend,
-    lift: metres(stretch.lift) * blend,
-    pavedInnerM: centreM - west.pavedLeftM,
-    pavedOuterM: centreM - west.pavedRightM,
-    vergeOuterM: centreM - west.vergeRightM,
-    structure: structure === 1 ? 'bridge' : structure === 2 ? 'tunnel' : 'road',
-  };
+export function westboundProfile(id: string, s: number, eastWidth?: number): WestProfile | undefined {
+  // Most of the highway has no road of its own on the other side: that answer costs nothing.
+  return readProfile(id, s, eastWidth, scratch.profile) ? { ...scratch.profile } : undefined;
 }
-
-type WestProfile = NonNullable<ReturnType<typeof westboundProfile>>;
 
 /** Convert the difference in geographic heights to this route's tilted frame. */
-export function westRise(route: WorldRoute, s: number, p: WestProfile) {
-  return p.lift + levelAcross(route, s) * p.centreM * p.blend;
+export function westRise(route: WorldRoute, s: number, p: Pick<WestProfile, 'lift' | 'centreM' | 'blend'>) {
+  return p.lift + levelAcross(route, s, route.headingAt(s)) * p.centreM * p.blend;
 }
 
-function centre(route: WorldRoute, s: number, p: WestProfile) {
-  const own = route.sample(s),
-    a = route.sample(s - 8),
-    b = route.sample(s + 8);
+/** Working values of the two functions below. They are asked for thousands of times a second by the oncoming traffic, and new objects each time were almost half of all the garbage of a drive. */
+const place = () => ({ x: 0, y: 0, z: 0, width: 0 });
+const scratch = { profile: blankProfile(), beside: blankProfile(), own: place(), before: place(), after: place(), here: place(), a: place(), b: place() };
+
+function centre(route: WorldRoute, s: number, p: WestProfile, out: { x: number; y: number; z: number }) {
+  const { own, before: a, after: b } = scratch;
+  route.placeAt(s, own);
+  route.placeAt(s - 8, a);
+  route.placeAt(s + 8, b);
   const h = Math.atan2(b.x - a.x, b.z - a.z);
-  return {
-    x: own.x + Math.cos(h) * p.centreM,
-    z: own.z - Math.sin(h) * p.centreM,
-    y: own.y + 0.04 - ROAD_SURFACE_RISE_M + westRise(route, s, p) - 0.02 * (p.pavedInnerM - p.centreM),
-  };
+  out.x = own.x + Math.cos(h) * p.centreM;
+  out.z = own.z - Math.sin(h) * p.centreM;
+  out.y = own.y + 0.04 - ROAD_SURFACE_RISE_M + westRise(route, s, p) - 0.02 * (p.pavedInnerM - p.centreM);
+  return out;
 }
 
 /** East-facing tangent, route height convention (before the surface rise).
  * Chainage remains the race station even where the arc lengths differ. */
 export function westboundAt(route: WorldRoute, s: number) {
-  const p = westboundProfile(route.id, s);
-  if (!p) return;
-  const here = centre(route, s, p);
-  const near = (d: number) => {
-    const other = westboundProfile(route.id, s + d);
-    return other ? centre(route, s + d, other) : here;
-  };
-  const a = near(-8),
-    b = near(8);
+  const { profile: p, beside } = scratch;
+  if (!readProfile(route.id, s, undefined, p)) return;
+  const here = centre(route, s, p, scratch.here);
+  const a = readProfile(route.id, s - 8, undefined, beside) ? centre(route, s - 8, beside, scratch.a) : here,
+    b = readProfile(route.id, s + 8, undefined, beside) ? centre(route, s + 8, beside, scratch.b) : here;
   const dx = b.x - a.x,
     dz = b.z - a.z;
-  return { ...p, ...here, heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.hypot(dx, dz) };
+  return { ...p, x: here.x, y: here.y, z: here.z, heading: Math.atan2(dx, dz), grade: (b.y - a.y) / Math.hypot(dx, dz) };
 }
 
 /** Direction-specific OSM limits in the caller's station frame. The shared

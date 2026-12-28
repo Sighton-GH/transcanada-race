@@ -11,13 +11,13 @@ import type {RenderTargetTexture} from '@babylonjs/core/Materials/Textures/rende
  * While a picture gets ready the engine asks for the list too. It then hears of everything, or a shader would be
  * built in the middle of a drive, when a mesh first comes into view.
  */
-export function leaveOut(picture:RenderTargetTexture,keep:(mesh:AbstractMesh,pass:number)=>boolean,begin?:()=>void):void{
+export function leaveOut(picture:RenderTargetTexture,keep:(mesh:AbstractMesh,pass:number)=>boolean):void{
  const ready=picture.isReadyForRendering.bind(picture);let whole=false;
  picture.isReadyForRendering=()=>{whole=true;try{return ready();}finally{whole=false;}};
  const lists:AbstractMesh[][]=[];
  picture.getCustomRenderList=(pass,all,count)=>{
   if(whole||!all)return null;
-  begin?.();const list=lists[pass]??=[];list.length=0;
+  const list=lists[pass]??=[];list.length=0;
   for(let i=0;i<count;i++){
    const mesh=all[i]!;if(!mesh.isEnabled()||!mesh.isVisible)continue;
    if(mesh.hasThinInstances||mesh.alwaysSelectAsActiveMesh||mesh.infiniteDistance){list.push(mesh);continue;}

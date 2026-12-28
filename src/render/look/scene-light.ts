@@ -1,4 +1,3 @@
-import {trials} from '../../trials/pack-1'
 /**
  * The light every surface shares: sun, sky, haze, lamps and tunnels, worked out the same way in every material.
  *
@@ -59,8 +58,7 @@ export const TUNNEL_LAMPS:Readonly<Record<TunnelLining,{readonly gapM:number;rea
 const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
-const CONTACT_IDS=['A','B','C','D','E','F']
-const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes',...(trials.light==='b'?CONTACT_IDS.flatMap(id=>['slCar'+id,'slAxis'+id]):[])] as const;
+const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
 function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
  d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;
 }
@@ -160,24 +158,6 @@ export class SceneLight {
  /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */
  upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny)this.texture.update(this.data);this.sentAny=this.lampCount+this.tunnelCount>0;}
  /** Counts the uploads: within one, a material needs the numbers only once. */stamp=0;private sentAny=true;
- // Three oriented footprints in render coordinates. The vertical gate avoids
- // projecting shade through a bridge onto the lower road.
- private readonly contacts=new Float32Array(CONTACT_IDS.length*8)
- private readonly nearest=new Float64Array(CONTACT_IDS.length)
- resetContacts(){
-  this.nearest.fill(Infinity);this.contacts.fill(0)
- }
- contact(x:number,y:number,z:number,heading:number,width:number,length:number,distance2:number){
-  if(!Number.isFinite(distance2)||distance2>4900||distance2>=this.nearest[CONTACT_IDS.length-1])return
-  let slot=CONTACT_IDS.length-1
-  while(slot>0&&this.nearest[slot-1]>distance2){
-   this.nearest[slot]=this.nearest[slot-1]
-   this.contacts.copyWithin(slot*8,(slot-1)*8,slot*8);slot--
-  }
-  this.nearest[slot]=distance2
-  write4(this.contacts,slot*8,x,y,z,1)
-  write4(this.contacts,slot*8+4,Math.sin(heading),Math.cos(heading),1/Math.max(.5,width*.62),1/Math.max(1,length*.56))
- }
  private readonly block=new Float32Array(UNIFORMS.length*4);private packed=-1;
  bind(u:UniformBuffer):void{
   // The plugin declares consecutive vec4s, with no padding between them in either API.
@@ -188,7 +168,6 @@ export class SceneLight {
    write4(d,0,s.x,s.y,s.z,this.wetness);writeLight(d,4,this.sun,this.lampCount);writeLight(d,8,this.sky,this.tunnelCount);
    writeLight(d,12,this.ground,this.edgePerM);writeLight(d,16,this.haze,this.hazePerM);writeLight(d,20,this.glare,this.fogPerM);
    write4(d,24,this.originX,this.originZ,this.seaY,this.timeS);write4(d,28,r[0],r[1],r[2],r[3]);write4(d,32,this.distances,this.cloudShade,this.cloudX,this.cloudZ);
-   if(trials.light==='b')d.set(this.contacts,36)
    this.packed=this.stamp;
   }
   if(u.useUbo)u.updateUniform(UNIFORMS[0],d,d.length);
@@ -337,17 +316,7 @@ class SceneLightPlugin extends MaterialPluginBase {
   const retro=/line|marking|chevron|arrow/.test(name)?'.35':/sign|delineator|reflector/.test(name)?'.13':'0.';
   const minimum=!pbr&&/minimum/.test(name),sign=!pbr&&/road-sign-faces/.test(name);
   const water=!pbr&&/water/.test(name),road=!pbr&&!water&&/asphalt/.test(name);
-  const contact=trials.light==='b'&&/asphalt|coastal-earth|shoulder|gravel/.test(name)
-  const footprint=contact?CONTACT_IDS.map(id=>`
-  if(slCar${id}.w>.5){
-   vec3 slDelta=slAt-slCar${id}.xyz;
-   vec4 slAxis=slAxis${id};
-   vec2 slOffset=vec2(dot(slDelta.xz,vec2(slAxis.y,-slAxis.x)),dot(slDelta.xz,slAxis.xy))*slAxis.zw;
-   float slCover=(1.-smoothstep(.32,1.18,dot(slOffset,slOffset)))*(1.-smoothstep(.12,1.1,abs(slDelta.y)));
-   slColour=slColour*(1.-.32*slCover);
-  }
-  `).join(''):''
-  const key=`${contact}/${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
+  const key=`${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
   if(known)return known;
   const write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
    .replaceAll(EYE,wgsl?'scene.vEyePosition.xyz':'vEyePosition.xyz').replaceAll('slPositionToken',wgsl?'fragmentInputs.vPositionW':'vPositionW');
@@ -399,7 +368,7 @@ finalClearCoatScaled=finalClearCoatScaled*(slSunIn*slGlint);
 #endif
 #endif
 `).replace('clearFO','reflectivityOut.colorReflectanceF0'),
-   CUSTOM_FRAGMENT_BEFORE_FOG:write(`\n{slColour=finalColor.xyz+slEmit;${footprint}${HAZE}finalColor=vec4(slColour,finalColor.w);}\n`)});
+   CUSTOM_FRAGMENT_BEFORE_FOG:write(`\n{slColour=finalColor.xyz+slEmit;${HAZE}finalColor=vec4(slColour,finalColor.w);}\n`)});
   // The plain material: thrown away and lit again.
   else Object.assign(code,{CUSTOM_FRAGMENT_BEFORE_FOG:write(`
 {
@@ -422,7 +391,6 @@ ${glow}
 #else
 slColour=slToLinear(color.xyz);
 #endif
-${footprint}
 ${HAZE}
 color=vec4(slColour,color.w);
 }

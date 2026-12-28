@@ -1,6 +1,5 @@
 import {roadAudio} from '../audio/surroundings';
 import {parkDamage} from "../vehicles/garage-damage";
-import {trials} from '../trials/pack-1'
 import {migrateCanyonSave,migrateCanyonReplay} from '../world/canyon-migration';
 import {roadDownload} from '../ui/road-download';
 import {Recorder} from '../diagnostics/recorder';
@@ -659,16 +658,14 @@ export class TransCanadaGame {
  private catchupSteps=0
  private catchupCpu=0
  private catchupDropped=0
- private recovering=false
  private advanceDrive(now:number,budget:number){
   const clock=this.clock,before=clock.totalSteps,dropped=clock.droppedMs
-  this.stepDeadline=now+(this.recovering?Math.min(3,budget):budget)
+  this.stepDeadline=now+budget
   const debt=clock.advance(now,this.stepDue)
-  if(this.recovering||clock.droppedMs>dropped||debt>=1){
+  if(clock.droppedMs>dropped||debt>=1){
    this.catchupCpu+=performance.now()-now;this.catchupSteps+=clock.totalSteps-before
    this.catchupDropped+=clock.droppedMs-dropped
   }
-  this.recovering=trials.recovery!=='now'&&debt>=1
  }
  private stepDeadline=0
  private readonly stepDue=()=>performance.now()>=this.stepDeadline
@@ -682,8 +679,7 @@ export class TransCanadaGame {
    // Step up to the present before drawing it: a timer alone runs out of phase with the display, so some frames had no new step to show.
    // The graphics device has taken no frame for a while: the car waits for the picture rather than driving unseen.
    if(this.presentationLive()&&performance.now()-this.lastDrawnMs>MAX_UNSEEN_MS)this.clock.hold(performance.now());
-   if(this.presentationLive()){const at=performance.now(),slice=trials.recovery==='a'||(trials.garbage!=='now'&&frameMs>75)?3:simulationSliceMs(frameMs);if(frameMs>75&&trials.recovery!=='now')this.recovering=true
-    this.advanceDrive(at,slice);this.simulationRate.sample(at,this.clock.totalSteps);}timed(WORK.step);
+   if(this.presentationLive()){const at=performance.now(),slice=simulationSliceMs(frameMs);this.advanceDrive(at,slice);this.simulationRate.sample(at,this.clock.totalSteps);}timed(WORK.step);
    if(trace){const end=performance.now();trace.clockMs+=end-measuredAt;measuredAt=end;}
    if(this.mode==='replay'&&this.replay){if(this.replayPlaying){this.replayTime=Math.min(this.replay.frames.at(-1)!.timeS,this.replayTime+dt);if(this.replayTime>=this.replay.frames.at(-1)!.timeS){this.replayPlaying=false;void this.audio.pause().catch(error=>console.warn('Audio pause failed',error));}}this.renderReplay(dt);}else{if(this.mode==='driving'){const view=this.crash.view(this.campaign.paused?0:dt);this.renderer.setCrash(view,this.crash.drainBursts());this.ui.crashBanner(view.message);}
     const live=this.presentationLive(),visual=live?this.drivePresentation.sample(now,this.clock.stepSeconds,this.vehicle):this.vehicle;this.renderer.setPresenter(live?this.drivePresentation:null);
@@ -693,7 +689,7 @@ export class TransCanadaGame {
    }measure('updateMs');timed(WORK.update);
    if(this.mode==='driving'&&!this.campaign.paused){const def=getVehicleDefinition(this.vehicle.definitionId),sound=vehicleSound(this.vehicle,this.drivenThrottle??this.input.sample(0).throttle),scene=this.audioScenes.live(this.campaign.elapsedS,this.audioListener(),this.physicalAgents.states,this.worldActors.scene);this.audio.update({speedMps:this.vehicle.speedMps,rpm:sound.rpm,redline:def.redlineRpm,throttle:sound.load,slip:sound.slip,nitro:sound.nitro,electric:def.propulsion==='electric',cylinders:def.cylinders,hybrid:def.propulsion==='hybrid',singleSpeed:def.gearRatios.length===1,crackle:def.turbocharged&&def.cylinders>=8,turbo:def.turbocharged?sound.turbo:0,gear:sound.gear,rain:rainOf(this.campaign),pursuit:this.campaign.pursuit.heat/100,cockpit:this.renderer.cameraMode==='cockpit',scrape:this.physics.scrape&&this.vehicle.elapsedS-this.physics.scrape.elapsedS<.1?this.physics.scrape:null,...roadAudio(this.route,this.campaign.progressM,this.vehicle.position,def,this.campaign,this.renderer.world.trainM,this.vehicle.wheels),timeS:this.campaign.elapsedS},scene);this.audioCaptions(scene);}
    measure('audioMs');timed(WORK.sound);this.pace.observe(frameMs);if(this.pace.due(now-this.lastRender,this.settings.targetFps)){const presentedFrameMs=this.lastRender?now-this.lastRender:null;if(this.renderer.render(presentedFrameMs??frameMs,this.pace.wantedFps(this.settings.targetFps),startedMs,this.mode==='driving'?{busy:this.processorBusy.take(startedMs),rate:this.simulationRate.recent}:null)!==false){this.lastRender=now;this.lastDrawnMs=performance.now();if(this.mode==='driving'&&!this.campaign.paused&&presentedFrameMs!==null){this.metrics.push(presentedFrameMs);if(this.metrics.length>7200)this.metrics.shift();}}if(this.levelChanged&&this.presentationLive()){const at=performance.now();this.clock.drop(at,0);this.lastPresentationRafMs=null;this.lastPresentationSeenMs=at;}this.levelChanged=false;}measure('drawMs');timed(WORK.draw);
-   if(this.mode==='driving'&&(trials.garbage!=='c'||now>=this.hudDue)){this.hudDue=now+1000/15;this.ui.hudUpdate(this.vehicle,this.campaign,this.performanceMode,now,this.direction.reverse,this.nitroDriver,this.repairing===this.vehicle,trials.low==='c'&&this.renderer.lowDetail);}
+   if(this.mode==='driving')this.ui.hudUpdate(this.vehicle,this.campaign,this.performanceMode,now,this.direction.reverse,this.nitroDriver,this.repairing===this.vehicle);
    this.ui.edgeWarning(this.mode==='driving'&&this.nearEdge?`Edge of the map. Turn back, or ${this.touch.active?'tap ↻':`press ${keyLabel(this.settings.bindings.reset)}`} to return to the road.`:null);
    this.countdown.present(this.mode==='driving'?this.campaign:null,this.ui,this.audio);
    measure('hudMs');timed(WORK.hud);
@@ -820,7 +816,7 @@ export class TransCanadaGame {
     const nowMs=performance.now();if(!this.presentationSeenFresh(nowMs,'timer-presentation-age'))return;
     if(nowMs-this.lastDrawnMs>MAX_UNSEEN_MS){this.clock.hold(nowMs);return;}
     // Leave the remaining elapsed time queued so a long catch-up cannot monopolize presentation.
-    this.advanceDrive(nowMs,trials.recovery==='a'||trials.garbage!=='now'?3:SIMULATION_SLICE_MS);
+    this.advanceDrive(nowMs,SIMULATION_SLICE_MS);
    }catch(error){this.fail(error);}
    finally{const finishedMs=performance.now();this.stopLog.did(WORK.step,callbackStarted,finishedMs);this.processorBusy.add(finishedMs-callbackStarted);if(this.diagnosticEnabled||this.logbook.active)this.pendingSimulationCpuMs+=finishedMs-callbackStarted;
     if(this.diagnosticEnabled){
@@ -904,7 +900,6 @@ export class TransCanadaGame {
  }
  private recoveryAvailable(){return this.checkpoint!==null&&this.checkpoint.campaign.runId===this.campaign.runId;}
  /** Real Highway 1 stops from tools/fuel when the route has a station file; otherwise the old fictional points. */
- private hudDue=0;
  private serviceChainages(){const stations=stationsForRoute(this.route.id);this.fuelStop=new FuelStop(stations,chainage=>this.route.twoWayAt(chainage));if(stations.length)return stations.map(s=>s.chainageM);
   // A later race stage without source-backed stations has no stops; the development fallback is for other routes.
   return [0,2000,4000,6000].filter(s=>s<this.route.length);}

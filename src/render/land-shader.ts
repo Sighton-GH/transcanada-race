@@ -1,4 +1,3 @@
-import {trials} from '../trials/pack-1'
 /**
  * The look of land away from the road, worked out for every pixel from what stands there: height
  * above the sea, slope, aspect, climate, season and, where the map says so, lake, glacier, town,
@@ -117,8 +116,6 @@ num under=1.-smoothstep(120.,190.,min(beside,away*1.4));tri litter=mix(vec3(.066
 tri grass=mix(u_landGrass.xyz,u_landDryGrass.xyz,clime.x*(1.-smoothstep(900.,1500.,sea)));
 num high=smoothstep(treeLine-250.,treeLine+150.,sea);
 num growth=.62+.34*clump.x+.22*crown.y+.24*fine.x;tri turf=mix(grass,u_landAlpine.xyz,high)*growth;hillGrain=.35+.64*growth;
-${trials.grass==='now'?'':'turf=turf*(.88+.23*crown.y+.08*fine.x);'}
-${trials.shadows==='b'||trials.shadows==='c'?'turf=turf*(1.-.24*trees*(.55+.45*crown.x));':''}
 turfTown
 tri sheer=abs(facing);num side=sheer.x/max(sheer.x+sheer.z,.001);num bedLift=sea+(broad.y-.5)*52.+(stand.y-.5)*7.;
 quad beds=mix(tex(vec2(at.x,bedLift)/512.),tex(vec2(at.y,bedLift+90.)/512.),side);quad grit=mix(tex(vec2(at.x,sea)/128.),tex(vec2(at.y,sea)/128.),side);

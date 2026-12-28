@@ -3,6 +3,7 @@ import {NullEngine} from '@babylonjs/core/Engines/nullEngine';
 import {Scene} from '@babylonjs/core/scene';
 import {Vector3} from '@babylonjs/core/Maths/math.vector';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
+import {Mesh as MeshClass} from '@babylonjs/core/Meshes/mesh';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
@@ -308,6 +309,34 @@ describe('G03/G15/G22 streamed surface render installer',()=>{
   for(const mesh of meshes)expect(mesh.isEnabled()).toBe(true);
   dispose();
   for(const mesh of meshes)expect(scene.meshes).not.toContain(mesh);
+  world.dispose();
+ });
+
+ it('lays a tile in steps, hidden until it is shown, with the same triangles as in one go, and takes all of it back when it is broken off',async()=>{
+  const {scene,world}=worldFixture(QUALITY.Minimum,'streamed'),before=scene.meshes.length;
+  for(const kind of ['road','terrain'] as const){
+   const {surface,uvs}=denseTileSurface(594);
+   let turns=0;
+   // Something else makes a mesh of its own between two steps: it is not the tile's.
+   const others:Mesh[]=[];
+   const staged=await world.stageParts(async()=>{if(++turns===1)others.push(new MeshClass('other',scene));},'steps',kind,surface,uvs);
+   expect(turns).toBeGreaterThan(1);
+   const meshes=installed(scene,'steps',kind);
+   expect(meshes.length).toBeGreaterThan(1);
+   for(const mesh of meshes)expect(mesh.isEnabled(false)).toBe(false);
+   expect(others[0]!.isEnabled(false)).toBe(true);
+   expect(meshTriangleKeys(meshes)).toEqual(triangleKeys(surface.positions,surface.indices));
+   staged.show();
+   for(const mesh of meshes)expect(mesh.isEnabled(false)).toBe(true);
+   staged.dispose();
+   expect(others[0]!.isDisposed()).toBe(false);others[0]!.dispose();
+   expect(scene.meshes).toHaveLength(before);
+   for(let at=1;at<=turns;at++){
+    let n=0;
+    await expect(world.stageParts(async()=>{if(++n===at)throw new Error('left the drive');},'steps',kind,surface,uvs)).rejects.toThrow('left the drive');
+    expect(scene.meshes).toHaveLength(before);
+   }
+  }
   world.dispose();
  });
 

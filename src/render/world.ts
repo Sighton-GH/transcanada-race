@@ -1,13 +1,8 @@
 import {damageFacade} from "./car-wall-contact";
-import {trials} from '../trials/pack-1'
 import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
-import {watchStaticMesh,invalidateBundles} from './grouped-bundles'
-import {identifyTile,refreshPassGroups} from './static-groups'
-import {adoptBuffers} from './upload-pool'
-import {bakeSky} from './openness'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Vector3,Matrix,Quaternion} from '@babylonjs/core/Maths/math.vector';
@@ -126,7 +121,7 @@ function seedRandom(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+10139
 export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile,surfaceMode:'legacy'|'streamed'='legacy'):WorldVisual {
  const casters=new SceneryCasters(),root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:BaseTexture[]=[],trees:Mesh[]=[];
  const {dispose:disposeStations,solids:stationSolids,places}=buildFuelStations(scene,route,stationsForRoute(route.id),root),solids:StaticSolid[]=[...stationSolids,...ferrySolids(route)];
- const candidates=new DrawCandidates(scene,root,places);
+ new DrawCandidates(scene,root,places);
  /** A box of a roadside object, from its centre and size in a frame turned to a heading. */
  const solidAt=(name:string,x:number,y:number,z:number,heading:number,w:number,h:number,d:number)=>solids.push({name,center:{x,y,z},halfExtents:{x:w/2,y:h/2,z:d/2},headingRad:heading});
  const asphaltSurface=scannedSurface(scene,'asphalt','clean_asphalt',3,profile.detail>1),groundSurface=scannedSurface(scene,'coastal-earth','forrest_ground_01',600,profile.detail>1),shoulderSurface=scannedSurface(scene,'gravel','gravel_ground_01',1,profile.detail>1);
@@ -193,17 +188,15 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    let released=false;
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
-    data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;const lit=trials.light!=='now'&&/^streamed-(terrain|road|shoulder|building|structure)/.test(name)&&!chunk.colors.length
-    const adopted=trials.upload==='a'&&adoptBuffers(chunk,mesh)
-    if(!adopted)data.colors=lit?bakeSky(chunk,trials.light==='b'):chunk.colors;
+    data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
     if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
-    if(!adopted)data.applyToMesh(mesh);if(chunk.land){
+    data.applyToMesh(mesh);if(chunk.land){
      // The CPU lookup retains integer section numbers. A quarter step on the GPU
      // marks real beds without another material, varying or draw-time uniform.
      const coords=beds.has(chunk.land)?chunk.land.slice():chunk.land;
      if(coords!==chunk.land)for(let i=2;i<coords.length;i+=3)coords[i]!+=.25;
      mesh.setVerticesData(LAND_ATTRIBUTE,coords,false,3);
-    }mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land&&!beds.has(chunk.land))waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land,beds.has(chunk.land));mesh.receiveShadows=true;mesh.useVertexColors=lit||!!chunk.skyBaked;return mesh;
+    }mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land&&!beds.has(chunk.land))waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land,beds.has(chunk.land));mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
    }catch(error){
     if(!reclaim){unbindScannedMesh(mesh);mesh.dispose(false,false);}
     throw error;
@@ -322,8 +315,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0)mesh.addLODLevel(detailRangeM,null);};
  trees.push(...forest.meshes);
  const signAtlas=new SignAtlas(scene);
- let groupsDirty=true,groupLook='',groupSun=false
- const setQuality=(next:QualityProfile)=>{groupsDirty=true;invalidateBundles(scene);candidates.setDetail(next.detail);forest.state.smooth=next.samples>1&&next.post>0;
+ const setQuality=(next:QualityProfile)=>{forest.state.smooth=next.samples>1&&next.post>0;
   signAtlas.setShare(next.shadows===0?SIGN_PAGE_SHARE_MINIMUM:1);
   treeBudget=next.trees;forest.setDetail(next.detail);surfaceArt.detail=next.detail;if(streamTrees&&grownTrees!==next.detail>1){grownTrees=next.detail>1;refreshTileTrees();}else selectTrees(treeFocus);farLand=next.farView>0&&next.farTerrainStep>0;hillside?.forest.setShare(hillForestShare(next));for(const mesh of wideHills)if(mesh.isEnabled(false)===farLand)mesh.setEnabled(!farLand);minimumSurfaceActive=next.detail<2;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
@@ -404,7 +396,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  const streamedInstallations=new Map<string,{meshes:Mesh[];dispose:()=>void}>();
  // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
  const still=new Set<Mesh>();
- const originMoved=()=>{groupsDirty=true;snow.setRoot(root.position);hillside?.setRoot(root.position);root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
+ const originMoved=()=>{snow.setRoot(root.position);hillside?.setRoot(root.position);root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
  function* installSteps(staged:Mesh[]|null,id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings){
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
@@ -551,11 +543,15 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    if(kind==='building'&&surface.facades?.length)reclaim.push(lights.addBuildings(id,surface.facades,anchor??{x:0,y:0,z:0}));
    if(CASTING_KINDS.has(kind))for(const mesh of installed)if(!facadeDetails.has(mesh)){casters.add(mesh,kind==='barrier'||kind==='structure'?2:3);reclaim.push(()=>casters.remove(mesh));}
    for(const mesh of installed){
-    // Partition installation already selected the baked vertex colours.
+    mesh.useVertexColors=false;
     if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
     const ranged=kind==='building'?null:rangedKind(kind);if(ranged){ranges.add(mesh,ranged);reclaim.push(()=>ranges.delete(mesh));}
    }
-   if(hills.length)reclaim.push(hillside!.add(hills,surface.interval!,id,mesh=>!surface.land&&!wideHills.has(mesh)));
+   if(hills.length){
+    if(staged)yield* pause()
+    reclaim.push(yield* hillside!.add(hills,surface.interval!,id,mesh=>!surface.land&&!wideHills.has(mesh)))
+    if(staged)first=scene.meshes.length
+   }
   }catch(error){
    for(const release of reclaim.splice(0))release();
    throw error;
@@ -564,14 +560,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const fixed=last.filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&mesh.parent===root);
   if(staged)for(const mesh of staged)if(mesh.parent===root)fixed.push(mesh)
   if(staged)for(const mesh of last)if(mesh instanceof Mesh&&mesh.isEnabled(false)){mesh.setEnabled(false);staged.push(mesh)}
-  for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);if(trials.record!=='now'){identifyTile(mesh,id)
-    if(/^(road|terrain|shoulder|structure|building|barrier|rail)$/.test(kind))watchStaticMesh(mesh,id)
-   }}
-  groupsDirty=true
+  for(const mesh of fixed){mesh.freezeWorldMatrix();still.add(mesh);}
   let disposed=false;
   const dispose=()=>{
    if(disposed)return;disposed=true;streamedInstallations.delete(key);
-   groupsDirty=true;invalidateBundles(scene);for(const mesh of fixed)still.delete(mesh);
+   for(const mesh of fixed)still.delete(mesh);
    if(kind==='road')for(const mesh of installed)removeMeshIdentity(roadMeshes,mesh);
    for(const release of reclaim.splice(0))release();
   };
@@ -617,10 +610,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
   snowLook=look;
  };
- return {get trainM(){return trains?.nearestMovingM;},rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageParts,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{
-   if(groupLook!==look||groupSun!==(sunY>0)){groupsDirty=true;invalidateBundles(scene);groupLook=look;groupSun=sunY>0}
-   buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
-   if(groupsDirty){refreshPassGroups(still);groupsDirty=false}
+ return {get trainM(){return trains?.nearestMovingM;},rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageParts,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
   signAtlas.flush(warming?Infinity:2);
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z},snow.amount);if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);

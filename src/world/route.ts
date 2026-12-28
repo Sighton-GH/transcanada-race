@@ -76,6 +76,8 @@ export interface WorldManifest {
   knownLimitations: string[];
 }
 export interface RouteProjection { chainage: number; lateral: number; distance: number; sample: RouteSample }
+/** The value `t` of the way from one number of a table to another. Not a function made inside `sample`: that made a new object for each number it gave, thousands of times a frame. */
+const mixed = (n: Float64Array, a: number, b: number, t: number) => n[a]! + (n[b]! - n[a]!) * t;
 /** Road segments per block that an unhinted projection rules in or out together. */
 const PROJECT_BLOCK = 64;
 export const MAX_WORLD_PACKAGE_BYTES = 25 * 1024 * 1024;
@@ -357,8 +359,8 @@ export class WorldRoute {
     if (this.given) return this.between(this.given[low]!, this.given[low + 1]!, s);
     // The same sums as `between`, without an object for each end: this is asked thousands of times a frame.
     const { stations } = this, n = stations.numbers, a = low * STATION, b = a + STATION, t = (s - n[a + STATION_CHAINAGE]!) / (n[b + STATION_CHAINAGE]! - n[a + STATION_CHAINAGE]!);
-    const at = (k: number) => n[a + k]! + (n[b + k]! - n[a + k]!) * t, dx = n[b + STATION_X]! - n[a + STATION_X]!, dz = n[b + STATION_Z]! - n[a + STATION_Z]!;
-    return { x: at(STATION_X), y: at(STATION_Y), z: at(STATION_Z), lat: at(STATION_LAT), lon: at(STATION_LON), height: at(STATION_HEIGHT), chainage: s, width: at(STATION_WIDTH), sourceId: stations.sourceId(low), structure: this.structureAt(stations.structure(low), s), heading: Math.atan2(dx, dz), grade: (n[b + STATION_Y]! - n[a + STATION_Y]!) / Math.max(0.001, Math.hypot(dx, dz)) };
+    const dx = n[b + STATION_X]! - n[a + STATION_X]!, dz = n[b + STATION_Z]! - n[a + STATION_Z]!;
+    return { x: mixed(n, a + STATION_X, b + STATION_X, t), y: mixed(n, a + STATION_Y, b + STATION_Y, t), z: mixed(n, a + STATION_Z, b + STATION_Z, t), lat: mixed(n, a + STATION_LAT, b + STATION_LAT, t), lon: mixed(n, a + STATION_LON, b + STATION_LON, t), height: mixed(n, a + STATION_HEIGHT, b + STATION_HEIGHT, t), chainage: s, width: mixed(n, a + STATION_WIDTH, b + STATION_WIDTH, t), sourceId: stations.sourceId(low), structure: this.structureAt(stations.structure(low), s), heading: Math.atan2(dx, dz), grade: (n[b + STATION_Y]! - n[a + STATION_Y]!) / Math.max(0.001, Math.hypot(dx, dz)) };
   }
   private structureAt(own: RouteCoordinate['structure'], s: number): NonNullable<RouteCoordinate['structure']> {
     if (own !== 'tunnel') { const spans = this.addedBridges; for (let i = 0; i < spans.length; i++) if (s <= spans[i]![1] && s >= spans[i]![0]) return 'bridge'; }
@@ -373,8 +375,15 @@ export class WorldRoute {
     if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
     if (this.given) { const at = this.sample(chainage); out.x = at.x; out.y = at.y; out.z = at.z; out.width = at.width; return; }
     const s = Math.max(this.stationAt(0), Math.min(chainage, this.length)), n = this.stations.numbers, a = this.stationBefore(s) * STATION, b = a + STATION;
-    const t = (s - n[a + STATION_CHAINAGE]!) / (n[b + STATION_CHAINAGE]! - n[a + STATION_CHAINAGE]!), at = (k: number) => n[a + k]! + (n[b + k]! - n[a + k]!) * t;
-    out.x = at(STATION_X); out.y = at(STATION_Y); out.z = at(STATION_Z); out.width = at(STATION_WIDTH);
+    const t = (s - n[a + STATION_CHAINAGE]!) / (n[b + STATION_CHAINAGE]! - n[a + STATION_CHAINAGE]!);
+    out.x = mixed(n, a + STATION_X, b + STATION_X, t); out.y = mixed(n, a + STATION_Y, b + STATION_Y, t); out.z = mixed(n, a + STATION_Z, b + STATION_Z, t); out.width = mixed(n, a + STATION_WIDTH, b + STATION_WIDTH, t);
+  }
+  /** The direction at a chainage, exactly as `sample` has it. */
+  headingAt(chainage: number): number {
+    if (!Number.isFinite(chainage)) throw new Error('Invalid route chainage');
+    if (this.given) return this.sample(chainage).heading;
+    const n = this.stations.numbers, a = this.stationBefore(Math.max(this.stationAt(0), Math.min(chainage, this.length))) * STATION, b = a + STATION;
+    return Math.atan2(n[b + STATION_X]! - n[a + STATION_X]!, n[b + STATION_Z]! - n[a + STATION_Z]!);
   }
   private blockBounds: Float64Array | null = null;
   /** In order, the blocks of PROJECT_BLOCK segments that can hold the road's nearest point to x, z. */

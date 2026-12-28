@@ -59,16 +59,22 @@ html.touch .hud .touch-controls{display:block;position:absolute;inset:0;pointer-
 .touch-gears small{display:block;font-size:calc(10px*var(--text-scale,1));letter-spacing:.08em}
 
 /* Watch mode: the autopilot has the pedals, so fingers are free to orbit and pinch the camera. */
-.touch-take-control{display:none;position:absolute;right:var(--edge-r);bottom:var(--edge-b);min-height:52px;padding:0 24px;border-radius:14px;background:var(--accent);font-size:calc(15px*var(--text-scale,1))}
+.touch-take-control{display:none;position:absolute;right:var(--edge-r);bottom:var(--edge-b);width:min(160px*var(--text-scale,1),2*var(--pedal-w) + var(--gap));height:52px;padding:0 10px;border-radius:14px;background:var(--accent);font-size:calc(15px*var(--text-scale,1))}
 .touch-controls .touch-take-control{color:var(--on-accent)}
 html.touch .hud.watching .touch-take-control{display:block}
 html.touch .hud.watching :is(.touch-steer,.touch-pedals,.touch-arrows,.touch-gears){display:none}
 html.touch .hud .hud-help,html.touch .hud .hud-top,html.touch .hud .hud-bottom{display:contents}
-html.touch .hud .watch-banner{position:absolute;left:var(--edge-l);bottom:var(--edge-b);max-width:var(--pad-w);justify-content:flex-start;padding:6px 14px;font-size:calc(13px*var(--text-scale,1));border-radius:12px}
+html.touch .hud .watch-banner{position:absolute;left:var(--edge-l);bottom:var(--edge-b);width:var(--pad-w);display:block;text-align:center;padding:6px 8px;font-size:calc(13px*var(--text-scale,1));border-radius:12px}
 html.touch .watch-banner strong{font-size:calc(13px*var(--text-scale,1))}
 html.touch .watch-banner span,html.touch .photo-tools span{display:none}
 html.touch .watch-speed button{min-width:44px;min-height:44px;touch-action:manipulation}
 html.touch .watch-banner::after{content:'Drag to look around · Pinch to zoom · Two fingers to move';color:#d5dadb}
+/* Fingers set the autopilot's speed here; the words about the camera leave them the room on a phone. */
+html.touch .watch-speed{justify-content:center;pointer-events:auto}
+html.touch .watch-speed output{min-width:0;width:calc(84px*var(--text-scale,1));white-space:nowrap}
+@media (max-height:599px) and (min-aspect-ratio:1/1),(max-width:699px) and (max-aspect-ratio:1/1){
+  html.touch .watch-banner::after{content:none}
+}
 html.touch .photo-tools>div::after{content:'Drag to orbit · Pinch to zoom · Your drive is paused';font-size:calc(13px*var(--text-scale,1));color:var(--muted)}
 html.touch .photo-tools{left:var(--edge-l);right:var(--edge-r);bottom:var(--edge-b);transform:none;width:auto;flex-wrap:wrap;gap:10px 16px;padding:12px 16px}
 html.touch .photo-tools>button{min-height:44px;font-size:calc(14px*var(--text-scale,1));padding:0 14px}
@@ -102,31 +108,30 @@ html.touch .hud .race-position time{font-size:calc(14px*var(--text-scale,1));mar
 html.touch .hud .systems{font-size:calc(12.5px*var(--text-scale,1));gap:4px}
 html.touch .hud .systems>div{padding:2px 8px}
 html.touch .hud .telemetry{left:calc(var(--edge-l) + var(--pad-w) + 10px);right:calc(var(--edge-r) + 2*var(--pedal-w) + var(--gap) + 10px);bottom:var(--edge-b);width:auto;max-width:300px;margin:0 auto;padding:4px 11px 8px}
-html.touch .hud .telemetry-head{display:none}
-html.touch .hud .gear{padding-bottom:3px}
+/* The money stands at the end of the speed's line, over its unit; under them the engine, then fuel, nitro, the car and its parts, each with its number. */
+html.touch .hud .telemetry-head{position:absolute;top:5px;right:11px;font-size:calc(17px*var(--text-scale,1));line-height:1.1;font-variant-numeric:tabular-nums}
+html.touch .hud .vehicle-name{display:none}
+html.touch .hud .money-gauge b{color:#b9f5cf}
+html.touch .hud .gear{margin:0;padding-bottom:3px;min-width:calc(16px*var(--text-scale,1))}
 html.touch .hud .gear small{display:none}
 html.touch .hud .gear b{font-size:calc(23px*var(--text-scale,1))}
-html.touch .hud .speed{font-size:calc(38px*var(--text-scale,1))}
+html.touch .hud .speed{min-width:0;font-size:calc(38px*var(--text-scale,1))}
 html.touch .hud .speed-unit{font-size:calc(13px*var(--text-scale,1));padding-bottom:4px}
 html.touch .hud .rpm-track{height:5px;margin:3px 0 6px}
-html.touch .hud .speed-row{margin-top:0}
-/* Four short columns: fingers have the sides of the screen, so the dials get its narrow middle. */
-html.touch .hud .resources{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
-html.touch .hud .resources label{height:21px;padding:0;font-size:calc(12px*var(--text-scale,1));line-height:14px}
-html.touch .hud .resources label>span{position:static;display:block;width:auto;font-size:inherit}
-html.touch .hud .resources i{top:0;height:5px;margin-top:2px}
-html.touch .hud .resources b{display:none}
-html.touch .hud .speed-controls{font-size:calc(12.5px*var(--text-scale,1));gap:9px;white-space:nowrap}
-/* On a phone the limiter and cruise show while their buttons are open; the car needs the room otherwise. */
-@media (max-height:599px) and (min-aspect-ratio:1/1),(max-width:699px) and (max-aspect-ratio:1/1){
-  html.touch .hud .speed-controls{display:none}
-  html.touch .hud:has(#touch-more:not([hidden])) .speed-controls:has(:not([hidden])){display:flex;position:absolute;left:0;bottom:calc(100% + 6px);margin:0;padding:5px 9px;border-radius:8px;background:#0f1214e6}
-}
+html.touch .hud .speed-row{margin-top:0;justify-content:flex-start;white-space:nowrap}
+html.touch .hud .speed-row>*{flex:none}
+/* Two by two: the name, its number at the end of the line and the bar under both. */
+html.touch .hud .resources{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+html.touch .hud .resources label{height:calc(6px + 14px*var(--text-scale,1));padding:0;font-size:calc(12px*var(--text-scale,1));line-height:calc(14px*var(--text-scale,1))}
+html.touch .hud .resources :is(label>span,b){width:100%;font-size:inherit}
+html.touch .hud .resources b{font-variant-numeric:tabular-nums}
+html.touch .hud .resources i{top:calc(15px*var(--text-scale,1));height:4px}
+/* The limiter, cruise and performance show while they are on. */
+html.touch .hud .speed-controls{flex-wrap:wrap;margin-top:4px;font-size:calc(12px*var(--text-scale,1));line-height:1.2;gap:2px 10px;white-space:nowrap}
 @media (max-height:599px) and (min-aspect-ratio:1/1){
   html.touch .replay-overlay .dialog{max-height:72dvh}
   html.touch .replay-overlay :is(.dialog-footer .footer-note,.dialog-header){display:none}
 }
-html.touch .hud #hud-mode{display:none}
 /* The town's sign goes over the name of the place the car is at, which says the same a moment later. */
 html.touch .place-sign{top:var(--edge-t);left:calc(var(--edge-l) + 114px);transform:none;animation:none;min-width:130px;padding:2px 14px 4px;outline-width:2px}
 html.touch .place-sign.leaving{opacity:0;transition:opacity .5s}
@@ -139,6 +144,12 @@ html.touch .crash-banner{max-width:min(420px,80vw);padding:12px 18px;font-size:c
 html.touch .dialog{padding-left:env(safe-area-inset-left);padding-bottom:env(safe-area-inset-bottom)}
 html.touch :is(.row,.bindings-grid label){min-height:52px}
 html.touch .segments button{min-height:44px}
+
+/* Large text grows the instruments only a little where a phone has no room for more: their numbers would run together. */
+@media (max-width:700px){html.touch{--dials-scale:min(var(--text-scale,1),1.08)}html.touch .hud .telemetry{--text-scale:var(--dials-scale)}}
+/* The smallest phones on their side: a shorter steering pad leaves the instruments their numbers. */
+@media (max-width:620px) and (min-aspect-ratio:1/1){html.touch{--pad-w:29vw}}
+@media (max-width:700px) and (min-aspect-ratio:1/1){html.touch .hud .speed{font-size:calc(33px*var(--text-scale,1))}html.touch .hud .telemetry-head{font-size:calc(15px*var(--text-scale,1))}}
 
 /* Tablets have room for larger instruments and larger pedals. */
 @media (min-width:760px) and (min-height:600px){
@@ -156,25 +167,27 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .speed{font-size:calc(50px*var(--text-scale,1))}
   html.touch .hud .telemetry{max-width:390px;padding:8px 16px 13px}
   html.touch .hud .rpm-track{height:7px;margin:6px 0 10px}
-  html.touch .hud .resources{gap:16px}
-  html.touch .hud .resources label{height:28px;font-size:calc(15px*var(--text-scale,1));line-height:18px}
-  html.touch .hud .resources i{height:6px;margin-top:4px}
+  html.touch .hud .resources{gap:7px 20px}
+  html.touch .hud .resources label{height:calc(9px + 17px*var(--text-scale,1));font-size:calc(15px*var(--text-scale,1));line-height:calc(17px*var(--text-scale,1))}
+  html.touch .hud .resources i{top:calc(19px*var(--text-scale,1));height:6px}
+  html.touch .hud .telemetry-head{top:11px;right:16px;font-size:calc(21px*var(--text-scale,1))}
+  html.touch .hud .speed-controls{margin-top:8px;font-size:calc(14px*var(--text-scale,1))}
   .touch-top button{width:52px;height:52px}.touch-sheet{top:calc(var(--edge-t) + 62px)}
 }
 
 /* Held upright: hands at the bottom, the speed above them, the road in between. */
 @media (max-aspect-ratio:1/1){
   html.touch .touch-arrows>div{width:calc((100vw - var(--edge-l) - var(--edge-r) - 2*var(--pedal-w) - 2*var(--gap) - 14px)/2);max-width:120px}
-  html.touch .hud .watch-banner{left:12px;right:12px;margin:0 auto;bottom:calc(var(--edge-b) + 66px);max-width:420px}
+  html.touch .hud .watch-banner{bottom:calc(var(--edge-b) + 66px);width:min(420px,100vw - var(--edge-l) - var(--edge-r))}
   html.touch .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 32px)}
 }
-/* A phone upright: the speed sits on top of the steering pad, beside the nitro, and the car stays in view. */
+/* A phone upright: the instruments are one low strip across the screen, on top of the controls: the speed over the money, the gauges beside them. */
 @media (max-aspect-ratio:1/1) and (max-width:699px){
   html.touch{--pad-w:calc(100vw - var(--edge-l) - var(--edge-r) - 2*var(--pedal-w) - var(--gap) - 14px)}
   /* One grid under the buttons, so that nothing lies over anything however many lines there are: the place and the race
      beside the map, then warnings, messages and the story, each on a row of its own below it. It ends above the dials
      and the pedals: when there is more than fits, the story is what gives way, and its words scroll. */
-  html.touch .hud .hud-top{position:absolute;top:calc(var(--edge-t) + 54px);left:var(--edge-l);right:var(--edge-r);display:grid;grid-template:auto auto auto auto minmax(0,1fr)/104px minmax(0,1fr) auto;gap:5px 8px;align-items:start;max-height:calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - 160px - 40px*var(--text-scale,1))}
+  html.touch .hud .hud-top{position:absolute;top:calc(var(--edge-t) + 54px);left:var(--edge-l);right:var(--edge-r);display:grid;grid-template:auto auto auto auto minmax(0,1fr)/104px minmax(0,1fr) auto;gap:5px 8px;align-items:start;max-height:calc(100dvh - var(--edge-t) - var(--edge-b) - var(--pedal-h) - 138px - 82px*var(--text-scale,1))}
   html.touch .hud .hud-top::before{content:'';grid-column:1;grid-row:1/3;height:calc(88px + 29px*var(--text-scale,1))}
   html.touch .hud :is(.hud-left,.hud-right){display:contents}
   html.touch .hud .place-card{grid-column:2;grid-row:1}
@@ -183,12 +196,16 @@ html.touch .segments button{min-height:44px}
   html.touch .hud #hud-notices{grid-column:1/-1;grid-row:3}
   html.touch .hud .sound-caption{grid-column:1/-1;grid-row:4;justify-self:start}
   html.touch .hud .story{grid-column:1/-1;grid-row:5;max-height:100%;overflow-y:auto;pointer-events:auto;touch-action:pan-y}
-  html.touch .hud .resources{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px}
   html.touch .place-sign{top:calc(var(--edge-t) + 54px)}
-  html.touch .hud .telemetry{left:var(--edge-l);right:auto;width:var(--pad-w);max-width:none;bottom:calc(var(--edge-b) + var(--pedal-h) + 34px)}
-  html.touch .hud .speed{font-size:calc(34px*var(--text-scale,1))}
-  html.touch .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 132px)}
+  html.touch .hud .telemetry{--speed-w:calc(118px*var(--text-scale,1));left:var(--edge-l);right:var(--edge-r);max-width:none;min-height:calc(62px*var(--text-scale,1));bottom:calc(var(--edge-b) + var(--pedal-h) + var(--gap) + var(--aux-h) + 8px);padding:4px 11px 7px calc(var(--speed-w) + 24px)}
+  html.touch .hud .speed-row{position:absolute;left:11px;top:4px;gap:calc(6px*var(--text-scale,1))}
+  html.touch .hud .telemetry-head{top:auto;right:auto;left:11px;bottom:6px;font-size:calc(16px*var(--text-scale,1))}
+  html.touch .hud .speed{font-size:calc(31px*var(--text-scale,1))}
+  html.touch .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 28px)}
+  html.touch .touch-gears button{height:44px}
 }
+/* The autopilot's own line stands between the instruments and the button that takes over. */
+@media (max-aspect-ratio:1/1){html.touch .hud.watching .telemetry{bottom:calc(var(--edge-b) + 72px + 86px*var(--text-scale,1))}}
 /* Small phones upright. */
 @media (max-width:380px){html.touch{--pedal-w:76px}}
 /* The smallest: the race goes under the place, on one line, and the buttons stay clear of the map. */
@@ -203,60 +220,6 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .story{grid-row:6}
 }
 
-/* Keep control pointers on their buttons. Only the uncovered canvas receives look gestures. */
-html.touch:has(.hud[data-phone]:not([data-phone=now]):not([hidden])) canvas:not(.minimap){touch-action:none}
-html.touch .hud[data-phone]:not([data-phone=now]){
- .telemetry-head{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:0;font-size:12px}
- .vehicle-name{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
- .money-gauge{flex:none;color:#b2ffcd;font-variant-numeric:tabular-nums}
- .resources{gap:4px;grid-template-columns:repeat(2,minmax(0,1fr))}
- .resources label{height:auto;display:grid;grid-template-columns:1fr auto;font-size:11px;line-height:15px}
- .resources b{display:block;position:static;width:auto;font-size:11px;font-variant-numeric:tabular-nums}
- .resources i{grid-column:1/-1;width:100%;margin:1px 0 0}
- .speed-controls:has(>span:not([hidden])){display:flex;flex-wrap:wrap;gap:2px 6px;margin:4px 0 0;font-size:11px}
- #hud-mode:not([hidden]){display:inline}
- .watch-banner:not([hidden]){display:flex;flex-direction:column;gap:2px;padding:4px;max-width:min(210px,42vw);flex-wrap:nowrap}
- .watch-speed{display:flex;justify-content:center;align-items:center;gap:2px;pointer-events:auto;font-size:12px}
- .watch-speed output{min-width:0;width:6em}
- .watch-banner::after{content:none}
-}
-html.touch .hud[data-phone=a] .telemetry-head{
- position:fixed;top:calc(var(--edge-t) + 64px);left:50%;transform:translateX(-50%);
- width:min(260px,70vw);padding:4px 10px;background:#10171deb;border-radius:8px
-}
-@media (orientation:portrait){
- html.touch .hud[data-phone]:not([data-phone=now]) .telemetry{width:min(232px,calc(100vw - var(--edge-l) - var(--edge-r)));bottom:calc(var(--edge-b) + var(--pedal-h) + 30px)}
- html.touch .hud[data-phone]:not([data-phone=now]) .manual-gears .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 206px)}
- html.touch .hud.watching[data-phone]:not([data-phone=now]) .watch-banner{bottom:calc(var(--edge-b) + 58px);max-width:96vw}
-}
-@media (orientation:landscape) and (max-width:670px){
- html.touch .hud[data-phone]:not([data-phone=now]) .telemetry{left:50%;right:auto;transform:translateX(-50%);bottom:calc(var(--edge-b) + var(--pedal-h) + 5px);width:210px;padding:4px 8px}
-}
-html.touch .hud[data-phone=b] .resources{
- label{height:22px;align-items:center;background:#14252e;isolation:isolate;border-radius:4px;padding:0 3px}
- i{position:absolute;inset:0;height:100%;opacity:.52;margin:0;z-index:-1}
- b, label>span{text-shadow:0 1px 3px #000}
-}
-.gauge-toggle{display:none}
-html.touch .hud[data-phone=c] .gauge-toggle{display:flex;float:right;align-items:center;gap:4px;min-height:44px;pointer-events:auto;touch-action:manipulation;font-size:12px}
-html.touch .hud[data-phone=c] .telemetry:not(:has(.gauge-toggle input:checked)) .resources{display:none}
-@media (orientation:portrait){
- html.touch .hud.watching[data-phone]:not([data-phone=now]) .telemetry{bottom:calc(var(--edge-b) + 150px)}
-}
-@media (orientation:landscape) and (max-width:740px){
- html.touch .hud[data-phone]:not([data-phone=now]) .resources{gap:3px}
- html.touch .hud[data-phone]:not([data-phone=now]) .resources label{grid-template-columns:auto;line-height:12px}
- html.touch .hud[data-phone]:not([data-phone=now]) .resources b{text-align:left}
- html.touch .hud[data-phone=b] .resources label{height:26px}
-}
-#touch-wallet{grid-column:1/-1;white-space:pre-line;font-size:13px;line-height:1.45;color:#fff;overflow-wrap:anywhere}
-html.touch .hud[data-phone]:not([data-phone=now]) .touch-sheet button{min-width:44px;min-height:44px;font-size:max(11px,.8rem)}
-html.touch .touch-top [data-hold=stop]{background:#802e24e6;font-size:12px;touch-action:none}
-html.touch .touch-top [data-hold=stop].held{background:#c54132}
-html.touch .hud.watching [data-hold=stop]{display:none}
-html.touch .hud[data-phone]:not([data-phone=now]) .touch-gears small{font-size:calc(11px*var(--text-scale,1))}
+/* What the drive has earned and cost, on top of the More sheet. */
+#touch-wallet{grid-column:1/-1;margin:0;white-space:pre-line;font-size:calc(13px*var(--text-scale,1));line-height:1.45;color:#fff;overflow-wrap:anywhere}
 html.touch select[data-touch-binding]{min-height:44px;min-width:64px}
-@media(max-width:440px){
- html.touch .hud[data-phone]:not([data-phone=now]) .touch-top{gap:4px}
- html.touch .hud[data-phone]:not([data-phone=now]) .touch-top button{width:44px}
-}

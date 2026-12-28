@@ -1,5 +1,3 @@
-import {trials} from '../trials/pack-1'
-import {artTexture} from './packed-texture'
 import {Color3} from '@babylonjs/core/Maths/math.color';
 import {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
@@ -25,7 +23,7 @@ export interface ScannedSurface {
 export function scannedSurface(scene:Scene,name:string,id:keyof typeof MATERIAL_ASSETS,metresPerUv:number,rich=true):ScannedSurface {
  const asset=MATERIAL_ASSETS[id],material=new PBRMaterial(name,scene),textures:Texture[]=[];let anisotropic=8,bumps=true,normal:Texture|null=null,arm:Texture|null=null,disposed=false;
  const map=(kind:'diffuse'|'normal'|'arm',ready?:(t:Texture)=>void)=>{
-  const t:Texture=artTexture(asset[kind],scene,true,ready?()=>{if(!disposed)ready(t);}:null);
+  const t:Texture=new Texture(asset[kind],scene,false,true,Texture.TRILINEAR_SAMPLINGMODE,ready?()=>{if(!disposed)ready(t);}:null);
   t.name=`${name}-${kind}`;t.gammaSpace=kind==='diffuse';t.wrapU=Texture.WRAP_ADDRESSMODE;t.wrapV=Texture.WRAP_ADDRESSMODE;
   t.uScale=metresPerUv/asset.widthMetres;t.vScale=t.uScale;t.anisotropicFilteringLevel=anisotropic;textures.push(t);return t;
  };
@@ -38,7 +36,6 @@ export function scannedSurface(scene:Scene,name:string,id:keyof typeof MATERIAL_
  minimumMaterial.diffuseTexture=material.albedoTexture;minimumMaterial.diffuseColor=material.albedoColor;
  minimumMaterial.specularColor=Color3.Black();minimumMaterial.specularPower=48;minimumMaterial.disableLighting=false;lightPlainly(minimumMaterial,false,id==='forrest_ground_01'?.7:1);
  return {material,minimumMaterial,textures,setDetail:(normalMaps,anisotropy,full=true)=>{
-  if(trials.textures==='a'&&anisotropy>=4&&anisotropy<=8)anisotropy=Math.min(12,scene.getEngine().getCaps().maxAnisotropy)
   bumps=normalMaps;anisotropic=anisotropy;
   // Laid on once they are here: a material waiting for a picture is not drawn at all.
   if(full&&!arm){normal=map('normal',t=>{if(bumps)material.bumpTexture=t;});arm=map('arm',t=>{material.metallicTexture=t;});}

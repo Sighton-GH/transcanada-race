@@ -15,6 +15,13 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## Speed and picture trials, 28 December 2026 (G02, G12, G15)
+
+- `?try=sharp:a` (WebGPU, desktop) waits for a comparison on a real graphics card: speed, and trails behind what moves.
+- Auto dropping a level during a drive still builds one to five shaders late (blended wires, road scenes, bridge concrete, barrier).
+- On screens 320 px wide the place card touches the race position, and with text at 130% a few cards touch at 320, 360 and 568 px.
+- The phone layout was checked in a layout tool, not on a phone.
+
 ## Speed checkpoint, 27 December 2026
 
 At `0a34e22`, the Extreme km 60 drive with `cam=5 check=1` reported missing grass 20 m ahead. The checker uses six columns per row and the existing verge layout has ten. Verify the row indexing using the production constants, retain all checks and test the median and both shoulders at speed. Two shader modules and one pipeline also appeared during the drive. Trace the reported `forest-close` draw in the side mirror and cover the missing layout in the pre-drive rehearsal. Then repeat the drive check. Terrain staging, markings, vegetation and some other work still exceed 4 ms on the test host.

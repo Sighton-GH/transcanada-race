@@ -1,4 +1,3 @@
-import {casterCoverage} from '../canopy'
 import {treeBounds,withinReach,type TreeBounds} from './tree-bounds';
 /**
  * Every tree of the world: the planted ones (chosen by the tree budget) and the drawn-only forest behind them.
@@ -26,7 +25,6 @@ import type {SceneryLook} from '../scenery-look';
 import {snowLineM} from '../../world/snow-line';
 import {drawnSpecies,forestMix,formOf,FOREST_SPECIES,habitOf,type ForestMix,type ForestSpecies} from '../../world/forest-mix';
 import type {TreeSpecies} from '../../world/vegetation-spec';
-import {artTexture} from '../packed-texture'
 import {trials} from '../../trials/pack-1'
 import {TREE_FILES,TREE_SHEET,TREE_TABLE} from '../generated/trees';
 import {CHANGE_ENDS,ForestPlugin,LYING_RISE,nearReachOf,smoothEdges,type ForestState} from './forest-shaders';
@@ -94,6 +92,11 @@ export class GroundMix {
 export function dressPlanted(tree:{readonly x:number;readonly y:number;readonly z:number;readonly heightM:number;readonly widthScale:number;readonly species:TreeSpecies},own:number,mix:GroundMix):ForestTree{
  const aboveSeaM=tree.y+mix.ground.seaOffsetM,species=drawnSpecies(tree.species,mix.at(aboveSeaM),fraction(own*13.7),fraction(own*29.3));
  return {source:tree,x:tree.x,y:tree.y,z:tree.z,heightM:tree.heightM,model:modelIndex(formOf(species,tree.heightM,fraction(own*61.1))),species,own,widthScale:tree.widthScale,aboveSeaM,crowd:0,lon:mix.ground.lon,lat:mix.ground.lat};
+}
+/** How wide a tree's shade stands, by its distance: whole up to three quarters of its reach, nothing at the end. */
+export function casterCoverage(distance:number,reach:number){
+ const t=Math.max(0,Math.min(1,(1-distance/reach)*4))
+ return t*t*(3-2*t)
 }
 export function fillTree(list:Float32Array,i:number,ground:ForestGround):ForestTree{
  const at=i*FILL_STRIDE,code=list[at+4]!,index=Math.floor(code),own=code-index,species=FOREST_SPECIES[index]!,heightM=list[at+3]!,y=list[at+1]!,shrub=habitOf(species)==='shrub';
@@ -463,13 +466,13 @@ export class Forest {
     // A quick switch back can reuse the active sheet. Never install a
     // superseded load, even when the user has selected its size again.
     if(old?.name===key)continue;
-    const t:Texture=artTexture(TREE_FILES[key].url,this.scene,false,()=>{
+    const t:Texture=new Texture(TREE_FILES[key].url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE,()=>{
      if(this.disposed||this.pendingSheets.get(slot)!==t)return;
      this.pendingSheets.delete(slot);
      this.state[slot]=t;
      if(old){this.sheets.delete(old as Texture);old.dispose();}
     });
-    t.name=key;t.anisotropicFilteringLevel=trials.textures==='a'?Math.min(8,this.scene.getEngine().getCaps().maxAnisotropy):4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;
+    t.name=key;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;
     this.pendingSheets.set(slot,t);this.sheets.add(t);if(first)this.state[slot]=t;
    }
   };
@@ -531,7 +534,7 @@ export class Forest {
   * route's frame), `clear` fades trees between an outside camera and the car.
   */
  update(eye:Vector3,origin:{x:number;y:number;z:number},car:{x:number;y:number;z:number},clear:boolean,timeS:number,windy:number,sunward:{x:number;y:number;z:number}):void{
-  const s=this.state,level=FOREST_LEVELS[this.detail]!;if(trials.sharp==='b'){
+  const s=this.state,level=FOREST_LEVELS[this.detail]!;if(trials.sharp==='a'){
    s.previousTime=s.timeS%3600
    s.previousEyeX=this.eye?this.eye.x-origin.x:eye.x
    s.previousEyeZ=this.eye?this.eye.z-origin.z:eye.z
@@ -601,7 +604,8 @@ export class Forest {
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<n;i++){
    const item=cast[i]!,t=item.t
-   const coverage=trials.shadows==='a'||trials.shadows==='c'?casterCoverage(Math.sqrt(item.d),item.reach):1
+   // The shade of a tree at the end of its reach grows in, narrow at first, instead of jumping up.
+   const coverage=casterCoverage(Math.sqrt(item.d),item.reach)
    const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=row.bare!==null&&this.look!=='summer'&&treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale*coverage/2,high=row.heightM*scale;
    const x=t.x-a.x,y=t.y-a.y-.1*scale,z=t.z-a.z;
    const lying=this.grounded.get(t);
