@@ -344,7 +344,7 @@ export function buildThings(input: ThingsInput): LandThings {
   streetLamps(input, ground, (x, y, z, high, tx, tz) => { beside(x, y, z, high, (px, py, pz) => { lamp(px, py, pz, high, tx, tz, 1.8, false); }); });
   buildLines(input, out, ground);
   barriers(input, out, ground); roadFences(input, out, ground);
-  if(pack4.water==='h'||pack4.water==='i')pipes(input,out,ground);else culverts(input,out,ground);
+  if(pack4.water==='h'||pack4.water==='i'||pack4.water==='j')pipes(input,out,ground);else culverts(input,out,ground);
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);

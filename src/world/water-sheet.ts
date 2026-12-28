@@ -64,7 +64,7 @@ export function ribbon(x:Float64Array,z:Float64Array,r:number,step:number,emit:E
   }
 }
 
-export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distance?:(x:number,z:number)=>number,exact=false,lattice=false):Sheet|undefined{
+export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distance?:(x:number,z:number)=>number,exact=false,lattice=false,partial=false):Sheet|undefined{
   const {mesh,anchor}=tile,bed=new SurfaceSampler([mesh],24),p=mesh.positions;
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
   for(let i=0;i<p.length;i+=3){
@@ -97,6 +97,12 @@ export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distanc
     return {x:a.x+l*(b.x-a.x),z:a.z+l*(b.z-a.z)};
   }
   const write=(poly:Point[])=>{
+    if(partial)poly=clipClearance(poly,a=>{
+      const h=height(a);
+      if(h===undefined)return false;
+      const water=level(a.x,a.z,h+anchor.y);
+      return !!water&&Number.isFinite(water.y);
+    });
     for(let i=2;i<poly.length;i++){
       const A=poly[0],B=poly[i-1],C=poly[i];
       const signed=(B.x-A.x)*(C.z-A.z)-(B.z-A.z)*(C.x-A.x);
@@ -127,4 +133,24 @@ export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distanc
     }
   }
   if(indices.length)return {positions:Float32Array.from(positions),indices:Uint32Array.from(indices),flow:Float32Array.from(flow),shore:Uint8Array.from(shore)};
+}
+
+/** Walk the valid part of the rim. Always bisect from the usable side,
+ * so two faces traversing their common edge in reverse get the same cut. */
+export function clipClearance(poly:Point[],valid:(p:Point)=>boolean){
+ const inside=poly.map(valid);
+ if(inside.every(Boolean))return poly;
+ const out:Point[]=[];
+ for(let i=0;i<poly.length;i++){
+   const j=(i+1)%poly.length;
+   if(inside[i])out.push(poly[i]);
+   if(inside[i]===inside[j])continue;
+   let a=inside[i]?poly[i]:poly[j],b=inside[i]?poly[j]:poly[i];
+   for(let k=0;k<13;k++){
+     const m={x:(a.x+b.x)/2,z:(a.z+b.z)/2};
+     if(valid(m))a=m;else b=m;
+   }
+   out.push(a);
+ }
+ return out;
 }

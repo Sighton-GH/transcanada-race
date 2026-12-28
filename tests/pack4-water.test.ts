@@ -86,3 +86,10 @@ it('joins overlapping reversed creek margins without doubling the pipe',()=>{
  expect(runs.length).toBe(1);
  expect([...runs[0].x]).toEqual([-40,-8,8,40]);
 });
+import {clipClearance} from '../src/world/water-sheet';
+it('cuts a partially obstructed cell at the same points in either direction',()=>{
+ const tri=[{x:0,z:0},{x:2,z:0},{x:0,z:2}];
+ const trim=(poly:typeof tri)=>clipClearance(poly,p=>p.x<=1).map(p=>[p.x,p.z]).sort();
+ expect(trim(tri)).toEqual([[0,0],[0,2],[1,0],[1,1]]);
+ expect(trim([...tri].reverse())).toEqual(trim(tri));
+});

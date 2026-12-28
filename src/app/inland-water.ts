@@ -66,7 +66,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   const scenery=sceneryFor(route.id);
   const crossings=waterCrossingsFor(route.id).filter(c=>c.tone!=='sea'&&c.fromM-c.halfWidthM<to+500&&c.toM+c.halfWidthM>from-500)
     .map(c=>waterPlane(c,route,route.frame));
-  const graded=pack4.water==='h'||pack4.water==='i';
+  const partial=pack4.water==='j',graded=pack4.water==='h'||pack4.water==='i'||partial;
   function hasSurvey(x:number,z:number){
     return crossings.some(plane=>{
       const {u,v}=planeCoordinates(plane,x,z),c=plane.crossing;
@@ -84,12 +84,28 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       }
       return reference+(datum??original-.12)-original;
   }
-  const grid=pack4.water==='i'?waterLattice((x,z)=>{
-    const datum=course(x,z)?.height;
-    const sample=raw?.(x,z);
+  const grid=partial||pack4.water==='i'?waterLattice((x,z)=>{
+    const reach=course(x,z),datum=reach?.height;
+    let sample=raw?.(x,z);
+    if(partial&&sample===undefined&&raw){
+      // Search the same absolute DEM neighbourhood on either side of a tile.
+      for(let r=2;r<=32;r*=2){
+        let sum=0,n=0;
+        for(const [dx,dz] of [[r,0],[-r,0],[0,r],[0,-r]]){
+          const h=raw(x+dx,z+dz);
+          if(h!==undefined&&Number.isFinite(h)){sum+=h;n++;}
+        }
+        if(n){sample=sum/n;break;}
+      }
+    }
     if(sample===undefined&&datum===undefined&&!hasSurvey(x,z))return;
     const reference=sample??route.sample(near(x,z).chainage).y;
-    return baseLevel(x,z,reference,route.frame.toGlobal({x,y:reference,z}).height,datum);
+    const water=baseLevel(x,z,reference,route.frame.toGlobal({x,y:reference,z}).height,datum);
+    if(!partial||(reach?.width??4)>=20)return water;
+    const {beyond,chainage}=near(x,z);
+    if(beyond>=12)return water;
+    const road=route.sample(chainage);
+    return road.structure==='bridge'?water:coverLevel(water,road.y,beyond);
   }):undefined;
   for(let i=0;i<p.length;i+=3){
     const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
@@ -151,7 +167,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     let level=y+height-original;
     const deck=route.sample(chainage).structure==='bridge';
     const blocked=protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,SETBACK_M)||onStationGround(route,chainage,lateral,SETBACK_M));
-    if(graded&&!deck&&(reach?.width??4)<20)level=coverLevel(level,route.sample(chainage).y,beyond);
+    if(graded&&(!partial||shared===undefined)&&!deck&&(reach?.width??4)<20)level=coverLevel(level,route.sample(chainage).y,beyond);
     const culvert=map&&!deck&&beyond<8&&(reach?.width??4)<20;
     if(culvert&&!graded)level=Math.min(level,route.sample(chainage).y-1.1);
     if(!culvert&&!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?SETBACK_M:5))continue;
@@ -171,7 +187,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
     wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
-    if(!blocked&&!culvert&&['e','f','g','h','i'].includes(pack4.water)&&inside<2&&reach&&reach.kind){
+    if(!blocked&&!culvert&&['e','f','g','h','i','j'].includes(pack4.water)&&inside<2&&reach&&reach.kind){
       const bar=Math.max(0,Math.sin(x*.24+z*.12)*Math.cos(z*.38-x*.16));
       const rise=Math.max(0,bar-.58)*1.75;
       p[i+1]=level-anchor.y-Math.max(.09,Math.min(depth,.62))+rise;
@@ -190,7 +206,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     area+=Math.abs((p[b*3]-p[a*3])*(p[c*3+2]-p[a*3+2])-(p[c*3]-p[a*3])*(p[b*3+2]-p[a*3+2]))*[0,.125,.375,.5][n];
   }
   mesh.mappedWaterM2=area;
-  if(map&&['a','b','d','e','f','g','h','i'].includes(pack4.water)){
+  if(map&&['a','b','d','e','f','g','h','i','j'].includes(pack4.water)){
     const sheet=sourceSheet(tile,use,(x,z,ground)=>{
       const {chainage,lateral,beyond}=near(x,z);
       if(nearBuilding(buildings,x,z,2)||onStationGround(route,chainage,lateral,2))return;
@@ -198,19 +214,20 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       // A shared uncut DEM sample is independent of the order tiles arrive.
       const reference=raw?.(x,z)??ground;
       const original=route.frame.toGlobal({x,y:reference,z}).height;
-      let y=grid?.(x,z)??baseLevel(x,z,reference,original,reach?.height);
+      const shared=grid?.(x,z);
+      let y=shared??baseLevel(x,z,reference,original,reach?.height);
       const datum=reach?.height;
       if(datum===undefined&&!raw&&!grid&&!hasSurvey(x,z))y=ground+.19;
       const road=route.sample(chainage);
-      if(graded&&road.structure!=='bridge'&&(reach?.width??4)<20)y=coverLevel(y,road.y,beyond);
+      if(graded&&(!partial||shared===undefined)&&road.structure!=='bridge'&&(reach?.width??4)<20)y=coverLevel(y,road.y,beyond);
       if(beyond<8&&road.structure!=='bridge'){
         if((reach?.width??4)>=20)return;
         if(!graded)y=Math.min(y,road.y-1.1);
       }else if(!free(x,z,0,1,{foot:y,top:y}))return;
-      const pulse=['e','f','g','h','i'].includes(pack4.water)?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
+      const pulse=['e','f','g','h','i','j'].includes(pack4.water)?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
       const gain=Math.min(pulse,7.4/Math.max(.01,Math.hypot(reach?.vx??0,reach?.vz??0)));
       return {y,vx:(reach?.vx??0)*gain,vz:(reach?.vz??0)*gain};
-    },['e','f','g','h','i'].includes(pack4.water)?2:pack4.water==='b'?6:3,pack4.water==='d'?undefined:(x,z)=>near(x,z).beyond,['g','h','i'].includes(pack4.water),!!grid);
+    },['e','f','g','h','i','j'].includes(pack4.water)?2:pack4.water==='b'?6:3,pack4.water==='d'?undefined:(x,z)=>near(x,z).beyond,['g','h','i','j'].includes(pack4.water),!!grid,partial);
     if(sheet){mesh.inland=sheet;return;}
   }
   if(!wet.size)return;
