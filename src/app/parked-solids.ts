@@ -16,7 +16,6 @@ import { blowDamage } from '../vehicles/contact';
 /** Solid around the player and around any other vehicle, metres; the set is made anew every so many steps. */
 const PLAYER_M = 60, OTHERS_M = 16, KEEP_M = 25, REFRESH_STEPS = 12;
 
-
 interface Standing { readonly car: ParkedCar; readonly item: SceneItem; readonly body: SceneBody; readonly middleM: number; /** Only its dents are used. */ readonly state: VehicleState; seen: boolean }
 
 export class ParkedField {
@@ -85,7 +84,7 @@ export class ParkedField {
   /** Where the nearest vehicle is, in the car's own frame: it is the one that struck. */
   private touching({ body, car }: Standing): Vec3 {
     let best = Infinity, x = 0, z = 0; for (const v of this.physics.vehiclePlaces) { const d = (v.x - body.at.x) ** 2 + (v.z - body.at.z) ** 2; if (d < best) { best = d; x = v.x - body.at.x; z = v.z - body.at.z; } }
-    const s = Math.sin(car.heading), c = Math.cos(car.heading), { wideM, longM } = PARKED_KINDS[car.kind]!, clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
+    const { turn: q } = body.pose, h = Math.atan2(2 * (q.x * q.z + q.y * q.w), 1 - 2 * (q.x * q.x + q.y * q.y)), s = Math.sin(h), c = Math.cos(h), { wideM, longM } = PARKED_KINDS[car.kind]!, clamp = (v: number, most: number) => Math.max(-most, Math.min(most, v));
     return { x: clamp(x * c - z * s, wideM / 2), y: 0, z: clamp(x * s + z * c, longM / 2) };
   }
   private drop(key: string, one: Standing): void { one.body.dispose(); this.active.delete(key); }

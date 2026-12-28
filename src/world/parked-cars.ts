@@ -4,7 +4,7 @@
  * is; it is drawn as the traffic is (src/render/parked-cars.ts) and moves when it is hit (src/app/parked-solids.ts).
  */
 import type { Clearing } from './clear-of-pavement';
-import type { OpenCell } from './land-map';
+import { VERGE_M, type OpenCell } from './land-map';
 import { LAND } from './land-classes';
 import type { ThingBuilder } from './land-things';
 import type { LandUse } from './land-use';
@@ -40,7 +40,7 @@ const choose = (shares: readonly number[], u: number): number => { let left = u 
 
 export interface LotInput {
   readonly cells: readonly OpenCell[]; readonly use: Pick<LandUse, 'at'>; readonly anchor: Readonly<{ x: number; z: number }>; readonly bounds: { readonly x0: number; readonly z0: number; readonly x1: number; readonly z1: number };
-  beyondVerge(x: number, z: number): number; taken(x: number, z: number): boolean; built(x: number, z: number): boolean; readonly clearing: Clearing; readonly serviceLane?: (x: number, z: number) => boolean; readonly past?: ((x: number, z: number) => boolean) | undefined;
+  beyondVerge(x: number, z: number): number; offMiddle?(x: number, z: number): number; taken(x: number, z: number): boolean; built(x: number, z: number): boolean; readonly clearing: Clearing; readonly serviceLane?: (x: number, z: number) => boolean; readonly past?: ((x: number, z: number) => boolean) | undefined;
 }
 interface Bay { x: number; z: number; y: number; turn: number; away: number; lot: number; row: number; bay: number }
 
@@ -71,7 +71,7 @@ export function parkCars(input: LotInput, out: ThingBuilder, ground: (x: number,
       if (x < b.x0 || x >= b.x1 || z < b.z0 || z >= b.z1 || use.at(x, z) !== LAND.parking) return null;
       // Each cell gives the part of a lot that lies in it.
       if (x < cell.x || x >= cell.x + 4096 || z < cell.z || z >= cell.z + 4096) return null;
-      const away = input.beyondVerge(x, z); if (away < 9 || away > REACH_M || input.taken(x, z) || input.past?.(x, z) || input.serviceLane?.(x, z) || !input.clearing(x, z, 0, 2)) return null;
+      const away = input.beyondVerge(x, z); if ((input.offMiddle?.(x, z) ?? Infinity) < VERGE_M + 4 || away < 9 || away > REACH_M || input.taken(x, z) || input.past?.(x, z) || input.serviceLane?.(x, z) || !input.clearing(x, z, 0, 2)) return null;
       const y = ground(x, z); if (y === undefined) return null;
       for (const [du, dv] of [[-1, -1], [-1, 1], [1, 1], [1, -1]] as const) {
         const a = du * BAY_WIDE_M * .45, d = dv * BAY_LONG_M * .47, X = x + a * c - d * s, Z = z + a * s + d * c, h = ground(X, Z);
@@ -83,7 +83,7 @@ export function parkCars(input: LotInput, out: ThingBuilder, ground: (x: number,
       // Open toward the lane.
       const from = v + (row % 2 ? .5 : .1), to = from + BAY_LONG_M - .6, corners: [number, number, number][] = [];
       for (const [du, dv] of [[-LINE_WIDE_M / 2, from], [-LINE_WIDE_M / 2, to], [LINE_WIDE_M / 2, to], [LINE_WIDE_M / 2, from]] as const) {
-        const x = (u + du) * c - dv * s, z = (u + du) * s + dv * c, h = ground(x, z); if (h === undefined || use.at(x, z) !== LAND.parking) return;
+        const x = (u + du) * c - dv * s, z = (u + du) * s + dv * c, h = ground(x, z); if (h === undefined || use.at(x, z) !== LAND.parking || (input.offMiddle?.(x, z) ?? Infinity) < VERGE_M + 1) return;
         corners.push([x - anchor.x, h + LINE_UP_M, z - anchor.z]);
       }
       const [first] = corners; if (input.beyondVerge(first![0] + anchor.x, first![2] + anchor.z) > LINES_REACH_M) return;

@@ -1,0 +1,112 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { NullEngine } from '@babylonjs/core/Engines/nullEngine';
+import { Scene } from '@babylonjs/core/scene';
+import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
+import { PhysicsWorld } from '../src/app/physics-world';
+import { roadModels } from '../src/render/road-models';
+import { standingShape } from '../src/render/actor-visual';
+import { hullShape, ParkedCars } from '../src/render/parked-cars';
+import { createVehicleState, getVehicleDefinition, IDLE_INPUT, VEHICLES } from '../src/vehicles';
+import { ThingBuilder } from '../src/world/land-things';
+import { THING_STRIDE } from '../src/world/solid-land';
+import { LAND } from '../src/world/land-classes';
+import { VERGE_M } from '../src/world/land-map';
+import { moveStruck, parkCars, parkedCars, PARKED_KINDS, PARKED_PAINTS, PARKED_STRIDE, struckAt, struckCars, type LotInput, type ParkedCar, type StruckCar } from '../src/world/parked-cars';
+import type { WorldRoute } from '../src/world/route';
+
+const flat = { positions: new Float32Array([-300, 0, -300, 300, 0, -300, -300, 0, 300, 300, 0, 300]), indices: new Uint32Array([0, 2, 1, 1, 2, 3]) };
+const route = { sample: () => ({ y: 0 }), project: (x: number, z: number) => ({ sample: { y: 0, heading: 0 }, chainage: z, lateral: x }) } as unknown as WorldRoute;
+const standing = (kind: number, x: number, z: number, heading: number, solid = 0): ParkedCar => ({ id: `t:${solid}`, solid, kind, paint: 3, x, y: 0, z, heading });
+afterEach(() => struckCars.clear());
+
+/** A lot of `long` by `wide` metres, turned by `bearing`, `off` metres from the middle of a road along z. */
+function lot(bearing: number, off = 80, long = 70, wide = 40, height: (x: number, z: number) => number | undefined = () => 0) {
+  const c = Math.cos(bearing), s = Math.sin(bearing), place = (u: number, v: number) => [off + u * c - v * s, 200 + u * s + v * c] as const, ring = [place(-long / 2, -wide / 2), place(long / 2, -wide / 2), place(long / 2, wide / 2), place(-long / 2, wide / 2)];
+  const edges = Float64Array.from(ring.flatMap((p, i) => [...p, ...ring[(i + 1) % 4]!])), inside = (x: number, z: number) => { const u = (x - off) * c + (z - 200) * s, v = (z - 200) * c - (x - off) * s; return Math.abs(u) <= long / 2 && Math.abs(v) <= wide / 2; };
+  const xs = ring.map(p => p[0]), zs = ring.map(p => p[1]), area = { kind: LAND.parking, crop: '', bearing, seed: 1, hectares: 1, edges, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
+  const input = { cells: [{ x: 0, z: 0, areas: [area] }], use: { at: (x: number, z: number) => inside(x, z) ? LAND.parking : LAND.lawn }, anchor: { x: 0, z: 0 }, bounds: { x0: 0, x1: 512, z0: 0, z1: 512 }, beyondVerge: (x: number) => x - 12, offMiddle: (x: number) => Math.abs(x), taken: () => false, built: () => false, clearing: () => true } as unknown as LotInput;
+  const out = new ThingBuilder(), cars = parkCars(input, out, height); return { cars, things: { parts: out.finish(), solids: out.standing }, inside };
+}
+
+describe('parked cars', () => {
+  it('stand for real models, by their own measures', () => {
+    for (const kind of PARKED_KINDS) {
+      const def = getVehicleDefinition(kind.def), model = roadModels(def)[kind.model]!;
+      expect(model, `${kind.def} ${kind.model}`).toBeDefined();
+      expect([kind.longM, kind.wideM, kind.highM, kind.cogM]).toEqual([def.lengthM, def.widthM, kind.highM, def.cogHeightM].map(v => expect.closeTo(v, 1)));
+      expect(kind.massKg).toBeGreaterThan(300);
+    }
+  });
+  it.each([0, .4, 1.1, 2.6])('fill a lot that lies at %s rad, in rows along it, inside its edge and apart from each other', bearing => {
+    const { cars, things, inside } = lot(bearing), list = parkedCars('t', cars, things.solids); expect(cars.length % PARKED_STRIDE).toBe(0); expect(list.length).toBeGreaterThan(12);
+    for (const car of list) {
+      const { longM, wideM } = PARKED_KINDS[car.kind]!, s = Math.sin(car.heading), c = Math.cos(car.heading), off = ((Math.PI / 2 - car.heading - bearing) / (Math.PI / 2) % 2 + 2) % 2;
+      expect(Math.abs(off - 1), 'across the row').toBeLessThan(.05);
+      for (const [a, b] of [[-1, -1], [-1, 1], [1, 1], [1, -1]] as const) expect(inside(car.x + a * wideM / 2 * c + b * longM / 2 * s, car.z - a * wideM / 2 * s + b * longM / 2 * c)).toBe(true);
+      for (const other of list) if (other !== car) expect(Math.hypot(other.x - car.x, other.z - car.z)).toBeGreaterThan(2.2);
+    }
+  });
+  it('keep out of the verge of the highway, where the ground shows no lot', () => {
+    const { cars, things } = lot(0, 45); const list = parkedCars('t', cars, things.solids); expect(list.length).toBeGreaterThan(4);
+    for (const car of list) expect(car.x - PARKED_KINDS[car.kind]!.wideM / 2).toBeGreaterThan(VERGE_M);
+    for (const part of things.parts) for (let i = 0; i < part.positions.length; i += 3) expect(part.positions[i]!).toBeGreaterThan(VERGE_M);
+  });
+  it('leave out bays on broken ground, and are the same whenever they are asked for', () => {
+    expect(lot(.3, 80, 70, 40, x => Math.floor(x / 3) % 2).cars).toHaveLength(0);
+    expect(lot(.3).cars).toEqual(lot(.3).cars);
+  });
+
+  it('weigh what they weigh: one that is run into slides off, is dented on that side and slows the car', async () => {
+    for (const kind of [0, 4, 13]) for (const kmh of [30, 90]) {
+      const def = VEHICLES[0]!, state = createVehicleState(def, { x: 0, y: def.cogHeightM + .05, z: 0 }); state.speedMps = kmh / 3.6;
+      const world = await PhysicsWorld.create(flat, null, state), car = standing(kind, .3, 12, Math.PI / 2);
+      try {
+        world.parked.addTile('t', [car], route);
+        for (let i = 0; i < 240; i++) { world.parked.nowS = i / 60; world.step(IDLE_INPUT); }
+        const entry = struckCars.get(car.id)!; expect(entry, `${kind} at ${kmh}`).toBeDefined(); const { longM, wideM, massKg } = PARKED_KINDS[kind]!;
+        expect(entry.pose.z - car.z).toBeGreaterThan(kmh > 50 ? 2 : .2); expect(entry.pose.y).toBeGreaterThan(-.1);
+        expect(state.speedMps * 3.6).toBeLessThan(kmh * (massKg > 1000 ? .85 : .97)); expect(state.speedMps).toBeGreaterThan(-.5);
+        // Never one in the other.
+        const { x, y, z, w } = entry.pose.turn, along = Math.abs(2 * (x * z + y * w)), apart = Math.abs(entry.pose.z - state.position.z), half = (wideM + (longM - wideM) * (1 - along)) / 2; expect(apart + .35).toBeGreaterThan(def.lengthM / 2 + Math.min(half, wideM / 2));
+        if (kmh > 50) { expect(entry.hits).toBeGreaterThan(0); expect(entry.dents.length).toBeGreaterThan(0); }
+        // It stays there when its road is taken away and comes back, and stands in its bay again on another drive.
+        const lay = { ...entry.pose }; world.parked.removeTile('t'); world.parked.addTile('t', [car], route); world.step(IDLE_INPUT); expect(Math.abs(struckCars.get(car.id)!.pose.z - lay.z), "one step on").toBeLessThan(.4);
+        world.parked.standAgain(); expect(struckCars.size).toBe(0);
+      } finally { world.dispose(); }
+    }
+  }, 60000);
+  it('cost nothing far away, and only the near ones are solid', async () => {
+    const def = VEHICLES[0]!, state = createVehicleState(def, { x: 0, y: def.cogHeightM + .05, z: 0 }), world = await PhysicsWorld.create(flat, null, state);
+    try { world.parked.addTile('t', Array.from({ length: 200 }, (_, i) => standing(0, 20 + i % 10 * 6, Math.floor(i / 10) * 12, 0, i)), route); world.step(IDLE_INPUT); expect(world.parked.count).toBeGreaterThan(5); expect(world.parked.count).toBeLessThan(60); expect(struckCars.size).toBe(0); }
+    finally { world.dispose(); }
+  });
+  it('are shown in a replay where they were at that moment', () => {
+    const entry = { car: standing(0, 0, 0, 0), middleM: .7, pose: { x: 0, y: 0, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } }, track: [], dents: [], hits: 1 } as StruckCar;
+    for (let i = 0; i <= 40; i++) moveStruck(entry, { x: i / 10, y: 0, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } }, 10 + i / 20);
+    expect(struckAt(entry, 9)).toBeNull(); expect(struckAt(entry, 11)!.x).toBeCloseTo(2, 0); expect(struckAt(entry, 99)!.x).toBe(4);
+  });
+
+  it('are drawn as the traffic, light far off, and each just once', () => {
+    const engine = new NullEngine(), scene = new Scene(engine), root = new TransformNode('root', scene);
+    try {
+      PARKED_KINDS.forEach((kind, i) => {
+        const plain = standingShape(scene, getVehicleDefinition(kind.def), 3, kind.model, false), low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]; plain.positions.forEach((v, k) => { low[k % 3] = Math.min(low[k % 3]!, v); high[k % 3] = Math.max(high[k % 3]!, v); });
+        // On its wheels: the lowest point is the ground under the middle.
+        expect(low[1]! + kind.cogM, `foot of ${i}`).toBeCloseTo(0, 0); expect(high[2]! - low[2]!).toBeGreaterThan(kind.longM * .8); expect(high[2]! - low[2]!).toBeLessThan(kind.longM * 1.2);
+        if (roadModels(getVehicleDefinition(kind.def))[kind.model]!.kind !== 'car') return;
+        const hull = hullShape(i); expect(hull.indices.length / 3).toBeLessThan(170); expect(plain.indices.length / 3).toBeLessThan(3200);
+        for (let k = 0; k < hull.normals.length; k += 3) expect(Math.hypot(hull.normals[k]!, hull.normals[k + 1]!, hull.normals[k + 2]!)).toBeCloseTo(1, 3);
+      });
+      const cars = new ParkedCars(scene, root); cars.setDetail(3, 400);
+      const things = new Float32Array(60 * THING_STRIDE), parked: number[] = []; for (let i = 0; i < 60; i++) { things.set([i * 8, 0, 40, 2, 1, 1.5, .3, 0], i * THING_STRIDE); parked.push(i, i % 9, i % PARKED_PAINTS.length); }
+      const gone = cars.add('t', parked, things); cars.update({ x: 0, y: 2, z: 0 }, 0, false);
+      const count = () => scene.meshes.reduce((n, mesh) => n + (mesh.name.startsWith('parked-') && mesh.isEnabled() ? (mesh as unknown as { thinInstanceCount: number }).thinInstanceCount : 0), 0);
+      expect(cars.drawn).toBe(count()); expect(count()).toBeGreaterThan(40); expect(count()).toBeLessThan(60);
+      // One that was hit is a whole car of its own, and no longer one of the copies.
+      const [car] = parkedCars('t', parked, things), before = count(); struckCars.set(car!.id, { car: car!, middleM: .7, pose: { x: 2, y: .7, z: 41, turn: { x: 0, y: 0, z: 0, w: 1 } }, track: [{ timeS: 1, pose: { x: 2, y: .7, z: 41, turn: { x: 0, y: 0, z: 0, w: 1 } } }], dents: [], hits: 1 });
+      cars.update({ x: 0, y: 2, z: 0 }, 2, false); expect(count()).toBe(before - 1);
+      struckCars.clear(); cars.update({ x: 0, y: 2, z: 0 }, 2, false); cars.update({ x: 0, y: 2, z: 0 }, 2, false); expect(count()).toBe(before);
+      gone(); cars.update({ x: 0, y: 2, z: 0 }, 0, false); expect(count()).toBe(0); cars.dispose();
+    } finally { scene.dispose(); engine.dispose(); }
+  }, 60000);
+});

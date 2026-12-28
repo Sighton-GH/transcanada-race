@@ -26,7 +26,7 @@ import type {PostRange, WireRange} from './roadside-damage';
  */
 import type { Vec3 } from './geodesy';
 import { LAND, STREETS, THINGS, type Region } from './land-classes';
-import { landHash as hash, LAND_STEP_M, type OpenCell } from './land-map';
+import { landHash as hash, LAND_STEP_M, VERGE_M, type OpenCell } from './land-map';
 import type { LandUse } from './land-use';
 import { buildLines, walk, type HighwayPole, type LineBook, type LineSheet } from './land-wires';
 import type { Clearing, LowWire, RailDeck } from './clear-of-pavement';
@@ -206,6 +206,8 @@ export interface ThingsInput {
   bounds: { x0: number; z0: number; x1: number; z1: number };
   /** Distance beyond the verge of the nearest road. */
   beyondVerge(x: number, z: number): number;
+  /** Distance from the middle of the highway: nothing of a parking lot shows within VERGE_M of it (land-map.ts). */
+  offMiddle?(x: number, z: number): number;
   /** The way to the nearest road, as a unit vector. */
   toRoad(x: number, z: number): { x: number; z: number };
   /** On a ramp, a station or a mapped building of the first row. */
@@ -547,7 +549,7 @@ function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)
         if(groundTier()>0&&kind!==LAND.parking&&rank<=STREETS.minor)sidewalkFurniture(input,out,b,p.n,Math.atan2(p.dz,p.dx),rank===STREETS.major,walks,crossings);
         if(kind===LAND.parking&&p.n%2===0){
           const end=corner(town.walk+4.6);
-          if(end&&use.at(end[0]+anchor.x,end[2]+anchor.z)===LAND.parking)
+          if(end&&use.at(end[0]+anchor.x,end[2]+anchor.z)===LAND.parking&&(input.offMiddle?.(end[0]+anchor.x,end[2]+anchor.z)??Infinity)>VERGE_M+1&&(input.offMiddle?.(p.x,p.z)??Infinity)>VERGE_M+1)
             out.line({x:b[0],y:b[1],z:b[2]},{x:end[0],y:end[1],z:end[2]},.045,[205,203,178]);
         }
       }
