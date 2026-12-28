@@ -298,14 +298,14 @@ class WaterPlugin extends MaterialPluginBase {
  override getCustomCode(shaderType:string,language=0):{[pointName:string]:string}|null{
   const sheet=this.kind==='sheet',varying=language===1?'\nvarying vCurrent: vec3f;\n':'\nvarying highp vec3 vCurrent;\n';
   if(sheet&&shaderType==='vertex')return {CUSTOM_VERTEX_DEFINITIONS:varying+'#ifndef UV1\n'+(language===1?'attribute uv: vec2f;':'attribute vec2 uv;')+'\n#endif\n',CUSTOM_VERTEX_MAIN_END:language===1?
-   '\nvertexOutputs.vCurrent=vec3f(0.,0.,8.);\nif(vertexInputs.uv.x>99990.){let bank=floor((vertexInputs.uv.x-99992.)/16.);vertexOutputs.vCurrent=vec3f(vertexInputs.uv-vec2f(100000.+bank*16.,0.),bank*.25);}\n'+(trials.sharp==='a'?`
+   '\nvertexOutputs.vCurrent=vec3f(0.,0.,8.);\nif(vertexInputs.uv.x>99990.){let bank=floor((vertexInputs.uv.x-99992.)/16.);vertexOutputs.vCurrent=vec3f(vertexInputs.uv-vec2f(100000.+bank*16.,0.),select(bank*.25,(64.-bank)*.25,bank>64.));}\n'+(trials.sharp==='a'?`
 #if defined(PREPASS) && defined(PREPASS_VELOCITY_LINEAR)
 let wtMotion=vertexOutputs.vCurrent.xy*uniforms.wtIce.z*(1.-uniforms.wtIce.x);
 vertexOutputs.vPreviousPosition=scene.previousViewProjection*(worldPos-vec4f(wtMotion.x,0.,wtMotion.y,0.));
 vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
 #endif
 `:''):
-   '\nvCurrent=vec3(0.,0.,8.);\nif(uv.x>99990.){float bank=floor((uv.x-99992.)/16.);vCurrent=vec3(uv-vec2(100000.+bank*16.,0.),bank*.25);}\n'};
+   '\nvCurrent=vec3(0.,0.,8.);\nif(uv.x>99990.){float bank=floor((uv.x-99992.)/16.);vCurrent=vec3(uv-vec2(100000.+bank*16.,0.),(bank>64.?(64.-bank):bank)*.25);}\n'};
   if(shaderType!=='fragment')return null;
   const {kind,plain}=this,wgsl=language===1,pbr=this._material instanceof PBRMaterial,out=pbr?'finalColor':'color',[share,shore]=MASK[kind],v4=wgsl?'vec4f':'vec4';
   const write=(source:string)=>{const lean=plain?withoutPictures(source):source;return wgsl?toWgsl(lean,{uniforms:[...UNIFORMS,...LIGHT_UNIFORMS]}):toGlsl(lean);};
@@ -323,7 +323,7 @@ wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 wtShore=clamp(${shore},0.,8.);
 {
 ${sheet?'vec3 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;':''}
-${sheet&&pack7.bank!=='now'?'if(wtShore>15.35){discard;}':''}
+${sheet&&pack7.bank!=='now'?'if(wtShore<0.){discard;}':''}
 ${WATER_FINISH}
 ${sheet?`
  ${pack7.bank!=='now'?`
@@ -332,6 +332,11 @@ ${sheet?`
  slColour=mix(slColour,light*mix(vec3(.12,.09,.06),vec3(.38,.35,.29),gravelNoise),bankWet*.62);
  `:''}
  float swift=length(current);
+ ${pack7.bank!=='now'?`
+ float aeration=smoothstep(3.1,6.4,swift)*(1.-smoothstep(.4,2.3,grain));
+ float froth=.5+.25*sin(place.x*3.+time*2.)+.25*sin(place.y*5.-time*3.);
+ slColour=mix(slColour,light*.88,aeration*(.22+.55*froth));
+ `:''}
  if(swift>.08){
   // Re-seed two trains half a cycle apart. No time-dependent stretching
   // where the current turns, even several hours into a replay.

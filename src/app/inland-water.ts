@@ -155,7 +155,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       inside++;
     }
     const depth=Math.max(level-y,Math.min(.38+(reach?.width??30)*.17,[.42,1.4,2.9,5.2][inside]!));
-    const flow=Math.min(1.35,.62+.17*inside+.19*Math.sin(x*.14+z*.21));
+    const surge=pack7.bank!=="now"&&reach?.kind?Math.min(1.2,.48+Math.sqrt(reach.grade)*3.5):1;
+    const flow=Math.min(pack7.bank==="now"?1.35:1.28,surge*(.62+.17*inside+.19*Math.sin(x*.14+z*.21)));
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
     wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
@@ -197,13 +198,23 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       if(wideM>NARROW_M||nearBuilding(buildings,anchor.x+p[a]!+t*(p[b]!-p[a]!),anchor.z+p[a+2]!+t*(p[b+2]!-p[a+2]!),4))t=Math.min(lo,w.depth/(w.depth+Math.max(0,bank)));
     }
     const shaderEdge=a!==b&&!mapped[b/3]&&(pack7.bank==="b"||pack7.bank==="c"&&near(anchor.x+p[a],anchor.z+p[a+2]).beyond>100);
-    if(shaderEdge){const cut=bankCut(water,anchor.x+p[a],anchor.z+p[a+2],p[b]-p[a],p[b+2]-p[a+2]);if(cut)t=Math.min(1,cut*1.08);}
+    let edgeCode=0;
+    if(shaderEdge){
+      const cut=bankCut(water,anchor.x+p[a],anchor.z+p[a+2],p[b]-p[a],p[b+2]-p[a+2]);
+      // Encode a negative distance outside the mapped outline. Use the
+      // same depth units as the wet endpoint to interpolate the zero.
+      if(cut&&cut<.96){
+        const depth=Math.max(1,Math.min(32,Math.round(w.depth*12)));
+        const extra=Math.min(8,Math.floor(depth*(1/cut-1)));
+        if(extra>0){t=cut*(1+extra/depth);edgeCode=64+extra;}
+      }
+    }
     const edgeY=a===b?w.y:Math.min(w.y,p[a+1]!+(p[b+1]!-p[a+1]!)*t);
     const id=vertices.length/3;
     ids.set(key,id);
     vertices.push(p[a]!+(p[b]!-p[a]!)*t,edgeY,p[a+2]!+(p[b+2]!-p[a+2]!)*t);
     flow.push(w.vx*(1-t),w.vz*(1-t));
-    shore.push(a===b?Math.min(32,Math.round(w.depth*12)):shaderEdge?64:0);
+    shore.push(a===b?Math.max(pack7.bank==="now"?0:1,Math.min(32,Math.round(w.depth*12))):edgeCode);
     return id;
   };
   // The hem that hangs from a tile's edge is ground too, but nothing lies on it: water there would hang as a curtain.

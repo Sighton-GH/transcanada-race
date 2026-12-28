@@ -64,3 +64,7 @@ Support c: 8 extra pipe mouths at 160 triangles plus 30 guarded bays per tile ~.
 
 16 Support c. Extend brook mouths to covered non-bridge link crossings and add capped high-bank parapets. Check short pipes, skew mouths and collision clearances.  
 NOTES.md,src/trials/pack-7.ts,src/world/land-things.ts,src/world/link-support.ts,src/world/road-link-meshes.ts,tests/pack7-support.test.ts
+Water follow-up: shared station constraints at generation, no new geometry. Signed bank data reuses existing byte.
+
+17 Bank follow-up. Cross-package course ties, signed shoreline cutoff, slope-driven foam. Check residual floor conflicts, ShaderMaterial translation and map limits.  
+NOTES.md,src/app/inland-water.ts,src/render/look/water.ts,src/world/water-course.ts,tests/pack7-water-joins.py

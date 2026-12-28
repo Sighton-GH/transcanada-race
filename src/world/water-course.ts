@@ -88,7 +88,7 @@ export function courseAt(id:string){
       if(score>=best||d2>(width*1.8+(trials.rivers==="now"?32:90))**2)continue;
       best=score;
       const speed=kind&&length?Math.min(6,.38+Math.sqrt(Math.max(0,-dh/length)*Math.min(65,width))*6)/length:0;
-      result={height,vx:dx*speed,vz:dz*speed,width,kind};
+      result={height,grade:length?Math.max(0,-dh/length):0,vx:dx*speed,vz:dz*speed,width,kind};
     }
     return result;
   };
