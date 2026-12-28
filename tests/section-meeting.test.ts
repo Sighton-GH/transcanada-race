@@ -9,7 +9,7 @@ it('G03/G07 gives both sides of every join the same line, height and level of wa
   const race = await raceWorld(), sections = pilotSections(race);
   for (let k = 1; k < sections.length; k++) {
     const a = sections[k - 1]!, b = sections[k]!, at = b.startM, over = a.route.frame.transformTo(b.route.frame);
-    const from = sectionMeeting(a, b, a, race.route, a.route.frame.transformTo(race.route.frame)), to = sectionMeeting(a, b, b, race.route, b.route.frame.transformTo(race.route.frame));
+    const from = sectionMeeting(a, b, a), to = sectionMeeting(a, b, b);
     const end = a.route.sample(at - a.offsetM), start = b.route.sample(at - b.offsetM), away = over.point(end), grounds = [a, b].map(s => s.grading!.ground!);
     // At the join itself the second section is moved by the whole of its offset: the same place in its own frame.
     for (const d of [-700, -300, -90, 0, 90, 300, 700]) {

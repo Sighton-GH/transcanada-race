@@ -6,7 +6,6 @@
 import { sectionJoinBend } from './race-world';
 import { JOIN_BLEND_M, joinOffset } from './route-sections';
 import type { WorldRoute } from './route';
-import type { RigidFrameTransform } from './geodesy';
 import { courseAt } from './water-course';
 
 interface Section { route: WorldRoute; offsetM: number; startM: number; grading?: { ground?: (x: number, z: number) => number | undefined } }
@@ -33,8 +32,8 @@ const SHARED_M = 900, FADE = .55;
 
 const smooth = (t: number) => { const u = Math.max(0, Math.min(1, t)); return u * u * (3 - 2 * u); };
 
-/** `own` is the section that asks: `a` ends at the join and `b` starts there. `joined` is the whole road, `toJoined` takes the asking section's frame into its, `tilesM` are the lengths of the tiles at the join. */
-export function sectionMeeting(a: Section, b: Section, own: Section, joined: WorldRoute, toJoined: RigidFrameTransform, tilesM: readonly number[] = []): SectionMeeting {
+/** `own` is the section that asks: `a` ends at the join and `b` starts there. `tilesM` are the lengths of the tiles at the join. */
+export function sectionMeeting(a: Section, b: Section, own: Section, tilesM: readonly number[] = []): SectionMeeting {
   const sharedM = Math.min(SHARED_M, ...tilesM), fadeM = sharedM * FADE;
   const mine = own === a, at = b.startM, end = a.route.sample(at - a.offsetM), ux = Math.sin(end.heading), uz = Math.cos(end.heading), y = own.route.sample(at - own.offsetM).y;
   const aToB = a.route.frame.transformTo(b.route.frame), bToA = b.route.frame.transformTo(a.route.frame), bend = sectionJoinBend(a.route, at - a.offsetM, b.route, at - b.offsetM), localAt = at - b.offsetM;
@@ -52,7 +51,13 @@ export function sectionMeeting(a: Section, b: Section, own: Section, joined: Wor
   let beside: ReturnType<typeof courseAt> | undefined;
   const known = new Map<string, number>();
   const chainage = (x: number, z: number) => { const key = `${x.toFixed(2)},${z.toFixed(2)}`; let c = known.get(key); if (c === undefined) known.set(key, c = measured(x, z)); return c; };
-  const measured = (x: number, z: number) => { const d = mine ? undefined : moved(x, z), p = toJoined.point({ x: x + (d?.x ?? 0), y, z: z + (d?.z ?? 0) }); return joined.project(p.x, p.z, at, 3000).chainage - at; };
+  /** Along whichever of the two roads is nearer, each counted only on its own side of the join. The background worker knows no joined road. */
+  const measured = (x: number, z: number) => {
+    const { inA, inB } = both(x, z), endA = at - a.offsetM, start = b.route.sample(localAt);
+    const back = a.route.project(inA.x, inA.z, endA, 3000), on = b.route.project(inB.x, inB.z, localAt, 3000);
+    const before = back.chainage <= endA ? back.distance : Math.hypot(inA.x - end.x, inA.z - end.z), after = on.chainage >= localAt ? on.distance : Math.hypot(inB.x - start.x, inB.z - start.z);
+    return before <= after ? Math.min(0, back.chainage - endA) : Math.max(0, on.chainage - localAt);
+  };
   const inFirst = (x: number, z: number, height: number) => { if (mine) return { x, z }; const d = moved(x, z); return bToA.point({ x: x + (d?.x ?? 0), y: height + (d?.y ?? 0), z: z + (d?.z ?? 0) }); };
   return {
     sharedM,

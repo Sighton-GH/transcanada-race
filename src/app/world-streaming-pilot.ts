@@ -972,9 +972,8 @@ export class WorldStreamingPilot {
             beside.fromM = section_.startM - section_.offsetM;
             if (next) beside.toM = section_.endM - section_.offsetM;
             beside.joins = { before: !!previous && tile.startChainage <= section_.startM + 1e-6, after: !!next && tile.endChainage >= section_.endM - 1e-6 };
-            const toRace = ownFrame.transformTo(context.frame);
             const tilesAt = (atM: number) => [...descriptors.values()].filter(t => Math.abs(t.startChainage - atM) < 1 || Math.abs(t.endChainage - atM) < 1).map(t => t.endChainage - t.startChainage);
-            beside.meets = { ...(beside.joins.before ? { before: sectionMeeting(previous!, section_, section_, route, toRace, tilesAt(section_.startM)) } : {}), ...(beside.joins.after ? { after: sectionMeeting(section_, next!, section_, route, toRace, tilesAt(section_.endM)) } : {}) };
+            beside.meets = { ...(beside.joins.before ? { before: sectionMeeting(previous!, section_, section_, tilesAt(section_.startM)) } : {}), ...(beside.joins.after ? { after: sectionMeeting(section_, next!, section_, tilesAt(section_.endM)) } : {}) };
             // The start of a section is bent onto the end of the one before it (blendIntoJoin).
             const bend = (from: PilotSection, to: PilotSection) => { const join = sectionJoinBend(from.route, to.startM - from.offsetM, to.route, to.startM - to.offsetM); return (p: { x: number; z: number }, chainage: number, lateral = 0, heading = 0) => joinOffset(join, p, chainage, lateral, heading); };
             const moved = (p: Vec3, d: Vec3): Vec3 => ({ x: p.x + d.x, y: p.y + d.y, z: p.z + d.z });
