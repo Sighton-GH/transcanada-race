@@ -1,5 +1,5 @@
 import {BridgeJoints} from './bridge-joints';
-import {stands,streetPools} from './stand-shade';
+import {stands} from './stand-shade';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * What the road and the ground are made of, up close. The scanned pictures give the grain; this gives what a highway
@@ -475,7 +475,6 @@ class SurfacePlugin extends MaterialPluginBase {
   this.pbr=material instanceof PBRMaterial;
   const slots:[string,BaseTexture][]=pictures(kind,this.pbr).map(([name,key])=>[name,art[key]]);
   if(kind==='land'&&pack.shadows==='a')slots.push(['lookStand',stands(material.getScene()).map]);
-  if((kind==='road'||kind==='land')&&pack.night==='b')slots.push(['lookPool',streetPools(material.getScene()).map]);
   this.bindings=slots;
  }
  override getClassName():string{return this.name;}
@@ -492,8 +491,8 @@ class SurfacePlugin extends MaterialPluginBase {
  private cold=false;private detail=-1;private tileVersion=-1;
  override bindForSubMesh(u:UniformBuffer):void{
   // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
-  if((pack.night==='b'||pack.shadows==='a')&&(this.kind==='road'||this.kind==='land'))
-   u.updateFloat4('lookPools',pack.night==='b'?streetPools(this._material.getScene()).brightness:0,this.art.shadowReach,0,0);
+  if(pack.shadows==='a'&&(this.kind==='road'||this.kind==='land'))
+   u.updateFloat4('lookPools',0,this.art.shadowReach,0,0);
   if(pack.joints==='a'&&this.kind==='road'){
    u.updateFloat4('lookBridgeA',...this.art.bridges.a)
    u.updateFloat4('lookBridgeB',...this.art.bridges.b)
@@ -532,12 +531,10 @@ class SurfacePlugin extends MaterialPluginBase {
   const scan=pbr?'surfaceAlbedo':'(baseColor.xyz*baseColor.xyz*diffuseColor)',luma=pbr?'clamp(dot(surfaceAlbedo,vec3(.33))/.058,.3,2.4)':kind==='land'?`clamp(dot(baseColor.xyz*baseColor.xyz,vec3(.33))/${GROUND_SCAN},.35,2.)`:'clamp(dot(baseColor.xyz*baseColor.xyz*diffuseColor,vec3(.33))/.066,.3,2.4)';
   const pave=own?'lkPave=lkUv;':kind==='road'?'\n#if defined(ALBEDO) && ALBEDODIRECTUV==0\nlkPave=(vAlbedoUV-lookTile.zw)*lookTile.xy;\n#elif defined(MAINUV1)\nlkPave=vMainUV1;\n#else\nlkPave=vec2(0.);\n#endif\n':'';
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
-  const pools=pack.night==='b'&&(kind==='road'||kind==='land')?write('vec2 poolsAt=tex2Lod(lookPool,(slAt.xz+slPlace.xy)/4096.,0.).xy;slEmit=slEmit+(vec3(.29,.164,.059)*poolsAt.x+vec3(.218,.258,.304)*poolsAt.y)*lookPools.x*slOpen;'):'';
-  const look=pools+write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
+  const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
   // The base constructor asks for shader hooks before bindings exist.
   const names:string[]=pictures(kind,pbr).map(([name])=>name);
   if(kind==='land'&&pack.shadows==='a')names.push('lookStand');
-  if((kind==='road'||kind==='land')&&pack.night==='b')names.push('lookPool');
   const samplers=names.map(name=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
   const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkRocky:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   // Also used in isolated material previews with no SnowCover plugin.

@@ -1,4 +1,3 @@
-import {trials as pack} from '../trials/pack-6';
 /**
  * Draws the animals of the loaded tiles (src/world/wildlife.ts). Each kind has a few poses; an animal
  * grazes, looks up, wanders and, when a car comes close and fast, runs a little way from the road and
@@ -75,7 +74,7 @@ export class LandAnimals {
   private put(index: number, x: number, y: number, z: number, fx: number, fz: number, size: number): void {
     const i = this.counts[index]!; if (i >= MOST) return;
     if (!this.meshes[index]) {
-      const kind = ANIMALS[Math.floor(index / POSES.length)]!, pose = POSES[index % POSES.length]!, mesh = this.material.mesh(`animal-${kind}-${pose}`, buildAnimal(kind, pose, pack.night!=='now'));
+      const kind = ANIMALS[Math.floor(index / POSES.length)]!, pose = POSES[index % POSES.length]!, mesh = this.material.mesh(`animal-${kind}-${pose}`, buildAnimal(kind, pose, true));
       mesh.parent = this.root; mesh.alwaysSelectAsActiveMesh = true; this.matrices[index] = new Float32Array(MOST * 16); mesh.thinInstanceSetBuffer('matrix', this.matrices[index], 16, false); mesh.thinInstanceCount = 0; this.meshes[index] = mesh;
     }
     this.counts[index] = i + 1; this.drawn++;

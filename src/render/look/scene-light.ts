@@ -1,4 +1,3 @@
-import {streetPools} from './stand-shade';
 import {TyreTrail} from './tyre-trail';
 import {trials as pack} from '../../trials/pack-6';
 /**
@@ -61,7 +60,7 @@ export const TUNNEL_LAMPS:Readonly<Record<TunnelLining,{readonly gapM:number;rea
 const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
-const ROWS=pack.night==='d'?12:7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
+const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
 function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
  d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;
 }
@@ -127,13 +126,6 @@ export class SceneLight {
  }
  /** Rough density of nearby overhead lamps, for light scattered back by low cloud. */
  townGlow=0;
- lightWindow(scene:Scene,x:number,z:number,ox:number,oz:number){
-  const left=Math.floor((x+ox)/8)*8-56,top=Math.floor((z+oz)/8)*8-56
-  const pools=streetPools(scene)
-  write4(this.data,cell(6,37),left+4-ox,top+4-oz,0,0)
-  this.townGlow=Math.max(this.townGlow,pools.writeWindow(this.data,cell(8,0),left,top,pools.brightness))
-  this.changed=true
- }
  /** The lamps to draw this frame, nearest first (the caller keeps to its quality level's number). */
  setLamps(lamps:readonly Lamp[]):void{
   let overhead=0;
@@ -267,7 +259,8 @@ vec4 slLampRay(int i,vec3 p){
   float cone=clamp((along-dir.w)/max(.001,inner-dir.w),0.,1.);cone=cone*cone*(3.-2.*cone);power=power*cone*cone;
   if(kind>1.5){
    // A headlight: a sharp upper edge, the strongest light far down the road and little of it right before the car.
-   ${pack.night==='now'?'':'float shoulder=l.x*dir.z-l.z*dir.x;power=power*(.46+1.25*exp(-39.*shoulder*shoulder)+.32*smoothstep(.02,.23,shoulder));'}
+   // Brightest straight ahead, and further to the right than to the left, where the others come from.
+   float shoulder=l.x*dir.z-l.z*dir.x;power=power*(.46+1.25*exp(-39.*shoulder*shoulder)+.32*smoothstep(.02,.23,shoulder));
    float rise=-l.y-dir.y;float drop=max(0.,-rise)/.026;power=power*mix(1.,.05,smoothstep(-.012,.02,rise))*(1.+4.*smoothstep(.975,1.,along))/(1.+drop*drop);
   }
  }
@@ -275,19 +268,7 @@ vec4 slLampRay(int i,vec3 p){
 }
 `;
 /** Adds every lamp to `lampDiffuse` and `lampSpecular` at a point with normal n seen from v. */
-const poolTap=(k:string)=>`texelAt(slLamps,(${k})%64,8+(${k})/64).xyz`
 const LAMP_LOOP=(specular:boolean,wetRoad=false)=>`
-${pack.night==='d'?`
- vec2 slBlock=(slAt.xz-texelAt(slLamps,37,6).xy)/8.;
- float slLimit=max(abs(slBlock.x-7.5),abs(slBlock.y-7.5));
- if(slLimit<7.49){
-  vec2 slWeight=fract(slBlock);
-  int slStart=int(slBlock.x)+16*int(slBlock.y);
-  vec3 slNearPool=mix(${poolTap('slStart')},${poolTap('slStart+1')},slWeight.x);
-  vec3 slFarPool=mix(${poolTap('slStart+16')},${poolTap('slStart+17')},slWeight.x);
-  slLampDiffuse=slLampDiffuse+mix(slNearPool,slFarPool,slWeight.y)*slOpen*(.18+.82*max(0.,slN.y))*(1.-smoothstep(5.,7.49,slLimit));
- }
-`:''}
  int lampTotal=int(slSunColour.w);
  if(lampTotal>0){
  for(int i=0;i<${LAMP_CAPACITY};i++){
@@ -347,7 +328,7 @@ class SceneLightPlugin extends MaterialPluginBase {
   const retro=/line|marking|chevron|arrow/.test(name)?'.35':/sign|delineator|reflector/.test(name)?'.13':'0.';
   const minimum=!pbr&&/minimum/.test(name),sign=!pbr&&/road-sign-faces/.test(name);
   const water=!pbr&&/water/.test(name),road=!pbr&&!water&&/asphalt/.test(name);
-  const eyes=pack.night!=='now'&&name==='land-things';
+  const eyes=name==='land-things';
   const key=`${eyes}/${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
   if(known)return known;
   const write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
