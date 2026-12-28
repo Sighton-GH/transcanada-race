@@ -10,3 +10,11 @@ it('assigns damage substrates',()=>{
  expect(wallMaterial('warehouse')).toBe('metal');
  expect(wallMaterial('greenhouse')).toBe('glass');
 });
+import {bayCut} from '../src/world/building-shapes';
+it('drops loading thresholds to floor grade and keeps domestic sills up',()=>{
+ const door=bayCut(4,3,OPENING.dock),window=bayCut(4,3,OPENING.house);
+ expect(door.bottom).toBe(0);
+ expect(door.depth).toBeGreaterThan(window.depth);
+ expect(window.bottom).toBeGreaterThan(0);
+ expect(door.margin).toBeLessThan(window.margin);
+});

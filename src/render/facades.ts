@@ -91,8 +91,14 @@ class FacadePlugin extends MaterialPluginBase {
   override hasTexture(texture: BaseTexture): boolean { return texture === this.cladding || texture === this.openings; }
   override isReadyForSubMesh(): boolean { return this.cladding.isReady() && this.openings.isReady(); }
   override getUniforms() { return { ubo: [{ name: 'facadeState', size: 4, type: 'vec4' }], fragment: 'uniform vec4 facadeState;\n' }; }
-  override bindForSubMesh(uniforms: UniformBuffer): void {
-    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, 0);
+  override bindForSubMesh(uniforms: UniformBuffer,scene:Scene,_engine:unknown,part:import('@babylonjs/core/Meshes/subMesh').SubMesh): void {
+    const mesh=part.getRenderingMesh(),range=mesh.metadata?.facadeRange;
+    let fade=0;
+    if(range&&scene.activeCamera&&pack4.buildings!=='now'){
+      const d=mesh.getBoundingInfo().boundingSphere.centerWorld.subtract(scene.activeCamera.globalPosition).length();
+      fade=Math.max(0,Math.min(1,(d/range-.76)/.24));
+    }
+    uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, fade);
     uniforms.setTexture('facadeCladding', this.cladding); uniforms.setTexture('facadeOpenings', this.openings);
   }
   override getCustomCode(shaderType: string, shaderLanguage = 0): { [pointName: string]: string } | null {
@@ -101,7 +107,9 @@ class FacadePlugin extends MaterialPluginBase {
       ? { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute ${a}: vec4f;`).join('') + '\nvarying vFacadeCoords: vec4f;varying vFacadeCodes: vec4f;varying vFacadeTint: vec4f;\n', CUSTOM_VERTEX_MAIN_END: '\nvertexOutputs.vFacadeCoords=vertexInputs.facadeCoords;vertexOutputs.vFacadeCodes=vertexInputs.facadeCodes;vertexOutputs.vFacadeTint=vertexInputs.facadeTint;\n' }
       : { CUSTOM_VERTEX_DEFINITIONS: FACADE_ATTRIBUTES.map(a => `attribute vec4 ${a};`).join('') + '\nvarying vec4 vFacadeCoords;varying vec4 vFacadeCodes;varying vec4 vFacadeTint;\n', CUSTOM_VERTEX_MAIN_END: '\nvFacadeCoords=facadeCoords;vFacadeCodes=facadeCodes;vFacadeTint=facadeTint;\n' };
     if (shaderType !== 'fragment') return null;
-    const common = { CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? WGSL_DEFINITIONS : GLSL_DEFINITIONS, CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ? WGSL_MAIN : GLSL_MAIN };
+    const common = { CUSTOM_FRAGMENT_DEFINITIONS: wgsl ? WGSL_DEFINITIONS : GLSL_DEFINITIONS, CUSTOM_FRAGMENT_MAIN_BEGIN: wgsl ?
+      WGSL_MAIN+'\nif(uniforms.facadeState.w>fract(dot(floor(fragmentInputs.position.xy),vec2f(.75488,.56984)))){discard;}\n' :
+      GLSL_MAIN+'\nif(facadeState.w>fract(dot(floor(gl_FragCoord.xy),vec2(.75488,.56984))))discard;\n' };
     if (pbr) return { ...common,
       CUSTOM_FRAGMENT_UPDATE_ALBEDO: wgsl ? '\nsurfaceAlbedo=toLinearSpaceVec3(facadeAlbedo);\n' : '\nsurfaceAlbedo=toLinearSpace(facadeAlbedo);\n',
       CUSTOM_FRAGMENT_UPDATE_METALLICROUGHNESS: '\nmetallicRoughness.g=mix(metallicRoughness.g,.1,facadeGlass);\n',

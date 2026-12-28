@@ -311,7 +311,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  };
  /** The small parts of buildings: near only, and left out on Minimum. */
  const facadeDetails=new Set<Mesh>();let detailRangeM=0;
- const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0)mesh.addLODLevel(mesh.name.includes('-near-')?Math.min(155,detailRangeM*.3):detailRangeM,null);};
+ const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0){
+  const range=mesh.name.includes('-near-')?Math.min(155,detailRangeM*.3):detailRangeM;
+  mesh.addLODLevel(range,null);mesh.metadata={...mesh.metadata,facadeRange:range};
+ }};
  trees.push(...forest.meshes);
  const signAtlas=new SignAtlas(scene);
  const setQuality=(next:QualityProfile)=>{forest.state.smooth=next.samples>1&&next.post>0;
@@ -414,6 +417,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    else if(kind==='building')installed=(surface.facades??[]).map(part=>{
     const mesh=facadeMesh(scene,`streamed-building${part.detail?'-detail':''}-${id}-${part.key}`,part);mesh.parent=root;
     reclaim.push(()=>{facadeDetails.delete(mesh);ranges.delete(mesh);unbindScannedMesh(mesh);mesh.dispose(false,false);});
+    if(part.flat){
+     const flat=facadeMesh(scene,mesh.name+'-flat',part.flat);
+     flat.parent=root;bindScannedMesh(flat,buildings);mesh.addLODLevel(165,flat);
+     reclaim.push(()=>{unbindScannedMesh(flat);flat.dispose(false,false);});
+    }
     bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}else ranges.add(mesh,'building');
     return mesh;
    });

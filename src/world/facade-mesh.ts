@@ -6,6 +6,7 @@
 import { CLAD_REPEAT_M, LIT, type Clad } from './facade-layers';
 
 export interface FacadeMesh {
+  flat?: FacadeMesh;
   instances?:Float32Array;
   /** Spatial cell, for culling. */
   key: string;
