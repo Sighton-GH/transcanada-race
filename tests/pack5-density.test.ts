@@ -17,3 +17,9 @@ it('holds a body longer than it takes to wake it',()=>{
  expect(catching(11,0,5,true)).toBe(false);
  expect(catching(11,0,5,false)).toBe(true);
 });
+import {scanRoad} from '../src/ai/chain';
+import type {WorldRoute} from '../src/world/route';
+it.each([1,-1])('finds a crest in direction %i',d=>{
+ const road={length:1200,sample:(s:number)=>({heading:0,grade:s<600?.05:-.05})} as WorldRoute;
+ expect(scanRoad(road,600-50*d,d,250)).toBe(70);
+});

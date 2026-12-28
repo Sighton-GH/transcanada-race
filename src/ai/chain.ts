@@ -4,17 +4,38 @@ import type {WeatherState} from '../race/types';
 export function usableSight(fog:number,wet:number,speed:number,delay:number){
  return Math.max(12,350-275*fog-80*wet-speed*delay);
 }
-export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldRoute,w:WeatherState,time:number){
- const v=Math.max(0,a.vehicle.speedMps),d=a.direction,m=a.progressM;
- const id=a.id.charCodeAt(a.id.length-1),delay=.36+(id%7)*.1+((Math.floor(time/3)+id)%17===0?1.25:0);
- const road=route.sample(m),limit=usableSight(w.fog,w.wetness,v,delay);
- let sight=limit;
+import {sight as policy} from '../trials/pack-5';
+interface View {route:WorldRoute; m:number; direction:number; clear:number; time:number}
+const views=new WeakMap<WorldGroundActor,View>();
+export function scanRoad(route:WorldRoute,m:number,d:number,limit:number){
+ const road=route.sample(m);
  for(let r=35;r<limit;r+=35){
   const at=m+r*d;
   if(at<0||at>route.length)break;
   const next=route.sample(at);
-  if(Math.cos(next.heading-road.heading)<.94||(road.grade-next.grade)*d>.053){sight=r;break}
+  if(Math.cos(next.heading-road.heading)<.94||(road.grade-next.grade)*d>.053)return r;
  }
+ return limit;
+}
+export function sightAt(a:WorldGroundActor,route:WorldRoute,limit:number,time:number){
+ const m=a.progressM,d=a.direction;
+ if(policy==='now')return scanRoad(route,m,d,limit);
+ let view=views.get(a);
+ if(view&&view.route===route&&view.direction===d){
+  const distance=(m-view.m)*d;
+  const refresh=policy==='a'?4:Math.min(15,view.clear*.08);
+  if(distance>=0&&distance<refresh&&time>=view.time&&time-view.time<.65)
+    return Math.min(limit,view.clear-distance);
+ }
+ const clear=scanRoad(route,m,d,Math.min(350,limit+16));
+ if(!view)views.set(a,view={route,m,direction:d,clear,time});
+ else {view.route=route;view.m=m;view.direction=d;view.clear=clear;view.time=time}
+ return Math.min(limit,clear);
+}
+export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldRoute,w:WeatherState,time:number){
+ const v=Math.max(0,a.vehicle.speedMps),d=a.direction,m=a.progressM;
+ const id=a.id.charCodeAt(a.id.length-1),delay=.36+(id%7)*.1+((Math.floor(time/3)+id)%17===0?1.25:0);
+ const sight=sightAt(a,route,usableSight(w.fog,w.wetness,v,delay),time);
  a.sightM=sight;
  a.queue=false;
  for(const b of all){

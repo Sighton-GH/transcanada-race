@@ -657,13 +657,26 @@ export class PhysicalAgentCoordinator {
   /** Gives each civilian vehicle its body back when somebody comes near, and has those with nobody near move along their lane without one. */
   /** Things lying on the road that drivers steer round, such as a spike strip; the owner fills it before each tick. */
   readonly laid: RouteFollowerObstacle[] = [];
+  private readonly hazards:NearCar[]=[];
+  private readonly hazardPool:NearCar[]=[];
+  private readonly playerMotion:NearCar={progressM:0,lateralM:0,speedMps:0};
   private places=new Map<string,RouteFollowerObstacle>();
   private shareOut(bindings: readonly ActorBinding[], obstacles: readonly RouteFollowerObstacle[], elapsedS: number): void {
     const place=this.places;
     place.clear();
     for(const item of obstacles)place.set(item.id,item);
-    const at = place.get('player')!, player: NearCar = { progressM: at.progressM, lateralM: at.laneOffsetM, speedMps: this.physics.state.speedMps * at.direction };
-    const others: NearCar[] = bindings.filter(b => b.active && place.has(b.id) && (b.other?.kind !== 'civilian' || ((dense==='b'||dense==='d'||dense==='e'||dense==='f') && (b.vehicle.destroyed||b.other.incident))) && this.physical.has(b.id)).map(b => ({ progressM: b.progressM, lateralM: place.get(b.id)!.laneOffsetM, speedMps: b.vehicle.speedMps * b.direction }));
+    const at=place.get('player')!,player=this.playerMotion,others=this.hazards;
+    player.progressM=at.progressM;player.lateralM=at.laneOffsetM;
+    player.speedMps=this.physics.state.speedMps*at.direction;
+    others.length=0;
+    for(const b of bindings){
+      if(!b.active||!this.physical.has(b.id))continue;
+      if(b.other?.kind==='civilian'&&!((dense==='b'||dense==='d'||dense==='e'||dense==='f')&&(b.vehicle.destroyed||b.other.incident)))continue;
+      const o=place.get(b.id);if(!o)continue;
+      const h=this.hazardPool[others.length]??={progressM:0,lateralM:0,speedMps:0};
+      h.progressM=b.progressM;h.speedMps=b.vehicle.speedMps*b.direction;h.lateralM=o.laneOffsetM;
+      others.push(h);
+    }
     for (const binding of bindings) {
       const state = binding.vehicle, coaster = this.coasters.get(binding.id), here = place.get(binding.id);
       if (!binding.other || !here || !this.physical.has(binding.id)) continue;
@@ -687,7 +700,8 @@ export class PhysicalAgentCoordinator {
           encounter=true;break;
         }
       }
-      const near = encounter || !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
+      const emergency=horizontalDistance(state.position,this.physics.state.position)<(here.lengthM+at.lengthM)*.5+6;
+      const near = emergency || encounter || !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));
       const unstable=isRig(state.definitionId)&&
         (trailerLean(state.trailerPoses)>.04||Math.abs(state.verticalSpeedMps??0)>1.4);
       const fit = !unstable&&!binding.other.crew?.hooked&&!binding.other.incident&&!state.destroyed && (crossing || Math.abs(here.laneOffsetM - binding.laneOffsetM) < 1.2) && binding.progressM > 30 && binding.progressM < this.route.length - 30;

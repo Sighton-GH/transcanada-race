@@ -14,3 +14,4 @@ export const orders=pick('orders',{now:'Existing pursuit',a:'Obey pull-over orde
 export const memory=pick('memory',{now:'Reset surroundings',a:'Chronological wall blows',b:'Deepest strike per wall cell and final positions'},'b');
 export const crush=pick('crush',{now:'Rigid contact',a:'Damped progressive zone',b:'Constant force plateau until bottomed'},'b');
 export const seat=pick('seat',{now:'Prior driver grip and vapour',a:'Release hands, through-glass fractures and coolant steam',b:'Also widen beacon pulse for mirror sampling'},'b');
+export const sight=pick('sight',{now:'Full road scan each look',a:'Refresh after four metres',b:'Adaptive sight cache with conservative distance expiry'},'b');
