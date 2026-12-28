@@ -6,7 +6,7 @@ import type { Vec3 } from '../../src/world/geodesy';
 import { loadRaceWorld, type RaceWorld } from '../../src/world/race-world';
 import { raceWorldFetch } from './race-world-fetch';
 
-export interface DrawnSurface { kind: string; positions: Float32Array; indices: Uint32Array; uvs?: readonly number[] }
+export interface DrawnSurface { kind: string; positions: Float32Array; indices: Uint32Array; uvs?: readonly number[]; blocks?: readonly [number, number] }
 export interface DrawnTile { id: string; interval: readonly [number, number]; anchor: Vec3; surfaces: DrawnSurface[]; prepareMs: number; /** The ground as the renderer gets it, with its trees, cards and things. */ ground?: SurfaceMesh }
 
 export function pilotSections(race: RaceWorld): PilotSection[] {
@@ -28,7 +28,7 @@ async function collector(race: RaceWorld, collided?: CollisionObserver) {
     installStreamedSurface(id: string, kind: string, mesh: SurfaceMesh, uvs: readonly number[], anchor?: Readonly<Vec3>) {
       let tile = tiles.get(id);
       if (!tile) tiles.set(id, tile = { id, interval: [0, 0], anchor: { x: 0, y: 0, z: 0 }, surfaces: [], prepareMs: 0 });
-      if (!tile.surfaces.some(s => s.kind === kind)) tile.surfaces.push({ kind, positions: mesh.positions, indices: Uint32Array.from(mesh.indices), ...(kind === 'road' ? { uvs } : {}) });
+      if (!tile.surfaces.some(s => s.kind === kind)) tile.surfaces.push({ kind, positions: mesh.positions, indices: Uint32Array.from(mesh.indices), ...(mesh.blocks ? { blocks: mesh.blocks } : {}), ...(kind === 'road' ? { uvs } : {}) });
       if (kind === 'terrain') tile.ground ??= mesh;
       if (mesh.interval) tile.interval = mesh.interval;
       if (anchor) tile.anchor = { ...anchor };

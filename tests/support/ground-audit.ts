@@ -39,8 +39,9 @@ function soup(tile: DrawnTile, family: string): Soup {
   const list: number[] = [], cells = new Map<number, number[]>();
   for (const surface of tile.surfaces) {
     if (FAMILY(surface.kind) !== family) continue;
-    const { positions: q, indices: n } = surface;
-    for (let t = 0; t + 2 < n.length; t += 3) for (let k = 0; k < 3; k++) { const v = n[t + k]! * 3; list.push(q[v]! + tile.anchor.x, q[v + 1]! + tile.anchor.y, q[v + 2]! + tile.anchor.z); }
+    const { positions: q, indices: n, blocks } = surface;
+    // A block of rock stands on the ground and hides it: neither a second sheet nor an open edge.
+    for (let t = 0; t + 2 < n.length; t += 3) if (!blocks || n[t]! < blocks[0] || n[t]! >= blocks[1]) for (let k = 0; k < 3; k++) { const v = n[t + k]! * 3; list.push(q[v]! + tile.anchor.x, q[v + 1]! + tile.anchor.y, q[v + 2]! + tile.anchor.z); }
   }
   const p = Float64Array.from(list), count = p.length / 9;
   for (let t = 0; t < count; t++) {

@@ -66,6 +66,7 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
     }
   }
   if(left===triangles)return;
+  mesh.blocks=[mesh.positions.length/3,p.length/3];
   mesh.positions=Float32Array.from(p);mesh.indices=Uint32Array.from(f);
   if(tile.uvs)tile.uvs=uv;
 }

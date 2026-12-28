@@ -96,6 +96,8 @@ export interface SurfaceMesh {lotSlope?:{grade:number;x:number;z:number};mappedW
  solid?:Uint32Array;
  /** Terrain tiles of a joined race route: ground cover by material, grouped by the installer in the section's own frame. */
  groundCover?:Readonly<Record<string,readonly number[]>>;
+ /** Terrain: the vertices, from and to, of the blocks of rock that stand on it (src/world/rock-pieces.ts). They are no second sheet of ground. */
+ blocks?:readonly [number,number];
  /** Roadside buildings (kind 'building'): what is drawn for these solid walls (src/world/building-shapes.ts), relative to the same anchor. */
  facades?:readonly FacadeMesh[];
  /** Terrain tiles of a joined race route: where this ground lies on the ground map (src/world/land-map.ts). */

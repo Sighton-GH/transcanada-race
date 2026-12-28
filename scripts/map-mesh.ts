@@ -33,7 +33,7 @@ async function collector(race: RaceWorld) {
       if(installed.has(mesh))return ()=>{};
       installed.add(mesh);
       visible.set(tile,installed);
-      if(kind!=='building')tile.surfaces.push({ kind, positions: mesh.positions, indices: Uint32Array.from(mesh.indices), ...(kind === 'road' ? { uvs } : {}) });
+      if(kind!=='building')tile.surfaces.push({ kind, positions: mesh.positions, indices: Uint32Array.from(mesh.indices), ...(mesh.blocks ? { blocks: mesh.blocks } : {}), ...(kind === 'road' ? { uvs } : {}) });
       if (kind === 'terrain') tile.ground ??= mesh;
       if (mesh.interval) tile.interval = mesh.interval;
       if (anchor) tile.anchor = { ...anchor };
