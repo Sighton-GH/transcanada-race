@@ -11,3 +11,4 @@ export const dense=pick('dense',{now:'Alternating wheel rays',a:'Route tangent w
 export const tow=pick('tow',{now:'Cable to shoulder',a:'Slide bed winch',b:'Front axle lift'},'a');
 export const movement=pick('movement',{now:'Seated crews',a:'Damped pose transitions',b:'Distance locked feet',c:'Spring torso and planted feet'},'c');
 export const orders=pick('orders',{now:'Existing pursuit',a:'Obey pull-over order',b:'Hold throttle to continue'},'a');
+export const memory=pick('memory',{now:'Reset surroundings',a:'Chronological wall blows',b:'Deepest strike per wall cell and final positions'},'b');

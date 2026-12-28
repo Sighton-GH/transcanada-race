@@ -93,16 +93,7 @@ export class TreeColliderField {
     this.removeTile(id);
     const list = trunks.filter(t => [t.x, t.y, t.z, t.radiusM, t.heightM].every(Number.isFinite) && t.radiusM > 0 && t.heightM > 0);
     this.tiles.set(id, list);
-    const saved=this.savedFalls.get(id);
-    if(saved)changedTrees();
-    if(saved)for(const [i,f] of saved){
-      const t=list[i];if(!t)continue;
-      this.down.set(t,f);
-      if(postBends.has(t)){
-        for(const other of frameSupports.get(t)??[t])this.broken.add(other);
-        postBends.get(t)?.(f);
-      }else falls.set(t.source??t,f);
-    }
+    this.readFalls(id);
     for (const trunk of list) {
       const key = cellKey(Math.floor(trunk.x / CELL_M), Math.floor(trunk.z / CELL_M));
       const cell = this.cells.get(key);
@@ -208,6 +199,36 @@ export class TreeColliderField {
     this.active.get(t)?.setEnabled(true);
   }
   /** Everything that was knocked down stands again, also on tiles that are away: a new drive, or one taken up from a save. */
+  saveFalls(){
+    const out:import('../race/surroundings').Fallen[]=[];
+    for(const [id,list] of this.savedFalls)if(!this.tiles.has(id))for(const [i,f] of list)out.push([id,i,f]);
+    for(const [id,list] of this.tiles) {
+      if(!this.down.size)break;
+      for(const [t,f] of this.down){const i=list.indexOf(t);if(i>=0)out.push([id,i,f]);}
+    }
+    return out.slice(-96);
+  }
+  restoreFalls(records:import('../race/surroundings').Fallen[]){
+    for(const [id,i,f] of records){
+      let list=this.savedFalls.get(id);
+      if(!list)this.savedFalls.set(id,list=new Map());
+      list.set(i,f);
+    }
+    for(const id of this.tiles.keys())this.readFalls(id);
+  }
+  private readFalls(id:string){
+    const list=this.tiles.get(id)!;
+    const saved=this.savedFalls.get(id);
+    if(saved)changedTrees();
+    if(saved)for(const [i,f] of saved){
+      const t=list[i];if(!t)continue;
+      this.down.set(t,f);
+      if(postBends.has(t)){
+        for(const other of frameSupports.get(t)??[t])this.broken.add(other);
+        postBends.get(t)?.(f);
+      }else falls.set(t.source??t,f);
+    }
+  }
   standAgain(){
     for(const t of this.broken)this.restorePost(t);
     for(const t of this.down.keys())falls.delete(t.source??t);

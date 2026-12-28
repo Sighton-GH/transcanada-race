@@ -175,7 +175,7 @@ const compliance={wood:.8,stucco:.48,brick:.32,concrete:.065,metal:.53,glass:1.7
 export function wallDepth(material:Surface,dv:number){
  return Math.min(1,Math.max(0,dv-1)*compliance[material]/16);
 }
-interface Scar extends Vec3 {material?:Surface;nx:number;nz:number;dv:number}
+export interface Scar extends Vec3 {material?:Surface;nx:number;nz:number;dv:number}
 /** One blow to draw, or null for a wall that is whole again. */
 export interface Blow extends Vec3 {nx:number;nz:number;depth:number;material:Surface}
 type Stamp=(blow:Blow|null)=>void;
@@ -312,3 +312,4 @@ export function cladding(parts:readonly FacadeMesh[],anchor:Readonly<Vec3>,point
  }
  return result;
 }
+export const wallHistory=()=>hits.slice();

@@ -53,18 +53,7 @@ export class LandSolidField {
   addTile(id: string, forest: Float32Array | undefined, land: SolidLand): void {
     this.removeTile(id); const trees = forest ?? new Float32Array(0);
     this.tiles.set(id, { number: this.nextTile++, forest: trees, forestCount: Math.floor(trees.length / TREE_STRIDE), land }); this.centre = null;
-    const records=this.savedFalls.get(id);
-    if(records){
-      const tile=this.tiles.get(id)!;
-      for(const [i,fall] of records){
-        const tree=this.read(tile,i)?.tree;if(!tree)continue;
-        this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
-        const list=i<tile.forestCount?tile.forest:tile.land.close;
-        let map=landFalls.get(list);if(!map)landFalls.set(list,map=new Map());
-        map.set(i<tile.forestCount?i:i-tile.forestCount,fall);
-      }
-      changedTrees();
-    }
+    this.readFalls(id);
   }
   removeTile(id: string): void {
     const tile = this.tiles.get(id); if (!tile) return;
@@ -154,6 +143,35 @@ export class LandSolidField {
   get stats(): LandSolidStats { return { tiles: this.tiles.size, active: this.active.size, peakActive: this.peakActive, created: this.created, refreshes: this.refreshes }; }
   /** Forgets every collider without touching the (already freed) world. */
   /** As TreeColliderField.standAgain. */
+  saveFalls(){
+    const out:import('../race/surroundings').Fallen[]=[];
+    for(const [id,list] of this.savedFalls)if(!this.tiles.has(id))for(const [i,f] of list)out.push([id,i,f]);
+    for(const [id,tile] of this.tiles)for(const [k,t] of this.felled)
+      if(Math.floor(k/TILE)===tile.number)out.push([id,k%TILE,this.down.get(t)!]);
+    return out.slice(-96);
+  }
+  restoreFalls(records:import('../race/surroundings').Fallen[]){
+    for(const [id,i,f] of records){
+      let list=this.savedFalls.get(id);
+      if(!list)this.savedFalls.set(id,list=new Map());
+      list.set(i,f);
+    }
+    for(const id of this.tiles.keys())this.readFalls(id);
+  }
+  private readFalls(id:string){
+    const records=this.savedFalls.get(id);
+    if(records){
+      const tile=this.tiles.get(id)!;
+      for(const [i,fall] of records){
+        const tree=this.read(tile,i)?.tree;if(!tree)continue;
+        this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
+        const list=i<tile.forestCount?tile.forest:tile.land.close;
+        let map=landFalls.get(list);if(!map)landFalls.set(list,map=new Map());
+        map.set(i<tile.forestCount?i:i-tile.forestCount,fall);
+      }
+      changedTrees();
+    }
+  }
   standAgain(): void {
     for (const tile of this.tiles.values()) { landFalls.delete(tile.forest); landFalls.delete(tile.land.close); }
     this.felled.clear(); this.down.clear(); this.savedFalls.clear(); changedTrees();
