@@ -24,3 +24,7 @@ it('ends rock mesh at missing terrain and sharp drops',()=>{
  expect(netSpan(p,{x:1,y:5,z:0})).toBe(false);
  expect(netSpan(p,{x:4,y:1,z:0})).toBe(false);
 });
+import {mergePaths} from '../src/world/highway-walls';
+it('uses measured avalanche width in preference to overlapping warning sites',()=>{
+ expect(mergePaths([110,260],[['avalanche',100,50],['crossing',200,22]])).toEqual([[100,50],[260,72]]);
+});

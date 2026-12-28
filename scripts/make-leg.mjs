@@ -18,6 +18,7 @@ const steps=[
   ...(config.synthetic?[['synthetic']]:[]),
   node('race-legs','build',legsFile),
   ['activate'],
+  node('route-protection'),
   ...(config.roadside??[]).map(path=>node('osm/build-roadside','build',path)),
   ['roadside'],
   node('surroundings/build-surroundings',...(config.extract?['--extract',config.extract]:[])),

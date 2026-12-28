@@ -1,3 +1,4 @@
+import {sites} from './generated/protection-sites';
 import {pack4} from '../trials/pack-4';
 /**
  * Structures over and around the highway that the route package does not carry: the bridges
@@ -95,7 +96,14 @@ export function overpassPlans(route: WorldRoute): OverpassPlan[] {
 /** The overpasses of the route's own data, but for those that a crossroads or a mapped road, ramp, path or railway with its own bridge replaces. */
 function overpassCandidates(route: WorldRoute): OverpassPlan[] {
   const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s), mapped = linkCrossingsOver(route);
-  return (data?.overpasses ?? eastDecks[route.id] ?? []).filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
+  const candidates:OverpassSpec[]=[...(data?.overpasses??eastDecks[route.id]??[])];
+  if(pack4.protection==='a')for(const [kind,s,w] of sites[route.id]??[]){
+    if(kind!=='crossing'||candidates.some(o=>Math.abs(o.chainageM-s)<Math.max(w,70)))continue;
+    if([-1,0,1].some(k=>route.sample(Math.max(0,Math.min(route.length,s+k*w*.45))).structure==='tunnel'))continue;
+    candidates.push({id:'wildlife-'+s,name:'Wildlife crossing',structureNumber:String(s),kind:'road',chainageM:s,
+      widthM:w,skewDeg:90,lengthM:null,alongFromM:s-w/2,alongToM:s+w/2,status:'modelled'});
+  }
+  return candidates.filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
     && !crossroads.some(s => Math.abs(s - o.chainageM) < INTERCHANGE_CLEAR_M)
     && !mapped.some(s => Math.abs(s - o.chainageM) < LINK_CLEAR_M)).map(o => planOverpass(route, o));
 }
@@ -389,10 +397,14 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
 /** Posts and rails along one edge of a deck: a road bridge's top rail, a fence on a footbridge. */
 function fence(steel: MeshBuilder, at: (r: number, w: number, y: number) => Vec, r0: number, r1: number, w: number, surface: (r: number) => number, base: number, height: number): void {
   const post = .07, step = height > 1 ? 2.5 : 3;
-  for (let r = r0 + .3; r <= r1 - .3; r += step) {
+  const length=r1-r0-.6;
+  if(length<=0)return;
+  const count=pack4.protection==='a'?Math.ceil(length/step):Math.floor(length/step);
+  for(let i=0;i<=count;i++){
+    const r=r0+.3+i*(pack4.protection==='a'?length/count:step);
     const y = surface(r) + base, c: Vec[] = [];
     for (const yy of [y, y + height]) for (const [dr, dw] of [[-post, -post], [post, -post], [post, post], [-post, post]] as const) c.push(at(r + dr, w + dw, yy));
-    steel.box(c, { bottom: true, top: true });
+    steel.box(c, pack4.protection==='a'?{}:{ bottom: true, top: true });
   }
   for (const level of height > 1 ? [.35, height / 2, height] : [height]) {
     for (let r = r0 + .3; r < r1 - .3 - 1e-6; r += 4) {
@@ -406,7 +418,7 @@ function fence(steel: MeshBuilder, at: (r: number, w: number, y: number) => Vec,
     for (let r = r0 + .3; r < r1 - .3; r += 2.5) {
       const rb = Math.min(r1 - .3, r + 2.5), c: Vec[] = [];
       for (const yy of [.35, height - .05]) for (const [rr, dw] of [[r, -.01], [rb, -.01], [rb, .01], [r, .01]] as const) c.push(at(rr, w + dw, surface(rr) + base + yy));
-      steel.box(c, { bottom: true, top: true });
+      steel.box(c, pack4.protection==='a'?{}:{ bottom: true, top: true });
     }
   }
 }

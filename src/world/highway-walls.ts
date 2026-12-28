@@ -1,3 +1,4 @@
+import {sites} from './generated/protection-sites';
 import {HIGHWAY_1_SIGNS} from './generated/highway-1-signs';
 import {pack4} from '../trials/pack-4';
 import { walls } from './generated/highway-walls';
@@ -47,14 +48,16 @@ export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBui
 /** Modelled catch works on the rising side of an inventoried avalanche path.
  * A failed terrain probe drops that bay rather than hanging it in the air. */
 function snowDefences(route:WorldRoute,start:number,end:number,mesh:MeshBuilder,ground:(x:number,z:number)=>number|undefined){
-  for(const centre of HIGHWAY_1_SIGNS[route.id]?.avalanchePaths??[]){
-    if(centre+36<start||centre-36>end)continue;
+  const paths=mergePaths(HIGHWAY_1_SIGNS[route.id]?.avalanchePaths??[],sites[route.id]??[]);
+  for(const [centre,width] of paths){
+    const spacing=Math.max(3,Math.min(18,width/12));
+    if(centre+6*spacing<start||centre-6*spacing>end)continue;
     for(const side of [-1,1]){
       const at=roadside(route,centre,side),base=at(5,0),summit=at(55,0);
       const high=ground(summit[0],summit[2]),low=ground(base[0],base[2]);
       if(high===undefined||low===undefined||high-low<13)continue;
       for(let k=-6;k<6;k++){
-        const s=Math.max(start,centre+6*k),t=Math.min(end,centre+6*(k+1));
+        const s=Math.max(start,centre+spacing*k),t=Math.min(end,centre+spacing*(k+1));
         if(t-s<.12)continue;
         const a=roadside(route,s,side),b=roadside(route,t,side);
         for(const d of [18,42,54]){
@@ -84,3 +87,10 @@ function snowDefences(route:WorldRoute,start:number,end:number,mesh:MeshBuilder,
   }
 }
 export function damHeight(k:number){return Math.max(.3,Math.min(2.65,(6-Math.abs(k))*1.2));}
+
+export function mergePaths(fallback:readonly number[],records:readonly [string,number,number][]){
+ const spans: [number,number][]=[];
+ for(const [kind,s,w] of records)if(kind==='avalanche')spans.push([s,w]);
+ for(const s of fallback)if(!spans.some(([p,w])=>Math.abs(p-s)<w/2+8))spans.push([s,72]);
+ return spans;
+}
