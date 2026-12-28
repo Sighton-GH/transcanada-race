@@ -62,7 +62,7 @@ export function validRecovery(r:unknown){
 }
 
 /** The tow truck: how high its bed is, how far behind its middle a load rests, the longest car it takes, how far in front of the wreck it stops, past what it pulls over, and its winch. */
-export const TOW={bedM:1.23,restM:1.24,longestM:5.8,aheadM:27,clearM:5,cableM:22,winchMps:1.6} as const;
+export const TOW={bedM:1.23,restM:1.24,longestM:5.8,aheadM:27,clearM:5,cableM:30,winchMps:1.6} as const;
 
 export interface Pickup {x:number;z:number;heading:number;side:number}
 /** Seconds to get a wreck on to the bed from where it stands beside or behind the truck. */

@@ -38,6 +38,11 @@ export function restartLimit(time:number,release:number,speed:number,heavy:boole
  if(since>5)return Infinity;
  return Math.max(0,speed)+.55+since*(heavy?.65:1.3);
 }
+/** Where a vehicle stands across the road: the one that broke down half in a lane is not where it was heading. */
+export function standsAt(b:WorldGroundActor,route:WorldRoute){
+ const road=route.sample(b.progressM),{x,z}=b.vehicle.position;
+ return (x-road.x)*Math.cos(road.heading)-(z-road.z)*Math.sin(road.heading);
+}
 export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldRoute,w:WeatherState,time:number){
  const v=Math.max(0,a.vehicle.speedMps),d=a.direction,m=a.progressM;
  const id=a.id.charCodeAt(a.id.length-1),delay=.36+(id%7)*.1+((Math.floor(time/3)+id)%17===0?1.25:0);
@@ -53,10 +58,11 @@ export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldR
   const gap=d*(b.progressM-m);
   if(gap<=0||gap>sight)continue;
   if(b.direction!==d){if(gap<85&&b.incident)watching=true;continue}
-  const inLane=Math.abs(a.laneOffsetM-b.laneOffsetM)<2.55;
+  const inLane=Math.abs(a.laneOffsetM-(b.incident&&b.vehicle.speedMps<1?standsAt(b,route):b.laneOffsetM))<(b.incident?2.4:2.55);
   if(!inLane&&!b.incident)continue;
   const decel=(heavy?3.1:5.4)*(w.temperatureC<0&&w.wetness>.2?.32:1-w.wetness*.35);
-  const room=Math.max(0,gap-(heavy?15:9)-v*delay);
+  // Behind a crash there is space left to turn out and drive round it.
+  const room=Math.max(0,gap-(heavy?15:9)-(b.incident?heavy?9:6:0)-v*delay);
   // Past a scene beside the lane: slowly, as the law asks (about 60% of the usual speed, 70 km/h at most), never at a crawl.
   const past=Math.max(9,Math.min(19.4,a.initialTargetSpeedMps*.6));
   const pace=inLane?Math.sqrt(Math.max(0,b.vehicle.speedMps)**2+2*decel*room):Math.sqrt(past*past+2*decel*Math.max(0,room-20));

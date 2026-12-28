@@ -161,12 +161,15 @@ const comesUpFast = (distanceM: number, closingMps: number, brakeMps2: number) =
 export function routeFollowingControl(state: VehicleState, route: WorldRoute, plan: RouteFollowerPlan): RouteFollowerControl {
   const def = getVehicleDefinition(state.definitionId), direction = plan.direction ?? 1;
   const grip = clamp(plan.grip ?? 1, .15, 1.2), speed = Math.max(0, state.speedMps);
-  const here = trafficRoad(route, plan.progressM, direction), lookahead = clamp(9 + speed * .55, 9, Math.max(9, plan.lookaheadMaxM ?? 42));
-  const next = trafficRoad(route, clamp(plan.progressM + direction * lookahead, 0, plan.endM), direction);
+  const here = trafficRoad(route, plan.progressM, direction);
   const path = plan.path, pathOffset = (s: number) => path!.offsetAt(clamp(s, 0, plan.endM));
   const laneAt = (offsetM: number, width: number) => plan.laneLimitsM ? clamp(offsetM, Math.min(...plan.laneLimitsM), Math.max(...plan.laneLimitsM))
     : clamp(offsetM, -width / 2 + def.widthM / 2 + .25, width / 2 - def.widthM / 2 - .25);
   const hereLateral = (state.position.x - here.x) * Math.cos(here.heading) - (state.position.z - here.z) * Math.sin(here.heading);
+  // Turning out from a standstill, close behind something: the wheel goes nearly to its stop.
+  const turningOut = !plan.path && speed < 3 && Math.abs(plan.laneOffsetM - hereLateral) > .8 ? 4 * clamp((3 - speed) / 1.5, 0, 1) : 0;
+  const lookahead = clamp(9 + speed * .55, 9, Math.max(9, plan.lookaheadMaxM ?? 42)) - turningOut;
+  const next = trafficRoad(route, clamp(plan.progressM + direction * lookahead, 0, plan.endM), direction);
   // On a path, aim past it by part of the car's own offset error, so pursuit's weak pull at a long aim point (and the
   // body slip at speed) does not leave the car a metre or more beside its path through a long bend.
   const pathAim = path ? pathOffset(plan.progressM + direction * lookahead) + clamp(pathOffset(plan.progressM) - hereLateral, -3, 3) * .3 : 0;
@@ -283,7 +286,9 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     nearestGap = Math.min(nearestGap, gap);
     const leadSpeed = other.speedMps * other.direction * direction;
     const headway = plan.headwayS ?? 1.5;
-    const desiredGap = 3 + speed * headway;
+    // Behind something that stands half in its lane a driver leaves room to turn out.
+    const aside = !path && Math.abs(leadSpeed) < .5 && Math.abs(other.laneOffsetM - lateral) > 1 ? def.lengthM * .7 : 0;
+    const desiredGap = 3 + aside + speed * headway;
     // Pulled up close behind something that stands beside its way: it creeps on, turning out, as a driver does who has to get round it.
     const creep = !path && speed < 1.6 && Math.abs(leadSpeed) < .5 && gap > 1 && gap < desiredGap + 2 && Math.abs(other.laneOffsetM - lane) > clearM
       ? Math.min(1.4, (gap - 1) * .8) : 0;
@@ -363,6 +368,8 @@ interface ActorBinding {
   id: string; rival?: RivalState; other?: PhysicalRouteActor; vehicle: VehicleState;
   progressM: number; laneOffsetM: number; direction: 1 | -1; active: boolean;
 }
+/** Traffic, not a racer, the police or a crew on its way to a crash. */
+const ordinary = (b: ActorBinding) => b.other?.kind === 'civilian' && !b.id.startsWith('aid-');
 interface FarPose {
   progressM: number; position: Vec3; heading: number; rotation?: Rotation; distanceM: number;
 }
@@ -374,6 +381,8 @@ interface FarPose {
 export class PhysicalAgentCoordinator {
   readonly options: Required<PhysicalAgentOptions>;
   readonly events: PhysicalAgentEvent[] = [];
+  /** Who would be here but for the road under it, which is not loaded: crews and police first, then the nearest. */
+  readonly waitingForRoad: { id: string; vehicle: VehicleState; progressM: number }[] = [];
   readonly counts = { promotions: 0, demotions: 0, rejectedSpawns: 0, deferredByBudget: 0, rejectedProjections: 0, deferredInView: 0 };
   private physical = new Map<string, VehicleState>();
   private rivalIds = new Set<string>();
@@ -503,27 +512,28 @@ export class PhysicalAgentCoordinator {
   private leaving(gapM: number, relativeMps: number): boolean { return drawingApart(gapM, relativeMps) || leftBehind(gapM, this.physics.state.speedMps) && relativeMps < 3; }
   /** `joining`: whether it would be so with this one among the bodies. A car that would have to give its body up at once does not get one. */
   private outOfTraffic(binding: ActorBinding, playerProgressM: number, joining = false): boolean {
-    return this.physical.size + (joining ? 1 : 0) >= this.options.maxActors - SPARE_BODIES && binding.other?.kind === 'civilian' && this.leaving(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
+    return this.physical.size + (joining ? 1 : 0) >= this.options.maxActors - SPARE_BODIES && ordinary(binding) && this.leaving(binding.progressM - playerProgressM, binding.vehicle.speedMps * binding.direction - this.physics.state.speedMps);
   }
   private promote(bindings: readonly ActorBinding[], context: Pick<PhysicalAgentContext, 'elapsedS' | 'hasPromotionCoverage'> & { playerProgressM?: number }, limit: number): number {
     const player = this.physics.state.position, separation = (b: ActorBinding) => horizontalDistance(b.vehicle.position, player);
     // Not drawn: far beyond the view, or not yet in the race (an old save's start queue).
     for (const b of bindings) if (!this.physical.has(b.id) && (!b.active || separation(b) > this.options.visibleRadiusM)) this.unseen.add(b.id);
-    let promotions = 0;
+    let promotions = 0; this.waitingForRoad.length = 0;
     const candidates = bindings.filter(b => b.active && !this.physical.has(b.id) && separation(b) <= this.options.promotionRadiusM && !(context.playerProgressM !== undefined && this.outOfTraffic(b, context.playerProgressM, true)))
       .sort((a, b) => separation(a) - separation(b) || a.id.localeCompare(b.id));
-    let expected = 0; if (candidates.length) for (const b of bindings) if (b.active && b.other?.kind !== 'civilian' && !this.physical.has(b.id) && separation(b) < this.options.promotionRadiusM * 2) expected++;
+    let expected = 0; if (candidates.length) for (const b of bindings) if (b.active && !ordinary(b) && !this.physical.has(b.id) && separation(b) < this.options.promotionRadiusM * 2) expected++;
     expected = Math.min(CIVILIAN_RESERVE, Math.floor(this.options.maxActors / 4), expected);
     for (const binding of candidates) {
       const distanceM = separation(binding);
       if (this.unseen.has(binding.id) && distanceM <= this.options.visibleRadiusM) {
         this.counts.deferredInView++; this.event(binding, 'view-blocked', context.elapsedS, distanceM); continue;
       }
-      // Ordinary traffic leaves the last places to racers and police on their way here, who have to be there.
-      if (promotions >= limit || this.physical.size >= this.options.maxActors - (binding.other?.kind === 'civilian' ? expected : 0) || this.physics.agentCount >= this.physics.maxAgents) {
+      // Ordinary traffic leaves the last places to racers, police and rescue crews on their way here, who have to be there.
+      if (promotions >= limit || this.physical.size >= this.options.maxActors - (ordinary(binding) ? expected : 0) || this.physics.agentCount >= this.physics.maxAgents) {
         this.counts.deferredByBudget++; this.event(binding, 'budget-blocked', context.elapsedS); continue;
       }
       if (context.hasPromotionCoverage && !context.hasPromotionCoverage(binding.vehicle, binding.progressM, true)) {
+        if (binding.direction === 1) if (ordinary(binding)) this.waitingForRoad.push(binding); else this.waitingForRoad.unshift(binding);
         this.event(binding, 'coverage-blocked', context.elapsedS); continue;
       }
       this.clearOfClosure(binding);

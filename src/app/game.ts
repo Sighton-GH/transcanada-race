@@ -467,7 +467,10 @@ export class TransCanadaGame {
   }
   const aheadDemand=limitPrefetchToPlayer(this.route,this.handoffDemand(bodies,grip,4),bodies,grip,span=>pilot.hasInstalledCollision(span));
   const viewM=this.renderer.viewDistanceM,fits=(request:NationalDemand)=>pilot.fitsOccupied(request);
-  const demand=this.hopeFinish?viewPrefetch(this.route,hopePreviewPrefetch(this.route,aheadDemand),viewM,fits):aheadDemand;
+  let demand=this.hopeFinish?viewPrefetch(this.route,hopePreviewPrefetch(this.route,aheadDemand),viewM,fits):aheadDemand;
+  // The player stands or drives slowly: the road that the cars, the police and the crews behind wait for, a kilometre back, comes too where it fits.
+  const waiting=this.vehicle.speedMps<12?this.physicalAgents.waitingForRoad.slice(0,2):[];
+  if(waiting.length&&demand.actorSpans){const wider={...demand,actorSpans:[...demand.actorSpans,...waiting.map(w=>this.roadFor(w.vehicle,w.progressM,grip,JOINING_ROAD_S))]};if(fits(wider))demand=wider;}
   if(!fits(demand))return true;
   const ahead=pilot.readiness(demand);
   // Optional work must always retain the entire current safety window.
