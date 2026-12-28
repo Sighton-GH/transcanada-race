@@ -597,7 +597,7 @@ async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLeas
   };
   const buildings = await run(tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval }));
   if (!buildings.length) return buildings;
-  if(pack7.homes!=="now"&&use)for(const b of buildings)if((b.roadM??Infinity)<=60){b.frontage=frontage(b,(x,z)=>use.at(x,z));b.region7=use.region(b.ring[0].x,b.ring[0].z)??undefined;}
+  if(use)for(const b of buildings)if((b.roadM??Infinity)<=60){b.frontage=frontage(b,(x,z)=>use.at(x,z));b.region=use.region(b.ring[0].x,b.ring[0].z)??undefined;}
   const facades = await run(facadeSteps(buildings, terrain.anchor));
   const { walls, roofs } = buildingMeshes(buildings, terrain.anchor);
   for (const [kind, surface] of [['building', walls], ['roof', roofs]] as const) {

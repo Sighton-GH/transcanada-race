@@ -447,7 +447,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    else if(kind==='roof')installed=[]; // solid only: the walls' facades draw the roofs
    else if(kind==='building'){installed=[];for(const part of surface.facades??[]){
     const mesh=facadeMesh(scene,`streamed-building${part.detail?'-detail':''}-${id}-${part.key}`,part);mesh.parent=root;
-    if(anchor&&!part.prototypeMesh)damageFacade(mesh,part,anchor);
+    if(anchor)damageFacade(mesh,part,anchor);
     reclaim.push(()=>{facadeDetails.delete(mesh);ranges.delete(mesh);unbindScannedMesh(mesh);mesh.dispose(false,false);});
     bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}else ranges.add(mesh,'building');
     installed.push(mesh)
