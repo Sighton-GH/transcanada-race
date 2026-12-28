@@ -1,7 +1,8 @@
 import {linkPavementAt} from './road-links';
-import {parkVehicle,parkedModel} from './parking-shapes';
+import { parkCars } from './parked-cars';
 import {pack7} from '../trials/pack-7';
 import {exposedRoots} from './rock-pieces';
+import {sportsGrounds} from './sports-grounds';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
 import {groundTier} from './ground-tier';
@@ -26,7 +27,7 @@ import type {PostRange, WireRange} from './roadside-damage';
  */
 import type { Vec3 } from './geodesy';
 import { LAND, STREETS, THINGS, type Region } from './land-classes';
-import { landHash as hash, LAND_STEP_M, type OpenCell } from './land-map';
+import { landHash as hash, LAND_STEP_M, VERGE_M, type OpenCell } from './land-map';
 import type { LandUse } from './land-use';
 import { buildLines, walk, type HighwayPole, type LineBook, type LineSheet } from './land-wires';
 import type { Clearing, LowWire, RailDeck } from './clear-of-pavement';
@@ -47,11 +48,7 @@ export const FADES = { none: 0, pole: 1, tall: 2 } as const;
 
 /** One part of a tile, ready for the graphics card. */
 type WallRecord={start:number;material:import('./roadside-damage').Surface};
-/** Coordinates in the part, solids in LandThings.solids (eight floats per box).
- * Box ids remain stable when the installer moves the section to the race frame. */
-export interface ParkedRange {model:string;firstSolid:number;solidCount:number;start:number;end:number}
 export interface LandThingPart {
-  readonly parked?:ParkedRange[];
   readonly walls?:WallRecord[];
   readonly posts?:PostRange[];
   /** Wires that go with the poles that hold them. */
@@ -78,6 +75,8 @@ export interface LandThings {
   readonly solids: Float32Array;
   /** Heads of the street lamps, relative to the tile's anchor: x, y, z of each, then 1 for the highway's own, 0 for a street's. For whoever lights them. */
   readonly lamps: Float32Array;
+  /** Cars and trucks that stand on parking lots and rest areas, PARKED_STRIDE numbers each (src/world/parked-cars.ts). */
+  readonly parked?: Float32Array;
   /** Railway tracks on this tile, for the trains (src/render/land-trains.ts). */
   readonly rails: readonly RailPiece[];
   /** Animals that live here, ANIMAL_STRIDE numbers each (src/world/wildlife.ts). */
@@ -89,7 +88,7 @@ export interface LandThings {
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
 /** `indices` is the list that faces go into now: `firm` or `loose`. */
-interface Growing { parked?:ParkedRange[]; walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
+interface Growing { walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
 const growing = (): Growing => { const loose: number[] = []; return { positions: [], normals: [], colours: [], coords: [], firm: [], loose, indices: loose }; };
 
 type Corner3 = readonly [number, number, number];
@@ -111,15 +110,7 @@ export class ThingBuilder {
     for (const part of [this.at, this.fine]) part.indices = firm ? part.firm : part.loose;
   }
   private readonly solids: number[] = [];
-  parked(model:string){
-    this.at=this.part('s-car-'+model,0,0,Infinity);
-    const part=this.at,start=part.positions.length,firstSolid=this.solids.length/8;
-    part.indices=part.firm;
-    return ()=>{
-      const solidCount=this.solids.length/8-firstSolid;
-      if(solidCount&&part.positions.length>start)(part.parked??=[]).push({model,firstSolid,solidCount,start,end:part.positions.length});
-    };
-  }
+  get solidCount(): number { return this.solids.length / 8; }
   /** What a car runs into: a post of a radius (`halfLong` 0) or a box along `angle`, from `down` under the ground to `up` above it. */
   solid(x: number, y: number, z: number, halfLong: number, halfWide: number, up: number, down = 1, angle = 0): void { this.solids.push(x, y, z, halfLong, halfWide, up, down, angle); }
   get standing(): Float32Array { return Float32Array.from(this.solids); }
@@ -203,7 +194,7 @@ export class ThingBuilder {
     return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp,board});};
   }
   finish(): LandThingPart[] {
-    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, parked:p.parked, walls:p.walls, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
+    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, walls:p.walls, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
   }
 }
 
@@ -216,6 +207,8 @@ export interface ThingsInput {
   bounds: { x0: number; z0: number; x1: number; z1: number };
   /** Distance beyond the verge of the nearest road. */
   beyondVerge(x: number, z: number): number;
+  /** Distance from the middle of the highway: nothing of a parking lot shows within VERGE_M of it (land-map.ts). */
+  offMiddle?(x: number, z: number): number;
   /** The way to the nearest road, as a unit vector. */
   toRoad(x: number, z: number): { x: number; z: number };
   /** On a ramp, a station or a mapped building of the first row. */
@@ -246,7 +239,7 @@ export interface ThingsInput {
 }
 const HOUSE_WALLS: readonly Rgb[] = [[214, 208, 196], [196, 186, 168], [170, 178, 184], [226, 224, 218], [156, 142, 122], [182, 166, 146], [140, 152, 160], [204, 196, 172]], HOUSE_ROOFS: readonly Rgb[] = [[78, 74, 72], [96, 86, 76], [64, 66, 72], [110, 92, 78], [88, 90, 94], [122, 72, 58]];
 const BARN_WALLS: readonly Rgb[] = [[146, 52, 44], [206, 206, 200], [150, 156, 158], [122, 86, 62], [92, 116, 98]], BARN_ROOFS: readonly Rgb[] = [[168, 172, 174], [120, 126, 128], [98, 60, 52], [142, 150, 156]];
-const WORKS_WALLS: readonly Rgb[] = [[206, 204, 198], [184, 188, 190], [168, 158, 142], [150, 160, 168], [220, 216, 204]], FLAT_ROOFS: readonly Rgb[] = [[128, 126, 122], [104, 104, 106], [156, 154, 148]], CAR_PAINTS: readonly Rgb[] = [[216, 218, 220], [44, 46, 50], [120, 124, 130], [150, 32, 34], [40, 66, 112], [186, 188, 192], [70, 76, 72], [232, 232, 230]];
+const WORKS_WALLS: readonly Rgb[] = [[206, 204, 198], [184, 188, 190], [168, 158, 142], [150, 160, 168], [220, 216, 204]], FLAT_ROOFS: readonly Rgb[] = [[128, 126, 122], [104, 104, 106], [156, 154, 148]];
 const STEEL: Rgb = [138, 142, 146], POLE: Rgb = [150, 154, 156];
 /** Poles are solid this far up, as far as any car reaches. */
 export const POST_UP_M = 5;
@@ -376,19 +369,21 @@ export function buildThings(input: ThingsInput): LandThings {
   culverts(input,out,ground);
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);
-  parkAndStack(input, out, ground, pick);
+  stackBales(input, out, ground);
+  const parked = parkCars(input, out, ground);
   frontage(input, out);
   if(rich)rearYards(input,out);
   const crossings:number[]=[],cycles:number[]=[],walks=walkways(input,crossings,cycles);
   townWalks(input,out,ground,walks,crossings);
   mappedFurniture(input,out);
+  sportsGrounds(input,out);
   if(rich){pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);}
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
-  if (input.route) roadsideStops(input.route, input, out, lamps);
+  if (input.route) roadsideStops(input.route, input, out, lamps, parked);
   if (input.route) roadsideMemorials(input, out);
   input.own?.(out);
 
-  return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), rails, walks, crossings, cycles, animals: placeAnimals(input, ground) };
+  return { parts: out.finish(), solids: out.standing, lamps: Float32Array.from(lamps), parked: Float32Array.from(parked), rails, walks, crossings, cycles, animals: placeAnimals(input, ground) };
 }
 
 /** Whether a building's walls stand clear of every road: one that the drawn road runs through is left out. */
@@ -440,26 +435,10 @@ function streetLamps({ route,cells, use, bounds, beyondVerge, built }: ThingsInp
   });
 }
 
-const CAR_STEP_M = 2.9, LANE_M = 8.6, MOST_CARS = 260, BALE_STEP_M = 19, MOST_BALES = 140;
-/** Cars on the parking lots, and bales on the mown hay fields, near the road only. */
-function parkAndStack({ use, bounds, beyondVerge, taken, clearing, anchor }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined, pick: <T>(list: readonly T[], u: number) => T): void {
-  let cars = 0, bales = 0;
-  for (let a = Math.floor(bounds.x0 / LANE_M); a <= bounds.x1 / LANE_M && cars < MOST_CARS; a++) for (let b = Math.floor(bounds.z0 / CAR_STEP_M); b <= bounds.z1 / CAR_STEP_M && cars < MOST_CARS; b++) {
-    const x = (a + .5) * LANE_M, z = (b + .5) * CAR_STEP_M; if (use.at(x, z) !== LAND.parking || hash(a, b, 91) > .5) continue;
-    const away = beyondVerge(x, z); if (away < 9 || away > SMALL_REACH_M || taken(x, z) || !clearing(x, z, 0, 2)) continue; const y = ground(x, z); if (y === undefined) continue;
-    const X = x - anchor.x, Z = z - anchor.z, paint = pick(CAR_PAINTS, hash(a, b, 93)), tall = hash(a, b, 95) < .4, angle = (a & 1 ? 0 : Math.PI) + (hash(a, b, 97) - .5) * .06, long = tall ? 4.8 : 4.4; if(pack7.parking!=='now'){
-      if([-2.4,2.4].some(u=>[-1,1].some(v=>use.at(x+u,z+v)!==LAND.parking||taken(x+u,z+v)||Math.abs((ground(x+u,z+v)??Infinity)-y)>.23)))continue;
-      if(cars<42){
-        out.begin(X,Z,true,true);
-        const finish=out.parked(parkedModel(hash(a,b,98)).id);
-        parkVehicle(out,X,y,Z,angle+(hash(a,b,96)<.36?Math.PI:0),paint,hash(a,b,98),hash(a,b,99),pack7.parking!=='a'&&away<60);
-        finish();
-        cars++;continue;
-      }
-    }
-    cars++; out.begin(X, Z, true, true); out.solid(X, y, Z, long / 2, .9, tall ? 1.6 : 1.3, .3, angle);
-    out.box(X, y + .32, Z, long, 1.82, tall ? .78 : .56, angle, paint, paint, FACE.parked, 0, 0, .1); out.box(X - Math.cos(angle) * .25, y + (tall ? 1.1 : .88), Z - Math.sin(angle) * .25, long * (tall ? .66 : .52), 1.6, tall ? .62 : .5, angle, [34, 40, 46], paint, FACE.parked, 0, 0, 0);
-  }
+const BALE_STEP_M = 19, MOST_BALES = 140;
+/** Bales on the mown hay fields, near the road only. */
+function stackBales({ use, bounds, beyondVerge, clearing, anchor }: ThingsInput, out: ThingBuilder, ground: (x: number, z: number) => number | undefined): void {
+  let bales = 0;
   for (let a = Math.floor(bounds.x0 / BALE_STEP_M); a <= bounds.x1 / BALE_STEP_M && bales < MOST_BALES; a++) for (let b = Math.floor(bounds.z0 / BALE_STEP_M); b <= bounds.z1 / BALE_STEP_M && bales < MOST_BALES; b++) {
     const x = (a + .2 + .6 * hash(a, b, 101)) * BALE_STEP_M, z = (b + .2 + .6 * hash(a, b, 103)) * BALE_STEP_M, field = use.field(x, z); if (field?.crop !== 'cut-hay' || field.edgeM < 9 || hash(field.id, 105) < .4 || hash(a, b, 107) > .55) continue;
     const away = beyondVerge(x, z); if (away < 12 || away > SMALL_REACH_M || !clearing(x, z, 0, 1.5)) continue; const y = ground(x, z); if (y === undefined) continue;
@@ -572,7 +551,7 @@ function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)
         if(groundTier()>0&&kind!==LAND.parking&&rank<=STREETS.minor)sidewalkFurniture(input,out,b,p.n,Math.atan2(p.dz,p.dx),rank===STREETS.major,walks,crossings);
         if(kind===LAND.parking&&p.n%2===0){
           const end=corner(town.walk+4.6);
-          if(end&&use.at(end[0]+anchor.x,end[2]+anchor.z)===LAND.parking)
+          if(end&&use.at(end[0]+anchor.x,end[2]+anchor.z)===LAND.parking&&(input.offMiddle?.(end[0]+anchor.x,end[2]+anchor.z)??Infinity)>VERGE_M+1&&(input.offMiddle?.(p.x,p.z)??Infinity)>VERGE_M+1)
             out.line({x:b[0],y:b[1],z:b[2]},{x:end[0],y:end[1],z:end[2]},.045,[205,203,178]);
         }
       }

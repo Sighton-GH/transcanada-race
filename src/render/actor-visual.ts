@@ -123,6 +123,29 @@ export async function prepareActors(scene:Scene,defs:readonly VehicleDefinition[
  for(const def of [...defs,...RESPONSE_FLEET,...SERVICE_FLEET])for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
 }
 
+/** What a finish is made of, for a copy with one material: how it shines goes by it. */
+export const COPY_MATT=0,COPY_METAL=85,COPY_GLOSS=170,COPY_PAINT=255;
+const copyFinish=(name:string):number=>name==='paint'?COPY_PAINT:/^(glass|gloss-black|lamp-cover|headlight|led|signal|signal-left|brake-light|marker)$/.test(name)?COPY_GLOSS:/^(brushed-trim|wheel-alloy)$/.test(name)?COPY_METAL:COPY_MATT;
+/**
+ * An ordinary vehicle as it stands with nobody in it, in one piece, for many copies in one draw: its simpler shapes, or all but the
+ * smallest parts. `tones` has the square root of each colour, and the finish.
+ */
+export function standingShape(scene:Scene,def:VehicleDefinition,level:number,model:number,full:boolean):{positions:Float32Array;normals:Float32Array;tones:Uint8Array;indices:Uint32Array}{
+ const shape=template(scene,def,level,model),positions:number[]=[],normals:number[]=[],tones:number[]=[],indices:number[]=[],at=new Vector3(),pose=[Matrix.Identity(),...shape.nodes.map(node=>Matrix.Translation(node.position.x,node.position.y,node.position.z))],plain=!full&&shape.parts.some(part=>part.far===2);
+ shape.nodes.forEach((node,i)=>{if(node.parent)pose[i+1]=pose[i+1]!.multiply(pose[node.parent]!);});
+ const names=new Map([...shape.columns].map(([name,column])=>[column,name]));
+ for(const part of shape.parts){
+  if(part.stripe||part.crew||(plain?part.far!==2:part.far===2||part.size===3))continue;
+  const first=positions.length/3,matrix=pose[part.node]!,[r,g,b]=shape.finishes[part.column]!.albedo,finish=copyFinish(names.get(part.column)!),byte=(v:number)=>Math.round(255*Math.sqrt(Math.min(1,Math.max(0,v))));
+  for(let i=part.start*3;i<(part.start+part.count)*3;i+=3){
+   Vector3.TransformCoordinatesFromFloatsToRef(shape.positions[i]!,shape.positions[i+1]!,shape.positions[i+2]!,matrix,at);positions.push(at.x,at.y,at.z);
+   normals.push(shape.normals[i]!,shape.normals[i+1]!,shape.normals[i+2]!);tones.push(byte(r),byte(g),byte(b),finish);
+  }
+  for(const i of part.indices)indices.push(first+i-part.start);
+ }
+ return{positions:Float32Array.from(positions),normals:Float32Array.from(normals),tones:Uint8Array.from(tones),indices:Uint32Array.from(indices)};
+}
+
 /** Frames between two turns of the wheels at each detail level (0 beyond TRIM_PARTS_M, 2 near by). */
 const WHEELS_EVERY:Readonly<Record<DetailLevel,number>>={0:4,1:2,2:1};
 interface SkinOrder {indices:Indices;plain:number;far:number;ends:number[]}

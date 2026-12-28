@@ -1,4 +1,3 @@
-import {facadeMatrices} from '../src/world/facade-mesh';
 import {pack7} from '../src/trials/pack-7';
 import {waterAudit} from "../src/app/inland-water";
 import {inspectSurfaces} from './audit-surfaces';
@@ -55,14 +54,10 @@ type Report=(s:number,d:number,kind:string,size:number,cause:string,id:string)=>
 type Point=[number,number,number];
 export function* facadeTriangles(mesh:Pick<SurfaceMesh,'facades'>,serial=0){
   for(const part of mesh.facades??[]){
-    const {positions:p,indices:ix,codes}=part.prototypeMesh??part;
-    const matrices=part.prototypeMesh?facadeMatrices(part.positions):undefined;
-    for(let m=0;m<(matrices?.length??16);m+=16)
+    const {positions:p,indices:ix,codes}=part;
     for(let k=0;k<ix.length;k+=3){
       const corners:Point[]=[];
-      for(let j=k;j<k+3;j++){const i=ix[j]*3;const q:Point=[p[i],p[i+1],p[i+2]];
-        if(matrices)for(let axis=0;axis<3;axis++)q[axis]=matrices[m+12+axis]+matrices[m+axis]*p[i]+matrices[m+4+axis]*p[i+1]+matrices[m+8+axis]*p[i+2];
-        corners.push(q);}
+      for(let j=k;j<k+3;j++){const i=ix[j]*3;corners.push([p[i],p[i+1],p[i+2]]);}
       // Even identical cladding can have different texture origins.
       const name='facade '+part.key+' layer '+codes[ix[k]*4];
       yield {corners,name,look:'facade/'+serial++};
@@ -105,13 +100,6 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   function fault(x:number,z:number,name:string,value:number,cause:string){
     const p=route.project(x,z,mid,3500);
     report(p.chainage,p.lateral,name,value,cause,tile.id);
-  }
-  if(pack7.parking!=='now'&&ground.things){
-    for(const part of ground.things.parts)for(const range of part.parked??[]){
-      if(range.start<0||range.end>part.positions.length||range.end<=range.start||
-        range.firstSolid<0||(range.firstSolid+range.solidCount)*THING_STRIDE>ground.things.solids.length)
-        report(mid,0,'parked range',1,range.model,tile.id);
-    }
   }
   if(pack7.bank!=='now'&&w){
     let max=0;

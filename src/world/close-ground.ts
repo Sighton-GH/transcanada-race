@@ -1,7 +1,7 @@
 import {pack7} from '../trials/pack-7';
 import {projectedError,cliffLayer} from './canyon-error';
 import {SurfaceSampler} from './surface-sampler';
-import {outcrops} from './rock-pieces';
+import {LEAST_ROCK,outcrops} from './rock-pieces';
 import {groundTier} from './ground-tier';
 import {refine,type Bed} from './refine-ground';
 import {sceneryFor,zoneAt} from './canyon-scenery';
@@ -76,8 +76,6 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
   }
   const left=2*limit-(mesh.indices.length-start)/3;
   const cover=()=>{mesh.groundCover=groundCoverGroups(spec,route,mesh.positions,mesh.indices,anchor,[from,to]);};
-  if(left>=OUTCROP_LEAST)return ()=>{outcrops(tile,route,use,from,to,left,free,spend);cover();};
+  if(left>=LEAST_ROCK)return ()=>{outcrops(tile,route,use,from,to,left,free,spend);cover();};
   cover();
 }
-/** Triangles of one block of rock. */
-const OUTCROP_LEAST=10;

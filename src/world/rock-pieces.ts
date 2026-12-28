@@ -1,4 +1,4 @@
-import {stoneAtlas,restingChip,chipFaces} from './rock-rings';
+import {rockTriangles,someRock,type RockForm} from './rock-shape';
 import {pack7} from '../trials/pack-7';
 import {allocation,GROUND_BUDGET,segmentBudget} from './ground-budget';
 import {groundTier} from './ground-tier';
@@ -9,25 +9,17 @@ import type {LandUse} from './land-use';
 import {LAND} from './land-classes';
 import {landHash} from './land-map';
 
-// Local axes follow the contour, up and outward. The broad bottom ring
-// extends into the bank and has no underside. Every side has corners of its own: rock breaks along edges.
-export const ledgeFaces=[[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]] as const;
-/** A block takes this many triangles. */
-const BLOCK=ledgeFaces.length*2;
-export const ledgeShapes=[
- [-1,-1,-1,1,-1,-1,.83,-1,.86,-.92,-1,1,-.92,.65,-.9,.78,.88,-1,.72,.68,.77,-.82,.57,.86],
- [-1,-1,-1,.94,-1,-1,1,-1,.78,-.76,-1,.92,-.7,.93,-1,.9,.98,-.94,.66,.55,.47,-.83,.4,.57],
- [-1,-1,-1,1,-1,-1,.88,-1,1,-.85,-1,.77,-.8,.43,-1,.93,.74,-1,.61,.34,.94,-.98,.31,.79],
-] as const;
+/** A rock of the plainest shape takes this many triangles. */
+export const LEAST_ROCK=rockTriangles(0);
 export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:number,triangles:number,free:(x:number,z:number)=>boolean,spend:(s:number,cost:number)=>boolean=()=>true){
   const {anchor,mesh}=tile,bed=new SurfaceSampler([mesh],12),p=Array.from(mesh.positions),f=Array.from(mesh.indices),uv=Array.from(tile.uvs??[]);
-  let left=triangles;
+  let left=triangles;const tier=groundTier();
   const occupied:{x:number;z:number;r:number}[]=[];
-  for(let s=Math.ceil((from+2)/5)*5;s<to-2&&left>=BLOCK;s+=5){
+  for(let s=Math.ceil((from+2)/5)*5;s<to-2&&left>=LEAST_ROCK;s+=5){
     const road=route.sample(s),tx=Math.sin(road.heading),tz=Math.cos(road.heading);
     if(road.structure==='bridge'||road.structure==='tunnel')continue;
     for(const side of [-1,1]){
-      if(left<BLOCK)break;
+      if(left<LEAST_ROCK)break;
       const nx=tz*side,nz=-tx*side;
       // Bare rock is full of blocks, woods and meadows show one now and then, and never two in a row at one height.
       const luck=landHash(Math.round(s/5),side,61);
@@ -38,75 +30,44 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
         if(!free(X,Z)||!free(X-nx*2,Z-nz*2)||!free(X+tx*2,Z+tz*2)||!free(X-tx*2,Z-tz*2))continue;
         const kind=use.at(X,Z),rock=kind===LAND.rock||kind===LAND.bare;
         if(luck>(rock?(pack7.canyon==="c"?.94:.7):.07))continue;
-        const high=use.region(X,Z)==='rockies';
-        const shape=ledgeShapes[rock?0:high?1:2],scale=(rock?1.55:1.08)*(.65+.7*landHash(Math.round(s/5),side,63)),long=1.3+1.5*landHash(Math.round(s/5),side,64);
-        const foot:number[]=[];
-        for(let j=0;j<12;j+=3){
-          const a=shape[j]*long,b=shape[j+2]*scale;
-          const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
-          const h=bed.sampleHeight(u,v);
-          if(h===undefined||!free(u+anchor.x,v+anchor.z)||Math.abs(h-hit.height)>4)break;
-          foot.push(Math.min(h-.35,hit.height-1.2*scale));
-        }
-        if(foot.length!==4)continue;
-        // No overhanging crown inside a clearance mask or mapped channel.
-        let clear=true;
-        for(let j=12;j<shape.length;j+=3){
-          const a=shape[j]*long,b=shape[j+2]*scale;
-          const u=X+tx*a-nx*b,v=Z+tz*a-nz*b;
-          if(!free(u,v)||use.waterWithin(u,v,1)||foot[(j-12)/3]>=hit.height+shape[j+1]*scale-.15){
-            clear=false;break;
-          }
-        }
-        if(!clear)continue;
-        const detailed=pack7.rock!=='now'||pack7.canyon==='d',radius=Math.hypot(long*1.25,scale);
-        if(detailed&&occupied.some(q=>(q.x-x)**2+(q.z-z)**2<(radius+q.r)**2))continue;
-        const seed=landHash(Math.round(s/5),side,91);
-        const form=!rock?6+Math.floor(seed*2):d<road.width/2+12?8+Math.floor(seed*2):(high?0:3)+Math.floor(seed*3);
-        let lod=detailed?Math.min(groundTier(),d<(pack7.rock==='b'?30:20)?2:d<44?1:0):0;
-        while(lod>0&&left<[10,18,34][lod])lod--;
-        const rings=detailed?stoneAtlas[form][lod]:[shape.slice(0,12),shape.slice(12)];
-        if(detailed&&rings.some(ring=>[0,3,6,9].some(j=>{
-          const u=X+tx*ring[j]*long-nx*ring[j+2]*scale,v=Z+tz*ring[j]*long-nz*ring[j+2]*scale;
-          return !free(u,v)||use.waterWithin(u,v,1);
-        })))continue;
-        const cost=8*(rings.length-1)+2;
-        if(!spend(s,cost))continue;
-        if(detailed)occupied.push({x,z,r:radius});
-        for(let layer=1;layer<rings.length;layer++)for(const quad of ledgeFaces){
-          if(quad===ledgeFaces[0]&&layer!==rings.length-1)continue;
-          const base=p.length/3;
-          for(const corner of quad){
-            const level=layer-(corner<4?1:0),j=corner%4*3,ring=rings[level];
-            const a=ring[j]*long,b=ring[j+2]*scale;
-            const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
-            p.push(u,!level?foot[corner]:hit.height+ring[j+1]*scale,v);
-            uv.push(u/600,v/600);
-          }
-          for(const [m,n] of [[1,2],[2,3]])f.push(base,base+(side>0?m:n),base+(side>0?n:m));
-        }
-        left-=cost;
-        if((pack7.rock==='c'||pack7.canyon==='d')&&d<44&&Math.abs(hit.normal.y)>.4){
-          const top=rings.at(-1)!;
-          const crown=(i:number)=>{
-            const a=top[i*3]*long,b=top[i*3+2]*scale;
-            return [x+tx*a-nx*b,hit.height+top[i*3+1]*scale,z+tz*a-nz*b];
-          };
-          for(const tri of [[0,3,2],[0,2,1]]){
-            if(left<chipFaces.length)break;
-            const [a,b,c]=tri.map(crown);
-            if(Math.max(a[1],b[1],c[1])-Math.min(a[1],b[1],c[1])>.72)continue;
-            const chip=restingChip(a,b,c,scale*(.19+.24*seed));
-            if(chip.some(v=>!free(v[0]+anchor.x,v[2]+anchor.z))||!spend(s,chipFaces.length))continue;
-            for(const face of chipFaces){
-              const base=p.length/3;
-              for(const i of face){const q=chip[i];p.push(...q);uv.push(q[0]/600,q[2]/600);}
-              f.push(base,base+(side>0?1:2),base+(side>0?2:1));
-            }
-            left-=chipFaces.length;
-          }
+        const mark=Math.round(s/5),luckOf=(k:number)=>landHash(mark,side,k),scale=(rock?1.55:1.08)*(.65+.7*luckOf(63)),long=1.3+1.5*luckOf(64),toe=d<road.width/2+12;
+        const form:RockForm=rock?luckOf(66)<.6?'ledge':'block':toe||luckOf(66)<.45?'block':'boulder';
+        // Finer beside the road, plainer up the bank, and by what the graphics level and this stretch can spare.
+        let lod=Math.min(tier-1,d<road.width/2+20?2:d<road.width/2+36?1:0);
+        while(lod>0&&left<rockTriangles(lod)*2)lod--;
+        const along=form==='boulder'?scale*(.9+.5*luckOf(67)):long;
+        if(!stand(X,Z,hit.height,along,scale,form,luckOf(65),lod))continue;
+        // What fell off it lies at its foot.
+        if(tier>1)for(let k=0,most=Math.floor(luckOf(68)*(rock?4:3));k<most;k++){
+          const size=scale*(.16+.2*luckOf(70+k)),a=long*(luckOf(75+k)*2.4-1.2),b=scale*(1.15+.9*luckOf(80+k)),u=X+tx*a-nx*b,v=Z+tz*a-nz*b,h=bed.sampleHeight(u-anchor.x,v-anchor.z);
+          if(h!==undefined&&(u-road.x)*nx+(v-road.z)*nz>road.width/2+4.5)stand(u,v,h+size*.35,size*(1+.4*luckOf(85+k)),size,'block',luckOf(90+k),0);
         }
         break;
+        /** Puts a rock with its middle at x, z and that height, or says that there is no room for it. */
+        function stand(atX:number,atZ:number,height:number,longM:number,sizeM:number,kindOf:RockForm,which:number,level:number):boolean{
+          const radius=Math.max(longM,sizeM);
+          if(occupied.some(q=>(q.x-atX)**2+(q.z-atZ)**2<(.8*(radius+q.r))**2))return false;
+          const {points,faces,sides}=someRock(kindOf,which,level),at:number[]=[];
+          for(let j=0;j<points.length;j+=3){
+            const a=points[j]!*longM,b=points[j+2]!*sizeM,u=atX+tx*a-nx*b,v=atZ+tz*a-nz*b;let y=height+points[j+1]!*sizeM;
+            // No crown leans into the road's clear space or over a mapped channel, and every foot is in the ground.
+            if(!free(u,v)||use.waterWithin(u,v,1))return false;
+            if(j<sides*3){
+              const h=bed.sampleHeight(u-anchor.x,v-anchor.z);if(h===undefined||Math.abs(h-height)>4)return false;
+              y=Math.min(h-.35,y-.2*sizeM);
+            }else if(j>=points.length-sides*3&&y<at[j%(sides*3)+1]!+.15)return false;
+            at.push(u-anchor.x,y,v-anchor.z);
+          }
+          const cost=faces.length/3;if(left<cost||!spend(s,cost))return false;
+          left-=cost;occupied.push({x:atX,z:atZ,r:radius});
+          // Rock breaks along edges: every face has corners of its own.
+          for(let k=0;k<faces.length;k+=3){
+            const base=p.length/3;
+            for(let c=0;c<3;c++){const i=faces[k+c]!*3;p.push(at[i]!,at[i+1]!,at[i+2]!);uv.push(at[i]!/600,at[i+2]!/600);}
+            f.push(base,base+(side>0?1:2),base+(side>0?2:1));
+          }
+          return true;
+        }
       }
     }
   }

@@ -6,8 +6,6 @@
 import { CLAD_REPEAT_M, LIT, type Clad } from './facade-layers';
 
 export interface FacadeMesh {
-  /** Four points per building in positions are transformed with the section. */
-  prototypeMesh?:FacadeMesh;
   /** Spatial cell, for culling. */
   key: string;
   /** Small parts (chimneys, posts, rails, roof units): hidden far away and on Minimum. */
@@ -32,6 +30,7 @@ export class FacadeWriter {
   private k = new Uint8Array(4 * 1024); private t = new Uint8Array(4 * 1024); private i = new Uint32Array(6 * 256);
   vertices = 0; private count = 0;
   constructor(readonly key: string, readonly detail: boolean) {}
+  empty(): void { this.vertices = this.count = 0; }
   get triangles() { return this.count / 3; }
   private grow() {
     const bigger = <T extends Float32Array | Int8Array | Uint8Array | Uint32Array>(a: T): T => { const b = new (a.constructor as new (n: number) => T)(a.length * 2); b.set(a as never); return b; };
@@ -82,19 +81,5 @@ export class FacadeWriter {
   }
 }
 export function facadeBytes(meshes: readonly FacadeMesh[]): number {
-  return meshes.reduce((sum, m) => sum + (m.prototypeMesh?facadeBytes([m.prototypeMesh])+m.positions.length/12*64:0) + m.positions.byteLength + m.normals.byteLength + m.coords.byteLength + m.codes.byteLength + m.tints.byteLength + m.indices.byteLength, 0);
-}
-
-export function facadeMatrices(points:Float32Array){
- const matrix=new Float32Array(points.length/12*16);
- for(let i=0,j=0;i<points.length;i+=12,j+=16){
-   for(let k=0;k<3;k++){
-     matrix[j+k]=points[i+3+k]-points[i+k];
-     matrix[j+4+k]=points[i+6+k]-points[i+k];
-     matrix[j+8+k]=points[i+9+k]-points[i+k];
-     matrix[j+12+k]=points[i+k];
-   }
-   matrix[j+15]=1;
- }
- return matrix;
+  return meshes.reduce((sum, m) => sum + m.positions.byteLength + m.normals.byteLength + m.coords.byteLength + m.codes.byteLength + m.tints.byteLength + m.indices.byteLength, 0);
 }

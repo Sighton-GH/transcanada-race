@@ -594,7 +594,7 @@ export class TransCanadaGame {
   this.autodriveHelp=nextAutodriveHelp(this.autodriveHelp,this.autopilotOn,dt);
   this.holdOnMap(p.distance,dt);
   const offRoad=!this.onRoad(p),budget=serviceBudget(this.vehicle,campaignWallet(this.campaign));this.upkeep.before(this.vehicle);
-  this.sceneSolids?.simulate(this.physicalAgents.states);
+  this.sceneSolids?.simulate(this.physicalAgents.states);this.physics.parked.nowS=this.campaign.elapsedS;
   const telemetry=this.physics.step(input,{...agentContext.environment,autodriveHelp:this.autodriveHelp,grip:agentContext.environment.grip,rough:offRoad,roadEdge:Math.abs(p.distance-p.sample.width/2)<3?{x:p.sample.x,z:p.sample.z,half:p.sample.width/2,sin:Math.sin(p.sample.heading),cos:Math.cos(p.sample.heading),at:p.chainage}:undefined,gradeRad:Math.atan(p.sample.grade),service:activeService?(this.vehicle.service.mode==='mobile'?truckPartner&&{...truckPartner,...budget}:{partnerPresent:atStation,resource:this.vehicle.service.resource,relativeSpeedMps:0,distanceM:0,atStation,...budget}):undefined},dt,inTunnel);this.drivenThrottle=telemetry?.throttle??null;this.steeringGrip=Number.isFinite((telemetry as {tyreGrip?:number}|undefined)?.tyreGrip)?telemetry.tyreGrip:0;
   this.renderer.inWater=this.physics.inWater;
   if(this.vehicle.brakeTemperatureC<510)this.brakeWarning=false;

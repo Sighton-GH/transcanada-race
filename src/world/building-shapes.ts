@@ -1,4 +1,3 @@
-import {pack7} from '../trials/pack-7';
 import {groundTier} from './ground-tier';
 /**
  * Draws placed buildings (src/world/roadside-buildings.ts) as houses, shops, barns and so on:
@@ -93,6 +92,7 @@ export function coveringRectangles(ring: readonly P2[], shape: FootprintShape, m
 /** One building being drawn into the tile's buffers. */
 class Draw {
   close=false;
+  far=false;
   readonly edges: Edge[] = [];
   readonly shape: FootprintShape;
   readonly kind: BuildingKind;
@@ -255,8 +255,8 @@ function house(d: Draw) {
   const { shape, kind } = d, small = kind === 'garage' || kind === 'shed', town = kind === 'townhouse', mobile = kind === 'mobile';
   const wallClad: Clad = mobile ? CLAD.siding : kind === 'shed' ? CLAD.board : pickOf([CLAD.siding, CLAD.siding, CLAD.siding, CLAD.stucco, CLAD.stucco, CLAD.board], d.r(10));
   const wall: Skin = { clad: wallClad, tint: pickOf(wallClad === CLAD.stucco ? STUCCO : wallClad === CLAD.board ? WOOD : SIDING, d.r(11)) };
-  const alpine=d.close&&['rockies','monashee','selkirk','columbia'].includes(d.b.region7??'');
-  const coast=d.close&&['metro','north-shore'].includes(d.b.region7??'');
+  const alpine=d.close&&['rockies','monashee','selkirk','columbia'].includes(d.b.region??'');
+  const coast=d.close&&['metro','north-shore'].includes(d.b.region??'');
   const vintage=d.r(704);
   if(alpine){wall.clad=CLAD.board;wall.tint=pickOf(WOOD,vintage);}
   if(coast&&vintage<.45)wall.clad=CLAD.stucco;
@@ -283,10 +283,6 @@ function house(d: Draw) {
       else if (town) while (t + 6 <= e.length + .3) { const width = Math.min(e.length - t, 6); put(width * .52, OPENING.garage); put(width * .48, OPENING.door); }
       else {
         if (!mobile && e.length > 9 && d.r(21) < .7) put(5.6, OPENING.garageDouble); else if (!mobile && e.length > 7 && d.r(21) < .85) put(3.3, OPENING.garage);
-        if(d.close&&t>3&&pack7.homes==='b'){
-          d.ledge(d.detail,e,.04,t-.04,1.65,d.floor+2.16,d.floor+2.3,roof);
-          for(const u of [.14,t-.14])d.post(e,u,1.52,d.base,d.floor+2.16,trim);
-        }
         const doorAt = t; put(Math.min(3, e.length - t), OPENING.door);
         if(d.close&&t-doorAt>1.6){
           const concrete={clad:CLAD.concrete,tint:FOOTING};
@@ -315,7 +311,7 @@ function house(d: Draw) {
   // Whatever the rectangles leave over is closed at the eave.
   if (shape.fill < .985) d.main.cap(d.b.ring, triangulateFootprint(d.b.ring), eave + .02, d.anchor.x, d.anchor.z, roof.clad, roof.tint);
   const body = rects[0]!, X = body.cx - d.anchor.x, Z = body.cz - d.anchor.z;
-  if(d.close&&pack7.homes==='c'&&rise>1.6&&body.hw>3&&body.hl>4&&vintage>.45){
+  if(d.close&&rise>1.6&&body.hw>3&&body.hl>4&&vintage>.45){
     const side=body.ux*front.nz-body.uz*front.nx>0?1:-1;
     const reach=body.hw*.66;
     const dormer={cx:body.cx-body.uz*side*reach,cz:body.cz+body.ux*side*reach,ux:-body.uz,uz:body.ux,hl:body.hw*.25,hw:1.05};
@@ -330,7 +326,7 @@ function house(d: Draw) {
   }
   if (!small && !mobile && d.r(26) < .5) { // chimney
     const l = (d.r(27) - .5) * body.hl * 1.1, q = (d.r(28) < .5 ? -1 : 1) * body.hw * .35, brick = d.r(29) < .6;
-    d.box(d.detail, X + body.ux * l - body.uz * q, Z + body.uz * l + body.ux * q, body.ux, body.uz, .48, .36, eave, d.top + .75, brick ? { clad: CLAD.brick, tint: pickOf(BRICK, d.r(30)) } : wall, { top: { clad: CLAD.plain, tint: TRIM_DARK } });
+    d.box(d.far ? d.main : d.detail, X + body.ux * l - body.uz * q, Z + body.uz * l + body.ux * q, body.ux, body.uz, .48, .36, eave, d.top + .75, brick ? { clad: CLAD.brick, tint: pickOf(BRICK, d.r(30)) } : wall, { top: { clad: CLAD.plain, tint: TRIM_DARK } });
   } else if (!small) d.box(d.detail, X + body.uz * body.hw * .4, Z - body.ux * body.hw * .4, body.ux, body.uz, .09, .09, eave + rise * .4, eave + rise * .6 + .55, { clad: CLAD.plain, tint: TRIM_DARK });
   if (!small && !mobile && !town && d.r(31) < .45) { // a raised deck on the other long side
     const back = d.best(e => e === front ? -99 : e.length * (1 - .8 * (e.nx * front.nx + e.nz * front.nz)));
@@ -541,6 +537,8 @@ function tank(d: Draw) {
 
 const DRAW: Readonly<Record<BuildingKind, (d: Draw) => void>> = { house, townhouse: house, mobile: house, garage: house, shed: house, apartment, tower: apartment, hotel: apartment, retail: shops, bigbox: bigBox, warehouse, office, civic: office, motel, church, barn, farmshed: barn, greenhouse: barn, canopy, tank };
 
+/** Street-facing steps and dormers up to so far from the highway, for at most so many houses; and no small parts beyond this. */
+const CLOSE_M=60,MOST_CLOSE=64,PLAIN_FROM_M=130;
 /**
  * Draws a tile's buildings into one mesh of walls and roofs and one of small parts per
  * FACADE_CELL_M square. Yields after each building, so the streaming installer can hand the
@@ -548,47 +546,19 @@ const DRAW: Readonly<Record<BuildingKind, (d: Draw) => void>> = { house, townhou
  */
 export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): Generator<void, FacadeMesh[], void> {
   const cells = new Map<string, { main: FacadeWriter; detail: FacadeWriter }>();
-  const groups=new Map<number,{points:number[];prototypeMesh:FacadeMesh}>();
-  let upgrades=64;
+  const nowhere=new FacadeWriter('nowhere',true);
+  let upgrades=MOST_CLOSE;
   for (const b of buildings) {
     const key = `${Math.floor(((b.bbox[0] + b.bbox[2]) / 2 - anchor.x) / FACADE_CELL_M)},${Math.floor(((b.bbox[1] + b.bbox[3]) / 2 - anchor.z) / FACADE_CELL_M)}`;
     let cell = cells.get(key); if (!cell) cells.set(key, cell = { main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
-    const d = new Draw(b, cell.main, cell.detail, anchor);
-    if(pack7.homes!=='now'){
-      const distance=b.roadM??0;
-      d.close=distance<=60&&!!b.frontage&&upgrades>0&&groundTier()>0;
-      if(d.close)upgrades--;
-      if(pack7.homes==='c'&&distance>145&&d.shape.fill>.76&&d.kind!=='tank'&&d.kind!=='canopy'){
-        const q=d.shape,tall=d.top-d.base>10,bucket=(tall?2:0)+(d.r(11)<.5?0:1);
-        let group=groups.get(bucket);
-        if(!group){
-          const writer=new FacadeWriter('block-'+bucket,false);
-          d.box(writer,0,0,1,0,6,4,0,tall?16:6,
-            {clad:tall?CLAD.concrete:CLAD.siding,tint:SIDING[bucket%SIDING.length]},
-            {top:{clad:CLAD.shingle,tint:SHINGLE[bucket%SHINGLE.length]},open:d.bays({length:12,from:0},3,OPENING.house,1,LIT.rooms,0,tall?5:2)});
-          group={points:[],prototypeMesh:writer.finish()};groups.set(bucket,group);
-        }
-        const x=q.cx-anchor.x,z=q.cz-anchor.z,y=d.base,l=q.halfLengthM/6,w=q.halfWidthM/4;
-        group.points.push(x,y,z,x+q.ux*l,y,z+q.uz*l,x,y+(d.top-y)/(tall?16:6),z,x-q.uz*w,y,z+q.ux*w);
-        yield;continue;
-      }
-      if(distance>(pack7.homes==='b'?130:250)&&d.shape.fill>.7&&d.kind!=='tank'&&d.kind!=='canopy'){
-        const q=d.shape;
-        d.box(d.main,q.cx-anchor.x,q.cz-anchor.z,q.ux,q.uz,q.halfLengthM,q.halfWidthM,d.base,d.top,
-          {clad:CLAD.siding,tint:pickOf(SIDING,d.r(11))},
-          {top:{clad:CLAD.shingle,tint:pickOf(SHINGLE,d.r(16))},open:d.bays({length:2*q.halfLengthM,from:0},3.1,OPENING.house)});
-        yield;continue;
-      }
-    }
+    // Of the far houses nobody sees a rail or a downpipe: they keep their walls, windows, roof and chimney.
+    const distance=b.roadM??0,far=distance>PLAIN_FROM_M&&DRAW[b.kind??"house"]===house,d=new Draw(b,cell.main,far?nowhere:cell.detail,anchor);d.far=far;if(far)nowhere.empty();
+    // The first houses along the highway have steps, a front window and their region's own look.
+    d.close=distance<=CLOSE_M&&!!b.frontage&&upgrades>0&&groundTier()>0;if(d.close)upgrades--;
     if (d.edges.length > 2) { DRAW[d.kind](d); if (groundTier() > 0 && d.kind !== 'tank' && d.kind !== 'canopy' && d.kind !== 'greenhouse') fittings(d); }
     yield;
   }
-  const result=[...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
-  for(const {prototypeMesh,points} of groups.values()){
-    const part=new FacadeWriter(prototypeMesh.key,false).finish();
-    part.prototypeMesh=prototypeMesh;part.positions=Float32Array.from(points);result.push(part);
-  }
-  return result;
+  return [...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
 }
 
 /** Further from the highway than this nobody can see a downpipe, and a town has a thousand houses there. */

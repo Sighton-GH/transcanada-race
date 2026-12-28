@@ -26,7 +26,7 @@ const REFRESH_M = 8, REFRESH_STEPS = 12;
 const NOSE_M = 6;
 const BELOW_GROUND_M = 1, THINGS = 2 ** 24, TILE = 2 ** 25;
 
-interface Tile { readonly number: number; readonly forest: Float32Array; readonly forestCount: number; readonly land: SolidLand }
+interface Tile { /** Things that somebody else makes solid. */ readonly without?: ReadonlySet<number>; readonly number: number; readonly forest: Float32Array; readonly forestCount: number; readonly land: SolidLand }
 interface Solid { /** In the route's frame. */ readonly at: Vec3; readonly halfHeight: number; readonly halfLength: number; readonly halfWidth: number; readonly turn: number; /** The way up, where it is not y. */ readonly up?: Vec3; readonly tree?: SolidTrunk }
 export interface LandSolidStats { readonly tiles: number; readonly active: number; readonly peakActive: number; readonly created: number; readonly refreshes: number }
 
@@ -51,9 +51,9 @@ export class LandSolidField {
   private refreshes = 0;
   constructor(private readonly world: World, private readonly origin: Readonly<Vec3>) {}
 
-  addTile(id: string, forest: Float32Array | undefined, land: SolidLand): void {
+  addTile(id: string, forest: Float32Array | undefined, land: SolidLand, without?: ReadonlySet<number>): void {
     this.removeTile(id); const trees = forest ?? new Float32Array(0);
-    this.tiles.set(id, { number: this.nextTile++, forest: trees, forestCount: Math.floor(trees.length / TREE_STRIDE), land }); this.centre = null;
+    this.tiles.set(id, { ...(without?.size && { without }), number: this.nextTile++, forest: trees, forestCount: Math.floor(trees.length / TREE_STRIDE), land }); this.centre = null;
     this.readFalls(id);
   }
   removeTile(id: string): void {
@@ -85,7 +85,7 @@ export class LandSolidField {
       for (const tile of this.tiles.values()) {
         const first = tile.number * TILE;
         itemsAround(tile.land.treeCells, car.x, car.z, reach, i => { const list = i < tile.forestCount ? tile.forest : tile.land.close, at = (i < tile.forestCount ? i : i - tile.forestCount) * TREE_STRIDE; if ((list[at]! - car.x) ** 2 + (list[at + 2]! - car.z) ** 2 <= reach * reach) wanted.add(first + i); });
-        itemsAround(tile.land.thingCells, car.x, car.z, reach, i => { wanted.add(first + THINGS + i); });
+        itemsAround(tile.land.thingCells, car.x, car.z, reach, i => { if (!tile.without?.has(i)) wanted.add(first + THINGS + i); });
       }
     });
     for (const key of this.active.keys()) if (!wanted.has(key)) this.release(key);
