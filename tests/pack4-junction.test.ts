@@ -36,3 +36,11 @@ it('removes a redundant near-edge point but preserves a raised crown',()=>{
    expect(f.length).toBe(raised?12:6);
  }
 });
+it('closes a three centimetre parallel gap without moving the road',()=>{
+ const host={mesh:tri(),uvs:tri().uvs};
+ const side={mesh:{...tri(),positions:Float32Array.of(1,0,-.03,3,0,-.03,2,0,-2)},uvs:tri().uvs};
+ stitchPlan([host,side],undefined,'a');
+ expect(side.mesh.positions[2]).toBeCloseTo(0);
+ expect(side.mesh.positions[5]).toBeCloseTo(0);
+ expect(host.mesh.indices.length).toBe(9);
+});

@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 import {clearCover} from '../world/cover-clearance';
 import {tileClocks} from './tile-workshop-timing';
 import {stitchPlan} from '../world/junction-plan';
@@ -368,7 +369,7 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   yield;
   // Overpasses and the covered tunnel (highway-structures.ts): deck pavement joins the road,
   // earth cover and approach fills the terrain, concrete the structure and steel the rails.
-  const extra = addHighwayStructures(route, anchor, interval, road, terrain, made.approaches);
+  const extra = addHighwayStructures(route, anchor, interval, road, shoulder, terrain, made.approaches);
   if(terrain.groundCoordinates&&terrain.mesh.positions instanceof Float32Array&&(extra||plans.length||linkPlans(route,interval[0],interval[1]).length))settleVerges({positions:terrain.mesh.positions,indices:terrain.mesh.indices},terrain.groundCoordinates,[road.mesh,shoulder.mesh]);
   mark?.('highway-structures:end');
   yield;
@@ -489,7 +490,7 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
  * Overpass and tunnel pieces of a tile (src/world/highway-structures.ts): deck pavement is
  * appended to the road surface and earth to the terrain; returns the concrete and steel.
  */
-function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], road: PilotSurfaceLease, terrain: PilotSurfaceLease, approaches?: ReadonlyMap<string, OverpassApproach>): { structure: { positions: Float32Array; indices: Uint32Array; uvs: number[] }; steel: { positions: Float32Array; indices: Uint32Array; uvs: number[] } } | null {
+function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonly [number, number], road: PilotSurfaceLease, shoulder:PilotSurfaceLease, terrain: PilotSurfaceLease, approaches?: ReadonlyMap<string, OverpassApproach>): { structure: { positions: Float32Array; indices: Uint32Array; uvs: number[] }; steel: { positions: Float32Array; indices: Uint32Array; uvs: number[] } } | null {
   const pieces = buildStructureTile({ route, anchor, interval, approaches, terrain: { positions: terrain.mesh.positions, indices: terrain.mesh.indices } });
   if (!pieces.structure.indices.length && !pieces.ground.indices.length && !pieces.road.indices.length && !pieces.steel.indices.length) return null;
   const finite = (p: Float32Array) => p.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES);
@@ -504,8 +505,10 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
     lease.uvs = [...lease.uvs, ...uvs];
     lease.accountedBytes += surfaceAccounting(extra.positions.length, extra.indices.length, uvs.length).totalBytes;
   };
-  const cut=junction(pieces.road,[road.mesh]);
-  append(road,cut,cut.uvs);
+  const cut=junction(pieces.road,pack4.junction==='now'?[road.mesh]:[road.mesh,shoulder.mesh]);
+  const deck={mesh:cut,uvs:cut.uvs as readonly number[]};
+  stitchPlan([road,shoulder,deck]);
+  append(road,deck.mesh,deck.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < pieces.ground.positions.length; i += 3) groundUvs.push(...uvAt(pieces.ground.positions[i]!, pieces.ground.positions[i + 2]!));
   append(terrain, pieces.ground, groundUvs);

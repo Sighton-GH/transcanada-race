@@ -36,6 +36,34 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,mode=pack4.junct
   // Collapse a needle onto its longest edge by moving its shared apex.
   // The edge pass inserts that apex into the opposite face too.
   const pinned=new Set(references.slice(0,-1).flat()),side=references.at(-1)!,faces=parts.at(-1)!.mesh.indices;
+  // Snap the side to exposed host edges, never to arbitrary internal diagonals.
+  const exposed=new Map<number,[Corner,Corner]>(),stride=corners.length;
+  for(let m=0;m<parts.length-1;m++){
+    const f=parts[m].mesh.indices,refs=references[m];
+    for(let k=0;k<f.length;k+=3)for(let j=0;j<3;j++){
+      const a=refs[f[k+j]],b=refs[f[k+(j+1)%3]];
+      const key=Math.min(a.id,b.id)*stride+Math.max(a.id,b.id);
+      if(!exposed.delete(key))exposed.set(key,[a,b]);
+    }
+  }
+  const targets=new Map<Corner,{x:number;y:number;z:number;distance:number}>();
+  for(const [a,b] of exposed.values()){
+    const dx=b.x-a.x,dz=b.z-a.z,length=dx*dx+dz*dz;
+    if(length<4*width*width)continue;
+    for(let i=Math.floor((Math.min(a.x,b.x)-width)/4);i<=Math.floor((Math.max(a.x,b.x)+width)/4);i++)
+      for(let j=Math.floor((Math.min(a.z,b.z)-width)/4);j<=Math.floor((Math.max(a.z,b.z)+width)/4);j++){
+        const candidates=grid.get(bucket(i,j));
+        if(!candidates)continue;
+        for(const c of candidates){
+          if(pinned.has(c))continue;
+          const t=((c.x-a.x)*dx+(c.z-a.z)*dz)/length;
+          if(Math.min(t,1-t)*Math.sqrt(length)<width)continue;
+          const x=a.x+t*dx,z=a.z+t*dz,y=a.y+t*(b.y-a.y),distance=Math.hypot(x-c.x,z-c.z);
+          if(distance<(targets.get(c)?.distance??width)&&Math.abs(y-c.y)<.33)targets.set(c,{x,y,z,distance});
+        }
+      }
+  }
+  for(const [c,target] of targets){c.x=target.x;c.y=target.y;c.z=target.z;pinned.add(c);}
   for(let i=0;i<faces.length;i+=3){
     for(let j=0;j<3;j++){
       const a=side[faces[i+j]],b=side[faces[i+(j+1)%3]],c=side[faces[i+(j+2)%3]];
