@@ -52,3 +52,7 @@ it('loads the alternate route through the package and seam validators',()=>{
  const map=JSON.parse(files.get(birch.generator.extract)!.toString()).groups;
  expect(map.water.length*map.streets.length*map.buildings.length).toBeGreaterThan(0);
 });
+import {differences} from '../scripts/route-parity.mjs';
+it('reports changed, added and missing packages independently',()=>{
+ expect(differences({a:'1',b:'2',c:'3'},{a:'1',b:'1',d:'4'})).toEqual(['b','c','d']);
+});

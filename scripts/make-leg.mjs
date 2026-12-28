@@ -4,7 +4,7 @@ import {relative,resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 
-const {values}=parseArgs({options:{route:{type:'string'},restart:{type:'boolean'}}});
+const {values}=parseArgs({options:{reference:{type:'string'},route:{type:'string'},restart:{type:'boolean'}}});
 if(!values.route)throw Error('Supply --route tools/legs/highway-1.json or a route description');
 process.env.TCR_ROUTE=relative(process.cwd(),resolve(values.route));
 const {config,legsFile,legName,routeSpec}=await import('./route-input.mjs');
@@ -12,13 +12,16 @@ if(!/^[a-z][a-z0-9_-]*$/i.test(legName)||!routeSpec.legs.length)throw Error('Inv
 for(const l of routeSpec.legs)if(!l.routeId||!l.world||!l.servedAt)throw Error('Missing package metadata for '+l.id);
 if(!config.regionEndsKm?.every((n,i,a)=>Number.isFinite(n)&&n>(a[i-1]??0)))throw Error('Expected increasing region boundaries');
 if(config.regions?.length!==config.regionEndsKm.length+1)throw Error('Supply a region for each distance band');
-const {writeRules,registry}=await import('./route-registry.mjs');
+const {writeRules,registry,writeSites}=await import('./route-registry.mjs');
 const node=(script,...args)=>[process.execPath,'scripts/'+script+'.mjs',...args];
 const steps=[
   ...(config.synthetic?[['synthetic']]:[]),
   node('race-legs','build',legsFile),
   ['activate'],
   node('route-protection'),
+  ...(config.signs?[node('highway-signs','build')]:[]),
+  ...(config.structureSurvey?[node('east-structures','build')]:[]),
+  ...(config.snowSheds?[node('pass-structures','build')]:[]),
   ...(config.roadside??[]).map(path=>node('osm/build-roadside','build',path)),
   ['roadside'],
   node('surroundings/build-surroundings',...(config.extract?['--extract',config.extract]:[])),
@@ -26,12 +29,13 @@ const steps=[
   node('road-links','build'),['links'],node('road-places','build'),
   node('surroundings/fit-land','build'),
   ['python3','scripts/water/profiles.py'],
+  ...(values.reference?[['parity',resolve(values.reference)]]:[]),
   [process.platform==='win32'?'npm.cmd':'npm','run','audit:map']
 ];
 const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps]));
 for(const path of [import.meta.filename,'scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
   ...steps.filter(([cmd])=>cmd===process.execPath||cmd==='python3').map(([,path])=>path),
-  ...(config.synthetic?[]:[config.roads,config.extract,routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
+  ...(config.synthetic?[]:[config.roads,config.extract,config.forestExtract,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
   if(path&&existsSync(path))hash.update(readFileSync(path));
 }
 const digest=hash.digest('hex');
@@ -40,7 +44,7 @@ mkdirSync(dir,{recursive:true});
 const old=!values.restart&&existsSync(state)?JSON.parse(readFileSync(state,'utf8')):null;
 const start=old?.digest===digest&&old.next<steps.length?old.next:0;
 function activate(){
-  writeRules();
+  writeRules();writeSites();
   const symbol=legName.replace(/[^a-zA-Z0-9]+/g,'_').toUpperCase();
   writeFileSync('src/race/generated/active-route.ts',`export {${symbol} as ACTIVE_LEGS} from './${legName}';\n`);
   writeFileSync('src/world/generated/region-ends.ts',`export const regionEndsKm:readonly number[]=${JSON.stringify(config.regionEndsKm)};\nexport const joinedId=${JSON.stringify(config.routeId??legName)};\nexport const regionNames:readonly string[]=${JSON.stringify(config.regions)};\n`);
@@ -48,7 +52,13 @@ function activate(){
 for(let i=start;i<steps.length;i++){
   const [cmd,...args]=steps[i];
   console.log(i+1,steps.length,cmd,...args);
-  if(cmd==='synthetic')(await import('./synthetic-leg.mjs')).writeSynthetic(routeSpec);
+  if(cmd==='parity'){
+    const {inventory,differences}=await import('./route-parity.mjs');
+    const paths=[...routeSpec.legs.map(l=>l.world),'src/world/generated/road-links'];
+    const errors=differences(inventory(args[0],paths),inventory(process.cwd(),paths));
+    if(errors.length)throw Error('Reference package differences: '+errors.join(', '));
+  }
+  else if(cmd==='synthetic')(await import('./synthetic-leg.mjs')).writeSynthetic(routeSpec);
   else if(cmd==='activate')activate();
   else if(cmd==='links'||cmd==='roadside')registry(cmd);
   else execFileSync(cmd,args,{stdio:'inherit',env:process.env});

@@ -22,3 +22,13 @@ export function registry(name){
   const type=parts.length?'':":readonly import('../osm-roadside').OsmRoadsideIndex[]";
   writeFileSync('src/world/generated/active-'+name+'.ts',imports.join('\n')+'\nexport const '+name+type+'=['+parts.map((_,i)=>'part'+i).join(',')+'];\n');
 }
+
+export function writeSites(){
+  const source=config.sitesModule;
+  if(source&&!/^[a-z0-9_-]+$/i.test(source))throw Error('Invalid site inventory module');
+  const layout={towns:[],shoulderLots:[],halfWidths:{},scale:-1,noBuilding:-1,legacyMemorials:false,...(config.layout?json(config.layout):{})};
+  if(layout.towns.some(t=>t.length!==7||!t.slice(1).every(Number.isFinite)))throw Error('Bad town geometry');
+  const siteData=source?"export {SITES,LANES} from '../routes/"+source+"';":
+    "export const SITES:import('../land-sites').Site[]="+JSON.stringify(layout.sites??[])+";\nexport const LANES:Record<number,number[][]>="+JSON.stringify(layout.lanes??{})+";";
+  writeFileSync('src/world/generated/route-sites.ts',siteData+'\nexport const layout='+JSON.stringify(layout)+';\n');
+}

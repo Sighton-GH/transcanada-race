@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import {legsFile,legName} from './route-input.mjs';
+import {config,legsFile,legName} from './route-input.mjs';
 /**
  * Real road signs of Highway 1, from BC's landmark inventory to the game's chainages.
  *
@@ -32,7 +32,7 @@ export function chainageOf(anchors, km) {
 }
 
 export function buildSigns() {
-  const data = json('tools/signs/highway-1-signs.json'), { segments: anchors } = json('tools/signs/highway-1-anchors.json'), alberta = json('tools/signs/alberta-highway-1-signs.json');
+  const data = json(config.signs.survey), { segments: anchors } = json(config.signs.anchors), alberta = config.signs.extension?json(config.signs.extension):{signs:[]};
   const legs = json(legsFile).legs, joins = joinOffsets();
   const routes = new Map(legs.map((leg, i) => [leg.routeId, { from: joins[i], to: joins[i + 1] ?? Infinity, place: restation(packagedRoute(leg)), signs: [], exits: [], avalanche: [] }]));
   const put = (chainage, list, value) => {

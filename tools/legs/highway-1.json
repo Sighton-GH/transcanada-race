@@ -1,6 +1,11 @@
 {
   "routeId": "hwy1-horseshoe-bay-race-v1",
   "legsFile": "tools/legs/highway-1-legs.json",
+  "sitesModule":"highway-1-sites",
+  "layout":"tools/legs/highway-1-layout.json",
+  "signs":{"survey":"tools/signs/highway-1-signs.json","anchors":"tools/signs/highway-1-anchors.json","extension":"tools/signs/alberta-highway-1-signs.json"},
+  "structureSurvey":{"source":"assets/geodata/bc-mot-east-structures.geojson.gz","exclude":["hope"],"wildlifeMinLon":-116.25,"wildlifeRef":"1","wildlifeName":"Banff wildlife crossing","railPattern":"Lafarge Rr"},
+  "snowSheds":{"leg":"revelstoke-golden","open":1,"extraWays":[296958324,296958333]},
   "roads": "tools/road-links/highway-1-roads.json.gz",
   "oppositeOffsetsM":{"hope":9},
   "skipPoleLegs":["hope"],
