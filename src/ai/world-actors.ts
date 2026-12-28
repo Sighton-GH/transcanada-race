@@ -1,3 +1,5 @@
+import {field} from '../trials/pack-5';
+import {fieldSpeed} from './police-tactics';
 import {rescue} from '../trials/pack-5';
 import {assignment,crewWalk,emptyWalk,doorSwing,excursion} from './crew-motion';
 import {movement} from '../trials/pack-5';
@@ -96,6 +98,7 @@ export interface WorldActorsState {
   /** Whether units were called on the last tick; the first call after a quiet spell takes time to be answered. */
   called?: boolean;
   patrolDueM?: number;
+  passage?:{station:number;offset:number;release:number;expires:number};
 }
 /** Stable live map: only actual promoted rigid bodies appear here. */
 export interface WorldActorScene { ground: ReadonlyMap<string, WorldGroundActor>; helicopter: HelicopterState | null }
@@ -429,6 +432,10 @@ export class WorldActorManager {
       if(this.guard(state,context,model,m+placed*7,centres[i]!,crosswiseRad(def.lengthM,def.widthM,3.5)*(placed%2?-1:1),untilS))placed++;
     }
     if(!placed)return false;
+    if(field!=='now'&&open>=0){
+      const eta=(m-context.playerProgressM)/Math.max(8,this.coordinator.physics.state.speedMps);
+      state.passage={station:m,offset:centres[open]!,release:state.elapsedS+Math.min(40,eta+4),expires:untilS};
+    }
     const car=getVehicleDefinition('police-sedan');
     this.guard(state,context,'police-sedan',m+placed*7+16,edgeM-car.widthM/2-.35,0,untilS);
     record(state,null,'dispatch',`A blockade was set up out of sight, ${n>1?'one lane left open':'the other side of the road left open'}.`,'police-blockade');
@@ -482,6 +489,17 @@ export class WorldActorManager {
     const level=responseLevel(campaign.pursuit.heat),difficulty=campaign.pursuit.difficulty;
     this.grip=context.environment?.grip??1;
     this.setTraps(campaign,state,context,player,called?level:0);
+    const pass=state.passage;
+    if(pass&&(state.elapsedS>pass.expires||!called||field==='now'))delete state.passage;
+    else if(pass)for(const r of campaign.rivals){
+      const distance=pass.station-r.progressM;
+      if(r.status!=='racing'||distance< -50||distance>warningDistance(r.speedMps,this.grip)+120)continue;
+      const hold=field==='b'&&state.elapsedS<pass.release;
+      const current=this.coordinator.obstacles.find(o=>o.id===r.id)?.laneOffsetM??pass.offset;
+      const unsafe=this.coordinator.obstacles.some(o=>o.id!==r.id&&Math.abs(o.progressM-r.progressM)<14&&Math.abs(o.laneOffsetM-pass.offset)<2.3);
+      const change=clamp(pass.offset-current,-1.8,1.8);
+      this.coordinator.pullOvers.set(r.id,{offset:unsafe?current:current+change,speedMps:fieldSpeed(distance,this.grip,hold||unsafe&&Math.abs(change)>1)});
+    }
     const units=state.ground.filter(actor=>actor.kind==='police'&&actor.status==='responding'&&actor.direction>0&&actor.quarryId===undefined&&!actor.post&&!actor.vehicle.destroyed);
     const lanesHere=this.route.twoWayAt(player.progressM)?twoWayLaneCentres(this.route.sample(player.progressM).width,eastHasExtra(this.route,player.progressM)).ours.length:carriagewayLayout(this.route.sample(player.progressM).width).lanes;
     const roles=assignParts(units.map(actor=>({id:actor.id,gapM:player.progressM-actor.progressM,rider:actor.model==='police-motorcycle',heavy:isHeavy(actor.model),inLane:Math.abs(actor.laneOffsetM-player.lateralM)<1.6})),
@@ -990,7 +1008,7 @@ export class WorldActorManager {
   private stepRivalChase(campaign:CampaignState,state:WorldActorsState,actor:WorldGroundActor,called:boolean,separationM:number,closures?:LaneClosures):void{
     const rival=this.otherDriver(campaign,state,actor.quarryId!);actor.quarryS=(actor.quarryS??0)+VEHICLE_FIXED_DT;
     const gap=rival?rival.progressM-actor.progressM:Infinity;
-    if(rival&&['cruising','racing','servicing'].includes(rival.status)&&actor.quarryS<RIVAL_CHASE_S&&gap<600&&gap>-120&&!(called&&separationM<900)&&campaign.pursuit.stage!=='caught'){
+    if(rival&&['cruising','racing','servicing'].includes(rival.status)&&actor.quarryS<RIVAL_CHASE_S&&gap<600&&gap>-120&&!(called&&separationM<900&&(field==='now'||(campaign.pursuit.activeUnits??0)<2))&&campaign.pursuit.stage!=='caught'){
       if(gap<0||gap>85||actor.boardingS||!this.stoppedDriver(actor,rival.id,state.elapsedS,closures))return;
     }
     const stopped=(this.stops.get(actor)?.heldS??0)>=3;

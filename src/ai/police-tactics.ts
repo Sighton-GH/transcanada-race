@@ -145,3 +145,8 @@ export function warningDistance(speed:number,grip:number){
 export function disposition(total:number){
  return total>=8?'Arrest':total>=3?'Traffic ticket':'Roadside fine';
 }
+
+export function fieldSpeed(distance:number,grip:number,hold:boolean){
+ const room=Math.max(0,distance-(hold?25:12));
+ return Math.sqrt((hold?0:81)+2*3.8*clamp(grip,.18,1)*room);
+}
