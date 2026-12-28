@@ -1,7 +1,6 @@
 export const choices = {
   review:{default:'now',now:'Pack 3 defaults',a:'Stricter site, lot, cover, channel and taper rules'},
   tiles:{default:'now',now:'Single worker',a:'Two workers by tile identity',b:'Near surfaces before distant batches',c:'Versioned IndexedDB return trips'},
-  protection:{default:'now',now:'Existing structure profiles',a:'Capped rails, portal feet, netting and shed deflectors'},
   density:{default:'now',now:'Current graphics profile',a:'Minimum',b:'Low',c:'Medium',d:'High',e:'Ultra',f:'Extreme'},
   junction:{default:'a',now:'Trim highway contacts only',a:'Union lane faces with constrained boundaries',b:'Rank and weld contacts',c:'Subdivide junction approaches before welding'},
   water:{default:'c',now:'Terrain corners',a:'Adaptive outline grid',b:'Distance ribbons for narrow channels and polygon fills',c:'Insert bank vertices before terrain clipping',d:'Scan exact rings and extrude course ribbons',e:'Pool riffles and expose gravel shoals on a two metre sheet',f:'Union lakes and buffered tributaries on a shared elevation datum',g:'Clip the unified sheet against individual terrain faces at tile seams',h:'Grade both approaches into a continuous multi-barrel culvert',i:'Split channel faces on a shared two metre height lattice',j:'Clip blocked sheet margins and grade culverts on the shared lattice'},

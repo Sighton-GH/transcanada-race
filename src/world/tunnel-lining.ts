@@ -1,4 +1,3 @@
-import {pack4} from '../trials/pack-4';
 import type { WorldRouteSection } from './route';
 import { fraserRoute, portals } from './generated/canyon-tunnels';
 /**
@@ -145,7 +144,7 @@ export function appendTunnelLining(rows: readonly LiningRow[], positions: number
     const into = [row.right[1] * row.portal, -row.right[0] * row.portal] as const, back = (p: number[]) => [p[0]! + into[0] * (PORTAL_BOX_M + .15), p[1]!, p[2]! + into[1] * (PORTAL_BOX_M + .15)];
     const walls: Array<[number, number]> = [[-outer, -1], [-outer, PORTAL_TOP_M], [outer, PORTAL_TOP_M], [outer, -1]];
     strip(walls.map(p => point(row, p)), walls.map(p => back(point(row, p))), 0, PORTAL_BOX_M / 3, along(walls).map(u => u / 3));
-    if(pack4.protection==='a')for(const sign of [-1,1]){
+    for(const sign of [-1,1]){
       const foot=[point(row,[sign*row.halfSpanM,-.3]),point(row,[sign*outer,-1])];
       strip(foot,foot.map(back),0,PORTAL_BOX_M/3,[0,1]);
     }

@@ -38,7 +38,6 @@ it('keeps two all-red intervals with unequal mapped greens',()=>{
  expect(b.green).toBe(29);
 });
 import {driveways,onDriveway} from '../src/world/street-detail';
-import {LAND} from '../src/world/land-classes';
 import type {LandUse} from '../src/world/land-use';
 import type {PlacedBuilding} from '../src/world/roadside-buildings';
 it('leads a driveway from a house to its street, from no other building, and keeps what grows off it',()=>{

@@ -1,7 +1,6 @@
 import {MaterialPluginBase} from '@babylonjs/core/Materials/materialPluginBase';
 import type {Material} from '@babylonjs/core/Materials/material';
 import type {ScannedSurface} from './surface-materials';
-import {pack4} from '../trials/pack-4';
 /** Keep seams anchored to the casting when the floating origin moves. */
 class CastConcrete extends MaterialPluginBase{
  constructor(material:Material){super(material,'CastConcrete',165,undefined,true,true);}
@@ -25,6 +24,5 @@ class CastConcrete extends MaterialPluginBase{
 }
 /** Seams of the casting every five metres and the marks of rain below them; Minimum goes without. */
 export function weatherConcrete(s:ScannedSurface){
- if(pack4.protection!=='a')return;
  new CastConcrete(s.material);
 }
