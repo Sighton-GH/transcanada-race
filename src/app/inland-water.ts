@@ -160,10 +160,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
         height=channelDatum(height,samples,original);
       }
     }
-    if(map&&!reach&&!span){
-      const base=raw?.(x,z);
-      if(base!==undefined)height=route.frame.toGlobal({x,y:base,z}).height-.12;
-      else height??=original;
+    if(map&&!span){
+      // A river's level holds along its own bed. Where the ground lies far from it, that level is another valley's: ease back to the ground.
+      const off=reach&&height!==undefined?height-original:0;
+      height=original-.12+(off+.12)*(reach?Math.max(0,Math.min(1,off>0?(12-off)/6:(30+off)/12)):0);
     }
     const shared=grid?.(x,z);
     if(shared!==undefined)height=original+shared-y;
@@ -265,9 +265,15 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     shore.push(a===b?Math.min(32,Math.round(w.depth*12)):0);
     return id;
   };
+  // The hem that hangs from a tile's edge is ground too, but nothing lies on it: water there would hang as a curtain.
+  const upright=(a:number,b:number,c:number)=>{
+    const ux=p[b]!-p[a]!,uy=p[b+1]!-p[a+1]!,uz=p[b+2]!-p[a+2]!,vx=p[c]!-p[a]!,vy=p[c+1]!-p[a+1]!,vz=p[c+2]!-p[a+2]!;
+    return Math.abs(uz*vx-ux*vz)<.09*Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx);
+  };
   const poly:number[]=[];
   for(let i=0;i<indices.length;i+=3){
     if(!wet.has(indices[i]!*3)&&!wet.has(indices[i+1]!*3)&&!wet.has(indices[i+2]!*3))continue;
+    if(upright(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3))continue;
     poly.length=0;
     for(let k=0;k<3;k++){
       const a=indices[i+k]!*3,b=indices[i+(k+1)%3]!*3,A=wet.get(a),B=wet.get(b);

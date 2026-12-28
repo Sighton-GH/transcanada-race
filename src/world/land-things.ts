@@ -474,8 +474,10 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
       }
       if(pack4.water==='now')out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);
       else{
-        let run=2;
-        while(run<60&&input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8)run++;
+        // The pipe lies level, so on a slope it soon comes out of the ground: it ends while it is still covered.
+        let run=0;
+        while(run<60&&input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8&&(ground(p.x-dx*(run+1),p.z-dz*(run+1))??-Infinity)>y+r*1.56+.1)run++;
+        if(run<2){out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);continue;}
         for(let k=0;k<16;k++){
           out.face([at(k,-.6,.78*r),at(k,-run,.78*r),at(k+1,-run,.78*r),at(k+1,-.6,.78*r)],[48,51,49]);
           out.face([at(k,-2,r),at(k+1,-2,r),at(k+1,-run,r),at(k,-run,r)],[95,94,87]);
