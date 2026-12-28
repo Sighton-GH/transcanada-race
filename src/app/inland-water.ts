@@ -31,9 +31,15 @@ const GORGE_M=220;
 const HANGING_M=1.5;
 /** Steeper than this a river is a cascade: it falls with its ground, like a brook. Its level is known only every few hundred metres. */
 const CASCADE=.04;
+/** The bank over a river is no water: so far above its level a place in its outline is the brink of the gorge, where the river itself lies beside it. */
+const PERCHED_M=6;
 /** And no brook is dug in deeper than this: down a slope it falls with its ground. */
 const DUG_M=3;
+/** The level of a river may stand so far above the coarse ground in its outline: less, the narrower it is, for only a wide one has a bed that the coarse ground doesn't show, and less, the steeper it is, since a level is known only every few hundred metres. */
+const standsOver=({grade,width}:{grade:number;width:number})=>3+22*Math.max(0,1-grade/CASCADE)*Math.min(1,width/WIDE_M)**2;
 const WIDE_M=40;
+/** The deepest water and the longest side of a piece of ground that a brook still falls over. */
+const FALL_DEPTH_M=5.5,FALL_SIDE_M=24;
 /** A river course this far below the drawn ground is checked against the ground. */
 /** How far around a point the ground of its channel is asked. */
 const REACH_M=96;
@@ -44,7 +50,7 @@ const STEEPEST=2;
 export interface Sheet {
   positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array; depthM?:Float32Array;
 }
-interface Wet {y:number;depth:number;vx:number;vz:number}
+interface Wet {y:number;depth:number;vx:number;vz:number;/** On the ground high above the river whose outline it lies in. */ perched?:boolean}
 
 /** The sides of the ground where the next road piece begins: they follow the squares the ground is made of, not a line across the road.
  * Tells how far off the nearest is, up to a limit. */
@@ -124,7 +130,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     .map(c=>waterPlane(c,route,route.frame));
   const mainCourse=(x:number,z:number,ground:number)=>{
     const reach=map.river(x,z)?course(x,z,undefined,true):undefined;
-    return reach&&reach.grade<=CASCADE&&reach.height<ground+25&&reach.height>ground-GORGE_M?reach:undefined;
+    return reach&&reach.grade<=CASCADE&&reach.height<ground+standsOver(reach)&&reach.height>ground-GORGE_M?reach:undefined;
   };
   /** A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches. */
   const gauged=(x:number,z:number,height:number|undefined)=>{
@@ -191,7 +197,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
     const wide=!!main||(reach?.width??0)>=WIDE_M&&reach!.grade<=CASCADE,over=(height??original)-original;
-    const astray=wide&&(over>25||over< -(main?GORGE_M:18));
+    const astray=wide&&(over>(reach?standsOver(reach):25)||over< -(main?GORGE_M:18));
     if(astray)height=undefined;
     let gorge=false;
     const {height:measured,wake}=gauged(x,z,height);
@@ -250,7 +256,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const flow=Math.min(1.28,surge*(.62+.17*inside+.19*Math.sin(x*.14+z*.21)));
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
-    wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
+    wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn,perched:!!reach&&reach.kind!==2&&!gorge&&reach.height<height-PERCHED_M});
     if(!blocked&&!culvert)p[i+1]=level-anchor.y-depth;
     else if(culvert)wet.get(i)!.depth=.35;
     else wet.get(i)!.depth=level-y;
@@ -315,21 +321,28 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const ux=p[b]!-p[a]!,uy=p[b+1]!-p[a+1]!,uz=p[b+2]!-p[a+2]!,vx=p[c]!-p[a]!,vy=p[c+1]!-p[a+1]!,vz=p[c+2]!-p[a+2]!;
     return Math.abs(uz*vx-ux*vz)<.09*Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx);
   };
-  // Where a brook comes over a cliff to a river far below, no sheet of water hangs between the two.
+  // A brook that comes over a cliff falls down its face, as the ground there does. Between levels that don't lie on their ground no water hangs.
   const falling=(...corners:number[])=>{
-    let low=Infinity,high=-Infinity,l=0;
+    let low=Infinity,high=-Infinity,l=0,deep=0;
     corners.forEach((c,k)=>{
       const w=wet.get(c),d=corners[(k+1)%3]!;
-      if(w){low=Math.min(low,w.y);high=Math.max(high,w.y);}
+      if(w){low=Math.min(low,w.y);high=Math.max(high,w.y);deep=Math.max(deep,w.y-p[c+1]!);}
       l=Math.max(l,Math.hypot(p[c]!-p[d]!,p[c+2]!-p[d+2]!));
     });
-    return high-low>Math.max(3,.6*l);
+    return high-low>Math.max(3,.6*l)?deep>FALL_DEPTH_M||l>FALL_SIDE_M?'none':'fall':undefined;
   };
+  // The brink of a gorge lies in the river's outline too where the land is coarse. The river itself is below it, and doesn't come down over it.
+  for(let i=0;i<indices.length;i+=3){
+    const corners=[0,1,2].map(k=>indices[i+k]!*3),known=corners.map(c=>wet.get(c));
+    if(!known.some(w=>w?.perched)||!known.some(w=>w&&!w.perched)||!falling(...corners))continue;
+    const low=Math.min(...known.map(w=>w?.y??Infinity));
+    corners.forEach((c,k)=>{if(known[k]?.perched&&known[k]!.y>low+3)wet.delete(c);});
+  }
   const poly:number[]=[];
   for(let i=0;i<indices.length;i+=3){
     if(!wet.has(indices[i]!*3)&&!wet.has(indices[i+1]!*3)&&!wet.has(indices[i+2]!*3))continue;
     if(upright(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3))continue;
-    if(falling(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3))continue;
+    if(falling(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3)==='none')continue;
     poly.length=0;
     for(let k=0;k<3;k++){
       const a=indices[i+k]!*3,b=indices[i+(k+1)%3]!*3,A=wet.get(a),B=wet.get(b);
