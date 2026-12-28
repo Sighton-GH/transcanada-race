@@ -34,3 +34,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 4 revisited • grass d in verge. Prepares up to 30 m ahead inside existing eviction margin. Compare fast starts and reversals, watch strip build cost.
 
 5 revisited • shadows d selects contact hardening on High and above in sun-shadows, renderer. Compare noon and dusk penumbra under barriers. Check support and GPU cost.
+
+6 revisited • road b adds gradual speed-dependent film removal and rainfall refill on resolved wheel paths. Resets across replay seeks. Global weather history only. Compare wet bridge exits and gravel margins.

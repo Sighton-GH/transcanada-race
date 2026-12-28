@@ -51,7 +51,23 @@ export function groundSeason(look:string):GroundSeason{
  return look==='autumn'?AUTUMN:look==='winter'||look==='christmas'?WINTER:look==='spring'?SPRING:SUMMER;
 }
 /** Pictures and numbers all these surfaces share. One per scene. */
+export class TrackFilm {
+ private last=NaN
+ value=0
+ step(time:number,rain:number,wet:number,speed:number){
+  const dt=time-this.last;this.last=time
+  if(!(dt>=0&&dt<3))this.value=wet
+  else{
+   const refill=Math.max(0,Math.min(1,rain*2))
+   const target=wet*(.16+.84*refill)
+   const rate=target>this.value?.8:.009+Math.min(55,Math.abs(speed))*.0014
+   this.value=Math.min(wet,this.value+(target-this.value)*(1-Math.exp(-rate*dt)))
+  }
+  return this.value
+ }
+}
 export class SurfaceArt {
+ readonly tracks=new TrackFilm()
  private static readonly byScene=new WeakMap<Scene,SurfaceArt>();
  static of(scene:Scene):SurfaceArt{let art=this.byScene.get(scene);if(!art)this.byScene.set(scene,art=new SurfaceArt(scene));return art;}
  readonly noise:RawTexture;readonly meadow:Texture;readonly leaves:Texture;readonly rock:Texture;season:GroundSeason=SUMMER;
@@ -127,7 +143,13 @@ export const ROAD_LOOK=`
  lkAlbedo=mix(lkAlbedo,vec3(.25,.17,.079),sand*.48);
  lkRough=clamp(lkRough-.13*wheel+.05*sand,.35,.99);
  `:''}
+ ${pack.road==='b'?`
+ float edgeGravel=1.-smoothstep(.02,.59+across,abs(at.x)-.13*fine.x);
+ lkAlbedo=mix(lkAlbedo,vec3(.22,.195,.142)*(.49+fine.z),edgeGravel*.84);
+ lkRough=mix(lkRough,.98,edgeGravel);
+ `:''}
  float wet=slSun.w*slOpen;
+ ${pack.road==='b'?'wet=mix(wet,lookLevel.z*slOpen,wheel);':''}
  if(wet>.01){
   float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=smoothstep(.035,.88,wet)*(.73+.27*low);
   ${pack.road==='a'?`
@@ -430,7 +452,7 @@ class SurfacePlugin extends MaterialPluginBase {
   const fresh=!u.useUbo||this.buffer!==u;
   this.buffer=u;
   const {season,detail,region,up}=this.art;
-  if(this.pbr&&(fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),0,0);this.detail=detail;}
+  if(this.pbr&&(pack.road==='b'&&this.kind==='road'||fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),this.art.tracks.value,0);this.detail=detail;}
   if(this.kind==='land'){
    if(fresh||region!==this.region||season!==this.season){
     u.updateFloat4('lookNature',Math.min(1,Math.max(0,region.straw+season.straw)),region.litter,season.leaves*(1-region.straw*.6),region.forest);
