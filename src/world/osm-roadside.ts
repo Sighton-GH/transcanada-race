@@ -1,5 +1,3 @@
-import {pack4} from '../trials/pack-4';
-import {Footprints,outline} from './outline.mjs';
 /**
  * What OpenStreetMap shows beside the Hope drive, compiled offline by
  * scripts/osm/build-roadside.mjs from saved Overpass responses (docs/OSM-ROADSIDE.md):
@@ -99,12 +97,10 @@ export function validateOsmRoadside(data: OsmRoadsideData, routeId: string): voi
 /** The loaded roadside file: water and building lookups by chainage. */
 export class OsmRoadside {
   private readonly water = new Map<number, readonly number[]>();
-  private readonly suppressed?:Uint8Array;
   private readonly buildingChainages: number[];
   constructor(readonly data: OsmRoadsideData) {
     for (const row of data.water.rows) this.water.set(row[0]!, row);
     this.buildingChainages = data.buildings.map(b => b[1]);
-    if(pack4.review==='a')this.suppressed=duplicateRows(data.buildings);
   }
   /** Whether OpenStreetMap maps water at this point (lateral: metres right of the centreline). */
   waterAt(chainage: number, lateral: number): boolean {
@@ -120,7 +116,6 @@ export class OsmRoadside {
     while (lo < hi) { const mid = (lo + hi) >>> 1; if (list[mid]! < fromM) lo = mid + 1; else hi = mid; }
     const out: OsmBuilding[] = [];
     for (let i = lo; i < list.length && list[i]! < toM; i++) {
-      if(this.suppressed?.[i])continue;
       const [id, chainage, heightM, flat, hint] = this.data.buildings[i]!, ring = [], [use = '', land = '', modelled = '',fabric='',service=''] = hint?.split('/') ?? [];
       for (let k = 0; k < flat.length; k += 2) ring.push({ lon: flat[k]!, lat: flat[k + 1]! });
       out.push({ id, chainage, heightM, ring, use, land,...(fabric?{fabric}:{}),...(service?{service}:{}), modelledHeight: modelled === 'm' });
@@ -135,21 +130,4 @@ export async function loadOsmRoadside(index: OsmRoadsideIndex, fetcher: typeof f
   const data = await fetchVerifiedJson<OsmRoadsideData>(index.asset, fetcher);
   validateOsmRoadside(data, index.routeId);
   return new OsmRoadside(data);
-}
-
-/** Filter the entire package before slicing by chainage. Overlap ratios are
- * invariant under this affine conversion of the source lon/lat coordinates. */
-export function duplicateRows(rows:OsmRoadsideData['buildings']){
-  const index=new Footprints(96),mask=new Uint8Array(rows.length);
-  const order=rows.map((_,i)=>i).sort((i,j)=>{
-    const a=rows[i],b=rows[j];
-    const model=(hint?:string)=>Number(hint?.split('/')[2]==='m');
-    return model(a[4])-model(b[4])||b[3].length-a[3].length||(a[0]<b[0]?-1:a[0]>b[0]?1:i-j);
-  });
-  for(const i of order){
-    const flat=rows[i][3],ring=[];
-    for(let k=0;k<flat.length;k+=2)ring.push({x:flat[k]*80000,z:flat[k+1]*110000});
-    if(!index.add(outline(ring),.5))mask[i]=1;
-  }
-  return mask;
 }

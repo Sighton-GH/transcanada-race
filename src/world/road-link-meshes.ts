@@ -323,7 +323,7 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
     for(let k=1;k<cuts.length;k++){
       const phase=(k-1)*.37;
       for(const o of [cuts[k-1],cuts[k]])
-        strips.push(road.vertex(linkPoint(row,o),(pack4.review==='a'||trials.seams==='b')&&cuts.length>2
+        strips.push(road.vertex(linkPoint(row,o),trials.seams==='b'&&cuts.length>2
           ?laneTexture(k-1,cuts[k]-cuts[k-1],o===cuts[k-1]?-1:1)
           :grainAt(row,o)+phase,along(row)));
     }

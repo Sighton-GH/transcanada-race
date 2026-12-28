@@ -31,7 +31,8 @@ def points(flat,o):
     return np.cumsum(np.reshape(flat,(-1,2)),axis=0)*.5+o
 def load(leg):
     folder=Path(leg['world'])
-    origin,basis=frame(json.load(open(next(folder.glob('terrain-*.json'))))['origin'])
+    ground=json.load(open(folder/'route-manifest.json'))['terrain']['url'].rsplit('/',1)[-1]
+    origin,basis=frame(json.load(open(folder/ground))['origin'])
     samples=[]
     for file in sorted((folder/'stream-pilot').glob('*.bin')):
         tile=json.load(gzip.open(file))

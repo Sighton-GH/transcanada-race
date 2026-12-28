@@ -1,11 +1,10 @@
-import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 
 // Pin the texture centre to the lane centre. Cap stretch at a vanishing
 // taper by reducing the sampled width in the last two metres.
 export function laneTexture(strip:number,widthM:number,side:number){
   const t=Math.max(0,Math.min(1,widthM/2));
-  const span=(pack4.review==='a'?t*t*(3-2*t):t)*1.2;
+  const span=t*1.2;
   return .37*strip+side*span*.5;
 }
 import {carriagewayLayout,openingSection,twoWayLayout} from './carriageway';
@@ -34,7 +33,7 @@ export function paveRows(source:GradedSurface,edges:number[][],reverse=false):Gr
     cache.set(key,id);
     for(let j=6*row;j<6*row+3;j++)positions.push(p[j]+(p[j+3]-p[j])*t);
     const k=row*4;
-    const across=pack4.review==='a'||trials.seams==='b'
+    const across=trials.seams==='b'
       ?laneTexture(strip,3*Math.abs((other-t)*(uv[k+2]-uv[k])),side)
       :uv[k]+(uv[k+2]-uv[k])*t+.37*strip;
     uvs.push(across,uv[k+1]+(uv[k+3]-uv[k+1])*t);

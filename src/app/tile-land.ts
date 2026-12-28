@@ -1,4 +1,4 @@
-import {refine} from '../world/refine-ground';
+import { layout } from '../world/generated/route-sites';
 import {tileClocks} from './tile-workshop-timing';
 import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
@@ -184,16 +184,14 @@ const LEVEL_FROM_M = .9;
  * that run out into the hillside. The road's own ground and the edges of the tile stay as they are.
  */
 export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, osm: OsmRoadside | null | undefined, interval: readonly [number, number], pavement?: { mesh: SurfaceMesh; anchor: Vec3 }, use?: LandUse): number {
-  const strict=pack4.review==='a';
   const pavedLot=(kind:number|undefined)=>kind===LAND.parking||kind===LAND.commercial||kind===LAND.industrial;
-  if(strict&&use)refine(terrain,3,(x,z,d)=>d>5&&pavedLot(use.at(x,z))?.5:0,5500);
   const sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { positions } = terrain.mesh, pads: { lot:boolean; ring: { x: number; z: number }[]; level: number; reach: number; x0: number; z0: number; x1: number; z1: number }[] = [];
   for (const building of osm?.buildingsIn(interval[0], interval[1])??[]) {
     const ring = footprintOf(route, building).map(p => ({ x: p.x - anchor.x, z: p.z - anchor.z }));
     let low = Infinity, high = -Infinity; for (const p of ring) { const y = sampler.sampleHeight(p.x, p.z); if (y === undefined) { low = NaN; break; } low = Math.min(low, y); high = Math.max(high, y); }
     if (!(high - low > LEVEL_FROM_M) || high - low > 16) continue;
     // Banks as steep as grass stands on: about one in two.
-    const lot=(strict||trials.lots!=="now")&&isPavedLot(building), reach = (lot?28:3) + (high - low) * 1.1, xs = ring.map(p => p.x), zs = ring.map(p => p.z); pads.push({ lot,ring, level: (low + high) / 2, reach, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach });
+    const lot=trials.lots!=="now"&&isPavedLot(building), reach = (lot?28:3) + (high - low) * 1.1, xs = ring.map(p => p.x), zs = ring.map(p => p.z); pads.push({ lot,ring, level: (low + high) / 2, reach, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach });
   }
   if (!pads.length&&!use) return 0;
   const lots=new Uint8Array(positions.length/3);
@@ -203,7 +201,6 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
   for (let i = 0; i < positions.length; i += 3) {
     const x = positions[i]!, z = positions[i + 2]!, here = cells.get(`${Math.floor(x / size)},${Math.floor(z / size)}`); const kind=use?.at(x+anchor.x,z+anchor.z);
     const lot=pavedLot(kind);
-    if(strict&&(kind===LAND.water||kind===LAND.street||kind===LAND.rail||use?.waterWithin(x+anchor.x,z+anchor.z,1.5)))continue;
     if(lot)lots[i/3]=1;
     if(!here&&!lot)continue;
     let most = 0, sum = 0, levels = 0;
@@ -214,10 +211,9 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
     if (insideInterchangeArea(route, chainage, lateral, 2) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x + anchor.x, z + anchor.z, 2) || paved?.has(squareKey(x, z))) continue;
     const keep = Math.min(1, Math.max(0, (beyond - 1) / 9)) * Math.min(1, Math.max(0, Math.min(chainage - interval[0], interval[1] - chainage) / 25));
     if(lot&&keep===1)lots[i/3]=2;
-    if(strict&&most&&keep===1&&here?.some(p=>p.lot&&insideRing(p.ring,x,z)))lots[i/3]=2;
     if (most&&keep > 0) { positions[i + 1]! += (levels / sum - positions[i + 1]!) * most * keep; moved++; }
   }
-  if(lots.includes(1)||lots.includes(2))terrain.mesh.lotSlope=gradeLots(positions,terrain.mesh.indices,lots,strict||trials.lots==='b');
+  if(lots.includes(1)||lots.includes(2))terrain.mesh.lotSlope=gradeLots(positions,terrain.mesh.indices,lots,trials.lots==='b');
   return moved;
 }
 function ringDistance(ring: readonly { x: number; z: number }[], x: number, z: number): number {
@@ -502,11 +498,8 @@ function gradeStops(
  * A strip that stays tangent to the shoulder needs clearance along that run. */
 export function stopOpenings(route: WorldRoute, bounds: ReturnType<typeof boundsAlong>) {
   const spans: { side: 0 | 1; fromM: number; toM: number }[] = [];
-  for (const [id, side] of [
-    [299549073, -1],
-    [584166717, 1],
-  ] as const) {
-    const points = LANES[id]!;
+  for (const [id, side] of layout.openLanes as [number, 1 | -1][]) {
+    const points = LANES[id]; if (!points?.length) continue;
     const local = ([lat, lon, height]: number[]) => route.frame.toLocal({ lat: lat!, lon: lon!, height: height! });
     let a = local(points[0]!);
     if (!touchesStop(points.map(local),bounds,stripHalfWidth(id)+1)) continue;

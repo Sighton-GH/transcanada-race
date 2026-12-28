@@ -80,13 +80,13 @@ export function syntheticLeg(spec){
  }
  const rect=(x,z,w,h)=>[[x,z],[x+w,z],[x+w,z+h],[x,z+h],[x,z]];
  add('land',{landuse:'residential'},rect(junction-400,-350,800,700));
- add('water',{natural:'water',water:'river'},rect(river[0]+12,-650,river[1]-river[0]-24,1300));
+ add('land',{natural:'water',water:'river'},rect(river[0]+12,-650,river[1]-river[0]-24,1300));
  add('water',{waterway:'river',width:'36'},[[(river[0]+river[1])/2,-640],[(river[0]+river[1])/2,640]]);
  for(let i=0;i<18;i++)add('buildings',{building:i%3?'house':'retail'},rect(junction-310+i*36,50,18,14));
  const cross=Array.from({length:21},(_,i)=>[junction,(i-10)*30]);
  add('streets',{highway:'secondary'},cross);
  add('points',{highway:'traffic_signals'},[[junction,23]]);
- json(cfg.extract,{schema:'tcr-surroundings/1',source:sourceId,made:spec.checked,groups});
+ json(cfg.extract,{schema:'tcr-surroundings/1',source:[sourceId],made:spec.checked,groups});
  const way=(id,tags,list)=>({id,tags,nodes:list.map(([x,z],i)=>x===junction&&!z?1:id*10000+i),
    points:list.map(([x,z])=>{const p=geo(x,z);return [p.lat,p.lon,p.height];})});
  const ways=[way(1,{highway:'primary',ref:cfg.mainRefs[0]},points.map(p=>[p.chainage,0])),way(2,{highway:'secondary',name:'Birch Street'},cross)];

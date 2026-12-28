@@ -26,7 +26,7 @@ export function registry(name){
 export function writeSites(){
   const source=config.sitesModule;
   if(source&&!/^[a-z0-9_-]+$/i.test(source))throw Error('Invalid site inventory module');
-  const layout={towns:[],shoulderLots:[],halfWidths:{},scale:-1,noBuilding:-1,legacyMemorials:false,...(config.layout?json(config.layout):{})};
+  const layout={/** Service lanes that meet the shoulder with no rail between: way and side of the road. */openLanes:[],towns:[],shoulderLots:[],halfWidths:{},scale:-1,noBuilding:-1,legacyMemorials:false,...(config.layout?json(config.layout):{})};
   if(layout.towns.some(t=>t.length!==7||!t.slice(1).every(Number.isFinite)))throw Error('Bad town geometry');
   const siteData=source?"export {SITES,LANES} from '../routes/"+source+"';":
     "export const SITES:import('../land-sites').Site[]="+JSON.stringify(layout.sites??[])+";\nexport const LANES:Record<number,number[][]>="+JSON.stringify(layout.lanes??{})+";";

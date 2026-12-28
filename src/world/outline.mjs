@@ -41,22 +41,3 @@ export function overlap(a,b){
   return common/Math.min(left,right)||0;
 }
 export const duplicates=(a,b)=>overlap(a,b)>.5;
-
-/** Query by footprint space, even on a hairpin where chainages are unrelated. */
-export class Footprints{
-  cells=new Map();
-  constructor(step=64){this.step=step;}
-  add(shape,limit=.5){
-    const buckets=[];
-    for(let i=Math.floor(shape.l/this.step);i<=shape.r/this.step;i++)
-      for(let j=Math.floor(shape.b/this.step);j<=shape.t/this.step;j++){
-        const key=i+','+j;
-        let list=this.cells.get(key);
-        if(!list)this.cells.set(key,list=[]);
-        if(list.some(other=>overlap(other,shape)>limit))return false;
-        buckets.push(list);
-      }
-    for(const list of buckets)list.push(shape);
-    return true;
-  }
-}

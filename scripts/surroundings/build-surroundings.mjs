@@ -23,6 +23,8 @@ const REACH = { land: 1500, building: 1000, street: 1300, minorStreet: 1000, rai
 /** The mountain sections draw their ground out to the valley walls. */
 import {config,offsets} from '../route-input.mjs';
 const WIDE=new Set(config.wide??[]);
+/** What the signs call the highway itself. */
+const MAIN_REFS=new Set(config.mainRefs);
 const START_M=offsets();
 if (SECTIONS.some(section => START_M[section.id] === undefined)) throw new Error('A road section has no place in the race');
 
@@ -155,7 +157,7 @@ function compileSection(section, extract, trains) {
     const s = streetOf(item.tags); if (!s) continue;
     const at = placed(item, s[0] === STREETS.major ? REACH.street : REACH.minorStreet); if (!at) continue;
     // The highway itself is drawn from the game's own road: leave out ways that run along it.
-    if (s[0] === STREETS.major && /(^|;)\s*1\s*($|;)/.test(item.tags.ref ?? '')) continue;
+    if (s[0] === STREETS.major && (item.tags.ref ?? '').split(';').some(ref => MAIN_REFS.has(ref.trim()))) continue;
     const beside = at[0].filter(p => road.nearest(p[0], p[1], 16)).length;
     if (beside > 2 && beside > at[0].length * .5) continue;
     for (const line of offHighway(at[0], road)) lines(line, 24, .5, (cell, packed) => { cell.streets.push([s[0], Math.round(s[1] * 10), s[2], packed, ...(item.tags.lit === 'yes' ? [1] : [])]); count('streets'); });

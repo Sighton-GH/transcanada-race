@@ -1,7 +1,6 @@
 import {SurfaceSampler,type IndexedSurface} from './surface-sampler';
 import type {LandCardPart} from './land-scatter';
 import type {Bed} from './refine-ground';
-import {pack4} from '../trials/pack-4';
 /** Cards face the eye. The whole swept footprint needs room even on the
  * inside of an interchange curve, and only on the same level as the road. */
 export function overAsphalt(part:LandCardPart,j:number,sampler:SurfaceSampler){
@@ -20,7 +19,7 @@ export function overAsphalt(part:LandCardPart,j:number,sampler:SurfaceSampler){
   return false;
 }
 export function clearCover(tile:Bed,leases:readonly (Bed&{kind:string})[]){
-  if(pack4.review!=='a'||!tile.mesh.cards?.length)return;
+  if(!tile.mesh.cards?.length)return;
   const roads:IndexedSurface[]=[];
   for(const part of leases){
     if(part.kind!=='road'&&part.kind!=='shoulder')continue;
