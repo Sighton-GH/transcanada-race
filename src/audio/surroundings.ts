@@ -1,3 +1,5 @@
+import {canopyHz} from './place';
+import {trials as pack} from '../trials/pack-6';
 import type {CampaignState} from '../race/types';
 import {drawnSeason,drawnWeather,isChristmas,skyUtcMs} from '../race/drive-look';
 import type {WorldRoute} from '../world/route';
@@ -14,6 +16,7 @@ import {surface} from './road';
 import {smoothstep} from './timbre';
 
 export interface Surroundings {
+  wind?:number;canopy?:number;underpass?:boolean;drop?:number;
   tunnel:boolean; tunnelLengthM?:number; tunnelWidthM?:number; gallery?:boolean;
   wall?:boolean;river?:number;town?:number;birds?:number;trainM?:number;
 }
@@ -58,5 +61,8 @@ export function roadAudio(route:WorldRoute,at:number,position:{x:number;z:number
       if(distance<65&&/river|creek|brook/i.test(span.name))river=Math.max(river,1-distance/65);
     }
   }
+  if(pack.place==='a')return {road,tunnel,tunnelLengthM:length,tunnelWidthM:p.width+2,gallery:!!gallery,wall,river,town,birds,trainM,
+   wind:w.windMps,underpass:!!covered&&!tunnel,drop:Math.min(1,Math.abs(p.grade)*16),
+   canopy:spec?canopyHz(profileKeyAt(spec,local,-1))||canopyHz(profileKeyAt(spec,local,1)):0}
   return {road,tunnel,tunnelLengthM:length,tunnelWidthM:p.width+2,gallery:!!gallery,wall,river,town,birds,trainM};
 }

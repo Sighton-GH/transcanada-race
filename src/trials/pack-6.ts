@@ -1,5 +1,6 @@
 // Query format: ?try=light:a. Overrides are immutable for this drive.
 export const choices = {
+  place: ['habitat, roof, river, rail and covered-road acoustics'],
   studio: ['showroom, elevation profile and camera controls'],
   hud: ['quiet until something changes', 'paint matched instrument strip', 'high contrast instruments'],
   prepare: ['idle material warmup and measured loading'],
