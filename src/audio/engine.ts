@@ -291,6 +291,9 @@ export class GameAudio {
     this.room.delayTime.setTargetAtTime(delay,time,.12);
     this.bounce.gain.setTargetAtTime(f.tunnel?(.19+.34*hall)*share:this.place&&f.wall?.21:f.underpass?.15:0,time,.085);
     this.wet.gain.setTargetAtTime(f.tunnel?(.25+.18*hall)*share:f.wall?.105:f.underpass?.19:0,time,.065);
+    // The trial has its own long stream and habitat calls. Keep the existing
+    // driving buses and their acoustic return, without doubling the beds.
+    if(this.place)return;
     const outside=f.tunnel?0:inside;
     this.gain('river',.022*(f.river??0)*outside,.18);
     this.gain('town',.018*(f.town??0)*outside,.28);
