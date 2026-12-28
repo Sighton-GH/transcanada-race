@@ -3,7 +3,7 @@ import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
 import {pack4} from '../trials/pack-4';
-import {mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians} from './street-detail';
+import {mappedAmenity,mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians} from './street-detail';
 import {townAt} from "./town-look";
 import {duplicates,outline} from "./outline.mjs";
 import {trials} from "../trials/pack-3";
@@ -508,7 +508,7 @@ function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)
           const [u,v,w]=old[0];
           const curb=[old[0],a,[a[0],a[1]-.19,a[2]] as const,[u,v-.19,w] as const];
           out.face(side>0?curb.reverse():curb,[139,136,128]);
-          if(p.n%11===3&&crossDistance(walks,crossings,b[0],b[2])>4){
+          if(p.n%11===3&&!mappedAmenity(input,b[0]+anchor.x,b[2]+anchor.z,16)&&crossDistance(walks,crossings,b[0],b[2])>4){
             const bus=p.n%33===3,bin=!bus&&p.n%2===0,h=bus?2.6:bin?1:.74;
             const tint:Rgb=bus?[33,83,128]:bin?[58,81,72]:[192,62,31];
             const [x,y,z]=b,angle=Math.atan2(p.dz,p.dx);

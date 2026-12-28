@@ -120,8 +120,9 @@ export function plantedMedians(input:ThingsInput,out:ThingBuilder){
   });
 }
 
+export function signalCycle(period:number){return Number.isFinite(period)&&period>=30&&period<=240?period:60;}
 export function signalOffset(nx:number,nz:number){return Math.abs(nx)>Math.abs(nz)?0:.5;}
-function control(out:ThingBuilder,x:number,y:number,z:number,nx:number,nz:number,signal:boolean){
+function control(out:ThingBuilder,x:number,y:number,z:number,nx:number,nz:number,signal:boolean,period=60,offset=0){
   out.begin(x,z,true,true);
   const finish=out.post(undefined,true),angle=Math.atan2(nz,nx);
   out.solid(x,y,z,0,.11,signal?3.7:2.7);
@@ -130,7 +131,12 @@ function control(out:ThingBuilder,x:number,y:number,z:number,nx:number,nz:number
     out.box(x,y+2.45,z,.43,.32,1.22,angle,steel,steel,0,0,0,0);
     const colours:Rgb[]=[red,[254,176,28],[32,214,106]];
     for(let k=0;k<3;k++){
-      out.box(x-nz*.18,y+3.31-k*.36,z+nx*.18,.23,.05,.23,angle,colours[k],steel,10+k,signalOffset(nx,nz),0,0);
+      const cycle=signalCycle(period),phase=signalOffset(nx,nz)+offset/cycle;
+      const lens=(i:number)=>{
+        const a=i*Math.PI/6,d=.126*Math.cos(a);
+        return [x-nz*.172+d*nx,y+3.43-k*.36+.126*Math.sin(a),z+nx*.172+d*nz] as const;
+      };
+      for(let i=1;i<11;i++)out.face([lens(0),lens(i),lens(i+1)],colours[k],10+k,null,phase,cycle);
       out.box(x-nz*.25,y+3.56-k*.36,z+nx*.25,.29,.23,.024,angle,steel,steel,0,0,0,0);
     }
   }else{
@@ -152,13 +158,13 @@ function control(out:ThingBuilder,x:number,y:number,z:number,nx:number,nz:number
 function nearControl(input:ThingsInput,x:number,z:number){
   return input.cells.some(c=>c.data.things.some(([k,u,v])=>(k===THINGS.signal||k===THINGS.stop)&&Math.hypot(x-c.x-u*LAND_STEP_M,z-c.z-v*LAND_STEP_M)<14));
 }
-export function streetAxis(input:ThingsInput,x:number,z:number){
+export function streetAxis(input:ThingsInput,x:number,z:number,other?:{nx:number;nz:number}){
   let best=22,axis;
   for(const c of input.cells)for(const l of c.streets){
     if(x<l.x0-best||x>l.x1+best||z<l.z0-best||z>l.z1+best)continue;
     for(let i=1;i<l.x.length;i++){
       const a=l.x[i-1],b=l.z[i-1],dx=l.x[i]-a,dz=l.z[i]-b,h=Math.hypot(dx,dz);
-      if(!h)continue;
+      if(!h||other&&Math.abs(dz*other.nx-dx*other.nz)>.72*h)continue;
       const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(h*h))),X=a+dx*t,Z=b+dz*t,d=Math.hypot(X-x,Z-z);
       if(d<best){best=d;axis={x:X,z:Z,nx:dz/h,nz:-dx/h,half:l.half};}
     }
@@ -167,10 +173,10 @@ export function streetAxis(input:ThingsInput,x:number,z:number){
 }
 export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
   const {anchor,bounds:b,interval,route}=input;
-  function place(X:number,Z:number,nx:number,nz:number,k:number){
+  function place(X:number,Z:number,nx:number,nz:number,k:number,period=60,offset=0){
     const x=X-anchor.x,z=Z-anchor.z,y=input.sampler.sampleHeight(x,z);
     if(y===undefined||input.built(X,Z)||!input.clearing(X,Z,0,.7)||input.use.at(X,Z)===LAND.street)return;
-    if(k>=THINGS.stop)return control(out,x,y,z,nx,nz,k===THINGS.signal);
+    if(k>=THINGS.stop)return control(out,x,y,z,nx,nz,k===THINGS.signal,period,offset);
     out.begin(x,z,true,true);
     const finish=out.post(undefined,true),bus=k===THINGS.bus,bin=k===THINGS.bin,h=bus?2.6:bin?1:.84;
     out.solid(x,y,z,0,bin?.31:.14,h);
@@ -178,16 +184,22 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
     out.box(x,y+h-.18,z,bus?.48:.56,bus?.08:bin?.59:.16,bus?.58:.13,Math.atan2(nz,nx),bus?[33,86,155]:steel,white,0,0,0,0);
     finish();
   }
-  for(const c of input.cells)for(const [k,u,v] of c.data.things){
+  for(const c of input.cells)for(const [k,u,v,period,offset] of c.data.things){
     if(k<THINGS.hydrant||k===THINGS.crossing)continue;
     const x=c.x+u*LAND_STEP_M,z=c.z+v*LAND_STEP_M;
     if(x<b.x0||x>=b.x1||z<b.z0||z>=b.z1)continue;
     const a=streetAxis(input,x,z);
     if(!a)continue;
-    const d=(x-a.x)*a.nx+(z-a.z)*a.nz;
-    for(const side of (k===THINGS.signal&&Math.abs(d)<1?[1,-1]:[d<0?-1:1])){
-      const off=side*Math.max(Math.abs(d),a.half+1.1);
-      place(a.x+a.nx*off,a.z+a.nz*off,a.nx*side,a.nz*side,k);
+    const cross=k===THINGS.signal?streetAxis(input,x,z,a):undefined;
+    const intersection=cross&&Math.hypot(cross.x-x,cross.z-z)<cross.half+1;
+    for(const axis of intersection?[a,cross!]:[a]){
+      const d=(x-axis.x)*axis.nx+(z-axis.z)*axis.nz;
+      const setback=intersection?(axis===a?cross!.half:a.half)+1.6:0;
+      for(const side of (k===THINGS.signal&&(intersection||Math.abs(d)<1)?[1,-1]:[d<0?-1:1])){
+        const off=side*Math.max(Math.abs(d),axis.half+1.1);
+        place(axis.x+axis.nx*off-axis.nz*side*setback,axis.z+axis.nz*off+axis.nx*side*setback,
+          axis.nx*side,axis.nz*side,k,period,offset);
+      }
     }
   }
   if(route&&interval)for(const group of linkPlans(route,...interval))for(const link of group.links){
@@ -196,4 +208,9 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
     if(!r||!end||r.bridge||r.beside||r.s<interval[0]||r.s>=interval[1]||nearControl(input,r.x,r.z))continue;
     if(streetAxis(input,end.x,end.z))place(r.x+r.nx*(r.right+1),r.z+r.nz*(r.right+1),r.nx,r.nz,THINGS.stop);
   }
+}
+
+export function mappedAmenity(input:ThingsInput,x:number,z:number,r:number){
+  return input.cells.some(c=>c.data.things.some(([k,u,v])=>k>=THINGS.hydrant&&k<=THINGS.bus&&
+    Math.hypot(c.x+u*LAND_STEP_M-x,c.z+v*LAND_STEP_M-z)<r));
 }

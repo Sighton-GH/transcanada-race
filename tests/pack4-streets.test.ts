@@ -17,3 +17,8 @@ it('keeps opposing signals together and separates cross traffic',()=>{
  expect(signalOffset(1,.1)).toBe(signalOffset(-1,-.1));
  expect(signalOffset(1,.1)).not.toBe(signalOffset(-.1,1));
 });
+import {signalCycle} from '../src/world/street-detail';
+it('uses surveyed periods and defaults when tags are missing',()=>{
+ expect(signalCycle(95)).toBe(95);
+ expect(signalCycle(0)).toBe(60);
+});

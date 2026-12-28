@@ -29,3 +29,4 @@ Code only. No tests, builds, drives or audits run. Defaults stay at now pending 
 27 Job 1 — water:h. pipe-crossing, inland-water, land-things, water-outline and pack4-water. Inspect cell splits and steep banks. Paired tubes need both mouths in the loaded line. Coverage measurement remains unrun.
 28 Job 2 — junction-plan, pack4-junction. Constrained triangulation and chart-local edge flips. Check pinned short boundaries, skew gores and stacked roads. Preserves constrained faces when no wider triangulation exists.
 29 Job 3 — close-ground, rock-pieces and pack4-ground. Charge each manifold edge split up to two faces and each ledge twelve faces. Inspect collision footings. Budget excludes baseline terrain, roots and independent water or lot passes.
+30 Job 4 — street-detail, land-things, surroundings and pack4-streets. Imported timing and offset in signal-only slots. Check skew crossings and phase changes. Untagged sites retain inferred timing.

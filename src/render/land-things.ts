@@ -48,8 +48,8 @@ thingColour_*=.94+.06*step(.5,fract(at.y*1.6+.2)+blur);
 }else if(kind>3.5&&kind<4.5){thingGlow=${V3}(1.6,1.28,.86)*${state}.x;}
 else if(kind>4.5&&kind<5.5){${f}bar=smoothstep(.46,.49,abs(fract(at.x/2.4)-.5))*(1.-smoothstep(.2,.9,blur));thingColour_=mix(thingColour_,${V3}(.93),bar*.7);thingGlow=${V3}(.9,.62,.42)*${state}.x*.32*step(.55,seed);}
 else if(kind>9.5){
- ${f}cycle=fract(${wgsl?'uniforms.thingReach.z':'thingReach.z'}+seed)*60.;
- ${f}active=12.-step(25.,cycle)-step(28.,cycle);
+ ${f}cycle=fract(${wgsl?'uniforms.thingReach.z':'thingReach.z'}/max(high,30.)+seed)*high;
+ ${f}active=12.-step(high*.5-5.,cycle)-step(high*.5-2.,cycle);
  ${f}onLens=1.-step(.5,abs(kind-active));
  thingGlow=thingColour_*onLens*2.4;thingColour_*=.12+.88*onLens;
 }
@@ -102,7 +102,7 @@ export class LandThingsMaterial {
   readonly material: StandardMaterial;
   /** For wires and thin steel: they are blended by how much of a pixel they fill. */
   private readonly fine: StandardMaterial;
-  setClock(seconds:number){this.state.phase=seconds%60/60;}
+  setClock(seconds:number){this.state.phase=seconds;}
   private readonly state: ThingState = { phase:0, night: 0, rooms: .1, parkedSnow: 0, pixel: .0006, sky: 1, wiresM: 700, tallWiresM: 5000 };
   private smallM = 700;
   private farM = 5000;

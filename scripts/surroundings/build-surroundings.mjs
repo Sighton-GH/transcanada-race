@@ -213,7 +213,10 @@ function compileSection(section, extract, trains) {
     // Lamps of the highway itself stand just behind its shoulder.
     if (!near || near.distance < (kind === THINGS.lamp ? near.station.w / 2 + 1 : 14)) continue;
     const cell = cellAt(Math.floor(x / CELL_M), Math.floor(z / CELL_M)); if (!cell) continue;
-    cell.things.push([kind, Math.round((x - cell.i * CELL_M) / STEP_M), Math.round((z - cell.j * CELL_M) / STEP_M), Math.round((number(t.height) ?? 0) * 10), Math.round(Math.max(x1 - x0, z1 - z0) * 10)]); count('things');
+    const timed=kind===THINGS.signal;
+    const period=number(t['traffic_signals:cycle_time']??t.cycle_time);
+    const shift=number(t['traffic_signals:offset']);
+    cell.things.push([kind, Math.round((x - cell.i * CELL_M) / STEP_M), Math.round((z - cell.j * CELL_M) / STEP_M), timed?Math.round(period??0):Math.round((number(t.height) ?? 0) * 10), timed?Math.round(shift??0):Math.round(Math.max(x1 - x0, z1 - z0) * 10)]); count('things');
   }
   const files = {};
   for (const cell of [...cells.values()].sort((a, b) => a.i - b.i || a.j - b.j)) {
