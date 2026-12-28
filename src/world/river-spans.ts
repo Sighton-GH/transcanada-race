@@ -40,13 +40,14 @@ export function buildRiverSpans(route:WorldRoute,start:number,end:number,concret
       for(const side of [-1,1]){
         const a=roadside(route,s,side), b=roadside(route,t,side);
         if(!truss){
+          // The web ends inside the flange, so the two undersides never share a plane.
           const depth=d.name==='Park'?4.8:d.name==='R.W. BRUHN'?3.6:3;
-          strip(d.name==='DONALD'?concrete:steel,a,b,-1.2,-.7,-depth,-1.65);
+          strip(d.name==='DONALD'?concrete:steel,a,b,-1.2,-.7,-depth+.1,-1.65);
           strip(steel,a,b,-1.45,-.45,-depth,-depth+.16);
           // Exposed steel webs under each half of the Bruhn replacement
           // and the Park and Yoho decks. The spacing and depth are modelled.
           if(d.name==='Park' || d.name==='Yoho' || d.name==='R.W. BRUHN') {
-            strip(steel,a,b,-4.3,-4.05,-depth,-1.65);
+            strip(steel,a,b,-4.3,-4.05,-depth+.1,-1.65);
             strip(steel,a,b,-4.6,-3.75,-depth,-depth+.16);
             member(steel,a(-4.18,-depth+.3),a(-.95,-1.7),.17);
             member(steel,a(-4.18,-1.7),a(-.95,-depth+.3),.17);
