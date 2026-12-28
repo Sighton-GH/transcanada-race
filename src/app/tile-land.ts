@@ -1,3 +1,4 @@
+import {DistantPass,distantPasses} from './tile-workshop-distance';
 import {refine} from '../world/refine-ground';
 import {tileClocks} from './tile-workshop-timing';
 import {pack4} from '../trials/pack-4';
@@ -434,9 +435,17 @@ function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec
     terrain.mesh.cards=nearCards;
     clock?.mark('cards/near');
     yield;
+    if(clock){
+      // Terrain is later bent and moved in place. Keep an immutable source
+      // for the distant sampler and let the frame hooks move only its output.
+      const source={anchor:scatter.anchor,mesh:{...terrain.mesh,positions:terrain.mesh.positions.slice()}};
+      const farInput={...scatter,sampler:ownGround(route,source,near,joins)};
+      delete farInput.close;
+      distantPasses.set(terrain.mesh.positions,new DistantPass(()=>scatterLand({...farInput,pass:'far'})));
+    }else{
     const far=scatterLand({...scatter,pass:'far'});
     terrain.mesh.cards=nearCards.concat(far);
-    clock?.mark('cards/far');
+    }
   }else{terrain.mesh.cards=scatterLand(scatter);clock?.mark('cards');}
   // In the section's frame, and indexed by place when the tile has been moved to where it stands (world-streaming-pilot.ts).
   const { solids } = terrain.mesh.things, { anchor } = terrain;

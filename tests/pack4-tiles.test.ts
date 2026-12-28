@@ -47,3 +47,16 @@ it('replays early far batches and stops delivery when a tile is released',()=>{
  stream.push({...part,key:'b/far'});unsubscribe();stream.push(part);
  expect(keys).toEqual(['a/far','b/far']);
 });
+import {DistantPass,uploads} from '../src/app/tile-workshop-distance';
+it('defers scattering, preserves transform order and rebases the upload tail',()=>{
+ let calls=0;
+ const work=new DistantPass(()=>{calls++;return [{key:'a',positions:new Float32Array(24),kind:new Uint8Array(32),shape:new Float32Array(32),indices:Uint16Array.of(0,1,2,0,2,3,4,5,6,4,6,7)}];});
+ work.transform(p=>p[0]+=2);work.transform(p=>p[0]*=3);
+ expect(calls).toBe(0);
+ const [part]=work.parts(new AbortController().signal);
+ expect(part.positions[0]).toBe(6);
+ expect([...uploads(part,1)][1].indices).toEqual(Uint16Array.of(0,1,2,0,2,3));
+ const controller=new AbortController();controller.abort();
+ expect(()=>[...work.parts(controller.signal)]).toThrow();
+ expect(calls).toBe(1);
+});

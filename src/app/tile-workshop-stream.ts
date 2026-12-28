@@ -33,6 +33,10 @@ export function encodePacket(value:unknown){
 export class Receiver{
  private buffers:ArrayBuffer[]=[];
  append(p:Packet){
+   if(p.offset===0&&p.size===p.bytes.byteLength&&p.bytes.buffer instanceof ArrayBuffer&&p.size===p.bytes.buffer.byteLength){
+     this.buffers[p.slot]=p.bytes.buffer;
+     return;
+   }
    const b=this.buffers[p.slot]??=new ArrayBuffer(p.size);
    new Uint8Array(b,p.offset,p.bytes.length).set(p.bytes);
  }

@@ -16,10 +16,10 @@ export class Pair implements WorkshopPort{
       port.onmessage=e=>{
         const reply:WorkshopReply=e.data;
         if(reply.type==='ready'&&++this.ready<2)return;
-        if('id' in reply){
+        if('id' in reply&&(reply.type==='done'||reply.type==='near'||reply.type==='failed')){
           const tileId=this.pending.get(reply.id);
           this.pending.delete(reply.id);
-          if(tileId&&reply.type==='done')
+          if(tileId&&reply.type!=='failed')
             ports[1-owner(tileId)].postMessage({type:'stand',tileId,id:-reply.id});
         }
         this.onmessage?.(e);

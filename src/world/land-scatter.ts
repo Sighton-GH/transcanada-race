@@ -89,7 +89,7 @@ export class CardBuilder {
 /** A planted roadside tree, as src/render/roadside-trees.ts places it. */
 export interface PlantedTree { readonly x: number; readonly y: number; readonly z: number; readonly speciesIndex: number; readonly heightM: number; readonly species: string }
 export function inPass(pass:'near'|'far'|undefined,d:number){
-  return !pass||(pass==='near')===(d<=120);
+  return !pass||(pass==='near')===(d<=CAR_REACH_M);
 }
 export interface ScatterInput {
   pass?:'near'|'far';
@@ -252,8 +252,10 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       const tall = Math.min(room, (dry ? 9 : 10) + 9 * hash(a, b, 12)); single(x - anchor.x, at.height, z - anchor.z, species, tall, within(away) ? CARD_MODE.beyondClose : CARD_MODE.always, shadeAt(x, z)); if (within(away)) stand(x, at.height, z, species, tall);
     }
   }
-  underGrowth(input, cards, ground);
-  plantRows(input, cards, ground);
+  if(input.pass!=='far'){
+    underGrowth(input, cards, ground);
+    plantRows(input, cards, ground);
+  }
   return cards.finish();
 }
 const shadeAt = (x: number, z: number) => Math.round(255 * (.62 + .38 * hash(Math.round(x), Math.round(z), 17)));

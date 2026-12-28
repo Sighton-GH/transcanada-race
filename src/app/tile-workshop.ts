@@ -110,6 +110,11 @@ export class TileWorkshop {
         return;
       }
       if(reply.type==='slice'){
+        const feed=this.streaming.get(reply.id)?.[reply.index];
+        if(feed&&reply.slice.kind==='cards'){
+          for(const part of reply.slice.items)delayedCards.get(feed.mesh)?.push(part);
+          return;
+        }
         const target=this.partial.get(reply.id)?.[reply.index];
         if(target)attach(target,reply.slice);
         return;

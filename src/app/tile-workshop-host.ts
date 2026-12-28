@@ -1,3 +1,4 @@
+import {distantPasses,uploads,type DistantPass} from './tile-workshop-distance';
 import {slices,type Slice} from './tile-workshop-pieces';
 import {encodePacket} from './tile-workshop-stream';
 import {TileTimer,tileClocks} from './tile-workshop-timing';
@@ -169,6 +170,7 @@ export class TileWorkshopHost {
       this.post({type:'header',id,header,index:position},[]);
     };
     const split=pack4.tiles==='b';
+    const delayed:{index:number;work:DistantPass}[]=[];
     const later:{index:number;slice:Slice}[]=[];
     for(let pass=0;pass<(split?2:1);pass++){
       for(const original of capture.surfaces){
@@ -178,6 +180,12 @@ export class TileWorkshopHost {
         if(!facades||(surface.kind!=='building'&&surface.kind!=='roof'))prepareRenderBuffers(surface);
         if(split){
           surface.mesh.cardBytes=surface.mesh.cards?.reduce((sum,p)=>sum+p.positions.byteLength+p.shape.byteLength+p.kind.byteLength+p.indices.byteLength,0);
+          const work=distantPasses.get(original.mesh.positions);
+          if(work){
+            delayed.push({index,work});
+            distantPasses.delete(original.mesh.positions);
+            surface.mesh.cardBytes=(surface.mesh.cardBytes??0)+farReserve;
+          }
           const parts=Array.from(slices(surface.mesh));
           await send(surface,-1);
           for(const slice of parts){
@@ -196,10 +204,27 @@ export class TileWorkshopHost {
     const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
     timer.mark("paint");
     const tile={timings:timer.times,surfaces,trunks:capture.trunks,...(roadMarkings?{roadMarkings}:{})};
-    if(!later.length)return tile;
+    if(!later.length&&!delayed.length)return tile;
     this.post({type:'near',id,tile},[...buffersOf(tile)]);
+    for(const {index,work} of delayed){
+      await new Promise<void>(resolve=>setTimeout(resolve,0));
+      let left=farReserve;
+      for(const part of work.parts(signal))for(const chunk of uploads(part)){
+        const size=chunk.indices.byteLength+chunk.positions.byteLength+chunk.shape.byteLength+chunk.kind.byteLength;
+        if(size>left)break;
+        left-=size;
+        signal.throwIfAborted();
+        // This pass owns its buffers exclusively. Transfer them once.
+        this.post({type:'slice',id,index,slice:{kind:'cards',items:[chunk]}},[...buffersOf(chunk)]);
+        bytes+=size;
+        if(bytes>=256*1024){bytes=0;await new Promise<void>(resolve=>setTimeout(resolve,0));}
+      }
+      timer.mark('cards/far');
+    }
     for(const {index,slice} of later)await send(slice,index);
     timer.mark('distant transfer');
     return {timings:timer.times,surfaces:[],trunks:[]};
   }
 }
+
+const farReserve=4*1024*1024;

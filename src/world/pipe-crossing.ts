@@ -45,10 +45,10 @@ export function pipes(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:numb
       if(length<.1)continue;
       // Continue the measured invert gradient to a mouth across the tile boundary.
       const readings=path.map(p=>ground(p.x,p.z));
-      const first=readings.findIndex(y=>y!==undefined),last=readings.length-1-readings.slice().reverse().findIndex(y=>y!==undefined);
+      const first=readings.findIndex(y=>y!==undefined),lastReading=readings.length-1-readings.slice().reverse().findIndex(y=>y!==undefined);
       if(first<0)continue;
-      const slope=Math.max(-.12,Math.min(.12,(readings[last]!-readings[first]!)/Math.max(.01,distance[last]-distance[first])));
-      const h=readings[first]!-slope*distance[first],H=readings[last]!+slope*(length-distance[last]);
+      const slope=Math.max(-.12,Math.min(.12,(readings[lastReading]!-readings[first]!)/Math.max(.01,distance[lastReading]-distance[first])));
+      const h=readings[first]!-slope*distance[first],H=readings[lastReading]!+slope*(length-distance[lastReading]);
       done.add(key);
       const r=Math.min(1.15,Math.max(.38,line.half*.64)),count=Math.ceil(line.half/r);
       for(let lane=0;lane<count;lane++){
