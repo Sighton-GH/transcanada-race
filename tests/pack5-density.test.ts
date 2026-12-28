@@ -23,3 +23,16 @@ it.each([1,-1])('finds a crest in direction %i',d=>{
  const road={length:1200,sample:(s:number)=>({heading:0,grade:s<600?.05:-.05})} as WorldRoute;
  expect(scanRoad(road,600-50*d,d,250)).toBe(70);
 });
+import {probeDue} from '../src/vehicles/deck-probe';
+it.each([10,25,55])('distributes direct wheel rays at %d m/s',speed=>{
+ for(const mode of ['a','b'] as const){
+  const wheelHits=[0,0,0,0];
+  for(let step=0;step<48;step++){
+   let rays=0;
+   for(let i=0;i<4;i++)if(probeDue(step,i,1,speed,mode)){rays++;wheelHits[i]++}
+   expect(rays).toBeLessThanOrEqual(1);
+  }
+  expect(new Set(wheelHits).size).toBe(1);
+  expect(wheelHits[0]).toBeGreaterThanOrEqual(3);
+ }
+});

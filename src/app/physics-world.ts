@@ -1,7 +1,8 @@
 import {cargoKind,loads,type Load} from '../world/scene-loads';
 import {absorb} from '../vehicles/crumple';
 import {crush} from '../trials/pack-5';
-import {fragments} from '../trials/pack-5';
+import {probeDue} from '../vehicles/deck-probe';
+import {deck,fragments} from '../trials/pack-5';
 import {rubble,sweep,pushFragments} from '../world/scene-rubble';
 import {memory} from '../trials/pack-5';
 import {bounded,compact,validSurroundings,type Surroundings} from '../race/surroundings';
@@ -884,10 +885,10 @@ export class PhysicsWorld {
   trafficSurface(id:string, free:boolean, x:number,y:number,z:number,heading:number,grade:number,bank:number){
     const a=this.agents.get(id);
     if(!a)return;
-    a.free=free && a.onRoad && !a.train;
+    a.free=free && a.onRoad && !a.train && (deck==='now'||!a.state.damage.loose);
     if(!a.free || dense==='c')return;
     const reference=a.ground.frontLeft;
-    if(!reference)return;
+    if(!reference){a.free=false;return;}
     const plane=a.tangent??={at:{x,y,z},normal:{x:0,y:1,z:0},collider:reference.collider};
     plane.collider=reference.collider;
     plane.at.x=x; plane.at.y=y; plane.at.z=z;
@@ -948,20 +949,24 @@ export class PhysicsWorld {
         y: def.wheelRadiusM - def.cogHeightM + def.suspensionTravelM - staticLoad / def.springRateNPerM,
         z: (train?.nose??0)+(train?.base??def.wheelbaseM) * (front ? 1 - def.frontWeightFraction : -def.frontWeightFraction) };
       const mountWorld = add(p, rotate(q, mount));
-      const ray = new RAPIER.Ray(mountWorld, down);
+      const rotating=agent?.free&&agent.tangent&&deck!=='now';
+      const refresh=deck!=="now"&&agent?.free&&agent.tangent?
+        probeDue(agent.groundStep,front?(left?0:1):(left?3:2),agent.phase??0,state.speedMps,deck):false;
       // Newly inserted/rebased colliders have not reached Rapier's broad phase yet.
       // Query their local BVHs directly for this one tick; this avoids an airborne rebase frame.
       let hit: { timeOfImpact: number; normal: Vec3; collider: Collider } | null = null;
       if (this.queryNeedsRefresh) {
+        const ray=new RAPIER.Ray(mountWorld,down);
         for (const collider of beneath ??= this.fixedNear(p, def.lengthM + reach)) {
           const candidate = collider.castRayAndGetNormal(ray, reach, true);
           if (candidate && (!hit || candidate.timeOfImpact < hit.timeOfImpact)) hit = { timeOfImpact: candidate.timeOfImpact, normal: candidate.normal, collider };
         }
-      } else if (agent?.free && agent.tangent && agent.groundStep%12 && (hit=this.sameGround(agent.tangent,mountWorld,down,reach))) {
-        // Refresh from the physical deck every 100 ms.
-      } else if (agent && agent.groundStep & 1 && (hit = this.sameGround(agent.ground[id], mountWorld, down, reach))) {
+      } else if (agent?.free && agent.tangent && (rotating?!refresh:agent.groundStep%12) && (hit=this.sameGround(agent.tangent,mountWorld,down,reach))) {
+        // A scheduled direct probe must bypass both projection and previous-ground reuse.
+      } else if (agent && !rotating && !(deck==='b'&&!agent.free&&dense!=='now') && agent.groundStep & 1 && (hit = this.sameGround(agent.ground[id], mountWorld, down, reach))) {
         // The other drivers' wheels look for the ground every other step and run on along the same plane in between, half a metre at most.
       } else {
+        const ray=new RAPIER.Ray(mountWorld,down);
         hit = this.world.castRayAndGetNormal(ray, reach, true, undefined, WHEEL_RAY_GROUPS, undefined, body);
         if (agent) { if (hit) agent.ground[id] = { normal: normalized(hit.normal), at: add(add(mountWorld, scale(down, hit.timeOfImpact)), this.origin), collider: hit.collider }; else delete agent.ground[id]; }
       }
