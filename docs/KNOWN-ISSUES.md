@@ -20,7 +20,7 @@ there are no money fines, offences bring the police instead.
 - **Dense traffic is still too heavy**: 3.7 to 5.4 ms a step with 60 cars on a slow cloud machine; the goal is 1.5 ms.
 - Two cars that hit each other still push within one step; only a car against something solid crumples over several.
 - A slow driver who keeps weaving needs almost two minutes to be caught at 60 km/h.
-- A crash on the shoulder of a busy road makes a queue while the crews arrive, up to about 20 cars at km 81.
+- A crash on the shoulder of a busy road makes a queue while the wreck is loaded: none at km 45, up to 11 cars at km 81.
 - To check by hand: the pull of a bent wheel, how hard a crash feels, the crews and the stretcher up close, the tilting bed,
   the siren and radio, and a roadblock with rivals around you.
 

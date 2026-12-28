@@ -656,10 +656,10 @@ export class WorldActorManager {
         actor.emergencyLights=true;
         actor.targetSpeedMps=Math.min(responseSpeed(gap),getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps);
         if(front){
-          // Past the wreck in its own lane, then over to the shoulder in front of it, where the bed is drawn up to it.
+          // Past the wreck in the lane beside it, then over to the shoulder in front of it, where the bed is drawn up to it.
           const past=gap<TOW.aheadM-TOW.clearM;
           if(gap<110)actor.targetSpeedMps=Math.min(actor.targetSpeedMps,past?5:9);
-          const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane),goal=past?actor.laneLimitsM?.[actor.direction===1?1:0]:lane&&this.laneOffset(lane,context.routeMetadata,actor.progressM);
+          const own=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane),lane=own&&this.lanes(context.routeMetadata).filter(l=>l.direction===own.direction&&l.carriageway===own.carriageway).sort((a,b)=>a.id-b.id)[0],goal=past?actor.laneLimitsM?.[actor.direction===1?1:0]:lane&&this.laneOffset(lane,context.routeMetadata,actor.progressM);
           if(goal!==undefined){const step=clamp(Math.abs(actor.vehicle.speedMps)*.35,.6,2.4)*VEHICLE_FIXED_DT;actor.laneOffsetM+=clamp(goal-actor.laneOffsetM,-step,step);}
         }else if(this.parkedBefore(actor,gap)){
           // Whoever stands on the shoulder short of the scene is passed in the lane, slowly.
@@ -1060,15 +1060,22 @@ export class WorldActorManager {
     const clearTo=(offset:number)=>!this.coordinator.obstacles.some(other=>other.id!==actor.id&&Math.abs(other.laneOffsetM-offset)<(other.widthM+widthM)/2+.4&&other.progressM-actor.progressM<16&&other.progressM-actor.progressM>-14-Math.max(0,other.speedMps-actor.vehicle.speedMps)*2.5);
     const current=(actor.yieldM??0),wish=coming?side*yieldOffsetM({baseM:side*base,slowLaneM:side>0?centres[0]!:side*base,pavedRightM:edge,widthM,slowLaneClear:side>0&&clearTo(centres[0]!)}):Math.abs(current)<2||clearTo(base)?0:current;
     // Never in behind something that stands there, a patrol car at a crash, one that is stopping there or a parked car: from there it could not get out again.
-    const speed=Math.max(0,actor.vehicle.speedMps),blocked=coming&&Math.abs(wish)>.2&&this.coordinator.obstacles.some(other=>{const ahead=(other.progressM-actor.progressM)*side;
-      return other.id!==actor.id&&other.direction===side&&(other.speedMps<2||other.speedMps<speed-1)&&ahead>0&&ahead<30+speed*3&&Math.abs(other.laneOffsetM-base-wish)<(other.widthM+widthM)/2+.3&&Math.abs(other.laneOffsetM-base)>(other.widthM+widthM)/2+.2;}),goal=blocked?0:wish;
+    const speed=Math.max(0,actor.vehicle.speedMps),length=getVehicleDefinition(actor.vehicle.definitionId).lengthM;let standsM=Infinity;
+    if(Math.abs(wish)>.2||Math.abs(current)>.2)for(const other of this.coordinator.obstacles){
+      const ahead=(other.progressM-actor.progressM)*side,apart=(other.widthM+widthM)/2;
+      if(other.id===actor.id||other.direction!==side||ahead<=0||ahead>30+speed*3||other.speedMps>=2&&other.speedMps>=speed-1)continue;
+      if(Math.abs(other.laneOffsetM-actor.laneOffsetM)<apart+.3&&Math.abs(other.laneOffsetM-base)>apart+.2||coming&&Math.abs(other.laneOffsetM-base-wish)<apart+.3&&Math.abs(other.laneOffsetM-base)>apart+.2)standsM=Math.min(standsM,ahead-(other.lengthM+length)/2);
+    }
+    const blocked=standsM<Infinity,goal=blocked?0:wish;
     // A racer about to come past has chosen its way round this car already: stay put until it is by.
-    const passing=this.coordinator.obstacles.some(other=>{const back=(actor.progressM-other.progressM)*side,closing=other.speedMps-actor.vehicle.speedMps;return other.direction===side&&!other.id.startsWith('police-')&&closing>8&&back>-8&&back<closing*PASSING_S;});
+    const passing=this.coordinator.obstacles.some(other=>{const back=(actor.progressM-other.progressM)*side,closing=other.speedMps-actor.vehicle.speedMps;return other.direction===side&&!other.id.startsWith('police-')&&closing>8&&back>-8&&back<closing*PASSING_S&&(!blocked||Math.abs(other.laneOffsetM-base)<(other.widthM+widthM)/2+.3);});
     actor.yieldM=easeLateral(current,passing?current:goal,blocked?Math.max(2,Math.min(8,speed)):Math.min(8,actor.vehicle.speedMps),VEHICLE_FIXED_DT);if(!coming&&Math.abs(actor.yieldM)<.02)delete actor.yieldM;
     actor.laneOffsetM=base+(actor.yieldM??0);
     if(side>0)keepLaneLimits(actor,this.laneLimits(undefined,actor.progressM,widthM,true));else keepLaneLimits(actor,[-edge+widthM/2+.3,side*centres[0]!+1]);
     // A driver still in the way in the passing lane keeps moving until the slow lane is free.
     actor.targetSpeedMps=actor.initialTargetSpeedMps*(coming?Math.abs(goal)>.2?.72:1:1);
+    // Still beside its lane with that thing ahead: it stops far enough back to turn out again.
+    if(blocked&&Math.abs(actor.yieldM??0)>.3)actor.targetSpeedMps=Math.min(actor.targetSpeedMps,Math.max(passing?0:2,Math.sqrt(5*Math.max(0,standsM-7-length*.6))));
   }
   /**
    * Lane a civilian on this carriageway drives in next: the next lane left to pass a slower vehicle ahead (one more than

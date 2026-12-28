@@ -284,8 +284,11 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     const leadSpeed = other.speedMps * other.direction * direction;
     const headway = plan.headwayS ?? 1.5;
     const desiredGap = 3 + speed * headway;
-    target = Math.min(target, Math.max(0, leadSpeed + (gap - desiredGap) * .4));
-    if (plan.closingBrakeMps2 !== undefined) target = Math.min(target, Math.max(0, leadSpeed) + Math.sqrt(2 * Math.max(0, plan.closingBrakeMps2) * Math.max(0, gap - 4)));
+    // Pulled up close behind something that stands beside its way: it creeps on, turning out, as a driver does who has to get round it.
+    const creep = !path && speed < 1.6 && Math.abs(leadSpeed) < .5 && gap > 1 && gap < desiredGap + 2 && Math.abs(other.laneOffsetM - lane) > clearM
+      ? Math.min(1.4, (gap - 1) * .8) : 0;
+    target = Math.min(target, Math.max(0, creep, leadSpeed + (gap - desiredGap) * .4));
+    if (plan.closingBrakeMps2 !== undefined) target = Math.min(target, Math.max(0, leadSpeed) + Math.sqrt(2 * Math.max(0, plan.closingBrakeMps2) * Math.max(0, gap - (creep > 0 ? 1 : 4))));
   }
   if (Math.abs(angle((here.heading + (direction < 0 ? Math.PI : 0)) - state.heading)) > 1.25) target = Math.min(target, 3);
   if (state.destroyed) target = 0;
