@@ -55,7 +55,7 @@ const steps=[
   [process.platform==='win32'?'npm.cmd':'npm','run','audit:map',...(trial?['--','--trial',trial]:[])]
 ];
 const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps.map(([cmd,...args])=>[cmd===process.execPath?'node':cmd,...args])]));
-for(const path of [import.meta.filename,'scripts/water/continuity.py','scripts/leg-guard.mjs','src/world/join-field.ts','scripts/surroundings/civic.mjs','src/world/network-profile.ts','src/trials/pack-7.ts','scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
+for(const path of [import.meta.filename,'scripts/water/continuity.py','scripts/leg-guard.mjs','src/world/join-field.ts','scripts/surroundings/civic.mjs','src/trials/pack-7.ts','scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
   ...steps.filter(([cmd])=>cmd===process.execPath||cmd==='python3').map(([,path])=>path),
   ...(config.synthetic?[]:[config.inventory,config.roads,config.extract,config.roadsideExtract,config.forestExtract,config.furniture,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
   if(path&&existsSync(path))hash.update(readFileSync(path));

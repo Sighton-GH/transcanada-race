@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import { compileLinks, type MappedNode, type MappedWay } from '../scripts/road-links/compile';
 import { linkPlans } from '../src/world/road-links';
 import { registerRoadLinks } from '../src/world/road-link-data';
+import { launch } from '../src/world/link-profile';
 import { hopeDrive } from './support/hope-route';
 
 /** G03/G19: mapped ways become ramps that leave and join the right carriageway, one crossroad and a bridge over the highway. */
@@ -51,4 +52,26 @@ it('G03/G19 compiles a mapped interchange into links the game can draw', () => {
   registerRoadLinks({ routeId: route.id, licence: 'made up for tests', source: 'made up for tests', groups });
   const plan = linkPlans(route, 65000 + AT, 65600 + AT)[0]!; expect(plan.links).toHaveLength(main.links.length);
   for (const link of plan.links) { expect(link.grade).toBeLessThan(.12); for (const row of link.rows) expect(Number.isFinite(row.y + row.x + row.z + row.left + row.right)).toBe(true); }
+});
+
+/** G03/G06: a lane on land well below the highway is built until it can come down gently, not cut off where its class usually ends. */
+it('G03/G06 builds a side road as far as it needs to come down gently', () => {
+  const route = hopeDrive(), S = 67900, edge = 8;
+  const at = (s: number, d: number) => { const p = route.sample(s), x = p.x + Math.cos(p.heading) * d, z = p.z - Math.sin(p.heading) * d; return { x, z, y: p.y }; };
+  const compile = (drop: number) => {
+    const point = (s: number, d: number): [number, number, number] => { const p = at(s, d), g = route.frame.toGlobal({ ...p, y: p.y - (d > 20 ? drop : 0) }); return [g.lat, g.lon, g.height]; };
+    const ways: MappedWay[] = [
+      { id: 1, tags: { highway: 'motorway', ref: '1', oneway: 'yes', lanes: '2' }, nodes: [1, 2, 3], points: [point(S - 600, edge), point(S, edge), point(S + 600, edge)] },
+      { id: 2, tags: { highway: 'service', name: 'Bench Lane' }, nodes: [2, 4, 5, 6], points: [point(S, edge), point(S, 40), point(S, 150), point(S, 330)] }];
+    const ground = (_x: number, _z: number, s: number) => route.frame.toGlobal(route.sample(s)).height - drop;
+    const { groups } = compileLinks(route, { ways, nodes: [], ground }); return groups;
+  };
+  const length = (drop: number) => { const lane = compile(drop).flatMap(g => g.links).find(l => l.name === 'Bench Lane')!, p = lane.points.map(([lat, lon, height]) => route.frame.toLocal({ lat, lon, height })); return p.reduce((n, q, i) => i ? n + Math.hypot(q.x - p[i - 1]!.x, q.z - p[i - 1]!.z) : 0, 0); };
+  const flat = length(0), low = length(6);
+  expect(flat).toBeLessThan(50); expect(low).toBeGreaterThan(90); expect(low).toBeLessThan(130);
+  // Land out of reach of any gentle road leaves the lane at its usual length: a longer one would only be a longer ramp.
+  expect(length(60)).toBeLessThan(50);
+  registerRoadLinks({ routeId: route.id, licence: 'made up for tests', source: 'made up for tests', groups: compile(6) });
+  const lane = linkPlans(route, S - 200, S + 200).flatMap(g => g.links).find(l => l.spec.name === 'Bench Lane')!;
+  expect(lane.grade).toBeLessThan(.115); expect(Math.max(launch(lane.rows, 100).worst, launch(lane.rows, 100, true).worst)).toBeLessThan(.3);
 });

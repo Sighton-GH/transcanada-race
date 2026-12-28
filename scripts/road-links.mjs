@@ -122,16 +122,16 @@ async function compileAll(log = () => {}) {
     route.addedBridges = []; // the package as it came
     const { groups, edges, report } = m.compileLinks(route, { ways, nodes: data.nodes, ground: landOf(m, section), raise: s => at[Math.max(0, Math.min(at.length - 1, Math.round(s / 200)))] });
     route.addedBridges = report.bridges;
-    // Flag uncomfortable profiles without removing their links.
+    // Drawn once here: a short ramp that would have to be a ramp of stairs goes, and what the signs and structures ask of the whole route is kept with the data.
     /** Whether a small service road runs into another road's side with a ledge between them. */
     const stepsOnto = (plan, l) => { const others = plan.links.filter(o => o !== l), all = m.groupIndex({ ...plan, links: others }); return l.rows.some(r => all.at(r.x, r.z, 3).some(h => h.plan.spec.kind !== 'path' && h.plan.spec.kind !== 'rail' && Math.abs(h.y - r.y) > .35 && Math.abs(h.y - r.y) < 3)); };
     for (const g of groups) {
       let plan = m.planGroup(route, g);
       const steep = plan.links.filter(l => l.spec.kind === 'ramp' && (l.grade > .2 || l.grade > .16 && stepsOnto(plan, l)) && l.rows.filter(row => !row.beside).length * 5 < 160).map(l => l.spec.id);
-      if (steep.length) report.notes.push(steep.join(", ")+" retained for profile review");
+      if (steep.length) { g.links = g.links.filter(l => !steep.includes(l.id)); report.notes.push(`${steep.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: a short ramp, too steep at the drawn heights or a ledge on the road it runs into`); plan = m.planGroup(route, g); }
       // So does a short road that would have to be a stair to reach the highway: it stays painted on the ground.
       const stairs = plan.links.filter(l => l.spec.meets && l.grade > .22 || l.spec.plain && !l.spec.meets && !l.spec.bridges && (l.grade > .2 || stepsOnto(plan, l))).map(l => l.spec.id);
-      if (stairs.length) report.notes.push(stairs.join(", ")+" retained for profile review");
+      if (stairs.length) { g.links = g.links.filter(l => !stairs.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (stairs.includes(l[end])) delete l[end]; report.notes.push(`${stairs.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: too steep between the highway and the land`); plan = m.planGroup(route, g); }
       for (let k = 0; k < 10; k++) {
         const wrong = plan.links.filter(l => m.rowsInTheWay(route, l).length); if (!wrong.length) break;
         // A road that runs into the lanes from one side at their height meets the highway there: it ends at the edge.
@@ -158,7 +158,7 @@ async function compileAll(log = () => {}) {
       }
       for(const link of plan.links){
         if(!['road','ramp'].includes(link.spec.kind))continue;
-        // A road that throws a car stops the build: mend its heights.
+        // A road that throws a car stops the build: mend its heights or leave it out by name.
         const {worst,station}=[false,true].map(back=>m.launch(link.rows,100,back)).sort((a,b)=>b.worst-a.worst)[0], km=(link.rows[station].s/1000).toFixed(3);
         if(worst>THROWN_M)throw Error(`${route.id} ${link.spec.id} at km ${km} throws a car ${worst.toFixed(1)} m into the air at 100 km/h`);
         if(worst>.3)report.notes.push(`${link.spec.id} at km ${km}: a crest that lifts a car ${worst.toFixed(1)} m at 100 km/h`);

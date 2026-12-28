@@ -31,6 +31,8 @@ const OUT_M = 380;
 const ROAD_TAIL_M = 130, BRIDGE_TAIL_M = 230;
 /** A side road that only meets the highway is built this far, by its class; past that it is painted on the ground. */
 const SIDE_ROAD_M: Readonly<Record<string, number>> = { primary: 130, secondary: 130, tertiary: 120, unclassified: 90, residential: 80, living_street: 60, service: 45, track: 40 };
+/** One that stands higher or lower than the highway goes on until it can come to the land at this grade, after this much for the mouth and the two bends; no farther than the third, and only where the grade ends no more than the fourth above the first. */
+const GENTLE_GRADE = .08, BENDS_M = 24, LONGEST_SIDE_M = 220, STILL_GENTLE = .05;
 /** The real highway may lie this far from the drawn one where it was rebuilt since; otherwise MAIN_M. */
 const REBUILT_M = 260, MAIN_M = 120;
 /** A link shorter than this at a crossing on the level only turns the corner. */
@@ -161,7 +163,8 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       c.p.forEach((q, i) => { if (touched.has(q.node)) why.push({ u: us[i]!, tail: ROAD_TAIL_M }); });
       for (const m of lines) for (const u of crossingsOf(c.p, us, m.p)) why.push({ u, tail: c.kind === 'road' ? BRIDGE_TAIL_M : ROAD_TAIL_M });
       const ends = c.kind === 'road' ? [0, end].filter(u => mainNodes.has((u ? c.p.at(-1)! : c.p[0]!).node)) : [];
-      for (const u of ends) why.push({ u, tail: side });
+      const gentle = (u: number) => gentleLength(route, input, c.p, u > 0, side);
+      for (const u of ends) why.push({ u, tail: gentle(u) });
       if (!why.length) continue;
       // A road that comes near again far away is another crossing, and one that comes back to the highway meets it twice: keep the parts apart.
       why.sort((a, b) => a.u - b.u);
@@ -169,7 +172,7 @@ export function compileLinks(route: WorldRoute, input: CompileInput): { groups: 
       // One that comes back to the highway and does more on the way is kept whole, in two halves.
       let half = end / 2; for (const [a, b] of c.bridges) if (half > a - 15 && half < b + 15) half = b + 15 < end - 40 ? b + 15 : a - 15;
       if (whole && half > 20 && half < end - 20) spans.push([0, half], [half, end]);
-      else if (twice && !whole) spans.push([0, Math.min(side, end / 2)], [Math.max(end - side, end / 2), end]);
+      else if (twice && !whole) spans.push([0, Math.min(gentle(0), end / 2)], [Math.max(end - gentle(end), end / 2), end]);
       else for (const [i, { u, tail }] of why.entries()) { const last = spans.at(-1); if (last && u - why[i - 1]!.u < 700) last[1] = Math.max(last[1], u + tail); else spans.push([u - tail, u + tail]); }
       // A stump of the road past the cut is no use on its own.
       const spare = spans.length > 1 && twice ? 0 : 40; spans.forEach(([a, b], i) => { const part = cut(c, us, a < spare ? 0 : a, b > end - spare ? end : b, spans.length > 1 ? `${c.id}.${i}` : c.id, twice ? 10 : 20); if (part) kept.push(part); });
@@ -539,6 +542,25 @@ function splitAt(list: readonly Way[], stop: ReadonlyMap<number, unknown>): Way[
 }
 
 /** Part of a chain between two distances along it. */
+/** How far a side road is built from the highway, at the start or the end of its line: its usual length, or on to where the land is within reach of a gentle grade. */
+function gentleLength(route: WorldRoute, input: CompileInput, line: readonly P[], fromEnd: boolean, usual: number): number {
+  const p = fromEnd ? [...line].reverse() : line, us = distances(p), top = route.frame.toGlobal(route.sample(Math.max(0, Math.min(route.length, p[0]!.s)))).height;
+  /** How much too steep it is when it ends at u; undefined where nothing is known of the land. */
+  const short = (u: number) => {
+    let i = 1; while (i < us.length - 1 && us[i]! < u) i++;
+    const a = p[i - 1]!, b = p[i]!, t = Math.max(0, Math.min(1, (u - us[i - 1]!) / Math.max(1e-6, us[i]! - us[i - 1]!))), mix = (m: number, n: number) => m + (n - m) * t;
+    if (Math.abs(mix(a.d, b.d)) > OUT_M - 10) return undefined;
+    const land = input.ground?.(mix(a.x, b.x), mix(a.z, b.z), mix(a.s, b.s)); return land === undefined ? undefined : Math.abs(land - top) / Math.max(1, u - BENDS_M) - GENTLE_GRADE;
+  };
+  const end = us.at(-1)!, now = short(Math.min(usual, end)); if (now === undefined || now <= 0) return usual;
+  let best = usual, least = now;
+  for (let u = usual + 10; u <= Math.min(end, LONGEST_SIDE_M); u += 10) {
+    const over = short(u); if (over === undefined) break;
+    if (over < least - .005) { least = over; best = u; }
+    if (over <= 0) break;
+  }
+  return least <= STILL_GENTLE ? best : usual;
+}
 function cut(c: Chain, us: readonly number[], from: number, to: number, id: string, least = 20): Chain | null {
   const total = us.at(-1)!, a = Math.max(0, from), b = Math.min(total, to); if (b - a < least && !(a <= 0 && b >= total)) return null;
   const at = (u: number): P => { let i = 1; while (i < us.length - 1 && us[i]! < u) i++; const p = c.p[i - 1]!, q = c.p[i]!, t = Math.max(0, Math.min(1, (u - us[i - 1]!) / Math.max(1e-6, us[i]! - us[i - 1]!))), mix = (m: number, n: number) => m + (n - m) * t; return { lat: mix(p.lat, q.lat), lon: mix(p.lon, q.lon), h: mix(p.h, q.h), x: mix(p.x, q.x), z: mix(p.z, q.z), s: mix(p.s, q.s), d: mix(p.d, q.d), node: t <= 0 ? p.node : t >= 1 ? q.node : -1 }; };
