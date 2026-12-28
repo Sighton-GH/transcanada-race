@@ -43,8 +43,9 @@ it('plays a crash scene to its end: help comes, the wreck is taken away and the 
     if (truck && truck.vehicle.loading === 1 && truck.vehicle.speedMps > 8) goneS = t;
     return goneS > 0;
   };
-  // The road behind the player loads while this runs, as it does in a drive: help comes from there.
-  for (let s = 0; s < 250 && !goneS; s += 2) { await drive(game, 240, i => look(s * 120 + i)); await new Promise(done => setTimeout(done, s < 60 ? 250 : 20)); }
+  // The drive waits for every piece of road that is on its way: what happens never depends on how fast this computer loads.
+  const loading = () => (game as unknown as { handoffRequest: { inFlight: boolean } | null }).handoffRequest?.inFlight;
+  for (let n = 0; n < 120 * 250 && !goneS; n += 60) { await drive(game, 60, i => look(n + i)); while (loading()) await new Promise(done => setTimeout(done, 2)); }
   expect(errors).toEqual([]); expect([...slots].sort()).toEqual([0, 1, 2, 3]);
   expect(carriedS).toBeGreaterThan(60); expect(goneS).toBeGreaterThan(carriedS + 13); expect(goneS).toBeLessThan(235);
   expect(longest, whose).toBeLessThan(60);
