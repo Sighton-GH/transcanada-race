@@ -1,3 +1,5 @@
+import {pack7} from '../trials/pack-7';
+import {pivotRadius} from './pivot-fit';
 import type {ThingsInput,ThingBuilder} from './land-things';
 import {LAND,STREETS} from './land-classes';
 import {walk} from './line-plan';
@@ -67,10 +69,15 @@ function farmWorks(input:ThingsInput,out:ThingBuilder){
     if(a.x1<b.x0||a.x0>b.x1||a.z1<b.z0||a.z0>b.z1)continue;
     if(dry){
       const [x0,z0,x1,z1]=a.extent??[a.x0,a.z0,a.x1,a.z1];
-      const x=(x0+x1)/2,z=(z0+z1)/2,r=Math.min(x1-x0,z1-z0)*.46;
+      const x=(x0+x1)/2,z=(z0+z1)/2;let r=Math.min(x1-x0,z1-z0)*.46;
       if(pivots.has(a.seed)||x<a.x0||x>a.x1||z<a.z0||z>a.z1)continue;
       pivots.add(a.seed);
       if(r<42||!owns(x,z))continue;
+      if(pack7.carry!=="now"){
+        const id=input.use.field(x,z)?.id;if(id===undefined)continue;
+        r=pivotRadius(x,z,r,(u,v)=>input.use.field(u,v)?.id===id&&!input.use.waterWithin(u,v,2)&&!input.built(u,v)&&input.clearing(u,v,0,1));
+        if(r<42)continue;
+      }
       const pipe=[165,164,144] as const;
       const n=Math.ceil(r/14);
       let last;
@@ -109,6 +116,7 @@ function farmWorks(input:ThingsInput,out:ThingBuilder){
           if(!owns(x+t*dx,z+t*dz))continue;
           const p=foot(x+j*dx/n,z+j*dz/n),q=foot(x+(j+1)*dx/n,z+(j+1)*dz/n);
           if(!p||!q||Math.abs(q.y-p.y)>.9)continue;
+          if(pack7.carry!=="now"&&[.2,.4,.6,.8].some(f=>!foot(x+(j+f)*dx/n,z+(j+f)*dz/n)))continue;
           // A shallow open flume with both banks resting on the field.
           const section=(at:typeof p)=>{
             const cross:[number,number,number][]=[];

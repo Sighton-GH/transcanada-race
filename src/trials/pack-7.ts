@@ -1,4 +1,5 @@
 export const choices = {
+  carry:{default:'now',now:'Pack 4 baseline',a:'Check full irrigation circles and catch fence tie-ins',b:'Also constrain triangular parking slope in all directions'},
   parcels:{default:'now',now:'Pack 4 baseline',a:'Quantized render parcels with octahedral normals',b:'128 m terrain blocks with independent visual detail',c:'Packed terrain blocks'},
   civic:{default:'now',now:'Pack 4 baseline',a:'Mapped benches, play equipment and crossings',b:'Add industrial and recreation site equipment'},
   mouth:{default:'now',now:'Pack 4 baseline',a:'Weld short edges on the clipped union',b:'Weld with draped paint and paired gore stripes'},
