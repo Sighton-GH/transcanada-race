@@ -60,6 +60,7 @@ export function landmarkRoofs(buildings: readonly PlacedBuilding[], anchor: Vec3
           1,
           0.55,
         );
+        out.solid(x, low, z, q.hl, q.hw, 11, 3, Math.atan2(q.uz, q.ux));
       }
     }
   }

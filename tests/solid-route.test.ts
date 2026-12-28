@@ -27,7 +27,7 @@ async function check(fromM: number, toM: number, withoutSolids = false) {
 }
 
 describe('trees and buildings beside the road', () => {
-  it.each([['North Shore', 8_000], ['Vancouver', 30_300], ['Kamloops', 443_000], ['Revelstoke', 640_500]])('stop a car, and none stands on the pavement: %s', { timeout: 60_000 }, async (_name, at) => {
+  it.each([['North Shore', 8_000], ['Vancouver', 30_300], ['Kamloops', 443_000], ['Revelstoke', 640_500], ['a barn door', 86_660], ['trucks at a rest stop', 264_610], ['a hotel by a lake', 636_880]])('stop a car, and none stands on the pavement: %s', { timeout: 60_000 }, async (_name, at) => {
     const found = await check(at, at + 1);
     expect(found.trees).toBeGreaterThan(300); expect(found.passable.slice(0, 10)).toEqual([]); expect(found.onPavement.slice(0, 10)).toEqual([]);
   });

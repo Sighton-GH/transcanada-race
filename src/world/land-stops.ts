@@ -170,6 +170,10 @@ export function roadsideStops(
                     gable,
                     up === 0 ? 0.35 : 0,
                   );
+                  // Whatever is as big as a bin stops a car, down to the ground; a mast does so by its own width.
+                  if (Math.min(len, wide) >= 0.6 && up < 1.3 && (high >= 0.4 || len >= 1.5))
+                    out.solid(p.x - anchor.x, y + up, p.z - anchor.z, len / 2, wide / 2, high, up + 0.3, angle);
+                  else if (up === 0 && high >= 3) out.solid(p.x - anchor.x, y, p.z - anchor.z, 0, Math.max(len, wide) / 2, high, 0.5);
                   if (face === FACE.lamp) lamps.push(p.x - anchor.x, y + up, p.z - anchor.z, 0);
                 },
                 (along) => {
