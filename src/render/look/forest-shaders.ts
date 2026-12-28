@@ -101,7 +101,7 @@ export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('trTall')
  /** Each tuft sinks into the ground at a distance of its own: taken out dot by dot, the last of them stood on the slope like netting. Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
  VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.',true).replace('vec3 trRight=vec3(trAway.y,0.,-trAway.x);','vec3 trRight=vec3(trAway.y,0.,-trAway.x);if(treeTone.z>1.5){trRight=vec3(cos(treeTone.z),0.,sin(treeTone.z));}')
  .replace('vec4(treeTone.xy,treeTone.z,','vec4(treeTone.xy,min(treeTone.z,.55),').replace('outTrPart=vec4(1.,1.,trOwn,0.);','outTrPart=vec4(1.,1.,trOwn,1.-step(2.5,trTile));')
- .replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trGoes=treeState.w*(.6+.3*trOwn);trShown=trShown*(1.-smoothstep(trGoes,trGoes+treeState.w*.1,trFar));float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
+ .replace('trRise=trUp*treeSize.y;','trShown=step(outTrTone.w*1.01,trOwn);if(trTile<2.5){trShown=trShown*smoothstep(treeEdge.y*.3+trOwn*treeEdge.y*.35,treeEdge.y*.45+trOwn*treeEdge.y*.35+.01,trFar);}float trGoes=treeState.w*(.6+.3*trOwn);trShown=trShown*(1.-smoothstep(trGoes,trGoes+treeState.w*.1,trFar));float trRise=trUp*treeSize.y*(1.-.3*outTrTone.w)*trShown;trX=trX*trShown;trSway=trSway*trShown;').replace('trGoes=treeState.w*(.6+.3*trOwn)',pack.grass==='c'?'trGoes=treeState.w*(.38+.31*trOwn)':'trGoes=treeState.w*(.6+.3*trOwn)').replace('trGoes+treeState.w*.1',pack.grass==='c'?'trGoes+treeState.w*.31':'trGoes+treeState.w*.1').replace(/( float trShown=[^\n]*\n worldPos=[^\n]*\n)([\s\S]*?)( outTrLook=[^\n]*\n)/,'$3$1$2');
 export const NEAR_VERTEX=`
 {
  vec3 trFoot=finalWorld[3].xyz;vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;
@@ -142,12 +142,13 @@ export const BLADE_VERTEX=`
  float trOwn=fract(treeSpot.x+bladeAt.z*7.31);float trShare=clamp(trFar/trReach,0.,1.);float trKeep=mix(1.,${BLADES_FAR},smoothstep(.08,.7,trShare));
  float trSnowed=clamp((treeTone.w*4000.-treeSnow.x)/300.+.75+(trOwn-.5)*.35+treeSnow.y*9.,0.,1.);
  float trStand=smoothstep(treeSpot.x-.12,treeSpot.x,trKeep)*(1.-smoothstep(.82+.1*trOwn,1.,trShare))*(1.-.45*trSnowed)*step(trSnowed*1.01,trOwn);
+ ${pack.grass==='c'?'float trLodge=smoothstep(.38+.29*trOwn,.93+.065*trOwn,trShare);float trRest=(worldPos.y-trFoot.y)*trLodge*trStand;trStand=trStand*(1.-trLodge*.96);':''}
  float trTurn=bladeAt.w*6.2832-treeSpot.z;vec3 trAcross=vec3(cos(trTurn),0.,sin(trTurn));
  float trLift=(worldPos.y-trFoot.y)*trStand*(.78+.22*fract(bladeAt.z*29.7+treeSpot.x));float trGust=sin(treeState.y*1.6+trFoot.x*.35+trFoot.z*.22)+.6*sin(treeState.y*3.3+trFoot.x*.9-trFoot.z*.7+trOwn*6.);
  // It hangs over outward, more toward the tip, and the wind goes through all of them alike.
  float trBow=bladeAt.y*trLift*(.18+.6*fract(trOwn*13.7));float trBend=trGust*.16*treeState.z*bladeAt.y*trLift;
  float trWide=${BLADE_HALF_M}*(1.+trFar*.22)*(1.-bladeAt.y*.3)*step(.01,trStand);
- worldPos=vec4(vec3(worldPos.x,trFoot.y+trLift,worldPos.z)+trAcross*(bladeAt.x*trWide)+vec3(trAcross.z,-.3,-trAcross.x)*trBow+vec3(treeSnow.z*trLift+trBend,-abs(trBend)*.25,treeSnow.w*trLift+trBend*.6),1.);
+ worldPos=vec4(vec3(worldPos.x,trFoot.y+trLift,worldPos.z)+trAcross*(bladeAt.x*trWide${pack.grass==='c'?'+trRest':''})+vec3(trAcross.z,-.3,-trAcross.x)*trBow+vec3(treeSnow.z*trLift+trBend,-abs(trBend)*.25,treeSnow.w*trLift+trBend*.6),1.);
  outTrUv=vec2(bladeAt.x,bladeAt.y);outTrLook=treeLook;outTrTone=vec4(treeTone.xy,treeTone.z,trSnowed);
  outTrSide=vec4(-trAcross.z,trAcross.x,bladeAt.y,trShare);outTrPart=vec4(1.,1.,trOwn,0.);
 }

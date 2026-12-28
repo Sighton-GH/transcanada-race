@@ -6,3 +6,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 2 Partial • clouds a/b/c in sky-dome, cloud-cache. Compare summer noon and overcast passes. Atlas c refreshes every two seconds. Watch first sweep cost, seam and temporal steps. No explicit seasonal cloud types yet.
 
 3 Partial • forest a/b/c in forest, forest-shaders, limbs. Compare coastal midday crown turns. Two views with normal-based relief, crossed limbs or spiral clusters in model range. Check view pops and Auto budget changes. No new far skyline or understory models.
+
+4 Written • grass a/b/c in surface-look, verge, forest-shaders. Check dry belt noon at 15–60 m for nets, raised allocation and shrub transitions. Existing near blade counts retained.
