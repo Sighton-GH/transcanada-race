@@ -43,3 +43,4 @@ Code only. No tests, builds, drives or audits run. Defaults stay at now pending 
 41 Job 4 — street-detail, pack4-streets. Preserve mapped amenity coordinates when safe, search nearby clear positions, pair conflicting signal groups. Inspect one-way approaches and inferred timings. No new survey data.
 42 Job 5 — building-shapes, roadside-buildings, pack4-buildings. Near-only fittings and normalized mapped substrates. Check door and sill alignment and LOD transitions. Incomplete source tags still require inference.
 43 Job 6 — route-protection, highway-walls, pack4-protection. Fail on unmatched records, combine overlapping paths, fit individual dam feet. Check survey coverage and missing probes. No generator run.
+44 Job 7 — forest-work, build-surroundings and pack4-fields. Newer disturbances override older areas and future events are skipped. Inspect flume profiles and snow shading. No historical extract supplied.

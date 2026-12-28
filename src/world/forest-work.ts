@@ -105,14 +105,30 @@ function farmWorks(input:ThingsInput,out:ThingBuilder){
           if(!owns(x+t*dx,z+t*dz))continue;
           const p=foot(x+j*dx/n,z+j*dz/n),q=foot(x+(j+1)*dx/n,z+(j+1)*dz/n);
           if(!p||!q||Math.abs(q.y-p.y)>.48)continue;
+          // A shallow open flume with both banks resting on the field.
+          const section=(at:typeof p)=>{
+            const cross:[number,number,number][]=[];
+            for(const d of [-.86,-.57,-.32,.32,.57,.86]){
+              const u=at.x+d*dz/h,v=at.z-d*dx/h,g=foot(u+anchor.x,v+anchor.z);
+              if(!g||Math.abs(g.y-at.y)>.21)return;
+              cross.push([u,channelHeight(d,at.y,g.y),v]);
+            }
+            return cross;
+          };
+          const left=section(p),right=section(q);
+          if(!left||!right||!foot(x+t*dx,z+t*dz))continue;
           out.begin(p.x,p.z,true);
-          for(const side of [-1,1]){
-            const rim=(v:typeof p)=>({...v,x:v.x+side*.63*dz/h,z:v.z-side*.63*dx/h,y:v.y+.08});
-            out.line(rim(p),rim(q),.19,[95,103,53],true);
-          }
-          out.line({...p,y:p.y-.18},{...q,y:q.y-.18},.26,[58,74,66],true);
+          for(let m=1;m<6;m++)out.face([left[m-1],left[m],right[m],right[m-1]],
+            m===3?[58,74,66]:m===1||m===5?[95,103,53]:[108,99,78]);
         }
       }
     }
   }
+}
+
+export function channelHeight(offset:number,centre:number,ground:number){
+ const d=Math.abs(offset);
+ if(d>.75)return ground-.045;
+ if(d>.45)return Math.max(centre,ground)+.24;
+ return Math.max(centre,ground)+.035;
 }

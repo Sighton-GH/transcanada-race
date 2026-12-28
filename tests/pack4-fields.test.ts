@@ -20,3 +20,10 @@ it('regrows harvested and burned stands but keeps slide paths clear',()=>{
  expect(disturbance('cut',18)).toBe(-1);
  expect(disturbance('slide',40)).toBe(1);
 });
+import {channelHeight} from '../src/world/forest-work';
+it('buries both toes while keeping a wet invert between the banks',()=>{
+ for(const sign of [-1,1]){
+   expect(channelHeight(sign*.86,4,4.12)).toBeLessThan(4.12);
+   expect(channelHeight(sign*.57,4,4)).toBeGreaterThan(channelHeight(sign*.32,4,4.12));
+ }
+});

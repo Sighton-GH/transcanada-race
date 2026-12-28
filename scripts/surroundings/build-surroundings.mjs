@@ -126,17 +126,19 @@ function compileSection(section, extract, trains) {
     const t=item.tags;
     const event=t.natural==='avalanche_path'||t.hazard==='avalanche'?'slide':
       ['burnt','burned'].includes(t.natural)||t.fire==='yes'||t.burn_date?'burn':
-      ['clearcut','logging'].includes(t.landuse)||t.harvest==='clearcut'?'cut':'';
+      ['clearcut','logging'].includes(t.landuse)||t.harvest==='clearcut'||t.harvest_date?'cut':'';
     const year=String(t.burn_date??t.harvest_date??t.start_date??'').match(/^\d{4}/)?.[0];
-    const age=year?Math.max(0,Number(String(extract.made).slice(0,4))-Number(year)):0;
+    const epoch=Number(String(extract.made).slice(0,4));
+    if(event&&year&&Number(year)>epoch)continue;
+    const age=year?Math.max(0,epoch-Number(year)):0;
     const kind = event?LAND.wood:landClass(t); if (!kind) continue;
     const lines = placed(item, landReach); if (!lines) continue;
     const size = Math.abs(lines.reduce((sum, l, k) => sum + (item.roles[k] === 'i' ? -1 : 1) * Math.abs(areaOf(l)), 0));
     if (size < 60) continue;
-    land.push({ kind, size: item.roles ? Math.max(size, (b => (b[1] - b[0]) * (b[3] - b[2]) * .3)(boxOf(lines))) : size, lines: lines.map(l => thin(l, kind === LAND.water ? .8 : 1.2)), ...(event?{farm:[event,0,hashId(item.id),age||0]}:FARMED.has(kind) ? { farm: [namedCrop(item.tags), Math.round(mainBearing(lines) * 100), hashId(item.id), Math.round(size / 1000) / 10] } : {}), id: item.id });
+    land.push({ eventYear:event?Number(year??1):0, kind, size: item.roles ? Math.max(size, (b => (b[1] - b[0]) * (b[3] - b[2]) * .3)(boxOf(lines))) : size, lines: lines.map(l => thin(l, kind === LAND.water ? .8 : 1.2)), ...(event?{farm:[event,0,hashId(item.id),age||0]}:FARMED.has(kind) ? { farm: [namedCrop(item.tags), Math.round(mainBearing(lines) * 100), hashId(item.id), Math.round(size / 1000) / 10] } : {}), id: item.id });
   }
   // Large areas first, what lies on them after; water last of all.
-  land.sort((a, b) => Number(a.kind === LAND.water) - Number(b.kind === LAND.water) || b.size - a.size || (a.id < b.id ? -1 : 1));
+  land.sort((a, b) => Number(a.kind === LAND.water) - Number(b.kind === LAND.water) || a.eventYear-b.eventYear || b.size - a.size || (a.id < b.id ? -1 : 1));
   for (const area of land) eachCell(area.lines, 0, (i, j, x, z) => {
     // Areas are cut half a map square past the cell, so that a cell's edge texels see what lies beyond.
     const cut = area.lines.map(l => clampOutline(l, x - 32, z - 32, x + CELL_M + 32, z + CELL_M + 32)).filter(l => l.length > 1 && !(l.every(p => p[0] === x + CELL_M + 32) || l.every(p => p[1] === z - 32) || l.every(p => p[1] === z + CELL_M + 32)));
@@ -300,8 +302,12 @@ export function main(args = process.argv.slice(2)) {
   if(config.forestExtract){
     const mapped=readExtract(config.forestExtract).groups;
     for(const key of ['land','water','streets']){
-      const present=new Set(extract.groups[key].map(item=>item.id));
-      for(const item of mapped[key]??[])if(!present.has(item.id))extract.groups[key].push(item);
+      const present=new Map(extract.groups[key].map(item=>[item.id,item]));
+      for(const item of mapped[key]??[]){
+        const existing=present.get(item.id);
+        if(existing)existing.tags={...existing.tags,...item.tags};
+        else {extract.groups[key].push(item);present.set(item.id,item);}
+      }
     }
   }
   if (path&&config.includeRoadsideAnswers) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
