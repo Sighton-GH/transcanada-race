@@ -9,6 +9,7 @@
  * Without an extract it reads the Overpass answers already in the repository (450 m, no railways or streets).
  * Data (c) OpenStreetMap contributors, ODbL 1.0. The land cells are a derived database under the same licence.
  */
+import {civicKind,enrich} from './civic.mjs';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -217,7 +218,7 @@ function compileSection(section, extract, trains) {
     cell.buildings.push([Math.round((r.x - cell.i * CELL_M) / STEP_M), Math.round((r.z - cell.j * CELL_M) / STEP_M), Math.round(r.half * 2 / STEP_M), Math.round(r.wide * 2 / STEP_M), Math.round(r.angle * 100), Math.round(height * 10), kind]); count('buildings');
   }
   for (const item of extract.groups.points) {
-    const t = item.tags, m = t.man_made, kind = m === 'silo' || m === 'bunker_silo' ? THINGS.silo : m === 'storage_tank' ? THINGS.tank : m === 'water_tower' ? THINGS.waterTower : m === 'chimney' ? THINGS.chimney : m === 'mast' || m === 'communications_tower' || (m === 'tower' && t['tower:type'] !== 'observation') ? THINGS.mast : t.power === 'tower' || t.power === 'portal' ? THINGS.pylon : t.natural === 'tree' ? THINGS.tree : t.highway === 'street_lamp' ? THINGS.lamp : t.railway === 'station' ? THINGS.station : t.emergency==='fire_hydrant'?THINGS.hydrant:['waste_basket','waste_disposal'].includes(t.amenity)?THINGS.bin:t.highway==='bus_stop'||t.public_transport==='platform'&&t.bus==='yes'?THINGS.bus:t.highway==='stop'?THINGS.stop:t.highway==='traffic_signals'||t.crossing==='traffic_signals'?THINGS.signal:t.highway==='crossing'?THINGS.crossing:-1;
+    const t = item.tags, m = t.man_made, kind = m === 'silo' || m === 'bunker_silo' ? THINGS.silo : m === 'storage_tank' ? THINGS.tank : m === 'water_tower' ? THINGS.waterTower : m === 'chimney' ? THINGS.chimney : m === 'mast' || m === 'communications_tower' || (m === 'tower' && t['tower:type'] !== 'observation') ? THINGS.mast : t.power === 'tower' || t.power === 'portal' ? THINGS.pylon : t.natural === 'tree' ? THINGS.tree : t.highway === 'street_lamp' ? THINGS.lamp : t.railway === 'station' ? THINGS.station : t.emergency==='fire_hydrant'?THINGS.hydrant:['waste_basket','waste_disposal'].includes(t.amenity)?THINGS.bin:t.highway==='bus_stop'||t.public_transport==='platform'&&t.bus==='yes'?THINGS.bus:t.highway==='stop'?THINGS.stop:t.highway==='traffic_signals'||t.crossing==='traffic_signals'?THINGS.signal:t.highway==='crossing'?THINGS.crossing:civicKind(t);
     if (kind < 0 || !inBox(item)) continue;
     const all = item.outlines[0].map(([a, b]) => road.place(a, b)), [x0, x1, z0, z1] = boxOf([all]), x = (x0 + x1) / 2, z = (z0 + z1) / 2, near = road.nearest(x, z, REACH.thing);
     // Lamps of the highway itself stand just behind its shoulder.
@@ -316,6 +317,7 @@ export function main(args = process.argv.slice(2)) {
   }
   if (path&&config.includeRoadsideAnswers) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
   const beside = args.indexOf('--roadside'); if (beside >= 0) { const more = readExtract(args[beside + 1]); Object.assign(extract.groups, { wires: more.groups.wires, barriers: more.groups.barriers }); const had = new Set(extract.groups.points.map(p => p.id)); for (const lamp of more.groups.lamps) if (!had.has(lamp.id)) extract.groups.points.push(lamp); }
+  enrich(extract,args.includes('--furniture')?args[args.indexOf('--furniture')+1]:config.furniture);
   const trains = railLines(extract.groups.rail ?? []);
   for (const section of SECTIONS) {
     if (only && section.id !== only) continue;
