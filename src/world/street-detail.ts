@@ -126,7 +126,13 @@ export function intersectionPhase(nx:number,nz:number,secondary:boolean){
   const main=signalOffset(nx,nz);
   return secondary?.5-main:main;
 }
-function control(out:ThingBuilder,x:number,y:number,z:number,nx:number,nz:number,signal:boolean,period=60,offset=0,group=signalOffset(nx,nz)){
+export function signalWindow(cycle:number,secondary:boolean,green=0,yellow=3){
+  const amber=Math.min(5,Math.max(2,yellow)),lost=amber+2;
+  const total=cycle-2*lost;
+  const first=green>0?Math.min(total-5,Math.max(5,green)):total/2;
+  return {start:secondary?first+lost:0,green:secondary?total-first:first,amber};
+}
+function control(out:ThingBuilder,x:number,y:number,z:number,nx:number,nz:number,signal:boolean,period=60,offset=0,group=signalOffset(nx,nz),green=0,yellow=3){
   out.begin(x,z,true,true);
   const finish=out.post(undefined,true),angle=Math.atan2(nz,nx);
   out.solid(x,y,z,0,.11,signal?3.7:2.7);
@@ -135,12 +141,13 @@ function control(out:ThingBuilder,x:number,y:number,z:number,nx:number,nz:number
     out.box(x,y+2.45,z,.43,.32,1.22,angle,steel,steel,0,0,0,0);
     const colours:Rgb[]=[red,[254,176,28],[32,214,106]];
     for(let k=0;k<3;k++){
-      const cycle=signalCycle(period),phase=group+offset/cycle;
+      const cycle=signalCycle(period),window=signalWindow(cycle,group!==0,green,yellow);
+      const phase=(offset-window.start)/cycle;
       const lens=(i:number)=>{
         const a=i*Math.PI/6,d=.126*Math.cos(a);
         return [x-nz*.172+d*nx,y+3.43-k*.36+.126*Math.sin(a),z+nx*.172+d*nz] as const;
       };
-      for(let i=1;i<11;i++)out.face([lens(0),lens(i),lens(i+1)],colours[k],10+k,null,phase,cycle);
+      for(let i=1;i<11;i++)out.face([lens(0),lens(i),lens(i+1)],colours[k],10+k,Array(3).fill([window.green,window.amber]),phase,cycle);
       out.box(x-nz*.25,y+3.56-k*.36,z+nx*.25,.29,.23,.024,angle,steel,steel,0,0,0,0);
     }
   }else{
@@ -178,17 +185,17 @@ export function streetAxis(input:ThingsInput,x:number,z:number,other?:{nx:number
 export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
   const {anchor,bounds:b,interval,route}=input;
   const occupied:{x:number;z:number}[]=[];
-  function place(X:number,Z:number,nx:number,nz:number,k:number,period=60,offset=0,group=signalOffset(nx,nz)){
+  function place(X:number,Z:number,nx:number,nz:number,k:number,period=60,offset=0,group=signalOffset(nx,nz),green=0,yellow=3){
     for(const along of [0,1,-1,2,-2])for(const away of [0,.65,1.35]){
       const px=X-nz*along+nx*away,pz=Z+nx*along+nz*away;
       if(occupied.some(q=>Math.hypot(q.x-px,q.z-pz)<.85))continue;
-      if(at(px,pz,nx,nz,k,period,offset,group)){occupied.push({x:px,z:pz});return;}
+      if(at(px,pz,nx,nz,k,period,offset,group,green,yellow)){occupied.push({x:px,z:pz});return;}
     }
   }
-  function at(X:number,Z:number,nx:number,nz:number,k:number,period:number,offset:number,group:number){
+  function at(X:number,Z:number,nx:number,nz:number,k:number,period:number,offset:number,group:number,green:number,yellow:number){
     const x=X-anchor.x,z=Z-anchor.z,y=input.sampler.sampleHeight(x,z);
     if(y===undefined||input.built(X,Z)||!input.clearing(X,Z,0,.7)||input.use.at(X,Z)===LAND.street)return;
-    if(k>=THINGS.stop){control(out,x,y,z,nx,nz,k===THINGS.signal,period,offset,group);return true;}
+    if(k>=THINGS.stop){control(out,x,y,z,nx,nz,k===THINGS.signal,period,offset,group,green,yellow);return true;}
     out.begin(x,z,true,true);
     const finish=out.post(undefined,true),bus=k===THINGS.bus,bin=k===THINGS.bin,h=bus?2.6:bin?1:.84;
     out.solid(x,y,z,0,bin?.31:.14,h);
@@ -196,7 +203,7 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
     out.box(x,y+h-.18,z,bus?.48:.56,bus?.08:bin?.59:.16,bus?.58:.13,Math.atan2(nz,nx),bus?[33,86,155]:steel,white,0,0,0,0);
     finish();return true;
   }
-  for(const c of input.cells)for(const [k,u,v,period,offset] of c.data.things){
+  for(const c of input.cells)for(const [k,u,v,period,offset,green,yellow] of c.data.things){
     if(k<THINGS.hydrant||k===THINGS.crossing)continue;
     const x=c.x+u*LAND_STEP_M,z=c.z+v*LAND_STEP_M;
     if(x<b.x0||x>=b.x1||z<b.z0||z>=b.z1)continue;
@@ -219,7 +226,7 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
       for(const side of (k===THINGS.signal&&(intersection||Math.abs(d)<1)?[1,-1]:[d<0?-1:1])){
         const off=side*Math.max(Math.abs(d),axis.half+1.1);
         place(axis.x+axis.nx*off-axis.nz*side*setback,axis.z+axis.nz*off+axis.nx*side*setback,
-          axis.nx*side,axis.nz*side,k,period,offset,intersectionPhase(a.nx,a.nz,axis!==a));
+          axis.nx*side,axis.nz*side,k,period,offset,green?Number(axis!==a)*.5:intersectionPhase(a.nx,a.nz,axis!==a),green,yellow);
       }
     }
   }

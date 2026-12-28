@@ -49,7 +49,7 @@ export interface LandCell {
   /** [x, z, length, width, bearing in hundredths of a radian, height in decimetres or 0, kind]. */
   readonly buildings: readonly (readonly [number, number, number, number, number, number, number])[];
   /** [kind, x, z, height in decimetres or 0, size in decimetres]. */
-  readonly things: readonly (readonly [number, number, number, number, number])[];
+  readonly things: readonly (readonly [number, number, number, number, number,...number[]])[];
 }
 export const LAND_CELL_M = 4096;
 /** Cell coordinates are whole steps of this many metres from the cell's corner. */

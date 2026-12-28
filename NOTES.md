@@ -50,3 +50,4 @@ Code only. No tests, builds, drives or audits run. Defaults stay at now pending 
 48 Job 1 — water:j — water-sheet, inland-water, water-outline, land-things, pack-4 and pack4-water. Keep usable portions at blocked margins, probe neighbouring DEM nodes and interpolate graded heights. Inspect confluences, road cover and cost.
 49 Job 2 — junction-plan, shared world-streaming-pilot and pack4-junction. Close sub-5 cm offsets on exposed host edges before face subdivision. Check ramp and deck UV splits and vertical separation.
 50 Job 3 — close-ground, rock-pieces, inland-water and pack4-ground. Delay ledge insertion until terrain processing finishes. Check closed edges and terrain collision on both sides.
+51 Job 4 — street-detail, surroundings generator, land-map, render/land-things, pack4-streets. Keep ramp-side objects, handle signed offsets and optional green and amber durations. Check newly generated cells and legacy tuples.

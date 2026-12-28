@@ -30,3 +30,10 @@ it('separates skewed arms even in the same compass sector',()=>{
    expect(intersectionPhase(-x,-z,false)).toBe(intersectionPhase(x,z,false));
  }
 });
+import {signalWindow} from '../src/world/street-detail';
+it('keeps two all-red intervals with unequal mapped greens',()=>{
+ const a=signalWindow(90,false,49,4),b=signalWindow(90,true,49,4);
+ expect(b.start-a.green-a.amber).toBe(2);
+ expect(90-b.start-b.green-b.amber).toBe(2);
+ expect(b.green).toBe(29);
+});

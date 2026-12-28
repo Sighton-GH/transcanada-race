@@ -49,7 +49,7 @@ thingColour_*=.94+.06*step(.5,fract(at.y*1.6+.2)+blur);
 else if(kind>4.5&&kind<5.5){${f}bar=smoothstep(.46,.49,abs(fract(at.x/2.4)-.5))*(1.-smoothstep(.2,.9,blur));thingColour_=mix(thingColour_,${V3}(.93),bar*.7);thingGlow=${V3}(.9,.62,.42)*${state}.x*.32*step(.55,seed);}
 else if(kind>9.5){
  ${f}cycle=fract(${wgsl?'uniforms.thingReach.z':'thingReach.z'}/max(high,30.)+seed)*high;
- ${f}active=12.-step(high*.5-5.,cycle)-step(high*.5-2.,cycle);
+ ${f}active=12.-step(at.x,cycle)-step(at.x+at.y,cycle);
  ${f}onLens=1.-step(.5,abs(kind-active));
  thingGlow=thingColour_*onLens*2.4;thingColour_*=.12+.88*onLens;
 }

@@ -215,16 +215,18 @@ function compileSection(section, extract, trains) {
     cell.buildings.push([Math.round((r.x - cell.i * CELL_M) / STEP_M), Math.round((r.z - cell.j * CELL_M) / STEP_M), Math.round(r.half * 2 / STEP_M), Math.round(r.wide * 2 / STEP_M), Math.round(r.angle * 100), Math.round(height * 10), kind]); count('buildings');
   }
   for (const item of extract.groups.points) {
-    const t = item.tags, m = t.man_made, kind = m === 'silo' || m === 'bunker_silo' ? THINGS.silo : m === 'storage_tank' ? THINGS.tank : m === 'water_tower' ? THINGS.waterTower : m === 'chimney' ? THINGS.chimney : m === 'mast' || m === 'communications_tower' || (m === 'tower' && t['tower:type'] !== 'observation') ? THINGS.mast : t.power === 'tower' || t.power === 'portal' ? THINGS.pylon : t.natural === 'tree' ? THINGS.tree : t.highway === 'street_lamp' ? THINGS.lamp : t.railway === 'station' ? THINGS.station : t.emergency==='fire_hydrant'?THINGS.hydrant:t.amenity==='waste_basket'?THINGS.bin:t.highway==='bus_stop'?THINGS.bus:t.highway==='stop'?THINGS.stop:t.highway==='traffic_signals'?THINGS.signal:t.highway==='crossing'?THINGS.crossing:-1;
+    const t = item.tags, m = t.man_made, kind = m === 'silo' || m === 'bunker_silo' ? THINGS.silo : m === 'storage_tank' ? THINGS.tank : m === 'water_tower' ? THINGS.waterTower : m === 'chimney' ? THINGS.chimney : m === 'mast' || m === 'communications_tower' || (m === 'tower' && t['tower:type'] !== 'observation') ? THINGS.mast : t.power === 'tower' || t.power === 'portal' ? THINGS.pylon : t.natural === 'tree' ? THINGS.tree : t.highway === 'street_lamp' ? THINGS.lamp : t.railway === 'station' ? THINGS.station : t.emergency==='fire_hydrant'?THINGS.hydrant:['waste_basket','waste_disposal'].includes(t.amenity)?THINGS.bin:t.highway==='bus_stop'||t.public_transport==='platform'&&t.bus==='yes'?THINGS.bus:t.highway==='stop'?THINGS.stop:t.highway==='traffic_signals'||t.crossing==='traffic_signals'?THINGS.signal:t.highway==='crossing'?THINGS.crossing:-1;
     if (kind < 0 || !inBox(item)) continue;
     const all = item.outlines[0].map(([a, b]) => road.place(a, b)), [x0, x1, z0, z1] = boxOf([all]), x = (x0 + x1) / 2, z = (z0 + z1) / 2, near = road.nearest(x, z, REACH.thing);
     // Lamps of the highway itself stand just behind its shoulder.
-    if (!near || near.distance < (kind === THINGS.lamp ? near.station.w / 2 + 1 : 14)) continue;
+    if (!near || kind<THINGS.hydrant&&near.distance < (kind === THINGS.lamp ? near.station.w / 2 + 1 : 14)) continue;
     const cell = cellAt(Math.floor(x / CELL_M), Math.floor(z / CELL_M)); if (!cell) continue;
     const timed=kind===THINGS.signal;
     const period=number(t['traffic_signals:cycle_time']??t.cycle_time);
-    const shift=number(t['traffic_signals:offset']);
-    cell.things.push([kind, Math.round((x - cell.i * CELL_M) / STEP_M), Math.round((z - cell.j * CELL_M) / STEP_M), timed?Math.round(period??0):Math.round((number(t.height) ?? 0) * 10), timed?Math.round(shift??0):Math.round(Math.max(x1 - x0, z1 - z0) * 10)]); count('things');
+    const shift=Number.parseFloat(t['traffic_signals:offset']);
+    const green=number(t['traffic_signals:green_time']);
+    const amber=number(t['traffic_signals:yellow_time'])??3;
+    cell.things.push([kind, Math.round((x - cell.i * CELL_M) / STEP_M), Math.round((z - cell.j * CELL_M) / STEP_M), timed?Math.round(period??0):Math.round((number(t.height) ?? 0) * 10), timed?Math.round(Number.isFinite(shift)?shift:0):Math.round(Math.max(x1 - x0, z1 - z0) * 10),...(timed&&green?[green,amber]:[])]); count('things');
   }
   const files = {};
   for (const cell of [...cells.values()].sort((a, b) => a.i - b.i || a.j - b.j)) {
