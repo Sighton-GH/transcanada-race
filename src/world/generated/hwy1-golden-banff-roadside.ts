@@ -12,9 +12,9 @@ export const HWY1_GOLDEN_BANFF_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T23:21:44Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-golden-banff-425db84eecb63bf0.json",
-  "sha256": "425db84eecb63bf0fcb409eccb7eff9180e8cc754f331dd8e04ad9f5ba5b0012",
-  "bytes": 177411
+  "url": "/world/osm-roadside/hwy1-golden-banff-d6e5b5d8c145fb9b.json",
+  "sha256": "d6e5b5d8c145fb9b4ba23c3fb7a7690bfd6a515ec0ac551003b228bc54472d6d",
+  "bytes": 177435
  },
  "counts": {
   "overrides": 130,

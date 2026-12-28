@@ -120,7 +120,7 @@ it('stops waiting for a tile nobody needs, passes a lost connection on, and does
   say({ type: 'ready' });
   const stop = new AbortController(), cancelled = workshop.prepare('a', stop.signal);
   stop.abort(); await expect(cancelled).rejects.toThrow(/cancelled/);
-  expect(sent.slice(-2)).toEqual([{ type: 'prepare', id: 1, tileId: 'a' }, { type: 'release', id: 1 }]);
+  expect(sent.slice(-2)).toEqual([{ type: 'prepare', id: 1, tileId: 'a', detail: 2 }, { type: 'release', id: 1 }]);
   const reading = workshop.read('a', new AbortController().signal);
   say({ type: 'failed', id: 2, name: 'TypeError', message: 'Failed to fetch' });
   await expect(reading).rejects.toBeInstanceOf(TypeError);
