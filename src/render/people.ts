@@ -173,6 +173,7 @@ export class People {
     shown++;
    }
   };
+  let atWindow=false;
   if(movement!=='now'&&this.responders)for(const actor of this.responders.values()){
    const v=actor.vehicle,role=actor.crew?.slot??(actor.incident?4:0);
    if(v.crewTime===undefined)continue;
@@ -195,7 +196,18 @@ export class People {
    const danger=threatened(x0+c*lateral,z0-s*lateral,view.cars);
    p.avoid=approachFoot(p.avoid,danger?2.6:0,danger?7:1,view.dt);
    lateral+=side*p.avoid;
-   const x=x0+c*lateral,z=z0-s*lateral;
+   let x=x0+c*lateral,z=z0-s*lateral;
+   const player=view.cars[0];
+   if(role===0&&!actor.crew&&!actor.post&&!atWindow&&player&&Math.abs(player.speedMps)<.4&&
+      Math.hypot(player.x-v.position.x,player.z-v.position.z)<14){
+    atWindow=true;
+    const windowX=player.x-Math.cos(player.heading)*(player.halfWidthM+.77);
+    const windowZ=player.z+Math.sin(player.heading)*(player.halfWidthM+.77);
+    const fromX=v.position.x+def.lengthM*.33*s+c*lateral,fromZ=v.position.z+def.lengthM*.33*c-s*lateral;
+    const distance=Math.hypot(windowX-fromX,windowZ-fromZ);
+    const progress=Math.min(1,(t-1)*1.55/Math.max(.1,distance));
+    x=fromX+(windowX-fromX)*progress;z=fromZ+(windowZ-fromZ)*progress;
+   }
    if(threatened(x,z,view.cars))continue;
    p.wave=Math.sin(5*t);
    const target=walk===1?(role===1?Math.min(1,(1-p.load)*3):role===4?Math.min(1,p.load*2):1):0;

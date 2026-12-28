@@ -316,7 +316,7 @@ export class WorldActorManager {
     if(!hasPolice(campaign))return;
     const called=campaign.pursuit.requestedGroundUnits>0,timing=RESPONSE_TIMING[campaign.pursuit.difficulty],guided=this.airGuidance?AIR_GUIDED_TIMING:1;
     // A new call is answered after a while, neither at once nor when the next routine patrol would have come by.
-    if(called&&state.called===false)state.nextDispatchS=state.elapsedS+timing.firstS;
+    if(called&&state.called===false)state.nextDispatchS=state.elapsedS+(orders==='now'?timing.firstS:Math.min(2,timing.firstS));
     state.called=called;
     if(state.elapsedS<state.nextDispatchS||campaign.pursuit.stage==='caught')return;
     const police=state.ground.filter(actor=>actor.kind==='police'&&!actor.post&&!isHeavy(actor.model)&&actor.status!=='disabled'&&(actor.status!=='withdrawing'||actor.reactS!==undefined));
@@ -346,7 +346,7 @@ export class WorldActorManager {
     // A patrol behind a player who is already faster than it would never be met.
     const signs=aheadFirst?(!called&&speed>25?[1,1,1,1]:[1,-1,1,-1]):[-1,1,-1,1];
     // First where the road is loaded: a car without a road under it cannot come into view.
-    const offsets=signs.map((sign,index)=>sign*(called?(orders!=='now'&&sign>0?Math.max(this.options.visibleRadiusM+80,speed*9):this.options.visibleRadiusM+130)+index*60:this.options.spawnRadiusM+index*85));
+    const offsets=signs.map((sign,index)=>sign*(called?(orders!=='now'&&sign>0?Math.max(this.options.visibleRadiusM+120,speed*9):this.options.visibleRadiusM+130)+index*60:this.options.spawnRadiusM+index*85));
     if(called&&context.hasPromotionCoverage)offsets.push(...signs.map((sign,index)=>sign*(this.options.spawnRadiusM+index*85)));
     const posts=state.ground.filter(actor=>actor.post);
     for(const [index,offset] of offsets.entries()){
@@ -693,7 +693,7 @@ export class WorldActorManager {
           }else if(now>=(actor.restUntilS??0)&&hasPolice(campaign)){
             actor.status='patrolling';
             if((called||actor.noticed)&&campaign.pursuit.stage!=='caught'){
-              actor.reactS=(actor.reactS??reaction(actor.id,level,!!actor.noticed))-VEHICLE_FIXED_DT;
+              actor.reactS=(actor.reactS??(orders!=='now'&&called&&player.speedMps<25?1.2:reaction(actor.id,level,!!actor.noticed)))-VEHICLE_FIXED_DT;
               if(actor.reactS<=0){
                 actor.chase=beginChase(actor.id,level,now,actor.noticed??'report');
                 delete actor.reactS;delete actor.noticed;actor.status='responding';
@@ -790,7 +790,23 @@ export class WorldActorManager {
     this.preparedAt=this.coordinator.physics.state.elapsedS;
   }
   /** Traffic on the lane graph becomes a vehicle of its own here: anywhere before a new drive is first drawn, later only out of view. */
-  openRoad(campaign:CampaignState,context:PhysicalAgentContext):void{this.takeOver(campaign,this.attach(campaign),context,true);}
+  openRoad(campaign:CampaignState,context:PhysicalAgentContext):void{
+    const state=this.attach(campaign);
+    this.takeOver(campaign,state,context,true);
+    // Only on a fresh grid, before the first picture. A slow driver cannot
+    // cover the 800 m dispatch boundary in twenty seconds.
+    if(orders==='now'||!hasPolice(campaign)||campaign.elapsedS>0||state.ground.some(a=>a.kind==='police'))return;
+    const lane=this.lanes(context.routeMetadata).find(l=>l.direction===1);
+    if(!lane)return;
+    for(const ahead of [185,245,310]){
+      const at=context.playerProgressM+ahead;
+      if(at>context.routeMetadata.availableLengthM-20||context.routeMetadata.laneClosures?.covers(at,80))continue;
+      const spot=speedCheckOffset(this.route,at,getVehicleDefinition(MODEL_IDS['police-sedan']).widthM);
+      if(spot===undefined)continue;
+      const patrol=this.createGround(state,'police-sedan','police-'+(state.serial+1),lane,at,context.routeMetadata,0,undefined,spot);
+      if(patrol){state.serial++;patrol.targetSpeedMps=0;break}
+    }
+  }
   private takeOver(campaign:CampaignState,state:WorldActorsState,context:PhysicalAgentContext,opening:boolean):void{
     for(const traffic of campaign.traffic.agents){
       if(this.registered.has(traffic.id))continue;

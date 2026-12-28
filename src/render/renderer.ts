@@ -2,7 +2,7 @@ import {cargoLayer,rubbleLayer} from './scene-rubble';
 import {SeatMotion} from "../vehicles/handling";
 import {winches} from "./car-winch";
 import {previewDamage} from "../vehicles/garage-damage";
-import {buildStrip} from "./car-strip";
+import {roadWarnings,buildStrip} from "./car-strip";
 import {uploadPartitions} from './upload-pool'
 import {bundleStats} from './grouped-bundles'
 import {LampPose} from './lamp-pose'
@@ -165,6 +165,7 @@ export class GameRenderer {
  /** Where the other cars, the helicopter and the support truck are drawn in this frame (src/app/drive-presentation.ts); null draws them where they are. */private presenter:BodyPresenter|null=null;
  private menuMotionS=0;private menuOrbitRelease:OrbitPose|null=null;
  private winch:ReturnType<typeof winches>;
+ private warningRoad:ReturnType<typeof roadWarnings>;
  private strip:ReturnType<typeof buildStrip>;
  private constructor(engine:AbstractEngine,api:string,reason:string,readonly canvas:HTMLCanvasElement,readonly route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'){
   // The last patch of grass can leave a mirror before the next arrives. Keep
@@ -172,6 +173,7 @@ export class GameRenderer {
   Effect.PersistentMode=true;
   engine.onBeforeShaderCompilationObservable.add(()=>{this.shadersCompiled++;});
   checkReadyNowAndThen();this.engine=engine;this.api=api;this.fallbackReason=reason;this.settings=settings;freeDecodedPictures(engine);this.scene=new Scene(engine);const scene=this.scene;this.light=SceneLight.of(scene);
+  this.warningRoad=roadWarnings(this.scene);
   this.strip=buildStrip(this.scene);
   this.winch=winches(this.scene);
   const context=api==='WebGL 2'?canvas.getContext('webgl2'):null;this.frameQueue=context?new WebGLFrameQueue(context):null;
@@ -678,6 +680,7 @@ export class GameRenderer {
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);
     const live=trials.garbage!=='now'?this.liveScratch:new Set<string>();live.clear();
   const present=this.replayFrame?null:this.presenter;
+  this.warningRoad?.(campaign,this.route,state.speedMps,this.origin,!this.replayFrame);
   this.strip?.(this.replayFrame?this.replayFrame.strip:campaign.worldActors?.strip,this.origin);
   this.winch?.(this.replayFrame?undefined:this.worldActors,this.origin);
   /** Which way each ordinary driver signals; a recording does not hold it. */const turns=trials.garbage!=='now'?this.turnsScratch:new Map<string,'none'|'left'|'right'>();
