@@ -10,6 +10,10 @@ import type { WorldRoute } from '../world/route';
 export class RoadSceneSolids {
   private readonly added = new Map<string, { colliders: SceneBody[]; fromM: number; toM: number }>(); private key = ''; private checkedM = Infinity;
   constructor(private readonly physics: PhysicsWorld, private readonly route: WorldRoute) {}
+  prepareRestore(plan:Readonly<RoadScenePlan>|undefined){
+    this.clear();
+    this.key=plan?plan.seed+':'+plan.fromM:'';
+  }
   update(plan: Readonly<RoadScenePlan> | undefined, progressM: number, reachM = 1500): void {
     const key = plan ? `${plan.seed}:${plan.fromM}` : ''; if (key !== this.key) { this.clear(); this.key = key; }
     if (Math.abs(progressM - this.checkedM) < 40) return; this.checkedM = progressM;

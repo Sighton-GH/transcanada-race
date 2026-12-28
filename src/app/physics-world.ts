@@ -237,15 +237,15 @@ export class PhysicsWorld {
     const selected=new Set(bounded(props.map(p=>p[1].at),eye));
     return {at,walls,trees:this.trees.saveFalls(),land:this.land.saveFalls(),props:props.filter(p=>selected.has(p[1].at))};
   }
-  restoreSurroundings(s?:Surroundings){
-    this.mendSurroundings();
+  restoreSurroundings(s?:Surroundings,replay=false){
+    this.mendSurroundings(replay);
     if(!s||!validSurroundings(s))return;
     const data=structuredClone(s);
     for(const h of data.walls)strikeWall({x:h.x,y:h.y,z:h.z},{x:h.nx,y:0,z:h.nz},h.dv,h.material);
     this.trees.restoreFalls(data.trees);this.land.restoreFalls(data.land);
     restoreProps(this,data.props);
   }
-  mendSurroundings(): void { this.moveLoads(true); this.trees.standAgain(); this.land.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
+  mendSurroundings(replay=false): void { if(!replay)this.moveLoads(true); this.trees.standAgain(); this.land.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
     this.skins.set(c,{parts,anchor});
     let points:ArrayLike<number>=s.positions,faces:ArrayLike<number>=s.indices;

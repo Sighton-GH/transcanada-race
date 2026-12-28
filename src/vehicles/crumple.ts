@@ -25,3 +25,8 @@ export function leak(state:VehicleState,dt:number){
  z.coolant=Math.max(0,z.coolant-dt*rate);
  if(z.coolant<.25)state.temperatureC+=dt*(.25-z.coolant)*12;
 }
+export function validCollapse(z?:Collapse){
+ if(z===undefined)return true;
+ return !!z&&[z.left,z.right,z.front,z.rear,z.coolant].every(n=>Number.isFinite(n)&&n>=0&&n<=1)&&
+ (z.airbagS===undefined||Number.isFinite(z.airbagS)&&z.airbagS>=0);
+}

@@ -1,3 +1,4 @@
+import {validCollapse} from '../vehicles/crumple';
 import {validSurroundings} from './surroundings';
 import {validFlats} from "../vehicles/puncture";
 import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
@@ -14,12 +15,15 @@ export interface ReplayVehicleSound {
   rpm: number; load: number; gear: number; slip: number; turbo: number; nitro: boolean;
 }
 export interface ReplayVehiclePresentation {
+  collapse?:import('../vehicles/crumple').Collapse;
+  impactClock?:number;
   cosmetics: VehicleCosmetics; damage: DamageState; service: ServiceState;
   accelerationMps2: number; fuelL: number; batteryKwh: number; nitro: number;
   temperatureC: number; brakeTemperatureC: number;
 }
 /** x/y/z are stable world-frame metre doubles, never renderer-rebased floats. */
 export interface ReplayVehicle {
+  rearOpen?:number;loading?:number;doorAngle?:number;outside?:boolean;
   hitches?:number[];trailerPoses?:number[];
   id: string; carId: string; x: number; y: number; z: number; heading: number;
   speedMps: number; steer: number; wheelAngle: number; damage: number;
@@ -178,6 +182,8 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   for (const vehicle of frame.vehicles) {
     if (!recordObject(vehicle) || !identifier(vehicle.id) || !identifier(vehicle.carId) || ids.has(vehicle.id)) throw new Error('Replay contains invalid or duplicate vehicle identities');
     ids.add(vehicle.id);
+    for(const n of [vehicle.rearOpen,vehicle.loading,vehicle.doorAngle])if(n!==undefined&&!within(n,0,1))throw new Error('Invalid recovery pose');
+    if(vehicle.outside!==undefined&&typeof vehicle.outside!=='boolean')throw new Error('Invalid seated state');
     if(!validTrailerPoses(vehicle.trailerPoses,vehicle.carId)||!validHitches(vehicle.hitches))throw new Error("Invalid replay articulation");
     try { getVehicleDefinition(vehicle.carId); } catch { throw new Error(`Unsupported replay vehicle model "${vehicle.carId}"`); }
     for (const key of ['x', 'y', 'z', 'heading', 'speedMps', 'steer', 'wheelAngle', 'damage'] as const) if (!Number.isFinite(vehicle[key])) throw new Error(`Invalid replay vehicle ${key}`);
@@ -233,6 +239,7 @@ function validateDamage(d: DamageState, vehicle: ReplayVehicle): void {
   if (vehicle.damage !== d.body) throw new Error('Conflicting replay body damage');
 }
 function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehicle): void {
+  if(!p||!validCollapse(p.collapse)||p.impactClock!==undefined&&!Number.isFinite(p.impactClock))throw new Error('Invalid replay crush zones');
   if (!recordObject(p) || !recordObject(p.cosmetics) || !recordObject(p.damage) || !recordObject(p.damage.wheels) || !recordObject(p.service)) throw new Error('Invalid replay vehicle presentation');
   const color = (value: unknown) => typeof value === 'string' && /^#[a-fA-F0-9]{6}$/.test(value);
   if (!color(p.cosmetics.paint) || !color(p.cosmetics.wheelColor) || !Number.isFinite(p.cosmetics.metallic) || p.cosmetics.metallic < 0 || p.cosmetics.metallic > 1 || typeof p.cosmetics.stripe !== 'boolean') throw new Error('Invalid replay cosmetics');
@@ -326,6 +333,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     vehicle.wheelAngle = vehicle.wheels ? lerpAngle(vehicle.wheelAngle, target.wheelAngle, t) : vehicle.wheelAngle + (spun + Math.round((rolled - spun) / (2 * Math.PI)) * 2 * Math.PI) * t;
     if (vehicle.velocity && target.velocity) for (const key of ['x','y','z'] as const) vehicle.velocity[key]=lerp(vehicle.velocity[key],target.velocity[key],t);
     if (vehicle.sound && target.sound) for (const key of ['rpm','load','slip','turbo'] as const) vehicle.sound[key]=lerp(vehicle.sound[key],target.sound[key],t);
+    for(const key of ['rearOpen','loading','doorAngle'] as const)if(vehicle[key]!==undefined&&target[key]!==undefined)vehicle[key]=lerp(vehicle[key]!,target[key]!,t);
     if (vehicle.presentation && target.presentation) {
       for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle.presentation[key] = lerp(vehicle.presentation[key], target.presentation[key], t);
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);
