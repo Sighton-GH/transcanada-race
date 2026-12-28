@@ -248,12 +248,12 @@ float slNoise(vec2 p){vec2 i=floor(p);vec2 f=p-i;vec2 u=f*f*(3.-2.*f);
  return mix(mix(slHash(i),slHash(i+vec2(1.,0.)),u.x),mix(slHash(i+vec2(0.,1.)),slHash(i+vec2(1.,1.)),u.x),u.y);}
 // The display's curve, undone with a cubic that stays within half a percent: the exact power is several times dearer.
 vec3 slToLinear(vec3 c){vec3 k=max(c,vec3(0.));return k*(k*(k*.305306+vec3(.682171))+vec3(.012523));}
-// Share of the sun that comes past the hills (valley-shade.ts) and the drifting clouds. The pattern repeats every 4096 m, as the origin does. Close by there is no cloud shade: a car keeps its shadow.
+// Share of the sun that comes past the hills (valley-shade.ts) and the drifting clouds. The pattern repeats every 4096 m, as the origin does. Close by a cloud takes less than half of what it takes far off: a car keeps its shadow, and one still sees the shade pass over the road.
 float slSunReach(vec3 p){
  float reach=clamp(dot(p,slReach.xyz)+slReach.w,0.,1.);
  if(slEyes.y>0.){
-  // The shade of a cloud is softer close by, where one sees its edge pass over the road, and never gone.
-  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*(.68+.32*smoothstep(30.,410.,length(p-slEyeAt))));
+  vec2 q=(p.xz+slEyes.zw)*.00153398;float a=sin(q.x*3.+1.7*sin(q.y*2.+.4)+.5);float b=sin(q.y*4.+1.5*sin(q.x*3.-.8)-1.1);float c=sin(q.x*8.-q.y*7.+1.4*sin(q.y*5.+q.x*2.));
+  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*(.4+.6*smoothstep(60.,700.,length(p-slEyeAt))));
  }
  return reach;
 }

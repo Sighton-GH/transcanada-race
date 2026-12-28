@@ -38,6 +38,8 @@ const BLADE_PLAIN_M=11;
 const BLADE_SPREAD=[1.1,1.1,.95,.68,.46,.34,.24,.16,.08,0] as const,BLADE_TALL=[.1,.16,.24,.36,.48,.51,.46,.38,.32,.29] as const;
 /** The same for the tufts on cards. */
 const SPREAD=[1.4,1.25,.9,.58,.38,.28,.2,.13,.07,0] as const,TALL=[.14,.21,.31,.46,.61,.7,.66,.58,.5,.42] as const;
+/** Between the tall patches: the share of the grass that stands there all the same, and its height beside theirs. */
+const SHORT_SHARE=.62,SHORT=.55;
 /** The grass of a grass median, which is the same from edge to edge. */
 const MEDIAN_POINT=2;
 /** How much of its colour the grass takes from the land it stands on, at the gravel and out on the slope (land-ground.ts `colourAt`). */
@@ -260,9 +262,9 @@ export class Verge {
    const land=n?[a,b,d,e].map(i=>this.land?.colourAt(p[i]!,p[i+1]!,p[i+2]!)??null):[],[la,lb,ld,le]=land,painted=!!(la&&lb&&ld&&le);
    for(let k=0;k<n;k++){
     const u=rand(),v=rand();if(rand()*most>across(BLADE_SPREAD,lane,next,u))continue;
-    const x=inside(p,a,b,d,e,u,v),y=inside(p,a+1,b+1,d+1,e+1,u,v)-.02,z=inside(p,a+2,b+2,d+2,e+2,u,v),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),tall=across(BLADE_TALL,lane,next,u)*(strip===2?.55:1)*patch*(.65+.7*rand());
-    // Out on the slope it stands in patches with bare ground between.
-    if(patch<.55+.4*(lane-2)/VERGE_COLUMNS*rand()*1.6)continue;
+    const x=inside(p,a,b,d,e,u,v),y=inside(p,a+1,b+1,d+1,e+1,u,v)-.02,z=inside(p,a+2,b+2,d+2,e+2,u,v),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),thin=patch<.55+.4*(lane-2)/VERGE_COLUMNS*rand()*1.6;
+    // Out on the slope it stands tall in patches. Between them it is short and thinner, and not gone: bare ground with tufts on it looked like a lawn with things put on it.
+    if(thin&&rand()>SHORT_SHARE)continue;const tall=across(BLADE_TALL,lane,next,u)*(strip===2?.55:1)*patch*(.65+.7*rand())*(thin?SHORT:1);
     const shade=.5*(.74+.26*rand()+.14*patch);let red=colour[0],green=colour[1],blue=colour[2],straw=colour[3];
     if(painted){
      const like=likeLand(strip===2?0:(c+u)/(VERGE_COLUMNS-1)),wa=(1-u)*(1-v),wb=u*(1-v),wd=(1-u)*v,we=u*v;
@@ -303,8 +305,8 @@ export class Verge {
    for(let k=0;k<n;k++){
     const u=rand(),v=rand();if(rand()*most>across(SPREAD,lane,next,u))continue;
     let pick=rand()*total,tile=0;for(const [i,w] of mix){if((pick-=w)<0){tile=i;break;}}
-    const size=(.85+.55*rand())*(.8+.25*Math.min(4,lane)),tall=across(TALL,lane,next,u)*(strip===2?.55:1)*(tile===TILE.clover?.75:1)*(.7+.55*rand()),x=inside(p,a,b,d,e,u,v),y=inside(p,a+1,b+1,d+1,e+1,u,v),z=inside(p,a+2,b+2,d+2,e+2,u,v),far=strip===2?0:(c+u)/(VERGE_COLUMNS-1);
-    if(patchAt(x,z)<.5+.3*far)continue;
+    const size=(.85+.55*rand())*(.8+.25*Math.min(4,lane)),x=inside(p,a,b,d,e,u,v),y=inside(p,a+1,b+1,d+1,e+1,u,v),z=inside(p,a+2,b+2,d+2,e+2,u,v),far=strip===2?0:(c+u)/(VERGE_COLUMNS-1);let tall=across(TALL,lane,next,u)*(strip===2?.55:1)*(tile===TILE.clover?.75:1)*(.7+.55*rand());
+    if(patchAt(x,z)<.5+.3*far){if(tile>TILE.straw||rand()>SHORT_SHARE)continue;tall*=SHORT;}
     // A weed or a flower is a plant with leaves and stalks all round: three cards through one another, which stay as one walks past. Grass turns its card to the eye.
     const own=rand(),warm=rand(),turn=rand()*Math.PI;for(let card=0;card<(tile>TILE.straw&&solid?PLANT_CARDS:1);card++)out.push(x,y,z,size,tall*size*.95,tile,(own+card*.37)%1,warm,tile>TILE.straw&&solid?2+(turn+card*Math.PI/PLANT_CARDS)%Math.PI:.55,far);
    }
