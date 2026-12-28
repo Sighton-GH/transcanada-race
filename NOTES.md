@@ -32,3 +32,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 3 revisited • hill-forest and limbs. Increase variation of grouped skyline crowns, add fallen wood in c. Inspect steep slopes for suspended branches. No independent fern asset.
 
 4 revisited • grass d in verge. Prepares up to 30 m ahead inside existing eviction margin. Compare fast starts and reversals, watch strip build cost.
+
+5 revisited • shadows d selects contact hardening on High and above in sun-shadows, renderer. Compare noon and dusk penumbra under barriers. Check support and GPU cost.

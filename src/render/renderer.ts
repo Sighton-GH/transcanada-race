@@ -27,7 +27,7 @@ import {HemisphericLight} from '@babylonjs/core/Lights/hemisphericLight';
 import {DirectionalLight} from '@babylonjs/core/Lights/directionalLight';
 import {SpotLight} from '@babylonjs/core/Lights/spotLight';
 import type {ShadowGenerator} from '@babylonjs/core/Lights/Shadows/shadowGenerator';
-import {createSunShadows,shadeOpen,SHADOW_LEVELS} from './look/sun-shadows';
+import {createSunShadows,penumbra,shadeOpen,SHADOW_LEVELS} from './look/sun-shadows';
 import {LAMP_LEVELS,NightLights,headlightNeed,streetNeed,type LitCar} from './look/night-lights';
 import {WindscreenRain} from './look/windscreen-rain';
 import {Tunnels,tunnelLightAt} from './look/tunnels';
@@ -547,6 +547,7 @@ export class GameRenderer {
    const fallen=w.kind==='snow'?Math.min(.92,w.wetness*1.1+w.intensity*1.3):0;forest.setUp(up);this.world.snow.setHeight(snowLineM(look,p.lon,p.lat),pos,p.height+17,up);this.world.snow.setFallen(fallen);this.whiteness=Math.max(fallen,snowCover(look,p.height+17,p.lon,.5,0,p.lat));forest.setSnowfall(fallen);forest.verge.snowDepth=this.whiteness;
    forest.update(eye,this.origin,pos,this.mode==='chase'||this.mode==='watch'||this.mode==='menu',campaign.elapsedS,Math.min(1,.3+w.intensity*(w.kind==='clear'?.2:.6)),this.sunward);}}
   // A low sun grazes the ground, where a shadow map's own steps would show as dots.
+  if(this.shadow&&pack.shadows==='d'&&this.shadow.useContactHardeningShadow)this.shadow.contactHardeningLightSizeUVRatio=penumbra(this.lightHeight);
   if(this.shadow)this.shadow.normalBias=.02+.09*Math.max(0,1-Math.max(0,this.lightHeight)/.7);
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);
     const live=new Set<string>();

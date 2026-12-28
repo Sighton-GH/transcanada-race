@@ -28,6 +28,10 @@ export function createSunShadows(light:DirectionalLight,look:number,texels:numbe
  const g=new CascadedShadowGenerator(Math.min(level.texels,Math.max(1024,texels)),light);
  g.numCascades=level.slices;g.lambda=.86;g.shadowMaxZ=level.reachM;g.stabilizeCascades=true;g.cascadeBlendPercentage=pack.shadows!=='now'?.18:look>=3?.08:0;g.depthClamp=true;
  g.usePercentageCloserFiltering=true;g.filteringQuality=level.quality;g.bias=.0016;g.normalBias=.018;g.darkness=0;g.frustumEdgeFalloff=1;
+ if(pack.shadows==='d'&&look>=3){
+  g.useContactHardeningShadow=true;
+  g.contactHardeningLightSizeUVRatio=penumbra(light.direction.y);
+ }
  g.freezeShadowCastersBoundingInfo=true;
  drawSliceBySlice(g);
  return g;
@@ -77,4 +81,9 @@ export class SceneryCasters {
    else if(!near&&this.casting.has(mesh)){g.removeShadowCaster(mesh,false);this.casting.delete(mesh);}
   }
  }
+}
+
+export function penumbra(vertical:number){
+ const low=1-Math.min(1,Math.abs(vertical))
+ return .009+.029*low*low
 }
