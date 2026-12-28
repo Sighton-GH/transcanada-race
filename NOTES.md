@@ -72,3 +72,7 @@ Canyon d/rock c: support planes and up to two loose stones per ledge paid from e
 
 18 Rock c and canyon d. Crown-supported chips and curvature error share existing budgets. Fixed forest clearance predicate reported by TypeScript. Check support normals.  
 NOTES.md,src/trials/pack-7.ts,src/world/close-ground.ts,src/world/rock-pieces.ts,src/world/rock-rings.ts,tests/pack7-stone.test.ts
+Parking c: up to 4 rest-stop rigs per piece, ~900 triangles and .15 MB. Per-model batches reuse traffic design lines.
+
+19 Parking c. Per-model batches, solid and vertex ranges, rest rigs and reversible motion adapter. Pack 5 must bind dynamics and GPU updates. Check truck and boat axle fit.  
+NOTES.md,src/trials/pack-7.ts,src/world/land-stops.ts,src/world/land-things.ts,src/world/parked-body.ts,tests/pack7-parking.test.ts

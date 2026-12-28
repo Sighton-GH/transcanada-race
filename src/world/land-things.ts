@@ -1,5 +1,5 @@
 import {linkPavementAt} from './road-links';
-import {parkVehicle} from './parking-shapes';
+import {parkVehicle,parkedModel} from './parking-shapes';
 import {pack7} from '../trials/pack-7';
 import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
@@ -47,7 +47,11 @@ export const FADES = { none: 0, pole: 1, tall: 2 } as const;
 
 /** One part of a tile, ready for the graphics card. */
 type WallRecord={start:number;material:import('./roadside-damage').Surface};
+/** Coordinates in the part, solids in LandThings.solids (eight floats per box).
+ * Box ids remain stable when the installer moves the section to the race frame. */
+export interface ParkedRange {model:string;firstSolid:number;solidCount:number;start:number;end:number}
 export interface LandThingPart {
+  readonly parked?:ParkedRange[];
   readonly walls?:WallRecord[];
   readonly posts?:PostRange[];
   /** Wires that go with the poles that hold them. */
@@ -85,7 +89,7 @@ export interface LandThings {
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
 /** `indices` is the list that faces go into now: `firm` or `loose`. */
-interface Growing { walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
+interface Growing { parked?:ParkedRange[]; walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
 const growing = (): Growing => { const loose: number[] = []; return { positions: [], normals: [], colours: [], coords: [], firm: [], loose, indices: loose }; };
 
 type Corner3 = readonly [number, number, number];
@@ -107,6 +111,15 @@ export class ThingBuilder {
     for (const part of [this.at, this.fine]) part.indices = firm ? part.firm : part.loose;
   }
   private readonly solids: number[] = [];
+  parked(model:string){
+    this.at=this.part('s-car-'+model,0,0,Infinity);
+    const part=this.at,start=part.positions.length,firstSolid=this.solids.length/8;
+    part.indices=part.firm;
+    return ()=>{
+      const solidCount=this.solids.length/8-firstSolid;
+      if(solidCount&&part.positions.length>start)(part.parked??=[]).push({model,firstSolid,solidCount,start,end:part.positions.length});
+    };
+  }
   /** What a car runs into: a post of a radius (`halfLong` 0) or a box along `angle`, from `down` under the ground to `up` above it. */
   solid(x: number, y: number, z: number, halfLong: number, halfWide: number, up: number, down = 1, angle = 0): void { this.solids.push(x, y, z, halfLong, halfWide, up, down, angle); }
   get standing(): Float32Array { return Float32Array.from(this.solids); }
@@ -190,7 +203,7 @@ export class ThingBuilder {
     return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp,board});};
   }
   finish(): LandThingPart[] {
-    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, walls:p.walls, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
+    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, parked:p.parked, walls:p.walls, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
   }
 }
 
@@ -438,7 +451,9 @@ function parkAndStack({ use, bounds, beyondVerge, taken, clearing, anchor }: Thi
       if([-2.4,2.4].some(u=>[-1,1].some(v=>use.at(x+u,z+v)!==LAND.parking||taken(x+u,z+v)||Math.abs((ground(x+u,z+v)??Infinity)-y)>.23)))continue;
       if(cars<42){
         out.begin(X,Z,true,true);
-        parkVehicle(out,X,y,Z,angle+(hash(a,b,96)<.36?Math.PI:0),paint,hash(a,b,98),hash(a,b,99),pack7.parking==='b'&&away<60);
+        const finish=out.parked(parkedModel(hash(a,b,98)).id);
+        parkVehicle(out,X,y,Z,angle+(hash(a,b,96)<.36?Math.PI:0),paint,hash(a,b,98),hash(a,b,99),pack7.parking!=='a'&&away<60);
+        finish();
         cars++;continue;
       }
     }
