@@ -18,3 +18,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 8 Partial • night a/b in night-lights, stand-shade, scene-light and surface-look. Compare urban night pools on Auto. Grid prioritizes coverage within live cap. B bakes road/ground only. Check PBR emission, tile overlaps, automatic beam tilt. No deer eyes.
 
 9 Partial • water a in water. Compare Fraser shallows and mountain lake winter. Uses existing packed current and shore distance, falls back to inferred depth. No separate bed-depth channel found. Check distant aliasing.
+
+10 Partial • mirrors a/b, prepare a, textures a/b. cockpit-mirrors, renderer, idle-materials, land-ground and ui/interface. Compare cockpit pass count and Auto late programs near town. Shared view loses side angles. Idle preparation only covers resident variants. Shared land arrays use 22/30 slots and existing oldest-first eviction. Check near coverage before adopting. Progress displays reported fractions only.

@@ -1,3 +1,4 @@
+import {trials as pack} from '../trials/pack-6';
 import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
 import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
@@ -131,6 +132,11 @@ export class GameUI {
  private menuRoot():HTMLElement|null{return this.modal?this.overlay:!this.menu.hidden?this.menu:!this.app.querySelector<HTMLElement>('#photo-tools')!.hidden?this.app.querySelector<HTMLElement>('#photo-tools'):null;}
  /** `progress` 0 to 1 fills the bar; without it the bar only shows that work goes on. */
  loading(text:string,progress?:number){
+  if(pack.prepare==='a'){
+   if(progress!==undefined&&Number.isFinite(progress)){
+    progress=Math.min(1,Math.max(0,progress));text+=' · '+Math.floor(progress*100)+'%'
+   }else progress=undefined
+  }
   this.app.querySelector('#loading')!.removeAttribute('hidden');this.app.querySelector('#loading-text')!.textContent=text;
   const line=this.app.querySelector<HTMLElement>('#loading-line')!;line.classList.toggle('measured',progress!==undefined);
   if(progress===undefined)line.removeAttribute('aria-valuenow');else{line.setAttribute('aria-valuenow',String(Math.round(progress*100)));line.querySelector<HTMLElement>('i')!.style.transform=`scaleX(${progress})`;}

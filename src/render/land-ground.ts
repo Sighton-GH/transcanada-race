@@ -232,7 +232,8 @@ export class LandGround {
   private readonly squares = new Map<string, Square>();
   private readonly stale = new Set<string>();
   private season: LandSeason = 'summer';
-  private readonly free = Array.from({ length: SLOTS }, (_, slot) => SLOTS - 1 - slot);
+  private readonly free:number[];
+  private readonly slots:number;
   private readonly table = new Uint8Array(TABLE * TABLE * SECTIONS * 4);
   private readonly maps: { colour: RawTexture2DArray; detail: RawTexture2DArray; table: RawTexture };
   private readonly painted: { square: Square; levels: NonNullable<PaintedSquare['levels']> }[] = [];
@@ -246,8 +247,10 @@ export class LandGround {
   private readonly highways = new Map<number, Float32Array>();
   /** `highway` gives the middle of the road of a section, x and z in its own plan, some 20 m apart: lots keep off its verges. */
   constructor(private readonly scene: Scene, private readonly px: keyof typeof MAP_PX, private readonly start: () => LandPainter = startPainter, private readonly highway: (section: number) => ArrayLike<number> = () => []) {
+    this.slots=pack.textures==='b'?(px==='small'?22:30):SLOTS;
+    this.free=Array.from({length:this.slots},(_,i)=>this.slots-1-i);
     const { colour, detail } = MAP_PX[px], array = (name: string, size: number) => {
-      const made = new RawTexture2DArray(null as unknown as ArrayBufferView, size, size, SLOTS, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
+      const made = new RawTexture2DArray(null as unknown as ArrayBufferView, size, size, this.slots, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
       made.name = name; made.wrapU = made.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE; made.anisotropicFilteringLevel = 8; return made;
     };
     const table = RawTexture.CreateRGBATexture(this.table, TABLE, TABLE * SECTIONS, scene, false, false, Constants.TEXTURE_NEAREST_SAMPLINGMODE);
@@ -315,7 +318,7 @@ export class LandGround {
         square.wanted = this.turn; wanted.push({ square, distance: (pack.textures==='a'?aheadCost(distance,(i+.5)*side-x,(j+.5)*side-z,vx,vz):distance) + (size > 1 ? 400 : 0) });
       }
     }
-    wanted.sort((a, b) => a.distance - b.distance); wanted.length = Math.min(wanted.length, SLOTS);
+    wanted.sort((a, b) => a.distance - b.distance); wanted.length = Math.min(wanted.length, this.slots);
     const keep = new Set(wanted.map(w => w.square.key));
     // Blank replies return their slot immediately. A drive through unmapped
     // areas may never need makeRoom, so reclaim their keys when we move.
