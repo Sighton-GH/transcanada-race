@@ -1,6 +1,5 @@
 import {trials as pack3} from '../trials/pack-3';
 import {trials as pack2} from '../trials/pack-2';
-import {trials} from '../trials/pack-1'
 import {events} from '../diagnostics/events';
 /**
  * Prepares road tiles in a Web Worker: download, checks, decoding, earthworks, buildings, signs, trees and the
@@ -27,7 +26,7 @@ export interface PlannedPaint { interval: readonly [number, number]; lines: read
 
 export type WorkshopRequest =
   | { type: 'open'; lengthM: number; pack2?: typeof pack2; pack3?:typeof pack3 }
-  | { type: 'read' | 'prepare'; id: number; tileId: string; trees?:boolean; light?: 'a'|'b'|'c'; paint?: PlannedPaint }
+  | { type: 'read' | 'prepare'; id: number; tileId: string; paint?: PlannedPaint }
   /** A tile the page prepared itself: the worker makes it too, for the ground of the tiles beside it. No answer. */
   | { type: 'stand'; id: number; tileId: string }
   /** Stop caring about a request: a tile it prepared, or is preparing, is let go. */
@@ -133,7 +132,7 @@ export class TileWorkshop {
           reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
         } else resolve(reply);
       } });
-      this.port.postMessage({ type, id, tileId, ...(type==='prepare'&&trials.shadows==='a'?{trees:true}:{}), ...(type==='prepare'&&trials.light!=='now'?{light:trials.light}:{}), ...(paint ? { paint } : {}) });
+      this.port.postMessage({ type, id, tileId, ...(paint ? { paint } : {}) });
     });
   }
   private fail(message: string): void {

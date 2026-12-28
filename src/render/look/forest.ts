@@ -1,4 +1,3 @@
-import {casterCoverage} from '../canopy'
 import {treeBounds,withinReach,type TreeBounds} from './tree-bounds';
 /**
  * Every tree of the world: the planted ones (chosen by the tree budget) and the drawn-only forest behind them.
@@ -93,6 +92,11 @@ export class GroundMix {
 export function dressPlanted(tree:{readonly x:number;readonly y:number;readonly z:number;readonly heightM:number;readonly widthScale:number;readonly species:TreeSpecies},own:number,mix:GroundMix):ForestTree{
  const aboveSeaM=tree.y+mix.ground.seaOffsetM,species=drawnSpecies(tree.species,mix.at(aboveSeaM),fraction(own*13.7),fraction(own*29.3));
  return {source:tree,x:tree.x,y:tree.y,z:tree.z,heightM:tree.heightM,model:modelIndex(formOf(species,tree.heightM,fraction(own*61.1))),species,own,widthScale:tree.widthScale,aboveSeaM,crowd:0,lon:mix.ground.lon,lat:mix.ground.lat};
+}
+/** How wide a tree's shade stands, by its distance: whole up to three quarters of its reach, nothing at the end. */
+export function casterCoverage(distance:number,reach:number){
+ const t=Math.max(0,Math.min(1,(1-distance/reach)*4))
+ return t*t*(3-2*t)
 }
 export function fillTree(list:Float32Array,i:number,ground:ForestGround):ForestTree{
  const at=i*FILL_STRIDE,code=list[at+4]!,index=Math.floor(code),own=code-index,species=FOREST_SPECIES[index]!,heightM=list[at+3]!,y=list[at+1]!,shrub=habitOf(species)==='shrub';

@@ -7,15 +7,6 @@ it('overwrites both fall factors in caller storage',()=>{
 })
 
 
-import {SkyGrid} from '../src/render/openness'
-it('borrows adjacent roof cells only during the current bake',()=>{
- const left=new SkyGrid(),right=new SkyGrid()
- right.include([9,10,0],{x:0,y:0,z:0})
- left.join(right)
- expect(left.smoothBlockage(7,0,4)).toBeGreaterThan(0)
- left.detach()
- expect(left.smoothBlockage(7,0,4)).toBe(0)
-})
 
 import {guardFacade} from '../src/render/facades'
 it('normalizes truncated normals without changing the spare component',()=>{
@@ -23,4 +14,3 @@ it('normalizes truncated normals without changing the spare component',()=>{
  guardFacade(n,new Uint8Array(4))
  expect(Array.from(n)).toEqual([76,102,0,11])
 })
-

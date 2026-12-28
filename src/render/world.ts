@@ -1,11 +1,8 @@
 import {damageFacade} from "./car-wall-contact";
-import {trials} from '../trials/pack-1'
 import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
-import {bakeSky} from './openness'
-import {canopyOf,shadeUnderTrees} from './canopy'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Vector3,Matrix,Quaternion} from '@babylonjs/core/Maths/math.vector';
@@ -189,8 +186,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    let released=false;
    reclaim?.push(()=>{if(released)return;released=true;unbindScannedMesh(mesh);mesh.dispose(false,false);});
    try{
-    data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;const lit=trials.light!=='now'&&name.startsWith('streamed-terrain-hill')&&!chunk.colors.length
-    data.colors=lit?bakeSky(chunk,trials.light==='b'):chunk.colors;
+    data.positions=chunk.positions;data.indices=chunk.indices;data.normals=chunk.normals;data.uvs=chunk.uvs;data.colors=chunk.colors;
     if(chunk.sourceVertices)signSources.set(mesh,chunk.sourceVertices);
     data.applyToMesh(mesh);if(chunk.land){
      // The CPU lookup retains integer section numbers. A quarter step on the GPU
@@ -198,7 +194,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      const coords=beds.has(chunk.land)?chunk.land.slice():chunk.land;
      if(coords!==chunk.land)for(let i=2;i<coords.length;i+=3)coords[i]!+=.25;
      mesh.setVerticesData(LAND_ATTRIBUTE,coords,false,3);
-    }mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land&&!beds.has(chunk.land))waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land,beds.has(chunk.land));mesh.receiveShadows=true;mesh.useVertexColors=lit||!!chunk.skyBaked;return mesh;
+    }mesh.parent=root;{const own=surface&&chunk.key.startsWith(THIN_PARTITION)?thinSteel:surface;if(own)bindScannedMesh(mesh,own);else mesh.material=material;}if(chunk.land&&!beds.has(chunk.land))waterLevels?.add(mesh,chunk.land,chunk.positions);if(chunk.land&&land&&surface)land.corners.add(mesh,chunk.land,beds.has(chunk.land));mesh.receiveShadows=true;mesh.useVertexColors=false;return mesh;
    }catch(error){
     if(!reclaim){unbindScannedMesh(mesh);mesh.dispose(false,false);}
     throw error;
@@ -450,10 +446,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      const hill=key===HILL||key===HILL_WIDE?hillside.material:null,cover=hill?undefined:key===COAST_GROUND?groundSurface:canyonGround[key];
      if(!hill&&!cover)throw new Error(`Unknown ground cover: ${key}`);
      const parts=onLandMap(surface,anchor,surface.prepared?.cover?.[key]??partitionStreamedSurface(kind,surface.positions,indices,uvs,[],normals))
-     // The first tiles are built on the page, without the worker that shades the others.
-     const shade=hill&&!surface.prepared?.cover&&trials.shadows==='a'?canopyOf(surface):null;
      for(const part of parts){
-      if(shade&&anchor)shadeUnderTrees(part,shade,anchor)
       const made=installPartitions(`streamed-terrain-${key}-${id}`,[part],hill??cover!.material,cover,reclaim)
      if(hill)for(const mesh of made){hills.push(mesh);if(key===HILL_WIDE){wideHills.add(mesh);mesh.setEnabled(!farLand);reclaim.push(()=>{wideHills.delete(mesh);});}}
       installed.push(...made)
@@ -548,7 +541,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    if(kind==='building'&&surface.facades?.length)reclaim.push(lights.addBuildings(id,surface.facades,anchor??{x:0,y:0,z:0}));
    if(CASTING_KINDS.has(kind))for(const mesh of installed)if(!facadeDetails.has(mesh)){casters.add(mesh,kind==='barrier'||kind==='structure'?2:3);reclaim.push(()=>casters.remove(mesh));}
    for(const mesh of installed){
-    // Partition installation already selected the baked vertex colours.
+    mesh.useVertexColors=false;
     if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
     const ranged=kind==='building'?null:rangedKind(kind);if(ranged){ranges.add(mesh,ranged);reclaim.push(()=>ranges.delete(mesh));}
    }

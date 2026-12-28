@@ -115,7 +115,7 @@ num lit=mix((.58+.65*crown.z)*(.72+.43*clump.z),.81+.24*stand.x,smoothstep(650.,
 num under=1.-smoothstep(120.,190.,min(beside,away*1.4));tri litter=mix(vec3(.066,.066,.034),vec3(.046,.066,.028),smoothstep(.35,.65,clump.y*.5+fine.y*.5))*(.5+.8*fine.x);
 tri grass=mix(u_landGrass.xyz,u_landDryGrass.xyz,clime.x*(1.-smoothstep(900.,1500.,sea)));
 num high=smoothstep(treeLine-250.,treeLine+150.,sea);
-num growth=.62+.34*clump.x+.22*crown.y+.24*fine.x;Tri turf=mix(grass,u_landAlpine.xyz,high)*growth;hillGrain=.35+.64*growth;
+num growth=.62+.34*clump.x+.22*crown.y+.24*fine.x;tri turf=mix(grass,u_landAlpine.xyz,high)*growth;hillGrain=.35+.64*growth;
 turfTown
 tri sheer=abs(facing);num side=sheer.x/max(sheer.x+sheer.z,.001);num bedLift=sea+(broad.y-.5)*52.+(stand.y-.5)*7.;
 quad beds=mix(tex(vec2(at.x,bedLift)/512.),tex(vec2(at.y,bedLift+90.)/512.),side);quad grit=mix(tex(vec2(at.x,sea)/128.),tex(vec2(at.y,sea)/128.),side);
@@ -188,8 +188,7 @@ class LandPlugin extends MaterialPluginBase {
    // The standard material lights display values.
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(hillColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(hillColour,vec3(0.)),vec3(1./2.2)),1.);\n`,
    // Decided here, after the painted land (land-ground.ts) has had its say.
-   // So is the shade that the tile brings along in its corners, under trees and between slopes: the land's own colours were laid over it.
-   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nif(landKeep<.5){discard;}\n#ifdef VERTEXCOLOR\nbaseColor=${wgsl?'vec4f(baseColor.rgb*fragmentInputs.vColor.rgb,baseColor.a)':'vec4(baseColor.rgb*vColor.rgb,baseColor.a)'};\n#endif\n${code(RELIEF)}`,
+   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nif(landKeep<.5){discard;}\n${code(RELIEF)}`,
   };
  }
 }

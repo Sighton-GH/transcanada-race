@@ -7,7 +7,6 @@ import {slotUvRect} from '../src/render/road-sign-atlas'
 import {guardFacade,recoverFacadeNormals} from '../src/render/facades'
 import {smooth} from '../src/render/look/cloud-noise'
 import {surfacePieces} from '../src/app/surface-pieces'
-import {Canopy} from '../src/render/canopy'
 import type {SurfaceMesh} from '../src/render/world'
 
 const noise=Float32Array.from({length:64*64},(_,i)=>Math.sin(i))
@@ -59,10 +58,8 @@ it('G02 G03 inspects render inputs across the joined race',async()=>{
     walls++
    }
    if(kind==='terrain'){
-    const canopy=new Canopy(mesh.trees??[])
     for(const tree of mesh.trees??[]){
-     const light=canopy.visibility(tree.x,tree.z)
-     if(!(light>0&&light<1))throw new Error('Missing canopy at '+key)
+     if(!Number.isFinite(tree.x+tree.y+tree.z)||!(tree.heightM>0))throw new Error('Invalid tree at '+key)
      trees++
     }
     let count=0
