@@ -1,3 +1,5 @@
+import {clipSurvey} from './join-clip';
+import type {JoinField} from './join-field';
 import {pack7} from '../trials/pack-7';
 /**
  * The ground of one streamed tile: a single closed surface that runs under every road, ramp,
@@ -71,7 +73,7 @@ export interface CorridorGroundInput extends Omit<CorridorRowInput, 'shoulder'> 
   /** Final height of another section's ground beyond the join (section frame), where that is already there. */
   across?: { before?: (x: number, z: number) => number | undefined; after?: (x: number, z: number) => number | undefined };
   /** Pavement of the section beyond a join, in this section's frame: the ground keeps under it too. */
-  fields?: Array<(x:number,z:number,y:number)=>number>;
+  fields?: JoinField[];
   roadsAcross?: ReadonlyArray<readonly EdgePair[]>;
   /** The section goes on under another package before / after this tile: overlap it a little. */
   joins?: { before?: boolean; after?: boolean };
@@ -389,7 +391,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     const k = nodeKey(i, j, s), known = owners.get(k); if (known !== undefined) return known;
     const half = s * UNIT_M / 2, x = i * UNIT_M + half, z = j * UNIT_M + half; road.find(x, z);
     let owner: 0 | 1 | 2 = 0;
-    const c = road.chainage, over = pack7.land==="c"?0:half * 2 + 8;
+    const c = road.chainage, over = pack7.land==="d"?half*2+36:half*2+8;
     if (road.distance <= reach) {
       // An overpass and its approaches belong to the tile that builds them.
       const plan = plans.find(p => { const w = (x - p.ox) * p.vx + (z - p.oz) * p.vz, r = (x - p.ox) * p.ux + (z - p.oz) * p.uz - w * p.cos / p.sin; return Math.abs(w) < p.half + 12 && r > p.r0 - 150 && r < p.r1 + 150; });
@@ -545,7 +547,7 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // Past the join the ground sinks under the other section's, whichever is made first.
   for (const [joined, edge, sign] of [[joins.before, start, 1], [joins.after, end, -1]] as const) if (joined) for (let v = 0; v < count; v++) {
     const past = (edge - road.find(vi[v]! * UNIT_M, vj[v]! * UNIT_M).chainage) * sign;
-    if (past > 0 && past < 200) positions[v * 3 + 1]! -= .05 + past * .12 + (road.distance < 40 ? .4 * smooth(past / 8) : 0);
+    if (past > 0 && past < 200 && !(pack7.land==="d"&&road.distance>=36&&road.distance<820)) positions[v * 3 + 1]! -= .05 + past * .12 + (road.distance < 40 ? .4 * smooth(past / 8) : 0);
   }
   for (let v = 0; v < count; v++) if (!touchesOwn[v]) positions[v * 3 + 1]! -= SHARED_DROP_M;
   const border = new Map<number, number>();
@@ -561,7 +563,8 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
     // Split along the diagonal that bends less.
     if (Math.abs(y(a) - y(d)) <= Math.abs(y(b) - y(e))) indices.push(a, b, d, a, d, e); else indices.push(a, b, e, b, d, e);
   });
-  const cut = boxes.length ? cutBoxes(positions, indices, boxes, anchor) : { positions, indices: Uint32Array.from(indices) };
+  let cut = boxes.length ? cutBoxes(positions, indices, boxes, anchor) : { positions, indices: Uint32Array.from(indices) };
+  if(pack7.land==="d")for(const field of input.fields??[])cut=clipSurvey(cut,anchor,field);
   return { ...cut, border, heights: own, approaches, stats };
 }
 

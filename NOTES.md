@@ -52,3 +52,7 @@ Carryover a/b no additional faces. Fit irrigation to full circle, stitch catch f
 
 13 Partial carry a/b. Revisited field exclusion, flume probes, catch nets and diagonal lot grades. Check tile boundaries, missing survey points and conflicting lot pins.  
 NOTES.md,src/world/lot-grade.ts,tests/pack7-carry.test.ts
+Land d clips within the shared 820 m corridor. Up to 2000 split faces, .25 MB. Offline lattice quantized to decimetres.
+
+14 Land follow-up a/d. Offline grid step, bend compensation, 8 m common transect. Check transitions at 36 and 820 m, missing data, loops and channel cuts.  
+NOTES.md,src/world/corridor-ground.ts,src/world/join-clip.ts,tests/pack7-land.test.ts
