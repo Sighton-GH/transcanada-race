@@ -119,6 +119,13 @@ const across=(list:readonly number[],from:number,to:number,u:number)=>list[from]
 /** How well the grass grows here, .4 to 1.1: tall and thick in one place, thin in another, over some twenty metres. */
 const patchAt=(x:number,z:number)=>.75+.35*Math.sin(x*.21+z*.13)*Math.sin(z*.17-x*.09);
 const hash=(a:number,b:number,c:number)=>{let h=Math.imul(a|0,374761393)^Math.imul(b|0,668265263)^Math.imul(c|0,1274126177);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0);};
+/** The next number, 0 to 1, of a row that starts from what is in `state`. The state is kept in an array: a whole number this large in a variable is a new object each time, and grass grows all the way along a drive. */
+function roll(state:Uint32Array):number{
+ let h=state[0]=Math.imul(state[0]!,1664525)+1013904223;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;
+}
+const SEED=new Uint32Array(1),rand=()=>roll(SEED);
+/** A coordinate of a point inside the four corners a, b, d and e of a piece of verge. */
+const inside=(p:Float32Array,a:number,b:number,d:number,e:number,u:number,v:number)=>(p[a]!*(1-u)+p[b]!*u)*(1-v)+(p[d]!*(1-u)+p[e]!*u)*v;
 export class Verge {
  readonly banks:Snowbanks;
  snowDepth=0;
@@ -242,16 +249,16 @@ export class Verge {
  private growBlades(t:Strips,strip:number,first:number):Mesh|null{
   const {points:p,rows}=t,level=BLADE_LEVELS[this.detail]!,colour=bladeColour(t.straw,this.look),clumps=this.bladeOrder;
   clumps.length=0;
-  let seed=hash(first,strip+7,Math.round(p[((strip*rows+first)*VERGE_COLUMNS)*3]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
+  SEED[0]=hash(first,strip+7,Math.round(p[((strip*rows+first)*VERGE_COLUMNS)*3]||1));
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let r=first;r<Math.min(rows-1,first+BLADE_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
-   const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if([a,b,d,e].some(i=>Number.isNaN(p[i]!)))continue;
+   const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if(Number.isNaN(p[a]!+p[b]!+p[d]!+p[e]!))continue;
    const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(BLADE_SPREAD[lane]!,BLADE_SPREAD[next]!),want=area*level.perM2*most,n=Math.floor(want)+(rand()<want%1?1:0);
    // The land's colour at the four corners: between them it changes evenly, so no clump looks it up for itself.
    const land=n?[a,b,d,e].map(i=>this.land?.colourAt(p[i]!,p[i+1]!,p[i+2]!)??null):[],[la,lb,ld,le]=land,painted=!!(la&&lb&&ld&&le);
    for(let k=0;k<n;k++){
     const u=rand(),v=rand();if(rand()*most>across(BLADE_SPREAD,lane,next,u))continue;
-    const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v,x=at(0),y=at(1)-.02,z=at(2),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),tall=across(BLADE_TALL,lane,next,u)*(strip===2?.55:1)*patch*(.65+.7*rand());
+    const x=inside(p,a,b,d,e,u,v),y=inside(p,a+1,b+1,d+1,e+1,u,v)-.02,z=inside(p,a+2,b+2,d+2,e+2,u,v),own=rand(),turn=rand()*6.2832,wide=(.85+.5*rand())*(1+.12*Math.min(4,lane)),patch=patchAt(x,z),tall=across(BLADE_TALL,lane,next,u)*(strip===2?.55:1)*patch*(.65+.7*rand());
     // Out on the slope it stands in patches with bare ground between.
     if(patch<.55+.4*(lane-2)/VERGE_COLUMNS*rand()*1.6)continue;
     const shade=.5*(.74+.26*rand()+.14*patch);let red=colour[0],green=colour[1],blue=colour[2],straw=colour[3];
@@ -287,15 +294,14 @@ export class Verge {
   const chunks=t.centres.length/2/VERGE_STRIPS,strip=Math.floor(index/chunks),first=(index%chunks)*CHUNK_ROWS,{points:p,rows}=t,level=VERGE_LEVELS[this.detail]!,patch=hash(index,strip+11,Math.round(p[0]||1))/4294967296;
   const bloom=strip===2?0:vergeBloom(t.ground.lon,t.straw,this.look,patch);
   const mix=vergeMix(t.straw,this.look,bloom),total=mix.reduce((a,m)=>a+m[1],0),spring=this.look==='spring',fall=this.look==='autumn';
-  const out:number[]=[],solid=!distant&&this.detail>=PLANTS_FROM_DETAIL,own=bladeColour(t.straw,this.look),STRIDE=10;let seed=hash(index,strip+(distant?101:0),Math.round(p[0]||1));const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;let h=seed;h=Math.imul(h^(h>>>15),2246822519);return ((h^(h>>>13))>>>0)/4294967296;};
+  const out:number[]=[],solid=!distant&&this.detail>=PLANTS_FROM_DETAIL,own=bladeColour(t.straw,this.look),STRIDE=10;SEED[0]=hash(index,strip+(distant?101:0),Math.round(p[0]||1));
   for(let r=first;r<Math.min(rows-1,first+CHUNK_ROWS);r++)for(let c=0;c<VERGE_COLUMNS-1;c++){
-   const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if([a,b,d,e].some(i=>Number.isNaN(p[i]!)))continue;
+   const a=((strip*rows+r)*VERGE_COLUMNS+c)*3,b=a+3,d=a+VERGE_COLUMNS*3,e=d+3;if(Number.isNaN(p[a]!+p[b]!+p[d]!+p[e]!))continue;
    const area=Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!)*Math.hypot(p[d]!-p[a]!,p[d+2]!-p[a+2]!),lane=strip===2?MEDIAN_POINT:c,next=strip===2?MEDIAN_POINT:c+1,most=Math.max(SPREAD[lane]!,SPREAD[next]!),want=area*(distant?.055:level.perM2)*most,n=Math.floor(want)+(rand()<want%1?1:0);
    for(let k=0;k<n;k++){
     const u=rand(),v=rand();if(rand()*most>across(SPREAD,lane,next,u))continue;
-    const at=(o:number)=>(p[a+o]!*(1-u)+p[b+o]!*u)*(1-v)+(p[d+o]!*(1-u)+p[e+o]!*u)*v;
     let pick=rand()*total,tile=0;for(const [i,w] of mix){if((pick-=w)<0){tile=i;break;}}
-    const size=(.85+.55*rand())*(.8+.25*Math.min(4,lane)),tall=across(TALL,lane,next,u)*(strip===2?.55:1)*(tile===TILE.clover?.75:1)*(.7+.55*rand()),x=at(0),y=at(1),z=at(2),far=strip===2?0:(c+u)/(VERGE_COLUMNS-1);
+    const size=(.85+.55*rand())*(.8+.25*Math.min(4,lane)),tall=across(TALL,lane,next,u)*(strip===2?.55:1)*(tile===TILE.clover?.75:1)*(.7+.55*rand()),x=inside(p,a,b,d,e,u,v),y=inside(p,a+1,b+1,d+1,e+1,u,v),z=inside(p,a+2,b+2,d+2,e+2,u,v),far=strip===2?0:(c+u)/(VERGE_COLUMNS-1);
     if(patchAt(x,z)<.5+.3*far)continue;
     // A weed or a flower is a plant with leaves and stalks all round: three cards through one another, which stay as one walks past. Grass turns its card to the eye.
     const own=rand(),warm=rand(),turn=rand()*Math.PI;for(let card=0;card<(tile>TILE.straw&&solid?PLANT_CARDS:1);card++)out.push(x,y,z,size,tall*size*.95,tile,(own+card*.37)%1,warm,tile>TILE.straw&&solid?2+(turn+card*Math.PI/PLANT_CARDS)%Math.PI:.55,far);
