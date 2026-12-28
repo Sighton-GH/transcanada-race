@@ -17,10 +17,11 @@ there are no money fines, offences bring the police instead.
 
 ## Crashes, crews and traffic, 28 December 2026 (G06, G08, G11, G17)
 
-- **Dense traffic is still too heavy**: 3.7 to 5.4 ms a step with 60 cars on a slow cloud machine; the goal is 1.5 ms.
+- **Dense traffic is still too heavy**: 2.5 to 3.6 ms a step with 60 cars on a cloud machine (2.9 to 4.0 before, side by side); the goal is 1.5 ms.
 - Two cars that hit each other still push within one step; only a car against something solid crumples over several.
 - A slow driver who keeps weaving needs almost two minutes to be caught at 60 km/h.
-- A wreck half in a lane holds drivers up: at worst 68 s in the runs measured, while the medics work in the road.
+- A wreck half in a lane holds drivers up: at worst 68 s in the runs measured, while the medics work in the road. In one run of eight, with a long truck
+  pulled over between the crews, the tow truck had not reached the wreck after four minutes.
 - To check by hand: the pull of a bent wheel, how hard a crash feels, the crews and the stretcher up close, the tilting bed,
   the siren and radio, and a roadblock with rivals around you.
 
