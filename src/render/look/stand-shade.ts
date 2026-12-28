@@ -1,21 +1,24 @@
 import {RawTexture} from '@babylonjs/core/Materials/Textures/rawTexture'
 import {Constants} from '@babylonjs/core/Engines/constants'
 import type {Scene} from '@babylonjs/core/scene'
+export const poolIntensity=(dx:number,dz:number)=>Math.round(255*Math.exp(-(dx*dx+dz*dz)/146))
 const N=512
 export const cell=(x:number,z:number)=>(Math.floor(x/8)&511)+N*(Math.floor(z/8)&511)
 class StandShade {
  brightness=0
- private counts=new Uint32Array(N*N)
- private data=new Uint8Array(N*N)
+ private counts:Uint32Array
+ private data:Uint8Array
  private tiles=new Map<string,number[]>()
  readonly map:RawTexture
  private dirty=false
- constructor(scene:Scene){
-  this.map=new RawTexture(this.data,N,N,Constants.TEXTUREFORMAT_R,scene,false,false,Constants.TEXTURE_BILINEAR_SAMPLINGMODE)
+ constructor(scene:Scene,coloured=false){
+  this.counts=new Uint32Array(N*N*(coloured?4:1))
+  this.data=new Uint8Array(this.counts.length)
+  this.map=new RawTexture(this.data,N,N,coloured?Constants.TEXTUREFORMAT_RGBA:Constants.TEXTUREFORMAT_R,scene,false,false,Constants.TEXTURE_BILINEAR_SAMPLINGMODE)
   scene.onBeforeRenderObservable.add(()=>{if(this.dirty){this.map.update(this.data);this.dirty=false}})
  }
  private change(i:number,d:number){
-  this.counts[i]+=d;this.data[i]=Math.min(255,this.counts[i]*64);this.dirty=true
+  this.counts[i]+=d;this.data[i]=Math.min(255,this.counts[i]*(this.data.length>N*N?1:64));this.dirty=true
  }
  plot(id:string,list:Float32Array){
   this.remove(id)
@@ -32,15 +35,15 @@ class StandShade {
    const x=heads[k]+anchor.x,z=heads[k+2]+anchor.z
    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){
     const u=Math.floor(x/8)*8+a*8+4,v=Math.floor(z/8)*8+b*8+4
-    const i=cell(u,v),strength=Math.round(4*Math.exp(-((u-x)**2+(v-z)**2)/146))
-    for(let n=0;n<strength;n++){cells.push(i);this.change(i,1)}
+    const i=4*cell(u,v)+(heads[k+3]?1:0),strength=poolIntensity(u-x,v-z)
+    if(strength){cells.push(i*256+strength);this.change(i,strength)}
    }
   }
   this.tiles.set(id,cells)
  }
  remove(id:string){
   const old=this.tiles.get(id)
-  if(old){for(const i of old)this.change(i,-1);this.tiles.delete(id)}
+  if(old){for(const i of old){if(this.data.length>N*N)this.change(i>>>8,-(i&255));else this.change(i,-1)}this.tiles.delete(id)}
  }
 }
 const registry=new WeakMap<Scene,StandShade>()
@@ -53,6 +56,6 @@ export function stands(scene:Scene){
 const pools=new WeakMap<Scene,StandShade>()
 export function streetPools(scene:Scene){
  let map=pools.get(scene)
- if(!map){map=new StandShade(scene);pools.set(scene,map)}
+ if(!map){map=new StandShade(scene,true);pools.set(scene,map)}
  return map
 }

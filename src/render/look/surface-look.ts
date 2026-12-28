@@ -508,7 +508,7 @@ class SurfacePlugin extends MaterialPluginBase {
   const scan=pbr?'surfaceAlbedo':'(baseColor.xyz*baseColor.xyz*diffuseColor)',luma=pbr?'clamp(dot(surfaceAlbedo,vec3(.33))/.058,.3,2.4)':kind==='land'?`clamp(dot(baseColor.xyz*baseColor.xyz,vec3(.33))/${GROUND_SCAN},.35,2.)`:'clamp(dot(baseColor.xyz*baseColor.xyz*diffuseColor,vec3(.33))/.066,.3,2.4)';
   const pave=own?'lkPave=lkUv;':kind==='road'?'\n#if defined(ALBEDO) && ALBEDODIRECTUV==0\nlkPave=(vAlbedoUV-lookTile.zw)*lookTile.xy;\n#elif defined(MAINUV1)\nlkPave=vMainUV1;\n#else\nlkPave=vec2(0.);\n#endif\n':'';
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
-  const pools=pack.night==='b'&&(kind==='road'||kind==='land')?write('slEmit=slEmit+vec3(.29,.196,.102)*tex2Lod(lookPool,(slAt.xz+slPlace.xy)/4096.,0.).x*lookPools.x*slOpen;'):'';
+  const pools=pack.night==='b'&&(kind==='road'||kind==='land')?write('vec2 poolsAt=tex2Lod(lookPool,(slAt.xz+slPlace.xy)/4096.,0.).xy;slEmit=slEmit+(vec3(.29,.164,.059)*poolsAt.x+vec3(.218,.258,.304)*poolsAt.y)*lookPools.x*slOpen;'):'';
   const look=pools+write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
   // The base constructor asks for shader hooks before bindings exist.
   const names:string[]=pictures(kind,pbr).map(([name])=>name);
