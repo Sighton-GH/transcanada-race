@@ -71,7 +71,12 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
  for(const m of meshes)if(/bumper/.test(m.name))apart.add(m);
  const gear=meshes.filter(x=>/^(rescue-door|tilting-bed|wheel-yoke)$/.test(x.name));
- for(const part of gear)apart.add(part);
+ const moving=gear.map(part=>{
+  apart.add(part);
+  const pivot=new TransformNode(part.name,scene);
+  pivot.parent=root;pivot.position.copyFrom(part.position);part.position.setAll(0);part.parent=pivot;
+  carriers.push(pivot);return pivot;
+ });
  batchRigMeshes(meshes,apart);
  // The lamps of the light bar and the glass keep meshes of their own, and still bend with the roof.
  const bend=bodyBender(root,meshes,built.body,frame,new Set(built.glass&&!simple?[built.glass]:[])),{wheels}=built;let shape='',colour='',disposed=false,wetness=0,worn=0,front=0,rear=0,lit=0;
@@ -79,6 +84,21 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  const debris=roadDebris(root,kit,def,wheels,paint);
  return{root,carriers,wheels,paint,lamps:tail,meshes,cockpitEye:built.eye,frame,
   update(state,brake=false,reducedMotion=false){
+   poseEquipment(moving,state,def);
+   poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
+   if(state.cosmetics.paint!==colour){colour=state.cosmetics.paint;paint.albedoColor=Color3.FromHexString(colour);}
+   poseWheels(def,wheels,state);debris?.(state);
+   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');if(key!==shape&&(shape!==''||key!=='0:0:0:0:0')){shape=key;bend(zones);worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();}
+   const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(rear);tail.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(front)));led.emissiveColor.set(...daylightGlow(ROAD_DAYLIGHT*lampsLeft(front)));
+  },
+  setWeather(weather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
+  setLights(lights){lit=lights.beam;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(front)));left.emissiveColor.set(...signalGlow(lights.left));right.emissiveColor.set(...signalGlow(lights.right));marker.emissiveColor.set(...markerGlow(lights.beam>.5));},
+  ...(police?{setEmergency(active:boolean,timeS:number,reducedMotion:boolean){const glow=emergencyGlow(active,timeS,reducedMotion);blue!.emissiveColor.set(...glow.blue);red!.emissiveColor.set(...glow.red);}}:{}),
+  dispose(){if(disposed)return;disposed=true;root.dispose(false);for(const material of kit.materials)material.dispose();},
+ };
+}
+
+export function poseEquipment(gear:readonly TransformNode[],state:import('../vehicles').VehicleState,def:VehicleDefinition){
    for(const part of gear){
     const t=state.loading??0;
     if(part.name==='rescue-door'){
@@ -93,15 +113,4 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
      part.position.z=-1.16-1.3*tilt;
     }
    }
-   poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
-   if(state.cosmetics.paint!==colour){colour=state.cosmetics.paint;paint.albedoColor=Color3.FromHexString(colour);}
-   poseWheels(def,wheels,state);debris?.(state);
-   const zones=damageZones(state.damage),key=[zones.body,zones.front,zones.rear,zones.left,zones.right].map(v=>Math.round(v*400)).join(':')+(zones.dents?.join(',')??'');if(key!==shape&&(shape!==''||key!=='0:0:0:0:0')){shape=key;bend(zones);worn=scuffed(zones);front=zones.front;rear=zones.rear;shine();}
-   const [r,g,b]=brake?BRAKE_GLOW:RUNNING_GLOW,left=lampsLeft(rear);tail.emissiveColor.set(r*left,g*left,b*left);beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(front)));led.emissiveColor.set(...daylightGlow(ROAD_DAYLIGHT*lampsLeft(front)));
-  },
-  setWeather(weather){const wet=Math.min(1,Math.max(0,weather.wetness));if(wet===wetness)return;wetness=wet;shine();},
-  setLights(lights){lit=lights.beam;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(front)));left.emissiveColor.set(...signalGlow(lights.left));right.emissiveColor.set(...signalGlow(lights.right));marker.emissiveColor.set(...markerGlow(lights.beam>.5));},
-  ...(police?{setEmergency(active:boolean,timeS:number,reducedMotion:boolean){const glow=emergencyGlow(active,timeS,reducedMotion);blue!.emissiveColor.set(...glow.blue);red!.emissiveColor.set(...glow.red);}}:{}),
-  dispose(){if(disposed)return;disposed=true;root.dispose(false);for(const material of kit.materials)material.dispose();},
- };
 }

@@ -870,6 +870,11 @@ export class PhysicsWorld {
     w.physicsPipeline.step(w.gravity, w.integrationParameters, w.islands, w.broadPhase, w.narrowPhase, w.bodies, w.colliders, w.softBodies, w.impulseJoints, w.multibodyJoints, w.ccdSolver, this.events);
   }
   private applyVehicleForces(state: VehicleState, body: RigidBody, input: VehicleInput, environment: VehicleEnvironment, dt: number, agent?: AgentRecord, tunnel = false): VehicleTelemetry {
+    if(!state.collapse&&this.shortened.delete(body)){
+      const d=getVehicleDefinition(state.definitionId),box=body.collider(0);
+      box.setHalfExtents({x:d.widthM*.455-CORNER_M,y:d.heightM*.20-CORNER_M,z:d.lengthM*.46-CORNER_M});
+      box.setTranslationWrtParent({x:0,y:d.heightM*.40-d.cogHeightM,z:0});
+    }
     const def = helpedDefinition(getVehicleDefinition(state.definitionId), environment.autodriveHelp);
     const p = body.translation(), q = body.rotation(), inv = inverse(q);
     const up = rotate(q, { x: 0, y: 1, z: 0 });
@@ -1086,7 +1091,9 @@ export class PhysicsWorld {
       }
     }
   }
+  private readonly shortened=new WeakSet<RigidBody>();
   private shorten(body:RigidBody,state:VehicleState){
+    this.shortened.add(body);
     const z=state.collapse!,def=getVehicleDefinition(state.definitionId),box=body.collider(0);
     const halfW=def.widthM*.455-(z.left+z.right)/2,halfL=def.lengthM*.46-(z.front+z.rear)/2;
     box.setHalfExtents({x:halfW-CORNER_M,y:def.heightM*.2-CORNER_M,z:halfL-CORNER_M});
