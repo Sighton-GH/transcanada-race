@@ -20,3 +20,7 @@ Canyon a/b/c redistribute existing ground allowance. No added budget.
 
 05 Partial canyon a/b/c. Check sight estimates and silhouette. Second relief is a displacement layer, only outcrops can overhang.  
 NOTES.md,src/trials/pack-7.ts,src/world/canyon-error.ts,src/world/close-ground.ts,src/world/rock-pieces.ts,tests/pack7-canyon.test.ts
+Rock a/b charge 10, 18 or 34 triangles against existing cap. No new draws.
+
+06 Partial rock a/b. Terrain collision triangles and shader wear. Check near shader coverage and contact, avoids overlap but no vertical pile packing.  
+NOTES.md,src/render/land-shader.ts,src/trials/pack-7.ts,tests/pack7-stone.test.ts
