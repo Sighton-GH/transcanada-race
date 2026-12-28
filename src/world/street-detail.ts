@@ -1,3 +1,5 @@
+import {pack7} from '../trials/pack-7';
+import {civicSite} from './civic-fittings';
 import {walk} from './line-plan';
 import {STREETS} from './land-classes';
 import type {ThingsInput,ThingBuilder,Rgb} from './land-things';
@@ -224,6 +226,7 @@ export function streetAxis(input:ThingsInput,x:number,z:number,other?:{nx:number
   return axis;
 }
 export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
+  let remaining=32;
   const {anchor,bounds:b,interval,route}=input;
   const occupied:{x:number;z:number}[]=[];
   function place(X:number,Z:number,nx:number,nz:number,k:number,period=60,offset=0,group=signalOffset(nx,nz),green=0,yellow=3){
@@ -245,10 +248,27 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
     finish();return true;
   }
   for(const c of input.cells)for(const [k,u,v,period,offset,green,yellow] of c.data.things){
-    if(k<THINGS.hydrant||k===THINGS.crossing)continue;
+    if(k<THINGS.hydrant||k===THINGS.crossing&&pack7.civic==="now")continue;
     const x=c.x+u*LAND_STEP_M,z=c.z+v*LAND_STEP_M;
     if(x<b.x0||x>=b.x1||z<b.z0||z>=b.z1)continue;
     const a=streetAxis(input,x,z);
+    if(k===THINGS.crossing){
+      if(a&&remaining>0){
+        out.begin(x-anchor.x,z-anchor.z,true);
+        for(let i=-2;i<=2;i++){
+          const corners:[number,number,number][]=[];
+          for(const [u,v] of [[-1,-1],[-1,1],[1,1],[1,-1]]){
+            const X=a.x+u*a.half*a.nx-(i*.7+v*.17)*a.nz-anchor.x,Z=a.z+u*a.half*a.nz+(i*.7+v*.17)*a.nx-anchor.z;
+            const Y=input.sampler.sampleHeight(X,Z);if(Y!==undefined)corners.push([X,Y+.035,Z]);
+          }
+          if(corners.length===4)out.face(corners,white);
+        }remaining--;
+      }continue;
+    }
+    if(k>=THINGS.bench){
+      if(remaining>0&&pack7.civic!=="now"&&(k<=THINGS.play||pack7.civic==="b")&&civicSite(input,out,k,x,z,a?.nx??1,a?.nz??0))remaining--;
+      continue;
+    }
     if(!a){
       if(k<THINGS.stop)place(x,z,1,0,k);
       continue;

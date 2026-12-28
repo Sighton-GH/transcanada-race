@@ -36,3 +36,7 @@ Junction a/b no extra pavement triangles. Paint up to 256 extra ribbons ~.06 MB.
 
 09 Partial mouth a/b. Short-edge weld, deck-aware drape and chevrons. Check slivers and outline continuity. Rumble strips pending.  
 NOTES.md,src/trials/pack-7.ts,src/world/junction.ts,src/world/mouth-weld.ts,src/world/road-link-meshes.ts,tests/pack7-mouth.test.ts
+Furniture a/b 32 mapped site batches capped at ~2000 triangles, .3 MB per tile.
+
+10 Partial civic a/b. Stored tags and optional Colab query, mapped fixtures. Check placements, rules and duplicate crossings. Site ground and industrial silhouettes incomplete.  
+NOTES.md,src/trials/pack-7.ts,src/world/civic-fittings.ts,src/world/street-detail.ts,tests/pack7-civic.test.mjs
