@@ -2,7 +2,6 @@ import {shoulderContact} from './weather';
 import {crossSection as roadEdges,UNDIVIDED_SHOULDER_M} from '../world/carriageway';
 import {Showroom} from './showroom';
 import {photoOptions,garageCamera,finishPhoto,clearArrival} from '../ui/photo-options';
-import {trials as pack} from '../trials/pack-6';
 import {GroundReturn,dawnMist} from './look/daylight';
 import {SeatMotion} from "../vehicles/handling";
 import {winches} from "./car-winch";
@@ -546,7 +545,7 @@ export class GameRenderer {
    this.clockMinute=Math.floor(now/60000);this.panelTime=localClock(now,this.route.sample(campaign.progressM).lon).text;
   }
   player.setLights?.({...lightsOf(state,beam,this.seaTime),tail,clock:this.panelTime});this.weatherRain=weather.kind==='rain'?weather.intensity:0;this.world.update(this.seaTime,weather.wetness,look,state.position,this.warming);
-  if(pack.joints==='a')SurfaceArt.of(this.scene).bridges.update(this.route,campaign.progressM,this.origin);
+  SurfaceArt.of(this.scene).bridges.update(this.route,campaign.progressM,this.origin);
   const profile=this.activeProfile();this.scene.fogMode=Scene.FOGMODE_NONE;this.light.edgePerM=this.atmosphere.farEnabled?0:1.75/profile.viewDistance;
   {const forest=this.world.forest,eye=this.scene.activeCamera?.globalPosition;if(forest&&eye){const p=roadHere,w=weather;forest.setLook(look,p.lon,p.lat);const art=SurfaceArt.of(this.scene),up=this.up??Vector3.Up();art.region=landRegion({lon:p.lon,lat:p.lat,heightM:p.height+17});art.up={x:up.x,y:up.y,z:up.z};
    {const water=SceneWater.of(this.scene),air=this.atmosphere;water.look(p.lat,p.lon,p.height+17,up,look==='winter'||look==='christmas'?1:0,w.kind==='rain'?w.intensity:0,this.light,this.whiteness,(lat,lon)=>air.landHeight(lat,lon),campaign.weather.windMps);}

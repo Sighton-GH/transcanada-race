@@ -1,8 +1,6 @@
 import {it,expect} from 'vitest'
 import {groundSeason} from '../src/render/look/surface-look'
-import {selectTrials} from '../src/trials/pack-6'
 it('shares winter dressing',()=>expect(groundSeason('christmas')).toBe(groundSeason('winter')))
-it('keeps old pavement selectable',()=>expect(selectTrials('?try=road:a,road:now').road).toBe('now'))
 import {expansionStations} from '../src/render/look/bridge-joints'
 it('joins the ends of a short deck without seams at intermediate stations',()=>{
  const ends=expansionStations({stationAt:i=>i*4,stationCount:7,stationFrom:()=>0,

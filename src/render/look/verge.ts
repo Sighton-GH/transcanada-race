@@ -158,7 +158,7 @@ export class Verge {
  private isStale(set:Map<number,Mesh|null>,i:number):boolean{const m=set.get(i);return !!m&&this.stale.has(m);}
  private followLand():void{
   const {land}=this;if(!land||land.version===this.landSeen)return;this.landSeen=land.version;
-  for(const t of this.tiles.values())for(const set of [t.chunks,t.blades])for(const [i,mesh] of set){
+  for(const t of this.tiles.values())for(const set of [t.chunks,t.blades])for(const mesh of set.values()){
    if(!mesh)continue;const {spot,tint}=mesh.metadata as GrownOn,now=land.colourAt(...spot);if(now===tint||now&&tint&&now.every((c,k)=>Math.abs(c-tint[k]!)<.03))continue;
    this.stale.add(mesh);this.at=this.bladesAt=null;
   }

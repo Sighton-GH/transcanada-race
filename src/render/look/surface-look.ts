@@ -1,5 +1,4 @@
 import {BridgeJoints} from './bridge-joints';
-import {trials as pack} from '../../trials/pack-6';
 /**
  * What the road and the ground are made of, up close. The scanned pictures give the grain; this gives what a highway
  * has over hundreds of metres and a scan does not: lanes paved in different years and worn by wheels, tar over cracks,
@@ -127,7 +126,7 @@ export const ROAD_LOOK=`
  float sand=smoothstep(.44,.77,fine.z*.55+lump.y*.45)*(1.-wheel)*lookLevel.y;
  lkAlbedo=mix(lkAlbedo,vec3(.25,.17,.079),sand*.48);
  lkRough=clamp(lkRough-.13*wheel+.05*sand,.35,.99);
- ${pack.joints==='a'?`
+ // Rubber and steel across the road where a bridge begins and ends (bridge-joints.ts).
  vec2 offsetA=slAt.xz-lookBridgeA.xy;
  float alongA=abs(dot(offsetA,lookBridgeA.zw));
  float sideA=abs(dot(offsetA,vec2(lookBridgeA.w,-lookBridgeA.z)));
@@ -145,7 +144,6 @@ export const ROAD_LOOK=`
  float steelB=maskB*lkLine(abs(alongB-.066),.018,ahead);
  lkAlbedo=mix(mix(lkAlbedo,vec3(.017),rubberB),vec3(.29,.26,.21),steelB);
  lkRough=mix(lkRough,.26,steelB);
-`:''}
  float wet=slSun.w*slOpen;
  if(wet>.01){
   float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=smoothstep(.035,.88,wet)*(.73+.27*low);
@@ -431,7 +429,7 @@ class SurfacePlugin extends MaterialPluginBase {
  private cold=false;private detail=-1;private tileVersion=-1;
  override bindForSubMesh(u:UniformBuffer):void{
   // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
-  if(pack.joints==='a'&&this.kind==='road'){
+  if(this.kind==='road'){
    u.updateFloat4('lookBridgeA',...this.art.bridges.a)
    u.updateFloat4('lookBridgeB',...this.art.bridges.b)
   }

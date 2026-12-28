@@ -28,3 +28,8 @@ it('the garage shows its room and the car, and nothing of the road they stand on
 it('the garage opens with the whole car, a photo with the drive as it is',()=>{expect(garageCamera.view).toBe('whole');expect(photoOptions).toMatchObject({hours:0,focus:0});});
 it('says what a photo setting does',()=>{expect(photoValue('focus',0)).toBe('Off');expect(photoValue('hours',0)).toBe('0.0 h');expect(photoValue('lens',85)).toBe('85 mm');});
 it('shades the two sides of a hill on the map apart and leaves flat land alone',()=>{expect(hillLight(.2,0)).toBeCloseTo(-hillLight(0,.2));expect(hillLight(0,0)).toBe(0);});
+import {selectTrials} from '../src/trials/pack-6'
+it('leaves the driving display as it is unless the address asks for another',()=>{
+ expect(selectTrials('').hud).toBe('now');expect(selectTrials('?try=hud:a').hud).toBe('a');expect(selectTrials('?try=hud:b,light:d').hud).toBe('b')
+ expect(selectTrials('?try=hud:c').hud).toBe('now');expect(Object.keys(selectTrials('?try=light:a'))).toEqual(['hud'])
+})
