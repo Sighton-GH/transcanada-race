@@ -35,6 +35,7 @@ work in a frame, with the picture itself left out, while other work ran on the m
 
 | Level | Half of the frames / 99 of 100 under, ms, before | after | Triangles, thousands, before | after | Shaders made while driving |
 |---|---|---|---|---|---|
+| Minimum | 8.9 / 61 | 8.2 / 56 | 106 | 106 | none |
 | Low | 14.5 / 45 | 14.1 / 51 | 336 | 337 | none |
 | Medium | 36.5 / 103 | 37.2 / 101 | 744 | 763 | none |
 | High | 41.9 / 163 | 40.0 / 159 | 1,395 | 1,469 | none |
