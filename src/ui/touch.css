@@ -119,6 +119,7 @@ html.touch .hud .speed{min-width:0;font-size:calc(38px*var(--text-scale,1))}
 html.touch .hud .speed-unit{font-size:calc(13px*var(--text-scale,1));padding-bottom:4px}
 html.touch .hud .rpm-track{height:5px;margin:3px 0 6px}
 html.touch .hud .speed-row{margin-top:0;justify-content:flex-start;white-space:nowrap}
+html.touch .hud .speed-row>*{flex:none}
 /* Two by two: the name, its number at the end of the line and the bar under both. */
 html.touch .hud .resources{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
 html.touch .hud .resources label{height:calc(6px + 14px*var(--text-scale,1));padding:0;font-size:calc(12px*var(--text-scale,1));line-height:calc(14px*var(--text-scale,1))}
@@ -197,9 +198,9 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .story{grid-column:1/-1;grid-row:5;max-height:100%;overflow-y:auto;pointer-events:auto;touch-action:pan-y}
   html.touch .place-sign{top:calc(var(--edge-t) + 54px)}
   html.touch .hud .telemetry{--speed-w:calc(118px*var(--text-scale,1));left:var(--edge-l);right:var(--edge-r);max-width:none;min-height:calc(62px*var(--text-scale,1));bottom:calc(var(--edge-b) + var(--pedal-h) + var(--gap) + var(--aux-h) + 8px);padding:4px 11px 7px calc(var(--speed-w) + 24px)}
-  html.touch .hud .speed-row{position:absolute;left:11px;top:4px}
+  html.touch .hud .speed-row{position:absolute;left:11px;top:4px;gap:calc(6px*var(--text-scale,1))}
   html.touch .hud .telemetry-head{top:auto;right:auto;left:11px;bottom:6px;font-size:calc(16px*var(--text-scale,1))}
-  html.touch .hud .speed{font-size:calc(34px*var(--text-scale,1))}
+  html.touch .hud .speed{font-size:calc(31px*var(--text-scale,1))}
   html.touch .touch-gears{bottom:calc(var(--edge-b) + var(--pedal-h) + 28px)}
   html.touch .touch-gears button{height:44px}
 }

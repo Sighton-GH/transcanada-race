@@ -28,6 +28,8 @@ export default defineConfig({
   worker: { format: 'es', plugins: () => [workerWithoutDrawing] },
   server: { host: '127.0.0.1' },
   preview: { port: 4173, host: '127.0.0.1' },
-  build: { target: 'es2022', chunkSizeWarningLimit: 700, sourcemap: true, outDir: process.env.TCR_BROWSER_DIST ?? 'dist', rollupOptions: { input: ['index.html', 'about.html'] } },
+  build: { target: 'es2022', chunkSizeWarningLimit: 700, sourcemap: true, outDir: process.env.TCR_BROWSER_DIST ?? 'dist',
+    // The maps name file and line; the sources themselves are public, and with them one map outgrew what the host takes for a file.
+    rollupOptions: { input: ['index.html', 'about.html'], output: { sourcemapExcludeSources: true } } },
   test: { include: ['tests/**/*.test.ts'], testTimeout: 20000, setupFiles: ['tests/support/headless-textures.ts'], maxWorkers: 4, environment: 'node' },
 });

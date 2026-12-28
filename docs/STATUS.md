@@ -1,5 +1,45 @@
 # Development status
 
+## Speed, picture and phone trials: what stayed (G02, G12, G15)
+
+Every trial of the speed and picture round was driven or drawn against the game as it was, at km 60 to 62 on Extreme and in
+pictures at km 60 and 330. Software drawing and a stand-in card only: no real graphics card and no phone.
+
+What is in the game now:
+
+- **New land is laid in steps.** The ground of a tile was set up in one go and held a frame for 20 to 48 ms; the longest hold
+  is 7 ms now, with the same road ahead (`stageSteps`, `installSteps` in `src/render/world.ts`, `hillside.ts`).
+- **A third less garbage.** 410 to 276 MB a second in the same drive. Most of it came from looking up the other direction's
+  road; `src/world/westbound.ts`, `route.ts`, `far-traffic.ts` and the verge reuse their objects now. The results are the same
+  numbers as before on all 944 km, checked every 37 m. One step of the simulation takes 2.5 instead of 2.9 ms, the slowest
+  frame of a drive 62 instead of 95 ms (medians of three drives each, on the test machine). In the driver's seat the usual frame
+  went from 68 to 60 ms; outside it stayed the same, because what is left there is drawing.
+- **A tree's shade grows in** over the last quarter of its reach. It jumped up before.
+- **Phones show everything**: money, the gauges' numbers, gear, cruise and the autopilot's speed, upright and sideways, clear of
+  the controls on eleven screen sizes (`tests/touch-layout.test.ts`). "Hold brake" is in More.
+
+- **The site fits its host again.** The main script's source map had grown to 24.2 MiB, over our own limit of 24 and close to
+  Cloudflare's 25. Maps go without the sources now: 6 MB. The build has 1,736 files and 211 MB.
+
+What was tried and taken out again, so nobody tries it twice:
+
+| Trial | Why it is out |
+|---|---|
+| Object pools for a frame, shared draw bundles, a steady map clock | No gain in three rounds each |
+| Slower, softer recovery after a hitch | 91 simulation steps a second instead of 120: slow motion. Drops 0.8 to 1.1 s after a hitch, today 0.1 to 0.5 s |
+| Lighter mirrors and lamps on Low | As fast as before in three rounds |
+| Building the shaders of Auto's other levels ahead | Loading took 15 to 17 s longer, and the drive still hitched |
+| Upload queues for new tiles | Looked a quarter faster because half as much road was loaded ahead |
+| Compressed pictures (KTX2) | 2 MB more to download, no faster |
+| Grass that fades dot by dot, or stands further out | Thinner at 15 to 40 m, and like a net |
+| Lit clouds, more contact shade, shade between slopes, under trees and under cars | Could not be told apart in pictures |
+
+**One trial is left for a real graphics card: `?try=sharp:a`**, on WebGPU computers. It replaces four samples a pixel with one
+sample and the frames before it. It should be faster and calmer in the distance; look for trails behind cars, wheels and rain.
+
+Not looked into yet: when Auto drops a level during a drive, one to five shaders are still built late. Traffic and the autopilot's
+search make most of the garbage that is left.
+
 ## Power lines that end on something (G08, G29)
 
 No wire ends in the air any more. Counted on the real tiles of all 943.9 km: 2,677 loose wire ends at about 1,500
