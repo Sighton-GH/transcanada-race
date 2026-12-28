@@ -1,3 +1,4 @@
+import {mergedChannels} from './channel-union';
 import type {LandUse} from './land-use';
 import {LAND} from './land-classes';
 import type {Bed} from './refine-ground';
@@ -61,7 +62,7 @@ export function ribbon(x:Float64Array,z:Float64Array,r:number,step:number,emit:E
   }
 }
 
-export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number):Sheet|undefined{
+export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distance?:(x:number,z:number)=>number):Sheet|undefined{
   const {mesh,anchor}=tile,bed=new SurfaceSampler([mesh],24),p=mesh.positions;
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
   for(let i=0;i<p.length;i+=3){
@@ -109,7 +110,8 @@ export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number):Sheet|
       if(signed<0)indices.push(u,v,w);else indices.push(u,w,v);
     }
   };
-  for(const cell of use.cells){
+  if(distance)mergedChannels(use,{x0,x1,z0,z1},step,emit,distance);
+  else for(const cell of use.cells){
     for(const a of cell.areas){
       if(a.kind!==LAND.water||a.x1<x0||a.x0>x1||a.z1<z0||a.z0>z1)continue;
       fillOutline(a.edges,{x0,x1,z0:Math.max(z0,a.z0),z1:Math.min(z1,a.z1)},step,emit);

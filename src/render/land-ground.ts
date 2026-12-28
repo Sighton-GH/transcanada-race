@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 /**
  * Draws the ground map (src/world/land-map.ts) on the ground: fields, woods, lawns, lots, streets,
  * ballast and water become the colour of the ground that is already there. A material plugin mixes it
@@ -97,6 +98,11 @@ landColour=mix(landColour*(.82+.36*grain),pavement,paved);landCover=max(landCove
 ${f}depth=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;steep*=smoothstep(2.,6.,depth);landWater=clamp(depth/clamp(perPixel,.5*size,${2 * EDGE_RANGE_M}.*size)+.5,0.,1.)*(1.-paved)*(1.-steep);
 ${f}bank=clamp(1.-abs(depth+1.2)/2.4,0.,1.)*(1.-landWater)*(1.-paved)*step(size,1.5);landColour=mix(landColour,landColour*.62+${V3}(.1,.09,.06),bank*.8);landCover=max(landCover,max(landWater,bank*.8));
 landShore=depth;
+${pack4.water==='now'?'':`
+${f}bankWet=(1.-smoothstep(.12,2.4,abs(depth)))*(1.-paved);
+${f}stones=smoothstep(.48,.8,grain)*(1.-smoothstep(.3,2.,perPixel));
+landColour=mix(landColour,(${V3}(.22,.19,.16)+stones*${V3}(.16,.16,.15))*(.65+.31*grain),bankWet);
+landCover=max(landCover,bankWet);`}
 landCover*=1.-steep;landMetres=metres;landPixel=perPixel;
 #endif
 if(fract(${at}.z)>.125&&fract(${at}.z)<.375){

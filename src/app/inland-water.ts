@@ -19,7 +19,7 @@ import type { LandUse } from '../world/land-use';
 import { nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
 import type { WorldRoute } from '../world/route';
 import { courseAt } from '../world/water-course';
-import { roadside } from './tile-land';
+import { besideRoute,roadside } from './tile-land';
 
 /** Ground this close to pavement or a building is never lowered. */
 const SETBACK_M=8;
@@ -30,9 +30,9 @@ interface Wet {y:number;depth:number;vx:number;vz:number}
 
 /** Build only after decimation. Shared terrain edges get the same bed/level intersection in either triangle. */
 export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3;uvs?:readonly number[]},use:LandUse,
-  buildings:readonly PlacedBuilding[],from:number,to:number){
+  buildings:readonly PlacedBuilding[],from:number,to:number,raw?:(x:number,z:number)=>number|undefined){
   const {mesh,anchor}=tile;
-  const near=roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
+  const near=pack4.water!=="now"?besideRoute(route):roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
   if(pack4.ground!=="now"){
     const clear=clearingBeside(route,near);
     closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
@@ -113,7 +113,11 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
         height=channelDatum(height,samples,original);
       }
     }
-    if(map)height??=original;
+    if(map&&!reach&&!span){
+      const base=raw?.(x,z);
+      if(base!==undefined)height=route.frame.toGlobal({x,y:base,z}).height-.12;
+      else height??=original;
+    }
     if(height===undefined||!Number.isFinite(height)||!protect&&(height-original>5||height-original< -18))continue;
     let level=y+height-original;
     const deck=route.sample(chainage).structure==='bridge';
@@ -137,7 +141,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
     wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
-    if(!blocked&&!culvert&&pack4.water==='e'&&inside<2&&reach&&reach.kind){
+    if(!blocked&&!culvert&&['e','f'].includes(pack4.water)&&inside<2&&reach&&reach.kind){
       const bar=Math.max(0,Math.sin(x*.24+z*.12)*Math.cos(z*.38-x*.16));
       const rise=Math.max(0,bar-.58)*1.75;
       p[i+1]=level-anchor.y-Math.max(.09,Math.min(depth,.62))+rise;
@@ -156,12 +160,14 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     area+=Math.abs((p[b*3]-p[a*3])*(p[c*3+2]-p[a*3+2])-(p[c*3]-p[a*3])*(p[b*3+2]-p[a*3+2]))*[0,.125,.375,.5][n];
   }
   mesh.mappedWaterM2=area;
-  if(map&&['b','d','e'].includes(pack4.water)){
+  if(map&&['a','b','d','e','f'].includes(pack4.water)){
     const sheet=sourceSheet(tile,use,(x,z,ground)=>{
       const {chainage,lateral,beyond}=near(x,z);
       if(nearBuilding(buildings,x,z,2)||onStationGround(route,chainage,lateral,2))return;
       const reach=course(x,z);
-      const original=route.frame.toGlobal({x,y:ground,z}).height;
+      // A shared uncut DEM sample is independent of the order tiles arrive.
+      const reference=raw?.(x,z)??ground;
+      const original=route.frame.toGlobal({x,y:reference,z}).height;
       let datum=reach?.height;
       for(const plane of crossings){
         const {u,v}=planeCoordinates(plane,x,z),c=plane.crossing;
@@ -171,16 +177,17 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
         datum=fixed+((datum??fixed)-fixed)*d/180;
         break;
       }
-      let y=ground+(datum??original+.19)-original;
+      let y=reference+(datum??original-.12)-original;
+      if(datum===undefined&&!raw)y=ground+.19;
       const road=route.sample(chainage);
       if(beyond<8&&road.structure!=='bridge'){
         if((reach?.width??4)>=20)return;
         y=Math.min(y,road.y-1.1);
       }else if(!free(x,z,0,1,{foot:y,top:y}))return;
-      const pulse=pack4.water==='e'?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
+      const pulse=['e','f'].includes(pack4.water)?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
       const gain=Math.min(pulse,7.4/Math.max(.01,Math.hypot(reach?.vx??0,reach?.vz??0)));
       return {y,vx:(reach?.vx??0)*gain,vz:(reach?.vz??0)*gain};
-    },pack4.water==='e'?2:pack4.water==='b'?6:3);
+    },['e','f'].includes(pack4.water)?2:pack4.water==='b'?6:3,pack4.water==='d'?undefined:(x,z)=>near(x,z).beyond);
     if(sheet){mesh.inland=sheet;return;}
   }
   if(!wet.size)return;

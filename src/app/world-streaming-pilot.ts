@@ -1015,7 +1015,7 @@ export class WorldStreamingPilot {
             if (ground) thinTileGround(ground);
             if (ground && hasRoadLinks(ownRoute)) closeVergeEnds(ground, leases.filter(l => l.kind === 'road' || l.kind === 'shoulder').map(l => l.mesh));
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
-            if (ground && use?.cells.length) inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage);
+            if (ground && use?.cells.length) inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage,section.grading?.ground);
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');
               await yieldForPresentation(context.signal);

@@ -34,3 +34,14 @@ it('spans both banks of a creek narrower than a cell',()=>{
  });
  expect(max-min).toBeCloseTo(1.2);
 });
+import {mergedChannels} from '../src/world/channel-union';
+import {LandUse} from '../src/world/land-use';
+import {OpenCell} from '../src/world/land-map';
+it('counts a plus-shaped confluence once',()=>{
+ const cell=new OpenCell({schema:'tcr-land-cell/1',i:0,j:0,region:'valley',land:[],rivers:[[20,[0,10,20,0]],[20,[10,0,0,20]]],rails:[],streets:[],buildings:[],things:[],power:[]});
+ let area=0;
+ mergedChannels(new LandUse(new Map(),[cell]),{x0:0,z0:0,x1:10,z1:10},2,(a,b,c)=>{
+  area+=Math.abs((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x))/2;
+ });
+ expect(area).toBeCloseTo(64);
+});

@@ -32,7 +32,7 @@ export interface PilotSection {
   /** The folder the section is served from: `/world/` or `/world/legs/<id>/`. */
   servedAt: string;
   /** Runtime grading inputs in the section's own frame (its package terrain's water level). */
-  grading?: { waterLevelLocal?: number };
+  grading?: { waterLevelLocal?: number; ground?:(x:number,z:number)=>number|undefined };
 }
 /** Where a tile of the joined manifest comes from. */
 export interface SectionTile { section: PilotSection; descriptor: Readonly<NationalTileDescriptor>; manifest: Readonly<NationalManifest> }
