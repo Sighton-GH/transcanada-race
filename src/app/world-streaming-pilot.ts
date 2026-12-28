@@ -1,3 +1,4 @@
+import {clearCover} from '../world/cover-clearance';
 import {tileClocks} from './tile-workshop-timing';
 import {stitchPlan} from '../world/junction-plan';
 import {measureWater} from '../world/water-outline';
@@ -1049,6 +1050,7 @@ export class WorldStreamingPilot {
             const joinBend = before ? sectionJoinBend(before.route, section.startM - before.offsetM, ownRoute, section.startM - section.offsetM) : undefined;
             if (joinBend && local.startChainage < section.startM - section.offsetM + JOIN_BLEND_M) trunks = blendIntoJoin(leases, trunks, ownRoute, joinBend);
             trunks = moveIntoFrame(leases, trunks, ownFrame.transformTo(context.frame));
+            if(ground)clearCover(ground,leases);
             if (ground?.mesh.inland) clearStructures(ground, leases);
             if(ground&&use&&import.meta.env?.VITE_WATER_AUDIT)measureWater(ownRoute.id,ground,use,tile.id,context.frame.transformTo(ownFrame));
             if (ground) ground.mesh.land = landPlace(sections!.indexOf(section) + 1, context.frame.transformTo(ownFrame));

@@ -32,3 +32,20 @@ it('propagates every cover pass to the children of a split triangle',()=>{
  expect(mesh.groundCover.soil).toEqual([...mesh.indices]);
  expect(bed.uvs.length*3).toEqual(mesh.positions.length*2);
 });
+import {clearance,pavement} from '../scripts/audit-surfaces';
+it('measures plan clearance independently of grade and diagnoses duplicate deck faces',()=>{
+ const positions=[0,0,0,5,3,0,3,1,.04];
+ expect(clearance(positions,0,1,2)).toBeCloseTo(.04);
+ const issues:string[]=[];
+ pavement({positions,indices:[0,1,2,0,1,2,0,1,2]},(_x,_z,name)=>issues.push(name));
+ expect(issues).toContain('narrow pavement');
+ expect(issues).toContain('overlapping pavement');
+});
+import {overAsphalt} from '../src/world/cover-clearance';
+import {SurfaceSampler} from '../src/world/surface-sampler';
+it('checks rotating brush without clearing it under a high bridge',()=>{
+ const card={key:'brush',positions:Float32Array.of(0,0,0),shape:Float32Array.of(-2),kind:Uint8Array.of(11,3),indices:new Uint16Array()};
+ const road=(y:number)=>new SurfaceSampler([{positions:[1,y,-2,4,y,0,1,y,2],indices:[0,1,2]}]);
+ expect(overAsphalt(card,0,road(0))).toBe(true);
+ expect(overAsphalt(card,0,road(5))).toBe(false);
+});

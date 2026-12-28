@@ -1,3 +1,4 @@
+import {inspectSurfaces} from './audit-surfaces';
 import {tileCoverage as waterSamples} from '../src/world/water-outline';
 import {sheetArea} from "../src/world/channel";
 export const coverage=new Map<string,{mapped:number;drawn:number;missing:number}>();
@@ -121,6 +122,7 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   const lot=ground.lotSlope;
   if(lot&&lot.grade>.10)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
   const others=tiles.filter(t=>t!==tile&&t.interval[0]<tile.interval[1]+1200&&t.interval[1]>tile.interval[0]-1200);
+  inspectSurfaces(tile,others,fault);
   const solid=checkTile(route,tile,others,()=>240);
   for(const key of ['onPavement','passable'] as const)for(const f of solid[key])
     report(f.km*1000,f.lateralM,key,1,f.what,tile.id);
