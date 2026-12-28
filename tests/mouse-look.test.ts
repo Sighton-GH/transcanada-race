@@ -41,11 +41,14 @@ describe('looking around with the mouse while driving', () => {
     run(look, .2, 10, true); expect(look.yaw).toBe(0);
   });
 
-  it('follows one mouse over the picture, also past its edge, and leaves fingers to the touch controls', () => {
+  it('follows one mouse over the picture, also past its edge, and one finger the same way', () => {
     const canvas = new Canvas(), look = new MouseLook(); let seat: boolean | null = false;
     const stop = followMouse(canvas as unknown as HTMLElement, look, () => seat);
     canvas.send('pointermove', 50); expect(look.yaw).toBe(0);
-    canvas.send('pointerdown', 0, 0, { pointerType: 'touch' }); canvas.send('pointermove', 50); expect(look.active).toBe(false);
+    // One finger on the picture looks round (driving-touches.ts) and the mouse's part leaves it alone: lifted, it holds nothing.
+    canvas.send('pointerdown', 0, 0, { pointerType: 'touch', pointerId: 7 }); canvas.send('pointermove', 50, 0, { pointerType: 'touch', pointerId: 7 }); expect(look.yaw).toBeCloseTo(.3);
+    canvas.send('pointermove', 400); expect(look.yaw).toBeCloseTo(.3);
+    canvas.send('pointerup', 50, 0, { pointerType: 'touch', pointerId: 7 }); expect(look.holding).toBe(false); look.reset(); canvas.captured.length = 0;
     canvas.send('pointerdown', 0, 0, { button: 2, buttons: 2 }); canvas.send('pointermove', 50, 0, { buttons: 2 }); expect(look.active).toBe(false);
     canvas.send('pointerdown', 100); expect(canvas.captured).toEqual([1]);
     canvas.send('pointermove', 700, 0, { pointerId: 2 }); expect(look.yaw).toBe(0);
