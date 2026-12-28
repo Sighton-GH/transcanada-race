@@ -22,3 +22,11 @@ it('uses surveyed periods and defaults when tags are missing',()=>{
  expect(signalCycle(95)).toBe(95);
  expect(signalCycle(0)).toBe(60);
 });
+import {intersectionPhase} from '../src/world/street-detail';
+it('separates skewed arms even in the same compass sector',()=>{
+ for(const a of [0,.3,1,2]){
+   const x=Math.cos(a),z=Math.sin(a);
+   expect(Math.abs(intersectionPhase(x,z,false)-intersectionPhase(x,z,true))).toBe(.5);
+   expect(intersectionPhase(-x,-z,false)).toBe(intersectionPhase(x,z,false));
+ }
+});
