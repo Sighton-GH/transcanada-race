@@ -21,6 +21,14 @@ for(const key of ['id','routeId','world','servedAt']){
 }
 const {roadModule}=await import('./route-input.mjs');
 if(new Set(routeSpec.legs.map(roadModule)).size!==routeSpec.legs.length)throw Error('Duplicate road module. Set roadModule on each leg.');
+// Inputs too large for the repository, by the checksum they had when the route was made. Without them the mapped land already in
+// the packages stays: compiling it from the narrower answers in the repository would take railways, streets and wires away.
+const offline=Object.entries(config.offline??{}),missing=offline.filter(([path])=>!existsSync(path)).map(([path])=>path);
+for(const [path,sha] of offline)if(!missing.includes(path)&&createHash('sha256').update(readFileSync(path)).digest('hex')!==sha)
+  throw Error(path+' is not the file this route was made from. Put the original there, or write the new checksum into '+values.route);
+const landStays=missing.length>0&&routeSpec.legs.every(l=>existsSync(l.world+'/land'));
+if(missing.length&&!landStays)throw Error('Missing input: '+missing.join(', '));
+if(landStays)console.log('Kept as it is: the mapped land. To compile it again, supply '+missing.join(' and '));
 const {writeRules,registry,writeSites,writeInventory}=await import('./route-registry.mjs');
 const node=(script,...args)=>[process.execPath,'scripts/'+script+'.mjs',...args];
 const steps=[
@@ -33,7 +41,7 @@ const steps=[
   ...(config.snowSheds?[node('pass-structures','build')]:[]),
   ...(config.roadside??[]).map(path=>node('osm/build-roadside','build',path)),
   ['roadside'],
-  node('surroundings/build-surroundings',...(config.extract?['--extract',config.extract]:[])),
+  ...(landStays?[]:[node('surroundings/build-surroundings',...(config.extract?['--extract',config.extract]:[]),...(config.roadsideExtract?['--roadside',config.roadsideExtract]:[]))]),
   node('surroundings/fit-land','keep'),
   node('road-links','build'),['links'],node('road-places','build'),
   node('surroundings/fit-land','build'),
@@ -44,7 +52,7 @@ const steps=[
 const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps]));
 for(const path of [import.meta.filename,'scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
   ...steps.filter(([cmd])=>cmd===process.execPath||cmd==='python3').map(([,path])=>path),
-  ...(config.synthetic?[]:[config.inventory,config.roads,config.extract,config.forestExtract,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
+  ...(config.synthetic?[]:[config.inventory,config.roads,config.extract,config.roadsideExtract,config.forestExtract,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
   if(path&&existsSync(path))hash.update(readFileSync(path));
 }
 const digest=hash.digest('hex');

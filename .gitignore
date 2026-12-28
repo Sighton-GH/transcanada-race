@@ -13,6 +13,7 @@ artifacts/temp/
 assets/geodata/*-source.geojson
 assets/geodata/national-route-candidate.json
 assets/geodata/.*.part
+assets/geodata/surroundings/*.bin
 __pycache__/
 *.pyc
 /audit-map.json

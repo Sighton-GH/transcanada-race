@@ -8,6 +8,12 @@
   "structureSurvey":{"source":"assets/geodata/bc-mot-east-structures.geojson.gz","exclude":["hope"],"wildlifeMinLon":-116.25,"wildlifeRef":"1","wildlifeName":"Banff wildlife crossing","railPattern":"Lafarge Rr"},
   "snowSheds":{"leg":"revelstoke-golden","open":1,"extraWays":[296958324,296958333]},
   "roads": "tools/road-links/highway-1-roads.json.gz",
+  "extract":"assets/geodata/surroundings/tcr-surroundings.bin",
+  "roadsideExtract":"assets/geodata/surroundings/tcr-roadside.bin",
+  "offline":{
+    "assets/geodata/surroundings/tcr-surroundings.bin":"4c3a481fd1a76bef8a456f68b7e19c4d849a01da32c1899a747bbf0b392cd40f",
+    "assets/geodata/surroundings/tcr-roadside.bin":"fa8998c2fd533365b5900fd67e7417d31a3092fc131628d14cc5b543a876f7bf"
+  },
   "oppositeOffsetsM":{"hope":9},
   "skipPoleLegs":["hope"],
   "correctGroundLegs":["hope"],
