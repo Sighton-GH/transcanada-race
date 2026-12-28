@@ -13,7 +13,7 @@ export type Ground = { readonly kind: 'field' | 'court'; readonly x: number; rea
 
 /** Nothing of this is seen from farther off. */
 const REACH_M = 300, LINES_M = 170, LEVEL_M = 1.6;
-const WHITE: Rgb = [226, 227, 222], STEEL: Rgb = [128, 134, 136], DIRT: Rgb = [139, 103, 74], RED: Rgb = [176, 66, 40];
+const WHITE: Rgb = [226, 227, 222], STEEL: Rgb = [128, 134, 136], DIRT: Rgb = [118, 98, 79], RED: Rgb = [176, 66, 40];
 
 /** What an outline of a mapped pitch is, or null where it is no one ground: too small, too broken or several in one. */
 export function groundOf(area: Pick<Area, 'edges' | 'bearing'>): Ground | null {
