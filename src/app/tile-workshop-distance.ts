@@ -3,7 +3,24 @@ import type {LandCardPart} from '../world/land-scatter';
 type Transform=(positions:Float32Array)=>void;
 export class DistantPass {
  private transforms:Transform[]=[];
- constructor(private scatter:()=>LandCardPart[]){}
+ constructor(private scatter:()=>LandCardPart[],private bands?:()=>Iterable<LandCardPart[]>){}
+ async *stream(signal:AbortSignal){
+   signal.throwIfAborted();
+   if(!this.bands){yield* this.parts(signal);return;}
+   let start=performance.now();
+   for(const batch of this.bands()){
+     for(const part of batch){
+       signal.throwIfAborted();
+       for(const move of this.transforms)move(part.positions);
+       yield part;
+     }
+     if(performance.now()-start>=2){
+       await new Promise<void>(resolve=>setTimeout(resolve,0));
+       signal.throwIfAborted();
+       start=performance.now();
+     }
+   }
+ }
  transform(apply:Transform){this.transforms.push(apply);}
  *parts(signal:AbortSignal){
    signal.throwIfAborted();

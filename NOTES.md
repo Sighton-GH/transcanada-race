@@ -54,3 +54,4 @@ Code only. No tests, builds, drives or audits run. Defaults stay at now pending 
 52 Job 5 — build-roadside, osm-roadside, facades, pack4-buildings. Preserve measured hints independently by area, ease both transitions, alias unchanged wall positions. Inspect shader swap and shared buffer disposal.
 53 Job 6 — highway-structures and pack4-protection. Add closed mesh returns and buried posts at both wildlife approaches. Inspect nearby road clearances. Leave tunnels and bridge ends intact.
 54 Job 7 — land-map, forest-work, build-surroundings, pack4-fields. Optional original bounds support one pivot and consistent bearing. Add crop-specific seasonal colour and windrows. Check fitted land retains original bounds.
+55 Job 8 — tiles:b — tile-workshop host and distance, tile-land, land-scatter, pack4-tiles. Far columns yield in six-column strips and later installs can proceed. Type check clean. Check peak memory under fast cancellation. Scheduling limits are cooperative.

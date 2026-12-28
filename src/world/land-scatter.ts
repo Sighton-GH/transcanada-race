@@ -152,7 +152,7 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
   /** A tree that stands for itself near the camera. The first kinds of the forest are the planted ones, in the same order. */
   const stand = (x: number, y: number, z: number, species: number, height: number) => { input.close?.push(x, y + anchor.y, z, height, species + .999 * hash(Math.round(x * 4), Math.round(z * 4), 119)); };
   const within = (away: number | null) => !!input.close && away !== null && away < CAR_REACH_M;
-  if(input.route)for(const cell of use.cells)for(const line of cell.streets){
+  if(input.route&&input.pass!=="far")for(const cell of use.cells)for(const line of cell.streets){
     if(line.x1<bounds.x0||line.z1<bounds.z0||line.x0>bounds.x1||line.z0>bounds.z1||line.half<2)continue;
     const ll=input.route.frame.toGlobal({x:line.x[0],y:0,z:line.z[0]}),town=townAt(ll.lat,ll.lon);
     if(!town)continue;
@@ -361,5 +361,21 @@ function plantRows(input: ScatterInput, cards: CardBuilder, ground: (x: number, 
       cards.row({ x: p.x - anchor.x, y: g.height - .05, z: p.z - anchor.z }, { x: q.x - anchor.x, y: h.height - .05, z: q.z - anchor.z }, size, look.layer, Math.round(205 + 50 * hash(i, j, 35)), flip < .5 ? lo : 1-lo, flip < .5 ? hi : 1-hi);
       }
     }
+  }
+}
+
+/** Disjoint strips of the absolute woodland lattice. Include planted trees
+ * only once, even when their crowns extend into the following strip. */
+export function* forestBands(left:number,right:number){
+  for(let i=Math.floor(left/WOOD_STEP_M);i<=Math.floor(right/WOOD_STEP_M);i+=6)
+    yield [i*WOOD_STEP_M,Math.min(right,(i+6)*WOOD_STEP_M-.001)] as const;
+}
+export function* scatterDistant(input:ScatterInput){
+  let first=true;
+  for(const [x0,x1] of forestBands(input.bounds.x0,input.bounds.x1)){
+    const parts=scatterLand({...input,pass:'far',bounds:{...input.bounds,x0,x1},trees:first?input.trees:[]});
+    first=false;
+    // Keys include the strip to avoid sharing a renderer slot
+    yield parts.map(part=>({...part,key:x0+'/'+part.key}));
   }
 }

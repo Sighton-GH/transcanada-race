@@ -21,7 +21,7 @@ import { insideInterchangeArea, onInterchangePavement } from '../world/interchan
 import { WATER_BED_M } from '../world/corridor-grading';
 import { LAND, regionAt, type Region } from '../world/land-classes';
 import { landHash } from '../world/land-map';
-import { TREES_BY_LOOK_M, FOREST, scatterLand } from '../world/land-scatter';
+import { TREES_BY_LOOK_M, FOREST, scatterLand,scatterDistant } from '../world/land-scatter';
 import { reliefNoise } from '../world/natural-ground';
 import { treeKinds } from '../world/land-species';
 import { buildFerryTerminal } from '../world/ferry-terminal';
@@ -441,7 +441,7 @@ function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec
       const source={anchor:scatter.anchor,mesh:{...terrain.mesh,positions:terrain.mesh.positions.slice()}};
       const farInput={...scatter,sampler:ownGround(route,source,near,joins)};
       delete farInput.close;
-      distantPasses.set(terrain.mesh.positions,new DistantPass(()=>scatterLand({...farInput,pass:'far'})));
+      distantPasses.set(terrain.mesh.positions,new DistantPass(()=>scatterLand({...farInput,pass:'far'}),()=>scatterDistant(farInput)));
     }else{
     const far=scatterLand({...scatter,pass:'far'});
     terrain.mesh.cards=nearCards.concat(far);

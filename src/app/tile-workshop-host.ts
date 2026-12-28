@@ -96,8 +96,13 @@ export class TileWorkshopHost {
     }
     const { id, tileId } = request, controller = new AbortController();
     this.running.set(id, controller);
+    // Serialize joins and collision commits only. A released tile can finish
+    // sending its decorative batches while the next install is in progress.
+    let release!:()=>void;
+    const committed=new Promise<void>(resolve=>{release=resolve;});
     const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
-      : (this.queue = this.queue.then(() => {setGroundTier(request.detail??2);return this.prepare(id, tileId, controller.signal, request.paint);}));
+      : this.queue.then(() => {setGroundTier(request.detail??2);return this.prepare(id, tileId, controller.signal,release,request.paint);}).finally(release);
+    if(request.type==='prepare')this.queue=committed;
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
       this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
@@ -150,7 +155,7 @@ export class TileWorkshopHost {
     this.prepared.set(id, installed);
     return capture;
   }
-  private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<WorkshopTile> {
+  private async prepare(id: number, tileId: string, signal: AbortSignal, release:()=>void, paint?: PlannedPaint): Promise<WorkshopTile> {
     const timer=new TileTimer();
     tileClocks.set(signal,timer);
     const capture = await this.install(id, tileId, signal,timer).finally(()=>tileClocks.delete(signal));
@@ -206,10 +211,11 @@ export class TileWorkshopHost {
     const tile={timings:timer.times,surfaces,trunks:capture.trunks,...(roadMarkings?{roadMarkings}:{})};
     if(!later.length&&!delayed.length)return tile;
     this.post({type:'near',id,tile},[...buffersOf(tile)]);
+    release();
     for(const {index,work} of delayed){
       await new Promise<void>(resolve=>setTimeout(resolve,0));
       let left=farReserve;
-      for(const part of work.parts(signal))for(const chunk of uploads(part)){
+      for await(const part of work.stream(signal))for(const chunk of uploads(part)){
         const size=chunk.indices.byteLength+chunk.positions.byteLength+chunk.shape.byteLength+chunk.kind.byteLength;
         if(size>left)break;
         left-=size;

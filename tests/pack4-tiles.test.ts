@@ -60,3 +60,9 @@ it('defers scattering, preserves transform order and rebases the upload tail',()
  expect(()=>[...work.parts(controller.signal)]).toThrow();
  expect(calls).toBe(1);
 });
+import {forestBands} from '../src/world/land-scatter';
+it('visits every far column once across section zero',()=>{
+ const columns:number[]=[];
+ for(const [lo,hi] of forestBands(-145,288))for(let i=Math.floor(lo/24);i<=hi/24;i++)columns.push(i);
+ expect(columns).toEqual(Array.from({length:20},(_,i)=>i-7));
+});
