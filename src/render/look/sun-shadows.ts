@@ -1,4 +1,3 @@
-import {trials as pack} from '../../trials/pack-6';
 /**
  * The sun's shadows: cars, trees, buildings, bridges, barriers and signs cast them, in slices that get coarser with
  * distance (cascades). Before, only cars did, so nothing else stood on the ground it was on.
@@ -26,12 +25,8 @@ export const shadeOpen=(daylight:number):number=>.55*(1-Math.min(1,Math.max(0,da
 export function createSunShadows(light:DirectionalLight,look:number,texels:number):CascadedShadowGenerator|null{
  const level=SHADOW_LEVELS[Math.max(0,Math.min(SHADOW_LEVELS.length-1,Math.round(look)))];if(!level||texels<=0)return null;
  const g=new CascadedShadowGenerator(Math.min(level.texels,Math.max(1024,texels)),light);
- g.numCascades=level.slices;g.lambda=.86;g.shadowMaxZ=level.reachM;g.stabilizeCascades=true;g.cascadeBlendPercentage=pack.shadows!=='now'?.18:look>=3?.08:0;g.depthClamp=true;
+ g.numCascades=level.slices;g.lambda=.86;g.shadowMaxZ=level.reachM;g.stabilizeCascades=true;g.cascadeBlendPercentage=look>=3?.08:0;g.depthClamp=true;
  g.usePercentageCloserFiltering=true;g.filteringQuality=level.quality;g.bias=.0016;g.normalBias=.018;g.darkness=0;g.frustumEdgeFalloff=1;
- if(pack.shadows==='d'&&look>=3){
-  g.useContactHardeningShadow=true;
-  g.contactHardeningLightSizeUVRatio=penumbra(light.direction.y);
- }
  g.freezeShadowCastersBoundingInfo=true;
  drawSliceBySlice(g);
  return g;
@@ -74,9 +69,4 @@ export class SceneryCasters {
    else if(!near&&this.casting.has(mesh)){g.removeShadowCaster(mesh,false);this.casting.delete(mesh);}
   }
  }
-}
-
-export function penumbra(vertical:number){
- const low=1-Math.min(1,Math.abs(vertical))
- return .009+.029*low*low
 }

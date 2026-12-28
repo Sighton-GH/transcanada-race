@@ -1,4 +1,3 @@
-import {trials as packSix} from '../trials/pack-6';
 import {damageFacade} from "./car-wall-contact";
 import {weatherConcrete} from './land-concrete';
 import {setGroundTier} from '../world/ground-tier';
@@ -481,7 +480,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     // distance above the signed +/- 6 m/s current in 16-unit intervals.
     for(let i=0;i<current.length;i+=2)current[i]!+=100000+16*surface.inland.shore[i/2]!;
     const bed=surface.inland.depthM;
-    if(packSix.water!=='now'&&bed&&bed.length===current.length/2)for(let i=0;i<bed.length;i++)current[2*i+1]+=16*(1+Math.round(16*Math.min(64,Math.max(0,bed[i]))));
+    if(bed&&bed.length===current.length/2)for(let i=0;i<bed.length;i++)current[2*i+1]+=16*(1+Math.round(16*Math.min(64,Math.max(0,bed[i]))));
     for(const mesh of spatialSurface('inland-'+id,positions,indices,current,finish.material,[],finish,reclaim)){
      if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
      mesh.useVertexColors=false;
