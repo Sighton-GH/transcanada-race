@@ -1,3 +1,4 @@
+import {trials as pack} from '../../trials/pack-6';
 /**
  * The soft shade where things meet: under a car, along the foot of a barrier, between tufts and in the folds of a rock
  * face. The sun's shadow map knows only the sun; the light of the whole sky is kept out too wherever something stands
@@ -48,6 +49,20 @@ vec2 shadeAt(vec2 uv){
   // Sky on one side is no slope that goes on: a road would darken itself toward the horizon.
   hidden=hidden+clamp(lean*1.5,0.,1.)*(1.-smoothstep(1.1,2.6,lean))*step(.0003,min(one,two));
  }
+ ${pack.shadows==='b'?`
+ if(z<34.){
+  float hit=0.;
+  for(int j=1;j<9;j++){
+   float span=float(j)*.26;
+   vec2 ray=vec2(.47*shadeView.y/shadeView.x,.88)*span/metres;
+   float fwd=shadeNear(uv+ray);
+   float back=shadeNear(uv-ray);
+   float delta=z-2./max(.00001,fwd+back);
+   hit=max(hit,smoothstep(.025,.15,delta)*(1.-smoothstep(.3,1.4,delta))*step(.001,min(fwd,back)));
+  }
+  hidden=hidden+hit*shadeHow.x*.42*(1.-smoothstep(18.,34.,z));
+ }
+ `:''}
  return vec2(1.-min(1.,1.3*hidden/shadeHow.x),here);
 }
 `;
