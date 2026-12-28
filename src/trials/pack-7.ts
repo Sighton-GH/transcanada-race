@@ -1,7 +1,7 @@
 export const choices = {
   carry:{default:'now',now:'Pack 4 baseline',a:'Check full irrigation circles and catch fence tie-ins',b:'Also constrain triangular parking slope in all directions'},
   parcels:{default:'now',now:'Pack 4 baseline',a:'Quantized render parcels with octahedral normals',b:'128 m terrain blocks with independent visual detail',c:'Packed terrain blocks'},
-  civic:{default:'now',now:'Pack 4 baseline',a:'Mapped benches, play equipment and crossings',b:'Add industrial and recreation site equipment'},
+  civic:{default:'now',now:'Pack 4 baseline',a:'Mapped benches, play equipment and crossings',b:'Add industrial and recreation site equipment',c:'Fit distinctive features to mapped grounds and suppress inferred crossings'},
   mouth:{default:'now',now:'Pack 4 baseline',a:'Weld short edges on the clipped union',b:'Weld with draped paint and paired gore stripes',c:'Curved ramp stations with constrained cuts and rumble tabs'},
   homes:{default:'now',now:'Pack 4 baseline',a:'Street-facing steps and bays plus simple background',b:'Add carports and simplify from 130 m',c:'Regional street fronts and thin-instance background shells'},
   parking:{default:'now',now:'Pack 4 baseline',a:'Traffic hulls with six-sided tyres',b:'Finer traffic silhouettes and winter covers',c:'Group by model with movable ranges and rest-stop rigs'},

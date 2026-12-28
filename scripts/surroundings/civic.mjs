@@ -9,8 +9,8 @@ export function civicKind(t){
  if(t.leisure==='park')return THINGS.park;
  if(t.landuse==='railway')return THINGS.yard;
  if(t.landuse==='quarry')return THINGS.pit;
- if(t.industrial==='port')return THINGS.port;
- if(t.industrial==='sawmill')return THINGS.mill;
+ if(t.industrial==='port'||t.landuse==='port'||t.harbour==='yes')return THINGS.port;
+ if(t.industrial==='sawmill'||t.man_made==='sawmill')return THINGS.mill;
  if(['plant','substation'].includes(t.power))return THINGS.plant;
  return -1;
 }

@@ -56,6 +56,9 @@ export function landClass(t) {
   if (use === 'greenhouse_horticulture') return LAND.greenhouses;
   if (use === 'farmland' || use === 'allotments') return /grass|hay|pasture/.test(crop) ? LAND.pasture : LAND.field;
   if (use === 'farmyard') return LAND.farmyard;
+  if (t.amenity==='school'||t.amenity==='college')return LAND.civic;
+  if (play==='playground')return LAND.lawn;
+  if (t.industrial==='sawmill'||t.industrial==='port'||t.power==='plant'||t.power==='substation')return LAND.industrial;
   if (play === 'pitch' || play === 'track') return LAND.pitch;
   if (play === 'park' || play === 'golf_course' || play === 'garden' || play === 'stadium' || use === 'grass' || use === 'village_green' || use === 'recreation_ground' || use === 'cemetery') return LAND.lawn;
   if (t.amenity === 'parking') return t.parking === 'underground' || t.parking === 'multi-storey' ? 0 : LAND.parking;
@@ -315,7 +318,7 @@ export function main(args = process.argv.slice(2)) {
       }
     }
   }
-  if (path&&config.includeRoadsideAnswers) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
+  if (path&&(config.includeRoadsideAnswers||config.furniture||args.includes('--furniture'))&&existsSync(resolve(ROOT,'assets/geodata/osm-roadside'))) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
   const beside = args.indexOf('--roadside'); if (beside >= 0) { const more = readExtract(args[beside + 1]); Object.assign(extract.groups, { wires: more.groups.wires, barriers: more.groups.barriers }); const had = new Set(extract.groups.points.map(p => p.id)); for (const lamp of more.groups.lamps) if (!had.has(lamp.id)) extract.groups.points.push(lamp); }
   enrich(extract,args.includes('--furniture')?args[args.indexOf('--furniture')+1]:config.furniture);
   const trains = railLines(extract.groups.rail ?? []);

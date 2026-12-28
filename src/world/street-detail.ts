@@ -35,7 +35,9 @@ export function pedestrianDetails(input:ThingsInput,out:ThingBuilder,walks:Float
       }
       out.face(corners,rgb);
     };
-    for(let a=-half+1;a<half;a+=.85){
+    const mapped=pack7.civic!=='now'&&input.cells.some(cell=>cell.data.things.some(([kind,u,v])=>
+      kind===THINGS.crossing&&Math.hypot(x+anchor.x-cell.x-u*LAND_STEP_M,z+anchor.z-cell.z-v*LAND_STEP_M)<6));
+    if(!mapped)for(let a=-half+1;a<half;a+=.85){
       const p=at(a,0);
       if(use.at(p.x+anchor.x,p.z+anchor.z)===LAND.street)mark(a,0,.23,1.35);
     }
@@ -226,7 +228,8 @@ export function streetAxis(input:ThingsInput,x:number,z:number,other?:{nx:number
   return axis;
 }
 export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
-  let remaining=32;
+  let remaining=pack7.civic==='c'?24:32;
+  const painted=new Set<string>();
   const {anchor,bounds:b,interval,route}=input;
   const occupied:{x:number;z:number}[]=[];
   function place(X:number,Z:number,nx:number,nz:number,k:number,period=60,offset=0,group=signalOffset(nx,nz),green=0,yellow=3){
@@ -253,12 +256,14 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
     if(x<b.x0||x>=b.x1||z<b.z0||z>=b.z1)continue;
     const a=streetAxis(input,x,z);
     if(k===THINGS.crossing){
-      if(a&&remaining>0){
+      const key=a?Math.round(a.x/2)+','+Math.round(a.z/2):'';
+      if(a&&remaining>0&&!painted.has(key)&&Math.hypot(a.x-x,a.z-z)<a.half+2){
+        painted.add(key);
         out.begin(x-anchor.x,z-anchor.z,true);
         for(let i=-2;i<=2;i++){
           const corners:[number,number,number][]=[];
           for(const [u,v] of [[-1,-1],[-1,1],[1,1],[1,-1]]){
-            const X=a.x+u*a.half*a.nx-(i*.7+v*.17)*a.nz-anchor.x,Z=a.z+u*a.half*a.nz+(i*.7+v*.17)*a.nx-anchor.z;
+            const X=a.x+(i*.7+u*.17)*a.nx-v*1.45*a.nz-anchor.x,Z=a.z+(i*.7+u*.17)*a.nz+v*1.45*a.nx-anchor.z;
             const Y=input.sampler.sampleHeight(X,Z);if(Y!==undefined)corners.push([X,Y+.035,Z]);
           }
           if(corners.length===4)out.face(corners,white);
@@ -266,7 +271,16 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
       }continue;
     }
     if(k>=THINGS.bench){
-      if(remaining>0&&pack7.civic!=="now"&&(k<=THINGS.play||pack7.civic==="b")&&civicSite(input,out,k,x,z,a?.nx??1,a?.nz??0))remaining--;
+      if(remaining>0&&pack7.civic!=="now"&&(k<=THINGS.play||pack7.civic!=="a")){
+        const spread=pack7.civic==='c'&&k>THINGS.bench;
+        for(let j=0;j<(spread?17:1);j++){
+          const radius=j===0?0:j<9?6:12;
+          const X=x+Math.cos(j*Math.PI/4)*radius,Z=z+Math.sin(j*Math.PI/4)*radius;
+          if(X<b.x0||X>=b.x1||Z<b.z0||Z>=b.z1||input.past?.(X,Z))continue;
+          if(occupied.some(q=>Math.hypot(q.x-X,q.z-Z)<4))continue;
+          if(civicSite(input,out,k,X,Z,a?.nx??1,a?.nz??0)){occupied.push({x:X,z:Z});remaining--;break;}
+        }
+      }
       continue;
     }
     if(!a){

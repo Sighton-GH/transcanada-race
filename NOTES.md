@@ -84,3 +84,7 @@ Mouth c: 48 extra ramp cross-sections/group, max 96 rumble tabs/tile. ~1600 face
 
 21 Mouth c. Refine curved rows and use maximum-altitude cuts, drape, chevrons and capped rumble bars. Check slivers and shared boundaries. TypeScript clean through 20.  
 NOTES.md,src/trials/pack-7.ts,src/world/curved-mouth.ts,src/world/junction.ts,src/world/pavement-cut.ts,src/world/road-link-meshes.ts,src/world/road-links.ts,tests/pack7-mouth.test.ts
+Civic c: limit 24 sites, 96 triangles each, .36 MB, mapped area tags classified before generic land.
+
+22 Civic c. Site-specific ground, stacks, aggregate piles and mapped crossing preference. Check building, railway and street exclusions in dense towns.  
+NOTES.md,scripts/surroundings/build-surroundings.mjs,scripts/surroundings/civic.mjs,src/trials/pack-7.ts,src/world/civic-fittings.ts,src/world/street-detail.ts,tests/pack7-sites.test.ts
