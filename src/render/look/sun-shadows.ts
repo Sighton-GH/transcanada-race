@@ -37,9 +37,16 @@ const SLICE_MARGIN_M=5;
 /** Draws in each slice only what can throw a shadow into it: the engine would draw the whole list in every one of them. */
 export function drawSliceBySlice(g:CascadedShadowGenerator):void{
  const map=g.getShadowMap();if(!map)return;
+ const cached=new WeakMap<AbstractMesh,number[]>();
  leaveOut(map,(mesh,slice)=>{
+  const stagger=pack.shadows==='c'&&slice>=2;
+  const frame=stagger?mesh.getScene().getFrameId():0;
+  let history=stagger?cached.get(mesh):undefined;
+  if(stagger&&history&&history[slice]!==undefined&&frame%2!==slice%2)return history[slice]>0;
   const low=g.getCascadeMinExtents(slice),high=g.getCascadeMaxExtents(slice),view=g.getCascadeViewMatrix(slice);
-  return !low||!high||!view||reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high);
+  const keep=!low||!high||!view||reachesSlice(mesh.getBoundingInfo().boundingSphere,view.m,low,high);
+  if(stagger){if(!history){history=[];cached.set(mesh,history)}history[slice]=Number(keep)}
+  return keep;
  });
 }
 /** Whether a ball lies in the slice's square as the sun sees it. What stands on the sun's side of the slice counts too: its shadow falls in. */
