@@ -2,6 +2,8 @@ import type {WorldRoute} from '../../world/route'
 type Stations=Pick<WorldRoute,'stationAt'|'stationFrom'|'stationCount'|'stationStructure'>
 export function expansionStations(route:Stations,centre:number){
  const ends:number[]=[]
+ // A route laid out by its line alone knows no stations, and so no bridges.
+ if(!(route.stationCount>1))return ends
  for(let i=Math.max(1,route.stationFrom(centre-150));i<route.stationCount;i++){
   const s=route.stationAt(i)
   if(s>centre+150)break

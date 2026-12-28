@@ -581,7 +581,7 @@ export class GameRenderer {
   const sheltered=roadHere.structure==='tunnel';
   this.gravelWake=false;let dustSide=0;
   // Dust behind a wheel that runs on the gravel beside the pavement.
-  if(!sheltered&&roadHere.structure!=='bridge'&&weather.kind==='clear'&&weather.wetness<.15&&(state.wheels.rearLeft.grounded||state.wheels.rearRight.grounded)){
+  if(Math.abs(state.speedMps)>9&&!sheltered&&roadHere.structure!=='bridge'&&weather.kind==='clear'&&weather.wetness<.15&&(state.wheels.rearLeft.grounded||state.wheels.rearRight.grounded)){
    if(roadHere.width!==this.shoulderWidth){
     const edges=roadEdges(roadHere.width)
     this.shoulderWidth=roadHere.width;this.pavementLeft=edges.pavedLeftM;this.pavementRight=edges.pavedRightM

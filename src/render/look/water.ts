@@ -208,7 +208,8 @@ const TILES=[4096/71,819.2/43,819.2/149,4096/2700].map(v=>v.toFixed(5));
 export const SHOAL_FOAM=`  // How fast the stream is against the waves of water this shallow (the Froude number): near one and above, it breaks over its bed.
   float froude=swift*inversesqrt(max(.38,9.81*depth));
   float shallow=smoothstep(.36,1.12,froude)*smoothstep(.06,.21,depth);
-  float foam=shallow*smoothstep(.05,.9,riffle+.22)*.8;
+  // Along the banks and over bars; in the middle of a deep river the tongue of the current is only streaked.
+  float foam=shallow*smoothstep(.05,.9,riffle+.22)*.8*(1.-smoothstep(4.,7.5,wtShore));
   slColour=mix(slColour,light*vec3(.76,.86,.87),foam*(1.-wtIce.x)*(1.-smoothstep(.11,.52,grain)));
 `
 export const WATER_FINISH=`
@@ -358,7 +359,7 @@ ${sheet?`
    crestA=clamp(crestA*2.,-1.,1.);crestB=clamp(crestB*2.,-1.,1.);}
   float riffle=mix(crestA,crestB,abs(phase*2.-1.))*(1.-smoothstep(.4,1.8,grain));
 ${SHOAL_FOAM}  float churn=smoothstep(1.65,4.6,swift)*smoothstep(.3,.95,riffle);
-  slColour=mix(slColour*(1.+.05*riffle),light*.75,churn*.5*(1.-smoothstep(.3,2.,grain)));
+  slColour=mix(slColour*(1.+.05*riffle),light*.75,churn*.36*(1.-smoothstep(.3,2.,grain)));
  }`:''}
 }
 {${HAZE}}
