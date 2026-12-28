@@ -11,8 +11,8 @@ import {queueLook} from './chain';
 import {warningDistance} from './police-tactics';
 import {orders} from '../trials/pack-5';
 import {tow as recoveryMode} from '../trials/pack-5';
-import {hitch} from '../trials/pack-5';
-import {liftAngle,loadGrade,towPath} from './incident';
+import {hitch,cradle} from '../trials/pack-5';
+import {liftedCentre,liftedPitch,liftAngle,loadGrade,towPath} from './incident';
 import {pullsOver,PULL_OVER,sceneOver,validWork,recoveryStep,SALVAGE_SECONDS,validRecovery,clearance,approachStation,arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
 import { crossStrip, dragStrip, STRIP, stripPlace, type Strip } from './roadblock';
 import { aheadMps, assignParts, BACK_UP, behindMps, BLOCKADE, blockadeModel, blockingUnits, crosswiseRad, dispatchPace, isHeavy, openLane, responseLevel, TACTICS, type ResponseLevel } from './police-tactics';
@@ -582,12 +582,23 @@ export class WorldActorManager {
           w.position.x=v.position.x+cos*x+sin*projected;
           w.position.z=v.position.z-sin*x+cos*projected;
           const rise=Math.max(0,(t-.72)/.28);
-          w.position.y=v.position.y+z*Math.sin(grade)-truck.cogHeightM+load.cogHeightM+(lift?.32:1.23)*rise;
+          const bedY=v.position.y+z*Math.sin(grade)-truck.cogHeightM;
+          const raised=lift&&cradle!=='now',frontRise=.64*rise;
+          let rearRise=0;
+          if(raised&&cradle==='b'&&rise>0){
+            const rear=load.wheelbaseM*load.frontWeightFraction;
+            const expected=bedY-rear*Math.sin(grade);
+            const sample=this.coordinator.physics.roadHeightAt(w.position.x-rear*Math.sin(v.heading+joint),
+              w.position.z-rear*Math.cos(v.heading+joint),expected,.65);
+            rearRise=clamp((sample??expected)-expected,-.28,.28)*rise;
+          }
+          const height=raised?liftedCentre(load.frontWeightFraction,frontRise,rearRise):(lift?.32:1.23)*rise;
+          w.position.y=bedY+load.cogHeightM+height;
           const yaw=Math.atan2(Math.sin(v.heading-start.heading),Math.cos(v.heading-start.heading));
           w.heading=start.heading+yaw*Math.min(1,t/.7)+joint;
-          const pitch=-grade/2+(lift?-.32*rise/load.wheelbaseM:-.14*Math.sin(rise*Math.PI)),half=w.heading/2;
+          const pitch=raised?-.5*liftedPitch(grade,frontRise,rearRise,load.wheelbaseM):-grade/2+(lift?-.32*rise/load.wheelbaseM:-.14*Math.sin(rise*Math.PI)),half=w.heading/2;
           if(t===1){
-            this.coordinator.physics.secureLoad(actor.id,w,lift,-z,x,joint);
+            this.coordinator.physics.secureLoad(actor.id,w,lift,-z,x,joint,height,raised?pitch+grade/2:0);
             const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane);
             if(lane)actor.laneOffsetM=easeLateral(actor.laneOffsetM,this.laneOffset(lane,context.routeMetadata,actor.progressM),Math.abs(v.speedMps),VEHICLE_FIXED_DT);
           }

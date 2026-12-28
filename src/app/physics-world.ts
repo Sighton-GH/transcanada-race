@@ -2,7 +2,7 @@ import {cargoKind,loads,type Load} from '../world/scene-loads';
 import {absorb} from '../vehicles/crumple';
 import {crush} from '../trials/pack-5';
 import {probeDue} from '../vehicles/deck-probe';
-import {deck,fragments} from '../trials/pack-5';
+import {cradle,deck,fragments} from '../trials/pack-5';
 import {rubble,sweep,pushFragments} from '../world/scene-rubble';
 import {memory} from '../trials/pack-5';
 import {bounded,compact,validSurroundings,type Surroundings} from '../race/surroundings';
@@ -619,21 +619,23 @@ export class PhysicsWorld {
   /** A secured wreck moves and collides with the chassis. Only the supported
    * fraction of a lifted car bears on the tow vehicle's suspension. */
   private readonly payloads=new WeakMap<RigidBody,Collider>();
-  secureLoad(id:string,v:VehicleState,lift:boolean,offset:number,x=0,yaw=0){
+  secureLoad(id:string,v:VehicleState,lift:boolean,offset:number,x=0,yaw=0,rise=lift?.32:1.23,halfPitch=0){
     const a=this.agents.get(id);
     if(!a)return;
     const current=this.payloads.get(a.body);
     if(current&&!lift)return;
     const d=getVehicleDefinition(v.definitionId),truck=getVehicleDefinition(a.state.definitionId);
-    const height=(lift?.32:1.23)+d.heightM*.52-truck.cogHeightM;
+    const height=rise+d.heightM*.52-truck.cogHeightM;
+    const c=Math.cos(yaw/2),s=Math.sin(yaw/2),u=Math.sin(halfPitch),vPitch=Math.cos(halfPitch);
+    const rotation={x:c*u,y:s*vPitch,z:-s*u,w:c*vPitch};
     if(current){
       current.setTranslationWrtParent({x,y:height,z:-offset});
-      current.setRotationWrtParent({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)});
+      current.setRotationWrtParent(rotation);
       return;
     }
     const payload=RAPIER.ColliderDesc.cuboid(d.widthM*.47,d.heightM*.38,d.lengthM*.46)
-      .setTranslation(0,(lift?.32:1.23)+d.heightM*.52-truck.cogHeightM,-offset)
-      .setMass(d.massKg*(lift?.42:1)).setFriction(.43).setCollisionGroups(CAR_GROUPS)
+      .setTranslation(x,height,-offset).setRotation(rotation)
+      .setMass(d.massKg*(lift?(cradle==="now"?.42:d.frontWeightFraction):1)).setFriction(.43).setCollisionGroups(CAR_GROUPS)
       .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
     const part=this.world.createCollider(payload,a.body);a.colliders.push(part);
     a.body.recomputeMassPropertiesFromColliders();this.payloads.set(a.body,part);this.bodyRevision++;

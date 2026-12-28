@@ -20,3 +20,10 @@ it.each([false,true])('trails a right turn and straightens after it',damped=>{
  expect(liftAngle(yaw,0,7,5,2.8,.1,damped)).toBeGreaterThan(yaw);
 });
 it('follows truck pitch',()=>expect(loadGrade({x:-Math.sin(.04),y:0,z:0,w:Math.cos(.04)})).toBeCloseTo(.08));
+import {liftedCentre,liftedPitch} from '../src/ai/incident';
+it.each([.39,.5,.62])('keeps rear axle seated across weight splits of %d',share=>{
+ const pitch=liftedPitch(0,.64,-.08,2.7);
+ const y=liftedCentre(share,.64,-.08);
+ expect(y-2.7*share*Math.sin(pitch)).toBeCloseTo(-.08);
+ expect(y+2.7*(1-share)*Math.sin(pitch)).toBeCloseTo(.64);
+});

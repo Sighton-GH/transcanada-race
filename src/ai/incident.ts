@@ -90,3 +90,11 @@ export function liftAngle(yaw:number,rate:number,speed:number,pivot:number,base:
 export function loadGrade(q:{x:number;y:number;z:number;w:number}|undefined){
  return q?Math.asin(Math.max(-1,Math.min(1,2*(q.y*q.z-q.w*q.x)))):0;
 }
+
+/** The axle opposite the lift stays on the road. Its share of the load is still tyre-supported. */
+export function liftedCentre(frontShare:number,frontRise:number,rearRise:number){
+ return rearRise+(frontRise-rearRise)*frontShare;
+}
+export function liftedPitch(base:number,frontRise:number,rearRise:number,wheelbase:number){
+ return base+Math.asin(Math.max(-.55,Math.min(.55,(frontRise-rearRise)/wheelbase)));
+}
