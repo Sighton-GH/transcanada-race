@@ -11,7 +11,7 @@ export const choices = {
   textures: ['predict road direction and speed', 'bounded shared array pages'],
   mirrors: ['trim and halve cadence', 'share rear projection'],
   water: ['moving shoals and rippled ice margins'],
-  night: ['distribute lamps by cell', 'bake street pools at tile load'],
+  night: ['distribute lamps by cell', 'bake street pools at tile load', 'fade street lighting toward first excluded lamp'],
   weather: ['gusts, spray, snow wake, leaves, insects and glass mist'],
   road: ['aggregate, worn paint, drying lines and winter glaze','time-dependent wheel film with gravel margins'],
   shadows: ['tile canopy shade', 'near depth rays', 'retain alternating stable far shadow layers','height-dependent contact hardening'],

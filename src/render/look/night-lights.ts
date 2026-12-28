@@ -161,7 +161,17 @@ export class NightLights {
     }
     lit.sort((a,b)=>a.d-b.d)
    }
-   for(const l of lit.slice(0,Math.max(0,level.lamps-lamps.length)))lamps.push(l.lamp);
+   const budget=Math.max(0,level.lamps-lamps.length)
+   const edge=lit[budget]?.d??Infinity
+   for(let i=0;i<budget&&i<lit.length;i++){
+    const {lamp,d}=lit[i]
+    if(pack.night==='c'){
+     // Each entry owns the RGB triple returned by scale above.
+     const gain=lampGain(d,edge),rgb=lamp.colour as [number,number,number]
+     rgb[0]*=gain;rgb[1]*=gain;rgb[2]*=gain
+    }
+    lamps.push(lamp)
+   }
   }
   this.draw(glows,eye);return lamps.slice(0,level.lamps);
  }
@@ -180,5 +190,9 @@ export class NightLights {
   this.mesh.updateVerticesData(VertexBuffer.PositionKind,p);this.mesh.updateVerticesData(VertexBuffer.ColorKind,c);
  }
  dispose():void{this.mesh.dispose();this.material.dispose();this.picture.dispose();this.street.clear();}
+}
+export function lampGain(distance:number,edge:number){
+ const t=Math.max(0,Math.min(1,(edge-distance)/Math.min(24,Math.max(1,edge*.32))))
+ return t*t*(3-2*t)
 }
 export const lampCell=(x:number,z:number)=>Math.floor(x/32)*1048576+Math.floor(z/32)
