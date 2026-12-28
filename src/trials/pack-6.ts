@@ -1,5 +1,8 @@
 // Query format: ?try=light:a. Overrides are immutable for this drive.
 export const choices = {
+  prepare: ['idle material warmup and measured loading'],
+  textures: ['predict road direction and speed', 'bounded shared array pages'],
+  mirrors: ['trim and halve cadence', 'share rear projection'],
   water: ['moving shoals and rippled ice margins'],
   night: ['distribute lamps by cell', 'bake street pools at tile load'],
   weather: ['gusts, spray, snow wake, leaves, insects and glass mist'],

@@ -1,3 +1,4 @@
+import {trials as pack} from '../trials/pack-6';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
@@ -395,7 +396,7 @@ export class CockpitMirrors {
         let slot = scene.getFrameId();
         for (const { surface, texture } of this.entries) {
           const middle = surface.mesh.name === 'rear-view-mirror';
-          texture.defer = count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
+          texture.defer = pack.mirrors !== 'now' ? texture.requested && slot++ % 2 === 0 : count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
           texture.requested = false;
           texture.clearAdmission();
         }
@@ -409,6 +410,7 @@ export class CockpitMirrors {
   private canRender(mesh: AbstractMesh): boolean {
     const playerRoot = this.playerRoot;
     if (!playerRoot || mesh === playerRoot || mesh.isDescendantOf(playerRoot) || this.mirrorMeshes.has(mesh)) return false;
+    if (pack.mirrors !== 'now' && /^(verge-|windscreen-|weather-|forest-near-|grass-|lamp-glow)/.test(mesh.name)) return false;
     // A mirror draws the far land itself, never its depth-only stand-in.
     if ((mesh.metadata as { farOccluder?: boolean } | null)?.farOccluder || hasMirrorReflection(mesh.material)) return false;
     return true;
@@ -448,7 +450,13 @@ export class CockpitMirrors {
     this.inverseRoot.transposeToRef(this.rootNormalMatrix);
     this.refreshRenderLists();
 
+    const shared = pack.mirrors === 'b' ? this.entries.find(e => e.surface.mesh.name === 'rear-view-mirror') ?? this.entries[0] : undefined;
     for (const entry of this.entries) {
+      if (shared && entry !== shared) {
+        entry.texture.clearAdmission();
+        if (entry.material.reflectionTexture !== shared.texture) entry.material.reflectionTexture = shared.texture;
+        continue;
+      }
       const texture = entry.texture;
       if (entry.material.reflectionTexture !== texture) entry.material.reflectionTexture = texture;
       texture.fitResolution(resolution);
