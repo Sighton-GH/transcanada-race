@@ -41,6 +41,14 @@ export function groundOf(area: Pick<Area, 'edges' | 'bearing'>): Ground | null {
   return null;
 }
 
+/** Places all over a ground, along and across it. */
+function samples(ground: Ground): [number, number][] {
+  const out: [number, number][] = [];
+  if (ground.kind === 'diamond') { const r = Math.min(ground.long * .6, 45); for (let i = 0; i <= 4; i++) for (const t of [.12, .35, .6, .8, 1]) { const a = (i / 4 - .5) * Math.PI / 2 * .98; out.push([Math.cos(a) * r * t, Math.sin(a) * r * t]); } return out; }
+  for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) out.push([i / 3 * ground.long * .45, j / 2 * ground.wide * .44]);
+  return out;
+}
+
 export function sportsGrounds(input: ThingsInput, out: ThingBuilder): void {
   const { anchor, bounds: b, sampler, use } = input;
   for (const cell of input.cells) for (const area of cell.areas) {
@@ -55,6 +63,8 @@ export function sportsGrounds(input: ThingsInput, out: ThingBuilder): void {
       const X = ground.x + u * c - v * s, Z = ground.z + u * s + v * c, y = sampler.sampleHeight(X - anchor.x, Z - anchor.z);
       return y === undefined || Math.abs(y - foot) > LEVEL_M || use.at(X, Z) !== LAND.pitch || input.taken(X, Z) || input.built(X, Z) ? null : [X - anchor.x, y + up, Z - anchor.z];
     };
+    // A ground is whole or it isn't there: half a goal line by a ditch, or bases in a hedge, look like a mistake.
+    if (!samples(ground).every(([u, v]) => place(u, v))) continue;
     const paint = (u: number, v: number, U: number, V: number, half: number, rgb: Rgb) => {
       const n = Math.max(1, Math.ceil(Math.hypot(U - u, V - v) / 5)), l = Math.hypot(U - u, V - v) || 1, du = (V - v) / l * half, dv = -(U - u) / l * half;
       for (let k = 0; k < n; k++) { const at = (t: number, side: number) => place(u + (U - u) * t + du * side, v + (V - v) * t + dv * side, .04), q = [at(k / n, -1), at((k + 1) / n, -1), at((k + 1) / n, 1), at(k / n, 1)]; if (q.every(p => p)) out.face(up(q as Corner[]), rgb); }
@@ -71,7 +81,7 @@ export function sportsGrounds(input: ThingsInput, out: ThingBuilder): void {
           // Grass grows inside the bases.
           if (j > 1 && j < 4 && i > 0 && i < n - 1) continue; if (q.every(p => p)) out.face(up((j === 1 ? q.slice(1) : q) as Corner[]), DIRT);
         }
-        for (const side of [-1, 1]) paint(1, side, ground.long * .66, side * ground.long * .66, .06, WHITE);
+        for (const side of [-1, 1]) paint(1, side, Math.min(ground.long * .42, 32), side * Math.min(ground.long * .42, 32), .06, WHITE);
       }
       // The fence behind the batter: three panels.
       const fence = [[-3.2, -6.4], [-6, -2.6], [-6, 2.6], [-3.2, 6.4]].map(([u, v]) => place(u!, v!));
