@@ -1,0 +1,20 @@
+// Query format: ?try=light:a. Overrides are immutable for this drive.
+export const choices = {
+  light: ['height probes and warm bounce', 'slope and albedo bounce', 'directional dome fill'],
+} as const
+type Key = keyof typeof choices
+type Choice = 'now' | 'a' | 'b' | 'c'
+// now preserves the existing path. Experimental paths opt in pending profiling.
+export function selectTrials(query: string) {
+  const result = Object.create(null) as Record<Key, Choice>
+  for (const key of Object.keys(choices) as Key[]) result[key] = 'now'
+  for (const entry of (new URLSearchParams(query).get('try') ?? '').split(',')) {
+    const [name, pick, extra] = entry.split(':')
+    const key = name as Key
+    if (extra !== undefined || !Object.hasOwn(choices, key)) continue
+    if (pick === 'now' || (/^[abc]$/.test(pick) && pick.charCodeAt(0)-97 < choices[key].length))
+      result[key] = pick as Choice
+  }
+  return Object.freeze(result)
+}
+export const trials = selectTrials(typeof location === 'undefined' ? '' : location.search)

@@ -1,3 +1,4 @@
+import {trials as pack} from '../trials/pack-6';
 import '@babylonjs/core/Materials/Textures/baseTexture.polynomial';
 import {CubeMapToSphericalPolynomialTools} from '@babylonjs/core/Misc/HighDynamicRange/cubemapToSphericalPolynomial';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
@@ -166,6 +167,12 @@ export class Atmosphere {
   // Without the post pass, preserve more fill on surfaces facing away from the moon.
   const floor=this.night*((this.profile?.post===0?1.82:.9)-overcast*.12);
   const grey=(sum[0]*.3+sum[1]*.55+sum[2]*.15);this.skyLight=sum.map((v,i)=>(v*.62+grey*.38)/weight*SKY_LIGHT+MOONLIGHT[i]!*floor) as Rgb;
+  if(pack.light!=='now'){
+   const day=1-this.night;
+   this.skyLight[0]*=1-.29*day;this.skyLight[1]*=1-.13*day;this.skyLight[2]*=1+.16*day;
+   this.sunLight[0]*=1+.21*day;this.sunLight[2]*=1-.1*day;
+   for(let k=0;k<3;k++)this.haze[k]=this.haze[k]*.74+this.zenith[k]*.26;
+  }
   const back=snowy?[.62,.66,.72]:[.13,.125,.085],high=Math.max(0,sun.y);this.groundLight=back.map((k,i)=>k*(this.skyLight[i]!+this.sunLight[i]!*high)) as Rgb;
  }
  /** A reflection cube that matches the sky (lit sky above, dim haze below), rebuilt when the sun moves: every few
