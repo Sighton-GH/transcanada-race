@@ -1,3 +1,5 @@
+import {pack7} from '../trials/pack-7';
+import {solveNetwork} from './network-profile';
 import {blockedBay,clearReturns,widenSpans} from "./bridge-return";
 import {trials} from "../trials/pack-3";
 import {bendProfile,fitProfile,rideCost} from "./link-profile";
@@ -1141,7 +1143,7 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
         }
       }
       const y=trials.roads==='g'?easiestProfile(rows,before,target,fixed,[...limits.get(plan)!,...crossingRules(rows,met!)],touches!):fitProfile(rows,target,fixed,trials.roads,bounds)??fitProfile(rows,rows.map(r=>r.y),fixed,trials.roads==="f"?"f":"c",bounds);
-      if(!y){removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
+      if(!y){if(pack7.ride!=="now"){rows.forEach((r,i)=>r.y=before[i]);continue;}removed.add(spec.id);console.warn(route.id,spec.id,'Infeasible profile or iteration limit');continue;}
       plan.grade=0;
       rows.forEach((r,i)=>{r.y=y[i];if(i)plan.grade=Math.max(plan.grade,Math.abs((r.y-y[i-1])/(r.u-rows[i-1].u)));});
     }
@@ -1152,6 +1154,29 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       }
     }
     for(let i=links.length-1;i>=0;i--)if(removed.has(links[i].spec.id))links.splice(i,1);
+  }
+  if(pack7.ride!=='now'){
+    const roads=links.filter(p=>p.spec.kind==='road'||p.spec.kind==='ramp');
+    const network=roads.map(plan=>{
+      const {rows,spec}=plan;
+      const heights=rows.map(r=>[r.left,0,r.right].flatMap(o=>index.at(r.x+o*r.nx,r.z+o*r.nz,1,plan).map(h=>h.y)));
+      const rules=[...(limits.get(plan)??[]),...crossingRules(rows,heights)];
+      const bounds=rows.map(r=>rules.filter(t=>r.u>=t.from-.1&&r.u<=t.to+.1));
+      return {ramp:spec.kind==='ramp',u:rows.map(r=>r.u),y:rows.map(r=>r.y),
+        fixed:rows.map((r,i)=>!!(r.bridge||r.beside||r.hideAll||i===0||i===rows.length-1||
+          heights[i].some(h=>Math.abs(h-r.y)<3)||onHighway(route,r))),
+        low:rows.map((r,i)=>Math.min(r.y,Math.max(...bounds[i].map(t=>t.min??-Infinity)))),
+        high:rows.map((r,i)=>Math.max(r.y,Math.min(...bounds[i].map(t=>t.max??Infinity)))),
+        target:rows.map((r,i)=>(byId.get(spec.id)?.path[i]?.ground??r.y-.25)+.25)};
+    });
+    solveNetwork(network,pack7.ride);
+    roads.forEach((p,k)=>{
+      p.grade=0;
+      p.rows.forEach((r,i)=>{
+        r.y=network[k].y[i];
+        if(i)p.grade=Math.max(p.grade,Math.abs(r.y-p.rows[i-1].y)/Math.max(.01,r.u-p.rows[i-1].u));
+      });
+    });
   }
   return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
 }

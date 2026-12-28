@@ -4,3 +4,7 @@ Land a/b/c 0 extra faces, lattice up to 0.15 MB per join, clipping budget 2000 f
 
 01 Partial land a/b/c. Shared datum and owner cells. Check holes on bends and near roads. Offline bake and common triangulation remain. Pilot passes fields.  
 NOTES.md,src/app/world-streaming-pilot.ts,src/world/corridor-ground.ts,src/world/join-field.ts,tests/pack7-land.test.ts
+Ride a/b/c no mesh increase, temporary solver arrays ~0.1 MB/1000 rows.
+
+02 Partial ride a/b/c. Held junction blocks and constrained smoothing. Check infeasible pins, clearance and 100 km/h launches. No new removal rule.  
+NOTES.md,src/trials/pack-7.ts,src/world/network-profile.ts,src/world/road-links.ts,tests/pack7-ride.test.ts
