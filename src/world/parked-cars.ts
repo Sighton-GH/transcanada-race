@@ -8,6 +8,7 @@ import { VERGE_M, type OpenCell } from './land-map';
 import { LAND } from './land-classes';
 import type { ThingBuilder } from './land-things';
 import type { LandUse } from './land-use';
+import type { DamageState } from '../vehicles/types';
 
 /** Numbers a car: its box among the tile's solids, its kind, its paint. */
 export const PARKED_STRIDE = 3;
@@ -114,7 +115,7 @@ export function parkedCars(tile: string, parked: ArrayLike<number>, things: Floa
 
 export interface CarPose { x: number; y: number; z: number; /** Of the car's middle, `middleM` over its foot while it stood. */ turn: Readonly<{ x: number; y: number; z: number; w: number }> }
 /** A parked car that something ran into: where it is now, how it got there, and how it is dented. */
-export interface StruckCar { readonly car: ParkedCar; readonly middleM: number; pose: CarPose; /** The way it moved, for a replay of it. */ readonly track: { readonly timeS: number; readonly pose: CarPose }[]; /** As DamageState.dents. */ readonly dents: number[]; /** Goes up with every new dent. */ hits: number }
+export interface StruckCar { readonly car: ParkedCar; readonly middleM: number; pose: CarPose; /** The way it moved, for a replay of it. */ readonly track: { readonly timeS: number; readonly pose: CarPose }[]; /** What the traffic's cars have too, dents and all. */ readonly damage: DamageState; /** Goes up with every new dent. */ hits: number }
 /** For this session: what was hit stays where it was pushed until another drive begins. */
 export const struckCars = new Map<string, StruckCar>();
 const TRACK_STEP_S = .05, MOST_TRACK = 400;

@@ -182,7 +182,7 @@ export class ParkedCars {
       }
       const { root } = one.visual, { x, y, z, w } = pose.turn, turn = root.rotationQuaternion ??= new Quaternion(), drop = kind.cogM - entry.middleM; turn.set(x, y, z, w);
       root.position.set(pose.x + 2 * (x * y - z * w) * drop, pose.y + (1 - 2 * (x * x + z * z)) * drop, pose.z + 2 * (y * z + x * w) * drop);
-      if (one.hits !== entry.hits) { one.hits = entry.hits; one.state.damage.dents = entry.dents; one.visual.update(one.state, false, reducedMotion); }
+      if (one.hits !== entry.hits) { one.hits = entry.hits; one.state.damage = entry.damage; one.visual.update(one.state, false, reducedMotion); }
       const since = nowS - (entry.track[0]?.timeS ?? nowS), flash = since < ALARM_S && since % .8 < .4; if (flash !== one.flash) { one.flash = flash; one.visual.setLights?.({ beam: 0, left: flash, right: flash }); }
     }
     for (const [id, { visual }] of this.struck) if (!live.has(id)) { visual.dispose(); this.struck.delete(id); this.stale = true; }

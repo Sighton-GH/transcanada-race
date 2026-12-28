@@ -10,13 +10,13 @@ import { displaced } from '../world/scene-impact';
 import { moveStruck, PARKED_KINDS, struckCars, type ParkedCar } from '../world/parked-cars';
 import type { SceneItem } from '../world/road-scene-layout';
 import type { WorldRoute } from '../world/route';
-import { createVehicleState, dentBody, getVehicleDefinition, type Vec3, type VehicleState } from '../vehicles';
+import { applyCollision, createVehicleState, dentBody, getVehicleDefinition, type Vec3, type VehicleState } from '../vehicles';
 import { blowDamage } from '../vehicles/contact';
 
 /** Solid around the player and around any other vehicle, metres; the set is made anew every so many steps. */
 const PLAYER_M = 60, OTHERS_M = 16, KEEP_M = 25, REFRESH_STEPS = 12;
 
-interface Standing { readonly car: ParkedCar; readonly item: SceneItem; readonly body: SceneBody; readonly middleM: number; /** Only its dents are used. */ readonly state: VehicleState; seen: boolean }
+interface Standing { readonly car: ParkedCar; readonly item: SceneItem; readonly body: SceneBody; readonly middleM: number; /** Only its damage is used. */ readonly state: VehicleState; seen: boolean }
 
 export class ParkedField {
   private readonly tiles = new Map<string, readonly ParkedCar[]>();
@@ -53,7 +53,7 @@ export class ParkedField {
   }
   private struck(one: Standing) {
     let entry = struckCars.get(one.car.id);
-    if (!entry) struckCars.set(one.car.id, entry = { car: one.car, middleM: one.middleM, pose: { ...one.body.at, turn: { x: 0, y: 0, z: 0, w: 1 } }, track: [], dents: one.state.damage.dents ??= [], hits: 0 });
+    if (!entry) struckCars.set(one.car.id, entry = { car: one.car, middleM: one.middleM, pose: { ...one.body.at, turn: { x: 0, y: 0, z: 0, w: 1 } }, track: [], damage: one.state.damage, hits: 0 });
     return entry;
   }
   private refresh(cars: readonly PlanOfCar[]): void {
@@ -67,10 +67,10 @@ export class ParkedField {
       // What a car already stands in, in a save from before, lets it go first.
       if (cars.some(at => standsIn(at, { at: car, halfLength: half.z, halfWidth: half.x, turn: Math.PI / 2 - car.heading }))) continue;
       const middleM = half.y, s = this.route.project(car.x, car.z).chainage, item: SceneItem = { model: { kind: 'car', body: 'sedan', hit: 'none', crush: 0, paint: 0 } as SceneItem['model'], s, lateralM: 0, turnRad: 0, seed: seedOf(car.id) };
-      const def = getVehicleDefinition(kind.def), state = createVehicleState(def, { x: car.x, y: car.y, z: car.z }), before = struckCars.get(car.id); if (before) state.damage.dents = before.dents;
+      const def = getVehicleDefinition(kind.def), state = createVehicleState(def, { x: car.x, y: car.y, z: car.z }), before = struckCars.get(car.id); if (before) state.damage = before.damage;
       const blow = (change: Vec3): void => {
         const across = Math.abs(change.x) * kind.longM / kind.wideM > Math.abs(change.z) * 1.6, side = across ? change.x > 0 ? 'left' : 'right' : change.z > 0 ? 'rear' : 'front', dv = Math.hypot(change.x, change.z); if (dv < .8) return;
-        dentBody(state, { at: this.touching(one), side, dv, increment: blowDamage(dv) }); this.struck(one).hits++;
+        const increment = blowDamage(dv); dentBody(state, { at: this.touching(one), side, dv, increment }); applyCollision(state, { deltaVMps: dv, side, increment }); this.struck(one).hits++;
       };
       const one: Standing = { car, item, middleM, state, seen: true, body: new SceneBody(this.physics, this.route, item, { x: car.x + (car.up?.x ?? 0) * middleM, y: car.y + (car.up?.y ?? 1) * middleM, z: car.z + (car.up?.z ?? 0) * middleM }, half, car.heading, { owner: this, massKg: kind.massKg, blow }) };
       this.active.set(car.id, one);

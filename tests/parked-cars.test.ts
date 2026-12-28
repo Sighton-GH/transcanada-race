@@ -68,7 +68,7 @@ describe('parked cars', () => {
         expect(state.speedMps * 3.6).toBeLessThan(kmh * (massKg > 1000 ? .85 : .97)); expect(state.speedMps).toBeGreaterThan(-.5);
         // Never one in the other.
         const { x, y, z, w } = entry.pose.turn, along = Math.abs(2 * (x * z + y * w)), apart = Math.abs(entry.pose.z - state.position.z), half = (wideM + (longM - wideM) * (1 - along)) / 2; expect(apart + .35).toBeGreaterThan(def.lengthM / 2 + Math.min(half, wideM / 2));
-        if (kmh > 50) { expect(entry.hits).toBeGreaterThan(0); expect(entry.dents.length).toBeGreaterThan(0); }
+        if (kmh > 50) { expect(entry.hits).toBeGreaterThan(0); const { dents, body } = entry.damage; expect(dents).toHaveLength(46); expect(dents!.every(v => v >= 0 && v <= 1) && dents!.some(v => v > .05)).toBe(true); expect(body).toBeGreaterThan(.02); expect(body).toBeLessThanOrEqual(1); }
         // It stays there when its road is taken away and comes back, and stands in its bay again on another drive.
         const lay = { ...entry.pose }; world.parked.removeTile('t'); world.parked.addTile('t', [car], route); world.step(IDLE_INPUT); expect(Math.abs(struckCars.get(car.id)!.pose.z - lay.z), "one step on").toBeLessThan(.4);
         world.parked.standAgain(); expect(struckCars.size).toBe(0);
@@ -81,7 +81,7 @@ describe('parked cars', () => {
     finally { world.dispose(); }
   });
   it('are shown in a replay where they were at that moment', () => {
-    const entry = { car: standing(0, 0, 0, 0), middleM: .7, pose: { x: 0, y: 0, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } }, track: [], dents: [], hits: 1 } as StruckCar;
+    const entry = { car: standing(0, 0, 0, 0), middleM: .7, pose: { x: 0, y: 0, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } }, track: [], damage: createVehicleState(VEHICLES[0]!, { x: 0, y: 0, z: 0 }).damage, hits: 1 } as StruckCar;
     for (let i = 0; i <= 40; i++) moveStruck(entry, { x: i / 10, y: 0, z: 0, turn: { x: 0, y: 0, z: 0, w: 1 } }, 10 + i / 20);
     expect(struckAt(entry, 9)).toBeNull(); expect(struckAt(entry, 11)!.x).toBeCloseTo(2, 0); expect(struckAt(entry, 99)!.x).toBe(4);
   });
@@ -105,7 +105,7 @@ describe('parked cars', () => {
       const count = () => scene.meshes.reduce((n, mesh) => n + (mesh.name.startsWith('parked-') && mesh.isEnabled() ? (mesh as unknown as { thinInstanceCount: number }).thinInstanceCount : 0), 0);
       expect(cars.drawn).toBe(count()); expect(count()).toBeGreaterThan(40); expect(count()).toBeLessThan(60);
       // One that was hit is a whole car of its own, and no longer one of the copies.
-      const [car] = parkedCars('t', parked, things), before = count(); struckCars.set(car!.id, { car: car!, middleM: .7, pose: { x: 2, y: .7, z: 41, turn: { x: 0, y: 0, z: 0, w: 1 } }, track: [{ timeS: 1, pose: { x: 2, y: .7, z: 41, turn: { x: 0, y: 0, z: 0, w: 1 } } }], dents: [], hits: 1 });
+      const [car] = parkedCars('t', parked, things), before = count(); struckCars.set(car!.id, { car: car!, middleM: .7, pose: { x: 2, y: .7, z: 41, turn: { x: 0, y: 0, z: 0, w: 1 } }, track: [{ timeS: 1, pose: { x: 2, y: .7, z: 41, turn: { x: 0, y: 0, z: 0, w: 1 } } }], damage: createVehicleState(VEHICLES[0]!, { x: 0, y: 0, z: 0 }).damage, hits: 1 });
       cars.update({ x: 0, y: 2, z: 0 }, 2, false); expect(count()).toBe(before - 1);
       struckCars.clear(); cars.update({ x: 0, y: 2, z: 0 }, 2, false); cars.update({ x: 0, y: 2, z: 0 }, 2, false); expect(count()).toBe(before);
       gone(); cars.update({ x: 0, y: 2, z: 0 }, 0, false); expect(count()).toBe(0); cars.dispose();
