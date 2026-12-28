@@ -1,3 +1,6 @@
+import {MapRelief} from './map-relief';
+import {arrivalPhoto,garageViews,photoControls} from './photo-options';
+import {trials as pack} from '../trials/pack-6';
 import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
 import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
@@ -97,10 +100,13 @@ export class GameUI {
  private hopeApproach=false;
  private hopeDrive=false;
  private race:UIRace|null=null;
+ private lastGear=-1;private showUntil=0;private lastPaint='';
  private lastHud=0;/** Where the car was at the last look, for the pause menu. */ private progressM:number|null=null;/** Price of the fill under way, and whether the car stands at the pumps; set by the game each step. */ bill:string|null=null;atStation=false;/** Next fuel or charging stop, set by the game each step. */ stationHint:string|null=null;private route:WorldRoute|null=null;private started=false;modal='';
  constructor(private readonly action:UIAction){
   this.app=document.querySelector('#app')!;
   this.app.innerHTML=PAGE;
+  this.app.dataset.hud=pack.hud;this.app.dataset.studio=pack.studio;
+  if(pack.studio==='a')photoControls(this.app.querySelector<HTMLElement>('#photo-tools')!,this.abort.signal);
   this.canvas=this.app.querySelector('#world')!;this.setupMinimap();this.menu=this.app.querySelector('#menu')!;this.hud=this.app.querySelector('#hud')!;this.overlay=this.app.querySelector('#overlay')!;this.toastElement=this.app.querySelector('#toast')!;
   this.app.addEventListener('click',e=>{const pressed=(e.target as Element).closest<HTMLButtonElement>('[data-choose],[data-tab]');if(pressed){if(pressed.dataset.tab)this.showTab(pressed.dataset.tab);else choose(this.overlay,pressed);return;}const b=(e.target as Element).closest<HTMLElement>('[data-action]');if(!b||b instanceof HTMLButtonElement&&b.disabled)return;e.preventDefault();if(b.dataset.action==='saves')this.saves();else this.action(b.dataset.action!,b.dataset.value);if(this.hud.contains(b))b.blur();},{signal:this.abort.signal});
   // The arrow keys move between buttons and links; fields keep them for their own values.
@@ -131,6 +137,11 @@ export class GameUI {
  private menuRoot():HTMLElement|null{return this.modal?this.overlay:!this.menu.hidden?this.menu:!this.app.querySelector<HTMLElement>('#photo-tools')!.hidden?this.app.querySelector<HTMLElement>('#photo-tools'):null;}
  /** `progress` 0 to 1 fills the bar; without it the bar only shows that work goes on. */
  loading(text:string,progress?:number){
+  if(pack.prepare==='a'){
+   if(progress!==undefined&&Number.isFinite(progress)){
+    progress=Math.min(1,Math.max(0,progress));text+=' · '+Math.floor(progress*100)+'%'
+   }else progress=undefined
+  }
   this.app.querySelector('#loading')!.removeAttribute('hidden');this.app.querySelector('#loading-text')!.textContent=text;
   const line=this.app.querySelector<HTMLElement>('#loading-line')!;line.classList.toggle('measured',progress!==undefined);
   if(progress===undefined)line.removeAttribute('aria-valuenow');else{line.setAttribute('aria-valuenow',String(Math.round(progress*100)));line.querySelector<HTMLElement>('i')!.style.transform=`scaleX(${progress})`;}
@@ -306,6 +317,12 @@ export class GameUI {
   <h3>Game</h3><div class="tiles">${tile('settings','Settings','settings')}${tile('controls','Controls','keys')}${tile('fullscreen',document.fullscreenElement?'Leave full screen':'Full screen','screen')}${tile('save-log','Save diagnostics file','save')}${home?'':menu}</div>${canResume?'':resume}</div>
   ${canSave||arrived?'':`<p class="fine-print">Save drive needs the car on the road with its wheels on the ground.</p>`}${canRestore||arrived?'':'<p class="fine-print">This drive has no checkpoint to go back to yet.</p>'}${canResume?this.speedLimitField('pause-speed',options.vehicle):''}${canResume&&!options.race?`<label class="field speed-limit"><span>Autopilot speed</span><input id="pause-autopilot-speed" type="number" min="${AUTOPILOT_KMH.min}" max="${AUTOPILOT_KMH.max}" step="1" inputmode="numeric" placeholder="Flat out" value="${options.autopilotKmh||''}"><small>km/h. Up to 130 it keeps to its lane; empty is as fast as it can</small></label>`:''}
   <h3>Files</h3><div class="tiles file-actions"><button class="tile" data-action="export">${icon('save')}Export save</button><label class="tile file-control">${icon('open')}Import save<input type="file" id="import-save" accept="application/json,.json"/></label><label class="tile file-control">${icon('open')}Import replay<input type="file" id="import-replay" accept=".tcrreplay,.json,application/json,application/octet-stream"/></label></div><p class="fine-print">Saves stay in this browser. Export a copy before you clear browser data.</p>`,'',canResume);
+  if(arrived&&pack.studio==='a'){
+   const photo=document.createElement('canvas');photo.id='arrival-frame';photo.width=640;photo.height=Math.round(640*this.canvas.height/Math.max(1,this.canvas.width))
+   photo.style.width='100%';photo.setAttribute('aria-label','Arrival photograph')
+   photo.getContext('2d')?.drawImage(arrivalPhoto(this.canvas),0,0,640,photo.height)
+   this.overlay.querySelector('.results')?.before(photo)
+  }
   this.wireDetails();if(options.look?.scenery==='christmas'){this.syncScenery('pause');syncChoices(this.overlay);}
  }
  garage(vehicle:VehicleState){const def=getVehicleDefinition(vehicle.definitionId),tun=vehicle.tuning,tab=this.tabs.garage!,panel=(id:string)=>`data-panel="${id}" ${id===tab?'':'hidden'}`;
@@ -315,7 +332,10 @@ export class GameUI {
   this.showModal('garage','Garage',`${specs}<section class="car-grid" ${panel('cars')}>${cards}</section>
   <section ${panel('paint')}><label class="row"><span>Body colour</span><input type="color" data-cosmetic="paint" value="${esc(vehicle.cosmetics.paint)}"/></label>${rangeRow('data-cosmetic="metallic"','Metallic paint',0,1,.05,vehicle.cosmetics.metallic,vehicle.cosmetics.metallic.toFixed(2))}<label class="row"><span>Wheel colour</span><input type="color" data-cosmetic="wheelColor" value="${esc(vehicle.cosmetics.wheelColor)}"/></label><label class="row"><span>Racing stripe</span><input type="checkbox" data-cosmetic="stripe" ${vehicle.cosmetics.stripe?'checked':''}/></label></section>
   <section ${panel('tuning')}><label class="row"><span>Preset</span><select id="tuning-preset">${Object.keys(TUNING_PRESETS).map(p=>`<option value="${p}">${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}<option value="custom" selected>Current setup</option></select></label>${sliders}<label class="row"><span>Tyres</span><select data-tune="tyreCompound">${['road','sport','all-weather'].map(p=>`<option value="${p}" ${tun.tyreCompound===p?'selected':''}>${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}</select></label><button class="secondary" data-action="reset-tuning">Reset to stock</button></section>
-  <p class="fine-print">Figures follow the published ${esc(def.reference.trim)}; handling is estimated and nitro is fictional.</p>`,`<span class="footer-note">${esc(def.name)}</span><button class="primary" data-action="close">Use this car ${iconArrow}</button>`,true,tabBar(GARAGE_TABS,tab,'Garage sections'));}
+  <p class="fine-print">Figures follow the published ${esc(def.reference.trim)}; handling is estimated and nitro is fictional.</p>`,`<span class="footer-note">${esc(def.name)}</span><button class="primary" data-action="close">Use this car ${iconArrow}</button>`,true,tabBar(GARAGE_TABS,tab,'Garage sections'));
+  const details=this.overlay.querySelector<HTMLElement>('.car-details')
+  if(pack.studio==='a'&&details)garageViews(details)
+ }
  /** The power the car is tuned to, with the published figure beside it once they differ. */
  private powerFigure(vehicle:VehicleState):string{const stock=getVehicleDefinition(vehicle.definitionId).peakPowerW/1000,tuned=stock*vehicle.tuning.power;return `<small>${vehicle.tuning.power===1?'Power':`Power, stock ${Math.round(stock)}`}</small><b>${Math.round(tuned)} <span>kW</span></b>`;}
  garagePower(vehicle:VehicleState){const figure=this.overlay.querySelector('#garage-power');if(figure)figure.innerHTML=this.powerFigure(vehicle);}
@@ -331,23 +351,35 @@ export class GameUI {
   ${`<p class="notice" id="replaces-save" ${this.savedDrive?'':'hidden'}>Your saved drive is replaced when you begin. To keep it, close this and choose Continue journey, or export it from Saved drive.</p>`}<p class="notice" id="other-tab" hidden>Another tab has a drive under way. Both share one saved drive: beginning here replaces it, and the other tab asks before it saves over yours.</p>`,`<button class="secondary" data-action="begin-autopilot" hidden>Watch the autopilot ${icon('wheel')}</button><button class="primary" data-action="begin">Begin the drive ${iconArrow}</button>`);this.syncStartMode();syncChoices(this.overlay);this.giveAnswersBack();}
  private highwayMap:HighwayMap|null=null;
  /** Freeplay: the whole highway, to go on from any place on it. */
- showMap(car:{progressM:number;heading:number},rivals:boolean){
+ showMap(car:{progressM:number;heading:number},rivals:boolean,terrain?:import('../world/terrain').TerrainGrid){
   const race=this.race,route=this.route;if(!race||!route)return;
   const finish=raceFinish(race.sections),lastM=finish.chainageM-JUMP_FINISH_ROOM_M,towns=[{name:race.sections[0]!.leg.from,atM:0},...racePlaces(race.sections).map(place=>({name:place.name,atM:place.startM}))],named=[...towns,{name:finish.name,atM:finish.chainageM}];
   const carM=Math.min(lastM,car.progressM);
+  const profile=pack.studio==='a'?Array.from({length:241},(_,i)=>i+','+(40-Math.min(39,Math.max(0,route.sample(finish.chainageM*i/240).height*.018)))).join(' '):'';
   this.showModal('map','Go to a place on the map',`<div class="map-picker"><div class="map-view"><canvas id="highway-map" role="img" aria-label="Map of the highway from ${esc(named[0]!.name)} to ${esc(finish.name)}. Press on the road to pick a place, drag to move the map, scroll or pinch to zoom."></canvas><div class="map-zoom"><button type="button" data-map="in" aria-label="Zoom in">+</button><button type="button" data-map="out" aria-label="Zoom out">−</button><button type="button" data-map="whole">Whole road</button></div></div>
+  ${profile?`<svg role="img" aria-label="Route elevation from start to finish" viewBox="0 0 240 42" preserveAspectRatio="none" style="width:100%;height:48px"><polygon points="0,42 ${profile} 240,42" fill="#477466"/><polyline points="${profile}" stroke="#baf5de" fill="none" stroke-width="1"/><path id="profile-pin" d="M0 0V42" stroke="#ffce63" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`:''}
   <label class="map-along"><span>Along the road</span><input id="map-place" aria-label="Along the road" data-first type="range" min="0" max="${Math.floor(lastM/1000)}" step="1" value="${Math.round(carM/1000)}"/></label>
   <div class="map-towns" role="group" aria-label="Towns and passes">${towns.map(town=>`<button type="button" data-town="${town.atM}">${esc(town.name)}</button>`).join('')}</div></div>`,`<p class="map-choice" aria-live="polite"><strong id="map-choice-place"></strong><span id="map-choice-km"></span></p><button class="primary" data-action="jump" id="map-go">Drive from here ${iconArrow}</button>`);
   const slider=this.overlay.querySelector<HTMLInputElement>('#map-place')!,go=this.overlay.querySelector<HTMLButtonElement>('#map-go')!;
   const show=(atM:number,fromSlider=false)=>{const near=nearestPlace(atM,race.sections),km=(m:number)=>(m/1000).toFixed(m%1000&&!fromSlider?1:0),off=Math.abs(near.atM-atM);
    this.overlay.querySelector('#map-choice-place')!.textContent=off<1500?near.name:`${Math.round(off/1000)} km ${near.atM>atM?'before':'after'} ${near.name}`;
-   this.overlay.querySelector('#map-choice-km')!.textContent=`km ${km(atM)}${rivals?' · everyone lines up there for a new start':''}`;
-   go.dataset.value=String(Math.round(atM));if(!fromSlider)slider.value=String(Math.round(atM/1000));slider.setAttribute('aria-valuetext',`Kilometre ${Math.round(atM/1000)}, ${this.overlay.querySelector('#map-choice-place')!.textContent}`);
+   if(profile)this.overlay.querySelector('#profile-pin')?.setAttribute('transform',`translate(${240*atM/Math.max(1,finish.chainageM)} 0)`)
+   const elevation=profile?' · '+Math.round(route.sample(atM).height)+' m elevation':''
+   this.overlay.querySelector('#map-choice-km')!.textContent=`km ${km(atM)}${elevation}${rivals?' · everyone lines up there for a new start':''}`;
+   go.dataset.value=String(Math.round(atM));if(!fromSlider)slider.value=String(Math.round(atM/1000));slider.setAttribute('aria-valuetext',`Kilometre ${Math.round(atM/1000)}, ${this.overlay.querySelector('#map-choice-place')!.textContent}${elevation}`);
    for(const button of this.overlay.querySelectorAll<HTMLElement>('[data-town]'))button.setAttribute('aria-pressed',String(Math.abs(Number(button.dataset.town)-atM)<1));};
   const canvas=this.overlay.querySelector<HTMLCanvasElement>('#highway-map')!;let map:HighwayMap|null=null;
   // Without a canvas to draw on, the slider and the towns still choose.
-  if(typeof Path2D!=='undefined'&&canvas.getContext?.('2d')){map=this.highwayMap=new HighwayMap(canvas,{points:route.points,finishM:finish.chainageM,carM,carHeading:car.heading,lastM,places:named,data:this.minimap?.mapData??null,picked:atM=>show(atM)});
+  if(typeof Path2D!=='undefined'&&canvas.getContext?.('2d')){map=this.highwayMap=new HighwayMap(canvas,{relief:terrain&&pack.studio==='a'?new MapRelief(terrain):undefined,points:route.points,finishM:finish.chainageM,carM,carHeading:car.heading,lastM,places:named,data:this.minimap?.mapData??null,picked:atM=>show(atM)});
    if(!this.minimap?.mapData)void this.mapLoad?.then(()=>{const data=this.minimap?.mapData;if(data&&this.highwayMap===map)map?.setData(data);});}
+  if(profile){
+   const graph=this.overlay.querySelector<SVGSVGElement>('.map-picker svg[viewBox="0 0 240 42"]')
+   graph?.addEventListener('click',e=>{
+    const bounds=graph.getBoundingClientRect()
+    const at=Math.max(0,Math.min(lastM,finish.chainageM*(e.clientX-bounds.left)/Math.max(1,bounds.width)))
+    map?.pick(at);show(at)
+   })
+  }
   slider.addEventListener('input',()=>{const atM=Number(slider.value)*1000;map?.pick(atM);show(atM,true);});
   this.overlay.querySelector('.map-picker')!.addEventListener('click',e=>{const button=(e.target as Element).closest<HTMLElement>('[data-map],[data-town]');if(!button)return;
    if(button.dataset.town!==undefined){const atM=Number(button.dataset.town);map?.pick(atM);show(atM);}else if(button.dataset.map==='whole')map?.wholeRoad();else map?.step(button.dataset.map==='in'?1:-1);});
@@ -432,6 +464,13 @@ export class GameUI {
  if(bar.getAttribute('aria-valuenow')!==String(condition))bar.setAttribute('aria-valuenow',String(condition));
  this.flag(bar,'critical',condition<=25);
  set('durability-label',vehicle.destroyed?'TOTALLED':repairing?'REPAIRING':'CAR');
+ if(pack.hud==='a'){
+  if(this.lastGear!==vehicle.gear||condition<60||fraction<.18||vehicle.nitroActive)this.showUntil=now+3200
+  this.lastGear=vehicle.gear;this.flag(this.hud,'quiet-cruise',now>this.showUntil)
+ }
+ if(pack.hud==='b'&&this.lastPaint!==vehicle.cosmetics.paint){
+  this.lastPaint=vehicle.cosmetics.paint;this.hud.style.setProperty('--body-paint',this.lastPaint)
+ }
  set('hud-speed',String(Math.round(Math.abs(vehicle.speedMps)*3.6)));set('hud-gear',reverse?'R':String(vehicle.gear));set('hud-car',def.name);set('hud-time',duration(campaign.elapsedS));set('hud-distance',`${((campaign.jumps?campaign.stats.distanceM:campaign.validatedProgressM)/1000).toFixed(1)} km`);const held=campaign.timeOfDay?.mode,clock=localClock(skyUtcMs(campaign),this.route?.sample(campaign.progressM).lon??GameUI.START_LON_DEG);set('hud-clock',held==='day'?'DAY':held==='night'?'NIGHT':`${clock.text} ${clock.label}`);const sky=drawnWeather(campaign).kind;set('hud-weather',sky==='clear'&&skyCover(campaign.weather)>.3?'CLOUDY':sky.toUpperCase());set('energy-label',def.propulsion==='electric'?'CHARGE':'FUEL');set('energy-value',`${Math.round(fraction*100)}%`);set('nitro-value',`${Math.round(vehicle.nitro)}%`);const nitro=nitroGauge(vehicle,{reverse,...nitroDriver});set('nitro-label',nitro.label);const gauge=this.node('#nitro-gauge');for(const name of ['active','grip','cooldown','low','hot','blocked'])this.flag(gauge,'nitro-'+name,nitro.state===name);this.flag(this.hud,'boosting',vehicle.nitroActive);set('condition-value',`${condition}%`);set('heat-status',`${inHeatLimp(vehicle)?'LIMP MODE':'ENGINE HOT'} · ${Math.round(vehicle.temperatureC)}°C`);this.toggle('#heat-status',vehicle.temperatureC>=HOT_ENGINE_C||inHeatLimp(vehicle));this.flag(this.hud,'limp-mode',inHeatLimp(vehicle));const credits=campaign.wallet?.credits??0,cost=repairCost(vehicle,this.atStation),broken=damageScore(vehicle.damage)>0,worn=worstWear(vehicle);set('money-value',formatMoney(credits));
  if(this.hud.querySelector('#touch-more:not([hidden])')){
   const wallet=campaign.wallet

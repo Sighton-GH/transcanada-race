@@ -567,3 +567,37 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
 /* Less motion, by the player's setting or the system's. */
 html.reduce-motion :is(.loading-line,.place-sign,.driving-shortcuts button){animation:none!important;transition:none}
 @media (prefers-reduced-motion:reduce){.loading-line,.place-sign,.driving-shortcuts button{animation:none!important;transition:none}}
+
+#app[data-hud="a"] .quiet-cruise:not(.awake) :is(.objective,.telemetry-head,.region-now,.resources) {opacity:.12}
+#app[data-hud="a"] .quiet-cruise:not(.awake) .place-card {background:transparent;box-shadow:none}
+#app[data-hud="a"] .quiet-cruise .speed-row {font-variant-numeric:tabular-nums}
+#app[data-hud="b"] .telemetry {
+ border-radius:5px;background:linear-gradient(105deg,#10161cee 40%,color-mix(in srgb,var(--body-paint,#6096ad) 32%,#15191f));
+ border-bottom:5px solid var(--body-paint,#6096ad);box-shadow:0 6px 20px #0006
+}
+#app[data-hud="b"] .speed {font-style:italic;font-variant-numeric:tabular-nums}
+@media(min-width:980px) {
+ #app[data-hud="b"] .telemetry {display:grid;grid-template-columns:auto minmax(175px,1fr);width:min(52vw,610px);gap:6px 20px}
+ #app[data-hud="b"] .telemetry-head {grid-column:span 2}
+ #app[data-hud="b"] .resources {align-self:center}
+}
+#app[data-hud="c"] :is(.telemetry,.place-card,.race-position,.region-now,.objective){background:#0d1722f5;color:#fff;border:1px solid #748797}
+#app[data-hud="c"] .hud :is(small,label,.eyebrow){color:#d2e8f4;font-size:max(.82rem,12px);letter-spacing:.045em}
+#app:not([data-hud="now"]) :is(button,select,input):focus-visible {outline:3px solid #ffe179;outline-offset:3px}
+#photo-tools label {display:grid;gap:4px;font-size:14px}
+#photo-tools:has(label){flex-wrap:wrap;max-height:44vh;overflow:auto}
+@media(max-width:375px){
+ #app:not([data-hud="now"]) .place-card {max-width:48vw}
+ #app:not([data-hud="now"]) .region h2 {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+@media(prefers-reduced-motion:reduce){
+ #app:not([data-hud="now"]) .hud * {transition:none!important;animation:none!important}
+}
+#app[data-studio="a"] #photo-tools label{grid-template-columns:1fr auto;color:#fff;font-weight:600}
+#app[data-studio="a"] #photo-tools output{color:#ffdf8c;font-variant-numeric:tabular-nums}
+#app[data-studio="a"] #photo-tools input{grid-column:1/-1;min-height:44px;accent-color:#ffd575}
+#app[data-studio="a"] :is(.car-details .tile,.map-towns button,#photo-tools button){min-height:44px;font-size:max(1rem,16px)}
+#app[data-studio="a"] .car-details [aria-pressed=true]{color:#10191d;background:#ffdf8c}
+#app[data-studio="a"] .map-picker svg:has(#profile-pin){cursor:crosshair;background:#0d1722}
+#app[data-studio="a"] :is(button,input,select):focus-visible{outline:3px solid #ffe179;outline-offset:3px}
+.reduce-motion #app[data-studio="a"] :is(.car-details,#photo-tools,.map-picker) *{transition:none!important;animation:none!important}

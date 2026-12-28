@@ -26,6 +26,7 @@ export interface MinimapFrame {
   view?: MapView;
 }
 export interface MapView {
+  relief?:import('./map-relief').MapRelief;
   x: number; y: number;
   /** Metres from the middle to the nearer edge. */
   radiusM: number;
@@ -152,6 +153,7 @@ export class Minimap {
     ctx.fillStyle = COLOURS.ground; ctx.fillRect(0, 0, W, H);
     const world = () => ctx.setTransform(dpr * a, dpr * b, dpr * cc, dpr * d, dpr * e, dpr * f);
     const data = this.data;
+    if(look?.relief){world();look.relief.draw(ctx,this.plane,ox-W/(2*a),oy-H/(2*d),W/a,-H/d)}
     if (data) {
       world();
       for (const area of data.areas) {

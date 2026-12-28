@@ -1,3 +1,5 @@
+import {canopyHz,waterDrop} from './place';
+import {trials as pack} from '../trials/pack-6';
 import type {CampaignState} from '../race/types';
 import {drawnSeason,drawnWeather,isChristmas,skyUtcMs} from '../race/drive-look';
 import type {WorldRoute} from '../world/route';
@@ -14,6 +16,7 @@ import {surface} from './road';
 import {smoothstep} from './timbre';
 
 export interface Surroundings {
+  wind?:number;canopy?:number;canopyRight?:number;riverSide?:number;underpass?:boolean;drop?:number;
   tunnel:boolean; tunnelLengthM?:number; tunnelWidthM?:number; gallery?:boolean;
   wall?:boolean;river?:number;town?:number;birds?:number;trainM?:number;
 }
@@ -41,22 +44,33 @@ export function roadAudio(route:WorldRoute,at:number,position:{x:number;z:number
   const tunnel=!!gallery||!!lined||length>100;
   const wall=!tunnel&&!!walls[id]?.some(d=>d.above&&d.from<=local&&local<=d.to);
   const spec=vegetationForRoute(section.route);
-  let town=0,birds=0,river=0;
+  let town=0,birds=0,river=0,drop=0,riverSide=0,left=0,right=0;
   const scenery=sceneryFor(id);
   if(scenery&&!tunnel){
     const water=riverLevelAt(scenery,local);
     if(water&&!/lake|reservoir/i.test(water.run.name)){
       const bank=Math.max(0,Math.abs(water.channelM)-water.run.halfWidthM);
+      if(pack.place!=='now'){
+       riverSide=Math.tanh(water.channelM/40)
+       const before=riverLevelAt(scenery,local-30),after=riverLevelAt(scenery,local+30)
+       if(before?.run===water.run&&after?.run===water.run)
+        drop=waterDrop(after.heightM-before.heightM,60)
+      }
       river=1-smoothstep(15,115,Math.hypot(bank,p.height-water.heightM));
     }
   }
   if(spec&&!tunnel){
     const hour=(skyUtcMs(campaign)/3600000+p.lon/15+24)%24;
-    ({town,birds}=habitat(profileKeyAt(spec,local,-1),profileKeyAt(spec,local,1),hour,season==='winter'||season==='christmas'));
+    const l=profileKeyAt(spec,local,-1),r=profileKeyAt(spec,local,1)
+    if(pack.place!=='now'){left=canopyHz(l);right=canopyHz(r)}
+    ({town,birds}=habitat(l,r,hour,season==='winter'||season==='christmas'));
     for(const span of spec.waterSpans){
       const distance=Math.max(span.fromM-local,local-span.toM,0);
       if(distance<65&&/river|creek|brook/i.test(span.name))river=Math.max(river,1-distance/65);
     }
   }
+  if(pack.place!=='now')return {road,tunnel,tunnelLengthM:length,tunnelWidthM:p.width+2,gallery:!!gallery,wall,river,town,birds,trainM,
+   wind:w.windMps,underpass:!!covered&&!tunnel,drop,
+   riverSide,canopy:pack.place==='b'?left:left||right,canopyRight:right}
   return {road,tunnel,tunnelLengthM:length,tunnelWidthM:p.width+2,gallery:!!gallery,wall,river,town,birds,trainM};
 }

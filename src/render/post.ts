@@ -59,6 +59,18 @@ export class PostEffects {
   * FSR 1 (edge-aware upscaling, then sharpening), which keeps edges the browser's own stretching blurs.
   * 1 draws every pixel and takes the upscaler off.
   */
+ focus(distanceM:number,lensMm:number){
+  const pipeline=this.pipeline
+  if(!pipeline)return
+  const active=distanceM>0
+  if(pipeline.depthOfFieldEnabled!==active)pipeline.depthOfFieldEnabled=active
+  if(active){
+   const optics=pipeline.depthOfField
+   optics.focalLength=lensMm
+   optics.fStop=2.8
+   optics.focusDistance=Math.max(.3,distanceM)*1000
+  }
+ }
  setScale(scale:number){
   if(!(scale>0&&scale<=1))throw new Error('Invalid upscaling');
   if(scale===this.scale)return;this.scale=scale;this.applyScale();

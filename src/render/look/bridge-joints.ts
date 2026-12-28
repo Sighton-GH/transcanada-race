@@ -1,0 +1,31 @@
+import type {WorldRoute} from '../../world/route'
+type Stations=Pick<WorldRoute,'stationAt'|'stationFrom'|'stationCount'|'stationStructure'>
+export function expansionStations(route:Stations,centre:number){
+ const ends:number[]=[]
+ for(let i=Math.max(1,route.stationFrom(centre-150));i<route.stationCount;i++){
+  const s=route.stationAt(i)
+  if(s>centre+150)break
+  if((route.stationStructure(i)==='bridge')!==(route.stationStructure(i-1)==='bridge'))ends.push(s)
+ }
+ return ends.sort((a,b)=>Math.abs(a-centre)-Math.abs(b-centre)).slice(0,2)
+}
+type Joint=[number,number,number,number]
+export class BridgeJoints {
+ readonly a:Joint=[0,0,0,0]
+ readonly b:Joint=[0,0,0,0]
+ private cell=NaN
+ private ends:ReturnType<WorldRoute['sample']>[]=[]
+ update(route:WorldRoute,s:number,origin:{x:number;z:number}){
+  const cell=Math.round(s/12)
+  if(cell!==this.cell){
+   this.cell=cell
+   this.ends=expansionStations(route,cell*12).map(at=>route.sample(at))
+  }
+  for(let i=0;i<2;i++){
+   const p=this.ends[i],v=i?this.b:this.a
+   if(!p){v.fill(0);continue}
+   v[0]=p.x-origin.x;v[1]=p.z-origin.z
+   v[2]=Math.sin(p.heading);v[3]=Math.cos(p.heading)
+  }
+ }
+}

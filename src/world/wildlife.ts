@@ -37,7 +37,7 @@ const BUILD: Readonly<Record<Animal, Build>> = {
 const DEEP: Partial<Record<Animal, number>> = { goat: .56, bighorn: .5, 'black-bear': .6, grizzly: .6, 'cow-black': .55, 'cow-red': .55, horse: .45, goose: .6 };
 
 /** The shape of one animal in one pose, looking along +x, its feet at the origin's height. */
-export function buildAnimal(kind: Animal, pose: typeof POSES[number]): LandThingPart {
+export function buildAnimal(kind: Animal, pose: typeof POSES[number], eyes=false): LandThingPart {
   const b = BUILD[kind], out = new ThingBuilder(), L = b.long; out.begin(1, 1, true);
   type P = readonly [x: number, y: number, z: number, high: number, wide: number];
   const tube = (points: readonly P[], colour: (ring: number, side: number) => Rgb, sides = 6) => {
@@ -59,6 +59,10 @@ export function buildAnimal(kind: Animal, pose: typeof POSES[number]): LandThing
   tube([[sx - L * .06, sy, 0, thick * 1.25, b.half * .62], [(sx + nx) / 2, (sy + ny) / 2 + (low ? .02 : 0), 0, thick * .85, b.half * .44], [nx, ny, 0, thick * .62, b.half * .36]], () => b.neck);
   const tilt = low ? -.95 : -.32, hx = nx + Math.cos(tilt) * b.head, hy = ny + Math.sin(tilt) * b.head, hw = Math.max(.03, b.head * .24);
   tube([[nx - .04, ny + .02, 0, hw * 1.1, hw], [nx + (hx - nx) * .5, ny + (hy - ny) * .5, 0, hw * .95, hw * .85], [hx, hy, 0, hw * .55, hw * .55]], ring => ring && kind !== 'goose' ? b.legs : b.neck);
+  if (eyes && (kind==='deer'||kind==='elk'||kind==='elk-bull')) for(const side of [-1,1]){
+    const x=nx+hw*.53,y=ny+hw*.19,z=hw*side,r=hw*.29;
+    out.face([[x-r,y,z],[x,y-r,z],[x+r,y,z],[x,y+r,z]], [119,145,73], 41);
+  }
   if (kind !== 'goose') for (const side of [-1, 1]) out.face([[nx - .02, ny + hw * .8, side * hw * .8], [nx + .02, ny + hw * 1.1, side * hw * 1.9], [nx - .06, ny + hw * 2.1, side * hw * 1.5]], b.coat);
   if (b.tail) tube([[-L / 2, mid + deep * .25, 0, .035, .035], [-L / 2 - (kind === 'coyote' ? .2 : .07), mid + deep * .1, 0, .05, .05], [-L / 2 - (kind === 'coyote' ? .4 : .1), mid + deep * .25 - b.tail, 0, .04, .04]], () => kind === 'horse' ? [40, 32, 28] : b.coat, 4);
   const horn: Rgb = [146, 122, 94], bone: Rgb = [178, 156, 124];

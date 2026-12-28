@@ -1,3 +1,4 @@
+import {trials as pack} from '../trials/pack-6';
 import type { Camera } from '@babylonjs/core/Cameras/camera';
 import type { Material } from '@babylonjs/core/Materials/material';
 import type { BaseTexture } from '@babylonjs/core/Materials/Textures/baseTexture';
@@ -89,6 +90,7 @@ class EyeMirrorTexture extends MirrorTexture {
   private admitted = false;
   requested = false;
   defer = false;
+  reuseFrames=1;
   private drawnFrame = -2;
   private drawnCamera: Camera | null = null;
   private readonly drawnView = Matrix.Identity();
@@ -194,10 +196,10 @@ class EyeMirrorTexture extends MirrorTexture {
     if (!this.admitted) return false;
     this.requested = true;
     const scene = this.getScene(), camera = scene?.activeCamera;
-    // Only reuse a completed picture from the immediately preceding frame. Head turns,
+    // Only reuse a recent completed picture within the cadence window. Head turns,
     // camera cuts, a new texture and the discarded pipeline warm-up need fresh pixels.
     // So does a frame that took long: by then the traffic behind has visibly moved.
-    if (this.defer && scene && camera && camera === this.drawnCamera && scene.getEngine().getDeltaTime() < REUSE_UNDER_MS && this.drawnFrame === scene.getFrameId() - 1 &&
+    if (this.defer && scene && camera && camera === this.drawnCamera && scene.getEngine().getDeltaTime() < REUSE_UNDER_MS && this.drawnFrame>=0 && this.drawnFrame<scene.getFrameId() && scene.getFrameId()-this.drawnFrame<=this.reuseFrames &&
       !this.surface.alwaysSelectAsActiveMesh && Vector3.DistanceSquared(this.eye, this.drawnEye) < 25 * 25 &&
       Vector3.Dot(this.mirrorPlane.normal, this.drawnNormal) > .9998) {
       this.setEyeView(camera);
@@ -330,6 +332,7 @@ function hasMirrorReflection(material: Material | null): boolean {
 
 export class CockpitMirrors {
   private readonly entries: MirrorEntry[] = [];
+  private shared?:MirrorEntry;
   private readonly mirrorMeshes = new Set<AbstractMesh>();
   private readonly inverseRoot = Matrix.Zero();
   private readonly rootNormalMatrix = Matrix.Zero();
@@ -383,6 +386,7 @@ export class CockpitMirrors {
         this.mirrorMeshes.add(surface.mesh);
       }
       const stale = () => { this.listsStale = true; };
+      if(pack.mirrors==='b')this.shared=this.entries.find(e=>e.surface.mesh.name==='rear-view-mirror')??this.entries[0];
       this.meshObservers = [scene.onNewMeshAddedObservable.add(stale), scene.onMeshRemovedObservable.add(stale)];
       this.refreshRenderLists();
       this.afterRenderObserver = scene.onAfterRenderObservable.add(() => {
@@ -395,7 +399,8 @@ export class CockpitMirrors {
         let slot = scene.getFrameId();
         for (const { surface, texture } of this.entries) {
           const middle = surface.mesh.name === 'rear-view-mirror';
-          texture.defer = count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
+          texture.reuseFrames=pack.mirrors==='c'?Math.max(1,Math.min(2,count-1)):1
+          texture.defer = pack.mirrors==='c'?texture.requested&&count>1&&slot++%Math.min(count,3)!==0:pack.mirrors !== 'now' ? texture.requested && slot++ % 2 === 0 : count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
           texture.requested = false;
           texture.clearAdmission();
         }
@@ -409,6 +414,7 @@ export class CockpitMirrors {
   private canRender(mesh: AbstractMesh): boolean {
     const playerRoot = this.playerRoot;
     if (!playerRoot || mesh === playerRoot || mesh.isDescendantOf(playerRoot) || this.mirrorMeshes.has(mesh)) return false;
+    if (pack.mirrors !== 'now' && /^(verge-|windscreen-|weather-|forest-near-|grass-|lamp-glow)/.test(mesh.name)) return false;
     // A mirror draws the far land itself, never its depth-only stand-in.
     if ((mesh.metadata as { farOccluder?: boolean } | null)?.farOccluder || hasMirrorReflection(mesh.material)) return false;
     return true;
@@ -448,7 +454,13 @@ export class CockpitMirrors {
     this.inverseRoot.transposeToRef(this.rootNormalMatrix);
     this.refreshRenderLists();
 
+    const shared=this.shared;
     for (const entry of this.entries) {
+      if (shared && entry !== shared) {
+        entry.texture.clearAdmission();
+        if (entry.material.reflectionTexture !== shared.texture) entry.material.reflectionTexture = shared.texture;
+        continue;
+      }
       const texture = entry.texture;
       if (entry.material.reflectionTexture !== texture) entry.material.reflectionTexture = texture;
       texture.fitResolution(resolution);

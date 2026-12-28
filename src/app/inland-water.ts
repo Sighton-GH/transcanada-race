@@ -36,7 +36,7 @@ const WIDE_M=40;
 /** A river course this far below the drawn ground is checked against the ground. */
 const SHEET_M=8;
 export interface Sheet {
-  positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array;
+  positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array; depthM?:Float32Array;
 }
 interface Wet {y:number;depth:number;vx:number;vz:number}
 
@@ -218,7 +218,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     mesh.mappedWaterM2=area;
   }
   if(!wet.size){finishGround?.();return;}
-  const vertices:number[]=[],faces:number[]=[],flow:number[]=[],shore:number[]=[],ids=new Map<number,number>();
+  const vertices:number[]=[],faces:number[]=[],flow:number[]=[],shore:number[]=[],depthM:number[]=[],ids=new Map<number,number>();
   const vertex=(a:number,b:number,w:Wet)=>{
     const key=a*p.length+b,existing=ids.get(key);
     if(existing!==undefined)return existing;
@@ -252,6 +252,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     ids.set(key,id);
     vertices.push(p[a]!+(p[b]!-p[a]!)*t,edgeY,p[a+2]!+(p[b+2]!-p[a+2]!)*t);
     flow.push(w.vx*(1-t),w.vz*(1-t));
+    depthM.push(a===b?Math.max(0,w.depth):0);
     shore.push(a===b?Math.max(pack7.bank==="now"?0:1,Math.min(32,Math.round(w.depth*12))):edgeCode);
     return id;
   };
@@ -284,7 +285,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     for(let k=2;k<poly.length;k++)faces.push(poly[0]!,poly[k-1]!,poly[k]!);
   }
   finishGround?.();
-  if(faces.length)mesh.inland={positions:Float32Array.from(vertices),indices:Uint32Array.from(faces),flow:Float32Array.from(flow),shore:Uint8Array.from(shore)};
+  if(faces.length)mesh.inland={positions:Float32Array.from(vertices),indices:Uint32Array.from(faces),flow:Float32Array.from(flow),shore:Uint8Array.from(shore),depthM:Float32Array.from(depthM)};
 }
 
 /** Check the actual transported meshes too. Some verge triangles span tens of metres
@@ -303,10 +304,10 @@ export function clearStructures(tile:{mesh:SurfaceMesh;anchor:Vec3},parts:readon
       }
       return {positions,indices:mesh.indices};
     });
-    const shore:number[]=[];
-    const cut=cutPavement({...water,uvs:Array.from(water.flow)},hosts,.12,{input:water.shore,output:shore});
+    const shore:number[]=[],depthOut=water.depthM?[] as number[]:undefined;
+    const cut=cutPavement({...water,uvs:Array.from(water.flow)},hosts,.12,{input:water.shore,output:shore,depth:water.depthM,depthOut});
     if(!cut.indices.length)delete tile.mesh.inland;
-    else tile.mesh.inland={positions:cut.positions,indices:cut.indices,flow:Float32Array.from(cut.uvs),shore:Uint8Array.from(shore,Math.round)};
+    else tile.mesh.inland={positions:cut.positions,indices:cut.indices,flow:Float32Array.from(cut.uvs),shore:Uint8Array.from(shore,Math.round),depthM:depthOut?Float32Array.from(depthOut):undefined};
     return;
   }
   const sampler=new SurfaceSampler([water],24),faces=water.indices;

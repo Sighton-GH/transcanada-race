@@ -1,3 +1,5 @@
+import {SceneLight as SkyLighting} from './look/scene-light';
+import {trials as pack} from '../trials/pack-6';
 import '@babylonjs/core/Materials/Textures/baseTexture.polynomial';
 import {CubeMapToSphericalPolynomialTools} from '@babylonjs/core/Misc/HighDynamicRange/cubemapToSphericalPolynomial';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
@@ -131,9 +133,9 @@ export class Atmosphere {
   if(this.sunDir.x!==sun.x||this.sunDir.y!==sun.y||this.sunDir.z!==sun.z||this.measuredOvercast!==overcast||this.measuredFog!==fog||this.measuredRain!==rain||snowy!==this.snowy){
    if(snowy!==this.snowy)this.lastEnv.set(0,-2,0);
    this.snowy=snowy;this.sunDir.set(sun.x,sun.y,sun.z);this.measuredOvercast=overcast;this.measuredFog=fog;this.measuredRain=rain;
-   this.measureLight(state,turbidity,overcast,snowy);
+   this.measureLight(state,turbidity,overcast,snowy);SkyLighting.find(this.scene)?.directionalSky(sun,turbidity,overcast);
   }
-  this.dome.update({sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.density.hazePerM,x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,fog-.06)*2.6)});
+  this.dome.update({season:state.season,sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.density.hazePerM,x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,fog-.06)*2.6)});
   const water=SceneWater.find(this.scene);
   if(water)water.paintSky(sun,turbidity,overcast,fog,this.haze,SKY_LIGHT,this.sunDir.applyRotationQuaternion(this.orientation));
   const haze=this.haze;if(this.target)this.target.clearColor.set(haze[0],haze[1],haze[2],1);
@@ -166,6 +168,12 @@ export class Atmosphere {
   // Without the post pass, preserve more fill on surfaces facing away from the moon.
   const floor=this.night*((this.profile?.post===0?1.82:.9)-overcast*.12);
   const grey=(sum[0]*.3+sum[1]*.55+sum[2]*.15);this.skyLight=sum.map((v,i)=>(v*.62+grey*.38)/weight*SKY_LIGHT+MOONLIGHT[i]!*floor) as Rgb;
+  if(pack.light!=='now'){
+   const day=1-this.night;
+   this.skyLight[0]*=1-.29*day;this.skyLight[1]*=1-.13*day;this.skyLight[2]*=1+.16*day;
+   this.sunLight[0]*=1+.21*day;this.sunLight[2]*=1-.1*day;
+   for(let k=0;k<3;k++)this.haze[k]=this.haze[k]*.74+this.zenith[k]*.26;
+  }
   const back=snowy?[.62,.66,.72]:[.13,.125,.085],high=Math.max(0,sun.y);this.groundLight=back.map((k,i)=>k*(this.skyLight[i]!+this.sunLight[i]!*high)) as Rgb;
  }
  /** A reflection cube that matches the sky (lit sky above, dim haze below), rebuilt when the sun moves: every few

@@ -1,3 +1,4 @@
+import {trials as pack} from '../trials/pack-6';
 import { yielding, displaced, displacedPoint, type Displacement } from '../world/scene-impact';
 const PLACE = { x: 0, y: 0, z: 0 };
 /**
@@ -361,10 +362,15 @@ function quadMesh(name: string, scene: Scene, material: Material, parent: Transf
 
 interface ShadowCasters { addShadowCaster(mesh: Mesh, includeDescendants?: boolean): unknown; removeShadowCaster(mesh: Mesh, includeDescendants?: boolean): unknown }
 export class RoadScenesVisual {
+  private standby: Materials|null=null;
   private readonly shown = new Map<string, SceneVisual>(); private materials: Materials | null = null; private planKey = ''; private level = 1; private lit: DrawnLamp[] = []; private readonly casting = new Set<Mesh>();
   constructor(private readonly scene: Scene, private readonly route: WorldRoute, private readonly snow?: SnowCover) {}
   /** Shapes for the picture quality: 0 on Minimum and Low, 1 on Medium and High, 2 above. A change rebuilds what is near. */
-  setDetail(detail: 0 | 1 | 2): void { if (detail === this.level) return; const plain = this.level === 0; this.level = detail; this.clearObservers(); this.clear(); this.noLights(); if (plain !== (detail === 0)) { this.materials?.dispose(); this.materials = null; } }
+  setDetail(detail: 0 | 1 | 2): void { if (detail === this.level) return; const plain = this.level === 0; this.level = detail; this.clearObservers(); this.clear(); this.noLights(); if (plain !== (detail === 0)) {
+    if(pack.prepare==='b'){
+      const old=this.materials;this.materials=this.standby;this.standby=old
+    }else {this.materials?.dispose();this.materials=null}
+  } }
   private get kit(): Materials { return this.materials ??= new Materials(this.scene, this.level > 0, this.snow); }
   // Use the existing prewarmed solid palette and vertex layout. All the
   // equipment and clothing share one draw, independent of the car rig.
@@ -444,8 +450,12 @@ export class RoadScenesVisual {
   standUp(): void { for (const visual of this.shown.values()) visual.standUp(); }
   private remove(id: string, visual: SceneVisual, shadow?: ShadowCasters | null): void { for (const mesh of visual.meshes) if (this.casting.delete(mesh)) shadow?.removeShadowCaster(mesh, false); visual.dispose(shadow); this.shown.delete(id); }
   clear(shadow?: ShadowCasters | null): void { for (const [id, visual] of this.shown) this.remove(id, visual, shadow); this.lit = []; this.noLights(); }
-  private probes(): Mesh[] {
-    const kit = this.kit, s = new Shapes(0); s.use('orange').box(1, 1, 1, 0, 0, 0); const probe = (name: string, material: Material, instanced: boolean, colored: boolean) => {
+  idleProbes(): Mesh[] {
+    const lower=this.level===0?this.kit:(this.standby??=new Materials(this.scene,false,this.snow))
+    return this.probes(lower)
+  }
+  private probes(kit=this.kit): Mesh[] {
+    const s = new Shapes(0); s.use('orange').box(1, 1, 1, 0, 0, 0); const probe = (name: string, material: Material, instanced: boolean, colored: boolean) => {
       const mesh = material === kit.solid || material === kit.coarse || material === kit.flat ? shapeMesh(name, s, this.scene, material, null, kit.worn) : quadMesh(name, this.scene, material, null); if (material === kit.faces || material === kit.boards) {
         mesh.setVerticesData('color', new Float32Array(16).fill(1));
         mesh.hasVertexAlpha = false;
@@ -474,5 +484,5 @@ export class RoadScenesVisual {
     const meshes = this.probes();
     try { for (const mesh of meshes) await mesh.material!.forceCompilationAsync(mesh, { useInstances: mesh.hasThinInstances }); } finally { for (const mesh of meshes) mesh.dispose(); }
   }
-  dispose(): void { this.clearObservers(); this.clear(); this.materials?.dispose(); this.materials = null; }
+  dispose(): void { this.clearObservers(); this.clear(); this.standby?.dispose();this.standby=null;this.materials?.dispose(); this.materials = null; }
 }

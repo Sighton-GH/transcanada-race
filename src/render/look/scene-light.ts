@@ -1,3 +1,10 @@
+import {streetPools} from './stand-shade';
+import {TyreTrail} from './tyre-trail';
+import {cloudField} from './cloud-field';
+import type {LandGround} from "../land-ground";
+import {TerrainIrradiance,CanopyProbes} from './daylight'
+import {skyRadiance,type Vec3Like} from '../sky-model'
+import {trials as pack} from '../../trials/pack-6';
 /**
  * The light every surface shares: sun, sky, haze, lamps and tunnels, worked out the same way in every material.
  *
@@ -58,7 +65,9 @@ export const TUNNEL_LAMPS:Readonly<Record<TunnelLining,{readonly gapM:number;rea
 const LININGS=Object.keys(TUNNEL_LAMPS) as TunnelLining[];
 /** The most lamps and tunnel pieces the shared texture holds. */
 export const LAMP_CAPACITY=64,TUNNEL_CAPACITY=24;
-const ROWS=7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
+const probesOn=pack.bounce==='a'||pack.light==='a'||pack.light==='d'
+const domeOn=pack.light==='c'||pack.light==='d'
+const ROWS=pack.night==='d'?12:probesOn?8:7,UNIFORMS=['slSun','slSunColour','slSky','slGround','slHaze','slGlare','slPlace','slReach','slEyes'] as const;
 function write4(d:Float32Array,i:number,x:number,y:number,z:number,w:number):void{
  d[i]=x;d[i+1]=y;d[i+2]=z;d[i+3]=w;
 }
@@ -97,6 +106,46 @@ export class SceneLight {
  wetness=0;
  /** Position of the floating origin inside the pattern's repeat, and time. */
  originX=0;originZ=0;timeS=0;
+ readonly canopy=probesOn?new CanopyProbes():null
+ private changed=false
+ private centreX=NaN
+ private centreZ=NaN
+ readonly terrainLight=pack.bounce==='a'?new TerrainIrradiance():null
+ private terrainStamp=-1
+ private colourStamp=-1
+ private sunStamp=NaN
+ private revision=-1
+ // Rows 4–6 reserve columns 0–23 for tunnels. No new material inputs.
+ directionalSky(sun:Vec3Like,turbidity:number,overcast:number){
+  if(!domeOn)return
+  for(let i=0;i<4;i++){
+   const a=i*Math.PI/2
+   const radiance=skyRadiance({x:Math.cos(a)*.8,y:.6,z:Math.sin(a)*.8},sun,turbidity,overcast)
+   writeLight(this.data,cell(6,32+i),radiance,1)
+  }
+  this.changed=true
+ }
+ windowAt(x:number,z:number,ox:number,oz:number,land:LandGround|null){
+  if(!this.canopy)return
+  const cx=(Math.floor(x/32)-3)*32,cz=(Math.floor(z/32)-3)*32
+  const sunKey=Math.round(this.sunward.y*100)*1000000+Math.round(this.sunward.x*100)*1000+Math.round(this.sunward.z*100)
+  const dirty=this.terrainLight&&(this.terrainStamp!==this.terrainLight.version||this.colourStamp!==(land?.version??0)||this.sunStamp!==sunKey)
+  if(!dirty&&this.centreX===cx-ox&&this.centreZ===cz-oz&&this.revision===this.canopy.version)return
+  this.terrainStamp=this.terrainLight?.version??0;this.colourStamp=land?.version??0;this.sunStamp=sunKey
+  this.centreX=cx-ox;this.centreZ=cz-oz;this.revision=this.canopy.version
+  write4(this.data,cell(6,36),cx-ox+16,cz-oz+16,0,0)
+  for(let i=0;i<64;i++){
+   const open=this.canopy.openness(cx+(i%8)*32,cz+Math.floor(i/8)*32)
+   write4(this.data,cell(7,i),.056+.16*open,.091+.071*open,.038+.053*open,open)
+   this.terrainLight?.paint(this.data,cell(7,i),cx+(i%8)*32+16,cz+Math.floor(i/8)*32+16,land,this.sunward)
+  }
+  this.changed=true
+ }
+ readonly trail=pack.road==='c'?new TyreTrail():null
+ updateTrail(ox:number,oz:number){
+  this.trail?.pack(this.data,cell(5,32),ox,oz)
+  this.changed=true
+ }
  private lampCount=0;private tunnelCount=0;
  private readonly data=new Float32Array(LAMP_CAPACITY*ROWS*4);readonly texture:RawTexture;
  private constructor(scene:Scene){
@@ -118,6 +167,13 @@ export class SceneLight {
  }
  /** Rough density of nearby overhead lamps, for light scattered back by low cloud. */
  townGlow=0;
+ lightWindow(scene:Scene,x:number,z:number,ox:number,oz:number){
+  const left=Math.floor((x+ox)/8)*8-56,top=Math.floor((z+oz)/8)*8-56
+  const pools=streetPools(scene)
+  write4(this.data,cell(6,37),left+4-ox,top+4-oz,0,0)
+  this.townGlow=Math.max(this.townGlow,pools.writeWindow(this.data,cell(8,0),left,top,pools.brightness))
+  this.changed=true
+ }
  /** The lamps to draw this frame, nearest first (the caller keeps to its quality level's number). */
  setLamps(lamps:readonly Lamp[]):void{
   let overhead=0;
@@ -156,7 +212,7 @@ export class SceneLight {
  }
  get lamps():number{return this.lampCount;}
  /** Sends lamps and tunnels to the graphics card (once a frame, before drawing). */
- upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny)this.texture.update(this.data);this.sentAny=this.lampCount+this.tunnelCount>0;}
+ upload():void{this.stamp++;if(this.lampCount||this.tunnelCount||this.sentAny||this.changed)this.texture.update(this.data);this.changed=false;this.sentAny=this.lampCount+this.tunnelCount>0;}
  /** Counts the uploads: within one, a material needs the numbers only once. */stamp=0;private sentAny=true;
  private readonly block=new Float32Array(UNIFORMS.length*4);private packed=-1;
  bind(u:UniformBuffer):void{
@@ -181,7 +237,34 @@ const UNLIT=/^(sky-|cloud-|sun-disc|far-terrain-occluder|scene-lamps|weather-|la
 
 /** Shared with the plugins that shade one kind of surface (road, water, leaves): how open to the sky a point is, and what the lamps give it. */
 const num=(l:TunnelLining)=>{const t=TUNNEL_LAMPS[l];return [t.gapM,t.heightM,t.side,t.power].map(v=>v.toFixed(3)).join(',');},tone=(l:TunnelLining)=>TUNNEL_LAMPS[l].colour.map(v=>v.toFixed(3)).join(',');
+function fillCode(albedo:string){
+ if(pack.light==='now'&&!probesOn)return ''
+ if(pack.light==='b'&&!probesOn)return `slLampDiffuse=slLampDiffuse+slOpen*slGround.xyz*${albedo}*(.25+.75*(1.-slN.y));`
+ return `
+ vec3 slBounce=vec3(0.);
+ float slExposure=1.;
+ ${probesOn?`
+ vec2 slCell=(slAt.xz-texelAt(slLamps,36,6).xy)/32.;
+ vec2 slGrid=clamp(slCell,vec2(0.),vec2(6.999));
+ vec2 slBlend=fract(slGrid);
+ int slIndex=int(slGrid.x)+8*int(slGrid.y);
+ vec4 slLo=mix(texelAt(slLamps,slIndex,7),texelAt(slLamps,slIndex+1,7),slBlend.x);
+ vec4 slHi=mix(texelAt(slLamps,slIndex+8,7),texelAt(slLamps,slIndex+9,7),slBlend.x);
+ vec4 slSample=mix(slLo,slHi,slBlend.y);
+ float slLocal=1.-smoothstep(2.1,3.5,max(abs(slCell.x-3.5),abs(slCell.y-3.5)));
+ slExposure=mix(1.,slSample.w,slLocal);
+ slBounce=mix(slGround.xyz,slSample.xyz*(slSky.xyz+slSunColour.xyz*max(0.,slSun.y)),slLocal)*(.92-.55*slN.y);
+ `:''}
+ ${domeOn?`
+ vec3 slEast=mix(texelAt(slLamps,34,6).xyz,texelAt(slLamps,32,6).xyz,.5+.5*slN.x);
+ vec3 slNorth=mix(texelAt(slLamps,35,6).xyz,texelAt(slLamps,33,6).xyz,.5+.5*slN.z);
+ slBounce=slBounce+min(vec3(1.4),mix(slEast,slNorth,slN.z*slN.z))*(.38+.22*slN.y);
+ `:''}
+ slLampDiffuse=slLampDiffuse+slBounce*slOpen*slExposure;
+ `
+}
 export const LIGHT_FUNCTIONS=`
+${pack.clouds==='d'?cloudField:''}
 float slOpenAt(vec3 p){
  float open=1.;slBore=vec4(0.);int n=int(slSky.w);
  for(int i=0;i<${TUNNEL_CAPACITY};i++){
@@ -234,8 +317,13 @@ vec3 slToLinear(vec3 c){vec3 k=max(c,vec3(0.));return k*(k*(k*.305306+vec3(.6821
 float slSunReach(vec3 p){
  float reach=clamp(dot(p,slReach.xyz)+slReach.w,0.,1.);
  if(slEyes.y>0.){
+  ${pack.clouds==='d'?`
+  float cover6=p6Deck(p.xz+slEyes.zw);
+  reach=reach*(1.-slEyes.y*cover6);
+  `:`
   vec2 q=(p.xz+slEyes.zw)*.00153398;float a=sin(q.x*3.+1.7*sin(q.y*2.+.4)+.5);float b=sin(q.y*4.+1.5*sin(q.x*3.-.8)-1.1);float c=sin(q.x*8.-q.y*7.+1.4*sin(q.y*5.+q.x*2.));
-  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*smoothstep(180.,1100.,length(p-slEyeAt)));
+  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*${pack.clouds==='now'?'smoothstep(180.,1100.,length(p-slEyeAt))':'(.68+.32*smoothstep(30.,410.,length(p-slEyeAt)))'});
+  `}
  }
  return reach;
 }
@@ -249,6 +337,7 @@ vec4 slLampRay(int i,vec3 p){
   float cone=clamp((along-dir.w)/max(.001,inner-dir.w),0.,1.);cone=cone*cone*(3.-2.*cone);power=power*cone*cone;
   if(kind>1.5){
    // A headlight: a sharp upper edge, the strongest light far down the road and little of it right before the car.
+   ${pack.night==='now'?'':'float shoulder=l.x*dir.z-l.z*dir.x;power=power*(.46+1.25*exp(-39.*shoulder*shoulder)+.32*smoothstep(.02,.23,shoulder));'}
    float rise=-l.y-dir.y;float drop=max(0.,-rise)/.026;power=power*mix(1.,.05,smoothstep(-.012,.02,rise))*(1.+4.*smoothstep(.975,1.,along))/(1.+drop*drop);
   }
  }
@@ -256,7 +345,19 @@ vec4 slLampRay(int i,vec3 p){
 }
 `;
 /** Adds every lamp to `lampDiffuse` and `lampSpecular` at a point with normal n seen from v. */
+const poolTap=(k:string)=>`texelAt(slLamps,(${k})%64,8+(${k})/64).xyz`
 const LAMP_LOOP=(specular:boolean,wetRoad=false)=>`
+${pack.night==='d'?`
+ vec2 slBlock=(slAt.xz-texelAt(slLamps,37,6).xy)/8.;
+ float slLimit=max(abs(slBlock.x-7.5),abs(slBlock.y-7.5));
+ if(slLimit<7.49){
+  vec2 slWeight=fract(slBlock);
+  int slStart=int(slBlock.x)+16*int(slBlock.y);
+  vec3 slNearPool=mix(${poolTap('slStart')},${poolTap('slStart+1')},slWeight.x);
+  vec3 slFarPool=mix(${poolTap('slStart+16')},${poolTap('slStart+17')},slWeight.x);
+  slLampDiffuse=slLampDiffuse+mix(slNearPool,slFarPool,slWeight.y)*slOpen*(.18+.82*max(0.,slN.y))*(1.-smoothstep(5.,7.49,slLimit));
+ }
+`:''}
  int lampTotal=int(slSunColour.w);
  if(lampTotal>0){
  for(int i=0;i<${LAMP_CAPACITY};i++){
@@ -316,7 +417,8 @@ class SceneLightPlugin extends MaterialPluginBase {
   const retro=/line|marking|chevron|arrow/.test(name)?'.35':/sign|delineator|reflector/.test(name)?'.13':'0.';
   const minimum=!pbr&&/minimum/.test(name),sign=!pbr&&/road-sign-faces/.test(name);
   const water=!pbr&&/water/.test(name),road=!pbr&&!water&&/asphalt/.test(name);
-  const key=`${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
+  const eyes=pack.night!=='now'&&name==='land-things';
+  const key=`${eyes}/${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
   if(known)return known;
   const write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
    .replaceAll(EYE,wgsl?'scene.vEyePosition.xyz':'vEyePosition.xyz').replaceAll('slPositionToken',wgsl?'fragmentInputs.vPositionW':'vPositionW');
@@ -348,6 +450,7 @@ float slSunIn=slOpen*slSunReach(slAt);
 // The moon leaves a faint glint on lacquer, not a white spot, however far the eye has opened.
 float slGlint=.03+.97*clamp((slSunColour.y-.045)*4.,0.,1.);
 // Earth and grass in the shade are lit by the sunlit land around them too, or shadows on them close to black. Snow needs none of it: the sky fills its shadows.
+${fillCode('surfaceAlbedo')}
 finalDiffuse=finalDiffuse*slSunIn+surfaceAlbedo*(slLampDiffuse+slSunColour.xyz*vec3(1.,.95,.84)*(.1*slOpen*smoothstep(.86,.95,slRough)*(1.-smoothstep(.2,.4,surfaceAlbedo.y))));
 #if defined(REFLECTION) && !defined(REFLECTIONMAP_PROJECTION)
 finalIrradiance=finalIrradiance*slOpen;finalRadianceScaled=finalRadianceScaled*mix(.06,1.,slOpen)*(1.-.6*smoothstep(.86,.95,slRough));
@@ -376,8 +479,17 @@ finalClearCoatScaled=finalClearCoatScaled*(slSunIn*slGlint);
 slN=normalize(normalW);slV=viewDirectionW;slShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 // Our own ground writes its colour as a square root, which is far quicker to undo than the display's curve.
 ${paint}
+${eyes?`if(abs(${wgsl?'fragmentInputs.vThingColour':'vThingColour'}.w*255.-41.)<.5){slRetro=17.;}`:''}
+${pack.road==='a'&&retro==='.35'?`
+ vec2 wearAt=slAt.xz+slPlace.xy;
+ float wear=slNoise(wearAt*.48)*.7+slNoise(wearAt*9.)*.3;
+ float chip=smoothstep(.51,.69,wear)*(1.-smoothstep(16.,104.,length(slAt-slEyeAt)));
+ slPaint=mix(slPaint,vec3(.085,.081,.079),chip*.9);
+ slRetro=slRetro*(1.-chip);
+ `:''}
 ${LAMP_LOOP(false,road)}
 slLampDiffuse=slLampDiffuse+slBoreLight(slN);
+${fillCode('slPaint')}
 vec3 slSkyLight=mix(slGround.xyz,slSky.xyz,slN.y*.5+.5)*baseAmbientColor;
 // What stands upright looks at the bright foot of the sky; a crown has other trees there.
 if(slLeaf<.01){slSkyLight=slSkyLight+slHaze.xyz*(.3-.3*slN.y*slN.y);}

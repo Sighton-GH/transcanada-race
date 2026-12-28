@@ -1,3 +1,4 @@
+import {trials as pictureTrials} from '../trials/pack-6';
 import {roadAudio} from '../audio/surroundings';
 import {parkDamage} from "../vehicles/garage-damage";
 import {migrateCanyonSave,migrateCanyonReplay} from '../world/canyon-migration';
@@ -227,7 +228,20 @@ export class TransCanadaGame {
  }
  async initialize(){this.ready=false;
   const startupPrefix=this.useStreamingPilot?'tcr-pilot-startup:':'tcr-startup:';
-  const startupMark=this.diagnosticEnabled?(phase:string)=>{performance.mark(startupPrefix+phase);}:undefined;
+  const report=pictureTrials.prepare==='a'
+  const startupMark=this.diagnosticEnabled||report?(phase:string)=>{
+   if(this.diagnosticEnabled)performance.mark(startupPrefix+phase)
+   if(!report)return
+   const stages:Record<string,string>={
+    'warmup:begin':'Loading tree models',
+    'warmup:first-draw':'Preparing road materials',
+    'warmup:scene-ready':'Preparing traffic',
+    'warmup:actors-ready':'Preparing camera views',
+    'warmup:frames-ready':'Waiting for graphics commands'
+   }
+   const index=Object.keys(stages).indexOf(phase)
+   if(index>=0)this.ui.loading(stages[phase]+' · graphics stages completed '+index+'/5',index/5)
+  }:undefined;
   startupMark?.('begin');
   this.ui.loading('Verifying geographic source packages…');
   // The normal build joins every mapped section into one race route; the development previews load their one package.
@@ -1210,7 +1224,7 @@ export class TransCanadaGame {
    case 'save-other':{if(this.mode!=='paused')break;const own=this.saved;let found=false;try{found=await this.readSave();}catch(error){this.saved=own;this.ui.toast(`The other tab's drive could not be opened. ${error instanceof Error?error.message:String(error)}`);break;}
     if(found){await this.restore(this.saved!,false,audioReady);}break;}
    case 'restart':if(this.recoveryAvailable()){await this.restore(this.checkpoint!,true,audioReady);try{await this.persist();}catch(error){this.ui.toast(`Recovery restored in memory, but browser storage is unavailable: ${error instanceof Error?error.message:String(error)}`);}}else this.ui.toast('This drive has no stored recovery checkpoint. A manual save is not a checkpoint.');break;
-   case 'map':if(this.mode==='paused'&&this.canJump())this.ui.showMap({progressM:this.campaign.progressM,heading:this.vehicle.heading},this.campaign.rivals.length>0);break;
+   case 'map':if(this.mode==='paused'&&this.canJump())this.ui.showMap({progressM:this.campaign.progressM,heading:this.vehicle.heading},this.campaign.rivals.length>0,this.terrain);break;
    case 'jump':await this.jump(Number(value),audioReady);break;
    case 'export':try{download(await encodeSave(this.mode==='menu'&&this.saved?this.saved:withRecovery(this.snapshot(),this.checkpoint)),'transcanada-race-save.json');}catch(error){console.warn('Export failed',error);this.ui.toast(`The save could not be exported. ${error instanceof Error?error.message:String(error)}`);}break;
    case 'photo':if(this.mode==='driving')this.pauseReason='Your journey is paused.';this.lifecycle++;this.clearTransientInput();this.stopSimulation();this.input.setEnabled(false);setPaused(this.campaign,true);void this.wakeLock.set(false);this.mode='photo';await this.audio.pause();this.ui.closeModal();this.ui.setMode('photo');this.renderer.setCamera('photo');break;

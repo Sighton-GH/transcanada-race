@@ -1,3 +1,8 @@
+import {fernFan,sapling} from './ferns';
+import {SceneLight as ProbeLight} from './scene-light';
+import {stands} from './stand-shade';
+import {limbs,limbBudget} from './limbs';
+import {trials as pack} from '../../trials/pack-6';
 import {treeBounds,withinReach,type TreeBounds} from './tree-bounds';
 /**
  * Every tree of the world: the planted ones (chosen by the tree budget) and the drawn-only forest behind them.
@@ -430,8 +435,8 @@ export class Forest {
  get standing():readonly ForestTree[]{return this.plantedTrees;}
  /** The planted trees now drawn (world.ts chooses them by the tree budget), and how far they reach around the camera until the next choice, metres (0: all of them are drawn). */
  setPlanted(trees:readonly ForestTree[],reachM=0):void{this.plantedTrees=trees;this.state.plantedReachM=reachM;this.fill(this.planted,trees);this.at=null;}
- addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
- removeTile(id:string):void{this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;this.trim(tile,0);this.tiles.delete(id);this.at=null;}
+ addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);ProbeLight.find(this.scene)?.canopy?.add(id,list);if(pack.shadows==='a')stands(this.scene).plot(id,list);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
+ removeTile(id:string):void{ProbeLight.find(this.scene)?.canopy?.remove(id);if(pack.shadows==='a')stands(this.scene).remove(id);this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;this.trim(tile,0);this.tiles.delete(id);this.at=null;}
  private get wantedParts():number{return Math.round(FOREST_LEVELS[this.detail]!.fill*FILL_PARTS);}
  /** Makes missing parts of the forest, for a few milliseconds a frame. */
  private growFill():void{
@@ -512,7 +517,12 @@ export class Forest {
  }
  private model(index:number):NearModel|undefined{
   if(!this.bytes)return undefined;const known=this.models[index];if(known)return known;
-  const row=TREE_TABLE[index]!,[from,count]=row.vertices,view=new DataView(this.bytes),position=new Float32Array(count*3),normal=new Float32Array(count*3),at=new Float32Array(count*2),part=new Float32Array(count*4);
+  const row=TREE_TABLE[index]!,[from,count]=row.vertices,view=new DataView(this.bytes);
+  const extra=pack.forest==='d'&&count<65000&&/cedar|hemlock|alder|fir|maple/.test(row.key)?
+   fernFan(index,this.detail):pack.forest==='d'&&count<65000&&/pine|spruce|larch/.test(row.key)?
+   sapling(index,this.detail):(pack.forest==='b'||pack.forest==='c')&&count<65390?limbs(limbBudget[this.detail],row.heightM,row.widthM*.5,pack.forest==='c'):null;
+  const total=count+(extra?.position.length??0)/3;
+  const position=new Float32Array(total*3),normal=new Float32Array(total*3),at=new Float32Array(total*2),part=new Float32Array(total*4);
   let radius2=0,bottom=0,top=0;
   for(let i=0;i<count;i++){
    const o=from+i*24;for(let k=0;k<3;k++){position[i*3+k]=view.getFloat32(o+k*4,true);normal[i*3+k]=view.getInt8(o+12+k)/127;}
@@ -520,7 +530,18 @@ export class Forest {
    bottom=Math.min(bottom,position[i*3+1]!);top=Math.max(top,position[i*3+1]!);
    at[i*2]=view.getUint16(o+16,true)/65535;at[i*2+1]=view.getUint16(o+18,true)/65535;part.set([view.getUint8(o+20)/255,view.getUint8(o+21)/255,view.getUint8(o+22)/255,view.getUint8(o+15)/255],i*4);
   }
-  const indices=new Uint16Array(this.bytes.slice(row.indices[0],row.indices[0]+row.indices[1]*2)),mesh=new Mesh('forest-near-'+row.key,this.scene),engine=this.scene.getEngine();
+  const indices=new Uint16Array(row.indices[1]+(extra?.indices.length??0));
+  indices.set(new Uint16Array(this.bytes.slice(row.indices[0],row.indices[0]+row.indices[1]*2)));
+  if(extra){
+   for(let i=0;i<extra.position.length;i+=3){
+    const p=extra.position
+    radius2=Math.max(radius2,p[i]**2+p[i+2]**2)
+    bottom=Math.min(bottom,p[i+1]);top=Math.max(top,p[i+1])
+   }
+   position.set(extra.position,count*3);normal.set(extra.normal,count*3);part.set(extra.part,count*4);at.set(extra.at,count*2);
+   indices.set(extra.indices.map(i=>i+count),row.indices[1]);
+  }
+  const mesh=new Mesh('forest-near-'+row.key,this.scene),engine=this.scene.getEngine();
   mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);mesh.setVerticesData(VertexBuffer.NormalKind,normal,false,3);mesh.setVerticesBuffer(new VertexBuffer(engine,at,'treeAt',false,false,2));mesh.setVerticesBuffer(new VertexBuffer(engine,part,'treePart',false,false,4));mesh.setIndices(indices);
   mesh.parent=this.parent;mesh.material=this.nearMaterial;mesh.isPickable=false;mesh.receiveShadows=false;
   // The per-tree cull is stricter than the enclosing box. Never scan the entire stand again to build that box.

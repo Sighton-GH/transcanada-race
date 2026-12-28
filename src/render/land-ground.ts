@@ -1,3 +1,9 @@
+import {trials as pack} from '../trials/pack-6';
+
+export function aheadCost(distance:number,x:number,z:number,vx:number,vz:number){
+ const along=(x*vx+z*vz)/Math.max(1,Math.hypot(x,z))
+ return distance<125?distance:Math.max(125,distance-Math.min(340,Math.max(-100,along*5)))
+}
 /**
  * Draws the ground map (src/world/land-map.ts) on the ground: fields, woods, lawns, lots, streets,
  * ballast and water become the colour of the ground that is already there. A material plugin mixes it
@@ -232,12 +238,13 @@ export class LandGround {
   private readonly squares = new Map<string, Square>();
   private readonly stale = new Set<string>();
   private season: LandSeason = 'summer';
-  private readonly free = Array.from({ length: SLOTS }, (_, slot) => SLOTS - 1 - slot);
+  private readonly free:number[];
+  private readonly slots:number;
   private readonly table = new Uint8Array(TABLE * TABLE * SECTIONS * 4);
   private readonly maps: { colour: RawTexture2DArray; detail: RawTexture2DArray; table: RawTexture };
   private readonly painted: { square: Square; levels: NonNullable<PaintedSquare['levels']> }[] = [];
   /** The drive check reads these as LandPlace values too. Keep their usual section keys and projection matrix. */
-  private readonly places = new Map<number, LandPlace & { x: number; z: number; i: number; j: number }>();
+  private readonly places = new Map<number, LandPlace & { x: number; z: number; i: number; j: number; vx:number; vz:number; tick:number }>();
   private readonly tintPosition = { x: 0, z: 0 };
   private painter: LandPainter | null = null;
   private nextId = 1; private turn = 0; private asked = 0; private disposed = false;
@@ -246,8 +253,10 @@ export class LandGround {
   private readonly highways = new Map<number, Float32Array>();
   /** `highway` gives the middle of the road of a section, x and z in its own plan, some 20 m apart: lots keep off its verges. */
   constructor(private readonly scene: Scene, private readonly px: keyof typeof MAP_PX, private readonly start: () => LandPainter = startPainter, private readonly highway: (section: number) => ArrayLike<number> = () => []) {
+    this.slots=(pack.textures==='b'||pack.textures==='c')?(px==='small'?22:30):SLOTS;
+    this.free=Array.from({length:this.slots},(_,i)=>this.slots-1-i);
     const { colour, detail } = MAP_PX[px], array = (name: string, size: number) => {
-      const made = new RawTexture2DArray(null as unknown as ArrayBufferView, size, size, SLOTS, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
+      const made = new RawTexture2DArray(null as unknown as ArrayBufferView, size, size, this.slots, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
       made.name = name; made.wrapU = made.wrapV = Constants.TEXTURE_CLAMP_ADDRESSMODE; made.anisotropicFilteringLevel = 8; return made;
     };
     const table = RawTexture.CreateRGBATexture(this.table, TABLE, TABLE * SECTIONS, scene, false, false, Constants.TEXTURE_NEAREST_SAMPLINGMODE);
@@ -261,7 +270,7 @@ export class LandGround {
   /** Ground of a section is on screen: `place` says where in the section's plan a point of the race lies. */
   know(place: LandPlace): void {
     const previous = this.places.get(place.section);
-    this.places.set(place.section, { section: place.section, m: place.m, x: 0, z: 0, i: previous?.i ?? NaN, j: previous?.j ?? NaN });
+    this.places.set(place.section, { section: place.section, m: place.m, x: 0, z: 0, vx:0,vz:0,tick:0,i: previous?.i ?? NaN, j: previous?.j ?? NaN });
   }
   /** Goes up whenever a square is painted or given up. */
   version = 0;
@@ -288,14 +297,25 @@ export class LandGround {
     for (let left = this.painted.length > 5 ? 3 : 1; left && this.painted.length; left--) { const { square, levels } = this.painted.shift()!; if (this.squares.get(square.key) === square) this.show(square, levels); }
     let moved = false;
     for (const at of this.places.values()) {
+      const oldX=at.x,oldZ=at.z;
       onLand(at, focus.x, focus.y ?? 0, focus.z, at);
+      if((pack.textures==='a'||pack.textures==='c')){
+        const tick=performance.now(),dt=(tick-at.tick)*.001
+        const beforeX=at.vx,beforeZ=at.vz
+        if(at.tick&&dt>0&&dt<.4&&Math.hypot(at.x-oldX,at.z-oldZ)<80){
+          const f=1-Math.exp(-dt*4)
+          at.vx+=f*((at.x-oldX)/dt-at.vx);at.vz+=f*((at.z-oldZ)/dt-at.vz)
+        }else at.vx=at.vz=0
+        if(pack.textures==='c'&&beforeX*at.vx+beforeZ*at.vz<0)moved=true
+        at.tick=tick
+      }
       const i = Math.floor(at.x / 128), j = Math.floor(at.z / 128);
       if (i !== at.i || j !== at.j) { moved = true; at.i = i; at.j = j; }
     }
     if (!moved && (this.asked >= WAITING || !this.missing)) return;
     this.turn++;
     const wanted: { square: Square; distance: number }[] = [];
-    for (const { section, x, z } of this.places.values()) for (const [size, reach] of REACH) {
+    for (const { section, x, z,vx,vz } of this.places.values()) for (const [size, reach] of REACH) {
       const side = SQUARE_M * size, away = (v: number, low: number) => Math.max(low - v, v - low - side, 0);
       for (let i = Math.floor((x - reach) / side); i <= Math.floor((x + reach) / side); i++) for (let j = Math.floor((z - reach) / side); j <= Math.floor((z + reach) / side); j++) {
         const distance = Math.hypot(away(x, i * side), away(z, j * side));
@@ -303,14 +323,19 @@ export class LandGround {
         const key = `${section}:${size}:${i}:${j}`;
         let square = this.squares.get(key);
         square ??= { key, section, size, i, j, slot: -1, state: 'asked', wanted: 0 };
-        square.wanted = this.turn; wanted.push({ square, distance: distance + (size > 1 ? 400 : 0) });
+        square.wanted = this.turn; wanted.push({ square, distance: ((pack.textures==='a'||pack.textures==='c')?aheadCost(distance,(i+.5)*side-x,(j+.5)*side-z,vx,vz):distance) + (size > 1 ? 400 : 0) });
       }
     }
-    wanted.sort((a, b) => a.distance - b.distance); wanted.length = Math.min(wanted.length, SLOTS);
+    wanted.sort((a, b) => a.distance - b.distance); wanted.length = Math.min(wanted.length, this.slots);
     const keep = new Set(wanted.map(w => w.square.key));
     // Blank replies return their slot immediately. A drive through unmapped
     // areas may never need makeRoom, so reclaim their keys when we move.
     if (moved) for (const [key, square] of this.squares) {
+      if(pack.textures==='c'&&square.state==='asked'&&!keep.has(key)){
+        // Both the worker reply and the upload queue check object identity.
+        this.free.push(square.slot);square.slot=-1
+        this.squares.delete(key);this.stale.delete(key)
+      }
       if (square.state === 'blank' && !keep.has(key)) {
         this.squares.delete(key);
         this.stale.delete(key);
@@ -323,7 +348,7 @@ export class LandGround {
       if (this.asked >= WAITING) { this.missing = true; break; }
       if (again) { this.stale.delete(square.key); this.request(square); continue; }
       if (!this.free.length) this.makeRoom(keep);
-      if (!this.free.length) break;
+      if (!this.free.length) {this.missing=true;break;}
       square.slot = this.free.pop()!; this.squares.set(square.key, square); this.request(square);
     }
   }
