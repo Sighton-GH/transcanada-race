@@ -27,7 +27,7 @@ const THROWN_M = 1.5;
 
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { launch } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export {pack7,select as select7} from './src/trials/pack-7'; export { launch } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -107,6 +107,11 @@ function landOnLine(route, data) {
 }
 async function compileAll(log = () => {}) {
   const data = JSON.parse(gunzipSync(readFileSync(EXTRACT))), m = await game(), files = new Map(), reports = [];
+  for(const way of data.ways)if(way.points.some(p=>!Number.isFinite(p[2]))){
+    const count=repairHeights(way.points);
+    log(way.id+': interpolated '+count+' missing elevations');
+  }
+  if(process.env.TCR_PACK7)Object.assign(m.pack7,m.select7('?try='+process.env.TCR_PACK7));
   for (const section of await sections(m)) {
     const route = section.world.route, land = config.correctGroundLegs?.includes(section.leg.id) ? landOnLine(route,data) : data.land[route.id];
     // The route's own heights less the land's, taken over 1 km and kept near the section's usual difference.

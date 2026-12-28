@@ -5,8 +5,9 @@ import {relative,resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 
-const {values}=parseArgs({options:{check:{type:'boolean'},reference:{type:'string'},route:{type:'string'},restart:{type:'boolean'}}});
+const {values}=parseArgs({options:{trial:{type:'string'},check:{type:'boolean'},reference:{type:'string'},route:{type:'string'},restart:{type:'boolean'}}});
 if(!values.route)throw Error('Supply --route tools/legs/highway-1.json or a route description');
+if(values.trial)process.env.TCR_PACK7=values.trial;
 process.env.TCR_ROUTE=relative(process.cwd(),resolve(values.route));
 const {config,legsFile,legName,routeSpec}=await import('./route-input.mjs');
 if(values.check){checkLegs(routeSpec.legs,values.route);process.exit(0);}
@@ -33,6 +34,7 @@ if(missing.length&&!landStays)throw Error('Missing input: '+missing.join(', '));
 if(landStays)console.log('Kept as it is: the mapped land. To compile it again, supply '+missing.join(' and '));
 const {writeRules,registry,writeSites,writeInventory}=await import('./route-registry.mjs');
 const node=(script,...args)=>[process.execPath,'scripts/'+script+'.mjs',...args];
+const trial=process.env.TCR_PACK7;
 const steps=[
   ...(config.synthetic?[['synthetic']]:[]),
   node('race-legs','build',legsFile),
@@ -50,10 +52,10 @@ const steps=[
   ['python3','scripts/water/profiles.py'],
   node('join-grids'),
   ...(values.reference?[['parity',resolve(values.reference)]]:[]),
-  [process.platform==='win32'?'npm.cmd':'npm','run','audit:map']
+  [process.platform==='win32'?'npm.cmd':'npm','run','audit:map',...(trial?['--','--trial',trial]:[])]
 ];
 const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps.map(([cmd,...args])=>[cmd===process.execPath?'node':cmd,...args])]));
-for(const path of [import.meta.filename,'scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
+for(const path of [import.meta.filename,'scripts/water/continuity.py','scripts/leg-guard.mjs','src/world/join-field.ts','scripts/surroundings/civic.mjs','src/world/network-profile.ts','src/trials/pack-7.ts','scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
   ...steps.filter(([cmd])=>cmd===process.execPath||cmd==='python3').map(([,path])=>path),
   ...(config.synthetic?[]:[config.inventory,config.roads,config.extract,config.roadsideExtract,config.forestExtract,config.furniture,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
   if(path&&existsSync(path))hash.update(readFileSync(path));
