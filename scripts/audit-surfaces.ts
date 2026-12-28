@@ -32,6 +32,8 @@ export function pavement(mesh:IndexedSurface,issue:Fault){
  for(const [k,n] of edges)if(n>2){extra++;at=Math.floor(k/stride);}
  if(extra){const i=ids.indexOf(at);issue(p[i*3],p[i*3+2],'overlapping pavement',extra,'more than two faces on one edge');}
 }
+/** How deep the bed of a creek or a small river is cut, at most. */
+const BED_M=3;
 /** A sheet of water whose edge stands in the air: no ground reaches it on its outer side. */
 export function hangingWater(ground:IndexedSurface,sheet:IndexedSurface,above=1){
  const {positions:p,indices:f}=sheet,n=p.length/3+1,edges=new Map<number,number>();
@@ -51,9 +53,9 @@ export function hangingWater(ground:IndexedSurface,sheet:IndexedSurface,above=1)
      if(water.sampleHeight(X,Z)!==undefined)continue;
      const h=land.sampleHeight(X,Z);
      if(h===undefined||y-h<=above)continue;
-     // Water that lies on its ground right up to a cliff's edge is a fall, not a sheet in the air.
+     // Water that lies in its bed right up to a cliff's edge is a fall, not a sheet in the air.
      const under=land.sampleHeight(x+dz/d*side,z-dx/d*side);
-     if(under===undefined||y-under<=above)continue;
+     if(under===undefined||y-under<=above+BED_M)continue;
      count++;if(y-h>worst){worst=y-h;at=a;}
    }
  }
@@ -91,12 +93,15 @@ export function inspectSurfaces(tile:DrawnTile,others:DrawnTile[],fault:Fault){
    const water=new SurfaceSampler([neighbour],16),p=g.inland.positions;
    const here=new SurfaceSampler([g],24),there=new SurfaceSampler([other.ground!],24);
    let worst=.025,at=-1,step=1,where=-1;
+   const joined=tile.id.replace(/\d+$/,'')!==other.id.replace(/\d+$/,'');
    for(let k=0;k<p.length;k+=3){
      const y=water.sampleHeight(p[k]+o.x-other.anchor.x,p[k+2]+o.z-other.anchor.z);
      if(y===undefined)continue;
      const gap=Math.abs(y+other.anchor.y-o.y-p[k+1]);
      // Two pieces of land that miss each other are a fault of the land. The water on them can only follow.
      const a=here.sampleHeight(p[k],p[k+2]),b=there.sampleHeight(p[k]+o.x-other.anchor.x,p[k+2]+o.z-other.anchor.z);
+     // Where two sections meet both draw some ground past the join, the one below the other. What lies under the other's ground is not seen.
+     if(joined&&(b!==undefined&&p[k+1]+o.y<b+other.anchor.y||a!==undefined&&y+other.anchor.y<a+o.y))continue;
      const land=a===undefined||b===undefined?0:Math.abs(b+other.anchor.y-o.y-a);
      if(land>1&&gap<land+1){if(land>step){step=land;where=k;}continue;}
      if(gap>worst){at=k;worst=gap;}

@@ -26,10 +26,55 @@ const NARROW_M=10;
 /** A brook further above its ground than this belongs to another valley. */
 const HANGING_M=3;
 const WIDE_M=40;
+/** How far around a point the ground of its channel is asked. */
+const REACH_M=96;
+/** The steepest side of a gorge, from the road down to the river. */
+const STEEPEST=2;
 export interface Sheet {
   positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array;
 }
 interface Wet {y:number;depth:number;vx:number;vz:number}
+
+/** The sides of the ground where the next road piece begins: they follow the squares the ground is made of, not a line across the road.
+ * Tells how far off the nearest is, up to a limit. */
+function jointOf({mesh:{positions:p,indices:f},anchor}:{mesh:SurfaceMesh;anchor:Vec3},near:(x:number,z:number)=>{chainage:number},from:number,to:number){
+  const beside=new Uint8Array(p.length/3),n=p.length/3,open=new Map<number,number>(),lines=new Map<number,number[]>();
+  for(let i=0;i<n;i++){
+    const at=near(p[3*i]!+anchor.x,p[3*i+2]!+anchor.z).chainage;
+    beside[i]=Math.min(Math.abs(at-from),Math.abs(at-to))<80?1:0;
+  }
+  for(let i=0;i<f.length;i+=3){
+    const a=f[i]!,b=f[i+1]!,c=f[i+2]!;
+    if(beside[a]!+beside[b]!+beside[c]!<2)continue;
+    const ux=p[3*b]!-p[3*a]!,uz=p[3*b+2]!-p[3*a+2]!,vx=p[3*c]!-p[3*a]!,vz=p[3*c+2]!-p[3*a+2]!;
+    // The hem hangs straight down.
+    if(Math.abs(uz*vx-ux*vz)<.01)continue;
+    for(const [u,v] of [[a,b],[b,c],[c,a]] as const)if(beside[u]&&beside[v]){
+      const key=Math.min(u,v)*n+Math.max(u,v);
+      if(!open.delete(key))open.set(key,1);
+    }
+  }
+  for(const key of open.keys()){
+    const a=3*Math.floor(key/n),b=3*(key%n),line=[p[a]!+anchor.x,p[a+2]!+anchor.z,p[b]!+anchor.x,p[b+2]!+anchor.z] as const;
+    for(let i=Math.floor(Math.min(line[0],line[2])/CELL_M);i<=Math.max(line[0],line[2])/CELL_M;i++)
+      for(let j=Math.floor(Math.min(line[1],line[3])/CELL_M);j<=Math.max(line[1],line[3])/CELL_M;j++){
+        const k=i*1048576+j,own=lines.get(k);
+        if(own)own.push(...line);else lines.set(k,[...line]);
+      }
+  }
+  return (x:number,z:number,limit:number)=>{
+    let best=limit;
+    for(let i=Math.floor((x-limit)/CELL_M);i<=(x+limit)/CELL_M;i++)for(let j=Math.floor((z-limit)/CELL_M);j<=(z+limit)/CELL_M;j++){
+      const own=lines.get(i*1048576+j);
+      if(own)for(let k=0;k<own.length;k+=4){
+        const dx=own[k+2]!-own[k]!,dz=own[k+3]!-own[k+1]!,t=Math.max(0,Math.min(1,((x-own[k]!)*dx+(z-own[k+1]!)*dz)/(dx*dx+dz*dz||1)));
+        best=Math.min(best,Math.hypot(x-own[k]!-t*dx,z-own[k+1]!-t*dz));
+      }
+    }
+    return best;
+  };
+}
+const CELL_M=32;
 
 /** Build only after decimation. Shared terrain edges get the same bed/level intersection in either triangle. */
 export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3;uvs?:readonly number[]},use:LandUse,
@@ -39,10 +84,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   const clear=clearingBeside(route,near),finishGround=closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
   const map=outline(use);
   // The parts of a split triangle keep its ground.
-  // Two road pieces meet in a plane across the road.
-  const ends=[from,to].map(m=>{const {x,z,heading}=route.sample(m);return {x,z,u:Math.sin(heading),v:Math.cos(heading)};});
-  bankGrid(tile,map,(x,z)=>near(x,z).beyond,(x,z)=>ends.some(e=>
-    Math.abs((x-e.x)*e.u+(z-e.z)*e.v)<.5+.01*Math.hypot(x-e.x,z-e.z)));
+  const joint=jointOf(tile,near,from,to);
+  bankGrid(tile,map,(x,z)=>near(x,z).beyond,(x,z)=>joint(x,z,.05)<.05);
   const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
   const water=map.hit;
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);
@@ -105,24 +148,28 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       if(!distance&&Math.abs(v)<40)wake=1-Math.abs(v)/40;
       break;
     }
-    // In a deep gorge the middle of the river may lie beyond the DEM strip.
-    if(scenery&&(height===undefined||Math.abs(height-original)>8&&!wide)){
+    // In a deep gorge the middle of the river may lie beyond the DEM strip. A lake on the hillside above the road is not that river.
+    if(scenery&&map.river(x,z)&&y<route.sample(chainage).y&&(height===undefined||Math.abs(height-original)>8&&!wide)){
       const canyon=riverLevelAt(scenery,chainage);
       if(canyon&&(!canyon.run.side||Math.sign(lateral)===canyon.run.side)&&
-        Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6){height=canyon.heightM;gorge=true;}
+        Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6&&
+        // Nor does a river lie a hundred metres below the road at thirty from it.
+        route.sample(chainage).y-(y+canyon.heightM-original)<Math.abs(lateral)*STEEPEST){height=canyon.heightM;gorge=true;}
     }
     if(protect&&!span&&!gorge&&(!reach||astray)){
       // Only accept terrain from inside this channel. A neighbouring
       // mountain face across the bank cannot supply a water elevation.
       const samples:number[]=[];
       if(height===undefined||height-original>5||height-original< -18){
-        for(const r of [4,12,24,48,96])for(let k=0;k<8;k++){
+        for(const r of [4,12,24,48,REACH_M])for(let k=0;k<8;k++){
           const X=x+r*Math.cos(k*Math.PI/4),Z=z+r*Math.sin(k*Math.PI/4);
           if(use.at(X,Z)!==LAND.water||use.at((x+X)/2,(z+Z)/2)!==LAND.water)continue;
           const h=bed!.sampleHeight(X-anchor.x,Z-anchor.z);
           if(h!==undefined)samples.push(route.frame.toGlobal({x:X,y:h+anchor.y,z:Z}).height);
         }
-        height=channelDatum(height,samples,original);
+        // Each piece knows only its own ground. Towards the next piece the water comes down to the ground they share.
+        const datum=channelDatum(height,samples,original);
+        height=datum===undefined?undefined:original+(datum-original)*joint(x,z,REACH_M)/REACH_M;
       }
     }
     if(!span&&!gorge){

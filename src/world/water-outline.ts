@@ -9,8 +9,9 @@ export function insideWater(e:Float64Array,x:number,z:number){
   return odd;
 }
 type Hit=((x:number,z:number)=>boolean)&{river?:boolean};
-/** A mapped sheet of water this long is a river or a lake, never a pond on a terrace beside one. */
-const RIVER_M=250;
+/** A mapped sheet of water this long and, on average, this wide is a river or a lake: never a pond on a terrace beside one, nor a creek
+ * that is mapped by its banks. */
+const RIVER_M=250,RIVER_WIDE_M=20;
 const CELL=32,key=(i:number,j:number)=>i*1048576+j;
 /** The mapped water as it is drawn on the map: lakes and rivers by their banks, brooks by their middle and width. */
 export function outline(use:LandUse){
@@ -44,10 +45,13 @@ export function outline(use:LandUse){
         }
         line(e[k],e[k+1],e[k+2],e[k+3],0);
       }
+      let area=0,round=0;
+      for(let k=0;k<e.length;k+=4){area+=e[k]*e[k+3]-e[k+2]*e[k+1];round+=Math.hypot(e[k+2]-e[k],e[k+3]-e[k+1]);}
+      const river=Math.max(a.x1-a.x0,a.z1-a.z0)>=RIVER_M&&Math.abs(area)/round>=RIVER_WIDE_M;
       add(a.x0,a.z0,a.x1,a.z1,j=>{
         const row=rows.get(j);if(!row)return;
         const own=Float64Array.from(row),hit:Hit=(x,z)=>insideWater(own,x,z);
-        hit.river=Math.max(a.x1-a.x0,a.z1-a.z0)>=RIVER_M;
+        hit.river=river;
         return hit;
       });
     }

@@ -332,12 +332,15 @@ function plantRows(input: ScatterInput, cards: CardBuilder, ground: (x: number, 
       const spans=cropSpans(p.x,p.z,q.x,q.z,field.boundary,(x,z)=>!!same(x,z)&&!input.taken(x,z)&&!use.waterWithin(x,z,.6));
       for(let k=0;k<spans.length;k+=2){
       const lo=spans[k],hi=spans[k+1],p=end((i+lo)*ROW_CARD_M),q=end((i+hi)*ROW_CARD_M);
-      const trees=Math.max(1,Math.round(ORCHARD_TREES*(hi-lo)));
       const g = ground(p.x, p.z), h = ground(q.x, q.z); if (!g || !h) continue;
       if(Math.abs(g.height-h.height)>ROW_CARD_M*(hi-lo)*.24)continue;
       const flip = hash(i, Math.round(v), 31), size = look.heightM * (.9 + .2 * hash(i, Math.round(v), 33));
-      // The trees of an orchard stand in their row: what a car runs into, whatever the graphics level draws of the row.
-      if (field.crop === 'orchard' && input.close) for (let t = 0; t < trees; t++) { const f = (t + .5) / trees; input.close.push(p.x + (q.x - p.x) * f, g.height + (h.height - g.height) * f + anchor.y, p.z + (q.z - p.z) * f, size, ORCHARD_TREE + .999 * hash(i * 3 + t, Math.round(v), 119)); }
+      // The trees of an orchard stand in their row, where its picture shows them, also where the row is cut short: what a car runs into, whatever
+      // the graphics level draws of the row.
+      if (field.crop === 'orchard' && input.close) for (let t = 0; t < ORCHARD_TREES; t++) {
+        const f = ((t + .5) / ORCHARD_TREES - lo) / (hi - lo); if (f <= 0 || f >= 1) continue;
+        input.close.push(p.x + (q.x - p.x) * f, g.height + (h.height - g.height) * f + anchor.y, p.z + (q.z - p.z) * f, size, ORCHARD_TREE + .999 * hash(i * 3 + t, Math.round(v), 119));
+      }
       cards.row({ x: p.x - anchor.x, y: g.height - .05, z: p.z - anchor.z }, { x: q.x - anchor.x, y: h.height - .05, z: q.z - anchor.z }, size, look.layer, Math.round(205 + 50 * hash(i, j, 35)), flip < .5 ? lo : 1-lo, flip < .5 ? hi : 1-hi);
       }
     }

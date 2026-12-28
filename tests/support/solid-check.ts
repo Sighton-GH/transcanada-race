@@ -45,9 +45,12 @@ export function checkTile(route: WorldRoute, tile: DrawnTile, beside: readonly D
     const layer = part.kind[c * 16]!, mode = part.kind[c * 16 + 1]!, high = part.shape[c * 16 + 9]!;
     if (high < TREE_M || layer === CARD.hedge || mode === CARD_MODE.beyondClose || mode === CARD_MODE.beyondTrees) continue;
     if (layer === CARD.orchard) {
-      // The middle tree of a row stands in the middle of its picture.
+      // The middle tree of a row stands in the middle of its picture. A row cut short shows the trees that lie in it, 4.7 m apart; one shorter
+      // than that can lie between two of them.
+      const longM = Math.hypot(part.positions[c * 12 + 3]! - part.positions[c * 12]!, part.positions[c * 12 + 5]! - part.positions[c * 12 + 2]!), roomM = longM > 13.8 ? 1 : 2.4;
+      if (longM < 4.7) continue;
       const x = anchor.x + (part.positions[c * 12]! + part.positions[c * 12 + 3]!) / 2, z = anchor.z + (part.positions[c * 12 + 2]! + part.positions[c * 12 + 5]!) / 2; let stands = false;
-      for (let i = 0; i < close.length && !stands; i += TREE_STRIDE) stands = held.has(own + i / TREE_STRIDE) && Math.hypot(close[i]! - x, close[i + 2]! - z) < 1;
+      for (let i = 0; i < close.length && !stands; i += TREE_STRIDE) stands = held.has(own + i / TREE_STRIDE) && Math.hypot(close[i]! - x, close[i + 2]! - z) < roomM;
       if (stands) continue;
     }
     fault(out.passable, layer === CARD.orchard ? 'orchard row' : `picture of trees ${layer}`, anchor.x + part.positions[c * 12]!, anchor.z + part.positions[c * 12 + 2]!);

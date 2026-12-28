@@ -27,6 +27,8 @@ export function gradeLots(p:Float32Array,ix:Uint32Array,state:Uint8Array,adjust:
   let grade=0,x=0,z=0;
   for(let k=0;k<edges.length;k+=3){
     const u=edges[k],v=edges[k+1],s=Math.abs(p[u+1]-p[v+1])/edges[k+2];
+    // Between two pinned corners lies the bank of a road, not the lot.
+    if(state[u/3]===1&&state[v/3]===1)continue;
     if(s>grade){grade=s;x=p[u];z=p[u+2];}
   }
   return {grade,x,z};
