@@ -1,3 +1,4 @@
+/* global performance */
 import {checkLegs} from './leg-guard.mjs';
 import {parseArgs} from 'node:util';
 import {readFileSync,writeFileSync,renameSync,existsSync,mkdirSync} from 'node:fs';

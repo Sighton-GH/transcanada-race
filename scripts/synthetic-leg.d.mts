@@ -1,4 +1,3 @@
-import type {Buffer} from 'node:buffer';
-type Description=typeof import('../tools/legs/birch.json');
-export function syntheticLeg(spec:Description):Map<string,Buffer>;
-export function writeSynthetic(spec:Description):void;
+/** The files of a made-up road, by path. */
+export function syntheticLeg(spec:unknown):Map<string,Buffer>;
+export function writeSynthetic(spec:unknown):void;

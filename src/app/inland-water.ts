@@ -1,5 +1,4 @@
 import type {SectionMeeting} from '../world/section-meeting';
-import {refine} from '../world/refine-ground';
 import {bankCut} from '../world/river-bank';
 import {closeGround} from '../world/close-ground';
 import {outline,bankGrid} from '../world/water-outline';
