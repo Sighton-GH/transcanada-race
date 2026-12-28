@@ -278,7 +278,12 @@ export function buildingMeshes(buildings: readonly PlacedBuilding[], anchor: Rea
 }
 
 export function wallMaterial(kind:BuildingKind,fabric?:string):'wood'|'metal'|'concrete'|'glass'|'brick'{
-  switch(fabric){
+  for(const token of fabric?.toLowerCase().split(/[;,|/]/)??[])switch(token.replace(/[^a-z]/g,'')){
+    case 'clapboard':case 'woodenshingles':case 'woodcladding':case 'log':return 'wood';
+    case 'claybrick':case 'brickveneer':case 'redbrick':return 'brick';
+    case 'curtainwall':case 'glasspanels':return 'glass';
+    case 'aluminum':case 'corrugatedmetal':case 'metalpanels':case 'galvanizedsteel':return 'metal';
+    case 'concreteblocks':case 'precastconcrete':case 'cinderblock':return 'concrete';
     case 'wood':case 'timber':case 'woodpanels':case 'logs':return 'wood';
     case 'brick':case 'bricks':case 'masonry':return 'brick';
     case 'glass':case 'glazing':return 'glass';

@@ -572,6 +572,7 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
     const d = new Draw(b, cell.main, cell.detail, anchor,cell.trim,cell.close,cell.flat);
     if (d.edges.length > 2) {
       DRAW[d.kind](d);
+      if(pack4.buildings!=='now')frontage(d);
       if(pack4.buildings!=='now'&&d.kind!=='tank'&&d.kind!=='canopy'){
         const e=d.best(e=>e.length*(1+d.facing(e)));
         d.ledge(d.detail,e,0,e.length,.16,d.top-.16,d.top-.04,{clad:CLAD.metal,tint:STEEL});
@@ -596,4 +597,44 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
     if(data)mesh.instances=Float32Array.from(data);
     return mesh;
   }));
+}
+
+/** Only detail geometry here. No additional triangles in the distant shell. */
+function frontage(d:Draw){
+ const e=d.best(edge=>edge.length*(1+d.facing(edge)));
+ if(e.length<4||d.top-d.floor<2.5)return;
+ const mid=e.length/2,h=d.floor,roof=d.top;
+ const band=(at:number,w:number,y:number,t:number,depth:number,tint:Tint=STEEL)=>{
+   if(at-w/2<0||at+w/2>e.length||y+t>roof)return;
+   d.ledge(d.detail,e,at-w/2,at+w/2,depth,y,y+t,{clad:CLAD.plain,tint});
+ };
+ const bays=(pitch:number,draw:(x:number,w:number)=>void)=>{
+   const n=Math.min(16,Math.max(1,Math.floor(e.length/pitch))),w=e.length/n;
+   for(let i=0;i<n;i++)draw((i+.5)*w,w);
+ };
+ switch(d.kind){
+   case 'house':case 'mobile':
+     band(.87,.45,h+1.1,.48,.17,TRIM_DARK);band(.87,.51,h+1.58,.06,.22);break;
+   case 'townhouse':
+     bays(5,(x,w)=>{band(x,w*.58,h+2.22,.14,.72);band(x-w*.33,.29,h+1,.42,.12,TRIM_DARK);});break;
+   case 'apartment':case 'tower':case 'hotel':
+     bays(4,(x,w)=>{for(let y=h+3.3;y+1<roof;y+=3.15){
+       band(x,w*.64,y,.12,.24);d.post(e,x-w*.31,.21,y,y+.87,STEEL,.024);
+       d.post(e,x+w*.31,.21,y,y+.87,STEEL,.024);
+     }});break;
+   case 'retail':case 'bigbox':
+     bays(d.kind==='retail'?4:9,(x,w)=>{band(x,w*.91,h+2.7,.22,.96,TRIM_DARK);band(x,w*.84,h+2.64,.06,.92,[242,226,185]);});break;
+   case 'motel':
+     bays(4,(x,w)=>{for(let i=0;i<4;i++)band(x+w*.28,.61,h+.53+i*.074,.042,.19);});break;
+   case 'warehouse':case 'garage':
+     bays(6,(x,w)=>{for(const sign of [-1,1])band(x+sign*w*.32,.17,h+.18,.6,.23,TRIM_DARK);});break;
+   case 'church':
+     band(mid,.15,h+2.55,1.6,.18);band(mid,1,h+3.55,.15,.2);break;
+   case 'barn':case 'farmshed':case 'shed':
+     band(mid,e.length*.79,h+2.31,.1,.21,TRIM_DARK);
+     for(const side of [-1,1])band(mid+side*.25,.09,h+1,.42,.17);break;
+   case 'greenhouse':bays(2,x=>d.post(e,x,.035,h,roof-.2,STEEL,.03));break;
+   case 'civic':case 'office':
+     bays(d.b.service==='school'?3:5,(x,w)=>band(x,w*.91,h+2.16,.08,.48,d.b.service==='school'?[151,69,48]:STEEL));break;
+ }
 }

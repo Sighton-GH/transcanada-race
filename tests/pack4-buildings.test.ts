@@ -22,3 +22,8 @@ it('prefers the measured wall substrate to the use class',()=>{
  expect(wallMaterial('house','brick')).toBe('brick');
  expect(wallMaterial('warehouse','reinforcedconcrete')).toBe('concrete');
 });
+it('reads compound wall tags before applying use defaults',()=>{
+ expect(wallMaterial('house','unknown;Precast_Concrete')).toBe('concrete');
+ expect(wallMaterial('office','Brick veneer;glass')).toBe('brick');
+ expect(wallMaterial('barn','corrugated-metal')).toBe('metal');
+});
