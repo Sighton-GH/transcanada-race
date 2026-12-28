@@ -72,7 +72,7 @@ const cardVertex=(columns:number,rows:number,sway:string,reach:string,instanced=
  float trX=-1.;if(trCorner>.5&&trCorner<2.5){trX=1.;}
  float trUp=0.;if(trCorner>1.5){trUp=1.;}
  vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;vec3 trRight=vec3(trAway.y,0.,-trAway.x);
- float trMirror=sign(treeSize.z);float trTile=abs(treeSize.z)-1.;${pack.forest==='a'&&!instanced?'trTile=floor(trTile*.5)*2.+step(.5,abs(trAway.x));':''}float trRow=floor(trTile/${columns}.+.001);float trColumn=trTile-trRow*${columns}.;
+ float trMirror=sign(treeSize.z);float trTile=abs(treeSize.z)-1.;${pack.forest==='a'&&!instanced?'trTile=floor(trTile*.5)*2.;':''}float trRow=floor(trTile/${columns}.+.001);float trColumn=trTile-trRow*${columns}.;
  float trSway=(sin(treeState.y*1.3+trOwn*43.)+.5*sin(treeState.y*2.9+trOwn*91.))*${sway}*treeState.z*trUp*treeSize.y;
  ${pack.forest==='now'?'':'trSway=trSway*(1.4+.85*sin(treeState.y*1.7-trFoot.x*.071-trFoot.z*.032));'}
  float trRise=trUp*treeSize.y;
@@ -189,8 +189,13 @@ ${CULL('far')}
  vec4 trShapeAt=tex2(treeShape,trUv);vec3 trPaint=tex2(treeColour,trUv).xyz*${DIM};
  float trBare=step(${TREE_SHEET.species*2-.5},floor(trUv.x*${farColumns}.)+${farColumns}.*floor(trUv.y*${farRows}.));
  ${pack.forest==='a'?`
+ vec2 trNext=trUv+vec2(1./${farColumns}.,0.);
+ float trTurn6=smoothstep(.27,.79,abs(trSide.y));
+ vec4 trAlt=tex2(treeShape,trNext);
+ trShapeAt=mix(trShapeAt,trAlt,trTurn6);
+ trPaint=mix(trPaint,tex2(treeColour,trNext).xyz*${DIM},trTurn6);
  vec2 trShift=vec2(trShapeAt.x-.5,trShapeAt.y-.5)*.032/vec2(${farColumns}.,${farRows}.);
- trPaint=mix(trPaint,tex2(treeColour,trUv+trShift).xyz*${DIM},.48)*(.7+.42*trShapeAt.w);
+ trPaint=mix(trPaint,mix(tex2(treeColour,trUv+trShift).xyz,tex2(treeColour,trNext+trShift).xyz,trTurn6)*${DIM},.48)*(.7+.42*trShapeAt.w);
  `:''}
  // Trunks stand in the shade of their own crown, all but the white ones.
  float trBrown=smoothstep(.12,.34,(trPaint.x-trPaint.z)/max(.01,trPaint.x))*smoothstep(.0,.05,trPaint.x-trPaint.y);
@@ -301,6 +306,13 @@ ${dress(`float trPile=trRib*.6+trOut*.2+.3*slNoise(trUv*vec2(58.,30.)+vec2(trPar
   normalW=normalize(normalW+vec3(0.,1.6,0.)*trLean);
   trPaint=trPaint*(1.+.35*trLean);
  }
+ ${pack.forest==='d'?`
+ if(trPart.w>254.){
+  trPaint=mix(vec3(.093,.17,.047),vec3(.36,.52,.15),trUv.x)*(.71+.37*trPart.z);
+  trPaint=mix(trPaint,vec3(.73,.79,.83),trTone.w*trTop);
+  normalW=normalize(trFlat+vec3(0.,.28,0.));slLeaf=.48;
+ }
+ `:''}
  baseColor=vec4(trPaint,1.);diffuseColor=vec3(1.);
 }
 `;

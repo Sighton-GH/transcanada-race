@@ -54,3 +54,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 1 • bounce:a in daylight, scene-light, renderer and world. Weighted tile normals plus actual land tint now modulate reflected light. Canopy fallback for missing tiles. Compare a forest edge and exposed rock at sunset. Overrides light:b when combined.
 
 2 • clouds:d shares the same periodic density field and solar projection across dome and receivers. A/C now crossfade complete sweeps, freeze sunlight during each sweep and avoid the initial synchronous march. Check first 16 frames, horizon and 4 km repetition. cloud-field, sky-dome, scene-light, cloud-cache, renderer.
+
+3 • forest:d generates fern fans under moisture-loving tree models. Forest:a now blends both atlas angles and relief. ferns, forest, forest-shaders. Inspect coastal stands while turning, especially near steep ground. Geometry follows prototype budgets.
