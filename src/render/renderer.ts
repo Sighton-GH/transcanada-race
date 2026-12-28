@@ -610,7 +610,7 @@ export class GameRenderer {
    const light:[number,number,number]=[near(0),near(1),near(2)];
    // Which way the camera looks only matters to the spray behind cars.
    const view=camera&&this.sprayers.length?camera.getDirection(Vector3.Forward()):undefined;
-   const frame={dust:this.gravelWake,season:look,night:a.night,sheltered,origin:this.origin,velocity:new Vector3(f[0]*v,f[1]*v,f[2]*v),ground:new Vector3(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low),groundUp:up,light,wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.sprayers,view};
+   const frame={lamp:this.nightLights.swarm,dust:this.gravelWake,season:look,night:a.night,sheltered,origin:this.origin,velocity:new Vector3(f[0]*v,f[1]*v,f[2]*v),ground:new Vector3(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low),groundUp:up,light,wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.sprayers,view};
    this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,frame);
    this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,light,this.mode==='cockpit'&&profile.detail>=2?state.film?.dirt:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}

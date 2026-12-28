@@ -1,3 +1,4 @@
+import {trials as pack} from '../trials/pack-6';
 /**
  * Lying snow, for the Christmas scenery and above the snow line of the season: a material plugin that whitens what faces the sky.
  *
@@ -34,7 +35,7 @@ const SHARE:Readonly<Record<SnowKind,string>>={
  ground:'smoothstep(.36,.68,abs(up)+(drift-.5)*.26+(grain-.5)*.12)',
  // Swept by traffic and ploughs: wheel tracks nearly bare, packed snow between them, banks along the edges (`snowLane` is 0 in a track, 1 at the edge).
  road:'mix(.05,.93,smoothstep(.2,.75,snowLane+(drift-.5)*.5+(grain-.5)*.35))*(.7+.3*grain)',
- object:'smoothstep(.45,.75,up+(grain-.5)*.12)',
+ object:pack.weather==='a'?'smoothstep(.21,.69,up+(grain-.5)*.19+(drift-.5)*.31)*(.82+.18*grain)':'smoothstep(.45,.75,up+(grain-.5)*.12)',
  conifer:'smoothstep(.07,.34,light)*(.62+.38*clamp(up,0.,1.))',
  broadleaf:'.35+.6*smoothstep(.12,.42,light)',
 };

@@ -84,7 +84,11 @@ export class NightLights {
  removeStreetLamps(id:string):void{this.street.delete(id);if(pack.night==='b')streetPools(this.mesh.getScene()).remove(id);}
  get glows():number{return this.drawn;}
  /** Works out the frame's lamps, draws their glows, and returns the lamps that throw light, nearest first. */
+ private readonly insectLight={x:0,y:0,z:0}
+ private insectDistance=Infinity
+ get swarm(){return this.insectDistance<35?this.insectLight:undefined}
  update(s:NightState):Lamp[]{
+  this.insectDistance=Infinity
   if(pack.night!=='now'){
    this.high=true
    for(const car of s.cars)if(!car.player&&Math.hypot(car.x-s.eye.x,car.z-s.eye.z)<125){this.high=false;break}
@@ -125,6 +129,10 @@ export class NightLights {
    const lit:{d:number;lamp:Lamp}[]=[];
    if(s.detail>=POSTS_FROM)for(const {heads:p,anchor:a} of this.street.values())for(let i=0;i+3<p.length;i+=4){
     const x=p[i]!+a.x-s.origin.x,y=p[i+1]!+a.y-s.origin.y,z=p[i+2]!+a.z-s.origin.z,d=Math.hypot(x-eye.x,z-eye.z);if(d>level.glowM)continue;
+    if(pack.weather==='a'&&d<this.insectDistance){
+     this.insectDistance=d
+     this.insectLight.x=x+s.origin.x;this.insectLight.y=y+s.origin.y;this.insectLight.z=z+s.origin.z
+    }
     const colour=p[i+3]?LED:SODIUM;glows.push({x,y,z,size:Math.max(.7,d*.0055),colour:scale(colour,s.street*.85)});
     if(pack.night!=='b'&&d<190)lit.push({d:p[i+3]?d:d*1.6,lamp:{x,y,z,kind:'spot',range:46,colour:scale(colour,STREET_POWER*s.street*(p[i+3]?1:.5)),dx:0,dy:-1,dz:0,inner:.75,outer:1.35}});
    }

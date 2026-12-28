@@ -62,3 +62,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 5 • shadows:b follows projected sunlight. C retains alternating far depth layers and matrices on stable frames. See cascade-retention, contact-shade, sun-shadows, renderer cascadeWork. Babylon internal hooks are version sensitive. Inspect camera cuts, WebGPU and edges.
 
 6 • joints:a can combine with road a/b. Uses nearest two route bridge transitions for rubber and steel seams. bridge-joints, renderer, surface-look. Check short decks and parallel carriageways within 12 m. High detail PBR only.
+
+7 • weather:a anchors insect orbits below the closest active streetlight, using previous frame world coordinates. Adds drifts on sloped object surfaces including roof and sign tops using snow-cover. Check lamp handover, origin shifts and sign legibility.

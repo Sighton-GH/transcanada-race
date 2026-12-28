@@ -30,7 +30,7 @@ export const WEATHER_LEVELS:readonly {readonly near:number;readonly far:number;r
 const MOST=WEATHER_LEVELS.at(-1)!,CARDS=MOST.near+MOST.far+MOST.burst+MOST.puffs*MOST.cars;
 /** What stirs the weather besides the wind: how fast the camera moves, the ground under the player and the light in the air. */
 export interface WeatherScene {
- readonly dust?:boolean;readonly season?:string;readonly night?:number;readonly sheltered?:boolean;
+ readonly lamp?:{x:number;y:number;z:number};readonly dust?:boolean;readonly season?:string;readonly night?:number;readonly sheltered?:boolean;
  readonly origin:Readonly<{x:number;y:number;z:number}>;readonly velocity:Readonly<{x:number;y:number;z:number}>;
  /** Where the road is under the car, and the way it rises. */
  readonly ground:Readonly<{x:number;y:number;z:number}>;readonly groundUp:Readonly<{x:number;y:number;z:number}>;
@@ -97,7 +97,13 @@ const VERTEX=`
  ${pack.weather==='a'?`
  if(fallLight.w>.5){
   dropWide=.026;dropLong=.053;dropShow=dropShow*(.55+.45*sin(time*6.+own*31.));
-  if(fallLight.w>1.5){dropWide=.006;dropLong=.009;dropShow=dropShow*(1.-smoothstep(4.,10.,far));}
+  if(fallLight.w>1.5){ 
+   float orbit=time*(1.6+own*3.)+dropSeed.y*38.;
+   float radius=.18+dropSeed.x*.95;
+   dropAt=fallGround.xyz+vec3(sin(orbit)*radius,-.54-dropSeed.z*1.6+.28*sin(orbit*1.76),cos(orbit)*radius);
+   float lampRange=length(dropAt-dropEye);
+   dropWide=.009;dropLong=.012;dropShow=(.46+.28*sin(orbit*3.))*(1.-smoothstep(14.,32.,lampRange))*smoothstep(.7,2.,lampRange);
+  }
  }
  `:''}
  }else if(dropKind<2.5){
@@ -204,7 +210,8 @@ export class WeatherVisual {
  setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
  update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
   const motion=dropMotion(this.mesh.getScene());motion?.start()
-  const ambient=pack.weather==='a'&&scene&&!scene.dust&&!scene.sheltered&&weather.kind==='clear'?airSeason(scene.season,scene.night??0):0;
+  const seasonAir=pack.weather==='a'&&scene&&!scene.dust&&!scene.sheltered&&weather.kind==='clear'?airSeason(scene.season,scene.night??0):0;
+  const ambient=lampAir(seasonAir,!!scene?.lamp);
   const snow=weather.kind==='snow'||ambient>0,intensity=ambient?.05:weather.intensity,falling=(snow||weather.kind==='rain')&&intensity>.01;
   const spray=(!snow||pack.weather==='a'&&!ambient)&&scene&&this.level.cars>0&&(scene.wetness>.25||scene.dust||pack.weather==='a'&&snow&&!scene.sheltered)&&scene.spray.length?sprayCars(scene,eye,this.level.cars,this.selected,this.scores):noSpray,visible=falling||spray.length>0;
   if(visible!==this.mesh.isEnabled())this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
@@ -213,7 +220,9 @@ export class WeatherVisual {
   // The pattern of the falling drops comes round every 1,024 s, before the numbers get too large to place a drop finely.
   uniform4(s.fallWind,weather.windMps*.45,0,weather.windMps*.2,((time%1024)+1024)%1024);
   uniform4(s.fallHow,snow?1:0,(snow?.85:.5)*(falling?pace.strength:0),(snow?.7:.26)*(falling?pace.strength:0),snow?0:.5*share);uniform4(s.fallLight,l[0],l[1],l[2],ambient);
-  const g=scene?.ground??{x:0,y:-1e4,z:0},up=scene?.groundUp??{x:0,y:1,z:0};uniform4(s.fallGround,g.x,g.y,g.z,0);uniform4(s.fallHowGround,up.x,up.y,up.z,0);uniform4(s.fallRise,v.x,v.y,v.z,0);
+  const g=scene?.ground??{x:0,y:-1e4,z:0},up=scene?.groundUp??{x:0,y:1,z:0};if(ambient===2&&scene?.lamp){
+   const lamp=scene.lamp;uniform4(s.fallGround,lamp.x-o.x,lamp.y-o.y,lamp.z-o.z,0)
+  }else uniform4(s.fallGround,g.x,g.y,g.z,0);uniform4(s.fallHowGround,up.x,up.y,up.z,0);uniform4(s.fallRise,v.x,v.y,v.z,0);
   // The first cards of each kind are drawn; the rest of the kind is skipped by its own piece of the index list.
   const parts=this.ranges
   parts[0][1]=Math.round(near*(ambient?.026:share)*pace.count)
@@ -265,4 +274,5 @@ export class WeatherVisual {
  dispose(){this.mesh.dispose();this.material.dispose();}
 }
 export const wakeScale=(half:number)=>1+Math.min(.86,Math.max(0,(half-.7)*3))
+export const lampAir=(kind:number,lit:boolean)=>kind===2&&!lit?0:kind
 export const airSeason=(season:string|undefined,night:number)=>season==='autumn'?1:season==='summer'&&night>.75?2:0
