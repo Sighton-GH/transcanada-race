@@ -1,5 +1,21 @@
 # Development status
 
+## The last land round: canyon cuts, falling creeks, high banks, parks (G02, G16, G29)
+
+Branch `land-last`, on `join-ten`. The last whole map check was stopped before it was through: run it once more and store its list (see `docs/HANDOVER.md`).
+
+- **The rock cuts beside the bridges of the Kicking Horse Canyon are cut into the land itself.** They were a second sheet laid over it, so earth lay twice there and up to
+  half a metre of it over the shoulder at km 808 to 812 (`ground-bodies.ts`, `corridor-ground.ts`, `canyon.ts`). `tests/canyon-cuts.test.ts`.
+- **A creek falls down a cliff** and no longer stops in the air at its edge, and its water runs down the fall. A river a few metres wide lies on its ground: it stood up to 11 m
+  over it where course and ground disagreed. Water in the air: 46 places, 90 before (`inland-water.ts`). `tests/water-falls.test.ts`.
+- **The bank of a gorge slopes also under a railway.** At km 809 the railway kept the coarse land's height, 73 m over the river and 6 m from it. It runs on a bench low over
+  the water now; one that comes to a bridge keeps its height on a spur of land. `tests/tall-banks.test.ts`.
+- **A bank beside a side road that stands 4.5 m high or more** where no deck fits (km 8.1): there was none since the decks came, and the coarse ground stood in teeth against a wall.
+- **Ramps:** a side road's joint no longer lifts the road it ends on (a step of 53 cm at km 1.5), and no island curb stands in another road's lane (km 25.3).
+- **House steps** share no hidden faces any more, and the lowest one stands on the ground.
+- **The land cells hold 1,921 more places** from the same map files: parks, which get a bench where there is room, gravel pits, pitches and schools. Nothing else in them
+  changed. The files hold one playground and one bench: the rest was never fetched.
+
 ## Land between sections, side roads, ramps and rivers: what stayed of the pack 7 trials (G02, G03, G16, G29)
 
 Each way was compared with the game as it was, by the map check on the same stretches and by all 1,717 side roads and ramps. The best
