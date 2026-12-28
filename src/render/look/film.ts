@@ -1,4 +1,3 @@
-import {trials as pack} from '../../trials/pack-6';
 /**
  * How light becomes a picture: the curve from the scene's linear light to the display, as a camera's film or sensor has it.
  *
@@ -18,14 +17,9 @@ import {toGlsl,toWgsl} from './shader-dialect';
 
 /** Keep middle grey at 99/255. Sharing the numerator with the denominator makes
  * the curve approach white smoothly, preserving texture above the old cutoff of 7.4. */
-// Anchor both curves at the same grey exposure. Larger toe coefficients
-// lift dim surfaces at the expense of specular contrast.
-export const FILM_CURVE=pack.film==='a'?[.29,.454] as const:
- pack.film==='b'?[.062,.306] as const:[.122,.345] as const;
+export const FILM_CURVE=[.08,.318] as const;
 /** Strength taken from full greens, given to every colour, and how much deeper the shade is than the light over the middle. */
-export const LEAF_CALM=pack.film==='a'?.27:.18,
- FILM_RICH=pack.film==='a'?.075:.12,
- FILM_DEPTH=pack.film==='a'?.19:pack.film==='b'?.43:.3;
+export const LEAF_CALM=.18,FILM_RICH=.12,FILM_DEPTH=.37;
 const n=(v:number)=>v.toFixed(4);
 export const FILM=`
 vec3 slFilm(vec3 light){

@@ -1,6 +1,5 @@
 import {streetPools} from './stand-shade';
 import {TyreTrail} from './tyre-trail';
-import {cloudField} from './cloud-field';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * The light every surface shares: sun, sky, haze, lamps and tunnels, worked out the same way in every material.
@@ -201,7 +200,6 @@ const num=(l:TunnelLining)=>{const t=TUNNEL_LAMPS[l];return [t.gapM,t.heightM,t.
 /** What the sunlit ground gives back to the undersides and walls above it. */
 const groundReturn=(albedo:string)=>`slLampDiffuse=slLampDiffuse+slOpen*slGround.xyz*${albedo}*(.25+.75*(1.-slN.y));`;
 export const LIGHT_FUNCTIONS=`
-${pack.clouds==='d'?cloudField:''}
 float slOpenAt(vec3 p){
  float open=1.;slBore=vec4(0.);int n=int(slSky.w);
  for(int i=0;i<${TUNNEL_CAPACITY};i++){
@@ -254,13 +252,8 @@ vec3 slToLinear(vec3 c){vec3 k=max(c,vec3(0.));return k*(k*(k*.305306+vec3(.6821
 float slSunReach(vec3 p){
  float reach=clamp(dot(p,slReach.xyz)+slReach.w,0.,1.);
  if(slEyes.y>0.){
-  ${pack.clouds==='d'?`
-  float cover6=p6Deck(p.xz+slEyes.zw);
-  reach=reach*(1.-slEyes.y*cover6);
-  `:`
-  vec2 q=(p.xz+slEyes.zw)*.00153398;float a=sin(q.x*3.+1.7*sin(q.y*2.+.4)+.5);float b=sin(q.y*4.+1.5*sin(q.x*3.-.8)-1.1);float c=sin(q.x*8.-q.y*7.+1.4*sin(q.y*5.+q.x*2.));
-  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*${pack.clouds==='now'?'smoothstep(180.,1100.,length(p-slEyeAt))':'(.68+.32*smoothstep(30.,410.,length(p-slEyeAt)))'});
-  `}
+  // The shade of a cloud is softer close by, where one sees its edge pass over the road, and never gone.
+  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*(.68+.32*smoothstep(30.,410.,length(p-slEyeAt))));
  }
  return reach;
 }

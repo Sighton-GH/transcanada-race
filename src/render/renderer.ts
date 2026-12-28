@@ -1,6 +1,5 @@
 import {shoulderContact} from './weather';
 import {shadowWork} from './look/cascade-retention';
-import {deckHeight} from './look/cloud-field';
 import {crossSection as roadEdges,UNDIVIDED_SHOULDER_M} from '../world/carriageway';
 import {Showroom} from './showroom';
 import {photoOptions,garageCamera,finishPhoto,clearArrival} from '../ui/photo-options';
@@ -531,11 +530,7 @@ export class GameRenderer {
    const light=this.light;light.sunward.x=this.sunward.x;light.sunward.y=this.sunward.y;light.sunward.z=this.sunward.z;light.sun=a.sunLight;light.sky=a.skyLight;light.ground=a.groundLight;light.haze=a.haze;light.glare=a.glare;
    light.hazePerM=a.air.hazePerM;light.fogPerM=a.air.fogPerM;light.fogPerM+=dawnMist(this.lightSun.y,roadHere.height);if(look==='summer')light.hazePerM+=.000048*(1-w.wetness);
    light.ground=this.groundReturn.update(state.position,roadHere.lat,roadHere.lon,this.world.land,this.heightProbe,this.sunward,a.skyLight,a.sunLight,a.groundLight,Math.max(0,campaign.elapsedS-this.lastExposureS));
-   light.seaY=pos.y-40;{const drift=(v:number)=>((v%4096)+4096)%4096;light.cloudShade=pack.clouds!=='now'?a.cloudShade*(this.activeProfile().detail>=2?1.26:.82):this.activeProfile().detail>=2?a.cloudShade:0;light.cloudX=drift(this.origin.x+campaign.elapsedS*9);light.cloudZ=drift(this.origin.z+campaign.elapsedS*3.5);}if(pack.clouds==='d'){
-    const h=deckHeight(overcast,look==='winter'||look==='christmas')/Math.max(.075,this.lightSun.y)
-    light.cloudX+=h*this.lightSun.x;light.cloudZ+=h*this.lightSun.z
-    light.cloudShade=(1-a.night)*(.4+.31*overcast)*(1-overcast*.87)
-   }
+   light.seaY=pos.y-40;{const drift=(v:number)=>((v%4096)+4096)%4096;light.cloudShade=a.cloudShade*(this.activeProfile().detail>=2?1.1:.7);light.cloudX=drift(this.origin.x+campaign.elapsedS*9);light.cloudZ=drift(this.origin.z+campaign.elapsedS*3.5);}
    light.wetness=w.wetness;light.timeS=campaign.elapsedS;light.originX=((this.origin.x%4096)+4096)%4096;light.originZ=((this.origin.z%4096)+4096)%4096;
    {const since=campaign.elapsedS-this.lastExposureS;this.valley=towardsReach(this.valley,a.farEnabled?sunReach(this.lightSun,this.hill,this.up??{x:0,y:1,z:0}):unseenReach(this.lightSun),leapt||!(since>=0)?1:1-Math.exp(-Math.min(1,since)*.8));light.reach=reachFrom(this.valley,pos);}
    const outside=a.sunLight[1]*Math.max(0,this.lightSun.y)*reachAt(light.reach,pos)+a.skyLight[1];this.bores=this.tunnels.near(state.position,this.origin);light.setTunnels(this.bores);
