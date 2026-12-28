@@ -637,8 +637,8 @@ export class Forest {
   // Where more stand here than cast, the last of them end nearer than the reach: their shade comes in before that edge, not at once behind it.
   const cast=this.casting,edge=Math.sqrt(cast.keep(most));
   const mesh=this.shadowMesh,n=cast.count,{x:lx,z:lz}=this.state.lean;mesh.setEnabled(n>0);if(!n)return;
-  // Four cascades use the same silhouette mesh. Keep its geometry and draw commands across selections.
-  const previous=this.shadowCards,room=Math.min(most,n<128?2**Math.ceil(Math.log2(n)):Math.ceil(n/128)*128);
+  // Four cascades use the same silhouette mesh. Keep its geometry and draw commands across selections; where it has to grow, let it double, so that a drive into a wood makes new buffers a few times and not at every step.
+  const previous=this.shadowCards,room=Math.min(most,2**Math.ceil(Math.log2(n)));
   const cards=previous&&previous.room>=n&&previous.room<=most?previous:
    (this.shadowCards={room,position:new Float32Array(room*12),uv:new Float32Array(room*8)});
   const {position,uv}=cards,{shadowColumns,shadowRows,species}=TREE_SHEET,rx=Math.cos(azimuth),rz=-Math.sin(azimuth),a=cast.trees[0]!;

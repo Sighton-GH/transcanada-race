@@ -126,7 +126,7 @@ export class GameRenderer {
   o.z+=(bound(-state.accelerationMps2*.003)-o.z)*follow;
   return eye.add(o);
  }
- private showroom?:Showroom;
+ private readonly showroom:Showroom;
  readonly scene:Scene;readonly camera:FreeCamera;readonly orbit:ArcRotateCamera;readonly world:WorldVisual;
  /** Sun, sky, haze and lamps, shared by every material (look/scene-light.ts). */readonly light:SceneLight;private readonly eye=new EyeAdaptation();private lastExposureS=0;
  /** The hill between the car and a low sun, and how far the light gets past it now (look/valley-shade.ts). */private hill:ReturnType<typeof hillTowards>=null;private valley:SunReach=[...OPEN_SUN];
@@ -190,7 +190,7 @@ export class GameRenderer {
   {const settled=recallAuto(this.autoDevice);if(settled)this.adaptive.resume(settled);}
   this.load=new FrameLoad(this.frameQueue?null:gpuDone(engine),context);const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.waterPicture=new WaterPicture(scene,this.world.root,this.world.waterLevels);this.weather=new WeatherVisual(scene);this.playerDefinition=def;this.carTier=carTier(profile.detail);this.carDetail=this.carDetailWanted=profile.detail;this.playerSimple=!this.carTier;this.carReach=this.carTier===1?.5:1;this.player=createPlayerVisual(scene,def,profile.detail);this.crashEffects=new CrashEffects(scene);this.tunnels=new Tunnels(route);this.nightLights=this.world.lamps;this.windscreen=new WindscreenRain(scene);
   this.supportTruck=new SupportTruckVisual(scene);this.roadScenes=new RoadScenesVisual(scene,route,this.world.snow);this.people=new People(scene,route);
-  if(pack.studio==='a')this.showroom=new Showroom(scene);
+  this.showroom=new Showroom(scene);
   this.setQuality(settings);this.setCamera('menu');canvas.addEventListener('contextmenu',this.watchContextMenu);this.stopLook=followMouse(canvas,this.look,()=>this.mode==='cockpit'||(this.mode==='chase'?false:null));this.observer=new ResizeObserver(()=>{if(this.profiling)this.resizePending=true;else engine.resize();this.applyFov();});this.observer.observe(canvas);engine.onContextLostObservable.add(()=>{if(this.disposed)return;this.preparationAbort.abort(new Error('Graphics context was lost during preparation.'));onLost();});
  }
  static async create(canvas:HTMLCanvasElement,route:WorldRoute,terrain:TerrainGrid,settings:Settings,def:VehicleDefinition,onLost:()=>void,surfaceMode:'legacy'|'streamed'='legacy',freshCanvas?:()=>HTMLCanvasElement):Promise<GameRenderer>{
@@ -313,7 +313,7 @@ export class GameRenderer {
   this.orbit.lowerRadiusLimit=mode==='watch'?WATCH_CAMERA.lowerRadiusLimitM:2.8;this.fitZoom(mode,0);
   if(mode!=='chase'||this.mode!=='chase')this.chase.reset();
   this.camera.minZ=mode==='cockpit'?NEAR_M.cockpit:NEAR_M.drive;this.orbit.minZ=mode==='menu'||mode==='photo'?NEAR_M.showroom:NEAR_M.orbit;
-  if(this.showroom&&this.mode==='photo')this.orbit.fov=.8;
+  this.orbit.fov=.8;
   this.look.reset();this.mode=mode;this.applyFov();this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
  }
  /** Watch mode's orbit angle and pan relative to the car (diagnostics), or null outside watch mode. */
@@ -475,25 +475,20 @@ export class GameRenderer {
   const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation;player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);
   const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
   if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
-  if(this.showroom){
-   if(!this.arrived&&campaign.status==='finished')this.arrivalPending=true
-   if(this.arrived&&campaign.status!=='finished')clearArrival(this.canvas)
-   this.arrived=campaign.status==='finished'
-   if(!this.arrived)this.arrivalPending=false
-  }
-  this.showroom?.show(this.garageView&&this.mode==='menu',pos,state.heading,this.playerDefinition.cogHeightM);
+  {const arrived=campaign.status==='finished';if(arrived&&!this.arrived)this.arrivalPending=true;if(!arrived){if(this.arrived)clearArrival(this.canvas);this.arrivalPending=false;}this.arrived=arrived;}
+  this.showroom.show(this.garageView&&this.mode==='menu',player,this.playerDefinition,this.orbit);
   if(this.mode==='menu'){
    if(!this.settings.reducedMotion)this.menuMotionS+=dt;
    const roadAhead=this.route.sample(campaign.progressM+MENU_CAMERA.roadLookaheadM);
    const arcRadians=menuCameraArcRadians(this.menuMotionS,this.settings.reducedMotion),upright=this.canvas.clientWidth<=700&&this.canvas.clientWidth<=this.canvas.clientHeight*.8;
    const pose=this.garageView&&upright?solveGarageCameraPose({vehiclePosition:pos,heading:state.heading,arcRadians}):solveMenuCameraPose({vehiclePosition:pos,heading:state.heading,roadAhead:{x:roadAhead.x-this.origin.x,y:roadAhead.y-this.origin.y,z:roadAhead.z-this.origin.z},arcRadians});
    applyOrbitPose(this.orbit,pose);
-   if(this.showroom&&this.garageView&&!upright){
+   if(this.garageView&&!upright){
     const turn=this.settings.reducedMotion?0:Math.sin(this.menuMotionS*.18)
     this.orbit.target.copyFrom(pos);this.orbit.target.y+=.36
     this.orbit.alpha=1.05-state.heading+turn*.86;this.orbit.beta=1.28;this.orbit.radius=6.75+turn*1.32
    }
-   if(this.showroom&&this.garageView&&garageCamera.view!=='whole'){
+   if(this.garageView&&garageCamera.view!=='whole'){
     const wheel=garageCamera.view==='wheel',car=this.playerDefinition
     const right=wheel?car.trackM*.5:car.widthM*.36,ahead=wheel?car.wheelbaseM*.5:car.lengthM*.21
     this.orbit.target.set(pos.x+forward.z*right+forward.x*ahead,pos.y-car.cogHeightM+(wheel?.35:car.heightM*.55),pos.z-forward.x*right+forward.z*ahead)
@@ -502,8 +497,7 @@ export class GameRenderer {
    }
   }
   else if(this.mode==='watch')this.watchRig.follow(this.orbit,pos,state.heading,dt);
-  else if(this.mode==='photo'||this.mode==='replay'){this.orbit.target.copyFrom(pos);this.orbit.target.y+=this.showroom&&this.mode==='photo'?photoOptions.aim:.2;
-   if(this.showroom&&this.mode==='photo')this.orbit.fov=2*Math.atan(12/photoOptions.lens);}
+  else if(this.mode==='photo'||this.mode==='replay'){this.orbit.target.copyFrom(pos);this.orbit.target.y+=this.mode==='photo'?photoOptions.aim:.2;if(this.mode==='photo')this.orbit.fov=2*Math.atan(12/photoOptions.lens);}
   else if(this.mode==='cockpit'){const seat=this.cockpitPoint(state,player.cockpitEye,dt),eye=Vector3.TransformCoordinates(seat,player.root.computeWorldMatrix(true));this.camera.position.copyFrom(eye);const jolt=this.crashView?.shake;if(jolt)this.camera.position.addInPlaceFromFloats(jolt.x*.35,jolt.y*.35,jolt.z*.35);const {yaw,pitch}=this.look,ahead=20*Math.cos(pitch);const look=Vector3.TransformCoordinates(seat.add(new Vector3(Math.sin(yaw)*ahead,-20*Math.sin(pitch),Math.cos(yaw)*ahead)),player.root.getWorldMatrix());this.camera.setTarget(look);this.camera.rotation.x+=this.seatMotion.pitch;this.camera.rotation.z=this.seatMotion.roll;}
   else {const zoom=this.look.zoom.outside,desired=pos.subtract(forward.scale((8.2+Math.min(3,Math.abs(state.speedMps)*.025))*zoom)).add((this.up??Vector3.Up()).scale(3.1*zoom));this.camera.position.subtractInPlace(this.chaseOffset);this.chase.follow(this.camera.position,desired,dt);
    // Road shake sits on top of the followed position (it is not fed back into it, which made it depend on the frame rate).
@@ -527,7 +521,7 @@ export class GameRenderer {
   const budget=restoredActorBudget??(this.preparedActorIds.size?this.preparedActorBudget:null);
   const eligible=budget?selectRestoredVisuals(campaign,state.position,budget):null;
   const player=this.player,pos=player.root.position;player.update(this.garageView?previewDamage(state):state,state.accelerationMps2<-.8,this.settings.reducedMotion);player.setInside?.(this.mode==='cockpit');
-  const roadHere=this.route.sample(campaign.progressM),now=skyUtcMs(campaign)+(this.showroom&&this.mode==='photo'?photoOptions.hours*3600000:0),look=sceneryLook(campaign),weather=drawnWeather(campaign);let leapt=false;if(Math.abs(now-this.lastLightTime)>1000||look!==this.litLook){leapt=Math.abs(now-this.lastLightTime)>9e5;this.lastLightTime=now;this.litLook=look;const p=roadHere,local=solarDirection(now,p.lat,p.lon),from=local.y>MOONRISE?local:moonDirection(local),sun=new Vector3(from.x,from.y,from.z);if(this.vertical)sun.applyRotationQuaternionInPlace(this.vertical);this.lightHeight=from.y;this.sun.direction.set(-sun.x,-sun.y,-sun.z);this.sunward.copyFrom(sun);this.lightSun=local;{const land=this.atmosphere;this.hill=local.y>-.04&&local.y<.62?hillTowards(local,p.lat,p.lon,p.height+17,(lat,lon)=>land.landHeight(lat,lon)):null;}this.world.setAmbience(local.y,look,roomShare(now,p.lon));}
+  const roadHere=this.route.sample(campaign.progressM),now=skyUtcMs(campaign)+(this.mode==='photo'?photoOptions.hours*3600000:0),look=sceneryLook(campaign),weather=drawnWeather(campaign);let leapt=false;if(Math.abs(now-this.lastLightTime)>1000||look!==this.litLook){leapt=Math.abs(now-this.lastLightTime)>9e5;this.lastLightTime=now;this.litLook=look;const p=roadHere,local=solarDirection(now,p.lat,p.lon),from=local.y>MOONRISE?local:moonDirection(local),sun=new Vector3(from.x,from.y,from.z);if(this.vertical)sun.applyRotationQuaternionInPlace(this.vertical);this.lightHeight=from.y;this.sun.direction.set(-sun.x,-sun.y,-sun.z);this.sunward.copyFrom(sun);this.lightSun=local;{const land=this.atmosphere;this.hill=local.y>-.04&&local.y<.62?hillTowards(local,p.lat,p.lon,p.height+17,(lat,lon)=>land.landHeight(lat,lon)):null;}this.world.setAmbience(local.y,look,roomShare(now,p.lon));}
   // The shadow map's depth range starts at the light's position: it follows the car every frame, also
   // across an origin shift or a restored save. Left behind, it put the whole scene in shadow until the next second.
   this.sunward.scaleToRef(180,this.sun.position);this.sun.position.addInPlace(pos);
@@ -680,9 +674,9 @@ export class GameRenderer {
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
  render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
-  if(this.showroom)this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
+  this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
   this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
-  if(this.showroom&&this.arrivalPending){
+  if(this.arrivalPending){
    const photo=finishPhoto(this.canvas),shot=document.getElementById('arrival-frame')
    if(shot instanceof HTMLCanvasElement)shot.getContext('2d')?.drawImage(photo,0,0,shot.width,shot.height)
    this.arrivalPending=false
