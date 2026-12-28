@@ -15,6 +15,14 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## Light, plants, weather and garage, 28 December 2026 (G02, G12, G15, G17, G27)
+
+- Drawn in software only. To look at on a real graphics card, moving: how trees and grass come in at the end of their reach, the
+  stones in the asphalt near by (they must not shimmer), and white water on the Thompson near km 330.
+- The driving display has two other looks, `?try=hud:a` (quiet until something changes) and `?try=hud:b` (in the colour of the car).
+- Softer shadow edges further from what casts them are not in the game: the way Babylon does it drew no shadow at all here.
+- The far bank of the Fraser near km 214 and of the Thompson near km 330 has a ragged, curtain-like edge (land work).
+
 ## Making a route, 28 December 2026 (G16)
 
 - On the made-up road the map check finds: 7.7% of the river's water missing beside its bridge, ground 6 to 8 cm over the shoulder at
