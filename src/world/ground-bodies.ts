@@ -38,6 +38,17 @@ export function cutRise(d: number): number {
   if (d <= BENCH_M) return 0;
   return d < 22 ? (d - BENCH_M) / 2 : (22 - BENCH_M) / 2 + (d - 22) / 1.2;
 }
+/** A rock cut blasted steep, on the left of a road: a ditch to its toe, then the face. */
+export interface RockCut {
+  /** From the left edge of the chain's cross-section to the toe, and the width of the ditch before it, metres. */ toe: number; ditch: number;
+  /** How far this cut takes the place of an ordinary one: less and less towards its ends, 0 to 1. */ share: number;
+}
+/** Metres back for each metre up a blasted face, and the depth of the ditch at its foot. */
+const FACE_RUN = .45, DITCH_M = 1.05;
+function faceRise(d: number, toe: number, ditch: number): number {
+  if (d >= toe) return (d - toe) / FACE_RUN;
+  const out = d - (toe - ditch); return out <= 0 ? 0 : -DITCH_M * Math.min(out, toe - d) / (ditch / 2);
+}
 /** Fall of an embankment beyond the pavement edge: 1:3 beside the road, 1:2, then 1:1.5. */
 export function fillFall(d: number): number {
   if (d <= 1) return 0;
@@ -58,6 +69,8 @@ export interface GroundRule {
   cover: number;
   /** Distance to the nearest edge of a road that rests on the ground (Infinity beyond GRADING_REACH_M). */
   edge: number;
+  /** Distance to the nearest edge of a deck. */
+  deck: number;
   /** Distance to the nearest portal box. */
   box: number;
 }
@@ -66,9 +79,9 @@ export class GroundBodies {
   private readonly v: number[] = [];
   private readonly planes: number[] = [];
   private readonly hash = new Map<number, number[]>();
-  private readonly rule: GroundRule = { cap: Infinity, support: -Infinity, foot: Infinity, low: Infinity, cover: -Infinity, hardCap: Infinity, edge: Infinity, box: Infinity };
-  /** One chain of cross-sections. `drop` is extra depth below the surface (swale, deck depth). */
-  chain(rows: readonly EdgePair[], flags: number, drop = 0): void {
+  private readonly rule: GroundRule = { cap: Infinity, support: -Infinity, foot: Infinity, low: Infinity, cover: -Infinity, hardCap: Infinity, edge: Infinity, deck: Infinity, box: Infinity };
+  /** One chain of cross-sections. `drop` is extra depth below the surface (swale, deck depth), `cuts` the rock cut on the left at each. */
+  chain(rows: readonly EdgePair[], flags: number, drop = 0, cuts: ReadonlyArray<RockCut | undefined> = []): void {
     if (rows.length < 2) return;
     // Beyond a flat end nothing of the chain counts, its earlier segments included.
     const plane = (at: EdgePair, inner: EdgePair): number => {
@@ -80,12 +93,12 @@ export class GroundBodies {
     const first = rows[0]!, last = rows[rows.length - 1]!;
     const from = flags & FLAT_START ? plane(first, rows[1]!) : -1, to = flags & FLAT_END ? plane(last, rows[rows.length - 2]!) : -1;
     const near = (a: EdgePair, b: EdgePair) => Math.hypot(a.lx - b.lx, a.lz - b.lz) < GRADING_REACH_M * 1.5;
-    for (let i = 1; i < rows.length; i++) this.segment(rows[i - 1]!, rows[i]!, flags, drop, from >= 0 && near(rows[i]!, first) ? from : -1, to >= 0 && near(rows[i - 1]!, last) ? to : -1);
+    for (let i = 1; i < rows.length; i++) this.segment(rows[i - 1]!, rows[i]!, flags, drop, cuts[i - 1], cuts[i], from >= 0 && near(rows[i]!, first) ? from : -1, to >= 0 && near(rows[i - 1]!, last) ? to : -1);
   }
   private beyond(plane: number, x: number, z: number): boolean {
     const p = this.planes; return plane >= 0 && (x - p[plane]!) * p[plane + 2]! + (z - p[plane + 1]!) * p[plane + 3]! > 0;
   }
-  private segment(a: EdgePair, b: EdgePair, flags: number, drop: number, from: number, to: number): void {
+  private segment(a: EdgePair, b: EdgePair, flags: number, drop: number, cutA: RockCut | undefined, cutB: RockCut | undefined, from: number, to: number): void {
     const ax = (a.lx + a.rx) / 2, az = (a.lz + a.rz) / 2, bx = (b.lx + b.rx) / 2, bz = (b.lz + b.rz) / 2;
     let dx = bx - ax, dz = bz - az; const length = Math.hypot(dx, dz);
     if (length < .05) return;
@@ -94,7 +107,8 @@ export class GroundBodies {
     let nx = dz, nz = -dx;
     if ((a.rx - a.lx) * nx + (a.rz - a.lz) * nz < 0) { nx = -nx; nz = -nz; }
     const at = this.v.length;
-    this.v.push(ax, az, dx, dz, nx, nz, length, Math.hypot(a.rx - a.lx, a.rz - a.lz) / 2, Math.hypot(b.rx - b.lx, b.rz - b.lz) / 2, a.ly, a.ry, b.ly, b.ry, flags, drop, from, to);
+    this.v.push(ax, az, dx, dz, nx, nz, length, Math.hypot(a.rx - a.lx, a.rz - a.lz) / 2, Math.hypot(b.rx - b.lx, b.rz - b.lz) / 2, a.ly, a.ry, b.ly, b.ry, flags, drop, from, to,
+      cutA?.toe ?? cutB?.toe ?? 0, cutB?.toe ?? cutA?.toe ?? 0, cutA?.ditch ?? cutB?.ditch ?? 1, cutB?.ditch ?? cutA?.ditch ?? 1, cutA?.share ?? 0, cutB?.share ?? 0);
     const reach = GRADING_REACH_M, i0 = Math.floor((Math.min(a.lx, a.rx, b.lx, b.rx) - reach) / HASH_M), i1 = Math.floor((Math.max(a.lx, a.rx, b.lx, b.rx) + reach) / HASH_M);
     const j0 = Math.floor((Math.min(a.lz, a.rz, b.lz, b.rz) - reach) / HASH_M), j1 = Math.floor((Math.max(a.lz, a.rz, b.lz, b.rz) + reach) / HASH_M);
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -105,7 +119,7 @@ export class GroundBodies {
   /** The rule at a point; the returned object is reused by the next call. */
   at(x: number, z: number): GroundRule {
     const r = this.rule, v = this.v;
-    r.cap = r.foot = r.low = r.hardCap = r.edge = r.box = Infinity; r.support = r.cover = -Infinity;
+    r.cap = r.foot = r.low = r.hardCap = r.edge = r.deck = r.box = Infinity; r.support = r.cover = -Infinity;
     const list = this.hash.get((Math.floor(x / HASH_M) + 65536) * 131072 + Math.floor(z / HASH_M) + 65536);
     if (!list) return r;
     for (const s of list) {
@@ -120,10 +134,12 @@ export class GroundBodies {
       const left = v[s + 9]! + (v[s + 11]! - v[s + 9]!) * t, right = v[s + 10]! + (v[s + 12]! - v[s + 10]!) * t;
       const y = left + (right - left) * u - v[s + 14]!;
       if (flags & BOX) { r.box = Math.min(r.box, Math.max(0, d)); const c = y + Math.max(0, d - 2.5); r.hardCap = Math.min(r.hardCap, c); r.cap = Math.min(r.cap, c); continue; }
-      if (flags & DECK) { const c = y + Math.max(0, d - 2); r.cap = Math.min(r.cap, c); if (d <= 1) r.hardCap = Math.min(r.hardCap, c); continue; }
+      if (flags & DECK) { r.deck = Math.min(r.deck, over > 0 ? d : Math.abs(d)); const c = y + Math.max(0, d - 2); r.cap = Math.min(r.cap, c); if (d <= 1) r.hardCap = Math.min(r.hardCap, c); continue; }
       if (flags & COVER) { if (over <= 0 && d <= 3) r.cover = Math.max(r.cover, y); r.support = Math.max(r.support, y - Math.max(0, d - .5) / 1.5); continue; }
       const formation = y - FORMATION_M;
-      if (flags & CAP) { r.cap = Math.min(r.cap, formation + cutRise(d)); r.low = Math.min(r.low, formation + (flags & LEVEL ? Math.max(0, d - BENCH_M) * 1.2 : wallRise(d))); }
+      const share = lateral < 0 && d > 0 ? v[s + 21]! + (v[s + 22]! - v[s + 21]!) * t : 0;
+      const rise = share > 0 ? cutRise(d) * (1 - share) + faceRise(d, v[s + 17]! + (v[s + 18]! - v[s + 17]!) * t, v[s + 19]! + (v[s + 20]! - v[s + 19]!) * t) * share : cutRise(d);
+      if (flags & CAP) { r.cap = Math.min(r.cap, formation + rise); r.low = Math.min(r.low, formation + (flags & LEVEL ? Math.max(0, d - BENCH_M) * 1.2 : wallRise(d))); }
       if (flags & SUPPORT) {
         // The end of an embankment (at a bridge) falls at 1:1.5 toward the span, and round its corners in a cone from the one slope to the other.
         const side = fillFall(d), front = over > 0 ? over / (over + Math.max(0, beside)) : 0;

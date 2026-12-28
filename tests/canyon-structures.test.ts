@@ -44,20 +44,22 @@ it('keeps the thirteen decks ordered on the packaged and OSM eastbound lines', (
 it('builds finite girder, catchment and fence meshes', async()=>{
   const route=(await raceWorld()).sections.at(-1)!.world.route;
   const tile=buildStructureTile({route,anchor:route.sample(0),interval:[canyon.decks[0]!.from,canyon.decks.at(-1)!.to]});
-  for(const mesh of [tile.steel,tile.structure,tile.ground]){
+  for(const mesh of [tile.steel,tile.structure]){
     expect(mesh.indices.length).toBeGreaterThan(0);
     expect(mesh.positions.every(Number.isFinite)).toBe(true);
   }
+  // The cuts are the ground's own shape (tests/canyon-cuts.test.ts), not earth laid over it.
+  expect(tile.ground.indices).toHaveLength(0);
 });
 
 
 it('closes swept sections at both tile ends and shares vertices along the fence and deck runs',async()=>{
   const route=(await raceWorld()).sections.at(-1)!.world.route;
   const anchor=route.sample(canyon.decks[0]!.from);
-  const concrete=new MeshBuilder(anchor), steel=new MeshBuilder(anchor), earth=new MeshBuilder(anchor);
+  const concrete=new MeshBuilder(anchor), steel=new MeshBuilder(anchor);
   const seam=canyon.walls[0]!.from+8;
-  buildCanyon(route,0,seam,concrete,steel,earth);
-  buildCanyon(route,seam,route.length,concrete,steel,earth);
+  buildCanyon(route,0,seam,concrete,steel);
+  buildCanyon(route,seam,route.length,concrete,steel);
   // Concrete and steel previously needed over 55,000 vertices just for the
   // girders, rails and catchments. This budget includes all eight fill walls.
   expect((steel.positions.length+concrete.positions.length)/3).toBeLessThan(19000);
@@ -80,29 +82,12 @@ it('closes swept sections at both tile ends and shares vertices along the fence 
   }
 });
 
-it('keeps cut and ditch surfaces facing up with no collapsed triangles at the toes',async()=>{
-  const route=(await raceWorld()).sections.at(-1)!.world.route;
-  const anchor=route.sample(canyon.faces[0]!.from);
-  const concrete=new MeshBuilder(anchor), steel=new MeshBuilder(anchor), earth=new MeshBuilder(anchor);
-  buildCanyon(route,0,route.length,concrete,steel,earth);
-  const {positions:p,indices}=earth;
-  // Three longitudinal strips, two triangles per bay except at the two tapered ends.
-  expect(indices.length/3).toBe(canyon.faces.reduce((sum,f)=>sum+6*Math.ceil((f.to-f.from)/6)-2,0));
-  for(let i=0;i<indices.length;i+=3){
-    const a=indices[i]!*3,b=indices[i+1]!*3,c=indices[i+2]!*3;
-    const ny=(p[b+2]!-p[a+2]!)*(p[c]!-p[a]!)-(p[b]!-p[a]!)*(p[c+2]!-p[a+2]!);
-    expect(ny).toBeGreaterThan(0);
-  }
-  // Room for extra bends when the new road arrives. Previously 18k vertices.
-  expect((concrete.positions.length+steel.positions.length+p.length)/3).toBeLessThan(15000);
-});
-
 it('keeps the viaduct handrail out of the mouth of a side road',async()=>{
   const route=(await raceWorld()).sections.at(-1)!.world.route;
   const mouths=canyon.decks.flatMap(deck=>linkOpenings(route,deck.from,deck.to).filter(o=>o.toM>deck.from&&o.fromM<deck.to));
   expect(mouths.length).toBeGreaterThan(0);
   const anchor=route.sample(canyon.decks[0]!.from), steel=new MeshBuilder(anchor);
-  buildCanyon(route,0,route.length,new MeshBuilder(anchor),steel,new MeshBuilder(anchor));
+  buildCanyon(route,0,route.length,new MeshBuilder(anchor),steel);
   // The handrail is the only steel between knee and roof height over the deck's edge. Its triangles are long: look at each from end to end.
   const inMouth:number[]=[], rail:number[]=[], {positions:p,indices}=steel;
   for(let i=0;i<indices.length;i+=3){
