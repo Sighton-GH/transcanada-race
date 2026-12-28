@@ -69,10 +69,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   const scenery=sceneryFor(route.id);
   const crossings=waterCrossingsFor(route.id).filter(c=>c.tone!=='sea'&&c.fromM-c.halfWidthM<to+500&&c.toM+c.halfWidthM>from-500)
     .map(c=>waterPlane(c,route,route.frame));
-  /** The level of the surveyed ground in the river around a point, where that ground is level. */
+  /** The low side of the surveyed ground in the river around a point, and whether that ground is as level as water. */
   function riverSheet(x:number,z:number){
     const heights:number[]=[];
-    for(const r of [0,12,24,40])for(let k=0;k<(r?8:1);k++){
+    for(const r of [0,12,24,40,80])for(let k=0;k<(r?8:1);k++){
       const X=x+r*Math.cos(k*Math.PI/4),Z=z+r*Math.sin(k*Math.PI/4);
       if(!map.river(X,Z))continue;
       const h=bed?.sampleHeight(X-anchor.x,Z-anchor.z);
@@ -81,8 +81,22 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     if(heights.length<8)return;
     heights.sort((a,b)=>a-b);
     const low=heights[Math.floor(heights.length*.2)]!,most=heights[Math.floor(heights.length*.65)]!;
-    return most-low<3?low:undefined;
+    return {low,level:most-low<3};
   }
+  const mainCourse=(x:number,z:number,ground:number)=>{
+    const reach=map.river(x,z)?course(x,z):undefined;
+    return reach&&reach.width>=WIDE_M&&reach.height<ground+25&&reach.height>ground-160?reach:undefined;
+  };
+  // Asked for the whole tile, so that the river doesn't change its mind from one corner to the next.
+  let sheets=0,asked=0;
+  for(let i=0;i<p.length;i+=12){
+    const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
+    if(!map.river(x,z))continue;
+    const ground=route.frame.toGlobal({x,y:p[i+1]!+anchor.y,z}).height,main=mainCourse(x,z,ground);
+    if(!main||main.height>=ground-SHEET_M)continue;
+    asked++;if(riverSheet(x,z)?.level)sheets++;
+  }
+  const shown=sheets>asked*.4;
   for(let i=0;i<p.length;i+=3){
     const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
     const land=water(x,z)?LAND.water:LAND.none;
@@ -101,11 +115,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // Asked with the height of the drawn ground, which two road pieces share along their seam:
     // a brook up on a terrace must not take the level of the river in the valley below it.
     // In the outline of the river itself the river's course counts, however high a coarse cliff stands into it.
-    const main=map.river(x,z)?course(x,z):undefined;
-    const reach=main&&main.width>=WIDE_M&&main.height<original+25&&main.height>original-160?main:course(x,z,original);
+    const main=mainCourse(x,z,original),reach=main??course(x,z,original);
     // The survey often shows the river itself: a sheet as level as water. A course far below such a sheet has a wrong height
     // somewhere along it (one false reading holds for 40 km of the Thompson). In a real gorge the coarse ground is anything but level.
-    const surveyed=main&&reach===main&&main.height<original-SHEET_M?riverSheet(x,z):undefined;
+    const surveyed=shown&&main&&main.height<original-SHEET_M?riverSheet(x,z)?.low:undefined;
     let height=surveyed??reach?.height, wake=0;
     // A course whose own heights went wrong (a valley side measured instead of the river) says nothing about the level here.
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
@@ -152,7 +165,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     let level=y+height-original;
     const deck=route.sample(chainage).structure==='bridge';
     // Under a high bridge the land's coarse heights fill a gorge that the river has cut: there it is dug out like anywhere else.
-    const cut=deck&&!!main&&reach===main&&y-level>4&&route.sample(chainage).y-y>3;
+    const cut=deck&&!!main&&y-level>4&&route.sample(chainage).y-y>3;
     const blocked=!cut&&protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,18)||onStationGround(route,chainage,lateral,SETBACK_M));
     const culvert=!deck&&beyond<8&&(reach?.width??4)<20;
     if(culvert)level=Math.min(level,route.sample(chainage).y-1.1);
