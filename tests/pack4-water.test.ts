@@ -60,3 +60,22 @@ it('places a pipe mouth on the verge contour and grades its inlet',()=>{
  expect(coverLevel(10,10,6)).toBeCloseTo(8.45);
  expect(coverLevel(10,10,12)).toBe(10);
 });
+
+import {cutLattice,waterLattice} from '../src/world/water-lattice';
+it('keeps negative section coordinates on the same diagonal planes',()=>{
+ const level=waterLattice((x,z)=>x*z);
+ expect(level(-1,1)).toBe(-2);
+ expect(level(-1.5,1.75)).toBe(-3);
+});
+it('conserves channel area and linear heights through grid cuts',()=>{
+ const level=waterLattice((x,z)=>x*x-z*z+x*z);
+ let area=0;
+ cutLattice([{x:-3,z:0},{x:3,z:0},{x:0,z:4}],poly=>{
+   for(let i=1;i<poly.length-1;i++){
+     const a=poly[0],b=poly[i],c=poly[i+1];
+     area+=Math.abs((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x))/2;
+     expect(level((a.x+b.x+c.x)/3,(a.z+b.z+c.z)/3)).toBeCloseTo((level(a.x,a.z)!+level(b.x,b.z)!+level(c.x,c.z)!)/3,7);
+   }
+ });
+ expect(area).toBeCloseTo(12,8);
+});

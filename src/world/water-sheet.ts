@@ -1,3 +1,4 @@
+import {cutLattice} from './water-lattice';
 import {onTile} from './water-tile-cut';
 import {mergedChannels} from './channel-union';
 import type {LandUse} from './land-use';
@@ -63,7 +64,7 @@ export function ribbon(x:Float64Array,z:Float64Array,r:number,step:number,emit:E
   }
 }
 
-export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distance?:(x:number,z:number)=>number,exact=false):Sheet|undefined{
+export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distance?:(x:number,z:number)=>number,exact=false,lattice=false):Sheet|undefined{
   const {mesh,anchor}=tile,bed=new SurfaceSampler([mesh],24),p=mesh.positions;
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
   for(let i=0;i<p.length;i+=3){
@@ -105,7 +106,7 @@ export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distanc
       if(signed<0)indices.push(u,v,w);else indices.push(u,w,v);
     }
   };
-  const emit:Emit=exact?onTile(tile,(a,b,c)=>write([a,b,c])):(a,b,c)=>{
+  const emit:Emit=exact?onTile(tile,(a,b,c)=>lattice?cutLattice([a,b,c],write):write([a,b,c])):(a,b,c)=>{
     const points=[a,b,c],poly:Point[]=[];
     for(let j=0;j<3;j++){
       const u=points[j],v=points[(j+1)%3],inside=height(u)!==undefined;
