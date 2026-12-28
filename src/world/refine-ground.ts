@@ -79,6 +79,7 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
   }
   if(p.length/3===start)return false;
   widen(f,p,origin);
+  for(const [thin,beside] of takeIn(f,p,start))for(const bits of labels)bits[thin]=bits[beside]!;
   mesh.positions=Float32Array.from(p);mesh.indices=Uint32Array.from(f);
   if(keys.length)mesh.groundCover=Object.fromEntries(keys.map((key,i)=>{
     const faces:number[]=[];
@@ -87,6 +88,42 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
   }));
   if(tile.uvs)tile.uvs=uv;
   return true;
+}
+
+/** A corner this near to the side of its triangle lies on it, metres. */
+const ON_SIDE_M=.05;
+/**
+ * Where a long thin triangle was cut, what is left can be a sliver: two corners and a new one all but on the line between them. The triangle on the
+ * other side of that line takes the corner in and the sliver goes. Returns the places of both, whose triangles are now the halves of the latter.
+ */
+export function takeIn(f:number[],p:ArrayLike<number>,/** Corners from here on are new. */ start:number):[number,number][]{
+  const n=p.length/3,out:[number,number][]=[],thin:number[]=[],sides=new Map<number,number>(),touched=new Set<number>();
+  const at=(v:number,k:number)=>p[3*v+k]!;
+  const normal=(a:number,b:number,c:number)=>{
+    const ux=at(b,0)-at(a,0),uy=at(b,1)-at(a,1),uz=at(b,2)-at(a,2),vx=at(c,0)-at(a,0),vy=at(c,1)-at(a,1),vz=at(c,2)-at(a,2);
+    return [uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx] as const;
+  };
+  for(let i=0;i<f.length;i+=3)for(let j=0;j<3;j++){
+    const b=f[i+j]!;if(b<start)continue;
+    const c=f[i+(j+1)%3]!,a=f[i+(j+2)%3]!,dx=at(c,0)-at(a,0),dy=at(c,1)-at(a,1),dz=at(c,2)-at(a,2),l=dx*dx+dy*dy+dz*dz;
+    if(l<4)continue;
+    const t=((at(b,0)-at(a,0))*dx+(at(b,1)-at(a,1))*dy+(at(b,2)-at(a,2))*dz)/l;
+    if(t>.02&&t<.98&&Math.hypot(at(a,0)+t*dx-at(b,0),at(a,1)+t*dy-at(b,1),at(a,2)+t*dz-at(b,2))<ON_SIDE_M){thin.push(i+j);sides.set(a*n+c,-1);break;}
+  }
+  if(!thin.length)return out;
+  // The neighbour runs along that side the other way.
+  for(let i=0;i<f.length;i+=3)for(let j=0;j<3;j++){const key=f[i+j]!*n+f[i+(j+1)%3]!;if(sides.has(key))sides.set(key,i+j);}
+  for(const place of thin){
+    const i=place-place%3,j=place%3,b=f[place]!,c=f[i+(j+1)%3]!,a=f[i+(j+2)%3]!,other=sides.get(a*n+c)!;
+    if(other<0)continue;
+    const h=other-other%3,d=f[h+(other%3+2)%3]!;
+    if(h===i||d===b||touched.has(i)||touched.has(h)||f[other]!==a||f[h+(other%3+1)%3]!==c)continue;
+    const was=normal(a,c,d),one=normal(a,b,d),two=normal(b,c,d);
+    if([one,two].some(m=>m[0]*was[0]+m[1]*was[1]+m[2]*was[2]<=0))continue;
+    touched.add(i);touched.add(h);
+    f[i]=a;f[i+1]=b;f[i+2]=d;f[h]=b;f[h+1]=c;f[h+2]=d;out.push([i/3,h/3]);
+  }
+  return out;
 }
 
 /** Turns the side between two parts of one triangle where that makes the thinner of them wider. Both lie in the same plane, so the

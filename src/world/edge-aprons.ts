@@ -17,6 +17,8 @@ const RUN = 2.5, BURY_M = .15, LEAST_M = .4, WELD = 50, LOOK_M = .1;
 const TOP_M = .02;
 /** Where there is no room for a slope its foot stays this close to the edge. */
 const TIGHT_M = .03, PIECE_M = 5;
+/** Where the edges at a corner face away from each other there is no way out of it: their sum is only what rounding leaves. */
+const FACING = .5;
 
 interface Corner { x: number; y: number; z: number; ox: number; oz: number; foot?: number }
 
@@ -96,7 +98,7 @@ export function edgeAprons(pavement: readonly ApronSurface[], ground: ApronSurfa
     const at = corners[c]!, long = Math.hypot(at.ox, at.oz) || 1, ox = at.ox / long, oz = at.oz / long;
     // Out until it meets the ground; short of a wall's edge, and short of a lower road beside it, whose edge it then lies under.
     let out = TIGHT_M, y = at.y - .4;
-    for (let d = LOOK_M; d <= LEAST_M + EDGE_WALL_M * RUN; d += .15) {
+    if (Math.hypot(at.ox, at.oz) > FACING) for (let d = LOOK_M; d <= LEAST_M + EDGE_WALL_M * RUN; d += .15) {
       const x = at.x + ox * d, z = at.z + oz * d, h = beyond(x, at.y, z); if (h === undefined) break;
       out = d; y = h; if (d >= LEAST_M && at.y - (d - LEAST_M) / RUN <= h || paved.sampleHeight(x, z, at.y - EDGE_WALL_M, at.y + .3) !== undefined) break;
     }

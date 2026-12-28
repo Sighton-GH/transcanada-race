@@ -32,21 +32,28 @@ function spread(lifted:ReadonlyMap<Corner,number>,refs:Corner[],faces:ArrayLike<
   }
   for(const [c,{far,by}] of reach)if(!lifted.has(c)){const t=1-far/SPREAD_M;c.y+=by*t*t*(3-2*t);}
 }
-/** Earth that hung on a corner of the pavement still does after that has come up or down. */
-function moveAlong(p:Float32Array,before:ReadonlyMap<Corner,number>){
-  const cells=new Map<number,[Corner,number][]>();
-  for(const [c,y] of before)if(Math.abs(c.y-y)>.002){
-    const key=bucket(Math.floor(c.x),Math.floor(c.z)),list=cells.get(key);
-    if(list)list.push([c,y]);else cells.set(key,[[c,y]]);
-  }
+/** Earth as far as this from a corner of the pavement that moves goes along, less and less from 12 cm on, metres. */
+const FOLLOW_M=1.5;
+/** Earth that hung on a corner of the pavement still does after that has moved. */
+function moveAlong(p:Float32Array,/** Where the pavement's corners were. */ was:ArrayLike<number>,corners:readonly Corner[]){
+  const cells=new Map<number,number[]>();
+  corners.forEach((c,i)=>{
+    const x=was[3*i]!,z=was[3*i+2]!;
+    if(Math.abs(c.y-was[3*i+1]!)<=.002&&Math.hypot(c.x-x,c.z-z)<=.002)return;
+    const key=bucket(Math.floor(x),Math.floor(z)),list=cells.get(key);
+    if(list)list.push(i);else cells.set(key,[i]);
+  });
   if(cells.size)for(let i=0;i<p.length;i+=3){
-    let near=.12,by=0;
-    for(let u=Math.floor(p[i]!-near);u<=Math.floor(p[i]!+near);u++)for(let v=Math.floor(p[i+2]!-near);v<=Math.floor(p[i+2]!+near);v++)
-      for(const [c,y] of cells.get(bucket(u,v))??[]){
-        const d=Math.hypot(c.x-p[i]!,c.z-p[i+2]!);
-        if(d<near&&Math.abs(p[i+1]!-y)<.33){near=d;by=c.y-y;}
+    const x=p[i]!,y=p[i+1]!,z=p[i+2]!;
+    let near=FOLLOW_M,on=-1;
+    for(let u=Math.floor(x-near);u<=Math.floor(x+near);u++)for(let v=Math.floor(z-near);v<=Math.floor(z+near);v++)
+      for(const k of cells.get(bucket(u,v))??[]){
+        const d=Math.hypot(was[3*k]!-x,was[3*k+2]!-z);
+        if(d<near&&Math.abs(y-was[3*k+1]!)<.33){near=d;on=k;}
       }
-    p[i+1]!+=by;
+    if(on<0)continue;
+    const share=Math.min(1,(FOLLOW_M-near)/(FOLLOW_M-.12)),c=corners[on]!;
+    p[i]=x+(c.x-was[3*on]!)*share;p[i+1]=y+(c.y-was[3*on+1]!)*share;p[i+2]=z+(c.z-was[3*on+2]!)*share;
   }
 }
 /** Collect one plan for all materials. Split a host edge wherever a side
@@ -108,7 +115,6 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
         }
       }
   }
-  const before=earth?new Map([...new Set(references.at(-1)!)].map(c=>[c,c.y])):undefined;
   // An edge that itself still has to move waits its turn.
   const lifted=new Map<Corner,number>();
   for(let pass=0;pass<6&&targets.size;pass++)for(const [c,{a,b,t}] of targets){
@@ -131,7 +137,7 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
       pinned.add(c);break;
     }
   }
-  if(earth&&before)moveAlong(earth.positions,before);
+  if(earth)moveAlong(earth.positions,parts.at(-1)!.mesh.positions,side);
   grid.clear();
   for(const c of corners){
     const key=bucket(Math.floor(c.x/4),Math.floor(c.z/4)),list=grid.get(key);
