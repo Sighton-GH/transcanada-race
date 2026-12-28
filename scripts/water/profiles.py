@@ -56,6 +56,12 @@ def load(leg):
         for half,flat in cell['rivers']:
             if len(flat)>=4:lines.append(sh.LineString(points(flat,o)))
     roads=np.fromfile(Path(road_dir)/(leg["routeId"]+".bin"),dtype="<f8").reshape(-1,2)
+    if not samples:raise ValueError((leg["id"],"no terrain surfaces"))
+    terrain=np.vstack(samples)
+    valid=np.isfinite(terrain).all(axis=1)
+    if not valid.all():print(leg["id"],"omitted nonfinite terrain",int((~valid).sum()))
+    samples=[terrain[valid]]
+    if not valid.any():raise ValueError((leg["id"],"all terrain samples missing"))
     return origin,basis,np.vstack(samples),roads,list(parts(sh.union_all(polygons,grid_size=.5))),lines
 def centre(g):
     """Longest path through the interior Voronoi edges, not a road projection."""
@@ -139,6 +145,11 @@ def compile_leg(leg):
                     mode=bins[np.argmax(counts)]/2
                     if max(counts)>.22*len(inside) and np.percentile(inside[:,2],10)>mode-2:
                         basin=np.median(inside[np.abs(inside[:,2]-mode)<.5,2])
+        good=np.flatnonzero(np.isfinite(h))
+        if not len(good):
+            print(leg["id"],"omitted water without a local datum")
+            return
+        if len(good)<len(h):h=np.interp(np.arange(len(h)),good,h[good])
         span=np.percentile(h,85)-np.percentile(h,15)
         # Long narrow bodies with a measurable fall are channels. A broad
         # connected basin keeps one level, including its arms and islands.

@@ -9,6 +9,7 @@ import {parseArgs} from 'node:util';
 const {values:{leg,trial='',from='0',to='Infinity',all=false,accept=false,out='audit-map.json'}}=parseArgs({options:{/** Where the full list goes. */out:{type:'string'},/** Print the known ones too. */all:{type:'boolean'},/** Write what is found down as known. */accept:{type:'boolean'},trial:{type:'string'},leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
 const selected=packages.find(p=>p.id===leg||p.routeId===leg||p.world.split('/').at(-2)===leg);
 Object.assign(m.trials,m.select('?try='+trial));
+Object.assign(m.pack7,m.select7('?try='+trial));
 const race=await m.loadRaceWorld(fetcher);
 async function inspect(sec){
   const route=sec.world.route, faults=[];
@@ -43,6 +44,8 @@ async function inspect(sec){
   return faults;
 }
 const sections=race.sections.filter(s=>(!leg||selected?.routeId===s.world.route.id)&&s.endM>=1000*Number(from)&&s.startM<=1000*Number(to));
+if(!sections.length)throw Error("No route legs selected for audit");
+if(!leg&&from==="0"&&to==="Infinity")for(const p of packages)if(!sections.some(s=>s.world.route.id===p.routeId))throw Error("Missing audit leg "+p.id);
 if(!sections.length||Number(from)>Number(to))throw Error('Empty audit selection');
 const faults=[];
 for(const section of sections)faults.push(...await inspect(section));

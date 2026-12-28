@@ -44,3 +44,7 @@ Tiles a/c 8 bytes vs 24 per packed render vertex. b/c 128 m visual blocks, fallb
 
 11 Partial parcels a/b/c. TypeScript produced no diagnostics. Check transfer and cancellation. Renderer expands on receipt. No neighbour cache or GPU codec.  
 NOTES.md,src/app/tile-render-buffers.ts,src/app/tile-workshop-blocks.ts,tests/pack7-tiles.test.ts
+Generators no added runtime geometry. Check operates in a temporary copy.
+
+12 Partial generator check mode, bounded missing heights, keep steep roads, all-leg audit and fixtures. Check alternate package paths and map parity. Per-step omission reporting incomplete.  
+NOTES.md,scripts/audit-map.mjs,scripts/leg-guard.mjs,scripts/make-leg.mjs,scripts/map-source.mjs,scripts/road-links.mjs,scripts/water/profiles.py,tests/pack7-leg.test.mjs,tests/pack7-mouth.test.ts

@@ -1,13 +1,15 @@
+import {checkLegs} from './leg-guard.mjs';
 import {parseArgs} from 'node:util';
 import {readFileSync,writeFileSync,renameSync,existsSync,mkdirSync} from 'node:fs';
 import {relative,resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 
-const {values}=parseArgs({options:{reference:{type:'string'},route:{type:'string'},restart:{type:'boolean'}}});
+const {values}=parseArgs({options:{check:{type:'boolean'},reference:{type:'string'},route:{type:'string'},restart:{type:'boolean'}}});
 if(!values.route)throw Error('Supply --route tools/legs/highway-1.json or a route description');
 process.env.TCR_ROUTE=relative(process.cwd(),resolve(values.route));
 const {config,legsFile,legName,routeSpec}=await import('./route-input.mjs');
+if(values.check){checkLegs(routeSpec.legs,values.route);process.exit(0);}
 if(!/^[a-z][a-z0-9_-]*$/i.test(legName)||!routeSpec.legs.length)throw Error('Invalid leg list');
 for(const l of routeSpec.legs)if(!l.routeId||!l.world||!l.servedAt)throw Error('Missing package metadata for '+l.id);
 if(!config.regionEndsKm?.every((n,i,a)=>Number.isFinite(n)&&n>(a[i-1]??0)))throw Error('Expected increasing region boundaries');
@@ -52,7 +54,7 @@ const steps=[
 const hash=createHash('sha256').update(JSON.stringify([config,routeSpec,steps.map(([cmd,...args])=>[cmd===process.execPath?'node':cmd,...args])]));
 for(const path of [import.meta.filename,'scripts/synthetic-leg.mjs','scripts/route-registry.mjs','scripts/route-input.mjs',
   ...steps.filter(([cmd])=>cmd===process.execPath||cmd==='python3').map(([,path])=>path),
-  ...(config.synthetic?[]:[config.inventory,config.roads,config.extract,config.roadsideExtract,config.forestExtract,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
+  ...(config.synthetic?[]:[config.inventory,config.roads,config.extract,config.roadsideExtract,config.forestExtract,config.furniture,config.layout,config.structureSurvey?.source,...Object.values(config.signs??{}),routeSpec.survey,...routeSpec.legs.map(l=>l.world+'/route-manifest.json'),...(config.roadside??[])])]){
   if(path&&existsSync(path))hash.update(readFileSync(path));
 }
 const digest=hash.digest('hex');
@@ -74,6 +76,7 @@ function activate(){
 }
 for(let i=start;i<steps.length;i++){
   const [cmd,...args]=steps[i];
+  const started=performance.now();
   console.log(i+1,steps.length,cmd,...args);
   if(cmd==='parity'){
     const {inventory,differences}=await import('./route-parity.mjs');
@@ -90,6 +93,7 @@ for(let i=start;i<steps.length;i++){
       :`Step ${i+1} of ${steps.length} stopped. Run the same command again once its cause is gone: it goes on from there.`);
     process.exit(1);
   }
+  console.log(JSON.stringify({step:i+1,task:args[0]??cmd,elapsedMs:Math.round(performance.now()-started),result:'completed',omitted:cmd==='activate'&&landStays?missing.map(path=>({path,reason:'source missing, keeping stored land'})):[]}));
   writeFileSync(state+'.next',JSON.stringify({digest,next:i+1,written:written()}));
   renameSync(state+'.next',state);
 }
