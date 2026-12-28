@@ -110,16 +110,17 @@ export function onDriveway(drives:readonly Driveway[]):(x:number,z:number)=>bool
 export function aprons(input:ThingsInput,out:ThingBuilder){
   for(const d of driveways(input)){
     const rows:[number,number,number][][]=[];
-    for(let k=0;k<=d.length;k++){
-      const row:[number,number,number][]=[];
+    const n=Math.ceil(d.length/2);
+    for(let i=0;i<=n;i++){
+      const k=d.length*i/n,row:[number,number,number][]=[];
       for(const side of [-DRIVE_HALF_M,DRIVE_HALF_M]){
         const a=d.x+d.dx*k-d.dz*side-input.anchor.x,c=d.z+d.dz*k+d.dx*side-input.anchor.z,h=input.sampler.sampleHeight(a,c);
         if(h!==undefined)row.push([a,h+.033,c]);
       }
-      if(row.length<2||k&&Math.abs(row[0]![1]-rows[k-1]![0]![1])>.22)break;
+      if(row.length<2||i&&Math.abs(row[0]![1]-rows[i-1]![0]![1])>.4)break;
       rows.push(row);
     }
-    if(rows.length<=d.length)continue;
+    if(rows.length<=n)continue;
     out.begin(rows[0]![0]![0],rows[0]![0]![2],true);
     const colour:Rgb=landHash(Math.round(d.x),Math.round(d.z),71)<.55?[126,123,116]:[70,70,71];
     for(let n=1;n<rows.length;n++)out.face([rows[n-1]![0]!,rows[n-1]![1]!,rows[n]![1]!,rows[n]![0]!],colour);

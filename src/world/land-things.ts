@@ -2,7 +2,7 @@ import {pipes} from './pipe-crossing';
 import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
-import {pack4} from '../trials/pack-4';
+import {pack4,groundTier} from '../trials/pack-4';
 import {mappedAmenity,mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians,sidewalkFurniture} from './street-detail';
 import {townAt} from "./town-look";
 import {duplicates,outline} from "./outline.mjs";
@@ -349,7 +349,9 @@ export function buildThings(input: ThingsInput): LandThings {
     }
   }
   exposedRoots(input,out);
-  forestWork(input,out);
+  // What only makes the land richer is left out on Minimum.
+  const rich=groundTier()>0;
+  if(rich)forestWork(input,out);
   fillStreets(input, out, ground, slope, pick);
   // Where the map gives the highway's lamps, the game adds none of its own between them.
   for (const { x, z, toRoadX, toRoadZ } of input.highwayLamps) { let given = false; for (let k = 0; k < mappedLamps.length && !given; k += 2) given = Math.hypot(mappedLamps[k]! - x, mappedLamps[k + 1]! - z) < 75; if (given) continue; const y = ground(x, z); if (y !== undefined && !input.built(x, z)) beside(x, y, z, 12, (px, py, pz) => { lamp(px, py, pz, 12, toRoadX, toRoadZ, 2.6, true); }); }
@@ -361,10 +363,11 @@ export function buildThings(input: ThingsInput): LandThings {
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
   frontage(input, out);
-  rearYards(input,out);
+  if(rich)rearYards(input,out);
   const crossings:number[]=[],cycles:number[]=[],walks=walkways(input,crossings,cycles);
   townWalks(input,out,ground,walks,crossings);
-  mappedFurniture(input,out);pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);
+  mappedFurniture(input,out);
+  if(rich){pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);}
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps);
   if (input.route) roadsideMemorials(input, out);
@@ -522,10 +525,12 @@ function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)
           out.begin(a[0],a[2],true);
           const face=[old[0],a,b,old[1]];
           out.face(side>0?face:face.reverse(),[163,160,149]);
-          const [u,v,w]=old[0],curb=[old[0],a,[a[0],a[1]-.19,a[2]] as const,[u,v-.19,w] as const];
-          out.face(side>0?curb.reverse():curb,[139,136,128]);
+          if(groundTier()>0){
+            const [u,v,w]=old[0],curb=[old[0],a,[a[0],a[1]-.19,a[2]] as const,[u,v-.19,w] as const];
+            out.face(side>0?curb.reverse():curb,[139,136,128]);
+          }
         }
-        if(kind!==LAND.parking&&rank<=STREETS.minor)sidewalkFurniture(input,out,b,p.n,Math.atan2(p.dz,p.dx),rank===STREETS.major,walks,crossings);
+        if(groundTier()>0&&kind!==LAND.parking&&rank<=STREETS.minor)sidewalkFurniture(input,out,b,p.n,Math.atan2(p.dz,p.dx),rank===STREETS.major,walks,crossings);
         if(kind===LAND.parking&&p.n%2===0){
           const end=corner(town.walk+4.6);
           if(end&&use.at(end[0]+anchor.x,end[2]+anchor.z)===LAND.parking)

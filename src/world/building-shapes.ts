@@ -1,4 +1,4 @@
-import {pack4} from '../trials/pack-4';
+import {pack4,groundTier} from '../trials/pack-4';
 /**
  * Draws placed buildings (src/world/roadside-buildings.ts) as houses, shops, barns and so on:
  * their real footprint walls with foundations, storeys of windows and doors, pitched or flat
@@ -527,7 +527,7 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
     const key = `${Math.floor(((b.bbox[0] + b.bbox[2]) / 2 - anchor.x) / FACADE_CELL_M)},${Math.floor(((b.bbox[1] + b.bbox[3]) / 2 - anchor.z) / FACADE_CELL_M)}`;
     let cell = cells.get(key); if (!cell) cells.set(key, cell = { main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
     const d = new Draw(b, cell.main, cell.detail, anchor);
-    if (d.edges.length > 2) { DRAW[d.kind](d); if (d.kind !== 'tank' && d.kind !== 'canopy' && d.kind !== 'greenhouse') fittings(d); }
+    if (d.edges.length > 2) { DRAW[d.kind](d); if (groundTier() > 0 && d.kind !== 'tank' && d.kind !== 'canopy' && d.kind !== 'greenhouse') fittings(d); }
     yield;
   }
   return [...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
