@@ -40,3 +40,7 @@ Furniture a/b 32 mapped site batches capped at ~2000 triangles, .3 MB per tile.
 
 10 Partial civic a/b. Stored tags and optional Colab query, mapped fixtures. Check placements, rules and duplicate crossings. Site ground and industrial silhouettes incomplete.  
 NOTES.md,src/trials/pack-7.ts,src/world/civic-fittings.ts,src/world/street-detail.ts,tests/pack7-civic.test.mjs
+Tiles a/c 8 bytes vs 24 per packed render vertex. b/c 128 m visual blocks, fallback at 256 blocks or 15% duplication. Physics unchanged.
+
+11 Partial parcels a/b/c. TypeScript produced no diagnostics. Check transfer and cancellation. Renderer expands on receipt. No neighbour cache or GPU codec.  
+NOTES.md,src/app/tile-render-buffers.ts,src/app/tile-workshop-blocks.ts,tests/pack7-tiles.test.ts
