@@ -30,7 +30,17 @@ Taken out: ground painted further ahead and shaders made earlier (there was noth
 324 km/h, and no shader is made while driving at the places measured), mirrors at half pace (near trees went missing), sounds of
 birds, horn and flutter made by oscillators, clouds in low resolution, soft shadow edges (no shadow was drawn at all).
 
-@@COST@@
+Cost, on the measuring bench without a graphics card, 25 s at about 200 km/h near km 690, before and after. Times are the game's own
+work in a frame, with the picture itself left out, while other work ran on the machine; compare them only with each other.
+
+| Level | Half of the frames / 99 of 100 under, ms, before | after | Triangles, thousands, before | after | Shaders made while driving |
+|---|---|---|---|---|---|
+| Low | 14.5 / 45 | 14.1 / 51 | 336 | 337 | none |
+| Medium | 36.5 / 103 | 37.2 / 101 | 744 | 763 | none |
+| High | 41.9 / 163 | 40.0 / 159 | 1,395 | 1,469 | none |
+| Extreme | not comparable / 68 | 20.0 / 67 | 2,760 at most | 2,935 at most | none |
+
+What a graphics card needs for the new road, water and lamp shading has to be measured on one.
 
 ## Close to the road: ground, towns, houses, walls, farms (D37, G02, G03, G15, G29)
 
