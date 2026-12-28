@@ -155,13 +155,27 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     return {height,wake:0};
   };
+  const onTrack=(x:number,z:number)=>{const kind=use.at(x,z);return kind===LAND.rail||kind===LAND.railyard;};
+  /** How far a railway close by runs along the river, 1, rather than towards it, 0: to a bridge it comes at the height of its land. */
+  const beside=(x:number,z:number)=>{
+    const r=24,at:[number,number][]=[];
+    for(let k=0;k<24;k++){const X=x+r*Math.cos(k*Math.PI/12),Z=z+r*Math.sin(k*Math.PI/12);if(onTrack(X,Z))at.push([X,Z]);}
+    let far=0,turn=1;
+    for(const a of at)for(const b of at){
+      const l=Math.hypot(a[0]-b[0],a[1]-b[1]);
+      if(l<=far)continue;
+      far=l;turn=Math.abs((map.river(...a)?0:map.shore(...a,HIGH_BANK_M)??HIGH_BANK_M)-(map.river(...b)?0:map.shore(...b,HIGH_BANK_M)??HIGH_BANK_M))/l;
+    }
+    // Its line leaves the circle on two sides, or it ends here.
+    return far<r?0:Math.max(0,Math.min(1,(.75-turn)/.35));
+  };
   /** How near the bench of a railway is, 0 to 1, and how far from the shore its middle lies there. */
   const track=(x:number,z:number)=>{
     let near=0,sum=0,count=0;
     for(const [r,share] of [[0,1],[5,1],[10,.5]] as const){
       for(let k=0;k<(r?8:1);k++){
-        const X=x+r*Math.cos(k*Math.PI/4),Z=z+r*Math.sin(k*Math.PI/4),kind=use.at(X,Z);
-        if(kind!==LAND.rail&&kind!==LAND.railyard)continue;
+        const X=x+r*Math.cos(k*Math.PI/4),Z=z+r*Math.sin(k*Math.PI/4);
+        if(!onTrack(X,Z))continue;
         sum+=map.shore(X,Z,HIGH_BANK_M)??0;count++;near=Math.max(near,share);
       }
     }
@@ -198,7 +212,11 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const share=Math.min(1,(high-HIGH_M)/10);
     if(share>0){
       const {far,near:close}=track(x,z),side=gorgeSide(d),limit=close?side+(trackBench(far)-side)*close:side;
-      if(high-limit>down)down=Math.max(down,(high-limit)*share*room(x,z,false));
+      if(high-limit>down){
+        const kept=room(x,z),free=room(x,z,false);
+        // Beside a railway that comes to a bridge the land stays as it was.
+        down=Math.max(down,(high-limit)*share*(free>kept?kept+(free-kept)*beside(x,z):free));
+      }
     }
     p[i+1]!-=down;
   }
