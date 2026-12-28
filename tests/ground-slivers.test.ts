@@ -56,13 +56,13 @@ it('makes one line of a low step in the ground under concrete',()=>{
   expect(p[14]).toBe(3);
   expect(thinnest(p,[0,1,2,0,2,3])).toBe(Infinity);
 });
-it('sends no slope out along the end of a fin of pavement, where its two sides face away from each other',()=>{
-  // Two strips that meet in one corner, each open on its own side.
-  const pavement={positions:Float32Array.of(0,1,0,10,1,.1,10,1,3,0,1,0,10,1,-.1,10,1,-3),indices:Uint32Array.of(0,2,1,3,4,5)};
-  const ground={positions:Float32Array.of(-40,0,-40,40,0,-40,40,0,40,-40,0,40),indices:Uint32Array.of(0,2,1,0,3,2)};
-  const made=edgeAprons([pavement],ground);
-  expect(made.indices.length).toBeGreaterThan(0);
-  expect(thinnest(made.positions,made.indices)).toBeGreaterThan(.02);
+it('sends no slope out along a narrow notch, whose two sides face each other',()=>{
+  // Earth a metre up with a notch 40 cm wide and 10 m long, over lower ground; the notch ends in the first corner.
+  const top=[0,1,0,10,1,.2,10,1,20,-20,1,20,-20,1,-20,10,1,-20,10,1,-.2],faces=[0,1,2,0,2,3,0,3,4,0,4,5,0,5,6].flatMap((v,i,all)=>i%3?[]:[v,all[i+2]!,all[i+1]!]);
+  const ground={positions:Float32Array.from([...top,-40,0,-40,40,0,-40,40,0,40,-40,0,40]),indices:Uint32Array.from([...faces,7,9,8,7,10,9])};
+  const made=edgeAprons([{positions:new Float32Array(),indices:new Uint32Array()}],ground);
+  const p=made.positions,at=[...Array(p.length/3).keys()].find(v=>Math.hypot(p[v*3]!,p[v*3+2]!)<.01&&p[v*3+1]!>.9)!;
+  expect(Math.hypot(p[at*3+3]!,p[at*3+5]!)).toBeLessThan(.05);
 });
 it('takes the earth along, up and sideways, where the edge of a side road moves onto the road it meets',()=>{
   const road={mesh:{positions:Float32Array.of(0,0,0,0,0,20,-6,0,20,-6,0,0),indices:Uint32Array.of(0,2,1,0,3,2)},uvs:[0,0,0,0,0,0,0,0]};
