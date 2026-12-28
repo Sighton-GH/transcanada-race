@@ -74,12 +74,14 @@ export type MapPx = { readonly colour: number; readonly detail: number; readonly
 
 /** Display colours by class, from what the land is (June to August); `cover` is how much of the plain ground's own colour they replace. */
 interface Paint { readonly rgb: Rgb; readonly cover: number; /** How strongly the colour varies over tens of metres. */ readonly mottle: number }
+/** The cover of bare ground and rock, unlike any other: by it the drawing knows them again (land-ground.ts). */
+export const ROCKY_COVER = .8;
 const p = (r: number, g: number, b: number, cover = 1, mottle = .16): Paint => ({ rgb: [r, g, b], cover, mottle });
 const PAINT: Readonly<Record<number, Paint>> = {
   [LAND.wetland]: p(104, 112, 62, 1, .34), [LAND.wood]: p(78, 86, 48, .92, .34), [LAND.broadleafWood]: p(88, 96, 52, .92, .34), [LAND.coniferWood]: p(72, 78, 45, .92, .34),
   [LAND.scrub]: p(98, 104, 60, .9, .36), [LAND.grassland]: p(134, 134, 84, .9, .24), [LAND.pasture]: p(108, 126, 62, 1, .16), [LAND.field]: p(110, 124, 64), [LAND.orchard]: p(100, 118, 58), [LAND.vineyard]: p(124, 122, 74),
   [LAND.greenhouses]: p(140, 140, 130), [LAND.farmyard]: p(142, 130, 106, 1, .3), [LAND.lawn]: p(70, 116, 55, 1, .12), [LAND.residential]: p(84, 118, 62, 1, .26), [LAND.commercial]: p(122, 121, 114, 1, .18),
-  [LAND.industrial]: p(134, 128, 116, 1, .24), [LAND.parking]: p(84, 84, 84, 1, .12), [LAND.bare]: p(150, 134, 108, 1, .3), [LAND.sand]: p(178, 166, 138, 1, .16), [LAND.rock]: p(134, 130, 122, 1, .3),
+  [LAND.industrial]: p(134, 128, 116, 1, .24), [LAND.parking]: p(84, 84, 84, 1, .12), [LAND.bare]: p(150, 134, 108, ROCKY_COVER, .3), [LAND.sand]: p(178, 166, 138, 1, .16), [LAND.rock]: p(134, 130, 122, ROCKY_COVER, .3),
   [LAND.glacier]: p(226, 234, 240, 1, .06), [LAND.airfield]: p(118, 130, 72), [LAND.civic]: p(108, 126, 66, 1, .2), [LAND.nursery]: p(104, 112, 72), [LAND.railyard]: p(120, 112, 102, 1, .2), [LAND.pitch]: p(92, 122, 62, 1, .06),
 };
 /** Water by region: the silty Fraser and Thompson, dark lakes, and the pale green meltwater of the Rockies. */

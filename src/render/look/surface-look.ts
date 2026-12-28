@@ -126,7 +126,7 @@ export const ROAD_LOOK=`
  * `lookNature`: straw, forest floor, leaves lying, closed forest. `lookRock`: its colour. `lookUp`: up, and nothing.
  * The mapped land (land-ground.ts) lays its colour over this. Two numbers keep it from lying there like felt: `lkGrain`, how much
  * lighter or darker than its mean the growth is here, and `lkWild`, how much of a wild slope is its own soil, stones and dead grass
- * instead of the map's green.
+ * instead of the map's green. `lkRocky` comes from there too: 1 where the map has bare ground or rock.
  */
 export const LAND_LOOK=`
 {
@@ -160,7 +160,7 @@ export const LAND_LOOK=`
  lkGrain=clamp(dot(lkAlbedo,vec3(.3,.59,.11))/max(.004,dot(tone,vec3(.3,.59,.11))),.35,2.2);
  float canopy=lookNature.w*smoothstep(260.,620.,away);vec3 crowns=vec3(.03,.045,.019)*(.45+1.1*small.y*(.5+lump.x));lkAlbedo=mix(lkAlbedo,crowns,canopy);
  // Rock and scree by slope, ragged at the edge. Where it is wet enough for forest, soil and trees hold on to steeper ground.
- float lean=1.-abs(dot(n,lookUp.xyz))-lookNature.w*.075-lookNature.y*.03;float steep=lean+(lump.y-.5)*.15+(small.x-.5)*.12+(tuft.y-.5)*.07+(wide.x-.5)*.06;
+ float tip=1.-abs(dot(n,lookUp.xyz));float lean=tip-(lookNature.w*.075+lookNature.y*.03)*(1.-lkRocky)+lkRocky*.17*smoothstep(.015,.09,tip);float steep=lean+(lump.y-.5)*.15+(small.x-.5)*.12+(tuft.y-.5)*.07+(wide.x-.5)*.06;
  vec3 world=vec3(place.x,-slAt.y,place.y);
  // Offset the fine scan with the slower terrain fields, keeping the gradients continuous.
  vec3 wall=(world+(lump.xyz-vec3(.5))*2.4)/8.;vec3 wallX=dFdx(wall);vec3 wallY=dFdy(wall);
@@ -422,7 +422,7 @@ class SurfacePlugin extends MaterialPluginBase {
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
   const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
   const samplers=pictures(kind,pbr).map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
-  const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
+  const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkRocky:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   // Also used in isolated material previews with no SnowCover plugin.
   const plough=kind==='road'&&this._material.pluginManager?.getPlugin('SnowCover-road')
    ?write(PLOUGHED.replace('coveredToken',pbr?'surfaceAlbedo':'(baseColor.xyz*baseColor.xyz)').replace('storeToken',pbr?'surfaceAlbedo=lkAlbedo;':'baseColor=vec4(sqrt(max(lkAlbedo,vec3(0.))),baseColor.a);')):'';

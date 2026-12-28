@@ -19,7 +19,7 @@ import { RawTexture2DArray } from '@babylonjs/core/Materials/Textures/rawTexture
 import type { MaterialDefines } from '@babylonjs/core/Materials/materialDefines';
 import type { UniformBuffer } from '@babylonjs/core/Materials/uniformBuffer';
 import type { Scene } from '@babylonjs/core/scene';
-import { BAKED_LIGHT, COARSE, EDGE_RANGE_M, MAP_PX, SQUARE_M } from '../world/land-map';
+import { BAKED_LIGHT, COARSE, EDGE_RANGE_M, MAP_PX, ROCKY_COVER, SQUARE_M } from '../world/land-map';
 import { SquarePainter, type PaintedSquare, type SquareRequest } from '../world/land-painting';
 import { onLand, type LandPlace } from '../world/land-place';
 import { LAND_CELLS } from '../world/generated/land-cells';
@@ -84,7 +84,7 @@ landShore=(edge.y*2.-1.)*${EDGE_RANGE_M}.*size;${px.baked ? '' : `landColour=mix
 #else
 ${v4}paint=${sample('landColour', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}edge=${sample('landDetail', 'uv', wgsl ? 'i32(layer)' : 'layer')};${v4}row=${nearest};
 ${v2}metres=uv*size*${SQUARE_M}.;${f}perPixel=max(length(dx),length(dy))*size*${SQUARE_M}.;${f}code=row.w;
-landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*1.22;landCover=paint.a;
+landColour=paint.rgb/max(paint.a,.004);landColour=mix(${V3}(dot(landColour,${V3}(.3,.59,.11))),landColour,.86)*1.22;landCover=paint.a;/*rocky*/
 ${v}grain=landNoise(metres*1.7)*.6+landNoise(metres*.31)*.4;grain=mix(.5,grain,1.-smoothstep(.3,2.,perPixel));
 ${rows(wgsl)}
 // Spring flowers, in drifts: yellow balsamroot on the dry hills, dandelions, daisies and lupins in the green valleys. (The colours of the season itself are painted: land-seasons.ts.)
@@ -176,6 +176,8 @@ class LandPlugin extends MaterialPluginBase {
     // The picture's name is taken by the texture: the colour worked out from it is landTint.
     let main = mainCode(wgsl, this.px ?? MAP_PX.full).replaceAll('landColour', 'landTint');
     main = wgsl ? main.replaceAll('(landTint,landTintSampler', '(landColour,landColourSampler') : main.replaceAll('(landTint,vec3(uv', '(landColour,vec3(uv');
+    // What the map calls bare or rock carries a share of its own (ROCKY_COVER, land-map.ts). On a slope the rock itself comes through there (look/surface-look.ts), not the map's flat grey.
+    main = main.replace('/*rocky*/', this.hill ? '' : `lkRocky=smoothstep(${(ROCKY_COVER - .1).toFixed(2)},${(ROCKY_COVER - .04).toFixed(2)},paint.a)*(1.-smoothstep(${(ROCKY_COVER + .03).toFixed(2)},${(ROCKY_COVER + .08).toFixed(2)},paint.a));`);
     const snow = 'snowShare*=1.-landWater;\n';
     const common = { CUSTOM_FRAGMENT_DEFINITIONS: definitions + NOISE(wgsl), CUSTOM_FRAGMENT_MAIN_BEGIN: main };
     // The hillside beyond the graded ground paints its whole colour itself, so the map goes over it, and the hillside's snow over both.
