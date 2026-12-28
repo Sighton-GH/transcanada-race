@@ -32,6 +32,11 @@ is the one way now; the switches and the rest are out of the code.
   it. Roads, houses and the bench of a railway keep their ground. `tests/river-banks.test.ts`.
 - **Two map sections share what they measured of a river.** At Golden each had read only its own half, and the water stood 19 m apart at the join.
 - **No holes beside a bend at a join** (km 364.6, 600 m from the road): where the road bends back, the two sections' cells never lie on each other, so both draw them there.
+- **No slivers of ground, and no ground over the edge of a ramp.** Where the edge of a ramp moves onto the road it meets, the earth beside it goes along, up and sideways,
+  less and less over 1.5 m (`junction-plan.ts`). What a cut at the shore leaves of a long thin triangle goes into the one beside it (`refine-ground.ts`), a low step in the
+  ground under a deck becomes one line (`structure-bed.ts`), and no slope runs out along a notch between two pieces of earth (`edge-aprons.ts`). `tests/ground-slivers.test.ts`.
+- **The test of the rivers under bridges counts what is filled.** It compared the size of the sheet of water with the size of the mapped water, so water that spilled past
+  its shore made up for water that was missing: 162% and 236% at two places. It asks every 2 m now, as the map check does, with higher limits.
 
 ## The whole map checked: water, land, side roads (G16, G29)
 
@@ -62,20 +67,20 @@ Number of places, and the sizes of all of them added up (metres, square metres, 
 | lot slope | 75, 15.8 | 76, 14.5 |
 | narrow pavement | 500, 6.2 | 527, 8.0 |
 | onPavement | 5, 5.0 | 5, 5.0 |
-| openEdgeM | 239, 7,143.8 | 252, 10,099.9 |
-| overPavement | 26, 1,578.0 | 35, 1,681.0 |
+| openEdgeM | 239, 7,143.8 | 245, 9,600.3 |
+| overPavement | 26, 1,578.0 | 34, 1,662.0 |
 | overlapping pavement | 315, 37,332.0 | 255, 14,024.0 |
 | pavement boundary mismatch | 373, 19.5 | 283, 13.6 |
 | uncovered | 0, 0.0 | 1, 3.0 |
-| uphill water | 0, 0.0 | 394, 1,370.6 |
-| water deficit | 420, 35.7 | 439, 35.6 |
+| uphill water | 0, 0.0 | 394, 1,367.2 |
+| water deficit | 420, 35.7 | 439, 35.3 |
 | water level seam | 30, 502.0 | 16, 9.7 |
 | water samples without level | 140, 38,042.0 | 122, 81,247.0 |
 
 Three kinds can't be compared. Open edges are looked for out to 760 m beside a section join now, 160 m before. Water that runs uphill was not looked for. Water without a
 level counts the lakes and rivers that nobody surveyed, 4 km and more from the road: they had a guessed level before, up to 1,000 m wrong.
 
-Water filled, by section: Horseshoe Bay to Hope 94.4%, Hope to Cache Creek 97.5%, Cache Creek to Kamloops 96.4%, Kamloops to Salmon Arm 98.0%, Salmon Arm to Revelstoke 98.4%, Revelstoke to Golden 91.8%, Golden to Banff 94.7%.
+Water filled, by section: Horseshoe Bay to Hope 94.5%, Hope to Cache Creek 97.5%, Cache Creek to Kamloops 96.4%, Kamloops to Salmon Arm 98.0%, Salmon Arm to Revelstoke 98.4%, Revelstoke to Golden 91.8%, Golden to Banff 94.7%.
 
 ## Close to the road: ground, towns, houses, walls, farms (D37, G02, G03, G15, G29)
 

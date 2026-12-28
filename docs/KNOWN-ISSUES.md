@@ -30,13 +30,13 @@ The list is `tools/audit/known-faults.json`; the check fails only on what is not
   bridges the ground is drawn twice, the cut slope and the land under it. Older than this work.
 - **Slivers and doubled edges in pavement** at nearly every junction: not visible, but they cost triangles.
 - **Lots steeper than 5%** at 76 places, at most 67% (km 429.5): the lot meets ground that belongs to a ramp.
-- **Small creeks near Vancouver** are filled to 85 to 91%; over all, the section from Horseshoe Bay to Hope is at 94.4%.
+- **Small creeks near Vancouver** are filled to 85 to 91%; over all, the section from Horseshoe Bay to Hope is at 94.5%.
 
 ## Making a route, 28 December 2026 (G16)
 
-- On the made-up road the map check finds: 7.7% of the river's water missing beside its bridge, ground 6 to 8 cm over the shoulder at
-  the junction's mouth, nine slivers of pavement there, a step of 1.75 cm across the shoulder where a junction's stretch begins and ends,
-  and ground lying double at the tunnel's portal and once beside the side road. Highway 1 has the same kinds.
+- On the made-up road the map check finds 7 faults: ground 5 to 10 cm over the shoulder at the junction's mouth and six slivers of pavement there,
+  a step of 1.75 cm across the shoulder where a junction's stretch begins and ends, ground lying double at the tunnel's portal and once beside
+  the side road, and 0.1% of the river's water missing (it was 7.7%). Highway 1 has the same kinds.
 - Vancouver's pieces take 4.0 to 6.8 s to lay on a four-core cloud machine. The first piece of each stretch pays for planning
   all its overpasses.
 
