@@ -191,7 +191,8 @@ class LandPlugin extends MaterialPluginBase {
    // The standard material lights display values.
    CUSTOM_FRAGMENT_UPDATE_DIFFUSE:wgsl?`\nbaseColor=vec4f(pow(max(hillColour,vec3f(0.)),vec3f(1./2.2)),1.);\n`:`\nbaseColor=vec4(pow(max(hillColour,vec3(0.)),vec3(1./2.2)),1.);\n`,
    // Decided here, after the painted land (land-ground.ts) has had its say.
-   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nif(landKeep<.5){discard;}\n${code(RELIEF)}`,
+   // So is the shade that the tile brings along in its corners, under trees and between slopes: the land's own colours were laid over it.
+   CUSTOM_FRAGMENT_BEFORE_LIGHTS:`\nif(landKeep<.5){discard;}\n#ifdef VERTEXCOLOR\nbaseColor=${wgsl?'vec4f(baseColor.rgb*fragmentInputs.vColor.rgb,baseColor.a)':'vec4(baseColor.rgb*vColor.rgb,baseColor.a)'};\n#endif\n${code(RELIEF)}`,
   };
  }
 }
