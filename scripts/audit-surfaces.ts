@@ -32,6 +32,33 @@ export function pavement(mesh:IndexedSurface,issue:Fault){
  for(const [k,n] of edges)if(n>2){extra++;at=Math.floor(k/stride);}
  if(extra){const i=ids.indexOf(at);issue(p[i*3],p[i*3+2],'overlapping pavement',extra,'more than two faces on one edge');}
 }
+/** A sheet of water whose edge stands in the air: no ground reaches it on its outer side. */
+export function hangingWater(ground:IndexedSurface,sheet:IndexedSurface,above=1){
+ const {positions:p,indices:f}=sheet,n=p.length/3+1,edges=new Map<number,number>();
+ for(let i=0;i<f.length;i+=3)for(let j=0;j<3;j++){
+   const a=f[i+j],b=f[i+(j+1)%3],k=Math.min(a,b)*n+Math.max(a,b);
+   edges.set(k,(edges.get(k)??0)+1);
+ }
+ const land=new SurfaceSampler([ground],24),water=new SurfaceSampler([sheet],24);
+ let worst=above,count=0,at=-1;
+ for(const [k,used] of edges){
+   if(used>1)continue;
+   const a=3*Math.floor(k/n),b=3*(k%n),dx=p[b]-p[a],dz=p[b+2]-p[a+2],d=Math.hypot(dx,dz);
+   if(d<.3)continue;
+   const x=(p[a]+p[b])/2,y=(p[a+1]+p[b+1])/2,z=(p[a+2]+p[b+2])/2;
+   for(const side of [-1.2,1.2]){
+     const X=x-dz/d*side,Z=z+dx/d*side;
+     if(water.sampleHeight(X,Z)!==undefined)continue;
+     const h=land.sampleHeight(X,Z);
+     if(h===undefined||y-h<=above)continue;
+     // Water that lies on its ground right up to a cliff's edge is a fall, not a sheet in the air.
+     const under=land.sampleHeight(x+dz/d*side,z-dx/d*side);
+     if(under===undefined||y-under<=above)continue;
+     count++;if(y-h>worst){worst=y-h;at=a;}
+   }
+ }
+ return {worst,count,at};
+}
 export function inspectSurfaces(tile:DrawnTile,others:DrawnTile[],fault:Fault){
  const {ground:g,anchor:o}=tile;
  if(!g)return;
@@ -56,17 +83,25 @@ export function inspectSurfaces(tile:DrawnTile,others:DrawnTile[],fault:Fault){
    }
  }
  if(!g.inland)return;
+ const hang=hangingWater(g,g.inland),w=g.inland.positions;
+ if(hang.count)local(w[hang.at],w[hang.at+2],'hanging water',hang.worst,hang.count+' edges with no bank');
  for(const other of others){
    const neighbour=other.ground?.inland;
    if(!neighbour||Math.abs(tile.interval[1]-other.interval[0])>.1)continue;
    const water=new SurfaceSampler([neighbour],16),p=g.inland.positions;
-   let worst=.025,at=-1;
+   const here=new SurfaceSampler([g],24),there=new SurfaceSampler([other.ground!],24);
+   let worst=.025,at=-1,step=1,where=-1;
    for(let k=0;k<p.length;k+=3){
      const y=water.sampleHeight(p[k]+o.x-other.anchor.x,p[k+2]+o.z-other.anchor.z);
      if(y===undefined)continue;
      const gap=Math.abs(y+other.anchor.y-o.y-p[k+1]);
+     // Two pieces of land that miss each other are a fault of the land. The water on them can only follow.
+     const a=here.sampleHeight(p[k],p[k+2]),b=there.sampleHeight(p[k]+o.x-other.anchor.x,p[k+2]+o.z-other.anchor.z);
+     const land=a===undefined||b===undefined?0:Math.abs(b+other.anchor.y-o.y-a);
+     if(land>1&&gap<land+1){if(land>step){step=land;where=k;}continue;}
      if(gap>worst){at=k;worst=gap;}
    }
+   if(where>=0)local(p[where],p[where+2],'ground seam under water',step,other.id);
    if(at>=0)local(p[at],p[at+2],'water level seam',worst,other.id);
  }
 }

@@ -462,9 +462,9 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
       done.add(key);
       const x=p.x-input.anchor.x,z=p.z-input.anchor.z,r=Math.min(1.15,line.half*.55);
       out.begin(x,z,true);
-      const at=(k:number,t:number,rad:number)=>{
+      const at=(k:number,t:number,rad:number,down=0)=>{
         const angle=k*Math.PI/8,d=Math.cos(angle)*rad;
-        return [x+t*dx-d*dz,y+r*.56+Math.sin(angle)*rad,z+t*dz+d*dx] as const;
+        return [x+t*dx-d*dz,y-down+r*.56+Math.sin(angle)*rad,z+t*dz+d*dx] as const;
       };
       for(let i=0;i<16;i++){
         const j=i+1;
@@ -476,10 +476,18 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
       else{
         let run=2;
         while(run<60&&input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8)run++;
-        for(let k=0;k<16;k++){
-          out.face([at(k,-.6,.78*r),at(k,-run,.78*r),at(k+1,-run,.78*r),at(k+1,-.6,.78*r)],[48,51,49]);
-          out.face([at(k,-2,r),at(k+1,-2,r),at(k+1,-run,r),at(k,-run,r)],[95,94,87]);
-        }
+        // The pipe stays in the ground, also where that dips behind the mouth.
+        const down=(t:number)=>Math.max(0,y+r*1.6-(ground(p.x-dx*t,p.z-dz*t)??Infinity));
+        const rings:[number,number][]=[[2,0]];
+        for(let t=6;t<run;t+=4)if(down(t)>0)rings.push([t,down(t)]);
+        rings.push([run,down(run)]);
+        rings.forEach(([to,low],i)=>{
+          const [from,high]=i?rings[i-1]!:[.6,0];
+          for(let k=0;k<16;k++){
+            out.face([at(k,-from,.78*r,high),at(k,-to,.78*r,low),at(k+1,-to,.78*r,low),at(k+1,-from,.78*r,high)],[48,51,49]);
+            if(i)out.face([at(k,-from,r,high),at(k+1,-from,r,high),at(k+1,-to,r,low),at(k,-to,r,low)],[95,94,87]);
+          }
+        });
       }
     }
   }

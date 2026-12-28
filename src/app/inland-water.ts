@@ -27,6 +27,9 @@ export const waterAudit={on:false};
 /** Ground this close to pavement or a building is never lowered. */
 const SETBACK_M=8;
 const NARROW_M=10;
+/** A brook further above its ground than this belongs to another valley. */
+const HANGING_M=3;
+const WIDE_M=40;
 export interface Sheet {
   positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array;
 }
@@ -44,7 +47,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   }
   const map=pack4.water==='now'?undefined:outline(use);
   // The parts of a split triangle keep its ground.
-  if(map)bankGrid(tile,map,(x,z)=>near(x,z).beyond,pack4.water);
+  // Two road pieces meet in a plane across the road.
+  const ends=[from,to].map(m=>{const {x,z,heading}=route.sample(m);return {x,z,u:Math.sin(heading),v:Math.cos(heading)};});
+  if(map)bankGrid(tile,map,(x,z)=>near(x,z).beyond,pack4.water,(x,z)=>ends.some(e=>
+    Math.abs((x-e.x)*e.u+(z-e.z)*e.v)<.5+.01*Math.hypot(x-e.x,z-e.z)));
   const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
   const water=(x:number,z:number)=>map?map.hit(x,z):use.at(x,z)===LAND.water;
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);
@@ -126,8 +132,19 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     if(!map&&beyond<18&&route.sample(chainage).structure!=="bridge")continue;
     const y=p[i+1]!+anchor.y, original=route.frame.toGlobal({x,y,z}).height;
     if(!protect&&land!==LAND.water&&span&&original>span.crossing.levelCGVD2013M+span.crossing.geoidM+.75)continue;
-    const reach=course(x,z,map?undefined:original);
+    // Asked with the height of the drawn ground, which two road pieces share along their seam:
+    // a brook up on a terrace must not take the level of the river in the valley below it.
+    // In the outline of the river itself the river's course counts, however high a coarse cliff stands into it.
+    const main=map?.river(x,z)?course(x,z):undefined;
+    const reach=main&&main.width>=WIDE_M&&main.height<original+25&&main.height>original-160?main:course(x,z,original);
     let height=reach?.height, wake=0;
+    // A course whose own heights went wrong (a valley side measured instead of the river) says nothing about the level here.
+    // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
+    // that the ground is too coarse to show. A brook lies on its ground.
+    const wide=(reach?.width??0)>=WIDE_M,over=(height??original)-original;
+    const astray=!!map&&(over>(wide?25:HANGING_M)||over< -(reach===main?160:wide?18:5));
+    if(astray)height=undefined;
+    let gorge=false;
     // A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches.
     for(const plane of crossings){
       const {u,v}=planeCoordinates(plane,x,z),c=plane.crossing,along=u+plane.chainage;
@@ -139,12 +156,12 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       break;
     }
     // In a deep gorge the middle of the river may lie beyond the DEM strip.
-    if(scenery&&(height===undefined||Math.abs(height-original)>8)){
+    if(scenery&&(height===undefined||Math.abs(height-original)>8&&!(map&&wide))){
       const canyon=riverLevelAt(scenery,chainage);
       if(canyon&&(!canyon.run.side||Math.sign(lateral)===canyon.run.side)&&
-        Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6)height=canyon.heightM;
+        Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6){height=canyon.heightM;gorge=true;}
     }
-    if(protect&&!span&&(!map||!reach)){
+    if(protect&&!span&&!(map&&gorge)&&(!map||!reach||astray)){
       // Only accept terrain from inside this channel. A neighbouring
       // mountain face across the bank cannot supply a water elevation.
       const samples:number[]=[];
@@ -159,10 +176,9 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
         height=channelDatum(height,samples,original);
       }
     }
-    if(map&&!reach&&!span){
-      const base=raw?.(x,z);
-      if(base!==undefined)height=route.frame.toGlobal({x,y:base,z}).height-.12;
-      else height??=original;
+    if(map&&!span&&!gorge){
+      height??=original;
+      if(!wide)height=Math.max(original-5,Math.min(original+HANGING_M,height));
     }
     const shared=grid?.(x,z);
     if(shared!==undefined)height=original+shared-y;

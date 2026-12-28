@@ -2,10 +2,12 @@ import type {SurfaceMesh} from '../render/world';
 import type {Vec3} from './geodesy';
 export interface Bed {mesh:SurfaceMesh;anchor:Vec3;uvs?:readonly number[]}
 /** Split shared edges once. Green triangles inherit the exact neighbouring edge. */
-export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:number,grade:number,ax:number,az:number,bx:number,bz:number,count:number)=>number,limit=65000,countFaces=false){
+export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:number,grade:number,ax:number,az:number,bx:number,bz:number,count:number)=>number,limit=65000,countFaces=false,/** Leaves the ground as it is instead of stopping half way at the limit. */whole=false){
   const {anchor,mesh}=tile,p=Array.from(mesh.positions),uv=Array.from(tile.uvs??[]);
   let f=Array.from(mesh.indices);
   const start=p.length/3;
+  /** The triangle of the ground that each one is a part of. */
+  let origin=Uint32Array.from({length:f.length/3},(_,i)=>i);
   // Ground cover lists are ordered subsequences of the source triangles.
   // A split may belong to more than one material pass.
   const cover=mesh.groundCover,keys=Object.keys(cover??{});
@@ -43,21 +45,27 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
       }
       return i;
     }
-    const starts=keys.length?new Uint32Array(f.length/3+1):null;
+    const starts=new Uint32Array(f.length/3+1);
     for(let j=0;j<f.length;j+=3){
-      if(starts)starts[j/3]=next.length/3;
+      starts[j/3]=next.length/3;
       let a=f[j],b=f[j+1],c=f[j+2];
       if(done[j/3]){finished.push(next.length/3);next.push(a,b,c);continue;}
       let d=edge(a,b),e=edge(b,c),g=edge(c,a);
       if(d<0&&e<0&&g<0){if(!countFaces)finished.push(next.length/3);next.push(a,b,c);continue;}
       if(d>=0&&e>=0&&g>=0){next.push(a,d,g,d,b,e,g,e,c,d,e,g);continue;}
       while(d<0||g>=0)[a,b,c,d,e,g]=[b,c,a,e,g,d];
-      next.push(a,d,c);
-      if(e<0)next.push(d,b,c);else next.push(d,b,e,d,e,c);
+      if(e<0){next.push(a,d,c,d,b,c);continue;}
+      // Two cut sides leave a four-cornered rest: its shorter diagonal keeps slivers away.
+      const across=(u:number,v:number)=>(p[3*u]-p[3*v])**2+(p[3*u+2]-p[3*v+2])**2;
+      if(across(d,c)<=across(a,e))next.push(a,d,c,d,b,e,d,e,c);else next.push(a,d,e,d,b,e,a,e,c);
     }
+    if(whole&&p.length/3-start>=limit)return undefined;
     if(n===p.length/3)break;
-    if(starts){
-      starts[f.length/3]=next.length/3;
+    starts[f.length/3]=next.length/3;
+    const from=new Uint32Array(next.length/3);
+    for(let i=0;i<origin.length;i++)from.fill(origin[i]!,starts[i],starts[i+1]);
+    origin=from;
+    if(keys.length){
       labels=labels.map(old=>{
         const bits=new Uint8Array(next.length/3);
         for(let i=0;i<old.length;i++)if(old[i])bits.fill(1,starts[i],starts[i+1]);
@@ -68,6 +76,7 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
     for(const t of finished)done[t]=1;
   }
   if(p.length/3===start)return false;
+  widen(f,p,origin);
   mesh.positions=Float32Array.from(p);mesh.indices=Uint32Array.from(f);
   if(keys.length)mesh.groundCover=Object.fromEntries(keys.map((key,i)=>{
     const faces:number[]=[];
@@ -76,4 +85,32 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
   }));
   if(tile.uvs)tile.uvs=uv;
   return true;
+}
+
+/** Turns the side between two parts of one triangle where that makes the thinner of them wider. Both lie in the same plane, so the
+ * ground stays where it is, and they have the same cover, so the lists keep their order. */
+export function widen(f:number[],p:ArrayLike<number>,origin:ArrayLike<number>){
+  const n=p.length/3,twice=(a:number,b:number,c:number)=>(p[3*b]!-p[3*a]!)*(p[3*c+2]!-p[3*a+2]!)-(p[3*b+2]!-p[3*a+2]!)*(p[3*c]!-p[3*a]!);
+  const side=(a:number,b:number)=>Math.hypot(p[3*a]!-p[3*b]!,p[3*a+2]!-p[3*b+2]!);
+  /** Height over the longest side. */
+  const height=(a:number,b:number,c:number)=>twice(a,b,c)/(Math.max(side(a,b),side(b,c),side(c,a))||1);
+  for(let pass=0;pass<4;pass++){
+    const sides=new Map<number,number>();let turned=0;
+    for(let i=0;i<f.length;i+=3){
+      const split=origin[i/3-1]===origin[i/3]||origin[i/3+1]===origin[i/3];
+      if(!split){sides.clear();continue;}
+      if(i&&origin[i/3-1]!==origin[i/3])sides.clear();
+      for(let j=0;j<3;j++){
+        const a=f[i+j]!,b=f[i+(j+1)%3]!,c=f[i+(j+2)%3]!,pair=sides.get(b*n+a);
+        if(pair===undefined){sides.set(a*n+b,i+j);continue;}
+        const h=pair-pair%3;
+        // Turned in this pass already.
+        if(f[pair]!==b||f[h+(pair%3+1)%3]!==a)continue;
+        const d=f[h+(pair%3+2)%3]!,sign=Math.sign(twice(a,b,c)),now=Math.min(height(a,b,c)*sign,height(b,a,d)*sign);
+        if(!sign||now>=1||Math.min(height(c,a,d)*sign,height(c,d,b)*sign)<=now*1.05+1e-4)continue;
+        f[i]=c;f[i+1]=a;f[i+2]=d;f[h]=c;f[h+1]=d;f[h+2]=b;turned++;break;
+      }
+    }
+    if(!turned)break;
+  }
 }

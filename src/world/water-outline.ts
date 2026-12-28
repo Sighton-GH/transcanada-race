@@ -8,7 +8,9 @@ export function insideWater(e:Float64Array,x:number,z:number){
     x<e[j]+(z-e[j+1])*(e[j+2]-e[j])/(e[j+3]-e[j+1]))odd=!odd;
   return odd;
 }
-type Hit=(x:number,z:number)=>boolean;
+type Hit=((x:number,z:number)=>boolean)&{river?:boolean};
+/** A mapped sheet of water this long is a river or a lake, never a pond on a terrace beside one. */
+const RIVER_M=250;
 const CELL=32,key=(i:number,j:number)=>i*1048576+j;
 /** The mapped water as it is drawn on the map: lakes and rivers by their banks, brooks by their middle and width. */
 export function outline(use:LandUse){
@@ -44,12 +46,13 @@ export function outline(use:LandUse){
       }
       add(a.x0,a.z0,a.x1,a.z1,j=>{
         const row=rows.get(j);if(!row)return;
-        const own=Float64Array.from(row);
-        return (x,z)=>insideWater(own,x,z);
+        const own=Float64Array.from(row),hit:Hit=(x,z)=>insideWater(own,x,z);
+        hit.river=Math.max(a.x1-a.x0,a.z1-a.z0)>=RIVER_M;
+        return hit;
       });
     }
     for(const {x,z,half:r} of cell.brooks)for(let j=1;j<x.length;j++){
-      const u=x[j-1],v=z[j-1],dx=x[j]-u,dz=z[j]-v,d=dx*dx+dz*dz||1,own=(a:number,b:number)=>{
+      const u=x[j-1],v=z[j-1],dx=x[j]-u,dz=z[j]-v,d=dx*dx+dz*dz||1,own:Hit=(a,b)=>{
         const t=Math.max(0,Math.min(1,((a-u)*dx+(b-v)*dz)/d));
         return (a-u-t*dx)**2+(b-v-t*dz)**2<=r*r;
       };
@@ -62,6 +65,7 @@ export function outline(use:LandUse){
     if(list)for(const fn of list)if(fn(x,z))return true;
     return false;
   };
+  const river=(x:number,z:number)=>!!grid.get(key(Math.floor(x/CELL),Math.floor(z/CELL)))?.some(fn=>fn.river&&fn(x,z));
   /** Whether a bank, or a brook, runs within r of a point. */
   const bank=(x:number,z:number,r:number)=>{
     for(let i=Math.floor((x-r)/CELL);i<=(x+r)/CELL;i++)for(let j=Math.floor((z-r)/CELL);j<=(z+r)/CELL;j++){
@@ -87,35 +91,54 @@ export function outline(use:LandUse){
           if(hit(x,z))yield [x,z] as const;
     }
   }
-  return {hit,nearby,bank,samples};
+  return {hit,river,nearby,bank,samples};
 }
-export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string){
-  if(mode==="c")return refine(tile,7,(x,z,len,_grade,ax,az,bx,bz)=>{
-    // Only an edge that a bank or a brook can cross needs a point of its own. Open water is flat, and so is the ground away from it.
-    if(len<=.6||!map.bank(x,z,len*.5))return 0;
-    if(len<12){
-      // The point goes where the bank is. Both tiles at a joint ask from the same end.
+/** Corners that banks may add to the ground of one piece of road, and triangles it may have with them. */
+const BANK_CORNERS=16000,GROUND_FACES=58000;
+export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string,
+  /** Whether a point lies where two road pieces meet. Both must cut the ground there alike, however long their own shores are. */
+  joint:(x:number,z:number)=>boolean=()=>false){
+  if(mode!=='c')return bankPass(tile,map,distance,mode);
+  // A long shore gets a coarser bank instead of more corners.
+  const room=Math.max(4000,Math.min(BANK_CORNERS,(GROUND_FACES-tile.mesh.indices.length/3)/2));
+  for(const coarse of [1,1.2,1.45,1.8,2.4,3.2]){
+    const made=shoreCut(tile,map,distance,joint,coarse,room);
+    if(made!==undefined)return made;
+  }
+  return shoreCut(tile,map,distance,joint,4.5,room,false);
+}
+/** Cuts the ground at the banks. Only an edge that a bank or a brook can cross needs a corner of its own: open water is flat, and
+ * dry ground has its shape already. */
+function shoreCut(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,joint:(x:number,z:number)=>boolean,
+  wanted:number,room:number,whole=true){
+  return refine(tile,7,(x,z,len,_grade,ax,az,bx,bz)=>{
+    if(len<=1.5||!map.bank(x,z,len*.5))return 0;
+    const away=distance(x,z),coarse=wanted>1&&joint(x,z)?1:wanted;
+    // From the road nobody sees two metres of bank at the foot of the valley.
+    if(len<(away>180?6:away>60?3:1.5)*coarse)return 0;
+    if(len<12*coarse){
+      // The corner goes where the bank is. Both road pieces at a joint ask from the same end.
       const turned=ax>bx||ax===bx&&az>bz;
       if(turned)[ax,az,bx,bz]=[bx,bz,ax,az];
       const start=map.hit(ax,az);
       if(start!==map.hit(bx,bz)){
         let l=0,h=1;
         for(let i=0;i<9;i++){const t=(l+h)/2;if(map.hit(ax+(bx-ax)*t,az+(bz-az)*t)===start)l=t;else h=t;}
-        // A bank that already has a point is not cut out again and again.
+        // A bank that already has a corner is not cut out again and again.
         const t=start?l:h,side=Math.min(t,1-t);
-        if(side>.08&&side*len>.4)return turned?1-t:t;
+        if(side>.08&&side*len>.4*coarse)return turned?1-t:t;
       }
       else if(map.hit(x,z)!==start)return .5;
     }
-    if(len<=3.5)return 0;
-    if(len>12)return .5;
-    const away=distance(x,z);
-    return len>(away>180?12:away>60?6:3.5)?.5:0;
-  });
-  return refine(tile,7,(x,z,len,grade,ax,az,bx,bz)=>{
+    return len>(away>180?12:away>60?7:4)*coarse?.5:0;
+  },room,false,whole);
+}
+function bankPass(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string){
+  return refine(tile,7,(x,z,len,_grade,ax,az,bx,bz)=>{
     if(!map.nearby(x,z,len*.5+2))return 0;
-    if((mode==="b"||mode==="f"||mode==="g"||mode==="h"||mode==="i"||mode==="j")&&len>1.25&&map.nearby(x,z,2)&&(!map.hit(x-10,z)||!map.hit(x+10,z)||!map.hit(x,z-10)||!map.hit(x,z+10)))return .5;
-    if((mode==="c"||mode==="f"||mode==="g"||mode==="h"||mode==="i"||mode==="j")&&len>.6&&len<12){
+    const cut=mode==="f"||mode==="g"||mode==="h"||mode==="i"||mode==="j";
+    if((mode==="b"||cut)&&len>1.25&&map.nearby(x,z,2)&&(!map.hit(x-10,z)||!map.hit(x+10,z)||!map.hit(x,z-10)||!map.hit(x,z+10)))return .5;
+    if(cut&&len>.6&&len<12){
       const start=map.hit(ax,az);
       if(start!==map.hit(bx,bz)){
         let l=0,h=1;
@@ -124,9 +147,7 @@ export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:num
       }
       if(map.hit(x,z)!==start)return .5;
     }
-    const away=distance(x,z);
-    if(len>(away>180?10:3))return .5;
-    return 0;
+    return len>(distance(x,z)>180?10:3)?.5:0;
   });
 }
 
