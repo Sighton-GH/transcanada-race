@@ -2,11 +2,12 @@ export interface Profile {
   u:number[]; y:number[]; target:number[]; fixed:boolean[];
   ramp:boolean; low:number[]; high:number[];
 }
-export function solveNetwork(network:Profile[],mode:string){
+export interface Contact {road:number;row:number;host:number;start:number;t:number;offset:number}
+export function solveNetwork(network:Profile[],mode:string,contacts:Contact[]=[]){
   const work=network.map(p=>{
     const {u,y,fixed}=p,n=y.length;
     const bad:number[]=[];
-    const curvature=p.ramp?.005:.0075;
+    const curvature=p.ramp?.0032:.00395;
     for(let i=1;i<n;i++){
       const d=Math.max(.01,u[i]-u[i-1]),g=(y[i]-y[i-1])/d;
       if(Math.abs(g)>.12||i>1&&Math.abs(g-(y[i-1]-y[i-2])/Math.max(.01,u[i-1]-u[i-2]))>curvature*(u[i]-u[i-2])/2)bad.push(u[i]);
@@ -14,9 +15,24 @@ export function solveNetwork(network:Profile[],mode:string){
     const free=fixed.map((pin,i)=>!pin&&(mode!=='c'||bad.some(s=>Math.abs(s-u[i])<125)));
     return {p,free,curvature,delta:new Float64Array(n),base:y.slice()};
   });
-  // All highway and shared intersection samples are Dirichlet conditions.
-  // With these eliminated, each link is one independent diagonal block.
-  for(let pass=0;pass<160;pass++)for(const {p,curvature,free,delta,base} of work){
+  // A crossing row touches an interpolated point on another road.
+  // The fixed lateral crossfalls are folded into the contact offset.
+  const project=(q:Contact)=>{
+    const a=work[q.road],b=work[q.host],i=q.row,j=q.start;
+    const w=1-q.t,z=q.t;
+    const gap=a.p.y[i]-w*b.p.y[j]-z*b.p.y[j+1]-q.offset;
+    const norm=Number(a.free[i])+w*w*Number(b.free[j])+z*z*Number(b.free[j+1]);
+    if(norm<1e-9)return;
+    const step=gap/norm;
+    const shift=(link:typeof a,k:number,d:number)=>{
+      const {p,free}=link;
+      if(free[k])p.y[k]=Math.max(p.low[k],Math.min(p.high[k],p.y[k]+d));
+    };
+    shift(a,i,-step);shift(b,j,step*w);shift(b,j+1,step*z);
+  };
+  const passes=mode==='d'?300:160;
+  for(let pass=0;pass<passes;pass++){
+  for(const {p,curvature,free,delta,base} of work){
     const {u,y,target,low,high}=p,n=y.length;
     const move=(i:number,d:number)=>{
       if(free[i])y[i]=Math.max(low[i],Math.min(high[i],y[i]+d));
@@ -45,5 +61,7 @@ export function solveNetwork(network:Profile[],mode:string){
         move(i-1,f*a);move(i,f*c);move(i+1,f*b);
       }
     }
+  }
+    for(let k=0;k<contacts.length;k++)project(contacts[pass%2?k:contacts.length-1-k]);
   }
 }

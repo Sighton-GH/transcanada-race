@@ -1,6 +1,6 @@
 import {bridgeHollows} from './link-support';
 import {pack7} from '../trials/pack-7';
-import {solveNetwork} from './network-profile';
+import {solveNetwork,type Contact} from './network-profile';
 import {blockedBay,clearReturns,widenSpans} from "./bridge-return";
 import {trials} from "../trials/pack-3";
 import {bendProfile,fitProfile,rideCost} from "./link-profile";
@@ -1158,20 +1158,54 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
   }
   if(pack7.ride!=='now'){
     const roads=links.filter(p=>p.spec.kind==='road'||p.spec.kind==='ramp');
-    const network=roads.map(plan=>{
+    const contacts:Contact[]=[];
+    const moving=pack7.ride==='a'||pack7.ride==='d';
+    const roadIds=new Map(roads.map((p,i)=>[p,i]));
+    const network=roads.map((plan,road)=>{
       const {rows,spec}=plan;
       const heights=rows.map(r=>[r.left,0,r.right].flatMap(o=>index.at(r.x+o*r.nx,r.z+o*r.nz,1,plan).map(h=>h.y)));
+      const coupled=new Set<number>();
+      if(moving)rows.forEach((r,row)=>{
+        for(const hit of index.at(r.x,r.z,0,plan)){
+          const host=roadIds.get(hit.plan);
+          if(host===undefined||Math.abs(r.y-hit.y)>.35||r.bridge||hit.row.bridge)continue;
+          const start=hit.plan.rows.indexOf(hit.row),a=hit.row,b=hit.plan.rows[start+1];
+          if(start<0||!b)continue;
+          const da=(r.x-a.x)*-a.nz+(r.z-a.z)*a.nx,db=(r.x-b.x)*-b.nz+(r.z-b.z)*b.nx;
+          const t=Math.min(1,Math.max(0,da/Math.max(1e-6,da-db)));
+          contacts.push({road,row,host,start,t,offset:hit.y-a.y-(b.y-a.y)*t});
+          coupled.add(row);
+        }
+      });
       const rules=[...(limits.get(plan)??[]),...crossingRules(rows,heights)];
       const bounds=rows.map(r=>rules.filter(t=>r.u>=t.from-.1&&r.u<=t.to+.1));
       return {ramp:spec.kind==='ramp',u:rows.map(r=>r.u),y:rows.map(r=>r.y),
         fixed:rows.map((r,i)=>!!(r.bridge||r.beside||r.hideAll||i===0||i===rows.length-1||
-          heights[i].some(h=>Math.abs(h-r.y)<3)||onHighway(route,r))),
+          !coupled.has(i)&&heights[i].some(h=>Math.abs(h-r.y)<3)||onHighway(route,r))),
         low:rows.map((r,i)=>Math.min(r.y,Math.max(...bounds[i].map(t=>t.min??-Infinity)))),
         high:rows.map((r,i)=>Math.max(r.y,Math.min(...bounds[i].map(t=>t.max??Infinity)))),
         target:rows.map((r,i)=>(byId.get(spec.id)?.path[i]?.ground??r.y-.25)+.25)};
     });
-    solveNetwork(network,pack7.ride);
+    solveNetwork(network,pack7.ride,contacts);
+    // Infeasible fixed pins must not tear a shared surface. Reject the
+    // connected component, never the road or an unrelated interchange.
+    const rejected=new Set<number>();
+    for(const q of contacts){
+      const a=network[q.road],b=network[q.host];
+      const error=a.y[q.row]-b.y[q.start]*(1-q.t)-b.y[q.start+1]*q.t-q.offset;
+      if(Math.abs(error)>.025){rejected.add(q.host);rejected.add(q.road);}
+    }
+    network.forEach((p,i)=>{
+      const rows=roads[i].rows;
+      const cost=rideCost(rows.map((r,k)=>({u:r.u,y:p.y[k]})),p.target);
+      if(!Number.isFinite(cost)||cost>rideCost(rows,p.target)+.01)rejected.add(i);
+    });
+    for(let size=-1;size!==rejected.size;){
+      size=rejected.size;
+      for(const q of contacts)if(rejected.has(q.host)||rejected.has(q.road)){rejected.add(q.host);rejected.add(q.road);}
+    }
     roads.forEach((p,k)=>{
+      if(rejected.has(k))return;
       p.grade=0;
       p.rows.forEach((r,i)=>{
         r.y=network[k].y[i];

@@ -56,3 +56,7 @@ Land d clips within the shared 820 m corridor. Up to 2000 split faces, .25 MB. O
 
 14 Land follow-up a/d. Offline grid step, bend compensation, 8 m common transect. Check transitions at 36 and 820 m, missing data, loops and channel cuts.  
 NOTES.md,src/world/corridor-ground.ts,src/world/join-clip.ts,tests/pack7-land.test.ts
+Ride d uses shared constraints and nearest active pair projection. No new geometry.
+
+15 Ride a/d now co-solve junction contacts across roads. Reject worse components, never delete their links. Check infeasible fixed contacts and stacked approaches.  
+NOTES.md,src/trials/pack-7.ts,src/world/network-profile.ts,src/world/road-links.ts,tests/pack7-ride.test.ts
