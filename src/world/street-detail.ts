@@ -2,7 +2,7 @@ import {walk} from './line-plan';
 import {STREETS} from './land-classes';
 import type {ThingsInput,ThingBuilder,Rgb} from './land-things';
 import {linkPlans} from './road-links';
-import {LAND_STEP_M} from './land-map';
+import {LAND_STEP_M,landHash} from './land-map';
 import {LAND,THINGS} from './land-classes';
 const white:Rgb=[220,218,197],steel:Rgb=[79,84,85],red:Rgb=[181,42,31];
 export function curbHeight(distance:number){return .015+.115*Math.min(1,Math.max(0,(distance-1)/1.6));}
@@ -58,32 +58,72 @@ export function pedestrianDetails(input:ThingsInput,out:ThingBuilder,walks:Float
     }
   }
 }
-/** Fill drive aprons only when a short unobstructed path actually reaches a street. */
-export function aprons(input:ThingsInput,out:ThingBuilder){
+/** A hydrant every 130 m or so, and on main streets a bin or a bus stop now and then: where the map gives none near by. */
+export function sidewalkFurniture(input:ThingsInput,out:ThingBuilder,at:readonly [number,number,number],step:number,angle:number,main:boolean,walks:Float32Array,crossings:number[]){
+  const bus=main&&step%99===17,bin=main&&step%25===9,hydrant=step%33===3;
+  if(!bus&&!bin&&!hydrant)return;
+  const [x,y,z]=at;
+  if(mappedAmenity(input,x+input.anchor.x,z+input.anchor.z,40)||crossDistance(walks,crossings,x,z)<4)return;
+  const h=bus?2.6:bin?1:.74,tint:Rgb=bus?[33,83,128]:bin?[58,81,72]:[192,62,31];
+  out.begin(x,z,true,true);
+  const finish=out.post(undefined,true);
+  out.solid(x,y,z,0,bin?.31:.16,h);
+  if(bus){
+    out.line({x,y:y-.3,z},{x,y:y+h,z},.035,steel);
+    out.box(x,y+h-.6,z,.46,.05,.56,angle,tint,tint,0,0,0,0);
+  }else if(bin)out.drum(x,y,z,.3,h,tint,steel,0,10,-.2);
+  else{
+    out.drum(x,y,z,.13,h-.12,tint,tint,.12,8,-.2);
+    out.box(x,y+.36,z,.42,.12,.13,angle,tint,tint,0,0,0,0);
+  }
+  finish();
+}
+/** A house's way to its street: from the middle of its front wall, `length` metres along (dx, dz). */
+export interface Driveway {x:number;z:number;dx:number;dz:number;length:number}
+const DRIVE_HALF_M=1.45,DRIVE_MOST_M=24,HOMES:ReadonlySet<string>=new Set(['house','townhouse','mobile','garage']);
+/** The houses whose front looks onto a street near by, with nothing in between. */
+export function driveways(input:Pick<ThingsInput,'use'|'beyondVerge'|'buildings'>):Driveway[]{
+  const {use}=input,out:Driveway[]=[];
   for(const b of input.buildings??[]){
-    const f=b.facing;if(!f)continue;
+    const f=b.facing;
+    if(!f||!HOMES.has(b.kind??'house'))continue;
     let best=-Infinity,x=0,z=0;
     for(let i=0;i<b.ring.length;i++){
-      const p=b.ring[i],q=b.ring[(i+1)%b.ring.length],a=(p.x+q.x)/2,c=(p.z+q.z)/2;
+      const p=b.ring[i]!,q=b.ring[(i+1)%b.ring.length]!,a=(p.x+q.x)/2,c=(p.z+q.z)/2;
       if(a*f.x+c*f.z>best){best=a*f.x+c*f.z;x=a;z=c;}
     }
-    const rows:[number,number,number][][]=[];
-    for(let k=0;k<=24;k++){
+    for(let k=1;k<=DRIVE_MOST_M;k++){
       const X=x+f.x*k,Z=z+f.z*k;
-      if(input.use.waterWithin(X,Z,1)||input.beyondVerge(X,Z)<2)break;
-      const row:[number,number,number][]=[];
-      for(const d of [-1.45,1.45]){
-        const a=X-f.z*d-input.anchor.x,c=Z+f.x*d-input.anchor.z,h=input.sampler.sampleHeight(a,c);
+      if(use.waterWithin(X,Z,1)||input.beyondVerge(X,Z)<2)break;
+      if(use.at(X,Z)===LAND.street){if(k>2)out.push({x,z,dx:f.x,dz:f.z,length:k});break;}
+    }
+  }
+  return out;
+}
+/** Whether a point lies on one of them, for whatever grows. */
+export function onDriveway(drives:readonly Driveway[]):(x:number,z:number)=>boolean{
+  const cells=new Set<number>(),key=(x:number,z:number)=>Math.floor(x)*4194304+Math.floor(z);
+  for(const d of drives)for(let k=-.5;k<=d.length;k+=.5)for(let q=-DRIVE_HALF_M-.5;q<=DRIVE_HALF_M+.5;q+=.5)cells.add(key(d.x+d.dx*k-d.dz*q,d.z+d.dz*k+d.dx*q));
+  return (x,z)=>cells.has(key(x,z));
+}
+/** Lays them, concrete or asphalt, where the ground runs evenly from the door to the street. */
+export function aprons(input:ThingsInput,out:ThingBuilder){
+  for(const d of driveways(input)){
+    const rows:[number,number,number][][]=[];
+    const n=Math.ceil(d.length/2);
+    for(let i=0;i<=n;i++){
+      const k=d.length*i/n,row:[number,number,number][]=[];
+      for(const side of [-DRIVE_HALF_M,DRIVE_HALF_M]){
+        const a=d.x+d.dx*k-d.dz*side-input.anchor.x,c=d.z+d.dz*k+d.dx*side-input.anchor.z,h=input.sampler.sampleHeight(a,c);
         if(h!==undefined)row.push([a,h+.033,c]);
       }
-      if(row.length<2||k&&Math.abs(row[0][1]-rows[k-1][0][1])>.22)break;
+      if(row.length<2||i&&Math.abs(row[0]![1]-rows[i-1]![0]![1])>.4)break;
       rows.push(row);
-      if(input.use.at(X,Z)===LAND.street){
-        out.begin(row[0][0],row[0][2],true);
-        for(let n=1;n<rows.length;n++)out.face([rows[n-1][0],rows[n-1][1],rows[n][1],rows[n][0]],[126,123,116]);
-        break;
-      }
     }
+    if(rows.length<=n)continue;
+    out.begin(rows[0]![0]![0],rows[0]![0]![2],true);
+    const colour:Rgb=landHash(Math.round(d.x),Math.round(d.z),71)<.55?[126,123,116]:[70,70,71];
+    for(let n=1;n<rows.length;n++)out.face([rows[n-1]![0]!,rows[n-1]![1]!,rows[n]![1]!,rows[n]![0]!],colour);
   }
 }
 

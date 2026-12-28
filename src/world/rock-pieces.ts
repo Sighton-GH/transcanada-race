@@ -1,14 +1,17 @@
-import {allocation,budget,segmentBudget} from './ground-budget';
-import {pack4,groundTier} from '../trials/pack-4';
+import {allocation,GROUND_BUDGET,segmentBudget} from './ground-budget';
+import {groundTier} from '../trials/pack-4';
 import type {Bed} from './refine-ground';
 import {SurfaceSampler} from './surface-sampler';
 import type {WorldRoute} from './route';
 import type {LandUse} from './land-use';
 import {LAND} from './land-classes';
+import {landHash} from './land-map';
 
 // Local axes follow the contour, up and outward. The broad bottom ring
-// extends into the bank. All pieces use the same eight-corner index buffer.
-export const ledgeFaces=[0,1,2,0,2,3,4,6,5,4,7,6,0,4,5,0,5,1,1,5,6,1,6,2,2,6,7,2,7,3,3,7,4,3,4,0];
+// extends into the bank and has no underside. Every side has corners of its own: rock breaks along edges.
+export const ledgeFaces=[[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]] as const;
+/** A block takes this many triangles. */
+const BLOCK=ledgeFaces.length*2;
 export const ledgeShapes=[
  [-1,-1,-1,1,-1,-1,.83,-1,.86,-.92,-1,1,-.92,.65,-.9,.78,.88,-1,.72,.68,.77,-.82,.57,.86],
  [-1,-1,-1,.94,-1,-1,1,-1,.78,-.76,-1,.92,-.7,.93,-1,.9,.98,-.94,.66,.55,.47,-.83,.4,.57],
@@ -17,22 +20,26 @@ export const ledgeShapes=[
 export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:number,triangles:number,free:(x:number,z:number)=>boolean,spend:(s:number,cost:number)=>boolean=()=>true){
   const {anchor,mesh}=tile,bed=new SurfaceSampler([mesh],12),p=Array.from(mesh.positions),f=Array.from(mesh.indices),uv=Array.from(tile.uvs??[]);
   let left=triangles;
-  for(let s=Math.ceil((from+2)/5)*5;s<to-2&&left>=12;s+=5){
+  for(let s=Math.ceil((from+2)/5)*5;s<to-2&&left>=BLOCK;s+=5){
     const road=route.sample(s),tx=Math.sin(road.heading),tz=Math.cos(road.heading);
     if(road.structure==='bridge'||road.structure==='tunnel')continue;
     for(const side of [-1,1]){
-      if(left<12)break;
+      if(left<BLOCK)break;
       const nx=tz*side,nz=-tx*side;
-      for(let d=road.width/2+6;d<road.width/2+56;d+=4){
+      // Bare rock is full of blocks, woods and meadows show one now and then, and never two in a row at one height.
+      const luck=landHash(Math.round(s/5),side,61);
+      for(let d=road.width/2+6+14*landHash(Math.round(s/5),side,62);d<road.width/2+56;d+=4){
         const X=road.x+nx*d,Z=road.z+nz*d,x=X-anchor.x,z=Z-anchor.z;
         const hit=bed.sample(x,z);
         if(!hit||hit.height+anchor.y<road.y+2||Math.abs(hit.normal.y)>.865||use.waterWithin(X,Z,4))continue;
         if(!free(X,Z)||!free(X-nx*2,Z-nz*2)||!free(X+tx*2,Z+tz*2)||!free(X-tx*2,Z-tz*2))continue;
-        const rock=use.at(X,Z)===LAND.rock,high=use.region(X,Z)==='rockies';
-        const shape=ledgeShapes[rock?0:high?1:2],scale=rock?1.55:1.08,base=p.length/3;
+        const kind=use.at(X,Z),rock=kind===LAND.rock||kind===LAND.bare;
+        if(luck>(rock?.7:.07))continue;
+        const high=use.region(X,Z)==='rockies';
+        const shape=ledgeShapes[rock?0:high?1:2],scale=(rock?1.55:1.08)*(.65+.7*landHash(Math.round(s/5),side,63)),long=1.3+1.5*landHash(Math.round(s/5),side,64);
         const foot:number[]=[];
         for(let j=0;j<12;j+=3){
-          const a=shape[j]*1.9,b=shape[j+2]*scale;
+          const a=shape[j]*long,b=shape[j+2]*scale;
           const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
           const h=bed.sampleHeight(u,v);
           if(h===undefined||!free(u+anchor.x,v+anchor.z)||Math.abs(h-hit.height)>4)break;
@@ -42,25 +49,29 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
         // No overhanging crown inside a clearance mask or mapped channel.
         let clear=true;
         for(let j=12;j<shape.length;j+=3){
-          const a=shape[j]*1.9,b=shape[j+2]*scale;
+          const a=shape[j]*long,b=shape[j+2]*scale;
           const u=X+tx*a-nx*b,v=Z+tz*a-nz*b;
           if(!free(u,v)||use.waterWithin(u,v,1)||foot[(j-12)/3]>=hit.height+shape[j+1]*scale-.15){
             clear=false;break;
           }
         }
-        if(!clear||!spend(s,ledgeFaces.length/3))continue;
-        for(let j=0;j<shape.length;j+=3){
-          const a=shape[j]*1.9,b=shape[j+2]*scale;
-          const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
-          p.push(u,j<12?foot[j/3]:hit.height+shape[j+1]*scale,v);
-          uv.push(u/600,v/600);
+        if(!clear||!spend(s,BLOCK))continue;
+        for(const quad of ledgeFaces){
+          const base=p.length/3;
+          for(const corner of quad){
+            const j=corner*3,a=shape[j]*long,b=shape[j+2]*scale;
+            const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
+            p.push(u,corner<4?foot[corner]:hit.height+shape[j+1]*scale,v);
+            uv.push(u/600,v/600);
+          }
+          for(const [m,n] of [[1,2],[2,3]])f.push(base,base+(side>0?m:n),base+(side>0?n:m));
         }
-        for(let j=0;j<ledgeFaces.length;j+=3)f.push(base+ledgeFaces[j],base+ledgeFaces[j+(side>0?1:2)],base+ledgeFaces[j+(side>0?2:1)]);
-        left-=12;break;
+        left-=BLOCK;break;
       }
     }
   }
   if(left===triangles)return;
+  mesh.blocks=[mesh.positions.length/3,p.length/3];
   mesh.positions=Float32Array.from(p);mesh.indices=Uint32Array.from(f);
   if(tile.uvs)tile.uvs=uv;
 }
@@ -70,9 +81,10 @@ import type {ThingBuilder,ThingsInput} from './land-things';
  * where the crest turns away from the road. */
 export function exposedRoots(input:ThingsInput,out:ThingBuilder){
   const {bounds,anchor,use,sampler,route,interval}=input;
-  if(!route||!interval||pack4.ground==='now')return;
-  const tier=groundTier(),rates=budget[pack4.ground as keyof typeof budget];
-  const spend=segmentBudget(interval[0],interval[1],allocation(rates[tier<0?2:tier]).roots);
+  if(!route||!interval)return;
+  const {roots}=allocation(GROUND_BUDGET[groundTier()]!);
+  if(!roots)return;
+  const spend=segmentBudget(interval[0],interval[1],roots);
   for(let i=Math.ceil(bounds.x0/7);i*7<bounds.x1;i++)for(let j=Math.ceil(bounds.z0/7);j*7<bounds.z1;j++){
     const x=i*7,z=j*7,d=input.beyondVerge(x,z);
     if(d>55||d<6||input.taken(x,z)||use.waterWithin(x,z,2))continue;

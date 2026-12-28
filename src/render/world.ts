@@ -95,6 +95,8 @@ export interface SurfaceMesh {lotSlope?:{grade:number;x:number;z:number};mappedW
  solid?:Uint32Array;
  /** Terrain tiles of a joined race route: ground cover by material, grouped by the installer in the section's own frame. */
  groundCover?:Readonly<Record<string,readonly number[]>>;
+ /** Terrain: the vertices, from and to, of the blocks of rock that stand on it (src/world/rock-pieces.ts). They are no second sheet of ground. */
+ blocks?:readonly [number,number];
  /** Roadside buildings (kind 'building'): what is drawn for these solid walls (src/world/building-shapes.ts), relative to the same anchor. */
  facades?:readonly FacadeMesh[];
  /** Terrain tiles of a joined race route: where this ground lies on the ground map (src/world/land-map.ts). */
@@ -317,8 +319,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  /** The small parts of buildings: near only, and left out on Minimum. */
  const facadeDetails=new Set<Mesh>();let detailRangeM=0;
  const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0){
-  const range=mesh.name.includes('-near-')?Math.min(155,detailRangeM*.3):detailRangeM;
-  mesh.addLODLevel(range,null);mesh.metadata={...mesh.metadata,facadeRange:range};
+  mesh.addLODLevel(detailRangeM,null);mesh.metadata={...mesh.metadata,facadeRange:detailRangeM};
  }};
  trees.push(...forest.meshes);
  const signAtlas=new SignAtlas(scene);
@@ -445,11 +446,6 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     const mesh=facadeMesh(scene,`streamed-building${part.detail?'-detail':''}-${id}-${part.key}`,part);mesh.parent=root;
     if(anchor)damageFacade(mesh,part,anchor);
     reclaim.push(()=>{facadeDetails.delete(mesh);ranges.delete(mesh);unbindScannedMesh(mesh);mesh.dispose(false,false);});
-    if(part.flat){
-     const flat=facadeMesh(scene,mesh.name+'-flat',part.flat);
-     flat.parent=root;bindScannedMesh(flat,buildings);mesh.addLODLevel(165,flat);
-     reclaim.push(()=>{unbindScannedMesh(flat);flat.dispose(false,false);});
-    }
     bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}else ranges.add(mesh,'building');
     installed.push(mesh)
     if(staged){staged.push(mesh);mesh.setEnabled(false);yield;first=scene.meshes.length}

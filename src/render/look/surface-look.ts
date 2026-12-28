@@ -126,7 +126,7 @@ export const ROAD_LOOK=`
  * `lookNature`: straw, forest floor, leaves lying, closed forest. `lookRock`: its colour. `lookUp`: up, and nothing.
  * The mapped land (land-ground.ts) lays its colour over this. Two numbers keep it from lying there like felt: `lkGrain`, how much
  * lighter or darker than its mean the growth is here, and `lkWild`, how much of a wild slope is its own soil, stones and dead grass
- * instead of the map's green.
+ * instead of the map's green. `lkRocky` comes from there too: 1 where the map has bare ground or rock.
  */
 export const LAND_LOOK=`
 {
@@ -160,7 +160,7 @@ export const LAND_LOOK=`
  lkGrain=clamp(dot(lkAlbedo,vec3(.3,.59,.11))/max(.004,dot(tone,vec3(.3,.59,.11))),.35,2.2);
  float canopy=lookNature.w*smoothstep(260.,620.,away);vec3 crowns=vec3(.03,.045,.019)*(.45+1.1*small.y*(.5+lump.x));lkAlbedo=mix(lkAlbedo,crowns,canopy);
  // Rock and scree by slope, ragged at the edge. Where it is wet enough for forest, soil and trees hold on to steeper ground.
- float lean=1.-abs(dot(n,lookUp.xyz))-lookNature.w*.075-lookNature.y*.03;float steep=lean+(lump.y-.5)*.15+(small.x-.5)*.12+(tuft.y-.5)*.07+(wide.x-.5)*.06;
+ float tip=1.-abs(dot(n,lookUp.xyz));float lean=tip-(lookNature.w*.075+lookNature.y*.03)*(1.-lkRocky)+lkRocky*.17*smoothstep(.015,.09,tip);float steep=lean+(lump.y-.5)*.15+(small.x-.5)*.12+(tuft.y-.5)*.07+(wide.x-.5)*.06;
  vec3 world=vec3(place.x,-slAt.y,place.y);
  // Offset the fine scan with the slower terrain fields, keeping the gradients continuous.
  vec3 wall=(world+(lump.xyz-vec3(.5))*2.4)/8.;vec3 wallX=dFdx(wall);vec3 wallY=dFdy(wall);
@@ -200,7 +200,7 @@ export const LAND_LOOK=`
  float sloped=smoothstep(.012,.07,1.-abs(dot(n,lookUp.xyz)));vec2 across2=fwidth(place);float grain2=max(across2.x,across2.y);lkTilt=vec2(0.);
  if(sloped>.01){vec3 broad=lkSwell(place,64.);vec2 bent=place+vec2(broad.x*31.,-broad.x*23.);lkTilt=broad.yz*5.*(1.-smoothstep(8.,22.,grain2))+lkSwell(bent,16.).yz*1.9*(1.-smoothstep(1.6,5.,grain2))+lkSwell(bent.yx,8.).zy*.6*(1.-smoothstep(.7,2.4,grain2));lkTilt=lkTilt*sloped;}
  // Centimetres of thatch and root relief, fading before the clumps become subpixel.
- lkHeight=(.035*clump+.012*lkGrain)*(1.-bare)*(1.-smoothstep(5.,28.,away))+(face.x*.5+mass*1.6)*smoothstep(.14,.34,lean)*.55*(1.-smoothstep(10.,60.,away));
+ lkHeight=(.035*clump+.012*lkGrain)*(1.-bare)*(1.-smoothstep(5.,28.,away))+(face.x*.16*(1.-smoothstep(6.,30.,away))+mass*1.6)*smoothstep(.14,.34,lean)*.55*(1.-smoothstep(10.,60.,away));
  // Thin soil shows in patches that run up and down with the hummocks, more of it the steeper the ground.
  float thin=smoothstep(.5,.78,small.z*.3+lump.y*.34+tuft.x*.2+wide.w*.2)*(.25+.75*smoothstep(.03,.16,lean));lkWild=clamp(max(max(bare,loose*.75),max(thin*.7,gaps*.75)),0.,1.);
  lkAlbedo=mix(lkAlbedo,mix(vec3(.15,.118,.08),vec3(.2,.165,.1),small.y)*(.45+.75*lkGrain),thin*.45*(1.-canopy)*(1.-bare)*(1.-loose));
@@ -286,9 +286,12 @@ ${BORE_LOOK}
 }
 `;
 export const CONCRETE_LOOK=concrete('dot(slAt.xz+slPlace.xy,vec2(.7071,.7071))',''),BARRIER_LOOK=concrete('slPavementToken.y',JOINTS);
-/** Lets light catch the ledges of the rock: the normal follows `lkHeight` (metres) across the screen. */
+/**
+ * Lets light catch the ledges of the rock: the normal follows `lkHeight` (metres) across the screen, up to 35 degrees.
+ * A crack is narrower than a pixel from the road, and without that limit it turned pixels black one by one.
+ */
 export const RELIEF=`
-{vec3 px=dFdx(slAt);vec3 py=dFdy(slAt);vec3 r1=cross(py,normalW);vec3 r2=cross(normalW,px);float area=dot(px,r1);vec3 lean=(r1*dFdx(lkHeight)+r2*dFdy(lkHeight))*sign(area);normalW=normalize(normalW*max(abs(area),1e-9)-lean);vec3 tilt=vec3(lkTilt.x,0.,lkTilt.y);normalW=normalize(normalW-tilt+normalW*dot(tilt,normalW));}
+{vec3 px=dFdx(slAt);vec3 py=dFdy(slAt);vec3 r1=cross(py,normalW);vec3 r2=cross(normalW,px);float area=dot(px,r1);vec3 lean=(r1*dFdx(lkHeight)+r2*dFdy(lkHeight))*sign(area);lean=lean*min(1.,.7*abs(area)/max(length(lean),1e-9));normalW=normalize(normalW*max(abs(area),1e-9)-lean);vec3 tilt=vec3(lkTilt.x,0.,lkTilt.y);normalW=normalize(normalW-tilt+normalW*dot(tilt,normalW));}
 `;
 const LOOKS:Readonly<Record<SurfaceKind,string>>={road:ROAD_LOOK,land:LAND_LOOK,stone:STONE_LOOK,concrete:CONCRETE_LOOK,barrier:BARRIER_LOOK};
 /**
@@ -422,7 +425,7 @@ class SurfacePlugin extends MaterialPluginBase {
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
   const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
   const samplers=pictures(kind,pbr).map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
-  const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
+  const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkRocky:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   // Also used in isolated material previews with no SnowCover plugin.
   const plough=kind==='road'&&this._material.pluginManager?.getPlugin('SnowCover-road')
    ?write(PLOUGHED.replace('coveredToken',pbr?'surfaceAlbedo':'(baseColor.xyz*baseColor.xyz)').replace('storeToken',pbr?'surfaceAlbedo=lkAlbedo;':'baseColor=vec4(sqrt(max(lkAlbedo,vec3(0.))),baseColor.a);')):'';

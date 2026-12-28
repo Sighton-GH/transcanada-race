@@ -6,9 +6,6 @@
 import { CLAD_REPEAT_M, LIT, type Clad } from './facade-layers';
 
 export interface FacadeMesh {
-  flat?: FacadeMesh;
-  plane?:Float32Array;
-  instances?:Float32Array;
   /** Spatial cell, for culling. */
   key: string;
   /** Small parts (chimneys, posts, rails, roof units): hidden far away and on Minimum. */
@@ -77,18 +74,11 @@ export class FacadeWriter {
     for (const k of triangles) this.i[this.count++] = at + k;
     this.vertices += ring.length;
   }
-  private plane:number[]=[];
-  flattenFrom(start:number,x:number,z:number,nx:number,nz:number){
-    for(let k=start*3;k<this.vertices*3;k+=3){
-      const d=(this.p[k]-x)*nx+(this.p[k+2]-z)*nz;
-      this.plane.push(this.p[k]-nx*d,this.p[k+1],this.p[k+2]-nz*d);
-    }
-  }
   finish(): FacadeMesh {
     const v = this.vertices;
-    return { ...(this.plane.length?{plane:Float32Array.from(this.plane)}:{}),key: this.key, detail: this.detail, positions: this.p.slice(0, v * 3), normals: this.n.slice(0, v * 4), coords: this.c.slice(0, v * 4), codes: this.k.slice(0, v * 4), tints: this.t.slice(0, v * 4), indices: this.i.slice(0, this.count) };
+    return { key: this.key, detail: this.detail, positions: this.p.slice(0, v * 3), normals: this.n.slice(0, v * 4), coords: this.c.slice(0, v * 4), codes: this.k.slice(0, v * 4), tints: this.t.slice(0, v * 4), indices: this.i.slice(0, this.count) };
   }
 }
 export function facadeBytes(meshes: readonly FacadeMesh[]): number {
-  return meshes.reduce((sum, m) => sum + (m.plane?.byteLength??0) + (m.instances?.byteLength??0) + (m.flat?facadeBytes([m.flat]):0) + m.positions.byteLength + m.normals.byteLength + m.coords.byteLength + m.codes.byteLength + m.tints.byteLength + m.indices.byteLength, 0);
+  return meshes.reduce((sum, m) => sum + m.positions.byteLength + m.normals.byteLength + m.coords.byteLength + m.codes.byteLength + m.tints.byteLength + m.indices.byteLength, 0);
 }

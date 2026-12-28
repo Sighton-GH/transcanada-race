@@ -1,5 +1,4 @@
 import {sites} from './generated/protection-sites';
-import {pack4} from '../trials/pack-4';
 /**
  * Structures over and around the highway that the route package does not carry: the bridges
  * that carry roads, paths and railways over Highway 1, and the Cassiar Tunnel's twin box,
@@ -100,14 +99,14 @@ export function crossingClearance(width:number,ordinary:number){
 function overpassCandidates(route: WorldRoute): OverpassPlan[] {
   const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s), mapped = linkCrossingsOver(route);
   const candidates:OverpassSpec[]=[...(data?.overpasses??eastDecks[route.id]??[])];
-  if(pack4.protection==='a')for(const [kind,s,w] of sites[route.id]??[]){
+  for(const [kind,s,w] of sites[route.id]??[]){
     if(kind!=='crossing'||candidates.some(o=>Math.abs(o.chainageM-s)<(o.widthM+w)/2+5))continue;
     if([-1,0,1].some(k=>route.sample(Math.max(0,Math.min(route.length,s+k*w*.45))).structure==='tunnel'))continue;
     candidates.push({id:'wildlife-'+s,name:'Wildlife crossing',structureNumber:String(s),kind:'road',chainageM:s,
       widthM:w,skewDeg:90,lengthM:null,alongFromM:s-w/2,alongToM:s+w/2,status:'modelled'});
   }
   return candidates.filter(o=>{
-    const crossing=pack4.protection==='a'&&/wildlife/i.test(o.name);
+    const crossing=/wildlife/i.test(o.name);
     const reach=(d:number)=>crossing?crossingClearance(o.widthM,d):d;
     return o.kind!=='gantry'&&o.chainageM>reach(60)&&o.chainageM<route.length-reach(60)
       &&!crossroads.some(s=>Math.abs(s-o.chainageM)<reach(INTERCHANGE_CLEAR_M))
@@ -361,7 +360,7 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
       box(ra, rb, Math.min(w0, w1), Math.max(w0, w1), r => surface(r) - .3, r => surface(r) + wall, structure, { bottom: true });
     }
     const mid = side * (h + PARAPET_WIDTH_M / 2);
-    if(pack4.protection==='a'&&deckTop===ground){
+    if(deckTop===ground){
       fence(steel,at,sorted[0],sorted.at(-1)!,mid,surface,wall,Math.max(2.1,2.65-wall));
       // Guide animals onto the crossing with a splayed, terrain-following return.
       for(const end of [-1,1]){
@@ -425,12 +424,12 @@ function fence(steel: MeshBuilder, at: (r: number, w: number, y: number) => Vec,
   const post = .07, step = height > 1 ? 2.5 : 3;
   const length=r1-r0-.6;
   if(length<=0)return;
-  const count=pack4.protection==='a'?Math.ceil(length/step):Math.floor(length/step);
+  const count=Math.ceil(length/step);
   for(let i=0;i<=count;i++){
-    const r=r0+.3+i*(pack4.protection==='a'?length/count:step);
+    const r=r0+.3+i*length/count;
     const y = surface(r) + base, c: Vec[] = [];
     for (const yy of [y, y + height]) for (const [dr, dw] of [[-post, -post], [post, -post], [post, post], [-post, post]] as const) c.push(at(r + dr, w + dw, yy));
-    steel.box(c, pack4.protection==='a'?{}:{ bottom: true, top: true });
+    steel.box(c);
   }
   for (const level of height > 1 ? [.35, height / 2, height] : [height]) {
     for (let r = r0 + .3; r < r1 - .3 - 1e-6; r += 4) {
@@ -444,7 +443,7 @@ function fence(steel: MeshBuilder, at: (r: number, w: number, y: number) => Vec,
     for (let r = r0 + .3; r < r1 - .3; r += 2.5) {
       const rb = Math.min(r1 - .3, r + 2.5), c: Vec[] = [];
       for (const yy of [.35, height - .05]) for (const [rr, dw] of [[r, -.01], [rb, -.01], [rb, .01], [r, .01]] as const) c.push(at(rr, w + dw, surface(rr) + base + yy));
-      steel.box(c, pack4.protection==='a'?{}:{ bottom: true, top: true });
+      steel.box(c);
     }
   }
 }

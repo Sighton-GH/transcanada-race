@@ -1,9 +1,4 @@
 export const choices = {
-  farms:{default:'now',now:'Stored field bearings',a:'Polygon rows, irrigation rings and forest openings'},
-  protection:{default:'now',now:'Existing structure profiles',a:'Capped rails, portal feet, netting and shed deflectors'},
-  buildings:{default:'now',now:'Painted openings',a:'Mesh frames and sills',b:'Instanced trim blocks',c:'Relief shading and entrance geometry'},
-  streets:{default:'now',now:'Town walks and lamps',a:'Draped crossings and solid furniture'},
-  ground:{default:'now',now:'Existing terrain',a:'Stitched ditch and crest strips',b:'Grade adaptive triangles',c:'Repeated rock ledges'},
   density:{default:'now',now:'Current graphics profile',a:'Minimum',b:'Low',c:'Medium',d:'High',e:'Ultra',f:'Extreme'},
   junction:{default:'a',now:'Trim highway contacts only',a:'Union lane faces with constrained boundaries',b:'Rank and weld contacts',c:'Subdivide junction approaches before welding'},
   water:{default:'c',now:'Terrain corners',a:'Adaptive outline grid',b:'Distance ribbons for narrow channels and polygon fills',c:'Insert bank vertices before terrain clipping',d:'Scan exact rings and extrude course ribbons',e:'Pool riffles and expose gravel shoals on a two metre sheet',f:'Union lakes and buffered tributaries on a shared elevation datum',g:'Clip the unified sheet against individual terrain faces at tile seams',h:'Grade both approaches into a continuous multi-barrel culvert',i:'Split channel faces on a shared two metre height lattice',j:'Clip blocked sheet margins and grade culverts on the shared lattice'},

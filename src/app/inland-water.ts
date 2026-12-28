@@ -40,11 +40,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   buildings:readonly PlacedBuilding[],from:number,to:number,raw?:(x:number,z:number)=>number|undefined){
   const {mesh,anchor}=tile;
   const near=pack4.water!=="now"?besideRoute(route):roadside(route,Math.max(0,from-300),Math.min(route.length,to+300));
-  let finishGround:ReturnType<typeof closeGround>;
-  if(pack4.ground!=="now"){
-    const clear=clearingBeside(route,near);
-    finishGround=closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
-  }
+  const clear=clearingBeside(route,near),finishGround=closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
   const map=pack4.water==='now'?undefined:outline(use);
   // The parts of a split triangle keep its ground.
   // Two road pieces meet in a plane across the road.
@@ -280,9 +276,15 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     shore.push(a===b?Math.min(32,Math.round(w.depth*12)):0);
     return id;
   };
+  // The hem that hangs from a tile's edge is ground too, but nothing lies on it: water there would hang as a curtain.
+  const upright=(a:number,b:number,c:number)=>{
+    const ux=p[b]!-p[a]!,uy=p[b+1]!-p[a+1]!,uz=p[b+2]!-p[a+2]!,vx=p[c]!-p[a]!,vy=p[c+1]!-p[a+1]!,vz=p[c+2]!-p[a+2]!;
+    return Math.abs(uz*vx-ux*vz)<.09*Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx);
+  };
   const poly:number[]=[];
   for(let i=0;i<indices.length;i+=3){
     if(!wet.has(indices[i]!*3)&&!wet.has(indices[i+1]!*3)&&!wet.has(indices[i+2]!*3))continue;
+    if(upright(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3))continue;
     poly.length=0;
     for(let k=0;k<3;k++){
       const a=indices[i+k]!*3,b=indices[i+(k+1)%3]!*3,A=wet.get(a),B=wet.get(b);

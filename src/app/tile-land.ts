@@ -31,6 +31,7 @@ import { HIGHWAY_LAMPS, HIGHWAY_POLES } from '../world/generated/land-cells';
 import type { LandUse } from '../world/land-use';
 import { insideRing } from '../world/building-kinds';
 import type { OsmRoadside } from '../world/osm-roadside';
+import { driveways, onDriveway } from '../world/street-detail';
 import { footprintOf, nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
 import { landBetween } from '../world/medians';
 import { westboundAt } from '../world/westbound';
@@ -51,7 +52,7 @@ import { TREE_SHORE_M as SHORE_M } from '../world/land-map';
  * the tracks, and beyond the verge none on fields and lots.
  */
 export function standsOnLand(use: LandUse | null, tree: Pick<PlacedTree, 'x' | 'z' | 'offsetM'>): boolean {
-  if(pack4.farms==='a'&&use&&use.disturbance(tree.x,tree.z)>0)return false;
+  if(use&&use.disturbance(tree.x,tree.z)>0)return false;
   if (!use) return true;
   const kind = use.at(tree.x, tree.z);
   return !(use.waterWithin(tree.x, tree.z, SHORE_M) || kind === LAND.street || kind === LAND.rail || (tree.offsetM > ROADSIDE_ROW_M && OPEN.has(kind)));
@@ -273,7 +274,7 @@ export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; ancho
   const sea = seaLevel(route, interval[0]), planted = new Set((terrain.mesh.trees ?? []).map(tree => `${Math.round(tree.x / 7)},${Math.round(tree.z / 7)}`)), out: PlacedTree[] = [], step = WOOD_TREE_STEP_M;
   for (let a = Math.floor(x0 / step); a <= x1 / step; a++) for (let b = Math.floor(z0 / step); b <= z1 / step; b++) {
     const x = (a + .12 + .76 * landHash(a, b, 61)) * step, z = (b + .12 + .76 * landHash(a, b, 62)) * step, kind = use.at(x, z);
-    if(pack4.farms==='a'&&use.disturbance(x,z)>0)continue;
+    if(use.disturbance(x,z)>0)continue;
     const wood = isWood(kind), ground = woodedAt(use, home, x, z); if (!ground) continue;
     if (use.waterWithin(x, z, SHORE_M) || planted.has(`${Math.round(x / 7)},${Math.round(z / 7)}`)) continue;
     const { beyond, chainage, lateral } = near(x, z); const belt = !wood && BELT_SHARE[use.region(x, z) ?? home] !== undefined;
@@ -416,13 +417,14 @@ function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec
   const clock=signal&&tileClocks.get(signal);
   clock?.mark('furniture');
   yield;
+  const drive=onDriveway(driveways({use,buildings,beyondVerge:(x,z)=>near(x,z).beyond}));
   const scatter:import('../world/land-scatter').ScatterInput={
     route,
     close,
     use, region, sampler, anchor: terrain.anchor, bounds,
     beyondVerge: (x, z) => near(x, z).beyond,
-    taken,
-    bushTaken: (x, z) => taken(x, z, 3, true),
+    taken: (x, z) => taken(x, z) || drive(x, z),
+    bushTaken: (x, z) => taken(x, z, 3, true) || drive(x, z),
     room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY, sea?.(x, z)); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
   };

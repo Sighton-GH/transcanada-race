@@ -172,23 +172,7 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
     if (lease.mesh.things?.walks) movePositions(lease.mesh.things.walks,d);
     if (lease.mesh.things) { moveLamps(lease.mesh.things.lamps, d); moveAnimals(lease.mesh.things.animals, d); }
     for (const part of lease.mesh.facades ?? []) {
-      if(part.plane)movePositions(part.plane,d);
-      if(part.flat&&!moved.has(part.flat.positions)){
-        movePositions(part.flat.positions,d);turnNormals(part.flat.normals);
-      }
-      const matrices=part.instances;
-      if(!matrices){
-        if(!moved.has(part.positions)){movePositions(part.positions,d);turnNormals(part.normals);}
-      }else if(!moved.has(matrices)){
-        // Instances carry the cell translation. Their unit block stays in model space.
-        moved.add(matrices);
-        for(let i=0;i<matrices.length;i+=4){
-          const x=matrices[i],y=matrices[i+1],z=matrices[i+2],t=matrices[i+3];
-          matrices[i]=m[0]*x+m[1]*y+m[2]*z+t*d.x;
-          matrices[i+1]=m[3]*x+m[4]*y+m[5]*z+t*d.y;
-          matrices[i+2]=m[6]*x+m[7]*y+m[8]*z+t*d.z;
-        }
-      }
+      if(!moved.has(part.positions)){movePositions(part.positions,d);turnNormals(part.normals);}
     }
     const overlays = lease.mesh.overlays;
     if (overlays?.paintSurface) movePositions(overlays.paintSurface.positions, d);
@@ -269,12 +253,7 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
   for (const lease of leases) {
     const a = lease.anchor;
     bend(lease.mesh.positions, a);
-    for (const part of lease.mesh.facades ?? []){
-      if(part.plane)bend(part.plane,a);
-      if(part.flat)bend(part.flat.positions,a);
-      if(part.instances)bend(part.instances.subarray(12),a,16);
-      else bend(part.positions,a);
-    }
+    for (const part of lease.mesh.facades ?? []) bend(part.positions, a);
     if(lease.mesh.inland)bend(lease.mesh.inland.positions,a);
     const overlays = lease.mesh.overlays;
     if (overlays?.paintSurface) bend(overlays.paintSurface.positions, a);

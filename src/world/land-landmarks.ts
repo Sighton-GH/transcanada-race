@@ -8,7 +8,7 @@ import type { PlacedBuilding } from './roadside-buildings';
 /** OSM way ids in the packaged roadside footprints. The ridges, pitches and colours
  * are modelled. Rogers Pass uses the accepted footprint. Three Valley can also be fitted wing by wing. */
 export function landmarkRoofs(buildings: readonly PlacedBuilding[], anchor: Vec3, out: ThingBuilder, input: ThingsInput) {
-  if(pack4.protection==="a")cutNet(input,out);
+  cutNet(input,out);
   // The entire hotel footprint may be rejected on the steep shore. Keep only
   // individual wings with dry ground and road clearance in that case.
   const route = input.route;
@@ -185,7 +185,6 @@ const hotel = [
 
 import {roadside} from './canyon';
 import {walls} from './generated/active-inventory';
-import {pack4} from '../trials/pack-4';
 export function netSpan(a:Vec3,b:Vec3){
   const run=Math.hypot(a.x-b.x,a.z-b.z);
   return run>.05&&run<2.7&&Math.abs(a.y-b.y)<run*2.8;

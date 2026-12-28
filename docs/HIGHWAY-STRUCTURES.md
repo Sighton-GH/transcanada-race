@@ -63,6 +63,14 @@ types, portal shape, where the towers and trusses are). No geometry was traced f
 - **Second Narrows**: two Warren deck trusses under the outer deck edges, 15 m panels,
   deepening over the main piers.
 
+- **Walls, rails and sheds** close to the road: retaining walls have a footing and a joint every 5 m, and a catch fence
+  where they hold back more than 4 m; steel mesh hangs on the cuts above them; median rails and ropes end at a post and are
+  closed at the end; snow sheds have a parapet, a gutter and footed columns. Cast concrete shows its seams and runs of rain
+  (`src/render/land-concrete.ts`), which fade out before they would be finer than a pixel.
+
+Concrete avalanche dams and snow fences by the warning signs were tried and left out: they stood as bare slabs among the
+trees, and nothing in the inventory says that they are there.
+
 The deck tops are concrete, not road surface, so the highway's paint is not draped onto them.
 Trees keep off decks, fills, the tunnel and the towers (`nearHighwayStructure`).
 

@@ -1,5 +1,25 @@
 # Development status
 
+## Close to the road: ground, towns, houses, walls, farms (D37, G02, G03, G15, G29)
+
+Five looks came with trial versions. Each was drawn at the same places beside the game as it was, by day and at night, from
+the seat and outside, and measured. What is in the game now is the best of each with its faults fixed; the rest is out of the code.
+
+| Look | Tried | In the game now |
+|---|---|---|
+| Ground | a ditch strips, b finer triangles, c rock ledges | c, rebuilt. a and b cost 12 and 17 MB a tile and could not be seen. Rock cuts were painted over by the land map and looked like sand: cracked rock shows there now |
+| Houses | a and b real frames, c shading | Windows and doors stand back in the wall by shading alone, with no triangle more. The frames made a Vancouver tile three times as heavy (219 of 64 MB allowed) and put gutters in the air over gables |
+| Streets | a | a, without the bus stops and sidewalks it put into parking lots |
+| Walls, sheds, rails | a | a, without concrete dams in the woods |
+| Farms and forest | a | a. A large block has several crops again |
+
+Found on the way: one name in a shader (`active`) is reserved in both shading languages, and hid every fence, pole and far house
+(`tests/shader-names.test.ts` looks for such names now). Rivers stood up to 150 m high as walls where their level belonged to another
+valley. Pipes of small creeks stuck out of slopes across the road.
+
+Cost, on the measuring bench without a graphics card: the heaviest road tile takes 62.8 MB on Extreme (limit 64), and Minimum has
+the triangles and memory it had. The number of draws did not change.
+
 ## Laying a piece of road, and the command that makes a route (G16)
 
 Times are of the tile worker on a four-core cloud machine, the mean of the same twelve pieces near km 25, 61, 330 and 805.

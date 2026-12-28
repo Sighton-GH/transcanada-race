@@ -1,5 +1,4 @@
-import {streetAxis} from './street-detail';import {THINGS} from './land-classes';import {LAND_STEP_M} from './land-map';import {pack4} from '../trials/pack-4';
-import {PEOPLE_SITES} from './generated/people-sites';
+import {streetAxis} from './street-detail';import {THINGS} from './land-classes';import {LAND_STEP_M} from './land-map';import {PEOPLE_SITES} from './generated/people-sites';
 import {LAND,STREETS} from './land-classes';
 import type {ThingsInput} from './land-things';
 import {walk} from './land-wires';
@@ -47,7 +46,7 @@ export function walkways(input:ThingsInput,crossings:number[]=[],cycles:number[]
    tryPath(x-dx*7,z-dz*7,dx,dz,false,0,true);
   }else tryPath(u,v,dx,dz,true,0,true);
  }
- if(pack4.streets==="a")for(const c of cells)for(const [k,u,v] of c.data.things)if(k===THINGS.crossing||k===THINGS.signal){const a=streetAxis(input,c.x+u*LAND_STEP_M,c.z+v*LAND_STEP_M);if(a)tryPath(a.x,a.z,a.nx,a.nz,false,Math.ceil(a.half+5));}
+ for(const c of cells)for(const [k,u,v] of c.data.things)if(k===THINGS.crossing||k===THINGS.signal){const a=streetAxis(input,c.x+u*LAND_STEP_M,c.z+v*LAND_STEP_M);if(a)tryPath(a.x,a.z,a.nx,a.nz,false,Math.ceil(a.half+5));}
  for(const cell of cells)cell.streets.forEach((street,i)=>{
   if(cell.data.streets[i]![0]!==STREETS.minor||street.x1<b.x0||street.x0>b.x1||street.z1<b.z0||street.z0>b.z1)return;
   for(const p of walk(street,62,19)){

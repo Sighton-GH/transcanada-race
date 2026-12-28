@@ -103,12 +103,12 @@ function farmWorks(input:ThingsInput,out:ThingBuilder){
       for(let k=0;k<a.edges.length;k+=4){
         const x=a.edges[k],z=a.edges[k+1],dx=a.edges[k+2]-x,dz=a.edges[k+3]-z,h=Math.hypot(dx,dz);
         if(h<35||Math.abs(dx*Math.cos(a.bearing)+dz*Math.sin(a.bearing))<.94*h)continue;
-        const n=Math.ceil(h/4);
+        const n=Math.ceil(h/8);
         for(let j=0;j<n;j++){
           const t=(j+.5)/n;
           if(!owns(x+t*dx,z+t*dz))continue;
           const p=foot(x+j*dx/n,z+j*dz/n),q=foot(x+(j+1)*dx/n,z+(j+1)*dz/n);
-          if(!p||!q||Math.abs(q.y-p.y)>.48)continue;
+          if(!p||!q||Math.abs(q.y-p.y)>.9)continue;
           // A shallow open flume with both banks resting on the field.
           const section=(at:typeof p)=>{
             const cross:[number,number,number][]=[];

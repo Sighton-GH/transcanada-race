@@ -1,4 +1,4 @@
-import {pack4} from '../trials/pack-4';
+import {pack4,groundTier} from '../trials/pack-4';
 /**
  * Draws placed buildings (src/world/roadside-buildings.ts) as houses, shops, barns and so on:
  * their real footprint walls with foundations, storeys of windows and doors, pitched or flat
@@ -90,28 +90,18 @@ export function coveringRectangles(ring: readonly P2[], shape: FootprintShape, m
 }
 
 /** One building being drawn into the tile's buffers. */
-export function entrance(layer:number){
-  return [7,8,9,11,14,15,17].includes(layer);
-}
-export function bayCut(width:number,height:number,layer:number){
-  const door=entrance(layer),wide=[8,9,10,11,12,13,14,17].includes(layer);
-  return {margin:wide?width*.065:door?Math.max(.1,(width-1.15)/2):width*.19,
-    bottom:door?0:height*(wide?.08:.27),lintel:height*(wide?.93:.81),depth:door?.24:.14};
-}
-const blocks=new WeakMap<FacadeWriter,number[]>();
 class Draw {
-  readonly trim:FacadeWriter;
-
   readonly edges: Edge[] = [];
   readonly shape: FootprintShape;
   readonly kind: BuildingKind;
   readonly floor: number; readonly base: number; readonly top: number;
   readonly seed: number;
-  constructor(readonly b: PlacedBuilding, readonly main: FacadeWriter, readonly detail: FacadeWriter, readonly anchor: Readonly<Vec3>, trim:FacadeWriter,readonly close:FacadeWriter,readonly flatWall:FacadeWriter) {
-    this.trim=trim;
+  /** Where the lowest roof begins; the top of the wall where the roof is flat. */
+  eave: number;
+  constructor(readonly b: PlacedBuilding, readonly main: FacadeWriter, readonly detail: FacadeWriter, readonly anchor: Readonly<Vec3>) {
     this.shape = b.shape ?? footprintShape(b.ring); this.kind = b.kind ?? 'house';
     this.base = b.baseY - anchor.y; this.top = b.topY - anchor.y; this.floor = Math.min((b.floorY ?? b.baseY + .7) - anchor.y, this.top - 2.2);
-    this.seed = Math.floor(this.r(3) * 255);
+    this.seed = Math.floor(this.r(3) * 255); this.eave = this.top;
     let from = 0;
     for (let i = 0; i < b.ring.length; i++) {
       const p = b.ring[i]!, q = b.ring[(i + 1) % b.ring.length]!, dx = q.x - p.x, dz = q.z - p.z, length = Math.hypot(dx, dz);
@@ -128,64 +118,11 @@ class Draw {
   wall(e: Edge, y0: number, y1: number, skin: Skin, open?: Opening, t0 = 0, t1 = e.length, low = 1, high = 1) {
     if (y1 - y0 < .01 || t1 - t0 < .01) return;
     const x0 = e.ax + e.ux * t0, z0 = e.az + e.uz * t0, x1 = e.ax + e.ux * t1, z1 = e.az + e.uz * t1;
-    if(this.b.fabric&&pack4.buildings!=='now'&&skin.clad!==CLAD.plain&&this.b.wallMaterial){
+    if(this.b.fabric&&skin.clad!==CLAD.plain&&this.b.wallMaterial){
       const clad={wood:CLAD.board,brick:CLAD.brick,concrete:CLAD.concrete,metal:CLAD.metal,glass:CLAD.plain}[this.b.wallMaterial];
       skin={clad,tint:this.b.wallMaterial==='glass'?[84,107,122]:skin.tint};
     }
-    const cut=open&&pack4.buildings!=='now'&&open.layer<OPENING.soffitLight&&this.facing(e)>-.15
-      &&(pack4.buildings!=='c'||entrance(open.layer))&&this.reveal(e,t0,t1,y0,y1,open,skin,low,high);
-    (cut?this.flatWall:this.main).quad([x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0], e.nx, 0, e.nz, skin.clad, skin.tint, [e.from + t0, e.from + t1, e.from + t1, e.from + t0], [y0 - this.floor, y0 - this.floor, y1 - this.floor, y1 - this.floor], this.seed, open, low, high);
-  }
-  private reveal(e:Edge,a:number,b:number,y:number,top:number,o:Opening,skin:Skin,shade0:number,shade1:number){
-    const cols=Math.max(1,Math.round(o.u1-o.u0)),rows=Math.max(1,Math.round(o.v1-o.v0));
-    const width=(b-a)/cols,height=(top-y)/rows;
-    if(width<1.1||height<1.6)return false;
-    const door=entrance(o.layer),trim:Skin={clad:CLAD.plain,tint:door?TRIM_DARK:TRIM_LIGHT};
-    if(pack4.buildings==="c"&&!door)return;
-    const first=this.close.vertices;
-    const block=(l:number,r:number,low:number,high:number,depth:number)=>{
-      if(pack4.buildings!=='b'){this.ledge(this.trim,e,l,r,depth,low,high,trim);return;}
-      let data=blocks.get(this.trim);
-      if(!data){
-        blocks.set(this.trim,data=[]);
-        this.box(this.trim,0,0,1,0,.5,.5,0,1,trim,{bottom:trim});
-      }
-      const t=(l+r)/2;
-      data.push(e.ux*(r-l),0,e.uz*(r-l),0,0,high-low,0,0,-e.uz*depth,0,e.ux*depth,0,
-        e.ax+t*e.ux+e.nx*depth/2,low,e.az+t*e.uz+e.nz*depth/2,1);
-    };
-    for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
-      const left=a+width*i,right=left+width,base=y+j*height;
-      const {margin,bottom,lintel,depth}=bayCut(width,height,o.layer);
-      const l=left+margin,r=right-margin,low=base+bottom,high=base+lintel;
-      const at=(t:number,h:number,d=0)=>[e.ax+e.ux*t-e.nx*d,h,e.az+e.uz*t-e.nz*d];
-      const U=(t:number)=>o.u0+(t-a)/(b-a)*(o.u1-o.u0);
-      const V=(h:number)=>o.v0+(h-y)/(top-y)*(o.v1-o.v0);
-      const shade=(h:number)=>shade0+(shade1-shade0)*(h-y)/(top-y);
-      const panel=(p:number,q:number,h:number,k:number,d=0)=>{
-        if(k<=h)return;
-        this.close.quad([...at(p,h,d),...at(q,h,d),...at(q,k,d),...at(p,k,d)],e.nx,0,e.nz,skin.clad,skin.tint,
-          [p,q,q,p].map(t=>e.from+t),[h,h,k,k].map(t=>t-this.floor),this.seed,
-          {...o,u0:U(p),u1:U(q),v0:V(h),v1:V(k)},shade(h),shade(k));
-      };
-      panel(left,l,base,base+height);panel(r,right,base,base+height);
-      panel(l,r,base,low);panel(l,r,high,base+height);panel(l,r,low,high,depth);
-      for(const side of [1,-1]){
-        const t=side===1?l:r,h=side===1?low:high;
-        this.close.quad([...at(t,low),...at(t,low,depth),...at(t,high,depth),...at(t,high)],side*e.ux,0,side*e.uz,
-          CLAD.plain,trim.tint,[0,depth,depth,0],[0,0,high-low,high-low],0,undefined,.62,.75);
-        this.close.quad([...at(l,h),...at(r,h),...at(r,h,depth),...at(l,h,depth)],0,side,0,
-          CLAD.plain,trim.tint,[0,r-l,r-l,0],[0,0,depth,depth],0,undefined,.87,.48);
-      }
-      block(l-.055,l,low,high,.115);block(r,r+.055,low,high,.115);
-      block(l-.055,r+.055,high,high+.074,.13);
-      block(l-.09,r+.09,low-.068,low,.21);
-      if(door&&j===0&&Math.abs(base-this.floor)<.1){
-        for(let k=0;k<3;k++)this.ledge(this.detail,e,l-.17,r+.17,.96-k*.29,base-.55,base-.33+.15*k,{clad:CLAD.concrete,tint:FOOTING});
-      }
-    }
-    this.close.flattenFrom(first,e.ax,e.az,e.nx,e.nz);
-    return true;
+    this.main.quad([x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y1, z0], e.nx, 0, e.nz, skin.clad, skin.tint, [e.from + t0, e.from + t1, e.from + t1, e.from + t0], [y0 - this.floor, y0 - this.floor, y1 - this.floor, y1 - this.floor], this.seed, open, low, high);
   }
   /** A strip on a wall that goes on behind it: it stands PROUD_M out, since two faces in one plane would flicker through each other. */
   strip(e: Edge, y0: number, y1: number, tint: Tint) {
@@ -226,6 +163,7 @@ class Draw {
 
   /** A pitched roof over a rectangle: hipped, or gabled with the wall carried up into the gable. */
   pitched(rect: Rect, eave: number, slope: number, over: number, roof: Skin, trim: Tint, gable: Skin | null, kneeShare = 0, kneeSlope = 0) {
+    this.eave = Math.min(this.eave, eave);
     const w = this.main, { ux, uz } = rect, hl = rect.hl, hw = rect.hw, cx = rect.cx - this.anchor.x, cz = rect.cz - this.anchor.z, thick = .1, endOver = gable ? Math.min(over, .45) : over;
     const at = (l: number, q: number, y: number) => [cx + ux * l - uz * q, y, cz + uz * l + ux * q];
     const edgeY = eave - slope * over + thick, len = Math.hypot(1, slope), ny = 1 / len, nh = slope / len;
@@ -584,77 +522,24 @@ const DRAW: Readonly<Record<BuildingKind, (d: Draw) => void>> = { house, townhou
  * frame back.
  */
 export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): Generator<void, FacadeMesh[], void> {
-  const size=pack4.buildings==="now"?FACADE_CELL_M:112;
-  const cells = new Map<string, { close:FacadeWriter;flat:FacadeWriter;main: FacadeWriter; trim:FacadeWriter; detail: FacadeWriter }>();
+  const cells = new Map<string, { main: FacadeWriter; detail: FacadeWriter }>();
   for (const b of buildings) {
-    const key = `${Math.floor(((b.bbox[0] + b.bbox[2]) / 2 - anchor.x) / size)},${Math.floor(((b.bbox[1] + b.bbox[3]) / 2 - anchor.z) / size)}`;
-    let cell = cells.get(key); if (!cell) cells.set(key, cell = { close:new FacadeWriter('bay-'+key,false),flat:new FacadeWriter('flat-'+key,false),trim:new FacadeWriter('near-'+key,true), main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
-    const d = new Draw(b, cell.main, cell.detail, anchor,cell.trim,cell.close,cell.flat);
-    if (d.edges.length > 2) {
-      DRAW[d.kind](d);
-      if(pack4.buildings!=='now')frontage(d);
-      if(pack4.buildings!=='now'&&d.kind!=='tank'&&d.kind!=='canopy'){
-        const e=d.best(e=>e.length*(1+d.facing(e)));
-        d.ledge(d.detail,e,0,e.length,.16,d.top-.16,d.top-.04,{clad:CLAD.metal,tint:STEEL});
-        d.post(e,.12,.085,d.base,d.top-.1,STEEL,.052);
-        if(b.service&&e.length>6){
-          const school=b.service==='school',centre=e.length/2,w=Math.min(e.length*.44,school?3.6:5.5);
-          const reach=school?1.75:2.3,y=Math.min(d.top-.82,d.floor+3.1);
-          d.ledge(d.detail,e,centre-w,centre+w,reach,y,y+.24,{clad:CLAD.metal,tint:school?[132,71,47]:[50,79,91]});
-          for(const side of [-1,1]){
-            d.post(e,centre+side*(w-.24),reach-.2,d.base,y,STEEL,.11);
-            if(school)d.post(e,centre+side*(w-.56),reach-.2,d.base,y,STEEL,.065);
-          }
-          d.sign(e,centre,y-.35,Math.min(3,w),school?'ELM SCHOOL':'CEDAR STOP',reach);
-        }
-      }
-    }
+    const key = `${Math.floor(((b.bbox[0] + b.bbox[2]) / 2 - anchor.x) / FACADE_CELL_M)},${Math.floor(((b.bbox[1] + b.bbox[3]) / 2 - anchor.z) / FACADE_CELL_M)}`;
+    let cell = cells.get(key); if (!cell) cells.set(key, cell = { main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
+    const d = new Draw(b, cell.main, cell.detail, anchor);
+    if (d.edges.length > 2) { DRAW[d.kind](d); if (groundTier() > 0 && d.kind !== 'tank' && d.kind !== 'canopy' && d.kind !== 'greenhouse') fittings(d); }
     yield;
   }
-  return [...cells.values()].flatMap(c => [c.main, c.detail,c.trim,c.close].filter(w => w.vertices > 0).map(w => {
-    const mesh=w.finish(),data=blocks.get(w);
-    if(w===c.close)mesh.flat=c.flat.finish();
-    if(data)mesh.instances=Float32Array.from(data);
-    return mesh;
-  }));
+  return [...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
 }
 
-/** Only detail geometry here. No additional triangles in the distant shell. */
-function frontage(d:Draw){
- const e=d.best(edge=>edge.length*(1+d.facing(edge)));
- if(e.length<4||d.top-d.floor<2.5)return;
- const mid=e.length/2,h=d.floor,roof=d.top;
- const band=(at:number,w:number,y:number,t:number,depth:number,tint:Tint=STEEL)=>{
-   if(at-w/2<0||at+w/2>e.length||y+t>roof)return;
-   d.ledge(d.detail,e,at-w/2,at+w/2,depth,y,y+t,{clad:CLAD.plain,tint});
- };
- const bays=(pitch:number,draw:(x:number,w:number)=>void)=>{
-   const n=Math.min(16,Math.max(1,Math.floor(e.length/pitch))),w=e.length/n;
-   for(let i=0;i<n;i++)draw((i+.5)*w,w);
- };
- switch(d.kind){
-   case 'house':case 'mobile':
-     band(.87,.45,h+1.1,.48,.17,TRIM_DARK);band(.87,.51,h+1.58,.06,.22);break;
-   case 'townhouse':
-     bays(5,(x,w)=>{band(x,w*.58,h+2.22,.14,.72);band(x-w*.33,.29,h+1,.42,.12,TRIM_DARK);});break;
-   case 'apartment':case 'tower':case 'hotel':
-     bays(4,(x,w)=>{for(let y=h+3.3;y+1<roof;y+=3.15){
-       band(x,w*.64,y,.12,.24);d.post(e,x-w*.31,.21,y,y+.87,STEEL,.024);
-       d.post(e,x+w*.31,.21,y,y+.87,STEEL,.024);
-     }});break;
-   case 'retail':case 'bigbox':
-     bays(d.kind==='retail'?4:9,(x,w)=>{band(x,w*.91,h+2.7,.22,.96,TRIM_DARK);band(x,w*.84,h+2.64,.06,.92,[242,226,185]);});break;
-   case 'motel':
-     bays(4,(x,w)=>{for(let i=0;i<4;i++)band(x+w*.28,.61,h+.53+i*.074,.042,.19);});break;
-   case 'warehouse':case 'garage':
-     bays(6,(x,w)=>{for(const sign of [-1,1])band(x+sign*w*.32,.17,h+.18,.6,.23,TRIM_DARK);});break;
-   case 'church':
-     band(mid,.15,h+2.55,1.6,.18);band(mid,1,h+3.55,.15,.2);break;
-   case 'barn':case 'farmshed':case 'shed':
-     band(mid,e.length*.79,h+2.31,.1,.21,TRIM_DARK);
-     for(const side of [-1,1])band(mid+side*.25,.09,h+1,.42,.17);break;
-   case 'greenhouse':bays(2,x=>d.post(e,x,.035,h,roof-.2,STEEL,.03));break;
-   case 'civic':case 'office':
-     bays(d.b.service==='school'?3:5,(x,w)=>band(x,w*.91,h+2.16,.08,.48,d.b.service==='school'?[151,69,48]:STEEL));break;
- }
+/** What every building wears: a downpipe at two corners of its front, and, at a school or a station that the map names, the roof over the door. */
+function fittings(d: Draw) {
+  const e = d.best(e => e.length * (1 + d.facing(e)));
+  if (d.eave - d.base > 1.8 && e.length > 3) for (const t of [.14, e.length - .14]) d.post(e, t, .09, d.base, d.eave - .04, STEEL, .045);
+  // An office front has a roof over its door already.
+  if (!d.b.service || e.length <= 6 || DRAW[d.kind] === office) return;
+  const school = d.b.service === 'school', half = Math.min(e.length * .44, school ? 3.6 : 5.5), reach = school ? 1.75 : 2.3, y = Math.min(d.eave - .4, d.floor + 3.1), tint: Tint = school ? [132, 71, 47] : [50, 79, 91];
+  d.ledge(d.detail, e, e.length / 2 - half, e.length / 2 + half, reach, y, y + .24, { clad: CLAD.metal, tint });
+  for (const side of [-1, 1]) d.post(e, e.length / 2 + side * (half - .24), reach - .2, d.base, y - .01, STEEL, .11);
 }

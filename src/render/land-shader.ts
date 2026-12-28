@@ -1,4 +1,3 @@
-import {pack4} from '../trials/pack-4';
 /**
  * The look of land away from the road, worked out for every pixel from what stands there: height
  * above the sea, slope, aspect, climate, season and, where the map says so, lake, glacier, town,
@@ -122,11 +121,8 @@ tri sheer=abs(facing);num side=sheer.x/max(sheer.x+sheer.z,.001);num bedLift=sea
 quad beds=mix(tex(vec2(at.x,bedLift)/512.),tex(vec2(at.y,bedLift+90.)/512.),side);quad grit=mix(tex(vec2(at.x,sea)/128.),tex(vec2(at.y,sea)/128.),side);
 num layered=clime.z*.85+clime.y*.4+clime.x*.35+.12;
 num face=mix(beds.x*.5+grit.x*.32,beds.w*.52+grit.w*.3,layered)+fine.x*.18;
-${pack4.ground==='now'?'':`num run=mix(at.x,at.y,side);
-num bore=1.-smoothstep(.012,.05,abs(fract(run*.77)-.5));
 num damp=smoothstep(.55,.85,grit.y*.33+.67*beds.z);
-num roots=smoothstep(.9,.99,sin(run*16.+fine.y*7.))*smoothstep(.1,.4,steep);
-`}tri stone=${pack4.ground==='now'?'':'(1.-.31*damp-.22*bore-.18*roots)*'}(vec3(.135,.122,.104)*coast+vec3(.16,.125,.09)*clime.x+vec3(.15,.14,.124)*clime.y+vec3(.225,.21,.185)*clime.z)*(.34+1.14*face)*(1.-.23*smoothstep(.62,.91,beds.y));
+tri stone=(1.-.31*damp)*(vec3(.135,.122,.104)*coast+vec3(.16,.125,.09)*clime.x+vec3(.15,.14,.124)*clime.y+vec3(.225,.21,.185)*clime.z)*(.34+1.14*face)*(1.-.23*smoothstep(.62,.91,beds.y));
 num loose=smoothstep(.13,.2,1.-level)*(1.-rocky)*smoothstep(treeLine-520.,treeLine-120.,sea+(clump.x-.5)*300.);
 tri scree=stone*.35+(vec3(.16,.158,.15)*(1.-clime.z)+vec3(.24,.232,.218)*clime.z)*(.55+.3*crown.x);
 tri bareLand=mix(mix(turf,scree,clamp(loose+chute+top*dot(region,vec4(.55,.25,.65,.95)),0.,1.)),stone,rocky);
