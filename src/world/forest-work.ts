@@ -75,7 +75,7 @@ function farmWorks(input:ThingsInput,out:ThingBuilder){
       if(r<42||!owns(x,z))continue;
       if(pack7.carry!=="now"){
         const id=input.use.field(x,z)?.id;if(id===undefined)continue;
-        r=pivotRadius(x,z,r,(u,v)=>input.use.field(u,v)?.id===id&&!input.use.waterWithin(u,v,2)&&!input.built(u,v)&&input.clearing(u,v,0,1));
+        r=pivotRadius(x,z,r,(u,v)=>input.use.field(u,v)?.id===id&&!input.use.waterWithin(u,v,2)&&!input.built(u,v)&&!!input.clearing(u,v,0,1));
         if(r<42)continue;
       }
       const pipe=[165,164,144] as const;
