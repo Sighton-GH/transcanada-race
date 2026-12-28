@@ -90,6 +90,7 @@ class EyeMirrorTexture extends MirrorTexture {
   private admitted = false;
   requested = false;
   defer = false;
+  reuseFrames=1;
   private drawnFrame = -2;
   private drawnCamera: Camera | null = null;
   private readonly drawnView = Matrix.Identity();
@@ -195,10 +196,10 @@ class EyeMirrorTexture extends MirrorTexture {
     if (!this.admitted) return false;
     this.requested = true;
     const scene = this.getScene(), camera = scene?.activeCamera;
-    // Only reuse a completed picture from the immediately preceding frame. Head turns,
+    // Only reuse a recent completed picture within the cadence window. Head turns,
     // camera cuts, a new texture and the discarded pipeline warm-up need fresh pixels.
     // So does a frame that took long: by then the traffic behind has visibly moved.
-    if (this.defer && scene && camera && camera === this.drawnCamera && scene.getEngine().getDeltaTime() < REUSE_UNDER_MS && this.drawnFrame === scene.getFrameId() - 1 &&
+    if (this.defer && scene && camera && camera === this.drawnCamera && scene.getEngine().getDeltaTime() < REUSE_UNDER_MS && this.drawnFrame>=0 && this.drawnFrame<scene.getFrameId() && scene.getFrameId()-this.drawnFrame<=this.reuseFrames &&
       !this.surface.alwaysSelectAsActiveMesh && Vector3.DistanceSquared(this.eye, this.drawnEye) < 25 * 25 &&
       Vector3.Dot(this.mirrorPlane.normal, this.drawnNormal) > .9998) {
       this.setEyeView(camera);
@@ -398,7 +399,8 @@ export class CockpitMirrors {
         let slot = scene.getFrameId();
         for (const { surface, texture } of this.entries) {
           const middle = surface.mesh.name === 'rear-view-mirror';
-          texture.defer = pack.mirrors !== 'now' ? texture.requested && slot++ % 2 === 0 : count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
+          texture.reuseFrames=pack.mirrors==='c'?Math.max(1,Math.min(2,count-1)):1
+          texture.defer = pack.mirrors==='c'?texture.requested&&count>1&&slot++%Math.min(count,3)!==0:pack.mirrors !== 'now' ? texture.requested && slot++ % 2 === 0 : count > 1 && texture.requested && !(small && middle) && slot++ % 2 === 0;
           texture.requested = false;
           texture.clearAdmission();
         }

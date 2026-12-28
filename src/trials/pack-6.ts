@@ -10,7 +10,7 @@ export const choices = {
   hud: ['quiet until something changes', 'paint matched instrument strip', 'high contrast instruments'],
   prepare: ['idle material warmup and measured loading'],
   textures: ['predict road direction and speed', 'bounded shared array pages'],
-  mirrors: ['trim and halve cadence', 'share rear projection'],
+  mirrors: ['trim and halve cadence', 'share rear projection', 'rotate independent projections across three frames'],
   water: ['moving shoals and rippled ice margins'],
   night: ['distribute lamps by cell', 'bake street pools at tile load', 'fade street lighting toward first excluded lamp'],
   weather: ['gusts, spray, snow wake, leaves, insects and glass mist'],
