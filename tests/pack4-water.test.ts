@@ -45,3 +45,12 @@ it('counts a plus-shaped confluence once',()=>{
  });
  expect(area).toBeCloseTo(64);
 });
+import {onTile} from '../src/world/water-tile-cut';
+it('captures a narrow tile between three outside water vertices',()=>{
+ let area=0;
+ const tile={anchor:{x:-12,y:0,z:6},mesh:{
+   positions:new Float32Array([0,0,0,1,0,0,0,0,2,1,0,2]),indices:new Uint32Array([0,1,2,1,2,3])}};
+ onTile(tile,(a,b,c)=>{area+=Math.abs((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x))/2;})(
+   {x:-18,z:4},{x:-4,z:4},{x:-12,z:15});
+ expect(area).toBeCloseTo(2);
+});

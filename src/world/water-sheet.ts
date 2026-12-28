@@ -1,3 +1,4 @@
+import {onTile} from './water-tile-cut';
 import {mergedChannels} from './channel-union';
 import type {LandUse} from './land-use';
 import {LAND} from './land-classes';
@@ -62,7 +63,7 @@ export function ribbon(x:Float64Array,z:Float64Array,r:number,step:number,emit:E
   }
 }
 
-export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distance?:(x:number,z:number)=>number):Sheet|undefined{
+export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distance?:(x:number,z:number)=>number,exact=false):Sheet|undefined{
   const {mesh,anchor}=tile,bed=new SurfaceSampler([mesh],24),p=mesh.positions;
   let x0=Infinity,x1=-Infinity,z0=Infinity,z1=-Infinity;
   for(let i=0;i<p.length;i+=3){
@@ -94,13 +95,7 @@ export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distanc
     }
     return {x:a.x+l*(b.x-a.x),z:a.z+l*(b.z-a.z)};
   }
-  const emit:Emit=(a,b,c)=>{
-    const points=[a,b,c],poly:Point[]=[];
-    for(let j=0;j<3;j++){
-      const u=points[j],v=points[(j+1)%3],inside=height(u)!==undefined;
-      if(inside)poly.push(u);
-      if(inside!==(height(v)!==undefined))poly.push(inside?boundary(u,v):boundary(v,u));
-    }
+  const write=(poly:Point[])=>{
     for(let i=2;i<poly.length;i++){
       const A=poly[0],B=poly[i-1],C=poly[i];
       const signed=(B.x-A.x)*(C.z-A.z)-(B.z-A.z)*(C.x-A.x);
@@ -109,6 +104,15 @@ export function sourceSheet(tile:Bed,use:LandUse,level:Level,step:number,distanc
       if(u<0||v<0||w<0||u===v||u===w||v===w)continue;
       if(signed<0)indices.push(u,v,w);else indices.push(u,w,v);
     }
+  };
+  const emit:Emit=exact?onTile(tile,(a,b,c)=>write([a,b,c])):(a,b,c)=>{
+    const points=[a,b,c],poly:Point[]=[];
+    for(let j=0;j<3;j++){
+      const u=points[j],v=points[(j+1)%3],inside=height(u)!==undefined;
+      if(inside)poly.push(u);
+      if(inside!==(height(v)!==undefined))poly.push(inside?boundary(u,v):boundary(v,u));
+    }
+    write(poly);
   };
   if(distance)mergedChannels(use,{x0,x1,z0,z1},step,emit,distance);
   else for(const cell of use.cells){

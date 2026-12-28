@@ -141,7 +141,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const vx=(reach?.vx??0)*flow,vz=(reach?.vz??0)*flow;
     const turn=wake*.32*Math.sin(chainage*.29);
     wet.set(i,{y:level-anchor.y,depth,vx:vx-vz*turn,vz:vz+vx*turn});
-    if(!blocked&&!culvert&&['e','f'].includes(pack4.water)&&inside<2&&reach&&reach.kind){
+    if(!blocked&&!culvert&&['e','f','g'].includes(pack4.water)&&inside<2&&reach&&reach.kind){
       const bar=Math.max(0,Math.sin(x*.24+z*.12)*Math.cos(z*.38-x*.16));
       const rise=Math.max(0,bar-.58)*1.75;
       p[i+1]=level-anchor.y-Math.max(.09,Math.min(depth,.62))+rise;
@@ -160,7 +160,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     area+=Math.abs((p[b*3]-p[a*3])*(p[c*3+2]-p[a*3+2])-(p[c*3]-p[a*3])*(p[b*3+2]-p[a*3+2]))*[0,.125,.375,.5][n];
   }
   mesh.mappedWaterM2=area;
-  if(map&&['a','b','d','e','f'].includes(pack4.water)){
+  if(map&&['a','b','d','e','f','g'].includes(pack4.water)){
     const sheet=sourceSheet(tile,use,(x,z,ground)=>{
       const {chainage,lateral,beyond}=near(x,z);
       if(nearBuilding(buildings,x,z,2)||onStationGround(route,chainage,lateral,2))return;
@@ -184,10 +184,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
         if((reach?.width??4)>=20)return;
         y=Math.min(y,road.y-1.1);
       }else if(!free(x,z,0,1,{foot:y,top:y}))return;
-      const pulse=['e','f'].includes(pack4.water)?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
+      const pulse=['e','f','g'].includes(pack4.water)?.79+.28*Math.sin(x*.24+z*.12)+.17*Math.cos(z*.38-x*.16):1;
       const gain=Math.min(pulse,7.4/Math.max(.01,Math.hypot(reach?.vx??0,reach?.vz??0)));
       return {y,vx:(reach?.vx??0)*gain,vz:(reach?.vz??0)*gain};
-    },['e','f'].includes(pack4.water)?2:pack4.water==='b'?6:3,pack4.water==='d'?undefined:(x,z)=>near(x,z).beyond);
+    },['e','f','g'].includes(pack4.water)?2:pack4.water==='b'?6:3,pack4.water==='d'?undefined:(x,z)=>near(x,z).beyond,pack4.water==='g');
     if(sheet){mesh.inland=sheet;return;}
   }
   if(!wet.size)return;
