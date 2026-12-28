@@ -1,3 +1,7 @@
+import type {RenderPartition} from '../render/mesh-geometry';
+import {SharedTopology} from './tile-workshop-share';
+import {pack7} from '../trials/pack-7';
+const topology=new SharedTopology();
 import {expandPart,visitParts} from './tile-workshop-codec';
 import type { WorkshopSurface } from './tile-workshop';
 
@@ -7,6 +11,7 @@ import type { WorkshopSurface } from './tile-workshop';
  * So every part of a surface is a message of its own, and long plain lists of numbers travel as typed arrays.
  */
 export interface Parcel {
+  visual?:{cover?:string;part:RenderPartition};
   /** Which surface of the tile. */
   readonly surface: number;
   /** The surface itself without its parts: comes first. */

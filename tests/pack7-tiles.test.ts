@@ -5,3 +5,11 @@ it.each([-1,1])('round trips both hemispheres %d',z=>{
  compressPart(p);expect(p.positions).toHaveLength(0);
  expandPart(p);expect(p.positions[71]).toBeCloseTo(71,2);expect(p.normals[2]).toBe(z);
 });
+import {SharedTopology} from '../src/app/tile-workshop-share';
+it('shares exact neighbour indices and checks unsampled entries',()=>{
+ const table=new SharedTopology();
+ const part=()=>({key:'t',positions:[],normals:[],uvs:[],colors:[],indices:Uint16Array.from({length:120},(_,i)=>i)});
+ const a=part(),b=part(),c=part();c.indices[1]=8;
+ table.share(a);table.share(b);table.share(c);
+ expect(a.indices).toBe(b.indices);expect(c.indices).not.toBe(a.indices);
+});
