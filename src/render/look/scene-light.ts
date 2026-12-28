@@ -1,4 +1,3 @@
-import {trials as pack} from '../../trials/pack-6';
 /**
  * The light every surface shares: sun, sky, haze, lamps and tunnels, worked out the same way in every material.
  *
@@ -384,13 +383,12 @@ slN=normalize(normalW);slV=viewDirectionW;slShade=max(0.,1.-(1.-aggShadow)*max(1
 // Our own ground writes its colour as a square root, which is far quicker to undo than the display's curve.
 ${paint}
 ${eyes?`if(abs(${wgsl?'fragmentInputs.vThingColour':'vThingColour'}.w*255.-41.)<.5){slRetro=17.;}`:''}
-${pack.road==='a'&&retro==='.35'?`
- vec2 wearAt=slAt.xz+slPlace.xy;
- float wear=slNoise(wearAt*.48)*.7+slNoise(wearAt*9.)*.3;
- float chip=smoothstep(.51,.69,wear)*(1.-smoothstep(16.,104.,length(slAt-slEyeAt)));
- slPaint=mix(slPaint,vec3(.085,.081,.079),chip*.9);
- slRetro=slRetro*(1.-chip);
- `:''}
+${retro==='.35'?`
+// Traffic wears the paint thin in specks, never in gaps: a solid line has to stay one.
+float slWornAt=length(slAt-slEyeAt);if(slWornAt<60.){vec2 wearAt=slAt.xz+slPlace.xy;
+ float worn=smoothstep(.56,.8,slNoise(wearAt*13.)*.55+slNoise(wearAt*37.)*.45)*(1.-smoothstep(14.,60.,slWornAt));
+ slPaint=mix(slPaint,vec3(.085,.081,.079),worn*.55);slRetro=slRetro*(1.-.5*worn);}
+`:''}
 ${LAMP_LOOP(false,road)}
 slLampDiffuse=slLampDiffuse+slBoreLight(slN);
 ${groundReturn('slPaint')}
