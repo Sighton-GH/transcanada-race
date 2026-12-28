@@ -250,12 +250,16 @@ function classify(near: readonly OpenCell[], x0: number, z0: number, side: numbe
   return { classes, owner, areas };
 }
 /** What the ground of a fine square is used for: its classes, with the streets, railways and brooks that cross it, and the field at each point. */
-export interface LandUseSquare { readonly classes: Uint8Array; field(x: number, z: number): Field | null; readonly region: Region | null }
+export interface LandUseSquare { disturbance?:(x:number,z:number)=>number; readonly classes: Uint8Array; field(x: number, z: number): Field | null; readonly region: Region | null }
 export function useOfSquare(cells: readonly OpenCell[], i: number, j: number): LandUseSquare {
   const x0 = i * SQUARE_M, z0 = j * SQUARE_M, near = cellsUnder(cells, x0, z0, SQUARE_M), { classes, owner, areas } = classify(near, x0, z0, SQUARE_M), step = SQUARE_M / CLASS_PX;
   const stamp = (lines: readonly Line[], kind: number, margin: number) => { for (const line of lines) alongLine(line, x0, z0, step, CLASS_PX, line.half + margin, at => { classes[at] = kind; }); };
   for (const cell of near) { stamp(cell.brooks, LAND.water, 1.5); stamp(cell.streets, LAND.street, 2.5); stamp(cell.rails, LAND.rail, 3); }
-  return { classes, region: near[0]?.region ?? null, field: (x, z) => {
+  return { classes, region: near[0]?.region ?? null, disturbance:(x,z)=>{
+    const at=Math.floor((z-z0)/step)*CLASS_PX+Math.floor((x-x0)/step);
+    const a=areas[owner[at]??0].area;
+    return disturbance(a.crop,a.hectares);
+  },field: (x, z) => {
     const at = Math.floor((z - z0) / step) * CLASS_PX + Math.floor((x - x0) / step), { area, region } = areas[owner[at] ?? 0]!;
     return area.kind === LAND.field || area.kind === LAND.pasture || area.kind === LAND.orchard || area.kind === LAND.vineyard || area.kind === LAND.nursery ? (pack4.farms==='a'?{...fieldAt(area,region,x,z),boundary:area.edges}:fieldAt(area,region,x,z)) : null;
   } };
@@ -308,6 +312,14 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
     } else if (kind === LAND.grassland || kind === LAND.scrub) { mixTo(rgb, kind === LAND.scrub ? SAGE : STRAW, dry); turnSeason(rgb, dry > .5 ? 'dryGrass' : 'grass', season, region); }
     else if (kind === LAND.residential) { if (fine > .72) mixTo(rgb, [118, 112, 104], .5); else if (fine < .24) mixTo(rgb, [62, 82, 42], .6); mixTo(rgb, STRAW, dry * .3); turnSeason(rgb, 'grass', season, region); } else if (kind === LAND.wetland) { mixTo(rgb, [70, 78, 52], Math.max(0, .8 - broad) * .9); turnSeason(rgb, 'marsh', season, region); } else if (kind === LAND.broadleafWood) turnSeason(rgb, 'leafyWood', season, region); else if (kind === LAND.wood) turnSeason(rgb, 'wood', season, region);
     else if (kind === LAND.lawn || kind === LAND.civic || kind === LAND.pitch || kind === LAND.airfield) turnSeason(rgb, 'grass', season, region);
+    if(pack4.farms==='a'&&kind===LAND.wood){
+      const gap=disturbance(area.crop,area.hectares);
+      if(gap>0){
+        const shade:Rgb=gap===3?[60,52,48]:gap===2?[121,97,62]:[135,140,110];
+        mixTo(rgb,shade,season==='winter'?.4:season==='spring'?.68:.87);
+        if(gap!==1)mixTo(rgb,season==='autumn'?[159,120,61]:[84,119,62],Math.min(.7,area.hectares*.045));
+      }
+    }
     if(kind===LAND.grassland||kind===LAND.scrub){
       const patch=reliefNoise(x+44,z-20,5);
       const alpine=region==="rockies"||region==="selkirk",wet=region==="monashee"||region==="shuswap";
@@ -405,4 +417,12 @@ export function mapLevels(data: Uint8Array, px: number): Uint8Array[] {
     out.push(to); from = to; size = half;
   }
   return out;
+}
+
+/** The last numeric slot records age in years for non-farmed event polygons. */
+export function disturbance(event:string,age:number){
+  if(event==='slide')return 1;
+  if(event==='burn')return age>=24?-1:3;
+  if(event==='cut')return age>=16?-1:2;
+  return 0;
 }

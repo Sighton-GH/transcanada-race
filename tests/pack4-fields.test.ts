@@ -14,3 +14,9 @@ it('splits a row at a sub-texel hole and trims both field ends',()=>{
  expect(spans[2]).toBeGreaterThan(.515);
  expect(spans[3]).toBeLessThan(.9);
 });
+import {disturbance} from '../src/world/land-map';
+it('regrows harvested and burned stands but keeps slide paths clear',()=>{
+ expect(disturbance('burn',3)).toBe(3);
+ expect(disturbance('cut',18)).toBe(-1);
+ expect(disturbance('slide',40)).toBe(1);
+});

@@ -1,14 +1,15 @@
 import type {ThingsInput,ThingBuilder} from './land-things';
 import {LAND,STREETS} from './land-classes';
 import {walk} from './line-plan';
-import {forestGap} from './field-layout';
+import {cropSpans,forestGap} from './field-layout';
 import {wash} from './habitat';
 import {landHash} from './land-map';
 
 export function forestWork(input:ThingsInput,out:ThingBuilder){
   const {anchor,use,sampler,bounds}=input;
   farmWorks(input,out);
-  if(!['monashee','rockies','shuswap','selkirk','columbia'].includes(input.region))return;
+  if(!['monashee','rockies','shuswap','selkirk','columbia'].includes(input.region)&&
+     !input.cells.some(c=>c.areas.some(a=>['burn','cut','slide'].includes(a.crop))))return;
   const wooded=(x:number,z:number)=>{
     const k=use.at(x,z);
     return k===LAND.wood||k===LAND.coniferWood||k===LAND.broadleafWood;
@@ -40,7 +41,7 @@ export function forestWork(input:ThingsInput,out:ThingBuilder){
     if(!wooded(x,z)||input.beyondVerge(x,z)>155||input.taken(x,z)||input.built(x,z)||!input.clearing(x,z,0,5))continue;
     const X=x-anchor.x,Z=z-anchor.z,hit=sampler.sample(X,Z);
     if(!hit)continue;
-    const gap=forestGap(input.region,x,z,hit.height+anchor.y,Math.sqrt(Math.max(0,1-hit.normal.y**2)),wash(x,z));
+    const gap=use.disturbance(x,z)||forestGap(input.region,x,z,hit.height+anchor.y,Math.sqrt(Math.max(0,1-hit.normal.y**2)),wash(x,z));
     if(gap!==2&&gap!==3)continue;
     const y=hit.height,h=gap===2?.26+f*.29:2+7*f;
     out.begin(X,Z,true,true);
@@ -71,6 +72,11 @@ function farmWorks(input:ThingsInput,out:ThingBuilder){
       let last;
       for(let i=0;i<=n;i++){
         const X=x+Math.cos(a.bearing)*r*i/n,Z=z+Math.sin(a.bearing)*r*i/n,p=foot(X,Z);
+        if(i&&last){
+          const spans=cropSpans(last.x+anchor.x,last.z+anchor.z,X,Z,a.edges,
+            (u,v)=>!!input.use.field(u,v)&&!input.use.waterWithin(u,v,1)&&!input.taken(u,v));
+          if(spans.length!==2||spans[0]!==0||spans[1]!==1)break;
+        }
         if(!p||!input.use.field(X,Z)||last&&Math.abs(last.y-p.y-3)>.1*r/n)break;
         out.begin(p.x,p.z,true,true);
         const top={...p,y:p.y+3};

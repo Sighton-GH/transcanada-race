@@ -196,14 +196,15 @@ export function scatterLand(input: ScatterInput): LandCardPart[] {
       }
       default: share = 0;
     }
-    if(trials.slopes!=='now'&&away<=150&&share>0){
+    if(pack4.farms==='a'&&away>150&&use.disturbance(x,z)>0)continue;
+    if((trials.slopes!=='now'||pack4.farms==='a')&&away<=150&&share>0){
       const sample=ground(x,z);
       if(!sample)continue;
       const wet=use.waterWithin(x,z,24),steep=Math.sqrt(Math.max(0,1-sample.normal.y**2));
       const h=habitat(region,steep,sample.height+anchor.y,wet);
       const grove=trials.slopes==='c'?shelter(x,z,sample.normal.z,wet):trials.slopes==='b'?hash(Math.floor(a/3),Math.floor(b/3),41):.5;
       if(pack4.farms==='a'){
-        const opening=forestGap(region,x,z,sample.height+anchor.y,steep,wash(x,z));
+        const opening=use.disturbance(x,z)||forestGap(region,x,z,sample.height+anchor.y,steep,wash(x,z));
         if(opening===1)share=0;
         if(opening===2){share*=.035;leafy=true;}
         if(opening===3){share*=.14;leafy=false;}

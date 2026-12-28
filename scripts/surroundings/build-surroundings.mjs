@@ -123,11 +123,17 @@ function compileSection(section, extract, trains) {
   // ---- Areas -----------------------------------------------------------------------------------
   const land = [];
   for (const item of extract.groups.land) {
-    const kind = landClass(item.tags); if (!kind) continue;
+    const t=item.tags;
+    const event=t.natural==='avalanche_path'||t.hazard==='avalanche'?'slide':
+      ['burnt','burned'].includes(t.natural)||t.fire==='yes'||t.burn_date?'burn':
+      ['clearcut','logging'].includes(t.landuse)||t.harvest==='clearcut'?'cut':'';
+    const year=String(t.burn_date??t.harvest_date??t.start_date??'').match(/^\d{4}/)?.[0];
+    const age=year?Math.max(0,Number(String(extract.made).slice(0,4))-Number(year)):0;
+    const kind = event?LAND.wood:landClass(t); if (!kind) continue;
     const lines = placed(item, landReach); if (!lines) continue;
     const size = Math.abs(lines.reduce((sum, l, k) => sum + (item.roles[k] === 'i' ? -1 : 1) * Math.abs(areaOf(l)), 0));
     if (size < 60) continue;
-    land.push({ kind, size: item.roles ? Math.max(size, (b => (b[1] - b[0]) * (b[3] - b[2]) * .3)(boxOf(lines))) : size, lines: lines.map(l => thin(l, kind === LAND.water ? .8 : 1.2)), ...(FARMED.has(kind) ? { farm: [namedCrop(item.tags), Math.round(mainBearing(lines) * 100), hashId(item.id), Math.round(size / 1000) / 10] } : {}), id: item.id });
+    land.push({ kind, size: item.roles ? Math.max(size, (b => (b[1] - b[0]) * (b[3] - b[2]) * .3)(boxOf(lines))) : size, lines: lines.map(l => thin(l, kind === LAND.water ? .8 : 1.2)), ...(event?{farm:[event,0,hashId(item.id),age||0]}:FARMED.has(kind) ? { farm: [namedCrop(item.tags), Math.round(mainBearing(lines) * 100), hashId(item.id), Math.round(size / 1000) / 10] } : {}), id: item.id });
   }
   // Large areas first, what lies on them after; water last of all.
   land.sort((a, b) => Number(a.kind === LAND.water) - Number(b.kind === LAND.water) || b.size - a.size || (a.id < b.id ? -1 : 1));
@@ -291,6 +297,13 @@ function rectangle(ring) {
 export function main(args = process.argv.slice(2)) {
   const at = args.indexOf('--extract'), path = at >= 0 ? args[at + 1] : existsSync(resolve(ROOT, 'assets/geodata/surroundings/tcr-surroundings.bin')) ? 'assets/geodata/surroundings/tcr-surroundings.bin' : null;
   const extract = path ? readExtract(path) : readRoadsideAnswers(), index = {}, lamps = {}, poles = {}, only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
+  if(config.forestExtract){
+    const mapped=readExtract(config.forestExtract).groups;
+    for(const key of ['land','water','streets']){
+      const present=new Set(extract.groups[key].map(item=>item.id));
+      for(const item of mapped[key]??[])if(!present.has(item.id))extract.groups[key].push(item);
+    }
+  }
   if (path&&config.includeRoadsideAnswers) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
   const beside = args.indexOf('--roadside'); if (beside >= 0) { const more = readExtract(args[beside + 1]); Object.assign(extract.groups, { wires: more.groups.wires, barriers: more.groups.barriers }); const had = new Set(extract.groups.points.map(p => p.id)); for (const lamp of more.groups.lamps) if (!had.has(lamp.id)) extract.groups.points.push(lamp); }
   const trains = railLines(extract.groups.rail ?? []);
