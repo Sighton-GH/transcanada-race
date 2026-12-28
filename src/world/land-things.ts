@@ -3,7 +3,7 @@ import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
 import {pack4} from '../trials/pack-4';
-import {mappedAmenity,mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians} from './street-detail';
+import {mappedAmenity,mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians,sidewalkFurniture} from './street-detail';
 import {townAt} from "./town-look";
 import {duplicates,outline} from "./outline.mjs";
 import {trials} from "../trials/pack-3";
@@ -364,7 +364,7 @@ export function buildThings(input: ThingsInput): LandThings {
   rearYards(input,out);
   const crossings:number[]=[],cycles:number[]=[],walks=walkways(input,crossings,cycles);
   townWalks(input,out,ground,walks,crossings);
-  if(pack4.streets==='a'){mappedFurniture(input,out);pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);}
+  mappedFurniture(input,out);pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps);
   if (input.route) roadsideMemorials(input, out);
@@ -491,7 +491,8 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
 function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=>number|undefined,walks:Float32Array,crossings:number[]){
   if(!input.route)return;
   const {anchor,use,route}=input;
-  for(const cell of input.cells)for(const street of cell.streets){
+  for(const cell of input.cells)for(let i=0;i<cell.streets.length;i++){
+    const street=cell.streets[i]!,rank=cell.data.streets[i]![0];
     if(street.half<2||street.half>9)continue;
     if(street.x1<input.bounds.x0||street.z1<input.bounds.z0||street.x0>input.bounds.x1||street.z0>input.bounds.z1)continue;
     for(const side of [-1,1]){
@@ -509,30 +510,22 @@ function townWalks(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)
         const corner=(d:number)=>{
           const x=p.x+dx*(street.half+d),z=p.z+dz*(street.half+d),h=ground(x,z);
           if(h===undefined||Math.abs(h-y)>.55||input.built(x,z)||use.waterWithin(x,z,1)||!input.clearing(x,z,0,1))return;
-          const height=pack4.streets==='a'?curbHeight(crossDistance(walks,crossings,x-anchor.x,z-anchor.z)):.09;
+          const height=curbHeight(crossDistance(walks,crossings,x-anchor.x,z-anchor.z));
           return [x-anchor.x,h+height,z-anchor.z] as const;
         };
         const a=corner(.12),b=corner(town.walk);
         if(!a||!b)continue;
         last=[a,b];
         if(!old||Math.abs(old[0][1]-a[1])>.45||Math.hypot(old[1][0]-b[0],old[1][2]-b[2])>5.5)continue;
-        out.begin(a[0],a[2],true);
-        const face=[old[0],a,b,old[1]];
-        out.face(side>0?face:face.reverse(),[163,160,149]);
-        if(pack4.streets==='a'){
-          const [u,v,w]=old[0];
-          const curb=[old[0],a,[a[0],a[1]-.19,a[2]] as const,[u,v-.19,w] as const];
+        // The aisles of a parking lot have bays on both sides, no sidewalk.
+        if(kind!==LAND.parking||rank!==STREETS.service){
+          out.begin(a[0],a[2],true);
+          const face=[old[0],a,b,old[1]];
+          out.face(side>0?face:face.reverse(),[163,160,149]);
+          const [u,v,w]=old[0],curb=[old[0],a,[a[0],a[1]-.19,a[2]] as const,[u,v-.19,w] as const];
           out.face(side>0?curb.reverse():curb,[139,136,128]);
-          if(p.n%11===3&&!mappedAmenity(input,b[0]+anchor.x,b[2]+anchor.z,16)&&crossDistance(walks,crossings,b[0],b[2])>4){
-            const bus=p.n%33===3,bin=!bus&&p.n%2===0,h=bus?2.6:bin?1:.74;
-            const tint:Rgb=bus?[33,83,128]:bin?[58,81,72]:[192,62,31];
-            const [x,y,z]=b,angle=Math.atan2(p.dz,p.dx);
-            out.begin(x,z,true,true);const record=out.post(undefined,true);out.solid(x,y,z,0,bin?.31:.16,h);
-            out.box(x,y,z,bin?.58:.17,bin?.55:.17,h,angle,tint,tint,0,0,0,.23);
-            out.box(x,y+h-.2,z,bus?.45:.62,bus?.08:bin?.6:.13,bus?.54:.15,angle,tint,tint,0,0,0,0);
-            record();out.begin(x,z,true);
-          }
         }
+        if(kind!==LAND.parking&&rank<=STREETS.minor)sidewalkFurniture(input,out,b,p.n,Math.atan2(p.dz,p.dx),rank===STREETS.major,walks,crossings);
         if(kind===LAND.parking&&p.n%2===0){
           const end=corner(town.walk+4.6);
           if(end&&use.at(end[0]+anchor.x,end[2]+anchor.z)===LAND.parking)

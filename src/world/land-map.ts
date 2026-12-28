@@ -141,6 +141,8 @@ export interface Field { boundary?:Float64Array; crop: Crop; bearing: number; ed
 /** Largest piece of farmland that is one field, hectares. */
 const ONE_FIELD_HA = 9;
 const cropFor = (region: Region, u: number): Crop => { const list = Object.entries(REGION_CROPS[region]) as [Crop, number][]; let t = u * list.reduce((s, [, w]) => s + w, 0); for (const [crop, w] of list) if ((t -= w) < 0) return crop; return list[0]![0]; };
+/** What a region is known for grows on part of the fields whose crop the map doesn't give: orchards by the Shuswap, hay under the pivots of the dry country, blueberries in the Fraser Valley. */
+const localCrop = (region: Region, id: number): Crop | null => region === 'shuswap' && hash(id, 17) < .32 ? 'orchard' : region === 'dry-thompson' ? 'hay' : (region === 'valley' || region === 'valley-east') && hash(id, 18) < .41 ? 'blueberry' : null;
 /**
  * The field a point of farmland belongs to. The map often draws a whole block of farms as one area: that
  * is divided into fields along its own sides, 200 by 400 m blocks cut in one, two or four, as the quarter
@@ -149,19 +151,15 @@ const cropFor = (region: Region, u: number): Crop => { const list = Object.entri
 export function fieldAt(area: { readonly kind: number; readonly crop: string; readonly bearing: number; readonly seed: number; readonly hectares: number }, region: Region, x: number, z: number): Field {
   const { bearing, seed } = area;
   if (area.kind === LAND.orchard || area.kind === LAND.vineyard || area.kind === LAND.nursery) return { crop: area.kind === LAND.orchard ? 'orchard' : area.kind === LAND.vineyard ? 'vineyard' : 'nursery', bearing, edgeM: 99, id: seed };
-  const regional=area.crop||area.kind!==LAND.field?null:
-    region==='shuswap'&&hash(seed,17)<.32?'orchard':
-    region==='dry-thompson'?'hay':
-    (region==='valley'||region==='valley-east')&&hash(seed,18)<.41?'blueberry':null;
-  const known = regional??((CROPS as readonly string[]).includes(area.crop) ? area.crop as Crop : null), grass = area.kind === LAND.pasture;
-  if (area.hectares <= ONE_FIELD_HA) return { crop: known ?? (grass ? 'hay' : cropFor(region, hash(seed, 7))), bearing, edgeM: 99, id: seed };
+  const known = (CROPS as readonly string[]).includes(area.crop) ? area.crop as Crop : area.crop || area.kind !== LAND.field ? null : undefined, grass = area.kind === LAND.pasture;
+  if (area.hectares <= ONE_FIELD_HA) return { crop: known ?? (known === undefined ? localCrop(region, seed) : null) ?? (grass ? 'hay' : cropFor(region, hash(seed, 7))), bearing, edgeM: 99, id: seed };
   const c = Math.cos(bearing), s = Math.sin(bearing), u = x * c + z * s, v = z * c - x * s, U = 400, V = 400;
   const i = Math.floor(u / U), j = Math.floor(v / V), pick = hash(i, j, seed + 3), a = u - i * U, b = v - j * V, cut = .38 + .24 * hash(i, j, seed + 5);
   let k = 0, edge = Math.min(a, U - a, b, V - b);
   if (pick > .18) { const at = V * cut; if (b > at) k = 1; edge = Math.min(edge, Math.abs(b - at)); }
   if (pick > .62) { const at = U * (1 - cut); if (a > at) k += 2; edge = Math.min(edge, Math.abs(a - at)); }
   const id = Math.floor(hash(i * 4 + k, j, seed) * 65536);
-  return { crop: known ?? (grass ? (hash(id, 1) < .3 ? 'cut-hay' : 'hay') : cropFor(region, hash(id, 7))), bearing, edgeM: edge, id };
+  return { crop: known ?? (known === undefined ? localCrop(region, id) : null) ?? (grass ? (hash(id, 1) < .3 ? 'cut-hay' : 'hay') : cropFor(region, hash(id, 7))), bearing, edgeM: edge, id };
 }
 
 interface Area { extent?:readonly [number,number,number,number]; kind: number; crop: string; bearing: number; seed: number; hectares: number; /** Edges as x, z pairs in the frame of the section. */ edges: Float64Array; x0: number; x1: number; z0: number; z1: number }

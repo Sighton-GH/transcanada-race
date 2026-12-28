@@ -47,8 +47,8 @@ export function cropSpans(x:number,z:number,X:number,Z:number,edges:Float64Array
     const a=cuts[i-1],b=cuts[i],n=Math.ceil((b-a)*length*2);
     let start=-1;
     for(let j=0;j<=n;j++){
-      const t=a+(b-a)*j/n,m=t+.5*(b-a)/n;
-      if(j<n&&allowed(x+m*dx,z+m*dz)){if(start<0)start=t;}
+      const t=a+(b-a)*j/n,m=t+.5*(b-a)/n,next=t+(b-a)/n;
+      if(j<n&&allowed(x+m*dx,z+m*dz)&&allowed(x+t*dx,z+t*dz)&&allowed(x+next*dx,z+next*dz)){if(start<0)start=t;}
       else if(start>=0){
         if((t-start)*length>.75)result.push(start+(start===0?0:.12/length),t-(t===1?0:.12/length));
         start=-1;

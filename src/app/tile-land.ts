@@ -32,6 +32,7 @@ import { HIGHWAY_LAMPS, HIGHWAY_POLES } from '../world/generated/land-cells';
 import type { LandUse } from '../world/land-use';
 import { insideRing } from '../world/building-kinds';
 import type { OsmRoadside } from '../world/osm-roadside';
+import { driveways, onDriveway } from '../world/street-detail';
 import { footprintOf, nearBuilding, type PlacedBuilding } from '../world/roadside-buildings';
 import { landBetween } from '../world/medians';
 import { westboundAt } from '../world/westbound';
@@ -420,13 +421,14 @@ function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec
   const close: number[] = [];
   const clock=signal&&tileClocks.get(signal);
   clock?.mark('furniture');
+  const drive=onDriveway(driveways({use,buildings,beyondVerge:(x,z)=>near(x,z).beyond}));
   const scatter:import('../world/land-scatter').ScatterInput={
     route,
     close,
     use, region, sampler, anchor: terrain.anchor, bounds,
     beyondVerge: (x, z) => near(x, z).beyond,
-    taken,
-    bushTaken: (x, z) => taken(x, z, 3, true),
+    taken: (x, z) => taken(x, z) || drive(x, z),
+    bushTaken: (x, z) => taken(x, z, 3, true) || drive(x, z),
     room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY, sea?.(x, z)); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
   };

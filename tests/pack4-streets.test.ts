@@ -37,3 +37,16 @@ it('keeps two all-red intervals with unequal mapped greens',()=>{
  expect(90-b.start-b.green-b.amber).toBe(2);
  expect(b.green).toBe(29);
 });
+import {driveways,onDriveway} from '../src/world/street-detail';
+import {LAND} from '../src/world/land-classes';
+import type {LandUse} from '../src/world/land-use';
+import type {PlacedBuilding} from '../src/world/roadside-buildings';
+it('leads a driveway from a house to its street, from no other building, and keeps what grows off it',()=>{
+ const ring=[{x:0,z:0},{x:12,z:0},{x:12,z:9},{x:0,z:9}],home={ring,facing:{x:0,z:-1},kind:'house'} as unknown as PlacedBuilding;
+ const use={at:(_x:number,z:number)=>z<-10?LAND.street:LAND.residential,waterWithin:()=>false} as unknown as LandUse;
+ const plan=(...buildings:PlacedBuilding[])=>driveways({use,buildings,beyondVerge:()=>40});
+ const drives=plan(home,{...home,kind:'motel'});
+ expect(drives).toEqual([{x:6,z:0,dx:0,dz:-1,length:11}]);
+ const on=onDriveway(drives);
+ expect(on(6,-5)).toBe(true);expect(on(4.8,-9)).toBe(true);expect(on(10,-5)).toBe(false);expect(on(6,4)).toBe(false);
+});
