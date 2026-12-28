@@ -1,3 +1,6 @@
+import {CloudCache} from './cloud-cache';
+const cached=pack.clouds==='a'||pack.clouds==='c';
+import {trials as pack} from '../../trials/pack-6';
 /**
  * The sky: its colour from the sky model, clouds with height and shade, the sun's disc, stars and a moon.
  *
@@ -44,7 +47,7 @@ class SkyPlugin extends MaterialPluginBase {
  override getClassName():string{return 'SkyDomePlugin';}
  override isCompatible(shaderLanguage:number):boolean{return shaderLanguage===0||shaderLanguage===1;}
  private get dome():SkyDome|undefined{return SkyDome.of(this._material);}
- override getSamplers(samplers:string[]):void{samplers.push('skyTable','skyNoise');}
+ override getSamplers(samplers:string[]):void{samplers.push('skyTable','skyNoise');if(cached)samplers.push('skyCache');}
  override getActiveTextures(textures:BaseTexture[]):void{const dome=this.dome;if(dome)textures.push(...dome.textures);}
  override getUniforms(){return {ubo:UNIFORMS.map(name=>({name,size:4,type:'vec4'})),fragment:UNIFORMS.map(name=>`uniform vec4 ${name};`).join('\n')+'\n'};}
  override bindForSubMesh(uniforms:UniformBuffer):void{this.dome?.bind(uniforms);}
@@ -53,7 +56,7 @@ class SkyPlugin extends MaterialPluginBase {
   const index=shaderLanguage===1?1:0,known=SKY_CODE[index];if(known)return known;
   const wgsl=shaderLanguage===1,write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source)).replaceAll('skyAtToken',wgsl?'(fragmentInputs.vPositionW-scene.vEyePosition.xyz)':'(vPositionW-vEyePosition.xyz)').replaceAll('skyPixelToken',wgsl?'fragmentInputs.position.xy':'gl_FragCoord.xy');
   return SKY_CODE[index]={
-   CUSTOM_FRAGMENT_DEFINITIONS:(wgsl?'\nvar skyTableSampler: sampler;var skyTable: texture_2d<f32>;var skyNoiseSampler: sampler;var skyNoise: texture_2d<f32>;\n':'\nuniform highp sampler2D skyTable;uniform highp sampler2D skyNoise;\n')+globals({skyOut:'vec3'},wgsl)+write(FUNCTIONS),
+   CUSTOM_FRAGMENT_DEFINITIONS:(wgsl?'\nvar skyTableSampler: sampler;var skyTable: texture_2d<f32>;var skyNoiseSampler: sampler;var skyNoise: texture_2d<f32>;\n':'\nuniform highp sampler2D skyTable;uniform highp sampler2D skyNoise;\n')+(cached?(wgsl?'\nvar skyCacheSampler: sampler;var skyCache: texture_2d<f32>;\n':'\nuniform highp sampler2D skyCache;\n'):'')+globals({skyOut:'vec3'},wgsl)+write(FUNCTIONS),
    CUSTOM_FRAGMENT_BEFORE_FOG:write(MAIN),
   };
  }
@@ -100,6 +103,12 @@ const MAIN=`
  }
  vec3 disc=skySunColour.xyz*(smoothstep(.99996,.999985,toSun)*18.+pow(max(0.,toSun),900.)*.55+pow(max(0.,toSun),60.)*.05);
  float through=1.;vec3 lit=vec3(0.);
+ ${cached?`
+ vec2 atlas=tex2Lod(skyCache,vec2(.5+atan(d.z,d.x+.000001)/6.283185,clamp(d.y,0.,1.)),0.).xy;
+ float veil=smoothstep(.0,.12,d.y);
+ through=1.-atlas.x*veil;
+ lit=(skyBaseLight.xyz*(atlas.x*.25+atlas.y)+skySunColour.xyz*atlas.y*(.38+skyPhase(toSun)))*veil;
+ `:`
  if(d.y>-.012&&skyCloud.x>.01&&skyCloud.y>.5){
   float up=max(d.y,.0008);float near=skyRise(skyBase.x,up);float far=min(skyRise(skyBase.x+skyBase.y,up),near+22000.);
   float reach=near*.5+far*.5;float fade=exp(-reach*skyBase.z);
@@ -132,6 +141,7 @@ const MAIN=`
    lit=mix(sky*cover,body,fade);
   }
  }
+ `}
  if(skyMoon.w>.01&&d.y>.02&&skyCloud.y>.5){
   vec2 high=(d.xz/(d.y+.06))*8200.+skyPlace.xy*.6;float a=tex2Lod(skyNoise,high/61000.,0.).w;float b=tex2Lod(skyNoise,high/17000.+vec2(.3,.1),0.).z;
   float thin=smoothstep(.5,.95,a*.8+b*.3)*skyMoon.w*smoothstep(.02,.3,d.y);
@@ -151,8 +161,10 @@ export class SkyDome {
  private static readonly byMaterial=new WeakMap<Material,SkyDome>();
  static of(material:Material):SkyDome|undefined{return this.byMaterial.get(material);}
  readonly material:StandardMaterial;private readonly table:RawTexture;private readonly noise:RawTexture;private readonly cells=new Uint16Array(TABLE_W*TABLE_H*4);
+ private cache?:CloudCache;
  private level=2;private state:SkyState|null=null;private axes={east:{x:1,y:0,z:0},up:{x:0,y:1,z:0},north:{x:0,y:0,z:1}};
  constructor(scene:Scene){
+  if(cached)this.cache=new CloudCache(scene);
   this.table=new RawTexture(this.cells,TABLE_W,TABLE_H,Constants.TEXTUREFORMAT_RGBA,scene,false,false,Constants.TEXTURE_BILINEAR_SAMPLINGMODE,Constants.TEXTURETYPE_HALF_FLOAT);this.table.name='sky-table';this.table.wrapU=this.table.wrapV=Constants.TEXTURE_CLAMP_ADDRESSMODE;
   this.noise=new RawTexture(cloudNoise(),CLOUD_NOISE_PX,CLOUD_NOISE_PX,Constants.TEXTUREFORMAT_RGBA,scene,true,false,Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);this.noise.name='cloud-noise';this.noise.wrapU=this.noise.wrapV=Constants.TEXTURE_WRAP_ADDRESSMODE;
   const m=this.material=new StandardMaterial('sky-gradient',scene);m.disableLighting=true;m.emissiveColor=Color3.White();m.backFaceCulling=false;m.fogEnabled=false;
@@ -172,7 +184,7 @@ export class SkyDome {
     for(let n=0;n<3;n++)this.cells[k+n]=ToHalfFloat(Math.min(30,colour[n]!*SKY_LIGHT));this.cells[k+3]=opaque;}}
   this.table.update(this.cells);
  }
- update(state:SkyState):void{this.state=state;}
+ update(state:SkyState):void{this.state=state;this.cache?.update(state,pack.clouds==='c');}
  bind(u:UniformBuffer):void{
   const s=this.state;if(!s)return;const {east,up,north}=this.axes,o=Math.min(1,s.overcast),moon=moonDirection(s.sun);
   // Fair weather: separate heaps of cloud with a base at 1,500 m. Bad weather: one thick low sheet.
@@ -185,7 +197,8 @@ export class SkyDome {
   u.updateFloat4('skyBase',base,thick,Math.min(1/14000,s.hazePerM*1.1),0);
   u.updateFloat4('skyMoon',moon.x,moon.y,moon.z,(1-o)*.8);
   u.updateFloat4('skyFog',s.haze[0],s.haze[1],s.haze[2],s.fog??0);const dim=1-.5*s.night;u.updateFloat4('skyBaseLight',s.skyColour[0]*dim,s.skyColour[1]*dim,s.skyColour[2]*dim,0);
+  if(this.cache)u.setTexture('skyCache',this.cache.texture);
   u.setTexture('skyTable',this.table);u.setTexture('skyNoise',this.noise);
  }
- dispose():void{this.material.dispose();this.table.dispose();this.noise.dispose();}
+ dispose():void{this.material.dispose();this.cache?.texture.dispose();this.table.dispose();this.noise.dispose();}
 }

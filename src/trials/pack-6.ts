@@ -1,5 +1,6 @@
 // Query format: ?try=light:a. Overrides are immutable for this drive.
 export const choices = {
+  clouds: ['quarter dome march in 16 strips', 'two painted decks', 'slow sky atlas'],
   light: ['height probes and warm bounce', 'slope and albedo bounce', 'directional dome fill'],
 } as const
 type Key = keyof typeof choices
