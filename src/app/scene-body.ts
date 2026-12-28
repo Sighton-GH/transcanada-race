@@ -1,221 +1,125 @@
-import {trials} from '../trials/pack-2';
-import { JointData,ColliderDesc, RigidBodyDesc, type Collider, type RigidBody } from '@dimforge/rapier3d-compat';
+import { ColliderDesc, RigidBodyDesc, type Collider, type RigidBody } from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from './physics-world';
-import { PROP_FIXTURE_GROUPS, PROP_RESTING_GROUPS, PROP_SLIDING_GROUPS } from './tree-colliders';
+import { PROP_FIXTURE_GROUPS, PROP_LOOSE_GROUPS, PROP_RESTING_GROUPS, PROP_SLIDING_GROUPS } from './tree-colliders';
 import type { SceneItem } from '../world/road-scene-layout';
-import { debris, displaced, sceneMass } from '../world/scene-impact';
+import { debris, displaced, sceneMass, turnedBy } from '../world/scene-impact';
 import type { WorldRoute } from '../world/route';
 import type { Vec3 } from '../vehicles';
 
-export function tippedHeight(h:number,z:number,angle:number){
- return Math.abs(Math.cos(angle))*h+Math.abs(Math.sin(angle))*z;
-}
-// Layout objects can be replaced on section eviction. Keep stable keys per physics session.
-const motions=new WeakMap<PhysicsWorld,Map<string,{velocity:Vec3;spin:Vec3}>>();
-const saved=new WeakMap<PhysicsWorld,Map<string,NonNullable<ReturnType<typeof displaced.get>>>>();
-export const MAX_MOVING = 24;
-/** How far a woken prop's box goes on below the road. */
-const BELOW_ROAD_M = 2;
+interface Turn { x: number; y: number; z: number; w: number }
+/** Where a struck thing was when its piece of road was last taken away, and how it moved: it is there again when the road comes back in the same drive. */
+interface Kept { at: Vec3; turn: Turn; crush: number; velocity?: Vec3; spin?: Vec3 }
+const kept = new WeakMap<PhysicsWorld, Map<string, Kept>>();
+export const forgetProps = (physics: PhysicsWorld): void => void kept.delete(physics);
 
-/** Exchange a fixture for an equivalent sleeping mass just before contact.
- * Constrain it to the road plane, sampling the grade as it slides. */
+/** So many struck things move at once; they come to rest within seconds and make room for others. */
+export const MAX_MOVING = 64;
+/** How far an untouched prop's box goes on below the road. */
+const BELOW_ROAD_M = 2;
+/** From this weight on a thing only slides and turns: no car throws an excavator over. */
+const HEAVY_KG = 8000;
+/** Where a car's nose meets a thing, over the road. */
+const BUMPER_M = .45;
+const STILL_MPS = .08, VEHICLES: ReadonlySet<string> = new Set(['police', 'work-pickup', 'car', 'ambulance', 'fire-engine', 'tow-truck', 'crashed-truck', 'crash-truck', 'dump-truck']);
+const about = (angle: number): Turn => ({ x: 0, y: Math.sin(angle / 2), z: 0, w: Math.cos(angle / 2) });
+
+/**
+ * One thing at a roadworks or crash scene. Untouched it is a fixture. Just before a car or another thing meets it, it becomes a body of its
+ * weight that rests in place; from the first blow on it is a body like any other: it slides, tumbles, falls and lies on the ground, against
+ * walls, cars and other things.
+ */
 export class SceneBody {
-  private key:string;
   private fixed?: Collider;
   private body?: RigidBody;
+  private readonly key: string;
   private readonly mass: number;
   private readonly start: Vec3;
   private readonly heading: number;
-  private angle: number;
+  private turn: Turn;
   private crush = 0;
   private slow = 0;
-  private anchor?:RigidBody;
-  private tip=0;
-  private lift=0;
-  private rise=0;
-  private previousSpeed = 0;
-  constructor(private physics: PhysicsWorld, private route: WorldRoute, private item: SceneItem,
-    readonly at: Vec3, private half: Vec3, angle: number) {
-    this.start = {...at}; this.heading = this.angle = angle; this.mass = sceneMass(item.model);
-    this.key=item.s+'/'+item.seed+'/'+item.model.kind;
-    const old=trials.props!=='now'&&saved.get(physics)?.get(this.key);
-    if(!old&&trials.props!=='now')displaced.delete(item);
-    if(old){
-      displaced.set(item,old);
-      this.at.x+=old.x;this.at.y+=old.y;this.at.z+=old.z;
-      this.angle+=old.yaw;this.tip=old.tip??0;this.crush=old.crush;
-    }
+  private speed = 0;
+  /** Struck: no longer held to its place on the road. */
+  private loose = false;
+  constructor(private readonly physics: PhysicsWorld, private readonly route: WorldRoute, private readonly item: SceneItem, readonly at: Vec3, private readonly half: Vec3, heading: number) {
+    this.start = { ...at }; this.heading = heading; this.turn = about(heading); this.mass = sceneMass(item.model); this.key = `${item.s}/${item.seed}/${item.model.kind}`;
+    const before = kept.get(physics)?.get(this.key);
+    if (before) { Object.assign(this.at, before.at); this.turn = before.turn; this.crush = before.crush; this.loose = this.mass < HEAVY_KG; this.show(); } else displaced.delete(item);
     this.park();
-    const motion=motions.get(physics)?.get(this.key);
-    if(old&&motion){
-      this.wake();
-      this.body?.setLinvel(motion.velocity,true);
-      this.body?.setAngvel(motion.spin,true);
-      motions.get(physics)?.delete(this.key);
-    }
+    if (before?.velocity && before.spin) { this.wake(); this.body?.setLinvel(before.velocity, true); this.body?.setAngvel(before.spin, true); }
   }
-  private get free(){
-    return trials.props!=='now';
-  }
-  private park() {
-    this.fixed = this.physics.addFixture(this.at,this.half,this.angle);
-    this.fixed.setCollisionGroups(PROP_FIXTURE_GROUPS);
-    const pose=saved.get(this.physics)?.get(this.key);
-    if(this.free&&pose?.orientation){
-      this.fixed.setRotation(pose.orientation);
-      if(pose.pivot===0&&pose.matrix){
-        const m=pose.matrix,p=this.fixed.translation(),h=this.half.y;
-        this.fixed.setTranslation({x:p.x+h*m[1],y:p.y+h*(m[4]-1),z:p.z+h*m[7]});
-      }
-      return;
-    }
-    if(this.tip&&trials.props!=='now'){
-      this.fit(this.fixed);
-      const p=this.fixed.translation(),offset=Math.sin(this.tip)*this.half.y;
-      this.fixed.setTranslation({x:p.x+Math.sin(this.angle)*offset,
-        y:p.y+tippedHeight(this.half.y,this.half.z,this.tip)-this.half.y,
-        z:p.z+Math.cos(this.angle)*offset});
-    }
-  }
-  get sliding() { return this.previousSpeed >= .08; }
-  inReachOf(other: SceneBody) {
-    const span = Math.hypot(this.half.x,this.half.z)+Math.hypot(other.half.x,other.half.z);
+  get moving(): boolean { return !!this.body; }
+  get sliding(): boolean { return this.speed >= STILL_MPS; }
+  inReachOf(other: SceneBody): boolean {
+    const span = Math.hypot(this.half.x, this.half.z) + Math.hypot(other.half.x, other.half.z);
     // Two ticks of closing distance, including a possible 430 km/h strike.
-    return Math.abs(this.at.y-other.at.y)<this.half.y+other.half.y+1 &&
-      Math.hypot(this.at.x-other.at.x,this.at.z-other.at.z)<span+Math.max(2,other.previousSpeed/60);
+    return Math.abs(this.at.y - other.at.y) < this.half.y + other.half.y + 1 && Math.hypot(this.at.x - other.at.x, this.at.z - other.at.z) < span + Math.max(2, other.speed / 60);
   }
-  get moving() { return !!this.body; }
-  close(p: Vec3) {
-    return Math.abs(p.y-this.at.y)<5 && (p.x-this.at.x)**2+(p.z-this.at.z)**2 < (5+this.half.z)**2;
+  close(p: Vec3): boolean { return Math.abs(p.y - this.at.y) < 5 && (p.x - this.at.x) ** 2 + (p.z - this.at.z) ** 2 < (5 + this.half.z) ** 2; }
+
+  private park(): void {
+    this.fixed = this.physics.addFixture(this.at, this.half, this.heading);
+    if (this.loose) this.fixed.setRotation(this.turn);
+    this.fixed.setCollisionGroups(PROP_FIXTURE_GROUPS);
   }
-  wake() {
+  wake(): void {
     if (!this.fixed || !this.mass) return;
-    const { world } = this.physics, p = this.fixed.translation(), q = this.fixed.rotation();
-    if(trials.props!=='now'){
-      const o=this.physics.origin;
-      p.x=this.at.x-o.x;p.y=this.at.y-o.y;p.z=this.at.z-o.z;
-    }
+    const { world, origin } = this.physics, h = this.half, resting = !this.loose;
     this.physics.removeFixture(this.fixed); this.fixed = undefined;
-    const h = this.half;
-    this.body = world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(p.x,p.y,p.z).setRotation(q)
-      .enabledTranslations(true,false,true).enabledRotations(false,true,false).setGravityScale(0).setCcdEnabled(true)
-      .setLinearDamping(this.mass>8000?5:1.8).setAngularDamping(2).setSleeping(true));
-    // The box reaches into the ground, where nothing else meets it. A fast car can be more than a metre inside before the
+    // Air slows a cone far more than a car, and tracks dig in.
+    const body = this.body = world.createRigidBody(RigidBodyDesc.dynamic().setTranslation(this.at.x - origin.x, this.at.y - origin.y, this.at.z - origin.z).setRotation(this.turn)
+      .enabledTranslations(true, !resting, true).enabledRotations(!resting, true, !resting).setGravityScale(resting ? 0 : 1).setCcdEnabled(true)
+      .setLinearDamping(this.mass >= HEAVY_KG ? 5 : this.mass < 100 ? 1.2 : this.mass < 1000 ? .5 : .05).setAngularDamping(this.mass >= HEAVY_KG ? 2 : .4).setSleeping(true));
+    // Untouched, the box reaches into the ground, where nothing else meets it. A fast car can be more than a metre inside before the
     // engine answers, and a box no deeper than that pushed the car down into the road, where it stopped dead from 350 km/h.
-    if(this.free){
-      this.body.setEnabledTranslations(true,true,true,false);
-      this.body.setEnabledRotations(true,true,true,false);
-      this.body.setGravityScale(1,false);
-      this.body.setRotation(saved.get(this.physics)?.get(this.key)?.orientation??{x:Math.sin(this.tip/2)*q.w,y:q.y*Math.cos(this.tip/2),z:-q.y*Math.sin(this.tip/2),w:q.w*Math.cos(this.tip/2)},false);
-    }
-    const hit=world.createCollider(ColliderDesc.cuboid(h.x,h.y+BELOW_ROAD_M/2,h.z).setTranslation(0,-BELOW_ROAD_M/2,0).setCollisionGroups(PROP_RESTING_GROUPS).setMass(this.mass).setFriction(.45).setRestitution(.05),this.body);
-    if(this.free){
-      hit.setHalfExtents(h);hit.setTranslationWrtParent({x:0,y:0,z:0});
-      hit.setMass(this.mass);hit.setCollisionGroups(0x0040_ffff);
-    }
-    if(trials.props==='b'){
-      // Keep the broad side from rolling over. The lower corners of the
-      // oriented box supply the contact points for pitch and sliding.
-      this.body.setEnabledRotations(true,true,false,false);
-      hit.setFriction(.72);
-    }
-    const kind=this.item.model.kind;
-    if(trials.props==="c"&&(kind==="sign"||kind==="signal")){
-      const base={x:p.x,y:p.y-this.half.y,z:p.z},zero={x:0,y:0,z:0};
-      this.anchor=world.createRigidBody(RigidBodyDesc.fixed().setTranslation(base.x,base.y,base.z)
-        .setRotation({x:0,y:Math.sin(this.heading/2),z:0,w:Math.cos(this.heading/2)}));
-      world.createImpulseJoint(JointData.revolute(zero,zero,{x:1,y:0,z:0}),this.anchor,this.body,true);
-      hit.setHalfExtents(this.half);hit.setTranslationWrtParent({x:0,y:this.half.y,z:0});
-      this.body.setTranslation({x:p.x,y:p.y-this.half.y,z:p.z},false);
-      hit.setMass(this.mass);hit.setCollisionGroups(0x0040_ffff);
-    }
-    if(['police','work-pickup','car','ambulance','fire-engine','tow-truck','crashed-truck','crash-truck','dump-truck'].includes(kind)){
-      this.physics.sceneVehicles.set(hit.handle,(kind==='police'?'police-':'')+'scene-'+this.item.seed);
-    }
+    const deep = resting ? BELOW_ROAD_M : 0, box = world.createCollider(ColliderDesc.cuboid(h.x, h.y + deep / 2, h.z).setTranslation(0, -deep / 2, 0).setMass(this.mass)
+      .setCollisionGroups(resting ? PROP_RESTING_GROUPS : PROP_LOOSE_GROUPS).setFriction(.5).setRestitution(.05), body);
+    if (VEHICLES.has(this.item.model.kind)) this.physics.sceneVehicles.set(box.handle, (this.item.model.kind === 'police' ? 'police-' : '') + 'scene-' + this.item.seed);
   }
-  private fit(hit:Collider){
-    const h=this.half;
-    hit.setHalfExtents({x:h.x,y:tippedHeight(h.y,h.z,this.tip),z:tippedHeight(h.z,h.y,this.tip)});
+  /** The first blow has given it its speed: from now on it falls and tumbles as it will. It was met low, so what is tall turns over the car's nose, and what is light flies up. */
+  private release(body: RigidBody): void {
+    this.loose = true; const v = body.linvel(), box = body.collider(0), h = this.half, speed = Math.hypot(v.x, v.z);
+    box.setHalfExtents(h); box.setTranslationWrtParent({ x: 0, y: 0, z: 0 }); box.setMass(this.mass); box.setCollisionGroups(PROP_LOOSE_GROUPS);
+    body.setEnabledTranslations(true, true, true, true); body.setEnabledRotations(true, true, true, true); body.setGravityScale(1, true);
+    const lever = h.y - Math.min(BUMPER_M, h.y * .7), spin = Math.min(14 / Math.max(1, speed), lever * 3 / (h.y * h.y + Math.min(h.x, h.z) ** 2)) * (this.mass < 100 ? 1 : .5), w = body.angvel();
+    body.setLinvel({ x: v.x, y: this.mass < 100 ? Math.min(5, speed * .13) : 0, z: v.z }, true); body.setAngvel({ x: w.x - v.z * spin, y: w.y, z: w.z + v.x * spin }, true);
   }
-  private removeBody(body:RigidBody){
-    this.physics.sceneVehicles.delete(body.collider(0).handle);
-    this.physics.world.removeRigidBody(body);
-    if(this.anchor){this.physics.world.removeRigidBody(this.anchor);this.anchor=undefined;}
-  }
-  step(near: boolean) {
+  private removeBody(body: RigidBody): void { this.physics.sceneVehicles.delete(body.collider(0).handle); this.physics.world.removeRigidBody(body); this.body = undefined; }
+
+  step(near: boolean): void {
     const b = this.body; if (!b) return;
-    const v = b.linvel(), speed = Math.hypot(v.x,v.z);
-    if (!this.free && (speed >= .08) !== this.sliding) b.collider(0).setCollisionGroups(speed >= .08 ? PROP_SLIDING_GROUPS : PROP_RESTING_GROUPS);
-    if(!this.free&&this.mass<=750){
-      // The road constrains horizontal motion. A light shell tumbles
-      // about its base with a short ballistic hop after the impulse.
-      if(this.mass<100&&speed-this.previousSpeed>1)this.rise=Math.min(5,speed*.13);
-      this.rise-=9.81/120;
-      this.lift=Math.max(0,this.lift+this.rise/120);
-      if(!this.lift)this.rise=0;
-      if((this.tip>0||speed>1.5)&&this.tip<Math.PI/2)this.tip=Math.min(Math.PI/2,this.tip+Math.max(3,Math.min(14,speed))/120);
-    }
-    const settling=this.free?!b.isSleeping():this.lift>0||this.tip>0&&this.tip<Math.PI/2;
-    if (!settling&&speed < .08 && Math.abs(b.angvel().y)<.04) {
-      this.previousSpeed = speed;
-      if (!near && ++this.slow > 30) {
-        this.removeBody(b); this.body = undefined;
-        this.park();
-      }
-      return;
+    if (b.isSleeping()) { this.speed = 0; if (!near && ++this.slow > 30) { this.removeBody(b); this.park(); } return; }
+    const v = b.linvel(), before = this.speed, speed = this.speed = Math.hypot(v.x, v.y, v.z), heavy = this.mass >= HEAVY_KG;
+    if (!this.loose) {
+      if (heavy && speed >= STILL_MPS !== before >= STILL_MPS) b.collider(0).setCollisionGroups(speed >= STILL_MPS ? PROP_SLIDING_GROUPS : PROP_RESTING_GROUPS);
+      if (speed < STILL_MPS && Math.abs(b.angvel().y) < .04) { if (!near && ++this.slow > 30) { this.removeBody(b); this.park(); } return; }
+      if (!heavy) this.release(b);
     }
     this.slow = 0;
-    const origin = this.physics.origin, pos = b.translation(), q = b.rotation();
-    this.at.x = pos.x+origin.x; this.at.z = pos.z+origin.z;
-    const p = this.route.project(this.at.x,this.at.z,this.item.s,180);
-    if(this.free){
-      const pinned=trials.props==='c'&&(this.item.model.kind==='sign'||this.item.model.kind==='signal');
-      this.at.y=pos.y+origin.y+(pinned?this.half.y:0);
-      this.tip=Math.atan2(2*(q.w*q.x-q.y*q.z),1-2*(q.x*q.x+q.z*q.z));
-    }else{
-    this.at.y = this.start.y+p.sample.y-this.route.sample(this.item.s).y;
-    b.setTranslation({...pos,y:this.at.y-origin.y},false);
-    if(trials.props!=="now"&&this.tip){
-      const hit=b.collider(0);this.fit(hit);
-      hit.setTranslationWrtParent({x:0,y:this.lift+tippedHeight(this.half.y,this.half.z,this.tip)-this.half.y,z:Math.sin(this.tip)*this.half.y});
-    }
-    }
-    this.angle = 2*Math.atan2(q.y,q.w);
-    if(this.mass>750)this.crush = Math.max(this.crush, Math.min(.38,(speed-this.previousSpeed)/(this.mass>8000?45:30)));
-    this.previousSpeed = speed;
-    const yaw = this.angle-this.heading;
-    displaced.set(this.item,{x:this.at.x-this.start.x,y:this.at.y-this.start.y,z:this.at.z-this.start.z,yaw,crush:this.crush,tip:this.tip,lift:this.lift});
-    if(trials.props!=='now'){
-      if(this.free){
-        const d=displaced.get(this.item)!;
-        const a=Math.cos(this.heading/2),r=-Math.sin(this.heading/2);
-        const x=q.x*a-q.z*r,y=q.y*a+q.w*r,z=q.z*a+q.x*r,w=q.w*a-q.y*r;
-        d.matrix=[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y),2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x),2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)];
-        d.orientation={x:q.x,y:q.y,z:q.z,w:q.w};
-        d.pivot=trials.props==='c'&&(this.item.model.kind==='sign'||this.item.model.kind==='signal')?0:this.half.y;
-      }
-      let records=saved.get(this.physics);
-      if(!records)saved.set(this.physics,records=new Map());
-      records.set(this.key,displaced.get(this.item)!);
-    }
-    if(this.mass<100)return;
-    let obstacles = debris.get(this.route);
-    if (!obstacles) debris.set(this.route,obstacles=new Map());
-    const s = Math.abs(Math.sin(this.angle-p.sample.heading)), c = Math.abs(Math.cos(this.angle-p.sample.heading));
-    obstacles.set(this.item,{id:'debris-'+this.item.seed,progressM:p.chainage,laneOffsetM:p.lateral,direction:1,
-      speedMps:0,widthM:2*(this.half.x*c+this.half.z*s),lengthM:2*(this.half.x*s+this.half.z*c),standOffM:3});
+    const { origin } = this.physics, pos = b.translation(), p = this.route.project(pos.x + origin.x, pos.z + origin.z, this.item.s, 180); this.turn = b.rotation();
+    this.at.x = pos.x + origin.x; this.at.z = pos.z + origin.z;
+    if (heavy) { this.at.y = this.start.y + p.sample.y - this.route.sample(this.item.s).y; b.setTranslation({ x: pos.x, y: this.at.y - origin.y, z: pos.z }, false); } else this.at.y = pos.y + origin.y;
+    // Past the edge of the loaded ground nothing would hold it.
+    if (this.physics.belowStreamedFloor(this.at.y)) { this.removeBody(b); this.park(); }
+    if (this.mass > 750) this.crush = Math.max(this.crush, Math.min(.38, (speed - before) / (heavy ? 45 : 30)));
+    this.show(); this.keep();
+    if (this.mass < 100) return;
+    let obstacles = debris.get(this.route); if (!obstacles) debris.set(this.route, obstacles = new Map());
+    const angle = 2 * Math.atan2(this.turn.y, this.turn.w) - p.sample.heading, s = Math.abs(Math.sin(angle)), c = Math.abs(Math.cos(angle));
+    obstacles.set(this.item, { id: `debris-${this.item.seed}`, progressM: p.chainage, laneOffsetM: p.lateral, direction: 1, speedMps: 0, widthM: 2 * (this.half.x * c + this.half.z * s), lengthM: 2 * (this.half.x * s + this.half.z * c), standOffM: 3 });
   }
-  dispose() {
-    if(this.free&&this.body&&!this.body.isSleeping()){
-      // Capture the last solver pose even if streaming runs before step().
-      this.step(true);
-      let records=motions.get(this.physics);
-      if(!records)motions.set(this.physics,records=new Map());
-      records.set(this.key,{velocity:this.body.linvel(),spin:this.body.angvel()});
-    }
+  /** Tells the picture where it is. */
+  private show(): void {
+    displaced.set(this.item, { x: this.at.x - this.start.x, y: this.at.y - this.start.y, z: this.at.z - this.start.z, middle: this.half.y, crush: this.crush, turn: turnedBy(this.turn, this.heading) });
+  }
+  private keep(motion?: Pick<Kept, 'velocity' | 'spin'>): void {
+    let all = kept.get(this.physics); if (!all) kept.set(this.physics, all = new Map());
+    all.set(this.key, { at: { ...this.at }, turn: this.turn, crush: this.crush, ...motion });
+  }
+  dispose(): void {
+    if (this.body && this.loose) { const b = this.body, still = b.isSleeping(); this.step(true); if (this.body) this.keep(still ? undefined : { velocity: b.linvel(), spin: b.angvel() }); }
     if (this.fixed) this.physics.removeFixture(this.fixed);
     if (this.body) this.removeBody(this.body);
-    if(trials.props==='now')displaced.delete(this.item);
     debris.get(this.route)?.delete(this.item);
   }
 }

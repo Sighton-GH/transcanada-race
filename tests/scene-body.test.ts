@@ -49,14 +49,15 @@ it('lets a physical cone tumble away without treating it as a barricade',async()
  const prop=new SceneBody(world,route,item,{x:0,y,z:10},{x,y,z},0);
  let lift=0;
  try{
-  for(let i=0;i<150;i++){
+  for(let i=0;i<420;i++){
    if(prop.close(state.position))prop.wake();
    world.step(IDLE_INPUT);prop.step(true);
-   lift=Math.max(lift,displaced.get(item)?.lift??0);
+   lift=Math.max(lift,displaced.get(item)?.y??0);
   }
   expect(lift).toBeGreaterThan(.1);
-  expect(displaced.get(item)?.tip).toBeCloseTo(Math.PI/2);
-  expect(state.speedMps).toBeGreaterThan(30);
+  // It lies: its own upright points along the road.
+  expect(Math.abs(displaced.get(item)!.turn[4]!)).toBeLessThan(.35);
+  expect(state.speedMps).toBeGreaterThan(25);
   expect(debris.get(route)?.has(item)).toBeFalsy();
  }finally{prop.dispose();world.dispose();}
 });

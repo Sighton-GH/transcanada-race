@@ -1,6 +1,9 @@
+import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
+import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {SkinFinder} from './car-body';
 import type {SurfaceData} from './car-surfaces';
-import type {DamageZones} from './damage-shape';
+import {DENT_ACROSS,DENT_ALONG} from '../vehicles/damage';
+import {deformBody,type BodyFrame,type DamageZones} from './damage-shape';
 
 /** From how hard a hit on one end the screen there cracks (looks only). */
 export const CRACKS_FROM=.38;
@@ -33,3 +36,41 @@ export function crackLines(glass:{positions:ArrayLike<number>;indices:ArrayLike<
  for(const k of [1,2,3])for(let i=0;i<rays;i++)if(random()<[0,.95,.62,.35][k]!){const a=ends[i]![k]!,b=ends[(i+1)%rays]![k]!;strip([a,[(a[0]+b[0])/2*.98+cx*.02,(a[1]+b[1])/2*.98+cy*.02],b],.0026);}
  return indices.length?{positions,indices,uvs}:null;
 }
+
+/** How strongly a side is scratched at a place along the car (0 tail, 1 nose), from where it was hit. */
+export function scratched(dents:readonly number[]|undefined,side:-1|1,along:number):number{
+ if(!dents)return 0;let most=0;const column=side<0?0:DENT_ACROSS-1,row=along*(DENT_ALONG-1);
+ for(let j=0;j<DENT_ALONG;j++){
+  // An end that was pushed in over its whole width was not rubbed.
+  const rubbed=dents[column+DENT_ACROSS*j]!-dents[(side<0?1:DENT_ACROSS-2)+DENT_ACROSS*j]!;most=Math.max(most,rubbed*Math.max(0,1-Math.abs(j-row)/1.7));
+ }
+ return Math.min(1,most*24);
+}
+const STREAKS=11,STREAK_STEP_M=.09;
+/**
+ * Bare metal where a barrier or another car rubbed along the side: thin streaks on the paint, more of them the harder it rubbed.
+ * They bend with the bodywork. The same car always gets the same ones.
+ */
+export class Scratches{
+ private readonly finder:SkinFinder;
+ constructor(positions:ArrayLike<number>,indices:ArrayLike<number>,private readonly frame:BodyFrame,private readonly seed:number){this.finder=new SkinFinder(positions,indices);}
+ on(side:-1|1,zones:DamageZones):(SurfaceData&{normals:number[]})|null{
+  const {frame,finder}=this,view=side<0?'left':'right',height=frame.maxY-frame.minY,base:number[]=[],normals:number[]=[],indices:number[]=[],uvs:number[]=[];
+  if(!zones.dents?.some((v,i)=>v>.002&&i%DENT_ACROSS===(side<0?0:DENT_ACROSS-1)&&i<DENT_ACROSS*DENT_ALONG))return null;
+  let s=(this.seed>>>0)||1;const random=()=>{s=(Math.imul(s,48271)+11)>>>0;return s/4294967296;};
+  for(let k=0;k<STREAKS;k++){
+   const from=(k+random())/STREAKS,y=frame.minY+height*(.30+.30*random()),slope=(random()-.5)*.03,half=.003+.012*random()**2;
+   for(let z=frame.minZ;z<frame.maxZ;z+=STREAK_STEP_M){
+    const gap=random()<.14,level=scratched(zones.dents,side,(z-frame.minZ)/(frame.maxZ-frame.minZ));if(gap||level<=from*.9)continue;
+    const wide=half*(.4+level),at=(h:number,u:number)=>finder.find(view,z+u,y+slope*(z+u)+h),four=[at(-wide,0),at(wide,0),at(wide,STREAK_STEP_M),at(-wide,STREAK_STEP_M)];
+    // Not over a wheel arch or a gap: there the skin jumps inwards.
+    if(four.some(p=>!p||Math.abs(p.normal[0])<.35)||Math.max(...four.map(p=>Math.abs(p!.position[0])))-Math.min(...four.map(p=>Math.abs(p!.position[0])))>.03)continue;
+    const start=base.length/3;for(const p of four){const n=p!.normal,out=n[0]*side>0?1:-1;base.push(p!.position[0]+n[0]*out*.004,p!.position[1]+n[1]*out*.004,p!.position[2]+n[2]*out*.004);normals.push(n[0]*out,n[1]*out,n[2]*out);uvs.push(0,0);}
+    indices.push(...(side<0?[0,1,2,0,2,3]:[0,2,1,0,3,2]).map(i=>i+start));
+   }
+  }
+  if(!indices.length)return null;const positions=deformBody(base,[],frame,zones);return{positions,indices,uvs,normals};
+ }
+}
+/** Gives a mesh another shape altogether. */
+export function setShape(mesh:Mesh,{positions,indices,uvs,normals}:SurfaceData&{normals:number[]}):void{const data=new VertexData();data.positions=positions;data.indices=indices;data.uvs=uvs;data.normals=normals;data.applyToMesh(mesh,true);}

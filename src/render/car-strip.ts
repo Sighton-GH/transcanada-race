@@ -1,10 +1,8 @@
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import type {Scene} from '@babylonjs/core/scene';
-import type {Strip} from '../ai/roadblock';
-import {trials} from '../trials/pack-2';
+/** The spike strip that police lay across a lane: a dark band with reflective marks that a driver sees in time. */
 export function buildStrip(scene:Scene){
- if(trials.police==='now')return;
  const bar=MeshBuilder.CreateBox('strip',{width:2.7,height:.055,depth:.42},scene);
  const dark=new StandardMaterial('strip rubber',scene),bright=new StandardMaterial('strip reflectors',scene);
  dark.diffuseColor.set(.04,.05,.06);bright.emissiveColor.set(.92,.53,.025);
@@ -14,7 +12,7 @@ export function buildStrip(scene:Scene){
   tooth.parent=bar;tooth.position.x=i*.202;tooth.material=bright;
  }
  bar.setEnabled(false);
- return (strip:Strip|undefined,origin:{x:number;y:number;z:number})=>{
+ return (strip:{x:number;y:number;z:number;heading:number}|undefined,origin:{x:number;y:number;z:number})=>{
   bar.setEnabled(!!strip);
   if(!strip)return;
   bar.rotation.y=strip.heading;

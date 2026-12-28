@@ -1,5 +1,4 @@
 import {trials as pack3} from '../trials/pack-3';
-import {trials as pack2} from '../trials/pack-2';
 import {SkyGrid} from '../render/openness'
 import {postBends} from '../world/roadside-damage';
 /**
@@ -71,7 +70,6 @@ export class TileWorkshopHost {
 
   receive(request: WorkshopRequest): void {
     if (request.type === 'open') {
-      if(request.pack2)Object.assign(pack2,request.pack2);
       if(request.pack3)Object.assign(pack3,request.pack3);
       this.horizons.clear()
       this.opened = this.open(request.lengthM);

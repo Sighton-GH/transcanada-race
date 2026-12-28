@@ -46,7 +46,7 @@ describe('wanted level: offences start a chase past a threshold', () => {
     expect(offences(state)).toBe(3); expect(state.requestedGroundUnits).toBe(1);
     expect(state.heat).toBeGreaterThanOrEqual(25); expect(state.stage).toBe('active');
     expect(wantedMessage(state)).toBe('Speeding: 3 offences, 1 police unit after you.');
-    expect(pursuitStatusLabel(state)).toBe('PURSUIT · ACTIVE · 1 UNIT');
+    expect(pursuitStatusLabel(state)).toBe('PURSUIT · LEVEL 1 · 1 UNIT');
   });
 
   it('a racing player on a 100 km/h road brings the police in about a minute and a half through the campaign', () => {
@@ -71,10 +71,10 @@ describe('wanted level: offences start a chase past a threshold', () => {
 });
 
 describe('wanted level: more offences, more police', () => {
-  it('adds a unit every offencesPerUnit offences past the threshold, without a difficulty cap', () => {
+  it('adds a unit every offencesPerUnit offences past the threshold, up to the units of the last response level', () => {
     expect([0, 2, 3, 4, 5, 6, 7, 9, 20].map(n => wantedUnits('balanced', n))).toEqual([0, 0, 1, 1, 2, 2, 3, 4, 9]);
-    expect([1, 2, 4, 6, 8, 10, 12, 30].map(n => wantedUnits('relentless', n))).toEqual([0, 1, 2, 3, 4, 5, 6, 15]);
-    expect([3, 4, 7, 30].map(n => wantedUnits('relaxed', n))).toEqual([0, 1, 2, 9]);
+    expect([1, 2, 4, 6, 8, 10, 12, 30].map(n => wantedUnits('relentless', n))).toEqual([0, 1, 2, 3, 4, 5, 6, 12]);
+    expect([3, 4, 7, 30].map(n => wantedUnits('relaxed', n))).toEqual([0, 1, 2, 6]);
     expect([1, 2, 3, 4, 6].map(wantedHeat)).toEqual([25, 40, 55, 70, 100]);
   });
 
@@ -86,7 +86,7 @@ describe('wanted level: more offences, more police', () => {
       run(state, .1, cruise(20, { seenByPolice: true }), clock);
       counts.push(state.requestedGroundUnits);
     }
-    expect(counts).toEqual([1, 2, 3, 4, 5]);
+    expect(counts).toEqual([1, 2, 4, 6, 9]); // Two cars more at each response level from the third on (police-tactics.ts).
     expect(state.helicopterRequested).toBe(true); expect(state.stage).toBe('intense');
   });
 
@@ -123,7 +123,7 @@ describe('wanted level: cooling down', () => {
     const state = createPursuit('balanced'), clock = { t: 0 };
     state.wanted!.offences = 7; state.wanted!.total = 7;
     run(state, 2, cruise(60, { seenByPolice: true }), clock);
-    expect(state.requestedGroundUnits).toBe(3);
+    expect(state.requestedGroundUnits).toBe(4);
     // Out of sight while still fast: escaping by outrunning them is allowed.
     run(state, PURSUIT_PRESETS.balanced.escapeS - 1, cruise(60), clock);
     expect(state.requestedGroundUnits).toBeGreaterThan(0);

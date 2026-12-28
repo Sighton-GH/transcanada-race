@@ -381,14 +381,14 @@ function* prepareSurfaces(tile: Readonly<NationalTileData>, frame: LocalFrame, r
   if (structure.positions.length > 24000) structure = compactSurface(structure);
   cutStructureBed(terrain.mesh.positions,structure);
   const rail = extra?.steel.indices.length ? joinSurfaces(graded.rail, extra.steel) : graded.rail;
-  const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[] }, boolean]> = [
+  const runtime: Array<[RuntimeSurfaceKind, { positions: Float32Array; indices: Uint32Array; uvs: number[]; solid?: Uint32Array }, boolean]> = [
     ['barrier', graded.barrier, false], ['rail', rail, false], ['structure', structure, false],
     ...waterSurfacesOfTile(route, crossings, frame, anchor, [tile.startChainage, tile.endChainage], berth).map(w => [`water-${w.tone}`, w, true] as [RuntimeSurfaceKind, typeof w, boolean]),
   ];
   for (const [kind, surface, visualOnly] of runtime) {
     if (!surface.indices.length || leases.some(lease => lease.kind === kind)) continue;
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error(`Corridor ${kind} exceeds the installed coordinate bounds`);
-    leases.push({ tileId: tile.id, kind, visualOnly, mesh: { positions: surface.positions, indices: surface.indices }, anchor, uvs: surface.uvs, collision: null, visualDispose: null,
+    leases.push({ tileId: tile.id, kind, visualOnly, mesh: { positions: surface.positions, indices: surface.indices, ...(surface.solid ? { solid: surface.solid } : {}) }, anchor, uvs: surface.uvs, collision: null, visualDispose: null,
       accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }
   return leases;
@@ -404,12 +404,12 @@ function waterSurfacesOfTile(route: WorldRoute, crossings: readonly WaterCrossin
 }
 
 /** Joins two surfaces with the same vertex layout. */
-function joinSurfaces(a: { positions: Float32Array; indices: Uint32Array; uvs: readonly number[] }, b: { positions: Float32Array; indices: Uint32Array; uvs: readonly number[] }): { positions: Float32Array; indices: Uint32Array; uvs: number[] } {
+type Part = { positions: Float32Array; indices: Uint32Array; uvs: readonly number[]; solid?: Uint32Array };
+function joinSurfaces(a: Part, b: Part): { positions: Float32Array; indices: Uint32Array; uvs: number[]; solid?: Uint32Array } {
   const positions = new Float32Array(a.positions.length + b.positions.length), base = a.positions.length / 3;
   positions.set(a.positions); positions.set(b.positions, a.positions.length);
-  const indices = new Uint32Array(a.indices.length + b.indices.length);
-  indices.set(a.indices); indices.set(Array.from(b.indices, i => i + base), a.indices.length);
-  return { positions, indices, uvs: [...a.uvs, ...b.uvs] };
+  const after = (first: Uint32Array, then: Uint32Array) => { const out = new Uint32Array(first.length + then.length); out.set(first); for (let i = 0; i < then.length; i++) out[first.length + i] = then[i]! + base; return out; };
+  return { positions, indices: after(a.indices, b.indices), uvs: [...a.uvs, ...b.uvs], ...(a.solid || b.solid ? { solid: after(a.solid ?? a.indices, b.solid ?? b.indices) } : {}) };
 }
 
 /** Press the median below a descending ramp and keep the barriers off it. */
@@ -611,7 +611,7 @@ function placeTerrainSigns(route: WorldRoute, leases: PilotSurfaceLease[]): numb
   for (const [kind, surface] of [['sign', faces], ['sign-metal', metal]] as const) {
     if (!surface.indices.length) continue;
     if (!surface.positions.every(n => Number.isFinite(n) && Math.abs(n) <= MAXIMUM_INSTALLED_VERTEX_OFFSET_METRES)) throw new Error(`Road ${kind} exceeds the installed coordinate bounds`);
-    leases.push({ tileId: terrain.tileId, kind, visualOnly: kind === 'sign', mesh: { positions: surface.positions, indices: surface.indices, ...(kind === 'sign' ? { signPanels: faces.panels } : {signFrames:metal.frames,gantries:metal.gantries}) },
+    leases.push({ tileId: terrain.tileId, kind, visualOnly: kind === 'sign', mesh: { positions: surface.positions, indices: surface.indices, ...(kind === 'sign' ? { signPanels: faces.panels } : {signFrames: metal.frames, /* Posts on the ground are bodies of their own (sign-posts.ts). */ solid: metal.gantries}) },
       anchor: terrain.anchor, uvs: surface.uvs, collision: null, visualDispose: null,
       accountedBytes: surfaceAccounting(surface.positions.length, surface.indices.length, surface.uvs.length).totalBytes });
   }

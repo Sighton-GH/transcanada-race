@@ -20,7 +20,7 @@ import type { WorldRoute } from '../src/world/route';
 
 it('reuses civilian preview stations without aliasing routes, directions or distant bends', () => {
   let reads = 0;
-  const route = { sample: (chainage: number) => ({ chainage, heading: ++reads }) } as unknown as WorldRoute;
+  const route = { stationCount: 0, stationFrom: () => 0, sample: (chainage: number) => ({ chainage, heading: ++reads }) } as unknown as WorldRoute;
   const east = trafficPreview(route, 1);
   expect(east(101.24)).toBe(east(100.8));
   expect(east(101.26).chainage).toBe(101.5);

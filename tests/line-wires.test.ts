@@ -78,7 +78,7 @@ describe('a pole that is knocked over takes its wires along (G08, G29)', () => {
     // Nothing of the two spans still hangs as high as it did, and nothing went into the ground.
     for (const t of tiles) for (const p of t.things.parts) for (const w of p.wires ?? []) if (w.from === name || w.to === name) for (let k = w.start + 1; k < w.end; k += 3) { expect(p.positions[k]!).toBeGreaterThan(4.6); }
     expect(audit(...tiles).loose).toEqual([]);
-    world.trees.resetPosts(); expect(tiles.map(t => t.things.parts.map(p => p.positions))).toEqual(before); for (const end of stop) end();
+    world.trees.standAgain(); expect(tiles.map(t => t.things.parts.map(p => p.positions))).toEqual(before); for (const end of stop) end();
   });
   it('stands when a car only rolls into it', async () => {
     const { world, tiles, post, before } = await scene(5); for (let n = 0; n < 5 / VEHICLE_FIXED_DT; n++) world.step({ ...IDLE_INPUT, throttle: .1 });

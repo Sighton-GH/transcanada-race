@@ -1,4 +1,4 @@
-import {cabinStyle} from './cabin-style';
+import {styleFor} from './cabin-style';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Matrix,Quaternion,Vector3} from '@babylonjs/core/Maths/math.vector';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
@@ -15,7 +15,7 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  const top=Math.min(eye-.165,shape.topAt(wide,.75)+.03),columns=grade===2?44:20;
  // The dash as a wrapped roll: from the foot of the windscreen back over the top, round its edge and down to the knees.
  const profile:readonly (readonly [z:number,y:number])[]=[[front-.02,-.035],[front-.14,-.012],[.78,0],[.66,-.004],[.612,-.016],[.592,-.040],[.598,-.072],[.640,-.105],[.655,-.140],[.655,-.215],[.70,-.30],[.80,-.36]];
- const style=cabinStyle(def.id);
+ const style=styleFor(def.id);
  const hood=(x:number)=>style==='wide'||style==='race'?0:style==='classic'?
    1.6*Math.exp(-(((Math.abs(x-driverX)-.095)/.105)**4)):Math.exp(-(((x-driverX)/.235)**4));
  kit.grid('wrapped-dash',style==='race'?m.carbon:m.leather,profile.length-1,columns,(u,v)=>{const row=Math.round(v*(profile.length-1)),x=(2*u-1)*wide,[z,y]=profile[row]!;
@@ -40,10 +40,10 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  }else if(style==='wide'){
    kit.box('screen-plinth',[.32,.04,.026],[driverX,top-.055,.60],m.trim,{round:.01});
  }else if(style==='classic'){
-   for(const side of [-1,1])kit.tube('gauge-cowl',Array.from({length:17},(_,i)=>{
-     const a=i*Math.PI/16;
-     return kit.local(driverX+side*.098+.093*Math.cos(a),top+.01+.072*Math.sin(a),.55);
-   }),.006,m.trim,undefined,6);
+   for(const side of [-1,1])kit.tube('gauge-cowl',Array.from({length:7},(_,i)=>{
+     const a=i*Math.PI/6;
+     return kit.local(driverX+side*.098+.047*Math.cos(a),top+.01+.0445*Math.sin(a),.562);
+   }),.006,m.trim,undefined,4);
  }
  // Air vents: rounded frames with vanes.
  const race=central||def.id==='longbow-gt';
@@ -53,7 +53,7 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  const cx=central?.29:0,cw=central?.13:.20;
  kit.grid('centre-console',race?m.carbon:m.cabin,10,6,(u,v)=>{const z=.70-1.02*v,y=v<.30?top-.13-(.24*(v/.30)**1.2):.505-.10*((v-.30)/.70)**2,x=(2*u-1),k=1-x**6*.0;return kit.local(cx+x*cw/2,y-.012*x*x*k,z);},()=>new Vector3(0,1,-.6));
  for(const side of [-1,1]){kit.grid('console-side',m.cabin,1,10,(u,v)=>{const t=u,z=.70-1.02*t,y=t<.30?top-.13-(.24*(t/.30)**1.2):.505-.10*((t-.30)/.70)**2;return kit.local(cx+side*cw/2,v===0?.17:y-.012,z);},()=>new Vector3(side,0,0));
-  kit.tube('console-trim',Array.from({length:9},(_,i)=>{const t=i/8,z=.69-1.0*t,y=t<.30?top-.13-(.24*(t/.30)**1.2):.505-.10*((t-.30)/.70)**2;return kit.local(cx+side*cw/2,y-.004,z);}),.0035,m.trim,undefined,5);}
+  kit.tube('console-trim',Array.from({length:7},(_,i)=>{const t=i/8,z=.69-1.0*t,y=t<.30?top-.13-(.24*(t/.30)**1.2):.505-.10*((t-.30)/.70)**2;return kit.local(cx+side*cw/2,y-.004,z);}),.0035,m.trim,undefined,5);}
  if(race){
   // A bare switch panel with guarded toggles in place of the road-car tablet.
   for(let i=-1;i<=1;i++){
@@ -70,8 +70,8 @@ export function buildCockpit(kit:CarKit,shape:CarShape,m:CabinMaterials&{screen:
  for(const side of [-1,1]){
   const inner=(z:number)=>shape.belt(z)-.045;
   kit.grid('door-armrest',m.leather,6,12,(u,v)=>{const z=.50-.86*u,a=v*Math.PI,reach=.075*Math.sin(Math.PI*Math.min(1,.12+u*1.2))**.5;return kit.local(side*(inner(z)-reach*Math.sin(a)),.575+.035*u+.040*Math.cos(a),z);},(_u,v)=>new Vector3(-side*Math.sin(v*Math.PI),Math.cos(v*Math.PI),0));
-  kit.tube('door-light-line',Array.from({length:9},(_,i)=>{const z=.52-.86*i/8;return kit.local(side*(inner(z)+.004),.665+.02*i/8,z);}),.0025,m.ambient,undefined,4);
-  kit.tube('door-stitching',Array.from({length:9},(_,i)=>{const z=.55-1.0*i/8;return kit.local(side*(inner(z)+.022),shape.topAt(shape.belt(z),z)-.045,z);}),.0016,m.accent,undefined,4);
+  kit.tube('door-light-line',Array.from({length:7},(_,i)=>{const z=.52-.86*i/8;return kit.local(side*(inner(z)+.004),.665+.02*i/8,z);}),.0025,m.ambient,undefined,4);
+  kit.tube('door-stitching',Array.from({length:7},(_,i)=>{const z=.55-1.0*i/8;return kit.local(side*(inner(z)+.022),shape.topAt(shape.belt(z),z)-.045,z);}),.0016,m.accent,undefined,4);
   kit.tube('door-pull',[kit.local(side*(inner(.30)-.02),.615,.36),kit.local(side*(inner(.30)-.055),.64,.30),kit.local(side*(inner(.18)-.055),.645,.20),kit.local(side*(inner(.10)-.02),.625,.14)],.010,m.trim);
   // Lower half of the door in the darker cloth, with a speaker.
   kit.cylinder('door-speaker',.13,.008,[side*(shape.belt(.42)-.095),.40,.42],m.carbon,{sides:22,turn:[0,0,Math.PI/2]});

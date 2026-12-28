@@ -1,34 +1,31 @@
-import {puncture} from "../vehicles/puncture";
-export interface Strip {
- station:number; offset:number; x:number;y:number;z:number;heading:number;expires:number;
-}
-export function reinforcement(heat:number){
- return heat>=95?'police-armoured':heat>=85?'police-swat':heat>=75?'police-van':undefined;
-}
-export function stripMask(offset:number,track:number){
- return (Math.abs(offset-track*.5)<1.35?1:0)|(Math.abs(offset+track*.5)<1.35?2:0);
-}
+import { puncture } from '../vehicles/puncture';
+import { getVehicleDefinition, type VehicleState } from '../vehicles';
 
-import type {VehicleState} from '../vehicles';
-import {getVehicleDefinition} from '../vehicles';
-/** Sweep each contact patch through the strip plane. Resolve front and rear
- * separately so a change of heading can spare the trailing axle. */
-export function crossStrip(strip:Strip,v:VehicleState,dt:number){
- const dx=v.position.x-strip.x,dz=v.position.z-strip.z;
- if(Math.abs(dx)>22||Math.abs(dz)>22||Math.abs(v.position.y-strip.y)>3)return;
- const def=getVehicleDefinition(v.definitionId),c=Math.cos(strip.heading),s=Math.sin(strip.heading);
- const angle=v.heading-strip.heading,u=Math.cos(angle),r=Math.sin(angle);
- const along=dx*s+dz*c,side=dx*c-dz*s;
- const travel=(v.speedMps*u-v.lateralSpeedMps*r)*dt;
- for(let i=0;i<4;i++){
-  const x=(i%2?1:-1)*def.trackM/2,z=(i<2?1-def.frontWeightFraction:-def.frontWeightFraction)*def.wheelbaseM;
-  const gap=along+z*u-x*r;
-  if(Math.abs(gap-travel*.5)>.22+Math.abs(travel)*.5||Math.abs(side+x*u+z*r)>1.35)continue;
-  const id=i===0?'frontLeft':i===1?'frontRight':i===2?'rearLeft':'rearRight';
-  if(v.wheels[id].grounded)puncture(v.damage,id);
- }
+/** A spike strip across one lane. `pulledM`: how far its officers have dragged it towards the shoulder. */
+export interface Strip { station: number; offset: number; x: number; y: number; z: number; heading: number; expires: number; pulledM?: number }
+/** widthM: a little less than a lane. passedM: how far past it the player is when it is pulled in, at dragMps over dragM; it goes once further off than unseenM. */
+export const STRIP = { widthM: 2.7, lastS: 60, passedM: 12, dragM: 9, dragMps: 3, unseenM: 260 } as const;
+export function stripPlace(road: { x: number; y: number; z: number; heading: number }, station: number, offset: number, riseM: number, expires: number): Strip {
+  return { station, offset, heading: road.heading, x: road.x + offset * Math.cos(road.heading), y: road.y + riseM, z: road.z - offset * Math.sin(road.heading), expires };
 }
-
-export function responseLane(rank:number,count:number){
- return count<2?-1:rank%Math.max(1,count-1);
+/** Pulls it to the right, off the road. */
+export function dragStrip(strip: Strip, dt: number): void {
+  const step = Math.min(STRIP.dragMps * dt, STRIP.dragM - (strip.pulledM ?? 0)); if (step <= 0) return;
+  strip.pulledM = (strip.pulledM ?? 0) + step; strip.offset += step;
+  strip.x += step * Math.cos(strip.heading); strip.z -= step * Math.sin(strip.heading);
+}
+const WHEELS = ['frontLeft', 'frontRight', 'rearLeft', 'rearRight'] as const;
+/** Follows each wheel over the strip, front and rear on their own, so that a swerve can spare the ones behind. */
+export function crossStrip(strip: Strip, vehicle: VehicleState, dt: number): void {
+  const dx = vehicle.position.x - strip.x, dz = vehicle.position.z - strip.z;
+  if (Math.abs(dx) > 22 || Math.abs(dz) > 22 || Math.abs(vehicle.position.y - strip.y) > 3) return;
+  const def = getVehicleDefinition(vehicle.definitionId), c = Math.cos(strip.heading), s = Math.sin(strip.heading);
+  const turn = vehicle.heading - strip.heading, u = Math.cos(turn), r = Math.sin(turn);
+  const along = dx * s + dz * c, side = dx * c - dz * s, travel = (vehicle.speedMps * u - vehicle.lateralSpeedMps * r) * dt;
+  for (let i = 0; i < 4; i++) {
+    const x = (i % 2 ? 1 : -1) * def.trackM / 2, z = (i < 2 ? 1 - def.frontWeightFraction : -def.frontWeightFraction) * def.wheelbaseM;
+    const gap = along + z * u - x * r;
+    if (Math.abs(gap - travel * .5) > .22 + Math.abs(travel) * .5 || Math.abs(side + x * u + z * r) > STRIP.widthM / 2) continue;
+    if (vehicle.wheels[WHEELS[i]!].grounded) puncture(vehicle.damage, WHEELS[i]!);
+  }
 }

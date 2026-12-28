@@ -29,6 +29,18 @@ export function stoppingCollisionSpan(route: WorldRoute, vehicle: Readonly<Vehic
   return { startChainage: Math.max(0, footprint.startChainage - (velocityMps < 0 ? distance : 0)),
     endChainage: Math.min(route.length, footprint.endChainage + (velocityMps > 0 ? distance : 0)) };
 }
+type Body = { state: Readonly<VehicleState>; projection: RouteProjection };
+/**
+ * The same for a car other than the player's. One that comes up from behind needs the road as far as the player could stop, not
+ * its own whole stopping distance beyond that: it slows down behind the player. Without this a fast police car lost its body, and
+ * went out of sight in plain view, whenever the road a few hundred metres in front of the player was still loading.
+ */
+export function bodyCollisionSpan(route: WorldRoute, body: Body, player: Body, grip: number, reactionSeconds: number): NationalOccupiedSpan {
+  const span = stoppingCollisionSpan(route, body.state, body.projection, grip, reactionSeconds);
+  if (body === player || body.state === player.state || body.projection.chainage >= player.projection.chainage) return span;
+  const own = stoppingCollisionSpan(route, player.state, player.projection, grip, reactionSeconds);
+  return { startChainage: span.startChainage, endChainage: Math.min(span.endChainage, Math.max(own.endChainage, sweptCollisionSpan(route, body.state, body.projection).endChainage)) };
+}
 
 // The Hope preview has ~2.2 km tiles. A stable neighbourhood prevents braking
 // before a corner from repeatedly evicting and fetching the approaching tile.
@@ -59,7 +71,7 @@ export function viewPrefetch(route: WorldRoute, demand: NationalDemand, viewM: n
 export function fullDriveCoverage(route: WorldRoute, bodies: readonly {state:Readonly<VehicleState>; projection:RouteProjection}[], grip: number, latency: number): NationalDemand & {actorSpans:NationalOccupiedSpan[]} {
   const player=bodies[0]!;
   return {...streamingDemand(player.state,player.projection,grip,latency),
-    actorSpans:bodies.map(({state,projection})=>stoppingCollisionSpan(route,state,projection,grip,1+latency))};
+    actorSpans:bodies.map(body=>bodyCollisionSpan(route,body,player,grip,1+latency))};
 }
 
 /** A long airborne or damaged-brake prediction can cover tens of kilometres.
@@ -173,6 +185,6 @@ export function limitPrefetchToPlayer(
     if(i===0)return span;
     const {state,projection}=bodies[i]!;
     if(Math.hypot(state.position.x-player.position.x,state.position.z-player.position.z)<=HANDOFF_NEAR_M||installed(span))return span;
-    return stoppingCollisionSpan(route,state,projection,grip,1);
+    return bodyCollisionSpan(route,{state,projection},bodies[0]!,grip,1);
   })};
 }

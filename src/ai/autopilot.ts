@@ -1,5 +1,4 @@
 import {mergeClearance} from './haul';
-import {trials} from '../trials/pack-2';
 import {VergePlanner,type VergeProbe,type Bypass} from './verge';
 import { besideQueue, clearLane, openCarriageway, shoulderLine } from './scene-line';
 /**
@@ -332,7 +331,7 @@ export class Autopilot {
     if (!lanes[lane.index]!.oncoming) lane.passing = false;
     // The stop: onto the shoulder beside the pumps from the slow lane, then back once the slow lane is clear behind.
     const stopOffsetM = this.pit.stopOffsetM(route, def.widthM), inSlowLane = lane.index === 0 && Math.abs(lane.offsetM - lanes[0]!.offsetM) < .5;
-    const spaceForStop=trials.haul==='now'||station===null||!others.some(other=>{
+    const spaceForStop=station===null||!others.some(other=>{
       if(!overlaps(other,stopOffsetM)&&!(this.pit.phase==='leaving'&&overlaps(other,lanes[0]!.offsetM)))return false;
       const gap=other.progressM-context.progressM;
       const closing=(speed-other.direction*other.speedMps)*Math.sign(gap);

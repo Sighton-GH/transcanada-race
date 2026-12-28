@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AIR_GUIDED_TIMING, assignRoles, chaseSpeedMps, holdsLane, leftBehind, mayPaceLane, responseModel, RESPONSE_TIMING, yieldNoticeM } from '../src/ai/police-driving';
+import { AIR_GUIDED_TIMING, holdsLane, leftBehind, mayPaceLane, responseModel, RESPONSE_TIMING, yieldNoticeM } from '../src/ai/police-driving';
 import { createHelicopter, HELICOPTER_LIMITS, stepHelicopter } from '../src/ai/helicopter';
 import { createPursuit, speedingOffences, stepPursuit, wantedMessage } from '../src/ai/pursuit';
 import { importReplay } from '../src/race/replay';
@@ -43,11 +43,6 @@ describe('who answers', () => {
 });
 
 describe('what each unit does', () => {
-  it('one unit slows in front with another on the tail; two only with the helicopter or a large chase; never a rider', () => {
-    const units = [{ id: 'a', gapM: 40 }, { id: 'b', gapM: -120 }, { id: 'c', gapM: -160 }, { id: 'r', gapM: -80, rider: true }];
-    const pacing = (mayPace: boolean, mayBox = false, list = units) => [...assignRoles(list, mayPace, mayBox)].filter(([, part]) => part.role === 'pace').map(([id, part]) => id + part.rank);
-    expect(pacing(false, true)).toEqual([]); expect(pacing(true)).toEqual(['b0']); expect(pacing(true, true)).toEqual(['b0', 'c1']); expect(pacing(true, false, units.slice(1))).toEqual([]);
-  });
   it('moves in front only with time for the player to react, more the faster they come', () => {
     expect(mayPaceLane(25, 30, 30)).toBe(false); expect(mayPaceLane(60, 30, 30)).toBe(true);
     // 90 m/s against 50: 40 m/s of closing takes ten seconds' notice.
@@ -58,13 +53,6 @@ describe('what each unit does', () => {
     expect(holdsLane(200, 110, 60)).toBe(true); expect(holdsLane(800, 110, 60)).toBe(false); expect(holdsLane(40, 45, 42)).toBe(false); expect(holdsLane(-20, 110, 60)).toBe(false);
     // Between them the two rules leave no moment in which a unit in front may cut across a car that is nearly there.
     for (let ahead = 31; ahead < 900; ahead += 10) for (const quarry of [60, 90, 120]) expect(holdsLane(ahead, quarry, 40) && mayPaceLane(ahead, quarry, 40)).toBe(false);
-  });
-  it('a unit waiting ahead gets going sooner for a faster car, and sooner still when told from the air', () => {
-    const wait = { role: 'hold' as const, rank: 0, bumpersM: 5, speedMps: 28, topMps: 90, patrolMps: 28, inSight: true };
-    expect(chaseSpeedMps({ ...wait, gapM: -700, quarryMps: 40 })).toBe(28); expect(chaseSpeedMps({ ...wait, gapM: -700, quarryMps: 100 })).toBeCloseTo(80, 6);
-    expect(chaseSpeedMps({ ...wait, gapM: -950, quarryMps: 100 })).toBe(28); expect(chaseSpeedMps({ ...wait, gapM: -950, quarryMps: 100, leadS: 11 })).toBeCloseTo(80, 6);
-    // Never faster than its own car: no hidden catch-up.
-    expect(chaseSpeedMps({ ...wait, role: 'tail', gapM: 5000, quarryMps: 120 })).toBe(90);
   });
   it('a unit that cannot match the car drops out, one that can stays on', () => {
     expect(leftBehind(1000, 110, 85, 90)).toBe(true); expect(leftBehind(1000, 60, 70, 90)).toBe(false); expect(leftBehind(1400, 60, 50, 90)).toBe(true); expect(leftBehind(700, 120, 85, 90)).toBe(false);

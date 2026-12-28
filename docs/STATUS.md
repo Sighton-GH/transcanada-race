@@ -1,5 +1,47 @@
 # Development status
 
+## Police that try to stop the car, and crashes that everyone stops for (G11, D39)
+
+Before, units called ahead drove at .8 of the player's speed or at 90 km/h, whichever was more, so a slow player never met
+them and a stopped one saw them leave. Now they wait, box the car in, slow down with it and arrest it
+([how](WORLD-ACTORS.md#how-they-stop-a-car)). A response level from 1 to 5 follows the crimes, shows on screen and comes
+down step by step out of sight. Measured on the real route, roads and physics by a driver who always takes the open lane
+(60 s, no traffic unless said; step times on a four-core cloud machine, slower than a desktop PC):
+
+| Chase | What happened |
+| --- | --- |
+| 60 km/h, Balanced, 1 to 2 units | followed, not stopped in 60 s; at 70 km/h with 4 units down to 45 km/h after 95 s |
+| 100 km/h, Relentless | boxed in and caught after 78 s |
+| 110 km/h, Balanced, two-way road | caught after 49 s |
+| 110 km/h in snow, Balanced | 6 km/h after 55 s |
+| 110 km/h in fog, Relentless | 11 km/h after 60 s |
+| 120 km/h, stops after 30 s | caught 24 s later |
+| 150 km/h, Balanced | down to 97 km/h, then away |
+| 160 km/h, Relentless, 12 units | down to 137 km/h; the road never shut from side to side |
+| 330 km/h, Balanced | this driver looks 260 m ahead, too short for a blockade at that speed: wrecked on it |
+| autodrive to 439 km/h, 4 to 6 units called | through every blockade and past every strip, no hit, no flat tyre |
+
+A step takes 1.2 to 3.0 ms (median) with 4 to 16 units and no traffic. With 60 cars and 40 bodies round the player it is 4.3 ms,
+from 6.1 with the code before: about a third less, still over the goal of 1.5 ms. With 83 cars it is 7.5 ms.
+
+Drivers who are hit stop, pull over with their hazards on and wait for police, ambulance and tow truck
+([how](WORLD-ACTORS.md#crash-scenes)); at km 61 the patrol car stood there after 50 s and the tow truck after 75 s. A player who stops in
+the lane in dense traffic is run into by others behind. Police vans, tactical trucks and armoured carriers have one shape
+each; before, any of the coaches, motorhomes and log trucks could be drawn. Trucks with trailers drove with their nose 8 degrees up,
+because the trailer's tongue pressed on the tail; they ride within half a degree now. Replays draw the spike strip and hazard lights.
+
+Not seen: a real graphics card, sound, a controller, a phone, a race with rivals and a blockade at once.
+
+## Crashes by angle and material (G06, G08)
+
+A brush along a barrier scratches the side and leaves the car its way; the steeper the hit, the more it does
+([how](DAMAGE.md#how-a-hit-is-judged)). Measured with six cars at 50 to 330 km/h on concrete, rails, cables and walls:
+up to 10 degrees a car loses 4.7% of its speed on average and none turns round, where 5 degrees at 330 km/h used to cost
+256 km/h and a spin. Buildings are damaged by what they are made of. Things that are knocked over stay where they fall
+and slow the car by their weight. The Kestrel stops from 100 km/h in 30.9 m (37.5 before) and the Meridian reaches
+100 km/h in 3.4 s (3.9). Four kinds of dashboards, walkers with knees that bend. Of the versions tried
+only the chosen one of each is left. Not seen on a real graphics card.
+
 ## Power lines that end on something (G08, G29)
 
 No wire ends in the air any more. Counted on the real tiles of all 943.9 km: 2,677 loose wire ends at about 1,500

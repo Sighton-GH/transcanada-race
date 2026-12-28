@@ -17,7 +17,7 @@ import { appendTunnelLining, type LiningRow, tunnelSpanAt, tunnelSpans } from '.
 export const WATER_BED_M = 2.1;
 
 /** A surface in tile-anchored coordinates: local position = vertex + anchor. */
-export interface GradedSurface { positions: Float32Array; indices: Uint32Array; uvs: number[] }
+export interface GradedSurface { positions: Float32Array; indices: Uint32Array; uvs: number[]; /** What cars meet, where that is not what is drawn (SurfaceMesh.solid). */ solid?: Uint32Array }
 /** Barriers and rails count their own length again after so much road, metres. */
 const WALL_UV_M = 900;
 export interface CorridorGradingInput {
@@ -563,12 +563,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     finish();
   }
   // Steel cable or W-beam barrier down the middle of a grass median (not on bridges).
-  const rp: number[] = [], ru: number[] = [], ri: number[] = [];
+  const rp: number[] = [], ru: number[] = [], ri: number[] = [], rs: number[] = [];
   let run: RailRow[] = [], runKind: 'cable' | 'w-beam' | null = null;
   for (const row of rows) {
     const o = row.opposite, kind = o && !o.apart && !row.bridge && !row.tunnel && input.medianPavement?.(row.chainage, row.left[0]+row.outLeft[0]*o.verge/2, row.left[2]+row.outLeft[1]*o.verge/2, 4) === undefined && (o.median.barrier === 'cable' || o.median.barrier === 'w-beam') ? o.median.barrier : null;
     if (kind !== runKind) {
-      if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri);
+      if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri, rs);
       run = [];
       runKind = kind;
     }
@@ -577,7 +577,7 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     const d = o!.verge / 2, y0 = row.left[1], y1 = o!.innerY - .02;
     run.push({ chainage: row.chainage, base: [row.left[0] + row.outLeft[0] * d, (y0 + y1) / 2 - o!.median.swaleDepthM, row.left[2] + row.outLeft[1] * d], across: row.outLeft });
   }
-  if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri);
+  if (runKind) yield* railRunSteps(runKind, run, rp, ru, ri, rs);
   // Tunnel linings and portals, in the barrier surface (concrete; collides from both sides).
   if (lined) {
     const liningRows: LiningRow[] = [];
@@ -800,6 +800,6 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const roundM = Math.floor(input.interval[0] / WALL_UV_M) * WALL_UV_M;
   for (const uvs of [wu, ru]) for (let i = 1; i < uvs.length; i += 2) uvs[i] = uvs[i]! - roundM;
   const barrier: GradedSurface = { positions: Float32Array.from(wp), indices: Uint32Array.from(wi), uvs: wu };
-  const rail: GradedSurface = { positions: Float32Array.from(rp), indices: Uint32Array.from(ri), uvs: ru };
+  const rail: GradedSurface = { positions: Float32Array.from(rp), indices: Uint32Array.from(ri), uvs: ru, ...(rs.length ? { solid: Uint32Array.from(rs) } : {}) };
   return { shoulder: shoulderOut, terrain: terrainOut, opposite, barrier, structure, rail, stats };
 }

@@ -1,4 +1,3 @@
-import {trials} from "../trials/pack-2";
 export function plantedFoot(phase:number){return phase<=.5?.305-1.22*phase:-.305+.61*(.5-.5*Math.cos((phase-.5)*2*Math.PI));}
 import '@babylonjs/core/Meshes/thinInstanceMesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
@@ -112,7 +111,7 @@ export class People {
     // On a normal path back away along the already checked strip only.
     let retreat=0,blocked=false;
     const motion=p.motion,dt=motion?view.timeS-motion.time:0;
-    const track=trials.people==='a'&&speed&&motion&&dt>=0&&dt<.6;
+    const track=speed&&motion&&dt>=0&&dt<.6;
     if(track&&p.crossing)along=approachFoot(motion!.at,motion!.forward?len:0,speed,dt);
     for(const car of view.cars){
      if(Math.abs(car.speedMps)<3)continue;
@@ -133,7 +132,7 @@ export class People {
      }
     }
     let gait=d===len||!speed||along===0||along===len?0:forward?along:len-along;
-    if(trials.people==='a'&&speed){
+    if(speed){
      if(!track)p.motion={time:view.timeS,at:along,forward,walk:gait,pause:0};
      else if(motion){
       const previous=motion.at;
@@ -189,8 +188,8 @@ export class People {
    r[b]=(colour>>16)/255;r[b+1]=(colour>>8&255)/255;r[b+2]=(colour&255)/255;r[b+3]=1;
   };
   const pram=!work&&!cycle&&scale>.8&&n%9===4,dog=!work&&!cycle&&n%9===2;
-  const detail=trials.people==="a"&&!far;
-  const lean=cycle?.28:!work&&n%5===0?.075:0,bob=detail&&d&&!cycle?.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0;
+  const detail=!far;
+  const lean=cycle?.28:!work&&n%5===0?.075:0,/* Lowest with both feet down, highest over a straight leg. */bob=detail&&d&&!cycle?-.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0;
   if(detail){
    // Hip band, padded lower jacket, raised collar, chin and ears.
    link(0,.845,0,.929+bob,.015,.375,dark,.258);
@@ -232,7 +231,7 @@ export class People {
    if(far)link(side*.105,foot,stride,.94,0,.18,dark);
    else{
     if(detail){
-     const hip=cycle?.875:.916+bob,back=cycle?-.096:0;
+     const hip=cycle?.875:.955+bob,back=cycle?-.096:0;
      const reach=stride-back,rise=hip-foot,bend=kneeOffset(rise,reach);
      const joint=(hip+foot)*.5+reach*bend,front=(stride+back)*.5+rise*bend;
      link(side*.101,joint-.045,front,hip+.054,back,.164,dark,.18);
@@ -263,7 +262,7 @@ export class People {
     if(dog)for(const f of [.51,.86])link(.21+side*.08,.01,f+side*stride*.3,.38,f,.071,0x814524);
    }
    if(cycle){
-    const spokes=far&&trials.people==='a'?8:14;
+    const spokes=far?8:14;
     for(let j=0;j<spokes;j++){
      const a=j*2*Math.PI/spokes,b=a+2*Math.PI/spokes;
      link(0,.34+.32*Math.sin(a),side*.52+.32*Math.cos(a),.34+.32*Math.sin(b),side*.52+.32*Math.cos(b),.055,dark);

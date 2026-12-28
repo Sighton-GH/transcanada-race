@@ -1,4 +1,4 @@
-import {SeatMotion,tuned,sensitive} from "../vehicles/handling";
+import {SeatMotion} from "../vehicles/handling";
 import {winches} from "./car-winch";
 import {previewDamage} from "../vehicles/garage-damage";
 import {buildStrip} from "./car-strip";
@@ -574,7 +574,7 @@ export class GameRenderer {
  setCrash(view:CrashView|null,bursts:readonly CrashBurst[]=[]){
   // CrashSequence also supplies a view on idle frames. New impacts have bursts
   // even with reduced motion, when there is no camera shake to detect.
-  if(bursts.length||view?.message||view?.orbit)this.look.reset();
+  if(bursts.some(b=>!b.scrapeMps)||view?.message||view?.orbit)this.look.reset();
   this.crashView=view;if(!this.crashEffects)return;for(const b of bursts)this.crashEffects.burst(b,new Vector3(b.position.x-this.origin.x,b.position.y-this.origin.y,b.position.z-this.origin.z),b.heading);}
  /** Particles in flight (diagnostics and tests). */
  get crashParticles(){return this.crashEffects?.counts??{spark:0,debris:0,smoke:0};}
@@ -594,9 +594,7 @@ export class GameRenderer {
    else Quaternion.FromEulerAnglesToRef(0,state.heading,0,dest)
   }else player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);
   const forward=(trials.garbage==='a'||this.cameraScratch?this.forwardScratch:new Vector3()).set(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
-  if(tuned||sensitive){
-   if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
-  }
+  if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
   if(this.mode==='menu'){
    if(!this.settings.reducedMotion)this.menuMotionS+=dt;
    const roadAhead=this.route.sample(campaign.progressM+MENU_CAMERA.roadLookaheadM);
@@ -606,7 +604,7 @@ export class GameRenderer {
   }
   else if(this.mode==='watch')this.watchRig.follow(this.orbit,pos,state.heading,dt);
   else if(this.mode==='photo'||this.mode==='replay'){this.orbit.target.copyFrom(pos);this.orbit.target.y+=.2;}
-  else if(this.mode==='cockpit'){const seat=this.cockpitPoint(state,player.cockpitEye,dt),eye=Vector3.TransformCoordinatesToRef(seat,player.root.computeWorldMatrix(true),this.cameraScratch?this.seatWorld:new Vector3());this.camera.position.copyFrom(eye);const jolt=this.crashView?.shake;if(jolt)this.camera.position.addInPlaceFromFloats(jolt.x*.35,jolt.y*.35,jolt.z*.35);const {yaw,pitch}=this.look,ahead=20*Math.cos(pitch);const look=Vector3.TransformCoordinates(seat.add(new Vector3(Math.sin(yaw)*ahead,-20*Math.sin(pitch),Math.cos(yaw)*ahead)),player.root.getWorldMatrix());this.camera.setTarget(look);if(tuned||sensitive){this.camera.rotation.x+=this.seatMotion.pitch;this.camera.rotation.z=this.seatMotion.roll;}}
+  else if(this.mode==='cockpit'){const seat=this.cockpitPoint(state,player.cockpitEye,dt),eye=Vector3.TransformCoordinatesToRef(seat,player.root.computeWorldMatrix(true),this.cameraScratch?this.seatWorld:new Vector3());this.camera.position.copyFrom(eye);const jolt=this.crashView?.shake;if(jolt)this.camera.position.addInPlaceFromFloats(jolt.x*.35,jolt.y*.35,jolt.z*.35);const {yaw,pitch}=this.look,ahead=20*Math.cos(pitch);const look=Vector3.TransformCoordinates(seat.add(new Vector3(Math.sin(yaw)*ahead,-20*Math.sin(pitch),Math.cos(yaw)*ahead)),player.root.getWorldMatrix());this.camera.setTarget(look);{this.camera.rotation.x+=this.seatMotion.pitch;this.camera.rotation.z=this.seatMotion.roll;}}
   else {const zoom=this.look.zoom.outside,desired=this.cameraScratch?this.offsetPoint(pos,forward,-(8.2+Math.min(3,Math.abs(state.speedMps)*.025))*zoom,3.1*zoom,this.chaseDesired):pos.subtract(forward.scale((8.2+Math.min(3,Math.abs(state.speedMps)*.025))*zoom)).add((this.up??Vector3.Up()).scale(3.1*zoom));this.camera.position.subtractInPlace(this.chaseOffset);this.chase.follow(this.camera.position,desired,dt);
    // Road shake sits on top of the followed position (it is not fed back into it, which made it depend on the frame rate).
    const shake=this.settings.cameraShake&&!this.settings.reducedMotion?Math.min(.06,Math.abs(state.speedMps)*.0005)*Math.sin(campaign.elapsedS*33):0;(this.up??Vector3.Up()).scaleToRef(shake,this.chaseOffset);this.camera.position.addInPlace(this.chaseOffset);const target=this.cameraScratch?this.offsetPoint(pos,forward,8,.9,this.chaseTarget):pos.add(forward.scale(8)).add((this.up??Vector3.Up()).scale(.9));if(this.look.active)this.lookAround(pos,forward,target);this.camera.setTarget(target);
@@ -677,7 +675,7 @@ export class GameRenderer {
   if(this.shadow&&this.scene.activeCamera)this.world.casters.update(this.scene.activeCamera.globalPosition,SHADOW_LEVELS[profile.detail]?.reachM??0,profile.detail);
     const live=trials.garbage!=='now'?this.liveScratch:new Set<string>();live.clear();
   const present=this.replayFrame?null:this.presenter;
-  this.strip?.(this.replayFrame?undefined:campaign.worldActors?.strip,this.origin);
+  this.strip?.(this.replayFrame?this.replayFrame.strip:campaign.worldActors?.strip,this.origin);
   this.winch?.(this.replayFrame?undefined:this.worldActors,this.origin);
   /** Which way each ordinary driver signals; a recording does not hold it. */const turns=trials.garbage!=='now'?this.turnsScratch:new Map<string,'none'|'left'|'right'>();
   turns.clear();if(!this.replayFrame)for(const agent of campaign.traffic.agents)turns.set(agent.id,agent.indicator);
@@ -693,7 +691,7 @@ export class GameRenderer {
      rot.set(q?.x??0,q?.y??Math.sin(heading/2),q?.z??0,q?.w??Math.cos(heading/2))
     }
    }else{visual.root.position.set(position.x-this.origin.x,position.y-this.origin.y,position.z-this.origin.z);visual.root.rotationQuaternion=q?new Quaternion(q.x,q.y,q.z,q.w):Quaternion.FromEulerAngles(0,heading,0);}if(vehicle)visual.update(vehicle,vehicle.accelerationMps2<-.5,this.settings.reducedMotion);visual.setWeather?.(carWeather);if(vehicle)visual.setLights?.({...lightsOf(vehicle,beam,this.seaTime,turns.get(id)),tail});this.npcDetail.get(id)?.update(Vector3.Distance(visual.root.position,this.scene.activeCamera?.position??pos),Vector3.Distance(visual.root.position,pos),this.shadow);return visual;};
-  if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached).setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
+  if(this.replayFrame){for(const v of this.replayFrame.vehicles){if(v.id==='player')continue;const cached=replayVehicleState(v);this.visualStates.set(v.id,cached);const shown=draw(v.id,v.carId,{x:v.x,y:v.y,z:v.z},v.heading,cached);if(v.hazards){const flash=this.seaTime%.9<.45;shown.setLights?.({beam,tail,left:flash,right:flash});}shown.setEmergency?.(v.emergencyLights??false,v.lightPhaseS??this.seaTime,this.settings.reducedMotion);}}
   else {
    for(const r of campaign.rivals){const physical=this.physicalStates.get(r.id),source=rivalVisualSource(r,campaign.progressM,physical?Math.hypot(physical.position.x-state.position.x,physical.position.z-state.position.z):null,!!restoredActorBudget&&!!eligible?.has(r.id));if(source==='body'&&physical)draw(r.id,r.carId,physical.position,physical.heading,physical);else if(source==='saved')draw(r.id,r.carId,r.vehicle.position,r.vehicle.heading,r.vehicle,true);}
    for(const actor of this.worldActors.ground.values()){const v=actor.vehicle,rig=draw(actor.id,v.definitionId,v.position,v.heading,v);if(actor.kind==='police')this.roadScenes.speedObserver(actor.id,rig.root,actor.boardingS??0,v.definitionId);if(actor.incident||actor.crew){const flash=this.seaTime%.9<.45;rig.setLights?.({beam,tail,left:flash,right:flash});}rig.setEmergency?.(actor.emergencyLights,actor.lightPhaseS,this.settings.reducedMotion);}

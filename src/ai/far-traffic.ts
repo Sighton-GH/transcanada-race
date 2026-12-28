@@ -1,5 +1,4 @@
 import {advanceHitches} from "../vehicles/traffic-rigs";
-import {trials} from '../trials/pack-2';
 import type { VehicleState } from '../vehicles';
 import { getVehicleDefinition, GRAVITY } from '../vehicles';
 import { OPPOSITE_CROSSFALL } from '../world/corridor-grading';
@@ -60,13 +59,21 @@ function station(route:WorldRoute,s:number){
  return road;
 }
 export function trafficRoad(route:WorldRoute,s:number,direction:1|-1):RouteSample{
- if(direction===1||trials.traffic==='now')return solveRoad(route,s,direction);
- if(trials.traffic!=='b'&&trials.traffic!=='d'&&trials.traffic!=='e'&&trials.traffic!=='f')return station(route,s);
+ if(direction===1)return solveRoad(route,s,direction);
  return tableRoad(route,s);
+}
+/** By cell: twice its start when the road between is straight, one more when a surveyed point lies inside, where the slope can change. */
+const surveyed=new WeakMap<WorldRoute,Float64Array>();
+function crossesPoint(route:WorldRoute,start:number,end:number):boolean{
+ let cells=surveyed.get(route);if(!cells)surveyed.set(route,cells=new Float64Array(8192).fill(-1));
+ const slot=(start/2)&8191,key=start*2,known=cells[slot]!;
+ if(known===key||known===key+1)return known!==key;
+ const next=route.stationFrom(start+1e-6),inside=next<route.stationCount&&route.stationAt(next)<end-1e-6;
+ cells[slot]=key+(inside?1:0);return inside;
 }
 export function tableRoad(route:WorldRoute,s:number){
  const start=Math.floor(s/2)*2,end=Math.min(start+2,route.length);
- if(start===s||s<=0||s>=route.length)return station(route,s);
+ if(start===s||s<=0||s>=route.length||crossesPoint(route,start,end))return station(route,s);
  const a=station(route,start),b=station(route,end);
  if(a.structure!==b.structure||a.width!==b.width||a.sourceId!==b.sourceId)return station(route,s);
  const t=(s-start)/(end-start);
@@ -146,7 +153,7 @@ function easedRoad(route: WorldRoute, progressM: number, direction: 1 | -1): Roa
 }
 
 /** Seconds between two looks at the road and traffic ahead; hardest braking on the way (m/s2). */
-const LOOK_S = .2, BRAKE = 6;
+const LOOK_S = .1, BRAKE = 6;
 /** Most it moves across for each metre along, and how fast it swings its nose to do so (rad/s): a slow car turns no more sharply than a fast one. */
 const SIDE_SHARE = .25, SWING = .16;
 export function blendRoad(out:Road,a:Road,b:Road,t:number){
@@ -169,7 +176,10 @@ export class Coaster {
     if(!this.endRoad||(s-this.endAt)*dir>0){
       this.startAt=this.endRoad?this.endAt:s;
       this.startRoad=this.endRoad??easedRoad(this.route,s,dir);
-      this.endAt=clamp(this.startAt+dir*Math.max(.25,(speed+.5)/(this.stretchM*(trials.traffic==='c'?15:10))),0,this.route.length);
+      this.endAt=clamp(this.startAt+dir*Math.max(.25,(speed+.5)/(this.stretchM*10)),0,this.route.length);
+      // Where the road is surveyed its slope can change, so no stretch runs across such a point: cut short there it keeps the exact height.
+      const next=dir>0?this.route.stationFrom(this.startAt+1e-6):this.route.stationFrom(this.startAt-1e-6)-1;
+      if(next>=0&&next<this.route.stationCount){const at=this.route.stationAt(next);if((at-this.endAt)*dir<0)this.endAt=at;}
       this.endRoad=easedRoad(this.route,this.endAt,dir);
       if((s-this.endAt)*dir>0){
         this.endAt=s;this.endRoad=easedRoad(this.route,s,dir);
@@ -218,7 +228,7 @@ export class Coaster {
   /** Asks for the speed to aim at a few times a second (`target`), as the driver of a car with a body would have it. */
   look(state: VehicleState, elapsedS: number, mostMps2: number, target: () => number): void {
     if (elapsedS < this.lookAtS) return;
-    this.lookAtS = elapsedS + (trials.traffic==="c"?1/15:(trials.traffic==="d"||trials.traffic==="e"||trials.traffic==="f")?.1:LOOK_S); this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
+    this.lookAtS = elapsedS + LOOK_S; this.accelerationMps2 = clamp((target() - state.speedMps) / .8, -BRAKE, state.fuelL > 0 ? mostMps2 : -.3);
   }
   /** `crossing`: on its way between a two-way road and its own carriageway beyond the median, which takes it 11 m across in 100 m. */
   move(state: VehicleState, laneOffsetM: number, dt: number, crossing = false): number {
@@ -226,7 +236,7 @@ export class Coaster {
     this.sideMps += clamp(wish - this.sideMps, -push, push);
     this.sideMps = clamp(this.sideMps, -SIDE_SHARE * v, SIDE_SHARE * v);
     this.lateralM += this.sideMps * dt; this.progressM = clamp(this.progressM + v * dt * this.direction / this.stretchM, 0, this.route.length);
-    const at = trials.traffic==='c'||(trials.traffic==='d'||trials.traffic==='e'||trials.traffic==='f')?this.glide(v):easedRoad(this.route, this.progressM, this.direction), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
+    const at = this.glide(v), cos = Math.cos(at.heading), sin = Math.sin(at.heading), yaw = v > 1 ? Math.atan(this.sideMps * this.direction / v) / 2 : 0;
     this.stretchM = this.stretch(at);
     if (Math.abs(this.rollLeft) > 1e-6) {
       const roll = clamp(this.rollLeft, -.07 * dt, .07 * dt);
@@ -244,7 +254,7 @@ export class Coaster {
     const def = getVehicleDefinition(state.definitionId), spin = v / def.wheelRadiusM;
     // Once a route driver moves the combination, absolute velocities from
     // the last physical frame are obsolete. Keep the live articulation.
-    if(trials.haul==='a'&&state.trailerPoses)delete state.trailerPoses;
+    if(state.trailerPoses)delete state.trailerPoses;
     advanceHitches(def,state,dt);
     // Fuel for the work of holding or gaining speed on this slope, by the same efficiencies as with full physics (dynamics.ts).
     const pull = Math.max(0, .5 * 1.225 * def.dragAreaM2 * v * v + def.massKg * (GRAVITY * (.012 + at.grade * this.direction) + this.accelerationMps2)), burnt = Math.min(state.fuelL, (pull * v / .91 / .32 / 34_000_000 + .00055) * dt);

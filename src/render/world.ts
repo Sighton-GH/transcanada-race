@@ -93,7 +93,9 @@ export interface SurfaceMesh {lotSlope?:{grade:number;x:number;z:number};mappedW
  verge?:Float32Array;
  /** Road sign faces (kind 'sign'): the panel each run of vertices shows, with 0..1 uvs mapped onto its texture slot at install. */
  signPanels?:readonly SignPanel[];
- signFrames?:readonly SignFrame[];gantries?:Uint32Array;
+ signFrames?:readonly SignFrame[];
+ /** What cars meet of it, where that is not all that is drawn: only the overhead signs, or a smooth wall in place of a rail and its posts. */
+ solid?:Uint32Array;
  /** Terrain tiles of a joined race route: ground cover by material, grouped by the installer in the section's own frame. */
  groundCover?:Readonly<Record<string,readonly number[]>>;
  /** Roadside buildings (kind 'building'): what is drawn for these solid walls (src/world/building-shapes.ts), relative to the same anchor. */

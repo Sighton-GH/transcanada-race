@@ -5,9 +5,7 @@ import {StandardMaterial} from '@babylonjs/core/Materials/standardMaterial';
 import type {Scene} from '@babylonjs/core/scene';
 import type {WorldActorScene} from '../ai/world-actors';
 import type {Vec3} from '../vehicles';
-import {trials} from '../trials/pack-2';
 export function winches(scene:Scene){
- if(trials.rescue==='now')return;
  const finish=new StandardMaterial('winch',scene);
  finish.diffuseColor.set(.29,.27,.18);
  const cables=Array.from({length:4},()=>{

@@ -1,4 +1,5 @@
-import { yielding, displaced, type Displacement } from '../world/scene-impact';
+import { yielding, displaced, displacedPoint, type Displacement } from '../world/scene-impact';
+const PLACE = { x: 0, y: 0, z: 0 };
 /**
  * Draws the roadworks and crash scenes near the player (src/world/road-scenes.ts, src/world/road-scene-layout.ts).
  *
@@ -18,7 +19,7 @@ import '@babylonjs/core/Meshes/thinInstanceMesh';
 import { VertexData } from '@babylonjs/core/Meshes/mesh.vertexData';
 import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { Color3 } from '@babylonjs/core/Maths/math.color';
-import { Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
+import { Matrix, Quaternion, Vector3 } from '@babylonjs/core/Maths/math.vector';
 import { PBRMaterial } from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import { StandardMaterial } from '@babylonjs/core/Materials/standardMaterial';
 import { Material } from '@babylonjs/core/Materials/material';
@@ -136,26 +137,12 @@ class Pile {
       r.last=d;
       points??=this.positions!;
       normals??=this.normals!;
-      const c=Math.cos(d?.yaw??0),s=Math.sin(d?.yaw??0),a=Math.cos(d?.tip??0),b=Math.sin(d?.tip??0);
       for(let i=0;i<r.positions.length;i+=3){
-        const j=r.offset+i,u=r.positions[i]!-x,v=r.positions[i+2]!-z;
-        const h=(r.positions[i+1]!-y)*(1-(d?.crush??0)),forward=a*v+b*h;
-        if(d?.matrix){
-          const m=d.matrix,k=d.pivot??0,t=h-k,n=r.normals;
-          for(let axis=0;axis<3;axis++){
-            const l=axis*3;
-            points[j+axis]=(axis===0?x+d.x:axis===1?y+d.y+k:z+d.z)+m[l]*u+m[l+1]*t+m[l+2]*v;
-            normals[j+axis]=m[l]*n[i]+m[l+1]*n[i+1]+m[l+2]*n[i+2];
-          }
-          continue;
-        }
-        points[j]=x+c*u+s*forward+(d?.x??0);
-        points[j+1]=y+Math.max(.005,a*h-b*v)+(d?.y??0)+(d?.lift??0);
-        points[j+2]=z+c*forward-s*u+(d?.z??0);
-        const nz=a*r.normals[i+2]!+b*r.normals[i+1]!;
-        normals[j]=c*r.normals[i]!+s*nz;
-        normals[j+1]=a*r.normals[i+1]!-b*r.normals[i+2]!;
-        normals[j+2]=c*nz-s*r.normals[i]!;
+        const j=r.offset+i,n=r.normals;
+        if(!d){for(let k=0;k<3;k++){points[j+k]=r.positions[i+k]!;normals[j+k]=n[i+k]!;}continue;}
+        displacedPoint(d,r.positions[i]!-x,r.positions[i+1]!-y,r.positions[i+2]!-z,PLACE);
+        points[j]=x+PLACE.x;points[j+1]=y+PLACE.y;points[j+2]=z+PLACE.z;
+        for(let k=0;k<3;k++)normals[j+k]=d.turn[k*3]!*n[i]!+d.turn[k*3+1]!*n[i+1]!+d.turn[k*3+2]!*n[i+2]!;
       }
     }
     if(points&&normals){mesh.updateVerticesData('position',points,true);mesh.updateVerticesData('normal',normals);}
@@ -190,10 +177,10 @@ const aim = (p: Pose3, v: readonly [number, number, number]): [number, number, n
 
 /** The patrol car at a scene is the one that drives in the game, lettering and all. */
 class ParkedPatrol {
-  private rotation: Quaternion;
+  private rotation: Quaternion; private readonly foot: Vector3; private readonly standM: number;
   readonly visual: ActorVisual; private readonly detail: ActorDetail; private readonly at: Vector3; private beam = -1;
   constructor(private item: SceneItem, scene: Scene, parent: TransformNode, pose: Pose3, anchor: { x: number; y: number; z: number }, level: number) {
-    const def = getVehicleDefinition('police-sedan'), up = def.cogHeightM; this.visual = createActorVisual(scene, def, [1, 3, 5][level]!); const { root, meshes, skin } = this.visual; root.parent = parent;
+    const def = getVehicleDefinition('police-sedan'), up = this.standM = def.cogHeightM; this.foot = new Vector3(pose.x - anchor.x, pose.y - anchor.y, pose.z - anchor.z); this.visual = createActorVisual(scene, def, [1, 3, 5][level]!); const { root, meshes, skin } = this.visual; root.parent = parent;
     this.at = new Vector3(pose.x - anchor.x + pose.up[0] * up, pose.y - anchor.y + pose.up[1] * up, pose.z - anchor.z + pose.up[2] * up); root.position.copyFrom(this.at);
     this.rotation = root.rotationQuaternion = Quaternion.RotationQuaternionFromAxis(new Vector3(...pose.right), new Vector3(...pose.up), new Vector3(...pose.forward)); this.visual.update(createVehicleState(def, { x: 0, y: 0, z: 0 }));
     this.detail = new ActorDetail(meshes, null, skin, level === 1 ? .5 : 1);
@@ -202,7 +189,7 @@ class ParkedPatrol {
   update(camera: Vector3, night: number, lamps: { blue: boolean; red: boolean }, shadow: ShadowCasters | null): void {
     const d=displaced.get(this.item),root=this.visual.root;
     root.position.copyFrom(this.at);root.rotationQuaternion=this.rotation;root.scaling.y=1;
-    if(d){root.position.addInPlaceFromFloats(d.x,d.y,d.z);root.rotationQuaternion=Quaternion.RotationAxis(Vector3.Up(),d.yaw).multiply(this.rotation);root.scaling.y=1-d.crush;}
+    if(d){displacedPoint(d,0,this.standM,0,PLACE);root.position.copyFrom(this.foot).addInPlaceFromFloats(PLACE.x,PLACE.y,PLACE.z);root.rotationQuaternion=Quaternion.FromRotationMatrix(Matrix.FromValues(d.turn[0]!,d.turn[3]!,d.turn[6]!,0,d.turn[1]!,d.turn[4]!,d.turn[7]!,0,d.turn[2]!,d.turn[5]!,d.turn[8]!,0,0,0,0,1)).multiply(this.rotation);root.scaling.y=1-d.crush;}
     const away = Vector3.Distance(camera, this.at), beam = night > .1 ? 1 : 0; this.visual.setEmergency?.(lamps.blue || lamps.red, lamps.blue ? .1 : .3, lamps.blue && lamps.red);
     if (beam !== this.beam) { this.beam = beam; this.visual.setLights?.({ beam, left: false, right: false }); } this.detail.update(away, away, shadow);
   }
@@ -288,6 +275,12 @@ class SceneVisual {
     // It turns about its middle.
     const r = rot(rest.right), u = rot(rest.up), f = rot(rest.forward), h = l.heightM * .4; matrices.set([r[0], r[1], r[2], 0, u[0], u[1], u[2], 0, f[0], f[1], f[2], 0, l.x + rest.up[0] * h - u[0] * h, l.y + rest.up[1] * h - u[1] * h, l.z + rest.up[2] * h - u[2] * h, 1], l.index * 16);
   }
+  /** A cone or drum that has a body of its own (app/scene-body.ts) is drawn as that lies. */
+  private place(l: Loose, d: Displacement, matrices: Float32Array): void {
+    const { rest } = l, x = rest.x - this.anchor.x, y = rest.y - this.anchor.y, z = rest.z - this.anchor.z, m = d.turn, o = l.index * 16;
+    [rest.right, rest.up, rest.forward].forEach((a, i) => { for (let k = 0; k < 3; k++) matrices[o + i * 4 + k] = m[k * 3]! * a[0] + m[k * 3 + 1]! * a[1] + m[k * 3 + 2]! * a[2]; matrices[o + i * 4 + 3] = 0; });
+    displacedPoint(d, 0, 0, 0, PLACE); l.x = x + PLACE.x; l.y = y + PLACE.y; l.z = z + PLACE.z; matrices[o + 12] = l.x; matrices[o + 13] = l.y; matrices[o + 14] = l.z; matrices[o + 15] = 1;
+  }
   /** Cones and drums that a car runs into tumble away and stay where they stop. Only for the eye: they never slow a car. */
   private knock(cars: readonly SceneCar[], dt: number): void {
     if (!this.loose.length || dt <= 0) return; const touched = new Set<string>(), { x: ax, z: az } = this.anchor;
@@ -304,11 +297,8 @@ class SceneVisual {
     for (const l of this.loose) {
       const d=displaced.get(l.item);
       if(d){
-        l.x=l.rest.x-ax+d.x;l.z=l.rest.z-az+d.z;
-        l.y=l.rest.y-this.anchor.y+d.y+(d.lift??0);
-        l.angle=d.tip??0;l.axis=[Math.cos(d.yaw),0,-Math.sin(d.yaw)];
         l.moved=true;l.moving=false;
-        this.write(l,this.looseMeshes.get(`${l.kind}s-${l.stretch}`)!.matrices);
+        this.place(l,d,this.looseMeshes.get(`${l.kind}s-${l.stretch}`)!.matrices);
         touched.add(`${l.kind}s-${l.stretch}`);continue;
       }
       if (!l.moving) continue; touched.add(`${l.kind}s-${l.stretch}`); const t = Math.min(dt, .05), floor = l.rest.y - this.anchor.y + this.fall(l), lying = Math.abs(Math.sin(l.angle)) * l.radiusM * .55;
@@ -334,10 +324,8 @@ class SceneVisual {
     this.lit.forEach((lit, i) => {
       const d=displaced.get(lit.item);
       const ox=lit.pose.x-this.anchor.x,oy=lit.pose.y-this.anchor.y,oz=lit.pose.z-this.anchor.z;
-      const u=lit.x-ox,v=lit.z-oz,height=(lit.y-oy)*(1-(d?.crush??0));
-      const c0=Math.cos(d?.yaw??0),s0=Math.sin(d?.yaw??0),a=Math.cos(d?.tip??0),b=Math.sin(d?.tip??0);
-      const x=ox+c0*u+s0*(a*v+b*height)+(d?.x??0),z=oz+c0*(a*v+b*height)-s0*u+(d?.z??0);
-      const y=oy+a*height-b*v+(d?.y??0)+(d?.lift??0);
+      if(d)displacedPoint(d,lit.x-ox,lit.y-oy,lit.z-oz,PLACE);
+      const x=d?ox+PLACE.x:lit.x,y=d?oy+PLACE.y:lit.y,z=d?oz+PLACE.z:lit.z;
       if(lit.source&&d)lit.source.at=[x+px,y+py,z+pz];
       const {lamp}=lit,level = lampLevel(lamp.pattern, lamp.phase, view.timeS, night, view.reducedMotion, go), dx = cx - x, dy = cy - y, dz = cz - z, away = Math.hypot(dx, dy, dz) || 1;
       if (lit.source) for (let k = 0; k < 3; k++) lit.source.color[k as 0 | 1 | 2] += lamp.color[k as 0 | 1 | 2] * level / lit.source.count;

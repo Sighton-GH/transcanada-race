@@ -64,7 +64,7 @@ async function chase(c: Case) {
     return goal;
   }, undefined, true);
   const began = g.elapsedS, seen = new Set<string>(), hitUnits = new Set<string>(), recover = vi.spyOn(game, 'recoverToRoad'), messages = made.toasts.length, impacts = game.physics.impactCount, seconds = c.seconds ?? 60, from = g.progressM, cost: number[] = [];
-  let noticed = 0, passed = 0, most = 0, held = 0, longestHeld = 0, caughtWhile = 0, end = '', t = 0, called = false, ownCrashes = 0, before = performance.now();
+  let noticed = 0, passed = 0, most = 0, held = 0, longestHeld = 0, shut = 0, longestShut = 0, slowest = 1e9, caughtWhile = 0, end = '', t = 0, called = false, ownCrashes = 0, before = performance.now();
   await drive(game, 120 * seconds, () => {
     t = g.elapsedS - began; const now = performance.now(); cost.push(now - before); before = now;
     if (patrol && !passed && g.progressM > patrol.progressM) passed = t;
@@ -72,12 +72,16 @@ async function chase(c: Case) {
     let on = 0; for (const a of state.ground) if (a.kind === 'police') { if (a.status === 'responding' && !a.quarryId) { on++; seen.add(a.id); called = true; } if (a.damageRecorded > .015) hitUnits.add(a.id); }
     most = Math.max(most, on);
     held = on && game.vehicle.speedMps < Math.min(12, wanted * .4) ? held + 1 / 120 : 0; longestHeld = Math.max(longestHeld, held); caughtWhile = Math.max(caughtWhile, g.pursuit.captureS);
+    // Every lane covered by units within a car's length or two of each other, in front of a player on the move: no way through.
+    const front = state.ground.filter((a: any) => a.kind === 'police' && a.progressM > g.progressM + 5 && a.progressM < g.progressM + 120), lanes = [...roadAt(g.progressM).lanes, ...(game.route.twoWayAt(g.progressM) ? [twoWayLaneCentres(game.route.sample(g.progressM).width).theirs.at(-1)!] : [])];
+    const wall = game.vehicle.speedMps > 6 && front.some((u: any) => lanes.every((lane: number) => front.some((o: any) => Math.abs(o.progressM - u.progressM) < 9 && Math.abs(o.laneOffsetM - lane) < 1.9)));
+    shut = wall ? shut + 1 / 120 : 0; longestShut = Math.max(longestShut, shut); if (on) slowest = Math.min(slowest, game.vehicle.speedMps * 3.6);
     if (g.pursuit.stage === 'caught') end = 'caught'; else if (game.vehicle.destroyed) end = 'wreck'; else if (called && !on && !g.pursuit.requestedGroundUnits) end = 'escaped';
     return !!end;
   });
   for (const a of state.ground) if (a.kind === 'police' && hitUnits.has(a.id)) ownCrashes++;
   cost.sort((a, b) => a - b);
-  const row = { ...c, want: c.units, noticed, passed, end: end || game.mode, reason: game.mode === 'paused' ? game.pauseReason : undefined, t, units: seen.size, most, longestHeld, caughtWhile, meanKmh: (g.progressM - from) / Math.max(.01, t) * 3.6, impacts: game.physics.impactCount - impacts, resets: recover.mock.calls.length, damagedUnits: ownCrashes, bodies: game.physicalAgents.states.size, stepMs: cost[cost.length >> 1], step95Ms: cost[Math.floor(cost.length * .95)], divided, messages: made.toasts.slice(messages).filter(m => !m.startsWith('Loading')) };
+  const row = { ...c, want: c.units, noticed, passed, end: end || game.mode, reason: game.mode === 'paused' ? game.pauseReason : undefined, t, units: seen.size, most, longestHeld, longestShut, slowest, caughtWhile, meanKmh: (g.progressM - from) / Math.max(.01, t) * 3.6, impacts: game.physics.impactCount - impacts, resets: recover.mock.calls.length, damagedUnits: ownCrashes, bodies: game.physicalAgents.states.size, stepMs: cost[cost.length >> 1], step95Ms: cost[Math.floor(cost.length * .95)], divided, messages: made.toasts.slice(messages).filter(m => !m.startsWith('Loading')) };
   recover.mockRestore(); for (const part of wall) game.physics.removeObstacle(part); return row;
 }
 const plan: Case[] | undefined = process.env.CHASE_PLAN ? JSON.parse(process.env.CHASE_PLAN) : undefined, out = process.env.CHASE_MATRIX;
@@ -94,12 +98,15 @@ it('a patrol on the road sees a speeding car later in snow and later still in fo
   expect(clear.noticed).toBeGreaterThan(0); expect(Math.abs(rain.noticed - clear.noticed)).toBeLessThan(1); expect(snow.noticed).toBeGreaterThan(clear.noticed + 1); expect(fog.noticed).toBeGreaterThan(snow.noticed + 1);
   for (const run of [clear, rain, snow, fog]) { expect(run.impacts).toBe(0); expect(run.damagedUnits).toBe(0); }
 }, 180_000);
-it.each([['on the freeway', 30_000, 160, 'clear'], ['in the mountains, in snow', 800_000, 110, 'snow']] as const)('ten units and more leave a way past %s', async (_where, at, kmh, weather) => {
+// Before the rolling block (police-tactics.ts) this asked that no unit slowed the car at all. Now they do slow it, and what must hold is
+// that the road is never shut from side to side in front of it, that nobody is hit, and that only a driver who never crosses the centre
+// line of a two-way road can be brought to a stop here.
+it.each([['on the freeway', 30_000, 160, 'clear', 'driving'], ['in the mountains, in snow', 800_000, 110, 'snow', 'caught']] as const)('ten units and more slow the car down and leave a way past %s', async (_where, at, kmh, weather, end) => {
   const run = await chase({ at, kmh, level: 'relentless', weather, units: 12, seconds: 60 });
   // What was driven plays back whole: every unit, through the file a player saves.
   const replay = game.recorder.snapshot(), back = await decodeReplayFile(await encodeReplayFile(replay), replay.datasetId, replay.routeHash), police = (frames: any[]) => Math.max(...frames.map(f => f.vehicles.filter((v: any) => v.actorKind === 'police').length));
   expect(back.frames.length).toBe(replay.frames.length); expect(police(back.frames)).toBeGreaterThanOrEqual(8); expect(back.frames).toEqual(replay.frames);
-  expect(run.most).toBeGreaterThanOrEqual(10); expect(run.end, run.reason).toBe('driving'); expect(run.meanKmh).toBeGreaterThan(kmh * .9); expect(run.longestHeld).toBeLessThan(2); expect(run.impacts).toBe(0); expect(run.damagedUnits).toBe(0);
+  expect(run.most).toBeGreaterThanOrEqual(10); expect(run.end, run.reason).toBe(end); expect(run.slowest).toBeLessThan(kmh * .95); expect(run.longestShut).toBeLessThan(1); expect(run.impacts).toBe(0); expect(run.damagedUnits).toBe(0);
 }, 180_000);
 it('the same record brings more units sooner at each harder setting', async () => {
   const [relaxed, balanced, relentless] = [await chase({ at: 100_000, kmh: 170, level: 'relaxed', units: 6, seconds: 32 }), await chase({ at: 100_000, kmh: 170, level: 'balanced', units: 6, seconds: 32 }), await chase({ at: 100_000, kmh: 170, level: 'relentless', units: 6, seconds: 32 })];

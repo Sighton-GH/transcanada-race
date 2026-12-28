@@ -1,3 +1,4 @@
+import { SeatMotion } from '../src/vehicles/handling';
 import { SupportTruckVisual } from '../src/render/support-truck';
 import { RoadScenesVisual } from '../src/render/road-scenes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -46,7 +47,7 @@ function rendererFixture(reducedMotion: boolean) {
   const drawTrace: { mode: CameraMode; cpuMs: number; atMs: number }[] = [];
   const canvas = { getContext: vi.fn(), toBlob: vi.fn(), width: 64, height: 64 } as unknown as HTMLCanvasElement;
   const renderer = Object.create(GameRenderer.prototype) as GameRenderer;
-  Object.assign(renderer, {
+  Object.assign(renderer, { seatMotion: new SeatMotion(),
     look: new MouseLook(), stopLook: () => undefined, chase: new ChaseFollow(), chaseOffset: Vector3.Zero(), presenter: null, sunward: new Vector3(.4, .8, .2),
     engine, scene, camera, orbit, canvas, api: 'WebGL 2', fallbackReason: '', settings, mode: 'chase',
     route: { sample: (chainage: number) => ({ x: 0, y: 0, z: chainage, lat: 49.37, lon: -123.27, height: 0, chainage, width: 8, sourceId: 'menu-camera-fixture', structure: 'road' as const, heading: 0, grade: 0 }) },

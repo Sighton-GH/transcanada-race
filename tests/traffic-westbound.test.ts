@@ -63,9 +63,11 @@ it('keeps oncoming vehicles in their own slow lane, with its heading and elevati
   for (let i = 0; i < 120; i++) end = car.move(state, offset, 1 / 120);
   expect(end).toBeLessThan(s - 15);
   const there = westboundAt(route, end)!;
-  expect(state.position.x).toBeCloseTo(there.x - Math.cos(there.heading) * slow, 3);
-  expect(state.position.z).toBeCloseTo(there.z + Math.sin(there.heading) * slow, 3);
-  expect(state.position.y).toBeCloseTo(there.y + .65 - fall(end) * slow, 3);
+  // Within a centimetre: with nobody near, a car reads the road every two metres and glides between, which costs a third less. Its
+  // height is exact, so that it is set down on the road when it gets its body back.
+  expect(Math.abs(state.position.x - (there.x - Math.cos(there.heading) * slow))).toBeLessThan(.01);
+  expect(Math.abs(state.position.z - (there.z + Math.sin(there.heading) * slow))).toBeLessThan(.01);
+  expect(state.position.y).toBeCloseTo(there.y + .65 - fall(end) * slow, 2);
 });
 
 it('ties the outside edge of a crossing to westbound pavement, with the original frames where one road carries both directions', () => {

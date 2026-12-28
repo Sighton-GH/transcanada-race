@@ -29,7 +29,8 @@ Extreme CPU frame time regressed on the null backend. Profile visual updates and
 
 - Measure frame times, stalls, shader compilation and VRAM on the target RTX 5060 at 2560 × 1440. Software rendering cannot certify the 144 Hz target.
 - A driver may lose speed at a closure. A shoulder or verge requires usable width, grip and clearance throughout. Red signals, queues in the chosen path, missing terrain and unsafe geometry retain the traffic and braking plan.
-- The solid route scan checks trees, fixed geometry and breakable board faces. Lamps and wire posts require separate impact tests. Transient deformation and fallen scenery are local to the loaded area and are not a persistent record of collision damage in replays.
+- The solid route scan checks trees, fixed geometry and breakable board faces. Lamps and wire posts require separate impact tests. Holes in walls and fallen things last for the drive but are not saved: a loaded save or a checkpoint has them whole again, and a replay shows neither.
+- A car has no crush zone of its own: against concrete it stops within one step, with its nose at the wall. Its bodywork is pushed in for the eye only.
 
 - A fresh overpass scan flagged 23 sharp height changes near abutments. These can include legitimate stepped banks or a different surface under a deck. Review at driving height before signing off every angle. The two confirmed exposed wall bottoms have a separate regression test.
 - On a busy software renderer some streamed approaches pause at the 15-second road loading guard. Recheck under representative hardware load. No timeout was extended.
@@ -220,6 +221,15 @@ early enough. Known limits:
 - the paid repair works while driving, as it did for crash damage: no crew is drawn;
 - rivals have no money and pay nothing for fuel or parts;
 - worn tyres and brakes look like new ones.
+
+## POLICE-1227 — Chases and crash scenes that need a person at the wheel
+
+- **Hard or fair?** The numbers in [Status](STATUS.md) come from a scripted driver. How hard a block feels, and whether the
+  way out is seen in time at 200 km/h and more, has to be tried by hand. The values are in `TACTICS` (`src/ai/police-tactics.ts`).
+- **At 60 km/h** and one or two units nobody slows the car within a minute: units in front stand about 1 km off at first.
+- **Dense traffic** costs 4.3 ms a step with 60 cars and 40 bodies on a cloud machine; the goal is 1.5 ms. Most of it is Rapier and the wheel rays.
+- **Police off:** ambulance and tow truck still come to a crash, a patrol car does not, so there are no cones round the scene.
+- A tow truck and a fire engine are the box truck with parts added, not shapes of their own.
 
 ## DRIVERS-1223 — Rivals, police, traffic and autodrive awaiting a real device
 

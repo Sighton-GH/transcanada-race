@@ -2,11 +2,18 @@ export const responders=['police-sedan','aid-ambulance','aid-fire','aid-tow'] as
 export function arrivalDelay(slot:number,damage:number){
  return slot===0?2:slot===1&&damage>.08?9:slot===2&&damage>.23?15:slot===3?22:Infinity;
 }
-export function responseSpeed(distance:number,age:number){
+export function responseSpeed(distance:number){
  return Math.min(32,Math.sqrt(6*Math.max(0,distance-2)));
 }
-export interface Incident {recovery?:Recovery;time:number; station:number; sent:number; next:number; clear?:boolean; anchor?:{x:number;y:number;z:number}}
+export interface Incident {recovery?:Recovery;/** Seconds that a crew has stood at the scene. */ worked?:number;time:number; station:number; sent:number; next:number; clear?:boolean; anchor?:{x:number;y:number;z:number}}
 export interface Crew { job?:string; hooked?:boolean;time:number; station:number; slot:number}
+
+/** A car that still drives rolls on to the shoulder, at most this fast and for this long, and waits there with its hazard lights on. */
+export const PULL_OVER={speedMps:7,seconds:20,mostDamage:.45} as const;
+export function pullsOver(age:number,damage:number,space:number){ return age<PULL_OVER.seconds&&damage<PULL_OVER.mostDamage&&space<0; }
+/** The crews stay this long, longer after a bad crash; when none can get there the scene ends after a while all the same. */
+export const NOBODY_CAME_S=240;
+export function sceneOver(incident:Incident,age:number,damage:number){ return (incident.worked??0)>=20+Math.min(1,damage)*40||age>NOBODY_CAME_S; }
 
 // A tension-only winch. Do not push a wreck downhill when the cable is slack.
 export function cableForce(distance:number,slack:number,closing:number,mass:number){
@@ -16,7 +23,7 @@ export function cableForce(distance:number,slack:number,closing:number,mass:numb
 /** The whole wreck, including a spun trailer, must clear the traffic lane. */
 export function clearance(offset:number,direction:number,width:number,length:number,angle:number,lane:number){
  const extent=.5*(Math.abs(Math.cos(angle))*width+Math.abs(Math.sin(angle))*length);
- return offset*direction-extent-Math.abs(lane)-1.65;
+ return offset*direction-extent-Math.abs(lane)-1.5;
 }
 export function approachStation(s:number,direction:number,radius:number,attempt:number){
  return s-direction*radius*(1+(attempt%5)*.27);
@@ -44,6 +51,7 @@ export function recoveryStep(incident:Incident,space:number,dt:number){
  }
  return r.work;
 }
+export function validWork(w:unknown){return w===undefined||typeof w==='number'&&Number.isFinite(w)&&w>=0;}
 export function validRecovery(r:unknown){
  if(r===undefined)return true;
  if(!r||typeof r!=='object')return false;
