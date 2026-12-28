@@ -108,9 +108,6 @@ function stepWanted(state: PursuitState, wanted: WantedState, dt: number, player
     if (player.collisionWith === 'police') offence(wanted, 'ramming-police', 2); else if (severity >= .55) offence(wanted, 'ramming', 2); else offence(wanted, 'collision');
     if (severity >= .12) wanted.crashM = player.progressM;
     wanted.collisionCooldownS = COLLISION_COOLDOWN_S;
-  } else if (!witnessed && severity >= .12 && player.collisionWith === 'vehicle' && wanted.collisionCooldownS === 0) {
-    // No police about, but the other driver was there, and reports it if the player drives on.
-    wanted.crashM = player.progressM; wanted.collisionCooldownS = COLLISION_COOLDOWN_S;
   } else if (wanted.crashM !== undefined) {
     if (speed < 2) delete wanted.crashM;
     else if (Math.abs(player.progressM - wanted.crashM) > 100 && !wanted.collisionCooldownS) {

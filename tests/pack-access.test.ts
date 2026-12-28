@@ -1,7 +1,7 @@
 import {expect,it} from 'vitest';
 import {clearance,responseSpeed,approachStation} from '../src/ai/incident';
 it('keeps a late response at its protection point',()=>{
- expect(responseSpeed(0,200)).toBe(0);
+ expect(responseSpeed(0)).toBe(0);
  expect(approachStation(400,-1,100,1)).toBeGreaterThan(400);
 });
 it('includes the whole length when a wreck lies across the lane',()=>{

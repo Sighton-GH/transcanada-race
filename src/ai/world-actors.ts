@@ -313,7 +313,7 @@ export class WorldActorManager {
       state.patrolDueM??=context.playerProgressM+random(state)*patrolIntervalM(context.playerProgressM);
       if(context.playerProgressM<state.patrolDueM)return;
     }
-    const lost=called&&!!state.contact&&!contactEstimate(state.contact).fresh,speed=Math.abs(this.coordinator.physics.state.speedMps);
+    const speed=Math.abs(this.coordinator.physics.state.speedMps);
     const behind=police.filter(actor=>(context.playerProgressM-actor.progressM)*actor.direction>0).length,ahead=police.length-behind;
     // A slow or stopped player with every unit in front: one more comes up from behind, or nobody would reach them.
     const strayed=called&&police.length>0&&police.length<=requested&&behind===0&&speed<15;
@@ -514,7 +514,7 @@ export class WorldActorManager {
           actor.crew.hooked=false;
         }
         actor.emergencyLights=true;
-        actor.targetSpeedMps=Math.min(responseSpeed(gap,age),getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps);
+        actor.targetSpeedMps=Math.min(responseSpeed(gap),getVehicleDefinition(actor.vehicle.definitionId).stockTopSpeedMps);
         if(gap<90||age>40){
           const road=trafficRoad(this.route,actor.progressM,actor.direction);
           const edge=actor.laneLimitsM?.[actor.direction===1?1:0]??actor.direction*(road.width/2-getVehicleDefinition(actor.vehicle.definitionId).widthM/2-.2);

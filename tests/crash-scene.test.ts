@@ -3,7 +3,7 @@ import {arrivalDelay,responseSpeed} from '../src/ai/incident';
 it('sends patrol first',()=>expect(arrivalDelay(0,.3)).toBeLessThan(arrivalDelay(1,.3)));
 import {PULL_OVER,pullsOver,sceneOver,validWork,NOBODY_CAME_S} from '../src/ai/incident';
 it('stops the crews at the scene and keeps them there for their work, longer after a bad crash',()=>{
- expect(responseSpeed(1,90)).toBe(0);expect(responseSpeed(1,110)).toBe(0);
+ expect(responseSpeed(1)).toBe(0);expect(responseSpeed(100)).toBeGreaterThan(20);
  const scene={time:0,station:0,sent:1,next:0,worked:25};
  expect(sceneOver(scene,60,.02)).toBe(true);expect(sceneOver(scene,60,.6)).toBe(false);
  expect(sceneOver({...scene,worked:undefined},60,.02)).toBe(false);expect(sceneOver({...scene,worked:undefined},NOBODY_CAME_S+1,.6)).toBe(true);
