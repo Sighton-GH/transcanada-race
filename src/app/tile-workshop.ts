@@ -52,7 +52,7 @@ export interface WorkshopPort {
   onerror: ((event: ErrorEvent) => void) | null;
   terminate(): void;
 }
-interface Waiting { settle(reply: WorkshopReply | null): void }
+interface Waiting { progress():void; settle(reply: WorkshopReply | null): void }
 
 /** A worker that has not answered a request for this long is given up. */
 const SILENT_MS = 30_000;
@@ -70,6 +70,8 @@ export class TileWorkshop {
   constructor(private readonly port: WorkshopPort, private readonly lengthM: number) {
     port.onmessage = event => {
       const reply = event.data;
+      if(reply.type==='block'||reply.type==='header'||reply.type==='slice'||reply.type==='piece')
+        this.waiting.get(reply.id)?.progress();
       if(reply.type==='block'||reply.type==='header'){
         if(!this.waiting.has(reply.id))return;
         const reader=this.receivers.get(reply.id)??new Receiver();
@@ -126,10 +128,12 @@ export class TileWorkshop {
     return reply.tile as NationalTileData;
   }
   /** The tile's finished surfaces, or null to prepare it on the page. Call `release` once when the tile goes. */
-  async prepare(tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<(WorkshopTile & { release(): void }) | null> {
-    const key=pack4.tiles==='c'?cacheKey(tileId,this.lengthM,paint):undefined;
+  async prepare(tileId: string, signal: AbortSignal, paint?: PlannedPaint,revision=""): Promise<(WorkshopTile & { release(): void }) | null> {
+    const key=pack4.tiles==='c'?cacheKey(tileId,this.lengthM,paint,revision):undefined;
     if(key){
-      const hit=await recall(key);
+      const began=performance.now(),hit=await recall(key);
+      this.timings.cache=performance.now()-began;
+      signal.throwIfAborted();
       if(hit&&!signal.aborted&&this.ready){
         this.stand(tileId);
         return {...hit,release:()=>this.leave(tileId)};
@@ -173,9 +177,15 @@ export class TileWorkshop {
         this.port.postMessage({ type: 'release', id });
         reject(new DOMException('Tile preparation cancelled', 'AbortError'));
       };
-      const timer = setTimeout(() => { this.fail(`no answer for ${SILENT_MS / 1000} s`); }, SILENT_MS);
+      let last=started;
+      const check=()=>{
+        const remaining=SILENT_MS-(performance.now()-last);
+        if(remaining>0)timer=setTimeout(check,remaining);
+        else this.fail(`no answer for ${SILENT_MS/1000} s`);
+      };
+      let timer=setTimeout(check,SILENT_MS);
       signal.addEventListener('abort', cancel, { once: true });
-      this.waiting.set(id, { settle: reply => {
+      this.waiting.set(id, { progress:()=>{last=performance.now();},settle: reply => {
         finish();
         events.record?.(reply?.type==='done'?'loaded':'failed',[tileId,performance.now()-started]);
         if (reply?.type === 'failed') {

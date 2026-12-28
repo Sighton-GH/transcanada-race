@@ -920,6 +920,7 @@ export class WorldStreamingPilot {
         };
         return stage;
       };
+      const revision=sections?.map(s=>[s.routeSha256,s.terrainSha256,s.offsetM].join('/')).join(',')??routeHash+'/'+terrainHash;
       const readHere = sectionTiles ? sectionTileReader(sectionTiles, localTiles) : undefined;
       const installer: NationalInstaller = {
         prepare: async (tile, context) => {
@@ -929,7 +930,7 @@ export class WorldStreamingPilot {
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
           // The page knows the whole route's rows, the worker has the pavement: the lines are planned here and laid there.
           const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;
-          const made = await workshop?.prepare(tile.id, context.signal, lines && { interval, lines });
+          const made = await workshop?.prepare(tile.id, context.signal, lines && { interval, lines },revision+":"+descriptor.contentSha256);
           if (made) {
             const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
               accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));

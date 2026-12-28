@@ -1,8 +1,8 @@
 import {pack4,groundTier} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import type {WorkshopTile,PlannedPaint} from './tile-workshop';
-export function cacheKey(id:string,length:number,paint?:PlannedPaint){
-  return JSON.stringify(['pack4-v22',length,id,trials,pack4,groundTier(),paint]);
+export function cacheKey(id:string,length:number,paint?:PlannedPaint,revision=""){
+  return JSON.stringify(['pack4-v26',revision,length,id,trials,pack4,groundTier(),paint]);
 }
 let database:Promise<IDBDatabase>|undefined;
 function open(){
@@ -17,8 +17,15 @@ export async function recall(key:string):Promise<WorkshopTile|undefined>{
   try{
     const db=await open();
     return await new Promise<WorkshopTile|undefined>((resolve,reject)=>{
-      const req=db.transaction('tiles').objectStore('tiles').get(key);
-      req.onsuccess=()=>resolve(req.result?.tile);
+      const store=db.transaction('tiles','readwrite').objectStore('tiles'),req=store.get(key);
+      req.onsuccess=()=>{
+        if(req.result){
+          // Refresh recency for the return leg, even when there was no rebuild.
+          const entry=req.result;
+          if(Date.now()-entry.time>60000)store.put({...entry,time:Date.now()},key);
+        }
+        resolve(req.result?.tile);
+      };
       req.onerror=()=>reject(req.error);
     });
   }catch{return undefined;}

@@ -95,7 +95,8 @@ class FacadePlugin extends MaterialPluginBase {
     const mesh=part.getRenderingMesh(),range=mesh.metadata?.facadeRange;
     let fade=0;
     if(range&&scene.activeCamera&&pack4.buildings!=='now'){
-      const d=mesh.getBoundingInfo().boundingSphere.centerWorld.subtract(scene.activeCamera.globalPosition).length();
+      const centre=mesh.getBoundingInfo().boundingSphere.centerWorld,eye=scene.activeCamera.globalPosition;
+      const d=Math.hypot(centre.x-eye.x,centre.y-eye.y,centre.z-eye.z);
       fade=Math.max(0,Math.min(1,(d/range-.76)/.24));
     }
     uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, fade);

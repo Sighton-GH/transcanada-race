@@ -35,3 +35,6 @@ it('reassembles a large mesh with aliased subviews',()=>{
 it(' assigns a boundary sample to exactly one pass',()=>{
  for(const d of [0,119.9,120,120.1,800])expect(inPass('near',d)).not.toBe(inPass('far',d));
 });
+it('invalidates a same-length return tile when the terrain changes',()=>{
+ expect(cacheKey('a',10000,undefined,'route/first')).not.toBe(cacheKey('a',10000,undefined,'route/second'));
+});
