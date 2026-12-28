@@ -1,3 +1,5 @@
+import {pack7} from '../trials/pack-7';
+import {riverProfile} from './river-bank';
 import {trials} from "../trials/pack-3";
 import {lowChannel,network,poolChannel} from "./channel";
 import { COURSES } from './generated/water-courses';
@@ -48,6 +50,11 @@ export function courseAt(id:string){
         const levels=(trials.rivers==='d'?poolChannel:lowChannel)(stations.map(s=>s.height));
         stations.forEach((s,k)=>{if(trials.rivers==="c")fallback.set(s,levels[k]);else s.height=levels[k];});
       }
+      if(pack7.bank!=="now"){
+        const points=[segments[i][1],...segments.slice(i,end).map(e=>e[2])];
+        const y=riverProfile(poolChannel(points.map(p=>p.height)),!segments[i][0]);
+        points.forEach((p,k)=>p.height=y[k]);
+      }
       i=end;
     }
     if(trials.rivers==="b"||trials.rivers==="d")network(segments.filter(([kind])=>kind!==0).map(([,a,b])=>[a,b]));
@@ -83,7 +90,7 @@ export function courseAt(id:string){
       if(score>=best||d2>(width*1.8+(trials.rivers==="now"?32:90))**2)continue;
       best=score;
       const speed=kind&&length?Math.min(6,.38+Math.sqrt(Math.max(0,-dh/length)*Math.min(65,width))*6)/length:0;
-      result={height,vx:dx*speed,vz:dz*speed,width,kind};
+      result={height,grade:length?Math.max(0,-dh/length):0,vx:dx*speed,vz:dz*speed,width,kind};
     }
     return result;
   };

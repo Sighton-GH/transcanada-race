@@ -1,3 +1,5 @@
+import {facadeMatrices} from '../src/world/facade-mesh';
+import {pack7} from '../src/trials/pack-7';
 import {waterAudit} from "../src/app/inland-water";
 import {inspectSurfaces} from './audit-surfaces';
 import {tileCoverage as waterSamples} from '../src/world/water-outline';
@@ -53,10 +55,14 @@ type Report=(s:number,d:number,kind:string,size:number,cause:string,id:string)=>
 type Point=[number,number,number];
 export function* facadeTriangles(mesh:Pick<SurfaceMesh,'facades'>,serial=0){
   for(const part of mesh.facades??[]){
-    const {positions:p,indices:ix,codes}=part;
+    const {positions:p,indices:ix,codes}=part.prototypeMesh??part;
+    const matrices=part.prototypeMesh?facadeMatrices(part.positions):undefined;
+    for(let m=0;m<(matrices?.length??16);m+=16)
     for(let k=0;k<ix.length;k+=3){
       const corners:Point[]=[];
-      for(let j=k;j<k+3;j++){const i=ix[j]*3;corners.push([p[i],p[i+1],p[i+2]]);}
+      for(let j=k;j<k+3;j++){const i=ix[j]*3;const q:Point=[p[i],p[i+1],p[i+2]];
+        if(matrices)for(let axis=0;axis<3;axis++)q[axis]=matrices[m+12+axis]+matrices[m+axis]*p[i]+matrices[m+4+axis]*p[i+1]+matrices[m+8+axis]*p[i+2];
+        corners.push(q);}
       // Even identical cladding can have different texture origins.
       const name='facade '+part.key+' layer '+codes[ix[k]*4];
       yield {corners,name,look:'facade/'+serial++};
@@ -75,7 +81,8 @@ function* triangles(tile:DrawnTile){
       const corners:Point[]=[];
       for(let j=0;j<3;j++){
         const i=indices[k+j]*3;
-        corners.push([p[i],p[i+1],p[i+2]]);
+        const q:Point=[p[i],p[i+1],p[i+2]];
+        corners.push(q);
       }
       yield {corners,look:kind==='road'?kind+'/'+serial++:kind,name:kind};
     }
@@ -99,6 +106,26 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
     const p=route.project(x,z,mid,3500);
     report(p.chainage,p.lateral,name,value,cause,tile.id);
   }
+  if(pack7.parking!=='now'&&ground.things){
+    for(const part of ground.things.parts)for(const range of part.parked??[]){
+      if(range.start<0||range.end>part.positions.length||range.end<=range.start||
+        range.firstSolid<0||(range.firstSolid+range.solidCount)*THING_STRIDE>ground.things.solids.length)
+        report(mid,0,'parked range',1,range.model,tile.id);
+    }
+  }
+  if(pack7.bank!=='now'&&w){
+    let max=0;
+    for(let k=0;k<w.indices.length;k++){
+      const i=w.indices[k],j=w.indices[k%3===2?k-2:k+1];
+      if(!w.shore[i]||!w.shore[j])continue;
+      const dx=w.positions[j*3]-w.positions[i*3],dz=w.positions[j*3+2]-w.positions[i*3+2];
+      const d=Math.hypot(dx,dz);
+      if(d<.1)continue;
+      const along=(dx*w.flow[2*i]+dz*w.flow[2*i+1])/d;
+      if(along>.5)max=Math.max(max,w.positions[3*j+1]-w.positions[3*i+1]);
+    }
+    if(max>.3)report(mid,0,'uphill water',max,'flow and sheet heights disagree',tile.id);
+  }
   const lot=ground.lotSlope;
   if(lot&&lot.grade>.05)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
   const others=tiles.filter(t=>t!==tile&&t.interval[0]<tile.interval[1]+1200&&t.interval[1]>tile.interval[0]-1200);
@@ -106,7 +133,7 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   const solid=checkTile(route,tile,others,()=>240);
   for(const key of ['onPavement','passable'] as const)for(const f of solid[key])
     report(f.km*1000,f.lateralM,key,1,f.what,tile.id);
-  const terrain=auditGround(race,tiles,tile,{reachM:160});
+  const terrain=auditGround(race,tiles,tile,{reachM:pack7.land==='now'?160:820});
   for(const key of ['overPavement','uncovered','doubled','openEdgeM'] as const)
     if(terrain[key]>.05)report(mid,0,key,terrain[key],terrain.worst.slice(0,2).join(' / ')||'ground join',tile.id);
   const surface=new SurfaceSampler(tile.surfaces.filter(s=>['terrain','road','shoulder','structure'].includes(s.kind)),16);

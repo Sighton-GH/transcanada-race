@@ -1,3 +1,5 @@
+import {compressPart,visitParts} from './tile-workshop-codec';
+import {pack7} from '../trials/pack-7';
 import {trials as pack3} from '../trials/pack-3';
 import {setGroundTier} from '../world/ground-tier';
 import { buffersOf, parcels } from './tile-parcels';
@@ -60,6 +62,7 @@ export class TileWorkshopHost {
   receive(request: WorkshopRequest): void {
     if (request.type === 'open') {
       if(request.pack3)Object.assign(pack3,request.pack3);
+      if(request.pack7)Object.assign(pack7,request.pack7);
       this.opened = this.open(request.lengthM);
       // Ready once the tiles that stand on the page are known here: the next one joins its ground to theirs.
       this.opened.then(async () => { while (this.standing) await this.queue; this.post({ type: 'ready' }, []); }).catch((error: unknown) => { this.post({ type: 'broken', message: String(error) }, []); });
@@ -87,6 +90,8 @@ export class TileWorkshopHost {
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
       this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
+      const abandoned=this.prepared.get(id);
+      if(abandoned){this.prepared.delete(id);abandoned.dispose();}
       const known = error instanceof Error || error instanceof DOMException;
       this.post({ type: 'failed', id, name: known ? error.name : 'Error', message: known ? error.message : String(error) }, []);
     }).finally(() => { this.running.delete(id); });
@@ -144,10 +149,25 @@ export class TileWorkshopHost {
     const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
     timer.mark('paint');
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins. Each part goes on its own (tile-parcels.ts).
+    let bytes=0,last=performance.now();
     for (const [index, original] of capture.surfaces.entries()) {
       const surface = structuredClone(original);
+      if(pack7.parcels!=="now")timer.mark("clone/"+surface.kind);
       if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface);
-      for (const [parcel, buffers] of parcels(surface, index)) this.post({ type: 'part', id, parcel }, [...buffers]);
+      if(pack7.parcels!=="now")timer.mark("geometry/"+surface.kind);
+      if(surface.mesh.prepared&&(pack7.parcels!=="now"&&pack7.parcels!=="b"))visitParts(surface.mesh.prepared,compressPart);
+      if(pack7.parcels!=="now")timer.mark("pack/"+surface.kind);
+      for (const [parcel, buffers] of parcels(surface, index)){
+        if(pack7.parcels==='d'){
+          for(const b of buffers)bytes+=b.byteLength;
+          if(bytes>=524288||performance.now()-last>=8){
+            await new Promise<void>(resolve=>setTimeout(resolve,0));
+            if(signal.aborted)throw new DOMException('Tile handoff cancelled','AbortError');
+            last=performance.now();bytes=0;
+          }
+        }
+        this.post({type:'part',id,parcel},[...buffers]);
+      }
       timer.mark(`buffers/${surface.kind}`);
     }
     return { timings: timer.times, surfaces: [], trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };

@@ -36,6 +36,6 @@ export const STREETS = { major: 0, minor: 1, service: 2, track: 3 } as const;
 export const STREET_HALF_WIDTH_M: readonly number[] = [5, 3.8, 2.6, 1.7];
 
 /** Single things that stand on the land. */
-export const THINGS = { silo: 0, tank: 1, waterTower: 2, chimney: 3, mast: 4, pylon: 5, tree: 6, lamp: 7, station: 8, hydrant:9, bin:10, bus:11, stop:12, signal:13, crossing:14 } as const;
+export const THINGS = { silo: 0, tank: 1, waterTower: 2, chimney: 3, mast: 4, pylon: 5, tree: 6, lamp: 7, station: 8, hydrant:9, bin:10, bus:11, stop:12, signal:13, crossing:14, bench:15, play:16, pitch:17, school:18, yard:19, port:20, mill:21, pit:22, plant:23, park:24 } as const;
 /** Fences and walls beside the road that the map shows. */
 export const BARRIERS = { chainLink: 0, railFence: 1, boardFence: 2, noiseWall: 3, retainingWall: 4, wall: 5, hedge: 6 } as const;

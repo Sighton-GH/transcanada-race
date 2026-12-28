@@ -7,7 +7,7 @@ export function inventory(root,paths){
  const out={};
  for(const folder of paths){
    for(const f of readdirSync(join(root,folder),{recursive:true,withFileTypes:true})){
-     if(!f.isFile()||!/(?:\.json|\.bin|\.ts)$/.test(f.name))continue;
+     if(!f.isFile()||!/(?:\.json|\.bin|\.ts|\.gz)$/.test(f.name))continue;
      const path=join(f.parentPath,f.name),key=path.slice(join(root,'.').replace(/\/$/,'').length+1);
      const data=readFileSync(path);
      out[key]=createHash('sha256').update(f.name.endsWith('.json')?JSON.stringify(JSON.parse(data)):data).digest('hex');

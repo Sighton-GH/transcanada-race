@@ -1,3 +1,4 @@
+import {pack7} from '../trials/pack-7';
 import {groundTier} from './ground-tier';
 /**
  * Draws placed buildings (src/world/roadside-buildings.ts) as houses, shops, barns and so on:
@@ -91,6 +92,7 @@ export function coveringRectangles(ring: readonly P2[], shape: FootprintShape, m
 
 /** One building being drawn into the tile's buffers. */
 class Draw {
+  close=false;
   readonly edges: Edge[] = [];
   readonly shape: FootprintShape;
   readonly kind: BuildingKind;
@@ -253,6 +255,11 @@ function house(d: Draw) {
   const { shape, kind } = d, small = kind === 'garage' || kind === 'shed', town = kind === 'townhouse', mobile = kind === 'mobile';
   const wallClad: Clad = mobile ? CLAD.siding : kind === 'shed' ? CLAD.board : pickOf([CLAD.siding, CLAD.siding, CLAD.siding, CLAD.stucco, CLAD.stucco, CLAD.board], d.r(10));
   const wall: Skin = { clad: wallClad, tint: pickOf(wallClad === CLAD.stucco ? STUCCO : wallClad === CLAD.board ? WOOD : SIDING, d.r(11)) };
+  const alpine=d.close&&['rockies','monashee','selkirk','columbia'].includes(d.b.region7??'');
+  const coast=d.close&&['metro','north-shore'].includes(d.b.region7??'');
+  const vintage=d.r(704);
+  if(alpine){wall.clad=CLAD.board;wall.tint=pickOf(WOOD,vintage);}
+  if(coast&&vintage<.45)wall.clad=CLAD.stucco;
   const lower: Skin = !small && !mobile && d.r(12) < .3 ? pickOf<Skin>([{ clad: CLAD.brick, tint: pickOf(BRICK, d.r(13)) }, { clad: CLAD.stucco, tint: pickOf(STUCCO, d.r(13)) }, { clad: CLAD.board, tint: pickOf(WOOD, d.r(13)) }], d.r(14)) : wall;
   const metalRoof = mobile || d.r(15) < .16, roof: Skin = metalRoof ? { clad: CLAD.seam, tint: pickOf(SEAM, d.r(16)) } : { clad: CLAD.shingle, tint: pickOf(SHINGLE, d.r(16)) };
   const trim = d.r(17) < .72 ? TRIM_LIGHT : TRIM_DARK, tall = d.top - d.floor;
@@ -260,10 +267,10 @@ function house(d: Draw) {
   // A few newer houses have a shallow roof hidden behind a flat edge.
   const flatRoof = !small && !mobile && !town && d.r(18) < .07;
   const widest = Math.max(...rects.map(q => q.hw));
-  const wanted = mobile ? .2 : kind === 'shed' ? .35 : pickOf([.33, .42, .42, .5, .67], d.r(19)), rise = flatRoof ? 0 : Math.min(wanted * widest, Math.max(.5, tall - 2.35), 4.2), slope = rise / widest, eave = d.top - rise;
+  const wanted = mobile ? .2 : alpine?.69:coast&&vintage<.45?.29:kind === 'shed' ? .35 : pickOf([.33, .42, .42, .5, .67], d.r(19)), rise = flatRoof ? 0 : Math.min(wanted * widest, Math.max(.5, tall - 2.35), 4.2), slope = rise / widest, eave = d.top - rise;
   const storeys = Math.max(1, Math.round((eave - d.floor) / 2.75)), storey = (eave - d.floor) / storeys;
   // The street side of a house is not mapped: its id picks one of the long sides.
-  const front = d.best(e => e.length * (.55 + .45 * (d.r(5) < .5 ? 1 : -1) * d.facing(e)) + (e.length < 3 ? -50 : 0));
+  const front = (d.b.frontage?d.edges[d.b.frontage.i]:undefined)??d.best(e => e.length * (.55 + .45 * (d.r(5) < .5 ? 1 : -1) * d.facing(e)) + (e.length < 3 ? -50 : 0));
   const doors: { t0: number; t1: number; dropM: number }[] = [];
   for (const e of d.edges) {
     const windows = e.length > 1.7 && !small, o = windows ? d.bays(e, 3.1, OPENING.house, OPENING.houseCount) : undefined;
@@ -276,12 +283,21 @@ function house(d: Draw) {
       else if (town) while (t + 6 <= e.length + .3) { const width = Math.min(e.length - t, 6); put(width * .52, OPENING.garage); put(width * .48, OPENING.door); }
       else {
         if (!mobile && e.length > 9 && d.r(21) < .7) put(5.6, OPENING.garageDouble); else if (!mobile && e.length > 7 && d.r(21) < .85) put(3.3, OPENING.garage);
+        if(d.close&&t>3&&pack7.homes==='b'){
+          d.ledge(d.detail,e,.04,t-.04,1.65,d.floor+2.16,d.floor+2.3,roof);
+          for(const u of [.14,t-.14])d.post(e,u,1.52,d.base,d.floor+2.16,trim);
+        }
         const doorAt = t; put(Math.min(3, e.length - t), OPENING.door);
+        if(d.close&&t-doorAt>1.6){
+          const concrete={clad:CLAD.concrete,tint:FOOTING};
+          for(let j=0;j<3;j++)d.ledge(d.detail,e,doorAt+.17,t-.17,1.63-j*.34,d.floor-.51+j*.16,d.floor-.35+j*.16,concrete,null);
+          if(e.length-t>3.1)d.ledge(d.detail,e,t+.4,t+2.8,.54,d.floor+.63,d.floor+2.08,{clad:CLAD.plain,tint:[65,87,94]});
+        }
         // A porch roof on two posts over the door.
         if (e.length > 6 && storey > 2.3 && !mobile) {
           const t1 = Math.min(e.length, doorAt + 3.1), y = d.floor + Math.min(2.5, storey - .15);
           d.ledge(d.detail, e, doorAt, t1, 1.45, y, y + .22, { clad: CLAD.plain, tint: trim }); for (const q of [doorAt + .15, t1 - .15]) d.post(e, q, 1.32, d.base, y, trim);
-          d.ledge(d.detail, e, doorAt, t1, 1.45, d.base, d.floor - .02, { clad: CLAD.concrete, tint: FOOTING }, null);
+          d.ledge(d.detail, e, doorAt, t1, d.close?.59:1.45, d.base, d.floor - .02, { clad: CLAD.concrete, tint: FOOTING }, null);
         }
       }
     }
@@ -299,6 +315,15 @@ function house(d: Draw) {
   // Whatever the rectangles leave over is closed at the eave.
   if (shape.fill < .985) d.main.cap(d.b.ring, triangulateFootprint(d.b.ring), eave + .02, d.anchor.x, d.anchor.z, roof.clad, roof.tint);
   const body = rects[0]!, X = body.cx - d.anchor.x, Z = body.cz - d.anchor.z;
+  if(d.close&&pack7.homes==='c'&&rise>1.6&&body.hw>3&&body.hl>4&&vintage>.45){
+    const side=body.ux*front.nz-body.uz*front.nx>0?1:-1;
+    const reach=body.hw*.66;
+    const dormer={cx:body.cx-body.uz*side*reach,cz:body.cz+body.ux*side*reach,ux:-body.uz,uz:body.ux,hl:body.hw*.25,hw:1.05};
+    const sill=eave+rise*.05;
+    d.box(d.detail,dormer.cx-d.anchor.x,dormer.cz-d.anchor.z,dormer.ux,dormer.uz,dormer.hl,dormer.hw,sill,sill+1.12,wall,
+      {top:null,open:d.bays({from:4,length:2},2,OPENING.house)});
+    d.pitched(dormer,sill+1.12,.48,.12,roof,trim,wall);
+  }
   if (town) for (let l = -body.hl + 3; l < body.hl - 1; l += 6) { // a cross gable over each unit
     const side = d.r(5) < .5 ? 1 : -1, depth = body.hw * .5;
     d.pitched({ cx: body.cx + body.ux * l - body.uz * side * depth, cz: body.cz + body.uz * l + body.ux * side * depth, ux: -body.uz, uz: body.ux, hl: depth + .02, hw: 2 }, eave, slope * 1.15, .3, roof, trim, wall);
@@ -523,14 +548,47 @@ const DRAW: Readonly<Record<BuildingKind, (d: Draw) => void>> = { house, townhou
  */
 export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): Generator<void, FacadeMesh[], void> {
   const cells = new Map<string, { main: FacadeWriter; detail: FacadeWriter }>();
+  const groups=new Map<number,{points:number[];prototypeMesh:FacadeMesh}>();
+  let upgrades=64;
   for (const b of buildings) {
     const key = `${Math.floor(((b.bbox[0] + b.bbox[2]) / 2 - anchor.x) / FACADE_CELL_M)},${Math.floor(((b.bbox[1] + b.bbox[3]) / 2 - anchor.z) / FACADE_CELL_M)}`;
     let cell = cells.get(key); if (!cell) cells.set(key, cell = { main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
     const d = new Draw(b, cell.main, cell.detail, anchor);
+    if(pack7.homes!=='now'){
+      const distance=b.roadM??0;
+      d.close=distance<=60&&!!b.frontage&&upgrades>0&&groundTier()>0;
+      if(d.close)upgrades--;
+      if(pack7.homes==='c'&&distance>145&&d.shape.fill>.76&&d.kind!=='tank'&&d.kind!=='canopy'){
+        const q=d.shape,tall=d.top-d.base>10,bucket=(tall?2:0)+(d.r(11)<.5?0:1);
+        let group=groups.get(bucket);
+        if(!group){
+          const writer=new FacadeWriter('block-'+bucket,false);
+          d.box(writer,0,0,1,0,6,4,0,tall?16:6,
+            {clad:tall?CLAD.concrete:CLAD.siding,tint:SIDING[bucket%SIDING.length]},
+            {top:{clad:CLAD.shingle,tint:SHINGLE[bucket%SHINGLE.length]},open:d.bays({length:12,from:0},3,OPENING.house,1,LIT.rooms,0,tall?5:2)});
+          group={points:[],prototypeMesh:writer.finish()};groups.set(bucket,group);
+        }
+        const x=q.cx-anchor.x,z=q.cz-anchor.z,y=d.base,l=q.halfLengthM/6,w=q.halfWidthM/4;
+        group.points.push(x,y,z,x+q.ux*l,y,z+q.uz*l,x,y+(d.top-y)/(tall?16:6),z,x-q.uz*w,y,z+q.ux*w);
+        yield;continue;
+      }
+      if(distance>(pack7.homes==='b'?130:250)&&d.shape.fill>.7&&d.kind!=='tank'&&d.kind!=='canopy'){
+        const q=d.shape;
+        d.box(d.main,q.cx-anchor.x,q.cz-anchor.z,q.ux,q.uz,q.halfLengthM,q.halfWidthM,d.base,d.top,
+          {clad:CLAD.siding,tint:pickOf(SIDING,d.r(11))},
+          {top:{clad:CLAD.shingle,tint:pickOf(SHINGLE,d.r(16))},open:d.bays({length:2*q.halfLengthM,from:0},3.1,OPENING.house)});
+        yield;continue;
+      }
+    }
     if (d.edges.length > 2) { DRAW[d.kind](d); if (groundTier() > 0 && d.kind !== 'tank' && d.kind !== 'canopy' && d.kind !== 'greenhouse') fittings(d); }
     yield;
   }
-  return [...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
+  const result=[...cells.values()].flatMap(c => [c.main, c.detail].filter(w => w.vertices > 0).map(w => w.finish()));
+  for(const {prototypeMesh,points} of groups.values()){
+    const part=new FacadeWriter(prototypeMesh.key,false).finish();
+    part.prototypeMesh=prototypeMesh;part.positions=Float32Array.from(points);result.push(part);
+  }
+  return result;
 }
 
 /** Further from the highway than this nobody can see a downpipe, and a town has a thousand houses there. */

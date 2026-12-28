@@ -11,7 +11,7 @@ export function syntheticLeg(spec){
  const {lat,lon,height}=spec.frameOrigin,origin={lat,lon,height},frame=new LocalFrame(origin);
  const sourceId='synthetic',title=leg.title,id=leg.routeId,datum='WGS84 ellipsoidal';
  const roadY=s=>20+Math.max(0,Math.min(s,hill[1])-hill[0])*hill[2];
- const landY=(s,z)=>roadY(s)-.4-Math.max(0,1-Math.abs(s-(river[0]+river[1])/2)/30)*11+
+ const landY=(s,z)=>roadY(s)-.4+(cfg.synthetic.stress?.river&&Math.abs(s-river[0])<52&&z>50&&z<130?32:0)-Math.max(0,1-Math.abs(s-(river[0]+river[1])/2)/30)*11+
    Math.max(0,Math.min(1,(s-tunnel[0])/55,(tunnel[1]-s)/55))*42+Math.min(4,Math.abs(z)*.004);
  const geo=(x,z=0,y=roadY(x))=>frame.toGlobal({x,y,z});
  const points=Array.from({length:length/10+1},(_,i)=>{
@@ -82,7 +82,15 @@ export function syntheticLeg(spec){
  add('land',{landuse:'residential'},rect(junction-400,-350,800,700));
  add('land',{natural:'water',water:'river'},rect(river[0]+12,-650,river[1]-river[0]-24,1300));
  add('water',{waterway:'river',width:'36'},[[(river[0]+river[1])/2,-640],[(river[0]+river[1])/2,640]]);
- for(let i=0;i<18;i++)add('buildings',{building:i%3?'house':'retail'},rect(junction-310+i*36,50,18,14));
+ const stress=cfg.synthetic.stress;
+ if(stress?.town){
+   const total=stress.town;
+   if(!Number.isInteger(total)||total<1||total>50000)throw Error('Invalid synthetic town count');
+   for(let i=0;i<total;i++){
+     const x=junction+(i%100-50)*19,z=(i%2?-1:1)*(38+Math.floor(i/100)*17);
+     add('buildings',{building:i%11?'house':'apartments'},rect(x,z,13,12));
+   }
+ }else for(let i=0;i<18;i++)add('buildings',{building:i%3?'house':'retail'},rect(junction-310+i*36,50,18,14));
  const cross=Array.from({length:21},(_,i)=>[junction,(i-10)*30]);
  add('streets',{highway:'secondary'},cross);
  add('points',{highway:'traffic_signals'},[[junction,23]]);
@@ -90,6 +98,14 @@ export function syntheticLeg(spec){
  const way=(id,tags,list)=>({id,tags,nodes:list.map(([x,z],i)=>x===junction&&!z?1:id*10000+i),
    points:list.map(([x,z])=>{const p=geo(x,z);return [p.lat,p.lon,p.height];})});
  const ways=[way(1,{highway:'primary',ref:cfg.mainRefs[0]},points.map(p=>[p.chainage,0])),way(2,{highway:'secondary',name:'Birch Street'},cross)];
+ if(stress?.border)ways.push(way(3,{highway:'tertiary'},[[length-90,26],[length,26],[length+80,27]]));
+ if(stress?.bridges)for(const layer of [1,2]){
+   const span=way(10+layer,{highway:'secondary',bridge:'yes',layer:String(layer)},
+     Array.from({length:21},(_,i)=>[junction+180+(i-10)*(layer===1?8:-8),(i-10)*21]));
+   for(const p of span.points)p[2]+=layer*8;
+   ways.push(span);
+ }
+ if(stress?.missing)ways[1].points[4][2]=null;
  files.set(cfg.roads,gzipSync(bytes({ways,nodes:[],land:{[id]:points.filter(p=>p.chainage%200===0).map(p=>p.height)}})));
  return files;
 }

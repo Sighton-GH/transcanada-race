@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {repairHeights} from './leg-guard.mjs';
 import {legsFile,config,roadModule} from './route-input.mjs';
 /**
  * Real ramps, crossroads and overpasses of Highway 1, from OpenStreetMap to the game.
@@ -26,7 +27,7 @@ const THROWN_M = 1.5;
 
 async function game() {
   const result = await esbuild({
-    stdin: { contents: `export { launch } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
+    stdin: { contents: `export {pack7,select as select7} from './src/trials/pack-7'; export { launch } from './src/world/link-profile'; export { compileLinks } from './scripts/road-links/compile.ts'; export { medianConflict, planGroup, crossingsOver, gorePlaces, rowsInTheWay, highwayBridgeAt, groupIndex } from './src/world/road-links.ts'; export { WorldRoute, prepareHopeCorridor } from './src/world/route.ts'; export { loadRaceWorld } from './src/world/race-world.ts'; export { LocalFrame } from './src/world/geodesy.ts'; export { MeshHeights, NaturalGround } from './src/world/natural-ground.ts';`, resolveDir: ROOT, loader: 'ts' },
     absWorkingDir: ROOT, bundle: true, write: false, format: 'esm', platform: 'node', target: 'node22', logLevel: 'error',
   });
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
@@ -70,8 +71,9 @@ async function importData(file) {
     const points = [], ids = [];
     e.geometry.forEach((g, i) => {
       const a = e.geometry[i - 1], n = a ? Math.ceil(Math.hypot((g.lat - a.lat) * 111200, (g.lon - a.lon) * 71000) / 40) : 1;
-      for (let j = a ? 1 : n; j <= n; j++) { const t = j / n, lat = a ? a.lat + (g.lat - a.lat) * t : g.lat, lon = a ? a.lon + (g.lon - a.lon) * t : g.lon, h = data.sample(lat, lon); if (h === undefined) missing.height++; points.push([r6(lat), r6(lon), h === undefined ? 0 : Math.round(h * 10) / 10]); ids.push(j === n ? e.nodes[i] : -1); }
+      for (let j = a ? 1 : n; j <= n; j++) { const t = j / n, lat = a ? a.lat + (g.lat - a.lat) * t : g.lat, lon = a ? a.lon + (g.lon - a.lon) * t : g.lon, h = data.sample(lat, lon); if (h === undefined) missing.height++; points.push([r6(lat), r6(lon), !Number.isFinite(h) ? null : Math.round(h * 10) / 10]); ids.push(j === n ? e.nodes[i] : -1); }
     });
+    try{repairHeights(points);}catch(error){throw Error("Way "+e.id+": "+error.message);}
     ways.push({ id: e.id, tags, nodes: ids, points });
   }
   /** Height of the land at the road itself, every 200 m of each section, to tie the two height systems together. */
@@ -105,26 +107,31 @@ function landOnLine(route, data) {
 }
 async function compileAll(log = () => {}) {
   const data = JSON.parse(gunzipSync(readFileSync(EXTRACT))), m = await game(), files = new Map(), reports = [];
+  for(const way of data.ways)if(way.points.some(p=>!Number.isFinite(p[2]))){
+    const count=repairHeights(way.points);
+    log(way.id+': interpolated '+count+' missing elevations');
+  }
+  if(process.env.TCR_PACK7)Object.assign(m.pack7,m.select7('?try='+process.env.TCR_PACK7));
   for (const section of await sections(m)) {
     const route = section.world.route, land = config.correctGroundLegs?.includes(section.leg.id) ? landOnLine(route,data) : data.land[route.id];
     // The route's own heights less the land's, taken over 1 km and kept near the section's usual difference.
-    const diff = land.map((h, k) => h === null || route.sample(k * 200).structure !== 'road' ? NaN : route.frame.toGlobal(route.sample(k * 200)).height - h), usual = middle(diff);
+    const diff = land.map((h, k) => h === null || route.sample(k * 200).structure !== 'road' ? NaN : route.frame.toGlobal(route.sample(k * 200)).height - h), usual = middle(diff) || 0;
     const at = diff.map((_, k) => Math.max(usual - 12, Math.min(usual + 12, middle(diff.slice(Math.max(0, k - 2), k + 3)) || usual)));
     const box = { a: Infinity, b: -Infinity, c: Infinity, d: -Infinity }; for (let s = 0; s <= route.length; s += 500) { const g = route.frame.toGlobal(route.sample(s)); box.a = Math.min(box.a, g.lat); box.b = Math.max(box.b, g.lat); box.c = Math.min(box.c, g.lon); box.d = Math.max(box.d, g.lon); }
     const ways = data.ways.filter(w => w.points.some(p => p[0] > box.a - .02 && p[0] < box.b + .02 && p[1] > box.c - .03 && p[1] < box.d + .03));
     route.addedBridges = []; // the package as it came
     const { groups, edges, report } = m.compileLinks(route, { ways, nodes: data.nodes, ground: landOf(m, section), raise: s => at[Math.max(0, Math.min(at.length - 1, Math.round(s / 200)))] });
     route.addedBridges = report.bridges;
-    // Drawn once here: a short ramp that would have to be a ramp of stairs goes, and what the signs and structures ask of the whole route is kept with the data.
+    // Flag uncomfortable profiles without removing their links.
     /** Whether a small service road runs into another road's side with a ledge between them. */
     const stepsOnto = (plan, l) => { const others = plan.links.filter(o => o !== l), all = m.groupIndex({ ...plan, links: others }); return l.rows.some(r => all.at(r.x, r.z, 3).some(h => h.plan.spec.kind !== 'path' && h.plan.spec.kind !== 'rail' && Math.abs(h.y - r.y) > .35 && Math.abs(h.y - r.y) < 3)); };
     for (const g of groups) {
       let plan = m.planGroup(route, g);
       const steep = plan.links.filter(l => l.spec.kind === 'ramp' && (l.grade > .2 || l.grade > .16 && stepsOnto(plan, l)) && l.rows.filter(row => !row.beside).length * 5 < 160).map(l => l.spec.id);
-      if (steep.length) { g.links = g.links.filter(l => !steep.includes(l.id)); report.notes.push(`${steep.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: a short ramp, too steep at the drawn heights or a ledge on the road it runs into`); plan = m.planGroup(route, g); }
+      if (steep.length) report.notes.push(steep.join(", ")+" retained for profile review");
       // So does a short road that would have to be a stair to reach the highway: it stays painted on the ground.
       const stairs = plan.links.filter(l => l.spec.meets && l.grade > .22 || l.spec.plain && !l.spec.meets && !l.spec.bridges && (l.grade > .2 || stepsOnto(plan, l))).map(l => l.spec.id);
-      if (stairs.length) { g.links = g.links.filter(l => !stairs.includes(l.id)); for (const l of g.links) for (const end of ['startsOn', 'endsOn']) if (stairs.includes(l[end])) delete l[end]; report.notes.push(`${stairs.join(', ')} at km ${(g.fromM / 1000).toFixed(1)} left out: too steep between the highway and the land`); plan = m.planGroup(route, g); }
+      if (stairs.length) report.notes.push(stairs.join(", ")+" retained for profile review");
       for (let k = 0; k < 10; k++) {
         const wrong = plan.links.filter(l => m.rowsInTheWay(route, l).length); if (!wrong.length) break;
         // A road that runs into the lanes from one side at their height meets the highway there: it ends at the edge.
@@ -151,7 +158,7 @@ async function compileAll(log = () => {}) {
       }
       for(const link of plan.links){
         if(!['road','ramp'].includes(link.spec.kind))continue;
-        // A road that throws a car stops the build: mend its heights or leave it out by name.
+        // A road that throws a car stops the build: mend its heights.
         const {worst,station}=[false,true].map(back=>m.launch(link.rows,100,back)).sort((a,b)=>b.worst-a.worst)[0], km=(link.rows[station].s/1000).toFixed(3);
         if(worst>THROWN_M)throw Error(`${route.id} ${link.spec.id} at km ${km} throws a car ${worst.toFixed(1)} m into the air at 100 km/h`);
         if(worst>.3)report.notes.push(`${link.spec.id} at km ${km}: a crest that lifts a car ${worst.toFixed(1)} m at 100 km/h`);

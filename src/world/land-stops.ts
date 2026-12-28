@@ -1,3 +1,4 @@
+import {pack7} from '../trials/pack-7';
 import { footprintShape, insideRing } from './building-kinds';
 import { LAND } from './land-classes';
 import { LANES, SITES } from './land-sites';
@@ -20,6 +21,7 @@ export function roadsideStops(
   lamps: number[],
 ) {
   const { anchor, bounds, use, sampler } = input;
+  let extraRigs=4;
   for (const site of SITES) {
     const point = (v: number[]) => route.frame.toLocal({ lat: v[0]!, lon: v[1]!, height: v[2]! });
     const ring=site.ring.map(point),lane=LANES[site.way]?.map(point)??[];
@@ -105,7 +107,7 @@ export function roadsideStops(
     if(!ring.some(p=>height(p.x,p.z)!==undefined)&&height(cx,cz)===undefined)continue;
     const occupied: { a: number; b: number; length: number; width: number }[] = [];
     // Find a level bay from the outside in. Reserve the middle for circulation.
-    function fit(length: number, width: number, draw: (box: Box, axle: Axle) => void) {
+    function fit(length: number, width: number, draw: (box: Box, axle: Axle) => void, model?:string) {
       // Keep the small inspection booth back from the edge of the work area.
       const inset = site.way === layout.scale ? 0.55 : 0;
       for (let b = w - width / 2 - inset; b >= width / 2 + 2; b -= 3)
@@ -152,6 +154,7 @@ export function roadsideStops(
                 });
                 out.face(corners.reverse(),[95,94,91]);
               }
+              const finish=model&&pack7.parking==='c'?out.parked(model):undefined;
               draw(
                 (along, across, up, len, wide, high, rgb, face = FACE.plain, gable = 0) => {
                   const p = local(u + along, v + across);
@@ -198,6 +201,7 @@ export function roadsideStops(
                   }
                 },
               );
+              finish?.();
               return true;
             }
     }
@@ -225,7 +229,11 @@ export function roadsideStops(
     }
     if (site.kind !== 'view' && site.way !== layout.scale) {
       const twin = site.kind === 'check' || site.way % 3 === 0;
-      if (!twin || !fit(26, 3.6, (box, axle) => truck(box, axle, true))) fit(20, 3.6, truck);
+      if (!twin || !fit(26, 3.6, (box, axle) => truck(box, axle, true),'double-trailer')) fit(20, 3.6, truck,'tractor-trailer');
+    }
+    if(pack7.parking==='c'&&extraRigs>0&&(site.kind==='rest'||site.kind==='view')){
+      const rig=site.kind==='view'?'boat':['camper','trailer','tractor'][site.way%3];
+      if(fit(9,3.5,(box,axle)=>parkedRig(box,axle,rig),rig))extraRigs--;
     }
     if (site.kind === 'rest' || site.kind === 'view')
       fit(4, 3, (box) => {
@@ -332,4 +340,37 @@ export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']
 export function touchesStop(points:readonly {x:number;z:number}[],bounds:ThingsInput['bounds'],pad:number){
   return points.length>0&&!points.every(p=>p.x<bounds.x0-pad)&&!points.every(p=>p.x>bounds.x1+pad)&&
     !points.every(p=>p.z<bounds.z0-pad)&&!points.every(p=>p.z>bounds.z1+pad);
+}
+
+function parkedRig(box:Box,axle:Axle,kind:string){
+ const glass:Rgb=[45,66,74],green:Rgb=[64,99,65];
+ if(kind==='tractor'){
+   axle(-1.25);axle(1.4);
+   box(0,0,.66,4.1,1.7,.54,green);
+   box(-.9,0,1.2,1.85,1.9,1.41,glass,FACE.glass);
+   box(-.9,0,2.61,2,2.05,.13,cream);
+   box(1,0,1.2,1.65,1.51,.57,green);
+   box(1.6,.66,1.77,.13,.13,.86,steel);
+   for(const s of [-1,1])box(-1.23,s*1.07,1.08,1.47,.55,.15,green);
+   return;
+ }
+ box(-.3,0,.6,6.4,1.82,.23,steel);
+ box(3.28,0,.59,1.52,.16,.16,steel);
+ axle(-1.25);axle(-.14);
+ if(kind==='boat'){
+   for(let i=0;i<5;i++){
+     const w=[2.17,2.25,2.12,1.66,.85][i];
+     box(-2.82+1.24*i,0,.83+i*.045,1.24,w,.74,cream);
+     box(-2.82+1.24*i,0,1.57+i*.045,1.24,w+.025,.11,[62,91,117]);
+   }
+   box(.41,0,1.82,1.63,1.78,.56,glass,FACE.glass);
+   box(-3.61,0,.8,.34,.52,.98,steel);
+ }else{
+   box(-.32,0,.83,6.38,2.37,2.3,cream,FACE.ribbed);
+   if(kind==='camper'){
+     for(const sign of [-1,1])for(const x of [-2.3,.86])box(x,sign*1.2,1.92,1.28,.05,.7,glass,FACE.glass);
+     box(-.7,0,3.13,1.12,.81,.26,steel);
+     box(-.75,1.21,.83,.82,.07,2.03,[124,130,124]);
+   }
+ }
 }

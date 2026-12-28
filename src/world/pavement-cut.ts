@@ -1,3 +1,5 @@
+import {pack7} from '../trials/pack-7';
+import {laneTriangles} from './junction-plan';
 import type {TileSurface} from './interchanges';
 
 type Vertex=[number,number,number,number,number,number];
@@ -76,6 +78,13 @@ export function cutPavement(source:TileSurface,hosts:Mesh[],band=.035,water?:{in
     }
     for(const poly of pieces){
       // Centre fans keep every boundary segment, even collinear lane constraints.
+      if(union&&pack7.mouth==="c"&&poly.length>3&&poly.length<=24){
+        const plan=laneTriangles(poly.map((_,i)=>i),poly.flatMap(v=>v.slice(0,3)));
+        if(plan.indices.length===(poly.length-2)*3&&plan.altitude>=.05){
+          for(const index of plan.indices)emit(poly[index]);
+          continue;
+        }
+      }
       if(union&&poly.length>3){
         const centre=poly[0].map((_,j)=>poly.reduce((a,b)=>a+b[j],0)/poly.length) as Vertex;
         poly.push(poly[0]);poly.unshift(centre);

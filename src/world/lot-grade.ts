@@ -1,3 +1,4 @@
+import {pack7} from '../trials/pack-7';
 // Project only edges entirely within a mapped lot. State 1 pins the boundary
 // next to reserved roadwork, state 2 allows a cut or fill.
 export function gradeLots(p:Float32Array,ix:Uint32Array,state:Uint8Array,adjust:boolean){
@@ -22,6 +23,7 @@ export function gradeLots(p:Float32Array,ix:Uint32Array,state:Uint8Array,adjust:
       if(b)p[v+1]-=delta;
       change=Math.max(change,Math.abs(delta));
     }
+    if(pack7.carry==="b")for(let i=0;i<ix.length;i+=3)change=Math.max(change,projectLot(p,state,ix[i],ix[i+1],ix[i+2]));
     if(change<.001)break;
   }
   let grade=0,x=0,z=0;
@@ -30,4 +32,22 @@ export function gradeLots(p:Float32Array,ix:Uint32Array,state:Uint8Array,adjust:
     if(s>grade){grade=s;x=p[u];z=p[u+2];}
   }
   return {grade,x,z};
+}
+
+// Project the full gradient onto the 4% disk. An edge-only limit misses
+// the steepest direction in long oblique parking triangles.
+export function projectLot(p:Float32Array,state:Uint8Array,a:number,b:number,c:number){
+ if(!state[a]||!state[b]||!state[c])return 0;
+ const i=3*a,j=3*b,k=3*c;
+ const x=p[j]-p[i],z=p[j+2]-p[i+2],u=p[k]-p[i],v=p[k+2]-p[i+2];
+ const det=x*v-z*u;if(Math.abs(det)<.005)return 0;
+ const dy=p[j+1]-p[i+1],dh=p[k+1]-p[i+1],gx=(dy*v-dh*z)/det,gz=(x*dh-u*dy)/det;
+ const length=Math.hypot(gx,gz);if(length<=.04)return 0;
+ const db=state[b]===2?(gx*v-gz*u)/(length*det):0,dc=state[c]===2?(gz*x-gx*z)/(length*det):0;
+ const da=state[a]===2?(gx*(z-v)+gz*(u-x))/(length*det):0;
+ const norm=da*da+db*db+dc*dc;
+ if(norm<1e-10)return 0;
+ const f=Math.min((length-.04)/norm,.15/Math.max(Math.abs(da),Math.abs(db),Math.abs(dc)));
+ p[i+1]-=f*da;p[j+1]-=f*db;p[k+1]-=f*dc;
+ return f*Math.max(Math.abs(da),Math.abs(db),Math.abs(dc));
 }

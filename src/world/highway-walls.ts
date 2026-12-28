@@ -1,3 +1,4 @@
+import {pack7} from '../trials/pack-7';
 import { walls } from './generated/active-inventory';
 import { roadside,strip } from './canyon';
 import { linkPavementAt } from './road-links';
@@ -18,22 +19,32 @@ export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBui
       if(linkPavementAt(route,x,z,mid,5).length)continue;
       const height=Math.min(12,Math.abs(level-y));
       const a=roadside(route,s,wall.side), b=roadside(route,t,wall.side);
+      const tie=(f:typeof a)=>{
+        const p=f(5,0),h=ground(p[0],p[2]);
+        return h===undefined?height:Math.max(1.2,Math.min(12,h-p[1]));
+      };
+      const slope=(f:typeof a)=>{
+        if(!wall.above||pack7.carry==="now")return f;
+        const shift=tie(f)-height;
+        return (d:number,h:number)=>f(d,h>0?h+shift:h);
+      };
+      const first=slope(a),last=slope(b);
       const top=wall.above?height+.25:.1;
-      strip(mesh,a,b,1.2,1.9,wall.above?-1:-height-1,top);
-      strip(mesh,a,b,1.1,2,top,top+.2);
+      strip(mesh,first,last,1.2,1.9,wall.above?-1:-height-1,top);
+      strip(mesh,first,last,1.1,2,top,top+.2);
       const base=wall.above?-1:-height-1;
-      strip(mesh,a,b,1,2.35,base-.32,base+.24);
+      strip(mesh,first,last,1,2.35,base-.32,base+.24);
       const joint=roadside(route,Math.min(t,s+.085),wall.side);
-      strip(mesh,a,joint,1.145,1.21,base,top);
+      strip(mesh,first,slope(joint),1.145,1.21,base,top);
       if(wall.above&&height>4){
         // A supported catch fence over tall cuts. Tie the net back to the cap.
-        strip(mesh,a,joint,1.33,1.45,top+.16,top+2.6);
+        strip(mesh,first,slope(joint),1.33,1.45,top+.16,top+2.6);
         const terminal=roadside(route,Math.max(s,t-.085),wall.side);
-        strip(mesh,terminal,b,1.33,1.45,top+.16,top+2.6);
-        strip(mesh,a,b,1.325,1.46,top+2.52,top+2.62);
-        for(let k=1;k<=6;k++)strip(mesh,a,b,1.37,1.405,top+.16+k*.39,top+.195+k*.39);
+        strip(mesh,slope(terminal),last,1.33,1.45,top+.16,top+2.6);
+        strip(mesh,first,last,1.325,1.46,top+2.52,top+2.62);
+        for(let k=1;k<=6;k++)strip(mesh,first,last,1.37,1.405,top+.16+k*.39,top+.195+k*.39);
         for(let u=s+.5;u<t;u+=.5)
-          strip(mesh,roadside(route,u,wall.side),roadside(route,Math.min(t,u+.034),wall.side),1.37,1.405,top+.17,top+2.53);
+          strip(mesh,slope(roadside(route,u,wall.side)),slope(roadside(route,Math.min(t,u+.034),wall.side)),1.37,1.405,top+.17,top+2.53);
       }
     }
   }

@@ -1,3 +1,5 @@
+import '@babylonjs/core/Meshes/thinInstanceMesh';
+import {facadeMatrices} from '../world/facade-mesh';
 /**
  * The one material every building is drawn with, and its meshes. Walls, roofs, windows, doors and
  * signs are layers of two texture arrays (facade-textures.ts); the geometry says which
@@ -246,7 +248,7 @@ export function guardFacade(normals:Int8Array,tints:Uint8Array,codes?:Uint8Array
 /** Uploads one cell's buffers as they are. */
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
   const mesh = new Mesh(name, scene)
-  try{uploadFacade(mesh,part)}catch(error){mesh.dispose();throw error}
+  try{uploadFacade(mesh,part.prototypeMesh??part);if(part.prototypeMesh)mesh.thinInstanceSetBuffer("matrix",facadeMatrices(part.positions),16,true);}catch(error){mesh.dispose();throw error}
   mesh.receiveShadows = true; mesh.isPickable = false; mesh.useVertexColors = false;
   return mesh;
 }

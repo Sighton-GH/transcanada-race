@@ -1,3 +1,6 @@
+import {linkPavementAt} from './road-links';
+import {parkVehicle,parkedModel} from './parking-shapes';
+import {pack7} from '../trials/pack-7';
 import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
@@ -44,7 +47,11 @@ export const FADES = { none: 0, pole: 1, tall: 2 } as const;
 
 /** One part of a tile, ready for the graphics card. */
 type WallRecord={start:number;material:import('./roadside-damage').Surface};
+/** Coordinates in the part, solids in LandThings.solids (eight floats per box).
+ * Box ids remain stable when the installer moves the section to the race frame. */
+export interface ParkedRange {model:string;firstSolid:number;solidCount:number;start:number;end:number}
 export interface LandThingPart {
+  readonly parked?:ParkedRange[];
   readonly walls?:WallRecord[];
   readonly posts?:PostRange[];
   /** Wires that go with the poles that hold them. */
@@ -82,7 +89,7 @@ export interface LandThings {
 export type Rgb = readonly [number, number, number];
 const LARGE_PART_M = 1400, SMALL_PART_M = 800, FINE_PART_M = 2000;
 /** `indices` is the list that faces go into now: `firm` or `loose`. */
-interface Growing { walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
+interface Growing { parked?:ParkedRange[]; walls?:WallRecord[]; posts?: PostRange[]; wires?: WireRange[]; positions: number[]; normals: number[]; colours: number[]; coords: number[]; firm: number[]; loose: number[]; indices: number[] }
 const growing = (): Growing => { const loose: number[] = []; return { positions: [], normals: [], colours: [], coords: [], firm: [], loose, indices: loose }; };
 
 type Corner3 = readonly [number, number, number];
@@ -104,6 +111,15 @@ export class ThingBuilder {
     for (const part of [this.at, this.fine]) part.indices = firm ? part.firm : part.loose;
   }
   private readonly solids: number[] = [];
+  parked(model:string){
+    this.at=this.part('s-car-'+model,0,0,Infinity);
+    const part=this.at,start=part.positions.length,firstSolid=this.solids.length/8;
+    part.indices=part.firm;
+    return ()=>{
+      const solidCount=this.solids.length/8-firstSolid;
+      if(solidCount&&part.positions.length>start)(part.parked??=[]).push({model,firstSolid,solidCount,start,end:part.positions.length});
+    };
+  }
   /** What a car runs into: a post of a radius (`halfLong` 0) or a box along `angle`, from `down` under the ground to `up` above it. */
   solid(x: number, y: number, z: number, halfLong: number, halfWide: number, up: number, down = 1, angle = 0): void { this.solids.push(x, y, z, halfLong, halfWide, up, down, angle); }
   get standing(): Float32Array { return Float32Array.from(this.solids); }
@@ -187,7 +203,7 @@ export class ThingBuilder {
     return ()=>{if(part.positions.length>start)(part.posts??=[]).push({start,end:part.positions.length,lamp,board});};
   }
   finish(): LandThingPart[] {
-    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, walls:p.walls, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
+    return [...this.parts].filter(([, p]) => p.firm.length + p.loose.length).map(([key, p]) => ({ key, parked:p.parked, walls:p.walls, posts: p.posts, wires: p.wires, firm: p.firm.length, small: key.startsWith('s') || key.startsWith('p'), fine: key[1] === 'f', positions: Float32Array.from(p.positions), normals: Int8Array.from(p.normals), colours: Uint8Array.from(p.colours), coords: Float32Array.from(p.coords), indices: p.positions.length / 3 <= 65535 ? Uint16Array.from([...p.firm, ...p.loose]) : Uint32Array.from([...p.firm, ...p.loose]) }));
   }
 }
 
@@ -431,7 +447,17 @@ function parkAndStack({ use, bounds, beyondVerge, taken, clearing, anchor }: Thi
   for (let a = Math.floor(bounds.x0 / LANE_M); a <= bounds.x1 / LANE_M && cars < MOST_CARS; a++) for (let b = Math.floor(bounds.z0 / CAR_STEP_M); b <= bounds.z1 / CAR_STEP_M && cars < MOST_CARS; b++) {
     const x = (a + .5) * LANE_M, z = (b + .5) * CAR_STEP_M; if (use.at(x, z) !== LAND.parking || hash(a, b, 91) > .5) continue;
     const away = beyondVerge(x, z); if (away < 9 || away > SMALL_REACH_M || taken(x, z) || !clearing(x, z, 0, 2)) continue; const y = ground(x, z); if (y === undefined) continue;
-    const X = x - anchor.x, Z = z - anchor.z, paint = pick(CAR_PAINTS, hash(a, b, 93)), tall = hash(a, b, 95) < .4, angle = (a & 1 ? 0 : Math.PI) + (hash(a, b, 97) - .5) * .06, long = tall ? 4.8 : 4.4; cars++; out.begin(X, Z, true, true); out.solid(X, y, Z, long / 2, .9, tall ? 1.6 : 1.3, .3, angle);
+    const X = x - anchor.x, Z = z - anchor.z, paint = pick(CAR_PAINTS, hash(a, b, 93)), tall = hash(a, b, 95) < .4, angle = (a & 1 ? 0 : Math.PI) + (hash(a, b, 97) - .5) * .06, long = tall ? 4.8 : 4.4; if(pack7.parking!=='now'){
+      if([-2.4,2.4].some(u=>[-1,1].some(v=>use.at(x+u,z+v)!==LAND.parking||taken(x+u,z+v)||Math.abs((ground(x+u,z+v)??Infinity)-y)>.23)))continue;
+      if(cars<42){
+        out.begin(X,Z,true,true);
+        const finish=out.parked(parkedModel(hash(a,b,98)).id);
+        parkVehicle(out,X,y,Z,angle+(hash(a,b,96)<.36?Math.PI:0),paint,hash(a,b,98),hash(a,b,99),pack7.parking!=='a'&&away<60);
+        finish();
+        cars++;continue;
+      }
+    }
+    cars++; out.begin(X, Z, true, true); out.solid(X, y, Z, long / 2, .9, tall ? 1.6 : 1.3, .3, angle);
     out.box(X, y + .32, Z, long, 1.82, tall ? .78 : .56, angle, paint, paint, FACE.parked, 0, 0, .1); out.box(X - Math.cos(angle) * .25, y + (tall ? 1.1 : .88), Z - Math.sin(angle) * .25, long * (tall ? .66 : .52), 1.6, tall ? .62 : .5, angle, [34, 40, 46], paint, FACE.parked, 0, 0, 0);
   }
   for (let a = Math.floor(bounds.x0 / BALE_STEP_M); a <= bounds.x1 / BALE_STEP_M && bales < MOST_BALES; a++) for (let b = Math.floor(bounds.z0 / BALE_STEP_M); b <= bounds.z1 / BALE_STEP_M && bales < MOST_BALES; b++) {
@@ -449,18 +475,31 @@ function bale(out: ThingBuilder, x: number, y: number, z: number, angle: number,
 // Terminate narrow mapped streams at the edge of the protected bank.
 function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=>number|undefined){
   const done=new Set<string>();
+  let extra=8;
+  const sideRoad=(x:number,z:number)=>{
+    if(pack7.support!=='c'||!input.route||!input.interval||input.beyondVerge(x,z)<8)return false;
+    const [lo,hi]=input.interval,station=input.route.project(x,z,(lo+hi)/2,(hi-lo)/2+250).chainage;
+    return linkPavementAt(input.route,x,z,station,2).some(h=>!h.row.bridge&&h.plan.spec.kind!=='rail'&&h.plan.spec.kind!=='path');
+  };
   for(const cell of input.cells)for(const line of cell.brooks){
     if(line.half>4)continue;
     let before;
     for(const q of walk(line,3,0)){
-      const open=input.beyondVerge(q.x,q.z)>=8;
+      const open=input.beyondVerge(q.x,q.z)>=8&&!sideRoad(q.x,q.z);
       const prev=before;before={...q,open};
       if(!prev||prev.open===open)continue;
       const p=open?q:prev,sign=open?1:-1,dx=q.dx*sign,dz=q.dz*sign;
+      const inside=open?prev:q,side=input.beyondVerge(inside.x,inside.z)>=8;
+      if(side&&(extra<=0||input.past?.(p.x,p.z)||input.serviceLane?.(p.x,p.z)))continue;
       const y=ground(p.x,p.z);
       if(y===undefined||input.built(p.x,p.z)||!input.clearing(p.x,p.z,0,2))continue;
       const key=Math.round(p.x/5)+','+Math.round(p.z/5);
       if(done.has(key))continue;
+      if(side){
+        const under=ground(p.x-2*dx,p.z-2*dz);
+        if(under===undefined||under<y+Math.min(1.15,line.half*.55)*1.56+.1)continue;
+        extra--;
+      }
       done.add(key);
       const x=p.x-input.anchor.x,z=p.z-input.anchor.z,r=Math.min(1.15,line.half*.55);
       out.begin(x,z,true);
@@ -479,7 +518,7 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
       {
         // The pipe lies level, so on a slope it soon comes out of the ground: it ends while it is still covered.
         let run=0;
-        while(run<60&&input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8&&(ground(p.x-dx*(run+1),p.z-dz*(run+1))??-Infinity)>y+r*1.56+.1)run++;
+        while(run<60&&(side?sideRoad(p.x-dx*(run+1),p.z-dz*(run+1)):input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8)&&(ground(p.x-dx*(run+1),p.z-dz*(run+1))??-Infinity)>y+r*1.56+.1)run++;
         if(run<2){out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);continue;}
         for(let k=0;k<16;k++){
           out.face([at(k,-.6,.78*r),at(k,-run,.78*r),at(k+1,-run,.78*r),at(k+1,-.6,.78*r)],[48,51,49]);
