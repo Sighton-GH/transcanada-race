@@ -9,6 +9,19 @@ import {LAND} from './land-classes';
 
 // Additional triangles per 100 m. Minimum, Low, Medium, High, Ultra, Extreme.
 export const budget={a:[320,600,1250,2200,3400,4600],b:[480,900,1800,3200,4800,6400],c:[240,460,920,1600,2400,3200]};
+export function segmentBudget(from:number,to:number,rate:number){
+  const start=Math.floor(from/100),n=Math.max(1,Math.ceil(to/100)-start);
+  const remaining=Int32Array.from({length:n},(_,i)=>{
+    const left=(start+i)*100;
+    return Math.floor(rate*(Math.min(to,left+100)-Math.max(from,left))/100);
+  });
+  return (s:number,cost:number)=>{
+    const j=Math.max(0,Math.min(n-1,Math.floor(s/100)-start));
+    if(cost>remaining[j])return false;
+    remaining[j]-=cost;
+    return true;
+  };
+}
 export function ditch(d:number){
   return -.44*Math.max(0,Math.min(1,(d-1.2)/1.5,(5.8-d)/2))+.055*Math.max(0,1-Math.abs(d-1.1));
 }
@@ -19,6 +32,7 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
   if(!Object.hasOwn(budget,mode))return;
   const tier=groundTier();
   const limit=Math.floor(budget[mode][tier<0?2:tier]*(to-from)/200);
+  const spend=segmentBudget(from,to,budget[mode][tier<0?2:tier]);
   const {mesh,anchor}=tile,spec=sceneryFor(route.id);
   const coarse:number[]=[],start=mesh.indices.length;
   if(mode==='a'){
@@ -33,18 +47,19 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
     mesh.indices=Uint32Array.from(fine);
   }
   refine(tile,6,(x,z,len,slope,ax,az,bx,bz)=>{
-    const d=near(x,z).beyond;
+    const {chainage,beyond:d}=near(x,z);
+    const split=(fraction:number)=>spend(chainage,2)?fraction:0;
     if(d>60+len/2||d< -len/2)return 0;
-    if(mode==="c")return slope>.32&&len>2?.5:0;
-    if(mode==="b")return len>Math.max(1,(2+d*.14)/(1+Math.min(2,slope*2)))?.5:0;
+    if(mode==="c")return slope>.32&&len>2?split(.5):0;
+    if(mode==="b")return len>Math.max(1,(2+d*.14)/(1+Math.min(2,slope*2)))?split(.5):0;
     if(mode==='a'){
       const l=near(ax,az).beyond,r=near(bx,bz).beyond;
       if(l>=60&&r>=60)return 0;
       for(const edge of [5.8,2.7,3.8,1.2,12,24,42,60]){
         const t=(edge-l)/(r-l);
-        if(t>.08&&t<.92&&len>1)return t;
+        if(t>.08&&t<.92&&len>1)return split(t);
       }
-      return len>(d<10?2.5:8)?.5:0;
+      return len>(d<10?2.5:8)?split(.5):0;
     }
     return 0;
   },mode==='c'?Math.floor(limit*.55):limit);
@@ -70,6 +85,6 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
     }else if(h< -2)offset+=.08*Math.sin(phase)*Math.min(1,d/12);
     p[i+1]+=fade*offset;
   }
-  if(mode==='c')outcrops(tile,route,use,from,to,2*limit-(mesh.indices.length-start)/3,free);
+  if(mode==='c')outcrops(tile,route,use,from,to,2*limit-(mesh.indices.length-start)/3,free,spend);
   mesh.groundCover=groundCoverGroups(spec,route,mesh.positions,mesh.indices,anchor,[from,to]);
 }

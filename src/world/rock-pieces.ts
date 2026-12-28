@@ -12,7 +12,7 @@ export const ledgeShapes=[
  [-1,-1,-1,.94,-1,-1,1,-1,.78,-.76,-1,.92,-.7,.93,-1,.9,.98,-.94,.66,.55,.47,-.83,.4,.57],
  [-1,-1,-1,1,-1,-1,.88,-1,1,-.85,-1,.77,-.8,.43,-1,.93,.74,-1,.61,.34,.94,-.98,.31,.79],
 ] as const;
-export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:number,triangles:number,free:(x:number,z:number)=>boolean){
+export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:number,triangles:number,free:(x:number,z:number)=>boolean,spend:(s:number,cost:number)=>boolean=()=>true){
   const {anchor,mesh}=tile,bed=new SurfaceSampler([mesh],12),p=Array.from(mesh.positions),f=Array.from(mesh.indices),uv=Array.from(tile.uvs??[]);
   let left=triangles;
   for(let s=Math.ceil((from+2)/5)*5;s<to-2&&left>=12;s+=5){
@@ -28,10 +28,19 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
         if(!free(X,Z)||!free(X-nx*2,Z-nz*2)||!free(X+tx*2,Z+tz*2)||!free(X-tx*2,Z-tz*2))continue;
         const rock=use.at(X,Z)===LAND.rock,high=use.region(X,Z)==='rockies';
         const shape=ledgeShapes[rock?0:high?1:2],scale=rock?1.55:1.08,base=p.length/3;
+        const foot:number[]=[];
+        for(let j=0;j<12;j+=3){
+          const a=shape[j]*1.9,b=shape[j+2]*scale;
+          const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
+          const h=bed.sampleHeight(u,v);
+          if(h===undefined||!free(u+anchor.x,v+anchor.z)||Math.abs(h-hit.height)>4)break;
+          foot.push(Math.min(h-.35,hit.height-1.2*scale));
+        }
+        if(foot.length!==4||!spend(s,12))continue;
         for(let j=0;j<shape.length;j+=3){
           const a=shape[j]*1.9,b=shape[j+2]*scale;
           const u=x+tx*a-nx*b,v=z+tz*a-nz*b;
-          p.push(u,hit.height+shape[j+1]*scale*(j<12?2.6:1),v);
+          p.push(u,j<12?foot[j/3]:hit.height+shape[j+1]*scale,v);
           uv.push(u/600,v/600);
         }
         for(let j=0;j<faces.length;j+=3)f.push(base+faces[j],base+faces[j+(side>0?1:2)],base+faces[j+(side>0?2:1)]);

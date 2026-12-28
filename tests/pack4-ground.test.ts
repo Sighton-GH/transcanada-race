@@ -16,3 +16,11 @@ it('tracks graphics changes unless overridden',()=>{
  try{pack4.density='now';setGroundTier(5);expect(groundTier()).toBe(5);pack4.density='b';expect(groundTier()).toBe(1);}
  finally{pack4.density=prev;setGroundTier(old);}
 });
+import {segmentBudget} from '../src/world/close-ground';
+it('does not spend the next hundred metres on the first cut',()=>{
+ const spend=segmentBudget(50,220,100);
+ expect(spend(60,50)).toBe(true);
+ expect(spend(99,2)).toBe(false);
+ expect(spend(110,100)).toBe(true);
+ expect(spend(200,21)).toBe(false);
+});
