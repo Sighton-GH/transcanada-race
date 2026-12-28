@@ -132,12 +132,15 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     if(!protect&&land!==LAND.water&&span&&original>span.crossing.levelCGVD2013M+span.crossing.geoidM+.75)continue;
     // Asked with the height of the drawn ground, which two road pieces share along their seam:
     // a brook up on a terrace must not take the level of the river in the valley below it.
-    const reach=course(x,z,original);
+    // In the outline of the river itself the river's course counts, however high a coarse cliff stands into it.
+    const main=map?.river(x,z)?course(x,z):undefined;
+    const reach=main&&main.width>=WIDE_M&&main.height<original+25&&main.height>original-160?main:course(x,z,original);
     let height=reach?.height, wake=0;
     // A course whose own heights went wrong (a valley side measured instead of the river) says nothing about the level here.
-    // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own; a brook lies on its ground.
+    // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
+    // that the ground is too coarse to show. A brook lies on its ground.
     const wide=(reach?.width??0)>=WIDE_M,over=(height??original)-original;
-    const astray=!!map&&(over>(wide?25:HANGING_M)||over< -(wide?18:5));
+    const astray=!!map&&(over>(wide?25:HANGING_M)||over< -(reach===main?160:wide?18:5));
     if(astray)height=undefined;
     let gorge=false;
     // A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches.

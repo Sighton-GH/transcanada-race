@@ -8,7 +8,9 @@ export function insideWater(e:Float64Array,x:number,z:number){
     x<e[j]+(z-e[j+1])*(e[j+2]-e[j])/(e[j+3]-e[j+1]))odd=!odd;
   return odd;
 }
-type Hit=(x:number,z:number)=>boolean;
+type Hit=((x:number,z:number)=>boolean)&{river?:boolean};
+/** A mapped sheet of water this long is a river or a lake, never a pond on a terrace beside one. */
+const RIVER_M=250;
 export function outline(use:LandUse){
   const grid=new Map<number,Hit[]>(),key=(i:number,j:number)=>i*1048576+j;
   function add(x0:number,z0:number,x1:number,z1:number,hit:Hit){
@@ -18,7 +20,11 @@ export function outline(use:LandUse){
     }
   }
   for(const cell of use.cells){
-    for(const a of cell.areas)if(a.kind===LAND.water)add(a.x0,a.z0,a.x1,a.z1,(x,z)=>insideWater(a.edges,x,z));
+    for(const a of cell.areas)if(a.kind===LAND.water){
+      const hit:Hit=(x,z)=>insideWater(a.edges,x,z);
+      hit.river=Math.max(a.x1-a.x0,a.z1-a.z0)>=RIVER_M;
+      add(a.x0,a.z0,a.x1,a.z1,hit);
+    }
     for(const {x,z,half:r} of cell.brooks)for(let j=1;j<x.length;j++){
       const u=x[j-1],v=z[j-1],dx=x[j]-u,dz=z[j]-v,d=dx*dx+dz*dz||1;
       add(Math.min(u,x[j])-r,Math.min(v,z[j])-r,Math.max(u,x[j])+r,Math.max(v,z[j])+r,(a,b)=>{
@@ -32,6 +38,7 @@ export function outline(use:LandUse){
     if(list)for(const fn of list)if(fn(x,z))return true;
     return false;
   };
+  const river=(x:number,z:number)=>!!grid.get(key(Math.floor(x/32),Math.floor(z/32)))?.some(fn=>fn.river&&fn(x,z));
   const nearby=(x:number,z:number,r:number)=>{
     for(let i=Math.floor((x-r)/32);i<=(x+r)/32;i++)for(let j=Math.floor((z-r)/32);j<=(z+r)/32;j++)
       if(grid.has(key(i,j)))return true;
@@ -45,7 +52,7 @@ export function outline(use:LandUse){
           if(hit(x,z))yield [x,z] as const;
     }
   }
-  return {hit,nearby,samples};
+  return {hit,river,nearby,samples};
 }
 /** Corners that banks may add to the ground of one piece of road. A long shore gets a coarser bank instead of more. */
 const BANK_CORNERS=16000;

@@ -51,6 +51,9 @@ export function hangingWater(ground:IndexedSurface,sheet:IndexedSurface,above=1)
      if(water.sampleHeight(X,Z)!==undefined)continue;
      const h=land.sampleHeight(X,Z);
      if(h===undefined||y-h<=above)continue;
+     // Water that lies on its ground right up to a cliff's edge is a fall, not a sheet in the air.
+     const under=land.sampleHeight(x+dz/d*side,z-dx/d*side);
+     if(under===undefined||y-under<=above)continue;
      count++;if(y-h>worst){worst=y-h;at=a;}
    }
  }
