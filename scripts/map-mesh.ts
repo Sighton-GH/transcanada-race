@@ -114,13 +114,13 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   const exact=waterSamples.get(tile.id);
   const missing=exact?.mapped?1-exact.drawn/exact.mapped:mapped?Math.max(0,1-drawn/mapped):0;
   coverage.set(tile.id,{mapped,drawn,missing});
-  if(missing>.03)report(mid,0,"water deficit",missing,w?"bank or structure clipping":"no surviving water surface",tile.id);
+  if(missing>0)report(mid,0,"water deficit",missing,w?"bank or structure clipping":"no surviving water surface",tile.id);
   function fault(x:number,z:number,name:string,value:number,cause:string){
     const p=route.project(x,z,mid,3500);
     report(p.chainage,p.lateral,name,value,cause,tile.id);
   }
   const lot=ground.lotSlope;
-  if(lot&&lot.grade>.10)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
+  if(lot&&lot.grade>.05)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
   const others=tiles.filter(t=>t!==tile&&t.interval[0]<tile.interval[1]+1200&&t.interval[1]>tile.interval[0]-1200);
   inspectSurfaces(tile,others,fault);
   const solid=checkTile(route,tile,others,()=>240);
@@ -152,7 +152,7 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
     fault(anchor.x+f.at[0],anchor.z+f.at[2],'coplanar area',f.areaM2,f.names.join(' / '));
 }
 export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:Report){
-  const reader=await collector(race),seen=new Set<string>();
+  const reader=await collector(race),seen=new Set<string>(),intervals:(readonly [number,number])[]=[];
   try{
     for(let start=from;start<=to;start+=8000){
       reader.clear();
@@ -165,8 +165,14 @@ export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:
       const tiles=[...reader.tiles.values()];
       for(const tile of tiles){
         if(tile.interval[1]<start||tile.interval[0]>Math.min(to,start+8000)||seen.has(tile.id))continue;
-        seen.add(tile.id);inspectTile(race,tile,tiles,report);
+        seen.add(tile.id);intervals.push([tile.interval[0],tile.interval[1]]);inspectTile(race,tile,tiles,report);
       }
     }
+    let cursor=from;
+    for(const [a,b] of intervals.sort((a,b)=>a[0]-b[0])){
+      if(a>cursor+.05)throw Error('Unaudited tile interval '+cursor+' to '+a);
+      cursor=Math.max(cursor,b);
+    }
+    if(!intervals.length||cursor<to-.05)throw Error('Incomplete mesh audit after '+cursor);
   }finally{reader.pilot.dispose();}
 }

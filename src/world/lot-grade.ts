@@ -1,3 +1,4 @@
+import {lotPlanes} from './lot-planes';
 import {pack4} from '../trials/pack-4';
 // Project only edges entirely within a mapped lot. State 1 pins the boundary
 // next to reserved roadwork, state 2 allows a cut or fill.
@@ -31,7 +32,7 @@ export function gradeLots(p:Float32Array,ix:Uint32Array,state:Uint8Array,adjust:
     }
     if(change<.001)break;
   }
-  let grade=0,x=0,z=0;
+  let {grade,x,z}=strict?lotPlanes(p,ix,state,adjust):{grade:0,x:0,z:0};
   for(let k=0;k<edges.length;k+=3){
     const u=edges[k],v=edges[k+1],s=Math.abs(p[u+1]-p[v+1])/edges[k+2];
     if(s>grade){grade=s;x=p[u];z=p[u+2];}

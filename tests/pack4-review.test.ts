@@ -49,3 +49,15 @@ it('checks rotating brush without clearing it under a high bridge',()=>{
  expect(overAsphalt(card,0,road(0))).toBe(true);
  expect(overAsphalt(card,0,road(5))).toBe(false);
 });
+import {lotPlanes} from '../src/world/lot-planes';
+it('limits the grade normal to a long parking aisle and leaves the kerb pinned',()=>{
+ const p=Float32Array.of(0,0,0,20,0,0,10,.25,1),f=Uint32Array.of(0,1,2),mask=Uint8Array.of(1,1,2);
+ expect(lotPlanes(p,f,mask,false).grade).toBeCloseTo(.25);
+ expect(lotPlanes(p,f,mask,true).grade).toBeLessThan(.05);
+ expect([p[1],p[4]]).toEqual([0,0]);
+});
+import {duplicateRows} from '../src/world/osm-roadside';
+it('resolves a hairpin duplicate across separate chainage windows',()=>{
+ const ring=[-120,50,-119.9999,50,-119.9999,50.0001,-120,50.0001];
+ expect([...duplicateRows([['a',10,5,ring,'house//m'],['b',1200,4,ring,'house//']])]).toEqual([1,0]);
+});
