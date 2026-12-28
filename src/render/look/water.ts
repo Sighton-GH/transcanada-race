@@ -1,3 +1,4 @@
+import {trials as pack} from '../../trials/pack-6';
 /**
  * The one water of the game. Rivers, lakes and the sea are drawn by four kinds of material: the level sheets of the
  * coast, the ground beside the road and the hillside behind it (whose water comes from the land map), and the far land.
@@ -244,6 +245,13 @@ export const WATER_FINISH=`
  // Light from below: the water's own, and near the shore its bed.
  float depth=max(0.,wtShore)*wtClear.w;vec3 through=exp(wtClear.xyz*(-2.2*depth));
  vec3 below=wtBody.xyz*(.86+.28*gust);vec3 bed=vec3(.15,.135,.1)*(.75+.5*gust);below=mix(below,bed,through*(.65*(1.-smoothstep(0.,8.,wtShore))));
+ ${pack.water==='a'?`
+ float bankFade=1.-smoothstep(.1,3.9,wtShore);
+ float pebbles=sin(place.x*13.2+sin(place.y*9.1))*cos(place.y*10.3-place.x*3.);
+ float visibleBed=bankFade*(1.-smoothstep(.08,.42,grain));
+ below=mix(below,vec3(.087,.077,.059)*(.96+.51*pebbles),visibleBed*.67);
+ below=below*(1.+.12*bankFade*sin(wtShore*7.+time*1.8+pebbles)*(1.-wtIce.x));
+ `:''}
  vec3 water=light*below;
  // Sun and moon on the slopes that turn their light to the eye.
  vec3 h=normalize(slSun.xyz+v);float hn=max(.05,dot(h,up));vec2 want=vec2(-h.x+up.x*hn,-h.z+up.z*hn)/hn;vec2 miss=want-lean;float width=2.*rough2+.00012;
@@ -259,6 +267,7 @@ export const WATER_FINISH=`
   float line=1.-smoothstep(.0,.45+grain,abs(wtShore-.75-.4*swing-fine*.5));water=mix(water,light*.62,line*wtBody.w*(.25+.5*fine)*(1.-smoothstep(.25,1.6,grain)));
  }
  if(wtIce.x>.01){
+  ${pack.water==='a'?'water=mix(water,vec3(.32,.48,.54)*light,bankFade*wtIce.x*.67);':''}
   // Ice grows out from the shore. Small lakes close, with snow blown into drifts over grey ice; rivers keep an open middle.
   float patch2=.5;float drift=.6;if(rich>.5){patch2=tex2Lod(wtWaves,place/210.,max(0.,log2(max(.001,grain)*${WAVE_PX}./210.))).z;drift=tex2Lod(wtWaves,place.yx/47.,max(0.,log2(max(.001,grain)*${WAVE_PX}./47.))).z;}
   float cover=smoothstep(-.03,.03,wtIce.x*1.35-.2-patch2*.55-.35*smoothstep(0.,8.,wtShore));float snowy=smoothstep(.28,.5,patch2*.4+drift*.6);
@@ -334,6 +343,10 @@ ${sheet?`
   float crestA=sin(front.x*2.6+sin(front.y*3.1))+sin(front.y*2.9-front.x);
   float crestB=sin(rear.x*2.6+sin(rear.y*3.1))+sin(rear.y*2.9-rear.x);
   float riffle=.5*mix(crestA,crestB,abs(phase*2.-1.))*(1.-smoothstep(.4,1.8,grain));
+  ${pack.water==='a'?`
+  float whiteCap=smoothstep(.54,1.8,swift)*bankFade*smoothstep(.25,.84,riffle+.32*pebbles);
+  slColour=mix(slColour,light*vec3(.75,.86,.88),whiteCap*(1.-wtIce.x)*(1.-smoothstep(.13,.46,grain)));
+  `:''}
   float churn=smoothstep(1.65,4.6,swift)*smoothstep(.32,.99,riffle);
   slColour=mix(slColour*(1.+.14*riffle),light*.75,churn*.74*(1.-smoothstep(.3,2.,grain)));
  }`:''}
