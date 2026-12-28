@@ -577,7 +577,7 @@ export class GameRenderer {
   {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   const sheltered=roadHere.structure==='tunnel';
   this.gravelWake=false;
-  if(pack.weather==='a'&&!sheltered&&roadHere.structure!=='bridge'&&weather.kind==='clear'&&weather.wetness<.15&&state.grounded){
+  if(pack.weather==='a'&&!sheltered&&roadHere.structure!=='bridge'&&weather.kind==='clear'&&weather.wetness<.15&&(state.wheels.rearLeft.grounded||state.wheels.rearRight.grounded)){
    if(roadHere.width!==this.shoulderWidth){
     const edges=roadEdges(roadHere.width)
     this.shoulderWidth=roadHere.width;this.pavementLeft=edges.pavedLeftM;this.pavementRight=edges.pavedRightM
