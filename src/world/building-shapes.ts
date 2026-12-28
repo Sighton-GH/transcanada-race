@@ -224,6 +224,16 @@ class Draw {
     const c = (t0 + t1) / 2;
     this.box(w, e.ax + e.ux * c + e.nx * out / 2, e.az + e.uz * c + e.nz * out / 2, e.ux, e.uz, (t1 - t0) / 2, out / 2, y0, y1, skin, { bottom });
   }
+  /** Whether something `out` metres deep has room on this wall: clear of the building's own other wings and of what was `placed` before it. */
+  room(e: Edge, t0: number, t1: number, out: number, placed: Edge[]): boolean {
+    for (let i = 0; i <= 6; i++) for (const deep of [.15, .55, 1]) {
+      const t = t0 + (t1 - t0) * i / 6, x = e.ax + e.ux * t + e.nx * out * deep, z = e.az + e.uz * t + e.nz * out * deep;
+      if (insideRing(this.b.ring, x + this.anchor.x, z + this.anchor.z)) return false;
+      for (const q of placed) { const along = (x - q.ax) * q.ux + (z - q.az) * q.uz, off = (x - q.ax) * q.nx + (z - q.az) * q.nz; if (along > -.1 && along < q.length + .1 && off > -.1 && off < out + .1) return false; }
+    }
+    placed.push({ ...e, ax: e.ax + e.ux * t0, az: e.az + e.uz * t0, length: t1 - t0 });
+    return true;
+  }
   post(e: Edge, t: number, out: number, y0: number, y1: number, tint: Tint, r = .07) {
     this.box(this.detail, e.ax + e.ux * t + e.nx * out, e.az + e.uz * t + e.nz * out, e.ux, e.uz, r, r, y0, y1, { clad: CLAD.plain, tint }, { top: null });
   }
@@ -307,7 +317,7 @@ function apartment(d: Draw) {
   const n = Math.max(1, Math.round((eave - d.floor) / 2.95)), storey = (eave - d.floor) / n, glassTower = tower && d.r(16) < .5;
   const layer = glassTower ? OPENING.curtain : hotel ? OPENING.punched : OPENING.apartment, count = glassTower || hotel ? 1 : OPENING.apartmentCount, width = hotel ? 3.6 : 4;
   d.footing(null);
-  let balconies = 0;
+  let balconies = 0; const placed: Edge[] = [];
   for (const e of d.edges) {
     const o = e.length > 2.2 ? d.bays(e, width, layer, count, LIT.rooms, 0) : undefined, shop = hotel && d.facing(e) > .3 && e.length > 5;
     d.wall(e, d.floor, d.floor + storey, lower, shop ? d.bays(e, 3.4, OPENING.shop, 1, LIT.business) : o, 0, e.length, .85, 1);
@@ -316,7 +326,7 @@ function apartment(d: Draw) {
     // Balconies stand under every second bay's patio door.
     if (!hotel && !glassTower && e.length > 8) {
       const bays = Math.round(e.length / width), w = e.length / bays;
-      for (let i = Math.floor(d.r(17) * 2); i < bays; i += 2) for (let s = 1; s < n && balconies < 90; s++, balconies++) {
+      for (let i = Math.floor(d.r(17) * 2); i < bays; i += 2) if (d.room(e, i * w + w * .1, i * w + w * .72, 1.35, placed)) for (let s = 1; s < n && balconies < 90; s++, balconies++) {
         const y = d.floor + storey * s; d.ledge(d.detail, e, i * w + w * .1, i * w + w * .72, 1.35, y - .16, y + .95, { clad: d.r(18) < .5 ? CLAD.metal : CLAD.plain, tint: trim });
       }
     }
