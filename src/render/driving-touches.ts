@@ -34,6 +34,6 @@ export function drivingTouches(canvas:HTMLElement,look:MouseLook,seat:()=>boolea
  canvas.addEventListener('pointerup',up,options)
  canvas.addEventListener('pointercancel',up,options)
  canvas.addEventListener('lostpointercapture',up,options)
- window.addEventListener('blur',clear,options)
+ if(typeof window!=='undefined')window.addEventListener('blur',clear,options)
  return ()=>{clear();stop.abort()}
 }
