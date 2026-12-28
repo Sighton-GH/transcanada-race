@@ -1,4 +1,3 @@
-import {distantPasses} from './tile-workshop-distance';
 /**
  * Streaming the joined race route (src/world/race-world.ts): every section's package tiles in
  * one coordinator, at joined chainage.
@@ -167,7 +166,6 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
         flow[i + 1] = m[6] * x + m[8] * z;
       }
     }
-    distantPasses.get(lease.mesh.positions)?.transform(p=>movePositions(p,d));
     for (const part of lease.mesh.cards ?? []) movePositions(part.positions, d);
     for (const part of lease.mesh.things?.parts ?? []) { movePositions(part.positions, d); turnNormals(part.normals); }
     for (const line of lease.mesh.things?.rails ?? []) movePositions(line.points, d);
@@ -290,7 +288,6 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
       lease.mesh = { ...lease.mesh, trees };
     }
     // What stands on the ground goes with it, or it would stand in the bent road, in the air or in the earth.
-    distantPasses.get(lease.mesh.positions)?.transform(p=>bend(p,a));
     for (const part of lease.mesh.cards ?? []) bend(part.positions, a);
     const { things } = lease.mesh;
     if (things) {

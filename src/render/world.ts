@@ -1,5 +1,4 @@
 import {damageFacade} from "./car-wall-contact";
-import {delayedCards,scheduleCards} from '../app/tile-workshop-late';
 import {weatherConcrete} from './land-concrete';
 import {setGroundTier} from '../trials/pack-4';
 import {addWalks} from './people';
@@ -101,7 +100,6 @@ export interface SurfaceMesh {lotSlope?:{grade:number;x:number;z:number};mappedW
  /** Terrain tiles of a joined race route: where this ground lies on the ground map (src/world/land-map.ts). */
  land?:LandPlace;
  /** What grows on that land beyond the detailed trees. */
- cardBytes?:number;
  cards?:readonly LandCardPart[];
  /** What is built there beyond the first row, with the places of its street lamps and railways. */
  things?:LandThings;
@@ -407,7 +405,6 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
  const still=new Set<Mesh>();
  const originMoved=()=>{snow.setRoot(root.position);hillside?.setRoot(root.position);root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
- const stagedCards=new WeakMap<SurfaceMesh,()=>void>();
  function* installSteps(staged:Mesh[]|null,id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings){
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
@@ -493,16 +490,6 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     }
    }
    if(kind==='terrain'&&cards&&surface.cards)for(const part of surface.cards){const mesh=cards.mesh(`land-cards-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});if(staged)yield* pause();}
-   const feed=delayedCards.get(surface);
-   if(cards&&feed){
-     const start=()=>reclaim.push(scheduleCards(feed,part=>{
-       const mesh=cards.mesh('distant-'+id+'-'+part.key,part);mesh.parent=root;
-       if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
-       mesh.freezeWorldMatrix();still.add(mesh);
-       return ()=>{still.delete(mesh);mesh.dispose(false,false);};
-     }));
-     if(stagedCards.has(surface))stagedCards.set(surface,start);else start();
-   }
    if(kind==='terrain'&&things&&surface.things)for(const part of surface.things.parts){const mesh=things.tilePart(`land-things-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});if(staged)yield* pause();}
    if(kind==='terrain'&&surface.things?.lamps.length&&anchor){lamps.addStreetLamps(id,{heads:surface.things.lamps,anchor});reclaim.push(()=>lamps.removeStreetLamps(id));}
    if(kind==='terrain'&&surface.things?.walks?.length&&anchor)reclaim.push(addWalks(scene,surface.things.walks,anchor,surface.things.crossings,surface.things.cycles));
@@ -620,11 +607,9 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  }
  /** Creates a surface's meshes and buffers hidden, so the drawing of a new tile can be built over several frames; `show` puts them on screen. */
  const stageStreamedSurface=(...surface:Parameters<typeof installStreamedSurface>)=>{
-  const body=surface[2];stagedCards.set(body,()=>{});
   const first=scene.meshes.length,dispose=installStreamedSurface(...surface),made=scene.meshes.slice(first).filter(mesh=>mesh.isEnabled(false));
   for(const mesh of made)mesh.setEnabled(false);
-  let start=stagedCards.get(body);stagedCards.delete(body);
-  return {show:()=>{start?.();start=undefined;for(const mesh of made)if(!mesh.isDisposed())mesh.setEnabled(true);},dispose};
+  return {show:()=>{for(const mesh of made)if(!mesh.isDisposed())mesh.setEnabled(true);},dispose};
  };
  let dryHere=false,snowLook:SceneryLook|null=null,snowAt:{x:number;z:number;lon:number;lat:number;seaM:number}|null=null;
  /** Keeps the snow line of the mapped land where it lies here: looked up again every 400 m of road. */

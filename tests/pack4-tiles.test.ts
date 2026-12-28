@@ -1,68 +1,84 @@
-import {it,expect} from 'vitest';
-import {cacheKey} from '../src/app/tile-workshop-cache';
-import {TileTimer} from '../src/app/tile-workshop-timing';
-import {owner} from '../src/app/tile-workshop-pool';
-it('accumulates repeated phases',()=>{
- let t=0;const timer=new TileTimer(()=>t++);
- timer.mark('read');timer.mark('read');expect(timer.times.read).toBe(2);
+import { expect, it } from 'vitest';
+import { parcels, unpack, type Parcel } from '../src/app/tile-parcels';
+import type { WorkshopSurface } from '../src/app/tile-workshop';
+import { TileTimer } from '../src/app/tile-workshop-timing';
+import { roadside } from '../src/app/tile-land';
+import { geodesicDistance, LocalFrame } from '../src/world/geodesy';
+import { WorldRoute, type RouteCoordinate } from '../src/world/route';
+import { SurfaceSampler } from '../src/world/surface-sampler';
+import { bankGrid, type outline } from '../src/world/water-outline';
+
+it('G16: adds up the steps of a tile that come more than once', () => {
+  let t = 0; const timer = new TileTimer(() => t++);
+  timer.mark('read'); timer.mark('read'); expect(timer.times.read).toBe(2);
 });
-it('separates route revisions',()=>expect(cacheKey('1',20)).not.toBe(cacheKey('1',30)));
-it('distributes neighbouring tiles',()=>expect(owner('t1')).not.toBe(owner('t2')));
-import {slices,attach} from '../src/app/tile-workshop-pieces';
-import type {WorkshopSurface} from '../src/app/tile-workshop';
-it('preserves material partition order on reassembly',()=>{
- const surface:WorkshopSurface={kind:'terrain',anchor:{x:0,y:0,z:0},solid:true,uvs:[],
- mesh:{positions:new Float32Array(),indices:new Uint32Array(),prepared:{cover:{rock:['a','b'].map(key=>({key,positions:[],normals:[],indices:[],colors:[],uvs:[]}))}}}};
- const parts=Array.from(slices(surface.mesh));
- expect(surface.mesh.prepared?.cover?.rock).toHaveLength(0);
- for(const part of parts)attach(surface,part);
- expect(surface.mesh.prepared?.cover?.rock.map(p=>p.key)).toEqual(['a','b']);
+
+const list = (n: number) => Array.from({ length: n }, (_, k) => k / 7);
+it('G16: a surface sent part by part is the same surface, plain lists and shared memory included', () => {
+  const positions = Float32Array.from(list(900)), surface = (kind: string): WorkshopSurface => ({ kind, solid: true, anchor: { x: 1, y: 2, z: 3 }, uvs: list(600),
+    mesh: { positions, indices: Uint32Array.of(0, 1, 2), groundCover: { rock: [0, 1, 2] }, prepared: { surface: [{ key: 'a', positions: positions.subarray(9), normals: [0, 1, 0], indices: [0], colors: [], uvs: [] }] } } });
+  const sent = [structuredClone(surface('terrain')), structuredClone(surface('road'))], page: WorkshopSurface[] = []; let messages = 0;
+  for (const [index, own] of sent.entries()) for (const [parcel, buffers] of parcels(own, index)) { messages++; unpack(page, structuredClone(parcel, { transfer: [...buffers] }) as Parcel); }
+  expect(page).toEqual([surface('terrain'), surface('road')]);
+  expect(Array.isArray(page[0]!.uvs)).toBe(true);
+  // What moves a point of the ground moves it in what is drawn too.
+  expect((page[0]!.mesh.prepared!.surface![0]!.positions as Float32Array).buffer).toBe(page[0]!.mesh.positions.buffer);
+  expect(messages).toBeGreaterThan(6);
 });
-import {Receiver,BLOCK_BYTES,encodePacket} from '../src/app/tile-workshop-stream';
-import {inPass} from '../src/world/land-scatter';
-it('reassembles a large mesh with aliased subviews',()=>{
- const base=new Float32Array(BLOCK_BYTES+5),tail=base.subarray(-2);
- tail[0]=7;
- const sender=encodePacket({base,tail}),receiver=new Receiver();
- for(const block of sender.blocks()){
-   expect(block.bytes.length).toBeLessThanOrEqual(BLOCK_BYTES);
-   receiver.append(block);
- }
- const copy=receiver.finish<{base:Float32Array;tail:Float32Array}>(sender.header);
- expect(copy.tail.buffer).toBe(copy.base.buffer);
- expect(copy.tail[0]).toBe(7);
+it('G16: no message holds long plain lists', () => {
+  const surface: WorkshopSurface = { kind: 'road', solid: true, anchor: { x: 0, y: 0, z: 0 }, uvs: list(50_000), mesh: { positions: new Float32Array(9), indices: Uint32Array.of(0, 1, 2) } };
+  for (const [parcel] of parcels(surface, 0)) for (const value of Object.values(parcel.parts ?? {})) expect(Array.isArray(value) && value.length > 511).toBe(false);
 });
-it(' assigns a boundary sample to exactly one pass',()=>{
- for(const d of [0,119.9,120,120.1,800])expect(inPass('near',d)).not.toBe(inPass('far',d));
+/** A made-up road that bends back on itself. */
+function windingRoute(): WorldRoute {
+  const origin = { lat: 49.3, lon: -123.1, height: 0 }, frame = new LocalFrame(origin), points: RouteCoordinate[] = [];
+  for (let s = 0, chainage = 0; s <= 3000; s += 10) {
+    const geo = frame.toGlobal({ x: 420 * Math.sin(s / 260), y: 0, z: s * .5 });
+    if (points.length) chainage += geodesicDistance(points.at(-1)!, geo);
+    points.push({ ...geo, chainage, width: 8, sourceId: 'made-up' });
+  }
+  return new WorldRoute({ schemaVersion: 1, id: 'made-up', title: 'Made up', fullRouteComplete: false, elevationStatus: 'flat', sourceIds: ['made-up'], origin, points });
+}
+it('G16: the place beside the road found by squares is the one a search of every station finds', () => {
+  const route = windingRoute(), near = roadside(route, 0, route.length), n = Math.max(2, Math.ceil(route.length / 20) + 1);
+  for (let k = 0; k < 400; k++) {
+    const p = route.sample(route.length * ((k * 37) % 400) / 400), x = p.x + ((k * 53) % 700) - 350, z = p.z + ((k * 91) % 700) - 350; let best = Infinity;
+    for (let i = 0; i < n; i++) { const s = route.sample(route.length * i / (n - 1)), d = (s.x - x) ** 2 + (s.z - z) ** 2; best = Math.min(best, d); }
+    const s = route.sample(near(x, z).chainage);
+    expect(Math.hypot(s.x - x, s.z - z)).toBeLessThan(Math.sqrt(best) * 1.02 + 1);
+  }
 });
-it('invalidates a same-length return tile when the terrain changes',()=>{
- expect(cacheKey('a',10000,undefined,'route/first')).not.toBe(cacheKey('a',10000,undefined,'route/second'));
+
+it('G16: the size of the squares a surface is searched by changes no answer', () => {
+  // Uneven: a fine strip along a slant, and large triangles round it.
+  const positions: number[] = [], indices: number[] = [], sheet = (n: number, size: number, x0: number, z0: number, lift: number) => {
+    const first = positions.length / 3;
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const x = x0 + (i + j * .7) * size, z = z0 + (j - i * .4) * size; positions.push(x, lift + Math.sin(x * .05) * 3 + Math.cos(z * .07) * 2, z); }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = first + i * (n + 1) + j; indices.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }
+  };
+  sheet(60, 1.5, -40, 10, 4); sheet(8, 60, -300, -100, 0);
+  const surface = { positions: Float32Array.from(positions), indices }, asked = new SurfaceSampler([surface], 128);
+  for (let k = 0; k < 3000; k++) {
+    const x = -320 + (k * 37 % 997), z = -320 + (k * 61 % 991), p = surface.positions; let top: number | undefined;
+    for (let t = 0; t < indices.length; t += 3) {
+      const [a, b, c] = [indices[t]! * 3, indices[t + 1]! * 3, indices[t + 2]! * 3] as const, d = (p[b + 2]! - p[c + 2]!) * (p[a]! - p[c]!) + (p[c]! - p[b]!) * (p[a + 2]! - p[c + 2]!);
+      const u = ((p[b + 2]! - p[c + 2]!) * (x - p[c]!) + (p[c]! - p[b]!) * (z - p[c + 2]!)) / d, v = ((p[c + 2]! - p[a + 2]!) * (x - p[c]!) + (p[a]! - p[c]!) * (z - p[c + 2]!)) / d, w = 1 - u - v;
+      if (Math.min(u, v, w) < -1e-7) continue;
+      const height = u * p[a + 1]! + v * p[b + 1]! + w * p[c + 1]!; if (top === undefined || height > top) top = height;
+    }
+    expect(asked.sampleHeight(x, z)).toBe(top);
+  }
 });
-import {LateCards} from '../src/app/tile-workshop-late';
-it('replays early far batches and stops delivery when a tile is released',()=>{
- const stream=new LateCards(),keys:string[]=[];
- const part={key:'a/far',positions:new Float32Array(),indices:new Uint16Array(),shape:new Float32Array(),kind:new Uint8Array()};
- stream.push(part);
- const unsubscribe=stream.listen(p=>keys.push(p.key));
- stream.push({...part,key:'b/far'});unsubscribe();stream.push(part);
- expect(keys).toEqual(['a/far','b/far']);
-});
-import {DistantPass,uploads} from '../src/app/tile-workshop-distance';
-it('defers scattering, preserves transform order and rebases the upload tail',()=>{
- let calls=0;
- const work=new DistantPass(()=>{calls++;return [{key:'a',positions:new Float32Array(24),kind:new Uint8Array(32),shape:new Float32Array(32),indices:Uint16Array.of(0,1,2,0,2,3,4,5,6,4,6,7)}];});
- work.transform(p=>p[0]+=2);work.transform(p=>p[0]*=3);
- expect(calls).toBe(0);
- const [part]=work.parts(new AbortController().signal);
- expect(part.positions[0]).toBe(6);
- expect([...uploads(part,1)][1].indices).toEqual(Uint16Array.of(0,1,2,0,2,3));
- const controller=new AbortController();controller.abort();
- expect(()=>[...work.parts(controller.signal)]).toThrow();
- expect(calls).toBe(1);
-});
-import {forestBands} from '../src/world/land-scatter';
-it('visits every far column once across section zero',()=>{
- const columns:number[]=[];
- for(const [lo,hi] of forestBands(-145,288))for(let i=Math.floor(lo/24);i<=hi/24;i++)columns.push(i);
- expect(columns).toEqual(Array.from({length:20},(_,i)=>i-7));
+it('G16: a bank is cut into the ground once, and only where it runs', () => {
+  const positions: number[] = [], indices: number[] = [], n = 40, size = 10;
+  for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) positions.push(i * size, 0, j * size);
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = i * (n + 1) + j; indices.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }
+  // A lake with one straight bank along x = 203.
+  const map = { hit: (x: number) => x < 203, bank: (x: number, _z: number, r: number) => Math.abs(x - 203) <= r, nearby: () => true } as unknown as ReturnType<typeof outline>;
+  const tile = { mesh: { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) }, anchor: { x: 0, y: 0, z: 0 } }, before = positions.length / 3;
+  bankGrid(tile, map, () => 10, 'c');
+  const p = tile.mesh.positions, added = p.length / 3 - before; let onBank = 0;
+  for (let k = before * 3; k < p.length; k += 3) { expect(Math.abs(p[k]! - 203)).toBeLessThan(size * 1.5); if (Math.abs(p[k]! - 203) < .1) onBank++; }
+  // 400 m of bank with a point every 3.5 m or so, and a few beside each to get there.
+  expect(onBank).toBeGreaterThan(80); expect(added).toBeLessThan(900);
 });

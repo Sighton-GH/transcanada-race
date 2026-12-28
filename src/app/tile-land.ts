@@ -1,4 +1,3 @@
-import {DistantPass,distantPasses} from './tile-workshop-distance';
 import {refine} from '../world/refine-ground';
 import {tileClocks} from './tile-workshop-timing';
 import {pack4} from '../trials/pack-4';
@@ -21,7 +20,7 @@ import { insideInterchangeArea, onInterchangePavement } from '../world/interchan
 import { WATER_BED_M } from '../world/corridor-grading';
 import { LAND, regionAt, type Region } from '../world/land-classes';
 import { landHash } from '../world/land-map';
-import { TREES_BY_LOOK_M, FOREST, scatterLand,scatterDistant } from '../world/land-scatter';
+import { TREES_BY_LOOK_M, FOREST, scatterLand } from '../world/land-scatter';
 import { reliefNoise } from '../world/natural-ground';
 import { treeKinds } from '../world/land-species';
 import { buildFerryTerminal } from '../world/ferry-terminal';
@@ -75,7 +74,7 @@ export const LAND_REACH_M = 1000;
 export function roadside(route: WorldRoute, fromM: number, toM: number) {
   const stations = Array.from({ length: Math.max(2, Math.ceil((toM - fromM) / 20) + 1) }, (_, k, n = Math.max(2, Math.ceil((toM - fromM) / 20) + 1)) => stationAt(route, fromM + (toM - fromM) * k / (n - 1)));
   const found: Beside = { chainage: 0, lateral: 0, beyond: Infinity };
-  if(pack4.tiles!=='now'&&stations.length<1000){
+  if(stations.length<1000){
     // Each 64 m square keeps all candidates within its diagonal of
     // the closest centre sample. Triangle inequality excludes the rest.
     const grid=new Map<number,Uint16Array>(),scratch=new Uint16Array(stations.length);
@@ -420,6 +419,7 @@ function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec
   const close: number[] = [];
   const clock=signal&&tileClocks.get(signal);
   clock?.mark('furniture');
+  yield;
   const scatter:import('../world/land-scatter').ScatterInput={
     route,
     close,
@@ -430,23 +430,7 @@ function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec
     room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY, sea?.(x, z)); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
   };
-  if(pack4.tiles==='b'){
-    const nearCards=scatterLand({...scatter,pass:'near'});
-    terrain.mesh.cards=nearCards;
-    clock?.mark('cards/near');
-    yield;
-    if(clock){
-      // Terrain is later bent and moved in place. Keep an immutable source
-      // for the distant sampler and let the frame hooks move only its output.
-      const source={anchor:scatter.anchor,mesh:{...terrain.mesh,positions:terrain.mesh.positions.slice()}};
-      const farInput={...scatter,sampler:ownGround(route,source,near,joins)};
-      delete farInput.close;
-      distantPasses.set(terrain.mesh.positions,new DistantPass(()=>scatterLand({...farInput,pass:'far'}),()=>scatterDistant(farInput)));
-    }else{
-    const far=scatterLand({...scatter,pass:'far'});
-    terrain.mesh.cards=nearCards.concat(far);
-    }
-  }else{terrain.mesh.cards=scatterLand(scatter);clock?.mark('cards');}
+  terrain.mesh.cards=scatterLand(scatter);clock?.mark('cards');
   // In the section's frame, and indexed by place when the tile has been moved to where it stands (world-streaming-pilot.ts).
   const { solids } = terrain.mesh.things, { anchor } = terrain;
   terrain.mesh.solids = { close: Float32Array.from(close), things: moveThings(solids, (x, y, z) => ({ x: x + anchor.x, y: y + anchor.y, z: z + anchor.z })) };
