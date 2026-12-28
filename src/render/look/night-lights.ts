@@ -1,3 +1,4 @@
+import {trials as pack} from '../../trials/pack-6';
 /**
  * The lamps of the drive: headlights and tail lamps of every car, police beacons, the helicopter's searchlight, street
  * lights and the lights under a fuel stop's canopy. Each frame the ones that matter most to the picture go to SceneLight,
@@ -62,6 +63,7 @@ const scale=(c:Rgb3,k:number):Rgb3=>[c[0]*k,c[1]*k,c[2]*k];
 interface Glow {x:number;y:number;z:number;size:number;colour:Rgb3}
 const MOST_GLOWS=600;
 export class NightLights {
+ private cells=new Set<number>();
  private readonly street=new Map<string,StreetLamps>();private litTrees:Float32Array=new Float32Array(0);private readonly mesh:Mesh;private readonly canopies:readonly Mesh[];
  private readonly positions=new Float32Array(MOST_GLOWS*12);private readonly colours=new Float32Array(MOST_GLOWS*16);private drawn=0;
  private readonly picture:RawTexture;private readonly material:StandardMaterial;
@@ -89,7 +91,7 @@ export class NightLights {
    const d=away(c.x,c.y,c.z),on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
    if(on>.02){
     // One lamp stands for both where the pair can't be told apart.
-    const tilt=c.player?.004:-.012,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
+    const tilt=pack.night==='now'?(c.player?.004:-.012):c.player&&s.street<.25?.009:-.016,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
     if(heads<most&&(c.player||d<260)){
      for(const side of two?[-1,1]:[0]){lamps.push({...at(c,c.halfLengthM+.05,side*headX,headY),kind:'head',range:c.player?240:130,colour:scale(HEAD,HEAD_POWER*(1-.7*Math.min(1,(s.daylight??0)/.3))*lit(on)*(two?.62:1)),dx:dir[0],dy:dir[1],dz:dir[2],inner:.12,outer:1.12});heads++;}
      if(heads<most&&s.detail>=2&&d<70){lamps.push({...at(c,-c.halfLengthM-.25,0,.7),kind:'point',range:13,colour:scale(TAIL,(c.braking?.78:.14)*on*(s.tail??1))});heads++;}
@@ -130,7 +132,17 @@ export class NightLights {
     const x=t[i+12]!-s.origin.x,tall=t[i+5]!,y=t[i+13]!-s.origin.y+tall*.22,z=t[i+14]!-s.origin.z,d=Math.hypot(x-eye.x,z-eye.z);if(d>150)continue;
     lit.push({d:d*.8,lamp:{x,y,z,kind:'point',range:18,colour:scale(GARLAND,GARLAND_POWER*s.street)}});
    }
-   lit.sort((a,b)=>a.d-b.d);for(const l of lit.slice(0,Math.max(0,level.lamps-lamps.length)))lamps.push(l.lamp);
+   lit.sort((a,b)=>a.d-b.d);
+   if(pack.night==='a'){
+    this.cells.clear();
+    for(const entry of lit){
+     const key=lampCell(entry.lamp.x+s.origin.x,entry.lamp.z+s.origin.z)
+     if(this.cells.has(key))entry.d+=96
+     else this.cells.add(key)
+    }
+    lit.sort((a,b)=>a.d-b.d)
+   }
+   for(const l of lit.slice(0,Math.max(0,level.lamps-lamps.length)))lamps.push(l.lamp);
   }
   this.draw(glows,eye);return lamps.slice(0,level.lamps);
  }
@@ -150,3 +162,4 @@ export class NightLights {
  }
  dispose():void{this.mesh.dispose();this.material.dispose();this.picture.dispose();this.street.clear();}
 }
+export const lampCell=(x:number,z:number)=>Math.floor(x/32)*1048576+Math.floor(z/32)
