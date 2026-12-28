@@ -242,7 +242,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     if(!culvert&&!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?18:5))continue;
     if(!culvert&&blocked&&level<=y){
       // The bed under an existing bridge is immutable inside the setback.
-      if(!deck||y+.12>route.sample(chainage).y-2)continue;
+      // High over the river it is the bridge's own bank, and no water comes down over that.
+      if(!deck||y+.12>route.sample(chainage).y-2||y-level>PERCHED_M)continue;
       level=y+.12;
     }
     let inside=0;
