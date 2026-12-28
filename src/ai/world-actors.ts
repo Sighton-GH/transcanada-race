@@ -1,7 +1,7 @@
 import {field} from '../trials/pack-5';
 import {fieldSpeed} from './police-tactics';
-import {rescue} from '../trials/pack-5';
-import {assignment,crewWalk,emptyWalk,doorSwing,excursion} from './crew-motion';
+import {handoff,rescue} from '../trials/pack-5';
+import {clearanceTime,assignment,crewWalk,emptyWalk,doorSwing,excursion} from './crew-motion';
 import {movement} from '../trials/pack-5';
 import {driverProfile,mergeRoom} from './driver-profile';
 import {roadModelOf,roadModels} from '../render/road-models';
@@ -519,7 +519,7 @@ export class WorldActorManager {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
       const car=actor.vehicle;
       if(movement!=='now'&&(actor.crew||actor.incident||actor.post||actor.kind==='police'&&actor.emergencyLights)&&
-        !actor.incident?.clear&&!car.carriedBy&&Math.abs(car.speedMps)<.35&&!actor.boardingS){
+        !(handoff!=='now'&&actor.crew?.boarded)&&!actor.incident?.clear&&!car.carriedBy&&Math.abs(car.speedMps)<.35&&!actor.boardingS){
         const length=getVehicleDefinition(car.definitionId).lengthM+2;
         const t=car.crewTime=(car.crewTime??0)+VEHICLE_FIXED_DT;
         car.doorAngle=doorSwing(t,length);car.outside=excursion(t,length)>0;
@@ -530,21 +530,29 @@ export class WorldActorManager {
         const {time,slot}=actor.crew,age=state.elapsedS-time;
         this.limitToShoulder(actor,context);
         const job=state.ground.find(t=>t.id===actor.crew?.job);
-        actor.vehicle.rearOpen=job?.incident&&!job.incident.clear&&Math.abs(actor.vehicle.speedMps)<.35?
+        actor.vehicle.rearOpen=!(handoff!=='now'&&actor.crew.boarded)&&job?.incident&&!job.incident.clear&&Math.abs(actor.vehicle.speedMps)<.35?
           Math.min(1,(actor.vehicle.rearOpen??0)+VEHICLE_FIXED_DT):Math.max(0,(actor.vehicle.rearOpen??0)-VEHICLE_FIXED_DT);
         if(rescue!=='now'&&slot<3&&car.crewTime!==undefined&&!car.destroyed){
           const def=getVehicleDefinition(car.definitionId),time=car.crewTime;
-          if(!actor.crew.route&&time<1&&job?.incident&&!job.incident.clear&&Math.abs(job.progressM-actor.progressM)<85){
+          if(!actor.crew.route&&time<1&&job?.incident&&!job.incident.clear&&!job.vehicle.carriedBy&&
+            (handoff==='now'||!job.incident.anchor&&!job.incident.recovery?.work&&Math.abs(job.vehicle.speedMps)<1)&&
+            Math.abs(job.progressM-actor.progressM)<85){
             const at=job.vehicle.position,base=car.position;
             actor.crew.route=assignment(at.x-base.x,at.y-base.y+def.cogHeightM-getVehicleDefinition(job.vehicle.definitionId).cogHeightM,
               at.z-base.z,car.heading,def.widthM,def.lengthM);
           }
           if(actor.crew.route){
             const end=crewWalk(this.walk,actor.crew.route,time,def.widthM,def.lengthM);
+            if(handoff!=='now'&&job?.incident&&time<end){
+              const clear=clearanceTime(actor.crew.route,def.widthM,def.lengthM,handoff);
+              // A short renewable hold expires even if a responder is hit, removed or unloaded.
+              if(time<clear)job.incident.crewUntilS=state.elapsedS+.45;
+            }
             car.outside=time>1&&time<end;
             car.doorAngle=doorSwing(Math.min(time,end+1-time),1000);
             car.rearOpen=Math.max(0,Math.min(1,(end-time-1)*1.2,time-.25));
             if(time<end+1.1){actor.targetSpeedMps=0;actor.emergencyLights=true;continue}
+            if(handoff!=='now'){actor.crew.boarded=true;car.rearOpen=0;car.doorAngle=0;car.outside=false}
           }
         }
         if(actor.vehicle.destroyed){
@@ -626,6 +634,12 @@ export class WorldActorManager {
         }
         const tow=slot===3;
         const gap=(job.progressM-actor.progressM)*actor.direction-(tow?10:rescue==='now'?30+slot*16:slot===1?20:slot===2?33:46);
+        if(tow&&handoff!=='now'&&(job.incident.crewUntilS??0)>state.elapsedS){
+          actor.crew.hooked=false;
+          actor.emergencyLights=true;
+          actor.targetSpeedMps=responseSpeed(gap-5);
+          continue;
+        }
         if(tow&&age>22&&!job.incident.recovery?.work){
           const v=actor.vehicle,w=job.vehicle;
           const dx=v.position.x-w.position.x,dz=v.position.z-w.position.z;
@@ -668,7 +682,8 @@ export class WorldActorManager {
         const hooked=state.ground.some(a=>a.crew?.hooked&&a.crew.job===actor.id);
         actor.emergencyLights=true;
         if(state.ground.some(a=>a.crew?.job===actor.id&&Math.abs(a.progressM-actor.progressM)<110&&Math.abs(a.vehicle.speedMps)<1))incident.worked=(incident.worked??0)+VEHICLE_FIXED_DT;
-        incident.clear=!incident.recovery?.work&&space>=0&&Math.hypot(v.speedMps,v.lateralSpeedMps)<1&&sceneOver(incident,age,v.damage.structure);
+        const attended=handoff!=='now'&&(incident.crewUntilS??0)>state.elapsedS;
+        incident.clear=!attended&&!incident.recovery?.work&&space>=0&&Math.hypot(v.speedMps,v.lateralSpeedMps)<1&&sceneOver(incident,age,v.damage.structure);
         if(incident.clear){
           actor.targetSpeedMps=0;
           if(separation>this.options.visibleRadiusM){
@@ -676,8 +691,9 @@ export class WorldActorManager {
           }
           continue;
         }
+        if(attended){actor.targetSpeedMps=0;}
         // Blocked road access triggers a winch, then protected on-site salvage.
-        if(space<0&&age>(hooked?85:55)||incident.anchor||incident.recovery){
+        else if(space<0&&age>(hooked?85:55)||incident.anchor||incident.recovery){
           const work=recoveryStep(incident,space,VEHICLE_FIXED_DT);
           if(work>0){
             // No through path even with redirected pulls. Break down the

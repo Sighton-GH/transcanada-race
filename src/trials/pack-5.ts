@@ -29,3 +29,4 @@ export const strategy=pick('strategy',{now:'Fixed repair threshold and periodic 
 export const vapour=pick('vapour',{now:'Mixed grey smoke',a:'White radiator steam until the system empties',b:'Side-biased venting, reduced opacity and early leak warnings'},'b');
 export const deck=pick('deck',{now:'Refresh all four wheels together',a:'Rotate pavement probes across the four wheels',b:'Shorten probe intervals at speed and check every wheel near contact'},'a');
 export const cradle=pick('cradle',{now:'Fixed load height and mass fraction',a:'Axle-weighted lift height and supported mass',b:'Also seat the trailing axle against the physical deck'},'a');
+export const handoff=pick('handoff',{now:'Recover independently',a:'Wait until crews have left the casualty',b:'Wait for patient loading and close doors before departure'},'b');
