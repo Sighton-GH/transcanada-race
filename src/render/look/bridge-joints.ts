@@ -15,6 +15,8 @@ type Joint=[number,number,number,number]
 export class BridgeJoints {
  readonly a:Joint=[0,0,0,0]
  readonly b:Joint=[0,0,0,0]
+ /** Goes up when a joint has another place; 0 while there never was one, so that nothing need be sent. */
+ version=0
  private cell=NaN
  private ends:ReturnType<WorldRoute['sample']>[]=[]
  update(route:WorldRoute,s:number,origin:{x:number;z:number}){
@@ -25,9 +27,9 @@ export class BridgeJoints {
   }
   for(let i=0;i<2;i++){
    const p=this.ends[i],v=i?this.b:this.a
-   if(!p){v.fill(0);continue}
-   v[0]=p.x-origin.x;v[1]=p.z-origin.z
-   v[2]=Math.sin(p.heading);v[3]=Math.cos(p.heading)
+   const x=p?p.x-origin.x:0,z=p?p.z-origin.z:0,sin=p?Math.sin(p.heading):0,cos=p?Math.cos(p.heading):0
+   if(v[0]===x&&v[1]===z&&v[2]===sin&&v[3]===cos)continue
+   v[0]=x;v[1]=z;v[2]=sin;v[3]=cos;this.version++
   }
  }
 }

@@ -426,15 +426,15 @@ class SurfacePlugin extends MaterialPluginBase {
  private buffer?:UniformBuffer;
  private region?:LandRegion;private season?:GroundSeason;
  private upX=0;private upY=0;private upZ=0;
- private cold=false;private detail=-1;private tileVersion=-1;
+ private cold=false;private detail=-1;private tileVersion=-1;private bridgeVersion=0;
  override bindForSubMesh(u:UniformBuffer):void{
   // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
-  if(this.kind==='road'){
-   u.updateFloat4('lookBridgeA',...this.art.bridges.a)
-   u.updateFloat4('lookBridgeB',...this.art.bridges.b)
-  }
   const fresh=!u.useUbo||this.buffer!==u;
   this.buffer=u;
+  const {bridges}=this.art;
+  if(this.kind==='road'&&bridges.version&&(fresh||bridges.version!==this.bridgeVersion)){
+   u.updateFloat4('lookBridgeA',...bridges.a);u.updateFloat4('lookBridgeB',...bridges.b);this.bridgeVersion=bridges.version;
+  }
   const {season,detail,region,up}=this.art;
   if(this.pbr&&(fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),0,0);this.detail=detail;}
   if(this.kind==='land'){
