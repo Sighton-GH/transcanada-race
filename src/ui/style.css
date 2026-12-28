@@ -581,3 +581,15 @@ html.reduce-motion :is(.loading-line,.place-sign,.driving-shortcuts button){anim
  #app[data-hud="b"] .telemetry-head {grid-column:span 2}
  #app[data-hud="b"] .resources {align-self:center}
 }
+#app[data-hud="c"] :is(.telemetry,.place-card,.race-position,.region-now,.objective){background:#0d1722f5;color:#fff;border:1px solid #748797}
+#app[data-hud="c"] .hud :is(small,label,.eyebrow){color:#d2e8f4;font-size:max(.82rem,12px);letter-spacing:.045em}
+#app:not([data-hud="now"]) :is(button,select,input):focus-visible {outline:3px solid #ffe179;outline-offset:3px}
+#photo-tools label {display:grid;gap:4px;font-size:14px}
+#photo-tools:has(label){flex-wrap:wrap;max-height:44vh;overflow:auto}
+@media(max-width:375px){
+ #app:not([data-hud="now"]) .place-card {max-width:48vw}
+ #app:not([data-hud="now"]) .region h2 {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+}
+@media(prefers-reduced-motion:reduce){
+ #app:not([data-hud="now"]) .hud * {transition:none!important;animation:none!important}
+}
