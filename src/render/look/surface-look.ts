@@ -1,3 +1,4 @@
+import {stands} from './stand-shade';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * What the road and the ground are made of, up close. The scanned pictures give the grain; this gives what a highway
@@ -165,6 +166,10 @@ export const LAND_LOOK=`
   float cover=max(fallen.w*step(.25,drift),more.w*step(.55,drift))*clamp(drift*1.6,0.,1.)*(1.-straw*.4);vec3 leafy=slToLinear(mix(more.xyz,fallen.xyz,fallen.w));
   lkAlbedo=mix(lkAlbedo,leafy*.8,cover*mix(.35,.95,close));
  }
+ ${pack.shadows==='a'?`
+ float crown=tex2Lod(lookStand,place/4096.,0.).x;
+ lkAlbedo=lkAlbedo*(1.-.46*crown*smoothstep(35.,175.,away)*(.65+.35*max(0.,slSun.y)));
+ `:''}
  // Closed forest far off, where single trees are no longer drawn.
  lkGrain=clamp(dot(lkAlbedo,vec3(.3,.59,.11))/max(.004,dot(tone,vec3(.3,.59,.11))),.35,2.2);
  float canopy=lookNature.w*smoothstep(260.,620.,away);vec3 crowns=vec3(.03,.045,.019)*(.45+1.1*small.y*(.5+lump.x));lkAlbedo=mix(lkAlbedo,crowns,canopy);
@@ -379,7 +384,9 @@ class SurfacePlugin extends MaterialPluginBase {
  constructor(material:Material,private readonly kind:SurfaceKind,private readonly art:SurfaceArt){
   super(material,PREFIX+kind,120,undefined,true,true);
   this.pbr=material instanceof PBRMaterial;
-  this.bindings=pictures(kind,this.pbr).map(([name,key])=>[name,art[key]]);
+  const slots:[string,BaseTexture][]=pictures(kind,this.pbr).map(([name,key])=>[name,art[key]]);
+  if(kind==='land'&&pack.shadows==='a')slots.push(['lookStand',stands(material.getScene()).map]);
+  this.bindings=slots;
  }
  override getClassName():string{return this.name;}
  override isCompatible(language:number):boolean{return language===0||language===1;}
@@ -430,7 +437,7 @@ class SurfacePlugin extends MaterialPluginBase {
   const pave=own?'lkPave=lkUv;':kind==='road'?'\n#if defined(ALBEDO) && ALBEDODIRECTUV==0\nlkPave=(vAlbedoUV-lookTile.zw)*lookTile.xy;\n#elif defined(MAINUV1)\nlkPave=vMainUV1;\n#else\nlkPave=vec2(0.);\n#endif\n':'';
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
   const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
-  const samplers=pictures(kind,pbr).map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
+  const samplers=this.bindings.map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
   const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   // Also used in isolated material previews with no SnowCover plugin.
   const plough=kind==='road'&&this._material.pluginManager?.getPlugin('SnowCover-road')

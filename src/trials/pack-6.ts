@@ -1,5 +1,6 @@
 // Query format: ?try=light:a. Overrides are immutable for this drive.
 export const choices = {
+  shadows: ['tile canopy shade', 'near depth rays', 'rotate far caster selection'],
   grass: ['wind combed meadow roughness', 'extend triangular blades', 'staggered lodging'],
   forest: ['two camera angles with relief', 'crossed tapered limbs', 'spiral branch clusters'],
   clouds: ['quarter dome march in 16 strips', 'two painted decks', 'slow sky atlas'],
