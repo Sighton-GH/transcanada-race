@@ -676,7 +676,7 @@ export class PhysicsWorld {
   /** Breaks the tree, pole or sign that a car runs into, if it is fast enough, and marks the car where it stood. */
   private breakThrough(state: VehicleState, body: RigidBody, dt: number) {
     const broken = this.trees.strike(state, body, dt) ?? this.land.strike(state, body, dt); if (!broken) return;
-    const { tree, deltaVMps, harmMps } = broken, increment = blowDamage(harmMps), at = rotate(inverse(body.rotation()), { x: tree.x - state.position.x, y: 0, z: tree.z - state.position.z }), def = getVehicleDefinition(state.definitionId);
+    const { tree, deltaVMps, harmMps } = broken, increment = blowDamage(harmMps), at = rotate(inverse(body.rotation()), { x: tree.x - state.position.x, y: 0, z: tree.z - state.position.z });
     dentBody(state, { at, side: 'front', dv: harmMps, increment, narrow: true });
     return { tree, deltaVMps, totalled: applyCollision(state, { deltaVMps: harmMps, side: 'front', increment }) };
   }
@@ -1016,7 +1016,7 @@ export class PhysicsWorld {
         // On its back or its side: the road presses the roof in.
         if (side === 'bottom' && local.y < 0 && deltaV > .5) dentBody(state, { at: { x: 0, y: 0, z: 0 }, side, dv: deltaV, increment: blowDamage(deltaV) });
         if (deltaV < 12 || now - (this.landedAt.get(actor.id) ?? -Infinity) < .2) continue;
-        this.landedAt.set(actor.id, now); this.tell(touch, deltaV, side, before, applyCollision(state, { deltaVMps: deltaV - 2.5, side })); continue;
+        this.landedAt.set(actor.id, now); this.tell(touch, deltaV, side, false, applyCollision(state, { deltaVMps: deltaV - 2.5, side })); continue;
       }
       if (!before || !change) continue;
       // What is no car (a prop, a falling tree) keeps no record of its speed before the step: it follows from what the blow gave it.
@@ -1039,7 +1039,9 @@ export class PhysicsWorld {
       if (at && (side !== 'bottom' || local.y < 0)) dentBody(state, { at, side, dv: axial, increment, narrow: !!(this.trees.trunkOf(other) || this.land.treeOf(other)) });
       if (actor.id === 'player' && side !== 'bottom' && slide > 3) this.scrape = { at: add(point ?? body.translation(), this.origin), slideMps: slide, pushMps2: axial / dt, side, elapsedS: now };
       const totalled = applyCollision(state, { deltaVMps: crash.sum, side, increment, along: at ? at.z / getVehicleDefinition(state.definitionId).lengthM : 0 });
-      if (crash.report(axial, now) || totalled) { this.untold.delete(crash); this.tell(touch, crash.sum, side, before, totalled); } else if (actor.id === 'player') this.untold.set(crash, [touch, crash.sum, side, before, null]);
+      // Who drove into whom shows in the speeds at the first touch, before the blow evens them out, and is told with the crash.
+      const atFault = !!this.untold.get(crash)?.[3] || side !== 'bottom' && droveIntoContact(before, target && this.preStepVelocity.get(target.body.handle), force);
+      if (crash.report(axial, now) || totalled) { this.untold.delete(crash); this.tell(touch, crash.sum, side, atFault, totalled); } else if (actor.id === 'player') this.untold.set(crash, [touch, crash.sum, side, atFault, null]);
     }
     for (const [crash, news] of this.untold) if (crash.last < this.state.elapsedS) { this.untold.delete(crash); if (crash.report(0, crash.last)) this.tell(...news); }
     for(const [key,hit] of this.wallHits){
@@ -1060,11 +1062,11 @@ export class PhysicsWorld {
     return this.skins.has(touched) ? 1.1 : this.trees.trunkOf(other) || this.land.treeOf(other) ? 1.05 : 1;
   }
   /** Tells the game of a crash of the player's car: its sound, its sparks and who was to blame. */
-  private tell({ actor, target, other, force }: Touch, deltaVMps: number, side: CollisionEvent['side'], before: Vec3 | undefined, totalled: TotalledCause | null): void {
+  private tell({ actor, target, other }: Touch, deltaVMps: number, side: CollisionEvent['side'], atFault: boolean, totalled: TotalledCause | null): void {
     if (actor.id !== 'player') return;
-    const incoming = target && this.preStepVelocity.get(target.body.handle), trunk = this.trees.trunkOf(other) ?? this.land.treeOf(other);
+    const trunk = this.trees.trunkOf(other) ?? this.land.treeOf(other);
     this.impactCount++; this.peakImpactDeltaVMps = Math.max(this.peakImpactDeltaVMps, deltaVMps);
-    this.lastImpact = { atFault: !!before && side !== 'bottom' && droveIntoContact(before, incoming, force), deltaVMps, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: target?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
+    this.lastImpact = { atFault, deltaVMps, side, elapsedS: actor.state.elapsedS, position: add(actor.body.translation(), this.origin), otherActorId: target?.id ?? this.sceneVehicles.get(other) ?? null, ...(totalled ? { totalled } : {}) };
     if (trunk) { this.treeImpactCount++; this.lastImpact.tree = { x: trunk.x, y: trunk.y, z: trunk.z, speciesIndex: trunk.speciesIndex }; }
   }
   private wallMaterial(surface: Collider, point: Vec3, n: Vec3): Surface | undefined {
