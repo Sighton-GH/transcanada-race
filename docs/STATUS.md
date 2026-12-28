@@ -55,7 +55,7 @@ Number of places, and the sizes of all of them added up (metres, square metres, 
 | Kind | Before | Now |
 |---|---|---|
 | coplanar area | 742, 501.4 | 916, 615.0 |
-| doubled | 346, 14,941.0 | 352, 9,893.0 |
+| doubled | 346, 14,941.0 | 354, 9,888.0 |
 | grade | 60, 11.2 | 36, 6.8 |
 | grade change per 5m | 426, 51.7 | 376, 43.8 |
 | ground seam under water | 20, 223.6 | 6, 17.8 |
@@ -65,11 +65,11 @@ Number of places, and the sizes of all of them added up (metres, square metres, 
 | launch 200 | 112, 314.2 | 76, 214.5 |
 | launch 50 | 2, 0.6 | 2, 0.6 |
 | lot slope | 75, 15.8 | 76, 14.5 |
-| narrow pavement | 500, 6.2 | 527, 8.0 |
+| narrow pavement | 500, 6.2 | 526, 8.0 |
 | onPavement | 5, 5.0 | 5, 5.0 |
-| openEdgeM | 239, 7,143.8 | 245, 9,600.3 |
+| openEdgeM | 239, 7,143.8 | 243, 9,592.6 |
 | overPavement | 26, 1,578.0 | 34, 1,662.0 |
-| overlapping pavement | 315, 37,332.0 | 255, 14,024.0 |
+| overlapping pavement | 315, 37,332.0 | 255, 14,022.0 |
 | pavement boundary mismatch | 373, 19.5 | 283, 13.6 |
 | uncovered | 0, 0.0 | 1, 3.0 |
 | uphill water | 0, 0.0 | 394, 1,367.2 |
