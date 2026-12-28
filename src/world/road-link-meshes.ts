@@ -1,4 +1,5 @@
 import {supportFor,needsBarrier} from './link-support';
+import type {BankRail} from './bank-rails';
 import {laneTexture} from './lane-paving';
 import {trials} from "../trials/pack-3";
 /**
@@ -84,11 +85,13 @@ export function linkGroundChains(plan: GroupPlan): GroundChain[] {
   return out.filter(c => c.rows.length > 1);
 }
 
+/** At most so many rows of rail on the banks of one road piece. */
+const MOST_RAILS=30;
 export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
   const { route, anchor } = input, [start, end] = input.interval;
   const plans = linkPlans(route, start, end);
   const road = new MeshBuilder(anchor), skirts = new MeshBuilder(anchor), structure = new MeshBuilder(anchor), paint: InterchangePaint[] = [];
-  const allowance={rails:30};
+  const rails:BankRail[]=[];
   const stats = { ramps: 0, crossroads: 0, rampRows: 0 };
   const settled = input.terrain?.positions instanceof Float32Array && input.groundCoordinates ? settle(route, input.interval, anchor, input.terrain.positions, input.terrain.indices, input.groundCoordinates) : null;
   const ground = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
@@ -98,7 +101,7 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
     const rows = link.rows, mine = (i: number) => { const s = (rows[i - 1]!.s + rows[i]!.s) / 2; return s >= start && s < end; };
     if (!rows.some((_, i) => i > 0 && mine(i))) continue;
     if (link.spec.kind === 'ramp') stats.ramps++; else stats.crossroads++;
-    pavement(route, link, mine, road, skirts, structure, groundAt,allowance);
+    pavement(route, link, mine, road, skirts, structure, groundAt,rails);
     if(trials.roads!=="now"&&link.spec.kind==="path")guardPath(route,link,mine,structure);
     bridge(route, plan, link, mine, structure, groundAt);
     paintLink(route,link, mine, anchor, paint);
@@ -107,7 +110,7 @@ export function buildLinkTile(input: InterchangeTileInput): InterchangeTile {
   highwayWalls(route, input.interval, structure);
   if (end >= route.length - 1) barrierBeyond(route, structure);
   paint.push(...finishLine(route, input.interval, anchor, PAINT_LIFT_M), ...ferryPaint(route, input.interval, anchor, PAINT_LIFT_M));
-  return { road: road.surface(), skirts: settled ? clearOf(route, settled, skirts.surface(), anchor, (start + end) / 2) : skirts.surface(), structure: structure.surface(), paint, stats };
+  return { road: road.surface(), skirts: settled ? clearOf(route, settled, skirts.surface(), anchor, (start + end) / 2) : skirts.surface(), structure: structure.surface(), paint, stats, rails };
 }
 
 /** Pavement of the ramps and crossroads near a tile, and the highway's beside them: points about every metre with their height. */
@@ -267,7 +270,7 @@ function clearOf(route: WorldRoute, paved: Paved, surface: { positions: Float32A
 
 type GroundAt = (x: number, z: number) => number | undefined;
 
-function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt,allowance:{rails:number}): void {
+function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolean, road: MeshBuilder, skirts: MeshBuilder, structure: MeshBuilder, groundAt: GroundAt,rails:BankRail[]): void {
   const rows = link.rows, along = grainAlong(link);
   let prev: { strips:number[]; left: number[] | null; right: number[] | null } | null = null;
   const banks = new Map<number[], P3[]>(), places = new Map(rows.map((row, i) => [row, i])), reaches: Partial<Record<1 | -1, Array<{ reach: number; foot: number } | null>>> = {};
@@ -347,12 +350,12 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
         const edge=side>0?r.right:r.left;
         return [[-.06,-.22],[.23,-.22],[.18,.82],[.02,.82]].map(([o,h])=>linkPoint(r,edge+o*side,h));
       };
-      for(let i=1;i<rows.length&&allowance.rails;i++){
+      for(let i=1;i<rows.length&&rails.length<MOST_RAILS;i++){
         if(!mine(i))continue;
         const a=rows[i-1],b=rows[i],u=bankOf(a,side),v=bankOf(b,side);
         if(!u||!v||!needsBarrier(a.y-u.foot,b.y-v.foot,shoulder(a),shoulder(b))||!clear(a)||!clear(b))continue;
-        beams.add('bank-rail'+side,section(a),section(b),{bottom:true});
-        allowance.rails--;
+        const edge=(r:LinkRow)=>linkPoint(r,side>0?r.right:r.left,0);
+        rails.push({from:edge(a),to:edge(b),out:[b.nx*side,b.nz*side],a:section(a),b:section(b)});
       }
     }
     const low = (row: LinkRow) => row.bridge || heldAt(row, side) || row.hideAll || row.right - row.left < .05 || (row.beside && (row.median ? side > 0 : side < 0)) || bankOf(row, side) ? undefined : roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below;
@@ -520,7 +523,7 @@ function bankProfile(edge: P3, out: readonly [number, number], bank: { reach: nu
  * Slabs, parapets and walls that run on from row to row: laid as one body. Rows in line with their
  * neighbours are left out and the faces between them are not built, since nobody can see those.
  */
-class Beams {
+export class Beams {
   private runs = new Map<string, { at: P3[][]; skip: { top?: boolean; bottom?: boolean } }>();
   constructor(private structure: MeshBuilder) {}
   /** From one cross-section to the next: corners low near side, low far side, high far side, high near side. */

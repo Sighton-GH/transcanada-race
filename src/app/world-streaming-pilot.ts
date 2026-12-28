@@ -26,6 +26,7 @@ import { corridorGradingSteps, corridorStrips, fitUv, reshapeCarriageway, routeU
 import { corridorGroundSteps, groundAcross, roadAcross, type CorridorGroundInput, type GroundNeighbour } from '../world/corridor-ground';
 import { buildInterchangeTile, edgeLineBreaks, interchangePlans, rampOpeningAt } from '../world/interchanges';
 import { buildLinkTile } from '../world/road-link-meshes';
+import { bankRails, type BankRail } from '../world/bank-rails';
 import { hasRoadLinks, linkEdgeBreaks, linkOpenings, linkPavementAt, linkPlans, lowerRoadBeside } from '../world/road-links';
 import { buildStructureTile, type OverpassApproach } from '../world/highway-structures';
 import { carveRiverbeds, clearSpans, waterCrossingsFor, waterSurfacesForTile } from '../world/water-crossings';
@@ -101,6 +102,8 @@ interface PilotSurfaceLease {
   accountedBytes: number;
   /** Terrain only: what the tiles beside this one need to meet its ground. */
   groundNeighbour?: GroundNeighbour;
+  /** Terrain only: rails that wait for the land (bank-rails.ts). */
+  bankRails?: readonly BankRail[];
 }
 interface PilotSurfaceAccounting {
   sharedMeshBytes: number;
@@ -472,6 +475,7 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
       highway.sample(x, z + .6, y - 4.5, y - .03) ?? highway.sample(x, z - .6, y - 4.5, y - .03);
     if (h && y > h.height + .003) bank[i + 1] = h.height - .085;
   }
+  if(pieces.rails?.length)terrain.bankRails=pieces.rails;
   const cut=junction(pieces.road,[road.mesh,shoulder.mesh]);
   const side={mesh:cut,uvs:cut.uvs as readonly number[]};
   stitchPlan([road,shoulder,side],pieces.structure,pieces.skirts);
@@ -554,6 +558,18 @@ function addAprons(sheets: readonly PilotSurfaceLease[], terrain: PilotSurfaceLe
   if (joined.positions.length > 90000) joined = compactSurface(joined);
   terrain.mesh = { ...terrain.mesh, positions: joined.positions, indices: joined.indices }; terrain.uvs = joined.uvs;
   terrain.accountedBytes = surfaceAccounting(joined.positions.length, joined.indices.length, joined.uvs.length).totalBytes;
+}
+
+/** The rails on the high banks of side roads, where nothing that the land shows begins behind them. */
+function layBankRails(route: WorldRoute, leases: PilotSurfaceLease[], use: LandUse | null, endM = Infinity): void {
+  const ground = leases.find(lease => lease.kind === 'terrain'), rails = ground?.bankRails?.filter(r => endM >= route.length || route.project(r.to[0], r.to[2]).chainage < endM);
+  if (!ground || !rails?.length) return;
+  delete ground.bankRails;
+  const made = bankRails(route, rails, ground.anchor, use); if (!made) return;
+  const surface = { ...made, uvs: [...made.uvs] }, lease = leases.find(l => l.kind === 'structure'), joined = lease ? joinSurfaces({ positions: lease.mesh.positions as Float32Array, indices: Uint32Array.from(lease.mesh.indices), uvs: lease.uvs, ...(lease.mesh.solid ? { solid: Uint32Array.from(lease.mesh.solid) } : {}) }, surface) : surface;
+  const accountedBytes = surfaceAccounting(joined.positions.length, joined.indices.length, joined.uvs.length).totalBytes;
+  if (lease) Object.assign(lease, { mesh: { ...lease.mesh, positions: joined.positions, indices: joined.indices, ...('solid' in joined && joined.solid ? { solid: joined.solid } : {}) }, uvs: joined.uvs, accountedBytes });
+  else leases.push({ tileId: ground.tileId, kind: 'structure', visualOnly: false, mesh: { positions: joined.positions, indices: joined.indices }, anchor: ground.anchor, uvs: joined.uvs, collision: null, visualDispose: null, accountedBytes });
 }
 
 /** Longest a road tile waits for the scenery that stands on it: the road matters more, and goes on without. */
@@ -1026,6 +1042,7 @@ export class WorldStreamingPilot {
             const bounds = ground && boundsAlong(ownRoute, [local.startChainage, local.endChainage], LAND_REACH_M), use = bounds ? await withoutWaiting(sectionLand.get(section)!.read(bounds.x0, bounds.z0, bounds.x1, bounds.z1), SCENERY_WAIT_MS) : null;
             assertActive(signal);
             assertActive(context.signal);
+            layBankRails(ownRoute, leases, use, section.endM - section.offsetM);
             if (ground && use) {
               // Clip inland sheets to the final bed below. Only the sea lacks mapped shores.
               if (use.cells.length) leases = leases.filter(lease => !lease.kind.startsWith('water-') || lease.kind === 'water-sea');
@@ -1087,6 +1104,7 @@ export class WorldStreamingPilot {
           } else {
             const osm = await roadside;
             assertActive(signal);
+            layBankRails(route, leases, null);
             assertActive(context.signal);
             const buildings = await placeTerrainBuildings(route, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             if (buildings.length && canYield) {

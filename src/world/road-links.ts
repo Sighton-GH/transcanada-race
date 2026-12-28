@@ -32,6 +32,7 @@ import type { WorldRoute } from './route';
 import { TUNNEL_CROWN_M, tunnelSpans } from './tunnel-lining';
 import { roadBeyond, runOn } from './road-beyond';
 import { ferryLot } from './ferry-terminal';
+import { servicePavement } from './service-pavement';
 import { flatM } from './flat';
 
 export type LinkCarriageway = 'with' | 'against';
@@ -1155,8 +1156,22 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     for(let i=links.length-1;i>=0;i--)if(removed.has(links[i].spec.id))links.splice(i,1);
   }
   for(const p of links)if(p.spec.kind==="road"||p.spec.kind==="ramp")
-    bridgeHollows(p.rows,byId.get(p.spec.id)!.path.map(q=>q.ground));
+    bridgeHollows(p.rows,byId.get(p.spec.id)!.path.map(q=>q.ground),row=>onHighwayBank(route,row)||crossesService(route,row));
   return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
+}
+
+/** The highway's own bank and what stands on it reach this far from its pavement, metres. */
+const HIGHWAY_BANK_M = 12;
+function onHighwayBank(route: WorldRoute, row: LinkRow): boolean {
+  const f = frameAt(route, row.s), right = highwaySide(route, row.s, 1).paved, left = highwaySide(route, row.s, -1).paved;
+  const at = [row.left, row.right].map(o => (row.x + row.nx * o - f.x) * f.nx + (row.z + row.nz * o - f.z) * f.nz);
+  return Math.min(...at) < right + HIGHWAY_BANK_M && Math.max(...at) > left - HIGHWAY_BANK_M;
+}
+/** Whether the service lane of a stop leaves the road here, or runs so near that the side of a deck would stand in it. */
+function crossesService(route: WorldRoute, row: LinkRow): boolean {
+  const ends = [row.left - 4, row.left, 0, row.right, row.right + 4].map(o => [row.x + row.nx * o, row.z + row.nz * o] as const), xs = ends.map(p => p[0]), zs = ends.map(p => p[1]);
+  const service = servicePavement(route, { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }, 1);
+  return !!service && ends.some(([x, z]) => service(x, z));
 }
 
 /** The mouth of a road that meets the highway is as wide as twenty metres: it rises and falls along the highway as that does, and is level across again some way out. */

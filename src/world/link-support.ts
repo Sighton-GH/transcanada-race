@@ -6,7 +6,8 @@ export function supportFor(drop:number,room:number){
  return room>=drop*1.35?'riprap':'wall';
 }
 /** A side road over a short deep hollow stands on a deck there, with land at both ends; not on a dam of earth. */
-export function bridgeHollows(rows:{bridge:boolean;u:number;beside:boolean;hideAll:boolean;y:number}[],ground:number[]){
+export function bridgeHollows<R extends {bridge:boolean;u:number;beside:boolean;hideAll:boolean;y:number}>(rows:R[],ground:number[],
+  /** Whether something else lies there: the bank of the highway is no hollow, and the side of a deck would stand in a lane that leaves the road. */ taken:(row:R)=>boolean=()=>false){
  let budget=12;
  for(let i=1;i<rows.length-1;){
    const eligible=(k:number)=>!rows[k].bridge&&!rows[k].beside&&!rows[k].hideAll&&
@@ -15,7 +16,7 @@ export function bridgeHollows(rows:{bridge:boolean;u:number;beside:boolean;hideA
    let j=i;
    while(j<rows.length-1&&eligible(j))j++;
    if(j-i>=2&&j-i<=budget&&rows[j].u-rows[i-1].u<=65&&
-      !rows[i-1].beside&&!rows[j].beside){
+      !rows[i-1].beside&&!rows[j].beside&&!rows.slice(i-1,j+1).some(taken)){
      for(let k=i;k<j;k++)rows[k].bridge=true;
      budget-=j-i;
    }

@@ -15,6 +15,7 @@
  * highway at a right angle, ramps are single-lane diamond ramps that meet the crossroad
  * in a plain T, and the crossroad slopes back down to highway level beyond the ramps.
  */
+import type { BankRail } from './bank-rails';
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
 import { westboundProfile, westRise } from './westbound';
@@ -321,6 +322,8 @@ export interface InterchangeTile {
   structure: TileSurface;
   /** Ramp, gore, lane-drop and crossroad paint, to drape on the tile's pavement. */
   paint: InterchangePaint[];
+  /** Rails that high banks call for. They stand only once the land is known: nothing may begin behind them (bank-rails.ts). */
+  rails?: BankRail[];
   stats: { ramps: number; crossroads: number; rampRows: number };
 }
 
