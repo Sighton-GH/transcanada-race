@@ -1,4 +1,3 @@
-import {compressPart,visitParts} from './tile-workshop-codec';
 import {pack7} from '../trials/pack-7';
 import {trials as pack3} from '../trials/pack-3';
 import {setGroundTier} from '../world/ground-tier';
@@ -149,25 +148,10 @@ export class TileWorkshopHost {
     const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
     timer.mark('paint');
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins. Each part goes on its own (tile-parcels.ts).
-    let bytes=0,last=performance.now();
     for (const [index, original] of capture.surfaces.entries()) {
       const surface = structuredClone(original);
-      if(pack7.parcels!=="now")timer.mark("clone/"+surface.kind);
       if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface);
-      if(pack7.parcels!=="now")timer.mark("geometry/"+surface.kind);
-      if(surface.mesh.prepared&&(pack7.parcels!=="now"&&pack7.parcels!=="b"))visitParts(surface.mesh.prepared,compressPart);
-      if(pack7.parcels!=="now")timer.mark("pack/"+surface.kind);
-      for (const [parcel, buffers] of parcels(surface, index)){
-        if(pack7.parcels==='d'){
-          for(const b of buffers)bytes+=b.byteLength;
-          if(bytes>=524288||performance.now()-last>=8){
-            await new Promise<void>(resolve=>setTimeout(resolve,0));
-            if(signal.aborted)throw new DOMException('Tile handoff cancelled','AbortError');
-            last=performance.now();bytes=0;
-          }
-        }
-        this.post({type:'part',id,parcel},[...buffers]);
-      }
+      for (const [parcel, buffers] of parcels(surface, index)) this.post({ type: 'part', id, parcel }, [...buffers]);
       timer.mark(`buffers/${surface.kind}`);
     }
     return { timings: timer.times, surfaces: [], trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };
