@@ -182,9 +182,11 @@ type Stamp=(blow:Blow|null)=>void;
 const live=new Map<LandThingPart,Readonly<Vec3>>();
 const painters=new WeakMap<LandThingPart,Stamp>();
 const hits:Scar[]=[];
-export function clearWalls(){openings.length=0;hits.length=0;live.clear()}
+import {rubble,scatter} from './scene-rubble';
+export function clearWalls(){rubble.length=0;openings.length=0;hits.length=0;live.clear()}
 /** Every wall is whole again: a new drive, or one taken up from a save. */
 export function mendWalls(){
+ rubble.length=0;
  if(!hits.length&&!openings.length)return;
  openings.length=0;hits.length=0;
  for(const receive of receivers.keys())receive(null);
@@ -234,6 +236,7 @@ export function strikeWall(p:Vec3,n:Vec3,dv:number,material?:Surface):Opening|un
  if(dv<1.5||Math.abs(n.y)>.45)return;
  const h:Scar={...p,nx:n.x,nz:n.z,dv,material};
  hits.push(h);
+ if(dv>4)scatter(p,n,material??"concrete",dv);
  let open=material&&breach(h,material);
  for(const [part,a] of live)if(Math.abs(a.x-p.x)<2500&&Math.abs(a.z-p.z)<2500)open=stamp(part,a,h)??open;
  return open;

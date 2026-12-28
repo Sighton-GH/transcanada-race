@@ -1,3 +1,4 @@
+import {rubble,sweep} from '../world/scene-rubble';
 import {memory} from '../trials/pack-5';
 import {bounded,compact,validSurroundings,type Surroundings} from '../race/surroundings';
 import {wallHistory} from '../world/roadside-damage';
@@ -755,6 +756,10 @@ export class PhysicsWorld {
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     this.trees.updateAgentPosts(this.agents.values());
     if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
+    if(rubble.length){
+      const v=this.state,drag=sweep(v.position,v.heading,v.speedMps,dt,environment.windForwardMps??0);
+      if(drag)this.body.applyImpulse(scale(this.body.linvel(),-this.body.mass()*drag*dt/Math.max(1,Math.abs(v.speedMps))),true);
+    }
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt, undefined, inTunnel);
     for (const actor of this.agents.values()) if (!actor.coasting) {
       // Rapier holds the previous applied force until reset. Never skip a contact tick.
