@@ -32,6 +32,27 @@ export function pavement(mesh:IndexedSurface,issue:Fault){
  for(const [k,n] of edges)if(n>2){extra++;at=Math.floor(k/stride);}
  if(extra){const i=ids.indexOf(at);issue(p[i*3],p[i*3+2],'overlapping pavement',extra,'more than two faces on one edge');}
 }
+/** The sheet of water as far as it is drawn: past the shore (codes over 64, a distance outside it) the picture leaves it out. */
+export function drawnWater(sheet:IndexedSurface&{shore:ArrayLike<number>}):IndexedSurface{
+ const p=Array.from(sheet.positions),f=sheet.indices,cuts=new Map<number,number>(),out:number[]=[],n=sheet.shore.length;
+ const depth=(i:number)=>sheet.shore[i]!>64?64-sheet.shore[i]!:sheet.shore[i]!;
+ const cut=(a:number,b:number)=>{
+   const key=Math.min(a,b)*n+Math.max(a,b),known=cuts.get(key);if(known!==undefined)return known;
+   const t=depth(a)/(depth(a)-depth(b)),id=p.length/3;
+   for(let k=0;k<3;k++)p.push(p[3*a+k]!+t*(p[3*b+k]!-p[3*a+k]!));
+   cuts.set(key,id);return id;
+ };
+ for(let i=0;i<f.length;i+=3){
+   const ring:number[]=[];
+   for(let j=0;j<3;j++){
+     const a=f[i+j]!,b=f[i+(j+1)%3]!,x=depth(a),y=depth(b);
+     if(x>=0)ring.push(a);
+     if(x>0&&y<0||x<0&&y>0)ring.push(cut(a,b));
+   }
+   for(let j=2;j<ring.length;j++)out.push(ring[0]!,ring[j-1]!,ring[j]!);
+ }
+ return {positions:Float32Array.from(p),indices:Uint32Array.from(out)};
+}
 /** How deep the bed of a creek or a small river is cut, at most. */
 const BED_M=3;
 /** A sheet of water whose edge stands in the air: no ground reaches it on its outer side. */
@@ -85,7 +106,7 @@ export function inspectSurfaces(tile:DrawnTile,others:DrawnTile[],fault:Fault){
    }
  }
  if(!g.inland)return;
- const hang=hangingWater(g,g.inland),w=g.inland.positions;
+ const sheet=drawnWater(g.inland),hang=hangingWater(g,sheet),w=sheet.positions;
  if(hang.count)local(w[hang.at],w[hang.at+2],'hanging water',hang.worst,hang.count+' edges with no bank');
  for(const other of others){
    const neighbour=other.ground?.inland;

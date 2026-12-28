@@ -29,6 +29,8 @@ const NARROW_M=10;
 const GORGE_M=220;
 /** A brook further above its ground than this belongs to another valley. */
 const HANGING_M=1.5;
+/** Steeper than this a river is a cascade: it falls with its ground, like a brook. Its level is known only every few hundred metres. */
+const CASCADE=.04;
 /** And no brook is dug in deeper than this: down a slope it falls with its ground. */
 const DUG_M=3;
 const WIDE_M=40;
@@ -120,7 +122,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     .map(c=>waterPlane(c,route,route.frame));
   const mainCourse=(x:number,z:number,ground:number)=>{
     const reach=map.river(x,z)?course(x,z,undefined,true):undefined;
-    return reach&&reach.height<ground+25&&reach.height>ground-GORGE_M?reach:undefined;
+    return reach&&reach.grade<=CASCADE&&reach.height<ground+25&&reach.height>ground-GORGE_M?reach:undefined;
   };
   for(let i=0;i<p.length;i+=3){
     const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
@@ -147,7 +149,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // A course whose own heights went wrong (a valley side measured instead of the river) says nothing about the level here.
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
-    const wide=!!main||(reach?.width??0)>=WIDE_M,over=(height??original)-original;
+    const wide=!!main||(reach?.width??0)>=WIDE_M&&reach!.grade<=CASCADE,over=(height??original)-original;
     const astray=wide&&(over>25||over< -(main?GORGE_M:18));
     if(astray)height=undefined;
     let gorge=false;
@@ -188,7 +190,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     for(const meeting of [meets.before,meets.after])if(meeting)height=meeting.level(x,z,height,original,map.river(x,z));
     if(!span&&!gorge){
       height??=original;
-      if(!wide)height=Math.max(original-DUG_M,Math.min(original+HANGING_M,height));
+      if(!wide||astray)height=Math.max(original-DUG_M,Math.min(original+HANGING_M,height));
     }
     if(height===undefined||!Number.isFinite(height)||!protect&&(height-original>5||height-original< -18))continue;
     let level=y+height-original;

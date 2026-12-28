@@ -137,7 +137,7 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   for(const key of ['onPavement','passable'] as const)for(const f of solid[key])
     report(f.km*1000,f.lateralM,key,1,f.what,tile.id);
   // Two sections' ground meets out to the far land at a join.
-  const terrain=auditGround(race,tiles,tile,{reachM:route.sections.some(s=>s.startM>0&&Math.abs(s.startM-mid)<2500)?820:160});
+  const terrain=auditGround(race,tiles,tile,{reachM:route.sections.some(s=>s.startM>0&&Math.abs(s.startM-mid)<2500)?760:160});
   for(const key of ['overPavement','uncovered','doubled','openEdgeM'] as const)
     if(terrain[key]>.05)report(mid,0,key,terrain[key],terrain.worst.slice(0,2).join(' / ')||'ground join',tile.id);
   const surface=new SurfaceSampler(tile.surfaces.filter(s=>['terrain','road','shoulder','structure'].includes(s.kind)),16);

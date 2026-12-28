@@ -32,9 +32,26 @@ function spread(lifted:ReadonlyMap<Corner,number>,refs:Corner[],faces:ArrayLike<
   }
   for(const [c,{far,by}] of reach)if(!lifted.has(c)){const t=1-far/SPREAD_M;c.y+=by*t*t*(3-2*t);}
 }
+/** Earth that hung on a corner of the pavement still does after that has come up or down. */
+function moveAlong(p:Float32Array,before:ReadonlyMap<Corner,number>){
+  const cells=new Map<number,[Corner,number][]>();
+  for(const [c,y] of before)if(Math.abs(c.y-y)>.002){
+    const key=bucket(Math.floor(c.x),Math.floor(c.z)),list=cells.get(key);
+    if(list)list.push([c,y]);else cells.set(key,[[c,y]]);
+  }
+  if(cells.size)for(let i=0;i<p.length;i+=3){
+    let near=.12,by=0;
+    for(let u=Math.floor(p[i]!-near);u<=Math.floor(p[i]!+near);u++)for(let v=Math.floor(p[i+2]!-near);v<=Math.floor(p[i+2]!+near);v++)
+      for(const [c,y] of cells.get(bucket(u,v))??[]){
+        const d=Math.hypot(c.x-p[i]!,c.z-p[i+2]!);
+        if(d<near&&Math.abs(p[i+1]!-y)<.33){near=d;by=c.y-y;}
+      }
+    p[i+1]!+=by;
+  }
+}
 /** Collect one plan for all materials. Split a host edge wherever a side
  * lane ends on it, retaining separate UVs at each material boundary. */
-export function stitchPlan(parts:Lease[],structure?:TileSurface){
+export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges and banks of the last part: where its edge moves they go along. */ earth?:{positions:Float32Array}){
   if(!parts.at(-1)?.mesh.indices.length)return;
   const grid=new Map<number,Corner[]>(),corners:Corner[]=[],references:Corner[][]=[];
   for(const part of parts){
@@ -91,6 +108,7 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface){
         }
       }
   }
+  const before=earth?new Map([...new Set(references.at(-1)!)].map(c=>[c,c.y])):undefined;
   // An edge that itself still has to move waits its turn.
   const lifted=new Map<Corner,number>();
   for(let pass=0;pass<6&&targets.size;pass++)for(const [c,{a,b,t}] of targets){
@@ -113,6 +131,7 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface){
       pinned.add(c);break;
     }
   }
+  if(earth&&before)moveAlong(earth.positions,before);
   grid.clear();
   for(const c of corners){
     const key=bucket(Math.floor(c.x/4),Math.floor(c.z/4)),list=grid.get(key);

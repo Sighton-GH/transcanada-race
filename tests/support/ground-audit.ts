@@ -84,6 +84,8 @@ export function auditGround(race: RaceWorld, tiles: readonly DrawnTile[], tile: 
     for (let d = -reach + .3; d < reach; d += Math.abs(d) < 50 ? 2 : 12) {
       if (Math.abs(d) > 130 && !wide) continue;
       const x = p.x + rx * d, z = p.z + rz * d;
+      // Far out on the inside of a bend a place belongs to another stretch of road, whose tile may not be here.
+      if (Math.abs(d) > 160) { const at = route.project(x, z, s, 4000).chainage; if (at < lo || at > last) continue; }
       result.probes++;
       // Keep the terrain hits for the layer check. Other surfaces matter
       // for coverage only when this point has no terrain.

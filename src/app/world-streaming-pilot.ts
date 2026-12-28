@@ -474,7 +474,7 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
   }
   const cut=junction(pieces.road,[road.mesh,shoulder.mesh]);
   const side={mesh:cut,uvs:cut.uvs as readonly number[]};
-  stitchPlan([road,shoulder,side],pieces.structure);
+  stitchPlan([road,shoulder,side],pieces.structure,pieces.skirts);
   append(road,side.mesh,side.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
@@ -510,7 +510,7 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
   };
   const cut=junction(pieces.road,[road.mesh,shoulder.mesh]);
   const deck={mesh:cut,uvs:cut.uvs as readonly number[]};
-  stitchPlan([road,shoulder,deck]);
+  stitchPlan([road,shoulder,deck],undefined,pieces.ground);
   append(road,deck.mesh,deck.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), groundUvs: number[] = [];
   for (let i = 0; i < pieces.ground.positions.length; i += 3) groundUvs.push(...uvAt(pieces.ground.positions[i]!, pieces.ground.positions[i + 2]!));
