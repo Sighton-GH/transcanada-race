@@ -1,3 +1,5 @@
+import {warningDistance} from './police-tactics';
+import {orders} from '../trials/pack-5';
 import {tow as recoveryMode} from '../trials/pack-5';
 import {recoveryOffset} from './incident';
 import {pullsOver,PULL_OVER,sceneOver,validWork,recoveryStep,SALVAGE_SECONDS,validRecovery,clearance,approachStation,arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
@@ -336,7 +338,7 @@ export class WorldActorManager {
     // A patrol behind a player who is already faster than it would never be met.
     const signs=aheadFirst?(!called&&speed>25?[1,1,1,1]:[1,-1,1,-1]):[-1,1,-1,1];
     // First where the road is loaded: a car without a road under it cannot come into view.
-    const offsets=signs.map((sign,index)=>sign*(called?this.options.visibleRadiusM+130+index*60:this.options.spawnRadiusM+index*85));
+    const offsets=signs.map((sign,index)=>sign*(called?(orders!=='now'&&sign>0?Math.max(this.options.visibleRadiusM+80,speed*9):this.options.visibleRadiusM+130)+index*60:this.options.spawnRadiusM+index*85));
     if(called&&context.hasPromotionCoverage)offsets.push(...signs.map((sign,index)=>sign*(this.options.spawnRadiusM+index*85)));
     const posts=state.ground.filter(actor=>actor.post);
     for(const [index,offset] of offsets.entries()){
@@ -367,8 +369,10 @@ export class WorldActorManager {
     const difficulty=campaign.pursuit.difficulty,tuning=TACTICS[difficulty],end=Math.min(this.route.length,context.routeMetadata.availableLengthM)-200;
     const block=state.elapsedS>=(state.nextBlockadeS??0),spikes=!strip&&!block&&state.elapsedS>=(state.nextStripS??0)&&(difficulty!=='relaxed'||level>=5);
     if(!block&&!spikes||state.ground.length>MAX_GROUND-4)return;
-    const from=player.progressM+Math.max(BLOCKADE.leadM,player.speedMps*BLOCKADE.leadS);
+    const from=player.progressM+Math.max(BLOCKADE.leadM,player.speedMps*BLOCKADE.leadS,
+      orders==='now'?0:warningDistance(player.speedMps,context.environment?.grip??1));
     for(let m=from;m<from+BLOCKADE.searchM&&m<end;m+=BLOCKADE.stepM){
+      if(orders!=='now'&&campaign.rivals.some(r=>Math.abs(m-r.progressM)<warningDistance(r.speedMps,context.environment?.grip??1)))continue;
       if(!this.openStretch(m,context)||state.ground.some(actor=>actor.kind==='police'&&Math.abs(actor.progressM-m)<(actor.post?500:150))||strip&&Math.abs(strip.station-m)<500)continue;
       if(block?this.placeBlockade(state,context,m,level):this.layStrip(state,context,m)){
         if(block){state.nextBlockadeS=state.elapsedS+tuning.blockadeEveryS;state.nextStripS=Math.max(state.nextStripS??0,state.elapsedS+tuning.blockadeEveryS*.4);}
