@@ -286,14 +286,14 @@ export function routeFollowingControl(state: VehicleState, route: WorldRoute, pl
     nearestGap = Math.min(nearestGap, gap);
     const leadSpeed = other.speedMps * other.direction * direction;
     const headway = plan.headwayS ?? 1.5;
-    // Behind something that stands half in its lane a driver leaves room to turn out.
-    const aside = !path && Math.abs(leadSpeed) < .5 && Math.abs(other.laneOffsetM - lateral) > 1 ? def.lengthM * .7 : 0;
+    // Behind something that stands half in its lane, or a crew at work, a driver leaves room to turn out.
+    const aside = !path && Math.abs(leadSpeed) < .5 && (Math.abs(other.laneOffsetM - lateral) > 1 || other.id.startsWith('aid-')) ? def.lengthM * .7 : 0;
     const desiredGap = 3 + aside + speed * headway;
     // Pulled up close behind something that stands beside its way: it creeps on, turning out, as a driver does who has to get round it.
-    const creep = !path && speed < 1.6 && Math.abs(leadSpeed) < .5 && gap > 1 && gap < desiredGap + 2 && Math.abs(other.laneOffsetM - lane) > clearM
-      ? Math.min(1.4, (gap - 1) * .8) : 0;
+    const creep = !path && speed < 1.6 && Math.abs(leadSpeed) < .5 && gap > .6 && gap < desiredGap + 2 && Math.abs(other.laneOffsetM - lane) > clearM
+      ? Math.min(1.4, (gap - .5) * .8) : 0;
     target = Math.min(target, Math.max(0, creep, leadSpeed + (gap - desiredGap) * .4));
-    if (plan.closingBrakeMps2 !== undefined) target = Math.min(target, Math.max(0, leadSpeed) + Math.sqrt(2 * Math.max(0, plan.closingBrakeMps2) * Math.max(0, gap - (creep > 0 ? 1 : 4))));
+    if (plan.closingBrakeMps2 !== undefined) target = Math.min(target, Math.max(0, leadSpeed) + Math.sqrt(2 * Math.max(0, plan.closingBrakeMps2) * Math.max(0, gap - (creep > 0 ? .5 : 4))));
   }
   if (Math.abs(angle((here.heading + (direction < 0 ? Math.PI : 0)) - state.heading)) > 1.25) target = Math.min(target, 3);
   if (state.destroyed) target = 0;
@@ -866,7 +866,7 @@ export class PhysicalAgentCoordinator {
         cornerGripFraction: style ? .74 : binding.other?.cornerGripFraction, cornerLimitG: style?.slowCornerG ?? binding.other?.cornerLimitG, brakeGripFraction: style?.brakeG ?? binding.other?.brakeGripFraction, previewMaxM: style ? shape ? 60 : 700 : binding.other?.previewMaxM, lookaheadMaxM: style ? 80 : undefined, obstacles,selfId:binding.id,skipClosures:!!leave });
       const service = rival?.status === 'servicing' ? { partnerPresent: true, resource: def.propulsion === 'electric' ? 'electric' as const : 'fuel' as const, relativeSpeedMps: 0, distanceM: 0, atStation: true } : undefined;
       if (rival && target > 0) control.input.nitro = rivalNitro(rival, control.targetSpeedMps, control.input.throttle ?? 0) && control.curvaturePerM * state.speedMps * state.speedMps < NITRO_BEND_G * GRAVITY;
-      this.physics.setAgentInput(binding.id, binding.other?.turn ? turnInput(binding.other.turn,state.speedMps) : binding.other?.backToM !== undefined ? backUpInput(this.route, state, binding.progressM, binding.laneOffsetM, binding.other.backToM) : control.input, { ...context.environment, service });
+      this.physics.setAgentInput(binding.id, binding.other?.turn ? turnInput(binding.other.turn,state.speedMps) : binding.other?.backToM !== undefined ? backUpInput(this.route, state, binding.progressM, binding.laneOffsetM, binding.other.backToM, binding.other.kind === 'civilian') : control.input, { ...context.environment, service });
     }
     this.pendingStepAt = this.physics.state.elapsedS;
   }
@@ -978,9 +978,11 @@ export function footprint(route: WorldRoute, vehicle: VehicleState, progressM: n
   return { lengthM: def.lengthM * along + def.widthM * across, widthM: def.widthM * along + def.lengthM * across };
 }
 /** Reverse gear, back along the lane at a walking to jogging pace, stopping at `toM`. The steering turns the tail, so it works the other way round. */
-export function backUpInput(route: WorldRoute, state: VehicleState, progressM: number, laneOffsetM: number, toM: number): VehicleInput {
+export function backUpInput(route: WorldRoute, state: VehicleState, progressM: number, laneOffsetM: number, toM: number, turning = false): VehicleInput {
   const road = route.sample(progressM), lateral = (state.position.x - road.x) * Math.cos(road.heading) - (state.position.z - road.z) * Math.sin(road.heading);
   const back = -state.speedMps, left = progressM - toM, wanted = Math.min(8.5, Math.sqrt(2 * 1.2 * Math.max(0, left)));
-  const steer = clamp(2.2 * (angle(state.heading - road.heading) - clamp((lateral - laneOffsetM) * .09, -.14, .14)), -1, 1);
+  // `turning`: a driver who has to get out past something in front swings the nose round on the way back.
+  const off = angle(state.heading - road.heading), aim = lateral > laneOffsetM ? -.42 : .42;
+  const steer = turning && Math.abs(lateral - laneOffsetM) > .7 ? clamp((off - aim) * 6, -1, 1) : clamp(2.2 * (off - clamp((lateral - laneOffsetM) * .09, -.14, .14)), -1, 1);
   return back > wanted + .4 || left < .3 || state.speedMps > .3 ? { throttle: 0, brake: .7, steer, reverse: true } : { throttle: clamp((wanted - back) * .6, 0, .8), brake: 0, steer, reverse: true };
 }

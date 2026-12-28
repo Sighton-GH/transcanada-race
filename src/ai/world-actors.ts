@@ -258,6 +258,11 @@ export class WorldActorManager {
     return edge!==undefined&&gapM<260&&this.coordinator.obstacles.some(o=>{const ahead=(o.progressM-actor.progressM)*actor.direction,room=(length+o.lengthM)/2;
       return o.id!==actor.id&&o.speedMps<1.5&&ahead>-room-1&&ahead<gapM-(actor.crew?.slot===1||actor.crew?.slot===3?room+6:30)&&Math.abs(o.laneOffsetM-edge)<2.6;});
   }
+  /** The lane a crew drives in: its own, and for the last stretch the one beside the shoulder it will stop on. */
+  private crewLane(actor:WorldGroundActor,metadata:RouteMetadata,gapM:number):TrafficLane|undefined{
+    const lanes=this.lanes(metadata),own=lanes.find(l=>l.id===actor.lane);if(!own||gapM>300)return own;
+    return lanes.filter(l=>l.direction===own.direction&&l.carriageway===own.carriageway).reduce((a,b)=>b.id<a.id?b:a,own);
+  }
   /** Whether traffic stands in the lane ahead of a crew while the shoulder beside it is free: then it goes along there. */
   private jamAhead(actor:WorldGroundActor):boolean{
     const edge=actor.laneLimitsM?.[actor.direction===1?1:0];if(edge===undefined)return false;
@@ -271,9 +276,10 @@ export class WorldActorManager {
     return stands;
   }
   /** Whether a tow truck can go past a wreck that stands clear of its lane and stop in front of it: nothing is parked there. */
-  private roomAhead(actor:WorldGroundActor,job:WorldGroundActor):boolean{
+  private roomAhead(actor:WorldGroundActor,job:WorldGroundActor,metadata:RouteMetadata):boolean{
     const wreck=this.coordinator.obstacles.find(o=>o.id===job.id),edge=actor.laneLimitsM?.[actor.direction===1?1:0];
     if(!wreck||edge===undefined||getVehicleDefinition(job.vehicle.definitionId).lengthM>TOW.longestM||Math.abs(wreck.laneOffsetM-edge)>2.6)return false;
+    const lane=this.crewLane(actor,metadata,0);if(lane&&Math.abs(wreck.laneOffsetM-this.laneOffset(lane,metadata,job.progressM))<(wreck.widthM+getVehicleDefinition(actor.vehicle.definitionId).widthM)/2+.3)return false;
     return !this.coordinator.obstacles.some(o=>{const ahead=(o.progressM-job.progressM)*actor.direction;return o.id!==actor.id&&o.id!==job.id&&o.speedMps<2&&ahead>0&&ahead<TOW.aheadM+16&&Math.abs(o.laneOffsetM-edge)<2.6;});
   }
   /** From the shoulder back into its lane, once nobody is coming; whoever stands behind lets it in. True while it is still on the way over. */
@@ -637,7 +643,7 @@ export class WorldActorManager {
           continue;
         }
         const tow=slot===3;
-        const front=tow&&!actor.crew.hooked&&this.roomAhead(actor,job);
+        const front=tow&&!actor.crew.hooked&&this.roomAhead(actor,job,context.routeMetadata);
         const stand=(job.progressM-actor.progressM)*actor.direction+(front?TOW.aheadM:tow?-10:slot===1?-20:slot===2?-33:-46);
         // Not over on the shoulder yet: a little farther on, so that nobody stops with half the vehicle in the lane.
         const edgeM=actor.laneLimitsM?.[actor.direction===1?1:0],gap=tow&&!front||edgeM===undefined||stand>(front?12:60)?stand:front?stand+Math.min(9,Math.max(0,Math.abs(actor.laneOffsetM-edgeM)-.2)*9):stand+Math.min(slot===1?6:20,Math.max(0,Math.abs(actor.laneOffsetM-edgeM)-.4)*7);
@@ -646,6 +652,9 @@ export class WorldActorManager {
           actor.crew.hooked=false;
           actor.emergencyLights=true;
           actor.targetSpeedMps=responseSpeed(gap-5);
+          // Behind the wreck, in its lane: the open one is for the traffic.
+          const lane=this.crewLane(actor,context.routeMetadata,gap);
+          if(lane)actor.laneOffsetM=easeLateral(actor.laneOffsetM,this.laneOffset(lane,context.routeMetadata,actor.progressM),Math.abs(actor.vehicle.speedMps),VEHICLE_FIXED_DT);
           continue;
         }
         if(tow&&!busy&&age>22&&!job.incident.recovery?.work){
@@ -672,12 +681,12 @@ export class WorldActorManager {
           // Past the wreck in the lane beside it, then over to the shoulder in front of it, where the bed is drawn up to it.
           const past=gap<TOW.aheadM-TOW.clearM;
           if(gap<110)actor.targetSpeedMps=Math.min(actor.targetSpeedMps,past?5:9);
-          const own=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane),lane=own&&this.lanes(context.routeMetadata).filter(l=>l.direction===own.direction&&l.carriageway===own.carriageway).sort((a,b)=>a.id-b.id)[0],goal=past?actor.laneLimitsM?.[actor.direction===1?1:0]:lane&&this.laneOffset(lane,context.routeMetadata,actor.progressM);
+          const lane=this.crewLane(actor,context.routeMetadata,gap),goal=past?actor.laneLimitsM?.[actor.direction===1?1:0]:lane&&this.laneOffset(lane,context.routeMetadata,actor.progressM);
           if(goal!==undefined){const step=clamp(Math.abs(actor.vehicle.speedMps)*.35,.6,2.4)*VEHICLE_FIXED_DT;actor.laneOffsetM+=clamp(goal-actor.laneOffsetM,-step,step);}
         }else if(this.parkedBefore(actor,gap)){
           // Whoever stands on the shoulder short of the scene is passed in the lane, slowly.
           actor.targetSpeedMps=Math.min(actor.targetSpeedMps,gap<140?10:Infinity);
-          const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane);
+          const lane=this.crewLane(actor,context.routeMetadata,gap);
           if(lane)actor.laneOffsetM=easeLateral(actor.laneOffsetM,this.laneOffset(lane,context.routeMetadata,actor.progressM),Math.abs(actor.vehicle.speedMps),VEHICLE_FIXED_DT);
         }else if(gap<90||this.jamAhead(actor)){
           const road=trafficRoad(this.route,actor.progressM,actor.direction);
@@ -686,7 +695,7 @@ export class WorldActorManager {
           actor.laneOffsetM+=clamp(edge-actor.laneOffsetM,-step,step);
         }else{
           // On its way it keeps to the lane: the shoulder is where the others pull over for it.
-          const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane);
+          const lane=this.crewLane(actor,context.routeMetadata,gap);
           if(lane)actor.laneOffsetM=easeLateral(actor.laneOffsetM,this.laneOffset(lane,context.routeMetadata,actor.progressM),Math.abs(actor.vehicle.speedMps),VEHICLE_FIXED_DT);
         }
         continue;
@@ -868,6 +877,7 @@ export class WorldActorManager {
       }
       if(actor.kind==='civilian'&&actor.status==='cruising'){
         queueLook(actor,state.ground,this.route,campaign.weather,state.elapsedS);
+        if(divided&&actor.direction>0)this.backOut(actor,state.elapsedS);
         if((actor.profile?.care??0)>.32)for(const o of this.coordinator.obstacles){
           const gap=(o.progressM-actor.progressM)*actor.direction;
           if(o.direction!==actor.direction||gap<6||gap>38)continue;
@@ -1152,6 +1162,25 @@ export class WorldActorManager {
       if(!there||there.gapM>155-70*(actor.profile?.keepRight??.5)||there.speedMps>=wanted-1)return change(right,'right',8);
     }
     return lane;
+  }
+  private readonly wedged=new WeakMap<WorldGroundActor,{sinceS:number;backS?:number}>();
+  /** A driver on the way round something that stands there, who came up too close to get past, goes back a few metres where there is room and tries again. */
+  private backOut(actor:WorldGroundActor,elapsedS:number):void{
+    if(!this.coordinator.states.has(actor.id)){delete actor.backToM;return;}
+    const {lengthM,widthM}=getVehicleDefinition(actor.vehicle.definitionId),side=standsAt(actor,this.route);let behindM=99,ahead=false;
+    if(Math.abs(actor.vehicle.speedMps)<2.5&&(actor.backToM!==undefined||Math.abs(side-actor.laneOffsetM)>.7))for(const o of this.coordinator.obstacles){
+      if(o.id===actor.id||Math.abs(o.laneOffsetM-side)>(o.widthM+widthM)/2+.3)continue;
+      const gap=Math.abs(o.progressM-actor.progressM)-(o.lengthM+lengthM)/2;
+      if(o.progressM<actor.progressM)behindM=Math.min(behindM,gap);else if(gap<1.8&&Math.abs(o.speedMps)<.5)ahead=true;
+    }
+    const was=this.wedged.get(actor);
+    if(actor.backToM!==undefined){
+      if(!was||behindM<.8||actor.progressM<actor.backToM+.4||elapsedS-(was.backS??0)>9){delete actor.backToM;this.wedged.delete(actor);}
+      return;
+    }
+    if(!ahead||Math.abs(actor.vehicle.speedMps)>.3){this.wedged.delete(actor);return;}
+    if(!was)this.wedged.set(actor,{sinceS:elapsedS});
+    else if(elapsedS-was.sinceS>2.5&&behindM>2.4){was.backS=elapsedS;actor.backToM=actor.progressM-Math.min(5,behindM-1);}
   }
   /** The lane of this carriageway nearest to where the driver is now: after a closure it carries on in the lane that was open. */
   private laneAtOffset(actor:WorldGroundActor,lane:TrafficLane,metadata:RouteMetadata):TrafficLane{
