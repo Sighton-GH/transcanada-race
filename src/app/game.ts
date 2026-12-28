@@ -1,3 +1,5 @@
+import {obey} from '../ai/pull-over';
+import {disposition} from '../ai/police-tactics';
 import {roadAudio} from '../audio/surroundings';
 import {parkDamage} from "../vehicles/garage-damage";
 import {trials} from '../trials/pack-1'
@@ -551,7 +553,10 @@ export class TransCanadaGame {
   else if(this.autopilotOn){
    // Watch mode: the autopilot's pedals and steering go through the same physics step as the keys'.
    const drive=this.autopilot.step(this.vehicle,this.route,{verge:(m,x,w)=>clearVerge(this.physics,this.route,this.terrain.waterLevelLocal,m,x,w),progressM:this.campaign.progressM,endM:Math.min(this.routeMetadata.lengthM,this.routeMetadata.availableLengthM,this.route.length),elapsedS:this.campaign.elapsedS,grip,obstacles:this.physicalAgents.obstacles,divided:isDividedLaneGraph(this.routeMetadata.trafficLanes),stations:this.fuelStop.stations,supportTruck:true,police:this.worldActors.policeView(this.campaign),autodriveHelp:this.autodriveHelp,...(this.settings.autopilotKmh?{maxMps:this.settings.autopilotKmh/3.6}:{}),money:serviceMoney(this.vehicle,campaignWallet(this.campaign)),...(this.laneClosures?{laneClosures:this.laneClosures}:{})},dt);
-   input=drive.input;this.autopilotLast=drive;if(drive.recover)this.resetRequested=true;
+   input=drive.input;
+   if(this.campaign.pursuit.heat>=25 && this.campaign.pursuit.activeUnits)
+    obey(input,this.vehicle.speedMps,p.lateral,p.sample.width,sampled.throttle,!this.physicalAgents.obstacles.some(o=>o.id!=='player'&&o.laneOffsetM>p.lateral&&Math.abs(o.progressM-p.chainage)<22));
+   this.autopilotLast=drive;if(drive.recover)this.resetRequested=true;
    if(drive.notice)this.ui.toast(drive.notice);
    if(drive.cancelService)cancelService(this.vehicle,'Autopilot broke off');
    // As the Support key does: at the pumps if the station has not started the fill, or the mobile support vehicle when nearly dry with no station in reach.
@@ -640,7 +645,7 @@ export class TransCanadaGame {
   if(!needsRecovery&&this.campaign.status==='restart-required'){this.pause(this.campaign.story.objective);return;}
   // Totalled is the only damage outcome that resets the run (src/vehicles/totalled.ts); being caught is a separate rule.
   if(this.campaign.status==='restart-required'&&this.campaign.pursuit.stage!=='caught'&&this.vehicle.destroyed){this.crash.startTotalled(this.physics.lastImpact?.totalled??'accumulated-damage');this.audio.playUI('error');return;}
-  if(this.campaign.status==='restart-required'){this.pause(this.campaign.pursuit.stage==='caught'?'The fictional race response stopped your run. Restore the last checkpoint to continue.':'Your vehicle needs recovery. Restore the last checkpoint to continue.');return;}
+  if(this.campaign.status==='restart-required'){this.pause(this.campaign.pursuit.stage==='caught'?disposition(this.campaign.pursuit.wanted?.total??0)+'. Restore the last checkpoint to continue.':'Your vehicle needs recovery. Restore the last checkpoint to continue.');return;}
   if(this.campaign.status==='coverage-end'||(!this.routeMetadata.complete&&projected.chainage>=this.routeMetadata.availableLengthM-8)){this.campaign.status='coverage-end';this.pause('You reached the end of the verified development section. The full Canada route is not yet packaged. Your progress is preserved.');return;}
   if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recordReplayFrame(input);
  }
