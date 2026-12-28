@@ -5,7 +5,7 @@ import { TransformNode } from '@babylonjs/core/Meshes/transformNode';
 import { PhysicsWorld } from '../src/app/physics-world';
 import { roadModels } from '../src/render/road-models';
 import { standingShape } from '../src/render/actor-visual';
-import { hullShape, ParkedCars } from '../src/render/parked-cars';
+import { hullShape, ParkedCars, withShade } from '../src/render/parked-cars';
 import { createVehicleState, getVehicleDefinition, IDLE_INPUT, VEHICLES } from '../src/vehicles';
 import { ThingBuilder } from '../src/world/land-things';
 import { THING_STRIDE } from '../src/world/solid-land';
@@ -95,6 +95,8 @@ describe('parked cars', () => {
         expect(low[1]! + kind.cogM, `foot of ${i}`).toBeCloseTo(0, 0); expect(high[2]! - low[2]!).toBeGreaterThan(kind.longM * .8); expect(high[2]! - low[2]!).toBeLessThan(kind.longM * 1.2);
         if (roadModels(getVehicleDefinition(kind.def))[kind.model]!.kind !== 'car') return;
         const hull = hullShape(i); expect(hull.indices.length / 3).toBeLessThan(170); expect(plain.indices.length / 3).toBeLessThan(3200);
+        // Seen from outside: a triangle that runs the other way shows the inside of the far side.
+        for (const shape of [hull, withShade(plain, i)]) { let wrong = 0; const { positions: p, normals: n, indices } = shape, at = (k: number, a: number) => p[indices[k]! * 3 + a]!; for (let k = 0; k < indices.length; k += 3) { const u = [0, 1, 2].map(a => at(k + 1, a) - at(k, a)), v = [0, 1, 2].map(a => at(k + 2, a) - at(k, a)), m = indices[k]! * 3, out = -((u[1]! * v[2]! - u[2]! * v[1]!) * n[m]! + (u[2]! * v[0]! - u[0]! * v[2]!) * n[m + 1]! + (u[0]! * v[1]! - u[1]! * v[0]!) * n[m + 2]!); if (out < -1e-7) wrong++; } expect(wrong / indices.length * 3, `inside out, ${i}`).toBeLessThan(.02); }
         for (let k = 0; k < hull.normals.length; k += 3) expect(Math.hypot(hull.normals[k]!, hull.normals[k + 1]!, hull.normals[k + 2]!)).toBeCloseTo(1, 3);
       });
       const cars = new ParkedCars(scene, root); cars.setDetail(3, 400);

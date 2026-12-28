@@ -59,11 +59,14 @@ export function hullShape(kind: number): Shape {
     const [a, b, e] = corners as [[number, number, number], [number, number, number], [number, number, number]]; let x = (b[1] - a[1]) * (e[2] - a[2]) - (b[2] - a[2]) * (e[1] - a[1]), y = (b[2] - a[2]) * (e[0] - a[0]) - (b[0] - a[0]) * (e[2] - a[2]), z = (b[0] - a[0]) * (e[1] - a[1]) - (b[1] - a[1]) * (e[0] - a[0]);
     const mid = corners.reduce((m, q) => [m[0] + q[0] / corners.length, m[1] + q[1] / corners.length, m[2] + q[2] / corners.length], [0, 0, 0]), way = out ?? [mid[0]!, mid[1]! - .1, mid[2]!], turned = x * way[0]! + y * way[1]! + z * way[2]! < 0, length = Math.hypot(x, y, z) || 1; if (turned) { x = -x; y = -y; z = -z; }
     const first = p.length / 3; for (const q of corners) { p.push(...q); n.push(x / length, y / length, z / length); t.push(...tone); }
-    // Babylon's front faces run clockwise in its left-handed space.
-    for (let k = 2; k < corners.length; k++) ix.push(first, first + (turned ? k : k - 1), first + (turned ? k - 1 : k));
+    // Babylon shows the side of a triangle that its corners run clockwise around.
+    for (let k = 2; k < corners.length; k++) ix.push(first, first + (turned ? k - 1 : k), first + (turned ? k : k - 1));
   };
   const paint = [255, 255, 255, COPY_PAINT] as const, glass = [40, 46, 50, COPY_GLOSS] as const, dark = [62, 62, 64, COPY_MATT] as const;
-  const rings = (list: [number, number, number][][], tone: (ring: number, side: number) => readonly [number, number, number, number]) => { for (let r = 1; r < list.length; r++) for (let k = 0; k < 3; k++) face([list[r - 1]![k]!, list[r]![k]!, list[r]![k + 1]!, list[r - 1]![k + 1]!], tone(r - 1, k)); };
+  const rings = (list: [number, number, number][][], tone: (ring: number, side: number) => readonly [number, number, number, number]) => {
+    // Outward is up along the top, by the way the sides look; a steep end looks ahead or back.
+    for (let r = 1; r < list.length; r++) for (let k = 0; k < 3; k++) { const a = list[r - 1]!, b = list[r]!, end = Math.sign(a[1]![1] - b[1]![1]); face([a[k]!, b[k]!, b[k + 1]!, a[k + 1]!], tone(r - 1, k), k === 1 ? [0, 1, end * .01] : [k - 1, 0, 0]); }
+  };
   const body = [-.5, -.44, -.2, .22, .42, .5].map(u => { const w = half * along(d.plan, u), s = u * longM, top = along(d.deck, u); return [at(s, .27, -w * .94), at(s, top, -w * .97), at(s, top, w * .97), at(s, .27, w * .94)]; });
   rings(body, () => paint); face([...body[0]!], paint, [0, 0, -1]); face([...body.at(-1)!], paint, [0, 0, 1]);
   const cabin = [c.end, c.rearHeader, c.header, c.front].map(u => { const w = half * Math.min(.95, along(c.belt, u)), r = half * Math.min(along(c.belt, u), along(c.rail, u)), low = along(d.deck, u) - .04, top = Math.max(low + .06, along(c.roof, u) * highM); return [at(u * longM, low, -w), at(u * longM, top, -r), at(u * longM, top, r), at(u * longM, low, w)]; });
@@ -80,9 +83,9 @@ export function hullShape(kind: number): Shape {
 function shade(face: (corners: [number, number, number][], tone: readonly [number, number, number, number], out?: [number, number, number]) => void, at: (s: number, y: number, w: number) => [number, number, number], longM: number, half: number): void {
   const l = longM * .47, w = half * .93; face([at(-l, .035, -w * .8), at(-l * .96, .035, -w), at(l * .94, .035, -w), at(l, .035, -w * .7), at(l, .035, w * .7), at(l * .94, .035, w), at(-l * .96, .035, w), at(-l, .035, w * .8)], [48, 48, 50, COPY_MATT], [0, 1, 0]);
 }
-function withShade(shape: Shape, kind: number): Shape {
+export function withShade(shape: Shape, kind: number): Shape {
   const { longM, wideM, cogM } = PARKED_KINDS[kind]!, p = [...shape.positions], n = [...shape.normals], t = [...shape.tones], ix = [...shape.indices];
-  shade((corners, tone) => { const first = p.length / 3; for (const q of corners) { p.push(...q); n.push(0, 1, 0); t.push(...tone); } for (let k = 2; k < corners.length; k++) ix.push(first, first + k - 1, first + k); }, (s, y, w) => [w, y - cogM, s], longM, wideM / 2);
+  shade((corners, tone) => { const first = p.length / 3; for (const q of corners) { p.push(...q); n.push(0, 1, 0); t.push(...tone); } for (let k = 2; k < corners.length; k++) ix.push(first, first + k, first + k - 1); }, (s, y, w) => [w, y - cogM, s], longM, wideM / 2);
   return { positions: Float32Array.from(p), normals: Float32Array.from(n), tones: Uint8Array.from(t), indices: Uint32Array.from(ix) };
 }
 
