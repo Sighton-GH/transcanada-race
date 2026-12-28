@@ -47,11 +47,47 @@ export function outline(use:LandUse){
   }
   return {hit,nearby,samples};
 }
+/** Corners that banks may add to the ground of one piece of road. A long shore gets a coarser bank instead of more. */
+const BANK_CORNERS=16000;
 export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string){
-  return refine(tile,7,(x,z,len,grade,ax,az,bx,bz)=>{
+  if(mode!=='c')return bankPass(tile,map,distance,mode);
+  const {positions,indices,groundCover}=tile.mesh,uvs=tile.uvs,steps=[1,1.35,1.8,2.4,3.2,4.2];
+  for(const coarse of steps){
+    const made=shorePass(tile,map,distance,coarse);
+    if((tile.mesh.positions.length-positions.length)/3<=BANK_CORNERS||coarse===steps.at(-1))return made;
+    Object.assign(tile.mesh,{positions,indices,groundCover});tile.uvs=uvs;
+  }
+}
+/** Cuts the ground along the shoreline itself. Only the strip beside a shore gets small triangles, and most of them near the road. */
+function shorePass(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,coarse:number){
+  return refine(tile,7,(x,z,len,_grade,ax,az,bx,bz)=>{
+    if(!map.nearby(x,z,len*.5+4))return 0;
+    const start=map.hit(ax,az),end=map.hit(bx,bz);
+    if(len>.6&&len<12&&start!==end){
+      let l=0,h=1;
+      for(let i=0;i<9;i++){const t=(l+h)/2;if(map.hit(ax+(bx-ax)*t,az+(bz-az)*t)===start)l=t;else h=t;}
+      const t=start?l:h;
+      // An end that lies on the shore already needs no second corner beside it.
+      if(Math.min(t,1-t)*len>.3)return Math.min(.92,Math.max(.08,t));
+    }
+    const away=distance(x,z),shore=(away>180?12:away>60?6:3.5)*coarse;
+    if(len<=shore)return 0;
+    const ux=(bx-ax)/len,uz=(bz-az)/len,middle=map.hit(x,z),n=Math.ceil(len/3);
+    let mixed=start!==middle||end!==middle;
+    for(let i=0;i<=n&&!mixed;i++)for(const side of [-4,0,4]){
+      const px=ax+(bx-ax)*i/n-uz*side,pz=az+(bz-az)*i/n+ux*side;
+      if(map.hit(px,pz)!==middle){mixed=true;break;}
+    }
+    // Open water is flat, and dry ground has its shape already: large triangles do.
+    return mixed||middle&&len>(away>180?40:16)*coarse?.5:0;
+  });
+}
+function bankPass(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string){
+  return refine(tile,7,(x,z,len,_grade,ax,az,bx,bz)=>{
     if(!map.nearby(x,z,len*.5+2))return 0;
-    if((mode==="b"||mode==="f"||mode==="g"||mode==="h"||mode==="i"||mode==="j")&&len>1.25&&map.nearby(x,z,2)&&(!map.hit(x-10,z)||!map.hit(x+10,z)||!map.hit(x,z-10)||!map.hit(x,z+10)))return .5;
-    if((mode==="c"||mode==="f"||mode==="g"||mode==="h"||mode==="i"||mode==="j")&&len>.6&&len<12){
+    const cut=mode==="f"||mode==="g"||mode==="h"||mode==="i"||mode==="j";
+    if((mode==="b"||cut)&&len>1.25&&map.nearby(x,z,2)&&(!map.hit(x-10,z)||!map.hit(x+10,z)||!map.hit(x,z-10)||!map.hit(x,z+10)))return .5;
+    if(cut&&len>.6&&len<12){
       const start=map.hit(ax,az);
       if(start!==map.hit(bx,bz)){
         let l=0,h=1;
@@ -60,14 +96,7 @@ export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:num
       }
       if(map.hit(x,z)!==start)return .5;
     }
-    const away=distance(x,z);
-    if(mode==="c"){
-      // The bank needs the detail, and most of all beside the road. Open water is flat: large triangles do.
-      const r=len*.5+1, open=[[r,0],[-r,0],[0,r],[0,-r]].every(([dx,dz])=>map.hit(x+dx!,z+dz!));
-      return len>(open?away>180?40:16:away>180?12:away>60?6:3.5)?.5:0;
-    }
-    if(len>(away>180?10:3))return .5;
-    return 0;
+    return len>(distance(x,z)>180?10:3)?.5:0;
   });
 }
 
