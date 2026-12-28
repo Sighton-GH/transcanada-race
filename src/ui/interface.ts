@@ -1,3 +1,4 @@
+import {MapRelief} from './map-relief';
 import {arrivalPhoto,garageViews,photoControls} from './photo-options';
 import {trials as pack} from '../trials/pack-6';
 import { policeMarker } from '../ai/speed-check';
@@ -350,7 +351,7 @@ export class GameUI {
   ${`<p class="notice" id="replaces-save" ${this.savedDrive?'':'hidden'}>Your saved drive is replaced when you begin. To keep it, close this and choose Continue journey, or export it from Saved drive.</p>`}<p class="notice" id="other-tab" hidden>Another tab has a drive under way. Both share one saved drive: beginning here replaces it, and the other tab asks before it saves over yours.</p>`,`<button class="secondary" data-action="begin-autopilot" hidden>Watch the autopilot ${icon('wheel')}</button><button class="primary" data-action="begin">Begin the drive ${iconArrow}</button>`);this.syncStartMode();syncChoices(this.overlay);this.giveAnswersBack();}
  private highwayMap:HighwayMap|null=null;
  /** Freeplay: the whole highway, to go on from any place on it. */
- showMap(car:{progressM:number;heading:number},rivals:boolean){
+ showMap(car:{progressM:number;heading:number},rivals:boolean,terrain?:import('../world/terrain').TerrainGrid){
   const race=this.race,route=this.route;if(!race||!route)return;
   const finish=raceFinish(race.sections),lastM=finish.chainageM-JUMP_FINISH_ROOM_M,towns=[{name:race.sections[0]!.leg.from,atM:0},...racePlaces(race.sections).map(place=>({name:place.name,atM:place.startM}))],named=[...towns,{name:finish.name,atM:finish.chainageM}];
   const carM=Math.min(lastM,car.progressM);
@@ -367,7 +368,7 @@ export class GameUI {
    for(const button of this.overlay.querySelectorAll<HTMLElement>('[data-town]'))button.setAttribute('aria-pressed',String(Math.abs(Number(button.dataset.town)-atM)<1));};
   const canvas=this.overlay.querySelector<HTMLCanvasElement>('#highway-map')!;let map:HighwayMap|null=null;
   // Without a canvas to draw on, the slider and the towns still choose.
-  if(typeof Path2D!=='undefined'&&canvas.getContext?.('2d')){map=this.highwayMap=new HighwayMap(canvas,{points:route.points,finishM:finish.chainageM,carM,carHeading:car.heading,lastM,places:named,data:this.minimap?.mapData??null,picked:atM=>show(atM)});
+  if(typeof Path2D!=='undefined'&&canvas.getContext?.('2d')){map=this.highwayMap=new HighwayMap(canvas,{relief:terrain&&pack.studio==='a'?new MapRelief(terrain):undefined,points:route.points,finishM:finish.chainageM,carM,carHeading:car.heading,lastM,places:named,data:this.minimap?.mapData??null,picked:atM=>show(atM)});
    if(!this.minimap?.mapData)void this.mapLoad?.then(()=>{const data=this.minimap?.mapData;if(data&&this.highwayMap===map)map?.setData(data);});}
   slider.addEventListener('input',()=>{const atM=Number(slider.value)*1000;map?.pick(atM);show(atM,true);});
   this.overlay.querySelector('.map-picker')!.addEventListener('click',e=>{const button=(e.target as Element).closest<HTMLElement>('[data-map],[data-town]');if(!button)return;

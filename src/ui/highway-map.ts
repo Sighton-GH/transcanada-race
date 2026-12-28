@@ -8,6 +8,7 @@ import type { MinimapData } from './minimap-data';
 
 export interface HighwayMapPlace { name: string; atM: number }
 export interface HighwayMapOptions {
+  relief?:MapView['relief'];
   points: readonly MinimapRoutePoint[]; finishM: number; carM: number; carHeading: number;
   /** The last place that can be picked. */
   lastM: number;
@@ -29,7 +30,7 @@ export class HighwayMap {
   private atM: number; private dragged = false; private frame = 0; private shown = true; private width = 0; private height = 0;
   constructor(private readonly canvas: HTMLCanvasElement, private readonly options: HighwayMapOptions) {
     this.map = new Minimap(canvas, options.path ? { path: options.path } : {}); if (options.data) this.map.setData(options.data); this.map.setRoute(options.points, options.finishM);
-    this.atM = options.carM; this.view = { x: 0, y: 0, radiusM: 1, lettering: 1, places: [] };
+    this.atM = options.carM; this.view = { relief:options.relief,x: 0, y: 0, radiusM: 1, lettering: 1, places: [] };
     const signal = this.abort.signal, at = (e: PointerEvent | WheelEvent) => { const box = canvas.getBoundingClientRect(); return { x: e.clientX - box.left, y: e.clientY - box.top }; };
     canvas.addEventListener('pointerdown', e => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;

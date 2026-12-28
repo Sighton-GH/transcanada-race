@@ -70,3 +70,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 9 • shore:a darkens the exposed bank with filtered wet pebbles. Water a keeps generated depth through clips. Shared changes in src/world/pavement-cut and src/app/inland-water. Compare clipped streams and lakeshores on Low. Older sheets still use inferred depth.
 
 10 • mirrors:c rotates independent views for up to three frames. textures:c combines velocity and capped land pages, recovers stale requests. prepare:a distinguishes vertex layouts including road-scene-laid and reports idleWarmup. Check mirror turns, stale worker replies and Auto drops. Still needs resident variants. Shared land-ground.ts.
+
+11 • studio:a adds terrain hillshade to Freeplay using the loaded grid only. Garage wheel and body camera buttons. Finish frame retained for late results. ui/map-relief, minimap, highway-map, photo-options, interface, app/game, renderer. Check map panning cost, portrait garage and WebGPU capture.
