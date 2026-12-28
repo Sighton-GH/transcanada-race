@@ -37,6 +37,11 @@ What was tried and taken out again, so nobody tries it twice:
 **One trial is left for a real graphics card: `?try=sharp:a`**, on WebGPU computers. It replaces four samples a pixel with one
 sample and the frames before it. It should be faster and calmer in the distance; look for trails behind cars, wheels and rain.
 
+Tests, 28 December: the whole suite in fifteen parts, 3,086 passed and 19 failed. Two of the 19 were from this work and are
+fixed. Sixteen fail on `83cbee51` too, in land, buildings, roads and police. One, the second case of
+`road-scenes-game.test.ts` (one lane for both directions), failed once in the full run and then passed 18 of 18 times, also on a
+busy machine. No browser test was run.
+
 Not looked into yet: when Auto drops a level during a drive, one to five shaders are still built late. Traffic and the autopilot's
 search make most of the garbage that is left.
 
