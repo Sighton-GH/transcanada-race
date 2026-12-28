@@ -1,3 +1,4 @@
+import {trials as pack} from '../../trials/pack-6';
 /**
  * What the road and the ground are made of, up close. The scanned pictures give the grain; this gives what a highway
  * has over hundreds of metres and a scan does not: lanes paved in different years and worn by wheels, tar over cracks,
@@ -146,6 +147,14 @@ export const LAND_LOOK=`
  }
  // Tussocks and low bushes seen from further off, each with its own shade.
  vec4 tuft=tex2(lookNoise,turned/9.);vec4 broad=tex2(lookNoise,turned/131.+vec2(.4,.2));float remote=smoothstep(35.,150.,away);small=mix(small,broad,remote*.85);lump=mix(lump,tex2(lookNoise,turned/419.+vec2(.7,.1)),remote*.6);float clump=smoothstep(.36,.7,mix(tuft.x*.62+small.x*.42,broad.x*.6+lump.w*.28+wide.w*.16,remote));lkAlbedo=lkAlbedo*mix(1.28,.5,clump*(.55+.45*smoothstep(6.,45.,away)-.35*remote));
+ ${pack.grass==='a'?`
+ float sweep=sin(slAt.x*.35+slAt.z*.22+slPlace.w*1.6);
+ float tuftMask=smoothstep(.35,.66,tuft.x*.6+small.z*.4+sweep*.045);
+ vec3 strawColour=mix(vec3(.084,.194,.026),vec3(.27,.205,.075),straw);
+ float stand=tuftMask*smoothstep(10.,48.,away)*(.9-.65*remote);
+ lkAlbedo=mix(lkAlbedo,strawColour*(.62+.65*clump+sweep*.11),stand*.68);
+ lkRough=mix(lkRough,.74+.18*tuft.y,stand);
+ `:''}
  // Break up the green between clumps. The same gaps expose mineral soil and chips below.
  float gaps=smoothstep(.53,.74,tuft.y*.45+small.z*.3+lump.y*.25)*(1.-.6*clump);
  lkAlbedo=mix(lkAlbedo,vec3(.13,.091,.055)*(.6+.7*tuft.z),gaps*.72);
