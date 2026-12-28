@@ -8,14 +8,14 @@ it('grades both banks to a flat invert',()=>{
 });
 it('orders all six budgets, and Minimum gets none',()=>{expect(GROUND_BUDGET).toHaveLength(6);expect(GROUND_BUDGET[0]).toBe(0);expect(GROUND_BUDGET).toEqual([...GROUND_BUDGET].sort((x,y)=>x-y));});
 import {ledgeShapes} from '../src/world/rock-pieces';
-import {setGroundTier,groundTier,pack4} from '../src/trials/pack-4';
+import {setGroundTier,groundTier} from '../src/world/ground-tier';
 it('keeps a buried ring below every ledge',()=>{
  for(const shape of ledgeShapes)for(let i=1;i<12;i+=3)expect(shape[i]).toBeLessThan(shape[i+12]);
 });
-it('tracks graphics changes unless overridden',()=>{
- const prev=pack4.density,old=groundTier();
- try{pack4.density='now';setGroundTier(5);expect(groundTier()).toBe(5);pack4.density='b';expect(groundTier()).toBe(1);}
- finally{pack4.density=prev;setGroundTier(old);}
+it('follows the graphics level, within its six steps',()=>{
+ const old=groundTier();
+ try{setGroundTier(5);expect(groundTier()).toBe(5);setGroundTier(9);expect(groundTier()).toBe(5);setGroundTier(-1);expect(groundTier()).toBe(0);}
+ finally{setGroundTier(old);}
 });
 import {segmentBudget} from '../src/world/ground-budget';
 it('does not spend the next hundred metres on the first cut',()=>{

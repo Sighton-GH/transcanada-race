@@ -76,7 +76,7 @@ it('G16: a bank is cut into the ground once, and only where it runs', () => {
   // A lake with one straight bank along x = 203.
   const map = { hit: (x: number) => x < 203, bank: (x: number, _z: number, r: number) => Math.abs(x - 203) <= r, nearby: () => true } as unknown as ReturnType<typeof outline>;
   const tile = { mesh: { positions: Float32Array.from(positions), indices: Uint32Array.from(indices) }, anchor: { x: 0, y: 0, z: 0 } }, before = positions.length / 3;
-  bankGrid(tile, map, () => 10, 'c');
+  bankGrid(tile, map, () => 10);
   const p = tile.mesh.positions, added = p.length / 3 - before; let onBank = 0;
   for (let k = before * 3; k < p.length; k += 3) { expect(Math.abs(p[k]! - 203)).toBeLessThan(size * 1.5); if (Math.abs(p[k]! - 203) < .1) onBank++; }
   // 400 m of bank with a point every 3.5 m or so, and a few beside each to get there.
@@ -98,7 +98,7 @@ it('G16: a piece with too much shore gets a coarser bank everywhere but at the j
     const out: number[] = []; for (let k = 0; k < tile.mesh.positions.length; k += 3) if (tile.mesh.positions[k + 2]! < 1e-6 && tile.mesh.positions[k]! < 200) out.push(tile.mesh.positions[k]!);
     return out.sort((a, b) => a - b);
   };
-  const long = make(), short = make(); bankGrid(long, world(1e9), () => 10, 'c', joint); bankGrid(short, world(220), () => 10, 'c', joint);
+  const long = make(), short = make(); bankGrid(long, world(1e9), () => 10, joint); bankGrid(short, world(220), () => 10, joint);
   expect(long.mesh.positions.length / 3 - 121 * 121).toBeGreaterThan(4_000); expect(long.mesh.indices.length / 3).toBeLessThan(60_000);
   expect(along(long).length).toBeGreaterThan(30); expect(along(long)).toEqual(along(short));
   const p = long.mesh.positions, area = (list: ArrayLike<number>) => {

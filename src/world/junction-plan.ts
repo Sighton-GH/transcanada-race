@@ -1,6 +1,5 @@
 import {MeshBuilder,type TileSurface,type Vec} from './interchanges';
 import {SurfaceSampler} from './surface-sampler';
-import {pack4} from '../trials/pack-4';
 
 type Lease={mesh:{positions:Float32Array;indices:Uint32Array};uvs:readonly number[]};
 type Corner={x:number;y:number;z:number;id:number};
@@ -8,8 +7,8 @@ const bucket=(x:number,z:number)=>x*1048576+z;
 const width=.05;
 /** Collect one plan for all materials. Split a host edge wherever a side
  * lane ends on it, retaining separate UVs at each material boundary. */
-export function stitchPlan(parts:Lease[],structure?:TileSurface,mode=pack4.junction){
-  if(mode==='now'||!parts.at(-1)?.mesh.indices.length)return;
+export function stitchPlan(parts:Lease[],structure?:TileSurface){
+  if(!parts.at(-1)?.mesh.indices.length)return;
   const grid=new Map<number,Corner[]>(),corners:Corner[]=[],references:Corner[][]=[];
   for(const part of parts){
     const p=part.mesh.positions,refs:Corner[]=[];

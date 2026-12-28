@@ -1,5 +1,5 @@
 import {allocation,GROUND_BUDGET,segmentBudget} from './ground-budget';
-import {groundTier} from '../trials/pack-4';
+import {groundTier} from './ground-tier';
 import type {Bed} from './refine-ground';
 import {SurfaceSampler} from './surface-sampler';
 import type {WorldRoute} from './route';

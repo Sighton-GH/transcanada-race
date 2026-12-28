@@ -9,7 +9,6 @@ import {parseArgs} from 'node:util';
 const {values:{leg,trial='',from='0',to='Infinity',all=false,accept=false,out='audit-map.json'}}=parseArgs({options:{/** Where the full list goes. */out:{type:'string'},/** Print the known ones too. */all:{type:'boolean'},/** Write what is found down as known. */accept:{type:'boolean'},trial:{type:'string'},leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
 const selected=packages.find(p=>p.id===leg||p.routeId===leg||p.world.split('/').at(-2)===leg);
 Object.assign(m.trials,m.select('?try='+trial));
-Object.assign(m.pack4,m.selectPack4("?try="+trial));
 const race=await m.loadRaceWorld(fetcher);
 async function inspect(sec){
   const route=sec.world.route, faults=[];

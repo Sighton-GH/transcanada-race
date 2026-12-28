@@ -1,6 +1,5 @@
 import { layout } from '../world/generated/route-sites';
 import {tileClocks} from './tile-workshop-timing';
-import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {gradeLots} from '../world/lot-grade';
 import { landmarkViews } from '../world/land-notices';

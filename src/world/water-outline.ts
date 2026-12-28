@@ -95,10 +95,9 @@ export function outline(use:LandUse){
 }
 /** Corners that banks may add to the ground of one piece of road, and triangles it may have with them. */
 const BANK_CORNERS=16000,GROUND_FACES=58000;
-export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string,
+export function bankGrid(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,
   /** Whether a point lies where two road pieces meet. Both must cut the ground there alike, however long their own shores are. */
   joint:(x:number,z:number)=>boolean=()=>false){
-  if(mode!=='c')return bankPass(tile,map,distance,mode);
   // A long shore gets a coarser bank instead of more corners.
   const room=Math.max(4000,Math.min(BANK_CORNERS,(GROUND_FACES-tile.mesh.indices.length/3)/2));
   for(const coarse of [1,1.2,1.45,1.8,2.4,3.2]){
@@ -132,23 +131,6 @@ function shoreCut(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:n
     }
     return len>(away>180?12:away>60?7:4)*coarse?.5:0;
   },room,false,whole);
-}
-function bankPass(tile:Bed,map:ReturnType<typeof outline>,distance:(x:number,z:number)=>number,mode:string){
-  return refine(tile,7,(x,z,len,_grade,ax,az,bx,bz)=>{
-    if(!map.nearby(x,z,len*.5+2))return 0;
-    const cut=mode==="f"||mode==="g"||mode==="h"||mode==="i"||mode==="j";
-    if((mode==="b"||cut)&&len>1.25&&map.nearby(x,z,2)&&(!map.hit(x-10,z)||!map.hit(x+10,z)||!map.hit(x,z-10)||!map.hit(x,z+10)))return .5;
-    if(cut&&len>.6&&len<12){
-      const start=map.hit(ax,az);
-      if(start!==map.hit(bx,bz)){
-        let l=0,h=1;
-        for(let i=0;i<9;i++){const t=(l+h)/2;if(map.hit(ax+(bx-ax)*t,az+(bz-az)*t)===start)l=t;else h=t;}
-        return Math.min(.92,Math.max(.08,start?l:h));
-      }
-      if(map.hit(x,z)!==start)return .5;
-    }
-    return len>(distance(x,z)>180?10:3)?.5:0;
-  });
 }
 
 import {SurfaceSampler} from './surface-sampler';

@@ -1,4 +1,3 @@
-import {pack4} from '../trials/pack-4';
 import {laneTexture} from './lane-paving';
 import {trials} from "../trials/pack-3";
 /**
@@ -703,7 +702,7 @@ function paintLink(route:WorldRoute,link: LinkPlan, mine: (i: number) => boolean
     }
     flush();
   };
-  if(pack4.junction!=='now'&&link.spec.meets&&!oneway&&rows.length>=2){
+  if(link.spec.meets&&!oneway&&rows.length>=2){
     const start=link.spec.meets==='start',k=start?1:rows.length-1;
     const r=rows[start?k:k-1],dir=start?-1:1;
     if(mine(k)&&!r.bridge&&r.laneRight-r.laneLeft>3){

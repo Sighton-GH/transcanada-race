@@ -1,8 +1,7 @@
-import {pipes} from './pipe-crossing';
 import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
-import {pack4,groundTier} from '../trials/pack-4';
+import {groundTier} from './ground-tier';
 import {mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians,sidewalkFurniture} from './street-detail';
 import {townAt} from "./town-look";
 import {duplicates,outline} from "./outline.mjs";
@@ -358,7 +357,7 @@ export function buildThings(input: ThingsInput): LandThings {
   streetLamps(input, ground, (x, y, z, high, tx, tz) => { beside(x, y, z, high, (px, py, pz) => { lamp(px, py, pz, high, tx, tz, 1.8, false); }); });
   buildLines(input, out, ground);
   barriers(input, out, ground); roadFences(input, out, ground);
-  if(pack4.water==='h'||pack4.water==='i'||pack4.water==='j')pipes(input,out,ground);else culverts(input,out,ground);
+  culverts(input,out,ground);
   layTracks(input, out, ground, rails);
   layStreetBridges(input, out, ground);
   parkAndStack(input, out, ground, pick);
@@ -454,7 +453,7 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
     if(line.half>4)continue;
     let before;
     for(const q of walk(line,3,0)){
-      const open=input.beyondVerge(q.x,q.z)>=(pack4.water==='now'?18:8);
+      const open=input.beyondVerge(q.x,q.z)>=8;
       const prev=before;before={...q,open};
       if(!prev||prev.open===open)continue;
       const p=open?q:prev,sign=open?1:-1,dx=q.dx*sign,dz=q.dz*sign;
@@ -477,8 +476,7 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
         out.face([at(i,0,r),at(i,0,.78*r),at(j,0,.78*r),at(j,0,r)],[162,162,154]);
         out.face([at(i,0,.78*r),at(i,-.6,.78*r),at(j,-.6,.78*r),at(j,0,.78*r)],[71,72,70]);
       }
-      if(pack4.water==='now')out.face(Array.from({length:16},(_,k)=>at(15-k,-.6,.78*r)),[29,34,34]);
-      else{
+      {
         // The pipe lies level, so on a slope it soon comes out of the ground: it ends while it is still covered.
         let run=0;
         while(run<60&&input.beyondVerge(p.x-dx*(run+1),p.z-dz*(run+1))<8&&(ground(p.x-dx*(run+1),p.z-dz*(run+1))??-Infinity)>y+r*1.56+.1)run++;

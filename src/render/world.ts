@@ -1,6 +1,6 @@
 import {damageFacade} from "./car-wall-contact";
 import {weatherConcrete} from './land-concrete';
-import {setGroundTier} from '../trials/pack-4';
+import {setGroundTier} from '../world/ground-tier';
 import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';

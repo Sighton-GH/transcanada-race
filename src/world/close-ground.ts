@@ -1,5 +1,5 @@
 import {outcrops} from './rock-pieces';
-import {groundTier} from '../trials/pack-4';
+import {groundTier} from './ground-tier';
 import {refine,type Bed} from './refine-ground';
 import {sceneryFor,zoneAt} from './canyon-scenery';
 import {groundCoverGroups} from './ground-cover';

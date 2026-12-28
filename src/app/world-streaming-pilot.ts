@@ -1,4 +1,3 @@
-import {pack4} from '../trials/pack-4';
 import {clearCover} from '../world/cover-clearance';
 import {tileClocks} from './tile-workshop-timing';
 import {stitchPlan} from '../world/junction-plan';
@@ -505,7 +504,7 @@ function addHighwayStructures(route: WorldRoute, anchor: Vec3, interval: readonl
     lease.uvs = [...lease.uvs, ...uvs];
     lease.accountedBytes += surfaceAccounting(extra.positions.length, extra.indices.length, uvs.length).totalBytes;
   };
-  const cut=junction(pieces.road,pack4.junction==='now'?[road.mesh]:[road.mesh,shoulder.mesh]);
+  const cut=junction(pieces.road,[road.mesh,shoulder.mesh]);
   const deck={mesh:cut,uvs:cut.uvs as readonly number[]};
   stitchPlan([road,shoulder,deck]);
   append(road,deck.mesh,deck.uvs);
@@ -1036,7 +1035,7 @@ export class WorldStreamingPilot {
             clock?.mark('verges');
             const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
             clock?.mark('facades');
-            if (ground && use?.cells.length) inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage,section.grading?.ground);
+            if (ground && use?.cells.length) inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage);
             clock?.mark('water');
             if (buildings.length && canYield) {
               markPreparation?.('buildings:end');

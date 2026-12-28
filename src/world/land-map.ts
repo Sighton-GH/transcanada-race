@@ -1,4 +1,3 @@
-import {pack4} from '../trials/pack-4';
 import {longAxis,pivot} from './field-layout';
 /**
  * The ground map: what the land beside the highway looks like, painted square by square from the
