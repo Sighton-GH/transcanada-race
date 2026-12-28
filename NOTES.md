@@ -16,3 +16,7 @@ Bank a/c up to 1200 triangles, ~0.11 MB. b no new faces. Shader shared in render
 
 04 Partial bank a/b/c. Check edge interpolant, pools and step heights across packages. No guaranteed inter-leg descent, tidal mud or full bank ecology.  
 NOTES.md,src/app/inland-water.ts,src/render/look/water.ts,src/trials/pack-7.ts,tests/pack7-water.test.ts
+Canyon a/b/c redistribute existing ground allowance. No added budget.
+
+05 Partial canyon a/b/c. Check sight estimates and silhouette. Second relief is a displacement layer, only outcrops can overhang.  
+NOTES.md,src/trials/pack-7.ts,src/world/canyon-error.ts,src/world/close-ground.ts,src/world/rock-pieces.ts,tests/pack7-canyon.test.ts

@@ -1,3 +1,4 @@
+import {pack7} from '../trials/pack-7';
 import {allocation,GROUND_BUDGET,segmentBudget} from './ground-budget';
 import {groundTier} from './ground-tier';
 import type {Bed} from './refine-ground';
@@ -28,13 +29,13 @@ export function outcrops(tile:Bed,route:WorldRoute,use:LandUse,from:number,to:nu
       const nx=tz*side,nz=-tx*side;
       // Bare rock is full of blocks, woods and meadows show one now and then, and never two in a row at one height.
       const luck=landHash(Math.round(s/5),side,61);
-      for(let d=road.width/2+6+14*landHash(Math.round(s/5),side,62);d<road.width/2+56;d+=4){
+      for(let d=road.width/2+6+14*landHash(Math.round(s/5),side,62);d<road.width/2+(pack7.canyon==="c"?125:56);d+=4){
         const X=road.x+nx*d,Z=road.z+nz*d,x=X-anchor.x,z=Z-anchor.z;
         const hit=bed.sample(x,z);
         if(!hit||hit.height+anchor.y<road.y+2||Math.abs(hit.normal.y)>.865||use.waterWithin(X,Z,4))continue;
         if(!free(X,Z)||!free(X-nx*2,Z-nz*2)||!free(X+tx*2,Z+tz*2)||!free(X-tx*2,Z-tz*2))continue;
         const kind=use.at(X,Z),rock=kind===LAND.rock||kind===LAND.bare;
-        if(luck>(rock?.7:.07))continue;
+        if(luck>(rock?(pack7.canyon==="c"?.94:.7):.07))continue;
         const high=use.region(X,Z)==='rockies';
         const shape=ledgeShapes[rock?0:high?1:2],scale=(rock?1.55:1.08)*(.65+.7*landHash(Math.round(s/5),side,63)),long=1.3+1.5*landHash(Math.round(s/5),side,64);
         const foot:number[]=[];
