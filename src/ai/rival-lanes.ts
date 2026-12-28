@@ -64,7 +64,9 @@ export function chooseRacingLane(lane: RacingLaneState, view: RacingLaneView, ob
   const pace = (index: number) => ahead(index).reduce((v, o) => Math.min(v, o.speedMps + Math.max(0, o.progressM - view.progressM - half(o) - 10) * .08), view.wantedMps);
   /** Room to move across: nobody beside, nobody closing from behind, and no car just ahead that it would run into while moving. */
   const room = (index: number) => others.every(o => {
-    if (o.direction !== 1 || !inLane(o, index)) return true;
+    // Also whoever drives between here and that lane, on its way over itself perhaps: it would be crossed.
+    const between = (o.laneOffsetM - view.lateralM) * (view.lanesM[index]! - o.laneOffsetM) > 0;
+    if (o.direction !== 1 || !between && !inLane(o, index)) return true;
     const gap = o.progressM - view.progressM, closing = speed - o.speedMps;
     return gap > 0 ? gap > half(o) + 4 + Math.max(0, closing) * 1.3 : -gap > half(o) + 5 + Math.max(0, -closing) * 3.2;
   });

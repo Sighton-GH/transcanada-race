@@ -10,7 +10,7 @@ vi.mock('../src/audio/engine', () => ({ GameAudio: class { nodeCount = 0; unlock
 // An oncoming car's place could stay behind for good where it began to be led along the road: others then queued for a car that was long gone.
 it('knows where every car on the other side is while they pass, and none of them crashes over it', async () => {
   mocks.create.mockImplementation(async (_canvas, route) => rendererStub(route)); vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  const { game, errors } = await realGame() as any;
+  const { game, errors } = await realGame();
   game.ui.startOptions(game.vehicle);
   for (const [id, value] of [['#start-mode', 'free-drive'], ['#start-rivals', 'off']] as const) { const s = document.querySelector<HTMLSelectElement>(id)!; s.value = value; s.dispatchEvent(new Event('change', { bubbles: true })); }
   await game.action('begin');

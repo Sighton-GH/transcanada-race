@@ -1046,7 +1046,7 @@ export class PhysicsWorld {
   private readonly cargo=new Map<RigidBody,Load>();
   private readonly spilled=new WeakSet<VehicleState>();
   private spawnCargo(kind:number,at:Vec3){
-      const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x,at.y,at.z).setCcdEnabled(true));
+      const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x,at.y,at.z).setLinearDamping(.12).setAngularDamping(.9).setCcdEnabled(true));
       const shape=kind===0?RAPIER.ColliderDesc.cylinder(1.16,.2):kind===2?RAPIER.ColliderDesc.ball(.19):RAPIER.ColliderDesc.cuboid(.42,.33,.36);
       this.world.createCollider(shape.setMass([170,44,15,26][kind]).setFriction(.68).setRestitution(.13),body);
       return body;

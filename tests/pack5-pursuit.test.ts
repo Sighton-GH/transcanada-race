@@ -16,4 +16,4 @@ it('opens the field together',()=>{
  expect(fieldSpeed(10,.4,false)).toBe(14);
 });
 import {stoppedBy} from '../src/ai/dispatch';
-it('tells what a stop comes to by the whole record',()=>expect(new Set([1,4,10].map(stoppedBy)).size).toBe(3));
+it('tells what a stop comes to by the whole record',()=>{expect(stoppedBy(2)).not.toBe(stoppedBy(10));expect(stoppedBy(10)).toMatch(/arrested/);});

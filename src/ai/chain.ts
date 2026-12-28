@@ -57,7 +57,9 @@ export function queueLook(a:WorldGroundActor,all:WorldGroundActor[],route:WorldR
   if(!inLane&&!b.incident)continue;
   const decel=(heavy?3.1:5.4)*(w.temperatureC<0&&w.wetness>.2?.32:1-w.wetness*.35);
   const room=Math.max(0,gap-(heavy?15:9)-v*delay);
-  const pace=inLane?Math.sqrt(Math.max(0,b.vehicle.speedMps)**2+2*decel*room):gap<32?1.55:Math.sqrt(5+2*decel*room);
+  // Past a scene beside the lane: slowly, as the law asks (about 60% of the usual speed, 70 km/h at most), never at a crawl.
+  const past=Math.max(9,Math.min(19.4,a.initialTargetSpeedMps*.6));
+  const pace=inLane?Math.sqrt(Math.max(0,b.vehicle.speedMps)**2+2*decel*room):Math.sqrt(past*past+2*decel*Math.max(0,room-20));
   a.targetSpeedMps=Math.min(a.targetSpeedMps,pace);
   if(pace<5||(v<5&&inLane&&gap<25&&b.vehicle.speedMps<4))a.queue=true;
  }

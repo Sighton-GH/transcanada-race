@@ -25,7 +25,7 @@ export function dispatch(c:CampaignState,speed:number){
  return `LEVEL ${level} · ${why}PULL OVER`;
 }
 
-/** What a stop by the police comes to, by everything on the record. */
+/** What a stop by the police comes to, by everything on the record. There are no money fines. */
 export function stoppedBy(crimes:number):string{
- return crimes>=8?'The police arrested you and stopped your run.':crimes>=3?'The police wrote you a ticket and stopped your run.':'The police fined you at the roadside and stopped your run.';
+ return crimes>=8?'The police arrested you and stopped your run.':'The police pulled you over and stopped your run.';
 }

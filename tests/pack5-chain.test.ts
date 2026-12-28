@@ -9,3 +9,14 @@ it('clears the restart cap even for a stationary hauler',()=>{
  expect(restartLimit(5,4,0,true)).toBeLessThan(restartLimit(5,4,0,false));
  expect(restartLimit(10,4,0,true)).toBe(Infinity);
 });
+import {queueLook} from '../src/ai/chain';
+it('passes a crash beside the lane slowly, never at a crawl, and stops behind one in it',()=>{
+ const route={length:9000,sample:()=>({heading:0,grade:0})} as never,weather={fog:0,wetness:0,temperatureC:15} as never;
+ const car=(id:string,progressM:number,laneOffsetM:number,speedMps:number,more={})=>({id,progressM,laneOffsetM,direction:1,targetSpeedMps:30,initialTargetSpeedMps:30,vehicle:{speedMps,definitionId:'traffic-sedan'},...more});
+ for(const gap of [8,25,60])for(const beside of [true,false]){
+  const me=car('traffic-1',1000,5.3,15),wreck=car('traffic-2',1000+gap,beside?10.8:5.3,0,{incident:{time:0}});
+  queueLook(me as never,[me,wreck] as never,route,weather,5);
+  if(beside){expect(me.targetSpeedMps).toBeGreaterThanOrEqual(18);expect(me.targetSpeedMps).toBeLessThan(30);}
+  else expect(me.targetSpeedMps).toBeLessThan(gap<20?.1:25);
+ }
+});

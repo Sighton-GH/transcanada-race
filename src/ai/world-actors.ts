@@ -252,11 +252,11 @@ export class WorldActorManager {
   }
   /** Lateral range of a lane target: the other carriageway's lanes, or this carriageway plus its outside paved shoulder for a responding unit. */
   /** At a crash scene the paved shoulder on its own side belongs to the road, for the cars that were hit and for the crews. */
-  /** Whether something is parked on the shoulder that a unit would run into on its last `gapM` to the scene, with room to pull in behind it. */
+  /** Whether something is parked on the shoulder that a unit would run into on its last `gapM` to the scene, with room to pull in behind it. Police and firefighters stop short of it instead when that would be tight. */
   private parkedBefore(actor:WorldGroundActor,gapM:number):boolean{
     const edge=actor.laneLimitsM?.[actor.direction===1?1:0],length=getVehicleDefinition(actor.vehicle.definitionId).lengthM;
     return edge!==undefined&&gapM<260&&this.coordinator.obstacles.some(o=>{const ahead=(o.progressM-actor.progressM)*actor.direction,room=(length+o.lengthM)/2;
-      return o.id!==actor.id&&o.speedMps<1.5&&ahead>-room-1&&ahead<gapM-room-6&&Math.abs(o.laneOffsetM-edge)<2.6;});
+      return o.id!==actor.id&&o.speedMps<1.5&&ahead>-room-1&&ahead<gapM-(actor.crew?.slot===1||actor.crew?.slot===3?room+6:30)&&Math.abs(o.laneOffsetM-edge)<2.6;});
   }
   /** Whether a tow truck can go past a wreck that stands clear of its lane and stop in front of it: nothing is parked there. */
   private roomAhead(actor:WorldGroundActor,job:WorldGroundActor):boolean{
@@ -264,11 +264,11 @@ export class WorldActorManager {
     if(!wreck||edge===undefined||getVehicleDefinition(job.vehicle.definitionId).lengthM>TOW.longestM||Math.abs(wreck.laneOffsetM-edge)>2.6)return false;
     return !this.coordinator.obstacles.some(o=>{const ahead=(o.progressM-job.progressM)*actor.direction;return o.id!==actor.id&&o.id!==job.id&&o.speedMps<2&&ahead>0&&ahead<TOW.aheadM+9&&Math.abs(o.laneOffsetM-edge)<2.6;});
   }
-  /** From the shoulder back into its lane, once nobody is coming. True while it is still on the way over. */
+  /** From the shoulder back into its lane, once nobody is coming; whoever stands behind lets it in. True while it is still on the way over. */
   private rejoin(actor:WorldGroundActor,goalM:number,speedMps:number):boolean{
     const width=getVehicleDefinition(actor.vehicle.definitionId).widthM,away=Math.abs(actor.laneOffsetM-goalM),own=Math.max(0,actor.vehicle.speedMps);
     const coming=away>.6&&own<12&&this.coordinator.obstacles.some(o=>o.id!==actor.id&&o.direction===actor.direction&&Math.abs(o.laneOffsetM-goalM)<(o.widthM+width)/2+.3&&
-      (o.progressM-actor.progressM)*actor.direction<14&&(o.progressM-actor.progressM)*actor.direction>-14-Math.max(0,o.speedMps-own)*5);
+      (o.progressM-actor.progressM)*actor.direction<14&&(o.progressM-actor.progressM)*actor.direction>(o.speedMps<1.5?-4:-14-Math.max(0,o.speedMps-own)*5));
     actor.targetSpeedMps=coming?0:speedMps;
     if(!coming)actor.laneOffsetM=easeLateral(actor.laneOffsetM,goalM,Math.max(own,3),VEHICLE_FIXED_DT);
     return away>.6;
@@ -554,7 +554,7 @@ export class WorldActorManager {
           const def=getVehicleDefinition(car.definitionId),time=car.crewTime;
           if(!actor.crew.route&&time<1&&job?.incident&&!job.incident.clear&&!job.vehicle.carriedBy&&
             !job.incident.anchor&&!job.incident.recovery?.work&&Math.abs(job.vehicle.speedMps)<1&&
-            Math.abs(job.progressM-actor.progressM)<85){
+            Math.abs(job.progressM-actor.progressM)<58){
             const at=job.vehicle.position,base=car.position;
             actor.crew.route=assignment(at.x-base.x,at.y-base.y+def.cogHeightM-getVehicleDefinition(job.vehicle.definitionId).cogHeightM,
               at.z-base.z,car.heading,def.widthM,def.lengthM);
@@ -628,13 +628,14 @@ export class WorldActorManager {
         const stand=(job.progressM-actor.progressM)*actor.direction+(front?TOW.aheadM:tow?-10:slot===1?-20:slot===2?-33:-46);
         // Not over on the shoulder yet: a little farther on, so that nobody stops with half the vehicle in the lane.
         const edgeM=actor.laneLimitsM?.[actor.direction===1?1:0],gap=front||tow||edgeM===undefined||stand>60?stand:stand+Math.min(slot===1?6:20,Math.max(0,Math.abs(actor.laneOffsetM-edgeM)-.4)*7);
-        if(tow&&(job.incident.crewUntilS??0)>state.elapsedS){
+        const busy=(job.incident.crewUntilS??0)>state.elapsedS;
+        if(tow&&busy&&!front){
           actor.crew.hooked=false;
           actor.emergencyLights=true;
           actor.targetSpeedMps=responseSpeed(gap-5);
           continue;
         }
-        if(tow&&age>22&&!job.incident.recovery?.work){
+        if(tow&&!busy&&age>22&&!job.incident.recovery?.work){
           const v=actor.vehicle,w=job.vehicle;
           const dx=v.position.x-w.position.x,dz=v.position.z-w.position.z;
           const span=Math.hypot(dx,dz),slack=(getVehicleDefinition(v.definitionId).lengthM+getVehicleDefinition(w.definitionId).lengthM)*.5+1.5;
@@ -657,9 +658,9 @@ export class WorldActorManager {
         if(front){
           // Past the wreck in its own lane, then over to the shoulder in front of it, where the bed is drawn up to it.
           const past=gap<TOW.aheadM-TOW.clearM;
-          if(gap<110)actor.targetSpeedMps=Math.min(actor.targetSpeedMps,past?6:9);
+          if(gap<110)actor.targetSpeedMps=Math.min(actor.targetSpeedMps,past?5:9);
           const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane),goal=past?actor.laneLimitsM?.[actor.direction===1?1:0]:lane&&this.laneOffset(lane,context.routeMetadata,actor.progressM);
-          if(goal!==undefined){const step=clamp(Math.abs(actor.vehicle.speedMps)*.25,.6,2.4)*VEHICLE_FIXED_DT;actor.laneOffsetM+=clamp(goal-actor.laneOffsetM,-step,step);}
+          if(goal!==undefined){const step=clamp(Math.abs(actor.vehicle.speedMps)*.35,.6,2.4)*VEHICLE_FIXED_DT;actor.laneOffsetM+=clamp(goal-actor.laneOffsetM,-step,step);}
         }else if(this.parkedBefore(actor,gap)){
           // Whoever stands on the shoulder short of the scene is passed in the lane, slowly.
           actor.targetSpeedMps=Math.min(actor.targetSpeedMps,gap<140?10:Infinity);
@@ -1057,10 +1058,13 @@ export class WorldActorManager {
     // Works in the driver's own frame: positive is towards their right-hand edge.
     const side=actor.direction,edge=(twoWay?undividedSection(width):crossSection(width)).pavedRightM;
     const clearTo=(offset:number)=>!this.coordinator.obstacles.some(other=>other.id!==actor.id&&Math.abs(other.laneOffsetM-offset)<(other.widthM+widthM)/2+.4&&other.progressM-actor.progressM<16&&other.progressM-actor.progressM>-14-Math.max(0,other.speedMps-actor.vehicle.speedMps)*2.5);
-    const current=(actor.yieldM??0),goal=coming?side*yieldOffsetM({baseM:side*base,slowLaneM:side>0?centres[0]!:side*base,pavedRightM:edge,widthM,slowLaneClear:side>0&&clearTo(centres[0]!)}):Math.abs(current)<2||clearTo(base)?0:current;
+    const current=(actor.yieldM??0),wish=coming?side*yieldOffsetM({baseM:side*base,slowLaneM:side>0?centres[0]!:side*base,pavedRightM:edge,widthM,slowLaneClear:side>0&&clearTo(centres[0]!)}):Math.abs(current)<2||clearTo(base)?0:current;
+    // Never in behind something that stands there, a patrol car at a crash, one that is stopping there or a parked car: from there it could not get out again.
+    const speed=Math.max(0,actor.vehicle.speedMps),blocked=coming&&Math.abs(wish)>.2&&this.coordinator.obstacles.some(other=>{const ahead=(other.progressM-actor.progressM)*side;
+      return other.id!==actor.id&&other.direction===side&&(other.speedMps<2||other.speedMps<speed-1)&&ahead>0&&ahead<30+speed*3&&Math.abs(other.laneOffsetM-base-wish)<(other.widthM+widthM)/2+.3&&Math.abs(other.laneOffsetM-base)>(other.widthM+widthM)/2+.2;}),goal=blocked?0:wish;
     // A racer about to come past has chosen its way round this car already: stay put until it is by.
     const passing=this.coordinator.obstacles.some(other=>{const back=(actor.progressM-other.progressM)*side,closing=other.speedMps-actor.vehicle.speedMps;return other.direction===side&&!other.id.startsWith('police-')&&closing>8&&back>-8&&back<closing*PASSING_S;});
-    actor.yieldM=easeLateral(current,passing?current:goal,Math.min(8,actor.vehicle.speedMps),VEHICLE_FIXED_DT);if(!coming&&Math.abs(actor.yieldM)<.02)delete actor.yieldM;
+    actor.yieldM=easeLateral(current,passing?current:goal,blocked?Math.max(2,Math.min(8,speed)):Math.min(8,actor.vehicle.speedMps),VEHICLE_FIXED_DT);if(!coming&&Math.abs(actor.yieldM)<.02)delete actor.yieldM;
     actor.laneOffsetM=base+(actor.yieldM??0);
     if(side>0)keepLaneLimits(actor,this.laneLimits(undefined,actor.progressM,widthM,true));else keepLaneLimits(actor,[-edge+widthM/2+.3,side*centres[0]!+1]);
     // A driver still in the way in the passing lane keeps moving until the slow lane is free.

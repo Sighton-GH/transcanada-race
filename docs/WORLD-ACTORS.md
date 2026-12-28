@@ -62,7 +62,7 @@ A witnessed impact caused by the player counts from 2 m/s change in speed, with 
 
 | | Relaxed | Balanced | Relentless |
 | --- | --- | --- | --- |
-| First extra unit after the call | 10 s | 6 s | 3.5 s |
+| First extra unit after the call (2 s for a car slower than 90 km/h) | 10 s | 6 s | 3.5 s |
 | Between later ones | 12 s | 7 s | 5 s |
 
 Later intervals scale up on open roads and down to 60% under helicopter guidance. Ambient patrol spacing averages 3 km in the city and town centres, 8 km in the valley and 32 km on open road before placement checks. Each unit has a seeded deadline within 10% of 60, 120 or 200 seconds. After first sight the search lasts up to 18, 28 or 45 seconds. Withdrawing units wait 20–35 seconds before responding again. Relaxed uses ordinary cars and earlier braking. Relentless asks for fast cars from the first call.
@@ -87,15 +87,24 @@ Later intervals scale up on open roads and down to 60% under helicopter guidance
 While nobody sees the car the level comes down in steps, one every quarter of the escape time, to 1; at the end of it they give up.
 
 - **From both sides.** Units come by turns from behind and from further along the road, 830 m away or more and never in view. The first comes from behind.
-- **Behind** (`behindMps`): one on the tail, .4 to .8 s back, the next two beside the car, the others queued. With nobody in front and two or more behind, the nearest drives past to get there.
+- **Behind** (`behindMps`): one on the tail, .4 to .8 s back, the next two beside the car, the others queued. With nobody in front that the car reaches within eight seconds, and two or more behind, the nearest drives past to get there.
 - **In front** (`aheadMps`): a unit waits on the shoulder until the car is near (`meetM`), pulls out, lets it come up and then slows down with it (.9, 1.5 or 2.2 m/s²), never faster than the car behind could brake at half its grip. The one in the car's own lane leads; the next takes the lane beside it, 34, 26 or 17 m further on, which is the way through. No more than all lanes but one.
 - **Stopped.** Units in front back up to the car and shut it in; after 8 to 14 s it is caught.
-- **Blockades** stand 1 km ahead or 13 s of driving, on open, straight and level road that is loaded: a heavy vehicle in every lane but one, turned a little, and a patrol car on the shoulder. On a two-way road only their own side is shut. **Strips** are 2.7 m wide, lie across one lane and are pulled in once the car has passed. Heavy vehicles do not race: once passed they clear the road.
+- **Blockades** stand 1 km ahead or 13 s of driving, on open, straight and level road that is loaded: a heavy vehicle in every lane but one, turned a little, and a patrol car on the shoulder. On a two-way road only their own side is shut. Neither the player nor a racer is ever nearer to a new one than the distance it needs to stop (`warningDistance`, by speed and grip). Racers brake for it and go through the open lane at 50 km/h, one behind the other (`passage`). **Strips** are 2.7 m wide, lie across one lane and are pulled in once the car has passed. Heavy vehicles do not race: once passed they clear the road.
 - **Way out.** Another lane, the gap between two cars side by side, speed, or getting out of sight. Tests hold that no moment shuts the whole road.
 
 ## Crash scenes
 
-`src/ai/incident.ts`. A driver whose car is damaged, or who feels a knock that changes the player's speed by 1.2 m/s, stops for it: hazard lights on, on to the shoulder at walking pace if the car still drives, where it stands if it does not. A patrol car comes first, an ambulance and a fire engine after harder crashes, a tow truck last. They stand behind it with cones and lights, for 20 s of work or more by the damage, and leave when the lane is clear. A wreck in the lane is winched to the shoulder; one that will not move is taken apart behind screens. When no crew can get there it ends after four minutes. A driver who follows fast and close, or comes round a bend in fog, may not stop in time and adds to it. The player who drives on for 100 m gets a hit and run on record: the driver who was hit has seen it and reports it, with no police about too.
+`src/ai/incident.ts`, `crew-motion.ts`. A driver whose car is damaged, or who feels a knock that changes the player's speed by 1.2 m/s, stops for it: hazard lights on, on to the shoulder at walking pace if the car still drives, where it stands if it does not.
+
+- **Who comes.** A patrol car always; an ambulance from 8% damage, a fire engine from 23%, a tow truck when the car is hurt by more than 12%. They set off 850 m away or more, never in view, and take about 50 s.
+- **Where they stand.** Ambulance, fire engine and patrol car behind the wreck, 20, 33 and 46 m back, on the shoulder. Whoever is parked there already, the player too, is passed in the lane at 36 km/h; where that leaves no 30 m to pull in, police and firefighters stop behind the parked car.
+- **What they do.** Out of the door, to the wreck, 9 s of work, back. Two medics bring the patient to the rear doors on a stretcher; a firefighter pulls a hose; the driver who was hit waits beside the car. They step back from a car that comes too near. An officer farther than 58 m away stays at the patrol car.
+- **The tow truck** goes past, stops 27 m in front of the wreck, and waits until the patient is in the ambulance. The bed tilts and a winch draws the car on to it (14 s and more by the distance); the load is part of the truck's body, with its weight. It drives off when nobody is coming. A wreck stands until then, up to four minutes. Lorries are still winched to the shoulder, and one that will not move is taken apart behind screens.
+- **A car hurt less** drives on once the police are done.
+- **Other drivers** (`chain.ts`) pass a scene beside their lane at 60% of their usual speed, 70 km/h at most. In a queue a lorry leaves 15 m, and they start again one after another. Stuck behind something that stands, a driver takes a smaller gap in the next lane after 3 to 9 s.
+
+The player who drives on for 100 m gets a hit and run on record: the driver who was hit has seen it and reports it, with no police about too. A lorry that hits something hard at more than 60 km/h loses up to four pieces of its load, which stay on the road and in a save.
 
 ## Fictional pursuit causality
 
