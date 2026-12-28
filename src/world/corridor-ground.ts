@@ -52,6 +52,10 @@ const SHARED_DROP_M = .6;
 const SECTION_JOIN_M = 70;
 /** As far as this along the road from a join, the joined road says whose a place is. */
 const NEAR_JOIN_M = 1500;
+/** Its middle and corners. */
+const CELL_PLACES = [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+/** So far beyond a cell of its own a tile still looks for the other section's, metres. */
+const JOIN_SLACK_M = 8;
 /** Distance over which a tile eases onto a standing neighbour's heights. */
 const JOIN_M = 44;
 
@@ -394,10 +398,21 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
   // 0: another tile's, 1: ours, 2: drawn here too because its own tile may not be loaded.
   const owners = new Map<number, 0 | 1 | 2>();
   const joins = input.joins ?? {}, routeStart = start <= 1e-6, routeEnd = end >= route.length - 1e-3;
-  /** Whether any part of a cell lies on this side of a join; undefined where the nearest road decides as anywhere else. */
+  /**
+   * Whether any part of a cell lies on this side of a join; undefined where the nearest road decides as anywhere else. Where the road
+   * bends back beside a join that is so from one cell to the next, and the two sections' cells never lie on each other: both draw the cells there.
+   */
   const reaches = (meeting: SectionMeeting, x: number, z: number, half: number): boolean | undefined => {
-    const past = meeting.past(x, z); if (Math.abs(past) > meeting.sharedM) return past > 0 ? false : undefined;
-    return [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]].some(([a, b]) => { const at = meeting.line(x + a! * half, z + b! * half); return (at.near ? at.past : meeting.past(x + a! * half, z + b! * half)) < 8; });
+    let own = false, far = true;
+    for (const [a, b] of CELL_PLACES) {
+      const u = x + a * (half + JOIN_SLACK_M), v = z + b * (half + JOIN_SLACK_M), past = meeting.past(u, v);
+      if (past < -meeting.sharedM) { own = true; continue; }
+      if (past > meeting.sharedM) continue;
+      far = false;
+      const px = x + a * half, pz = z + b * half, at = meeting.line(px, pz);
+      if ((at.near ? at.past : meeting.past(px, pz)) < 8) own = true;
+    }
+    return far && own ? undefined : own;
   };
   const ownerOf = (i: number, j: number, s: number): 0 | 1 | 2 => {
     const k = nodeKey(i, j, s), known = owners.get(k); if (known !== undefined) return known;

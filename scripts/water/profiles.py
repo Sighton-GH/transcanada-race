@@ -3,7 +3,7 @@ Requires Python 3.11+, numpy, scipy, pyproj, shapely >=2.1. Run at repository ro
 """
 from pathlib import Path
 import tempfile,subprocess
-import json,gzip,math,base64
+import functools,json,gzip,math,base64
 import numpy as np
 import shapely as sh
 from pyproj import Transformer
@@ -41,7 +41,14 @@ def evenodd(lines):
         cuts=u[:,0]+(v[:,0]-u[:,0])*(y-u[:,1])/(v[:,1]-u[:,1])
         if len(cuts)%2==0 and (cuts<x).sum()%2:inside.append(face)
     return sh.union_all(inside) if inside else None
+# So far past its own survey a package still reads the next one's, metres.
+NEXT_M=12000
+@functools.cache
+def loaded(name):
+    return survey(next(l for l in legs['legs'] if l['id']==name))
 def load(leg):
+    return loaded(leg['id'])
+def survey(leg):
     folder=Path(leg['world'])
     ground=json.load(open(folder/'route-manifest.json'))['terrain']['url'].rsplit('/',1)[-1]
     origin,basis=frame(json.load(open(folder/ground))['origin'])
@@ -139,6 +146,7 @@ def fork(xy,h,seen):
         down,up=downhill(h[:k],trust[:k],False),downhill(h[k:],trust[k:],True)
         # Both have to be rivers: some of each was measured, and each falls towards the meeting.
         falls=down[0][0]-down[0][-1],up[0][-1]-up[0][0]
+        if min(seen[:k].mean(),seen[k:].mean())<.2:return np.inf
         if min(seen[:k].sum(),seen[k:].sum())<12 or min(falls)<3 or falls[0]>.02*along[k] or falls[1]>.02*(along[-1]-along[k]):return np.inf
         return down[1]+up[1]
     step=max(1,n//48)
@@ -146,8 +154,24 @@ def fork(xy,h,seen):
     best=min(range(max(short,best-step),min(n-short,best+step+1),max(1,step//6)),key=cost)
     return best if cost(best)<.7*one else None
 
+def beside(leg):
+    """The survey and the road of the packages before and after, in this one's frame: a river runs on past the end of the package,
+    and only the next one has measured it there."""
+    if 'legs' not in legs or leg not in legs['legs']:return
+    k=legs['legs'].index(leg);o,r=load(leg)[:2]
+    for other in legs['legs'][max(0,k-1):k]+legs['legs'][k+1:k+2]:
+        O,R,P,Q,*_=load(other)
+        def into(x,z,h):
+            xyz=O+np.column_stack((x,np.zeros(len(x)),z))@R
+            lon,lat,_=inverse.transform(*xyz.T)
+            return (np.column_stack(forward.transform(lon,lat,h))-o)@r.T
+        yield np.column_stack([into(P[:,0],P[:,1],P[:,2])[:,[0,2]],P[:,2]]),into(Q[:,0],Q[:,1],np.zeros(len(Q)))[:,[0,2]]
 def compile_leg(leg):
     o,r,p,q,areas,lines=load(leg)
+    low,high=p[:,:2].min(axis=0)-NEXT_M,p[:,:2].max(axis=0)+NEXT_M
+    own=cKDTree(q[:,:2])
+    for P,Q in beside(leg):
+        p=np.vstack([p,P[((P[:,:2]>low)&(P[:,:2]<high)).all(axis=1)]]);q=np.vstack([q,Q])
     tree=cKDTree(p[:,:2]);road=cKDTree(q[:,:2])
     # Mask pavement samples from either carriageway before fitting the bed.
     outside=road.query(p[:,:2])[0]>=18
@@ -167,11 +191,11 @@ def compile_leg(leg):
         else:
             count=max(2,math.ceil(line.length/(44 if brook else 62))+1)
             xy=sh.get_coordinates(sh.line_interpolate_point(line,np.linspace(0,line.length,count)))
-        if road.query(xy)[0].min()>2800 and (brook or g.area<1e6):skips+=1;return
+        if own.query(xy)[0].min()>2800 and (brook or g.area<1e6):skips+=1;return
         width=np.full(len(xy),2.) if brook else np.maximum(3.,sh.distance(sh.points(xy),g.boundary))
         dist,idx=tree.query(xy,k=7 if brook else 16)
         h=np.percentile(p[idx,2],35 if brook else 20,axis=1)
-        ok=dist[:,0]<np.maximum(90,width*.9)
+        ok=dist[:,0]<np.clip(width*.9,90,150)
         seen=ok
         # Water with an outline can still be read inside it, further down.
         if brook and not ok.any():
@@ -205,6 +229,10 @@ def compile_leg(leg):
                     mode=bins[np.argmax(counts)]/2
                     if max(counts)>.22*len(inside) and np.percentile(inside[:,2],10)>mode-2:
                         basin=np.median(inside[np.abs(inside[:,2]-mode)<.5,2])
+        if not brook and not ok.any() and not seen.any() and np.ptp(h)>60:
+            # Only the mountains around it were surveyed, not the valley it lies in.
+            print(leg['id'],'left out: nobody measured near it',round(g.area/1e6,2),flush=True)
+            return
         good=np.flatnonzero(np.isfinite(h))
         if not len(good):
             print(leg["id"],"omitted water without a local datum")

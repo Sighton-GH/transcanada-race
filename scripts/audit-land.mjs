@@ -1,17 +1,19 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
-export function* waterSamples(rings,step=32){
+/** `closed`: each line is a whole ring. The land cells hold the banks as they were mapped, often in parts that only make a ring together. */
+export function* waterSamples(rings,step=32,closed=true){
   // Even-odd scanlines respect holes and split channels.
   const zs=rings.flatMap(r=>r.map(p=>p.z));
   if(!zs.length)return;
   const lo=zs.reduce((a,b)=>Math.min(a,b)),hi=zs.reduce((a,b)=>Math.max(a,b));
   for(let z=lo+Math.min(step,hi-lo)/2;z<hi;z+=step){
     const xs=[];
-    for(const ring of rings)for(let i=0;i<ring.length;i++){
+    for(const ring of rings)for(let i=0;i<ring.length-(closed?0:1);i++){
       const a=ring[i],b=ring[(i+1)%ring.length];
       if((a.z>z)!==(b.z>z))xs.push(a.x+(b.x-a.x)*(z-a.z)/(b.z-a.z));
     }
+    if(xs.length%2)continue; // a part of the outline is missing
     xs.sort((a,b)=>a-b);
     for(let i=1;i<xs.length;i+=2){
       const n=Math.ceil((xs[i]-xs[i-1])/step);
@@ -35,7 +37,7 @@ export function inspectLand(route,folder,course,report){
     }
     for(const [kind,rings] of cell.land)if(kind===1){
       let first,count=0;
-      for(const p of waterSamples(rings.map(points))){
+      for(const p of waterSamples(rings.map(points),32,false)){
         const h=course(p.x,p.z);
         if(!Number.isFinite(h?.height)){first??=p;count++;}
       }

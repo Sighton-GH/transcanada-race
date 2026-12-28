@@ -11,7 +11,10 @@ export function insideWater(e:Float64Array,x:number,z:number){
 type Hit=((x:number,z:number)=>boolean)&{river?:boolean};
 /** A mapped sheet of water this long and, on average, this wide is a river or a lake: never a pond on a terrace beside one, nor a creek
  * that is mapped by its banks. */
-const RIVER_M=250,RIVER_WIDE_M=20;
+const RIVER_M=250,RIVER_WIDE_M=12;
+/** A land cell's shapes run on this far past its rim. One cut off there goes on in the next cell, however little of it lies here. */
+const PAD_M=32,LAND_CELL_M=4096;
+const atRim=(v:number)=>Math.abs(Math.abs(v-LAND_CELL_M*Math.round(v/LAND_CELL_M))-PAD_M)<.6;
 const CELL=32,key=(i:number,j:number)=>i*1048576+j;
 /** Square metres inside an outline by the even-odd rule, from a row every few metres: its banks may be mapped in parts that run
  * either way, so the usual sum along a ring says nothing. */
@@ -31,7 +34,9 @@ function filledArea(a:{z0:number;z1:number},rows:ReadonlyMap<number,readonly num
 export function outline(use:LandUse){
   const grid=new Map<number,Hit[]>(),
     /** Banks and middles by square: x and z of both ends, and half the width (0 for a bank). */
-    lines=new Map<number,number[]>();
+    lines=new Map<number,number[]>(),
+    /** The banks of rivers and lakes alone. */
+    shores=new Map<number,number[]>();
   function add(x0:number,z0:number,x1:number,z1:number,hit:(j:number)=>Hit|undefined){
     for(let j=Math.floor(z0/CELL);j<=z1/CELL;j++){
       const own=hit(j);
@@ -41,11 +46,11 @@ export function outline(use:LandUse){
       }
     }
   }
-  function line(ax:number,az:number,bx:number,bz:number,half:number){
+  function line(ax:number,az:number,bx:number,bz:number,half:number,into=lines){
     for(let i=Math.floor((Math.min(ax,bx)-half)/CELL);i<=(Math.max(ax,bx)+half)/CELL;i++)
       for(let j=Math.floor((Math.min(az,bz)-half)/CELL);j<=(Math.max(az,bz)+half)/CELL;j++){
-        const k=key(i,j),old=lines.get(k);
-        if(old)old.push(ax,az,bx,bz,half);else lines.set(k,[ax,az,bx,bz,half]);
+        const k=key(i,j),old=into.get(k);
+        if(old)old.push(ax,az,bx,bz,half);else into.set(k,[ax,az,bx,bz,half]);
       }
   }
   for(const cell of use.cells){
@@ -60,8 +65,10 @@ export function outline(use:LandUse){
         line(e[k],e[k+1],e[k+2],e[k+3],0);
       }
       let round=0;
-      for(let k=0;k<e.length;k+=4)round+=Math.hypot(e[k+2]-e[k],e[k+3]-e[k+1]);
-      const river=Math.max(a.x1-a.x0,a.z1-a.z0)>=RIVER_M&&filledArea(a,rows)*2/round>=RIVER_WIDE_M;
+      // What runs along the cell's rim is no bank.
+      for(let k=0;k<e.length;k+=4)if(!(e[k]===e[k+2]&&atRim(e[k])||e[k+1]===e[k+3]&&atRim(e[k+1])))round+=Math.hypot(e[k+2]-e[k],e[k+3]-e[k+1]);
+      const river=(Math.max(a.x1-a.x0,a.z1-a.z0)>=RIVER_M||[a.x0,a.x1,a.z0,a.z1].some(atRim))&&filledArea(a,rows)*2/round>=RIVER_WIDE_M;
+      if(river)for(let k=0;k<e.length;k+=4)line(e[k],e[k+1],e[k+2],e[k+3],0,shores);
       add(a.x0,a.z0,a.x1,a.z1,j=>{
         const row=rows.get(j);if(!row)return;
         const own=Float64Array.from(row),hit:Hit=(x,z)=>insideWater(own,x,z);
@@ -96,6 +103,19 @@ export function outline(use:LandUse){
     }
     return false;
   };
+  /** Metres to the bank of a river or a lake, where it is nearer than `limit`. */
+  const shore=(x:number,z:number,limit:number)=>{
+    let best=limit*limit;
+    for(let i=Math.floor((x-limit)/CELL);i<=(x+limit)/CELL;i++)for(let j=Math.floor((z-limit)/CELL);j<=(z+limit)/CELL;j++){
+      const own=shores.get(key(i,j));
+      if(own)for(let k=0;k<own.length;k+=5){
+        const u=own[k]!,v=own[k+1]!,dx=own[k+2]!-u,dz=own[k+3]!-v;
+        const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)));
+        best=Math.min(best,(x-u-t*dx)**2+(z-v-t*dz)**2);
+      }
+    }
+    return best<limit*limit?Math.sqrt(best):undefined;
+  };
   const nearby=(x:number,z:number,r:number)=>{
     for(let i=Math.floor((x-r)/32);i<=(x+r)/32;i++)for(let j=Math.floor((z-r)/32);j<=(z+r)/32;j++)
       if(grid.has(key(i,j)))return true;
@@ -109,7 +129,7 @@ export function outline(use:LandUse){
           if(hit(x,z))yield [x,z] as const;
     }
   }
-  return {hit,river,nearby,bank,samples};
+  return {hit,river,nearby,bank,shore,samples};
 }
 /** Corners that banks may add to the ground of one piece of road, and triangles it may have with them. */
 const BANK_CORNERS=16000,GROUND_FACES=58000;

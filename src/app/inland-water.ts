@@ -37,6 +37,8 @@ const WIDE_M=40;
 /** A river course this far below the drawn ground is checked against the ground. */
 /** How far around a point the ground of its channel is asked. */
 const REACH_M=96;
+/** Beside a river the land rises from the water at most this steeply (metres per metre) over the first metres, and is as it was at BANK_M. */
+const BANK_RISE=.7,BANK_FOOT_M=.35,BANK_FULL_M=12,BANK_M=40;
 /** The steepest side of a gorge, from the road down to the river. */
 const STEEPEST=2;
 export interface Sheet {
@@ -124,6 +126,43 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const reach=map.river(x,z)?course(x,z,undefined,true):undefined;
     return reach&&reach.grade<=CASCADE&&reach.height<ground+25&&reach.height>ground-GORGE_M?reach:undefined;
   };
+  /** A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches. */
+  const gauged=(x:number,z:number,height:number|undefined)=>{
+    for(const plane of crossings){
+      const {u,v}=planeCoordinates(plane,x,z),c=plane.crossing,along=u+plane.chainage;
+      const distance=Math.max(0,c.waterFromM-along,along-c.waterToM,Math.abs(v)-c.halfWidthM);
+      if(distance>180)continue;
+      const gauge=c.levelCGVD2013M+c.geoidM;
+      return {height:gauge+((height??gauge)-gauge)*distance/180,wake:!distance&&Math.abs(v)<40?1-Math.abs(v)/40:0};
+    }
+    return {height,wake:0};
+  };
+  /** How freely the land may be shaped at a place: 0 beside a road, a railway or a building, 1 well away from them. */
+  const room=(x:number,z:number)=>{
+    const {chainage,lateral}=near(x,z);
+    if(onStationGround(route,chainage,lateral,SETBACK_M)||nearBuilding(buildings,x,z,12)||!free(x,z,0,SETBACK_M))return 0;
+    let part=free(x,z,0,SETBACK_M+10)&&!nearBuilding(buildings,x,z,20)?1:.5;
+    for(const [r,left] of [[0,0],[5,0],[10,.35],[15,.7]] as const)for(let k=0;k<(r?8:1);k++){
+      const kind=use.at(x+r*Math.cos(k*Math.PI/4),z+r*Math.sin(k*Math.PI/4));
+      if(left<part&&(kind===LAND.street||kind===LAND.rail||kind===LAND.railyard||kind===LAND.parking))part=left;
+    }
+    return part;
+  };
+  // Coarse land ends beside a river as high as it stands there: it comes down to the water over the last metres, as a bank does.
+  // A brook that joins it comes down with the land. Only the place itself is asked, so two road pieces agree along their seam.
+  for(let i=0;i<p.length;i+=3){
+    const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z,d=map.shore(x,z,BANK_M);
+    if(d===undefined||map.river(x,z))continue;
+    const river=course(x,z,undefined,true);
+    if(!river||river.kind===2||river.grade>CASCADE)continue;
+    const y=p[i+1]!+anchor.y,original=route.frame.toGlobal({x,y,z}).height;
+    let level=gauged(x,z,river.height).height!;
+    for(const meeting of [meets.before,meets.after])if(meeting)level=meeting.level(x,z,level,original,true)!;
+    const over=original-level-BANK_FOOT_M-d*BANK_RISE;
+    if(over<=0||original-level>GORGE_M)continue;
+    const t=Math.max(0,(d-BANK_FULL_M)/(BANK_M-BANK_FULL_M));
+    p[i+1]!-=over*(1-t*t*(3-2*t))*room(x,z);
+  }
   for(let i=0;i<p.length;i+=3){
     const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
     const land=water(x,z)?LAND.water:LAND.none;
@@ -145,7 +184,7 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const main=mainCourse(x,z,original),reach=main??course(x,z,original);
     // Each piece knows only its own ground. Towards the next piece the water comes to the ground they share.
     const shared=(h:number)=>original+(h-original)*joint(x,z,REACH_M)/REACH_M;
-    let height=reach?.height, wake=0;
+    let height=reach?.height;
     // A course whose own heights went wrong (a valley side measured instead of the river) says nothing about the level here.
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
@@ -153,16 +192,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const astray=wide&&(over>25||over< -(main?GORGE_M:18));
     if(astray)height=undefined;
     let gorge=false;
-    // A surveyed bridge datum wins over a valley estimate. Fade the correction into its approaches.
-    for(const plane of crossings){
-      const {u,v}=planeCoordinates(plane,x,z),c=plane.crossing,along=u+plane.chainage;
-      const distance=Math.max(0,c.waterFromM-along,along-c.waterToM,Math.abs(v)-c.halfWidthM);
-      if(distance>180)continue;
-      const gauge=c.levelCGVD2013M+c.geoidM;
-      height=gauge+((height??gauge)-gauge)*distance/180;
-      if(!distance&&Math.abs(v)<40)wake=1-Math.abs(v)/40;
-      break;
-    }
+    const {height:measured,wake}=gauged(x,z,height);
+    height=measured;
     // In a deep gorge the middle of the river may lie beyond the DEM strip. A brook on the gorge's wall is not that river, nor is a lake above the road.
     if(scenery&&(reach?.kind!==2||map.river(x,z))&&y<route.sample(chainage).y&&(height===undefined||Math.abs(height-original)>8&&!wide)){
       const canyon=riverLevelAt(scenery,chainage);
