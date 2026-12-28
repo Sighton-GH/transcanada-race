@@ -1,0 +1,43 @@
+{
+  "inventoryModule":"original-inventory",
+  "routeId": "hwy1-horseshoe-bay-race-v1",
+  "legsFile": "tools/legs/highway-1-legs.json",
+  "sitesModule":"highway-1-sites",
+  "layout":"tools/legs/highway-1-layout.json",
+  "signs":{"survey":"tools/signs/highway-1-signs.json","anchors":"tools/signs/highway-1-anchors.json","extension":"tools/signs/alberta-highway-1-signs.json"},
+  "structureSurvey":{"source":"assets/geodata/bc-mot-east-structures.geojson.gz","exclude":["hope"],"wildlifeMinLon":-116.25,"wildlifeRef":"1","wildlifeName":"Banff wildlife crossing","railPattern":"Lafarge Rr"},
+  "snowSheds":{"leg":"revelstoke-golden","open":1,"extraWays":[296958324,296958333]},
+  "roads": "tools/road-links/highway-1-roads.json.gz",
+  "oppositeOffsetsM":{"hope":9},
+  "skipPoleLegs":["hope"],
+  "correctGroundLegs":["hope"],
+  "includeRoadsideAnswers":true,
+  "buildingCutoffM":232,
+  "roadModulePrefix": "hwy1-",
+  "mainRefs": ["1","TCH 1","BC 1","AB 1"],
+  "mainClasses": ["motorway","trunk","primary"],
+  "mainWays": [402743065,379462010,479260234,479260238],
+  "medianApproaches": [185020536,381640212,1577617084,230872991,230872992,358211350,358211351,41230940,1324481042],
+  "excludedTunnels": [135469482],
+  "flyoverStarts": [30574887],
+  "historicAlignments": {
+    "nrn-bc-hope-offline-v1": [[169600,170500]],
+    "hwy1-cache-creek-kamloops-dev-v1": [[71000,72150]],
+    "hwy1-kamloops-salmon-arm-dev-v1": [[50200,52350],[101900,103200]],
+    "hwy1-revelstoke-golden-dev-v1": [[102950,103950],[119650,121450]]
+  },
+  "litRegions": ["north-shore","metro","valley","valley-east"],
+  "litIntervalsM": [[433000,453000]],
+  "regions": ["north-shore","metro","valley","valley-east","canyon","thompson-canyon","dry-thompson","shuswap","monashee","selkirk","columbia","rockies"],
+  "wide": ["kamloops-salmon-arm","salmon-arm-revelstoke","revelstoke-golden","golden-banff"],
+  "regionEndsKm": [22.9,52,134,171.3,262,338,500,592,655,765,822],
+  "roadside": [
+    "tools/osm/hope-highway-1-roadside.json",
+    "tools/osm/hwy1-hope-cache-creek-roadside.json",
+    "tools/osm/hwy1-cache-creek-kamloops-roadside.json",
+    "tools/osm/hwy1-kamloops-salmon-arm-roadside.json",
+    "tools/osm/hwy1-salmon-arm-revelstoke-roadside.json",
+    "tools/osm/hwy1-revelstoke-golden-roadside.json",
+    "tools/osm/hwy1-golden-banff-roadside.json"
+  ]
+}

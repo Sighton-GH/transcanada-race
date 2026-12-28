@@ -1,3 +1,4 @@
+import {distantPasses} from './tile-workshop-distance';
 /**
  * Streaming the joined race route (src/world/race-world.ts): every section's package tiles in
  * one coordinator, at joined chainage.
@@ -32,7 +33,7 @@ export interface PilotSection {
   /** The folder the section is served from: `/world/` or `/world/legs/<id>/`. */
   servedAt: string;
   /** Runtime grading inputs in the section's own frame (its package terrain's water level). */
-  grading?: { waterLevelLocal?: number };
+  grading?: { waterLevelLocal?: number; ground?:(x:number,z:number)=>number|undefined };
 }
 /** Where a tile of the joined manifest comes from. */
 export interface SectionTile { section: PilotSection; descriptor: Readonly<NationalTileDescriptor>; manifest: Readonly<NationalManifest> }
@@ -166,12 +167,31 @@ export function moveIntoFrame<T extends Lease>(leases: readonly T[], trunks: Sol
         flow[i + 1] = m[6] * x + m[8] * z;
       }
     }
+    distantPasses.get(lease.mesh.positions)?.transform(p=>movePositions(p,d));
     for (const part of lease.mesh.cards ?? []) movePositions(part.positions, d);
     for (const part of lease.mesh.things?.parts ?? []) { movePositions(part.positions, d); turnNormals(part.normals); }
     for (const line of lease.mesh.things?.rails ?? []) movePositions(line.points, d);
     if (lease.mesh.things?.walks) movePositions(lease.mesh.things.walks,d);
     if (lease.mesh.things) { moveLamps(lease.mesh.things.lamps, d); moveAnimals(lease.mesh.things.animals, d); }
-    for (const part of lease.mesh.facades ?? []) if (!moved.has(part.positions)) { movePositions(part.positions, d); turnNormals(part.normals); }
+    for (const part of lease.mesh.facades ?? []) {
+      if(part.plane)movePositions(part.plane,d);
+      if(part.flat&&!moved.has(part.flat.positions)){
+        movePositions(part.flat.positions,d);turnNormals(part.flat.normals);
+      }
+      const matrices=part.instances;
+      if(!matrices){
+        if(!moved.has(part.positions)){movePositions(part.positions,d);turnNormals(part.normals);}
+      }else if(!moved.has(matrices)){
+        // Instances carry the cell translation. Their unit block stays in model space.
+        moved.add(matrices);
+        for(let i=0;i<matrices.length;i+=4){
+          const x=matrices[i],y=matrices[i+1],z=matrices[i+2],t=matrices[i+3];
+          matrices[i]=m[0]*x+m[1]*y+m[2]*z+t*d.x;
+          matrices[i+1]=m[3]*x+m[4]*y+m[5]*z+t*d.y;
+          matrices[i+2]=m[6]*x+m[7]*y+m[8]*z+t*d.z;
+        }
+      }
+    }
     const overlays = lease.mesh.overlays;
     if (overlays?.paintSurface) movePositions(overlays.paintSurface.positions, d);
     if (overlays?.paint) for (const line of overlays.paint) for (const row of line.rows) for (const v of [row.left, row.right]) {
@@ -251,7 +271,13 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
   for (const lease of leases) {
     const a = lease.anchor;
     bend(lease.mesh.positions, a);
-    for (const part of lease.mesh.facades ?? []) bend(part.positions, a);
+    for (const part of lease.mesh.facades ?? []){
+      if(part.plane)bend(part.plane,a);
+      if(part.flat)bend(part.flat.positions,a);
+      if(part.instances)bend(part.instances.subarray(12),a,16);
+      else bend(part.positions,a);
+    }
+    if(lease.mesh.inland)bend(lease.mesh.inland.positions,a);
     const overlays = lease.mesh.overlays;
     if (overlays?.paintSurface) bend(overlays.paintSurface.positions, a);
     if (overlays?.paint) for (const line of overlays.paint) for (const row of line.rows) for (const v of [row.left, row.right]) bend(v, a);
@@ -264,6 +290,7 @@ export function blendIntoJoin<T extends Lease>(leases: readonly T[], trunks: Sol
       lease.mesh = { ...lease.mesh, trees };
     }
     // What stands on the ground goes with it, or it would stand in the bent road, in the air or in the earth.
+    distantPasses.get(lease.mesh.positions)?.transform(p=>bend(p,a));
     for (const part of lease.mesh.cards ?? []) bend(part.positions, a);
     const { things } = lease.mesh;
     if (things) {

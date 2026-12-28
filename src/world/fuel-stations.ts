@@ -3,13 +3,7 @@
  * tools/fuel/; scripts/fuel-stations.mjs validates it against its packaged route and writes
  * the matching module under src/world/generated/. Edit the JSON, never the generated module.
  */
-import { HOPE_HIGHWAY_1_STATIONS } from './generated/hope-highway-1-stations';
-import { HWY1_HOPE_CACHE_CREEK_STATIONS } from './generated/hwy1-hope-cache-creek-stations';
-import { HWY1_CACHE_CREEK_KAMLOOPS_STATIONS } from './generated/hwy1-cache-creek-kamloops-stations';
-import { HWY1_KAMLOOPS_SALMON_ARM_STATIONS } from './generated/hwy1-kamloops-salmon-arm-stations';
-import { HWY1_SALMON_ARM_REVELSTOKE_STATIONS } from './generated/hwy1-salmon-arm-revelstoke-stations';
-import { HWY1_REVELSTOKE_GOLDEN_STATIONS } from './generated/hwy1-revelstoke-golden-stations';
-import { HWY1_GOLDEN_BANFF_STATIONS } from './generated/hwy1-golden-banff-stations';
+import {SPECS} from './generated/active-inventory';
 import { crossSection, undividedSection, type CrossSection } from './carriageway';
 import type { RouteSample } from './route';
 import { joinedSections } from './route-sections';
@@ -28,8 +22,7 @@ export interface FuelStationSpec {
   licences: readonly string[]; stations: readonly FuelStation[];
 }
 
-const SPECS: readonly FuelStationSpec[] = [HOPE_HIGHWAY_1_STATIONS, HWY1_HOPE_CACHE_CREEK_STATIONS,
-  HWY1_CACHE_CREEK_KAMLOOPS_STATIONS, HWY1_KAMLOOPS_SALMON_ARM_STATIONS, HWY1_SALMON_ARM_REVELSTOKE_STATIONS, HWY1_REVELSTOKE_GOLDEN_STATIONS, HWY1_GOLDEN_BANFF_STATIONS];
+
 
 /** Cross-section the stop stands beside: a divided carriageway, or a two-way undivided road. */
 export type SectionOf = (widthM: number) => CrossSection;

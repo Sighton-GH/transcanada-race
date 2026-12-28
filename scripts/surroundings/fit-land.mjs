@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {config,legsFile} from '../route-input.mjs';
 /**
  * Fits the mapped land to the highway as the game draws it (land-fit.ts; docs/SURROUNDINGS.md).
  *
@@ -17,7 +18,7 @@ import { build as esbuild } from 'esbuild';
 import { ROOT } from '../osm/roadside-common.mjs';
 import { SECTIONS, clampOutline, clipLine } from './land-common.mjs';
 
-const MAPPED = resolve(ROOT, 'tools/surroundings/land-cells.json.gz'), INDEX = resolve(ROOT, 'src/world/generated/land-cells.ts'), ROADS = resolve(ROOT, 'tools/road-links/highway-1-roads.json.gz');
+const MAPPED = resolve(ROOT, config.mappedCells??'tools/surroundings/land-cells.json.gz'), INDEX = resolve(ROOT, 'src/world/generated/land-cells.ts'), ROADS = resolve(ROOT, config.roads);
 const fileOf = (key, sha256) => `cell-${key.replace(',', '_').replaceAll('-', 'm')}-${sha256.slice(0, 12)}.json`;
 
 /** Keeps cells as mapped: { routeId: { 'i,j': cell } }. */
@@ -27,7 +28,7 @@ async function game() {
   return import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'));
 }
 async function sectionsOf(m) {
-  const legs = JSON.parse(readFileSync(join(ROOT, 'tools/legs/highway-1-legs.json'), 'utf8')).legs.map(l => ({ prefix: l.servedAt, folder: join(ROOT, l.world) })).sort((a, b) => b.prefix.length - a.prefix.length);
+  const legs = JSON.parse(readFileSync(join(ROOT, legsFile), 'utf8')).legs.map(l => ({ prefix: l.servedAt, folder: join(ROOT, l.world) })).sort((a, b) => b.prefix.length - a.prefix.length);
   const fetcher = async input => { const path = String(input), leg = legs.find(l => path.startsWith(l.prefix)); return new globalThis.Response(Uint8Array.from(readFileSync(join(leg.folder, path.slice(leg.prefix.length))))); };
   globalThis.fetch = fetcher; return (await m.loadRaceWorld(fetcher)).sections.map(s => s.world.route);
 }

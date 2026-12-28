@@ -13,7 +13,9 @@ from scipy.sparse.csgraph import dijkstra,connected_components
 from scipy.optimize import isotonic_regression
 from scipy.ndimage import median_filter,gaussian_filter1d
 
-legs=json.load(open('tools/legs/highway-1-legs.json'))
+import os
+spec=json.load(open(os.environ.get('TCR_ROUTE','tools/legs/highway-1.json')))
+legs=spec if 'legs' in spec else json.load(open(spec['legsFile']))
 forward=Transformer.from_crs(4979,4978,always_xy=True)
 inverse=Transformer.from_crs(4978,4979,always_xy=True)
 def frame(p):

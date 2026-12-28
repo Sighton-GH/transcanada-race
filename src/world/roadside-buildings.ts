@@ -1,5 +1,6 @@
+import {pack4} from '../trials/pack-4';
 import {townAt} from "./town-look";
-import {outline,duplicates} from "./outline.mjs";
+import {outline,duplicates,Footprints} from "./outline.mjs";
 /**
  * Buildings beside the Hope drive from mapped footprints (src/world/osm-roadside.ts):
  * OpenStreetMap, and NRCan's LiDAR-extracted footprints in West Vancouver.
@@ -28,6 +29,8 @@ export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 
 
 /** A building that passed the ground checks, in the route frame (metres). */
 export interface PlacedBuilding {
+  readonly service?:string;readonly fabric?:string;
+  readonly wallMaterial?:ReturnType<typeof wallMaterial>;
   readonly town?:ReturnType<typeof townAt>;
   readonly id: string;
   /** Footprint, counter-clockwise from above, x east and z north. */
@@ -116,14 +119,14 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
   const { route, osm, sampler, anchor, interval } = options, out: PlacedBuilding[] = [];
   const drop = (rule: BuildingDrop) => { if (options.drops) options.drops[rule] = (options.drops[rule] ?? 0) + 1; };
   let first = true;
-  const seen:ReturnType<typeof outline>[]=[];
+  const seen:ReturnType<typeof outline>[]=[],index=new Footprints();
   const owned=new Set(Array.from(osm.buildingsIn(interval[0],interval[1]),b=>b.id));
   for(const building of osm.buildingsIn(interval[0]-500,interval[1])){
     if (!first) yield;
     first = false;
     const ring = footprintOf(route, building);
     const boundary=outline(ring);
-    if(seen.some(q=>duplicates(q,boundary)))continue;
+    if(pack4.review==='a'?!index.add(boundary,.33):seen.some(q=>duplicates(q,boundary)))continue;
     seen.push(boundary);if(!owned.has(building.id))continue;
     let low = Infinity, high = -Infinity, missing = false;
     for (const p of ring) {
@@ -166,7 +169,7 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     const road = route.sample(centre.chainage), dx = road.x - cx, dz = road.z - cz, distance = Math.hypot(dx, dz) || 1;
     const town=townAt(building.ring[0].lat,building.ring[0].lon,undefined,centre.distance);
     const heightFactor=town&&building.modelledHeight&&["apartment","hotel","office","retail"].includes(kind)?town.height:1;
-    out.push({ town,id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + heightFactor*plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
+    out.push({ service:building.service,fabric:building.fabric,wallMaterial:wallMaterial(kind,building.fabric),town,id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + heightFactor*plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
       bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: Math.min(high + FLOOR_ABOVE_GROUND_M, low + HIGHEST_FOOTING_M) + anchor.y, facing: { x: dx / distance, z: dz / distance } });
   }
   // A roof on posts belongs to something: one that stands by itself in the grass is left out.
@@ -272,4 +275,26 @@ export function buildingMeshes(buildings: readonly PlacedBuilding[], anchor: Rea
     walls: { positions: new Float32Array(wp), indices: new Uint32Array(wi), uvs: new Array<number>(wp.length / 3 * 2).fill(0) },
     roofs: { positions: new Float32Array(rp), indices: new Uint32Array(ri), uvs: new Array<number>(rp.length / 3 * 2).fill(0) },
   };
+}
+
+export function wallMaterial(kind:BuildingKind,fabric?:string):'wood'|'metal'|'concrete'|'glass'|'brick'{
+  for(const token of fabric?.toLowerCase().split(/[;,|/]/)??[])switch(token.replace(/[^a-z]/g,'')){
+    case 'clapboard':case 'woodenshingles':case 'woodcladding':case 'log':return 'wood';
+    case 'claybrick':case 'brickveneer':case 'redbrick':return 'brick';
+    case 'curtainwall':case 'glasspanels':return 'glass';
+    case 'aluminum':case 'corrugatedmetal':case 'metalpanels':case 'galvanizedsteel':return 'metal';
+    case 'concreteblocks':case 'precastconcrete':case 'cinderblock':return 'concrete';
+    case 'wood':case 'timber':case 'woodpanels':case 'logs':return 'wood';
+    case 'brick':case 'bricks':case 'masonry':return 'brick';
+    case 'glass':case 'glazing':return 'glass';
+    case 'aluminium':case 'steel':case 'metal':case 'sheetmetal':return 'metal';
+    case 'concrete':case 'cementblock':case 'reinforcedconcrete':return 'concrete';
+  }
+  switch(kind){
+    case 'greenhouse':case 'office':return 'glass';
+    case 'house':case 'barn':case 'shed':case 'mobile':case 'townhouse':return 'wood';
+    case 'warehouse':case 'farmshed':case 'tank':case 'canopy':case 'garage':return 'metal';
+    case 'retail':case 'church':case 'civic':case 'motel':return 'brick';
+    default:return 'concrete';
+  }
 }

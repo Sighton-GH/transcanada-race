@@ -40,6 +40,7 @@ export class LandUse {
     for (let r = radiusM; r > 1; r -= 6) for (let k = 0, n = r > 8 ? 16 : 8; k < n; k++) { const a = k * 2 * Math.PI / n; if (this.at(x + Math.cos(a) * r, z + Math.sin(a) * r) === LAND.water) return true; }
     return false;
   }
+  disturbance(x:number,z:number){return this.square(x,z)?.disturbance?.(x,z)??0;}
   field(x: number, z: number): Field | null { return this.square(x, z)?.field(x, z) ?? null; }
   region(x: number, z: number): Region | null { return this.square(x, z)?.region ?? null; }
 }

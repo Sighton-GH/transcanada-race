@@ -1,3 +1,7 @@
+import {DistantPass,distantPasses} from './tile-workshop-distance';
+import {refine} from '../world/refine-ground';
+import {tileClocks} from './tile-workshop-timing';
+import {pack4} from '../trials/pack-4';
 import {trials} from '../trials/pack-3';
 import {gradeLots} from '../world/lot-grade';
 import { landmarkViews } from '../world/land-notices';
@@ -17,7 +21,7 @@ import { insideInterchangeArea, onInterchangePavement } from '../world/interchan
 import { WATER_BED_M } from '../world/corridor-grading';
 import { LAND, regionAt, type Region } from '../world/land-classes';
 import { landHash } from '../world/land-map';
-import { TREES_BY_LOOK_M, FOREST, scatterLand } from '../world/land-scatter';
+import { TREES_BY_LOOK_M, FOREST, scatterLand,scatterDistant } from '../world/land-scatter';
 import { reliefNoise } from '../world/natural-ground';
 import { treeKinds } from '../world/land-species';
 import { buildFerryTerminal } from '../world/ferry-terminal';
@@ -48,6 +52,7 @@ import { TREE_SHORE_M as SHORE_M } from '../world/land-map';
  * the tracks, and beyond the verge none on fields and lots.
  */
 export function standsOnLand(use: LandUse | null, tree: Pick<PlacedTree, 'x' | 'z' | 'offsetM'>): boolean {
+  if(pack4.farms==='a'&&use&&use.disturbance(tree.x,tree.z)>0)return false;
   if (!use) return true;
   const kind = use.at(tree.x, tree.z);
   return !(use.waterWithin(tree.x, tree.z, SHORE_M) || kind === LAND.street || kind === LAND.rail || (tree.offsetM > ROADSIDE_ROW_M && OPEN.has(kind)));
@@ -70,6 +75,32 @@ export const LAND_REACH_M = 1000;
 export function roadside(route: WorldRoute, fromM: number, toM: number) {
   const stations = Array.from({ length: Math.max(2, Math.ceil((toM - fromM) / 20) + 1) }, (_, k, n = Math.max(2, Math.ceil((toM - fromM) / 20) + 1)) => stationAt(route, fromM + (toM - fromM) * k / (n - 1)));
   const found: Beside = { chainage: 0, lateral: 0, beyond: Infinity };
+  if(pack4.tiles!=='now'&&stations.length<1000){
+    // Each 64 m square keeps all candidates within its diagonal of
+    // the closest centre sample. Triangle inequality excludes the rest.
+    const grid=new Map<number,Uint16Array>(),scratch=new Uint16Array(stations.length);
+    return (x:number,z:number)=>{
+      const i=Math.floor(x/64),j=Math.floor(z/64),key=i*1048576+j;
+      let ids=grid.get(key);
+      if(!ids){
+        const X=i*64+32,Z=j*64+32;
+        let nearest=Infinity,n=0;
+        for(const p of stations)nearest=Math.min(nearest,(p.x-X)**2+(p.z-Z)**2);
+        const limit=(Math.sqrt(nearest)+91)**2;
+        for(let k=0;k<stations.length;k++){
+          const p=stations[k];
+          if((p.x-X)**2+(p.z-Z)**2<=limit)scratch[n++]=k;
+        }
+        ids=scratch.slice(0,n);grid.set(key,ids);
+      }
+      let best=Infinity,at=stations[0];
+      for(let k=0;k<ids.length;k++){
+        const p=stations[ids[k]],d=(p.x-x)**2+(p.z-z)**2;
+        if(d<best){best=d;at=p;}
+      }
+      return besideStation(at,x,z,best,found);
+    };
+  }
   return (x: number, z: number) => {
     let best = Infinity, at = stations[0]!;
     for (const station of stations) { const d = (x - station.x) ** 2 + (z - station.z) ** 2; if (d < best) { best = d; at = station; } }
@@ -154,13 +185,16 @@ const LEVEL_FROM_M = .9;
  * that run out into the hillside. The road's own ground and the edges of the tile stay as they are.
  */
 export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, osm: OsmRoadside | null | undefined, interval: readonly [number, number], pavement?: { mesh: SurfaceMesh; anchor: Vec3 }, use?: LandUse): number {
+  const strict=pack4.review==='a';
+  const pavedLot=(kind:number|undefined)=>kind===LAND.parking||kind===LAND.commercial||kind===LAND.industrial;
+  if(strict&&use)refine(terrain,3,(x,z,d)=>d>5&&pavedLot(use.at(x,z))?.5:0,5500);
   const sampler = new SurfaceSampler([terrain.mesh], 48), { anchor } = terrain, { positions } = terrain.mesh, pads: { lot:boolean; ring: { x: number; z: number }[]; level: number; reach: number; x0: number; z0: number; x1: number; z1: number }[] = [];
   for (const building of osm?.buildingsIn(interval[0], interval[1])??[]) {
     const ring = footprintOf(route, building).map(p => ({ x: p.x - anchor.x, z: p.z - anchor.z }));
     let low = Infinity, high = -Infinity; for (const p of ring) { const y = sampler.sampleHeight(p.x, p.z); if (y === undefined) { low = NaN; break; } low = Math.min(low, y); high = Math.max(high, y); }
     if (!(high - low > LEVEL_FROM_M) || high - low > 16) continue;
     // Banks as steep as grass stands on: about one in two.
-    const lot=trials.lots!=="now"&&isPavedLot(building), reach = (lot?28:3) + (high - low) * 1.1, xs = ring.map(p => p.x), zs = ring.map(p => p.z); pads.push({ lot,ring, level: (low + high) / 2, reach, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach });
+    const lot=(strict||trials.lots!=="now")&&isPavedLot(building), reach = (lot?28:3) + (high - low) * 1.1, xs = ring.map(p => p.x), zs = ring.map(p => p.z); pads.push({ lot,ring, level: (low + high) / 2, reach, x0: Math.min(...xs) - reach, x1: Math.max(...xs) + reach, z0: Math.min(...zs) - reach, z1: Math.max(...zs) + reach });
   }
   if (!pads.length&&!use) return 0;
   const lots=new Uint8Array(positions.length/3);
@@ -169,7 +203,8 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
   const near = roadside(route, Math.max(0, interval[0] - 300), Math.min(route.length, interval[1] + 300)); let moved = 0;
   for (let i = 0; i < positions.length; i += 3) {
     const x = positions[i]!, z = positions[i + 2]!, here = cells.get(`${Math.floor(x / size)},${Math.floor(z / size)}`); const kind=use?.at(x+anchor.x,z+anchor.z);
-    const lot=kind===LAND.parking||kind===LAND.commercial||kind===LAND.industrial;
+    const lot=pavedLot(kind);
+    if(strict&&(kind===LAND.water||kind===LAND.street||kind===LAND.rail||use?.waterWithin(x+anchor.x,z+anchor.z,1.5)))continue;
     if(lot)lots[i/3]=1;
     if(!here&&!lot)continue;
     let most = 0, sum = 0, levels = 0;
@@ -180,9 +215,10 @@ export function terraceBuildings(route: WorldRoute, terrain: { mesh: SurfaceMesh
     if (insideInterchangeArea(route, chainage, lateral, 2) || onStationGround(route, chainage, lateral, 6) || nearHighwayStructure(route, x + anchor.x, z + anchor.z, 2) || paved?.has(squareKey(x, z))) continue;
     const keep = Math.min(1, Math.max(0, (beyond - 1) / 9)) * Math.min(1, Math.max(0, Math.min(chainage - interval[0], interval[1] - chainage) / 25));
     if(lot&&keep===1)lots[i/3]=2;
+    if(strict&&most&&keep===1&&here?.some(p=>p.lot&&insideRing(p.ring,x,z)))lots[i/3]=2;
     if (most&&keep > 0) { positions[i + 1]! += (levels / sum - positions[i + 1]!) * most * keep; moved++; }
   }
-  if(lots.includes(1)||lots.includes(2))terrain.mesh.lotSlope=gradeLots(positions,terrain.mesh.indices,lots,trials.lots==='b');
+  if(lots.includes(1)||lots.includes(2))terrain.mesh.lotSlope=gradeLots(positions,terrain.mesh.indices,lots,strict||trials.lots==='b');
   return moved;
 }
 function ringDistance(ring: readonly { x: number; z: number }[], x: number, z: number): number {
@@ -242,6 +278,7 @@ export function growWoods(route: WorldRoute, terrain: { mesh: SurfaceMesh; ancho
   const sea = seaLevel(route, interval[0]), planted = new Set((terrain.mesh.trees ?? []).map(tree => `${Math.round(tree.x / 7)},${Math.round(tree.z / 7)}`)), out: PlacedTree[] = [], step = WOOD_TREE_STEP_M;
   for (let a = Math.floor(x0 / step); a <= x1 / step; a++) for (let b = Math.floor(z0 / step); b <= z1 / step; b++) {
     const x = (a + .12 + .76 * landHash(a, b, 61)) * step, z = (b + .12 + .76 * landHash(a, b, 62)) * step, kind = use.at(x, z);
+    if(pack4.farms==='a'&&use.disturbance(x,z)>0)continue;
     const wood = isWood(kind), ground = woodedAt(use, home, x, z); if (!ground) continue;
     if (use.waterWithin(x, z, SHORE_M) || planted.has(`${Math.round(x / 7)},${Math.round(z / 7)}`)) continue;
     const { beyond, chainage, lateral } = near(x, z); const belt = !wood && BELT_SHARE[use.region(x, z) ?? home] !== undefined;
@@ -356,7 +393,14 @@ export function wholeRoad(route: WorldRoute, anchor: Readonly<Vec3>) {
 /** The poles along the highway for the plan of a tile's lines. */
 export const plannedPoles = (route: WorldRoute, [fromM, toM]: readonly [number, number], anchor: Vec3): HighwayPole[] => highwayPoles(route, [fromM - LINE_PLAN_M, toM + LINE_PLAN_M], anchor);
 
-export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}, lines?: { readonly book: LineBook; readonly sheet: LineSheet }): void {
+export function growLand(...args:Parameters<typeof landSteps>){for(const _ of landSteps(...args)){/* synchronous caller */}}
+export async function growLandPasses(...args:Parameters<typeof landSteps>){
+  for(const _ of landSteps(...args)){
+    await new Promise<void>(resolve=>setTimeout(resolve,0));
+    args[8]?.throwIfAborted();
+  }
+}
+function* landSteps(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor: Vec3 }, use: LandUse, buildings: readonly PlacedBuilding[], interval: readonly [number, number], raceOffsetM: number, joins: SectionJoins = {}, lines?: { readonly book: LineBook; readonly sheet: LineSheet },signal?:AbortSignal):Generator<void> {
   const near = roadside(route, Math.max(0, interval[0] - 500), Math.min(route.length, interval[1] + 500));
   const sampler = ownGround(route, terrain, near, joins), bounds = boundsAlong(route, interval, LAND_REACH_M), region = regionAt((interval[0] + interval[1]) / 2 + raceOffsetM);
   const sea = seaLevel(route, interval[0]);
@@ -369,12 +413,14 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     terrain.mesh = { ...terrain.mesh, forest: Float32Array.from(clear) };
   }
   const free = takenBeside(route, near, buildings), taken = (x: number, z: number, margin = 6, banks = false) => !!excluded?.(x, z) || free(x, z, margin, banks);
-  terrain.mesh.things = buildThings({ route, routeId: route.id, ...(lines ? { lines } : {}), past: pastJoins(route, near, joins), plan: wholeRoad(route, terrain.anchor), ...(service ? { serviceLane: service } : {}), buildings, cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: aboveAnchor(lowWireBeside(route, near), terrain.anchor), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildings, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
+  terrain.mesh.things = buildThings({ route, interval, routeId: route.id, ...(lines ? { lines } : {}), past: pastJoins(route, near, joins), plan: wholeRoad(route, terrain.anchor), ...(service ? { serviceLane: service } : {}), buildings, cells: use.cells, use, region, sampler, anchor: terrain.anchor, bounds, beyondVerge: (x, z) => near(x, z).beyond, taken: (x, z) => taken(x, z, 7), clearing: clearingBeside(route, near), lowWire: aboveAnchor(lowWireBeside(route, near), terrain.anchor), railDeck: (deck => (x: number, z: number) => { const d = deck(x, z); return d && { ...d, y: d.y - terrain.anchor.y }; })(railDeckBeside(route, near)), built: (x, z) => { const { chainage, lateral } = near(x, z); return nearBuilding(buildings, x, z, 2) || onStationGround(route, chainage, lateral, 4) || nearHighwayStructure(route, x, z, 2); },
     toRoad: (x, z) => { const { chainage, lateral } = near(x, z), heading = route.sample(chainage).heading, side = lateral < 0 ? 1 : -1; return { x: Math.cos(heading) * side, z: -Math.sin(heading) * side }; },
     highwayLamps: highwayLamps(route, interval), highwayPoles: plannedPoles(route, interval, terrain.anchor), roadFence: highwayFence(route, interval, raceOffsetM),
     ...(interval[0] < 1 && raceOffsetM < 1 ? { own: (out: ThingBuilder) => buildFerryTerminal(route, terrain.anchor, out) } : {}) });
   const close: number[] = [];
-  terrain.mesh.cards = scatterLand({
+  const clock=signal&&tileClocks.get(signal);
+  clock?.mark('furniture');
+  const scatter:import('../world/land-scatter').ScatterInput={
     route,
     close,
     use, region, sampler, anchor: terrain.anchor, bounds,
@@ -383,7 +429,24 @@ export function growLand(route: WorldRoute, terrain: { mesh: SurfaceMesh; anchor
     bushTaken: (x, z) => taken(x, z, 3, true),
     room: (x, z, groundY) => { const { chainage, beyond } = near(x, z); return treeRoomM(route, chainage, beyond, groundY, sea?.(x, z)); },
     trees: terrain.mesh.trees ?? [], cardWidthM: species => FOLIAGE_SPECIES[species]!.cardWidthM, broadleaf: species => FOLIAGE_SPECIES[species]!.kind === 'broadleaf',
-  });
+  };
+  if(pack4.tiles==='b'){
+    const nearCards=scatterLand({...scatter,pass:'near'});
+    terrain.mesh.cards=nearCards;
+    clock?.mark('cards/near');
+    yield;
+    if(clock){
+      // Terrain is later bent and moved in place. Keep an immutable source
+      // for the distant sampler and let the frame hooks move only its output.
+      const source={anchor:scatter.anchor,mesh:{...terrain.mesh,positions:terrain.mesh.positions.slice()}};
+      const farInput={...scatter,sampler:ownGround(route,source,near,joins)};
+      delete farInput.close;
+      distantPasses.set(terrain.mesh.positions,new DistantPass(()=>scatterLand({...farInput,pass:'far'}),()=>scatterDistant(farInput)));
+    }else{
+    const far=scatterLand({...scatter,pass:'far'});
+    terrain.mesh.cards=nearCards.concat(far);
+    }
+  }else{terrain.mesh.cards=scatterLand(scatter);clock?.mark('cards');}
   // In the section's frame, and indexed by place when the tile has been moved to where it stands (world-streaming-pilot.ts).
   const { solids } = terrain.mesh.things, { anchor } = terrain;
   terrain.mesh.solids = { close: Float32Array.from(close), things: moveThings(solids, (x, y, z) => ({ x: x + anchor.x, y: y + anchor.y, z: z + anchor.z })) };

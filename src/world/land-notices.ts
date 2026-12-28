@@ -1,3 +1,4 @@
+import {layout} from './generated/route-sites';
 import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
 export const summitArches=[[-1.35,2.05,5.4,0],[1.95,1.18,3.45,.8]] as const;
 
@@ -23,7 +24,7 @@ const stone: Rgb = [139, 136, 126],
   cedar: Rgb = [122, 80, 56];
 export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
   const { route, anchor, sampler } = input;
-  if (!route) return;
+  if (!route||!layout.legacyMemorials) return;
   const place = (lat: number, lon: number, height: number) => {
     const p = route.frame.toLocal({ lat, lon, height });
     const x = p.x - anchor.x,
@@ -187,6 +188,7 @@ export function roadsideMemorials(input: ThingsInput, out: ThingBuilder) {
 // shoulder. Real structures and the ground continue to occlude the view.
 export function landmarkViews(route: NonNullable<ThingsInput['route']>, bounds: ThingsInput['bounds']) {
   const rays: ((x: number, z: number) => boolean)[] = [];
+  if(!layout.legacyMemorials)return undefined;
   for (const [lat, lon, height, offsets] of [
     [...upper],
     // View toward the near carrier on the mapped cable.

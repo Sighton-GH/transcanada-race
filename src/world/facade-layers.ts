@@ -31,12 +31,12 @@ export const OPENING = {
   /** Lit panels under a canopy; fuel pump face; price board. */
   soffitLight: 22, pump: 23, price: 24,
   /** Four signs a layer, stacked. */
-  signs: 25, signLayers: 4,
+  signs: 25, signLayers: 5,
 } as const;
-export const OPENING_LAYERS = 29;
+export const OPENING_LAYERS = 30;
 export const SIGNS_PER_LAYER = 4;
 /** Generic trade words only: no brand, no real business. */
-export const SIGN_WORDS = ['CAFE', 'GROCERY', 'BAKERY', 'PHARMACY', 'HARDWARE', 'TIRES', 'FURNITURE', 'DENTAL', 'PIZZA', 'AUTO PARTS', 'STORAGE', 'LUMBER', 'MOTEL', 'HOTEL', 'OFFICES', 'FUEL'] as const;
+export const SIGN_WORDS = ['CAFE', 'GROCERY', 'BAKERY', 'PHARMACY', 'HARDWARE', 'TIRES', 'FURNITURE', 'DENTAL', 'PIZZA', 'AUTO PARTS', 'STORAGE', 'LUMBER', 'MOTEL', 'HOTEL', 'OFFICES', 'FUEL','ELM SCHOOL','CEDAR STOP','VALE INN','PINE MART'] as const;
 export type SignWord = (typeof SIGN_WORDS)[number];
 
 /** How an opening's glass behaves after dark. */

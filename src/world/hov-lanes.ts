@@ -6,7 +6,7 @@
  * other.
  */
 import type { HovSection } from './corridor-spec';
-import { HOPE_HIGHWAY_1_CORRIDOR } from './generated/hope-highway-1';
+import { corridorData } from './generated/active-inventory';
 import { sectionChainage } from './route-sections';
 
 /** Vehicles may cross the line beside the HOV lane where it is broken. */
@@ -16,13 +16,13 @@ export const HOV_SOLID_REACH_M = 450;
 
 export function hovSectionAt(routeId: string, chainage: number): HovSection | undefined {
   const at = sectionChainage(routeId, chainage);
-  if (at.routeId !== HOPE_HIGHWAY_1_CORRIDOR.routeId) return undefined;
-  return HOPE_HIGHWAY_1_CORRIDOR.hovSections?.find(s => at.chainage >= s.fromM && at.chainage < s.toM);
+  if (at.routeId !== corridorData.routeId) return undefined;
+  return corridorData.hovSections?.find(s => at.chainage >= s.fromM && at.chainage < s.toM);
 }
 
 /** The line between the HOV lane and the lane beside it, or undefined where there is no HOV lane. */
 export function hovLineAt(routeId: string, chainage: number): HovLine | undefined {
   if (!hovSectionAt(routeId, chainage)) return undefined;
   const at = sectionChainage(routeId, chainage).chainage;
-  return HOPE_HIGHWAY_1_CORRIDOR.interchanges?.some(i => Math.abs(i.chainageM - at) < HOV_SOLID_REACH_M) ? 'solid' : 'broken';
+  return corridorData.interchanges?.some(i => Math.abs(i.chainageM - at) < HOV_SOLID_REACH_M) ? 'solid' : 'broken';
 }

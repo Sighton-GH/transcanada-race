@@ -1,4 +1,7 @@
 import {damageFacade} from "./car-wall-contact";
+import {delayedCards,scheduleCards} from '../app/tile-workshop-late';
+import {weatherConcrete} from './land-concrete';
+import {setGroundTier} from '../trials/pack-4';
 import {addWalks} from './people';
 import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
@@ -98,6 +101,7 @@ export interface SurfaceMesh {lotSlope?:{grade:number;x:number;z:number};mappedW
  /** Terrain tiles of a joined race route: where this ground lies on the ground map (src/world/land-map.ts). */
  land?:LandPlace;
  /** What grows on that land beyond the detailed trees. */
+ cardBytes?:number;
  cards?:readonly LandCardPart[];
  /** What is built there beyond the first row, with the places of its street lamps and railways. */
  things?:LandThings;
@@ -119,6 +123,7 @@ function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uv
 }
 function seedRandom(seed:number){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};}
 export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,profile:QualityProfile,surfaceMode:'legacy'|'streamed'='legacy'):WorldVisual {
+ setGroundTier(profile.detail);
  const casters=new SceneryCasters(),root=new TransformNode('source-geographic-world',scene),materials:(PBRMaterial|StandardMaterial)[]=[],textures:BaseTexture[]=[],trees:Mesh[]=[];
  const {dispose:disposeStations,solids:stationSolids,places}=buildFuelStations(scene,route,stationsForRoute(route.id),root),solids:StaticSolid[]=[...stationSolids,...ferrySolids(route)];
  new DrawCandidates(scene,root,places);
@@ -135,6 +140,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const hillside=surfaceMode==='streamed'?new HillsideLand(scene,route):null;
   // Its outer part is left to the far mountains wherever those are drawn.
   const wideHills=new Set<Mesh>();let farLand=profile.farView>0&&profile.farTerrainStep>0;
+ weatherConcrete(barrierSurface);weatherConcrete(structureSurface);
   const scanned=[asphaltSurface,groundSurface,shoulderSurface,barrierSurface,railSurface,thinSteel,structureSurface,buildings,...Object.values(waterSurfaces),...Object.values(canyonGround)],asphalt=asphaltSurface.material,ground=groundSurface.material,shoulder=shoulderSurface.material;
  // What each surface is made of up close: worn lanes, long grass, streaked concrete (look/surface-look.ts).
  const surfaceArt=SurfaceArt.of(scene),looks=(kind:Parameters<typeof lookLike>[1],...surfaces:readonly ScannedSurface[])=>{for(const surface of surfaces)lookLike(scene,kind,surface.material,surface.minimumMaterial);};
@@ -312,10 +318,14 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  };
  /** The small parts of buildings: near only, and left out on Minimum. */
  const facadeDetails=new Set<Mesh>();let detailRangeM=0;
- const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0)mesh.addLODLevel(detailRangeM,null);};
+ const rangeDetail=(mesh:Mesh)=>{mesh.removeLODLevel(null as unknown as Mesh);mesh.setEnabled(detailRangeM>0);if(detailRangeM>0){
+  const range=mesh.name.includes('-near-')?Math.min(155,detailRangeM*.3):detailRangeM;
+  mesh.addLODLevel(range,null);mesh.metadata={...mesh.metadata,facadeRange:range};
+ }};
  trees.push(...forest.meshes);
  const signAtlas=new SignAtlas(scene);
  const setQuality=(next:QualityProfile)=>{forest.state.smooth=next.samples>1&&next.post>0;
+  setGroundTier(next.detail);
   signAtlas.setShare(next.shadows===0?SIGN_PAGE_SHARE_MINIMUM:1);
   treeBudget=next.trees;forest.setDetail(next.detail);surfaceArt.detail=next.detail;if(streamTrees&&grownTrees!==next.detail>1){grownTrees=next.detail>1;refreshTileTrees();}else selectTrees(treeFocus);farLand=next.farView>0&&next.farTerrainStep>0;hillside?.forest.setShare(hillForestShare(next));for(const mesh of wideHills)if(mesh.isEnabled(false)===farLand)mesh.setEnabled(!farLand);minimumSurfaceActive=next.detail<2;
   for(const binding of scannedMeshBindings)binding.mesh.material=minimumSurfaceActive?binding.surface.minimumMaterial:binding.sourceMaterial;
@@ -397,6 +407,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  // Tile meshes never move on their own: their matrices are worked out once, and again only when the origin moves.
  const still=new Set<Mesh>();
  const originMoved=()=>{snow.setRoot(root.position);hillside?.setRoot(root.position);root.computeWorldMatrix(true);for(const mesh of still)mesh.freezeWorldMatrix();};
+ const stagedCards=new WeakMap<SurfaceMesh,()=>void>();
  function* installSteps(staged:Mesh[]|null,id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings){
   if(!streamedSurfacesActive)throw new Error('Streamed surface mode is not enabled.');
   const key=`${id}:${kind}`;
@@ -437,6 +448,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     const mesh=facadeMesh(scene,`streamed-building${part.detail?'-detail':''}-${id}-${part.key}`,part);mesh.parent=root;
     if(anchor)damageFacade(mesh,part,anchor);
     reclaim.push(()=>{facadeDetails.delete(mesh);ranges.delete(mesh);unbindScannedMesh(mesh);mesh.dispose(false,false);});
+    if(part.flat){
+     const flat=facadeMesh(scene,mesh.name+'-flat',part.flat);
+     flat.parent=root;bindScannedMesh(flat,buildings);mesh.addLODLevel(165,flat);
+     reclaim.push(()=>{unbindScannedMesh(flat);flat.dispose(false,false);});
+    }
     bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}else ranges.add(mesh,'building');
     installed.push(mesh)
     if(staged){staged.push(mesh);mesh.setEnabled(false);yield;first=scene.meshes.length}
@@ -477,6 +493,16 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     }
    }
    if(kind==='terrain'&&cards&&surface.cards)for(const part of surface.cards){const mesh=cards.mesh(`land-cards-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});if(staged)yield* pause();}
+   const feed=delayedCards.get(surface);
+   if(cards&&feed){
+     const start=()=>reclaim.push(scheduleCards(feed,part=>{
+       const mesh=cards.mesh('distant-'+id+'-'+part.key,part);mesh.parent=root;
+       if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
+       mesh.freezeWorldMatrix();still.add(mesh);
+       return ()=>{still.delete(mesh);mesh.dispose(false,false);};
+     }));
+     if(stagedCards.has(surface))stagedCards.set(surface,start);else start();
+   }
    if(kind==='terrain'&&things&&surface.things)for(const part of surface.things.parts){const mesh=things.tilePart(`land-things-${id}-${part.key}`,part);mesh.parent=root;if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);reclaim.push(()=>{mesh.dispose(false,false);});if(staged)yield* pause();}
    if(kind==='terrain'&&surface.things?.lamps.length&&anchor){lamps.addStreetLamps(id,{heads:surface.things.lamps,anchor});reclaim.push(()=>lamps.removeStreetLamps(id));}
    if(kind==='terrain'&&surface.things?.walks?.length&&anchor)reclaim.push(addWalks(scene,surface.things.walks,anchor,surface.things.crossings,surface.things.cycles));
@@ -594,9 +620,11 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  }
  /** Creates a surface's meshes and buffers hidden, so the drawing of a new tile can be built over several frames; `show` puts them on screen. */
  const stageStreamedSurface=(...surface:Parameters<typeof installStreamedSurface>)=>{
+  const body=surface[2];stagedCards.set(body,()=>{});
   const first=scene.meshes.length,dispose=installStreamedSurface(...surface),made=scene.meshes.slice(first).filter(mesh=>mesh.isEnabled(false));
   for(const mesh of made)mesh.setEnabled(false);
-  return {show:()=>{for(const mesh of made)if(!mesh.isDisposed())mesh.setEnabled(true);},dispose};
+  let start=stagedCards.get(body);stagedCards.delete(body);
+  return {show:()=>{start?.();start=undefined;for(const mesh of made)if(!mesh.isDisposed())mesh.setEnabled(true);},dispose};
  };
  let dryHere=false,snowLook:SceneryLook|null=null,snowAt:{x:number;z:number;lon:number;lat:number;seaM:number}|null=null;
  /** Keeps the snow line of the mapped land where it lies here: looked up again every 400 m of road. */
@@ -611,7 +639,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   snowLook=look;
  };
  return {get trainM(){return trains?.nearestMovingM;},rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageParts,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
-  signAtlas.flush(warming?Infinity:2);
+  things?.setClock(time);signAtlas.flush(warming?Infinity:2);
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z},snow.amount);if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);
   // Road paint holds glass beads that send light back to the driver, so it stays readable at night (less so when wet).

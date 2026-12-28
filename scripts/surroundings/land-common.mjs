@@ -10,10 +10,8 @@ import { LocalFrame } from '../../src/world/geodesy.ts';
 import { ROOT, loadJson } from '../osm/roadside-common.mjs';
 
 /** The sections of the race, their packages and their short names. */
-export const SECTIONS = [
-  ['hope', 'hope-drive'], ['hope-cache-creek', 'hwy1-hope-cache-creek'], ['cache-creek-kamloops', 'hwy1-cache-creek-kamloops'], ['kamloops-salmon-arm', 'hwy1-kamloops-salmon-arm'],
-  ['salmon-arm-revelstoke', 'hwy1-salmon-arm-revelstoke'], ['revelstoke-golden', 'hwy1-revelstoke-golden'], ['golden-banff', 'hwy1-golden-banff'],
-].map(([id, folder]) => ({ id, folder, world: `assets/geodata/${folder}/world` }));
+import {config,sections as SECTIONS} from '../route-input.mjs';
+export {SECTIONS};
 
 /** An item of the extract: `outlines` are lists of [lat, lon]; `roles` has 'i' for an inner outline. */
 function unpackItem([id, tags, outlines, roles = '', lost = 0]) {
@@ -38,7 +36,7 @@ export function readRoadsideAnswers(folder = 'assets/geodata/osm-roadside') {
     const { elements } = JSON.parse(gunzipSync(readFileSync(resolve(ROOT, folder, section, 'raw', file))));
     for (const e of elements) {
       const id = e.type[0] + e.id, tags = e.tags ?? {}, line = g => g.filter(Boolean).map(p => [p.lat, p.lon]);
-      if (e.type === 'node') { if (tags.amenity) groups.points.set(id, { id, tags, outlines: [[[e.lat, e.lon]]], roles: '', lost: 0 }); continue; }
+      if (e.type === 'node') { if (tags.amenity || tags.emergency || tags.highway) groups.points.set(id, { id, tags, outlines: [[[e.lat, e.lon]]], roles: '', lost: 0 }); continue; }
       const members = e.type === 'relation' ? e.members.filter(m => m.type === 'way' && m.geometry) : null;
       const item = { id, tags, outlines: members ? members.map(m => line(m.geometry)) : [line(e.geometry ?? [])], roles: members ? members.map(m => m.role === 'inner' ? 'i' : 'o').join('') : '', lost: 0 };
       if (item.outlines.every(o => o.length > 1)) groups[tags.building ? 'buildings' : 'land'].set(id, item);
@@ -64,9 +62,9 @@ export class SectionRoad {
   }
   /** Extra width of the other carriageway, for a point on its side of a divided highway (the Hope section). */
   otherSide(station, [x, z]) {
-    if (this.id !== 'hope') return 0;
+    const gap=config.oppositeOffsetsM?.[this.id];if(gap===undefined)return 0;
     const i = this.stations.indexOf(station), a = this.stations[Math.max(0, i - 1)], b = this.stations[Math.min(this.stations.length - 1, i + 1)];
-    return (x - station.x) * (b.z - a.z) - (z - station.z) * (b.x - a.x) < 0 ? station.w + 9 : 0;
+    return (x - station.x) * (b.z - a.z) - (z - station.z) * (b.x - a.x) < 0 ? station.w + gap : 0;
   }
   /** Nearest station within `reach` metres of a plan position, or null. */
   nearest(x, z, reach) {

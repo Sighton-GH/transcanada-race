@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 type Node={x:number;z:number;height:number};
 export function network(edges:[Node,Node][]){
   const nodes=new Map<string,Node[]>(),next=new Map<Node,Node[]>();
@@ -10,7 +11,21 @@ export function network(edges:[Node,Node][]){
       nodes.set(key,group);
     }
   }
-  for(const group of nodes.values())for(const p of group)for(const q of group)
+  // A tributary may enter across a bucket edge. Use actual distance,
+  // avoid coupling a parallel course three metres away on a separate bench.
+  if(pack4.review==='a'){
+    for(const group of nodes.values())for(const p of group){
+      const x=Math.round(p.x/4),z=Math.round(p.z/4);
+      for(let i=x-1;i<=x+1;i++)for(let j=z-1;j<=z+1;j++){
+        const other=nodes.get(i+','+j);
+        if(other)for(const q of other)if(q!==p&&Math.abs(p.height-q.height)<3&&Math.hypot(p.x-q.x,p.z-q.z)<2.1){
+          const list=next.get(p)??[];
+          if(!list.includes(q))list.push(q);
+          next.set(p,list);
+        }
+      }
+    }
+  }else for(const group of nodes.values())for(const p of group)for(const q of group)
     if(q!==p&&Math.abs(p.height-q.height)<3)next.set(p,[...(next.get(p)??[]),q]);
   // Propagate lowest feasible upstream caps, including around cycles.
   const queue=[...next.keys()].sort((a,b)=>a.height-b.height),done=new Set<Node>();

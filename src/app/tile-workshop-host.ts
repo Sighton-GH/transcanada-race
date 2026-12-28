@@ -1,4 +1,9 @@
-import {trials as pack3} from '../trials/pack-3';
+import {distantPasses,uploads,type DistantPass} from './tile-workshop-distance';
+import {slices,type Slice} from './tile-workshop-pieces';
+import {encodePacket} from './tile-workshop-stream';
+import {TileTimer,tileClocks} from './tile-workshop-timing';
+import {pack4,setGroundTier} from '../trials/pack-4';
+import {trials} from '../trials/pack-3';
 import {postBends} from '../world/roadside-damage';
 /**
  * The worker's side of the tile workshop (tile-workshop.ts). It opens the same streaming installer as the page,
@@ -67,7 +72,8 @@ export class TileWorkshopHost {
 
   receive(request: WorkshopRequest): void {
     if (request.type === 'open') {
-      if(request.pack3)Object.assign(pack3,request.pack3);
+      if(request.pack3)Object.assign(trials,request.pack3);
+      if(request.pack4)Object.assign(pack4,request.pack4);
       this.opened = this.open(request.lengthM);
       // Ready once the tiles that stand on the page are known here: the next one joins its ground to theirs.
       this.opened.then(async () => { while (this.standing) await this.queue; this.post({ type: 'ready' }, []); }).catch((error: unknown) => { this.post({ type: 'broken', message: String(error) }, []); });
@@ -90,8 +96,13 @@ export class TileWorkshopHost {
     }
     const { id, tileId } = request, controller = new AbortController();
     this.running.set(id, controller);
+    // Serialize joins and collision commits only. A released tile can finish
+    // sending its decorative batches while the next install is in progress.
+    let release!:()=>void;
+    const committed=new Promise<void>(resolve=>{release=resolve;});
     const work = request.type === 'read' ? this.read(tileId, controller.signal).then(tile => { const { pilotSurfaces: _raw, ...light } = tile; return light as NationalTileData; })
-      : (this.queue = this.queue.then(() => this.prepare(id, tileId, controller.signal, request.paint)));
+      : this.queue.then(() => {setGroundTier(request.detail??2);return this.prepare(id, tileId, controller.signal,release,request.paint);}).finally(release);
+    if(request.type==='prepare')this.queue=committed;
     void Promise.resolve(work as Promise<NationalTileData | WorkshopTile>).then(tile => {
       this.post({ type: 'done', id, tile }, request.type === 'prepare' ? [...buffersOf(tile)] : []);
     }, (error: unknown) => {
@@ -128,12 +139,14 @@ export class TileWorkshopHost {
     return tile;
   }
   /** Prepares a tile and keeps it as installed until its request is released; returns what it would have installed. */
-  private async install(id: number, tileId: string, signal: AbortSignal) {
+  private async install(id: number, tileId: string, signal: AbortSignal,timer?:TileTimer) {
     const parts = await this.opened!;
     const abandon = () => { if (signal.aborted) throw new DOMException('Tile preparation cancelled', 'AbortError'); };
     abandon();
     const tile = this.tiles.get(tileId) ?? await this.read(tileId, signal);
+    timer?.mark("read");
     const stage = await parts.installer.prepare(tile, { frame: parts.frame, generation: 0, signal, maximumResidentBytes: Number.MAX_SAFE_INTEGER });
+    timer?.mark("geometry");
     const capture = this.capture = { surfaces: [] as WorkshopSurface[], solids: new Set<SurfaceMesh>(), trunks: [] as SolidTrunk[] };
     let installed: NationalInstalledTile;
     try { installed = stage.commit(); } catch (error) { stage.discard(); throw error; } finally { this.capture = null; }
@@ -142,14 +155,82 @@ export class TileWorkshopHost {
     this.prepared.set(id, installed);
     return capture;
   }
-  private async prepare(id: number, tileId: string, signal: AbortSignal, paint?: PlannedPaint): Promise<WorkshopTile> {
-    const capture = await this.install(id, tileId, signal);
+  private async prepare(id: number, tileId: string, signal: AbortSignal, release:()=>void, paint?: PlannedPaint): Promise<WorkshopTile> {
+    const timer=new TileTimer();
+    tileClocks.set(signal,timer);
+    const capture = await this.install(id, tileId, signal,timer).finally(()=>tileClocks.delete(signal));
+    timer.mark('commit');
     const facades = capture.surfaces.some(surface => 'facades' in surface.mesh);
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins.
-    const surfaces = capture.surfaces.map(surface => structuredClone(surface));
-    for (const surface of surfaces) if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface);
+    const surfaces:WorkshopSurface[]=[];
+    let index=0,bytes=0;
+    const send=async(value:WorkshopSurface|Slice,position:number)=>{
+      const {blocks,header}=encodePacket(value);
+      for(const packet of blocks()){
+        if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+        bytes+=packet.bytes.byteLength;
+        this.post({type:'block',id,packet},[packet.bytes.buffer as ArrayBuffer]);
+        if(bytes>=256*1024){bytes=0;await new Promise<void>(r=>setTimeout(r,0));}
+      }
+      this.post({type:'header',id,header,index:position},[]);
+    };
+    const split=pack4.tiles==='b';
+    const delayed:{index:number;work:DistantPass}[]=[];
+    const later:{index:number;slice:Slice}[]=[];
+    for(let pass=0;pass<(split?2:1);pass++){
+      for(const original of capture.surfaces){
+        if(split&&Number(!original.solid)!==pass)continue;
+        if(signal.aborted)throw new DOMException('Cancelled','AbortError');
+        const surface=structuredClone(original);
+        if(!facades||(surface.kind!=='building'&&surface.kind!=='roof'))prepareRenderBuffers(surface);
+        if(split){
+          surface.mesh.cardBytes=surface.mesh.cards?.reduce((sum,p)=>sum+p.positions.byteLength+p.shape.byteLength+p.kind.byteLength+p.indices.byteLength,0);
+          const work=distantPasses.get(original.mesh.positions);
+          if(work){
+            delayed.push({index,work});
+            distantPasses.delete(original.mesh.positions);
+            surface.mesh.cardBytes=(surface.mesh.cardBytes??0)+farReserve;
+          }
+          const parts=Array.from(slices(surface.mesh));
+          await send(surface,-1);
+          for(const slice of parts){
+            if(slice.kind!=='cards'){await send(slice,index);continue;}
+            const near=slice.items.filter(p=>!p.key.endsWith('/far'));
+            if(near.length)await send({kind:'cards',items:near},index);
+            for(const part of slice.items)if(part.key.endsWith('/far'))later.push({index,slice:{kind:'cards',items:[part]}});
+          }
+          index++;
+        }else surfaces.push(surface);
+        timer.mark('buffers/'+original.kind);
+      }
+    }
+    timer.mark('render transfer');
     const road = capture.surfaces.find(surface => surface.kind === 'road'), interval = road?.mesh.interval;
     const roadMarkings = road && paint && interval?.[0] === paint.interval[0] && interval[1] === paint.interval[1] ? laidPaint(paint.lines.map(line => movedTo(line, road.anchor)), road.mesh) : undefined;
-    return { surfaces, trunks: capture.trunks, ...(roadMarkings ? { roadMarkings } : {}) };
+    timer.mark("paint");
+    const tile={timings:timer.times,surfaces,trunks:capture.trunks,...(roadMarkings?{roadMarkings}:{})};
+    if(!later.length&&!delayed.length)return tile;
+    this.post({type:'near',id,tile},[...buffersOf(tile)]);
+    release();
+    for(const {index,work} of delayed){
+      await new Promise<void>(resolve=>setTimeout(resolve,0));
+      let left=farReserve;
+      for await(const part of work.stream(signal))for(const chunk of uploads(part)){
+        const size=chunk.indices.byteLength+chunk.positions.byteLength+chunk.shape.byteLength+chunk.kind.byteLength;
+        if(size>left)break;
+        left-=size;
+        signal.throwIfAborted();
+        // This pass owns its buffers exclusively. Transfer them once.
+        this.post({type:'slice',id,index,slice:{kind:'cards',items:[chunk]}},[...buffersOf(chunk)]);
+        bytes+=size;
+        if(bytes>=256*1024){bytes=0;await new Promise<void>(resolve=>setTimeout(resolve,0));}
+      }
+      timer.mark('cards/far');
+    }
+    for(const {index,slice} of later)await send(slice,index);
+    timer.mark('distant transfer');
+    return {timings:timer.times,surfaces:[],trunks:[]};
   }
 }
+
+const farReserve=4*1024*1024;

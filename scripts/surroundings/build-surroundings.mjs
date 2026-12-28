@@ -10,7 +10,7 @@
  * Data (c) OpenStreetMap contributors, ODbL 1.0. The land cells are a derived database under the same licence.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ROOT } from '../osm/roadside-common.mjs';
 import { BARRIERS, LAND, STREETS, STREET_HALF_WIDTH_M, THINGS, regionAt } from '../../src/world/land-classes.ts';
@@ -21,9 +21,9 @@ export const ATTRIBUTION = 'Land, water, streets, railways and buildings beyond 
 /** How far from the road each kind is kept, metres. */
 const REACH = { land: 1500, building: 1000, street: 1300, minorStreet: 1000, rail: 1800, power: 1500, minorLine: 700, barrier: 220, thing: 1500 };
 /** The mountain sections draw their ground out to the valley walls. */
-const WIDE = new Set(['kamloops-salmon-arm', 'salmon-arm-revelstoke', 'revelstoke-golden', 'golden-banff']);
-/** Joined race chainage of each section's start (src/race/generated/highway-1-legs.ts). */
-const START_M = Object.fromEntries([...readFileSync(resolve(ROOT, 'src/race/generated/highway-1-legs.ts'), 'utf8').matchAll(/"servedAt": "\/world\/(?:legs\/([a-z-]+)\/)?",[\s\S]*?"joinOffsetM": ([\d.]+)/g)].map(m => [m[1] ?? 'hope', Number(m[2])]));
+import {config,offsets} from '../route-input.mjs';
+const WIDE=new Set(config.wide??[]);
+const START_M=offsets();
 if (SECTIONS.some(section => START_M[section.id] === undefined)) throw new Error('A road section has no place in the race');
 
 /** Land worked in fields: its record also says the crop, the bearing of its sides (hundredths of a radian), a number of its own and its size in hectares. */
@@ -123,14 +123,22 @@ function compileSection(section, extract, trains) {
   // ---- Areas -----------------------------------------------------------------------------------
   const land = [];
   for (const item of extract.groups.land) {
-    const kind = landClass(item.tags); if (!kind) continue;
+    const t=item.tags;
+    const event=t.natural==='avalanche_path'||t.hazard==='avalanche'?'slide':
+      ['burnt','burned'].includes(t.natural)||t.fire==='yes'||t.burn_date?'burn':
+      ['clearcut','logging'].includes(t.landuse)||t.harvest==='clearcut'||t.harvest_date?'cut':'';
+    const year=String(t.burn_date??t.harvest_date??t.start_date??'').match(/^\d{4}/)?.[0];
+    const epoch=Number(String(extract.made).slice(0,4));
+    if(event&&year&&Number(year)>epoch)continue;
+    const age=year?Math.max(0,epoch-Number(year)):0;
+    const kind = event?LAND.wood:landClass(t); if (!kind) continue;
     const lines = placed(item, landReach); if (!lines) continue;
     const size = Math.abs(lines.reduce((sum, l, k) => sum + (item.roles[k] === 'i' ? -1 : 1) * Math.abs(areaOf(l)), 0));
     if (size < 60) continue;
-    land.push({ kind, size: item.roles ? Math.max(size, (b => (b[1] - b[0]) * (b[3] - b[2]) * .3)(boxOf(lines))) : size, lines: lines.map(l => thin(l, kind === LAND.water ? .8 : 1.2)), ...(FARMED.has(kind) ? { farm: [namedCrop(item.tags), Math.round(mainBearing(lines) * 100), hashId(item.id), Math.round(size / 1000) / 10] } : {}), id: item.id });
+    land.push({ eventYear:event?Number(year??1):0, kind, size: item.roles ? Math.max(size, (b => (b[1] - b[0]) * (b[3] - b[2]) * .3)(boxOf(lines))) : size, lines: lines.map(l => thin(l, kind === LAND.water ? .8 : 1.2)), ...(event?{farm:[event,0,hashId(item.id),age||0]}:FARMED.has(kind) ? { farm: [namedCrop(item.tags), Math.round(mainBearing(lines) * 100), hashId(item.id), Math.round(size / 1000) / 10, ...boxOf(lines).map(Math.round)] } : {}), id: item.id });
   }
   // Large areas first, what lies on them after; water last of all.
-  land.sort((a, b) => Number(a.kind === LAND.water) - Number(b.kind === LAND.water) || b.size - a.size || (a.id < b.id ? -1 : 1));
+  land.sort((a, b) => Number(a.kind === LAND.water) - Number(b.kind === LAND.water) || a.eventYear-b.eventYear || b.size - a.size || (a.id < b.id ? -1 : 1));
   for (const area of land) eachCell(area.lines, 0, (i, j, x, z) => {
     // Areas are cut half a map square past the cell, so that a cell's edge texels see what lies beyond.
     const cut = area.lines.map(l => clampOutline(l, x - 32, z - 32, x + CELL_M + 32, z + CELL_M + 32)).filter(l => l.length > 1 && !(l.every(p => p[0] === x + CELL_M + 32) || l.every(p => p[1] === z - 32) || l.every(p => p[1] === z + CELL_M + 32)));
@@ -199,7 +207,7 @@ function compileSection(section, extract, trains) {
     const at = placed(item, REACH.building); if (!at) continue;
     const ring = thin(at[0], .4), [x0, x1, z0, z1] = boxOf([ring]), x = (x0 + x1) / 2, z = (z0 + z1) / 2, near = road.nearest(x, z, REACH.building);
     // Buildings within 240 m stand in the roadside file already (docs/OSM-ROADSIDE.md).
-    if (!near || near.distance < 232) continue;
+    if (!near || near.distance < (config.buildingCutoffM??12)) continue;
     const size = Math.abs(areaOf(ring)); if (size < 24 || size > 60000) continue;
     const cell = cellAt(Math.floor(x / CELL_M), Math.floor(z / CELL_M)); if (!cell) continue;
     const r = rectangle(ring), t = item.tags, b = t.building, levels = number(t['building:levels']), height = number(t.height) ?? (levels ? levels * 3.1 + 1.2 : 0);
@@ -207,17 +215,22 @@ function compileSection(section, extract, trains) {
     cell.buildings.push([Math.round((r.x - cell.i * CELL_M) / STEP_M), Math.round((r.z - cell.j * CELL_M) / STEP_M), Math.round(r.half * 2 / STEP_M), Math.round(r.wide * 2 / STEP_M), Math.round(r.angle * 100), Math.round(height * 10), kind]); count('buildings');
   }
   for (const item of extract.groups.points) {
-    const t = item.tags, m = t.man_made, kind = m === 'silo' || m === 'bunker_silo' ? THINGS.silo : m === 'storage_tank' ? THINGS.tank : m === 'water_tower' ? THINGS.waterTower : m === 'chimney' ? THINGS.chimney : m === 'mast' || m === 'communications_tower' || (m === 'tower' && t['tower:type'] !== 'observation') ? THINGS.mast : t.power === 'tower' || t.power === 'portal' ? THINGS.pylon : t.natural === 'tree' ? THINGS.tree : t.highway === 'street_lamp' ? THINGS.lamp : t.railway === 'station' ? THINGS.station : -1;
+    const t = item.tags, m = t.man_made, kind = m === 'silo' || m === 'bunker_silo' ? THINGS.silo : m === 'storage_tank' ? THINGS.tank : m === 'water_tower' ? THINGS.waterTower : m === 'chimney' ? THINGS.chimney : m === 'mast' || m === 'communications_tower' || (m === 'tower' && t['tower:type'] !== 'observation') ? THINGS.mast : t.power === 'tower' || t.power === 'portal' ? THINGS.pylon : t.natural === 'tree' ? THINGS.tree : t.highway === 'street_lamp' ? THINGS.lamp : t.railway === 'station' ? THINGS.station : t.emergency==='fire_hydrant'?THINGS.hydrant:['waste_basket','waste_disposal'].includes(t.amenity)?THINGS.bin:t.highway==='bus_stop'||t.public_transport==='platform'&&t.bus==='yes'?THINGS.bus:t.highway==='stop'?THINGS.stop:t.highway==='traffic_signals'||t.crossing==='traffic_signals'?THINGS.signal:t.highway==='crossing'?THINGS.crossing:-1;
     if (kind < 0 || !inBox(item)) continue;
     const all = item.outlines[0].map(([a, b]) => road.place(a, b)), [x0, x1, z0, z1] = boxOf([all]), x = (x0 + x1) / 2, z = (z0 + z1) / 2, near = road.nearest(x, z, REACH.thing);
     // Lamps of the highway itself stand just behind its shoulder.
-    if (!near || near.distance < (kind === THINGS.lamp ? near.station.w / 2 + 1 : 14)) continue;
+    if (!near || kind<THINGS.hydrant&&near.distance < (kind === THINGS.lamp ? near.station.w / 2 + 1 : 14)) continue;
     const cell = cellAt(Math.floor(x / CELL_M), Math.floor(z / CELL_M)); if (!cell) continue;
-    cell.things.push([kind, Math.round((x - cell.i * CELL_M) / STEP_M), Math.round((z - cell.j * CELL_M) / STEP_M), Math.round((number(t.height) ?? 0) * 10), Math.round(Math.max(x1 - x0, z1 - z0) * 10)]); count('things');
+    const timed=kind===THINGS.signal;
+    const period=number(t['traffic_signals:cycle_time']??t.cycle_time);
+    const shift=Number.parseFloat(t['traffic_signals:offset']);
+    const green=number(t['traffic_signals:green_time']);
+    const amber=number(t['traffic_signals:yellow_time'])??3;
+    cell.things.push([kind, Math.round((x - cell.i * CELL_M) / STEP_M), Math.round((z - cell.j * CELL_M) / STEP_M), timed?Math.round(period??0):Math.round((number(t.height) ?? 0) * 10), timed?Math.round(Number.isFinite(shift)?shift:0):Math.round(Math.max(x1 - x0, z1 - z0) * 10),...(timed&&green?[green,amber]:[])]); count('things');
   }
   const files = {};
   for (const cell of [...cells.values()].sort((a, b) => a.i - b.i || a.j - b.j)) {
-    if (!cell.land.length && !cell.streets.length && !cell.rails.length && !cell.buildings.length) continue;
+    if (!cell.land.length && !cell.streets.length && !cell.rails.length && !cell.buildings.length && !cell.things.length) continue;
     const { i, j, ...rest } = cell; files[`${i},${j}`] = JSON.stringify({ schema: 'tcr-land-cell/1', i, j, ...rest });
   }
   return { routeId: road.routeId, files, counts, lit: litStretches(extract, road, startM, inBox), poles: poleStretches(section, extract, road, inBox) };
@@ -238,7 +251,7 @@ function offHighway(line, road) {
  * Stretches of the highway with street lamps: where the map marks it lit, and through the interchanges of
  * the towns and cities (docs/SURROUNDINGS.md), where the map says nothing either way.
  */
-const LIT_AT_INTERCHANGES = new Set(['north-shore', 'metro', 'valley', 'valley-east']);
+const LIT_AT_INTERCHANGES = new Set(config.litRegions??[]);
 function litStretches(extract, road, startM, inBox) {
   const marks = [], add = (a, b) => marks.push([Math.max(0, Math.round(a)), Math.min(Math.round(road.length), Math.round(b))]);
   for (const item of extract.groups.streets) {
@@ -246,7 +259,7 @@ function litStretches(extract, road, startM, inBox) {
     if ((!link && !(main && t.lit === 'yes')) || t.lit === 'no' || !inBox(item)) continue;
     const at = item.outlines[0].map(([a, b]) => road.place(a, b)).map(p => road.nearest(p[0], p[1], link ? 90 : 45)).filter(Boolean).map(n => n.station.s); if (!at.length) continue;
     const from = Math.min(...at), to = Math.max(...at);
-    if (main) { if (at.length > 1) add(from, to); } else if (LIT_AT_INTERCHANGES.has(regionAt(startM + from)) || (startM + from > 433000 && startM + from < 453000)) add(from - 120, to + 120);
+    if (main) { if (at.length > 1) add(from, to); } else if (LIT_AT_INTERCHANGES.has(regionAt(startM + from)) || (config.litIntervalsM??[]).some(([a,b])=>startM+from>a&&startM+from<b)) add(from - 120, to + 120);
   }
   const out = []; for (const [a, b] of marks.sort((p, q) => p[0] - q[0])) { const last = out.at(-1); if (last && a <= last[1] + 150) last[1] = Math.max(last[1], b); else out.push([a, b]); }
   return out.filter(([a, b]) => b - a > 60);
@@ -259,7 +272,7 @@ const SEEN_POLES = [[190.4, 192.2, -1], [234.6, 236.9, 1], [309, 311, 1], [313.4
  * side with more of them. The map gives too few of these poles to place them from it. [from, to, side]
  */
 function poleStretches(section, extract, road, inBox) {
-  if (section.id === 'hope') return [];
+  if (config.skipPoleLegs?.includes(section.id)) return [];
   const homes = [];
   for (const item of extract.groups.buildings) {
     if (!inBox(item)) continue; const [lat, lon] = item.outlines[0][0], [x, z] = road.place(lat, lon), near = road.nearest(x, z, 260); if (!near) continue;
@@ -288,7 +301,18 @@ function rectangle(ring) {
 export function main(args = process.argv.slice(2)) {
   const at = args.indexOf('--extract'), path = at >= 0 ? args[at + 1] : existsSync(resolve(ROOT, 'assets/geodata/surroundings/tcr-surroundings.bin')) ? 'assets/geodata/surroundings/tcr-surroundings.bin' : null;
   const extract = path ? readExtract(path) : readRoadsideAnswers(), index = {}, lamps = {}, poles = {}, only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
-  if (path) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
+  if(config.forestExtract){
+    const mapped=readExtract(config.forestExtract).groups;
+    for(const key of ['land','water','streets']){
+      const present=new Map(extract.groups[key].map(item=>[item.id,item]));
+      for(const item of mapped[key]??[]){
+        const existing=present.get(item.id);
+        if(existing)existing.tags={...existing.tags,...item.tags};
+        else {extract.groups[key].push(item);present.set(item.id,item);}
+      }
+    }
+  }
+  if (path&&config.includeRoadsideAnswers) for (const item of readRoadsideAnswers().groups.points) extract.groups.points.push(item);
   const beside = args.indexOf('--roadside'); if (beside >= 0) { const more = readExtract(args[beside + 1]); Object.assign(extract.groups, { wires: more.groups.wires, barriers: more.groups.barriers }); const had = new Set(extract.groups.points.map(p => p.id)); for (const lamp of more.groups.lamps) if (!had.has(lamp.id)) extract.groups.points.push(lamp); }
   const trains = railLines(extract.groups.rail ?? []);
   for (const section of SECTIONS) {

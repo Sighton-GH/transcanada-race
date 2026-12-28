@@ -1,3 +1,4 @@
+import {pack4} from '../trials/pack-4';
 import { footprintShape, insideRing } from './building-kinds';
 import { LAND } from './land-classes';
 import { LANES, SITES } from './land-sites';
@@ -9,9 +10,9 @@ const steel: Rgb = [74, 81, 84],
   cream: Rgb = [210, 207, 192];
 // These pullouts are on high fills. Their approach aprons run all the way to
 // the pavement clearance boundary, inside the usual tree setback.
-export const shoulderLots = [299549073, 584166717, 808134096];
-export const stripHalfWidth = (id: number) =>
-  id === 1318053109 || id === 661378865 ? 4 : id === 1591453340 || id === 262313439 ? 2.1 : 2.5;
+import {layout} from './generated/route-sites';
+export const shoulderLots:number[]=layout.shoulderLots;
+export const stripHalfWidth=(id:number)=>(layout.halfWidths as Record<number,number>)[id]??2.5;
 
 export function roadsideStops(
   route: Pick<WorldRoute, 'frame'>,
@@ -63,7 +64,7 @@ export function roadsideStops(
           d = edge(k / n, half);
         if (a && b && c && d && Math.abs(a[1] - b[1]) < 0.5 && Math.abs(a[1] - d[1]) < 0.6) {
           // The metal deck centres on OSM weighbridge node 2679826794.
-          const deck = site.way === 262313439 && Math.hypot(a[0] + anchor.x - lane[8]!.x, a[2] + anchor.z - lane[8]!.z) < 9;
+          const deck = site.way === layout.scale && Math.hypot(a[0] + anchor.x - lane[8]!.x, a[2] + anchor.z - lane[8]!.z) < 9;
           out.face([a, b, c, d], deck ? [156, 161, 159] : half < 4 ? [88, 88, 89] : [140, 128, 107]);
           if (deck)
             for (const [one, two] of [
@@ -107,7 +108,7 @@ export function roadsideStops(
     // Find a level bay from the outside in. Reserve the middle for circulation.
     function fit(length: number, width: number, draw: (box: Box, axle: Axle) => void) {
       // Keep the small inspection booth back from the edge of the work area.
-      const inset = site.way === 262313439 ? 0.55 : 0;
+      const inset = site.way === layout.scale ? 0.55 : 0;
       for (let b = w - width / 2 - inset; b >= width / 2 + 2; b -= 3)
         for (const side of [1, -1])
           for (let a = 0; a <= l - length / 2; a += 5)
@@ -201,9 +202,9 @@ export function roadsideStops(
               return true;
             }
     }
-    if ((site.kind === 'rest' && site.way !== 392877755) || site.kind === 'scale') {
+    if ((site.kind === 'rest' && site.way !== layout.noBuilding) || site.kind === 'scale') {
       const scale = site.kind === 'scale',
-        compact = site.way === 262313439,
+        compact = site.way === layout.scale,
         len = compact ? 5 : scale ? 8 : 4,
         width = compact ? 2.8 : 4;
       fit(len + 1, width + 1, (box) => {
@@ -223,7 +224,7 @@ export function roadsideStops(
         }
       });
     }
-    if (site.kind !== 'view' && site.way !== 262313439) {
+    if (site.kind !== 'view' && site.way !== layout.scale) {
       const twin = site.kind === 'check' || site.way % 3 === 0;
       if (!twin || !fit(26, 3.6, (box, axle) => truck(box, axle, true))) fit(20, 3.6, truck);
     }
@@ -294,7 +295,7 @@ export function servicePavement(route: WorldRoute, bounds: ThingsInput['bounds']
   for(const site of SITES){
     const ring=site.ring.map(([lat,lon,height])=>route.frame.toLocal({lat,lon,height}));
     const {cx,cz,ux,uz,halfLengthM,halfWidthM}=footprintShape(ring);
-    const margin=site.kind==='scale'?8:3,r=Math.hypot(halfLengthM+margin,halfWidthM+margin);
+    const margin=(site.kind==='scale'?8:3)+(pack4.review==='a'?clearanceM:0),r=Math.hypot(halfLengthM+margin,halfWidthM+margin);
     if(cx+r<bounds.x0||cx-r>bounds.x1||cz+r<bounds.z0||cz-r>bounds.z1)continue;
     strips.push((x,z)=>Math.abs((x-cx)*ux+(z-cz)*uz)<halfLengthM+margin&&
       Math.abs((z-cz)*ux-(x-cx)*uz)<halfWidthM+margin);

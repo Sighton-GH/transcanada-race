@@ -8,6 +8,7 @@ import type { PlacedBuilding } from './roadside-buildings';
 /** OSM way ids in the packaged roadside footprints. The ridges, pitches and colours
  * are modelled. Rogers Pass uses the accepted footprint. Three Valley can also be fitted wing by wing. */
 export function landmarkRoofs(buildings: readonly PlacedBuilding[], anchor: Vec3, out: ThingBuilder, input: ThingsInput) {
+  if(pack4.protection==="a")cutNet(input,out);
   // The entire hotel footprint may be rejected on the steep shore. Keep only
   // individual wings with dry ground and road clearance in that case.
   const route = input.route;
@@ -181,3 +182,44 @@ const hotel = [
   [-118.4475571, 50.9340716],
   [-118.4476038, 50.9340545],
 ];
+
+import {roadside} from './canyon';
+import {walls} from './generated/active-inventory';
+import {pack4} from '../trials/pack-4';
+export function netSpan(a:Vec3,b:Vec3){
+  const run=Math.hypot(a.x-b.x,a.z-b.z);
+  return run>.05&&run<2.7&&Math.abs(a.y-b.y)<run*2.8;
+}
+/** Pin each course independently. Missing probes break the run at cut ends. */
+function cutNet(input:ThingsInput,out:ThingBuilder){
+  const {route,anchor,interval}=input;
+  if(!route||!interval)return;
+  for(const wall of walls[route.id]??[]){
+    if(!wall.above||wall.to<=interval[0]||wall.from>=interval[1])continue;
+    let previous:(Vec3|undefined)[]=[];
+    const end=Math.min(interval[1],wall.to),start=Math.max(wall.from,interval[0]);
+    const n=Math.ceil((end-start)/1.25);
+    for(let i=0;i<=n;i++){
+      const at=roadside(route,start+(end-start)*i/n,wall.side),row:(Vec3|undefined)[]=[];
+      const point=(d:number)=>{
+        const [X,,Z]=at(d,0),x=X-anchor.x,z=Z-anchor.z,y=input.sampler.sampleHeight(x,z);
+        if(y===undefined||!input.clearing(X,Z,0,.35)||input.use.waterWithin(X,Z,.4))return;
+        return {x,y:y+.085,z};
+      };
+      const base=point(3),top=point(12);
+      if(!base||!top||top.y-base.y<4){previous=[];continue;}
+      out.begin(base.x,base.z,true);
+      for(let j=0;j<=9;j++){
+        const p=row[j]=point(3+j);
+        if(!p)continue;
+        const edge=(q:Vec3|undefined,r:number)=>{
+          if(q&&netSpan(p,q))out.line(p,q,r,[82,85,82],true);
+        };
+        edge(row[j-1],.018);edge(previous[j],j===9||!j?.03:.014);
+        edge(previous[j-1],.01);edge(previous[j+1],.01);
+        if(!i||i===n||i%3===0)if(j%3===0)out.line({...p,y:p.y-.48},{...p,y:p.y+.08},.055,[119,118,111],true);
+      }
+      previous=row;
+    }
+  }
+}

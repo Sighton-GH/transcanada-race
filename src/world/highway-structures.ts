@@ -1,3 +1,5 @@
+import {sites} from './generated/protection-sites';
+import {pack4} from '../trials/pack-4';
 /**
  * Structures over and around the highway that the route package does not carry: the bridges
  * that carry roads, paths and railways over Highway 1, and the Cassiar Tunnel's twin box,
@@ -13,7 +15,7 @@
 import { buildCanyon, roadside } from './canyon';
 import { buildRiverSpans, member } from './river-spans';
 import { buildSheds } from './snow-sheds';
-import { walls } from './generated/highway-walls';
+import { walls } from './generated/active-inventory';
 import { buildWalls } from './highway-walls';
 import type { WorldRoute } from './route';
 import { crossSection } from './carriageway';
@@ -27,8 +29,8 @@ import { VERGE_M, vergeEnd, vergeProfile } from './corridor-grading';
 import { frameAt, interchangePlans, MeshBuilder, RETURN_WALL_M, rampPoint, rampRow, type TileSurface, type Vec } from './interchanges';
 import { hasRoadLinks, linkPavementAt, linkCrossingsOver } from './road-links';
 import { overpassesOnMappedRoads } from './road-places';
-import { eastDecks } from './generated/east-structures';
-import { HOPE_HIGHWAY_1_STRUCTURES } from './generated/hope-highway-1-structures';
+import { eastDecks } from './generated/active-inventory';
+import { structureData } from './generated/active-inventory';
 
 export type OverpassKind = 'road' | 'pedestrian' | 'rail' | 'transit';
 export interface OverpassSpec {
@@ -66,7 +68,7 @@ const INTERCHANGE_CLEAR_M = 260;
 const LINK_CLEAR_M = 70;
 
 export function structuresFor(route: Pick<WorldRoute, 'id'>): HighwayStructureData | null {
-  return route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId ? HOPE_HIGHWAY_1_STRUCTURES : null;
+  return route.id === structureData.routeId ? structureData : null;
 }
 
 export interface OverpassPlan {
@@ -92,11 +94,25 @@ export function overpassPlans(route: WorldRoute): OverpassPlan[] {
 }
 
 /** The overpasses of the route's own data, but for those that a crossroads or a mapped road, ramp, path or railway with its own bridge replaces. */
+export function crossingClearance(width:number,ordinary:number){
+  return Math.min(ordinary,width/2+12);
+}
 function overpassCandidates(route: WorldRoute): OverpassPlan[] {
   const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s), mapped = linkCrossingsOver(route);
-  return (data?.overpasses ?? eastDecks[route.id] ?? []).filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
-    && !crossroads.some(s => Math.abs(s - o.chainageM) < INTERCHANGE_CLEAR_M)
-    && !mapped.some(s => Math.abs(s - o.chainageM) < LINK_CLEAR_M)).map(o => planOverpass(route, o));
+  const candidates:OverpassSpec[]=[...(data?.overpasses??eastDecks[route.id]??[])];
+  if(pack4.protection==='a')for(const [kind,s,w] of sites[route.id]??[]){
+    if(kind!=='crossing'||candidates.some(o=>Math.abs(o.chainageM-s)<(o.widthM+w)/2+5))continue;
+    if([-1,0,1].some(k=>route.sample(Math.max(0,Math.min(route.length,s+k*w*.45))).structure==='tunnel'))continue;
+    candidates.push({id:'wildlife-'+s,name:'Wildlife crossing',structureNumber:String(s),kind:'road',chainageM:s,
+      widthM:w,skewDeg:90,lengthM:null,alongFromM:s-w/2,alongToM:s+w/2,status:'modelled'});
+  }
+  return candidates.filter(o=>{
+    const crossing=pack4.protection==='a'&&/wildlife/i.test(o.name);
+    const reach=(d:number)=>crossing?crossingClearance(o.widthM,d):d;
+    return o.kind!=='gantry'&&o.chainageM>reach(60)&&o.chainageM<route.length-reach(60)
+      &&!crossroads.some(s=>Math.abs(s-o.chainageM)<reach(INTERCHANGE_CLEAR_M))
+      &&!mapped.some(s=>Math.abs(s-o.chainageM)<reach(LINK_CLEAR_M));
+  }).map(o=>planOverpass(route,o));
 }
 /** Chainages of the ones mapped roads lie under (scripts/road-places.mjs keeps them in a file). */
 export const replacedOverpasses = (route: WorldRoute): number[] => overpassCandidates(route).filter(p => onMappedRoads(route, p)).map(p => Math.round(p.spec.chainageM));
@@ -345,7 +361,27 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
       box(ra, rb, Math.min(w0, w1), Math.max(w0, w1), r => surface(r) - .3, r => surface(r) + wall, structure, { bottom: true });
     }
     const mid = side * (h + PARAPET_WIDTH_M / 2);
-    if (kind === 'pedestrian' || kind === 'transit') fence(steel, at, plan.r0, plan.r1, mid, surface, wall, kind === 'pedestrian' ? 2.4 : 1.4);
+    if(pack4.protection==='a'&&deckTop===ground){
+      fence(steel,at,sorted[0],sorted.at(-1)!,mid,surface,wall,Math.max(2.1,2.65-wall));
+      // Guide animals onto the crossing with a splayed, terrain-following return.
+      for(const end of [-1,1]){
+        const origin=end<0?sorted[0]+.3:sorted.at(-1)!-.3;
+        let last=surface(origin)+wall;
+        for(let i=1;i<=6;i++){
+          const r=origin+end*i*2.3,w=mid+side*i*.7,p=at(r,w,0),y=groundAt(p[0],p[2]);
+          if(y===undefined||Math.abs(y-last)>2.6)break;
+          const point=(back:number,offset:number,up:number)=>at(r-end*back*2.3,w-side*back*.7+offset,(back?last:y)+up);
+          const panel:Vec[]=[];
+          for(const h of [-.23,2.35])panel.push(point(1,-.025,h),point(0,-.025,h),point(0,.025,h),point(1,.025,h));
+          if(end<0){panel.splice(0,4,...panel.slice(0,4).reverse());panel.splice(4,4,...panel.slice(4).reverse());}
+          steel.box(panel);
+          const post:Vec[]=[];
+          for(const h of [-.5,2.42])for(const [u,v] of [[-.07,-.07],[.07,-.07],[.07,.07],[-.07,.07]])post.push(at(r+u,w+v,y+h));
+          steel.box(post);last=y;
+        }
+      }
+    }
+    else if (kind === 'pedestrian' || kind === 'transit') fence(steel, at, plan.r0, plan.r1, mid, surface, wall, kind === 'pedestrian' ? 2.4 : 1.4);
     else if (kind === 'road') fence(steel, at, sorted[0]!, sorted.at(-1)!, mid, surface, wall, .45);
   }
   // Abutments: concrete from the footing to the deck, a little wider than it; piers between.
@@ -387,10 +423,14 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
 /** Posts and rails along one edge of a deck: a road bridge's top rail, a fence on a footbridge. */
 function fence(steel: MeshBuilder, at: (r: number, w: number, y: number) => Vec, r0: number, r1: number, w: number, surface: (r: number) => number, base: number, height: number): void {
   const post = .07, step = height > 1 ? 2.5 : 3;
-  for (let r = r0 + .3; r <= r1 - .3; r += step) {
+  const length=r1-r0-.6;
+  if(length<=0)return;
+  const count=pack4.protection==='a'?Math.ceil(length/step):Math.floor(length/step);
+  for(let i=0;i<=count;i++){
+    const r=r0+.3+i*(pack4.protection==='a'?length/count:step);
     const y = surface(r) + base, c: Vec[] = [];
     for (const yy of [y, y + height]) for (const [dr, dw] of [[-post, -post], [post, -post], [post, post], [-post, post]] as const) c.push(at(r + dr, w + dw, yy));
-    steel.box(c, { bottom: true, top: true });
+    steel.box(c, pack4.protection==='a'?{}:{ bottom: true, top: true });
   }
   for (const level of height > 1 ? [.35, height / 2, height] : [height]) {
     for (let r = r0 + .3; r < r1 - .3 - 1e-6; r += 4) {
@@ -404,7 +444,7 @@ function fence(steel: MeshBuilder, at: (r: number, w: number, y: number) => Vec,
     for (let r = r0 + .3; r < r1 - .3; r += 2.5) {
       const rb = Math.min(r1 - .3, r + 2.5), c: Vec[] = [];
       for (const yy of [.35, height - .05]) for (const [rr, dw] of [[r, -.01], [rb, -.01], [rb, .01], [r, .01]] as const) c.push(at(rr, w + dw, surface(rr) + base + yy));
-      steel.box(c, { bottom: true, top: true });
+      steel.box(c, pack4.protection==='a'?{}:{ bottom: true, top: true });
     }
   }
 }
@@ -471,7 +511,7 @@ function buildTwinTunnel(route: WorldRoute, from: number, to: number, start: num
     // Opening: vertical jambs to the springing, then a segmental arch to just under the ceiling.
     // The Cassiar south facade has two scallops per bore. Keep the
     // spring between them above the traffic envelope, without a lane pier.
-    const south = outward === 1 && route.id === HOPE_HIGHWAY_1_STRUCTURES.routeId;
+    const south = outward === 1 && route.id === structureData.routeId;
     const opening = (d: number): number | null => {
       for (const [l, r] of bores) {
         const lo = Math.min(l, r) + .25, hi = Math.max(l, r) - .25;

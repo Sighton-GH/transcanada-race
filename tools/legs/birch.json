@@ -1,0 +1,21 @@
+{
+  "schema":"tcr-race-legs/1","checked":"2026-12",
+  "survey":"node_modules/.cache/birch/survey.json",
+  "note":"Synthetic road for generator trials","licences":["Original procedural fixture"],
+  "frameOrigin":{"lat":36,"lon":-97,"height":0,"note":"Fictional local origin"},
+  "generator":{
+    "routeId":"birch-joined","mainRefs":["FC 42"],"mainClasses":["primary"],
+    "regions":["valley","shuswap"],"regionEndsKm":[6.5],
+    "roads":"node_modules/.cache/birch/roads.json.gz","extract":"node_modules/.cache/birch/land.json",
+    "mappedCells":"node_modules/.cache/birch/cells.json.gz",
+    "synthetic":{"length":10000,"river":[2200,2260],"tunnel":[3300,3900],"junction":5000,"hill":[7200,8700,0.08]}
+  },
+  "legs":[{
+    "id":"birch","title":"Birch River to Fern Ridge","routeId":"fictional-birch",
+    "world":"node_modules/.cache/birch/world","servedAt":"/world/",
+    "from":"Birch River","to":"Fern Ridge","region":"Fern County","heading":"east",
+    "road":"two-way","roadSpeedKmh":80,"gridM":12,
+    "places":[{"id":"cross","name":"Birch Crossing","area":"Fern County","status":"modelled","evidence":"Synthetic junction","geo":{"lat":36,"lon":-96.94454}}],
+    "finish":{"kind":"line","name":"Fern Ridge","detail":"Hilltop","status":"modelled","evidence":"Synthetic finish","geo":{"lat":36,"lon":-96.89186}}
+  }]
+}

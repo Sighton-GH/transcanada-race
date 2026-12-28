@@ -1,6 +1,7 @@
+import {legsFile} from './route-input.mjs';
 import {inspectLand} from './audit-land.mjs';
 import {readFileSync} from 'node:fs';
-const packages=JSON.parse(readFileSync('tools/legs/highway-1-legs.json','utf8')).legs;
+const packages=JSON.parse(readFileSync(legsFile,'utf8')).legs;
 import {m,fetcher} from './map-source.mjs';
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {outline,duplicates} from '../src/world/outline.mjs';
@@ -8,6 +9,7 @@ import {parseArgs} from 'node:util';
 const {values:{leg,trial='',from='0',to='Infinity',all=false,accept=false,out='audit-map.json'}}=parseArgs({options:{/** Where the full list goes. */out:{type:'string'},/** Print the known ones too. */all:{type:'boolean'},/** Write what is found down as known. */accept:{type:'boolean'},trial:{type:'string'},leg:{type:'string'},from:{type:'string'},to:{type:'string'}}});
 const selected=packages.find(p=>p.id===leg||p.routeId===leg||p.world.split('/').at(-2)===leg);
 Object.assign(m.trials,m.select('?try='+trial));
+Object.assign(m.pack4,m.selectPack4("?try="+trial));
 const race=await m.loadRaceWorld(fetcher);
 async function inspect(sec){
   const route=sec.world.route, faults=[];
@@ -45,7 +47,18 @@ const sections=race.sections.filter(s=>(!leg||selected?.routeId===s.world.route.
 if(!sections.length||Number(from)>Number(to))throw Error('Empty audit selection');
 const faults=[];
 for(const section of sections)faults.push(...await inspect(section));
-writeFileSync(out.replace('map','water'),JSON.stringify(Object.fromEntries(m.coverage),null,2));
+const legs=Object.fromEntries(sections.map(s=>[s.world.route.id,{mapped:0,drawn:0,tiles:0}]));
+for(const [id,{leg,mapped,drawn}] of m.samples){
+  if(!legs[leg]||!m.coverage.has(id))continue;
+  const row=legs[leg];row.mapped+=mapped;row.drawn+=drawn;row.tiles++;
+  Object.assign(m.coverage.get(id),{leg,mappedSamples:mapped,drawnSamples:drawn});
+}
+for(const [id,row] of Object.entries(legs)){
+  if(!row.tiles)throw Error('Missing two metre water audit for '+id);
+  row.fraction=row.mapped?row.drawn/row.mapped:null;
+  console.log(id,'2 m water coverage',row.drawn,'/',row.mapped,row.fraction);
+}
+writeFileSync(out.replace('map','water'),JSON.stringify({stepM:2,legs,tiles:Object.fromEntries(m.coverage)},null,2));
 writeFileSync(out,JSON.stringify(faults,null,2));
 // What is known and not mended yet. Anything beyond it is new and fails the check.
 const KNOWN='tools/audit/known-faults.json',name=f=>[f.leg,f.fault.replace(/ (forward|reverse|-?1)$/,''),f.side,Math.round(f.km*4)/4].join('|');

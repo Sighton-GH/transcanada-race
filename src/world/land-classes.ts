@@ -1,3 +1,4 @@
+import {regionEndsKm,regionNames} from './generated/region-ends.ts';
 /**
  * What can lie on the land beside the highway, and what each kind is painted as. Shared by the
  * offline compiler (scripts/surroundings/build-surroundings.mjs) and the game, so the numbers in a
@@ -14,8 +15,8 @@ export type LandClass = typeof LAND[keyof typeof LAND];
 export const REGIONS = ['north-shore', 'metro', 'valley', 'valley-east', 'canyon', 'thompson-canyon', 'dry-thompson', 'shuswap', 'monashee', 'selkirk', 'columbia', 'rockies'] as const;
 export type Region = typeof REGIONS[number];
 /** Where each region ends, in kilometres of the whole race (docs/SURROUNDINGS.md says why). */
-const REGION_ENDS_KM: readonly number[] = [22.9, 52, 134, 171.3, 262, 338, 500, 592, 655, 765, 822, Infinity];
-export function regionAt(raceM: number): Region { return REGIONS[REGION_ENDS_KM.findIndex(km => raceM / 1000 < km)]!; }
+const REGION_ENDS_KM: readonly number[] = [...regionEndsKm, Infinity];
+export function regionAt(raceM: number): Region { return regionNames[REGION_ENDS_KM.findIndex(km => raceM / 1000 < km)] as Region; }
 
 /** What grows on a field. */
 export const CROPS = ['hay', 'cut-hay', 'corn', 'blueberry', 'raspberry', 'vegetables', 'soil', 'alfalfa', 'grain', 'nursery', 'orchard', 'vineyard', 'cranberry'] as const;
@@ -35,6 +36,6 @@ export const STREETS = { major: 0, minor: 1, service: 2, track: 3 } as const;
 export const STREET_HALF_WIDTH_M: readonly number[] = [5, 3.8, 2.6, 1.7];
 
 /** Single things that stand on the land. */
-export const THINGS = { silo: 0, tank: 1, waterTower: 2, chimney: 3, mast: 4, pylon: 5, tree: 6, lamp: 7, station: 8 } as const;
+export const THINGS = { silo: 0, tank: 1, waterTower: 2, chimney: 3, mast: 4, pylon: 5, tree: 6, lamp: 7, station: 8, hydrant:9, bin:10, bus:11, stop:12, signal:13, crossing:14 } as const;
 /** Fences and walls beside the road that the map shows. */
 export const BARRIERS = { chainLink: 0, railFence: 1, boardFence: 2, noiseWall: 3, retainingWall: 4, wall: 5, hedge: 6 } as const;

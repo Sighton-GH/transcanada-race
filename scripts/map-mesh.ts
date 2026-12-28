@@ -1,4 +1,6 @@
 import {waterAudit} from "../src/app/inland-water";
+import {inspectSurfaces} from './audit-surfaces';
+import {tileCoverage as waterSamples} from '../src/world/water-outline';
 import {sheetArea} from "../src/world/channel";
 export const coverage=new Map<string,{mapped:number;drawn:number;missing:number}>();
 import type {PilotSection} from "../src/app/world-streaming-pilot";
@@ -52,15 +54,20 @@ type Point=[number,number,number];
 export function* facadeTriangles(mesh:Pick<SurfaceMesh,'facades'>,serial=0){
   for(const part of mesh.facades??[]){
     const {positions:p,indices:ix,codes}=part;
+    const instances=part.instances;
+    for(let j0=0;j0<(instances?.length??16);j0+=16){
     for(let k=0;k<ix.length;k+=3){
       const corners:Point[]=[];
       for(let j=k;j<k+3;j++){
         const i=ix[j]*3;
-        corners.push([p[i],p[i+1],p[i+2]]);
+        const x=p[i],y=p[i+1],z=p[i+2];
+        const axis=(k:number)=>instances![j0+k]*x+instances![j0+k+4]*y+instances![j0+k+8]*z+instances![j0+k+12];
+        corners.push(instances?[axis(0),axis(1),axis(2)]:[x,y,z]);
       }
       // Even identical cladding can have different texture origins.
       const name='facade '+part.key+' layer '+codes[ix[k]*4];
       yield {corners,name,look:'facade/'+serial++};
+    }
     }
   }
 }
@@ -92,16 +99,18 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
   if(!ground)throw Error('Missing ground '+tile.id);
   const mid=(tile.interval[0]+tile.interval[1])/2;
   const mapped=ground.mappedWaterM2??0,w=ground.inland,drawn=w?sheetArea(w.positions,w.indices):0;
-  const missing=mapped?Math.max(0,1-drawn/mapped):0;
+  const exact=waterSamples.get(tile.id);
+  const missing=exact?.mapped?1-exact.drawn/exact.mapped:mapped?Math.max(0,1-drawn/mapped):0;
   coverage.set(tile.id,{mapped,drawn,missing});
-  if(missing>.03)report(mid,0,"water deficit",missing,w?"bank or structure clipping":"no surviving water surface",tile.id);
+  if(missing>0)report(mid,0,"water deficit",missing,w?"bank or structure clipping":"no surviving water surface",tile.id);
   function fault(x:number,z:number,name:string,value:number,cause:string){
     const p=route.project(x,z,mid,3500);
     report(p.chainage,p.lateral,name,value,cause,tile.id);
   }
   const lot=ground.lotSlope;
-  if(lot&&lot.grade>.10)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
+  if(lot&&lot.grade>.05)fault(anchor.x+lot.x,anchor.z+lot.z,'lot slope',lot.grade,'check fixed pavement and terrace boundaries');
   const others=tiles.filter(t=>t!==tile&&t.interval[0]<tile.interval[1]+1200&&t.interval[1]>tile.interval[0]-1200);
+  inspectSurfaces(tile,others,fault);
   const solid=checkTile(route,tile,others,()=>240);
   for(const key of ['onPavement','passable'] as const)for(const f of solid[key])
     report(f.km*1000,f.lateralM,key,1,f.what,tile.id);
@@ -126,7 +135,7 @@ function inspectTile(race:RaceWorld,tile:DrawnTile,tiles:DrawnTile[],report:Repo
 }
 export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:Report){
   waterAudit.on=true;
-  const reader=await collector(race),seen=new Set<string>();
+  const reader=await collector(race),seen=new Set<string>(),intervals:(readonly [number,number])[]=[];
   try{
     for(let start=from;start<=to;start+=8000){
       reader.clear();
@@ -139,8 +148,14 @@ export async function inspectMeshes(race:RaceWorld,from:number,to:number,report:
       const tiles=[...reader.tiles.values()];
       for(const tile of tiles){
         if(tile.interval[1]<start||tile.interval[0]>Math.min(to,start+8000)||seen.has(tile.id))continue;
-        seen.add(tile.id);inspectTile(race,tile,tiles,report);
+        seen.add(tile.id);intervals.push([tile.interval[0],tile.interval[1]]);inspectTile(race,tile,tiles,report);
       }
     }
+    let cursor=from;
+    for(const [a,b] of intervals.sort((a,b)=>a[0]-b[0])){
+      if(a>cursor+.05)throw Error('Unaudited tile interval '+cursor+' to '+a);
+      cursor=Math.max(cursor,b);
+    }
+    if(!intervals.length||cursor<to-.05)throw Error('Incomplete mesh audit after '+cursor);
   }finally{reader.pilot.dispose();}
 }
