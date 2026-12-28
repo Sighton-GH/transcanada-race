@@ -1,3 +1,4 @@
+import {dense} from '../trials/pack-5';
 import {rim} from "../vehicles/puncture";
 import {damageZones} from '../render/damage-shape';
 import type {FacadeMesh} from "../world/facade-mesh";
@@ -133,6 +134,11 @@ interface AgentRecord extends VehicleAgentHandle {
   ground: Partial<Record<WheelId, GroundPlane>>; groundStep: number;
   /** All its wheels stand on pavement: it need not look for steep ground, which costs the solver. */
   onRoad?: boolean;
+  free?: boolean;
+  tangent?: GroundPlane;
+  skipped?: boolean;
+  lastForce?: Vec3;
+  lastMoment?: Vec3;
   /** Moved along its lane by its driver (coastAgent): its body is out of the simulation, its state is written directly. */
   coasting?: boolean;
 }
@@ -792,6 +798,24 @@ export class PhysicsWorld {
   }
 
   /** Where a wheel meets the plane it stood on a step ago; null when it does not reach it, or that ground is gone. */
+  trafficSurface(id:string, free:boolean, x:number,y:number,z:number,heading:number,grade:number,bank:number){
+    const a=this.agents.get(id);
+    if(!a)return;
+    a.free=free && a.onRoad && !a.train;
+    if(!a.free || dense==='c')return;
+    const reference=a.ground.frontLeft;
+    if(!reference)return;
+    const plane=a.tangent??={at:{x,y,z},normal:{x:0,y:1,z:0},collider:reference.collider};
+    plane.collider=reference.collider;
+    plane.at.x=x; plane.at.y=y; plane.at.z=z;
+    const sin=Math.sin(heading),cos=Math.cos(heading);
+    plane.normal.x=-grade*sin-bank*cos;
+    plane.normal.z=-grade*cos+bank*sin;
+    // Never substitute a profile at a bridge transition or a different elevation.
+    const r=reference.at;
+    if(Math.abs(r.y-y+(r.x-x)*plane.normal.x+(r.z-z)*plane.normal.z)>.025)a.free=false;
+  }
+
   private sameGround(ground: GroundPlane | undefined, mount: Vec3, down: Vec3, reach: number): { timeOfImpact: number; normal: Vec3; collider: Collider } | null {
     if (!ground || !this.surfaces.has(ground.collider)) return null;
     const slope = dot(down, ground.normal); if (slope > -.2) return null;
@@ -845,6 +869,8 @@ export class PhysicsWorld {
           const candidate = collider.castRayAndGetNormal(ray, reach, true);
           if (candidate && (!hit || candidate.timeOfImpact < hit.timeOfImpact)) hit = { timeOfImpact: candidate.timeOfImpact, normal: candidate.normal, collider };
         }
+      } else if (agent?.free && agent.tangent && agent.groundStep%12 && (hit=this.sameGround(agent.tangent,mountWorld,down,reach))) {
+        // Refresh from the physical deck every 100 ms.
       } else if (agent && agent.groundStep & 1 && (hit = this.sameGround(agent.ground[id], mountWorld, down, reach))) {
         // The other drivers' wheels look for the ground every other step and run on along the same plane in between, half a metre at most.
       } else {

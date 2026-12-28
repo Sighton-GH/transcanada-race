@@ -1,3 +1,4 @@
+import {dense} from '../trials/pack-5';
 import {haulLimit,trailerMargin,sweptLane} from './haul';
 import {isRig,trailerLean} from '../vehicles/traffic-rigs';
 import {turnInput,type Turn} from './turnaround';
@@ -664,6 +665,15 @@ export class PhysicalAgentCoordinator {
     for (const binding of bindings) {
       const state = binding.vehicle, coaster = this.coasters.get(binding.id), here = place.get(binding.id);
       if (!binding.other || !here || !this.physical.has(binding.id)) continue;
+      if(dense==='a'||dense==='d'||dense==='c'){
+        const s=binding.progressM,road=trafficRoad(this.route,s,binding.direction);
+        let free=!coaster && !state.destroyed && !binding.other.incident && binding.other.kind==='civilian'
+          && Math.abs(here.laneOffsetM)+2<road.width/2 && !this.closures?.covers(s,35)
+          && Math.abs(state.lateralSpeedMps)<.45 && Math.abs(state.verticalSpeedMps??0)<2;
+        if(free)for(const o of obstacles)if(o.id!==binding.id && Math.abs(o.progressM-s)<18){free=false;break}
+        const bank=free?levelBeside(this.route,s,1,road.heading,road.width,binding.direction)-levelBeside(this.route,s,0,road.heading,road.width,binding.direction):0;
+        this.physics.trafficSurface(binding.id,free,road.x,road.y+ROAD_SURFACE_RISE_M,road.z,road.heading,road.grade,bank);
+      }
       const crossing = !state.destroyed && crossesOver(this.route, binding.progressM, binding.direction, coaster ? Math.abs(coaster.offsetM - binding.laneOffsetM) : 0);
       if (binding.other.kind !== 'civilian' && !crossing && !coaster) continue;
       const near = !(crossing && noWayAcross(this.route, binding.progressM, binding.direction)) && (binding.other.kind !== 'civilian' || needsPhysics({ progressM: binding.progressM, lateralM: here.laneOffsetM, alongMps: state.speedMps * binding.direction, across: (this.divided || !this.route.undividedAt(binding.progressM)) && Math.abs(here.laneOffsetM - at.laneOffsetM) > 11, separationM: horizontalDistance(state.position, this.physics.state.position) }, player, others, !!coaster));

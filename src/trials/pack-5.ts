@@ -1,0 +1,10 @@
+// Read once per page. Invalid or unrelated switches leave the chosen default alone.
+const query = new URLSearchParams(globalThis.location?.search).get('try') ?? '';
+export function pick<T extends string>(name:string, choices:Record<T,string>, initial:T, search=query):T {
+  for(const token of search.split(',')){
+    const [key,value]=token.split(':');
+    if(key===name && Object.hasOwn(choices,value)) return value as T;
+  }
+  return initial;
+}
+export const dense=pick('dense',{now:'Alternating wheel rays',a:'Route tangent with ray calibration',b:'Three second reach',c:'60 Hz free running forces',d:'Road tangent and reach'},'d');
