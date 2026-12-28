@@ -1,3 +1,4 @@
+import {bridgeHollows} from './link-support';
 import {pack7} from '../trials/pack-7';
 import {solveNetwork} from './network-profile';
 import {blockedBay,clearReturns,widenSpans} from "./bridge-return";
@@ -1178,6 +1179,8 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       });
     });
   }
+  if(pack7.support!=="now")for(const p of links)if(p.spec.kind==="road"||p.spec.kind==="ramp")
+    bridgeHollows(p.rows,byId.get(p.spec.id)!.path.map(q=>q.ground),pack7.support);
   return { spec: group, links, fromM: Math.min(group.fromM, ...links.map(l => l.fromM)), toM: Math.max(group.toM, ...links.map(l => l.toM)) };
 }
 

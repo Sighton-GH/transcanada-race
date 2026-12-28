@@ -1,3 +1,5 @@
+import {pack7} from '../trials/pack-7';
+import {supportFor} from './link-support';
 import {laneTexture} from './lane-paving';
 import {trials} from "../trials/pack-3";
 /**
@@ -377,9 +379,9 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       // A walkway that has just cleared a lower road can be a full
       // deck height above ground. Give its bank the same room as a
       // shallower approach, subject to the pavement checks below.
-      const farBank = link.spec.kind === 'path' && rows[i === 0 ? 1 : i - 1]!.bridge;
+      const farBank = pack7.support!=="now" || link.spec.kind === 'path' && rows[i === 0 ? 1 : i - 1]!.bridge;
       if (drop > .3 && drop < (farBank ? 9 : 4)) {
-        const limit = Math.min(16, Math.max(6, drop * 7));
+        const limit = Math.min(pack7.support==="now"?16:32, Math.max(6, drop * 7));
         for (let d = 3; d <= limit; d++) {
           const x = ex + out[0] * d, z = ez + out[1] * d;
           const near = route.project(x, z, row.s, 100);
@@ -481,6 +483,11 @@ function bankBeside(route: WorldRoute, link: LinkPlan, row: LinkRow, o: number, 
   for (let d = .5; d <= BANK_REACH_M; d += .5) {
     const x = ex + row.nx * side * d, z = ez + row.nz * side * d, lateral = (x - f.x) * f.nx + (z - f.z) * f.nz, ground = groundAt(x, z);
     if (ground === undefined || lateral < r.verge + .4 && lateral > l.verge - .4 || linkPavementAt(route, x, z, row.s, .4).some(h => h.plan !== link && h.y < y + 1)) break;
+    if(pack7.support!=="now"){
+      const choice=supportFor(y-ground,d,pack7.support);
+      if(choice==="grass"||choice==="riprap"&&d>=BANK_REACH_M-.5)return {reach:d,foot:ground};
+      if(choice!=="grade")continue;
+    }
     BANKS.forEach((slope, k) => { if (!found[k] && ground >= y - d / slope) found[k] = { reach: d, foot: Math.min(ground, groundAt(x + row.nx * side * .4, z + row.nz * side * .4) ?? ground) }; });
     if (found[0]) break;
   }

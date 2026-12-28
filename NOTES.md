@@ -8,3 +8,7 @@ Ride a/b/c no mesh increase, temporary solver arrays ~0.1 MB/1000 rows.
 
 02 Partial ride a/b/c. Held junction blocks and constrained smoothing. Check infeasible pins, clearance and 100 km/h launches. No new removal rule.  
 NOTES.md,src/trials/pack-7.ts,src/world/network-profile.ts,src/world/road-links.ts,tests/pack7-ride.test.ts
+Supports a/b reuse abutments, max 12 new deck rows/link (~600 faces, .12 MB).
+
+03 Partial support a/b. Reuses deck, parapet and wall builders. Check wing ends, creek pipes and rail coverage. No new culvert survey.  
+NOTES.md,src/trials/pack-7.ts,src/world/link-support.ts,src/world/road-link-meshes.ts,src/world/road-links.ts,tests/pack7-support.test.ts
