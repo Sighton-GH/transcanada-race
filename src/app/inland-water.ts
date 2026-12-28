@@ -1,3 +1,6 @@
+import {pack7} from '../trials/pack-7';
+import {refine} from '../world/refine-ground';
+import {bankCut} from '../world/river-bank';
 import {closeGround} from '../world/close-ground';
 import {outline,bankGrid} from '../world/water-outline';
 import {wash,gullyDepth} from "../world/habitat";
@@ -43,6 +46,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   const ends=[from,to].map(m=>{const {x,z,heading}=route.sample(m);return {x,z,u:Math.sin(heading),v:Math.cos(heading)};});
   bankGrid(tile,map,(x,z)=>near(x,z).beyond,(x,z)=>ends.some(e=>
     Math.abs((x-e.x)*e.u+(z-e.z)*e.v)<.5+.01*Math.hypot(x-e.x,z-e.z)));
+  if(pack7.bank==="a"||pack7.bank==="c")refine(tile,2,(x,z,len,_s,ax,az,bx,bz)=>{
+    if(len<1.2||pack7.bank==="c"&&near(x,z).beyond>100||ends.some(e=>Math.abs((x-e.x)*e.u+(z-e.z)*e.v)<len+2))return 0;
+    return bankCut(map.hit,ax,az,bx-ax,bz-az);
+  },1200,true);
   const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
   const water=map.hit;
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);
@@ -189,12 +196,14 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       const wideM=lo*Math.hypot(p[b]!-p[a]!,p[b+2]!-p[a+2]!);
       if(wideM>NARROW_M||nearBuilding(buildings,anchor.x+p[a]!+t*(p[b]!-p[a]!),anchor.z+p[a+2]!+t*(p[b+2]!-p[a+2]!),4))t=Math.min(lo,w.depth/(w.depth+Math.max(0,bank)));
     }
+    const shaderEdge=a!==b&&!mapped[b/3]&&(pack7.bank==="b"||pack7.bank==="c"&&near(anchor.x+p[a],anchor.z+p[a+2]).beyond>100);
+    if(shaderEdge){const cut=bankCut(water,anchor.x+p[a],anchor.z+p[a+2],p[b]-p[a],p[b+2]-p[a+2]);if(cut)t=Math.min(1,cut*1.08);}
     const edgeY=a===b?w.y:Math.min(w.y,p[a+1]!+(p[b+1]!-p[a+1]!)*t);
     const id=vertices.length/3;
     ids.set(key,id);
     vertices.push(p[a]!+(p[b]!-p[a]!)*t,edgeY,p[a+2]!+(p[b+2]!-p[a+2]!)*t);
     flow.push(w.vx*(1-t),w.vz*(1-t));
-    shore.push(a===b?Math.min(32,Math.round(w.depth*12)):0);
+    shore.push(a===b?Math.min(32,Math.round(w.depth*12)):shaderEdge?64:0);
     return id;
   };
   // The hem that hangs from a tile's edge is ground too, but nothing lies on it: water there would hang as a curtain.

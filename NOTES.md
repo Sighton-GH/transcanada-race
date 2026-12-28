@@ -12,3 +12,7 @@ Supports a/b reuse abutments, max 12 new deck rows/link (~600 faces, .12 MB).
 
 03 Partial support a/b. Reuses deck, parapet and wall builders. Check wing ends, creek pipes and rail coverage. No new culvert survey.  
 NOTES.md,src/trials/pack-7.ts,src/world/link-support.ts,src/world/road-link-meshes.ts,src/world/road-links.ts,tests/pack7-support.test.ts
+Bank a/c up to 1200 triangles, ~0.11 MB. b no new faces. Shader shared in render/look/water.
+
+04 Partial bank a/b/c. Check edge interpolant, pools and step heights across packages. No guaranteed inter-leg descent, tidal mud or full bank ecology.  
+NOTES.md,src/app/inland-water.ts,src/render/look/water.ts,src/trials/pack-7.ts,tests/pack7-water.test.ts

@@ -1,3 +1,4 @@
+import {pack7} from '../../trials/pack-7';
 /**
  * The one water of the game. Rivers, lakes and the sea are drawn by four kinds of material: the level sheets of the
  * coast, the ground beside the road and the hillside behind it (whose water comes from the land map), and the far land.
@@ -322,8 +323,14 @@ wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 wtShore=clamp(${shore},0.,8.);
 {
 ${sheet?'vec3 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;':''}
+${sheet&&pack7.bank!=='now'?'if(wtShore>15.35){discard;}':''}
 ${WATER_FINISH}
 ${sheet?`
+ ${pack7.bank!=='now'?`
+ float gravelNoise=.5+.5*sin(place.x*7.3+sin(place.y*9.))*sin(place.y*5.7);
+ float bankWet=(1.-smoothstep(.05,1.4,wtShore))*(1.-smoothstep(.3,1.5,grain));
+ slColour=mix(slColour,light*mix(vec3(.12,.09,.06),vec3(.38,.35,.29),gravelNoise),bankWet*.62);
+ `:''}
  float swift=length(current);
  if(swift>.08){
   // Re-seed two trains half a cycle apart. No time-dependent stretching

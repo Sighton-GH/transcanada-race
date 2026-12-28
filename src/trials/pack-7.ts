@@ -1,4 +1,5 @@
 export const choices = {
+  bank:{default:'now',now:'Pack 4 baseline',a:'Refine the ground strip at the mapped bank',b:'Cut interpolated outline in fragment shader',c:'Strip within 100 m and shader beyond'},
   support:{default:'now',now:'Pack 4 baseline',a:'Retain confined fills and bridge deep hollows',b:'Earlier deck transition and flatter grass banks'},
   ride:{default:'now',now:'Pack 4 baseline',a:'Projected network least squares',b:'Nonuniform smoothing spline at held crossings',c:'Repair only 125 m around excessive grade or bend'},
   land:{default:'now',now:'Pack 4 baseline',a:'Bake shared 16 m lattice at section preparation',b:'Sample both DEMs continuously',c:'Single owner with clipped border'},
