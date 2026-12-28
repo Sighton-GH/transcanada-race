@@ -131,6 +131,7 @@ const MAIN=`
   float l=float(layer);
   vec2 wind=skyPlace.xy*(1.-l*.36);
   vec2 uv=(wind+d.xz*(skyBase.x+l*2700.)/(max(.01,d.y)+.045))/(9100.+l*6100.);
+  uv=uv*mix(vec2(1.),vec2(.54,1.46),skySun.w);
   float mass=tex2Lod(skyNoise,uv,0.).x+.34*tex2Lod(skyNoise,uv*3.41,0.).y+.14*tex2Lod(skyNoise,uv*9.7,0.).z;
   float thick=smoothstep(.78,.99,mass+skyCloud.x*.4)*smoothstep(.0,.09,d.y);
   float top=clamp(.5+4.*(mass-.24-tex2Lod(skyNoise,uv+skySun.xz*.036,0.).x),.0,1.);

@@ -76,3 +76,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 12 • place:a adds approach-triggered train horns with a second canyon reflection and samples same-run water height change over 60 m instead of highway grade. audio/place and surroundings. Check mapped gradients, pause, galleries and volume. No player horn input.
 
 1 • light:b now derives a local terrain tangent from four actual elevation samples with streamed tint, no grid. Reuses it for 4 m, smooths changes and resets after large jumps. See daylight, renderer and scene-light. Compare two sides of a steep cut in late afternoon.
+
+2 • clouds:a/c show a coarse preview until the first complete sweep. Winter stratus and taller summer convection change depth. B stretches cold clouds into bands. cloud-cache and sky-dome. Inspect the first 30 frames, including a parked menu camera.
