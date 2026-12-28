@@ -28,3 +28,7 @@ Parking a/b 56–104 triangles per car, 42 detailed per tile, about .45 MB delta
 
 07 Partial parking a/b. Shared traffic profiles and solid records. Check wheels and crash handoff. No dynamic activation, boat or farm rigs yet.  
 NOTES.md,src/render/road-models.ts,src/trials/pack-7.ts,src/world/land-things.ts,src/world/parking-shapes.ts,tests/pack7-parking.test.ts
+Homes a/b max 96 upgrades x 90 triangles x 256 bytes <2.3 MB/tile. Distant boxes 10 triangles each.
+
+08 Partial homes a/b. Pilot supplies land use. Check driveway registration, regional variants and Vancouver bytes. Distant boxes batched, no GPU instancing yet.  
+NOTES.md,src/app/world-streaming-pilot.ts,src/trials/pack-7.ts,src/world/building-shapes.ts,src/world/frontage.ts,src/world/roadside-buildings.ts,src/world/street-detail.ts,tests/pack7-homes.test.ts

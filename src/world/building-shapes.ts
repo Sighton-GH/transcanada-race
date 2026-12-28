@@ -1,3 +1,4 @@
+import {pack7} from '../trials/pack-7';
 import {groundTier} from './ground-tier';
 /**
  * Draws placed buildings (src/world/roadside-buildings.ts) as houses, shops, barns and so on:
@@ -91,6 +92,7 @@ export function coveringRectangles(ring: readonly P2[], shape: FootprintShape, m
 
 /** One building being drawn into the tile's buffers. */
 class Draw {
+  close=false;
   readonly edges: Edge[] = [];
   readonly shape: FootprintShape;
   readonly kind: BuildingKind;
@@ -263,7 +265,7 @@ function house(d: Draw) {
   const wanted = mobile ? .2 : kind === 'shed' ? .35 : pickOf([.33, .42, .42, .5, .67], d.r(19)), rise = flatRoof ? 0 : Math.min(wanted * widest, Math.max(.5, tall - 2.35), 4.2), slope = rise / widest, eave = d.top - rise;
   const storeys = Math.max(1, Math.round((eave - d.floor) / 2.75)), storey = (eave - d.floor) / storeys;
   // The street side of a house is not mapped: its id picks one of the long sides.
-  const front = d.best(e => e.length * (.55 + .45 * (d.r(5) < .5 ? 1 : -1) * d.facing(e)) + (e.length < 3 ? -50 : 0));
+  const front = (d.b.frontage?d.edges[d.b.frontage.i]:undefined)??d.best(e => e.length * (.55 + .45 * (d.r(5) < .5 ? 1 : -1) * d.facing(e)) + (e.length < 3 ? -50 : 0));
   const doors: { t0: number; t1: number; dropM: number }[] = [];
   for (const e of d.edges) {
     const windows = e.length > 1.7 && !small, o = windows ? d.bays(e, 3.1, OPENING.house, OPENING.houseCount) : undefined;
@@ -276,12 +278,21 @@ function house(d: Draw) {
       else if (town) while (t + 6 <= e.length + .3) { const width = Math.min(e.length - t, 6); put(width * .52, OPENING.garage); put(width * .48, OPENING.door); }
       else {
         if (!mobile && e.length > 9 && d.r(21) < .7) put(5.6, OPENING.garageDouble); else if (!mobile && e.length > 7 && d.r(21) < .85) put(3.3, OPENING.garage);
+        if(d.close&&t>3&&pack7.homes==='b'){
+          d.ledge(d.detail,e,.04,t-.04,1.65,d.floor+2.16,d.floor+2.3,roof);
+          for(const u of [.14,t-.14])d.post(e,u,1.52,d.base,d.floor+2.16,trim);
+        }
         const doorAt = t; put(Math.min(3, e.length - t), OPENING.door);
+        if(d.close&&t-doorAt>1.6){
+          const concrete={clad:CLAD.concrete,tint:FOOTING};
+          for(let j=0;j<3;j++)d.ledge(d.detail,e,doorAt+.17,t-.17,1.63-j*.34,d.floor-.51+j*.16,d.floor-.35+j*.16,concrete,null);
+          if(e.length-t>3.1)d.ledge(d.detail,e,t+.4,t+2.8,.54,d.floor+.63,d.floor+2.08,{clad:CLAD.plain,tint:[65,87,94]});
+        }
         // A porch roof on two posts over the door.
         if (e.length > 6 && storey > 2.3 && !mobile) {
           const t1 = Math.min(e.length, doorAt + 3.1), y = d.floor + Math.min(2.5, storey - .15);
           d.ledge(d.detail, e, doorAt, t1, 1.45, y, y + .22, { clad: CLAD.plain, tint: trim }); for (const q of [doorAt + .15, t1 - .15]) d.post(e, q, 1.32, d.base, y, trim);
-          d.ledge(d.detail, e, doorAt, t1, 1.45, d.base, d.floor - .02, { clad: CLAD.concrete, tint: FOOTING }, null);
+          d.ledge(d.detail, e, doorAt, t1, d.close?.59:1.45, d.base, d.floor - .02, { clad: CLAD.concrete, tint: FOOTING }, null);
         }
       }
     }
@@ -523,10 +534,23 @@ const DRAW: Readonly<Record<BuildingKind, (d: Draw) => void>> = { house, townhou
  */
 export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Readonly<Vec3>): Generator<void, FacadeMesh[], void> {
   const cells = new Map<string, { main: FacadeWriter; detail: FacadeWriter }>();
+  let upgrades=96;
   for (const b of buildings) {
     const key = `${Math.floor(((b.bbox[0] + b.bbox[2]) / 2 - anchor.x) / FACADE_CELL_M)},${Math.floor(((b.bbox[1] + b.bbox[3]) / 2 - anchor.z) / FACADE_CELL_M)}`;
     let cell = cells.get(key); if (!cell) cells.set(key, cell = { main: new FacadeWriter(key, false), detail: new FacadeWriter(key, true) });
     const d = new Draw(b, cell.main, cell.detail, anchor);
+    if(pack7.homes!=='now'){
+      const distance=b.roadDistance??0;
+      d.close=distance<=60&&!!b.frontage&&upgrades>0&&groundTier()>0;
+      if(d.close)upgrades--;
+      if(distance>(pack7.homes==='b'?130:250)&&d.shape.fill>.7&&d.kind!=='tank'&&d.kind!=='canopy'){
+        const q=d.shape;
+        d.box(d.main,q.cx-anchor.x,q.cz-anchor.z,q.ux,q.uz,q.halfLengthM,q.halfWidthM,d.base,d.top,
+          {clad:CLAD.siding,tint:pickOf(SIDING,d.r(11))},
+          {top:{clad:CLAD.shingle,tint:pickOf(SHINGLE,d.r(16))},open:d.bays({length:2*q.halfLengthM,from:0},3.1,OPENING.house)});
+        yield;continue;
+      }
+    }
     if (d.edges.length > 2) { DRAW[d.kind](d); if (groundTier() > 0 && d.kind !== 'tank' && d.kind !== 'canopy' && d.kind !== 'greenhouse') fittings(d); }
     yield;
   }

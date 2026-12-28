@@ -28,6 +28,7 @@ export type BuildingDrop = 'no-ground' | 'slope' | 'pavement' | 'interchange' | 
 
 /** A building that passed the ground checks, in the route frame (metres). */
 export interface PlacedBuilding {
+  roadDistance?:number; frontage?:{i:number;x:number;z:number;dx:number;dz:number;length:number};
   readonly service?:string;readonly fabric?:string;
   readonly wallMaterial?:ReturnType<typeof wallMaterial>;
   readonly town?:ReturnType<typeof townAt>;
@@ -168,7 +169,7 @@ export function* tileBuildingSteps(options: TileBuildingOptions): Generator<void
     const road = route.sample(centre.chainage), dx = road.x - cx, dz = road.z - cz, distance = Math.hypot(dx, dz) || 1;
     const town=townAt(building.ring[0].lat,building.ring[0].lon,undefined,centre.distance);
     const heightFactor=town&&building.modelledHeight&&["apartment","hotel","office","retail"].includes(kind)?town.height:1;
-    out.push({ service:building.service,fabric:building.fabric,wallMaterial:wallMaterial(kind,building.fabric),town,id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + heightFactor*plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
+    out.push({ roadDistance:centre.distance,service:building.service,fabric:building.fabric,wallMaterial:wallMaterial(kind,building.fabric),town,id: building.id, ring, baseY: low + anchor.y - SINK_M, topY: Math.max(low + heightFactor*plausibleHeightM(building, kind, shape), high + uphill) + anchor.y,
       bbox: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)], kind, shape, floorY: Math.min(high + FLOOR_ABOVE_GROUND_M, low + HIGHEST_FOOTING_M) + anchor.y, facing: { x: dx / distance, z: dz / distance } });
   }
   // A roof on posts belongs to something: one that stands by itself in the grass is left out.

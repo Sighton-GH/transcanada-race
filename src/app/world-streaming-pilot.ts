@@ -1,3 +1,4 @@
+import {frontage} from '../world/frontage';
 import {joinField} from '../world/join-field';
 import {pack7} from '../trials/pack-7';
 import {clearCover} from '../world/cover-clearance';
@@ -575,7 +576,7 @@ export async function roadsideFor(route: WorldRoute, worldFetch: typeof fetch): 
  * Places the buildings of a terrain tile once, on the final graded terrain, as solid wall and
  * roof surfaces; the walls carry what is drawn (`facades`). Returns them so the trees keep out.
  */
-async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLease[], osm: OsmRoadside | null, slice?: { signal: AbortSignal; tileSignal: AbortSignal }): Promise<PlacedBuilding[]> {
+async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLease[], osm: OsmRoadside | null, slice?: { signal: AbortSignal; tileSignal: AbortSignal }, use?:LandUse|null): Promise<PlacedBuilding[]> {
   const terrain = leases.find(lease => lease.kind === 'terrain');
   if (!osm || !terrain?.mesh.interval || !vegetationForRoute(route)) return [];
   // A metro tile holds several hundred footprints: hand the frame back every PREPARATION_SLICE_MS.
@@ -595,6 +596,7 @@ async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLeas
   };
   const buildings = await run(tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval }));
   if (!buildings.length) return buildings;
+  if(pack7.homes!=="now"&&use)for(const b of buildings)if((b.roadDistance??Infinity)<=60)b.frontage=frontage(b,(x,z)=>use.at(x,z));
   const facades = await run(facadeSteps(buildings, terrain.anchor));
   const { walls, roofs } = buildingMeshes(buildings, terrain.anchor);
   for (const [kind, surface] of [['building', walls], ['roof', roofs]] as const) {
@@ -1037,7 +1039,7 @@ export class WorldStreamingPilot {
             if (ground) thinTileGround(ground);
             if (ground && hasRoadLinks(ownRoute)) closeVergeEnds(ground, leases.filter(l => l.kind === 'road' || l.kind === 'shoulder').map(l => l.mesh));
             clock?.mark('verges');
-            const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined);
+            const buildings = await placeTerrainBuildings(ownRoute, leases, osm, canYield ? { signal, tileSignal: context.signal } : undefined,use);
             clock?.mark('facades');
             if (ground && use?.cells.length) inlandWater(ownRoute, ground, use, buildings, local.startChainage, local.endChainage);
             clock?.mark('water');

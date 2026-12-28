@@ -87,6 +87,7 @@ export function driveways(input:Pick<ThingsInput,'use'|'beyondVerge'|'buildings'
   for(const b of input.buildings??[]){
     const f=b.facing;
     if(!f||!HOMES.has(b.kind??'house'))continue;
+    if(b.frontage){const d=b.frontage;if(input.beyondVerge(d.x+d.dx*d.length,d.z+d.dz*d.length)>=2)out.push(d);continue;}
     let best=-Infinity,x=0,z=0;
     for(let i=0;i<b.ring.length;i++){
       const p=b.ring[i]!,q=b.ring[(i+1)%b.ring.length]!,a=(p.x+q.x)/2,c=(p.z+q.z)/2;
