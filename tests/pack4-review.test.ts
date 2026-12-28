@@ -61,3 +61,11 @@ it('resolves a hairpin duplicate across separate chainage windows',()=>{
  const ring=[-120,50,-119.9999,50,-119.9999,50.0001,-120,50.0001];
  expect([...duplicateRows([['a',10,5,ring,'house//m'],['b',1200,4,ring,'house//']])]).toEqual([1,0]);
 });
+import {pavementGaps} from '../scripts/audit-pavement-edges';
+it('finds opposing cracked margins across frames but excludes stacked decks',()=>{
+ const left={mesh:{positions:[0,0,0,4,0,0,0,0,4],indices:[0,1,2]},offset:{x:0,y:0,z:0}};
+ const right={mesh:{positions:[-10,0,0,-6,0,0,-10,0,-4],indices:[0,1,2]},offset:{x:10,y:0,z:-.03}};
+ expect(pavementGaps([left,right]).worst).toBeCloseTo(.03);
+ right.offset.y=4;
+ expect(pavementGaps([left,right]).count).toBe(0);
+});

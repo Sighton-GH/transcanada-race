@@ -1,3 +1,4 @@
+import {pavementGaps} from './audit-pavement-edges';
 import {SurfaceSampler,type IndexedSurface} from '../src/world/surface-sampler';
 import type {DrawnTile} from '../tests/support/ground-tiles';
 import {overAsphalt} from '../src/world/cover-clearance';
@@ -37,6 +38,14 @@ export function inspectSurfaces(tile:DrawnTile,others:DrawnTile[],fault:Fault){
  const local:Fault=(x,z,k,size,cause)=>fault(x+o.x,z+o.z,k,size,cause);
  const roads=tile.surfaces.filter(s=>s.kind==='road'||s.kind==='shoulder');
  for(const road of roads)pavement(road,local);
+ const pieces=roads.map(mesh=>({mesh,offset:{x:0,y:0,z:0}}));
+ for(const next of others){
+   if(Math.abs(tile.interval[1]-next.interval[0])>.1)continue;
+   const offset={x:next.anchor.x-o.x,y:next.anchor.y-o.y,z:next.anchor.z-o.z};
+   for(const mesh of next.surfaces)if(mesh.kind==='road'||mesh.kind==='shoulder')pieces.push({mesh,offset});
+ }
+ const gaps=pavementGaps(pieces);
+ if(gaps.count)local(gaps.x,gaps.z,'pavement boundary mismatch',gaps.worst,gaps.count+' pairs of exposed edges');
  if(roads.length){
    const asphalt=new SurfaceSampler(roads,12);
    for(const part of g.cards??[])for(let i=0;i<part.indices.length;i+=6){
