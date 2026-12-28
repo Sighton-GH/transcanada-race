@@ -158,9 +158,12 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     }
     if(map&&!span){
       // A river's level holds along its own bed. Where the ground lies far from it, that level is another valley's: ease back to the ground.
-      const off=reach&&height!==undefined?height-original:0;
+      // The survey says how high the ground is, and two tiles read the same there. Where it lies far from what is drawn, it is no help.
+      const base=raw?.(x,z),miss=base===undefined?0:base-y;
+      const level=original+miss*Math.max(0,Math.min(1,(12-Math.abs(miss))/6));
+      const off=reach&&height!==undefined?height-level:0;
       // A wide river may well lie deep below a bank whose ground the map draws too far out; it cuts that bank and doesn't climb it.
-      height=original-.12+(off+.12)*(reach?Math.max(0,Math.min(1,off>0?(12-off)/6:(30+reach.width+off)/12)):0);
+      height=level-.12+(off+.12)*(reach?Math.max(0,Math.min(1,off>0?(12-off)/6:(30+reach.width+off)/12)):0);
     }
     const shared=grid?.(x,z);
     if(shared!==undefined)height=original+shared-y;

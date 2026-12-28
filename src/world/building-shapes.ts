@@ -537,7 +537,8 @@ export function* facadeSteps(buildings: readonly PlacedBuilding[], anchor: Reado
 function fittings(d: Draw) {
   const e = d.best(e => e.length * (1 + d.facing(e)));
   if (d.eave - d.base > 1.8 && e.length > 3) for (const t of [.14, e.length - .14]) d.post(e, t, .09, d.base, d.eave - .04, STEEL, .045);
-  if (!d.b.service || e.length <= 6) return;
+  // An office front has a roof over its door already.
+  if (!d.b.service || e.length <= 6 || DRAW[d.kind] === office) return;
   const school = d.b.service === 'school', half = Math.min(e.length * .44, school ? 3.6 : 5.5), reach = school ? 1.75 : 2.3, y = Math.min(d.eave - .4, d.floor + 3.1), tint: Tint = school ? [132, 71, 47] : [50, 79, 91];
   d.ledge(d.detail, e, e.length / 2 - half, e.length / 2 + half, reach, y, y + .24, { clad: CLAD.metal, tint });
   for (const side of [-1, 1]) d.post(e, e.length / 2 + side * (half - .24), reach - .2, d.base, y - .01, STEEL, .11);
