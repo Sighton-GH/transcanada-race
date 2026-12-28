@@ -1,6 +1,4 @@
 import {BridgeJoints} from './bridge-joints';
-import {stands,streetPools} from './stand-shade';
-import {trials as pack} from '../../trials/pack-6';
 /**
  * What the road and the ground are made of, up close. The scanned pictures give the grain; this gives what a highway
  * has over hundreds of metres and a scan does not: lanes paved in different years and worn by wheels, tar over cracks,
@@ -52,25 +50,8 @@ export function groundSeason(look:string):GroundSeason{
  return look==='autumn'?AUTUMN:look==='winter'||look==='christmas'?WINTER:look==='spring'?SPRING:SUMMER;
 }
 /** Pictures and numbers all these surfaces share. One per scene. */
-export class TrackFilm {
- private last=NaN
- value=0
- step(time:number,rain:number,wet:number,speed:number){
-  const dt=time-this.last;this.last=time
-  if(!(dt>=0&&dt<3))this.value=wet
-  else{
-   const refill=Math.max(0,Math.min(1,rain*2))
-   const target=wet*(.16+.84*refill)
-   const rate=target>this.value?.8:.009+Math.min(55,Math.abs(speed))*.0014
-   this.value=Math.min(wet,this.value+(target-this.value)*(1-Math.exp(-rate*dt)))
-  }
-  return this.value
- }
-}
 export class SurfaceArt {
- shadowReach=0
  readonly bridges=new BridgeJoints()
- readonly tracks=new TrackFilm()
  private static readonly byScene=new WeakMap<Scene,SurfaceArt>();
  static of(scene:Scene):SurfaceArt{let art=this.byScene.get(scene);if(!art)this.byScene.set(scene,art=new SurfaceArt(scene));return art;}
  readonly noise:RawTexture;readonly meadow:Texture;readonly leaves:Texture;readonly rock:Texture;season:GroundSeason=SUMMER;
@@ -136,22 +117,16 @@ export const ROAD_LOOK=`
    float mark=lkLine(abs(abs(inLane-drift)-.78),.1,across)*on*(.5+.5*fine.y);tone=tone*(1.-.5*mark);}
  }
  lkAlbedo=tone*(.45+.55*detail);lkRough=rough;lkFlat=0.;lkGrain=wheel;lkWild=fine.y;
- ${pack.road==='a'?`
+ // The stones in the mix, near by; in winter the sand and salt that ploughs leave, off the wheel paths.
  vec2 stonePos=at*vec2(68.,59.);
  float stone=lkHash(floor(stonePos)+vec2(87.,13.));
  float resolveStone=1.-smoothstep(.003,.026,max(across,ahead));
  float grit=1.-smoothstep(.22,.5,length(fract(stonePos)-vec2(.5)));
- lkAlbedo=lkAlbedo*(1.+resolveStone*grit*(stone-.5)*.92);
+ lkAlbedo=lkAlbedo*(1.+resolveStone*grit*(stone-.5)*.62);
  float sand=smoothstep(.44,.77,fine.z*.55+lump.y*.45)*(1.-wheel)*lookLevel.y;
  lkAlbedo=mix(lkAlbedo,vec3(.25,.17,.079),sand*.48);
  lkRough=clamp(lkRough-.13*wheel+.05*sand,.35,.99);
- `:''}
- ${pack.road==='b'?`
- float edgeGravel=1.-smoothstep(.02,.59+across,abs(at.x)-.13*fine.x);
- lkAlbedo=mix(lkAlbedo,vec3(.22,.195,.142)*(.49+fine.z),edgeGravel*.84);
- lkRough=mix(lkRough,.98,edgeGravel);
- `:''}
- ${pack.joints==='a'?`
+ // Rubber and steel across the road where a bridge begins and ends (bridge-joints.ts).
  vec2 offsetA=slAt.xz-lookBridgeA.xy;
  float alongA=abs(dot(offsetA,lookBridgeA.zw));
  float sideA=abs(dot(offsetA,vec2(lookBridgeA.w,-lookBridgeA.z)));
@@ -169,34 +144,16 @@ export const ROAD_LOOK=`
  float steelB=maskB*lkLine(abs(alongB-.066),.018,ahead);
  lkAlbedo=mix(mix(lkAlbedo,vec3(.017),rubberB),vec3(.29,.26,.21),steelB);
  lkRough=mix(lkRough,.26,steelB);
-`:''}
  float wet=slSun.w*slOpen;
- ${pack.road==='c'?`
- if(wet>.01&&length(slAt-slEyeAt)<100.){
-  float swept=0.;
-  for(int track=0;track<12;track++){
-   vec4 axle=texelAt(slLamps,32+track*2,5);
-   vec4 life=texelAt(slLamps,33+track*2,5);
-   vec2 localAt=slAt.xz-axle.xy;
-   float lateral=abs(dot(localAt,vec2(axle.w,-axle.z)))-life.y;
-   float alongTrack=dot(localAt,axle.zw);
-   float cap=alongTrack-clamp(alongTrack,0.,life.x);
-   swept=max(swept,life.z*lkLine(length(vec2(lateral,cap)),.156,max(across,ahead)));
-  }
-  wet=wet*(1.-.81*swept);
- }
- `:''}
- ${pack.road==='b'?'wet=mix(wet,lookLevel.z*slOpen,wheel);':''}
  if(wet>.01){
   float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=smoothstep(.035,.88,wet)*(.73+.27*low);
-  ${pack.road==='a'?`
+  // Wheels dry their own two paths first, and in the cold what lies in the hollows freezes to a dark glaze.
   float drained=wheel*(1.-smoothstep(.52,1.,wet));
   film=film*(1.-.81*drained);
   float glaze=lookLevel.y*smoothstep(.22,.81,wet)*smoothstep(.32,.64,lump.z*.6+wide.x*.4);
   low=max(low*(1.-drained),glaze);
   film=max(film,glaze);
   lkAlbedo=mix(lkAlbedo,vec3(.024,.029,.038),glaze*.71);
-  `:''}
   lkAlbedo=lkAlbedo*mix(1.,.4,film);lkRough=mix(mix(lkRough,.32,film),.135,film*low*wet);lkFlat=film*(.62+.34*low);
  }
 }
@@ -225,14 +182,6 @@ export const LAND_LOOK=`
  }
  // Tussocks and low bushes seen from further off, each with its own shade.
  vec4 tuft=tex2(lookNoise,turned/9.);vec4 broad=tex2(lookNoise,turned/131.+vec2(.4,.2));float remote=smoothstep(35.,150.,away);small=mix(small,broad,remote*.85);lump=mix(lump,tex2(lookNoise,turned/419.+vec2(.7,.1)),remote*.6);float clump=smoothstep(.36,.7,mix(tuft.x*.62+small.x*.42,broad.x*.6+lump.w*.28+wide.w*.16,remote));lkAlbedo=lkAlbedo*mix(1.28,.5,clump*(.55+.45*smoothstep(6.,45.,away)-.35*remote));
- ${pack.grass==='a'?`
- float sweep=sin(slAt.x*.35+slAt.z*.22+slPlace.w*1.6);
- float tuftMask=smoothstep(.35,.66,tuft.x*.6+small.z*.4+sweep*.045);
- vec3 strawColour=mix(vec3(.084,.194,.026),vec3(.27,.205,.075),straw);
- float stand=tuftMask*smoothstep(10.,48.,away)*(.9-.65*remote);
- lkAlbedo=mix(lkAlbedo,strawColour*(.62+.65*clump+sweep*.11),stand*.68);
- lkRough=mix(lkRough,.74+.18*tuft.y,stand);
- `:''}
  // Break up the green between clumps. The same gaps expose mineral soil and chips below.
  float gaps=smoothstep(.53,.74,tuft.y*.45+small.z*.3+lump.y*.25)*(1.-.6*clump);
  lkAlbedo=mix(lkAlbedo,vec3(.13,.091,.055)*(.6+.7*tuft.z),gaps*.72);
@@ -243,14 +192,6 @@ export const LAND_LOOK=`
   float cover=max(fallen.w*step(.25,drift),more.w*step(.55,drift))*clamp(drift*1.6,0.,1.)*(1.-straw*.4);vec3 leafy=slToLinear(mix(more.xyz,fallen.xyz,fallen.w));
   lkAlbedo=mix(lkAlbedo,leafy*.8,cover*mix(.35,.95,close));
  }
- ${pack.shadows==='a'?`
- vec2 slopeShade=slSun.xz*(8./max(.24,slSun.y));
- float crown=tex2Lod(lookStand,place/4096.,0.).x*.34
-  +tex2Lod(lookStand,(place+slopeShade*.54)/4096.,0.).x*.4
-  +tex2Lod(lookStand,(place+slopeShade)/4096.,0.).x*.26;
- float beyond=smoothstep(lookPools.y*.68,lookPools.y+12.,away);
- lkAlbedo=lkAlbedo*(1.-.49*crown*beyond*smoothstep(-.08,.32,slSun.y));
- `:''}
  // Closed forest far off, where single trees are no longer drawn.
  lkGrain=clamp(dot(lkAlbedo,vec3(.3,.59,.11))/max(.004,dot(tone,vec3(.3,.59,.11))),.35,2.2);
  float canopy=lookNature.w*smoothstep(260.,620.,away);vec3 crowns=vec3(.03,.045,.019)*(.45+1.1*small.y*(.5+lump.x));lkAlbedo=mix(lkAlbedo,crowns,canopy);
@@ -375,11 +316,9 @@ const concrete=(run:string,joints:string)=>`
  vec4 broad=tex2(lookNoise,wall/vec2(23.,19.));vec4 streak=tex2(lookNoise,wall/vec2(1.7,14.));vec4 pit=tex2(lookNoise,wall/2.3);
  float dirt=smoothstep(.45,.95,streak.x*.6+broad.x*.5);lkAlbedo=slScanToken*(.78+.2*broad.x+.12*pit.z);
  lkAlbedo=mix(lkAlbedo,lkAlbedo*vec3(.6,.58,.53),dirt*.6);lkRough=.93;lkFlat=0.;
- ${pack.road==='a'?`
  float groove=sin(wall.x*187.)*(1.-smoothstep(.004,.038,fwidth(wall.x)));
  float join=lkLine(abs(fract(wall.y/12.)-.5)*12.,.034,max(.001,fwidth(wall.y)));
  lkAlbedo=lkAlbedo*(1.+(.11*groove-.54*join)*smoothstep(.76,.95,abs(n.y)));
- `:''}
 ${joints}
  float wet=slSun.w*slOpen;lkAlbedo=lkAlbedo*mix(1.,.6,wet);lkRough=mix(lkRough,.42,wet);
 ${BORE_LOOK}
@@ -444,7 +383,7 @@ ${BORE_LOOK}
 ${BORE_LOOK}
 }
 `};
-const UNIFORMS=['lookBridgeA','lookBridgeB','lookPools','lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
+const UNIFORMS=['lookBridgeA','lookBridgeB','lookNature','lookLevel','lookRock3','lookUp','lookTile'] as const,SHARED=['slSun','slPlace','slSunColour'] as const;
 /** Mean light of the scanned ground pictures: under it both of them, and every tint a stretch of ground was given, come to the same land. */
 const GROUND_SCAN='.245';
 const PREFIX='Surface-';
@@ -475,8 +414,6 @@ class SurfacePlugin extends MaterialPluginBase {
   super(material,PREFIX+kind,120,undefined,true,true);
   this.pbr=material instanceof PBRMaterial;
   const slots:[string,BaseTexture][]=pictures(kind,this.pbr).map(([name,key])=>[name,art[key]]);
-  if(kind==='land'&&pack.shadows==='a')slots.push(['lookStand',stands(material.getScene()).map]);
-  if((kind==='road'||kind==='land')&&pack.night==='b')slots.push(['lookPool',streetPools(material.getScene()).map]);
   this.bindings=slots;
  }
  override getClassName():string{return this.name;}
@@ -490,19 +427,17 @@ class SurfacePlugin extends MaterialPluginBase {
  private buffer?:UniformBuffer;
  private region?:LandRegion;private season?:GroundSeason;
  private upX=0;private upY=0;private upZ=0;
- private cold=false;private detail=-1;private tileVersion=-1;
+ private cold=false;private detail=-1;private tileVersion=-1;private bridgeVersion=0;
  override bindForSubMesh(u:UniformBuffer):void{
   // A material's UBO keeps its values between draws. A replacement buffer or an effect with loose uniforms needs them all.
-  if((pack.night==='b'||pack.shadows==='a')&&(this.kind==='road'||this.kind==='land'))
-   u.updateFloat4('lookPools',pack.night==='b'?streetPools(this._material.getScene()).brightness:0,this.art.shadowReach,0,0);
-  if(pack.joints==='a'&&this.kind==='road'){
-   u.updateFloat4('lookBridgeA',...this.art.bridges.a)
-   u.updateFloat4('lookBridgeB',...this.art.bridges.b)
-  }
   const fresh=!u.useUbo||this.buffer!==u;
   this.buffer=u;
+  const {bridges}=this.art;
+  if(this.kind==='road'&&bridges.version&&(fresh||bridges.version!==this.bridgeVersion)){
+   u.updateFloat4('lookBridgeA',...bridges.a);u.updateFloat4('lookBridgeB',...bridges.b);this.bridgeVersion=bridges.version;
+  }
   const {season,detail,region,up}=this.art;
-  if(this.pbr&&(pack.road==='b'&&this.kind==='road'||fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),this.art.tracks.value,0);this.detail=detail;}
+  if(this.pbr&&(fresh||detail!==this.detail||this.cold!==(season===WINTER))){this.cold=season===WINTER;u.updateFloat4('lookLevel',detail,Number(this.cold),0,0);this.detail=detail;}
   if(this.kind==='land'){
    if(fresh||region!==this.region||season!==this.season){
     u.updateFloat4('lookNature',Math.min(1,Math.max(0,region.straw+season.straw)),region.litter,season.leaves*(1-region.straw*.6),region.forest);
@@ -533,12 +468,9 @@ class SurfacePlugin extends MaterialPluginBase {
   const scan=pbr?'surfaceAlbedo':'(baseColor.xyz*baseColor.xyz*diffuseColor)',luma=pbr?'clamp(dot(surfaceAlbedo,vec3(.33))/.058,.3,2.4)':kind==='land'?`clamp(dot(baseColor.xyz*baseColor.xyz,vec3(.33))/${GROUND_SCAN},.35,2.)`:'clamp(dot(baseColor.xyz*baseColor.xyz*diffuseColor,vec3(.33))/.066,.3,2.4)';
   const pave=own?'lkPave=lkUv;':kind==='road'?'\n#if defined(ALBEDO) && ALBEDODIRECTUV==0\nlkPave=(vAlbedoUV-lookTile.zw)*lookTile.xy;\n#elif defined(MAINUV1)\nlkPave=vMainUV1;\n#else\nlkPave=vec2(0.);\n#endif\n':'';
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
-  const pools=pack.night==='b'&&(kind==='road'||kind==='land')?write('vec2 poolsAt=tex2Lod(lookPool,(slAt.xz+slPlace.xy)/4096.,0.).xy;slEmit=slEmit+(vec3(.29,.164,.059)*poolsAt.x+vec3(.218,.258,.304)*poolsAt.y)*lookPools.x*slOpen;'):'';
-  const look=pools+write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
+  const look=write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
   // The base constructor asks for shader hooks before bindings exist.
   const names:string[]=pictures(kind,pbr).map(([name])=>name);
-  if(kind==='land'&&pack.shadows==='a')names.push('lookStand');
-  if((kind==='road'||kind==='land')&&pack.night==='b')names.push('lookPool');
   const samplers=names.map(name=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
   const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkRocky:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   // Also used in isolated material previews with no SnowCover plugin.

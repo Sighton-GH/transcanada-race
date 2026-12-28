@@ -68,7 +68,7 @@ describe('one shader source for both graphics APIs', () => {
 
 describe('the eye', () => {
   it('opens up in the dark, though not all the way, and closes faster than it opens', () => {
-    expect(eyeExposure(3.1)).toBeCloseTo(1.02, 1); expect(eyeExposure(.6)).toBeGreaterThan(eyeExposure(3)); expect(eyeExposure(.6) * .6).toBeLessThan(eyeExposure(3) * 3); expect(eyeExposure(0)).toBe(EXPOSURE_RANGE[1]);
+    expect(eyeExposure(3.1)).toBeCloseTo(.92, 2); expect(eyeExposure(.6)).toBeGreaterThan(eyeExposure(3)); expect(eyeExposure(.6) * .6).toBeLessThan(eyeExposure(3) * 3); expect(eyeExposure(0)).toBe(EXPOSURE_RANGE[1]);
     const eye = new EyeAdaptation(); eye.step(1, .1); const up = eye.step(4, .1) / 1; eye.reset(); eye.step(4, .1); const down = 4 / eye.step(1, .1); expect(down).toBeGreaterThan(up);
   });
 });

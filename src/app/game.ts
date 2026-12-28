@@ -1,4 +1,3 @@
-import {trials as pictureTrials} from '../trials/pack-6';
 import {loads} from '../world/scene-loads';
 import {obey} from '../ai/pull-over';
 import {disposition} from '../ai/police-tactics';
@@ -231,20 +230,7 @@ export class TransCanadaGame {
  }
  async initialize(){this.ready=false;
   const startupPrefix=this.useStreamingPilot?'tcr-pilot-startup:':'tcr-startup:';
-  const report=pictureTrials.prepare==='a'
-  const startupMark=this.diagnosticEnabled||report?(phase:string)=>{
-   if(this.diagnosticEnabled)performance.mark(startupPrefix+phase)
-   if(!report)return
-   const stages:Record<string,string>={
-    'warmup:begin':'Loading tree models',
-    'warmup:first-draw':'Preparing road materials',
-    'warmup:scene-ready':'Preparing traffic',
-    'warmup:actors-ready':'Preparing camera views',
-    'warmup:frames-ready':'Waiting for graphics commands'
-   }
-   const index=Object.keys(stages).indexOf(phase)
-   if(index>=0)this.ui.loading(stages[phase]+' · graphics stages completed '+index+'/5',index/5)
-  }:undefined;
+  const startupMark=this.diagnosticEnabled?(phase:string)=>{performance.mark(startupPrefix+phase);}:undefined;
   startupMark?.('begin');
   this.ui.loading('Verifying geographic source packages…');
   // The normal build joins every mapped section into one race route; the development previews load their one package.

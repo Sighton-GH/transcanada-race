@@ -1,4 +1,3 @@
-import {trials as pack} from '../trials/pack-6';
 import {dropMotion} from './drop-motion'
 /**
  * Falling rain and snow, drops bursting on the road, and the spray that cars throw up. One mesh of small cards whose
@@ -79,10 +78,8 @@ const VERTEX=`
   float falls=mix(7.+2.2*own,.9+.7*own,dropSnow);vec3 drift=vec3(fallWind.x*(.55+.45*dropSnow),-falls,fallWind.z*(.55+.45*dropSnow));
   vec3 spot=vec3(dropSeed.x*box,dropSeed.y*tall,dropSeed.z*box)+vec3(drift.x*time,drift.y*time,drift.z*time);
   if(dropSnow>.5){spot=spot+vec3(sin(time*1.9+own*43.)*.22,sin(time*1.1+own*17.)*.08,cos(time*1.6+own*71.)*.22);}
-  ${pack.weather==='a'?`
   float gust=sin(time*1.65+dropSeed.z*4.)+.46*sin(time*3.17+dropSeed.x*6.);
   spot=spot+vec3(gust,.15*sin(own*7.+time),gust*.36)*(.18+.54*dropSnow)*min(3.,.5+abs(fallWind.x)*.34);
-  `:''}
   vec3 span=vec3(box,tall,box);vec3 away=spot-fallEye.xyz;away=away-floor(away/span+.5)*span;dropAt=dropEye+away;
   // The streak is what the drop crosses while the eye takes the picture in, seen from the moving car.
   vec3 crossed=drift-fallRise.xyz;float speed=length(crossed);dropAxis=crossed/max(.01,speed);float far=length(away);
@@ -94,7 +91,6 @@ const VERTEX=`
   float room=smoothstep(clear2,clear2*2.,far)*(1.-(1.-smoothstep(${FALL.ahead[0].toFixed(3)},${FALL.ahead[1].toFixed(3)},aside))*smoothstep(6.,30.,pace));
   float strength=fallHow.y;if(dropKind>.5){strength=fallHow.z;}
   dropShow=strength*smoothstep(box*.5,box*.36,max(max(abs(away.x),abs(away.z)),abs(away.y)*2.))*room;dropSoft=mix(0.,1.,dropSnow);
- ${pack.weather==='a'?`
  if(fallLight.w>.5){
   dropWide=.026;dropLong=.053;dropShow=dropShow*(.55+.45*sin(time*6.+own*31.));
   if(fallLight.w>1.5){ 
@@ -105,7 +101,6 @@ const VERTEX=`
    dropWide=.009;dropLong=.012;dropShow=(.46+.28*sin(orbit*3.))*(1.-smoothstep(14.,32.,lampRange))*smoothstep(.7,2.,lampRange);
   }
  }
- `:''}
  }else if(dropKind<2.5){
   // A drop bursting on the ground: a ring of water that jumps up and is gone.
   float beat=fallWind.w*3.1+dropSeed.y*7.;float life=fract(beat);float turn=floor(beat);vec2 spot=fract(vec2(dropSeed.x,dropSeed.z)+vec2(turn*.618,turn*.377))*32.;
@@ -133,7 +128,8 @@ const FRAGMENT=`
  float tone=mix(1.25,1.,snow);if(flake.w>1.5){tone=1.05;}
  // At the rim of a card, a sample can lie just outside it.
  rainAlpha=clamp(body,0.,1.)*flake.z;rainColour=fallLight.xyz*tone;
- ${pack.weather==='a'?'if(fallLight.w>.5){rainColour=vec3(.66,.235,.044)*fallLight.xyz;if(fallLight.w>1.5){rainColour=vec3(.88,.78,.43);}}':''}
+ // Leaves in autumn, insects round a street lamp on a summer night.
+ if(fallLight.w>.5){rainColour=vec3(.66,.235,.044)*fallLight.xyz;if(fallLight.w>1.5){rainColour=vec3(.88,.78,.43);}}
  if(flake.w>2.5){rainColour=min(scatterLight,vec3(.55));}
 }
 `;
@@ -210,10 +206,10 @@ export class WeatherVisual {
  setQuality(profile:QualityProfile){this.level=WEATHER_LEVELS[Math.max(0,Math.min(WEATHER_LEVELS.length-1,Math.round(profile.detail)))]!;}
  update(weather:WeatherState,time:number,eye:Vector3,scene?:WeatherScene){
   const motion=dropMotion(this.mesh.getScene());motion?.start()
-  const seasonAir=pack.weather==='a'&&scene&&!scene.dust&&!scene.sheltered&&weather.kind==='clear'?airSeason(scene.season,scene.night??0):0;
+  const seasonAir=scene&&!scene.dust&&!scene.sheltered&&weather.kind==='clear'?airSeason(scene.season,scene.night??0):0;
   const ambient=lampAir(seasonAir,!!scene?.lamp);
   const snow=weather.kind==='snow'||ambient>0,intensity=ambient?.05:weather.intensity,falling=(snow||weather.kind==='rain')&&intensity>.01;
-  const spray=(!snow||pack.weather==='a'&&!ambient)&&scene&&this.level.cars>0&&(scene.wetness>.25||scene.dust||pack.weather==='a'&&snow&&!scene.sheltered)&&scene.spray.length?sprayCars(scene,eye,this.level.cars,this.selected,this.scores):noSpray,visible=falling||spray.length>0;
+  const spray=!ambient&&scene&&this.level.cars>0&&(scene.wetness>.25||scene.dust||snow&&!scene.sheltered)&&scene.spray.length?sprayCars(scene,eye,this.level.cars,this.selected,this.scores):noSpray,visible=falling||spray.length>0;
   if(visible!==this.mesh.isEnabled())this.mesh.setEnabled(visible);this.active=0;if(!visible)return;
   const {near,far,burst}=this.level,v=scene?.velocity??{x:0,y:0,z:0},pace=fallShare(snow,Math.hypot(v.x,v.y,v.z),this.pace),share=falling?Math.min(1,.18+.82*intensity):0,o=scene?.origin??{x:0,y:0,z:0},s=this.state,l=scene?.light??[.5,.55,.6];
   uniform4(s.fallEye,wrap(eye.x+o.x),wrap(eye.y+o.y),wrap(eye.z+o.z),0);
@@ -246,7 +242,7 @@ export class WeatherVisual {
   const {puffs}=this.level;let n=0;if(!cars.length||!scene)return 0;
   const light=SceneLight.find(this.mesh.getScene());
   for(const c of cars){
-   const wake=pack.weather==='a'?wakeScale(c.halfTrack??.72):1;
+   const wake=wakeScale(c.halfTrack??.72);
    const water=Math.min(1,(c.speed-9)/24)*(scene.dust?.76:snow?.9:Math.min(1,(scene.wetness-.25)*1.8));
    // Break up the wake without changing the random offset during a card’s life.
    const rate=(scene.dust?.65:1.6)+Math.min(1,c.speed/45),reach=Math.min(14,c.speed*.34),density=Math.min(1,12/puffs)**.65;

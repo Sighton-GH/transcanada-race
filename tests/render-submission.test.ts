@@ -164,7 +164,7 @@ describe('renderer admission covers cosmetic uploads', () => {
       expect(card.isDisposed()).toBe(false);
       expect(release).not.toHaveBeenCalled();
     });
-    Object.assign(Reflect.get(h.renderer, 'world'), { forest: { rehearseNear: () => release, rehearseCard: () => card } });
+    Object.assign(Reflect.get(h.renderer, 'world'), { forest: { rehearseNear: () => release, rehearseCard: () => card, verge: { prime: vi.fn() } } });
     Object.assign(Reflect.get(h.renderer, 'player'), { mirrorSurfaces: [{}] });
     Object.assign(h.renderer, { mirrors: {}, preparedPasses: new WeakMap(), drawCockpitPasses, applyVisualUpdates: vi.fn() });
     const ready = h.renderer.warmup();

@@ -1,5 +1,3 @@
-import {streetPools} from './stand-shade';
-import {trials as pack} from '../../trials/pack-6';
 /**
  * The lamps of the drive: headlights and tail lamps of every car, police beacons, the helicopter's searchlight, street
  * lights and the lights under a fuel stop's canopy. Each frame the ones that matter most to the picture go to SceneLight,
@@ -48,7 +46,7 @@ export interface NightState {
 const lit=(need:number)=>need**3;
 const HEAD:Rgb3=[1,.95,.86],TAIL:Rgb3=[1,.035,.02],SODIUM:Rgb3=[1,.72,.42],LED:Rgb3=[1,.9,.76],BLUE:Rgb3=[.08,.2,1],RED:Rgb3=[1,.04,.03];
 /** Strength of a low beam in the middle of it, of a street light and of one under a fuel stop's canopy: light on a surface times the distance squared. */
-const HEAD_POWER=510,STREET_POWER=30,CANOPY_POWER=26;
+const HEAD_POWER=510,STREET_POWER=44,CANOPY_POWER=26;
 /** Street lamps are drawn from this level of detail up (land-reach.ts); below it their light would hang in the air. */
 const POSTS_FROM=2;
 /** Strength of a road scene's lamp for each square metre of its pool. */
@@ -63,9 +61,10 @@ export function streetNeed(light:number):number{return 1-Math.min(1,Math.max(0,(
 const scale=(c:Rgb3,k:number):Rgb3=>[c[0]*k,c[1]*k,c[2]*k];
 interface Glow {x:number;y:number;z:number;size:number;colour:Rgb3}
 const MOST_GLOWS=600;
+/** How near another car has to come for the lamps to go down, metres. */
+const DIP_M=230;
 export class NightLights {
  private high=false;
- private cells=new Set<number>();
  private readonly street=new Map<string,StreetLamps>();private litTrees:Float32Array=new Float32Array(0);private readonly mesh:Mesh;private readonly canopies:readonly Mesh[];
  private readonly positions=new Float32Array(MOST_GLOWS*12);private readonly colours=new Float32Array(MOST_GLOWS*16);private drawn=0;
  private readonly picture:RawTexture;private readonly material:StandardMaterial;
@@ -80,24 +79,22 @@ export class NightLights {
   this.mesh.material=m;this.mesh.isPickable=false;this.mesh.alwaysSelectAsActiveMesh=true;this.mesh.hasVertexAlpha=false;this.mesh.setEnabled(false);this.mesh.alphaIndex=5000;
   this.canopies=scene.meshes.filter((mesh):mesh is Mesh=>mesh instanceof Mesh&&/^fuel-station-.*-canopy$/.test(mesh.name));
  }
- addStreetLamps(id:string,lamps:StreetLamps):void{this.street.set(id,lamps);if(pack.night==='b'||pack.night==='d')streetPools(this.mesh.getScene()).lamps(id,lamps.heads,lamps.anchor);}
- removeStreetLamps(id:string):void{this.street.delete(id);if(pack.night==='b'||pack.night==='d')streetPools(this.mesh.getScene()).remove(id);}
+ addStreetLamps(id:string,lamps:StreetLamps):void{this.street.set(id,lamps);}
+ removeStreetLamps(id:string):void{this.street.delete(id);}
  get glows():number{return this.drawn;}
  /** Works out the frame's lamps, draws their glows, and returns the lamps that throw light, nearest first. */
  private readonly insectLight={x:0,y:0,z:0}
  private insectDistance=Infinity
  get swarm(){return this.insectDistance<35?this.insectLight:undefined}
+ /** The driver's lamps go up on a dark road, and down for other cars and under street lamps. */
+ private highBeams(s:NightState):boolean{
+  for(const car of s.cars)if(!car.player&&Math.hypot(car.x-s.eye.x,car.z-s.eye.z)<DIP_M)return false;
+  if(s.street>.01)for(const {heads,anchor} of this.street.values())for(let i=0;i<heads.length;i+=4)if(Math.hypot(heads[i]!+anchor.x-s.origin.x-s.eye.x,heads[i+2]!+anchor.z-s.origin.z-s.eye.z)<85)return false;
+  return true;
+ }
  update(s:NightState):Lamp[]{
   this.insectDistance=Infinity
-  if(pack.night!=='now'){
-   this.high=true
-   for(const car of s.cars)if(!car.player&&Math.hypot(car.x-s.eye.x,car.z-s.eye.z)<125){this.high=false;break}
-   if(this.high)for(const {heads,anchor} of this.street.values()){
-    for(let i=0;i<heads.length;i+=4)if(Math.hypot(heads[i]+anchor.x-s.origin.x-s.eye.x,heads[i+2]+anchor.z-s.origin.z-s.eye.z)<85){this.high=false;break}
-    if(!this.high)break
-   }
-  }
-  if(pack.night==='b'||pack.night==='d')streetPools(this.mesh.getScene()).brightness=s.street;
+  this.high=this.highBeams(s);
   const level=LAMP_LEVELS[Math.max(0,Math.min(LAMP_LEVELS.length-1,Math.round(s.detail)))]!,{eye}=s,lamps:Lamp[]=[],glows:Glow[]=[],away=(x:number,y:number,z:number)=>Math.hypot(x-eye.x,y-eye.y,z-eye.z);
   const at=(c:LitCar,ahead:number,across:number,up:number)=>({x:c.x+c.forward[0]*ahead+c.right[0]*across+c.up[0]*up,y:c.y+c.forward[1]*ahead+c.right[1]*across+c.up[1]*up,z:c.z+c.forward[2]*ahead+c.right[2]*across+c.up[2]*up});
   const cars=[...s.cars].sort((a,b)=>(a.player?-1:away(a.x,a.y,a.z))-(b.player?-1:away(b.x,b.y,b.z)));
@@ -106,7 +103,7 @@ export class NightLights {
    const d=away(c.x,c.y,c.z),on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
    if(on>.02){
     // One lamp stands for both where the pair can't be told apart.
-    const tilt=pack.night==='now'?(c.player?.004:-.012):c.player&&this.high?.009:-.016,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
+    const tilt=c.player&&this.high?.009:-.016,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
     if(heads<most&&(c.player||d<260)){
      for(const side of two?[-1,1]:[0]){lamps.push({...at(c,c.halfLengthM+.05,side*headX,headY),kind:'head',range:c.player?240:130,colour:scale(HEAD,HEAD_POWER*(1-.7*Math.min(1,(s.daylight??0)/.3))*lit(on)*(two?.62:1)),dx:dir[0],dy:dir[1],dz:dir[2],inner:.12,outer:1.12});heads++;}
      if(heads<most&&s.detail>=2&&d<70){lamps.push({...at(c,-c.halfLengthM-.25,0,.7),kind:'point',range:13,colour:scale(TAIL,(c.braking?.78:.14)*on*(s.tail??1))});heads++;}
@@ -126,52 +123,35 @@ export class NightLights {
   }
   if(s.beam&&heads<level.lamps){const b=s.beam;lamps.splice(Math.min(2,lamps.length),0,{x:b.x,y:b.y,z:b.z,kind:'spot',range:260,colour:scale(LED,b.power),dx:b.dx,dy:b.dy,dz:b.dz,inner:b.angle*.55,outer:b.angle});}
   if(s.street>.01){
-   const lit:{d:number;lamp:Lamp}[]=[];
+   /** `d` counts for the order, and at `end` a lamp is no longer asked for. */const lit:{d:number;end:number;lamp:Lamp}[]=[];
    if(s.detail>=POSTS_FROM)for(const {heads:p,anchor:a} of this.street.values())for(let i=0;i+3<p.length;i+=4){
     const x=p[i]!+a.x-s.origin.x,y=p[i+1]!+a.y-s.origin.y,z=p[i+2]!+a.z-s.origin.z,d=Math.hypot(x-eye.x,z-eye.z);if(d>level.glowM)continue;
-    if(pack.weather==='a'&&d<this.insectDistance){
+    if(d<this.insectDistance){
      this.insectDistance=d
      this.insectLight.x=x+s.origin.x;this.insectLight.y=y+s.origin.y;this.insectLight.z=z+s.origin.z
     }
     const colour=p[i+3]?LED:SODIUM;glows.push({x,y,z,size:Math.max(.7,d*.0055),colour:scale(colour,s.street*.85)});
-    if(pack.night!=='b'&&pack.night!=='d'&&d<190)lit.push({d:p[i+3]?d:d*1.6,lamp:{x,y,z,kind:'spot',range:46,colour:scale(colour,STREET_POWER*s.street*(p[i+3]?1:.5)),dx:0,dy:-1,dz:0,inner:.75,outer:1.35}});
+    if(d<190)lit.push({d:p[i+3]?d:d*1.6,end:p[i+3]?190:304,lamp:{x,y,z,kind:'spot',range:46,colour:scale(colour,STREET_POWER*s.street*(p[i+3]?1:.5)),dx:0,dy:-1,dz:0,inner:.75,outer:1.35}});
    }
    if(s.detail>=POSTS_FROM)for(const w of s.works??[]){
     if(!w.poolM||w.level<.04)continue;const d=away(w.x,w.y,w.z);if(d>190)continue;const colour=scale(w.color,WORKS_POWER*w.poolM*w.poolM*w.level*s.street);
-    lit.push({d,lamp:w.poolM>12?{x:w.x,y:w.y,z:w.z,kind:'spot',range:w.poolM*3,colour,dx:0,dy:-1,dz:0,inner:.75,outer:1.35}:{x:w.x,y:w.y,z:w.z,kind:'point',range:w.poolM*3,colour}});
+    lit.push({d,end:190,lamp:w.poolM>12?{x:w.x,y:w.y,z:w.z,kind:'spot',range:w.poolM*3,colour,dx:0,dy:-1,dz:0,inner:.75,outer:1.35}:{x:w.x,y:w.y,z:w.z,kind:'point',range:w.poolM*3,colour}});
    }
    for(const mesh of this.canopies){
     const m=mesh.getWorldMatrix().m,x=m[12]!,y=m[13]!-.42,z=m[14]!,d=Math.hypot(x-eye.x,z-eye.z);if(d>420)continue;
     for(const k of [-6.5,0,6.5])for(const j of [-2.6,2.6]){
      const px=x+m[8]!*k+m[0]!*j,py=y+m[9]!*k+m[1]!*j,pz=z+m[10]!*k+m[2]!*j;glows.push({x:px,y:py,z:pz,size:Math.max(.5,d*.004),colour:scale(LED,s.street*.7)});
-     if(j<0&&d<240)lit.push({d:d*.6,lamp:{x:x+m[8]!*k,y:py,z:z+m[10]!*k,kind:'spot',range:24,colour:scale(LED,CANOPY_POWER*s.street),dx:0,dy:-1,dz:0,inner:.7,outer:1.4}});
+     if(j<0&&d<240)lit.push({d:d*.6,end:144,lamp:{x:x+m[8]!*k,y:py,z:z+m[10]!*k,kind:'spot',range:24,colour:scale(LED,CANOPY_POWER*s.street),dx:0,dy:-1,dz:0,inner:.7,outer:1.4}});
     }
    }
    for(let i=0,t=this.litTrees;i+15<t.length;i+=16){
     const x=t[i+12]!-s.origin.x,tall=t[i+5]!,y=t[i+13]!-s.origin.y+tall*.22,z=t[i+14]!-s.origin.z,d=Math.hypot(x-eye.x,z-eye.z);if(d>150)continue;
-    lit.push({d:d*.8,lamp:{x,y,z,kind:'point',range:18,colour:scale(GARLAND,GARLAND_POWER*s.street)}});
+    lit.push({d:d*.8,end:120,lamp:{x,y,z,kind:'point',range:18,colour:scale(GARLAND,GARLAND_POWER*s.street)}});
    }
    lit.sort((a,b)=>a.d-b.d);
-   if(pack.night==='a'){
-    this.cells.clear();
-    for(const entry of lit){
-     const key=lampCell(entry.lamp.x+s.origin.x,entry.lamp.z+s.origin.z)
-     if(this.cells.has(key))entry.d+=96
-     else this.cells.add(key)
-    }
-    lit.sort((a,b)=>a.d-b.d)
-   }
-   const budget=Math.max(0,level.lamps-lamps.length)
-   const edge=lit[budget]?.d??Infinity
-   for(let i=0;i<budget&&i<lit.length;i++){
-    const {lamp,d}=lit[i]
-    if(pack.night==='c'){
-     // Each entry owns the RGB triple returned by scale above.
-     const gain=lampGain(d,edge),rgb=lamp.colour as [number,number,number]
-     rgb[0]*=gain;rgb[1]*=gain;rgb[2]*=gain
-    }
-    lamps.push(lamp)
-   }
+   // As many as the level has room for. The last of them fade: a pool of light that came at once was seen to jump up on the road ahead.
+   const budget=Math.max(0,level.lamps-lamps.length),edge=lit[budget]?.d??Infinity;
+   for(const {d,end,lamp} of lit.slice(0,budget)){const gain=lampGain(d,Math.min(edge,end));if(gain>0)lamps.push(gain<1?{...lamp,colour:scale(lamp.colour,gain)}:lamp);}
   }
   this.draw(glows,eye);return lamps.slice(0,level.lamps);
  }
@@ -191,8 +171,7 @@ export class NightLights {
  }
  dispose():void{this.mesh.dispose();this.material.dispose();this.picture.dispose();this.street.clear();}
 }
-export function lampGain(distance:number,edge:number){
- const t=Math.max(0,Math.min(1,(edge-distance)/Math.min(24,Math.max(1,edge*.32))))
- return t*t*(3-2*t)
+/** How bright a lamp is, 0..1, that lies `distance` off where the first one without a place lies at `edge`. */
+export function lampGain(distance:number,edge:number):number{
+ if(edge===Infinity)return 1;const t=Math.max(0,Math.min(1,(edge-distance)/Math.min(24,Math.max(1,edge*.32))));return t*t*(3-2*t);
 }
-export const lampCell=(x:number,z:number)=>Math.floor(x/32)*1048576+Math.floor(z/32)

@@ -5,7 +5,7 @@ export function photoValue(key:keyof typeof photoOptions,n:number){
 }
 export function photoControls(parent:HTMLElement,signal:AbortSignal){
  const defaults={...photoOptions}
- const fields:HTMLInputElement[]=[]
+ const fields:HTMLInputElement[]=[],reset=document.createElement('button')
  for(const key of ['lens','aim','hours','focus'] as const){
   const label=document.createElement('label'),input=document.createElement('input')
   label.textContent=key==='focus'?'Focus (m, 0 off)':key==='lens'?'Lens (mm)':key==='aim'?'Aim height (m)':'Time shift (h)'
@@ -17,13 +17,14 @@ export function photoControls(parent:HTMLElement,signal:AbortSignal){
    photoOptions[key]=input.valueAsNumber
    value.value=photoValue(key,input.valueAsNumber)
    input.setAttribute('aria-valuetext',value.value)
+   // Nothing to put back while all is as it was.
+   reset.disabled=fields.every(field=>field.value===field.defaultValue)
   }
-  input.id='photo-'+key;label.htmlFor=input.id;value.htmlFor.add(input.id)
+  input.id='photo-'+key;label.htmlFor=input.id;value.setAttribute('for',input.id)
   input.defaultValue=String(defaults[key]);fields.push(input)
   input.addEventListener('input',refresh,{signal});refresh()
   label.append(value,input);parent.append(label)
  }
- const reset=document.createElement('button')
  reset.type='button';reset.textContent='Reset lens and light'
  reset.addEventListener('click',()=>{
   for(const field of fields){field.value=field.defaultValue;field.dispatchEvent(new Event('input'))}
@@ -38,10 +39,10 @@ export function garageViews(parent:HTMLElement){
  for(const view of ['whole','wheel','paint'] as const){
   const b=document.createElement('button')
   b.type='button';b.className='tile';b.textContent=view==='whole'?'Whole car':view==='wheel'?'Front wheel':'Bodywork'
-  b.setAttribute('aria-pressed',String(view===garageCamera.view))
+  b.setAttribute('aria-current',String(view===garageCamera.view))
   b.onclick=()=>{
    garageCamera.view=view
-   for(const item of controls.children)item.setAttribute('aria-pressed',String(item===b))
+   for(const item of controls.children)item.setAttribute('aria-current',String(item===b))
   }
   controls.append(b)
  }

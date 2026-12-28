@@ -1,5 +1,48 @@
 # Development status
 
+## Nothing grows or jumps in; light, plants, weather, night and garage (G02, G12, G13, G15, G17, G23, G27, G32)
+
+Twenty looks came with trial versions. Each was drawn at the same places beside the game as it was. The best of each is in the
+game with its faults fixed, and the rest is out of the code. Only the driving display is still a choice (`?try=hud:a`, `?try=hud:b`).
+
+**Why plants and shadows came in before one's eyes, and what was done:**
+
+- Trees 95 to 113 m off were drawn rising out of the ground, and tufts and blades of grass sank and rose at the end of their reach.
+  They stand at full size now, and only their edges come in, over a longer way (`forest-shaders.ts`, `close-reach.ts`).
+- The list of trees that throw a shadow was cut short: on High at 82 m near km 690 and at 119 m near km 216, and each new one
+  jumped in. Every tree in reach of the shadows throws one now, and the edge of the list fades (`forest.ts`, `Casters`).
+- A strip of grass was thrown away before the new one was made, as near as 27 m. It stays until then, strips are made 30 m further
+  ahead, and the nearest ones while the game loads (`verge.ts`).
+- `tests/no-growing-in.test.ts` watches over all three.
+
+| Look | In the game now |
+|---|---|
+| Light and film | Cooler shade, warmer sun, light thrown back by slopes, deeper greens and blacks. The shade of clouds passes over the road too |
+| Grass | Made ahead of the car; short thin grass between the tall patches |
+| Trees | Gusts pass over a stand; moss at the foot of rough bark; a livelier line of tree tops far off |
+| Road | Stones in the asphalt, winter sand and frozen glaze, wheel paths that dry first, paint worn in specks, joints where a bridge begins and ends |
+| Rivers | The current's pattern follows the waves' own picture; it was a chequered cloth. White water where the stream is fast and shallow |
+| Night | High beams go up on a dark road and down for others and under street lamps. Animals' eyes shine. Pools of lamp light fade in and do not jump up ahead |
+| Weather | Leaves in autumn where trees stand, insects at lamps in summer, dust from the shoulder, snow thrown up behind cars |
+| Garage | A room of its own: the car was drawn standing on the road before. Photo settings, a height profile and hill shading on the map |
+
+Taken out: ground painted further ahead and shaders made earlier (there was nothing left to win: ground is ready 1.4 km ahead at
+324 km/h, and no shader is made while driving at the places measured), mirrors at half pace (near trees went missing), sounds of
+birds, horn and flutter made by oscillators, clouds in low resolution, soft shadow edges (no shadow was drawn at all).
+
+Cost, on the measuring bench without a graphics card, 25 s at about 200 km/h near km 690, before and after. Times are the game's own
+work in a frame, with the picture itself left out, while other work ran on the machine; compare them only with each other.
+
+| Level | Half of the frames / 99 of 100 under, ms, before | after | Triangles, thousands, before | after | Shaders made while driving |
+|---|---|---|---|---|---|
+| Minimum | 8.9 / 61 | 8.2 / 56 | 106 | 106 | none |
+| Low | 14.5 / 45 | 14.1 / 51 | 336 | 337 | none |
+| Medium | 36.5 / 103 | 37.2 / 101 | 744 | 763 | none |
+| High | 41.9 / 163 | 40.0 / 159 | 1,395 | 1,469 | none |
+| Extreme | not comparable / 68 | 20.0 / 67 | 2,760 at most | 2,935 at most | none |
+
+What a graphics card needs for the new road, water and lamp shading has to be measured on one.
+
 ## Close to the road: ground, towns, houses, walls, farms (D37, G02, G03, G15, G29)
 
 Five looks came with trial versions. Each was drawn at the same places beside the game as it was, by day and at night, from
