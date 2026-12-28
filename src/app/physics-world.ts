@@ -547,10 +547,10 @@ export class PhysicsWorld {
     if (this.agents.has(id)) throw new Error(`Physical agent already exists: ${id}`);
     if (this.agents.size >= this.maxAgents) throw new Error('Physical agent budget exhausted');
     if (!validateVehicleState(state)) throw new Error('Invalid agent state');
-    if (this.overlaps(state, this.state) || [...this.agents.values()].some(actor => this.overlaps(state, actor.state))) throw new Error('Physical agent spawn overlaps another vehicle');
+    if (!state.carriedBy&&(this.overlaps(state, this.state) || [...this.agents.values()].some(actor => !actor.state.carriedBy&&this.overlaps(state, actor.state)))) throw new Error('Physical agent spawn overlaps another vehicle');
     const actor = this.createActor(structuredClone(state));
     actor.phase=id.charCodeAt(id.length-1)&1;
-    this.agents.set(id, actor); this.bodyRevision++; this.queryNeedsRefresh = true;
+    this.agents.set(id, actor); if(state.carriedBy)this.coastAgent(id); this.bodyRevision++; this.queryNeedsRefresh = true;
     return { state: actor.state, body: actor.body };
   }
   private readonly pulls=new WeakMap<RigidBody,{time:number;x:number;z:number;heading:number;blocked:number}>();
@@ -603,6 +603,20 @@ export class PhysicsWorld {
     const acceleration=Math.min(13,Math.max(-6,(Math.min(2,span)-speed)*7));
     body.applyImpulse(scale(axis,body.mass()*acceleration/120),true);
     return true;
+  }
+  /** A secured wreck moves and collides with the chassis. Only the supported
+   * fraction of a lifted car bears on the tow vehicle's suspension. */
+  private readonly payloads=new WeakSet<RigidBody>();
+  secureLoad(id:string,v:VehicleState,lift:boolean,offset:number){
+    const a=this.agents.get(id);
+    if(!a||this.payloads.has(a.body))return;
+    const d=getVehicleDefinition(v.definitionId),truck=getVehicleDefinition(a.state.definitionId);
+    const payload=RAPIER.ColliderDesc.cuboid(d.widthM*.47,d.heightM*.38,d.lengthM*.46)
+      .setTranslation(0,(lift?.32:1.23)+d.heightM*.52-truck.cogHeightM,-offset)
+      .setMass(d.massKg*(lift?.42:1)).setFriction(.43).setCollisionGroups(CAR_GROUPS)
+      .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
+    a.colliders.push(this.world.createCollider(payload,a.body));
+    a.body.recomputeMassPropertiesFromColliders();this.payloads.add(a.body);this.bodyRevision++;
   }
   pullCable(truck:string,wreck:string,slack:number){
     const a=this.agents.get(truck),b=this.agents.get(wreck);

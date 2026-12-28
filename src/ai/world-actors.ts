@@ -4,7 +4,7 @@ import {queueLook} from './chain';
 import {warningDistance} from './police-tactics';
 import {orders} from '../trials/pack-5';
 import {tow as recoveryMode} from '../trials/pack-5';
-import {recoveryOffset} from './incident';
+import {recoveryOffset,towPath} from './incident';
 import {pullsOver,PULL_OVER,sceneOver,validWork,recoveryStep,SALVAGE_SECONDS,validRecovery,clearance,approachStation,arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
 import { crossStrip, dragStrip, STRIP, stripPlace, type Strip } from './roadblock';
 import { aheadMps, assignParts, BACK_UP, behindMps, BLOCKADE, blockadeModel, blockingUnits, crosswiseRad, dispatchPace, isHeavy, openLane, responseLevel, TACTICS, type ResponseLevel } from './police-tactics';
@@ -364,6 +364,7 @@ export class WorldActorManager {
   }
   private readonly bodiless=new WeakMap<WorldGroundActor,number>();
   private grip=1;
+  private readonly loadPoint={x:0,z:0};
   private nextTrapLookS=-1;
   /** Blockades and spike strips: well ahead and out of sight, on a straight and open piece of road, with a way past each. */
   private setTraps(campaign:CampaignState,state:WorldActorsState,context:PhysicalAgentContext,player:Quarry,level:ResponseLevel):void{
@@ -508,12 +509,24 @@ export class WorldActorManager {
           actor.targetSpeedMps=t<1?0:12;
           actor.emergencyLights=true;
           this.coordinator.physics.coastAgent(job.id);
-          const z=recoveryOffset(lift,load.lengthM),blend=Math.min(1,VEHICLE_FIXED_DT/(9*(1-t)+VEHICLE_FIXED_DT));
-          w.position.x+=(v.position.x-z*Math.sin(v.heading)-w.position.x)*blend;
-          w.position.z+=(v.position.z-z*Math.cos(v.heading)-w.position.z)*blend;
-          w.position.y+=(v.position.y-truck.cogHeightM+load.cogHeightM+(lift?.32:1.23)-w.position.y)*blend;
-          w.heading+=Math.atan2(Math.sin(v.heading-w.heading),Math.cos(v.heading-w.heading))*blend;
-          const pitch=lift?-.32*t/load.wheelbaseM:-.14*Math.sin(t*Math.PI),half=w.heading/2;
+          const sin=Math.sin(v.heading),cos=Math.cos(v.heading);
+          const dx=w.position.x-v.position.x,dz=w.position.z-v.position.z;
+          const start=actor.crew.pickup??={x:dx*cos-dz*sin,z:dx*sin+dz*cos,heading:w.heading,side:dx*cos-dz*sin<0?-1:1};
+          towPath(start,t,lift,load.lengthM,load.widthM,this.loadPoint);
+          const {x,z}=this.loadPoint;
+          w.position.x=v.position.x+cos*x+sin*z;
+          w.position.z=v.position.z-sin*x+cos*z;
+          const rise=Math.max(0,(t-.72)/.28);
+          w.position.y=v.position.y-truck.cogHeightM+load.cogHeightM+(lift?.32:1.23)*rise;
+          const yaw=Math.atan2(Math.sin(v.heading-start.heading),Math.cos(v.heading-start.heading));
+          w.heading=start.heading+yaw*Math.min(1,t/.7);
+          const pitch=lift?-.32*rise/load.wheelbaseM:-.14*Math.sin(rise*Math.PI),half=w.heading/2;
+          if(t===1){
+            this.coordinator.physics.secureLoad(actor.id,w,lift,-z);
+            const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane);
+            if(lane)actor.laneOffsetM=easeLateral(actor.laneOffsetM,this.laneOffset(lane,context.routeMetadata,actor.progressM),Math.abs(v.speedMps),VEHICLE_FIXED_DT);
+          }
+          job.progressM=clamp(actor.progressM+z*actor.direction,0,this.route.length);
           const q=w.rotation??={x:0,y:0,z:0,w:1};
           q.x=Math.cos(half)*Math.sin(pitch);q.y=Math.sin(half)*Math.cos(pitch);
           q.z=-Math.sin(half)*Math.sin(pitch);q.w=Math.cos(half)*Math.cos(pitch);
@@ -1064,6 +1077,7 @@ export class WorldActorManager {
     }
     const last=this.coordinator.physics.lastImpact,struck=last?.elapsedS===this.coordinator.physics.state.elapsedS?last:undefined;
     for(const actor of this.registered.values()) {
+      if(actor.vehicle.carriedBy)continue;
       const previous=this.previousProgress.get(actor.id)??actor.progressM;
       const unseen=!this.coordinator.states.has(actor.id);
       if(!unseen)this.coasters.delete(actor.id);
