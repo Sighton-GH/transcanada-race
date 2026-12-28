@@ -349,7 +349,9 @@ float slSunIn=slOpen*slSunReach(slAt);
 // The moon leaves a faint glint on lacquer, not a white spot, however far the eye has opened.
 float slGlint=.03+.97*clamp((slSunColour.y-.045)*4.,0.,1.);
 // Earth and grass in the shade are lit by the sunlit land around them too, or shadows on them close to black. Snow needs none of it: the sky fills its shadows.
-${pack.light==='now'?'': 'finalDiffuse=finalDiffuse+surfaceAlbedo*slGround.xyz*vec3(1.6,1.12,.68)*(.92-.55*slN.y);'}
+${pack.light==='now'?'':pack.light==='b'?
+ 'finalDiffuse=finalDiffuse+surfaceAlbedo*slSunColour.xyz*surfaceAlbedo*(.12+.48*(1.-abs(slN.y)))*max(0.,dot(slN,slSun.xyz));':
+ 'finalDiffuse=finalDiffuse+surfaceAlbedo*slGround.xyz*vec3(1.6,1.12,.68)*(.92-.55*slN.y);'}
 finalDiffuse=finalDiffuse*slSunIn+surfaceAlbedo*(slLampDiffuse+slSunColour.xyz*vec3(1.,.95,.84)*(.1*slOpen*smoothstep(.86,.95,slRough)*(1.-smoothstep(.2,.4,surfaceAlbedo.y))));
 #if defined(REFLECTION) && !defined(REFLECTIONMAP_PROJECTION)
 finalIrradiance=finalIrradiance*slOpen;finalRadianceScaled=finalRadianceScaled*mix(.06,1.,slOpen)*(1.-.6*smoothstep(.86,.95,slRough));
