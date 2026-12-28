@@ -1,4 +1,5 @@
 export const choices = {
+  parcels:{default:'now',now:'Pack 4 baseline',a:'Quantized render parcels with octahedral normals',b:'128 m terrain blocks with independent visual detail',c:'Packed terrain blocks'},
   civic:{default:'now',now:'Pack 4 baseline',a:'Mapped benches, play equipment and crossings',b:'Add industrial and recreation site equipment'},
   mouth:{default:'now',now:'Pack 4 baseline',a:'Weld short edges on the clipped union',b:'Weld with draped paint and paired gore stripes'},
   homes:{default:'now',now:'Pack 4 baseline',a:'Street-facing steps and bays plus simple background',b:'Add carports and simplify from 130 m'},

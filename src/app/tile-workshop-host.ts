@@ -1,3 +1,4 @@
+import {compressPart,visitParts} from './tile-workshop-codec';
 import {pack7} from '../trials/pack-7';
 import {trials as pack3} from '../trials/pack-3';
 import {setGroundTier} from '../world/ground-tier';
@@ -148,7 +149,11 @@ export class TileWorkshopHost {
     // Copies go to the page: the arrays kept here may still be read by the next tile's joins. Each part goes on its own (tile-parcels.ts).
     for (const [index, original] of capture.surfaces.entries()) {
       const surface = structuredClone(original);
+      if(pack7.parcels!=="now")timer.mark("clone/"+surface.kind);
       if (!facades || (surface.kind !== 'building' && surface.kind !== 'roof')) prepareRenderBuffers(surface);
+      if(pack7.parcels!=="now")timer.mark("geometry/"+surface.kind);
+      if(surface.mesh.prepared&&(pack7.parcels==="a"||pack7.parcels==="c"))visitParts(surface.mesh.prepared,compressPart);
+      if(pack7.parcels!=="now")timer.mark("pack/"+surface.kind);
       for (const [parcel, buffers] of parcels(surface, index)) this.post({ type: 'part', id, parcel }, [...buffers]);
       timer.mark(`buffers/${surface.kind}`);
     }

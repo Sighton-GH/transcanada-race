@@ -1,3 +1,4 @@
+import {expandPart,visitParts} from './tile-workshop-codec';
 import type { WorkshopSurface } from './tile-workshop';
 
 /**
@@ -50,6 +51,7 @@ export function unpack(tile: WorkshopSurface[], { surface, bare, parts, lists }:
   const own = tile[surface]; if (!own || !parts) return;
   for (const [part, value] of Object.entries(parts)) {
     let put = value;
+    if(part==="mesh.prepared"&&value)visitParts(value as Parameters<typeof visitParts>[0],expandPart);
     if (lists?.includes(part)) { const from = value as Float64Array, list = new Array<number>(from.length); for (let i = 0; i < list.length; i++) list[i] = from[i]!; put = list; }
     if (part === 'uvs') own.uvs = put as number[]; else (own.mesh as unknown as Record<string, unknown>)[part.slice(5)] = put;
   }
