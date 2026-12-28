@@ -203,7 +203,18 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   for(const glass of sideGlass){const gone=mirrorGone(zones,glass.at.x);if(detailed)glass.mesh.setEnabled(!gone);else if(gone)glass.mesh.position.fromArray(tucked(frame,glass.at.x,glass.at.z));else glass.mesh.position.copyFrom(glass.at);}
   for(const {side,open} of fillers)open.position.copyFrom(carFiller(def,side,damage).position);
   for(const bumper of bumpers)bumper.pose(zones,frame);};
- const update=(state:VehicleState,brake=false,reducedMotion=false)=>{if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
+ const bag=steeringWheel?kit.oval('driver-cushion',[.46,.44,.28],[0,0,-.14],fittings,{parent:steeringWheel,segments:12}):undefined;
+ bag?.setEnabled(false);
+ const update=(state:VehicleState,brake=false,reducedMotion=false)=>{
+  if(bag){
+   const at=state.collapse?.airbagS,age=at===undefined?-1:state.elapsedS-at;
+   bag.setEnabled(age>=0);
+   if(age>=0){
+    const inflate=Math.min(1,age*25),sag=Math.min(1,Math.max(0,age-.25));
+    bag.scaling.set(.46*inflate,.44*inflate,.28*inflate*(1-.72*sag));bag.position.y=-.17*sag;
+   }
+  }
+if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;paint.albedoColor.copyFrom(Color3.FromHexString(previousPaint));if(!detailed){helmet.albedoColor.copyFrom(paint.albedoColor);suit.albedoColor.copyFrom(paint.albedoColor);piping.albedoColor.copyFrom(Color3.FromHexString('#152234'));}}if(state.cosmetics.wheelColor!==previousWheel){previousWheel=state.cosmetics.wheelColor;alloy.albedoColor.copyFrom(Color3.FromHexString(previousWheel));}if(state.cosmetics.metallic!==previousMetal){previousMetal=state.cosmetics.metallic;paint.metallic=previousMetal;dull();}if(state.cosmetics.stripe!==previousStripe){previousStripe=state.cosmetics.stripe;for(const stripe of stripes)stripe.setEnabled(previousStripe);}
   vehicle=state;
   for(let i=0;i<6;i++)if(released[i]>=0){
     const node=i<4?wheels[i].steer:bumpers[i-4].pivot;

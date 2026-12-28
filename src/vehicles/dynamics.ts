@@ -1,3 +1,4 @@
+import {leak} from './crumple';
 import {lateralReserve,launchTraction,brakeSplit,launchFactor} from "./handling";
 import { collectFilm } from './road-film';
 import { helpedDefinition } from './autodrive-help';
@@ -80,6 +81,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   if (!availableFuel || !availableElectricity) { throttle = 0; state.cruiseActive = false; }
 
   // Limp-on damage: slower, looser and pulling, but never stopped (see limp.ts and totalled.ts).
+  leak(state,dt);
+  if(state.collapse?.coolant===0)throttle=state.temperatureC>150?0:Math.min(throttle,.24);
   const limp = limpFactors(state.damage, state.temperatureC, state.wear);
   const steerFactor = state.assists.steering ? steeringAssistFactor(absSpeed) : 1;
   // A bent wheel shimmies with road speed; deterministic so replays and tests repeat exactly.
@@ -337,6 +340,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     w.slipRatio = driven && wheelSpin ? (state.assists.traction ? 0.08 : 0.35) : brakeLock ? -0.95 : 0;
     w.slipAngleRad = front ? frontSlip : rearSlip;
     w.angularSpeedRad = speed / (def.wheelRadiusM*(state.damage.flats?.[id]!==undefined?.82:1)) * (1 + w.slipRatio);
+    if(state.collapse&&id.startsWith("front")&&state.collapse.front>.51)w.angularSpeedRad*=.12;
     w.angleRad = (w.angleRad + w.angularSpeedRad * dt) % (Math.PI * 2);
     const tyreWork = Math.abs(w.slipAngleRad) * absSpeed * 0.8 + Math.abs(w.slipRatio) * absSpeed * 0.3;
     w.temperatureC += (tyreWork - (w.temperatureC - ambient) * 0.06) * dt;
@@ -375,7 +379,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     state.fuelL -= fuelDraw; state.fuelUsedL += fuelDraw;
   }
   const heatPower = shaftPower * (def.propulsion === 'electric' ? 0.08 : 0.22) + (nitroPermitted ? 65000 : 0);
-  const cooling = (state.temperatureC - ambient) * (500 + absSpeed * 35) * (1 - 0.8 * state.damage.cooling);
+  const cooling = (state.collapse?.coolant??1)*(state.temperatureC - ambient) * (500 + absSpeed * 35) * (1 - 0.8 * state.damage.cooling);
   state.temperatureC = Math.max(ambient, state.temperatureC + (heatPower - cooling) / 140000 * dt);
   state.brakeTemperatureC = Math.max(ambient, state.brakeTemperatureC + ((brakingWorkW - regenPower) * 0.85 - (state.brakeTemperatureC - ambient) * (90 + absSpeed * 8)) / 40000 * dt);
   // Running very hot wears the engine, but only up to OVERHEAT_DAMAGE_CAP: overheating is limp
