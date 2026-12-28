@@ -169,6 +169,14 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // Its line leaves the circle on two sides, or it ends here.
     return far<r?0:Math.max(0,Math.min(1,(.75-turn)/.35));
   };
+  /** How far down the land may come beside a railway that keeps its height to a bridge: it stands on a spur with sides like the gorge's own, not on a needle. */
+  const spur=(x:number,z:number)=>{
+    for(let r=0;r<=HIGH_BANK_M/2;r+=6)for(let k=0;k<(r?Math.min(24,2*r):1);k++){
+      const turn=2*Math.PI*k/Math.min(24,2*r||1),X=x+r*Math.cos(turn),Z=z+r*Math.sin(turn);
+      if(onTrack(X,Z)){const along=beside(X,Z);return along>=1?Infinity:GORGE_RISE*r/(1-along);}
+    }
+    return Infinity;
+  };
   /** How near the bench of a railway is, 0 to 1, and how far from the shore its middle lies there. */
   const track=(x:number,z:number)=>{
     let near=0,sum=0,count=0;
@@ -212,11 +220,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const share=Math.min(1,(high-HIGH_M)/10);
     if(share>0){
       const {far,near:close}=track(x,z),side=gorgeSide(d),limit=close?side+(trackBench(far)-side)*close:side;
-      if(high-limit>down){
-        const kept=room(x,z),free=room(x,z,false);
-        // Beside a railway that comes to a bridge the land stays as it was.
-        down=Math.max(down,(high-limit)*share*(free>kept?kept+(free-kept)*beside(x,z):free));
-      }
+      down=Math.max(down,(high-limit)*share*room(x,z,false));
+      if(down>1)down=Math.min(down,spur(x,z));
     }
     p[i+1]!-=down;
   }
