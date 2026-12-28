@@ -44,3 +44,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 9 revisited • src/app/inland-water preserves optional generated depth, render/world packs it alongside signed flow for water a. Existing vec3 becomes vec4 on the same slot. Clipped and older sheets omit depth and use shore estimate. Check worker transfer and UV precision.
 
 10 revisited • prepare a overlaps actor preparation with scene readiness and reports actual completed graphics stages via src/app/game and renderer. Verify loading concurrency and fence order on both APIs. Bar describes stages, not remaining time.
+
+11 revisited • studio a adds focus distance to photo-options, post and renderer. Only on presets with a post pipeline. Refresh the arrival photograph immediately after drawing the finish frame if the results dialog exists. Check camera return, late dialog and pipeline rebuild.

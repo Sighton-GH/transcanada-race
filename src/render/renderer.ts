@@ -476,6 +476,11 @@ export class GameRenderer {
   const player=this.player;player.root.position.set(state.position.x-this.origin.x,state.position.y-this.origin.y,state.position.z-this.origin.z);const pose=rotation??state.rotation;player.root.rotationQuaternion=pose?new Quaternion(pose.x,pose.y,pose.z,pose.w):Quaternion.FromEulerAngles(0,state.heading,0);
   const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
   if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
+  if(this.showroom){
+   if(!this.arrived&&campaign.status==='finished')this.arrivalPending=true
+   this.arrived=campaign.status==='finished'
+   if(!this.arrived)this.arrivalPending=false
+  }
   this.showroom?.show(this.garageView&&this.mode==='menu',pos,state.heading,this.playerDefinition.cogHeightM);
   if(this.mode==='menu'){
    if(!this.settings.reducedMotion)this.menuMotionS+=dt;
@@ -623,6 +628,8 @@ export class GameRenderer {
  private pavementLeft=0;
  private pavementRight=0;
  private gravelWake=false;
+ private arrivalPending=false
+ private arrived=false
  private probes=new ValleyProbes();
  private heightProbe=(lat:number,lon:number)=>this.atmosphere.landHeight(lat,lon);
  private tailShare(){const picture=this.scene.imageProcessingConfiguration;return tailShare(picture.exposure,picture.applyByPostProcess);}
@@ -655,7 +662,14 @@ export class GameRenderer {
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
  render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
-  if(pack.prepare==='a'&&this.settings.quality==='Auto')this.idleMaterials.step(this.scene,frameMs,1000/wantedFps,this.autoTier);this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();this.frameQueue?.submittedFrame();if(this.settings.quality==='Auto')this.load.submitted(startedMs);if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob||this.disposed)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
+  if(this.showroom)this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
+  if(pack.prepare==='a'&&this.settings.quality==='Auto')this.idleMaterials.step(this.scene,frameMs,1000/wantedFps,this.autoTier);this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
+  if(this.showroom&&this.arrivalPending){
+   const shot=document.getElementById('arrival-frame')
+   if(shot instanceof HTMLCanvasElement)shot.getContext('2d')?.drawImage(this.canvas,0,0,shot.width,shot.height)
+   this.arrivalPending=false
+  }
+  this.frameQueue?.submittedFrame();if(this.settings.quality==='Auto')this.load.submitted(startedMs);if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob||this.disposed)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
  capturePhoto(){this.captureRequested=true;}
  private traceSnapshot(){
   const trace=this.drawTrace
