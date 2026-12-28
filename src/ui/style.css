@@ -571,3 +571,13 @@ html.reduce-motion :is(.loading-line,.place-sign,.driving-shortcuts button){anim
 #app[data-hud="a"] .quiet-cruise:not(.awake) :is(.objective,.telemetry-head,.region-now,.resources) {opacity:.12}
 #app[data-hud="a"] .quiet-cruise:not(.awake) .place-card {background:transparent;box-shadow:none}
 #app[data-hud="a"] .quiet-cruise .speed-row {font-variant-numeric:tabular-nums}
+#app[data-hud="b"] .telemetry {
+ border-radius:5px;background:linear-gradient(105deg,#10161cee 40%,color-mix(in srgb,var(--body-paint,#6096ad) 32%,#15191f));
+ border-bottom:5px solid var(--body-paint,#6096ad);box-shadow:0 6px 20px #0006
+}
+#app[data-hud="b"] .speed {font-style:italic;font-variant-numeric:tabular-nums}
+@media(min-width:980px) {
+ #app[data-hud="b"] .telemetry {display:grid;grid-template-columns:auto minmax(175px,1fr);width:min(52vw,610px);gap:6px 20px}
+ #app[data-hud="b"] .telemetry-head {grid-column:span 2}
+ #app[data-hud="b"] .resources {align-self:center}
+}
