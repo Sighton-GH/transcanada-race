@@ -1,4 +1,3 @@
-import {trials} from '../../trials/pack-1'
 /**
  * The sun's shadows: cars, trees, buildings, bridges, barriers and signs cast them, in slices that get coarser with
  * distance (cascades). Before, only cars did, so nothing else stood on the ground it was on.
@@ -26,8 +25,8 @@ export const shadeOpen=(daylight:number):number=>.55*(1-Math.min(1,Math.max(0,da
 export function createSunShadows(light:DirectionalLight,look:number,texels:number):CascadedShadowGenerator|null{
  const level=SHADOW_LEVELS[Math.max(0,Math.min(SHADOW_LEVELS.length-1,Math.round(look)))];if(!level||texels<=0)return null;
  const g=new CascadedShadowGenerator(Math.min(level.texels,Math.max(1024,texels)),light);
- g.numCascades=level.slices;g.lambda=.86;g.shadowMaxZ=level.reachM;g.stabilizeCascades=true;g.cascadeBlendPercentage=trials.shadows==='a'||trials.shadows==='c'?.16:look>=3?.08:0;g.depthClamp=true;
- g.usePercentageCloserFiltering=true;g.filteringQuality=level.quality;g.bias=.0016;g.normalBias=.018;g.darkness=0;g.frustumEdgeFalloff=trials.shadows==='a'||trials.shadows==='c'?.35:1;
+ g.numCascades=level.slices;g.lambda=.86;g.shadowMaxZ=level.reachM;g.stabilizeCascades=true;g.cascadeBlendPercentage=look>=3?.08:0;g.depthClamp=true;
+ g.usePercentageCloserFiltering=true;g.filteringQuality=level.quality;g.bias=.0016;g.normalBias=.018;g.darkness=0;g.frustumEdgeFalloff=1;
  g.freezeShadowCastersBoundingInfo=true;
  drawSliceBySlice(g);
  return g;

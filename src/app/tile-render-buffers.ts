@@ -1,6 +1,7 @@
 /** Render buffers of a prepared surface, built off the page and uploaded as they are (render/world.ts). */
 import {Canopy} from '../render/canopy'
 import {FILL_STRIDE} from '../render/look/forest-fill'
+import {HILL,HILL_WIDE} from '../world/ground-cover'
 import {bakeSky,type SkyGrid} from '../render/openness'
 import { groundNormals, packPartition, partitionStreamedSurface } from '../render/mesh-geometry';
 import { landCoordinates } from '../world/land-place';
@@ -13,8 +14,10 @@ export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c'
   const cover = mesh.groundCover && Object.keys(mesh.groundCover).length ? mesh.groundCover : undefined, normals = cover ? groundNormals(mesh.positions, mesh.indices) : undefined;
   const build = (indices: ArrayLike<number>) => partitionStreamedSurface(kind, mesh.positions, indices, uvs, [], normals).map(part => ({ ...packPartition(part), ...(land ? { land: landCoordinates(part.positions, anchor, land) } : {}) }));
   mesh.prepared = cover ? { cover: Object.fromEntries(Object.entries(cover).map(([key, indices]) => [key, build(indices)])) } : { surface: build(mesh.indices) };
+  // Only the open land: the ground beside the road has a shader with no room left for a colour.
+  const hills=cover?[HILL,HILL_WIDE].map(key=>mesh.prepared!.cover![key]??[]):[]
   if(light&&kind==='terrain'){
-    for(const parts of mesh.prepared.cover?Object.values(mesh.prepared.cover):[mesh.prepared.surface??[]]){
+    for(const parts of hills){
       for(const part of parts)if(!part.colors.length){part.colors=bakeSky(part,light==='b',grid,anchor);part.skyBaked=true}
     }
   }
@@ -23,7 +26,7 @@ export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c'
     const list=mesh.forest??[],stand=[...mesh.trees??[]] as {x:number;z:number;heightM:number}[]
     for(let i=0;i+FILL_STRIDE<=list.length;i+=FILL_STRIDE)stand.push({x:list[i],z:list[i+2],heightM:list[i+3]})
     const canopy=new Canopy(stand)
-    for(const parts of mesh.prepared.cover?Object.values(mesh.prepared.cover):[mesh.prepared.surface??[]]){
+    for(const parts of hills){
       for(const part of parts){
         if(!part.colors.length)part.colors=new Float32Array(part.positions.length/3*4).fill(1)
         const p=part.positions,c=part.colors

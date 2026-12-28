@@ -133,7 +133,7 @@ export class TileWorkshop {
           reject(reply.name === 'TypeError' ? new TypeError(reply.message) : reply.name === 'Error' ? new Error(reply.message) : new DOMException(reply.message, reply.name));
         } else resolve(reply);
       } });
-      this.port.postMessage({ type, id, tileId, ...(type==='prepare'&&(trials.shadows==='b'||trials.shadows==='c')?{trees:true}:{}), ...(type==='prepare'&&trials.light!=='now'?{light:trials.light}:{}), ...(paint ? { paint } : {}) });
+      this.port.postMessage({ type, id, tileId, ...(type==='prepare'&&trials.shadows==='a'?{trees:true}:{}), ...(type==='prepare'&&trials.light!=='now'?{light:trials.light}:{}), ...(paint ? { paint } : {}) });
     });
   }
   private fail(message: string): void {

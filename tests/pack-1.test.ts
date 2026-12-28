@@ -1,10 +1,10 @@
 import {it, expect} from 'vitest'
 import {selectTrials} from '../src/trials/pack-1'
 it('ignores unknown experiments and invalid choices',()=>{
- expect(selectTrials('?try=__proto__:a,grass:d').grass).toBe('now')
+ expect(selectTrials('?try=__proto__:a,sharp:d').sharp).toBe('now')
 })
 it('allows independent overrides and rollback',()=>{
- expect(selectTrials('?try=grass:b,shadows:a,shadows:now')).toMatchObject({grass:'b',shadows:'now'})
+ expect(selectTrials('?try=sharp:b,shadows:a,shadows:now')).toMatchObject({sharp:'b',shadows:'now'})
 })
 import {surfacePieces} from '../src/app/surface-pieces'
 for(const size of [640,900]) it('keeps triangle counts in '+size+' chunks',()=>{
@@ -13,7 +13,6 @@ for(const size of [640,900]) it('keeps triangle counts in '+size+' chunks',()=>{
 })
 import {VERGE_LEVELS,BLADE_LEVELS} from '../src/render/look/verge'
 it('covers blades with taller cards',()=>VERGE_LEVELS.forEach((v,i)=>expect(v.reachM).toBeGreaterThanOrEqual(BLADE_LEVELS[i].reachM)))
-it('can layer both shade paths with a speed lead',()=>expect(selectTrials('?try=grass:b,shadows:c')).toMatchObject({grass:'b',shadows:'c'}))
 import {currentShare} from '../src/render/history-weight'
 it('rejects origin jumps',()=>expect(currentShare(120,.01,false)).toBe(1))
 it('weights fast motion more',()=>expect(currentShare(1,.01,false)).toBeGreaterThan(currentShare(0,.01,false)))
@@ -50,7 +49,7 @@ it('keeps presented wheels separate from physics',()=>{
  expect(shown.wheels.frontLeft).not.toBe(state.wheels.frontLeft)
  expect(shown.wheels.frontLeft.angleRad).toBeLessThan(state.wheels.frontLeft.angleRad)
 })
-it('can combine cloud and grass options',()=>expect(selectTrials('?try=clouds:a,grass:c')).toMatchObject({clouds:'a',grass:'c'}))
+it('can combine cloud and shade options',()=>expect(selectTrials('?try=clouds:a,shadows:a')).toMatchObject({clouds:'a',shadows:'a'}))
 import {prepareRenderBuffers} from '../src/app/tile-render-buffers'
 import type {WorkshopSurface} from '../src/app/tile-workshop'
 import {RACE_SECTIONS} from '../src/race/legs'

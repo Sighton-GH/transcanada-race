@@ -1,7 +1,6 @@
-// Query format: ?try=grass:b,shadows:c. Overrides are immutable for this drive.
+// Query format: ?try=sharp:b,shadows:a. Overrides are immutable for this drive.
 export const choices = {
-  grass: ['coverage fade', 'speed lead', 'far cards'],
-  shadows: ['fade', 'canopy shade', 'both'],
+  shadows: ['shade under the trees'],
   sharp: ['Babylon TAA', 'full-size motion-compensated resolve', 'adaptive sharpening'],
   light: ['vertex openness', 'tile grid', 'screen contact'],
   clouds: ['periodic lit clouds'],

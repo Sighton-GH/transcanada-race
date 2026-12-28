@@ -600,7 +600,8 @@ export class Forest {
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<n;i++){
    const item=cast[i]!,t=item.t
-   const coverage=trials.shadows==='a'||trials.shadows==='c'?casterCoverage(Math.sqrt(item.d),item.reach):1
+   // The shade of a tree at the end of its reach grows in, narrow at first, instead of jumping up.
+   const coverage=casterCoverage(Math.sqrt(item.d),item.reach)
    const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=row.bare!==null&&this.look!=='summer'&&treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale*coverage/2,high=row.heightM*scale;
    const x=t.x-a.x,y=t.y-a.y-.1*scale,z=t.z-a.z;
    const lying=this.grounded.get(t);
