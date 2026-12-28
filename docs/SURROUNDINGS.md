@@ -25,7 +25,7 @@ shared with the paint layout, and outbound traffic leaves the simulation at both
 | Place trees, crops, brush, farther buildings, lamps, poles, wires, fences, tracks and animals on a tile | `src/app/tile-land.ts`, `src/world/land-*.ts`, in the tile worker |
 | Draw them | `src/render/land-cards.ts`, `land-things.ts`, `land-trains.ts`, `land-animals.ts` |
 
-The extracts are not in the repository. SHA-256 of the two used: `4c3a481fd1a76bef8a456f68b7e19c4d849a01da32c1899a747bbf0b392cd40f` (land, 23 December 2026) and `fa8998c2fd533365b5900fd67e7417d31a3092fc131628d14cc5b543a876f7bf` (poles, lamps, fences).
+The extracts are not in the repository. SHA-256 of the two used: `4c3a481fd1a76bef8a456f68b7e19c4d849a01da32c1899a747bbf0b392cd40f` (land, 23 December 2026) and `fa8998c2fd533365b5900fd67e7417d31a3092fc131628d14cc5b543a876f7bf` (poles, lamps, fences). In `assets/geodata/surroundings/` they are found by `npm run make:leg` ([how](ADDING-ROADS.md)).
 
 The painted ground adds no mesh and no draw call: a material plugin mixes it into the ground that is already there. So there is no second surface that could flicker against the first.
 

@@ -1,6 +1,31 @@
 # Adding a highway leg
 
-Register the package in tools/legs/highway-1-legs.json with its world directory and served path. Regenerate the race leg index, road links, land cells, roadside and water data together. Confirm the package appears in loadRaceWorld.
+One command makes everything the game reads about a route, for this highway or any other road:
+
+```
+npm run make:leg -- --route tools/legs/highway-1.json
+npm run make:leg -- --route tools/legs/birch.json
+```
+
+`highway-1.json` is the highway in the game. `birch.json` is a made-up road of 10 km with a river, a bridge, a tunnel, a junction
+on the joint of two tiles and a hill of 8%: it shows that nothing depends on Highway 1. **Run it in a copy of the repository**
+(`git worktree add --detach ../roads`), because it replaces the active route in `src/`.
+
+A route file holds the legs in road order (or names their file) and, under `generator`, what the tools need to know about it: the
+highway's own numbers and road classes, regions and where they end, roadside files, signs, structures, snow sheds, and the
+places that need a hand-made answer. Nothing of the kind belongs in the tools themselves. Fields that a road leaves out are empty.
+
+What it runs, in this order: legs, active route, protection, signs, structures, roadside, mapped land, ramps and crossroads,
+places, land fitted to the road, water levels, map check. Good to know:
+
+- **Python** needs numpy, scipy, pyproj and shapely 2.1 or newer for the water levels.
+- **Large inputs** that are not in the repository stand under `offline` with their SHA-256. When they are missing, the mapped
+  land in the packages stays as it is and the command says so. A different file stops it.
+- **It goes on where it stopped** when the same command is run again. It starts over when a script, an input or the route file
+  has changed, or when something else has replaced what it wrote. `--restart` starts over in any case.
+- **`--reference <checkout>`** compares the packages with another checkout, file by file.
+- The last step is the map check. It ends with an error as long as it finds faults that are not in `tools/audit/known-faults.json`;
+  the route is built all the same.
 
 Run `npm run audit:map -- --leg <route-id>` then `npm run audit:map`. For a global kilometre range use `-- --from 440 --to 470`. Archive audit-map.json outside the checkout. Every finding fails the command, including existing faults.
 

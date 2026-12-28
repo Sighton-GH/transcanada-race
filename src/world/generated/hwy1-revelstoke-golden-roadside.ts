@@ -12,9 +12,9 @@ export const HWY1_REVELSTOKE_GOLDEN_ROADSIDE: OsmRoadsideIndex = {
   "2026-12-22T23:12:34Z"
  ],
  "asset": {
-  "url": "/world/osm-roadside/hwy1-revelstoke-golden-16edc70f40532079.json",
-  "sha256": "16edc70f40532079f3128d881962b6dacb5dce8cd51084286d85eff2fb94f9b3",
-  "bytes": 166040
+  "url": "/world/osm-roadside/hwy1-revelstoke-golden-3c68cfa4a555941e.json",
+  "sha256": "3c68cfa4a555941e19f62a28e914ae2f0e988e146f65ffe766107245c296fc7b",
+  "bytes": 166112
  },
  "counts": {
   "overrides": 114,

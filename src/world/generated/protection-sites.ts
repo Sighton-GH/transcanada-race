@@ -1,1 +1,1 @@
-export const sites:Record<string,['crossing'|'avalanche',number,number][]>={};
+export const sites:Record<string,['crossing'|'avalanche',number,number][]>={"nrn-bc-hope-offline-v1":[],"hwy1-hope-cache-creek-dev-v1":[],"hwy1-cache-creek-kamloops-dev-v1":[],"hwy1-kamloops-salmon-arm-dev-v1":[],"hwy1-salmon-arm-revelstoke-dev-v1":[],"hwy1-revelstoke-golden-dev-v1":[],"hwy1-golden-banff-dev-v1":[["crossing",76168.38102238196,40],["crossing",85678.76979599331,80],["crossing",114111.07901448497,60],["crossing",123075.2076856329,90]]};
