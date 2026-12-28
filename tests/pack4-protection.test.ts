@@ -31,3 +31,8 @@ it('uses measured avalanche width in preference to overlapping warning sites',()
 it('unions overlapping avalanche surveys and preserves outer limits',()=>{
  expect(mergePaths([],[['avalanche',80,40],['avalanche',110,40]])).toEqual([[95,70]]);
 });
+import {crossingClearance} from '../src/world/highway-structures';
+it('uses the surveyed half width at neighbouring crossings',()=>{
+ expect(crossingClearance(20,150)).toBe(22);
+ expect(crossingClearance(80,40)).toBe(40);
+});

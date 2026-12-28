@@ -52,3 +52,4 @@ Code only. No tests, builds, drives or audits run. Defaults stay at now pending 
 50 Job 3 — close-ground, rock-pieces, inland-water and pack4-ground. Delay ledge insertion until terrain processing finishes. Check closed edges and terrain collision on both sides.
 51 Job 4 — street-detail, surroundings generator, land-map, render/land-things, pack4-streets. Keep ramp-side objects, handle signed offsets and optional green and amber durations. Check newly generated cells and legacy tuples.
 52 Job 5 — build-roadside, osm-roadside, facades, pack4-buildings. Preserve measured hints independently by area, ease both transitions, alias unchanged wall positions. Inspect shader swap and shared buffer disposal.
+53 Job 6 — highway-structures and pack4-protection. Add closed mesh returns and buried posts at both wildlife approaches. Inspect nearby road clearances. Leave tunnels and bridge ends intact.

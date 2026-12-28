@@ -94,18 +94,25 @@ export function overpassPlans(route: WorldRoute): OverpassPlan[] {
 }
 
 /** The overpasses of the route's own data, but for those that a crossroads or a mapped road, ramp, path or railway with its own bridge replaces. */
+export function crossingClearance(width:number,ordinary:number){
+  return Math.min(ordinary,width/2+12);
+}
 function overpassCandidates(route: WorldRoute): OverpassPlan[] {
   const data = structuresFor(route), crossroads = interchangePlans(route).map(p => p.crossroad.s), mapped = linkCrossingsOver(route);
   const candidates:OverpassSpec[]=[...(data?.overpasses??eastDecks[route.id]??[])];
   if(pack4.protection==='a')for(const [kind,s,w] of sites[route.id]??[]){
-    if(kind!=='crossing'||candidates.some(o=>Math.abs(o.chainageM-s)<Math.max(w,70)))continue;
+    if(kind!=='crossing'||candidates.some(o=>Math.abs(o.chainageM-s)<(o.widthM+w)/2+5))continue;
     if([-1,0,1].some(k=>route.sample(Math.max(0,Math.min(route.length,s+k*w*.45))).structure==='tunnel'))continue;
     candidates.push({id:'wildlife-'+s,name:'Wildlife crossing',structureNumber:String(s),kind:'road',chainageM:s,
       widthM:w,skewDeg:90,lengthM:null,alongFromM:s-w/2,alongToM:s+w/2,status:'modelled'});
   }
-  return candidates.filter(o => o.kind !== 'gantry' && o.chainageM > 60 && o.chainageM < route.length - 60
-    && !crossroads.some(s => Math.abs(s - o.chainageM) < INTERCHANGE_CLEAR_M)
-    && !mapped.some(s => Math.abs(s - o.chainageM) < LINK_CLEAR_M)).map(o => planOverpass(route, o));
+  return candidates.filter(o=>{
+    const crossing=pack4.protection==='a'&&/wildlife/i.test(o.name);
+    const reach=(d:number)=>crossing?crossingClearance(o.widthM,d):d;
+    return o.kind!=='gantry'&&o.chainageM>reach(60)&&o.chainageM<route.length-reach(60)
+      &&!crossroads.some(s=>Math.abs(s-o.chainageM)<reach(INTERCHANGE_CLEAR_M))
+      &&!mapped.some(s=>Math.abs(s-o.chainageM)<reach(LINK_CLEAR_M));
+  }).map(o=>planOverpass(route,o));
 }
 /** Chainages of the ones mapped roads lie under (scripts/road-places.mjs keeps them in a file). */
 export const replacedOverpasses = (route: WorldRoute): number[] => overpassCandidates(route).filter(p => onMappedRoads(route, p)).map(p => Math.round(p.spec.chainageM));
@@ -354,7 +361,26 @@ function buildOverpass(plan: OverpassPlan, ground: MeshBuilder, structure: MeshB
       box(ra, rb, Math.min(w0, w1), Math.max(w0, w1), r => surface(r) - .3, r => surface(r) + wall, structure, { bottom: true });
     }
     const mid = side * (h + PARAPET_WIDTH_M / 2);
-    if(pack4.protection==='a'&&deckTop===ground)fence(steel,at,sorted[0],sorted.at(-1)!,mid,surface,wall,Math.max(1.3,2.65-wall));
+    if(pack4.protection==='a'&&deckTop===ground){
+      fence(steel,at,sorted[0],sorted.at(-1)!,mid,surface,wall,Math.max(2.1,2.65-wall));
+      // Guide animals onto the crossing with a splayed, terrain-following return.
+      for(const end of [-1,1]){
+        const origin=end<0?sorted[0]+.3:sorted.at(-1)!-.3;
+        let last=surface(origin)+wall;
+        for(let i=1;i<=6;i++){
+          const r=origin+end*i*2.3,w=mid+side*i*.7,p=at(r,w,0),y=groundAt(p[0],p[2]);
+          if(y===undefined||Math.abs(y-last)>2.6)break;
+          const point=(back:number,offset:number,up:number)=>at(r-end*back*2.3,w-side*back*.7+offset,(back?last:y)+up);
+          const panel:Vec[]=[];
+          for(const h of [-.23,2.35])panel.push(point(1,-.025,h),point(0,-.025,h),point(0,.025,h),point(1,.025,h));
+          if(end<0){panel.splice(0,4,...panel.slice(0,4).reverse());panel.splice(4,4,...panel.slice(4).reverse());}
+          steel.box(panel);
+          const post:Vec[]=[];
+          for(const h of [-.5,2.42])for(const [u,v] of [[-.07,-.07],[.07,-.07],[.07,.07],[-.07,.07]])post.push(at(r+u,w+v,y+h));
+          steel.box(post);last=y;
+        }
+      }
+    }
     else if (kind === 'pedestrian' || kind === 'transit') fence(steel, at, plan.r0, plan.r1, mid, surface, wall, kind === 'pedestrian' ? 2.4 : 1.4);
     else if (kind === 'road') fence(steel, at, sorted[0]!, sorted.at(-1)!, mid, surface, wall, .45);
   }
