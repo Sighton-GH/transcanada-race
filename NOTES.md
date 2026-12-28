@@ -48,3 +48,7 @@ Generators no added runtime geometry. Check operates in a temporary copy.
 
 12 Partial generator check mode, bounded missing heights, keep steep roads, all-leg audit and fixtures. Check alternate package paths and map parity. Per-step omission reporting incomplete.  
 NOTES.md,scripts/audit-map.mjs,scripts/leg-guard.mjs,scripts/make-leg.mjs,scripts/map-source.mjs,scripts/road-links.mjs,scripts/water/profiles.py,tests/pack7-leg.test.mjs,tests/pack7-mouth.test.ts
+Carryover a/b no additional faces. Fit irrigation to full circle, stitch catch fences and constrain lot slopes.
+
+13 Partial carry a/b. Revisited field exclusion, flume probes, catch nets and diagonal lot grades. Check tile boundaries, missing survey points and conflicting lot pins.  
+NOTES.md,src/world/lot-grade.ts,tests/pack7-carry.test.ts
