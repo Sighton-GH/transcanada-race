@@ -5,6 +5,7 @@ import {watchSign} from '../world/roadside-damage';
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {MeshBuilder} from '@babylonjs/core/Meshes/meshBuilder';
 import {bakeSky} from './openness'
+import {canopyOf,shadeUnderTrees} from './canopy'
 import {VertexData} from '@babylonjs/core/Meshes/mesh.vertexData';
 import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {Vector3,Matrix,Quaternion} from '@babylonjs/core/Maths/math.vector';
@@ -449,7 +450,10 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      const hill=key===HILL||key===HILL_WIDE?hillside.material:null,cover=hill?undefined:key===COAST_GROUND?groundSurface:canyonGround[key];
      if(!hill&&!cover)throw new Error(`Unknown ground cover: ${key}`);
      const parts=onLandMap(surface,anchor,surface.prepared?.cover?.[key]??partitionStreamedSurface(kind,surface.positions,indices,uvs,[],normals))
+     // The first tiles are built on the page, without the worker that shades the others.
+     const shade=hill&&!surface.prepared?.cover&&trials.shadows==='a'?canopyOf(surface):null;
      for(const part of parts){
+      if(shade&&anchor)shadeUnderTrees(part,shade,anchor)
       const made=installPartitions(`streamed-terrain-${key}-${id}`,[part],hill??cover!.material,cover,reclaim)
      if(hill)for(const mesh of made){hills.push(mesh);if(key===HILL_WIDE){wideHills.add(mesh);mesh.setEnabled(!farLand);reclaim.push(()=>{wideHills.delete(mesh);});}}
       installed.push(...made)

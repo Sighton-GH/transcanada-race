@@ -1,6 +1,5 @@
 /** Render buffers of a prepared surface, built off the page and uploaded as they are (render/world.ts). */
-import {Canopy} from '../render/canopy'
-import {FILL_STRIDE} from '../render/look/forest-fill'
+import {canopyOf,shadeUnderTrees} from '../render/canopy'
 import {HILL,HILL_WIDE} from '../world/ground-cover'
 import {bakeSky,type SkyGrid} from '../render/openness'
 import { groundNormals, packPartition, partitionStreamedSurface } from '../render/mesh-geometry';
@@ -21,23 +20,8 @@ export function prepareRenderBuffers(surface: WorkshopSurface,light?:'a'|'b'|'c'
       for(const part of parts)if(!part.colors.length){part.colors=bakeSky(part,light==='b',grid,anchor);part.skyBaked=true}
     }
   }
-  if(trees&&kind==='terrain'&&(mesh.trees?.length||mesh.forest?.length)){
-    // The trees of the forest, a few numbers each, and those placed one by one.
-    const list=mesh.forest??[],stand=[...mesh.trees??[]] as {x:number;z:number;heightM:number}[]
-    for(let i=0;i+FILL_STRIDE<=list.length;i+=FILL_STRIDE)stand.push({x:list[i],z:list[i+2],heightM:list[i+3]})
-    const canopy=new Canopy(stand)
-    for(const parts of hills){
-      for(const part of parts){
-        if(!part.colors.length)part.colors=new Float32Array(part.positions.length/3*4).fill(1)
-        const p=part.positions,c=part.colors
-        for(let i=0,k=0;i<p.length;i+=3,k+=4){
-          const v=canopy.visibility(anchor.x+p[i],anchor.z+p[i+2])
-          c[k]*=v;c[k+1]*=v;c[k+2]*=v
-        }
-        part.skyBaked=true
-      }
-    }
-  }
+  const canopy=trees&&kind==='terrain'?canopyOf(mesh):null
+  if(canopy)for(const parts of hills)for(const part of parts)shadeUnderTrees(part,canopy,anchor)
   // The renderer reads only the prepared parts; keep the names, which choose the materials.
   if (cover) mesh.groundCover = Object.fromEntries(Object.keys(cover).map(key => [key, []]));
 }

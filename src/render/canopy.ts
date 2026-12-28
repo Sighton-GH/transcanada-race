@@ -1,3 +1,5 @@
+import {FILL_STRIDE} from './look/forest-fill'
+import type {RenderPartition} from './mesh-geometry'
 interface Tree {x:number;z:number;heightM:number}
 const size=12
 /** Ground occlusion in world coordinates so all partitions share the same tree footprints. */
@@ -30,4 +32,19 @@ export class Canopy {
 export function casterCoverage(distance:number,reach:number){
  const t=Math.max(0,Math.min(1,(1-distance/reach)*4))
  return t*t*(3-2*t)
+}
+/** The trees of a tile: those placed one by one and the forest between them. Null where none stands. */
+export function canopyOf(mesh:{trees?:readonly unknown[];forest?:Float32Array}):Canopy|null{
+ const list=mesh.forest??[],stand=[...mesh.trees??[]] as Tree[]
+ for(let i=0;i+FILL_STRIDE<=list.length;i+=FILL_STRIDE)stand.push({x:list[i],z:list[i+2],heightM:list[i+3]})
+ return stand.length?new Canopy(stand):null
+}
+/** Darkens the corners of the ground under the trees; whoever draws it lets the shader look at them (skyBaked). */
+export function shadeUnderTrees(part:RenderPartition,canopy:Canopy,anchor:Readonly<{x:number;z:number}>):void{
+ const p=part.positions,c=part.colors=part.colors.length?part.colors:new Float32Array(p.length/3*4).fill(1)
+ for(let i=0,k=0;i<p.length;i+=3,k+=4){
+  const v=canopy.visibility(anchor.x+p[i],anchor.z+p[i+2])
+  c[k]*=v;c[k+1]*=v;c[k+2]*=v
+ }
+ part.skyBaked=true
 }
