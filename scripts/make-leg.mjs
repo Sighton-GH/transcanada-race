@@ -48,6 +48,7 @@ const steps=[
   node('road-links','build'),['links'],node('road-places','build'),
   node('surroundings/fit-land','build'),
   ['python3','scripts/water/profiles.py'],
+  node('join-grids'),
   ...(values.reference?[['parity',resolve(values.reference)]]:[]),
   [process.platform==='win32'?'npm.cmd':'npm','run','audit:map']
 ];
