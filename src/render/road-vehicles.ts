@@ -20,6 +20,7 @@ import {batchRigMeshes} from './mesh-geometry';
 import {createMotorcycleVisual} from './police-motorcycle';
 import {dressPolice} from './police-dress';
 import {buildRoadCar,type RoadMaterials} from './road-car';
+import {tow} from '../trials/pack-5';
 import {buildRoadHeavy} from './road-heavy';
 import {roadModels} from './road-models';
 
@@ -47,28 +48,30 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
   plate:mat('plate','#e4e6e1',0,.5),white:mat('white-panel','#dfe2df',.05,.42),cabin:mat('cabin','#0d0f11',0,.86),seat:mat('leather','#1d2023',0,.72),visor:mat('road-visor','#142735',.35,.12),helmet:mat('road-helmet',police?'#eef1ec':SHELLS[seed%SHELLS.length]!,0,.32),coat:mat('jacket',police?'#141c26':COATS[(seed>>>8)%COATS.length]!,0,.85)};
  tail.emissiveColor.set(...RUNNING_GLOW);led.emissiveColor.set(...daylightGlow(ROAD_DAYLIGHT));beam.emissiveColor.set(...headlampGlow(0));for(const s of [left,right])s.emissiveColor.set(...SIGNAL_GLOW[0]);marker.emissiveColor.set(...markerGlow(false));
  if(!simple){glass.alpha=ROAD_GLASS_ALPHA;glass.backFaceCulling=false;}
- const built=chosen.kind==='car'?buildRoadCar(kit,def,chosen,m):buildRoadHeavy(kit,def,chosen,m),apart=new Set<Mesh>([built.body,...(built.glass&&!simple?[built.glass]:[])]);
+ const built=chosen.kind==='car'?buildRoadCar(kit,def,chosen,m):buildRoadHeavy(kit,def,chosen,m,level),apart=new Set<Mesh>([built.body,...(built.glass&&!simple?[built.glass]:[])]);
  const blue=police?mat('waypoint-blue','#123f7c',.1,.2):null,red=police?mat('waypoint-red','#7c1510',.1,.2):null;
  if(police&&chosen.kind!=='car'){
   if(def.id==='aid-fire'){
    for(const x of [-.32,.32])kit.box('ladder-rail',[.06,.09,5.5],[x,def.heightM+.085,-1.5],gloss);
    for(let i=0;i<14;i++)kit.box('ladder-rung',[.64,.05,.05],[0,def.heightM+.08,-4+i*.38],led);
   }
-  if(def.id==='aid-ambulance')for(const side of [-1,1]){
+  if(tow==='now'&&def.id==='aid-ambulance')for(const side of [-1,1]){
    kit.box('medical-stripe',[.032,.27,def.lengthM*.76],[side*def.widthM*.5,def.heightM*.4,0],right);
   }
-  if(def.id==='aid-tow')for(const side of [-1,1])kit.box('recovery-arm',[.12,.16,1.05],[side*.56,.48,-def.lengthM*.5],gloss,{turn:[-.24,0,0]});
+  if(tow==='now'&&def.id==='aid-tow')for(const side of [-1,1])kit.box('recovery-arm',[.12,.16,1.05],[side*.56,.48,-def.lengthM*.5],gloss,{turn:[-.24,0,0]});
   // The police's own trucks carry their band and name on their sloped sides (road-heavy.ts), and their beacons on a lower roof.
   const own=chosen.body==='tactical'||chosen.body==='armoured',[beaconY,beaconZ]=chosen.body==='tactical'?[2.965,.55]:chosen.body==='armoured'?[2.145,.95]:[def.heightM+.065,0];
   for(const side of [-1,1]){
    apart.add(kit.box('beacon',[.54,.14,.25],[side*.28,beaconY,beaconZ],side<0?blue!:red!));
-   if(!own)kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);
+   if(!own&&(tow==="now"||!def.id.startsWith("aid-")))kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);
   }
  }
  if(police&&chosen.kind==='car')for(const lamp of dressPolice(kit,def,chosen,built,{...m,stripe:mat('livery','#1f6f8c',.2,.35),blue:blue!,red:red!}))apart.add(lamp);
  const frame=frameOf(meshes.filter(mesh=>mesh.parent===root&&mesh!==built.glass).map(mesh=>{const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,box=mesh.getBoundingInfo().boundingBox;return mesh.position.lengthSquared()?[...box.minimum.add(mesh.position).asArray(),...box.maximum.add(mesh.position).asArray()]:p;}),def);
  const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
  for(const m of meshes)if(/bumper/.test(m.name))apart.add(m);
+ const gear=meshes.filter(x=>/^(rescue-door|tilting-bed|wheel-yoke)$/.test(x.name));
+ for(const part of gear)apart.add(part);
  batchRigMeshes(meshes,apart);
  // The lamps of the light bar and the glass keep meshes of their own, and still bend with the roof.
  const bend=bodyBender(root,meshes,built.body,frame,new Set(built.glass&&!simple?[built.glass]:[])),{wheels}=built;let shape='',colour='',disposed=false,wetness=0,worn=0,front=0,rear=0,lit=0;
@@ -76,6 +79,20 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
  const debris=roadDebris(root,kit,def,wheels,paint);
  return{root,carriers,wheels,paint,lamps:tail,meshes,cockpitEye:built.eye,frame,
   update(state,brake=false,reducedMotion=false){
+   for(const part of gear){
+    const t=state.loading??0;
+    if(part.name==='rescue-door'){
+     const side=Math.sign(part.position.x),angle=(state.rearOpen??0)*1.68;
+     part.rotation.y=-side*angle;
+     part.position.x=side*def.widthM*(2-Math.cos(angle))/4;
+     part.position.z=-def.lengthM/2-Math.sin(angle)*def.widthM/4;
+    }else if(part.name==='wheel-yoke')part.position.y=.23-def.cogHeightM+.54*t;
+    else if(tow==='a'){
+     const tilt=Math.sin(Math.PI*t);
+     part.rotation.x=-.29*tilt;
+     part.position.z=-1.16-1.3*tilt;
+    }
+   }
    poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
    if(state.cosmetics.paint!==colour){colour=state.cosmetics.paint;paint.albedoColor=Color3.FromHexString(colour);}
    poseWheels(def,wheels,state);debris?.(state);

@@ -8,3 +8,4 @@ export function pick<T extends string>(name:string, choices:Record<T,string>, in
   return initial;
 }
 export const dense=pick('dense',{now:'Alternating wheel rays',a:'Route tangent with ray calibration',b:'Three second reach',c:'60 Hz free running forces',d:'Road tangent and reach'},'d');
+export const tow=pick('tow',{now:'Cable to shoulder',a:'Slide bed winch',b:'Front axle lift'},'a');
