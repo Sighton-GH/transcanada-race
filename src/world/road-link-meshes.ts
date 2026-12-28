@@ -345,6 +345,13 @@ function pavement(route: WorldRoute, link: LinkPlan, mine: (i: number) => boolea
       let j = i; while (j < rows.length && j - i < 4 && below[j] === undefined && on(j)) j++;
       if (j < rows.length && below[j] !== undefined) for (let k = i; k < j; k++) { const row = rows[k]!; if (!row.bridge && !heldAt(row, side) && !row.hideAll && !(row.beside && (row.median ? side > 0 : side < 0))) below[k] = below[i - 1]! + (below[j]! - below[i - 1]!) * (k - i + 1) / (j - i + 1); }
     }
+    // Up to the first row of a bridge's own side wall: without that step the two stood five metres apart.
+    const walled = below.map(h => h !== undefined);
+    rows.forEach((row, i) => {
+      const next = walled[i - 1] ? below[i - 1] : walled[i + 1] ? below[i + 1] : undefined;
+      if (walled[i] || next === undefined || row.bridge || row.hideAll || !heldAt(row, side)) return;
+      below[i] = Math.min(next, roomBeside(route, link, row, side > 0 ? row.right : row.left, side, groundAt).below ?? next);
+    });
     for (let i = 1; i < rows.length; i++) {
       const from = below[i - 1], to = below[i], a = rows[i - 1]!, row = rows[i]!;
       if (from === undefined || to === undefined || !mine(i) || roadBeyond(route, link, a, side) || roadBeyond(route, link, row, side)) continue;

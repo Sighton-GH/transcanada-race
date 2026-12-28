@@ -26,6 +26,8 @@ const NARROW_M=10;
 /** A brook further above its ground than this belongs to another valley. */
 const HANGING_M=3;
 const WIDE_M=40;
+/** A river course this far below the drawn ground is checked against the ground. */
+const SHEET_M=8;
 export interface Sheet {
   positions:Float32Array; indices:Uint32Array; flow:Float32Array; shore:Uint8Array;
 }
@@ -67,6 +69,20 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
   const scenery=sceneryFor(route.id);
   const crossings=waterCrossingsFor(route.id).filter(c=>c.tone!=='sea'&&c.fromM-c.halfWidthM<to+500&&c.toM+c.halfWidthM>from-500)
     .map(c=>waterPlane(c,route,route.frame));
+  /** The level of the surveyed ground in the river around a point, where that ground is level. */
+  function riverSheet(x:number,z:number){
+    const heights:number[]=[];
+    for(const r of [0,12,24,40])for(let k=0;k<(r?8:1);k++){
+      const X=x+r*Math.cos(k*Math.PI/4),Z=z+r*Math.sin(k*Math.PI/4);
+      if(!map.river(X,Z))continue;
+      const h=bed?.sampleHeight(X-anchor.x,Z-anchor.z);
+      if(h!==undefined)heights.push(route.frame.toGlobal({x:X,y:h+anchor.y,z:Z}).height);
+    }
+    if(heights.length<8)return;
+    heights.sort((a,b)=>a-b);
+    const low=heights[Math.floor(heights.length*.2)]!,most=heights[Math.floor(heights.length*.65)]!;
+    return most-low<3?low:undefined;
+  }
   for(let i=0;i<p.length;i+=3){
     const x=p[i]!+anchor.x,z=p[i+2]!+anchor.z;
     const land=water(x,z)?LAND.water:LAND.none;
@@ -87,7 +103,10 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     // In the outline of the river itself the river's course counts, however high a coarse cliff stands into it.
     const main=map.river(x,z)?course(x,z):undefined;
     const reach=main&&main.width>=WIDE_M&&main.height<original+25&&main.height>original-160?main:course(x,z,original);
-    let height=reach?.height, wake=0;
+    // The survey often shows the river itself: a sheet as level as water. A course far below such a sheet has a wrong height
+    // somewhere along it (one false reading holds for 40 km of the Thompson). In a real gorge the coarse ground is anything but level.
+    const surveyed=main&&reach===main&&main.height<original-SHEET_M?riverSheet(x,z):undefined;
+    let height=surveyed??reach?.height, wake=0;
     // A course whose own heights went wrong (a valley side measured instead of the river) says nothing about the level here.
     // A wide river may stand well above the ground drawn under it, which has a coarse bed of its own, or deep in a gorge
     // that the ground is too coarse to show. A brook lies on its ground.
@@ -100,8 +119,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       const {u,v}=planeCoordinates(plane,x,z),c=plane.crossing,along=u+plane.chainage;
       const distance=Math.max(0,c.waterFromM-along,along-c.waterToM,Math.abs(v)-c.halfWidthM);
       if(distance>180)continue;
-      const surveyed=c.levelCGVD2013M+c.geoidM;
-      height=surveyed+((height??surveyed)-surveyed)*distance/180;
+      const gauge=c.levelCGVD2013M+c.geoidM;
+      height=gauge+((height??gauge)-gauge)*distance/180;
       if(!distance&&Math.abs(v)<40)wake=1-Math.abs(v)/40;
       break;
     }
@@ -132,7 +151,9 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     if(height===undefined||!Number.isFinite(height)||!protect&&(height-original>5||height-original< -18))continue;
     let level=y+height-original;
     const deck=route.sample(chainage).structure==='bridge';
-    const blocked=protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,18)||onStationGround(route,chainage,lateral,SETBACK_M));
+    // Under a high bridge the land's coarse heights fill a gorge that the river has cut: there it is dug out like anywhere else.
+    const cut=deck&&!!main&&reach===main&&y-level>4&&route.sample(chainage).y-y>3;
+    const blocked=!cut&&protect&&(!free(x,z,0,SETBACK_M)||nearBuilding(buildings,x,z,18)||onStationGround(route,chainage,lateral,SETBACK_M));
     const culvert=!deck&&beyond<8&&(reach?.width??4)<20;
     if(culvert)level=Math.min(level,route.sample(chainage).y-1.1);
     if(!culvert&&!free(x,z,0,protect?SETBACK_M:4,{foot:level,top:level})||onStationGround(route,chainage,lateral,protect?SETBACK_M:6)||nearBuilding(buildings,x,z,protect?18:5))continue;
@@ -202,10 +223,21 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     const ux=p[b]!-p[a]!,uy=p[b+1]!-p[a+1]!,uz=p[b+2]!-p[a+2]!,vx=p[c]!-p[a]!,vy=p[c+1]!-p[a+1]!,vz=p[c+2]!-p[a+2]!;
     return Math.abs(uz*vx-ux*vz)<.09*Math.hypot(uy*vz-uz*vy,ux*vy-uy*vx);
   };
+  // Where a brook comes over a cliff to a river far below, no sheet of water hangs between the two.
+  const falling=(...corners:number[])=>{
+    let low=Infinity,high=-Infinity,l=0;
+    corners.forEach((c,k)=>{
+      const w=wet.get(c),d=corners[(k+1)%3]!;
+      if(w){low=Math.min(low,w.y);high=Math.max(high,w.y);}
+      l=Math.max(l,Math.hypot(p[c]!-p[d]!,p[c+2]!-p[d+2]!));
+    });
+    return high-low>Math.max(3,.6*l);
+  };
   const poly:number[]=[];
   for(let i=0;i<indices.length;i+=3){
     if(!wet.has(indices[i]!*3)&&!wet.has(indices[i+1]!*3)&&!wet.has(indices[i+2]!*3))continue;
     if(upright(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3))continue;
+    if(falling(indices[i]!*3,indices[i+1]!*3,indices[i+2]!*3))continue;
     poly.length=0;
     for(let k=0;k<3;k++){
       const a=indices[i+k]!*3,b=indices[i+(k+1)%3]!*3,A=wet.get(a),B=wet.get(b);
