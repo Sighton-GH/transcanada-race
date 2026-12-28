@@ -18,8 +18,6 @@ export function approachFoot(current:number,wanted:number,speed:number,dt:number
 import type {WorldActorScene} from '../ai/world-actors';
 import {getVehicleDefinition} from '../vehicles';
 import {excursion,springPose,threatened,stretcherSlide} from '../ai/crew-motion';
-import {movement} from '../trials/pack-5';
-import {rescue} from '../trials/pack-5';
 import {crewWalk,emptyWalk} from '../ai/crew-motion';
 interface Path { patient?:boolean;partner?:boolean; role?:number; load?:number; hose?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
 const groups=new WeakMap<Scene,Set<Path[]>>();
@@ -177,7 +175,7 @@ export class People {
    }
   };
   let atWindow=false;
-  if(movement!=='now'&&this.responders)for(const actor of this.responders.values()){
+  if(this.responders)for(const actor of this.responders.values()){
    const v=actor.vehicle,role=actor.crew?.slot??(actor.incident?4:0);
    if(v.crewTime===undefined)continue;
    if(Math.abs(v.speedMps)>.35||v.carriedBy||actor.incident?.clear){this.team.delete(actor);continue}
@@ -191,7 +189,7 @@ export class People {
    }
    const def=getVehicleDefinition(v.definitionId),s=Math.sin(v.heading),c=Math.cos(v.heading);
    const t=v.crewTime,len=def.lengthM+2,walk=excursion(t,len);
-   const mission=rescue!=='now'&&actor.crew?.route;
+   const mission=actor.crew?.route;
    if(mission){
     const leg=this.walk;
     const end=crewWalk(leg,mission,t,def.widthM,def.lengthM);
@@ -203,11 +201,11 @@ export class People {
     x-=c*p.avoid;z+=s*p.avoid;
     if(threatened(x,z,view.cars))continue;
     p.load=leg.load;p.patient=leg.patient;p.hose=leg.distance||mission.length-def.lengthM-2;
-    p.action=movement==='b'?Number(leg.working):springPose(p.action??0,Number(leg.working),view.dt);
+    p.action=springPose(p.action??0,Number(leg.working),view.dt);
     p.wave=Math.sin(5*t);p.partner=false;
     const sign=leg.back&&leg.load<1?-1:1;
     this.figure(x-view.origin.x,y,z-view.origin.z,s*sign,c*sign,p,leg.distance,range>70,false);
-    if(rescue==='b'&&role===1&&leg.load<1){
+    if(role===1&&leg.load<1){
      const px=x-c*1.32*sign,pz=z+s*1.32*sign;
      if(!threatened(px,pz,view.cars)){
       p.partner=true;this.figure(px-view.origin.x,y,pz-view.origin.z,s*sign,c*sign,p,leg.distance,range>70,false);
@@ -238,7 +236,7 @@ export class People {
    if(threatened(x,z,view.cars))continue;
    p.wave=Math.sin(5*t);
    const target=walk===1?(role===1?Math.min(1,(1-p.load)*3):role===4?Math.min(1,p.load*2):1):0;
-   p.action=movement==='b'?target:springPose(p.action??0,target,view.dt);
+   p.action=springPose(p.action??0,target,view.dt);
    const face=t>len/1.22+19?1:-1;
    this.figure(x-view.origin.x,v.position.y-def.cogHeightM-view.origin.y,z-view.origin.z,s*face,c*face,p,
     walk===1?0:walk*len,range>70,false);
@@ -251,7 +249,7 @@ export class People {
   this.mesh.thinInstanceBufferUpdated('matrix');this.mesh.thinInstanceBufferUpdated('color');
  }
  private figure(x:number,y:number,z:number,s:number,c:number,p:Path,d:number,far:boolean,cold:boolean){
-  const {seed,work,cycle}=p,n=Math.floor(seed*137),scale=!work&&!cycle&&n%11===0?.74:.89+.17*(n%7)/6;
+  const {seed,cycle}=p,n=Math.floor(seed*137),staff=p.role!==undefined,/** The driver of a car that was hit has no uniform. */work=p.work&&p.role!==4,hat=p.role===0?0x14202f:p.role===1?0x2c6e5f:p.role===3?0x2a2f35:0xffd034,scale=!work&&!cycle&&!staff&&n%11===0?.74:.89+.17*(n%7)/6;
   const action=p.action??0;
   const coat=p.role===0?0x193c60:p.role===1?0x39a994:p.role===2?0xe7b528:p.role===4?0x627388:work?0xff6814:coats[n%coats.length]!,face=skin[n%4]!,dark=0x142132;
   // Local forward is +z. A link is an ellipsoid between two joints in the sagittal plane.
@@ -294,7 +292,7 @@ export class People {
    }
    for(const end of [-.7,.89])link(rail,.06+slide,end-draw,base,end-draw,.068,0x9daebb);
   }
-  const pram=!work&&!cycle&&scale>.8&&n%9===4,dog=!work&&!cycle&&n%9===2;
+  const pram=!work&&!staff&&!cycle&&scale>.8&&n%9===4,dog=!work&&!staff&&!cycle&&n%9===2;
   const detail=!far;
   const lean=cycle?.28:!work&&n%5===0?.075:0,/* Lowest with both feet down, highest over a straight leg. */bob=detail&&d&&!cycle?-.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0;
   if(detail){
@@ -317,7 +315,7 @@ export class People {
     link(sign*.178,1.25+bob,lean*.85,1.43+bob,lean,.145,coat,.22);
     if(n%3===0)link(sign*.132,1.0,.097,1.41+bob,lean+.075,.041,0x513c29);
    }
-   if(cold||cycle||work)link(0,1.66+bob,lean+.045,1.68+bob,lean+.184,.18,work?0xffd034:coat,.036);
+   if(cold||cycle||work)link(0,1.66+bob,lean+.045,1.68+bob,lean+.184,.18,work?hat:coat,.036);
   }else{
   link(0,.74,0,1.52+bob,lean,(cold?.52:.44)+(n%3)*.024,coat,.32);
   link(0,1.39+bob,lean,1.76+bob,lean+.04,.235,face,.26);
@@ -325,14 +323,14 @@ export class People {
   if(!far){
    link(0,1.16+bob,lean*.76,1.46+bob,lean,.54,coat,.30);
    link(0,1.38+bob,lean,1.55+bob,lean,.17,face);
-   link(0,detail?1.64+bob:1.57+bob,lean,1.79+bob,lean,detail?.20:.26,work?0xffd034:cycle?0xbadc23:cold?coat:n%5?0x36251b:0xaca693,.29);
+   link(0,detail?1.64+bob:1.57+bob,lean,1.79+bob,lean,detail?.20:.26,work?hat:cycle?0xbadc23:cold?coat:n%5?0x36251b:0xaca693,.29);
    if(cold&&!cycle&&!work)link(0,1.35+bob,lean,1.5+bob,lean,.35,coats[(n+2)%coats.length]!, .34);
    if(work)link(0,1.06,0,1.15,0,.55,0xf5ee83,.36);
    else if(n%3===0)link(0,.92,-.22,1.41,lean-.19,.36,0x453021,.19);
   }
   for(const side of [-1,1]){
    const phase=d?((d/((cycle&&detail?3.35:1.22)*scale)+(side>0?.5:0))%1):.25;
-   const stride=cycle?.16*Math.cos(phase*6.283):detail?p.role!==undefined&&movement==='a'?.26*Math.cos(phase*6.283):plantedFoot(phase):.305-1.22*Math.min(phase,1-phase);
+   const stride=cycle?.16*Math.cos(phase*6.283):detail?plantedFoot(phase):.305-1.22*Math.min(phase,1-phase);
    const foot=cycle?.32+.15*Math.sin(phase*6.283):.06+(phase>.5?-.14*Math.sin(phase*6.283):0);
    const knee=cycle?.34:detail?stride*.5+.07+Math.max(0,foot-.06)*.72:stride*.5+.065;
    if(far)link(side*.105,foot,stride,.94,0,.18,dark);

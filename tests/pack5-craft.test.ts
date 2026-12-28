@@ -9,10 +9,10 @@ import {lapse,repairNeed} from '../src/ai/racing-craft';
 import type {RivalState} from '../src/race/types';
 it('gambles on dents near the finish but stops for loss of coolant',()=>{
  const r={traits:{caution:.85},vehicle:{damage:{structure:.4,powertrain:0,cooling:0},collapse:{front:0,coolant:1}}} as RivalState;
- expect(repairNeed(r,25000,'b')).toBe(true);
- expect(repairNeed(r,1000,'b')).toBe(false);
+ expect(repairNeed(r,25000)).toBe(true);
+ expect(repairNeed(r,1000)).toBe(false);
  r.vehicle.collapse!.coolant=.12;
- expect(repairNeed(r,1000,'b')).toBe(true);
+ expect(repairNeed(r,1000)).toBe(true);
 });
 it.each([0,4200,8400,12600])('does not step pace at sector boundary %d',m=>{
  expect(lapse(m,.5,.75,.65)).toBe(0);

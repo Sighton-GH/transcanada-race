@@ -23,8 +23,7 @@ it('collects and loads the patient before boarding',()=>{
 import {clearanceTime} from '../src/ai/crew-motion';
 it.each([-24,24])('keeps recovery clear of a stretcher at %d metres',dz=>{
  const path=assignment(-2,.2,dz,0,2.4,7),leg=emptyWalk();
- const release=clearanceTime(path,2.4,7,'b');
- expect(clearanceTime(path,2.4,7,'a')).toBeLessThan(release);
+ const release=clearanceTime(path,2.4,7);
  crewWalk(leg,path,release-.1,2.4,7);
  expect(leg.patient).toBe(true);
  crewWalk(leg,path,release+.1,2.4,7);

@@ -1,6 +1,5 @@
 import {cargoKind,loads,type Load} from '../world/scene-loads';
 import {absorb} from '../vehicles/crumple';
-import {cradle} from '../trials/pack-5';
 import {rubble,settle,sweep,pushFragments} from '../world/scene-rubble';
 import {keepProps,keepScars,validSurroundings,type Surroundings} from '../race/surroundings';
 import {wallHistory} from '../world/roadside-damage';
@@ -604,26 +603,14 @@ export class PhysicsWorld {
   /** A secured wreck moves and collides with the chassis. Only the supported
    * fraction of a lifted car bears on the tow vehicle's suspension. */
   private readonly payloads=new WeakMap<RigidBody,Collider>();
-  secureLoad(id:string,v:VehicleState,lift:boolean,offset:number,x=0,yaw=0,rise=lift?.32:1.23,halfPitch=0){
-    const a=this.agents.get(id);
-    if(!a)return;
-    const current=this.payloads.get(a.body);
-    if(current&&!lift)return;
+  /** A load on the bed of a truck is part of its body: its weight, and what can touch it. */
+  secureLoad(id:string,v:VehicleState,offset:number,rise:number){
+    const a=this.agents.get(id);if(!a||this.payloads.has(a.body))return;
     const d=getVehicleDefinition(v.definitionId),truck=getVehicleDefinition(a.state.definitionId);
-    const height=rise+d.heightM*.52-truck.cogHeightM;
-    const c=Math.cos(yaw/2),s=Math.sin(yaw/2),u=Math.sin(halfPitch),vPitch=Math.cos(halfPitch);
-    const rotation={x:c*u,y:s*vPitch,z:-s*u,w:c*vPitch};
-    if(current){
-      current.setTranslationWrtParent({x,y:height,z:-offset});
-      current.setRotationWrtParent(rotation);
-      return;
-    }
-    const payload=RAPIER.ColliderDesc.cuboid(d.widthM*.47,d.heightM*.38,d.lengthM*.46)
-      .setTranslation(x,height,-offset).setRotation(rotation)
-      .setMass(d.massKg*(lift?(cradle==="now"?.42:d.frontWeightFraction):1)).setFriction(.43).setCollisionGroups(CAR_GROUPS)
-      .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
-    const part=this.world.createCollider(payload,a.body);a.colliders.push(part);
-    a.body.recomputeMassPropertiesFromColliders();this.payloads.set(a.body,part);this.bodyRevision++;
+    const part=this.world.createCollider(RAPIER.ColliderDesc.cuboid(d.widthM*.47,d.heightM*.38,d.lengthM*.46)
+      .setTranslation(0,rise+d.heightM*.52-truck.cogHeightM,-offset).setMass(d.massKg).setFriction(.43).setCollisionGroups(CAR_GROUPS)
+      .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS),a.body);
+    a.colliders.push(part);a.body.recomputeMassPropertiesFromColliders();this.payloads.set(a.body,part);this.bodyRevision++;
   }
   pullCable(truck:string,wreck:string,slack:number){
     const a=this.agents.get(truck),b=this.agents.get(wreck);

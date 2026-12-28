@@ -16,7 +16,6 @@ type P=readonly [x:number,y:number,z:number];
 interface House{/** Back wall, top edge of the windscreen, its foot. */back:number;header:number;front:number;belt:number;top:number;half:number;/** Half width at the roof. */roof:number;/** End of the side window behind the door. */door:number;eye:number;head:number;x:number;}
 
 /** Trucks, trailers, coaches and motorhomes: original shapes with no maker's mark, 12 m (or a camper's 5.5 m) long like the size they collide with. */
-import {tow} from '../trials/pack-5';
 export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,m:RoadMaterials,level=5):RoadBuild{
  const {grade}=kit,simple=grade===0,R=def.wheelRadiusM,L=def.lengthM,E=L/2,[f0,r0]=[def.wheelbaseM*(1-def.frontWeightFraction),-def.wheelbaseM*def.frontWeightFraction],corner=simple?1:3;
  const panes:SurfaceData[]=[];let body!:Mesh,wheels!:RoadBuild['wheels'],roof={y:model.heightM,z:0,half:1};
@@ -65,7 +64,7 @@ export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,
  const seats=(list:readonly (readonly [z:number,axle:0|1,dual?:boolean])[]):WheelSeat[]=>{const seen=new Set<number>();return list.flatMap(([z,axle,dual])=>{const first=!seen.has(axle);seen.add(axle);return[-1,1].map((s,i)=>({x:s*def.trackM/2,z,as:(axle*2+i) as 0|1|2|3,front:axle===0,dual:!!dual,first}));});};
  /** The four corners the physics knows come first, in its order; further axles follow. */
  const roll=(list:readonly (readonly [z:number,axle:0|1,dual?:boolean])[],style:RoadWheelStyle='truck',width=.29)=>{const all=seats(list) as (WheelSeat&{first:boolean})[],order=[...all.filter(s=>s.first),...all.filter(s=>!s.first)];wheels=buildRoadWheels(kit,R,width,order,style,m);};
- if(def.id.startsWith('aid-')&&tow!=='now'){
+ if(def.id.startsWith('aid-')){
   const fire=def.id==='aid-fire',recovery=def.id==='aid-tow',W=def.widthM,H=def.heightM;
   const cab=fire?2.95:2.32,z=E-cab/2,back=L-cab-.1,h=fire?H-.12:2.55;
   roll([[f0,0],[r0,1,true]]);
@@ -77,7 +76,6 @@ export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,
   if(recovery){
    box('tilting-bed',m.trim,[W,.16,back],[0,1.15,-cab/2]);
    box('winch',m.dark,[1,.55,.4],[0,1.42,E-cab-.34]);
-   if(tow==='b')box('wheel-yoke',m.marker,[2.2,.18,1.8],[0,.23,-E-.8]);
   }else{
    box('equipment-bay',m.paint,[W,H-1.04,back-.12],[0,(H+1.04)/2,-cab/2+.06],.065);
    box('rear-opening',m.dark,[W-.12,H-1.18,.04],[0,(H+1.06)/2,-E+.1]);
