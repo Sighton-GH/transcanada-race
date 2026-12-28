@@ -16,3 +16,11 @@ for(const leg of RACE_LEGS)it('undoes overlapping probe contributions at '+leg.i
  grid.remove('first');expect(grid.openness(x,z)).toBe(single)
  grid.remove('second');expect(grid.openness(x,z)).toBe(1)
 })
+import {filmTone} from '../src/render/look/film'
+it('keeps highlights ordered and below white',()=>{
+ let last=0
+ for(const sample of [.01,.18,1,4,16,64]){
+  const shown=filmTone(sample);expect(shown).toBeGreaterThan(last);expect(shown).toBeLessThan(1)
+  last=shown
+ }
+})

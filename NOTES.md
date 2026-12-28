@@ -1,7 +1,7 @@
 # Pack 6 • G02 G12 G13 G15 G17 G23 G27 G32
-Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in src/trials/pack-6.ts default to now for comparison. Each entry includes a tests/pack6-*.test.ts file. Paths below relative to src/render or look unless specified.
+Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bundle for all trials. Earlier checkpoints are incremental work in progress, including a surface plugin startup issue fixed in 25. All switches in src/trials/pack-6.ts default to now for comparison. Each entry includes a tests/pack6-*.test.ts file. Paths below relative to src/render or look unless specified.
 
-1 Partial • light a/b/c. renderer, atmosphere, daylight, scene-light, exposure. Compare canyon dawn shade and tunnel exits. Probes follow the car and affect valley density, not per-object irradiance. Directional fill uses horizon and dome averages. Existing ACES retained.
+1 Partial • light a/b/c. renderer, atmosphere, daylight, scene-light, exposure. Compare canyon dawn shade and tunnel exits. Probes follow the car and affect valley density, not per-object irradiance. Directional fill uses horizon and dome averages. Existing film replacement retained (look/film.ts overrides Babylon ACES).
 
 2 Partial • clouds a/b/c in sky-dome, cloud-cache. Compare summer noon and overcast passes. Atlas c refreshes every two seconds. Watch first sweep cost, seam and temporal steps. No explicit seasonal cloud types yet.
 
@@ -48,3 +48,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 11 revisited • studio a adds focus distance to photo-options, post and renderer. Only on presets with a post pipeline. Refresh the arrival photograph immediately after drawing the finish frame if the results dialog exists. Check camera return, late dialog and pipeline rebuild.
 
 12 revisited • place a replaces short river, town, train and bird beds with a long noise stream and varied habitat calls. Check cuts and user volume controls. The shared canyon return affects driving buses including vehicle sounds. No horn-specific emitter.
+
+1 additional film a/b • look/film on all levels. Compare bright peaks behind shaded rock at noon. Also fixed surface shader declarations during Babylon plugin construction, cloud cache texture enumeration and mirror selection. Shared files outside render include app/game, app/inland-water and world/wildlife. No tests, builds, type checks or performance measurements.
