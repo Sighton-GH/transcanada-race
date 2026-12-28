@@ -1,5 +1,6 @@
 // Query format: ?try=light:a. Overrides are immutable for this drive.
 export const choices = {
+  verge: ['retain old grass until replacement is ready'],
   bounce: ['sample mapped terrain albedo and slope at probes'],
   film: ['soft highlight rolloff and lifted toe', 'strong midtone separation'],
   place: ['habitat, roof, river, rail and covered-road acoustics'],

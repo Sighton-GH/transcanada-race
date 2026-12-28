@@ -7,3 +7,7 @@ it('keeps rear reach and brings forward the next strips',()=>{
  expect(stripDistance(-40,0,1,0)).toBe(1600)
  expect(stripDistance(40,0,1,0)).toBe(100)
 })
+import {selectTrials} from '../src/trials/pack-6'
+it('allows prefetch and deferred replacement together',()=>{
+ expect(selectTrials('?try=grass:d,verge:a')).toMatchObject({grass:'d',verge:'a'})
+})

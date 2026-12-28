@@ -56,3 +56,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 2 • clouds:d shares the same periodic density field and solar projection across dome and receivers. A/C now crossfade complete sweeps, freeze sunlight during each sweep and avoid the initial synchronous march. Check first 16 frames, horizon and 4 km repetition. cloud-field, sky-dome, scene-light, cloud-cache, renderer.
 
 3 • forest:d generates fern fans under moisture-loving tree models. Forest:a now blends both atlas angles and relief. ferns, forest, forest-shaders. Inspect coastal stands while turning, especially near steep ground. Geometry follows prototype budgets.
+
+4 • verge:a retains cards/blades through tint, season and quality transitions, replaces within existing strip budgets. Combine with grass:d. Check cold starts, return trips and Auto tier changes. Minimum and Low still release disabled vegetation.

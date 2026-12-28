@@ -139,11 +139,26 @@ export class Verge {
  /** The land under the grass, whose colour it takes: set by the world. */
  land:LandTint|null=null;private landSeen=-1;
  /** Grass grown before its land was painted, or before the season's paint came, is grown again. */
+ private readonly repaint=new WeakSet<Mesh>()
+ private invalidate(t:Strips){
+  if(pack.verge==='now'||!VERGE_LEVELS[this.detail]?.reachM){this.clear(t);return}
+  for(const set of [t.chunks,t.blades])for(const [i,m] of set){
+   if(m)this.repaint.add(m)
+   else set.delete(i)
+  }
+ }
+ private replace(set:Map<number,Mesh|null>,i:number,made:Mesh|null){
+  const previous=set.get(i)
+  set.set(i,made)
+  previous?.dispose()
+ }
  private followLand():void{
   const {land}=this;if(!land||land.version===this.landSeen)return;this.landSeen=land.version;
   for(const t of this.tiles.values())for(const set of [t.chunks,t.blades])for(const [i,mesh] of set){
    if(!mesh)continue;const {spot,tint}=mesh.metadata as GrownOn,now=land.colourAt(...spot);if(now===tint||now&&tint&&now.every((c,k)=>Math.abs(c-tint[k]!)<.03))continue;
-   mesh.dispose();set.delete(i);this.at=this.bladesAt=null;
+   if(pack.verge==='a')this.repaint.add(mesh)
+   else{mesh.dispose();set.delete(i)}
+   this.at=this.bladesAt=null;
   }
  }
  /** Colour of the grass at a place and how much of it is straw: the season's, and up the slope more and more that of the land it stands on. `out`: 0 at the gravel, 1 at the last point. */
@@ -165,13 +180,13 @@ export class Verge {
  private clear(t:Strips):void{clearStretches(t.chunks);clearStretches(t.blades);}
  removeTile(id:string):void{const t=this.tiles.get(id);if(!t)return;this.clear(t);this.tiles.delete(id);this.banks.invalidate();}
  setDetail(detail:number):void{
-  const next=Math.min(VERGE_LEVELS.length-1,Math.max(0,Math.round(detail)));if(next===this.detail)return;this.detail=next;this.state.vergeReachM=VERGE_LEVELS[next]!.reachM;this.state.bladeReachM=BLADE_LEVELS[next]!.reachM;for(const t of this.tiles.values())this.clear(t);this.at=this.bladesAt=null;
+  const next=Math.min(VERGE_LEVELS.length-1,Math.max(0,Math.round(detail)));if(next===this.detail)return;this.detail=next;this.state.vergeReachM=VERGE_LEVELS[next]!.reachM;this.state.bladeReachM=BLADE_LEVELS[next]!.reachM;for(const t of this.tiles.values())this.invalidate(t);this.at=this.bladesAt=null;
   if(VERGE_LEVELS[next]!.reachM>0&&!this.sheets.length){
    const sheet=(url:string,name:string)=>{const t=new Texture(url,this.scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);t.name=name;t.anisotropicFilteringLevel=4;t.wrapU=t.wrapV=Texture.CLAMP_ADDRESSMODE;this.sheets.push(t);return t;};
    this.state.vergeColour=sheet(GROUND_FILES['tufts-colour'].url,'tufts-colour');this.state.vergeShape=sheet(GROUND_FILES['tufts-shape'].url,'tufts-shape');
   }
  }
- setLook(look:SceneryLook):void{if(look===this.look)return;this.look=look;for(const t of this.tiles.values())this.clear(t);this.at=this.bladesAt=null;}
+ setLook(look:SceneryLook):void{if(look===this.look)return;this.look=look;for(const t of this.tiles.values())this.invalidate(t);this.at=this.bladesAt=null;}
  /** Grows what came near and drops what fell behind; at most a few stretches a frame. `x`,`z`: the camera in the route's frame. */
  update(x:number,z:number):void{
   if(this.snowDepth>.15||this.banks.mesh.isEnabled())this.banks.update(this.tiles.values(),x,z,this.snowDepth,this.detail);
@@ -192,13 +207,13 @@ export class Verge {
    for(let i=0;i<n;i++){
     const dx=t.centres[i*2]!-x,dz=t.centres[i*2+1]!-z,d=dx*dx+dz*dz,have=t.chunks.has(i);
     const score=pack.grass==='d'?stripDistance(dx,dz,this.leadX,this.leadZ):d;
-    if(score<near&&!have)missing.push({t,i,d});
+    if(score<near&&(!have||this.repaint.has(t.chunks.get(i)!)))missing.push({t,i,d});
     else if(d>far&&have){t.chunks.get(i)?.dispose();t.chunks.delete(i);}
    }
   }
   // The nearest first, so both sides of the road fill in together.
-  const grown=missing.sort((a,b)=>a.d-b.d).splice(0,3);for(const {t,i} of grown)t.chunks.set(i,this.grow(t,i));
-  if(!missing.length)this.at={x,z};
+  const grown=missing.sort((a,b)=>a.d-b.d).splice(0,3);for(const {t,i} of grown)this.replace(t.chunks,i,this.grow(t,i));
+  if(!missing.length)this.at={x,z};else this.at=null;
  }
  private leadX=0;private leadZ=0;
  private lastEye:{x:number;z:number}|null=null;
@@ -212,7 +227,7 @@ export class Verge {
     const dx=centres[i*2]!-x,dz=centres[i*2+1]!-z,d=dx*dx+dz*dz;
     if(Number.isNaN(d))continue;
     const stood=t.blades.get(i);
-    if(stood===undefined){
+    if(stood===undefined||stood&&this.repaint.has(stood)&&d<(reachM+17)**2){
      const score=pack.grass==='d'?stripDistance(dx,dz,this.leadX*.5,this.leadZ*.5):d
      if(score<(reachM+17)**2)missing.push({t,i,s:Math.floor(i/n),c:i%n,d});
     }else if(d>(reachM+34)**2){stood?.dispose();t.blades.delete(i);}
@@ -226,9 +241,9 @@ export class Verge {
   missing.sort((a,b)=>a.d-b.d);
   for(let i=0;i<Math.min(missing.length,budget);i++){
    const first=missing[i]!,made=this.growBlades(first.t,first.s,first.c*BLADE_ROWS);
-   first.t.blades.set(first.i,made);if(made)this.thinBlades(made,x,z,reachM);
+   this.replace(first.t.blades,first.i,made);if(made)this.thinBlades(made,x,z,reachM);
   }
-  if(missing.length<=budget)this.bladesAt={x,z};
+  if(missing.length<=budget)this.bladesAt={x,z};else this.bladesAt=null;
  }
  /** How many of a stretch's clumps are drawn from here. A mesh with no copies would be drawn once by itself: it is hidden instead. */
  private thinBlades(have:Mesh,x:number,z:number,reachM:number):void{
