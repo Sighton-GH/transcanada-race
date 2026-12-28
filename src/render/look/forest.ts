@@ -515,7 +515,7 @@ export class Forest {
  private model(index:number):NearModel|undefined{
   if(!this.bytes)return undefined;const known=this.models[index];if(known)return known;
   const row=TREE_TABLE[index]!,[from,count]=row.vertices,view=new DataView(this.bytes);
-  const extra=pack.forest==='b'&&count<65390?limbs(limbBudget[this.detail],row.heightM,row.widthM*.5,false):null;
+  const extra=(pack.forest==='b'||pack.forest==='c')&&count<65390?limbs(limbBudget[this.detail],row.heightM,row.widthM*.5,pack.forest==='c'):null;
   const total=count+(extra?.position.length??0)/3;
   const position=new Float32Array(total*3),normal=new Float32Array(total*3),at=new Float32Array(total*2),part=new Float32Array(total*4);
   let radius2=0,bottom=0,top=0;
