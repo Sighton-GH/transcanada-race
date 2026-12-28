@@ -82,7 +82,6 @@ function* triangles(tile:DrawnTile){
       for(let j=0;j<3;j++){
         const i=indices[k+j]*3;
         const q:Point=[p[i],p[i+1],p[i+2]];
-        if(matrices)for(let axis=0;axis<3;axis++)q[axis]=matrices[m+12+axis]+matrices[m+axis]*p[i]+matrices[m+4+axis]*p[i+1]+matrices[m+8+axis]*p[i+2];
         corners.push(q);
       }
       yield {corners,look:kind==='road'?kind+'/'+serial++:kind,name:kind};
