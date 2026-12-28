@@ -153,8 +153,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
       const canyon=riverLevelAt(scenery,chainage);
       if(canyon&&(!canyon.run.side||Math.sign(lateral)===canyon.run.side)&&
         Math.abs(Math.abs(lateral)-Math.abs(canyon.channelM))<canyon.run.halfWidthM*1.6&&
-        // Nor does a river lie a hundred metres below the road at thirty from it.
-        route.sample(chainage).y-(y+canyon.heightM-original)<Math.abs(lateral)*STEEPEST){height=canyon.heightM;gorge=true;}
+        // Nor does a river lie a hundred metres below the road at thirty from it: there the profile has lost its channel.
+        route.sample(chainage).y-(y+canyon.heightM-original)<Math.abs(canyon.channelM)*STEEPEST){height=canyon.heightM;gorge=true;}
     }
     if(protect&&!span&&!gorge&&(!reach||astray)){
       // Only accept terrain from inside this channel. A neighbouring
