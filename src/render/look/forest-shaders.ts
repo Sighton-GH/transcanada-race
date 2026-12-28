@@ -72,7 +72,6 @@ const cardVertex=(columns:number,rows:number,sway:string,reach:string,instanced=
  float trX=-1.;if(trCorner>.5&&trCorner<2.5){trX=1.;}
  float trUp=0.;if(trCorner>1.5){trUp=1.;}
  vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;vec3 trRight=vec3(trAway.y,0.,-trAway.x);
- ${pack.forest==='a'&&!instanced?'trOwn=fract(treeSize.w);':''}
  float trMirror=sign(treeSize.z);float trTile=abs(treeSize.z)-1.;${pack.forest==='a'&&!instanced?'trTile=floor(trTile*.5)*2.+step(.5,abs(trAway.x));':''}float trRow=floor(trTile/${columns}.+.001);float trColumn=trTile-trRow*${columns}.;
  float trSway=(sin(treeState.y*1.3+trOwn*43.)+.5*sin(treeState.y*2.9+trOwn*91.))*${sway}*treeState.z*trUp*treeSize.y;
  ${pack.forest==='now'?'':'trSway=trSway*(1.4+.85*sin(treeState.y*1.7-trFoot.x*.071-trFoot.z*.032));'}
@@ -98,7 +97,7 @@ const LEANING=`float trTall=treeSize.y;float trLies=0.;vec3 trStem=vec3(treeSnow
  }
  `;
 /** A card of less than no width belongs to such a tree. */
-export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('trTall')).replace(' float trMirror=',` ${LEANING}float trMirror=`).replace('trUp*treeSize.y;\n float trRise','trUp*trTall;\n float trRise').replace('trFoot+trRight*(','trFoot+trWide*(').replace('vec3(treeSnow.z,1.,treeSnow.w)*trRise','trStem*trRise').replace('vec4(trRight.x*trMirror,trRight.z*trMirror','vec4(trWide.x*trMirror,trWide.z*trMirror').replace('vec4(1.,1.,trOwn,0.)','vec4(1.,1.,trOwn,trLies)').replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*trTall*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
+export const FAR_VERTEX=cardVertex(farColumns,farRows,'.006',nearShare('trTall')).replace(' float trMirror=',` ${LEANING}float trMirror=`).replace('trUp*treeSize.y;', 'trUp*trTall;').replace('trFoot+trRight*(','trFoot+trWide*(').replace('vec3(treeSnow.z,1.,treeSnow.w)*trRise','trStem*trRise').replace('vec4(trRight.x*trMirror,trRight.z*trMirror','vec4(trWide.x*trMirror,trWide.z*trMirror').replace('vec4(1.,1.,trOwn,0.)','vec4(1.,1.,trOwn,trLies)').replace('float trRise=trUp*treeSize.y;',`${RISEN('treeSize.x<0.')}float trRise=trUp*trTall*trGrown;`).replace('trX*.5*treeSize.x+trSway','(trX*.5*abs(treeSize.x)+trSway)*step(.001,trGrown)'),
  /** Each tuft sinks into the ground at a distance of its own: taken out dot by dot, the last of them stood on the slope like netting. Deep snow buries the grass; near the snow line the taller tufts still stand out of it. A buried tuft shrinks to a point: a flat one still left specks on the snow. */
  VERGE_VERTEX=cardVertex(VERGE_COLUMNS,VERGE_ROWS,'.12','1.',true).replace('vec3 trRight=vec3(trAway.y,0.,-trAway.x);','vec3 trRight=vec3(trAway.y,0.,-trAway.x);if(treeTone.z>1.5){trRight=vec3(cos(treeTone.z),0.,sin(treeTone.z));}')
  .replace('vec4(treeTone.xy,treeTone.z,','vec4(treeTone.xy,min(treeTone.z,.55),').replace('outTrPart=vec4(1.,1.,trOwn,0.);','outTrPart=vec4(1.,1.,trOwn,1.-step(2.5,trTile));')
