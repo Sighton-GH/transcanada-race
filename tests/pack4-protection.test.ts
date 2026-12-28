@@ -28,3 +28,6 @@ import {mergePaths} from '../src/world/highway-walls';
 it('uses measured avalanche width in preference to overlapping warning sites',()=>{
  expect(mergePaths([110,260],[['avalanche',100,50],['crossing',200,22]])).toEqual([[100,50],[260,72]]);
 });
+it('unions overlapping avalanche surveys and preserves outer limits',()=>{
+ expect(mergePaths([],[['avalanche',80,40],['avalanche',110,40]])).toEqual([[95,70]]);
+});

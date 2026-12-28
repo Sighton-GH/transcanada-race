@@ -15,17 +15,41 @@ function point(s){
 }
 const legs=routeSpec.legs.map(l=>{
  const r=json(l.world+'/'+basename(json(l.world+'/route-manifest.json').route.url));
- return {id:l.routeId,project:routeProjector(r,300),sites:[]};
+ return {id:l.routeId,length:r.points.at(-1).chainage,project:routeProjector(r,300),sites:[]};
 });
-for(const s of records){
- const p=point((s.fromM+s.toM)/2);
+function locate(s){
+ const p=point(s);
  const match=legs.map(l=>({l,h:l.project(p)})).filter(q=>q.h&&q.h.distance<250).sort((a,b)=>a.h.distance-b.h.distance)[0];
- if(!match)continue;
- match.l.sites.push([s.kind==='wildlife-overpass'?'crossing':'avalanche',Math.round(match.h.chainage),s.toM-s.fromM]);
+ if(!match)throw Error('Unmatched protection survey at '+s);
+ return match;
+}
+for(const s of records){
+ const width=s.toM-s.fromM;
+ if(!Number.isFinite(width)||width<=0)throw Error('Invalid survey span at '+s.fromM);
+ if(s.kind==='wildlife-overpass'){
+   const {l,h}=locate((s.fromM+s.toM)/2);
+   l.sites.push(['crossing',h.chainage,width]);
+   continue;
+ }
+ const n=Math.ceil(width/10),step=width/n;
+ let previous;
+ for(let i=0;i<n;i++){
+   const {l,h}=locate(s.fromM+(i+.5)*step);
+   const lo=Math.max(0,h.chainage-step/2),hi=Math.min(l.length,h.chainage+step/2);
+   if(previous?.l===l&&lo<=previous.hi+step&&hi>=previous.lo-step){
+     previous.lo=Math.min(previous.lo,lo);previous.hi=Math.max(previous.hi,hi);
+   }else{
+     previous={l,lo,hi,span:['avalanche',0,0]};
+     l.sites.push(previous.span);
+   }
+   previous.span[1]=(previous.lo+previous.hi)/2;
+   previous.span[2]=previous.hi-previous.lo;
+ }
 }
 for(const {routeId,kind,s,width} of config.protection??[]){
  const l=legs.find(l=>l.id===routeId);
- if(!l||!['avalanche','crossing'].includes(kind)||!Number.isFinite(s)||!(width>0))throw Error('Invalid protection record');
+ if(!l||!['avalanche','crossing'].includes(kind)||!Number.isFinite(s)||s<0||s>l.length||!Number.isFinite(width)||!(width>0))throw Error('Invalid protection record');
+ l.sites=l.sites.filter(([k,c])=>k!==kind||Math.abs(c-s)>1);
  l.sites.push([kind,s,width]);
 }
 const data=Object.fromEntries(legs.map(l=>[l.id,l.sites]));

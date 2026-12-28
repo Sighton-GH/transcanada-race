@@ -50,13 +50,13 @@ export function buildWalls(route:WorldRoute,start:number,end:number,mesh:MeshBui
 function snowDefences(route:WorldRoute,start:number,end:number,mesh:MeshBuilder,ground:(x:number,z:number)=>number|undefined){
   const paths=mergePaths(HIGHWAY_1_SIGNS[route.id]?.avalanchePaths??[],sites[route.id]??[]);
   for(const [centre,width] of paths){
-    const spacing=Math.max(3,Math.min(18,width/12));
-    if(centre+6*spacing<start||centre-6*spacing>end)continue;
+    const half=Math.max(6,Math.ceil(width/24)),spacing=width/(2*half);
+    if(centre+half*spacing<start||centre-half*spacing>end)continue;
     for(const side of [-1,1]){
       const at=roadside(route,centre,side),base=at(5,0),summit=at(55,0);
       const high=ground(summit[0],summit[2]),low=ground(base[0],base[2]);
       if(high===undefined||low===undefined||high-low<13)continue;
-      for(let k=-6;k<6;k++){
+      for(let k=-half;k<half;k++){
         const s=Math.max(start,centre+spacing*k),t=Math.min(end,centre+spacing*(k+1));
         if(t-s<.12)continue;
         const a=roadside(route,s,side),b=roadside(route,t,side);
@@ -67,8 +67,12 @@ function snowDefences(route:WorldRoute,start:number,end:number,mesh:MeshBuilder,
           if(d===18){
             // Leave the middle open for drainage, taper the end sections.
             if(k===-1||k===0)continue;
-            const top=damHeight(k),next=damHeight(k+1);
-            mesh.box([A(d-2,-1),B(d-2,-1),B(d+2,-1),A(d+2,-1),
+            const top=damHeight(k*6/half),next=damHeight((k+1)*6/half);
+            const feet=[a(d-2,0),b(d-2,0),b(d+2,0),a(d+2,0)];
+            const levels=feet.map(p=>ground(p[0],p[2]));
+            if(levels.some(h=>h===undefined))continue;
+            const foot=(i:number):[number,number,number]=>[feet[i][0],levels[i]!-.65,feet[i][2]];
+            mesh.box([foot(0),foot(1),foot(2),foot(3),
               A(d-.55,top),B(d-.55,next),B(d+.55,next),A(d+.55,top)]);
           }else{
             const endPost=(x:number,h:number)=>{
@@ -90,7 +94,15 @@ export function damHeight(k:number){return Math.max(.3,Math.min(2.65,(6-Math.abs
 
 export function mergePaths(fallback:readonly number[],records:readonly [string,number,number][]){
  const spans: [number,number][]=[];
- for(const [kind,s,w] of records)if(kind==='avalanche')spans.push([s,w]);
+ for(const [kind,s,w] of records)if(kind==='avalanche'&&w>0&&Number.isFinite(s+w)){
+   let low=s-w/2,high=s+w/2;
+   for(let i=spans.length-1;i>=0;i--){
+     const [centre,length]=spans[i],a=centre-length/2,b=centre+length/2;
+     if(b<low||a>high)continue;
+     low=Math.min(low,a);high=Math.max(high,b);spans.splice(i,1);
+   }
+   spans.push([(low+high)/2,high-low]);
+ }
  for(const s of fallback)if(!spans.some(([p,w])=>Math.abs(p-s)<w/2+8))spans.push([s,72]);
  return spans;
 }
