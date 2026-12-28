@@ -1,4 +1,3 @@
-import {orders} from '../trials/pack-5';
 import type { OffenceKind, PlayerTelemetry, PursuitDifficulty, PursuitState, WantedState } from '../race/types';
 import { clamp } from '../race/random';
 import { LEVEL_HEAT, LEVEL_UNITS, responseLevel } from './police-tactics';
@@ -184,8 +183,7 @@ export function stepPursuit(state: PursuitState, dt: number, elapsedS: number, p
   state.requestedGroundUnits = Math.max(LEVEL_UNITS[state.difficulty][responseLevel(state.heat)]!, lawUnits);
   // A chase that starts without a new offence (a patrol saw the player) says so, in place of an older message such as an escape.
   if (oldUnits === 0 && state.requestedGroundUnits > 0 && wanted.serial === oldSerial) { wanted.serial++; wanted.lastEvent = 'chase'; }
-  if(orders!=='now'&&state.heat>=25&&Math.abs(player.speedMps)<25)state.requestedGroundUnits=Math.max(2,state.requestedGroundUnits);
-  state.helicopterRequested = state.heat >= HELICOPTER_HEAT || (orders!=='now'&&Math.abs(player.speedMps)>=41&&state.heat>=25);
+  state.helicopterRequested = state.heat >= HELICOPTER_HEAT;
   // Stopped beside a unit, or crawling while boxed in by two, for the preset's capture time.
   const nearby = player.nearbyPursuers ?? 0, speed = Math.abs(player.speedMps);
   if (state.heat >= 25 && nearby > 0 && (speed < 2 || (nearby >= 2 && speed < 6))) state.captureS += dt;

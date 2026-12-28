@@ -1,5 +1,4 @@
 import {sirenHz} from './response-tones';
-import {radio} from '../trials/pack-5';
 import { selectSpatialSources, SPATIAL_VOICE_LIMIT } from './spatial';
 import type { SpatialAudioScene, SpatialAudioSource, SpatialMix } from './spatial';
 import { engineCycleHz, engineSpectrum } from './timbre';
@@ -94,7 +93,7 @@ export class SpatialAudioMixer {
       const identityPhase=slot.phase;
       // A motorcycle's siren is higher and quicker than a car's, so the two can be told apart by ear.
       this.parameter(slot.siren.source.frequency,sirenHz(source.model,source.cylinders,timeS,identityPhase)*mix.doppler,.055);
-      this.parameter(slot.siren.gain.gain,source.siren?(radio==="b"?.026:.039)*mix.attenuation*(options.reducedEffects?.45:1):0,options.reducedEffects?.2:.08);
+      this.parameter(slot.siren.gain.gain,source.siren?.026*mix.attenuation*(options.reducedEffects?.45:1):0,options.reducedEffects?.2:.08);
     }
   }
   private engineWave(cylinders:number):PeriodicWave {

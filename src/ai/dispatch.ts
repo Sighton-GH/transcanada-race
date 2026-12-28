@@ -13,17 +13,19 @@ export function aheadAlert(c:CampaignState,speed:number){
  if(gap<Math.max(500,warningDistance(speed,.25)))return {kind,station,gap};
 }
 
+/** What the player is told about the chase, short enough for one line on a phone: the danger ahead first, then the level, what for, and what helps now. */
 export function dispatch(c:CampaignState,speed:number){
- const ticket=c.pursuit.citation;
- if(ticket&&ticket.until>c.elapsedS)return ticket.label+" · $"+ticket.amount+" · Clear to leave";
  const hazard=aheadAlert(c,speed);
- if(hazard)return hazard.kind+' ahead · '+Math.ceil(hazard.gap/25)*25+' m · Slow down';
+ if(hazard)return `${hazard.kind.toUpperCase()} ${Math.ceil(hazard.gap/25)*25} M · SLOW DOWN`;
  const p=c.pursuit,level=responseLevel(p.heat);
  if(!level)return '';
- const event=p.wanted?.lastEvent;
- const why=event&&event!=='chase'?event.replaceAll('-',' '):'traffic offences';
- const line=p.wanted?.unseenS?'Out of sight · Keep clear to lower level':
-   p.captureS?'Remain stopped':c.worldActors?.helicopter?'Air unit tracking · Pull over':
-   c.worldActors?.ground.some(a=>a.waits)?'Units waiting ahead · Pull over':'Pull over safely · Lose sight to lower level';
- return 'Level '+level+' · '+why+' · '+line;
+ if(p.captureS)return `LEVEL ${level} · STAY STOPPED`;
+ if(p.wanted?.unseenS)return `LEVEL ${level} · OUT OF SIGHT · KEEP CLEAR`;
+ const event=p.wanted?.lastEvent,why=event&&!['chase','cleared'].includes(event)?event.replaceAll('-',' ').toUpperCase()+' · ':'';
+ return `LEVEL ${level} · ${why}PULL OVER`;
+}
+
+/** What a stop by the police comes to, by everything on the record. */
+export function stoppedBy(crimes:number):string{
+ return crimes>=8?'The police arrested you and stopped your run.':crimes>=3?'The police wrote you a ticket and stopped your run.':'The police fined you at the roadside and stopped your run.';
 }

@@ -114,10 +114,11 @@ export class SceneBody {
   }
   private keep(motion?: Pick<Kept, 'velocity' | 'spin'>): void {
     let all = kept.get(this.physics); if (!all) kept.set(this.physics, all = new Map());
-    all.set(this.key, { at: { ...this.at }, turn: this.turn, crush: this.crush, ...motion });
+    const { x, y, z, w } = this.turn; // Plain values: a save takes nothing of the engine's own.
+    all.set(this.key, { at: { ...this.at }, turn: { x, y, z, w }, crush: this.crush, ...motion });
   }
   dispose(): void {
-    if (this.body && this.loose) { const b = this.body, still = b.isSleeping(); this.step(true); if (this.body) this.keep(still ? undefined : { velocity: b.linvel(), spin: b.angvel() }); }
+    if (this.body && this.loose) { const b = this.body, still = b.isSleeping(); this.step(true); if (this.body) this.keep(still ? undefined : { velocity: { ...b.linvel() }, spin: { ...b.angvel() } }); }
     if (this.fixed) this.physics.removeFixture(this.fixed);
     if (this.body) this.removeBody(this.body);
     debris.get(this.route)?.delete(this.item);

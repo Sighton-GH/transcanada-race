@@ -224,7 +224,7 @@ export class PhysicsWorld {
   surroundings(at:number,recording=false):Surroundings{
     const eye=this.state.position,cargo:import('../world/scene-loads').CargoPose[]=[];
     if(!recording)for(const [body,load] of this.cargo)
-      cargo.push({...load,q:{...load.q},velocity:body.linvel(),spin:body.angvel()});
+      cargo.push({...load,q:{...load.q},velocity:{...body.linvel()},spin:{...body.angvel()}});
     return {at,walls:keepScars(wallHistory(),eye),cargo,trees:this.trees.saveFalls(eye),land:this.land.saveFalls(eye),props:keepProps(savedProps(this),eye)};
   }
   restoreSurroundings(s?:Surroundings,replay=false){

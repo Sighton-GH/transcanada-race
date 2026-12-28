@@ -1,4 +1,3 @@
-import {radio} from '../trials/pack-5';
 import {loudspeaker} from './response-tones';
 import type {CampaignState} from '../race/types';
 import type {VehicleState} from '../vehicles';
@@ -21,12 +20,12 @@ export class ResponseRadio {
   }
   if(t<this.next)return;
   this.next=t+.3;
-  const text=dispatch(c,v.speedMps).replace(/\d+ m/,'');
+  const text=dispatch(c,v.speedMps).replace(/\d+ M/,'');
   if(text===this.last)return;
   this.last=text;
   if(!text)return;
-  if(radio!=='now'&&text.includes('Pull over'))loudspeaker(ctx,bus,t+.18);
-  for(let i=0;i<(radio==='b'?4:7);i++)this.burst(ctx,bus,noise,t+i*.115,520+(text.charCodeAt(i)%8)*167,.026,i%3===0?.05:.11);
+  if(text.includes('PULL OVER'))loudspeaker(ctx,bus,t+.18);
+  for(let i=0;i<4;i++)this.burst(ctx,bus,noise,t+i*.115,520+(text.charCodeAt(i)%8)*167,.026,i%3===0?.05:.11);
   for(const hz of [311,391]){
    const o=ctx.createOscillator(),g=ctx.createGain();
    o.type='triangle';o.frequency.value=hz;
