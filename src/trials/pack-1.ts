@@ -4,7 +4,6 @@ export const choices = {
   grass: ['coverage fade', 'speed lead', 'far cards'],
   shadows: ['fade', 'canopy shade', 'both'],
   sharp: ['Babylon TAA', 'full-size motion-compensated resolve', 'adaptive sharpening'],
-  auto: ['prepare neighbouring Auto models and loaded shaders'],
   light: ['vertex openness', 'tile grid', 'screen contact'],
   clouds: ['periodic lit clouds'],
 } as const

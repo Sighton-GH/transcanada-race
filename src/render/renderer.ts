@@ -3,7 +3,6 @@ import {winches} from "./car-winch";
 import {previewDamage} from "../vehicles/garage-damage";
 import {buildStrip} from "./car-strip";
 import {uploadPartitions} from './upload-pool'
-import {LevelPreparation,rehearsalOrder} from './level-preparation'
 import {trials} from '../trials/pack-1'
 import {prepareVerge,prepareVergeCards} from './prepare-verge';
 import {roomShare} from '../world/land-hours';
@@ -57,7 +56,7 @@ import type {CarVisual} from './car';
 import {SupportTruckVisual} from './support-truck';
 import {buildWorld} from './world';
 import type {StreamedSurfaceKind,SurfaceMesh,WorldVisual} from './world';
-import {AUTO_TIERS,profileFor,atRenderDistance,autoLightness,autoProfile,adaptiveFloor,guessTier,recallAuto,rememberAuto,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO,type ProcessorLoad} from './quality';
+import {profileFor,atRenderDistance,autoLightness,autoProfile,adaptiveFloor,guessTier,recallAuto,rememberAuto,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO,type ProcessorLoad} from './quality';
 import {levelTrafficShare} from '../ai/traffic-density';
 import {isMobileDevice} from '../app/device';
 import {FrameLoad,deviceMemory,deviceName,gpuDone} from './frame-load';
@@ -260,54 +259,11 @@ export class GameRenderer {
   };
  }
  /** The profile drawn now: Auto's current feature step, or the chosen preset. */
- private readonly levels=new LevelPreparation(async detail=>{
-  for(const def of [...NPC_VEHICLES,...CIVILIAN_VARIANTS]){
-   await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-   if(this.disposed)return
-   await prepareActors(this.scene,[def],detail)
-  }
-  // Compile one representative layout per animation callback. The material
-  // remains live, so a moving sun and weather still update its uniforms.
-  const seen=new Set<string>()
-  for(const mesh of this.scene.meshes.slice()){
-   const material=mesh.material
-   if(!(mesh instanceof Mesh)||!material||!mesh.subMeshes?.length||!/terrain|verge|lamp|glow|wire|facade|forest|glass|marking|carriageway|sign-|land-cards|land-things|weather-falling|mountain|coastal-earth/i.test(mesh.name+' '+material.name))continue
-   const key=material.uniqueId+'/'+mesh.hasInstances+'/'+mesh.useVertexColors+'/'+mesh.hasVertexAlpha+'/'+mesh.hasThinInstances+'/'+mesh.receiveShadows+'/'+mesh.getVerticesDataKinds().join(',')
-   if(seen.has(key))continue
-   seen.add(key)
-   await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-   if(this.disposed)return
-   if(mesh.isDisposed()||mesh.material!==material)continue
-   const instances=mesh.hasThinInstances||mesh.hasInstances
-   // Consult the current pass and its material defines before compiling again.
-   if(mesh.subMeshes.length&&mesh.subMeshes.every(part=>part.effect?.isReady()&&material.isReadyForSubMesh(mesh,part,instances)))continue
-   await material.forceCompilationAsync(mesh,{useInstances:instances})
-  }
- })
- private shadowDetail=-1
- private shadowSize=-1
- private plannedTier=-1
- private desiredDetail=-1
- private desiredTier=-1
- private canSwitch(){
-  if(trials.auto==='now')return true
-  if(this.plannedTier!==this.autoTier){
-   this.plannedTier=this.autoTier
-   if(this.autoTier>this.adaptive.bestTier)this.levels.request(autoProfile(this.autoTier-1).detail)
-   if(this.autoTier+1<AUTO_TIERS.length)this.levels.request(autoProfile(this.autoTier+1).detail)
-  }
-  if(this.desiredTier!==this.adaptive.tier){
-   this.desiredTier=this.adaptive.tier;this.desiredDetail=autoProfile(this.desiredTier).detail
-  }
-  return this.desiredTier===this.autoTier||this.levels.request(this.desiredDetail,true)
- }
-
- private rehearsalTier?:number
  private profileCache?:{tier:number;quality:Settings['quality'];distance:number;profile:ReturnType<typeof profileFor>}
  private activeProfile(settings:Settings=this.settings){
   const {quality,renderDistanceM:distance}=settings,cached=this.profileCache
   // Only Auto has steps: a level of the player's own is the same at each of them.
-  const tier=quality!=='Auto'?0:this.rehearsalTier??(trials.auto==='a'&&this.plannedTier>=0?this.autoTier:this.adaptive.tier)
+  const tier=quality==='Auto'?this.adaptive.tier:0
   if(cached&&cached.tier===tier&&cached.quality===quality&&cached.distance===distance)return cached.profile
   const profile=atRenderDistance(quality==='Auto'?autoProfile(tier):profileFor(quality),distance)
   this.profileCache={tier,quality,distance,profile}
@@ -316,19 +272,13 @@ export class GameRenderer {
  /** How far the land and road are drawn now: the road is loaded ahead to match. */
  get viewDistanceM():number{return this.activeProfile().viewDistance;}
  /** Share of the traffic this graphics level is meant to carry. */
- get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(trials.auto==='a'?this.autoTier:this.adaptive.tier));}
+ get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(this.adaptive.tier));}
  /** `driving`: Auto changes its level in the middle of a drive, which must not hold the game up. */
- setQuality(settings:Settings,driving=false,rehearsal?:number){this.settings=settings;this.rehearsalTier=rehearsal;this.autoTier=rehearsal??this.adaptive.tier;const profile=this.activeProfile(settings);const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();
+ setQuality(settings:Settings,driving=false){this.settings=settings;this.autoTier=this.adaptive.tier;const profile=this.activeProfile(settings);const scale=settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale;this.lastScale=scale;this.applyFov();
   if(driving)this.reshapeCarsLater(profile.detail);else this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);this.roadScenes.setDetail(profile.detail<2?0:profile.detail<4?1:2);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);this.atmosphere.setQuality(profile);this.waterPicture.setQuality(profile.detail,this.atmosphere.farPicture);this.post.setLevel(profile.post,profile.samples,profile.detail);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
-  if(trials.auto==='a'&&driving&&this.shadowDetail===profile.detail&&this.shadowSize===profile.shadows){
-   this.engine.resize()
-   return
-  }
-  this.shadowDetail=profile.detail
-  this.shadowSize=profile.shadows
   this.shadow?.dispose();this.shadow=null;this.roadScenes.resetShadows();for(const detail of this.npcDetail.values())detail.resetShadows();this.shadow=createSunShadows(this.sun,profile.detail,profile.shadows);this.world.casters.use(this.shadow);if(this.shadow){for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);for(const actor of this.aircraft.values())for(const mesh of actor.meshes)this.shadow.addShadowCaster(mesh);}this.engine.resize();
  }
  /** Below full resolution the picture is upscaled (post.ts) instead of stretched by the browser, except on Minimum, which has no anti-aliasing for it to work on. */
@@ -410,72 +360,23 @@ export class GameRenderer {
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
-   // Rehearse real shadow targets and post layouts behind the loading screen.
-   // Leave the adaptive controller and the persisted preference alone.
-   if(trials.auto==='a'&&this.settings.quality==='Auto'&&this.mode!=='menu'){
-    const start=this.adaptive.tier
-    try{
-     const order=rehearsalOrder(start,this.adaptive.bestTier,AUTO_TIERS,this.engine.getCaps().maxTextureSize)
-     for(const tier of order){
-      if(tier<start&&this.memoryWatch.short(performance.now()/1000))continue
-      await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
-      assertLive()
-      this.setQuality(this.settings,false,tier)
-      const profile=AUTO_TIERS[tier]!,detail=profile.detail,verge=this.world.forest.verge
-      const cleanup:(()=>void)[]=[]
-      try{
-       const blade=prepareVerge(this.scene,verge,detail)
-       if(blade)cleanup.push(()=>blade.dispose())
-       const cards=prepareVergeCards(this.scene,verge,detail)
-       if(cards)cleanup.push(()=>cards.dispose())
-       const glass=trafficGlassSample(this.scene)
-       if(glass)cleanup.push(()=>glass.dispose())
-       cleanup.push(prepareFarTerrain(this.scene,this.atmosphere.farTerrain))
-       cleanup.push(rehearseGround(this.scene,profile.farView?this.atmosphere.farTerrain.occluderMaterial:undefined))
-       const draw=()=>drawLoadedMaterials(this.scene.meshes,()=>this.drawFrame())
-       draw()
-       await this.scene.whenReadyAsync(true)
-       assertLive()
-       draw()
-       if(this.player.mirrorSurfaces?.length){
-        const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root)
-        this.drawCockpitPasses(mirrors,profile.mirrorSize)
-        this.preparedPasses.delete(mirrors)
-       }
-      }finally{for(let i=cleanup.length-1;i>=0;i--)cleanup[i]!()}
-     }
-    }finally{
-     if(!this.disposed){this.setQuality(this.settings);this.applyVisualUpdates(restoredActorBudget);this.post.resetHistory()}
-    }
-   }
    // Both the driver and the mirrors need these layouts. A mirror clips
    // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
    let card:Mesh|undefined,wideCard:Mesh|undefined,animal:Mesh|undefined,releaseGround:(()=>void)|undefined,releaseWorks:(()=>void)|undefined,restoreGlass:(()=>void)|undefined;
    try{
    if(this.mode!=='menu'){
-    if(this.atmosphere?.farTerrain&&(trials.auto==='a'||this.activeProfile().detail<2))releaseGround=rehearseGround(this.scene,this.activeProfile().farView?this.atmosphere.farTerrain.occluderMaterial:undefined);
+    if(this.atmosphere?.farTerrain&&this.activeProfile().detail<2)releaseGround=rehearseGround(this.scene,this.activeProfile().farView?this.atmosphere.farTerrain.occluderMaterial:undefined);
     if(this.api==='WebGPU')releaseWorks=this.roadScenes?.rehearse?.();
     animal=this.world?.rehearseAnimals?.();
     if(this.windscreen&&this.activeProfile().detail>=2)restoreGlass=this.windscreen.rehearse();
    }
    card=forest?.rehearseCard?.(false);
    if(this.api==='WebGPU')wideCard=forest?.rehearseCard?.(true);
-   if(trials.auto==='a')drawLoadedMaterials(this.scene.meshes,()=>this.drawFrame())
-   else this.drawFrame()
-   startupMark?.('warmup:first-draw');
+   this.drawFrame();startupMark?.('warmup:first-draw');
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
    try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
    assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
-   if(trials.auto==='a'&&this.mode!=='menu'){
-    const detail=this.activeProfile().detail,verge=this.world.forest.verge
-    const blade=prepareVerge(this.scene,verge,detail),cards=prepareVergeCards(this.scene,verge,detail)
-    const glass=trafficGlassSample(this.scene),releaseFar=prepareFarTerrain(this.scene,this.atmosphere.farTerrain)
-    try{
-     await this.scene.whenReadyAsync(true);assertLive()
-     drawLoadedMaterials(this.scene.meshes,()=>this.drawFrame())
-    }finally{releaseFar();blade?.dispose();cards?.dispose();glass?.dispose()}
-   }
    if(this.mode!=='menu'&&this.player.mirrorSurfaces?.length){
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
     const profile=this.activeProfile();
@@ -759,7 +660,7 @@ export class GameRenderer {
  /** The time of day leapt and the reflections have not been worked out whole since. */private skyOwed=false;
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
- render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.canSwitch()&&this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
+ render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
   this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();this.frameQueue?.submittedFrame();if(this.settings.quality==='Auto')this.load.submitted(startedMs);if(this.captureRequested){this.captureRequested=false;this.canvas.toBlob(blob=>{if(!blob||this.disposed)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=`transcanada-race-${Date.now()}.png`;a.click();setTimeout(()=>URL.revokeObjectURL(url),10000);},'image/png');}return true;}
  capturePhoto(){this.captureRequested=true;}
  private traceSnapshot(){
@@ -770,5 +671,5 @@ export class GameRenderer {
  /** Collision bodies within drawing range of the player that have no visible car (should be 0). */
  undrawnBodies(){if(this.replayFrame)return 0;const p=this.player.root.position;let missing=0;for(const [id,state]of this.physicalStates){const dx=state.position.x-this.origin.x-p.x,dz=state.position.z-this.origin.z-p.z;if(Math.hypot(dx,dz)<=RIVAL_DRAW_RANGE_M-5&&!this.npc.get(id)?.root.isEnabled())missing++;}return missing;}
  diagnostics(){return {api:this.api,renderer:this.engine instanceof Engine?this.engine.getGlInfo():{renderer:'WebGPU adapter'},width:this.engine.getRenderWidth(),height:this.engine.getRenderHeight(),fps:this.engine.getFps(),meshes:this.scene.meshes.length,materials:this.scene.materials.length,npcs:this.npc.size,undrawnBodies:this.undrawnBodies(),preparedNpcs:this.preparedActorIds.size,aircraft:this.aircraft.size,activeMeshes:this.scene.getActiveMeshes().length,activeIndices:this.scene.getActiveIndices(),drawCalls:this.engine._drawCalls.current,drawCallsScope:'last-submitted-frame',scale:this.lastScale,upscaling:this.post.upscaling,autoTier:this.settings.quality==='Auto'?this.adaptive.tier:null,trees:this.world.treeCount,reflectionSize:this.reflectionSize,particles:this.weather.count,rain:this.weatherRain,warming:this.warming,profiling:this.profiling,frameQueue:this.frameQueue?.diagnostics(),drawTrace:this.traceSnapshot()};}
- dispose(){this.levels.stop();this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.stopLook();this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.windscreen?.dispose();this.post.dispose();this.waterPicture?.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
+ dispose(){this.disposed=true;this.canvas.removeEventListener('contextmenu',this.watchContextMenu);this.stopLook();this.crashEffects?.dispose();this.crashEffects=null;this.preparationAbort.abort(new Error('Renderer preparation was cancelled by disposal.'));this.pendingVisualUpdate=null;this.captureRequested=false;this.observer.disconnect();this.frameQueue?.clear();this.shadow?.dispose();this.mirrors?.dispose();this.mirrors=null;this.player.dispose();for(const v of this.npc.values())v.dispose();for(const v of this.aircraft.values())v.dispose();this.aircraft.clear();this.visualStates.clear();this.roadScenes.dispose();this.weather.dispose();this.windscreen?.dispose();this.post.dispose();this.waterPicture?.dispose();this.atmosphere.dispose();this.world.dispose();this.scene.dispose();this.engine.dispose();}
 }

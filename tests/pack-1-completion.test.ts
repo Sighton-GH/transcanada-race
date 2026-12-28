@@ -1,11 +1,5 @@
 import {expect,it} from 'vitest'
 
-import {rehearsalOrder} from '../src/render/level-preparation'
-it('warms neighbours first within device limits',()=>{
- const profiles=[2048,4096,1024,512,512,0].map(shadows=>({shadows}))
- expect(rehearsalOrder(3,1,profiles,2048)).toEqual([4,2,5])
-})
-
 import {recoverFacadeNormals} from '../src/render/facades'
 it('recovers a vertical wall instead of substituting roof lighting',()=>{
  const normals=new Int8Array(12)
@@ -20,14 +14,6 @@ it('preserves weather coordinates across a 1024 metre origin wrap',()=>{
  for(const span of [8,16,32,64])expect(wrapDrop(-1025.25,span)).toBeCloseTo(wrapDrop(-1.25,span))
 })
 
-import {absentLayout} from '../src/render/prepare-passes'
-it('seeds late layouts even when the first road has no buildings or wires',()=>{
- expect(absentLayout('building-facades-minimum-lit-diffuse')).toBe('facade')
- expect(absentLayout('land-wires')).toBe('things')
- expect(absentLayout('hill-forest')).toBe('forest')
- expect(absentLayout('coastal-earth-minimum-lit-diffuse')).toBe('ground')
- expect(absentLayout('unrelated')).toBeNull()
-})
 
 import {SkyGrid} from '../src/render/openness'
 it('fills the sky grid inside a large roof away from all vertices',()=>{

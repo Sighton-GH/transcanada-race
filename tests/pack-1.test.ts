@@ -17,19 +17,6 @@ it('can layer both shade paths with a speed lead',()=>expect(selectTrials('?try=
 import {currentShare} from '../src/render/history-weight'
 it('rejects origin jumps',()=>expect(currentShare(120,.01,false)).toBe(1))
 it('weights fast motion more',()=>expect(currentShare(1,.01,false)).toBeGreaterThan(currentShare(0,.01,false)))
-import {LevelPreparation} from '../src/render/level-preparation'
-it('shares pending quality work',async()=>{
- const calls:number[]=[]
- const q=new LevelPreparation(async level=>{calls.push(level)})
- expect(q.request(3)).toBe(false);q.request(3)
- await Promise.resolve()
- expect(q.request(3)).toBe(true);expect(calls).toEqual([3])
-})
-it('cancels queued tiers on disposal',()=>{
- const calls:number[]=[]
- const q=new LevelPreparation(async level=>{calls.push(level)})
- q.stop();q.request(1);expect(calls).toEqual([])
-})
 import {bakeSky} from '../src/render/openness'
 for(const grid of [true,false])it('leaves exposed high points brighter, grid '+grid,()=>{
  const c=bakeSky({positions:[0,0,0,1,8,0,1,0,1],indices:[0,1,2],normals:[],uvs:[],colors:[],key:''},grid)
@@ -52,7 +39,7 @@ import {QUALITY} from '../src/render/quality'
 it('limits small mirror policy to the two lightest fixed profiles',()=>{
  for(const profile of Object.values(QUALITY))expect(profile.mirrorSize<=192).toBe(profile.detail<=1)
 })
-it('allows independent low-tier and upload policies',()=>expect(selectTrials('?try=low:c,upload:a')).toMatchObject({low:'c',upload:'a'}))
+it('allows independent light and upload policies',()=>expect(selectTrials('?try=light:c,upload:a')).toMatchObject({light:'c',upload:'a'}))
 import {DrivePresentation} from '../src/app/drive-presentation'
 import {createVehicleState} from '../src/vehicles'
 it('keeps presented wheels separate from physics',()=>{
@@ -63,7 +50,7 @@ it('keeps presented wheels separate from physics',()=>{
  expect(shown.wheels.frontLeft).not.toBe(state.wheels.frontLeft)
  expect(shown.wheels.frontLeft.angleRad).toBeLessThan(state.wheels.frontLeft.angleRad)
 })
-it('can combine scratch and recovery options',()=>expect(selectTrials('?try=reuse:c,recovery:b')).toMatchObject({reuse:'c',recovery:'b'}))
+it('can combine cloud and grass options',()=>expect(selectTrials('?try=clouds:a,grass:c')).toMatchObject({clouds:'a',grass:'c'}))
 import {prepareRenderBuffers} from '../src/app/tile-render-buffers'
 import type {WorkshopSurface} from '../src/app/tile-workshop'
 import {RACE_SECTIONS} from '../src/race/legs'
