@@ -1146,8 +1146,8 @@ export class WorldStreamingPilot {
         sourceBudgetBytes: CHAPTER_SOURCE_BUDGET,
         installedBudgetBytes: roadMemory().installedBytes,
         // Room for four installed tiles while a fifth is staged under its per-tile bound.
-        // The densest stretch (the ramps at the Cassiar tunnel) takes 49.9 MB.
-        maximumInstalledBytesPerTile: 52 * 1024 ** 2,
+        // The densest stretch (Vancouver at km 25, without the worker) takes 60.3 MB: its houses 21.6, its ground 20.7, its pavement 12.5.
+        maximumInstalledBytesPerTile: 64 * 1024 ** 2,
         // A dropped connection repairs itself while the car still has road ahead.
         retryDelaysMs: [250, 1000, 3000],
         readTimeoutMs: 12_000,
