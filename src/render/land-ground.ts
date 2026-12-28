@@ -247,7 +247,7 @@ export class LandGround {
   private readonly highways = new Map<number, Float32Array>();
   /** `highway` gives the middle of the road of a section, x and z in its own plan, some 20 m apart: lots keep off its verges. */
   constructor(private readonly scene: Scene, private readonly px: keyof typeof MAP_PX, private readonly start: () => LandPainter = startPainter, private readonly highway: (section: number) => ArrayLike<number> = () => []) {
-    this.slots=pack.textures==='b'?(px==='small'?22:30):SLOTS;
+    this.slots=(pack.textures==='b'||pack.textures==='c')?(px==='small'?22:30):SLOTS;
     this.free=Array.from({length:this.slots},(_,i)=>this.slots-1-i);
     const { colour, detail } = MAP_PX[px], array = (name: string, size: number) => {
       const made = new RawTexture2DArray(null as unknown as ArrayBufferView, size, size, this.slots, Constants.TEXTUREFORMAT_RGBA, scene, true, false, Constants.TEXTURE_TRILINEAR_SAMPLINGMODE);
@@ -293,12 +293,14 @@ export class LandGround {
     for (const at of this.places.values()) {
       const oldX=at.x,oldZ=at.z;
       onLand(at, focus.x, focus.y ?? 0, focus.z, at);
-      if(pack.textures==='a'){
+      if((pack.textures==='a'||pack.textures==='c')){
         const tick=performance.now(),dt=(tick-at.tick)*.001
-        if(at.tick&&dt>0&&dt<.4){
+        const beforeX=at.vx,beforeZ=at.vz
+        if(at.tick&&dt>0&&dt<.4&&Math.hypot(at.x-oldX,at.z-oldZ)<80){
           const f=1-Math.exp(-dt*4)
           at.vx+=f*((at.x-oldX)/dt-at.vx);at.vz+=f*((at.z-oldZ)/dt-at.vz)
         }else at.vx=at.vz=0
+        if(pack.textures==='c'&&beforeX*at.vx+beforeZ*at.vz<0)moved=true
         at.tick=tick
       }
       const i = Math.floor(at.x / 128), j = Math.floor(at.z / 128);
@@ -315,7 +317,7 @@ export class LandGround {
         const key = `${section}:${size}:${i}:${j}`;
         let square = this.squares.get(key);
         square ??= { key, section, size, i, j, slot: -1, state: 'asked', wanted: 0 };
-        square.wanted = this.turn; wanted.push({ square, distance: (pack.textures==='a'?aheadCost(distance,(i+.5)*side-x,(j+.5)*side-z,vx,vz):distance) + (size > 1 ? 400 : 0) });
+        square.wanted = this.turn; wanted.push({ square, distance: ((pack.textures==='a'||pack.textures==='c')?aheadCost(distance,(i+.5)*side-x,(j+.5)*side-z,vx,vz):distance) + (size > 1 ? 400 : 0) });
       }
     }
     wanted.sort((a, b) => a.distance - b.distance); wanted.length = Math.min(wanted.length, this.slots);
@@ -323,6 +325,11 @@ export class LandGround {
     // Blank replies return their slot immediately. A drive through unmapped
     // areas may never need makeRoom, so reclaim their keys when we move.
     if (moved) for (const [key, square] of this.squares) {
+      if(pack.textures==='c'&&square.state==='asked'&&!keep.has(key)){
+        // Both the worker reply and the upload queue check object identity.
+        this.free.push(square.slot);square.slot=-1
+        this.squares.delete(key);this.stale.delete(key)
+      }
       if (square.state === 'blank' && !keep.has(key)) {
         this.squares.delete(key);
         this.stale.delete(key);
@@ -335,7 +342,7 @@ export class LandGround {
       if (this.asked >= WAITING) { this.missing = true; break; }
       if (again) { this.stale.delete(square.key); this.request(square); continue; }
       if (!this.free.length) this.makeRoom(keep);
-      if (!this.free.length) break;
+      if (!this.free.length) {this.missing=true;break;}
       square.slot = this.free.pop()!; this.squares.set(square.key, square); this.request(square);
     }
   }
