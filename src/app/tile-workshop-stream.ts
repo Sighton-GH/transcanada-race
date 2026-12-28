@@ -43,7 +43,7 @@ export class Receiver{
  finish<T>(header:unknown):T{
    const visit=(value:unknown):unknown=>{
      if(!value||typeof value!=='object')return value;
-     const v=value as Record<string,unknown>&{transferSlot?:number;view?:string;byteOffset?:number;length?:number};
+     const v=value as Record<string,unknown>&{transferSlot?:number;view?:string;offset?:number;bytes:number};
      if(typeof v.transferSlot==='number'){
        const b=this.buffers[v.transferSlot];
        if(!v.view)return b;

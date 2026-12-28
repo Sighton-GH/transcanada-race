@@ -9,7 +9,7 @@ const points=Array.from({length:2001},(_,i)=>{
   return {chainage:s,u:s,x:s,z:0,y:20+Math.max(0,Math.min(120,(s-7200)*.08)),
     structure:s>=2200&&s<2260?'bridge':s>=3300&&s<3900?'tunnel':'road'};
 });
-const route={id:'fictional-birch',points,undivided:true,river:[{x:2230,z:-90,y:8},{x:2230,z:90,y:7}],
+const route={id:'fictional-birch',points,undivided:true,undividedAt:()=>true,river:[{x:2230,z:-90,y:8},{x:2230,z:90,y:7}],
   junction:[{x:5000,z:-160},{x:5000,z:0},{x:5000,z:200}],
   town:Array.from({length:16},(_,i)=>({x:5040+i*22,z:35}))};
 it('preserves tunnel and water separation',()=>{
