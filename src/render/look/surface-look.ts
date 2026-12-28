@@ -485,7 +485,11 @@ class SurfacePlugin extends MaterialPluginBase {
   // Which of the two is a number sent with the draw, so a change of level compiles nothing.
   const pools=pack.night==='b'&&(kind==='road'||kind==='land')?write('slEmit=slEmit+vec3(.29,.196,.102)*tex2Lod(lookPool,(slAt.xz+slPlace.xy)/4096.,0.).x*lookPools.x*slOpen;'):'';
   const look=pools+write(pave+(pbr?`if(lookLevel.x>1.5){${LOOKS[kind]}}else{${LITE_LOOKS[kind]}}`:LITE_LOOKS[kind]).replaceAll('slScanToken',scan).replaceAll('slLumaToken',luma).replaceAll('slPavementToken','lkPave'));
-  const samplers=this.bindings.map(([name])=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
+  // The base constructor asks for shader hooks before bindings exist.
+  const names:string[]=pictures(kind,pbr).map(([name])=>name);
+  if(kind==='land'&&pack.shadows==='a')names.push('lookStand');
+  if((kind==='road'||kind==='land')&&pack.night==='b')names.push('lookPool');
+  const samplers=names.map(name=>wgsl?`var ${name}Sampler: sampler;\nvar ${name}: texture_2d<f32>;\n`:`uniform sampler2D ${name};\n`).join('');
   const code:{[pointName:string]:string}={CUSTOM_FRAGMENT_DEFINITIONS:'\n'+(own?uv:'')+samplers+globals({lkAlbedo:'vec3',lkRough:'float',lkFlat:'float',lkHeight:'float',lkTilt:'vec2',lkGrain:'float',lkWild:'float',lkPave:'vec2'},wgsl)+write(COMMON)};
   // Also used in isolated material previews with no SnowCover plugin.
   const plough=kind==='road'&&this._material.pluginManager?.getPlugin('SnowCover-road')

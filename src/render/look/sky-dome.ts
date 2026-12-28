@@ -1,5 +1,4 @@
 import {CloudCache} from './cloud-cache';
-const cached=pack.clouds==='a'||pack.clouds==='c';
 import {trials as pack} from '../../trials/pack-6';
 /**
  * The sky: its colour from the sky model, clouds with height and shade, the sun's disc, stars and a moon.
@@ -25,6 +24,7 @@ import {CLOUD_NOISE_PX,cloudNoise} from './cloud-noise';
 import {globals,toGlsl,toWgsl} from './shader-dialect';
 
 /** Sky model units to the scene's light (the same for the dome, the haze and the reflections). */
+const cached=pack.clouds==='a'||pack.clouds==='c';
 export const SKY_LIGHT=1.35;
 /** Steps through the cloud layer, and looks toward the sun at each, by look level (quality.ts `look`). */
 export const CLOUD_STEPS:readonly number[]=[0,6,14,24,34,46],CLOUD_SHADE_STEPS:readonly number[]=[1,1,2,3,4,5];
@@ -189,7 +189,7 @@ export class SkyDome {
   const m=this.material=new StandardMaterial('sky-gradient',scene);m.disableLighting=true;m.emissiveColor=Color3.White();m.backFaceCulling=false;m.fogEnabled=false;
   SkyDome.byMaterial.set(m,this);new SkyPlugin(m);
  }
- get textures():readonly BaseTexture[]{return [this.table,this.noise];}
+ get textures():readonly BaseTexture[]{return this.cache?[this.table,this.noise,this.cache.texture]:[this.table,this.noise];}
  /** How finely the clouds are drawn (quality.ts `look`). */
  setLevel(look:number):void{this.level=Math.max(0,Math.min(CLOUD_STEPS.length-1,Math.round(look)));}
  setAxes(east:Vec3Like,up:Vec3Like,north:Vec3Like):void{const own=(v:Vec3Like)=>({x:v.x,y:v.y,z:v.z});this.axes={east:own(east),up:own(up),north:own(north)};}

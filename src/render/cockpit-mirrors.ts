@@ -331,6 +331,7 @@ function hasMirrorReflection(material: Material | null): boolean {
 
 export class CockpitMirrors {
   private readonly entries: MirrorEntry[] = [];
+  private shared?:MirrorEntry;
   private readonly mirrorMeshes = new Set<AbstractMesh>();
   private readonly inverseRoot = Matrix.Zero();
   private readonly rootNormalMatrix = Matrix.Zero();
@@ -384,6 +385,7 @@ export class CockpitMirrors {
         this.mirrorMeshes.add(surface.mesh);
       }
       const stale = () => { this.listsStale = true; };
+      if(pack.mirrors==='b')this.shared=this.entries.find(e=>e.surface.mesh.name==='rear-view-mirror')??this.entries[0];
       this.meshObservers = [scene.onNewMeshAddedObservable.add(stale), scene.onMeshRemovedObservable.add(stale)];
       this.refreshRenderLists();
       this.afterRenderObserver = scene.onAfterRenderObservable.add(() => {
@@ -450,7 +452,7 @@ export class CockpitMirrors {
     this.inverseRoot.transposeToRef(this.rootNormalMatrix);
     this.refreshRenderLists();
 
-    const shared = pack.mirrors === 'b' ? this.entries.find(e => e.surface.mesh.name === 'rear-view-mirror') ?? this.entries[0] : undefined;
+    const shared=this.shared;
     for (const entry of this.entries) {
       if (shared && entry !== shared) {
         entry.texture.clearAdmission();
