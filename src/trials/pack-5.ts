@@ -15,3 +15,4 @@ export const memory=pick('memory',{now:'Reset surroundings',a:'Chronological wal
 export const crush=pick('crush',{now:'Rigid contact',a:'Damped progressive zone',b:'Constant force plateau until bottomed'},'b');
 export const seat=pick('seat',{now:'Prior driver grip and vapour',a:'Release hands, through-glass fractures and coolant steam',b:'Also widen beacon pulse for mirror sampling'},'b');
 export const sight=pick('sight',{now:'Full road scan each look',a:'Refresh after four metres',b:'Adaptive sight cache with conservative distance expiry'},'b');
+export const hitch=pick('hitch',{now:'Lock lifted car to truck yaw',a:'Rear axle tracks the moving lift',b:'Articulation with low-speed steering damping'},'a');

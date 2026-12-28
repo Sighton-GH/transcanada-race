@@ -79,3 +79,14 @@ export function towPath(start:Pickup,progress:number,lift:boolean,length:number,
  else if(t<.72){out.x=slide(clear,0,(t-.55)/.17);out.z=rear}
  else {out.x=0;out.z=slide(rear,-target,(t-.72)/.28)}
 }
+
+// The lift pins the front axle. The rolling rear axle can only travel along
+// the wreck's centreline. Project hitch velocity across that line to get yaw.
+export function liftAngle(yaw:number,rate:number,speed:number,pivot:number,base:number,dt:number,damped:boolean){
+ const side=-pivot*rate*Math.cos(yaw)-speed*Math.sin(yaw);
+ const change=side/Math.max(1,base)-rate-(damped?yaw*1.7/(1+Math.abs(speed)):0);
+ return Math.min(.81,Math.max(-.81,yaw+change*dt));
+}
+export function loadGrade(q:{x:number;y:number;z:number;w:number}|undefined){
+ return q?Math.asin(Math.max(-1,Math.min(1,2*(q.y*q.z-q.w*q.x)))):0;
+}

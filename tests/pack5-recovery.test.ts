@@ -13,3 +13,10 @@ it.each([false,true])('moves a load clear of the cab before drawing it back',lif
  }
  expect(p.z).toBeCloseTo(-recoveryOffset(lift,4.7));
 });
+import {liftAngle,loadGrade} from '../src/ai/incident';
+it.each([false,true])('trails a right turn and straightens after it',damped=>{
+ const yaw=liftAngle(0,.32,7,5,2.8,.1,damped);
+ expect(yaw).toBeLessThan(0);
+ expect(liftAngle(yaw,0,7,5,2.8,.1,damped)).toBeGreaterThan(yaw);
+});
+it('follows truck pitch',()=>expect(loadGrade({x:-Math.sin(.04),y:0,z:0,w:Math.cos(.04)})).toBeCloseTo(.08));

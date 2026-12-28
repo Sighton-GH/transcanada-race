@@ -115,9 +115,9 @@ export function poseEquipment(gear:readonly TransformNode[],state:import('../veh
      part.rotation.y=-side*angle;
      part.position.x=side*def.widthM*(2-Math.cos(angle))/4;
      part.position.z=-def.lengthM/2-Math.sin(angle)*def.widthM/4;
-    }else if(part.name==='wheel-yoke')part.position.y=.23-def.cogHeightM+.54*t;
+    }else if(part.name==='wheel-yoke')part.position.y=.23-def.cogHeightM+.54*Math.max(0,(t-.72)/.28);
     else if(tow==='a'){
-     const tilt=Math.sin(Math.PI*t);
+     const tilt=Math.min(1,t*4,Math.max(0,(1-t)/.28));
      part.rotation.x=-.29*tilt;
      part.position.z=-1.16-1.3*tilt;
     }

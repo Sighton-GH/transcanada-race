@@ -606,17 +606,25 @@ export class PhysicsWorld {
   }
   /** A secured wreck moves and collides with the chassis. Only the supported
    * fraction of a lifted car bears on the tow vehicle's suspension. */
-  private readonly payloads=new WeakSet<RigidBody>();
-  secureLoad(id:string,v:VehicleState,lift:boolean,offset:number){
+  private readonly payloads=new WeakMap<RigidBody,Collider>();
+  secureLoad(id:string,v:VehicleState,lift:boolean,offset:number,x=0,yaw=0){
     const a=this.agents.get(id);
-    if(!a||this.payloads.has(a.body))return;
+    if(!a)return;
+    const current=this.payloads.get(a.body);
+    if(current&&!lift)return;
     const d=getVehicleDefinition(v.definitionId),truck=getVehicleDefinition(a.state.definitionId);
+    const height=(lift?.32:1.23)+d.heightM*.52-truck.cogHeightM;
+    if(current){
+      current.setTranslationWrtParent({x,y:height,z:-offset});
+      current.setRotationWrtParent({x:0,y:Math.sin(yaw/2),z:0,w:Math.cos(yaw/2)});
+      return;
+    }
     const payload=RAPIER.ColliderDesc.cuboid(d.widthM*.47,d.heightM*.38,d.lengthM*.46)
       .setTranslation(0,(lift?.32:1.23)+d.heightM*.52-truck.cogHeightM,-offset)
       .setMass(d.massKg*(lift?.42:1)).setFriction(.43).setCollisionGroups(CAR_GROUPS)
       .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS);
-    a.colliders.push(this.world.createCollider(payload,a.body));
-    a.body.recomputeMassPropertiesFromColliders();this.payloads.add(a.body);this.bodyRevision++;
+    const part=this.world.createCollider(payload,a.body);a.colliders.push(part);
+    a.body.recomputeMassPropertiesFromColliders();this.payloads.set(a.body,part);this.bodyRevision++;
   }
   pullCable(truck:string,wreck:string,slack:number){
     const a=this.agents.get(truck),b=this.agents.get(wreck);
