@@ -21,3 +21,4 @@ export const stops=pick('stops',{now:'Checkpoint restart after capture',a:'Recor
 export const field=pick('field',{now:'Independent approaches to police posts',a:'Guide the field through the reserved lane',b:'Hold the field briefly before opening the lane'},'a');
 export const radio=pick('radio',{now:'Police tones and radio noise',a:'Fleet sirens and filtered loudspeaker',b:'Quieter fleet with short dispatch bursts'},'b');
 export const retention=pick('retention',{now:'Last 96 falls in tile order',a:'Prefer the nearest streamed falls',b:'Protect visible falls and weight recent impacts'},'b');
+export const fragments=pick('fragments',{now:'Flat debris',a:'Ground-following chips and splinters',b:'Bouncing debris swept by all cars'},'b');

@@ -1,7 +1,8 @@
 import {cargoKind,loads,type Load} from '../world/scene-loads';
 import {absorb} from '../vehicles/crumple';
 import {crush} from '../trials/pack-5';
-import {rubble,sweep} from '../world/scene-rubble';
+import {fragments} from '../trials/pack-5';
+import {rubble,sweep,pushFragments} from '../world/scene-rubble';
 import {memory} from '../trials/pack-5';
 import {bounded,compact,validSurroundings,type Surroundings} from '../race/surroundings';
 import {wallHistory} from '../world/roadside-damage';
@@ -730,6 +731,7 @@ export class PhysicsWorld {
 
   /** Height of the surface the wheels run on (road, shoulder or ground) at a place in the route frame, looked for from
    * `aboveM` over the expected height to as far under it. Walls, posts and vehicles do not count. */
+  private readonly debrisFloor=(x:number,z:number,y:number)=>this.roadHeightAt(x,z,y,2);
   roadHeightAt(x: number, z: number, expectedY: number, aboveM = .7): number | undefined {
     const from = { x: x - this.origin.x, y: expectedY - this.origin.y + aboveM, z: z - this.origin.z }, ray = new RAPIER.Ray(from, { x: 0, y: -1, z: 0 });
     let reach: number | null = null;
@@ -798,7 +800,13 @@ export class PhysicsWorld {
     this.trees.updateAgentPosts(this.agents.values());
     if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
     if(rubble.length){
-      const v=this.state,drag=sweep(v.position,v.heading,v.speedMps,dt,environment.windForwardMps??0);
+      const v=this.state,drag=sweep(v.position,v.heading,v.speedMps,dt,environment.windForwardMps??0,this.debrisFloor);
+      if(fragments==='b')for(const actor of this.agents.values()){
+        const a=actor.state;
+        if(Math.abs(a.position.x-v.position.x)>125||Math.abs(a.position.z-v.position.z)>125)continue;
+        const resistance=pushFragments(a.position,a.heading,a.speedMps);
+        if(resistance)actor.body.applyImpulse(scale(actor.body.linvel(),-actor.body.mass()*resistance*dt/Math.max(1,Math.abs(a.speedMps))),true);
+      }
       if(drag)this.body.applyImpulse(scale(this.body.linvel(),-this.body.mass()*drag*dt/Math.max(1,Math.abs(v.speedMps))),true);
     }
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt, undefined, inTunnel);
