@@ -26,3 +26,13 @@ it('keeps collinear lane contacts without a centre fan',()=>{
  expect(new Set(indices).size).toBe(5);
  expect(altitude).toBeGreaterThan(.05);
 });
+import {repairFans} from '../src/world/junction-plan';
+it('removes a redundant near-edge point but preserves a raised crown',()=>{
+ const p=[0,0,0,4,0,0,4,0,4,0,0,4,2,0,.01],uv=[0,0,4,0,4,4,0,4,2,.01];
+ for(const raised of [false,true]){
+   p[13]=raised?.2:0;
+   const f=[0,1,4,1,2,4,2,3,4,3,0,4,0,1,4];
+   repairFans(f,p,uv);
+   expect(f.length).toBe(raised?12:6);
+ }
+});

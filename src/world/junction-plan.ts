@@ -58,6 +58,7 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,mode=pack4.junct
     const key=Math.min(a.id,b.id)*n+Math.max(a.id,b.id);
     if(!border.delete(key))border.set(key,[a,b]);
   };
+  const occupied=new Set<string>();
   parts.forEach((part,which)=>{
     const refs=references[which],p:number[]=[],uv=Array.from(part.uvs),ix:number[]=[],f=part.mesh.indices;
     for(const c of refs)p.push(c.x,c.y,c.z);
@@ -87,6 +88,9 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,mode=pack4.junct
     for(let k=0;k<f.length;k+=3){
       const a=f[k],b=f[k+1],c=f[k+2],A=refs[a],B=refs[b],C=refs[c];
       if(A===B||B===C||C===A||Math.abs((B.x-A.x)*(C.z-A.z)-(C.x-A.x)*(B.z-A.z))<1e-7)continue;
+      const face=[A.id,B.id,C.id].sort((a,b)=>a-b).join("/");
+      if(occupied.has(face))continue;
+      occupied.add(face);
       const ring:number[]=[];
       edge(a,b,ring);edge(b,c,ring);edge(c,a,ring);
       if(ring.length===3){ix.push(a,b,c);continue;}
@@ -100,6 +104,7 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,mode=pack4.junct
       for(let j=0;j<ring.length;j++)ix.push(centre,ring[j],ring[(j+1)%ring.length]);
     }
     improveDiagonals(ix,p);
+    repairFans(ix,p,uv);
     part.mesh={...part.mesh,positions:Float32Array.from(p),indices:Uint32Array.from(ix)};
     part.uvs=uv;
   });
@@ -193,4 +198,58 @@ export function improveDiagonals(ix:number[],p:number[]){
     }
     if(!flips)break;
   }
+}
+
+/** Remove an interior Steiner vertex only when its complete fan belongs to
+ * one chart and replacing it preserves road height and paint coordinates. */
+export function repairFans(ix:number[],p:number[],uv:number[]){
+ const seen=new Set<string>(),incident=new Map<number,number[]>(),bad=new Set<number>();
+ let size=0;
+ for(let i=0;i<ix.length;i+=3){
+   const ids=ix.slice(i,i+3),key=ids.slice().sort((a,b)=>a-b).join('/');
+   if(seen.has(key))continue;
+   seen.add(key);
+   const [a,b,c]=ids.map(v=>3*v);
+   const dx=p[b]-p[a],dz=p[b+2]-p[a+2],ex=p[c]-p[a],ez=p[c+2]-p[a+2];
+   const area=Math.abs(dx*ez-dz*ex);
+   if(area<1e-9)continue;
+   const thin=area<width*Math.max(Math.hypot(dx,dz),Math.hypot(ex,ez),Math.hypot(dx-ex,dz-ez));
+   for(const v of ids){
+     if(thin)bad.add(v);
+     const list=incident.get(v);
+     if(list)list.push(size);else incident.set(v,[size]);
+     ix[size++]=v;
+   }
+ }
+ ix.length=size;
+ const removed=new Set<number>();
+ for(const v of bad){
+   const fan=incident.get(v)!;
+   if(fan.length<3||fan.length>32||fan.some(k=>removed.has(k-k%3)))continue;
+   const next=new Map<number,number>();
+   for(const k of fan)next.set(ix[k-k%3+(k%3+1)%3],ix[k-k%3+(k%3+2)%3]);
+   if(next.size!==fan.length)continue;
+   const ring:number[]=[];
+   let a=next.keys().next().value!;
+   while(next.has(a)){ring.push(a);const b=next.get(a)!;next.delete(a);a=b;}
+   if(a!==ring[0]||next.size)continue;
+   const plan=laneTriangles(ring,p);
+   if(plan.altitude<width||plan.indices.length!==3*(ring.length-2))continue;
+   let matches=false;
+   for(let j=0;j<plan.indices.length;j+=3){
+     const [i,k,l]=plan.indices.slice(j,j+3);
+     const cross=(b:number,c:number)=>(p[b*3]-p[i*3])*(p[c*3+2]-p[i*3+2])-(p[c*3]-p[i*3])*(p[b*3+2]-p[i*3+2]);
+     const u=cross(v,l)/cross(k,l),w=cross(k,v)/cross(k,l);
+     if(Math.min(u,w,1-u-w)<-1e-7)continue;
+     const error=(data:number[],stride:number,d:number)=>Math.abs(data[v*stride+d]-(1-u-w)*data[i*stride+d]-u*data[k*stride+d]-w*data[l*stride+d]);
+     matches=error(p,3,1)<.002&&error(uv,2,0)<.001&&error(uv,2,1)<.001;
+     break;
+   }
+   if(!matches)continue;
+   for(const k of fan)removed.add(k-k%3);
+   ix.push(...plan.indices);
+ }
+ size=0;
+ for(let i=0;i<ix.length;i+=3)if(!removed.has(i))for(let j=0;j<3;j++)ix[size++]=ix[i+j];
+ ix.length=size;
 }
