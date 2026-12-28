@@ -32,3 +32,7 @@ Homes a/b max 96 upgrades x 90 triangles x 256 bytes <2.3 MB/tile. Distant boxes
 
 08 Partial homes a/b. Pilot supplies land use. Check driveway registration, regional variants and Vancouver bytes. Distant boxes batched, no GPU instancing yet.  
 NOTES.md,src/app/world-streaming-pilot.ts,src/trials/pack-7.ts,src/world/building-shapes.ts,src/world/frontage.ts,src/world/roadside-buildings.ts,src/world/street-detail.ts,tests/pack7-homes.test.ts
+Junction a/b no extra pavement triangles. Paint up to 256 extra ribbons ~.06 MB.
+
+09 Partial mouth a/b. Short-edge weld, deck-aware drape and chevrons. Check slivers and outline continuity. Rumble strips pending.  
+NOTES.md,src/trials/pack-7.ts,src/world/junction.ts,src/world/mouth-weld.ts,src/world/road-link-meshes.ts,tests/pack7-mouth.test.ts

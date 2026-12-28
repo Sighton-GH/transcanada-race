@@ -1,4 +1,5 @@
 export const choices = {
+  mouth:{default:'now',now:'Pack 4 baseline',a:'Weld short edges on the clipped union',b:'Weld with draped paint and paired gore stripes'},
   homes:{default:'now',now:'Pack 4 baseline',a:'Street-facing steps and bays plus simple background',b:'Add carports and simplify from 130 m'},
   parking:{default:'now',now:'Pack 4 baseline',a:'Traffic hulls with six-sided tyres',b:'Finer traffic silhouettes and winter covers'},
   rock:{default:'now',now:'Pack 4 baseline',a:'Ten faceted lithologies with stepped crowns',b:'Dense near ledges with weathering'},

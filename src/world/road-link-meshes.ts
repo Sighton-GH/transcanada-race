@@ -754,6 +754,13 @@ function gore(link: LinkPlan, end: { goreM: number; noseM: number; taperM: numbe
     const p = linkPoint(a, a.median ? -.3 : .3, PAINT_LIFT_M), q = linkPoint(b, b.median ? b.laneRight + .3 : b.laneLeft - .3, PAINT_LIFT_M), dx = q[0] - p[0], dz = q[2] - p[2], l = flatM(dx, dz) || 1, nx = dz / l * .2, nz = -dx / l * .2;
     const at = (c: P3, s: number): P3 => [c[0] + nx * s - anchor.x, c[1] - anchor.y, c[2] + nz * s - anchor.z];
     out.push({ colour: 'white', rows: [{ left: at(p, -1), right: at(p, 1), v: 0 }, { left: at(q, -1), right: at(q, 1), v: l }] });
+    if(pack7.mouth==="b"&&out.length<256){
+      const tip=linkPoint(b,b.median?-.3:.3,PAINT_LIFT_M);
+      const centre:P3=[(p[0]+tip[0])/2,(p[1]+tip[1])/2,(p[2]+tip[2])/2];
+      const far=linkPoint(a,a.median?a.laneRight+.3:a.laneLeft-.3,PAINT_LIFT_M);
+      out.pop();
+      for(const point of [far,q])out.push({colour:"white",rows:[{left:at(point,-1),right:at(point,1),v:0},{left:at(centre,-1),right:at(centre,1),v:l/2}]});
+    }
   }
 }
 
