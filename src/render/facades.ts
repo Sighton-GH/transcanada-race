@@ -97,7 +97,8 @@ class FacadePlugin extends MaterialPluginBase {
     if((range||mesh.metadata?.flatten)&&scene.activeCamera&&pack4.buildings!=='now'){
       const centre=mesh.getBoundingInfo().boundingSphere.centerWorld,eye=scene.activeCamera.globalPosition;
       const d=Math.hypot(centre.x-eye.x,centre.y-eye.y,centre.z-eye.z);
-      fade=range?Math.max(0,Math.min(1,(d/range-.76)/.24)):-Math.max(0,Math.min(1,(d-100)/55));
+      const t=Math.max(0,Math.min(1,range?(d/range-.76)/.24:(d-100)/55));
+      fade=(range?1:-1)*t*t*(3-2*t);
     }
     uniforms.updateFloat4('facadeState', this.state.glow, this.state.rooms, this.state.snow, fade);
     uniforms.setTexture('facadeCladding', this.cladding); uniforms.setTexture('facadeOpenings', this.openings);
@@ -162,9 +163,10 @@ export const FACADE_DETAIL_RANGES_M: readonly number[] = [0, 420, 700, 1000, 140
 /** Uploads one cell's buffers as they are. */
 export function facadeMesh(scene: Scene, name: string, part: FacadeMesh): Mesh {
   const mesh = new Mesh(name, scene), engine = scene.getEngine();
-  mesh.setVerticesBuffer(new VertexBuffer(engine, part.positions, VertexBuffer.PositionKind, { updatable: false, size: 3 }));
+  const positions=new VertexBuffer(engine,part.positions,VertexBuffer.PositionKind,{updatable:false,size:3});
+  mesh.setVerticesBuffer(positions);
   if(part.plane)mesh.metadata={flatten:true};
-  if(pack4.buildings!=='now')mesh.setVerticesBuffer(new VertexBuffer(engine,part.plane??part.positions,'facadePlane',{updatable:false,size:3}));
+  if(pack4.buildings!=='now')mesh.setVerticesBuffer(new VertexBuffer(engine,part.plane??positions.getWrapperBuffer(),'facadePlane',{updatable:false,size:3,takeBufferOwnership:false}));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.normals, VertexBuffer.NormalKind, { updatable: false, size: 4, type: VertexBuffer.BYTE, normalized: true }));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.coords, 'facadeCoords', { updatable: false, size: 4 }));
   mesh.setVerticesBuffer(new VertexBuffer(engine, part.codes, 'facadeCodes', { updatable: false, size: 4, type: VertexBuffer.UNSIGNED_BYTE, normalized: true }));

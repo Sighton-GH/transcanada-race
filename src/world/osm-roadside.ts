@@ -91,7 +91,7 @@ export function validateOsmRoadside(data: OsmRoadsideData, routeId: string): voi
   for (const [id, at, height, ring, hint] of data.buildings) {
     if (typeof id !== 'string' || !(at >= chainage) || !(height > 0 && height <= MAX_BUILDING_HEIGHT_M)) throw new Error(`Roadside building ${id} is malformed`);
     if (!Array.isArray(ring) || ring.length < 6 || ring.length % 2 || !ring.every(Number.isFinite)) throw new Error(`Roadside building ${id} has a malformed footprint`);
-    if (hint !== undefined && (typeof hint !== 'string' || !/^[a-z]*\/[a-z]*\/m?(?:\/[a-z]*\/[a-z]*)?$/.test(hint))) throw new Error(`Roadside building ${id} has malformed hints`);
+    if (hint !== undefined && (typeof hint !== 'string' || !/^[a-z]*\/[a-z]*\/m?(?:\/[a-z]*(?:;[a-z]+){0,3}\/[a-z]*)?$/.test(hint))) throw new Error(`Roadside building ${id} has malformed hints`);
     chainage = at;
   }
 }

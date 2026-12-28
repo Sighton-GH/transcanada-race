@@ -359,12 +359,17 @@ export function roadsideBuildings(config, elements, projector, extras = [], land
     const record = buildingRecord(cfg, projector, `${el.type[0]}${el.id}`, ring.slice(0, -1), area => heightOf(el.tags, area, cfg), el.tags.building);
     if (!record) continue;
     const same = covering(record.centre), use = buildingUse(el.tags);
-    const fabric=String(el.tags['building:material']??el.tags.material??'').toLowerCase().split(';')[0].replace(/[^a-z]/g,'');
+    const fabric=String(el.tags['building:material']??el.tags.material??'').toLowerCase().split(/[;,|/]/).map(v=>v.replace(/[^a-z]/g,'')).filter(Boolean).slice(0,4).join(';');
     const service=['school','college','university'].includes(el.tags.amenity??el.tags.building)?'school':
       el.tags.amenity==='fuel'||el.tags.railway==='station'||el.tags.building==='train_station'?'station':'';
     if (!same) osm.push({ ...record, use,fabric,service });
     // Outbuildings stand apart from the house on the ground but can be one footprint from the air: the larger building names it.
-    else if (use && !(same.useAreaM2 > footprint(record.pts).areaM2)) { same.use = use; same.fabric=fabric;same.service=service; same.useAreaM2 = footprint(record.pts).areaM2; }
+    else {
+      const area=footprint(record.pts).areaM2;
+      if(use&&area>=(same.useAreaM2??0)){same.use=use;same.useAreaM2=area;}
+      if(fabric&&area>=(same.fabricArea??0)){same.fabric=fabric;same.fabricArea=area;}
+      if(service&&area>=(same.serviceArea??0)){same.service=service;same.serviceArea=area;}
+    }
   }
   const strip = r => ({fabric:r.fabric,service:r.service, use: r.use ?? '', land: landAt(r.centre.lon, r.centre.lat) ?? '', id: r.id, chainage: r.chainage, lateral: r.lateral, heightM: r.heightM, heightSource: r.heightSource, kind: r.kind, ring: r.ring });
   const accepted=new Footprints(.001);

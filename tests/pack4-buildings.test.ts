@@ -27,3 +27,12 @@ it('reads compound wall tags before applying use defaults',()=>{
  expect(wallMaterial('office','Brick veneer;glass')).toBe('brick');
  expect(wallMaterial('barn','corrugated-metal')).toBe('metal');
 });
+import {OsmRoadside} from '../src/world/osm-roadside';
+it('retains the station and each wall material in a package round trip',()=>{
+ const osm=new OsmRoadside({schema:'tcr-osm-roadside/1',routeId:'local',attribution:'',licence:'',sources:[],osmBase:null,
+   buildings:[['w',2,4,[1,1,2,1,1,2],'retail//m/unknown;sheetmetal/station']],
+   water:{rowStepM:1,lateralStepM:1,rows:[]}});
+ const [b]=osm.buildingsIn(0,5);
+ expect(b.service).toBe('station');
+ expect(wallMaterial('retail',b.fabric)).toBe('metal');
+});
