@@ -16,8 +16,12 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
     }
     return bits;
   });
+  // An edge that needs no point now needs none later, so a triangle with three of them is done.
+  let ids=new Map<number,number>(),done=new Uint8Array(f.length/3);
+  const wide=start+limit+3*f.length;
   for(let k=0;k<passes;k++){
-    const ids=new Map<number,number>(),n=p.length/3,next:number[]=[];
+    const n=p.length/3,next:number[]=[],finished:number[]=[];
+    if(countFaces)ids=new Map();
     const costs=new Map<number,number>();
     if(countFaces)for(let i=0;i<f.length;i+=3)for(let j=0;j<3;j++){
       const a=f[i+j],b=f[i+(j+1)%3],key=Math.min(a,b)*n+Math.max(a,b);
@@ -25,7 +29,7 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
     }
     function edge(a:number,b:number){
       if(b<a)[a,b]=[b,a];
-      const key=a*n+b,known=ids.get(key);
+      const key=a*wide+b,known=ids.get(key);
       if(known!==undefined)return known;
       if(p.length/3-start>=limit)return -1;
       const u=3*a,v=3*b,ax=p[u]+anchor.x,az=p[u+2]+anchor.z,bx=p[v]+anchor.x,bz=p[v+2]+anchor.z;
@@ -42,8 +46,10 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
     const starts=keys.length?new Uint32Array(f.length/3+1):null;
     for(let j=0;j<f.length;j+=3){
       if(starts)starts[j/3]=next.length/3;
-      let a=f[j],b=f[j+1],c=f[j+2],d=edge(a,b),e=edge(b,c),g=edge(c,a);
-      if(d<0&&e<0&&g<0){next.push(a,b,c);continue;}
+      let a=f[j],b=f[j+1],c=f[j+2];
+      if(done[j/3]){finished.push(next.length/3);next.push(a,b,c);continue;}
+      let d=edge(a,b),e=edge(b,c),g=edge(c,a);
+      if(d<0&&e<0&&g<0){if(!countFaces)finished.push(next.length/3);next.push(a,b,c);continue;}
       if(d>=0&&e>=0&&g>=0){next.push(a,d,g,d,b,e,g,e,c,d,e,g);continue;}
       while(d<0||g>=0)[a,b,c,d,e,g]=[b,c,a,e,g,d];
       next.push(a,d,c);
@@ -58,7 +64,8 @@ export function refine(tile:Bed,passes:number,split:(x:number,z:number,length:nu
         return bits;
       });
     }
-    f=next;
+    f=next;done=new Uint8Array(f.length/3);
+    for(const t of finished)done[t]=1;
   }
   if(p.length/3===start)return false;
   mesh.positions=Float32Array.from(p);mesh.indices=Uint32Array.from(f);

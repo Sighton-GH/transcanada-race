@@ -4,7 +4,6 @@ import {sourceSheet} from '../world/water-sheet';
 import {closeGround} from '../world/close-ground';
 import {pack4} from '../trials/pack-4';
 import {outline,bankGrid} from '../world/water-outline';
-import {groundCoverGroups} from '../world/ground-cover';
 import {wash,gullyDepth} from "../world/habitat";
 import {channelDatum} from '../world/channel';
 import {cutPavement} from '../world/pavement-cut';
@@ -44,8 +43,8 @@ export function inlandWater(route:WorldRoute, tile:{mesh:SurfaceMesh;anchor:Vec3
     finishGround=closeGround(tile,route,use,from,to,near,(x,z)=>!!clear(x,z,0,.5)&&!nearBuilding(buildings,x,z,2));
   }
   const map=pack4.water==='now'?undefined:outline(use);
-  if(map&&bankGrid(tile,map,(x,z)=>near(x,z).beyond,pack4.water))
-    mesh.groundCover=groundCoverGroups(sceneryFor(route.id),route,mesh.positions,mesh.indices,anchor,[from,to]);
+  // The parts of a split triangle keep its ground.
+  if(map)bankGrid(tile,map,(x,z)=>near(x,z).beyond,pack4.water);
   const {positions:p,indices}=mesh,wet=new Map<number,Wet>();
   const water=(x:number,z:number)=>map?map.hit(x,z):use.at(x,z)===LAND.water;
   const protect=trials.rivers!=="now",mapped=new Uint8Array(p.length/3);

@@ -27,7 +27,12 @@ export class LandUseMap {
 }
 export class LandUse {
   constructor(private readonly squares: ReadonlyMap<string, LandUseSquare>, /** The land cells that reach into it. */ readonly cells: readonly OpenCell[] = []) {}
-  private square(x: number, z: number): LandUseSquare | undefined { return this.squares.get(`${Math.floor(x / SQUARE_M)},${Math.floor(z / SQUARE_M)}`); }
+  private i = NaN; private j = NaN; private last: LandUseSquare | undefined;
+  /** Questions come in rows, nearly always in the square of the one before. */
+  private square(x: number, z: number): LandUseSquare | undefined {
+    const i = Math.floor(x / SQUARE_M), j = Math.floor(z / SQUARE_M); if (i === this.i && j === this.j) return this.last;
+    this.i = i; this.j = j; return this.last = this.squares.get(`${i},${j}`);
+  }
   /** The land class at a point of the section's plan (LAND.none where nothing is mapped). */
   at(x: number, z: number): number {
     const square = this.square(x, z); if (!square) return LAND.none;
