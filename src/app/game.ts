@@ -1,3 +1,4 @@
+import {loads} from '../world/scene-loads';
 import {obey} from '../ai/pull-over';
 import {disposition} from '../ai/police-tactics';
 import {roadAudio} from '../audio/surroundings';
@@ -661,8 +662,8 @@ export class TransCanadaGame {
   const rivals=this.campaign.rivals.filter(rival=>this.physicalAgents.states.has(rival.id)&&Math.abs(rival.progressM-this.campaign.progressM)<600&&rival.status!=='queued').map(rival=>pose(rival.id,rival.vehicle));
   const actors=this.worldActors.replayVehicles().map(recorded=>{const state=this.physicalAgents.states.get(recorded.id);return state?{...briefRecord(recorded,state),...(recorded.actorKind==='police'?{sound:vehicleSound(state)}:{})}:recorded;});
   const t=this.campaign.elapsedS;
-  const surroundings=t-this.damageTime>=2||t<this.damageTime?this.physics.surroundings(this.damageTime=t):undefined;
-  this.recorder.record({surroundings,timeS:this.campaign.elapsedS,worldUtcMs:this.campaign.worldUtcMs,progressM:this.campaign.progressM,pursuitHeat:this.campaign.pursuit.heat,weather:this.campaign.seasonNow?drawnWeather(this.campaign):this.campaign.weather,season:drawnSeason(this.campaign),...(isChristmas(this.campaign)?{scenery:'christmas' as const}:{}),...(this.campaign.timeOfDay?{skyUtcMs:skyUtcMs(this.campaign)}:{}),...(this.campaign.roadScenes?{roadScenes:this.campaign.roadScenes}:{}),...(this.campaign.worldActors?.strip?{strip:(({x,y,z,heading})=>({x,y,z,heading}))(this.campaign.worldActors.strip)}:{}),events:this.campaign.director.active?[this.campaign.director.active.id]:[],vehicles:[pose('player',this.vehicle),...rivals,...actors],aircraft:this.worldActors.replayAircraft()});
+  const surroundings=t-this.damageTime>=2||t<this.damageTime?this.physics.surroundings(this.damageTime=t,true):undefined;
+  this.recorder.record({cargo:loads.size?[...loads]:undefined,surroundings,timeS:this.campaign.elapsedS,worldUtcMs:this.campaign.worldUtcMs,progressM:this.campaign.progressM,pursuitHeat:this.campaign.pursuit.heat,weather:this.campaign.seasonNow?drawnWeather(this.campaign):this.campaign.weather,season:drawnSeason(this.campaign),...(isChristmas(this.campaign)?{scenery:'christmas' as const}:{}),...(this.campaign.timeOfDay?{skyUtcMs:skyUtcMs(this.campaign)}:{}),...(this.campaign.roadScenes?{roadScenes:this.campaign.roadScenes}:{}),...(this.campaign.worldActors?.strip?{strip:(({x,y,z,heading})=>({x,y,z,heading}))(this.campaign.worldActors.strip)}:{}),events:this.campaign.director.active?[this.campaign.director.active.id]:[],vehicles:[pose('player',this.vehicle),...rivals,...actors],aircraft:this.worldActors.replayAircraft()});
  }
  private verticalUp:Vec3|null=null;
  private readonly frameCallback=(now:number)=>this.tick(now)

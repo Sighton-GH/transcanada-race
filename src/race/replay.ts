@@ -42,7 +42,9 @@ export interface ReplayAircraft {
   id: string; position: Vec3; velocity: Vec3; heading: number; bankRad: number; rotorAngleRad: number; rotorSpeedRadS: number;
   phase: 'arriving' | 'tracking' | 'departing' | 'disabled'; searchlight: boolean; lineOfSight: boolean;
 }
+import {validCargo,type CargoPose} from '../world/scene-loads';
 export interface ReplayFrame {
+  cargo?:CargoPose[];
   surroundings?:import("./surroundings").Surroundings;
   timeS: number; worldUtcMs: number; progressM: number; pursuitHeat?: number;
   season?: 'spring' | 'summer' | 'autumn' | 'winter';
@@ -139,6 +141,13 @@ export class ReplayRecorder {
     for (const [id, model] of identities) this.identities.set(id, { model, frames: (this.identities.get(id)?.frames ?? 0) + 1 });
     while (this.data.frames.length > this.data.capacity || this.bytes > MAX_REPLAY_BYTES - 2048) {
       const removed = this.data.frames.shift()!; this.bytes -= this.frameBytes.shift() ?? 0;
+      const first=this.data.frames[0];
+      if(first&&removed.surroundings&&!first.surroundings){
+        // The start of a rolling recording must be independently seekable.
+        first.surroundings=removed.surroundings;
+        const size={bytes:16};shortened(removed.surroundings,'',size);
+        this.frameBytes[0]+=size.bytes;this.bytes+=size.bytes;
+      }
       for (const [id] of sceneIdentities(removed)) {
         const identity = this.identities.get(id)!;
         if (--identity.frames === 0) this.identities.delete(id);
@@ -166,6 +175,7 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (frame.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.season)) throw new Error('Invalid replay season');
   if (frame.skyUtcMs !== undefined && !within(frame.skyUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay time of day');
   if (frame.scenery !== undefined && frame.scenery !== 'christmas') throw new Error('Invalid replay scenery');
+  if(!validCargo(frame.cargo))throw new Error('Invalid replay load');
   if(frame.surroundings!==undefined&&!validSurroundings(frame.surroundings))throw new Error('Invalid replay surroundings');
   if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
   if (frame.strip !== undefined && (!recordObject(frame.strip) || !(['x', 'y', 'z', 'heading'] as const).every(key => within(frame.strip![key], -REPLAY_NUMERIC_LIMITS.positionM, REPLAY_NUMERIC_LIMITS.positionM)))) throw new Error('Invalid replay spike strip');
@@ -322,6 +332,12 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
   // A sun that moves on is drawn between frames; one that was set to another time in the pause menu jumps, as it did then.
   if (a.skyUtcMs !== undefined && b.skyUtcMs !== undefined && Math.abs(b.skyUtcMs - a.skyUtcMs) < 600000) frame.skyUtcMs = lerp(a.skyUtcMs, b.skyUtcMs, t);
   if (a.pursuitHeat !== undefined && b.pursuitHeat !== undefined) frame.pursuitHeat=lerp(a.pursuitHeat,b.pursuitHeat,t);
+  if(frame.cargo&&frame.cargo.length===b.cargo?.length)for(let i=0;i<frame.cargo.length;i++){
+    const p=frame.cargo[i],q=b.cargo[i];
+    if(p.kind!==q.kind||Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>30)continue;
+    p.x=lerp(p.x,q.x,t);p.y=lerp(p.y,q.y,t);p.z=lerp(p.z,q.z,t);
+    p.q=lerpRotation(p.q,q.q,t);
+  }
   const lookup = new Map(b.vehicles.map(v => [v.id, v]));
   for (const vehicle of frame.vehicles) {
     const target = lookup.get(vehicle.id); if (!target) continue;

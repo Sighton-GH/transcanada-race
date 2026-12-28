@@ -20,3 +20,4 @@ export const rescue=pick('rescue',{now:'Local work beside unit',a:'Walk to casua
 export const stops=pick('stops',{now:'Checkpoint restart after capture',a:'Record-based citation and release',b:'Income-scaled citation and release'},'now');
 export const field=pick('field',{now:'Independent approaches to police posts',a:'Guide the field through the reserved lane',b:'Hold the field briefly before opening the lane'},'a');
 export const radio=pick('radio',{now:'Police tones and radio noise',a:'Fleet sirens and filtered loudspeaker',b:'Quieter fleet with short dispatch bursts'},'b');
+export const retention=pick('retention',{now:'Last 96 falls in tile order',a:'Prefer the nearest streamed falls',b:'Protect visible falls and weight recent impacts'},'b');

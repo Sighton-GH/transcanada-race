@@ -229,13 +229,16 @@ export class PhysicsWorld {
   private readonly breaking = new Map<RigidBody, { way: Vec3; slowing: number }>();
   private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
   /** All that crashes knocked down or broke is whole again: a new drive, or one taken up from a save. */
-  surroundings(at:number):Surroundings|undefined{
+  surroundings(at:number,recording=false):Surroundings|undefined{
     if(memory==='now')return;
     const hits=wallHistory(),eye=this.state.position;
     const walls=bounded(memory==='a'?hits:compact(hits),eye);
     const props=savedProps(this);
     const selected=new Set(bounded(props.map(p=>p[1].at),eye));
-    return {at,walls,trees:this.trees.saveFalls(),land:this.land.saveFalls(),props:props.filter(p=>selected.has(p[1].at))};
+    const cargo:import('../world/scene-loads').CargoPose[]=[];
+    if(!recording)for(const [body,load] of this.cargo)
+      cargo.push({...load,q:{...load.q},velocity:body.linvel(),spin:body.angvel()});
+    return {at,walls,cargo,trees:this.trees.saveFalls(eye),land:this.land.saveFalls(eye),props:props.filter(p=>selected.has(p[1].at))};
   }
   restoreSurroundings(s?:Surroundings,replay=false){
     this.mendSurroundings(replay);
@@ -244,6 +247,13 @@ export class PhysicsWorld {
     for(const h of data.walls)strikeWall({x:h.x,y:h.y,z:h.z},{x:h.nx,y:0,z:h.nz},h.dv,h.material);
     this.trees.restoreFalls(data.trees);this.land.restoreFalls(data.land);
     restoreProps(this,data.props);
+    if(!replay&&data.cargo)for(const p of data.cargo){
+      const b=this.spawnCargo(p.kind,sub(p,this.origin));
+      b.setRotation(p.q,true);
+      if(p.velocity)b.setLinvel(p.velocity,true);
+      if(p.spin)b.setAngvel(p.spin,true);
+      this.cargo.set(b,p);loads.add(p);
+    }
   }
   mendSurroundings(replay=false): void { if(!replay)this.moveLoads(true); this.trees.standAgain(); this.land.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
@@ -1090,6 +1100,12 @@ export class PhysicsWorld {
 
   private readonly cargo=new Map<RigidBody,Load>();
   private readonly spilled=new WeakSet<VehicleState>();
+  private spawnCargo(kind:number,at:Vec3){
+      const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x,at.y,at.z).setCcdEnabled(true));
+      const shape=kind===0?RAPIER.ColliderDesc.cylinder(1.16,.2):kind===2?RAPIER.ColliderDesc.ball(.19):RAPIER.ColliderDesc.cuboid(.42,.33,.36);
+      this.world.createCollider(shape.setMass([170,44,15,26][kind]).setFriction(.68).setRestitution(.13),body);
+      return body;
+  }
   private spill(v:VehicleState,b:RigidBody){
     const kind=cargoKind(v.definitionId);
     if(kind<0||this.spilled.has(v))return;
@@ -1098,9 +1114,7 @@ export class PhysicsWorld {
     for(let i=0;i<4&&this.cargo.size<12;i++){
       const side=i%2?1:-1;
       const at=add(p,rotate(q,{x:side*1.7,y:1.5,z:-1-Math.floor(i/2)*2.7}));
-      const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x,at.y,at.z).setCcdEnabled(true));
-      const shape=kind===0?RAPIER.ColliderDesc.cylinder(1.16,.2):kind===2?RAPIER.ColliderDesc.ball(.19):RAPIER.ColliderDesc.cuboid(.42,.33,.36);
-      this.world.createCollider(shape.setMass([170,44,15,26][kind]).setFriction(.68).setRestitution(.13),body);
+      const body=this.spawnCargo(kind,at);
       const rot=kind===0?{x:.70710678,y:0,z:0,w:.70710678}:q;
       body.setRotation(rot,true);body.setLinvel(add(scale(speed,.62),rotate(q,{x:side*3,y:2,z:-1})),true);
       body.setAngvel({x:i+1,y:side,z:side*2},true);

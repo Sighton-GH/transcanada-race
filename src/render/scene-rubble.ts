@@ -50,9 +50,9 @@ export function cargoLayer(scene:Scene){
    m.material=mat;m.rotationQuaternion=Quaternion.Identity();m.setEnabled(false);return m;
   });
  });
- return (o:Vec3)=>{
+ return (o:Vec3,recorded?:readonly import('../world/scene-loads').Load[])=>{
   used.fill(0);
-  for(const p of loads){
+  for(const p of recorded??loads){
    const m=slots[p.kind][used[p.kind]++];if(!m)continue;
    m.setEnabled(true);m.position.set(p.x-o.x,p.y-o.y,p.z-o.z);m.rotationQuaternion!.set(p.q.x,p.q.y,p.q.z,p.q.w);
   }

@@ -1,3 +1,4 @@
+import {keepFalls} from '../race/surroundings';
 import {frameSupports,postBends} from '../world/roadside-damage';
 import { fallOn, fell, layDown, meetsTrunk, type InTheWay, type restingAngle } from './tree-landing';
 import { changedTrees, falls, type Fall, type BreakableTree } from '../world/tree-fall';
@@ -199,14 +200,14 @@ export class TreeColliderField {
     this.active.get(t)?.setEnabled(true);
   }
   /** Everything that was knocked down stands again, also on tiles that are away: a new drive, or one taken up from a save. */
-  saveFalls(){
+  saveFalls(eye:{x:number;z:number}){
     const out:import('../race/surroundings').Fallen[]=[];
     for(const [id,list] of this.savedFalls)if(!this.tiles.has(id))for(const [i,f] of list)out.push([id,i,f]);
     for(const [id,list] of this.tiles) {
       if(!this.down.size)break;
       for(const [t,f] of this.down){const i=list.indexOf(t);if(i>=0)out.push([id,i,f]);}
     }
-    return out.slice(-96);
+    return keepFalls(out,eye);
   }
   restoreFalls(records:import('../race/surroundings').Fallen[]){
     for(const [id,i,f] of records){
@@ -255,10 +256,10 @@ export class TreeColliderField {
               this.broken.add(support);
               this.active.get(support)?.setEnabled(false);
             }
-            this.down.set(tree,hit.fall);
+            hit.fall.atX=tree.x;hit.fall.atZ=tree.z;this.down.set(tree,hit.fall);
           }else{
             this.active.get(tree)!.setEnabled(false);
-            this.down.set(tree,hit.fall);falls.set(tree.source??tree,hit.fall);
+            hit.fall.atX=tree.x;hit.fall.atZ=tree.z;this.down.set(tree,hit.fall);falls.set(tree.source??tree,hit.fall);
           }
           // A bumper can meet two adjacent posts on the same tick. Leave
           // neither as a second, rigid impact for the contact solver.
