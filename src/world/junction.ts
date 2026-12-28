@@ -1,11 +1,9 @@
-import {pack7} from '../trials/pack-7';
-import {weldMouth} from './mouth-weld';
 import {SurfaceSampler} from './surface-sampler';
 import type {TileSurface} from './interchanges';
 import {cutPavement} from './pavement-cut';
 import type {IndexedSurface} from './surface-sampler';
 
-export function junction(source:TileSurface,hosts:IndexedSurface[]){const mesh=cutPavement(source,hosts,.32,undefined,true);return pack7.mouth==="now"?mesh:weldMouth(mesh);}
+export function junction(source:TileSurface,hosts:IndexedSurface[]){return cutPavement(source,hosts,.32,undefined,true);}
 
 import type {InterchangePaint,Vec} from './interchanges';
 /** Clip painted ribbons to the same upper surface as their pavement.
@@ -48,9 +46,7 @@ export function junctionPaint(lines:InterchangePaint[],pavement:IndexedSurface){
     }
     flush();
   }
-  if((pack7.mouth==="b"||pack7.mouth==="c")){
-    const drape=(p:Vec):Vec=>[p[0],(sheet.sampleHeight(p[0],p[2],p[1]-.46,p[1]+.35)??p[1]-.016)+.016,p[2]];
-    return out.map(line=>({...line,rows:line.rows.map(r=>({...r,left:drape(r.left),right:drape(r.right)}))}));
-  }
-  return out;
+  // The pavement comes to another road's height at a joint (stitchPlan), and the paint lies on it as it is drawn.
+  const drape=(p:Vec):Vec=>[p[0],(sheet.sampleHeight(p[0],p[2],p[1]-.46,p[1]+.35)??p[1]-.016)+.016,p[2]];
+  return out.map(line=>({...line,rows:line.rows.map(r=>({...r,left:drape(r.left),right:drape(r.right)}))}));
 }

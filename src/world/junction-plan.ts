@@ -5,6 +5,33 @@ type Lease={mesh:{positions:Float32Array;indices:Uint32Array};uvs:readonly numbe
 type Corner={x:number;y:number;z:number;id:number};
 const bucket=(x:number,z:number)=>x*1048576+z;
 const width=.05;
+/** A step at a joint lower than this is left to the snap alone; a higher one is spread over the pavement behind it. */
+const EVEN_M=.02,SPREAD_M=9;
+/** Where a road meets another at a step, its own pavement comes up or down to it over some metres instead of at once. */
+function spread(lifted:ReadonlyMap<Corner,number>,refs:Corner[],faces:ArrayLike<number>,pinned:ReadonlySet<Corner>){
+  const beside=new Map<Corner,Set<Corner>>();
+  for(let i=0;i<faces.length;i+=3)for(let j=0;j<3;j++){
+    const a=refs[faces[i+j]],b=refs[faces[i+(j+1)%3]];
+    if(a===b)continue;
+    for(const [from,to] of [[a,b],[b,a]] as const){const set=beside.get(from);if(set)set.add(to);else beside.set(from,new Set([to]));}
+  }
+  // The nearest joint counts, as far as one gets over the pavement itself.
+  const reach=new Map<Corner,{far:number;by:number}>();
+  let front=[...lifted].map(([c,by])=>{reach.set(c,{far:0,by});return c;});
+  while(front.length){
+    const next=new Set<Corner>();
+    for(const c of front){
+      const {far,by}=reach.get(c)!;
+      for(const q of beside.get(c)??[]){
+        const d=far+Math.hypot(q.x-c.x,q.z-c.z);
+        if(d>=SPREAD_M||pinned.has(q)||d>=(reach.get(q)?.far??Infinity))continue;
+        reach.set(q,{far:d,by});next.add(q);
+      }
+    }
+    front=[...next];
+  }
+  for(const [c,{far,by}] of reach)if(!lifted.has(c)){const t=1-far/SPREAD_M;c.y+=by*t*t*(3-2*t);}
+}
 /** Collect one plan for all materials. Split a host edge wherever a side
  * lane ends on it, retaining separate UVs at each material boundary. */
 export function stitchPlan(parts:Lease[],structure?:TileSurface){
@@ -37,15 +64,17 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface){
   const pinned=new Set(references.slice(0,-1).flat()),side=references.at(-1)!,faces=parts.at(-1)!.mesh.indices;
   // Snap the side to exposed host edges, never to arbitrary internal diagonals.
   const exposed=new Map<number,[Corner,Corner]>(),stride=corners.length;
-  for(let m=0;m<parts.length-1;m++){
+  // Side roads end on one another as well: the last part counts its own edges too.
+  for(let m=0;m<parts.length;m++){
     const f=parts[m].mesh.indices,refs=references[m];
     for(let k=0;k<f.length;k+=3)for(let j=0;j<3;j++){
       const a=refs[f[k+j]],b=refs[f[k+(j+1)%3]];
+      if(a===b)continue;
       const key=Math.min(a.id,b.id)*stride+Math.max(a.id,b.id);
       if(!exposed.delete(key))exposed.set(key,[a,b]);
     }
   }
-  const targets=new Map<Corner,{x:number;y:number;z:number;distance:number}>();
+  const targets=new Map<Corner,{a:Corner;b:Corner;t:number;distance:number}>();
   for(const [a,b] of exposed.values()){
     const dx=b.x-a.x,dz=b.z-a.z,length=dx*dx+dz*dz;
     if(length<4*width*width)continue;
@@ -54,15 +83,24 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface){
         const candidates=grid.get(bucket(i,j));
         if(!candidates)continue;
         for(const c of candidates){
-          if(pinned.has(c))continue;
+          if(pinned.has(c)||c===a||c===b)continue;
           const t=((c.x-a.x)*dx+(c.z-a.z)*dz)/length;
           if(Math.min(t,1-t)*Math.sqrt(length)<width)continue;
-          const x=a.x+t*dx,z=a.z+t*dz,y=a.y+t*(b.y-a.y),distance=Math.hypot(x-c.x,z-c.z);
-          if(distance<(targets.get(c)?.distance??width)&&Math.abs(y-c.y)<.33)targets.set(c,{x,y,z,distance});
+          const y=a.y+t*(b.y-a.y),distance=Math.hypot(a.x+t*dx-c.x,a.z+t*dz-c.z);
+          if(distance<(targets.get(c)?.distance??width)&&Math.abs(y-c.y)<.33)targets.set(c,{a,b,t,distance});
         }
       }
   }
-  for(const [c,target] of targets){c.x=target.x;c.y=target.y;c.z=target.z;pinned.add(c);}
+  // An edge that itself still has to move waits its turn.
+  const lifted=new Map<Corner,number>();
+  for(let pass=0;pass<6&&targets.size;pass++)for(const [c,{a,b,t}] of targets){
+    if(pass<5&&(targets.has(a)||targets.has(b)))continue;
+    const y=a.y+t*(b.y-a.y);
+    if(Math.abs(y-c.y)>EVEN_M)lifted.set(c,y-c.y);
+    c.x=a.x+t*(b.x-a.x);c.y=y;c.z=a.z+t*(b.z-a.z);
+    pinned.add(c);targets.delete(c);
+  }
+  if(lifted.size)spread(lifted,side,faces,pinned);
   for(let i=0;i<faces.length;i+=3){
     for(let j=0;j<3;j++){
       const a=side[faces[i+j]],b=side[faces[i+(j+1)%3]],c=side[faces[i+(j+2)%3]];

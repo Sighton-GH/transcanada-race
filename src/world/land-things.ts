@@ -477,7 +477,7 @@ function culverts(input:ThingsInput,out:ThingBuilder,ground:(x:number,z:number)=
   const done=new Set<string>();
   let extra=8;
   const sideRoad=(x:number,z:number)=>{
-    if(pack7.support!=='c'||!input.route||!input.interval||input.beyondVerge(x,z)<8)return false;
+    if(!input.route||!input.interval||input.beyondVerge(x,z)<8)return false;
     const [lo,hi]=input.interval,station=input.route.project(x,z,(lo+hi)/2,(hi-lo)/2+250).chainage;
     return linkPavementAt(input.route,x,z,station,2).some(h=>!h.row.bridge&&h.plan.spec.kind!=='rail'&&h.plan.spec.kind!=='path');
   };

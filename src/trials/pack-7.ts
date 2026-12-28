@@ -2,13 +2,11 @@ export const choices = {
   carry:{default:'now',now:'Pack 4 baseline',a:'Check full irrigation circles and catch fence tie-ins',b:'Also constrain triangular parking slope in all directions'},
   parcels:{default:'now',now:'Pack 4 baseline',a:'Quantized render parcels with octahedral normals',b:'128 m terrain blocks with independent visual detail',c:'Packed terrain blocks',d:'Cancellable per-part transfer and shared immutable topology'},
   civic:{default:'now',now:'Pack 4 baseline',a:'Mapped benches, play equipment and crossings',b:'Add industrial and recreation site equipment',c:'Fit distinctive features to mapped grounds and suppress inferred crossings'},
-  mouth:{default:'now',now:'Pack 4 baseline',a:'Weld short edges on the clipped union',b:'Weld with draped paint and paired gore stripes',c:'Curved ramp stations with constrained cuts and rumble tabs'},
   homes:{default:'now',now:'Pack 4 baseline',a:'Street-facing steps and bays plus simple background',b:'Add carports and simplify from 130 m',c:'Regional street fronts and thin-instance background shells'},
   parking:{default:'now',now:'Pack 4 baseline',a:'Traffic hulls with six-sided tyres',b:'Finer traffic silhouettes and winter covers',c:'Group by model with movable ranges and rest-stop rigs'},
   rock:{default:'now',now:'Pack 4 baseline',a:'Ten faceted lithologies with stepped crowns',b:'Dense near ledges with weathering',c:'Stack stones on measured crown triangles'},
   canyon:{default:'now',now:'Pack 4 baseline',a:'Projected error with horizon rejection',b:'Layered bench and talus relief',c:'Reserve more terrain budget for cliff outcrops',d:'Horizon-ranked gully refinement and talus stacks'},
   bank:{default:'now',now:'Pack 4 baseline',a:'Refine the ground strip at the mapped bank',b:'Cut interpolated outline in fragment shader',c:'Strip within 100 m and shader beyond'},
-  support:{default:'now',now:'Pack 4 baseline',a:'Retain confined fills and bridge deep hollows',b:'Earlier deck transition and flatter grass banks',c:'Mapped brook pipes and high bank barriers'},
 } as const;
 export function select(query:string){
   const args=new URLSearchParams(query).get('try')?.split(',')??[];
