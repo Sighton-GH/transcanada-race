@@ -738,7 +738,7 @@ export class PhysicalAgentCoordinator {
       { id: 'player', progressM: playerProjection.chainage, laneOffsetM: playerProjection.lateral,
         direction: Math.cos(angle(this.physics.state.heading - playerProjection.sample.heading)) >= 0 ? 1 : -1,
         speedMps: Math.max(0, this.physics.state.speedMps), lengthM: playerDef.lengthM, widthM: playerDef.widthM },
-      ...bindings.filter(b => b.active).map(b => { const d = footprint(this.route, b.vehicle, b.progressM); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM, b.direction).lateral; return {
+      ...bindings.filter(b => b.active && !b.vehicle.carriedBy).map(b => { const d = footprint(this.route, b.vehicle, b.progressM); const lateralM = this.coasters.get(b.id)?.offsetM ?? this.projection(b.vehicle, b.progressM, b.direction).lateral; return {
         id: b.id, progressM: b.progressM, laneOffsetM: lateralM, direction: b.direction, speedMps: Math.max(0, b.vehicle.speedMps), lengthM: d.lengthM, widthM: d.widthM,
         ...(b.rival ? { movingToM: this.movingToM(b.id) } : {}),
       }; }),

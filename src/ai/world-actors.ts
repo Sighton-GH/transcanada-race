@@ -1,3 +1,5 @@
+import {tow as recoveryMode} from '../trials/pack-5';
+import {recoveryOffset} from './incident';
 import {pullsOver,PULL_OVER,sceneOver,validWork,recoveryStep,SALVAGE_SECONDS,validRecovery,clearance,approachStation,arrivalDelay,responders,responseSpeed,type Crew,type Incident} from './incident';
 import { crossStrip, dragStrip, STRIP, stripPlace, type Strip } from './roadblock';
 import { aheadMps, assignParts, BACK_UP, behindMps, BLOCKADE, blockadeModel, blockingUnits, crosswiseRad, dispatchPace, isHeavy, openLane, responseLevel, TACTICS, type ResponseLevel } from './police-tactics';
@@ -480,9 +482,36 @@ export class WorldActorManager {
         const {time,slot}=actor.crew,age=state.elapsedS-time;
         this.limitToShoulder(actor,context);
         const job=state.ground.find(t=>t.id===actor.crew?.job);
+        actor.vehicle.rearOpen=job?.incident&&!job.incident.clear&&Math.abs(actor.vehicle.speedMps)<.35?
+          Math.min(1,(actor.vehicle.rearOpen??0)+VEHICLE_FIXED_DT):Math.max(0,(actor.vehicle.rearOpen??0)-VEHICLE_FIXED_DT);
         if(actor.vehicle.destroyed){
+          if(job?.vehicle.carriedBy===actor.id){
+            delete job.vehicle.carriedBy;
+            this.coordinator.physics.wakeAgent(job.id);
+          }
           if(job?.incident)job.incident.sent&=~(1<<slot);
           this.retire(state,actor);continue;
+        }
+        if(job?.incident && job.vehicle.carriedBy===actor.id){
+          const v=actor.vehicle,w=job.vehicle,truck=getVehicleDefinition(v.definitionId),load=getVehicleDefinition(w.definitionId);
+          const lift=recoveryMode==='b',t=v.loading=Math.min(1,(v.loading??0)+VEHICLE_FIXED_DT/9);
+          actor.targetSpeedMps=t<1?0:12;
+          actor.emergencyLights=true;
+          this.coordinator.physics.coastAgent(job.id);
+          const z=recoveryOffset(lift,load.lengthM),blend=Math.min(1,VEHICLE_FIXED_DT/(9*(1-t)+VEHICLE_FIXED_DT));
+          w.position.x+=(v.position.x-z*Math.sin(v.heading)-w.position.x)*blend;
+          w.position.z+=(v.position.z-z*Math.cos(v.heading)-w.position.z)*blend;
+          w.position.y+=(v.position.y-truck.cogHeightM+load.cogHeightM+(lift?.32:1.23)-w.position.y)*blend;
+          w.heading+=Math.atan2(Math.sin(v.heading-w.heading),Math.cos(v.heading-w.heading))*blend;
+          const pitch=lift?-.32*t/load.wheelbaseM:-.14*Math.sin(t*Math.PI),half=w.heading/2;
+          const q=w.rotation??={x:0,y:0,z:0,w:1};
+          q.x=Math.cos(half)*Math.sin(pitch);q.y=Math.sin(half)*Math.cos(pitch);
+          q.z=-Math.sin(half)*Math.sin(pitch);q.w=Math.cos(half)*Math.cos(pitch);
+          w.speedMps=v.speedMps;
+          if(t===1&&separation>this.options.visibleRadiusM+15){
+            this.retire(state,job);retireTrafficAgent(campaign.traffic,job.id);this.retire(state,actor);
+          }
+          continue;
         }
         if(!job?.incident||job.incident.clear){
           // The work is done: back into its lane when nobody is coming, past what still stands on the shoulder.
@@ -505,6 +534,9 @@ export class WorldActorManager {
           if(span<slack+11&&Math.abs(v.position.y-w.position.y)<3&&Math.abs(v.speedMps)<3)actor.crew.hooked=true;
           if(job.incident.anchor)actor.crew.hooked=false;
           if(actor.crew.hooked&&span<slack+16){
+            if(recoveryMode!=='now'&&getVehicleDefinition(w.definitionId).lengthM<=5.8&&Math.abs(w.speedMps)<1){
+              w.carriedBy=actor.id;actor.targetSpeedMps=0;continue;
+            }
             actor.targetSpeedMps=4;
             actor.emergencyLights=true;
             if(actor.laneLimitsM)actor.laneOffsetM=actor.laneLimitsM[actor.direction===1?1:0];
@@ -523,6 +555,10 @@ export class WorldActorManager {
         continue;
       }
       if(actor.kind==='civilian'&&actor.incident){
+        if(actor.vehicle.carriedBy){
+          if(state.ground.some(a=>a.id===actor.vehicle.carriedBy))continue;
+          delete actor.vehicle.carriedBy;this.coordinator.physics.wakeAgent(actor.id);
+        }
         const incident=actor.incident,age=state.elapsedS-incident.time;
         const road=trafficRoad(this.route,actor.progressM,actor.direction),v=actor.vehicle,def=getVehicleDefinition(v.definitionId);
         const c=Math.cos(road.heading),sn=Math.sin(road.heading);

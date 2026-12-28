@@ -58,3 +58,7 @@ export function validRecovery(r:unknown){
  const v=r as Recovery;
  return Number.isFinite(v.best)&&[v.stalled,v.effort,v.work].every(n=>Number.isFinite(n)&&n>=0);
 }
+
+export function recoveryOffset(lift:boolean,length:number){
+ return lift?4.95+length/2:1.24;
+}
