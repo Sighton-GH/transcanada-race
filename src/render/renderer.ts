@@ -356,8 +356,12 @@ export class GameRenderer {
    if(this.api==='WebGPU')wideCard=forest?.rehearseCard?.(true);
    this.drawFrame();startupMark?.('warmup:first-draw');
    if(startupMark&&this.engine instanceof Engine)stopObserving=observeWebGLReadiness(this.scene,this.engine);
-   try{await this.scene.whenReadyAsync(true);}finally{stopObserving();}
-   assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
+   // Start asset preparation while the driver finishes the first view. Keep
+   // the same readiness gates, including the final frame and GPU fence.
+   const early=pack.prepare==='a'?this.prewarmActors():undefined;
+   const ready=this.scene.whenReadyAsync(true).then(()=>{assertLive();startupMark?.('warmup:scene-ready')});
+   try{if(early)await Promise.all([ready,early]);else await ready;}finally{stopObserving();}
+   assertLive();if(!early)await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
    if(this.mode!=='menu'&&this.player.mirrorSurfaces?.length){
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
     const profile=this.activeProfile();

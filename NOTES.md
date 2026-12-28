@@ -42,3 +42,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 8 revisited • automatic low beam by nearby vehicles and streetlights, plus deer and elk eye retroreflection. Small optional face addition in shared src/world/wildlife.ts and render/land-animals.ts. Check across all poses at dusk. Also fixes job 7 dust to use rear wheel grounded flags.
 
 9 revisited • src/app/inland-water preserves optional generated depth, render/world packs it alongside signed flow for water a. Existing vec3 becomes vec4 on the same slot. Clipped and older sheets omit depth and use shore estimate. Check worker transfer and UV precision.
+
+10 revisited • prepare a overlaps actor preparation with scene readiness and reports actual completed graphics stages via src/app/game and renderer. Verify loading concurrency and fence order on both APIs. Bar describes stages, not remaining time.
