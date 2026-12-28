@@ -14,3 +14,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 6 Partial • road a in surface-look and scene-light. Compare wet winter highway near and grazing. Adds aggregate, sand, ice, worn markings, grooves and drainage to existing patches and slush. Joints follow concrete coordinates, no bridge metadata or actual drying history.
 
 7 Partial • weather a in weather, renderer, windscreen-rain. Follow truck on snowy pass, compare autumn and summer night. Insects use nearby air, not individual lamps. Gravel dust and extra roof deposits pending.
+
+8 Partial • night a/b in night-lights, stand-shade, scene-light and surface-look. Compare urban night pools on Auto. Grid prioritizes coverage within live cap. B bakes road/ground only. Check PBR emission, tile overlaps, automatic beam tilt. No deer eyes.
