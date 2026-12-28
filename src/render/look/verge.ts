@@ -126,6 +126,9 @@ function roll(state:Uint32Array):number{
 const SEED=new Uint32Array(1),rand=()=>roll(SEED);
 /** A coordinate of a point inside the four corners a, b, d and e of a piece of verge. */
 const inside=(p:Float32Array,a:number,b:number,d:number,e:number,u:number,v:number)=>(p[a]!*(1-u)+p[b]!*u)*(1-v)+(p[d]!*(1-u)+p[e]!*u)*v;
+export function bladeBudget(moved:number,early:boolean){
+ return Math.min(4,Math.max(early?3:1,Math.ceil(moved*VERGE_STRIPS/(BLADE_ROWS*VERGE_ROW_M))))
+}
 export class Verge {
  readonly banks:Snowbanks;
  snowDepth=0;
@@ -156,7 +159,7 @@ export class Verge {
   const {land}=this;if(!land||land.version===this.landSeen)return;this.landSeen=land.version;
   for(const t of this.tiles.values())for(const set of [t.chunks,t.blades])for(const [i,mesh] of set){
    if(!mesh)continue;const {spot,tint}=mesh.metadata as GrownOn,now=land.colourAt(...spot);if(now===tint||now&&tint&&now.every((c,k)=>Math.abs(c-tint[k]!)<.03))continue;
-   if(pack.verge==='a')this.repaint.add(mesh)
+   if(pack.verge!=='now')this.repaint.add(mesh)
    else{mesh.dispose();set.delete(i)}
    this.at=this.bladesAt=null;
   }
@@ -187,6 +190,15 @@ export class Verge {
   }
  }
  setLook(look:SceneryLook):void{if(look===this.look)return;this.look=look;for(const t of this.tiles.values())this.invalidate(t);this.at=this.bladesAt=null;}
+ /** Populate closest strips while the renderer is still behind its loading
+  * screen. The normal per-frame budgets resume for the outer margin. */
+ prime(x:number,z:number){
+  if(!BLADE_LEVELS[this.detail]?.reachM)return
+  for(let i=0;i<8;i++){
+   this.update(x,z)
+   if(this.at&&this.bladesAt)break
+  }
+ }
  /** Grows what came near and drops what fell behind; at most a few stretches a frame. `x`,`z`: the camera in the route's frame. */
  update(x:number,z:number):void{
   if(this.snowDepth>.15||this.banks.mesh.isEnabled())this.banks.update(this.tiles.values(),x,z,this.snowDepth,this.detail);
@@ -236,8 +248,9 @@ export class Verge {
   }
   // A 12 m advance can expose three more strips. Limit catch-up after teleports.
   const moved=this.lastEye?Math.hypot(x-this.lastEye.x,z-this.lastEye.z):0;
-  this.lastEye={x,z};
-  const budget=Math.min(4,Math.max(pack.grass==='d'?3:1,Math.ceil(moved*VERGE_STRIPS/(BLADE_ROWS*VERGE_ROW_M))));
+  if(this.lastEye){this.lastEye.x=x;this.lastEye.z=z}
+  else this.lastEye={x,z};
+  const budget=bladeBudget(moved,pack.grass==='d'||pack.verge==='b');
   missing.sort((a,b)=>a.d-b.d);
   for(let i=0;i<Math.min(missing.length,budget);i++){
    const first=missing[i]!,made=this.growBlades(first.t,first.s,first.c*BLADE_ROWS);

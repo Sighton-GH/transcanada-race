@@ -11,3 +11,9 @@ import {selectTrials} from '../src/trials/pack-6'
 it('allows prefetch and deferred replacement together',()=>{
  expect(selectTrials('?try=grass:d,verge:a')).toMatchObject({grass:'d',verge:'a'})
 })
+import {bladeBudget} from '../src/render/look/verge'
+it('fills three strips when stationary while bounding teleport work',()=>{
+ expect(bladeBudget(0,true)).toBe(3)
+ expect(bladeBudget(1000,true)).toBe(4)
+ expect(bladeBudget(0,false)).toBe(1)
+})

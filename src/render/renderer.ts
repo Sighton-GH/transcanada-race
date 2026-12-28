@@ -343,6 +343,10 @@ export class GameRenderer {
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
+   if(pack.verge==='b'&&forest){
+    const p=this.player.root.position
+    forest.verge.prime(p.x+this.origin.x,p.z+this.origin.z)
+   }
    // Both the driver and the mirrors need these layouts. A mirror clips
    // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();

@@ -2,7 +2,7 @@
 export const choices = {
   shore: ['wet rounded stones in the exposed bank strip'],
   joints: ['route bridge expansion strips'],
-  verge: ['retain old grass until replacement is ready'],
+  verge: ['retain old grass until replacement is ready', 'prime nearby strips during scene warmup and retain replacements'],
   bounce: ['sample mapped terrain albedo and slope at probes'],
   film: ['soft highlight rolloff and lifted toe', 'strong midtone separation'],
   place: ['habitat, roof, river, rail and covered-road acoustics'],
