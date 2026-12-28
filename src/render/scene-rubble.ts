@@ -35,3 +35,27 @@ export function rubbleLayer(scene:Scene,dust=false){
   if(count){mesh.thinInstanceCount=count;mesh.thinInstanceBufferUpdated('matrix');mesh.thinInstanceBufferUpdated('color')}
  };
 }
+import {loads} from '../world/scene-loads';
+import {Quaternion} from '@babylonjs/core/Maths/math.vector';
+import {Color3} from '@babylonjs/core/Maths/math.color';
+export function cargoLayer(scene:Scene){
+ const used=[0,0,0,0];
+ const slots=used.map((_,k)=>{
+  const mat=new StandardMaterial('load',scene);
+  mat.diffuseColor=Color3.FromHexString(['#724533','#b89c51','#777469','#ad8047'][k]);
+  return Array.from({length:12},()=>{
+   const m=k===0?MeshBuilder.CreateCylinder('timber',{diameter:.4,height:2.32,tessellation:9},scene):
+    k===2?MeshBuilder.CreateSphere('stone',{diameter:.38,segments:3},scene):
+    MeshBuilder.CreateBox(k===1?'bale':'parcel',{width:.84,height:.66,depth:.72},scene);
+   m.material=mat;m.rotationQuaternion=Quaternion.Identity();m.setEnabled(false);return m;
+  });
+ });
+ return (o:Vec3)=>{
+  used.fill(0);
+  for(const p of loads){
+   const m=slots[p.kind][used[p.kind]++];if(!m)continue;
+   m.setEnabled(true);m.position.set(p.x-o.x,p.y-o.y,p.z-o.z);m.rotationQuaternion!.set(p.q.x,p.q.y,p.q.z,p.q.w);
+  }
+  for(let k=0;k<4;k++)for(let j=used[k];j<12;j++)if(slots[k][j].isEnabled())slots[k][j].setEnabled(false);
+ };
+}

@@ -1,3 +1,4 @@
+import {cargoKind,loads,type Load} from '../world/scene-loads';
 import {absorb} from '../vehicles/crumple';
 import {crush} from '../trials/pack-5';
 import {rubble,sweep} from '../world/scene-rubble';
@@ -243,7 +244,7 @@ export class PhysicsWorld {
     this.trees.restoreFalls(data.trees);this.land.restoreFalls(data.land);
     restoreProps(this,data.props);
   }
-  mendSurroundings(): void { this.trees.standAgain(); this.land.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
+  mendSurroundings(): void { this.moveLoads(true); this.trees.standAgain(); this.land.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
     this.skins.set(c,{parts,anchor});
     let points:ArrayLike<number>=s.positions,faces:ArrayLike<number>=s.indices;
@@ -801,6 +802,7 @@ export class PhysicsWorld {
       for(const u of actor.train.units)this.preStepVelocity.set(u.body.handle,u.body.linvel());
     this.stepSolver(); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
+    if(this.cargo.size)this.moveLoads();
     if (!inTunnel && this.terrainTops.size) this.supportTerrain();
     const playerRotation=this.body.rotation(), playerVelocity=this.body.linvel();
     const upY=1-playerRotation.z*(2*playerRotation.z)-playerRotation.x*(2*playerRotation.x);
@@ -1054,6 +1056,36 @@ export class PhysicsWorld {
     state.rotation = { ...q }; state.verticalSpeedMps = v.y; state.angularVelocity = { ...spin };
   }
 
+  private readonly cargo=new Map<RigidBody,Load>();
+  private readonly spilled=new WeakSet<VehicleState>();
+  private spill(v:VehicleState,b:RigidBody){
+    const kind=cargoKind(v.definitionId);
+    if(kind<0||this.spilled.has(v))return;
+    this.spilled.add(v);
+    const p=b.translation(),q=b.rotation(),speed=b.linvel();
+    for(let i=0;i<4&&this.cargo.size<12;i++){
+      const side=i%2?1:-1;
+      const at=add(p,rotate(q,{x:side*1.7,y:1.5,z:-1-Math.floor(i/2)*2.7}));
+      const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x,at.y,at.z).setCcdEnabled(true));
+      const shape=kind===0?RAPIER.ColliderDesc.cylinder(1.16,.2):kind===2?RAPIER.ColliderDesc.ball(.19):RAPIER.ColliderDesc.cuboid(.42,.33,.36);
+      this.world.createCollider(shape.setMass([170,44,15,26][kind]).setFriction(.68).setRestitution(.13),body);
+      const rot=kind===0?{x:.70710678,y:0,z:0,w:.70710678}:q;
+      body.setRotation(rot,true);body.setLinvel(add(scale(speed,.62),rotate(q,{x:side*3,y:2,z:-1})),true);
+      body.setAngvel({x:i+1,y:side,z:side*2},true);
+      const load={...add(at,this.origin),kind,q:{...rot}};
+      this.cargo.set(body,load);loads.add(load);
+    }
+  }
+  private moveLoads(clear=false){
+    for(const [body,load] of this.cargo){
+      const p=body.translation();
+      load.x=p.x+this.origin.x;load.y=p.y+this.origin.y;load.z=p.z+this.origin.z;
+      Object.assign(load.q,body.rotation());
+      if(clear||Math.hypot(load.x-this.state.position.x,load.z-this.state.position.z)>820||load.y<this.state.position.y-100){
+        this.world.removeRigidBody(body);loads.delete(load);this.cargo.delete(body);
+      }
+    }
+  }
   private shorten(body:RigidBody,state:VehicleState){
     const z=state.collapse!,def=getVehicleDefinition(state.definitionId),box=body.collider(0);
     const halfW=def.widthM*.455-(z.left+z.right)/2,halfL=def.lengthM*.46-(z.front+z.rear)/2;
@@ -1112,6 +1144,7 @@ export class PhysicsWorld {
       const broke = material && closing > slide && this.breakIn(body, touched, point!, axis, closing, material, before);
       if (wall && !broke && axial > .001) this.pressWall(key, touched, point, axis, axial);
       let crash = this.crashes.get(key); if (!crash) this.crashes.set(key, crash = new Crash());
+      if(axial>7&&length(before)>17)this.spill(state,body);
       let returned=0;
       if(crush!=='now'&&side!=='bottom'&&!broke&&!isRig(state.definitionId)&&touch.handle===body.collider(0).handle&&axial>1.8){
         const def=getVehicleDefinition(state.definitionId);
@@ -1194,7 +1227,7 @@ export class PhysicsWorld {
     for(const stop of this.buildingCleanup.values())stop();
     this.buildingCleanup.clear();clearWalls();
     if (this.disposed) return;
-    this.events.free(); this.trees.dispose(); this.land.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
+    this.moveLoads(true);this.events.free(); this.trees.dispose(); this.land.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
     this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.debris.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.crashes.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }
