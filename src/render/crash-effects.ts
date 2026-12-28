@@ -1,3 +1,4 @@
+import {seat} from '../trials/pack-5';
 /**
  * Crash visuals (G06/G12), kept browser-light: three small source meshes (spark, debris, smoke
  * puff) drawn as pooled instances, so a burst costs three draw calls at most. Particles move on
@@ -141,10 +142,11 @@ function puffPicture(scene:Scene):RawTexture{
 const TMP_Q=new Quaternion();
 
 /** Smoke puffs per second from the bonnet: a damaged engine or one in heat limp mode smokes. */
-export function smokeRate(state:Readonly<Pick<VehicleState,'damage'|'temperatureC'|'destroyed'>>):number{
+export function smokeRate(state:Readonly<Pick<VehicleState,'damage'|'temperatureC'|'destroyed'|'collapse'>>):number{
  if(state.destroyed)return 9;
  const engine=Math.max(0,state.damage.powertrain-.3)/.7,cooling=Math.max(0,state.damage.cooling-.45)/.55,heat=Math.max(0,state.temperatureC-118)/30;
- const steam=Math.max(0,state.damage.cooling-.18)*Math.min(1,Math.max(0,(state.temperatureC-65)/35));
+ const escaping=seat!=='now'&&state.collapse&&state.collapse.coolant>0?Math.min(.8,state.collapse.front*1.25):0;
+ const steam=Math.max(escaping,state.damage.cooling-.18)*Math.min(1,Math.max(0,(state.temperatureC-65)/35));
  const level=Math.min(1,Math.max(engine,cooling*.8,heat,steam));
  return level>0?1.5+level*6:0;
 }

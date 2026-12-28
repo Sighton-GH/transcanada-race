@@ -84,6 +84,8 @@ export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,
   }
   for(const side of [-1,1]){
    box('crew-window',m.glass,[.035,.73,cab-.36],[side*(W/2-.04),h-.62,z]);
+   box('signal',m.signals(side),[.17,.15,.08],[side*(W/2-.12),1.49,E]);
+   box('running-light',m.led,[.43,.045,.08],[side*(W/2-.32),1.36,E]);
    box('headlamp',m.beam,[.42,.17,.09],[side*(W/2-.32),1.23,E]);
    box('stop',m.tail,[.28,.17,.09],[side*(W/2-.24),.86,-E]);
    if(!recovery){

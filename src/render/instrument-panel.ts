@@ -5,6 +5,7 @@ import type { VehicleDefinition, VehicleState } from '../vehicles';
 export function panelWarning(s: VehicleState, energy: number) {
   if (s.brakeTemperatureC >= 600) return 'BRAKES';
   if (s.temperatureC >= 120) return 'HOT';
+  if ((s.collapse?.coolant??1)<.45)return 'COOLANT';
   if (s.damage?.flats)return 'TYRE';
   if (energy <= 10) return 'LOW';
   return s.cruiseActive ? 'CRUISE' : s.limiterEnabled ? 'LIMIT' : '';

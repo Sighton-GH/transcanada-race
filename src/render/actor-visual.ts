@@ -375,7 +375,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
 const CAR_LAMPS=[RUNNING_GLOW,BRAKE_GLOW] as const,RIDER_LAMPS=[[.65,.018,.008],[2,.018,.008]] as const;
 
 /** Parts that stay as they are: see-through, reflecting or lit by a picture of their own, or only there when the filler is open. */
-const APART=/^(swept-glazing|side-mirror-surface|rear-view-mirror|live-display|energy-service-(opening|collar|cover))$/;
+const APART=/^(driver-cushion|swept-glazing|side-mirror-surface|rear-view-mirror|live-display|energy-service-(opening|collar|cover))$/;
 /** The player's own car, with its cockpit: createCarVisual with its solid parts in two meshes, one under clear coat and one not, in place of about thirty. */
 export function createPlayerVisual(scene:Scene,def:VehicleDefinition,level=5):CarVisual{
  const rig=createCarVisual(scene,def,true,level),solid=rig.meshes.filter(mesh=>!APART.test(mesh.name));

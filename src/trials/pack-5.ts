@@ -13,3 +13,4 @@ export const movement=pick('movement',{now:'Seated crews',a:'Damped pose transit
 export const orders=pick('orders',{now:'Existing pursuit',a:'Obey pull-over order',b:'Hold throttle to continue'},'a');
 export const memory=pick('memory',{now:'Reset surroundings',a:'Chronological wall blows',b:'Deepest strike per wall cell and final positions'},'b');
 export const crush=pick('crush',{now:'Rigid contact',a:'Damped progressive zone',b:'Constant force plateau until bottomed'},'b');
+export const seat=pick('seat',{now:'Prior driver grip and vapour',a:'Release hands, through-glass fractures and coolant steam',b:'Also widen beacon pulse for mirror sampling'},'b');
