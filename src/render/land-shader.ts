@@ -1,4 +1,3 @@
-import {pack7} from '../trials/pack-7';
 /**
  * The look of land away from the road, worked out for every pixel from what stands there: height
  * above the sea, slope, aspect, climate, season and, where the map says so, lake, glacier, town,
@@ -123,13 +122,12 @@ quad beds=mix(tex(vec2(at.x,bedLift)/512.),tex(vec2(at.y,bedLift+90.)/512.),side
 num layered=clime.z*.85+clime.y*.4+clime.x*.35+.12;
 num face=mix(beds.x*.5+grit.x*.32,beds.w*.52+grit.w*.3,layered)+fine.x*.18;
 num damp=smoothstep(.55,.85,grit.y*.33+.67*beds.z);
-tri stone=(1.-.31*damp)*(vec3(.135,.122,.104)*coast+vec3(.16,.125,.09)*clime.x+vec3(.15,.14,.124)*clime.y+vec3(.225,.21,.185)*clime.z)*(.34+1.14*face)*(1.-.23*smoothstep(.62,.91,beds.y));
-${pack7.rock==='now'?'':`
+Tri stone=(1.-.31*damp)*(vec3(.135,.122,.104)*coast+vec3(.16,.125,.09)*clime.x+vec3(.15,.14,.124)*clime.y+vec3(.225,.21,.185)*clime.z)*(.34+1.14*face)*(1.-.23*smoothstep(.62,.91,beds.y));
+// Joints and moss on it, near by.
 num fissureRock=1.-smoothstep(.012,.055,abs(fract(bedLift*.67+grit.x*.34)-.5));
 num mossRock=smoothstep(.53,.76,grit.z*.55+fine.x*.45)*damp;
 num boreRock=(1.-smoothstep(.01,.043,abs(fract(dot(at,vec2(.83,.71)))-.5)))*smoothstep(.64,.9,steep);
 stone=mix(stone,vec3(.116,.136,.062),mossRock*.63)*(1.-(.29*fissureRock+.38*boreRock+.12*damp)*(1.-smoothstep(8.,45.,away)));
-`}
 num loose=smoothstep(.13,.2,1.-level)*(1.-rocky)*smoothstep(treeLine-520.,treeLine-120.,sea+(clump.x-.5)*300.);
 tri scree=stone*.35+(vec3(.16,.158,.15)*(1.-clime.z)+vec3(.24,.232,.218)*clime.z)*(.55+.3*crown.x);
 tri bareLand=mix(mix(turf,scree,clamp(loose+chute+top*dot(region,vec4(.55,.25,.65,.95)),0.,1.)),stone,rocky);

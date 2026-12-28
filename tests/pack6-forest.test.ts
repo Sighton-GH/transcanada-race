@@ -1,26 +1,11 @@
-import {it,expect} from 'vitest'
-import {limbs,limbBudget} from '../src/render/look/limbs'
-for(const clustered of [false,true])it('bounds branch indices '+clustered,()=>{
- for(const n of limbBudget){const m=limbs(n,20,4,clustered)
- expect(m.indices.length).toBe(18*n);expect(m.indices.every(i=>i<n*6)).toBe(true)}
-})
-it('keeps fallen wood close to the root plane',()=>{
- const mesh=limbs(18,20,4,true)
- expect(Math.abs(mesh.position[1])).toBeLessThan(.2)
-})
-import {fernFan} from '../src/render/look/ferns'
-it('budgets forked fern geometry under a single index slot',()=>{
- for(let detail=0;detail<=5;detail++){
-  const fan=fernFan(7,detail)
-  expect(fan.position.length/3).toBeLessThan(535)
-  expect(fan.indices.every(i=>i<fan.position.length/3)).toBe(true)
- }
-})
-import {sapling} from '../src/render/look/ferns'
-it('folds five sprays around each sapling tier without breaking the prototype budget',()=>{
- for(const tier of [2,3,4,5]){
-  const model=sapling(12,tier)
-  expect(model.position.length/3).toBe(8+(tier+1)*20)
-  expect(model.indices.every(i=>i<model.position.length/3)).toBe(true)
- }
-})
+import {expect,it} from 'vitest';
+import {FAR_VERTEX,NEAR_FRAGMENT,NEAR_VERTEX} from '../src/render/look/forest-shaders';
+it('gusts pass over a stand: trees apart from each other lean at other times',()=>{
+ for(const code of [FAR_VERTEX,NEAR_VERTEX])expect(code).toMatch(/\(1\.\+\.5\*sin\(treeState\.y\*1\.7-trFoot\.x/);
+});
+it('moss grows on rough bark only, near the foot',()=>{
+ const mossy=(kind:number)=>(Math.abs(kind-1)>=.5?1:0)*(1-(Math.abs(kind-1)>=1.5?1:0));
+ // Grey-brown furrows and dark furrows; not the orange pine, smooth grey or white bark.
+ expect([0,1,2,3,4].map(mossy)).toEqual([1,0,1,0,0]);
+ expect(NEAR_FRAGMENT).toContain('trMossy*(1.-smoothstep(.0,.2,trSide.z))');
+});

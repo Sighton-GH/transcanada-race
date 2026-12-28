@@ -16,7 +16,7 @@ type P=readonly [x:number,y:number,z:number];
 interface House{/** Back wall, top edge of the windscreen, its foot. */back:number;header:number;front:number;belt:number;top:number;half:number;/** Half width at the roof. */roof:number;/** End of the side window behind the door. */door:number;eye:number;head:number;x:number;}
 
 /** Trucks, trailers, coaches and motorhomes: original shapes with no maker's mark, 12 m (or a camper's 5.5 m) long like the size they collide with. */
-export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,m:RoadMaterials):RoadBuild{
+export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,m:RoadMaterials,level=5):RoadBuild{
  const {grade}=kit,simple=grade===0,R=def.wheelRadiusM,L=def.lengthM,E=L/2,[f0,r0]=[def.wheelbaseM*(1-def.frontWeightFraction),-def.wheelbaseM*def.frontWeightFraction],corner=simple?1:3;
  const panes:SurfaceData[]=[];let body!:Mesh,wheels!:RoadBuild['wheels'],roof={y:model.heightM,z:0,half:1};
  const hull=(name:string,mat:PBRMaterial,sections:readonly Section[],arches:readonly HullArch[]=[],updatable=false)=>{const data=hullSurface(sections,kit.cog,{corner,arches,steps:simple?5:9});return{mesh:kit.surface(name,data,mat,kit.root,updatable),data};};
@@ -64,6 +64,50 @@ export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,
  const seats=(list:readonly (readonly [z:number,axle:0|1,dual?:boolean])[]):WheelSeat[]=>{const seen=new Set<number>();return list.flatMap(([z,axle,dual])=>{const first=!seen.has(axle);seen.add(axle);return[-1,1].map((s,i)=>({x:s*def.trackM/2,z,as:(axle*2+i) as 0|1|2|3,front:axle===0,dual:!!dual,first}));});};
  /** The four corners the physics knows come first, in its order; further axles follow. */
  const roll=(list:readonly (readonly [z:number,axle:0|1,dual?:boolean])[],style:RoadWheelStyle='truck',width=.29)=>{const all=seats(list) as (WheelSeat&{first:boolean})[],order=[...all.filter(s=>s.first),...all.filter(s=>!s.first)];wheels=buildRoadWheels(kit,R,width,order,style,m);};
+ if(def.id.startsWith('aid-')){
+  const fire=def.id==='aid-fire',recovery=def.id==='aid-tow',W=def.widthM,H=def.heightM;
+  const cab=fire?2.95:2.32,z=E-cab/2,back=L-cab-.1,h=fire?H-.12:2.55;
+  roll([[f0,0],[r0,1,true]]);
+  body=box('response-chassis',m.plastic,[W-.36,.33,L-.12],[0,.72,0],.05);
+  box('crew-cab',m.paint,[W-.08,h-1,E-(E-cab)],[0,(h+1)/2,z],.13);
+  box('windscreen',m.glass,[W-.26,.81,.08],[0,h-.61,E-.03],.035,[-.09,0,0]);
+  box('intake',m.dark,[W*.55,.38,.06],[0,1.26,E]);
+  box('front-bumper',m.trim,[W,.21,.16],[0,.81,E]);
+  if(recovery){
+   box('tilting-bed',m.trim,[W,.16,back],[0,1.15,-cab/2]);
+   box('winch',m.dark,[1,.55,.4],[0,1.42,E-cab-.34]);
+  }else{
+   box('equipment-bay',m.paint,[W,H-1.04,back-.12],[0,(H+1.04)/2,-cab/2+.06],.065);
+   box('rear-opening',m.dark,[W-.12,H-1.18,.04],[0,(H+1.06)/2,-E+.1]);
+  }
+  for(const side of [-1,1]){
+   box('crew-window',m.glass,[.035,.73,cab-.36],[side*(W/2-.04),h-.62,z]);
+   box('signal',m.signals(side),[.17,.15,.08],[side*(W/2-.12),1.49,E]);
+   box('running-light',m.led,[.43,.045,.08],[side*(W/2-.32),1.36,E]);
+   box('headlamp',m.beam,[.42,.17,.09],[side*(W/2-.32),1.23,E]);
+   box('stop',m.tail,[.28,.17,.09],[side*(W/2-.24),.86,-E]);
+   if(!recovery){
+    box('rescue-door',m.white,[W/2-.065,H-1.18,.09],[side*W/4,(H+1.06)/2,-E]);
+    box('diagonal-band',fire?m.white:m.marker,[.03,.21,back-.22],[side*W/2,1.73,-cab/2]);
+   }
+   if(simple)continue;
+   box('mirror',m.gloss,[.15,.4,.19],[side*(W/2+.13),h-.6,E-.34]);
+   box('running-board',m.trim,[.32,.09,1.05],[side*(W/2-.08),.63,E-cab+.52]);
+   box('door-pull',m.dark,[.04,.06,.24],[side*(W/2-.03),1.52,E-cab+.34]);
+   if(fire)for(let i=0;i<4;i++){
+    const at=-E+.85+i*1.42;
+    box('shutter',m.trim,[.04,1.15,1.32],[side*W/2,2.42,at]);
+    if(level>=4)for(let j=0;j<8;j++)box('locker-slat',m.plastic,[.05,.015,1.29],[side*W/2,1.96+j*.13,at]);
+   }
+   if(level>=4&&fire)for(let i=0;i<5;i++){
+    const hose=[];
+    for(let j=0;j<=20;j++)hose.push(kit.local(side*(.77+i*.06),H+.1+.09*Math.sin(j*Math.PI/10),-1.5+2.6*Math.cos(j*Math.PI/10)));
+    kit.tube('hose',hose,.037,m.marker,kit.root,6);
+   }
+  }
+  name(fire?'EMBER':recovery?'RIDGE':'AURA',1.31,.18,E-1.7);
+  return {body,glass:null,wheels,roof:{y:h,z,half:W/2},eye:kit.local(-.52,h-.6,z)};
+ }
  const rails=(from:number,to:number,y=.86)=>{for(const s of [-1,1])box('frame-rail',m.dark,[.09,.24,to-from],[s*.42,y,(from+to)/2]);};
  const axleTube=(z:number)=>{if(!simple)kit.cylinder('axle',.16,def.trackM-.3,[0,R,z],m.dark,{turn:[0,0,Math.PI/2],sides:8});};
  const flap=(z:number,x:number)=>{for(const s of [-1,1])box('mud-flap',m.rubber,[.58,.52,.014],[s*x,.42,z]);};
@@ -198,10 +242,10 @@ export function buildRoadHeavy(kit:CarKit,def:VehicleDefinition,model:RoadHeavy,
  function livery(at:Place,size:number){if(!simple)for(const side of ['left','right'] as const)kit.word('police-name',m.white,side,'ACA POLICE',at,size,.012,.16);}
  /** An invented haulier's name along both sides of a load box. */
  function name(word:string,y:number,size:number,z:number){
-  if(simple)return;const half=1.294,wide=lettering(word,size,.17).width;
+  if(simple)return;const half=def.id.startsWith("aid-")?def.widthM/2-.032:1.294,wide=lettering(word,size,.17).width;
   for(const s of [-1,1]){const {quads}=lettering(word,size,.17),positions:number[]=[],uvs:number[]=[],indices:number[]=[],middle=z+(wide/2)+.1;
    for(const q of quads){const start=positions.length/3;for(const [x,up] of q){positions.push(s*half,y-size/2+up-kit.cog,middle+s*(x-wide/2));uvs.push(0,0);}const [a,b,c]=q as [Place,Place,Place],turn=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0;indices.push(...(turn?[0,1,2,0,2,3]:[0,2,1,0,3,2]).map(i=>start+i));}
-   kit.surface('haulier-name',{positions,uvs,indices},m.paint);}
+   kit.surface('haulier-name',{positions,uvs,indices},def.id.startsWith('aid-')?m.dark:m.paint);}
  }
  function wellAt(z:number,half:number){const r=R+.10,n=simple?6:10;for(const s of [-1,1]){kit.grid('wheel-well',m.dark,1,n,(u,v)=>{const a=u*Math.PI;return kit.local(s*(half-.01-(v)*.50),R+Math.sin(a)*(r+.004),z+Math.cos(a)*(r+.004));},u=>new Vector3(0,-Math.sin(u*Math.PI),-Math.cos(u*Math.PI)));kit.grid('wheel-well-wall',m.dark,1,n,(u,v)=>{const a=u*Math.PI;return v===0?kit.local(s*(half-.51),R+Math.sin(a)*r,z+Math.cos(a)*r):kit.local(s*(half-.51),R*.7,z);},()=>new Vector3(s,0,0));}}
  function freightDoors(z:number,low:number,high:number){

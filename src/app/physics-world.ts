@@ -1,3 +1,9 @@
+import {cargoKind,loads,type Load} from '../world/scene-loads';
+import {absorb} from '../vehicles/crumple';
+import {rubble,settle,sweep,pushFragments} from '../world/scene-rubble';
+import {keepProps,keepScars,validSurroundings,type Surroundings} from '../race/surroundings';
+import {wallHistory} from '../world/roadside-damage';
+import {savedProps,restoreProps} from './scene-body';
 import {rim} from "../vehicles/puncture";
 import {damageZones} from '../render/damage-shape';
 import type {FacadeMesh} from "../world/facade-mesh";
@@ -19,6 +25,7 @@ import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleIn
 import { TruckBody } from './truck-body';
 import { BELT_GROUPS, BODY_GROUPS, CAR_GROUPS, FLOOR_GROUPS, GROUND_GROUPS, ON_ROAD_GROUPS, PLAYER_CAR_GROUPS, SOLID_GROUPS, STEEP_GROUPS, TreeColliderField, WHEEL_RAY_GROUPS, SMOOTH_WALL } from './tree-colliders';
 import { LandSolidField, type PlanOfCar } from './land-solids';
+import { ParkedField } from './parked-solids';
 
 /** Compare motion into the contact plane. A stationary car cannot ram anyone.
  * For a side swipe, use only lateral approach to avoid counting tyre friction. */
@@ -214,7 +221,29 @@ export class PhysicsWorld {
   private readonly breaking = new Map<RigidBody, { way: Vec3; slowing: number }>();
   private skins=new WeakMap<Collider,{parts:readonly FacadeMesh[];anchor:Readonly<Vec3>}>();
   /** All that crashes knocked down or broke is whole again: a new drive, or one taken up from a save. */
-  mendSurroundings(): void { this.trees.standAgain(); this.land.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
+  surroundings(at:number,recording=false):Surroundings{
+    const eye=this.state.position,cargo:import('../world/scene-loads').CargoPose[]=[];
+    if(!recording)for(const [body,load] of this.cargo)
+      cargo.push({...load,q:{...load.q},velocity:{...body.linvel()},spin:{...body.angvel()}});
+    return {at,walls:keepScars(wallHistory(),eye),cargo,trees:this.trees.saveFalls(eye),land:this.land.saveFalls(eye),props:keepProps(savedProps(this),eye)};
+  }
+  restoreSurroundings(s?:Surroundings,replay=false){
+    this.mendSurroundings(replay);
+    if(!s||!validSurroundings(s))return;
+    const data=structuredClone(s);
+    for(const h of data.walls)strikeWall({x:h.x,y:h.y,z:h.z},{x:h.nx,y:0,z:h.nz},h.dv,h.material);
+    settle(this.debrisFloor);
+    this.trees.restoreFalls(data.trees);this.land.restoreFalls(data.land);
+    restoreProps(this,data.props);
+    if(!replay&&data.cargo)for(const p of data.cargo){
+      const b=this.spawnCargo(p.kind,sub(p,this.origin));
+      b.setRotation(p.q,true);
+      if(p.velocity)b.setLinvel(p.velocity,true);
+      if(p.spin)b.setAngvel(p.spin,true);
+      this.cargo.set(b,p);loads.add(p);
+    }
+  }
+  mendSurroundings(replay=false): void { if(!replay)this.moveLoads(true); this.trees.standAgain(); this.land.standAgain(); this.parked.standAgain(); mendWalls(); this.queryNeedsRefresh = true; }
   registerBuilding(c:Collider,s:SurfaceMesh,anchor:Readonly<Vec3>,parts:readonly FacadeMesh[]=[]){
     this.skins.set(c,{parts,anchor});
     let points:ArrayLike<number>=s.positions,faces:ArrayLike<number>=s.indices;
@@ -257,6 +286,8 @@ export class PhysicsWorld {
   readonly trees: TreeColliderField;
   /** The rest of the forest, farther buildings and other things on the land beside the road (land-solids.ts). */
   readonly land: LandSolidField;
+  /** The cars on the parking lots. */
+  readonly parked: ParkedField;
   /** The refuelling truck beside the player (truck-body.ts). */
   readonly truck: TruckBody;
   /** Player impacts against tree trunks. */
@@ -280,6 +311,7 @@ export class PhysicsWorld {
     this.events = new RAPIER.EventQueue(true);
     this.trees = new TreeColliderField(this.world, this.origin);
     this.land = new LandSolidField(this.world, this.origin);
+    this.parked = new ParkedField(this);
     this.truck = new TruckBody(this.world, this.origin);
   }
 
@@ -502,6 +534,7 @@ export class PhysicsWorld {
     ];
     const train=!player&&isRig(def.id)&&units[def.id].length>1?
       new TrailerTrain(this.world,body,state,units[def.id],colliders):undefined;
+    if(state.collapse&&!isRig(def.id))this.shorten(body,state);
     body.recomputeMassPropertiesFromColliders();
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
     body.setAngvel(state.angularVelocity ?? { x: 0, y: state.yawRate, z: 0 }, true);
@@ -515,9 +548,9 @@ export class PhysicsWorld {
     if (this.agents.has(id)) throw new Error(`Physical agent already exists: ${id}`);
     if (this.agents.size >= this.maxAgents) throw new Error('Physical agent budget exhausted');
     if (!validateVehicleState(state)) throw new Error('Invalid agent state');
-    if (this.overlaps(state, this.state) || [...this.agents.values()].some(actor => this.overlaps(state, actor.state))) throw new Error('Physical agent spawn overlaps another vehicle');
+    if (!state.carriedBy&&(this.overlaps(state, this.state) || [...this.agents.values()].some(actor => !actor.state.carriedBy&&this.overlaps(state, actor.state)))) throw new Error('Physical agent spawn overlaps another vehicle');
     const actor = this.createActor(structuredClone(state));
-    this.agents.set(id, actor); this.bodyRevision++; this.queryNeedsRefresh = true;
+    this.agents.set(id, actor); if(state.carriedBy)this.coastAgent(id); this.bodyRevision++; this.queryNeedsRefresh = true;
     return { state: actor.state, body: actor.body };
   }
   private readonly pulls=new WeakMap<RigidBody,{time:number;x:number;z:number;heading:number;blocked:number}>();
@@ -571,6 +604,18 @@ export class PhysicsWorld {
     body.applyImpulse(scale(axis,body.mass()*acceleration/120),true);
     return true;
   }
+  /** A secured wreck moves and collides with the chassis. Only the supported
+   * fraction of a lifted car bears on the tow vehicle's suspension. */
+  private readonly payloads=new WeakMap<RigidBody,Collider>();
+  /** A load on the bed of a truck is part of its body: its weight, and what can touch it. */
+  secureLoad(id:string,v:VehicleState,offset:number,rise:number){
+    const a=this.agents.get(id);if(!a||this.payloads.has(a.body))return;
+    const d=getVehicleDefinition(v.definitionId),truck=getVehicleDefinition(a.state.definitionId);
+    const part=this.world.createCollider(RAPIER.ColliderDesc.cuboid(d.widthM*.47,d.heightM*.38,d.lengthM*.46)
+      .setTranslation(0,rise+d.heightM*.52-truck.cogHeightM,-offset).setMass(d.massKg).setFriction(.43).setCollisionGroups(CAR_GROUPS)
+      .setActiveEvents(RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS),a.body);
+    a.colliders.push(part);a.body.recomputeMassPropertiesFromColliders();this.payloads.set(a.body,part);this.bodyRevision++;
+  }
   pullCable(truck:string,wreck:string,slack:number){
     const a=this.agents.get(truck),b=this.agents.get(wreck);
     if(!a||!b||a.coasting||b.coasting)return;
@@ -605,6 +650,7 @@ export class PhysicsWorld {
     const actor = this.agents.get(id); if (!actor?.coasting) return;
     const { state, body } = actor, q = state.rotation ?? { x: 0, y: Math.sin(state.heading / 2), z: 0, w: Math.cos(state.heading / 2) };
     delete actor.coasting; body.setEnabled(true);
+    actor.groundStep=0;actor.ground={};
     body.setTranslation(sub(state.position, this.origin), true); body.setRotation(q, true);
     body.setLinvel(rotate(q, { x: state.lateralSpeedMps, y: state.verticalSpeedMps ?? 0, z: state.speedMps }), true);
     body.setAngvel(state.angularVelocity ?? { x: 0, y: state.yawRate, z: 0 }, true);
@@ -662,6 +708,7 @@ export class PhysicsWorld {
 
   /** Height of the surface the wheels run on (road, shoulder or ground) at a place in the route frame, looked for from
    * `aboveM` over the expected height to as far under it. Walls, posts and vehicles do not count. */
+  private readonly debrisFloor=(x:number,z:number,y:number)=>this.roadHeightAt(x,z,y,2);
   roadHeightAt(x: number, z: number, expectedY: number, aboveM = .7): number | undefined {
     const from = { x: x - this.origin.x, y: expectedY - this.origin.y + aboveM, z: z - this.origin.z }, ray = new RAPIER.Ray(from, { x: 0, y: -1, z: 0 });
     let reach: number | null = null;
@@ -709,7 +756,11 @@ export class PhysicsWorld {
   }
 
   /** The player's car and the vehicles around it, as seen from above: what beside the road has to be solid. */
-  private carsNear(): PlanOfCar[] {
+  private readonly places: Vec3[] = [];
+  /** The middles of the player's car and of every other that moves by itself. */
+  get vehiclePlaces(): readonly Vec3[] { const all = this.places; all.length = 0; all.push(this.state.position); for (const actor of this.agents.values()) if (!actor.coasting) all.push(actor.state.position); return all; }
+  /** The vehicles seen from above, the player's first. */
+  carsNear(): PlanOfCar[] {
     const plan = (state: VehicleState): PlanOfCar => { const def = getVehicleDefinition(state.definitionId); return { x: state.position.x, z: state.position.z, heading: state.heading, halfLengthM: def.lengthM * .46, halfWidthM: def.widthM * .455 }; };
     const cars = [plan(this.state)], { x, z } = cars[0]!;
     for (const actor of this.agents.values()) if (!actor.coasting && Math.hypot(actor.state.position.x - x, actor.state.position.z - z) < this.trees.radiusM) cars.push(plan(actor.state));
@@ -729,6 +780,17 @@ export class PhysicsWorld {
     this.trees.update(at.x + this.origin.x, at.z + this.origin.z);
     this.trees.updateAgentPosts(this.agents.values());
     if (this.land.due(at.x + this.origin.x, at.z + this.origin.z)) this.land.update(this.carsNear());
+    if(rubble.length){
+      const v=this.state,drag=sweep(v.position,v.heading,v.speedMps,dt,environment.windForwardMps??0,this.debrisFloor);
+      for(const actor of this.agents.values()){
+        const a=actor.state;
+        if(Math.abs(a.position.x-v.position.x)>125||Math.abs(a.position.z-v.position.z)>125)continue;
+        const resistance=pushFragments(a.position,a.heading,a.speedMps);
+        if(resistance)actor.body.applyImpulse(scale(actor.body.linvel(),-actor.body.mass()*resistance*dt/Math.max(1,Math.abs(a.speedMps))),true);
+      }
+      if(drag)this.body.applyImpulse(scale(this.body.linvel(),-this.body.mass()*drag*dt/Math.max(1,Math.abs(v.speedMps))),true);
+    }
+    this.parked.simulate();
     const telemetry = this.applyVehicleForces(this.state, this.body, input, environment, dt, undefined, inTunnel);
     for (const actor of this.agents.values()) if (!actor.coasting) this.applyVehicleForces(actor.state, actor.body, actor.input, actor.environment, dt, actor);
     for (const field of [this.trees, this.land]) if (field.down.size) field.advance(dt, (x, z, y) => this.roadHeightAt(x, z, y, 3), (tree, fall) => {
@@ -759,6 +821,7 @@ export class PhysicsWorld {
       for(const u of actor.train.units)this.preStepVelocity.set(u.body.handle,u.body.linvel());
     this.stepSolver(); this.queryNeedsRefresh = false;
     this.readImpacts(dt);
+    if(this.cargo.size)this.moveLoads();
     if (!inTunnel && this.terrainTops.size) this.supportTerrain();
     const playerRotation=this.body.rotation(), playerVelocity=this.body.linvel();
     const upY=1-playerRotation.z*(2*playerRotation.z)-playerRotation.x*(2*playerRotation.x);
@@ -808,6 +871,11 @@ export class PhysicsWorld {
     w.physicsPipeline.step(w.gravity, w.integrationParameters, w.islands, w.broadPhase, w.narrowPhase, w.bodies, w.colliders, w.softBodies, w.impulseJoints, w.multibodyJoints, w.ccdSolver, this.events);
   }
   private applyVehicleForces(state: VehicleState, body: RigidBody, input: VehicleInput, environment: VehicleEnvironment, dt: number, agent?: AgentRecord, tunnel = false): VehicleTelemetry {
+    if(!state.collapse&&this.shortened.delete(body)){
+      const d=getVehicleDefinition(state.definitionId),box=body.collider(0);
+      box.setHalfExtents({x:d.widthM*.455-CORNER_M,y:d.heightM*.20-CORNER_M,z:d.lengthM*.46-CORNER_M});
+      box.setTranslationWrtParent({x:0,y:d.heightM*.40-d.cogHeightM,z:0});
+    }
     const def = helpedDefinition(getVehicleDefinition(state.definitionId), environment.autodriveHelp);
     const p = body.translation(), q = body.rotation(), inv = inverse(q);
     const up = rotate(q, { x: 0, y: 1, z: 0 });
@@ -836,11 +904,11 @@ export class PhysicsWorld {
         y: def.wheelRadiusM - def.cogHeightM + def.suspensionTravelM - staticLoad / def.springRateNPerM,
         z: (train?.nose??0)+(train?.base??def.wheelbaseM) * (front ? 1 - def.frontWeightFraction : -def.frontWeightFraction) };
       const mountWorld = add(p, rotate(q, mount));
-      const ray = new RAPIER.Ray(mountWorld, down);
       // Newly inserted/rebased colliders have not reached Rapier's broad phase yet.
       // Query their local BVHs directly for this one tick; this avoids an airborne rebase frame.
       let hit: { timeOfImpact: number; normal: Vec3; collider: Collider } | null = null;
       if (this.queryNeedsRefresh) {
+        const ray=new RAPIER.Ray(mountWorld,down);
         for (const collider of beneath ??= this.fixedNear(p, def.lengthM + reach)) {
           const candidate = collider.castRayAndGetNormal(ray, reach, true);
           if (candidate && (!hit || candidate.timeOfImpact < hit.timeOfImpact)) hit = { timeOfImpact: candidate.timeOfImpact, normal: candidate.normal, collider };
@@ -848,6 +916,7 @@ export class PhysicsWorld {
       } else if (agent && agent.groundStep & 1 && (hit = this.sameGround(agent.ground[id], mountWorld, down, reach))) {
         // The other drivers' wheels look for the ground every other step and run on along the same plane in between, half a metre at most.
       } else {
+        const ray=new RAPIER.Ray(mountWorld,down);
         hit = this.world.castRayAndGetNormal(ray, reach, true, undefined, WHEEL_RAY_GROUPS, undefined, body);
         if (agent) { if (hit) agent.ground[id] = { normal: normalized(hit.normal), at: add(add(mountWorld, scale(down, hit.timeOfImpact)), this.origin), collider: hit.collider }; else delete agent.ground[id]; }
       }
@@ -955,8 +1024,9 @@ export class PhysicsWorld {
       lateralYawTorque += wheel.positionLocalM.z * wheel.forceLocalN.x;
     }
     // Gravity is applied by Rapier. Tire forces already include drive, brake, roll and engine braking.
-    body.addForce(total, true);
-    body.addTorque(add(moment, scale(up, (telemetry.yawTorqueNm - lateralYawTorque)*(train?.share??1))), true);
+    moment=add(moment,scale(up,(telemetry.yawTorqueNm-lateralYawTorque)*(train?.share??1)));
+    body.addForce(total,true);
+    body.addTorque(moment,true);
     return telemetry;
   }
 
@@ -980,6 +1050,49 @@ export class PhysicsWorld {
     state.position = add(p, this.origin); state.heading = Math.atan2(forward.x, forward.z);
     state.speedMps = v.z; state.lateralSpeedMps = v.x; state.yawRate = w.y;
     state.rotation = { ...q }; state.verticalSpeedMps = v.y; state.angularVelocity = { ...spin };
+  }
+
+  private readonly cargo=new Map<RigidBody,Load>();
+  private readonly spilled=new WeakSet<VehicleState>();
+  private spawnCargo(kind:number,at:Vec3){
+      const body=this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(at.x,at.y,at.z).setLinearDamping(.12).setAngularDamping(.9).setCcdEnabled(true));
+      const shape=kind===0?RAPIER.ColliderDesc.cylinder(1.16,.2):kind===2?RAPIER.ColliderDesc.ball(.19):RAPIER.ColliderDesc.cuboid(.42,.33,.36);
+      this.world.createCollider(shape.setMass([170,44,15,26][kind]).setFriction(.68).setRestitution(.13),body);
+      return body;
+  }
+  private spill(v:VehicleState,b:RigidBody){
+    const kind=cargoKind(v.definitionId);
+    if(kind<0||this.spilled.has(v))return;
+    this.spilled.add(v);
+    const p=b.translation(),q=b.rotation(),speed=b.linvel();
+    for(let i=0;i<4&&this.cargo.size<12;i++){
+      const side=i%2?1:-1;
+      const at=add(p,rotate(q,{x:side*1.7,y:1.5,z:-1-Math.floor(i/2)*2.7}));
+      const body=this.spawnCargo(kind,at);
+      const rot=kind===0?{x:.70710678,y:0,z:0,w:.70710678}:q;
+      body.setRotation(rot,true);body.setLinvel(add(scale(speed,.62),rotate(q,{x:side*3,y:2,z:-1})),true);
+      body.setAngvel({x:i+1,y:side,z:side*2},true);
+      const load={...add(at,this.origin),kind,q:{...rot}};
+      this.cargo.set(body,load);loads.add(load);
+    }
+  }
+  private moveLoads(clear=false){
+    for(const [body,load] of this.cargo){
+      const p=body.translation();
+      load.x=p.x+this.origin.x;load.y=p.y+this.origin.y;load.z=p.z+this.origin.z;
+      Object.assign(load.q,body.rotation());
+      if(clear||Math.hypot(load.x-this.state.position.x,load.z-this.state.position.z)>820||load.y<this.state.position.y-100){
+        this.world.removeRigidBody(body);loads.delete(load);this.cargo.delete(body);
+      }
+    }
+  }
+  private readonly shortened=new WeakSet<RigidBody>();
+  private shorten(body:RigidBody,state:VehicleState){
+    this.shortened.add(body);
+    const z=state.collapse!,def=getVehicleDefinition(state.definitionId),box=body.collider(0);
+    const halfW=def.widthM*.455-(z.left+z.right)/2,halfL=def.lengthM*.46-(z.front+z.rear)/2;
+    box.setHalfExtents({x:halfW-CORNER_M,y:def.heightM*.2-CORNER_M,z:halfL-CORNER_M});
+    box.setTranslationWrtParent({x:(z.left-z.right)/2,y:def.heightM*.4-def.cogHeightM,z:(z.rear-z.front)/2});
   }
 
   private readImpacts(dt: number): void {
@@ -1033,16 +1146,34 @@ export class PhysicsWorld {
       const broke = material && closing > slide && this.breakIn(body, touched, point!, axis, closing, material, before);
       if (wall && !broke && axial > .001) this.pressWall(key, touched, point, axis, axial);
       let crash = this.crashes.get(key); if (!crash) this.crashes.set(key, crash = new Crash());
-      const increment = crash.add(now, axial, closing, slide, material ? wallHardness(material) : this.hardness(body, touched, other, target));
+      if(axial>7&&length(before)>17)this.spill(state,body);
+      let returned=0;
+      if(side!=='bottom'&&!broke&&!isRig(state.definitionId)&&(!wall||touch.handle===body.collider(0).handle)&&axial>1.8){
+        const def=getVehicleDefinition(state.definitionId);
+        const spare=absorb(state,def,side,Math.min(axial,closing),dt);
+        if(state.collapse)this.shorten(body,state);
+        // Dynamic pairs retain Rapier's equal and opposite impulses. Only a fixed
+        // surface can give back travel without also changing the other body.
+        if(wall&&spare>0){
+          returned=spare;
+          body.applyImpulse(scale(axis,-body.mass()*returned),true);
+          if(slide>closing&&slide>30){
+            const spin=body.angvel(),q=body.rotation(),localSpin=rotate(inverse(q),spin);
+            localSpin.z*=.58;body.setAngvel(rotate(q,localSpin),true);
+          }
+        }
+      }
+      const increment = crash.add(now, axial-returned, closing, slide, material ? wallHardness(material) : this.hardness(body, touched, other, target));
       const at = point && rotate(inverse(body.rotation()), sub(point, body.translation()));
       if (at && (side !== 'bottom' || local.y < 0)) dentBody(state, { at, side, dv: axial, increment, narrow: !!(this.trees.trunkOf(other) || this.land.treeOf(other)) });
       if (actor.id === 'player' && side !== 'bottom' && slide > 3) this.scrape = { at: add(point ?? body.translation(), this.origin), slideMps: slide, pushMps2: axial / dt, side, elapsedS: now };
       const totalled = applyCollision(state, { deltaVMps: crash.sum, side, increment, along: at ? at.z / getVehicleDefinition(state.definitionId).lengthM : 0 });
       // Who drove into whom shows in the speeds at the first touch, before the blow evens them out, and is told with the crash.
       const atFault = !!this.untold.get(crash)?.[3] || side !== 'bottom' && droveIntoContact(before, target && this.preStepVelocity.get(target.body.handle), force);
-      if (crash.report(axial, now) || totalled) { this.untold.delete(crash); this.tell(touch, crash.sum, side, atFault, totalled); } else if (actor.id === 'player') this.untold.set(crash, [touch, crash.sum, side, atFault, null]);
+      if (crash.report(axial-returned, now) || totalled) { this.untold.delete(crash); this.tell(touch, crash.sum, side, atFault, totalled); } else if (actor.id === 'player') this.untold.set(crash, [touch, crash.sum, side, atFault, null]);
     }
-    for (const [crash, news] of this.untold) if (crash.last < this.state.elapsedS) { this.untold.delete(crash); if (crash.report(0, crash.last)) this.tell(...news); }
+    // A crumpling nose touches every other step: over is what has been quiet for a moment.
+    for (const [crash, news] of this.untold) if (crash.last < this.state.elapsedS - .02) { this.untold.delete(crash); if (crash.report(0, crash.last)) this.tell(...news); }
     for(const [key,hit] of this.wallHits){
       if(!hit.load.ready(this.state.elapsedS))continue;
       this.wallHits.delete(key);
@@ -1099,7 +1230,7 @@ export class PhysicsWorld {
     for(const stop of this.buildingCleanup.values())stop();
     this.buildingCleanup.clear();clearWalls();
     if (this.disposed) return;
-    this.events.free(); this.trees.dispose(); this.land.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
+    this.moveLoads(true);this.events.free(); this.trees.dispose(); this.land.dispose(); this.parked.dispose(); this.world.free(); this.disposed = true; this.playerBody = null;
     this.terrainTops.clear(); this.surfaces.clear(); this.staged.clear(); this.debris.clear();this.steep.clear(); this.obstacles.clear(); this.fixtures.clear(); this.extents.clear(); this.submerged = 0; this.wet = false; this.splash = null; this.crashes.clear(); this.agents.clear();
   }
   private assertLive(): void { if (this.disposed) throw new Error('Physics world has been disposed'); }

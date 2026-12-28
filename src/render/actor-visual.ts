@@ -1,3 +1,4 @@
+import {poseEquipment} from './road-vehicles';
 import {RESPONSE_FLEET,SERVICE_FLEET} from "../vehicles/npc-definitions";
 import {poseRig,springWheels} from './road-rigs';
 import {trials} from '../trials/pack-1'
@@ -120,6 +121,29 @@ export function gatherAircraft(id:string,root:TransformNode,meshes:readonly Mesh
 /** Builds the shapes of every ordinary vehicle ahead of time, one after another with a pause between, so that none is built on the frame it first appears in. */
 export async function prepareActors(scene:Scene,defs:readonly VehicleDefinition[],level:number):Promise<void>{
  for(const def of [...defs,...RESPONSE_FLEET,...SERVICE_FLEET])for(let model=0;model<(def.bodyStyle==='motorcycle'||isRig(def.id)?1:roadModels(def).length);model++){if(scene.isDisposed)return;template(scene,def,level,model);await new Promise(done=>setTimeout(done,0));}
+}
+
+/** What a finish is made of, for a copy with one material: how it shines goes by it. */
+export const COPY_MATT=0,COPY_METAL=85,COPY_GLOSS=170,COPY_PAINT=255;
+const copyFinish=(name:string):number=>name==='paint'?COPY_PAINT:/^(glass|gloss-black|lamp-cover|headlight|led|signal|signal-left|brake-light|marker)$/.test(name)?COPY_GLOSS:/^(brushed-trim|wheel-alloy)$/.test(name)?COPY_METAL:COPY_MATT;
+/**
+ * An ordinary vehicle as it stands with nobody in it, in one piece, for many copies in one draw: its simpler shapes, or all but the
+ * smallest parts. `tones` has the square root of each colour, and the finish.
+ */
+export function standingShape(scene:Scene,def:VehicleDefinition,level:number,model:number,full:boolean):{positions:Float32Array;normals:Float32Array;tones:Uint8Array;indices:Uint32Array}{
+ const shape=template(scene,def,level,model),positions:number[]=[],normals:number[]=[],tones:number[]=[],indices:number[]=[],at=new Vector3(),pose=[Matrix.Identity(),...shape.nodes.map(node=>Matrix.Translation(node.position.x,node.position.y,node.position.z))],plain=!full&&shape.parts.some(part=>part.far===2);
+ shape.nodes.forEach((node,i)=>{if(node.parent)pose[i+1]=pose[i+1]!.multiply(pose[node.parent]!);});
+ const names=new Map([...shape.columns].map(([name,column])=>[column,name]));
+ for(const part of shape.parts){
+  if(part.stripe||part.crew||(plain?part.far!==2:part.far===2||part.size===3))continue;
+  const first=positions.length/3,matrix=pose[part.node]!,[r,g,b]=shape.finishes[part.column]!.albedo,finish=copyFinish(names.get(part.column)!),byte=(v:number)=>Math.round(255*Math.sqrt(Math.min(1,Math.max(0,v))));
+  for(let i=part.start*3;i<(part.start+part.count)*3;i+=3){
+   Vector3.TransformCoordinatesFromFloatsToRef(shape.positions[i]!,shape.positions[i+1]!,shape.positions[i+2]!,matrix,at);positions.push(at.x,at.y,at.z);
+   normals.push(shape.normals[i]!,shape.normals[i+1]!,shape.normals[i+2]!);tones.push(byte(r),byte(g),byte(b),finish);
+  }
+  for(const i of part.indices)indices.push(first+i-part.start);
+ }
+ return{positions:Float32Array.from(positions),normals:Float32Array.from(normals),tones:Uint8Array.from(tones),indices:Uint32Array.from(indices)};
 }
 
 /** Frames between two turns of the wheels at each detail level (0 beyond TRIM_PARTS_M, 2 near by). */
@@ -260,6 +284,7 @@ function rivalSkin(shape:ActorTemplate,id:string):ActorTemplate{
 export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,model=0,id=''):ActorVisual{
  const shape=rivalSkin(template(scene,def,level,isRoadVehicle(def)?model:0),id),root=new TransformNode(def.id+'-rig',scene),nodes:TransformNode[]=[];
  for(const node of shape.nodes){const made=new TransformNode(node.name,scene);made.parent=node.parent?nodes[node.parent-1]!:root;made.position.copyFrom(node.position);nodes.push(made);}
+ const gear=nodes.filter(n=>/^(exit-door|rescue-door|tilting-bed|wheel-yoke)$/.test(n.name));
  const poseDriver=bindDriver(nodes);
  const coupled=isRig(def.id);
  const wheels=shape.wheelNodes.map(({steer,spin,front,as})=>({steer:nodes[steer-1]!,spin:nodes[spin-1]!,front,...(as===undefined?{}:{as})}));
@@ -342,6 +367,8 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
  return{root,meshes,wheels,skin,
   update(state:VehicleState,brake=false,reducedMotion=false){
    poseDriver?.(-state.steeringAngleRad*10.5,-state.accelerationMps2,reducedMotion);
+   if(road)skin.crew(!state.outside);
+   if(gear.length)poseEquipment(gear,state,def);
    skin.film(state);const c=state.cosmetics;
    if(c.paint!==paint){paint=c.paint;skin.colour(painted,paint);if(!road){skin.colour(skin.column('helmet'),paint);skin.colour(skin.column('suit'),paint);skin.colour(skin.column('piping'),'#152234');}}
    if(brake!==brakes){brakes=brake;tailLamps();}
@@ -375,7 +402,7 @@ export function createActorVisual(scene:Scene,def:VehicleDefinition,level=5,mode
 const CAR_LAMPS=[RUNNING_GLOW,BRAKE_GLOW] as const,RIDER_LAMPS=[[.65,.018,.008],[2,.018,.008]] as const;
 
 /** Parts that stay as they are: see-through, reflecting or lit by a picture of their own, or only there when the filler is open. */
-const APART=/^(swept-glazing|side-mirror-surface|rear-view-mirror|live-display|energy-service-(opening|collar|cover))$/;
+const APART=/^(driver-cushion|swept-glazing|side-mirror-surface|rear-view-mirror|live-display|energy-service-(opening|collar|cover))$/;
 /** The player's own car, with its cockpit: createCarVisual with its solid parts in two meshes, one under clear coat and one not, in place of about thirty. */
 export function createPlayerVisual(scene:Scene,def:VehicleDefinition,level=5):CarVisual{
  const rig=createCarVisual(scene,def,true,level),solid=rig.meshes.filter(mesh=>!APART.test(mesh.name));

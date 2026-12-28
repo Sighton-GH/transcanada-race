@@ -8,9 +8,17 @@ import type { Vec3 } from '../vehicles';
 
 interface Turn { x: number; y: number; z: number; w: number }
 /** Where a struck thing was when its piece of road was last taken away, and how it moved: it is there again when the road comes back in the same drive. */
-interface Kept { at: Vec3; turn: Turn; crush: number; velocity?: Vec3; spin?: Vec3 }
-const kept = new WeakMap<PhysicsWorld, Map<string, Kept>>();
-export const forgetProps = (physics: PhysicsWorld): void => void kept.delete(physics);
+export interface Kept { at: Vec3; turn: Turn; crush: number; velocity?: Vec3; spin?: Vec3 }
+/** By whoever put the things there. */
+const kept = new WeakMap<object, Map<string, Kept>>();
+export const forgetProps = (owner: object): void => void kept.delete(owner);
+/** For things that are not part of a scene: who remembers them, their weight, and who hears of each blow (the change of speed, in the thing's own frame). */
+export interface SceneBodyOptions { readonly owner: object; readonly massKg: number; blow(change: Vec3): void }
+const turnBack = (q: Turn, v: Vec3): Vec3 => {
+  // By the inverse of a unit quaternion.
+  const x = -q.x, y = -q.y, z = -q.z, tx = 2 * (y * v.z - z * v.y), ty = 2 * (z * v.x - x * v.z), tz = 2 * (x * v.y - y * v.x);
+  return { x: v.x + q.w * tx + y * tz - z * ty, y: v.y + q.w * ty + z * tx - x * tz, z: v.z + q.w * tz + x * ty - y * tx };
+};
 
 /** So many struck things move at once; they come to rest within seconds and make room for others. */
 export const MAX_MOVING = 64;
@@ -39,16 +47,20 @@ export class SceneBody {
   private crush = 0;
   private slow = 0;
   private speed = 0;
+  private velocity: Vec3 = { x: 0, y: 0, z: 0 };
+  private readonly owner: object;
   /** Struck: no longer held to its place on the road. */
   private loose = false;
-  constructor(private readonly physics: PhysicsWorld, private readonly route: WorldRoute, private readonly item: SceneItem, readonly at: Vec3, private readonly half: Vec3, heading: number) {
-    this.start = { ...at }; this.heading = heading; this.turn = about(heading); this.mass = sceneMass(item.model); this.key = `${item.s}/${item.seed}/${item.model.kind}`;
-    const before = kept.get(physics)?.get(this.key);
+  constructor(private readonly physics: PhysicsWorld, private readonly route: WorldRoute, private readonly item: SceneItem, readonly at: Vec3, private readonly half: Vec3, heading: number, private readonly options?: SceneBodyOptions) {
+    this.owner = options?.owner ?? physics; this.start = { ...at }; this.heading = heading; this.turn = about(heading); this.mass = options?.massKg ?? sceneMass(item.model); this.key = `${item.s}/${item.seed}/${item.model.kind}`;
+    const before = kept.get(this.owner)?.get(this.key);
     if (before) { Object.assign(this.at, before.at); this.turn = before.turn; this.crush = before.crush; this.loose = this.mass < HEAVY_KG; this.show(); } else displaced.delete(item);
     this.park();
     if (before?.velocity && before.spin) { this.wake(); this.body?.setLinvel(before.velocity, true); this.body?.setAngvel(before.spin, true); }
   }
   get moving(): boolean { return !!this.body; }
+  /** Its middle and its turn now. */
+  get pose(): { readonly at: Vec3; readonly turn: Readonly<Turn>; readonly loose: boolean } { return { at: this.at, turn: this.turn, loose: this.loose }; }
   get sliding(): boolean { return this.speed >= STILL_MPS; }
   inReachOf(other: SceneBody): boolean {
     const span = Math.hypot(this.half.x, this.half.z) + Math.hypot(other.half.x, other.half.z);
@@ -89,11 +101,12 @@ export class SceneBody {
   step(near: boolean): void {
     const b = this.body; if (!b) return;
     if (b.isSleeping()) { this.speed = 0; if (!near && ++this.slow > 30) { this.removeBody(b); this.park(); } return; }
-    const v = b.linvel(), before = this.speed, speed = this.speed = Math.hypot(v.x, v.y, v.z), heavy = this.mass >= HEAVY_KG;
+    const v = b.linvel(), was = this.velocity, before = this.speed, speed = this.speed = Math.hypot(v.x, v.y, v.z), heavy = this.mass >= HEAVY_KG;
+    this.velocity = v; if (this.options && Math.hypot(v.x - was.x, v.y - was.y, v.z - was.z) > .8) this.options.blow(turnBack(b.rotation(), { x: v.x - was.x, y: v.y - was.y, z: v.z - was.z }));
     if (!this.loose) {
       if (heavy && speed >= STILL_MPS !== before >= STILL_MPS) b.collider(0).setCollisionGroups(speed >= STILL_MPS ? PROP_SLIDING_GROUPS : PROP_RESTING_GROUPS);
       if (speed < STILL_MPS && Math.abs(b.angvel().y) < .04) { if (!near && ++this.slow > 30) { this.removeBody(b); this.park(); } return; }
-      if (!heavy) this.release(b);
+      if (!heavy) { this.release(b); this.velocity = b.linvel(); }
     }
     this.slow = 0;
     const { origin } = this.physics, pos = b.translation(), p = this.route.project(pos.x + origin.x, pos.z + origin.z, this.item.s, 180); this.turn = b.rotation();
@@ -113,13 +126,16 @@ export class SceneBody {
     displaced.set(this.item, { x: this.at.x - this.start.x, y: this.at.y - this.start.y, z: this.at.z - this.start.z, middle: this.half.y, crush: this.crush, turn: turnedBy(this.turn, this.heading) });
   }
   private keep(motion?: Pick<Kept, 'velocity' | 'spin'>): void {
-    let all = kept.get(this.physics); if (!all) kept.set(this.physics, all = new Map());
-    all.set(this.key, { at: { ...this.at }, turn: this.turn, crush: this.crush, ...motion });
+    let all = kept.get(this.owner); if (!all) kept.set(this.owner, all = new Map());
+    const { x, y, z, w } = this.turn; // Plain values: a save takes nothing of the engine's own.
+    all.set(this.key, { at: { ...this.at }, turn: { x, y, z, w }, crush: this.crush, ...motion });
   }
   dispose(): void {
-    if (this.body && this.loose) { const b = this.body, still = b.isSleeping(); this.step(true); if (this.body) this.keep(still ? undefined : { velocity: b.linvel(), spin: b.angvel() }); }
+    if (this.body && this.loose) { const b = this.body, still = b.isSleeping(); this.step(true); if (this.body) this.keep(still ? undefined : { velocity: { ...b.linvel() }, spin: { ...b.angvel() } }); }
     if (this.fixed) this.physics.removeFixture(this.fixed);
     if (this.body) this.removeBody(this.body);
     debris.get(this.route)?.delete(this.item);
   }
 }
+export const savedProps=(physics:PhysicsWorld)=>[...(kept.get(physics)??new Map<string,Kept>())];
+export function restoreProps(physics:PhysicsWorld,items:[string,Kept][]){kept.set(physics,new Map(items))}

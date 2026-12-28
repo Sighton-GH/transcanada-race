@@ -47,14 +47,15 @@ export interface TacticalUnit extends RankedUnit {
  * down and there are two or more behind, the nearest drives past to do so and the next takes the tail. In front: up to `block` units
  * slow down together, led by the one in the car's own lane; the others wait further on.
  */
-export function assignParts(units: readonly TacticalUnit[], block: number, mayPass: boolean): Map<string, { role: PoliceRole; rank: number }> {
+export function assignParts(units: readonly TacticalUnit[], block: number, mayPass: boolean, quarryMps = 45): Map<string, { role: PoliceRole; rank: number }> {
   const parts = new Map<string, { role: PoliceRole; rank: number }>(), byId = (a: RankedUnit, b: RankedUnit) => a.id < b.id ? -1 : 1;
   const behind = units.filter(u => u.gapM > 0).sort((a, b) => a.gapM - b.gapM || byId(a, b)), ahead = units.filter(u => u.gapM <= 0).sort((a, b) => b.gapM - a.gapM || byId(a, b));
   const pacers = ahead.filter(u => !u.rider), lead = pacers.find(u => u.inLane && u.gapM > -140) ?? pacers[0];
   let pacing = 1, near = false;
   ahead.forEach((u, rank) => {
     const pace = !u.rider && block > 0 && (u === lead || pacing < block);
-    if (pace && u.gapM > -320) near = true;
+    // One that the car reaches within some seconds is there in time; nobody needs to pass for it.
+    if (pace && u.gapM > -clamp(quarryMps * 8, 100, 320)) near = true;
     parts.set(u.id, { role: pace ? 'pace' : 'hold', rank: u === lead ? 0 : pace ? pacing++ : rank });
   });
   const past = mayPass && block > 0 && !near && behind.length > 1 ? behind.find(u => !u.rider && !u.heavy && u.gapM < 260) : undefined;
@@ -135,3 +136,10 @@ export function crosswiseRad(lengthM: number, widthM: number, roomM: number): nu
   return low;
 }
 export function isHeavy(model: string): boolean { return model === 'police-van' || model === 'police-swat' || model === 'police-armoured'; }
+
+/** Metres a driver needs from first seeing a blockade or a strip to standing still before it, on a road with this grip. */
+export function warningDistance(speedMps: number, grip: number): number { const v = Math.max(0, speedMps); return 70 + v * 2.5 + v * v / (10 * clamp(grip, .18, 1)); }
+/** Speed of a racer on the way to the open lane of a blockade: slow enough to stop behind whoever is still in it (`hold`), else through it at 50 km/h. */
+export function fieldSpeed(distanceM: number, grip: number, hold: boolean): number {
+  return Math.sqrt((hold ? 0 : 196) + 2 * 3.8 * clamp(grip, .18, 1) * Math.max(0, distanceM - (hold ? 25 : 12)));
+}

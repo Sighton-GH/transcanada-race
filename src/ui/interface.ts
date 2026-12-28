@@ -1,6 +1,7 @@
 import {MapRelief} from './map-relief';
 import {arrivalPhoto,garageViews,photoControls} from './photo-options';
 import {trials as pack} from '../trials/pack-6';
+import {aheadAlert,dispatch} from '../ai/dispatch';
 import { policeMarker } from '../ai/speed-check';
 import {CAR_OUTLINES} from './car-outlines';
 import {drawnWeather,skyCover,skyUtcMs} from '../race/drive-look';
@@ -105,8 +106,8 @@ export class GameUI {
  constructor(private readonly action:UIAction){
   this.app=document.querySelector('#app')!;
   this.app.innerHTML=PAGE;
-  this.app.dataset.hud=pack.hud;this.app.dataset.studio=pack.studio;
-  if(pack.studio==='a')photoControls(this.app.querySelector<HTMLElement>('#photo-tools')!,this.abort.signal);
+  this.app.dataset.hud=pack.hud;
+  photoControls(this.app.querySelector<HTMLElement>('#photo-tools')!,this.abort.signal);
   this.canvas=this.app.querySelector('#world')!;this.setupMinimap();this.menu=this.app.querySelector('#menu')!;this.hud=this.app.querySelector('#hud')!;this.overlay=this.app.querySelector('#overlay')!;this.toastElement=this.app.querySelector('#toast')!;
   this.app.addEventListener('click',e=>{const pressed=(e.target as Element).closest<HTMLButtonElement>('[data-choose],[data-tab]');if(pressed){if(pressed.dataset.tab)this.showTab(pressed.dataset.tab);else choose(this.overlay,pressed);return;}const b=(e.target as Element).closest<HTMLElement>('[data-action]');if(!b||b instanceof HTMLButtonElement&&b.disabled)return;e.preventDefault();if(b.dataset.action==='saves')this.saves();else this.action(b.dataset.action!,b.dataset.value);if(this.hud.contains(b))b.blur();},{signal:this.abort.signal});
   // The arrow keys move between buttons and links; fields keep them for their own values.
@@ -137,11 +138,6 @@ export class GameUI {
  private menuRoot():HTMLElement|null{return this.modal?this.overlay:!this.menu.hidden?this.menu:!this.app.querySelector<HTMLElement>('#photo-tools')!.hidden?this.app.querySelector<HTMLElement>('#photo-tools'):null;}
  /** `progress` 0 to 1 fills the bar; without it the bar only shows that work goes on. */
  loading(text:string,progress?:number){
-  if(pack.prepare==='a'){
-   if(progress!==undefined&&Number.isFinite(progress)){
-    progress=Math.min(1,Math.max(0,progress));text+=' · '+Math.floor(progress*100)+'%'
-   }else progress=undefined
-  }
   this.app.querySelector('#loading')!.removeAttribute('hidden');this.app.querySelector('#loading-text')!.textContent=text;
   const line=this.app.querySelector<HTMLElement>('#loading-line')!;line.classList.toggle('measured',progress!==undefined);
   if(progress===undefined)line.removeAttribute('aria-valuenow');else{line.setAttribute('aria-valuenow',String(Math.round(progress*100)));line.querySelector<HTMLElement>('i')!.style.transform=`scaleX(${progress})`;}
@@ -231,6 +227,7 @@ export class GameUI {
   let lon:number,lat:number;try{({lon,lat}=route.frame.toGlobal(vehicle.position));}catch{return;}
   const data=map.mapData;if(data){const area=this.places.update(data,...map.mapXY(lon,lat),campaign.elapsedS);this.currentArea=this.places.current;if(area)this.placeSign(area);}
   const markers:MinimapMarker[]=[];
+  const alert=aheadAlert(campaign,vehicle.speedMps);if(alert){const p=route.sample(alert.station);markers.push({lon:p.lon,lat:p.lat,kind:alert.kind==='Spike strip'?'strip':'block'});}
   for(const rival of campaign.rivals)if(rival.status==='racing'||rival.status==='servicing'){const p=route.sample(rival.progressM);markers.push({lon:p.lon,lat:p.lat,kind:'rival',colour:rival.colour});}
   for(const actor of this.mapTraffic?.()??[])if(policeMarker(actor)){try{const g=route.frame.toGlobal(actor.vehicle.position);markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
   const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);
@@ -317,7 +314,8 @@ export class GameUI {
   <h3>Game</h3><div class="tiles">${tile('settings','Settings','settings')}${tile('controls','Controls','keys')}${tile('fullscreen',document.fullscreenElement?'Leave full screen':'Full screen','screen')}${tile('save-log','Save diagnostics file','save')}${home?'':menu}</div>${canResume?'':resume}</div>
   ${canSave||arrived?'':`<p class="fine-print">Save drive needs the car on the road with its wheels on the ground.</p>`}${canRestore||arrived?'':'<p class="fine-print">This drive has no checkpoint to go back to yet.</p>'}${canResume?this.speedLimitField('pause-speed',options.vehicle):''}${canResume&&!options.race?`<label class="field speed-limit"><span>Autopilot speed</span><input id="pause-autopilot-speed" type="number" min="${AUTOPILOT_KMH.min}" max="${AUTOPILOT_KMH.max}" step="1" inputmode="numeric" placeholder="Flat out" value="${options.autopilotKmh||''}"><small>km/h. Up to 130 it keeps to its lane; empty is as fast as it can</small></label>`:''}
   <h3>Files</h3><div class="tiles file-actions"><button class="tile" data-action="export">${icon('save')}Export save</button><label class="tile file-control">${icon('open')}Import save<input type="file" id="import-save" accept="application/json,.json"/></label><label class="tile file-control">${icon('open')}Import replay<input type="file" id="import-replay" accept=".tcrreplay,.json,application/json,application/octet-stream"/></label></div><p class="fine-print">Saves stay in this browser. Export a copy before you clear browser data.</p>`,'',canResume);
-  if(arrived&&pack.studio==='a'){
+  if(arrived){
+   // The car where it arrived, as it was drawn at that moment.
    const photo=document.createElement('canvas');photo.id='arrival-frame';photo.width=640;photo.height=Math.round(640*this.canvas.height/Math.max(1,this.canvas.width))
    photo.style.width='100%';photo.setAttribute('aria-label','Arrival photograph')
    photo.getContext('2d')?.drawImage(arrivalPhoto(this.canvas),0,0,640,photo.height)
@@ -334,7 +332,7 @@ export class GameUI {
   <section ${panel('tuning')}><label class="row"><span>Preset</span><select id="tuning-preset">${Object.keys(TUNING_PRESETS).map(p=>`<option value="${p}">${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}<option value="custom" selected>Current setup</option></select></label>${sliders}<label class="row"><span>Tyres</span><select data-tune="tyreCompound">${['road','sport','all-weather'].map(p=>`<option value="${p}" ${tun.tyreCompound===p?'selected':''}>${p[0]!.toUpperCase()+p.slice(1)}</option>`).join('')}</select></label><button class="secondary" data-action="reset-tuning">Reset to stock</button></section>
   <p class="fine-print">Figures follow the published ${esc(def.reference.trim)}; handling is estimated and nitro is fictional.</p>`,`<span class="footer-note">${esc(def.name)}</span><button class="primary" data-action="close">Use this car ${iconArrow}</button>`,true,tabBar(GARAGE_TABS,tab,'Garage sections'));
   const details=this.overlay.querySelector<HTMLElement>('.car-details')
-  if(pack.studio==='a'&&details)garageViews(details)
+  if(details)garageViews(details);
  }
  /** The power the car is tuned to, with the published figure beside it once they differ. */
  private powerFigure(vehicle:VehicleState):string{const stock=getVehicleDefinition(vehicle.definitionId).peakPowerW/1000,tuned=stock*vehicle.tuning.power;return `<small>${vehicle.tuning.power===1?'Power':`Power, stock ${Math.round(stock)}`}</small><b>${Math.round(tuned)} <span>kW</span></b>`;}
@@ -355,7 +353,7 @@ export class GameUI {
   const race=this.race,route=this.route;if(!race||!route)return;
   const finish=raceFinish(race.sections),lastM=finish.chainageM-JUMP_FINISH_ROOM_M,towns=[{name:race.sections[0]!.leg.from,atM:0},...racePlaces(race.sections).map(place=>({name:place.name,atM:place.startM}))],named=[...towns,{name:finish.name,atM:finish.chainageM}];
   const carM=Math.min(lastM,car.progressM);
-  const profile=pack.studio==='a'?Array.from({length:241},(_,i)=>i+','+(40-Math.min(39,Math.max(0,route.sample(finish.chainageM*i/240).height*.018)))).join(' '):'';
+  const profile=Array.from({length:241},(_,i)=>i+','+(40-Math.min(39,Math.max(0,route.sample(finish.chainageM*i/240).height*.018)))).join(' ');
   this.showModal('map','Go to a place on the map',`<div class="map-picker"><div class="map-view"><canvas id="highway-map" role="img" aria-label="Map of the highway from ${esc(named[0]!.name)} to ${esc(finish.name)}. Press on the road to pick a place, drag to move the map, scroll or pinch to zoom."></canvas><div class="map-zoom"><button type="button" data-map="in" aria-label="Zoom in">+</button><button type="button" data-map="out" aria-label="Zoom out">−</button><button type="button" data-map="whole">Whole road</button></div></div>
   ${profile?`<svg role="img" aria-label="Route elevation from start to finish" viewBox="0 0 240 42" preserveAspectRatio="none" style="width:100%;height:48px"><polygon points="0,42 ${profile} 240,42" fill="#477466"/><polyline points="${profile}" stroke="#baf5de" fill="none" stroke-width="1"/><path id="profile-pin" d="M0 0V42" stroke="#ffce63" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`:''}
   <label class="map-along"><span>Along the road</span><input id="map-place" aria-label="Along the road" data-first type="range" min="0" max="${Math.floor(lastM/1000)}" step="1" value="${Math.round(carM/1000)}"/></label>
@@ -370,7 +368,7 @@ export class GameUI {
    for(const button of this.overlay.querySelectorAll<HTMLElement>('[data-town]'))button.setAttribute('aria-pressed',String(Math.abs(Number(button.dataset.town)-atM)<1));};
   const canvas=this.overlay.querySelector<HTMLCanvasElement>('#highway-map')!;let map:HighwayMap|null=null;
   // Without a canvas to draw on, the slider and the towns still choose.
-  if(typeof Path2D!=='undefined'&&canvas.getContext?.('2d')){map=this.highwayMap=new HighwayMap(canvas,{relief:terrain&&pack.studio==='a'?new MapRelief(terrain):undefined,points:route.points,finishM:finish.chainageM,carM,carHeading:car.heading,lastM,places:named,data:this.minimap?.mapData??null,picked:atM=>show(atM)});
+  if(typeof Path2D!=='undefined'&&canvas.getContext?.('2d')){map=this.highwayMap=new HighwayMap(canvas,{relief:terrain?new MapRelief(terrain):undefined,points:route.points,finishM:finish.chainageM,carM,carHeading:car.heading,lastM,places:named,data:this.minimap?.mapData??null,picked:atM=>show(atM)});
    if(!this.minimap?.mapData)void this.mapLoad?.then(()=>{const data=this.minimap?.mapData;if(data&&this.highwayMap===map)map?.setData(data);});}
   if(profile){
    const graph=this.overlay.querySelector<SVGSVGElement>('.map-picker svg[viewBox="0 0 240 42"]')
@@ -484,7 +482,7 @@ export class GameUI {
  set('hud-limiter',vehicle.limiterEnabled?`LIMIT ${Math.round(vehicle.limiterTargetMps*3.6)}`:'LIMITER OFF');set('hud-cruise',vehicle.cruiseActive?`CRUISE ${Math.round(vehicle.cruiseTargetMps*3.6)}`:'CRUISE OFF');set('hud-mode',performanceMode?'PERFORMANCE':'ROAD');
   // Only what is on, and only trouble worth looking at: a calm drive shows none of these.
   this.toggle('#hud-limiter',vehicle.limiterEnabled);this.toggle('#hud-cruise',vehicle.cruiseActive);this.toggle('#hud-mode',performanceMode);
-  const calm=campaign.pursuit.stage==='calm'&&!campaign.pursuit.wanted?.offences;set('pursuit-status',pursuitStatusLabel(campaign.pursuit).replace('PURSUIT · PURSUIT','PURSUIT'));this.toggle('#pursuit-status',!calm);this.flag(this.node('#pursuit-status'),'chased',!['calm','noticed','cooldown'].includes(campaign.pursuit.stage));
+  const calm=campaign.pursuit.stage==='calm'&&!campaign.pursuit.wanted?.offences;set('pursuit-status',dispatch(campaign,vehicle.speedMps)||pursuitStatusLabel(campaign.pursuit).replace('PURSUIT · PURSUIT','PURSUIT'));this.toggle('#pursuit-status',!calm);this.flag(this.node('#pursuit-status'),'chased',!['calm','noticed','cooldown'].includes(campaign.pursuit.stage));
   this.toggle('#station-button',!!this.stationHint?.includes(' HERE'));this.flag(this.node('#drive-keys'),'done',campaign.elapsedS>DRIVE_KEYS_S);
   set('service-status',['idle','cancelled','complete'].includes(vehicle.service.phase)?(vehicle.service.cooldownS>0&&vehicle.service.reason?vehicle.service.reason:this.stationHint?this.stationHint+(fraction<.9?` · ${formatMoney(Math.ceil(fillCost(vehicle,false)))} TO FILL`:''):'SUPPORT READY'):vehicle.service.mode==='stationary'?(vehicle.service.phase==='transferring'?`${def.propulsion==='electric'?'CHARGING':'FILLING UP'} · ${Math.round(fraction*100)}%${this.bill?` · ${this.bill}`:''}`:'STATION · STAY STOPPED'):(supportTruckHud(vehicle,fraction)??'TRUCK · ON ITS WAY')+(this.bill?` · ${this.bill}`:''));this.toggle('#service-status',this.shown.get('#service-status')!=='SUPPORT READY');this.flag(this.node('#service-status'),'service-active',!['idle','cancelled','complete'].includes(vehicle.service.phase));
  const ranked=isRace(campaign);

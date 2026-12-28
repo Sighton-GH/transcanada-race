@@ -4,7 +4,7 @@
  * the car (src/world/solid-land.ts) is seen this way at every level.
  *
  * All in one draw. Each tree keeps its place in the buffers while it is near, so moving on writes only the few that come
- * and go. They rise out of the ground at the edge of their reach (forest-shaders.ts), so none appears at once.
+ * and go. Each comes in at a distance of its own at the edge of their reach (forest-shaders.ts).
  */
 import {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {VertexBuffer} from '@babylonjs/core/Buffers/buffer';
@@ -13,7 +13,7 @@ import type {Scene} from '@babylonjs/core/scene';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import {itemsAround,TREE_STRIDE,type SolidLand} from '../../world/solid-land';
 import type {SceneryLook} from '../scenery-look';
-import {CLOSE_RISE,CLOSE_TREES_M} from './close-reach';
+import {CLOSE_WHOLE,CLOSE_TREES_M} from './close-reach';
 import {leanCard,type Fall} from '../../world/tree-fall';
 import {drawnHeight,farCards,fillTree,type ForestGround,type ForestTree} from './forest';
 
@@ -40,7 +40,7 @@ export class CloseTrees {
  /** Once a frame, with the camera's place in the route's frame. True where other trees stand here now. */
  update(x:number,z:number,detail:number,look:SceneryLook):boolean{
   const all=detail!==this.detail||look!==this.look;if(!all&&this.at&&Math.hypot(x-this.at.x,z-this.at.z)<=STEP_M)return false;
-  this.at={x,z};this.detail=detail;this.look=look;const full=CLOSE_TREES_M[detail]??0;this.reach=full/CLOSE_RISE;
+  this.at={x,z};this.detail=detail;this.look=look;const full=CLOSE_TREES_M[detail]??0;this.reach=full/CLOSE_WHOLE;
   // Whatever comes within reach before the next look is there already, folded away.
   const reach=this.reach+STEP_M,{wanted}=this,numbers=new Map<number,CloseTile>();wanted.clear();
   for(const {number,tile} of this.tiles.values()){
@@ -73,7 +73,7 @@ export class CloseTrees {
  private clear(slot:number):void{this.data[1]!.fill(0,slot*16,slot*16+16);}
  private write(slot:number,tree:ForestTree,look:SceneryLook):void{
   const {position,size,dress,tone}=farCards([tree],look,this.anchor);
-  // A width below nothing tells the shader that this tree rises with its distance; how far, stands beside it.
+  // A width below nothing tells the shader that this tree comes in with its distance; how far off, the material knows.
   for(let c=0;c<4;c++)size[c*4]=-size[c*4]!;
   this.data[0]!.set(position,slot*12);this.data[1]!.set(size,slot*16);this.data[2]!.set(dress,slot*16);this.data[3]!.set(tone,slot*16);
  }

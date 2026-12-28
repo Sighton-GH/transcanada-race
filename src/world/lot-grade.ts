@@ -1,4 +1,3 @@
-import {pack7} from '../trials/pack-7';
 // Project only edges entirely within a mapped lot. State 1 pins the boundary
 // next to reserved roadwork, state 2 allows a cut or fill.
 export function gradeLots(p:Float32Array,ix:Uint32Array,state:Uint8Array,adjust:boolean){
@@ -23,7 +22,7 @@ export function gradeLots(p:Float32Array,ix:Uint32Array,state:Uint8Array,adjust:
       if(b)p[v+1]-=delta;
       change=Math.max(change,Math.abs(delta));
     }
-    if(pack7.carry==="b")for(let i=0;i<ix.length;i+=3)change=Math.max(change,projectLot(p,state,ix[i],ix[i+1],ix[i+2]));
+    for(let i=0;i<ix.length;i+=3)change=Math.max(change,projectLot(p,state,ix[i],ix[i+1],ix[i+2]));
     if(change<.001)break;
   }
   let grade=0,x=0,z=0;

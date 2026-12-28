@@ -1,4 +1,3 @@
-import {pack7} from '../trials/pack-7';
 import {civicSite} from './civic-fittings';
 import {walk} from './line-plan';
 import {STREETS} from './land-classes';
@@ -35,7 +34,7 @@ export function pedestrianDetails(input:ThingsInput,out:ThingBuilder,walks:Float
       }
       out.face(corners,rgb);
     };
-    const mapped=pack7.civic!=='now'&&input.cells.some(cell=>cell.data.things.some(([kind,u,v])=>
+    const mapped=input.cells.some(cell=>cell.data.things.some(([kind,u,v])=>
       kind===THINGS.crossing&&Math.hypot(x+anchor.x-cell.x-u*LAND_STEP_M,z+anchor.z-cell.z-v*LAND_STEP_M)<6));
     if(!mapped)for(let a=-half+1;a<half;a+=.85){
       const p=at(a,0);
@@ -228,7 +227,7 @@ export function streetAxis(input:ThingsInput,x:number,z:number,other?:{nx:number
   return axis;
 }
 export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
-  let remaining=pack7.civic==='c'?24:32;
+  let remaining=24;
   const painted=new Set<string>();
   const {anchor,bounds:b,interval,route}=input;
   const occupied:{x:number;z:number}[]=[];
@@ -251,7 +250,7 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
     finish();return true;
   }
   for(const c of input.cells)for(const [k,u,v,period,offset,green,yellow] of c.data.things){
-    if(k<THINGS.hydrant||k===THINGS.crossing&&pack7.civic==="now")continue;
+    if(k<THINGS.hydrant)continue;
     const x=c.x+u*LAND_STEP_M,z=c.z+v*LAND_STEP_M;
     if(x<b.x0||x>=b.x1||z<b.z0||z>=b.z1)continue;
     const a=streetAxis(input,x,z);
@@ -271,8 +270,8 @@ export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
       }continue;
     }
     if(k>=THINGS.bench){
-      if(remaining>0&&pack7.civic!=="now"&&(k<=THINGS.play||pack7.civic!=="a")){
-        const spread=pack7.civic==='c'&&k>THINGS.bench;
+      if(remaining>0){
+        const spread=k>THINGS.bench;
         for(let j=0;j<(spread?17:1);j++){
           const radius=j===0?0:j<9?6:12;
           const X=x+Math.cos(j*Math.PI/4)*radius,Z=z+Math.sin(j*Math.PI/4)*radius;

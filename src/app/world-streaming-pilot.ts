@@ -1,6 +1,6 @@
 import {frontage} from '../world/frontage';
 import { sectionMeeting, type SectionMeeting } from '../world/section-meeting';
-import {pack7} from '../trials/pack-7';
+import { parkedCars } from '../world/parked-cars';
 import {clearCover} from '../world/cover-clearance';
 import {tileClocks} from './tile-workshop-timing';
 import {stitchPlan} from '../world/junction-plan';
@@ -612,7 +612,7 @@ async function placeTerrainBuildings(route: WorldRoute, leases: PilotSurfaceLeas
   };
   const buildings = await run(tileBuildingSteps({ route, osm, sampler: new SurfaceSampler([terrain.mesh], 48), anchor: terrain.anchor, interval: terrain.mesh.interval }));
   if (!buildings.length) return buildings;
-  if(pack7.homes!=="now"&&use)for(const b of buildings)if((b.roadM??Infinity)<=60){b.frontage=frontage(b,(x,z)=>use.at(x,z));b.region7=use.region(b.ring[0].x,b.ring[0].z)??undefined;}
+  if(use)for(const b of buildings)if((b.roadM??Infinity)<=60){b.frontage=frontage(b,(x,z)=>use.at(x,z));b.region=use.region(b.ring[0].x,b.ring[0].z)??undefined;}
   const facades = await run(facadeSteps(buildings, terrain.anchor));
   const { walls, roofs } = buildingMeshes(buildings, terrain.anchor);
   for (const [kind, surface] of [['building', walls], ['roof', roofs]] as const) {
@@ -932,8 +932,10 @@ export class WorldStreamingPilot {
             }
             const landField = (physics as Partial<PhysicsWorld>).land, ground = leases.find(lease => lease.kind === 'terrain')?.mesh;
             if (landField && ground?.solidLand) {
-              landField.addTile(tile.id, ground.forest, ground.solidLand);
+              const cars = ground.things?.parked?.length ? parkedCars(tile.id, ground.things.parked, ground.solidLand.things, ground.solidLand.up) : [];
+              landField.addTile(tile.id, ground.forest, ground.solidLand, new Set(cars.map(car => car.solid)));
               cleanups.push(() => landField.removeTile(tile.id));
+              if (cars.length) { const field = (physics as Partial<PhysicsWorld>).parked; field?.addTile(tile.id, cars, route); cleanups.push(() => field?.removeTile(tile.id)); }
             }
             committedSurfaces.push(...leases);
             meshOrigins.set(tile.id, tile.pilotMeshOrigin!);

@@ -1,4 +1,3 @@
-import {trials as pack} from '../../trials/pack-6';
 /**
  * The one water of the game. Rivers, lakes and the sea are drawn by four kinds of material: the level sheets of the
  * coast, the ground beside the road and the hillside behind it (whose water comes from the land map), and the far land.
@@ -203,14 +202,13 @@ vec2 wtRings(vec2 place,float metres,float time){
 const TILES=[4096/71,819.2/43,819.2/149,4096/2700].map(v=>v.toFixed(5));
 /**
  * Works a water pixel out into `slColour`, haze and all. `wtShare`: how much of the pixel is water; `wtShore`: metres to
- * the shore (far more where that is not known); `wtDx`, `wtDy`: how far the next pixels lie over the ground.
+ * the shore (far more where that is not known); `wtBed`: how deep it is, below 0 where only the shore tells; `wtDx`, `wtDy`: how far the next pixels lie over the ground.
  */
-export const SHOAL_FOAM=`  // Froude number, velocity relative to the local shallow-water wave
-  // speed. The crest stays pinned to the bed as foam advects downstream.
+export const SHOAL_FOAM=`  // How fast the stream is against the waves of water this shallow (the Froude number): near one and above, it breaks over its bed.
   float froude=swift*inversesqrt(max(.38,9.81*depth));
   float shallow=smoothstep(.36,1.12,froude)*smoothstep(.06,.21,depth);
-  float ridge=sin(dot(place,current/max(.08,swift))*5.1+sin(place.x*3.2+place.y*1.7));
-  float foam=shallow*smoothstep(-.11,.79,.28*ridge+.72*riffle+.22);
+  // Along the banks and over bars; in the middle of a deep river the tongue of the current is only streaked.
+  float foam=shallow*smoothstep(.05,.9,riffle+.22)*.8*(1.-smoothstep(4.,7.5,wtShore));
   slColour=mix(slColour,light*vec3(.76,.86,.87),foam*(1.-wtIce.x)*(1.-smoothstep(.11,.52,grain)));
 `
 export const WATER_FINISH=`
@@ -251,15 +249,8 @@ export const WATER_FINISH=`
  if(rich>.5){seen=wtMirrored(r,spread*1.6);}else{seen=wtSkyAt(r);}
  seen=seen*slOpen;
  // Light from below: the water's own, and near the shore its bed.
- float depth=max(0.,wtShore)*wtClear.w;vec3 through=exp(wtClear.xyz*(-2.2*depth));
+ float depth=max(0.,wtShore)*wtClear.w;if(wtBed>=0.){depth=wtBed;}vec3 through=exp(wtClear.xyz*(-2.2*depth));
  vec3 below=wtBody.xyz*(.86+.28*gust);vec3 bed=vec3(.15,.135,.1)*(.75+.5*gust);below=mix(below,bed,through*(.65*(1.-smoothstep(0.,8.,wtShore))));
- ${pack.water==='a'?`
- float bankFade=1.-smoothstep(.1,3.9,wtShore);
- float pebbles=sin(place.x*13.2+sin(place.y*9.1))*cos(place.y*10.3-place.x*3.);
- float visibleBed=bankFade*(1.-smoothstep(.08,.42,grain));
- below=mix(below,vec3(.087,.077,.059)*(.96+.51*pebbles),visibleBed*.67);
- below=below*(1.+.12*bankFade*sin(wtShore*7.+time*1.8+pebbles)*(1.-wtIce.x));
- `:''}
  vec3 water=light*below;
  // Sun and moon on the slopes that turn their light to the eye.
  vec3 h=normalize(slSun.xyz+v);float hn=max(.05,dot(h,up));vec2 want=vec2(-h.x+up.x*hn,-h.z+up.z*hn)/hn;vec2 miss=want-lean;float width=2.*rough2+.00012;
@@ -275,7 +266,6 @@ export const WATER_FINISH=`
   float line=1.-smoothstep(.0,.45+grain,abs(wtShore-.75-.4*swing-fine*.5));water=mix(water,light*.62,line*wtBody.w*(.25+.5*fine)*(1.-smoothstep(.25,1.6,grain)));
  }
  if(wtIce.x>.01){
-  ${pack.water==='a'?'water=mix(water,vec3(.32,.48,.54)*light,bankFade*wtIce.x*.67);':''}
   // Ice grows out from the shore. Small lakes close, with snow blown into drifts over grey ice; rivers keep an open middle.
   float patch2=.5;float drift=.6;if(rich>.5){patch2=tex2Lod(wtWaves,place/210.,max(0.,log2(max(.001,grain)*${WAVE_PX}./210.))).z;drift=tex2Lod(wtWaves,place.yx/47.,max(0.,log2(max(.001,grain)*${WAVE_PX}./47.))).z;}
   float cover=smoothstep(-.03,.03,wtIce.x*1.35-.2-patch2*.55-.35*smoothstep(0.,8.,wtShore));float snowy=smoothstep(.28,.5,patch2*.4+drift*.6);
@@ -327,35 +317,20 @@ vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
   const write=(source:string)=>{const lean=plain?withoutPictures(source):source;return wgsl?toWgsl(lean,{uniforms:[...UNIFORMS,...LIGHT_UNIFORMS]}):toGlsl(lean);};
   const samplers=plain?'':wgsl?'var wtWavesSampler: sampler;var wtWaves: texture_2d<f32>;var wtPictureSampler: sampler;var wtPicture: texture_2d<f32>;\n':'uniform highp sampler2D wtWaves;uniform highp sampler2D wtPicture;\n';
   return {
-   CUSTOM_FRAGMENT_DEFINITIONS:(sheet?varying:'\n')+samplers+globals({wtDx:'vec2',wtDy:'vec2',wtShade:'float',wtShore:'float'},wgsl)+write(WATER_FUNCTIONS),
+   CUSTOM_FRAGMENT_DEFINITIONS:(sheet?varying:'\n')+samplers+globals({wtDx:'vec2',wtDy:'vec2',wtShade:'float',wtShore:'float',wtBed:'float'},wgsl)+write(WATER_FUNCTIONS),
    CUSTOM_FRAGMENT_MAIN_BEGIN:write('\nwtDx=dFdx(slAt.xz);wtDy=dFdy(slAt.xz);\n'),
    CUSTOM_FRAGMENT_BEFORE_FOG:write(`${kind==='corner'?'\n#ifdef WATER_HERE':''}
-${!sheet&&pack.shore==='a'?`
-if(${shore}>-1.55&&${shore}<.32){
- vec2 bedAt=(slAt.xz+slPlace.xy)*vec2(5.,7.);
- vec2 bedCell=floor(bedAt);
- float hue=fract(52.982*fract(dot(bedCell,vec2(.06711,.00584))));
- vec2 stoneAt=fract(bedAt)-vec2(.5)+vec2(.17,-.14)*(hue-.5);
- float roundness=length(stoneAt);
- float exposed=smoothstep(-1.55,-.38,${shore})*(1.-smoothstep(.02,.32,${shore}));
- float resolved=1.-smoothstep(.032,.16,max(length(wtDx),length(wtDy)));
- float stone=(1.-smoothstep(.26,.44,roundness))*resolved;
- float glint=1.-smoothstep(.03,.15,length(stoneAt-vec2(.12,.13)));
- vec3 bankTone=${out}.xyz*(.59+stone*(.09+.43*hue+.58*glint));
- ${out}=${v4}(mix(${out}.xyz,bankTone,exposed),${out}.w);
-}
-`:''}
 if(${share}>.003){
 wtShade=1.;
 #ifdef LIGHT0
 wtShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 #endif
 // The map tells the shore's distance only near it. From 8 m out the water counts as deep, so that it matches the water no map covers.
-wtShore=clamp(${shore},0.,8.);
+wtShore=clamp(${shore},0.,8.);wtBed=-1.;
 {
-${sheet?'vec4 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;':''}
+${sheet?'vec4 field='+(wgsl?'fragmentInputs.vCurrent':'vCurrent')+';vec2 current=field.xy;wtShore=field.z;wtBed=field.w;':''}
 ${sheet?'if(wtShore<0.){discard;}':''}
-${sheet&&pack.water!=='now'?WATER_FINISH.replace('float depth=max(0.,wtShore)*wtClear.w;', 'float depth=max(0.,wtShore)*wtClear.w;if(field.w>=0.){depth=field.w;}').replace('smoothstep(0.,8.,wtShore)','smoothstep(0.,8.,depth)'):WATER_FINISH}
+${WATER_FINISH}
 ${sheet?`
  float gravelNoise=.5+.5*sin(place.x*7.3+sin(place.y*9.))*sin(place.y*5.7);
  float bankWet=(1.-smoothstep(.05,1.4,wtShore))*(1.-smoothstep(.3,1.5,grain));
@@ -370,17 +345,16 @@ ${sheet?`
   float phase=fract(time*.25);
   vec2 front=place-current*(phase*4.);
   vec2 rear=place-current*(fract(phase+.5)*4.);
-  float crestA=sin(front.x*2.6+sin(front.y*3.1))+sin(front.y*2.9-front.x);
-  float crestB=sin(rear.x*2.6+sin(rear.y*3.1))+sin(rear.y*2.9-rear.x);
-  float riffle=.5*mix(crestA,crestB,abs(phase*2.-1.))*(1.-smoothstep(.4,1.8,grain));
-  ${pack.water==='a'?`
-  float whiteCap=smoothstep(.54,1.8,swift)*bankFade*smoothstep(.25,.84,riffle+.32*pebbles);
-  slColour=mix(slColour,light*vec3(.75,.86,.88),whiteCap*(1.-wtIce.x)*(1.-smoothstep(.13,.46,grain)));
-  `:''}
-  ${pack.water==='b'?`
-${SHOAL_FOAM}  `:''}
-  float churn=smoothstep(1.65,4.6,swift)*smoothstep(.32,.99,riffle);
-  slColour=mix(slColour*(1.+.14*riffle),light*.75,churn*.74*(1.-smoothstep(.3,2.,grain)));
+  // The unevenness of the stream is that of the waves' own picture. Sines crossing each other drew a chequered cloth on the Thompson.
+  float crestA=0.;float crestB=0.;
+  if(rich<.5){crestA=slNoise(front*.62)*2.-1.;crestB=slNoise(rear*.62)*2.-1.;}
+  if(rich>.5){float level=log2(max(.001,grain)*${WAVE_PX}.);
+   crestA=tex2Lod(wtWaves,front/16.,max(0.,level-4.)).z+tex2Lod(wtWaves,front.yx/6.4+vec2(.37,.11),max(0.,level-2.68)).z-1.;
+   crestB=tex2Lod(wtWaves,rear/16.,max(0.,level-4.)).z+tex2Lod(wtWaves,rear.yx/6.4+vec2(.37,.11),max(0.,level-2.68)).z-1.;
+   crestA=clamp(crestA*2.,-1.,1.);crestB=clamp(crestB*2.,-1.,1.);}
+  float riffle=mix(crestA,crestB,abs(phase*2.-1.))*(1.-smoothstep(.4,1.8,grain));
+${SHOAL_FOAM}  float churn=smoothstep(1.65,4.6,swift)*smoothstep(.3,.95,riffle);
+  slColour=mix(slColour*(1.+.05*riffle),light*.75,churn*.36*(1.-smoothstep(.3,2.,grain)));
  }`:''}
 }
 {${HAZE}}

@@ -1,5 +1,3 @@
-import {SceneLight as TileLighting} from './look/scene-light';
-import {trials as packSix} from '../trials/pack-6';
 import {damageFacade} from "./car-wall-contact";
 import {weatherConcrete} from './land-concrete';
 import {setGroundTier} from '../world/ground-tier';
@@ -74,6 +72,7 @@ import type {LandCardPart} from '../world/land-scatter';
 import {LandThingsMaterial} from './land-things';
 import {LandTrains} from './land-trains';
 import {LandAnimals} from './land-animals';
+import {ParkedCars} from './parked-cars';
 import {landReach} from './land-reach';
 import type {LandThings} from '../world/land-things';
 import type {SolidLand} from '../world/solid-land';
@@ -119,7 +118,7 @@ export type StreamedSurfaceKind='road'|'terrain'|'shoulder'|'barrier'|'rail'|'st
 /** Streamed surfaces that stand up from the ground and cast a shadow. */
 const CASTING_KINDS:ReadonlySet<StreamedSurfaceKind>=new Set(['barrier','rail','structure','building','sign','sign-metal']);
 export type {PreparedRoadMarkings} from './pavement-paint';
-export interface WorldVisual {/** Distance to the nearest moving train, for its sound. */readonly trainM?:number;rehearseAnimals?():Mesh|undefined;/** Scenery that casts shadows. */readonly casters:SceneryCasters;/** Trees (look/forest.ts); the renderer moves them with the camera. */readonly forest:Forest;/** Street lights and the lamps seen as glows (look/night-lights.ts). */readonly lamps:NightLights;root:TransformNode;readonly land:LandGround|null;/** How high the water near the camera stands. */readonly waterLevels:WaterLevels|null;/** Finishes the hillside forest at once instead of a little each frame. */finishPlanting():void;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;planStreamedRoadMarkings(interval:readonly [number,number],anchor:Readonly<Vec3>):MarkingLine[]|undefined;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageParts(pace:()=>Promise<void>,...surface:Parameters<WorldVisual['installStreamedSurface']>):Promise<{meshes:Mesh[];show():void;dispose():void}>;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;/** Lying snow: by height, and what a shower has left (snow-cover.ts). */readonly snow:SnowCover;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook,rooms?:number)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition,warming?:boolean)=>void;dispose:()=>void;}
+export interface WorldVisual {/** Distance to the nearest moving train, for its sound. */readonly trainM?:number;rehearseAnimals?():Mesh|undefined;readonly parked?:ParkedCars|null;/** Scenery that casts shadows. */readonly casters:SceneryCasters;/** Trees (look/forest.ts); the renderer moves them with the camera. */readonly forest:Forest;/** Street lights and the lamps seen as glows (look/night-lights.ts). */readonly lamps:NightLights;root:TransformNode;readonly land:LandGround|null;/** How high the water near the camera stands. */readonly waterLevels:WaterLevels|null;/** Finishes the hillside forest at once instead of a little each frame. */finishPlanting():void;road:SurfaceMesh;terrain:SurfaceMesh;roadChainageAt:ReturnType<typeof buildRoadChainageSampler>;roadMeshes:Mesh[];water:Mesh;trees:Mesh[];readonly treeCount:number;/** Roadside solids that cars collide with (route frame): fuel-station pumps, columns, chargers, shops and sign posts; road sign posts; energy pedestals and bollards. */readonly solids:readonly StaticSolid[];useStreamedSurfaces():void;planStreamedRoadMarkings(interval:readonly [number,number],anchor:Readonly<Vec3>):MarkingLine[]|undefined;prepareStreamedRoadMarkings(surface:SurfaceMesh,anchor:Readonly<Vec3>):PreparedRoadMarkings|undefined;installStreamedSurface(id:string,kind:StreamedSurfaceKind,surface:SurfaceMesh,uvs:readonly number[],anchor?:Readonly<Vec3>,partitions?:readonly RenderPartition[],markings?:PreparedRoadMarkings):()=>void;stageParts(pace:()=>Promise<void>,...surface:Parameters<WorldVisual['installStreamedSurface']>):Promise<{meshes:Mesh[];show():void;dispose():void}>;stageStreamedSurface(...surface:Parameters<WorldVisual['installStreamedSurface']>):{show():void;dispose():void};/** The world root was moved (floating origin). */originMoved():void;/** Lying snow: by height, and what a shower has left (snow-cover.ts). */readonly snow:SnowCover;setQuality:(profile:QualityProfile)=>number;/** Sun height (sine) and look for the buildings' lit windows and snowy roofs. */setAmbience:(sunY:number,look:SceneryLook,rooms?:number)=>void;update:(timeS:number,wetness:number,look:SceneryLook,focus?:VegetationPosition,warming?:boolean)=>void;dispose:()=>void;}
 function makeMesh(scene:Scene,name:string,positions:number[],indices:number[],uvs:number[],colors?:number[]):Mesh {
  const m=new Mesh(name,scene),d=new VertexData(),n:number[]=[];d.positions=positions;d.indices=visualIndices(indices);d.uvs=uvs;VertexData.ComputeNormals(positions,d.indices,n);d.normals=n;if(colors)d.colors=colors;d.applyToMesh(m);m.receiveShadows=true;return m;
 }
@@ -262,7 +261,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
  /** Longitude, latitude and height above the sea of a stretch: what decides which kinds of tree grow there. */
  const forestGround=(interval:readonly [number,number]):ForestGround=>{const p=route.sample(Math.min(route.length,Math.max(0,(interval[0]+interval[1])/2)));return {lon:p.lon,lat:p.lat,seaOffsetM:p.height+17-p.y};};
  const cards=land?new LandCards(scene,FOLIAGE_SPECIES.map((_,i)=>{const canvas=Object.assign(document.createElement('canvas'),{width:256,height:256});paintFoliageVariant(i,canvas.getContext('2d')!,256);return canvas;}),profile.shadows===0?CARD_LAYER_PX_SMALL:CARD_LAYER_PX):null;if(cards){snow.on('conifer',cards.material);void farTreePictures(FOLIAGE_SPECIES.length).then(pictures=>cards.repaint(pictures)).catch(()=>undefined);}
- const things=land?new LandThingsMaterial(scene):null;if(things)snow.on('object',things.material);const trains=things?new LandTrains(things,root):null,animals=things?new LandAnimals(things,root):null;
+ const things=land?new LandThingsMaterial(scene):null;if(things)snow.on('object',things.material);const parked=land?new ParkedCars(scene,root):null;if(parked)snow.on('object',parked.material);const trains=things?new LandTrains(things,root):null,animals=things?new LandAnimals(things,root):null;
  // In the Hope drive the bootstrap grid covers only the launch area. Anchor
  // estimated conifers to the actual resident triangles, with no effect on physics.
  // Highway 1 legs beyond Hope plant their own stretches the same way.
@@ -306,7 +305,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const selected=selection.update(treeFocus,treeBudget)??(reset?[]:null);
   if(selected===null)return;
   drawnTrees=selected.map(id=>population[id]!);
-  // All of them, or those within the budget: then the last ones rise from the ground a little before the edge, for the choice holds while the car goes 25 m.
+  // All of them, or those within the budget: then the last ones come in a little before the edge, for the choice holds while the car goes 25 m.
   let far=0;const all=drawnTrees.length>=population.length;if(!all)for(const t of drawnTrees)far=Math.max(far,(t.x-focus.x)**2+(t.z-focus.z)**2);far=Math.sqrt(far);
   forest.setPlanted(drawnTrees.map(tree=>tree.drawn).filter((tree):tree is ForestTree=>!!tree),all?0:Math.max(40,far-36));lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   // Cards stand in for the trees beyond the farthest detailed one; where all are drawn, none does: the same tree stood there twice, in two shapes.
@@ -334,7 +333,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   for(const surface of scanned)surface.setDetail(next.shadows>0,next.anisotropy,next.detail>1);
   // The mapped land (docs/SURROUNDINGS.md). Its ground is drawn at every level; what stands on it from Medium up, as far as the render distance reaches.
   land?.setRich(next.detail>1);land?.corners.use(next.detail<2);land?.setAnisotropy(Math.min(8,next.anisotropy));const reach=landReach(next);
-  cards?.setDistance(reach.farM,reach.rowsM);things?.setDistance(reach.farM,reach.smallM);trains?.setDistance(reach.trainsM);animals?.setDistance(reach.animalsM);return selection.count;
+  cards?.setDistance(reach.farM,reach.rowsM);things?.setDistance(reach.farM,reach.smallM);trains?.setDistance(reach.trainsM);animals?.setDistance(reach.animalsM);parked?.setDetail(next.detail,reach.smallM);return selection.count;
  };setQuality(profile);
  // Road signs are authored placement estimates, clearly separate from surveyed geometry.
  // The lettered face looks back down the road at approaching drivers (a plane is drawn from its
@@ -446,7 +445,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    else if(kind==='roof')installed=[]; // solid only: the walls' facades draw the roofs
    else if(kind==='building'){installed=[];for(const part of surface.facades??[]){
     const mesh=facadeMesh(scene,`streamed-building${part.detail?'-detail':''}-${id}-${part.key}`,part);mesh.parent=root;
-    if(anchor&&!part.prototypeMesh)damageFacade(mesh,part,anchor);
+    if(anchor)damageFacade(mesh,part,anchor);
     reclaim.push(()=>{facadeDetails.delete(mesh);ranges.delete(mesh);unbindScannedMesh(mesh);mesh.dispose(false,false);});
     bindScannedMesh(mesh,buildings);if(part.detail){facadeDetails.add(mesh);rangeDetail(mesh);}else ranges.add(mesh,'building');
     installed.push(mesh)
@@ -475,10 +474,6 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
      if(staged){staged.push(mesh!);mesh!.setEnabled(false);yield;first=scene.meshes.length}
     }
    }
-   if(kind==='terrain'&&anchor&&packSix.bounce==='a'){
-    const probes=TileLighting.find(scene)?.terrainLight
-    if(probes)reclaim.push(probes.install(surface.positions,surface.indices,anchor))
-   }
    if(surface.inland){
     const {positions,indices,flow}=surface.inland,finish=waterSurfaces.clear;
     const current=flow.slice();
@@ -486,7 +481,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
     // distance above the signed +/- 6 m/s current in 16-unit intervals.
     for(let i=0;i<current.length;i+=2)current[i]!+=100000+16*surface.inland.shore[i/2]!;
     const bed=surface.inland.depthM;
-    if(packSix.water!=='now'&&bed&&bed.length===current.length/2)for(let i=0;i<bed.length;i++)current[2*i+1]+=16*(1+Math.round(16*Math.min(64,Math.max(0,bed[i]))));
+    if(bed&&bed.length===current.length/2)for(let i=0;i<bed.length;i++)current[2*i+1]+=16*(1+Math.round(16*Math.min(64,Math.max(0,bed[i]))));
     for(const mesh of spatialSurface('inland-'+id,positions,indices,current,finish.material,[],finish,reclaim)){
      if(anchor)mesh.position.set(anchor.x,anchor.y,anchor.z);
      mesh.useVertexColors=false;
@@ -498,6 +493,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
    if(kind==='terrain'&&surface.things?.lamps.length&&anchor){lamps.addStreetLamps(id,{heads:surface.things.lamps,anchor});reclaim.push(()=>lamps.removeStreetLamps(id));}
    if(kind==='terrain'&&surface.things?.walks?.length&&anchor)reclaim.push(addWalks(scene,surface.things.walks,anchor,surface.things.crossings,surface.things.cycles));
    if(kind==='terrain'&&trains&&animals&&surface.things&&anchor)reclaim.push(trains.add(surface.things.rails,anchor),animals.add(surface.things.animals,anchor));
+   if(kind==='terrain'&&parked&&surface.things?.parked?.length&&surface.solidLand)reclaim.push(parked.add(id,surface.things.parked,surface.solidLand.things,surface.solidLand.up));
    if(kind==='terrain'&&streamTrees){
     if(!surface.interval||!anchor)throw new Error('Missing Hope terrain interval or anchor');
     const trees=makeTrees({mesh:surface,anchor,interval:surface.interval})
@@ -627,7 +623,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // At Christmas the snow cover of the whole scenery lies on everything (snow-cover.ts).
   snowLook=look;
  };
- return {get trainM(){return trains?.nearestMovingM;},rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageParts,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
+ return {get trainM(){return trains?.nearestMovingM;},rehearseAnimals:()=>animals?.rehearse(),parked,casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageParts,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
   things?.setClock(time);signAtlas.flush(warming?Infinity:2);
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z},snow.amount);if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);
@@ -635,5 +631,5 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const sunlight=scene.getLightByName('sun')?.intensity??1,glow=0*sunlight*(1-.6*wetness);
   white.emissiveColor.set(.04+.38*glow,.04+.38*glow,.035+.35*glow);yellow.emissiveColor.set(.42*glow,.3*glow,.06*glow);
   const wetSpecular=.12*wetness;asphaltSurface.minimumMaterial.specularColor.setAll(wetSpecular);
- },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();forest.dispose();lamps.dispose();hillside?.dispose();lights.dispose();land?.dispose();cards?.dispose();trains?.dispose();animals?.dispose();things?.dispose();disposeStations();signAtlas.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
+ },dispose:()=>{for(const installation of [...streamedInstallations.values()])installation.dispose();forest.dispose();lamps.dispose();hillside?.dispose();lights.dispose();land?.dispose();cards?.dispose();trains?.dispose();animals?.dispose();parked?.dispose();things?.dispose();disposeStations();signAtlas.dispose();root.dispose(false);materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());scanned.forEach(surface=>surface.dispose());}};
 }

@@ -81,6 +81,12 @@ export function westboundProfile(id: string, s: number, eastWidth?: number): Wes
   return readProfile(id, s, eastWidth, scratch.profile) ? { ...scratch.profile } : undefined;
 }
 
+/** Whether the other side has a road of its own here: the question alone, without its measures. */
+export function hasOwnWestbound(id: string, s: number): boolean {
+  const section = sectionRefAt(id, s);
+  return !!westStretchAt(section ? section.routeId : id, section ? s - section.offsetM : s);
+}
+
 /** Convert the difference in geographic heights to this route's tilted frame. */
 export function westRise(route: WorldRoute, s: number, p: Pick<WestProfile, 'lift' | 'centreM' | 'blend'>) {
   return p.lift + levelAcross(route, s, route.headingAt(s)) * p.centreM * p.blend;

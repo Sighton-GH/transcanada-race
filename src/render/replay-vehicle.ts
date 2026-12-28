@@ -4,7 +4,7 @@ import type { VehicleState, WheelId } from '../vehicles/types';
 import type { ReplayVehicle, ReplayVehiclePresentation } from '../race/replay';
 
 export function captureVehiclePresentation(vehicle: VehicleState): ReplayVehiclePresentation {
-  return structuredClone({ cosmetics: vehicle.cosmetics, damage: vehicle.damage, service: vehicle.service, accelerationMps2: vehicle.accelerationMps2,
+  return structuredClone({ ...(vehicle.collapse?{collapse:vehicle.collapse,impactClock:vehicle.elapsedS}:{}),cosmetics: vehicle.cosmetics, damage: vehicle.damage, service: vehicle.service, accelerationMps2: vehicle.accelerationMps2,
     fuelL: vehicle.fuelL, batteryKwh: vehicle.batteryKwh, nitro: vehicle.nitro, temperatureC: vehicle.temperatureC, brakeTemperatureC: vehicle.brakeTemperatureC });
 }
 
@@ -14,18 +14,23 @@ export function captureVehiclePresentation(vehicle: VehicleState): ReplayVehicle
  */
 export function briefRecord(recorded: ReplayVehicle, vehicle: VehicleState): ReplayVehicle {
   const { wheels, ...parts } = vehicle.damage, whole = Object.values(parts).every(share => !share) && Object.values(wheels).every(share => !share);
-  const brief: ReplayVehicle = { ...recorded, ...(vehicle.trailerPoses?{trailerPoses:vehicle.trailerPoses.slice()}:{}), ...(vehicle.hitches?{hitches:vehicle.hitches.slice()}:{}), braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; return brief;
+  const brief: ReplayVehicle = { ...recorded,
+    ...(vehicle.loading?{loading:vehicle.loading}:{}),...(vehicle.rearOpen?{rearOpen:vehicle.rearOpen}:{}),
+    ...(vehicle.doorAngle?{doorAngle:vehicle.doorAngle}:{}),...(vehicle.outside?{outside:true}:{}), ...(vehicle.trailerPoses?{trailerPoses:vehicle.trailerPoses.slice()}:{}), ...(vehicle.hitches?{hitches:vehicle.hitches.slice()}:{}), braking: vehicle.accelerationMps2 < -.8, ...(whole ? {} : { hurt: structuredClone(vehicle.damage) }) }; delete brief.wheels; return brief;
 }
 
 /** Recorded state or deterministic legacy defaults; never the live paused car. */
 export function replayVehicleState(record: ReplayVehicle): VehicleState {
   const vehicle = createVehicleState(record.carId, { x: record.x, y: record.y, z: record.z });
+  vehicle.rearOpen=record.rearOpen;vehicle.doorAngle=record.doorAngle;
+  vehicle.loading=record.loading;vehicle.outside=record.outside;
   if(record.trailerPoses)vehicle.trailerPoses=record.trailerPoses.slice();
   if(record.hitches)vehicle.hitches=record.hitches.slice();
   vehicle.heading = record.heading; vehicle.speedMps = record.speedMps; vehicle.steeringAngleRad = record.steer;
   vehicle.damage.body = record.damage; if (record.paint) vehicle.cosmetics.paint = record.paint;
   if (record.presentation) {
     const p = record.presentation;
+    if(p.collapse){vehicle.collapse={...p.collapse};vehicle.elapsedS=p.impactClock??0}
     vehicle.cosmetics = structuredClone(p.cosmetics); vehicle.damage = structuredClone(p.damage); vehicle.service = structuredClone(p.service);
     if (!validSupportTruck(vehicle.service.truck)) delete vehicle.service.truck;
     for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle[key] = p[key];

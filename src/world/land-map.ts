@@ -94,7 +94,7 @@ const PAVED: Readonly<Record<number, readonly [tone: number, varies: number]>> =
 /** In the last channel of the detail: this point is a lot, not a street or a field with rows. */
 const LOT = 20;
 /** Lots end this far from the middle of the highway: the rest is its verge, whatever the outline on the map takes in. */
-const VERGE_M = 38;
+export const VERGE_M = 38;
 /**
  * Land nobody mows, ploughs or fences. On the map its outlines are straight lines from point to point; in nature a wood thins out
  * into scrub and scrub into grass. Between two of these the painted border wanders by some metres and runs over from one to the other.

@@ -1,4 +1,4 @@
-import {pack7} from '../trials/pack-7';
+import { PARKED_KINDS, RIGS, type RigName } from './parked-cars';
 import { footprintShape, insideRing } from './building-kinds';
 import { LAND } from './land-classes';
 import { LANES, SITES } from './land-sites';
@@ -20,9 +20,10 @@ export function roadsideStops(
   input: Pick<ThingsInput, 'anchor' | 'bounds' | 'use' | 'sampler' | 'built' | 'beyondVerge' | 'clearing'>,
   out: ThingBuilder,
   lamps: number[],
+  parked: number[] = [],
 ) {
   const { anchor, bounds, use, sampler } = input;
-  let extraRigs=4;
+  let extraRigs = 4;
   for (const site of SITES) {
     const point = (v: number[]) => route.frame.toLocal({ lat: v[0]!, lon: v[1]!, height: v[2]! });
     const ring=site.ring.map(point),lane=LANES[site.way]?.map(point)??[];
@@ -108,7 +109,7 @@ export function roadsideStops(
     if(!ring.some(p=>height(p.x,p.z)!==undefined)&&height(cx,cz)===undefined)continue;
     const occupied: { a: number; b: number; length: number; width: number }[] = [];
     // Find a level bay from the outside in. Reserve the middle for circulation.
-    function fit(length: number, width: number, draw: (box: Box, axle: Axle) => void, model?:string) {
+    function fit(length: number, width: number, draw: (box: Box, park: Park) => void) {
       // Keep the small inspection booth back from the edge of the work area.
       const inset = site.way === layout.scale ? 0.55 : 0;
       for (let b = w - width / 2 - inset; b >= width / 2 + 2; b -= 3)
@@ -155,7 +156,6 @@ export function roadsideStops(
                 });
                 out.face(corners.reverse(),[95,94,91]);
               }
-              const finish=model&&pack7.parking==='c'?out.parked(model):undefined;
               draw(
                 (along, across, up, len, wide, high, rgb, face = FACE.plain, gable = 0) => {
                   const p = local(u + along, v + across);
@@ -180,29 +180,12 @@ export function roadsideStops(
                   else if (up === 0 && high >= 3) out.solid(p.x - anchor.x, y, p.z - anchor.z, 0, Math.max(len, wide) / 2, high, 0.5);
                   if (face === FACE.lamp) lamps.push(p.x - anchor.x, y + up, p.z - anchor.z, 0);
                 },
-                (along) => {
-                  const rubber: Rgb = [38, 39, 40];
-                  for (const side of [-1, 1]) {
-                    const ring = (d: number, r: number) =>
-                      Array.from({ length: 8 }, (_, k) => {
-                        const a = (k * Math.PI) / 4,
-                          p = local(u + along + r * Math.cos(a), v + side * d);
-                        return [p.x - anchor.x, y + 0.51 + r * Math.sin(a), p.z - anchor.z] as const;
-                      });
-                    const outer = ring(1.27, 0.52),
-                      inner = ring(0.78, 0.52),
-                      rim = ring(1.29, 0.27);
-                    for (let k = 0; k < 8; k++) {
-                      const n = (k + 1) % 8;
-                      const tread = [inner[k]!, inner[n]!, outer[n]!, outer[k]!];
-                      out.face(side > 0 ? tread : tread.reverse(), rubber);
-                    }
-                    out.face(side > 0 ? outer : outer.reverse(), rubber);
-                    out.face(side > 0 ? rim : rim.reverse(), [156, 159, 163]);
-                  }
+                (rig) => {
+                  const kind = RIGS[rig], { longM, wideM, highM } = PARKED_KINDS[kind]!;
+                  parked.push(out.solidCount, kind, (site.way >>> 0) % 7);
+                  out.solid(x - anchor.x, y, z - anchor.z, longM / 2, wideM / 2, highM, 0.3, angle);
                 },
               );
-              finish?.();
               return true;
             }
     }
@@ -230,11 +213,11 @@ export function roadsideStops(
     }
     if (site.kind !== 'view' && site.way !== layout.scale) {
       const twin = site.kind === 'check' || site.way % 3 === 0;
-      if (!twin || !fit(26, 3.6, (box, axle) => truck(box, axle, true),'double-trailer')) fit(20, 3.6, truck,'tractor-trailer');
+      if (!twin || !fit(26, 3.6, (_, park) => park('btrain'))) fit(21, 3.6, (_, park) => park('semi'));
     }
-    if(pack7.parking==='c'&&extraRigs>0&&(site.kind==='rest'||site.kind==='view')){
-      const rig=site.kind==='view'?'boat':['camper','trailer','tractor'][site.way%3];
-      if(fit(9,3.5,(box,axle)=>parkedRig(box,axle,rig),rig))extraRigs--;
+    if (extraRigs > 0 && (site.kind === 'rest' || site.kind === 'view')) {
+      const rig = site.kind === 'view' ? 'boat' : (['camper', 'trailer', 'motorhome'] as const)[site.way % 3]!, { longM, wideM } = PARKED_KINDS[RIGS[rig]]!;
+      if (fit(longM + 1, wideM + 1, (_, park) => park(rig))) extraRigs--;
     }
     if (site.kind === 'rest' || site.kind === 'view')
       fit(4, 3, (box) => {
@@ -265,35 +248,7 @@ type Box = (
   face?: number,
   gable?: number,
 ) => void;
-type Axle = (along: number) => void;
-/** Static parking models. A B-train has a shorter lead trailer with its own
- * fifth wheel projecting behind the last axle. Dimensions in metres, estimated. */
-function truck(box: Box, axle: Axle, twin = false) {
-  const cab = twin ? 3 : 0,
-    paint: Rgb = twin ? [42, 89, 121] : [142, 46, 36];
-  box(cab + 2, 0, 0.6, 14, 2.25, 0.55, steel);
-  box(cab + 6.35, 0, 1.15, 3.1, 2.45, 2.34, paint);
-  box(cab + 7.36, 0, 2.22, 1.15, 2.49, 0.85, [47, 64, 72], FACE.glass);
-  box(cab + 8.6, 0, 1.15, 1.5, 2.24, 1, paint);
-  for (const a of [3.1, 4.45, 8.28]) axle(cab + a);
-  function trailer(start: number, end: number) {
-    const mid = (start + end) / 2;
-    box(mid, 0, 1.15, end - start, 2.56, 2.92, cream, FACE.ribbed);
-    box(mid, 0, 0.79, end - start, 1.4, 0.36, steel);
-    for (const s of [-1, 1]) {
-      box(start - 0.035, s * 0.48, 1.22, 0.07, 0.045, 2.7, steel);
-      box(start - 0.04, s * 0.94, 0.97, 0.08, 0.3, 0.14, [170, 31, 22]);
-    }
-    axle(start + 1.4);
-    axle(start + 2.75);
-  }
-  if (twin) {
-    trailer(-12.45, -2.8);
-    trailer(-2.05, 7.6);
-    box(-2.6, 0, 0.76, 1.5, 1.16, 0.25, steel);
-    axle(2.05);
-  } else trailer(-9.4, 4.6);
-}
+type Park = (rig: RigName) => void;
 
 // A lane may cross a tile even when both endpoints lie outside.
 export function touchesStop(points:readonly {x:number;z:number}[],bounds:ThingsInput['bounds'],pad:number){
@@ -301,35 +256,3 @@ export function touchesStop(points:readonly {x:number;z:number}[],bounds:ThingsI
     !points.every(p=>p.z<bounds.z0-pad)&&!points.every(p=>p.z>bounds.z1+pad);
 }
 
-function parkedRig(box:Box,axle:Axle,kind:string){
- const glass:Rgb=[45,66,74],green:Rgb=[64,99,65];
- if(kind==='tractor'){
-   axle(-1.25);axle(1.4);
-   box(0,0,.66,4.1,1.7,.54,green);
-   box(-.9,0,1.2,1.85,1.9,1.41,glass,FACE.glass);
-   box(-.9,0,2.61,2,2.05,.13,cream);
-   box(1,0,1.2,1.65,1.51,.57,green);
-   box(1.6,.66,1.77,.13,.13,.86,steel);
-   for(const s of [-1,1])box(-1.23,s*1.07,1.08,1.47,.55,.15,green);
-   return;
- }
- box(-.3,0,.6,6.4,1.82,.23,steel);
- box(3.28,0,.59,1.52,.16,.16,steel);
- axle(-1.25);axle(-.14);
- if(kind==='boat'){
-   for(let i=0;i<5;i++){
-     const w=[2.17,2.25,2.12,1.66,.85][i];
-     box(-2.82+1.24*i,0,.83+i*.045,1.24,w,.74,cream);
-     box(-2.82+1.24*i,0,1.57+i*.045,1.24,w+.025,.11,[62,91,117]);
-   }
-   box(.41,0,1.82,1.63,1.78,.56,glass,FACE.glass);
-   box(-3.61,0,.8,.34,.52,.98,steel);
- }else{
-   box(-.32,0,.83,6.38,2.37,2.3,cream,FACE.ribbed);
-   if(kind==='camper'){
-     for(const sign of [-1,1])for(const x of [-2.3,.86])box(x,sign*1.2,1.92,1.28,.05,.7,glass,FACE.glass);
-     box(-.7,0,3.13,1.12,.81,.26,steel);
-     box(-.75,1.21,.83,.82,.07,2.03,[124,130,124]);
-   }
- }
-}

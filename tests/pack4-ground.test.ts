@@ -7,10 +7,16 @@ it('grades both banks to a flat invert',()=>{
   expect(ditch(6)).toBe(0);
 });
 it('orders all six budgets, and Minimum gets none',()=>{expect(GROUND_BUDGET).toHaveLength(6);expect(GROUND_BUDGET[0]).toBe(0);expect(GROUND_BUDGET).toEqual([...GROUND_BUDGET].sort((x,y)=>x-y));});
-import {ledgeShapes} from '../src/world/rock-pieces';
+import {rockShape,rockTriangles,type RockForm} from '../src/world/rock-shape';
 import {setGroundTier,groundTier} from '../src/world/ground-tier';
-it('keeps a buried ring below every ledge',()=>{
- for(const shape of ledgeShapes)for(let i=1;i<12;i+=3)expect(shape[i]).toBeLessThan(shape[i+12]);
+const everyRock=(look:(rock:ReturnType<typeof rockShape>,lod:number,form:RockForm)=>void)=>{for(const form of ['ledge','block','boulder'] as const)for(const lod of [0,1,2])for(let seed=0;seed<100;seed++)look(rockShape(form,seed,lod),lod,form);};
+it('keeps a buried ring below the crown of every rock, and none grows out of its measure',()=>everyRock(({points,sides})=>{
+ for(let i=1;i<sides*3;i+=3)expect(points[i]).toBeLessThan(points[points.length-sides*3+i]!-1);
+ for(let i=0;i<points.length;i++)expect(Math.abs(points[i]!)).toBeLessThan(i%3===1?1.5:1.7);
+}));
+it('makes no two rocks alike, for a known number of triangles',()=>{
+ const seen=new Set<string>();everyRock((rock,lod,form)=>{expect(rock.faces.length/3).toBe(rockTriangles(lod));seen.add(form+lod+rock.points.map(v=>v.toFixed(3)));});
+ expect(seen.size).toBe(900);expect([0,1,2].map(rockTriangles)).toEqual([13,28,54]);
 });
 it('follows the graphics level, within its six steps',()=>{
  const old=groundTier();
@@ -33,13 +39,15 @@ it('bounds roots and terrain together on partial sections at all six levels',()=
    expect(Math.floor(roots*.37)+Math.floor(terrain*.37)).toBeLessThanOrEqual(Math.floor(rate*.37));
  }
 });
-import {ledgeFaces} from '../src/world/rock-pieces';
-it('closes every block of rock but for its buried underside, all sides facing out',()=>{
- const directed=new Set<number>();
- for(const quad of ledgeFaces)quad.forEach((c,k)=>directed.add(8*c+quad[(k+1)%4]!));
- expect(directed.size).toBe(20);
- for(const e of directed){const a=e>>3,b=e%8;if(a>3||b>3)expect(directed.has(8*b+a)).toBe(true);}
-});
+it('closes every rock but for its buried underside, all sides facing out',()=>everyRock(({points,faces,sides})=>{
+ const directed=new Set<string>();
+ for(let k=0;k<faces.length;k+=3)for(let c=0;c<3;c++)directed.add(faces[k+c]!+'>'+faces[k+(c+1)%3]!);
+ expect(directed.size).toBe(faces.length);
+ for(const edge of directed){const [a,b]=edge.split('>').map(Number) as [number,number];if(a>=sides||b>=sides)expect(directed.has(b+'>'+a),edge).toBe(true);}
+ const at=(i:number)=>[points[i*3]!,points[i*3+1]!,points[i*3+2]!] as const;let volume=0;
+ for(let k=0;k<faces.length;k+=3){const [a,b,c]=[at(faces[k]!),at(faces[k+1]!),at(faces[k+2]!)];volume+=a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0]);}
+ expect(volume/6).toBeGreaterThan(.5);
+}));
 import {closeGround} from '../src/world/close-ground';
 import type {WorldRoute} from '../src/world/route';
 import type {LandUse} from '../src/world/land-use';

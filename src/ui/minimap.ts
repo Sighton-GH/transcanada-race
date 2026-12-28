@@ -9,7 +9,7 @@ import { MapPlane, ROAD_CLASSES, type Box, type MapArea, type MinimapData } from
 
 export type MinimapZoom = 'near' | 'area' | 'stage';
 export const MINIMAP_ZOOMS: readonly MinimapZoom[] = ['near', 'area', 'stage'];
-export interface MinimapMarker { lon: number; lat: number; kind: 'rival' | 'police'; colour?: string }
+export interface MinimapMarker { lon: number; lat: number; kind: 'rival' | 'police' | 'strip' | 'block'; colour?: string }
 export interface MinimapRoutePoint { lon: number; lat: number; chainage: number }
 export interface MinimapFrame {
   lon: number; lat: number;
@@ -190,6 +190,16 @@ export class Minimap {
     // Rivals and police.
     for (const m of frame.markers) {
       const [mx, my] = toScreen(this.plane.x(m.lon), this.plane.y(m.lat));
+      if(m.kind==='strip'||m.kind==='block'){
+        // Pin to the rim if stopping distance exceeds the current map range.
+        const ratio=Math.max(1,Math.abs(mx-W/2)/(W/2-10),Math.abs(my-H/2)/(H/2-10));
+        const x=W/2+(mx-W/2)/ratio,y=H/2+(my-H/2)/ratio;
+        ctx.save();ctx.translate(x,y);ctx.fillStyle='#ffbe45';ctx.strokeStyle='#211d18';ctx.lineWidth=1.7;
+        ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(8,6);ctx.lineTo(-8,6);ctx.closePath();ctx.fill();ctx.stroke();
+        if(m.kind==='block'){ctx.fillStyle='#211d18';ctx.fillRect(-4,0,8,2);}
+        else for(let i=-1;i<=1;i++){ctx.beginPath();ctx.moveTo(i*3,3);ctx.lineTo(i*3,-1);ctx.stroke()}
+        ctx.restore();continue;
+      }
       if (mx < -6 || mx > W + 6 || my < -6 || my > H + 6) continue;
       ctx.beginPath(); ctx.arc(mx, my, m.kind === 'police' ? 3.6 : 3, 0, Math.PI * 2);
       ctx.fillStyle = m.kind === 'police' ? COLOURS.police[Math.floor(Date.now() / 300) % 2]! : m.colour ?? '#f2f2ee'; ctx.fill();

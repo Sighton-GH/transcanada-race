@@ -1,3 +1,5 @@
+import {archLoad,scrubForce} from '../vehicles/crumple';
+import {leak} from './crumple';
 import {lateralReserve,launchTraction,brakeSplit,launchFactor} from "./handling";
 import { collectFilm } from './road-film';
 import { helpedDefinition } from './autodrive-help';
@@ -80,6 +82,8 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   if (!availableFuel || !availableElectricity) { throttle = 0; state.cruiseActive = false; }
 
   // Limp-on damage: slower, looser and pulling, but never stopped (see limp.ts and totalled.ts).
+  leak(state,dt);
+  if(state.collapse?.coolant===0)throttle=state.temperatureC>150?0:Math.min(throttle,.24);
   const limp = limpFactors(state.damage, state.temperatureC, state.wear);
   const steerFactor = state.assists.steering ? steeringAssistFactor(absSpeed) : 1;
   // A bent wheel shimmies with road speed; deterministic so replays and tests repeat exactly.
@@ -153,7 +157,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const powertrainDrive = requestedDrive;
 
   const airSpeed = speed - finite(environment.windForwardMps, 0);
-  const dragArea = def.dragAreaM2 * (0.85 + 0.15 * tuning.aero) * (1 + state.damage.aero * 0.5);
+  const dragArea = (1-clamp(state.draft??0,0,.17))*def.dragAreaM2 * (0.85 + 0.15 * tuning.aero) * (1 + state.damage.aero * 0.5);
   const drag = 0.5 * rho * dragArea * airSpeed * Math.abs(airSpeed);
   const downforce = 0.5 * rho * def.downforceAreaM2 * tuning.aero * airSpeed * airSpeed * (1 - 0.65 * state.damage.aero);
   const weight = def.massKg * GRAVITY * Math.cos(grade);
@@ -211,7 +215,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const b = def.wheelbaseM * def.frontWeightFraction;
   const direction = speed < 0 ? -1 : 1;
   const safeSpeed = Math.max(3, absSpeed);
-  const frontSlip = state.steeringAngleRad * direction - Math.atan2(state.lateralSpeedMps + a * state.yawRate, safeSpeed);
+  const crushed=state.collapse;
+  const pinchLeft=crushed?archLoad(crushed,true):0;
+  const pinchRight=crushed?archLoad(crushed,false):0;
+  const toe=(pinchRight-pinchLeft)*.02;
+  const frontSlip = (state.steeringAngleRad+toe) * direction - Math.atan2(state.lateralSpeedMps + a * state.yawRate, safeSpeed);
   const rearSlip = -Math.atan2(state.lateralSpeedMps - b * state.yawRate, safeSpeed);
   const stiffness = def.corneringStiffnessNPerRad * limp.cornering;
   const frontStiffness = stiffness * 2 * frontLoad / Math.max(1, totalLoad);
@@ -283,6 +291,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   const deliveredDrive = frontDrive * frontDelivery + rearDrive * rearDelivery;
   const deliveredBrakeSigned = brakeSigned * (frontBrakeShare * frontDelivery + (1 - frontBrakeShare) * rearDelivery);
   const deliveredRolling = rolling * (frontShare * frontDelivery + rearShare * rearDelivery);
+  // Scrub dissipates work at the tyre. Keep it outside drivetrain delivery and inside the grip budget.
+  if(pinchLeft||pinchRight){
+    const pinch=frontLoad>0?(pinchLeft*capacity[0]!+pinchRight*capacity[1]!)/frontLoad:0;
+    axleFx.front=clamp(axleFx.front+scrubForce(pinch,speed,frontMax),-frontLimit,frontLimit);
+  }
   const frontLateralBudget = brakeBoost!==1?lateralReserve(frontMax,frontAxis,axleFx.front):Math.sqrt(Math.max(0, frontMax ** 2 - Math.min(frontMax, Math.abs(axleFx.front)) ** 2));
   const rearLateralBudget = brakeBoost!==1||launch!==1?lateralReserve(rearMax,rearAxis,axleFx.rear):Math.sqrt(Math.max(0, rearMax ** 2 - Math.min(rearMax, Math.abs(axleFx.rear)) ** 2));
   // Tyres that hardly roll still resist sliding sideways, whatever the pedals: without this a car stopped
@@ -337,6 +350,11 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     w.slipRatio = driven && wheelSpin ? (state.assists.traction ? 0.08 : 0.35) : brakeLock ? -0.95 : 0;
     w.slipAngleRad = front ? frontSlip : rearSlip;
     w.angularSpeedRad = speed / (def.wheelRadiusM*(state.damage.flats?.[id]!==undefined?.82:1)) * (1 + w.slipRatio);
+    if(front&&crushed){
+      const pinch=left?pinchLeft:pinchRight;
+      w.angularSpeedRad*=1-.88*pinch;
+      w.slipRatio=(1+w.slipRatio)*(1-.88*pinch)-1;
+    }
     w.angleRad = (w.angleRad + w.angularSpeedRad * dt) % (Math.PI * 2);
     const tyreWork = Math.abs(w.slipAngleRad) * absSpeed * 0.8 + Math.abs(w.slipRatio) * absSpeed * 0.3;
     w.temperatureC += (tyreWork - (w.temperatureC - ambient) * 0.06) * dt;
@@ -375,7 +393,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     state.fuelL -= fuelDraw; state.fuelUsedL += fuelDraw;
   }
   const heatPower = shaftPower * (def.propulsion === 'electric' ? 0.08 : 0.22) + (nitroPermitted ? 65000 : 0);
-  const cooling = (state.temperatureC - ambient) * (500 + absSpeed * 35) * (1 - 0.8 * state.damage.cooling);
+  const cooling = (state.collapse?.coolant??1)*(state.temperatureC - ambient) * (500 + absSpeed * 35) * (1 - 0.8 * state.damage.cooling);
   state.temperatureC = Math.max(ambient, state.temperatureC + (heatPower - cooling) / 140000 * dt);
   state.brakeTemperatureC = Math.max(ambient, state.brakeTemperatureC + ((brakingWorkW - regenPower) * 0.85 - (state.brakeTemperatureC - ambient) * (90 + absSpeed * 8)) / 40000 * dt);
   // Running very hot wears the engine, but only up to OVERHEAT_DAMAGE_CAP: overheating is limp

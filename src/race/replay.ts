@@ -1,3 +1,5 @@
+import {validCollapse} from '../vehicles/crumple';
+import {validSurroundings} from './surroundings';
 import {validFlats} from "../vehicles/puncture";
 import {validTrailerPoses,validHitches} from "../vehicles/traffic-rigs";
 import { HELICOPTER_LIMITS } from '../ai/helicopter';
@@ -13,12 +15,15 @@ export interface ReplayVehicleSound {
   rpm: number; load: number; gear: number; slip: number; turbo: number; nitro: boolean;
 }
 export interface ReplayVehiclePresentation {
+  collapse?:import('../vehicles/crumple').Collapse;
+  impactClock?:number;
   cosmetics: VehicleCosmetics; damage: DamageState; service: ServiceState;
   accelerationMps2: number; fuelL: number; batteryKwh: number; nitro: number;
   temperatureC: number; brakeTemperatureC: number;
 }
 /** x/y/z are stable world-frame metre doubles, never renderer-rebased floats. */
 export interface ReplayVehicle {
+  rearOpen?:number;loading?:number;doorAngle?:number;outside?:boolean;
   hitches?:number[];trailerPoses?:number[];
   id: string; carId: string; x: number; y: number; z: number; heading: number;
   speedMps: number; steer: number; wheelAngle: number; damage: number;
@@ -37,7 +42,10 @@ export interface ReplayAircraft {
   id: string; position: Vec3; velocity: Vec3; heading: number; bankRad: number; rotorAngleRad: number; rotorSpeedRadS: number;
   phase: 'arriving' | 'tracking' | 'departing' | 'disabled'; searchlight: boolean; lineOfSight: boolean;
 }
+import {validCargo,type CargoPose} from '../world/scene-loads';
 export interface ReplayFrame {
+  cargo?:CargoPose[];
+  surroundings?:import("./surroundings").Surroundings;
   timeS: number; worldUtcMs: number; progressM: number; pursuitHeat?: number;
   season?: 'spring' | 'summer' | 'autumn' | 'winter';
   /** Christmas scenery; absent in replays from before it and in every other drive. */
@@ -133,6 +141,13 @@ export class ReplayRecorder {
     for (const [id, model] of identities) this.identities.set(id, { model, frames: (this.identities.get(id)?.frames ?? 0) + 1 });
     while (this.data.frames.length > this.data.capacity || this.bytes > MAX_REPLAY_BYTES - 2048) {
       const removed = this.data.frames.shift()!; this.bytes -= this.frameBytes.shift() ?? 0;
+      const first=this.data.frames[0];
+      if(first&&removed.surroundings&&!first.surroundings){
+        // The start of a rolling recording must be independently seekable.
+        first.surroundings=removed.surroundings;
+        const size={bytes:16};shortened(removed.surroundings,'',size);
+        this.frameBytes[0]+=size.bytes;this.bytes+=size.bytes;
+      }
       for (const [id] of sceneIdentities(removed)) {
         const identity = this.identities.get(id)!;
         if (--identity.frames === 0) this.identities.delete(id);
@@ -160,6 +175,8 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   if (frame.season !== undefined && !['spring', 'summer', 'autumn', 'winter'].includes(frame.season)) throw new Error('Invalid replay season');
   if (frame.skyUtcMs !== undefined && !within(frame.skyUtcMs, -REPLAY_NUMERIC_LIMITS.utcMs, REPLAY_NUMERIC_LIMITS.utcMs)) throw new Error('Invalid replay time of day');
   if (frame.scenery !== undefined && frame.scenery !== 'christmas') throw new Error('Invalid replay scenery');
+  if(!validCargo(frame.cargo))throw new Error('Invalid replay load');
+  if(frame.surroundings!==undefined&&!validSurroundings(frame.surroundings))throw new Error('Invalid replay surroundings');
   if (frame.roadScenes !== undefined && !validScenePlan(frame.roadScenes)) throw new Error('Invalid replay road scenes');
   if (frame.strip !== undefined && (!recordObject(frame.strip) || !(['x', 'y', 'z', 'heading'] as const).every(key => within(frame.strip![key], -REPLAY_NUMERIC_LIMITS.positionM, REPLAY_NUMERIC_LIMITS.positionM)))) throw new Error('Invalid replay spike strip');
   if (!Array.isArray(frame.vehicles) || frame.vehicles.length > 128 || !Array.isArray(frame.events) || frame.events.length > 64 || !recordObject(frame.weather)) throw new Error('Invalid replay scene');
@@ -175,6 +192,8 @@ function validateFrame(value: unknown): asserts value is ReplayFrame {
   for (const vehicle of frame.vehicles) {
     if (!recordObject(vehicle) || !identifier(vehicle.id) || !identifier(vehicle.carId) || ids.has(vehicle.id)) throw new Error('Replay contains invalid or duplicate vehicle identities');
     ids.add(vehicle.id);
+    for(const n of [vehicle.rearOpen,vehicle.loading,vehicle.doorAngle])if(n!==undefined&&!within(n,0,1))throw new Error('Invalid recovery pose');
+    if(vehicle.outside!==undefined&&typeof vehicle.outside!=='boolean')throw new Error('Invalid seated state');
     if(!validTrailerPoses(vehicle.trailerPoses,vehicle.carId)||!validHitches(vehicle.hitches))throw new Error("Invalid replay articulation");
     try { getVehicleDefinition(vehicle.carId); } catch { throw new Error(`Unsupported replay vehicle model "${vehicle.carId}"`); }
     for (const key of ['x', 'y', 'z', 'heading', 'speedMps', 'steer', 'wheelAngle', 'damage'] as const) if (!Number.isFinite(vehicle[key])) throw new Error(`Invalid replay vehicle ${key}`);
@@ -230,6 +249,7 @@ function validateDamage(d: DamageState, vehicle: ReplayVehicle): void {
   if (vehicle.damage !== d.body) throw new Error('Conflicting replay body damage');
 }
 function validatePresentation(p: ReplayVehiclePresentation, vehicle: ReplayVehicle): void {
+  if(!p||!validCollapse(p.collapse)||p.impactClock!==undefined&&!Number.isFinite(p.impactClock))throw new Error('Invalid replay crush zones');
   if (!recordObject(p) || !recordObject(p.cosmetics) || !recordObject(p.damage) || !recordObject(p.damage.wheels) || !recordObject(p.service)) throw new Error('Invalid replay vehicle presentation');
   const color = (value: unknown) => typeof value === 'string' && /^#[a-fA-F0-9]{6}$/.test(value);
   if (!color(p.cosmetics.paint) || !color(p.cosmetics.wheelColor) || !Number.isFinite(p.cosmetics.metallic) || p.cosmetics.metallic < 0 || p.cosmetics.metallic > 1 || typeof p.cosmetics.stripe !== 'boolean') throw new Error('Invalid replay cosmetics');
@@ -298,14 +318,27 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
   const frames = data.frames;
   if (!frames.length) return null;
   if (timeS <= frames[0]!.timeS) return structuredClone(frames[0]!);
-  if (timeS >= frames[frames.length - 1]!.timeS) return structuredClone(frames[frames.length - 1]!);
+  if(timeS>=frames[frames.length-1]!.timeS){
+    const last=structuredClone(frames[frames.length-1]!);
+    for(let i=frames.length-2;!last.surroundings&&i>=0;i--)last.surroundings=frames[i]!.surroundings;
+    return last;
+  }
   let low = 0; let high = frames.length - 1;
   while (high - low > 1) { const mid = (low + high) >> 1; if (frames[mid]!.timeS <= timeS) low = mid; else high = mid; }
   const a = frames[low]!; const b = frames[high]!; const t = (timeS - a.timeS) / (b.timeS - a.timeS);
-  const frame = structuredClone(a); frame.timeS = timeS; frame.worldUtcMs = lerp(a.worldUtcMs, b.worldUtcMs, t); frame.progressM = lerp(a.progressM, b.progressM, t);
+  const frame = structuredClone(a);
+  // Recorded only when something broke, so it holds until the next.
+  for(let i=low-1;!frame.surroundings&&i>=0;i--)frame.surroundings=frames[i]!.surroundings;
+  frame.timeS = timeS; frame.worldUtcMs = lerp(a.worldUtcMs, b.worldUtcMs, t); frame.progressM = lerp(a.progressM, b.progressM, t);
   // A sun that moves on is drawn between frames; one that was set to another time in the pause menu jumps, as it did then.
   if (a.skyUtcMs !== undefined && b.skyUtcMs !== undefined && Math.abs(b.skyUtcMs - a.skyUtcMs) < 600000) frame.skyUtcMs = lerp(a.skyUtcMs, b.skyUtcMs, t);
   if (a.pursuitHeat !== undefined && b.pursuitHeat !== undefined) frame.pursuitHeat=lerp(a.pursuitHeat,b.pursuitHeat,t);
+  if(frame.cargo&&frame.cargo.length===b.cargo?.length)for(let i=0;i<frame.cargo.length;i++){
+    const p=frame.cargo[i],q=b.cargo[i];
+    if(p.kind!==q.kind||Math.hypot(p.x-q.x,p.y-q.y,p.z-q.z)>30)continue;
+    p.x=lerp(p.x,q.x,t);p.y=lerp(p.y,q.y,t);p.z=lerp(p.z,q.z,t);
+    p.q=lerpRotation(p.q,q.q,t);
+  }
   const lookup = new Map(b.vehicles.map(v => [v.id, v]));
   for (const vehicle of frame.vehicles) {
     const target = lookup.get(vehicle.id); if (!target) continue;
@@ -317,6 +350,7 @@ export function sampleReplay(data: ReplayData, timeS: number): ReplayFrame | nul
     vehicle.wheelAngle = vehicle.wheels ? lerpAngle(vehicle.wheelAngle, target.wheelAngle, t) : vehicle.wheelAngle + (spun + Math.round((rolled - spun) / (2 * Math.PI)) * 2 * Math.PI) * t;
     if (vehicle.velocity && target.velocity) for (const key of ['x','y','z'] as const) vehicle.velocity[key]=lerp(vehicle.velocity[key],target.velocity[key],t);
     if (vehicle.sound && target.sound) for (const key of ['rpm','load','slip','turbo'] as const) vehicle.sound[key]=lerp(vehicle.sound[key],target.sound[key],t);
+    for(const key of ['rearOpen','loading','doorAngle'] as const)if(vehicle[key]!==undefined&&target[key]!==undefined)vehicle[key]=lerp(vehicle[key]!,target[key]!,t);
     if (vehicle.presentation && target.presentation) {
       for (const key of ['accelerationMps2', 'fuelL', 'batteryKwh', 'nitro', 'temperatureC', 'brakeTemperatureC'] as const) vehicle.presentation[key] = lerp(vehicle.presentation[key], target.presentation[key], t);
       if (vehicle.presentation.service.phase === target.presentation.service.phase) vehicle.presentation.service.phaseTimeS = lerp(vehicle.presentation.service.phaseTimeS, target.presentation.service.phaseTimeS, t);

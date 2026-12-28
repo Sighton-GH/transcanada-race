@@ -1,3 +1,4 @@
+import {emergencyTone} from './response-tones';
 import RAPIER from '@dimforge/rapier3d-compat';
 import type { PhysicsWorld } from '../app/physics-world';
 import type { WorldActorScene } from '../ai/world-actors';
@@ -21,7 +22,7 @@ export function vehicleSound(state:VehicleState,throttle?:number):ReplayVehicleS
 }
 function source(id:string,carId:string,position:Vec3,velocity:Vec3,sound:ReplayVehicleSound,siren:boolean):SpatialAudioSource {
   const definition=getVehicleDefinition(carId);
-  return{id,kind:'vehicle',position:{...position},velocity:{...velocity},rpm:sound.rpm,load:sound.load,cylinders:definition.cylinders,electric:definition.propulsion==='electric',turbo:definition.turbocharged?sound.turbo:0,tyreSlip:sound.slip,gear:sound.gear,siren,rotorSpeedRadS:0,occluded:false};
+  return{id,model:carId,kind:'vehicle',position:{...position},velocity:{...velocity},rpm:sound.rpm,load:sound.load,cylinders:definition.cylinders,electric:definition.propulsion==='electric',turbo:definition.turbocharged?sound.turbo:0,tyreSlip:sound.slip,gear:sound.gear,siren,rotorSpeedRadS:0,occluded:false};
 }
 function aircraftSource(aircraft:ReplayAircraft):SpatialAudioSource {
   return{id:aircraft.id,kind:'helicopter',position:{...aircraft.position},velocity:{...aircraft.velocity},rpm:0,load:1,cylinders:0,electric:false,turbo:0,tyreSlip:0,gear:0,siren:false,rotorSpeedRadS:aircraft.rotorSpeedRadS,occluded:false};
@@ -45,13 +46,13 @@ export class AudioSceneBuilder {
     const sources:SpatialAudioSource[]=[];
     for(const [id,state]of physical){
       const actor=actors.ground.get(id),body=this.physics.getAgent(id)?.body;
-      sources.push(source(id,state.definitionId,state.position,body?.linvel()??vehicleAudioVelocity(state),vehicleSound(state),actor?.kind==='police'&&actor.emergencyLights));
+      sources.push(source(id,state.definitionId,state.position,body?.linvel()??vehicleAudioVelocity(state),vehicleSound(state),emergencyTone(state.definitionId,!!actor?.emergencyLights&&!(actor.crew&&Math.abs(state.speedMps)<2))));
     }
     if(actors.helicopter&&actors.helicopter.rotorSpeedRadS>.1)sources.push(aircraftSource(actors.helicopter));
     return this.build(timeS,listener,sources,'live');
   }
   replay(frame:ReplayFrame,listener:AudioListenerPose):SpatialAudioScene {
-    const sources=frame.vehicles.filter(vehicle=>vehicle.id!=='player').map(vehicle=>source(vehicle.id,vehicle.carId,{x:vehicle.x,y:vehicle.y,z:vehicle.z},replayVehicleVelocity(vehicle),replayVehicleSound(vehicle),vehicle.actorKind==='police'&&vehicle.emergencyLights===true));
+    const sources=frame.vehicles.filter(vehicle=>vehicle.id!=='player').map(vehicle=>source(vehicle.id,vehicle.carId,{x:vehicle.x,y:vehicle.y,z:vehicle.z},replayVehicleVelocity(vehicle),replayVehicleSound(vehicle),emergencyTone(vehicle.carId,!!vehicle.emergencyLights)));
     for(const aircraft of frame.aircraft??[])if(aircraft.rotorSpeedRadS>.1)sources.push(aircraftSource(aircraft));
     return this.build(frame.timeS,listener,sources,'replay');
   }

@@ -128,7 +128,7 @@ function rendererFixture() {
     frameQueue: null, preparationAbort: new AbortController(), warming: false, profiling: false, warmupTask: null, actorCompilation: null, resizePending: false,
     captureRequested: false, replayFrame: null, drawTrace, lastLightTime: -Infinity, lastScale: 1,
     seaTime: 0, weatherRain: 0, shadow: null, observer: { disconnect: vi.fn() },
-    pendingVisualUpdate: null, disposed: false, menuMotionS: 0, menuOrbitRelease: null,
+    pendingVisualUpdate: null, disposed: false, menuMotionS: 0, menuOrbitRelease: null, showroom: { show: vi.fn() },
   });
   const state = createVehicleState(VEHICLES[0]!, { x: 40, y: 2, z: 90 });
   const campaign = createCampaign({ carId: state.definitionId, vehicleIds: VEHICLES.map(def => def.id), seed: 12 });

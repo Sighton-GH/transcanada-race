@@ -1,8 +1,3 @@
-import {fernFan,sapling} from './ferns';
-import {SceneLight as ProbeLight} from './scene-light';
-import {stands} from './stand-shade';
-import {limbs,limbBudget} from './limbs';
-import {trials as pack} from '../../trials/pack-6';
 import {treeBounds,withinReach,type TreeBounds} from './tree-bounds';
 /**
  * Every tree of the world: the planted ones (chosen by the tree budget) and the drawn-only forest behind them.
@@ -37,7 +32,7 @@ import {FILL_STRIDE} from './forest-fill';
 import {Verge} from './verge';
 import {fallRevision,falls,landFalls,leanCard,tilt,type Fall} from '../../world/tree-fall';
 import {CloseTrees} from './close-trees';
-import {CLOSE_RISE} from './close-reach';
+import {CLOSE_WHOLE} from './close-reach';
 import type {SolidLand} from '../../world/solid-land';
 
 /** Where a tile lies: its longitude and latitude, and what to add to a height in the route's frame for metres above the sea. */
@@ -48,11 +43,11 @@ export interface ForestTree {readonly source?:object;readonly x:number;readonly 
 /** By level of detail: share of the drawn-only forest, how far near models reach (m) and how many there are, how far trees throw shadows (m) and how many do. */
 export const FOREST_LEVELS:readonly {readonly fill:number;readonly nearM:number;readonly near:number;readonly shadowM:number;readonly shadows:number}[]=[
  {fill:0,nearM:0,near:0,shadowM:0,shadows:0},
- {fill:.1,nearM:0,near:0,shadowM:70,shadows:80},
- {fill:.28,nearM:24,near:14,shadowM:130,shadows:250},
- {fill:.5,nearM:60,near:150,shadowM:220,shadows:700},
- {fill:.78,nearM:85,near:180,shadowM:360,shadows:1600},
- {fill:1,nearM:125,near:380,shadowM:520,shadows:3000},
+ {fill:.1,nearM:0,near:0,shadowM:70,shadows:160},
+ {fill:.28,nearM:24,near:14,shadowM:130,shadows:700},
+ {fill:.5,nearM:60,near:150,shadowM:220,shadows:2600},
+ {fill:.78,nearM:85,near:180,shadowM:360,shadows:5000},
+ {fill:1,nearM:125,near:380,shadowM:520,shadows:8000},
 ];
 /** Height of a tree model at scale 1 (CARD_TREE_HEIGHT_M). */
 const MODEL_HEIGHT_M=20.3;
@@ -97,6 +92,25 @@ export class GroundMix {
 export function dressPlanted(tree:{readonly x:number;readonly y:number;readonly z:number;readonly heightM:number;readonly widthScale:number;readonly species:TreeSpecies},own:number,mix:GroundMix):ForestTree{
  const aboveSeaM=tree.y+mix.ground.seaOffsetM,species=drawnSpecies(tree.species,mix.at(aboveSeaM),fraction(own*13.7),fraction(own*29.3));
  return {source:tree,x:tree.x,y:tree.y,z:tree.z,heightM:tree.heightM,model:modelIndex(formOf(species,tree.heightM,fraction(own*61.1))),species,own,widthScale:tree.widthScale,aboveSeaM,crowd:0,lon:mix.ground.lon,lat:mix.ground.lat};
+}
+/** The trees that may cast a shadow at one choice, in lists that are kept: thousands of them, several times a second, are too many objects to make and sort anew. */
+export class Casters {
+ count=0;readonly trees:ForestTree[]=[];/** Squared, metres. */distances=new Float32Array(1024);reaches=new Float32Array(1024);private order=new Float32Array(0);
+ add(tree:ForestTree,distance2:number,reach:number):void{
+  if(this.count===this.distances.length){const more=(a:Float32Array)=>{const b=new Float32Array(a.length*2);b.set(a);return b;};this.distances=more(this.distances);this.reaches=more(this.reaches);}
+  this.trees[this.count]=tree;this.distances[this.count]=distance2;this.reaches[this.count++]=reach;
+ }
+ /** Leaves the nearest `most`, in the order they came. Returns the squared distance at which the first of the others stands. */
+ keep(most:number):number{
+  const {count,trees,distances:d,reaches}=this;if(count<=most)return Infinity;if(!most){this.count=0;return 0;}
+  if(this.order.length<count)this.order=new Float32Array(d.length);
+  // Quickselect: the distance with exactly `most` nearer ones or equals before it.
+  const o=this.order;for(let i=0;i<count;i++)o[i]=d[i]!;
+  let low=0,high=count-1;while(low<high){const pivot=o[(low+high)>>1]!;let i=low,j=high;while(i<=j){while(o[i]!<pivot)i++;while(o[j]!>pivot)j--;if(i<=j){const t=o[i]!;o[i++]=o[j]!;o[j--]=t;}}if(most<=j)high=j;else if(most>=i)low=i;else break;}
+  const edge=o[most]!;let nearer=0;for(let i=0;i<count;i++)if(d[i]!<edge)nearer++;
+  let equals=most-nearer,n=0;for(let i=0;i<count;i++)if(d[i]!<edge||d[i]===edge&&equals-->0){trees[n]=trees[i]!;d[n]=d[i]!;reaches[n++]=reaches[i]!;}
+  this.count=n;return edge;
+ }
 }
 /** How wide a tree's shade stands, by its distance: whole up to three quarters of its reach, nothing at the end. */
 export function casterCoverage(distance:number,reach:number){
@@ -435,8 +449,8 @@ export class Forest {
  get standing():readonly ForestTree[]{return this.plantedTrees;}
  /** The planted trees now drawn (world.ts chooses them by the tree budget), and how far they reach around the camera until the next choice, metres (0: all of them are drawn). */
  setPlanted(trees:readonly ForestTree[],reachM=0):void{this.plantedTrees=trees;this.state.plantedReachM=reachM;this.fill(this.planted,trees);this.at=null;}
- addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);ProbeLight.find(this.scene)?.canopy?.add(id,list);if(pack.shadows==='a')stands(this.scene).plot(id,list);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
- removeTile(id:string):void{ProbeLight.find(this.scene)?.canopy?.remove(id);if(pack.shadows==='a')stands(this.scene).remove(id);this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;this.trim(tile,0);this.tiles.delete(id);this.at=null;}
+ addTile(id:string,list:Float32Array,ground:ForestGround,solid?:SolidLand):void{this.removeTile(id);const tile:FillTile={list,ground,parts:[]};this.tiles.set(id,tile);if(solid)this.close.addTile(id,{forest:list,solid,ground,drawn:()=>Math.floor(Math.floor(list.length/FILL_STRIDE)*tile.parts.length/FILL_PARTS)});}
+ removeTile(id:string):void{this.close.removeTile(id);const tile=this.tiles.get(id);if(!tile)return;this.trim(tile,0);this.tiles.delete(id);this.at=null;}
  private get wantedParts():number{return Math.round(FOREST_LEVELS[this.detail]!.fill*FILL_PARTS);}
  /** Makes missing parts of the forest, for a few milliseconds a frame. */
  private growFill():void{
@@ -517,12 +531,7 @@ export class Forest {
  }
  private model(index:number):NearModel|undefined{
   if(!this.bytes)return undefined;const known=this.models[index];if(known)return known;
-  const row=TREE_TABLE[index]!,[from,count]=row.vertices,view=new DataView(this.bytes);
-  const extra=pack.forest==='d'&&count<65000&&/cedar|hemlock|alder|fir|maple/.test(row.key)?
-   fernFan(index,this.detail):pack.forest==='d'&&count<65000&&/pine|spruce|larch/.test(row.key)?
-   sapling(index,this.detail):(pack.forest==='b'||pack.forest==='c')&&count<65390?limbs(limbBudget[this.detail],row.heightM,row.widthM*.5,pack.forest==='c'):null;
-  const total=count+(extra?.position.length??0)/3;
-  const position=new Float32Array(total*3),normal=new Float32Array(total*3),at=new Float32Array(total*2),part=new Float32Array(total*4);
+  const row=TREE_TABLE[index]!,[from,count]=row.vertices,view=new DataView(this.bytes),position=new Float32Array(count*3),normal=new Float32Array(count*3),at=new Float32Array(count*2),part=new Float32Array(count*4);
   let radius2=0,bottom=0,top=0;
   for(let i=0;i<count;i++){
    const o=from+i*24;for(let k=0;k<3;k++){position[i*3+k]=view.getFloat32(o+k*4,true);normal[i*3+k]=view.getInt8(o+12+k)/127;}
@@ -530,18 +539,7 @@ export class Forest {
    bottom=Math.min(bottom,position[i*3+1]!);top=Math.max(top,position[i*3+1]!);
    at[i*2]=view.getUint16(o+16,true)/65535;at[i*2+1]=view.getUint16(o+18,true)/65535;part.set([view.getUint8(o+20)/255,view.getUint8(o+21)/255,view.getUint8(o+22)/255,view.getUint8(o+15)/255],i*4);
   }
-  const indices=new Uint16Array(row.indices[1]+(extra?.indices.length??0));
-  indices.set(new Uint16Array(this.bytes.slice(row.indices[0],row.indices[0]+row.indices[1]*2)));
-  if(extra){
-   for(let i=0;i<extra.position.length;i+=3){
-    const p=extra.position
-    radius2=Math.max(radius2,p[i]**2+p[i+2]**2)
-    bottom=Math.min(bottom,p[i+1]);top=Math.max(top,p[i+1])
-   }
-   position.set(extra.position,count*3);normal.set(extra.normal,count*3);part.set(extra.part,count*4);at.set(extra.at,count*2);
-   indices.set(extra.indices.map(i=>i+count),row.indices[1]);
-  }
-  const mesh=new Mesh('forest-near-'+row.key,this.scene),engine=this.scene.getEngine();
+  const indices=new Uint16Array(this.bytes.slice(row.indices[0],row.indices[0]+row.indices[1]*2)),mesh=new Mesh('forest-near-'+row.key,this.scene),engine=this.scene.getEngine();
   mesh.setVerticesData(VertexBuffer.PositionKind,position,false,3);mesh.setVerticesData(VertexBuffer.NormalKind,normal,false,3);mesh.setVerticesBuffer(new VertexBuffer(engine,at,'treeAt',false,false,2));mesh.setVerticesBuffer(new VertexBuffer(engine,part,'treePart',false,false,4));mesh.setIndices(indices);
   mesh.parent=this.parent;mesh.material=this.nearMaterial;mesh.isPickable=false;mesh.receiveShadows=false;
   // The per-tree cull is stricter than the enclosing box. Never scan the entire stand again to build that box.
@@ -576,13 +574,13 @@ export class Forest {
  private choose(x:number,z:number,level:typeof FOREST_LEVELS[number],azimuth:number,sunY:number):void{
   this.selection++;
   // `d` is how near a tree can come, by its own measure of far (nearReachOf), before the next choice: whatever can come within reach by then gets its model now.
-  const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],cast:{t:ForestTree;d:number;reach:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS;
-  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&(!this.leaning.has(t)||this.grounded.has(t)))cast.push({t,d,reach:castM});}};
+  const {goX,goZ}=this.at!,ahead=goX||goZ?CHOOSE_M+STEP_AT_MOST_M:0,near:{t:ForestTree;d:number}[]=[],shadow=sunY>.03?level.shadowM:0,within=level.nearM*CHANGE_ENDS,cast=this.casting;cast.count=0;
+  const look=(trees:readonly ForestTree[],castM=shadow)=>{for(const t of trees){const dx=t.x-x,dz=t.z-z,d=dx*dx+dz*dz;if(within>0&&d<(within*2+CHOOSE_M*2)**2){const on=clamp(dx*goX+dz*goZ,0,ahead),e=(Math.hypot(dx-goX*on,dz-goZ*on)-ASIDE_M)/nearReachOf(TREE_TABLE[t.model]!.heightM*t.heightM/MODEL_HEIGHT_M);if(e<within)near.push({t,d:e});}if(d<castM*castM&&t.heightM>1.2&&(!this.leaning.has(t)||this.grounded.has(t)))cast.add(t,d,castM);}};
   look(this.plantedTrees);
   // Whole batches out of reach of both lists are left out unread; the order of the rest stays, for the sort's ties.
   const radius=Math.max(shadow,within>0?within*2+CHOOSE_M*2:0);
   for(const tile of this.tiles.values())for(const part of tile.parts)if(withinReach(part.bounds,x,z,radius))look(part.trees);
-  look(this.close.standing(),Math.min(shadow,this.close.reachM*CLOSE_RISE));
+  look(this.close.standing(),Math.min(shadow,this.close.reachM*CLOSE_WHOLE));
   near.sort((a,b)=>a.d-b.d);
   // The usual number, and for a while the ones beyond it that stand as models now.
   let held=0;while(held<near.length&&near[held]!.d<this.state.nearReachM*CHANGE_ENDS)held++;
@@ -611,22 +609,24 @@ export class Forest {
    sendTrees(mesh,data,n,data!==previous);
    mesh.isVisible=true;mesh.setEnabled(true);
   }
-  this.castShadows(cast,level.shadows,azimuth);
+  this.castShadows(level.shadows,azimuth);
  }
  private shadowCards?:{room:number;position:Float32Array;uv:Float32Array};
- private castShadows(cast:{t:ForestTree;d:number;reach:number}[],most:number,azimuth:number):void{
-  if(cast.length>most){cast.sort((a,b)=>a.d-b.d);cast.length=most;}
-  const mesh=this.shadowMesh,n=cast.length,{x:lx,z:lz}=this.state.lean;mesh.setEnabled(n>0);if(!n)return;
-  // Four cascades use the same silhouette mesh. Keep its geometry and draw commands across selections.
-  const previous=this.shadowCards,room=Math.min(most,n<128?2**Math.ceil(Math.log2(n)):Math.ceil(n/128)*128);
+ private readonly casting=new Casters();
+ private castShadows(most:number,azimuth:number):void{
+  // Where more stand here than cast, the last of them end nearer than the reach: their shade comes in before that edge, not at once behind it.
+  const cast=this.casting,edge=Math.sqrt(cast.keep(most));
+  const mesh=this.shadowMesh,n=cast.count,{x:lx,z:lz}=this.state.lean;mesh.setEnabled(n>0);if(!n)return;
+  // Four cascades use the same silhouette mesh. Keep its geometry and draw commands across selections; where it has to grow, let it double, so that a drive into a wood makes new buffers a few times and not at every step.
+  const previous=this.shadowCards,room=Math.min(most,2**Math.ceil(Math.log2(n)));
   const cards=previous&&previous.room>=n&&previous.room<=most?previous:
    (this.shadowCards={room,position:new Float32Array(room*12),uv:new Float32Array(room*8)});
-  const {position,uv}=cards,{shadowColumns,shadowRows,species}=TREE_SHEET,rx=Math.cos(azimuth),rz=-Math.sin(azimuth),a=cast[0]!.t;
+  const {position,uv}=cards,{shadowColumns,shadowRows,species}=TREE_SHEET,rx=Math.cos(azimuth),rz=-Math.sin(azimuth),a=cast.trees[0]!;
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<n;i++){
-   const item=cast[i]!,t=item.t
+   const t=cast.trees[i]!;
    // The shade of a tree at the end of its reach grows in, narrow at first, instead of jumping up.
-   const coverage=casterCoverage(Math.sqrt(item.d),item.reach)
+   const coverage=casterCoverage(Math.sqrt(cast.distances[i]!),Math.min(cast.reaches[i]!,edge));
    const row=TREE_TABLE[t.model]!,scale=t.heightM/MODEL_HEIGHT_M,bare=row.bare!==null&&this.look!=='summer'&&treeDress(t.species,this.look,t.own,t.aboveSeaM,t.lon,t.lat).bare,tile=bare?species+row.bare!:t.model,column=tile%shadowColumns,line=Math.floor(tile/shadowColumns),half=row.widthM*scale*t.widthScale*coverage/2,high=row.heightM*scale;
    const x=t.x-a.x,y=t.y-a.y-.1*scale,z=t.z-a.z;
    const lying=this.grounded.get(t);

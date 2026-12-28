@@ -84,11 +84,15 @@ export const RESPONSE_FLEET=[
  heavyResponse('police-armoured','Armoured carrier','An original six-wheeled armoured carrier with a low sloped hull and no weapons.',17500,23,{lengthM:6.9,widthM:2.7,heightM:2.6,wheelbaseM:3.9,trackM:2.24,cogHeightM:1.1,frontWeightFraction:.48,wheelRadiusM:.56})
 ];
 
-// Shared wheelbase and cab geometry keep the emergency fleet on the same contact model.
 function serviceUnit(id:string,source:string,name:string,mass:number,limit:number,baseColor:string):VehicleDefinition{
  const def=response(id,source,name,mass,limit);
  delete def.emergencyRole;
  def.baseColor=baseColor;
+ const medical=id==='aid-ambulance',pump=id==='aid-fire';
+ Object.assign(def,{lengthM:medical?6.8:pump?9.1:8.6,widthM:medical?2.26:2.5,
+  heightM:medical?2.92:pump?3.24:2.74,wheelbaseM:medical?4.1:pump?5.1:5.3,
+  trackM:medical?1.84:2.01,frontWeightFraction:medical?.48:pump?.46:.43,
+  cogHeightM:medical?.91:pump?1.18:1.02,wheelRadiusM:medical?.39:.5});
  return def;
 }
 export const SERVICE_FLEET=[

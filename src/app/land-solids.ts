@@ -1,3 +1,4 @@
+import {keepFalls} from '../race/surroundings';
 import {shell,cutWall} from '../world/wall-cut';
 import {onBreach} from '../world/roadside-damage';
 /**
@@ -25,7 +26,7 @@ const REFRESH_M = 8, REFRESH_STEPS = 12;
 const NOSE_M = 6;
 const BELOW_GROUND_M = 1, THINGS = 2 ** 24, TILE = 2 ** 25;
 
-interface Tile { readonly number: number; readonly forest: Float32Array; readonly forestCount: number; readonly land: SolidLand }
+interface Tile { /** Things that somebody else makes solid. */ readonly without?: ReadonlySet<number>; readonly number: number; readonly forest: Float32Array; readonly forestCount: number; readonly land: SolidLand }
 interface Solid { /** In the route's frame. */ readonly at: Vec3; readonly halfHeight: number; readonly halfLength: number; readonly halfWidth: number; readonly turn: number; /** The way up, where it is not y. */ readonly up?: Vec3; readonly tree?: SolidTrunk }
 export interface LandSolidStats { readonly tiles: number; readonly active: number; readonly peakActive: number; readonly created: number; readonly refreshes: number }
 
@@ -50,21 +51,10 @@ export class LandSolidField {
   private refreshes = 0;
   constructor(private readonly world: World, private readonly origin: Readonly<Vec3>) {}
 
-  addTile(id: string, forest: Float32Array | undefined, land: SolidLand): void {
+  addTile(id: string, forest: Float32Array | undefined, land: SolidLand, without?: ReadonlySet<number>): void {
     this.removeTile(id); const trees = forest ?? new Float32Array(0);
-    this.tiles.set(id, { number: this.nextTile++, forest: trees, forestCount: Math.floor(trees.length / TREE_STRIDE), land }); this.centre = null;
-    const records=this.savedFalls.get(id);
-    if(records){
-      const tile=this.tiles.get(id)!;
-      for(const [i,fall] of records){
-        const tree=this.read(tile,i)?.tree;if(!tree)continue;
-        this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
-        const list=i<tile.forestCount?tile.forest:tile.land.close;
-        let map=landFalls.get(list);if(!map)landFalls.set(list,map=new Map());
-        map.set(i<tile.forestCount?i:i-tile.forestCount,fall);
-      }
-      changedTrees();
-    }
+    this.tiles.set(id, { ...(without?.size && { without }), number: this.nextTile++, forest: trees, forestCount: Math.floor(trees.length / TREE_STRIDE), land }); this.centre = null;
+    this.readFalls(id);
   }
   removeTile(id: string): void {
     const tile = this.tiles.get(id); if (!tile) return;
@@ -95,7 +85,7 @@ export class LandSolidField {
       for (const tile of this.tiles.values()) {
         const first = tile.number * TILE;
         itemsAround(tile.land.treeCells, car.x, car.z, reach, i => { const list = i < tile.forestCount ? tile.forest : tile.land.close, at = (i < tile.forestCount ? i : i - tile.forestCount) * TREE_STRIDE; if ((list[at]! - car.x) ** 2 + (list[at + 2]! - car.z) ** 2 <= reach * reach) wanted.add(first + i); });
-        itemsAround(tile.land.thingCells, car.x, car.z, reach, i => { wanted.add(first + THINGS + i); });
+        itemsAround(tile.land.thingCells, car.x, car.z, reach, i => { if (!tile.without?.has(i)) wanted.add(first + THINGS + i); });
       }
     });
     for (const key of this.active.keys()) if (!wanted.has(key)) this.release(key);
@@ -116,7 +106,7 @@ export class LandSolidField {
     for (const tile of this.tiles.values()) itemsAround(tile.land.treeCells, x, z, NOSE_M, i => {
       const key = tile.number * TILE + i, entry = hit || this.felled.has(key) ? undefined : this.active.get(key), tree = entry?.solid.tree;
       if (!tree || !meetsTrunk(car, speed, dt, tree) || !(hit = fell(car, body, tree))) return;
-      entry!.collider.setEnabled(false); this.felled.set(key, tree); this.down.set(tree, hit.fall);
+      entry!.collider.setEnabled(false); this.felled.set(key, tree); hit.fall.atX=tree.x;hit.fall.atZ=tree.z;this.down.set(tree,hit.fall);
       const list = i < tile.forestCount ? tile.forest : tile.land.close; let falls = landFalls.get(list); if (!falls) landFalls.set(list, falls = new Map());
       falls.set(i < tile.forestCount ? i : i - tile.forestCount, hit.fall);
     });
@@ -154,6 +144,35 @@ export class LandSolidField {
   get stats(): LandSolidStats { return { tiles: this.tiles.size, active: this.active.size, peakActive: this.peakActive, created: this.created, refreshes: this.refreshes }; }
   /** Forgets every collider without touching the (already freed) world. */
   /** As TreeColliderField.standAgain. */
+  saveFalls(eye:{x:number;z:number}){
+    const out:import('../race/surroundings').Fallen[]=[];
+    for(const [id,list] of this.savedFalls)if(!this.tiles.has(id))for(const [i,f] of list)out.push([id,i,f]);
+    for(const [id,tile] of this.tiles)for(const [k,t] of this.felled)
+      if(Math.floor(k/TILE)===tile.number)out.push([id,k%TILE,this.down.get(t)!]);
+    return keepFalls(out,eye);
+  }
+  restoreFalls(records:import('../race/surroundings').Fallen[]){
+    for(const [id,i,f] of records){
+      let list=this.savedFalls.get(id);
+      if(!list)this.savedFalls.set(id,list=new Map());
+      list.set(i,f);
+    }
+    for(const id of this.tiles.keys())this.readFalls(id);
+  }
+  private readFalls(id:string){
+    const records=this.savedFalls.get(id);
+    if(records){
+      const tile=this.tiles.get(id)!;
+      for(const [i,fall] of records){
+        const tree=this.read(tile,i)?.tree;if(!tree)continue;
+        this.felled.set(tile.number*TILE+i,tree);this.down.set(tree,fall);
+        const list=i<tile.forestCount?tile.forest:tile.land.close;
+        let map=landFalls.get(list);if(!map)landFalls.set(list,map=new Map());
+        map.set(i<tile.forestCount?i:i-tile.forestCount,fall);
+      }
+      changedTrees();
+    }
+  }
   standAgain(): void {
     for (const tile of this.tiles.values()) { landFalls.delete(tile.forest); landFalls.delete(tile.land.close); }
     this.felled.clear(); this.down.clear(); this.savedFalls.clear(); changedTrees();
