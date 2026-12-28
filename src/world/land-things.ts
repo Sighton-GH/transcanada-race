@@ -349,7 +349,7 @@ export function buildThings(input: ThingsInput): LandThings {
     }
   }
   exposedRoots(input,out);
-  if(pack4.farms==="a")forestWork(input,out);
+  forestWork(input,out);
   fillStreets(input, out, ground, slope, pick);
   // Where the map gives the highway's lamps, the game adds none of its own between them.
   for (const { x, z, toRoadX, toRoadZ } of input.highwayLamps) { let given = false; for (let k = 0; k < mappedLamps.length && !given; k += 2) given = Math.hypot(mappedLamps[k]! - x, mappedLamps[k + 1]! - z) < 75; if (given) continue; const y = ground(x, z); if (y !== undefined && !input.built(x, z)) beside(x, y, z, 12, (px, py, pz) => { lamp(px, py, pz, 12, toRoadX, toRoadZ, 2.6, true); }); }

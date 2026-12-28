@@ -1,4 +1,3 @@
-import {pack4} from '../trials/pack-4';
 import {LAND} from './land-classes';
 import type { Region } from './land-classes';
 import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
