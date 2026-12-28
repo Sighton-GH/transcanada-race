@@ -1,4 +1,5 @@
 import {it,expect} from 'vitest';
+// @ts-expect-error a script without types
 import {civicKind,enrich} from '../scripts/surroundings/civic.mjs';
 it('distinguishes public equipment',()=>expect(civicKind({amenity:'bench'})).not.toBe(civicKind({leisure:'playground'})));
 it('keeps explicit point records',()=>{

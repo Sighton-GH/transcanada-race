@@ -2,6 +2,7 @@ import {linkPavementAt} from './road-links';
 import { parkCars } from './parked-cars';
 import {pack7} from '../trials/pack-7';
 import {exposedRoots} from './rock-pieces';
+import {sportsGrounds} from './sports-grounds';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
 import {groundTier} from './ground-tier';
@@ -375,6 +376,7 @@ export function buildThings(input: ThingsInput): LandThings {
   const crossings:number[]=[],cycles:number[]=[],walks=walkways(input,crossings,cycles);
   townWalks(input,out,ground,walks,crossings);
   mappedFurniture(input,out);
+  sportsGrounds(input,out);
   if(rich){pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);}
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps, parked);

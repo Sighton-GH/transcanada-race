@@ -388,10 +388,11 @@ ${BORE_LOOK}
 export const CONCRETE_LOOK=concrete('dot(slAt.xz+slPlace.xy,vec2(.7071,.7071))',''),BARRIER_LOOK=concrete('slPavementToken.y',JOINTS);
 /**
  * Lets light catch the ledges of the rock: the normal follows `lkHeight` (metres) across the screen, up to 35 degrees.
- * A crack is narrower than a pixel from the road, and without that limit it turned pixels black one by one.
+ * A crack is narrower than a pixel from the road, and without that limit it turned pixels black one by one. The slope is
+ * worked out for four pixels at once, so where one covers centimetres it fades: a rock face showed squares there that crept as one drove.
  */
 export const RELIEF=`
-{vec3 px=dFdx(slAt);vec3 py=dFdy(slAt);vec3 r1=cross(py,normalW);vec3 r2=cross(normalW,px);float area=dot(px,r1);vec3 lean=(r1*dFdx(lkHeight)+r2*dFdy(lkHeight))*sign(area);lean=lean*min(1.,.7*abs(area)/max(length(lean),1e-9));normalW=normalize(normalW*max(abs(area),1e-9)-lean);vec3 tilt=vec3(lkTilt.x,0.,lkTilt.y);normalW=normalize(normalW-tilt+normalW*dot(tilt,normalW));}
+{vec3 px=dFdx(slAt);vec3 py=dFdy(slAt);vec3 r1=cross(py,normalW);vec3 r2=cross(normalW,px);float area=dot(px,r1);vec3 lean=(r1*dFdx(lkHeight)+r2*dFdy(lkHeight))*sign(area);lean=lean*min(1.,.7*abs(area)/max(length(lean),1e-9));lean=lean*(1.-.82*smoothstep(.012,.06,sqrt(abs(area))));normalW=normalize(normalW*max(abs(area),1e-9)-lean);vec3 tilt=vec3(lkTilt.x,0.,lkTilt.y);normalW=normalize(normalW-tilt+normalW*dot(tilt,normalW));}
 `;
 const LOOKS:Readonly<Record<SurfaceKind,string>>={road:ROAD_LOOK,land:LAND_LOOK,stone:STONE_LOOK,concrete:CONCRETE_LOOK,barrier:BARRIER_LOOK};
 /**
