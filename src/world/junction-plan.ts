@@ -90,11 +90,16 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,mode=pack4.junct
       const ring:number[]=[];
       edge(a,b,ring);edge(b,c,ring);edge(c,a,ring);
       if(ring.length===3){ix.push(a,b,c);continue;}
+      if(ring.length<=64){
+        const plan=laneTriangles(ring,p);
+        if(plan.indices.length===3*(ring.length-2)){ix.push(...plan.indices);continue;}
+      }
       const centre=p.length/3;
       for(let j=0;j<3;j++)p.push((p[a*3+j]+p[b*3+j]+p[c*3+j])/3);
       for(let j=0;j<2;j++)uv.push((uv[a*2+j]+uv[b*2+j]+uv[c*2+j])/3);
       for(let j=0;j<ring.length;j++)ix.push(centre,ring[j],ring[(j+1)%ring.length]);
     }
+    improveDiagonals(ix,p);
     part.mesh={...part.mesh,positions:Float32Array.from(p),indices:Uint32Array.from(ix)};
     part.uvs=uv;
   });
@@ -130,4 +135,62 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,mode=pack4.junct
   structure.positions=Float32Array.from([...structure.positions,...builder.positions]);
   structure.indices=Uint32Array.from([...structure.indices,...builder.indices.map(i=>i+base)]);
   structure.uvs=structure.uvs.concat(builder.uvs);
+}
+
+/** Maximise the smallest altitude across a convex clipped lane face. All
+ * original constraints survive, even when a kerb adds collinear vertices. */
+export function laneTriangles(ring:number[],p:ArrayLike<number>){
+  const n=ring.length,score=new Float64Array(n*n),pivot=new Int32Array(n*n);
+  const x=(i:number)=>p[3*ring[i]],z=(i:number)=>p[3*ring[i]+2];
+  const length=(i:number,j:number)=>Math.hypot(x(i)-x(j),z(i)-z(j));
+  let sign=0;
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n;sign+=x(i)*z(j)-z(i)*x(j);
+    if(j)score[i*n+j]=Infinity;
+  }
+  for(let span=2;span<n;span++)for(let a=0;a+span<n;a++){
+    const b=a+span,at=a*n+b;
+    for(let k=a+1;k<b;k++){
+      const area=((x(k)-x(a))*(z(b)-z(a))-(z(k)-z(a))*(x(b)-x(a)))*Math.sign(sign);
+      if(area<1e-8)continue;
+      const alt=area/Math.max(length(a,k),length(k,b),length(b,a));
+      const value=Math.min(alt,score[a*n+k],score[k*n+b]);
+      if(value>score[at]){score[at]=value;pivot[at]=k;}
+    }
+  }
+  const indices:number[]=[];
+  function add(a:number,b:number){
+    if(b<=a+1)return;
+    const k=pivot[a*n+b];
+    if(k<=a||k>=b)return;
+    indices.push(ring[a],ring[k],ring[b]);add(a,k);add(k,b);
+  }
+  add(0,n-1);
+  return {indices,altitude:score[n-1]};
+}
+
+/** Repair narrow internal diagonals only within a single UV chart. */
+export function improveDiagonals(ix:number[],p:number[]){
+  const n=p.length/3;
+  function quality(a:number,b:number,c:number){
+    const u=p[3*b]-p[3*a],v=p[3*b+2]-p[3*a+2],x=p[3*c]-p[3*a],z=p[3*c+2]-p[3*a+2];
+    return (u*z-v*x)/(Math.max(Math.hypot(u,v),Math.hypot(x,z),Math.hypot(x-u,z-v))||1);
+  }
+  for(let pass=0;pass<4;pass++){
+    const faces=new Map<number,number>(),used=new Set<number>();
+    let flips=0;
+    for(let i=0;i<ix.length;i+=3)for(let j=0;j<3;j++){
+      const a=ix[i+j],b=ix[i+(j+1)%3],c=ix[i+(j+2)%3],pair=faces.get(b*n+a);
+      faces.set(a*n+b,i+j);
+      if(pair===undefined)continue;
+      const h=pair-pair%3;
+      if(used.has(h)||used.has(i))continue;
+      const d=ix[h+(pair%3+2)%3],s=quality(a,b,c),t=quality(b,a,d);
+      const min=Math.min(Math.abs(s),Math.abs(t));
+      if(s*t<=0||min>=.05||Math.min(quality(c,a,d)*Math.sign(s),quality(c,d,b)*Math.sign(s))<=min+1e-6)continue;
+      ix[i]=c;ix[i+1]=a;ix[i+2]=d;ix[h]=c;ix[h+1]=d;ix[h+2]=b;
+      used.add(i);used.add(h);flips++;break;
+    }
+    if(!flips)break;
+  }
 }

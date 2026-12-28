@@ -19,3 +19,10 @@ it('introduces a shared corner where a lane terminates midway along a host edge'
  expect(host.mesh.indices.length).toBeGreaterThan(3);
  expect(host.uvs.length*3).toBe(host.mesh.positions.length*2);
 });
+import {laneTriangles} from '../src/world/junction-plan';
+it('keeps collinear lane contacts without a centre fan',()=>{
+ const {indices,altitude}=laneTriangles([0,1,2,3,4],[0,0,0,1,0,0,3,0,0,3,0,2,0,0,2]);
+ expect(indices).toHaveLength(9);
+ expect(new Set(indices).size).toBe(5);
+ expect(altitude).toBeGreaterThan(.05);
+});
