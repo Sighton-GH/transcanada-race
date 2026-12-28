@@ -64,6 +64,7 @@ const scale=(c:Rgb3,k:number):Rgb3=>[c[0]*k,c[1]*k,c[2]*k];
 interface Glow {x:number;y:number;z:number;size:number;colour:Rgb3}
 const MOST_GLOWS=600;
 export class NightLights {
+ private high=false;
  private cells=new Set<number>();
  private readonly street=new Map<string,StreetLamps>();private litTrees:Float32Array=new Float32Array(0);private readonly mesh:Mesh;private readonly canopies:readonly Mesh[];
  private readonly positions=new Float32Array(MOST_GLOWS*12);private readonly colours=new Float32Array(MOST_GLOWS*16);private drawn=0;
@@ -84,6 +85,14 @@ export class NightLights {
  get glows():number{return this.drawn;}
  /** Works out the frame's lamps, draws their glows, and returns the lamps that throw light, nearest first. */
  update(s:NightState):Lamp[]{
+  if(pack.night!=='now'){
+   this.high=true
+   for(const car of s.cars)if(!car.player&&Math.hypot(car.x-s.eye.x,car.z-s.eye.z)<125){this.high=false;break}
+   if(this.high)for(const {heads,anchor} of this.street.values()){
+    for(let i=0;i<heads.length;i+=4)if(Math.hypot(heads[i]+anchor.x-s.origin.x-s.eye.x,heads[i+2]+anchor.z-s.origin.z-s.eye.z)<85){this.high=false;break}
+    if(!this.high)break
+   }
+  }
   if(pack.night==='b')streetPools(this.mesh.getScene()).brightness=s.street;
   const level=LAMP_LEVELS[Math.max(0,Math.min(LAMP_LEVELS.length-1,Math.round(s.detail)))]!,{eye}=s,lamps:Lamp[]=[],glows:Glow[]=[],away=(x:number,y:number,z:number)=>Math.hypot(x-eye.x,y-eye.y,z-eye.z);
   const at=(c:LitCar,ahead:number,across:number,up:number)=>({x:c.x+c.forward[0]*ahead+c.right[0]*across+c.up[0]*up,y:c.y+c.forward[1]*ahead+c.right[1]*across+c.up[1]*up,z:c.z+c.forward[2]*ahead+c.right[2]*across+c.up[2]*up});
@@ -93,7 +102,7 @@ export class NightLights {
    const d=away(c.x,c.y,c.z),on=c.wrecked?0:s.headlights,headX=c.head?.across??c.halfWidthM*.72,headY=c.head?.up??.62,tailX=c.tail?.across??c.halfWidthM*.7,tailY=c.tail?.up??.72,two=c.player&&s.detail>=3;
    if(on>.02){
     // One lamp stands for both where the pair can't be told apart.
-    const tilt=pack.night==='now'?(c.player?.004:-.012):c.player&&this.street.size===0?.009:-.016,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
+    const tilt=pack.night==='now'?(c.player?.004:-.012):c.player&&this.high?.009:-.016,dir=scale([c.forward[0]+c.up[0]*tilt,c.forward[1]+c.up[1]*tilt,c.forward[2]+c.up[2]*tilt],1);
     if(heads<most&&(c.player||d<260)){
      for(const side of two?[-1,1]:[0]){lamps.push({...at(c,c.halfLengthM+.05,side*headX,headY),kind:'head',range:c.player?240:130,colour:scale(HEAD,HEAD_POWER*(1-.7*Math.min(1,(s.daylight??0)/.3))*lit(on)*(two?.62:1)),dx:dir[0],dy:dir[1],dz:dir[2],inner:.12,outer:1.12});heads++;}
      if(heads<most&&s.detail>=2&&d<70){lamps.push({...at(c,-c.halfLengthM-.25,0,.7),kind:'point',range:13,colour:scale(TAIL,(c.braking?.78:.14)*on*(s.tail??1))});heads++;}

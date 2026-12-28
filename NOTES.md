@@ -38,3 +38,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 6 revisited • road b adds gradual speed-dependent film removal and rainfall refill on resolved wheel paths. Resets across replay seeks. Global weather history only. Compare wet bridge exits and gravel margins.
 
 7 revisited • weather a reuses rear spray cards for dry shoulder dust. Compare chase camera on divided and undivided roads, inspect tunnel and bridge exclusions. Player only.
+
+8 revisited • automatic low beam by nearby vehicles and streetlights, plus deer and elk eye retroreflection. Small optional face addition in shared src/world/wildlife.ts and render/land-animals.ts. Check across all poses at dusk. Also fixes job 7 dust to use rear wheel grounded flags.

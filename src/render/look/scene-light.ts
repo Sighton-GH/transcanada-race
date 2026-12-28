@@ -375,7 +375,8 @@ class SceneLightPlugin extends MaterialPluginBase {
   const retro=/line|marking|chevron|arrow/.test(name)?'.35':/sign|delineator|reflector/.test(name)?'.13':'0.';
   const minimum=!pbr&&/minimum/.test(name),sign=!pbr&&/road-sign-faces/.test(name);
   const water=!pbr&&/water/.test(name),road=!pbr&&!water&&/asphalt/.test(name);
-  const key=`${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
+  const eyes=pack.night!=='now'&&name==='land-things';
+  const key=`${eyes}/${wgsl}/${pbr}/${retro}/${minimum}/${sign}/${water}/${road}`,known=LIGHT_CODE.get(key);
   if(known)return known;
   const write=(source:string)=>(wgsl?toWgsl(source,{uniforms:UNIFORMS}):toGlsl(source))
    .replaceAll(EYE,wgsl?'scene.vEyePosition.xyz':'vEyePosition.xyz').replaceAll('slPositionToken',wgsl?'fragmentInputs.vPositionW':'vPositionW');
@@ -436,6 +437,7 @@ finalClearCoatScaled=finalClearCoatScaled*(slSunIn*slGlint);
 slN=normalize(normalW);slV=viewDirectionW;slShade=max(0.,1.-(1.-aggShadow)*max(1.,numLights));
 // Our own ground writes its colour as a square root, which is far quicker to undo than the display's curve.
 ${paint}
+${eyes?`if(abs(${wgsl?'fragmentInputs.vThingColour':'vThingColour'}.w*255.-41.)<.5){slRetro=17.;}`:''}
 ${pack.road==='a'&&retro==='.35'?`
  vec2 wearAt=slAt.xz+slPlace.xy;
  float wear=slNoise(wearAt*.48)*.7+slNoise(wearAt*9.)*.3;
