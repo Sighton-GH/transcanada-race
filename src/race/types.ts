@@ -26,6 +26,7 @@ export interface RivalState {
   finishTimeS: number | null; history: HistoryEntry[]; vehicle: VehicleState;
 }
 export interface PursuitState {
+  citation?:{until:number;label:string;amount:number};
   activeUnits?: number;
   difficulty: PursuitDifficulty; heat: number;
   stage: 'calm' | 'noticed' | 'active' | 'escalated' | 'intense' | 'cooldown' | 'caught';

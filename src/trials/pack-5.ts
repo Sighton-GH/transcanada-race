@@ -17,3 +17,5 @@ export const seat=pick('seat',{now:'Prior driver grip and vapour',a:'Release han
 export const sight=pick('sight',{now:'Full road scan each look',a:'Refresh after four metres',b:'Adaptive sight cache with conservative distance expiry'},'b');
 export const hitch=pick('hitch',{now:'Lock lifted car to truck yaw',a:'Rear axle tracks the moving lift',b:'Articulation with low-speed steering damping'},'a');
 export const rescue=pick('rescue',{now:'Local work beside unit',a:'Walk to casualty and return via rear doors',b:'Paired stretcher detail and protected incident approach'},'b');
+export const stops=pick('stops',{now:'Checkpoint restart after capture',a:'Record-based citation and release',b:'Income-scaled citation and release'},'now');
+export const field=pick('field',{now:'Independent approaches to police posts',a:'Guide the field through the reserved lane',b:'Hold the field briefly before opening the lane'},'a');

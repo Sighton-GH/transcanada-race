@@ -14,6 +14,8 @@ export function aheadAlert(c:CampaignState,speed:number){
 }
 
 export function dispatch(c:CampaignState,speed:number){
+ const ticket=c.pursuit.citation;
+ if(ticket&&ticket.until>c.elapsedS)return ticket.label+" · $"+ticket.amount+" · Clear to leave";
  const hazard=aheadAlert(c,speed);
  if(hazard)return hazard.kind+' ahead · '+Math.ceil(hazard.gap/25)*25+' m · Slow down';
  const p=c.pursuit,level=responseLevel(p.heat);
