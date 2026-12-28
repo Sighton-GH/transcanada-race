@@ -11,7 +11,24 @@ type Listening=Surroundings & {rain:number;cockpit:boolean;speedMps:number}
 
 // A single low-rate noise source feeds independent resonances. The shortest
 // repeat is 73 seconds and the envelopes drift independently of the buffer.
+export class RailApproach {
+ private armed=false
+ private again=0
+ step(distance:number,t:number,blocked:boolean){
+  if(distance>=430)this.armed=true
+  if(distance>245||!this.armed)return false
+  this.armed=false
+  if(blocked||t<this.again)return false
+  this.again=t+65
+  return true
+ }
+ reset(){this.armed=false}
+}
+export const waterDrop=(rise:number,span:number)=>Math.min(1,Math.abs(rise)/Math.max(.1,span)*22)
 export class PlaceSound {
+ private readonly approach=new RailApproach()
+ private readonly horns:OscillatorNode[]=[]
+ private readonly horn:GainNode
  private readonly source:AudioBufferSourceNode
  private readonly filters:BiquadFilterNode[]=[]
  private readonly gains:GainNode[]=[]
@@ -39,6 +56,12 @@ export class PlaceSound {
    this.filters.push(filter);this.gains.push(gain)
   }
   this.source.start()
+  this.horn=c.createGain();this.horn.gain.value=0;this.horn.connect(out)
+  for(const hz of [273,348,458]){
+   const voice=c.createOscillator()
+   voice.type='triangle';voice.frequency.value=hz;voice.connect(this.horn)
+   voice.start();this.horns.push(voice)
+  }
   this.call=c.createOscillator();this.bird=c.createGain()
   this.bird.gain.value=0;this.call.connect(this.bird);this.bird.connect(out);this.call.start()
  }
@@ -74,16 +97,35 @@ export class PlaceSound {
   this.gains[1].gain.setTargetAtTime(level*(f.river??0)*(.008+.024*(f.drop??0))*(.74+gust*.41),t,.18)
   this.gains[2].gain.setTargetAtTime(f.cockpit?level*f.rain*roofPulse(t)*.062:0,t,.022)
   this.gains[3].gain.setTargetAtTime(level*(f.town??0)*(.012+.008*Math.sin(.91*t)),t,.31)
+  if(this.approach.step(f.trainM??Infinity,t,!!f.tunnel)){
+   const duration=.56+this.random()*.49,volume=.006*level
+   const envelope=this.horn.gain
+   envelope.setValueAtTime(0,t)
+   envelope.linearRampToValueAtTime(volume,t+.047)
+   envelope.exponentialRampToValueAtTime(volume*.75,t+duration)
+   envelope.linearRampToValueAtTime(0,t+duration+.092)
+   // Distant face beyond the short wall return on the environment bus.
+   if(f.wall){
+    const echo=t+duration+.21+this.random()*.22
+    envelope.linearRampToValueAtTime(0,echo)
+    envelope.linearRampToValueAtTime(volume*.24,echo+.09)
+    envelope.exponentialRampToValueAtTime(.000001,echo+.73)
+    envelope.setValueAtTime(0,echo+.74)
+   }
+  }
   const train=Math.max(0,1-(f.trainM??400)/340)
   this.gains[4].gain.setTargetAtTime(level*train*(.06+.035*Math.sin(t*13.67)),t,.045)
  }
  silence(t:number){
   this.next=0;this.nextBird=0
+  this.approach.reset();this.horn.gain.cancelScheduledValues(t);this.horn.gain.setValueAtTime(0,t)
   this.call.frequency.cancelScheduledValues(t)
   this.bird.gain.cancelScheduledValues(t);this.bird.gain.setValueAtTime(0,t)
   for(const node of this.gains){node.gain.cancelScheduledValues(t);node.gain.setValueAtTime(0,t)}
  }
  dispose(){
+  for(const voice of this.horns){voice.stop();voice.disconnect()}
+  this.horn.disconnect()
   this.call.stop();this.call.disconnect();this.bird.disconnect()
   this.source.stop();this.source.disconnect()
   for(const node of this.filters)node.disconnect()

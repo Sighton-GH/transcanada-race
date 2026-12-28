@@ -1,4 +1,4 @@
-import {canopyHz} from './place';
+import {canopyHz,waterDrop} from './place';
 import {trials as pack} from '../trials/pack-6';
 import type {CampaignState} from '../race/types';
 import {drawnSeason,drawnWeather,isChristmas,skyUtcMs} from '../race/drive-look';
@@ -44,12 +44,17 @@ export function roadAudio(route:WorldRoute,at:number,position:{x:number;z:number
   const tunnel=!!gallery||!!lined||length>100;
   const wall=!tunnel&&!!walls[id]?.some(d=>d.above&&d.from<=local&&local<=d.to);
   const spec=vegetationForRoute(section.route);
-  let town=0,birds=0,river=0;
+  let town=0,birds=0,river=0,drop=0;
   const scenery=sceneryFor(id);
   if(scenery&&!tunnel){
     const water=riverLevelAt(scenery,local);
     if(water&&!/lake|reservoir/i.test(water.run.name)){
       const bank=Math.max(0,Math.abs(water.channelM)-water.run.halfWidthM);
+      if(pack.place==='a'){
+       const before=riverLevelAt(scenery,local-30),after=riverLevelAt(scenery,local+30)
+       if(before?.run===water.run&&after?.run===water.run)
+        drop=waterDrop(after.heightM-before.heightM,60)
+      }
       river=1-smoothstep(15,115,Math.hypot(bank,p.height-water.heightM));
     }
   }
@@ -62,7 +67,7 @@ export function roadAudio(route:WorldRoute,at:number,position:{x:number;z:number
     }
   }
   if(pack.place==='a')return {road,tunnel,tunnelLengthM:length,tunnelWidthM:p.width+2,gallery:!!gallery,wall,river,town,birds,trainM,
-   wind:w.windMps,underpass:!!covered&&!tunnel,drop:Math.min(1,Math.abs(p.grade)*16),
+   wind:w.windMps,underpass:!!covered&&!tunnel,drop,
    canopy:spec?canopyHz(profileKeyAt(spec,local,-1))||canopyHz(profileKeyAt(spec,local,1)):0}
   return {road,tunnel,tunnelLengthM:length,tunnelWidthM:p.width+2,gallery:!!gallery,wall,river,town,birds,trainM};
 }
