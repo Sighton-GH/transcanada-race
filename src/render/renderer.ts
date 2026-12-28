@@ -567,6 +567,12 @@ export class GameRenderer {
    if(leapt)this.skyOwed=true;
    if(this.skyOwed&&this.warming&&this.scene.environmentTexture){this.skyOwed=false;this.atmosphere.leapEnvironment(Math.min(64,this.reflectionSize));}else this.refreshEnvironment(false);}
   this.seaTime=this.replayFrame?.timeS??campaign.elapsedS;const carWeather={rain:weather.kind==='rain'?weather.intensity:0,wetness:weather.wetness,wiperActive:(weather.kind==='rain'||weather.kind==='snow')&&weather.intensity>.01,timeS:this.seaTime};player.setWeather?.(carWeather);
+  if(this.light.trail){
+   const axle=this.playerDefinition.wheelbaseM*.5
+   this.light.trail.record(state.position.x-forward.x*axle,state.position.z-forward.z*axle,this.seaTime,
+    this.playerDefinition.trackM,carWeather.rain,weather.wetness>.01&&state.wheels.rearLeft.grounded&&state.wheels.rearRight.grounded)
+   this.light.updateTrail(this.origin.x,this.origin.z)
+  }
   const beam=this.brightness.headlights,tail=this.tailShare();
   if(this.mode==='cockpit'&&this.clockMinute!==Math.floor(now/60000)){
    this.clockMinute=Math.floor(now/60000);this.panelTime=localClock(now,this.route.sample(campaign.progressM).lon).text;

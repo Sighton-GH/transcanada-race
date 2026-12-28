@@ -84,3 +84,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 4 • verge:b fills up to 24 closest card and blade strips before first draw and retains old strips during replacement. Renderer and verge. Check the first moving frame and loading duration. Late tiles still arrive asynchronously.
 
 5 • shadows:a now samples projected stand cover along the solar direction and follows the active quality reach when fading out of real shadows. surface-look, renderer. Check low sun moving through a stand, particularly after Auto switches.
+
+6 • road:c records the last twelve player axle segments in unused lamp cells, dries actual tyre lines and restores film in rain. tyre-trail, scene-light, surface-look, renderer. Compare bends in chase view with road:b. Short player-only history on detailed pavement.

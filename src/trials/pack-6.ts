@@ -14,7 +14,7 @@ export const choices = {
   water: ['moving shoals and rippled ice margins'],
   night: ['distribute lamps by cell', 'bake street pools at tile load', 'fade street lighting toward first excluded lamp'],
   weather: ['gusts, spray, snow wake, leaves, insects and glass mist'],
-  road: ['aggregate, worn paint, drying lines and winter glaze','time-dependent wheel film with gravel margins'],
+  road: ['aggregate, worn paint, drying lines and winter glaze','time-dependent wheel film with gravel margins', 'swept rear axle drying with rainfall recovery'],
   shadows: ['tile canopy shade', 'near depth rays', 'retain alternating stable far shadow layers','height-dependent contact hardening'],
   grass: ['wind combed meadow roughness', 'extend triangular blades', 'staggered lodging','prepare strips early along travel direction'],
   forest: ['two camera angles with relief', 'crossed tapered limbs', 'spiral branch clusters', 'ferns in wet stands and young conifers under pine, spruce and larch'],

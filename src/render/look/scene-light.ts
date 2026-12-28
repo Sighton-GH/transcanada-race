@@ -1,3 +1,4 @@
+import {TyreTrail} from './tyre-trail';
 import {cloudField} from './cloud-field';
 import type {LandGround} from "../land-ground";
 import {TerrainIrradiance,CanopyProbes} from './daylight'
@@ -137,6 +138,11 @@ export class SceneLight {
    write4(this.data,cell(7,i),.056+.16*open,.091+.071*open,.038+.053*open,open)
    this.terrainLight?.paint(this.data,cell(7,i),cx+(i%8)*32+16,cz+Math.floor(i/8)*32+16,land,this.sunward)
   }
+  this.changed=true
+ }
+ readonly trail=pack.road==='c'?new TyreTrail():null
+ updateTrail(ox:number,oz:number){
+  this.trail?.pack(this.data,cell(5,32),ox,oz)
   this.changed=true
  }
  private lampCount=0;private tunnelCount=0;

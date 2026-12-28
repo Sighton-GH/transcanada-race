@@ -171,6 +171,21 @@ export const ROAD_LOOK=`
  lkRough=mix(lkRough,.26,steelB);
 `:''}
  float wet=slSun.w*slOpen;
+ ${pack.road==='c'?`
+ if(wet>.01&&length(slAt-slEyeAt)<100.){
+  float swept=0.;
+  for(int track=0;track<12;track++){
+   vec4 axle=texelAt(slLamps,32+track*2,5);
+   vec4 life=texelAt(slLamps,33+track*2,5);
+   vec2 localAt=slAt.xz-axle.xy;
+   float lateral=abs(dot(localAt,vec2(axle.w,-axle.z)))-life.y;
+   float alongTrack=dot(localAt,axle.zw);
+   float cap=alongTrack-clamp(alongTrack,0.,life.x);
+   swept=max(swept,life.z*lkLine(length(vec2(lateral,cap)),.156,max(across,ahead)));
+  }
+  wet=wet*(1.-.81*swept);
+ }
+ `:''}
  ${pack.road==='b'?'wet=mix(wet,lookLevel.z*slOpen,wheel);':''}
  if(wet>.01){
   float low=smoothstep(.45,.72,lump.x*.5+wide.y*.25+fine.y*.1+wheel*.24-oil*.08);float film=smoothstep(.035,.88,wet)*(.73+.27*low);

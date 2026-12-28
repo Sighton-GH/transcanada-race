@@ -15,3 +15,12 @@ it('joins the ends of a short deck without seams at intermediate stations',()=>{
  stationStructure:i=>i>=2&&i<5?'bridge':'road'},18)
  expect(ends).toEqual([20,8])
 })
+import {TyreTrail} from '../src/render/look/tyre-trail'
+it('reprojects recent tracks and clears them on seek',()=>{
+ const trail=new TyreTrail(),data=new Float32Array(96)
+ trail.record(10,20,0,1.6,0,true);trail.record(13,20,.1,1.6,0,true)
+ trail.pack(data,0,9,18)
+ expect([...data.slice(0,5)]).toEqual([1,2,1,0,3])
+ trail.record(13,20,0,1.6,0,true);trail.pack(data,0,0,0)
+ expect(data[6]).toBe(0)
+})
