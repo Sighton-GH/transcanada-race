@@ -11,3 +11,11 @@ it('cuts a gore through the supported part of a long segment',()=>{
  expect(clipped[0].rows[0].v).toBeCloseTo(0,2);
  expect(clipped[0].rows.at(-1)?.v).toBeCloseTo(2.9,2);
 });
+import {stitchPlan} from '../src/world/junction-plan';
+it('introduces a shared corner where a lane terminates midway along a host edge',()=>{
+ const host={mesh:tri(),uvs:tri().uvs};
+ const side={mesh:{...tri(),positions:Float32Array.of(0,0,0,2,0,0,0,0,-2)},uvs:tri().uvs};
+ stitchPlan([host,side],undefined,'b');
+ expect(host.mesh.indices.length).toBeGreaterThan(3);
+ expect(host.uvs.length*3).toBe(host.mesh.positions.length*2);
+});

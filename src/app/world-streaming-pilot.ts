@@ -1,3 +1,4 @@
+import {stitchPlan} from '../world/junction-plan';
 import {measureWater} from '../world/water-outline';
 import {seatConcrete} from "../world/structure-bed";
 import {junction,junctionPaint} from "../world/junction";
@@ -466,7 +467,9 @@ function addInterchanges(route: WorldRoute, anchor: Vec3, interval: readonly [nu
     if (h && y > h.height + .003) bank[i + 1] = h.height - .085;
   }
   const cut=junction(pieces.road,[road.mesh,shoulder.mesh]);
-  append(road,cut,cut.uvs);
+  const side={mesh:cut,uvs:cut.uvs as readonly number[]};
+  stitchPlan([road,shoulder,side],pieces.structure);
+  append(road,side.mesh,side.uvs);
   const uvAt = fitUv(terrain.mesh.positions, terrain.uvs), skirtUvs: number[] = [];
   for (let i = 0; i < pieces.skirts.positions.length; i += 3) skirtUvs.push(...uvAt(pieces.skirts.positions[i]!, pieces.skirts.positions[i + 2]!));
   append(terrain, pieces.skirts, skirtUvs);

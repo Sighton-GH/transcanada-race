@@ -701,6 +701,18 @@ function paintLink(route:WorldRoute,link: LinkPlan, mine: (i: number) => boolean
     }
     flush();
   };
+  if(pack4.junction!=='now'&&link.spec.meets&&!oneway&&rows.length>=2){
+    const start=link.spec.meets==='start',k=start?1:rows.length-1;
+    const r=rows[start?k:k-1],dir=start?-1:1;
+    if(mine(k)&&!r.bridge&&r.laneRight-r.laneLeft>3){
+      const point=(d:number,t:number):P3=>{
+        const p=linkPoint(r,d,PAINT_LIFT_M);
+        return [p[0]-anchor.x+r.nz*t,p[1]-anchor.y,p[2]-anchor.z-r.nx*t];
+      };
+      const outer=start?r.laneLeft+.18:r.laneRight-.18;
+      out.push({colour:'white',rows:[-.18,.18].map(t=>({left:point(dir*.2,t),right:point(outer,t),v:t+.18}))});
+    }
+  }
   const seen = (r: LinkRow) => !r.hideAll;
   // Outside edge, on the right of travel.
   line('white', r => r.laneRight, r => seen(r) && !r.hideRight);
