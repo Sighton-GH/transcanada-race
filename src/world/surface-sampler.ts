@@ -2,6 +2,9 @@ import type { Vec3 } from './geodesy';
 
 export interface IndexedSurface { positions: ArrayLike<number>; indices: ArrayLike<number> }
 export interface SurfacePoint { height: number; normal: Vec3; surfaceIndex: number; triangleIndex: number; barycentric: readonly [number, number, number] }
+const MOST_SQUARES = 1 << 18;
+/** A question this close outside a triangle still counts as on it. */
+const BORDER_M = 1e-4;
 /** Exact barycentric height on immutable, rendered triangle buffers; no raster-height substitute. */
 export class SurfaceSampler {
   /** Every triangle's surface and its place in that surface's indices, in reading order. */
@@ -28,10 +31,17 @@ export class SurfaceSampler {
         const o = id * 4; minX = Math.min(minX, box[o] = Math.min(ax, bx, cx)); maxX = Math.max(maxX, box[o + 1] = Math.max(ax, bx, cx)); minZ = Math.min(minZ, box[o + 2] = Math.min(az, bz, cz)); maxZ = Math.max(maxZ, box[o + 3] = Math.max(az, bz, cz));
       }
     }
-    // Squares grow where a surface is spread so wide that most of them would be empty.
+    // Squares about as wide as the triangles themselves, never wider than asked: a road's strip in squares of 128 m would hold
+    // a thousand triangles for every question. A triangle on a square's border belongs to both, so the size changes no answer.
+    let spread = 0;
+    for (let o = 0; o < box.length; o += 4) { spread += Math.max(box[o + 1]! - box[o]!, box[o + 3]! - box[o + 2]!); box[o]! -= BORDER_M; box[o + 1]! += BORDER_M; box[o + 2]! -= BORDER_M; box[o + 3]! += BORDER_M; }
+    minX -= BORDER_M; minZ -= BORDER_M; maxX += BORDER_M; maxZ += BORDER_M; this.cell = Math.min(cellSizeM, Math.max(1, spread / count * 1.5));
+    // Squares grow where a surface is spread so wide that most of them would be empty, or so uneven that its large triangles would be in very many.
     for (;; this.cell *= 2) {
-      this.x0 = Math.floor(minX / this.cell); this.z0 = Math.floor(minZ / this.cell); this.wide = Math.floor(maxX / this.cell) - this.x0 + 1; this.deep = Math.floor(maxZ / this.cell) - this.z0 + 1;
-      if (this.wide * this.deep <= 1 << 18) break;
+      const { cell } = this; this.x0 = Math.floor(minX / cell); this.z0 = Math.floor(minZ / cell); this.wide = Math.floor(maxX / cell) - this.x0 + 1; this.deep = Math.floor(maxZ / cell) - this.z0 + 1;
+      if (this.wide * this.deep > MOST_SQUARES) continue;
+      let entries = 0; for (let o = 0; o < box.length; o += 4) entries += (Math.floor(box[o + 1]! / cell) - Math.floor(box[o]! / cell) + 1) * (Math.floor(box[o + 3]! / cell) - Math.floor(box[o + 2]! / cell) + 1);
+      if (entries <= count * 8 + 1024 || cell >= cellSizeM) break;
     }
     const { cell, x0, z0, wide } = this, start = this.start = new Uint32Array(wide * this.deep + 1);
     const each = (put: (square: number, id: number) => void) => {
