@@ -1,3 +1,4 @@
+import {pack7} from '../trials/pack-7';
 import {trials as pack3} from '../trials/pack-3';
 import {groundTier} from '../world/ground-tier';
 import { unpack, type Parcel } from './tile-parcels';
@@ -26,7 +27,7 @@ export interface WorkshopTile { /** Milliseconds of the worker by step. */ timin
 export interface PlannedPaint { interval: readonly [number, number]; lines: readonly MarkingLine[] }
 
 export type WorkshopRequest =
-  | { type: 'open'; lengthM: number; pack3?:typeof pack3 }
+  | { type: 'open'; lengthM: number; pack3?:typeof pack3; pack7?:typeof pack7 }
   | { type: 'read' | 'prepare'; id: number; tileId: string; paint?: PlannedPaint; /** The level of ground detail. */ detail?: number }
   /** A tile the page prepared itself: the worker makes it too, for the ground of the tiles beside it. No answer. */
   | { type: 'stand'; id: number; tileId: string }
@@ -71,7 +72,7 @@ export class TileWorkshop {
       }
     };
     port.onerror = event => { this.fail(event.message || 'The worker stopped'); };
-    port.postMessage({ type: 'open', lengthM, pack3 });
+    port.postMessage({ type: 'open', lengthM, pack3, pack7 });
   }
   /** Null where workers are unavailable or the device has little memory to spare for a second copy of the road data. */
   static start(lengthM: number): TileWorkshop | null {

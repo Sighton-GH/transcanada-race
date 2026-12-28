@@ -1,0 +1,13 @@
+export const choices = {
+  land:{default:'now',now:'Pack 4 baseline',a:'Bake shared 16 m lattice at section preparation',b:'Sample both DEMs continuously',c:'Single owner with clipped border'},
+} as const;
+export function select(query:string){
+  const args=new URLSearchParams(query).get('try')?.split(',')??[];
+  const result={} as Record<keyof typeof choices,string>;
+  for(const key of Object.keys(choices) as (keyof typeof choices)[]){
+    const value=args.find(v=>v.startsWith(key+':'))?.slice(key.length+1);
+    result[key]=value && value!=='default' && Object.hasOwn(choices[key],value)?value:choices[key].default;
+  }
+  return result;
+}
+export const pack7=select(globalThis.location?.search??'');
