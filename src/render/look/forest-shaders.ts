@@ -1,3 +1,4 @@
+import {trials as pack} from '../../trials/pack-6';
 import {trials} from '../../trials/pack-1'
 /**
  * How trees are drawn. Two forms share one look:
@@ -71,8 +72,10 @@ const cardVertex=(columns:number,rows:number,sway:string,reach:string,instanced=
  float trX=-1.;if(trCorner>.5&&trCorner<2.5){trX=1.;}
  float trUp=0.;if(trCorner>1.5){trUp=1.;}
  vec2 trAway=trFoot.xz-eyeToken.xz;float trFar=max(.01,length(trAway));trAway=trAway/trFar;vec3 trRight=vec3(trAway.y,0.,-trAway.x);
- float trMirror=sign(treeSize.z);float trTile=abs(treeSize.z)-1.;float trRow=floor(trTile/${columns}.+.001);float trColumn=trTile-trRow*${columns}.;
+ ${pack.forest==='a'&&!instanced?'trOwn=fract(treeSize.w);':''}
+ float trMirror=sign(treeSize.z);float trTile=abs(treeSize.z)-1.;${pack.forest==='a'&&!instanced?'trTile=floor(trTile*.5)*2.+step(.5,abs(trAway.x));':''}float trRow=floor(trTile/${columns}.+.001);float trColumn=trTile-trRow*${columns}.;
  float trSway=(sin(treeState.y*1.3+trOwn*43.)+.5*sin(treeState.y*2.9+trOwn*91.))*${sway}*treeState.z*trUp*treeSize.y;
+ ${pack.forest==='now'?'':'trSway=trSway*(1.4+.85*sin(treeState.y*1.7-trFoot.x*.071-trFoot.z*.032));'}
  float trRise=trUp*treeSize.y;
  worldPos=vec4(trFoot+trRight*(trX*.5*treeSize.x+trSway)+vec3(treeSnow.z,1.,treeSnow.w)*trRise,1.);
  outTrUv=vec2((trColumn+trX*trMirror*.5+.5)/${columns}.,(trRow+1.-trUp)/${rows}.);
@@ -107,6 +110,7 @@ export const NEAR_VERTEX=`
  float trOwn=treeSpot.y;float trRow=floor(treeSpot.x/${nearColumns}.+.001);float trColumn=treeSpot.x-trRow*${nearColumns}.;
  float trWave=treeState.y*1.3+trOwn*43.;float trLift=max(0.,worldPos.y-trFoot.y);
  float trBend=(sin(trWave)+.5*sin(treeState.y*2.9+trOwn*91.))*.006*treeState.z*trLift;
+ ${pack.forest==='now'?'':'trBend=trBend*(1.4+.85*sin(treeState.y*1.7-trFoot.x*.071-trFoot.z*.032));'}
  float trFlutter=sin(treeState.y*3.7+worldPos.x*1.7+worldPos.z*1.3)*sin(treeState.y*1.9+worldPos.y*2.1)*.09*treeState.z*treePart.z;
  worldPos=vec4(worldPos.xyz+vec3(trAway.y*trBend+trFlutter*.6,trFlutter,-trAway.x*trBend+trFlutter*.4)+vec3(treeSnow.z,0.,treeSnow.w)*trLift,1.);
  outTrUv=vec2((trColumn+treeAt.x)/${nearColumns}.,(trRow+treeAt.y)/${nearRows}.);
@@ -184,6 +188,10 @@ export const FAR_FRAGMENT=`
 ${CULL('far')}
  vec4 trShapeAt=tex2(treeShape,trUv);vec3 trPaint=tex2(treeColour,trUv).xyz*${DIM};
  float trBare=step(${TREE_SHEET.species*2-.5},floor(trUv.x*${farColumns}.)+${farColumns}.*floor(trUv.y*${farRows}.));
+ ${pack.forest==='a'?`
+ vec2 trShift=vec2(trShapeAt.x-.5,trShapeAt.y-.5)*.032/vec2(${farColumns}.,${farRows}.);
+ trPaint=mix(trPaint,tex2(treeColour,trUv+trShift).xyz*${DIM},.48)*(.7+.42*trShapeAt.w);
+ `:''}
  // Trunks stand in the shade of their own crown, all but the white ones.
  float trBrown=smoothstep(.12,.34,(trPaint.x-trPaint.z)/max(.01,trPaint.x))*smoothstep(.0,.05,trPaint.x-trPaint.y);
  // Grey and beige bark too: it was twice as pale as on the model that takes its place.
@@ -273,6 +281,7 @@ ${CULL('near')}
  // Snow lies on the side of a bough that looks up, in clumps along its fingers; from below one sees the dark side of it.
  float trRidge=trShape.y;trPaint=trPaint*mix(1.,.72+.28*trTop,trLeafy);trShape.y=mix(-.35,.35+.75*slNoise(trUv*vec2(150.,76.)+vec2(trPart.z*17.)),trTop);
  if(trLeafy<.5){trPaint=trBark(trUv,floor(trPart.w+.5),trPart.z);if(trPart.w<3.4){trPaint=trPaint*mix(.78,.4,smoothstep(.1,.42,trSide.z));}trShape=vec3(0.,normalW.y,1.);}
+ ${pack.forest==='now'?'':'if(trLeafy<.5){trPaint=mix(trPaint,vec3(.18,.245,.086),.72*(1.-smoothstep(.0,.23,trSide.z))*smoothstep(.22,.63,slNoise(slAt.xz*4.)));}'}
  trPaint=trPaint*mix(.42+.58*trPart.y,.61+.44*trPart.y,trAsPicture*trLeafy);
  // A bough is a row of fingers: light on their backs, dark between them and near the stem, where the bough above covers it.
  float trBough=trLeafy*step(.5,trPart.w);float trRib=smoothstep(.42,.9,tex2Lod(treeShape,trUv,3.4).z);float trOut=fract(trUv.x*${nearColumns}.);
