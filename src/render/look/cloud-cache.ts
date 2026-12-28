@@ -16,6 +16,7 @@ export class CloudCache {
  private row=0
  private originX=0
  private originZ=0
+ private base=1.6
  private cover=0
  private last=-Infinity
  constructor(scene:Scene){
@@ -26,6 +27,9 @@ export class CloudCache {
   if(this.row===0){
    if(Math.abs(s.timeS-this.last)<(slow?2:.16))return
    this.last=s.timeS;this.originX=(s.x+s.timeS*9)/820;this.originZ=(s.z+s.timeS*3.5)/820;this.cover=s.overcast
+   const cold=s.season==='winter'||s.season==='christmas'
+   this.base=(cold?1.37:1.87)-.68*this.cover
+   if(cold)this.cover+=.12
   }
   const end=this.lastReady?this.row+8:H
   for(;this.row<end;this.row++){
@@ -35,7 +39,7 @@ export class CloudCache {
     let pass=1,light=0
     const n=slow?1:5
     for(let j=0;j<n;j++){
-     const h=(j+.5)/n,r=1.6+h*.84,u=this.originX+x*r,v=this.originZ+z*r
+     const h=(j+.5)/n,r=this.base+h*.84,u=this.originX+x*r,v=this.originZ+z*r
      const density=billow(u,v,h)+this.cover*.43-.53
      const hit=pass*Math.min(1,Math.max(0,density)*(slow?4:2))
      light+=hit*Math.max(.08,.21+h*.66+.7*(density+.53-this.cover*.43-billow(u+s.sun.x*.32,v+s.sun.z*.32,h+.18)))

@@ -293,7 +293,7 @@ float slSunReach(vec3 p){
  float reach=clamp(dot(p,slReach.xyz)+slReach.w,0.,1.);
  if(slEyes.y>0.){
   vec2 q=(p.xz+slEyes.zw)*.00153398;float a=sin(q.x*3.+1.7*sin(q.y*2.+.4)+.5);float b=sin(q.y*4.+1.5*sin(q.x*3.-.8)-1.1);float c=sin(q.x*8.-q.y*7.+1.4*sin(q.y*5.+q.x*2.));
-  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*smoothstep(180.,1100.,length(p-slEyeAt)));
+  reach=reach*(1.-slEyes.y*smoothstep(.1,1.05,a+b*.8+c*.42)*${pack.clouds==='now'?'smoothstep(180.,1100.,length(p-slEyeAt))':'(.68+.32*smoothstep(30.,410.,length(p-slEyeAt)))'});
  }
  return reach;
 }

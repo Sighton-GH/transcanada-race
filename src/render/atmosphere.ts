@@ -135,7 +135,7 @@ export class Atmosphere {
    this.snowy=snowy;this.sunDir.set(sun.x,sun.y,sun.z);this.measuredOvercast=overcast;this.measuredFog=fog;this.measuredRain=rain;
    this.measureLight(state,turbidity,overcast,snowy);SkyLighting.find(this.scene)?.directionalSky(sun,turbidity,overcast);
   }
-  this.dome.update({sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.density.hazePerM,x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,fog-.06)*2.6)});
+  this.dome.update({season:state.season,sun,turbidity,overcast,sunColour:this.sunLight,skyColour:this.skyLight,haze:this.haze,hazePerM:this.density.hazePerM,x:state.focus?.x??0,z:state.focus?.z??0,timeS:state.timeS,night:this.night*this.night,fog:Math.min(1,Math.max(0,fog-.06)*2.6)});
   const water=SceneWater.find(this.scene);
   if(water)water.paintSky(sun,turbidity,overcast,fog,this.haze,SKY_LIGHT,this.sunDir.applyRotationQuaternion(this.orientation));
   const haze=this.haze;if(this.target)this.target.clearColor.set(haze[0],haze[1],haze[2],1);

@@ -35,7 +35,7 @@ const UNIFORMS=['skySun','skySunColour','skyEast','skyUp','skyNorth','skyCloud',
 
 export interface SkyState {
  /** Unit vector to the sun in the local east-up-north axes. */
- readonly sun:Vec3Like;readonly turbidity:number;readonly overcast:number;
+ readonly season?:string;readonly sun:Vec3Like;readonly turbidity:number;readonly overcast:number;
  /** Light of the sun on a surface facing it, and average light of the sky (scene units). */
  readonly sunColour:Rgb;readonly skyColour:Rgb;readonly haze:Rgb;readonly hazePerM:number;
  /** Where the camera is over the land, metres. */
@@ -112,7 +112,7 @@ const MAIN=`
  for(int layer=0;layer<2;layer++){
   float l=float(layer);
   vec2 wind=skyPlace.xy*(1.-l*.36);
-  vec2 uv=(wind+d.xz*(1200.+l*2700.)/(max(.01,d.y)+.045))/(9100.+l*6100.);
+  vec2 uv=(wind+d.xz*(skyBase.x+l*2700.)/(max(.01,d.y)+.045))/(9100.+l*6100.);
   float mass=tex2Lod(skyNoise,uv,0.).x+.34*tex2Lod(skyNoise,uv*3.41,0.).y+.14*tex2Lod(skyNoise,uv*9.7,0.).z;
   float thick=smoothstep(.78,.99,mass+skyCloud.x*.4)*smoothstep(.0,.09,d.y);
   float top=clamp(.5+4.*(mass-.24-tex2Lod(skyNoise,uv+skySun.xz*.036,0.).x),.0,1.);
@@ -162,7 +162,7 @@ const MAIN=`
  ${pack.clouds==='now'?'':`
  float ribbon=.31+.095*sin(d.x*11.+skyPlace.w*.045)+.028*sin(d.x*41.);
  float glow=exp(-abs(d.y-ribbon)*17.)*smoothstep(.4,.86,d.z)*night*through;
- skyOut=skyOut+vec3(.008,.096,.067)*glow*smoothstep(.94,.998,sin(skyPlace.w*.002-1.));
+ skyOut=skyOut+vec3(.008,.096,.067)*glow*(.18+.82*skySun.w)*smoothstep(.94,.998,sin(skyPlace.w*.002-1.));
  float shower=tex2Lod(skyNoise,d.xz*1.3+skyPlace.xy*.00001,1.).x;
  float rainBand=smoothstep(.54,.8,shower)*smoothstep(.61,.9,skyCloud.x)*(1.-smoothstep(.04,.31,abs(d.y)));
  skyOut=mix(skyOut,skyFog.xyz*.48,rainBand*.77)+skySunColour.xyz*pow(max(0.,toSun),9.)*through*shower*.24;
@@ -207,8 +207,10 @@ export class SkyDome {
  bind(u:UniformBuffer):void{
   const s=this.state;if(!s)return;const {east,up,north}=this.axes,o=Math.min(1,s.overcast),moon=moonDirection(s.sun);
   // Fair weather: separate heaps of cloud with a base at 1,500 m. Bad weather: one thick low sheet.
-  const cover=.26+o*.66,base=1500-o*750,thick=850+o*350;
-  u.updateFloat4('skySun',s.sun.x,s.sun.y,s.sun.z,0);u.updateFloat4('skySunColour',s.sunColour[0],s.sunColour[1],s.sunColour[2],0);
+  const cold=s.season==='christmas'||s.season==='winter';
+  const cover=pack.clouds==='now'?.26+o*.66:Math.min(1,(cold?.4:.24)+o*.66);
+  const base=(pack.clouds!=='now'&&cold?1190:1500)-o*750,thick=850+o*350;
+  u.updateFloat4('skySun',s.sun.x,s.sun.y,s.sun.z,cold?1:0);u.updateFloat4('skySunColour',s.sunColour[0],s.sunColour[1],s.sunColour[2],0);
   // Rain clouds hide the stars and the moon, also on the levels that draw no clouds.
   u.updateFloat4('skyEast',east.x,east.y,east.z,s.night*Math.min(1,Math.max(0,(.8-o)/.4)));u.updateFloat4('skyUp',up.x,up.y,up.z,s.night*(.38+.62*o)*(SceneLight.find(this.material.getScene())?.townGlow??0));u.updateFloat4('skyNorth',north.x,north.y,north.z,0);
   u.updateFloat4('skyCloud',cover,CLOUD_STEPS[this.level]!,CLOUD_SHADE_STEPS[this.level]!,.0052);

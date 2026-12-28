@@ -26,3 +26,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. All switches in sr
 12 Partial • place a in audio/place and surroundings plus environment hooks only in audio/engine. Compare cabin rain, wooded grades, gallery and canyon returns. Added 73 s noise source, retained existing birds. Grade approximates falls. No dedicated horn event found. Check pause and cabin levels.
 
 1 revisited • light a now samples canopy probes from tile contributions on both material paths. Corrected c selection, samples four sky directions. Added light d combining them. Shared lamp texture reserves an extra row for a/d. Check origin shifts, seams and forest sunset. Probe colour estimates vegetation from density.
+
+2 revisited • Lower winter cloud decks, seasonal aurora intensity and moving near-road cloud shadows. Check road contrast at coastal noon. Shadow field approximates cloud drift.
