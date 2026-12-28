@@ -22,8 +22,8 @@ export function dispatch(c:CampaignState,speed:number){
  if(!level)return '';
  const event=p.wanted?.lastEvent;
  const why=event&&event!=='chase'?event.replaceAll('-',' '):'traffic offences';
- const line=p.wanted?.unseenS?'Out of sight · Keep driving safely to lower level':
+ const line=p.wanted?.unseenS?'Out of sight · Keep clear to lower level':
    p.captureS?'Remain stopped':c.worldActors?.helicopter?'Air unit tracking · Pull over':
-   c.worldActors?.ground.some(a=>a.waits)?'Units waiting ahead · Pull over':'Pull over safely';
+   c.worldActors?.ground.some(a=>a.waits)?'Units waiting ahead · Pull over':'Pull over safely · Lose sight to lower level';
  return 'Level '+level+' · '+why+' · '+line;
 }

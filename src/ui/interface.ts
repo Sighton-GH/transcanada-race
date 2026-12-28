@@ -224,7 +224,7 @@ export class GameUI {
   let lon:number,lat:number;try{({lon,lat}=route.frame.toGlobal(vehicle.position));}catch{return;}
   const data=map.mapData;if(data){const area=this.places.update(data,...map.mapXY(lon,lat),campaign.elapsedS);this.currentArea=this.places.current;if(area)this.placeSign(area);}
   const cache=economical?this.mapMarkers:null;cache?.reset();const markers:MinimapMarker[]=cache?.visible??[];
-  const alert=aheadAlert(campaign,vehicle.speedMps);if(alert){const p=route.sample(alert.station);if(cache)cache.add(p.lon,p.lat,'police');else markers.push({lon:p.lon,lat:p.lat,kind:'police'});}
+  const alert=aheadAlert(campaign,vehicle.speedMps);if(alert){const p=route.sample(alert.station),kind=alert.kind==='Spike strip'?'strip':'block';if(cache)cache.add(p.lon,p.lat,kind);else markers.push({lon:p.lon,lat:p.lat,kind});}
   for(const rival of campaign.rivals)if(rival.status==='racing'||rival.status==='servicing'){const p=route.sample(rival.progressM);if(cache)cache.add(p.lon,p.lat,'rival',rival.colour);else markers.push({lon:p.lon,lat:p.lat,kind:'rival',colour:rival.colour});}
   for(const actor of this.mapTraffic?.()??[])if(policeMarker(actor)){try{const g=route.frame.toGlobal(actor.vehicle.position);if(cache)cache.add(g.lon,g.lat,'police');else markers.push({lon:g.lon,lat:g.lat,kind:'police'});}catch{/* skip */}}
   const canvas=this.node('#route-map') as HTMLCanvasElement,size=this.mapSize??{width:canvas.clientWidth,height:canvas.clientHeight},dpr=Math.min(economical?1.5:2,window.devicePixelRatio||1),w=Math.round(size.width*dpr),h=Math.round(size.height*dpr);

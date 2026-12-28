@@ -1,6 +1,7 @@
 import type { Vec3 } from '../vehicles/types';
 export interface AudioListenerPose { position: Vec3; velocity: Vec3; heading: number; cockpit: boolean }
 export interface SpatialAudioSource {
+  model?:string;
   id: string; kind: 'vehicle' | 'helicopter'; position: Vec3; velocity: Vec3;
   rpm: number; load: number; cylinders: number; electric: boolean; turbo: number; tyreSlip: number; gear: number;
   siren: boolean; rotorSpeedRadS: number; occluded: boolean;
