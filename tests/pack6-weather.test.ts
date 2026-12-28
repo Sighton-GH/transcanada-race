@@ -12,3 +12,9 @@ import {lampAir} from '../src/render/weather'
 it('requires a light for swarms but not for leaves',()=>{
  expect([lampAir(2,false),lampAir(2,true),lampAir(1,false)]).toEqual([0,2,1])
 })
+import {shoulderContact} from '../src/render/weather'
+it('throws dust only from the grounded shoulder tyre',()=>{
+ expect(shoulderContact(3,.8,-3.5,3.5,true,true)).toBe(2)
+ expect(shoulderContact(-3,.8,-3.5,3.5,true,true)).toBe(1)
+ expect(shoulderContact(3,.8,-3.5,3.5,true,false)).toBe(0)
+})

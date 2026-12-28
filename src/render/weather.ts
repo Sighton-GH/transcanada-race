@@ -30,7 +30,7 @@ export const WEATHER_LEVELS:readonly {readonly near:number;readonly far:number;r
 const MOST=WEATHER_LEVELS.at(-1)!,CARDS=MOST.near+MOST.far+MOST.burst+MOST.puffs*MOST.cars;
 /** What stirs the weather besides the wind: how fast the camera moves, the ground under the player and the light in the air. */
 export interface WeatherScene {
- readonly lamp?:{x:number;y:number;z:number};readonly dust?:boolean;readonly season?:string;readonly night?:number;readonly sheltered?:boolean;
+ readonly dustSide?:number;readonly lamp?:{x:number;y:number;z:number};readonly dust?:boolean;readonly season?:string;readonly night?:number;readonly sheltered?:boolean;
  readonly origin:Readonly<{x:number;y:number;z:number}>;readonly velocity:Readonly<{x:number;y:number;z:number}>;
  /** Where the road is under the car, and the way it rises. */
  readonly ground:Readonly<{x:number;y:number;z:number}>;readonly groundUp:Readonly<{x:number;y:number;z:number}>;
@@ -251,7 +251,7 @@ export class WeatherVisual {
    // Break up the wake without changing the random offset during a card’s life.
    const rate=(scene.dust?.65:1.6)+Math.min(1,c.speed/45),reach=Math.min(14,c.speed*.34),density=Math.min(1,12/puffs)**.65;
    for(let i=0;i<puffs;i++){
-    const phase=time*rate+i/puffs,turn=Math.floor(phase),life=phase-turn,side=i%2?1:-1;
+    const phase=time*rate+i/puffs,turn=Math.floor(phase),life=phase-turn,side=scene.dust&&scene.dustSide?scene.dustSide:i%2?1:-1;
     const wild=Math.sin(turn*7.3+i*3.7),back=.35+life*life*reach,size=(.25+life*(1.23+.35*wild))*wake;
     const across=side*((c.halfTrack??.72)+life*(.85+.58*wild)),drift=wind*life*life/rate+(snow?Math.sin(phase*6.28)*life*1.6:0);
     const x=c.x-c.fx*back+c.fz*across+.45*drift,y=c.y-c.fy*back+.17+life*(.63+.45*water+.16*wild)*wake,z=c.z-c.fz*back-c.fx*across+.2*drift;
@@ -274,5 +274,10 @@ export class WeatherVisual {
  dispose(){this.mesh.dispose();this.material.dispose();}
 }
 export const wakeScale=(half:number)=>1+Math.min(.86,Math.max(0,(half-.7)*3))
+export function shoulderContact(side:number,half:number,left:number,right:number,l:boolean,r:boolean){
+ const a=side-half,b=side+half
+ const dusty=(x:number)=>x<left&&x>left-2.5||x>right&&x<right+2.5
+ return (l&&dusty(a)?1:0)|(r&&dusty(b)?2:0)
+}
 export const lampAir=(kind:number,lit:boolean)=>kind===2&&!lit?0:kind
 export const airSeason=(season:string|undefined,night:number)=>season==='autumn'?1:season==='summer'&&night>.75?2:0

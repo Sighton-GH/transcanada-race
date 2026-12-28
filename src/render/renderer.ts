@@ -1,3 +1,4 @@
+import {shoulderContact} from './weather';
 import {shadowWork} from './look/cascade-retention';
 import {deckHeight} from './look/cloud-field';
 import {crossSection as roadEdges,UNDIVIDED_SHOULDER_M} from '../world/carriageway';
@@ -614,7 +615,7 @@ export class GameRenderer {
   this.drawRoadScenes(state,campaign);
   {const truck=state.service.truck;player.setFiller?.(truck&&truck.boom>.2?truck.side:0,truck?(truck.boom-.2)*3:0);}
   const sheltered=roadHere.structure==='tunnel';
-  this.gravelWake=false;
+  this.gravelWake=false;let dustSide=0;
   if(pack.weather==='a'&&!sheltered&&roadHere.structure!=='bridge'&&weather.kind==='clear'&&weather.wetness<.15&&(state.wheels.rearLeft.grounded||state.wheels.rearRight.grounded)){
    if(roadHere.width!==this.shoulderWidth){
     const edges=roadEdges(roadHere.width)
@@ -622,15 +623,17 @@ export class GameRenderer {
    }
    const side=(state.position.x-roadHere.x)*Math.cos(roadHere.heading)-(state.position.z-roadHere.z)*Math.sin(roadHere.heading)
    const half=this.playerDefinition.trackM*.5
-   const offset=this.route.undividedAt(campaign.progressM)?Math.abs(side)+half-roadHere.width*.5-UNDIVIDED_SHOULDER_M:Math.max(this.pavementLeft-side,side-this.pavementRight)+half
-   this.gravelWake=offset>0&&offset<2.5
+   const undivided=this.route.undividedAt(campaign.progressM),edge=roadHere.width*.5+UNDIVIDED_SHOULDER_M
+   const rear=side-Math.sin(state.heading-roadHere.heading)*this.playerDefinition.wheelbaseM*.5
+   const dust=shoulderContact(rear,half*Math.cos(state.heading-roadHere.heading),undivided?-edge:this.pavementLeft,undivided?edge:this.pavementRight,state.wheels.rearLeft.grounded,state.wheels.rearRight.grounded)
+   this.gravelWake=dust!==0;dustSide=dust===1?-1:dust===2?1:0
   }
   this.lightLamps(state,profile.detail,!sheltered&&(weather.kind==='snow'?pack.weather==='a':weather.wetness>.25));
   {const up=this.up??Vector3.Up(),low=getVehicleDefinition(state.definitionId).cogHeightM,f=this.playerForward,paused=campaign.paused&&!this.replayFrame,v=paused?0:state.speedMps,a=this.atmosphere,near=(k:number)=>a.haze[k]!*.75+a.skyLight[k]!*.3,camera=this.scene.activeCamera
    const light:[number,number,number]=[near(0),near(1),near(2)];
    // Which way the camera looks only matters to the spray behind cars.
    const view=camera&&this.sprayers.length?camera.getDirection(Vector3.Forward()):undefined;
-   const frame={lamp:this.nightLights.swarm,dust:this.gravelWake,season:look,night:a.night,sheltered,origin:this.origin,velocity:new Vector3(f[0]*v,f[1]*v,f[2]*v),ground:new Vector3(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low),groundUp:up,light,wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.sprayers,view};
+   const frame={dustSide,lamp:this.nightLights.swarm,dust:this.gravelWake,season:look,night:a.night,sheltered,origin:this.origin,velocity:new Vector3(f[0]*v,f[1]*v,f[2]*v),ground:new Vector3(pos.x-up.x*low,pos.y-up.y*low,pos.z-up.z*low),groundUp:up,light,wetness:sheltered?0:this.inWater?1:weather.wetness,spray:this.sprayers,view};
    this.weather.update(sheltered&&weather.kind!=='clear'?{...weather,intensity:weather.intensity*Math.max(0,this.shelter)}:weather,this.seaTime,this.scene.activeCamera?.globalPosition??pos,frame);
    this.windscreen?.update(this.mode==='cockpit'&&profile.detail>=2&&weather.kind==='rain'&&!this.replayFrame?weather.intensity*this.shelter:0,this.scene.activeCamera?.globalPosition??pos,f,this.player.root.rotationQuaternion,this.seaTime,state.speedMps,light,this.mode==='cockpit'&&profile.detail>=2?state.film?.dirt:0);}
   const mirrorSurfaces=player.mirrorSurfaces;if(this.mode==='cockpit'&&mirrorSurfaces?.length){if(!this.mirrors)this.mirrors=new CockpitMirrors(this.scene,mirrorSurfaces,player.root);this.mirrors.update(this.camera.position,profile.mirrorSize);}
@@ -669,7 +672,7 @@ export class GameRenderer {
   const eye=this.scene.activeCamera?.globalPosition;if(!eye){this.light.upload();return;}
   const reachM=LAMP_LEVELS[detail]?.glowM??900,cars:LitCar[]=[];const add=(root:TransformNode,v:VehicleState,player:boolean,beaconS?:number)=>{
    // By dry day no other car lights or sprays anything: their axes would be worked out for nothing.
-   if(!player&&beaconS===undefined&&(this.brightness.headlights<=.02&&this.light.wetness<=.02||Math.hypot(root.position.x-eye.x,root.position.z-eye.z)>reachM))return;
+   if(!player&&beaconS===undefined&&(!wet&&this.brightness.headlights<=.02&&this.light.wetness<=.02||Math.hypot(root.position.x-eye.x,root.position.z-eye.z)>reachM))return;
    const def=getVehicleDefinition(v.definitionId),turn=root.rotationQuaternion??Quaternion.FromEulerAngles(root.rotation.x,root.rotation.y,root.rotation.z),axis=(x:number,y:number,z:number)=>{const a=new Vector3(x,y,z).applyRotationQuaternion(turn);return [a.x,a.y,a.z] as const;},up=axis(0,1,0),p=root.position,low=def.cogHeightM;
    const ahead=axis(0,0,1);if(player)this.playerForward=ahead;const splash=player&&this.inWater;if(splash||(wet||player&&this.gravelWake)&&Math.abs(v.speedMps)>9&&(!player||this.mode!=='cockpit'))this.sprayers.push({player,halfTrack:def.widthM*.39,x:p.x-up[0]*low-ahead[0]*def.lengthM*.32,y:p.y-up[1]*low-ahead[1]*def.lengthM*.32,z:p.z-up[2]*low-ahead[2]*def.lengthM*.32,fx:ahead[0],fy:ahead[1],fz:ahead[2],speed:Math.abs(v.speedMps)+(splash?14:0)});
    const places=lampPlaces(def);

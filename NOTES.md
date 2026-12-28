@@ -86,3 +86,5 @@ Base f8ca4843. No runs or type checks. Unlisted jobs pending. Use the newest bun
 5 • shadows:a now samples projected stand cover along the solar direction and follows the active quality reach when fading out of real shadows. surface-look, renderer. Check low sun moving through a stand, particularly after Auto switches.
 
 6 • road:c records the last twelve player axle segments in unused lamp cells, dries actual tyre lines and restores film in rain. tyre-trail, scene-light, surface-look, renderer. Compare bends in chase view with road:b. Short player-only history on detailed pavement.
+
+7 • weather:a now chooses the grounded rear tyre crossing the gravel shoulder from track and heading. Snow wakes remain eligible in bright weather. renderer and weather. Check one-wheel departures and reversed headings. Gravel remains player-only.
