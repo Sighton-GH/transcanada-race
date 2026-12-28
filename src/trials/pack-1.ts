@@ -1,9 +1,8 @@
-// Query format: ?try=sharp:b,shadows:a. Overrides are immutable for this drive.
+// Query format: ?try=sharp:a,shadows:a. Overrides are immutable for this drive.
 export const choices = {
   shadows: ['shade under the trees'],
-  sharp: ['Babylon TAA', 'full-size motion-compensated resolve', 'adaptive sharpening'],
-  light: ['vertex openness', 'tile grid', 'screen contact'],
-  clouds: ['periodic lit clouds'],
+  sharp: ['full-size motion-compensated resolve'],
+  light: ['shade between slopes', 'the same, with contact shade under cars'],
 } as const
 type Key = keyof typeof choices
 type Choice = 'now' | 'a' | 'b' | 'c'

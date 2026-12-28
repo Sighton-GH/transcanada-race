@@ -530,7 +530,7 @@ export class Forest {
   * route's frame), `clear` fades trees between an outside camera and the car.
   */
  update(eye:Vector3,origin:{x:number;y:number;z:number},car:{x:number;y:number;z:number},clear:boolean,timeS:number,windy:number,sunward:{x:number;y:number;z:number}):void{
-  const s=this.state,level=FOREST_LEVELS[this.detail]!;if(trials.sharp==='b'){
+  const s=this.state,level=FOREST_LEVELS[this.detail]!;if(trials.sharp==='a'){
    s.previousTime=s.timeS%3600
    s.previousEyeX=this.eye?this.eye.x-origin.x:eye.x
    s.previousEyeZ=this.eye?this.eye.z-origin.z:eye.z

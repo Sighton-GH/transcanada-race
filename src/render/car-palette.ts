@@ -45,7 +45,7 @@ export class CarPalette{
    m.emissiveColor=Color3.White();m.emissiveTexture=this.textures.glow;this.textures.glow.level=BRIGHTEST;return m;
   };
   this.plain=material('traffic-finishes');this.coated=material('car-finishes');
-  if(trials.sharp==='b'&&scene.getEngine().isWebGPU&&!isMobileDevice()){new SkinHistory(this.plain,scene);new SkinHistory(this.coated,scene)}
+  if(trials.sharp==='a'&&scene.getEngine().isWebGPU&&!isMobileDevice()){new SkinHistory(this.plain,scene);new SkinHistory(this.coated,scene)}
   this.coated.clearCoat.isEnabled=true;this.coated.clearCoat.intensity=1;this.coated.clearCoat.roughness=1;this.coated.clearCoat.texture=this.textures.coat;
   const glass=this.glass=new PBRMaterial('car-glass',scene);dressCarGlass(glass);glass.alpha=ROAD_GLASS_ALPHA;
   scene.onBeforeRenderObservable.add(()=>this.flush());

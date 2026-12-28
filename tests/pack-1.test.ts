@@ -4,7 +4,7 @@ it('ignores unknown experiments and invalid choices',()=>{
  expect(selectTrials('?try=__proto__:a,sharp:d').sharp).toBe('now')
 })
 it('allows independent overrides and rollback',()=>{
- expect(selectTrials('?try=sharp:b,shadows:a,shadows:now')).toMatchObject({sharp:'b',shadows:'now'})
+ expect(selectTrials('?try=sharp:a,shadows:a,shadows:now')).toMatchObject({sharp:'a',shadows:'now'})
 })
 import {surfacePieces} from '../src/app/surface-pieces'
 for(const size of [640,900]) it('keeps triangle counts in '+size+' chunks',()=>{
@@ -38,7 +38,7 @@ import {QUALITY} from '../src/render/quality'
 it('limits small mirror policy to the two lightest fixed profiles',()=>{
  for(const profile of Object.values(QUALITY))expect(profile.mirrorSize<=192).toBe(profile.detail<=1)
 })
-it('allows independent light and shadow policies',()=>expect(selectTrials('?try=light:c,shadows:a')).toMatchObject({light:'c',shadows:'a'}))
+it('allows independent light and shadow policies',()=>expect(selectTrials('?try=light:b,shadows:a')).toMatchObject({light:'b',shadows:'a'}))
 import {DrivePresentation} from '../src/app/drive-presentation'
 import {createVehicleState} from '../src/vehicles'
 it('keeps presented wheels separate from physics',()=>{
@@ -49,18 +49,24 @@ it('keeps presented wheels separate from physics',()=>{
  expect(shown.wheels.frontLeft).not.toBe(state.wheels.frontLeft)
  expect(shown.wheels.frontLeft.angleRad).toBeLessThan(state.wheels.frontLeft.angleRad)
 })
-it('can combine cloud and shade options',()=>expect(selectTrials('?try=clouds:a,shadows:a')).toMatchObject({clouds:'a',shadows:'a'}))
+it('ignores what is no longer on trial',()=>expect(selectTrials('?try=clouds:a,shadows:a')).toEqual({sharp:'now',light:'now',shadows:'a'}))
 import {prepareRenderBuffers} from '../src/app/tile-render-buffers'
 import type {WorkshopSurface} from '../src/app/tile-workshop'
 import {RACE_SECTIONS} from '../src/race/legs'
 for(const section of RACE_SECTIONS)it('retains packed sky colours at section origin '+section.leg.routeId,()=>{
  const tile:WorkshopSurface={kind:'terrain',solid:true,anchor:{x:section.startM,y:0,z:0},
- mesh:{positions:new Float32Array([0,0,0,0,3,1,1,0,0]),indices:new Uint32Array([0,1,2])},
+ mesh:{positions:new Float32Array([0,0,0,0,3,1,1,0,0]),indices:new Uint32Array([0,1,2]),
+ groundCover:{hill:[0,1,2],'coast-ground':[0,1,2]},forest:Float32Array.of(section.startM,0,0,20,.5)},
  uvs:[0,0,0,1,1,0]}
- prepareRenderBuffers(tile,'a')
- const part=tile.mesh.prepared?.surface?.[0]
+ prepareRenderBuffers(tile,'a',true)
+ const part=tile.mesh.prepared?.cover?.hill?.[0]
  expect(part?.skyBaked).toBe(true)
  expect(part?.colors.length).toBe(12)
+ // Darkest right under the tree.
+ const at=Array.from(part!.positions).findIndex((_,i,p)=>i%3===0&&p[i]===0&&p[i+1]===0&&p[i+2]===0)/3
+ expect(part!.colors[at*4]).toBeLessThan(.75)
+ // The ground beside the road has a shader with no room left for a colour.
+ expect(tile.mesh.prepared?.cover?.['coast-ground']?.[0]?.colors).toHaveLength(0)
 })
 import {Canopy,casterCoverage} from '../src/render/canopy'
 it('shades across negative cell boundaries',()=>{
