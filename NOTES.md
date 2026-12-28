@@ -90,5 +90,8 @@ Civic c: limit 24 sites, 96 triangles each, .36 MB, mapped area tags classified 
 NOTES.md,scripts/surroundings/build-surroundings.mjs,scripts/surroundings/civic.mjs,src/trials/pack-7.ts,src/world/civic-fittings.ts,src/world/street-detail.ts,tests/pack7-sites.test.ts
 Parcels d: no triangle increase. Weak cache holds 256 keys, split transfers at render partition boundaries.
 
-23 Parcels d. Cancellable render-part messages and exact index reuse between neighbours. Check empty groups and disposal during release. Full position and normal expansion still on page.  
+23 Parcels d helper and tests only. Wiring completed in 24.  
 NOTES.md,src/app/tile-parcels.ts,src/app/tile-workshop-share.ts,src/trials/pack-7.ts,tests/pack7-tiles.test.ts
+
+24 Parcels d. Wired per-part transfer, weak topology sharing, cancellation and failed-install disposal. Check release while transferring. Supersedes 23.  
+NOTES.md,src/app/tile-parcels.ts,src/app/tile-workshop-host.ts

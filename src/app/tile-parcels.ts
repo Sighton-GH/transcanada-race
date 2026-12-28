@@ -37,6 +37,13 @@ export function buffersOf(value: unknown, found = new Set<ArrayBuffer>(), seen =
 
 export function* parcels({ mesh, uvs, ...rest }: WorkshopSurface, surface: number): Generator<readonly [Parcel, Set<ArrayBuffer>]> {
   yield [{ surface, bare: { ...rest, uvs: [], mesh: {} as WorkshopSurface['mesh'] } }, new Set()];
+  if(pack7.parcels==='d'&&mesh.prepared){
+    const prepared=mesh.prepared;
+    for(const part of prepared.surface??[])yield [{surface,visual:{part}},buffersOf(part)];
+    for(const [cover,parts] of Object.entries(prepared.cover??{}))
+      for(const part of parts)yield [{surface,visual:{part,cover}},buffersOf(part)];
+    mesh={...mesh,prepared:undefined};
+  }
   const groups: { parts: Record<string, unknown>; lists: string[]; buffers: Set<ArrayBuffer> }[] = [];
   for (const [part, value] of [['uvs', uvs] as const, ...Object.entries(mesh).map(([key, own]) => [`mesh.${key}`, own] as const)]) {
     if (value === undefined) continue;
@@ -51,9 +58,19 @@ export function* parcels({ mesh, uvs, ...rest }: WorkshopSurface, surface: numbe
   for (const { parts, lists, buffers } of groups) yield [{ surface, parts, ...(lists.length ? { lists } : {}) }, buffers];
 }
 /** Puts the parts back where they were, each as the kind of list it was. */
-export function unpack(tile: WorkshopSurface[], { surface, bare, parts, lists }: Parcel): void {
+export function unpack(tile: WorkshopSurface[], { surface, bare, parts, lists, visual }: Parcel): void {
   if (bare) tile[surface] = bare;
-  const own = tile[surface]; if (!own || !parts) return;
+  const own = tile[surface]; if(!own)return;
+  if(visual){
+    const {part,cover}=visual;
+    expandPart(part);
+    topology.share(part);
+    const data=(own.mesh.prepared??={}) as {surface?:RenderPartition[];cover?:Record<string,RenderPartition[]>};
+    if(cover===undefined)(data.surface??=[]).push(part);
+    else ((data.cover??=Object.create(null))[cover]??=[]).push(part);
+    return;
+  }
+  if(!parts)return;
   for (const [part, value] of Object.entries(parts)) {
     let put = value;
     if(part==="mesh.prepared"&&value)visitParts(value as Parameters<typeof visitParts>[0],expandPart);
