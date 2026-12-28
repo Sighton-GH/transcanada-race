@@ -1,5 +1,4 @@
 import {pack7} from '../../trials/pack-7';
-import {trials as pack} from '../../trials/pack-6';
 /**
  * The one water of the game. Rivers, lakes and the sea are drawn by four kinds of material: the level sheets of the
  * coast, the ground beside the road and the hillside behind it (whose water comes from the land map), and the far land.
@@ -209,7 +208,7 @@ const TILES=[4096/71,819.2/43,819.2/149,4096/2700].map(v=>v.toFixed(5));
 export const SHOAL_FOAM=`  // How fast the stream is against the waves of water this shallow (the Froude number): near one and above, it breaks over its bed.
   float froude=swift*inversesqrt(max(.38,9.81*depth));
   float shallow=smoothstep(.36,1.12,froude)*smoothstep(.06,.21,depth);
-  float foam=shallow*smoothstep(-.11,.79,riffle+.22);
+  float foam=shallow*smoothstep(.05,.9,riffle+.22)*.8;
   slColour=mix(slColour,light*vec3(.76,.86,.87),foam*(1.-wtIce.x)*(1.-smoothstep(.11,.52,grain)));
 `
 export const WATER_FINISH=`
@@ -321,21 +320,6 @@ vertexOutputs.vCurrentPosition=scene.viewProjection*worldPos;
    CUSTOM_FRAGMENT_DEFINITIONS:(sheet?varying:'\n')+samplers+globals({wtDx:'vec2',wtDy:'vec2',wtShade:'float',wtShore:'float',wtBed:'float'},wgsl)+write(WATER_FUNCTIONS),
    CUSTOM_FRAGMENT_MAIN_BEGIN:write('\nwtDx=dFdx(slAt.xz);wtDy=dFdy(slAt.xz);\n'),
    CUSTOM_FRAGMENT_BEFORE_FOG:write(`${kind==='corner'?'\n#ifdef WATER_HERE':''}
-${!sheet&&pack.shore==='a'?`
-if(${shore}>-1.55&&${shore}<.32){
- vec2 bedAt=(slAt.xz+slPlace.xy)*vec2(5.,7.);
- vec2 bedCell=floor(bedAt);
- float hue=fract(52.982*fract(dot(bedCell,vec2(.06711,.00584))));
- vec2 stoneAt=fract(bedAt)-vec2(.5)+vec2(.17,-.14)*(hue-.5);
- float roundness=length(stoneAt);
- float exposed=smoothstep(-1.55,-.38,${shore})*(1.-smoothstep(.02,.32,${shore}));
- float resolved=1.-smoothstep(.032,.16,max(length(wtDx),length(wtDy)));
- float stone=(1.-smoothstep(.26,.44,roundness))*resolved;
- float glint=1.-smoothstep(.03,.15,length(stoneAt-vec2(.12,.13)));
- vec3 bankTone=${out}.xyz*(.59+stone*(.09+.43*hue+.58*glint));
- ${out}=${v4}(mix(${out}.xyz,bankTone,exposed),${out}.w);
-}
-`:''}
 if(${share}>.003){
 wtShade=1.;
 #ifdef LIGHT0
@@ -371,10 +355,10 @@ ${sheet?`
   if(rich>.5){float level=log2(max(.001,grain)*${WAVE_PX}.);
    crestA=tex2Lod(wtWaves,front/16.,max(0.,level-4.)).z+tex2Lod(wtWaves,front.yx/6.4+vec2(.37,.11),max(0.,level-2.68)).z-1.;
    crestB=tex2Lod(wtWaves,rear/16.,max(0.,level-4.)).z+tex2Lod(wtWaves,rear.yx/6.4+vec2(.37,.11),max(0.,level-2.68)).z-1.;
-   crestA=clamp(crestA*2.6,-1.,1.);crestB=clamp(crestB*2.6,-1.,1.);}
+   crestA=clamp(crestA*2.,-1.,1.);crestB=clamp(crestB*2.,-1.,1.);}
   float riffle=mix(crestA,crestB,abs(phase*2.-1.))*(1.-smoothstep(.4,1.8,grain));
-${SHOAL_FOAM}  float churn=smoothstep(1.65,4.6,swift)*smoothstep(.32,.99,riffle);
-  slColour=mix(slColour*(1.+.05*riffle),light*.75,churn*.74*(1.-smoothstep(.3,2.,grain)));
+${SHOAL_FOAM}  float churn=smoothstep(1.65,4.6,swift)*smoothstep(.3,.95,riffle);
+  slColour=mix(slColour*(1.+.05*riffle),light*.75,churn*.5*(1.-smoothstep(.3,2.,grain)));
  }`:''}
 }
 {${HAZE}}
