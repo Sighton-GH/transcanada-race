@@ -36,7 +36,7 @@ export function readRoadsideAnswers(folder = 'assets/geodata/osm-roadside') {
     const { elements } = JSON.parse(gunzipSync(readFileSync(resolve(ROOT, folder, section, 'raw', file))));
     for (const e of elements) {
       const id = e.type[0] + e.id, tags = e.tags ?? {}, line = g => g.filter(Boolean).map(p => [p.lat, p.lon]);
-      if (e.type === 'node') { if (tags.amenity) groups.points.set(id, { id, tags, outlines: [[[e.lat, e.lon]]], roles: '', lost: 0 }); continue; }
+      if (e.type === 'node') { if (tags.amenity || tags.emergency || tags.highway) groups.points.set(id, { id, tags, outlines: [[[e.lat, e.lon]]], roles: '', lost: 0 }); continue; }
       const members = e.type === 'relation' ? e.members.filter(m => m.type === 'way' && m.geometry) : null;
       const item = { id, tags, outlines: members ? members.map(m => line(m.geometry)) : [line(e.geometry ?? [])], roles: members ? members.map(m => m.role === 'inner' ? 'i' : 'o').join('') : '', lost: 0 };
       if (item.outlines.every(o => o.length > 1)) groups[tags.building ? 'buildings' : 'land'].set(id, item);

@@ -536,7 +536,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   snowLook=look;
  };
  return {get trainM(){return trains?.nearestMovingM;},rehearseAnimals:()=>animals?.rehearse(),casters,forest,lamps,root,snow,land,waterLevels,road:roadSurface,terrain:terrainSurface,roadChainageAt,roadMeshes,water,trees,solids,get treeCount(){return selection.count;},finishPlanting:()=>{while(hillside&&!hillside.forest.idle)hillside.forest.update(1e4);},useStreamedSurfaces,planStreamedRoadMarkings,prepareStreamedRoadMarkings,installStreamedSurface,stageStreamedSurface,originMoved,setQuality,setAmbience:(sunY,look,rooms)=>{buildings.setAmbience(sunY,look,rooms);things?.setAmbience(sunY,rooms,snow.amount);cards?.setAmbience(sunY);},update:(time,wetness,look,focus,warming=false)=>{
-  signAtlas.flush(warming?Infinity:2);
+  things?.setClock(time);signAtlas.flush(warming?Infinity:2);
   snow.setLook(look);surfaceArt.season=groundSeason(look);hillside?.setLook(look,focus&&{x:focus.x,y:0,z:focus.z},snow.amount);if(lights.setLook(look))lamps.setLitTrees(lights.selectTrees(drawnTrees,treeFocus));
   if(focus){selectTrees(focus);land?.update(focus);trains?.update(time,focus);if(animals){animals.winter=look==='winter'||look==='christmas';animals.update(time,focus);}}placeSnow(look,focus);land?.setLook(look,time,wetness,dryHere);cards?.setLook(look,time);
   // Road paint holds glass beads that send light back to the driver, so it stays readable at night (less so when wet).

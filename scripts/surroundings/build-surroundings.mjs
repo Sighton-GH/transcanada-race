@@ -207,7 +207,7 @@ function compileSection(section, extract, trains) {
     cell.buildings.push([Math.round((r.x - cell.i * CELL_M) / STEP_M), Math.round((r.z - cell.j * CELL_M) / STEP_M), Math.round(r.half * 2 / STEP_M), Math.round(r.wide * 2 / STEP_M), Math.round(r.angle * 100), Math.round(height * 10), kind]); count('buildings');
   }
   for (const item of extract.groups.points) {
-    const t = item.tags, m = t.man_made, kind = m === 'silo' || m === 'bunker_silo' ? THINGS.silo : m === 'storage_tank' ? THINGS.tank : m === 'water_tower' ? THINGS.waterTower : m === 'chimney' ? THINGS.chimney : m === 'mast' || m === 'communications_tower' || (m === 'tower' && t['tower:type'] !== 'observation') ? THINGS.mast : t.power === 'tower' || t.power === 'portal' ? THINGS.pylon : t.natural === 'tree' ? THINGS.tree : t.highway === 'street_lamp' ? THINGS.lamp : t.railway === 'station' ? THINGS.station : -1;
+    const t = item.tags, m = t.man_made, kind = m === 'silo' || m === 'bunker_silo' ? THINGS.silo : m === 'storage_tank' ? THINGS.tank : m === 'water_tower' ? THINGS.waterTower : m === 'chimney' ? THINGS.chimney : m === 'mast' || m === 'communications_tower' || (m === 'tower' && t['tower:type'] !== 'observation') ? THINGS.mast : t.power === 'tower' || t.power === 'portal' ? THINGS.pylon : t.natural === 'tree' ? THINGS.tree : t.highway === 'street_lamp' ? THINGS.lamp : t.railway === 'station' ? THINGS.station : t.emergency==='fire_hydrant'?THINGS.hydrant:t.amenity==='waste_basket'?THINGS.bin:t.highway==='bus_stop'?THINGS.bus:t.highway==='stop'?THINGS.stop:t.highway==='traffic_signals'?THINGS.signal:t.highway==='crossing'?THINGS.crossing:-1;
     if (kind < 0 || !inBox(item)) continue;
     const all = item.outlines[0].map(([a, b]) => road.place(a, b)), [x0, x1, z0, z1] = boxOf([all]), x = (x0 + x1) / 2, z = (z0 + z1) / 2, near = road.nearest(x, z, REACH.thing);
     // Lamps of the highway itself stand just behind its shoulder.
@@ -217,7 +217,7 @@ function compileSection(section, extract, trains) {
   }
   const files = {};
   for (const cell of [...cells.values()].sort((a, b) => a.i - b.i || a.j - b.j)) {
-    if (!cell.land.length && !cell.streets.length && !cell.rails.length && !cell.buildings.length) continue;
+    if (!cell.land.length && !cell.streets.length && !cell.rails.length && !cell.buildings.length && !cell.things.length) continue;
     const { i, j, ...rest } = cell; files[`${i},${j}`] = JSON.stringify({ schema: 'tcr-land-cell/1', i, j, ...rest });
   }
   return { routeId: road.routeId, files, counts, lit: litStretches(extract, road, startM, inBox), poles: poleStretches(section, extract, road, inBox) };

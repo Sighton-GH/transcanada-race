@@ -12,3 +12,8 @@ it('requires pavement beyond a grass island',()=>{
  expect(medianWidth(5,x=>x<5||x>=11?LAND.street:LAND.lawn)).toBe(6);
  expect(medianWidth(5,x=>x<5?LAND.street:LAND.lawn)).toBe(0);
 });
+import {signalOffset} from '../src/world/street-detail';
+it('keeps opposing signals together and separates cross traffic',()=>{
+ expect(signalOffset(1,.1)).toBe(signalOffset(-1,-.1));
+ expect(signalOffset(1,.1)).not.toBe(signalOffset(-.1,1));
+});

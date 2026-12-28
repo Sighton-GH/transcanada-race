@@ -1,7 +1,9 @@
 import {walk} from './line-plan';
 import {STREETS} from './land-classes';
 import type {ThingsInput,ThingBuilder,Rgb} from './land-things';
-import {LAND} from './land-classes';
+import {linkPlans} from './road-links';
+import {LAND_STEP_M} from './land-map';
+import {LAND,THINGS} from './land-classes';
 const white:Rgb=[220,218,197],steel:Rgb=[79,84,85],red:Rgb=[181,42,31];
 export function curbHeight(distance:number){return .015+.115*Math.min(1,Math.max(0,(distance-1)/1.6));}
 export function crossDistance(walks:Float32Array,indices:number[],x:number,z:number){
@@ -40,6 +42,10 @@ export function pedestrianDetails(input:ThingsInput,out:ThingBuilder,walks:Float
       mark(lane,sign*2.6,Math.abs(lane),.17);
       mark(lane,sign*6,.09,1.1);
       for(let k=0;k<5;k++)mark(lane,sign*(4.65+.13*k),.09+k*.095,.07);
+      if(half>=8){
+        for(let k=0;k<7;k++)mark(lane+sign*k*.14,sign*(6.3-k*.08),.095,.11);
+        for(let k=0;k<5;k++)mark(lane+sign*(1.22-.1*k),sign*5.82,.07,.065+.08*k);
+      }
       const lid=at(lane*.38,sign*8),grade=sampler.sampleHeight(lid.x,lid.z);
       if(grade!==undefined&&use.at(lid.x+anchor.x,lid.z+anchor.z)===LAND.street)
         out.drum(lid.x,grade,lid.z,.33,.031,steel,[67,65,62],0,12,-.025);
@@ -47,22 +53,8 @@ export function pedestrianDetails(input:ThingsInput,out:ThingBuilder,walks:Float
       const p=at(sign*(half-2),sign*2.4),X=p.x+anchor.x,Z=p.z+anchor.z;
       const y=sampler.sampleHeight(p.x,p.z);
       if(y===undefined||!input.clearing(X,Z,0,1)||input.built(X,Z)||use.at(X,Z)===LAND.street)continue;
-      const angle=Math.atan2(dz,dx),signal=half>=8;
-      out.begin(p.x,p.z,true,true);
-      const record=out.post(undefined,true);
-      out.solid(p.x,y,p.z,0,.11,signal?3.7:2.7);
-      out.line({...p,y:y-.24},{...p,y:y+2.7},.068,steel);
-      const box=(h:number,l:number,w:number,t:number,c:Rgb,offset=0)=>{
-        out.box(p.x-sign*dz*offset,y+h,p.z+sign*dx*offset,l,w,t,angle,c,c,0,0,0,0);
-      };
-      if(signal){
-        box(2.5,.43,.32,1.2,steel);
-        for(let n=0;n<3;n++)box(3.38-n*.36,.24,.04,.22,n===0?red:[39,43,39],.18);
-      }else{
-        box(2,.68,.07,.68,red);
-        box(2.3,.5,.02,.081,white,.045);
-      }
-      record();
+      if(!nearControl(input,X,Z))control(out,p.x,y,p.z,sign*dx,sign*dz,half>=8);
+
     }
   }
 }
@@ -126,4 +118,82 @@ export function plantedMedians(input:ThingsInput,out:ThingBuilder){
       for(const edge of [-1,1])out.box(X+edge*dx*(width/2-.68),hit.height,Z+edge*dz*(width/2-.68),3.95,.17,.14,angle,[133,131,123],[160,157,145],0,0,0,.2);
     }
   });
+}
+
+export function signalOffset(nx:number,nz:number){return Math.abs(nx)>Math.abs(nz)?0:.5;}
+function control(out:ThingBuilder,x:number,y:number,z:number,nx:number,nz:number,signal:boolean){
+  out.begin(x,z,true,true);
+  const finish=out.post(undefined,true),angle=Math.atan2(nz,nx);
+  out.solid(x,y,z,0,.11,signal?3.7:2.7);
+  out.line({x,y:y-.3,z},{x,y:y+2.6,z},.065,steel);
+  if(signal){
+    out.box(x,y+2.45,z,.43,.32,1.22,angle,steel,steel,0,0,0,0);
+    const colours:Rgb[]=[red,[254,176,28],[32,214,106]];
+    for(let k=0;k<3;k++){
+      out.box(x-nz*.18,y+3.31-k*.36,z+nx*.18,.23,.05,.23,angle,colours[k],steel,10+k,signalOffset(nx,nz),0,0);
+      out.box(x-nz*.25,y+3.56-k*.36,z+nx*.25,.29,.23,.024,angle,steel,steel,0,0,0,0);
+    }
+  }else{
+    const pt=(a:number,h:number,d:number)=>[x+nx*a-nz*d,y+2.32+h,z+nz*a+nx*d] as const;
+    for(const r of [.39,.36]){
+      const d=r===.39?.08:.087;
+      const edge=(i:number)=>pt(r*Math.cos((i+.5)*Math.PI/4),r*Math.sin((i+.5)*Math.PI/4),d);
+      for(let i=0;i<8;i++)out.face([pt(0,0,d),edge(i),edge(i+1)],r===.39?white:red);
+    }
+    for(const [i,mask] of ['111100111001111','111010010010010','111101101101111','111101111100100'].entries()){
+      for(let k=0;k<15;k++)if(mask[k]==='1'){
+        const a=(i*4+k%3-7)*.034,h=(2-Math.floor(k/3))*.039;
+        out.face([pt(a,h,.093),pt(a+.034,h,.093),pt(a+.034,h+.039,.093),pt(a,h+.039,.093)],white);
+      }
+    }
+  }
+  finish();
+}
+function nearControl(input:ThingsInput,x:number,z:number){
+  return input.cells.some(c=>c.data.things.some(([k,u,v])=>(k===THINGS.signal||k===THINGS.stop)&&Math.hypot(x-c.x-u*LAND_STEP_M,z-c.z-v*LAND_STEP_M)<14));
+}
+export function streetAxis(input:ThingsInput,x:number,z:number){
+  let best=22,axis;
+  for(const c of input.cells)for(const l of c.streets){
+    if(x<l.x0-best||x>l.x1+best||z<l.z0-best||z>l.z1+best)continue;
+    for(let i=1;i<l.x.length;i++){
+      const a=l.x[i-1],b=l.z[i-1],dx=l.x[i]-a,dz=l.z[i]-b,h=Math.hypot(dx,dz);
+      if(!h)continue;
+      const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(h*h))),X=a+dx*t,Z=b+dz*t,d=Math.hypot(X-x,Z-z);
+      if(d<best){best=d;axis={x:X,z:Z,nx:dz/h,nz:-dx/h,half:l.half};}
+    }
+  }
+  return axis;
+}
+export function mappedFurniture(input:ThingsInput,out:ThingBuilder){
+  const {anchor,bounds:b,interval,route}=input;
+  function place(X:number,Z:number,nx:number,nz:number,k:number){
+    const x=X-anchor.x,z=Z-anchor.z,y=input.sampler.sampleHeight(x,z);
+    if(y===undefined||input.built(X,Z)||!input.clearing(X,Z,0,.7)||input.use.at(X,Z)===LAND.street)return;
+    if(k>=THINGS.stop)return control(out,x,y,z,nx,nz,k===THINGS.signal);
+    out.begin(x,z,true,true);
+    const finish=out.post(undefined,true),bus=k===THINGS.bus,bin=k===THINGS.bin,h=bus?2.6:bin?1:.84;
+    out.solid(x,y,z,0,bin?.31:.14,h);
+    out.drum(x,y,z,bus?.06:bin?.3:.14,h,bin?[48,74,60]:bus?steel:red,steel,0,10,-.28);
+    out.box(x,y+h-.18,z,bus?.48:.56,bus?.08:bin?.59:.16,bus?.58:.13,Math.atan2(nz,nx),bus?[33,86,155]:steel,white,0,0,0,0);
+    finish();
+  }
+  for(const c of input.cells)for(const [k,u,v] of c.data.things){
+    if(k<THINGS.hydrant||k===THINGS.crossing)continue;
+    const x=c.x+u*LAND_STEP_M,z=c.z+v*LAND_STEP_M;
+    if(x<b.x0||x>=b.x1||z<b.z0||z>=b.z1)continue;
+    const a=streetAxis(input,x,z);
+    if(!a)continue;
+    const d=(x-a.x)*a.nx+(z-a.z)*a.nz;
+    for(const side of (k===THINGS.signal&&Math.abs(d)<1?[1,-1]:[d<0?-1:1])){
+      const off=side*Math.max(Math.abs(d),a.half+1.1);
+      place(a.x+a.nx*off,a.z+a.nz*off,a.nx*side,a.nz*side,k);
+    }
+  }
+  if(route&&interval)for(const group of linkPlans(route,...interval))for(const link of group.links){
+    if(!link.leaves||link.joins)continue;
+    const end=link.rows.at(-1),r=link.rows.at(-2);
+    if(!r||!end||r.bridge||r.beside||r.s<interval[0]||r.s>=interval[1]||nearControl(input,r.x,r.z))continue;
+    if(streetAxis(input,end.x,end.z))place(r.x+r.nx*(r.right+1),r.z+r.nz*(r.right+1),r.nx,r.nz,THINGS.stop);
+  }
 }

@@ -2,7 +2,7 @@ import {exposedRoots} from './rock-pieces';
 import {rearYards} from './land-homes';
 import {forestWork} from './forest-work';
 import {pack4} from '../trials/pack-4';
-import {crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians} from './street-detail';
+import {mappedFurniture,crossDistance,curbHeight,pedestrianDetails,aprons,plantedMedians} from './street-detail';
 import {townAt} from "./town-look";
 import {duplicates,outline} from "./outline.mjs";
 import {trials} from "../trials/pack-3";
@@ -185,6 +185,7 @@ export class ThingBuilder {
 }
 
 export interface ThingsInput {
+  interval?:readonly [number,number];
   route?: import("./route").WorldRoute;
   buildings?: readonly import('./roadside-buildings').PlacedBuilding[];
   routeId?: string;
@@ -297,6 +298,7 @@ export function buildThings(input: ThingsInput): LandThings {
     // ---- Buildings ----------------------------------------------------------------------------
     for (const [u, v, long, wide, turn, tall, kind] of cell.data.buildings) {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
+      if(kind>=THINGS.hydrant)continue;
       if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
       const y = ground(x, z); if (y === undefined || !freeOfRoads(x, z, long * LAND_STEP_M, wide * LAND_STEP_M, turn / 100, input.clearing)) continue;
       const cos=Math.cos(turn/100),sin=Math.sin(turn/100);
@@ -320,6 +322,7 @@ export function buildThings(input: ThingsInput): LandThings {
     // ---- Single things ------------------------------------------------------------------------
     for (const [kind, u, v, tall, across] of cell.data.things) {
       const x = ox + u * LAND_STEP_M, z = oz + v * LAND_STEP_M; if (!inside(x, z)) continue;
+      if(kind>=THINGS.hydrant)continue;
       if(input.buildings&&nearBuilding(input.buildings,x,z,0))continue;
       const away = input.beyondVerge(x, z), y = ground(x, z); if (y === undefined || away < (kind === THINGS.lamp ? -9 : 6) || (kind !== THINGS.lamp && input.taken(x, z))) continue;
       const X = x - anchor.x, Z = z - anchor.z, high = tall / 10, size = across / 10, seed = hash(u, v, 83);
@@ -348,7 +351,7 @@ export function buildThings(input: ThingsInput): LandThings {
   rearYards(input,out);
   const crossings:number[]=[],cycles:number[]=[],walks=walkways(input,crossings,cycles);
   townWalks(input,out,ground,walks,crossings);
-  if(pack4.streets==='a'){pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);}
+  if(pack4.streets==='a'){mappedFurniture(input,out);pedestrianDetails(input,out,walks,crossings);aprons(input,out);plantedMedians(input,out);}
   if (input.buildings) landmarkRoofs(input.buildings, anchor, out, input);
   if (input.route) roadsideStops(input.route, input, out, lamps);
   if (input.route) roadsideMemorials(input, out);
