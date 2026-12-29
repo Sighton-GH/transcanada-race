@@ -1,3 +1,4 @@
+import {clearance} from './cross/clearance.ts'
 import {preservation} from './ground/retention.ts'
 import type {Atlas,Ground,Design,Note} from './types.ts'
 import {rules,sight,radius,transition} from './design/rules.ts'
@@ -35,5 +36,5 @@ export function audit(m:Atlas,mapped:Atlas,d:Design,g:Ground){
  if(d.moved.mostM>max)issue(d.moved.atS,'Line shift','Reduce lateral search',d.moved.mostM/max)
  const ids=new Set(mapped.features.map(f=>f.id))
  for(const f of m.features)if(!ids.has(f.id)&&!ids.has(f.id+'-access-0'))issue(0,'Missing '+f.id,'Review displaced feature',5)
- return {faults:[...faults.values()].sort((a,b)=>b.severity-a.severity).map(v=>v.note),terrain:preservation(m,g),kinematicEstimates:passes,autopilot:'Not driven'}
+ return {faults:[...clearance(mapped,d),...[...faults.values()].sort((a,b)=>b.severity-a.severity).map(v=>v.note)],terrain:preservation(m,g),kinematicEstimates:passes,autopilot:'Not driven'}
 }

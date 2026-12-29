@@ -10,3 +10,9 @@ it.each(['a','b'])('separates motorways %s',mode=>{
  expect(d.crossings[0].how).toBe('ramps')
  expect(roads.features.filter(f=>f.p.highway==='motorway_link')).toHaveLength(4)
 })
+import {clearance} from '../scripts/map-maker/cross/clearance.ts'
+it('detects an overpass with absent heights',()=>{
+ const m=madeUp('motorways'),g=plain(m),d=design(m,g,choices('now'))
+ expect(clearance(m,d)).toHaveLength(1)
+ expect(clearance(junctions(m,d,g,'a'),d)).toHaveLength(0)
+})

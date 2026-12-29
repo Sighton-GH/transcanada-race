@@ -1,22 +1,27 @@
+import {separation} from '../cross/clearance.ts'
 import {anticipate,climbing} from './approach.ts'
 import {dynamic} from './profile-a.ts'
 import {least} from './profile-b.ts'
 import {spline} from './profile-c.ts'
 import {rules,sight,transition,radius} from './rules.ts'
-import {index,hit,clamp} from '../geometry.ts'
+import {index,hit,clamp,dist} from '../geometry.ts'
 import type {Atlas,Design,Ground,XY} from '../types.ts'
 export function profile(m:Atlas,d:Design,g:Ground,mode:string){
  if(mode==='now')return
  const a=d.stations,r=rules(m),grade=r.grade[d.class]??.1
  anticipate(a)
  const lines=index(m.features.filter(f=>f.id!==d.roadId&&r.clearance[f.layer]&&f.shape==='LineString').flatMap(f=>f.path.slice(1).map((b,i)=>({f,a:f.path[i],b}))),t=>[t.a,t.b],200)
+ const marks=index(m.features.filter(f=>f.layer==='crossings'),f=>f.path)
  const floor=a.map((q,i)=>{
  if(!i)return -Infinity
  const p:XY=[q.e,q.n],prev:XY=[a[i-1].e,a[i-1].n]
  let z=-Infinity
- for(const t of lines([prev,p]))if(hit(prev,p,t.a,t.b)){
- if(t.f.layer==='water'||t.f.layer==='railways'||d.class==='motorway'&&!t.f.p.bridge)
- z=Math.max(z,(t.f.p.levelM??g.height(q.e,q.n))+(t.f.p.clearanceM??r.clearance[t.f.layer])+1)
+ for(const t of lines([prev,p])){
+ const point=hit(prev,p,t.a,t.b)
+ if(!point)continue
+ const mark=marks([point],18).find(f=>dist(f.path[0],point)<18)
+ if(t.f.layer==='water'||separation(d.class,t.f,mark)==='over')
+ z=Math.max(z,(t.f.p.levelM??g.height(q.e,q.n))+(mark?.p.clearanceM??t.f.p.clearanceM??r.clearance[t.f.layer])+1)
  }
  return z
  })

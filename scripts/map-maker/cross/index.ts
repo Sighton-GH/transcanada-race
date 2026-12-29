@@ -1,3 +1,4 @@
+import {separation} from './clearance.ts'
 import {template} from './a.ts'
 import {free} from './b.ts'
 import {dense,xy} from '../design/now.ts'
@@ -21,11 +22,11 @@ export function junctions(m:Atlas,d:Design,g:Ground,mode:string){
  if(seen.has(f))d.notes.push({level:'note',where:f.id,what:'Repeated crossing',why:'Review combined height profile'})
  seen.set(f,q.s)
  const mark=features.find(o=>o.layer==='crossings'&&dist(o.path[0],p)<18)
- const rail=f.layer==='railways',major=f.layer==='roads'||['primary','secondary'].includes(f.p.kind)
+ const major=f.layer==='roads'||['primary','secondary'].includes(f.p.kind)
  const minor=['track','service','farm','lane'].includes(f.p.kind),limited=d.class==='motorway'||f.p.class==='motorway'
  const angleDeg=Math.acos(clamp(Math.abs((v[0]-u[0])*(t.b[0]-t.a[0])+(v[1]-u[1])*(t.b[1]-t.a[1]))/(dist(u,v)*dist(t.a,t.b)||1)))*180/Math.PI
  const joined=limited&&minor&&!mark&&gather&&q.s-gather.s<1500
- const how=joined?'ends':rail?'over':limited&&major?'ramps':limited||mark?.p.kind==='over'||f.p.bridge?'under':'level'
+ const how=joined?'ends':separation(d.class,f,mark)
  d.crossings.push({s:q.s,other:f.id,how,angleDeg,from:mark?'given':'made'})
  const lateral=(side:number):XY=>[p[0]+Math.cos(q.heading)*side,p[1]-Math.sin(q.heading)*side]
  const right=lateral(26),left=lateral(-26),first=dist(t.a,right)<dist(t.a,left)
@@ -40,11 +41,11 @@ export function junctions(m:Atlas,d:Design,g:Ground,mode:string){
  continue
  }
  if(limited&&minor)gather={s:q.s,left,right}
- const clearance=mark?.p.clearanceM??r.clearance[f.layer]
+ const clearance=mark?.p.clearanceM??f.p.clearanceM??r.clearance[f.layer]
  const level=q.z+(how==='level'?0:(how==='over'?-1:1)*(clearance+1))
  const path=dense([...f.path.slice(0,t.i+1),how==='level'?v:p,...f.path.slice(t.i+1)],10)
  const heights=path.map(w=>{const h=g.height(...w),k=clamp((dist(w,p)-22)/Math.max(100,Math.abs(h-level)*24));return level+(h-level)*k*k*(3-2*k)})
- const road={...f,path,p:{...f.p,heights,bridge:how==='under'||how==='ramps',layer:how==='level'?0:how==='over'?-1:1,highway:minor?'track':major?'secondary':'tertiary'}}
+ const road={...f,path,p:{...f.p,heights,bridge:how==='under'||how==='ramps',tunnel:how==='over',layer:how==='level'?0:how==='over'?-1:1,highway:minor?'track':major?'secondary':'tertiary'}}
  replace.set(f,[road])
  if(how!=='ramps')continue
  for(const side of [-1,1])for(const dir of [-1,1]){
