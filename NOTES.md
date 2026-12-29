@@ -1,28 +1,38 @@
 # Map maker
-No runtime tests or drives run. Jobs without entries have not started. Estimates before implementation (all trials, excluding downstream game tools): budget 12k triangles and 1 MB compressed per km, 60 s / 1 GB for 30 km, 240 s / 3 GB for 120 km. Sample rows on demand, cap grid sizes and stream tiles.
-1 Partial. map-maker types, geometry, read-map, check-map, made-up, CLI, format guide, package command and map-check tests. Check grid gaps, overlapping polygons and unmarked crossings first. Oriented grids require declared order. Geographic input via importer.
-2 Partial. import-flat, import-osm, import-cli, colab.py, package commands, CLI, import tests. Fixed job 1 count typing. Check GDAL availability, edge cells, ref branches and XML relations (reported, not assembled). Table stays external.
-3 Partial. build, ground/now, design/now, trials, write-package, write-land, write-leg, CLI, package tests and command. Try now on short then long, inspect near terrain and seams. Spherical inverse projection, approximate land heights. Only first build interval so far. Game generation isolated in a detached copy.
-4 Partial. ground a branching, b erosion, c profiles, d hybrid, build and ground tests. Check coast and drainage extrema. Grid lock except water, no guarantee of connected drainage. Short now startup reached make:leg, which required 150 m run-out. Fixed in write-leg, no rerun.
-5 Partial. design/line a spiral, b cost, c forces, rules, standards, design/now, trials and line tests. Check hairpin foldback and buildings between controls. Pinning limited to coincident controls.
-6 Partial. design/profile a DP, b least squares, c spline, trials, design/now, build, styles/active and bank, ai/flat-out and rival-pace, profile tests. Verify bank direction, crest sight and ramp paint. Crown, taper exits and actual runaway spurs incomplete.
-7 Partial. design/support a rules, b cost, design/now, build, write-leg, trials and tests. Inspect river levels, short tunnels and walls. Bridge families labelled only. No new pier shapes or drains.
-8 Partial. cross a fitted diamond, b Bézier, build, write-land, trials, crossing tests. Check frontage routes on curves, repeated crossings and ramp grades. Other interchange families and roundabouts outstanding.
-9 Partial. styles, build, ai/traffic-density, race/drive-look and regional-weather, ui/interface and minimap, world climate, forest-mix, land-classes, snow-line, time-zones, fixtures and tests. Compare climate and crops first. Region aliases still drive several land rules, fixed scenery and text remain. Full tree equivalence unverified.
-10 Partial. towns a grown, b bent grid, c layered, build, trials, tests. Review farm access, coast and street intersections. Furniture, stations, squares and utilities incomplete.
-11 Partial. horizon, build, horizon tests. Check polar extent, extrapolated coast and wetland colours. Minimap water uses area encoding. No dedicated water rendering.
-12 Partial. signs, build and tests. Check sign spacing and translations. Paint and arrow inventory has no rendering consumer yet. Neutral sheet uses existing faces.
-13 Partial. tools/art/trees/build_trees.py --warm, styles/warm, map-maker/warm, build and tests. Review proportions, estimated card costs and fallback choices. Models are exported only. No new atlas loaded, climbers and integration outstanding.
-14 Partial. audit, build, CLI, package comparison, audit tests. Eight kinematic estimates only. No real autopilot harness, foreign asset audit or Highway 1 fault baseline. Validate worst-first output and sight tolerances.
-15 Partial. build, stages, tests, format and making guide. Check cache and resume. Serial only, no parallel speed-up or measured performance. --check compares package writers only.
-16 Done as a code review. design/resample, now, approach, profile, ground/river and index, review tests. Verify sharp bend pinning, downstream tolerance, speed envelopes and lane tapers. No road acceptance claimed.
-17 Job 1 follow-up. coverage a swaths, b cell traversal, globe, read-map, check-map, build, CLI, trials, format and tests. Verify no-data edges and geographic origin. Geographic grids must be preprojected.
-18 Job 2 follow-up. osm-path, import-osm, import-cli, trials, import tests. Compare osm a directed distance and b speed weighting. Check mixed speed units and split carriageways. No turn restrictions.
-19 Job 3 follow-up. section a dense and b compact, write-package, build, trials and tests. Corrected left/right vertex order and separated ground halves against hwy1/build-leg. Check banking, benches and interpolated tile frames first.
-20 Job 14 follow-up. drive, drive-cli, CLI, build, guide and drive test. --drive writes events for each direction and speed, no pictures. Road strip only, no streamed scene. Multiple build entries run separately. Harness not run.
-21 Job 9 follow-up. styles, write-leg, world/styles/route, race/legs and story, ui/page and interface, render/look water, verge and tunnels, world road-scenes and road-signs, style tests. Check mapped checkpoints and neutral screens. Legacy story, signed route markers and real works suppressed for active map looks.
-22 Geography review. projection, write-leg, horizon, globe and projection tests. Replaced spherical conversion to meet route scale checks at low latitude. Test round trips, date line and far edges.
-23 Job 4 follow-up. ground/e, now, index, retention, trials, audit and tests. Ground e monotone cubic alone, a and d use it as their base. Report includes surveyed sample change, coast vertex changes and river bed fall. Verify seams and constrained level exceptions.
-24 Job 10 follow-up. towns/furniture a fixed side and b alternating with driveway access, write-land, trials, build, tests. Check railway halts, field boundaries and cross-street clearance. Placement conservative where roads are close.
-25 Job 15 follow-up. workers, horizon, build, guide and tests. Compare --workers 1 and 8 on same cache with --check. Worker count bounded by estimated input size. No scaling measurements.
-26 Jobs 6, 8 and 14 follow-up. cross/clearance, cross/index, profile, write-land, audit and tests. Check mapped over/under marks, rail gaps and short feeder roads. Exact crossing gaps do not include full swept deck width.
+
+The only startup check reached make:leg on the short fixture. It rejected the finish run-out. That was changed without rerunning. No unit tests, game builds or drives run. Start by repeating the short case in a detached copy, then compare the long and river fixtures.
+
+Planning estimates excluding downstream game tools are 12k triangles and 1 MB compressed per km, 60 s / 1 GB for 30 km, 240 s / 3 GB for 120 km. Sample rows on demand, cap grid sizes and stream tiles.
+
+## Jobs
+
+- 1 Partial. map-maker types, geometry, read-map, check-map, made-up, CLI, format guide, package command and map-check tests. Check grid gaps, overlapping polygons and unmarked crossings first. Oriented grids require declared order. Geographic input via importer.
+- 2 Partial. import-flat, import-osm, import-cli, colab.py, package commands, CLI, import tests. Fixed job 1 count typing. Check GDAL availability, edge cells, ref branches and XML relations (reported, not assembled). Table stays external.
+- 3 Partial. build, ground/now, design/now, trials, write-package, write-land, write-leg, CLI, package tests and command. Try now on short then long, inspect near terrain and seams. Ellipsoidal projection, approximate land heights. Each build entry gets a separate output. Game generation isolated in a detached copy.
+- 4 Partial. ground a branching, b erosion, c profiles, d hybrid, build and ground tests. Check coast and drainage extrema. Grid lock except water, no guarantee of connected drainage.
+- 5 Partial. design/line a spiral, b cost, c forces, rules, standards, design/now, trials and line tests. Check hairpin foldback and buildings between controls. Pinning limited to coincident controls.
+- 6 Partial. design/profile a DP, b least squares, c spline, trials, design/now, build, styles/active and bank, ai/flat-out and rival-pace, profile tests. Verify bank direction, crest sight and ramp paint. Crown and actual runaway spurs incomplete.
+- 7 Partial. design/support a rules, b cost, design/now, build, write-leg, trials and tests. Inspect river levels, short tunnels and walls. Bridge families labelled only. Cut drains in section trials. No new pier shapes.
+- 8 Partial. cross a fitted diamond, b Bézier, build, write-land, trials, crossing tests. Check frontage routes on curves, repeated crossings and ramp grades. Other interchange families and roundabouts outstanding.
+- 9 Partial. styles, build, ai/traffic-density, race/drive-look and regional-weather, ui/interface and minimap, world climate, forest-mix, land-classes, snow-line, time-zones, fixtures and tests. Compare climate and crops first. Region aliases still drive several land rules, fixed scenery and text remain. Full tree equivalence unverified.
+- 10 Partial. towns a grown, b bent grid, c layered, build, trials, tests. Review farm access, coast and street intersections. Furniture and utility trials below. Station and square layouts incomplete.
+- 11 Partial. horizon, build, horizon tests. Check polar extent, extrapolated coast and wetland colours. Minimap water uses area encoding. No dedicated water rendering.
+- 12 Partial. signs, build and tests. Check sign spacing and translations. Paint and arrow inventory has no rendering consumer yet. Neutral sheet uses existing faces.
+- 13 Partial. tools/art/trees/build_trees.py --warm, styles/warm, map-maker/warm, build and tests. Review proportions, estimated card costs and fallback choices. Models are exported only. No new atlas loaded, climbers and integration outstanding.
+- 14 Partial. audit, build, CLI, package comparison, audit tests. Eight kinematic estimates and optional physics harness. Foreign asset audit and Highway 1 fault baseline missing. Validate worst-first output and sight tolerances.
+- 15 Partial. build, stages, tests, format and making guide. Check cache and resume. Parallel horizon, no measured performance. --check compares package writers only.
+- 16 Done as a code review. design/resample, now, approach, profile, ground/river and index, review tests. Verify sharp bend pinning, downstream tolerance, speed envelopes and lane tapers. No road acceptance claimed.
+
+## Later checkpoints
+
+- 17 Job 1 follow-up. coverage a swaths, b cell traversal, globe, read-map, check-map, build, CLI, trials, format and tests. Verify no-data edges and geographic origin. Geographic grids must be preprojected.
+- 18 Job 2 follow-up. osm-path, import-osm, import-cli, trials, import tests. Compare osm a directed distance and b speed weighting. Check mixed speed units and split carriageways. No turn restrictions.
+- 19 Job 3 follow-up. section a dense and b compact, write-package, build, trials and tests. Corrected left/right vertex order and separated ground halves against hwy1/build-leg. Check banking, benches and interpolated tile frames first.
+- 20 Job 14 follow-up. drive, drive-cli, CLI, build, guide and drive test. --drive writes events for each direction and speed, no pictures. Road strip only, no streamed scene. Multiple build entries run separately. Harness not run.
+- 21 Job 9 follow-up. styles, write-leg, world/styles/route, race/legs and story, ui/page and interface, render/look water, verge and tunnels, world road-scenes and road-signs, style tests. Check mapped checkpoints and neutral screens. Legacy story, signed route markers and real works suppressed for active map looks.
+- 22 Geography review. projection, write-leg, horizon, globe and projection tests. Replaced spherical conversion to meet route scale checks at low latitude. Test round trips, date line and far edges.
+- 23 Job 4 follow-up. ground/e, now, index, retention, trials, audit and tests. Ground e monotone cubic alone, a and d use it as their base. Report includes surveyed sample change, coast vertex changes and river bed fall. Verify seams and constrained level exceptions.
+- 24 Job 10 follow-up. towns/furniture a fixed side and b alternating with driveway access, write-land, trials, build, tests. Check railway halts, field boundaries and cross-street clearance. Placement conservative where roads are close.
+- 25 Job 15 follow-up. workers, horizon, build, guide and tests. Compare --workers 1 and 8 on same cache with --check. Worker count bounded by estimated input size. No scaling measurements.
+- 26 Jobs 6, 8 and 14 follow-up. cross/clearance, cross/index, profile, write-land, audit and tests. Check mapped over/under marks, rail gaps and short feeder roads. Exact crossing gaps do not include full swept deck width.
+- 27 Handoff. Explicit trial defaults, grid and speed checks, measured tile size in reports, supplied height interpolation, guide and formatting across map-maker, styles and tests. Final npx tsc --noEmit passed. Start with the run-out fix and inspect the downstream report before attempting a drive.
