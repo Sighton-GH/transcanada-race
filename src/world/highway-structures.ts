@@ -1,3 +1,4 @@
+import {buildPanels} from './styles/structures'
 import {sites} from './generated/protection-sites';
 /**
  * Structures over and around the highway that the route package does not carry: the bridges
@@ -260,6 +261,7 @@ export function buildStructureTile(input: StructureTileInput): StructureTile {
   buildCanyon(route, start, end, structure, steel);
   buildSheds(route, start, end, structure);
   buildRiverSpans(route, start, end, structure, steel);
+  buildPanels(route,start,end,structure,steel);
   const stats = { overpasses: 0, tunnelRows: 0, portals: 0 };
   const sampler = input.terrain && input.terrain.positions.length >= 9 ? new SurfaceSampler([input.terrain], 32) : null;
   const groundAt = (x: number, z: number) => { const h = sampler?.sampleHeight(x - anchor.x, z - anchor.z); return h === undefined ? undefined : h + anchor.y; };

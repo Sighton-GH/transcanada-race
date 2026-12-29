@@ -58,7 +58,7 @@ export function supports(m: Atlas, d: Design, g: Ground, mode: string) {
         a[j].structure = 'road';
     }
     else if (kind !== 'road')
-      d.structures.push({ kind, from, to, over: river?.id, levelM: river?.z, side: kind === 'wall' ? 1 : 0 });
+      d.structures.push({ kind, from, to, over: river?.id, levelM: river?.z, above: depth[start] < 0, side: kind === "wall" ? 1 : 0 });
     start = i + 1;
   }
   d.notes.push({
@@ -77,7 +77,7 @@ export function inventory(d: Design, plan: Plan) {
         continue;
       if (v.kind === 'wall')
         for (const side of [-1, 1])
-          walls[id].push({ id: 'wall-' + from + '-' + side, name: 'Retaining wall', from, to, side, above: false });
+          walls[id].push({ id: 'wall-' + from + '-' + side, name: 'Retaining wall', from, to, side, above: v.above ?? false });
       if (v.kind === 'bridge' && v.over)
         water[id].push({
           fromM: from, toM: to, name: v.over, waterFromM: from, waterToM: to, levelCGVD2013M: v.levelM, geoidM: 0, halfWidthM: 250, carveM: 1, tone: 'clear', status: 'modelled', evidence: span(to - from), clearSpanM: to - from

@@ -26,6 +26,7 @@ export interface Station {
   structure: 'road' | 'bridge' | 'tunnel';
 }
 export interface Structure {
+  above?: boolean;
   kind: 'bridge' | 'tunnel' | 'wall' | 'culvert';
   from: number;
   to: number;

@@ -1,4 +1,5 @@
 export interface RouteLook {
+  panels?:Record<string,Panel[]>;
   crown?:number;
   title: string;
   lon: number;
@@ -31,3 +32,4 @@ export interface RouteLook {
     ];
   }[];
 }
+export interface Panel {kind:string;s:number;t:number;k:number;n:number;width:number;left:number;right:number;rock:boolean}

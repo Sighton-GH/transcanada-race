@@ -1,11 +1,14 @@
+import { panels } from './design/panels.ts';
+import type { Ground } from './types.ts';
 import type { Atlas, Design } from './types.ts';
 import type { Plan } from './write-leg.ts';
 import type { RouteLook } from '../../src/world/styles/route.ts';
 import { inside } from './geometry.ts';
 import { REGIONS } from '../../src/world/styles/highway-1.ts';
-export function active(m: Atlas, d: Design, plan: Plan) {
+export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
   const { frameOrigin, generator, legs } = plan.spec;
   const look: RouteLook = {
+    panels: g ? panels(m, d, plan, g) : undefined,
     crown: m.meta.standards?.crown ?? .02,
     bloom: m.styles[0]?.verge?.bloom ?? .15, water: { body: [.02, .05, .06], clear: 2, calm: .04, windy: .12, lap: .4, ice: 0, ...m.styles[0]?.water?.river }, title: legs[0].title, lat: frameOrigin.lat, lon: frameOrigin.lon, places: m.features.filter(f => f.layer === 'places' && f.p.name).slice(0, 8).map(f => f.p.name), traffic: m.meta.choices?.traffic?.perKm ?? m.styles[0]?.traffic?.perKm ?? 0, timezone: m.meta.frame.timezone ?? 'UTC', bands: []
   };

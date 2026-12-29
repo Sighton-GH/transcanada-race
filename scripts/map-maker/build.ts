@@ -97,7 +97,7 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
   const route = root + '/map.json';
   check.notes.push(...m.notes.slice(beforeGround));
   const mapped = stage('land plan', () => towns(escapes(junctions(m, d, g, pick.cross), d), g, d, pick.town));
-  const styles = active(m, d, plan);
+  const styles = active(m, d, plan, g);
   const steps: Record<string, () => void> = {
     land: () => {
       writeLand(mapped, g, d, plan, save, pick.furniture);
