@@ -1,14 +1,12 @@
 import type {Atlas,Design,Station,XY} from './types.ts'
+import {unproject} from './projection.ts'
 import {clamp,dist,index} from './geometry.ts'
 export function projection(m:Atlas,d:Design){
- const mid=d.stations[Math.floor(d.stations.length/2)],f=m.meta.frame,deg=Math.PI/180
- const lat=f.lat??f.sunLatitude??15,lon=f.lon??0,phi=lat*deg
- return ([x,y]:XY,height=0)=>{
- x-=f.lon==null?mid.e:0;y-=f.lat==null?mid.n:0
- const r=Math.hypot(x,y),a=r/6371008.8,s=Math.sin(phi),c=Math.cos(phi)
- return {lat:r?Math.asin(clamp(Math.cos(a)*s+y*Math.sin(a)*c/r,-1,1))/deg:lat,
- lon:((lon+(r?Math.atan2(x*Math.sin(a),r*c*Math.cos(a)-y*s*Math.sin(a))/deg:0)+540)%360)-180,height}
- }
+ const mid=d.stations[Math.floor(d.stations.length/2)],f=m.meta.frame
+ const origin={lat:m.meta.choices?.sunLatitude??f.sunLatitude??15,lon:0}
+ if(f.lat!=null&&f.lon!=null){origin.lat=f.lat;origin.lon=f.lon}
+ return ([x,y]:XY,height=0)=>unproject(x-(f.lon==null?mid.e:0),y-(f.lat==null?mid.n:0),origin,height)
+
 }
 export function legs(m:Atlas,d:Design,root:string){
  const geo=projection(m,d),rows=d.stations,parts:Station[][]=[]

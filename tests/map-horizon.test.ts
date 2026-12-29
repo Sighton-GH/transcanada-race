@@ -6,3 +6,10 @@ it('predicts a flat mountain tile',()=>{
  const b=gunzipSync(pack(new Int32Array(257**2).fill(7),new Uint8Array(257**2)))
  expect(b[0]).toBe(14);expect(b.subarray(1).every(x=>!x)).toBe(true)
 })
+import {unproject} from '../scripts/map-maker/projection.ts'
+import {geodesicDistance} from '../src/world/geodesy.ts'
+it.each([0,15,60,-35])('preserves metric scale at latitude %s',lat=>{
+ const o={lat,lon:12},p=unproject(120000,45000,o),q=forward(p.lon,p.lat,o)
+ expect(q[0]).toBeCloseTo(120000,3);expect(q[1]).toBeCloseTo(45000,3)
+ expect(geodesicDistance(p,o)).toBeCloseTo(Math.hypot(...q),2)
+})

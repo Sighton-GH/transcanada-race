@@ -8,5 +8,5 @@ it('finds a gap between coarse check locations',()=>{
 })
 it('centres geographic lines',()=>{
  const m=madeUp();m.meta.frame={kind:'globe'};m.features[0].path=[[-.01,0],[.01,0]]
- expect(project(m).features[0].path[0][0]).toBeCloseTo(-1111.95,1)
+ expect(project(m).features[0].path[0][0]).toBeCloseTo(-1113.19,1)
 })

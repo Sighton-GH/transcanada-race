@@ -4,12 +4,8 @@ import type {Atlas,Ground,XY,Design} from './types.ts'
 import type {Plan} from './write-leg.ts'
 import {clamp} from './geometry.ts'
 const rad=Math.PI/180
-export function forward(lon:number,lat:number,origin:{lon:number;lat:number}):XY{
- const u=(lon-origin.lon)*rad,a=lat*rad,b=origin.lat*rad
- const c=Math.acos(clamp(Math.sin(b)*Math.sin(a)+Math.cos(b)*Math.cos(a)*Math.cos(u),-1,1))
- const scale=6371008.8*(c?c/Math.sin(c):1)
- return [scale*Math.cos(a)*Math.sin(u),scale*(Math.cos(b)*Math.sin(a)-Math.sin(b)*Math.cos(a)*Math.cos(u))]
-}
+import {forward} from './projection.ts'
+export {forward}
 export function pack(h:Int32Array,cover:Uint8Array){
  const n=h.length,b=Buffer.alloc(n*3)
  for(let i=0;i<n;i++){

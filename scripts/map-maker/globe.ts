@@ -1,5 +1,5 @@
 import type {Atlas,XY} from './types.ts'
-import {forward} from './horizon.ts'
+import {forward} from './projection.ts'
 export function project(m:Atlas){
  const f=m.meta.frame
  if(f?.kind!=='globe')return m
