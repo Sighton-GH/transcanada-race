@@ -1,3 +1,4 @@
+import {furniture} from './towns/furniture.ts'
 import {gzipSync} from 'node:zlib'
 import type {Plan} from './write-leg.ts'
 import type {Atlas,Design,Ground,XY,Props} from './types.ts'
@@ -10,8 +11,8 @@ export function ribbon(path:XY[],width:number){
  })}
  const left=side(-1);return [...left,...side(1).reverse(),left[0]]
 }
-export function writeLand(m:Atlas,g:Ground,d:Design,{spec,parts,geo}:Plan,save:Save){
- const cfg=spec.generator,groups:Record<string,unknown[]>={land:[],water:[],streets:[],buildings:[],points:[],rail:[],power:[]}
+export function writeLand(m:Atlas,g:Ground,d:Design,{spec,parts,geo}:Plan,save:Save,mode='now'){
+ const cfg=spec.generator,groups:Record<string,unknown[]>={land:[],water:[],streets:[],buildings:[],points:[],rail:[],power:[],wires:[],barriers:[]}
  let serial=0
  function add(group:string,tags:Props,path:XY[]){
  let a=0,b=0
@@ -40,6 +41,7 @@ export function writeLand(m:Atlas,g:Ground,d:Design,{spec,parts,geo}:Plan,save:S
  else if(layer==='land-use'||layer==='cover')add('land',{landuse:p.use??(p.cover?.includes('forest')?'forest':p.cover),crop:p.crop},path)
  else if(layer==='coast')add('land',{natural:p.kind==='sea'?'water':'coastline'},path)
  }
+ for(const item of furniture(m,d,g,mode))add(item.group,item.tags,item.path)
  save(cfg.extract,bytes({schema:'tcr-surroundings/1',source:['map'],made:spec.checked,groups}))
  const land=Object.fromEntries(parts.map((rows,i)=>[spec.legs[i].routeId,rows.filter((_,j)=>j%20===0).map(q=>g.height(q.e,q.n))]))
  save(cfg.roads,gzipSync(bytes({ways,nodes:[],land})))

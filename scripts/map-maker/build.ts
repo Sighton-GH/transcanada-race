@@ -74,7 +74,7 @@ export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const mapped=stage('land plan',()=>towns(junctions(m,d,g,pick.cross),g,d,pick.town))
  const styles=active(m,d,plan)
  const steps:Record<string,()=>void>={
- land:()=>{writeLand(mapped,g,d,plan,save);if(m.styles.length)save(root+'/models.json',bytes(warm(m)))},
+ land:()=>{writeLand(mapped,g,d,plan,save,pick.furniture);if(m.styles.length)save(root+'/models.json',bytes(warm(m)))},
  package:()=>writePackage(plan,g,save,pick.section),
  horizon:()=>horizon(mapped,d,g,plan,(name,data)=>put(join(work,name),data)),
  leg:()=>{
