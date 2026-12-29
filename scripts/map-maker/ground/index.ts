@@ -28,7 +28,8 @@ function lakeLevel(f: Feature, g: Ground) {
     if (inside(p, f.path) && !f.holes?.some(r => inside(p, r)) && Number.isFinite(g.cellM(...p)))
       within.push(g.height(...p));
   }
-  return Math.min(at(f.path.filter(p => Number.isFinite(g.cellM(...p))).map(p => g.height(...p)), .1), at(within, .5));
+  const level = Math.min(at(f.path.filter(p => Number.isFinite(g.cellM(...p))).map(p => g.height(...p)), .1), at(within, .5));
+  return Number.isFinite(level) ? level : g.height(...f.path[0]);
 }
 /** The ground of a made road: the given heights, valleys between them, river beds, banks and flood plains, beach or cliff. */
 export function ground(m: Atlas): ShapedGround {

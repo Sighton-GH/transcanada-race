@@ -83,3 +83,12 @@ it('draws squares of one cover as one outline with its holes', () => {
   expect(size(out[0])).toBeGreaterThan(.97 * 360 ** 2);
   expect(size(out[1])).toBeLessThan(120 ** 2);
 });
+import { confluences } from '../scripts/map-maker/ground/river.ts';
+it('gives two rivers one level where they touch, and neither climbs after it', () => {
+  const side = { path: [[0, 300], [0, 200], [0, 100], [0, 0], [0, -100]] as XY[], fitted: [50, 40, 38, 37, 36], width: 6 }, main = { path: [[-200, 0], [-100, 0], [0, 0], [100, 0]] as XY[], fitted: [30, 29, 28, 27], width: 20 };
+  confluences([side, main]);
+  expect(side.fitted.slice(0, 3)).toEqual([50, 40, 38]);
+  expect(side.fitted[3]).toBe(28);
+  expect(side.fitted[4]).toBe(28);
+  expect(main.fitted).toEqual([30, 29, 28, 27]);
+});
