@@ -76,6 +76,8 @@ is the one way now; the switches and the rest are out of the code.
   the valley.
 - **A lake on the hillside near Yale** lay at the level of the Fraser, in a pit 100 m deep beside the road. The river's profile had lost its channel there.
 - **Orchard trees stop a car again.** Where a row was cut short at the edge of a field, the solid trees stood beside those in the picture.
+- **No lines or bands across the lanes any more (29 December).** Where a side road or a ramp joins, the sheets under the lanes took the lanes' corners into their edges and came up through them at every row,
+  so gravel and snow showed as thin dotted lines (`junction-plan.ts`). Overlapping pavement went from 250 places to 157, joints of pavement that don't meet from 226 to 148. The table below is from before that.
 - The check itself: a creek that lies in its bed up to a cliff's edge is a fall and not a sheet in the air; at the join of two sections only what is seen counts; and the slope of a parking lot is not measured on the bank of the road beside it.
 
 Number of places, and the sizes of all of them added up (metres, square metres, samples or, for slopes, parts of one):
