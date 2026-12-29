@@ -1,13 +1,30 @@
-import { support } from './support-a.ts';
-import { optimise } from './support-b.ts';
-import { rules } from './rules.ts';
+import { rules, solve } from './rules.ts';
 import { nearest, dist, index, inside, hit } from '../geometry.ts';
 import type { Atlas, Design, Ground, XY, Props } from '../types.ts';
 import type { Plan } from '../write-leg.ts';
+export type Works = 'bridge' | 'tunnel' | 'wall' | 'road' | 'culvert';
+/** What this place alone would ask for, by height, water and houses. */
+export function support(h: number, water: number, blocked: boolean, limits: Record<string, number>): Works {
+  if (water > 0)
+    return water < limits.culvert ? 'culvert' : 'bridge';
+  if (h > limits.bridge)
+    return 'bridge';
+  if (h < -limits.tunnel)
+    return 'tunnel';
+  if (blocked && Math.abs(h) > 1 || Math.abs(h) > limits.wall)
+    return 'wall';
+  return 'road';
+}
+/** The cheapest mix along the whole road, where every change costs too, so that it does not change every few metres. */
+export function optimise(types: Works[], depth: number[]) {
+  const options: Works[][] = types.map((t, i) => t === 'culvert' || t === 'bridge' ? [t] : depth[i] < -9 ? ['wall', 'tunnel'] : depth[i] > 2 ? ['wall', 'bridge', 'road'] : ['road', 'wall']);
+  return solve(options, (t, i) => {
+    const h = Math.abs(depth[i]);
+    return t === 'road' ? h * h + (types[i] === 'wall' ? 80 : 0) : t === 'wall' ? 14 + 2 * h : t === 'bridge' ? 42 : 52;
+  }, (a, b) => a === b ? 0 : 180);
+}
 export const span = (l: number) => l < 16 ? 'slab' : l < 70 ? 'girder' : l < 150 ? 'arch' : l < 350 ? 'truss' : 'cable-stayed';
-export function supports(m: Atlas, d: Design, g: Ground, mode: string) {
-  if (mode === 'now')
-    return;
+export function supports(m: Atlas, d: Design, g: Ground) {
   const near = index(m.features.filter(f => ['buildings', 'water', 'streets', 'railways'].includes(f.layer)), f => f.path, 150);
   const a = d.stations, r = rules(m).earth, depth = a.map(q => q.z - g.height(q.e, q.n));
   let cut = 0, fill = 0, reused = 0, stock = 0;
@@ -30,7 +47,7 @@ export function supports(m: Atlas, d: Design, g: Ground, mode: string) {
     }
     return support(depth[i], width, blocked, r);
   });
-  const chosen = mode === 'a' ? types : optimise(types, depth);
+  const chosen = optimise(types, depth);
   let start = 0;
   for (let i = 0; i < a.length; i++) {
     const q = a[i], kind = chosen[i], z = depth[i];

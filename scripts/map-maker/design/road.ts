@@ -56,7 +56,7 @@ function beside(path: XY[], heights: number[]) {
     return { off, z };
   };
 }
-export function design(m: Atlas, g: Ground, pick: Record<string, string>): Design {
+export function design(m: Atlas, g: Ground): Design {
   const spec = m.meta.build[0], road = m.features.find(f => f.id === spec.road && f.layer === 'roads')!, p = road.p;
   const { path, heights } = wanted(road, spec), lanes = 2 * (p.lanesEachWay ?? 1), speedKmh = p.designSpeedKmh ?? p.speedKmh ?? speeds[p.class] ?? 50;
   const notes: Note[] = [], marks = m.features.filter(f => f.layer === 'crossings' && f.p.kind === 'level' && (!f.p.road || f.p.road === road.id)).map(f => f.path[0]);
@@ -87,6 +87,6 @@ export function design(m: Atlas, g: Ground, pick: Record<string, string>): Desig
   anticipate(stations);
   levels(m, d, g, i => given[i].z);
   climbing(d);
-  supports(m, d, g, pick.support);
+  supports(m, d, g);
   return d;
 }

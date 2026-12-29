@@ -3,10 +3,9 @@ import { madeUp } from '../scripts/map-maker/made-up.ts';
 import { plain } from '../scripts/map-maker/ground/plain.ts';
 import { design } from '../scripts/map-maker/design/road.ts';
 import { hit } from '../scripts/map-maker/geometry.ts';
-import { choices } from '../scripts/map-maker/trials.ts';
 const built = (name: string) => {
   const m = madeUp(name), g = plain(m);
-  return { g, d: design(m, g, choices('now')) };
+  return { g, d: design(m, g) };
 };
 it.each(['short', 'cliff', 'town', 'plain'])('limits grade and bank on %s', name => {
   const a = built(name).d.stations;

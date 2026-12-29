@@ -5,34 +5,62 @@ export type Link = {
   to: string;
   tags: Props;
   way: string;
+  /** Carries the number of the road that is looked for. */
+  own: boolean;
 };
 export function metricSpeed(value: unknown) {
   const s = String(value), v = parseFloat(s);
   return v > 0 ? Math.round(v * (/mph/i.test(s) ? 1.609344 : 1)) : undefined;
 }
-export function routePath(nodes: Map<string, XY>, graph: Map<string, Link[]>, from: XY, to: XY, mode: string, turns: Restriction[] = []) {
-  if (!graph.size)
+/**
+ * The way a driver would take along a numbered road, by time. A stretch where the mapper left the number off, as at a
+ * roundabout or a bridge, is passed over other roads; that counts six times, so the numbered road is never left for a short cut.
+ */
+export function routePath(nodes: Map<string, XY>, graph: Map<string, Link[]>, from: XY, to: XY, turns: Restriction[] = []) {
+  const own = [...new Set([...graph].flatMap(([id, links]) => links.filter(l => l.own).flatMap(l => [id, l.to])))];
+  if (!own.length)
     throw Error('No road with that reference');
-  const snap = (p: XY) => [...graph.keys()].reduce((a, b) => dist(nodes.get(a)!, p) < dist(nodes.get(b)!, p) ? a : b);
-  const start = snap(from), end = snap(to), states = new Map<string, {
+  const snap = (p: XY) => own.reduce((a, b) => dist(nodes.get(a)!, p) <= dist(nodes.get(b)!, p) ? a : b);
+  const start = snap(from), end = snap(to), goal = nodes.get(end)!, states = new Map<string, {
     at: string;
     cost: number;
     previous?: string;
     link?: Link;
+    done?: boolean;
   }>();
-  const open = new Set(['start']);
+  // The open states, cheapest first: a heap, because a long road has many thousands of them.
+  const heap: { key: string; total: number }[] = [], push = (key: string, total: number) => {
+    let i = heap.push({ key, total }) - 1;
+    while (i && heap[i].total < heap[i - 1 >> 1].total) {
+      [heap[i], heap[i - 1 >> 1]] = [heap[i - 1 >> 1], heap[i]];
+      i = i - 1 >> 1;
+    }
+  }, pop = () => {
+    const top = heap[0], last = heap.pop()!;
+    if (heap.length) {
+      heap[0] = last;
+      for (let i = 0; ;) {
+        const next = [2 * i + 1, 2 * i + 2].filter(k => k < heap.length).reduce((a, b) => heap[b].total < heap[a].total ? b : a, i);
+        if (next === i)
+          break;
+        [heap[i], heap[next]] = [heap[next], heap[i]];
+        i = next;
+      }
+    }
+    return top.key;
+  };
   states.set('start', { at: start, cost: 0 });
-  const estimate = (key: string) => { const a = states.get(key)!; return a.cost + (mode === 'now' ? 0 : dist(nodes.get(a.at)!, nodes.get(end)!)); };
+  push('start', 0);
   const restrictions = new Map<string, Restriction[]>();
   for (const t of turns) {
     const key = t.via + '/' + t.from;
-    if (!restrictions.has(key))
-      restrictions.set(key, []);
-    restrictions.get(key)!.push(t);
+    restrictions.set(key, [...restrictions.get(key) ?? [], t]);
   }
-  while (open.size) {
-    const key = [...open].reduce((a, b) => estimate(a) < estimate(b) ? a : b), state = states.get(key)!, a = state.at;
-    open.delete(key);
+  while (heap.length) {
+    const key = pop(), state = states.get(key)!, a = state.at;
+    if (state.done)
+      continue;
+    state.done = true;
     if (a === end && state.previous) {
       const links: Link[] = [], ids = [end];
       let cursor = state;
@@ -45,18 +73,16 @@ export function routePath(nodes: Map<string, XY>, graph: Map<string, Link[]>, fr
     }
     for (const link of graph.get(a)!) {
       const b = link.to, t = link.tags;
-      if (mode !== 'now') {
-        if (['no', 'private'].includes(t.motor_vehicle ?? t.access))
-          continue;
-        if (restrictions.get(a + '/' + state.link?.way)?.some(r => r.only !== (link.way === r.to)))
-          continue;
-      }
+      if (['no', 'private'].includes(t.motor_vehicle ?? t.access))
+        continue;
+      if (restrictions.get(a + '/' + state.link?.way)?.some(r => r.only !== (link.way === r.to)))
+        continue;
       const speed = Math.min(130, metricSpeed(t.maxspeed) ?? ({ motorway: 100, trunk: 90, primary: 80 } as Record<string, number>)[t.highway] ?? 50);
-      const cost = state.cost + dist(nodes.get(a)!, nodes.get(b)!) * (mode === 'b' ? 130 / speed : 1);
+      const cost = state.cost + dist(nodes.get(a)!, nodes.get(b)!) * 130 / speed * (link.own ? 1 : 6);
       const next = b + '/' + link.way;
       if (cost < (states.get(next)?.cost ?? Infinity)) {
         states.set(next, { at: b, cost, previous: key, link });
-        open.add(next);
+        push(next, cost + dist(nodes.get(b)!, goal));
       }
     }
   }

@@ -46,17 +46,17 @@ export function ground(m: Atlas): ShapedGround {
   const lakes = m.features.filter(f => f.layer === 'water' && f.shape === 'Polygon' && !f.path.some(p => stream(p, 60))).map(f => {
     const level = lakeLevel(f, base), box = [0, 1].map(k => [Math.min(...f.path.map(p => p[k])), Math.max(...f.path.map(p => p[k]))]);
     waters.push({ id: f.id, still: true, width: Math.min(box[0][1] - box[0][0], box[1][1] - box[1][0]), path: f.path, levels: [level] });
-    return { f, level };
+    return { f, level, edge: index([f.path, ...f.holes ?? []].flatMap(ring => ring.slice(1).map((b, i) => ({ a: ring[i], b }))), v => [v.a, v.b], 60) };
   });
   const ponds = index(lakes, v => v.f.path, 400);
   /** The lake here or nearby, and how far inside (below zero) or outside its shore this place lies. */
   const lake = (q: XY, reach: number) => {
     let best: { level: number; off: number } | undefined;
-    for (const { f, level } of ponds([q], reach)) {
-      let off = Infinity;
-      for (const ring of [f.path, ...f.holes ?? []])
-        for (let i = 1; i < ring.length; i++)
-          off = Math.min(off, dist(q, nearest(q, ring[i - 1], ring[i])));
+    for (const { f, level, edge } of ponds([q], reach)) {
+      // Farther out in a lake than this its bed is level.
+      let off = 60;
+      for (const t of edge([q], 60))
+        off = Math.min(off, dist(q, nearest(q, t.a, t.b)));
       if (inside(q, f.path) && !f.holes?.some(r => inside(q, r)))
         off = -off;
       if (off < reach && (!best || off < best.off))

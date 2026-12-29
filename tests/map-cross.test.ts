@@ -2,7 +2,6 @@ import { expect, it } from 'vitest';
 import { madeUp } from '../scripts/map-maker/made-up.ts';
 import { ground } from '../scripts/map-maker/ground/index.ts';
 import { design } from '../scripts/map-maker/design/road.ts';
-import { choices } from '../scripts/map-maker/trials.ts';
 import { junctions } from '../scripts/map-maker/cross/index.ts';
 import { clearance } from '../scripts/map-maker/cross/clearance.ts';
 import { dist } from '../scripts/map-maker/geometry.ts';
@@ -11,7 +10,7 @@ const road = (id: string, path: XY[], p: Feature['p'], layer = 'streets'): Featu
 function built(change: (m: Atlas) => void, name = 'plain') {
   const m = madeUp(name);
   change(m);
-  const g = ground(m), d = design(m, g, choices(''));
+  const g = ground(m), d = design(m, g);
   return { m, g, d, out: junctions(m, d, g) };
 }
 const ramps = (m: Atlas) => m.features.filter(f => f.p.highway === 'motorway_link');

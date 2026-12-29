@@ -4,9 +4,8 @@ import { design } from '../scripts/map-maker/design/road.ts';
 import { plain } from '../scripts/map-maker/ground/plain.ts';
 import { legs } from '../scripts/map-maker/write-leg.ts';
 import { writePackage } from '../scripts/map-maker/write-package.ts';
-import { choices } from '../scripts/map-maker/trials.ts';
 it.each(['short', 'long'])('shares endpoints and samples %s densely', name => {
-  const m = madeUp(name), g = plain(m), d = design(m, g, choices('now')), plan = legs(m, d, 'test');
+  const m = madeUp(name), g = plain(m), d = design(m, g), plan = legs(m, d, 'test');
   plan.parts.forEach((a, i) => {
     if (i)
       expect(a[0]).toBe(plan.parts[i - 1].at(-1));
@@ -20,7 +19,7 @@ it.each(['short', 'long'])('shares endpoints and samples %s densely', name => {
 });
 import { easeCentreline } from '../src/world/centreline-easing';
 it('bounds the second easing on a bend', () => {
-  const m = madeUp('town'), g = plain(m), plan = legs(m, design(m, g, choices('now')), 'test');
+  const m = madeUp('town'), g = plain(m), plan = legs(m, design(m, g), 'test');
   writePackage(plan, g, (path, data) => {
     if (path.endsWith('/route.json')) {
       const { points, origin } = JSON.parse(data.toString());
@@ -29,8 +28,8 @@ it('bounds the second easing on a bend', () => {
   });
 });
 import { gunzipSync } from 'node:zlib';
-it.each(['a', 'b'])('writes left first and separates ground halves %s', mode => {
-  const m = madeUp(), g = plain(m), plan = legs(m, design(m, g, choices('now')), 'test');
+it('writes left first and separates ground halves', () => {
+  const m = madeUp(), g = plain(m), plan = legs(m, design(m, g), 'test');
   writePackage(plan, g, (path, b) => {
     if (!path.endsWith('.bin'))
       return;
@@ -39,5 +38,5 @@ it.each(['a', 'b'])('writes left first and separates ground halves %s', mode => 
     expect(road.indices.slice(0, 6)).toEqual([0, 2, 1, 1, 2, 3]);
     const half = terrain.positions.length / 6;
     expect(terrain.indices.slice(0, terrain.indices.length / 2).every((v: number) => v < half)).toBe(true);
-  }, mode);
+  });
 });

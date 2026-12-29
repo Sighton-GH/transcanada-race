@@ -1,5 +1,4 @@
 import { preservation, terrainTable } from './ground/retention.ts';
-import { trials } from './trials.ts';
 import { planting } from './planting.ts';
 import { alternate, changed, manifest } from './repeat.ts';
 import { identity, sceneFaults } from './verification.ts';
@@ -38,8 +37,8 @@ function gridHash({ values, ...header }: Grid) {
     hash.update(bytes(values));
   return hash.digest('hex');
 }
-export async function build(m: Atlas, pick: Record<string, string>, args: string[]) {
-  const pass = (options: string[]) => run({ ...m, notes: m.notes.slice() }, pick, options);
+export async function build(m: Atlas, args: string[]) {
+  const pass = (options: string[]) => run({ ...m, notes: m.notes.slice() }, options);
   if (!args.includes('--check'))
     return pass(args);
   const first = await pass([...args.filter(v => v !== '--drive'), '--no-drive', '--restart', '--no-audit']);
@@ -55,14 +54,14 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
       throw Error('Rebuild differs at ' + diff.slice(0, 8).join(', '));
   }
 }
-async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
+async function run(m: Atlas, args: string[]) {
   const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const rev = git('rev-parse', 'HEAD'), edits = localEdits();
-  const input = [m.meta, m.features, pick, m.styles, m.grids.map(gridHash), m.cover.map(gridHash)];
+  const input = [m.meta, m.features, m.styles, m.grids.map(gridHash), m.cover.map(gridHash)];
   const key = sha(bytes([rev, edits, input])).slice(0, 20);
   const root = 'node_modules/.cache/map-maker/' + key;
-  // One copy for each map and choice, brought up to date instead of made anew.
-  const work = workCopy('roads-' + String(m.meta.id).replace(/[^\w-]+/g, '-') + '-' + sha(bytes([m.meta.build, pick])).slice(0, 8), rev, Object.keys(edits));
+  // One copy for each map, brought up to date instead of made anew.
+  const work = workCopy('roads-' + String(m.meta.id).replace(/[^\w-]+/g, '-') + '-' + sha(bytes(m.meta.build)).slice(0, 8), rev, Object.keys(edits));
   const selected = selection(args), timings: Record<string, {
     seconds: number;
     rssMB: number;
@@ -102,7 +101,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
   console.error('Output', resolve(root), 'copy', work);
   mkdirSync(root, { recursive: true });
   const beforeGround = m.notes.length;
-  const check = stage('check', () => checkMap(m, pick.coverage));
+  const check = stage('check', () => checkMap(m));
   if (check.counts.stop)
     throw Error('Fix the map before building');
   atomic(root + '/check.json', bytes(check));
@@ -120,7 +119,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
   }
   if (selected.at(-1) === 'ground')
     return root;
-  const d = stage('design', () => design(m, g, pick)), plan = legs(m, d, root);
+  const d = stage('design', () => design(m, g)), plan = legs(m, d, root);
   const route = root + '/map.json';
   check.notes.push(...m.notes.slice(beforeGround));
   const mapped = stage('land plan', () => towns(escapes(junctions({ ...m, features: [...m.features, ...settle(m, g, d)] }, d, g), d), g, d, false));
@@ -128,11 +127,11 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
   const vegetation = planting(mapped, d, g, plan);
   const steps: Record<string, () => void> = {
     land: () => {
-      writeLand(mapped, g, d, plan, save, pick.furniture);
+      writeLand(mapped, g, d, plan, save);
       if (m.styles.length)
         save(root + '/models.json', bytes(warm(m)));
     },
-    package: () => writePackage(plan, g, save, pick.section),
+    package: () => writePackage(plan, g, save),
     leg: () => {
       put(join(work, 'src/world/styles/active.ts'), Buffer.from(styles));
       save(plan.spec.generator.inventory, bytes({ vegetation, ...inventory(d, plan), ...signPlan(mapped, d, plan) }));
@@ -151,7 +150,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
     const result = {
       rev, key, work, root, status, tileBytes, tileMBperKm: tileBytes / (d.stations.at(-1)!.s * 1000), timings, driving, checks, sources: m.meta.licences, choices: {
         menu: false, traffic: null, lanes: 'map', signs: 'neutral', sunLatitude: m.meta.frame.sunLatitude ?? 15, storage: 'cache', ...m.meta.choices
-      }, pick, crossings: d.crossings, structures: d.structures, counts: check.counts, moved: d.moved, notes
+      }, crossings: d.crossings, structures: d.structures, counts: check.counts, moved: d.moved, notes
     };
     atomic(root + '/report.json', bytes(result));
     const md = [

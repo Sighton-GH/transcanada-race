@@ -5,13 +5,12 @@ import { ground } from '../scripts/map-maker/ground/index.ts';
 import { design } from '../scripts/map-maker/design/road.ts';
 import { madeUp } from '../scripts/map-maker/made-up.ts';
 import { plain } from '../scripts/map-maker/ground/plain.ts';
-import { choices } from '../scripts/map-maker/trials.ts';
 const elm = (name: string, population: number, y = 0) => {
   const m = madeUp(name);
   m.features = m.features.filter(f => f.layer !== 'buildings' && f.layer !== 'places');
   m.features[0].p.class = 'national';
   m.features.push({ layer: 'places', id: 'elm', shape: 'Point', path: [[4000, y]], p: { kind: 'town', population, name: 'Elm' } });
-  const g = ground(m), d = design(m, g, choices(''));
+  const g = ground(m), d = design(m, g);
   return { m, g, d, out: towns(m, g, d) };
 };
 it('plans a town that the map only names, each house on its own dry plot off the pavement', () => {
@@ -32,7 +31,7 @@ it('builds nothing on a slope too steep for streets, and says so', () => {
   expect(d.notes.some(n => n.level === 'left-out' && n.what.includes('Elm'))).toBe(true);
 });
 it('keeps houses that touch, moves one off the street and leaves out one with no room', () => {
-  const m = madeUp('plain'), g = plain(m), d = design(m, g, choices(''));
+  const m = madeUp('plain'), g = plain(m), d = design(m, g);
   const house = (id: string, x: number, y: number, w = 10, h = 8) => ({ id, layer: 'buildings', shape: 'Polygon', p: {}, path: [[x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, y]] as [number, number][] });
   const street = (id: string, y: number, widthM: number) => ({ id, layer: 'streets', shape: 'LineString', p: { widthM }, path: [[900, y], [1300, y]] as [number, number][] });
   m.features.push(street('a', 100, 6), street('b', 300, 90), house('one', 1000, 110), house('two', 1009.8, 110), house('on', 1100, 101), house('lost', 1100, 296));
@@ -44,10 +43,10 @@ it('keeps houses that touch, moves one off the street and leaves out one with no
   expect(d.notes.filter(n => n.where === 'lost')).toHaveLength(1);
 });
 import { furniture } from '../scripts/map-maker/towns/furniture.ts';
-it.each(['a', 'b'])('keeps lamps away from the road bed %s', mode => {
-  const m = madeUp(), g = plain(m), d = design(m, g, choices('now'));
+it('keeps lamps away from the road bed', () => {
+  const m = madeUp(), g = plain(m), d = design(m, g);
   m.features.push({ layer: 'streets', id: 'side', p: { kind: 'residential' }, shape: 'LineString', path: [[500, -600], [500, 600]] });
-  const items = furniture(m, d, g, mode);
+  const items = furniture(m, d, g);
   expect(items.length).toBeGreaterThan(0);
   expect(items.every(i => i.path.every(q => Math.abs(q[1]) > 6))).toBe(true);
 });

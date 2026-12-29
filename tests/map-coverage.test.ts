@@ -5,7 +5,7 @@ import { project } from '../scripts/map-maker/globe.ts';
 it('finds a gap between coarse check locations', () => {
   const m = madeUp();
   m.grids = [{ west: 0, north: 0, cell: 1, rows: 1, cols: 3001, values: Float32Array.from({ length: 3001 }, (_, i) => i === 21 ? NaN : 10) }];
-  expect(checkMap(m, 'b').counts.stop).toBeGreaterThan(0);
+  expect(checkMap(m).counts.stop).toBeGreaterThan(0);
 });
 it('centres geographic lines', () => {
   const m = madeUp();

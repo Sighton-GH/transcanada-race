@@ -6,10 +6,8 @@ interface Item {
   tags: Props;
   path: XY[];
 }
-export function furniture(m: Atlas, d: Design, g: Ground, mode: string) {
+export function furniture(m: Atlas, d: Design, g: Ground) {
   const out: Item[] = [];
-  if (mode === 'now')
-    return out;
   const sides = m.features.filter(f => f.layer === 'streets' && !f.p.bridge && !f.p.highway?.endsWith('_link'));
   const through: Feature = {
     id: d.roadId, layer: 'roads', path: d.stations.map(xy), shape: 'LineString', p: { widthM: Math.max(...d.stations.map(q => q.widthM)) + 6 }
@@ -40,6 +38,9 @@ export function furniture(m: Atlas, d: Design, g: Ground, mode: string) {
     used.get(key)!.push(q);
     out.push({ group: 'points', tags, path: [q] });
   }
+  // Lamps stand where people live, wires run along the roads between farms and villages. A field track has neither.
+  const houses = index(m.features.filter(f => f.layer === 'buildings'), f => [f.path[0]], 80), lived = (p: XY) => houses([p], 60).length >= 3;
+  const wired = (f: Feature) => ['secondary', 'tertiary', 'unclassified', 'residential'].includes(f.p.kind) && dist(f.path[0], f.path.at(-1)!) > 150;
   const spacing = Math.max(18, m.styles[0]?.road?.lampSpacingM ?? 40);
   for (const f of sides) {
     let at = 0, next = 15, previous: XY | undefined, k = 0;
@@ -50,10 +51,10 @@ export function furniture(m: Atlas, d: Design, g: Ground, mode: string) {
       for (; next < at + length; next += spacing) {
         const p = mix(a, b, (next - at) / length), normal = (w: number): XY => [p[0] + (b[1] - a[1]) * w / length, p[1] - (b[0] - a[0]) * w / length];
         const w = (f.p.widthM ?? 6) / 2 + 2;
-        if (f.p.kind !== 'track' && m.styles[0]?.road?.lamps !== 'none')
-          mark(normal(mode === 'b' && k % 2 ? -w : w), { highway: k % 14 === 13 ? 'bus_stop' : 'street_lamp' });
+        if (!['track', 'service', 'farm'].includes(f.p.kind) && m.styles[0]?.road?.lamps !== 'none' && lived(p))
+          mark(normal(k % 2 ? -w : w), { highway: k % 14 === 13 ? 'bus_stop' : 'street_lamp' });
         const pole = normal(-w - 2);
-        if (previous && clear(previous, pole) && m.styles[0]?.road?.poles !== 'none')
+        if (previous && clear(previous, pole) && m.styles[0]?.road?.poles !== 'none' && wired(f))
           out.push({ group: 'wires', tags: { power: 'minor_line' }, path: [previous, pole] });
         previous = pole;
         k++;
@@ -70,7 +71,7 @@ export function furniture(m: Atlas, d: Design, g: Ground, mode: string) {
         if (clear(a, b))
           out.push({ group: 'barriers', tags: { barrier: 'fence', fence_type: 'wire' }, path: [a, b] });
       }
-    if (f.layer !== 'buildings' || mode !== 'b')
+    if (f.layer !== 'buildings')
       continue;
     const p = f.path[0];
     let best = 36, drive: XY[] = [];

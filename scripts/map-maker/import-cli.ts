@@ -1,11 +1,28 @@
-import { forward } from './projection.ts';
-import { choices } from './trials.ts';
-import { readFileSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
+import { forward, unproject } from './projection.ts';
+import { readHeights, heightAt, type Raster } from './heights.ts';
+import { existsSync, readFileSync, mkdirSync, writeFileSync, realpathSync } from 'node:fs';
 import { resolve, join, sep } from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { flat } from './import-flat.ts';
 import { osm } from './import-osm.ts';
 import type { XY, Props } from './types.ts';
+/** The heights over a rectangle round the road, in the flat metres of the map. A wide step takes the mean of the land it covers. */
+function survey(files: Raster[], path: XY[], origin: { lat: number; lon: number }, cell: number, beside: number, count: number) {
+  const x = path.map(p => p[0]), y = path.map(p => p[1]), min = (v: number[]) => v.reduce((a, b) => Math.min(a, b)), max = (v: number[]) => v.reduce((a, b) => Math.max(a, b));
+  const west = Math.floor((min(x) - beside) / cell) * cell, north = Math.ceil((max(y) + beside) / cell) * cell, cols = Math.ceil((max(x) + beside - west) / cell) + 1, rows = Math.ceil((north - min(y) + beside) / cell) + 1;
+  const values = new Float32Array(cols * rows);
+  for (let i = 0; i < values.length; i++) {
+    let sum = 0, n = 0;
+    for (let k = 0; k < count * count; k++) {
+      const p = unproject(west + (i % cols + ((k % count + .5) / count - .5)) * cell, north - (Math.floor(i / cols) + (Math.floor(k / count) + .5) / count - .5) * cell, origin), z = heightAt(files, p.lon, p.lat);
+      if (Number.isFinite(z)) {
+        sum += z;
+        n++;
+      }
+    }
+    values[i] = n ? sum / n : -9999;
+  }
+  return { cols, rows, west, north, cell, nodata: -9999, values };
+}
 export function importMap(kind: string, flag: (k: string) => string | undefined) {
   const need = (k: string) => {
     const v = flag(k);
@@ -16,30 +33,19 @@ export function importMap(kind: string, flag: (k: string) => string | undefined)
   const out = resolve('node_modules/.cache/maps', need('out'));
   if (!/^[\w-]+$/.test(need('out')))
     throw Error('Use a simple output name');
-  mkdirSync(resolve(out, '..'), { recursive: true });
-  mkdirSync(out);
+  if (existsSync(join(out, 'map.json')))
+    throw Error(out + ' is there already. Choose another --out');
   function save(file: string, v: unknown) { writeFileSync(join(out, file), Buffer.isBuffer(v) ? v : JSON.stringify(v)); }
   const frame: Props = { kind: 'flat', unit: 'm', axes: 'east-north' };
   function real() {
     const point = (k: string) => need(k).split(',').map(Number) as XY;
     const from = point('from'), to = point('to'), lon = (from[0] + to[0]) / 2, lat = (from[1] + to[1]) / 2;
     Object.assign(frame, { lon, lat, sunLatitude: lat });
-    const crs = '+proj=aeqd +datum=WGS84 +lat_0=' + lat + ' +lon_0=' + lon + ' +units=m';
-    const data = readFileSync(need('osm'), 'utf8');
-    const result = osm(data, need('ref'), from, to, ([x, y]) => forward(x, y, { lat, lon }), choices(flag('try')).osm);
+    const result = osm(readFileSync(need('osm'), 'utf8'), need('ref'), from, to, ([x, y]) => forward(x, y, { lat, lon }));
     result.licences.push(need('licence'));
-    const path = join(out, 'dem.bin');
-    execFileSync('gdalwarp', [
-      '-s_srs', flag('crs') ?? (need('dem').endsWith('.asc') ? 'EPSG:4326' : JSON.parse(execFileSync('gdalinfo', ['-json', resolve(need('dem').split(',')[0])]).toString()).coordinateSystem?.wkt ?? 'EPSG:4326'), '-of', 'ENVI', '-ot', 'Float32', '-t_srs', crs, '-r', 'bilinear', '-dstnodata', '-9999', ...need('dem').split(',').map(s => resolve(s)), path
-    ]);
-    const { size, geoTransform: t } = JSON.parse(execFileSync('gdalinfo', ['-json', path]).toString());
-    return {
-      ...result, grids: [
-        {
-          cols: size[0], rows: size[1], west: t[0] + t[1] / 2, north: t[3] + t[5] / 2, cell: t[1], dy: -t[5], nodata: -9999, file: 'dem.bin'
-        }
-      ]
-    };
+    const files = need('dem').split(',').map(p => readHeights(resolve(p))), path = result.layers.roads.at(-1)!.geometry.coordinates as XY[], beside = 1000 * Number(flag('beside') ?? 8);
+    const fine = Math.max(10, Math.round(files[0].dy * 111200));
+    return { ...result, grids: [survey(files, path, { lat, lon }, fine, beside, 1), survey(files, path, { lat, lon }, Math.max(250, 4 * fine), 40000, 5)] };
   }
   const root = realpathSync(flag('input') ?? '.');
   const result = kind === 'import-flat' ? flat(JSON.parse(readFileSync(need('table'), 'utf8')), f => {
@@ -48,6 +54,7 @@ export function importMap(kind: string, flag: (k: string) => string | undefined)
       throw Error('Outside input');
     return readFileSync(path);
   }) : real();
+  mkdirSync(out, { recursive: true });
   const layers: Props = {}, ground: string[] = [], cover: string[] = [];
   for (const [key, features] of Object.entries(result.layers)) {
     if (!/^[\w-]+$/.test(key))

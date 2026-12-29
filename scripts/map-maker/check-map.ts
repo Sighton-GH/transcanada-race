@@ -1,8 +1,8 @@
 import { inspect } from './diagnostics.ts';
-import { traverse, swath, envelope } from './coverage.ts';
+import { envelope } from './coverage.ts';
 import { covers, speeds, type Atlas, type Note, type XY } from './types.ts';
 import { sample, hit, inside, index, dist, mix, nearest } from './geometry.ts';
-export function checkMap(m: Atlas, coverage = 'c') {
+export function checkMap(m: Atlas) {
   const notes = [...m.notes, ...inspect(m)], { meta, features } = m;
   const say = (level: Note['level'], where: string, what: string, why: string) => notes.push({ level, where, what, why });
   if (meta.schema !== 'tcr-map/1' || meta.frame?.unit !== 'm')
@@ -48,8 +48,8 @@ export function checkMap(m: Atlas, coverage = 'c') {
         say('note', id, 'Height count differs from road vertices', 'Supply one height per vertex');
       if (p.speedKmh != null && (!Number.isFinite(p.speedKmh) || p.speedKmh <= 0))
         say('stop', id, 'Invalid speed', 'Use positive km/h');
-      if (meta.build?.some((b: any) => b.road === id) && coverage !== 'now')
-        notes.push(...(coverage === 'a' ? swath : coverage === 'c' ? envelope : traverse)(m, f));
+      if (meta.build?.some((b: any) => b.road === id))
+        notes.push(...envelope(m, f));
       if (p.lanesEachWay != null && (!Number.isInteger(p.lanesEachWay) || p.lanesEachWay < 1 || p.lanesEachWay > 12))
         say('stop', id, 'Invalid number of lanes', 'Use a positive whole number per direction');
       if (shape !== 'LineString' || path.length < 2 || !path.some(q => dist(q, path[0]) > .01))

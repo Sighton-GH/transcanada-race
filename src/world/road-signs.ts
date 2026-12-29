@@ -323,7 +323,7 @@ function modelledSigns(route: WorldRoute, surveyed: readonly Candidate[]): Candi
   for (let i = 0; i <= limits.length; i++) for (let s = (limits[i - 1] ?? 0) + 6000; s < (limits[i] ?? end) - 2500; s += 6000) add({ tag: `speed-again-${Math.round(s)}`, faces: [{ kind: 'speed', kmh: postedSpeedAt(route.id, s) }], chainage: s, moveM: 300 });
   // Bends that want a slower speed than the limit, 150 m ahead.
   let last = -Infinity;
-  for (const b of bends(route)) {
+  for (const b of routeLook ? [] : bends(route)) {
     const limit = postedSpeedAt(route.id, b.from);
     if (b.kmh > limit - 10 || b.from < last + 700 || near(b.from - 500, b.from + 200, f => f.kind === 'warning' || f.kind === 'plate')) continue;
     last = b.to;

@@ -1,14 +1,9 @@
 import type { Ground, Station } from './types.ts';
 import { clamp } from './geometry.ts';
-export function offsets(mode: string) {
-  const steps = mode === 'a' ? [
-    0, 2, 4, 6, 8, 12, 16, 20, 25, 30, 40, 50, 60, 75, 90, 110, 130, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, 570, 600, 630, 660, 690, 720
-  ] :
-    mode === 'b' ? [0, 2, 4, 8, 14, 22, 32, 48, 68, 90, 120, 150, 195, 245, 300, 360, 450, 570, 720] :
-      [0, 3, 8, 15, 25, 40, 60, 85, 115, 150, 195, 245, 300, 360, 450, 570, 720];
-  return steps.map(v => v + 1.8);
-}
-export function earth(q: Station, t: number, g: Ground, mode: string) {
+/** How far from the middle of the road the ground is laid in rows: close together where the works are, wider farther out. */
+export const offsets = [0, 2, 4, 8, 14, 22, 32, 48, 68, 90, 120, 150, 195, 245, 300, 360, 450, 570, 720].map(v => v + 1.8);
+/** The ground at this distance from the middle of the road, with its banks and cuts. */
+export function earth(q: Station, t: number, g: Ground) {
   const x = q.e + Math.cos(q.heading) * t, y = q.n - Math.sin(q.heading) * t;
   const natural = g.height(x, y);
   if (q.structure === 'bridge')
@@ -19,8 +14,6 @@ export function earth(q: Station, t: number, g: Ground, mode: string) {
   const edge = q.z + q.fall * Math.sign(t) * (q.widthM / 2 + 1.8) - .33;
   if (beyond < .001)
     return edge;
-  if (mode === 'now')
-    return natural;
   if (natural < edge)
     return Math.max(natural, edge - beyond / 2);
   // Intercepting ditch, rising cut face and a three metre shelf after each eight metre lift.

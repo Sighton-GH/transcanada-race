@@ -14,13 +14,38 @@ export function hit(a: XY, b: XY, c: XY, d: XY) {
   if (t >= 0 && t <= 1 && r >= 0 && r <= 1)
     return mix(a, b, t);
 }
+/** The sides of a long outline, sorted into strips from south to north, so that a place is held against a few of them only. */
+const strips = new WeakMap<XY[], { low: number; tall: number; sides: number[][] }>();
 export function inside([x, y]: XY, path: XY[]) {
   let yes = false;
-  for (let i = 0, j = path.length - 1; i < path.length; j = i++) {
-    const [a, b] = path[i], [c, d] = path[j];
+  const cross = (i: number) => {
+    const [a, b] = path[i], [c, d] = path[i ? i - 1 : path.length - 1];
     if ((b > y) !== (d > y) && x < (c - a) * (y - b) / (d - b) + a)
       yes = !yes;
+  };
+  if (path.length < 48) {
+    for (let i = 0; i < path.length; i++)
+      cross(i);
+    return yes;
   }
+  let s = strips.get(path);
+  if (!s) {
+    let low = Infinity, high = -Infinity;
+    for (const p of path) {
+      low = Math.min(low, p[1]);
+      high = Math.max(high, p[1]);
+    }
+    const n = Math.min(2000, path.length >> 1), tall = (high - low) / n || 1, sides = Array.from({ length: n + 1 }, () => [] as number[]);
+    path.forEach((p, i) => {
+      const q = path[i ? i - 1 : path.length - 1];
+      for (let k = Math.floor((Math.min(p[1], q[1]) - low) / tall); k <= Math.floor((Math.max(p[1], q[1]) - low) / tall); k++)
+        sides[Math.min(k, n)].push(i);
+    });
+    s = { low, tall, sides };
+    strips.set(path, s);
+  }
+  for (const i of s.sides[Math.floor((y - s.low) / s.tall)] ?? [])
+    cross(i);
   return yes;
 }
 export function sample(g: Grid, x: number, y: number, category = false) {

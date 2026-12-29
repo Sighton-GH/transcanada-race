@@ -1,4 +1,4 @@
-import { earth, offsets as sectionOffsets } from './sections.ts';
+import { earth, offsets } from './sections.ts';
 import { ROAD_SURFACE_RISE_M } from '../../src/world/road-surface.ts';
 import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
@@ -13,7 +13,7 @@ export function tileCuts(stations: number, rows = 200) {
   const n = Math.max(3, Math.round((stations - 1) / rows));
   return Array.from({ length: n + 1 }, (_, i) => Math.round(i * (stations - 1) / n));
 }
-export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save, mode = 'now') {
+export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save) {
   const json = (path: string, v: unknown) => save(path, bytes(v));
   for (const [k, stations] of parts.entries()) {
     const leg = spec.legs[k], { routeId: id, title } = leg, sourceId = 'map', datum = 'WGS84 ellipsoidal';
@@ -69,7 +69,7 @@ export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save, 
           for (let j = 0; j < stride; j++) {
             const sign = j === 0 ? -1 : 1;
             const t = kind === 'terrain' ? across[j] + Math.sign(across[j]) * q.widthM / 2 : sign * (q.widthM / 2 + across[j]), i = positions.length / 3;
-            const h = kind === 'terrain' ? earth(q, t, g, mode) : q.z + q.fall * t - (kind === 'shoulder' ? .08 : 0);
+            const h = kind === 'terrain' ? earth(q, t, g) : q.z + q.fall * t - (kind === 'shoulder' ? .08 : 0);
             const p = tileFrame.toLocal(point(q, t, h));
             positions.push(p.x, p.y, p.z);
             uvs.push(kind === 'road' ? j * q.widthM / 3 : p.x, kind === 'road' ? q.s / 3 : p.z);
@@ -81,7 +81,6 @@ export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save, 
       const road = surface('road', [0, 0]), shoulder = surface('shoulder', [1.8, 1.8]);
       const edge = (m: typeof road) => ({ start: m.positions.slice(0, 6), end: m.positions.slice(-6) });
       const samples = rows.map(q => { const p = point(q), z = g.height(q.e, q.n); return [p.lon, p.lat, q.s - offset, z, z, q.z]; });
-      const offsets = sectionOffsets(mode);
       const terrain = surface('terrain', offsets.map(t => -t).reverse()), right = surface('terrain', offsets);
       const baseIndex = terrain.positions.length / 3;
       for (const i of right.indices)
