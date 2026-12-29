@@ -1,13 +1,13 @@
 import type {Atlas,Ground} from '../types.ts'
 import {sample,inside,index,clamp} from '../geometry.ts'
-export function plain(m:Atlas):Ground{
+export function plain(m:Atlas,interpolate=sample):Ground{
  const nearby=index(m.features.filter(f=>f.layer==='cover'),f=>f.path,1000)
  const grid=(x:number,y:number)=>m.grids.find(g=>Number.isFinite(sample(g,x,y)))
  return {
  height(x,y){
  let h=NaN
  for(let i=m.grids.length-1;i>=0;i--){
- const g=m.grids[i],z=sample(g,x,y)
+ const g=m.grids[i],z=interpolate(g,x,y)
  if(!Number.isFinite(z))continue
  const u=(x-g.west)/g.cell,v=(g.north-y)/(g.dy??g.cell)
  h=Number.isFinite(h)?h+(z-h)*clamp(Math.min(u,v,g.cols-1-u,g.rows-1-v)):z

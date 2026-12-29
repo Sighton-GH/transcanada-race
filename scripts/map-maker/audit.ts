@@ -1,3 +1,4 @@
+import {preservation} from './ground/retention.ts'
 import type {Atlas,Ground,Design,Note} from './types.ts'
 import {rules,sight,radius,transition} from './design/rules.ts'
 import {dist,index,nearest} from './geometry.ts'
@@ -34,14 +35,5 @@ export function audit(m:Atlas,mapped:Atlas,d:Design,g:Ground){
  if(d.moved.mostM>max)issue(d.moved.atS,'Line shift','Reduce lateral search',d.moved.mostM/max)
  const ids=new Set(mapped.features.map(f=>f.id))
  for(const f of m.features)if(!ids.has(f.id)&&!ids.has(f.id+'-access-0'))issue(0,'Missing '+f.id,'Review displaced feature',5)
- let changed=0,checked=0
- for(const grid of m.grids){
- const step=Math.max(1,Math.ceil(grid.values.length/100000))
- for(let i=0;i<grid.values.length;i+=step){
- const z=grid.values[i],x=grid.west+i%grid.cols*grid.cell,y=grid.north-Math.floor(i/grid.cols)*(grid.dy??grid.cell)
- if(z===grid.nodata||!Number.isFinite(z)||g.cellM(x,y)!==grid.cell)continue
- changed=Math.max(changed,Math.abs(z-g.height(x,y)));checked++
- }
- }
- return {faults:[...faults.values()].sort((a,b)=>b.severity-a.severity).map(v=>v.note),terrain:{checked,maxChangeIncludingBeds:changed},kinematicEstimates:passes,autopilot:'Not driven'}
+ return {faults:[...faults.values()].sort((a,b)=>b.severity-a.severity).map(v=>v.note),terrain:preservation(m,g),kinematicEstimates:passes,autopilot:'Not driven'}
 }

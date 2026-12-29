@@ -1,3 +1,4 @@
+import {smooth} from './e.ts'
 import {levels} from './river.ts'
 import {plain} from './now.ts'
 import {tributary} from './a.ts'
@@ -7,8 +8,8 @@ import {hybrid} from './d.ts'
 import type {Atlas,Ground,XY} from '../types.ts'
 import {clamp,dist,nearest,index,inside} from '../geometry.ts'
 export function ground(m:Atlas,mode:string):Ground{
- const base=plain(m)
- if(mode==='now')return base
+ const base=plain(m,['a','d','e'].includes(mode)?smooth:undefined)
+ if(mode==='now'||mode==='e')return base
  const erode=erosion(base)
  const segments=m.features.filter(f=>['roads','water','coast'].includes(f.layer)).flatMap(f=>{
  let length=0
