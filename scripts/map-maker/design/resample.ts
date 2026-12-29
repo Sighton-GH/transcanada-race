@@ -29,8 +29,10 @@ export function distanceTo(path: XY[]) {
   const near = index(segments, v => [v.a, v.b], 300);
   return (p: XY) => {
     let best = Infinity;
-    function scan(list: typeof segments) { for (const { a, b } of list)
-      best = Math.min(best, dist(p, nearest(p, a, b))); }
+    function scan(list: typeof segments) {
+      for (const { a, b } of list)
+        best = Math.min(best, dist(p, nearest(p, a, b)));
+    }
     scan(near([p], 200));
     if (best > 200)
       scan(segments);
@@ -44,6 +46,6 @@ export function pinned(path: XY[], marks: XY[]) {
       return [p];
     const a = path[i - 1];
     const mid = near([a, p], 1).filter(q => dist(q, nearest(q, a, p)) < .25 && dist(a, q) > .5 && dist(p, q) > .5);
-    return [...mid.sort((q, r) => dist(a, q) - dist(a, r)), p];
+    return [...mid.sort((q, r) => dist(a, q) - dist(a, r)).filter((v, j, arr) => !j || dist(v, arr[j - 1]) > .05), p];
   });
 }

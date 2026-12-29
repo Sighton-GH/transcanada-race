@@ -40,3 +40,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 29 Job 2. import-flat, import-osm, osm-path and relations, import-cli, colab, read-map, types, globe, write-land, format and tests. Check partial relations, DEM CRS overrides and untagged member ways. Unhandled restrictions listed.
 - 30 Job 3. cache, build, write-package, write-leg, stage tests. Atomic receipts guard all generated stages and saved lane evidence follows tapers. Check interrupted runs and the long fixture. No make:map run in this pass.
 - 31 Job 4. ground/drainage, index, now and tests. Fixed job 3 report writer type. Priority flood builds a shared catchment graph for a and d. Check coast polygons and terraces near surveyed peaks. River tolerance still overrides carving.
+- 32 Job 5. design/controls, line, now, resample and line tests. Refit after obstacle and shift checks. Check close parallel roads, tight loops and in-town speed transitions.

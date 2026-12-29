@@ -4,7 +4,7 @@ import { arcs } from './line-a.ts';
 import { corridor } from './line-b.ts';
 import { relax } from './line-c.ts';
 import { rules, radius } from './rules.ts';
-export function align(m: Atlas, g: Ground, path: XY[], mode: string, kind: string, speed: number) {
+export function align(m: Atlas, g: Ground, path: XY[], mode: string, kind: string, speed: number, locked = new Set<string>()) {
   const r = rules(m), fixed = new Set([0, path.length - 1]);
   const near = index(m.features.filter(f => ['buildings', 'water', 'railways', 'places', 'crossings'].includes(f.layer)), f => f.path, 250);
   function cost(q: XY, i: number) {
@@ -27,7 +27,7 @@ export function align(m: Atlas, g: Ground, path: XY[], mode: string, kind: strin
   }
   const options = path.map((p, i) => {
     const features = near([p], 100);
-    if (features.some(f => f.layer === 'crossings' && dist(p, f.path[0]) < 1))
+    if (locked.has(String(p)) || features.some(f => f.layer === 'crossings' && dist(p, f.path[0]) < 1))
       fixed.add(i);
     if (fixed.has(i))
       return [p];

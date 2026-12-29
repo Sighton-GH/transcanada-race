@@ -1,9 +1,10 @@
-import { uniform, pinned, distanceTo } from './resample.ts';
+import { controls, constrain } from './controls.ts';
+import { uniform, distanceTo } from './resample.ts';
 import { supports } from './support.ts';
 import { profile } from './profile.ts';
 import { align } from './line.ts';
 import { radius } from './rules.ts';
-import { speeds, type Atlas, type XY, type Ground, type Design, type Station } from '../types.ts';
+import { speeds, type Atlas, type XY, type Ground, type Design, type Station, type Note } from '../types.ts';
 import { mix, dist, clamp } from '../geometry.ts';
 export const xy = (p: Station): XY => [p.e, p.n];
 export function dense(path: XY[], step: number) {
@@ -35,9 +36,11 @@ export function design(m: Atlas, g: Ground, pick: Record<string, string>): Desig
   if (path.length < 2)
     throw Error('Empty road interval');
   const lanes = 2 * (p.lanesEachWay ?? 1), speedKmh = p.designSpeedKmh ?? p.speedKmh ?? speeds[p.class] ?? 50;
-  const marks = m.features.filter(f => f.layer === 'crossings' && f.p.kind === 'level').map(f => f.path[0]);
-  const controls = pinned(path, marks);
-  const line = uniform(pick.line === 'now' ? round(round(dense(path, 80))) : align(m, g, pick.line === 'a' ? controls : dense(controls, 60), pick.line, p.class, speedKmh), new Set(marks.map(String)));
+  const notes: Note[] = [];
+  const control = controls(m, g, road, path, notes);
+  const fit = pick.line === 'now' ? round(round(dense(path, 80))) : align(m, g, pick.line === 'a' ? control.path : dense(control.path, 60), pick.line, p.class, speedKmh, control.locked);
+  const sampled = uniform(fit, control.locked);
+  const line = pick.line === 'now' ? sampled : uniform(constrain(m, road, path, sampled, control.locked, notes), control.locked);
   const distance = distanceTo(path);
   let s = 0;
   const stations: Station[] = line.map(([e, n], i) => {
@@ -49,7 +52,9 @@ export function design(m: Atlas, g: Ground, pick: Record<string, string>): Desig
       s, e, n, z: g.height(e, n), heading, curvature: i && i < line.length - 1 ? 2 * Math.sin(h) / (dist(a, b) || 1) : 0, fall: 0, widthM: p.widthM ?? 3.7 * lanes, lanes, speedKmh, structure: 'road'
     };
   });
-  const d: Design = { roadId: road.id, class: p.class, stations, structures: [], crossings: [], moved: { mostM: 0, atS: 0 }, notes: [] };
+  const d: Design = {
+    roadId: road.id, class: Object.hasOwn(speeds, p.class) ? p.class : "local", stations, structures: [], crossings: [], moved: { mostM: 0, atS: 0 }, notes
+  };
   const heights = stations.map(q => q.z);
   if (p.heights?.length === road.path.length) {
     let j = 1;
@@ -71,13 +76,24 @@ export function design(m: Atlas, g: Ground, pick: Record<string, string>): Desig
       while (q.speedKmh > 10 && radius(q.speedKmh) * Math.abs(q.curvature) > 1)
         q.speedKmh -= 5;
       if (q.speedKmh < speedKmh && (!i || stations[i - 1].speedKmh !== q.speedKmh))
-        d.notes.push({ level: "made", where: "km " + (q.s / 1000).toFixed(3), what: "Bend speed " + q.speedKmh, why: "Limited radius" });
+        d.notes.push({
+          level: "made", where: "km " + (q.s / 1000).toFixed(3), what: "Bend speed " + q.speedKmh, why: "Limited radius"
+        });
     }
     const window = heights.slice(Math.max(0, i - 4), i + 5);
     q.z = window.reduce((a, b) => a + b) / window.length + .35;
     const shift = distance(line[i]);
     if (shift > d.moved.mostM)
       d.moved = { mostM: shift, atS: q.s };
+  }
+  if (pick.line !== 'now') {
+    // Carry a sharp turn's approach speed through short reverse bends.
+    for (const dir of [-1, 1])
+      for (let i = 1; i < stations.length; i++) {
+        const j = dir === 1 ? i : stations.length - 1 - i, q = stations[j], prev = stations[j - dir];
+        if (Math.abs(q.curvature) > .001 && Math.abs(prev.curvature) > .001)
+          q.speedKmh = Math.min(q.speedKmh, Math.ceil(prev.speedKmh * Math.sqrt(1.5) / 5) * 5);
+      }
   }
   profile(m, d, g, pick.profile);
   supports(m, d, g, pick.support);
