@@ -1,0 +1,49 @@
+import {plain} from './now.ts'
+import {tributary} from './a.ts'
+import {erosion} from './b.ts'
+import {profile} from './c.ts'
+import {hybrid} from './d.ts'
+import type {Atlas,Ground,XY} from '../types.ts'
+import {clamp,dist,nearest,index,inside} from '../geometry.ts'
+export function ground(m:Atlas,mode:string):Ground{
+ const base=plain(m)
+ if(mode==='now')return base
+ const erode=erosion(base)
+ const segments=m.features.filter(f=>['roads','water','coast'].includes(f.layer)).flatMap(f=>{
+ let length=0,last=Infinity
+ return f.path.slice(1).map((b,i)=>{
+ const a=f.path[i],at=length;length+=dist(a,b)
+ const start=Math.min(last,base.height(...a)),end=last=Math.min(start,base.height(...b))
+ return {a,b,at,f,start,end}
+ })
+ })
+ const near=index(segments,v=>[v.a,v.b],500)
+ const shores=m.features.filter(f=>f.layer==='coast')
+ return {...base,height(x,y){
+ const q:XY=[x,y],h=base.height(x,y),cell=base.cellM(x,y)
+ if(!Number.isFinite(cell))return h
+ const grid=m.grids.find(v=>v.cell===cell&&x>=v.west-cell/2&&x<=v.west+cell*(v.cols-.5)&&y<=v.north+cell/2&&y>=v.north-(v.dy??cell)*(v.rows-.5))!
+ if(!grid)return h
+ const u=(x-grid.west)/cell,v=(grid.north-y)/(grid.dy??cell)
+ const lock=Math.min(1,Math.sin(Math.PI*u)**2+Math.sin(Math.PI*v)**2)
+ const slope=Math.hypot(base.height(x+20,y)-base.height(x-20,y),base.height(x,y+20)-base.height(x,y-20))/40
+ let road=Infinity,river=Infinity,coast=Infinity,along=x,bed=h,width=0
+ for(const t of near([q],500)){
+ const p=nearest(q,t.a,t.b),r=dist(q,p)
+ if(t.f.layer==='roads')road=Math.min(road,r)
+ else if(t.f.layer==='coast')coast=Math.min(coast,r)
+ else if(r<river){
+ river=r;along=t.at+dist(t.a,p);width=t.f.p.widthM??Math.max(6,3*Math.sqrt(t.f.p.flowM3s??0))
+ bed=t.start+(t.end-t.start)*dist(t.a,p)/(dist(t.a,t.b)||1)-Math.min(6,.6+width*.07)
+ }
+ }
+ if(shores.some(f=>f.p.kind==='sea'&&inside(q,f.path)))return Math.min(0,h)
+ const style=m.styles.find(s=>!s.ring||inside(q,s.ring)),cover=base.cover(x,y)
+ const scale=(cover==='farmland'?.12:cover==='rock'?1.4:1)*clamp(slope*18,.08,4)*clamp((style?.climate?.rain??1000)/1000,.3,2)
+ const branch=tributary(along,Math.min(river,500),m.meta.seed??1)
+ const detail=mode==='a'?branch:mode==='b'?erode(x,y):mode==='c'?profile(h,slope,(x+y*.3)/180):hybrid(branch,()=>erode(x,y),road)
+ const value=h+lock*scale*detail*clamp(coast/80)
+ if(river<width)return value+clamp(1-river/width)*Math.min(0,bed-value)
+ return coast<50?value*(1-lock*clamp(1-coast/(slope>.25?8:50))):value
+ }}
+}

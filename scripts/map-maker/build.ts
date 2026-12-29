@@ -3,7 +3,7 @@ import {resolve,dirname,join} from 'node:path'
 import {execFileSync} from 'node:child_process'
 import type {Atlas} from './types.ts'
 import {checkMap} from './check-map.ts'
-import {plain} from './ground/now.ts'
+import {ground} from './ground/index.ts'
 import {design} from './design/now.ts'
 import {legs} from './write-leg.ts'
 import {writePackage,sha,bytes} from './write-package.ts'
@@ -20,7 +20,7 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const save=(path:string,data:Buffer)=>{if(!path.startsWith(root+'/')||data.length>24*1024**2&&path.includes('/world/'))throw Error('Invalid package file '+path)
  mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data)}
  const check=checkMap(m)
- const g=plain(m),d=design(m,g,pick),plan=legs(m,d,root)
+ const g=ground(m,pick.ground),d=design(m,g,pick),plan=legs(m,d,root)
  const report={sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,counts:check.counts,moved:d.moved,notes:[...check.notes,...d.notes]}
  save(root+'/report.json',bytes(report))
  save(root+'/report.md',Buffer.from('# Road report\n\n'+JSON.stringify({...report,notes:undefined})+'\n\n'+report.notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')).join('\n')))
