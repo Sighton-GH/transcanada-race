@@ -12,3 +12,4 @@ No runtime tests or drives run. Jobs without entries have not started. Estimates
 10 Partial. towns a grown, b bent grid, c layered, build, trials, tests. Review farm access, coast and street intersections. Furniture, stations, squares and utilities incomplete.
 11 Partial. horizon, build, horizon tests. Check polar extent, extrapolated coast and wetland colours. Minimap water uses area encoding. No dedicated water rendering.
 12 Partial. signs, build and tests. Check sign spacing and translations. Paint and arrow inventory has no rendering consumer yet. Neutral sheet uses existing faces.
+13 Partial. tools/art/trees/build_trees.py --warm, styles/warm, map-maker/warm, build and tests. Review proportions, estimated card costs and fallback choices. Models are exported only. No new atlas loaded, climbers and integration outstanding.

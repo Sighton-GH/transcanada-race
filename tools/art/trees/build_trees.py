@@ -195,6 +195,13 @@ def grow(spec):
   for p,d in pts:
    j=np.argmin(np.linalg.norm(allp-p,axis=1)+np.maximum(0,allp[:,2]-p[2])*.6);s=allp[j];trunk.append((np.array([s,(s+p)/2+[0,0,.12],p-d*.2]),np.array([.035,.022,.012])))
    up=norm(d*np.array([1,1,.8])+[0,0,.75]);out.append(dict(at=p,up=up,L=spec['size']*(.8+.45*rng.random()),yaw=rng.random()*6.28))
+ if spec['key']=='mangrove':
+  for angle in np.linspace(0,2*math.pi,9,endpoint=False):
+   x,y=math.cos(angle),math.sin(angle)
+   trunk.append((np.array([[0,0,3],[1.4*x,1.4*y,2],[2*x,2*y,-.5]]),np.array([.18,.11,.05])))
+ if spec['key']=='bamboo':
+  for x in [-.65,.7]:
+   trunk.append((np.array([[x,0,-.4],[x,0,6],[x*1.4,0,14]]),np.array([.12,.1,.07])))
  return out,trunk
 
 def bend(v,b,L):
@@ -222,6 +229,19 @@ def clear():
  bpy.ops.wm.read_factory_settings(use_empty=True)
 
 ORDER=[s for s in SPECIES if s['key']!='western-larch']+[s for s in SPECIES if s['key']=='western-larch']+EXTRAS
+# Separate opt-in atlas. Preserve every existing species index and default render.
+if '--warm' in sys.argv:
+ ORDER=[
+  like('bigleaf-maple',key='canopy-high',R=6.9,cz=14,rz=5,n=370,seed=801),
+  like('red-alder',key='canopy-middle',R=5,cz=10,rz=5,n=260,seed=802),
+  like('red-alder',key='canopy-low',R=3,cz=6,rz=3,n=145,seed=803),
+  like('bigleaf-maple',key='palm',R=4.5,cz=17,rz=1.7,n=58,limbs=12,trunk=.84,seed=804),
+  like('bigleaf-maple',key='acacia',R=7.5,cz=10,rz=1.7,n=225,limbs=16,trunk=.36,seed=805),
+  like('lombardy-poplar',key='bamboo',R=.95,cz=9,rz=8,n=90,limbs=6,seed=806),
+  like('red-alder',key='rubber',R=3.8,cz=11,rz=4.6,n=175,seed=807),
+  like('bigleaf-maple',key='banana',R=3.1,cz=6,rz=2,n=40,limbs=6,size=2.6,seed=808),
+  like('red-alder',key='fruit',R=4.2,cz=6,rz=4,n=126,trunk=.2,seed=809),
+  like('red-alder',key='mangrove',R=3.9,cz=5,rz=3,n=150,trunk=.21,seed=810)]
 PARTS=next((a.split('=')[1].split(',') for a in sys.argv if a.startswith('--parts=')),['bough','tree'])
 WINTER='--bare' in sys.argv
 for index,spec in enumerate(ORDER):
