@@ -59,6 +59,8 @@ function beside(path: XY[], heights: number[]) {
 export function design(m: Atlas, g: Ground): Design {
   const spec = m.meta.build[0], road = m.features.find(f => f.id === spec.road && f.layer === 'roads')!, p = road.p;
   const { path, heights } = wanted(road, spec), lanes = 2 * (p.lanesEachWay ?? 1), speedKmh = p.designSpeedKmh ?? p.speedKmh ?? speeds[p.class] ?? 50;
+  // The game counts the paved edge beside the outer lines to a road's width, and finds the lanes from it: 3.6 m each and 1.8 m more.
+  const widthM = clamp((p.widthM ?? 3.7 * lanes) + 1.6, 3.6 * lanes + .6, 3.6 * lanes + 3);
   const notes: Note[] = [], marks = m.features.filter(f => f.layer === 'crossings' && f.p.kind === 'level' && (!f.p.road || f.p.road === road.id)).map(f => f.path[0]);
   const line = lay(m, g, road, path, speedKmh, marks, notes), given = line.map(beside(path, heights));
   let s = 0;
@@ -70,7 +72,7 @@ export function design(m: Atlas, g: Ground): Design {
     let speed = speedKmh;
     while (speed > 10 && radius(speed) * Math.abs(curvature) > 1)
       speed -= 5;
-    return { s, e, n, z: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), curvature, fall: 0, widthM: p.widthM ?? 3.7 * lanes, lanes, speedKmh: speed, structure: 'road' };
+    return { s, e, n, z: 0, heading: Math.atan2(b[0] - a[0], b[1] - a[1]), curvature, fall: 0, widthM, lanes, speedKmh: speed, structure: 'road' };
   });
   const most = given.reduce((best, v, i) => v.off > given[best].off ? i : best, 0);
   const d: Design = {
