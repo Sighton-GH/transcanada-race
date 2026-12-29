@@ -1,8 +1,10 @@
 import type { Atlas, Ground, XY } from '../types.ts';
 import { plain } from './now.ts';
-import { mix, dist } from '../geometry.ts';
+import { mix, dist, nearest, index } from '../geometry.ts';
 export function preservation(m: Atlas, g: Ground) {
   const source = plain(m);
+  const channels = index(m.features.filter(f => f.layer === 'water' && f.shape === 'LineString').flatMap(f => f.path.slice(1).map((b, i) => ({ a: f.path[i], b, width: f.p.widthM ?? Math.max(6, 3 * Math.sqrt(f.p.flowM3s ?? 0)) }))), v => [v.a, v.b], 500);
+  let surveyed = 0;
   let worst = 0, count = 0;
   const rivers = [], coasts = [];
   for (const f of m.features) {
@@ -33,9 +35,12 @@ export function preservation(m: Atlas, g: Ground) {
       const z = grid.values[i], p: XY = [grid.west + i % grid.cols * grid.cell, grid.north - Math.floor(i / grid.cols) * (grid.dy ?? grid.cell)];
       if (z === grid.nodata || !Number.isFinite(z) || g.cellM(...p) !== grid.cell)
         continue;
-      worst = Math.max(worst, Math.abs(z - g.height(...p)));
+      const delta = Math.abs(z - g.height(...p));
+      worst = Math.max(worst, delta);
+      if (!channels([p], 500).some(v => dist(p, nearest(p, v.a, v.b)) <= v.width))
+        surveyed = Math.max(surveyed, delta);
       count++;
     }
   }
-  return { checked: count, maxChangeIncludingBeds: worst, coasts, rivers };
+  return { maxChangeOutsideBeds: surveyed, checked: count, maxChangeIncludingBeds: worst, coasts, rivers };
 }

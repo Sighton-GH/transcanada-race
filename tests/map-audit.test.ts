@@ -11,3 +11,9 @@ it('finds an abrupt step and counts eight speed cases', () => {
   expect(result.faults.some(f => f.what.includes('Grade'))).toBe(true);
   expect(result.kinematicEstimates).toHaveLength(8);
 });
+import { newFaults } from '../scripts/map-maker/verification.ts';
+it('does not exempt a similar fault on another leg', () => {
+  const f = { leg: 'new', km: 2, side: 'R', fault: 'gap reverse', size: 4 };
+  expect(newFaults([f], ['old|gap|R|2'])).toHaveLength(1);
+  expect(newFaults([f], ['new|gap|R|2'])).toHaveLength(0);
+});

@@ -1,3 +1,4 @@
+import { identity, sceneFaults } from './verification.ts';
 import { escapes } from './design/escape.ts';
 import { atomic, journal } from './cache.ts';
 import { drives } from './drive-cli.ts';
@@ -97,7 +98,7 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
   const route = root + '/map.json';
   check.notes.push(...m.notes.slice(beforeGround));
   const mapped = stage('land plan', () => towns(escapes(junctions(towns(m, g, d, pick.town), d, g, pick.cross), d), g, d, pick.town, false));
-  const styles = active(m, d, plan, g);
+  const styles = active(mapped, d, plan, g);
   const steps: Record<string, () => void> = {
     land: () => {
       writeLand(mapped, g, d, plan, save, pick.furniture);
@@ -112,6 +113,7 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
     }
   };
   const checks = stage('audit', () => audit(m, mapped, d, g));
+  checks.faults.push(...identity(mapped, d, plan, styles), ...d.notes.filter(n => n.level === 'stop'));
   let driving: Awaited<ReturnType<typeof drives>> = [];
   let status = 'in progress';
   function report() {
@@ -172,9 +174,20 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
     if (selected.includes('make-leg')) {
       if (!existsSync(route))
         throw Error('Build the leg stage first');
-      stage('make-leg', () => execFileSync('npm', ['run', 'make:leg', '--', '--route', route, ...args.filter(v => ['--restart', '--no-audit'].includes(v))], { cwd: work, stdio: 'inherit' }));
+      stage('make-leg', () => execFileSync('npm', ['run', 'make:leg', '--', '--route', route, '--no-audit', ...args.filter(v => v === '--restart')], { cwd: work, stdio: 'inherit' }));
+      if (!args.includes('--no-audit')) {
+        const file = join(work, 'audit-map.json'), previous = existsSync(file) ? statSync(file).mtimeMs : 0;
+        try {
+          stage('scene-audit', () => execFileSync('npm', ['run', 'audit:map'], { cwd: work, stdio: 'inherit' }));
+        }
+        catch (error) {
+          if (!existsSync(file) || statSync(file).mtimeMs === previous)
+            throw error;
+        }
+        checks.faults.push(...sceneFaults(work));
+      }
     }
-    if (args.includes('--drive')) {
+    if (args.includes('--drive') || selected.includes('make-leg') && !args.includes('--no-drive') && !args.includes('--no-audit')) {
       driving = await drives(work, root, plan);
       checks.autopilot = 'PhysicsWorld road surface only';
       for (const row of driving) {
@@ -187,7 +200,7 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
       }
     }
     status = selected.includes('make-leg') ? 'Generated' : 'Selected stages complete';
-    if (selected.includes('audit') && checks.faults.length)
+    if ((selected.includes('audit') || selected.includes('make-leg') || args.includes('--drive')) && checks.faults.length)
       throw Error('Road checks failed. Read ' + root + '/report.md');
   }
   catch (e) {

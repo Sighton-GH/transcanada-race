@@ -49,3 +49,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 38 Job 11. ground/edge, horizon, src/ui/minimap and minimap-data. Check extrapolated terrain, climate snow and holes in mapped shorelines. Offshore terrain is synthetic.
 - 39 Job 12. signs through styles, passing-zones, render/road-markings, world and road-sign-art. Fixed wildlife weights for mixed herds. Check tile edges, marker offsets, visibility and custom colour values.
 - 40 Job 13. styles, warm, world/styles/models, route, warm, land-things, tests. Bake selected colours and geometry, use tree fallbacks. Check physical walls, flatness limits and triangle caps before publishing.
+- 41 Job 14. verification, retention, audit, build and tests. Use existing known-fault keys, propagate downstream faults, drive all legs by default after generation. Check sprite fallback attribution and signs. Physics harness uses an isolated surface.

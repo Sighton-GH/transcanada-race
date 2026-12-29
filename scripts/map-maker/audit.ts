@@ -49,11 +49,33 @@ export function audit(m: Atlas, mapped: Atlas, d: Design, g: Ground) {
   const max = r.shift[d.class] ?? 20;
   if (d.moved.mostM > max)
     issue(d.moved.atS, 'Line shift', 'Reduce lateral search', d.moved.mostM / max);
+  const terrain = preservation(m, g);
+  if (terrain.maxChangeOutsideBeds > 1.01)
+    issue(0, 'Survey drift', 'Check grid overlap, units and sea mask', terrain.maxChangeOutsideBeds);
+  for (const t of terrain.coasts)
+    if (t.maxVerticalChangeM > 1.01 || t.horizontalShiftM > 1)
+      issue(0, 'Coast ' + t.id, 'Check shoreline datum', 5);
+  for (const t of terrain.rivers)
+    if (t.worstBedRiseM > .25)
+      issue(0, 'Rising channel ' + t.id, 'Check bed constraints and flow direction', t.worstBedRiseM);
+  const source = m.features.find(f => f.id === d.roadId);
+  const wanted = 2 * (source?.p.lanesEachWay ?? 1);
+  for (const q of a)
+    if (q.lanes < wanted || q.widthM < q.lanes * 2.5)
+      issue(q.s, 'Lost lane', 'Check class width and taper', 8);
+  const output = new Map(mapped.features.map(f => [f.id, f]));
+  for (const f of m.features) {
+    const next = output.get(f.id);
+    if (next && next.path.length < Math.min(f.path.length, f.shape === 'Polygon' ? 4 : 2))
+      issue(0, 'Incomplete ' + f.id, 'Inspect geometry after fitting', 8);
+    if (!next && output.has(f.id + '-access-0') && !output.has(f.id + '-access-1'))
+      issue(0, 'Disconnected ' + f.id, 'Check both approaches', 9);
+  }
   const ids = new Set(mapped.features.map(f => f.id));
   for (const f of m.features)
     if (!ids.has(f.id) && !ids.has(f.id + '-access-0'))
       issue(0, 'Missing ' + f.id, 'Review displaced feature', 5);
   return {
-    faults: [...clearance(mapped, d), ...[...faults.values()].sort((a, b) => b.severity - a.severity).map(v => v.note)], terrain: preservation(m, g), kinematicEstimates: passes, autopilot: 'Not driven'
+    faults: [...clearance(mapped, d), ...[...faults.values()].sort((a, b) => b.severity - a.severity).map(v => v.note)], terrain, kinematicEstimates: passes, autopilot: 'Not driven'
   };
 }
