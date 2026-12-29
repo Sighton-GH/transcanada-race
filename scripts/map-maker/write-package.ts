@@ -34,7 +34,7 @@ export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save, 
         positions.push(p.x, p.y, p.z);
       }
     const terrain = {
-      schemaVersion: 1, id: id + '-ground', sourceId, origin, columns, rows, positions, waterLevelLocal: -100, heightDatum: datum, nativeResolutionMetres: step, renderGridSpacingMetres: [step, step]
+      schemaVersion: 1, id: id + '-ground', sourceId, origin, columns, rows, positions, waterLevelLocal: -3000, heightDatum: datum, nativeResolutionMetres: step, renderGridSpacingMetres: [step, step]
     };
     function asset(name: string, v: unknown) {
       const data = bytes(v), file = name + '.json';

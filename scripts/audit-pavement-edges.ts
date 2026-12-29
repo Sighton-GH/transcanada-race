@@ -26,6 +26,9 @@ export function pavementGaps(parts:Part[]){
  }
  const cells=new Map<string,Edge[]>();
  let count=0,worst=0,x=0,z=0;
+ // Two edges can be equal and still round to different millimetres. Such a pair is closed:
+ // it is not compared with the edge of the shoulder below it.
+ const closed=new Set<Edge>(),pairs:{e:Edge;q:Edge;size:number;x:number;z:number}[]=[];
  for(const e of edges.values()){
    if(e.count!==1||!e.side)continue;
    const seen=new Set<Edge>();
@@ -44,12 +47,21 @@ export function pavementGaps(parts:Part[]){
        const X=e.a.x+t*e.unitX,Z=e.a.z+t*e.unitZ;
        const gap=Math.hypot(X-q.a.x-u*q.unitX,Z-q.a.z-u*q.unitZ);
        const dy=Math.abs(e.a.y+(e.b.y-e.a.y)*t/e.length-q.a.y-(q.b.y-q.a.y)*u/q.length);
-       if(gap>.05||dy>.33||gap<.001&&dy<.01)continue;
-       count++;
-       if(Math.max(gap,dy)>worst){worst=Math.max(gap,dy);x=X;z=Z;}
+       if(gap>.05||dy>.33)continue;
+       if(gap<.001&&dy<.01){
+         if(high-low>.98*e.length)closed.add(e);
+         if(high-low>.98*q.length)closed.add(q);
+         continue;
+       }
+       pairs.push({e,q,size:Math.max(gap,dy),x:X,z:Z});
      }
      list.push(e);cells.set(key,list);
    }
+ }
+ for(const p of pairs){
+   if(closed.has(p.e)||closed.has(p.q))continue;
+   count++;
+   if(p.size>worst){worst=p.size;x=p.x;z=p.z;}
  }
  return {count,worst,x,z};
 }
