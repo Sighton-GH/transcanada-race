@@ -54,3 +54,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 43 Job 16. cross/index, styles/select, route, forest-mix, snow-line, climate, bank, road-links and flat-out. Review exact shared nodes, weather across noncontiguous styles and banking on leg two.
 - 44 Job 1 trial c. coverage, trials, check-map, map-check tests. Compare at seams and narrow missing patches. Interior traces capped at 65 per section.
 - 45 Job 14. drive-surfaces, drive-cli, drive, build and guide. Check tile seam crossings, rebase and reverse motion. Scene details and traffic remain separate from the drive.
+- 46 Jobs 9 and 13. Blender recipes, styles, build, land-map, verification and warm. Review hanging vines, palm silhouettes and palette selection. Tree costs are estimates until export.

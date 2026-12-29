@@ -195,6 +195,24 @@ def grow(spec):
   for p,d in pts:
    j=np.argmin(np.linalg.norm(allp-p,axis=1)+np.maximum(0,allp[:,2]-p[2])*.6);s=allp[j];trunk.append((np.array([s,(s+p)/2+[0,0,.12],p-d*.2]),np.array([.035,.022,.012])))
    up=norm(d*np.array([1,1,.8])+[0,0,.75]);out.append(dict(at=p,up=up,L=spec['size']*(.8+.45*rng.random()),yaw=rng.random()*6.28))
+ if spec['key'].startswith('canopy-'):
+  # Pendant vines from the outer limbs. Keep their attachment on an actual branch.
+  for limb in limbs[::3]:
+   tip=limb[-1]
+   length=min(tip[2]-.5,spec['rz']*1.5)
+   if length<1: continue
+   strand=np.array([tip+[.17*math.sin(t*7),.22*math.sin(t*5),-length*t] for t in np.linspace(0,1,9)])
+   trunk.append((strand,np.linspace(.037,.012,len(strand))))
+   for i,p in enumerate(strand[1::2]):
+    out.append(dict(at=p,up=norm(np.array([(-1)**i,.3,-.1])),L=.6,yaw=i*2.4))
+ if spec['key']=='palm' or spec['key']=='banana':
+  # Drooping whorls. Each leaf follows a curved midrib.
+  for i in range(10):
+   a=i*2.39996
+   blade=np.array([[math.cos(a)*spec['R']*t,math.sin(a)*spec['R']*t,spec['cz']+spec['rz']*(2*t-3*t*t)] for t in np.linspace(0,1,7)])
+   trunk.append((blade,np.linspace(.1,.012,7)))
+   for p in blade[1::2]:
+    out.append(dict(at=p,up=norm(np.array([math.cos(a),math.sin(a),.2])),L=1.5,yaw=a))
  if spec['key']=='mangrove':
   for angle in np.linspace(0,2*math.pi,9,endpoint=False):
    x,y=math.cos(angle),math.sin(angle)

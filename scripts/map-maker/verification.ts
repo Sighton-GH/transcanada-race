@@ -1,3 +1,4 @@
+import type { RouteLook } from '../../src/world/styles/route.ts';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Note, Props, Atlas, Design } from './types.ts';
@@ -13,14 +14,13 @@ export function sceneFaults(work: string) {
   const path = join(work, 'audit-map.json'), baseline = join(work, 'tools/audit/known-faults.json');
   return newFaults(JSON.parse(readFileSync(path, 'utf8')), existsSync(baseline) ? JSON.parse(readFileSync(baseline, 'utf8')) : []);
 }
-export function identity(m: Atlas, d: Design, plan: Plan, styles: string) {
+export function identity(m: Atlas, d: Design, plan: Plan, look: RouteLook) {
   const notes: Note[] = [];
   const stop = (where: string, what: string) => notes.push({ level: 'stop', where, what, why: 'Check route style and source attribution' });
   const ids = new Set(['neutral', ...m.styles.map(s => s.id)]);
   for (const id of plan.spec.generator.regions)
     if (!ids.has(id))
       stop(id, 'Unknown region');
-  const look = JSON.parse(styles.split('RouteLook|undefined=')[1].split(';\nexport const banks')[0]);
   if (Math.abs(look.lat) > 90 || Math.abs(look.lon) > 180 || look.lat !== plan.spec.frameOrigin.lat)
     stop('Sun', 'Incorrect origin');
   const names = new Set(m.features.map(f => f.p.name).filter(Boolean));

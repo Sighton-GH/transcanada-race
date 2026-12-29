@@ -7,7 +7,9 @@ export function warm(m: Atlas) {
       for (const name in group.kinds)
         if (Object.hasOwn(trees, name)) {
           const [fallback, cards] = trees[name as keyof typeof trees];
-          models[name] = { fallback, cards, cardTriangles: cards * 2 };
+          models[name] = {
+            fallback, cards, cardTriangles: 2 * (cards + (name.startsWith('canopy-') ? 4 * 8 : ['banana', 'palm'].includes(name) ? 30 : 0))
+          };
         }
     for (const kind of ['banana', 'fruit', 'rubber', 'rice', 'vegetables', 'grass'] as const)
       if (s.crops?.[kind])

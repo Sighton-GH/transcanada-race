@@ -12,7 +12,7 @@ import { warm } from './warm.ts';
 import { signPlan } from './signs.ts';
 import { horizon } from './workers.ts';
 import { towns } from './towns/index.ts';
-import { active } from './styles.ts';
+import { active, routeStyle } from './styles.ts';
 import { junctions } from './cross/index.ts';
 import { inventory } from './design/support.ts';
 import { mkdirSync, existsSync, symlinkSync, readFileSync } from 'node:fs';
@@ -116,7 +116,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
   const route = root + '/map.json';
   check.notes.push(...m.notes.slice(beforeGround));
   const mapped = stage('land plan', () => towns(escapes(junctions(towns(m, g, d, pick.town), d, g, pick.cross), d), g, d, pick.town, false));
-  const styles = active(mapped, d, plan, g);
+  const look = routeStyle(mapped, d, plan, g), styles = active(mapped, d, plan, g, look);
   const steps: Record<string, () => void> = {
     land: () => {
       writeLand(mapped, g, d, plan, save, pick.furniture);
@@ -131,7 +131,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
     }
   };
   const checks = stage('audit', () => audit(m, mapped, d, g));
-  checks.faults.push(...identity(mapped, d, plan, styles), ...d.notes.filter(n => n.level === 'stop'));
+  checks.faults.push(...identity(mapped, d, plan, look), ...d.notes.filter(n => n.level === 'stop'));
   let driving: Awaited<ReturnType<typeof drives>> = [];
   let status = 'in progress';
   function report() {

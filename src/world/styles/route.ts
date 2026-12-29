@@ -27,7 +27,7 @@ export interface RouteLook {
     id: string;
     ring?:number[][]; lon?:number; lat?:number;
     models?:Record<string,Model>;
-    base?:string; crops?:Record<string,number>; animals?:Record<string,number>; walls?:[number,number,number][]; trees?:Record<string,number>; soil?:string; rock?:string;
+    base?:string; crops?:Record<string,number>; animals?:Record<string,number>; walls?:[number,number,number][]; trees?:Record<string,number>; soil?:string; soilRGB?:[number,number,number]; rock?:string;
     rain: number;
     temperatureC: Record<string, number>;
     snowLineM: Record<string, number>;

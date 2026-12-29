@@ -8,7 +8,7 @@ import type { Plan } from './write-leg.ts';
 import type { RouteLook } from '../../src/world/styles/route.ts';
 import { inside } from './geometry.ts';
 import { REGIONS } from '../../src/world/styles/highway-1.ts';
-export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
+export function routeStyle(m: Atlas, d: Design, plan: Plan, g?: Ground) {
   const { frameOrigin, generator, legs } = plan.spec;
   const { paint, sheet } = signPlan(m, d, plan);
   const markings: NonNullable<RouteLook['markings']> = {};
@@ -45,7 +45,7 @@ export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
         number,
         number
       ]) => { const v = plan.geo(p); return [v.lon, v.lat]; }),
-      models: library(s), base: REGIONS.includes(s?.base) ? s!.base : REGIONS[(c?.rain ?? 750) < 400 ? 6 : 2], crops: Object.keys(crops).length ? crops : undefined, walls, animals: s?.animals ?? {}, trees: foliage(s), soil: s?.soil, rock: s?.rock,
+      models: library(s), base: REGIONS.includes(s?.base) ? s!.base : REGIONS[(c?.rain ?? 750) < 400 ? 6 : 2], crops: Object.keys(crops).length ? crops : undefined, walls, animals: s?.animals ?? {}, trees: foliage(s), soil: s?.soil, soilRGB: /^#[0-9a-f]{6}$/i.test(s?.soil ?? '') ? [parseInt(s!.soil.slice(1, 3), 16), parseInt(s!.soil.slice(3, 5), 16), parseInt(s!.soil.slice(5, 7), 16)] : undefined, rock: s?.rock,
       id, end: q.s, rain: c?.rain ?? 750, temperatureC: c?.temperatureC ?? {}, snowLineM: c?.snowLineM ?? {}, wind: c?.wind ?? [1, 5]
     });
   }
@@ -53,5 +53,8 @@ export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
     d.notes.push({
       level: 'default', where: 'styles', what: 'Neutral climate and existing vegetation', why: 'Supply a style folder'
     });
-  return "import type {RouteLook} from './route'\nexport const look:RouteLook|undefined=" + JSON.stringify(look) + ";\nexport const banks:readonly number[][]=" + JSON.stringify(d.stations.map(q => [q.s, -Math.sign(q.curvature) * q.fall, q.fall])) + ";\n";
+  return look;
+}
+export function active(m: Atlas, d: Design, plan: Plan, g?: Ground, look = routeStyle(m, d, plan, g)) {
+  return "import type {RouteLook} from './route'\nexport const look:RouteLook|undefined=" + JSON.stringify(look) + " as RouteLook;\nexport const banks:readonly number[][]=" + JSON.stringify(d.stations.map(q => [q.s, -Math.sign(q.curvature) * q.fall, q.fall])) + ";\n";
 }

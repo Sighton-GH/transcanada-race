@@ -281,15 +281,17 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
     // Lots are pavement with an edge of their own (below); what lies under it is rough ground.
     if (!kind || PAVED[kind]) {
       // Land the map leaves blank between farms and towns is rough grass and brush; elsewhere the plain ground shows.
-      const rough = ROUGH[home]; if (!rough) continue;
+      const rough = ROUGH[base(home)]; if (!rough) continue;
       const shade = 1 + ((reliefNoise(x, z, 92) - .5) * .5 + (reliefNoise(x + 900, z + 300, 17) - .5) * .5) * .4;
-      rgb[0] = rough[0]; rgb[1] = rough[1]; rgb[2] = rough[2]; turnSeason(rgb, DRY[home] ? 'dryGrass' : 'grass', season, home);
+      rgb[0] = rough[0]; rgb[1] = rough[1]; rgb[2] = rough[2]; turnSeason(rgb, DRY[base(home)] ? 'dryGrass' : 'grass', season, home);
       for (let k = 0; k < 3; k++) colour[o + k] = Math.min(255, rgb[k]! * shade); colour[o + 3] = 228; continue;
     }
     const { area, region } = areas[owner[at]!]!;
     if (kind === LAND.water) { const w = WATER[base(region)]; colour[o] = w[0]; colour[o + 1] = w[1]; colour[o + 2] = w[2]; colour[o + 3] = 255; continue; }
     const paint = PAINT[kind]!; rgb[0] = paint.rgb[0]; rgb[1] = paint.rgb[1]; rgb[2] = paint.rgb[2];
     const broad = reliefNoise(x, z, 92), fine = reliefNoise(x + 900, z + 300, 17), dry = DRY[base(region)] ?? 0;
+    const soil = kind===LAND.bare ? local(region)?.soilRGB : undefined
+    if(soil){rgb[0]=soil[0];rgb[1]=soil[1];rgb[2]=soil[2]}
     // Damp exposed soil in the coastal lowlands picks up patches of
     // ground cover. Keep sand, crops and the tan interior palette distinct.
     if (kind === LAND.bare && (region === districts.farms || region === districts.upland || region === districts.city || region === districts.shore)) {
