@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { audit } from '../scripts/map-maker/audit.ts';
 import { madeUp } from '../scripts/map-maker/made-up.ts';
 import { design } from '../scripts/map-maker/design/road.ts';
-import { plain } from '../scripts/map-maker/ground/now.ts';
+import { plain } from '../scripts/map-maker/ground/plain.ts';
 import { choices } from '../scripts/map-maker/trials.ts';
 it('finds an abrupt step and counts eight speed cases', () => {
   const m = madeUp(), g = plain(m), d = design(m, g, choices('now'));

@@ -37,7 +37,7 @@ export function legs(m: Atlas, d: Design, root: string) {
     schema: 'tcr-race-legs/1', checked: m.meta.made ?? '2026-12', note: 'Modelled from map', licences: m.meta.licences ?? ['Original map'],
     frameOrigin: { ...geo([mid.e, mid.n]), note: 'Road midpoint' }, survey: root + '/survey.json',
     generator: {
-      inventory: root + '/inventory.json', routeId: 'map-joined', mainRefs: [String(d.roadId)], mainClasses: ['primary'], regions: ['valley'], regionEndsKm: [] as number[], roads: root + '/roads.json.gz', extract: root + '/land.json', mappedCells: root + '/cells.json.gz'
+      inventory: root + '/inventory.json', routeId: 'map-joined', mainRefs: [String(d.roadId)], mainClasses: ['primary'], regions: ['valley'], regionEndsKm: [] as number[], roads: root + '/roads.json.gz', extract: root + '/land.json', mappedCells: root + '/cells.json.gz', waterLevels: root + '/water.json'
     },
     legs: parts.map((a, i) => {
       const id = 'part-' + (i + 1), end = a.at(-1)!, finish = a.slice().reverse().find(q => q.s <= end.s - 160) ?? a[0], dx = end.e - a[0].e, dy = end.n - a[0].n;

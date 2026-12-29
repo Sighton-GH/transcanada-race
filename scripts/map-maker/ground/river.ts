@@ -27,7 +27,9 @@ export function levels(f: Feature, g: Ground) {
       path.push(mix(a, b, j / n));
   }
   const heights = path.map(p => g.height(...p));
-  const fitted = downstream(heights.map(h => f.p.levelM ?? h));
+  // Water goes through a rise in a cut of its own rather than over the land on a bank.
+  let most = Infinity;
+  const fitted = downstream(heights.map(h => f.p.levelM ?? h)).map((h, i) => most = Math.min(most, h, f.p.levelM ?? heights[i] - .3));
   const tolerance = f.p.maxLevelChangeM ?? 5;
   const misses = heights.filter((h, i) => Math.abs(h - fitted[i]) > tolerance).length;
   return { path, fitted, misses, tolerance };

@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { design, xy } from '../scripts/map-maker/design/road.ts';
 import { radius } from '../scripts/map-maker/design/rules.ts';
 import { madeUp } from '../scripts/map-maker/made-up.ts';
-import { plain } from '../scripts/map-maker/ground/now.ts';
+import { plain } from '../scripts/map-maker/ground/plain.ts';
 import { choices } from '../scripts/map-maker/trials.ts';
 const built = (name: string, change = (_: ReturnType<typeof madeUp>) => {}) => {
   const m = madeUp(name);

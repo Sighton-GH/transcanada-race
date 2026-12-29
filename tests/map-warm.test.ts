@@ -12,7 +12,7 @@ it('ships only selected climate models and resolves fallback trees', () => {
 });
 import { planting } from '../scripts/map-maker/planting.ts';
 import { design } from '../scripts/map-maker/design/road.ts';
-import { plain } from '../scripts/map-maker/ground/now.ts';
+import { plain } from '../scripts/map-maker/ground/plain.ts';
 import { choices } from '../scripts/map-maker/trials.ts';
 import { legs } from '../scripts/map-maker/write-leg.ts';
 it('publishes per-leg planting with mapped fallback heights', () => {

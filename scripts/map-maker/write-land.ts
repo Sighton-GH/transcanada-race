@@ -5,6 +5,8 @@ import type { Plan } from './write-leg.ts';
 import type { Atlas, Design, Ground, XY, Props } from './types.ts';
 import { bytes, type Save } from './write-package.ts';
 import { xy } from './design/road.ts';
+import { coverAreas, coverTags } from './land-cover.ts';
+import { seaAreas } from './ground/coast.ts';
 export function ribbon(path: XY[], width: number) {
   function side(k: number) {
     return path.map(([x, y], i): XY => {
@@ -24,8 +26,14 @@ export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: 
       const steps = ring.flatMap(q => { const p = geo(q), u = Math.round(p.lat * 1e6), v = Math.round(p.lon * 1e6), pair = [u - a, v - b]; a = u; b = v; return pair; });
       return steps;
     });
-    groups[group].push(['w' + (++serial), tags, outlines]);
+    groups[group].push(['w' + (++serial), tags, outlines, ...(holes.length ? ['o' + 'i'.repeat(holes.length)] : [])]);
   }
+  // The sea as far as it is drawn from this road, and the land's own cover under everything that the map draws.
+  const xs = d.stations.map(q => q.e), ys = d.stations.map(q => q.n), far = 6000;
+  for (const { path, holes } of seaAreas(m, [Math.min(...xs) - far, Math.min(...ys) - far, Math.max(...xs) + far, Math.max(...ys) + far]))
+    add('land', { natural: 'water', water: 'sea' }, path, holes);
+  for (const { cover, path, holes } of coverAreas(m, g, d))
+    add('land', coverTags(cover)!, path, holes);
   const ids = new Map<string, number>();
   function way(id: number, tags: Props, path: XY[], heights?: number[]) {
     return {
@@ -43,8 +51,10 @@ export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: 
     const name = p.name;
     if (layer === 'water') {
       const width = p.widthM ?? Math.max(6, Math.sqrt(p.flowM3s ?? 0) * 3);
-      if (shape === 'LineString')
-        add('water', { waterway: p.kind ?? 'river', width: String(width), name }, path);
+      if (shape === 'LineString' && width < 5) {
+        add('water', { waterway: 'stream', width: String(width), name }, path);
+        continue;
+      }
       if (shape === 'LineString')
         add('land', { natural: 'sand' }, ribbon(path, width + Math.min(12, width * .28)), [ribbon(path, width)]);
       add('land', { natural: 'water', water: p.kind ?? 'river', name }, shape === 'LineString' ? ribbon(path, width) : path, holes);
@@ -72,11 +82,9 @@ export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: 
       let pick = (serial * .61803398875 % 1) * kinds.reduce((v, k) => v + style!.crops[k], 0);
       const crop = p.crop ?? (p.use === 'farmland' || p.cover === 'farmland' ? kinds.find(k => (pick -= style!.crops[k]) <= 0) : undefined);
       add('land', {
-        landuse: p.use ?? (p.cover?.includes('forest') ? 'forest' : p.cover), crop, natural: ['wetland', 'beach', 'sand', 'rock', 'grassland'].includes(p.cover) ? p.cover : undefined, place: p.place, direction: String(p.rowBearing ?? p.bearing ?? 0)
+        ...(p.use ? { landuse: p.use } : coverTags(p.cover)), crop, place: p.place, direction: String(p.rowBearing ?? p.bearing ?? 0)
       }, path, holes);
     }
-    else if (layer === 'coast')
-      add('land', { natural: p.kind === 'sea' ? 'water' : 'coastline' }, path, holes);
   }
   for (const item of furniture(m, d, g, mode))
     add(item.group, item.tags, item.path);

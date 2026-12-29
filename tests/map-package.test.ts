@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { madeUp } from '../scripts/map-maker/made-up.ts';
 import { design } from '../scripts/map-maker/design/road.ts';
-import { plain } from '../scripts/map-maker/ground/now.ts';
+import { plain } from '../scripts/map-maker/ground/plain.ts';
 import { legs } from '../scripts/map-maker/write-leg.ts';
 import { writePackage } from '../scripts/map-maker/write-package.ts';
 import { choices } from '../scripts/map-maker/trials.ts';

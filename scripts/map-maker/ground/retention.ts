@@ -1,9 +1,19 @@
 import type { Atlas, Ground, XY } from '../types.ts';
-import { plain } from './now.ts';
+import { ocean } from './coast.ts';
+import { channel } from './index.ts';
+import { plain } from './plain.ts';
 import { mix, dist, nearest, index } from '../geometry.ts';
+/** What the ground keeps of the map, as a table for the report. */
+export function terrainTable(row: ReturnType<typeof preservation>) {
+  const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), 0).toFixed(2);
+  return [
+    '## What the ground keeps, in metres', '|Given heights compared|Land|River beds included|Height at the coast|Change in a river\'s fall|A bed rising downstream|', '|---:|---:|---:|---:|---:|---:|',
+    '|' + [row.checked, row.maxChangeOutsideBeds.toFixed(2), row.maxChangeIncludingBeds.toFixed(2), most(row.coasts.map(c => c.maxVerticalChangeM)), most(row.rivers.map(r => Math.abs(r.changeOfFallM))), most(row.rivers.map(r => r.worstBedRiseM))].join('|') + '|'
+  ].join('\n');
+}
 export function preservation(m: Atlas, g: Ground, exhaustive = false) {
-  const source = plain(m);
-  const channels = index(m.features.filter(f => f.layer === 'water' && f.shape === 'LineString').flatMap(f => f.path.slice(1).map((b, i) => ({ a: f.path[i], b, width: f.p.widthM ?? Math.max(6, 3 * Math.sqrt(f.p.flowM3s ?? 0)) }))), v => [v.a, v.b], 500);
+  const source = plain(m), sea = ocean(m);
+  const channels = index(m.features.filter(f => f.layer === 'water' && f.shape === 'LineString').flatMap(f => f.path.slice(1).map((b, i) => ({ a: f.path[i], b, width: channel(f.p).width / 2 + channel(f.p).bank }))), v => [v.a, v.b], 500);
   let surveyed = 0;
   let worst = 0, count = 0;
   const rivers = [], coasts = [];
@@ -35,7 +45,11 @@ export function preservation(m: Atlas, g: Ground, exhaustive = false) {
       const z = grid.values[i], p: XY = [grid.west + i % grid.cols * grid.cell, grid.north - Math.floor(i / grid.cols) * (grid.dy ?? grid.cell)];
       if (z === grid.nodata || !Number.isFinite(z) || g.cellM(...p) !== grid.cell)
         continue;
+      // Coarse heights and a finer shore can disagree: the shore counts.
+      if (sea(p))
+        continue;
       const delta = Math.abs(z - g.height(...p));
+     
       worst = Math.max(worst, delta);
       if (!channels([p], 500).some(v => dist(p, nearest(p, v.a, v.b)) <= v.width))
         surveyed = Math.max(surveyed, delta);

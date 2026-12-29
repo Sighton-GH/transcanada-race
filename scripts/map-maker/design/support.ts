@@ -20,7 +20,7 @@ export function supports(m: Atlas, d: Design, g: Ground, mode: string) {
       if (f.shape === 'Polygon' && inside(p, f.path) || f.path.some((b, j) => j && (hit(prev, p, f.path[j - 1], b) || dist(p, nearest(p, f.path[j - 1], b)) < (w ? w / 2 + 5 : 12 + Math.abs(depth[i]) * 2)))) {
         if (w) {
           width = w;
-          sources[i] = { id: f.id, z: f.p.levelM ?? g.height(...p) };
+          sources[i] = { id: f.id, z: f.p.levelM ?? g.water?.(...p) ?? g.height(...p) };
         }
         else if (f.layer === 'railways')
           width = 100;

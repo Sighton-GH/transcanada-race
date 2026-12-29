@@ -38,7 +38,7 @@ export function levels(m: Atlas, d: Design, g: Ground, given: (i: number) => num
     }
   }
   const lines = index(m.features.filter(f => f.id !== d.roadId && r.clearance[f.layer] && f.shape === 'LineString').flatMap(f => f.path.slice(1).map((b, i) => ({ f, a: f.path[i], b }))), t => [t.a, t.b], 200);
-  const lakes = index(m.features.filter(f => f.layer === 'water' && f.shape === 'Polygon' && Number.isFinite(f.p.levelM)), f => f.path, 400);
+  const lakes = index(m.features.filter(f => f.layer === 'water' && f.shape === 'Polygon'), f => f.path, 400);
   const marks = index(m.features.filter(f => f.layer === 'crossings'), f => f.path);
   const floor = new Float64Array(n).fill(-1e4), ceiling = new Float64Array(n).fill(1e4), flat = limit.slice();
   for (let i = 1; i < n; i++) {
@@ -49,7 +49,7 @@ export function levels(m: Atlas, d: Design, g: Ground, given: (i: number) => num
         continue;
       const mark = marks([point], 18).find(f => dist(f.path[0], point) < 18), water = t.f.layer === 'water';
       const how = water ? 'over' : separation(d.class, t.f, mark), width = t.f.p.widthM ?? (water ? 6 : 8);
-      const base = water ? t.f.p.levelM ?? g.height(...point) : g.height(...point), free = mark?.p.clearanceM ?? t.f.p.clearanceM;
+      const base = water ? t.f.p.levelM ?? g.water?.(...point) ?? g.height(...point) : g.height(...point), free = mark?.p.clearanceM ?? t.f.p.clearanceM;
       const reach = how === 'level' ? 25 : width / 2 + 8;
       for (let k = Math.max(0, i - Math.ceil(reach / h)); k < n && a[k].s < a[i].s + reach; k++) {
         if (how === 'level')
@@ -60,7 +60,7 @@ export function levels(m: Atlas, d: Design, g: Ground, given: (i: number) => num
     }
     for (const f of lakes([p]))
       if (f.path.some((b, j) => j && hit(prev, p, f.path[j - 1], b)))
-        floor[i] = Math.max(floor[i], f.p.levelM + 1);
+        floor[i] = Math.max(floor[i], (f.p.levelM ?? g.water?.(...p) ?? g.height(...p)) + 1.5);
   }
   const goal = ground.map((z, i) => clamp(z, floor[i], ceiling[i])), hh = h * h;
   const seq = (f: (i: number) => number, count: number) => Float64Array.from({ length: count }, (_, i) => f(i));

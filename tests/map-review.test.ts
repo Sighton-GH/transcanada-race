@@ -5,7 +5,7 @@ import { within } from '../scripts/map-maker/design/smooth.ts';
 import { anticipate } from '../scripts/map-maker/design/approach.ts';
 import { design } from '../scripts/map-maker/design/road.ts';
 import { choices } from '../scripts/map-maker/trials.ts';
-import { plain } from '../scripts/map-maker/ground/now.ts';
+import { plain } from '../scripts/map-maker/ground/plain.ts';
 import { madeUp } from '../scripts/map-maker/made-up.ts';
 it('shares local river error instead of propagating a low outlier', () => expect(downstream([10, 5, 7, 4])).toEqual([10, 6, 6, 4]));
 it('steps evenly along a circle without cutting its bends', () => {

@@ -1,4 +1,4 @@
-import { compareTerrain, terrainTable } from './ground/comparison.ts';
+import { preservation, terrainTable } from './ground/retention.ts';
 import { trials } from './trials.ts';
 import { planting } from './planting.ts';
 import { alternate, changed, manifest } from './repeat.ts';
@@ -29,6 +29,7 @@ import { design } from './design/road.ts';
 import { legs } from './write-leg.ts';
 import { writePackage, sha, bytes } from './write-package.ts';
 import { writeLand } from './write-land.ts';
+import { waterLevels } from './write-water.ts';
 function gridHash({ values, ...header }: Grid) {
   const hash = createHash('sha256').update(bytes(header));
   if (ArrayBuffer.isView(values))
@@ -109,13 +110,13 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
     atomic(root + '/repeat.json', bytes({ check: sha(bytes(check)) }));
   if (selected.at(-1) === 'check')
     return root;
-  const g = stage('ground', () => ground(m, pick.ground));
-  const comparison = args.includes('--compare-ground') || selected.at(-1) === 'ground' ? stage('retention', () => compareTerrain(m, args.includes('--compare-ground') ? Object.keys(trials.ground) : [pick.ground], args.includes('--all-heights'))) : [];
-  if (comparison.length) {
-    atomic(root + '/ground.json', bytes(comparison));
-    atomic(root + '/ground.md', terrainTable(comparison));
+  const g = stage('ground', () => ground(m));
+  const kept = args.includes('--all-heights') || selected.at(-1) === 'ground' ? stage('retention', () => preservation(m, g, args.includes('--all-heights'))) : undefined;
+  if (kept) {
+    atomic(root + '/ground.json', bytes(kept));
+    atomic(root + '/ground.md', terrainTable(kept));
     if (checking)
-      atomic(root + '/repeat.json', bytes({ ground: sha(bytes(comparison)) }));
+      atomic(root + '/repeat.json', bytes({ ground: sha(bytes(kept)) }));
   }
   if (selected.at(-1) === 'ground')
     return root;
@@ -135,6 +136,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
     leg: () => {
       put(join(work, 'src/world/styles/active.ts'), Buffer.from(styles));
       save(plan.spec.generator.inventory, bytes({ vegetation, ...inventory(d, plan), ...signPlan(mapped, d, plan) }));
+      save(plan.spec.generator.waterLevels, bytes(waterLevels(plan, g)));
       save(route, bytes(plan.spec));
     }
   };
@@ -147,13 +149,13 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
     const sizes = Object.keys(digest).filter(name => name.includes('/stream-pilot/') && name.endsWith('.bin')).map(name => statSync(name).size);
     const tileBytes = sizes.reduce((a, b) => a + b, 0);
     const result = {
-      rev, key, work, root, status, tileBytes, tileMBperKm: tileBytes / (d.stations.at(-1)!.s * 1000), timings, driving, checks, comparison, sources: m.meta.licences, choices: {
+      rev, key, work, root, status, tileBytes, tileMBperKm: tileBytes / (d.stations.at(-1)!.s * 1000), timings, driving, checks, sources: m.meta.licences, choices: {
         menu: false, traffic: null, lanes: 'map', signs: 'neutral', sunLatitude: m.meta.frame.sunLatitude ?? 15, storage: 'cache', ...m.meta.choices
       }, pick, crossings: d.crossings, structures: d.structures, counts: check.counts, moved: d.moved, notes
     };
     atomic(root + '/report.json', bytes(result));
     const md = [
-      '# Road report', status, comparison.length ? terrainTable(comparison) : '', '## Findings', ...notes.map(n => '- ' + [n.level, n.where, n.what, n.why].join(' ')), '## Build details', '```json', JSON.stringify({ ...result, notes: undefined }, null, 2), '```'
+      '# Road report', status, terrainTable(checks.terrain), '## Findings', ...notes.map(n => '- ' + [n.level, n.where, n.what, n.why].join(' ')), '## Build details', '```json', JSON.stringify({ ...result, notes: undefined }, null, 2), '```'
     ];
     atomic(root + '/report.md', md.join('\n'));
   }
@@ -173,7 +175,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
       if (name === 'horizon') {
         const start = performance.now(), i = args.indexOf('--workers');
         console.error('Starting horizon');
-        await horizon(mapped, m, d, g, plan, (name, data) => put(join(work, name), data), pick.ground, i < 0 ? 1 : Number(args[i + 1]));
+        await horizon(mapped, m, d, g, plan, (name, data) => put(join(work, name), data), i < 0 ? 1 : Number(args[i + 1]));
         timings.horizon = { seconds: (performance.now() - start) / 1000, rssMB: Math.round(process.memoryUsage().rss / 1e6) };
         console.error(name, timings.horizon);
       }

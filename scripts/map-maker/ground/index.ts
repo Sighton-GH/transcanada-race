@@ -1,83 +1,120 @@
-import { watershed, ocean } from './drainage.ts';
-import { smooth } from './e.ts';
+import { ocean, shoreline, nearShore } from './coast.ts';
+import { spline } from './spline.ts';
 import { levels } from './river.ts';
-import { plain } from './now.ts';
-import { tributary } from './a.ts';
-import { erosion } from './b.ts';
-import { profile } from './c.ts';
-import { hybrid } from './d.ts';
-import type { Atlas, Ground, XY } from '../types.ts';
+import { valleys, noise } from './valleys.ts';
+import { plain } from './plain.ts';
+import type { Atlas, Feature, Ground, XY } from '../types.ts';
 import { clamp, dist, nearest, index, inside } from '../geometry.ts';
-export function ground(m: Atlas, mode: string): Ground {
-  const base = plain(m, ['a', 'd', 'e'].includes(mode) ? smooth : undefined);
-  if (mode === 'now' || mode === 'e')
-    return base;
-  const erode = erosion(base);
-  const segments = m.features.filter(f => ['roads', 'water', 'coast'].includes(f.layer)).flatMap(f => {
-    let length = 0;
-    const river = f.layer === 'water' && f.shape === 'LineString' ? levels(f, base) : undefined;
-    if (river?.misses)
-      m.notes.push({
-        level: 'note', where: f.id, what: river.misses + ' river samples outside ' + river.tolerance + ' m tolerance', why: 'Check flow direction and local ground before carving'
-      });
-    const path = river?.path ?? f.path;
-    return path.slice(1).map((b, i) => {
-      const a = path[i], at = length;
-      length += dist(a, b);
-      const start = river?.fitted[i] ?? base.height(...a), end = river?.fitted[i + 1] ?? base.height(...b);
-      return { a, b, at, f, start, end };
-    });
+/** How wide and deep a river is, and how far beside the water the land belongs to its banks. */
+export function channel(p: { widthM?: number; flowM3s?: number }) {
+  const width = p.widthM ?? Math.max(6, 3 * Math.sqrt(p.flowM3s ?? 0)), deep = Math.min(6, .6 + width * .05 + Math.cbrt(p.flowM3s ?? 0) * .12);
+  return { width, deep, bank: 2 * deep + 8 };
+}
+export interface Water { id: string; still: boolean; width: number; path: XY[]; levels: number[] }
+export interface ShapedGround extends Ground {
+  /** Rivers with their levels, downstream, and lakes with one level. */
+  waters: Water[];
+  sea(p: XY): boolean;
+}
+const ease = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
+/** A lake stands as high as the low land round it, unless the map gives its level. */
+function lakeLevel(f: Feature, g: Ground) {
+  const round = f.path.map(p => g.height(...p)).sort((a, b) => a - b);
+  return f.p.levelM ?? round[Math.floor(round.length / 10)];
+}
+/** The ground of a made road: the given heights, valleys between them, river beds, banks and flood plains, beach or cliff. */
+export function ground(m: Atlas): ShapedGround {
+  const base = plain(m, spline), sea = ocean(m), seed = m.meta.seed ?? 1, waters: Water[] = [];
+  const rivers = m.features.filter(f => f.layer === 'water' && f.shape === 'LineString').flatMap(f => {
+    const river = levels(f, base), shape = channel(f.p);
+    if (river.misses)
+      m.notes.push({ level: 'note', where: f.id, what: river.misses + ' river samples outside ' + river.tolerance + ' m tolerance', why: 'Check flow direction and local ground before carving' });
+    waters.push({ id: f.id, still: false, width: shape.width, path: river.path, levels: river.fitted });
+    return river.path.slice(1).map((b, i) => ({ a: river.path[i], b, start: river.fitted[i], end: river.fitted[i + 1], ...shape }));
   });
-  const near = index(segments, v => [v.a, v.b], 500);
-  const channel = mode === 'a' || mode === 'd' ? watershed(m, base) : () => 0;
-  const isSea = ocean(m);
-  const coverAt = (x: number, y: number) => isSea([x, y]) ? 'sea' : base.cover(x, y);
+  const streams = index(rivers, v => [v.a, v.b], 300), shore = nearShore(shoreline(m));
+  const stream = (q: XY, reach: number) => {
+    let best: { off: number; level: number; width: number; deep: number; bank: number } | undefined;
+    for (const t of streams([q], reach)) {
+      const p = nearest(q, t.a, t.b), off = Math.max(0, dist(q, p) - t.width / 2);
+      if (off < reach && (!best || off < best.off || off === best.off && t.width > best.width))
+        best = { off, width: t.width, deep: t.deep, bank: t.bank, level: t.start + (t.end - t.start) * dist(t.a, p) / (dist(t.a, t.b) || 1) };
+    }
+    return best;
+  };
+  // A river may come with its outline as well as its line: then the line has the levels.
+  const lakes = m.features.filter(f => f.layer === 'water' && f.shape === 'Polygon' && !f.path.some(p => stream(p, 60))).map(f => {
+    const level = lakeLevel(f, base), box = [0, 1].map(k => [Math.min(...f.path.map(p => p[k])), Math.max(...f.path.map(p => p[k]))]);
+    waters.push({ id: f.id, still: true, width: Math.min(box[0][1] - box[0][0], box[1][1] - box[1][0]), path: f.path, levels: [level] });
+    return { f, level };
+  });
+  const ponds = index(lakes, v => v.f.path, 400);
+  /** The lake here or nearby, and how far inside (below zero) or outside its shore this place lies. */
+  const lake = (q: XY, reach: number) => {
+    let best: { level: number; off: number } | undefined;
+    for (const { f, level } of ponds([q], reach)) {
+      let off = Infinity;
+      for (const ring of [f.path, ...f.holes ?? []])
+        for (let i = 1; i < ring.length; i++)
+          off = Math.min(off, dist(q, nearest(q, ring[i - 1], ring[i])));
+      if (inside(q, f.path) && !f.holes?.some(r => inside(q, r)))
+        off = -off;
+      if (off < reach && (!best || off < best.off))
+        best = { level, off };
+    }
+    return best;
+  };
+  const cut = valleys(m, base, p => stream(p, 24)?.level ?? lake(p, 0)?.level, sea);
   return {
-    ...base, cover: coverAt, height(x, y) {
+    ...base, waters, sea, cover: (x, y) => sea([x, y]) ? 'sea' : base.cover(x, y),
+    water(x, y) {
+      const s = stream([x, y], .01);
+      return s ? s.level : sea([x, y]) ? 0 : lake([x, y], 0)?.level;
+    },
+    height(x, y) {
       const q: XY = [x, y], h = base.height(x, y), cell = base.cellM(x, y);
+      if (sea(q)) {
+        // The sea bed falls away from the shore, and a river keeps its channel through the shallows.
+        let off = 200;
+        for (const t of shore([q], 200))
+          off = Math.min(off, dist(q, nearest(q, t.a, t.b)));
+        const s = stream(q, 30);
+        return Math.min(-.3 - off * .03, h, s ? s.level - s.deep + s.off * .5 : 0);
+      }
       if (!Number.isFinite(cell))
         return h;
-      const grid = m.grids.find(v => v.cell === cell && x >= v.west - cell / 2 && x <= v.west + cell * (v.cols - .5) && y <= v.north + cell / 2 && y >= v.north - (v.dy ?? cell) * (v.rows - .5))!;
-      if (!grid)
-        return h;
-      const u = (x - grid.west) / cell, v = (grid.north - y) / (grid.dy ?? cell);
-      const lock = Math.min(1, Math.sin(Math.PI * u) ** 2 + Math.sin(Math.PI * v) ** 2);
-      const slope = Math.hypot(base.height(x + 20, y) - base.height(x - 20, y), base.height(x, y + 20) - base.height(x, y - 20)) / 40;
-      let road = Infinity, river = Infinity, coast = Infinity, along = x, bed = h, width = 0, waterline = NaN;
-      for (const t of near([q], 500)) {
-        const p = nearest(q, t.a, t.b), r = dist(q, p);
-        if (t.f.layer === 'roads')
-          road = Math.min(road, r);
-        else if (t.f.layer === 'coast')
-          coast = Math.min(coast, r);
-        else if (t.f.shape === 'LineString' && r < river) {
-          river = r;
-          along = t.at + dist(t.a, p);
-          width = t.f.p.widthM ?? Math.max(6, 3 * Math.sqrt(t.f.p.flowM3s ?? 0));
-          const level = t.start + (t.end - t.start) * dist(t.a, p) / (dist(t.a, t.b) || 1);
-          waterline = Math.abs(level - h) <= (t.f.p.maxLevelChangeM ?? 5) ? level : NaN;
-          bed = Number.isFinite(waterline) ? level - Math.min(6, .5 + width * .06 + Math.cbrt(t.f.p.flowM3s ?? 0) * .12) : h;
+      const slope = Math.hypot(base.height(x + 20, y) - base.height(x - 20, y), base.height(x, y + 20) - base.height(x, y - 20)) / 40, cover = base.cover(x, y);
+      // What is smaller than the streams' own grid: soft swells, hardly any on fields. Nothing at a given height itself.
+      const g = m.grids.find(v => v.cell === cell), away = g ? Math.min(1, Math.sin(Math.PI * (x - g.west) / cell) ** 2 + Math.sin(Math.PI * (g.north - y) / (g.dy ?? cell)) ** 2) : 1;
+      const loose = away * clamp((cell - 20) / 60) * clamp(slope * 12, .1, 1.5) * (cover === 'farmland' ? .3 : 1);
+      let z = h + cut(x, y) + loose * (noise(x, y, 47, seed + 3) * .5 + noise(x, y, 19, seed + 4) * .2);
+      // There the shore and the flood plain have no say either.
+      const hold = Math.min(1, 5 * away);
+      let coast = Infinity;
+      for (const t of shore([q], 260))
+        coast = Math.min(coast, dist(q, nearest(q, t.a, t.b)));
+      if (coast < 250) {
+        // Low land comes down to the water as a beach, high land as a cliff.
+        const cliff = slope > .22 || cover === 'rock' || z > 40, long = clamp(z * 6, 30, 240), low = cliff ? coast * 4 : coast * .05;
+        z += (Math.min(z, Math.max(.02, low)) - z) * hold * (cliff ? 1 : ease(1 - coast / long));
+      }
+      const pond = lake(q, 60);
+      if (pond) {
+        const bed = pond.level + (pond.off < 0 ? Math.max(-5, -.4 + pond.off * .12) : .3 + pond.off * .06);
+        z = pond.off < 0 ? Math.min(z, bed) : z + (bed - z) * (1 - pond.off / 60) * (z > bed ? .8 * hold : 1);
+      }
+      const s = stream(q, 400);
+      if (s) {
+        // Level land beside the river as wide as its floods reach, a bank down to it, and the bed under the water.
+        const rise = .7 + Math.min(2.2, s.width * .03), plain = s.width * 1.5 + 14, up = s.level + rise + s.off * .012;
+        const near = ease(1 - (s.off - plain * .4) / (plain * 2.2)), steep = clamp(1 - (slope - .12) / .2);
+        z += (up - z) * near * (z > up ? hold * (.25 + .75 * steep) : hold + (1 - hold) * clamp(1 - s.off / s.bank));
+        if (s.off < s.bank) {
+          const bed = s.level - s.deep + s.off * .5;
+          z = z < bed ? z + (bed - z) * (1 - s.off / s.bank) : bed;
         }
       }
-      if (isSea(q))
-        return Math.min(0, h);
-      const style = m.styles.find(s => !s.ring || inside(q, s.ring)), cover = base.cover(x, y);
-      const scale = (cover === 'farmland' ? .12 : cover === 'rock' ? 1.4 : 1) * clamp(slope * 18, .08, 4) * clamp((style?.climate?.rain ?? 1000) / 1000, .3, 2);
-      const branch = channel(q) + tributary(along, Math.min(river, 500), m.meta.seed ?? 1) * clamp(1 - river / 500);
-      const detail = mode === 'a' ? branch : mode === 'b' ? erode(x, y) : mode === 'c' ? profile(h, slope, (x + y * .3) / 180) : hybrid(branch, () => erode(x, y), road);
-      let value = h + lock * scale * detail * clamp(coast / 80);
-      if (Number.isFinite(waterline) && river >= width && river < width * 6 && slope < .18) {
-        const bank = river - width, flood = waterline + .5 + bank * .012;
-        const shelf = flood + Math.floor(bank / Math.max(12, width * 1.4)) * .8;
-        value += lock * clamp(1 - bank / (width * 5)) * clamp(shelf - value, -2, 2);
-      }
-      if (river < width)
-        return value + clamp(1 - river / width) * Math.min(0, bed - value);
-      if (coast < 60) {
-        const cliff = slope > .25 || cover === 'rock', target = cliff ? Math.min(h, coast * 3.5) : coast * .055;
-        return value + (target - value) * lock * clamp(1 - coast / (cliff ? 12 : 60));
-      }
-      return value;
+      return z;
     }
   };
 }

@@ -9,6 +9,8 @@ export interface Note {
 export interface Ground {
   height(e: number, n: number): number;
   cover(e: number, n: number): string; // words of map-format.md
+  /** Level of the river, lake or sea at this place, if there is one. */
+  water?(e: number, n: number): number | undefined;
   /** Distance between the given heights here. */
   cellM(e: number, n: number): number;
 }

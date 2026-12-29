@@ -1,6 +1,6 @@
 import type { Atlas, XY } from '../types.ts';
 import { clamp, sample } from '../geometry.ts';
-import { ocean } from './drainage.ts';
+import { ocean } from './coast.ts';
 export function extend(m: Atlas) {
   const sea = ocean(m), memo = new Map<string, [
     number,

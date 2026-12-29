@@ -16,12 +16,12 @@ export function partition(e: Extent, i: number, n: number) {
   return { ...e, far: slice(e.far), near: slice(e.near) };
 }
 if (parentPort && workerData?.task === 'map-terrain') {
-  const { atlas, part, mode } = workerData;
+  const { atlas, part } = workerData;
   const files: Batch['files'] = [];
-  const group = terrainTiles(atlas, ground(atlas, mode), part, (path, b) => files.push([path, b]));
+  const group = terrainTiles(atlas, ground(atlas), part, (path, b) => files.push([path, b]));
   parentPort.postMessage({ files, group });
 }
-export async function horizon(m: Atlas, source: Atlas, d: Design, g: Ground, plan: Plan, emit: Save, mode: string, requested: number) {
+export async function horizon(m: Atlas, source: Atlas, d: Design, g: Ground, plan: Plan, emit: Save, requested: number) {
   if (!Number.isInteger(requested) || requested < 1 || requested > 8)
     throw Error('--workers expects 1 to 8');
   const e = extent(m, d, plan);
@@ -36,7 +36,7 @@ export async function horizon(m: Atlas, source: Atlas, d: Design, g: Ground, pla
   const workers: Worker[] = [];
   try {
     const batches = await Promise.all(Array.from({ length: n }, (_, i) => new Promise<Batch>((done, fail) => {
-      const worker = new Worker(new URL('./workers.ts', import.meta.url), { workerData: { task: 'map-terrain', atlas, part: partition(e, i, n), mode } });
+      const worker = new Worker(new URL('./workers.ts', import.meta.url), { workerData: { task: 'map-terrain', atlas, part: partition(e, i, n) } });
       workers.push(worker);
       worker.once('message', done);
       worker.once('error', fail);
