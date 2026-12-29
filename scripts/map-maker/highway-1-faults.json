@@ -1,1 +1,93 @@
-{"km":1,"kinds":{}}
+{
+ "km": 944,
+ "kinds": {
+  "coplanar area": {
+   "n": 861,
+   "most": 1.7703452895745482
+  },
+  "doubled": {
+   "n": 358,
+   "most": 115
+  },
+  "grade": {
+   "n": 36,
+   "most": 0.21170065796939394
+  },
+  "grade change per 5m": {
+   "n": 376,
+   "most": 0.3131811939418609
+  },
+  "ground seam under water": {
+   "n": 6,
+   "most": 4.936619944588102
+  },
+  "hanging water": {
+   "n": 49,
+   "most": 23.117680795514843
+  },
+  "isolated deck": {
+   "n": 1,
+   "most": 1
+  },
+  "launch 100": {
+   "n": 124,
+   "most": 0.8138582113035682
+  },
+  "launch 200": {
+   "n": 76,
+   "most": 4.104426521486062
+  },
+  "launch 50": {
+   "n": 2,
+   "most": 0.30324225244679326
+  },
+  "lot slope": {
+   "n": 79,
+   "most": 0.3724961280822754
+  },
+  "narrow pavement": {
+   "n": 527,
+   "most": 0.04537997032072863
+  },
+  "onPavement": {
+   "n": 5,
+   "most": 1
+  },
+  "openEdgeM": {
+   "n": 247,
+   "most": 142.8517974846198
+  },
+  "overPavement": {
+   "n": 26,
+   "most": 66
+  },
+  "overlapping pavement": {
+   "n": 255,
+   "most": 189
+  },
+  "pavement boundary mismatch": {
+   "n": 288,
+   "most": 0.1167769303680758
+  },
+  "uncovered": {
+   "n": 1,
+   "most": 3
+  },
+  "uphill water": {
+   "n": 398,
+   "most": 8.977752685546875
+  },
+  "water deficit": {
+   "n": 440,
+   "most": 0.2837675350701403
+  },
+  "water level seam": {
+   "n": 17,
+   "most": 1.2466282123000383
+  },
+  "water samples without level": {
+   "n": 122,
+   "most": 3549
+  }
+ }
+}

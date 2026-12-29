@@ -8,6 +8,8 @@ import { signPlan } from './signs.ts';
 /** The kind of a fault, without the direction it was found in. */
 const kind = (f: Props) => String(f.fault).replace(/ (forward|reverse|[-±]?1)$/, '');
 const size = (f: Props) => Math.abs(typeof f.size === 'number' ? f.size : parseFloat(f.size) || 0);
+/** Here the size is what is left of the width, so a small one is no better: only the number counts. */
+const thin = 'narrow pavement';
 export interface Reference {
   /** How long the road is that was looked at, and what was found on it: how often, and the size that one in twenty exceeds. */
   km: number;
@@ -32,9 +34,9 @@ export function newFaults(rows: Props[], km: number, known: Reference = highway)
     often.set(kind(f), (often.get(kind(f)) ?? 0) + 1);
   for (const f of [...rows].sort((a, b) => size(b) - size(a))) {
     const k = kind(f), usual = known.kinds[k], many = usual && often.get(k)! > Math.max(3, 1.5 * usual.n / known.km * km);
-    const worse = !usual || size(f) > usual.most * 1.001 || many;
+    const larger = usual && k !== thin && size(f) > usual.most * 1.001, worse = !usual || larger || many;
     notes.push({
-      level: worse ? 'stop' : 'note', where: f.leg + ' km ' + Number(f.km).toFixed(3) + ' ' + f.side, what: f.fault + ' ' + f.size, why: (f.cause ?? 'Inspect generated scene') + (!usual ? '. Highway 1 has none' : size(f) > usual.most * 1.001 ? '. Highway 1 has up to ' + usual.most : many ? '. Highway 1 has fewer' : '. As on Highway 1')
+      level: worse ? 'stop' : 'note', where: f.leg + ' km ' + Number(f.km).toFixed(3) + ' ' + f.side, what: f.fault + ' ' + f.size, why: (f.cause ?? 'Inspect generated scene') + (!usual ? '. Highway 1 has none' : larger ? '. Highway 1 has up to ' + usual.most : many ? '. Highway 1 has fewer' : '. As on Highway 1')
     });
   }
   return notes;

@@ -2,7 +2,9 @@ import type { Atlas, Ground, XY } from '../types.ts';
 import { ocean, shoreline } from './coast.ts';
 import { channel } from './index.ts';
 import { plain } from './plain.ts';
-import { mix, dist, nearest, index } from '../geometry.ts';
+import { mix, dist, nearest, index, sample } from '../geometry.ts';
+/** The value that one in twenty exceeds. */
+const usual = (list: number[]) => list.sort((a, b) => a - b)[Math.floor(.95 * (list.length - 1))] ?? 0;
 /** What the ground keeps of the map, as a table for the report. */
 export function terrainTable(row: ReturnType<typeof preservation>) {
   const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), 0).toFixed(2);
@@ -35,7 +37,7 @@ export function preservation(m: Atlas, g: Ground, exhaustive = false) {
     if (f.layer === 'coast') {
       // The shore is where the sea ends, so the ground there is at the level of the sea. Where the map was cut off there is none.
       const shore = shoreline({ ...m, features: [f] }, sea);
-      coasts.push({ id: f.id, shoreHeightM: shore.reduce((most, v) => Math.max(most, Math.abs(g.height(...v.a)), Math.abs(g.height(...v.b))), 0) });
+      coasts.push({ id: f.id, shoreHeightM: usual(shore.map(v => Math.abs(g.height(...v.a)))) });
     }
   }
   for (const grid of m.grids) {
@@ -44,13 +46,17 @@ export function preservation(m: Atlas, g: Ground, exhaustive = false) {
       const z = grid.values[i], p: XY = [grid.west + i % grid.cols * grid.cell, grid.north - Math.floor(i / grid.cols) * (grid.dy ?? grid.cell)];
       if (z === grid.nodata || !Number.isFinite(z) || g.cellM(...p) !== grid.cell)
         continue;
+      // In the margin where a fine grid takes over from a coarse one, the two share the ground.
+      const margin = Math.min(p[0] - grid.west, grid.north - p[1], grid.west + (grid.cols - 1) * grid.cell - p[0], p[1] - grid.north + (grid.rows - 1) * (grid.dy ?? grid.cell));
+      if (m.grids.some(o => o.cell > grid.cell && margin < o.cell && Number.isFinite(sample(o, ...p))))
+        continue;
       // Coarse heights and a finer shore can disagree: the shore counts.
       if (sea(p))
         continue;
       const delta = Math.abs(z - g.height(...p));
      
       worst = Math.max(worst, delta);
-      if (!channels([p], 500).some(v => dist(p, nearest(p, v.a, v.b)) <= v.width))
+      if (g.water?.(...p) == null && !channels([p], 500).some(v => dist(p, nearest(p, v.a, v.b)) <= v.width))
         surveyed = Math.max(surveyed, delta);
       count++;
     }

@@ -1,6 +1,6 @@
 import { ocean, shoreline, nearShore } from './coast.ts';
 import { spline } from './spline.ts';
-import { levels } from './river.ts';
+import { confluences, levels } from './river.ts';
 import { valleys, noise } from './valleys.ts';
 import { plain } from './plain.ts';
 import type { Atlas, Feature, Ground, XY } from '../types.ts';
@@ -17,20 +17,29 @@ export interface ShapedGround extends Ground {
   sea(p: XY): boolean;
 }
 const ease = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t));
-/** A lake stands as high as the low land round it, unless the map gives its level. */
+/** A lake stands as high as the low land round it or as the heights within it, whichever is lower, unless the map gives its level. */
 function lakeLevel(f: Feature, g: Ground) {
-  const round = f.path.map(p => g.height(...p)).sort((a, b) => a - b);
-  return f.p.levelM ?? round[Math.floor(round.length / 10)];
+  if (f.p.levelM != null)
+    return f.p.levelM as number;
+  const at = (list: number[], share: number) => list.sort((a, b) => a - b)[Math.floor(list.length * share)] ?? Infinity;
+  const [x, y] = [0, 1].map(k => f.path.reduce(([low, high], p) => [Math.min(low, p[k]), Math.max(high, p[k])], [Infinity, -Infinity])), within: number[] = [];
+  for (let i = 0; i < 400; i++) {
+    const p: XY = [x[0] + (x[1] - x[0]) * (i % 20 + .5) / 20, y[0] + (y[1] - y[0]) * (Math.floor(i / 20) + .5) / 20];
+    if (inside(p, f.path) && !f.holes?.some(r => inside(p, r)) && Number.isFinite(g.cellM(...p)))
+      within.push(g.height(...p));
+  }
+  return Math.min(at(f.path.filter(p => Number.isFinite(g.cellM(...p))).map(p => g.height(...p)), .1), at(within, .5));
 }
 /** The ground of a made road: the given heights, valleys between them, river beds, banks and flood plains, beach or cliff. */
 export function ground(m: Atlas): ShapedGround {
   const base = plain(m, spline), sea = ocean(m), seed = m.meta.seed ?? 1, waters: Water[] = [];
-  const rivers = m.features.filter(f => f.layer === 'water' && f.shape === 'LineString').flatMap(f => {
-    const river = levels(f, base), shape = channel(f.p);
-    if (river.misses)
-      m.notes.push({ level: 'note', where: f.id, what: river.misses + ' river samples outside ' + river.tolerance + ' m tolerance', why: 'Check flow direction and local ground before carving' });
-    waters.push({ id: f.id, still: false, width: shape.width, path: river.path, levels: river.fitted });
-    return river.path.slice(1).map((b, i) => ({ a: river.path[i], b, start: river.fitted[i], end: river.fitted[i + 1], ...shape }));
+  const courses = m.features.filter(f => f.layer === 'water' && f.shape === 'LineString').map(f => ({ id: f.id, ...levels(f, base), ...channel(f.p) }));
+  confluences(courses);
+  const rivers = courses.flatMap(({ id, path, fitted, misses, tolerance, ...shape }) => {
+    if (misses)
+      m.notes.push({ level: 'note', where: id, what: misses + ' river samples outside ' + tolerance + ' m tolerance', why: 'Check flow direction and local ground before carving' });
+    waters.push({ id, still: false, width: shape.width, path, levels: fitted });
+    return path.slice(1).map((b, i) => ({ a: path[i], b, start: fitted[i], end: fitted[i + 1], ...shape }));
   });
   const streams = index(rivers, v => [v.a, v.b], 300), shore = nearShore(shoreline(m));
   const stream = (q: XY, reach: number) => {
@@ -101,7 +110,7 @@ export function ground(m: Atlas): ShapedGround {
       const pond = lake(q, 60);
       if (pond) {
         const bed = pond.level + (pond.off < 0 ? Math.max(-5, -.4 + pond.off * .12) : .3 + pond.off * .06);
-        z = pond.off < 0 ? Math.min(z, bed) : z + (bed - z) * (1 - pond.off / 60) * (z > bed ? .8 * hold : 1);
+        z = pond.off < 0 ? Math.min(z, bed) : z + (bed - z) * (z > bed ? (1 - pond.off / 60) * .8 * hold : clamp(1 - pond.off / 15));
       }
       const s = stream(q, 400);
       if (s) {
