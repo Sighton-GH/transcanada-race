@@ -34,3 +34,9 @@ it('routes tributaries independently of query order', () => {
   b([120, 90]);
   expect(a([130, 100])).toBe(b([130, 100]));
 });
+import { compareTerrain, terrainTable } from '../scripts/map-maker/ground/comparison.ts';
+it('reports survey counts for each requested reconstruction', () => {
+  const m = madeUp('plain'), rows = compareTerrain(m, ['now', 'e'], true);
+  expect(rows.map(r => r.checked)).toEqual([m.grids[0].values.length, m.grids[0].values.length]);
+  expect(terrainTable(rows)).toContain('Change in fall');
+});

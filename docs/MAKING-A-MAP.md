@@ -22,3 +22,9 @@ Full builds run the game autopilot and vehicle physics at speed limits of 60, 10
 ## Reading the result
 
 The report gives compressed tile bytes and MB per km for the selected package stage. A zero total when that stage was omitted means no tile was counted. The JSON file records the selected trial keys. Compare `--try section:a` against `--try section:b` to trade denser ground rows for smaller tiles. Inspect the first reported clearance, curve or grade failure in the map editor. The reported kilometre is along the fitted road. Inspect the original and generated footprints together before accepting moved houses. Keep the route cache, the generated copy and any downstream audit files out of public commits.
+
+## Choosing the terrain
+
+Add `--only ground --compare-ground` to produce ground.md and ground.json for every terrain trial. Land excludes channel beds. Coast compares the vertical change at supplied shoreline vertices. Change in fall compares the two endpoints of each river. Uphill step shows the worst rise between consecutive bed samples. The default samples up to 100,000 heights per grid. Add `--all-heights` to inspect every available grid point in this comparison. A large grid can take much longer.
+
+A bare `npm run map:check` keeps the original minimap check. Always give the new checker `--map FOLDER` or `--fixture NAME`. The default coverage trial checks grid crossings across the pavement and both shoulders.

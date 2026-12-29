@@ -1,7 +1,7 @@
 import type { Atlas, Ground, XY } from '../types.ts';
 import { plain } from './now.ts';
 import { mix, dist, nearest, index } from '../geometry.ts';
-export function preservation(m: Atlas, g: Ground) {
+export function preservation(m: Atlas, g: Ground, exhaustive = false) {
   const source = plain(m);
   const channels = index(m.features.filter(f => f.layer === 'water' && f.shape === 'LineString').flatMap(f => f.path.slice(1).map((b, i) => ({ a: f.path[i], b, width: f.p.widthM ?? Math.max(6, 3 * Math.sqrt(f.p.flowM3s ?? 0)) }))), v => [v.a, v.b], 500);
   let surveyed = 0;
@@ -30,7 +30,7 @@ export function preservation(m: Atlas, g: Ground) {
     }
   }
   for (const grid of m.grids) {
-    const step = Math.max(1, Math.ceil(grid.values.length / 100000));
+    const step = exhaustive ? 1 : Math.max(1, Math.ceil(grid.values.length / 100000));
     for (let i = 0; i < grid.values.length; i += step) {
       const z = grid.values[i], p: XY = [grid.west + i % grid.cols * grid.cell, grid.north - Math.floor(i / grid.cols) * (grid.dy ?? grid.cell)];
       if (z === grid.nodata || !Number.isFinite(z) || g.cellM(...p) !== grid.cell)

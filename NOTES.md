@@ -57,3 +57,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 46 Jobs 9 and 13. Blender recipes, styles, build, land-map, verification and warm. Review hanging vines, palm silhouettes and palette selection. Tree costs are estimates until export.
 - 47 Job 1. package.json and make-map.mjs. Removed duplicate npm entries. Check --map, --fixture and the original no-argument minimap path.
 - 48 Jobs 9 and 13. planting, build, ui/interface and warm tests. Check vegetation profiles, water exclusions and standalone route text. Mapped tree species use existing cards until art export.
+- 49 Job 4. ground/comparison and retention, build, guide, ground tests. --compare-ground gives a table of actual per-trial changes when built. --all-heights removes the sampling limit in that table.
