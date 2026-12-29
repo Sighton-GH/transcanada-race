@@ -25,6 +25,7 @@ export interface RouteLook {
   bands: {
     end: number;
     id: string;
+    models?:Record<string,Model>;
     base?:string; crops?:Record<string,number>; animals?:Record<string,number>; walls?:[number,number,number][]; trees?:Record<string,number>; soil?:string; rock?:string;
     rain: number;
     temperatureC: Record<string, number>;
@@ -36,3 +37,5 @@ export interface RouteLook {
   }[];
 }
 export interface Panel {kind:string;s:number;t:number;k:number;n:number;width:number;left:number;right:number;rock:boolean}
+
+export type Model = [[number,number,number],number,number,number,number,number,number][]

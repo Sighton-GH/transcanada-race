@@ -48,3 +48,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 37 Job 10. towns/index, build and write-land. Refit plots after ramps, include generated streets in crossing design, weight crops and orient plans. Inspect town edges near railways and wetland.
 - 38 Job 11. ground/edge, horizon, src/ui/minimap and minimap-data. Check extrapolated terrain, climate snow and holes in mapped shorelines. Offshore terrain is synthetic.
 - 39 Job 12. signs through styles, passing-zones, render/road-markings, world and road-sign-art. Fixed wildlife weights for mixed herds. Check tile edges, marker offsets, visibility and custom colour values.
+- 40 Job 13. styles, warm, world/styles/models, route, warm, land-things, tests. Bake selected colours and geometry, use tree fallbacks. Check physical walls, flatness limits and triangle caps before publishing.

@@ -38,12 +38,17 @@ export function field(kind: 'rice' | 'vegetables' | 'grass' | 'banana' | 'rubber
   const boxes: Box[] = [], spacing = kind === 'rice' ? 12 : kind === 'grass' ? 1 : kind === 'vegetables' ? 1.5 : 6;
   if (kind === 'rice')
     boxes.push(['water', 0, 0, 0, width, .05, depth]);
+  if(kind==='rice')for(const z of [-depth/2,depth/2])boxes.push(['red-earth',0,.15,z,width,.3,.55])
   for (let x = -width / 2; x <= width / 2 && boxes.length < 512; x += spacing) {
     if (kind === 'rice' || kind === 'vegetables')
       boxes.push(['red-earth', x, .15, 0, .55, .3, depth]);
     else
       for (let z = -depth / 2; z < depth / 2 && boxes.length < 512; z += spacing)
-        boxes.push([kind, x, .5, z, .25, 1, .25]);
+        if(kind==='grass')boxes.push([kind,x,.5,z,.25,1,.25])
+        else {
+          const height=kind==='banana'?2:kind==='rubber'?5:3
+          boxes.push(['post',x,height/2,z,.22,height,.22],[kind,x,height,z,3.2,kind==='banana'?.6:2,3.2])
+        }
   }
   return { boxes, triangles: boxes.length * 12 };
 }

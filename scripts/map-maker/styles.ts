@@ -1,3 +1,4 @@
+import { library, foliage } from './warm.ts';
 import { signPlan } from './signs.ts';
 import { CROPS } from '../../src/world/land-classes.ts';
 import { panels } from './design/panels.ts';
@@ -36,7 +37,10 @@ export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
     if (last)
       generator.regionEndsKm.push(q.s / 1000);
     generator.regions.push(id);
+    const crops = Object.fromEntries(Object.entries(s?.crops ?? {}).filter(([k, v]) => CROPS.some(c => c === k) && Number(v) > 0)) as Record<string, number>;
+    const walls = s?.buildings?.[0]?.walls?.filter((v: string) => /^#[0-9a-f]{6}$/i.test(v)).map((v: string) => [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)));
     look.bands.push({
+      models: library(s), base: REGIONS.includes(s?.base) ? s!.base : REGIONS[(c?.rain ?? 750) < 400 ? 6 : 2], crops: Object.keys(crops).length ? crops : undefined, walls, animals: s?.animals ?? {}, trees: foliage(s), soil: s?.soil, rock: s?.rock,
       id, end: q.s, rain: c?.rain ?? 750, temperatureC: c?.temperatureC ?? {}, snowLineM: c?.snowLineM ?? {}, wind: c?.wind ?? [1, 5]
     });
   }

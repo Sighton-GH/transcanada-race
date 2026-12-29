@@ -1,3 +1,5 @@
+import {drawModel,drawFields} from './styles/models'
+import {local as localStyle} from './styles/select'
 import {districts} from '../world/styles/highway-1.ts'
 import {linkPavementAt} from './road-links';
 import { parkCars } from './parked-cars';
@@ -327,6 +329,9 @@ export function buildThings(input: ThingsInput): LandThings {
       const seed = hash(u, v, 71), l = long * LAND_STEP_M, w = Math.max(2.5, wide * LAND_STEP_M), angle = turn / 100, X = x - anchor.x, Z = z - anchor.z, given = tall / 10, colour = hash(u, v, 73), roof = hash(u, v, 79), at = use.at(x, z), firm = input.beyondVerge(x, z) < CAR_REACH_M; out.begin(X, Z, false, firm);
       const { falls, rises } = slope(x, z, l, w, angle), base = (sink: number) => Math.max(sink, falls + .6), box = (high: number) => { if (firm) out.solid(X, y, Z, l / 2, w / 2, Math.max(high, rises + 1.6), base(1.5), angle); return high; };
       const style = homeStyle(cell.data.region, colour, roof);
+      const models=localStyle(cell.data.region)?.models;
+      const model=models&&(models[kind===5?"block":kind===6?"shop":"house"]??models.stilt??models.house);
+      if(model&&kind!==4&&l<35&&w<25){out.wall("wood");box(drawModel(out,model,X,y,Z,angle,l/14,w/14,seed));continue;}
       const farm = kind === 2 || (kind === 0 && (at === LAND.farmyard || at === LAND.field || at === LAND.pasture) && l > 11), works = kind === 6 || (kind === 0 && (at === LAND.industrial || at === LAND.commercial || at === LAND.railyard)) || l * w > 900;
       // Assign the physical skin with the model. Palette changes and
       // subsequent lighting never change the resistance of a wall.
@@ -360,6 +365,7 @@ export function buildThings(input: ThingsInput): LandThings {
   // What only makes the land richer is left out on Minimum.
   const rich=groundTier()>0;
   if(rich)forestWork(input,out);
+  drawFields(input,out,ground);
   fillStreets(input, out, ground, slope, pick);
   // Where the map gives the highway's lamps, the game adds none of its own between them.
   for (const { x, z, toRoadX, toRoadZ } of input.highwayLamps) { let given = false; for (let k = 0; k < mappedLamps.length && !given; k += 2) given = Math.hypot(mappedLamps[k]! - x, mappedLamps[k + 1]! - z) < 75; if (given) continue; const y = ground(x, z); if (y !== undefined && !input.built(x, z)) beside(x, y, z, 12, (px, py, pz) => { lamp(px, py, pz, 12, toRoadX, toRoadZ, 2.6, true); }); }
