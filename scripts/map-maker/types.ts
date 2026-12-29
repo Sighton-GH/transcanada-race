@@ -63,6 +63,7 @@ export interface Feature {
   layer: string;
   shape: string;
   path: XY[];
+  holes?: XY[][];
   p: Props;
 }
 export interface Grid {

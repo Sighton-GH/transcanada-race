@@ -34,18 +34,37 @@ export function flat(table: Props, read: (path: string) => Buffer) {
         continue;
       }
       const p = { ...f.properties, ...r.set };
+      const where = r.file + ' ' + (p.id ?? f.id ?? out.length);
+      for (const source of Object.values(r.fields ?? {}))
+        if (!Object.hasOwn(f.properties ?? {}, String(source)))
+          unknown.push(where + ' missing ' + source);
       for (const [key, field] of Object.entries(r.fields ?? {}))
-        p[key] = f.properties[String(field)];
-      for (const key in r.words)
+        p[key] = f.properties?.[String(field)];
+      for (const key in r.words) {
+        if (!Object.hasOwn(r.words[key], p[key]) && key !== 'cover')
+          unknown.push(where + ' ' + key + ' ' + p[key]);
         p[key] = r.words[key][p[key]] ?? p[key];
+      }
       if (r.layer === 'cover' && !covers.includes(p.cover))
-        unknown.push('cover ' + p.cover);
+        unknown.push(where + ' cover ' + p.cover);
       out.push({ ...f, properties: p });
     }
   }
   const grids = table.grids.map((r: Props) => {
     const h = json(r.header), cell = h[r.cell ?? 'cell'], half = r.corner ? cell / 2 : 0;
-    return { ...npy(read(r.file)), cell, west: h[r.west ?? 'west'] + half, north: h[r.north ?? 'north'] - half, legend: r.legend };
+    const grid = npy(read(r.file));
+    if (h.rows != null && h.rows !== grid.rows || h.cols != null && h.cols !== grid.cols)
+      throw Error(r.file + ' shape disagrees with header');
+    if (r.order === 'south-first') {
+      const source = grid.values.slice();
+      for (let i = 0; i < grid.rows; i++)
+        grid.values.set(source.subarray(i * grid.cols, (i + 1) * grid.cols), (grid.rows - i - 1) * grid.cols);
+    }
+    if (r.legend && grid.values.some(v => v < 0 || v > 255 || !Number.isInteger(v)))
+      throw Error(r.file + ' has cover codes outside 0–255');
+    return {
+      ...grid, nodata: r.nodata, cell, west: h[r.west ?? 'west'] + half, north: h[r.north ?? 'north'] - half, legend: r.legend
+    };
   });
   return { layers, grids, unknown, road: table.road, licences: table.licences ?? ['Owner supplied'] };
 }

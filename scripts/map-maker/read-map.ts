@@ -21,9 +21,10 @@ export function features(layer: string, data: Props, m: Atlas) {
       const path: XY[] = g.type === 'Point' ? [g.coordinates] : g.type === 'Polygon' ? g.coordinates[0] : g.coordinates;
       if (!path?.length || path.some(a => !Number.isFinite(a[0]) || !Number.isFinite(a[1])))
         throw Error(id + ' needs numeric coordinates');
-      if (g.type === 'Polygon' && g.coordinates.length > 1)
-        m.notes.push({ level: 'left-out', where: id, what: 'Interior rings', why: 'Split the polygon at its holes' });
-      m.features.push({ layer, id: serial ? id + '-' + serial : id, p, shape: g.type, path });
+      const holes: XY[][] = g.type === 'Polygon' ? g.coordinates.slice(1) : [];
+      if (holes.some(r => r.some(a => !Number.isFinite(a[0]) || !Number.isFinite(a[1]))))
+        throw Error(id + ' has an invalid inner ring');
+      m.features.push({ layer, id: serial ? id + '-' + serial : id, p, shape: g.type, path, holes });
       serial++;
     }
     add(f.geometry);

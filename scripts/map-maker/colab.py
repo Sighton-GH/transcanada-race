@@ -6,7 +6,7 @@ xs, ys = zip(*line)
 dy = width / 220
 dx = dy / math.cos(math.radians(max(map(abs, ys))))
 w, s, e, n = min(xs)-dx, min(ys)-dy, max(xs)+dx, max(ys)+dy
-query = f'[out:json][timeout:180];(way({s},{w},{n},{e});node[place]({s},{w},{n},{e}););out body;>;out skel qt;'
+query = f'[out:json][timeout:180];(way({s},{w},{n},{e});node[place]({s},{w},{n},{e});relation[type~"multipolygon|restriction"]({s},{w},{n},{e}););(._;>>;);out body qt;'
 with zipfile.ZipFile("map.zip", "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("osm.json", urllib.request.urlopen("https://overpass-api.de/api/interpreter", urllib.parse.urlencode({"data":query}).encode()).read())
     for y in range(math.floor(s), math.ceil(n)):

@@ -1,3 +1,4 @@
+import { relations } from './osm-relations.ts';
 import type { Props, XY } from './types.ts';
 import { routePath, type Link } from './osm-path.ts';
 function attrs(s: string) {
@@ -15,7 +16,9 @@ export function elements(s: string): Props[] {
       const a = attrs(t[1]);
       tags[a.k] = a.v;
     }
-    return { type: m[1], ...attrs(m[2]), tags, nodes: Array.from(body.matchAll(/<nd\b([^>]*)>/g), n => attrs(n[1]).ref) };
+    return {
+      type: m[1], ...attrs(m[2]), tags, members: Array.from(body.matchAll(/<member\b([^>]*)>/g), v => attrs(v[1])), nodes: Array.from(body.matchAll(/<nd\b([^>]*)>/g), n => attrs(n[1]).ref)
+    };
   });
 }
 export function osm(s: string, ref: string, from: XY, to: XY, project: (p: XY) => XY, mode = "a") {
@@ -28,10 +31,10 @@ export function osm(s: string, ref: string, from: XY, to: XY, project: (p: XY) =
   for (const e of list)
     if (e.type === 'node')
       nodes.set(String(e.id), project([+e.lon, +e.lat]));
+  const { named, consumed, turns } = relations(list, nodes, layers, unknown, ref);
   for (const e of list) {
     const t = e.tags ?? {};
     if (e.type === 'relation') {
-      unknown.push('relation ' + e.id);
       continue;
     }
     if (e.type === 'node' && !t.place)
@@ -42,7 +45,7 @@ export function osm(s: string, ref: string, from: XY, to: XY, project: (p: XY) =
       unknown.push('incomplete ' + e.id);
       continue;
     }
-    if (t.highway && t.ref?.split(/;\s*/).includes(ref)) {
+    if (t.highway && (named.has(String(e.id)) || t.ref?.split(/;\s*/).includes(ref))) {
       const way = String(e.id);
       source.push({ ids, tags: t, way });
       for (const id of ids)
@@ -58,7 +61,9 @@ export function osm(s: string, ref: string, from: XY, to: XY, project: (p: XY) =
       }
       continue;
     }
-    const layer = t.highway ? 'streets' : t.building ? 'buildings' : t.railway ? 'railways' : t.waterway || t.natural === 'water' ? 'water' : t.place ? 'places' : t.landuse ? 'land-use' : null;
+    if (consumed.has(String(e.id)) && !t.highway && !t.railway && !t.waterway)
+      continue;
+    const layer = t.highway ? 'streets' : t.building ? 'buildings' : t.railway ? 'railways' : t.waterway || t.natural === 'water' ? 'water' : t.place ? 'places' : t.landuse ? 'land-use' : t.natural === 'coastline' ? 'coast' : t.natural ? 'cover' : null;
     if (!layer) {
       unknown.push('unmapped ' + e.id);
       continue;
@@ -66,11 +71,11 @@ export function osm(s: string, ref: string, from: XY, to: XY, project: (p: XY) =
     const type = path.length === 1 ? 'Point' : ids[0] === ids.at(-1) && !t.highway ? 'Polygon' : 'LineString';
     (layers[layer] ??= []).push({
       type: 'Feature', properties: {
-        ...t, id: e.type + e.id, kind: t.highway ?? t.waterway ?? t.place, use: t.landuse ?? t.building, widthM: parseFloat(t.width) || undefined, population: Number(t.population) || undefined
+        ...t, id: e.type + e.id, kind: t.highway ?? t.waterway ?? t.place ?? t.water ?? (layer === 'coast' ? 'land' : 'lake'), cover: t.natural === 'wood' ? 'broadleaf-forest' : t.natural, use: t.landuse ?? t.building, widthM: parseFloat(t.width) || undefined, population: Number(t.population) || undefined
       }, geometry: { type, coordinates: type === 'Polygon' ? [path] : type === 'Point' ? path[0] : path }
     });
   }
-  const result = routePath(nodes, graph, project(from), project(to), mode);
+  const result = routePath(nodes, graph, project(from), project(to), mode, turns);
   const used = new Set(result.links.map((link, i) => JSON.stringify([link.way, ...result.ids.slice(i, i + 2).sort()])));
   for (const { ids, tags, way } of source) {
     let run: string[] = [];
@@ -100,7 +105,9 @@ export function osm(s: string, ref: string, from: XY, to: XY, project: (p: XY) =
   const properties = {
     id: 'main', ref, name: t.name, class: t.highway === 'motorway' ? 'motorway' : 'national', speedKmh: speed > 0 ? Math.round(speed * (String(t.maxspeed).includes('mph') ? 1.609344 : 1)) : undefined
   };
-  layers.roads.push({ type: 'Feature', properties, geometry: { type: 'LineString', coordinates: result.ids.map(id => nodes.get(id)) } });
+  layers.roads.push({
+    type: 'Feature', properties, geometry: { type: 'LineString', coordinates: result.ids.map(id => nodes.get(id)) }
+  });
   unknown.push('Road attributes taken from the first selected way. Routing trial ' + mode);
   return { layers, unknown, road: 'main', licences: ['© OpenStreetMap contributors, ODbL 1.0'] };
 }

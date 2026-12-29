@@ -17,27 +17,34 @@ export function ribbon(path: XY[], width: number) {
 export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: Plan, save: Save, mode = 'now') {
   const cfg = spec.generator, groups: Record<string, unknown[]> = { land: [], water: [], streets: [], buildings: [], points: [], rail: [], power: [], wires: [], barriers: [] };
   let serial = 0;
-  function add(group: string, tags: Props, path: XY[]) {
-    let a = 0, b = 0;
-    const steps = path.flatMap(q => { const p = geo(q), u = Math.round(p.lat * 1e6), v = Math.round(p.lon * 1e6), pair = [u - a, v - b]; a = u; b = v; return pair; });
-    groups[group].push(['w' + (++serial), tags, [steps]]);
+  function add(group: string, tags: Props, path: XY[], holes: XY[][] = []) {
+    const outlines = [path, ...holes].map(ring => {
+      let a = 0, b = 0;
+      const steps = ring.flatMap(q => { const p = geo(q), u = Math.round(p.lat * 1e6), v = Math.round(p.lon * 1e6), pair = [u - a, v - b]; a = u; b = v; return pair; });
+      return steps;
+    });
+    groups[group].push(['w' + (++serial), tags, outlines]);
   }
   const ids = new Map<string, number>();
   function way(id: number, tags: Props, path: XY[], heights?: number[]) {
     return {
-      id, tags, nodes: path.map(q => { const k = String(q); if (!ids.has(k))
-        ids.set(k, ids.size + 1); return ids.get(k); }),
+      id, tags, nodes: path.map(q => {
+        const k = String(q);
+        if (!ids.has(k))
+          ids.set(k, ids.size + 1);
+        return ids.get(k);
+      }),
       points: path.map((q, i) => { const p = geo(q, heights?.[i] ?? g.height(...q)); return [p.lat, p.lon, p.height]; })
     };
   }
   const ways = [way(1, { highway: 'primary', ref: d.roadId }, d.stations.map(xy), d.stations.map(q => q.z))];
-  for (const { id, layer, p, path, shape } of m.features) {
+  for (const { id, layer, p, path, shape, holes } of m.features) {
     const name = p.name;
     if (layer === 'water') {
       const width = p.widthM ?? Math.max(6, Math.sqrt(p.flowM3s ?? 0) * 3);
       if (shape === 'LineString')
         add('water', { waterway: p.kind ?? 'river', width: String(width), name }, path);
-      add('land', { natural: 'water', water: p.kind ?? 'river', name }, shape === 'LineString' ? ribbon(path, width) : path);
+      add('land', { natural: 'water', water: p.kind ?? 'river', name }, shape === 'LineString' ? ribbon(path, width) : path, holes);
     }
     else if (layer === 'roads' || layer === 'streets') {
       if (id === d.roadId)
@@ -49,15 +56,15 @@ export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: 
       ways.push(way(ways.length + 1, tags, path, p.heights));
     }
     else if (layer === 'buildings')
-      add('buildings', { building: p.use ?? 'house', 'building:levels': String(p.levels ?? 2), name }, path);
+      add('buildings', { building: p.use ?? 'house', 'building:levels': String(p.levels ?? 2), name }, path, holes);
     else if (layer === 'railways')
       add('rail', { railway: p.mode ?? 'rail' }, path);
     else if (layer === 'places')
       add('points', { place: p.kind ?? 'town', name }, [path[0]]);
     else if (layer === 'land-use' || layer === 'cover')
-      add('land', { landuse: p.use ?? (p.cover?.includes('forest') ? 'forest' : p.cover), crop: p.crop }, path);
+      add('land', { landuse: p.use ?? (p.cover?.includes('forest') ? 'forest' : p.cover), crop: p.crop }, path, holes);
     else if (layer === 'coast')
-      add('land', { natural: p.kind === 'sea' ? 'water' : 'coastline' }, path);
+      add('land', { natural: p.kind === 'sea' ? 'water' : 'coastline' }, path, holes);
   }
   for (const item of furniture(m, d, g, mode))
     add(item.group, item.tags, item.path);

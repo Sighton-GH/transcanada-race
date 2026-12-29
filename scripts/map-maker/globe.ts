@@ -15,8 +15,10 @@ export function project(m: Atlas) {
       throw Error('Globe vectors require longitude and latitude in degrees');
     return forward(x, y, origin);
   };
-  for (const v of m.features)
+  for (const v of m.features) {
     v.path = v.path.map(toXY);
+    v.holes = v.holes?.map(r => r.map(toXY));
+  }
   for (const s of m.styles)
     if (s.ring)
       s.ring = s.ring.map(toXY);
