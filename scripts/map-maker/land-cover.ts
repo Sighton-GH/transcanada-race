@@ -62,11 +62,10 @@ export function rings(squares: [number, number][], step: number): XY[][] {
 }
 /**
  * The cover grids of a map as areas of land beside the road. A coarse grid gives squares of hundreds of metres; their
- * borders wind here as woods and fields do. Where the map draws areas itself, the grid is silent.
+ * borders wind here as woods and fields do. Where the map draws areas itself, the grid is silent. Land that neither
+ * speaks of is grass, or the game would grow the forests of its own mountains there.
  */
 export function coverAreas(m: Atlas, g: Ground, d: Design): CoverArea[] {
-  if (!m.cover.length)
-    return [];
   const drawn = index(m.features.filter(f => f.shape === 'Polygon' && ['cover', 'land-use', 'water'].includes(f.layer)), f => f.path, 800), seed = m.meta.seed ?? 1;
   const kind = new Map<string, string>(), r = Math.ceil(REACH / STEP);
   const seen = new Set<string>();
@@ -81,9 +80,9 @@ export function coverAreas(m: Atlas, g: Ground, d: Design): CoverArea[] {
           continue;
         seen.add(k);
         const x = (i + .5) * STEP, y = (j + .5) * STEP, own = m.cover.find(c => c.legend?.[sample(c, x, y, true)]);
-        if (!own || drawn([[x, y]]).some(f => inside([x, y], f.path) && !f.holes?.some(h => inside([x, y], h))))
+        if (drawn([[x, y]]).some(f => inside([x, y], f.path) && !f.holes?.some(h => inside([x, y], h))))
           continue;
-        const bend = Math.min(own.cell * .45, 180), cover = g.cover(x + bend * (noise(x, y, own.cell * .6 + 60, seed + 11) + .4 * noise(x, y, 90, seed + 12)), y + bend * (noise(x, y, own.cell * .6 + 60, seed + 13) + .4 * noise(x, y, 90, seed + 14)));
+        const cell = own?.cell ?? 0, bend = Math.min(cell * .45, 180), cover = !own ? 'grassland' : g.cover(x + bend * (noise(x, y, cell * .6 + 60, seed + 11) + .4 * noise(x, y, 90, seed + 12)), y + bend * (noise(x, y, cell * .6 + 60, seed + 13) + .4 * noise(x, y, 90, seed + 14)));
         if (tags[cover] && !g.water?.(x, y) && g.water?.(x, y) !== 0)
           kind.set(k, cover);
       }
