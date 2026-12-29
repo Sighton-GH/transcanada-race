@@ -234,6 +234,8 @@ export function highwaySide(route: WorldRoute, s: number, side: 1 | -1): Highway
 }
 type HighwaySide = Readonly<{ line: number; paved: number; verge: number; height: number }>;
 const sides = new WeakMap<WorldRoute, Map<number, HighwaySide>>();
+/** How much a made road rises to its right for each metre, in a bend. Highway 1 is not banked. */
+const fallAt = (route: WorldRoute, s: number) => bankAt(s + (route.data.nationalChainageOffsetMetres ?? 0), 2);
 function sideAt(route: WorldRoute, s: number, side: 1 | -1): HighwaySide {
   const f = frameAt(route, s);
   const share = route.dividedShare(s);
@@ -241,8 +243,9 @@ function sideAt(route: WorldRoute, s: number, side: 1 | -1): HighwaySide {
   if (side < 0 && route.hasOppositeCarriageway(s)) return carriagewayEdge(route, s, 'against', f);
   // Where a two-way road opens into a divided one it is drawn with the section between the two.
   const c = route.undividedAt(s) ? undividedSection(f.width) : share < 1 ? openingSection(f.width, share) : crossSection(f.width);
-  return side > 0 ? { line: c.rightEdgeM, paved: c.pavedRightM, verge: c.vergeRightM, height: f.y + ROAD_SURFACE_RISE_M }
-    : { line: c.leftEdgeM, paved: c.pavedLeftM, verge: c.vergeLeftM, height: f.y + ROAD_SURFACE_RISE_M };
+  const fall = fallAt(route, s);
+  return side > 0 ? { line: c.rightEdgeM, paved: c.pavedRightM, verge: c.vergeRightM, height: f.y + ROAD_SURFACE_RISE_M + fall * c.pavedRightM }
+    : { line: c.leftEdgeM, paved: c.pavedLeftM, verge: c.vergeLeftM, height: f.y + ROAD_SURFACE_RISE_M + fall * c.pavedLeftM };
 }
 /** Corners of a junction on the level: radius of a road's and of a lane's. A built road narrows to the painted one that takes it on over GOES_ON_M. */
 const CORNER_M = 9, LANE_CORNER_M = 5.5, GOES_ON_M = 22;
@@ -669,7 +672,11 @@ function onHighway(route: WorldRoute, row: LinkRow, inside = .05, edge: 'paved' 
   for (let k = 0; k <= n; k++) {
     const o = row.left + (row.right - row.left) * k / n, lateral = (row.x + row.nx * o - f.x) * f.nx + (row.z + row.nz * o - f.z) * f.nz;
     if (row.median && lateral < innerEdge(route, row.s, 1)[edge] + inside && lateral > innerEdge(route, row.s, -1)[edge] - inside) continue;
-    if (lateral < a[edge] - inside && lateral > b[edge] + inside) return lateral > (a.paved + b.paved) / 2 ? a : b;
+    if (lateral < a[edge] - inside && lateral > b[edge] + inside) {
+      const side = lateral > (a.paved + b.paved) / 2 ? a : b, fall = fallAt(route, row.s);
+      // The height under the middle of the row, on a road that leans.
+      return fall ? { height: side.height - fall * (side.paved - (row.x - f.x) * f.nx - (row.z - f.z) * f.nz) } : side;
+    }
   }
   return null;
 }
@@ -889,8 +896,16 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
     d.rows.forEach((row, k) => {
       row.y = solved.y[k]!;
       row.bridge = d.bridges.some(([a, b]) => row.u >= a - .01 && row.u <= b + .01);
-      if (row.beside) row.tilt = row.median ? .01 : -.01;
+      if (row.beside) { const f = frameAt(route, row.s); row.tilt = (row.median ? .01 : -.01) + fallAt(route, row.s) * (row.nx * f.nx + row.nz * f.nz); }
       if (row.beside) row.y -= row.tilt * (row.median ? row.right : row.left); // the edge height is that of the paved edge
+    });
+    // Past the nose a ramp comes out of the lean of the road slowly.
+    if (d.spec.kind === 'ramp') d.rows.forEach(row => {
+      if (row.beside) return;
+      const near = d.rows.reduce<LinkRow | undefined>((best, r) => r.beside && Math.abs(r.u - row.u) < Math.abs((best?.u ?? Infinity) - row.u) ? r : best, undefined);
+      if (!near || !fallAt(route, near.s)) return;
+      const f = frameAt(route, near.s), lean = fallAt(route, near.s) * (near.nx * f.nx + near.nz * f.nz) * (1 - smooth(Math.abs(near.u - row.u) / 45));
+      row.tilt += lean; row.y -= lean * row.left;
     });
     if (d.spec.meets) lieAlong(route, d.rows, d.spec.meets);
     const ss = d.rows.map(r => r.s), plan: LinkPlan = { spec: d.spec, rows: d.rows, ...(d.leaves ? { leaves: d.leaves } : {}), ...(d.joins ? { joins: d.joins } : {}), grade: solved.grade, fromM: Math.min(...ss), toM: Math.max(...ss) };
@@ -1182,7 +1197,8 @@ function lieAlong(route: WorldRoute, rows: LinkRow[], meets: 'start' | 'end'): v
     const from = meets === 'start' ? row.u : end - row.u, share = 1 - smooth((from - 8) / 18); if (share <= 0 || row.right - row.left < .3) continue;
     const f = frameAt(route, row.s), along = row.nx * f.tx + row.nz * f.tz, near = (s: number) => route.sample(Math.max(0, Math.min(route.length, s))).y;
     const tilt = (near(row.s + along * row.right) - near(row.s + along * row.left)) / (row.right - row.left) * share; row.tilt += tilt;
-    const bank = bankAt(row.s+(route.data.nationalChainageOffsetMetres??0),2); if(bank){ row.tilt += bank * (row.nx*f.nx + row.nz*f.nz) * share; row.y += bank*((row.x-f.x)*f.nx+(row.z-f.z)*f.nz)*share; }
+    // On a road that leans in a bend its height is right already: only the slope across is missing.
+    row.tilt += fallAt(route, row.s) * (row.nx * f.nx + row.nz * f.nz) * share;
   }
 }
 
