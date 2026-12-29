@@ -31,8 +31,12 @@ export function features(layer: string, data: Props, m: Atlas) {
 }
 export function readMap(folder: string): Atlas {
   const root = realpathSync(folder);
-  const file = (p: string) => { const q = realpathSync(resolve(root, p)); if (!q.startsWith(root + sep))
-    throw Error('Keep files inside map folder'); return q; };
+  const file = (p: string) => {
+    const q = realpathSync(resolve(root, p));
+    if (!q.startsWith(root + sep))
+      throw Error('Keep files inside map folder');
+    return q;
+  };
   const json = (p: string) => JSON.parse(readFileSync(file(p), 'utf8'));
   const meta = json('map.json'), m: Atlas = { meta, features: [], styles: [], grids: [], cover: [], notes: [] };
   for (const [layer, path] of Object.entries(meta.layers ?? {}))
@@ -45,7 +49,7 @@ export function readMap(folder: string): Atlas {
         throw Error(path + ' has incorrect array dimensions');
       const data = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length);
       const g: Grid = { ...h, values: array?.values ?? (kind === 'cover' ? new Uint8Array(data) : new Float32Array(data)) };
-      if (!(g.cell > 0 && (g.dy ?? g.cell) > 0 && g.rows > 0 && g.cols > 0 && Number.isFinite(g.west + g.north)) || g.values.length !== g.rows * g.cols || h.order && h.order !== 'north-first' || h.unit && h.unit !== 'm')
+      if (!(Number.isInteger(g.rows) && Number.isInteger(g.cols) && Number.isFinite(g.cell) && g.cell > 0 && (g.dy ?? g.cell) > 0 && g.rows > 0 && g.cols > 0 && Number.isFinite(g.west + g.north)) || g.values.length !== g.rows * g.cols || h.order && h.order !== 'north-first' || h.unit && h.unit !== 'm')
         throw Error(path + ' needs metres, north-first rows and matching dimensions');
       (kind === 'cover' ? m.cover : m.grids).push(g);
     }

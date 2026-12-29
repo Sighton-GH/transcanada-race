@@ -1,8 +1,9 @@
+import { inspect } from './diagnostics.ts';
 import { traverse, swath } from './coverage.ts';
 import { covers, speeds, type Atlas, type Note, type XY } from './types.ts';
 import { sample, hit, inside, index, dist, mix, nearest } from './geometry.ts';
 export function checkMap(m: Atlas, coverage = 'b') {
-  const notes = m.notes.slice(), { meta, features } = m;
+  const notes = [...m.notes, ...inspect(m)], { meta, features } = m;
   const say = (level: Note['level'], where: string, what: string, why: string) => notes.push({ level, where, what, why });
   if (meta.schema !== 'tcr-map/1' || meta.frame?.unit !== 'm')
     say('stop', 'map', 'Unknown format or unit', 'Use tcr-map/1 and metres');
@@ -86,10 +87,6 @@ export function checkMap(m: Atlas, coverage = 'b') {
         if (r < (p.speedKmh ?? speeds[p.class] ?? 30) ** 2 / 25)
           say('note', where, 'Tight radius ' + Math.round(r) + ' m', 'Round the bend or lower speed');
       }
-      if (layer === 'streets')
-        for (const q of [a, b])
-          if ((q === path[0] || q === path.at(-1)) && near([q], 5).some(t => t.f !== f && dist(q, nearest(q, t.a, t.b)) > .05 && dist(q, nearest(q, t.a, t.b)) < 5))
-            say('note', where, 'Gap under 5 m', 'Snap street ends together');
     }
     if (layer !== 'roads')
       continue;
@@ -113,7 +110,7 @@ export function checkMap(m: Atlas, coverage = 'b') {
     if (near(h.path, 12).some(t => ['roads', 'streets'].includes(t.f.layer) && (inside(t.a, h.path) || h.path.some((q, i) => dist(q, nearest(q, t.a, t.b)) < (t.f.p.widthM ?? 11) / 2 || i && hit(h.path[i - 1], q, t.a, t.b)))))
       say('made', h.id, 'House on road', 'Move footprint');
     for (const v of around(h.path))
-      if (v.id < h.id && (h.path.some(q => inside(q, v.path)) || v.path.some(q => inside(q, h.path))))
+      if (v.id < h.id && (h.path.some((q, i) => inside(q, v.path) || i > 0 && v.path.some((p, j) => j > 0 && hit(h.path[i - 1], q, v.path[j - 1], p))) || v.path.some(q => inside(q, h.path))))
         say('made', h.id, 'Overlaps ' + v.id, 'Separate footprints');
   }
   const order = ['stop', 'left-out', 'default', 'made', 'note'];
