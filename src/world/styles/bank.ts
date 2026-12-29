@@ -1,7 +1,7 @@
 import { banks } from './active';
-export function bankFactor(s: number) {
+export function bankAt(s: number, column=1) {
   if (!banks.length)
-    return 1;
+    return 0;
   let l = 0, h = banks.length;
   while (l + 1 < h) {
     const j = (l + h) >> 1;
@@ -10,5 +10,6 @@ export function bankFactor(s: number) {
     else
       h = j;
   }
-  return Math.sqrt(1 + banks[l][1] / .8);
+  return banks[l][column] ?? 0;
 }
+export function bankFactor(s:number){return Math.sqrt(1+bankAt(s)/.8)}

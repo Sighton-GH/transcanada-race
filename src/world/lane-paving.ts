@@ -1,3 +1,4 @@
+import {look} from './styles/active'
 import {trials} from '../trials/pack-3';
 
 // Pin the texture centre to the lane centre. Cap stretch at a vanishing
@@ -32,6 +33,7 @@ export function paveRows(source:GradedSurface,edges:number[][],reverse=false):Gr
     const id=positions.length/3;
     cache.set(key,id);
     for(let j=6*row;j<6*row+3;j++)positions.push(p[j]+(p[j+3]-p[j])*t);
+    if(look){const j=6*row, width=Math.hypot(p[j+3]-p[j],p[j+5]-p[j+2]); positions[id*3+1]+=Math.max(0,(look.crown??0)*width-Math.abs(p[j+4]-p[j+1]))*Math.min(t,1-t);}
     const k=row*4;
     const across=trials.seams==='b'
       ?laneTexture(strip,3*Math.abs((other-t)*(uv[k+2]-uv[k])),side)

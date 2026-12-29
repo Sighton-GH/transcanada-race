@@ -1,3 +1,4 @@
+import {bankAt} from '../world/styles/bank'
 import { carriagewayLayout, oppositeCarriageway, twoWayLayout } from '../world/carriageway';
 export { carriagewayLayout, type CarriagewayLayout } from '../world/carriageway';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
@@ -50,7 +51,7 @@ export function layLine(line: MarkingLine, drape: MarkingDrape): MarkingLine[] {
 
 function edgePoint(row: RoadMeshSample, lateral: number): Point {
   const nx = Math.cos(row.heading), nz = -Math.sin(row.heading), scale = row.miterScale ?? 1;
-  return [row.x + nx * lateral * scale, row.y + ROAD_SURFACE_RISE_M + MARKING_LIFT_M, row.z + nz * lateral * scale];
+  return [row.x + nx * lateral * scale, row.y + ROAD_SURFACE_RISE_M + MARKING_LIFT_M + lateral * bankAt(row.chainage,2), row.z + nz * lateral * scale];
 }
 
 function ribbonRow(row: RoadMeshSample, offset: number, widthM = LINE_WIDTH_M): RibbonRow {

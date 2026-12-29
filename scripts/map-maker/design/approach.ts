@@ -31,11 +31,8 @@ export function climbing(d: Design) {
           q.lanes++;
       }
     }
-    else if (sign < 0 && length >= 1200) {
-      d.notes.push({
-        level: 'note', where: 'km ' + (a[end].s / 1000).toFixed(2), what: 'Runaway lane candidate', why: 'Long descent. Check escape space'
-      });
-    }
+    else if (sign < 0 && length >= 1200)
+      (d.escapeEnds ??= []).push(end);
     first = end;
     sign = direction;
   }

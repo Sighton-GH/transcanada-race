@@ -50,7 +50,7 @@ export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: 
       if (id === d.roadId)
         continue;
       const tags = {
-        oneway: p.oneway, maxspeed: p.maxspeed, highway: p.highway ?? p.kind ?? 'secondary', name, bridge: p.bridge && p.bridge !== 'no' ? 'yes' : undefined, tunnel: p.tunnel && p.tunnel !== 'no' ? 'yes' : undefined, layer: String(p.layer ?? 0), width: p.widthM?.toString()
+        surface: p.surface, junction: p.junction, lanes: p.lanes?.toString(), oneway: p.oneway, maxspeed: p.maxspeed, highway: p.highway ?? p.kind ?? 'secondary', name, bridge: p.bridge && p.bridge !== 'no' ? 'yes' : undefined, tunnel: p.tunnel && p.tunnel !== 'no' ? 'yes' : undefined, layer: String(p.layer ?? 0), width: p.widthM?.toString()
       };
       add('streets', tags, path);
       ways.push(way(ways.length + 1, tags, path, p.heights));

@@ -41,6 +41,7 @@ export interface Crossing {
   from: From;
 }
 export interface Design {
+  escapeEnds?: number[];
   roadId: string;
   class: string;
   stations: Station[];
