@@ -1,3 +1,4 @@
+import {junctions} from './cross/index.ts'
 import {inventory} from './design/support.ts'
 import {mkdirSync,writeFileSync,existsSync,symlinkSync,readFileSync} from 'node:fs'
 import {resolve,dirname,join} from 'node:path'
@@ -23,13 +24,14 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const check=checkMap(m)
  const g=ground(m,pick.ground),d=design(m,g,pick),plan=legs(m,d,root)
  writeFileSync(join(work,'src/world/styles/active.ts'),'export const banks:readonly number[][]='+JSON.stringify(d.stations.map(q=>[q.s,-Math.sign(q.curvature)*q.fall]))+';\n')
- const report={sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,counts:check.counts,moved:d.moved,notes:[...check.notes,...d.notes]}
+ const mapped=junctions(m,d,g,pick.cross)
+ const report={sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes:[...check.notes,...d.notes]}
  save(root+'/report.json',bytes(report))
  save(root+'/report.md',Buffer.from('# Road report\n\n'+JSON.stringify({...report,notes:undefined})+'\n\n'+report.notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')).join('\n')))
  console.log(resolve(root),work)
  save(plan.spec.generator.inventory,bytes(inventory(d,plan)))
  writePackage(plan,g,save)
- writeLand(m,g,d,plan,save)
+ writeLand(mapped,g,d,plan,save)
  const route=root+'/map.json'
  save(route,bytes(plan.spec))
  execFileSync('npm',['run','make:leg','--','--route',route,...args.filter(v=>['--restart','--no-audit'].includes(v))],{cwd:work,stdio:'inherit'})

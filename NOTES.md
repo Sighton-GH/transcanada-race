@@ -7,3 +7,4 @@ No runtime tests or drives run. Jobs without entries have not started. Estimates
 5 Partial. design/line a spiral, b cost, c forces, rules, standards, design/now, trials and line tests. Check hairpin foldback and buildings between controls. Pinning limited to coincident controls.
 6 Partial. design/profile a DP, b least squares, c spline, trials, design/now, build, styles/active and bank, ai/flat-out and rival-pace, profile tests. Verify bank direction, crest sight and ramp paint. Crown, taper exits and actual runaway spurs incomplete.
 7 Partial. design/support a rules, b cost, design/now, build, write-leg, trials and tests. Inspect river levels, short tunnels and walls. Bridge families labelled only. No new pier shapes or drains.
+8 Partial. cross a fitted diamond, b Bézier, build, write-land, trials, crossing tests. Check frontage routes on curves, repeated crossings and ramp grades. Other interchange families and roundabouts outstanding.

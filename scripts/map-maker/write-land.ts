@@ -32,7 +32,7 @@ export function writeLand(m:Atlas,g:Ground,d:Design,{spec,parts,geo}:Plan,save:S
  add('land',{natural:'water',water:p.kind??'river',name},shape==='LineString'?ribbon(path,width):path)
  }else if(layer==='roads'||layer==='streets'){
  if(id===d.roadId)continue
- const tags={highway:p.highway??p.kind??'secondary',name,bridge:p.bridge?'yes':undefined,layer:String(p.layer??0),width:p.widthM?.toString()}
+ const tags={oneway:p.oneway,maxspeed:p.maxspeed,highway:p.highway??p.kind??'secondary',name,bridge:p.bridge?'yes':undefined,layer:String(p.layer??0),width:p.widthM?.toString()}
  add('streets',tags,path);ways.push(way(ways.length+1,tags,path,p.heights))
  }else if(layer==='buildings')add('buildings',{building:p.use??'house','building:levels':String(p.levels??2),name},path)
  else if(layer==='railways')add('rail',{railway:p.mode??'rail'},path)
