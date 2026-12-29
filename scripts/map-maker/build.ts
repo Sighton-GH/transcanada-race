@@ -1,3 +1,4 @@
+import {signPlan} from './signs.ts'
 import {horizon} from './horizon.ts'
 import {towns} from './towns/index.ts'
 import {active} from './styles.ts'
@@ -33,7 +34,7 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  save(root+'/report.json',bytes(report))
  save(root+'/report.md',Buffer.from('# Road report\n\n'+JSON.stringify({...report,notes:undefined})+'\n\n'+report.notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')).join('\n')))
  console.log(resolve(root),work)
- save(plan.spec.generator.inventory,bytes(inventory(d,plan)))
+ save(plan.spec.generator.inventory,bytes({...inventory(d,plan),...signPlan(mapped,d,plan)}))
  writePackage(plan,g,save)
  writeLand(mapped,g,d,plan,save)
  const route=root+'/map.json'

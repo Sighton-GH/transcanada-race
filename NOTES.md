@@ -11,3 +11,4 @@ No runtime tests or drives run. Jobs without entries have not started. Estimates
 9 Partial. styles, build, ai/traffic-density, race/drive-look and regional-weather, ui/interface and minimap, world climate, forest-mix, land-classes, snow-line, time-zones, fixtures and tests. Compare climate and crops first. Region aliases still drive several land rules, fixed scenery and text remain. Full tree equivalence unverified.
 10 Partial. towns a grown, b bent grid, c layered, build, trials, tests. Review farm access, coast and street intersections. Furniture, stations, squares and utilities incomplete.
 11 Partial. horizon, build, horizon tests. Check polar extent, extrapolated coast and wetland colours. Minimap water uses area encoding. No dedicated water rendering.
+12 Partial. signs, build and tests. Check sign spacing and translations. Paint and arrow inventory has no rendering consumer yet. Neutral sheet uses existing faces.
