@@ -6,7 +6,7 @@ import { identity, sceneFaults } from './verification.ts';
 import { escapes } from './design/escape.ts';
 import { atomic, journal } from './cache.ts';
 import { localEdits, workCopy } from './copy.ts';
-import { drives } from './drive-cli.ts';
+import type { Drive } from './drive.ts';
 import { selection } from './stages.ts';
 import { createHash } from 'node:crypto';
 import { statSync } from 'node:fs';
@@ -21,7 +21,7 @@ import { junctions } from './cross/index.ts';
 import { inventory } from './design/support.ts';
 import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import type { Atlas } from './types.ts';
 import { checkMap } from './check-map.ts';
 import { ground } from './ground/index.ts';
@@ -142,7 +142,7 @@ async function run(m: Atlas, args: string[]) {
   };
   const checks = stage('audit', () => audit(m, mapped, d, g));
   checks.faults.push(...identity(mapped, d, plan, look), ...d.notes.filter(n => n.level === 'stop'));
-  let driving: Awaited<ReturnType<typeof drives>> = [];
+  let driving: Drive[] = [];
   let status = 'in progress';
   function report() {
     const notes = [...new Set([...checks.faults, ...check.notes, ...d.notes])];
@@ -219,13 +219,18 @@ async function run(m: Atlas, args: string[]) {
       }
     }
     if (args.includes('--drive') || selected.includes('make-leg') && !args.includes('--no-drive') && !args.includes('--no-audit')) {
-      const start = performance.now();
-      driving = await drives(work, root, plan, mapped, g);
+      // Each direction in a process of its own: the longest step of a build, and two run side by side.
+      const start = performance.now(), parts = await Promise.all(['forward', 'reverse'].map(direction => {
+        const out = root + '/drives-' + direction + '.json';
+        return new Promise<Drive[]>((done, fail) => spawn('node', ['scripts/drive-map.mjs', '--directions', direction, '--out', out], { cwd: work, stdio: 'inherit', env: { ...process.env, TCR_ROUTE: route } })
+          .once('error', fail).once('exit', code => code ? fail(Error('The test drives stopped (' + code + ')')) : done(JSON.parse(readFileSync(out, 'utf8')))));
+      }));
+      driving = parts.flat();
       timings.drive = { seconds: (performance.now() - start) / 1000, rssMB: Math.round(process.memoryUsage().rss / 1e6) };
-      checks.autopilot = 'PhysicsWorld with streamed package surfaces and mapped walls';
+      checks.autopilot = 'On the ground, ramps, bridges and houses that the game itself builds';
       for (const row of driving) {
         if (row.reason !== 'finished')
-          checks.faults.push({ where: row.leg, level: 'stop', what: row.reason, why: 'Check progress and usable pavement' });
+          checks.faults.push({ where: row.speed + ' km/h ' + (row.reverse ? 'reverse' : 'forward'), level: 'stop', what: 'Drive ended: ' + row.reason, why: 'Check progress and usable pavement' });
         for (const event of row.events)
           checks.faults.push({
             where: 'km ' + event.km.toFixed(3), level: 'stop', what: event.what, why: row.speed + ' km/h limit ' + (row.reverse ? 'reverse' : 'forward')
