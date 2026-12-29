@@ -1,3 +1,4 @@
+import {horizon} from './horizon.ts'
 import {towns} from './towns/index.ts'
 import {active} from './styles.ts'
 import {junctions} from './cross/index.ts'
@@ -27,6 +28,7 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const g=ground(m,pick.ground),d=design(m,g,pick),plan=legs(m,d,root)
  writeFileSync(join(work,'src/world/styles/active.ts'),active(m,d,plan))
  const mapped=towns(junctions(m,d,g,pick.cross),g,d,pick.town)
+ horizon(mapped,d,g,plan,(name,data)=>{const path=join(work,name);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data)})
  const report={sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes:[...check.notes,...d.notes]}
  save(root+'/report.json',bytes(report))
  save(root+'/report.md',Buffer.from('# Road report\n\n'+JSON.stringify({...report,notes:undefined})+'\n\n'+report.notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')).join('\n')))
