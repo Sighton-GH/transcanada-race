@@ -1,3 +1,4 @@
+import {levels} from './river.ts'
 import {plain} from './now.ts'
 import {tributary} from './a.ts'
 import {erosion} from './b.ts'
@@ -10,10 +11,13 @@ export function ground(m:Atlas,mode:string):Ground{
  if(mode==='now')return base
  const erode=erosion(base)
  const segments=m.features.filter(f=>['roads','water','coast'].includes(f.layer)).flatMap(f=>{
- let length=0,last=Infinity
- return f.path.slice(1).map((b,i)=>{
- const a=f.path[i],at=length;length+=dist(a,b)
- const start=Math.min(last,base.height(...a)),end=last=Math.min(start,base.height(...b))
+ let length=0
+ const river=f.layer==='water'&&f.shape==='LineString'?levels(f,base):undefined
+ if(river?.misses)m.notes.push({level:'note',where:f.id,what:river.misses+' river samples outside '+river.tolerance+' m tolerance',why:'Check flow direction and local ground before carving'})
+ const path=river?.path??f.path
+ return path.slice(1).map((b,i)=>{
+ const a=path[i],at=length;length+=dist(a,b)
+ const start=river?.fitted[i]??base.height(...a),end=river?.fitted[i+1]??base.height(...b)
  return {a,b,at,f,start,end}
  })
  })
@@ -32,9 +36,10 @@ export function ground(m:Atlas,mode:string):Ground{
  const p=nearest(q,t.a,t.b),r=dist(q,p)
  if(t.f.layer==='roads')road=Math.min(road,r)
  else if(t.f.layer==='coast')coast=Math.min(coast,r)
- else if(r<river){
+ else if(t.f.shape==='LineString'&&r<river){
  river=r;along=t.at+dist(t.a,p);width=t.f.p.widthM??Math.max(6,3*Math.sqrt(t.f.p.flowM3s??0))
- bed=t.start+(t.end-t.start)*dist(t.a,p)/(dist(t.a,t.b)||1)-Math.min(6,.6+width*.07)
+ const level=t.start+(t.end-t.start)*dist(t.a,p)/(dist(t.a,t.b)||1)
+ bed=Math.abs(level-h)>(t.f.p.maxLevelChangeM??5)?h:level-Math.min(6,.6+width*.07)
  }
  }
  if(shores.some(f=>f.p.kind==='sea'&&inside(q,f.path)))return Math.min(0,h)
