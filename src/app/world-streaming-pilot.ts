@@ -49,6 +49,7 @@ import { facadeSteps } from '../world/building-shapes';
 import { facadeBytes } from '../world/facade-mesh';
 import { roadSignsIn, signScreen } from '../world/road-signs';
 import { signTileMeshes } from '../world/road-sign-meshes';
+import { look } from '../world/styles/active';
 import { blendIntoJoin, cutPast, joinApron, joinedManifest, moveIntoFrame, sectionTileReader, type PilotSection, type SectionTile } from './race-section-tiles';
 import { JOIN_BLEND_M, joinOffset } from '../world/route-sections';
 import { sectionJoinBend } from '../world/race-world';
@@ -1090,12 +1091,16 @@ export class WorldStreamingPilot {
               // The first tile of a section carries an apron under the join with the section before it.
               const apron = joinApron({ route: before.route, atM: Math.min(before.route.length, section.startM - before.offsetM), toFrame: before.route.frame.transformTo(context.frame) },
                 { route: ownRoute, atM: section.startM - section.offsetM, toFrame: ownFrame.transformTo(context.frame), bend: joinBend }, road.anchor, road.mesh);
-              const base = road.mesh.positions.length / 3, positions = new Float32Array(road.mesh.positions.length + apron.positions.length);
-              positions.set(road.mesh.positions); positions.set(apron.positions, road.mesh.positions.length);
-              const indices = new Uint32Array(road.mesh.indices.length + apron.indices.length);
-              indices.set(road.mesh.indices); indices.set(Array.from(apron.indices, i => i + base), road.mesh.indices.length);
-              road.mesh = { ...road.mesh, positions, indices };
-              road.uvs = [...road.uvs, ...apron.uvs];
+              // The legs of a made road meet edge to edge, with no wedge to fill.
+              const gap = (i: number, j: number) => Math.hypot(...[0, 1, 2].map(k => apron.positions[3 * i + k]! - apron.positions[3 * j + k]!));
+              if (!look || gap(0, 3) > .01 || gap(1, 2) > .01) {
+                const base = road.mesh.positions.length / 3, positions = new Float32Array(road.mesh.positions.length + apron.positions.length);
+                positions.set(road.mesh.positions); positions.set(apron.positions, road.mesh.positions.length);
+                const indices = new Uint32Array(road.mesh.indices.length + apron.indices.length);
+                indices.set(road.mesh.indices); indices.set(Array.from(apron.indices, i => i + base), road.mesh.indices.length);
+                road.mesh = { ...road.mesh, positions, indices };
+                road.uvs = [...road.uvs, ...apron.uvs];
+              }
             }
             for (const lease of leases) {
               if (lease.mesh.interval) lease.mesh = { ...lease.mesh, interval: [tile.startChainage, tile.endChainage] };
