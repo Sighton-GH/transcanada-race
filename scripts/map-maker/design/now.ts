@@ -3,6 +3,7 @@ import { uniform, distanceTo } from './resample.ts';
 import { supports } from './support.ts';
 import { profile } from './profile.ts';
 import { align } from './line.ts';
+import { lay } from './line-d.ts';
 import { radius } from './rules.ts';
 import { speeds, type Atlas, type XY, type Ground, type Design, type Station, type Note } from '../types.ts';
 import { mix, dist, clamp } from '../geometry.ts';
@@ -37,10 +38,12 @@ export function design(m: Atlas, g: Ground, pick: Record<string, string>): Desig
     throw Error('Empty road interval');
   const lanes = 2 * (p.lanesEachWay ?? 1), speedKmh = p.designSpeedKmh ?? p.speedKmh ?? speeds[p.class] ?? 50;
   const notes: Note[] = [];
-  const control = controls(m, g, road, path, notes);
-  const fit = pick.line === 'now' ? round(round(dense(path, 80))) : align(m, g, pick.line === 'a' ? control.path : dense(control.path, 60), pick.line, p.class, speedKmh, control.locked);
-  const sampled = uniform(fit, control.locked);
-  const line = pick.line === 'now' ? sampled : uniform(constrain(m, road, path, sampled, control.locked, notes), control.locked);
+  const solved = pick.line === 'd';
+  const marks = solved ? m.features.filter(f => f.layer === 'crossings' && f.p.kind === 'level' && (!f.p.road || f.p.road === road.id)).map(f => f.path[0]) : [];
+  const control = solved ? { path, pins: marks, locked: new Set<string>() } : controls(m, g, road, path, notes);
+  const fit = solved ? lay(m, g, road, path, speedKmh, marks, notes) : pick.line === 'now' ? round(round(dense(path, 80))) : align(m, g, pick.line === 'a' ? control.path : dense(control.path, 60), pick.line, p.class, speedKmh, control.locked);
+  const sampled = solved ? fit : uniform(fit, control.locked);
+  const line = pick.line === 'now' || solved ? sampled : uniform(constrain(m, road, path, sampled, control.locked, notes), control.locked);
   const distance = distanceTo(path);
   let s = 0;
   const stations: Station[] = line.map(([e, n], i) => {
