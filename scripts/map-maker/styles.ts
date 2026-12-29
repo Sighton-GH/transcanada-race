@@ -1,3 +1,4 @@
+import { signPlan } from './signs.ts';
 import { CROPS } from '../../src/world/land-classes.ts';
 import { panels } from './design/panels.ts';
 import type { Ground } from './types.ts';
@@ -8,7 +9,18 @@ import { inside } from './geometry.ts';
 import { REGIONS } from '../../src/world/styles/highway-1.ts';
 export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
   const { frameOrigin, generator, legs } = plan.spec;
+  const { paint, sheet } = signPlan(m, d, plan);
+  const markings: NonNullable<RouteLook['markings']> = {};
+  for (const [i, rows] of plan.parts.entries()) {
+    const offset = rows[0].s, end = rows.at(-1)!.s;
+    const changes = paint.filter(p => p.pass != null && p.s <= end);
+    const previous = changes.filter(p => p.s < offset).at(-1);
+    markings[legs[i].routeId] = {
+      arrows: paint.filter(p => p.arrow && p.s >= offset && p.s < end).map(p => p.s - offset), zones: [...(previous ? [previous] : []), ...changes.filter(p => p.s >= offset)].map(p => [Math.max(0, p.s - offset), Number(p.pass)])
+    };
+  }
   const look: RouteLook = {
+    markings, sheet,
     panels: g ? panels(m, d, plan, g) : undefined,
     crown: m.meta.standards?.crown ?? .02,
     bloom: m.styles[0]?.verge?.bloom ?? .15, water: { body: [.02, .05, .06], clear: 2, calm: .04, windy: .12, lap: .4, ice: 0, ...m.styles[0]?.water?.river }, title: legs[0].title, lat: frameOrigin.lat, lon: frameOrigin.lon, places: m.features.filter(f => f.layer === 'places' && f.p.name).slice(0, 8).map(f => f.p.name), traffic: m.meta.choices?.traffic?.perKm ?? m.styles[0]?.traffic?.perKm ?? 0, timezone: m.meta.frame.timezone ?? 'UTC', bands: []

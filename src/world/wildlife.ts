@@ -97,10 +97,10 @@ export function placeAnimals({ use, bounds, beyondVerge, toRoad, taken, region: 
     let herd: Herd | null = null;
     // Mountain meadows are mapped like pasture, but nobody keeps stock there.
     const farmed = region !== districts.passes && region !== districts.alpine && region !== districts.shore;
-    if (farmed && (kind === LAND.pasture || (kind === LAND.field && use.field(x, z)?.crop === 'hay'))) { if (u < (kind === LAND.pasture ? STOCKED : STOCKED * .35)) herd = hash(a, b, 404) < .2 ? { kind: 'horse', size: [1, 4], share: 1, on: 'open' } : { kind: hash(a, b, 405) < .5 ? ['cow-black', 'cow-black', 'cow-red'] : ['cow-red', 'cow-red', 'cow-black'], size: [6, 17], share: 1, on: 'open' }; }
+    if (!local(region)?.animals && farmed && (kind === LAND.pasture || (kind === LAND.field && use.field(x, z)?.crop === 'hay'))) { if (u < (kind === LAND.pasture ? STOCKED : STOCKED * .35)) herd = hash(a, b, 404) < .2 ? { kind: 'horse', size: [1, 4], share: 1, on: 'open' } : { kind: hash(a, b, 405) < .5 ? ['cow-black', 'cow-black', 'cow-red'] : ['cow-red', 'cow-red', 'cow-black'], size: [6, 17], share: 1, on: 'open' }; }
     else if (away < 170 && u < (away < edge ? EDGE_SHARE : WILD_SHARE)) {
       const open = kind === LAND.grassland || kind === LAND.field || kind === LAND.lawn || kind === LAND.scrub || kind === LAND.wetland || kind === LAND.pasture, wild = kind === LAND.none || kind === LAND.wood || kind === LAND.coniferWood || kind === LAND.broadleafWood || kind === LAND.scrub || kind === LAND.grassland; if (!open && !wild) continue;
-      const weights=local(region)?.animals; const list = WILD[base(region)].map(h=>weights?{...h,share:weights[h.kind]??0}:h).filter(h => h.on === 'open' ? open || kind === LAND.none : wild); let t = hash(a, b, 406) * list.reduce((s, h) => s + h.share, 0); for (const h of list) if ((t -= h.share) < 0) { herd = h; break; }
+      const weights=local(region)?.animals; const list = WILD[base(region)].map(h=>weights?{...h,share:weights[typeof h.kind==='string'?h.kind:h.kind[0]!]??0}:h).filter(h => h.on === 'open' ? open || kind === LAND.none : wild); let t = hash(a, b, 406) * list.reduce((s, h) => s + h.share, 0); for (const h of list) if ((t -= h.share) < 0) { herd = h; break; }
       // In a wood they come out to its edge, where they can be seen.
       if (herd && !open && away > edge) continue;
       // Goats keep to the steep ground.

@@ -1,3 +1,4 @@
+import {look as mapLook} from '../world/styles/active'
 /**
  * Sign faces drawn for the game on a 2D canvas, in the manner of BC (MUTCDC) highway signs:
  * green guide signs with a white border and white lettering, white regulatory signs, yellow
@@ -230,6 +231,13 @@ export function drawSignArt(c: Ctx, art: SignArt, x: number, y: number, w: numbe
       return;
     }
     case 'speed': {
+      if(mapLook?.sheet&&mapLook.sheet.speedShape!=='rectangle'){
+        const r=Math.min(w,h)*.44
+        c.beginPath(); c.arc(x+w/2,y+h/2,r,0,2*Math.PI)
+        c.fillStyle='#fff'; c.fill(); c.lineWidth=.14*r; c.strokeStyle=mapLook.sheet.rim??'#b33629'; c.stroke()
+        c.fillStyle='#141819'; fitText(c,String(art.kmh),x+w/2,y+h/2,r,r*1.55,'center','700')
+        return
+      }
       c.fillStyle = SIGN_COLOURS.white; roundRect(c, x, y, w, h, .05 * ppm); c.fill();
       c.strokeStyle = SIGN_COLOURS.black; c.lineWidth = .025 * ppm; roundRect(c, x + .03 * ppm, y + .03 * ppm, w - .06 * ppm, h - .06 * ppm, .04 * ppm); c.stroke();
       c.fillStyle = SIGN_COLOURS.black;
@@ -323,7 +331,7 @@ export function drawSignArt(c: Ctx, art: SignArt, x: number, y: number, w: numbe
     case 'warning': {
       const cx = x + w / 2, cy = y + h / 2, r = Math.min(w, h) / 2;
       const diamond = (k: number) => { c.beginPath(); c.moveTo(cx, cy - r * k); c.lineTo(cx + r * k, cy); c.lineTo(cx, cy + r * k); c.lineTo(cx - r * k, cy); c.closePath(); };
-      c.fillStyle = SIGN_COLOURS.yellow; diamond(.99); c.fill();
+      c.fillStyle = mapLook?.sheet?.warning??SIGN_COLOURS.yellow; diamond(.99); c.fill();
       c.strokeStyle = SIGN_COLOURS.black; c.lineWidth = r * .045; diamond(.9); c.stroke();
       warningSymbol(c, art.symbol, cx, cy, r * .82);
       return;

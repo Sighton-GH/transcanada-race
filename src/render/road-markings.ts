@@ -1,3 +1,4 @@
+import {look} from '../world/styles/active'
 import {bankAt} from '../world/styles/bank'
 import { carriagewayLayout, oppositeCarriageway, twoWayLayout } from '../world/carriageway';
 export { carriagewayLayout, type CarriagewayLayout } from '../world/carriageway';
@@ -431,3 +432,20 @@ export function featherStrip(strip: Strip): Strip {
 }
 
 type WestPaint = (s: number) => { width: number; centreM: number } | undefined;
+
+
+export function addTurnArrows(id:string, samples:readonly RoadMeshSample[], lines:MarkingLine[], drape?:Lay){
+  const arrows=look?.markings?.[id]?.arrows
+  if(!arrows||samples.length<2)return lines
+  for(const s of arrows){
+    if(s<samples[0].chainage||s>=samples.at(-1)!.chainage)continue
+    const arrow=rowsOver(samples,Math.max(s-5,samples[0].chainage),s)
+    if(arrow.length<2)continue
+    const a=arrow[0],b=arrow.at(-1)!
+    for(const stroke of [[[0,1.65],[.72,1.65],[.93,2.6]],[[.74,2.15],[.93,2.6],[1,1.93]]]){
+      const rows=stroke.map(([t,x])=>ribbonRow(lerpRow(a,b,t),x,.23))
+      lines.push({kind:'dash',mirrored:false,rows:laidRows(rows,drape)})
+    }
+  }
+  return lines
+}

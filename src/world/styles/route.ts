@@ -1,4 +1,6 @@
 export interface RouteLook {
+  markings?:Record<string,{arrows:number[];zones:number[][]}>;
+  sheet?:{sheet?:string;warning?:string;rim?:string;speedShape?:string};
   panels?:Record<string,Panel[]>;
   crown?:number;
   title: string;
