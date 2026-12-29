@@ -68,8 +68,7 @@ export function ocean(m: Atlas) {
 }
 export interface Shore { a: XY; b: XY }
 /** The pieces of the drawn outlines that have water on one side: where the map was cut off, an outline is no shore. */
-export function shoreline(m: Atlas): Shore[] {
-  const sea = ocean(m);
+export function shoreline(m: Atlas, sea = ocean(m)): Shore[] {
   return m.features.filter(f => f.layer === 'coast').flatMap(f => [f.path, ...f.holes ?? []]).flatMap(ring => ring.slice(1).map((b, i) => ({ a: ring[i], b }))).filter(({ a, b }) => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (!l)

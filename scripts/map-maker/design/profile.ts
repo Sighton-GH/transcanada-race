@@ -27,6 +27,7 @@ export function levels(m: Atlas, d: Design, g: Ground, given: (i: number) => num
     const u = Math.max(0, i - far), v = Math.min(n - 1, i + far);
     return Math.max(steepest, Math.min(.16, 1.1 * Math.abs(ground[v] - ground[u]) / ((v - u) * h)));
   });
+  d.steep = limit;
   for (let i = 0, from = -1; i <= n; i++) {
     const over = i < n && limit[i] > steepest + .002;
     if (over && from < 0)

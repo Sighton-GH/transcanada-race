@@ -1,3 +1,4 @@
+import { look } from './styles/active';
 import { clipAtJoin, OVERLAP_M } from './join-clip';
 import type { SectionMeeting } from './section-meeting';
 /**
@@ -453,8 +454,9 @@ export function* corridorGroundSteps(input: CorridorGroundInput): Generator<void
       const s = stack.pop()!, b = stack.pop()!, a = stack.pop()!;
       const half = s * UNIT_M / 2, cx = a * UNIT_M + half, cz = b * UNIT_M + half;
       if (s >= 8 && ownDistance(cx, cz) > reach + half * 1.42 + 460) continue;
-      // Well inside another tile's stretch: nothing here is ours, and its cells are the finest.
-      if (s <= 32 && s >= 4) { road.find(cx, cz); const off = Math.max(start - road.chainage, road.chainage - end); if (road.distance < 150 && off > 500 && off < 2000) continue; }
+      // Well inside another tile's stretch: nothing here is ours, and its cells are the finest. On a made road a hairpin can bring two
+      // stretches so near each other that a part of the cell is ours all the same.
+      if (s <= 32 && s >= 4) { road.find(cx, cz); const off = Math.max(start - road.chainage, road.chainage - end); if (road.distance < 150 && off > 500 && off < 2000 && !(look && ownDistance(cx, cz) < road.distance + half * 2.84 + 24)) continue; }
       if (split(a, b, s)) { const h = s / 2; stack.push(a, b, h, a + h, b, h, a, b + h, h, a + h, b + h, h); continue; }
       if (ownerOf(a, b, s)) leaves.push(a, b, s);
       if (++visited % 2048 === 0) yield;

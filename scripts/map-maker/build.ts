@@ -207,7 +207,9 @@ async function run(m: Atlas, args: string[]) {
           if (!existsSync(file) || statSync(file).mtimeMs === previous)
             throw error;
         }
-        checks.faults.push(...sceneFaults(work));
+        const found = sceneFaults(work, d.stations.at(-1)!.s / 1000);
+        checks.faults.push(...found.filter(n => n.level === 'stop'));
+        check.notes.push(...found.filter(n => n.level !== 'stop'));
       }
     }
     if (args.includes('--drive') || selected.includes('make-leg') && !args.includes('--no-drive') && !args.includes('--no-audit')) {

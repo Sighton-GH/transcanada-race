@@ -1,5 +1,5 @@
 import type { Atlas, Ground, XY } from '../types.ts';
-import { ocean } from './coast.ts';
+import { ocean, shoreline } from './coast.ts';
 import { channel } from './index.ts';
 import { plain } from './plain.ts';
 import { mix, dist, nearest, index } from '../geometry.ts';
@@ -8,7 +8,7 @@ export function terrainTable(row: ReturnType<typeof preservation>) {
   const most = (list: number[]) => list.reduce((a, b) => Math.max(a, b), 0).toFixed(2);
   return [
     '## What the ground keeps, in metres', '|Given heights compared|Land|River beds included|Height at the coast|Change in a river\'s fall|A bed rising downstream|', '|---:|---:|---:|---:|---:|---:|',
-    '|' + [row.checked, row.maxChangeOutsideBeds.toFixed(2), row.maxChangeIncludingBeds.toFixed(2), most(row.coasts.map(c => c.maxVerticalChangeM)), most(row.rivers.map(r => Math.abs(r.changeOfFallM))), most(row.rivers.map(r => r.worstBedRiseM))].join('|') + '|'
+    '|' + [row.checked, row.maxChangeOutsideBeds.toFixed(2), row.maxChangeIncludingBeds.toFixed(2), most(row.coasts.map(c => c.shoreHeightM)), most(row.rivers.map(r => Math.abs(r.changeOfFallM))), most(row.rivers.map(r => r.worstBedRiseM))].join('|') + '|'
   ].join('\n');
 }
 export function preservation(m: Atlas, g: Ground, exhaustive = false) {
@@ -33,10 +33,9 @@ export function preservation(m: Atlas, g: Ground, exhaustive = false) {
       rivers.push({ id: f.id, changeOfFallM: fall(g) - fall(source), worstBedRiseM: rise, maxCarveM: delta });
     }
     if (f.layer === 'coast') {
-      let change = 0;
-      for (const q of f.path)
-        change = Math.max(change, Math.abs(g.height(...q) - source.height(...q)));
-      coasts.push({ id: f.id, horizontalShiftM: 0, maxVerticalChangeM: change });
+      // The shore is where the sea ends, so the ground there is at the level of the sea. Where the map was cut off there is none.
+      const shore = shoreline({ ...m, features: [f] }, sea);
+      coasts.push({ id: f.id, shoreHeightM: shore.reduce((most, v) => Math.max(most, Math.abs(g.height(...v.a)), Math.abs(g.height(...v.b))), 0) });
     }
   }
   for (const grid of m.grids) {

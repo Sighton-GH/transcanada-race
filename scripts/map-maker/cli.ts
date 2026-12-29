@@ -1,4 +1,5 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { reference } from './verification.ts';
 import { build } from './build.ts';
 import { madeUp, cases } from './made-up.ts';
 import { importMap } from './import-cli.ts';
@@ -9,6 +10,11 @@ export async function main(args: string[]) {
   const flag = (name: string) => args.includes('--' + name) ? args[args.indexOf('--' + name) + 1] : undefined;
   if (args[0]?.startsWith('import-'))
     return importMap(args[0], flag);
+  if (args[0] === 'reference') {
+    // After npm run audit:map on Highway 1, with its length in --km: what a made road is held against.
+    writeFileSync('scripts/map-maker/highway-1-faults.json', JSON.stringify(reference(JSON.parse(readFileSync(flag('audit') ?? 'audit-map.json', 'utf8')), Number(flag('km'))), null, 1) + '\n');
+    return;
+  }
   const rows: Props[] = [];
   async function make(m: Atlas) {
     for (const interval of m.meta.build) {

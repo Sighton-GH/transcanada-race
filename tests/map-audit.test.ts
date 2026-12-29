@@ -10,9 +10,12 @@ it('finds an abrupt step and counts eight speed cases', () => {
   expect(result.faults.some(f => f.what.includes('Grade'))).toBe(true);
   expect(result.kinematicEstimates).toHaveLength(8);
 });
-import { newFaults } from '../scripts/map-maker/verification.ts';
-it('does not exempt a similar fault on another leg', () => {
-  const f = { leg: 'new', km: 2, side: 'R', fault: 'gap reverse', size: 4 };
-  expect(newFaults([f], ['old|gap|R|2'])).toHaveLength(1);
-  expect(newFaults([f], ['new|gap|R|2'])).toHaveLength(0);
+import { newFaults, reference } from '../scripts/map-maker/verification.ts';
+it('holds what the map check finds against Highway 1 by kind, size and number', () => {
+  const f = (km: number, fault: string, size: number) => ({ leg: 'new', km, side: 'right', fault, size }), known = reference(Array.from({ length: 40 }, (_, i) => f(i, 'gap forward', 1 + i / 10)), 100);
+  expect(known.kinds.gap).toEqual({ n: 40, most: 4.7 });
+  expect(newFaults([f(1, 'gap reverse', 2)], 10, known)[0].level).toBe('note');
+  expect(newFaults([f(1, 'gap reverse', 6)], 10, known)[0].level).toBe('stop');
+  expect(newFaults([f(1, 'hole', .1)], 10, known)[0].level).toBe('stop');
+  expect(newFaults(Array.from({ length: 7 }, (_, i) => f(i, 'gap', 1)), 10, known)[0].level).toBe('stop');
 });

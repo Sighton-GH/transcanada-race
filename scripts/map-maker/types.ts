@@ -44,6 +44,8 @@ export interface Crossing {
   from: From;
 }
 export interface Design {
+  /** The steepest slope allowed at each station: more than the class has where the land itself climbs more. */
+  steep?: number[];
   escapeEnds?: number[];
   roadId: string;
   class: string;

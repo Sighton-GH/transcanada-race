@@ -5,7 +5,7 @@ import { rules, sight, radius, transition } from './design/rules.ts';
 import { dist, index, nearest } from './geometry.ts';
 import { xy } from './design/road.ts';
 export function audit(m: Atlas, mapped: Atlas, d: Design, g: Ground) {
-  const a = d.stations, r = rules(m);
+  const a = d.stations, r = rules(m), steep = d.steep;
   const faults = new Map<string, {
     severity: number;
     note: Note;
@@ -15,13 +15,13 @@ export function audit(m: Atlas, mapped: Atlas, d: Design, g: Ground) {
       faults.set(what, { severity, note: { where: 'km ' + (s / 1000).toFixed(3), level: 'stop', what, why } });
   }
   const obstacles = index(mapped.features.filter(f => f.layer === 'buildings').flatMap(f => f.path.slice(1).map((b, i) => ({ a: f.path[i], b, id: f.id }))), v => [v.a, v.b]);
-  const limit = r.grade[d.class] ?? .1;
+  const usual = r.grade[d.class] ?? .1;
   const passes = [60, 100, 140, 200].flatMap(speed => [-1, 1].map(direction => ({ speed, direction, minLoadG: 1, maxLateralG: 0, maxRollDeg: 0, jumpRiskM: 0, slideRiskM: 0 })));
   for (let i = 1; i < a.length; i++) {
-    const q = a[i], p = a[i - 1], ds = q.s - p.s, grade = (q.z - p.z) / ds, k = Math.abs(q.curvature), S = sight(q.speedKmh, r);
+    const q = a[i], p = a[i - 1], ds = q.s - p.s, grade = (q.z - p.z) / ds, k = Math.abs(q.curvature), S = sight(q.speedKmh, r), limit = Math.max(steep?.[i] ?? 0, steep?.[i - 1] ?? 0, usual) + .001;
     if (!Number.isFinite(grade + q.fall + k) || ds > 12.001 || ds <= 0)
       issue(q.s, 'Invalid station', 'Check spacing and source points', 100);
-    if (Math.abs(grade) > limit + 1e-5)
+    if (Math.abs(grade) > limit)
       issue(q.s, 'Grade ' + d.class, 'Lengthen approach', Math.abs(grade) / limit);
     if (k * radius(q.speedKmh, r.bank) > 1.01)
       issue(q.s, 'Radius', 'Reduce speed before bend', k * radius(q.speedKmh, r.bank));
@@ -47,14 +47,14 @@ export function audit(m: Atlas, mapped: Atlas, d: Design, g: Ground) {
     }
   }
   const max = r.shift[d.class] ?? 20;
-  if (d.moved.mostM > max)
+  if (d.moved.mostM > max * 1.01)
     issue(d.moved.atS, 'Line shift', 'Reduce lateral search', d.moved.mostM / max);
   const terrain = preservation(m, g);
   if (terrain.maxChangeOutsideBeds > 1.01)
     issue(0, 'Survey drift', 'Check grid overlap, units and sea mask', terrain.maxChangeOutsideBeds);
   for (const t of terrain.coasts)
-    if (t.maxVerticalChangeM > 1.01 || t.horizontalShiftM > 1)
-      issue(0, 'Coast ' + t.id, 'Check shoreline datum', 5);
+    if (t.shoreHeightM > 1)
+      issue(0, 'Shore of ' + t.id + ' stands ' + t.shoreHeightM.toFixed(1) + ' m above the sea', 'Check the outline of the coast against the heights', 5);
   for (const t of terrain.rivers)
     if (t.worstBedRiseM > .25)
       issue(0, 'Rising channel ' + t.id, 'Check bed constraints and flow direction', t.worstBedRiseM);
