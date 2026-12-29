@@ -1,3 +1,4 @@
+import { readFileSync, existsSync } from 'node:fs';
 import { build } from './build.ts';
 import { choices } from './trials.ts';
 import { madeUp, cases } from './made-up.ts';
@@ -15,7 +16,12 @@ export async function main(args: string[]) {
     for (const interval of m.meta.build) {
       const input = { ...m, meta: { ...m.meta, build: [interval] }, notes: m.notes.slice() };
       try {
-        rows.push({ map: m.meta.id, road: interval.road, status: await build(input, pick, args) });
+        const root = await build(input, pick, args);
+        const path = root + '/report.json';
+        const report = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')) : undefined;
+        rows.push({
+          map: m.meta.id, road: interval.road, status: report?.status ?? 'Complete', root, issues: report?.checks?.faults?.length, shift: report?.moved?.mostM, MBperKm: report?.tileMBperKm, drives: report?.driving?.length
+        });
       }
       catch (e) {
         process.exitCode = 1;

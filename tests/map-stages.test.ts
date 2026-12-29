@@ -21,3 +21,8 @@ it('rebuilds interrupted, missing or modified output groups', () => {
   expect(receiptValid({ a: 'x' }, () => 'z')).toBe(false);
   expect(receiptValid({ a: 'x' }, () => 'x')).toBe(true);
 });
+import { changed, alternate } from '../scripts/map-maker/repeat.ts';
+it('includes deleted and additional files and reverses the worker count', () => {
+  expect(changed({ a: '1', b: '2' }, { b: '3', c: '1' })).toEqual(['a', 'b', 'c']);
+  expect(alternate(['--workers', '8'])).toEqual(['--workers', '1']);
+});

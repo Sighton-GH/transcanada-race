@@ -1,3 +1,4 @@
+import { alternate, changed, manifest } from './repeat.ts';
 import { identity, sceneFaults } from './verification.ts';
 import { escapes } from './design/escape.ts';
 import { atomic, journal } from './cache.ts';
@@ -33,6 +34,23 @@ function gridHash({ values, ...header }: Grid) {
   return hash.digest('hex');
 }
 export async function build(m: Atlas, pick: Record<string, string>, args: string[]) {
+  const pass = (options: string[]) => run({ ...m, notes: m.notes.slice() }, pick, options);
+  if (!args.includes('--check'))
+    return pass(args);
+  const first = await pass([...args.filter(v => v !== '--drive'), '--no-drive', '--restart', '--no-audit']);
+  const snapshot = () => JSON.parse(readFileSync(first + '/repeat.json', 'utf8'));
+  const before = snapshot();
+  try {
+    return await pass([...alternate(args), '--restart']);
+  }
+  finally {
+    const diff = changed(before, snapshot());
+    atomic(first + '/differences.json', bytes(diff));
+    if (diff.length)
+      throw Error('Rebuild differs at ' + diff.slice(0, 8).join(', '));
+  }
+}
+async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
   const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8' }).trim();
   const rev = git('rev-parse', 'HEAD');
   const key = sha(bytes([rev, m.meta, m.features, pick, m.styles, m.grids.map(gridHash), m.cover.map(gridHash)])).slice(0, 20);
@@ -59,8 +77,6 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
     if (data.length > 24 * 1024 ** 2 && (name.includes('/world/') || name.startsWith('public/')))
       throw Error('Asset over 24 MB ' + name);
     const hash = sha(data);
-    if (checking && Object.hasOwn(old, name) && old[name] !== hash)
-      throw Error('Rebuild differs at ' + name);
     digest[name] = written[name] = hash;
     mkdirSync(dirname(path), { recursive: true });
     if (!existsSync(path) || statSync(path).size !== data.length || sha(readFileSync(path)) !== hash)
@@ -89,6 +105,8 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
   if (check.counts.stop)
     throw Error('Fix the map before building');
   atomic(root + '/check.json', bytes(check));
+  if (checking)
+    atomic(root + '/repeat.json', bytes({ check: sha(bytes(check)) }));
   if (selected.at(-1) === 'check')
     return root;
   const g = stage('ground', () => ground(m, pick.ground));
@@ -158,23 +176,19 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
     }
   }
   try {
-    const planNotes = d.notes.length;
     await generate();
-    if (checking) {
-      const first = { ...digest };
-      Object.assign(old, first);
-      for (const name in digest)
-        delete digest[name];
-      d.notes.length = planNotes;
-      await generate();
-      if (JSON.stringify(first) !== JSON.stringify(digest))
-        throw Error('Rebuild file list differs');
+    function remember() {
+      if (checking)
+        atomic(root + '/repeat.json', bytes(selected.includes('make-leg') ? manifest(work, plan.spec.legs.map(l => l.world), digest) : { ...digest, design: sha(bytes(d.stations)), terrain: sha(bytes(checks.terrain)) }));
     }
+    if (!selected.includes('make-leg'))
+      remember();
     atomic(summary, bytes({ ...old, ...digest }));
     if (selected.includes('make-leg')) {
       if (!existsSync(route))
         throw Error('Build the leg stage first');
       stage('make-leg', () => execFileSync('npm', ['run', 'make:leg', '--', '--route', route, '--no-audit', ...args.filter(v => v === '--restart')], { cwd: work, stdio: 'inherit' }));
+      remember();
       if (!args.includes('--no-audit')) {
         const file = join(work, 'audit-map.json'), previous = existsSync(file) ? statSync(file).mtimeMs : 0;
         try {
@@ -188,7 +202,9 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
       }
     }
     if (args.includes('--drive') || selected.includes('make-leg') && !args.includes('--no-drive') && !args.includes('--no-audit')) {
+      const start = performance.now();
       driving = await drives(work, root, plan);
+      timings.drive = { seconds: (performance.now() - start) / 1000, rssMB: Math.round(process.memoryUsage().rss / 1e6) };
       checks.autopilot = 'PhysicsWorld road surface only';
       for (const row of driving) {
         if (row.reason !== 'finished')
@@ -200,7 +216,7 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
       }
     }
     status = selected.includes('make-leg') ? 'Generated' : 'Selected stages complete';
-    if ((selected.includes('audit') || selected.includes('make-leg') || args.includes('--drive')) && checks.faults.length)
+    if (!args.includes('--no-audit') && (selected.includes('audit') || selected.includes('make-leg') || args.includes('--drive')) && checks.faults.length)
       throw Error('Road checks failed. Read ' + root + '/report.md');
   }
   catch (e) {

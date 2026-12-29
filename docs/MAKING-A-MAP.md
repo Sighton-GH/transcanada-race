@@ -9,15 +9,15 @@ Use Node 24 and run `npm ci` once. Install Python with numpy, scipy, shapely and
 
 ## Resume and compare
 
-Rerun the same command after an interruption. The cache key includes map data, options and committed code. The downstream generator resumes automatically. Use `--restart` to repeat it. Stages in order are check, ground, design, land, package, horizon, leg, audit, make-leg. Select a range with `--from` and `--to` or a stage with `--only`. The in-memory prerequisites and diagnostics can run again. Use `--check` to repeat selected package writers and compare hashes. This excludes downstream files and timing data. Use `--workers 8` for parallel horizon tiles. The default is one worker. Large grids lower the worker count to bound memory. Other stages run in order.
+Rerun the same command after an interruption. The cache key includes map data, options and committed code. The downstream generator resumes automatically. Use `--restart` to repeat it. Stages in order are check, ground, design, land, package, horizon, leg, audit, make-leg. Select a range with `--from` and `--to` or a stage with `--only`. The in-memory prerequisites and diagnostics can run again. Use `--check` to regenerate the selected output, switching between one and up to eight workers. A full comparison includes downstream game data and writes differences.json. It excludes elapsed times and drive results. Use `--workers 8` for parallel horizon tiles. The default is one worker. Large grids lower the worker count to bound memory. Other stages run in order.
 
 ## Size and limits
 
 Allow roughly 1 MB per km of compressed road data as a planning estimate, plus separate map and horizon assets. Divide totalPackageBytes in each stream-pilot/manifest.json by the leg length in km for actual tile costs. To reduce size shorten the build interval, simplify distant footprints, or omit horizon generation during experiments. Keep heights and street connections near the road. Timings cover the parent process and do not establish peak child memory. Kinematic estimates cannot demonstrate that a car or the game handles a road safely. Review each missing feature and check the downstream audit before using the result.
 
-## Optional driving audit
+## Driving audit
 
-Append `--drive` to run the game autopilot and vehicle physics at speed limits of 60, 100, 140 and 200 km/h in both directions for each leg. This can take much longer than generating the map. It uses the banked road strip alone. Streaming, obstacles, traffic, shoulders and terrain collisions need separate checks. The report includes elapsed simulation time, peak speed, roll, events and completion status. Without this option the report contains only geometric estimates. Multiple build entries produce separate roads in separate caches.
+Full builds run the game autopilot and vehicle physics at speed limits of 60, 100, 140 and 200 km/h in both directions for each leg. This can take much longer than generating the map. It uses the banked road strip alone. Streaming, obstacles, traffic, shoulders and terrain collisions need separate checks. The report includes elapsed simulation time, peak speed, roll, events and completion status. Use `--no-drive` to skip physics, `--no-audit` to skip the scene audit and default drives, or `--drive` to request drives explicitly. Multiple build entries produce separate roads in separate caches.
 
 ## Reading the result
 
