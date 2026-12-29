@@ -6,7 +6,7 @@ interface Receipt {
   files: Record<string, string>;
   notes: Note[];
 }
-export function atomic(path: string, data: Buffer) {
+export function atomic(path: string, data: Buffer|string) {
   mkdirSync(dirname(path), { recursive: true });
   const temp = path + '.' + process.pid + '.next';
   writeFileSync(temp, data);
