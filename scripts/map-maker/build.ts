@@ -3,12 +3,6 @@ import {selection} from './stages.ts'
 import {createHash} from 'node:crypto'
 import {statSync} from 'node:fs'
 import type {Grid} from './types.ts'
-function gridHash({values,...header}:Grid){
- const hash=createHash('sha256').update(bytes(header))
- if(ArrayBuffer.isView(values))hash.update(new Uint8Array(values.buffer,values.byteOffset,values.byteLength))
- else hash.update(bytes(values))
- return hash.digest('hex')
-}
 import {audit} from './audit.ts'
 import {warm} from './warm.ts'
 import {signPlan} from './signs.ts'
@@ -27,6 +21,12 @@ import {design} from './design/now.ts'
 import {legs} from './write-leg.ts'
 import {writePackage,sha,bytes} from './write-package.ts'
 import {writeLand} from './write-land.ts'
+function gridHash({values,...header}:Grid){
+ const hash=createHash('sha256').update(bytes(header))
+ if(ArrayBuffer.isView(values))hash.update(new Uint8Array(values.buffer,values.byteOffset,values.byteLength))
+ else hash.update(bytes(values))
+ return hash.digest('hex')
+}
 export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const git=(...a:string[])=>execFileSync('git',a,{encoding:'utf8'}).trim()
  const rev=git('rev-parse','HEAD')
@@ -45,7 +45,7 @@ export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const name=path.startsWith(work)?path.slice(work.length+1):path
  if(data.length>24*1024**2&&(name.includes('/world/')||name.startsWith('public/')))throw Error('Asset over 24 MB '+name)
  const hash=sha(data)
- if(checking&&old[name]&&old[name]!==hash)throw Error('Rebuild differs at '+name)
+ if(checking&&Object.hasOwn(old,name)&&old[name]!==hash)throw Error('Rebuild differs at '+name)
  digest[name]=hash
  mkdirSync(dirname(path),{recursive:true})
  if(!existsSync(path)||statSync(path).size!==data.length||sha(readFileSync(path))!==hash)writeFileSync(path,data)
@@ -64,6 +64,7 @@ export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  }
  console.error('Output',resolve(root),'copy',work)
  mkdirSync(root,{recursive:true})
+ const beforeGround=m.notes.length
  const check=stage('check',()=>checkMap(m,pick.coverage))
  if(check.counts.stop)throw Error('Fix the map before building')
  if(selected.at(-1)==='check')return root
@@ -71,6 +72,7 @@ export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  if(selected.at(-1)==='ground')return root
  const d=stage('design',()=>design(m,g,pick)),plan=legs(m,d,root)
  const route=root+'/map.json'
+ check.notes.push(...m.notes.slice(beforeGround))
  const mapped=stage('land plan',()=>towns(junctions(m,d,g,pick.cross),g,d,pick.town))
  const styles=active(m,d,plan)
  const steps:Record<string,()=>void>={
@@ -87,7 +89,9 @@ export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  let status='in progress'
  function report(){
  const notes=[...checks.faults,...check.notes,...d.notes]
- const result={status,timings,driving,checks,sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes}
+ const sizes=Object.keys(digest).filter(name=>name.includes('/stream-pilot/')&&name.endsWith('.bin')).map(name=>statSync(name).size)
+ const tileBytes=sizes.reduce((a,b)=>a+b,0)
+ const result={status,tileBytes,tileMBperKm:tileBytes/(d.stations.at(-1)!.s*1000),timings,driving,checks,sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes}
  writeFileSync(root+'/report.json',bytes(result))
  const md=['# Road report',status,'## Findings',...notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')),'## Build details','```json',JSON.stringify({...result,notes:undefined},null,2),'```']
  writeFileSync(root+'/report.md',md.join('\n'))

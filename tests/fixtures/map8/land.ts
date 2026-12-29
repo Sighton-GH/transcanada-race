@@ -30,4 +30,3 @@ export const REGION_CROPS: Readonly<Record<Region, Partial<Record<Crop, number>>
   canyon: { hay: 3, 'cut-hay': 1 }, 'thompson-canyon': { alfalfa: 5, 'cut-hay': 2, hay: 2, vegetables: 1 }, 'dry-thompson': { alfalfa: 6, 'cut-hay': 3, hay: 2, corn: 1, grain: 1 },
   shuswap: { hay: 5, 'cut-hay': 3, alfalfa: 2, corn: 3, grain: 1, soil: 1 }, monashee: { hay: 4, 'cut-hay': 2 }, selkirk: { hay: 1 }, columbia: { hay: 5, 'cut-hay': 2, alfalfa: 1 }, rockies: { hay: 1 },
 };
-

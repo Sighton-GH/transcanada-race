@@ -18,3 +18,7 @@ Allow roughly 1 MB per km of compressed road data as a planning estimate, plus s
 ## Optional driving audit
 
 Append `--drive` to run the game autopilot and vehicle physics at speed limits of 60, 100, 140 and 200 km/h in both directions for each leg. This can take much longer than generating the map. It uses the banked road strip alone. Streaming, obstacles, traffic, shoulders and terrain collisions need separate checks. The report includes elapsed simulation time, peak speed, roll, events and completion status. Without this option the report contains only geometric estimates. Multiple build entries produce separate roads in separate caches.
+
+## Reading the result
+
+The report gives compressed tile bytes and MB per km for the selected package stage. A zero total when that stage was omitted means no tile was counted. The JSON file records the selected trial keys. Compare `--try section:a` against `--try section:b` to trade denser ground rows for smaller tiles. Inspect the first reported clearance, curve or grade failure in the map editor. The reported kilometre is along the fitted road. Inspect the original and generated footprints together before accepting moved houses. Keep the route cache, the generated copy and any downstream audit files out of public commits.

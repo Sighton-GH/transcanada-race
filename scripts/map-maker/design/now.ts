@@ -43,6 +43,18 @@ export function design(m:Atlas,g:Ground,pick:Record<string,string>):Design{
  })
  const d:Design={roadId:road.id,class:p.class,stations,structures:[],crossings:[],moved:{mostM:0,atS:0},notes:[]}
  const heights=stations.map(q=>q.z)
+ if(p.heights?.length===road.path.length){
+ let j=1
+ const lengths=[0]
+ for(let k=1;k<road.path.length;k++)lengths.push(lengths[k-1]+dist(road.path[k-1],road.path[k]))
+ const start=spec.fromM??0,end=Math.min(lengths.at(-1)!,spec.toM??Infinity)
+ for(const [i,q] of stations.entries()){
+ const at=start+(end-start)*q.s/stations.at(-1)!.s
+ while(j<lengths.length-1&&lengths[j]<at)j++
+ const h=p.heights[j-1],z=p.heights[j]
+ if(Number.isFinite(h)&&Number.isFinite(z))heights[i]=h+(z-h)*(at-lengths[j-1])/(lengths[j]-lengths[j-1]||1)-.35
+ }
+ }
  for(const [i,q] of stations.entries()){
  if(pick.line!=="now"){while(q.speedKmh>10&&radius(q.speedKmh)*Math.abs(q.curvature)>1)q.speedKmh-=5; if(q.speedKmh<speedKmh&&(!i||stations[i-1].speedKmh!==q.speedKmh))d.notes.push({level:"made",where:"km "+(q.s/1000).toFixed(3),what:"Bend speed "+q.speedKmh,why:"Limited radius"})}
  const window=heights.slice(Math.max(0,i-4),i+5)

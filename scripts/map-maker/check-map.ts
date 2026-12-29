@@ -12,6 +12,9 @@ export function checkMap(m:Atlas,coverage='b'){
  if(!m.cover.length&&!features.some(f=>f.layer==='cover'))say('default','cover','No land cover','Using grassland')
  for(const f of features)if(!['roads','streets','crossings','buildings','places','railways','water','coast','cover','land-use'].includes(f.layer))say('left-out',f.id,'Unknown layer '+f.layer,'Use a listed layer name')
  for(const s of m.styles)for(const k of ['climate','plants','buildings','signs','traffic'])if(s[k]==null)say('default',s.id,'No '+k,'Using fallback style')
+ if(meta.frame?.axes&&meta.frame.axes!=='east-north')say('stop','frame','Unexpected axis order','Use east-north in metres')
+ if(meta.frame?.kind!=='flat')say('stop','frame','Unknown frame','Choose flat or globe')
+ if((meta.frame?.lon==null)!==(meta.frame?.lat==null))say('stop','frame','Incomplete origin','Set both latitude and longitude')
  const z=([x,y]:XY)=>m.grids.map(g=>sample(g,x,y)).find(Number.isFinite)??NaN
  const marks=index(features.filter(v=>v.layer==='crossings'),v=>v.path)
  const lines=features.filter(f=>f.shape==='LineString'),shapes=new Map<string,string>()
@@ -23,6 +26,8 @@ export function checkMap(m:Atlas,coverage='b'){
  shapes.set(layer,shape)
  if(layer==='cover'&&!covers.includes(p.cover))say('default',id,'Unknown cover '+p.cover,'Use grassland')
  if(layer==='roads'){
+ if(p.heights&&p.heights.length!==path.length)say('note',id,'Height count differs from road vertices','Supply one height per vertex')
+ if(p.speedKmh!=null&&(!Number.isFinite(p.speedKmh)||p.speedKmh<=0))say('stop',id,'Invalid speed','Use positive km/h')
  if(meta.build?.some((b:any)=>b.road===id)&&coverage!=='now')notes.push(...(coverage==='a'?swath:traverse)(m,f))
  if(p.lanesEachWay!=null&&(!Number.isInteger(p.lanesEachWay)||p.lanesEachWay<1||p.lanesEachWay>12))say('stop',id,'Invalid number of lanes','Use a positive whole number per direction')
  if(shape!=='LineString'||path.length<2||!path.some(q=>dist(q,path[0])>.01))say('stop',id,'No length','Draw at least two distinct points')
