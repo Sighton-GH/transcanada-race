@@ -39,7 +39,8 @@ The list is `tools/audit/known-faults.json`; the check fails only on what is not
 - Two cars that hit each other still push within one step; only a car against something solid crumples over several.
 - A slow driver who keeps weaving needs almost two minutes to be caught at 60 km/h.
 - A wreck half in a lane holds drivers up: at worst 68 s in the runs measured, while the medics work in the road. In two runs of eight the wreck still
-  stood after four minutes; in one of them a long truck had pulled over between the crews and held the tow truck up.
+  stood after four minutes; in one of them a long truck had pulled over between the crews and held the tow truck up. A crew whose
+  vehicle is pushed off its spot no longer starts its work again, which kept the tow truck waiting too (29 December).
 - To check by hand: the pull of a bent wheel, how hard a crash feels, the crews and the stretcher up close, the tilting bed,
   the siren and radio, and a roadblock with rivals around you.
 

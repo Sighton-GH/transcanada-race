@@ -560,6 +560,8 @@ export class WorldActorManager {
         const t=car.crewTime=(car.crewTime??0)+VEHICLE_FIXED_DT;
         car.doorAngle=doorSwing(t,length);car.outside=excursion(t,length)>0;
       }else if(car.crewTime!==undefined){
+        // Pushed off its spot while they were out: they are back aboard. Starting the whole walk again where it comes to rest kept the tow truck waiting.
+        if(actor.crew?.route&&car.crewTime>1)actor.crew.boarded=true;
         delete car.crewTime;delete car.doorAngle;delete car.outside;
       }
       if(actor.crew){
