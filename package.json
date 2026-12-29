@@ -5,6 +5,8 @@
   "type": "module",
   "description": "Full-scale Canadian browser racing simulation — pre-release development",
   "scripts": {
+    "import-flat": "node scripts/make-map.mjs import-flat",
+    "import-osm": "node scripts/make-map.mjs import-osm",
     "map:check": "node scripts/make-map.mjs check",
     "make:leg": "node scripts/make-leg.mjs",
     "audit:map": "node scripts/audit-map.mjs",
@@ -43,6 +45,8 @@
     "structures:check": "node scripts/highway-structures.mjs check",
     "scenery:check": "node scripts/canyon-scenery.mjs check",
     "map:build": "node scripts/minimap.mjs build",
+    "import-flat": "node scripts/make-map.mjs import-flat",
+    "import-osm": "node scripts/make-map.mjs import-osm",
     "map:check": "node scripts/minimap.mjs check",
     "road-links:build": "node scripts/road-links.mjs build && node scripts/road-places.mjs build && node scripts/surroundings/fit-land.mjs build",
     "road-links:check": "node scripts/road-links.mjs check && node scripts/road-places.mjs check && node scripts/surroundings/fit-land.mjs check",

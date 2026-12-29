@@ -60,5 +60,5 @@ export function checkMap(m:Atlas){
  }
  const order=['stop','left-out','default','made','note']
  notes.sort((a,b)=>order.indexOf(a.level)-order.indexOf(b.level))
- return {notes,counts:{given:features.length,...Object.fromEntries(order.map(k=>[k,notes.filter(n=>n.level===k).length]))}}
+ return {notes,counts:{stop:notes.filter(n=>n.level==="stop").length,given:features.length,...Object.fromEntries(order.map(k=>[k,notes.filter(n=>n.level===k).length]))}}
 }
