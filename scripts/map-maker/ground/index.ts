@@ -1,3 +1,4 @@
+import { watershed, ocean } from './drainage.ts';
 import { smooth } from './e.ts';
 import { levels } from './river.ts';
 import { plain } from './now.ts';
@@ -28,9 +29,11 @@ export function ground(m: Atlas, mode: string): Ground {
     });
   });
   const near = index(segments, v => [v.a, v.b], 500);
-  const shores = m.features.filter(f => f.layer === 'coast');
+  const channel = mode === 'a' || mode === 'd' ? watershed(m, base) : () => 0;
+  const isSea = ocean(m);
+  const coverAt = (x: number, y: number) => isSea([x, y]) ? 'sea' : base.cover(x, y);
   return {
-    ...base, height(x, y) {
+    ...base, cover: coverAt, height(x, y) {
       const q: XY = [x, y], h = base.height(x, y), cell = base.cellM(x, y);
       if (!Number.isFinite(cell))
         return h;
@@ -40,7 +43,7 @@ export function ground(m: Atlas, mode: string): Ground {
       const u = (x - grid.west) / cell, v = (grid.north - y) / (grid.dy ?? cell);
       const lock = Math.min(1, Math.sin(Math.PI * u) ** 2 + Math.sin(Math.PI * v) ** 2);
       const slope = Math.hypot(base.height(x + 20, y) - base.height(x - 20, y), base.height(x, y + 20) - base.height(x, y - 20)) / 40;
-      let road = Infinity, river = Infinity, coast = Infinity, along = x, bed = h, width = 0;
+      let road = Infinity, river = Infinity, coast = Infinity, along = x, bed = h, width = 0, waterline = NaN;
       for (const t of near([q], 500)) {
         const p = nearest(q, t.a, t.b), r = dist(q, p);
         if (t.f.layer === 'roads')
@@ -52,19 +55,29 @@ export function ground(m: Atlas, mode: string): Ground {
           along = t.at + dist(t.a, p);
           width = t.f.p.widthM ?? Math.max(6, 3 * Math.sqrt(t.f.p.flowM3s ?? 0));
           const level = t.start + (t.end - t.start) * dist(t.a, p) / (dist(t.a, t.b) || 1);
-          bed = Math.abs(level - h) > (t.f.p.maxLevelChangeM ?? 5) ? h : level - Math.min(6, .6 + width * .07);
+          waterline = Math.abs(level - h) <= (t.f.p.maxLevelChangeM ?? 5) ? level : NaN;
+          bed = Number.isFinite(waterline) ? level - Math.min(6, .5 + width * .06 + Math.cbrt(t.f.p.flowM3s ?? 0) * .12) : h;
         }
       }
-      if (shores.some(f => f.p.kind === 'sea' && inside(q, f.path)))
+      if (isSea(q))
         return Math.min(0, h);
       const style = m.styles.find(s => !s.ring || inside(q, s.ring)), cover = base.cover(x, y);
       const scale = (cover === 'farmland' ? .12 : cover === 'rock' ? 1.4 : 1) * clamp(slope * 18, .08, 4) * clamp((style?.climate?.rain ?? 1000) / 1000, .3, 2);
-      const branch = tributary(along, Math.min(river, 500), m.meta.seed ?? 1);
+      const branch = channel(q) + tributary(along, Math.min(river, 500), m.meta.seed ?? 1) * clamp(1 - river / 500);
       const detail = mode === 'a' ? branch : mode === 'b' ? erode(x, y) : mode === 'c' ? profile(h, slope, (x + y * .3) / 180) : hybrid(branch, () => erode(x, y), road);
-      const value = h + lock * scale * detail * clamp(coast / 80);
+      let value = h + lock * scale * detail * clamp(coast / 80);
+      if (Number.isFinite(waterline) && river >= width && river < width * 6 && slope < .18) {
+        const bank = river - width, flood = waterline + .5 + bank * .012;
+        const shelf = flood + Math.floor(bank / Math.max(12, width * 1.4)) * .8;
+        value += lock * clamp(1 - bank / (width * 5)) * clamp(shelf - value, -2, 2);
+      }
       if (river < width)
         return value + clamp(1 - river / width) * Math.min(0, bed - value);
-      return coast < 50 ? value * (1 - lock * clamp(1 - coast / (slope > .25 ? 8 : 50))) : value;
+      if (coast < 60) {
+        const cliff = slope > .25 || cover === 'rock', target = cliff ? Math.min(h, coast * 3.5) : coast * .055;
+        return value + (target - value) * lock * clamp(1 - coast / (cliff ? 12 : 60));
+      }
+      return value;
     }
   };
 }

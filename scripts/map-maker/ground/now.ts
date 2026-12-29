@@ -32,7 +32,7 @@ export function plain(m: Atlas, interpolate = sample): Ground {
         if (k)
           return k;
       }
-      return nearby([[x, y]]).find(f => inside([x, y], f.path))?.p.cover ?? 'grassland';
+      return nearby([[x, y]]).find(f => inside([x, y], f.path) && !f.holes?.some(r => inside([x, y], r)))?.p.cover ?? 'grassland';
     }, cellM: (x, y) => grid(x, y)?.cell ?? Infinity
   };
 }

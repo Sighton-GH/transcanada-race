@@ -19,3 +19,18 @@ it.each(['now', 'a', 'b', 'c', 'd', 'e'])('records river fall in %s', mode => {
   const m = madeUp('valley');
   expect(preservation(m, ground(m, mode)).rivers[0].id).toBe('water');
 });
+import { ocean, watershed } from '../scripts/map-maker/ground/drainage.ts';
+import { plain } from '../scripts/map-maker/ground/now.ts';
+it('distinguishes a closed basin from connected sea', () => {
+  const m = madeUp();
+  m.grids = [{ rows: 3, cols: 3, north: 2, west: 0, cell: 1, values: [0, 1, 1, 1, -1, 1, 1, 1, 1] }];
+  const water = ocean(m);
+  expect(water([0, 2])).toBe(true);
+  expect(water([1, 1])).toBe(false);
+});
+it('routes tributaries independently of query order', () => {
+  const m = madeUp('valley'), a = watershed(m, plain(m)), b = watershed(m, plain(m));
+  a([30, 60]);
+  b([120, 90]);
+  expect(a([130, 100])).toBe(b([130, 100]));
+});
