@@ -1,5 +1,5 @@
 import type {Props,XY} from './types.ts'
-import {dist} from './geometry.ts'
+import {routePath,type Link} from './osm-path.ts'
 function attrs(s:string){
  const a:Props={}
  for(const m of s.matchAll(/([\w:]+)\s*=\s*(['"])(.*?)\2/g))a[m[1]]=m[3].replaceAll('&amp;','&').replaceAll('&quot;','"').replaceAll('&apos;',"'")
@@ -13,9 +13,9 @@ export function elements(s:string):Props[]{
  return {type:m[1],...attrs(m[2]),tags,nodes:Array.from(body.matchAll(/<nd\b([^>]*)>/g),n=>attrs(n[1]).ref)}
  })
 }
-export function osm(s:string,ref:string,from:XY,to:XY,project:(p:XY)=>XY){
+export function osm(s:string,ref:string,from:XY,to:XY,project:(p:XY)=>XY,mode="a"){
  const list=elements(s),nodes=new Map<string,XY>(),unknown:string[]=[],layers:Record<string,Props[]>={roads:[]}
- const graph=new Map<string,string[]>()
+ const graph=new Map<string,Link[]>(),source:{ids:string[];tags:Props;way:string}[]=[]
  for(const e of list)if(e.type==='node')nodes.set(String(e.id),project([+e.lon,+e.lat]))
  for(const e of list){
  const t=e.tags??{}
@@ -25,8 +25,14 @@ export function osm(s:string,ref:string,from:XY,to:XY,project:(p:XY)=>XY){
  const path=ids.map(id=>nodes.get(id)!)
  if(!path.length||path.some(p=>!p)){unknown.push('incomplete '+e.id);continue}
  if(t.highway&&t.ref?.split(/;\s*/).includes(ref)){
- for(let i=1;i<ids.length;i++)for(const [a,b] of [[ids[i-1],ids[i]],[ids[i],ids[i-1]]]){
- if(!graph.has(a))graph.set(a,[]);graph.get(a)!.push(b)
+ const way=String(e.id)
+ source.push({ids,tags:t,way})
+ for(const id of ids)if(!graph.has(id))graph.set(id,[])
+ const direction=mode==='now'?'no':t.oneway??(t.highway==='motorway'||t.junction==='roundabout'?'yes':'no')
+ for(let i=1;i<ids.length;i++){
+ const a=ids[i-1],b=ids[i]
+ if(direction!=='-1')graph.get(a)!.push({to:b,tags:t,way})
+ if(!['yes','true','1'].includes(direction))graph.get(b)!.push({to:a,tags:t,way})
  }
  continue
  }
@@ -35,21 +41,29 @@ export function osm(s:string,ref:string,from:XY,to:XY,project:(p:XY)=>XY){
  const type=path.length===1?'Point':ids[0]===ids.at(-1)&&!t.highway?'Polygon':'LineString'
  ;(layers[layer]??=[]).push({type:'Feature',properties:{...t,id:e.type+e.id,kind:t.highway??t.waterway??t.place,use:t.landuse??t.building,widthM:parseFloat(t.width)||undefined,population:Number(t.population)||undefined},geometry:{type,coordinates:type==='Polygon'?[path]:type==='Point'?path[0]:path}})
  }
- const snap=(p:XY)=>[...graph.keys()].reduce((a,b)=>dist(nodes.get(a)!,p)<dist(nodes.get(b)!,p)?a:b)
- if(!graph.size)throw Error('No road ref '+ref)
- const start=snap(project(from)),end=snap(project(to)),cost=new Map([[start,0]]),prev=new Map<string,string>(),open=new Set([start])
- while(open.size){
- const a=[...open].reduce((x,y)=>cost.get(x)!<cost.get(y)!?x:y);open.delete(a)
- if(a===end)break
- for(const b of graph.get(a)!){
- const c=cost.get(a)!+dist(nodes.get(a)!,nodes.get(b)!)
- if(c<(cost.get(b)??Infinity)){prev.set(b,a);cost.set(b,c);open.add(b)}
+ const result=routePath(nodes,graph,project(from),project(to),mode)
+ const used=new Set(result.links.map((link,i)=>JSON.stringify([link.way,...result.ids.slice(i,i+2).sort()])))
+ for(const {ids,tags,way} of source){
+ let run:string[]=[]
+ function flush(){
+ if(run.length>1){
+ const id='branch-'+way+'-'+run[0]
+ ;(layers.streets??=[]).push({type:'Feature',properties:{...tags,id,kind:tags.highway},geometry:{type:'LineString',coordinates:run.map(v=>nodes.get(v))}})
+ unknown.push(id+' kept as side road')
  }
+ run=[]
  }
- if(!prev.has(end))throw Error('Choose distinct ends on a connected road')
- const path:XY[]=[]
- for(let a:string|undefined=end;a;a=prev.get(a))path.push(nodes.get(a)!)
- layers.roads.push({type:'Feature',properties:{id:'main',ref,class:'national'},geometry:{type:'LineString',coordinates:path.reverse()}})
- unknown.push('Selected shortest connected branch of '+ref+' without direction restrictions')
+ for(let i=1;i<ids.length;i++){
+ if(used.has(JSON.stringify([way,...ids.slice(i-1,i+1).sort()]))){flush();continue}
+ if(!run.length)run.push(ids[i-1])
+ run.push(ids[i])
+ }
+ flush()
+ }
+ const t=result.links[0].tags
+ const speed=parseFloat(t.maxspeed)
+ const properties={id:'main',ref,name:t.name,class:t.highway==='motorway'?'motorway':'national',speedKmh:speed>0?Math.round(speed*(String(t.maxspeed).includes('mph')?1.609344:1)):undefined}
+ layers.roads.push({type:'Feature',properties,geometry:{type:'LineString',coordinates:result.ids.map(id=>nodes.get(id))}})
+ unknown.push('Road attributes taken from the first selected way. Routing trial '+mode)
  return {layers,unknown,road:'main',licences:['© OpenStreetMap contributors, ODbL 1.0']}
 }

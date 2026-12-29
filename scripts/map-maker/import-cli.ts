@@ -1,3 +1,4 @@
+import {choices} from './trials.ts'
 import {readFileSync,mkdirSync,writeFileSync,realpathSync} from 'node:fs'
 import {resolve,join,sep} from 'node:path'
 import {execFileSync} from 'node:child_process'
@@ -22,7 +23,7 @@ export function importMap(kind:string,flag:(k:string)=>string|undefined){
  for(const e of elements(data))if(e.type==='node')coords.push([+e.lon,+e.lat])
  const projected=execFileSync('gdaltransform',['-s_srs','EPSG:4326','-t_srs',crs],{input:coords.map(a=>a.join(' ')).join('\n')+'\n',maxBuffer:512e6}).toString().trim().split('\n')
  const xy=new Map(coords.map((q,i)=>[String(q),projected[i].split(' ').slice(0,2).map(Number) as XY]))
- const result=osm(data,need('ref'),from,to,p=>xy.get(String(p))!)
+ const result=osm(data,need('ref'),from,to,p=>xy.get(String(p))!,choices(flag('try')).osm)
  result.licences.push(need('licence'))
  const path=join(out,'dem.bin')
  execFileSync('gdalwarp',['-of','ENVI','-ot','Float32','-t_srs',crs,'-r','bilinear','-dstnodata','-9999',...need('dem').split(',').map(s=>resolve(s)),path])
