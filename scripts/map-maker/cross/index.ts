@@ -1,3 +1,4 @@
+import { circle, frontage, loop, rampProfile } from './layout.ts';
 import { separation } from './clearance.ts';
 import { template } from './a.ts';
 import { free } from './b.ts';
@@ -32,7 +33,8 @@ export function junctions(m: Atlas, d: Design, g: Ground, mode: string) {
       const major = f.layer === 'roads' || ['primary', 'secondary'].includes(f.p.kind);
       const minor = ['track', 'service', 'farm', 'lane'].includes(f.p.kind), limited = d.class === 'motorway' || f.p.class === 'motorway';
       const angleDeg = Math.acos(clamp(Math.abs((v[0] - u[0]) * (t.b[0] - t.a[0]) + (v[1] - u[1]) * (t.b[1] - t.a[1])) / (dist(u, v) * dist(t.a, t.b) || 1))) * 180 / Math.PI;
-      const joined = limited && minor && !mark && gather && q.s - gather.s < 1500;
+      const repeated = replace.has(f);
+      const joined = !repeated && limited && minor && !mark && gather && q.s - gather.s < 1500;
       const how = joined ? 'ends' : separation(d.class, f, mark);
       d.crossings.push({ s: q.s, other: f.id, how, angleDeg, from: mark ? 'given' : 'made' });
       const lateral = (side: number): XY => [p[0] + Math.cos(q.heading) * side, p[1] - Math.sin(q.heading) * side];
@@ -43,7 +45,9 @@ export function junctions(m: Atlas, d: Design, g: Ground, mode: string) {
         replace.set(f, routes.map((part, j) => {
           const side = Boolean(j) !== first;
           const end = side ? right : left, goal = side ? hub.right : hub.left;
-          return { ...f, id: f.id + '-access-' + j, path: dense([...part, end, goal], 15), p: { ...f.p, highway: 'service', bridge: false } };
+          return {
+            ...f, id: f.id + '-access-' + j, path: dense([...part.filter(w => dist(w, p) > 25), end, ...frontage(a, i, hub.s, side ? 1 : -1), goal], 15), p: { ...f.p, highway: 'service', bridge: false }
+          };
         }));
         continue;
       }
@@ -51,11 +55,26 @@ export function junctions(m: Atlas, d: Design, g: Ground, mode: string) {
         gather = { s: q.s, left, right };
       const clearance = mark?.p.clearanceM ?? f.p.clearanceM ?? r.clearance[f.layer];
       const level = q.z + (how === 'level' ? 0 : (how === 'over' ? -1 : 1) * (clearance + 1));
-      const path = dense([...f.path.slice(0, t.i + 1), how === 'level' ? v : p, ...f.path.slice(t.i + 1)], 10);
-      const heights = path.map(w => { const h = g.height(...w), k = clamp((dist(w, p) - 22) / Math.max(100, Math.abs(h - level) * 24)); return level + (h - level) * k * k * (3 - 2 * k); });
+      const previous = replace.get(f)?.[0];
+      const path = previous?.path ?? dense([...f.path.slice(0, t.i + 1), p, ...f.path.slice(t.i + 1)].filter((w, j, arr) => !j || dist(arr[j - 1], w) > .01), 10);
+      const form = mark?.p.layout ?? f.p.junction ?? (how === 'level' ? (major ? 'turn' : 'stop') : Math.min(dist(path[0], p), dist(path.at(-1)!, p)) < 55 ? 'trumpet' : angleDeg < 55 ? 'partial-cloverleaf' : 'diamond');
+      if (how === 'level') {
+        if (form === 'roundabout')
+          features.push(circle(f.id + '-circle-' + i, p, 16, q.z));
+        for (let k = i; k >= 0 && q.s - a[k].s < 120; k--) {
+          const w = a[k], ds = q.s - w.s;
+          w.speedKmh = Math.min(w.speedKmh, form === 'roundabout' ? 25 : 60);
+          if (form === 'turn') {
+            w.widthM += 3.3 * clamp(Math.min(ds / 15, (120 - ds) / 55));
+            if (ds >= 15 && ds <= 65)
+              w.lanes++;
+          }
+        }
+      }
+      const heights = path.map((w, k0) => { const h = previous?.p.heights?.[k0] ?? g.height(...w), k = clamp((dist(w, p) - 22) / Math.max(100, Math.abs(h - level) * 24)); return level + (h - level) * k * k * (3 - 2 * k); });
       const road = {
         ...f, path, p: {
-          ...f.p, heights, bridge: how === 'under' || how === 'ramps', tunnel: how === 'over', layer: how === 'level' ? 0 : how === 'over' ? -1 : 1, highway: minor ? 'track' : major ? 'secondary' : 'tertiary'
+          ...f.p, control: form, heights, bridge: how === 'under' || how === 'ramps', tunnel: how === 'over', layer: how === 'level' ? 0 : how === 'over' ? -1 : 1, highway: minor ? 'track' : major ? 'secondary' : 'tertiary'
         }
       };
       replace.set(f, [road]);
@@ -63,20 +82,26 @@ export function junctions(m: Atlas, d: Design, g: Ground, mode: string) {
         continue;
       for (const side of [-1, 1])
         for (const dir of [-1, 1]) {
+          if (form === 'half-diamond' && side < 0)
+            continue;
           let j = i;
-          while (j > 0 && j < a.length - 1 && Math.abs(a[j].s - q.s) < q.speedKmh * 3.5)
+          while (j > 0 && j < a.length - 1 && Math.abs(a[j].s - q.s) < Math.max(140, (q.speedKmh / 3.6) ** 2 / (dir < 0 ? 3.4 : 2.5) + 80))
             j += dir;
           const goal = side < 0 ? path[0] : path.at(-1)!;
           const end = path.reduce((prev, w) => dist(w, mix(p, goal, Math.min(1, 110 / (dist(p, goal) || 1)))) < dist(prev, mix(p, goal, Math.min(1, 110 / (dist(p, goal) || 1)))) ? w : prev);
-          const curve = (mode === 'a' ? template : free)(xy(a[j]), end, p, penalty);
+          const hook = (form === 'partial-cloverleaf' && dir === side) || (form === 'trumpet' && dir === 1 && side === 1);
+          const bent = hook ? loop(xy(a[j]), end, p, 34) : [];
+          const curve = bent.length && !bent.some(penalty) ? bent : (mode === 'a' ? template : free)(xy(a[j]), end, p, penalty);
           const ramp = dense(dir < 0 ? curve : curve.reverse(), 8);
           const z = heights[path.indexOf(end)];
+          if (dir === 1 && form === 'roundabout')
+            features.push(circle(f.id + '-circle-' + i + '-' + side, end, 14, z));
+          if (ramp.some(penalty))
+            d.notes.push({ level: 'stop', where: f.id, what: 'Obstructed ramp', why: 'Allow more room at the junction' });
+          const speed = hook ? 30 : Math.min(60, Math.round(q.speedKmh * .6));
           features.push({
-            id: f.id + '-ramp-' + dir + '-' + side, shape: 'LineString', layer: 'streets', path: ramp, p: {
-              highway: 'motorway_link', oneway: 'yes', maxspeed: '40', heights: ramp.map((_, k) => {
-                const t = dir < 0 ? k / (ramp.length - 1) : 1 - k / (ramp.length - 1);
-                return a[j].z + (z - a[j].z) * t * t * (3 - 2 * t);
-              })
+            id: f.id + '-ramp-' + i + '-' + dir + '-' + side, shape: 'LineString', layer: 'streets', path: ramp, p: {
+              highway: 'motorway_link', oneway: 'yes', maxspeed: String(speed), layout: form, heights: dir < 0 ? rampProfile(ramp, a[j].z, z) : rampProfile(ramp, z, a[j].z)
             }
           });
         }
