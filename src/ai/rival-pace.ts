@@ -1,3 +1,4 @@
+import {bankFactor} from '../world/styles/bank'
 // Rival race pace, shared by far-field rivals (stepRivals) and near physical rivals
 // (physical-agents.ts), so a rival drives the same whether or not the player can see it.
 // 06-RACER-AI and D39: same car abilities as the player, no catch-up, ranked by real progress.
@@ -107,6 +108,7 @@ export function rivalRoadLimitMps(rival: { traits: RivalTraits; carId: string },
             const near = (shape(s - STEP_M) + shape(s) + shape(s + STEP_M)) / 3; v = cornerMps(near, style, def.tyreGrip, wet, crest);
             if (v > ROUNDS_OFF_MPS) v = Math.max(ROUNDS_OFF_MPS, cornerMps((near * 3 + shape(s - 2 * STEP_M) + shape(s + 2 * STEP_M)) / 5, style, def.tyreGrip, wet, crest));
           }
+          v *= bankFactor(s);
           if (Math.abs(vertical) > 1e-5) v = Math.min(v, Math.sqrt(GRAVITY * (vertical > 0 ? DIP_G : CREST_G) / Math.abs(vertical)));
         }
         next = Math.min(v, Math.sqrt(next * next + slowing)); if (k < CHUNK) chunk[k] = next;

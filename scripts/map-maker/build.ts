@@ -21,6 +21,7 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data)}
  const check=checkMap(m)
  const g=ground(m,pick.ground),d=design(m,g,pick),plan=legs(m,d,root)
+ writeFileSync(join(work,'src/world/styles/active.ts'),'export const banks:readonly number[][]='+JSON.stringify(d.stations.map(q=>[q.s,-Math.sign(q.curvature)*q.fall]))+';\n')
  const report={sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,counts:check.counts,moved:d.moved,notes:[...check.notes,...d.notes]}
  save(root+'/report.json',bytes(report))
  save(root+'/report.md',Buffer.from('# Road report\n\n'+JSON.stringify({...report,notes:undefined})+'\n\n'+report.notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')).join('\n')))

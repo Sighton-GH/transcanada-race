@@ -1,4 +1,4 @@
-export const trials:Record<string,Record<string,string>>={ground:{now:'Bilinear',a:'Branch valleys',b:'Block erosion',c:'Slope profiles',d:'Roadside erosion and branches'},line:{now:'Corner cutting',a:'Spiral arcs',c:'Force relaxation',b:'Cost corridor'},profile:{now:'Moving mean'}}
+export const trials:Record<string,Record<string,string>>={ground:{now:'Bilinear',a:'Branch valleys',b:'Block erosion',c:'Slope profiles',d:'Roadside erosion and branches'},line:{now:'Corner cutting',a:'Spiral arcs',c:'Force relaxation',b:'Cost corridor'},profile:{now:'Moving mean',a:'Dynamic programme',c:'Turning knots',b:'Least squares'}}
 export function choices(arg=''){
  const pick:Record<string,string>={}
  for(const k in trials)pick[k]=arg==='now'?'now':Object.keys(trials[k]).at(-1)!

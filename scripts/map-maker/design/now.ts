@@ -1,3 +1,4 @@
+import {profile} from './profile.ts'
 import {align} from './line.ts'
 import {radius} from './rules.ts'
 import {speeds,type Atlas,type XY,type Ground,type Design,type Station} from '../types.ts'
@@ -45,5 +46,6 @@ export function design(m:Atlas,g:Ground,pick:Record<string,string>):Design{
  for(let j=1;j<path.length;j++)shift=Math.min(shift,dist(line[i],nearest(line[i],path[j-1],path[j])))
  if(shift>d.moved.mostM)d.moved={mostM:shift,atS:q.s}
  }
+ profile(m,d,g,pick.profile)
  return d
 }
