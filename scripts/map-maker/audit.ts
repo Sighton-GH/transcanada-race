@@ -18,7 +18,7 @@ export function audit(m: Atlas, mapped: Atlas, d: Design, g: Ground) {
   const usual = r.grade[d.class] ?? .1;
   const passes = [60, 100, 140, 200].flatMap(speed => [-1, 1].map(direction => ({ speed, direction, minLoadG: 1, maxLateralG: 0, maxRollDeg: 0, jumpRiskM: 0, slideRiskM: 0 })));
   for (let i = 1; i < a.length; i++) {
-    const q = a[i], p = a[i - 1], ds = q.s - p.s, grade = (q.z - p.z) / ds, k = Math.abs(q.curvature), S = sight(q.speedKmh, r), limit = Math.max(steep?.[i] ?? 0, steep?.[i - 1] ?? 0, usual) + .001;
+    const q = a[i], p = a[i - 1], ds = q.s - p.s, grade = (q.z - p.z) / ds, k = Math.abs(q.curvature), limit = Math.max(steep?.[i] ?? 0, steep?.[i - 1] ?? 0, usual) + .001;
     if (!Number.isFinite(grade + q.fall + k) || ds > 12.001 || ds <= 0)
       issue(q.s, 'Invalid station', 'Check spacing and source points', 100);
     if (Math.abs(grade) > limit)
@@ -29,7 +29,8 @@ export function audit(m: Atlas, mapped: Atlas, d: Design, g: Ground) {
     if (Math.abs(q.fall) > r.bank + .00001 || rate > allowed * 1.01)
       issue(q.s, 'Bank run-in', 'Start transition earlier', Math.max(1, rate / allowed));
     const prev = a[i - 2], vertical = prev ? 2 * (grade - (p.z - prev.z) / (p.s - prev.s)) / (q.s - prev.s) : 0;
-    const K = S * S / (vertical < 0 ? 658 : 120 + 3.5 * S);
+    // The curve is at the station before, whose speed counts.
+    const reach = sight(p.speedKmh, r), K = reach * reach / (vertical < 0 ? 658 : 120 + 3.5 * reach);
     if (Math.abs(vertical) * 100 * K > 1.02)
       issue(q.s, 'Sight distance', 'Flatten vertical curve', Math.abs(vertical) * 100 * K);
     for (const t of obstacles([xy(q)], 20))
