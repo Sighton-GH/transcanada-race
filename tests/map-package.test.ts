@@ -21,3 +21,15 @@ it('bounds the second easing on a bend',()=>{
  }
  })
 })
+import {gunzipSync} from 'node:zlib'
+it.each(['a','b'])('writes left first and separates ground halves %s',mode=>{
+ const m=madeUp(),g=plain(m),plan=legs(m,design(m,g,choices('now')),'test')
+ writePackage(plan,g,(path,b)=>{
+ if(!path.endsWith('.bin'))return
+ const tile=JSON.parse(gunzipSync(b).toString()),[road,terrain]=tile.pilotSurfaces
+ expect(road.positions[2]).toBeGreaterThan(road.positions[5])
+ expect(road.indices.slice(0,6)).toEqual([0,2,1,1,2,3])
+ const half=terrain.positions.length/6
+ expect(terrain.indices.slice(0,terrain.indices.length/2).every((v:number)=>v<half)).toBe(true)
+ },mode)
+})

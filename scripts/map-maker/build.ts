@@ -74,7 +74,7 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const styles=active(m,d,plan)
  const steps:Record<string,()=>void>={
  land:()=>{writeLand(mapped,g,d,plan,save);if(m.styles.length)save(root+'/models.json',bytes(warm(m)))},
- package:()=>writePackage(plan,g,save),
+ package:()=>writePackage(plan,g,save,pick.section),
  horizon:()=>horizon(mapped,d,g,plan,(name,data)=>put(join(work,name),data)),
  leg:()=>{
  put(join(work,'src/world/styles/active.ts'),Buffer.from(styles))

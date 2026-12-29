@@ -18,3 +18,4 @@ No runtime tests or drives run. Jobs without entries have not started. Estimates
 16 Done as a code review. design/resample, now, approach, profile, ground/river and index, review tests. Verify sharp bend pinning, downstream tolerance, speed envelopes and lane tapers. No road acceptance claimed.
 17 Job 1 follow-up. coverage a swaths, b cell traversal, globe, read-map, check-map, build, CLI, trials, format and tests. Verify no-data edges and geographic origin. Geographic grids must be preprojected.
 18 Job 2 follow-up. osm-path, import-osm, import-cli, trials, import tests. Compare osm a directed distance and b speed weighting. Check mixed speed units and split carriageways. No turn restrictions.
+19 Job 3 follow-up. section a dense and b compact, write-package, build, trials and tests. Corrected left/right vertex order and separated ground halves against hwy1/build-leg. Check banking, benches and interpolated tile frames first.
