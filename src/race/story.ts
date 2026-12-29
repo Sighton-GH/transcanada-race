@@ -90,7 +90,7 @@ export function chapterById(id: string): ChapterDefinition {
 }
 export function createStory(enabled = true): StoryState {
   const first = CHAPTERS[0]!;
-  if(routeLook)return {chapterId:first.id,visited:[first.id],visible:false,currentText:'',speaker:'',objective:routeLook.title,presentation:{beatIndex:0,beatElapsedS:0,completed:true}};
+  if(routeLook)return {chapterId:first.id,visited:[first.id],visible:false,currentText:routeLook.title,speaker:'Route',objective:routeLook.title,presentation:{beatIndex:0,beatElapsedS:0,completed:true}};
   return { chapterId: first.id, visited: [first.id], visible: enabled, currentText: first.text, speaker: first.speaker, objective: first.objective,
     presentation: { beatIndex: 0, beatElapsedS: 0, completed: !enabled } };
 }
