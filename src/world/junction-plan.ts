@@ -152,9 +152,11 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
     const key=Math.min(a.id,b.id)*n+Math.max(a.id,b.id);
     if(!border.delete(key))border.set(key,[a,b]);
   };
-  const occupied=new Set<string>();
+  const occupied=new Set<string>(),joining=new Set(side);
   parts.forEach((part,which)=>{
-    const refs=references[which],p:number[]=[],uv=Array.from(part.uvs),ix:number[]=[],f=part.mesh.indices;
+    // The gravel sheet runs on under the whole road: with the road's own corners in its edges it came up through the pavement at
+    // every row. So the roads that stood here take none of one another's corners, only their own and those of the part that joins them.
+    const refs=references[which],own=which<parts.length-1?new Set(refs):null,p:number[]=[],uv=Array.from(part.uvs),ix:number[]=[],f=part.mesh.indices;
     for(const c of refs)p.push(c.x,c.y,c.z);
     function edge(i:number,j:number,ring:number[]){
       const a=refs[i],b=refs[j],dx=b.x-a.x,dz=b.z-a.z,L=dx*dx+dz*dz;
@@ -164,7 +166,7 @@ export function stitchPlan(parts:Lease[],structure?:TileSurface,/** The verges a
         for(let v=Math.floor(Math.min(a.z,b.z)/4);v<=Math.floor(Math.max(a.z,b.z)/4);v++){
           const list=grid.get(bucket(u,v));if(!list)continue;
           for(const c of list){
-            if(c===a||c===b)continue;
+            if(c===a||c===b||own&&!own.has(c)&&!joining.has(c))continue;
             const t=((c.x-a.x)*dx+(c.z-a.z)*dz)/L;
             if(t<=0||t>=1||Math.abs(c.y-a.y-t*(b.y-a.y))>.33)continue;
             if(Math.hypot(c.x-a.x-t*dx,c.z-a.z-t*dz)<.002)cuts.push({c,t});

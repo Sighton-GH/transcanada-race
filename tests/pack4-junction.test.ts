@@ -44,3 +44,18 @@ it('closes a three centimetre parallel gap without moving the road',()=>{
  expect(side.mesh.positions[5]).toBeCloseTo(0);
  expect(host.mesh.indices.length).toBe(9);
 });
+it('leaves the gravel sheet under a road where it is when a side road joins',()=>{
+ // Three rows of road 8 m wide with a crown in the middle, and the sheet 10 cm under it, wider than the road and with nothing in between.
+ const rows=[0,4,8],road:number[]=[],gravel:number[]=[],f:number[]=[],g:number[]=[];
+ rows.forEach((z,i)=>{
+  road.push(-4,0,z,0,.06,z,4,0,z);gravel.push(-5,-.1,z,5,-.1,z);
+  if(i){for(const a of [3*i-3,3*i-2])f.push(a,a+3,a+1,a+1,a+3,a+4);g.push(2*i-2,2*i,2*i-1,2*i-1,2*i,2*i+1);}
+ });
+ const lease=(p:number[],ix:number[])=>({mesh:{positions:Float32Array.from(p),indices:Uint32Array.from(ix)},uvs:Array.from({length:p.length/3*2},()=>0)});
+ const host=lease(road,f),sheet=lease(gravel,g),side=lease([4,0,2,4,0,6,9,0,6,9,0,2],[0,1,2,0,2,3]);
+ stitchPlan([host,sheet,side],undefined);
+ const p=sheet.mesh.positions;
+ for(let i=0;i<p.length;i+=3)if(Math.abs(p[i]!)<3.9)expect(p[i+1]).toBeLessThan(-.09);
+ // The road itself still takes the corners of the side road.
+ expect(host.mesh.indices.length).toBeGreaterThan(f.length);
+});
