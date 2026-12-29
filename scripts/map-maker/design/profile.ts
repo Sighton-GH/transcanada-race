@@ -1,62 +1,114 @@
 import { separation } from '../cross/clearance.ts';
-import { anticipate, climbing } from './approach.ts';
-import { dynamic } from './profile-a.ts';
-import { least } from './profile-b.ts';
-import { spline } from './profile-c.ts';
 import { rules, sight, transition, radius } from './rules.ts';
+import { second, third, within } from './smooth.ts';
 import { index, hit, clamp, dist } from '../geometry.ts';
 import type { Atlas, Design, Ground, XY } from '../types.ts';
-export function profile(m: Atlas, d: Design, g: Ground, mode: string) {
-  if (mode === 'now')
-    return;
-  const a = d.stations, r = rules(m), grade = r.grade[d.class] ?? .1;
-  anticipate(a);
+const first = [-1, 1];
+/** The free height that water of this width needs under the road, and the depth of the deck or pipe above it. */
+export const overWater = (width: number, most: number) => width < 6 ? .9 : Math.min(most, .9 + .1 * width) + 1;
+/**
+ * The levels of the road, solved for its whole length at once. The road stays close to the ground, counted over its full
+ * width, while its slope changes slowly. Slopes keep to the class of road, crests and hollows keep the sight that the
+ * speed needs, and the road stays clear of the water, roads and railways it crosses.
+ */
+export function levels(m: Atlas, d: Design, g: Ground, given: (i: number) => number) {
+  const a = d.stations, n = a.length, r = rules(m), h = a.at(-1)!.s / (n - 1);
+  const steepest = r.grade[d.class] ?? .1;
+  // Heights the map gives for the road itself win over the ground.
+  const ground = a.map((q, i) => {
+    const z = given(i);
+    if (Number.isFinite(z))
+      return z;
+    const side = q.widthM / 2 + 1, x = Math.cos(q.heading) * side, y = -Math.sin(q.heading) * side;
+    return (2 * g.height(q.e, q.n) + g.height(q.e + x, q.n + y) + g.height(q.e - x, q.n - y)) / 4 + .35;
+  });
+  // Where the land climbs more than the class of road allows, a real road does too: over the length of a hill, not a bump.
+  const far = Math.max(1, Math.round(300 / h)), limit = a.map((_, i) => {
+    const u = Math.max(0, i - far), v = Math.min(n - 1, i + far);
+    return Math.max(steepest, Math.min(.16, 1.1 * Math.abs(ground[v] - ground[u]) / ((v - u) * h)));
+  });
+  for (let i = 0, from = -1; i <= n; i++) {
+    const over = i < n && limit[i] > steepest + .002;
+    if (over && from < 0)
+      from = i;
+    if (!over && from >= 0) {
+      const most = Math.max(...limit.slice(from, i));
+      d.notes.push({ level: 'made', where: 'km ' + (a[from].s / 1000).toFixed(2) + ' to ' + (a[i - 1].s / 1000).toFixed(2), what: 'Up to ' + (most * 100).toFixed(1) + '% steep', why: 'The ground climbs more than the ' + steepest * 100 + '% of this class of road' });
+      from = -1;
+    }
+  }
   const lines = index(m.features.filter(f => f.id !== d.roadId && r.clearance[f.layer] && f.shape === 'LineString').flatMap(f => f.path.slice(1).map((b, i) => ({ f, a: f.path[i], b }))), t => [t.a, t.b], 200);
+  const lakes = index(m.features.filter(f => f.layer === 'water' && f.shape === 'Polygon' && Number.isFinite(f.p.levelM)), f => f.path, 400);
   const marks = index(m.features.filter(f => f.layer === 'crossings'), f => f.path);
-  const grades = a.map(() => grade);
-  const floor = a.map((q, i) => {
-    if (!i)
-      return -Infinity;
-    const p: XY = [q.e, q.n], prev: XY = [a[i - 1].e, a[i - 1].n];
-    let z = -Infinity;
+  const floor = new Float64Array(n).fill(-1e4), ceiling = new Float64Array(n).fill(1e4), flat = limit.slice();
+  for (let i = 1; i < n; i++) {
+    const p: XY = [a[i].e, a[i].n], prev: XY = [a[i - 1].e, a[i - 1].n];
     for (const t of lines([prev, p])) {
       const point = hit(prev, p, t.a, t.b);
       if (!point)
         continue;
-      const mark = marks([point], 18).find(f => dist(f.path[0], point) < 18);
-      const level = separation(d.class, t.f, mark) === 'level' && t.f.layer !== 'water';
-      for (const sign of [-1, 1])
-        for (let k = i; a[k] && Math.abs(a[k].s - q.s) < (level ? 35 : 55); k += sign)
-          grades[k] = Math.min(grades[k], level ? .025 : .04);
-      if (t.f.layer === 'water' || separation(d.class, t.f, mark) === 'over')
-        z = Math.max(z, (t.f.p.levelM ?? g.height(q.e, q.n)) + (mark?.p.clearanceM ?? t.f.p.clearanceM ?? r.clearance[t.f.layer]) + 1);
+      const mark = marks([point], 18).find(f => dist(f.path[0], point) < 18), water = t.f.layer === 'water';
+      const how = water ? 'over' : separation(d.class, t.f, mark), width = t.f.p.widthM ?? (water ? 6 : 8);
+      const base = water ? t.f.p.levelM ?? g.height(...point) : g.height(...point), free = mark?.p.clearanceM ?? t.f.p.clearanceM;
+      const reach = how === 'level' ? 25 : width / 2 + 8;
+      for (let k = Math.max(0, i - Math.ceil(reach / h)); k < n && a[k].s < a[i].s + reach; k++) {
+        if (how === 'level')
+          flat[k] = Math.min(flat[k], .03);
+        else if (how === 'over')
+          floor[k] = Math.max(floor[k], base + (free != null ? free + 1 : water ? overWater(width, r.clearance.water) : r.clearance[t.f.layer] + 1));
+      }
     }
-    return z;
-  });
-  const z = a.map((q, i) => Math.max(floor[i], q.z)), h = mode === 'a' ? dynamic(a, z, grade) : mode === 'b' ? least(z) : spline(a, z);
-  const rate = a.map(q => r.bank / Math.max(40, transition(q.speedKmh, radius(q.speedKmh), r.jerk)));
-  for (const [i, q] of a.entries())
-    q.fall = -r.bank * clamp(q.curvature * radius(q.speedKmh, r.bank), -1, 1);
-  for (let pass = 0; pass < 36; pass++) {
-    for (let k = 1; k < a.length; k++) {
-      const dir = pass % 2 ? -1 : 1, i = dir === 1 ? k : a.length - 1 - k, j = i - dir, ds = a[k].s - a[k - 1].s;
-      const step = Math.abs(a[i].s - a[j].s), q = a[i];
-      h[i] = Math.max(floor[i], clamp(h[i], h[j] - Math.min(grades[i], grades[j]) * step, h[j] + Math.min(grades[i], grades[j]) * step));
-      q.fall = clamp(q.fall, a[j].fall - step * rate[i], a[j].fall + step * rate[i]);
-      if (!i || i === a.length - 1 || !ds)
-        continue;
-      const l = q.s - a[i - 1].s, u = a[i + 1].s - q.s, S = sight(q.speedKmh, r);
-      const mid = (h[i - 1] * u + h[i + 1] * l) / (u + l);
-      const K = S * S / (h[i] > mid ? 658 : 120 + 3.5 * S);
-      h[i] = Math.max(floor[i], clamp(h[i], mid - l * u / (200 * K), mid + l * u / (200 * K)));
+    for (const f of lakes([p]))
+      if (f.path.some((b, j) => j && hit(prev, p, f.path[j - 1], b)))
+        floor[i] = Math.max(floor[i], f.p.levelM + 1);
+  }
+  const goal = ground.map((z, i) => clamp(z, floor[i], ceiling[i])), hh = h * h;
+  const seq = (f: (i: number) => number, count: number) => Float64Array.from({ length: count }, (_, i) => f(i));
+  const crest = a.map(q => hh / 100 / (sight(q.speedKmh, r) ** 2 / 658)), sag = a.map(q => hh / 100 / (sight(q.speedKmh, r) ** 2 / (120 + 3.5 * sight(q.speedKmh, r))));
+  const solve = (step: number, start?: ArrayLike<number>) => {
+    // The same road in longer steps first, which finds the long climbs quickly.
+    const count = Math.floor((n - 1) / step) + 1, at = (i: number) => Math.min(n - 1, i * step), run = step * h;
+    const over = (list: ArrayLike<number>, i: number, best: (a: number, b: number) => number) => {
+      let v = list[at(i)];
+      for (let k = Math.max(0, at(i) - (step >> 1)); k <= Math.min(n - 1, at(i) + (step >> 1)); k++)
+        v = best(v, list[k]);
+      return v;
+    };
+    const low = seq(i => over(floor, i, Math.max), count), high = seq(i => over(ceiling, i, Math.min), count);
+    const steep = seq(i => Math.min(flat[at(i)], flat[at(i + 1)]) * run, count - 1), scale = step * step;
+    const up = seq(i => crest[at(i + 1)] * scale, count - 2), down = seq(i => sag[at(i + 1)] * scale, count - 2);
+    const usual = steepest * run, bend = up.reduce((x, y) => x + y, 0) / up.length;
+    return within(count, [
+      { row: [1], weight: () => 1 / 4, goal: i => goal[at(i)] },
+      { row: second, weight: () => .3 / bend ** 2 },
+      { row: third, weight: () => .3 / (bend * run / 40) ** 2 }
+    ], [
+      { row: [1], lo: low, hi: high, rho: .5 },
+      { row: first, lo: steep.map(v => -v), hi: steep, rho: 6 / usual ** 2 * run / 40 },
+      { row: second, lo: up.map(v => -v), hi: down, rho: 2 / bend ** 2 }
+    ], step > 1 ? 1200 : 900, start && seq(i => {
+      const j = Math.min(start.length - 2, Math.floor(i / 6)), t = Math.min(1.2, i / 6 - j);
+      return start[j] + (start[j + 1] - start[j]) * t;
+    }, count));
+  };
+  const z = solve(1, n > 60 ? solve(6) : undefined);
+  let short = 0, where = 0;
+  for (const [i, q] of a.entries()) {
+    q.z = z[i];
+    if (floor[i] - z[i] > short) {
+      short = floor[i] - z[i];
+      where = q.s;
     }
   }
-  // Raise approaches to satisfy clearance without exceeding the maximum grade.
-  for (let i = 1; i < a.length; i++)
-    h[i] = Math.max(h[i], h[i - 1] - Math.min(grades[i], grades[i - 1]) * (a[i].s - a[i - 1].s));
-  for (let i = a.length - 2; i >= 0; i--)
-    h[i] = Math.max(h[i], h[i + 1] - Math.min(grades[i], grades[i + 1]) * (a[i + 1].s - a[i].s));
-  for (const [i, q] of a.entries())
-    q.z = h[i];
-  climbing(d);
+  if (short > .1)
+    d.notes.push({ level: 'stop', where: 'km ' + (where / 1000).toFixed(3), what: 'Road ' + short.toFixed(1) + ' m too low over a crossing', why: 'No room for the climb at this class of road' });
+  // Banking follows the bend, changing no faster than a car can take at speed.
+  const rate = a.map(q => h * r.bank / Math.max(40, transition(q.speedKmh, radius(q.speedKmh), r.jerk)));
+  const lean = a.map(q => -r.bank * clamp(q.curvature * radius(q.speedKmh, r.bank), -1, 1));
+  const most = seq(i => Math.min(rate[i], rate[i + 1]), n - 1), usual = Math.max(...rate);
+  const fall = within(n, [
+    { row: [1], weight: () => 1 / r.bank ** 2, goal: i => lean[i] },
+    { row: second, weight: () => 20 / usual ** 2 }
+  ], [{ row: first, lo: most.map(v => -v), hi: most, rho: 2 / usual ** 2 }], 300, lean);
+  a.forEach((q, i) => q.fall = clamp(fall[i], -r.bank, r.bank));
 }

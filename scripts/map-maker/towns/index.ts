@@ -3,7 +3,7 @@ import { grid } from './b.ts';
 import { layered } from './c.ts';
 import { hit, index, mix, dist, nearest, inside } from '../geometry.ts';
 import type { Atlas, Ground, Design, Feature, XY } from '../types.ts';
-import { xy } from '../design/now.ts';
+import { xy } from '../design/road.ts';
 export function overlap(a: XY[], b: XY[]) {
   return inside(a[0], b) || inside(b[0], a) || a.some((p, i) => i && b.some((q, j) => j && hit(a[i - 1], p, b[j - 1], q)));
 }

@@ -2,7 +2,7 @@ import { circle, frontage, loop, rampProfile } from './layout.ts';
 import { separation } from './clearance.ts';
 import { template } from './a.ts';
 import { free } from './b.ts';
-import { dense, xy } from '../design/now.ts';
+import { dense, xy } from '../design/road.ts';
 import { rules } from '../design/rules.ts';
 import type { Atlas, Design, Ground, Feature, XY } from '../types.ts';
 import { hit, dist, index, inside, clamp, mix } from '../geometry.ts';

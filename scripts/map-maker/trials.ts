@@ -10,13 +10,11 @@ export const trials: Record<string, Record<string, string>> = {
   support: { now: 'No inventory', a: 'Thresholds', b: 'Change costs' },
   ground: {
     now: 'Bilinear', e: 'Shape-preserving cubic', a: 'Branch valleys', b: 'Block erosion', c: 'Slope profiles', d: 'Roadside erosion and branches'
-  },
-  line: { now: 'Corner cutting', a: 'Spiral arcs', c: 'Force relaxation', b: 'Cost corridor', d: 'One curve solved for the whole road' },
-  profile: { now: 'Moving mean', a: 'Dynamic programme', c: 'Turning knots', b: 'Least squares' }
+  }
 };
 // Explicit so adding an experiment cannot change established default output.
 export const defaults: Record<string, string> = {
-  coverage: 'c', osm: 'a', ground: 'd', line: 'b', profile: 'b', support: 'b',
+  coverage: 'c', osm: 'a', ground: 'd', support: 'b',
   cross: 'b', town: 'c', section: 'b', furniture: 'b'
 };
 export function choices(arg = '') {

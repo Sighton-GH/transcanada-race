@@ -1,5 +1,5 @@
 import type { Atlas, Design, Ground, XY, Feature, Props } from '../types.ts';
-import { xy } from '../design/now.ts';
+import { xy } from '../design/road.ts';
 import { index, mix, dist, inside, nearest, hit } from '../geometry.ts';
 interface Item {
   group: string;

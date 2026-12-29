@@ -89,7 +89,7 @@ export function within(n: number, wishes: Wish[], limits: Limit[], rounds: numbe
     });
     return band.factor();
   };
-  let answer = split(), out = x;
+  let answer = split(), out: Float64Array = x;
   limits.forEach((l, k) => held[k].z.forEach((_, i, z) => z[i] = Math.min(l.hi[i], Math.max(l.lo[i], apply(l.row, x, i)))));
   for (let round = 1; round <= rounds; round++) {
     const b = base.slice();

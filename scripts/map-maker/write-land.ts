@@ -4,7 +4,7 @@ import { gzipSync } from 'node:zlib';
 import type { Plan } from './write-leg.ts';
 import type { Atlas, Design, Ground, XY, Props } from './types.ts';
 import { bytes, type Save } from './write-package.ts';
-import { xy } from './design/now.ts';
+import { xy } from './design/road.ts';
 export function ribbon(path: XY[], width: number) {
   function side(k: number) {
     return path.map(([x, y], i): XY => {

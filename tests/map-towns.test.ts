@@ -1,6 +1,6 @@
 import { it, expect } from 'vitest';
 import { towns, overlap } from '../scripts/map-maker/towns/index.ts';
-import { design } from '../scripts/map-maker/design/now.ts';
+import { design } from '../scripts/map-maker/design/road.ts';
 import { madeUp } from '../scripts/map-maker/made-up.ts';
 import { plain } from '../scripts/map-maker/ground/now.ts';
 import { choices } from '../scripts/map-maker/trials.ts';

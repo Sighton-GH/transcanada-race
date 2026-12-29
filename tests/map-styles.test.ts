@@ -22,7 +22,7 @@ it('keeps region keys out of the extracted consumers', () => {
 });
 import { madeUp } from '../scripts/map-maker/made-up.ts';
 import { plain } from '../scripts/map-maker/ground/now.ts';
-import { design } from '../scripts/map-maker/design/now.ts';
+import { design } from '../scripts/map-maker/design/road.ts';
 import { choices } from '../scripts/map-maker/trials.ts';
 import { legs } from '../scripts/map-maker/write-leg.ts';
 import { active } from '../scripts/map-maker/styles.ts';

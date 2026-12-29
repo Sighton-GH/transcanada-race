@@ -25,7 +25,7 @@ import { execFileSync } from 'node:child_process';
 import type { Atlas } from './types.ts';
 import { checkMap } from './check-map.ts';
 import { ground } from './ground/index.ts';
-import { design } from './design/now.ts';
+import { design } from './design/road.ts';
 import { legs } from './write-leg.ts';
 import { writePackage, sha, bytes } from './write-package.ts';
 import { writeLand } from './write-land.ts';

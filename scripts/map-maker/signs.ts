@@ -2,7 +2,7 @@ import type { Atlas, Design, Props } from './types.ts';
 import type { Plan } from './write-leg.ts';
 import { sight } from './design/rules.ts';
 import { dist, index } from './geometry.ts';
-import { xy } from './design/now.ts';
+import { xy } from './design/road.ts';
 import type { SurveyedSign, SurveyedSigns } from '../../src/world/surveyed-signs.ts';
 import type { SignArt } from '../../src/world/road-signs.ts';
 export function signPlan(m: Atlas, d: Design, plan: Plan) {

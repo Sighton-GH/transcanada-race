@@ -3,7 +3,7 @@ import { preservation } from './ground/retention.ts';
 import type { Atlas, Ground, Design, Note } from './types.ts';
 import { rules, sight, radius, transition } from './design/rules.ts';
 import { dist, index, nearest } from './geometry.ts';
-import { xy } from './design/now.ts';
+import { xy } from './design/road.ts';
 export function audit(m: Atlas, mapped: Atlas, d: Design, g: Ground) {
   const a = d.stations, r = rules(m);
   const faults = new Map<string, {

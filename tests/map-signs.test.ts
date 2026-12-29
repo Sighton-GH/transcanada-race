@@ -2,7 +2,7 @@ import { it, expect } from 'vitest';
 import { signPlan } from '../scripts/map-maker/signs.ts';
 import { madeUp } from '../scripts/map-maker/made-up.ts';
 import { plain } from '../scripts/map-maker/ground/now.ts';
-import { design } from '../scripts/map-maker/design/now.ts';
+import { design } from '../scripts/map-maker/design/road.ts';
 import { choices } from '../scripts/map-maker/trials.ts';
 import { legs } from '../scripts/map-maker/write-leg.ts';
 it('puts kilometre and speed faces on the route', () => {
