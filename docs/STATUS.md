@@ -1,5 +1,13 @@
 # Development status
 
+## Lighter mirrors (G08, G16)
+
+- **Mirrors draw no grass blade by blade.** The blades near the car were all drawn again behind it. A mirror draws the cards of tufts in their place now, which step
+  back in front of the car where blades stand (`look/mirror-grass.ts`). On Extreme from the seat at km 690 the mirrors draw 712 thousand triangles a frame where it was
+  1,053, with 15 draws fewer. In pictures at km 300 and 690 the grass in them looks as before.
+- **Page work** stays the same within what single runs differ by: eight seat drives at km 690, old and new in turn, middle frame 64.1 and 61.9 ms. No graphics card has
+  measured it.
+
 ## The last land round: canyon cuts, falling creeks, high banks, parks (G02, G16, G29)
 
 Branch `land-last`, on `join-ten`. The last whole map check was stopped before it was through: run it once more and store its list (see `docs/HANDOVER.md`).

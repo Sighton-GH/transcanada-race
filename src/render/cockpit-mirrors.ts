@@ -13,6 +13,7 @@ import type { Scene } from '@babylonjs/core/scene';
 import type { CarMirrorSurface } from './car';
 import { beyondDrawRange } from './draw-candidates';
 import { mirrorTrees } from './look/forest';
+import { drawingMirror, type MirrorPlace } from './look/mirror-grass';
 
 const MIN_RESOLUTION = 16;
 const MAX_RESOLUTION = 1024;
@@ -121,8 +122,8 @@ class EyeMirrorTexture extends MirrorTexture {
     // than a WebGPU card may pass from the corners of a triangle to its pixels (16 values), which leaves the mirror black.
     // Babylon keeps defines per render pass. Its public setter invalidates every
     // material across all passes, even though only this target excludes shadows.
-    this.onBeforeRenderObservable.add(() => { this.shadowsOutside = scene.shadowsEnabled; scene['_shadowsEnabled'] = false; });
-    this.onAfterRenderObservable.add(() => { scene['_shadowsEnabled'] = this.shadowsOutside; });
+    this.onBeforeRenderObservable.add(() => { this.shadowsOutside = scene.shadowsEnabled; scene['_shadowsEnabled'] = false; drawingMirror(scene, true); });
+    this.onAfterRenderObservable.add(() => { scene['_shadowsEnabled'] = this.shadowsOutside; drawingMirror(scene, false); });
     this.getCustomRenderList = (_pass, candidates, length) => {
       const visible = this.visibleMeshes;
       visible.length = 0;
@@ -409,8 +410,9 @@ export class CockpitMirrors {
   private canRender(mesh: AbstractMesh): boolean {
     const playerRoot = this.playerRoot;
     if (!playerRoot || mesh === playerRoot || mesh.isDescendantOf(playerRoot) || this.mirrorMeshes.has(mesh)) return false;
-    // A mirror draws the far land itself, never its depth-only stand-in.
-    if ((mesh.metadata as { farOccluder?: boolean } | null)?.farOccluder || hasMirrorReflection(mesh.material)) return false;
+    // A mirror draws the far land itself, never its depth-only stand-in, and grass as cards, never blade by blade.
+    const own = mesh.metadata as (MirrorPlace & { farOccluder?: boolean }) | null;
+    if (own?.farOccluder || own?.notInMirrors || hasMirrorReflection(mesh.material)) return false;
     return true;
   }
 

@@ -6,6 +6,7 @@ import {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {Mesh} from '@babylonjs/core/Meshes/mesh';
 import {BLADE_LEVELS,bladeColour,clumpShape,Verge} from '../src/render/look/verge';
 import {bladesAt,FOREST_UNIFORMS,type ForestState} from '../src/render/look/forest-shaders';
+import {drawingMirror} from '../src/render/look/mirror-grass';
 import {VERGE_COLUMNS,VERGE_OFFSETS_M,VERGE_ROW_M,VERGE_STRIPS,vergeStrips} from '../src/render/look/verge-strips';
 import {bareGround} from '../src/app/tile-land';
 import {LAND} from '../src/world/land-classes';
@@ -38,6 +39,13 @@ describe('blades of grass by the road',()=>{
   const {position,blade,indices}=clumpShape();let top=0;for(let i=1;i<position.length;i+=3){expect(position[i]!).toBeGreaterThanOrEqual(0);top=Math.max(top,position[i]!);}
   expect(top).toBeGreaterThan(.9);expect(Math.max(...indices)).toBe(position.length/3-1);
   expect(new Set(Array.from({length:blade.length/20},(_,i)=>blade[i*20+3]!.toFixed(2))).size).toBeGreaterThan(8);
+ });
+ it('are left to the picture ahead: in a mirror the cards stand up to the road in their place',()=>{
+  const {verge,state,stands}=field(5);Object.assign(state,{lean:{x:0,z:0},car:{x:0,y:0,z:0}});expect(stands().every(m=>(m.metadata as {notInMirrors?:boolean}).notInMirrors===true)).toBe(true);
+  const cards=scene!.meshes.filter(m=>m.name==='verge-grass');expect(cards.length).toBeGreaterThan(0);expect(cards.some(m=>(m.metadata as {notInMirrors?:boolean}|null)?.notInMirrors)).toBe(false);
+  const plugin=(verge.material.pluginManager as unknown as {_plugins:{bindForSubMesh(u:unknown):void;name:string}[]})._plugins.find(p=>'form' in p)!;
+  const reach=()=>{let to=-1;plugin.bindForSubMesh({updateFloat4:(name:string,_smooth:number,blades:number)=>{if(name==='treeEdge')to=blades;},setTexture:()=>{}});return to;};
+  expect(reach()).toBe(state.bladeReachM);drawingMirror(scene!,true);expect(reach()).toBe(0);drawingMirror(scene!,false);expect(reach()).toBe(BLADE_LEVELS[5]!.reachM);
  });
  it('grow nowhere that a point is missing',()=>{
   // No grass from row 8 to 14 on the right: a driveway there.

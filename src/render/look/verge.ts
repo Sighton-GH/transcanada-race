@@ -18,6 +18,7 @@ import type {Scene} from '@babylonjs/core/scene';
 import type {TransformNode} from '@babylonjs/core/Meshes/transformNode';
 import type {SceneryLook} from '../scenery-look';
 import {GROUND_FILES} from '../generated/ground-art';
+import type {MirrorPlace} from './mirror-grass';
 import {bladesAt,ForestPlugin,smoothEdges,type ForestState} from './forest-shaders';
 import {BLADE_ROWS,VERGE_ROW_M,VERGE_COLUMNS,VERGE_STRIPS} from './verge-strips';
 import {landRegion} from './surface-look';
@@ -89,7 +90,7 @@ export function tuftColour([r,g,b,straw]:readonly [number,number,number,number],
  const light=r*.3+g*.6+b*.1,share=Math.min(.9,straw*.7+dead*.35);return [r+(light*1.17-r)*share,g+(light*1.03-g)*share,b+(light*.72-b)*share,.8];
 }
 /** What a mesh of blades holds: its clumps and the ground they cover (from and to in x, then in z). */
-interface Standing extends GrownOn {readonly clumps:number;readonly box:readonly [number,number,number,number]}
+interface Standing extends GrownOn,MirrorPlace {readonly clumps:number;readonly box:readonly [number,number,number,number]}
 interface Strips {/** Stretches of blades, by number. */readonly blades:Map<number,Mesh|null>;readonly points:Float32Array;readonly rows:number;readonly ground:ForestGround;readonly straw:number;readonly centres:Float32Array;readonly bladeCentres:Float32Array;readonly bounds:TreeBounds;readonly chunks:Map<number,Mesh|null>}
 /** Keep the same distance samples for the lifetime of the tile. Grass blades prefer the middle row by the
  * shoulder. Where that point is missing, take the first ground in the stretch, as for grass cards. */
@@ -291,7 +292,7 @@ export class Verge {
   // Transform that box when the parent rebases, without walking every instance.
   mesh.setBoundingInfo(bounds);
   mesh.onAfterWorldMatrixUpdateObservable.add(node=>bounds.update(node.getWorldMatrix()));
-  mesh.metadata={clumps:n,box:[min[0]!,max[0]!,min[2]!,max[2]!],...this.grownOn(x0,y0,z0)} satisfies Standing;this.bladesBuilt+=n;mesh.onDisposeObservable.addOnce(()=>{this.bladesBuilt-=n;});return mesh;
+  mesh.metadata={clumps:n,box:[min[0]!,max[0]!,min[2]!,max[2]!],notInMirrors:true,...this.grownOn(x0,y0,z0)} satisfies Standing;this.bladesBuilt+=n;mesh.onDisposeObservable.addOnce(()=>{this.bladesBuilt-=n;});return mesh;
  }
  private grownOn(x:number,y:number,z:number):GrownOn{return {spot:[x,y,z],tint:this.land?.colourAt(x,y,z)??null};}
  private grow(t:Strips,index:number):Mesh|null{

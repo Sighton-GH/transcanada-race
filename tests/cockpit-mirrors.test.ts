@@ -25,6 +25,7 @@ import { GameRenderer } from '../src/render/renderer';
 import { defaultSettings } from '../src/app/settings';
 import { createCampaign } from '../src/race/campaign';
 import { createVehicleState, VEHICLES } from '../src/vehicles';
+import { bladesFrom } from '../src/render/look/mirror-grass';
 import { atmosphereStub } from './support/atmosphere-stub';
 
 const fixtures: Array<{ scene: Scene; engine: NullEngine }> = [];
@@ -477,6 +478,19 @@ describe('cockpit planar mirrors', () => {
     let drawn: readonly unknown[] = []; texture.getCustomRenderList = (...args) => drawn = [...select(...args)!];
     mirrors.update(camera.position, 128); scene.render();
     expect(drawn).toContain(tree); expect(drawn).not.toContain(caster);
+    mirrors.dispose();
+  });
+
+  it('leaves the blades of grass out, and says so while it draws, so that the cards stand in their place', () => {
+    const scene = fixture(), root = new TransformNode('player', scene), camera = new FreeCamera('driver', Vector3.Zero(), scene);
+    scene.activeCamera = camera;
+    const pane = makeMirror(scene, root, 'pane'), cards = MeshBuilder.CreateBox('verge-grass', { size: 10 }, scene), blades = MeshBuilder.CreateBox('verge-blades', { size: 10 }, scene);
+    pane.mesh.position.z = 1; cards.position.z = blades.position.z = -20; blades.metadata = { notInMirrors: true };
+    const mirrors = new CockpitMirrors(scene, [pane.surface], root), texture = pane.material.reflectionTexture as MirrorTexture, select = texture.getCustomRenderList!;
+    let drawn: readonly unknown[] = [], during = -1; texture.getCustomRenderList = (...args) => { during = bladesFrom(scene, 58); return drawn = [...select(...args)!]; };
+    mirrors.update(camera.position, 128); scene.render();
+    expect(drawn).toContain(cards); expect(drawn).not.toContain(blades);
+    expect(during).toBe(0); expect(bladesFrom(scene, 58)).toBe(58);
     mirrors.dispose();
   });
 

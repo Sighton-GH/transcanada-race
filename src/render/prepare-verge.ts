@@ -5,13 +5,14 @@ import type { Scene } from '@babylonjs/core/scene';
 import { BLADE_LEVELS, VERGE_LEVELS, type Verge } from './look/verge';
 
 /** Decks and galleries can leave no verge within the starting camera's reach.
- * Exercise the blade vertex layout in the discarded cockpit and mirror passes.
+ * Exercise the blade vertex layout in the discarded cockpit pass. Mirrors draw no blades (look/mirror-grass.ts).
  * Identical corners keep the triangle degenerate even after the wind transform. */
 export function prepareVerge(scene: Scene, verge: Pick<Verge,'bladeMaterial'>, detail: number): Mesh | null {
   if (!BLADE_LEVELS[detail]?.reachM) return null;
   if (scene.meshes.some(m => m.material === verge.bladeMaterial && m.hasThinInstances && m.isVisible && m.isEnabled())) return null;
   const mesh = new Mesh('warm-verge-blades', scene);
   mesh.material = verge.bladeMaterial;
+  mesh.metadata = { notInMirrors: true };
   mesh.receiveShadows = true;
   mesh.isPickable = false;
   mesh.alwaysSelectAsActiveMesh = true;

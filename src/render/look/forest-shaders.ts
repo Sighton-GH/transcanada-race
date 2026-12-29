@@ -19,6 +19,7 @@ import {globals,toGlsl,toWgsl} from './shader-dialect';
 import {TREE_SHEET,TREE_TABLE} from '../generated/trees';
 import {habitOf,type ForestSpecies} from '../../world/forest-mix';
 import {CLOSE_WHOLE} from './close-reach';
+import {bladesFrom} from './mirror-grass';
 
 /** What all trees are drawn with this frame. */
 export interface ForestState {
@@ -328,7 +329,7 @@ export class ForestPlugin extends MaterialPluginBase {
  override isReadyForSubMesh():boolean{return this.sheets.every(t=>!!t?.isReady());}
  override getUniforms(){const text=FOREST_UNIFORMS.map(n=>`uniform vec4 ${n};`).join('\n')+'\n';return {ubo:FOREST_UNIFORMS.map(name=>({name,size:4,type:'vec4'})),vertex:text,fragment:text};}
  override bindForSubMesh(u:UniformBuffer):void{
-  const s=this.state,[colour,shape]=this.sheets;u.updateFloat4('treeState',s.nearReachM,s.timeS%3600,s.windy,s.vergeReachM);u.updateFloat4('treeSnow',Math.max(-1e4,s.snowLineM),s.snowAll,s.lean.x,s.lean.z);u.updateFloat4('treeCar',s.car.x,s.car.y,s.car.z,s.clear);u.updateFloat4('treeEdge',s.smooth?1:0,s.bladeReachM,Math.max(1,s.closeReachM),this.planted?s.plantedReachM:0);
+  const s=this.state,[colour,shape]=this.sheets;u.updateFloat4('treeState',s.nearReachM,s.timeS%3600,s.windy,s.vergeReachM);u.updateFloat4('treeSnow',Math.max(-1e4,s.snowLineM),s.snowAll,s.lean.x,s.lean.z);u.updateFloat4('treeCar',s.car.x,s.car.y,s.car.z,s.clear);u.updateFloat4('treeEdge',s.smooth?1:0,bladesFrom(this._material.getScene(),s.bladeReachM),Math.max(1,s.closeReachM),this.planted?s.plantedReachM:0);
   if(trials.sharp==='a')u.updateFloat4('treePrevious',s.previousEyeX??0,s.previousTime??0,s.previousEyeZ??0,0)
   if(colour)u.setTexture('treeColour',colour);if(shape)u.setTexture('treeShape',shape);
  }

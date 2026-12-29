@@ -14,6 +14,8 @@ it('prepares one shadow-receiving blade layout at a bare bridge and releases it 
     expect(sample.material).toBe(verge.bladeMaterial);
     expect(sample.receiveShadows && sample.alwaysSelectAsActiveMesh).toBe(true);
     expect(sample.thinInstanceCount).toBe(1);
+    // No mirror draws a blade, so none builds its shader.
+    expect(sample.metadata).toEqual({notInMirrors: true});
     expect(sample.getVerticesDataKinds()).toEqual(expect.arrayContaining(['position','bladeAt','treeSpot','treeLook','treeTone','world0']));
     expect(prepareVerge(scene,verge,5)).toBeNull();
     sample.dispose();
