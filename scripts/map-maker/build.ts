@@ -1,3 +1,13 @@
+import {selection} from './stages.ts'
+import {createHash} from 'node:crypto'
+import {statSync} from 'node:fs'
+import type {Grid} from './types.ts'
+function gridHash({values,...header}:Grid){
+ const hash=createHash('sha256').update(bytes(header))
+ if(ArrayBuffer.isView(values))hash.update(new Uint8Array(values.buffer,values.byteOffset,values.byteLength))
+ else hash.update(bytes(values))
+ return hash.digest('hex')
+}
 import {audit} from './audit.ts'
 import {warm} from './warm.ts'
 import {signPlan} from './signs.ts'
@@ -19,31 +29,87 @@ import {writeLand} from './write-land.ts'
 export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const git=(...a:string[])=>execFileSync('git',a,{encoding:'utf8'}).trim()
  const rev=git('rev-parse','HEAD')
- const key=sha(bytes([rev,m.meta,m.features,pick,m.styles,m.grids.map(g=>sha(bytes(g.values))),m.cover.map(g=>sha(bytes(g.values)))])).slice(0,20)
+ const key=sha(bytes([rev,m.meta,m.features,pick,m.styles,m.grids.map(gridHash),m.cover.map(gridHash)])).slice(0,20)
  const root='node_modules/.cache/map-maker/'+key
  const work=resolve('..','roads-'+key)
  if(!existsSync(work))git('worktree','add','--detach',work,rev)
  if(git('-C',work,'rev-parse','HEAD')!==rev||!readFileSync(join(work,'.git'),'utf8').startsWith('gitdir:'))throw Error('Unexpected build directory')
  if(!existsSync(join(work,'node_modules')))symlinkSync(resolve('node_modules'),join(work,'node_modules'),'dir')
- const save=(path:string,data:Buffer)=>{if(!path.startsWith(root+'/')||data.length>24*1024**2&&path.includes('/world/'))throw Error('Invalid package file '+path)
- mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data)}
- const check=checkMap(m)
- const g=ground(m,pick.ground),d=design(m,g,pick),plan=legs(m,d,root)
- writeFileSync(join(work,'src/world/styles/active.ts'),active(m,d,plan))
- const mapped=towns(junctions(m,d,g,pick.cross),g,d,pick.town)
- horizon(mapped,d,g,plan,(name,data)=>{const path=join(work,name);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data)})
- if(m.styles.length)save(root+'/models.json',bytes(warm(m)))
- const checks=audit(m,mapped,d,g)
- const report={checks,sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes:[...checks.faults,...check.notes,...d.notes]}
- save(root+'/report.json',bytes(report))
- save(root+'/report.md',Buffer.from('# Road report\n\n'+JSON.stringify({...report,notes:undefined})+'\n\n'+report.notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')).join('\n')))
- console.log(resolve(root),work)
- save(plan.spec.generator.inventory,bytes({...inventory(d,plan),...signPlan(mapped,d,plan)}))
- writePackage(plan,g,save)
- writeLand(mapped,g,d,plan,save)
+ const selected=selection(args),timings:Record<string,{seconds:number;rssMB:number}>={}
+ const digest:Record<string,string>={}
+ const checking=args.includes('--check')
+ const summary=root+'/files.json'
+ const old:Record<string,string>=existsSync(summary)?JSON.parse(readFileSync(summary,'utf8')):{}
+ function put(path:string,data:Buffer){
+ const name=path.startsWith(work)?path.slice(work.length+1):path
+ if(data.length>24*1024**2&&(name.includes('/world/')||name.startsWith('public/')))throw Error('Asset over 24 MB '+name)
+ const hash=sha(data)
+ if(checking&&old[name]&&old[name]!==hash)throw Error('Rebuild differs at '+name)
+ digest[name]=hash
+ mkdirSync(dirname(path),{recursive:true})
+ if(!existsSync(path)||statSync(path).size!==data.length||sha(readFileSync(path))!==hash)writeFileSync(path,data)
+ }
+ function save(path:string,data:Buffer){
+ if(!path.startsWith(root+'/'))throw Error('Outside map cache')
+ put(path,data)
+ }
+ function stage<T>(name:string,run:()=>T){
+ const start=performance.now()
+ console.error('Starting',name)
+ try{return run()}finally{
+ timings[name]={seconds:(performance.now()-start)/1000,rssMB:Math.round(process.memoryUsage().rss/1e6)}
+ console.error(name,timings[name])
+ }
+ }
+ console.error('Output',resolve(root),'copy',work)
+ mkdirSync(root,{recursive:true})
+ const check=stage('check',()=>checkMap(m))
+ if(check.counts.stop)throw Error('Fix the map before building')
+ if(selected.at(-1)==='check')return root
+ const g=stage('ground',()=>ground(m,pick.ground))
+ if(selected.at(-1)==='ground')return root
+ const d=stage('design',()=>design(m,g,pick)),plan=legs(m,d,root)
  const route=root+'/map.json'
+ const mapped=stage('land plan',()=>towns(junctions(m,d,g,pick.cross),g,d,pick.town))
+ const styles=active(m,d,plan)
+ const steps:Record<string,()=>void>={
+ land:()=>{writeLand(mapped,g,d,plan,save);if(m.styles.length)save(root+'/models.json',bytes(warm(m)))},
+ package:()=>writePackage(plan,g,save),
+ horizon:()=>horizon(mapped,d,g,plan,(name,data)=>put(join(work,name),data)),
+ leg:()=>{
+ put(join(work,'src/world/styles/active.ts'),Buffer.from(styles))
+ save(plan.spec.generator.inventory,bytes({...inventory(d,plan),...signPlan(mapped,d,plan)}))
  save(route,bytes(plan.spec))
- execFileSync('npm',['run','make:leg','--','--route',route,...args.filter(v=>['--restart','--no-audit'].includes(v))],{cwd:work,stdio:'inherit'})
- if(checks.faults.length)throw Error("Road checks failed. Read "+root+"/report.md")
+ }}
+ const checks=stage('audit',()=>audit(m,mapped,d,g))
+ let status='in progress'
+ function report(){
+ const notes=[...checks.faults,...check.notes,...d.notes]
+ const result={status,timings,checks,sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes}
+ writeFileSync(root+'/report.json',bytes(result))
+ const md=['# Road report',status,'## Findings',...notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')),'## Build details','```json',JSON.stringify({...result,notes:undefined},null,2),'```']
+ writeFileSync(root+'/report.md',md.join('\n'))
+ }
+ function generate(){
+ for(const name of selected)if(steps[name])stage(name,steps[name])
+ }
+ try{
+ generate()
+ if(checking){
+ const first={...digest}
+ Object.assign(old,first)
+ for(const name in digest)delete digest[name]
+ generate()
+ if(JSON.stringify(first)!==JSON.stringify(digest))throw Error('Rebuild file list differs')
+ }
+ writeFileSync(summary,bytes({...old,...digest}))
+ if(selected.includes('make-leg')){
+ if(!existsSync(route))throw Error('Build the leg stage first')
+ stage('make-leg',()=>execFileSync('npm',['run','make:leg','--','--route',route,...args.filter(v=>['--restart','--no-audit'].includes(v))],{cwd:work,stdio:'inherit'}))
+ }
+ status=selected.includes('make-leg')?'Generated':'Selected stages complete'
+ if(selected.includes('audit')&&checks.faults.length)throw Error('Road checks failed. Read '+root+'/report.md')
+ }catch(e){status=String(e);throw e}
+ finally{report()}
  return root
 }

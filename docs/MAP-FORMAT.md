@@ -96,3 +96,9 @@ NOTE     roads r1 km 1.52: turns 117 degrees at 240 m radius straight after 1,51
 - Exit code 1 only with a STOP. `--json` writes the same as data.
 
 Grid headers use west and north at the first sample centre, cell in metres, optional dy for row spacing, order north-first, optional nodata and legend keyed by byte value. Use file for an explicit relative binary path. Import geographic data with import-osm to project it first.
+
+## Import table
+
+The flat importer takes a JSON object with road (selected id), grids and layers. Each grid gives file (NumPy array), header (JSON), cell, west and north (names of header fields), optional corner (true to shift half a cell), and optional legend for cover. Each layer gives file, layer, optional shape filter, fields mapping output keys to source keys, set for constants and words for value translations. The importer reads row-major f4, f8, i2 and u1 arrays. The stored binary form is little-endian f4 for height or u1 for cover.
+
+Optional standards override the class tables in scripts/map-maker/standards.json. A style may specify base for legacy vegetation, names by language are under feature properties.names, and frame.timezone accepts an IANA identifier. Imported geographic grids are projected with GDAL. Choices include menu, traffic, lanes, signs, limits, sunLatitude and storage. The current writer always uses private cache storage.
