@@ -12,7 +12,7 @@ function gridHash({values,...header}:Grid){
 import {audit} from './audit.ts'
 import {warm} from './warm.ts'
 import {signPlan} from './signs.ts'
-import {horizon} from './horizon.ts'
+import {horizon} from './workers.ts'
 import {towns} from './towns/index.ts'
 import {active} from './styles.ts'
 import {junctions} from './cross/index.ts'
@@ -76,7 +76,7 @@ export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const steps:Record<string,()=>void>={
  land:()=>{writeLand(mapped,g,d,plan,save,pick.furniture);if(m.styles.length)save(root+'/models.json',bytes(warm(m)))},
  package:()=>writePackage(plan,g,save,pick.section),
- horizon:()=>horizon(mapped,d,g,plan,(name,data)=>put(join(work,name),data)),
+
  leg:()=>{
  put(join(work,'src/world/styles/active.ts'),Buffer.from(styles))
  save(plan.spec.generator.inventory,bytes({...inventory(d,plan),...signPlan(mapped,d,plan)}))
@@ -92,16 +92,24 @@ export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const md=['# Road report',status,'## Findings',...notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')),'## Build details','```json',JSON.stringify({...result,notes:undefined},null,2),'```']
  writeFileSync(root+'/report.md',md.join('\n'))
  }
- function generate(){
- for(const name of selected)if(steps[name])stage(name,steps[name])
+ async function generate(){
+ for(const name of selected){
+ if(name==='horizon'){
+ const start=performance.now(),i=args.indexOf('--workers')
+ console.error('Starting horizon')
+ await horizon(mapped,m,d,g,plan,(name,data)=>put(join(work,name),data),pick.ground,i<0?1:Number(args[i+1]))
+ timings.horizon={seconds:(performance.now()-start)/1000,rssMB:Math.round(process.memoryUsage().rss/1e6)}
+ console.error(name,timings.horizon)
+ }else if(steps[name])stage(name,steps[name])
+ }
  }
  try{
- generate()
+ await generate()
  if(checking){
  const first={...digest}
  Object.assign(old,first)
  for(const name in digest)delete digest[name]
- generate()
+ await generate()
  if(JSON.stringify(first)!==JSON.stringify(digest))throw Error('Rebuild file list differs')
  }
  writeFileSync(summary,bytes({...old,...digest}))

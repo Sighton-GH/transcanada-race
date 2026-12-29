@@ -9,7 +9,7 @@ Use Node 24 and run `npm ci` once. Install Python with numpy, scipy, shapely and
 
 ## Resume and compare
 
-Rerun the same command after an interruption. The cache key includes map data, options and committed code. The downstream generator resumes automatically. Use `--restart` to repeat it. Stages in order are check, ground, design, land, package, horizon, leg, audit, make-leg. Select a range with `--from` and `--to` or a stage with `--only`. The in-memory prerequisites and diagnostics can run again. Use `--check` to repeat selected package writers and compare hashes. This excludes downstream files and timing data. Generation is serial.
+Rerun the same command after an interruption. The cache key includes map data, options and committed code. The downstream generator resumes automatically. Use `--restart` to repeat it. Stages in order are check, ground, design, land, package, horizon, leg, audit, make-leg. Select a range with `--from` and `--to` or a stage with `--only`. The in-memory prerequisites and diagnostics can run again. Use `--check` to repeat selected package writers and compare hashes. This excludes downstream files and timing data. Use `--workers 8` for parallel horizon tiles. The default is one worker. Large grids lower the worker count to bound memory. Other stages run in order.
 
 ## Size and limits
 

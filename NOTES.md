@@ -24,3 +24,4 @@ No runtime tests or drives run. Jobs without entries have not started. Estimates
 22 Geography review. projection, write-leg, horizon, globe and projection tests. Replaced spherical conversion to meet route scale checks at low latitude. Test round trips, date line and far edges.
 23 Job 4 follow-up. ground/e, now, index, retention, trials, audit and tests. Ground e monotone cubic alone, a and d use it as their base. Report includes surveyed sample change, coast vertex changes and river bed fall. Verify seams and constrained level exceptions.
 24 Job 10 follow-up. towns/furniture a fixed side and b alternating with driveway access, write-land, trials, build, tests. Check railway halts, field boundaries and cross-street clearance. Placement conservative where roads are close.
+25 Job 15 follow-up. workers, horizon, build, guide and tests. Compare --workers 1 and 8 on same cache with --check. Worker count bounded by estimated input size. No scaling measurements.

@@ -15,7 +15,8 @@ export function pack(h:Int32Array,cover:Uint8Array){
  }
  return gzipSync(b,{level:9})
 }
-export function horizon(m:Atlas,d:Design,g:Ground,plan:Plan,emit:Save){
+export interface Extent {anchor:{lat:number;lon:number};mid:{e:number;n:number};far:string[];near:string[]}
+export function extent(m:Atlas,d:Design,plan:Plan):Extent{
  const origin=plan.geo([0,0]),mid=d.stations[Math.floor(d.stations.length/2)]
  const anchor=m.meta.frame.lon==null?plan.spec.frameOrigin:origin
  const far=new Set<string>(),near=new Set<string>()
@@ -27,6 +28,9 @@ export function horizon(m:Atlas,d:Design,g:Ground,plan:Plan,emit:Save){
  include(far,lon/.75,lat/.5,1.34/cos,2)
  include(near,(lon+180)/360*1024,(1-Math.asinh(Math.tan(lat*rad))/Math.PI)*512,.83/cos,.83/cos)
  }
+ return {anchor,mid,far:[...far],near:[...near]}
+}
+export function terrainTiles(m:Atlas,g:Ground,{anchor,mid,far,near}:Extent,emit:Save){
  let invented=0
  const sample=(lon:number,lat:number)=>{
  const p=forward(lon,lat,anchor)
@@ -49,8 +53,7 @@ export function horizon(m:Atlas,d:Design,g:Ground,plan:Plan,emit:Save){
  const sha256=sha(b),url='/art/far-terrain/map-'+sha256.slice(0,16)+'.bin'
  emit('public'+url,b);tiles.push({west,south,columns:126,rows:126,url,sha256,bytes:b.length,maxHeightM})
  }
- const attribution=m.meta.licences??['Map']
- emit('src/render/generated/far-terrain.ts',Buffer.from('export const FAR_TERRAIN_TILES='+JSON.stringify({id:'map',dLon:.006,dLat:.004,tileLon:.75,tileLat:.5,encoding:'Int16',source:'Map',attribution:attribution.join(', '),tiles})+';\n'))
+
  for(const key of near){
  const [x,y]=key.split(',').map(Number),h=new Int32Array(257**2),cover=new Uint8Array(h.length)
  let max=0
@@ -64,8 +67,15 @@ export function horizon(m:Atlas,d:Design,g:Ground,plan:Plan,emit:Save){
  emit('public/art/mountain-tiles/10-'+x+'-'+y+'-'+digest+'.bin',b)
  mountains.push([x,y,digest,b.length,Math.round(max)])
  }
+ return {invented,tiles,mountains}
+}
+export type TileGroup=ReturnType<typeof terrainTiles>
+export function assemble(m:Atlas,d:Design,plan:Plan,groups:TileGroup[],emit:Save){
+ const attribution=m.meta.licences??['Map']
+ const invented=groups.reduce((n,g)=>n+g.invented,0),tiles=groups.flatMap(g=>g.tiles),mountains=groups.flatMap(g=>g.mountains)
+ emit('src/render/generated/far-terrain.ts',Buffer.from('export const FAR_TERRAIN_TILES='+JSON.stringify({id:'map',dLon:.006,dLat:.004,tileLon:.75,tileLat:.5,encoding:'Int16',source:'Map',attribution:attribution.join(', '),tiles})+';\n'))
  emit('src/render/generated/mountain-tiles.ts',Buffer.from('export const MOUNTAIN_TILES:readonly [number,number,string,number,number][]='+JSON.stringify(mountains)+';\n'))
- if(invented)d.notes.push({level:'made',where:'Horizon',what:invented+' extrapolated samples',why:'Map boundary'})
+ if(invented&&!d.notes.some(n=>n.where==='Horizon'))d.notes.push({level:'made',where:'Horizon',what:invented+' extrapolated samples',why:'Map boundary'})
  const bbox=[180,90,-180,-90],quantum=.00001
  function encode(path:XY[]){
  let a=0,b=0
