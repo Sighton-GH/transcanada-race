@@ -15,7 +15,7 @@ import { audit } from './audit.ts';
 import { warm } from './warm.ts';
 import { signPlan } from './signs.ts';
 import { horizon } from './workers.ts';
-import { towns } from './towns/index.ts';
+import { towns, settle } from './towns/index.ts';
 import { active, routeStyle } from './styles.ts';
 import { junctions } from './cross/index.ts';
 import { inventory } from './design/support.ts';
@@ -123,7 +123,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
   const d = stage('design', () => design(m, g, pick)), plan = legs(m, d, root);
   const route = root + '/map.json';
   check.notes.push(...m.notes.slice(beforeGround));
-  const mapped = stage('land plan', () => towns(escapes(junctions(towns(m, g, d, pick.town), d, g, pick.cross), d), g, d, pick.town, false));
+  const mapped = stage('land plan', () => towns(escapes(junctions({ ...m, features: [...m.features, ...settle(m, g, d)] }, d, g, pick.cross), d), g, d, false));
   const look = routeStyle(mapped, d, plan, g), styles = active(mapped, d, plan, g, look);
   const vegetation = planting(mapped, d, g, plan);
   const steps: Record<string, () => void> = {

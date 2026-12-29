@@ -5,14 +5,13 @@ export const trials: Record<string, Record<string, string>> = {
   coverage: {
     now: 'Fifty metre steps', a: 'Shoulder swaths', b: 'Exact grid intervals', c: 'Grid intervals across the full pavement'
   },
-  town: { now: 'Given plots', a: 'Branches', b: 'Contour grid', c: 'Layered town' },
   cross: { now: 'Source streets', a: 'Scored diamond', b: 'Free curves' },
   support: { now: 'No inventory', a: 'Thresholds', b: 'Change costs' }
 };
 // Explicit so adding an experiment cannot change established default output.
 export const defaults: Record<string, string> = {
   coverage: 'c', osm: 'a', support: 'b',
-  cross: 'b', town: 'c', section: 'b', furniture: 'b'
+  cross: 'b', section: 'b', furniture: 'b'
 };
 export function choices(arg = '') {
   const pick: Record<string, string> = {};

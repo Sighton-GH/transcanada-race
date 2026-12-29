@@ -3,6 +3,7 @@ import { furniture } from './towns/furniture.ts';
 import { gzipSync } from 'node:zlib';
 import type { Plan } from './write-leg.ts';
 import type { Atlas, Design, Ground, XY, Props } from './types.ts';
+import { gameCrop } from './warm.ts';
 import { bytes, type Save } from './write-package.ts';
 import { xy } from './design/road.ts';
 import { coverAreas, coverTags } from './land-cover.ts';
@@ -80,7 +81,7 @@ export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: 
       const style = m.styles.find(s => !s.ring || inside(path[0], s.ring));
       const kinds = Object.keys(style?.crops ?? {}).filter(k => style!.crops[k] > 0);
       let pick = (serial * .61803398875 % 1) * kinds.reduce((v, k) => v + style!.crops[k], 0);
-      const crop = p.crop ?? (p.use === 'farmland' || p.cover === 'farmland' ? kinds.find(k => (pick -= style!.crops[k]) <= 0) : undefined);
+      const crop = (p.crop && gameCrop(p.crop)) ?? (p.use === 'farmland' || p.cover === 'farmland' ? kinds.map(gameCrop).find((_, i) => (pick -= style!.crops[kinds[i]]) <= 0) : undefined);
       add('land', {
         ...(p.use ? { landuse: p.use } : coverTags(p.cover)), crop, place: p.place, direction: String(p.rowBearing ?? p.bearing ?? 0)
       }, path, holes);

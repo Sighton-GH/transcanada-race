@@ -1,4 +1,4 @@
-import { library, foliage } from './warm.ts';
+import { library, foliage, gameCrop } from './warm.ts';
 import { signPlan } from './signs.ts';
 import { CROPS } from '../../src/world/land-classes.ts';
 import { panels } from './design/panels.ts';
@@ -38,7 +38,10 @@ export function routeStyle(m: Atlas, d: Design, plan: Plan, g?: Ground) {
     if (last)
       generator.regionEndsKm.push(q.s / 1000);
     generator.regions.push(id);
-    const crops = Object.fromEntries(Object.entries(s?.crops ?? {}).filter(([k, v]) => CROPS.some(c => c === k) && Number(v) > 0)) as Record<string, number>;
+    const crops: Record<string, number> = {};
+    for (const [k, v] of Object.entries(s?.crops ?? {}))
+      if (CROPS.some(c => c === gameCrop(k)) && Number(v) > 0)
+        crops[gameCrop(k)] = (crops[gameCrop(k)] ?? 0) + Number(v);
     const walls = s?.buildings?.[0]?.walls?.filter((v: string) => /^#[0-9a-f]{6}$/i.test(v)).map((v: string) => [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)));
     look.bands.push({
       ...plan.geo([q.e, q.n]), ring: s?.ring?.map((p: [

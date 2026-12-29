@@ -1,5 +1,7 @@
 import { trees, dwelling, field } from '../../src/world/styles/warm.ts';
 import type { Atlas } from './types.ts';
+/** The game draws thirteen crops. A crop of another climate is shown as the one that looks most like it. */
+export const gameCrop = (crop: string) => ({ rice: 'grain', banana: 'orchard', rubber: 'orchard', fruit: 'orchard', grass: 'hay' } as Record<string, string>)[crop] ?? crop;
 export function warm(m: Atlas) {
   const models: Record<string, unknown> = {};
   for (const s of m.styles) {
@@ -11,9 +13,9 @@ export function warm(m: Atlas) {
             fallback, cards, cardTriangles: 2 * (cards + (name.startsWith('canopy-') ? 4 * 8 : ['banana', 'palm'].includes(name) ? 30 : 0))
           };
         }
-    for (const kind of ['banana', 'fruit', 'rubber', 'rice', 'vegetables', 'grass'] as const)
+    for (const kind of ['rice', 'vegetables'] as const)
       if (s.crops?.[kind])
-        models[kind + '-field'] = field(kind, 24, 24);
+        models[gameCrop(kind) + '-field'] = field(kind, 24, 24);
     for (const b of s.buildings ?? [])
       for (const kind of ['shop', 'stilt', 'block', 'house'] as const)
         if (b.shapes?.[kind])

@@ -34,21 +34,15 @@ export function dwelling(kind: 'shop' | 'stilt' | 'block' | 'house', levels: num
     boxes.push(['tile', 0, floor + 3 * n + .16 * i, .6, 10 + 2 * eave - 1.65 * i, .2, 10 + 2 * eave - 1.8 * i]);
   return { boxes, triangles: boxes.length * 12 };
 }
-export function field(kind: 'rice' | 'vegetables' | 'grass' | 'banana' | 'rubber' | 'fruit', width: number, depth: number) {
-  const boxes: Box[] = [], spacing = kind === 'rice' ? 12 : kind === 'grass' ? 1 : kind === 'vegetables' ? 1.5 : 6;
-  if (kind === 'rice')
+/** What stands on a field besides its paint: the banks and the water of rice, the beds of vegetables. Tree crops are drawn by the game's own orchard rows. */
+export function field(kind: 'rice' | 'vegetables', width: number, depth: number) {
+  const boxes: Box[] = [], spacing = kind === 'rice' ? 12 : 1.5;
+  if (kind === 'rice') {
     boxes.push(['water', 0, 0, 0, width, .05, depth]);
-  if(kind==='rice')for(const z of [-depth/2,depth/2])boxes.push(['red-earth',0,.15,z,width,.3,.55])
-  for (let x = -width / 2; x <= width / 2 && boxes.length < 512; x += spacing) {
-    if (kind === 'rice' || kind === 'vegetables')
-      boxes.push(['red-earth', x, .15, 0, .55, .3, depth]);
-    else
-      for (let z = -depth / 2; z < depth / 2 && boxes.length < 512; z += spacing)
-        if(kind==='grass')boxes.push([kind,x,.5,z,.25,1,.25])
-        else {
-          const height=kind==='banana'?2:kind==='rubber'?5:3
-          boxes.push(['post',x,height/2,z,.22,height,.22],[kind,x,height,z,3.2,kind==='banana'?.6:2,3.2])
-        }
+    for (const z of [-depth / 2, depth / 2])
+      boxes.push(['red-earth', 0, .15, z, width, .3, .55]);
   }
+  for (let x = -width / 2; x <= width / 2; x += spacing)
+    boxes.push(['red-earth', x, .15, 0, .55, .3, depth]);
   return { boxes, triangles: boxes.length * 12 };
 }

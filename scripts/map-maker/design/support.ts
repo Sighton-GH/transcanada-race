@@ -80,7 +80,7 @@ export function inventory(d: Design, plan: Plan) {
           walls[id].push({ id: 'wall-' + from + '-' + side, name: 'Retaining wall', from, to, side, above: v.above ?? false });
       if (v.kind === 'bridge' && v.over)
         water[id].push({
-          fromM: from, toM: to, name: v.over, waterFromM: from, waterToM: to, levelCGVD2013M: v.levelM, geoidM: 0, halfWidthM: 250, carveM: 1, tone: 'clear', status: 'modelled', evidence: span(to - from), clearSpanM: to - from
+          fromM: from, toM: to, name: v.over, waterFromM: from, waterToM: to, levelCGVD2013M: v.levelM, geoidM: 0, halfWidthM: 1, carveM: 0, tone: 'clear', status: 'modelled', evidence: span(to - from), clearSpanM: to - from
         });
     }
   });

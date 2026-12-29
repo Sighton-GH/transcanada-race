@@ -24,8 +24,7 @@ export function drawFields(input:ThingsInput,out:ThingBuilder,ground:(x:number,z
   if(!f||f.edgeM<17)continue
   const models=local(use.region(x,z)??input.region)?.models
   if(!models)continue
-  const keys=Object.keys(models).filter(k=>k.endsWith('-field'))
-  const model=models[f.crop+'-field']??models[keys[Math.abs(f.id)%keys.length]]
+  const model=models[f.crop+'-field']
   const y=ground(x,z)
   if(!model||y===undefined||model.length*12>budget)continue
   if([ground(x-12,z),ground(x+12,z),ground(x,z-12),ground(x,z+12)].some(h=>h===undefined||Math.abs(y-h)>.35))continue
