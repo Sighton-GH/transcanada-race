@@ -1,0 +1,28 @@
+import type {Atlas,XY,Props} from './types.ts'
+export const cases=['pass','cliff','valley','town','plain','motorways','rail','seam','short','long','missing','loop']
+export function madeUp(name='short'):Atlas{
+ const length=name==='long'?300000:name==='short'?3000:8000
+ const meta={schema:'tcr-map/1',id:name,seed:7,frame:{kind:'flat',unit:'m'},build:[{road:'main'}],choices:{},licences:['Original']}
+ const m:Atlas={meta,cover:[],styles:[],features:[],grids:[],notes:[]}
+ function add(layer:string,path:XY[],p:Props={},shape='LineString'){m.features.push({layer,id:p.id??layer,shape,path,p})}
+ add('roads',name==='pass'?[[0,0],[2100,0],[2170,55],[1300,180],[1240,290],[length,500]]:
+ name==='loop'?[[0,0],[800,800],[0,800],[length,-4000]]:
+ name==='town'?[[0,0],[4000,0],[length,1100]]:[[0,0],[length,0]],{id:'main',class:'motorway'})
+ if(name==='missing')return m
+ for(const west of name==='seam'?[-1000,4000]:[-1000]){
+ const cols=(name==='seam'?5000:length+2000)/250+1
+ m.grids.push({west,north:2000,cell:250,rows:17,cols,values:Float32Array.from({length:cols*17},(_,i)=>{
+ const x=west+i%cols*250,y=2000-Math.floor(i/cols)*250
+ return name==='pass'?120+x*.09:name==='cliff'?Math.max(0,100+y*.4):name==='valley'?20+y*.008+Math.abs(Math.cos(x*Math.PI/4000))*70:30
+ })})
+ }
+ if(name==='valley')add('water',[[2000,1500],[2000,-500],[6000,-600],[6000,1200]],{kind:'river',widthM:22})
+ if(name==='cliff')add('coast',[[0,-250],[length,-250],[length,-2000],[0,-2000],[0,-250]],{kind:'sea'},'Polygon')
+ if(name==='town'){
+ add('buildings',[[3980,-15],[4010,-15],[4010,15],[3980,15],[3980,-15]],{},'Polygon')
+ add('places',[[4000,0]],{population:600,name:'Elm'})
+ }
+ if(name==='motorways')add('roads',[[4000,-1800],[4000,1800]],{class:'motorway'})
+ if(name==='rail')add('railways',[[0,30],[length,30]])
+ return m
+}

@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Full-scale Canadian browser racing simulation — pre-release development",
   "scripts": {
+    "map:check": "node scripts/make-map.mjs check",
     "make:leg": "node scripts/make-leg.mjs",
     "audit:map": "node scripts/audit-map.mjs",
     "dev": "vite --host 127.0.0.1",
