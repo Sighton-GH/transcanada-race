@@ -96,7 +96,7 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
   const d = stage('design', () => design(m, g, pick)), plan = legs(m, d, root);
   const route = root + '/map.json';
   check.notes.push(...m.notes.slice(beforeGround));
-  const mapped = stage('land plan', () => towns(escapes(junctions(m, d, g, pick.cross), d), g, d, pick.town));
+  const mapped = stage('land plan', () => towns(escapes(junctions(towns(m, g, d, pick.town), d, g, pick.cross), d), g, d, pick.town, false));
   const styles = active(m, d, plan, g);
   const steps: Record<string, () => void> = {
     land: () => {

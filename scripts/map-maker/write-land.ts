@@ -1,3 +1,4 @@
+import { inside } from './geometry.ts';
 import { furniture } from './towns/furniture.ts';
 import { gzipSync } from 'node:zlib';
 import type { Plan } from './write-leg.ts';
@@ -44,6 +45,8 @@ export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: 
       const width = p.widthM ?? Math.max(6, Math.sqrt(p.flowM3s ?? 0) * 3);
       if (shape === 'LineString')
         add('water', { waterway: p.kind ?? 'river', width: String(width), name }, path);
+      if (shape === 'LineString')
+        add('land', { natural: 'sand' }, ribbon(path, width + Math.min(12, width * .28)), [ribbon(path, width)]);
       add('land', { natural: 'water', water: p.kind ?? 'river', name }, shape === 'LineString' ? ribbon(path, width) : path, holes);
     }
     else if (layer === 'roads' || layer === 'streets') {
@@ -57,12 +60,21 @@ export function writeLand(m: Atlas, g: Ground, d: Design, { spec, parts, geo }: 
     }
     else if (layer === 'buildings')
       add('buildings', { building: p.use ?? 'house', 'building:levels': String(p.levels ?? 2), name }, path, holes);
-    else if (layer === 'railways')
+    else if (layer === 'railways') {
+      add('land', { landuse: 'railway' }, ribbon(path, p.widthM ?? 6));
       add('rail', { railway: p.mode ?? 'rail' }, path);
+    }
     else if (layer === 'places')
       add('points', { place: p.kind ?? 'town', name }, [path[0]]);
-    else if (layer === 'land-use' || layer === 'cover')
-      add('land', { landuse: p.use ?? (p.cover?.includes('forest') ? 'forest' : p.cover), crop: p.crop }, path, holes);
+    else if (layer === 'land-use' || layer === 'cover') {
+      const style = m.styles.find(s => !s.ring || inside(path[0], s.ring));
+      const kinds = Object.keys(style?.crops ?? {}).filter(k => style!.crops[k] > 0);
+      let pick = (serial * .61803398875 % 1) * kinds.reduce((v, k) => v + style!.crops[k], 0);
+      const crop = p.crop ?? (p.use === 'farmland' || p.cover === 'farmland' ? kinds.find(k => (pick -= style!.crops[k]) <= 0) : undefined);
+      add('land', {
+        landuse: p.use ?? (p.cover?.includes('forest') ? 'forest' : p.cover), crop, natural: ['wetland', 'beach', 'sand', 'rock', 'grassland'].includes(p.cover) ? p.cover : undefined, place: p.place, direction: String(p.rowBearing ?? p.bearing ?? 0)
+      }, path, holes);
+    }
     else if (layer === 'coast')
       add('land', { natural: p.kind === 'sea' ? 'water' : 'coastline' }, path, holes);
   }
