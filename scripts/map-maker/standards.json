@@ -1,0 +1,7 @@
+{
+ "grade":{"motorway":0.055,"national":0.075,"regional":0.09,"scenic":0.085,"local":0.1,"track":0.12},
+ "shift":{"motorway":160,"national":90,"regional":60,"scenic":35,"local":20,"track":12},
+ "bank":0.06,"crown":0.02,"reaction":2.5,"braking":3.4,"jerk":0.6,
+ "clearance":{"railways":7.5,"roads":5.2,"streets":5.2,"water":3},
+ "earth":{"bridge":8,"tunnel":20,"bench":8,"rail":3,"wall":5,"culvert":6}
+}

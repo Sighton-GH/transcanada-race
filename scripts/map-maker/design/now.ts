@@ -1,3 +1,5 @@
+import {align} from './line.ts'
+import {radius} from './rules.ts'
 import {speeds,type Atlas,type XY,type Ground,type Design,type Station} from '../types.ts'
 import {mix,dist,clamp,nearest} from '../geometry.ts'
 export const xy=(p:Station):XY=>[p.e,p.n]
@@ -23,8 +25,8 @@ export function design(m:Atlas,g:Ground,pick:Record<string,string>):Design{
  at+=len
  }
  if(path.length<2)throw Error('Empty road interval')
- const line=dense(round(round(dense(path,80))),10)
  const lanes=2*(p.lanesEachWay??1),speedKmh=p.designSpeedKmh??p.speedKmh??speeds[p.class]??50
+ const line=dense(pick.line==="now"?round(round(dense(path,80))):align(m,g,dense(path,60),pick.line,p.class,speedKmh),10)
  let s=0
  const stations:Station[]=line.map(([e,n],i)=>{
  const a=line[Math.max(i-1,0)],b=line[Math.min(i+1,line.length-1)]
@@ -36,6 +38,7 @@ export function design(m:Atlas,g:Ground,pick:Record<string,string>):Design{
  const d:Design={roadId:road.id,class:p.class,stations,structures:[],crossings:[],moved:{mostM:0,atS:0},notes:[]}
  const heights=stations.map(q=>q.z)
  for(const [i,q] of stations.entries()){
+ if(pick.line!=="now"){while(q.speedKmh>10&&radius(q.speedKmh)*Math.abs(q.curvature)>1)q.speedKmh-=5; if(q.speedKmh<speedKmh&&(!i||stations[i-1].speedKmh!==q.speedKmh))d.notes.push({level:"made",where:"km "+(q.s/1000).toFixed(3),what:"Bend speed "+q.speedKmh,why:"Limited radius"})}
  const window=heights.slice(Math.max(0,i-4),i+5)
  q.z=window.reduce((a,b)=>a+b)/window.length+.35
  let shift=Infinity
