@@ -1,5 +1,30 @@
 # Development status
 
+## A road from a map (G02, G03, G16)
+
+`npm run make:map` makes a road that the game can drive from a folder of map files, for any place: [MAKING-A-MAP.md](MAKING-A-MAP.md) says how,
+[MAP-FORMAT.md](MAP-FORMAT.md) what a map looks like. No menu shows such a road, and Highway 1 loads nothing of it.
+
+Several ways were built for each part and compared on thirteen made-up maps, a flat map with two grids of heights and nine real kilometres. One way is left of each:
+
+| Part | Tried | Now |
+|---|---|---|
+| Finer ground | 5 | An own one: valleys that follow the given heights and drain into the given rivers, a bed for each river, a shore for the sea |
+| Line, heights and banking | 7 | An own one: one curve that holds every limit of bend, climb and sight at once, as near to the given line as they let it. It goes through a ridge in a tunnel where the climb would be too steep |
+| Bank, cut, wall, bridge, tunnel | 2 | The cheapest mix along the whole road: 1 to 15 long pieces where the rules by height made 4 to 56 short ones |
+| Junctions | 2 | An own one: a diamond with ramps and loops where there is room, one bridge for several lanes, and lanes beside the road so that nobody is cut off |
+| Towns | 3 | An own one: streets grown from the road and its side roads, plots along them, houses with their front to the street |
+| Real roads | 2 | The quickest way in the road's own direction that keeps to its number |
+| How many cross-sections | 2 | The coarser: the same faults as the denser, 0.21 instead of 0.40 MB a km |
+
+- **What a made road is held against:** Highway 1's own faults by kind, size and number for each km (`scripts/map-maker/highway-1-faults.json`). No kind that Highway 1
+  doesn't have, none larger, none more often. Then it is driven by itself at 60, 100, 140 and 200 km/h in both directions on the ground that the game builds.
+- **Highway 1 is unchanged.** The regions' names and numbers lie in `src/world/styles/highway-1.ts` now. The stored road comes out of the tool byte for byte as before, and
+  so do all 1,111 pieces of road, ground, rail, bridge, house and sign that the game puts down at 137 places from end to end.
+- **Size and time:** 0.2 MB a km. On a four-core cloud machine 30 km take about two minutes and 300 km four and a half, with less than 1 GB of memory, test drives not counted.
+- **Plants and houses of warm countries** are in the code: rice, bananas, palms and others stand in for each other with the trees the game has, until
+  `tools/art/trees/build_trees.py` has drawn their pictures.
+
 ## The last land round: canyon cuts, falling creeks, high banks, parks (G02, G16, G29)
 
 Branch `land-last`, on `join-ten`. The last whole map check was stopped before it was through: run it once more and store its list (see `docs/HANDOVER.md`).

@@ -1,5 +1,5 @@
 """Paste into Colab. Use a short public route and give the full width in km."""
-import json, math, urllib.request, urllib.parse, zipfile
+import json, math, urllib.error, urllib.parse, urllib.request, zipfile
 line = json.loads(input("Line as [[longitude, latitude], ...] "))
 width = float(input("Width km "))
 xs, ys = zip(*line)
@@ -12,7 +12,12 @@ with zipfile.ZipFile("map.zip", "w", zipfile.ZIP_DEFLATED) as z:
     for y in range(math.floor(s), math.ceil(n)):
         for x in range(math.floor(w), math.ceil(e)):
             key = f"Copernicus_DSM_COG_10_{'N' if y>=0 else 'S'}{abs(y):02}_00_{'E' if x>=0 else 'W'}{abs(x):03}_00_DEM"
-            z.writestr(key+".tif", urllib.request.urlopen(f"https://copernicus-dem-30m.s3.amazonaws.com/{key}/{key}.tif").read())
+            try:
+                z.writestr(key+".tif", urllib.request.urlopen(f"https://copernicus-dem-30m.s3.amazonaws.com/{key}/{key}.tif").read())
+            except urllib.error.HTTPError as error:
+                if error.code != 404:
+                    raise
+                print("No heights for", y, x, "- open sea has none.")
     z.writestr("LICENSES.txt", "© OpenStreetMap contributors https://www.openstreetmap.org/copyright ODbL 1.0\nCopernicus DEM GLO-30, ESA free licence. © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH, provided under COPERNICUS by the European Union and ESA, all rights reserved. https://doi.org/10.5270/ESA-c5d3d65")
 from google.colab import files
 files.download("map.zip")

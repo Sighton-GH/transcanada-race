@@ -15,6 +15,17 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## Roads made from a map, 29 December 2026 (G16)
+
+- Drawn in software only and never on a real graphics card, and no test in a browser was run on one.
+- Warm trees are drawn with the pictures of the game's own trees: `tools/art/trees/build_trees.py` knows the new kinds, their pictures are not made.
+- Driving on the left stops the build. A road is one lane each way or more, as the map says, but never two separate halves: a motorway is one wide road.
+- A side road ends some hundred metres from the highway. Only the highway can be driven for long.
+- No list of cars for another country: traffic is the game's own.
+- `scripts/map-maker/colab.py` was run with its heights only: the server with the roads could not be reached from the machine it was tested on.
+- Ground between two bends that lie close together can have holes of up to 100 m on Highway 1 as well (`corridor-ground.ts`): the map check finds one place. It is closed on made roads only,
+  so that Highway 1 stays as it is.
+
 ## What the whole map check still finds, 28 December 2026 (G16)
 
 The list is `tools/audit/known-faults.json`; the check fails only on what is not in it. The largest of each kind:

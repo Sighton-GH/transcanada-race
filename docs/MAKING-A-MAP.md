@@ -51,7 +51,7 @@ To see it, start the game in the second copy that the command names. No menu of 
 
 | Option | What it does |
 |---|---|
-| `--fixture pass` | one of the small made-up maps instead of `--map`: pass, cliff, valley, town, plain, motorways, rail, seam, short, long, missing, loop |
+| `--fixture pass` | one of the small made-up maps instead of `--map`: pass, cliff, ridge, valley, town, plain, motorways, rail, seam, short, long, and two that must be refused: missing, loop |
 | `--check` | builds twice, once with one worker and once with several, and compares every file |
 | `--no-drive`, `--no-audit` | leaves out the test drives, or the drives and the map check |
 | `--restart` | begins again instead of going on where it stopped |

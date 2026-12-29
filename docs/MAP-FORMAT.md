@@ -1,6 +1,6 @@
 # tcr-map/1: a map the road maker can read
 
-A first version. Extend it where a job needs more, write the change into this text, and keep it as `docs/MAP-FORMAT.md` in the repository. Real places and made-up ones use the same form.
+How to make a road from such a map: [MAKING-A-MAP.md](MAKING-A-MAP.md). Real places and made-up ones use the same form. Where the road maker needs more, extend the form and write the change into this text.
 
 One folder:
 
@@ -35,6 +35,7 @@ styles/NAME.json    how a region looks
 ```
 
 - `frame.kind` is `flat` (metres east and north of any point) or `globe` (longitude and latitude in degrees).
+- `drives` is `right`. Driving on the left is not built yet and stops the build.
 - `private: true` means that nothing made from the map may be written inside the repository except in `node_modules/.cache/`, which git leaves out.
 - `choices` holds what only the owner decides. An empty one is a line in the report and never stops the build.
 - Several ground grids may lie over each other. The finer one wins where it has heights, with a blend at its edge.
@@ -95,14 +96,16 @@ NOTE     roads r1 km 1.52: turns 117 degrees at 240 m radius straight after 1,51
 - It ends with a table: what the map gave, what was taken by default, what will be made. The same table is stored beside the built road.
 - Exit code 1 only with a STOP. `--json` writes the same as data.
 
+## Grids
+
 Grid headers use west and north at the first sample centre, cell in metres, optional dy for row spacing, order north-first, optional nodata and legend keyed by byte value. Use file for an explicit relative binary path. Import geographic data with import-osm to project it first.
 
 ## Import table
 
 The flat importer takes a JSON object with road (selected id), grids and layers. Each grid gives file (NumPy array), header (JSON), cell, west and north (names of header fields), optional corner (true to shift half a cell), and optional legend for cover. Each layer gives file, layer, optional shape filter, fields mapping output keys to source keys, set for constants and words for value translations. The importer reads row-major f4, f8, i2 and u1 arrays. The stored binary form is little-endian f4 for height or u1 for cover.
 
-Optional standards override the class tables in scripts/map-maker/standards.json. A style may specify base for legacy vegetation, names by language are under feature properties.names, and frame.timezone accepts an IANA identifier. Imported geographic grids are projected with GDAL. Choices include menu, traffic, lanes, signs, limits, sunLatitude and storage. The current writer always uses private cache storage.
+Optional standards override the class tables in scripts/map-maker/standards.json. A style may specify base for legacy vegetation, names by language are under feature properties.names, and frame.timezone accepts an IANA identifier. Imported geographic grids are projected by the importer itself. Choices include menu, traffic, lanes, signs, limits, sunLatitude and storage. The current writer always uses private cache storage.
 
-For globe vectors, set frame.kind to globe and use longitude,latitude pairs. Supply frame.lon and frame.lat as the projection origin or use the midpoint of the road ends. Grids must already be in the corresponding azimuthal equidistant metric frame. A grid header can point to a NumPy array with file. The coverage trial a probes road edges, b visits every crossed height cell, and now samples every 50 m.
+For globe vectors, set frame.kind to globe and use longitude,latitude pairs. Supply frame.lon and frame.lat as the projection origin or use the midpoint of the road ends. Grids must already be in the corresponding azimuthal equidistant metric frame. A grid header can point to a NumPy array with file.
 
-The flat table can set order to south-first to reverse an array, or nodata to identify voids. Use --crs for an unreferenced DEM. Unreferenced ASCII grids default to geographic degrees. OSM multipolygon members join by node id, including reversed members and interior rings. The directed routing modes honour simple via-node turn restrictions. Check unknown.json for omitted relations and unclosed outlines.
+The flat table can set order to south-first to reverse an array, or nodata to identify voids. Heights of a real place have to be in longitude and latitude; anything else is refused with a message. OSM multipolygon members join by node id, including reversed members and interior rings. The directed routing modes honour simple via-node turn restrictions. Check unknown.json for omitted relations and unclosed outlines.
