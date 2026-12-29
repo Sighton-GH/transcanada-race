@@ -1,3 +1,4 @@
+import {supports} from './support.ts'
 import {profile} from './profile.ts'
 import {align} from './line.ts'
 import {radius} from './rules.ts'
@@ -47,5 +48,6 @@ export function design(m:Atlas,g:Ground,pick:Record<string,string>):Design{
  if(shift>d.moved.mostM)d.moved={mostM:shift,atS:q.s}
  }
  profile(m,d,g,pick.profile)
+ supports(m,d,g,pick.support)
  return d
 }
