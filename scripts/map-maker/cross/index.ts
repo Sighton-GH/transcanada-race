@@ -64,7 +64,10 @@ function straighter(m: Atlas, d: Design): Atlas {
     return m;
   for (const f of bent.keys())
     d.notes.push({ level: 'made', where: f.id, what: 'Crossing turned', why: 'It ran almost along the road, or over it and back' });
-  return { ...m, features: m.features.map(f => bent.has(f) ? { ...f, path: bent.get(f)! } : f) };
+  for (const [f, path] of bent)
+    if (path.length < 2)
+      d.notes.push({ level: 'left-out', where: f.id, what: 'Hook of a street', why: 'It only reached over the road and back' });
+  return { ...m, features: m.features.flatMap(f => bent.has(f) ? bent.get(f)!.length < 2 ? [] : [{ ...f, path: bent.get(f)! }] : [f]) };
 }
 /**
  * A motorway has no crossing on the level. A farm lane every few hundred metres can't all have a bridge: one in every
@@ -74,9 +77,15 @@ function straighter(m: Atlas, d: Design): Atlas {
 function share(list: Meeting[], d: Design) {
   const a = d.stations, once = (v: Meeting) => list.filter(o => o.f === v.f).length === 1;
   const small = list.filter(v => (d.class === 'motorway' || v.f.p.class === 'motorway') && [...lanes, ...homes].includes(v.f.p.kind) && !v.mark && once(v) && v.f.layer !== 'railways');
-  const bridges = list.filter(v => ['over', 'under', 'ramps'].includes(v.how) && !small.includes(v) && v.f.layer !== 'railways');
+  const last = a.at(-1)!.s, bridges = list.filter(v => a[v.i].s >= 60 && a[v.i].s <= last - 60 && ['over', 'under', 'ramps'].includes(v.how) && !small.includes(v) && v.f.layer !== 'railways');
   // Streets of a town come before lanes in the choice of what gets a bridge.
-  for (const v of small.sort((x, y) => Number(lanes.includes(x.f.p.kind)) - Number(lanes.includes(y.f.p.kind)) || x.i - y.i)) {
+  for (const v of list)
+    if (a[v.i].s < 60 || a[v.i].s > last - 60) {
+      // At the very ends of the built road there is no room for a bridge.
+      v.how = 'ends';
+      v.hub = v;
+    }
+  for (const v of small.filter(v => v.how !== 'ends').sort((x, y) => Number(lanes.includes(x.f.p.kind)) - Number(lanes.includes(y.f.p.kind)) || x.i - y.i)) {
     const s = a[v.i].s, hub = bridges.filter(b => Math.abs(a[b.i].s - s) < (lanes.includes(v.f.p.kind) ? 900 : 400)).sort((x, y) => Math.abs(a[x.i].s - s) - Math.abs(a[y.i].s - s))[0];
     if (hub) {
       v.how = 'ends';
@@ -211,7 +220,7 @@ export function junctions(given: Atlas, d: Design, g: Ground): Atlas {
       });
       const goal = to && end >= 0 && best < 60 ? to.path[end] : undefined;
       if (!goal)
-        d.notes.push({ level: 'left-out', where: v.f.id, what: 'Way to the next bridge', why: 'The bridge road does not reach this side' });
+        d.notes.push({ level: 'left-out', where: v.f.id, what: 'Way to the next bridge', why: hub === v ? 'The built road begins or ends here' : 'The bridge road does not reach this side' });
       const path = dense(rounded([...kept, turn, ...(goal ? [...beside(a, v.i, to!.i, off), goal] : [])]), 10), heights = sideLevels(path, w => g.height(...w), goal ? [{ node: path.length - 1, z: to!.heights[end], flat: 4 }] : [], .1);
       if (goal)
         path[path.length - 1] = goal;
