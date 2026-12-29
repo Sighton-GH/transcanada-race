@@ -1,4 +1,4 @@
-import {look} from './styles/active'
+import {routeMarkings} from './styles/markings'
 /**
  * Where the centre line of a two-way road is broken. The source data has no passing zones, so
  * they are modelled the way they are laid out: passing is allowed where a driver can see an
@@ -58,7 +58,7 @@ function findZones(route: WorldRoute): PassingZones {
     if (j > i && (j - i) * PASSING_CELL_M < MIN_PASSING_ZONE_M) side.fill(0, i, j);
     i = Math.max(j, i + 1);
   }
-  const changes=look?.markings?.[route.id]?.zones
+  const changes=routeMarkings(route)?.zones
   if(changes?.length){
     let j=0
     for(let i=0;i<n;i++){

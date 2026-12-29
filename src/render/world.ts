@@ -228,7 +228,7 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   // A leg that is undivided except in its divided spans paints each run its own way.
   const west=(s:number)=>westboundProfile(route.id,s);
   const gap=(chainage:number)=>medianAt(route.id,chainage).gapM,opposite=(chainage:number)=>route.hasOppositeCarriageway(chainage),hov=(chainage:number)=>hovLineAt(route.id,chainage);
-  return addTurnArrows(route.id,rows,route.undivided
+  return addTurnArrows(route,rows,route.undivided
    ?(route.data.dividedSpans?.length?mixedMarkingLines(rows,c=>route.undividedAt(c),opposite,lay,around,gap,c=>route.dividedShare(c),passingZones(route),hov,c=>eastHasExtra(route,c),west):twoWayMarkingLines(rows,lay,passingZones(route),c=>eastHasExtra(route,c)))
    :carriagewayMarkingLines(rows,opposite,lay,around,gap,undefined,hov,west),lay);
  }

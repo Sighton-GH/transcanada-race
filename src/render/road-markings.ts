@@ -1,9 +1,10 @@
-import {look} from '../world/styles/active'
+import {routeMarkings} from '../world/styles/markings'
 import {bankAt} from '../world/styles/bank'
 import { carriagewayLayout, oppositeCarriageway, twoWayLayout } from '../world/carriageway';
 export { carriagewayLayout, type CarriagewayLayout } from '../world/carriageway';
 import { ROAD_SURFACE_RISE_M } from '../world/road-surface';
 import type { RoadMeshSample } from '../world/road-surface';
+import type { WorldRoute } from '../world/route';
 import { PASSING_CELL_M, type PassingZones } from '../world/passing-zones';
 import type { MarkingDrape } from './marking-drape';
 
@@ -434,8 +435,8 @@ export function featherStrip(strip: Strip): Strip {
 type WestPaint = (s: number) => { width: number; centreM: number } | undefined;
 
 
-export function addTurnArrows(id:string, samples:readonly RoadMeshSample[], lines:MarkingLine[], drape?:Lay){
-  const arrows=look?.markings?.[id]?.arrows
+export function addTurnArrows(route:WorldRoute, samples:readonly RoadMeshSample[], lines:MarkingLine[], drape?:Lay){
+  const arrows=routeMarkings(route)?.arrows
   if(!arrows||samples.length<2)return lines
   for(const s of arrows){
     if(s<samples[0].chainage||s>=samples.at(-1)!.chainage)continue
