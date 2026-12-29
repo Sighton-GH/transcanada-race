@@ -13,9 +13,19 @@ it.each(['short', 'cliff', 'town', 'plain'])('limits grade and bank on %s', name
 });
 it('follows land that climbs more than the class allows, and says so, instead of leaving it on a bridge', () => {
   const { g, d } = built('pass'), a = d.stations;
-  expect(a.every(q => Math.abs(q.z - g.height(q.e, q.n)) < 6)).toBe(true);
-  expect(a.every((q, i) => !i || Math.abs(q.z - a[i - 1].z) <= .1 * (q.s - a[i - 1].s) + 1e-3)).toBe(true);
+  const off = a.map(q => q.z - g.height(q.e, q.n));
+  expect(Math.max(...off)).toBeLessThan(16);
+  expect(off.filter(v => Math.abs(v) < 15).length).toBeGreaterThan(.9 * off.length);
+  expect(a.every((q, i) => !i || Math.abs(q.z - a[i - 1].z) <= .11 * (q.s - a[i - 1].s) + 1e-3)).toBe(true);
   expect(d.notes.some(n => n.what.endsWith('% steep'))).toBe(true);
+});
+it('goes through a single ridge in a tunnel and not over it', () => {
+  const { d } = built('ridge'), a = d.stations, tunnel = d.structures.filter(s => s.kind === 'tunnel');
+  expect(tunnel).toHaveLength(1);
+  expect(tunnel[0].to - tunnel[0].from).toBeGreaterThan(300);
+  expect(tunnel[0].to - tunnel[0].from).toBeLessThan(800);
+  expect(a.every((q, i) => !i || Math.abs(q.z - a[i - 1].z) <= .066 * (q.s - a[i - 1].s) + 1e-3)).toBe(true);
+  expect(Math.max(...a.map(q => q.z))).toBeLessThan(70);
 });
 it.each(['pass', 'valley', 'cliff'])('keeps the sight over crests and the car on the road on %s', name => {
   const a = built(name).d.stations, r = { reaction: 2.5, braking: 3.4 };

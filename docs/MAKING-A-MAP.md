@@ -1,30 +1,75 @@
-# Make a road
+# Make a road from a map
 
-Use Node 24 and run `npm ci` once. Install Python with numpy, scipy, shapely and pyproj for the water stage. Keep your original map outside the project. Work in a detached copy, with its node_modules linked to the installed dependencies. The command creates another detached copy beside it to protect the live game. Keep that directory private and never commit its contents.
+A map goes in, a road that the game can drive comes out: ground, line, heights, bridges, junctions, towns, fields, signs and the far view. You need no programming for it. What a map looks like is in [MAP-FORMAT.md](MAP-FORMAT.md).
 
-1. Start with a folder following [the format](MAP-FORMAT.md). For a flat export, run `npm run import-flat -- --input /path/to/data --table /path/to/table.json --out coast`. For real places, paste scripts/map-maker/colab.py into Google Colab and enter a public line and width. Unzip locally. Install GDAL command-line tools and use `npm run import-osm -- --osm osm.json --ref 12 --from 1,2 --to 1.1,2.1 --dem a.tif,b.tif --licence "DEM licence" --out coast`. Coordinates are longitude,latitude. Use distinct output names. Check unknown.json, especially for relations and branches.
-2. Run `npm run map:check -- --map node_modules/.cache/maps/coast`. Fix each STOP. If a road has no ground, extend the grid. A missing speed uses the class limit. Check that river lines run downstream.
-3. Run `npm run make:map -- --map node_modules/.cache/maps/coast`. The command prints both the output folder and the separate game copy. Open report.md first. A missing output or failed step means the road needs work. Generated routes stay out of the live menu.
-4. To compare alternatives add `--try ground:b,line:a`. Use `--try now` for the plain starting line and heights. Read scripts/map-maker/trials.ts for all options. Use `--fixture short` in place of the map option for a small synthetic example. The comparison command is `npm run map:compare`. It needs disk space for separate copies.
+## Before you start
 
-## Resume and compare
+- Node 24, and `npm ci` once.
+- Python with numpy, scipy, shapely and pyproj, for the water.
+- Room on the disk: each map gets a second copy of the game beside this one, of about 600 MB, so that the live game's own files stay as they are.
+- Keep your map outside the project. What is made from it goes into `node_modules/.cache/`, which git leaves out. Don't commit anything from the second copy.
 
-Rerun the same command after an interruption. The cache key includes map data, options and committed code. The downstream generator resumes automatically. Use `--restart` to repeat it. Stages in order are check, ground, design, land, package, horizon, leg, audit, make-leg. Select a range with `--from` and `--to` or a stage with `--only`. The in-memory prerequisites and diagnostics can run again. Use `--check` to regenerate the selected output, switching between one and up to eight workers. A full comparison includes downstream game data and writes differences.json. It excludes elapsed times and drive results. Use `--workers 8` for parallel horizon tiles. The default is one worker. Large grids lower the worker count to bound memory. Other stages run in order.
+## 1. Bring the map in
 
-## Size and limits
+**Your own drawing, in metres.** Write a small table that says which file and which property means what, then:
 
-Allow roughly 1 MB per km of compressed road data as a planning estimate, plus separate map and horizon assets. Divide totalPackageBytes in each stream-pilot/manifest.json by the leg length in km for actual tile costs. To reduce size shorten the build interval, simplify distant footprints, or omit horizon generation during experiments. Keep heights and street connections near the road. Timings cover the parent process and do not establish peak child memory. Kinematic estimates cannot demonstrate that a car or the game handles a road safely. Review each missing feature and check the downstream audit before using the result.
+```
+npm run import-flat -- --input /path/to/data --table /path/to/table.json --out coast
+```
 
-## Driving audit
+**A real place.** You need its roads and houses from OpenStreetMap and its heights. `scripts/map-maker/colab.py` fetches both: paste it into Google Colab, give it a line and a width, and unpack what comes out. Then name the road by its number and give its two ends as longitude,latitude:
 
-Full builds run the game autopilot and vehicle physics at speed limits of 60, 100, 140 and 200 km/h in both directions for each leg. This can take much longer than generating the map. It loads the package tiles within 400 metres, including banked pavement, shoulders and terrain, plus nearby building walls. Traffic, signs, vegetation and compiled junction details need separate checks. The report includes elapsed simulation time, peak speed, roll, events and completion status. Use `--no-drive` to skip physics, `--no-audit` to skip the scene audit and default drives, or `--drive` to request drives explicitly. Multiple build entries produce separate roads in separate caches.
+```
+npm run import-osm -- --osm osm.json --dem heights.tif --ref 12 --from 1,2 --to 1.1,2.1 --licence "Copernicus DEM GLO-30, ESA" --out coast
+```
 
-## Reading the result
+Heights are read from GeoTIFF, `.hgt` and `.asc` in longitude and latitude. No other program is needed. Several files go in one list with commas. `--beside 8` sets how many kilometres beside the road get the finest heights. A road with two separate halves becomes one road in the middle.
 
-The report gives compressed tile bytes and MB per km for the selected package stage. A zero total when that stage was omitted means no tile was counted. The JSON file records the selected trial keys. Compare `--try section:a` against `--try section:b` to trade denser ground rows for smaller tiles. Inspect the first reported clearance, curve or grade failure in the map editor. The reported kilometre is along the fitted road. Inspect the original and generated footprints together before accepting moved houses. Keep the route cache, the generated copy and any downstream audit files out of public commits.
+What the importer did not understand is in `unknown.json`. Look at it once.
 
-## Choosing the terrain
+## 2. Check it
 
-Add `--only ground --compare-ground` to produce ground.md and ground.json for every terrain trial. Land excludes channel beds. Coast compares the vertical change at supplied shoreline vertices. Change in fall compares the two endpoints of each river. Uphill step shows the worst rise between consecutive bed samples. The default samples up to 100,000 heights per grid. Add `--all-heights` to inspect every available grid point in this comparison. A large grid can take much longer.
+```
+npm run map:check -- --map node_modules/.cache/maps/coast
+```
 
-A bare `npm run map:check` keeps the original minimap check. Always give the new checker `--map FOLDER` or `--fixture NAME`. The default coverage trial checks grid crossings across the pavement and both shoulders.
+It says what stops the build (STOP), what is left out, what is taken by default and what will be made, each with its place. Only a STOP has to be mended. Without a map or `--fixture` the same command checks the game's small map instead.
+
+## 3. Make the road
+
+```
+npm run make:map -- --map node_modules/.cache/maps/coast
+```
+
+30 km take two to four minutes, half of it test drives. The last lines name a folder. Open `report.md` there first: it says whether the road passed, what is still wrong with its kilometre, and what was moved or left out and why. Every single finding is in `report.json`.
+
+The road is driven by itself at 60, 100, 140 and 200 km/h in both directions, on the ground, ramps, bridges and houses that the game really builds. The map check looks for holes, steps, floating things and water that runs uphill. A road passes when it has no kind of fault that Highway 1 doesn't have, none larger and none more often. Highway 1's own numbers are in `scripts/map-maker/highway-1-faults.json`.
+
+To see it, start the game in the second copy that the command names. No menu of the live game shows the road.
+
+## Options
+
+| Option | What it does |
+|---|---|
+| `--fixture pass` | one of the small made-up maps instead of `--map`: pass, cliff, valley, town, plain, motorways, rail, seam, short, long, missing, loop |
+| `--check` | builds twice, once with one worker and once with several, and compares every file |
+| `--no-drive`, `--no-audit` | leaves out the test drives, or the drives and the map check |
+| `--restart` | begins again instead of going on where it stopped |
+| `--only`, `--from`, `--to` | some of the steps: check, ground, design, land, package, horizon, leg, audit, make-leg |
+| `--only ground --all-heights` | holds every given height against the ground that was made |
+| `--workers 4` | more workers for the far view |
+
+`npm run map:compare` builds all the made-up maps and prints one table.
+
+## If the road is too big
+
+Count on 0.2 MB for each km of road, and about 3 MB for the far view of a short road. A shorter `build` interval in `map.json` helps most. Fewer houses far from the road help next.
+
+## When Highway 1 changes
+
+After a change to Highway 1 or to the map check, write its numbers again:
+
+```
+npm run audit:map
+node scripts/make-map.mjs reference --audit audit-map.json --km 944
+```

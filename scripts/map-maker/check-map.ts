@@ -7,6 +7,8 @@ export function checkMap(m: Atlas) {
   const say = (level: Note['level'], where: string, what: string, why: string) => notes.push({ level, where, what, why });
   if (meta.schema !== 'tcr-map/1' || meta.frame?.unit !== 'm')
     say('stop', 'map', 'Unknown format or unit', 'Use tcr-map/1 and metres');
+  if (meta.drives && meta.drives !== 'right')
+    say('stop', 'map', 'Traffic on the ' + meta.drives, 'The game drives on the right. Ramps, signs and lanes are made for that');
   if (!meta.build?.length)
     say('stop', 'map', 'No road selected', 'Add a build entry');
   for (const b of meta.build ?? [])

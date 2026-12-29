@@ -22,8 +22,9 @@ export function levels(m: Atlas, d: Design, g: Ground, given: (i: number) => num
     const side = q.widthM / 2 + 1, x = Math.cos(q.heading) * side, y = -Math.sin(q.heading) * side;
     return (2 * g.height(q.e, q.n) + g.height(q.e + x, q.n + y) + g.height(q.e - x, q.n - y)) / 4 + .35;
   });
-  // Where the land climbs more than the class of road allows, a real road does too: over the length of a hill, not a bump.
-  const far = Math.max(1, Math.round(300 / h)), limit = a.map((_, i) => {
+  // Where the land climbs more than the class of road allows for kilometres on end, a real road does too. A single ridge gets a
+  // cutting or a tunnel and a single valley a bridge.
+  const far = Math.max(1, Math.round(800 / h)), limit = a.map((_, i) => {
     const u = Math.max(0, i - far), v = Math.min(n - 1, i + far);
     return Math.max(steepest, Math.min(.16, 1.1 * Math.abs(ground[v] - ground[u]) / ((v - u) * h)));
   });
@@ -66,6 +67,17 @@ export function levels(m: Atlas, d: Design, g: Ground, given: (i: number) => num
   const goal = ground.map((z, i) => clamp(z, floor[i], ceiling[i])), hh = h * h;
   const seq = (f: (i: number) => number, count: number) => Float64Array.from({ length: count }, (_, i) => f(i));
   const crest = a.map(q => hh / 100 / (sight(q.speedKmh, r) ** 2 / 658)), sag = a.map(q => hh / 100 / (sight(q.speedKmh, r) ** 2 / (120 + 3.5 * sight(q.speedKmh, r))));
+  // How closely each place asks for its ground. Where the road can't climb a ridge within its slope, however it starts, it will be
+  // in a tunnel: there the rock above has no say, and the road goes through on the level of the land on both sides.
+  const worth = new Float64Array(n).fill(1), reach = goal.slice();
+  for (let i = 1; i < n; i++)
+    reach[i] = Math.min(reach[i], reach[i - 1] + limit[i] * h);
+  for (let i = n - 2; i >= 0; i--)
+    reach[i] = Math.min(reach[i], reach[i + 1] + limit[i] * h);
+  reach.forEach((v, i) => {
+    if (goal[i] - v > r.earth.tunnel)
+      worth[i] = .002;
+  });
   const solve = (step: number, start?: ArrayLike<number>) => {
     // The same road in longer steps first, which finds the long climbs quickly.
     const count = Math.floor((n - 1) / step) + 1, at = (i: number) => Math.min(n - 1, i * step), run = step * h;
@@ -80,7 +92,7 @@ export function levels(m: Atlas, d: Design, g: Ground, given: (i: number) => num
     const up = seq(i => crest[at(i + 1)] * scale, count - 2), down = seq(i => sag[at(i + 1)] * scale, count - 2);
     const usual = steepest * run, bend = up.reduce((x, y) => x + y, 0) / up.length;
     return within(count, [
-      { row: [1], weight: () => 1 / 4, goal: i => goal[at(i)] },
+      { row: [1], weight: i => worth[at(i)] / 4, goal: i => goal[at(i)] },
       { row: second, weight: () => .3 / bend ** 2 },
       { row: third, weight: () => .3 / (bend * run / 40) ** 2 }
     ], [
