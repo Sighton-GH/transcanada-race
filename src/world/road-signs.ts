@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * Road signs of Highway 1, Horseshoe Bay to Banff.
  *
@@ -360,7 +361,7 @@ function modelledSigns(route: WorldRoute, surveyed: readonly Candidate[]): Candi
   // Trans-Canada route marker where a long stretch would carry no sign at all.
   const taken = [...surveyed, ...out].filter(c => !c.against).map(c => c.chainage).sort((a, b) => a - b);
   let marker = 0;
-  for (let i = 1; i < taken.length; i++) if (taken[i]! - taken[i - 1]! > 1800 && taken[i - 1]! > marker + 5000) { marker = taken[i - 1]! + 700; add({ tag: `marker-${Math.round(marker)}`, faces: [{ kind: 'route-marker', direction: 'EAST' }], chainage: marker, moveM: 300 }); }
+  if(!routeLook) for (let i = 1; i < taken.length; i++) if (taken[i]! - taken[i - 1]! > 1800 && taken[i - 1]! > marker + 5000) { marker = taken[i - 1]! + 700; add({ tag: `marker-${Math.round(marker)}`, faces: [{ kind: 'route-marker', direction: 'EAST' }], chainage: marker, moveM: 300 }); }
   return out;
 }
 

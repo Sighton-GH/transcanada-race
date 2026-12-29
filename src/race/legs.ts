@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * The race is one stage from Horseshoe Bay to the end of the mapped road. Its sections (legs)
  * come from tools/legs/highway-1-legs.json; scripts/race-legs.mjs validates it against each
@@ -123,7 +124,7 @@ export function raceHud(progressM: number, finished = false, sections: readonly 
   const passed = places.filter(place => place.startM <= progressM).at(-1);
   const ahead = places.find(place => place.startM > progressM);
   const km = (m: number) => (Math.max(0, m) / 1000).toFixed(1);
-  const road = `Highway 1 ${section.leg.heading}`;
+  const road = `${routeLook?.title??"Highway 1"} ${section.leg.heading}`;
   if (finished || progressM >= finish.chainageM) {
     return { eyebrow: finish.detail.toUpperCase(), place: finish.name, objective: `${finish.name} · Slowing to a stop past the line.`, checkpoint: `FINISH · ${finish.name.toUpperCase()}` };
   }

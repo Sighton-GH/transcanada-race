@@ -1,3 +1,4 @@
+import {look as routeLook} from '../../world/styles/active'
 /**
  * The one water of the game. Rivers, lakes and the sea are drawn by four kinds of material: the level sheets of the
  * coast, the ground beside the road and the hillside behind it (whose water comes from the land map), and the far land.
@@ -69,6 +70,7 @@ const WATERS:readonly (readonly [lat:number,lon:number,water:WaterPlace])[]=[
 const mixed=(weights:readonly number[],of:(w:WaterPlace)=>number)=>weights.reduce((sum,w,i)=>sum+w*of(WATERS[i]![2]),0);
 /** The water at a place. All water in view is one water: what differs from river to lake differs over kilometres. */
 export function waterAt(lat:number,lon:number):WaterPlace{
+ if(routeLook)return routeLook.water
  const raw=WATERS.map(([a,o])=>1/(1e-5+((lat-a)**2+((lon-o)*.64)**2))**2),total=raw.reduce((s,w)=>s+w,0),w=raw.map(v=>v/total);
  return {body:[0,1,2].map(k=>mixed(w,p=>p.body[k]!)) as Rgb,clear:mixed(w,p=>p.clear),calm:mixed(w,p=>p.calm),windy:mixed(w,p=>p.windy),lap:mixed(w,p=>p.lap),ice:mixed(w,p=>p.ice)};
 }

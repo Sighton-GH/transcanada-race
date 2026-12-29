@@ -17,3 +17,15 @@ it('keeps region keys out of the extracted consumers',()=>{
  for(const id of land.REGIONS)expect(code).not.toContain("'"+id+"'")
  }
 })
+import {madeUp} from '../scripts/map-maker/made-up.ts'
+import {plain} from '../scripts/map-maker/ground/now.ts'
+import {design} from '../scripts/map-maker/design/now.ts'
+import {choices} from '../scripts/map-maker/trials.ts'
+import {legs} from '../scripts/map-maker/write-leg.ts'
+import {active} from '../scripts/map-maker/styles.ts'
+it('uses a mapped place and its own climate band',()=>{
+ const m=madeUp('town'),d=design(m,plain(m),choices('now')),plan=legs(m,d,'test')
+ m.styles=[{id:'elm',climate:{rain:350}}]
+ expect(plan.spec.legs[0].places[0].name).toBe('Elm')
+ expect(active(m,d,plan)).toContain('"rain":350')
+})

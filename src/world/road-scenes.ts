@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * Roadworks and crash scenes along the race (D42 fictional events, D37 living road, G09/G17/G25).
  *
@@ -160,7 +161,7 @@ export function roadScenes(route: WorldRoute, plan: Readonly<RoadScenePlan> | un
 }
 function planScenes(route: WorldRoute, seed: number): RoadScene[] {
   const scenes: RoadScene[] = [], R = SCENE_RULES;
-  for (const [i, works] of REAL_WORKS.entries()) {
+  if(!routeLook) for (const [i, works] of REAL_WORKS.entries()) {
     if (works.toM > route.length) continue;
     const own = mix(0x51e2026, i);
     search: for (const lanes of [1, 0]) for (const at of outward((works.fromM + works.toM) / 2, (works.toM - works.fromM) / 2, 40)) {

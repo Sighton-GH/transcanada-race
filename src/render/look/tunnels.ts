@@ -1,3 +1,4 @@
+import {look as routeLook} from '../../world/styles/active'
 /**
  * Where the tunnels are, for the light: short straight pieces of every bore, with its lining. SceneLight keeps the sun
  * and the sky out of them and lights them with their own lamps (TUNNEL_LAMPS); surface-look.ts faces their walls.
@@ -42,7 +43,7 @@ export function tunnelPieces(route:WorldRoute):TunnelPiece[]{
  const lined=route.id===passRoute?sheds.map(d=>[d.from,d.to] as const):tunnelSpans(route),covered=coveredSpans(route).filter(([a,b])=>b-a>LAMPS_FROM_M&&!lined.some(([c,d])=>a<d&&b>c));
  for(const [a,b] of [...lined,...covered].sort((p,q)=>p[0]-q[0])){
   // Where the highway keeps both directions through a tunnel it is the twin box of the Cassiar Tunnel (highway-structures.ts).
-  if(b-a<8)continue;const divided=route.hasOppositeCarriageway((a+b)/2),gallery=galleryAt(route,a),twin=divided&&!gallery,lining:TunnelLining=twin?'tiled':route.sample((a+b)/2).lon>SHEDS_EAST_OF?'shed':'canyon';
+  if(b-a<8)continue;const divided=route.hasOppositeCarriageway((a+b)/2),gallery=galleryAt(route,a),twin=divided&&!gallery,lining:TunnelLining=twin?'tiled':routeLook?'canyon':route.sample((a+b)/2).lon>SHEDS_EAST_OF?'shed':'canyon';
   // The bores: from the wall on the left to the one on the right, metres from the route's line.
   const bores=(s:number):(readonly [number,number])[]=>{const p=route.sample(s);
    // One gallery roof covers both directions of a divided road (snow-sheds.ts).

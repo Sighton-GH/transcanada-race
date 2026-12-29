@@ -1,3 +1,4 @@
+import {look as routeLook} from '../../world/styles/active'
 import {Snowbanks} from './snowbanks';
 import {BladeOrder} from './blade-order';
 /**
@@ -54,7 +55,7 @@ export function vergeBloom(lon:number,straw:number,look:SceneryLook,patch:number
  if(look!=='spring'&&look!=='summer')return 0;
  if(straw>.8)return 0;
  const spring=look==='spring';
- const chance=lon < -122.7 ? .12 : lon < -121.25 ? .28 : lon < -119.75 ? .08 :
+ const chance=routeLook?routeLook.bloom:lon < -122.7 ? .12 : lon < -121.25 ? .28 : lon < -119.75 ? .08 :
   lon < -118.75 ? .31 : lon < -117.12 ? (spring?.08:.23) : (spring?0:.16);
  return patch<chance?1:0;
 }

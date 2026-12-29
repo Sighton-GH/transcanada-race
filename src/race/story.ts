@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 import type { ChapterDefinition, DialogueBeat, RivalState, StoryState } from './types';
 import { assertStep } from './random';
 /** Original fictional dialogue. Geography only selects a chapter through source-derived route markers. */
@@ -89,11 +90,12 @@ export function chapterById(id: string): ChapterDefinition {
 }
 export function createStory(enabled = true): StoryState {
   const first = CHAPTERS[0]!;
+  if(routeLook)return {chapterId:first.id,visited:[first.id],visible:false,currentText:'',speaker:'',objective:routeLook.title,presentation:{beatIndex:0,beatElapsedS:0,completed:true}};
   return { chapterId: first.id, visited: [first.id], visible: enabled, currentText: first.text, speaker: first.speaker, objective: first.objective,
     presentation: { beatIndex: 0, beatElapsedS: 0, completed: !enabled } };
 }
 export function enterChapter(state: StoryState, id: string): boolean {
-  if (state.visited.includes(id)) return false;
+  if (routeLook || state.visited.includes(id)) return false;
   const chapter = chapterById(id);
   state.chapterId = id; state.visited.push(id); state.visible = true;
   state.currentText = chapter.text; state.speaker = chapter.speaker; state.objective = chapter.objective;
@@ -103,7 +105,7 @@ export function enterChapter(state: StoryState, id: string): boolean {
 /** Advances only by active simulation time. Legacy v1 story saves begin at their current chapter. */
 export function stepStory(state: StoryState, dt: number, rivals: readonly RivalState[] = []): void {
   assertStep(dt);
-  if (!state.visible || dt === 0) return;
+  if (routeLook || !state.visible || dt === 0) return;
   const chapter = chapterById(state.chapterId);
   const presentation = state.presentation ??= { beatIndex: 0, beatElapsedS: 0, completed: false };
   if (presentation.completed) { state.visible = false; return; }

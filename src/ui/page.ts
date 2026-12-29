@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /** The page around the 3D picture: main menu, driving overlay, photo bar and the places dialogs and messages go. */
 import {VEHICLES} from '../vehicles';
 import {icon} from './icons';
@@ -36,10 +37,14 @@ const HUD=`<section id="hud" class="hud" hidden aria-label="Driving instruments"
    <nav class="driving-shortcuts" aria-label="Driving shortcuts"><button data-action="pause"><kbd>ESC</kbd> Pause</button><button data-action="autopilot" id="autopilot-button" aria-pressed="false"><kbd>O</kbd> <span id="autopilot-text">Autopilot</span></button><button data-action="camera"><kbd>V</kbd> Camera</button><button data-action="service"><kbd>F</kbd> Support</button><button data-action="photo"><kbd>P</kbd> Photo</button><button data-action="repair" id="repair-button"><kbd>G</kbd> <span id="repair-text">Repair</span></button><button id="hold-brake" type="button" title="Hold to brake without reversing"><kbd>B</kbd> Brake</button><button data-action="station-service" id="station-button" hidden>Fill up here</button></nav></div>
  </section>`;
 
+function loadingPage(html:string){
+ if(!routeLook)return html
+ return html.replace('TRANS-CANADA HIGHWAY · 944 KM','ROUTE').replace('Horseshoe Bay <br>to <em>Banff</em>','Loading route').replace('Follow Highway 1 from Horseshoe Bay to Banff in one drive.','').replaceAll('PACIFIC LAUNCH','START').replaceAll('Horseshoe Bay','Start')
+}
 export const PAGE=`<canvas id="world" aria-label="TransCanada Race 3D driving scene" tabindex="-1"></canvas>
  <div class="scene-shade" aria-hidden="true"></div>
  <header class="topbar"><a class="wordmark" href="#" data-action="home" aria-label="TransCanada Race home"><span class="road-symbol" aria-hidden="true"><i></i></span><span>TransCanada <b>Race</b></span></a></header>
- ${MENU}${HUD}
+ ${loadingPage(MENU)}${loadingPage(HUD)}
  <div id="photo-tools" class="photo-tools" hidden><div><strong>PHOTO MODE</strong><span>Drag to orbit · Scroll to zoom · Your drive is paused</span></div><button class="secondary" data-action="capture">Save photo</button><button data-action="photo-exit">Return to drive</button></div>
  <div id="overlay" class="overlay" hidden></div><div class="toast" id="toast" role="status" aria-live="polite" hidden></div><div class="place-sign" id="place-sign" role="status" aria-live="polite" hidden><small>ENTERING</small><strong id="place-sign-name"></strong><span id="place-sign-kind"></span></div><div class="crash-banner" id="crash-banner" role="alert" hidden></div><div class="race-countdown" id="race-countdown" aria-live="assertive" aria-atomic="true" hidden></div>
  <div class="loading" id="loading"><div class="loading-card"><span class="wordmark"><span class="road-symbol" aria-hidden="true"><i></i></span><span>TransCanada <b>Race</b></span></span><h2 id="loading-title">Preparing your drive</h2><p id="loading-text" role="status">Loading the road…</p><div class="loading-line" id="loading-line" role="progressbar" aria-labelledby="loading-title"><i></i></div></div></div>`;
