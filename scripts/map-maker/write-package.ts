@@ -16,7 +16,9 @@ export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save, 
     const offset = stations[0].s, length = stations.at(-1)!.s - offset;
     const point = (q: Station, t = 0, h = q.z) => geo([q.e + Math.cos(q.heading) * t, q.n - Math.sin(q.heading) * t], h);
     const origin = point(stations[Math.floor(stations.length / 2)]), frame = new LocalFrame(origin);
-    const points = stations.map(q => ({ ...point(q, 0, q.z - ROAD_SURFACE_RISE_M), chainage: q.s - offset, width: q.widthM, structure: q.structure, sourceId }));
+    const points = stations.map(q => ({
+      ...point(q, 0, q.z - ROAD_SURFACE_RISE_M), chainage: q.s - offset, width: q.widthM, structure: q.structure, sourceId
+    }));
     const route = {
       schemaVersion: 1, id, title, fullRouteComplete: false, elevationStatus: 'modelled', sourceIds: [sourceId], origin, points, undivided: true, meshVertexJoinsFromM: 0, meshStationSpacingM: 12, nationalChainageOffsetMetres: offset
     };
@@ -80,30 +82,45 @@ export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save, 
         terrain.indices.push(i + baseIndex);
       terrain.positions.push(...right.positions);
       terrain.uvs.push(...right.uvs);
-      const section = { startChainage: start, endChainage: end, sourceId, sourceLaneCount: rows[0].lanes, direction: 'Both' };
-      const base = { id: leg.id + '-' + first, startChainage: start, endChainage: end, productionReady: false, collisionReady: false };
+      const sections = [];
+      let startIndex = 0;
+      for (let k = 1; k < rows.length; k++) {
+        if (k < rows.length - 1 && rows[k].lanes === rows[startIndex].lanes)
+          continue;
+        sections.push({
+          startChainage: rows[startIndex].s - offset, endChainage: rows[k].s - offset, sourceId, sourceLaneCount: rows[startIndex].lanes, direction: 'Both'
+        });
+        startIndex = k;
+      }
+      const base = {
+        id: leg.id + '-' + first, startChainage: start, endChainage: end, productionReady: false, collisionReady: false
+      };
       const data = {
         ...common, ...base, kind: 'development-national-world-tile', roadSurfaceReady: false,
         coordinateReferenceSystem: 'EPSG:4979', heightDatum: datum, blockers: [], pilotMeshOrigin, samples,
         sampleFields: [
           'longitude', 'latitude', 'canonicalChainageMetres', 'groundCGVD2013Metres', 'groundWGS84EllipsoidalMetres', 'roadSurfaceWGS84EllipsoidalMetres'
         ],
-        sourceSections: [section], pilotRoadEdges: edge(road), pilotShoulderEdges: edge(shoulder),
+        sourceSections: sections, pilotRoadEdges: edge(road), pilotShoulderEdges: edge(shoulder),
         pilotSurfaces: [road, terrain, shoulder],
-        laneEvidence: [{ ...section, laneCount: rows[0].lanes, permitStatus: 'unverified' }], measuredSourceIds: [sourceId], estimates: [spec.note]
+        laneEvidence: sections.map(section => ({ ...section, laneCount: section.sourceLaneCount, permitStatus: 'unverified' })), measuredSourceIds: [sourceId], estimates: [spec.note]
       };
       const raw = bytes(data), compressed = gzipSync(raw), digest = sha(compressed), file = 'tile-' + digest + '.bin';
       save(join(leg.world, 'stream-pilot', file), compressed);
       tiles.push({
-        ...base, path: 'world/stream-pilot/' + file, sampleCount: samples.length, sourceSectionCount: 1, bytes: compressed.length,
+        ...base, path: 'world/stream-pilot/' + file, sampleCount: samples.length, sourceSectionCount: sections.length, bytes: compressed.length,
         sha256: digest, contentSha256: sha(raw), contentBytes: raw.length, encoding: 'gzip'
       });
     }
-    json(join(leg.world, 'stream-pilot/manifest.json'), {
+    const stream = {
       ...common, kind: 'development-national-world-manifest', publicRuntimeManifest: false,
       canonicalLengthMetres: length, nationalChainageOffsetMetres: offset, pilotRouteSha256: manifest.route.sha256, pilotTerrainSha256: manifest.terrain.sha256,
       pilotRoadObservationsSha256: common.candidateContentSha256, tileCount: tiles.length, tiles, totalPackageBytes: tiles.reduce((s, t) => s + t.bytes, 0),
       generatedMeshMetres: length, collisionVerifiedMetres: 0, continuouslyPlayableMetres: 0, attribution: spec.licences, knownLimitations: [spec.note]
-    });
+    };
+    const manifestBytes = bytes(stream);
+    if (manifestBytes.length > 65536)
+      throw Error(leg.id + ' tile manifest exceeds 64 KiB. Shorten the build interval.');
+    save(join(leg.world, 'stream-pilot/manifest.json'), manifestBytes);
   }
 }

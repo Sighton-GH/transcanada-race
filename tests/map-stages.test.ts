@@ -14,3 +14,10 @@ it('documents a default and baseline for every trial', () => {
   }
   expect(() => choices('line:b:bad')).toThrow();
 });
+import { receiptValid } from '../scripts/map-maker/cache.ts';
+it('rebuilds interrupted, missing or modified output groups', () => {
+  expect(receiptValid({}, () => undefined)).toBe(false);
+  expect(receiptValid({ a: 'x', b: 'y' }, k => k === 'a' ? 'x' : undefined)).toBe(false);
+  expect(receiptValid({ a: 'x' }, () => 'z')).toBe(false);
+  expect(receiptValid({ a: 'x' }, () => 'x')).toBe(true);
+});

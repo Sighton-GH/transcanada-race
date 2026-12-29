@@ -12,7 +12,7 @@ export function projection(m: Atlas, d: Design) {
 }
 export function legs(m: Atlas, d: Design, root: string) {
   const geo = projection(m, d), rows = d.stations, parts: Station[][] = [];
-  const count = Math.ceil((rows.length - 1) / 18000);
+  const count = Math.ceil((rows.length - 1) / 16000);
   for (let i = 0; i < count; i++)
     parts.push(rows.slice(Math.floor(i * (rows.length - 1) / count), Math.floor((i + 1) * (rows.length - 1) / count) + 1));
   const mid = rows[Math.floor(rows.length / 2)], title = m.meta.title ?? m.meta.id ?? 'Road';

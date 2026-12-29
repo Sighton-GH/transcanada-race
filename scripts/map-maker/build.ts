@@ -1,3 +1,4 @@
+import { atomic, journal } from './cache.ts';
 import { drives } from './drive-cli.ts';
 import { selection } from './stages.ts';
 import { createHash } from 'node:crypto';
@@ -11,7 +12,7 @@ import { towns } from './towns/index.ts';
 import { active } from './styles.ts';
 import { junctions } from './cross/index.ts';
 import { inventory } from './design/support.ts';
-import { mkdirSync, writeFileSync, existsSync, symlinkSync, readFileSync } from 'node:fs';
+import { mkdirSync, existsSync, symlinkSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { Atlas } from './types.ts';
@@ -47,6 +48,8 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
   }> = {};
   const digest: Record<string, string> = {};
   const checking = args.includes('--check');
+  const cache = journal(root, work);
+  let written: Record<string, string> = {};
   const summary = root + '/files.json';
   const old: Record<string, string> = existsSync(summary) ? JSON.parse(readFileSync(summary, 'utf8')) : {};
   function put(path: string, data: Buffer) {
@@ -56,10 +59,10 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
     const hash = sha(data);
     if (checking && Object.hasOwn(old, name) && old[name] !== hash)
       throw Error('Rebuild differs at ' + name);
-    digest[name] = hash;
+    digest[name] = written[name] = hash;
     mkdirSync(dirname(path), { recursive: true });
     if (!existsSync(path) || statSync(path).size !== data.length || sha(readFileSync(path)) !== hash)
-      writeFileSync(path, data);
+      atomic(path, data);
   }
   function save(path: string, data: Buffer) {
     if (!path.startsWith(root + '/'))
@@ -83,6 +86,7 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
   const check = stage('check', () => checkMap(m, pick.coverage));
   if (check.counts.stop)
     throw Error('Fix the map before building');
+  atomic(root + '/check.json', bytes(check));
   if (selected.at(-1) === 'check')
     return root;
   const g = stage('ground', () => ground(m, pick.ground));
@@ -94,8 +98,11 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
   const mapped = stage('land plan', () => towns(junctions(m, d, g, pick.cross), g, d, pick.town));
   const styles = active(m, d, plan);
   const steps: Record<string, () => void> = {
-    land: () => { writeLand(mapped, g, d, plan, save, pick.furniture); if (m.styles.length)
-      save(root + '/models.json', bytes(warm(m))); },
+    land: () => {
+      writeLand(mapped, g, d, plan, save, pick.furniture);
+      if (m.styles.length)
+        save(root + '/models.json', bytes(warm(m)));
+    },
     package: () => writePackage(plan, g, save, pick.section),
     leg: () => {
       put(join(work, 'src/world/styles/active.ts'), Buffer.from(styles));
@@ -111,18 +118,29 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
     const sizes = Object.keys(digest).filter(name => name.includes('/stream-pilot/') && name.endsWith('.bin')).map(name => statSync(name).size);
     const tileBytes = sizes.reduce((a, b) => a + b, 0);
     const result = {
-      status, tileBytes, tileMBperKm: tileBytes / (d.stations.at(-1)!.s * 1000), timings, driving, checks, sources: m.meta.licences, choices: {
+      rev, key, work, root, status, tileBytes, tileMBperKm: tileBytes / (d.stations.at(-1)!.s * 1000), timings, driving, checks, sources: m.meta.licences, choices: {
         menu: false, traffic: null, lanes: 'map', signs: 'neutral', sunLatitude: m.meta.frame.sunLatitude ?? 15, storage: 'cache', ...m.meta.choices
       }, pick, crossings: d.crossings, structures: d.structures, counts: check.counts, moved: d.moved, notes
     };
-    writeFileSync(root + '/report.json', bytes(result));
+    atomic(root + '/report.json', bytes(result));
     const md = [
       '# Road report', status, '## Findings', ...notes.map(n => '- ' + [n.level, n.where, n.what, n.why].join(' ')), '## Build details', '```json', JSON.stringify({ ...result, notes: undefined }, null, 2), '```'
     ];
-    writeFileSync(root + '/report.md', md.join('\n'));
+    atomic(root + '/report.md', md.join('\n'));
   }
   async function generate() {
     for (const name of selected) {
+      if (name !== 'horizon' && !steps[name])
+        continue;
+      const saved = checking || args.includes('--restart') ? undefined : cache.load(name);
+      if (saved) {
+        Object.assign(digest, saved.files);
+        d.notes.push(...saved.notes);
+        console.error('Resuming after', name);
+        continue;
+      }
+      written = {};
+      const before = d.notes.length;
       if (name === 'horizon') {
         const start = performance.now(), i = args.indexOf('--workers');
         console.error('Starting horizon');
@@ -132,20 +150,24 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
       }
       else if (steps[name])
         stage(name, steps[name]);
+      cache.save(name, written, d.notes.slice(before));
+      atomic(summary, bytes({ ...old, ...digest }));
     }
   }
   try {
+    const planNotes = d.notes.length;
     await generate();
     if (checking) {
       const first = { ...digest };
       Object.assign(old, first);
       for (const name in digest)
         delete digest[name];
+      d.notes.length = planNotes;
       await generate();
       if (JSON.stringify(first) !== JSON.stringify(digest))
         throw Error('Rebuild file list differs');
     }
-    writeFileSync(summary, bytes({ ...old, ...digest }));
+    atomic(summary, bytes({ ...old, ...digest }));
     if (selected.includes('make-leg')) {
       if (!existsSync(route))
         throw Error('Build the leg stage first');
