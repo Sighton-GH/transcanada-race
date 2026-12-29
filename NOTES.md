@@ -15,3 +15,4 @@ No runtime tests or drives run. Jobs without entries have not started. Estimates
 13 Partial. tools/art/trees/build_trees.py --warm, styles/warm, map-maker/warm, build and tests. Review proportions, estimated card costs and fallback choices. Models are exported only. No new atlas loaded, climbers and integration outstanding.
 14 Partial. audit, build, CLI, package comparison, audit tests. Eight kinematic estimates only. No real autopilot harness, foreign asset audit or Highway 1 fault baseline. Validate worst-first output and sight tolerances.
 15 Partial. build, stages, tests, format and making guide. Check cache and resume. Serial only, no parallel speed-up or measured performance. --check compares package writers only.
+16 Done as a code review. design/resample, now, approach, profile, ground/river and index, review tests. Verify sharp bend pinning, downstream tolerance, speed envelopes and lane tapers. No road acceptance claimed.
