@@ -42,8 +42,11 @@ export function traverse(m: Atlas, f: Feature) {
         const u = (a[k] - origin) / step, v = (b[k] - origin) / step;
         if (u === v)
           return;
-        function add(j: number) { const t = (j - u) / (v - u); if (t > 0 && t < 1)
-          cuts.add(t); }
+        function add(j: number) {
+          const t = (j - u) / (v - u);
+          if (t > 0 && t < 1)
+            cuts.add(t);
+        }
         add(-.5);
         add(n - .5);
         for (let j = Math.max(0, Math.ceil(Math.min(u, v))); j <= Math.min(n - 1, Math.max(u, v)); j++)
@@ -65,4 +68,33 @@ export function traverse(m: Atlas, f: Feature) {
     s += len;
   }
   return result;
+}
+// Sweep every grid interval along multiple longitudinal traces. The outer traces
+// include shoulders. Interior spacing is bounded by half the finest grid pitch.
+export function envelope(m: Atlas, f: Feature) {
+  const notes: Note[] = [];
+  const half = (f.p.widthM ?? 7.4 * (f.p.lanesEachWay ?? 1)) / 2 + 1.8;
+  if (!Number.isFinite(half) || half <= 0 || half > 60)
+    return notes;
+  const pitch = Math.min(5, ...m.grids.map(g => Math.min(g.cell, g.dy ?? g.cell)));
+  const n = Math.min(32, Math.max(1, Math.ceil(half / Math.max(.1, pitch * .5))));
+  let s = 0;
+  for (let i = 1; i < f.path.length; i++) {
+    const a = f.path[i - 1], b = f.path[i], len = dist(a, b);
+    if (!len)
+      continue;
+    const dx = (b[1] - a[1]) / len, dy = (a[0] - b[0]) / len;
+    for (let j = -n; j <= n; j++) {
+      const t = half * j / n;
+      const path: XY[] = [[a[0] + dx * t, a[1] + dy * t], [b[0] + dx * t, b[1] + dy * t]];
+      const failure = traverse(m, { ...f, path })[0];
+      if (failure) {
+        const offset = Number(failure.where.split(' km ').at(-1));
+        notes.push({ ...failure, where: f.id + ' km ' + (s / 1000 + offset).toFixed(4), what: failure.what + ' at lateral ' + t.toFixed(1) + ' m' });
+        break;
+      }
+    }
+    s += len;
+  }
+  return notes;
 }

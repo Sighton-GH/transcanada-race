@@ -17,3 +17,13 @@ it('reports unpaired crossing marks', () => {
   m.features.push({ layer: 'crossings', id: 'solo', p: { kind: 'over' }, shape: 'Point', path: [[25, 0]] });
   expect(checkMap(m).notes.some(n => n.where.includes('solo'))).toBe(true);
 });
+import { envelope } from '../scripts/map-maker/coverage.ts';
+it('finds a missing shoulder beyond a surveyed centreline', () => {
+  const m = madeUp('short'), g = m.grids[0];
+  const f = m.features.find(f => f.layer === 'roads')!;
+  const path: [
+    number,
+    number
+  ][] = [[g.west, g.north + g.cell / 2], [g.west + g.cell, g.north + g.cell / 2]];
+  expect(envelope(m, { ...f, path }).length).toBeGreaterThan(0);
+});
