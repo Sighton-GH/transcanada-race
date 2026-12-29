@@ -7,6 +7,7 @@
   "scripts": {
     "import-flat": "node scripts/make-map.mjs import-flat",
     "import-osm": "node scripts/make-map.mjs import-osm",
+    "map:compare": "node scripts/make-map.mjs compare",
     "make:map": "node scripts/make-map.mjs build",
     "map:check": "node scripts/make-map.mjs check",
     "make:leg": "node scripts/make-leg.mjs",
@@ -48,6 +49,7 @@
     "map:build": "node scripts/minimap.mjs build",
     "import-flat": "node scripts/make-map.mjs import-flat",
     "import-osm": "node scripts/make-map.mjs import-osm",
+    "map:compare": "node scripts/make-map.mjs compare",
     "make:map": "node scripts/make-map.mjs build",
     "map:check": "node scripts/minimap.mjs check",
     "road-links:build": "node scripts/road-links.mjs build && node scripts/road-places.mjs build && node scripts/surroundings/fit-land.mjs build",

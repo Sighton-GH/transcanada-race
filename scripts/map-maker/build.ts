@@ -1,3 +1,4 @@
+import {audit} from './audit.ts'
 import {warm} from './warm.ts'
 import {signPlan} from './signs.ts'
 import {horizon} from './horizon.ts'
@@ -32,7 +33,8 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const mapped=towns(junctions(m,d,g,pick.cross),g,d,pick.town)
  horizon(mapped,d,g,plan,(name,data)=>{const path=join(work,name);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data)})
  if(m.styles.length)save(root+'/models.json',bytes(warm(m)))
- const report={sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes:[...check.notes,...d.notes]}
+ const checks=audit(m,mapped,d,g)
+ const report={checks,sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes:[...checks.faults,...check.notes,...d.notes]}
  save(root+'/report.json',bytes(report))
  save(root+'/report.md',Buffer.from('# Road report\n\n'+JSON.stringify({...report,notes:undefined})+'\n\n'+report.notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')).join('\n')))
  console.log(resolve(root),work)
@@ -42,4 +44,6 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const route=root+'/map.json'
  save(route,bytes(plan.spec))
  execFileSync('npm',['run','make:leg','--','--route',route,...args.filter(v=>['--restart','--no-audit'].includes(v))],{cwd:work,stdio:'inherit'})
+ if(checks.faults.length)throw Error("Road checks failed. Read "+root+"/report.md")
+ return root
 }
