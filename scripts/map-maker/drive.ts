@@ -1,3 +1,4 @@
+import { loadSurfaces, type Wall } from './drive-surfaces.ts';
 // Bundled for Node only. No renderer, browser, sound, traffic or frame scheduler.
 import { PhysicsWorld } from '../../src/app/physics-world';
 import { Autopilot } from '../../src/ai/autopilot';
@@ -10,10 +11,12 @@ export function direction(pkg: RoutePackage, reverse: boolean) {
   const length = pkg.points.at(-1)!.chainage;
   return { ...pkg, points: pkg.points.slice().reverse().map(p => ({ ...p, chainage: length - p.chainage })) };
 }
-export async function measure(pkg: RoutePackage, falls: number[], reverse: boolean, speed: number) {
+export async function measure(pkg: RoutePackage, falls: number[], reverse: boolean, speed: number, folder?: string, walls: Wall[] = []) {
   const route = new WorldRoute(direction(pkg, reverse)), car = getVehicleDefinition('northstar-rs');
   const at = route.sample(20), lane = at.width / 4;
-  const state = createVehicleState(car, { x: at.x + Math.cos(at.heading) * lane, y: at.y + ROAD_SURFACE_RISE_M + car.cogHeightM, z: at.z - Math.sin(at.heading) * lane });
+  const state = createVehicleState(car, {
+    x: at.x + Math.cos(at.heading) * lane, y: at.y + ROAD_SURFACE_RISE_M + car.cogHeightM, z: at.z - Math.sin(at.heading) * lane
+  });
   state.heading = at.heading;
   state.rotation = { x: 0, y: Math.sin(at.heading / 2), z: 0, w: Math.cos(at.heading / 2) };
   const samples = roadRows(route), offset = pkg.nationalChainageOffsetMetres ?? 0;
@@ -30,7 +33,7 @@ export async function measure(pkg: RoutePackage, falls: number[], reverse: boole
     return falls[l] * (reverse ? -1 : 1);
   });
   const road = buildRoadStrip(samples, ROAD_SURFACE_RISE_M, bank);
-  const world = await PhysicsWorld.create({ positions: new Float32Array(road.positions), indices: new Uint32Array(road.indices) }, null, state);
+  const world = await PhysicsWorld.create(folder ? null : { positions: new Float32Array(road.positions), indices: new Uint32Array(road.indices) }, null, state);
   const pilot = new Autopilot(), events: {
     km: number;
     what: string;
@@ -38,12 +41,14 @@ export async function measure(pkg: RoutePackage, falls: number[], reverse: boole
   let progressM = 20, ticks = 0, air = 0, outside = false, roll = 0, lastImpact = 0, peak = 0, reason = 'timeout';
   const mark = (what: string) => events.push({ km: (offset + (reverse ? route.length - progressM : progressM)) / 1000, what });
   try {
+    const stream = folder ? loadSurfaces(world, route, folder, walls) : undefined;
     const budget = (120 + route.length / (speed / 3.6) * 3) / VEHICLE_FIXED_DT;
     while (ticks < budget) {
       if (progressM >= route.length - 25) {
         reason = 'finished';
         break;
       }
+      stream?.(reverse ? route.length - progressM : progressM);
       const step = pilot.step(state, route, {
         progressM, endM: route.length, elapsedS: ticks * VEHICLE_FIXED_DT, obstacles: [], divided: false, grip: 1, maxMps: speed / 3.6
       });

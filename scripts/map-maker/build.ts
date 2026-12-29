@@ -203,9 +203,9 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
     }
     if (args.includes('--drive') || selected.includes('make-leg') && !args.includes('--no-drive') && !args.includes('--no-audit')) {
       const start = performance.now();
-      driving = await drives(work, root, plan);
+      driving = await drives(work, root, plan, mapped, g);
       timings.drive = { seconds: (performance.now() - start) / 1000, rssMB: Math.round(process.memoryUsage().rss / 1e6) };
-      checks.autopilot = 'PhysicsWorld road surface only';
+      checks.autopilot = 'PhysicsWorld with streamed package surfaces and mapped walls';
       for (const row of driving) {
         if (row.reason !== 'finished')
           checks.faults.push({ where: row.leg, level: 'stop', what: row.reason, why: 'Check progress and usable pavement' });

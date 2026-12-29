@@ -17,7 +17,7 @@ Allow roughly 1 MB per km of compressed road data as a planning estimate, plus s
 
 ## Driving audit
 
-Full builds run the game autopilot and vehicle physics at speed limits of 60, 100, 140 and 200 km/h in both directions for each leg. This can take much longer than generating the map. It uses the banked road strip alone. Streaming, obstacles, traffic, shoulders and terrain collisions need separate checks. The report includes elapsed simulation time, peak speed, roll, events and completion status. Use `--no-drive` to skip physics, `--no-audit` to skip the scene audit and default drives, or `--drive` to request drives explicitly. Multiple build entries produce separate roads in separate caches.
+Full builds run the game autopilot and vehicle physics at speed limits of 60, 100, 140 and 200 km/h in both directions for each leg. This can take much longer than generating the map. It loads the package tiles within 400 metres, including banked pavement, shoulders and terrain, plus nearby building walls. Traffic, signs, vegetation and compiled junction details need separate checks. The report includes elapsed simulation time, peak speed, roll, events and completion status. Use `--no-drive` to skip physics, `--no-audit` to skip the scene audit and default drives, or `--drive` to request drives explicitly. Multiple build entries produce separate roads in separate caches.
 
 ## Reading the result
 
