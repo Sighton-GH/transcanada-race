@@ -1,3 +1,4 @@
+import { CROPS } from '../../src/world/land-classes.ts';
 import { panels } from './design/panels.ts';
 import type { Ground } from './types.ts';
 import type { Atlas, Design } from './types.ts';
@@ -22,7 +23,7 @@ export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
     }
     if (last)
       generator.regionEndsKm.push(q.s / 1000);
-    generator.regions.push(REGIONS.includes(s?.base) ? s!.base : 'valley');
+    generator.regions.push(id);
     look.bands.push({
       id, end: q.s, rain: c?.rain ?? 750, temperatureC: c?.temperatureC ?? {}, snowLineM: c?.snowLineM ?? {}, wind: c?.wind ?? [1, 5]
     });

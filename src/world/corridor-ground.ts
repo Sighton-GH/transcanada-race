@@ -39,7 +39,7 @@ import { flatM } from './flat';
 export const GROUND_REACH_M = 820;
 /** The mountain sections' packages carry terrain up to the valley walls. */
 export const WIDE_GROUND_REACH_M = 5000;
-const WIDE_CORRIDOR = /^hwy1-(kamloops-salmon-arm|salmon-arm-revelstoke|revelstoke-golden|golden-banff)/;
+import {wideGround as WIDE_CORRIDOR} from '../world/styles/highway-1'
 export const groundReachM = (routeId: string): number => WIDE_CORRIDOR.test(routeId) ? WIDE_GROUND_REACH_M : GROUND_REACH_M;
 
 /** Grid unit: every vertex lies on a multiple of this in the section's frame. */

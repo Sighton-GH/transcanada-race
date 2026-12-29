@@ -1,3 +1,4 @@
+import {districts} from '../world/styles/highway-1.ts'
 import type {Region} from './land-classes';
 export function longAxis(edges:Float64Array,fallback:number){
   let longest=0,angle=fallback;
@@ -19,7 +20,7 @@ export function pivot(x:number,z:number,x0:number,z0:number,x1:number,z1:number)
   return d>=r?0:(.66+.09*Math.cos(d*.39)+.15*Math.sin(d*.085))*Math.min(1,(r-d)/3);
 }
 export function forestGap(region:Region,x:number,z:number,height:number,slope:number,drain:number){
-  if(height<380||!['rockies','monashee','selkirk','columbia','shuswap'].includes(region))return 0;
+  if(height<380||!([districts.alpine,districts.interior,districts.passes,districts.basin,districts.lakes] as string[]).includes(region))return 0;
   if(slope>.43&&drain>.24)return 1;
   const parcel=Math.sin(x/167+Math.sin(z/78))+Math.cos(z/116+x/270);
   if(slope<.36&&parcel>1.16)return 2;

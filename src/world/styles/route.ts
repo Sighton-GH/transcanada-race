@@ -23,6 +23,7 @@ export interface RouteLook {
   bands: {
     end: number;
     id: string;
+    base?:string; crops?:Record<string,number>; animals?:Record<string,number>; walls?:[number,number,number][]; trees?:Record<string,number>; soil?:string; rock?:string;
     rain: number;
     temperatureC: Record<string, number>;
     snowLineM: Record<string, number>;

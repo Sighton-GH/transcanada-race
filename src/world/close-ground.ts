@@ -1,3 +1,4 @@
+import {districts} from '../world/styles/highway-1.ts'
 import {LEAST_ROCK,outcrops} from './rock-pieces';
 import {groundTier} from './ground-tier';
 import {refine,type Bed} from './refine-ground';
@@ -43,7 +44,7 @@ export function closeGround(tile:Bed,route:WorldRoute,use:LandUse,from:number,to
     if(d<.5||d>=REACH_M||!free(x,z)||use.waterWithin(x,z,3))continue;
     const road=route.sample(s);
     if(road.structure==='bridge'||road.structure==='tunnel')continue;
-    const h=p[i+1]!+anchor.y-road.y,region=use.region(x,z),dry=region==='dry-thompson'||region==='thompson-canyon';
+    const h=p[i+1]!+anchor.y-road.y,region=use.region(x,z),dry=region===districts.steppe||region===districts.benches;
     const kind=use.at(x,z),hard=kind===LAND.rock||kind===LAND.bare||!!spec&&String(zoneAt(spec,s,.5).rock).includes('granite');
     let offset=ditch(d)*(dry?.65:1);
     if(h>d*.38&&d>5){

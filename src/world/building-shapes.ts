@@ -1,3 +1,4 @@
+import {districts} from '../world/styles/highway-1.ts'
 import {groundTier} from './ground-tier';
 /**
  * Draws placed buildings (src/world/roadside-buildings.ts) as houses, shops, barns and so on:
@@ -256,8 +257,8 @@ function house(d: Draw) {
   const { shape, kind } = d, small = kind === 'garage' || kind === 'shed', town = kind === 'townhouse', mobile = kind === 'mobile';
   const wallClad: Clad = mobile ? CLAD.siding : kind === 'shed' ? CLAD.board : pickOf([CLAD.siding, CLAD.siding, CLAD.siding, CLAD.stucco, CLAD.stucco, CLAD.board], d.r(10));
   const wall: Skin = { clad: wallClad, tint: pickOf(wallClad === CLAD.stucco ? STUCCO : wallClad === CLAD.board ? WOOD : SIDING, d.r(11)) };
-  const alpine=d.close&&['rockies','monashee','selkirk','columbia'].includes(d.b.region??'');
-  const coast=d.close&&['metro','north-shore'].includes(d.b.region??'');
+  const alpine=d.close&&([districts.alpine,districts.interior,districts.passes,districts.basin] as string[]).includes(d.b.region??'');
+  const coast=d.close&&([districts.city,districts.shore] as string[]).includes(d.b.region??'');
   const vintage=d.r(704);
   if(alpine){wall.clad=CLAD.board;wall.tint=pickOf(WOOD,vintage);}
   if(coast&&vintage<.45)wall.clad=CLAD.stucco;

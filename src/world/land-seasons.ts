@@ -1,3 +1,4 @@
+import {districts} from '../world/styles/highway-1.ts'
 /**
  * What the year does to the land beside the highway: each crop, grass and wood by season, as the ground map paints it
  * (src/world/land-map.ts). Middle of each season: April, July, October and January. Snow is not painted here: the
@@ -64,7 +65,7 @@ const TURNS: Readonly<Record<Exclude<LandSeason, 'summer'>, Readonly<Record<Grou
   winter: { grass: { to: [112, 112, 70], share: .6 }, dryGrass: { to: [152, 136, 100], share: .5 }, wood: { to: [84, 74, 50], share: .5 }, leafyWood: { to: [104, 86, 64], share: .8 }, marsh: { to: [134, 116, 80], share: .8 } },
 };
 /** Grass inland is killed brown by frost; on the coast it stays green all winter. */
-const COASTAL: ReadonlySet<Region> = new Set(['north-shore', 'metro', 'valley', 'valley-east']);
+const COASTAL: ReadonlySet<Region> = new Set([districts.shore, districts.city, districts.farms, districts.upland]);
 export function turnSeason(rgb: number[], kind: GroundKind, season: LandSeason, region: Region): void {
   if (season === 'summer') return;
   const { to, share } = TURNS[season][kind], frost = season === 'winter' && kind === 'grass' && !COASTAL.has(region), t = frost ? .85 : share;

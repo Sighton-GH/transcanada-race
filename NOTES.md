@@ -44,3 +44,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 33 Job 6. design/escape, approach, profile, types, build, styles, write-land, road-links.ts, lane-paving.ts and road-markings.ts. Check draping over the crown, link contacts and downhill gravel beds. Crown applied in lane paving only.
 - 34 Job 7. design/panels and support, types, build, styles and highway-structures.ts. Check pier exclusion against mapped channels, portal joins, long spans across legs and wall side heights.
 - 35 Job 8. cross/layout and index, profile tests. Check loop clearance, short approaches, circles, turn tapers and repeated street crossings. Check connectivity through the link compiler.
+- 36 Job 9. styles, land and wildlife consumers from the job list, regional-weather, tile-land, corridor-ground and far-terrain, fixtures and style tests. Compare 3000 habitat, palette and forest cases. Supplied names have a base palette for unspecified attributes.

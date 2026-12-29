@@ -1,9 +1,10 @@
+import {districts} from '../world/styles/highway-1.ts'
 import type {Region} from './land-classes';
 export function habitat(region:Region,slope:number,high:number,wet:boolean){
-  const mountain=region==='rockies'||region==='selkirk'||high>1400;
-  const canyon=region==='canyon'||region==='thompson-canyon';
-  const dry=region==='dry-thompson'||canyon;
-  const inland=region==='shuswap'||region==='monashee'||region==='columbia';
+  const mountain=region===districts.alpine||region===districts.passes||high>1400;
+  const canyon=region===districts.gorge||region===districts.benches;
+  const dry=region===districts.steppe||canyon;
+  const inland=region===districts.lakes||region===districts.interior||region===districts.basin;
   const cover=mountain?.43:dry?(canyon?.22:.48):inland?.82:.68;
   return {sage:dry&&!wet,cover:Math.min(1,cover+(wet?.23:0))*Math.max(.08,1-slope*.84),
     size:mountain?.74:dry&&!wet?.92:inland?2.1:1.65,
@@ -18,8 +19,8 @@ export function wash(x:number,z:number){
 }
 export function gullyDepth(region:Region,x:number,z:number,slope:number){
   const steep=Math.min(1,Math.max(0,(slope-.15)/.42));
-  const erodible=region==='dry-thompson'?1.2:region==='canyon'||region==='thompson-canyon'?.72:
-    region==='rockies'||region==='selkirk'?.55:.26;
+  const erodible=region===districts.steppe?1.2:region===districts.gorge||region===districts.benches?.72:
+    region===districts.alpine||region===districts.passes?.55:.26;
   return wash(x,z)*steep*erodible;
 }
 

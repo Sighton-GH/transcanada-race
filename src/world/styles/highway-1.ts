@@ -36,3 +36,9 @@ export const CLIMATE: Readonly<Record<Region, Climate>> = {
   rockies: { temperatureC: c(6, 19, 3, -10), shares: s([5.5, 3, .2], [7, 2.4, .2], [6, 2.6, .5], [5, 4, .3]), fall: .65, windMps: [2, 12] },
 };
 export const styles=REGIONS.map(id=>({id,crops:REGION_CROPS[id],climate:CLIMATE[id]}))
+export const districts = {
+ shore:REGIONS[0], city:REGIONS[1], farms:REGIONS[2], upland:REGIONS[3],
+ gorge:REGIONS[4], benches:REGIONS[5], steppe:REGIONS[6], lakes:REGIONS[7],
+ interior:REGIONS[8], passes:REGIONS[9], basin:REGIONS[10], alpine:REGIONS[11]
+} as const
+export const wideGround=/^hwy1-(kamloops-salmon-arm|salmon-arm-revelstoke|revelstoke-golden|golden-banff)/

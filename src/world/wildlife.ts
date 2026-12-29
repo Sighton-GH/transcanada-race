@@ -1,3 +1,5 @@
+import {local,base} from '../world/styles/select.ts'
+import {districts} from '../world/styles/highway-1.ts'
 /**
  * Animals of the land beside the highway: wild ones where they live (docs/SURROUNDINGS.md) and cattle
  * and horses on the pastures. Placed in the tile worker, drawn by src/render/land-animals.ts. They graze,
@@ -75,12 +77,12 @@ export function buildAnimal(kind: Animal, pose: typeof POSES[number], eyes=false
 interface Herd { kind: Animal | readonly Animal[]; /** Fewest and most. */ size: readonly [number, number]; /** How often it is met beside the others of its region. */ share: number; on: 'wild' | 'open' }
 /** Which wild animals are met where, from where they are known to live along the highway. */
 const WILD: Readonly<Record<Region, readonly Herd[]>> = {
-  'north-shore': [{ kind: 'deer', size: [1, 2], share: 4, on: 'wild' }, { kind: 'black-bear', size: [1, 1], share: 1, on: 'wild' }], metro: [{ kind: 'goose', size: [5, 12], share: 4, on: 'open' }, { kind: 'coyote', size: [1, 1], share: 1, on: 'wild' }],
-  valley: [{ kind: 'goose', size: [6, 14], share: 3, on: 'open' }, { kind: 'deer', size: [1, 3], share: 3, on: 'wild' }, { kind: 'coyote', size: [1, 1], share: 1, on: 'open' }], 'valley-east': [{ kind: 'deer', size: [1, 3], share: 3, on: 'wild' }, { kind: 'goose', size: [5, 10], share: 1, on: 'open' }],
-  canyon: [{ kind: 'deer', size: [1, 3], share: 3, on: 'wild' }, { kind: 'black-bear', size: [1, 2], share: 1.4, on: 'wild' }], 'thompson-canyon': [{ kind: 'bighorn', size: [4, 9], share: 4, on: 'open' }, { kind: 'deer', size: [2, 4], share: 2, on: 'wild' }],
-  'dry-thompson': [{ kind: 'deer', size: [2, 5], share: 3, on: 'open' }, { kind: 'coyote', size: [1, 2], share: 1, on: 'open' }, { kind: 'bighorn', size: [3, 7], share: 1, on: 'open' }], shuswap: [{ kind: 'deer', size: [2, 4], share: 4, on: 'wild' }, { kind: 'goose', size: [5, 12], share: 1, on: 'open' }],
-  monashee: [{ kind: 'deer', size: [1, 3], share: 2, on: 'wild' }, { kind: 'black-bear', size: [1, 2], share: 2, on: 'wild' }], selkirk: [{ kind: 'black-bear', size: [1, 2], share: 2, on: 'wild' }, { kind: 'grizzly', size: [1, 2], share: 1, on: 'wild' }, { kind: 'goat', size: [2, 5], share: 1, on: 'wild' }],
-  columbia: [{ kind: 'elk', size: [3, 8], share: 2, on: 'open' }, { kind: 'deer', size: [2, 4], share: 3, on: 'wild' }], rockies: [{ kind: ['elk', 'elk', 'elk-bull'], size: [3, 9], share: 4, on: 'wild' }, { kind: 'bighorn', size: [3, 8], share: 2, on: 'wild' }, { kind: 'deer', size: [1, 3], share: 2, on: 'wild' }, { kind: 'grizzly', size: [1, 1], share: .5, on: 'wild' }, { kind: 'goat', size: [2, 4], share: .6, on: 'wild' }],
+  [districts.shore]: [{ kind: 'deer', size: [1, 2], share: 4, on: 'wild' }, { kind: 'black-bear', size: [1, 1], share: 1, on: 'wild' }], [districts.city]: [{ kind: 'goose', size: [5, 12], share: 4, on: 'open' }, { kind: 'coyote', size: [1, 1], share: 1, on: 'wild' }],
+  [districts.farms]: [{ kind: 'goose', size: [6, 14], share: 3, on: 'open' }, { kind: 'deer', size: [1, 3], share: 3, on: 'wild' }, { kind: 'coyote', size: [1, 1], share: 1, on: 'open' }], [districts.upland]: [{ kind: 'deer', size: [1, 3], share: 3, on: 'wild' }, { kind: 'goose', size: [5, 10], share: 1, on: 'open' }],
+  [districts.gorge]: [{ kind: 'deer', size: [1, 3], share: 3, on: 'wild' }, { kind: 'black-bear', size: [1, 2], share: 1.4, on: 'wild' }], [districts.benches]: [{ kind: 'bighorn', size: [4, 9], share: 4, on: 'open' }, { kind: 'deer', size: [2, 4], share: 2, on: 'wild' }],
+  [districts.steppe]: [{ kind: 'deer', size: [2, 5], share: 3, on: 'open' }, { kind: 'coyote', size: [1, 2], share: 1, on: 'open' }, { kind: 'bighorn', size: [3, 7], share: 1, on: 'open' }], [districts.lakes]: [{ kind: 'deer', size: [2, 4], share: 4, on: 'wild' }, { kind: 'goose', size: [5, 12], share: 1, on: 'open' }],
+  [districts.interior]: [{ kind: 'deer', size: [1, 3], share: 2, on: 'wild' }, { kind: 'black-bear', size: [1, 2], share: 2, on: 'wild' }], [districts.passes]: [{ kind: 'black-bear', size: [1, 2], share: 2, on: 'wild' }, { kind: 'grizzly', size: [1, 2], share: 1, on: 'wild' }, { kind: 'goat', size: [2, 5], share: 1, on: 'wild' }],
+  [districts.basin]: [{ kind: 'elk', size: [3, 8], share: 2, on: 'open' }, { kind: 'deer', size: [2, 4], share: 3, on: 'wild' }], [districts.alpine]: [{ kind: ['elk', 'elk', 'elk-bull'], size: [3, 9], share: 4, on: 'wild' }, { kind: 'bighorn', size: [3, 8], share: 2, on: 'wild' }, { kind: 'deer', size: [1, 3], share: 2, on: 'wild' }, { kind: 'grizzly', size: [1, 1], share: .5, on: 'wild' }, { kind: 'goat', size: [2, 4], share: .6, on: 'wild' }],
 };
 /** Shares of pasture squares with stock on them. */
 const STOCKED = .2, WILD_SHARE = .08, EDGE_SHARE = .2, EDGE_M = 22, STEP_M = 115;
@@ -91,14 +93,14 @@ export function placeAnimals({ use, bounds, beyondVerge, toRoad, taken, region: 
   for (let a = Math.floor(bounds.x0 / STEP_M); a <= bounds.x1 / STEP_M; a++) for (let b = Math.floor(bounds.z0 / STEP_M); b <= bounds.z1 / STEP_M; b++) {
     const x = (a + .2 + .6 * hash(a, b, 401)) * STEP_M, z = (b + .2 + .6 * hash(a, b, 402)) * STEP_M, kind = use.at(x, z), u = hash(a, b, 403), away = beyondVerge(x, z), region = use.region(x, z) ?? home;
     // Banff's game fence stands 17 m out, and they live behind it.
-    const from = region === 'rockies' ? 20 : 11, edge = from + EDGE_M; if (away < from || away > 330) continue;
+    const from = region === districts.alpine ? 20 : 11, edge = from + EDGE_M; if (away < from || away > 330) continue;
     let herd: Herd | null = null;
     // Mountain meadows are mapped like pasture, but nobody keeps stock there.
-    const farmed = region !== 'selkirk' && region !== 'rockies' && region !== 'north-shore';
+    const farmed = region !== districts.passes && region !== districts.alpine && region !== districts.shore;
     if (farmed && (kind === LAND.pasture || (kind === LAND.field && use.field(x, z)?.crop === 'hay'))) { if (u < (kind === LAND.pasture ? STOCKED : STOCKED * .35)) herd = hash(a, b, 404) < .2 ? { kind: 'horse', size: [1, 4], share: 1, on: 'open' } : { kind: hash(a, b, 405) < .5 ? ['cow-black', 'cow-black', 'cow-red'] : ['cow-red', 'cow-red', 'cow-black'], size: [6, 17], share: 1, on: 'open' }; }
     else if (away < 170 && u < (away < edge ? EDGE_SHARE : WILD_SHARE)) {
       const open = kind === LAND.grassland || kind === LAND.field || kind === LAND.lawn || kind === LAND.scrub || kind === LAND.wetland || kind === LAND.pasture, wild = kind === LAND.none || kind === LAND.wood || kind === LAND.coniferWood || kind === LAND.broadleafWood || kind === LAND.scrub || kind === LAND.grassland; if (!open && !wild) continue;
-      const list = WILD[region].filter(h => h.on === 'open' ? open || kind === LAND.none : wild); let t = hash(a, b, 406) * list.reduce((s, h) => s + h.share, 0); for (const h of list) if ((t -= h.share) < 0) { herd = h; break; }
+      const weights=local(region)?.animals; const list = WILD[base(region)].map(h=>weights?{...h,share:weights[h.kind]??0}:h).filter(h => h.on === 'open' ? open || kind === LAND.none : wild); let t = hash(a, b, 406) * list.reduce((s, h) => s + h.share, 0); for (const h of list) if ((t -= h.share) < 0) { herd = h; break; }
       // In a wood they come out to its edge, where they can be seen.
       if (herd && !open && away > edge) continue;
       // Goats keep to the steep ground.

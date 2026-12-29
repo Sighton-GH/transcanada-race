@@ -1,3 +1,5 @@
+import {base} from '../world/styles/select.ts'
+import {districts} from '../world/styles/highway-1.ts'
 import { layout } from '../world/generated/route-sites';
 import {tileClocks} from './tile-workshop-timing';
 import {trials} from '../trials/pack-3';
@@ -224,16 +226,16 @@ function ringDistance(ring: readonly { x: number; z: number }[], x: number, z: n
 
 /** Towns let the banks of the highway grow over: a belt of trees and brush between the road and the streets, with gaps. */
 const BELT_LAND: ReadonlySet<number> = new Set([LAND.none, LAND.residential, LAND.commercial, LAND.industrial, LAND.lawn, LAND.civic, LAND.scrub, LAND.grassland]);
-const BELT_FROM_M = 10, BELT_TO_M = 40, BELT_SHARE: Partial<Record<Region, number>> = { 'north-shore': .85, metro: .72, valley: .34, 'valley-east': .4 };
+const BELT_FROM_M = 10, BELT_TO_M = 40, BELT_SHARE: Partial<Record<Region, number>> = { [districts.shore]: .85, [districts.city]: .72, [districts.farms]: .34, [districts.upland]: .4 };
 function inBelt(region: Region, x: number, z: number): boolean { return reliefNoise(x + 5000, z - 2000, 210) < beltShare(region); }
-const beltShare = (region: Region) => { const share = BELT_SHARE[region] ?? 0; return share && .3 + .4 * share; };
+const beltShare = (region: Region) => { const share = BELT_SHARE[base(region)] ?? 0; return share && .3 + .4 * share; };
 /** On the pavement of a ramp or crossroad, or within `margin` metres of it: the banks between the ramps are free. */
 function nearRampPavement(route: WorldRoute, chainage: number, lateral: number, margin: number): boolean {
   for (const a of [0, -margin, margin]) for (const b of [0, -margin, margin]) if (onInterchangePavement(route, chainage + a, lateral + b)) return true;
   return false;
 }
 /** Land the map leaves blank in the mountains is forest, with clearings. */
-function wildWood(region: Region, x: number, z: number): boolean { const { wild } = FOREST[region]; return wild > .3 && reliefNoise(x - 3000, z + 7000, 130) < .28 + .5 * wild; }
+function wildWood(region: Region, x: number, z: number): boolean { const { wild } = FOREST[base(region)]; return wild > .3 && reliefNoise(x - 3000, z + 7000, 130) < .28 + .5 * wild; }
 
 const isWood = (kind: number) => kind === LAND.wood || kind === LAND.coniferWood || kind === LAND.broadleafWood;
 /** Whether trees fill this ground beside the road: a mapped wood, blank land in the mountains, or the grown-over banks of a town (as far as BELT_TO_M). */

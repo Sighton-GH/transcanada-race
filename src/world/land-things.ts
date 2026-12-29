@@ -1,3 +1,4 @@
+import {districts} from '../world/styles/highway-1.ts'
 import {linkPavementAt} from './road-links';
 import { parkCars } from './parked-cars';
 import {exposedRoots} from './rock-pieces';
@@ -294,8 +295,8 @@ export function buildThings(input: ThingsInput): LandThings {
         if(Y===undefined||input.taken(X,Z)||!input.clearing(X,Z,0,2)||use.at(X,Z)!==kind)continue;
         const r=.15+hash(a,b,105+j)*.6,localX=X-anchor.x,localZ=Z-anchor.z;
         out.begin(localX,localZ,true,false);
-        const pale=input.region==='rockies'||input.region==='selkirk',tone=hash(a,b,j+125)*26;
-        const base=pale?148:input.region==='dry-thompson'?136:102;
+        const pale=input.region===districts.alpine||input.region===districts.passes,tone=hash(a,b,j+125)*26;
+        const base=pale?148:input.region===districts.steppe?136:102;
         const ring=(scale:number,h:number)=>Array.from({length:5},(_,k)=>{
           const angle=k*2*Math.PI/5+hash(a,b,j)*6,rr=r*scale*(.7+.45*hash(a+k,b,j+21));
           return [localX+rr*Math.cos(angle),Y+h*r,localZ+.72*rr*Math.sin(angle)] as const;

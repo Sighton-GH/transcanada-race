@@ -1,3 +1,5 @@
+import {local,base} from '../world/styles/select.ts'
+import {districts} from '../world/styles/highway-1.ts'
 import {LAND} from './land-classes';
 import type { Region } from './land-classes';
 import type { Rgb, ThingBuilder, ThingsInput } from './land-things';
@@ -28,18 +30,20 @@ const valley: Rgb[] = [
 ];
 const pick = (colours: Rgb[], t: number) => colours[Math.floor(t * colours.length)]!;
 export function homeStyle(region: Region, wall: number, roof: number) {
-  switch (region) {
-    case 'north-shore':
-    case 'metro':
+  const colors=local(region)?.walls
+  if(colors?.length)return {wall:pick(colors,wall),pitch:.19}
+  switch (base(region)) {
+    case districts.shore:
+    case districts.city:
       return { wall: pick(coast, wall), pitch: 0.24 };
-    case 'thompson-canyon':
-    case 'dry-thompson':
+    case districts.benches:
+    case districts.steppe:
       return { wall: pick(wood, wall), roof: pick(tin, roof), pitch: 0.16, barn: pick(wood, wall) };
-    case 'canyon':
-    case 'shuswap':
+    case districts.gorge:
+    case districts.lakes:
       return { wall: pick(wood, wall), pitch: 0.28, roof: pick(tin, roof) };
-    case 'valley':
-    case 'valley-east':
+    case districts.farms:
+    case districts.upland:
       return { pitch: 0.23, barn: pick(valley, wall) };
     default:
       return { wall: pick(wood, wall), roof: pick(tin, roof), pitch: 0.39 };
@@ -74,8 +78,8 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
       return [x - anchor.x, y, z - anchor.z] as const;
     };
     const alpine =
-      input.region === 'monashee' || input.region === 'selkirk' || input.region === 'columbia' || input.region === 'rockies';
-    const ranch = input.region === 'dry-thompson' || input.region === 'thompson-canyon';
+      input.region === districts.interior || input.region === districts.passes || input.region === districts.basin || input.region === districts.alpine;
+    const ranch = input.region === districts.steppe || input.region === districts.benches;
     const lodging = b.kind === 'hotel' || b.kind === 'motel';
     if(b.town&&b.kind==='house'){
       const d=b.town.yard;
@@ -139,7 +143,7 @@ export function frontage(input: ThingsInput, out: ThingBuilder) {
         ? [103, 68, 46]
         : ranch
           ? [146, 115, 79]
-          : input.region === 'canyon'
+          : input.region === districts.gorge
             ? [107, 78, 56]
             : [205, 200, 181];
       const retail = b.kind === 'retail';

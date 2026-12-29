@@ -20,7 +20,7 @@ const BLEND_M = 9000;
 
 /** The climate at a place of the race, run together with the next region's near its border. */
 export function climateAt(progressM: number, season: Season): { temperatureC: number; fall: number; windMps: readonly [number, number]; shares: Share } {
-  const band=look?.bands.find(b=>b.end>=progressM)
+  const band=look?.bands.find(b=>b.end>=progressM)??look?.bands.at(-1)
   if(band)return {temperatureC:band.temperatureC[season]??18,windMps:band.wind,fall:Math.min(1,band.rain/1400),shares:[6,band.rain/300,.5]}
   const mix = (get: (climate: Climate) => number) => { let sum = 0; for (const off of [-.5, -.25, 0, .25, .5]) sum += get(CLIMATE[regionAt(Math.max(0, progressM + off * BLEND_M))]); return sum / 5; };
   return { temperatureC: mix(k => k.temperatureC[season]), fall: mix(k => k.fall), windMps: [mix(k => k.windMps[0]), mix(k => k.windMps[1])], shares: [mix(k => k.shares[season][0]), mix(k => k.shares[season][1]), mix(k => k.shares[season][2])] };

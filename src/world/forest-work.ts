@@ -1,3 +1,4 @@
+import {districts} from '../world/styles/highway-1.ts'
 import {pivotRadius} from './pivot-fit';
 import type {ThingsInput,ThingBuilder} from './land-things';
 import {LAND,STREETS} from './land-classes';
@@ -9,7 +10,7 @@ import {landHash} from './land-map';
 export function forestWork(input:ThingsInput,out:ThingBuilder){
   const {anchor,use,sampler,bounds}=input;
   farmWorks(input,out);
-  if(!['monashee','rockies','shuswap','selkirk','columbia'].includes(input.region)&&
+  if(!([districts.interior,districts.alpine,districts.lakes,districts.passes,districts.basin] as string[]).includes(input.region)&&
      !input.cells.some(c=>c.areas.some(a=>['burn','cut','slide'].includes(a.crop))))return;
   const wooded=(x:number,z:number)=>{
     const k=use.at(x,z);
@@ -53,8 +54,8 @@ export function forestWork(input:ThingsInput,out:ThingBuilder){
 }
 
 function farmWorks(input:ThingsInput,out:ThingBuilder){
-  const {region,cells,anchor,bounds:b}=input,dry=region==='dry-thompson';
-  if(!dry&&region!=='valley'&&region!=='valley-east')return;
+  const {region,cells,anchor,bounds:b}=input,dry=region===districts.steppe;
+  if(!dry&&region!==districts.farms&&region!==districts.upland)return;
   function foot(x:number,z:number){
     if(input.taken(x,z)||input.beyondVerge(x,z)<9||input.use.waterWithin(x,z,1)||input.built(x,z))return;
     x-=anchor.x;z-=anchor.z;

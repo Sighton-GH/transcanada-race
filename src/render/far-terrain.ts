@@ -30,7 +30,7 @@ type Frame=WorldRoute['frame'];
 export const FAR_OCCLUDER_CLEAR_M=600;
 /** The same for the mountains, which take over from the streamed ground HILL_WIDE_FROM_M from the road (ground-cover.ts). */
 const MOUNTAIN_CLEAR_M=HILL_WIDE_FROM_M+150;
-const WIDE_CORRIDOR=/^hwy1-(kamloops-salmon-arm|salmon-arm-revelstoke|revelstoke-golden|golden-banff)/;
+import {wideGround as WIDE_CORRIDOR} from '../world/styles/highway-1'
 export function occluderClearM(routeId:string):number{return WIDE_CORRIDOR.test(routeId)?5300:FAR_OCCLUDER_CLEAR_M;}
 /** The grid lines drawn at a step: every `step`-th sample and always the last one, which the next tile starts on. */
 export function sampleLine(count:number,step:number):number[]{

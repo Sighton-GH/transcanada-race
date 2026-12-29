@@ -1,3 +1,5 @@
+import {local,base} from '../world/styles/select.ts'
+import {districts} from '../world/styles/highway-1.ts'
 import {longAxis,pivot} from './field-layout';
 /**
  * The ground map: what the land beside the highway looks like, painted square by square from the
@@ -85,8 +87,8 @@ const PAINT: Readonly<Record<number, Paint>> = {
 };
 /** Water by region: the silty Fraser and Thompson, dark lakes, and the pale green meltwater of the Rockies. */
 const WATER: Readonly<Record<Region, Rgb>> = {
-  'north-shore': [38, 62, 62], metro: [66, 72, 58], valley: [74, 78, 60], 'valley-east': [92, 92, 70], canyon: [96, 94, 72], 'thompson-canyon': [54, 84, 82], 'dry-thompson': [46, 78, 84],
-  shuswap: [34, 62, 70], monashee: [32, 58, 62], selkirk: [66, 86, 82], columbia: [84, 98, 88], rockies: [74, 108, 106],
+  [districts.shore]: [38, 62, 62], [districts.city]: [66, 72, 58], [districts.farms]: [74, 78, 60], [districts.upland]: [92, 92, 70], [districts.gorge]: [96, 94, 72], [districts.benches]: [54, 84, 82], [districts.steppe]: [46, 78, 84],
+  [districts.lakes]: [34, 62, 70], [districts.interior]: [32, 58, 62], [districts.passes]: [66, 86, 82], [districts.basin]: [84, 98, 88], [districts.alpine]: [74, 108, 106],
 };
 /** Grassland, scrub and unirrigated pasture take the region's own summer colour. */
 /** Lots that are paved from edge to edge: tone of the surface, 0 dark asphalt to 1 pale gravel, and how much it varies. */
@@ -126,9 +128,9 @@ function feather(colour: Uint8Array, px: number, kindAt: (o: number) => number, 
     }
   }
 }
-const DRY: Partial<Record<Region, number>> = { 'thompson-canyon': .75, 'dry-thompson': .9, shuswap: .3 };
+const DRY: Partial<Record<Region, number>> = { [districts.benches]: .75, [districts.steppe]: .9, [districts.lakes]: .3 };
 /** Verges, ditches and idle land in the farming and town regions. */
-const ROUGH: Partial<Record<Region, Rgb>> = { metro: [78, 112, 61], valley: [76, 116, 58], 'valley-east': [77, 112, 57], shuswap: [122, 122, 76], columbia: [116, 122, 74], 'thompson-canyon': [152, 138, 96], 'dry-thompson': [158, 144, 98] };
+const ROUGH: Partial<Record<Region, Rgb>> = { [districts.city]: [78, 112, 61], [districts.farms]: [76, 116, 58], [districts.upland]: [77, 112, 57], [districts.lakes]: [122, 122, 76], [districts.basin]: [116, 122, 74], [districts.benches]: [152, 138, 96], [districts.steppe]: [158, 144, 98] };
 const STRAW: Rgb = [176, 158, 108], SAGE: Rgb = [138, 136, 106];
 
 const hash = (a: number, b: number, c = 0): number => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 2147483647); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -139,9 +141,9 @@ export const landHash = hash;
 export interface Field { boundary?:Float64Array; crop: Crop; bearing: number; edgeM: number; id: number }
 /** Largest piece of farmland that is one field, hectares. */
 const ONE_FIELD_HA = 9;
-const cropFor = (region: Region, u: number): Crop => { const list = Object.entries(REGION_CROPS[region]) as [Crop, number][]; let t = u * list.reduce((s, [, w]) => s + w, 0); for (const [crop, w] of list) if ((t -= w) < 0) return crop; return list[0]![0]; };
+const cropFor = (region: Region, u: number): Crop => { const list = Object.entries(local(region)?.crops??REGION_CROPS[base(region)]) as [Crop, number][]; let t = u * list.reduce((s, [, w]) => s + w, 0); for (const [crop, w] of list) if ((t -= w) < 0) return crop; return list[0]![0]; };
 /** What a region is known for grows on part of the fields whose crop the map doesn't give: orchards by the Shuswap, hay under the pivots of the dry country, blueberries in the Fraser Valley. */
-const localCrop = (region: Region, id: number): Crop | null => region === 'shuswap' && hash(id, 17) < .32 ? 'orchard' : region === 'dry-thompson' ? 'hay' : (region === 'valley' || region === 'valley-east') && hash(id, 18) < .41 ? 'blueberry' : null;
+const localCrop = (region: Region, id: number): Crop | null => region === districts.lakes && hash(id, 17) < .32 ? 'orchard' : region === districts.steppe ? 'hay' : (region === districts.farms || region === districts.upland) && hash(id, 18) < .41 ? 'blueberry' : null;
 /**
  * The field a point of farmland belongs to. The map often draws a whole block of farms as one area: that
  * is divided into fields along its own sides, 200 by 400 m blocks cut in one, two or four, as the quarter
@@ -237,7 +239,7 @@ function cellsUnder(cells: readonly OpenCell[], x0: number, z0: number, side: nu
 }
 interface Classified { classes: Uint8Array; /** Index into `areas`, by texel. */ owner: Uint16Array; areas: { area: Area; region: Region }[] }
 function classify(near: readonly OpenCell[], x0: number, z0: number, side: number): Classified {
-  const classes = new Uint8Array(CLASS_PX * CLASS_PX), owner = new Uint16Array(CLASS_PX * CLASS_PX), step = side / CLASS_PX, areas: { area: Area; region: Region }[] = [{ area: { kind: 0, crop: '', bearing: 0, seed: 0, hectares: 0, edges: new Float64Array(), x0: 0, x1: 0, z0: 0, z1: 0 }, region: near[0]?.region ?? 'metro' }];
+  const classes = new Uint8Array(CLASS_PX * CLASS_PX), owner = new Uint16Array(CLASS_PX * CLASS_PX), step = side / CLASS_PX, areas: { area: Area; region: Region }[] = [{ area: { kind: 0, crop: '', bearing: 0, seed: 0, hectares: 0, edges: new Float64Array(), x0: 0, x1: 0, z0: 0, z1: 0 }, region: near[0]?.region ?? districts.city }];
   for (const cell of near) {
     // Each cell paints only its own land, so where two meet the join is on their border.
     const c0 = Math.max(0, Math.round((cell.x - x0) / step)), c1 = Math.min(CLASS_PX, Math.round((cell.x + LAND_CELL_M - x0) / step)), r0 = Math.round((cell.z - z0) / step), r1 = Math.round((cell.z + LAND_CELL_M - z0) / step);
@@ -272,7 +274,7 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
 
   // ---- Colour ----------------------------------------------------------------------------------
   const cpx = px.colour, cstep = side / cpx, colour = new Uint8Array(cpx * cpx * 4), detail = new Uint8Array(px.detail * px.detail * 4), rows = new Uint8Array(cpx * cpx * 2), rgb = [0, 0, 0];
-  const regionOf = (x: number, z: number): Region => (near.find(c => x >= c.x && x < c.x + LAND_CELL_M && z >= c.z && z < c.z + LAND_CELL_M) ?? near[0])?.region ?? 'metro';
+  const regionOf = (x: number, z: number): Region => (near.find(c => x >= c.x && x < c.x + LAND_CELL_M && z >= c.z && z < c.z + LAND_CELL_M) ?? near[0])?.region ?? districts.city;
   const home = regionOf(x0 + side / 2, z0 + side / 2);
   for (let r = 0; r < cpx; r++) for (let q = 0; q < cpx; q++) {
     const x = x0 + (q + .5) * cstep, z = z0 + (r + .5) * cstep, at = wander(classes, Math.floor((r + .5) * CLASS_PX / cpx) * CLASS_PX + Math.floor((q + .5) * CLASS_PX / cpx), x, z, x0, z0, side), kind = classes[at]!, o = (r * cpx + q) * 4;
@@ -285,12 +287,12 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       for (let k = 0; k < 3; k++) colour[o + k] = Math.min(255, rgb[k]! * shade); colour[o + 3] = 228; continue;
     }
     const { area, region } = areas[owner[at]!]!;
-    if (kind === LAND.water) { const w = WATER[region]; colour[o] = w[0]; colour[o + 1] = w[1]; colour[o + 2] = w[2]; colour[o + 3] = 255; continue; }
+    if (kind === LAND.water) { const w = WATER[base(region)]; colour[o] = w[0]; colour[o + 1] = w[1]; colour[o + 2] = w[2]; colour[o + 3] = 255; continue; }
     const paint = PAINT[kind]!; rgb[0] = paint.rgb[0]; rgb[1] = paint.rgb[1]; rgb[2] = paint.rgb[2];
-    const broad = reliefNoise(x, z, 92), fine = reliefNoise(x + 900, z + 300, 17), dry = DRY[region] ?? 0;
+    const broad = reliefNoise(x, z, 92), fine = reliefNoise(x + 900, z + 300, 17), dry = DRY[base(region)] ?? 0;
     // Damp exposed soil in the coastal lowlands picks up patches of
     // ground cover. Keep sand, crops and the tan interior palette distinct.
-    if (kind === LAND.bare && (region === 'valley' || region === 'valley-east' || region === 'metro' || region === 'north-shore')) {
+    if (kind === LAND.bare && (region === districts.farms || region === districts.upland || region === districts.city || region === districts.shore)) {
       const green = season === 'summer' || season === 'spring';
       mixTo(rgb,green ? [64, 105, 60] : [93, 89, 71],Math.min(1,.44+.42*broad+.28*fine));
     } else if (kind === LAND.field || kind === LAND.pasture || kind === LAND.orchard || kind === LAND.vineyard || kind === LAND.nursery) {
@@ -299,8 +301,8 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       // Seen from afar the rows and the ground between them are one colour; near by the material draws them apart.
       mixTo(rgb, look.between, look.rows ? .42 : .3 * fine);
       if (kind === LAND.pasture) mixTo(rgb, STRAW, dry * (season === 'spring' ? .3 : .7));
-      if (region !== 'metro' && region !== 'valley' && region !== 'valley-east' && season === 'winter') mixTo(rgb, [150, 134, 96], .5);
-      if(region==='dry-thompson'&&season!=='winter'){
+      if (region !== districts.city && region !== districts.farms && region !== districts.upland && season === 'winter') mixTo(rgb, [150, 134, 96], .5);
+      if(region===districts.steppe&&season!=='winter'){
         const amount=area.extent?pivot(x,z,...area.extent):pivot(x,z,area.x0,area.z0,area.x1,area.z1);
         mixTo(rgb,season==='autumn'?[164,139,72]:[90,127,54],amount);
       }
@@ -313,7 +315,7 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
       else if(stage==='stubble')mixTo(rgb,[155,132,86],.23+.34*stripe);
       else if(stage==='dormant')mixTo(rgb,[106,92,77],.15+.28*stripe);
       // Mountain meadows are mapped like pasture, but nobody waters or feeds them.
-      if (region === 'selkirk' || region === 'rockies' || region === 'monashee') mixTo(rgb, season === 'winter' ? [140, 126, 90] : season === 'autumn' ? [148, 130, 78] : [112, 118, 70], .65);
+      if (region === districts.passes || region === districts.alpine || region === districts.interior) mixTo(rgb, season === 'winter' ? [140, 126, 90] : season === 'autumn' ? [148, 130, 78] : [112, 118, 70], .65);
       for (let k = 0; k < 3; k++) rgb[k] = rgb[k]! * (.88 + .24 * tone);
       if (field.edgeM < 5) mixTo(rgb, season === 'winter' || season === 'autumn' ? [116, 108, 68] : [92, 104, 56], 1 - field.edgeM / 5 * .6); // rough grass and a ditch along the field's edge
       else if (look.rows && size === 1) { rows[(r * cpx + q) * 2] = Math.round(((field.bearing % Math.PI + Math.PI) % Math.PI) / Math.PI * 255); rows[(r * cpx + q) * 2 + 1] = look.rows; }
@@ -330,7 +332,7 @@ export function paintSquare(cells: readonly OpenCell[], size: number, i: number,
     }
     if(kind===LAND.grassland||kind===LAND.scrub){
       const patch=reliefNoise(x+44,z-20,5);
-      const alpine=region==="rockies"||region==="selkirk",wet=region==="monashee"||region==="shuswap";
+      const alpine=region===districts.alpine||region===districts.passes,wet=region===districts.interior||region===districts.lakes;
       mixTo(rgb,alpine?[151,146,129]:wet?[51,84,51]:dry>.4?[173,140,92]:[69,106,53],.48*Math.max(0,(patch-.28)*1.38));
     }
     const shade = 1 + ((broad - .5) * .9 + (fine - .5) * .7) * paint.mottle * 1.6;
