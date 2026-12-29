@@ -55,3 +55,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 44 Job 1 trial c. coverage, trials, check-map, map-check tests. Compare at seams and narrow missing patches. Interior traces capped at 65 per section.
 - 45 Job 14. drive-surfaces, drive-cli, drive, build and guide. Check tile seam crossings, rebase and reverse motion. Scene details and traffic remain separate from the drive.
 - 46 Jobs 9 and 13. Blender recipes, styles, build, land-map, verification and warm. Review hanging vines, palm silhouettes and palette selection. Tree costs are estimates until export.
+- 47 Job 1. package.json and make-map.mjs. Removed duplicate npm entries. Check --map, --fixture and the original no-argument minimap path.
