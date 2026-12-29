@@ -1,3 +1,4 @@
+import {drives} from './drive-cli.ts'
 import {selection} from './stages.ts'
 import {createHash} from 'node:crypto'
 import {statSync} from 'node:fs'
@@ -26,7 +27,7 @@ import {design} from './design/now.ts'
 import {legs} from './write-leg.ts'
 import {writePackage,sha,bytes} from './write-package.ts'
 import {writeLand} from './write-land.ts'
-export function build(m:Atlas,pick:Record<string,string>,args:string[]){
+export async function build(m:Atlas,pick:Record<string,string>,args:string[]){
  const git=(...a:string[])=>execFileSync('git',a,{encoding:'utf8'}).trim()
  const rev=git('rev-parse','HEAD')
  const key=sha(bytes([rev,m.meta,m.features,pick,m.styles,m.grids.map(gridHash),m.cover.map(gridHash)])).slice(0,20)
@@ -82,10 +83,11 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  save(route,bytes(plan.spec))
  }}
  const checks=stage('audit',()=>audit(m,mapped,d,g))
+ let driving:Awaited<ReturnType<typeof drives>>=[]
  let status='in progress'
  function report(){
  const notes=[...checks.faults,...check.notes,...d.notes]
- const result={status,timings,checks,sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes}
+ const result={status,timings,driving,checks,sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes}
  writeFileSync(root+'/report.json',bytes(result))
  const md=['# Road report',status,'## Findings',...notes.map(n=>'- '+[n.level,n.where,n.what,n.why].join(' ')),'## Build details','```json',JSON.stringify({...result,notes:undefined},null,2),'```']
  writeFileSync(root+'/report.md',md.join('\n'))
@@ -106,6 +108,14 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  if(selected.includes('make-leg')){
  if(!existsSync(route))throw Error('Build the leg stage first')
  stage('make-leg',()=>execFileSync('npm',['run','make:leg','--','--route',route,...args.filter(v=>['--restart','--no-audit'].includes(v))],{cwd:work,stdio:'inherit'}))
+ }
+ if(args.includes('--drive')){
+ driving=await drives(work,root,plan)
+ checks.autopilot='PhysicsWorld road surface only'
+ for(const row of driving){
+ if(row.reason!=='finished')checks.faults.push({where:row.leg,level:'stop',what:row.reason,why:'Check progress and usable pavement'})
+ for(const event of row.events)checks.faults.push({where:'km '+event.km.toFixed(3),level:'stop',what:event.what,why:row.speed+' km/h limit '+(row.reverse?'reverse':'forward')})
+ }
  }
  status=selected.includes('make-leg')?'Generated':'Selected stages complete'
  if(selected.includes('audit')&&checks.faults.length)throw Error('Road checks failed. Read '+root+'/report.md')

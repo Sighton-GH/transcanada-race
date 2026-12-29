@@ -19,3 +19,4 @@ No runtime tests or drives run. Jobs without entries have not started. Estimates
 17 Job 1 follow-up. coverage a swaths, b cell traversal, globe, read-map, check-map, build, CLI, trials, format and tests. Verify no-data edges and geographic origin. Geographic grids must be preprojected.
 18 Job 2 follow-up. osm-path, import-osm, import-cli, trials, import tests. Compare osm a directed distance and b speed weighting. Check mixed speed units and split carriageways. No turn restrictions.
 19 Job 3 follow-up. section a dense and b compact, write-package, build, trials and tests. Corrected left/right vertex order and separated ground halves against hwy1/build-leg. Check banking, benches and interpolated tile frames first.
+20 Job 14 follow-up. drive, drive-cli, CLI, build, guide and drive test. --drive writes events for each direction and speed, no pictures. Road strip only, no streamed scene. Multiple build entries run separately. Harness not run.

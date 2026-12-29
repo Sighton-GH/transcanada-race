@@ -14,3 +14,7 @@ Rerun the same command after an interruption. The cache key includes map data, o
 ## Size and limits
 
 Allow roughly 1 MB per km of compressed road data as a planning estimate, plus separate map and horizon assets. Divide totalPackageBytes in each stream-pilot/manifest.json by the leg length in km for actual tile costs. To reduce size shorten the build interval, simplify distant footprints, or omit horizon generation during experiments. Keep heights and street connections near the road. Timings cover the parent process and do not establish peak child memory. Kinematic estimates cannot demonstrate that a car or the game handles a road safely. Review each missing feature and check the downstream audit before using the result.
+
+## Optional driving audit
+
+Append `--drive` to run the game autopilot and vehicle physics at speed limits of 60, 100, 140 and 200 km/h in both directions for each leg. This can take much longer than generating the map. It uses the banked road strip alone. Streaming, obstacles, traffic, shoulders and terrain collisions need separate checks. The report includes elapsed simulation time, peak speed, roll, events and completion status. Without this option the report contains only geometric estimates. Multiple build entries produce separate roads in separate caches.
