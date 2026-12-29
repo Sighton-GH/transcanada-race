@@ -93,6 +93,7 @@ export class MinimapData {
   areaAt(x: number, y: number): MapArea | null {
     let best: MapArea | null = null;
     for (const area of this.areas) {
+      if(area.kind==='water'||area.kind==='coast')continue;
       const b = area.box; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue;
       if (insideRings(area.rings, x, y) && (!best || area.areaKm2 < best.areaKm2)) best = area;
     }

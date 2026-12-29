@@ -159,7 +159,7 @@ export class Minimap {
       world();
       for (const area of data.areas) {
         if (!overlapsBox(area.box, view)) continue;
-        ctx.fillStyle = area === currentArea ? COLOURS.current : COLOURS.area; ctx.fill(this.areaPath(area), 'evenodd');
+        ctx.fillStyle = area.kind==='water'?'#215972':area.kind==='coast'?'#264239':area === currentArea ? COLOURS.current : COLOURS.area; ctx.fill(this.areaPath(area), 'evenodd');
       }
       ctx.lineWidth = 1 / s; ctx.strokeStyle = COLOURS.boundary; ctx.globalAlpha = zoom === 'near' ? .35 : .55; ctx.setLineDash([4 / s, 3 / s]);
       for (const area of data.areas) if (overlapsBox(area.box, view)) ctx.stroke(this.areaPath(area));
@@ -230,7 +230,7 @@ export class Minimap {
       labels.push({ text: place.name, x, y: y - offset * k, rank: picked ? -3 : place === first.at(-1) ? -2 : -1, major: true });
     }
     for (const area of data?.areas ?? []) {
-      if (!overlapsBox(area.box, view) || named.has(area.name.toUpperCase())) continue;
+      if (!area.name || area.kind==='coast' || !overlapsBox(area.box, view) || named.has(area.name.toUpperCase())) continue;
       const big = area.kind === 'City' || area.areaKm2 > 40, rank = (area === current ? 0 : big ? 1 : 2) + (area.kind === 'Village' ? 1 : 0);
       if (zoom === 'stage' && rank > 1) continue;
       const [x, y] = toScreen(...area.label); labels.push({ text: area.name, x, y, rank, major: true });

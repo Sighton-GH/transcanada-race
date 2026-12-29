@@ -46,3 +46,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 35 Job 8. cross/layout and index, profile tests. Check loop clearance, short approaches, circles, turn tapers and repeated street crossings. Check connectivity through the link compiler.
 - 36 Job 9. styles, land and wildlife consumers from the job list, regional-weather, tile-land, corridor-ground and far-terrain, fixtures and style tests. Compare 3000 habitat, palette and forest cases. Supplied names have a base palette for unspecified attributes.
 - 37 Job 10. towns/index, build and write-land. Refit plots after ramps, include generated streets in crossing design, weight crops and orient plans. Inspect town edges near railways and wetland.
+- 38 Job 11. ground/edge, horizon, src/ui/minimap and minimap-data. Check extrapolated terrain, climate snow and holes in mapped shorelines. Offshore terrain is synthetic.

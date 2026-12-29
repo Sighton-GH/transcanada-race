@@ -1,3 +1,5 @@
+import { extend } from './ground/edge.ts';
+import { ribbon } from './write-land.ts';
 import { gzipSync } from 'node:zlib';
 import { bytes, sha, type Save } from './write-package.ts';
 import type { Atlas, Ground, XY, Design } from './types.ts';
@@ -46,6 +48,7 @@ export function extent(m: Atlas, d: Design, plan: Plan): Extent {
   return { anchor, mid, far: [...far], near: [...near] };
 }
 export function terrainTiles(m: Atlas, g: Ground, { anchor, mid, far, near }: Extent, emit: Save) {
+  const extrapolate = extend(m), snowLine = m.styles[0]?.climate?.snowLineM?.summer ?? Infinity;
   let invented = 0;
   const sample = (lon: number, lat: number) => {
     const p = forward(lon, lat, anchor);
@@ -56,8 +59,7 @@ export function terrainTiles(m: Atlas, g: Ground, { anchor, mid, far, near }: Ex
     let h = g.height(...p);
     if (!Number.isFinite(g.cellM(...p))) {
       invented++;
-      if (h > 0)
-        h = Math.max(.5, h + Math.min(h * .25, 60) * (Math.sin(p[0] / 3700) * Math.cos(p[1] / 4900) + .25 * Math.sin((p[0] + p[1]) / 870)));
+      h = extrapolate(p, h);
     }
     return { h, p };
   };
@@ -82,7 +84,7 @@ export function terrainTiles(m: Atlas, g: Ground, { anchor, mid, far, near }: Ex
       const t = sample(u * 360 - 180, Math.atan(Math.sinh(Math.PI * (1 - 2 * v))) / rad), c = g.cover(...t.p);
       h[i] = Math.round(Math.max(t.h, 0) / 2);
       max = Math.max(max, t.h);
-      cover[i] = t.h <= 0 || ['lake', 'river', 'sea'].includes(c) ? 8 : c === 'snow' ? 7 : c === 'rock' ? 5 : c.includes('forest') ? 3 : c === 'farmland' ? 2 : c === 'built-up' ? 1 : 4;
+      cover[i] = t.h <= 0 || ['lake', 'river', 'sea'].includes(c) ? 8 : c === 'snow' || t.h > snowLine ? 7 : c === 'rock' ? 5 : c.includes('forest') ? 3 : c === 'farmland' ? 2 : c === 'built-up' ? 1 : 4;
     }
     const b = pack(h, cover), digest = sha(b).slice(0, 12);
     emit('public/art/mountain-tiles/10-' + x + '-' + y + '-' + digest + '.bin', b);
@@ -117,7 +119,14 @@ export function assemble(m: Atlas, d: Design, plan: Plan, groups: TileGroup[], e
   }
   const roads = m.features.filter(f => ['roads', 'streets'].includes(f.layer)).map(f => [f.layer === 'roads' ? 4 : 0, ...encode(f.path)]);
   const places = m.features.filter(f => f.layer === 'places' && f.p.name).map(f => ({ name: f.p.name, at: encode([f.path[0]]) }));
-  const areas = m.features.filter(f => ['coast', 'water', 'places'].includes(f.layer) && f.shape === 'Polygon').map(f => ({ id: f.id, name: f.p.name ?? '', official: '', kind: f.layer, label: encode([f.path[0]]), rings: [encode(f.path)] }));
+  const areas = m.features.filter(f => ['coast', 'water', 'places'].includes(f.layer) && f.shape === 'Polygon').map(f => ({
+    id: f.id, name: f.p.name ?? '', official: '', kind: f.layer, label: encode([f.path[0]]), rings: [encode(f.path), ...(f.holes ?? []).map(encode)]
+  }));
+  for (const f of m.features)
+    if (f.layer === 'water' && f.shape === 'LineString')
+      areas.push({
+        id: f.id, name: f.p.name ?? '', official: '', kind: 'water', label: encode([f.path[0]]), rings: [encode(ribbon(f.path, Math.max(8, f.p.widthM ?? 12)))]
+      });
   const raw = bytes({
     schemaVersion: 1, id: 'map', quantum, bbox, roadClasses: ['street', 'collector', 'arterial', 'ramp', 'highway', 'freeway'], attribution, roads, places, areas
   });
