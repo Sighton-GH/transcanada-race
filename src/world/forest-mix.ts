@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * Which trees grow where: the mix of kinds for a place, from its position, its height above sea level and how wet its
  * ground is. One function for the whole game, so trees beside the road, on the hillsides and in the distance agree.
@@ -49,6 +50,7 @@ const smooth=(e0:number,e1:number,x:number)=>{const t=Math.min(1,Math.max(0,(x-e
  * river runs due north there; the interior by longitude.
  */
 export function forestZones(place:ForestPlace):Partial<Record<ForestZone,number>>{
+ if(routeLook)return {'cedar-hemlock':1}
  const {lon,lat,heightM:h}=place;
  const inland=smooth(-121.2,-121.05,lon),canyon=Math.max(inland,smooth(49.5,49.85,lat)),dry=Math.max(inland,smooth(50.02,50.3,lat));
  const shuswap=smooth(-119.75,-119.3,lon),trench=smooth(-117.12,-116.95,lon);
@@ -64,7 +66,7 @@ export function forestZones(place:ForestPlace):Partial<Record<ForestZone,number>
  return zones;
 }
 /** Western larch grows in the drier cedar and Douglas-fir forest of the south; along this road only about the Shuswap. */
-function larchShare(place:ForestPlace):number{return smooth(-119.6,-119.2,place.lon)*(1-smooth(-118.6,-118.3,place.lon))*(1-smooth(900,1300,place.heightM));}
+function larchShare(place:ForestPlace):number{return routeLook?0:smooth(-119.6,-119.2,place.lon)*(1-smooth(-118.6,-118.3,place.lon))*(1-smooth(900,1300,place.heightM));}
 /** The share of stems of each species at a place (adds up to 1). */
 export function forestMix(place:ForestPlace):ForestMix{
  const zones=forestZones(place),wet=smooth(.55,1,place.wet??.5),dryGround=1-smooth(0,.4,place.wet??.5),out:ForestMix={};

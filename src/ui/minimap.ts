@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * The HUD's corner map (docs/MINIMAP.md). Draws roads, municipal areas and place names
  * (src/ui/minimap-data.ts), the race road with the part already driven dimmed, the finish,
@@ -65,7 +66,7 @@ export class Minimap {
   private radius = 0;
   private readonly makePath: () => Path2D;
   constructor(private readonly canvas: MinimapCanvas, options: { path?: () => Path2D } = {}) {
-    this.plane = new MapPlane(-118.725, 50.45);
+    this.plane = new MapPlane(routeLook?.lon??-118.725, routeLook?.lat??50.45);
     this.makePath = options.path ?? (() => new Path2D());
   }
   get loaded(): boolean { return this.data !== null; }

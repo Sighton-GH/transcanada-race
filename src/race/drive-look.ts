@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * What a drive looks like, apart from what it is: the scenery, the season and the time of day that are drawn, all of which
  * can be changed in the middle of a drive. Nothing here reaches the physics, traffic, weather, race clock or fuel: the season,
@@ -71,7 +72,7 @@ const DAY_S = 86400, DAY_MS = DAY_S * 1000;
 /** Solar time where a held sun stands: high enough to light both sides of a valley, and the middle of the night. */
 const HELD_SOLAR_HOUR = { day: 11, night: .5 } as const;
 /** Middle of the route, which is 8 degrees wide (half an hour of sun). */
-const ROUTE_LON_DEG = -119.5;
+const ROUTE_LON_DEG = routeLook?.lon??-119.5;
 function heldUtcMs(mode: 'day' | 'night', startUtcMs: number): number {
   return Math.floor(startUtcMs / DAY_MS) * DAY_MS + (HELD_SOLAR_HOUR[mode] - ROUTE_LON_DEG / 15) * 3600000;
 }

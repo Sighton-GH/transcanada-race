@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * Local civil time along the Trans-Canada route (D12, G13, 08-GRAPHICS time-zone labels).
  *
@@ -57,7 +58,9 @@ export const ROUTE_TIME_ZONES: readonly RouteTimeZone[] = [
     note: 'New Brunswick, Nova Scotia and Prince Edward Island. Boundary longitude modelled.' },
 ];
 
+const mappedZone:RouteTimeZone|undefined=routeLook?{id:'local',fromLonDeg:-180,iana:routeLook.timezone,label:routeLook.timezone,status:'modelled',note:'Route clock'}:undefined
 export function timeZoneAt(lonDeg: number): RouteTimeZone {
+  if(mappedZone)return mappedZone
   if (!Number.isFinite(lonDeg)) return ROUTE_TIME_ZONES[0]!;
   let zone = ROUTE_TIME_ZONES[0]!;
   for (const candidate of ROUTE_TIME_ZONES) if (lonDeg >= candidate.fromLonDeg) zone = candidate;

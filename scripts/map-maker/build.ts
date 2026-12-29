@@ -1,3 +1,4 @@
+import {active} from './styles.ts'
 import {junctions} from './cross/index.ts'
 import {inventory} from './design/support.ts'
 import {mkdirSync,writeFileSync,existsSync,symlinkSync,readFileSync} from 'node:fs'
@@ -23,7 +24,7 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  mkdirSync(dirname(path),{recursive:true});writeFileSync(path,data)}
  const check=checkMap(m)
  const g=ground(m,pick.ground),d=design(m,g,pick),plan=legs(m,d,root)
- writeFileSync(join(work,'src/world/styles/active.ts'),'export const banks:readonly number[][]='+JSON.stringify(d.stations.map(q=>[q.s,-Math.sign(q.curvature)*q.fall]))+';\n')
+ writeFileSync(join(work,'src/world/styles/active.ts'),active(m,d,plan))
  const mapped=junctions(m,d,g,pick.cross)
  const report={sources:m.meta.licences,choices:{menu:false,traffic:null,lanes:'map',signs:'neutral',sunLatitude:m.meta.frame.sunLatitude??15,storage:'cache',...m.meta.choices},pick,crossings:d.crossings,structures:d.structures,counts:check.counts,moved:d.moved,notes:[...check.notes,...d.notes]}
  save(root+'/report.json',bytes(report))

@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * How busy the road is (07-TRAFFIC, G09): vehicles per kilometre in each direction, by place and hour. Shaped like the
  * Trans-Canada (busy across the Lower Mainland and near the larger towns, thin in the canyon and the mountains, quiet at
@@ -15,6 +16,7 @@ const LARGER_TOWNS = /kamloops|salmon arm|revelstoke|golden|canmore|banff|sicamo
 let towns: { sections: readonly RaceSection[]; at: number[] } | null = null;
 
 export function trafficPerKm(progressM: number, sections: readonly RaceSection[] = RACE_SECTIONS): number {
+  if(routeLook)return routeLook.traffic
   if (towns?.sections !== sections) towns = { sections, at: racePlaces(sections).filter(place => LARGER_TOWNS.test(place.name)).map(place => place.startM) };
   const section = sections.find(s => progressM < s.endM) ?? sections.at(-1);
   const base = section?.leg.road === 'divided' ? progressM < METRO_END_M ? METRO : VALLEY : OPEN_ROAD;

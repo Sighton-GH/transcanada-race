@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 import {MapRelief} from './map-relief';
 import {arrivalPhoto,garageViews,photoControls} from './photo-options';
 import {trials as pack} from '../trials/pack-6';
@@ -39,7 +40,7 @@ export const esc=(text:unknown)=>String(text).replace(/[&<>"']/g,c=>({'&':'&amp;
 /** The saved drive, for the menu's Continue line. */
 export interface UISavedDrive {campaign:Pick<CampaignState,'progressM'|'elapsedS'|'status'|'mode'>;vehicle:Pick<VehicleState,'definitionId'>}
 /** Towns named on the menu; the race passes many more. */
-const MENU_PLACES=['Hope','Kamloops','Revelstoke','Golden','Lake Louise'];
+const MENU_PLACES=routeLook?.places??['Hope','Kamloops','Revelstoke','Golden','Lake Louise'];
 /** Player-facing names of the bindable actions (controls dialog, remapping messages). */
 export const ACTION_LABELS:Readonly<Record<Action,string>>={throttle:'Accelerate',brake:'Brake and reverse',left:'Steer left',right:'Steer right',handbrake:'Handbrake',brakeOnly:'Brake without reversing',nitro:'Nitro',reset:'Back on the road',gearUp:'Shift up',gearDown:'Shift down',performance:'Performance mode',cruise:'Cruise control',limiter:'Speed limiter',targetUp:'Raise target speed',targetDown:'Lower target speed',service:'Call the support truck',repair:'Repair the car (start or stop)',camera:'Change camera',autopilot:'Autopilot (Freeplay)',photo:'Photo mode',pause:'Pause or resume'};
 const BINDING_GROUPS:readonly (readonly [string,readonly Action[]])[]=[['Driving',['throttle','brake','left','right','handbrake','brakeOnly','nitro','reset','gearUp','gearDown']],['Speed and support',['performance','cruise','limiter','targetUp','targetDown','service','repair']],['View and menus',['camera','autopilot','photo','pause']]];
@@ -89,7 +90,7 @@ export class GameUI {
  /** World actors for police markers on the corner map; set by the game. */
  mapTraffic:(()=>Iterable<MapTrafficActor>)|null=null;
  /** Horseshoe Bay longitude, used until a route is loaded. */
- private static readonly START_LON_DEG=-123.272;
+ private static readonly START_LON_DEG=routeLook?.lon??-123.272;
  /** The drive Continue would open, and the camera in use; set by the game. */
  /** How far the land is drawn now, in metres, for the render distance setting. */ viewDistanceM:(()=>number|undefined)|null=null;
  savedGame:(()=>UISavedDrive|null)|null=null;cameraMode:(()=>string)|null=null;
@@ -178,7 +179,7 @@ export class GameUI {
   const set=(selector:string,text:string)=>{this.app.querySelector(selector)!.textContent=text;};
   set('.menu-copy .eyebrow',`TRANS-CANADA HIGHWAY · ${(finish.chainageM/1000).toFixed(0)} KM`);
   this.app.querySelector('.menu-copy h1')!.innerHTML=`${esc(first.from)} <br>to <em>${esc(last.to)}</em>`;
-  set('.menu-description',`Follow Highway 1 from ${first.from} to ${finish.name} in one drive${along.length?`, by way of ${along.length>1?along.slice(0,-1).join(', ')+' and '+along.at(-1):along[0]}`:''}. A checkpoint every 10 km.`);
+  set('.menu-description',`Follow ${routeLook?.title??'Highway 1'} from ${first.from} to ${finish.name} in one drive${along.length?`, by way of ${along.length>1?along.slice(0,-1).join(', ')+' and '+along.at(-1):along[0]}`:''}. A checkpoint every 10 km.`);
   set('.location-card .eyebrow',first.region.toUpperCase());set('.location-card h2',first.from);
   set('#coverage-label',`${(finish.chainageM/1000).toFixed(2)} km to ${finish.name} · 1:1 scale`);
   set('.development-note','In development: some grades, bridges and tunnels are estimates.');

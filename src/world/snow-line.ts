@@ -1,3 +1,4 @@
+import {look as routeLook} from '../world/styles/active'
 /**
  * Where snow lies, for the whole game: one function of height above sea level, place and season,
  * so near ground, trees, hillsides and the far mountains all turn white at the same height.
@@ -25,6 +26,7 @@ export const SNOW_FADE_M = 420;
 /** Height above sea level of the snow line at a place (it runs smoothly from region to region). */
 export function snowLineM(season: SnowSeason, lon: number, lat?: number): number {
   if (season === 'christmas') return -Infinity;
+  if(routeLook)return routeLook.bands[0]?.snowLineM[season]??10000
   const line = SNOW_LINE_M[season], k = farClimate(lon, lat);
   return line.coast * k.coast + line.dry * k.dry + line.wet * k.wet + line.rockies * k.rockies;
 }

@@ -12,8 +12,8 @@ export const LAND = {
 } as const;
 export type LandClass = typeof LAND[keyof typeof LAND];
 
-export const REGIONS = ['north-shore', 'metro', 'valley', 'valley-east', 'canyon', 'thompson-canyon', 'dry-thompson', 'shuswap', 'monashee', 'selkirk', 'columbia', 'rockies'] as const;
-export type Region = typeof REGIONS[number];
+import {REGIONS,type Region,REGION_CROPS} from './styles/highway-1.ts'
+export {REGIONS,type Region,REGION_CROPS}
 /** Where each region ends, in kilometres of the whole race (docs/SURROUNDINGS.md says why). */
 const REGION_ENDS_KM: readonly number[] = [...regionEndsKm, Infinity];
 export function regionAt(raceM: number): Region { return regionNames[REGION_ENDS_KM.findIndex(km => raceM / 1000 < km)] as Region; }
@@ -23,14 +23,6 @@ export const CROPS = ['hay', 'cut-hay', 'corn', 'blueberry', 'raspberry', 'veget
 export type Crop = typeof CROPS[number];
 
 /** Shares of the crops on farmland by region, where the map does not name the crop (docs/SURROUNDINGS.md, modelled on the regional agriculture described there). */
-export const REGION_CROPS: Readonly<Record<Region, Partial<Record<Crop, number>>>> = {
-  'north-shore': { hay: 1 }, metro: { hay: 3, vegetables: 2, blueberry: 2, soil: 1 },
-  valley: { hay: 5, 'cut-hay': 2, corn: 4, blueberry: 5, raspberry: 2, vegetables: 2, soil: 1, nursery: 1 },
-  'valley-east': { hay: 6, 'cut-hay': 3, corn: 3, soil: 1, blueberry: 1 },
-  canyon: { hay: 3, 'cut-hay': 1 }, 'thompson-canyon': { alfalfa: 5, 'cut-hay': 2, hay: 2, vegetables: 1 }, 'dry-thompson': { alfalfa: 6, 'cut-hay': 3, hay: 2, corn: 1, grain: 1 },
-  shuswap: { hay: 5, 'cut-hay': 3, alfalfa: 2, corn: 3, grain: 1, soil: 1 }, monashee: { hay: 4, 'cut-hay': 2 }, selkirk: { hay: 1 }, columbia: { hay: 5, 'cut-hay': 2, alfalfa: 1 }, rockies: { hay: 1 },
-};
-
 export const STREETS = { major: 0, minor: 1, service: 2, track: 3 } as const;
 /** Half width of the pavement or gravel of a street by kind, when the map gives neither width nor lanes. */
 export const STREET_HALF_WIDTH_M: readonly number[] = [5, 3.8, 2.6, 1.7];
