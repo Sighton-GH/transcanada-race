@@ -1,3 +1,4 @@
+import { findings } from './report.ts';
 import { preservation, terrainTable } from './ground/retention.ts';
 import { planting } from './planting.ts';
 import { alternate, changed, manifest } from './repeat.ts';
@@ -153,8 +154,13 @@ async function run(m: Atlas, args: string[]) {
       }, crossings: d.crossings, structures: d.structures, counts: check.counts, moved: d.moved, notes
     };
     atomic(root + '/report.json', bytes(result));
+    const km = d.stations.at(-1)!.s / 1000, drove = driving.length ? '- Test drives: ' + driving.filter(r => r.reason === 'finished' && !r.events.length).length + ' of ' + driving.length + ' without a fault, at ' + [...new Set(driving.map(r => r.speed))].join(', ') + ' km/h' : '- Test drives: not driven';
     const md = [
-      '# Road report', status, terrainTable(checks.terrain), '## Findings', ...notes.map(n => '- ' + [n.level, n.where, n.what, n.why].join(' ')), '## Build details', '```json', JSON.stringify({ ...result, notes: undefined }, null, 2), '```'
+      '# ' + String(m.meta.title ?? m.meta.id) + ', ' + km.toFixed(1) + ' km', '', status, '',
+      '- Faults: ' + checks.faults.length, drove, '- Size: ' + (tileBytes / 1e6).toFixed(1) + ' MB, ' + (tileBytes / km / 1e6).toFixed(2) + ' MB per km',
+      '- Farthest from the given line: ' + d.moved.mostM.toFixed(1) + ' m at km ' + (d.moved.atS / 1000).toFixed(2),
+      '- Time: ' + Object.entries(timings).map(([k, v]) => k + ' ' + v.seconds.toFixed(0) + ' s').join(', '), '- Memory: up to ' + Math.max(0, ...Object.values(timings).map(v => v.rssMB)) + ' MB', '',
+      terrainTable(checks.terrain), ...findings(notes), '', 'Every single finding, the choices and the sources are in report.json.', ''
     ];
     atomic(root + '/report.md', md.join('\n'));
   }
