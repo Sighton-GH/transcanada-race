@@ -1,4 +1,4 @@
-import { circle, frontage, rampProfile, sideLevels } from './layout.ts';
+import { circle, frontage as beside, rampProfile, sideLevels } from './layout.ts';
 import { separation } from './clearance.ts';
 import { appraise, diagonal, loop, slip, type Place, type Way } from './ramps.ts';
 import { dense, xy } from '../design/road.ts';
@@ -37,16 +37,47 @@ function meetings(m: Atlas, d: Design): Meeting[] {
   }
   return out;
 }
+const homes = ['residential', 'living_street', 'unclassified', 'road'];
+/** The road with its crossing turned: one that runs almost along the made road would need a bridge hundreds of metres long. */
+function straighter(m: Atlas, d: Design): Atlas {
+  const a = d.stations, bent = new Map<Feature, XY[]>();
+  const lateral = (p: XY, i: number) => (p[0] - a[i].e) * Math.cos(a[i].heading) - (p[1] - a[i].n) * Math.sin(a[i].heading);
+  const all = meetings(m, d);
+  for (const f of new Set(all.map(v => v.f))) {
+    if (f.layer === 'railways' || f.p.class === 'motorway')
+      continue;
+    const own = all.filter(v => v.f === f).sort((x, y) => x.piece - y.piece || dist(f.path[x.piece], x.p) - dist(f.path[y.piece], y.p));
+    if (own.length === 2 && Math.abs(own[0].i - own[1].i) < 25 && !own.some(v => v.mark)) {
+      // Over and at once back again: it stays on the side it came from.
+      const [u, v] = own, side = Math.sign(lateral(f.path[u.piece], u.i)) || 1, off = side * Math.max(24, a[u.i].widthM / 2 + 16), far = (p: XY, i: number) => lateral(p, i) * side > Math.abs(off) + 3;
+      bent.set(f, rounded([...f.path.slice(0, u.piece + 1).filter(p => far(p, u.i)), ...beside(a, u.i, v.i, off), ...f.path.slice(v.piece + 1).filter(p => far(p, v.i))]));
+      continue;
+    }
+    if (own.length !== 1 || own[0].angleDeg > 40 || own[0].mark || d.class !== 'motorway')
+      continue;
+    const v = own[0], q = a[v.i], before = f.path.slice(0, v.piece + 1), after = f.path.slice(v.piece + 1), side = Math.sign(lateral(before.at(-1)!, v.i)) || -1;
+    const across = (o: number): XY => [v.p[0] + Math.cos(q.heading) * o, v.p[1] - Math.sin(q.heading) * o], keep = (list: XY[], o: number) => list.filter(p => lateral(p, v.i) * o > 55 || dist(p, v.p) > 260);
+    const middle = [across(side * 70), across(side * 35), v.p, across(-side * 35), across(-side * 70)];
+    bent.set(f, rounded([...keep(before, side), ...middle, ...keep(after, -side)]));
+  }
+  if (!bent.size)
+    return m;
+  for (const f of bent.keys())
+    d.notes.push({ level: 'made', where: f.id, what: 'Crossing turned', why: 'It ran almost along the road, or over it and back' });
+  return { ...m, features: m.features.map(f => bent.has(f) ? { ...f, path: bent.get(f)! } : f) };
+}
 /**
  * A motorway has no crossing on the level. A farm lane every few hundred metres can't all have a bridge: one in every
- * one or two kilometres gets it, the best road among them, and the others are led there beside the motorway.
+ * one or two kilometres gets it, the best road among them, and the others are led there beside the motorway. In a town
+ * the streets between two bridges share them in the same way.
  */
 function share(list: Meeting[], d: Design) {
   const a = d.stations, once = (v: Meeting) => list.filter(o => o.f === v.f).length === 1;
-  const small = list.filter(v => (d.class === 'motorway' || v.f.p.class === 'motorway') && lanes.includes(v.f.p.kind) && !v.mark && once(v) && v.f.layer !== 'railways');
+  const small = list.filter(v => (d.class === 'motorway' || v.f.p.class === 'motorway') && [...lanes, ...homes].includes(v.f.p.kind) && !v.mark && once(v) && v.f.layer !== 'railways');
   const bridges = list.filter(v => ['over', 'under', 'ramps'].includes(v.how) && !small.includes(v) && v.f.layer !== 'railways');
-  for (const v of small) {
-    const s = a[v.i].s, hub = bridges.filter(b => Math.abs(a[b.i].s - s) < 900).sort((x, y) => Math.abs(a[x.i].s - s) - Math.abs(a[y.i].s - s))[0];
+  // Streets of a town come before lanes in the choice of what gets a bridge.
+  for (const v of small.sort((x, y) => Number(lanes.includes(x.f.p.kind)) - Number(lanes.includes(y.f.p.kind)) || x.i - y.i)) {
+    const s = a[v.i].s, hub = bridges.filter(b => Math.abs(a[b.i].s - s) < (lanes.includes(v.f.p.kind) ? 900 : 400)).sort((x, y) => Math.abs(a[x.i].s - s) - Math.abs(a[y.i].s - s))[0];
     if (hub) {
       v.how = 'ends';
       v.hub = hub;
@@ -55,8 +86,8 @@ function share(list: Meeting[], d: Design) {
       bridges.push(v);
   }
 }
-export function junctions(m: Atlas, d: Design, g: Ground): Atlas {
-  const r = rules(m), a = d.stations, list = meetings(m, d), made: Feature[] = [], replace = new Map<Feature, Feature[]>();
+export function junctions(given: Atlas, d: Design, g: Ground): Atlas {
+  const m = straighter(given, d), r = rules(m), a = d.stations, list = meetings(m, d), made: Feature[] = [], replace = new Map<Feature, Feature[]>();
   share(list, d);
   const roads = new Map<Meeting, { path: XY[]; heights: number[]; node: number }>();
   for (const v of list)
@@ -67,6 +98,11 @@ export function junctions(m: Atlas, d: Design, g: Ground): Atlas {
     if (!own.length)
       continue;
     let source = f.path;
+    // On the level the two roads share a point, which tells the game that they meet. Above or below each other they must not.
+    for (const v of own) {
+      const near = dist(xy(a[v.i - 1]), v.p) < dist(xy(a[v.i]), v.p) ? v.i - 1 : v.i;
+      v.p = v.how === 'level' ? xy(a[near]) : [v.p[0] + .013, v.p[1] + .007];
+    }
     for (const v of [...own].reverse())
       source = [...source.slice(0, v.piece + 1), v.p, ...source.slice(v.piece + 1)];
     // A road that only just reaches the made one goes on across it, so that the far side can be reached as well.
@@ -151,27 +187,40 @@ export function junctions(m: Atlas, d: Design, g: Ground): Atlas {
         made.push(circle(f.id + '-circle-' + i + '-' + n, road.path[w.to], 14, ends[1]));
     }
   }
-  // Then the lanes that end here and go on beside the made road to the next bridge.
-  for (const v of list) {
-    if (v.how !== 'ends' || !v.hub)
-      continue;
-    const hub = v.hub, other = roads.get(hub), q = a[v.i];
-    if (!other)
-      continue;
-    const lateral = (p: XY, i: number) => (p[0] - a[i].e) * Math.cos(a[i].heading) - (p[1] - a[i].n) * Math.sin(a[i].heading);
-    const halves = [v.f.path.slice(0, v.piece + 1), v.f.path.slice(v.piece + 1).reverse()];
-    replace.set(v.f, halves.flatMap((part, j): Feature[] => {
-      const from = part.at(-1)!, side = Math.sign(lateral(from, v.i)) || (j ? 1 : -1), off = side * Math.max(26, q.widthM / 2 + 18);
-      // It comes to the bridge road where that is still near the ground: past the ramps, a lane's length from the motorway.
-      let end = -1;
-      other.path.forEach((w, k) => { const l = lateral(w, hub.i) * side; if (l > 24 && (end < 0 || Math.abs(l - 60) < Math.abs(lateral(other.path[end], hub.i) * side - 60))) end = k; });
-      if (end < 0)
-        return [];
-      const goal = other.path[end], kept = part.filter(w => lateral(w, v.i) * side > Math.abs(off) + 4), turn: XY = [v.p[0] + Math.cos(q.heading) * off, v.p[1] - Math.sin(q.heading) * off];
-      const path = dense(rounded([...kept, turn, ...frontage(a, v.i, hub.i, off), goal]), 10);
-      path[path.length - 1] = goal;
-      return [{ ...v.f, id: v.f.id + '-access-' + j, path, p: { ...v.f.p, heights: sideLevels(path, w => g.height(...w), [{ node: path.length - 1, z: other.heights[end], flat: 4 }], .1), highway: 'service', bridge: false } }];
-    }));
+  // Then the lanes that end here and go on beside the made road to the next bridge. The nearest reaches the bridge road
+  // itself, the next one joins the nearest, so that one lane serves them all.
+  const lateral = (p: XY, i: number) => (p[0] - a[i].e) * Math.cos(a[i].heading) - (p[1] - a[i].n) * Math.sin(a[i].heading);
+  const nearest = new Map<string, { path: XY[]; heights: number[]; i: number }>();
+  for (const v of list.filter(v => v.how === 'ends' && v.hub).sort((x, y) => Math.abs(x.i - x.hub!.i) - Math.abs(y.i - y.hub!.i))) {
+    const hub = v.hub!, bridge = roads.get(hub), q = a[v.i], parts: Feature[] = [];
+    for (const [j, part] of [v.f.path.slice(0, v.piece + 1), v.f.path.slice(v.piece + 1).reverse()].entries()) {
+      const side = Math.sign(lateral(part.at(-1)!, v.i)) || (j ? 1 : -1), off = side * Math.max(26, q.widthM / 2 + 18), out = Math.abs(off);
+      const kept = part.filter(w => lateral(w, v.i) * side > out + 4);
+      // A lane that ended at the road's own verge has nothing left to lead anywhere.
+      if (!kept.length)
+        continue;
+      const key = [roads.has(hub) ? hub.f.id : '', hub.i, side, Math.sign(v.i - hub.i)].join(), first = nearest.get(key), to = first ?? (bridge && { path: bridge.path, heights: bridge.heights, i: hub.i });
+      const turn: XY = [v.p[0] + Math.cos(q.heading) * off, v.p[1] - Math.sin(q.heading) * off];
+      let end = -1, best = Infinity;
+      to?.path.forEach((w, k) => {
+        const l = lateral(w, to.i) * side, miss = first ? dist(w, [a[to.i].e + Math.cos(a[to.i].heading) * off, a[to.i].n - Math.sin(a[to.i].heading) * off]) : l > 24 ? Math.abs(l - 60) : Infinity;
+        if (miss < best) {
+          best = miss;
+          end = k;
+        }
+      });
+      const goal = to && end >= 0 && best < 60 ? to.path[end] : undefined;
+      if (!goal)
+        d.notes.push({ level: 'left-out', where: v.f.id, what: 'Way to the next bridge', why: 'The bridge road does not reach this side' });
+      const path = dense(rounded([...kept, turn, ...(goal ? [...beside(a, v.i, to!.i, off), goal] : [])]), 10), heights = sideLevels(path, w => g.height(...w), goal ? [{ node: path.length - 1, z: to!.heights[end], flat: 4 }] : [], .1);
+      if (goal)
+        path[path.length - 1] = goal;
+      nearest.set(key, { path, heights, i: v.i });
+      parts.push({ ...v.f, id: v.f.id + '-access-' + j, path, p: { ...v.f.p, heights, highway: lanes.includes(v.f.p.kind) ? 'service' : 'residential', bridge: false } });
+    }
+    replace.set(v.f, parts);
+    if (!parts.length)
+      d.notes.push({ level: 'left-out', where: v.f.id, what: 'Stump of a lane', why: 'It only reached across the road' });
   }
   return { ...m, features: [...m.features.flatMap(f => replace.get(f) ?? [f]), ...made] };
 }

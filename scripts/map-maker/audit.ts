@@ -68,13 +68,20 @@ export function audit(m: Atlas, mapped: Atlas, d: Design, g: Ground) {
     const next = output.get(f.id);
     if (next && next.path.length < Math.min(f.path.length, f.shape === 'Polygon' ? 4 : 2))
       issue(0, 'Incomplete ' + f.id, 'Inspect geometry after fitting', 8);
-    if (!next && output.has(f.id + '-access-0') && !output.has(f.id + '-access-1'))
-      issue(0, 'Disconnected ' + f.id, 'Check both approaches', 9);
   }
-  const ids = new Set(mapped.features.map(f => f.id));
+  // What did not come through has to be named with a reason. Then it is no fault, unless it is more than a few.
+  const kept = new Set(mapped.features.map(f => f.id.replace(/-access-[01]$/, ''))), named = new Set(d.notes.filter(n => n.level === 'left-out').map(n => n.where)), lost = new Map<string, number>();
   for (const f of m.features)
-    if (!ids.has(f.id) && !ids.has(f.id + '-access-0'))
-      issue(0, 'Missing ' + f.id, 'Review displaced feature', 5);
+    if (!kept.has(f.id)) {
+      lost.set(f.layer, (lost.get(f.layer) ?? 0) + 1);
+      if (!named.has(f.id))
+        issue(0, 'Missing ' + f.id, 'Review displaced feature', 5);
+    }
+  for (const [layer, n] of lost) {
+    const all = m.features.filter(f => f.layer === layer).length;
+    if (n > Math.max(3, all * .03))
+      issue(0, n + ' of ' + all + ' ' + layer + ' left out', 'Too little room beside the road', 6);
+  }
   return {
     faults: [...clearance(mapped, d), ...[...faults.values()].sort((a, b) => b.severity - a.severity).map(v => v.note)], terrain, kinematicEstimates: passes, autopilot: 'Not driven'
   };

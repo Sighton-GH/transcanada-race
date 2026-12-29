@@ -51,10 +51,18 @@ it('gives one farm lane in a row a bridge and leads the others to it, both halve
   const ends = out.features.filter(f => f.id.includes('-access-'));
   expect(ends).toHaveLength(4);
   for (const f of ends) {
-    expect(out.features.find(o => o.id === 'lane 3000')!.path.map(String)).toContain(String(f.path.at(-1)));
+    // The nearer lane reaches the bridge road, the farther one the nearer lane.
+    const next = f.id.startsWith('lane 3300') ? out.features.find(o => o.id === 'lane 3000')! : ends.find(o => o.id === f.id.replace('3650', '3300'))!;
+    expect(next.path.map(String)).toContain(String(f.path.at(-1)));
     expect(f.path.every(p => Math.abs(p[1]) > 20)).toBe(true);
     expect(steepest(f)).toBeLessThan(.13);
   }
+});
+it('turns a street that runs almost along a motorway, and one that crosses it twice stays on its side', () => {
+  const { d, out } = built(m => m.features.push(road('slant', [[2000, -200], [3500, 200]], { kind: 'residential' }), road('hook', [[5000, 300], [5000, -30], [5080, -30], [5080, 300]], { kind: 'residential' })));
+  expect(d.crossings).toHaveLength(1);
+  expect(d.crossings[0].angleDeg).toBeGreaterThan(80);
+  expect(out.features.find(f => f.id === 'hook')!.path.every(p => p[1] > 20)).toBe(true);
 });
 it('keeps side roads gentle where they climb to a bridge', () => {
   const { out } = built(m => m.features.push(road('lane', [[3000, -400], [3000, 400]], { kind: 'residential' })));
