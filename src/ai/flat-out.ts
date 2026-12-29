@@ -302,7 +302,7 @@ export class FlatOutDriver {
         }
         lastHold = hold; lastRoom = room; if (u >= v) break;
       }
-      out[i] = Math.min(top,chunk.crestMps[k]!,v*bankFactor((first+i)*GRID_M));
+      out[i] = Math.min(top,chunk.crestMps[k]!,v*bankFactor((first+i)*GRID_M+(this.line?.route.data.nationalChainageOffsetMetres??0)));
     }
     const endM = context.endM - .05;
     for (let i = n - 1; i >= 0; i--) {

@@ -25,6 +25,7 @@ export interface RouteLook {
   bands: {
     end: number;
     id: string;
+    ring?:number[][]; lon?:number; lat?:number;
     models?:Record<string,Model>;
     base?:string; crops?:Record<string,number>; animals?:Record<string,number>; walls?:[number,number,number][]; trees?:Record<string,number>; soil?:string; rock?:string;
     rain: number;

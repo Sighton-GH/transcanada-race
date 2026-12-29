@@ -1,3 +1,4 @@
+import {atPlace} from './styles/select'
 import {look as routeLook} from '../world/styles/active'
 /**
  * Which trees grow where: the mix of kinds for a place, from its position, its height above sea level and how wet its
@@ -69,7 +70,7 @@ export function forestZones(place:ForestPlace):Partial<Record<ForestZone,number>
 function larchShare(place:ForestPlace):number{return routeLook?0:smooth(-119.6,-119.2,place.lon)*(1-smooth(-118.6,-118.3,place.lon))*(1-smooth(900,1300,place.heightM));}
 /** The share of stems of each species at a place (adds up to 1). */
 export function forestMix(place:ForestPlace):ForestMix{
- if(routeLook){const band=routeLook.bands[0],trees=band?.trees; if(trees&&FOREST_SPECIES.some(k=>trees[k]>0))return trees;return ZONE_MIX[(band?.rain??750)<400?"grassland":"cedar-hemlock"]}
+ if(routeLook){const band=atPlace(place.lon,place.lat),trees=band?.trees; if(trees&&FOREST_SPECIES.some(k=>trees[k]>0))return trees;return ZONE_MIX[(band?.rain??750)<400?"grassland":"cedar-hemlock"]}
  const zones=forestZones(place),wet=smooth(.55,1,place.wet??.5),dryGround=1-smooth(0,.4,place.wet??.5),out:ForestMix={};
  const add=(mix:ForestMix,share:number)=>{if(share<=0)return;const total=Object.values(mix).reduce((a,b)=>a+b,0);for(const [key,n] of Object.entries(mix) as [ForestSpecies,number][])out[key]=(out[key]??0)+n/total*share;};
  for(const [zone,share] of Object.entries(zones) as [ForestZone,number][])add(ZONE_MIX[zone],share*(1-wet));

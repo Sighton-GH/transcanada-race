@@ -51,3 +51,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 40 Job 13. styles, warm, world/styles/models, route, warm, land-things, tests. Bake selected colours and geometry, use tree fallbacks. Check physical walls, flatness limits and triangle caps before publishing.
 - 41 Job 14. verification, retention, audit, build and tests. Use existing known-fault keys, propagate downstream faults, drive all legs by default after generation. Check sprite fallback attribution and signs. Physics harness uses an isolated surface.
 - 42 Job 15. repeat, build, CLI, stage tests, MAKING-A-MAP. Switch worker counts during --check, hash downstream outputs and include metrics in comparison rows. No timing or memory claims.
+- 43 Job 16. cross/index, styles/select, route, forest-mix, snow-line, climate, bank, road-links and flat-out. Review exact shared nodes, weather across noncontiguous styles and banking on leg two.

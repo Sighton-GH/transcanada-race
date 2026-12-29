@@ -27,8 +27,9 @@ export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
     bloom: m.styles[0]?.verge?.bloom ?? .15, water: { body: [.02, .05, .06], clear: 2, calm: .04, windy: .12, lap: .4, ice: 0, ...m.styles[0]?.water?.river }, title: legs[0].title, lat: frameOrigin.lat, lon: frameOrigin.lon, places: m.features.filter(f => f.layer === 'places' && f.p.name).slice(0, 8).map(f => f.p.name), traffic: m.meta.choices?.traffic?.perKm ?? m.styles[0]?.traffic?.perKm ?? 0, timezone: m.meta.frame.timezone ?? 'UTC', bands: []
   };
   generator.regions = [];
+  generator.regionEndsKm = [];
   for (const q of d.stations) {
-    const s = m.styles.find(t => !t.ring || inside([q.e, q.n], t.ring)), id = s?.id ?? 'neutral', c = s?.climate;
+    const s = m.styles.find(t => t.ring && inside([q.e, q.n], t.ring)) ?? m.styles.find(t => !t.ring), id = s?.id ?? 'neutral', c = s?.climate;
     const last = look.bands.at(-1);
     if (last?.id === id && last) {
       last.end = q.s;
@@ -40,6 +41,10 @@ export function active(m: Atlas, d: Design, plan: Plan, g?: Ground) {
     const crops = Object.fromEntries(Object.entries(s?.crops ?? {}).filter(([k, v]) => CROPS.some(c => c === k) && Number(v) > 0)) as Record<string, number>;
     const walls = s?.buildings?.[0]?.walls?.filter((v: string) => /^#[0-9a-f]{6}$/i.test(v)).map((v: string) => [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16)));
     look.bands.push({
+      ...plan.geo([q.e, q.n]), ring: s?.ring?.map((p: [
+        number,
+        number
+      ]) => { const v = plan.geo(p); return [v.lon, v.lat]; }),
       models: library(s), base: REGIONS.includes(s?.base) ? s!.base : REGIONS[(c?.rain ?? 750) < 400 ? 6 : 2], crops: Object.keys(crops).length ? crops : undefined, walls, animals: s?.animals ?? {}, trees: foliage(s), soil: s?.soil, rock: s?.rock,
       id, end: q.s, rain: c?.rain ?? 750, temperatureC: c?.temperatureC ?? {}, snowLineM: c?.snowLineM ?? {}, wind: c?.wind ?? [1, 5]
     });

@@ -1182,7 +1182,7 @@ function lieAlong(route: WorldRoute, rows: LinkRow[], meets: 'start' | 'end'): v
     const from = meets === 'start' ? row.u : end - row.u, share = 1 - smooth((from - 8) / 18); if (share <= 0 || row.right - row.left < .3) continue;
     const f = frameAt(route, row.s), along = row.nx * f.tx + row.nz * f.tz, near = (s: number) => route.sample(Math.max(0, Math.min(route.length, s))).y;
     const tilt = (near(row.s + along * row.right) - near(row.s + along * row.left)) / (row.right - row.left) * share; row.tilt += tilt;
-    const bank = bankAt(row.s,2); if(bank){ row.tilt += bank * (row.nx*f.nx + row.nz*f.nz) * share; row.y += bank*((row.x-f.x)*f.nx+(row.z-f.z)*f.nz)*share; }
+    const bank = bankAt(row.s+(route.data.nationalChainageOffsetMetres??0),2); if(bank){ row.tilt += bank * (row.nx*f.nx + row.nz*f.nz) * share; row.y += bank*((row.x-f.x)*f.nx+(row.z-f.z)*f.nz)*share; }
   }
 }
 

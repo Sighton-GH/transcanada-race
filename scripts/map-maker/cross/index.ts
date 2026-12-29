@@ -19,6 +19,8 @@ export function junctions(m: Atlas, d: Design, g: Ground, mode: string) {
     s: number;
     left: XY;
     right: XY;
+    leftZ: number;
+    rightZ: number;
   } | undefined;
   for (let i = 1; i < a.length; i++) {
     const u = xy(a[i - 1]), v = xy(a[i]), q = a[i];
@@ -45,14 +47,17 @@ export function junctions(m: Atlas, d: Design, g: Ground, mode: string) {
         replace.set(f, routes.map((part, j) => {
           const side = Boolean(j) !== first;
           const end = side ? right : left, goal = side ? hub.right : hub.left;
+          const path = dense([...part.filter(w => dist(w, p) > 25), end, ...frontage(a, i, hub.s, side ? 1 : -1), goal], 15);
+          path[path.length - 1] = goal;
+          const heights = path.map(w => { const h = g.height(...w), z = side ? hub.rightZ : hub.leftZ, k = clamp(dist(w, goal) / Math.max(80, Math.abs(z - h) * 30)); return z + (h - z) * k * k * (3 - 2 * k); });
+          if (path.some(penalty))
+            d.notes.push({ level: 'stop', where: f.id, what: 'Obstructed access', why: 'Move the frontage road' });
           return {
-            ...f, id: f.id + '-access-' + j, path: dense([...part.filter(w => dist(w, p) > 25), end, ...frontage(a, i, hub.s, side ? 1 : -1), goal], 15), p: { ...f.p, highway: 'service', bridge: false }
+            ...f, id: f.id + '-access-' + j, path, p: { ...f.p, heights, highway: 'service', bridge: false }
           };
         }));
         continue;
       }
-      if (limited && minor)
-        gather = { s: q.s, left, right };
       const clearance = mark?.p.clearanceM ?? f.p.clearanceM ?? r.clearance[f.layer];
       const level = q.z + (how === 'level' ? 0 : (how === 'over' ? -1 : 1) * (clearance + 1));
       const previous = replace.get(f)?.[0];
@@ -72,6 +77,25 @@ export function junctions(m: Atlas, d: Design, g: Ground, mode: string) {
         }
       }
       const heights = path.map((w, k0) => { const h = previous?.p.heights?.[k0] ?? g.height(...w), k = clamp((dist(w, p) - 22) / Math.max(100, Math.abs(h - level) * 24)); return level + (h - level) * k * k * (3 - 2 * k); });
+      if (limited && minor) {
+        const tie = (side: number) => {
+          let best = Infinity, j = -1;
+          const target = lateral(36 * side);
+          for (const [k, w] of path.entries()) {
+            const offset = (w[0] - p[0]) * Math.cos(q.heading) - (w[1] - p[1]) * Math.sin(q.heading);
+            if (offset * side < 24)
+              continue;
+            const delta = dist(w, target);
+            if (delta < best) {
+              best = delta;
+              j = k;
+            }
+          }
+          return j;
+        };
+        const l = tie(-1), r = tie(1);
+        gather = l < 0 || r < 0 ? undefined : { s: q.s, left: path[l], right: path[r], leftZ: heights[l], rightZ: heights[r] };
+      }
       const road = {
         ...f, path, p: {
           ...f.p, control: form, heights, bridge: how === 'under' || how === 'ramps', tunnel: how === 'over', layer: how === 'level' ? 0 : how === 'over' ? -1 : 1, highway: minor ? 'track' : major ? 'secondary' : 'tertiary'
