@@ -1,0 +1,46 @@
+import {speeds,type Atlas,type XY,type Ground,type Design,type Station} from '../types.ts'
+import {mix,dist,clamp,nearest} from '../geometry.ts'
+export const xy=(p:Station):XY=>[p.e,p.n]
+export function dense(path:XY[],step:number){
+ const out=[path[0]]
+ for(let i=1;i<path.length;i++){
+ const a=path[i-1],b=path[i],n=Math.ceil(dist(a,b)/step)
+ for(let j=1;j<=n;j++)out.push(mix(a,b,j/n))
+ }
+ return out
+}
+export function round(path:XY[]){
+ return path.flatMap((q,i)=>!i||i===path.length-1?[q]:[mix(q,path[i-1],.25),mix(q,path[i+1],.25)])
+}
+export function design(m:Atlas,g:Ground,pick:Record<string,string>):Design{
+ const spec=m.meta.build[0],road=m.features.find(f=>f.id===spec.road&&f.layer==='roads')!,p=road.p
+ let at=0
+ const path:XY[]=[]
+ for(let i=1;i<road.path.length;i++){
+ const a=road.path[i-1],b=road.path[i],len=dist(a,b)
+ const start=clamp(((spec.fromM??0)-at)/len),end=clamp(((spec.toM??Infinity)-at)/len)
+ if(end>start){if(!path.length)path.push(mix(a,b,start));path.push(mix(a,b,end))}
+ at+=len
+ }
+ if(path.length<2)throw Error('Empty road interval')
+ const line=dense(round(round(dense(path,80))),10)
+ const lanes=2*(p.lanesEachWay??1),speedKmh=p.designSpeedKmh??p.speedKmh??speeds[p.class]??50
+ let s=0
+ const stations:Station[]=line.map(([e,n],i)=>{
+ const a=line[Math.max(i-1,0)],b=line[Math.min(i+1,line.length-1)]
+ s+=dist(a,line[i])
+ const heading=Math.atan2(b[0]-a[0],b[1]-a[1])
+ const h=Math.atan2(b[0]-e,b[1]-n)-Math.atan2(e-a[0],n-a[1])
+ return {s,e,n,z:g.height(e,n),heading,curvature:i&&i<line.length-1?2*Math.sin(h)/(dist(a,b)||1):0,fall:0,widthM:p.widthM??3.7*lanes,lanes,speedKmh,structure:'road'}
+ })
+ const d:Design={roadId:road.id,class:p.class,stations,structures:[],crossings:[],moved:{mostM:0,atS:0},notes:[]}
+ const heights=stations.map(q=>q.z)
+ for(const [i,q] of stations.entries()){
+ const window=heights.slice(Math.max(0,i-4),i+5)
+ q.z=window.reduce((a,b)=>a+b)/window.length+.35
+ let shift=Infinity
+ for(let j=1;j<path.length;j++)shift=Math.min(shift,dist(line[i],nearest(line[i],path[j-1],path[j])))
+ if(shift>d.moved.mostM)d.moved={mostM:shift,atS:q.s}
+ }
+ return d
+}

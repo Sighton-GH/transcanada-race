@@ -1,0 +1,9 @@
+export const trials:Record<string,Record<string,string>>={ground:{now:'Bilinear'},line:{now:'Corner cutting'},profile:{now:'Moving mean'}}
+export function choices(arg=''){
+ const pick:Record<string,string>={}
+ for(const k in trials)pick[k]=arg==='now'?'now':Object.keys(trials[k]).at(-1)!
+ for(const v of arg&&arg!=='now'?arg.split(','):[]){
+ const [k,t]=v.split(':');if(!Object.hasOwn(trials,k)||!Object.hasOwn(trials[k],t))throw Error('Unknown trial '+v);pick[k]=t
+ }
+ return pick
+}

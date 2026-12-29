@@ -1,0 +1,29 @@
+import type {Atlas,Design,Station,XY} from './types.ts'
+import {clamp} from './geometry.ts'
+export function projection(m:Atlas,d:Design){
+ const mid=d.stations[Math.floor(d.stations.length/2)],f=m.meta.frame,deg=Math.PI/180
+ const lat=f.lat??f.sunLatitude??15,lon=f.lon??0,phi=lat*deg
+ return ([x,y]:XY,height=0)=>{
+ x-=f.lon==null?mid.e:0;y-=f.lat==null?mid.n:0
+ const r=Math.hypot(x,y),a=r/6371008.8,s=Math.sin(phi),c=Math.cos(phi)
+ return {lat:r?Math.asin(clamp(Math.cos(a)*s+y*Math.sin(a)*c/r,-1,1))/deg:lat,
+ lon:((lon+(r?Math.atan2(x*Math.sin(a),r*c*Math.cos(a)-y*s*Math.sin(a))/deg:0)+540)%360)-180,height}
+ }
+}
+export function legs(m:Atlas,d:Design,root:string){
+ const geo=projection(m,d),rows=d.stations,parts:Station[][]=[]
+ const count=Math.ceil((rows.length-1)/18000)
+ for(let i=0;i<count;i++)parts.push(rows.slice(Math.floor(i*(rows.length-1)/count),Math.floor((i+1)*(rows.length-1)/count)+1))
+ const mid=rows[Math.floor(rows.length/2)],title=m.meta.title??m.meta.id??'Road'
+ const spec={schema:'tcr-race-legs/1',checked:m.meta.made??'2026-12',note:'Modelled from map',licences:m.meta.licences??['Original map'],
+ frameOrigin:{...geo([mid.e,mid.n]),note:'Road midpoint'},survey:root+'/survey.json',
+ generator:{routeId:'map-joined',mainRefs:[String(d.roadId)],mainClasses:['primary'],regions:['valley'],regionEndsKm:[] as number[],roads:root+'/roads.json.gz',extract:root+'/land.json',mappedCells:root+'/cells.json.gz'},
+ legs:parts.map((a,i)=>{
+ const id='part-'+(i+1),end=a.at(-1)!,dx=end.e-a[0].e,dy=end.n-a[0].n
+ return {id,routeId:'mapped-'+id,title,from:'Point '+i,to:'Point '+(i+1),region:title,world:root+'/'+id+'/world',servedAt:i?'/world/legs/'+id+'/':'/world/',
+ heading:Math.abs(dx)>Math.abs(dy)?dx>0?'east':'west':dy>0?'north':'south',road:'two-way',roadSpeedKmh:clamp(a[0].speedKmh,50,120),gridM:12,places:[],
+ next:i+1<count?'part-'+(i+2):undefined,finish:{kind:'line',name:title,detail:'End of section',status:'modelled',evidence:'Map endpoint',geo:geo([end.e,end.n],end.z)}}
+ })}
+ return {spec,parts,geo}
+}
+export type Plan=ReturnType<typeof legs>
