@@ -1,3 +1,5 @@
+import {project} from './globe.ts'
+import {npy} from './import-flat.ts'
 import {readFileSync,readdirSync,realpathSync} from 'node:fs'
 import {resolve,sep} from 'node:path'
 import type {Atlas,Props,Grid,XY} from './types.ts'
@@ -26,10 +28,12 @@ export function readMap(folder:string):Atlas{
  const meta=json('map.json'),m:Atlas={meta,features:[],styles:[],grids:[],cover:[],notes:[]}
  for(const [layer,path] of Object.entries(meta.layers??{}))features(layer,json(String(path)),m)
  for(const kind of ['ground','cover'])for(const path of meta[kind]??[]){
- const h=json(path),raw=readFileSync(file(h.file??path.replace(/\.json$/,'.bin')))
+ const h=json(path),binary=h.file??path.replace(/\.json$/,'.bin'),raw=readFileSync(file(binary))
+ const array=binary.endsWith('.npy')?npy(raw):undefined
+ if(array&&(array.rows!==h.rows||array.cols!==h.cols))throw Error(path+' has incorrect array dimensions')
  const data=raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.length)
- const g:Grid={...h,values:kind==='cover'?new Uint8Array(data):new Float32Array(data)}
- if(!(g.cell>0&&g.rows>0&&g.cols>0&&Number.isFinite(g.west+g.north))||g.values.length!==g.rows*g.cols||h.order&&h.order!=='north-first'||h.unit&&h.unit!=='m')throw Error(path+' needs metres, north-first rows and matching dimensions')
+ const g:Grid={...h,values:array?.values??(kind==='cover'?new Uint8Array(data):new Float32Array(data))}
+ if(!(g.cell>0&&(g.dy??g.cell)>0&&g.rows>0&&g.cols>0&&Number.isFinite(g.west+g.north))||g.values.length!==g.rows*g.cols||h.order&&h.order!=='north-first'||h.unit&&h.unit!=='m')throw Error(path+' needs metres, north-first rows and matching dimensions')
  ;(kind==='cover'?m.cover:m.grids).push(g)
  }
  m.grids.sort((a,b)=>a.cell-b.cell)
@@ -38,5 +42,5 @@ export function readMap(folder:string):Atlas{
  if(s.outline)s.ring=json(s.outline).features[0].geometry.coordinates[0]
  m.styles.push(s)
  }
- return m
+ return project(m)
 }

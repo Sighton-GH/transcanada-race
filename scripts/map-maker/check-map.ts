@@ -1,6 +1,7 @@
+import {traverse,swath} from './coverage.ts'
 import {covers,speeds,type Atlas,type Note,type XY} from './types.ts'
 import {sample,hit,inside,index,dist,mix,nearest} from './geometry.ts'
-export function checkMap(m:Atlas){
+export function checkMap(m:Atlas,coverage='b'){
  const notes=m.notes.slice(),{meta,features}=m
  const say=(level:Note['level'],where:string,what:string,why:string)=>notes.push({level,where,what,why})
  if(meta.schema!=='tcr-map/1'||meta.frame?.unit!=='m')say('stop','map','Unknown format or unit','Use tcr-map/1 and metres')
@@ -9,7 +10,10 @@ export function checkMap(m:Atlas){
  if(meta.frame?.sunLatitude==null)say('default','sun','Missing latitude','Using 15 degrees north')
  if(!meta.choices?.traffic)say('default','traffic','No vehicle list','Choose vehicles before release')
  if(!m.cover.length&&!features.some(f=>f.layer==='cover'))say('default','cover','No land cover','Using grassland')
+ for(const f of features)if(!['roads','streets','crossings','buildings','places','railways','water','coast','cover','land-use'].includes(f.layer))say('left-out',f.id,'Unknown layer '+f.layer,'Use a listed layer name')
+ for(const s of m.styles)for(const k of ['climate','plants','buildings','signs','traffic'])if(s[k]==null)say('default',s.id,'No '+k,'Using fallback style')
  const z=([x,y]:XY)=>m.grids.map(g=>sample(g,x,y)).find(Number.isFinite)??NaN
+ const marks=index(features.filter(v=>v.layer==='crossings'),v=>v.path)
  const lines=features.filter(f=>f.shape==='LineString'),shapes=new Map<string,string>()
  const segments=lines.flatMap(f=>f.path.slice(1).map((b,i)=>({a:f.path[i],b,i,f})))
  const near=index(segments,s=>[s.a,s.b],300),seen=new Set<string>(),partners=new Set<string>()
@@ -19,6 +23,8 @@ export function checkMap(m:Atlas){
  shapes.set(layer,shape)
  if(layer==='cover'&&!covers.includes(p.cover))say('default',id,'Unknown cover '+p.cover,'Use grassland')
  if(layer==='roads'){
+ if(meta.build?.some((b:any)=>b.road===id)&&coverage!=='now')notes.push(...(coverage==='a'?swath:traverse)(m,f))
+ if(p.lanesEachWay!=null&&(!Number.isInteger(p.lanesEachWay)||p.lanesEachWay<1||p.lanesEachWay>12))say('stop',id,'Invalid number of lanes','Use a positive whole number per direction')
  if(shape!=='LineString'||path.length<2||!path.some(q=>dist(q,path[0])>.01))say('stop',id,'No length','Draw at least two distinct points')
  if(!Object.hasOwn(speeds,p.class))say('default',id,'Unknown class','Using local')
  if(!p.speedKmh)say('default',id,'No speed','Using '+(speeds[p.class]??50)+' km/h')
@@ -48,7 +54,7 @@ export function checkMap(m:Atlas){
  if(t.f===f&&t.i<=i+1)continue
  const q=hit(a,b,t.a,t.b);if(!q)continue
  partners.add(t.f.id);partners.add(id)
- if(!p.bridge&&!t.f.p.bridge&&!p.tunnel&&!t.f.p.tunnel&&!features.some(v=>v.layer==='crossings'&&dist(q,v.path[0])<15))
+ if(!p.bridge&&!t.f.p.bridge&&!p.tunnel&&!t.f.p.tunnel&&!marks([q],15).some(v=>dist(q,v.path[0])<15))
  say(t.f===f?'stop':'made',where,'Crosses '+t.f.id,'Specify a bridge or junction')
  }
  }

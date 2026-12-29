@@ -16,3 +16,4 @@ No runtime tests or drives run. Jobs without entries have not started. Estimates
 14 Partial. audit, build, CLI, package comparison, audit tests. Eight kinematic estimates only. No real autopilot harness, foreign asset audit or Highway 1 fault baseline. Validate worst-first output and sight tolerances.
 15 Partial. build, stages, tests, format and making guide. Check cache and resume. Serial only, no parallel speed-up or measured performance. --check compares package writers only.
 16 Done as a code review. design/resample, now, approach, profile, ground/river and index, review tests. Verify sharp bend pinning, downstream tolerance, speed envelopes and lane tapers. No road acceptance claimed.
+17 Job 1 follow-up. coverage a swaths, b cell traversal, globe, read-map, check-map, build, CLI, trials, format and tests. Verify no-data edges and geographic origin. Geographic grids must be preprojected.

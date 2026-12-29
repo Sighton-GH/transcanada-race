@@ -10,7 +10,7 @@ export async function main(args:string[]){
  if(args[0]==="compare"){
  const rows=cases.map(name=>{try{const m=madeUp(name);if(checkMap(m).counts.stop)return {name,status:"input stopped"};return {name,status:build(m,choices(flag("try")),args)}}catch(e){process.exitCode=1;return {name,status:String(e)}}});console.table(rows);return
  }
- const m=flag('fixture')?madeUp(flag('fixture')):readMap(flag('map')??'.'),result=checkMap(m)
+ const m=flag('fixture')?madeUp(flag('fixture')):readMap(flag('map')??'.'),result=checkMap(m,choices(flag('try')).coverage)
  if(args.includes('--json'))console.log(JSON.stringify(result))
  else {for(const n of result.notes)console.log(n.level.toUpperCase(),n.where,n.what,n.why);console.table(result.counts)}
  if(result.counts.stop)process.exitCode=1

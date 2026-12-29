@@ -63,7 +63,7 @@ export function build(m:Atlas,pick:Record<string,string>,args:string[]){
  }
  console.error('Output',resolve(root),'copy',work)
  mkdirSync(root,{recursive:true})
- const check=stage('check',()=>checkMap(m))
+ const check=stage('check',()=>checkMap(m,pick.coverage))
  if(check.counts.stop)throw Error('Fix the map before building')
  if(selected.at(-1)==='check')return root
  const g=stage('ground',()=>ground(m,pick.ground))
