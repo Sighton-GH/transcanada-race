@@ -166,6 +166,13 @@ export class GameUI {
    this.app.querySelector('.menu-description')!.textContent='Follow Highway 1 east from Horseshoe Bay to Water Avenue in Hope, British Columbia.';
    this.app.querySelector('.development-note')!.textContent='In development: some grades, bridges, tunnels and scenery are estimates.';
   }
+  if(routeLook){
+   this.app.querySelector('.menu-copy .eyebrow')!.textContent='ROUTE'
+   this.app.querySelector('.menu-copy h1')!.textContent=routeLook.title
+   this.app.querySelector('.menu-description')!.textContent=routeLook.places.join(' · ')
+   this.app.querySelector('.development-note')!.textContent=''
+   this.app.querySelector('#coverage-label')!.textContent=(route.length/1000).toFixed(1)+' km'
+  }
   if(manifest.fullRouteComplete)this.app.querySelector('.development-note')!.textContent='In development.';
   this.applyRace();
  }
@@ -344,7 +351,7 @@ export class GameUI {
   for(const [id,value] of Object.entries(answers)){const field=this.overlay.querySelector<HTMLSelectElement|HTMLInputElement>('#'+id);if(field)field.value=value;}
   this.syncStartMode(true);this.policeHint();this.syncScenery('start');syncChoices(this.overlay);
  }
- startOptions(vehicle?:VehicleState){const finish=this.race?raceFinish(this.race.sections):null;this.showModal('start','New drive',`<p class="muted">${finish?`${esc(routeLook?.title??"Highway 1")} to ${esc(finish.name)}, ${(finish.chainageM/1000).toFixed(0)} km. A checkpoint every 10 km.`:this.hopeDrive?'Reach Douglas Street in Hope. The car will brake after the finish.':'Drive the Horseshoe Bay section.'}</p>
+ startOptions(vehicle?:VehicleState){const finish=this.race?raceFinish(this.race.sections):null;this.showModal('start','New drive',`<p class="muted">${finish?`${esc(routeLook?.title??"Highway 1")} to ${esc(finish.name)}, ${(finish.chainageM/1000).toFixed(0)} km. A checkpoint every 10 km.`:routeLook?esc(routeLook.title):this.hopeDrive?'Reach Douglas Street in Hope. The car will brake after the finish.':'Drive the Horseshoe Bay section.'}</p>
   ${vehicle?`<div class="start-car"><span class="car-swatch" style="--paint:${esc(vehicle.cosmetics.paint)}">${carShape(vehicle.definitionId)}</span><strong>${esc(getVehicleDefinition(vehicle.definitionId).name)}</strong><button class="secondary" data-action="garage">Change car</button></div>`:''}
   <div class="start-grid">${cardField('start-mode','Mode',MODE_CHOICES).replace('data-choose','data-first data-choose')}${choiceField('start-rivals','Rivals',[['off','None'],['on','15 rivals']])}${choiceField('start-difficulty','Police (fictional)',POLICE_CHOICES,POLICE_AT_FIRST.campaign).replace('</select>', '</select><small id="police-hint"></small>')}${choiceField('start-scenery','Scenery',SCENERY_CHOICES)}${choiceField('start-season','Season',SEASON_CHOICES,'summer')}${choiceField('start-weather','Weather',[['clear','Clear'],['rain','Rain'],['fog','Fog'],['snow','Snow']])}${choiceField('start-time','Time of day',TIME_CHOICES,NEW_DRIVE_TIME)}${this.speedLimitField('start-speed',vehicle)}</div>
   ${`<p class="notice" id="replaces-save" ${this.savedDrive?'':'hidden'}>Your saved drive is replaced when you begin. To keep it, close this and choose Continue journey, or export it from Saved drive.</p>`}<p class="notice" id="other-tab" hidden>Another tab has a drive under way. Both share one saved drive: beginning here replaces it, and the other tab asks before it saves over yours.</p>`,`<button class="secondary" data-action="begin-autopilot" hidden>Watch the autopilot ${icon('wheel')}</button><button class="primary" data-action="begin">Begin the drive ${iconArrow}</button>`);this.syncStartMode();syncChoices(this.overlay);this.giveAnswersBack();}
@@ -495,6 +502,13 @@ export class GameUI {
  const nearFinish=this.hopeApproach || (this.route?.endsAtHope && campaign.progressM>=this.route.length-1000);
  const launched=this.hopeDrive&&campaign.progressM>=1000;
  const region=(eyebrow:string,place:string)=>{this.text('.region .eyebrow',eyebrow);this.text('.region h2',place);};
+ if(!this.race&&routeLook){
+  region('ROUTE',routeLook.title)
+  set('objective-copy',routeLook.title)
+  set('hud-checkpoint',(campaign.progressM/1000).toFixed(1)+' KM')
+  this.toggle('#story',false)
+  return
+ }
  if(!this.race)region(nearFinish?'WATER AVENUE':launched?'EASTBOUND':'PACIFIC LAUNCH',nearFinish?'Hope':launched?'Highway 1 · BC':'Horseshoe Bay');
  const remaining=Math.max(0,HOPE_SCORING_CHAINAGE_M-campaign.progressM);
  const update=launched?`Follow Highway 1 east · ${(remaining/1000).toFixed(1)} km to Hope`:campaign.story.objective;

@@ -56,3 +56,4 @@ Planning estimates excluding downstream game tools are 12k triangles and 1 MB co
 - 45 Job 14. drive-surfaces, drive-cli, drive, build and guide. Check tile seam crossings, rebase and reverse motion. Scene details and traffic remain separate from the drive.
 - 46 Jobs 9 and 13. Blender recipes, styles, build, land-map, verification and warm. Review hanging vines, palm silhouettes and palette selection. Tree costs are estimates until export.
 - 47 Job 1. package.json and make-map.mjs. Removed duplicate npm entries. Check --map, --fixture and the original no-argument minimap path.
+- 48 Jobs 9 and 13. planting, build, ui/interface and warm tests. Check vegetation profiles, water exclusions and standalone route text. Mapped tree species use existing cards until art export.

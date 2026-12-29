@@ -10,3 +10,15 @@ it('ships only selected climate models and resolves fallback trees', () => {
   expect(Object.keys(library(m.styles[0])!).sort()).toEqual(['rice-field', 'stilt']);
   expect(foliage(m.styles[0])).toEqual({ 'bigleaf-maple': 1 });
 });
+import { planting } from '../scripts/map-maker/planting.ts';
+import { design } from '../scripts/map-maker/design/now.ts';
+import { plain } from '../scripts/map-maker/ground/now.ts';
+import { choices } from '../scripts/map-maker/trials.ts';
+import { legs } from '../scripts/map-maker/write-leg.ts';
+it('publishes per-leg planting with mapped fallback heights', () => {
+  const m = madeUp('short'), g = plain(m), d = design(m, g, choices('now')), p = legs(m, d, 'test');
+  m.styles = [{ id: 'plain', plants: [{ cover: 'grassland', kinds: { acacia: 1 }, heightM: [3, 9] }] }];
+  const v = planting(m, d, g, p)[p.spec.legs[0].routeId];
+  expect(v.heightsM['bigleaf-maple']).toEqual([3, 9]);
+  expect(v.stretches.at(-1)?.toM).toBe(d.stations.at(-1)?.s);
+});

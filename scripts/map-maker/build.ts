@@ -1,3 +1,4 @@
+import { planting } from './planting.ts';
 import { alternate, changed, manifest } from './repeat.ts';
 import { identity, sceneFaults } from './verification.ts';
 import { escapes } from './design/escape.ts';
@@ -117,6 +118,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
   check.notes.push(...m.notes.slice(beforeGround));
   const mapped = stage('land plan', () => towns(escapes(junctions(towns(m, g, d, pick.town), d, g, pick.cross), d), g, d, pick.town, false));
   const look = routeStyle(mapped, d, plan, g), styles = active(mapped, d, plan, g, look);
+  const vegetation = planting(mapped, d, g, plan);
   const steps: Record<string, () => void> = {
     land: () => {
       writeLand(mapped, g, d, plan, save, pick.furniture);
@@ -126,7 +128,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
     package: () => writePackage(plan, g, save, pick.section),
     leg: () => {
       put(join(work, 'src/world/styles/active.ts'), Buffer.from(styles));
-      save(plan.spec.generator.inventory, bytes({ ...inventory(d, plan), ...signPlan(mapped, d, plan) }));
+      save(plan.spec.generator.inventory, bytes({ vegetation, ...inventory(d, plan), ...signPlan(mapped, d, plan) }));
       save(route, bytes(plan.spec));
     }
   };
