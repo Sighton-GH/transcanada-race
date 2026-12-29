@@ -155,11 +155,15 @@ export function osm(s: string, ref: string, from: XY, to: XY, project: (p: XY) =
     let x = 0, y = 0, sum = 0;
     for (let j = i; j >= 0 && at[i] - at[j] < 120; j--) {
       const w = 1 - (at[i] - at[j]) / 120;
-      x += shift[j][0] * w, y += shift[j][1] * w, sum += w;
+      x += shift[j][0] * w;
+      y += shift[j][1] * w;
+      sum += w;
     }
     for (let j = i + 1; j < line.length && at[j] - at[i] < 120; j++) {
       const w = 1 - (at[j] - at[i]) / 120;
-      x += shift[j][0] * w, y += shift[j][1] * w, sum += w;
+      x += shift[j][0] * w;
+      y += shift[j][1] * w;
+      sum += w;
     }
     return [p[0] + x / sum, p[1] + y / sum];
   });
@@ -217,7 +221,7 @@ export function osm(s: string, ref: string, from: XY, to: XY, project: (p: XY) =
       mark('level', place.get(id)!, 'streets');
     }
   for (const v of join(rest, new Set(place.keys()))) {
-    const path = v.ids.map(id => place.get(id) ?? nodes.get(id)!).filter((p, i, all) => !i || dist(p, all[i - 1]) > .05), { bridge, tunnel, layer, ...tags } = v.tags;
+    const path = v.ids.map(id => place.get(id) ?? nodes.get(id)!).filter((p, i, all) => !i || dist(p, all[i - 1]) > .05), tags = Object.fromEntries(Object.entries(v.tags).filter(([k]) => !['bridge', 'tunnel', 'layer'].includes(k)));
     if (path.length > 1)
       (layers.streets ??= []).push({
         type: 'Feature', properties: { ...tags, id: 'street-' + v.way + (v.ids[0] === v.ids.at(-1) ? '-ring' : '-' + v.ids[0]), kind: v.tags.highway, lanes: Number(v.tags.lanes) || undefined, widthM: parseFloat(v.tags.width) || undefined }, geometry: { type: 'LineString', coordinates: path }

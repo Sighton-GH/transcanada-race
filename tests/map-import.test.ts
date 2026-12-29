@@ -1,4 +1,5 @@
 import { expect, it } from 'vitest';
+import type { Props } from '../scripts/map-maker/types.ts';
 import { elements } from '../scripts/map-maker/import-osm.ts';
 import { npy } from '../scripts/map-maker/import-flat.ts';
 it('reads tagged XML', () => expect(elements('<node id="2"><tag k="place" v="town"/></node>')[0].tags.place).toBe('town'));
@@ -20,7 +21,7 @@ it('joins river banks with reversed segments and preserves holes', () => {
       type: 'relation', id: 4, tags: { type: 'multipolygon', natural: 'water' }, members: [1, 2, 3].map(ref => ({ type: 'way', ref, role: ref === 3 ? 'inner' : 'outer' }))
     }
   ];
-  const layers = { water: [] as any[] };
+  const layers = { water: [] as Props[] };
   relations(list, new Map([['1', [0, 0]], ['2', [10, 0]], ['3', [10, 10]], ['4', [0, 10]], ['5', [1, 1]], ['6', [2, 1]], ['7', [2, 2]]]), layers, [], '');
   expect(layers.water[0].geometry.coordinates).toHaveLength(2);
   expect(metricSpeed('50 mph')).toBe(80);

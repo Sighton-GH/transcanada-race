@@ -44,15 +44,15 @@ export async function build(m: Atlas, args: string[]) {
   const first = await pass([...args.filter(v => v !== '--drive'), '--no-drive', '--restart', '--no-audit']);
   const snapshot = () => JSON.parse(readFileSync(first + '/repeat.json', 'utf8'));
   const before = snapshot();
-  try {
-    return await pass([...alternate(args), '--restart']);
-  }
-  finally {
-    const diff = changed(before, snapshot());
-    atomic(first + '/differences.json', bytes(diff));
-    if (diff.length)
-      throw Error('Rebuild differs at ' + diff.slice(0, 8).join(', '));
-  }
+  // A difference matters more than any other fault of the second build.
+  const second = await pass([...alternate(args), '--restart']).then(root => ({ root, error: undefined }), (error: unknown) => ({ root: first, error }));
+  const diff = changed(before, snapshot());
+  atomic(first + '/differences.json', bytes(diff));
+  if (diff.length)
+    throw Error('Rebuild differs at ' + diff.slice(0, 8).join(', '));
+  if (second.error)
+    throw second.error;
+  return second.root;
 }
 async function run(m: Atlas, args: string[]) {
   const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8' }).trim();

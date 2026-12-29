@@ -63,6 +63,8 @@ export type XY = [
   number,
   number
 ];
+/** What a map says of a thing, in its own words: any JSON, checked by check-map.ts and diagnostics.ts. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Props = Record<string, any>;
 export interface Feature {
   id: string;

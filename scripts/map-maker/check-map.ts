@@ -1,6 +1,6 @@
 import { inspect } from './diagnostics.ts';
 import { envelope } from './coverage.ts';
-import { covers, speeds, type Atlas, type Note, type XY } from './types.ts';
+import { covers, speeds, type Atlas, type Note, type Props, type XY } from './types.ts';
 import { sample, hit, inside, index, dist, mix, nearest } from './geometry.ts';
 export function checkMap(m: Atlas) {
   const notes = [...m.notes, ...inspect(m)], { meta, features } = m;
@@ -48,7 +48,7 @@ export function checkMap(m: Atlas) {
         say('note', id, 'Height count differs from road vertices', 'Supply one height per vertex');
       if (p.speedKmh != null && (!Number.isFinite(p.speedKmh) || p.speedKmh <= 0))
         say('stop', id, 'Invalid speed', 'Use positive km/h');
-      if (meta.build?.some((b: any) => b.road === id))
+      if (meta.build?.some((b: Props) => b.road === id))
         notes.push(...envelope(m, f));
       if (p.lanesEachWay != null && (!Number.isInteger(p.lanesEachWay) || p.lanesEachWay < 1 || p.lanesEachWay > 12))
         say('stop', id, 'Invalid number of lanes', 'Use a positive whole number per direction');
@@ -78,7 +78,7 @@ export function checkMap(m: Atlas) {
       const steps = Math.max(1, Math.ceil(len / 50));
       for (let j = 0; j <= steps; j++)
         if (!Number.isFinite(z(mix(a, b, j / steps)))) {
-          say(meta.build?.some((v: any) => v.road === id) ? 'stop' : 'left-out', where, 'Missing ground at ' + Math.round(j * len / steps) + ' m', 'Extend the height grid');
+          say(meta.build?.some((v: Props) => v.road === id) ? 'stop' : 'left-out', where, 'Missing ground at ' + Math.round(j * len / steps) + ' m', 'Extend the height grid');
           break;
         }
       if (i && len) {

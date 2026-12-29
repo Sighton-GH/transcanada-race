@@ -134,10 +134,12 @@ function hgt(b: Buffer, name: string): Raster {
   return { west: lon, north: lat + 1, dx: 1 / (side - 1), dy: 1 / (side - 1), cols: side, rows: side, values: even(values, side) };
 }
 function asc(s: string, name: string): Raster {
-  const head: Record<string, number> = {};
+  const head: Record<string, number> = {}, line = /^\s*([a-z_]+)\s+(\S+)\s*\n/i;
   let rest = s;
-  for (let m; m = /^\s*([a-z_]+)\s+(\S+)\s*\n/i.exec(rest); rest = rest.slice(m[0].length))
+  for (let m = line.exec(rest); m; m = line.exec(rest)) {
     head[m[1].toLowerCase()] = Number(m[2]);
+    rest = rest.slice(m[0].length);
+  }
   const { ncols: cols, nrows: rows, cellsize: d } = head, half = head.xllcorner == null ? 0 : d / 2;
   const values = Float32Array.from(rest.trim().split(/\s+/), v => Number(v) === head.nodata_value ? NaN : Number(v));
   if (!(cols * rows === values.length && d < 1))
