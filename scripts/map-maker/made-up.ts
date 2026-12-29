@@ -1,5 +1,7 @@
 import type { Atlas, XY, Props } from './types.ts';
 export const cases = ['pass', 'cliff', 'valley', 'town', 'plain', 'motorways', 'rail', 'seam', 'short', 'long', 'missing', 'loop'];
+/** The river winds across the road twice and flows west. */
+const bendOfValley = (x: number) => 650 * Math.cos(x * Math.PI / 4000);
 export function madeUp(name = 'short'): Atlas {
   const length = name === 'long' ? 300000 : name === 'short' ? 3000 : 8000;
   const meta = {
@@ -17,17 +19,17 @@ export function madeUp(name = 'short'): Atlas {
     m.grids.push({
       west, north: 2000, cell: 250, rows: 17, cols, values: Float32Array.from({ length: cols * 17 }, (_, i) => {
         const x = west + i % cols * 250, y = 2000 - Math.floor(i / cols) * 250;
-        return name === 'pass' ? 120 + x * .09 : name === 'cliff' ? Math.max(0, 100 + y * .4) : name === 'valley' ? 20 + y * .008 + Math.abs(Math.cos(x * Math.PI / 4000)) * 70 : 30;
+        return name === 'pass' ? 120 + x * .09 : name === 'cliff' ? Math.max(0, 100 + y * .4) : name === 'valley' ? 20 + x * .002 + 70 * (1 - Math.exp(-(((y - bendOfValley(x)) / 420) ** 2))) : 30;
       })
     });
   }
   if (name === 'valley')
-    add('water', [[2000, 1500], [2000, -500], [6000, -600], [6000, 1200]], { kind: 'river', widthM: 22 });
+    add('water', Array.from({ length: 46 }, (_, i): XY => [length + 500 - i * 200, bendOfValley(length + 500 - i * 200)]), { kind: 'river', widthM: 22, name: 'Winding River' });
   if (name === 'cliff')
     add('coast', [[0, -250], [length, -250], [length, -2000], [0, -2000], [0, -250]], { kind: 'sea' }, 'Polygon');
   if (name === 'town') {
     add('buildings', [[3980, -15], [4010, -15], [4010, 15], [3980, 15], [3980, -15]], {}, 'Polygon');
-    add('places', [[4000, 0]], { population: 600, name: 'Elm' });
+    add('places', [[4000, 0]], { kind: 'village', population: 600, name: 'Elm' }, 'Point');
   }
   if (name === 'motorways')
     add('roads', [[4000, -1800], [4000, 1800]], { class: 'motorway' });

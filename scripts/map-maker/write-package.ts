@@ -9,6 +9,10 @@ import type { Plan } from './write-leg.ts';
 export const bytes = (v: unknown) => Buffer.from(JSON.stringify(v));
 export const sha = (v: Buffer) => createHash('sha256').update(v).digest('hex');
 export type Save = (path: string, data: Buffer) => void;
+export function tileCuts(stations: number, rows = 200) {
+  const n = Math.max(3, Math.round((stations - 1) / rows));
+  return Array.from({ length: n + 1 }, (_, i) => Math.round(i * (stations - 1) / n));
+}
 export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save, mode = 'now') {
   const json = (path: string, v: unknown) => save(path, bytes(v));
   for (const [k, stations] of parts.entries()) {
@@ -49,8 +53,10 @@ export function writePackage({ spec, parts, geo }: Plan, g: Ground, save: Save, 
       candidateContentSha256: sha(bytes(spec)), maximumGeometrySpacingMetres: 12
     };
     const tiles = [];
-    for (let first = 0; first < stations.length - 1; first += 200) {
-      const rows = stations.slice(first, first + 201), start = rows[0].s - offset, end = rows.at(-1)!.s - offset;
+    // Tiles of equal length near 2 km, none a remnant. The game's loader needs at least three.
+    const cuts = tileCuts(stations.length);
+    for (const [tile, first] of cuts.slice(0, -1).entries()) {
+      const rows = stations.slice(first, cuts[tile + 1] + 1), start = rows[0].s - offset, end = rows.at(-1)!.s - offset;
       const middle = (start + end) / 2;
       const j = points.findIndex((p, i) => i > first && p.chainage >= middle);
       const a = points[j - 1], b = points[j], ratio = (middle - a.chainage) / (b.chainage - a.chainage);

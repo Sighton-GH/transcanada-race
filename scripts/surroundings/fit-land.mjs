@@ -59,7 +59,7 @@ export async function writeFitted(log) {
   writeFileSync(INDEX, readFileSync(INDEX, 'utf8').replace(CELLS, (_, head) => `${head}${indexed(list)};\n`));
 }
 async function main([command]) {
-  if (command === 'keep') { const m = await game(), kept = {}; for (const [routeId, index] of Object.entries(m.LAND_CELLS)) { const section = SECTIONS.find(s => existsSync(join(ROOT, s.world, 'land', fileOf(...Object.entries(index).map(([k, v]) => [k, v[0]])[0])))); kept[routeId] = Object.fromEntries(Object.entries(index).map(([key, [sha]]) => [key, JSON.parse(readFileSync(join(ROOT, section.world, 'land', fileOf(key, sha)), 'utf8'))])); } keepMapped(kept); return; }
+  if (command === 'keep') { const m = await game(), kept = {}; for (const [routeId, index] of Object.entries(m.LAND_CELLS)) { if (!Object.keys(index).length) { kept[routeId] = {}; continue; } const section = SECTIONS.find(s => existsSync(join(ROOT, s.world, 'land', fileOf(...Object.entries(index).map(([k, v]) => [k, v[0]])[0])))); kept[routeId] = Object.fromEntries(Object.entries(index).map(([key, [sha]]) => [key, JSON.parse(readFileSync(join(ROOT, section.world, 'land', fileOf(key, sha)), 'utf8'))])); } keepMapped(kept); return; }
   if (command === 'build') return writeFitted(console.log);
   if (command === 'check') { const text = indexed(await fitAll()), now = CELLS.exec(readFileSync(INDEX, 'utf8'))?.[0] ?? ''; if (!now.includes(text)) { console.error('Out of date: the land cells. Run node scripts/surroundings/fit-land.mjs build'); process.exit(1); } console.log('The land fits the roads'); return; }
   console.error('Use: node scripts/surroundings/fit-land.mjs build | check | keep'); process.exit(2);

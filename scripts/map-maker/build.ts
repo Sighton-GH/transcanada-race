@@ -5,6 +5,7 @@ import { alternate, changed, manifest } from './repeat.ts';
 import { identity, sceneFaults } from './verification.ts';
 import { escapes } from './design/escape.ts';
 import { atomic, journal } from './cache.ts';
+import { localEdits, workCopy } from './copy.ts';
 import { drives } from './drive-cli.ts';
 import { selection } from './stages.ts';
 import { createHash } from 'node:crypto';
@@ -18,7 +19,7 @@ import { towns } from './towns/index.ts';
 import { active, routeStyle } from './styles.ts';
 import { junctions } from './cross/index.ts';
 import { inventory } from './design/support.ts';
-import { mkdirSync, existsSync, symlinkSync, readFileSync } from 'node:fs';
+import { mkdirSync, existsSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import type { Atlas } from './types.ts';
@@ -55,16 +56,12 @@ export async function build(m: Atlas, pick: Record<string, string>, args: string
 }
 async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
   const git = (...a: string[]) => execFileSync('git', a, { encoding: 'utf8' }).trim();
-  const rev = git('rev-parse', 'HEAD');
-  const key = sha(bytes([rev, m.meta, m.features, pick, m.styles, m.grids.map(gridHash), m.cover.map(gridHash)])).slice(0, 20);
+  const rev = git('rev-parse', 'HEAD'), edits = localEdits();
+  const input = [m.meta, m.features, pick, m.styles, m.grids.map(gridHash), m.cover.map(gridHash)];
+  const key = sha(bytes([rev, edits, input])).slice(0, 20);
   const root = 'node_modules/.cache/map-maker/' + key;
-  const work = resolve('..', 'roads-' + key);
-  if (!existsSync(work))
-    git('worktree', 'add', '--detach', work, rev);
-  if (git('-C', work, 'rev-parse', 'HEAD') !== rev || !readFileSync(join(work, '.git'), 'utf8').startsWith('gitdir:'))
-    throw Error('Unexpected build directory');
-  if (!existsSync(join(work, 'node_modules')))
-    symlinkSync(resolve('node_modules'), join(work, 'node_modules'), 'dir');
+  // One copy for each map and choice, brought up to date instead of made anew.
+  const work = workCopy('roads-' + String(m.meta.id).replace(/[^\w-]+/g, '-') + '-' + sha(bytes([m.meta.build, pick])).slice(0, 8), rev, Object.keys(edits));
   const selected = selection(args), timings: Record<string, {
     seconds: number;
     rssMB: number;
@@ -203,7 +200,7 @@ async function run(m: Atlas, pick: Record<string, string>, args: string[]) {
       if (!args.includes('--no-audit')) {
         const file = join(work, 'audit-map.json'), previous = existsSync(file) ? statSync(file).mtimeMs : 0;
         try {
-          stage('scene-audit', () => execFileSync('npm', ['run', 'audit:map'], { cwd: work, stdio: 'inherit' }));
+          stage('scene-audit', () => execFileSync('npm', ['run', 'audit:map'], { cwd: work, stdio: 'inherit', env: { ...process.env, TCR_ROUTE: route } }));
         }
         catch (error) {
           if (!existsSync(file) || statSync(file).mtimeMs === previous)
