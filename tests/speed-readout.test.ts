@@ -45,6 +45,17 @@ describe('G16 speed readout', () => {
       'Picture: 1920 x 1080, scale 0.67 with FSR, Auto step 0', 'WebGPU, 570 draws, 380 meshes in view', 'Cars near you: 2 rivals, 4 in traffic']);
     expect(speedLines(null, diagnostics([]))).toEqual(['Start driving to measure speed.']);
   });
+  it('covers no menu or dialog: it moves to a free corner, and hides when there is none', () => {
+    vi.useFakeTimers(); const window = new Window(); vi.stubGlobal('document', window.document);
+    const rect = (left: number, top: number, right: number, bottom: number) => ({ left, top, right, bottom, width: right - left, height: bottom - top }) as never;
+    const dialog = window.document.createElement('div'); dialog.className = 'dialog'; let wide = 700; dialog.getBoundingClientRect = () => rect(0, 0, wide, 900);
+    const close = showSpeedReadout(() => diagnostics(run(64, 33))), box = window.document.querySelector('#speed-readout') as unknown as HTMLElement;
+    box.getBoundingClientRect = () => { const x = box.style.left === 'auto' ? 1600 - 12 - 400 : 12, y = box.style.top === 'auto' ? 900 - 12 - 120 : 12; return rect(x, y, x + 400, y + 120); };
+    vi.advanceTimersByTime(500); expect([box.style.left, box.style.top, box.style.visibility]).toEqual(['12px', '12px', 'visible']);
+    window.document.body.append(dialog); vi.advanceTimersByTime(500); expect([box.style.left, box.style.right, box.style.visibility]).toEqual(['auto', '12px', 'visible']);
+    wide = 1500; vi.advanceTimersByTime(500); expect(box.style.visibility).toBe('hidden');
+    dialog.remove(); vi.advanceTimersByTime(500); expect([box.style.left, box.style.visibility]).toEqual(['12px', 'visible']); close();
+  });
   it('appears, follows the game and goes away', () => {
     vi.useFakeTimers();
     const window = new Window(); vi.stubGlobal('document', window.document);

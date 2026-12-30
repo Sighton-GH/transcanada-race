@@ -22,6 +22,15 @@ describe('G03/G10 Horseshoe Bay', () => {
     }
   }, 120_000);
 
+  it('stands the passenger building on the ground, not in the air over the falling bank', async () => {
+    const { race, tiles } = await drawnTiles([[0, 50]]), tile = tiles[0]!, route = race.sections[0]!.world.route, move = route.frame.transformTo(race.route.frame);
+    const ground = new SurfaceSampler(tile.surfaces.filter(s => s.kind === 'terrain'), 16), base = ferryBoxes(route).find(b => b.name === 'terminal-base')!, c = Math.cos(base.angle), s = Math.sin(base.angle);
+    for (const u of [-.5, -.25, 0, .25, .5]) for (const v of [-.5, 0, .5]) {
+      const p = move.point({ x: base.x + c * base.long * u - s * base.wide * v, y: base.y, z: base.z + s * base.long * u + c * base.wide * v });
+      expect(p.y - tile.anchor.y).toBeLessThan(ground.sampleHeight(p.x - tile.anchor.x, p.z - tile.anchor.z)! - .3);
+    }
+  }, 120_000);
+
   it('leaves the grid free and paints each bracket in its own lane', async () => {
     const race = await raceWorld(), route = race.sections[0]!.world.route;
     const slots = startGridSlots(route, 0), paint = ferryPaint(route, [0, 500], { x: 0, y: 0, z: 0 }, 0);

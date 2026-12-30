@@ -347,11 +347,12 @@ export function buildWorld(scene:Scene,route:WorldRoute,terrainGrid:TerrainGrid,
   const back=MeshBuilder.CreatePlane('road-sign-back',{width:3.5,height:1.75},scene);back.position.set(x+fx*.03,y+2.75,z+fz*.03);back.rotation.y=p.heading+Math.PI;back.material=signMetal;back.parent=root;}
  // Routes with surveyed signage (src/world/road-signs.ts) draw it per streamed tile instead.
  if(!carriesRoadSigns(sectionRouteIds(route.id)))sign(Math.min(130,route.length*.05),'TRANS-CANADA|EAST  →|West Vancouver');
- // Fictional gameplay energy points; these are not surveyed Canadian facilities.
+ // Fictional gameplay energy points, only where a route has no fuel stations of its own (game.ts, serviceChainages): beside
+ // those they serve nothing, and a mapped lamp post can stand on the same spot.
  const stationShell=new PBRMaterial('energy-station-shell',scene);stationShell.albedoColor=new Color3(.79,.82,.76);stationShell.metallic=.3;stationShell.roughness=.32;materials.push(stationShell);
  const stationTrim=new PBRMaterial('energy-station-trim',scene);stationTrim.albedoColor=new Color3(.04,.12,.13);stationTrim.metallic=.5;stationTrim.roughness=.25;materials.push(stationTrim);
  const stationLight=new StandardMaterial('energy-station-light',scene);stationLight.diffuseColor=new Color3(.28,.8,.68);stationLight.emissiveColor=new Color3(.21,.65,.51);materials.push(stationLight);
- for(const chainage of [0,2000,4000,6000].filter(s=>s<route.length)){
+ for(const chainage of stationsForRoute(route.id).length?[]:[0,2000,4000,6000].filter(s=>s<route.length)){
   const p=route.sample(chainage),x=p.x+Math.cos(p.heading)*(p.width/2+ROADSIDE_M+1.2),z=p.z-Math.sin(p.heading)*(p.width/2+ROADSIDE_M+1.2);
   const corners=[[-1.2,-1.55],[1.2,-1.55],[-1.2,1.55],[1.2,1.55]] as const;
   const heights=corners.map(([cx,cz])=>groundSampler().sampleHeight(x+Math.cos(p.heading)*cx+Math.sin(p.heading)*cz,z-Math.sin(p.heading)*cx+Math.cos(p.heading)*cz));

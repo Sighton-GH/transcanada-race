@@ -54,6 +54,17 @@ export function speedLines(summary:SpeedSummary|null,diagnostics:SpeedDiagnostic
   ...(r?[`Picture: ${r.width} x ${r.height}, scale ${r.scale}${r.upscaling?' with FSR':''}${r.autoTier===null?'':`, Auto step ${r.autoTier}`}`,`${r.api}, ${r.drawCalls} draws, ${r.activeMeshes} meshes in view`]:[]),
   `Cars near you: ${diagnostics.physicalRivals?.length??0} rivals, ${diagnostics.traffic??0} in traffic`];
 }
+/** Corners of the window for the readout, best first. */
+const CORNERS=[{left:'12px',top:'12px'},{right:'12px',top:'12px'},{right:'12px',bottom:'12px'},{left:'12px',bottom:'12px'}] as const;
+/** Puts the readout into the first corner where it covers no menu or dialog, and hides it while there is none. */
+function keepClear(box:HTMLElement):void{
+ const covered=[...document.querySelectorAll('.dialog,.main-menu>*')].map(e=>e.getBoundingClientRect()).filter(r=>r.width>0&&r.height>0);
+ for(const corner of CORNERS){
+  Object.assign(box.style,{left:'auto',right:'auto',top:'auto',bottom:'auto',visibility:'visible'},corner);
+  const b=box.getBoundingClientRect();if(!covered.some(r=>r.left<b.right&&r.right>b.left&&r.top<b.bottom&&r.bottom>b.top))return;
+ }
+ box.style.visibility='hidden';
+}
 /** Shows the readout in the corner until the page closes. Returns a function that takes it away. */
 export function showSpeedReadout(read:()=>SpeedDiagnostics|undefined,target:()=>PaceTarget=()=>({fps:60,limited:false})):()=>void{
  const box=document.createElement('aside'),text=document.createElement('pre'),copy=document.createElement('button');
@@ -62,7 +73,7 @@ export function showSpeedReadout(read:()=>SpeedDiagnostics|undefined,target:()=>
  text.style.cssText='margin:0 0 6px;white-space:pre-wrap;font:inherit';copy.type='button';copy.textContent='Copy';
  box.append(text,copy);document.body.append(box);
  let kept:FrameSample[]=[];
- const refresh=()=>{const diagnostics=read();if(!diagnostics)return;kept=keepFrames(kept,diagnostics.frameTrace);text.textContent=[...speedLines(summariseSpeed(kept,target()),diagnostics),'144 Hz CPU budget (ms): simulation 2, update 1, draw 2.5, audio + HUD 0.5, logging 0.2 = 6.2','Parallel GPU budget: 6.2 ms'].join('\n');};
+ const refresh=()=>{const diagnostics=read();if(!diagnostics)return;kept=keepFrames(kept,diagnostics.frameTrace);text.textContent=[...speedLines(summariseSpeed(kept,target()),diagnostics),'144 Hz CPU budget (ms): simulation 2, update 1, draw 2.5, audio + HUD 0.5, logging 0.2 = 6.2','Parallel GPU budget: 6.2 ms'].join('\n');keepClear(box);};
  copy.addEventListener('click',()=>void navigator.clipboard?.writeText(text.textContent??'').then(()=>{copy.textContent='Copied';},()=>{copy.textContent='Select the text to copy it';}));
  refresh();const timer=setInterval(refresh,500);
  return()=>{clearInterval(timer);box.remove();};

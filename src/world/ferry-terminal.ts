@@ -26,6 +26,8 @@ const BOOTHS_M = 318, LANES_FROM_M = 292, STOP_M = -18;
 const APRON_M = 104, SLOPE_FROM_M = 58, APRON_FALL_M = 4.4;
 /** The covered ramp that traffic for the ferry drives into. */
 export const LOADING_HALL = { frontM: 17, backM: -16, highM: 6.4 } as const;
+/** Depth of the passenger building's lower floor: the ground under its far corner is almost 5 m lower than the road. */
+const TERMINAL_BASE_M = 7;
 /** The sea below the ellipsoid's height here, as the far water has it (land-seasons.ts). */
 const SEA_HEIGHT_M = -SEA_ABOVE_ELLIPSOID_M;
 /** Bow of the ferry, its length and the middle of its berth to the left of the road's line. */
@@ -149,7 +151,9 @@ export function ferryBoxes(route: WorldRoute): readonly FerryBox[] {
         box('waiting-tail', s + long / 2, d + e * .67, .65, .07, .36, .14, [142, 26, 20]);
       } } } }
   // ---- Passenger building, to the right behind the road's beginning -------------------------------------
-  { box('terminal', -44, 25, 0, 34, 20, 4.4, WHITE, { roof: GREY, kind: FACE.flats, solid: true }); box('terminal-glass', -44, 14.7, .4, 30, .5, 3.4, GLASS, { kind: FACE.glass }); box('terminal-upper', -48, 26, 4.4, 22, 14, 3.6, WHITE, { roof: GREY, kind: FACE.flats }); box('terminal-eaves', -44, 25, 4.3, 36, 23, .35, BLUE, { roof: GREY });
+  // It stands level with the road, where the bank falls away under it: a lower floor of concrete goes down into the ground.
+  { box('terminal-base', -44, 25, -TERMINAL_BASE_M, 33.4, 19.4, TERMINAL_BASE_M, CONCRETE, { kind: FACE.works, solid: true });
+    box('terminal', -44, 25, 0, 34, 20, 4.4, WHITE, { roof: GREY, kind: FACE.flats, solid: true }); box('terminal-glass', -44, 14.7, .4, 30, .5, 3.4, GLASS, { kind: FACE.glass }); box('terminal-upper', -48, 26, 4.4, 22, 14, 3.6, WHITE, { roof: GREY, kind: FACE.flats }); box('terminal-eaves', -44, 25, 4.3, 36, 23, .35, BLUE, { roof: GREY });
     letters('FERRY TERMINAL', -26.6, 25, 4.9, .95, (along, d, y, s) => box('terminal-letter', along, d, y, .1, s, s, BLUE)); }
   // ---- The ferry -------------------------------------------------------------------------------------
   { const mid = SHIP.bowM - SHIP.lengthM / 2, L = SHIP.lengthM, B = SHIP.halfBeamM * 2, d = SHIP.lateralM, base = sea, ship = (name: string, along: number, y: number, long: number, wide: number, high: number, wall: Rgb, kind: number = FACE.plain, roof = GREY, at: number = d) => box(name, along, at, y, long, wide, high, wall, { base, kind, roof });
