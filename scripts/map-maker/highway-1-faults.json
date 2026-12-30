@@ -2,9 +2,9 @@
  "km": 944,
  "kinds": {
   "coplanar area": {
-   "n": 861,
-   "dense": 123,
-   "most": 1.7703452895745482
+   "n": 438,
+   "dense": 89,
+   "most": 1.5151263974938485
   },
   "doubled": {
    "n": 358,
@@ -57,7 +57,7 @@
    "most": 0.3724961280822754
   },
   "narrow pavement": {
-   "n": 527,
+   "n": 518,
    "dense": 16,
    "most": 0.04537997032072863
   },
@@ -67,24 +67,24 @@
    "most": 1
   },
   "openEdgeM": {
-   "n": 247,
+   "n": 253,
    "dense": 8,
    "most": 142.8517974846198
   },
   "overPavement": {
-   "n": 26,
-   "dense": 2,
-   "most": 66
+   "n": 30,
+   "dense": 4,
+   "most": 56
   },
   "overlapping pavement": {
-   "n": 255,
-   "dense": 12,
-   "most": 189
+   "n": 160,
+   "dense": 8,
+   "most": 46
   },
   "pavement boundary mismatch": {
-   "n": 288,
+   "n": 215,
    "dense": 9,
-   "most": 0.1167769303680758
+   "most": 0.12631698479456388
   },
   "uncovered": {
    "n": 1,
