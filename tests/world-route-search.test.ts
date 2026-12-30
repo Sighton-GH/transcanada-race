@@ -107,6 +107,19 @@ describe('G02/G20/G22 exact route projection search', () => {
     }
   });
 
+  it('leaps over far road in a wide search near a known place, and gives what a scan of all of it gives', () => {
+    const route = loadRealRoute();
+    for (let k = 0; k < 160; k++) {
+      // On the road, beside it and kilometres off, with the nearest road inside the window, at its edge and outside it.
+      const chainage = route.length * ((k * .61803) % 1), away = [0, 14, -60, 400, -1500, 5000][k % 6]!, hint = chainage + [0, 900, -2400, 3100][k % 4]!;
+      const position = offsetAt(route, chainage, away, k % 7);
+      for (const radius of [1500, 3000]) if (hint - radius < route.length && hint + radius > 0) expectMatchesOracle(route, position.x, position.z, hint, radius);
+    }
+    // Moved to another place on the globe, the boxes round the road move with it.
+    const at = route.sample(route.length / 2); route.rebase({ lat: at.lat, lon: at.lon, height: at.height });
+    for (const lateral of [3, -700]) { const p = offsetAt(route, route.length / 2, lateral); expectMatchesOracle(route, p.x, p.z, route.length / 2, 3000); }
+  });
+
   it('rejects nonfinite hints and nonfinite or negative radius when a hint is supplied', () => {
     const route = loadRealRoute();
     const sample = route.sample(route.length / 2);

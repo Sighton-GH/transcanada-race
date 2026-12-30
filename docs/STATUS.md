@@ -1,5 +1,12 @@
 # Development status
 
+## Finding the road near a known place (30 December 2026)
+
+Where two map sections meet, every bit of ground asks for the nearest road over 3 to 6 km of it, several times.
+`WorldRoute.project` now leaps over blocks of 16 segments that lie further off than the road can be, for searches of 96
+segments or more; its answers are the same to the last digit (`tests/world-route-search.test.ts`). On 303e63e6 GitHub's
+check stopped two tests a second past their time limit for this: here they went from 125 s to 92 s and from 73 s to 43 s.
+
 ## Lighter mirrors (G08, G16)
 
 - **Mirrors draw no grass blade by blade.** The blades near the car were all drawn again behind it. A mirror draws the cards of tufts in their place now, which step

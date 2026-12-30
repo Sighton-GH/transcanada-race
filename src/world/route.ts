@@ -80,6 +80,8 @@ export interface RouteProjection { chainage: number; lateral: number; distance: 
 const mixed = (n: Float64Array, a: number, b: number, t: number) => n[a]! + (n[b]! - n[a]!) * t;
 /** Road segments per block that an unhinted projection rules in or out together. */
 const PROJECT_BLOCK = 64;
+/** The same for a search near a known place that is `WIDE_SEARCH` segments or longer: kilometres of road, asked for every bit of ground where two map sections meet. */
+const WIDE_BLOCK = 16, WIDE_SEARCH = 96;
 export const MAX_WORLD_PACKAGE_BYTES = 25 * 1024 * 1024;
 /** Largest sideways step allowed where two sections of a joined race route meet. */
 export const MAX_SECTION_JOIN_STEP_M = 8;
@@ -301,12 +303,12 @@ export class WorldRoute {
   private coordinates(): () => RouteCoordinate[] { const { stations } = this; return madeOnDemand(() => Array.from({ length: stations.count }, (_, i) => stations.coordinate(i))); }
   /** Puts the stations into the route's frame. */
   private locate(): () => RoutePoint[] {
-    const { stations, frame } = this; stations.locate(p => frame.toLocal(p)); this.blockBounds = null; this.given = null;
+    const { stations, frame } = this; stations.locate(p => frame.toLocal(p)); this.blockBounds = this.wideBounds = null; this.given = null;
     return madeOnDemand(() => Array.from({ length: stations.count }, (_, i) => stations.point(i)));
   }
   /** Every station as an object, made when asked for: loops over the road ask `stationCount`, `stationAt` and their kin instead. */
   get points(): RoutePoint[] { return this.given as RoutePoint[] ?? this.pointList(); }
-  set points(points: RoutePoint[]) { this.given = points; this.blockBounds = null; }
+  set points(points: RoutePoint[]) { this.given = points; this.blockBounds = this.wideBounds = null; }
   get stationCount(): number { return this.given ? this.given.length : this.stations.count; }
   /** Chainage of the i-th station, what its line comes from and what it stands on. */
   stationAt(i: number): number { return this.given ? this.given[i]!.chainage : this.stations.numbers[i * STATION + STATION_CHAINAGE]!; }
@@ -386,22 +388,34 @@ export class WorldRoute {
     return Math.atan2(n[b + STATION_X]! - n[a + STATION_X]!, n[b + STATION_Z]! - n[a + STATION_Z]!);
   }
   private blockBounds: Float64Array | null = null;
+  private wideBounds: Float64Array | null = null;
+  /** The box round every block of `size` segments: least and most x, least and most z. */
+  private boxes(size: number): Float64Array {
+    const stations = this.stationCount, count = Math.ceil((stations - 1) / size), bounds = new Float64Array(count * 4);
+    for (let b = 0; b < count; b++) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (let i = b * size, last = Math.min(stations - 1, i + size); i <= last; i++) {
+        const px = this.stationX(i), pz = this.stationZ(i); minX = Math.min(minX, px); maxX = Math.max(maxX, px); minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz);
+      }
+      bounds.set([minX, maxX, minZ, maxZ], b * 4);
+    }
+    return bounds;
+  }
+  /** The square of how near the segments from `first` up to `end` can come to x, z at most: as far as the furthest corner of the best box that lies wholly among them. */
+  private wideLimit(bounds: Float64Array, x: number, z: number, first: number, end: number): number {
+    let limit = Infinity;
+    for (let b = Math.ceil((first - 1) / WIDE_BLOCK), last = Math.floor((end - 1) / WIDE_BLOCK); b < last; b++) {
+      const dx = Math.max(Math.abs(bounds[b * 4]! - x), Math.abs(x - bounds[b * 4 + 1]!)), dz = Math.max(Math.abs(bounds[b * 4 + 2]! - z), Math.abs(z - bounds[b * 4 + 3]!)), far = dx * dx + dz * dz;
+      if (far < limit) limit = far;
+    }
+    // A millimetre over, so rounding never drops a tie.
+    return (Math.sqrt(limit) + .001) ** 2;
+  }
   /** In order, the blocks of PROJECT_BLOCK segments that can hold the road's nearest point to x, z. */
   private nearBlocks(x: number, z: number): number[] | null {
     const stations = this.stationCount, count = Math.ceil((stations - 1) / PROJECT_BLOCK);
     if (count < 3) return null;
-    if (!this.blockBounds) {
-      const bounds = new Float64Array(count * 4);
-      for (let b = 0; b < count; b++) {
-        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
-        for (let i = b * PROJECT_BLOCK, last = Math.min(stations - 1, i + PROJECT_BLOCK); i <= last; i++) {
-          const px = this.stationX(i), pz = this.stationZ(i); minX = Math.min(minX, px); maxX = Math.max(maxX, px); minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz);
-        }
-        bounds.set([minX, maxX, minZ, maxZ], b * 4);
-      }
-      this.blockBounds = bounds;
-    }
-    const bounds = this.blockBounds;
+    const bounds = this.blockBounds ??= this.boxes(PROJECT_BLOCK);
     // Squares of distances, worked out in place: this runs for every tree, post and footprint.
     let limit = Infinity;
     for (let b = 0; b < count; b++) {
@@ -434,8 +448,19 @@ export class WorldRoute {
     let nearest = Infinity, segment = 0, along = 0, block = 0;
     if (!given && !blocks) {
       // The search near a known place, asked for every vehicle and every step.
+      const boxes = endSegment - firstSegment >= WIDE_SEARCH ? this.wideBounds ??= this.boxes(WIDE_BLOCK) : null, limit = boxes ? this.wideLimit(boxes, x, z, firstSegment, endSegment) : 0;
       let ax = n[(firstSegment - 1) * STATION + STATION_X]!, az = n[(firstSegment - 1) * STATION + STATION_Z]!;
       for (let i = firstSegment, k = firstSegment * STATION; i < endSegment; i++, k += STATION) {
+        if (boxes && (i === firstSegment || (i - 1) % WIDE_BLOCK === 0)) {
+          // Leap over the blocks that lie further away than the road can be.
+          const from = i;
+          for (; i < endSegment; i = (Math.floor((i - 1) / WIDE_BLOCK) + 1) * WIDE_BLOCK + 1) {
+            const b = Math.floor((i - 1) / WIDE_BLOCK) * 4, bx = Math.max(0, boxes[b]! - x, x - boxes[b + 1]!), bz = Math.max(0, boxes[b + 2]! - z, z - boxes[b + 3]!);
+            if (bx * bx + bz * bz <= limit) break;
+          }
+          if (i >= endSegment) break;
+          if (i !== from) { k = i * STATION; ax = n[k - STATION + STATION_X]!; az = n[k - STATION + STATION_Z]!; }
+        }
         const bx = n[k + STATION_X]!, bz = n[k + STATION_Z]!, dx = bx - ax, dz = bz - az, share = ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz), t = share > 0 ? share < 1 ? share : 1 : 0;
         const ox = x - (ax + dx * t), oz = z - (az + dz * t), squared = ox * ox + oz * oz;
         if (squared < nearest) { nearest = squared; segment = i; along = t; }
