@@ -204,6 +204,7 @@ export class TransCanadaGame {
   this.ui=new GameUI((action,value)=>{this.input.present();void this.action(action,value).catch(e=>this.fail(e));});this.ui.unattended=()=>this.watchedFromAway();
   this.logbook=new Recorder(this.abort.signal,message=>this.ui.toast(message));
   this.ui.savedGame=()=>this.saved;
+  this.ui.drawnSize=()=>this.renderer?.drawnSize;
   this.ui.viewDistanceM=()=>this.renderer?.viewDistanceM;
   this.audio=new GameAudio(this.settings);this.savedApi=this.settings.api;
   this.clock=new FixedClock(dt=>{
@@ -1328,7 +1329,7 @@ export class TransCanadaGame {
    return;
   }
   if(this.mode==='paused'&&['pause-scenery','pause-season','pause-time','pause-police'].includes(target.id)){const value=target.value;await this.changeLook(drive=>{if(target.id==='pause-police'){setPolice(drive,value!=='off');if(value==='relaxed'||value==='balanced'||value==='relentless')drive.pursuit.difficulty=value;}else if(target.id==='pause-scenery')setScenery(drive,value==='christmas'?'christmas':'season');else if(target.id==='pause-season'){if(value==='spring'||value==='summer'||value==='autumn'||value==='winter')setSeason(drive,value);}else if(value==='cycle'||value==='day'||value==='night')setTimeOfDay(drive,value);});return;}
-  if(target.dataset.setting){const key=target.dataset.setting as keyof Settings;const value=target instanceof HTMLInputElement&&target.type==='checkbox'?target.checked:typeof this.settings[key]==='number'?Number(target.value):target.value;this.settings=validateSettings({...this.settings,[key]:value});target.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(typeof value==='number'?sliderText(key,value):String(value)));this.applySettings();if(key==='quality')this.ui.syncRenderScale(this.settings);}
+  if(target.dataset.setting){const key=target.dataset.setting as keyof Settings;const value=target instanceof HTMLInputElement&&target.type==='checkbox'?target.checked:typeof this.settings[key]==='number'?Number(target.value):target.value;this.settings=validateSettings({...this.settings,[key]:value});target.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(typeof value==='number'?sliderText(key,value):String(value)));this.applySettings();if(key==='quality'||key==='resolutionLines')this.ui.syncRenderScale(this.settings);}
   if(target.dataset.tune){const key=target.dataset.tune as keyof VehicleTuning;(this.vehicle.tuning as unknown as Record<string,unknown>)[key]=key==='tyreCompound'?target.value:Number(target.value);target.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(target.value));}
   if((target.dataset.cosmetic==='paint'||target.dataset.cosmetic==='wheelColor')&&/^#[a-fA-F0-9]{6}$/.test(target.value))this.vehicle.cosmetics[target.dataset.cosmetic]=target.value;
   if(target.dataset.cosmetic==='metallic'&&Number.isFinite(Number(target.value))){this.vehicle.cosmetics.metallic=Math.max(0,Math.min(1,Number(target.value)));target.parentElement?.querySelector('output')?.replaceChildren(document.createTextNode(String(this.vehicle.cosmetics.metallic)));}

@@ -31,6 +31,18 @@ Branch `land-last`, on `join-ten`. The last whole map check was stopped before i
 - **The land cells hold 1,921 more places** from the same map files: parks, which get a bench where there is room, gravel pits, pitches and schools. Nothing else in them
   changed. The files hold one playground and one bench: the rest was never fetched.
 
+## A resolution of the player's own (G15, G16)
+
+- **Settings, Graphics, Resolution** sets the size the 3D picture is drawn at, on every quality level: the screen's own size and the usual ones below it, in the screen's
+  own shape (on a 2560 x 1440 screen: 1920 x 1080, 1600 x 900, 1280 x 720, 960 x 540). Automatic, the first choice, draws what each level drew before. It is kept as
+  the number of lines on the whole screen, so a window smaller than the screen is drawn with the same share of its pixels (`resolution.ts`).
+- **A smaller picture is upscaled with FSR 1** as Auto's is (`post.ts`), and the canvas keeps the screen's pixels. Minimum has no smoothed picture to work on, so there the
+  browser enlarges it. Menus and the driving display are the page's own and stay as they were.
+- **Auto keeps to a size set by hand** and gives up features only, also on its last step. What was too heavy at the old size is tried again at the new one.
+- The scaling of the system and the browser's zoom are taken out of the count (`screenPixels`). On Extreme, 1920 x 1080 is 36% of the pixels Automatic draws there (3200 x 1800).
+- The trial `?try=sharp:a` draws at most 82% as before, also where the screen's own size is chosen, and takes smaller sizes as they are.
+- Tests: `tests/resolution.test.ts`. Pictures were drawn in software at each size. **Not measured:** the frame rate on a graphics card.
+
 ## Lit windows of far buildings at night
 
 - **Towers far off glowed as pale slabs.** The buildings beyond the first row (`land-things.ts`) lit their rooms by a rule of their own that did not know

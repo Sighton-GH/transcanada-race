@@ -1,4 +1,5 @@
 import {RENDER_DISTANCE_M} from '../render/quality';
+import {RESOLUTION_LINES} from '../render/resolution';
 export type QualityName = 'Minimum' | 'Low' | 'Medium' | 'High' | 'Ultra' | 'Extreme' | 'Auto' | 'Custom';
 export type Action = 'throttle' | 'brake' | 'left' | 'right' | 'nitro' | 'performance' | 'cruise' | 'targetUp' | 'targetDown' | 'service' | 'gearUp' | 'gearDown' | 'camera' | 'pause' | 'photo' | 'limiter' | 'reset' | 'handbrake' | 'repair' | 'brakeOnly' | 'autopilot';
 export const DEFAULT_BINDINGS: Record<Action, string> = { throttle:'KeyW', brake:'KeyS', left:'KeyA', right:'KeyD', nitro:'ShiftLeft', performance:'KeyT', cruise:'KeyC', targetUp:'Equal', targetDown:'Minus', service:'KeyF', gearUp:'KeyE', gearDown:'KeyQ', camera:'KeyV', pause:'Escape', photo:'KeyP', limiter:'KeyL', reset:'KeyR', handbrake:'Space', repair:'KeyG', brakeOnly:'KeyB', autopilot:'KeyO' };
@@ -23,6 +24,8 @@ export interface Settings {
   version: 1; quality: QualityName; api: 'auto'|'webgl2'|'webgpu'; renderScale: number;
   /** How far the land and road are drawn, in metres; 0 is automatic (quality.ts). Picture only. */
   renderDistanceM: number;
+  /** Lines the 3D picture is drawn with on the whole screen (resolution.ts); 0 leaves its size to the graphics quality. */
+  resolutionLines: number;
   fov: number; cameraShake: boolean;
   /** Slow motion while the car is wrecked for good. */ wreckSlowMotion: boolean;
   reducedMotion: boolean; textScale: number; targetFps: number; master: number; engine: number; environment: number;
@@ -38,7 +41,7 @@ export interface Settings {
 }
 export function defaultSettings(): Settings {
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  return {version:1,quality:'Auto',api:'auto',renderScale:1,renderDistanceM:0,fov:65,cameraShake:!reduced,wreckSlowMotion:true,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,autopilotKmh:0,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
+  return {version:1,quality:'Auto',api:'auto',renderScale:1,renderDistanceM:0,resolutionLines:0,fov:65,cameraShake:!reduced,wreckSlowMotion:true,reducedMotion:reduced,textScale:1,targetFps:60,master:0.65,engine:0.65,environment:0.5,music:0.22,siren:0.25,vehicles:0.55,ui:0.35,muted:false,reducedAudio:false,audioCaptions:true,musicEnabled:true,deadzone:0.12,invertSteering:false,abs:true,traction:true,stability:true,automatic:true,steeringHelp:true,cornerAssist:true,autopilotKmh:0,touchSteering:'pad',touchSensitivity:1,bindings:{...DEFAULT_BINDINGS}};
 }
 export function validateSettings(input: unknown): Settings {
   const out=defaultSettings();
@@ -53,6 +56,7 @@ export function validateSettings(input: unknown): Settings {
   for(const key of ['cameraShake','wreckSlowMotion','reducedMotion','muted','reducedAudio','audioCaptions','musicEnabled','invertSteering','abs','traction','stability','automatic','steeringHelp','cornerAssist'] as const) if(typeof v[key]==='boolean') out[key]=v[key];
   // 0 is automatic; anything set by hand stays within what can be drawn.
   if(typeof v.renderDistanceM==='number'&&v.renderDistanceM>0&&Number.isFinite(v.renderDistanceM))out.renderDistanceM=Math.min(RENDER_DISTANCE_M.max,Math.max(RENDER_DISTANCE_M.min,Math.round(v.renderDistanceM)));
+  if(typeof v.resolutionLines==='number'&&v.resolutionLines>0&&Number.isFinite(v.resolutionLines))out.resolutionLines=Math.min(RESOLUTION_LINES.max,Math.max(RESOLUTION_LINES.min,Math.round(v.resolutionLines)));
   if(typeof v.autopilotKmh==='number')out.autopilotKmh=autopilotSpeed(v.autopilotKmh);
   if(v.bindings && typeof v.bindings==='object'){
     const saved=v.bindings as Record<string,unknown>,actions=Object.keys(DEFAULT_BINDINGS) as Action[],used=new Set<string>(),merged:Partial<Record<Action,string>>={};

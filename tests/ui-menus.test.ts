@@ -20,7 +20,7 @@ beforeEach(() => {
   document.body.innerHTML = '<div id="app"></div>'; localStorage.clear(); actions = [];
   ui = new GameUI((action, value) => { actions.push(value === undefined ? action : `${action}:${value}`); });
 });
-afterEach(() => { ui.dispose(); vi.restoreAllMocks(); vi.useRealTimers(); });
+afterEach(() => { ui.dispose(); vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe('finding things', () => {
   it('keeps every setting, each in one section with a plain name', () => {
@@ -53,6 +53,15 @@ describe('finding things', () => {
     field.value = '8000'; field.dispatchEvent(new Event('change', { bubbles: true })); vi.runAllTimers(); expect($('#view-distance-now').textContent).not.toContain('Automatic');
     // A distance set elsewhere still shows as it is.
     ui.settings({ ...settings, renderDistanceM: 4200 } as Settings); expect($('[data-setting="renderDistanceM"] [selected]').textContent).toBe('4.2 km'); // The mark in the page; happy-dom reads a later one wrongly as the select's value.
+  });
+  it('offers 1080p on a 2K screen under the quality, says the size drawn now, and takes the render scale away while a size is set', () => {
+    vi.useFakeTimers(); vi.stubGlobal('screen', { width: 2560, height: 1440 }); let now = { width: 3200, height: 1800 }; ui.drawnSize = () => now;
+    const settings = { ...defaultSettings(), quality: 'Custom' as const }; ui.settings(settings); const field = $<HTMLSelectElement>('[data-panel="graphics"] [data-setting="resolutionLines"]');
+    expect([...field.options].map(o => [o.value, o.textContent])).toEqual([['0', 'Automatic'], ['1440', '2560 × 1440 (your screen)'], ['1080', '1920 × 1080 (1080p)'], ['900', '1600 × 900 (900p)'], ['720', '1280 × 720 (720p)'], ['540', '960 × 540 (540p)']]);
+    expect(field.querySelector('[selected]')!.textContent).toBe('Automatic'); expect($('#resolution-now').textContent).toBe('Set by the graphics quality: 3200 × 1800 now'); expect($<HTMLInputElement>('[data-setting="renderScale"]').disabled).toBe(false);
+    now = { width: 1920, height: 1080 }; field.value = '1080'; field.dispatchEvent(new Event('change', { bubbles: true })); vi.runAllTimers(); expect($('#resolution-now').textContent).toBe('Drawn at 1920 × 1080, menus stay sharp');
+    ui.settings({ ...settings, resolutionLines: 1080 }); expect($('[data-setting="resolutionLines"] [selected]').textContent).toBe('1920 × 1080 (1080p)'); expect($<HTMLInputElement>('[data-setting="renderScale"]').disabled).toBe(true);
+    ui.settings({ ...settings, quality: 'Auto', resolutionLines: 1080 }); expect($('#resolution-now').textContent).toContain('Auto changes only the detail');
   });
   it('puts the keyboard behind the same tabs', () => {
     ui.settings(defaultSettings()); $('[data-tab="keys"]').click(); expect(actions).toEqual(['controls']);

@@ -117,6 +117,8 @@ export class PostEffects {
  get enabled(){return !!this.pipeline;}
  /** Whether the picture is being upscaled. */
  get upscaling(){return !!this.upscaler||!!this.temporal&&this.scale<1;}
+ /** The share of the canvas the picture is drawn at before it is upscaled. */
+ get scaling(){return this.scale;}
  get reconstructs(){return !!this.temporal}
  dispose(){this.temporal?.dispose();this.temporal=null;this.upscaler?.dispose();this.upscaler=null;this.pipeline?.dispose();this.pipeline=null;this.shade?.dispose();this.shade=null;}
 }

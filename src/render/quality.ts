@@ -172,6 +172,13 @@ export class AdaptiveQuality {
   }
   /** Seconds at the present step and resolution. */
   settledS(nowS:number):number{return nowS-this.lastChange;}
+  /** The player has set the resolution: only the features are Auto's to change. */
+  private held=false;
+  /** The player set the resolution by hand (`held`) or gave it back to Auto. What was too heavy at the old size need not be at the new one. */
+  resolutionChosen(held:boolean):void{
+    this.held=held;if(held)this.scale=1;
+    this.tooHeavy=-1;this.tierRetryAfter=45;this.retryAfter=20;this.before=this.tierBefore=null;this.raised=this.tierRaised=false;this.samples=[];this.work=[];this.busy=[];this.tryAgain();
+  }
   /** Lowest resolution scale (adaptiveFloor). */
   floor=ADAPTIVE_MIN_SCALE;
   /** The frames before the last step down, while it is being judged. */
@@ -180,7 +187,7 @@ export class AdaptiveQuality {
   /** How long a try that did not help is not repeated, seconds, and the frame time it was given up at. */
   private holdS=60;private tierHoldS=90;private gaveUpAt=Infinity;private tierRetryAfter=45;private tierRaised=false;private lastTierChange=-Infinity;
   /** Lowest resolution at the present step. */
-  private lowest():number{const floor=Math.min(1,Math.max(.25,this.floor));return this.tier===AUTO_TIERS.length-1?Math.min(floor,LAST_STEP_SCALE):floor;}
+  private lowest():number{if(this.held)return 1;const floor=Math.min(1,Math.max(.25,this.floor));return this.tier===AUTO_TIERS.length-1?Math.min(floor,LAST_STEP_SCALE):floor;}
   sample(frameMs:number,nowS:number,targetFps=60,workMs:number|null=null,processor:ProcessorLoad|null=null):number{
     // A slow rendered frame remains evidence that cosmetic work needs reducing.
     // Clock suspension is handled independently; do not discard the worst devices.
