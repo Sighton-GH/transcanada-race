@@ -34,7 +34,20 @@ export function dressPolice(kit:CarKit,def:VehicleDefinition,model:RoadCar,built
   // The number on the roof, for the helicopter.
   kit.word('police-roof-number',ink,'top',number,[0,roof.z-.95],.42,.006,.17);
  }
- // Light bar: a dark base on two feet, clear ends, blue and red lamps with bright cells inside.
+ const lamps=lightBar(kit,def,model,m);
+ for(const [x,at,high] of [[W*.18,-L*.20,.34],[-W*.12,-L*.24,.22]] as const)if(!simple)kit.tube('police-aerial',[kit.local(x,H*.93,at),kit.local(x,H+high*.72,at-.05)],.005,m.plastic,kit.root,3);
+ // Spotlight at the driver's pillar.
+ if(!simple){const s=-1,at=kit.local(s*(W*.5-.05),belt+.20,front-.10);kit.cylinder('police-spotlight',.12,.11,[at.x,at.y+kit.cog,at.z],m.gloss,{turn:[Math.PI/2,0,0],sides:10});kit.cylinder('police-spotlight-glass',.105,.012,[at.x,at.y+kit.cog,at.z+.058],m.trim,{turn:[Math.PI/2,0,0],sides:10});}
+ // Push bar: two uprights with rubber faces and two tubes.
+ const nose=L*.5+.035,fast=def.id==='police-interceptor';
+ for(const s of [-1,1]){kit.box('push-bar-post',[.055,fast?.30:.42,.06],[s*.24,fast?.44:.48,nose],m.plastic,{round:.012});kit.box('push-bar-arm',[.04,.05,.16],[s*.24,.36,nose-.09],m.plastic);}
+ for(const h of fast?[.38,.54]:[.36,.50,.64])kit.tube('push-bar-tube',[kit.local(-.40,h,nose-.03),kit.local(-.24,h,nose),kit.local(.24,h,nose),kit.local(.40,h,nose-.03)],.017,m.plastic,kit.root,simple?4:6);
+ if(fast)kit.box('pursuit-boot-lip',[W*.74,.03,.14],[0,model.design.deck.find(([at])=>at===-.46)![1]+.028,-L*.468],m.gloss,{round:.012,turn:[.16,0,0]});
+ return lamps;
+}
+/** Light bar: a dark base on two feet, clear ends, blue and red lamps with bright cells inside; more of them in the grille and beside the rear plate. */
+function lightBar(kit:CarKit,def:VehicleDefinition,model:RoadCar,m:RoadMaterials&{blue:PBRMaterial;red:PBRMaterial}):Mesh[]{
+ const W=def.widthM,H=model.heightM,simple=kit.grade===0,belt=model.design.crest.find(([at])=>at===-.05)![1]-.05;
  const y=H+.135,z=-.1,wide=W*.66,lamps:Mesh[]=[];
  kit.box('light-bar-base',[wide,.045,.27],[0,y-.052,z],m.plastic,{round:.015});for(const s of [-1,1])kit.box('light-bar-foot',[.05,.09,.20],[s*wide*.42,y-.095,z],m.plastic);
  for(const [s,mat,name] of [[-1,m.blue,'waypoint-blue-lamp'],[1,m.red,'waypoint-red-lamp']] as const){
@@ -45,13 +58,22 @@ export function dressPolice(kit:CarKit,def:VehicleDefinition,model:RoadCar,built
  }
  function lampAt(name:string,mat:PBRMaterial,p:Vector3){const lamp=kit.box(name,[.11,.030,.025],[p.x,p.y+kit.cog,p.z],mat,{round:.008});lamps.push(lamp);}
  kit.box('light-bar-middle',[wide*.05,.070,.22],[0,y+.004,z],m.gloss,{round:.02});
- for(const [x,at,high] of [[W*.18,-L*.20,.34],[-W*.12,-L*.24,.22]] as const)if(!simple)kit.tube('police-aerial',[kit.local(x,H*.93,at),kit.local(x,H+high*.72,at-.05)],.005,m.plastic,kit.root,3);
- // Spotlight at the driver's pillar.
- if(!simple){const s=-1,at=kit.local(s*(W*.5-.05),belt+.20,front-.10);kit.cylinder('police-spotlight',.12,.11,[at.x,at.y+kit.cog,at.z],m.gloss,{turn:[Math.PI/2,0,0],sides:10});kit.cylinder('police-spotlight-glass',.105,.012,[at.x,at.y+kit.cog,at.z+.058],m.trim,{turn:[Math.PI/2,0,0],sides:10});}
- // Push bar: two uprights with rubber faces and two tubes.
- const nose=L*.5+.035,fast=def.id==='police-interceptor';
- for(const s of [-1,1]){kit.box('push-bar-post',[.055,fast?.30:.42,.06],[s*.24,fast?.44:.48,nose],m.plastic,{round:.012});kit.box('push-bar-arm',[.04,.05,.16],[s*.24,.36,nose-.09],m.plastic);}
- for(const h of fast?[.38,.54]:[.36,.50,.64])kit.tube('push-bar-tube',[kit.local(-.40,h,nose-.03),kit.local(-.24,h,nose),kit.local(.24,h,nose),kit.local(.40,h,nose-.03)],.017,m.plastic,kit.root,simple?4:6);
- if(fast)kit.box('pursuit-boot-lip',[W*.74,.03,.14],[0,model.design.deck.find(([at])=>at===-.46)![1]+.028,-L*.468],m.gloss,{round:.012,turn:[.16,0,0]});
  return lamps;
+}
+/**
+ * The same van as an ambulance: a green band, its word on both sides and two back doors that open on a dark hold, because the
+ * medics take their stretcher through them. Nothing of the police is on it.
+ */
+export function dressAmbulance(kit:CarKit,def:VehicleDefinition,model:RoadCar,m:RoadMaterials&{blue:PBRMaterial;red:PBRMaterial;stripe:PBRMaterial}):Mesh[]{
+ const W=def.widthM,L=def.lengthM,simple=kit.grade===0;
+ for(const side of ['left','right'] as const){
+  kit.patch('aid-band',m.stripe,side,simple?5:18,1,(u,v)=>[-L*.455+L*.80*u,.86+.17*v],.008);
+  if(!simple)kit.word('aid-name',m.stripe,side,'AMBULANCE',[-L*.17,1.62],.24,.012,.18);
+ }
+ if(!simple){
+  // road-vehicles.ts swings the doors, each about its outer edge.
+  kit.box('rear-opening',[W*.80,1.50,.04],[0,1.36,-L/2],m.dark);
+  for(const s of [-1,1]){kit.box('rescue-door',[W*.40,1.54,.09],[s*W*.205,1.36,-L/2],m.paint,{round:.02});kit.box('rescue-door',[W*.26,.46,.10],[s*W*.205,1.76,-L/2],m.gloss);kit.box('rescue-door',[W*.40,.13,.096],[s*W*.205,.95,-L/2],m.stripe);}
+ }
+ return lightBar(kit,def,model,m);
 }

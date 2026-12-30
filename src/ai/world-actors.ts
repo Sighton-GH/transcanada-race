@@ -161,6 +161,8 @@ const HELD_STEPS=12;
 function keepLaneLimits(actor: WorldGroundActor, limits: [number, number] | undefined): void {
   if (limits) actor.laneLimitsM = limits; else delete actor.laneLimitsM;
 }
+/** A crew gets out within this distance of the wreck, and an officer within this one of a driver who has stopped, metres; and how long a patrol car waits for one who is still outside, seconds. */
+const SCENE_M=70,AT_WINDOW_M=25,BOARDING_S=1.9;
 /** Owns civilian/police lifecycle and far integration; the shared coordinator owns near bodies and controls.
  * Tick order: beforePhysics -> coordinator.prepare -> PhysicsWorld.step -> coordinator.finish
  * -> afterPhysics -> stepCampaign(managedTrafficIds) -> coordinator.synchronizeFar.
@@ -290,6 +292,20 @@ export class WorldActorManager {
     actor.targetSpeedMps=coming?0:speedMps;
     if(!coming)actor.laneOffsetM=easeLateral(actor.laneOffsetM,goalM,Math.max(own,3),VEHICLE_FIXED_DT);
     return away>.6;
+  }
+  /** Nobody gets out in a queue on the way there: a crew at the wreck, an officer behind whoever has stopped for them, or at a post. */
+  private getsOut(state:WorldActorsState,actor:WorldGroundActor):boolean{
+    if(actor.crew){const job=state.ground.find(a=>a.id===actor.crew!.job);return !!job?.incident&&Math.abs(job.progressM-actor.progressM)<SCENE_M;}
+    if(actor.incident||actor.post)return true;
+    const quarry=this.quarryOf(actor);
+    return !!quarry&&Math.abs(quarry.speedMps)<.6&&distance(quarry.position,actor.vehicle.position)<AT_WINDOW_M;
+  }
+  private quarryOf(actor:WorldGroundActor):VehicleState|undefined{return actor.quarryId===undefined?this.coordinator.physics.state:this.coordinator.states.get(actor.quarryId);}
+  /** Whoever they had stopped drives off: the officer runs back, and the car waits for them (BOARDING_S). */
+  private callBack(actor:WorldGroundActor,length:number):void{
+    const car=actor.vehicle;if(actor.kind!=='police'||actor.crew||actor.incident||actor.post||!car.outside)return;
+    const quarry=this.quarryOf(actor),end=2*length/1.22+19;if(actor.emergencyLights&&quarry&&Math.abs(quarry.speedMps)<1.5||end-car.crewTime!<=BOARDING_S)return;
+    car.crewTime=end-BOARDING_S;
   }
   private limitToShoulder(actor:WorldGroundActor,context:PhysicalAgentContext):TrafficLane|undefined{
     const lane=this.lanes(context.routeMetadata).find(l=>l.id===actor.lane),width=getVehicleDefinition(actor.vehicle.definitionId).widthM;
@@ -554,9 +570,10 @@ export class WorldActorManager {
     for(const actor of [...state.ground]) {
       const separation=distance(actor.vehicle.position,this.coordinator.physics.state.position);
       const car=actor.vehicle;
-      if((actor.crew||actor.incident||actor.post||actor.kind==='police'&&actor.emergencyLights)&&
-        !actor.crew?.boarded&&!actor.incident?.clear&&!car.carriedBy&&Math.abs(car.speedMps)<.35&&!actor.boardingS){
+      if((actor.crew||actor.incident||actor.post||actor.kind==='police'&&(actor.emergencyLights||car.outside))&&
+        !actor.crew?.boarded&&!actor.incident?.clear&&!car.carriedBy&&Math.abs(car.speedMps)<.35&&!actor.boardingS&&(car.outside||this.getsOut(state,actor))){
         const length=getVehicleDefinition(car.definitionId).lengthM+2;
+        this.callBack(actor,length);
         const t=car.crewTime=(car.crewTime??0)+VEHICLE_FIXED_DT;
         car.doorAngle=doorSwing(t,length);car.outside=excursion(t,length)>0;
       }else if(car.crewTime!==undefined){
@@ -832,7 +849,7 @@ export class WorldActorManager {
         const rival=actor.quarryId===undefined?undefined:this.otherDriver(campaign,state,actor.quarryId);
         if(actor.status==='responding'&&actor.direction>0)this.pursue(actor,state,rival?{id:rival.id,progressM:rival.progressM,lateralM:this.coordinator.obstacles.find(item=>item.id===rival.id)?.laneOffsetM??0,speedMps:Math.max(0,rival.speedMps),inSight:true}:player,rival?{role:'tail',rank:0}:roles.get(actor.id)??{role:'support',rank:2},separation,closures);
         else this.patrol(actor,closures,snapshot,context.routeMetadata);
-        if(campaign.pursuit.stage==='caught')actor.targetSpeedMps=0;
+        if(campaign.pursuit.stage==='caught'||actor.vehicle.outside&&!actor.crew)actor.targetSpeedMps=0;
       }
       if(actor.departS!==undefined&&actor.status==='cruising'){
         actor.targetSpeedMps=0;

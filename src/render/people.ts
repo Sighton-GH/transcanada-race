@@ -17,9 +17,22 @@ export function approachFoot(current:number,wanted:number,speed:number,dt:number
 }
 import type {WorldActorScene} from '../ai/world-actors';
 import {getVehicleDefinition} from '../vehicles';
-import {excursion,springPose,threatened,stretcherSlide} from '../ai/crew-motion';
-import {crewWalk,emptyWalk} from '../ai/crew-motion';
-interface Path { patient?:boolean;partner?:boolean; role?:number; load?:number; hose?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
+import {crewWalk,doorAt,emptyWalk,excursion,EXIT_M,springPose,threatened} from '../ai/crew-motion';
+import {CREW,CrewFigure,type Aim,type CarBox} from './crew-figures';
+interface Path { /** Still bent from the seat, 0..1. */crouch?:number;/** How far the legs swing, 0 standing; without it they do as soon as somebody walks. */swing?:number; role?:number; action?:number; wave?:number; motion?:{time:number;at:number;forward:boolean;walk:number;pause:number}; a:Vec3; b:Vec3; seed:number; work:boolean; cycle:boolean; crossing?:boolean }
+type Actor=WorldActorScene['ground'] extends ReadonlyMap<string,infer A>?A:never;
+/** Whoever came with one vehicle: the one who drives, a second medic, and what they carry or put down. */
+interface Team {seenS:number;lead:Path;mate:Path;leader:CrewFigure;partner:CrewFigure;/** The stretcher, from the moment it is out of the van. */bed:{x:number;y:number;z:number;heading:number}|null;/** Where flares were laid. */flares:Aim|null}
+const turnTo=(x:number,z:number)=>Math.atan2(x,z);
+/** Beside the way of a car that is about to run somebody over, on the side where they already are; null with no such car. */
+export function dodge(x:number,z:number,cars:readonly CarBox[]):{x:number;z:number}|null{
+ for(const car of cars){
+  if(Math.abs(car.speedMps)<.6||!threatened(x,z,[car]))continue;
+  const s=Math.sin(car.heading),c=Math.cos(car.heading),across=(x-car.x)*c-(z-car.z)*s,by=(across<0?-1:1)*(car.halfWidthM+1.5)-across;
+  return {x:x+c*by,z:z-s*by};
+ }
+ return null;
+}
 const groups=new WeakMap<Scene,Set<Path[]>>();
 function paths(scene:Scene){
  let set=groups.get(scene);if(!set){set=new Set();groups.set(scene,set);}return set;
@@ -63,11 +76,15 @@ export function kneeOffset(rise:number,reach:number){
 const MAX=2200;
 const coats=[0x942f1e,0x164d60,0xdd8022,0x30244d,0x297353,0x872746];
 const skin=[0xd99666,0x713c24,0xb67343,0xf4bb91];
+/** A figure's own axes in the drawn scene: `s` and `c` of the way it looks, and how far it is bent down. */
+interface Frame {x:number;y:number;z:number;s:number;c:number;scale:number;drop:number}
 /** All body parts, packs and bicycles share one instanced draw. */
 export class People {
  responders?:WorldActorScene['ground'];
  private readonly walk=emptyWalk();
- private readonly team=new WeakMap<object,Path & {since:number;avoid:number}>();
+ private readonly teams=new WeakMap<object,Team>();private readonly close:CarBox[]=[];
+ /** Height of the ground at a place in the route's frame, near an expected height; the game sets it. */
+ floor?:(x:number,z:number,y:number)=>number|undefined;
  private readonly matrix=new Float32Array(MAX*16);
  private readonly colour=new Float32Array(MAX*4);
  private readonly mesh;
@@ -174,73 +191,7 @@ export class People {
     shown++;
    }
   };
-  let atWindow=false;
-  if(this.responders)for(const actor of this.responders.values()){
-   const v=actor.vehicle,role=actor.crew?.slot??(actor.incident?4:0);
-   if(v.crewTime===undefined)continue;
-   if(Math.abs(v.speedMps)>.35||v.carriedBy||actor.incident?.clear){this.team.delete(actor);continue}
-   if(this.count>900)break;
-   const range=Math.hypot(v.position.x-eyeX,v.position.z-eyeZ);
-   if(range>210)continue;
-   let p=this.team.get(actor);
-   if(!p){
-    p={...path(v.position,v.position,true),role,since:view.timeS,avoid:0};
-    this.team.set(actor,p);
-   }
-   const def=getVehicleDefinition(v.definitionId),s=Math.sin(v.heading),c=Math.cos(v.heading);
-   const t=v.crewTime,len=def.lengthM+2,walk=excursion(t,len);
-   const mission=actor.crew?.route;
-   if(mission){
-    const leg=this.walk;
-    const end=crewWalk(leg,mission,t,def.widthM,def.lengthM);
-    if(t<=1||t>=end)continue;
-    const y=v.position.y-def.cogHeightM+leg.height-view.origin.y;
-    let x=v.position.x+c*leg.x+s*leg.z,z=v.position.z-s*leg.x+c*leg.z;
-    const danger=threatened(x,z,view.cars);
-    p.avoid=approachFoot(p.avoid,danger?3.2:0,danger?8:1.5,view.dt);
-    x-=c*p.avoid;z+=s*p.avoid;
-    if(threatened(x,z,view.cars))continue;
-    p.load=leg.load;p.patient=leg.patient;p.hose=leg.distance||mission.length-def.lengthM-2;
-    p.action=springPose(p.action??0,Number(leg.working),view.dt);
-    p.wave=Math.sin(5*t);p.partner=false;
-    const sign=leg.back&&leg.load<1?-1:1;
-    this.figure(x-view.origin.x,y,z-view.origin.z,s*sign,c*sign,p,leg.distance,range>70,false);
-    if(role===1&&leg.load<1){
-     const px=x-c*1.32*sign,pz=z+s*1.32*sign;
-     if(!threatened(px,pz,view.cars)){
-      p.partner=true;this.figure(px-view.origin.x,y,pz-view.origin.z,s*sign,c*sign,p,leg.distance,range>70,false);
-     }
-    }
-    continue;
-   }
-   if(walk<=0)continue;
-   const along=def.lengthM*.33-walk*len,side=-1;
-   p.load=stretcherSlide(t,len);p.hose=walk*len;
-   const x0=v.position.x+s*along,z0=v.position.z+c*along;
-   let lateral=side*(def.widthM/2+.77);
-   const danger=threatened(x0+c*lateral,z0-s*lateral,view.cars);
-   p.avoid=approachFoot(p.avoid,danger?2.6:0,danger?7:1,view.dt);
-   lateral+=side*p.avoid;
-   let x=x0+c*lateral,z=z0-s*lateral;
-   const player=view.cars[0];
-   if(role===0&&!actor.crew&&!actor.post&&!atWindow&&player&&Math.abs(player.speedMps)<.4&&
-      Math.hypot(player.x-v.position.x,player.z-v.position.z)<14){
-    atWindow=true;
-    const windowX=player.x-Math.cos(player.heading)*(player.halfWidthM+.77);
-    const windowZ=player.z+Math.sin(player.heading)*(player.halfWidthM+.77);
-    const fromX=v.position.x+def.lengthM*.33*s+c*lateral,fromZ=v.position.z+def.lengthM*.33*c-s*lateral;
-    const distance=Math.hypot(windowX-fromX,windowZ-fromZ);
-    const progress=Math.min(1,(t-1)*1.55/Math.max(.1,distance));
-    x=fromX+(windowX-fromX)*progress;z=fromZ+(windowZ-fromZ)*progress;
-   }
-   if(threatened(x,z,view.cars))continue;
-   p.wave=Math.sin(5*t);
-   const target=walk===1?(role===1?Math.min(1,(1-p.load)*3):role===4?Math.min(1,p.load*2):1):0;
-   p.action=springPose(p.action??0,target,view.dt);
-   const face=t>len/1.22+19?1:-1;
-   this.figure(x-view.origin.x,v.position.y-def.cogHeightM-view.origin.y,z-view.origin.z,s*face,c*face,p,
-    walk===1?0:walk*len,range>70,false);
-  }
+  this.crews(view,eyeX,eyeZ);
   visit(this.works);visit(this.local);
   for(const list of this.groups){if(shown>=(level?12:2))break;visit(list);}
   if(this.mesh.isEnabled()!==!!this.count)this.mesh.setEnabled(!!this.count);
@@ -248,53 +199,146 @@ export class People {
   this.mesh.thinInstanceCount=this.count;
   this.mesh.thinInstanceBufferUpdated('matrix');this.mesh.thinInstanceBufferUpdated('color');
  }
+ /** The crews of a crash scene, an officer at the window, a driver who waits. */
+ private crews(view:SceneView,eyeX:number,eyeZ:number){
+  if(!this.responders)return;
+  let atWindow=false;
+  for(const actor of this.responders.values()){
+   const v=actor.vehicle,t=v.crewTime;let team=this.teams.get(actor);
+   if(t===undefined&&!team)continue;
+   if(Math.abs(v.speedMps)>3||v.carriedBy||v.destroyed||this.count>1500){this.teams.delete(actor);continue;}
+   if(Math.hypot(v.position.x-eyeX,v.position.z-eyeZ)>210){this.teams.delete(actor);continue;}
+   if(!team){
+    const role=actor.crew?.slot??(actor.incident?4:0);
+    team={seenS:view.timeS,lead:{...path(v.position,v.position,true),role},mate:{...path({...v.position,x:v.position.x+3},v.position,true),role},leader:new CrewFigure(),partner:new CrewFigure(),bed:null,flares:null};
+    this.teams.set(actor,team);
+   }
+   const dt=Math.max(0,view.timeS-team.seenS);team.seenS=view.timeS;
+   const second=this.pose(actor,team,view,dt,atWindow);atWindow||=second;
+   const far=Math.hypot(v.position.x-eyeX,v.position.z-eyeZ)>70;
+   for(const [who,look] of [[team.leader,team.lead],[team.partner,team.mate]] as const){
+    if(!who.shown||this.close.some(c=>Math.abs(c.speedMps)>2.5&&threatened(who.x,who.z,[{...c,speedMps:0,halfWidthM:c.halfWidthM-.4,halfLengthM:c.halfLengthM-.4}])))continue;
+    look.crouch=who.crouch;look.swing=who.swing;
+    this.figure(who.x-view.origin.x,who.y-view.origin.y,who.z-view.origin.z,Math.sin(who.heading),Math.cos(who.heading),look,who.walked,far,false);
+   }
+   if(t===undefined&&!team.leader.shown&&!team.partner.shown)this.teams.delete(actor);
+  }
+ }
+ /** Moves one vehicle's crew on by a frame. Returns whether its officer is at the player's window. */
+ private pose(actor:Actor,team:Team,view:SceneView,dt:number,windowTaken:boolean):boolean{
+  const v=actor.vehicle,t=v.crewTime,def=getVehicleDefinition(v.definitionId),role=team.lead.role!,s=Math.sin(v.heading),c=Math.cos(v.heading),under=v.position.y-def.cogHeightM,wide=def.widthM/2,tail=-def.lengthM/2;
+  const door=def.id.startsWith('aid-')?doorAt(def.lengthM):def.lengthM*.12;
+  const at=(x:number,z:number,up=0,look=0):Aim=>({x:v.position.x+c*x+s*z,y:under+up,z:v.position.z-s*x+c*z,heading:v.heading+look});
+  const cars=this.close;cars.length=0;
+  for(const car of view.cars)if((car.x-v.position.x)**2+(car.z-v.position.z)**2<90**2)cars.push(car);
+  const {leader,partner}=team,len=def.lengthM+2,mission=actor.crew?.route,leg=this.walk;
+  let aim:Aim|null=null,window=false,work=0,mate:Aim|null=null,load=1,patient=false;
+  if(t!==undefined&&mission){
+   const end=crewWalk(leg,mission,t,def.widthM,def.lengthM);load=leg.load;patient=leg.patient;
+   if(t>1&&t<end-CREW.exitS)aim=at(leg.x,leg.z,leg.height,leg.working?turnTo(2.1,2.7*Math.sign(mission.along||1)):leg.back&&leg.load<1?turnTo(1,.7):0);
+   work=Number(leg.working);
+   // Three crews at one wreck: the officer stands at its other end and the firefighter behind the medics.
+   if(aim&&role!==1&&Math.hypot(leg.x-mission.across,leg.z-mission.along)<3){const near=at(leg.x-(role===2?.9:0),leg.z+Math.sign(mission.along||1)*(role===2?-2.3:3.7),leg.height,role===2?.5:turnTo(2.1,-1));aim=near;}
+   if(role===1){
+    // The second medic brings the stretcher out of the back, follows to the wreck, and climbs in after it.
+    const side=-wide-1.05,out=1.8*(t-2.4),aside=Math.hypot(side,.6),along=door-tail+1.2,far=Math.hypot(mission.across-side,mission.along-door);
+    const back=(t-1)*1.22-far-9*1.22,home=Math.hypot(mission.across-side,mission.along-tail+1.75);
+    if(back>-1.22){
+     const share=Math.min(1,Math.max(0,back+2.4)/Math.max(.01,home));
+     mate=share<1?at(mission.across+(side-mission.across)*share,mission.along+(tail-1.75-mission.along)*share,mission.rise*(1-share)):at(.1,tail-2.7);
+     if(load>.55)mate=null;
+    }else if(t>1.3){
+     const d=Math.min(out-aside-along,far-2.4);
+     mate=out<aside?at(side*Math.max(0,out)/aside,tail-1.8+.6*Math.max(0,out)/aside):d<0?at(side,Math.min(door,tail-1.2+out-aside)):at(side+(mission.across-side)*d/far,door+(mission.along-door)*d/far,mission.rise*d/far,leg.working?turnTo(1.6,1):0);
+    }
+   }
+  }else if(t!==undefined){
+   const walk=excursion(t,len),end=2*len/1.22+19,player=view.cars[0];
+   if(t>1&&t<end-CREW.exitS+.4){
+    aim=at(-wide-.77,door-walk*len,0,walk===1?role===4?-2.3:Math.PI:0);work=Number(walk===1);
+    if(role===0&&!actor.crew&&!actor.post&&!windowTaken&&player&&Math.abs(player.speedMps)<.4&&Math.hypot(player.x-v.position.x,player.z-v.position.z)<14){
+     // To the driver's window, a word there, and back in time.
+     window=true;work=0;
+     const reach=player.halfWidthM+.6,wx=player.x-Math.cos(player.heading)*reach,wz=player.z+Math.sin(player.heading)*reach,from=at(-wide-EXIT_M,door);
+     const share=Math.max(0,Math.min(1,(t-1.8)*1.55/Math.max(.1,Math.hypot(wx-from.x,wz-from.z)),(end-t)*1.55/Math.max(.1,Math.hypot(wx-from.x,wz-from.z))));
+     aim={x:from.x+(wx-from.x)*share,z:from.z+(wz-from.z)*share,y:from.y,heading:player.heading+Math.PI/2};
+    }
+   }
+  }
+  const run=(who:CrewFigure,to:Aim|null)=>{const free=who.out===1?dodge(who.x,who.z,cars):null;return free?{to:{...free,y:who.y,heading:who.heading},hurry:true}:{to,hurry:!to};};
+  const first=run(leader,aim);leader.step(dt,at(-wide+.42,door-.12,.22),at(-wide-EXIT_M,door-.42,0,-Math.PI/2),first.to,first.hurry,cars,this.floor);
+  if(role===1){const next=run(partner,mate);partner.step(dt,at(0,tail+.35,.5,Math.PI),at(0,tail-1.05,0,Math.PI),next.to,next.hurry,cars,this.floor);}
+  const p=team.lead,q=team.mate,arrived=leader.leftM<.6;
+  p.action=springPose(p.action??0,work&&arrived?1:0,dt);q.action=springPose(q.action??0,role===1&&work&&partner.leftM<.6?1:0,dt);p.wave=Math.sin(5*(t??0));
+  if(role===1)this.stretcher(team,at,view,t,tail,load,patient,dt);
+  if(role===0&&!window){
+   if(p.action>.5&&!team.flares)team.flares={x:leader.x,y:leader.y,z:leader.z,heading:leader.heading};
+   if(team.flares&&leader.shown){
+    const f=team.flares,frame=this.at(f,view);
+    for(let i=0;i<4;i++){
+     this.limb(frame,.58,.02,i*1.8,.09,i*1.8,.21,0xff5a11);this.limb(frame,.58,.05,i*1.8,.38,i*1.8,.07,0xffedce);this.limb(frame,.58,.34,i*1.8,.47,i*1.8,.09,0xff2607);
+    }
+   }
+  }
+  if(role===2&&p.action>.1){
+   // The hose lies on the ground from the truck to the firefighter, and water comes out at its end.
+   const from=at(-wide,door-1.6),away=Math.hypot(leader.x-from.x,leader.z-from.z),way=turnTo(leader.x-from.x,leader.z-from.z);
+   this.limb(this.at({x:leader.x,y:leader.y,z:leader.z,heading:way},view),0,.07,-away,.07,-.1,.095,0xc24b19);
+   const frame=this.at(leader,view);
+   this.limb(frame,.16,.09,-.1,.85,.43,.09,0xbf7637);
+   for(let i=0;i<7;i++)this.limb(frame,.12+.12*Math.sin(i),.86-i*.12,.45+i*.21,.78-i*.12,.66+i*.21,.06+i*.035,0xeaf7ff);
+  }
+  return window;
+ }
+ private at(o:Aim,view:SceneView):Frame{return {x:o.x-view.origin.x,y:o.y-view.origin.y,z:o.z-view.origin.z,s:Math.sin(o.heading),c:Math.cos(o.heading),scale:1,drop:0};}
+ /** Between the two medics, or in front of the one who pushes it; into the van over its back sill at the end. */
+ private stretcher(team:Team,at:(x:number,z:number,up?:number,look?:number)=>Aim,view:SceneView,t:number|undefined,tail:number,load:number,patient:boolean,dt:number){
+  const {leader,partner}=team;
+  if(t===undefined||t<1.5||load>=1||!partner.shown&&load<.5){team.bed=null;return;}
+  const gap=Math.hypot(leader.x-partner.x,leader.z-partner.z);let want:Aim;
+  if(load>0){const k=Math.min(1,load/.45),slide=Math.max(0,(load-.45)/.55);want=at(0,tail-1.35+slide*2.9,.34*k,0);}
+  else if(partner.out<1)want=at(0,tail-.4-1.2*partner.out,.34*(1-partner.out));
+  else if(gap>1.4&&gap<3.6)want={x:(leader.x+partner.x)/2,y:(leader.y+partner.y)/2,z:(leader.z+partner.z)/2,heading:turnTo(leader.x-partner.x,leader.z-partner.z)};
+  else want={x:partner.x+Math.sin(partner.heading)*1.2,y:partner.y,z:partner.z+Math.cos(partner.heading)*1.2,heading:partner.heading};
+  const bed=team.bed??=({...want}),k=1-Math.exp(-7*Math.min(.25,dt));
+  // It has two ends that look alike: it turns by the shorter way to either.
+  let turn=Math.atan2(Math.sin(want.heading-bed.heading),Math.cos(want.heading-bed.heading));if(Math.abs(turn)>Math.PI/2)turn-=Math.sign(turn)*Math.PI;
+  bed.x+=(want.x-bed.x)*k;bed.y+=(want.y-bed.y)*k;bed.z+=(want.z-bed.z)*k;bed.heading+=turn*k;
+  const f=this.at(bed,view),folded=Math.max(0,Math.min(1,(load-.4)*6));
+  this.limb(f,0,.86,-.95,.86,.95,.64,0xffbe44,.13);this.limb(f,0,.96,-.9,.96,.89,.6,0xe4eeee,.15);
+  if(patient){
+   const face=skin[2]!;
+   this.limb(f,0,1.12,-.64,1.11,.74,.52,0x88b4c6,.3);this.limb(f,0,1.12,-.9,1.12,-.63,.21,face,.22);this.limb(f,0,1.21,-.87,1.22,-.73,.11,0xf5f7ed,.05);
+  }
+  if(folded<1)for(const end of [-.8,.79])for(const side of [-.24,.24])this.limb(f,side,.05+.75*folded,end,.86,end,.05,0x9daebb);
+ }
+ /** An ellipsoid between two joints. `f` and `F` lie ahead of the frame's middle, `side` to its right. */
+ private limb(frame:Frame,side:number,h:number,f:number,H:number,F:number,width:number,colour:number,depth=width){
+  if(this.count>=MAX)return;
+  const {x,y,z,s,c,scale,drop}=frame;
+  if(drop){h-=drop*Math.min(1,h/.8);H-=drop*Math.min(1,H/.8);}
+  const i=this.count++,a=i*16,b=i*4,m=this.matrix,r=this.colour;
+  const v=H-h,w=F-f,l=Math.hypot(v,w)||1,k=scale*depth/l;
+  m[a]=c*width*scale;m[a+2]=-s*width*scale;
+  m[a+4]=s*w*scale;m[a+5]=v*scale;m[a+6]=c*w*scale;
+  m[a+8]=s*v*k;m[a+9]=-w*k;m[a+10]=c*v*k;
+  m[a+12]=x+scale*(side*c+(f+F)*.5*s);m[a+13]=y+scale*(h+H)*.5;m[a+14]=z+scale*(-side*s+(f+F)*.5*c);m[a+15]=1;
+  r[b]=(colour>>16)/255;r[b+1]=(colour>>8&255)/255;r[b+2]=(colour&255)/255;r[b+3]=1;
+ }
  private figure(x:number,y:number,z:number,s:number,c:number,p:Path,d:number,far:boolean,cold:boolean){
   const {seed,cycle}=p,n=Math.floor(seed*137),staff=p.role!==undefined,/** The driver of a car that was hit has no uniform. */work=p.work&&p.role!==4,hat=p.role===0?0x14202f:p.role===1?0x2c6e5f:p.role===3?0x2a2f35:0xffd034,scale=!work&&!cycle&&!staff&&n%11===0?.74:.89+.17*(n%7)/6;
   const action=p.action??0;
   const coat=p.role===0?0x193c60:p.role===1?0x39a994:p.role===2?0xe7b528:p.role===4?0x627388:work?0xff6814:coats[n%coats.length]!,face=skin[n%4]!,dark=0x142132;
-  // Local forward is +z. A link is an ellipsoid between two joints in the sagittal plane.
-  const link=(side:number,h:number,f:number,H:number,F:number,width:number,colour:number,depth=width)=>{
-   if(this.count>=MAX)return;
-   if(p.role===1||p.role===4){
-    const drop=action*.4;
-    h-=drop*Math.min(1,h/.8);H-=drop*Math.min(1,H/.8);
-   }
-   const i=this.count++,a=i*16,b=i*4,m=this.matrix,r=this.colour;
-   const v=H-h,w=F-f,l=Math.hypot(v,w)||1,k=scale*depth/l;
-   m[a]=c*width*scale;m[a+2]=-s*width*scale;
-   m[a+4]=s*w*scale;m[a+5]=v*scale;m[a+6]=c*w*scale;
-   m[a+8]=s*v*k;m[a+9]=-w*k;m[a+10]=c*v*k;
-   m[a+12]=x+scale*(side*c+(f+F)*.5*s);m[a+13]=y+scale*(h+H)*.5;m[a+14]=z+scale*(-side*s+(f+F)*.5*c);m[a+15]=1;
-   r[b]=(colour>>16)/255;r[b+1]=(colour>>8&255)/255;r[b+2]=(colour&255)/255;r[b+3]=1;
-  };
+  // Local forward is +z. Medics kneel at their work, and whoever comes out of a seat straightens up.
+  const frame:Frame={x,y,z,s,c,scale,drop:(p.role===1?action*.4:0)+(p.crouch??0)*.42};
+  const link=(side:number,h:number,f:number,H:number,F:number,width:number,colour:number,depth=width)=>this.limb(frame,side,h,f,H,F,width,colour,depth);
   if(action>.1&&!far){
-   if(p.role===0)for(let i=0;i<4;i++){
-    link(.58,0,i*1.8,.46,i*1.8,.21,0xff5a11);
-    link(.58,.31,i*1.8,.38,i*1.8,.16,0xffedce);
-    link(.85,.02,i*1.8,.18,i*1.8,.07,0xff2607);
-   }
-   if(p.role===2){
-    link(.16,.09,-(p.hose??d),.09,.5,.095,0xc24b19);
-    link(.16,.09,.5,.85,.43,.09,0xbf7637);
-    for(let i=0;i<7;i++)link(.12+.12*Math.sin(i),.86-i*.12,.45+i*.21,.78-i*.12,.66+i*.21,.06+i*.035,0xeaf7ff);
-   }
    if(p.role===3)link(.22,.67,.21,.91,.3,.065,0xb0babc);
    if(p.role===4)link(.21,1.48,.08,1.65,.08,.072,dark);
   }
-  if(p.role===1&&!p.partner&&!far&&(p.load??0)<1){
-   const slide=p.load??0,rail=-.68-slide*1.45,base=.86+slide*.3,draw=slide*3;
-   link(rail,base,-.85-draw,base,1.05-draw,.64,0xffbe44,.13);
-   link(rail,base+.1,-.8-draw,base+.1,.99-draw,.6,0xe4eeee,.15);
-   if(p.patient){
-    link(rail,base+.26,-.54-draw,base+.25,.84-draw,.52,0x88b4c6,.3);
-    link(rail,base+.26,-.8-draw,base+.26,-.53-draw,.21,face,.22);
-    link(rail,base+.35,-.77-draw,base+.36,-.63-draw,.11,0xf5f7ed,.05);
-   }
-   for(const end of [-.7,.89])link(rail,.06+slide,end-draw,base,end-draw,.068,0x9daebb);
-  }
   const pram=!work&&!staff&&!cycle&&scale>.8&&n%9===4,dog=!work&&!staff&&!cycle&&n%9===2;
   const detail=!far;
-  const lean=cycle?.28:!work&&n%5===0?.075:0,/* Lowest with both feet down, highest over a straight leg. */bob=detail&&d&&!cycle?-.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0;
+  const lean=cycle?.28:!work&&n%5===0?.075:0,/* Lowest with both feet down, highest over a straight leg. */swing=p.swing??1,bob=swing*(detail&&d&&!cycle?-.018*Math.cos(d*4*Math.PI/(1.22*scale)):d&&!cycle?.025*Math.sin(d*10):0);
   if(detail){
    // Hip band, padded lower jacket, raised collar, chin and ears.
    link(0,.845,0,.929+bob,.015,.375,dark,.258);
@@ -330,8 +374,8 @@ export class People {
   }
   for(const side of [-1,1]){
    const phase=d?((d/((cycle&&detail?3.35:1.22)*scale)+(side>0?.5:0))%1):.25;
-   const stride=cycle?.16*Math.cos(phase*6.283):detail?plantedFoot(phase):.305-1.22*Math.min(phase,1-phase);
-   const foot=cycle?.32+.15*Math.sin(phase*6.283):.06+(phase>.5?-.14*Math.sin(phase*6.283):0);
+   const stride=cycle?.16*Math.cos(phase*6.283):swing*(detail?plantedFoot(phase):.305-1.22*Math.min(phase,1-phase));
+   const foot=cycle?.32+.15*Math.sin(phase*6.283):.06+(phase>.5?-.14*swing*Math.sin(phase*6.283):0);
    const knee=cycle?.34:detail?stride*.5+.07+Math.max(0,foot-.06)*.72:stride*.5+.065;
    if(far)link(side*.105,foot,stride,.94,0,.18,dark);
    else{

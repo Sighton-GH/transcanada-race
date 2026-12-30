@@ -18,7 +18,7 @@ import {damageZones} from './damage-shape';
 import {emergencyGlow} from './emergency-glow';
 import {batchRigMeshes} from './mesh-geometry';
 import {createMotorcycleVisual} from './police-motorcycle';
-import {dressPolice} from './police-dress';
+import {dressAmbulance,dressPolice} from './police-dress';
 import {buildRoadCar,type RoadMaterials} from './road-car';
 import {buildRoadHeavy} from './road-heavy';
 import {roadModels} from './road-models';
@@ -61,19 +61,20 @@ export function createRoadVehicleVisual(scene:Scene,def:VehicleDefinition,model=
    if(!own&&!def.id.startsWith('aid-'))kit.box('response-band',[.026,.18,def.lengthM*.62],[side*def.widthM*.5,def.heightM*.57,-.5],led);
   }
  }
- if(police&&chosen.kind==='car')for(const lamp of dressPolice(kit,def,chosen,built,{...m,stripe:mat('livery','#1f6f8c',.2,.35),blue:blue!,red:red!}))apart.add(lamp);
+ if(police&&chosen.kind==='car')for(const lamp of def.id==='aid-ambulance'?dressAmbulance(kit,def,chosen,{...m,stripe:mat('livery','#16805a',.2,.35),blue:blue!,red:red!}):dressPolice(kit,def,chosen,built,{...m,stripe:mat('livery','#1f6f8c',.2,.35),blue:blue!,red:red!}))apart.add(lamp);
  const frame=frameOf(meshes.filter(mesh=>mesh.parent===root&&mesh!==built.glass).map(mesh=>{const p=mesh.getVerticesData(VertexBuffer.PositionKind)!,box=mesh.getBoundingInfo().boundingBox;return mesh.position.lengthSquared()?[...box.minimum.add(mesh.position).asArray(),...box.maximum.add(mesh.position).asArray()]:p;}),def);
  const carriers=driverNodes(kit),poseDriver=bindDriver(carriers);
  for(const m of meshes)if(/bumper/.test(m.name))apart.add(m);
  if(!simple){
   const cab=def.id.startsWith('aid-')?def.lengthM/2-1.34:def.lengthM*.12;
-  kit.box('exit-door',[.06,.66,1.04],[-def.widthM*.5,def.id.startsWith('aid-')?1.39:.78,cab],paint);
+  kit.box('exit-door',[.06,def.id.startsWith('aid-')?1.18:.66,1.04],[-def.widthM*.5,def.id.startsWith('aid-')?1.13:.78,cab],paint);
+  if(def.id.startsWith('aid-'))kit.box('exit-door',[.075,.38,.80],[-def.widthM*.5,1.48,cab],gloss);
  }
  const gear=meshes.filter(x=>/^(exit-door|rescue-door|tilting-bed)$/.test(x.name));
  const moving=(simple?[]:gear).map(part=>{
   apart.add(part);
   const pivot=new TransformNode(part.name,scene);
-  pivot.parent=root;pivot.position.copyFrom(part.position);part.position.setAll(0);part.parent=pivot;
+  pivot.parent=root;pivot.position.copyFrom(part.position);pivot.metadata={halfM:Math.abs(part.position.x)};part.position.setAll(0);part.parent=pivot;
   carriers.push(pivot);return pivot;
  });
  batchRigMeshes(meshes,apart);
@@ -108,8 +109,9 @@ export function poseEquipment(gear:readonly TransformNode[],state:import('../veh
     }else if(part.name==='rescue-door'){
      const side=Math.sign(part.position.x),angle=(state.rearOpen??0)*1.68;
      part.rotation.y=-side*angle;
-     part.position.x=side*def.widthM*(2-Math.cos(angle))/4;
-     part.position.z=-def.lengthM/2-Math.sin(angle)*def.widthM/4;
+     const half=(part.metadata as {halfM?:number}|null)?.halfM??def.widthM/4;
+     part.position.x=side*half*(2-Math.cos(angle));
+     part.position.z=-def.lengthM/2-Math.sin(angle)*half;
     }else{
      const tilt=Math.min(1,t*4,Math.max(0,(1-t)/.28));
      part.rotation.x=-.29*tilt;

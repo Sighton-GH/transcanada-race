@@ -165,7 +165,7 @@ export class GameRenderer {
  private readonly mobile=isMobileDevice();private readonly maxPixelRatio=this.mobile?MOBILE_PIXEL_RATIO:MAX_PIXEL_RATIO;
  /** Looking around with the mouse while driving (mouse-look.ts). */private readonly look=new MouseLook();private readonly stopLook:()=>void;
  private readonly chase=new ChaseFollow();private readonly chaseOffset=Vector3.Zero();
- /** What the outside cameras may not go through; the game sets it. */cameraSolids:CameraSolids|null=null;private readonly room=new CameraRoom();/** How far the orbit was drawn in for the last picture, to be out of a house or the ground. */private orbitHeldM=0;
+ /** What the outside cameras may not go through; the game sets it. */cameraSolids:CameraSolids|null=null;/** Height of the ground that people stand on; the game sets it. */footing?:(x:number,z:number,y:number)=>number|undefined;private readonly room=new CameraRoom();/** How far the orbit was drawn in for the last picture, to be out of a house or the ground. */private orbitHeldM=0;
  /** Where the other cars, the helicopter and the support truck are drawn in this frame (src/app/drive-presentation.ts); null draws them where they are. */private presenter:BodyPresenter|null=null;
  private menuMotionS=0;private menuOrbitRelease:OrbitPose|null=null;
  private winch:ReturnType<typeof winches>;
@@ -680,7 +680,7 @@ export class GameRenderer {
   }
   const season=sceneryLook(campaign),sky=drawnWeather(campaign);
   this.cargo?.(this.origin,this.replayFrame?this.replayFrame.cargo??EMPTY_LOADS:undefined);this.chips?.(this.origin,this.activeProfile().detail);this.dust?.(this.origin,this.activeProfile().detail);
-  if(this.people)this.people.responders=this.replayFrame?undefined:this.worldActors.ground;
+  if(this.people){this.people.responders=this.replayFrame?undefined:this.worldActors.ground;this.people.floor=this.footing;}
   this.people?.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars},this.activeProfile().detail<2?0:1,sky.kind==='rain'||sky.kind==='snow'?sky.intensity:0,season==='winter'||season==='christmas');
   cars.length=physicalCount;
   this.roadScenes.update({plan:campaign.roadScenes,progressM:campaign.progressM,origin:this.origin,camera,timeS,dt:dt>0&&dt<=.25?dt:0,sunHeight:this.lightSun.y,reducedMotion:this.settings.reducedMotion,cars,...(this.replayFrame?{}:{signals:this.sceneSignals})},this.shadow,this.warming);

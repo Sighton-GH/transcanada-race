@@ -23,6 +23,11 @@ export function stretcherSlide(t:number,length:number){
  return Math.max(0,Math.min(1,(t-length/1.22-12)/4));
 }
 
+/** Where the driver's door is, from the vehicle's middle toward its nose: behind the front wheel of a car, in the nose of a van or truck. */
+export function doorAt(length:number){return length>6?length/2-1.34:length*.12;}
+/** How far from its side a person stands who has just got out. */
+export const EXIT_M=.62;
+
 // Distances and clock are captured at the stop so a second impact cannot
 // teleport a crew or restart a return trip.
 export interface Assignment {along:number;across:number;rise:number;length:number}
@@ -30,11 +35,11 @@ export function assignment(dx:number,dy:number,dz:number,heading:number,width:nu
  const c=Math.cos(heading),s=Math.sin(heading),along=dx*s+dz*c,across=dx*c-dz*s;
  const end=along-Math.sign(along)*2.7;
  return {along:end,across:Math.min(-width/2-1.05,across-2.1),rise:dy,
-  length:Math.hypot(end-length*.33,Math.min(0,across-2.1+width/2+1.05))+length+2};
+  length:Math.hypot(end-doorAt(length),Math.min(0,across-2.1+width/2+1.05))+length+2};
 }
 export interface Walk {x:number;z:number;height:number;distance:number;working:boolean;load:number;patient:boolean;back:boolean}
 export function crewWalk(out:Walk,path:Assignment,t:number,width:number,length:number){
- const side=-width/2-1.05,door=length*.33,tail=-length/2-1.75;
+ const side=-width/2-1.05,door=doorAt(length),tail=-length/2-1.75;
  const outward=Math.hypot(path.across-side,path.along-door),inward=Math.hypot(path.across-side,path.along-tail);
  const at=(t-1)*1.22,work=9*1.22;
  const back=at-outward-work,loading=back-inward,home=loading-4*1.22;
@@ -52,7 +57,7 @@ export const emptyWalk=():Walk=>({x:0,z:0,height:0,distance:0,working:false,load
 
 /** Clearance measured from exit. The rear doors stay available while the stretcher is being secured. */
 export function clearanceTime(path:Assignment,width:number,length:number){
- const side=-width/2-1.05,door=length*.33,tail=-length/2-1.75;
+ const side=-width/2-1.05,door=doorAt(length),tail=-length/2-1.75;
  const out=Math.hypot(path.across-side,path.along-door);
  const back=Math.hypot(path.across-side,path.along-tail);
  return 1+out/1.22+9+back/1.22+4;
