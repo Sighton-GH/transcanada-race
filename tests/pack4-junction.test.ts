@@ -44,3 +44,25 @@ it('closes a three centimetre parallel gap without moving the road',()=>{
  expect(side.mesh.positions[5]).toBeCloseTo(0);
  expect(host.mesh.indices.length).toBe(9);
 });
+it.each(['a mesh of its own','the mesh of the lanes'])('leaves a wider sheet under the lanes where it is when a side road joins: %s',where=>{
+ // Three rows of road 8 m wide with a crown in the middle, and the sheet 10 cm under it, wider than the road and with nothing in between.
+ const rows=[0,4,8],road:number[]=[],gravel:number[]=[],f:number[]=[],g:number[]=[];
+ rows.forEach((z,i)=>{
+  road.push(-4,0,z,0,.06,z,4,0,z);gravel.push(-5,-.1,z,5,-.1,z);
+  if(i){for(const a of [3*i-3,3*i-2])f.push(a,a+3,a+1,a+1,a+3,a+4);g.push(2*i-2,2*i,2*i-1,2*i-1,2*i,2*i+1);}
+ });
+ const lease=(p:number[],ix:number[])=>({mesh:{positions:Float32Array.from(p),indices:Uint32Array.from(ix)},uvs:Array.from({length:p.length/3*2},()=>0)});
+ const host=lease(road,f),sheet=lease(gravel,g),side=lease([4,0,2,4,0,6,9,0,6,9,0,2],[0,1,2,0,2,3]);
+ const apart=where==='a mesh of its own',both=lease([...road,...gravel],[...f,...g.map(i=>i+road.length/3)]);
+ stitchPlan(apart?[host,sheet,side]:[both,side],undefined);
+ // Every triangle that reaches the sheet's outer edge belongs to the sheet: none of its corners comes up to the lanes.
+ const {positions:p,indices:ix}=(apart?sheet:both).mesh;let seen=0;
+ for(let i=0;i<ix.length;i+=3){
+  const corners=[0,1,2].map(k=>3*ix[i+k]!);
+  if(!corners.some(c=>Math.abs(p[c]!)>4.9&&p[c+1]!<-.09))continue;
+  seen++;for(const c of corners)if(Math.abs(p[c]!)<3.9)expect(p[c+1]).toBeLessThan(-.09);
+ }
+ expect(seen).toBeGreaterThan(0);
+ // The road itself still takes the corners of the side road.
+ expect((apart?host:both).mesh.indices.length).toBeGreaterThan(apart?f.length:f.length+g.length);
+});

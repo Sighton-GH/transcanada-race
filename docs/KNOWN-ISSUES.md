@@ -30,6 +30,7 @@ there are no money fines, offences bring the police instead.
 
 The list is `tools/audit/known-faults.json`; the check fails only on what is not in it. The largest of each kind:
 
+- **Gravel across the mouth of a side road.** The side road is cut off where the highway's gravel begins, so a strip of gravel 5 to 8 cm lower crosses the mouth at some joints (km 248.3).
 - **Steps beside ramps.** Where a ramp's lane leaves the highway while it already climbs, a wedge of 5 to 10 m has a step beside the road, 16 to
   28 cm high at 7 places (km 14.4, 15.5, 43.9, 54.7, 89.7, 442.2, 484.6). The ramp's height has to meet the road's before
   `pavement-cut.ts` cuts it.
@@ -49,7 +50,8 @@ The list is `tools/audit/known-faults.json`; the check fails only on what is not
 - Two cars that hit each other still push within one step; only a car against something solid crumples over several.
 - A slow driver who keeps weaving needs almost two minutes to be caught at 60 km/h.
 - A wreck half in a lane holds drivers up: at worst 68 s in the runs measured, while the medics work in the road. In two runs of eight the wreck still
-  stood after four minutes; in one of them a long truck had pulled over between the crews and held the tow truck up.
+  stood after four minutes; in one of them a long truck had pulled over between the crews and held the tow truck up. A crew whose
+  vehicle is pushed off its spot no longer starts its work again, which kept the tow truck waiting too (29 December).
 - To check by hand: the pull of a bent wheel, how hard a crash feels, the crews and the stretcher up close, the tilting bed,
   the siren and radio, and a roadblock with rivals around you.
 
