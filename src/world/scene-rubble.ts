@@ -10,6 +10,7 @@ export function scatter(p:Vec3,n:Vec3,kind:Surface,strength:number){
   rubble.push({x:p.x+n.z*u+n.x*v,y:p.y-.55,z:p.z-n.x*u+n.z*v,vx:n.x*v,vz:n.z*v,kind,time:0,wind:0,windZ:0,floor:p.y-.55,vy:v*2,next:0,hit:0,seed:i});
  }
 }
+/** Height of what a piece that is at a height falls on. It looks down from the piece and never up, or a chip under the eaves would jump on to the roof. */
 type Ground=(x:number,z:number,y:number)=>number|undefined;
 export function pushFragments(p:Vec3,heading:number,speed:number){
  if(Math.abs(speed)<=1)return 0;
@@ -38,7 +39,7 @@ export function sweep(p:Vec3,heading:number,speed:number,dt:number,wind:number,g
   const moving=r.vx*r.vx+r.vz*r.vz>.0004;
   if(ground&&rays>0&&r.time>=r.next&&(moving||r.next===0||r.vy!==0)){
    rays--;r.next=r.time+.14;
-   r.floor=ground(r.x,r.z,r.floor)??r.floor;
+   r.floor=ground(r.x,r.z,r.y)??r.floor;
   }
   if(r.y!==r.floor||r.vy!==0){
    r.vy-=9.81*dt;r.y+=r.vy*dt;
@@ -56,7 +57,7 @@ export function sweep(p:Vec3,heading:number,speed:number,dt:number,wind:number,g
 /** What fell off a wall lies on the ground, as after a load. */
 export function settle(ground:Ground){
  for(const r of rubble){
-  r.y=r.floor=ground(r.x,r.z,r.floor)??r.floor;
+  r.y=r.floor=ground(r.x,r.z,r.y)??r.floor;
   r.vx=r.vz=r.vy=0;r.time=r.next=4;
  }
 }

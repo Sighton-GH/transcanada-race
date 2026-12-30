@@ -19,3 +19,12 @@ it('budgets ground queries and settles shards on a raised deck',()=>{
  for(const shard of rubble){expect(shard.y).toBe(4);expect(shard.vy).toBe(0)}
  rubble.length=0;
 });
+it('drops chips under the eaves to the ground, and never lifts them on to the roof',()=>{
+ rubble.length=0;
+ const p={x:0,y:1.2,z:0},levels=[0,2.1,3.4,4.9];
+ // As the game looks: down from .6 m above the piece (PhysicsWorld.debrisFloor).
+ scatter(p,{x:1,y:0,z:0},'stucco',22);let top=0;
+ for(let i=0;i<360;i++){sweep(p,0,0,1/120,3,(_x,_z,y)=>Math.max(...levels.filter(l=>l<=y+.6)));top=Math.max(top,...rubble.map(r=>r.y));}
+ expect(top).toBeLessThan(1.6);for(const chip of rubble)expect(chip.y).toBe(0);
+ rubble.length=0;
+});

@@ -726,14 +726,14 @@ export class PhysicsWorld {
 
   /** Height of the surface the wheels run on (road, shoulder or ground) at a place in the route frame, looked for from
    * `aboveM` over the expected height to as far under it. Walls, posts and vehicles do not count. */
-  private readonly debrisFloor=(x:number,z:number,y:number)=>this.roadHeightAt(x,z,y,2);
-  roadHeightAt(x: number, z: number, expectedY: number, aboveM = .7): number | undefined {
+  private readonly debrisFloor=(x:number,z:number,y:number)=>this.roadHeightAt(x,z,y,.6,8);
+  roadHeightAt(x: number, z: number, expectedY: number, aboveM = .7, reachM = 2 * aboveM): number | undefined {
     const from = { x: x - this.origin.x, y: expectedY - this.origin.y + aboveM, z: z - this.origin.z }, ray = new RAPIER.Ray(from, { x: 0, y: -1, z: 0 });
     let reach: number | null = null;
     // As for the wheels: colliders added or moved since the last step are only found one by one.
     if (this.queryNeedsRefresh) {
-      for (const collider of this.fixedNear(from, 2 * aboveM + 1)) if (this.surfaces.has(collider)) { const at = collider.castRay(ray, 2 * aboveM, true); if (at >= 0 && at <= 2 * aboveM) reach = Math.min(reach ?? Infinity, at); }
-    } else reach = this.world.castRay(ray, 2 * aboveM, true, undefined, WHEEL_RAY_GROUPS, undefined, undefined, collider => this.surfaces.has(collider))?.timeOfImpact ?? null;
+      for (const collider of this.fixedNear(from, reachM + 1)) if (this.surfaces.has(collider)) { const at = collider.castRay(ray, reachM, true); if (at >= 0 && at <= reachM) reach = Math.min(reach ?? Infinity, at); }
+    } else reach = this.world.castRay(ray, reachM, true, undefined, WHEEL_RAY_GROUPS, undefined, undefined, collider => this.surfaces.has(collider))?.timeOfImpact ?? null;
     return reach === null ? undefined : from.y - reach + this.origin.y;
   }
 
