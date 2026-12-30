@@ -21,6 +21,7 @@ there are no money fines, offences bring the police instead.
 - Warm trees are drawn with the pictures of the game's own trees: `tools/art/trees/build_trees.py` knows the new kinds, their pictures are not made.
 - Driving on the left stops the build. A road is one lane each way or more, as the map says, but never two separate halves: a motorway is one wide road.
 - A side road ends some hundred metres from the highway. Only the highway can be driven for long.
+- Where a drive is taken up in the middle of hairpins, the land that belongs to the road behind the car is missing at first, seen from high above. A drive that comes along the road has it.
 - No list of cars for another country: traffic is the game's own.
 - `scripts/map-maker/colab.py` was run with its heights only: the server with the roads could not be reached from the machine it was tested on.
 - Ground between two bends that lie close together can have holes of up to 100 m on Highway 1 as well (`corridor-ground.ts`): the map check finds one place. It is closed on made roads only,
