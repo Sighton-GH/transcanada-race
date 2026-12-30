@@ -13,27 +13,35 @@ const thin = 'narrow pavement';
 export interface Reference {
   /** How long the road is that was looked at, and what was found on it: how often, and the size that one in twenty exceeds. */
   km: number;
-  kinds: Record<string, { n: number; most: number }>;
+  /** How often on the whole road, how often at most within 10 km, and how large. */
+  kinds: Record<string, { n: number; dense: number; most: number }>;
 }
 /** What the map check finds on a road, by kind. Highway 1's own list is kept beside this file. */
 export function reference(rows: Props[], km: number): Reference {
   const kinds: Reference['kinds'] = {};
   for (const k of [...new Set(rows.map(kind))].sort()) {
-    const sizes = rows.filter(f => kind(f) === k).map(size).sort((a, b) => a - b);
-    kinds[k] = { n: sizes.length, most: sizes[Math.floor(.95 * (sizes.length - 1))] };
+    const those = rows.filter(f => kind(f) === k), sizes = those.map(size).sort((a, b) => a - b), at = those.map(f => Number(f.km)).sort((a, b) => a - b);
+    let dense = 0, first = 0;
+    at.forEach((q, i) => {
+      while (q - at[first]! > 10)
+        first++;
+      dense = Math.max(dense, i - first + 1);
+    });
+    kinds[k] = { n: sizes.length, dense, most: sizes[Math.floor(.95 * (sizes.length - 1))] };
   }
   return { km: Math.round(km * 10) / 10, kinds };
 }
 /**
  * What the map check found on a made road, held against Highway 1. A fault that Highway 1 does not have, one that is
- * larger than its usual ones there, or a kind that comes more often stops the road. The rest is noted.
+ * larger than its usual ones there, or a kind that comes more often stops the road. A short road may have as many as
+ * Highway 1's busiest 10 km, since a town has more junctions than the forest. The rest is noted.
  */
 export function newFaults(rows: Props[], km: number, known: Reference = highway): Note[] {
   const often = new Map<string, number>(), notes: Note[] = [];
   for (const f of rows)
     often.set(kind(f), (often.get(kind(f)) ?? 0) + 1);
   for (const f of [...rows].sort((a, b) => size(b) - size(a))) {
-    const k = kind(f), usual = known.kinds[k], many = usual && often.get(k)! > Math.max(3, 1.5 * usual.n / known.km * km);
+    const k = kind(f), usual = known.kinds[k], many = usual && often.get(k)! > Math.max(3, usual.dense, 1.5 * usual.n / known.km * km);
     const larger = usual && k !== thin && size(f) > usual.most * 1.001, worse = !usual || larger || many;
     notes.push({
       level: worse ? 'stop' : 'note', where: f.leg + ' km ' + Number(f.km).toFixed(3) + ' ' + f.side, what: f.fault + ' ' + f.size, why: (f.cause ?? 'Inspect generated scene') + (!usual ? '. Highway 1 has none' : larger ? '. Highway 1 has up to ' + usual.most : many ? '. Highway 1 has fewer' : '. As on Highway 1')

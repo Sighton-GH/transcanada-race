@@ -3,7 +3,7 @@ import { separation } from './clearance.ts';
 import { appraise, diagonal, loop, slip, type Place, type Way } from './ramps.ts';
 import { dense, xy } from '../design/road.ts';
 import { rules } from '../design/rules.ts';
-import type { Atlas, Design, Ground, Feature, XY } from '../types.ts';
+import type { Atlas, Design, Ground, Feature, Station, XY } from '../types.ts';
 import { hit, dist, index, clamp } from '../geometry.ts';
 interface Meeting {
   /** Station, place and the piece of the other road that is crossed. */
@@ -139,6 +139,8 @@ export function junctions(given: Atlas, d: Design, g: Ground): Atlas {
       }
     }]);
   }
+  /** The share of a turning lane's width at each station: crossings close together share one. */
+  const bay = a.map(() => 0), turning = new Set<Station>();
   const judge = appraise(m, new Set([d.roadId, ...[...replace.keys()].map(f => f.id)])), taken: number[] = [];
   for (const v of list) {
     const { f, i } = v, q = a[i], road = roads.get(v);
@@ -150,12 +152,12 @@ export function junctions(given: Atlas, d: Design, g: Ground): Atlas {
       for (let k = i; k >= 0 && q.s - a[k].s < 120; k--) {
         const w = a[k], ds = q.s - w.s;
         w.speedKmh = Math.min(w.speedKmh, form === 'roundabout' ? 25 : 60);
-        if (form === 'turn') {
-          w.widthM += 3.3 * clamp(Math.min(ds / 15, (120 - ds) / 55));
-          if (ds >= 15 && ds <= 65)
-            w.lanes++;
-        }
+        if (form === 'turn' && ds >= 15 && ds <= 65)
+          turning.add(w);
       }
+      // Room for those who turn off: it comes over 55 m, reaches past the crossing and goes over 50 m.
+      if (form === 'turn')
+        a.forEach((w, k) => { bay[k] = Math.max(bay[k], clamp(Math.min((q.s + 60 - w.s) / 50, (w.s - q.s + 120) / 55))); });
     }
     if (v.how !== 'ramps' || !road)
       continue;
@@ -196,6 +198,11 @@ export function junctions(given: Atlas, d: Design, g: Ground): Atlas {
         made.push(circle(f.id + '-circle-' + i + '-' + n, road.path[w.to], 14, ends[1]));
     }
   }
+  a.forEach((w, k) => {
+    w.widthM += 3.3 * bay[k];
+    if (turning.has(w))
+      w.lanes++;
+  });
   // Then the lanes that end here and go on beside the made road to the next bridge. The nearest reaches the bridge road
   // itself, the next one joins the nearest, so that one lane serves them all.
   const lateral = (p: XY, i: number) => (p[0] - a[i].e) * Math.cos(a[i].heading) - (p[1] - a[i].n) * Math.sin(a[i].heading);

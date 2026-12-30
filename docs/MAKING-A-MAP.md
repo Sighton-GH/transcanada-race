@@ -43,7 +43,7 @@ npm run make:map -- --map node_modules/.cache/maps/coast
 
 30 km take two to four minutes, half of it test drives. The last lines name a folder. Open `report.md` there first: it says whether the road passed, what is still wrong with its kilometre, and what was moved or left out and why. Every single finding is in `report.json`.
 
-The road is driven by itself at 60, 100, 140 and 200 km/h in both directions, on the ground, ramps, bridges and houses that the game really builds. The map check looks for holes, steps, floating things and water that runs uphill. A road passes when it has no kind of fault that Highway 1 doesn't have, none larger and none more often. Highway 1's own numbers are in `scripts/map-maker/highway-1-faults.json`.
+The road is driven by itself at 60, 100, 140 and 200 km/h in both directions, on the ground, ramps, bridges and houses that the game really builds. The map check looks for holes, steps, floating things and water that runs uphill. A road passes when it has no kind of fault that Highway 1 doesn't have, none larger and none more often than on its busiest stretch. Highway 1's own numbers are in `scripts/map-maker/highway-1-faults.json`.
 
 To see it, start the game in the second copy that the command names. No menu of the live game shows the road.
 
