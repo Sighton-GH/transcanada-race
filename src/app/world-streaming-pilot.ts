@@ -88,6 +88,8 @@ export interface PilotGrading {
 }
 /** Surfaces graded at runtime beside the package's road, terrain and shoulder. */
 type RuntimeSurfaceKind = 'barrier' | 'rail' | 'structure' | 'water-silty' | 'water-clear' | 'water-sea' | 'building' | 'roof' | 'sign' | 'sign-metal';
+/** What an outside camera looks over or through (camera-solids.ts). */
+const LOW_KINDS: ReadonlySet<string> = new Set<RuntimeSurfaceKind>(['barrier', 'rail', 'sign', 'sign-metal']);
 interface PilotSurfaceLease {
   groundCoordinates?: number;
   tileId: string;
@@ -905,6 +907,7 @@ export class WorldStreamingPilot {
                 for (const collider of ready.colliders) {
                   physics.enableSurface(collider);
                   if (lease.kind === 'shoulder') physics.shoulders?.add(collider);
+                  if (LOW_KINDS.has(lease.kind)) physics.low?.add(collider); else if (lease.kind === 'roof') physics.lids?.add(collider);
                 }
                 if (ready.target === visualTarget) { ready.show?.(); continue; }
                 // The renderer was replaced meanwhile: its successor draws the tile, the colliders stay.
@@ -916,6 +919,7 @@ export class WorldStreamingPilot {
               lease.collision = lease.visualOnly || !solidPart(lease.mesh, lease.uvs) ? null : physics.addSurface(lease.mesh, lease.anchor, lease.kind === 'terrain', lease.uvs);
               if(lease.kind==='building'&&lease.collision)physics.registerBuilding?.(lease.collision,lease.mesh,lease.anchor,lease.mesh.facades);
               if (lease.kind === 'shoulder' && lease.collision) physics.shoulders?.add(lease.collision);
+              if (lease.collision && LOW_KINDS.has(lease.kind)) physics.low?.add(lease.collision); else if (lease.collision && lease.kind === 'roof') physics.lids?.add(lease.collision);
               cleanups.push(() => {
                 if (!lease.collision) return;
                 physics.removeSurface(lease.collision);

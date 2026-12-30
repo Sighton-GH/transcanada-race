@@ -100,6 +100,7 @@ import {fitOrbit,orbitLimitM,WATCH_CAMERA,WatchCameraRig} from './watch-camera';
 import type {OrbitPose} from './menu-camera';
 const UPSCALED_FLOOR=.67;
 import {ChaseFollow} from './chase-camera';
+import {CameraRoom,type CameraSolids} from './camera-room';
 import {checkReadyNowAndThen} from './ready-check';
 import {DEPTH_OPTIONS,NEAR_M} from './depth';
 import type {BodyPresenter} from '../app/drive-presentation';
@@ -164,6 +165,7 @@ export class GameRenderer {
  private readonly mobile=isMobileDevice();private readonly maxPixelRatio=this.mobile?MOBILE_PIXEL_RATIO:MAX_PIXEL_RATIO;
  /** Looking around with the mouse while driving (mouse-look.ts). */private readonly look=new MouseLook();private readonly stopLook:()=>void;
  private readonly chase=new ChaseFollow();private readonly chaseOffset=Vector3.Zero();
+ /** What the outside cameras may not go through; the game sets it. */cameraSolids:CameraSolids|null=null;private readonly room=new CameraRoom();/** How far the orbit was drawn in for the last picture, to be out of a house or the ground. */private orbitHeldM=0;
  /** Where the other cars, the helicopter and the support truck are drawn in this frame (src/app/drive-presentation.ts); null draws them where they are. */private presenter:BodyPresenter|null=null;
  private menuMotionS=0;private menuOrbitRelease:OrbitPose|null=null;
  private winch:ReturnType<typeof winches>;
@@ -322,13 +324,14 @@ export class GameRenderer {
   else this.orbit.upperRadiusLimit=60;
  }
  setCamera(mode:CameraMode){
+  this.letOrbitOut();
   if(mode==='menu'){this.mirrors?.dispose();this.mirrors=null;}else if(mode!=='cockpit')this.mirrors?.suspend();
   if(this.mode==='menu'&&mode!=='menu'&&this.menuOrbitRelease){applyOrbitPose(this.orbit,this.menuOrbitRelease);this.menuOrbitRelease=null;this.menuMotionS=0;}
   if(mode==='menu'){if(!this.menuOrbitRelease)this.menuOrbitRelease=captureOrbitPose(this.orbit);if(this.mode!=='menu')this.menuMotionS=0;}
   // Watch mode (autopilot) orbits the moving car from its own default pose.
   if(mode==='watch'&&this.mode!=='watch')this.watchRig.reset(this.orbit);
   this.orbit.lowerRadiusLimit=mode==='watch'?WATCH_CAMERA.lowerRadiusLimitM:2.8;this.fitZoom(mode,0);
-  if(mode!=='chase'||this.mode!=='chase')this.chase.reset();
+  if(mode!=='chase'||this.mode!=='chase'){this.chase.reset();this.room?.reset();}
   this.camera.minZ=mode==='cockpit'?NEAR_M.cockpit:NEAR_M.drive;this.orbit.minZ=mode==='menu'||mode==='photo'?NEAR_M.showroom:NEAR_M.orbit;
   this.orbit.fov=.8;
   this.look.reset();this.mode=mode;this.applyFov();this.orbit.detachControl();if(mode==='photo'||mode==='menu'||mode==='replay'||mode==='watch'){this.scene.activeCamera=this.orbit;if(mode!=='menu')this.orbit.attachControl(this.canvas,true);}else this.scene.activeCamera=this.camera;
@@ -344,7 +347,7 @@ export class GameRenderer {
  /** The drive stopped for a menu or the car was moved: let go of the mouse, and look at the road again. */
  endMouseLook(){this.look.reset();}
  /** Put the watch camera back behind the car (the camera key in watch mode). */
- resetWatchCamera(){if(this.mode==='watch')this.watchRig.reset(this.orbit);}
+ resetWatchCamera(){this.letOrbitOut();if(this.mode==='watch')this.watchRig.reset(this.orbit);}
  get cameraMode(){return this.mode;}
  setReplayFrame(frame:ReplayFrame|null){this.replayFrame=frame;}
  /** Compile the actual view before starting its authoritative clock. Shader stalls must not consume race time. */
@@ -507,6 +510,7 @@ export class GameRenderer {
   const forward=new Vector3(Math.sin(state.heading),0,Math.cos(state.heading)),pos=player.root.position;{const before=this.look.zoom.seat;this.look.update(dt,state.speedMps,this.settings.reducedMotion);if(this.look.zoom.seat!==before)this.applyFov();}
   if(this.mode==="cockpit"&&this.settings.cameraShake&&!this.settings.reducedMotion)this.seatMotion.step(getVehicleDefinition(state.definitionId).massKg,state.lateralAccelerationMps2,state.accelerationMps2,dt);else this.seatMotion.reset();
   {const arrived=campaign.status==='finished';if(arrived&&!this.arrived)this.arrivalPending=true;if(!arrived){if(this.arrived)clearArrival(this.canvas);this.arrivalPending=false;}this.arrived=arrived;}
+  this.letOrbitOut();
   this.showroom.show(this.garageView&&this.mode==='menu',player,this.playerDefinition,this.orbit);
   if(this.mode==='menu'){
    if(!this.settings.reducedMotion)this.menuMotionS+=dt;
@@ -534,10 +538,32 @@ export class GameRenderer {
    // Road shake sits on top of the followed position (it is not fed back into it, which made it depend on the frame rate).
    const shake=this.settings.cameraShake&&!this.settings.reducedMotion?Math.min(.06,Math.abs(state.speedMps)*.0005)*Math.sin(campaign.elapsedS*33):0;(this.up??Vector3.Up()).scaleToRef(shake,this.chaseOffset);this.camera.position.addInPlace(this.chaseOffset);const target=pos.add(forward.scale(8)).add((this.up??Vector3.Up()).scale(.9));if(this.look.active)this.lookAround(pos,forward,target);this.camera.setTarget(target);
    const crash=this.crashView;if(crash?.orbit){const a=state.heading+Math.PI+crash.orbit.angleRad;this.camera.position.set(pos.x+Math.sin(a)*crash.orbit.distanceM,pos.y+crash.orbit.heightM,pos.z+Math.cos(a)*crash.orbit.distanceM);this.camera.setTarget(pos.add(new Vector3(0,.5,0)));}
-   if(crash)this.camera.position.addInPlaceFromFloats(crash.shake.x,crash.shake.y,crash.shake.z);}
+   if(crash)this.camera.position.addInPlaceFromFloats(crash.shake.x,crash.shake.y,crash.shake.z);
+   this.keepOutside(pos,target,!!crash?.orbit,dt);}
+  this.holdOrbit();
   if(this.crashEffects&&this.mode!=='menu'){const def=getVehicleDefinition(state.definitionId);this.crashEffects.eye=this.scene.activeCamera?.position??null;this.crashEffects.update(dt,state,Vector3.TransformCoordinates(bonnetLocal(def),player.root.computeWorldMatrix(true)),pos.y-def.cogHeightM);}
   this.pendingVisualUpdate={state,campaign};
  }
+ /** Takes the chase camera, or the one that circles a wreck, out of walls, ground and trucks (camera-room.ts). Kept in chaseOffset as a turn of the view is. */
+ private keepOutside(pos:Vector3,target:Vector3,wreck:boolean,dt:number){
+  if(!this.cameraSolids)return;
+  const up=this.up??Vector3.Up(),centre=pos.add(up.scale(.9)),eye=this.camera.position,o=this.origin,far=(v:Vector3)=>({x:v.x+o.x,y:v.y+o.y,z:v.z+o.z}),here=far(eye);
+  const at=this.room.place(this.cameraSolids,far(centre),here,up,dt);if(at===here)return;
+  const from=eye.clone();eye.set(at.x-o.x,at.y-o.y,at.z-o.z);this.chaseOffset.addInPlace(eye).subtractInPlace(from);
+  // From above, or from close by, it looks down to where the car is in the picture as well as the way ahead of it.
+  const near=Vector3.Distance(eye,centre),share=wreck?1:.6*Math.max(Math.min(1,this.room.raise/.8),1-Math.min(1,near/6));
+  this.camera.setTarget(Vector3.Lerp(target,centre,share));
+ }
+ /** An orbit stands where the viewer put it, unless that is in a house or under the ground: then as far in as it is out of it. */
+ private holdOrbit(){
+  if(!this.cameraSolids||this.mode!=='watch'&&this.mode!=='photo'&&this.mode!=='replay')return;
+  const orbit=this.orbit,{alpha,beta,radius,target}=orbit,o=this.origin,lean=new Quaternion();Quaternion.FromUnitVectorsToRef(Vector3.UpReadOnly,orbit.upVector,lean);
+  const eye=new Vector3(Math.cos(alpha)*Math.sin(beta),Math.cos(beta),Math.sin(alpha)*Math.sin(beta)).applyRotationQuaternionInPlace(lean).scaleInPlace(radius).addInPlace(target);
+  const way=target.subtract(eye).normalize(),by=this.cameraSolids.buried({x:eye.x+o.x,y:eye.y+o.y,z:eye.z+o.z},way,Math.max(0,radius-1.5));
+  if(by>0){orbit.radius=radius-by;this.orbitHeldM=by;}
+ }
+ /** Back to the viewer's own distance before anything reads or moves the orbit; what they zoomed since stays. */
+ private letOrbitOut(){if(this.orbitHeldM){this.orbit.radius+=this.orbitHeldM;this.orbitHeldM=0;}}
  /** Turns the chase camera and what it looks at around the car. The turn is kept in chaseOffset, so the camera's own following never sees it. */
  private lookAround(pos:Vector3,forward:Vector3,target:Vector3){
   const up=this.up??Vector3.Up(),centre=pos.add(up.scale(.9)),turn=Quaternion.RotationAxis(up,this.look.yaw).multiplyInPlace(Quaternion.RotationAxis(Vector3.Cross(up,forward).normalize(),this.look.pitch));

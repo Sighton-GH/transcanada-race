@@ -132,6 +132,8 @@ export class LandSolidField {
     }
     return false;
   }
+  /** What stands on each tile, for the cameras (camera-solids.ts). */
+  *landTiles(): Generator<SolidLand> { for (const { land } of this.tiles.values()) yield land; }
   /** The tree a collider stands for, if it is one. */
   treeOf(handle: number): Solid['tree'] { return this.trees.get(handle); }
   /** After the physics origin moved: what is on stays where it stands. */

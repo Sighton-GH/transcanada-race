@@ -25,6 +25,7 @@ import type { CollisionEvent, TotalledCause, Vec3, VehicleEnvironment, VehicleIn
 import { TruckBody } from './truck-body';
 import { BELT_GROUPS, BODY_GROUPS, CAR_GROUPS, FLOOR_GROUPS, GROUND_GROUPS, ON_ROAD_GROUPS, PLAYER_CAR_GROUPS, SOLID_GROUPS, STEEP_GROUPS, TreeColliderField, WHEEL_RAY_GROUPS, SMOOTH_WALL } from './tree-colliders';
 import { LandSolidField, type PlanOfCar } from './land-solids';
+import { TALL_VEHICLE_M } from './camera-solids';
 import { ParkedField } from './parked-solids';
 
 /** How much of a car's length and width is crushed in all, metres. */
@@ -390,7 +391,7 @@ export class PhysicsWorld {
   }
   removeSurface(collider: Collider): void {
     this.buildingCleanup.get(collider)?.();this.buildingCleanup.delete(collider);
-    this.terrainTops.delete(collider); this.extents.delete(collider); this.lowest = undefined;
+    this.terrainTops.delete(collider); this.extents.delete(collider); this.low.delete(collider); this.lids.delete(collider); this.lowest = undefined;
     if (this.surfaces.delete(collider) || this.staged.delete(collider)) {
       const steep = this.steep.get(collider); if (steep) { this.steep.delete(collider); this.world.removeCollider(steep, true); }
       this.world.removeCollider(collider, true);
@@ -709,6 +710,19 @@ export class PhysicsWorld {
     for (const [collider, e] of this.extents) if (collider.collisionGroups()!==0 && x > e.minX - reach && x < e.maxX + reach && z > e.minZ - reach && z < e.maxZ + reach && y > e.lowest - reach && y < e.top + reach) near.push(collider);
     return near;
   }
+
+  /** Surfaces that a camera looks over or through: barriers, railings, signs. */
+  readonly low = new Set<Collider>();
+  /** The lids of houses, whose faces look down. */
+  readonly lids = new Set<Collider>();
+  /** For the cameras (camera-solids.ts): what they may not go through, near a place in the route's frame. */
+  *wallsNear(at: Readonly<Vec3>, reachM: number): Generator<Collider> {
+    const reach = reachM + .5;
+    for (const [collider, e] of this.extents) if (!this.low.has(collider) && !this.fixtures.has(collider) && collider.isEnabled() && at.x > e.minX - reach && at.x < e.maxX + reach && at.z > e.minZ - reach && at.z < e.maxZ + reach && at.y > e.lowest - reach && at.y < e.top + reach) {
+      yield collider; const steep = this.steep.get(collider); if (steep) yield steep;
+    }
+  }
+  *tallVehicles(): Generator<VehicleState> { for (const { state } of this.agents.values()) if (getVehicleDefinition(state.definitionId).heightM >= TALL_VEHICLE_M) yield state; }
 
   /** Height of the surface the wheels run on (road, shoulder or ground) at a place in the route frame, looked for from
    * `aboveM` over the expected height to as far under it. Walls, posts and vehicles do not count. */

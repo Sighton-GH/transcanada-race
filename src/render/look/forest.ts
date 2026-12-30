@@ -40,6 +40,8 @@ export interface ForestGround {readonly lon:number;readonly lat:number;readonly 
 /** One tree as it is drawn. `y` is the ground under it. */
 export interface ForestTree {readonly source?:object;readonly x:number;readonly y:number;readonly z:number;readonly heightM:number;readonly model:number;readonly species:ForestSpecies;readonly own:number;readonly widthScale:number;readonly aboveSeaM:number;readonly crowd:number;readonly lon:number;readonly lat:number}
 
+/** Share of a tree's leaves and wood left out where it stands between an outside camera and the car: the car shows through, and the tree is still there to be seen. */
+export const THINNED=.62;
 /** By level of detail: share of the drawn-only forest, how far near models reach (m) and how many there are, how far trees throw shadows (m) and how many do. */
 export const FOREST_LEVELS:readonly {readonly fill:number;readonly nearM:number;readonly near:number;readonly shadowM:number;readonly shadows:number}[]=[
  {fill:0,nearM:0,near:0,shadowM:0,shadows:0},
@@ -550,7 +552,7 @@ export class Forest {
  }
  /**
   * Once a frame, before drawing. `eye` and `car` are in scene metres, `origin` is the floating origin (what to add for the
-  * route's frame), `clear` fades trees between an outside camera and the car.
+  * route's frame), `clear` thins out trees between an outside camera and the car.
   */
  update(eye:Vector3,origin:{x:number;y:number;z:number},car:{x:number;y:number;z:number},clear:boolean,timeS:number,windy:number,sunward:{x:number;y:number;z:number}):void{
   const s=this.state,level=FOREST_LEVELS[this.detail]!;if(trials.sharp==='a'){
@@ -558,7 +560,7 @@ export class Forest {
    s.previousEyeX=this.eye?this.eye.x-origin.x:eye.x
    s.previousEyeZ=this.eye?this.eye.z-origin.z:eye.z
   }
-  s.timeS=timeS;s.windy=windy;s.car.x=car.x;s.car.y=car.y+.6;s.car.z=car.z;s.clear=clear?.94:0;
+  s.timeS=timeS;s.windy=windy;s.car.x=car.x;s.car.y=car.y+.6;s.car.z=car.z;s.clear=clear?THINNED:0;
   const x=eye.x+origin.x,z=eye.z+origin.z,azimuth=Math.atan2(sunward.x,sunward.z);
   if(this.close.update(x,z,this.detail,this.look))this.at=null;s.closeReachM=this.close.reachM;
   const eye0=this.eye,goX=eye0?x-eye0.x:0,goZ=eye0?z-eye0.z:0,moved=Math.hypot(goX,goZ);this.eye={x,z};
