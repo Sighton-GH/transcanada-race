@@ -79,6 +79,8 @@ async function walkRound(atM: number, most = 60, backs = 1) {
       const at = { x, y: y + 1.4, z }; if (walk.solids.buried(at, UP, 60) > 0) continue;
       // A car can stand there: on this ground, with room over its roof and round its body.
       if ((walk.see(at, UP, 60)?.m ?? 60) < 1.6 || (walk.see(at, { x: 0, y: -1, z: 0 }, 60)?.m ?? 0) < 1 || [0, 1, 2, 3, 4, 5].some(a => (walk.see(at, { x: Math.sin(a), y: 0, z: Math.cos(a) }, 9)?.m ?? 9) < 1)) continue;
+      // Not shut in: a bridge's abutment is a hollow block of up to 27 m across, with the ground inside it.
+      if (!Array.from({ length: 12 }, (_, a) => a * Math.PI / 6).some(a => (walk.see(at, { x: Math.sin(a), y: 0, z: Math.cos(a) }, 30)?.m ?? 30) >= 30) && (walk.see(at, UP, 60)?.m ?? 60) < 60) continue;
       if (![0, 1, 2, 3, 4, 5].some(a => /building|things|structure/.test(walk.see(at, { x: Math.sin(a), y: 0, z: Math.cos(a) }, 9)?.kind ?? ''))) continue;
       const car = { x, y, z, heading: share() * 2 * Math.PI }; found.cars++;
       for (let k = 0; k < 8; k++) for (const [pitch, zoom] of [[0, 1], [-.1, 1], [0, 2.5]] as const) {
@@ -94,22 +96,20 @@ async function walkRound(atM: number, most = 60, backs = 1) {
 }
 
 describe('round the real buildings', () => {
-  it.each([['Upper Levels', 8_000], ['Kamloops', 443_000], ['Sicamous', 586_000]])('the camera never goes into one and nothing one-sided is seen from behind: %s', { timeout: 60_000 }, async (_name, at) => {
-    const found = await walkRound(at); expect(found.cars).toBeGreaterThan(40);
+  it.each([['Upper Levels', 8_000, 40, 1], ['Kamloops', 443_000, 40, 1], ['Sicamous', 586_000, 40, 1], ['the bridges at Tappen', 540_000, 20, 4]])('the camera never goes into one and nothing one-sided is seen from behind: %s', { timeout: 60_000 }, async (_name, at, cars, lines) => {
+    // Between bridges a line can meet a back through a far slit, as along the whole route below.
+    const found = await walkRound(at, 60, lines); expect(found.cars).toBeGreaterThan(cars);
     // Without the rule it does, so the walk sees it.
-    expect(found.insideBefore).toBeGreaterThan(20);
+    expect(found.insideBefore).toBeGreaterThan(cars / 2);
     expect(found.inside).toEqual([]); expect(found.behindWalls).toEqual([]);
   });
-  /** Places found on the whole route that stay for now (docs/KNOWN-ISSUES.md): gaps beside bridge decks and over two canopies, by kilometre, with the most views there that may show one. */
-  const OPEN_FROM_BELOW: Readonly<Record<string, number>> = { '442.0': 3, '444.0': 11, '540.0': 15, '656.0': 4, '778.0': 12, '902.0': 11 };
   const span = process.env.TCR_CAMERA_ROUTE;
   it.skipIf(!span)('all along the route', { timeout: 3 * 3600_000 }, async () => {
     const [from, to] = span!.split(':').map(Number) as [number, number], { route } = await raceWorld(), bad: string[] = [];
     for (let at = from; at < Math.min(to, route.length); at += 2_000) {
       // Under a bridge an eye can look up through a slit beside the deck: up to three lines. In a house nearly all meet a back.
       const found = await walkRound(at, 40, 4);
-      if (found.inside.length > (OPEN_FROM_BELOW[(at / 1000).toFixed(1)] ?? 0)) bad.push(...found.inside);
-      bad.push(...found.behindWalls);
+      bad.push(...found.inside, ...found.behindWalls);
     }
     expect(bad).toEqual([]);
   });

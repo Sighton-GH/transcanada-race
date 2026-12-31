@@ -21,7 +21,7 @@ const VIEWS: readonly Omit<View, 'km'>[] = [{ offM: 1.8, upM: 1.2, turnDeg: 0 },
 const MAY_CHANGE = .04;
 
 /** What the check of the whole route found and stays for now (docs/KNOWN-ISSUES.md): the kind and the chainage in kilometres. */
-const KNOWN: readonly (readonly [string, number])[] = [['things', 3.56], ['sign-metal', 145.15], ['sign-metal', 58.96], ['things', 117.38], ['building', 106.29], ['building', 194.79], ['things', 551.21], ['things', 280.06], ['things', 465.48]];
+const KNOWN: readonly (readonly [string, number])[] = [['things', 3.56], ['sign-metal', 145.15], ['things', 117.38], ['building', 106.29], ['building', 194.79], ['things', 551.21], ['things', 280.06], ['things', 465.48]];
 
 async function hanging(from: number, to: number): Promise<string[]> {
   const { race, tiles } = await drawnTiles([[from, to]]), mine = tiles.filter(t => t.interval[0] <= to && t.interval[1] > from);
@@ -75,6 +75,39 @@ describe('what a player would call a glitch', () => {
     }
     expect(ends).toBeGreaterThan(300); expect(broken).toEqual([]);
   }, 60_000);
+  it('gives a lane beside a highway bridge a deck of its own', async () => {
+    const race = await raceWorld(), bare: string[] = []; let decks = 0;
+    for (const { offsetM, world: { route } } of race.sections) for (const plan of linkPlans(route)) for (const { spec, rows } of plan.links) {
+      const over = rows.filter(row => row.beside && !row.hideAll && row.right - row.left > .3 && route.sample(row.s).structure === 'bridge'); decks += over.length;
+      const none = over.filter(row => !row.bridge); if (none.length) bare.push(`${spec.name ?? spec.id} at km ${((none[0]!.s + offsetM) / 1000).toFixed(2)}`);
+    }
+    expect(decks).toBeGreaterThan(400); expect(bare).toEqual([]);
+  }, 60_000);
+  /** The ends of two bridges that cross their street at an angle, and of one with a slip lane beside it. */
+  it.each([540_030, 778_180, 902_210])('leaves no road without an underside where the ground falls away below it, %i m along the route', { timeout: 120_000 }, async at => {
+    const walk = await CameraWalk.at([[at, at + 1]]), { route } = await raceWorld(), sheets: string[] = [], down = { x: 0, y: -1, z: 0 }; let seen = 0;
+    try {
+      for (let s = at - 90; s < at + 90; s += 3) for (let off = -27; off <= 12; off += 1.5) {
+        const p = route.sample(s), from = { x: p.x + Math.cos(p.heading) * off, y: p.y + 3, z: p.z - Math.sin(p.heading) * off };
+        // Pavement, whatever lies right on it or under it, and the first thing below that is none. A deck is 1.8 m deep; verges and kerbs take up to 3 m.
+        let look = walk.see(from, down, 8), depth = 0; if (!look || !/^(road|shoulder)/.test(look.kind)) continue; const top = look.m; seen++;
+        do { depth += look.m + .02; look = walk.see({ ...from, y: from.y - depth }, down, 40); } while (look && /^(road|shoulder)/.test(look.kind) && depth - top < 1.5);
+        if (look?.kind === 'terrain' && depth + look.m - top > 3) sheets.push(`${s} m, ${off} m beside: ${(depth + look.m - top).toFixed(1)} m of air`);
+      }
+    } finally { walk.dispose(); }
+    expect(seen).toBeGreaterThan(400); expect(sheets).toEqual([]);
+  });
+  it('lets the grass between two ramps go down with them', async () => {
+    // At 202 Street two ramps leave the highway side by side: the strip between them stood up to 6 m over both.
+    const walk = await CameraWalk.at([[58_990, 58_991]]), { route } = await raceWorld(), high: string[] = [];
+    try {
+      for (let s = 58_984; s < 58_996; s++) for (let off = -22; off <= -19; off += .5) {
+        const p = route.sample(s), look = walk.see({ x: p.x + Math.cos(p.heading) * off, y: p.y + 3, z: p.z - Math.sin(p.heading) * off }, { x: 0, y: -1, z: 0 }, 30);
+        if (look && look.m < 3 + 5) high.push(`${s} m, ${off} m beside: ${(3 - look.m).toFixed(1)} m`);
+      }
+    } finally { walk.dispose(); }
+    expect(high).toEqual([]);
+  }, 120_000);
   const span = process.env.TCR_FLOATING;
   it.skipIf(!span)('leaves nothing in the air along the route', { timeout: 3 * 3600_000 }, async () => {
     const [from, to] = span!.split(':').map(Number) as [number, number], { route } = await raceWorld(), bad = new Set<string>();

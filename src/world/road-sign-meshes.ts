@@ -65,6 +65,8 @@ export interface SignMeshOptions { route: WorldRoute; signs: readonly PlacedSign
 const BANK_CLEARANCE_M = .4;
 /** With the ground further below the road than this, a sign at its pavement stands on a deck. */
 const DECK_ABOVE_M = 3.6;
+/** The same where the highway is on no bridge: beside a ramp that goes down to a street under it the ground lies this far down. */
+const BANK_BELOW_M = 6;
 
 /** Faces and metal of the given signs on a tile, standing on its final graded terrain. */
 export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOptions): SignTileMeshes {
@@ -92,7 +94,7 @@ export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOption
     /** Foot of a post or pole, a little into what it stands on. */
     const foot = (p: V) => { const g = groundAt(p);
       // A sign that is counted to the pavement can stand on the grass between two roadways, which lies lower. Far below is what a deck crosses.
-      if (head.onPavement || onBridge) return Math.min(roadY, g !== undefined && roadY - g < DECK_ABOVE_M ? g : roadY) - .6;
+      if (head.onPavement || onBridge) return Math.min(roadY, g !== undefined && roadY - g < (onBridge ? DECK_ABOVE_M : BANK_BELOW_M) ? g : roadY) - .6;
       return (g === undefined ? roadY : overhead ? Math.min(g, roadY + 2) : Math.min(g, base)) - .6; };
     const faceStart=faces.positions.length, metalStart=metal.positions.length, firstIndex=metal.indices.length;
     let top = -Infinity, low = Infinity;

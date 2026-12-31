@@ -108,6 +108,8 @@ export const PIER_SPACING_M = 42;
 export const PIER_MIN_CLEARANCE_M = 2.5;
 /** Twin decks farther apart than this stand on abutments of their own. */
 const TWIN_ABUTMENT_M = 8;
+/** So far from a bridge's end its slab may run on under the approach road, while the ground there lies below it. */
+const APPROACH_SLAB_M = 60;
 /** Grass median strip: stations across it (fractions of its width) and how far each sags below
  * the line between the two verges, as a share of the swale depth (a rounded V). */
 export const MEDIAN_STATIONS = [0, .12, .3, .5, .7, .88, 1] as const;
@@ -421,6 +423,12 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
         const p0 = at + k - 1, p1 = p0 + 1, q0 = end + k - 1, q1 = q0 + 1;
         if ((side === 1) === (to === 1)) skirtIndices.push(p0, q0, p1, p1, q0, q1); else skirtIndices.push(p0, p1, q0, p1, q1, q0);
       }
+      // Its side under the deck, past the abutment's face: without it the slope showed its back to whoever stands below the bridge.
+      const [top, tip] = [from[0]!, end * 3 - base * 3], foot = base + skirtPositions.length / 3, y = skirtPositions[tip + 1]!;
+      if (top[1] - y > .5) {
+        skirtPositions.push(top[0], y, top[2]); skirtUvs.push(...uvAt(top[0], top[2]));
+        if ((side === 1) === (to === 1)) skirtIndices.push(at, foot, end); else skirtIndices.push(at, end, foot);
+      }
     }
   }
 
@@ -437,13 +445,15 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     const y0 = row.left[1], y1 = o.innerY - .02;
     const across = (stations: readonly number[]) => {
       const at = base + skirtPositions.length / 3;
-      for (const f of stations) {
+      const pavement = stations.map(f => input.medianPavement?.(row.chainage, row.left[0] + row.outLeft[0] * o.verge * f, row.left[2] + row.outLeft[1] * o.verge * f, 1.2));
+      stations.forEach((f, k) => {
         const d = o.verge * f, x = row.left[0] + row.outLeft[0] * d, z = row.left[2] + row.outLeft[1] * d;
-        const pavement = input.medianPavement?.(row.chainage, x, z, 1.2);
         const level = y0 + (y1 - y0) * f - o.median.swaleDepthM * (medianSag.get(f) ?? 0);
-        skirtPositions.push(x, pavement === undefined || !f || f === 1 ? level : Math.min(level, pavement - .17), z);
+        // Between two ramps that go down side by side the grass goes down with them: no ridge stays up at the highway's height.
+        const before = pavement.slice(0, k).reverse().find(y => y !== undefined), after = pavement.slice(k + 1).find(y => y !== undefined), low = pavement[k] ?? (before !== undefined && after !== undefined ? Math.max(before, after) : undefined);
+        skirtPositions.push(x, low === undefined || !f || f === 1 ? level : Math.min(level, low - .17), z);
         const [u, w] = uvAt(x, z); skirtUvs.push(u, w);
-      }
+      });
       return at;
     };
     // A flat strip beside the concrete barrier is one plane: a row of narrow slivers otherwise.
@@ -724,6 +734,27 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
       block(between(bl, br, i / n), between(bl, br, j / n), between(al, ar, i / n), between(al, ar, j / n)); i = j;
     }
   };
+  const whole = (r: Row) => [shift(outerLeft(r), r.outLeft, BARRIER_WIDTH_M), shift(r.right, r.outRight, BARRIER_WIDTH_M)] as const;
+  const slabBetween = ([plo, pro]: readonly [Edge, Edge], [l, r]: readonly [Edge, Edge], along: number) => {
+    const drop = (p: readonly number[], d: number) => [p[0]!, p[1]! - d, p[2]!];
+    // Fascias on both edges, from the barrier foot down to the deck's underside.
+    quad(drop(pro, .3), drop(r, .3), drop(r, DECK_DEPTH_M), drop(pro, DECK_DEPTH_M), along);
+    quad(drop(plo, .3), drop(l, .3), drop(l, DECK_DEPTH_M), drop(plo, DECK_DEPTH_M), along);
+    // Soffit across the deck.
+    quad(drop(plo, DECK_DEPTH_M), drop(pro, DECK_DEPTH_M), drop(r, DECK_DEPTH_M), drop(l, DECK_DEPTH_M), along);
+  };
+  // The slab runs on past the bridge's end as long as the ground there, or beside it at an angle, still lies under the
+  // approach road: without it the road is a sheet seen from below.
+  const hollow = ([l, r]: readonly [Edge, Edge]) => [0, .125, .25, .375, .5, .625, .75, .875, 1].some(t => { const y = ground.height(l[0] + (r[0] - l[0]) * t, l[2] + (r[2] - l[2]) * t); return y !== null && l[1] + (r[1] - l[1]) * t - y > DECK_DEPTH_M - .3; });
+  const nearBridge = (s: number) => { for (let d = -APPROACH_SLAB_M; d <= APPROACH_SLAB_M; d += 4) if (s + d >= 0 && s + d <= route.length && route.sample(s + d).structure === 'bridge') return true; return false; };
+  // Two directions far apart, or with ramps going down between them, have a slab each, as their bridges do.
+  const parted = (row: Row) => wide(row) && (row.opposite!.verge > TWIN_ABUTMENT_M || MEDIAN_STATIONS.some(f => input.medianPavement?.(row.chainage, row.left[0] + row.outLeft[0] * row.opposite!.verge * f, row.left[2] + row.outLeft[1] * row.opposite!.verge * f, 1.2) !== undefined));
+  const approaches = rows.map(row => { if (row.bridge || row.tunnel || !nearBridge(row.chainage)) return null; const pieces = parted(row) ? slabs(row) : [whole(row)]; return { pieces, low: pieces.map(hollow) }; });
+  for (let i = 1; i < rows.length; i++) {
+    // Also between the last open row and the next, where the ground has come up past the slab's underside, and on to the bridge itself.
+    const [a, b] = [i - 1, i].map(k => approaches[k] ?? (rows[k]!.bridge ? { pieces: slabs(rows[k]!), low: [false, false] } : null)); if (!a || !b || !a.low.concat(b.low).includes(true)) continue;
+    if (a.pieces.length === b.pieces.length) a.pieces.forEach((piece, n) => { if (a.low[n] || b.low[n]) slabBetween(piece, b.pieces[n]!, rows[i]!.chainage); }); else slabBetween(whole(rows[i - 1]!), whole(rows[i]!), rows[i]!.chainage);
+  }
   const inClearSpan = (chainage: number) => (input.clearSpans ?? []).some(([from, to]) => chainage > from && chainage < to);
   let bridgeStart = -Infinity, lastPier = -Infinity;
   for (let i = 0; i < rows.length; i++) {
@@ -736,17 +767,10 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
     if (previousRow && !previousRow.bridge) abutment(row, previousRow);
     if (next && !next.bridge) abutment(row, next);
     if (previousRow?.bridge) {
-      const previousSlabs = slabs(previousRow), slab = slabs(row), drop = (p: readonly number[], d: number) => [p[0]!, p[1]! - d, p[2]!];
+      const previousSlabs = slabs(previousRow), slab = slabs(row);
       // One deck across a concrete median; two (twin bridges) across a grass one.
-      const whole = (r: Row) => [shift(outerLeft(r), r.outLeft, BARRIER_WIDTH_M), shift(r.right, r.outRight, BARRIER_WIDTH_M)] as const;
       const pairs = previousSlabs.length === slab.length ? slab.map((piece, k) => [previousSlabs[k]!, piece] as const) : [[whole(previousRow), whole(row)] as const];
-      for (const [[plo, pro], [l, r]] of pairs) {
-        // Fascias on both edges, from the barrier foot down to the deck's underside.
-        quad(drop(pro, .3), drop(r, .3), drop(r, DECK_DEPTH_M), drop(pro, DECK_DEPTH_M), row.chainage);
-        quad(drop(plo, .3), drop(l, .3), drop(l, DECK_DEPTH_M), drop(plo, DECK_DEPTH_M), row.chainage);
-        // Soffit across the deck.
-        quad(drop(plo, DECK_DEPTH_M), drop(pro, DECK_DEPTH_M), drop(r, DECK_DEPTH_M), drop(l, DECK_DEPTH_M), row.chainage);
-      }
+      for (const [before, here] of pairs) slabBetween(before, here, row.chainage);
     }
     if (!previousRow?.bridge || !next?.bridge || row.chainage - bridgeStart < PIER_SPACING_M / 2 || inClearSpan(row.chainage)) continue;
     const tx = -row.outRight[1], tz = row.outRight[0];

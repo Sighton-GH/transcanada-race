@@ -1080,8 +1080,10 @@ export function planGroup(route: WorldRoute, group: RoadLinkGroup): GroupPlan {
       for (let i = k; rows[i]; i += step) { const share = 1 - smooth(Math.abs(rows[i]!.u - row.u) / reach); if (share <= 0) break; rows[i]!.y += dy * share; }
     }
   }
-  // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below.
+  // Every part that lies over another road is a deck, so that no wall or abutment stands in the road below; and so is a
+  // lane beside the highway's own bridge: without one it was a sheet in the air, with nothing under it.
   for (const plan of links) {
+    for (const row of plan.rows) if (row.beside && !row.hideAll && row.right - row.left > .3 && route.sample(row.s).structure === 'bridge') row.bridge = true;
     const { rows } = plan, under = (row: LinkRow) => [row.left - .4, (row.left + row.right) / 2, row.right + .4].some(o => index.at(row.x + row.nx * o, row.z + row.nz * o, .3, plan).some(h => h.y < row.y - 2.6 && !(h.row.beside && tunnelTopAt(route, row.s) !== undefined)));
     const reach = rows.map((row, i) => !row.hideAll && row.right - row.left > .05 && [row, rows[i - 1], rows[i + 1]].some(r => r && r.beside === row.beside && under(r)));
     rows.forEach((row, i) => { if (reach[i]) row.bridge = true; });

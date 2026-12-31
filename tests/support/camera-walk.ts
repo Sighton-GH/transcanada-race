@@ -31,9 +31,13 @@ export class CameraWalk {
   private constructor(readonly physics: PhysicsWorld, readonly tiles: readonly DrawnTile[]) {
     this.origin = { ...tiles[tiles.length >> 1]!.anchor }; physics.rebase({ x: this.origin.x - physics.origin.x, y: this.origin.y - physics.origin.y, z: this.origin.z - physics.origin.z });
     for (const tile of tiles) {
+      const flat = (at: ArrayLike<number>, i: number) => `${at[i * 3]!.toFixed(2)},${at[i * 3 + 1]!.toFixed(2)},${at[i * 3 + 2]!.toFixed(2)}`, walls = new Set<string>();
+      for (const s of tile.surfaces) if (s.kind === 'building') for (let i = 0; i < s.positions.length / 3; i++) walls.add(flat(s.positions, i));
       for (const surface of tile.surfaces) {
         if (!WET.test(surface.kind)) { const solid = solidPart(surface as Parameters<typeof solidPart>[0], surface.uvs ?? []); if (solid) { const c = physics.addSurface(solid, tile.anchor, surface.kind === 'terrain'); if (LOW.has(surface.kind)) physics.low.add(c); if (surface.kind === 'roof') physics.lids.add(c); } }
-        this.draw(surface.kind, surface.positions, surface.indices, tile.anchor);
+        // A roof on posts, with no wall at any corner, is drawn with a ceiling of its own (`canopy` in building-shapes.ts), which the solid roof leaves out.
+        const open = (i: number) => surface.kind === 'roof' && [0, 1, 2].every(k => !walls.has(flat(surface.positions, surface.indices[i + k]!)));
+        this.draw(surface.kind, surface.positions, surface.indices, tile.anchor, undefined, open);
       }
       if (tile.ground) {
         physics.land.addTile(tile.id, tile.ground.forest, tile.ground.solidLand ?? { close: new Float32Array(0), things: new Float32Array(0), treeCells: { keys: new Uint32Array(0), starts: new Uint32Array(1), items: new Uint32Array(0) }, thingCells: { keys: new Uint32Array(0), starts: new Uint32Array(1), items: new Uint32Array(0) } });
@@ -49,7 +53,7 @@ export class CameraWalk {
     return new CameraWalk(await PhysicsWorld.create(null, null, createVehicleState('atlas-v16', { ...first })), tiles);
   }
   dispose(): void { this.physics.dispose(); this.drawn.free(); }
-  private draw(kind: string, positions: ArrayLike<number>, indices: Uint32Array, anchor: Point, keep: (first: number) => boolean = () => true): void {
+  private draw(kind: string, positions: ArrayLike<number>, indices: Uint32Array, anchor: Point, keep: (first: number) => boolean = () => true, ceiling: (i: number) => boolean = () => false): void {
     if (WET.test(kind)) return; const large: number[] = [], both: number[] = [], small = !ONE_SIDED.has(kind) && kind !== 'barrier';
     // Many walls of bridges and the ceilings of canopies are made of each face twice, once for either side: those are there from behind too.
     const corner = (i: number) => `${positions[i * 3]!.toFixed(2)},${positions[i * 3 + 1]!.toFixed(2)},${positions[i * 3 + 2]!.toFixed(2)}`, winding = (i: number) => { const c = [0, 1, 2].map(k => corner(indices[i + k]!)), first = c.indexOf([...c].sort()[0]!); return [c[first]!, c[(first + 1) % 3]!, c[(first + 2) % 3]!]; };
@@ -59,7 +63,7 @@ export class CameraWalk {
       const [a, b, c] = [0, 1, 2].map(k => { const at = indices[i + k]! * 3; return [positions[at]!, positions[at + 1]!, positions[at + 2]!] as const; }) as [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], twice = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
       if (twice < (small ? 2 * FACE_M2 : 1e-4)) continue; const [p, q, r] = made.size ? winding(i) : [];
-      (made.has(`${p} ${r} ${q}`) ? both : large).push(indices[i]!, indices[i + 1]!, indices[i + 2]!);
+      (made.has(`${p} ${r} ${q}`) || ceiling(i) ? both : large).push(indices[i]!, indices[i + 1]!, indices[i + 2]!);
     }
     for (const [faces, name] of [[large, kind], [both, `${kind} from both sides`]] as const) {
       if (!faces.length) continue;
