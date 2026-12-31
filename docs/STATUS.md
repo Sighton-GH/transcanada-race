@@ -1,5 +1,9 @@
 # Development status
 
+## A save file that opened onto a road standing still (G16)
+
+A save opened through Import save could stay on the road with its clock standing still and no menu, when the graphics card took over 10 seconds to finish the first picture (seen once in a software drawing check; the live version has it too). It now opens the pause menu, which says what happened, and Continue driving goes on. Test: `tests/import-save-late-graphics.test.ts`.
+
 ## Houses that vanish, people at vehicles, things in the air (G02, G11, G16)
 
 Branch `visual-glitches`, on `303e63e6`.
