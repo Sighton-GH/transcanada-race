@@ -593,7 +593,8 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
   };
   const depths=new Map<LinkRow,number>();
   function depth(r:LinkRow){
-    if(r.bridge)return deck;
+    // Where a lane narrows to nothing on the highway's bridge it ends in the air: no wall goes down from there.
+    if(r.bridge||r.beside&&route.sample(r.s).structure==='bridge')return deck;
     const known=depths.get(r);
     if(known!==undefined)return known;
     let value=deck;

@@ -163,6 +163,8 @@ describe('G03/G06/G15/G22 bridges of the streamed Hope route draw solid and stop
       return { positions, indices };
     }).filter(t => t.indices.length);
     const ground = new SurfaceSampler([...terrain.map(t => ({ positions: placed(t), indices: t.mesh.indices })), ...below]);
+    // Water slows a car down: the lane beside the highway has piers of its own in the river.
+    const rivers = captured.filter(c => c.tileId === tile && /^water/.test(c.kind)).map(t => ({ positions: placed(t), indices: t.mesh.indices })), river = rivers.length ? new SurfaceSampler(rivers) : null;
     // Pier columns: structure far below the deck, clear of the bridge's ends (abutments).
     const clusters: Array<{ points: Array<readonly [number, number, number]>; chainage: number }> = [];
     for (const s of structures) for (let i = 0; i < s.mesh.positions.length; i += 3) {
@@ -183,7 +185,7 @@ describe('G03/G06/G15/G22 bridges of the streamed Hope route draw solid and stop
         if (half <= .4) continue;
         const profile: number[] = [];
         for (let d = half + .5; d <= half + 14; d++) profile.push(ground.sampleHeight(x - tx * d, z - tz * d) ?? NaN);
-        if (!profile.every(Number.isFinite)) continue;
+        if (!profile.every(Number.isFinite) || profile.some((y, k) => (river?.sampleHeight(x - tx * (half + .5 + k), z - tz * (half + .5 + k)) ?? -Infinity) > y)) continue;
         // Nothing else to run into on the way: the walls of the road below, another column.
         const blocked = structures.some(s => { for (let i = 0; i < s.mesh.positions.length; i += 3) { const q = world(s, i), along = (x - q[0]) * tx + (z - q[2]) * tz, beside = Math.abs((q[0] - x) * tz - (q[2] - z) * tx); if (along > half + 1 && along < half + 16 && beside < 2.2 && q[1] < profile[0]! + 4) return true; } return false; });
         if (blocked) continue;
