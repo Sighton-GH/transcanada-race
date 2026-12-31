@@ -423,12 +423,6 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
         const p0 = at + k - 1, p1 = p0 + 1, q0 = end + k - 1, q1 = q0 + 1;
         if ((side === 1) === (to === 1)) skirtIndices.push(p0, q0, p1, p1, q0, q1); else skirtIndices.push(p0, p1, q0, p1, q1, q0);
       }
-      // Its side under the deck, past the abutment's face: without it the slope showed its back to whoever stands below the bridge.
-      const [top, tip] = [from[0]!, end * 3 - base * 3], foot = base + skirtPositions.length / 3, y = skirtPositions[tip + 1]!;
-      if (top[1] - y > .5) {
-        skirtPositions.push(top[0], y, top[2]); skirtUvs.push(...uvAt(top[0], top[2]));
-        if ((side === 1) === (to === 1)) skirtIndices.push(at, foot, end); else skirtIndices.push(at, end, foot);
-      }
     }
   }
 

@@ -625,7 +625,8 @@ function bridge(route: WorldRoute, plan: GroupPlan, link: LinkPlan, mine: (i: nu
     if(solid){
       // Where another road goes on at this level, the body ends at the pavement and stays under that road.
       const edge=(r:LinkRow):[number,number]=>[r.left-(edgeBlocked(route,link,r,-1)?0:PARAPET_WIDTH_M),r.right+(edgeBlocked(route,link,r,1)?0:PARAPET_WIDTH_M)];
-      const under=(r:LinkRow,o:number)=>{const [x,y,z]=linkPoint(r,o);return Math.min(y-.035,...others(x,z,1.2,r.s,r).filter(h=>h.y<y&&h.y>y-1.6).map(h=>h.y-.06));};
+      // Beside the highway the pavement is drawn to its height, some centimetres off the plan's.
+      const under=(r:LinkRow,o:number)=>{const [x,y,z]=linkPoint(r,o);return Math.min(y-(r.beside?.09:.035),...others(x,z,1.2,r.s,r).filter(h=>h.y<y&&h.y>y-1.6).map(h=>h.y-.06));};
       slab("body",a,b,edge(a),edge(b),(r,o)=>top(r,o)-depth(r),under);
     }
     for (const side of [-1, 1] as const) {
