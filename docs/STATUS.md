@@ -11,6 +11,8 @@ Branch `visual-glitches`, on `303e63e6`.
   its rear doors (`src/render/crew-figures.ts`, `src/ai/crew-motion.ts`). `tests/crew-figures.test.ts` watches every frame.
 - **Things in the air:** the ferry terminal, signs in the grass between two roadways, railway girders on a slope and a basketball board stand on or hang from something.
   Chips of a broken wall fall to the ground instead of rising to the roof, and a crash hole keeps the wall's corner, which was a black strip before.
+- **An officer stays in the car** while it only waits in traffic, and gets back in before it drives off. A unit that leaves a roadblock keeps its lane until faster ones behind it
+  are past: it used to cross all lanes in front of them, and they ran into it (`src/ai/world-actors.ts`, `CROSS_OVER`). In 8 chases of a minute, 5 police cars bumped into something, 10 before.
 - **The speed readout** leaves the pause menu's text free, and no lamp post stands through an old charging post at the start.
 - **Checks for glitches:** `tests/visual-glitches.test.ts` finds what hangs in the air, ramps that miss their road, and compares 15 small stored pictures of three places.
   The weekly run does the whole route, with the camera turned round cars beside the buildings. What they still find is on top of `docs/KNOWN-ISSUES.md`.

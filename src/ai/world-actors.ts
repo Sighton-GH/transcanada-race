@@ -163,6 +163,8 @@ function keepLaneLimits(actor: WorldGroundActor, limits: [number, number] | unde
 }
 /** A crew gets out within this distance of the wreck, and an officer within this one of a driver who has stopped, metres; and how long a patrol car waits for one who is still outside, seconds. */
 const SCENE_M=70,AT_WINDOW_M=25,BOARDING_S=1.9;
+/** A unit that leaves a chase slower than this stays in its lane while somebody faster by so much is within so many seconds behind it. */
+const CROSS_OVER={slowMps:20,fasterMps:6,gapS:9} as const;
 /** Owns civilian/police lifecycle and far integration; the shared coordinator owns near bodies and controls.
  * Tick order: beforePhysics -> coordinator.prepare -> PhysicsWorld.step -> coordinator.finish
  * -> afterPhysics -> stepCampaign(managedTrafficIds) -> coordinator.synchronizeFar.
@@ -1060,6 +1062,10 @@ export class WorldActorManager {
     }
     if(actor.direction<0||!(near||this.route.hasOppositeCarriageway(actor.progressM))){delete actor.laneLimitsM;return;}
     const centre=this.pastClosure(actor,near?twoWayLaneCentres(width, eastHasExtra(this.route, actor.progressM)).ours[0]!:carriagewayLayout(width).laneCentresM[0]!,closures,snapshot);
+    // From a roadblock it sets off slowly: it keeps its lane until nobody comes up fast from behind, then crosses over.
+    const v=actor.vehicle.speedMps,crossing=actor.status==='withdrawing'&&v<CROSS_OVER.slowMps&&Math.abs(actor.laneOffsetM-centre)>.3&&
+      this.coordinator.obstacles.some(o=>o.id!==actor.id&&o.speedMps>v+CROSS_OVER.fasterMps&&o.progressM<actor.progressM&&actor.progressM-o.progressM<(o.speedMps-v)*CROSS_OVER.gapS);
+    if(crossing){keepLaneLimits(actor,this.laneLimits(undefined,actor.progressM,def.widthM,true));return;}
     actor.laneOffsetM=easeLateral(actor.laneOffsetM,centre,actor.vehicle.speedMps,VEHICLE_FIXED_DT);
     if(Math.abs(actor.laneOffsetM-centre)<.3||closures?.sharedLaneM(actor.progressM,actor.laneOffsetM)!==undefined)delete actor.laneLimitsM;else keepLaneLimits(actor,this.laneLimits(undefined,actor.progressM,def.widthM,true));
   }
