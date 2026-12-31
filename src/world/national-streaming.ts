@@ -185,6 +185,8 @@ export class NationalStreamingCoordinator {
   get pendingOperationCount(): number { return this.reservations.size; }
   get loadedIds(): string[] { return [...this.residents.keys()]; }
   get installedIds(): string[] { return [...this.residents].filter(([, v]) => v.installed).map(([id]) => id); }
+  /** The installed tiles that are still there once the latest request is met; the others may go at any moment. */
+  get keptIds(): string[] { return this.installedIds.filter(id => this.occupiedPins.has(id) || this.requestedPins.has(id)); }
   /** Most the pinned road ever held beyond the installed budget (a live drive goes over rather than stop). */
   get overBudgetBytes(): number { return this.peakOverBudgetBytes; }
   get coveragePins() { return { occupied: [...this.occupiedPins], retained: [...this.committedPins], requested: [...this.requestedPins] }; }

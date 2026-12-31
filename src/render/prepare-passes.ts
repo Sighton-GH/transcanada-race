@@ -20,8 +20,9 @@ export function drawLoadedMaterials(meshes: readonly AbstractMesh[], draw: () =>
         source.skeleton?.isUsingTextureForMatrices ? 'texture' : source.skeleton?.bones.length].join('/');
       if (seen.has(key)) continue;
       if (!mesh.isEnabled()) {
-        // The particle pools are loaded but normally dormant until the first impact.
-        if (!mesh.isAnInstance || !(mesh as InstancedMesh).sourceMesh.metadata?.crashEffect) continue;
+        // The particle pools, the dust, the rubble and what runs out of a car are loaded but normally dormant until the first impact.
+        if (!source.metadata?.crashEffect) continue;
+        if (!mesh.isAnInstance && !mesh.hasThinInstances && mesh.metadata.crashEffect !== true) continue;
         activated.push(mesh);
         mesh.setEnabled(true);
       }

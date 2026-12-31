@@ -8,7 +8,7 @@ const pigments={wood:0x966844,shed:0x94765c,stucco:0xc5b499,concrete:0x858581,me
 export function rubbleLayer(scene:Scene,dust=false){
  const mesh=dust?MeshBuilder.CreateSphere('settling dust',{segments:4},scene):MeshBuilder.CreateBox('masonry',{},scene);
  const material=new StandardMaterial(mesh.name,scene);
- mesh.material=material;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;
+ mesh.material=material;mesh.isPickable=false;mesh.alwaysSelectAsActiveMesh=true;mesh.metadata={crashEffect:true};
  if(dust)material.alpha=.13;
  const matrices=new Float32Array(96*16),colors=new Float32Array(96*4);
  mesh.thinInstanceSetBuffer('matrix',matrices,16,false);

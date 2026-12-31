@@ -716,6 +716,27 @@ export interface WorkshopParts {
   readTile(descriptor: Readonly<NationalTileDescriptor>, signal: AbortSignal): Promise<Readonly<NationalTileData>>;
 }
 
+type MadeTile = Awaited<ReturnType<TileWorkshop['prepare']>>;
+interface ForeseenTile { readonly id: string; readonly startChainage: number; readonly endChainage: number }
+/** Tiles the worker prepares before the road is asked for. Each is handed over once, or let go. */
+export class Foreseen {
+  private readonly tiles = new Map<string, { made: Promise<MadeTile>; stop: AbortController }>();
+  constructor(private readonly ask: (tile: ForeseenTile, signal: AbortSignal) => Promise<MadeTile> | undefined) {}
+  /** Prepares these and lets go of the others. */
+  keep(wanted: readonly ForeseenTile[]): void {
+    for (const [id, { made, stop }] of [...this.tiles]) if (!wanted.some(tile => tile.id === id)) {
+      this.tiles.delete(id); stop.abort(); void made.then(tile => tile?.release());
+    }
+    for (const tile of wanted) if (!this.tiles.has(tile.id)) {
+      const stop = new AbortController(), made = this.ask(tile, stop.signal);
+      if (made) this.tiles.set(tile.id, { stop, made: made.catch(() => null) });
+    }
+  }
+  take(id: string): Promise<MadeTile> | undefined {
+    const tile = this.tiles.get(id); this.tiles.delete(id); return tile?.made;
+  }
+}
+
 /** Shared tiled collision/render installer. Development data requires explicit opt-in. */
 export class WorldStreamingPilot {
   private disposed = false;
@@ -729,6 +750,7 @@ export class WorldStreamingPilot {
     readonly seamM: number,
     private readonly counts: InstallationCounts,
     private readonly tileWorkshop: TileWorkshop | null,
+    private readonly foreseen: Foreseen,
   ) {}
 
   get roads(){return this.descriptors;}
@@ -954,15 +976,20 @@ export class WorldStreamingPilot {
         return stage;
       };
       const readHere = sectionTiles ? sectionTileReader(sectionTiles, localTiles) : undefined;
+      // The page knows the whole route's rows, the worker has the pavement: the lines are planned here and laid there.
+      const askWorkshop = (tile: { readonly id: string; readonly startChainage: number; readonly endChainage: number }, stop: AbortSignal) => {
+        const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;
+        return workshop?.prepare(tile.id, stop, lines && { interval, lines });
+      };
+      const foreseen = new Foreseen(askWorkshop);
+      signal.addEventListener('abort', () => { foreseen.keep([]); }, { once: true });
       const installer: NationalInstaller = {
         prepare: async (tile, context) => {
           assertActive(signal);
           assertActive(context.signal);
           const descriptor = descriptors.get(tile.id);
           if (!descriptor) throw new Error(`Streaming pilot tile is missing its manifest descriptor: ${tile.id}`);
-          // The page knows the whole route's rows, the worker has the pavement: the lines are planned here and laid there.
-          const interval = [tile.startChainage, tile.endChainage] as const, lines = workshop?.ready ? rendererRef.current?.planStreamedRoadMarkings?.(interval, ROUTE_ORIGIN) : undefined;
-          const made = await workshop?.prepare(tile.id, context.signal, lines && { interval, lines });
+          const made = await foreseen.take(tile.id) ?? await askWorkshop(tile, context.signal);
           if (made) {
             const leases = made.surfaces.map(({ kind, mesh, uvs, anchor, solid }): PilotSurfaceLease => ({ tileId: tile.id, kind: kind as PilotSurfaceLease['kind'], visualOnly: !solid, mesh, uvs, anchor, collision: null, visualDispose: null,
               accountedBytes: kind === 'building' || kind === 'roof' ? buildingAccounting(mesh, mesh.facades ?? []) : residentSurfaceBytes(mesh, uvs.length) }));
@@ -1203,7 +1230,7 @@ export class WorldStreamingPilot {
       workshop = startWorkshop?.() ?? null;
       for (const id of committedTileIds) workshop?.stand(id);
       if (workshop) { const started = workshop; signal.addEventListener('abort', () => { started.dispose(); }, { once: true }); }
-      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage, counts, workshop);
+      return new WorldStreamingPilot(coordinator, manifest.tiles, committedSurfaces, meshOrigins, () => signal.removeEventListener('abort', abortStartup), rendererRef, manifest.tiles[0]!.endChainage, counts, workshop, foreseen);
     } catch (error) {
       signal.removeEventListener('abort', abortStartup);
       let cleanupError: unknown;
@@ -1219,6 +1246,16 @@ export class WorldStreamingPilot {
   fitsOccupied(demand: NationalDemand): boolean { return this.coordinator.fitsOccupied(demand); }
   installedBeyond(demand: NationalDemand, untilM: number): boolean { return this.coordinator.installedBeyond(demand, untilM); }
   resetCoverage(): void { this.coordinator.clear(); }
+  /** Has the worker prepare road that the drive is about to go back to, while the picture still shows something else. An empty demand lets it go. */
+  foresee(demand: NationalDemand | null): void {
+    const kept = new Set(this.coordinator.keptIds);
+    this.foreseen.keep(demand && this.tileWorkshop?.ready ? this.coordinator.required(demand).filter(tile => !kept.has(tile.id)) : []);
+  }
+  /** Lets every car off the road and keeps what is installed of the road asked for next; without any of that, everything goes. */
+  releaseCoverage(next: NationalDemand): void {
+    const installed = new Set(this.coordinator.installedIds);
+    if (this.coordinator.required(next).some(tile => installed.has(tile.id))) this.coordinator.setOccupiedCollisionSpans([]); else this.coordinator.clear();
+  }
   readiness(demand: NationalDemand): NationalReadiness { return this.coordinator.readiness(demand); }
   hasInstalledCollision(span: NationalOccupiedSpan): boolean { return this.coordinator.hasInstalledCollision(span); }
   setOccupiedCollisionSpans(spans: readonly NationalOccupiedSpan[]): void { this.coordinator.setOccupiedCollisionSpans(spans); }

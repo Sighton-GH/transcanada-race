@@ -495,13 +495,11 @@ export class TransCanadaGame {
   this.physics.releaseVehicle();
   const pending=this.handoffRequest?.promise;
   this.handoffRequest=null;
-  // The caller has stopped the clock and removed the other bodies. Keep the
-  // old data only until those bodies are out, then load within the same budget.
-  pilot.resetCoverage();
-  if(pending)await pending;
-  this.abort.signal.throwIfAborted();
+  // The caller has stopped the clock and removed the other bodies: what is installed of the road there stays, the rest goes.
   const demand=this.handoffDemand(bodies,grip,0);
-  const result=await pilot.prepareCoverage(demand);
+  pilot.releaseCoverage(demand);
+  // Asked for at once: that ends a request for the road where the car was.
+  const [result]=await Promise.all([pilot.prepareCoverage(demand),pending]);
   this.abort.signal.throwIfAborted();
   if(!result.ready||!pilot.hasInstalledCollision(sweptCollisionSpan(this.route,this.vehicle,projected)))throw new Error(result.fatalError??'Saved position has no installed road collision.');
   this.physics.setVehicle(this.vehicle);
@@ -644,7 +642,7 @@ export class TransCanadaGame {
   }
   if(!needsRecovery&&this.campaign.status==='restart-required'){this.pause(this.campaign.story.objective);return;}
   // Totalled is the only damage outcome that resets the run (src/vehicles/totalled.ts); being caught is a separate rule.
-  if(this.campaign.status==='restart-required'&&this.campaign.pursuit.stage!=='caught'&&this.vehicle.destroyed){this.crash.startTotalled(this.physics.lastImpact?.totalled??'accumulated-damage');this.audio.playUI('error');return;}
+  if(this.campaign.status==='restart-required'&&this.campaign.pursuit.stage!=='caught'&&this.vehicle.destroyed){this.crash.startTotalled(this.physics.lastImpact?.totalled??'accumulated-damage');this.foreseeCheckpoint();this.audio.playUI('error');return;}
   if(this.campaign.status==='restart-required'){this.pause(this.campaign.pursuit.stage==='caught'?stoppedBy(this.campaign.pursuit.wanted?.total??0)+' Restore the last checkpoint to continue.':'Your vehicle needs recovery. Restore the last checkpoint to continue.');return;}
   if(this.campaign.status==='coverage-end'||(!this.routeMetadata.complete&&projected.chainage>=this.routeMetadata.availableLengthM-8)){this.campaign.status='coverage-end';this.pause('You reached the end of the verified development section. The full Canada route is not yet packaged. Your progress is preserved.');return;}
   if(this.recorder.shouldRecord(this.campaign.elapsedS))this.recordReplayFrame(input);
@@ -947,10 +945,16 @@ export class TransCanadaGame {
   return [0,2000,4000,6000].filter(s=>s<this.route.length);}
  /** End of the totalled sequence: back to the last checkpoint (the car as it was there), or a stop when there is none. */
  private endCrash(){this.crash.reset();this.renderer.setCrash(null);this.ui.crashBanner(null);}
+ /** The wreck is on the screen for three seconds: the road of the checkpoint is prepared meanwhile, not after it. */
+ private foreseeCheckpoint(){
+  const checkpoint=this.checkpoint;if(!this.movingHandoff||!checkpoint||!this.recoveryAvailable())return;
+  this.streamingPilot?.foresee({chainage:checkpoint.campaign.progressM,velocityMps:Math.max(0,checkpoint.vehicle.speedMps),latencySeconds:0,brakingDecelerationMps2:6});
+ }
  private finishTotalled(){
   this.endCrash();
   if(!this.recoveryAvailable()){this.pause('The car was totalled and this drive has no recovery checkpoint. Start a new drive from the menu.');return;}
-  void this.action('restart').then(()=>{if(this.mode==='driving')this.ui.toast('Totalled. You are back at the last checkpoint.');}).catch(error=>this.fail(error));
+  const notice=window.setTimeout(()=>this.ui.loading('Going back to the last checkpoint…'),400);
+  void this.action('restart').then(()=>{if(this.mode==='driving')this.ui.toast('Totalled. You are back at the last checkpoint.');}).catch(error=>this.fail(error)).finally(()=>{window.clearTimeout(notice);this.ui.loaded();this.streamingPilot?.foresee(null);});
  }
  private isAtStation(position:ReturnType<WorldRoute['project']>){if(this.fuelStop.stations.length)return !!this.fuelStop.station(this.vehicle,position);return position.distance<=position.sample.width/2+8&&Math.abs(this.vehicle.speedMps)<.5&&(this.routeMetadata.servicePointsM??[]).some(point=>Math.abs(position.chainage-point)<25);}
  /** Between the road's edges, and at its height: thrown high over it, or down beside a bridge, the car is not on it. */

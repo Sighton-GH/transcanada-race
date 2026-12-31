@@ -17,6 +17,7 @@ import {Effect} from '@babylonjs/core/Materials/effect';
 import {trafficCarSample,trafficGlassSample} from './prepare-glass';
 import {drawLoadedMaterials,rehearseGround} from './prepare-passes';
 import {keepBundles} from './keep-bundles';
+import {wreckSamples} from './prepare-damage';
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {ActorDetail,shadowParts} from './actor-detail';
 import {RoadScenesVisual,type SceneCar} from './road-scenes';
@@ -385,7 +386,7 @@ export class GameRenderer {
     const profile=this.activeProfile(),layout=[profile.detail,profile.samples,profile.post,profile.shadows].join('/');
     if(this.preparedPasses.get(mirrors)!==layout){
      const glass=trafficGlassSample(this.scene);
-     const releaseCar=trafficCarSample(this.scene,profile.detail);
+     const releaseCar=trafficCarSample(this.scene,profile.detail),crash=this.playerDefinition.id+'/'+layout,releaseWrecks=this.crashesReady.has(crash)?null:wreckSamples(this.scene,this.playerDefinition,profile.detail);
      const verge=prepareVerge(this.scene,this.world.forest.verge,profile.detail);
      const cards=prepareVergeCards(this.scene,this.world.forest.verge,profile.detail);
      const releaseTerrain=prepareFarTerrain(this.scene,this.atmosphere.farTerrain);
@@ -394,9 +395,9 @@ export class GameRenderer {
       await this.scene.whenReadyAsync(true);assertLive();
       if(this.mirrors===mirrors){
        this.drawCockpitPasses(mirrors,profile.mirrorSize);
-       this.preparedPasses.set(mirrors,layout);
+       this.preparedPasses.set(mirrors,layout);this.crashesReady.add(crash);
       }
-     }finally{releaseTerrain();verge?.dispose();cards?.dispose();releaseCar();glass?.dispose();}
+     }finally{releaseTerrain();verge?.dispose();cards?.dispose();releaseCar();releaseWrecks?.();glass?.dispose();}
     }
    }
    }finally{releaseWorks?.();releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
@@ -416,6 +417,7 @@ export class GameRenderer {
  get shadersBuilt():number{const cache=(this.engine as unknown as {_cacheRenderPipeline?:{constructor:{NumCacheMiss?:number}}})._cacheRenderPipeline;return this.shadersCompiled+(cache?.constructor.NumCacheMiss??0);}
  /** The graphics card as the browser names it; WebGPU gives no more than the maker and the family. */
  get graphicsCard():string{if(this.engine instanceof Engine)return this.engine.getGlInfo().renderer;const info=(this.engine as unknown as {getInfo?():{vendor:string;renderer:string;version:string}}).getInfo?.();return info?[info.vendor,info.renderer,info.version].filter(text=>text&&!text.startsWith('unknown')).join(' ')||'not named by the browser':'not named by the browser';}
+ /** The cars whose damage has been drawn once, with what it was drawn to. */private readonly crashesReady=new Set<string>();
  private readonly preparedPasses=new WeakMap<CockpitMirrors,string>();
  /** Exercise reversed winding, clip planes and the actual samples before the clock
   * starts. Restore the live pose before yielding to input or a pending update. */

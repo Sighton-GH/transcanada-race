@@ -74,7 +74,7 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
  return {points,faces:replaceFaces(indices,cuts),extra};
 }
 
-function replaceFaces(indices:ArrayLike<number>,cuts:readonly {at:number;faces:readonly number[]}[]):Uint32Array{
+function replaceFaces(indices:ArrayLike<number>,cuts:readonly {at:number;faces:readonly number[]}[]):Uint32Array<ArrayBuffer>{
  const out=new Uint32Array(indices.length+cuts.reduce((sum,cut)=>sum+cut.faces.length-3,0));let from=0,to=0;
  const copy=(end:number)=>{while(from<end)out[to++]=indices[from++]!;};
  for(const cut of cuts){copy(cut.at);out.set(cut.faces,to);to+=cut.faces.length;from=cut.at+3;}

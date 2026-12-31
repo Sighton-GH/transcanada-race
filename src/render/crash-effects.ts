@@ -49,7 +49,7 @@ export class CrashEffects{
    coolant.specularColor.set(.6,.75,.71);
    for(let i=0;i<12;i++){
     const patch=MeshBuilder.CreateCylinder('coolant-patch',{height:.006,diameter:1,tessellation:12},scene);
-    patch.material=coolant;patch.isPickable=false;patch.setEnabled(false);this.wet.push(patch);
+    patch.material=coolant;patch.isPickable=false;patch.metadata={crashEffect:true};patch.setEnabled(false);this.wet.push(patch);
    }
   }
   make('spark',MeshBuilder.CreateBox('crash-spark',{width:.025,height:.025,depth:.16},scene),material('crash-spark-glow',new Color3(1,.62,.18),new Color3(1,.55,.12)));
