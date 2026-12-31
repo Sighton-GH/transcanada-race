@@ -8,7 +8,7 @@ The same wait gave up on work that was done: it reads one pixel back to make the
 
 ## Houses that vanish, people at vehicles, things in the air (G02, G11, G16)
 
-Branch `visual-glitches`, on `303e63e6`.
+Branches `visual-glitches` and, on top of it, `visual-glitches-2`, on `303e63e6`.
 
 - **A house vanished from some sides** because the outside camera had gone through its wall, and walls are drawn from outside only. The camera keeps out of houses, walls,
   ground, bridges and trucks now: it comes nearer, and where that leaves no room it looks from higher up (`src/render/camera-room.ts`, `src/app/camera-solids.ts`).
@@ -19,8 +19,12 @@ Branch `visual-glitches`, on `303e63e6`.
   Chips of a broken wall fall to the ground instead of rising to the roof, and a crash hole keeps the wall's corner, which was a black strip before.
 - **An officer stays in the car** while it only waits in traffic, and gets back in before it drives off. A unit that leaves a roadblock keeps its lane until faster ones behind it
   are past: it used to cross all lanes in front of them, and they ran into it (`src/ai/world-actors.ts`, `CROSS_OVER`). In 8 chases of a minute, 5 police cars bumped into something, 10 before.
+- **Every ramp and side road ends on the road it meets.** 26 ends stood 1 to 14 m over or under it, among them the three ramps of 202 Street (km 59), which ended as a bridge
+  in the air. The street they end on sets their height, and the grass between two of them goes down with them (`src/world/road-links.ts`, `corridor-grading.ts`).
+- **No road is hollow from below.** 50 lanes beside highway bridges were a sheet with nothing under it, or a bank of earth across the river: they have a deck, piers and a
+  parapet now. A bridge's slab runs on under the approach where the ground there still lies lower (km 540, 778, 902).
 - **The speed readout** leaves the pause menu's text free, and no lamp post stands through an old charging post at the start.
-- **Checks for glitches:** `tests/visual-glitches.test.ts` finds what hangs in the air, ramps that miss their road, and compares 15 small stored pictures of three places.
+- **Checks for glitches:** `tests/visual-glitches.test.ts` finds what hangs in the air, ramps that miss their road, roads with nothing under them, and compares 15 small stored pictures of three places.
   The weekly run does the whole route, with the camera turned round cars beside the buildings. What they still find is on top of `docs/KNOWN-ISSUES.md`.
 
 ## Freezes and hitches in a drive (30 December 2026)
