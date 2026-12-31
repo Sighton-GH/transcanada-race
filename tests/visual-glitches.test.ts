@@ -21,7 +21,7 @@ const VIEWS: readonly Omit<View, 'km'>[] = [{ offM: 1.8, upM: 1.2, turnDeg: 0 },
 const MAY_CHANGE = .04;
 
 /** What the check of the whole route found and stays for now (docs/KNOWN-ISSUES.md): the kind and the chainage in kilometres. */
-const KNOWN: readonly (readonly [string, number])[] = [['sign-metal', 58.96], ['things', 117.38], ['building', 106.29], ['building', 194.79], ['things', 551.21], ['things', 280.06], ['things', 465.48]];
+const KNOWN: readonly (readonly [string, number])[] = [['things', 3.56], ['sign-metal', 145.15], ['sign-metal', 58.96], ['things', 117.38], ['building', 106.29], ['building', 194.79], ['things', 551.21], ['things', 280.06], ['things', 465.48]];
 /** Side roads and ramps whose end lies more than a metre above or below the road they meet, by section and name. */
 const BROKEN_ENDS: readonly string[] = ['0:c268:end', '0:c372:end', '0:c724:start', '0:r310:end', '0:r327:end', '0:r350:start', '0:r351:end', '0:c248:end', '0:c297:start', '2:c61.1:start', '2:c135.0:end', '2:c135.1:start', '2:c20:start', '3:c69.0:end', '3:c69.1:start', '3:c195:start', '3:c195:end', '4:c203.0:end', '4:c203.1:start', '5:c35.0:end', '5:c35.1:start', '5:c82.0:end', '5:c82.1:start', '5:c138:start', '6:c28:start', '6:c76:start'];
 

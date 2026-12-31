@@ -25,8 +25,8 @@ Found by `tests/visual-glitches.test.ts` and by looking all round at places on t
   land is steep or a bridge is near, each keeps its own height. Next: tie those ends together there, then take them off the list.
 - **The highway has no underside where its approach stands free beside a bridge** (km 444.0, 540.0, 778.0 and 902.0; more in the first 30 km behind walls or trees): from a car under the
   bridge the sky shows where the road should be. The same over two canopies at km 442.0 and 656.0. Next: carry the slab of the deck on over the approach until the ground meets it (`src/world/corridor-grading.ts`).
-- A sign post at km 58.96 stands 1.4 m over its ground, beside those ramps. Railings end in the air for a few metres at km 59.0 and 498.6.
-- Things far from the road at km 117.4, 280.1, 465.5 and 551.2, and one side of two buildings at km 106.3 and 194.8, stand up to a few metres over a steep bank.
+- A sign post at km 58.96 stands 1.4 m over its ground, beside those ramps, and one on a side road at km 145.15, 73 m from the highway, 7 m over it. Railings end in the air for a few metres at km 59.0 and 498.6.
+- Things far from the road at km 3.6, 117.4, 280.1, 465.5 and 551.2, and one side of two buildings at km 106.3 and 194.8, stand up to a few metres over a steep bank.
 - People who get out of vehicles are not in a recording, so a replay shows none.
 - The tests see shapes, not pictures: colours, light, shadows, flicker and motion stay a check by hand on a real graphics card.
 
