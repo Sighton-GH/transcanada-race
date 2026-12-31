@@ -15,6 +15,20 @@ check stopped two tests a second past their time limit for this: here they went 
 - **Page work** stays the same within what single runs differ by: eight seat drives at km 690, old and new in turn, middle frame 64.1 and 61.9 ms. No graphics card has
   measured it.
 
+## Why the car is slow, a car that could never move again, part repairs (G06, G07, G11, G17)
+
+Branch `police-slowdown`, on `main` 303e63e6.
+
+- **The driving display says what takes speed from the car**, with the way out. It said nothing: damage looked like the work of the police. Chases with 1 to 12 units
+  at 120 to 330 km/h take less than 0.2 km/h from a car whose road is clear. `docs/DAMAGE.md`, "Why the car is slow".
+- **A car without coolant could never move again**: above 150 °C it got no gas, and it got hotter without end, also standing still. A crash at 40 km/h was enough, two minutes
+  later. It creeps on now and cools while it rests. So does a car on its hubs: without its driven wheels it could not move either.
+- **A part repair mends a part of everything.** The leak, crushed ends, dents, flat tyres and heat waited for the last dollar. A save with a flat tyre and a part repair was refused as damaged; it loads now.
+- **The airbag** is matt cloth instead of cabin metal. It goes with a full repair, a fuel stop's repair, a restart and a jump on the map.
+- The autopilot has a leaking radiator repaired at once.
+- **On a phone or a narrow window** there is no room for every line at once: while a reason stands, the bend's line and the fuel and support line give way, unless the
+  support truck is at work (`hud-layout.spec.ts`). Nothing here has run on a graphics card.
+
 ## The last land round: canyon cuts, falling creeks, high banks, parks (G02, G16, G29)
 
 Branch `land-last`, on `join-ten`. The last whole map check was stopped before it was through: run it once more and store its list (see `docs/HANDOVER.md`).

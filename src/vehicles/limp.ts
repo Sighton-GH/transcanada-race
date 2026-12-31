@@ -17,7 +17,7 @@ export const LIMP_HEAT_FULL_C = 150;
 export const LIMP_HEAT_FLOOR = 0.45;
 /** Overheating wears the powertrain, but never past this (it cannot total the car). */
 export const OVERHEAT_DAMAGE_CAP = 0.5;
-/** Above this temperature the HUD shows "LIMP MODE". */
+/** Above this temperature the HUD shows "ENGINE OVERHEATED". */
 export const LIMP_MODE_WARNING_C = 125;
 
 export interface LimpFactors {
@@ -69,7 +69,7 @@ export function limpFactors(damage: Readonly<DamageState>, temperatureC = 35, we
   };
 }
 
-/** True while engine heat is cutting power, for the HUD's "LIMP MODE" warning. */
+/** True while engine heat is cutting power, for the HUD's "ENGINE OVERHEATED" warning. */
 export function inHeatLimp(state: Readonly<Pick<VehicleState, 'temperatureC' | 'destroyed'>>): boolean {
   return !state.destroyed && state.temperatureC >= LIMP_MODE_WARNING_C;
 }

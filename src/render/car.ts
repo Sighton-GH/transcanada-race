@@ -212,9 +212,11 @@ export function createCarVisual(scene:Scene,def:VehicleDefinition,detailed=true,
   for(const bumper of bumpers)bumper.pose(zones,frame);};
  /** The airbag in the wheel, made when it goes off: it fills in 40 ms and hangs down after a quarter of a second. */
  let bag:Mesh|undefined;
+ /** Woven cloth: white, without any shine. */
+ const cloth=()=>{const m=kit.material('airbag-cloth','#e6e3db',0,1);m.metallicF0Factor=0;return m;};
  const cushion=(age:number)=>{
   if(!steeringWheel||age<0&&!bag)return;
-  bag??=kit.oval('driver-cushion',[.46,.44,.28],[0,0,-.14],fittings,{parent:steeringWheel,segments:12});
+  bag??=kit.oval('driver-cushion',[.46,.44,.28],[0,0,-.14],cloth(),{parent:steeringWheel,segments:12});
   bag.setEnabled(age>=0);
   if(age<0)return;
   const inflate=Math.max(.01,Math.min(1,age*25)),sag=Math.min(1,Math.max(0,age-.25));
@@ -260,6 +262,6 @@ if(state.cosmetics.paint!==previousPaint){previousPaint=state.cosmetics.paint;pa
  const crew=meshes.filter(mesh=>mesh.parent?.name!=='grip'&&mesh.parent?.name!=='forearm'&&DRIVER_FINISH.test(mesh.material!.name));
  const setInside=(inside:boolean)=>{indoors=inside;for(const mesh of crew)if(!mesh.isDisposed())mesh.setEnabled(!inside);glass.alpha=inside?GLASS_FROM_INSIDE:GLASS_FROM_OUTSIDE;};
  const setLights=(lights:CarLights)=>{panelLights=lights;lit=lights.beam;tail=lights.tail??1;beam.emissiveColor.set(...headlampGlow(lit,lampsLeft(hit.front)));const [r,g,b]=SIGNAL_GLOW[lights.left||lights.right?1:0];signal.emissiveColor.set(r,g,b);};
- let disposed=false;return{illuminate:detailed?cabinLight(leather,fittings,carbon,glass):undefined,root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
+ let disposed=false;return{illuminate:detailed?cabinLight(leather,fittings,carbon,glass,()=>bag?.material as PBRMaterial|undefined):undefined,root,carriers,wheels,paint,lamps,cockpitEye,meshes,torn,steeringWheel,mirrorSurfaces,update,setWeather,setFiller,setInside,setLights,handOverBody:take=>{bend=take;},dispose:()=>{if(disposed)return;disposed=true;for(const texture of textures)texture.dispose();root.dispose(false);for(const m of materials)m.dispose();}};
 }
 

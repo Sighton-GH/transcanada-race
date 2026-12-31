@@ -10,8 +10,8 @@ export function styleFor(id:string){
 import type {Lamp} from './look/scene-light';
 import type {PBRMaterial} from '@babylonjs/core/Materials/PBR/pbrMaterial';
 import type {Vec3} from '../vehicles';
-export function cabinLight(leather:PBRMaterial,metal:PBRMaterial,carbon:PBRMaterial,glass:PBRMaterial){
- const l=leather.albedoColor.clone(),m=metal.albedoColor.clone();
+export function cabinLight(leather:PBRMaterial,metal:PBRMaterial,carbon:PBRMaterial,glass:PBRMaterial,cloth?:()=>PBRMaterial|undefined){
+ const l=leather.albedoColor.clone(),m=metal.albedoColor.clone();let bag:PBRMaterial|undefined,white=l;
  return (sun:number,lamps:readonly Lamp[],eye:Vec3,heading:number)=>{
   const c=Math.cos(heading),s=Math.sin(heading);
   let left=0,right=0;
@@ -27,6 +27,9 @@ export function cabinLight(leather:PBRMaterial,metal:PBRMaterial,carbon:PBRMater
   }
   const fill=.32+.68*sun;
   l.scaleToRef(fill,leather.albedoColor);m.scaleToRef(fill,metal.albedoColor);
+  // The airbag is white cloth, and would glow in a dark cabin.
+  if(!bag){bag=cloth?.();if(bag)white=bag.albedoColor.clone();}
+  if(bag)white.scaleToRef(fill,bag.albedoColor);
   leather.emissiveColor.set(.11*left,.083*left,.057*left);
   metal.emissiveColor.set(.28*right,.25*right,.21*right);
   carbon.emissiveColor.set(.035*right,.041*right,.046*right);

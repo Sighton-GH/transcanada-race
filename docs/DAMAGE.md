@@ -20,9 +20,32 @@ always moves:
 | Pull to one side | left/right wheel damage difference | at most 0.04 rad |
 
 Overheating is **heat limp mode**, not death: from 110 °C engine power falls smoothly to 45% at
-150 °C (the HUD shows LIMP MODE from 125 °C). A long overheat can damage the powertrain, but
-only up to 50%. Every car in the roster, at the worst damage short of totalled, still reaches
+150 °C (the HUD shows ENGINE OVERHEATED from 125 °C). A long overheat can damage the powertrain, but
+only up to 50%. **An overheated engine cools by itself while it has little to do**: from 207 °C it is out of that
+range after about a minute of standing or gentle driving, with or without coolant (`restCooling`, `src/vehicles/crumple.ts`). Every car in the roster, at the worst damage short of totalled, still reaches
 over 15 m/s in 20 s (`tests/damage-limp.test.ts`).
+
+**A crushed nose lets the coolant out** (more than 18 cm, the deeper the faster: from 20 cm in some ten minutes, from 60 cm in
+half a minute). Without coolant the engine takes full gas only to get going and a quarter of it on the move, and heats itself to
+190 °C at most. The car creeps on: it used to stop for good above 150 °C, at 85% durability, and got hotter while it stood.
+**A car that lost wheels scrapes along on the hubs** with a third of the grip. `tests/part-repair.test.ts` starts every car uphill
+with every mix of lost wheels, crushed nose and heat up to 700 °C.
+
+## Why the car is slow
+
+`src/ui/slow-reason.ts`, a line under the police's on the right of the driving display, with the way out: crash damage (from about
+96% durability), a flat tyre, a wheel that is off, a leaking or empty radiator, heat, a worn engine, an empty tank or battery. A
+second line says what holds the car back at this moment: the speed limit the driver set, or the corner assist before a bend. It
+reads the rules and changes none. The police take no speed by themselves (`tests/police-takes-no-speed.test.ts`).
+
+What crash damage takes (Atlas V16, full gas on the level; new: 407 km/h, 6.2 s to 200 km/h):
+
+| Durability | Hit in front | Hit from behind | Hit on a side |
+| --- | --- | --- | --- |
+| 95% | 397 km/h, 6.3 s | 391 km/h, 6.5 s | 376 km/h, 6.2 s |
+| 80% | 368 km/h, 7.0 s | 343 km/h, 8.3 s | 350 km/h, 6.6 s |
+| 60% | 335 km/h, 8.2 s | 274 km/h, 14.9 s | 327 km/h, 7.2 s |
+| 29% | 299 km/h, 10.2 s | 244 km/h, 20.9 s | 314 km/h, 8.2 s |
 
 ## Totalled: the one damage reset
 
@@ -97,7 +120,11 @@ The HUD shows the money beside fuel and the car's condition.
   tick restores 1/2,400 of full durability and the same proportion of
   outstanding component damage for $1 of race money. This works out to
   $120 per second and five percentage points per second. The button shows
-  the remaining price. A partial balance buys partial work. Work stops at
+  the remaining price. A partial balance buys partial work, and **part of the work
+  mends a part of everything** (`mendDamage`, `src/vehicles/damage.ts`): dents, crushed
+  ends, the leak and the lost coolant, flat tyres, bent wheels and the heat of the
+  engine are all half gone at half the price. Only a fired airbag waits for the end.
+  Work stops at
   full durability or when you run out of money. Reloading keeps completed
   work and requires a new button press to continue spending.
 - **Fuel stop**: stopped at the pumps the same key repairs crash damage for free. Worn parts are paid for (Wear, Prices).

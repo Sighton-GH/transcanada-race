@@ -1,4 +1,4 @@
-import { damageScore, overallWear, repairVehicle, restoreDamage, restoreWear, WHEEL_IDS, type VehicleState } from '../vehicles';
+import { damageScore, mendDamage, overallWear, repairVehicle, restoreDamage, restoreWear, type VehicleState } from '../vehicles';
 import { spend, type WalletState } from '../race/wallet';
 import { damageCost, PRICES, REPAIR_FULL_WORK, repairPriceText, ROAD_PREMIUM, wearCost, wearDue } from './service-bill';
 
@@ -30,11 +30,8 @@ export function repairTick(vehicle: VehicleState, wallet: WalletState, atStation
     restoreDamage(vehicle);
     return wearDue(vehicle) ? null : 'Repair complete.';
   }
-  const d = vehicle.damage, loss = damageScore(d);
-  d.loss = loss - 1 / REPAIR_FULL_WORK;
-  const scale = d.loss / loss;
-  for (const key of ['structure','body','powertrain','cooling','brakes','aero','suspension'] as const) d[key] *= scale;
-  for (const wheel of WHEEL_IDS) d.wheels[wheel] *= scale;
+  const loss = damageScore(vehicle.damage);
+  mendDamage(vehicle, (loss - 1 / REPAIR_FULL_WORK) / loss);
   return null;
 }
 function wearTick(vehicle: VehicleState, wallet: WalletState, atStation: boolean): string | null {

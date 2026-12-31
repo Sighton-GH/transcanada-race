@@ -13,6 +13,7 @@ import type {Action,Settings} from '../app/settings';
 import {VEHICLES,getVehicleDefinition,TUNING_LIMITS,TUNING_PRESETS,damageScore,durabilityPercent,inHeatLimp,WEAR_WARN,worstWear} from '../vehicles';
 import type {VehicleState,VehicleTuning} from '../vehicles';
 import {nitroGauge,type NitroDriverInput} from './nitro-gauge';
+import {heldBack,slowReason} from './slow-reason';
 import {getStandings,formatMoney,isRace} from '../race';
 import type {CampaignState,CountdownCue} from '../race';
 import {GamepadMenu,moveFocus,FOCUSABLE,type FocusDirection} from './gamepad-menu';
@@ -60,6 +61,8 @@ const PERCENT=new Set(['master','engine','vehicles','ui','environment','music','
 export function sliderText(key:string,value:number):string{return PERCENT.has(key)?`${Math.round(value*100)}%`:key==='fov'?`${Math.round(value)}°`:value.toFixed(2);}
 /** Above this the engine loses power (src/vehicles/limp.ts), so the HUD starts to show the temperature. */
 const HOT_ENGINE_C=110;
+/** How long the line on what held the car back stays after it is over. */
+const HELD_LINE_MS=1500;
 /** How the game marks a sound caption among its messages. */
 const SOUND_CAPTION='[Sound] ';
 /** Race time during which a new drive shows the driving keys. */
@@ -287,6 +290,8 @@ export class GameUI {
   const button=this.app.querySelector<HTMLElement>('#autopilot-button')!;button.setAttribute('aria-pressed',String(on));button.classList.toggle('autopilot-on',on);
   this.app.querySelector('#autopilot-text')!.textContent=on?'Take control':'Autopilot';this.hud.classList.toggle('watching',on);
  }
+ /** The keys the line on what slows the car names, and until when the last thing that held it back stays up. */
+ private slowKeys={repair:'G',service:'F',limiter:'L'};private heldUntil=0;
  updateBindings(settings:Settings){
   this.mapKeyFree=!Object.values(settings.bindings).includes('KeyM');
   document.documentElement.classList.toggle('reduce-motion',settings.reducedMotion);
@@ -294,6 +299,7 @@ export class GameUI {
   this.app.querySelector('#watch-camera-key')!.textContent=keyLabel(settings.bindings.camera);this.app.querySelector('#watch-autopilot-key')!.textContent=keyLabel(settings.bindings.autopilot);
   this.app.querySelector('#autopilot-speed')!.textContent=settings.autopilotKmh?`${settings.autopilotKmh} km/h`:'Flat out';this.app.querySelector('#autopilot-slower-key')!.textContent=keyLabel(settings.bindings.targetDown);this.app.querySelector('#autopilot-faster-key')!.textContent=keyLabel(settings.bindings.targetUp);
   for(const action of ['pause','camera','service','photo','repair','autopilot'] as const){const key=this.app.querySelector(`[data-action="${action}"] kbd`);if(key)key.textContent=keyLabel(settings.bindings[action]);}
+  this.slowKeys={repair:keyLabel(settings.bindings.repair),service:keyLabel(settings.bindings.service),limiter:keyLabel(settings.bindings.limiter)};
   const b=settings.bindings,k=(action:Action)=>`<kbd>${esc(keyLabel(b[action]))}</kbd>`,nitroKeys=b.nitro==='ShiftLeft'&&!Object.values(b).includes('ShiftRight')?'<kbd>Shift</kbd>':k('nitro');
   this.app.querySelector('#drive-keys')!.innerHTML=`<span>${k('throttle')}<kbd>↑</kbd> Drive</span><span>${k('brake')}<kbd>↓</kbd> Brake · hold to reverse</span><span>${k('left')}${k('right')}<kbd>←</kbd><kbd>→</kbd> Steer</span><span>${nitroKeys}+${k('throttle')} Nitro</span><span>${k('handbrake')} Handbrake</span><span>${k('reset')} Back on road</span>`;}
  private speedLimitField(id:string,vehicle?:VehicleState){
@@ -487,12 +493,18 @@ export class GameUI {
  if(pack.hud==='b'&&this.lastPaint!==vehicle.cosmetics.paint){
   this.lastPaint=vehicle.cosmetics.paint;this.hud.style.setProperty('--body-paint',this.lastPaint)
  }
- set('hud-speed',String(Math.round(Math.abs(vehicle.speedMps)*3.6)));set('hud-gear',reverse?'R':String(vehicle.gear));set('hud-car',def.name);set('hud-time',duration(campaign.elapsedS));set('hud-distance',`${((campaign.jumps?campaign.stats.distanceM:campaign.validatedProgressM)/1000).toFixed(1)} km`);const held=campaign.timeOfDay?.mode,clock=localClock(skyUtcMs(campaign),this.route?.sample(campaign.progressM).lon??GameUI.START_LON_DEG);set('hud-clock',held==='day'?'DAY':held==='night'?'NIGHT':`${clock.text} ${clock.label}`);const sky=drawnWeather(campaign).kind;set('hud-weather',sky==='clear'&&skyCover(campaign.weather)>.3?'CLOUDY':sky.toUpperCase());set('energy-label',def.propulsion==='electric'?'CHARGE':'FUEL');set('energy-value',`${Math.round(fraction*100)}%`);set('nitro-value',`${Math.round(vehicle.nitro)}%`);const nitro=nitroGauge(vehicle,{reverse,...nitroDriver});set('nitro-label',nitro.label);const gauge=this.node('#nitro-gauge');for(const name of ['active','grip','cooldown','low','hot','blocked'])this.flag(gauge,'nitro-'+name,nitro.state===name);this.flag(this.hud,'boosting',vehicle.nitroActive);set('condition-value',`${condition}%`);set('heat-status',`${inHeatLimp(vehicle)?'LIMP MODE':'ENGINE HOT'} · ${Math.round(vehicle.temperatureC)}°C`);this.toggle('#heat-status',vehicle.temperatureC>=HOT_ENGINE_C||inHeatLimp(vehicle));this.flag(this.hud,'limp-mode',inHeatLimp(vehicle));const credits=campaign.wallet?.credits??0,cost=repairCost(vehicle,this.atStation),broken=damageScore(vehicle.damage)>0,worn=worstWear(vehicle);set('money-value',formatMoney(credits));
+ set('hud-speed',String(Math.round(Math.abs(vehicle.speedMps)*3.6)));set('hud-gear',reverse?'R':String(vehicle.gear));set('hud-car',def.name);set('hud-time',duration(campaign.elapsedS));set('hud-distance',`${((campaign.jumps?campaign.stats.distanceM:campaign.validatedProgressM)/1000).toFixed(1)} km`);const held=campaign.timeOfDay?.mode,clock=localClock(skyUtcMs(campaign),this.route?.sample(campaign.progressM).lon??GameUI.START_LON_DEG);set('hud-clock',held==='day'?'DAY':held==='night'?'NIGHT':`${clock.text} ${clock.label}`);const sky=drawnWeather(campaign).kind;set('hud-weather',sky==='clear'&&skyCover(campaign.weather)>.3?'CLOUDY':sky.toUpperCase());set('energy-label',def.propulsion==='electric'?'CHARGE':'FUEL');set('energy-value',`${Math.round(fraction*100)}%`);set('nitro-value',`${Math.round(vehicle.nitro)}%`);const nitro=nitroGauge(vehicle,{reverse,...nitroDriver});set('nitro-label',nitro.label);const gauge=this.node('#nitro-gauge');for(const name of ['active','grip','cooldown','low','hot','blocked'])this.flag(gauge,'nitro-'+name,nitro.state===name);this.flag(this.hud,'boosting',vehicle.nitroActive);set('condition-value',`${condition}%`);this.toggle('#heat-status',vehicle.temperatureC>=HOT_ENGINE_C||inHeatLimp(vehicle));this.flag(this.hud,'limp-mode',inHeatLimp(vehicle));const credits=campaign.wallet?.credits??0,cost=repairCost(vehicle,this.atStation),broken=damageScore(vehicle.damage)>0,worn=worstWear(vehicle);set('money-value',formatMoney(credits));
  if(this.hud.querySelector('#touch-more:not([hidden])')){
   const wallet=campaign.wallet
   set('touch-wallet',`${def.name}\nEarned ${formatMoney(wallet?.earned??0)}, spent ${formatMoney(wallet?.spent??0)}`+
    `\n${def.propulsion==='electric'?'Charging up':'Filling up'}: ${formatMoney(Math.ceil(fillCost(vehicle,false)))} at a station, ${formatMoney(Math.ceil(fillCost(vehicle,true)))} from the truck`)
  }
+ const slow={credits,atStation:this.atStation,repairing,keys:document.documentElement.classList.contains('touch')?null:this.slowKeys},why=slowReason(vehicle,slow),holding=heldBack(vehicle,nitroDriver,slow);
+ // Whatever else is wrong, a hot engine cools while it rests.
+ set('heat-status',`${inHeatLimp(vehicle)?'ENGINE OVERHEATED':'ENGINE HOT'} · ${Math.round(vehicle.temperatureC)}°C${inHeatLimp(vehicle)&&!why?.includes('TO COOL IT')?' · STOP TO COOL IT':''}`);
+ if(why)set('slow-status',why);this.toggle('#slow-status',why!==null);
+ // A bend is over in a moment: the line stays long enough to be read, and does not flicker.
+ if(holding){set('hold-status',holding);this.heldUntil=now+HELD_LINE_MS;}this.toggle('#hold-status',now<this.heldUntil);
  set('repair-text',vehicle.destroyed?'Totalled':repairing?'Stop repair':broken&&this.atStation?'Repair free':cost>0?`Repair ${repairPriceText(vehicle,this.atStation)}`:'Repair');const repairButton=this.node('#repair-button');this.flag(repairButton,'repair-short',cost>0&&credits<1);this.flag(repairButton,'repair-due',(broken||worn.wear>=WEAR_WARN[0])&&(credits>=1||this.atStation));
  // The most worn part and what is left of it.
  const left=Math.round((1-worn.wear)*100);set('wear-label',worn.wear<.1?'PARTS':worn.part==='suspension'?'SPRINGS':worn.part.toUpperCase());set('wear-value',`${left}%`);this.flag(this.node('#wear-bar'),'critical',worn.wear>=WEAR_WARN[1]);

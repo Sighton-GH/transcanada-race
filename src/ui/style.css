@@ -250,6 +250,9 @@ section>.secondary{margin-top:18px;width:max-content}
 .systems{display:flex;flex-direction:column;align-items:flex-end;gap:7px;font-size:1rem;font-weight:600}
 .systems>div{padding:5px 12px;background:var(--glass);border-radius:4px}
 .systems>:is(#pursuit-status,#heat-status){white-space:nowrap}
+/* Why the car is slow: as wide as a line needs, in two where there is no room. */
+.systems>:is(#slow-status,#hold-status){max-width:min(440px,44vw);text-align:right;text-wrap:balance}
+.systems>#slow-status{box-shadow:inset -3px 0 0 var(--accent)}
 .systems>#pursuit-status.chased{color:#fff;background:#b3261ee6}
 .systems>#service-status.service-active{box-shadow:inset 3px 0 0 var(--accent)}
 .limp-mode #heat-status{background:#a34a12e6}
@@ -492,6 +495,11 @@ html:not(.touch) .hud.seat .telemetry-head{margin-bottom:13px}
   html:not(.touch) .hud .hud-top{position:static;flex:0 1 auto;min-height:0;margin-bottom:auto;display:grid;grid-template:auto auto auto auto minmax(0,1fr)/minmax(0,1fr) auto;gap:6px 8px;align-items:start}
   html:not(.touch) .hud :is(.hud-left,.hud-right,.hud-bottom){display:contents}
   html:not(.touch) .hud .systems{grid-column:1/-1;grid-row:2;justify-self:end;max-width:100%;font-size:.9rem;gap:4px}
+  html:not(.touch) .hud .systems>:is(#slow-status,#hold-status){max-width:100%}
+  /* No room for every line at once: the worst reason stays, a bend's and a support truck nobody called give way. */
+  html:not(.touch) .hud .systems>#slow-status:not([hidden])~:is(#hold-status,#service-status:not(.service-active)),html:not(.touch) .hud .systems>#hold-status:not([hidden])~#service-status:not(.service-active){display:none}
+  html:not(.touch) .hud .systems:has(>#slow-status:not([hidden])){flex-flow:row wrap;justify-content:flex-end}
+  html:not(.touch) .hud .systems>#slow-status{order:1}
   html:not(.touch) .hud .place-card{grid-column:1;grid-row:1}
   html:not(.touch) .hud .race-position{grid-column:2;grid-row:1}
   html:not(.touch) .hud #hud-notices{grid-column:1/-1;grid-row:3}

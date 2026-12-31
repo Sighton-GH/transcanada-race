@@ -4,13 +4,14 @@ import { attachStartupOnFailure, ready } from './drive-fixture';
 // G24/D19: nothing on the driving screen lies over anything else, at the sizes and text sizes people play at, with
 // every message up at once. Read from the page as the browser lays it out.
 test.afterEach(async ({ page }, info) => { await attachStartupOnFailure(page, info); });
-const PANELS = ['.place-card', '.race-position', '#pursuit-status', '#heat-status', '#service-status', '#toast', '#sound-caption', '#story', '.map-card', '.telemetry', '.hud-help',
+const PANELS = ['.place-card', '.race-position', '#pursuit-status', '#heat-status', '#slow-status', '#hold-status', '#service-status', '#toast', '#sound-caption', '#story', '.map-card', '.telemetry', '.hud-help',
   '.touch-steer', '.touch-pedals', '.touch-top'];
 
 /** Fills the overlay as a chase with a story, a message, a sound caption and a hot engine does, then lists what overlaps or leaves the screen. */
 const crowded = (page: Page) => page.evaluate(panels => {
   const show = (selector: string, text?: string) => { const el = document.querySelector<HTMLElement>(selector)!; el.hidden = false; if (text) (el.querySelector('p,span:last-child') ?? el).textContent = text; return el; };
   show('#story'); show('#sound-caption', 'Siren to the left'); show('#pursuit-status').textContent = 'WANTED ★★★ · 3 UNITS'; show('#heat-status').textContent = 'ENGINE HOT · 128°C';
+  show('#slow-status').textContent = 'SLOWED BY FLAT TYRES AND DAMAGE · FREE REPAIR AT A FUEL STOP'; show('#hold-status').textContent = 'CORNER ASSIST · SLOWING FOR THE BEND';
   show('#toast').textContent = 'Refuelling truck called. Hold a steady speed: it pulls up beside you.';
   const rects = panels.flatMap(selector => { const el = document.querySelector<HTMLElement>(selector); if (!el || !el.checkVisibility()) return []; const r = el.getBoundingClientRect(); return r.width && r.height ? [{ selector, l: r.left, t: r.top, r: r.right, b: r.bottom }] : []; });
   const problems: string[] = [];

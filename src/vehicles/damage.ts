@@ -51,7 +51,7 @@ export function applyCollision(state: VehicleState, event: CollisionEvent): Tota
   for (const wheel of WHEEL_IDS) {
     const hit = event.side === 'bottom' || (event.side === 'front' && wheel.startsWith('front')) || (event.side === 'rear' && wheel.startsWith('rear')) || (event.side === 'left' && wheel.endsWith('Left')) || (event.side === 'right' && wheel.endsWith('Right'));
     const near = event.along === undefined || !measured ? 1 : Math.min(1, Math.max(.3, .65 + (wheel.startsWith('front') ? 1 : -1) * event.along)), increase = severity * (hit ? near : .12);
-    if (d.flats?.[wheel] !== undefined) d.flats[wheel] = Math.min(1, d.flats[wheel]! + increase);
+    if (d.flats?.[wheel] !== undefined) { d.flats[wheel] = Math.min(1, d.flats[wheel]! + increase); d.wheels[wheel] = Math.max(d.wheels[wheel], d.flats[wheel]!); }
     else d.wheels[wheel] = Math.min(1, d.wheels[wheel] + increase);
   }
   return updateTotalled(state, event);
@@ -97,6 +97,26 @@ export function restoreDamage(state: VehicleState): boolean {
   for (const id of WHEEL_IDS) state.wheels[id].temperatureC = 25;
   state.temperatureC = Math.min(state.temperatureC, 90);
   return true;
+}
+/**
+ * Part of a repair: everything that crash damage did goes down to `keep` (0 to 1) of what it was, so half the work mends half
+ * of each thing: the parts, the dents, the crushed ends, the leak and the coolant that ran out, flat tyres and the heat of the
+ * engine. Only what cannot be half done waits for the end (restoreDamage): a fired airbag, and the last of a flat tyre.
+ */
+export function mendDamage(state: VehicleState, keep: number): void {
+  const d = state.damage, loss = damageScore(d) * keep;
+  for (const key of ['structure', 'body', 'powertrain', 'cooling', 'brakes', 'aero', 'suspension'] as const) d[key] *= keep;
+  for (const wheel of WHEEL_IDS) {
+    d.wheels[wheel] *= keep;
+    if (d.flats?.[wheel] !== undefined) d.flats[wheel] = d.flats[wheel]! * keep;
+    state.wheels[wheel].temperatureC = 25 + (state.wheels[wheel].temperatureC - 25) * keep;
+  }
+  d.loss = loss;
+  if (d.dents) d.dents = d.dents.map(depth => depth * keep);
+  const z = state.collapse, film = state.film;
+  if (z) { z.front *= keep; z.rear *= keep; z.left *= keep; z.right *= keep; z.coolant = 1 - (1 - z.coolant) * keep; }
+  if (film) { film.dirt *= keep; film.snow *= keep; film.bonnet *= keep; }
+  if (state.temperatureC > 90) state.temperatureC = 90 + (state.temperatureC - 90) * keep;
 }
 /** As new: no crash damage and no wear. */
 export function restoreCondition(state: VehicleState): boolean {

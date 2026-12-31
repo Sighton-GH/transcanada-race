@@ -1,10 +1,10 @@
 import {cargoKind,loads,type Load} from '../world/scene-loads';
-import {absorb} from '../vehicles/crumple';
+import {absorb,type Collapse} from '../vehicles/crumple';
 import {rubble,settle,sweep,pushFragments} from '../world/scene-rubble';
 import {keepProps,keepScars,validSurroundings,type Surroundings} from '../race/surroundings';
 import {wallHistory} from '../world/roadside-damage';
 import {savedProps,restoreProps} from './scene-body';
-import {rim} from "../vehicles/puncture";
+import {rim,wheelOff} from "../vehicles/puncture";
 import {damageZones} from '../render/damage-shape';
 import type {FacadeMesh} from "../world/facade-mesh";
 import {cableForce,recoveryAngle} from '../ai/incident';
@@ -27,6 +27,10 @@ import { BELT_GROUPS, BODY_GROUPS, CAR_GROUPS, FLOOR_GROUPS, GROUND_GROUPS, ON_R
 import { LandSolidField, type PlanOfCar } from './land-solids';
 import { ParkedField } from './parked-solids';
 
+/** How much of a car's length and width is crushed in all, metres. */
+const crushed=(z:Readonly<Collapse>)=>z.front+z.rear+z.left+z.right;
+/** Where a wheel came off, the car stands on the hub: lower by this share of the wheel's radius and with little grip. It scrapes along, but it goes. */
+const HUB_DROP=.5,HUB_GRIP=.35;
 /** Compare motion into the contact plane. A stationary car cannot ram anyone.
  * For a side swipe, use only lateral approach to avoid counting tyre friction. */
 export function droveIntoContact(before: Vec3, other: Vec3 | undefined, force: Vec3): boolean {
@@ -871,6 +875,7 @@ export class PhysicsWorld {
     w.physicsPipeline.step(w.gravity, w.integrationParameters, w.islands, w.broadPhase, w.narrowPhase, w.bodies, w.colliders, w.softBodies, w.impulseJoints, w.multibodyJoints, w.ccdSolver, this.events);
   }
   private applyVehicleForces(state: VehicleState, body: RigidBody, input: VehicleInput, environment: VehicleEnvironment, dt: number, agent?: AgentRecord, tunnel = false): VehicleTelemetry {
+    if(state.collapse&&crushed(state.collapse)+.002<(this.shortened.get(body)??0))this.shorten(body,state);
     if(!state.collapse&&this.shortened.delete(body)){
       const d=getVehicleDefinition(state.definitionId),box=body.collider(0);
       box.setHalfExtents({x:d.widthM*.455-CORNER_M,y:d.heightM*.20-CORNER_M,z:d.lengthM*.46-CORNER_M});
@@ -890,14 +895,7 @@ export class PhysicsWorld {
     const wheelContacts: Partial<Record<WheelId, WheelContact>> = {};
     const hits = new Map<WheelId, { point: Vec3; normal: Vec3 }>(); let onDeck = false, paved = 0, beneath: Collider[] | null = null;
     for (const id of WHEEL_IDS) {
-      if(state.damage.loose){
-        const k=(def.bodyStyle==='motorcycle'?WHEEL_IDS.indexOf(id)&2:WHEEL_IDS.indexOf(id))*7;
-        const a=state.damage.loose;
-        if(Math.hypot(a[k+3],a[k+4],a[k+5],a[k+6])>.5){
-          wheelContacts[id]={grounded:false,compressionM:0,compressionVelocityMps:0};
-          continue;
-        }
-      }
+      const off=wheelOff(state,id),span=off?reach-def.wheelRadiusM*HUB_DROP:reach;
       const front = id.startsWith('front'), left = id.endsWith('Left');
       const staticLoad = def.massKg * GRAVITY * (front ? def.frontWeightFraction : 1 - def.frontWeightFraction) / 2;
       const mount = { x: (left ? -1 : 1) * def.trackM / 2,
@@ -909,20 +907,20 @@ export class PhysicsWorld {
       let hit: { timeOfImpact: number; normal: Vec3; collider: Collider } | null = null;
       if (this.queryNeedsRefresh) {
         const ray=new RAPIER.Ray(mountWorld,down);
-        for (const collider of beneath ??= this.fixedNear(p, def.lengthM + reach)) {
-          const candidate = collider.castRayAndGetNormal(ray, reach, true);
+        for (const collider of beneath ??= this.fixedNear(p, def.lengthM + span)) {
+          const candidate = collider.castRayAndGetNormal(ray, span, true);
           if (candidate && (!hit || candidate.timeOfImpact < hit.timeOfImpact)) hit = { timeOfImpact: candidate.timeOfImpact, normal: candidate.normal, collider };
         }
-      } else if (agent && agent.groundStep & 1 && (hit = this.sameGround(agent.ground[id], mountWorld, down, reach))) {
+      } else if (agent && agent.groundStep & 1 && (hit = this.sameGround(agent.ground[id], mountWorld, down, span))) {
         // The other drivers' wheels look for the ground every other step and run on along the same plane in between, half a metre at most.
       } else {
         const ray=new RAPIER.Ray(mountWorld,down);
-        hit = this.world.castRayAndGetNormal(ray, reach, true, undefined, WHEEL_RAY_GROUPS, undefined, body);
+        hit = this.world.castRayAndGetNormal(ray, span, true, undefined, WHEEL_RAY_GROUPS, undefined, body);
         if (agent) { if (hit) agent.ground[id] = { normal: normalized(hit.normal), at: add(add(mountWorld, scale(down, hit.timeOfImpact)), this.origin), collider: hit.collider }; else delete agent.ground[id]; }
       }
       if (hit) hit.normal = normalized(hit.normal);
       if (hit && dot(hit.normal, up) > 0.2) {
-        let compression = Math.max(0, Math.min(def.suspensionTravelM, reach - hit.timeOfImpact));
+        let compression = Math.max(0, Math.min(def.suspensionTravelM, span - hit.timeOfImpact));
         const point = add(mountWorld, scale(up, -hit.timeOfImpact));
         const wheelVelocity = add(velocity, cross(spin, sub(mountWorld, com)));
         const groundBody = hit.collider.parent();
@@ -940,7 +938,7 @@ export class PhysicsWorld {
             : (bare?.008:.004)*Math.sin(2.3*x+1.1*z)*Math.cos(.83*x-2*z);
           compression = Math.max(0,Math.min(def.suspensionTravelM,compression+bump*Math.min(1,speed/6)));
         }
-        wheelContacts[id] = { grounded: true, gripScale, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
+        wheelContacts[id] = { grounded: true, gripScale: off ? gripScale * HUB_GRIP : gripScale, compressionM: compression, suspensionNormalDot: dot(hit.normal, up),
           compressionVelocityMps: suspensionCompressionVelocity(up, hit.normal, hit.timeOfImpact, wheelVelocity, groundVelocity, spin) };
 
         hits.set(id, { point, normal: hit.normal }); onDeck ||= !ground; if (agent && !ground && this.surfaces.has(hit.collider)) paved++;
@@ -1086,10 +1084,11 @@ export class PhysicsWorld {
       }
     }
   }
-  private readonly shortened=new WeakSet<RigidBody>();
+  /** Bodies whose box is shorter than their car, and by how much in all: the box grows back while the car is mended. */
+  private readonly shortened=new WeakMap<RigidBody,number>();
   private shorten(body:RigidBody,state:VehicleState){
-    this.shortened.add(body);
-    const z=state.collapse!,def=getVehicleDefinition(state.definitionId),box=body.collider(0);
+    const z=state.collapse!;this.shortened.set(body,crushed(z));
+    const def=getVehicleDefinition(state.definitionId),box=body.collider(0);
     const halfW=def.widthM*.455-(z.left+z.right)/2,halfL=def.lengthM*.46-(z.front+z.rear)/2;
     box.setHalfExtents({x:halfW-CORNER_M,y:def.heightM*.2-CORNER_M,z:halfL-CORNER_M});
     box.setTranslationWrtParent({x:(z.left-z.right)/2,y:def.heightM*.4-def.cogHeightM,z:(z.rear-z.front)/2});

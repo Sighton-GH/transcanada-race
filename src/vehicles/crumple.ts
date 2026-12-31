@@ -18,13 +18,21 @@ export function absorb(state:VehicleState,def:VehicleDefinition,side:Zone,dv:num
  // Do not return more normal speed than fits in the remaining stroke.
  return Math.min(residual,step/dt);
 }
+/** A crushed nose lets the coolant out, the deeper the faster. */
 export function leak(state:VehicleState,dt:number){
  const z=state.collapse;
  if(!z)return;
- const rate=Math.max(0,z.front-.18)*.084;
- z.coolant=Math.max(0,z.coolant-dt*rate);
- if(z.coolant<.25)state.temperatureC+=dt*(.25-z.coolant)*12;
+ z.coolant=Math.max(0,z.coolant-dt*Math.max(0,z.front-.18)*.084);
 }
+/** Most gas an engine without coolant takes: a quarter on the move, all of it to get going, so the car always creeps on. */
+export function dryThrottle(speedMps:number){return Math.min(1,Math.max(.24,1-speedMps/22));}
+/** Heat, in degrees a second, of an engine that works with little coolant or none. It never drives itself past DRY_MOST_C. */
+const DRY_MOST_C=190;
+export function dryHeat(coolant:number,throttle:number,temperatureC:number){
+ return Math.max(0,.25-coolant)*12*throttle*Math.min(1,Math.max(0,(DRY_MOST_C-temperatureC)/40));
+}
+/** Watts that leave an overheated engine by the air around it while it has little to do, with or without coolant: a minute of rest or gentle driving helps. */
+export function restCooling(temperatureC:number,throttle:number){return Math.max(0,temperatureC-105)*4000*(1-throttle);}
 export function validCollapse(z?:Collapse){
  if(z===undefined)return true;
  return !!z&&[z.left,z.right,z.front,z.rear,z.coolant].every(n=>Number.isFinite(n)&&n>=0&&n<=1)&&

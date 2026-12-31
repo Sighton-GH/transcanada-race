@@ -1,5 +1,4 @@
-import {archLoad,scrubForce} from '../vehicles/crumple';
-import {leak} from './crumple';
+import {archLoad,dryHeat,dryThrottle,leak,restCooling,scrubForce} from './crumple';
 import {lateralReserve,launchTraction,brakeSplit,launchFactor} from "./handling";
 import { collectFilm } from './road-film';
 import { helpedDefinition } from './autodrive-help';
@@ -19,6 +18,8 @@ export const REVERSE_MAX_MPS = 9;
 const REVERSE_MAX_ACCEL_MPS2 = 3.2;
 /** What a hybrid's engine puts into its battery while the driver does not ask for full power. */
 const HYBRID_CHARGE_W = 60000;
+/** Joules that warm the engine and its coolant by one degree. */
+const HEAT_CAPACITY_J = 140000;
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
 const finite = (x: number | undefined, fallback: number) => typeof x === 'number' && Number.isFinite(x) ? x : fallback;
 const moveTowards = (from: number, to: number, amount: number) => from + clamp(to - from, -amount, amount);
@@ -83,7 +84,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
 
   // Limp-on damage: slower, looser and pulling, but never stopped (see limp.ts and totalled.ts).
   leak(state,dt);
-  if(state.collapse?.coolant===0)throttle=state.temperatureC>150?0:Math.min(throttle,.24);
+  if(state.collapse?.coolant===0)throttle=Math.min(throttle,dryThrottle(absSpeed));
   const limp = limpFactors(state.damage, state.temperatureC, state.wear);
   const steerFactor = state.assists.steering ? steeringAssistFactor(absSpeed) : 1;
   // A bent wheel shimmies with road speed; deterministic so replays and tests repeat exactly.
@@ -203,7 +204,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
   for (let i = 0; i < WHEEL_IDS.length; i++) {
     const grip = environment.wheelContacts?.[WHEEL_IDS[i]!]?.gripScale;
     capacity[i] = normalLoads[i]! * (grip === 1 || grip === undefined ? 1 : clamp(finite(grip, 1), .1, 1));
-    if(state.damage.flats?.[WHEEL_IDS[i]]!==undefined)capacity[i]*=.42;
+    if(state.damage.flats?.[WHEEL_IDS[i]]!==undefined)capacity[i]*=1-.58*state.damage.wheels[WHEEL_IDS[i]];
   }
   const frontLoad = (capacity[0] ?? 0) + (capacity[1] ?? 0);
   const rearLoad = (capacity[2] ?? 0) + (capacity[3] ?? 0);
@@ -349,7 +350,7 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     const forceShare = axleLoad > 0 ? (capacity[index] ?? 0) / axleLoad : 0;
     w.slipRatio = driven && wheelSpin ? (state.assists.traction ? 0.08 : 0.35) : brakeLock ? -0.95 : 0;
     w.slipAngleRad = front ? frontSlip : rearSlip;
-    w.angularSpeedRad = speed / (def.wheelRadiusM*(state.damage.flats?.[id]!==undefined?.82:1)) * (1 + w.slipRatio);
+    w.angularSpeedRad = speed / (def.wheelRadiusM*(state.damage.flats?.[id]!==undefined?1-.18*state.damage.wheels[id]:1)) * (1 + w.slipRatio);
     if(front&&crushed){
       const pinch=left?pinchLeft:pinchRight;
       w.angularSpeedRad*=1-.88*pinch;
@@ -392,9 +393,9 @@ export function stepVehicle(state: VehicleState, input: VehicleInput, environmen
     fuelDraw = Math.min(state.fuelL, (fuelPower / 34000000 + 0.00035) * (1 + WORN_ENGINE_FUEL * wearFade(state.wear?.engine)) * dt);
     state.fuelL -= fuelDraw; state.fuelUsedL += fuelDraw;
   }
-  const heatPower = shaftPower * (def.propulsion === 'electric' ? 0.08 : 0.22) + (nitroPermitted ? 65000 : 0);
-  const cooling = (state.collapse?.coolant??1)*(state.temperatureC - ambient) * (500 + absSpeed * 35) * (1 - 0.8 * state.damage.cooling);
-  state.temperatureC = Math.max(ambient, state.temperatureC + (heatPower - cooling) / 140000 * dt);
+  const heatPower = shaftPower * (def.propulsion === 'electric' ? 0.08 : 0.22) + (nitroPermitted ? 65000 : 0) + dryHeat(state.collapse?.coolant ?? 1, throttle, state.temperatureC) * HEAT_CAPACITY_J;
+  const cooling = (state.collapse?.coolant??1)*(state.temperatureC - ambient) * (500 + absSpeed * 35) * (1 - 0.8 * state.damage.cooling) + restCooling(state.temperatureC, throttle);
+  state.temperatureC = Math.max(ambient, state.temperatureC + (heatPower - cooling) / HEAT_CAPACITY_J * dt);
   state.brakeTemperatureC = Math.max(ambient, state.brakeTemperatureC + ((brakingWorkW - regenPower) * 0.85 - (state.brakeTemperatureC - ambient) * (90 + absSpeed * 8)) / 40000 * dt);
   // Running very hot wears the engine, but only up to OVERHEAT_DAMAGE_CAP: overheating is limp
   // mode (less power, see limp.ts), never a write-off. Only totalled.ts decides that.

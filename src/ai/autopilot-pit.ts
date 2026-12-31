@@ -155,7 +155,7 @@ export class PitPlanner {
     // Until it is done: the next metres wear it again, which is no reason to go on.
     if (repairing) return spare > 0 && (damage > 0 || worn > .01);
     const servicing = state.service.phase === 'transferring';
-    return spare >= Math.min(1000, this.money.repairCost) && (damage >= PIT_PLAN.repairDamage || worn >= (servicing ? PIT_PLAN.repairWearInService : PIT_PLAN.repairWear));
+    return spare >= Math.min(1000, this.money.repairCost) && (damage >= PIT_PLAN.repairDamage || (state.collapse?.coolant ?? 1) < 1 || worn >= (servicing ? PIT_PLAN.repairWearInService : PIT_PLAN.repairWear));
   }
 
   /**

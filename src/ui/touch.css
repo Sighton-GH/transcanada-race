@@ -107,6 +107,13 @@ html.touch .hud .race-position b span{font-size:calc(15px*var(--text-scale,1))}
 html.touch .hud .race-position time{font-size:calc(14px*var(--text-scale,1));margin:0}
 html.touch .hud .systems{font-size:calc(12.5px*var(--text-scale,1));gap:4px}
 html.touch .hud .systems>div{padding:2px 8px}
+/* On a phone on its side the place and any message end 226 px from the right edge. */
+html.touch .hud .systems>:is(#slow-status,#hold-status){max-width:218px}
+/* No room for every line at once: the worst reason stays, a bend's and a support truck nobody called give way. */
+@media (max-height:599px) and (min-aspect-ratio:1/1),(max-width:699px) and (max-aspect-ratio:1/1){
+  html.touch .hud .systems>#slow-status:not([hidden])~:is(#hold-status,#service-status:not(.service-active)),
+  html.touch .hud .systems>#hold-status:not([hidden])~#service-status:not(.service-active){display:none}
+}
 html.touch .hud .telemetry{left:calc(var(--edge-l) + var(--pad-w) + 10px);right:calc(var(--edge-r) + 2*var(--pedal-w) + var(--gap) + 10px);bottom:var(--edge-b);width:auto;max-width:300px;margin:0 auto;padding:4px 11px 8px}
 /* The money stands at the end of the speed's line, over its unit; under them the engine, then fuel, nitro, the car and its parts, each with its number. */
 html.touch .hud .telemetry-head{position:absolute;top:5px;right:11px;font-size:calc(17px*var(--text-scale,1));line-height:1.1;font-variant-numeric:tabular-nums}
@@ -193,6 +200,7 @@ html.touch .segments button{min-height:44px}
   html.touch .hud .place-card{grid-column:2;grid-row:1}
   html.touch .hud .race-position{display:block;grid-column:3;grid-row:1}
   html.touch .hud .systems{position:static;grid-column:2/4;grid-row:2;justify-self:end;max-width:100%}
+  html.touch .hud .systems>:is(#slow-status,#hold-status){max-width:100%}
   html.touch .hud #hud-notices{grid-column:1/-1;grid-row:3}
   html.touch .hud .sound-caption{grid-column:1/-1;grid-row:4;justify-self:start}
   html.touch .hud .story{grid-column:1/-1;grid-row:5;max-height:100%;overflow-y:auto;pointer-events:auto;touch-action:pan-y}

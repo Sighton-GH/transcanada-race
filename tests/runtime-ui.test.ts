@@ -923,6 +923,19 @@ it('G07/G17 charges the player for fuel as it flows and shows the price, the mos
  // An old save's car has no wear yet.
  delete v.wear;hud(7000);expect(text('#wear-label')).toBe('PARTS');
 });
+it('G06/G07/G17 says on the driving display what slows the car and what helps, and nothing when all is well',()=>{
+ const h=runtime(),v=h.game.vehicle,wallet=h.game.campaign.wallet!,line=(id:string)=>{const el=document.querySelector<HTMLElement>(id)!;return el.hidden?null:el.textContent;};let at=1000;
+ const hud=(driver={},repairing=false,later=1000)=>h.game.ui.hudUpdate(v,h.game.campaign,false,at+=later,false,driver,repairing);
+ h.game.ui.updateBindings({...h.game.settings,bindings:{...h.game.settings.bindings,repair:'KeyJ'}});wallet.credits=100;hud({throttleHeld:true});expect(line('#slow-status')).toBeNull();expect(line('#hold-status')).toBeNull();
+ // A response by the police is no reason.
+ h.game.campaign.pursuit.heat=90;h.game.campaign.pursuit.stage='intense';hud({throttleHeld:true});expect(line('#pursuit-status')).toMatch(/LEVEL/);expect(line('#slow-status')).toBeNull();
+ Object.assign(v.damage,{loss:.71,powertrain:.6,aero:1,structure:.5,body:.6});hud();expect(line('#slow-status')).toBe('SLOWED BY CRASH DAMAGE · PRESS J TO REPAIR');expect(document.querySelector('#condition-value')!.textContent).toBe('29%');
+ hud({},true);expect(line('#slow-status')).toBe('SLOWED BY CRASH DAMAGE · REPAIRING');wallet.credits=0;hud();expect(line('#slow-status')).toMatch(/FREE REPAIR AT A FUEL STOP$/);
+ v.temperatureC=207;hud();expect(line('#heat-status')).toBe('ENGINE OVERHEATED · 207°C');
+ v.collapse={front:.5,rear:0,left:0,right:0,coolant:0};hud();expect(line('#slow-status')).toBe('ENGINE HAS NO COOLANT · FREE REPAIR AT A FUEL STOP');expect(line('#heat-status')).toBe('ENGINE OVERHEATED · 207°C · STOP TO COOL IT');delete v.collapse;v.temperatureC=60;
+ // The corner assist's line stays a moment after the bend.
+ hud({throttleHeld:true,cornerAssist:true});expect(line('#hold-status')).toBe('CORNER ASSIST · SLOWING FOR THE BEND');hud({throttleHeld:true});expect(line('#hold-status')).not.toBeNull();hud({throttleHeld:true});expect(line('#hold-status')).toBeNull();
+});
 describe('controls and modes that belong together while driving',()=>{
  const press=(code:string,type='keydown')=>window.dispatchEvent(new KeyboardEvent(type,{code,bubbles:true}));
  const settle=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
