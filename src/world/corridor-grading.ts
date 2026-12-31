@@ -743,11 +743,22 @@ export function* corridorGradingSteps(input: CorridorGradingInput): Generator<vo
   const nearBridge = (s: number) => { for (let d = -APPROACH_SLAB_M; d <= APPROACH_SLAB_M; d += 4) if (s + d >= 0 && s + d <= route.length && route.sample(s + d).structure === 'bridge') return true; return false; };
   // Two directions far apart, or with ramps going down between them, have a slab each, as their bridges do.
   const parted = (row: Row) => wide(row) && (row.opposite!.verge > TWIN_ABUTMENT_M || MEDIAN_STATIONS.some(f => input.medianPavement?.(row.chainage, row.left[0] + row.outLeft[0] * row.opposite!.verge * f, row.left[2] + row.outLeft[1] * row.opposite!.verge * f, 1.2) !== undefined));
+  /** A point of a slab's edge, moved in behind the verge that begins at the shoulder. */
+  const within = (piece: readonly [Edge, Edge], side: 0 | 1): Edge => { const p = piece[side], q = piece[side ? 0 : 1], t = (BARRIER_WIDTH_M + .15) / (Math.hypot(q[0] - p[0], q[2] - p[2]) || 1); return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]; };
+  /** Holds the earth of the verge beside such a slab, which has no back: from the slab down into the ground, but not across a road. */
+  const wallUnder = (a: Edge, b: Edge, i: number) => {
+    if (rows[i - 1]!.bridge || rows[i]!.bridge) return;
+    const at = (t: number): Edge => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - DECK_DEPTH_M, a[2] + (b[2] - a[2]) * t], foot = (p: Edge) => [p[0], (ground.height(p[0], p[2]) ?? p[1]) - .6, p[2]] as const;
+    for (let k = 0; k < 4; k++) {
+      const p = at(k / 4), q = at((k + 1) / 4), m = at((k + .5) / 4), low = [foot(p), foot(q)] as const;
+      if (low[0][1] < p[1] && low[1][1] < q[1] && !input.roadBelow?.(m[0], m[2], rows[i]!.chainage)) quad(p, q, low[1], low[0], rows[i]!.chainage);
+    }
+  };
   const approaches = rows.map(row => { if (row.bridge || row.tunnel || !nearBridge(row.chainage)) return null; const pieces = parted(row) ? slabs(row) : [whole(row)]; return { pieces, low: pieces.map(hollow) }; });
   for (let i = 1; i < rows.length; i++) {
     // Also between the last open row and the next, where the ground has come up past the slab's underside, and on to the bridge itself.
     const [a, b] = [i - 1, i].map(k => approaches[k] ?? (rows[k]!.bridge ? { pieces: slabs(rows[k]!), low: [false, false] } : null)); if (!a || !b || !a.low.concat(b.low).includes(true)) continue;
-    if (a.pieces.length === b.pieces.length) a.pieces.forEach((piece, n) => { if (a.low[n] || b.low[n]) slabBetween(piece, b.pieces[n]!, rows[i]!.chainage); }); else slabBetween(whole(rows[i - 1]!), whole(rows[i]!), rows[i]!.chainage);
+    if (a.pieces.length === b.pieces.length) a.pieces.forEach((piece, n) => { if (a.low[n] || b.low[n]) { slabBetween(piece, b.pieces[n]!, rows[i]!.chainage); for (const side of [0, 1] as const) wallUnder(within(piece, side), within(b.pieces[n]!, side), i); } }); else slabBetween(whole(rows[i - 1]!), whole(rows[i]!), rows[i]!.chainage);
   }
   const inClearSpan = (chainage: number) => (input.clearSpans ?? []).some(([from, to]) => chainage > from && chainage < to);
   let bridgeStart = -Infinity, lastPier = -Infinity;

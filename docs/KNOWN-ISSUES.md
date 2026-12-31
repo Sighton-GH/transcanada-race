@@ -20,6 +20,7 @@ there are no money fines, offences bring the police instead.
 Found by `tests/visual-glitches.test.ts` and by looking all round at places on the whole route. Its list `KNOWN` holds what is left:
 
 - A sign post on a side road at km 145.15, 73 m from the highway, stands 7 m over its ground. Railings end in the air for a few metres at km 59.0 and 498.6.
+- At km 44.06, 66 m left of the highway, the edge of a side road stands half a metre over the pavement beside it, with nothing under it.
 - Things far from the road at km 3.6, 117.4, 280.1, 465.5 and 551.2, and one side of two buildings at km 106.3 and 194.8, stand up to a few metres over a steep bank.
 - People who get out of vehicles are not in a recording, so a replay shows none.
 - The tests see shapes, not pictures: colours, light, shadows, flicker and motion stay a check by hand on a real graphics card.
