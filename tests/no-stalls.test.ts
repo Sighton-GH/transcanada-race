@@ -12,6 +12,8 @@ import {drawLoadedMaterials} from '../src/render/prepare-passes';
 import {CrashEffects} from '../src/render/crash-effects';
 import {rubbleLayer} from '../src/render/scene-rubble';
 import {GameRenderer} from '../src/render/renderer';
+import {WeatherVisual} from '../src/render/weather';
+import {Atmosphere} from '../src/render/atmosphere';
 import {TransCanadaGame} from '../src/app/game';
 import {Foreseen} from '../src/app/world-streaming-pilot';
 import {getVehicleDefinition} from '../src/vehicles';
@@ -119,6 +121,23 @@ it('has everything that a first crash shows drawn before the drive',()=>{
   release();expect(scene.meshes.length).toBe(before);effects.dispose();
  }finally{scene.dispose();engine.dispose();}
 },60_000);
+
+it('draws rain and snow once before the start, whatever the weather is there',()=>{
+ const engine=new NullEngine(),scene=new Scene(engine);
+ try{
+  const weather=new WeatherVisual(scene),mesh=scene.getMeshByName('local-weather')!;expect(mesh.isEnabled()).toBe(false);
+  const release=weather.rehearse();expect(mesh.isEnabled()).toBe(true);expect(mesh.getTotalIndices()).toBeGreaterThan(0);release();expect(mesh.isEnabled()).toBe(false);
+  expect(GameRenderer.prototype.warmup.toString()).toMatch(/weather\?\.rehearse/);weather.dispose();
+ }finally{scene.dispose();engine.dispose();}
+});
+
+it('keeps the smoothing of the far view when its size changes: without it the picture needs other pipelines',()=>{
+ // Babylon makes the new picture with one sample.
+ const target={samples:4,resize(){this.samples=1;}},screen='1280x720';
+ const air=Object.assign(Object.create(Atmosphere.prototype) as object,{target,profile:{farView:.5},scale:1,sizedFor:'2560x1440',screen:()=>screen,farRevision:1,farTerrain:{revision:1},scene:{activeCamera:null}});
+ (Reflect.get(Atmosphere.prototype,'syncFarCamera') as ()=>void).call(air);
+ expect(target.samples).toBe(4);expect(Reflect.get(air,'sizedFor')).toBe(screen);
+});
 
 it('gives a tile that was prepared early out once, and lets go of the ones nobody came for',async()=>{
  const release=vi.fn(),asked:string[]=[],signals:AbortSignal[]=[];

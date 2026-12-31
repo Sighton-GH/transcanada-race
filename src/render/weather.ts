@@ -266,6 +266,8 @@ export class WeatherVisual {
   }
   const at=this.from.puff*16*4;this.mesh.getVertexBuffer('dropPuff')!.updateDirectly(this.puffs.subarray(0,n*16),at,true);this.mesh.getVertexBuffer('dropSeed')!.updateDirectly(this.puffSeeds.subarray(0,n*16),at,true);return n;
  }
+ /** Has rain and snow drawn once before the start: they often come in the middle of a drive. */
+ rehearse():()=>void{const was=this.mesh.isEnabled();this.mesh.setEnabled(true);return()=>{if(!was&&!this.mesh.isDisposed())this.mesh.setEnabled(false);};}
  get count(){return this.active;}
  dispose(){this.mesh.dispose();this.material.dispose();}
 }

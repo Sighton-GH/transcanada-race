@@ -366,11 +366,12 @@ export class GameRenderer {
    // Both the driver and the mirrors need these layouts. A mirror clips
    // the scene and draws to a different target with its own pipelines.
    const release=forest?.rehearseNear?.();
-   let card:Mesh|undefined,wideCard:Mesh|undefined,animal:Mesh|undefined,releaseGround:(()=>void)|undefined,releaseWorks:(()=>void)|undefined,restoreGlass:(()=>void)|undefined;
+   let card:Mesh|undefined,wideCard:Mesh|undefined,animal:Mesh|undefined,releaseGround:(()=>void)|undefined,releaseWorks:(()=>void)|undefined,restoreGlass:(()=>void)|undefined,releaseRain:(()=>void)|undefined;
    try{
    if(this.mode!=='menu'){
     if(this.atmosphere?.farTerrain&&this.activeProfile().detail<2)releaseGround=rehearseGround(this.scene,this.activeProfile().farView?this.atmosphere.farTerrain.occluderMaterial:undefined);
     if(this.api==='WebGPU')releaseWorks=this.roadScenes?.rehearse?.();
+    releaseRain=this.weather?.rehearse?.();
     animal=this.world?.rehearseAnimals?.();this.world?.parked?.rehearse();
     if(this.windscreen&&this.activeProfile().detail>=2)restoreGlass=this.windscreen.rehearse();
    }
@@ -400,7 +401,7 @@ export class GameRenderer {
      }finally{releaseTerrain();verge?.dispose();cards?.dispose();releaseCar();releaseWrecks?.();glass?.dispose();}
     }
    }
-   }finally{releaseWorks?.();releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
+   }finally{releaseRain?.();releaseWorks?.();releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
    // Auto gives resolution up first, in the middle of a drive: the passes that bring the smaller picture back are drawn once here, or the ones without them.
    if(this.mode!=='menu'&&this.settings.quality==='Auto'&&this.activeProfile().shadows>0){
     this.post.setScale(this.lastScale<1?1:.8);

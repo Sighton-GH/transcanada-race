@@ -8,7 +8,8 @@ Found on a recorded drive (High, 2560 x 1246, 13 minutes) and repeated with a nu
 - **Automatic changing its level** built 10 to 34 pipelines there and then: one picture took up to 1.6 s. In a drive it now changes only what needs no new shader (view distance,
   trees, particles, mirrors, far land; `whileDriving` in `quality.ts`). The rest waits for the next stop, where `warmup()` does it. If the drive is under some 22 frames a second and
   the waiting part would help, the game stops the clock for a moment, says so, and sets the lighter level up whole. A change of resolution is rehearsed before the start.
-- **WebGPU pipelines are built beside the page**, and the drive starts when none is missing and the card has caught up.
+- **WebGPU pipelines are built beside the page**, and the drive starts when none is missing and the card has caught up. Rain and snow are drawn once before it: they built theirs when
+  they first fell.
 - **About 90 render bundles were recorded anew in each picture and thrown away**, because meshes that share a material looked changed to each other. They are kept (`keep-bundles.ts`): under 2.
   That these fed the big memory clean-ups is likely, not proven: it wants a drive on a real card.
 - **A wall broken by a car** had the whole town's faces gone over one by one: up to 84 ms, now 19 (`wall-cut.ts`). Damage, dents, coolant and rubble are drawn once before the start.
