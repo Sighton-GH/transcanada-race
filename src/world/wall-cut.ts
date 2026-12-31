@@ -38,8 +38,8 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
   for(let i=1;i+1<poly.length;i++)faces.push(base,base+i,base+i+1);
  }
  for(let j=0;j<indices.length;j+=3){
-  const a=indices[j],b=indices[j+1],c=indices[j+2];
-  const ax=p[3*a]-x,az=p[3*a+2]-z;if(Math.abs(ax*nx+az*nz)>.32)continue;
+  const a=indices[j],off=(p[3*a]-x)*nx+(p[3*a+2]-z)*nz;if(off>.32||off<-.32)continue;
+  const b=indices[j+1],c=indices[j+2];
   const ay=p[3*a+1]-y,by=p[3*b+1]-y,cy=p[3*c+1]-y;if(ay>height&&by>height&&cy>height||ay<-height&&by<-height&&cy<-height)continue;
   if(keep?.(a)||keep?.(b)||keep?.(c))continue;
   let poly=[read(a),read(b),read(c)];
@@ -76,7 +76,9 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
 
 function replaceFaces(indices:ArrayLike<number>,cuts:readonly {at:number;faces:readonly number[]}[]):Uint32Array<ArrayBuffer>{
  const out=new Uint32Array(indices.length+cuts.reduce((sum,cut)=>sum+cut.faces.length-3,0));let from=0,to=0;
- const copy=(end:number)=>{while(from<end)out[to++]=indices[from++]!;};
+ // In one go where it can: a town's faces one by one took longer than the cut itself.
+ const plain=indices instanceof Uint32Array||indices instanceof Uint16Array?indices:null;
+ const copy=(end:number)=>{if(plain){out.set(plain.subarray(from,end),to);to+=end-from;from=end;}else while(from<end)out[to++]=indices[from++]!;};
  for(const cut of cuts){copy(cut.at);out.set(cut.faces,to);to+=cut.faces.length;from=cut.at+3;}
  copy(indices.length);return out;
 }
