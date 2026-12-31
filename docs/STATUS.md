@@ -4,6 +4,8 @@
 
 A save opened through Import save could stay on the road with its clock standing still and no menu, when the graphics card took over 10 seconds to finish the first picture (seen once in a software drawing check; the live version has it too). It now opens the pause menu, which says what happened, and Continue driving goes on. Test: `tests/import-save-late-graphics.test.ts`.
 
+The same wait gave up on work that was done: it reads one pixel back to make the card finish, which can hold the page for more than its 10 seconds, and it looked at the clock before it looked at the card. It then said that the graphics card had been taken away, or that the road was unavailable. It now looks at the card first (`src/render/webgl-completion.ts`); a card that really never answers is still given up after 10 seconds.
+
 ## Houses that vanish, people at vehicles, things in the air (G02, G11, G16)
 
 Branch `visual-glitches`, on `303e63e6`.

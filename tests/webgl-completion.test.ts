@@ -60,6 +60,14 @@ describe('paused WebGL command-stream completion', () => {
     expect(events[events.length - 2]).toBe('readback'); expect(events[events.length - 1]).toBe('poll');
     expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
   });
+  it('takes drawing that was finished during a readback longer than the limit as finished', async () => {
+    const h = fixture(); let now = 0; vi.spyOn(performance, 'now').mockImplementation(() => now);
+    h.gl.clientWaitSync.mockImplementation(() => { now += 300; return h.gl.readPixels.mock.calls.length ? 3 : 4; });
+    // The page stands still in the readback until a slow graphics card has drawn everything.
+    h.gl.readPixels.mockImplementation(() => { now += 14_000; });
+    const pending = waitForWebGLCompletion(h.context); await vi.runAllTimersAsync();
+    expect(await pending).toMatchObject({ polls: 2, signal: 'condition-satisfied' }); expect(h.gl.deleteSync).toHaveBeenCalledExactlyOnceWith(h.sync);
+  });
   it.each(['pack buffer', 'read framebuffer'] as const)('leaves a bound %s untouched and does not read back', async binding => {
     const h = fixture(), bound = {}; h.gl.clientWaitSync.mockReturnValue(4);
     h.gl.getParameter.mockImplementation(parameter =>

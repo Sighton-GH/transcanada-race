@@ -29,14 +29,14 @@ export async function waitForWebGLCompletion(
       await new Promise<void>(resolve => setTimeout(resolve, 4));
       assertValid();
       if (gl.isContextLost()) throw new Error('WebGL context was lost while awaiting rendering completion.');
-      const elapsed = performance.now() - start;
-      if (elapsed > timeoutMs) throw new Error('WebGL rendering completion timed out.');
       const status = gl.clientWaitSync(sync, 0, 0); polls++;
       if (status === gl.ALREADY_SIGNALED || status === gl.CONDITION_SATISFIED) {
         return { waitMs: performance.now() - start, polls, signal: status === gl.ALREADY_SIGNALED ? 'already-signaled' : 'condition-satisfied' };
       }
       if (status === gl.WAIT_FAILED) throw new Error('WebGL rendering completion fence failed.');
       if (status !== gl.TIMEOUT_EXPIRED) throw new Error('WebGL returned an unknown completion fence status.');
+      // Only after the fence was asked: the readback below can hold the page past the limit while a slow graphics card finishes everything.
+      if (performance.now() - start > timeoutMs) throw new Error('WebGL rendering completion timed out.');
       const fallbackElapsed = performance.now() - start;
       if (!readbackChecked && fallbackElapsed >= 250 && fallbackElapsed < timeoutMs) {
         readbackChecked = true;
