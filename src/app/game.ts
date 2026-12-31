@@ -247,7 +247,7 @@ export class TransCanadaGame {
   if(this.openingPreview&&(this.route.id!=='horseshoe-cypress-native-opening-v1'||this.route.length!==10960||this.route.fullRouteComplete))throw new Error('This preview requires the 10.960 km Horseshoe Bay opening');
   startupMark?.('base-world-ready');
   this.setups.apply(this.vehicle);this.spawnVehicle(this.vehicle.definitionId);this.ui.loading('Building road surfaces, terrain and the vehicle…');
-  this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy',()=>this.ui.freshCanvas());this.renderer.onLevelChange=()=>{this.levelChanged=true;this.stopLog.note('Automatic changed the graphics level');};
+  this.renderer=await GameRenderer.create(this.ui.canvas,this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy',()=>this.ui.freshCanvas());this.followLevel();
   startupMark?.('renderer-created');
   this.ui.loading('Starting the vehicle simulation…');this.physics=await PhysicsWorld.create(this.useStreamingPilot?null:this.renderer.world.road,this.useStreamingPilot?null:this.renderer.world.terrain,this.vehicle,deviceBodies({mobile:isMobileDevice(),cores:navigator.hardwareConcurrency}));
   // Fuel-station pumps, columns and shops, sign posts and energy pedestals stop a car where they are drawn.
@@ -915,6 +915,19 @@ export class TransCanadaGame {
   if(this.mode==='menu'){if(!known)void this.whenVisible().then(()=>this.rendererNeedsRecovery&&this.ready&&this.mode==='menu'?this.rebuildRenderer().then(()=>this.renderer.setCamera('menu')):undefined).catch(error=>this.fail(error));return;}
   if(!known||this.mode!=='paused')this.stopFor('graphics-lost','The browser or the graphics driver took the graphics card away from the game, and does not say why. A driver restart, a full graphics memory or a computer waking up can do it. Your drive is safe. Continue driving draws the road again.',error);
  }
+ /** Automatic changes its graphics level by itself while driving (GameRenderer.render). */
+ private followLevel(){
+  this.renderer.onLevelChange=()=>{this.levelChanged=true;this.stopLog.note('Automatic changed the graphics level');};
+  this.renderer.onLevelNeeded=()=>{void this.stopForLevel().catch(error=>this.fail(error));};
+ }
+ private settingLevel=false;
+ /** Too slow to drive on: the clock stands still, with a word on why, until the lighter level is ready to draw. */
+ private async stopForLevel(){
+  if(this.settingLevel||!this.presentationLive())return;
+  const generation=this.lifecycle;this.settingLevel=true;this.clock.pause();this.stopLog.note('Automatic stopped the clock to set the graphics level up');this.ui.toast('One moment: Automatic is setting up lighter graphics.');
+  try{await this.renderer.warmup();}
+  finally{this.settingLevel=false;if(generation===this.lifecycle&&this.mode==='driving'&&!this.campaign.paused){this.lastPresentationRafMs=this.lastPresentationSeenMs=null;this.lastRender=this.lastFrame=0;this.lastDrawnMs=performance.now();this.clock.resume();}}
+ }
  private whenVisible():Promise<void>{return document.hidden?new Promise(resolve=>{const seen=()=>{if(document.hidden)return;document.removeEventListener('visibilitychange',seen);resolve();};document.addEventListener('visibilitychange',seen,{signal:this.abort.signal});}):Promise.resolve();}
  /** A new renderer on a new canvas, holding the same cars, road tiles and origin as the old one. */
  private async rebuildRenderer(){
@@ -922,7 +935,7 @@ export class TransCanadaGame {
   try{this.renderer.dispose();}catch(error){console.warn('The lost renderer did not close cleanly',error);}
   const create=()=>GameRenderer.create(this.ui.freshCanvas(),this.route,this.terrain,this.settings,getVehicleDefinition(this.vehicle.definitionId),()=>this.graphicsLost(),this.useStreamingPilot?'streamed':'legacy',()=>this.ui.freshCanvas());
   // Right after a loss the device may still refuse; it is asked once more.
-  this.renderer=await create().catch(async error=>{console.warn('The graphics device is not back yet',error);await new Promise(resolve=>setTimeout(resolve,1500));return create();});this.renderer.onLevelChange=()=>{this.levelChanged=true;this.stopLog.note('Automatic changed the graphics level');};
+  this.renderer=await create().catch(async error=>{console.warn('The graphics device is not back yet',error);await new Promise(resolve=>setTimeout(resolve,1500));return create();});this.followLevel();
   this.renderer.setPhysicalStates(this.physicalAgents.states);this.renderer.setOrigin(this.physics.origin);this.renderer.setWorldActors(this.worldActors.scene);
   this.streamingPilot?.attachRenderer(this.renderer);this.verticalUp=null;this.syncVertical();
   this.savedApi=this.settings.api;this.rendererNeedsRecovery=false;this.ready=true;this.ui.ready(this.route,this.manifest,this.renderer.api);

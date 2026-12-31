@@ -16,6 +16,7 @@ import {prepareFarTerrain} from './prepare-far-terrain';
 import {Effect} from '@babylonjs/core/Materials/effect';
 import {trafficCarSample,trafficGlassSample} from './prepare-glass';
 import {drawLoadedMaterials,rehearseGround} from './prepare-passes';
+import {keepBundles} from './keep-bundles';
 import {Engine} from '@babylonjs/core/Engines/engine';
 import {ActorDetail,shadowParts} from './actor-detail';
 import {RoadScenesVisual,type SceneCar} from './road-scenes';
@@ -61,7 +62,7 @@ import {SupportTruckVisual} from './support-truck';
 import {buildWorld} from './world';
 import type {StreamedSurfaceKind,SurfaceMesh,WorldVisual} from './world';
 import {resolutionScale,thisScreen} from './resolution';
-import {profileFor,atRenderDistance,autoLightness,autoProfile,adaptiveFloor,guessTier,recallAuto,rememberAuto,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO,type ProcessorLoad} from './quality';
+import {profileFor,atRenderDistance,autoLightness,autoProfile,adaptiveFloor,guessTier,whileDriving,recallAuto,rememberAuto,AdaptiveQuality,hardwareScaling,verticalFov,MAX_PIXEL_RATIO,MOBILE_AUTO,MOBILE_PIXEL_RATIO,type ProcessorLoad} from './quality';
 import {levelTrafficShare} from '../ai/traffic-density';
 import {isMobileDevice} from '../app/device';
 import {FrameLoad,deviceMemory,deviceName,gpuDone} from './frame-load';
@@ -102,6 +103,7 @@ import {checkReadyNowAndThen} from './ready-check';
 import {DEPTH_OPTIONS,NEAR_M} from './depth';
 import type {BodyPresenter} from '../app/drive-presentation';
 /** The share of the usual distance at which cars built with every part leave some out, where Auto has stepped down to that tier since. */
+const PIPELINE_WAIT_FRAMES=600,GPU_WAIT_MS=10_000;
 const AUTO_CAR_REACH=[.25,.5,1] as const;
 /** Which shapes the cars get at each graphics level. */
 const carTier=(detail:number)=>detail<2?0:detail<3?1:2;
@@ -152,7 +154,7 @@ export class GameRenderer {
  /** The graphics card and engine Auto quality remembers its level for, and how busy a frame keeps this computer. */
  private readonly autoDevice:string;private readonly load:FrameLoad;private rememberedAtS=0;
  private pendingVisualUpdate:{state:VehicleState;campaign:CampaignState}|null=null;private disposed=false;
- private playerDefinition:VehicleDefinition;/** 0 simple cars, 1 (Medium) full shapes with solid glass in traffic, 2 all. */private carTier=2;/** The detail the other cars are built at: while driving it follows Auto's level a moment later. */private carDetail=2;private carDetailWanted=2;/** How far off the other cars keep their small parts (ActorDetail). */private carReach=1;private playerSimple=false;
+ private playerDefinition:VehicleDefinition;/** 0 simple cars, 1 (Medium) full shapes with solid glass in traffic, 2 all. */private carTier=2;/** The detail the other cars are built at: while driving it follows Auto's level a moment later. */private carDetail=2;/** How far off the other cars keep their small parts (ActorDetail). */private carReach=1;private playerSimple=false;
  private crashEffects:CrashEffects|null=null;private crashView:CrashView|null=null;
  private readonly preparationAbort=new AbortController();
  private mirrors:CockpitMirrors|null=null;
@@ -190,7 +192,8 @@ export class GameRenderer {
   watchGraphicsMemory(engine,this.memoryWatch);
   this.adaptive.startAt(this.mobile?MOBILE_AUTO:{startTier:guessTier({graphics:this.autoDevice,...deviceMemory(),pixels:engine.getRenderWidth()*engine.getRenderHeight()}),bestTier:0});this.adaptive.floor=this.autoFloor();if(settings.resolutionLines)this.adaptive.resolutionChosen(true);
   {const settled=recallAuto(this.autoDevice);if(settled)this.adaptive.resume(settled);}
-  this.load=new FrameLoad(this.frameQueue?null:gpuDone(engine),context);const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.waterPicture=new WaterPicture(scene,this.world.root,this.world.waterLevels);this.weather=new WeatherVisual(scene);this.playerDefinition=def;this.carTier=carTier(profile.detail);this.carDetail=this.carDetailWanted=profile.detail;this.playerSimple=!this.carTier;this.carReach=this.carTier===1?.5:1;this.player=createPlayerVisual(scene,def,profile.detail);this.crashEffects=new CrashEffects(scene);this.tunnels=new Tunnels(route);this.nightLights=this.world.lamps;this.windscreen=new WindscreenRain(scene);
+  this.preparedTier=this.adaptive.tier;
+  this.load=new FrameLoad(this.frameQueue?null:gpuDone(engine),context);const profile=this.activeProfile(settings);this.world=buildWorld(scene,route,terrain,profile,surfaceMode);gradeGround(scene);this.atmosphere=new Atmosphere(scene,this.world.root,route);this.sky=this.atmosphere.sky;this.waterPicture=new WaterPicture(scene,this.world.root,this.world.waterLevels);this.weather=new WeatherVisual(scene);this.playerDefinition=def;this.carTier=carTier(profile.detail);this.carDetail=profile.detail;this.playerSimple=!this.carTier;this.carReach=this.carTier===1?.5:1;this.player=createPlayerVisual(scene,def,profile.detail);this.crashEffects=new CrashEffects(scene);this.tunnels=new Tunnels(route);this.nightLights=this.world.lamps;this.windscreen=new WindscreenRain(scene);
   this.supportTruck=new SupportTruckVisual(scene);this.roadScenes=new RoadScenesVisual(scene,route,this.world.snow);this.people=new People(scene,route);
   this.showroom=new Showroom(scene);
   this.cargo=cargoLayer(scene);this.chips=rubbleLayer(scene);this.dust=rubbleLayer(scene,true);
@@ -201,7 +204,9 @@ export class GameRenderer {
   // On phones and tablets Auto takes WebGL 2, the path every check of this game has run on; WebGPU stays a choice.
   if(settings.api!=='webgl2'&&!(settings.api==='auto'&&isMobileDevice())&&'gpu' in navigator){try{const {WebGPUEngine}=await import('@babylonjs/core/Engines/webgpuEngine');if(await WebGPUEngine.IsSupportedAsync){touched=true;const gpu=new WebGPUEngine(canvas,{antialias:true,powerPreference:'high-performance',...DEPTH_OPTIONS,deviceDescriptor:{requiredFeatures:['timestamp-query']}});try{await gpu.initAsync();
    // Keep each draw's recorded commands and send them again while its mesh, buffers, material and pipeline are the same. Babylon checks all of them before it does.
-   gpu.compatibilityMode=false;engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
+   gpu.compatibilityMode=false;
+   // A shader's pipeline is built beside the drive and what needs it is drawn once it is there: built in the frame, it keeps every picture waiting.
+   gpu.asynchronousPipelineCreation=true;keepBundles(gpu);engine=gpu;api='WebGPU';}catch(e){gpu.dispose();throw e;}}else reason='WebGPU adapter unavailable; using WebGL 2.';}catch{reason='WebGPU could not start; using WebGL 2.';}}
   if(!engine){
    // A canvas keeps the kind of context it was first given: after WebGPU got as far as it, WebGL needs a new one.
    if(touched&&freshCanvas)canvas=freshCanvas();
@@ -243,23 +248,35 @@ export class GameRenderer {
   };
  }
  /** The profile drawn now: Auto's current feature step, or the chosen preset. */
- private profileCache?:{tier:number;quality:Settings['quality'];distance:number;profile:ReturnType<typeof profileFor>}
+ /** Auto's step the shaders were last built for; in a drive the present one may be another (whileDriving). */private preparedTier=0;
+ private profileCache?:{tier:number;prepared:number;quality:Settings['quality'];distance:number;profile:ReturnType<typeof profileFor>}
  private activeProfile(settings:Settings=this.settings){
   const {quality,renderDistanceM:distance}=settings,cached=this.profileCache
   // Only Auto has steps: a level of the player's own is the same at each of them.
   const tier=quality==='Auto'?this.adaptive.tier:0
-  if(cached&&cached.tier===tier&&cached.quality===quality&&cached.distance===distance)return cached.profile
-  const profile=atRenderDistance(quality==='Auto'?autoProfile(tier):profileFor(quality),distance)
-  this.profileCache={tier,quality,distance,profile}
+  const prepared=quality==='Auto'?this.preparedTier:0
+  if(cached&&cached.tier===tier&&cached.prepared===prepared&&cached.quality===quality&&cached.distance===distance)return cached.profile
+  const step=quality!=='Auto'?profileFor(quality):tier===prepared?autoProfile(tier):whileDriving(autoProfile(prepared),autoProfile(tier))
+  const profile=atRenderDistance(step,distance)
+  this.profileCache={tier,prepared,quality,distance,profile}
   return profile
  }
  /** How far the land and road are drawn now: the road is loaded ahead to match. */
  get viewDistanceM():number{return this.activeProfile().viewDistance;}
  /** Share of the traffic this graphics level is meant to carry. */
  get trafficShare():number{return levelTrafficShare(this.settings.quality,autoLightness(this.adaptive.tier));}
- /** `driving`: Auto changes its level in the middle of a drive, which must not hold the game up. */
- setQuality(settings:Settings,driving=false){if(settings.resolutionLines!==this.settings.resolutionLines)this.adaptive.resolutionChosen(settings.resolutionLines>0);this.settings=settings;this.autoTier=this.adaptive.tier;const profile=this.activeProfile(settings);const scale=this.chosenScale()??(settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale);this.lastScale=scale;this.applyFov();
-  if(driving)this.reshapeCarsLater(profile.detail);else this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);this.roadScenes.setDetail(profile.detail<2?0:profile.detail<4?1:2);
+ /** Auto's step has changed since the scene was last set up in full: warmup() does the rest. */
+ private get levelDue():boolean{return this.settings.quality==='Auto'&&this.preparedTier!==this.adaptive.tier;}
+ /** Auto changes its step in the middle of a drive: only what needs no new shader (whileDriving), so that no picture is held up. */
+ private setLevelWhileDriving(){
+  this.autoTier=this.adaptive.tier;const profile=this.activeProfile(),scale=this.chosenScale()??this.adaptive.scale;this.lastScale=scale;
+  // The cars leave their small parts out nearer by at a lighter step, and keep the shapes they have.
+  this.reachOfCars(AUTO_CAR_REACH[Math.min(this.carTier,carTier(autoProfile(this.autoTier).detail))]!);
+  this.world.setQuality(profile);this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);
+  this.atmosphere.setQuality(profile);this.applyScale(scale);
+ }
+ setQuality(settings:Settings){if(settings.resolutionLines!==this.settings.resolutionLines)this.adaptive.resolutionChosen(settings.resolutionLines>0);this.settings=settings;this.autoTier=this.preparedTier=this.adaptive.tier;const profile=this.activeProfile(settings);const scale=this.chosenScale()??(settings.quality==='Custom'?settings.renderScale:settings.quality==='Auto'?this.adaptive.scale:profile.scale);this.lastScale=scale;this.applyFov();
+  this.reshapeCars(profile.detail);this.world.setQuality(profile);this.weather.setQuality(profile);this.roadScenes.setDetail(profile.detail<2?0:profile.detail<4?1:2);
   // Without a far view the fog hides everything from the render distance on (1.9/viewDistance below lets 3% through there).
   this.camera.maxZ=profile.viewDistance*(profile.farView>0?1.25:1.1);this.orbit.maxZ=this.camera.maxZ;this.fitZoom(this.mode,0);this.atmosphere.setQuality(profile);this.waterPicture.setQuality(profile.detail,this.atmosphere.farPicture);this.post.setLevel(profile.post,profile.samples,profile.detail);this.applyScale(scale);
   if(this.reflectionSize!==profile.reflectionSize||!this.scene.environmentTexture){this.reflectionSize=profile.reflectionSize;this.refreshEnvironment(true);}
@@ -286,29 +303,19 @@ export class GameRenderer {
   this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.playerDefinition=def;
   const {detail}=this.activeProfile();this.playerSimple=!carTier(detail);
   this.player=createPlayerVisual(this.scene,def,detail);
-  // Settle any delayed Auto change just as at a quality change outside a drive.
   this.reshapeCars(detail);
   if(this.shadow)for(const mesh of shadowParts(this.player.meshes))this.shadow.addShadowCaster(mesh,false);
  }
  /** The two lowest graphics levels draw every car from simpler shapes: when the level crosses that line, the cars are made again. */
  private reshapeCars(detail:number){
-  this.carDetailWanted=detail;const tier=carTier(detail);
+  const tier=carTier(detail);
   if(!tier!==this.playerSimple){this.playerSimple=!tier;this.mirrors?.dispose();this.mirrors=null;this.player.dispose();this.player=createPlayerVisual(this.scene,this.playerDefinition,detail);}
   this.reshapeTraffic(detail);
- }
- /**
-  * In the middle of a drive. The full shapes hold the simple ones, so for a lighter level the cars only leave their
-  * parts out nearer by; the shapes of a better one are built one at a time and then swapped at once. The player's own
-  * car stays as it is until the next drive.
-  */
- private reshapeCarsLater(detail:number){
-  if(carTier(detail)===carTier(this.carDetailWanted))return;this.carDetailWanted=detail;
-  if(carTier(detail)<this.carTier){this.reachOfCars(AUTO_CAR_REACH[carTier(detail)]!);return;}
-  void prepareActors(this.scene,[...NPC_VEHICLES,...CIVILIAN_VARIANTS],detail).then(()=>{if(!this.disposed&&this.carDetailWanted===detail)this.reshapeTraffic(detail);}).catch(error=>{console.warn('The cars keep their shapes',error);});
  }
  private reachOfCars(reach:number){this.carReach=reach;for(const car of this.npcDetail.values())car.reach=reach;}
  private reshapeTraffic(detail:number){const tier=carTier(detail);this.carDetail=detail;this.reachOfCars(tier===1?.5:1);if(tier===this.carTier)return;this.carTier=tier;for(const [id,visual] of [...this.npc])this.dropNpc(id,visual);}
  /** Told when Auto has changed its level: that frame takes long, and the game must not take it for a computer that went to sleep. */onLevelChange:(()=>void)|null=null;
+ /** Told when the drive is too slow for Auto's change to wait for the next stop: the game stops for a moment and calls warmup(). */onLevelNeeded:(()=>void)|null=null;
  private fitZoom(mode:CameraMode,dt:number){
   if(mode==='watch'||mode==='photo'||mode==='replay')fitOrbit(this.orbit,orbitLimitM(this.viewDistanceM),dt);
   else this.orbit.upperRadiusLimit=60;
@@ -349,6 +356,8 @@ export class GameRenderer {
   let cancel:()=>void=()=>undefined;
   const cancelled=new Promise<never>((_resolve,reject)=>{cancel=()=>reject(signal.reason??new Error('Renderer preparation was cancelled.'));signal.addEventListener('abort',cancel,{once:true});});
   const preparing=Promise.resolve().then(async()=>{
+   // What Auto left for the next stop (setLevelWhileDriving).
+   if(this.levelDue&&this.mode!=='menu')this.setQuality(this.settings);
    const forest=this.world?.forest;
    if(forest?.nearReady)await forest.nearReady;
    assertLive();if(restoredActorBudget)this.preparedActorIds.clear();this.applyVisualUpdates(restoredActorBudget);
@@ -372,8 +381,9 @@ export class GameRenderer {
    assertLive();startupMark?.('warmup:scene-ready');await this.prewarmActors();assertLive();startupMark?.('warmup:actors-ready');
    if(this.mode!=='menu'&&this.player.mirrorSurfaces?.length){
     const mirrors=this.mirrors??=new CockpitMirrors(this.scene,this.player.mirrorSurfaces,this.player.root);
-    const profile=this.activeProfile();
-    if(this.preparedPasses.get(mirrors)!==profile.detail){
+    // Two steps of Auto with the same detail still differ in what they draw to.
+    const profile=this.activeProfile(),layout=[profile.detail,profile.samples,profile.post,profile.shadows].join('/');
+    if(this.preparedPasses.get(mirrors)!==layout){
      const glass=trafficGlassSample(this.scene);
      const releaseCar=trafficCarSample(this.scene,profile.detail);
      const verge=prepareVerge(this.scene,this.world.forest.verge,profile.detail);
@@ -384,17 +394,20 @@ export class GameRenderer {
       await this.scene.whenReadyAsync(true);assertLive();
       if(this.mirrors===mirrors){
        this.drawCockpitPasses(mirrors,profile.mirrorSize);
-       this.preparedPasses.set(mirrors,profile.detail);
+       this.preparedPasses.set(mirrors,layout);
       }
      }finally{releaseTerrain();verge?.dispose();cards?.dispose();releaseCar();glass?.dispose();}
     }
    }
    }finally{releaseWorks?.();releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
-   for(let i=0;i<2;i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
+   // On WebGPU a pipeline is built beside the page: the drive starts once nothing in view still waits for one.
+   for(let i=0;i<2||i<PIPELINE_WAIT_FRAMES&&!this.engine.areAllEffectsReady();i++){this.applyVisualUpdates(restoredActorBudget);this.drawFrame();await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));assertLive();}
    startupMark?.('warmup:frames-ready');
    // The authoritative clock stays paused until the command-stream fence
    // actually signals. Chromium's finish() is only a flush, not this barrier.
    if(this.api==='WebGL 2'){const gl=this.canvas.getContext('webgl2');if(!gl)throw new Error('WebGL context disappeared during preparation.');await waitForWebGLCompletion(gl,assertLive);startupMark?.('warmup:fence-ready');this.frameQueue?.clear();}
+   // The same on WebGPU. Without it the clock started while the graphics card still had seconds of work, and the first picture came late enough to stop the drive.
+   else{const done=gpuDone(this.engine);if(done)await Promise.race([done(),new Promise(resolve=>setTimeout(resolve,GPU_WAIT_MS))]);assertLive();startupMark?.('warmup:queue-done');}
   });
   const task=Promise.race([preparing,cancelled]).finally(()=>{stopObserving();signal.removeEventListener('abort',cancel);if(this.warmupTask===task){this.warming=this.waterPicture.rehearsing=false;this.warmupTask=null;}});this.warmupTask=task;return task;
  }
@@ -403,7 +416,7 @@ export class GameRenderer {
  get shadersBuilt():number{const cache=(this.engine as unknown as {_cacheRenderPipeline?:{constructor:{NumCacheMiss?:number}}})._cacheRenderPipeline;return this.shadersCompiled+(cache?.constructor.NumCacheMiss??0);}
  /** The graphics card as the browser names it; WebGPU gives no more than the maker and the family. */
  get graphicsCard():string{if(this.engine instanceof Engine)return this.engine.getGlInfo().renderer;const info=(this.engine as unknown as {getInfo?():{vendor:string;renderer:string;version:string}}).getInfo?.();return info?[info.vendor,info.renderer,info.version].filter(text=>text&&!text.startsWith('unknown')).join(' ')||'not named by the browser':'not named by the browser';}
- private readonly preparedPasses=new WeakMap<CockpitMirrors,number>();
+ private readonly preparedPasses=new WeakMap<CockpitMirrors,string>();
  /** Exercise reversed winding, clip planes and the actual samples before the clock
   * starts. Restore the live pose before yielding to input or a pending update. */
  private drawCockpitPasses(mirrors:CockpitMirrors,size:number){
@@ -676,7 +689,7 @@ export class GameRenderer {
  /** The time of day leapt and the reflections have not been worked out whole since. */private skyOwed=false;
  private refreshEnvironment(force:boolean){const env=this.atmosphere.environment(Math.min(64,this.reflectionSize),force);if(!env)return;this.scene.environmentTexture?.dispose();this.scene.environmentTexture=env;}
  /** `wantedFps`: the frame rate Auto quality works toward, which the frame rate limit and the screen set together. */
- render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setQuality(this.settings,true);this.onLevelChange?.();}else if(!this.settings.resolutionLines&&Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
+ render(frameMs:number,wantedFps:number=this.settings.targetFps,startedMs:number=performance.now(),processor:ProcessorLoad|null=null){if(this.disposed||this.warming||this.profiling||this.frameQueue&&!this.frameQueue.canSubmit())return false;if(this.settings.quality==='Auto'&&this.mode!=='menu'){this.adaptive.floor=this.autoFloor();const nowS=performance.now()/1000;this.adaptive.prepared=this.preparedTier;if(this.levelDue&&this.adaptive.needsWhole(nowS)&&this.onLevelNeeded){this.onLevelNeeded();return false;}if(this.memoryWatch.short(nowS))this.adaptive.relieve(nowS);const scale=this.adaptive.sample(frameMs,nowS,wantedFps,this.load.take(),processor);if(nowS-this.rememberedAtS>15&&this.adaptive.settledS(nowS)>15){this.rememberedAtS=nowS;rememberAuto({device:this.autoDevice,tier:this.adaptive.tier,scale:this.adaptive.scale,tooHeavy:this.adaptive.tooHeavy});}if(this.adaptive.tier!==this.autoTier){this.setLevelWhileDriving();this.onLevelChange?.();}else if(!this.settings.resolutionLines&&Math.abs(scale-this.lastScale)>.01){this.lastScale=scale;this.applyScale(scale);}}
   this.post.focus(this.mode==='photo'?photoOptions.focus:0,photoOptions.lens);
   this.applyVisualUpdates();this.post.beginFrame(frameMs/1000,this.weatherRain,this.sprayers.length);this.drawFrame();
   if(this.arrivalPending){

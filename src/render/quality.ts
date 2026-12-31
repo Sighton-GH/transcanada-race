@@ -86,6 +86,18 @@ const TIER_LOAD:readonly number[]=[5.2,3.6,2.3,1.35,1.1,.75,.45];
 export const MOBILE_AUTO={startTier:5,bestTier:4} as const;
 /** The profile Auto draws with at a feature step. */
 export function autoProfile(tier:number):QualityProfile{return {...AUTO_TIERS[Math.min(AUTO_TIERS.length-1,Math.max(0,Math.round(tier)||0))]!};}
+/**
+ * What Auto draws with when its step changes in the middle of a drive. Anti-aliasing, the finishing passes, shadows and extra
+ * detail are part of every shader: another value means tens of new ones, and the graphics card shows no picture while it builds
+ * them. Those stay as the scene was set up (`prepared`) until the drive next stops; what is drawn, and how far, changes at once.
+ */
+export function whileDriving(prepared:QualityProfile,wanted:QualityProfile):QualityProfile{
+ return {...prepared,viewDistance:wanted.viewDistance,trees:wanted.trees,particles:wanted.particles,mirrorSize:wanted.mirrorSize,
+  // Neither may come or go: the near land and the haze are drawn differently without a far view.
+  farTerrainStep:prepared.farView>0?Math.max(1,wanted.farTerrainStep||3):prepared.farTerrainStep};
+}
+/** Below 22 pictures a second, a short stop to set a lighter step up in full is better than to drive on like that. */
+export const TOO_SLOW_MS=45;
 /** How light a feature step of Auto is: 0 the best, 1 the lightest. */
 export function autoLightness(tier:number):number{return Math.min(1,Math.max(0,tier/(AUTO_TIERS.length-1)));}
 /** What a browser tells about the computer: the graphics card's name (WebGL) or its vendor and design (WebGPU), processor cores and memory. */
@@ -159,6 +171,12 @@ export class AdaptiveQuality {
   bestTier=0;private provenTier=AUTO_MEDIUM;
   /** The lightest step that proved too heavy, or -1. */
   tooHeavy=-1;
+  /** The step the scene is set up for in full, or null where every step is at once. Auto climbs one step past it at most: what a step costs shows only once it is. */
+  prepared:number|null=null;
+  /** The typical frame at the present step and resolution, ms; null until there are enough of them. */
+  typicalMs:number|null=null;
+  /** The present step is lighter than the scene is set up for, and that is not enough: only the whole of it can help. */
+  needsWhole(nowS:number):boolean{return this.prepared!==null&&this.tier>this.prepared&&this.typicalMs!==null&&this.typicalMs>TOO_SLOW_MS&&this.settledS(nowS)>=2;}
   startAt(limits:{startTier:number;bestTier:number}):void{this.bestTier=limits.bestTier;this.tier=Math.max(limits.bestTier,limits.startTier);this.provenTier=Math.max(limits.bestTier,Math.min(AUTO_MEDIUM,this.tier));}
   /** Carries on where it had settled on this computer. A step that was too heavy then is left alone for a while. */
   resume(memory:Pick<AutoMemory,'tier'|'scale'|'tooHeavy'>):void{
@@ -205,6 +223,7 @@ export class AdaptiveQuality {
     if(!early&&(this.samples.length<60||waited<3))return this.scale;
     // The typical frame decides; a single hitch (a shader, a new road tile) is not a reason to blur the picture.
     const middle=(values:readonly number[],share:number)=>[...values].sort((a,b)=>a-b)[Math.floor(values.length*share)]!,typical=middle(this.samples,.6);
+    this.typicalMs=typical;
     // A finished frame is noticed late, never early, so the lower measurements are the true ones.
     const work=this.work.length>=4?middle(this.work,.3):null;
     const wish=1000/Math.max(30,targetFps||60),floor=this.lowest(),last=AUTO_TIERS.length-1,share=this.busy.length>=20?middle(this.busy,.5):0;
@@ -252,7 +271,7 @@ export class AdaptiveQuality {
       // A step up that has held for a while is not too heavy after all.
       if(this.tierRaised&&nowS-this.lastTierChange>=20){this.tierRaised=false;this.tooHeavy=Math.min(this.tooHeavy,this.tier-1);}
       if(this.scale<1&&nowS-this.lastChange>=this.retryAfter){this.raised=true;return this.change(this.scale+0.1,nowS);}
-      if(this.scale>=1&&this.tier>this.bestTier){
+      if(this.scale>=1&&this.tier>this.bestTier&&(this.prepared===null||this.tier>=this.prepared)){
         const next=this.tier-1,waited=nowS-this.lastTierChange;
         // Room enough, measured: a step it has not failed at is taken at once, one it has failed at after a while.
         const room=work!==null&&work*TIER_LOAD[next]!/TIER_LOAD[this.tier]!<wish*ROOM;
@@ -264,10 +283,10 @@ export class AdaptiveQuality {
   }
   private tryAgain():void{this.holdUntil=this.tierHoldUntil=0;this.holdS=60;this.tierHoldS=90;this.gaveUpAt=Infinity;}
   private change(scale:number,nowS:number):number{
-    this.scale=Math.round(Math.min(1,Math.max(this.lowest(),scale))*100)/100;this.lastChange=nowS;this.samples=[];this.work=[];this.busy=[];return this.scale;
+    this.scale=Math.round(Math.min(1,Math.max(this.lowest(),scale))*100)/100;this.lastChange=nowS;this.samples=[];this.work=[];this.busy=[];this.typicalMs=null;return this.scale;
   }
   private changeTier(tier:number,nowS:number):number{
-    this.tier=Math.min(AUTO_TIERS.length-1,Math.max(this.bestTier,tier));this.lastTierChange=nowS;this.lastChange=nowS;this.samples=[];this.work=[];this.busy=[];return this.scale;
+    this.tier=Math.min(AUTO_TIERS.length-1,Math.max(this.bestTier,tier));this.lastTierChange=nowS;this.lastChange=nowS;this.samples=[];this.work=[];this.busy=[];this.typicalMs=null;return this.scale;
   }
 }
 export function profileFor(name:QualityName):QualityProfile{return {...QUALITY[name==='Auto'||name==='Custom'?'Medium':name]};}
