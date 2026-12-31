@@ -195,7 +195,7 @@ export class AdaptiveQuality {
   /** The player set the resolution by hand (`held`) or gave it back to Auto. What was too heavy at the old size need not be at the new one. */
   resolutionChosen(held:boolean):void{
     this.held=held;if(held)this.scale=1;
-    this.tooHeavy=-1;this.tierRetryAfter=45;this.retryAfter=20;this.before=this.tierBefore=null;this.raised=this.tierRaised=false;this.samples=[];this.work=[];this.busy=[];this.tryAgain();
+    this.tooHeavy=-1;this.tierRetryAfter=45;this.retryAfter=20;this.before=this.tierBefore=null;this.raised=this.tierRaised=false;this.samples=[];this.work=[];this.busy=[];this.typicalMs=null;this.tryAgain();
   }
   /** Lowest resolution scale (adaptiveFloor). */
   floor=ADAPTIVE_MIN_SCALE;

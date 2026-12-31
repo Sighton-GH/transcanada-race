@@ -402,8 +402,8 @@ export class GameRenderer {
     }
    }
    }finally{releaseRain?.();releaseWorks?.();releaseGround?.();restoreGlass?.();animal?.dispose();wideCard?.dispose();card?.dispose();release?.();}
-   // Auto gives resolution up first, in the middle of a drive: the passes that bring the smaller picture back are drawn once here, or the ones without them.
-   if(this.mode!=='menu'&&this.settings.quality==='Auto'&&this.activeProfile().shadows>0){
+   // Auto gives resolution up first, in the middle of a drive: the passes that bring the smaller picture back are drawn once here, or the ones without them. A resolution set by hand never changes in a drive.
+   if(this.mode!=='menu'&&this.settings.quality==='Auto'&&!this.settings.resolutionLines&&this.activeProfile().shadows>0){
     this.post.setScale(this.lastScale<1?1:.8);
     // The first picture asks for the shaders, the second is drawn with them.
     try{this.drawFrame();await this.scene.whenReadyAsync(true);assertLive();this.drawFrame();}finally{if(!this.disposed)this.applyScale(this.lastScale);}
