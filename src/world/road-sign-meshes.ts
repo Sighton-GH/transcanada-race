@@ -63,6 +63,8 @@ function panelCorners(c: V, n: V, w: number, bottom: number, h: number): V[] {
 export interface SignMeshOptions { route: WorldRoute; signs: readonly PlacedSign[]; sampler: Pick<SurfaceSampler, 'sample'>; anchor: Readonly<Vec3> }
 /** A sign on a bank keeps its foot this far off the ground that rises under its far side. */
 const BANK_CLEARANCE_M = .4;
+/** With the ground further below the road than this, a sign at its pavement stands on a deck. */
+const DECK_ABOVE_M = 3.6;
 
 /** Faces and metal of the given signs on a tile, standing on its final graded terrain. */
 export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOptions): SignTileMeshes {
@@ -88,7 +90,10 @@ export function signTileMeshes({ route, signs, sampler, anchor }: SignMeshOption
       base = Math.max(near, roadY, Math.max(...heights) + BANK_CLEARANCE_M - lowest);
     }
     /** Foot of a post or pole, a little into what it stands on. */
-    const foot = (p: V) => { if (head.onPavement || onBridge) return roadY - .6; const g = groundAt(p); return (g === undefined ? roadY : overhead ? Math.min(g, roadY + 2) : Math.min(g, base)) - .6; };
+    const foot = (p: V) => { const g = groundAt(p);
+      // A sign that is counted to the pavement can stand on the grass between two roadways, which lies lower. Far below is what a deck crosses.
+      if (head.onPavement || onBridge) return Math.min(roadY, g !== undefined && roadY - g < DECK_ABOVE_M ? g : roadY) - .6;
+      return (g === undefined ? roadY : overhead ? Math.min(g, roadY + 2) : Math.min(g, base)) - .6; };
     const faceStart=faces.positions.length, metalStart=metal.positions.length, firstIndex=metal.indices.length;
     let top = -Infinity, low = Infinity;
     for (const sign of group) {

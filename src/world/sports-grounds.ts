@@ -103,7 +103,7 @@ export function sportsGrounds(input: ThingsInput, out: ThingBuilder): void {
       const slim = ground.long / ground.wide > 1.7 && ground.long < 42;
       if (near) { out.begin(ground.x - anchor.x, ground.z - anchor.z, false); const l = Math.min(L * .84, 14), w = Math.min(W * .74, 7.5); for (const e of [-1, 1]) { paint(-l, e * w, l, e * w, .04); paint(e * l, -w, e * l, w, .04); } if (!slim) paint(0, -w, 0, w, .04); }
       if (slim) { const w = Math.min(W * .8, 6.4), p = place(0, -w), q = place(0, w); if (p && q) { post(p, 1.07, .045, STEEL); post(q, 1.07, .045, STEEL); out.begin(p[0], p[2], true); for (let h = .15; h < 1.1; h += .13) bar(p, q, h, h > .99 ? .03 : .008, h > .99 ? WHITE : STEEL); } }
-      else for (const e of [-1, 1]) { const p = place(e * Math.min(L * .9, 14.4), 0), q = place(e * Math.min(L * .9 - .9, 13.4), 0); if (!p || !q) continue; post(p, 3.4, .07, STEEL); out.begin(q[0], q[2], true); out.box(q[0], q[1] + 2.9, q[2], .05, 1.8, 1.05, ground.turn, WHITE, WHITE, 0, 0, 0, 0); out.box(q[0] - c * e * .3, q[1] + 3.05, q[2] - s * e * .3, .45, .45, .03, ground.turn, RED, RED, 0, 0, 0, 0); }
+      else for (const e of [-1, 1]) { const p = place(e * Math.min(L * .9, 14.4), 0), q = place(e * Math.min(L * .9 - .9, 13.4), 0); if (!p || !q) continue; post(p, 3.4, .07, STEEL); out.begin(q[0], q[2], true); /* Two arms hold the board out over the court. */ for (const h of [3.05, 3.34]) out.line({ x: p[0], y: p[1] + h, z: p[2] }, { x: q[0], y: q[1] + h, z: q[2] }, .035, STEEL); out.box(q[0], q[1] + 2.9, q[2], .05, 1.8, 1.05, ground.turn, WHITE, WHITE, 0, 0, 0, 0); out.box(q[0] - c * e * .3, q[1] + 3.05, q[2] - s * e * .3, .45, .45, .03, ground.turn, RED, RED, 0, 0, 0, 0); }
     }
   }
 }

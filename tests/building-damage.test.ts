@@ -49,6 +49,19 @@ describe('buildings are damaged by what they are made of (G06/G08)', () => {
     for (const [kmh, angle] of [[330, 90], [200, 45], [330, 30]] as const) { const { deepest, world } = await crashInto('glass', kmh, angle, 1); expect(deepest).toBeLessThan(20.5); expect(world.state.position.y).toBeGreaterThan(0); }
     const { world } = await crashInto('wood', 40), inside = world.state.position.z; for (let i = 0; i < 360; i++) world.step({ ...IDLE_INPUT, reverse: true, throttle: .6 }); expect(world.state.position.z).toBeLessThan(inside - 3);
   });
+  it('keeps the corner post when a car hits the end of a wall, and cuts no slot down its edge', async () => {
+    // The front runs from x -8 to 8. The middle of the car comes in 30 cm short of its end, and just past it.
+    for (const x of [7.7, 7.2, -7.7]) {
+      const state = createVehicleState('atlas-v16', { x, y: .55, z: 17 - 90 / 30 }); state.heading = 0; state.speedMps = 25;
+      const world = await PhysicsWorld.create(flat, flat, state), part = house('wood', 20), wall = world.addSurface(part); owned.push(world); world.registerBuilding(wall, part, zero, [part]);
+      for (let i = 0; i < 180; i++) world.step(IDLE_INPUT);
+      const p = wall.vertices(), f = wall.indices()!, side = Math.sign(x); expect(f.length / 3).toBeGreaterThan(8);
+      // Every height of the front is still there right at the corner, and the opening is as wide as a car.
+      const front = (u: number, y: number) => { for (let i = 0; i < f.length; i += 3) { const [a, b, c] = [0, 1, 2].map(k => [p[f[i + k]! * 3]!, p[f[i + k]! * 3 + 1]!, p[f[i + k]! * 3 + 2]!]) as [number[], number[], number[]]; if ([a, b, c].some(v => Math.abs(v[2]! - 20) > .01)) continue; const s = [[a, b], [b, c], [c, a]].map(([m, n]) => (n![0]! - m![0]!) * (y - m![1]!) - (n![1]! - m![1]!) * (u - m![0]!)); if (s.every(v => v >= -1e-6) || s.every(v => v <= 1e-6)) return true; } return false; };
+      for (let y = .1; y < 6; y += .2) expect(front(side * 7.95, y), `corner at ${y.toFixed(1)} m`).toBe(true);
+      let open = 0; for (let u = -7.95; u < 8; u += .05) if (!front(u, .6)) open += .05; expect(open).toBeGreaterThan(1.8);
+    }
+  });
   it('is the same for a building that was loaded again', async () => {
     const { world, wall } = await crashInto('wood', 80), part = house('wood', 20), again = world.addSurface(part); world.registerBuilding(again, part, zero, [part]);
     expect(Array.from(again.indices()!)).toEqual(Array.from(wall.indices()!));

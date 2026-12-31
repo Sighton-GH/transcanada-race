@@ -74,9 +74,14 @@ function layRun(out: ThingBuilder, run: TrackPoint[], bridge: boolean, ground:Gr
   if (!over) return;
   // A steel girder on concrete piers, as most of the railway bridges along the highway are. They stop a car; the track lets it through.
   out.begin(middle.x, middle.z, false, near);
+  const length0 = (k: number) => Math.hypot(run[k]!.x - run[k - 1]!.x, run[k]!.z - run[k - 1]!.z);
   for (let k = 1; k < n; k++) {
     const a = run[k - 1]!, b = run[k]!, length = Math.hypot(b.x - a.x, b.z - a.z), angle = Math.atan2(b.z - a.z, b.x - a.x); if (length < .5 || held[k - 1] || held[k]) continue;
-    out.box((a.x + b.x) / 2, (a.y + b.y) / 2 - 2.3, (a.z + b.z) / 2, length + .3, 2.6, 2.4, angle, GIRDER, GIRDER, FACE.plain, 0, 0, 0);
+    // The girder climbs with its track: level lengths of it would stand like stairs under a steep one.
+    const at = (p: TrackPoint, off: number, up: number) => [p.x + p.dz * off, p.y + up, p.z - p.dx * off] as const, [low, top] = [-2.3, .1];
+    for (const [o0, h0, o1, h1] of [[1.3, top, -1.3, top], [-1.3, top, -1.3, low], [-1.3, low, 1.3, low], [1.3, low, 1.3, top]] as const) out.face([at(a, o0, h0), at(a, o1, h1), at(b, o1, h1), at(b, o0, h0)], GIRDER);
+    if (k === 1 || held[k - 2] || length0(k - 1) < .5) out.face([at(a, 1.3, low), at(a, -1.3, low), at(a, -1.3, top), at(a, 1.3, top)], GIRDER);
+    if (k === n - 1 || held[k + 1] || length0(k + 1) < .5) out.face([at(b, -1.3, low), at(b, 1.3, low), at(b, 1.3, top), at(b, -1.3, top)], GIRDER);
     // As far down as the roof of a car that comes against it where the bank is high.
     if (near) out.solid((a.x + b.x) / 2, (a.y + b.y) / 2 - 2.3, (a.z + b.z) / 2, length / 2, 1.3, 2.4, 1.4, angle);
     if (k % 3 === 0 && k < n - 1 && b.y - raw[k]! > 3) { out.box(b.x, raw[k]!, b.z, 1.8, 4.2, b.y - raw[k]! - 2.3, angle, PIER, PIER, FACE.plain, 0, 0, 3); if (near) out.solid(b.x, raw[k]!, b.z, .9, 2.1, b.y - raw[k]! - 2.3, 3, angle); }

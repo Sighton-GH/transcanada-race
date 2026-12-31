@@ -9,7 +9,7 @@ import {damageZones} from '../render/damage-shape';
 import type {FacadeMesh} from "../world/facade-mesh";
 import {cableForce,recoveryAngle} from '../ai/incident';
 import {cutWall} from '../world/wall-cut';
-import { cladding, clearWalls, materialAt, mendWalls, onBreach, strikeWall, wallHardness, type Surface } from '../world/roadside-damage';
+import { cladding, clearWalls, materialAt, mendWalls, onBreach, strikeWall, wallDepth, hole, wallHardness, type Surface } from '../world/roadside-damage';
 import { blowDamage, Crash, WallLoad } from '../vehicles/contact';
 import {units,isRig,segments,advanceHitches,type Segment} from '../vehicles/traffic-rigs';
 import { patchGrip } from '../vehicles/contact-patch';
@@ -188,6 +188,8 @@ function boxExtent(center: Vec3, half: Vec3): SurfaceExtent {
   const reach = Math.hypot(half.x, half.z);
   return { lowest: center.y - half.y, top: center.y + half.y, minX: center.x - reach, maxX: center.x + reach, minZ: center.z - reach, maxZ: center.z + reach };
 }
+/** A piece of wall narrower than this, beside a hole or between two windows, is a post. */
+const POST_M = .5;
 export class PhysicsWorld {
   readonly water = new WaterSheets();
   private submerged = 0;
@@ -1193,7 +1195,7 @@ export class PhysicsWorld {
       const dv=hit.load.sum;
       if(dv<1.5)continue;
       const run=Math.hypot(hit.n.x,hit.n.z);
-      if(run>=.1)strikeWall(hit.p,{x:hit.n.x/run,y:0,z:hit.n.z/run},dv,this.wallMaterial(hit.surface,sub(hit.p,this.origin),hit.n));
+      if(run>=.1){const way={x:hit.n.x/run,y:0,z:hit.n.z/run},material=this.wallMaterial(hit.surface,sub(hit.p,this.origin),hit.n);const at=this.withinWall(hit.surface,hit.p,way,dv,material);if(at)strikeWall(at,way,dv,material);}
     }
     this.events.drainCollisionEvents(() => { /* drained every step; damage uses actual contact impulses */ });
     for (const [key, crash] of this.crashes) if (Math.abs(this.state.elapsedS - crash.last) > 2) this.crashes.delete(key);
@@ -1216,12 +1218,24 @@ export class PhysicsWorld {
     const skin = this.skins.get(surface), run = Math.hypot(n.x, n.z) || 1, p = add(point, this.origin), way = { x: n.x / run, y: 0, z: n.z / run };
     return skin ? cladding(skin.parts, skin.anchor, p, way) : materialAt({ ...p, nx: way.x, nz: way.z });
   }
+  /** Moves a blow along its wall until the hole it makes ends short of the wall's corners: a corner keeps its post, and no slot is cut down its edge. Null on such a post, which gives no more. */
+  private withinWall(surface: Collider, point: Vec3, way: Vec3, dv: number, material: Surface | undefined): Vec3 | null {
+    const need = hole(wallDepth(material ?? 'concrete', dv), material ?? 'concrete').width + .12, at = sub(point, this.origin), side = { x: way.z, y: 0, z: -way.x }, STEP = .15;
+    const reach = (way1: number) => {
+      let s = 0;
+      while (s < 2 * need) { const from = add(add(at, scale(side, way1 * (s + STEP))), scale(way, .4)), hit = surface.castRayAndGetNormal(new RAPIER.Ray(from, scale(way, -1)), .8, true); if (!hit || dot(hit.normal, way) < .86) break; s += STEP; }
+      return s;
+    };
+    const right = reach(1), left = reach(-1); if (right >= need && left >= need) return point;
+    if (right + left < POST_M) return null;
+    return add(point, scale(side, right + left < 2 * need ? (right - left) / 2 : left < need ? need - left : right - need));
+  }
   /** The blow breaks the wall, if it is hard enough: the car keeps its speed for now and loses it over the depth of the hole. */
   private breakIn(body: RigidBody, surface: Collider, point: Vec3, n: Vec3, closing: number, material: Surface, before: Vec3): boolean {
-    const run = Math.hypot(n.x, n.z), way = { x: n.x / run, y: 0, z: n.z / run }, hole = strikeWall(add(point, this.origin), way, closing, material); if (!hole) return false;
+    const run = Math.hypot(n.x, n.z), way = { x: n.x / run, y: 0, z: n.z / run }, at = this.withinWall(surface, add(point, this.origin), way, closing, material), cut = at && strikeWall(at, way, closing, material); if (!cut) return false;
     const v = body.linvel(), spin = body.angvel(), back = dot(before, way) - dot(v, way);
     body.setLinvel(add(v, scale(way, back)), true); body.setAngvel(scale(spin, .3), true);
-    this.breaking.set(body, { way, slowing: closing * closing / (2 * Math.max(.1, hole.depth - .12)) }); return true;
+    this.breaking.set(body, { way, slowing: closing * closing / (2 * Math.max(.1, cut.depth - .12)) }); return true;
   }
   /** Cars on their way into a wall that broke. */
   private slowInWalls(dt: number): void {
