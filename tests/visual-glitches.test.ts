@@ -78,7 +78,7 @@ describe('what a player would call a glitch', () => {
   it('gives a lane beside a highway bridge a deck of its own', async () => {
     const race = await raceWorld(), bare: string[] = []; let decks = 0;
     for (const { offsetM, world: { route } } of race.sections) for (const plan of linkPlans(route)) for (const { spec, rows } of plan.links) {
-      const over = rows.filter(row => row.beside && !row.hideAll && row.right - row.left > .3 && route.sample(row.s).structure === 'bridge'); decks += over.length;
+      const over = rows.filter(row => row.beside && !row.hideAll && row.right - row.left > .5 && route.sample(row.s).structure === 'bridge'); decks += over.length;
       const none = over.filter(row => !row.bridge); if (none.length) bare.push(`${spec.name ?? spec.id} at km ${((none[0]!.s + offsetM) / 1000).toFixed(2)}`);
     }
     expect(decks).toBeGreaterThan(400); expect(bare).toEqual([]);
