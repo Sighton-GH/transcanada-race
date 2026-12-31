@@ -16,10 +16,12 @@ function clip(poly:Corner[],axis:number,sign:number,limit:number){
 }
 // Four successive cuts keep the outside fragments disjoint. The vertex
 // payload can include texture, normal, tint and material attributes.
+// A tile's buildings have a hundred thousand faces and a blow touches a few: the others are only looked past, and copied as they are.
 export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Readonly<Vec3>,hole:Opening,channels:ArrayLike<number>[]=[],keep?: (index:number)=>boolean){
  const x=hole.x-origin.x,y=hole.y-origin.y,z=hole.z-origin.z;
  const {nx,nz,width,height,depth}=hole;
- const faces:number[]=[],added:number[][]=[];
+ /** What the face at each of these places in `indices` is replaced by. */
+ const cuts:{at:number;faces:number[]}[]=[],added:number[][]=[];let faces:number[]=[];
  const read=(i:number)=>{
   const a=p[i*3]-x,b=p[i*3+1]-y,c=p[i*3+2]-z;
   const v=[a*nz-c*nx,b,a*nx+c*nz];
@@ -35,20 +37,19 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
   }
   for(let i=1;i+1<poly.length;i++)faces.push(base,base+i,base+i+1);
  }
- let changed=false;
  for(let j=0;j<indices.length;j+=3){
   const a=indices[j],b=indices[j+1],c=indices[j+2];
-  if(keep?.(a)||keep?.(b)||keep?.(c)||Math.abs((p[3*a]-x)*nx+(p[3*a+2]-z)*nz)>.32){faces.push(a,b,c);continue;}
+  const ax=p[3*a]-x,az=p[3*a+2]-z;if(Math.abs(ax*nx+az*nz)>.32)continue;
+  const ay=p[3*a+1]-y,by=p[3*b+1]-y,cy=p[3*c+1]-y;if(ay>height&&by>height&&cy>height||ay<-height&&by<-height&&cy<-height)continue;
+  if(keep?.(a)||keep?.(b)||keep?.(c))continue;
   let poly=[read(a),read(b),read(c)];
-  if(poly.some(v=>Math.abs(v[2])>.32)||poly.every(v=>v[0]>width)||poly.every(v=>v[0]<-width)||poly.every(v=>v[1]>height)||poly.every(v=>v[1]<-height)){
-   faces.push(a,b,c);continue;
-  }
+  if(poly.some(v=>Math.abs(v[2])>.32)||poly.every(v=>v[0]>width)||poly.every(v=>v[0]<-width)||poly.every(v=>v[1]>height)||poly.every(v=>v[1]<-height))continue;
   const fragments:Corner[][]=[];
   for(const [axis,sign,limit] of [[0,1,width],[0,-1,width],[1,1,height],[1,-1,height]]){
    fragments.push(clip(poly,axis,-sign,-limit));poly=clip(poly,axis,sign,limit);
   }
-  if(poly.length<3){faces.push(a,b,c);continue;}
-  changed=true;
+  if(poly.length<3)continue;
+  faces=[];cuts.push({at:j,faces});
   for(const fragment of fragments)emit(fragment,0);
   // What is seen is what cars meet: a recess with a back, so nothing drives through a building.
   const inset=depth;
@@ -62,7 +63,7 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
    }
   }
  }
- if(!changed)return;
+ if(!cuts.length)return;
  const points=new Float32Array(p.length+added.length*3);points.set(p);
  const extra=channels.map(ch=>{const out=new Float32Array(ch.length+added.length*4);out.set(ch);return out});
  for(let i=0;i<added.length;i++){
@@ -70,7 +71,14 @@ export function cutWall(p:ArrayLike<number>,indices:ArrayLike<number>,origin:Rea
   for(let k=0;k<3;k++)points[p.length+i*3+k]=v[k];
   for(let c=0;c<channels.length;c++)for(let k=0;k<4;k++)extra[c][channels[c].length+4*i+k]=v[3+c*4+k];
  }
- return {points,faces:Uint32Array.from(faces),extra};
+ return {points,faces:replaceFaces(indices,cuts),extra};
+}
+
+function replaceFaces(indices:ArrayLike<number>,cuts:readonly {at:number;faces:readonly number[]}[]):Uint32Array{
+ const out=new Uint32Array(indices.length+cuts.reduce((sum,cut)=>sum+cut.faces.length-3,0));let from=0,to=0;
+ const copy=(end:number)=>{while(from<end)out[to++]=indices[from++]!;};
+ for(const cut of cuts){copy(cut.at);out.set(cut.faces,to);to+=cut.faces.length;from=cut.at+3;}
+ copy(indices.length);return out;
 }
 
 /** A struck box becomes a shell in collider coordinates. Keep its roof
