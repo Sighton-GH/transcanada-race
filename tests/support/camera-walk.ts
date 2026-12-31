@@ -50,16 +50,22 @@ export class CameraWalk {
   }
   dispose(): void { this.physics.dispose(); this.drawn.free(); }
   private draw(kind: string, positions: ArrayLike<number>, indices: Uint32Array, anchor: Point, keep: (first: number) => boolean = () => true): void {
-    if (WET.test(kind)) return; const large: number[] = [], small = !ONE_SIDED.has(kind);
+    if (WET.test(kind)) return; const large: number[] = [], both: number[] = [], small = !ONE_SIDED.has(kind) && kind !== 'barrier';
+    // Many walls of bridges and the ceilings of canopies are made of each face twice, once for either side: those are there from behind too.
+    const corner = (i: number) => `${positions[i * 3]!.toFixed(2)},${positions[i * 3 + 1]!.toFixed(2)},${positions[i * 3 + 2]!.toFixed(2)}`, winding = (i: number) => { const c = [0, 1, 2].map(k => corner(indices[i + k]!)), first = c.indexOf([...c].sort()[0]!); return [c[first]!, c[(first + 1) % 3]!, c[(first + 2) % 3]!]; };
+    const made = new Set<string>(); if (kind === 'structure' || kind === 'roof') for (let i = 0; i < indices.length; i += 3) made.add(winding(i).join(' '));
     for (let i = 0; i < indices.length; i += 3) {
       if (!keep(indices[i]!)) continue;
       const [a, b, c] = [0, 1, 2].map(k => { const at = indices[i + k]! * 3; return [positions[at]!, positions[at + 1]!, positions[at + 2]!] as const; }) as [readonly [number, number, number], readonly [number, number, number], readonly [number, number, number]];
       const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], twice = Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
-      if (twice < (small ? 2 * FACE_M2 : 1e-4)) continue; large.push(indices[i]!, indices[i + 1]!, indices[i + 2]!);
+      if (twice < (small ? 2 * FACE_M2 : 1e-4)) continue; const [p, q, r] = made.size ? winding(i) : [];
+      (made.has(`${p} ${r} ${q}`) ? both : large).push(indices[i]!, indices[i + 1]!, indices[i + 2]!);
     }
-    if (!large.length) return;
-    const o = this.origin, c = this.drawn.createCollider(RAPIER.ColliderDesc.trimesh(Float32Array.from(positions), Uint32Array.from(large)).setTranslation(anchor.x - o.x, anchor.y - o.y, anchor.z - o.z));
-    this.kinds.set(c.handle, { kind, faces: large.length / 3 });
+    for (const [faces, name] of [[large, kind], [both, `${kind} from both sides`]] as const) {
+      if (!faces.length) continue;
+      const o = this.origin, c = this.drawn.createCollider(RAPIER.ColliderDesc.trimesh(Float32Array.from(positions), Uint32Array.from(faces)).setTranslation(anchor.x - o.x, anchor.y - o.y, anchor.z - o.z));
+      this.kinds.set(c.handle, { kind: name, faces: faces.length / 3 });
+    }
   }
   /** Height of the ground, or undefined off the tiles. */
   groundY(x: number, z: number): number | undefined {

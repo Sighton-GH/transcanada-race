@@ -15,6 +15,21 @@ Left as they are on purpose: trains and animals are pictures that a car passes t
 that turn to the camera; a player who stands in the only open lane before roadworks holds up the rivals behind, as on a real road;
 there are no money fines, offences bring the police instead.
 
+## What a player would call a glitch, 30 December 2026 (G02, G11, G16)
+
+Found by `tests/visual-glitches.test.ts` and by looking all round at places on the whole route. Its lists `KNOWN` and `BROKEN_ENDS` hold what is left:
+
+- **Ramps and side roads that end over or under the road they meet**, by 1 to 14 m; 26 ends, km by km: 45.0, 46.3, 46.5, 46.7, 59.0 (three ramps of 202 Street
+  that end as a bridge in the air), 82.6 (Fraser Highway at Mount Lehman Road), 407.6, 427.2, 447.7, 514.1 (a step of 6 m across a side road by the lake), 550.8, 623.0, 735.0,
+  753.7, 763.0, 828.8 and 934.6. Their heights are planned in `src/world/road-links.ts`: where the map gives neither road as the one the other ends on, and the
+  land is steep or a bridge is near, each keeps its own height. Next: tie those ends together there, then take them off the list.
+- **The highway has no underside where its approach stands free beside a bridge** (km 444.0, 540.0, 778.0 and 902.0; more in the first 30 km behind walls or trees): from a car under the
+  bridge the sky shows where the road should be. The same over two canopies at km 442.0 and 656.0. Next: carry the slab of the deck on over the approach until the ground meets it (`src/world/corridor-grading.ts`).
+- A sign post at km 58.96 stands 1.4 m over its ground, beside those ramps. Railings end in the air for a few metres at km 59.0 and 498.6.
+- Things far from the road at km 117.4, 280.1, 465.5 and 551.2, and one side of two buildings at km 106.3 and 194.8, stand up to a few metres over a steep bank.
+- People who get out of vehicles are not in a recording, so a replay shows none.
+- The tests see shapes, not pictures: colours, light, shadows, flicker and motion stay a check by hand on a real graphics card.
+
 ## What the whole map check still finds, 28 December 2026 (G16)
 
 The list is `tools/audit/known-faults.json`; the check fails only on what is not in it. The largest of each kind:
@@ -142,7 +157,7 @@ The 144 Hz goal remains open. Low exceeded the 700 MB target in Chromium softwar
 
 ## Camera and performance follow-up (G08, G16, G31)
 
-The 75 Hz Extreme target at 2560 × 1440 remains open. Watch draw work did not improve in the short CPU runs. Recheck on the RTX 5060 with `?diagnostics=speed` at km 60 and km 300, including a long drive for memory. Compare the mirrors at a quality change and after crossing a tile seam. Check zoom at the route start, over bridges and around hills. The camera has no collision avoidance and the beginning of the road is visible from above at Horseshoe Bay.
+The 75 Hz Extreme target at 2560 × 1440 remains open. Watch draw work did not improve in the short CPU runs. Recheck on the RTX 5060 with `?diagnostics=speed` at km 60 and km 300, including a long drive for memory. Compare the mirrors at a quality change and after crossing a tile seam. Check zoom at the route start, over bridges and around hills. Now: the camera keeps out of what is solid (`src/render/camera-room.ts`). The beginning of the road is visible from above at Horseshoe Bay.
 
 The zero-pipeline result covers a measured interval of one clear summer drive. Unloaded geometry, a quality or weather change and newly introduced vertex layouts may still need first-use pipelines. The persistent effect cache trades memory for reuse until engine disposal. Profile unseen materials with `list='camera|pipeline'` and record heap and graphics memory on a longer route before closing this.
 

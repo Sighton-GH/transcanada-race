@@ -1,5 +1,20 @@
 # Development status
 
+## Houses that vanish, people at vehicles, things in the air (G02, G11, G16)
+
+Branch `visual-glitches`, on `303e63e6`.
+
+- **A house vanished from some sides** because the outside camera had gone through its wall, and walls are drawn from outside only. The camera keeps out of houses, walls,
+  ground, bridges and trucks now: it comes nearer, and where that leaves no room it looks from higher up (`src/render/camera-room.ts`, `src/app/camera-solids.ts`).
+  A tree between camera and car is thinned out and stays visible. `tests/camera-room.test.ts`.
+- **People get out through their door**, walk on their own feet and climb back in; none slides, jumps or sinks. An ambulance looks like one, with its light bar and
+  its rear doors (`src/render/crew-figures.ts`, `src/ai/crew-motion.ts`). `tests/crew-figures.test.ts` watches every frame.
+- **Things in the air:** the ferry terminal, signs in the grass between two roadways, railway girders on a slope and a basketball board stand on or hang from something.
+  Chips of a broken wall fall to the ground instead of rising to the roof, and a crash hole keeps the wall's corner, which was a black strip before.
+- **The speed readout** leaves the pause menu's text free, and no lamp post stands through an old charging post at the start.
+- **Checks for glitches:** `tests/visual-glitches.test.ts` finds what hangs in the air, ramps that miss their road, and compares 15 small stored pictures of three places.
+  The weekly run does the whole route, with the camera turned round cars beside the buildings. What they still find is on top of `docs/KNOWN-ISSUES.md`.
+
 ## Freezes and hitches in a drive (30 December 2026)
 
 Found on a recorded drive (High, 2560 x 1246, 13 minutes) and repeated with a null graphics card (`scripts/speed-drive`). Of 131 stalls over 50 ms, 73 stood beside one of
