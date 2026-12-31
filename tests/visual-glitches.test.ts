@@ -22,8 +22,6 @@ const MAY_CHANGE = .04;
 
 /** What the check of the whole route found and stays for now (docs/KNOWN-ISSUES.md): the kind and the chainage in kilometres. */
 const KNOWN: readonly (readonly [string, number])[] = [['things', 3.56], ['sign-metal', 145.15], ['sign-metal', 58.96], ['things', 117.38], ['building', 106.29], ['building', 194.79], ['things', 551.21], ['things', 280.06], ['things', 465.48]];
-/** Side roads and ramps whose end lies more than a metre above or below the road they meet, by section and name. */
-const BROKEN_ENDS: readonly string[] = ['0:c268:end', '0:c372:end', '0:c724:start', '0:r310:end', '0:r327:end', '0:r350:start', '0:r351:end', '0:c248:end', '0:c297:start', '2:c61.1:start', '2:c135.0:end', '2:c135.1:start', '2:c20:start', '3:c69.0:end', '3:c69.1:start', '3:c195:start', '3:c195:end', '4:c203.0:end', '4:c203.1:start', '5:c35.0:end', '5:c35.1:start', '5:c82.0:end', '5:c82.1:start', '5:c138:start', '6:c28:start', '6:c76:start'];
 
 async function hanging(from: number, to: number): Promise<string[]> {
   const { race, tiles } = await drawnTiles([[from, to]]), mine = tiles.filter(t => t.interval[0] <= to && t.interval[1] > from);
@@ -57,21 +55,25 @@ describe('what a player would call a glitch', () => {
     expect((await floating([tile(box(0, .3, 0, 8, 6, 6))])).map(f => f.rule)).toEqual(['hangs']);
     expect(changed(['b3b3..'], ['b3b4..'])).toBe(0); expect(changed(['b3b3..'], ['t5b3..'])).toBeCloseTo(1 / 3);
   });
-  it('lets every ramp and side road end on the road it meets, but for those on the list', async () => {
-    const race = await raceWorld(), found = new Map<string, string>();
-    race.sections.forEach((section, i) => { const { route } = section.world; for (const plan of linkPlans(route)) for (const link of plan.links) {
+  it('lets every ramp and side road end on the road it meets', async () => {
+    const race = await raceWorld(), broken: string[] = []; let ends = 0;
+    for (const { offsetM, world: { route } } of race.sections) for (const plan of linkPlans(route)) for (const link of plan.links) {
       if (link.spec.kind === 'rail' || link.spec.kind === 'path') continue;
-      for (const [end, a, b] of [['start', link.rows[0], link.rows[1]], ['end', link.rows.at(-1), link.rows.at(-2)]] as const) {
-        if (!a || !b || (end === 'start' ? link.leaves : link.joins)) continue;
-        const l = Math.hypot(a.x - b.x, a.z - b.z) || 1, middle = (a.left + a.right) / 2; let step: number | undefined;
-        for (const m of [-2, 2, 5, 8]) for (const h of linkPavementAt(route, a.x + a.nx * middle + (a.x - b.x) / l * m, a.z + a.nz * middle + (a.z - b.z) / l * m, a.s, 3)) if (h.plan !== link && Math.abs(a.y - h.row.y) < Math.abs(step ?? Infinity)) step = a.y - h.row.y;
-        if (step !== undefined && Math.abs(step) > 1) found.set(`${i}:${link.spec.id}:${end}`, `${link.spec.name ?? link.spec.id} at km ${((a.s + section.offsetM) / 1000).toFixed(2)}, ${step.toFixed(1)} m`);
+      for (const [a, b, joined] of [[link.rows[0], link.rows[1], link.leaves], [link.rows.at(-1), link.rows.at(-2), link.joins]] as const) {
+        if (!a || !b || joined) continue;
+        const l = Math.hypot(a.x - b.x, a.z - b.z) || 1; let step: number | undefined;
+        // Pavement within 3 m of it, along its line or beside its corners.
+        for (const o of [a.left, (a.left + a.right) / 2, a.right]) for (const m of [-2, 0, 2]) for (const { plan: other, row, y } of linkPavementAt(route, a.x + a.nx * o + (a.x - b.x) / l * m, a.z + a.nz * o + (a.z - b.z) / l * m, a.s, 1)) {
+          if (other === link) continue; const up = a.y + a.tilt * o - y;
+          // It ends under a bridge there.
+          if (row.bridge && up < -4.5) continue;
+          if (Math.abs(up) < Math.abs(step ?? Infinity)) step = up;
+        }
+        if (step === undefined) continue; ends++;
+        if (Math.abs(step) > 1) broken.push(`${link.spec.name ?? link.spec.id} at km ${((a.s + offsetM) / 1000).toFixed(2)} ends ${step.toFixed(1)} m ${step > 0 ? 'over' : 'under'} the road it meets`);
       }
-    } });
-    if (process.env.TCR_VIEWS === 'write') console.log(JSON.stringify([...found.keys()]));
-    expect([...found].filter(([id]) => !BROKEN_ENDS.includes(id))).toEqual([]);
-    // One that is mended leaves the list.
-    expect(BROKEN_ENDS.filter(id => !found.has(id))).toEqual([]);
+    }
+    expect(ends).toBeGreaterThan(300); expect(broken).toEqual([]);
   }, 60_000);
   const span = process.env.TCR_FLOATING;
   it.skipIf(!span)('leaves nothing in the air along the route', { timeout: 3 * 3600_000 }, async () => {
